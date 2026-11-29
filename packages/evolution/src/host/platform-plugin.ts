@@ -79,16 +79,35 @@ export async function mountEvolution(ctx: HostContextLike, config: HostPluginCon
   const lock = config.lock ?? await platformFileLock()
   const fence: FencePort = new PlatformFence(
     async (path, body, options) => await lock(path, body, options) as never,
-    config.lockPath ?? `${root}/.lock`,
+    config.lockPath ?? `${root}.lock`,
   )
   const routes = {
     register(route: { readonly method: 'GET' | 'POST'; readonly path: string; handler(request: unknown): Promise<unknown> }) {
       const register = connection.fetch?.register ?? connection.register
       if (register === undefined) throw new Error('evolution: connection fetch.register is not mounted')
       const dispose = register.call(connection.fetch ?? connection, {
-        method: route.method,
-        path: route.path,
-        handler: async (request: unknown) => await route.handler(request),
+        path: `/api/dsh-evolution${route.path}`,
+        methods: [route.method],
+        requestBody: 'buffered',
+        fetch: async (request: Request) => {
+          const url = new URL(request.url)
+          const query = Object.fromEntries(url.searchParams) as Record<string, string | undefined>
+          let body: unknown
+          if (request.method === 'POST') {
+            try {
+              body = await request.json() as unknown
+            } catch {
+              body = undefined
+            }
+          }
+          const result = await route.handler({
+            method: route.method,
+            path: route.path,
+            query,
+            ...(body === undefined ? {} : { body }),
+          })
+          return Response.json(result)
+        },
       })
       return () => { void dispose() }
     },
