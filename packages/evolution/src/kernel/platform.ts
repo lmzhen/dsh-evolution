@@ -17,6 +17,25 @@ function missing(error: unknown): boolean {
   return MISSING.has(code)
 }
 
+const RETRYABLE = new Set(['EPERM', 'EACCES', 'EBUSY'])
+
+async function retryWrite<T>(operation: () => Promise<T>): Promise<T> {
+  let last: unknown
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    try {
+      return await operation()
+    } catch (error) {
+      last = error
+      const code = typeof (error as { code?: unknown } | undefined)?.code === 'string'
+        ? String((error as { code: string }).code)
+        : ''
+      if (!RETRYABLE.has(code)) throw error
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
+  }
+  throw last
+}
+
 export interface PlatformFsLike<Target> {
   resolve(path: string): Promise<Target>
   readText(target: Target): Promise<string>
@@ -48,7 +67,7 @@ export class PlatformFsPort<Target> implements FsPort {
     const target = await this.resolve(path)
     if (target === undefined) throw new StoreUnavailableError(`platform fs cannot resolve path: ${path}`)
     try {
-      await this.fs.writeText(target, text)
+      await retryWrite(async () => await this.fs.writeText(target, text))
     } catch (error) {
       throw new StoreUnavailableError(`platform fs write failed: ${path}`, error)
     }
@@ -77,7 +96,7 @@ export class PlatformFsPort<Target> implements FsPort {
       throw new StoreUnavailableError('platform fs has no writeBytes; P-ADR-02 is required for binary objects')
     }
     try {
-      await this.fs.writeBytes(target, bytes)
+      await retryWrite(async () => await this.fs.writeBytes!(target, bytes))
     } catch (error) {
       throw new StoreUnavailableError(`platform fs binary write failed: ${path}`, error)
     }

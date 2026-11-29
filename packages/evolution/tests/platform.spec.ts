@@ -55,6 +55,21 @@ describe('PlatformFsPort', () => {
     expect(await port.exists('/a')).toBe(false)
   })
 
+  it('retries retryable platform write failures', async () => {
+    const fs = new FakePlatformFs()
+    let attempts = 0
+    const original = fs.writeText.bind(fs)
+    fs.writeText = async (target, content) => {
+      attempts += 1
+      if (attempts === 1) throw Object.assign(new Error('locked'), { code: 'EPERM' })
+      await original(target, content)
+    }
+    const port = new PlatformFsPort(fs)
+    await port.writeTextAtomic('/a', 'one')
+    expect(attempts).toBe(2)
+    expect(await port.readText('/a')).toBe('one')
+  })
+
   it('fails loud when the platform has no binary write', async () => {
     const port = new PlatformFsPort(new FakePlatformFs())
     await expect(port.writeBytesAtomic('/object', new Uint8Array([1, 2, 3]))).rejects.toBeInstanceOf(StoreUnavailableError)

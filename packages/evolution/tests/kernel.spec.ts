@@ -230,6 +230,24 @@ describe('MemoryKernel', () => {
     expect((await kernel.inspect()).commits).toBe(commitsAfterFailure)
   })
 
+  it('rejects an unsafe blob reference before touching storage', async () => {
+    const kernel = new MemoryKernel()
+    await expect(kernel.readBlob({ sha256: '../outside', bytes: 1 })).rejects.toBeInstanceOf(StoreCorruptError)
+  })
+
+  it('does not publish an in-flight transaction after close', async () => {
+    const kernel = new MemoryKernel()
+    let release!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    const inFlight = kernel.transact(spec(), async tx => {
+      await gate
+      tx.put(notes, 'a', { text: 'late' })
+    })
+    await kernel.close()
+    release()
+    await expect(inFlight).rejects.toThrow(/closed/)
+  })
+
   it('rejects writes to an undeclared domain and requires reads for writes', async () => {
     const kernel = new MemoryKernel()
     await expect(kernel.transact(spec({ reads: [], writes: ['meta'] }), tx => {

@@ -1,6 +1,7 @@
 /** Host command adapter: registers the single `evolution` command group. */
 
 import type { EvolutionRuntime } from '../runtime/runtime.ts'
+import { StoreFailure } from '../kernel/index.ts'
 import type { CommandLocale } from './locale.ts'
 import { renderCommandResult } from './render.ts'
 
@@ -53,6 +54,9 @@ export function registerEvolutionCommand(
           text: renderCommandResult(result.operation, result.result, localeOf(invocation.locale) ?? options.locale ?? 'en'),
         }
       } catch (error) {
+        if (error instanceof StoreFailure) {
+          return { kind: 'error', text: `[${error.code}] ${error.message}` }
+        }
         return { kind: 'error', text: error instanceof Error ? error.message : String(error) }
       }
     },

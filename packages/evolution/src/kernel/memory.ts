@@ -157,6 +157,7 @@ export class Kernel implements StoreKernel {
 
     const expectedAtCommit = spec.expectedHead ?? baseHead?.commitId
     await this.serializeCommit(async () => {
+      if (this.closed) throw new StoreUnavailableError('store is closed')
       await this.fence.run(async () => {
         const current = await this.readHead()
         if (current?.commitId !== expectedAtCommit) {
@@ -208,6 +209,10 @@ export class Kernel implements StoreKernel {
     if (!Number.isSafeInteger(retain) || retain < 1) {
       throw new StoreFailure('store-invalid-value', 'user', 'retain must be a positive integer')
     }
+    return await this.serializeCommit(async () => await this.fence.run(async () => await this.collectGarbageLocked(retain)))
+  }
+
+  private async collectGarbageLocked(retain: number): Promise<{ removedCommits: number; removedObjects: number }> {
     const head = await this.readHead()
     const keep = new Set<string>()
     let cursor = head?.commitId
@@ -258,6 +263,7 @@ export class Kernel implements StoreKernel {
 
   async close(): Promise<void> {
     this.closed = true
+    await this.commitChain.catch(() => undefined)
   }
 
   /** Test/diagnostics: number of stored commits and objects. */
@@ -283,6 +289,8 @@ export class Kernel implements StoreKernel {
   }
 
   async readBlob(ref: { readonly sha256: string; readonly bytes: number }): Promise<Uint8Array> {
+    if (!/^[0-9a-f]{64}$/.test(ref.sha256)) throw new StoreCorruptError('blob reference is not a sha256', { sha256: ref.sha256 })
+    if (!Number.isSafeInteger(ref.bytes) || ref.bytes < 0) throw new StoreCorruptError('blob reference size is invalid', { sha256: ref.sha256 })
     const bytes = await this.storage.readObject(ref.sha256)
     if (bytes === undefined) throw new StoreCorruptError('blob object is missing', { sha256: ref.sha256 })
     if (bytes.byteLength !== ref.bytes) throw new StoreCorruptError('blob size does not match reference', { sha256: ref.sha256 })
