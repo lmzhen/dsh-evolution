@@ -27,6 +27,7 @@ Current slice:
 - `src/host/commands.ts`: registers the single platform `evolution` command over the operation router;
 - `src/host/tools.ts`: registers operation tools; every tool now has a concrete parameters schema;
 - `src/host/routes.ts`: registers operation routes over the connection route seam;
-- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, file-runtime, and real temp-directory acceptance (65 tests).
+- `src/host/start.ts`: one host composition wiring file runtime + command/tool/route registration + disposal;
+- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, host start, file-runtime, and real temp-directory acceptance (66 tests).
 
 Next: real platform fs/HomeFence wiring, command/tool/route handlers, then broader domains.
