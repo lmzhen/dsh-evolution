@@ -385,7 +385,7 @@ before-materialize | mid-materialize | after-materialize
 - `src/surface/registry.ts`：OperationRegistry——operation id 唯一；命令/工具/route/UI/fallback/locale key 从一张表投影；重复/无 surface/非法命名 fail loud；
 - `src/surface/command-router.ts`：平台 command group + `rawInput` 路由；按最长 subcommand 前缀匹配 operation；`parseCommand` 解析位置参数；无 parser 时多余参数 fail loud；
 - `src/surface/route-router.ts`：平台 method/path 精确路由；`parseRoute` 解析 query/body；无 parser 时 query/body 非空 fail loud；
-- `src/index.ts` + `package.json` main/types/exports：新包单入口；已在 overlay 用临时 tsconfig 运行 `tsc -p` 完整编译通过（修掉 exactOptionalPropertyTypes 下的 Failure.context 类型错误），证明包可独立编译；因 mirror/overlay 路径深度不同，尚未提交可移植 tsconfig，下一轮做构建映射。
+- `src/index.ts` + `package.json` main/types/exports + `tsconfig.json`：新包单入口；`tsconfig.json` 只 extends `../tsconfig.pkg.json`，mirror 与 overlay 均可用 `tsc -p packages/evolution` 完整编译；仍缺 release/build 注册与真实平台 adapter。
 - `src/migrate/legacy-skills.ts`：只读导入旧 `<home>/skills/<name>` 目录为 skill tree；解析 frontmatter description/whenToUse；已存在跳过；缺 SKILL.md 进 failed；重复导入幂等（skip）。
 - `src/migrate/legacy-merge.ts`：只读导入旧 `<home>/evolution/runs.json` 及匹配 reports；running 映射 failed + stopReason；缺 report 的 run 不伪造 report；重复导入 skip；另提供 `importLegacyMergeQueue` 导入 `merge-state.json` rows（decision/failure 映射 queue 状态）。
 - `src/migrate/legacy-curation.ts`：只读导入旧 `<home>/evolution/pending-state.json` keyed review 记录；status 映射 curation 状态；保留 createdAt/updatedAt、origin/sessionId payload；重复导入 skip。
