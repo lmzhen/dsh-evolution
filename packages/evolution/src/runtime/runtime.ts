@@ -1,12 +1,16 @@
 /** Composition root for the refactor slice: kernel + domains + operation table. */
 
+import { ActivityService } from '../domains/activity/index.ts'
 import { CurationService } from '../domains/curation/index.ts'
+import { MemoryService } from '../domains/memory/index.ts'
 import { MergeService } from '../domains/merge/index.ts'
 import { SkillService } from '../domains/skills/index.ts'
+import { UsageService } from '../domains/usage/index.ts'
 import { StoreFailure, type StoreKernel } from '../kernel/index.ts'
 import type { EvolutionContext } from '../surface/context.ts'
 import { OperationRegistry } from '../surface/registry.ts'
 import { curationOperations } from '../surface/curation-operations.ts'
+import { dataOperations } from '../surface/data-operations.ts'
 import { mergeOperations } from '../surface/merge-operations.ts'
 import { skillOperations } from '../surface/skill-operations.ts'
 
@@ -20,6 +24,9 @@ export class EvolutionRuntime {
   readonly skills: SkillService
   readonly merge: MergeService
   readonly curation: CurationService
+  readonly activity: ActivityService
+  readonly memory: MemoryService
+  readonly usage: UsageService
   readonly operations = new OperationRegistry<EvolutionContext>()
 
   constructor(kernel: StoreKernel, options: EvolutionRuntimeOptions = {}) {
@@ -33,9 +40,19 @@ export class EvolutionRuntime {
       ...(options.now === undefined ? {} : { now: options.now }),
       ...(options.newId === undefined ? {} : { newId: options.newId }),
     })
+    this.activity = new ActivityService(kernel, {
+      ...(options.now === undefined ? {} : { now: options.now }),
+      ...(options.newId === undefined ? {} : { newId: options.newId }),
+    })
+    this.memory = new MemoryService(kernel, {
+      ...(options.now === undefined ? {} : { now: options.now }),
+      ...(options.newId === undefined ? {} : { newId: options.newId }),
+    })
+    this.usage = new UsageService(kernel, options.now === undefined ? {} : { now: options.now })
     for (const operation of skillOperations()) this.operations.register(operation)
     for (const operation of mergeOperations()) this.operations.register(operation)
     for (const operation of curationOperations()) this.operations.register(operation)
+    for (const operation of dataOperations()) this.operations.register(operation)
   }
 
   async dispatch(id: string, input: unknown): Promise<unknown> {

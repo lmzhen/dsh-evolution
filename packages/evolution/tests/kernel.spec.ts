@@ -199,6 +199,24 @@ describe('MemoryKernel', () => {
     expect((await kernel.snapshot()).query(notes, 'a')).toEqual({ text: 'base' })
   })
 
+  it('carries unchanged domains forward across commits', async () => {
+    const kernel = new MemoryKernel()
+    await kernel.transact(spec({ idempotencyKey: 'a', opId: 'a' }), tx => {
+      tx.put(notes, 'a', { text: 'one' })
+    })
+    await kernel.transact(spec({
+      reads: ['usage'],
+      writes: ['usage'],
+      idempotencyKey: 'b',
+      opId: 'b',
+    }), tx => {
+      tx.put(keys, 'x', ['a'])
+    })
+    const snapshot = await kernel.snapshot()
+    expect(snapshot.query(notes, 'a')).toEqual({ text: 'one' })
+    expect(snapshot.query(keys, 'x')).toEqual(['a'])
+  })
+
   it('rejects writes to an undeclared domain and requires reads for writes', async () => {
     const kernel = new MemoryKernel()
     await expect(kernel.transact(spec({ reads: [], writes: ['meta'] }), tx => {

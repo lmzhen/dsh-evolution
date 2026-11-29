@@ -131,7 +131,7 @@ export class Kernel implements StoreKernel {
     const result = await run(transaction)
 
     const rootObjects = new Map<string, Uint8Array>()
-    const domainHashes: Partial<Record<DomainId, string>> = {}
+    const domainHashes: Partial<Record<DomainId, string>> = { ...(baseCommit?.domains ?? {}) }
     for (const [domain, records] of transaction.writes()) {
       const bytes = encodeDomainRoot(records)
       const hash = sha256Hex(bytes)

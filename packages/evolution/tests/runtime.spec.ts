@@ -83,6 +83,20 @@ describe('EvolutionRuntime', () => {
     await runtime.dispose()
   })
 
+  it('exposes activity/memory/usage list operations through the same table', async () => {
+    const runtime = await createEvolutionRuntime(new MemoryKernel(), { now: () => 1_000 })
+    expect(await runtime.dispatch('activity.list', {})).toEqual({ events: [] })
+    expect(await runtime.dispatch('memory.list', {})).toEqual({ records: [] })
+    expect(await runtime.dispatch('usage.list', {})).toEqual({ records: [] })
+    await runtime.activity.append({ kind: 'test' }, { opId: 'event' })
+    await runtime.memory.create({ title: 'n', body: 'b' }, { opId: 'memory' })
+    await runtime.usage.increment('k', 1, { opId: 'usage' })
+    expect((await runtime.dispatch('activity.list', {})) as { events: unknown[] }).toMatchObject({ events: [{ kind: 'test' }] })
+    expect((await runtime.dispatch('memory.list', {})) as { records: unknown[] }).toMatchObject({ records: [{ title: 'n' }] })
+    expect((await runtime.dispatch('usage.list', {})) as { records: unknown[] }).toMatchObject({ records: [{ key: 'k', count: 1 }] })
+    await runtime.dispose()
+  })
+
   it('rejects unknown operations', async () => {
     const runtime = await createEvolutionRuntime(new MemoryKernel())
     await expect(runtime.dispatch('skills.missing', {})).rejects.toThrow(/unknown operation/)
