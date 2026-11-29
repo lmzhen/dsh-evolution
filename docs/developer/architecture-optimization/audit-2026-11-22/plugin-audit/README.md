@@ -1,0 +1,46 @@
+# 插件全量代码审计（2026-11-29）
+
+本组文档是对 `D:\dsh\dsh-evolution-mirror` 全部插件代码的一次独立只读审计，目标是找出真实 bug、技术债、平台接口误用、同一功能的可选更优实现，以及整体架构的不合理处。
+
+## 审计范围
+
+- 仓库 HEAD：`4ad3fb3df`（审计开始时工作区干净）；
+- 插件包：20 个 family 包（evolution-core / merge / merge-engine / commands / UI / host / activity / curator / review / approval / maintenance / discovery / skill-health / platform / memory / tool-skill-manage 等）；
+- 源码：521 个 `.ts`/`.tsx`，约 81k 行（排除 tests、lib、dist、node_modules、release-staging）；
+- 测试：548 个 `.spec.ts`；
+- 平台语义对照：`D:\dsh\harness-rc5`（`dsh-v0.2.2-rc.5` 源码）；
+- 架构基线：`85-versioned-snapshot-read.md`、`10-system-framework.md`、`11-target-architecture.md`、`80-p2-ledger.md`。
+
+## 方法
+
+- 7 个独立子智能体，各自全新上下文，只读代码/测试/平台源码，互不共享推理；
+- 每个子智能体只写自己的报告文件，不修改代码；
+- 结论必须带 `file:line` 和代码/测试/命令证据；区分「确定/实测/推断」；
+- 严重级别：
+  - **P0**：数据丢失/损坏、安全问题、核心写路径不可用；
+  - **P1**：核心功能错误、迁移/HMR/恢复门禁失败；
+  - **P2**：技术债、架构不合理、可维护性/性能风险、文档漂移；
+  - **P3**：可读性、死代码、局部优化机会；
+- 生成文件（`generated/`、locale、lib、dist）不作为主要 findings，但其生成源会审。
+
+## 报告索引
+
+| 报告 | 范围 | 状态 |
+|---|---|---|
+| [01-core-store](01-core-store.md) | state/store、锁、CAS、崩溃恢复、IO、run-registry | 完成 |
+| [02-core-skill-platform](02-core-skill-platform.md) | skill tree/unit、reports、surface、platform contract | 完成 |
+| [03-merge](03-merge.md) | merge 插件、engine、worker、scan/runtime/report | 完成 |
+| [04-commands-ui](04-commands-ui.md) | host 命令、UI、client-kit、路由/fallback | 完成 |
+| [05-sidecars](05-sidecars.md) | activity/curator/review/approval/discovery/memory 等 | 完成 |
+| [06-platform-seam](06-platform-seam.md) | 全量平台接口使用与契约 | 完成 |
+| [07-architecture-debt](07-architecture-debt.md) | 跨包架构、重复实现、死代码、文档/门禁债 | 完成 |
+
+## 汇总
+
+跨报告去重、优先级和重构顺序见 [00-summary.md](00-summary.md)（全部报告完成后生成）。
+
+## 边界
+
+- 本审计是静态/半动态代码审计，不等同于产品验收；没有做真实 API 压测、模糊测试或长期运行；
+- 平台实现以 rc.5 源码为准，0.61.3 发布包里的 bundle 可能与源码存在构建差异；
+- P0/P1 是建议复核项，采纳前需要再次对照运行时证据。

@@ -266,3 +266,4 @@
 | [85-versioned-snapshot-read.md](85-versioned-snapshot-read.md) | DCR-85：Home MVCC Store、版本化快照无锁读、全量工具/命令/按钮读写统一 |
 | [86-r10-review-log.md](86-r10-review-log.md) | R10 独立复核整理稿：各轮 P0/P1、修复与未决 |
 | [87-r10-lab-acceptance.md](87-r10-lab-acceptance.md) | DCR-85 本机隔离验收：20/20 安装、v2 迁移/回退、四 tab 与三档截图 |
+| [plugin-audit/README.md](plugin-audit/README.md) | 2026-11-29 全量插件代码独立审计：7 份报告与跨报告汇总 |
