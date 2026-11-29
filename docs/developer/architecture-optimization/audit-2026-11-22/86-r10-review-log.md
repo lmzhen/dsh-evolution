@@ -90,6 +90,14 @@
 - 本机隔离安装、v2 迁移/回退、四 tab 与三档截图已记录在 [87-r10-lab-acceptance](87-r10-lab-acceptance.md)。
 - 最新独立复核（head retry + rg6/runtime-scan 收尾）：无 P0/P1；P2 的“轮询无断言/手写路径正则/fail-closed 未覆盖”已修（rg6-restart 和 runtime-scan 改 `readRunMeta` 并断言终态，`store-kernel.spec` 增加重试耗尽 fail-closed 用例）。
 
+## 2026-11-29 独立复核（P1-1 启动屏障）
+
+- 首轮复核：P0=0，P1=1（staged v2 promote 与 state/bridge 构造并行，首次激活启动可能要求第二次重启），P2=12。
+- 修复：`store-plugin` 在 promote、v1/v2 provider 注册、`evolutionStore` 之后最后提供必选 `evolutionActivationReady`（`state/ready.ts`）；`EvolutionState`、feedback、memory-files、skill-usage、skill-discovery、curator、merge、commands、tool-skill-manage 改为 required inject。promote 失败不提供 ready，消费者保持 PENDING，不半切换。
+- 回归：新增 `staged-promotion-first-start.spec.ts`（3 例，mutation 反证撤 gate 2 例红）；`evolution-core/tests/state + store` 22 文件 122 例绿；feedback 44 例绿；memory/tests/tools 30 例绿；`verify-family-types`、`verify-store-lifecycle`、`verify-store-activation-oracle`、gate-46、`verify-test-lines --strict` 通过。
+- 二次复核：P0=0、P1=0，P1-1 关闭；新增的 memory/tools 缺 ready、generated taxonomy/test-lines 陈旧两个 P1 已修复并复验。
+- 待登记 P2：首轮 12 条（selection 双实现、engine 死参/顶层 import、manifest boot 对账、manifest 发布不持 fence、`expectsCommit` 未接线、第二 marker 解析器、feedback home 不一致、maintain 回退无 guard、keyed locks 第二锁族、reports sweep 注释、文档漂移、报告 JSON/MD 非原子）+ 本轮新增 6 条（promote 失败消费者全 PENDING 的可恢复性、`main-entry-host.spec` 静默假绿、state-auto 测试语义漂移、85/80 未记录 ready 握手、HMR 消费者重挂用例、lifecycle gate 防回潮）。均不影响 P0/P1，但发布前须修复或由用户批准为 DEFERRED（owner/reason/expiry/判据）。
+
 ## 复核结论的用法
 
 - 发布前以最新一轮复核为准，旧轮次只用于追溯；
