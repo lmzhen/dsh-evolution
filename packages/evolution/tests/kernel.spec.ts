@@ -6,9 +6,13 @@ import {
   StoreConflictError,
   StoreCorruptError,
   StoreNotInitializedError,
+  materializeTree,
+  normalizeTreePath,
+  treeIsMaterialized,
   type BlobRef,
   type DomainCodec,
   type FaultPoint,
+  type TreeManifest,
   type TxSpec,
 } from '../src/kernel/index.ts'
 
@@ -247,5 +251,47 @@ describe('FileKernel', () => {
     expect((await kernel.inspect()).commits).toBe(1)
     expect((await kernel.inspect()).objects).toBeLessThan(before.objects)
     expect((await kernel.snapshot()).query(notes, 'a')).toEqual({ text: 'two' })
+  })
+})
+
+describe('tree materialization', () => {
+  it('writes manifest files atomically, removes stale files, and marks the commit', async () => {
+    const fs = new MemoryFs()
+    const kernel = new FileKernel(fs, '/home/evolution')
+    const bytes = new TextEncoder().encode('tree-body')
+    await kernel.transact(spec(), tx => {
+      tx.put(notes, 'tree', { text: 'tree', blob: tx.blob(bytes) })
+    })
+    const snapshot = await kernel.snapshot()
+    const note = snapshot.query(notes, 'tree')!
+    const manifest: TreeManifest = {
+      version: 1,
+      files: [
+        { path: 'SKILL.md', blob: note.blob! },
+        { path: 'nested/body.txt', blob: note.blob! },
+      ],
+    }
+    const marker = await materializeTree(fs, '/materialized', snapshot.head, manifest, ref => kernel.readBlob(ref))
+    expect(marker.commitId).toBe(snapshot.head)
+    expect(await fs.exists('/materialized/SKILL.md')).toBe(true)
+    expect(await fs.exists('/materialized/nested/body.txt')).toBe(true)
+    expect(new TextDecoder().decode(await fs.readBytes('/materialized/SKILL.md'))).toBe('tree-body')
+    expect(await treeIsMaterialized(fs, '/materialized', snapshot.head, manifest)).toBe(true)
+
+    await fs.writeTextAtomic('/materialized/stale.txt', 'old')
+    const smaller: TreeManifest = { version: 1, files: [{ path: 'SKILL.md', blob: note.blob! }] }
+    const second = await materializeTree(fs, '/materialized', snapshot.head, smaller, ref => kernel.readBlob(ref))
+    expect(second.manifestHash).not.toBe(marker.manifestHash)
+    expect(await fs.exists('/materialized/stale.txt')).toBe(false)
+    expect(await fs.exists('/materialized/nested/body.txt')).toBe(false)
+    expect(await treeIsMaterialized(fs, '/materialized', snapshot.head, smaller)).toBe(true)
+    expect(await treeIsMaterialized(fs, '/materialized', snapshot.head, manifest)).toBe(false)
+  })
+
+  it('rejects traversal and absolute tree paths', () => {
+    expect(() => normalizeTreePath('../escape')).toThrow()
+    expect(() => normalizeTreePath('/absolute')).toThrow()
+    expect(() => normalizeTreePath('C:/drive')).toThrow()
+    expect(() => normalizeTreePath('a/../../b')).toThrow()
   })
 })

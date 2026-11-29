@@ -9,7 +9,7 @@ Design and execution plan:
 
 Current slice:
 
-- `src/kernel/`: typed errors, commit/head/domain codecs, canonical hashing, commit/head/domain-root parsing, FsPort/MemoryFs, storage backends, backend-independent transaction kernel, GC, fault hooks, MemoryKernel/FileKernel;
-- `tests/kernel.spec.ts`: 14 contract/fault/GC/persistence tests.
+- `src/kernel/`: typed errors, commit/head/domain codecs, canonical hashing, commit/head/domain-root parsing, FsPort/MemoryFs, storage backends, backend-independent transaction kernel, GC, fault hooks, MemoryKernel/FileKernel, TreeManifest/materialize/converge primitives;
+- `tests/kernel.spec.ts`: 16 contract/fault/GC/persistence/tree tests.
 
-Next: platform FsPort + HomeFence adapter, tree materialize/converge, then domains/surface/runtime.
+Next: platform FsPort + HomeFence adapter, then domains/surface/runtime.

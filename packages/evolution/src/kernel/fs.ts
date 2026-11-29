@@ -28,8 +28,9 @@ export class MemoryFs implements FsPort {
     for (const key of [...this.text.keys(), ...this.bytes.keys()]) {
       if (!key.startsWith(prefix)) continue
       const rest = key.slice(prefix.length)
-      if (rest.length === 0 || rest.includes('/')) continue
-      names.add(rest)
+      if (rest.length === 0) continue
+      const [first] = rest.split('/')
+      if (first !== undefined && first.length > 0) names.add(first)
     }
     return [...names].sort()
   }
@@ -38,6 +39,9 @@ export class MemoryFs implements FsPort {
     this.bytes.delete(path)
   }
   async exists(path: string): Promise<boolean> {
-    return this.text.has(path) || this.bytes.has(path)
+    if (this.text.has(path) || this.bytes.has(path)) return true
+    const prefix = path.endsWith('/') ? path : path + '/'
+    for (const key of [...this.text.keys(), ...this.bytes.keys()]) if (key.startsWith(prefix)) return true
+    return false
   }
 }
