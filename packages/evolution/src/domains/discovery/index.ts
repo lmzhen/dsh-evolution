@@ -89,7 +89,7 @@ export class DiscoveryService {
     const id = this.newId()
     requireId(id)
     const startedAt = this.timestamp()
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'start'), tx => {
       const session: DiscoverySession = {
         schemaVersion: 1,
         id,
@@ -109,7 +109,7 @@ export class DiscoveryService {
   }, options: DiscoveryWriteOptions): Promise<DiscoverySession> {
     requireId(id)
     const endedAt = this.timestamp()
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'finish'), tx => {
       const current = tx.get(codec, key(id))
       if (current === undefined) throw new StoreFailure('store-invalid-value', 'user', `discovery session not found: ${id}`)
       if (current.state !== 'running') throw new StoreFailure('store-conflict', 'user', `discovery session ${id} is already ${current.state}`)
@@ -140,12 +140,12 @@ export class DiscoveryService {
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id))
   }
 
-  private spec(options: DiscoveryWriteOptions) {
+  private spec(options: DiscoveryWriteOptions, action: string) {
     return {
       reads: ['discovery'] as const,
       writes: ['discovery'] as const,
       opId: options.opId,
-      idempotencyKey: `discovery:${options.opId}`,
+      idempotencyKey: `discovery.${action}:${options.opId}`,
       ...(options.expectedHead === undefined ? {} : { expectedHead: options.expectedHead }),
     }
   }

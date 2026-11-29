@@ -69,6 +69,8 @@ describe('EvolutionRuntime', () => {
     const report = await runtime.dispatch('merge.report', { id: 'run-1' }) as { report: { runId: string }; body: unknown }
     expect(report.report.runId).toBe('run-1')
     expect(report.body).toEqual({ pairs: [] })
+    const routed = await runtime.dispatchRoute({ method: 'GET', path: '/merge/report', query: { id: 'run-1' } }) as { report: { runId: string } }
+    expect(routed.report.runId).toBe('run-1')
     await runtime.dispose()
   })
 
@@ -108,9 +110,12 @@ describe('EvolutionRuntime', () => {
       skill: { name: 'alpha', description: 'Alpha' },
     })
     await runtime.dispatchCommand('evolution', 'skills create {"name":"gamma","description":"G","files":[{"path":"SKILL.md","text":"# G"}],"opId":"cmd-create"}')
-    expect(await runtime.dispatchCommand('evolution', 'skills list')).toMatchObject({
-      skills: [{ name: 'alpha' }, { name: 'gamma' }],
-    })
+    await runtime.dispatchCommand('evolution', 'skills create {"name":"delta","description":"D","files":[{"path":"SKILL.md","text":"a  b"}],"opId":"cmd-delta"}')
+    const delta = await runtime.skills.get('delta')
+    const deltaBody = delta!.manifest.files.find(file => file.path === 'SKILL.md')!.blob
+    expect(new TextDecoder().decode(await runtime.kernel.readBlob(deltaBody))).toContain('a  b')
+    const listed = await runtime.dispatchCommand('evolution', 'skills list') as { skills: { name: string }[] }
+    expect(listed.skills.map(skill => skill.name)).toEqual(expect.arrayContaining(['alpha', 'gamma']))
     await expect(runtime.dispatchCommand('evolution', 'skills show')).rejects.toThrow(/usage: evolution skills show/)
     await runtime.dispose()
   })

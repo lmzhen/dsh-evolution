@@ -44,6 +44,10 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
         route: { method: 'GET', path: '/curation' },
         ui: { panel: 'curation', action: 'list', labelKey: 'curation.list.label' },
       },
+      parseRoute(request) {
+        const state = request.query?.state
+        return state === undefined ? {} : { state: state as CurationState }
+      },
       async run(context, input) {
         return { items: await context.curation.list(input.state) }
       },
@@ -66,8 +70,8 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
         route: { method: 'POST', path: '/curation/create' },
         ui: { panel: 'curation', action: 'create', labelKey: 'curation.create.label' },
       },
-      parseCommand(args) {
-        return parseJsonCommandInput(args) as unknown as CurationCreateInput
+      parseCommand(args, raw) {
+        return parseJsonCommandInput(args, raw) as unknown as CurationCreateInput
       },
       async run(context, input) {
         return {
@@ -97,8 +101,8 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
         route: { method: 'POST', path: '/curation/decide' },
         ui: { panel: 'curation', action: 'decide', labelKey: 'curation.decide.label' },
       },
-      parseCommand(args) {
-        return parseJsonCommandInput(args) as unknown as CurationDecideInput
+      parseCommand(args, raw) {
+        return parseJsonCommandInput(args, raw) as unknown as CurationDecideInput
       },
       async run(context, input) {
         return { item: await context.curation.decide(input.id, input.state, input.reason, { opId: input.opId }) }
@@ -117,8 +121,8 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
         route: { method: 'POST', path: '/curation/apply' },
         ui: { panel: 'curation', action: 'apply', labelKey: 'curation.apply.label' },
       },
-      parseCommand(args) {
-        return parseJsonCommandInput(args) as unknown as CurationApplyInput
+      parseCommand(args, raw) {
+        return parseJsonCommandInput(args, raw) as unknown as CurationApplyInput
       },
       async run(context, input) {
         return { item: await context.curation.apply(input.id, { opId: input.opId }) }

@@ -170,7 +170,7 @@ export class MergeService {
     const id = this.newId()
     requireRunId(id)
     const startedAt = this.timestamp()
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'startRun'), tx => {
       const record: MergeRunRecord = {
         schemaVersion: 1,
         id,
@@ -192,7 +192,7 @@ export class MergeService {
   async importRun(input: ImportRunInput, options: MergeWriteOptions): Promise<MergeRunRecord> {
     requireRunId(input.id)
     const progress = requireProgress(input.progress ?? { done: 0, total: 0 })
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'importRun'), tx => {
       const existing = tx.get(runCodec, runKey(input.id))
       if (existing !== undefined) return existing
       let resultRef: string | undefined
@@ -229,7 +229,7 @@ export class MergeService {
   async progress(id: string, progress: MergeProgress, stage: MergeStage, options: MergeWriteOptions): Promise<MergeRunRecord> {
     requireRunId(id)
     requireProgress(progress)
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'progress'), tx => {
       const current = this.requireRunning(tx, id)
       const next: MergeRunRecord = { ...current, progress, stage }
       tx.put(runCodec, runKey(id), next)
@@ -240,7 +240,7 @@ export class MergeService {
   async finish(id: string, input: FinishRunInput, options: MergeWriteOptions): Promise<MergeRunRecord> {
     requireRunId(id)
     const endedAt = this.timestamp()
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'finish'), tx => {
       const current = this.requireRunning(tx, id)
       let resultRef: string | undefined
       if (input.body !== undefined || input.totals !== undefined) {
@@ -286,7 +286,7 @@ export class MergeService {
       .filter((run): run is MergeRunRecord => run !== undefined && run.state === 'running')
     if (running.length === 0) return 0
     const endedAt = this.timestamp()
-    return await this.kernel.transact(this.spec({ opId: options.opId ?? 'converge:merge:interrupt-running' }), tx => {
+    return await this.kernel.transact(this.spec({ opId: options.opId ?? `converge:merge:interrupt-running:${this.newId()}` }, 'interruptRunning'), tx => {
       let count = 0
       for (const run of running) {
         tx.put(runCodec, runKey(run.id), {
@@ -333,7 +333,7 @@ export class MergeService {
       throw new StoreFailure('store-invalid-value', 'user', 'names must contain two non-empty skill names')
     }
     const updatedAt = this.timestamp()
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'enqueue'), tx => {
       if (tx.get(queueCodec, queueKey(id)) !== undefined) throw new StoreConflictError(`merge queue entry already exists: ${id}`)
       const entry: MergeQueueEntry = {
         schemaVersion: 1,
@@ -351,7 +351,7 @@ export class MergeService {
 
   async importQueueEntry(input: ImportQueueInput, options: MergeWriteOptions): Promise<MergeQueueEntry> {
     requireRunId(input.id)
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'importQueueEntry'), tx => {
       const existing = tx.get(queueCodec, queueKey(input.id))
       if (existing !== undefined) return existing
       const entry: MergeQueueEntry = {
@@ -382,7 +382,7 @@ export class MergeService {
   async decide(id: string, state: Exclude<MergeQueueState, 'pending'>, options: MergeWriteOptions): Promise<MergeQueueEntry> {
     requireRunId(id)
     const updatedAt = this.timestamp()
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'decide'), tx => {
       const current = tx.get(queueCodec, queueKey(id))
       if (current === undefined) throw new StoreFailure('store-invalid-value', 'user', `merge queue entry not found: ${id}`)
       if (current.state === 'merge' || current.state === 'keep') {
@@ -397,9 +397,12 @@ export class MergeService {
   async failQueueEntry(id: string, error: string, options: MergeWriteOptions): Promise<MergeQueueEntry> {
     requireRunId(id)
     const updatedAt = this.timestamp()
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'failQueueEntry'), tx => {
       const current = tx.get(queueCodec, queueKey(id))
       if (current === undefined) throw new StoreFailure('store-invalid-value', 'user', `merge queue entry not found: ${id}`)
+      if (current.state === 'merge' || current.state === 'keep') {
+        throw new StoreFailure('store-conflict', 'user', `merge queue entry ${id} is already ${current.state}`)
+      }
       const next: MergeQueueEntry = { ...current, state: 'failed', attempts: current.attempts + 1, lastError: error, updatedAt }
       tx.put(queueCodec, queueKey(id), next)
       return next
@@ -413,12 +416,12 @@ export class MergeService {
     return JSON.parse(new TextDecoder().decode(bytes))
   }
 
-  private spec(options: MergeWriteOptions) {
+  private spec(options: MergeWriteOptions, action: string) {
     return {
       reads: ['merge'] as const,
       writes: ['merge'] as const,
       opId: options.opId,
-      idempotencyKey: `merge:${options.opId}`,
+      idempotencyKey: `merge.${action}:${options.opId}`,
       ...(options.expectedHead === undefined ? {} : { expectedHead: options.expectedHead }),
     }
   }

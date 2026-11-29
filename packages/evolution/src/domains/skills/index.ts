@@ -98,35 +98,34 @@ function requireText(value: string, field: string): string {
 
 /** Build a manifest from text files; every file is one content-addressed blob. */
 function ensureFrontmatter(text: string, name: string, description: string): string {
-  const lines = text.split(/\r?\n/)
+  const clean = text.replace(/^\uFEFF/, '')
+  const lines = clean.split(/\r?\n/)
+  const quotedDescription = JSON.stringify(description.replace(/\s+/g, ' ').trim())
   if (lines[0]?.trim() !== '---') {
-    const safeDescription = description.replace(/\s+/g, ' ').trim()
-    return `---\nname: ${name}\ndescription: ${safeDescription}\n---\n${text}`
+    return `---\nname: ${name}\ndescription: ${quotedDescription}\n---\n${clean}`
   }
   let end = -1
   for (let index = 1; index < lines.length; index += 1) {
     if (lines[index]?.trim() === '---') { end = index; break }
   }
   if (end === -1) throw new StoreFailure('store-invalid-value', 'user', 'SKILL.md frontmatter is not closed')
-  let frontmatterName: string | undefined
-  let frontmatterDescription: string | undefined
-  for (let index = 1; index < end; index += 1) {
-    const match = /^(name|description):\s*(.*)$/.exec(lines[index]?.trim() ?? '')
-    if (match === null) continue
-    if (match[1] === 'name') frontmatterName = match[2]?.replace(/^["']|["']$/g, '')
-    if (match[1] === 'description') frontmatterDescription = match[2]
+  const frontmatter = lines.slice(1, end)
+  let nameIndex = -1
+  let descriptionIndex = -1
+  for (let index = 0; index < frontmatter.length; index += 1) {
+    const line = frontmatter[index]?.trim() ?? ''
+    if (line.startsWith('name:')) {
+      nameIndex = index
+      const actual = line.slice('name:'.length).trim().replace(/^["']|["']$/g, '')
+      if (actual !== name) throw new StoreFailure('store-invalid-value', 'user', `SKILL.md frontmatter name must be ${name}`)
+    }
+    if (line.startsWith('description:')) descriptionIndex = index
   }
-  if (frontmatterName !== undefined && frontmatterName !== name) {
-    throw new StoreFailure('store-invalid-value', 'user', `SKILL.md frontmatter name must be ${name}`)
-  }
-  const additions: string[] = []
-  if (frontmatterName === undefined) additions.push(`name: ${name}`)
-  if (frontmatterDescription === undefined || frontmatterDescription.trim().length === 0) {
-    additions.push(`description: ${description.replace(/\s+/g, ' ').trim()}`)
-  }
-  if (additions.length === 0) return text
-  const body = [lines[0]!, ...additions, ...lines.slice(1)].join('\n')
-  return body
+  if (nameIndex === -1) frontmatter.unshift(`name: ${name}`)
+  const descriptionValue = descriptionIndex === -1 ? '' : (frontmatter[descriptionIndex] ?? '').slice('description:'.length).trim()
+  if (descriptionIndex === -1) frontmatter.push(`description: ${quotedDescription}`)
+  else if (descriptionValue.length === 0) frontmatter[descriptionIndex] = `description: ${quotedDescription}`
+  return [lines[0]!, ...frontmatter, ...lines.slice(end)].join('\n')
 }
 
 function buildManifest(

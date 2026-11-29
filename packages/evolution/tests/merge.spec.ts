@@ -47,16 +47,16 @@ describe('MergeService', () => {
     expect(entry).toMatchObject({ state: 'pending', attempts: 0, pairKey: 'a::b' })
     expect(await merge.queue()).toHaveLength(1)
     expect(await merge.queue('merge')).toEqual([])
-    await merge.decide('q1', 'keep', { opId: 'keep' })
-    expect((await merge.queue('keep'))[0]).toMatchObject({ id: 'q1', state: 'keep' })
-    await expect(merge.enqueue({ id: 'q1', pairKey: 'a::b', names: ['a', 'b'] }, { opId: 'enqueue-again' }))
-      .rejects.toThrow(/already exists/)
     await merge.failQueueEntry('q1', 'engine timeout', { opId: 'fail' })
     expect(await merge.queue('failed')).toEqual([
       expect.objectContaining({ id: 'q1', attempts: 1, lastError: 'engine timeout' }),
     ])
-    await merge.decide('q1', 'keep', { opId: 'decide-failed' })
+    await merge.decide('q1', 'keep', { opId: 'keep' })
+    expect((await merge.queue('keep'))[0]).toMatchObject({ id: 'q1', state: 'keep' })
+    await expect(merge.enqueue({ id: 'q1', pairKey: 'a::b', names: ['a', 'b'] }, { opId: 'enqueue-again' }))
+      .rejects.toThrow(/already exists/)
     await expect(merge.decide('q1', 'merge', { opId: 'decide-terminal' })).rejects.toThrow(/already keep/)
+    await expect(merge.failQueueEntry('q1', 'late failure', { opId: 'fail-terminal' })).rejects.toThrow(/already keep/)
   })
 
   it('keeps report bodies alive through GC', async () => {

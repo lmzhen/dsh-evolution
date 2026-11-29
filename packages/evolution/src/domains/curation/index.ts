@@ -75,7 +75,7 @@ export class CurationService {
       throw new StoreFailure('store-invalid-value', 'user', 'curation kind and title are required')
     }
     const at = this.timestamp()
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'create'), tx => {
       const record: CurationRecord = {
         schemaVersion: 1,
         id,
@@ -109,7 +109,7 @@ export class CurationService {
   /** Import one historical curation record; existing ids are returned unchanged. */
   async importRecord(input: ImportCurationInput, options: CurationWriteOptions): Promise<CurationRecord> {
     requireId(input.id)
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'import'), tx => {
       const existing = tx.get(codec, key(input.id))
       if (existing !== undefined) return existing
       const record: CurationRecord = {
@@ -131,7 +131,7 @@ export class CurationService {
   async decide(id: string, state: 'approved' | 'rejected' | 'expired', reason: string | undefined, options: CurationWriteOptions): Promise<CurationRecord> {
     requireId(id)
     const at = this.timestamp()
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'decide'), tx => {
       const current = this.requirePending(tx, id)
       const next: CurationRecord = {
         ...current,
@@ -147,7 +147,7 @@ export class CurationService {
   async apply(id: string, options: CurationWriteOptions): Promise<CurationRecord> {
     requireId(id)
     const at = this.timestamp()
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'apply'), tx => {
       const current = tx.get(codec, key(id))
       if (current === undefined) throw new StoreFailure('store-invalid-value', 'user', `curation item not found: ${id}`)
       if (current.state !== 'approved') {
@@ -159,12 +159,12 @@ export class CurationService {
     })
   }
 
-  private spec(options: CurationWriteOptions) {
+  private spec(options: CurationWriteOptions, action: string) {
     return {
       reads: ['curation'] as const,
       writes: ['curation'] as const,
       opId: options.opId,
-      idempotencyKey: `curation:${options.opId}`,
+      idempotencyKey: `curation.${action}:${options.opId}`,
       ...(options.expectedHead === undefined ? {} : { expectedHead: options.expectedHead }),
     }
   }

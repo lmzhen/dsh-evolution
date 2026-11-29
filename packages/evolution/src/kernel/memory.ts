@@ -59,6 +59,20 @@ export interface KernelOptions {
 
 const NO_FENCE: FencePort = { run: async body => await body() }
 
+interface IdempotencyRecord {
+  readonly schemaVersion: 1
+  readonly key: string
+  readonly value: unknown
+  readonly isVoid: boolean
+}
+
+const idempotencyCodec: DomainCodec<IdempotencyRecord> = {
+  id: 'meta',
+  version: 1,
+  encode: value => value,
+  decode: raw => raw as IdempotencyRecord,
+}
+
 function isDomainId(value: string): value is DomainId {
   return (DOMAIN_IDS as readonly string[]).includes(value)
 }
@@ -84,6 +98,7 @@ export class Kernel implements StoreKernel {
     this.now = options.now ?? (() => Date.now())
     this.hooks = options.hooks ?? {}
     this.fence = options.fence ?? NO_FENCE
+    this.registerCodec(idempotencyCodec)
   }
 
   async head(): Promise<ReadState<Head>> {
@@ -110,15 +125,6 @@ export class Kernel implements StoreKernel {
   async transact<T>(spec: TxSpec, run: (tx: Tx) => Promise<T> | T): Promise<T> {
     if (this.closed) throw new StoreUnavailableError('store is closed')
     this.validateSpec(spec)
-    if (this.idempotent.has(spec.idempotencyKey)) {
-      return this.idempotent.get(spec.idempotencyKey) as T
-    }
-    const durable = await this.findDurableIdempotent(spec.idempotencyKey)
-    if (durable !== undefined) {
-      this.idempotent.set(spec.idempotencyKey, durable)
-      return durable as T
-    }
-
     const baseHead = await this.readHead()
     const baseCommit = baseHead === undefined ? undefined : await this.readCommit(baseHead.commitId)
     if (baseHead !== undefined && baseCommit === undefined) {
@@ -126,6 +132,14 @@ export class Kernel implements StoreKernel {
     }
     if (baseHead !== undefined && baseCommit !== undefined && commitSha(baseCommit) !== baseHead.commitSha256) {
       throw new StoreCorruptError('head commit hash does not match', { commitId: baseHead.commitId })
+    }
+    if (this.idempotent.has(spec.idempotencyKey)) {
+      return this.idempotent.get(spec.idempotencyKey) as T
+    }
+    const durable = await this.findDurableIdempotent(spec.idempotencyKey, baseCommit)
+    if (durable !== undefined) {
+      this.idempotent.set(spec.idempotencyKey, durable.value)
+      return durable.value as T
     }
     if (spec.expectedHead !== undefined && baseHead?.commitId !== spec.expectedHead) {
       throw new StoreConflictError('expected head does not match the published head', {
@@ -137,6 +151,7 @@ export class Kernel implements StoreKernel {
     const baseRoots = await this.loadRoots(baseCommit)
     const transaction = new Transaction(this, spec, baseRoots)
     const result = await run(transaction)
+    transaction.recordIdempotency(spec.idempotencyKey, result)
 
     const rootObjects = new Map<string, Uint8Array>()
     const domainHashes: Partial<Record<DomainId, string>> = { ...(baseCommit?.domains ?? {}) }
@@ -219,7 +234,7 @@ export class Kernel implements StoreKernel {
     let count = 0
     while (cursor !== undefined && count < retain) {
       const commit = await this.readCommit(cursor)
-      if (commit === undefined) break
+      if (commit === undefined) throw new StoreCorruptError('commit chain is missing a commit', { commitId: cursor })
       keep.add(commit.commitId)
       cursor = commit.parent ?? undefined
       count += 1
@@ -234,9 +249,9 @@ export class Kernel implements StoreKernel {
         if (hash === undefined) continue
         liveObjects.add(hash)
         const bytes = await this.storage.readObject(hash)
-        if (bytes === undefined) continue
+        if (bytes === undefined) throw new StoreCorruptError(`domain ${domain} object is missing`, { domain })
         const codecs = this.codecs.get(domain)
-        if (codecs === undefined) continue
+        if (codecs === undefined) throw new StoreCorruptError(`domain ${domain} has no registered codec for GC`, { domain })
         for (const raw of Object.values(parseDomainRoot(bytes, domain).records)) {
           for (const codec of codecs) {
             const value = codec.decode(raw)
@@ -298,14 +313,28 @@ export class Kernel implements StoreKernel {
     return new Uint8Array(bytes)
   }
 
-  private async findDurableIdempotent(key: string): Promise<unknown | undefined> {
-    const head = await this.readHead()
-    let cursor = head?.commitId
+  private async findDurableIdempotent(
+    key: string,
+    baseCommit: Commit | undefined,
+  ): Promise<{ readonly value: unknown } | undefined> {
+    const metaHash = baseCommit?.domains.meta
+    if (metaHash !== undefined) {
+      const bytes = await this.storage.readObject(metaHash)
+      if (bytes === undefined) throw new StoreCorruptError('meta object is missing', { hash: metaHash })
+      if (sha256Hex(bytes) !== metaHash) throw new StoreCorruptError('meta object hash does not match', { hash: metaHash })
+      const root = parseDomainRoot(bytes, 'meta')
+      const raw = root.records[`op/${key}`]
+      if (raw !== undefined) {
+        const record = idempotencyCodec.decode(raw)
+        return { value: record.isVoid ? undefined : record.value }
+      }
+    }
+    let cursor = baseCommit?.commitId
     let seen = 0
     while (cursor !== undefined && seen < 1000) {
       const commit = await this.readCommit(cursor)
       if (commit === undefined) return undefined
-      if (commit.idempotencyKey === key && commit.idempotencyResult !== undefined) return commit.idempotencyResult
+      if (commit.idempotencyKey === key && commit.idempotencyResult !== undefined) return { value: commit.idempotencyResult }
       cursor = commit.parent ?? undefined
       seen += 1
     }
@@ -511,9 +540,27 @@ class Transaction implements Tx {
     return { sha256, bytes: copy.byteLength }
   }
 
+  recordIdempotency(key: string, result: unknown): void {
+    let value: unknown = null
+    let isVoid = false
+    if (result === undefined) {
+      isVoid = true
+    } else {
+      try {
+        value = JSON.parse(JSON.stringify(result)) as unknown
+      } catch {
+        return
+      }
+    }
+    const record: IdempotencyRecord = { schemaVersion: 1, key, value, isVoid }
+    this.stateFor('meta').values.set(`op/${key}`, record)
+  }
+
   writes(): ReadonlyMap<DomainId, Record<string, unknown>> {
     const out = new Map<DomainId, Record<string, unknown>>()
-    for (const domain of this.spec.writes) {
+    const domains = new Set<DomainId>(this.spec.writes)
+    if (this.states.has('meta')) domains.add('meta')
+    for (const domain of domains) {
       const state = this.stateFor(domain)
       const records: Record<string, unknown> = Object.fromEntries(state.base)
       for (const [key, value] of state.values) {
@@ -538,7 +585,8 @@ class Transaction implements Tx {
   private stateFor(domain: DomainId): { readonly base: ReadonlyMap<string, unknown>; readonly values: Map<string, unknown> } {
     const existing = this.states.get(domain)
     if (existing !== undefined) return existing
-    const state = { base: this.baseRoots.get(domain) ?? new Map<string, unknown>(), values: new Map<string, unknown>() }
+    const readable = this.spec.reads.includes(domain) || domain === 'meta'
+    const state = { base: readable ? this.baseRoots.get(domain) ?? new Map<string, unknown>() : new Map<string, unknown>(), values: new Map<string, unknown>() }
     this.states.set(domain, state)
     return state
   }

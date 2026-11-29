@@ -96,6 +96,15 @@ describe('FileKernel fault injection', () => {
     await expect(kernel.snapshot()).rejects.toThrow(/hash does not match/)
   })
 
+  it('refuses to GC when the head commit is missing', async () => {
+    const fs = new MemoryFs()
+    const kernel = new FileKernel(fs, '/home', { fence: noFence })
+    await kernel.transact(spec('a'), tx => { tx.put(notes, 'a', { text: 'one' }) })
+    const commits = await fs.list('/home/commits')
+    for (const commit of commits) await fs.remove(`/home/commits/${commit}`)
+    await expect(kernel.collectGarbage(1)).rejects.toThrow(/commit chain is missing/)
+  })
+
   it('serializes two kernels with one fence and rejects the stale writer', async () => {
     const fs = new MemoryFs()
     const fence = new SerialFence()

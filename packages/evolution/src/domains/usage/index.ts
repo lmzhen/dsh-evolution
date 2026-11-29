@@ -48,7 +48,7 @@ export class UsageService {
     if (!Number.isSafeInteger(delta) || delta === 0) {
       throw new StoreFailure('store-invalid-value', 'user', 'usage delta must be a non-zero integer')
     }
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'increment'), tx => {
       const current = tx.get(codec, keyOf(key))
       const count = (current?.count ?? 0) + delta
       if (count < 0) throw new StoreFailure('store-invalid-value', 'user', `usage count would become negative: ${key}`)
@@ -69,7 +69,7 @@ export class UsageService {
     if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 1) {
       throw new StoreFailure('store-invalid-value', 'user', 'usage score must be between 0 and 1')
     }
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'setScore'), tx => {
       const current = tx.get(codec, keyOf(key))
       const next: UsageRecord = {
         schemaVersion: 1,
@@ -97,12 +97,12 @@ export class UsageService {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.key.localeCompare(b.key))
   }
 
-  private spec(options: UsageWriteOptions) {
+  private spec(options: UsageWriteOptions, action: string) {
     return {
       reads: ['usage'] as const,
       writes: ['usage'] as const,
       opId: options.opId,
-      idempotencyKey: `usage:${options.opId}`,
+      idempotencyKey: `usage.${action}:${options.opId}`,
       ...(options.expectedHead === undefined ? {} : { expectedHead: options.expectedHead }),
     }
   }

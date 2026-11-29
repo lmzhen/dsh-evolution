@@ -73,7 +73,7 @@ export class MemoryService {
     const id = this.newId()
     requireId(id)
     const at = this.timestamp()
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'create'), tx => {
       const record: MemoryRecord = {
         schemaVersion: 1,
         id,
@@ -91,7 +91,7 @@ export class MemoryService {
   async update(id: string, input: { readonly title?: string; readonly body?: string; readonly tags?: readonly string[] }, options: MemoryWriteOptions): Promise<MemoryRecord> {
     requireId(id)
     const at = this.timestamp()
-    return await this.kernel.transact(this.spec(options), tx => {
+    return await this.kernel.transact(this.spec(options, 'update'), tx => {
       const current = tx.get(codec, key(id))
       if (current === undefined) throw new StoreFailure('store-invalid-value', 'user', `memory not found: ${id}`)
       const next: MemoryRecord = {
@@ -129,18 +129,18 @@ export class MemoryService {
 
   async delete(id: string, options: MemoryWriteOptions): Promise<void> {
     requireId(id)
-    await this.kernel.transact(this.spec(options), tx => {
+    await this.kernel.transact(this.spec(options, 'delete'), tx => {
       if (tx.get(codec, key(id)) === undefined) throw new StoreFailure('store-invalid-value', 'user', `memory not found: ${id}`)
       tx.delete(codec, key(id))
     })
   }
 
-  private spec(options: MemoryWriteOptions) {
+  private spec(options: MemoryWriteOptions, action: string) {
     return {
       reads: ['memory'] as const,
       writes: ['memory'] as const,
       opId: options.opId,
-      idempotencyKey: `memory:${options.opId}`,
+      idempotencyKey: `memory.${action}:${options.opId}`,
       ...(options.expectedHead === undefined ? {} : { expectedHead: options.expectedHead }),
     }
   }

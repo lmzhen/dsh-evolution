@@ -68,6 +68,10 @@ export function dataOperations(): readonly OperationDefinition<EvolutionContext,
         route: { method: 'GET', path: '/memory' },
         ui: { panel: 'memory', action: 'list', labelKey: 'memory.list.label' },
       },
+      parseRoute(request) {
+        const tag = request.query?.tag
+        return tag === undefined ? {} : { tag }
+      },
       async run(context, input) {
         return { records: await context.memory.list({ ...(input.tag === undefined ? {} : { tag: input.tag }) }) }
       },
@@ -84,6 +88,15 @@ export function dataOperations(): readonly OperationDefinition<EvolutionContext,
         },
         route: { method: 'GET', path: '/activity' },
         ui: { panel: 'activity', action: 'list', labelKey: 'activity.list.label' },
+      },
+      parseRoute(request) {
+        const kind = request.query?.kind
+        const limitText = request.query?.limit
+        const limit = limitText === undefined ? undefined : Number(limitText)
+        return {
+          ...(kind === undefined ? {} : { kind }),
+          ...(limit === undefined ? {} : { limit }),
+        }
       },
       async run(context, input) {
         return {
@@ -106,6 +119,10 @@ export function dataOperations(): readonly OperationDefinition<EvolutionContext,
         },
         route: { method: 'GET', path: '/discovery' },
         ui: { panel: 'discovery', action: 'list', labelKey: 'discovery.list.label' },
+      },
+      parseRoute(request) {
+        const state = request.query?.state
+        return state === undefined ? {} : { state: state as DiscoveryState }
       },
       async run(context, input) {
         return { sessions: await context.discovery.list(input.state) }

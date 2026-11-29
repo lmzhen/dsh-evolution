@@ -55,6 +55,27 @@ describe('SkillService', () => {
     expect(undone.description).toBe('new v1')
   })
 
+  it('writes YAML-safe frontmatter without duplicate keys', async () => {
+    const { kernel, skills } = service()
+    const created = await skills.create({
+      name: 'gamma',
+      description: 'Use when: review',
+      files: [{ path: 'SKILL.md', text: '# Gamma\n' }],
+    }, { opId: 'create-gamma' })
+    const blob = created.manifest.files.find(file => file.path === 'SKILL.md')!.blob
+    const text = new TextDecoder().decode(await (await kernel.snapshot()).blob(blob))
+    expect(text).toContain('description: "Use when: review"')
+    const second = await skills.create({
+      name: 'delta',
+      description: 'Delta',
+      files: [{ path: 'SKILL.md', text: '---\nname: delta\ndescription:\n---\n# Delta\n' }],
+    }, { opId: 'create-delta' })
+    const deltaBlob = second.manifest.files.find(file => file.path === 'SKILL.md')!.blob
+    const deltaText = new TextDecoder().decode(await (await kernel.snapshot()).blob(deltaBlob))
+    expect(deltaText.match(/^description:/gm)?.length).toBe(1)
+    expect(deltaText).toContain('description: "Delta"')
+  })
+
   it('rejects duplicate names and unsafe paths', async () => {
     const { skills } = service()
     await skills.create({ name: 'alpha', description: 'A', files }, { opId: 'create' })

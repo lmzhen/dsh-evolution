@@ -2,8 +2,10 @@
 
 import { StoreFailure } from '../kernel/index.ts'
 
-export function parseJsonCommandInput(args: readonly string[]): Record<string, unknown> {
-  const raw = args.join(' ').trim()
+export function parseJsonCommandInput(_args: readonly string[], rawInput?: string): Record<string, unknown> {
+  const text = rawInput?.trim() ?? _args.join(' ').trim()
+  const start = text.indexOf('{')
+  const raw = start === -1 ? '' : text.slice(start)
   if (raw.length === 0) throw new StoreFailure('store-invalid-value', 'user', 'command requires a JSON object argument')
   let value: unknown
   try {

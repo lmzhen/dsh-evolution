@@ -80,8 +80,8 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
         route: { method: 'POST', path: '/merge/start' },
         ui: { panel: 'merge', action: 'start', labelKey: 'merge.start.label' },
       },
-      parseCommand(args) {
-        return parseJsonCommandInput(args) as unknown as MergeStartInput
+      parseCommand(args, raw) {
+        return parseJsonCommandInput(args, raw) as unknown as MergeStartInput
       },
       async run(context, input) {
         return { run: await context.merge.startRun({ kind: input.kind }, { opId: input.opId }) }
@@ -99,6 +99,10 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
         },
         route: { method: 'GET', path: '/merge/queue' },
         ui: { panel: 'merge', action: 'queue', labelKey: 'merge.queue.label' },
+      },
+      parseRoute(request) {
+        const state = request.query?.state
+        return state === undefined ? {} : { state: state as MergeQueueState }
       },
       async run(context, input) {
         return { entries: await context.merge.queue(input.state) }
@@ -123,6 +127,11 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
       parseCommand(args) {
         const id = args[0]
         if (args.length !== 1 || id === undefined) throw new StoreFailure('store-invalid-value', 'user', 'usage: evolution merge report <runId>')
+        return { id }
+      },
+      parseRoute(request) {
+        const id = request.query?.id
+        if (id === undefined || id.length === 0) throw new StoreFailure('store-invalid-value', 'user', 'query parameter id is required')
         return { id }
       },
       async run(context, input) {

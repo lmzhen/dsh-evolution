@@ -120,8 +120,8 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
         route: { method: 'POST', path: '/skills/create' },
         ui: { panel: 'skills', action: 'create', labelKey: 'skills.create.label' },
       },
-      parseCommand(args) {
-        return parseJsonCommandInput(args) as unknown as SkillCreateInput
+      parseCommand(args, raw) {
+        return parseJsonCommandInput(args, raw) as unknown as SkillCreateInput
       },
       async run(context, input) {
         return {
@@ -154,8 +154,8 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
         route: { method: 'POST', path: '/skills/update' },
         ui: { panel: 'skills', action: 'update', labelKey: 'skills.update.label' },
       },
-      parseCommand(args) {
-        return parseJsonCommandInput(args) as unknown as SkillUpdateInput
+      parseCommand(args, raw) {
+        return parseJsonCommandInput(args, raw) as unknown as SkillUpdateInput
       },
       async run(context, input) {
         return {
@@ -185,8 +185,8 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
         route: { method: 'POST', path: '/skills/undo' },
         ui: { panel: 'skills', action: 'undo', labelKey: 'skills.undo.label' },
       },
-      parseCommand(args) {
-        return parseJsonCommandInput(args) as unknown as SkillUndoInput
+      parseCommand(args, raw) {
+        return parseJsonCommandInput(args, raw) as unknown as SkillUndoInput
       },
       async run(context, input) {
         return {

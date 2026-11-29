@@ -31,4 +31,13 @@ describe('CurationService', () => {
     await expect(curation.apply('c1', { opId: 'apply' })).rejects.toThrow(/rejected, not approved/)
     await expect(curation.get('missing')).resolves.toBeUndefined()
   })
+
+  it('does not reuse one opId across different write operations', async () => {
+    const { kernel, curation } = service()
+    await kernel.bootstrap()
+    const item = await curation.create({ kind: 'skill', title: 'Shared' }, { opId: 'shared' })
+    const decided = await curation.decide(item.id, 'approved', 'ok', { opId: 'shared' })
+    expect(decided.state).toBe('approved')
+    expect((await curation.get(item.id))?.state).toBe('approved')
+  })
 })
