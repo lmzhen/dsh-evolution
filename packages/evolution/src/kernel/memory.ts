@@ -29,6 +29,7 @@ import type {
   CommitId,
   CommitPayload,
   ConvergeReport,
+  BlobRef,
   DomainCodec,
   DomainId,
   DomainRoot,
@@ -64,6 +65,28 @@ interface IdempotencyRecord {
   readonly key: string
   readonly value: unknown
   readonly isVoid: boolean
+  readonly createdAt: string
+}
+
+const MAX_IDEMPOTENCY_RECORDS = 4096
+
+function blobRefsIn(value: unknown): BlobRef[] {
+  const out: BlobRef[] = []
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item)
+      return
+    }
+    if (typeof node !== 'object' || node === null) return
+    const record = node as Record<string, unknown>
+    if (typeof record.sha256 === 'string' && /^[0-9a-f]{64}$/.test(record.sha256)
+      && typeof record.bytes === 'number' && Number.isSafeInteger(record.bytes)) {
+      out.push({ sha256: record.sha256, bytes: record.bytes })
+    }
+    for (const child of Object.values(record)) visit(child)
+  }
+  visit(value)
+  return out
 }
 
 const idempotencyCodec: DomainCodec<IdempotencyRecord> = {
@@ -71,6 +94,7 @@ const idempotencyCodec: DomainCodec<IdempotencyRecord> = {
   version: 1,
   encode: value => value,
   decode: raw => raw as IdempotencyRecord,
+  referencedBlobs: record => blobRefsIn(record.value),
 }
 
 function isDomainId(value: string): value is DomainId {
@@ -178,11 +202,6 @@ export class Kernel implements StoreKernel {
       if (!rootObjects.has(hash)) rootObjects.set(hash, bytes)
     }
 
-    // Immutable objects are safe outside the fence; a crash here leaves only
-    // unreachable objects, which GC removes.
-    for (const [hash, bytes] of rootObjects) await this.storage.writeObject(hash, bytes)
-    this.hooks.onFault?.('after-objects')
-
     const expectedAtCommit = spec.expectedHead ?? baseHead?.commitId
     await this.serializeCommit(async () => {
       if (this.closed) throw new StoreUnavailableError('store is closed')
@@ -194,6 +213,11 @@ export class Kernel implements StoreKernel {
             actual: current?.commitId ?? 'none',
           })
         }
+        // Objects and commit/head must be one fenced unit: a concurrent GC may only
+        // delete objects unreachable from the published head, so an in-flight object
+        // cannot be visible to GC between its write and the commit that reaches it.
+        for (const [hash, bytes] of rootObjects) await this.storage.writeObject(hash, bytes)
+        this.hooks.onFault?.('after-objects')
         const payload: CommitPayload = {
           schemaVersion: 1,
           parent: current?.commitId ?? null,
@@ -216,6 +240,10 @@ export class Kernel implements StoreKernel {
     })
 
     this.idempotent.set(spec.idempotencyKey, result)
+    if (this.idempotent.size > MAX_IDEMPOTENCY_RECORDS) {
+      const oldest = this.idempotent.keys().next().value
+      if (oldest !== undefined) this.idempotent.delete(oldest)
+    }
     return result
   }
 
@@ -395,15 +423,17 @@ export class Kernel implements StoreKernel {
   }
 
   private async recoverGenesisHead(): Promise<Head | undefined> {
-    const commits = await this.storage.listCommitIds()
-    if (commits.length !== 1) return undefined
-    const commit = await this.readCommit(commits[0]!)
-    if (commit === undefined || commit.parent !== null) return undefined
-    const head = createHead(commit, 1, this.isoNow())
-    await this.serializeCommit(async () => await this.fence.run(async () => {
+    return await this.serializeCommit(async () => await this.fence.run(async () => {
+      const text = await this.storage.readHeadText()
+      if (text !== undefined) return parseHead(text)
+      const commits = await this.storage.listCommitIds()
+      if (commits.length !== 1) return undefined
+      const commit = await this.readCommit(commits[0]!)
+      if (commit === undefined || commit.parent !== null) return undefined
+      const head = createHead(commit, 1, this.isoNow())
       await this.storage.writeHeadText(canonicalJson(head))
+      return head
     }))
-    return head
   }
 
   private async requireHead(): Promise<Head> {
@@ -574,11 +604,20 @@ class Transaction implements Tx {
       try {
         value = JSON.parse(JSON.stringify(result)) as unknown
       } catch {
-        return
+        throw new StoreFailure('store-invalid-value', 'bug', 'transaction result is not JSON-serializable')
       }
     }
-    const record: IdempotencyRecord = { schemaVersion: 1, key, value, isVoid }
-    this.stateFor('meta').values.set(`op/${key}`, record)
+    const state = this.stateFor('meta')
+    if (!state.base.has(`op/${key}`) && !state.values.has(`op/${key}`) && state.base.size + state.values.size >= MAX_IDEMPOTENCY_RECORDS) {
+      const candidates = [...state.base.entries()]
+        .filter(([entry]) => entry.startsWith('op/'))
+        .map(([entry, raw]) => ({ entry, createdAt: idempotencyCodec.decode(raw).createdAt ?? '' }))
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      const remove = state.base.size + state.values.size - MAX_IDEMPOTENCY_RECORDS + 1
+      for (const candidate of candidates.slice(0, remove)) state.values.set(candidate.entry, undefined)
+    }
+    const record: IdempotencyRecord = { schemaVersion: 1, key, value, isVoid, createdAt: new Date().toISOString() }
+    state.values.set(`op/${key}`, record)
   }
 
   writes(): ReadonlyMap<DomainId, Record<string, unknown>> {

@@ -96,7 +96,7 @@ function requireText(value: string, field: string): string {
 }
 
 /** Build a manifest from text files; every file is one content-addressed blob. */
-function frontmatterDescription(files: readonly SkillFileInput[]): string | undefined {
+function frontmatterValue(files: readonly SkillFileInput[], field: 'description' | 'whenToUse'): string | undefined {
   const skill = files.find(file => file.path === 'SKILL.md' && 'text' in file)
   if (skill === undefined || !('text' in skill)) return undefined
   const lines = skill.text.replace(/^\uFEFF/, '').split(/\r?\n/)
@@ -104,8 +104,8 @@ function frontmatterDescription(files: readonly SkillFileInput[]): string | unde
   for (let index = 1; index < lines.length; index += 1) {
     const line = lines[index]?.trim() ?? ''
     if (line === '---') return undefined
-    if (!line.startsWith('description:')) continue
-    const raw = line.slice('description:'.length).trim()
+    if (!line.startsWith(`${field}:`)) continue
+    const raw = line.slice(field.length + 1).trim()
     if (raw.length === 0) return undefined
     if (raw.startsWith('"') || raw.startsWith("'")) {
       try {
@@ -246,7 +246,8 @@ export class SkillService {
     readonly files: readonly SkillFileInput[]
   }, options: SkillWriteOptions): Promise<SkillRecord> {
     const name = requireName(input.name)
-    const description = requireText(frontmatterDescription(input.files) ?? input.description, 'description')
+    const description = requireText(frontmatterValue(input.files, 'description') ?? input.description, 'description')
+    const whenToUse = frontmatterValue(input.files, 'whenToUse') ?? input.whenToUse
     const updatedAt = new Date(this.now()).toISOString()
     return await this.kernel.transact({
       reads: ['skills'],
@@ -262,7 +263,7 @@ export class SkillService {
         if (key.startsWith(`${HISTORY_PREFIX}${name}/`)) tx.delete(historyCodec, key)
       }
       const manifest = buildManifest(input.files, name, description, tx)
-      const record = toRecord({ name, description, ...(input.whenToUse === undefined ? {} : { whenToUse: input.whenToUse }), manifest, revision: 1, updatedAt })
+      const record = toRecord({ name, description, ...(whenToUse === undefined ? {} : { whenToUse }), manifest, revision: 1, updatedAt })
       tx.put(skillCodec, skillKey(name), record)
       tx.put(historyCodec, historyKey(name, 1), toHistory(record, updatedAt))
       return record
@@ -275,7 +276,7 @@ export class SkillService {
     readonly files: readonly SkillFileInput[]
   }, options: SkillWriteOptions): Promise<SkillRecord> {
     requireName(name)
-    const description = requireText(frontmatterDescription(input.files) ?? input.description, 'description')
+    const description = requireText(frontmatterValue(input.files, 'description') ?? input.description, 'description')
     const updatedAt = new Date(this.now()).toISOString()
     return await this.kernel.transact({
       reads: ['skills'],
@@ -287,10 +288,11 @@ export class SkillService {
       const current = tx.get(skillCodec, skillKey(name))
       if (current === undefined) throw new StoreFailure('store-invalid-value', 'user', `skill not found: ${name}`)
       const manifest = buildManifest(input.files, name, description, tx)
+      const whenToUse = frontmatterValue(input.files, 'whenToUse') ?? input.whenToUse ?? current.whenToUse
       const record = toRecord({
         name,
         description,
-        ...(input.whenToUse === undefined ? {} : { whenToUse: input.whenToUse }),
+        ...(whenToUse === undefined ? {} : { whenToUse }),
         manifest,
         revision: current.revision + 1,
         updatedAt,

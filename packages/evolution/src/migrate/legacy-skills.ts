@@ -59,6 +59,7 @@ export async function importLegacySkills(
   const skipped: string[] = []
   const failed: Array<{ name: string; reason: string }> = []
   const prefix = options.opIdPrefix ?? 'legacy'
+  const nonce = Date.now().toString(36)
 
   for (const name of await fs.list(skillsRoot)) {
     if (name.startsWith('.') || name.includes('/')) continue
@@ -110,7 +111,7 @@ export async function importLegacySkills(
         description: frontmatter.description ?? fallbackDescription(skillText, name),
         ...(frontmatter.whenToUse === undefined ? {} : { whenToUse: frontmatter.whenToUse }),
         files: inputs,
-      }, { opId: `${prefix}:skill:${name}` })
+      }, { opId: `${prefix}:skill:${name}:${nonce}` })
       imported.push(name)
     } catch (error) {
       failed.push({ name, reason: error instanceof Error ? error.message : String(error) })

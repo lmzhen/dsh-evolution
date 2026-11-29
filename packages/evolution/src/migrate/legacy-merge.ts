@@ -83,6 +83,7 @@ export async function importLegacyMerge(
   legacyRoot: string,
 ): Promise<LegacyMergeImportReport> {
   const root = legacyRoot.replace(/[\\/]+$/, '')
+  const nonce = Date.now().toString(36)
   const imported: string[] = []
   const skipped: string[] = []
   const failed: Array<{ id: string; reason: string }> = []
@@ -101,6 +102,10 @@ export async function importLegacyMerge(
 
   const existing = new Set((await merge.list()).map(run => run.id))
   for (const run of runs) {
+    if (run === null || typeof run !== 'object') {
+      failed.push({ id: '<unknown>', reason: 'run is not an object' })
+      continue
+    }
     if (typeof run.id !== 'string' || run.id.length === 0) {
       failed.push({ id: '<unknown>', reason: 'run id is missing' })
       continue
@@ -151,7 +156,7 @@ export async function importLegacyMerge(
         ...(endedAt === undefined ? {} : { endedAt }),
         ...(totals === undefined ? {} : { totals }),
         ...(report === undefined ? {} : { body: report }),
-      }, { opId: `legacy:merge-run:${run.id}` }) satisfies MergeRunRecord
+      }, { opId: `legacy:merge-run:${run.id}:${nonce}` }) satisfies MergeRunRecord
       imported.push(record.id)
       if (reportProblem !== undefined) failed.push({ id: run.id, reason: reportProblem })
     } catch (error) {
@@ -179,6 +184,7 @@ export async function importLegacyMergeQueue(
   legacyRoot: string,
 ): Promise<LegacyMergeQueueReport> {
   const root = legacyRoot.replace(/[\\/]+$/, '')
+  const nonce = Date.now().toString(36)
   const imported: string[] = []
   const skipped: string[] = []
   const failed: Array<{ id: string; reason: string }> = []
@@ -196,6 +202,10 @@ export async function importLegacyMergeQueue(
 
   const existing = new Set((await merge.queue()).map(entry => entry.id))
   for (const row of rows) {
+    if (row === null || typeof row !== 'object') {
+      failed.push({ id: '<unknown>', reason: 'queue row is not an object' })
+      continue
+    }
     if (typeof row.id !== 'string' || row.id.length === 0) {
       failed.push({ id: '<unknown>', reason: 'queue row id is missing' })
       continue
@@ -221,7 +231,7 @@ export async function importLegacyMergeQueue(
         attempts: Number.isSafeInteger(row.attempts) && (row.attempts as number) >= 0 ? row.attempts as number : 0,
         updatedAt,
         ...(typeof failure === 'string' ? { lastError: failure } : {}),
-      }, { opId: `legacy:merge-queue:${row.id}` })
+      }, { opId: `legacy:merge-queue:${row.id}:${nonce}` })
       imported.push(record.id)
     } catch (error) {
       failed.push({ id: row.id, reason: error instanceof Error ? error.message : String(error) })

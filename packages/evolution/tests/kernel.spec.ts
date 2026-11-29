@@ -251,6 +251,24 @@ describe('MemoryKernel', () => {
     await expect(inFlight).rejects.toThrow(/closed/)
   })
 
+  it('keeps in-flight objects when GC starts during commit', async () => {
+    let kernel: MemoryKernel
+    let started = false
+    kernel = new MemoryKernel({
+      hooks: {
+        onFault: point => {
+          if (point === 'after-objects' && !started) {
+            started = true
+            void kernel.collectGarbage(1)
+          }
+        },
+      },
+    })
+    await kernel.transact(spec(), tx => { tx.put(notes, 'a', { text: 'one' }) })
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect((await kernel.snapshot()).query(notes, 'a')).toMatchObject({ text: 'one' })
+  })
+
   it('rejects writes to an undeclared domain and requires reads for writes', async () => {
     const kernel = new MemoryKernel()
     await expect(kernel.transact(spec({ reads: [], writes: ['meta'] }), tx => {

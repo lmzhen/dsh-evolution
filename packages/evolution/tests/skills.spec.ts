@@ -82,6 +82,25 @@ describe('SkillService', () => {
     expect(sourced.description).toBe('File wins')
   })
 
+  it('preserves whenToUse across update and reads it from SKILL.md', async () => {
+    const { skills } = service()
+    const created = await skills.create({
+      name: 'zeta',
+      description: 'Zeta',
+      whenToUse: 'use zeta',
+      files: [{ path: 'SKILL.md', text: '# Zeta\n' }],
+    }, { opId: 'create-zeta' })
+    expect(created.whenToUse).toBe('use zeta')
+    const updated = await skills.update('zeta', { description: 'Zeta 2', files: [{ path: 'SKILL.md', text: '# Zeta 2\n' }] }, { opId: 'update-zeta' })
+    expect(updated.whenToUse).toBe('use zeta')
+    const fromFile = await skills.create({
+      name: 'eta',
+      description: 'Eta',
+      files: [{ path: 'SKILL.md', text: '---\nname: eta\ndescription: Eta\nwhenToUse: from file\n---\n# Eta\n' }],
+    }, { opId: 'create-eta' })
+    expect(fromFile.whenToUse).toBe('from file')
+  })
+
   it('rejects duplicate names and unsafe paths', async () => {
     const { skills } = service()
     await skills.create({ name: 'alpha', description: 'A', files }, { opId: 'create' })

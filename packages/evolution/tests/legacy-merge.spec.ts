@@ -42,6 +42,22 @@ describe('legacy merge import', () => {
     expect(second).toEqual({ imported: [], skipped: ['r1', 'r2'], failed: [] })
   })
 
+  it('reports a malformed run without aborting the batch', async () => {
+    const fs = new MemoryFs()
+    await fs.writeTextAtomic('/legacy/evolution/runs.json', JSON.stringify({
+      runs: [
+        { id: 'r1', state: 'succeeded', command: 'scan', startedAt: 1_000 },
+        null,
+      ],
+    }))
+    const kernel = new MemoryKernel()
+    await kernel.bootstrap()
+    const merge = new MergeService(kernel, { now: () => 1_000 })
+    const report = await importLegacyMerge(merge, fs, '/legacy')
+    expect(report.imported).toEqual(['r1'])
+    expect(report.failed).toEqual([{ id: '<unknown>', reason: 'run is not an object' }])
+  })
+
   it('does not attach a report whose runId points at another run', async () => {
     const fs = new MemoryFs()
     await fs.writeTextAtomic('/legacy/evolution/runs.json', JSON.stringify({ runs: [{ id: 'r1', state: 'succeeded', command: 'scan', startedAt: 1_000 }] }))

@@ -31,4 +31,17 @@ describe('legacy skill import', () => {
     expect(second.skipped).toEqual(['alpha', 'existing'])
     expect(second.failed).toEqual([{ name: 'broken', reason: 'SKILL.md is missing' }])
   })
+
+  it('reimports a deleted skill instead of replaying the old idempotent result', async () => {
+    const fs = new MemoryFs()
+    await fs.writeTextAtomic('/legacy/skills/alpha/SKILL.md', '---\ndescription: Alpha\n---\n# Alpha\n')
+    const kernel = new MemoryKernel()
+    await kernel.bootstrap()
+    const skills = new SkillService(kernel, () => 1_000)
+    expect((await importLegacySkills(skills, fs, '/legacy')).imported).toEqual(['alpha'])
+    await skills.delete('alpha', { opId: 'delete-alpha' })
+    const second = await importLegacySkills(skills, fs, '/legacy')
+    expect(second.imported).toEqual(['alpha'])
+    expect(await skills.get('alpha')).toBeDefined()
+  })
 })

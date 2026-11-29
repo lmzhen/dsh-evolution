@@ -35,6 +35,7 @@ export async function importLegacyCuration(
   legacyRoot: string,
 ): Promise<LegacyCurationImportReport> {
   const root = legacyRoot.replace(/[\\/]+$/, '')
+  const nonce = Date.now().toString(36)
   const imported: string[] = []
   const skipped: string[] = []
   const failed: Array<{ id: string; reason: string }> = []
@@ -51,7 +52,11 @@ export async function importLegacyCuration(
   }
 
   const existing = new Set((await curation.list()).map(record => record.id))
-  for (const review of Object.values(document as Record<string, LegacyReview>)) {
+  for (const review of Object.values(document as Record<string, LegacyReview | null>)) {
+    if (review === null || typeof review !== 'object') {
+      failed.push({ id: '<unknown>', reason: 'review is not an object' })
+      continue
+    }
     if (typeof review.id !== 'string' || review.id.length === 0) {
       failed.push({ id: '<unknown>', reason: 'review id is missing' })
       continue
@@ -83,7 +88,7 @@ export async function importLegacyCuration(
             },
           }
           : {}),
-      }, { opId: `legacy:curation:${review.id}` })
+      }, { opId: `legacy:curation:${review.id}:${nonce}` })
       imported.push(review.id)
     } catch (error) {
       failed.push({ id: review.id, reason: error instanceof Error ? error.message : String(error) })
