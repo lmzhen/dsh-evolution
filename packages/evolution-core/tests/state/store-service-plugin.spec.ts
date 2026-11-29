@@ -12,7 +12,7 @@ import { nodeEvolutionIo } from '../../src/io.ts'
 describe('evolutionStore service provider', () => {
   it('is absent without the v2 marker', async () => {
     const root = await tempRoot('dsh-store-provider-off-')
-    const ctx = await mountStateStack(root)
+    const ctx = await mountStateStack(root, { activationReady: false })
     const previous = process.env.DSH_EVOLUTION_HOME
     process.env.DSH_EVOLUTION_HOME = root
     try { await ctx.plugin(StorePlugin) } finally {
@@ -39,7 +39,7 @@ describe('evolutionStore service provider', () => {
       curator: null,
       pending: {},
     })
-    const ctx = await mountStateStack(root)
+    const ctx = await mountStateStack(root, { activationReady: false })
     const previous = process.env.DSH_EVOLUTION_HOME
     process.env.DSH_EVOLUTION_HOME = root
     try {
@@ -61,7 +61,7 @@ describe('evolutionStore service provider', () => {
     const root = await tempRoot('dsh-store-provider-on-')
     await mkdir(join(root, 'state'), { recursive: true })
     await writeFile(join(root, 'state', STATE_V2_MIGRATION_MARKER), '{}\n')
-    const ctx = await mountStateStack(root)
+    const ctx = await mountStateStack(root, { activationReady: false })
     const previous = process.env.DSH_EVOLUTION_HOME
     process.env.DSH_EVOLUTION_HOME = root
     try { await ctx.plugin(StorePlugin) } finally {
@@ -75,7 +75,7 @@ describe('evolutionStore service provider', () => {
     const root = await tempRoot('dsh-store-provider-hmr-')
     await mkdir(join(root, 'state'), { recursive: true })
     await writeFile(join(root, 'state', STATE_V2_MIGRATION_MARKER), '{}\n')
-    const ctx = await mountStateStack(root)
+    const ctx = await mountStateStack(root, { activationReady: false })
     const previous = process.env.DSH_EVOLUTION_HOME
     process.env.DSH_EVOLUTION_HOME = root
     try {

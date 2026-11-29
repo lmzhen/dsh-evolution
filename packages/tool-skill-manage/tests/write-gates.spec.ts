@@ -20,6 +20,7 @@ import { readFile } from 'node:fs/promises'
 import { skillPlatformVersion } from '../src/skill-observations.ts'
 import { join } from 'node:path'
 import { tempHome } from '../../test-support/temp-home.ts'
+import { provideActivationReady } from '../../test-support/activation.ts'
 
 /** A session stub: the exec path reads the id, the origin header and the event log. */
 function sessionOf(origin: string | undefined, events: readonly unknown[] = []) {
@@ -81,6 +82,7 @@ async function setup(config: Record<string, unknown> = { skillWriteConfirm: 'ask
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
   await ctx.plugin(SkillUsageRegistry, { root })
   await ctx.plugin(ToolSkillManage, config)
   return { ctx, root }

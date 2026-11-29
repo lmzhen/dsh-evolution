@@ -75,7 +75,7 @@ Build, test, gates and layout rules are in [docs/developer/development.md](../do
 
 ## Canonical facts (single source)
 
-The family uses one naming rule for the services it provides: **every key is prefixed `evolution`**. The two registered exceptions are `memory` and `skillUsage`. Service keys: `evolutionPlatform`, `evolutionState`, `evolutionStateStorage`, `evolutionPolicy`, `evolutionIo`, `evolutionCurator`, `evolutionFeedback`, `evolutionReplay`, `evolutionApproval`, `evolutionMerge`, `evolutionMemoryBudget`, `evolutionProjections`, `evolutionLlm`.
+The family uses one naming rule for the services it provides: **every key is prefixed `evolution`**. The two registered exceptions are `memory` and `skillUsage`. Service keys: `evolutionPlatform`, `evolutionState`, `evolutionStateStorage`, `evolutionActivationReady`, `evolutionPolicy`, `evolutionIo`, `evolutionCurator`, `evolutionFeedback`, `evolutionReplay`, `evolutionApproval`, `evolutionMerge`, `evolutionMemoryBudget`, `evolutionProjections`, `evolutionLlm`.
 
 **Validated platform line: DSH `0.2.2-rc.5`.** Published `@deepseek-ai/dsh-*` ranges declare the exact cohort union `0.2.2-rc.5`; prerelease ranges do not cross platform lines.
 

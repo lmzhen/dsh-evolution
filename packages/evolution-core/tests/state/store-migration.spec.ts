@@ -65,7 +65,7 @@ describe('domain → StateStore migration', () => {
       const io = ctx.evolutionIo.provider()
       await migrateDomainToStore(ctx, { io })
       // A fresh process-like context: provider row, then auto.
-      const restarted = await mountStateStack(evolution)
+      const restarted = await mountStateStack(evolution, { activationReady: false })
       await restarted.plugin(StorePlugin)
       await restarted.plugin(EvolutionState, { provider: 'auto' })
       expect(await restarted.evolutionState.loadReviewState('s1')).toEqual({ turnsSinceMemory: 1, turnsSinceSkill: 2, lastTurn: 3 })

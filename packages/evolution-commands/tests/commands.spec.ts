@@ -1,6 +1,6 @@
 // @tier ci-only
 import { describe, expect, it, vi } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../test-support/activation.ts'
 import { authorityFrom, emptyRecord, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { markerEntryName, newSkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import * as Commands from '../src/index.ts'
@@ -20,13 +20,13 @@ it('README marks the retired mechanical-append command and does not sell it as l
 
 describe('evolution-commands', () => {
   it('loads without the commands service mounted', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(Commands)
     expect(ctx.get('commands')).toBeUndefined()
   })
 
   it('dispatches consolidate and skill restore to the curator service', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     const calls: string[] = []
@@ -99,7 +99,7 @@ describe('evolution-commands', () => {
   // every sibling branch answered with a documented E-3xx. Both session-backed
   // branches must ANSWER, never throw.
   it('answers E-305 instead of throwing when the invocation carries no agent', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     await ctx.plugin(Commands)
@@ -109,7 +109,7 @@ describe('evolution-commands', () => {
   })
 
   it('V27 G0.5 (U-1): learn delivers through the WAKING channel (followup-first, inject fallback)', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: { inject(message: unknown): void; followup?(message: unknown): void } }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     const injected: unknown[] = []
@@ -145,7 +145,7 @@ describe('evolution-commands', () => {
   })
 
   it('0.3.73: learn calls the wake primitive ON the agent (a prototype method keeps its receiver)', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     await ctx.plugin(Commands)
@@ -172,7 +172,7 @@ describe('evolution-commands', () => {
   })
 
   it('skills health renders degraded rows, or states that no degraded row was reported (rc.73 A1; G2)', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     let first = true
@@ -205,7 +205,7 @@ describe('evolution-commands', () => {
   })
 
   it('aggregates by rule id when the curator reports findings (G2 W2)', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> }
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     ctx.provide('evolutionCurator', {
@@ -225,7 +225,7 @@ describe('evolution-commands', () => {
 
   it('records a learn event into the event log when the io registry is mounted (rc.68)', async () => {
     const home = await tempHome('dsh-cmd-learn-event-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: { inject(message: unknown): void } }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
@@ -248,7 +248,7 @@ describe('evolution-commands', () => {
     expect(injected).toHaveLength(1)
   })
 
-  it('curator scope renders the lifecycle lists including quality-warned', async () => {    const ctx = new Context()
+  it('curator scope renders the lifecycle lists including quality-warned', async () => {    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     ctx.provide('evolutionCurator', {
@@ -267,7 +267,7 @@ describe('evolution-commands', () => {
   })
 
   it('restore dispatches the full-state snapshot restore to the curator', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     const calls: string[] = []
@@ -295,7 +295,7 @@ describe('evolution-commands', () => {
     expect(calls).toEqual(['restoreSnapshot', 'restoreSnapshot'])
   })
   it('dispatches curator pause/resume/status to the curator service (G2)', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     const calls: Array<{ paused: boolean }> = []
@@ -329,7 +329,7 @@ describe('evolution-commands', () => {
 
   it('G7.4/C7: the ONE parser answers F-3 and F-4 (order, = spelling, syntax)', async () => {
     const home = await tempHome('evo-commands-parse-e2e-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let handler: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
     ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
@@ -351,7 +351,7 @@ describe('evolution-commands', () => {
 
   it('curator status survives a corrupt lastRunAt (rc.43 regression)', async () => {
 
-    const ctx = new Context()
+    const ctx = activationReadyContext()
 
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
 
@@ -376,7 +376,7 @@ describe('evolution-commands', () => {
   })
 
   it('maintain fails closed without io or subagents', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     await ctx.plugin(Commands)
@@ -395,7 +395,7 @@ describe('evolution-commands', () => {
     const skillDir = join(root, 'demo-skill')
     await mkdir(skillDir, { recursive: true })
     await writeFile(join(skillDir, 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill for pin tests.\n---\n\n# Demo\n', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: Handler | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as Handler }))
     const io = nodeEvolutionIo()
@@ -428,7 +428,7 @@ describe('evolution-commands', () => {
     const skillDir = join(root, 'demo-skill')
     await mkdir(skillDir, { recursive: true })
     await writeFile(join(skillDir, 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill for pin tests.\n---\n\n# Demo\n', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: Handler | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as Handler }))
     ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
@@ -474,7 +474,7 @@ describe('evolution-commands', () => {
     const root = join(dir, 'skills')
     await mkdir(join(root, 'demo-skill'), { recursive: true })
     await writeFile(join(root, 'demo-skill', 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill.\n---\n\n# Demo\n\n## Run\n\ndo it\n', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
@@ -497,7 +497,7 @@ describe('evolution-commands', () => {
     const root = join(dir, 'skills')
     await mkdir(join(root, 'demo-skill'), { recursive: true })
     await writeFile(join(root, 'demo-skill', 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill.\n---\n\n# Demo\n\n## Run\n\ndo it\n', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     const io = nodeEvolutionIo()
@@ -536,7 +536,7 @@ describe('evolution-commands', () => {
     const root = join(dir, 'skills')
     await mkdir(join(root, 'demo-skill'), { recursive: true })
     await writeFile(join(root, 'demo-skill', 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill.\n---\n\n# Demo\n\n## Run\n\ndo it\n', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
@@ -572,7 +572,7 @@ describe('evolution-commands', () => {
     await mkdir(join(skillDir, 'references'), { recursive: true })
     await writeFile(join(skillDir, 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill.\n---\n\n# Demo\n\n## Run\n\ndo it\n', 'utf8')
     await writeFile(join(skillDir, 'references', 'notes.md'), '# notes\n', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     const io = nodeEvolutionIo()
@@ -614,7 +614,7 @@ describe('evolution-commands', () => {
     // the subagent start (so the signal capture below would stay undefined).
     await mkdir(join(root, 'demo-skill'), { recursive: true })
     await writeFile(join(root, 'demo-skill', 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill.\n---\n\n# Demo\n\nbody\n', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     const io = nodeEvolutionIo()
@@ -655,7 +655,7 @@ describe('evolution-commands', () => {
     let markSpawned: (() => void) | undefined
     const spawned = new Promise<void>((resolve) => { markSpawned = resolve })
     try {
-      const ctx = new Context()
+      const ctx = activationReadyContext()
       ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
       ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
       provideChannel(ctx, ({
@@ -711,7 +711,7 @@ describe('evolution-commands', () => {
     const dir = await tempHome('evo-commands-enrichfail-')
     const root = join(dir, 'skills')
     await mkdir(root, { recursive: true })
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let handler: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
     // A library whose first list() throws models an unreadable skills root —
@@ -755,7 +755,7 @@ describe('evolution-commands', () => {
     const root = join(dir, 'skills')
     await mkdir(join(root, 'demo-skill'), { recursive: true })
     await writeFile(join(root, 'demo-skill', 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill.\n---\n\n# Demo\n\nbody\n', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let handler: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
     ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
@@ -786,7 +786,7 @@ describe('evolution-commands', () => {
     const skillDir = join(root, 'demo-skill')
     await mkdir(skillDir, { recursive: true })
     await writeFile(join(skillDir, 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill.\n---\n\n# Demo\n\n## Run\n\ndo it\n', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     const io = nodeEvolutionIo()
@@ -818,7 +818,7 @@ describe('evolution-commands', () => {
     await mkdir(join(skillDir, 'references'), { recursive: true })
     await writeFile(join(skillDir, 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill.\n---\n\n# Demo\n\nbody without a support-file mention\n', 'utf8')
     await writeFile(join(skillDir, 'references', 'dead.md'), 'never read\n', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
@@ -845,7 +845,7 @@ describe('evolution-commands', () => {
     // exist"). The preview must reach the SAME conclusion, not a fake clean
     // bill.
     const dir = await tempRoot('evo-commands-facts-missing-root-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
@@ -868,7 +868,7 @@ describe('evolution-commands', () => {
     const dir = await tempRoot('evo-commands-facts-empty-')
     const root = join(dir, 'skills')
     await mkdir(root, { recursive: true })
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
@@ -888,7 +888,7 @@ describe('evolution-commands', () => {
     const skillDir = join(root, 'demo-skill')
     await mkdir(skillDir, { recursive: true })
     await writeFile(join(skillDir, 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill.\n---\n\n# Demo\n\n## Run\n\ndo it\n', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     const io = nodeEvolutionIo()
@@ -922,7 +922,7 @@ describe('evolution-commands', () => {
     const root = join(dir, 'skills')
     await mkdir(join(root, 'demo-skill'), { recursive: true })
     await writeFile(join(root, 'demo-skill', 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill.\n---\n\n# Demo\n\nbody\n', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let handler: Handler | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as Handler }))
     ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
@@ -959,7 +959,7 @@ describe('evolution-commands', () => {
     const root = join(dir, 'skills')
     await mkdir(join(root, 'demo-skill'), { recursive: true })
     await writeFile(join(root, 'demo-skill', 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill.\n---\n\n# Demo\n\nbody\n', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let handler: Handler | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as Handler }))
     ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
@@ -998,7 +998,7 @@ describe('evolution-commands', () => {
         if (idx >= 0) registry.splice(idx, 1)
       }
     }
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     ctx.provide('commands', { register })
     await ctx.plugin(Commands)
     expect(registry.map(item => item.name)).toEqual(['evolution'])
@@ -1009,7 +1009,7 @@ describe('evolution-commands', () => {
   })
 
   it('help documents the mutations and maintain --facts subcommands (S6.6-1 E-64)', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }>; input?: { hint?: string } } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     await ctx.plugin(Commands)
@@ -1024,7 +1024,7 @@ describe('evolution-commands', () => {
   })
 
   it('removed setup/config commands are unknown and absent from the hint', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let handler: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
     await ctx.plugin(Commands, { root: await mkdtemp(join(tmpdir(), 'evo-commands-removed-')) })
@@ -1040,7 +1040,7 @@ describe('evolution-commands', () => {
   })
 
   it('T4-03: an unknown subcommand (or a known one missing its argument) answers ERROR, not a successful help dump', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     await ctx.plugin(Commands)
@@ -1077,7 +1077,7 @@ describe('evolution-commands', () => {
     const previousHome = process.env.DSH_HOME
     process.env.DSH_HOME = home
     try {
-      const ctx = new Context()
+      const ctx = activationReadyContext()
       let handler: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
       ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
       ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
@@ -1166,7 +1166,7 @@ describe('evolution-commands', () => {
   // JSON.stringify RESOLVE to undefined — the explicit type branch (not a
   // `.length` TypeError) must render the unserializable stub.
   it('pending --detail renders a resolving-undefined staged payload via the explicit branch (F-13/F-13)', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: string; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     ctx.provide('evolutionApproval', {
@@ -1181,7 +1181,7 @@ describe('evolution-commands', () => {
   })
 
   it('S2-P2-22: /evolution release routes to the approval service (happy path, and E-304 on an older service)', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: string; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     const released: string[] = []
@@ -1199,7 +1199,7 @@ describe('evolution-commands', () => {
     expect(released).toEqual(['x1'])
     // A service without the release capability (older build) gets a distinct,
     // actionable error instead of a TypeError.
-    const older = new Context()
+    const older = activationReadyContext()
     let olderCaptured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: string; text: string }> } | undefined
     older.provide('commands', captureCommands((definition) => { olderCaptured = definition as typeof olderCaptured }))
     older.provide('evolutionApproval', { list: async () => [], approve: async () => ({ ok: false, message: 'x' }), reject: async () => ({ ok: false, message: 'x' }) } as never)
@@ -1216,7 +1216,7 @@ describe('evolution-commands', () => {
       { input: 'skill undo demo', what: 'skill undo' },
     ]
     for (const { input, what } of cases) {
-      const ctx = new Context()
+      const ctx = activationReadyContext()
       let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: string; text: string }> } | undefined
       ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
       // The deployment asked for foreground staging (the shipped default once
@@ -1232,7 +1232,7 @@ describe('evolution-commands', () => {
   })
 
   it('v43 (P1-2): the same commands are not refused when the deployment does not stage foreground writes', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: string; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     ctx.provide('evolutionApproval', { isEnabled: true, stageForeground: false, list: async () => [] })
@@ -1246,7 +1246,7 @@ describe('evolution-commands', () => {
   })
 
   it('V24-12: a double-space subcommand variant dispatches instead of returning help as success', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: string; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     ctx.provide('evolutionApproval', {
@@ -1269,7 +1269,7 @@ describe('evolution-commands', () => {
   // core batch). Default-empty semantics: a non-empty list is accepted and the
   // restructure write path behaves exactly as before on threat-free content.
   it('pending --detail renders each record with its staged args, truncated and collapsed by default (F-328)', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     const pendingRecord = {
@@ -1312,7 +1312,7 @@ describe('evolution-commands', () => {
   })
 
   it('V6-41: a damaged mutations/report shape renders unreadable instead of a TypeError (0.3.36)', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: string; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     ctx.provide('evolutionCurator', {
@@ -1336,7 +1336,7 @@ describe('evolution-commands', () => {
   })
 
   it('P2-16 (v38): /evolution curator report surfaces an interrupted run instead of failed=(none)', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: string; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     ctx.provide('evolutionCurator', {
@@ -1359,7 +1359,7 @@ describe('evolution-commands', () => {
     expect(result.text).toContain('unattributed=1')
     // A clean report keeps the previous shape: no run-level lines at all.
     let clean: typeof captured
-    const cleanCtx = new Context()
+    const cleanCtx = activationReadyContext()
     cleanCtx.provide('commands', captureCommands((definition) => { clean = definition as typeof captured }))
     cleanCtx.provide('evolutionCurator', {
       latestReport: async () => ({ runId: 'r-clean', startedAt: '2026-09-11T01:00:00.000Z', archived: [], failed: [] }),
@@ -1371,7 +1371,7 @@ describe('evolution-commands', () => {
   })
 
   it('V6-29: maintain --timeout above the AbortSignal domain is rejected at the command gate (0.3.36)', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: string; text: string }> } | undefined
     ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
     await ctx.plugin(Commands)
@@ -1393,7 +1393,7 @@ describe('evolution-commands', () => {
     // The document the migration exists to move (the name the platform import leaves behind).
     const legacy = join(home, 'settings.yaml.imported')
     await writeFile(legacy, 'evolution-memory:\n  memoryCharLimit: 2200\n', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     ctx.provide('commands', captureCommands(() => {}))
     const writes: Array<{ rowId: string; patch: Record<string, unknown> }> = []
     ctx.provide('settings', {
@@ -1447,7 +1447,7 @@ describe('evolution-commands', () => {
     // reads (M-08 — the promise was two releases past expiry).
     expect(value.root).toBe('')
     expect(value.skillsRoot).toBe('')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     expect(() => { Commands.apply(ctx, { skillsRoot: '/tmp/legacy-root' }) })
       .toThrow(/skillsRoot" was removed after 0\.3\.65/)
   })
@@ -1463,7 +1463,7 @@ describe('evolution-commands', () => {
       schemaVersion: 1,
       runs: [{ id: 'other-plane-run', kind: 'maintain', state: 'running', startedAt: Date.now(), pid: process.pid }],
     }), 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let handler: Handler | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as Handler }))
     ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
@@ -1502,7 +1502,7 @@ describe('evolution-commands', () => {
     await mkdir(root, { recursive: true })
     await mkdir(join(dir, 'evolution'), { recursive: true })
     await writeFile(join(dir, 'evolution', 'runs.json'), 'not json', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let handler: Handler | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as Handler }))
     ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
@@ -1521,7 +1521,7 @@ describe('evolution-commands', () => {
     const root = join(dir, 'skills')
     await mkdir(join(root, 'demo-skill'), { recursive: true })
     await writeFile(join(root, 'demo-skill', 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill.\n---\n\n# Demo\n\nbody\n', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     let handler: Handler | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as Handler }))
     ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
@@ -1541,7 +1541,7 @@ describe('evolution-commands', () => {
 })
 
 it('v28 G7.2 (CMD-01): a faulting mounted service yields kind:error on every state-touching subcommand, never a throw', async () => {
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: string; text: string }> } | undefined
   ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
   // Any property access on these services throws — the corrupted-state /

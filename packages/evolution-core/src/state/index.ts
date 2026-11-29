@@ -53,14 +53,24 @@ export interface Config {
 }
 
 export class EvolutionState extends Service {
-  static inject = ['evolutionStateStorage']
+  // R-P1-1: required, not optional. The store row promotes a staged v2 migration
+  // inside its async apply and only then provides `evolutionActivationReady`; the
+  // loader creates rows in parallel, so without this dependency this constructor
+  // can snapshot the marker before promotion and the first operation after it
+  // throws "restart the host". The gate makes the constructor run on the settled
+  // medium; `evolutionActivationReady` is family-owned, not an optional platform
+  // capability, so listing it here does not weaken the lifecycle rule.
+  static inject = ['evolutionStateStorage', 'evolutionActivationReady']
   static Config: Schema<Config> = z.object({
     provider: z.string().default(''),
     })
 
   private readonly providerName: string
   private readonly home: string
-  /** Activation mode is fixed for this process: a marker appearing later means restart. */
+  /** Activation mode is fixed for this process: a marker appearing later means
+   * another host promoted it (this is checked on every operation); a marker that
+   * appeared during THIS start is already settled by the required
+   * `evolutionActivationReady` dependency. */
   private readonly v2ActiveAtMount: boolean
 
   constructor(ctx: Context, config: Config = {}) {
@@ -82,9 +92,10 @@ export class EvolutionState extends Service {
     // That used to be a warn-once at the first state access; the judgement is that it belongs here, because
     // after the first read the deployment has already operated on the wrong medium. The pin is THIS row
     // config, which is exactly why the registry cannot make this call itself — it never sees the pin.
-    // `auto` may legitimately mount before the store provider row has finished
-    // its own async IO wait; the marker/provider check runs on the first state
-    // operation, after every row is mounted.
+    // `auto` used to mount before the store provider row finished its own async
+    // IO wait, so its marker/provider check stayed lazy; with the required
+    // `evolutionActivationReady` dependency the store row has already promoted
+    // and registered both providers when this constructor runs.
     if (this.providerName !== 'auto') this.assertProviderChoice()
   }
 

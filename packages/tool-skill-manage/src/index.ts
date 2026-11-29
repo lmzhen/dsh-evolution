@@ -53,8 +53,11 @@ export const name = 'tool-skill-manage'
  * composition that mounts this row without the authority. The library resolves the
  * lock and the home fence at write time instead (see `newSkillLibrary`), which heals a
  * late `provide` without turning the authority into a mount-time prerequisite.
+ * `evolutionActivationReady` IS required (R-P1-1): the skill library and its
+ * usage/suppressed sidecar medium are built in apply, so this row must wait for
+ * the store row to finish promoting a staged v2 migration first.
  */
-export const inject = ['tools', 'skillUsage', 'evolutionIo']
+export const inject = ['tools', 'skillUsage', 'evolutionIo', 'evolutionActivationReady']
 
 /** 0.3.18 (E-70): review output lists at most this many near-duplicate groups
  * (a cap, not a per-group limit) — the one named bound for the slice below. */

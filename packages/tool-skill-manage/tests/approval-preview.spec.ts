@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import * as ToolSkillManage from '../src/index.ts'
+import { activationReadyContext } from '../../test-support/activation.ts'
 
 const BODY = '---\nname: preview-skill\ndescription: preview probe\n---\nBody.\n'
 
@@ -28,7 +29,7 @@ async function setup(): Promise<{ ctx: Context; root: string; home: string | und
   const root = await mkdtemp(join(tmpdir(), 'dsh-approval-preview-'))
   const home = process.env.DSH_HOME
   process.env.DSH_HOME = root
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)

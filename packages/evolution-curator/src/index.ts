@@ -289,7 +289,10 @@ export function referencedSkillNames(contents: ReadonlyMap<string, string>): Map
 }
 
 export class EvolutionCurator extends Service {
-  static inject = ['evolutionIo']
+  // R-P1-1: the store medium (usage/suppressed sidecars via newSkillLibrary and
+  // usageSidecarIoIfV2) is chosen in this constructor; wait for the store row's
+  // settled activation answer before applying.
+  static inject = ['evolutionIo', 'evolutionActivationReady']
   static Config = z.object({
     // N6 (v12): `root` was declared on the interface and consumed by the
     // constructor (D2) but missing from the schema — schema-driven surfaces

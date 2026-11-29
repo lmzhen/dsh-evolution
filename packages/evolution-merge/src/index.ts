@@ -201,7 +201,10 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
       return await decide(request)
     },
   }, audit))
-  ctx.inject(['commands', 'evolutionIo'], (scope) => {
+  // R-P1-1: merge-state/reports/run-meta and the run store are bound here; the
+  // settled activation answer must exist first or the legacy guard fails the
+  // first merge write after a staged promotion.
+  ctx.inject(['commands', 'evolutionIo', 'evolutionActivationReady'], (scope) => {
     const registry = scope.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
     if (registry === undefined) return
     const baseIo = evolutionIoAdapter(() => registry.provider())

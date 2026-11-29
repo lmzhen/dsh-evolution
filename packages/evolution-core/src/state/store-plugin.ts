@@ -19,6 +19,7 @@ import { liveHomeFence } from '../mutation-authority.ts'
 import { StoreKernel } from '../store/store-kernel.ts'
 import { createStoreService } from '../store/service.ts'
 import { readStoreActivation } from './activation.ts'
+import type { EvolutionActivationReady } from './ready.ts'
 
 export const name = 'evolution-state-store'
 export const inject = ['evolutionStateStorage', 'evolutionIo']
@@ -56,4 +57,17 @@ export async function apply(ctx: Context): Promise<void> {
   })
   ctx.effect(() => ctx.evolutionStateStorage.registerProvider(v2Provider), 'evolution-state-store-v2.provider')
   if (service !== undefined) ctx.provide('evolutionStore', service)
+  // R-P1-1: every consumer that binds a medium at apply time requires this
+  // service, so the loader's parallel row creation cannot let a consumer read
+  // the marker before promotion finished. It is provided LAST — after promotion,
+  // after both providers are registered and after the v2 service exists — so a
+  // consumer that activates on it sees the same settled process medium this row
+  // just decided, without a second restart. A failed promotion never provides it
+  // (consumers stay pending and the load error is loud) instead of publishing a
+  // half-switched process.
+  const settled: EvolutionActivationReady = Object.freeze({
+    mode: activation?.mode ?? 'legacy',
+    generation: activation?.generation ?? 0,
+  })
+  ctx.provide('evolutionActivationReady', settled)
 }

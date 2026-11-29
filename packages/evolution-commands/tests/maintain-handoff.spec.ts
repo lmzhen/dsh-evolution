@@ -13,6 +13,7 @@ import { join } from 'node:path'
 import { tempHome } from '../../test-support/temp-home.ts'
 import { captureCommands } from '../../test-support/commands-stub.ts'
 import { provideChannel } from '../../test-support/fake-channel-services.ts'
+import { activationReadyContext } from '../../test-support/activation.ts'
 
 type Result = { kind: 'success' | 'error'; text: string }
 type Handler = { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<Result> }
@@ -91,7 +92,7 @@ async function mount(options: { handoff?: boolean; live?: boolean } = {}) {
   const skillDir = join(root, 'demo-skill')
   await mkdir(skillDir, { recursive: true })
   await writeFile(join(skillDir, 'SKILL.md'), SKILL_BODY, 'utf8')
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   let handler: Handler | undefined
   ctx.provide('commands', captureCommands((definition) => { handler = definition as Handler }))
   ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })

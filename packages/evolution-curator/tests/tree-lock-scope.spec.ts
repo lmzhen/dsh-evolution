@@ -11,7 +11,7 @@
  * whether the recommend pass calls the LLM at all depends on state other cases in that file leave behind.
  * The snapshot needs no candidate pool and no provider - it is the same window, without the dependency. */
 import { expect, it } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../test-support/activation.ts'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import EvolutionCurator from '../src/index.ts'
@@ -21,7 +21,7 @@ const BODY = (name: string, text: string): string => '---\nname: ' + name + '\nd
 
 it('G1/1.5: an operator restore does not wait for a pass parked in its whole-tree snapshot', async () => {
   await tempHome('dsh-curator-lock-scope-')
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)
   await ctx.plugin(EvolutionCurator, { enabled: true, curatorIntervalHours: 24 })

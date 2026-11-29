@@ -63,7 +63,9 @@ export interface Config {
 }
 
 export class SkillUsageRegistry extends Service {
-  static inject = ['evolutionIo']
+  // R-P1-1: the usage/suppressed sidecar medium is bound in this constructor;
+  // wait for the store row's settled activation answer before applying.
+  static inject = ['evolutionIo', 'evolutionActivationReady']
   static Config: Schema<Config> = z.object({
     root: z.string().default(''),
     eventsHome: z.string().default(''),

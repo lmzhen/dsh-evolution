@@ -10,7 +10,7 @@ import { executeOne } from '../../test-support/tool-executor.ts'
  * The mark restores both, and only for the marked session.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../test-support/activation.ts'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import SkillUsageRegistry from '@deepseek-ai/dsh-evolution-skill-discovery/usage'
@@ -35,7 +35,7 @@ async function setup() {
   const root = await mkdtemp(join(tmpdir(), 'dsh-s22-review-channel-'))
   const previousHome = process.env.DSH_HOME
   process.env.DSH_HOME = root
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)

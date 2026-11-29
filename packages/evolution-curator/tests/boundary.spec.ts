@@ -1,6 +1,6 @@
 // @tier ci-only
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../test-support/activation.ts'
 import { join } from 'node:path'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
@@ -37,7 +37,7 @@ interface SpecConfig {
 }
 
 async function mount(_home: string, config: SpecConfig = {}) {
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(SessionStore)
   await ctx.plugin(SessionProjectionRegistry)

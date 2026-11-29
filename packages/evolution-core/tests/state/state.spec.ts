@@ -5,6 +5,7 @@ import EvolutionStateStorageRegistry from '@deepseek-ai/dsh-evolution-core/state
 import EvolutionState from '../../src/state/index.ts'
 import { tempRoot } from '../../../test-support/temp-home.ts'
 import { mountStateStack } from '../../../test-support/state-stack.ts'
+import { provideActivationReady } from '../../../test-support/activation.ts'
 
 describe('evolution-state', () => {
   it('delegates to the mounted storage provider', async () => {
@@ -30,6 +31,7 @@ describe('evolution-state', () => {
   it('S-07: stays lazy when no provider has registered yet (mount order not settled)', async () => {
     const ctx = new Context()
     await ctx.plugin(EvolutionStateStorageRegistry)
+    provideActivationReady(ctx)
     // Empty registry: the constructor must NOT throw; the pinned name is
     // verified at the first state access instead.
     await ctx.plugin(EvolutionState, { provider: 'typo' })

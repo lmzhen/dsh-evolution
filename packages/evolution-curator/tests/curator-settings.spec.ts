@@ -8,6 +8,7 @@ import { loadUsage, nodeEvolutionIo, saveUsage } from '@deepseek-ai/dsh-evolutio
 import type { UsageRecord } from '@deepseek-ai/dsh-evolution-core'
 import { mutableVol, vol } from '../../test-support/volatile-config.ts'
 import { tempHome } from '../../test-support/temp-home.ts'
+import { activationReadyContext } from '../../test-support/activation.ts'
 
 // v21 (T-8): restore the real DSH_HOME after EVERY test, success or failure —
 // one failing assertion must not leak a temp home into the rest of the worker.
@@ -66,7 +67,7 @@ function stampedBody(name: string): string {
 
   it('G1: the cross-field rule rides the platform 4.1 internal/config waterfall', async () => {
     await tempHome('dsh-curator-settings-waterfall-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const curator = new EvolutionCurator(ctx, { enabled: true, autoStart: false })
@@ -87,7 +88,7 @@ describe('curator parameter surface (G1: row config, precedence and the cross-fi
 
   it('reports an impossible pair and never archives on it', async () => {
     await tempHome('dsh-curator-settings-pair-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const warnSpy = vi.spyOn(ctx.logger, 'warn')
@@ -109,7 +110,7 @@ describe('curator parameter surface (G1: row config, precedence and the cross-fi
 
   it('applies a live row value to the next run without a restart', async () => {
     await tempHome('dsh-curator-settings-live-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const llmReview = mutableVol(true)
@@ -125,7 +126,7 @@ describe('curator parameter surface (G1: row config, precedence and the cross-fi
 
   it('moves the lifecycle window when the row windows change', async () => {
     await tempHome('dsh-curator-settings-window-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const stale = mutableVol(30)
@@ -146,7 +147,7 @@ describe('curator parameter surface (G1: row config, precedence and the cross-fi
 
   it('closes the idle gate when the row says the probe must fail closed', async () => {
     await tempHome('dsh-curator-settings-idle-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     ctx.provide('evolutionState', {
@@ -167,7 +168,7 @@ describe('curator parameter surface (G1: row config, precedence and the cross-fi
 
   it('hands the row LLM budget to the provider call and honours its timeout', async () => {
     await tempHome('dsh-curator-settings-budget-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const captured: Array<{ maxTokens?: number | undefined }> = []
@@ -196,7 +197,7 @@ describe('curator parameter surface (G1: row config, precedence and the cross-fi
 
   it('tightens the health view with the row thresholds', async () => {
     await tempHome('dsh-curator-settings-health-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const softBody = mutableVol(20_000)
@@ -232,7 +233,7 @@ describe('curator parameter surface (G1: row config, precedence and the cross-fi
 
   it('a key the user set beats the deployment policy (G1 §8.4-A)', async () => {
     await tempHome('dsh-curator-settings-precedence-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const settings = provideSettings(ctx, { staleAfterDays: 30 })

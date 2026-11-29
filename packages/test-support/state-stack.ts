@@ -20,16 +20,20 @@ import { MutationAuthority } from '@deepseek-ai/dsh-evolution-core'
 import EvolutionState from '@deepseek-ai/dsh-evolution-core/state'
 import * as DomainState from '@deepseek-ai/dsh-evolution-core/state/domain'
 import EvolutionApproval from '@deepseek-ai/dsh-evolution-approval'
+import { provideActivationReady } from './activation.ts'
 
 /**
  * Build a fresh Context carrying the state stack rooted at `root`.
  * @param root - evolution home; the KV medium lives under `root/storage`.
- * @param options - `evolution` adds the state facade, `approval` the approval service.
+ * @param options - `evolution` adds the state facade, `approval` the approval service,
+ *   `activationReady` (default true) supplies the settle signal a bare stack needs
+ *   because it mounts no state-store row; pass `false` when the suite mounts the real
+ *   `store-plugin`, which refuses to provide the service twice.
  * @returns the mounted context.
  */
 export async function mountStateStack(
   root: string,
-  options: { evolution?: boolean; approval?: boolean; authority?: boolean } = {},
+  options: { evolution?: boolean; approval?: boolean; authority?: boolean; activationReady?: boolean } = {},
 ): Promise<Context> {
   const ctx = new Context()
   await ctx.plugin(Storage)
@@ -40,6 +44,9 @@ export async function mountStateStack(
   await ctx.plugin(EvolutionStateStorageRegistry)
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)
+  // The bare stack mounts no state-store row, so the settle signal has to come
+  // from the harness; consumers requiring it would otherwise stay PENDING.
+  if (options.activationReady !== false) provideActivationReady(ctx)
   if (options.authority === true) ctx.provide('evolutionMutationAuthority', new MutationAuthority({ io: ctx.evolutionIo.provider(), home: root }))
   await ctx.plugin(DomainState)
   if (options.evolution) {

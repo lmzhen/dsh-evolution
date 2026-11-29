@@ -13,6 +13,7 @@ import * as ToolSkillManage from '../src/index.ts'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { executeOne } from '../../test-support/tool-executor.ts'
 import { skillPlatformVersion } from '../src/skill-observations.ts'
+import { activationReadyContext } from '../../test-support/activation.ts'
 
 const skill = (name: string, body: string) => `---\nname: ${name}\ndescription: A sufficiently long description for the observed write test.\n---\n\n${body}\n`
 
@@ -24,7 +25,7 @@ async function setup(): Promise<{ ctx: Context; root: string }> {
   const root = await mkdtemp(join(tmpdir(), 'skill-observed-'))
   const previousHome = process.env.DSH_HOME
   process.env.DSH_HOME = root
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)

@@ -5,7 +5,7 @@
  * otherwise only a statement about source code.
  */
 import { describe, expect, it } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../test-support/activation.ts'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
@@ -37,7 +37,7 @@ describe('G2 S3: the curator prefers the platform backend when the deployment mo
       const content = '---\nname: demo\ndescription: Demo.\n---\n\n# Demo\n'
 
       // Deployment A: only the default backend.
-      const onlyNode = new Context()
+      const onlyNode = activationReadyContext()
       await onlyNode.plugin(EvolutionIoRegistry)
       await onlyNode.plugin(NodeIo)
       const a = new EvolutionCurator(onlyNode, { autoStart: false })
@@ -50,7 +50,7 @@ describe('G2 S3: the curator prefers the platform backend when the deployment mo
       // G5 step 4: the counter is the SHARED wrapper (test-support/counting-io.ts); it wraps every
       // method, so a backend that gains a new io entry point cannot silently escape the count.
       const counted = countingIo(base)
-      const withFs = new Context()
+      const withFs = activationReadyContext()
       await withFs.plugin(EvolutionIoRegistry)
       await withFs.plugin(NodeIo)
       withFs.evolutionIo.registerProvider({ name: 'fs', ...counted.provider })

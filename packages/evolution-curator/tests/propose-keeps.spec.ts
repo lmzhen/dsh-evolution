@@ -1,6 +1,6 @@
 // @tier pre-tag
 import { expect, it } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../test-support/activation.ts'
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,7 +13,7 @@ it('curator proposes keep for a body-oversize skill', async () => {
   const previous = process.env.DSH_HOME
   process.env.DSH_HOME = home
   try {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const curator = new EvolutionCurator(ctx, { autoStart: false })

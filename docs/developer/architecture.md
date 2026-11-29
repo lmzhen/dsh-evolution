@@ -75,6 +75,7 @@ memory 工具 / /graph memory edit
 ## 4. 状态与一致性
 
 - **单一状态介质**：state-storage 定义契约；state-json 是出厂默认，state-domain 可选。
+- **staged v2 迁移的启动前置**：`/evolution migrate state --to v2` 只写 pending marker，`evolution-state-store` 在启动时 promote 完成后才 provide `evolutionActivationReady`；所有在 apply 期绑定介质的消费者（state 门面、memory/usage/feedback/discovery 桥、merge/commands/run-registry、skill 写库）required inject 它。行序与 loader 并行创建不再决定介质，首次激活启动后同进程即可读+写，不需要第二次重启（R-P1-1）。
 - **单一写者**：state 门面只转发；merge 的 reconcile 是行状态唯一收敛写者。
 - **CAS**：WriteKernel 在 expected 不匹配时拒绝写入；UnitTransaction 负责 prepare/commit/rollback。
 - **不跨进程**：IO 只有 single-process node provider；不要把它当分布式锁。

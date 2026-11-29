@@ -57,7 +57,9 @@ export interface Config {
 }
 
 export const name = 'evolution-skill-discovery'
-export const inject = ['skills', 'workingDirectory', 'tools', 'evolutionIo', 'systemPrompt']
+// R-P1-1: discovery docs and the skill library's usage/suppressed sidecars are
+// bound in apply; require the store row's settled activation answer first.
+export const inject = ['skills', 'workingDirectory', 'tools', 'evolutionIo', 'systemPrompt', 'evolutionActivationReady']
 
 class PlatformSource implements SkillIndexSource {
   private readonly ctx: Context

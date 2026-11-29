@@ -9,7 +9,7 @@
  * single create.
  */
 import { expect, it } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../test-support/activation.ts'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
 import SkillUsageRegistry from '@deepseek-ai/dsh-evolution-skill-discovery/usage'
@@ -33,7 +33,7 @@ it('T2-05/A20: one create reads each existing SKILL.md once (no second whole-tre
   const names = ['alpha-skill', 'beta-skill', 'gamma-skill', 'delta-skill']
   for (const name of names) await base.writeText(join(root, name, 'SKILL.md'), body(name))
   let skillMdReads = 0
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(SkillRegistry)
   await ctx.plugin(EvolutionIoRegistry)
@@ -61,7 +61,7 @@ it('T2-05/A20: one create reads each existing SKILL.md once (no second whole-tre
 })
 it('B1: an empty catalog view in strictCrossSource does not block the first create', async () => {
   const root = await mkdtemp(join(tmpdir(), 'dsh-strict-empty-'))
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(SkillRegistry)
   await ctx.plugin(EvolutionIoRegistry)

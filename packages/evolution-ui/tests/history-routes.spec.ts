@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
-import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../test-support/activation.ts'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import EvolutionCurator from '@deepseek-ai/dsh-evolution-curator'
@@ -23,7 +23,7 @@ import { tempHome } from '../../test-support/temp-home.ts'
 
 describe('skill-history routes: the curator seam', () => {
   it('answers the family\'s E-302 sentence when the curator is not mounted', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     const host = await mountHostRoutes(ctx, audit => makeSkillHistoryRoutes({ getCurator: () => undefined }, audit))
     const { status, body } = await host.json(SKILL_HISTORY_ROUTES.skills)
     expect(status).toBe(200)
@@ -33,7 +33,7 @@ describe('skill-history routes: the curator seam', () => {
 
 describe('skill-history routes: unit undo', () => {
   it('forwards unitId to undoUnit and refuses v+unitId together', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     const calls: Array<{ name: string; unitId?: string }> = []
     const curator = {
       history: async () => [],
@@ -57,7 +57,7 @@ describe('skill-history routes: unit undo', () => {
 describe('skill-history routes: the stats snapshot', () => {
   it('joins index, health, usage, feedback and counts without turning missing facts into zero', async () => {
     await tempHome('dsh-skill-history-stats-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
@@ -144,7 +144,7 @@ describe('skill-history routes: the stats snapshot', () => {
 
   it('keeps health/usage/feedback null when those services are absent', async () => {
     await tempHome('dsh-skill-history-stats-null-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
@@ -160,7 +160,7 @@ describe('skill-history routes: the stats snapshot', () => {
 describe('skill-history routes: the read/write surface', () => {
   it('serves the health probe, the skills with history, the split version lists and one undo', async () => {
     await tempHome('dsh-skill-history-routes-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })

@@ -1,6 +1,6 @@
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../../test-support/activation.ts'
 import MemoryRegistry from '@deepseek-ai/dsh-memory'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
@@ -13,7 +13,7 @@ import { tempRoot } from '../../../test-support/temp-home.ts'
 const FIELDS = ['memoryChars', 'userChars', 'memoryTokens', 'userTokens', 'maxConsolidationFailures'] as const
 
 async function mount(config: Record<string, unknown> = {}) {
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await ctx.plugin(MemoryRegistry)
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)

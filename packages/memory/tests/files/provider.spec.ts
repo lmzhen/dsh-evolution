@@ -1,6 +1,6 @@
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../../test-support/activation.ts'
 import MemoryRegistry from '@deepseek-ai/dsh-memory'
 import EvolutionIoRegistry, { type EvolutionIo } from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
@@ -12,7 +12,7 @@ import { tempHome, tempRoot } from '../../../test-support/temp-home.ts'
 
 describe('memory-files', () => {
   it('registers a provider on ctx.memory', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -24,7 +24,7 @@ describe('memory-files', () => {
   })
 
   it('runs memory writes under the authority home fence when mounted', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -45,7 +45,7 @@ describe('memory-files', () => {
   it('T3-06/A34: the provider normalization takes the first NON-BLANK payload field', async () => {
     // The provider's own normalization is the site a caller mounting ctx.memory
     // directly (no family tool, no review) goes through.
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -63,7 +63,7 @@ describe('memory-files', () => {
     // Seed a single user fact directly so the snapshot's first USER.md read is
     // the one we gate below.
     await writeFile(join(root, 'USER.md'), 'original fact\n', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     const base = nodeEvolutionIo()
@@ -108,7 +108,7 @@ describe('memory-files', () => {
   it('renderContext reads memory and user in one serialized step — no mixed generation (P2-3, v14)', async () => {
     const root = await tempRoot('dsh-evolution-tmp-')
     await writeFile(join(root, 'USER.md'), 'original fact\n', 'utf8')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     const base = nodeEvolutionIo()
@@ -149,7 +149,7 @@ describe('memory-files', () => {
 
   it('F-14 (v18): providerName renames the registered provider and addDatePrefix writes the date header', async () => {
     const root = await tempRoot('dsh-evolution-tmp-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -168,7 +168,7 @@ describe('memory-files', () => {
     // CWD-dependent relative path and the landing spot moved with the process
     // CWD at call time; now the root is resolve()d once at mount (the same
     // standard as core's evolutionRoot).
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     const base = nodeEvolutionIo()
@@ -191,7 +191,7 @@ describe('memory-files', () => {
 
   it('P2-31: the default (empty) root stays memoryRoot() unchanged', async () => {
     const home = await tempHome('dsh-memory-files-default-root-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     const base = nodeEvolutionIo()

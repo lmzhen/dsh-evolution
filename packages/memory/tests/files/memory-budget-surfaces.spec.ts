@@ -19,6 +19,7 @@ import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import * as MemoryFiles from '../../src/files/index.ts'
 import { tempRoot } from '../../../test-support/temp-home.ts'
 import { mutableVol } from '../../../test-support/volatile-config.ts'
+import { activationReadyContext } from '../../../test-support/activation.ts'
 
 interface Budget {
   memoryChars: number
@@ -28,7 +29,7 @@ interface Budget {
 }
 
 async function context(policy?: { memoryChars: number; userChars: number; memoryTokens?: number; userTokens?: number }) {
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await ctx.plugin(MemoryRegistry)
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)

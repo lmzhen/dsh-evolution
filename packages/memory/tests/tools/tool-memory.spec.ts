@@ -1,5 +1,6 @@
 // @tier ci-only
 import { describe, expect, it, vi } from 'vitest'
+import { provideActivationReady } from '../../../test-support/activation.ts'
 import { Context } from '@deepseek-ai/cordis'
 import MemoryRegistry from '@deepseek-ai/dsh-memory'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
@@ -56,6 +57,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-') })
     await ctx.plugin(ToolMemory, {})
     expect(ctx.tools.get('memory')).toBeDefined()
@@ -86,6 +88,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-') })
     let captured: { sessionPolicy?: string } | undefined
     ctx.provide('approval', {
@@ -115,6 +118,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-') })
     ctx.provide('approval', { overrideOf: () => 'never', config: { policy: 'ask' } })
     let runner: ((args: unknown) => Promise<{ ok: boolean; message: string }>) | undefined
@@ -150,6 +154,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-') })
     const captured: { origin?: string }[] = []
     ctx.provide('evolutionApproval', {
@@ -192,6 +197,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-') })
     const summaries: string[] = []
     ctx.provide('evolutionApproval', {
@@ -229,6 +235,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-') })
     await ctx.plugin(ToolMemory, {})
     const tool = ctx.tools.get('memory')!
@@ -250,6 +257,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     // 21000.5 is the reported deployment value: the schema passes it (.min(1)).
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-'), memoryChars: 21_000.5 })
     await ctx.plugin(ToolMemory, {})
@@ -278,6 +286,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-') })
     ctx.provide('evolutionState', {
       listPending: async () => [],
@@ -303,6 +312,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-') })
     await ctx.plugin(ToolMemory, {})
     // Bypass write — the `/graph memory:` / background-review direct path.
@@ -321,6 +331,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-') })
     await ctx.plugin(ToolMemory, {})
     const spy = vi.spyOn(ctx.memory, 'renderContext')
@@ -350,6 +361,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-') })
     // systemPrompt is absent: guidance/snapshot skipped, boot and tool still work.
     await ctx.plugin(ToolMemory, {})
@@ -374,6 +386,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     // Boot order trap: tool-memory mounts BEFORE the memory provider registers.
     await ctx.plugin(ToolMemory, {})
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-') })
@@ -395,6 +408,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-') })
     // NaN passes the schema; without the assembly clamp `slice(0, NaN)`
     // echoed an EMPTY preview for every entry instead of the default cap.
@@ -414,6 +428,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-') })
     // The row's volatile reference (G1 §8.1): the Loader moves the value in place on a
     // committed edit, so the plugin is mounted directly with a reference this test moves.
@@ -436,6 +451,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-') })
     let approvals = 0
     ctx.provide('evolutionApproval', {
@@ -464,6 +480,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-') })
     let approvals = 0
     ctx.provide('evolutionApproval', {
@@ -500,6 +517,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-') })
     await ctx.plugin(ToolMemory, { memoryEnabled: false })
     expect(ctx.tools.get('memory')).toBeUndefined()
@@ -527,6 +545,7 @@ describe('tool-memory', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-evolution-tmp-') })
     await ctx.plugin(ToolMemory, { memoryEnabled: false })
     await ctx.plugin(EvolutionApproval, { enabled: true, stageForeground: true })

@@ -15,6 +15,7 @@ import type { UsageRecord } from '@deepseek-ai/dsh-evolution-core'
 import { SkillLibrary, blobPath, historyIndexFile } from '@deepseek-ai/dsh-evolution-core/skills'
 import { tempHome } from '../../test-support/temp-home.ts'
 import { vol } from '../../test-support/volatile-config.ts'
+import { activationReadyContext } from '../../test-support/activation.ts'
 
 // v21 (T-8): most tests below set DSH_HOME and restore it only on the SUCCESS
 // path — one failing assertion used to leak a temp-dir DSH_HOME into every
@@ -64,7 +65,7 @@ async function provideLlm(ctx: Context, service: unknown): Promise<void> {
 describe('evolution-curator', () => {
   it('undo rolls one skill CONTENT back to a recorded version, through an anchored write', async () => {
     await tempHome('dsh-curator-undo-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
@@ -89,7 +90,7 @@ describe('evolution-curator', () => {
 
   it('undo refuses with a reason instead of guessing: no history, not live, unreadable blob', async () => {
     await tempHome('dsh-curator-undo-refusals-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
@@ -120,7 +121,7 @@ describe('evolution-curator', () => {
 
   it('names a support-file version as such instead of letting the frontmatter gate explain it (0.10.1)', async () => {
     await tempHome('dsh-curator-undo-support-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
@@ -144,7 +145,7 @@ describe('evolution-curator', () => {
 
   it('refuses to undo a support file\'s BASELINE, whose action alone reads as a body version (0.14.0)', async () => {
     await tempHome('dsh-curator-undo-support-baseline-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
@@ -173,7 +174,7 @@ describe('evolution-curator', () => {
 
   it('the default undo target skips a NEWER support-file version and lands on the body before it (0.10.1)', async () => {
     await tempHome('dsh-curator-undo-skip-support-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
@@ -192,7 +193,7 @@ describe('evolution-curator', () => {
 
   it('undo follows the CHAIN when two writers interleaved the index (review P1)', async () => {
     await tempHome('dsh-curator-undo-chain-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
@@ -220,7 +221,7 @@ describe('evolution-curator', () => {
 
   it('undo says nothing was written when the target already IS the live content (review P2)', async () => {
     await tempHome('dsh-curator-undo-noop-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
@@ -240,7 +241,7 @@ describe('evolution-curator', () => {
 
   it('undo names an out-of-range --to as missing from the history, not as a lost blob (review P2)', async () => {
     await tempHome('dsh-curator-undo-range-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
@@ -260,7 +261,7 @@ describe('evolution-curator', () => {
 
   it('undo refuses and changes nothing when the skill moved under it (anchor, design §3B)', async () => {
     await tempHome('dsh-curator-undo-anchor-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     // A racing provider: the io the curator reads through changes the file AFTER handing back the
     // bytes undo anchors on, which is exactly the concurrent-writer window the anchor exists for.
     const base = nodeEvolutionIo()
@@ -309,7 +310,7 @@ describe('evolution-curator', () => {
   })
   it('starts stopped by default, runs manually, and persists a run report', async () => {
     await tempHome('dsh-curator-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     // A persisted state older than the interval lets the gated run() proceed
@@ -334,7 +335,7 @@ describe('evolution-curator', () => {
 
   it('records llmReview: true on the run report when the LLM channel is enabled', async () => {
     await tempHome('dsh-curator-llm-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { enabled: true, curatorIntervalHours: 24, llmReview: true })
@@ -347,7 +348,7 @@ describe('evolution-curator', () => {
 
   it('references factor: related_skills frontmatter raises the hub skill score', async () => {
     await tempHome('dsh-curator-references-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator)
@@ -363,7 +364,7 @@ describe('evolution-curator', () => {
 
   it('pins through the marker keep an old skill out of the lifecycle run', async () => {
     await tempHome('dsh-curator-pin-gate-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator)
@@ -390,7 +391,7 @@ describe('evolution-curator', () => {
 
   it('reentrant run() is skipped with an explicit already-running outcome', async () => {
     await tempHome('dsh-curator-reentrancy-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator)
@@ -405,7 +406,7 @@ describe('evolution-curator', () => {
 
   it('V4-27 (F-331): pinned/bundled skills are excluded from the LLM nomination prompt', async () => {
     await tempHome('dsh-curator-f331-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     // Capture the prompt the LLM nomination pass is shown.
@@ -438,7 +439,7 @@ describe('evolution-curator', () => {
 
   it('snapshotFull captures curator state and restoreSnapshot rewinds tree + state', async () => {
     await tempHome('dsh-curator-full-restore-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     let saved = { lastRunAt: 1, runCount: 0, lastSummary: 'seed', paused: false }
@@ -467,7 +468,7 @@ describe('evolution-curator', () => {
 
   it('auto-start boot check catches up a due persisted state after a restart', async () => {
     await tempHome('dsh-curator-boot-catchup-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     let saved = { lastRunAt: Date.now() - 30 * 86_400_000, runCount: 0, lastSummary: 'seed', paused: false }
@@ -490,7 +491,7 @@ describe('evolution-curator', () => {
 
   it('auto-start boot check stays quiet when the persisted state is not due', async () => {
     await tempHome('dsh-curator-boot-quiet-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     let saved = { lastRunAt: Date.now() - 86_400_000, runCount: 3, lastSummary: 'seed', paused: false }
@@ -524,7 +525,7 @@ describe('evolution-curator', () => {
 
   it('consolidates sources into a target, then restores one from the archive', async () => {
     await tempHome('dsh-curator-consolidate-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator)
@@ -549,7 +550,7 @@ describe('evolution-curator', () => {
 
   it('healthView reports EVERY row (degraded ones still carry their verdict), derived on demand (rc.73 A1; G2)', async () => {
     await tempHome('dsh-curator-health-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { healthSoftBodyChars: 1_000 })
@@ -570,7 +571,7 @@ describe('evolution-curator', () => {
 
   it('healthView folds usage churn into the assessment (A2 write-ghost)', async () => {
     await tempHome('dsh-curator-churn-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { healthChurnMinPatches: 20 })
@@ -601,7 +602,7 @@ describe('evolution-curator', () => {
 
   it('suppresses the churn DIMENSION (not the row) before any observed read exists (C observation window; G2)', async () => {
     await tempHome('dsh-curator-window-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { healthChurnMinPatches: 20 })
@@ -626,7 +627,7 @@ describe('evolution-curator', () => {
 
   it('control-plane folds keep counters and never flatten a malformed usage sidecar (rc.67 K-1)', async () => {
     await tempHome('dsh-curator-k1-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator)
@@ -664,7 +665,7 @@ describe('evolution-curator', () => {
 
   it('refuses consolidation with a missing target', async () => {
     await tempHome('dsh-curator-consolidate-bad-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator)
@@ -675,7 +676,7 @@ describe('evolution-curator', () => {
 
   it('archives a skill that reached the archive threshold (F1 regression)', async () => {
     await tempHome('dsh-curator-archive-threshold-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { enabled: true })
@@ -705,7 +706,7 @@ describe('evolution-curator', () => {
 
   it('E-15: a crashed archive (dir gone, usage not folded) heals to archived with no failed entry (S5.4)', async () => {
     await tempHome('dsh-curator-e15-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { enabled: true })
@@ -738,7 +739,7 @@ describe('evolution-curator', () => {
 
   it('F-330 (V4-02): a bundled crashed archive self-heals AND persists suppression from the archive copy marker (0.3.26)', async () => {
     await tempHome('dsh-curator-f330-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { enabled: true, pruneBuiltins: true })
@@ -771,7 +772,7 @@ describe('evolution-curator', () => {
 
   it('V6-08: a bundled SIBLING archive no longer suppresses a crashed non-bundled skill (0.3.36)', async () => {
     await tempHome('dsh-curator-v608-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { enabled: true })
@@ -809,7 +810,7 @@ describe('evolution-curator', () => {
 
   it('V6-09: a FAILED .archive listing warns instead of silently reading as "not bundled" (0.3.36)', async () => {
     await tempHome('dsh-curator-v609-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { enabled: true })
@@ -843,7 +844,7 @@ describe('evolution-curator', () => {
 
   it('E-15 regression: a dry-run heal must NOT persist the archived fold (0.3.19 review)', async () => {
     await tempHome('dsh-curator-e15-dry-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { enabled: true })
@@ -868,7 +869,7 @@ describe('evolution-curator', () => {
 
   it('seeds baseline records for tree skills the sidecar has not seen (F8)', async () => {
     await tempHome('dsh-curator-seed-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { enabled: true })
@@ -885,7 +886,7 @@ describe('evolution-curator', () => {
 
   it('dry-run reports what WOULD happen without mutating or pushing out the next run', async () => {
     await tempHome('dsh-curator-dryrun-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { enabled: true })
@@ -914,7 +915,7 @@ describe('evolution-curator', () => {
   })
   it('defers on first sight even without a state service (P1-7)', async () => {
     await tempHome('dsh-curator-nostate-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     // No evolutionState mounted: `persisted` used to stay undefined, the
@@ -931,7 +932,7 @@ describe('evolution-curator', () => {
 
   it('quality-warn scoring drives the SAME run stale window (P1-2)', async () => {
     await tempHome('dsh-curator-score-order-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { enabled: true })
@@ -968,7 +969,7 @@ Aging body.
    */
   const agingRun = async (configured?: number): Promise<boolean> => {
     await tempHome('dsh-curator-quality-window-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, configured === undefined
@@ -1006,7 +1007,7 @@ Aging body.
 
   it('paused gate skips automatic passes; manual run and resume still work (G2)', async () => {
     await tempHome('dsh-curator-paused-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     let saved = { lastRunAt: Date.now() - 30 * 86_400_000, runCount: 1, lastSummary: 'seed', paused: true }
@@ -1047,7 +1048,7 @@ Ancient body.
 
   it('setPaused seeds state when none exists; status() exposes it (G2)', async () => {
     await tempHome('dsh-curator-setpaused-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     let saved: { lastRunAt: number; runCount: number; lastSummary: string; paused: boolean } | null = null
@@ -1073,7 +1074,7 @@ Ancient body.
 
 
 
-    const ctx = new Context()
+    const ctx = activationReadyContext()
 
     await ctx.plugin(EvolutionIoRegistry)
 
@@ -1145,7 +1146,7 @@ Ancient body.
 
   it('E-16: a manual run finishing and a setPaused both persist atomically (S5.5)', async () => {
     await tempHome('dsh-curator-e16-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     let saved: StateRecord = { lastRunAt: Date.now() - 30 * 86_400_000, runCount: 1, lastSummary: 'seed', paused: false }
@@ -1186,7 +1187,7 @@ Ancient body.
 
   it('PLAN S4.5 (P2-17): a setPaused landing inside the first-run defer window survives the seed', async () => {
     await tempHome('dsh-curator-s45-defer-race-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     let saved: StateRecord | null = null
@@ -1215,7 +1216,7 @@ Ancient body.
 
   it('PLAN S4.5 (P2-17): with no competing writer the first-run defer still seeds the baseline', async () => {
     await tempHome('dsh-curator-s45-defer-seed-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     let saved: StateRecord | null = null
@@ -1235,7 +1236,7 @@ Ancient body.
 
   it('E-51: a fresh-install manual run anchors the baseline at run time (S5.6)', async () => {
     await tempHome('dsh-curator-e51-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     // Fresh install: the state service exists but has never persisted a record.
@@ -1263,7 +1264,7 @@ Ancient body.
 
 
 
-    const ctx = new Context()
+    const ctx = activationReadyContext()
 
     await ctx.plugin(EvolutionIoRegistry)
 
@@ -1350,7 +1351,7 @@ Body of ${name}.
 
   it('retains only the newest 20 reports by startedAt and prunes their digests (G6)', async () => {
     const home = await tempHome('dsh-curator-g6-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     ctx.provide('evolutionState', {
@@ -1406,7 +1407,7 @@ Body of ${name}.
 
   it('scopeView reports pinned skills as protected through the library view (N-1)', async () => {
     await tempHome('dsh-curator-scopeview-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { enabled: true })
@@ -1453,7 +1454,7 @@ Body of ${name}.
 
   it('0.18.1 (S3): a TIMED-OUT LLM pass is not an empty nomination set — the report says which', { timeout: 30_000 }, async () => {
     await tempHome('dsh-curator-llm-timeout-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     // The provider hangs and — like the platform's own stream, which is why the
     // family passes it a signal at all — rejects when that signal aborts.
     await provideLlm(ctx, {
@@ -1502,7 +1503,7 @@ Body of ${name}.
 
   it('0.18.1 (S3): a THROWING provider names itself in the report instead of reading as "nothing to nominate"', { timeout: 30_000 }, async () => {
     await tempHome('dsh-curator-llm-error-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await provideLlm(ctx, {
       stream: async function* () { throw new Error('provider exploded') },
     })
@@ -1535,7 +1536,7 @@ Body of ${name}.
       + '    reason: session detail demotes to the umbrella references\n'
       + 'prunings: []\n'
       + '```\n'
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await provideLlm(ctx, {
       stream: async function* () {
         yield { type: 'block-start', index: 0, blockType: 'text' }
@@ -1576,7 +1577,7 @@ Body of ${name}.
       + '    reason: absorbs the sibling\n'
       + 'prunings: []\n'
       + '```\n'
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await provideLlm(ctx, {
       stream: async function* () {
         yield { type: 'block-start', index: 0, blockType: 'text' }
@@ -1622,7 +1623,7 @@ Body of ${name}.
     await tempHome('dsh-curator-dedup-')
     const seen: string[] = []
     const emptyYaml = '## Structured summary (required)\n```yaml\nconsolidations: []\nprunings: []\n```\n'
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await provideLlm(ctx, {
       stream: async function* (options: { messages: Array<{ content: Array<{ text: string }> }> }) {
         seen.push(options.messages[0]?.content[0]?.text ?? '')
@@ -1659,7 +1660,7 @@ Body of ${name}.
   it('prunings nominations never touch non-stale skills even from the dedup pool (M-3)', { timeout: 20_000 }, async () => {
     await tempHome('dsh-curator-m3-')
     const pruneYaml = '```yaml\nconsolidations: []\nprunings:\n  - name: dup-a\n    reason: duplicate\n```\n'
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await provideLlm(ctx, {
       stream: async function* () {
         yield { type: 'block-start', index: 0, blockType: 'text' }
@@ -1691,7 +1692,7 @@ Body of ${name}.
     await tempHome('dsh-curator-prefix-')
     let captured = ''
     const emptyYaml = '```yaml\nconsolidations: []\nprunings: []\n```\n'
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await provideLlm(ctx, {
       stream: async function* (options: { messages: unknown[] }) {
         const message = options.messages[0] as { content: Array<{ text?: string }> } | undefined
@@ -1717,7 +1718,7 @@ Body of ${name}.
   it('a consolidation nomination outside the candidate pool is refused visibly (M-1 backstop)', { timeout: 20_000 }, async () => {
     await tempHome('dsh-curator-m1-')
     const yaml = '```yaml\nconsolidations:\n  - from: plain-skill\n    into: umbrella-skill\n    reason: absorb\nprunings: []\n```\n'
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await provideLlm(ctx, {
       stream: async function* () {
         yield { type: 'block-start', index: 0, blockType: 'text' }
@@ -1751,7 +1752,7 @@ Body of ${name}.
 
   it('latestReport orders by the SAME report time the sweep uses, mtime only as the fallback (S2.9/T3-12, E-54)', { timeout: 30_000 }, async () => {
     const home = await tempHome('dsh-curator-latest-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const reportsRoot = join(home, 'evolution', 'reports')
@@ -1792,7 +1793,7 @@ Body of ${name}.
 
   it('minIdleFailOpen (default true) lets the run through when the agents service is missing (E-54)', async () => {
     await tempHome('dsh-curator-idle-open-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     ctx.provide('evolutionState', {
@@ -1811,7 +1812,7 @@ Body of ${name}.
 
   it('minIdleFailOpen=false fails closed: a missing agents service defers the run (E-54)', async () => {
     await tempHome('dsh-curator-idle-closed-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     ctx.provide('evolutionState', {
@@ -1827,7 +1828,7 @@ Body of ${name}.
 
   it('E-18: stateless composition defers FIRST sight only; the next due run actually curates (0.3.18)', async () => {
     await tempHome('dsh-curator-stateless-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     // NO evolutionState service: stateless composition.
@@ -1842,7 +1843,7 @@ Body of ${name}.
 
   it('E-7: a throwing automatic check is contained and leaves an error report (0.3.18)', async () => {
     const home = await tempHome('dsh-curator-e7-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     ctx.provide('evolutionState', {
@@ -1883,7 +1884,7 @@ Body of ${name}.
         const stamp = new Date(Date.now() - (5 - i) * 60_000)
         await utimes(path, stamp, stamp)
       }
-      const ctx = new Context()
+      const ctx = activationReadyContext()
       await ctx.plugin(EvolutionIoRegistry)
       await ctx.plugin(NodeIo)
       let loads = 0
@@ -1926,7 +1927,7 @@ Body of ${name}.
   })
 
   it('V4-44: warns when a numeric curator config must be clamped', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const warnSpy = vi.spyOn(ctx.logger, 'warn')
@@ -1938,7 +1939,7 @@ Body of ${name}.
   })
 
   it('F-364 / S3 (0.18.1): a throwing LLM stream is contained by recommend AND names itself in the warnings', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await provideLlm(ctx, {
@@ -1964,7 +1965,7 @@ Body of ${name}.
 
 it('V9-02: a bundled-marker agent skill produces no failed archive step through run() (0.3.50)', async () => {
   await tempHome('dsh-curator-v902-')
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)
   await ctx.plugin(EvolutionCurator, { enabled: true })
@@ -2022,7 +2023,7 @@ describe('P2-5 (v15)/v16: control-plane mutators serialize on the mutex chain', 
     // starves micro-tasks, the 100ms timer never fires and the test hangs —
     // so this test is also the spin-regression detector.
     await tempHome('dsh-curator-queue-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { enabled: true, curatorIntervalHours: 24, autoStart: false })
@@ -2044,7 +2045,7 @@ describe('P2-5 (v15)/v16: control-plane mutators serialize on the mutex chain', 
 
   it('a manual run() arriving behind queued control-plane work skips (already-running)', async () => {
     await tempHome('dsh-curator-queue2-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { enabled: true, curatorIntervalHours: 24, autoStart: false })
@@ -2065,7 +2066,7 @@ describe('P2-5 (v15)/v16: control-plane mutators serialize on the mutex chain', 
 
 it('P3 (v17): two queued control-plane mutators run SERIALLY (no overlap, FIFO)', async () => {
   await tempHome('dsh-curator-fifo-')
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)
   await ctx.plugin(EvolutionCurator, { enabled: true, curatorIntervalHours: 24, autoStart: false })
@@ -2116,7 +2117,7 @@ it('P3 (v17): two queued control-plane mutators run SERIALLY (no overlap, FIFO)'
 
 it('v17: a REAL in-flight run holds the mutex — a second run skips (already-running)', async () => {
   await tempHome('dsh-curator-runvs-')
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)
   await ctx.plugin(EvolutionCurator, { enabled: true, curatorIntervalHours: 24, autoStart: false })
@@ -2155,7 +2156,7 @@ it('P1-10 (v38): an unvalidated usage-sidecar key reaches no path, no suppressio
   const probed: string[] = []
   let captured = ''
   const emptyYaml = '## Structured summary (required)\n' + '```yaml\nconsolidations: []\nprunings: []\n```\n'
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await provideLlm(ctx, {
     stream: async function* (options: { messages: Array<{ content: Array<{ text?: string }> }> }) {
       captured = options.messages[0]?.content[0]?.text ?? ''
@@ -2222,7 +2223,7 @@ it('P2-17 (v38): a FAILED archive does not read as "already archived" for its me
     '  - name: narrow-src',
     '```',
   ].join('\n')
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await provideLlm(ctx, {
     stream: async function* () {
       yield { type: 'block-start', index: 0, blockType: 'text' }
@@ -2288,7 +2289,7 @@ it('P2-18 (v38): the executed consolidation carries its mode into the run report
     'prunings: []',
     '```',
   ].join('\n')
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await provideLlm(ctx, {
     stream: async function* () {
       yield { type: 'block-start', index: 0, blockType: 'text' }
@@ -2334,7 +2335,7 @@ it('P2-4 (v38): a backend without the mtime probe still recycles error reports',
   }
   const { mtime: _omitMtime, ...probeLess } = nodeEvolutionIo()
   void _omitMtime
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await ctx.plugin(EvolutionIoRegistry)
   // `mtime` is an OPTIONAL probe (E-71): this backend omits it, so every report
   // used to be unorderable - kept forever, never recycled (P2-4).
@@ -2360,7 +2361,7 @@ it('P2-4 (v38): a rejecting list/mtime probe cannot crash the report reader', { 
   // S2.9 (T3-12): the mtime probe is the FALLBACK, so the hostile-probe fixture declares no time
   // of its own — otherwise the declared stamp would answer without ever touching the probe.
   await base.writeText(join(reports, 'curator-last.json'), JSON.stringify({ runId: 'r1' }))
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await ctx.plugin(EvolutionIoRegistry)
   // The reader must stay a READER: a rejecting probe is contained and named,
   // never surfaced as a throw (boundary spec: a damaged report answers null).
@@ -2379,7 +2380,7 @@ it('P2-4 (v38): a rejecting list/mtime probe cannot crash the report reader', { 
   await base.writeText(join(reports, 'curator-declared.json'), JSON.stringify({ runId: 'declared', startedAt: '2026-09-12T00:00:00.000Z' }))
   await expect(ctx.evolutionCurator.latestReport()).resolves.toMatchObject({ runId: 'declared' })
   // The rejecting LISTING is the second read path of the same reader.
-  const listCtx = new Context()
+  const listCtx = activationReadyContext()
   await listCtx.plugin(EvolutionIoRegistry)
   listCtx.evolutionIo.registerProvider({
     name: 'hostile-list',

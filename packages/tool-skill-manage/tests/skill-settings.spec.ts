@@ -14,6 +14,7 @@ import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-test
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { provideActivationReady } from '../../test-support/activation.ts'
 
 function fakeAgent(): Agent {
   return { session: { header: { origin: undefined }, append: () => {} } } as unknown as Agent
@@ -75,6 +76,7 @@ async function setup(
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
   await ctx.plugin(SkillUsageRegistry, { root })
   provideSettings(ctx, user)
   if (policy !== undefined) ctx.provide('evolutionPolicy', { get: () => policy })

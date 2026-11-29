@@ -1,7 +1,7 @@
 import { executeOne } from '../../test-support/tool-executor.ts'
 // @tier ci-only
 import { describe, expect, it, vi } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../test-support/activation.ts'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import SkillUsageRegistry from '@deepseek-ai/dsh-evolution-skill-discovery/usage'
@@ -34,7 +34,7 @@ function fakeAgent(): Agent {
 describe('extract agent proposal mode', () => {
   it('feeds the frozen prompt and candidates, then returns structured proposal', async () => {
     const root = await tempHome('dsh-extract-agent-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)

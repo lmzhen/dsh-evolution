@@ -1,6 +1,6 @@
 // @tier ci-only
 import { describe, expect, it, vi } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../../test-support/activation.ts'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import SkillUsageRegistry from '@deepseek-ai/dsh-evolution-skill-discovery/usage'
@@ -29,7 +29,7 @@ describe('evolution-feedback', () => {
   })
 
   it('computes quality score from positive and negative feedback', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(Feedback)
     ctx.evolutionFeedback.record('python-testing', 'positive')
     ctx.evolutionFeedback.record('python-testing', 'positive')
@@ -38,12 +38,12 @@ describe('evolution-feedback', () => {
   })
 
   it('folds skill feedback inside a rolling window and returns null without a durable backend', async () => {
-    const noIo = new Context()
+    const noIo = activationReadyContext()
     await noIo.plugin(Feedback)
     expect(await noIo.evolutionFeedback.recent(30)).toBeNull()
 
     await tempHome('dsh-feedback-window-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(Feedback)
@@ -62,7 +62,7 @@ describe('evolution-feedback', () => {
 
   it('persists across restarts and feeds feedback_warn into skill usage (P1-1, v15)', async () => {
     const home = await tempHome('dsh-feedback-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root: join(home, 'skills') })
@@ -78,7 +78,7 @@ describe('evolution-feedback', () => {
     // quality_warn stays untouched (scoreTree owns it).
     expect((await ctx.skillUsage.report()).get('python-testing')?.feedback_warn).toBe(true)
 
-    const ctx2 = new Context()
+    const ctx2 = activationReadyContext()
     await ctx2.plugin(EvolutionIoRegistry)
     await ctx2.plugin(NodeIo)
     await ctx2.plugin(Feedback)
@@ -104,7 +104,7 @@ describe('evolution-feedback', () => {
 
   it('P2-25: a future boot cache is discarded, not allowed to freeze the score', async () => {
     const home = await tempHome('dsh-feedback-future-cache-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -123,7 +123,7 @@ describe('evolution-feedback', () => {
 
   it('a record made before restore settles survives the restore (merge, not replace)', async () => {
     const home = await tempHome('dsh-feedback-race-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -146,7 +146,7 @@ describe('evolution-feedback', () => {
 
   it('S1.4 (audit P1-3): a settled record refolds from the truth, so another process feedback for the same target counts', async () => {
     const home = await tempHome('dsh-feedback-s14-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -175,7 +175,7 @@ describe('evolution-feedback', () => {
 
   it('S1.4 control: a record whose append is still in flight keeps its memory value through a concurrent refold (rc.66)', async () => {
     const home = await tempHome('dsh-feedback-s14-flight-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -224,7 +224,7 @@ describe('evolution-feedback', () => {
 
   it('S1.4 (review C-P2-1): TWO appends in flight for the same target both stay protected', async () => {
     const home = await tempHome('dsh-feedback-s14-double-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -255,7 +255,7 @@ describe('evolution-feedback', () => {
 
   it('ignores a malformed aggregate and still records into the event log', async () => {
     const home = await tempHome('dsh-feedback-bad-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -271,7 +271,7 @@ describe('evolution-feedback', () => {
 
   it('two instances recording the same target never lose an increment in the event log (rc.68)', async () => {
     const home = await tempHome('dsh-feedback-rc68-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -291,7 +291,7 @@ describe('evolution-feedback', () => {
 
   it('migrates the legacy aggregate into the event log once and rebuilds the cache (rc.68)', async () => {
     const home = await tempHome('dsh-feedback-migrate-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -320,7 +320,7 @@ describe('evolution-feedback', () => {
 
   it('an append after a booted cache does not double-count at the next boot (rc.68)', async () => {
     const home = await tempHome('dsh-feedback-delta-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -341,7 +341,7 @@ describe('evolution-feedback', () => {
 
   it('a concurrent first append does not lose the legacy aggregate (rc.69 migration merge)', async () => {
     const home = await tempHome('dsh-feedback-merge-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -368,7 +368,7 @@ describe('evolution-feedback', () => {
 
   it('an empty legacy aggregate does not create an events file (rc.70 F-4)', async () => {
     const home = await tempHome('dsh-feedback-empty-agg-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -379,7 +379,7 @@ describe('evolution-feedback', () => {
 
   it('archives suppress legacy migration: a deleted active is not re-synthesized (rc.71)', async () => {
     const home = await tempHome('dsh-feedback-archive-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -403,7 +403,7 @@ describe('evolution-feedback', () => {
 
   it('a cache below the timeline floor is ignored, never partially folded (rc.72 G-3)', async () => {
     const home = await tempHome('dsh-feedback-floor-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -423,7 +423,7 @@ describe('evolution-feedback', () => {
 
   it('an empty event log is rebuilt on the next record (rc.69)', async () => {
     const home = await tempHome('dsh-feedback-empty-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -440,7 +440,7 @@ describe('evolution-feedback', () => {
 
   it('a malformed event log refuses appends and keeps its bytes (rc.65 posture)', async () => {
     const home = await tempHome('dsh-feedback-events-bad-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -455,7 +455,7 @@ describe('evolution-feedback', () => {
 
   it('skips a feedback event with an invalid rating instead of folding NaN (S6.4)', async () => {
     const home = await tempHome('dsh-feedback-badrating-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -476,7 +476,7 @@ describe('evolution-feedback', () => {
 
   it('skips cache records with an invalid numeric domain (S6.4)', async () => {
     const home = await tempHome('dsh-feedback-badcache-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -509,7 +509,7 @@ describe('evolution-feedback', () => {
 
   it('migrates a zero-count legacy record without dropping its note (S6.4)', async () => {
     const home = await tempHome('dsh-feedback-noteonly-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -535,7 +535,7 @@ describe('evolution-feedback', () => {
 
   it('reclaims the optimistic count after a failed append (S6.4 E-8)', async () => {
     const home = await tempHome('dsh-feedback-rollback-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -553,7 +553,7 @@ describe('evolution-feedback', () => {
 
   it('V4-41: a double failed append never resurrects an unpersisted note (F-324)', async () => {
     const home = await tempHome('dsh-feedback-v4-41-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -575,7 +575,7 @@ describe('evolution-feedback', () => {
 
   it('V5-28: a later failed append rolls back to the last CONFIRMED note (main branch)', async () => {
     const home = await tempHome('dsh-feedback-v5-28-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -599,7 +599,7 @@ describe('evolution-feedback', () => {
 
   it('V4-50: a refused append by a future-version event log is reported through warn', async () => {
     const home = await tempHome('dsh-feedback-v4-50-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -623,7 +623,7 @@ describe('evolution-feedback', () => {
 
   it('V5-29: a failed append invokes onRollback so derived quality is re-pushed', async () => {
     const home = await tempHome('dsh-feedback-v5-29-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -678,7 +678,7 @@ describe('evolution-feedback', () => {
   })
 
   it('V4-44: warns when the quality warn threshold must be clamped at apply time', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     const warnSpy = vi.spyOn(ctx.logger, 'warn')
     // Direct assembly bypasses the schema `.min(-1).max(1)`; the apply() clamp
     // must warn loudly. The ctx stays undisposed like the other unit tests —
@@ -695,7 +695,7 @@ describe('evolution-feedback', () => {
     // durable usage sidecar), so the re-wire scenario mounts the real io
     // backend over a temp home.
     await tempHome('dsh-feedback-v6-40-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const callsA: string[] = []
@@ -730,7 +730,7 @@ describe('evolution-feedback', () => {
     // skillUsage present, evolutionIo ABSENT: the real registry needs the io
     // service to mount, so the stub-plugin provide from V6-40 stands in —
     // its setFeedbackQuality IS the durable usage-sidecar write we observe.
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     const sidecar: Record<string, { feedback_score?: number; feedback_warn?: boolean }> = {}
     const stub = {
       setFeedbackQuality: async (name: string, score: number, warn: boolean) => {
@@ -753,7 +753,7 @@ describe('evolution-feedback', () => {
 
   it('S4.6 contrast: with io mounted the quality push lands in the usage sidecar as before', async () => {
     await tempHome('dsh-feedback-s46-io-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const sidecar: Record<string, { feedback_score?: number; feedback_warn?: boolean }> = {}
@@ -777,7 +777,7 @@ describe('evolution-feedback', () => {
 
   it('V6-39: a whitespace-only path falls back to the default feedback path (0.3.35)', async () => {
     const home = await tempHome('dsh-feedback-path-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(Feedback, { path: '   ' })
@@ -792,7 +792,7 @@ describe('evolution-feedback', () => {
 
   it('N7 (v12): restore caps the durable-note seed at the 512 bound like the record path', async () => {
     await tempHome('dsh-feedback-n7-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(Feedback)
@@ -802,7 +802,7 @@ describe('evolution-feedback', () => {
     // bound forever (kept at 513 so the suite stays fast under load).
     for (let i = 0; i < 513; i += 1) ctx.evolutionFeedback.record(`t-${i}`, 'positive', `note-${i}`, 'skill')
     await ctx.evolutionFeedback.waitIdle()
-    const ctx2 = new Context()
+    const ctx2 = activationReadyContext()
     await ctx2.plugin(EvolutionIoRegistry)
     await ctx2.plugin(NodeIo)
     await ctx2.plugin(Feedback)
@@ -813,7 +813,7 @@ describe('evolution-feedback', () => {
 
   it('V24-05: a corrupted aggregate is sanitized before migration (no event explosion, no type lie)', async () => {
     const home = await tempHome('dsh-feedback-sanitize-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -850,7 +850,7 @@ describe('evolution-feedback', () => {
 
   it('P1-7 (v37): persistCache keeps the band the cache carries below the retained window', async () => {
     const home = await tempHome('dsh-feedback-p1-7-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -885,7 +885,7 @@ describe('evolution-feedback', () => {
 
   it('P1-8 (v37): a transient "log missing" boot never re-appends the history the log holds', async () => {
     const home = await tempHome('dsh-feedback-p1-8-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const base = ctx.evolutionIo.provider('node')
@@ -929,7 +929,7 @@ describe('evolution-feedback', () => {
 
   it('P2-1 (v37): a rotate landing inside the read window keeps the archived band', async () => {
     const home = await tempHome('dsh-feedback-toctou-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const base = ctx.evolutionIo.provider('node')
@@ -972,7 +972,7 @@ describe('evolution-feedback', () => {
 
   it('P1-8 (v37): migration never overwrites an event log it cannot read (fail-closed)', async () => {
     const home = await tempHome('dsh-feedback-p1-8-unreadable-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const io = ctx.evolutionIo.provider('node')
@@ -988,7 +988,7 @@ describe('evolution-feedback', () => {
 
   it('C-events-dispatch-1 (v43): an unreadable archive truncates the timeline, so the boot cache is not written', async () => {
     const home = await tempHome('dsh-feedback-truncated-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const base = ctx.evolutionIo.provider('node')
@@ -1030,7 +1030,7 @@ describe('evolution-feedback', () => {
 
   it('C-events-dispatch-1 (v43): a FUTURE-VERSION archive truncates the timeline too — no cache write, no silent drop', async () => {
     const home = await tempHome('dsh-feedback-truncated-v2-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const base = ctx.evolutionIo.provider('node')
@@ -1060,7 +1060,7 @@ describe('evolution-feedback', () => {
 
   it('C-events-dispatch-1 (v43): the unload/cadence cache refresh is withheld for a truncated read as well', async () => {
     const home = await tempHome('dsh-feedback-truncated-persist-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const base = ctx.evolutionIo.provider('node')

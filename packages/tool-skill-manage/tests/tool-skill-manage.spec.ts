@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { tempHome } from '../../test-support/temp-home.ts'
 import { mountStateStack } from '../../test-support/state-stack.ts'
+import { activationReadyContext } from '../../test-support/activation.ts'
 
 const fakeSessions = new Map<string | undefined, { header: { origin?: string }; append: () => void }>()
 
@@ -52,7 +53,7 @@ async function setup() {
   const previousHome = process.env.DSH_HOME
   process.env.DSH_HOME = root
   try {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -83,7 +84,7 @@ describe('tool-skill-manage', () => {
     }
   })
 
-  it('registers the skill_manage tool', async () => {    const ctx = new Context()
+  it('registers the skill_manage tool', async () => {    const ctx = activationReadyContext()
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -93,7 +94,7 @@ describe('tool-skill-manage', () => {
   })
 
   it('mounts the Hermes SKILLS_GUIDANCE system-prompt section (alignment)', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -123,7 +124,7 @@ describe('tool-skill-manage', () => {
   })
 
   it('B4: the guidance carries the policy protected list, and reads it at every assembly', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -427,7 +428,7 @@ describe('tool-skill-manage', () => {
 
   it('refuses an over-bar description when descriptionStrict is enabled (P0)', async () => {
     const root = await tempHome('dsh-skill-strict-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -560,7 +561,7 @@ describe('tool-skill-manage', () => {
 
   it('action=update gets the same authoring strict gate as create', async () => {
     const root = await tempHome('dsh-skill-strict-edit-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -582,7 +583,7 @@ describe('tool-skill-manage', () => {
 
   it('action=restructure moves a body section to references/ (B)', async () => {
     const root = await tempHome('dsh-skill-restructure-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -629,7 +630,7 @@ Use it.
 
   it('action=extract moves a part into an existing owner', async () => {
     const root = await tempHome('dsh-skill-extract-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -767,7 +768,7 @@ Existing.
 
   it('V6-06: NaN numeric limits fall back to the defaults and stay enforced (0.3.35)', async () => {
     const root = await tempHome('dsh-skill-manage-nan-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -850,7 +851,7 @@ Existing.
   })
 
   it('V10-03 (P2-18): mounting with threatExemptLabels constructs the library and registers the tool', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)

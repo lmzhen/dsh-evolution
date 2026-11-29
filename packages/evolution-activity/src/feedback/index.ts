@@ -950,7 +950,10 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // Make the service available first; restoration settles in the background.
   ctx.provide('evolutionFeedback', feedback)
 
-  ctx.inject(['evolutionIo'], (ioCtx) => {
+  // R-P1-1: the medium bind (guard vs. feedback domain) must not run before the
+  // store row promoted a staged v2 migration; required inject keeps this callback
+  // parked until `evolutionActivationReady` exists.
+  ctx.inject(['evolutionIo', 'evolutionActivationReady'], (ioCtx) => {
     // G2 S3 migration: prefer the platform backend when the deployment mounts one (this consumer both
     // reads on restore and writes through transact), else the default backend.
     const ioRegistry = (ioCtx as unknown as { evolutionIo: { provider(name?: string): EvolutionIoLike } }).evolutionIo

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../test-support/activation.ts'
 import { createUserMessage, ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { Message, StreamChunk } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
@@ -62,7 +62,7 @@ describe('real skill_manage write', () => {
     root = await mkdtemp(join(tmpdir(), 'dsh-aux-skill-'))
     previousHome = process.env.DSH_HOME
     process.env.DSH_HOME = root
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     try {
       await mountAgentLoopTestDependencies(ctx)
       await ctx.plugin(EvolutionIoRegistry)

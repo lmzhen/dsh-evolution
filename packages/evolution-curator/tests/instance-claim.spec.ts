@@ -1,6 +1,6 @@
 // @tier pre-tag
 import { describe, expect, it, vi } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../test-support/activation.ts'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import EvolutionCurator from '../src/index.ts'
@@ -8,7 +8,7 @@ import { INSTANCE_KEYS, evolutionHome, instanceHolder } from '@deepseek-ai/dsh-e
 import { tempHome } from '../../test-support/temp-home.ts'
 
 async function mount(autoStart = false) {
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)
   await ctx.plugin(EvolutionCurator, { enabled: true, curatorIntervalHours: 24, autoStart })
@@ -24,7 +24,7 @@ describe('evolution-curator single-instance contract', () => {
     const first = await mount()
     expect(instanceHolder(evolutionHome(), INSTANCE_KEYS.curator)).toBeDefined()
 
-    const ctxB = new Context()
+    const ctxB = activationReadyContext()
     await ctxB.plugin(EvolutionIoRegistry)
     await ctxB.plugin(NodeIo)
     const warnSpy = vi.spyOn(ctxB.logger, 'warn')
@@ -68,7 +68,7 @@ describe('evolution-curator single-instance contract', () => {
   it('the yielding row refuses the MANUAL control-plane entries too (PLAN S4.5, audit P2-16)', async () => {
     await tempHome('dsh-curator-instance-manual-')
     const first = await mount()
-    const ctxB = new Context()
+    const ctxB = activationReadyContext()
     await ctxB.plugin(EvolutionIoRegistry)
     await ctxB.plugin(NodeIo)
     await ctxB.plugin(EvolutionCurator, { enabled: true, curatorIntervalHours: 24, autoStart: false })

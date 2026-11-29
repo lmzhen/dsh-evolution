@@ -1,7 +1,7 @@
 // @tier pre-tag
 /** G3a-2/3/4 端到端：undoUnit 必须整单元回滚（零写预检 + 四分量），并守住两条硬判据。 */
 import { expect, it } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../test-support/activation.ts'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -18,7 +18,7 @@ const bodyWithExtra = ['---', 'name: u-skill', 'description: u-skill body', '---
 const setup = async () => {
   const home = await mkdtemp(join(tmpdir(), 'dsh-undo-unit-'))
   process.env.DSH_HOME = home
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)
   const curator = new EvolutionCurator(ctx, { autoStart: false })

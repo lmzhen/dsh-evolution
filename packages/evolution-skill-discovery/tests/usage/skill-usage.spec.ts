@@ -2,7 +2,7 @@ import { executeOne } from '../../../test-support/tool-executor.ts'
 import * as PtcToolExecutor from '@deepseek-ai/dsh-tool-executor-ptc'
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../../test-support/activation.ts'
 import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
 import { ToolRuntime, defineTool } from '@deepseek-ai/dsh-tools'
 import { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
@@ -29,7 +29,7 @@ const toolResult = (callId: string) => ({
 describe('skill-usage', () => {
   it('records use and persists to disk', async () => {
     const root = await tempRoot('dsh-usage-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root })
@@ -39,7 +39,7 @@ describe('skill-usage', () => {
 
   it('P1-4: the sidecar key is trimmed at the service boundary (ghost-key divergence, 0.3.58)', async () => {
     const root = await tempRoot('dsh-usage-trim-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root })
@@ -53,7 +53,7 @@ describe('skill-usage', () => {
 
   it('D axis (design §5.5): a read of one support file counts demand for that file, not a view', async () => {
     const root = await tempRoot('dsh-usage-demand-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root })
@@ -78,7 +78,7 @@ describe('skill-usage', () => {
 
   it('G6.2: a review-channel skill read does not bump view_count', async () => {
     const root = await tempRoot('dsh-usage-review-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root })
@@ -96,7 +96,7 @@ describe('skill-usage', () => {
 
   it('G6-S2/W8 fold: a plugin record and an unknown frame are tolerated read-only (never counted)', async () => {
     const root = await tempRoot('dsh-usage-fold-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root })
@@ -125,7 +125,7 @@ describe('skill-usage', () => {
 
   it('V6-43: the telemetry listener is registered through an effect (HMR disposal ownership, 0.3.37)', async () => {
     const root = await tempRoot('dsh-usage-dispose-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     const fiber = await ctx.plugin(SkillUsageRegistry, { root })
@@ -160,7 +160,7 @@ describe('skill-usage', () => {
 
     // 1. Variant form, nothing visible: no tools registry in the process means
     //    no session mounted the family rows, so the event is not observed.
-    const closed = new Context()
+    const closed = activationReadyContext()
     await closed.plugin(EvolutionIoRegistry)
     await closed.plugin(NodeIo)
     await closed.plugin(SkillUsageRegistry, { root: await tempRoot('dsh-usage-scoped-off-'), sessionScoped: true })
@@ -171,7 +171,7 @@ describe('skill-usage', () => {
 
     // 2. Variant form with the family's model tool visible (what a preset mount
     //    does for its agents): the same event counts.
-    const open = new Context()
+    const open = activationReadyContext()
     await open.plugin(EvolutionIoRegistry)
     await open.plugin(NodeIo)
     open.provide('tools', { get: (name: string) => (name === 'skill_manage' ? { name } : undefined) })
@@ -191,7 +191,7 @@ describe('skill-usage', () => {
 
   it('markArchived sets state without bumping the patch counter', async () => {
     const root = await tempRoot('dsh-usage-archive-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root })
@@ -205,7 +205,7 @@ describe('skill-usage', () => {
 
   it('invalidate() re-reads external writes instead of re-covering them', async () => {
     const root = await tempRoot('dsh-usage-invalidate-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root })
@@ -225,7 +225,7 @@ describe('skill-usage', () => {
   })
 
   it('falls back to skillsRoot() when root is unset or empty (P0-3)', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     // No `{ root }`: schemastery's default('') must not win over the real path.
@@ -235,7 +235,7 @@ describe('skill-usage', () => {
 
   it('observes the skill tool read through session/event and records a view (A2)', async () => {
     const root = await tempRoot('dsh-usage-observe-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root, eventsHome: root })
@@ -258,7 +258,7 @@ describe('skill-usage', () => {
 
   it('S2-P2-12: a FAILED skill read (isError result) does not count a view', async () => {
     const root = await tempRoot('dsh-usage-failed-read-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root, eventsHome: root })
@@ -277,7 +277,7 @@ describe('skill-usage', () => {
 
   it('S2-P2-12: a call whose result never arrives is not counted (conservative)', async () => {
     const root = await tempRoot('dsh-usage-never-settles-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root, eventsHome: root })
@@ -295,7 +295,7 @@ describe('skill-usage', () => {
     // sub-dispatch when the start frame was dropped — the settle channel must
     // mark it so a duplicated end event cannot count a second view.
     const root = await tempRoot('dsh-usage-ptc-end-replay-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root, eventsHome: root })
@@ -318,7 +318,7 @@ describe('skill-usage', () => {
     // produces — before P7a it matched 'tool/call', which the PTC bridge never
     // writes, so the view counter stayed at zero and the observation window
     // never opened.
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     provideWorkingDirectoryFixture(ctx)
     await ctx.plugin(SessionStore)
     await ctx.plugin(SystemPrompt, {})
@@ -345,7 +345,7 @@ describe('skill-usage', () => {
 
   it('appends the observation-window anchor once, on the first observed read (C)', async () => {
     const root = await tempRoot('dsh-usage-anchor-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root, eventsHome: root })
@@ -372,7 +372,7 @@ describe('skill-usage', () => {
 
   it('does not mint a usage record for a read of an unknown skill (A2 guard)', async () => {
     const root = await tempRoot('dsh-usage-no-mint-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root })
@@ -386,7 +386,7 @@ describe('skill-usage', () => {
 
   it('skips malformed tool/call events without throwing and without counting (E-65)', async () => {
     const root = await tempRoot('dsh-usage-malformed-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root })
@@ -410,7 +410,7 @@ describe('skill-usage', () => {
 
   it('F-203: JSON-null arguments do not throw and do not count as a read', async () => {
     const root = await tempRoot('dsh-usage-null-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root })
@@ -428,7 +428,7 @@ describe('skill-usage', () => {
 
   it('E-70: ensureRecordCreated creates and marks authorship in one atomic write (0.3.18)', async () => {
     const root = await tempRoot('dsh-usage-e70-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root })
@@ -443,7 +443,7 @@ describe('skill-usage', () => {
 
   it('P1-1 (v15): setFeedbackQuality trims and writes the FEEDBACK-owned fields (no silent drop)', async () => {
     const root = await tempRoot('dsh-usage-n5q-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root })
@@ -456,7 +456,7 @@ describe('skill-usage', () => {
 
   it('N5 (v12): observeRead counts a whitespace-y tool name against the trimmed key', async () => {
     const root = await tempRoot('dsh-usage-n5v-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root })

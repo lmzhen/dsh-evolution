@@ -22,6 +22,7 @@ import * as ToolMemory from '@deepseek-ai/dsh-memory/tools'
 import * as ToolSkillManage from '@deepseek-ai/dsh-tool-skill-manage'
 import * as EvolutionSkillCatalog from '@deepseek-ai/dsh-evolution-skill-discovery/catalog'
 import { tempRoot } from '../../test-support/temp-home.ts'
+import { provideActivationReady } from '../../test-support/activation.ts'
 
 describe('layered installation matrix', () => {
   it('host-only: services exist, model tools do not', async () => {
@@ -30,6 +31,7 @@ describe('layered installation matrix', () => {
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+    provideActivationReady(ctx)
     await ctx.plugin(Storage)
     const backend = new JsonStorageBackend(join(root, 'storage'))
     ctx.storage.backend.register('test-json', backend)
@@ -66,6 +68,7 @@ describe('layered installation matrix', () => {
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+    provideActivationReady(ctx)
     await ctx.plugin(Storage)
     const backend = new JsonStorageBackend(join(root, 'storage'))
     ctx.storage.backend.register('test-json', backend)

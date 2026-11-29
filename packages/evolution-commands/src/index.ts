@@ -381,7 +381,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     if (typeof disposer === 'function') scope.effect(() => disposer as () => void, 'evolution-commands: settings presentation')
   })
   let runs: RunRegistry | undefined
-  ctx.inject(['evolutionIo'], (ioCtx) => {
+  // R-P1-1: the run index medium (MVCC port vs. guarded legacy runs.json) is
+  // decided here; wait for the store row's settled activation answer first.
+  ctx.inject(['evolutionIo', 'evolutionActivationReady'], (ioCtx) => {
     const ioRegistry = ioCtx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
     if (!ioRegistry) return
     const home = evolutionHome()

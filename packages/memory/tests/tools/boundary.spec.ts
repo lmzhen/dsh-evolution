@@ -1,4 +1,5 @@
 import { executeOne } from '../../../test-support/tool-executor.ts'
+import { provideActivationReady } from '../../../test-support/activation.ts'
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
@@ -41,6 +42,7 @@ async function setup() {
   await ctx.plugin(MemoryRegistry)
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
   await ctx.plugin(MemoryFiles, { root })
   await ctx.plugin(EvolutionPolicy)
   await ctx.plugin(ToolMemory, {})

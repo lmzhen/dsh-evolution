@@ -19,7 +19,7 @@ describe('state provider auto', () => {
     const root = await tempRoot('dsh-state-auto-')
     const evolution = join(root, 'evolution')
     process.env.DSH_HOME = root
-    const ctx = await mountStateStack(evolution)
+    const ctx = await mountStateStack(evolution, { activationReady: false })
     await ctx.plugin(StorePlugin)
     await ctx.plugin(EvolutionState, { provider: 'auto' })
     const domain = ctx.evolutionStateStorage.provider('domain')
@@ -36,7 +36,7 @@ describe('state provider auto', () => {
     const root = await tempRoot('dsh-state-auto-late-v2-')
     const evolution = join(root, 'evolution')
     process.env.DSH_HOME = root
-    const ctx = await mountStateStack(evolution)
+    const ctx = await mountStateStack(evolution, { activationReady: false })
     await ctx.plugin(StorePlugin)
     await ctx.plugin(EvolutionState, { provider: 'auto' })
     await ctx.evolutionIo.provider().writeText(join(evolution, 'state', STATE_V2_MIGRATION_MARKER), JSON.stringify({ target: 'store-v2' }) + '\n')
@@ -47,7 +47,7 @@ describe('state provider auto', () => {
     const root = await tempRoot('dsh-state-auto-order-')
     const evolution = join(root, 'evolution')
     process.env.DSH_HOME = root
-    const ctx = await mountStateStack(evolution)
+    const ctx = await mountStateStack(evolution, { activationReady: false })
     await writeStateStoreSnapshot(ctx.evolutionIo.provider(), join(evolution, 'state', 'store.json'), { review: {}, curator: null, pending: {} })
     await ctx.evolutionIo.provider().writeText(join(evolution, 'state', STATE_MIGRATION_MARKER), JSON.stringify({ target: 'store' }))
     // The state row mounts before the store provider row; it must not throw here.
@@ -60,7 +60,7 @@ describe('state provider auto', () => {
     const root = await tempRoot('dsh-state-pin-store-')
     const evolution = join(root, 'evolution')
     process.env.DSH_HOME = root
-    const ctx = await mountStateStack(evolution)
+    const ctx = await mountStateStack(evolution, { activationReady: false })
     await ctx.plugin(StorePlugin)
     await expect(ctx.plugin(EvolutionState, { provider: 'store' })).rejects.toThrow(/migration marker is missing/)
   })
@@ -69,7 +69,7 @@ describe('state provider auto', () => {
     const root = await tempRoot('dsh-state-marker-depth-')
     const evolution = join(root, 'evolution')
     process.env.DSH_HOME = root
-    const ctx = await mountStateStack(evolution)
+    const ctx = await mountStateStack(evolution, { activationReady: false })
     await ctx.evolutionIo.provider().writeText(join(evolution, 'state', 'store.json'), JSON.stringify({ version: 1, review: { s1: {} }, pending: {}, curator: null }))
     await ctx.evolutionIo.provider().writeText(join(evolution, 'state', STATE_MIGRATION_MARKER), JSON.stringify({ target: 'store' }))
     await ctx.plugin(StorePlugin)
@@ -81,7 +81,7 @@ describe('state provider auto', () => {
     const root = await tempRoot('dsh-state-auto-half-')
     const evolution = join(root, 'evolution')
     process.env.DSH_HOME = root
-    const ctx = await mountStateStack(evolution)
+    const ctx = await mountStateStack(evolution, { activationReady: false })
     await ctx.plugin(StorePlugin)
     await ctx.plugin(EvolutionState, { provider: 'auto' })
     await ctx.evolutionIo.provider().writeText(join(evolution, 'state', STATE_MIGRATION_MARKER), JSON.stringify({ target: 'store' }))

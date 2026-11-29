@@ -8,9 +8,10 @@ import SkillRegistry from '@deepseek-ai/dsh-skill'
 import { provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as mainEntry from '../src/main-entry.ts'
+import { activationReadyContext } from '../../test-support/activation.ts'
 
 async function base(): Promise<Context> {
-  const ctx = new Context()
+  const ctx = activationReadyContext()
   provideWorkingDirectoryFixture(ctx)
   await ctx.plugin(EvolutionIoRegistry)
   ctx.evolutionIo.registerProvider({ name: 'fake', readText: async () => null, writeText: async () => {}, remove: async () => {}, list: async () => [], exists: async () => false, rename: async () => {}, copy: async () => {} })

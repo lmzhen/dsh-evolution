@@ -8,6 +8,7 @@
  * as `{{cwd}}`. The stored bytes were never rewritten; the registration flag is the whole fix.
  */
 import { describe, expect, it } from 'vitest'
+import { provideActivationReady } from '../../../test-support/activation.ts'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -29,6 +30,7 @@ async function mountMemorySeam(root: string, withTool: boolean): Promise<Context
   await ctx.plugin(MemoryRegistry)
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
   await ctx.plugin(MemoryFiles, { root })
   if (withTool) await ctx.plugin(ToolMemory, {})
   return ctx
@@ -62,6 +64,7 @@ describe('tool-memory · literal prompt variables (G6-S2/W8)', () => {
     await ctx.plugin(MemoryRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
+  provideActivationReady(ctx)
     await ctx.plugin(ToolMemory, {})
     expect(await snapshotText(ctx)).toBe('')
     await ctx.plugin(MemoryFiles, { root })

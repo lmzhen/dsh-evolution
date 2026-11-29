@@ -5,7 +5,7 @@
  * persists via THIS service, and this spec proves the service really uses the preferred backend.
  */
 import { describe, expect, it } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../../test-support/activation.ts'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
@@ -21,7 +21,7 @@ describe('G2 S3: skill-usage writes through the platform backend when mounted', 
     // 'the fs provider serves this', which is exactly the second resolution path the item removed.)
     const root = await tempRoot('dsh-usage-fs-')
 
-    const onlyNode = new Context()
+    const onlyNode = activationReadyContext()
     await onlyNode.plugin(EvolutionIoRegistry)
     await onlyNode.plugin(NodeIo)
     await onlyNode.plugin(SkillUsageRegistry, { root })
@@ -33,7 +33,7 @@ describe('G2 S3: skill-usage writes through the platform backend when mounted', 
     // so a wrapper that only counted readText/writeText would see ZERO calls while the seam is in use.
     const base = nodeEvolutionIo()
     const counted = countingIo(base)
-    const withFs = new Context()
+    const withFs = activationReadyContext()
     await withFs.plugin(EvolutionIoRegistry)
     await withFs.plugin(NodeIo)
     withFs.evolutionIo.registerProvider({ name: 'fs', ...counted.provider })
