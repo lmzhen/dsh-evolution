@@ -70,7 +70,16 @@ export class EvolutionRuntime {
   async dispatch(id: string, input: unknown): Promise<unknown> {
     const operation = this.operations.get(id)
     if (operation === undefined) throw new StoreFailure('store-invalid-value', 'user', `unknown operation: ${id}`)
-    return await operation.run(this, input)
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await operation.run(this, input)
+      } catch (error) {
+        const headConflict = error instanceof StoreFailure
+          && error.code === 'store-conflict'
+          && error.context?.actual !== undefined
+        if (!headConflict || attempt >= 1) throw error
+      }
+    }
   }
 
   async dispatchCommand(group: string, rawInput: string): Promise<unknown> {

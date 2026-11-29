@@ -2,8 +2,10 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { FileKernel, materializeTree, type BlobRef, type DomainCodec, type TxSpec } from '../src/kernel/index.ts'
+import { FileKernel, materializeTree, type BlobRef, type DomainCodec, type FencePort, type TxSpec } from '../src/kernel/index.ts'
 import { NodeFsPort } from './support/node-fs-port.ts'
+
+const noFence: FencePort = { run: async body => await body() }
 
 interface Note {
   readonly text: string
@@ -27,12 +29,12 @@ describe('FileKernel over NodeFsPort', () => {
     const dir = await mkdtemp(join(tmpdir(), 'dsh-kernel-'))
     try {
       const root = join(dir, 'evolution')
-      const kernel = new FileKernel(new NodeFsPort(), root)
+      const kernel = new FileKernel(new NodeFsPort(), root, { fence: noFence })
       const bytes = new TextEncoder().encode('real-file-body')
       await kernel.transact(spec(), tx => {
         tx.put(notes, 'a', { text: 'one', blob: tx.blob(bytes) })
       })
-      const reopened = new FileKernel(new NodeFsPort(), root)
+      const reopened = new FileKernel(new NodeFsPort(), root, { fence: noFence })
       const snapshot = await reopened.snapshot()
       const note = snapshot.query(notes, 'a')!
       expect(note.text).toBe('one')

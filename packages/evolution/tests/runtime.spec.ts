@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MemoryKernel } from '../src/kernel/index.ts'
+import { MemoryKernel, StoreConflictError } from '../src/kernel/index.ts'
 import { createEvolutionRuntime } from '../src/runtime/runtime.ts'
 
 const files = [{ path: 'SKILL.md', text: '# Alpha\n' }]
@@ -129,6 +129,24 @@ describe('EvolutionRuntime', () => {
     await runtime.dispatch('memory.create', { title: 'note', body: 'body', opId: 'same-key' })
     expect((await runtime.dispatch('skills.list', {})) as { skills: unknown[] }).toMatchObject({ skills: [{ name: 'alpha' }] })
     expect((await runtime.dispatch('memory.list', {})) as { records: unknown[] }).toMatchObject({ records: [{ title: 'note' }] })
+    await runtime.dispose()
+  })
+
+  it('retries one head conflict before surfacing it', async () => {
+    const runtime = await createEvolutionRuntime(new MemoryKernel())
+    let attempts = 0
+    runtime.operations.register({
+      id: 'test.retry',
+      titleKey: 'test.retry.title',
+      surfaces: { tool: { name: 'test_retry' } },
+      async run() {
+        attempts += 1
+        if (attempts === 1) throw new StoreConflictError('head moved', { actual: 'a', expected: 'b' })
+        return 'ok'
+      },
+    })
+    await expect(runtime.dispatch('test.retry', {})).resolves.toBe('ok')
+    expect(attempts).toBe(2)
     await runtime.dispose()
   })
 

@@ -29,6 +29,6 @@ Current slice:
 - `src/host/tools.ts`: registers operation tools; every tool has a parameters schema and a top-level output schema;
 - `src/host/routes.ts`: registers operation routes over the connection route seam;
 - `src/host/start.ts`: one host composition wiring file runtime + command/tool/route registration + disposal;
-- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, host render, host start, file-runtime, and real temp-directory acceptance (77 tests).
+- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, host render, host start, file-runtime, and real temp-directory acceptance (78 tests).
 
 Next: real platform fs/HomeFence wiring, command/tool/route handlers, then broader domains.

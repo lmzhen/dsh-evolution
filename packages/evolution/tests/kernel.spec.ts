@@ -12,9 +12,12 @@ import {
   type BlobRef,
   type DomainCodec,
   type FaultPoint,
+  type FencePort,
   type TreeManifest,
   type TxSpec,
 } from '../src/kernel/index.ts'
+
+const noFence: FencePort = { run: async body => await body() }
 
 interface Note {
   readonly text: string
@@ -262,11 +265,11 @@ describe('MemoryKernel', () => {
 describe('FileKernel', () => {
   it('persists commits and reloads from the same FsPort', async () => {
     const fs = new MemoryFs()
-    const first = new FileKernel(fs, '/home/evolution')
+    const first = new FileKernel(fs, '/home/evolution', { fence: noFence })
     await first.transact(spec(), tx => {
       tx.put(notes, 'a', { text: 'persisted' })
     })
-    const reopened = new FileKernel(fs, '/home/evolution')
+    const reopened = new FileKernel(fs, '/home/evolution', { fence: noFence })
     const snapshot = await reopened.snapshot()
     expect(snapshot.query(notes, 'a')).toEqual({ text: 'persisted' })
     expect(await fs.exists('/home/evolution/head.json')).toBe(true)
@@ -276,7 +279,7 @@ describe('FileKernel', () => {
 
   it('fails closed when the head commit object is missing', async () => {
     const fs = new MemoryFs()
-    const kernel = new FileKernel(fs, '/home/evolution')
+    const kernel = new FileKernel(fs, '/home/evolution', { fence: noFence })
     await kernel.transact(spec(), tx => {
       tx.put(notes, 'a', { text: 'one' })
     })
@@ -287,7 +290,7 @@ describe('FileKernel', () => {
 
   it('collects file garbage across generations', async () => {
     const fs = new MemoryFs()
-    const kernel = new FileKernel(fs, '/home/evolution')
+    const kernel = new FileKernel(fs, '/home/evolution', { fence: noFence })
     await kernel.transact(spec({ idempotencyKey: 'a', opId: 'a' }), tx => {
       tx.put(notes, 'a', { text: 'one' })
     })
@@ -304,7 +307,7 @@ describe('FileKernel', () => {
 
   it('converges a healthy head and fails closed on a missing head commit', async () => {
     const fs = new MemoryFs()
-    const kernel = new FileKernel(fs, '/home/evolution')
+    const kernel = new FileKernel(fs, '/home/evolution', { fence: noFence })
     await kernel.transact(spec(), tx => {
       tx.put(notes, 'a', { text: 'one' })
     })
@@ -320,7 +323,7 @@ describe('FileKernel', () => {
 describe('tree materialization', () => {
   it('writes manifest files atomically, removes stale files, and marks the commit', async () => {
     const fs = new MemoryFs()
-    const kernel = new FileKernel(fs, '/home/evolution')
+    const kernel = new FileKernel(fs, '/home/evolution', { fence: noFence })
     const bytes = new TextEncoder().encode('tree-body')
     await kernel.transact(spec(), tx => {
       tx.put(notes, 'tree', { text: 'tree', blob: tx.blob(bytes) })

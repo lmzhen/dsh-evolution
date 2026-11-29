@@ -16,6 +16,7 @@ const notes: DomainCodec<Note> = {
   decode: raw => raw as Note,
 }
 const spec = (op: string) => ({ reads: ['meta'] as const, writes: ['meta'] as const, opId: op, idempotencyKey: op })
+const noFence: FencePort = { run: async body => await body() }
 
 class FaultyFs implements FsPort {
   readonly inner = new MemoryFs()
@@ -48,7 +49,7 @@ class SerialFence implements FencePort {
 describe('FileKernel fault injection', () => {
   it('keeps the old head when the head write fails, then GC removes the orphan commit', async () => {
     const fs = new FaultyFs()
-    const kernel = new FileKernel(fs, '/home')
+    const kernel = new FileKernel(fs, '/home', { fence: noFence })
     await kernel.transact(spec('a'), tx => { tx.put(notes, 'a', { text: 'one' }) })
     const oldHead = (await kernel.snapshot()).head
     fs.fail = path => path.endsWith('/head.json')
@@ -64,7 +65,7 @@ describe('FileKernel fault injection', () => {
 
   it('leaves no head when the commit write fails', async () => {
     const fs = new FaultyFs()
-    const kernel = new FileKernel(fs, '/home')
+    const kernel = new FileKernel(fs, '/home', { fence: noFence })
     fs.fail = path => path.includes('/commits/')
     await expect(kernel.transact(spec('a'), tx => { tx.put(notes, 'a', { text: 'one' }) })).rejects.toThrow(/injected fs failure/)
     fs.fail = undefined
@@ -73,7 +74,7 @@ describe('FileKernel fault injection', () => {
 
   it('fails closed when head is missing but commits exist', async () => {
     const fs = new MemoryFs()
-    const kernel = new FileKernel(fs, '/home')
+    const kernel = new FileKernel(fs, '/home', { fence: noFence })
     await kernel.transact(spec('a'), tx => { tx.put(notes, 'a', { text: 'one' }) })
     await fs.remove('/home/head.json')
     expect((await kernel.head()).kind).toBe('corrupt')
@@ -83,7 +84,7 @@ describe('FileKernel fault injection', () => {
 
   it('fails closed when a domain root object is tampered', async () => {
     const fs = new MemoryFs()
-    const kernel = new FileKernel(fs, '/home')
+    const kernel = new FileKernel(fs, '/home', { fence: noFence })
     await kernel.transact(spec('a'), tx => { tx.put(notes, 'a', { text: 'one' }) })
     const commits = await fs.list('/home/commits')
     const commitText = await fs.readText(`/home/commits/${commits[0]}`)

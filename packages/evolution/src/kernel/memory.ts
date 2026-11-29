@@ -445,7 +445,7 @@ export class MemoryKernel extends Kernel {
 
 /** File-backed composition over the one FsPort; production supplies the platform adapter. */
 export class FileKernel extends Kernel {
-  constructor(fs: FsPort, root: string, options: Omit<KernelOptions, 'home'> = {}) {
+  constructor(fs: FsPort, root: string, options: Omit<KernelOptions, 'home'> & { readonly fence: FencePort }) {
     super(new FileStorage(fs, root), { ...options, home: root })
   }
 }
