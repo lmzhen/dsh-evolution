@@ -479,4 +479,4 @@ before-materialize | mid-materialize | after-materialize
 - **P2-6 description 解析器非 YAML**：仍未支持 block scalar/注释，保留为 P2。
 - 另修 P3：close 后 `readBlob` 拒绝；legacy report JSON 解析失败进 failed，不再静默当无 report。
 
-仍开放 P1：K7 fsync/durability、K13 平台无 `writeBytes`（真实宿主不可用）。P2：G1 迁移时间戳、参数指纹、YAML 解析等。
+仍开放 P1：K7 fsync/durability、K13 平台无 `writeBytes`（真实宿主不可用）。平台 seam 方案见 `13-platform-seam-adr.md`（P-ADR-02）；P2：G1 迁移时间戳、参数指纹、YAML 解析等。
