@@ -1,0 +1,240 @@
+/**
+ * Merge domain: run/final-state/report in ONE transaction. No runs.json, no
+ * separate report file/digest write, no per-run file locks.
+ */
+
+import { randomUUID } from 'node:crypto'
+import {
+  StoreFailure,
+  type BlobRef,
+  type CommitId,
+  type DomainCodec,
+  type StoreKernel,
+  type Tx,
+} from '../../kernel/index.ts'
+
+export type MergeRunKind = 'scan' | 'pair' | 'resume'
+export type MergeRunState = 'running' | 'succeeded' | 'failed' | 'cancelled'
+export type MergeStage = 'screening' | 'decide' | 'author' | 'staging' | 'verify' | 'commit'
+
+export interface MergeProgress {
+  readonly done: number
+  readonly total: number
+}
+
+export interface MergeRunRecord {
+  readonly schemaVersion: 1
+  readonly id: string
+  readonly kind: MergeRunKind
+  readonly state: MergeRunState
+  readonly stage: MergeStage
+  readonly progress: MergeProgress
+  readonly startedAt: string
+  readonly endedAt?: string
+  readonly stopReason?: string
+  readonly resultRef?: string
+}
+
+export interface MergeTotals {
+  readonly merged: number
+  readonly kept: number
+  readonly pending: number
+  readonly failed: number
+}
+
+export interface MergeReportRecord {
+  readonly schemaVersion: 1
+  readonly runId: string
+  readonly createdAt: string
+  readonly totals: MergeTotals
+  readonly body: BlobRef
+}
+
+const RUN_PREFIX = 'run/'
+const REPORT_PREFIX = 'report/'
+
+const runCodec: DomainCodec<MergeRunRecord> = {
+  id: 'merge',
+  version: 1,
+  encode: value => value,
+  decode: raw => raw as MergeRunRecord,
+}
+
+const reportCodec: DomainCodec<MergeReportRecord> = {
+  id: 'merge',
+  version: 1,
+  encode: value => value,
+  decode: raw => raw as MergeReportRecord,
+  referencedBlobs: value => [value.body],
+}
+
+function runKey(id: string): string { return `${RUN_PREFIX}${id}` }
+function reportKey(id: string): string { return `${REPORT_PREFIX}${id}` }
+
+function requireRunId(id: string): string {
+  if (typeof id !== 'string' || id.length === 0 || id.includes('/') || id.includes('\\')) {
+    throw new StoreFailure('store-invalid-value', 'user', `invalid merge run id: ${id}`)
+  }
+  return id
+}
+
+function requireProgress(progress: MergeProgress): MergeProgress {
+  if (!Number.isSafeInteger(progress.done) || !Number.isSafeInteger(progress.total) || progress.done < 0 || progress.total < 0) {
+    throw new StoreFailure('store-invalid-value', 'user', 'merge progress must be non-negative integers')
+  }
+  return progress
+}
+
+function requireTotals(totals: MergeTotals): MergeTotals {
+  for (const value of Object.values(totals)) {
+    if (!Number.isSafeInteger(value) || value < 0) {
+      throw new StoreFailure('store-invalid-value', 'user', 'merge totals must be non-negative integers')
+    }
+  }
+  return totals
+}
+
+export interface MergeWriteOptions {
+  readonly opId: string
+  readonly expectedHead?: CommitId
+}
+
+export interface FinishRunInput {
+  readonly state: 'succeeded' | 'failed' | 'cancelled'
+  readonly stopReason?: string
+  readonly totals?: MergeTotals
+  readonly body?: unknown
+  readonly stage?: MergeStage
+}
+
+export class MergeService {
+  private readonly kernel: StoreKernel
+  private readonly now: () => number
+  private readonly newId: () => string
+
+  constructor(kernel: StoreKernel, options: { readonly now?: () => number; readonly newId?: () => string } = {}) {
+    this.kernel = kernel
+    this.now = options.now ?? Date.now
+    this.newId = options.newId ?? randomUUID
+  }
+
+  async startRun(input: { readonly kind: MergeRunKind; readonly stage?: MergeStage }, options: MergeWriteOptions): Promise<MergeRunRecord> {
+    const id = this.newId()
+    requireRunId(id)
+    const startedAt = this.timestamp()
+    return await this.kernel.transact(this.spec(options), tx => {
+      const record: MergeRunRecord = {
+        schemaVersion: 1,
+        id,
+        kind: input.kind,
+        state: 'running',
+        stage: input.stage ?? 'screening',
+        progress: { done: 0, total: 0 },
+        startedAt,
+      }
+      tx.put(runCodec, runKey(id), record)
+      return record
+    })
+  }
+
+  async progress(id: string, progress: MergeProgress, stage: MergeStage, options: MergeWriteOptions): Promise<MergeRunRecord> {
+    requireRunId(id)
+    requireProgress(progress)
+    return await this.kernel.transact(this.spec(options), tx => {
+      const current = this.requireRunning(tx, id)
+      const next: MergeRunRecord = { ...current, progress, stage }
+      tx.put(runCodec, runKey(id), next)
+      return next
+    })
+  }
+
+  async finish(id: string, input: FinishRunInput, options: MergeWriteOptions): Promise<MergeRunRecord> {
+    requireRunId(id)
+    const endedAt = this.timestamp()
+    return await this.kernel.transact(this.spec(options), tx => {
+      const current = this.requireRunning(tx, id)
+      let resultRef: string | undefined
+      if (input.body !== undefined || input.totals !== undefined) {
+        const totals = requireTotals(input.totals ?? { merged: 0, kept: 0, pending: 0, failed: 0 })
+        const body = tx.blob(new TextEncoder().encode(JSON.stringify(input.body ?? { totals })))
+        const report: MergeReportRecord = {
+          schemaVersion: 1,
+          runId: id,
+          createdAt: endedAt,
+          totals,
+          body,
+        }
+        tx.put(reportCodec, reportKey(id), report)
+        resultRef = reportKey(id)
+      }
+      const next: MergeRunRecord = {
+        ...current,
+        state: input.state,
+        stage: input.stage ?? current.stage,
+        endedAt,
+        ...(input.stopReason === undefined ? {} : { stopReason: input.stopReason }),
+        ...(resultRef === undefined ? {} : { resultRef }),
+      }
+      tx.put(runCodec, runKey(id), next)
+      return next
+    })
+  }
+
+  async cancel(id: string, reason: string, options: MergeWriteOptions): Promise<MergeRunRecord> {
+    return await this.finish(id, { state: 'cancelled', stopReason: reason }, options)
+  }
+
+  async get(id: string): Promise<MergeRunRecord | undefined> {
+    requireRunId(id)
+    return (await this.kernel.snapshot()).query(runCodec, runKey(id))
+  }
+
+  async latest(): Promise<MergeRunRecord | undefined> {
+    const records = await this.list()
+    return records[0]
+  }
+
+  async list(): Promise<readonly MergeRunRecord[]> {
+    const snapshot = await this.kernel.snapshot()
+    return snapshot.keys(runCodec)
+      .filter(key => key.startsWith(RUN_PREFIX))
+      .map(key => snapshot.query(runCodec, key))
+      .filter((record): record is MergeRunRecord => record !== undefined)
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id))
+  }
+
+  async report(id: string): Promise<MergeReportRecord | undefined> {
+    requireRunId(id)
+    return (await this.kernel.snapshot()).query(reportCodec, reportKey(id))
+  }
+
+  async readReportBody(id: string): Promise<unknown> {
+    const report = await this.report(id)
+    if (report === undefined) throw new StoreFailure('store-invalid-value', 'user', `merge report not found: ${id}`)
+    const bytes = await this.kernel.readBlob(report.body)
+    return JSON.parse(new TextDecoder().decode(bytes))
+  }
+
+  private spec(options: MergeWriteOptions) {
+    return {
+      reads: ['merge'] as const,
+      writes: ['merge'] as const,
+      opId: options.opId,
+      idempotencyKey: options.opId,
+      ...(options.expectedHead === undefined ? {} : { expectedHead: options.expectedHead }),
+    }
+  }
+
+  private requireRunning(tx: Tx, id: string): MergeRunRecord {
+    const current = tx.get(runCodec, runKey(id))
+    if (current === undefined) throw new StoreFailure('store-invalid-value', 'user', `merge run not found: ${id}`)
+    if (current.state !== 'running') {
+      throw new StoreFailure('store-conflict', 'user', `merge run ${id} is already ${current.state}`)
+    }
+    return current
+  }
+
+  private timestamp(): string {
+    return new Date(this.now()).toISOString()
+  }
+}
