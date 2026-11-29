@@ -11,14 +11,24 @@
       "types": "./lib/types/index.d.ts",
       "default": "./lib/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
   },
   "files": [
     "lib/**/*.js",
     "lib/types/**/*.d.ts",
+    "cordis.patch.yml",
     "package.json"
   ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
   "scripts": {
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-atomic-write": "^0.2.2-rc.5"
   }
 }

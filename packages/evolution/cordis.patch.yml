@@ -1,0 +1,4 @@
+# One product package, one host plugin row.
+- insert:
+    - id: evolution
+      name: '@lmzhen/dsh-evolution'
