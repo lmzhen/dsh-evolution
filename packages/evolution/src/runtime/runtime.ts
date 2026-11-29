@@ -7,7 +7,7 @@ import { MemoryService } from '../domains/memory/index.ts'
 import { MergeService } from '../domains/merge/index.ts'
 import { SkillService } from '../domains/skills/index.ts'
 import { UsageService } from '../domains/usage/index.ts'
-import { FileKernel, StoreFailure, type FencePort, type FsPort, type StoreKernel } from '../kernel/index.ts'
+import { FileKernel, Kernel, StoreFailure, type FencePort, type FsPort, type KernelStorage, type StoreKernel } from '../kernel/index.ts'
 import type { EvolutionContext } from '../surface/context.ts'
 import { validateInput } from '../surface/schemas.ts'
 import { CommandRouter } from '../surface/command-router.ts'
@@ -112,6 +112,20 @@ export async function createEvolutionRuntime(
   const runtime = new EvolutionRuntime(kernel, options)
   await runtime.converge()
   return runtime
+}
+
+/** Storage-domain composition: platform KV is the medium, no ctx.fs writes. */
+export async function createStorageEvolutionRuntime(
+  storage: KernelStorage,
+  fence: FencePort,
+  options: EvolutionRuntimeOptions = {},
+): Promise<EvolutionRuntime> {
+  const kernel = new Kernel(storage, {
+    home: 'storage-domain',
+    fence,
+    ...(options.now === undefined ? {} : { now: options.now }),
+  })
+  return await createEvolutionRuntime(kernel, options)
 }
 
 /** File-backed composition: caller supplies the platform FsPort and writer fence. */

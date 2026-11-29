@@ -1,13 +1,14 @@
 /** One host composition for the file-backed evolution runtime and its surfaces. */
 
-import type { FencePort, FsPort } from '../kernel/index.ts'
-import { createFileEvolutionRuntime, type EvolutionRuntime, type EvolutionRuntimeOptions } from '../runtime/runtime.ts'
+import type { FencePort, FsPort, KernelStorage } from '../kernel/index.ts'
+import { createFileEvolutionRuntime, createStorageEvolutionRuntime, type EvolutionRuntime, type EvolutionRuntimeOptions } from '../runtime/runtime.ts'
 import { registerEvolutionCommand, type CommandRuntimeLike } from './commands.ts'
 import { registerEvolutionRoutes, type RouteRuntimeLike } from './routes.ts'
 import { registerEvolutionTools, type ToolRuntimeLike } from './tools.ts'
 
 export interface EvolutionHostServices {
-  readonly fs: FsPort
+  readonly fs?: FsPort
+  readonly storage?: KernelStorage
   readonly fence: FencePort
   readonly commands: CommandRuntimeLike
   readonly tools: ToolRuntimeLike
@@ -29,7 +30,11 @@ export async function startEvolutionHost(
   root: string,
   options: EvolutionRuntimeOptions = {},
 ): Promise<EvolutionHost> {
-  const runtime = await createFileEvolutionRuntime(services.fs, root, services.fence, options)
+  const runtime = services.storage !== undefined
+    ? await createStorageEvolutionRuntime(services.storage, services.fence, options)
+    : services.fs !== undefined
+      ? await createFileEvolutionRuntime(services.fs, root, services.fence, options)
+      : (() => { throw new Error('evolution host: either storage or fs is required') })()
   const disposers = [
     registerEvolutionCommand(services.commands, runtime.commands),
     registerEvolutionTools(services.tools, runtime),

@@ -34,20 +34,38 @@ function fakeContext(): { ctx: HostContextLike; registrations: { commands: numbe
 describe('platform host plugin', () => {
   it('mounts the runtime and registers command/tool/route surfaces', async () => {
     const { ctx, registrations } = fakeContext()
-    let disposed = false
+    const tables = new Map<string, Map<string, unknown>>()
+    const domain = {
+      table(name: string) {
+        const store = tables.get(name) ?? new Map<string, unknown>()
+        tables.set(name, store)
+        return {
+          get: (key: string) => store.get(key),
+          put: async (key: string, value: unknown) => { store.set(key, value) },
+          keys: () => store.keys(),
+          delete: async (key: string) => store.delete(key),
+        }
+      },
+      close: async () => undefined,
+    }
+    let disposer: (() => Promise<void>) | undefined
     const withEffect = {
       ...ctx,
-      effect(dispose: () => void | Promise<void>) { void dispose; disposed = true },
+      effect(dispose: () => void | Promise<void>) {
+        const result = dispose()
+        if (typeof result === 'function') disposer = result as () => Promise<void>
+      },
     }
     const host = await mountEvolution(withEffect, {
       root: '/profile/evolution',
+      domain,
       lock: async (_path, body) => await body(),
     })
     expect(registrations.commands).toBe(1)
     expect(registrations.tools).toBeGreaterThan(10)
     expect(registrations.routes).toBeGreaterThan(5)
     expect((await host.runtime.skills.list())).toEqual([])
-    await host.dispose()
-    expect(disposed).toBe(true)
+    expect(typeof disposer).toBe('function')
+    await disposer!()
   })
 })

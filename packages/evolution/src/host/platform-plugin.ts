@@ -1,6 +1,7 @@
 /** Real host plugin: structural adapters over public platform services. */
 
-import { PlatformFence, PlatformFsPort } from '../kernel/platform.ts'
+import { PlatformFence } from '../kernel/platform.ts'
+import { DomainKernelStorage, type DomainLike } from '../kernel/domain-storage.ts'
 import { startEvolutionHost, type EvolutionHost } from './start.ts'
 import type { FencePort } from '../kernel/index.ts'
 
@@ -15,25 +16,18 @@ async function platformFileLock(): Promise<FileLock> {
   return module.withFileLock
 }
 
-export interface HostFsLike {
-  resolve(path: string): Promise<unknown>
-  readText(target: unknown): Promise<string>
-  writeText(target: unknown, text: string): Promise<unknown>
-  listDir(target: unknown): Promise<ReadonlyArray<{ readonly name: string }>>
-  deleteFile(target: unknown): Promise<unknown>
-  stat?(target: unknown): Promise<unknown | undefined>
-}
-
 export interface HostContextLike {
   get(name: string): unknown
-  effect?(dispose: () => void | Promise<void>): void
+  effect?(effect: () => unknown): void
   logger?: { warn(message: string): void }
 }
 
 export interface HostPluginConfig {
-  /** Absolute store root; defaults to `<profileContext.home>/evolution`. */
+  /** Absolute store root used for the writer lock; storage-domain holds the data. */
   readonly root?: string
   readonly lockPath?: string
+  /** Test/host override for the storage-domain handle. */
+  readonly domain?: DomainLike
   /** Test/host override; defaults to platform withFileLock. */
   readonly lock?: (path: string, body: () => Promise<unknown>, options?: { readonly waitMs?: number }) => Promise<unknown>
 }
@@ -64,10 +58,36 @@ function resolveRoot(ctx: HostContextLike, config: HostPluginConfig): string {
   return `${profile.home.replace(/[\\/]+$/, '')}/evolution`
 }
 
-/** Mount one file-backed runtime and its command/tool/route surfaces. */
+async function openDomainStorage(ctx: HostContextLike): Promise<DomainKernelStorage> {
+  const service = ctx.get('storageDomain') as { open(spec: unknown): Promise<DomainLike> } | undefined
+  if (service === undefined) throw new Error('evolution: storageDomain service is not mounted')
+  const storageSpecifier = '@deepseek-ai/dsh-storage-domain'
+  const domainModule = await import(storageSpecifier) as {
+    readonly defineDomain?: (spec: unknown) => unknown
+    readonly domainTable?: (schema: unknown) => unknown
+  }
+  const zodSpecifier = 'zod'
+  const zodModule = await import(zodSpecifier) as { readonly z?: { object(shape: unknown): unknown; string(): unknown } }
+  if (typeof domainModule.defineDomain !== 'function' || typeof domainModule.domainTable !== 'function') {
+    throw new Error('evolution: platform storage-domain package is missing defineDomain/domainTable')
+  }
+  if (zodModule.z === undefined) throw new Error('evolution: zod is not available')
+  const record = zodModule.z.object({ text: zodModule.z.string() })
+  const spec = domainModule.defineDomain({
+    name: 'dsh-evolution-store',
+    version: 1,
+    layout: 'per-record',
+    tables: {
+      head: domainModule.domainTable(record),
+      commits: domainModule.domainTable(record),
+      objects: domainModule.domainTable(record),
+    },
+  })
+  return new DomainKernelStorage(await service.open(spec))
+}
+
+/** Mount one storage-domain runtime and its command/tool/route surfaces. */
 export async function mountEvolution(ctx: HostContextLike, config: HostPluginConfig = {}): Promise<EvolutionHost> {
-  const fs = ctx.get('fs') as HostFsLike | undefined
-  if (fs === undefined) throw new Error('evolution: platform fs service is not mounted')
   const commands = ctx.get('commands') as CommandsLike | undefined
   const tools = ctx.get('tools') as ToolsLike | undefined
   const connection = ctx.get('connection') as ConnectionLike | undefined
@@ -75,6 +95,7 @@ export async function mountEvolution(ctx: HostContextLike, config: HostPluginCon
   if (tools === undefined) throw new Error('evolution: tools service is not mounted')
   if (connection === undefined) throw new Error('evolution: connection service is not mounted')
 
+  const storage = config.domain === undefined ? await openDomainStorage(ctx) : new DomainKernelStorage(config.domain)
   const root = resolveRoot(ctx, config)
   const lock = config.lock ?? await platformFileLock()
   const fence: FencePort = new PlatformFence(
@@ -113,18 +134,23 @@ export async function mountEvolution(ctx: HostContextLike, config: HostPluginCon
     },
   }
   const host = await startEvolutionHost({
-    fs: new PlatformFsPort(fs),
+    storage,
     fence,
     commands: { register: definition => commands.register(definition) },
     tools: { register: definition => tools.register(definition) },
     routes,
   }, root)
-  if (typeof ctx.effect === 'function') ctx.effect(() => host.dispose())
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => async () => {
+      await host.dispose()
+      await storage.close()
+    })
+  }
   return host
 }
 
 export const name = 'evolution'
-export const inject = ['fs', 'commands', 'tools', 'connection', 'profileContext']
+export const inject = ['commands', 'tools', 'connection', 'profileContext', 'storageDomain']
 
 export async function apply(ctx: HostContextLike, config: HostPluginConfig = {}): Promise<void> {
   await mountEvolution(ctx, config)

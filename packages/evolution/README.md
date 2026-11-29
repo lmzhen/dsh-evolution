@@ -30,8 +30,8 @@ Current slice:
 - `src/host/tools.ts`: registers operation tools; every tool has a parameters schema and a top-level output schema;
 - `src/host/routes.ts`: registers operation routes over the connection route seam;
 - `src/host/start.ts`: one host composition wiring file runtime + command/tool/route registration + disposal;
-- `src/host/platform-plugin.ts`: real host plugin over public platform services (`fs`, `commands`, `tools`, `connection`, `profileContext`), defaults store root to `<profileContext.home>/evolution`, fences with platform `withFileLock`; `cordis.patch.yml` mounts one row;
+- `src/host/platform-plugin.ts`: real host plugin over public platform services (`storageDomain`, `commands`, `tools`, `connection`, `profileContext`); store uses three per-record KV tables instead of sandboxed ctx.fs, fences with platform `withFileLock`; `cordis.patch.yml` mounts one row;
 - `src/client/view-model.ts`: serializable panel/action table derived from operation UI descriptors;
-- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, host render, host start, file-runtime, client view-model, and real temp-directory acceptance (101 tests).
+- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, host render, host start, file-runtime, client view-model, and real temp-directory acceptance (102 tests).
 
 Host mount is implemented in `src/host/platform-plugin.ts`; `npm pack` includes the host entry and `cordis.patch.yml`, and a lab profile install resolves the package. The remaining gap is installing into a real web profile and accepting it there. Power-loss durability is explicitly out of scope; only process-crash recovery is claimed.

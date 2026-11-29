@@ -5,7 +5,7 @@ import { StoreFailure } from '../kernel/index.ts'
 import type { EvolutionContext } from './context.ts'
 import { defineOperation, type OperationDefinition } from './registry.ts'
 import { parseJsonCommandInput } from './command-input.ts'
-import { arraySchema, emptyParameters, enumSchema, objectSchema, stringSchema } from './schemas.ts'
+import { arraySchema, emptyParameters, enumSchema, nullableObjectSchema, objectSchema, stringSchema } from './schemas.ts'
 
 export interface MergeStatusInput {
   readonly id?: string
@@ -53,7 +53,7 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
           name: 'evolution_merge_status',
           parameters: emptyParameters(),
           output: objectSchema({
-            latest: { type: ['object', 'null'] },
+            latest: nullableObjectSchema(),
             runs: arraySchema({ type: 'object' }),
           }, ['latest', 'runs']),
         },
@@ -117,7 +117,7 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
           name: 'evolution_merge_report',
           parameters: objectSchema({ id: stringSchema() }, ['id']),
           output: objectSchema({
-            report: { type: ['object', 'null'] },
+            report: nullableObjectSchema(),
             body: {},
           }, ['report', 'body']),
         },

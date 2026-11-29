@@ -5,7 +5,7 @@ import { StoreFailure, type CommitId } from '../kernel/index.ts'
 import type { EvolutionContext } from './context.ts'
 import { defineOperation, type OperationDefinition } from './registry.ts'
 import { parseJsonCommandInput } from './command-input.ts'
-import { arraySchema, emptyParameters, integerSchema, objectSchema, stringSchema } from './schemas.ts'
+import { arraySchema, emptyParameters, integerSchema, nullableObjectSchema, objectSchema, stringSchema } from './schemas.ts'
 
 export interface SkillListOutput {
   readonly skills: Awaited<ReturnType<SkillService['list']>>
@@ -77,7 +77,7 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
         tool: {
           name: 'evolution_skills_get',
           parameters: objectSchema({ name: stringSchema() }, ['name']),
-          output: objectSchema({ skill: { type: ['object', 'null'] } }, ['skill']),
+          output: objectSchema({ skill: nullableObjectSchema() }, ['skill']),
         },
         route: { method: 'GET', path: '/skills/get' },
         ui: { panel: 'skills', action: 'get', labelKey: 'skills.get.label' },
@@ -115,7 +115,7 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
             opId: stringSchema(),
             expectedHead: stringSchema(),
           }, ['name', 'description', 'files', 'opId']),
-          output: objectSchema({ skill: { type: ['object', 'null'] } }, ['skill']),
+          output: objectSchema({ skill: nullableObjectSchema() }, ['skill']),
         },
         route: { method: 'POST', path: '/skills/create' },
         ui: { panel: 'skills', action: 'create', labelKey: 'skills.create.label' },
@@ -149,7 +149,7 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
             opId: stringSchema(),
             expectedHead: stringSchema(),
           }, ['name', 'description', 'files', 'opId']),
-          output: objectSchema({ skill: { type: ['object', 'null'] } }, ['skill']),
+          output: objectSchema({ skill: nullableObjectSchema() }, ['skill']),
         },
         route: { method: 'POST', path: '/skills/update' },
         ui: { panel: 'skills', action: 'update', labelKey: 'skills.update.label' },
@@ -180,7 +180,7 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
             opId: stringSchema(),
             expectedHead: stringSchema(),
           }, ['name', 'opId']),
-          output: objectSchema({ skill: { type: ['object', 'null'] } }, ['skill']),
+          output: objectSchema({ skill: nullableObjectSchema() }, ['skill']),
         },
         route: { method: 'POST', path: '/skills/undo' },
         ui: { panel: 'skills', action: 'undo', labelKey: 'skills.undo.label' },

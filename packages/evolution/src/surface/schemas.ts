@@ -36,6 +36,11 @@ export function emptyParameters(): JsonSchema {
   return objectSchema()
 }
 
+/** Platform tool schemas reject type arrays; nullable objects use oneOf. */
+export function nullableObjectSchema(): JsonSchema {
+  return { oneOf: [{ type: 'object' }, { type: 'null' }] }
+}
+
 /** Validate an operation input against its model-facing JSON Schema subset. */
 export function validateInput(schema: JsonSchema, input: unknown, path = 'input'): void {
   const type = schema.type

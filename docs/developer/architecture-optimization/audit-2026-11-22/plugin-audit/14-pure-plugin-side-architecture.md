@@ -8,7 +8,8 @@
 
 本插件只使用 DSH 已公开的插件 seam：
 
-- `ctx.fs` 的文本读写；
+- 平台 `storageDomain` 的 KV 表（host 生产介质）；
+- `ctx.fs` 文本读写（FileKernel/测试/可选文件后端）；
 - 平台已有的 atomic rename（`atomic-write` 的进程崩溃原子性）；
 - 现有的 command/tool/route/connection 注册面。
 
@@ -36,7 +37,16 @@ skill 的文件集合限定为 UTF-8 文本：
 
 **迁移策略**：旧 skill 只要包含一个非 UTF-8 文件，整条 skill 进 `failed`，不部分导入；报告原因，不静默丢 asset。
 
-### 1.2 存储对象仍是二进制语义，但编码为文本信封
+### 1.2 host 介质：storage-domain，而不是 ctx.fs
+
+web profile 的 `ctx.fs` 是 sandboxed FS，默认 read-only；纯插件不能改 sandbox 策略。生产 host 使用平台 `storageDomain` 的 KV 表：
+
+- `head` / `commits` / `objects` 三张 per-record 表；
+- 每条值仍是文本信封 `{text}`，object 内层仍是 base64 JSON；
+- `DomainKernelStorage` 实现 `KernelStorage`，不写 ctx.fs；
+- `ctx.fs` 只保留 FileKernel/测试/需要文件投影的场景。
+
+### 1.3 存储对象仍是二进制语义，但编码为文本信封
 
 `BlobRef`/`TreeManifest` 的语义不变：`sha256` 是**原始字节**的 hash，`bytes` 是原始字节长度。
 
@@ -60,7 +70,7 @@ skill 的文件集合限定为 UTF-8 文本：
 - 版本化信封给未来编码留扩展点；
 - 代价是 base64 约 +33% 体积和一次编解码；对文本 skill 可接受。
 
-### 1.3 durability 失败模型
+### 1.4 durability 失败模型
 
 纯插件侧只能承诺：
 

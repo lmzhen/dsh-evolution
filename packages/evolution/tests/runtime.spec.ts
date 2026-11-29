@@ -174,6 +174,22 @@ describe('EvolutionRuntime', () => {
     await runtime.dispose()
   })
 
+  it('uses platform-compatible output schemas (no type arrays)', async () => {
+    const runtime = await createEvolutionRuntime(new MemoryKernel())
+    const walk = (node: unknown): void => {
+      if (Array.isArray(node)) {
+        for (const item of node) walk(item)
+        return
+      }
+      if (typeof node !== 'object' || node === null) return
+      const record = node as Record<string, unknown>
+      if (Array.isArray(record.type)) throw new Error(`type array in ${JSON.stringify(record)}`)
+      for (const value of Object.values(record)) walk(value)
+    }
+    for (const tool of runtime.operations.project().tools) walk(tool.output)
+    await runtime.dispose()
+  })
+
   it('rejects unknown operations', async () => {
     const runtime = await createEvolutionRuntime(new MemoryKernel())
     await expect(runtime.dispatch('skills.missing', {})).rejects.toThrow(/unknown operation/)
