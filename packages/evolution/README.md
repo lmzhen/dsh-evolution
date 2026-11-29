@@ -19,7 +19,7 @@ Current slice:
 - `src/domains/usage/`: UsageService counters and quality scores;
 - `src/domains/discovery/`: DiscoveryService scan sessions and candidate records;
 - `src/surface/`: operation table, skill/merge/curation/activity/memory/usage/discovery descriptors (including activity.append, discovery start/finish, memory.create, usage.increment), platform command/route routers;
-- `src/runtime/`: one runtime root, bootstrap/converge, operation dispatch, command group dispatch, route dispatch;
+- `src/runtime/`: one runtime root, bootstrap/converge, operation dispatch, command group dispatch, route dispatch, and `createFileEvolutionRuntime(fs, root, fence)`;
 - `src/migrate/legacy-skills.ts`: read-only import of legacy `<home>/skills` trees into the store;
 - `src/migrate/legacy-merge.ts`: read-only import of legacy merge runs/reports and queue rows;
 - `src/migrate/legacy-curation.ts`: read-only import of legacy pending review items;
@@ -27,6 +27,6 @@ Current slice:
 - `src/host/commands.ts`: registers the single platform `evolution` command over the operation router;
 - `src/host/tools.ts`: registers operation tools; every tool now has a concrete parameters schema;
 - `src/host/routes.ts`: registers operation routes over the connection route seam;
-- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, and real temp-directory acceptance (64 tests).
+- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, file-runtime, and real temp-directory acceptance (65 tests).
 
 Next: real platform fs/HomeFence wiring, command/tool/route handlers, then broader domains.

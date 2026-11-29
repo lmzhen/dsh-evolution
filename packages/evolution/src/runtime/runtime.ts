@@ -7,7 +7,7 @@ import { MemoryService } from '../domains/memory/index.ts'
 import { MergeService } from '../domains/merge/index.ts'
 import { SkillService } from '../domains/skills/index.ts'
 import { UsageService } from '../domains/usage/index.ts'
-import { StoreFailure, type StoreKernel } from '../kernel/index.ts'
+import { FileKernel, StoreFailure, type FencePort, type FsPort, type StoreKernel } from '../kernel/index.ts'
 import type { EvolutionContext } from '../surface/context.ts'
 import { CommandRouter } from '../surface/command-router.ts'
 import { OperationRegistry, type RouteRequest } from '../surface/registry.ts'
@@ -93,4 +93,18 @@ export async function createEvolutionRuntime(
   await kernel.bootstrap()
   await kernel.converge()
   return new EvolutionRuntime(kernel, options)
+}
+
+/** File-backed composition: caller supplies the platform FsPort and writer fence. */
+export async function createFileEvolutionRuntime(
+  fs: FsPort,
+  root: string,
+  fence: FencePort,
+  options: EvolutionRuntimeOptions = {},
+): Promise<EvolutionRuntime> {
+  const kernel = new FileKernel(fs, root, {
+    fence,
+    ...(options.now === undefined ? {} : { now: options.now }),
+  })
+  return await createEvolutionRuntime(kernel, options)
 }
