@@ -1,9 +1,11 @@
 /** Read operations for activity/memory/usage domains. */
 
+import type { ActivityEvent } from '../domains/activity/index.ts'
+import type { DiscoveryCandidate, DiscoverySession } from '../domains/discovery/index.ts'
 import type { DiscoveryState } from '../domains/discovery/index.ts'
 import type { EvolutionContext } from './context.ts'
 import { defineOperation, type OperationDefinition } from './registry.ts'
-import { emptyParameters, enumSchema, integerSchema, objectSchema, stringSchema } from './schemas.ts'
+import { arraySchema, emptyParameters, enumSchema, integerSchema, objectSchema, stringSchema } from './schemas.ts'
 
 export interface MemoryListInput {
   readonly tag?: string
@@ -16,6 +18,25 @@ export interface ActivityListInput {
 
 export interface DiscoveryListInput {
   readonly state?: DiscoveryState
+}
+
+export interface ActivityAppendInput {
+  readonly kind: string
+  readonly message?: string
+  readonly data?: unknown
+  readonly opId: string
+}
+
+export interface DiscoveryStartInput {
+  readonly opId: string
+}
+
+export interface DiscoveryFinishInput {
+  readonly id: string
+  readonly state: 'succeeded' | 'failed' | 'cancelled'
+  readonly candidates?: readonly DiscoveryCandidate[]
+  readonly error?: string
+  readonly opId: string
 }
 
 export function dataOperations(): readonly OperationDefinition<EvolutionContext, unknown, unknown>[] {
@@ -70,6 +91,82 @@ export function dataOperations(): readonly OperationDefinition<EvolutionContext,
       },
       async run(context, input) {
         return { sessions: await context.discovery.list(input.state) }
+      },
+    }),
+    defineOperation<EvolutionContext, ActivityAppendInput, { event: ActivityEvent }>({
+      id: 'activity.append',
+      titleKey: 'activity.append.title',
+      surfaces: {
+        tool: {
+          name: 'evolution_activity_append',
+          parameters: objectSchema({
+            kind: stringSchema(),
+            message: stringSchema(),
+            data: { type: 'object', additionalProperties: true },
+            opId: stringSchema(),
+          }, ['kind', 'opId']),
+          output: { type: 'object' },
+        },
+        route: { method: 'POST', path: '/activity/append' },
+        ui: { panel: 'activity', action: 'append', labelKey: 'activity.append.label' },
+      },
+      async run(context, input) {
+        return {
+          event: await context.activity.append({
+            kind: input.kind,
+            ...(input.message === undefined ? {} : { message: input.message }),
+            ...(input.data === undefined ? {} : { data: input.data }),
+          }, { opId: input.opId }),
+        }
+      },
+    }),
+    defineOperation<EvolutionContext, DiscoveryStartInput, { session: DiscoverySession }>({
+      id: 'discovery.start',
+      titleKey: 'discovery.start.title',
+      surfaces: {
+        tool: {
+          name: 'evolution_discovery_start',
+          parameters: objectSchema({ opId: stringSchema() }, ['opId']),
+          output: { type: 'object' },
+        },
+        route: { method: 'POST', path: '/discovery/start' },
+        ui: { panel: 'discovery', action: 'start', labelKey: 'discovery.start.label' },
+      },
+      async run(context, input) {
+        return { session: await context.discovery.start({ opId: input.opId }) }
+      },
+    }),
+    defineOperation<EvolutionContext, DiscoveryFinishInput, { session: DiscoverySession }>({
+      id: 'discovery.finish',
+      titleKey: 'discovery.finish.title',
+      surfaces: {
+        tool: {
+          name: 'evolution_discovery_finish',
+          parameters: objectSchema({
+            id: stringSchema(),
+            state: enumSchema(['succeeded', 'failed', 'cancelled']),
+            candidates: arraySchema(objectSchema({
+              key: stringSchema(),
+              name: stringSchema(),
+              sessions: integerSchema(),
+              score: { type: 'number' },
+            }, ['key', 'name', 'sessions'])),
+            error: stringSchema(),
+            opId: stringSchema(),
+          }, ['id', 'state', 'opId']),
+          output: { type: 'object' },
+        },
+        route: { method: 'POST', path: '/discovery/finish' },
+        ui: { panel: 'discovery', action: 'finish', labelKey: 'discovery.finish.label' },
+      },
+      async run(context, input) {
+        return {
+          session: await context.discovery.finish(input.id, {
+            state: input.state,
+            ...(input.candidates === undefined ? {} : { candidates: input.candidates }),
+            ...(input.error === undefined ? {} : { error: input.error }),
+          }, { opId: input.opId }),
+        }
       },
     }),
     defineOperation<EvolutionContext, Record<string, never>, { records: unknown }>({

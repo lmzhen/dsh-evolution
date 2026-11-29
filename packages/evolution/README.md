@@ -18,7 +18,7 @@ Current slice:
 - `src/domains/memory/`: MemoryService document metadata/body blob create/update/list/delete;
 - `src/domains/usage/`: UsageService counters and quality scores;
 - `src/domains/discovery/`: DiscoveryService scan sessions and candidate records;
-- `src/surface/`: operation table, skill/merge/curation/activity/memory/usage/discovery descriptors, platform command group router, platform route router;
+- `src/surface/`: operation table, skill/merge/curation/activity/memory/usage/discovery descriptors (including activity.append and discovery start/finish), platform command/route routers;
 - `src/runtime/`: one runtime root, bootstrap/converge, operation dispatch, command group dispatch, route dispatch;
 - `src/migrate/legacy-skills.ts`: read-only import of legacy `<home>/skills` trees into the store;
 - `src/migrate/legacy-merge.ts`: read-only import of legacy merge runs/reports and queue rows;
