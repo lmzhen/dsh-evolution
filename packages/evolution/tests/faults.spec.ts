@@ -72,12 +72,23 @@ describe('FileKernel fault injection', () => {
     expect((await kernel.head()).kind).toBe('not-initialized')
   })
 
-  it('fails closed when head is missing but commits exist', async () => {
+  it('recovers the genesis head after a first-commit crash', async () => {
     const fs = new MemoryFs()
     const kernel = new FileKernel(fs, '/home', { fence: noFence })
     await kernel.transact(spec('a'), tx => { tx.put(notes, 'a', { text: 'one' }) })
     await fs.remove('/home/head.json')
     expect((await kernel.head()).kind).toBe('corrupt')
+    const recovered = await kernel.bootstrap()
+    expect(recovered.commitId).toBeDefined()
+    expect((await kernel.snapshot()).query(notes, 'a')).toMatchObject({ text: 'one' })
+  })
+
+  it('fails closed when head is missing after multiple commits', async () => {
+    const fs = new MemoryFs()
+    const kernel = new FileKernel(fs, '/home', { fence: noFence })
+    await kernel.transact(spec('a'), tx => { tx.put(notes, 'a', { text: 'one' }) })
+    await kernel.transact(spec('b'), tx => { tx.put(notes, 'b', { text: 'two' }) })
+    await fs.remove('/home/head.json')
     await expect(kernel.bootstrap()).rejects.toThrow(/head is missing/)
     await expect(kernel.collectGarbage(1)).rejects.toThrow(/head is missing/)
   })

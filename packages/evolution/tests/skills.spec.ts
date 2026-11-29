@@ -74,6 +74,12 @@ describe('SkillService', () => {
     const deltaText = new TextDecoder().decode(await (await kernel.snapshot()).blob(deltaBlob))
     expect(deltaText.match(/^description:/gm)?.length).toBe(1)
     expect(deltaText).toContain('description: "Delta"')
+    const sourced = await skills.create({
+      name: 'epsilon',
+      description: 'Record wins',
+      files: [{ path: 'SKILL.md', text: '---\nname: epsilon\ndescription: File wins\n---\n# E\n' }],
+    }, { opId: 'create-epsilon' })
+    expect(sourced.description).toBe('File wins')
   })
 
   it('rejects duplicate names and unsafe paths', async () => {

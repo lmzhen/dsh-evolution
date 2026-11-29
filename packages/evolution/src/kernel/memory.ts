@@ -107,7 +107,14 @@ export class Kernel implements StoreKernel {
   }
 
   async bootstrap(): Promise<Head> {
-    const existing = await this.readHead()
+    let existing: Head | undefined
+    try {
+      existing = await this.readHead()
+    } catch (error) {
+      if (!(error instanceof StoreCorruptError) || !error.message.includes('head is missing')) throw error
+      existing = await this.recoverGenesisHead()
+      if (existing === undefined) throw error
+    }
     if (existing !== undefined) return existing
     await this.transact({
       reads: ['meta'],
@@ -379,6 +386,18 @@ export class Kernel implements StoreKernel {
       return undefined
     }
     return parseHead(text)
+  }
+
+  private async recoverGenesisHead(): Promise<Head | undefined> {
+    const commits = await this.storage.listCommitIds()
+    if (commits.length !== 1) return undefined
+    const commit = await this.readCommit(commits[0]!)
+    if (commit === undefined || commit.parent !== null) return undefined
+    const head = createHead(commit, 1, this.isoNow())
+    await this.serializeCommit(async () => await this.fence.run(async () => {
+      await this.storage.writeHeadText(canonicalJson(head))
+    }))
+    return head
   }
 
   private async requireHead(): Promise<Head> {

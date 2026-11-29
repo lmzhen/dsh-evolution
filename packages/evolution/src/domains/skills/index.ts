@@ -97,6 +97,30 @@ function requireText(value: string, field: string): string {
 }
 
 /** Build a manifest from text files; every file is one content-addressed blob. */
+function frontmatterDescription(files: readonly SkillFileInput[]): string | undefined {
+  const skill = files.find(file => file.path === 'SKILL.md')
+  if (skill === undefined) return undefined
+  const lines = skill.text.replace(/^\uFEFF/, '').split(/\r?\n/)
+  if (lines[0]?.trim() !== '---') return undefined
+  for (let index = 1; index < lines.length; index += 1) {
+    const line = lines[index]?.trim() ?? ''
+    if (line === '---') return undefined
+    if (!line.startsWith('description:')) continue
+    const raw = line.slice('description:'.length).trim()
+    if (raw.length === 0) return undefined
+    if (raw.startsWith('"') || raw.startsWith("'")) {
+      try {
+        const parsed = JSON.parse(raw.startsWith('"') ? raw : `"${raw.slice(1, -1)}"`) as unknown
+        return typeof parsed === 'string' ? parsed : undefined
+      } catch {
+        return raw.replace(/^["']|["']$/g, '')
+      }
+    }
+    return raw
+  }
+  return undefined
+}
+
 function ensureFrontmatter(text: string, name: string, description: string): string {
   const clean = text.replace(/^\uFEFF/, '')
   const lines = clean.split(/\r?\n/)
@@ -218,7 +242,7 @@ export class SkillService {
     readonly files: readonly SkillFileInput[]
   }, options: SkillWriteOptions): Promise<SkillRecord> {
     const name = requireName(input.name)
-    const description = requireText(input.description, 'description')
+    const description = requireText(frontmatterDescription(input.files) ?? input.description, 'description')
     const updatedAt = new Date(this.now()).toISOString()
     return await this.kernel.transact({
       reads: ['skills'],
@@ -247,7 +271,7 @@ export class SkillService {
     readonly files: readonly SkillFileInput[]
   }, options: SkillWriteOptions): Promise<SkillRecord> {
     requireName(name)
-    const description = requireText(input.description, 'description')
+    const description = requireText(frontmatterDescription(input.files) ?? input.description, 'description')
     const updatedAt = new Date(this.now()).toISOString()
     return await this.kernel.transact({
       reads: ['skills'],
