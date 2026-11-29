@@ -69,6 +69,10 @@ async function readJson(fs: FsPort, path: string): Promise<unknown> {
   return JSON.parse(text) as unknown
 }
 
+function safeLegacyId(id: string): boolean {
+  return id !== '.' && id !== '..' && /^[A-Za-z0-9._-]+$/.test(id)
+}
+
 /**
  * Import `<legacyRoot>/evolution/runs.json` and matching merge reports.
  * Missing report files import the run without a body; malformed runs are reported.
@@ -101,6 +105,10 @@ export async function importLegacyMerge(
       failed.push({ id: '<unknown>', reason: 'run id is missing' })
       continue
     }
+    if (!safeLegacyId(run.id)) {
+      failed.push({ id: run.id, reason: 'run id is not path-safe' })
+      continue
+    }
     if (existing.has(run.id)) {
       skipped.push(run.id)
       continue
@@ -115,6 +123,14 @@ export async function importLegacyMerge(
         report = await readJson(fs, reportPath)
       } catch {
         report = undefined
+      }
+      let reportProblem: string | undefined
+      if (typeof report === 'object' && report !== null && !Array.isArray(report)) {
+        const reportRunId = (report as { runId?: unknown }).runId
+        if (typeof reportRunId === 'string' && reportRunId !== run.id) {
+          report = undefined
+          reportProblem = 'report runId does not match the run'
+        }
       }
       const progress = typeof run.progress === 'object' && run.progress !== null
         && Number.isSafeInteger((run.progress as { done?: unknown }).done)
@@ -137,6 +153,7 @@ export async function importLegacyMerge(
         ...(report === undefined ? {} : { body: report }),
       }, { opId: `legacy:merge-run:${run.id}` }) satisfies MergeRunRecord
       imported.push(record.id)
+      if (reportProblem !== undefined) failed.push({ id: run.id, reason: reportProblem })
     } catch (error) {
       failed.push({ id: run.id, reason: error instanceof Error ? error.message : String(error) })
     }

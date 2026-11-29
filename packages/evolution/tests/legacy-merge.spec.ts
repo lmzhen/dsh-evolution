@@ -42,6 +42,30 @@ describe('legacy merge import', () => {
     expect(second).toEqual({ imported: [], skipped: ['r1', 'r2'], failed: [] })
   })
 
+  it('does not attach a report whose runId points at another run', async () => {
+    const fs = new MemoryFs()
+    await fs.writeTextAtomic('/legacy/evolution/runs.json', JSON.stringify({ runs: [{ id: 'r1', state: 'succeeded', command: 'scan', startedAt: 1_000 }] }))
+    await fs.writeTextAtomic('/legacy/evolution/reports/merge-r1.json', JSON.stringify({ runId: 'other', totals: { merged: 9, kept: 0, pending: 0, failed: 0 } }))
+    const kernel = new MemoryKernel()
+    await kernel.bootstrap()
+    const merge = new MergeService(kernel, { now: () => 1_000 })
+    const report = await importLegacyMerge(merge, fs, '/legacy')
+    expect(report.imported).toEqual(['r1'])
+    expect(report.failed).toEqual([{ id: 'r1', reason: 'report runId does not match the run' }])
+    expect(await merge.report('r1')).toBeUndefined()
+  })
+
+  it('rejects a run id that could escape the legacy reports path', async () => {
+    const fs = new MemoryFs()
+    await fs.writeTextAtomic('/legacy/evolution/runs.json', JSON.stringify({ runs: [{ id: '../outside', state: 'succeeded', command: 'scan', startedAt: 1_000 }] }))
+    const kernel = new MemoryKernel()
+    await kernel.bootstrap()
+    const merge = new MergeService(kernel, { now: () => 1_000 })
+    const report = await importLegacyMerge(merge, fs, '/legacy')
+    expect(report.imported).toEqual([])
+    expect(report.failed).toEqual([{ id: '../outside', reason: 'run id is not path-safe' }])
+  })
+
   it('imports queue rows and maps legacy decision/failure states', async () => {
     const fs = new MemoryFs()
     await fs.writeTextAtomic('/legacy/evolution/merge/merge-state.json', JSON.stringify({
