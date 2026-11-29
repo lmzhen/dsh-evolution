@@ -76,15 +76,34 @@ export async function importLegacySkills(
       }
       const inputs: SkillFileInput[] = []
       for (const path of files) {
-        const text = await fs.readText(`${base}/${path}`)
-        if (text === undefined) {
-          failed.push({ name, reason: `file disappeared: ${path}` })
-          break
+        let bytes = await fs.readBytes(`${base}/${path}`)
+        if (bytes === undefined) {
+          const legacyText = await fs.readText(`${base}/${path}`)
+          if (legacyText === undefined) {
+            failed.push({ name, reason: `file disappeared: ${path}` })
+            break
+          }
+          bytes = new TextEncoder().encode(legacyText)
         }
-        inputs.push({ path, text })
+        let text: string | undefined
+        try {
+          text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+        } catch {
+          text = undefined
+        }
+        if (text === undefined) {
+          if (path === 'SKILL.md') {
+            failed.push({ name, reason: 'SKILL.md is not UTF-8 text' })
+            break
+          }
+          inputs.push({ path, bytes })
+        } else {
+          inputs.push({ path, text })
+        }
       }
       if (inputs.length !== files.length) continue
-      const skillText = inputs.find(input => input.path === 'SKILL.md')?.text ?? ''
+      const skillInput = inputs.find(input => input.path === 'SKILL.md')
+      const skillText = skillInput !== undefined && 'text' in skillInput ? skillInput.text : ''
       const frontmatter = parseFrontmatter(skillText)
       await service.create({
         name,

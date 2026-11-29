@@ -8,6 +8,7 @@ describe('legacy skill import', () => {
     const fs = new MemoryFs()
     await fs.writeTextAtomic('/legacy/skills/alpha/SKILL.md', '---\ndescription: Alpha from legacy\nwhenToUse: use alpha\n---\n# Alpha\n')
     await fs.writeTextAtomic('/legacy/skills/alpha/docs/body.md', 'body')
+    await fs.writeBytesAtomic('/legacy/skills/alpha/assets/icon.bin', new Uint8Array([0xff, 0x00, 0x01]))
     await fs.writeTextAtomic('/legacy/skills/broken/README.md', 'no skill file')
     await fs.writeTextAtomic('/legacy/skills/existing/SKILL.md', '# Existing\n')
     const kernel = new MemoryKernel()
@@ -21,7 +22,9 @@ describe('legacy skill import', () => {
     expect(report.failed).toEqual([{ name: 'broken', reason: 'SKILL.md is missing' }])
     const alpha = await skills.get('alpha')
     expect(alpha).toMatchObject({ description: 'Alpha from legacy', whenToUse: 'use alpha' })
-    expect(alpha?.manifest.files.map(file => file.path)).toEqual(['docs/body.md', 'SKILL.md'])
+    expect(alpha?.manifest.files.map(file => file.path)).toEqual(['assets/icon.bin', 'docs/body.md', 'SKILL.md'])
+    const icon = alpha!.manifest.files.find(file => file.path === 'assets/icon.bin')!
+    expect(await kernel.readBlob(icon.blob)).toEqual(new Uint8Array([0xff, 0x00, 0x01]))
 
     const second = await importLegacySkills(skills, fs, '/legacy')
     expect(second.imported).toEqual([])

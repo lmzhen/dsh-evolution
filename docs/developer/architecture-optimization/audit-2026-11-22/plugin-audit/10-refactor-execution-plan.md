@@ -386,7 +386,7 @@ before-materialize | mid-materialize | after-materialize
 - `src/surface/command-router.ts`：平台 command group + `rawInput` 路由；按最长 subcommand 前缀匹配 operation；`parseCommand` 解析位置参数；无 parser 时多余参数 fail loud；
 - `src/surface/route-router.ts`：平台 method/path 精确路由；`parseRoute` 解析 query/body；无 parser 时 query/body 非空 fail loud；
 - `src/index.ts` + `package.json` main/types/exports + `tsconfig.json`：新包单入口；`tsconfig.json` 只 extends `../tsconfig.pkg.json`，mirror 与 overlay 均可用 `tsc -p packages/evolution` 完整编译；仍缺 release/build 注册与真实平台 adapter。
-- `src/migrate/legacy-skills.ts`：只读导入旧 `<home>/skills/<name>` 目录为 skill tree；解析 frontmatter description/whenToUse；已存在跳过；缺 SKILL.md 进 failed；重复导入幂等（skip）。
+- `src/migrate/legacy-skills.ts`：只读导入旧 `<home>/skills/<name>` 目录为 skill tree；文本与二进制文件都进 tree blob（UTF-8 fatal decode 失败则按 bytes 导入，SKILL.md 必须是 UTF-8 文本）；解析 frontmatter description/whenToUse；已存在跳过；缺 SKILL.md 进 failed；重复导入幂等（skip）。
 - `src/migrate/legacy-merge.ts`：只读导入旧 `<home>/evolution/runs.json` 及匹配 reports；running 映射 failed + stopReason；缺 report 的 run 不伪造 report；重复导入 skip；另提供 `importLegacyMergeQueue` 导入 `merge-state.json` rows（decision/failure 映射 queue 状态）。
 - `src/migrate/legacy-curation.ts`：只读导入旧 `<home>/evolution/pending-state.json` keyed review 记录；status 映射 curation 状态；保留 createdAt/updatedAt、origin/sessionId payload；重复导入 skip。
 - `src/migrate/legacy-home.ts`：一个只读入口串联 skills/merge runs/queue/curation；汇总计数；重复执行幂等。
@@ -398,7 +398,7 @@ before-materialize | mid-materialize | after-materialize
 - `src/client/view-model.ts`：从 operation UI 描述投影出可序列化的 panel/action 表（无 React/transport 依赖），作为后续唯一 client plugin 的数据契约。
 - **不导 activity/discovery 的迁移决策**：旧 `activity.json` 是 usage telemetry（45 items，不是事件日志）；旧 `discovery-sessions.json` 是 per-session mode/digest 标志（15 个），不是目标 scan session。选择不伪造转换，目标 activity/discovery 从新写入开始，旧文件保留只读。这是明确决定，不是遗漏。
 - 真机只读导入（2026-11-29，`D:\dsh-homes\web`）：combine 入口 imported=102（skills 46 + merge runs 38 + queue 1 + curation 17）、skipped=0、failed=0；第二次 imported=0/skipped=102/failed=0；未修改旧 home。当前只导当前版本，不导 `.history`/`.archive`/二进制。
-- 真机只读导入（2026-11-29，`D:\dsh-homes\web`，NodeFsPort + MemoryKernel）：源 `skills` 目录 46 个，imported=46、skipped=0、failed=0，store list=46；未修改旧 home。当前只导当前版本树，不导 `.history`/`.archive`，也不处理二进制文件。
+- 真机只读导入（2026-11-29，`D:\dsh-homes\web`，NodeFsPort + MemoryKernel）：源 `skills` 目录 46 个，imported=46、skipped=0、failed=0，store list=46；未修改旧 home。当前只导当前版本树，不导 `.history`/`.archive`；文本与二进制 asset 都导入。
 - `src/surface/skill-operations.ts` + `src/surface/merge-operations.ts` + `src/surface/curation-operations.ts` + `src/surface/data-operations.ts` + `src/runtime/runtime.ts`：skills/merge/curation/activity/discovery/memory/usage operations、一个 runtime root、bootstrap/converge、dispatch；operation 表与七个 domain 已打通；activity.append/discovery.start/discovery.finish/memory.create/usage.increment 也走同一表。
 - `createFileEvolutionRuntime(fs, root, fence)`：FileKernel + fence + 全部 domain 的单一 file-backed composition root；MemoryFs 测试覆盖创建、写、dispose、重开读取。
 - **GC codec 修复（审计 K4）**：codec registry 从单 codec 改为每 domain 多 codec 列表；merge run/report/queue 同时注册，GC 收集所有 codec 的 referencedBlobs；新增 merge report+G C 测试。
@@ -460,4 +460,4 @@ before-materialize | mid-materialize | after-materialize
 
 后续补：K6 首次 bootstrap head 丢失时，若只有一条 genesis commit 则恢复 head；多条 commit 仍 fail closed。S1 的 record description 改为以 SKILL.md frontmatter 为唯一来源，输入 description 仅在无 frontmatter 时用于注入。
 
-仍开放 P1：K7 fsync/durability、K13 平台无 `writeBytes`（真实宿主不可用）。P2：G1–G5 迁移时间戳/report 伪造/无 marker/路径读/二进制导入等。
+仍开放 P1：K7 fsync/durability、K13 平台无 `writeBytes`（真实宿主不可用）。P2：G1–G4 迁移时间戳/report 伪造/无 marker/路径读等（二进制导入已修）。

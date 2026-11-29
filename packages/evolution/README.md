@@ -20,7 +20,7 @@ Current slice:
 - `src/domains/discovery/`: DiscoveryService scan sessions and candidate records;
 - `src/surface/`: operation table, command/route routers, JSON-object mutation command parsing, and skill/merge/curation/activity/memory/usage/discovery descriptors;
 - `src/runtime/`: one runtime root, bootstrap/converge, operation dispatch, command group dispatch, route dispatch, and `createFileEvolutionRuntime(fs, root, fence)`;
-- `src/migrate/legacy-skills.ts`: read-only import of legacy `<home>/skills` trees into the store;
+- `src/migrate/legacy-skills.ts`: read-only import of legacy `<home>/skills` trees into the store; text and binary assets become blobs (UTF-8 validation, binary fallback);
 - `src/migrate/legacy-merge.ts`: read-only import of legacy merge runs/reports and queue rows;
 - `src/migrate/legacy-curation.ts`: read-only import of legacy pending review items;
 - `src/migrate/legacy-home.ts`: one idempotent read-only import entry for skills/merge/queue/curation;

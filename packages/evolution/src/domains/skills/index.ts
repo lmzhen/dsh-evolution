@@ -45,10 +45,9 @@ export interface SkillSummary {
   readonly updatedAt: string
 }
 
-export interface SkillFileInput {
-  readonly path: string
-  readonly text: string
-}
+export type SkillFileInput =
+  | { readonly path: string; readonly text: string }
+  | { readonly path: string; readonly bytes: Uint8Array }
 
 export interface SkillWriteOptions {
   readonly opId: string
@@ -98,8 +97,8 @@ function requireText(value: string, field: string): string {
 
 /** Build a manifest from text files; every file is one content-addressed blob. */
 function frontmatterDescription(files: readonly SkillFileInput[]): string | undefined {
-  const skill = files.find(file => file.path === 'SKILL.md')
-  if (skill === undefined) return undefined
+  const skill = files.find(file => file.path === 'SKILL.md' && 'text' in file)
+  if (skill === undefined || !('text' in skill)) return undefined
   const lines = skill.text.replace(/^\uFEFF/, '').split(/\r?\n/)
   if (lines[0]?.trim() !== '---') return undefined
   for (let index = 1; index < lines.length; index += 1) {
@@ -165,6 +164,11 @@ function buildManifest(
     const path = normalizeTreePath(file.path)
     if (seen.has(path)) throw new StoreFailure('store-invalid-value', 'user', `duplicate skill file: ${path}`)
     seen.add(path)
+    if ('bytes' in file) {
+      if (path === 'SKILL.md') throw new StoreFailure('store-invalid-value', 'user', 'SKILL.md must be UTF-8 text')
+      treeFiles.push({ path, blob: tx.blob(file.bytes) })
+      continue
+    }
     const text = path === 'SKILL.md' ? ensureFrontmatter(file.text, name, description) : file.text
     treeFiles.push({ path, blob: tx.blob(new TextEncoder().encode(text)) })
   }
