@@ -22,19 +22,24 @@ export interface RouteRuntimeLike {
  * service. Handlers return the operation result; transport envelope/status
  * mapping belongs to the platform adapter, not this table.
  */
-export function registerEvolutionRoutes(routes: RouteRuntimeLike, runtime: EvolutionRuntime): () => Promise<void> {
+export async function registerEvolutionRoutes(routes: RouteRuntimeLike, runtime: EvolutionRuntime): Promise<() => Promise<void>> {
   const disposers: Array<() => void | Promise<void>> = []
-  for (const route of runtime.operations.project().routes) {
-    disposers.push(routes.register({
-      method: route.method,
-      path: route.path,
-      handler: async (request) => await runtime.dispatchRoute({
-        method: request.method,
-        path: request.path,
-        ...(request.query === undefined ? {} : { query: request.query }),
-        ...(request.body === undefined ? {} : { body: request.body }),
-      }),
-    }))
+  try {
+    for (const route of runtime.operations.project().routes) {
+      disposers.push(routes.register({
+        method: route.method,
+        path: route.path,
+        handler: async (request) => await runtime.dispatchRoute({
+          method: request.method,
+          path: request.path,
+          ...(request.query === undefined ? {} : { query: request.query }),
+          ...(request.body === undefined ? {} : { body: request.body }),
+        }),
+      }))
+    }
+  } catch (error) {
+    for (const dispose of disposers.reverse()) await dispose()
+    throw error
   }
   return async () => { for (const dispose of disposers) await dispose() }
 }

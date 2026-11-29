@@ -33,19 +33,27 @@ function render(value: unknown): ToolContentBlockLike[] {
  */
 export function registerEvolutionTools(tools: ToolRuntimeLike, runtime: EvolutionRuntime): () => void {
   const disposers: Array<() => void> = []
-  for (const tool of runtime.operations.project().tools) {
-    const operation = runtime.operations.get(tool.operation)
-    if (operation === undefined) continue
-    disposers.push(tools.register({
-      name: tool.name,
-      description: `Evolution operation ${tool.operation}`,
-      parameters: tool.parameters ?? { type: 'object', properties: {}, additionalProperties: true },
-      output: {
-        schema: tool.output ?? {},
-        render: (_args, value) => render(value),
-      },
-      execute: async (args) => await runtime.dispatch(tool.operation, args),
-    }))
+  try {
+    for (const tool of runtime.operations.project().tools) {
+      const operation = runtime.operations.get(tool.operation)
+      if (operation === undefined) continue
+      if (tool.parameters === undefined || tool.output === undefined) {
+        throw new Error(`evolution tool ${tool.name} is missing parameters/output schema`)
+      }
+      disposers.push(tools.register({
+        name: tool.name,
+        description: `Evolution operation ${tool.operation}`,
+        parameters: tool.parameters,
+        output: {
+          schema: tool.output,
+          render: (_args, value) => render(value),
+        },
+        execute: async (args) => await runtime.dispatch(tool.operation, args),
+      }))
+    }
+  } catch (error) {
+    for (const dispose of disposers.reverse()) dispose()
+    throw error
   }
   return () => { for (const dispose of disposers) dispose() }
 }

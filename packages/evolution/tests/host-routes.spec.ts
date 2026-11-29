@@ -17,7 +17,7 @@ describe('host route adapter', () => {
     const runtime = await createEvolutionRuntime(new MemoryKernel(), { now: () => 1_000 })
     await runtime.skills.create({ name: 'alpha', description: 'Alpha', files: [{ path: 'SKILL.md', text: '# Alpha\n' }] }, { opId: 'create' })
     const routes = new FakeRoutes()
-    const dispose = registerEvolutionRoutes(routes, runtime)
+    const dispose = await registerEvolutionRoutes(routes, runtime)
     const list = routes.registered.get('GET /skills')!
     expect(await list({ method: 'GET', path: '/skills' })).toMatchObject({ skills: [{ name: 'alpha' }] })
     const get = routes.registered.get('GET /skills/get')!

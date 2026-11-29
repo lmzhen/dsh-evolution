@@ -80,7 +80,7 @@ export class EvolutionRuntime {
         const headConflict = error instanceof StoreFailure
           && error.code === 'store-conflict'
           && error.context?.actual !== undefined
-        if (!headConflict || attempt >= 1) throw error
+        if (!headConflict || attempt >= 3) throw error
       }
     }
   }

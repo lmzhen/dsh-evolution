@@ -1,10 +1,11 @@
 /** Real host plugin: structural adapters over public platform services. */
 
-import { isAbsolute, normalize } from 'node:path'
+import { mkdir } from 'node:fs/promises'
+import { dirname, isAbsolute, normalize } from 'node:path'
 import { PlatformFence } from '../kernel/platform.ts'
 import { NodeFsPort } from '../kernel/node-fs.ts'
 import { startEvolutionHost, type EvolutionHost } from './start.ts'
-import type { FencePort, FsPort } from '../kernel/index.ts'
+import { StoreCorruptError, StoreFailure, StoreUnavailableError, type FencePort, type FsPort } from '../kernel/index.ts'
 
 type FileLock = (path: string, body: () => Promise<unknown>, options?: { readonly waitMs?: number }) => Promise<unknown>
 
@@ -16,6 +17,8 @@ async function platformFileLock(): Promise<FileLock> {
   if (typeof module.withFileLock !== 'function') throw new Error('evolution: platform atomic-write has no withFileLock')
   return module.withFileLock
 }
+
+const mountedContexts = new WeakSet<object>()
 
 export interface HostContextLike {
   get(name: string): unknown
@@ -50,20 +53,26 @@ interface ConnectionLike {
   register?(route: unknown): () => Promise<void> | void
 }
 
+function trimRoot(path: string): string {
+  const normalized = normalize(path)
+  return normalized.endsWith(':') ? `${normalized}\\` : normalized.replace(/[\\/]+$/, '')
+}
+
 function resolveRoot(ctx: HostContextLike, config: HostPluginConfig): string {
   if (config.root !== undefined) {
     if (!isAbsolute(config.root)) throw new Error('evolution: config.root must be absolute')
-    return normalize(config.root).replace(/[\\/]+$/, '')
+    return trimRoot(config.root)
   }
   const profile = ctx.get('profileContext') as ProfileContextLike | undefined
   if (profile === undefined || typeof profile.home !== 'string' || profile.home.length === 0) {
     throw new Error('evolution: config.root is required when profileContext.home is unavailable')
   }
-  return normalize(`${profile.home.replace(/[\\/]+$/, '')}/dsh-evolution`)
+  return trimRoot(`${profile.home.replace(/[\\/]+$/, '')}/dsh-evolution`)
 }
 
 /** Mount one file-backed runtime and its command/tool/route surfaces. */
 export async function mountEvolution(ctx: HostContextLike, config: HostPluginConfig = {}): Promise<EvolutionHost> {
+  if (mountedContexts.has(ctx as object)) throw new Error('evolution: plugin is already mounted on this context')
   const commands = ctx.get('commands') as CommandsLike | undefined
   const tools = ctx.get('tools') as ToolsLike | undefined
   const connection = ctx.get('connection') as ConnectionLike | undefined
@@ -74,9 +83,12 @@ export async function mountEvolution(ctx: HostContextLike, config: HostPluginCon
   const fs = config.fs ?? new NodeFsPort()
   const root = resolveRoot(ctx, config)
   const lock = config.lock ?? await platformFileLock()
+  const lockPath = config.lockPath ?? `${root}.writer`
+  if (!isAbsolute(lockPath)) throw new Error('evolution: config.lockPath must be absolute')
+  if (config.fs === undefined) await mkdir(dirname(lockPath), { recursive: true })
   const fence: FencePort = new PlatformFence(
     async (path, body, options) => await lock(path, body, options) as never,
-    config.lockPath ?? `${root}.writer`,
+    lockPath,
   )
   const routes = {
     register(route: { readonly method: 'GET' | 'POST'; readonly path: string; handler(request: unknown): Promise<unknown> }) {
@@ -104,7 +116,10 @@ export async function mountEvolution(ctx: HostContextLike, config: HostPluginCon
             ...(body === undefined ? {} : { body }),
           }).catch((error: unknown) => {
             const message = error instanceof Error ? error.message : String(error)
-            return Response.json({ error: { code: 'evolution-operation-failed', message } }, { status: 400 })
+            const status = error instanceof StoreUnavailableError ? 503 : error instanceof StoreCorruptError ? 500
+              : error instanceof StoreFailure && error.code === 'store-conflict' ? 409 : 400
+            const code = error instanceof StoreFailure ? error.code : 'evolution-operation-failed'
+            return Response.json({ error: { code, message } }, { status })
           })
           if (result instanceof Response) return result
           return Response.json(result === undefined ? null : result)
@@ -120,8 +135,12 @@ export async function mountEvolution(ctx: HostContextLike, config: HostPluginCon
     tools: { register: definition => tools.register(definition) },
     routes,
   }, root)
+  mountedContexts.add(ctx as object)
   if (typeof ctx.effect === 'function') {
-    ctx.effect(() => async () => { await host.dispose() })
+    ctx.effect(() => async () => {
+      await host.dispose()
+      mountedContexts.delete(ctx as object)
+    })
   }
   return host
 }

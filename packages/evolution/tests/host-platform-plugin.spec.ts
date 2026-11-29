@@ -43,6 +43,8 @@ describe('platform host plugin', () => {
     expect((await fs.list(normalize('/profile/dsh-evolution'))).length).toBeGreaterThan(0)
     expect((await host.runtime.skills.list())).toEqual([])
     expect(typeof disposer).toBe('function')
+    await expect(mountEvolution(withEffect, { fs: new MemoryFs(), lock: async (_path, body) => await body() }))
+      .rejects.toThrow(/already mounted/)
     await disposer!()
   })
 
