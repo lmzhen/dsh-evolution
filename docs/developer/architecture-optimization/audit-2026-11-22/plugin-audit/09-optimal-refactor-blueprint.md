@@ -521,6 +521,13 @@ interface RequestContext {
 
 若平台短期不接受：family 可用现有公开 seam 实现降级（例如仅进程崩溃安全、settings locale fallback），但**不得在插件内复制平台原语**，也不得声称已满足 I2/I8。
 
+### 7.8 安全与权限
+
+- store/commit/object/log 文件统一 0600；home 目录 0700。
+- secret 只经平台 `credentials`；store/log/report/diagnostics 不出现完整 Key；错误上下文不拼接 secret。
+- route/command/tool 的授权与 actor 来自平台请求上下文；family 不自建权限系统、不读环境变量判断身份。
+- 日志/报告写盘前做 secret 形态扫描（至少已知 key 名称/前缀）；诊断返回结构化字段，不回显请求体。
+
 ## 8. 19 条 P1 如何在结构上消失
 
 | P1 | 目标结构中的处理 |
