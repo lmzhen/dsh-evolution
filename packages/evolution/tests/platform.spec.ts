@@ -70,6 +70,21 @@ describe('PlatformFsPort', () => {
     expect(await port.readText('/a')).toBe('one')
   })
 
+  it('retries a transient missing read before returning absent', async () => {
+    const fs = new FakePlatformFs()
+    await fs.writeText('/a', 'one')
+    let attempts = 0
+    const original = fs.readText.bind(fs)
+    fs.readText = async (target) => {
+      attempts += 1
+      if (attempts <= 2) throw Object.assign(new Error('transient'), { code: 'ENOENT' })
+      return await original(target)
+    }
+    const port = new PlatformFsPort(fs)
+    expect(await port.readText('/a')).toBe('one')
+    expect(attempts).toBe(3)
+  })
+
   it('fails loud when the platform has no binary write', async () => {
     const port = new PlatformFsPort(new FakePlatformFs())
     await expect(port.writeBytesAtomic('/object', new Uint8Array([1, 2, 3]))).rejects.toBeInstanceOf(StoreUnavailableError)

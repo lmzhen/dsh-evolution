@@ -23,7 +23,7 @@ describe('SkillService', () => {
     const snapshot = await kernel.snapshot()
     const manifest = (await skills.get('alpha'))!.manifest
     const body = manifest.files.find(file => file.path === 'SKILL.md')!
-    expect(new TextDecoder().decode(await snapshot.blob(body.blob))).toBe('# Alpha\n')
+    expect(new TextDecoder().decode(await snapshot.blob(body.blob))).toContain('# Alpha')
   })
 
   it('updates, records history and undoes to an earlier revision', async () => {
@@ -40,7 +40,19 @@ describe('SkillService', () => {
     expect(undone.revision).toBe(3)
     expect(undone.description).toBe('v1')
     const body = undone.manifest.files.find(file => file.path === 'SKILL.md')!
-    expect(new TextDecoder().decode(await (await kernel.snapshot()).blob(body.blob))).toBe('# Alpha\n')
+    expect(new TextDecoder().decode(await (await kernel.snapshot()).blob(body.blob))).toContain('# Alpha')
+  })
+
+  it('clears stale history when a deleted skill is re-created', async () => {
+    const { skills } = service()
+    await skills.create({ name: 'alpha', description: 'old v1', files: [{ path: 'SKILL.md', text: '# Old v1\n' }] }, { opId: 'create-old' })
+    await skills.update('alpha', { description: 'old v2', files: [{ path: 'SKILL.md', text: '# Old v2\n' }] }, { opId: 'update-old' })
+    await skills.delete('alpha', { opId: 'delete-old' })
+    await skills.create({ name: 'alpha', description: 'new v1', files: [{ path: 'SKILL.md', text: '# New\n' }] }, { opId: 'create-new' })
+    expect((await skills.history('alpha')).map(entry => entry.revision)).toEqual([1])
+    const undone = await skills.undo('alpha', 1, { opId: 'undo-new' })
+    expect(undone.revision).toBe(2)
+    expect(undone.description).toBe('new v1')
   })
 
   it('rejects duplicate names and unsafe paths', async () => {
@@ -60,7 +72,7 @@ describe('SkillService', () => {
     await skills.create({ name: 'alpha', description: 'A', files }, { opId: 'create' })
     const marker = await skills.materialize('alpha', fs, '/skills/alpha')
     expect(marker.commitId).toBe((await kernel.snapshot()).head)
-    expect(new TextDecoder().decode(await fs.readBytes('/skills/alpha/SKILL.md'))).toBe('# Alpha\n')
+    expect(new TextDecoder().decode(await fs.readBytes('/skills/alpha/SKILL.md'))).toContain('# Alpha')
     expect(new TextDecoder().decode(await fs.readBytes('/skills/alpha/docs/guide.md'))).toBe('guide body')
   })
 })

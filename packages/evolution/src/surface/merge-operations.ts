@@ -66,7 +66,6 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
       id: 'merge.start',
       titleKey: 'merge.start.title',
       surfaces: {
-        command: { name: '/evolution merge start', fallback: true },
         tool: {
           name: 'evolution_merge_start',
           parameters: objectSchema({
@@ -103,7 +102,6 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
       id: 'merge.report',
       titleKey: 'merge.report.title',
       surfaces: {
-        command: { name: '/evolution merge report', fallback: true },
         tool: {
           name: 'evolution_merge_report',
           parameters: objectSchema({ id: stringSchema() }, ['id']),

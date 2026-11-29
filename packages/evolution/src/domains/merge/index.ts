@@ -278,6 +278,29 @@ export class MergeService {
     return (await this.kernel.snapshot()).query(runCodec, runKey(id))
   }
 
+  /** Mark every non-terminal run as failed after recovery. */
+  async interruptRunning(options: { readonly opId?: string } = {}): Promise<number> {
+    const snapshot = await this.kernel.snapshot()
+    const running = snapshot.keys(runCodec)
+      .map(key => snapshot.query(runCodec, key))
+      .filter((run): run is MergeRunRecord => run !== undefined && run.state === 'running')
+    if (running.length === 0) return 0
+    const endedAt = this.timestamp()
+    return await this.kernel.transact(this.spec({ opId: options.opId ?? 'converge:merge:interrupt-running' }), tx => {
+      let count = 0
+      for (const run of running) {
+        tx.put(runCodec, runKey(run.id), {
+          ...run,
+          state: 'failed',
+          endedAt,
+          stopReason: 'interrupted during converge',
+        })
+        count += 1
+      }
+      return count
+    })
+  }
+
   async latest(): Promise<MergeRunRecord | undefined> {
     const records = await this.list()
     return records[0]
@@ -362,6 +385,9 @@ export class MergeService {
     return await this.kernel.transact(this.spec(options), tx => {
       const current = tx.get(queueCodec, queueKey(id))
       if (current === undefined) throw new StoreFailure('store-invalid-value', 'user', `merge queue entry not found: ${id}`)
+      if (current.state === 'merge' || current.state === 'keep') {
+        throw new StoreFailure('store-conflict', 'user', `merge queue entry ${id} is already ${current.state}`)
+      }
       const next: MergeQueueEntry = { ...current, state, updatedAt }
       tx.put(queueCodec, queueKey(id), next)
       return next

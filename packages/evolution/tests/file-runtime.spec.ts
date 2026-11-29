@@ -20,17 +20,26 @@ describe('file-backed runtime', () => {
   it('keeps live skill blobs through reopen + GC after codec registration', async () => {
     const fs = new MemoryFs()
     const first = await createFileEvolutionRuntime(fs, '/home/evolution', noFence, { now: () => 1_000 })
-    const body = new TextEncoder().encode('skill body')
     await first.skills.create({ name: 'alpha', description: 'Alpha', files: [{ path: 'SKILL.md', text: 'skill body' }] }, { opId: 'create' })
     const blob = (await first.skills.get('alpha'))!.manifest.files[0]!.blob
-    expect(new TextDecoder().decode(await first.kernel.readBlob(blob))).toBe('skill body')
+    expect(new TextDecoder().decode(await first.kernel.readBlob(blob))).toContain('skill body')
     await first.dispose()
 
     const second = await createFileEvolutionRuntime(fs, '/home/evolution', noFence, { now: () => 2_000 })
     const gc = await second.kernel.collectGarbage(1)
     expect(gc.removedObjects).toBe(0)
-    expect(new TextDecoder().decode(await second.kernel.readBlob(blob))).toBe('skill body')
-    expect(body.byteLength).toBe(blob.bytes)
+    expect(new TextDecoder().decode(await second.kernel.readBlob(blob))).toContain('skill body')
+    expect(blob.bytes).toBeGreaterThan(0)
+    await second.dispose()
+  })
+
+  it('marks a running merge run interrupted on reopen', async () => {
+    const fs = new MemoryFs()
+    const first = await createFileEvolutionRuntime(fs, '/home/evolution', noFence, { now: () => 1_000 })
+    await first.merge.startRun({ kind: 'scan' }, { opId: 'start' })
+    await first.dispose()
+    const second = await createFileEvolutionRuntime(fs, '/home/evolution', noFence, { now: () => 2_000 })
+    expect(await second.merge.latest()).toMatchObject({ state: 'failed', stopReason: 'interrupted during converge' })
     await second.dispose()
   })
 })

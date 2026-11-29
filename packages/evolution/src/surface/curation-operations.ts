@@ -51,7 +51,6 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
       id: 'curation.create',
       titleKey: 'curation.create.title',
       surfaces: {
-        command: { name: '/evolution curation create', fallback: true },
         tool: {
           name: 'evolution_curation_create',
           parameters: objectSchema({
@@ -79,7 +78,6 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
       id: 'curation.decide',
       titleKey: 'curation.decide.title',
       surfaces: {
-        command: { name: '/evolution curation decide', fallback: true },
         tool: {
           name: 'evolution_curation_decide',
           parameters: objectSchema({
@@ -101,7 +99,6 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
       id: 'curation.apply',
       titleKey: 'curation.apply.title',
       surfaces: {
-        command: { name: '/evolution curation apply', fallback: true },
         tool: {
           name: 'evolution_curation_apply',
           parameters: objectSchema({ id: stringSchema(), opId: stringSchema() }, ['id', 'opId']),

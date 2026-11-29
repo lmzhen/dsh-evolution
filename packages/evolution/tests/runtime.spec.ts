@@ -20,7 +20,7 @@ describe('EvolutionRuntime', () => {
     })
     const projection = runtime.operations.project()
     expect(projection.commands.map(command => command.operation)).toEqual(
-      expect.arrayContaining(['skills.list', 'skills.get', 'skills.create', 'skills.update', 'skills.undo']),
+      expect.arrayContaining(['skills.list', 'skills.get']),
     )
     expect(projection.fallbacks.map(fallback => fallback.operation)).toEqual(
       expect.arrayContaining(['skills.list', 'skills.get']),

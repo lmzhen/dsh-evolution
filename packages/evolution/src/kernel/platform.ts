@@ -55,11 +55,17 @@ export class PlatformFsPort<Target> implements FsPort {
   async readText(path: string): Promise<string | undefined> {
     const target = await this.resolve(path)
     if (target === undefined) return undefined
-    try {
-      return await this.fs.readText(target)
-    } catch (error) {
-      if (missing(error)) return undefined
-      throw new StoreUnavailableError(`platform fs read failed: ${path}`, error)
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await this.fs.readText(target)
+      } catch (error) {
+        if (missing(error) && attempt < 2) {
+          await new Promise(resolve => setTimeout(resolve, 5))
+          continue
+        }
+        if (missing(error)) return undefined
+        throw new StoreUnavailableError(`platform fs read failed: ${path}`, error)
+      }
     }
   }
 

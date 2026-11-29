@@ -86,6 +86,12 @@ export class EvolutionRuntime {
     return (await this.commands.dispatch(group, rawInput)).result
   }
 
+  /** Recovery entry: validate store, then close non-terminal merge runs. */
+  async converge(): Promise<void> {
+    await this.kernel.converge()
+    await this.merge.interruptRunning()
+  }
+
   async dispatchRoute<Request extends RouteRequest>(request: Request): Promise<unknown> {
     return (await this.routes.dispatch(request)).result
   }
@@ -100,8 +106,9 @@ export async function createEvolutionRuntime(
   options: EvolutionRuntimeOptions = {},
 ): Promise<EvolutionRuntime> {
   await kernel.bootstrap()
-  await kernel.converge()
-  return new EvolutionRuntime(kernel, options)
+  const runtime = new EvolutionRuntime(kernel, options)
+  await runtime.converge()
+  return runtime
 }
 
 /** File-backed composition: caller supplies the platform FsPort and writer fence. */

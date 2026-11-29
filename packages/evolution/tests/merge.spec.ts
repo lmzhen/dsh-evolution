@@ -55,6 +55,8 @@ describe('MergeService', () => {
     expect(await merge.queue('failed')).toEqual([
       expect.objectContaining({ id: 'q1', attempts: 1, lastError: 'engine timeout' }),
     ])
+    await merge.decide('q1', 'keep', { opId: 'decide-failed' })
+    await expect(merge.decide('q1', 'merge', { opId: 'decide-terminal' })).rejects.toThrow(/already keep/)
   })
 
   it('keeps report bodies alive through GC', async () => {

@@ -103,7 +103,6 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
       id: 'skills.create',
       titleKey: 'skills.create.title',
       surfaces: {
-        command: { name: '/evolution skills create', fallback: true },
         tool: {
           name: 'evolution_skills_create',
           parameters: objectSchema({
@@ -134,7 +133,6 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
       id: 'skills.update',
       titleKey: 'skills.update.title',
       surfaces: {
-        command: { name: '/evolution skills update', fallback: true },
         tool: {
           name: 'evolution_skills_update',
           parameters: objectSchema({
@@ -164,7 +162,6 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
       id: 'skills.undo',
       titleKey: 'skills.undo.title',
       surfaces: {
-        command: { name: '/evolution skills undo', fallback: true },
         tool: {
           name: 'evolution_skills_undo',
           parameters: objectSchema({

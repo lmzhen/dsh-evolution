@@ -97,7 +97,44 @@ function requireText(value: string, field: string): string {
 }
 
 /** Build a manifest from text files; every file is one content-addressed blob. */
-function buildManifest(files: readonly SkillFileInput[], tx: { blob(bytes: Uint8Array): BlobRef }): TreeManifest {
+function ensureFrontmatter(text: string, name: string, description: string): string {
+  const lines = text.split(/\r?\n/)
+  if (lines[0]?.trim() !== '---') {
+    const safeDescription = description.replace(/\s+/g, ' ').trim()
+    return `---\nname: ${name}\ndescription: ${safeDescription}\n---\n${text}`
+  }
+  let end = -1
+  for (let index = 1; index < lines.length; index += 1) {
+    if (lines[index]?.trim() === '---') { end = index; break }
+  }
+  if (end === -1) throw new StoreFailure('store-invalid-value', 'user', 'SKILL.md frontmatter is not closed')
+  let frontmatterName: string | undefined
+  let frontmatterDescription: string | undefined
+  for (let index = 1; index < end; index += 1) {
+    const match = /^(name|description):\s*(.*)$/.exec(lines[index]?.trim() ?? '')
+    if (match === null) continue
+    if (match[1] === 'name') frontmatterName = match[2]?.replace(/^["']|["']$/g, '')
+    if (match[1] === 'description') frontmatterDescription = match[2]
+  }
+  if (frontmatterName !== undefined && frontmatterName !== name) {
+    throw new StoreFailure('store-invalid-value', 'user', `SKILL.md frontmatter name must be ${name}`)
+  }
+  const additions: string[] = []
+  if (frontmatterName === undefined) additions.push(`name: ${name}`)
+  if (frontmatterDescription === undefined || frontmatterDescription.trim().length === 0) {
+    additions.push(`description: ${description.replace(/\s+/g, ' ').trim()}`)
+  }
+  if (additions.length === 0) return text
+  const body = [lines[0]!, ...additions, ...lines.slice(1)].join('\n')
+  return body
+}
+
+function buildManifest(
+  files: readonly SkillFileInput[],
+  name: string,
+  description: string,
+  tx: { blob(bytes: Uint8Array): BlobRef },
+): TreeManifest {
   if (files.length === 0) throw new StoreFailure('store-invalid-value', 'user', 'skill needs at least one file')
   const seen = new Set<string>()
   const treeFiles: TreeFile[] = []
@@ -105,7 +142,8 @@ function buildManifest(files: readonly SkillFileInput[], tx: { blob(bytes: Uint8
     const path = normalizeTreePath(file.path)
     if (seen.has(path)) throw new StoreFailure('store-invalid-value', 'user', `duplicate skill file: ${path}`)
     seen.add(path)
-    treeFiles.push({ path, blob: tx.blob(new TextEncoder().encode(file.text)) })
+    const text = path === 'SKILL.md' ? ensureFrontmatter(file.text, name, description) : file.text
+    treeFiles.push({ path, blob: tx.blob(new TextEncoder().encode(text)) })
   }
   if (!seen.has('SKILL.md')) throw new StoreFailure('store-invalid-value', 'user', 'skill must contain SKILL.md')
   treeFiles.sort((a, b) => a.path.localeCompare(b.path))
@@ -193,7 +231,10 @@ export class SkillService {
       if (tx.get(skillCodec, skillKey(name)) !== undefined) {
         throw new StoreConflictError(`skill already exists: ${name}`)
       }
-      const manifest = buildManifest(input.files, tx)
+      for (const key of tx.keys(historyCodec)) {
+        if (key.startsWith(`${HISTORY_PREFIX}${name}/`)) tx.delete(historyCodec, key)
+      }
+      const manifest = buildManifest(input.files, name, description, tx)
       const record = toRecord({ name, description, ...(input.whenToUse === undefined ? {} : { whenToUse: input.whenToUse }), manifest, revision: 1, updatedAt })
       tx.put(skillCodec, skillKey(name), record)
       tx.put(historyCodec, historyKey(name, 1), toHistory(record, updatedAt))
@@ -218,7 +259,7 @@ export class SkillService {
     }, tx => {
       const current = tx.get(skillCodec, skillKey(name))
       if (current === undefined) throw new StoreFailure('store-invalid-value', 'user', `skill not found: ${name}`)
-      const manifest = buildManifest(input.files, tx)
+      const manifest = buildManifest(input.files, name, description, tx)
       const record = toRecord({
         name,
         description,
