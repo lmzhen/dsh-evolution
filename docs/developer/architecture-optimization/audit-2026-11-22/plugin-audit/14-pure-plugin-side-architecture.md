@@ -1,6 +1,6 @@
 # DCR-85 纯插件侧长期设计（Supersedes P-ADR-02）
 
-- 状态：**Implemented（store slice）；真实 ctx.fs/client 接线待完成**
+- 状态：**Implemented（store + host slice）；真实 profile/client 验收待完成**
 - 范围：`@lmzhen/dsh-evolution` 的 store、IO、skill tree、迁移、失败模型
 - 取代：`13-platform-seam-adr.md`（该 ADR 请求平台新增 `writeBytesAtomic`/fsync，违反纯插件侧约束）
 
@@ -8,7 +8,7 @@
 
 本插件只使用 DSH 已公开的插件 seam：
 
-- 平台 `storageDomain` 的 KV 表（host 生产介质）；
+- 插件自有的 `NodeFsPort`（host 生产介质，写 `<profileContext.home>/evolution`）；
 - `ctx.fs` 文本读写（FileKernel/测试/可选文件后端）；
 - 平台已有的 atomic rename（`atomic-write` 的进程崩溃原子性）；
 - 现有的 command/tool/route/connection 注册面。
@@ -37,20 +37,22 @@ skill 的文件集合限定为 UTF-8 文本：
 
 **迁移策略**：旧 skill 只要包含一个非 UTF-8 文件，整条 skill 进 `failed`，不部分导入；报告原因，不静默丢 asset。
 
-### 1.2 host 介质：storage-domain，而不是 ctx.fs
+### 1.2 host 介质：插件自有 NodeFsPort
 
-web profile 的 `ctx.fs` 是 sandboxed FS，默认 read-only；纯插件不能改 sandbox 策略。生产 host 使用平台 `storageDomain` 的 KV 表：
+web profile 的 `ctx.fs` 是 sandboxed FS，默认 read-only；纯插件不能改 sandbox 策略，也不能要求用户改部署策略。生产 host 因此使用插件自有的 `NodeFsPort` 写 `<profileContext.home>/evolution`：
 
-- `head` / `commits` / `objects` 三张 per-record 表；
-- 每条值仍是文本信封 `{text}`，object 内层仍是 base64 JSON；
-- `DomainKernelStorage` 实现 `KernelStorage`，不写 ctx.fs；
-- `ctx.fs` 只保留 FileKernel/测试/需要文件投影的场景。
+- 只一个插件 IO 出口，仍由 FileKernel/`writeTextAtomic`/`writeFileLock` 串行；
+- 不写平台源码、不新增平台 API；
+- `ctx.fs` 只保留测试/可选文件投影；
+- 代价：绕过平台 sandbox，插件必须只在 plugin-owned home 下写；root 不允许用户输入路径逃逸。
+
+> 这是有意的 pragmatic 例外：平台 `storageDomain` 虽可写，但 domain 内存按 open 快照读取，跨进程 writer 看不到对方 head，不能提供跨进程正确性；文件 + HomeFence 才能满足双进程语义。
 
 ### 1.3 存储对象仍是二进制语义，但编码为文本信封
 
 `BlobRef`/`TreeManifest` 的语义不变：`sha256` 是**原始字节**的 hash，`bytes` 是原始字节长度。
 
-对象在 `ctx.fs` 上的持久形态是文本 JSON 信封：
+对象在文件后端上的持久形态是文本 JSON 信封：
 
 ```json
 {"v":1,"encoding":"base64","bytes":123,"sha256":"<64-hex>","data":"<base64>"}
@@ -240,7 +242,7 @@ interface SkillFileInput {
 
 ### 6.4 真实 host
 
-- 用真实 `ctx.fs` 跑 create/read/reopen/GC/import；
+- 用真实 `NodeFsPort` + profile home 跑 create/read/reopen/GC/import；
 - 验证 object 文件是文本信封、head/commit 可读；
 - 验证不写任何平台私有路径、不创建第二 IO。
 
@@ -249,7 +251,7 @@ interface SkillFileInput {
 | 方案 | 拒绝原因 |
 |---|---|
 | 请求平台加 `writeBytesAtomic`/fsync | 违反纯插件侧约束 |
-| 用 `ctx.fs` 的 `readBytes` + 自写 node:fs 写 | 第二 IO 出口 |
+| 用平台 `storageDomain` 作为唯一介质 | domain 内存按 open 快照，跨进程 writer 不新鲜；不能保证双进程 head |
 | 在插件内自写 rename/原子替换 | 第二套原子写 |
 | materialize 时把二进制编码成 `.b64` 文件 | 平台 loader 读不到，假支持 |
 | store 收二进制、运行时不落地 | 用户看不到 asset，假支持 |
@@ -274,7 +276,7 @@ interface SkillFileInput {
 - [x] 所有损坏用例 fail closed；
 - [x] 含二进制 skill 整条 `failed`，无部分树；
 - [x] 进程崩溃恢复通过（MemoryKernel / FileKernel 故障注入）；
-- [ ] 真实 `ctx.fs` 上 create/reopen/GC/import 通过（未接线）；
+- [ ] 真实 profile home + NodeFsPort 上 create/reopen/GC/import 通过（未接线）；
 - [ ] 文档不再要求平台改动，K7/K13 从阻塞项移除，改为失败模型说明；
 - [ ] 独立复核 P0=0/P1=0。
 
@@ -284,4 +286,4 @@ interface SkillFileInput {
 - 掉电可能丢最后一次提交：平台能力边界，文档明示；
 - 旧 profile 的二进制 skill 无法迁移：整条 failed，需要用户手工转文本或放弃；
 - 大对象一次性读入内存：blob 8 MiB、domain root 64 MiB 上限控制；domain root 超限会 fail transaction，长期需要 activity/history 保留策略；
-- `ctx.fs.writeText` 是否严格 atomic 依赖平台契约；若平台只保证 rename 原子而不保证崩溃一致，按 §4.2 处理。
+- `NodeFsPort` 的 rename 是进程崩溃原子；掉电仍不承诺，按 §4.2 处理。

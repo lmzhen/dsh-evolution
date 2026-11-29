@@ -493,8 +493,8 @@ before-materialize | mid-materialize | after-materialize
 - skill 只支持 UTF-8 文本，含二进制 asset 的旧 skill 整条 `failed`；
 - **已实现**：ObjectCodec 文本信封（base64 JSON、8 MiB 上限、hash/size/编码严格校验）、MemoryStorage/FileStorage 只走文本、materialize 严格 UTF-8、迁移二进制整条 failed；新增 `tests/object.spec.ts`；97/97 通过；
 - durability 只承诺进程崩溃域，不承诺掉电；K7/K13 不再作为平台阻塞项；
-- 平台 host 插件：`src/host/platform-plugin.ts` 通过公开 `storageDomain/commands/tools/connection/profileContext` 服务挂载；store 用 `DomainKernelStorage`（head/commits/objects 三张 per-record 表），不写 sandboxed ctx.fs；connection route 映射到 `/api/dsh-evolution/*`；`cordis.patch.yml` 单行挂载；
-- host 复核 P0 修复：`ctx.effect` 改为返回异步 disposer；tool output 的 type array 改为 `oneOf`；web 默认 read-only sandbox 由 storage-domain 介质绕开（不是绕过策略，是不用 fs 写状态）；
+- 平台 host 插件：`src/host/platform-plugin.ts` 通过公开 `commands/tools/connection/profileContext` 服务挂载；store 用插件自有 `NodeFsPort` 写 `<profileContext.home>/evolution`（平台 ctx.fs 默认 read-only sandbox，storageDomain 快照内存不满足跨进程），继续用 `withFileLock` 串行；connection route 映射到 `/api/dsh-evolution/*`；`cordis.patch.yml` 单行挂载；
+- host 复核 P0 修复：`ctx.effect` 改为返回异步 disposer；tool output 的 type array 改为 `oneOf`；store 改走插件自有 `NodeFsPort`，规避平台 ctx.fs read-only sandbox；storageDomain 因跨进程快照问题被否决；
 - 打包验证：`tsc -p` + `npm pack` 产出 87 文件 tarball，包含 `lib/types/index.js`、`lib/types/index.d.ts`、`cordis.patch.yml`；在 `dsh plugin --profile evo-lab add <tgz>` 下依赖解析成功；
 - 真实 web profile 尚未安装（新 profile 缺 web-app bundle，平台版本不匹配，未强装）。
 

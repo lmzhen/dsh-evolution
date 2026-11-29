@@ -30,8 +30,6 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@deepseek-ai/dsh-atomic-write": "^0.2.2-rc.5",
-    "@deepseek-ai/dsh-storage-domain": "^0.2.2-rc.5",
-    "zod": "^4.6.6"
+    "@deepseek-ai/dsh-atomic-write": "^0.2.2-rc.5"
   }
 }
