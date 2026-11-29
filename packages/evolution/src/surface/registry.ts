@@ -34,7 +34,16 @@ export interface OperationDefinition<Context, Input, Output> {
   readonly surfaces: OperationSurface
   /** Parse the leftover tokens after the group/subcommand; absent means no arguments. */
   parseCommand?(args: readonly string[], raw: string): Input
+  /** Parse a platform route request; absent means no query/body arguments. */
+  parseRoute?(request: RouteRequest): Input
   run(context: Context, input: Input): Promise<Output>
+}
+
+export interface RouteRequest {
+  readonly method: 'GET' | 'POST'
+  readonly path: string
+  readonly query?: Readonly<Record<string, string | undefined>>
+  readonly body?: unknown
 }
 
 export interface SurfaceProjection {

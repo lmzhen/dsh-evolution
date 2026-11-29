@@ -10,7 +10,8 @@ import { UsageService } from '../domains/usage/index.ts'
 import { StoreFailure, type StoreKernel } from '../kernel/index.ts'
 import type { EvolutionContext } from '../surface/context.ts'
 import { CommandRouter } from '../surface/command-router.ts'
-import { OperationRegistry } from '../surface/registry.ts'
+import { OperationRegistry, type RouteRequest } from '../surface/registry.ts'
+import { RouteRouter } from '../surface/route-router.ts'
 import { curationOperations } from '../surface/curation-operations.ts'
 import { dataOperations } from '../surface/data-operations.ts'
 import { mergeOperations } from '../surface/merge-operations.ts'
@@ -32,6 +33,7 @@ export class EvolutionRuntime {
   readonly usage: UsageService
   readonly operations = new OperationRegistry<EvolutionContext>()
   readonly commands: CommandRouter<EvolutionContext>
+  readonly routes: RouteRouter<EvolutionContext>
 
   constructor(kernel: StoreKernel, options: EvolutionRuntimeOptions = {}) {
     this.kernel = kernel
@@ -62,6 +64,7 @@ export class EvolutionRuntime {
     for (const operation of curationOperations()) this.operations.register(operation)
     for (const operation of dataOperations()) this.operations.register(operation)
     this.commands = new CommandRouter(this.operations, (id, input) => this.dispatch(id, input))
+    this.routes = new RouteRouter(this.operations, (id, input) => this.dispatch(id, input))
   }
 
   async dispatch(id: string, input: unknown): Promise<unknown> {
@@ -72,6 +75,10 @@ export class EvolutionRuntime {
 
   async dispatchCommand(group: string, rawInput: string): Promise<unknown> {
     return (await this.commands.dispatch(group, rawInput)).result
+  }
+
+  async dispatchRoute<Request extends RouteRequest>(request: Request): Promise<unknown> {
+    return (await this.routes.dispatch(request)).result
   }
 
   async dispose(): Promise<void> {

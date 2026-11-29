@@ -77,6 +77,13 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
         }
         return { name }
       },
+      parseRoute(request) {
+        const name = request.query?.name
+        if (name === undefined || name.length === 0) {
+          throw new StoreFailure('store-invalid-value', 'user', 'query parameter name is required')
+        }
+        return { name }
+      },
       async run(context, input) {
         return { skill: await context.skills.get(input.name) }
       },

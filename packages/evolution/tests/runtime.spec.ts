@@ -111,6 +111,18 @@ describe('EvolutionRuntime', () => {
     await runtime.dispose()
   })
 
+  it('routes GET/POST paths through the same operation table', async () => {
+    const runtime = await createEvolutionRuntime(new MemoryKernel(), { now: () => 1_000 })
+    await runtime.skills.create({ name: 'alpha', description: 'Alpha', files }, { opId: 'create' })
+    expect(await runtime.dispatchRoute({ method: 'GET', path: '/skills/get', query: { name: 'alpha' } })).toMatchObject({
+      skill: { name: 'alpha', description: 'Alpha' },
+    })
+    expect(await runtime.dispatchRoute({ method: 'GET', path: '/skills' })).toMatchObject({
+      skills: [{ name: 'alpha' }],
+    })
+    await runtime.dispose()
+  })
+
   it('rejects unknown operations', async () => {
     const runtime = await createEvolutionRuntime(new MemoryKernel())
     await expect(runtime.dispatch('skills.missing', {})).rejects.toThrow(/unknown operation/)
