@@ -2,7 +2,7 @@
 
 本文件把 7 份审计报告中的全部 P1/P2/P3 收束到一个统一框架：先用第一性原理定义系统不可违反的规律，再用系统科学解释这些问题为什么会成群出现，最后用系统工程把修复、验证和治理排成可执行、可验收的路线。
 
-它不是第 8 份问题清单，而是前面 7 份清单的**共同解释与决策框架**。具体证据、`file:line` 和未覆盖项仍以各报告为准。
+它不是第 8 份问题清单，而是前面 7 份清单的**共同解释与决策框架**。目标形态与大规模重构方案见 [09-optimal-refactor-blueprint](09-optimal-refactor-blueprint.md)；具体证据、`file:line` 和未覆盖项仍以各报告为准。
 
 ## 0. 结论摘要
 
@@ -409,7 +409,7 @@ unloaded → pending(readiness) → active → degraded → disposing → unload
 明确决策：
 
 1. **tree manifest 在事务化之前只做诊断/对账，不得成为读权威。**
-2. **state provider 目标 2 套（store-v2 + legacy 迁移期），legacy 有明确退休判据；不再新增第三套。**
+2. **state provider 目标 2 套（store-v2 + legacy 迁移期），legacy 有明确退休判据；不再新增第三套。** 长期极限见 09：运行时只留 1 个 store provider，legacy 只做一次性导入器。
 3. **跨进程只允许 HomeFence；进程内原语收敛到一个 kit。**
 4. **IO 只有一个默认 provider，原子写只走平台。**
 5. **命令/UI/工具/route 的 surface 表是唯一来源，fallback 由生成器产出。**

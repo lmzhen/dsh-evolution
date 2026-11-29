@@ -1,6 +1,6 @@
 # 插件全量审计汇总（2026-11-29）
 
-本文件是 7 份独立审计报告的跨报告汇总。各报告由不同子智能体在独立上下文中只读完成；统一的第一性原理/系统科学/系统工程框架见 [08-system-integrity-framework](08-system-integrity-framework.md)。本文件只做去重、排序和架构判断，具体证据以各报告的 `file:line` 为准。
+本文件是 7 份独立审计报告的跨报告汇总。各报告由不同子智能体在独立上下文中只读完成；统一的第一性原理/系统科学/系统工程框架见 [08-system-integrity-framework](08-system-integrity-framework.md)，长期最优重构蓝图见 [09-optimal-refactor-blueprint](09-optimal-refactor-blueprint.md)。本文件只做去重、排序和架构判断，具体证据以各报告的 `file:line` 为准。
 
 ## 总览
 
