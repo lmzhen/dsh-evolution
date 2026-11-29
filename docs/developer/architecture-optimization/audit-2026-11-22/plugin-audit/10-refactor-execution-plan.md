@@ -389,5 +389,6 @@ before-materialize | mid-materialize | after-materialize
 - 这是**参考内核 + MemoryFs/FileStorage + tree projection + skills/merge/curation/activity/memory/usage/discovery domain + platform adapters + operation registry + runtime root + converge 校验 + NodeFs 验收**，尚未接真实 `ctx.fs`（缺二进制写）、HomeFence 实例、真实 command/tool/route 注册和 package 构建注册；下一轮接真实平台 adapter 与 command/tool/route 注册。
 - FsPort 合约补充：`list(non-directory)` 必须返回 `[]`（不是抛错），否则 tree stale 扫描会把文件当目录；平台适配器需显式处理 `FS_NOT_DIRECTORY`。
 - 平台 fs 现状核对：`@deepseek-ai/dsh-fs` 有 `readBytes`，但公开写面只有 `writeText`/`editText`，没有 `writeBytes`；因此 P-ADR-02 的二进制原子写是平台适配器的硬前置。适配器不得用 base64/文本写来做“兼容二进制”，那会把目标存储放大并掩盖平台缺口。
+- 平台 command 现状核对：`CommandDefinition.name` 是单个 lowercase token，剩余文本在 `CommandInvocation.rawInput`。当前 operation 表里的 `/evolution skills list` 是**逻辑命令文本**；真实注册适配器必须映射成平台 name=`evolution` + rawInput=`skills list`（或等价单 token 分组），不得把含空格的字符串直接注册为命令名。
 
 在这个切片通过前，不开始大规模 domain 迁移；避免“边写边改协议”。
