@@ -20,6 +20,7 @@ Current slice:
 - `src/domains/discovery/`: DiscoveryService scan sessions and candidate records;
 - `src/surface/`: operation table, skill/merge/curation/activity/memory/usage/discovery descriptors, platform command group router, platform route router;
 - `src/runtime/`: one runtime root, bootstrap/converge, operation dispatch, command group dispatch, route dispatch;
-- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, platform, surface, command-router, route-router, runtime, and real temp-directory acceptance (56 tests).
+- `src/migrate/legacy-skills.ts`: read-only import of legacy `<home>/skills` trees into the store;
+- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, and real temp-directory acceptance (57 tests).
 
 Next: real platform fs/HomeFence wiring, command/tool/route handlers, then broader domains.
