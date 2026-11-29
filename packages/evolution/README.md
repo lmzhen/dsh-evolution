@@ -24,6 +24,7 @@ Current slice:
 - `src/migrate/legacy-merge.ts`: read-only import of legacy merge runs/reports and queue rows;
 - `src/migrate/legacy-curation.ts`: read-only import of legacy pending review items;
 - `src/migrate/legacy-home.ts`: one idempotent read-only import entry for skills/merge/queue/curation;
-- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, and real temp-directory acceptance (61 tests).
+- `src/host/commands.ts`: registers the single platform `evolution` command over the operation router;
+- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command, and real temp-directory acceptance (62 tests).
 
 Next: real platform fs/HomeFence wiring, command/tool/route handlers, then broader domains.

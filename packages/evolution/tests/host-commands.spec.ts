@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest'
+import { MemoryKernel } from '../src/kernel/index.ts'
+import { createEvolutionRuntime } from '../src/runtime/runtime.ts'
+import { registerRuntimeCommand, type CommandRuntimeLike } from '../src/host/commands.ts'
+
+class FakeCommands implements CommandRuntimeLike {
+  definition: { name: string; description: string; handler: (invocation: { rawInput: string }) => unknown } | undefined
+  register(definition: { name: string; description: string; handler: (invocation: { rawInput: string }) => unknown }): () => void {
+    this.definition = definition
+    return () => { this.definition = undefined }
+  }
+}
+
+describe('host command adapter', () => {
+  it('registers one evolution command and dispatches rawInput through the operation table', async () => {
+    const runtime = await createEvolutionRuntime(new MemoryKernel(), { now: () => 1_000 })
+    await runtime.skills.create({ name: 'alpha', description: 'Alpha', files: [{ path: 'SKILL.md', text: '# Alpha\n' }] }, { opId: 'create' })
+    const commands = new FakeCommands()
+    const dispose = registerRuntimeCommand(commands, runtime)
+    expect(commands.definition?.name).toBe('evolution')
+    const success = await commands.definition!.handler({ rawInput: 'skills list' }) as { kind: string; text: string }
+    expect(success.kind).toBe('success')
+    expect(JSON.parse(success.text)).toMatchObject({ skills: [{ name: 'alpha' }] })
+    const failure = await commands.definition!.handler({ rawInput: 'skills missing' }) as { kind: string; text: string }
+    expect(failure.kind).toBe('error')
+    expect(failure.text).toMatch(/unknown subcommand/)
+    dispose()
+    expect(commands.definition).toBeUndefined()
+    await runtime.dispose()
+  })
+})
