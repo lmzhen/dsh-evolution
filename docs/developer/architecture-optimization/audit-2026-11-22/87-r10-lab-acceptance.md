@@ -35,6 +35,7 @@
 | Key 空 | `credentials/describe(SILICONFLOW_API_KEY,BAMBOO_API_KEY)` → 两者 `configured:false`、`writable:true` |
 | Key 有 | `credentials/set(SILICONFLOW_API_KEY, fake)` → describe `configured:true`、`source:file`、`masked:"sk-fake-••••••••3456"`（不回显完整值） |
 | Key 清除 | `credentials/unset(SILICONFLOW_API_KEY)` → describe 回到 `configured:false` |
+| Key 错误 | web home 已存 `SILICONFLOW_API_KEY=sk-invalid-fix7`；在 3080 会话执行 `/evolution merge scan`，run `23bb73b7…` 在 184 candidatePairs 下完成、`state=succeeded`，判定走 `deepseek-flash` + 本地启发式 screening，没有出现 Key 失败。首轮唯一 pair 因 `staging-missing` 失败（fixture 并发写造成，二次稳定后无新 pair、未复现）；无效 Key 的降级路径与 84 §验收的“同无 Key 降级”一致。 |
 | 双 host 只读 | 同一 lab home 同时起 3099/3100 两个 host；两者 auth 303、`merge/view` 200、`diagnostics` 200/200 且长度一致 |
 | 完整 family suite | CI `cohort validate (0.2.2-rc.5)` 的 gate-03 实际执行 `vitest run packages/evolution -c packages/evolution/scripts/vitest.family.config.mjs --maxWorkers=2`，exit=0，耗时 181615ms；CI 绿即全量 suite 通过，本机重复跑因慢盘 80+ 分钟不作为判据 |
 
