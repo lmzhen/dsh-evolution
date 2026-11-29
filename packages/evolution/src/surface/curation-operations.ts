@@ -1,0 +1,91 @@
+/** Curation operations over CurationService. */
+
+import type { CurationState } from '../domains/curation/index.ts'
+import type { EvolutionContext } from './context.ts'
+import { defineOperation, type OperationDefinition } from './registry.ts'
+
+export interface CurationListInput {
+  readonly state?: CurationState
+}
+
+export interface CurationCreateInput {
+  readonly kind: string
+  readonly title: string
+  readonly payload?: unknown
+  readonly opId: string
+}
+
+export interface CurationDecideInput {
+  readonly id: string
+  readonly state: 'approved' | 'rejected' | 'expired'
+  readonly reason?: string
+  readonly opId: string
+}
+
+export interface CurationApplyInput {
+  readonly id: string
+  readonly opId: string
+}
+
+export function curationOperations(): readonly OperationDefinition<EvolutionContext, unknown, unknown>[] {
+  return [
+    defineOperation<EvolutionContext, CurationListInput, { items: unknown }>({
+      id: 'curation.list',
+      titleKey: 'curation.list.title',
+      surfaces: {
+        command: { name: '/evolution curation list', fallback: true },
+        tool: { name: 'evolution_curation_list' },
+        route: { method: 'GET', path: '/curation' },
+        ui: { panel: 'curation', action: 'list', labelKey: 'curation.list.label' },
+      },
+      async run(context, input) {
+        return { items: await context.curation.list(input.state) }
+      },
+    }),
+    defineOperation<EvolutionContext, CurationCreateInput, { item: unknown }>({
+      id: 'curation.create',
+      titleKey: 'curation.create.title',
+      surfaces: {
+        command: { name: '/evolution curation create', fallback: true },
+        tool: { name: 'evolution_curation_create' },
+        route: { method: 'POST', path: '/curation/create' },
+        ui: { panel: 'curation', action: 'create', labelKey: 'curation.create.label' },
+      },
+      async run(context, input) {
+        return {
+          item: await context.curation.create({
+            kind: input.kind,
+            title: input.title,
+            ...(input.payload === undefined ? {} : { payload: input.payload }),
+          }, { opId: input.opId }),
+        }
+      },
+    }),
+    defineOperation<EvolutionContext, CurationDecideInput, { item: unknown }>({
+      id: 'curation.decide',
+      titleKey: 'curation.decide.title',
+      surfaces: {
+        command: { name: '/evolution curation decide', fallback: true },
+        tool: { name: 'evolution_curation_decide' },
+        route: { method: 'POST', path: '/curation/decide' },
+        ui: { panel: 'curation', action: 'decide', labelKey: 'curation.decide.label' },
+      },
+      async run(context, input) {
+        return { item: await context.curation.decide(input.id, input.state, input.reason, { opId: input.opId }) }
+      },
+    }),
+    defineOperation<EvolutionContext, CurationApplyInput, { item: unknown }>({
+      id: 'curation.apply',
+      titleKey: 'curation.apply.title',
+      surfaces: {
+        command: { name: '/evolution curation apply', fallback: true },
+        tool: { name: 'evolution_curation_apply' },
+        route: { method: 'POST', path: '/curation/apply' },
+        ui: { panel: 'curation', action: 'apply', labelKey: 'curation.apply.label' },
+      },
+      async run(context, input) {
+        return { item: await context.curation.apply(input.id, { opId: input.opId }) }
+      },
+    }),
+  ]
+}

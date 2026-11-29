@@ -72,6 +72,17 @@ describe('EvolutionRuntime', () => {
     await runtime.dispose()
   })
 
+  it('dispatches curation create/list/decide/apply through the operation table', async () => {
+    const runtime = await createEvolutionRuntime(new MemoryKernel(), { now: () => 1_000, newId: () => 'c1' })
+    const created = await runtime.dispatch('curation.create', { kind: 'skill', title: 'Review', opId: 'create' }) as { item: { id: string; state: string } }
+    expect(created.item).toMatchObject({ id: 'c1', state: 'pending' })
+    expect(await runtime.dispatch('curation.list', {})).toMatchObject({ items: [{ id: 'c1' }] })
+    await runtime.dispatch('curation.decide', { id: 'c1', state: 'approved', opId: 'approve' })
+    const applied = await runtime.dispatch('curation.apply', { id: 'c1', opId: 'apply' }) as { item: { state: string } }
+    expect(applied.item.state).toBe('applied')
+    await runtime.dispose()
+  })
+
   it('rejects unknown operations', async () => {
     const runtime = await createEvolutionRuntime(new MemoryKernel())
     await expect(runtime.dispatch('skills.missing', {})).rejects.toThrow(/unknown operation/)
