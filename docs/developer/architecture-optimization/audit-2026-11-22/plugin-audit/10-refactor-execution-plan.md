@@ -391,7 +391,7 @@ before-materialize | mid-materialize | after-materialize
 - `src/migrate/legacy-curation.ts`：只读导入旧 `<home>/evolution/pending-state.json` keyed review 记录；status 映射 curation 状态；保留 createdAt/updatedAt、origin/sessionId payload；重复导入 skip。
 - `src/migrate/legacy-home.ts`：一个只读入口串联 skills/merge runs/queue/curation；汇总计数；重复执行幂等。
 - `src/host/commands.ts`：注册单个平台命令 `evolution`，handler 把 rawInput 交给 CommandRouter；成功/失败转 CommandResult；当前成功输出为 JSON，本地化/人类可读排版尚未做。
-- `src/host/tools.ts`：operation 表里的每个 tool 注册成一个平台 tool；execute 走同一 operation；render 输出 JSON text；`skills.get` 已带正式 parameters schema，其余操作仍是 `additionalProperties` 占位，生产前必须补齐。
+- `src/host/tools.ts`：operation 表里的每个 tool 注册成一个平台 tool；execute 走同一 operation；render 输出 JSON text；全部 17 个 operation tool 均有正式 parameters JSON Schema（`tests/host-tools.spec.ts` 遍历 projection 断言），输出 schema 仍以 `{type:'object'}` 为基线。
 - `src/host/routes.ts`：operation 表里的每条 route 注册成平台 connection route；handler 走 RouteRouter；返回 operation 结果，传输信封/状态码仍归平台适配器。
 - **不导 activity/discovery 的迁移决策**：旧 `activity.json` 是 usage telemetry（45 items，不是事件日志）；旧 `discovery-sessions.json` 是 per-session mode/digest 标志（15 个），不是目标 scan session。选择不伪造转换，目标 activity/discovery 从新写入开始，旧文件保留只读。这是明确决定，不是遗漏。
 - 真机只读导入（2026-11-29，`D:\dsh-homes\web`）：combine 入口 imported=102（skills 46 + merge runs 38 + queue 1 + curation 17）、skipped=0、failed=0；第二次 imported=0/skipped=102/failed=0；未修改旧 home。当前只导当前版本，不导 `.history`/`.archive`/二进制。

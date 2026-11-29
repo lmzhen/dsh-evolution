@@ -3,6 +3,7 @@
 import type { MergeQueueState, MergeRunKind } from '../domains/merge/index.ts'
 import type { EvolutionContext } from './context.ts'
 import { defineOperation, type OperationDefinition } from './registry.ts'
+import { emptyParameters, enumSchema, objectSchema, stringSchema } from './schemas.ts'
 
 export interface MergeStatusInput {
   readonly id?: string
@@ -46,7 +47,7 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
       titleKey: 'merge.status.title',
       surfaces: {
         command: { name: '/evolution merge status', fallback: true },
-        tool: { name: 'evolution_merge_status' },
+        tool: { name: 'evolution_merge_status', parameters: emptyParameters(), output: { type: 'object' } },
         route: { method: 'GET', path: '/merge/status' },
         ui: { panel: 'merge', action: 'status', labelKey: 'merge.status.label' },
       },
@@ -59,7 +60,14 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
       titleKey: 'merge.start.title',
       surfaces: {
         command: { name: '/evolution merge start', fallback: true },
-        tool: { name: 'evolution_merge_start' },
+        tool: {
+          name: 'evolution_merge_start',
+          parameters: objectSchema({
+            kind: enumSchema(['scan', 'pair', 'resume']),
+            opId: stringSchema(),
+          }, ['kind', 'opId']),
+          output: { type: 'object' },
+        },
         route: { method: 'POST', path: '/merge/start' },
         ui: { panel: 'merge', action: 'start', labelKey: 'merge.start.label' },
       },
@@ -72,7 +80,11 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
       titleKey: 'merge.queue.title',
       surfaces: {
         command: { name: '/evolution merge queue', fallback: true },
-        tool: { name: 'evolution_merge_queue' },
+        tool: {
+          name: 'evolution_merge_queue',
+          parameters: objectSchema({ state: enumSchema(['pending', 'merge', 'keep', 'failed']) }),
+          output: { type: 'object' },
+        },
         route: { method: 'GET', path: '/merge/queue' },
         ui: { panel: 'merge', action: 'queue', labelKey: 'merge.queue.label' },
       },
@@ -85,7 +97,11 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
       titleKey: 'merge.report.title',
       surfaces: {
         command: { name: '/evolution merge report', fallback: true },
-        tool: { name: 'evolution_merge_report' },
+        tool: {
+          name: 'evolution_merge_report',
+          parameters: objectSchema({ id: stringSchema() }, ['id']),
+          output: { type: 'object' },
+        },
         route: { method: 'GET', path: '/merge/report' },
         ui: { panel: 'merge', action: 'report', labelKey: 'merge.report.label' },
       },

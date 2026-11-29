@@ -4,6 +4,7 @@ import type { SkillService } from '../domains/skills/index.ts'
 import { StoreFailure, type CommitId } from '../kernel/index.ts'
 import type { EvolutionContext } from './context.ts'
 import { defineOperation, type OperationDefinition } from './registry.ts'
+import { arraySchema, emptyParameters, integerSchema, objectSchema, stringSchema } from './schemas.ts'
 
 export interface SkillListOutput {
   readonly skills: Awaited<ReturnType<SkillService['list']>>
@@ -46,6 +47,8 @@ export interface SkillWriteOutput {
   readonly skill: Awaited<ReturnType<SkillService['create']>>
 }
 
+const skillFiles = arraySchema(objectSchema({ path: stringSchema(), text: stringSchema() }, ['path', 'text']))
+
 export function skillOperations(): readonly OperationDefinition<EvolutionContext, unknown, unknown>[] {
   return [
     defineOperation<EvolutionContext, Record<string, never>, SkillListOutput>({
@@ -53,7 +56,7 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
       titleKey: 'skills.list.title',
       surfaces: {
         command: { name: '/evolution skills list', fallback: true },
-        tool: { name: 'evolution_skills_list' },
+        tool: { name: 'evolution_skills_list', parameters: emptyParameters(), output: { type: 'object' } },
         route: { method: 'GET', path: '/skills' },
         ui: { panel: 'skills', action: 'list', labelKey: 'skills.list.label' },
       },
@@ -68,12 +71,7 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
         command: { name: '/evolution skills show', fallback: true },
         tool: {
           name: 'evolution_skills_get',
-          parameters: {
-            type: 'object',
-            properties: { name: { type: 'string' } },
-            required: ['name'],
-            additionalProperties: false,
-          },
+          parameters: objectSchema({ name: stringSchema() }, ['name']),
           output: { type: 'object' },
         },
         route: { method: 'GET', path: '/skills/get' },
@@ -102,7 +100,18 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
       titleKey: 'skills.create.title',
       surfaces: {
         command: { name: '/evolution skills create', fallback: true },
-        tool: { name: 'evolution_skills_create' },
+        tool: {
+          name: 'evolution_skills_create',
+          parameters: objectSchema({
+            name: stringSchema(),
+            description: stringSchema(),
+            whenToUse: stringSchema(),
+            files: skillFiles,
+            opId: stringSchema(),
+            expectedHead: stringSchema(),
+          }, ['name', 'description', 'files', 'opId']),
+          output: { type: 'object' },
+        },
         route: { method: 'POST', path: '/skills/create' },
         ui: { panel: 'skills', action: 'create', labelKey: 'skills.create.label' },
       },
@@ -122,7 +131,18 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
       titleKey: 'skills.update.title',
       surfaces: {
         command: { name: '/evolution skills update', fallback: true },
-        tool: { name: 'evolution_skills_update' },
+        tool: {
+          name: 'evolution_skills_update',
+          parameters: objectSchema({
+            name: stringSchema(),
+            description: stringSchema(),
+            whenToUse: stringSchema(),
+            files: skillFiles,
+            opId: stringSchema(),
+            expectedHead: stringSchema(),
+          }, ['name', 'description', 'files', 'opId']),
+          output: { type: 'object' },
+        },
         route: { method: 'POST', path: '/skills/update' },
         ui: { panel: 'skills', action: 'update', labelKey: 'skills.update.label' },
       },
@@ -141,7 +161,16 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
       titleKey: 'skills.undo.title',
       surfaces: {
         command: { name: '/evolution skills undo', fallback: true },
-        tool: { name: 'evolution_skills_undo' },
+        tool: {
+          name: 'evolution_skills_undo',
+          parameters: objectSchema({
+            name: stringSchema(),
+            toRevision: integerSchema(),
+            opId: stringSchema(),
+            expectedHead: stringSchema(),
+          }, ['name', 'opId']),
+          output: { type: 'object' },
+        },
         route: { method: 'POST', path: '/skills/undo' },
         ui: { panel: 'skills', action: 'undo', labelKey: 'skills.undo.label' },
       },
