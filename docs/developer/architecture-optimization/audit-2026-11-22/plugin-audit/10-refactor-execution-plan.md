@@ -496,6 +496,8 @@ before-materialize | mid-materialize | after-materialize
 - 平台 host 插件：`src/host/platform-plugin.ts` 通过公开 `commands/tools/connection/profileContext` 服务挂载；store 用插件自有 `NodeFsPort` 写 `<profileContext.home>/evolution`（平台 ctx.fs 默认 read-only sandbox，storageDomain 快照内存不满足跨进程），继续用 `withFileLock` 串行；connection route 映射到 `/api/dsh-evolution/*`；`cordis.patch.yml` 单行挂载；
 - host 复核 P0 修复：`ctx.effect` 改为返回异步 disposer；tool output 的 type array 改为 `oneOf`；store 改走插件自有 `NodeFsPort`，规避平台 ctx.fs read-only sandbox；storageDomain 因跨进程快照问题被否决；
 - 打包验证：`tsc -p` + `npm pack` 产出 89 文件 tarball，包含 `lib/types/index.js`、`lib/types/index.d.ts`、`cordis.patch.yml`；在 `dsh plugin --profile evo-lab add <tgz>` 下依赖解析成功；
+- 真机 host 启动（2026-11-30）：从 web profile 复制 evo-test profile，移除旧 family bundle，安装新包，启动 `dsh --profile evo-test --port 63999 --no-open`；进程启动并写出 `<home>/evolution/head.json` + commits/objects，证明 host plugin 实际 apply、store bootstrap、command/tool/route 注册链路未抛错；随后停止进程、删除测试 profile 与新 store 文件，未改旧 family 状态。
+- 未做：web UI 截图、命令/工具真实调用、client plugin、fresh registry 安装。
 - 真实 web profile 尚未安装（新 profile 缺 web-app bundle，平台版本不匹配，未强装）。
 
 因此当前 P1 不是“等待平台”，而是“待按 14 重写 FsPort/ObjectStore/materialize/迁移并复验”。P2：G1 迁移时间戳、参数指纹、嵌套 YAML 等。
