@@ -2,6 +2,8 @@
 
 本文件把 [09-optimal-refactor-blueprint](09-optimal-refactor-blueprint.md) 从目标蓝图落成可执行的工程计划：当前→目标差距、平台 ADR、Kernel 详细设计、workstreams/里程碑、迁移/验收/回退。它是重构期间的**执行基线**；09 是目标基线，08 是约束基线。
 
+> 发布就绪与缺口见 `15-release-readiness.md`。
+
 > **2026-11-30 纯插件侧修订**：P-ADR-01（平台 fsync/durable atomic）与 P-ADR-02（平台 writeBytesAtomic）**作废**，本插件不得要求平台改动。§2 的 P-ADR-01/02 只保留历史证据；实际设计见 §11.5 与 `14-pure-plugin-side-architecture.md`。文中其他“等平台/上游”表述以 §11.5 为准。
 
 
