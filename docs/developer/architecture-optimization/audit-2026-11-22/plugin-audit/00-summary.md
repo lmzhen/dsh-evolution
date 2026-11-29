@@ -1,6 +1,6 @@
 # 插件全量审计汇总（2026-11-29）
 
-本文件是 7 份独立审计报告的跨报告汇总。各报告由不同子智能体在独立上下文中只读完成，结论以各报告中的 `file:line` 与证据为准；本文件只做去重、排序和架构判断。
+本文件是 7 份独立审计报告的跨报告汇总。各报告由不同子智能体在独立上下文中只读完成；统一的第一性原理/系统科学/系统工程框架见 [08-system-integrity-framework](08-system-integrity-framework.md)。本文件只做去重、排序和架构判断，具体证据以各报告的 `file:line` 为准。
 
 ## 总览
 
@@ -8,15 +8,15 @@
 - 平台对照：`D:\dsh\harness-rc5`（0.2.2-rc.5）；
 - **P0 = 0**：未发现静默数据损坏、安全越界或核心写路径整体不可用；
 - **P1 = 19**：核心功能/恢复/契约缺口，需要修复后复验；
-- **P2 ≈ 45**：技术债、架构冗余、性能与可维护性风险；
-- **P3 ≈ 40**：死代码、局部优化、文档/注释漂移；
+- **P2 = 44**：技术债、架构冗余、性能与可维护性风险；
+- **P3 = 41**：死代码、局部优化、文档/注释漂移；
 - 计数以各报告明细为准（部分报告以 bullet 而非标题列项，汇总按报告自报数量）。
 
 | 报告 | P0 | P1 | P2 | P3 | 主要结论 |
 |---|---:|---:|---:|---:|---|
 | [01-core-store](01-core-store.md) | 0 | 3 | 8 | 10 | legacy run index 跨平面并写、settle 丢终态、begin 契约被吞错 |
 | [02-core-skill-platform](02-core-skill-platform.md) | 0 | 3 | 4 | 4 | UnitKernel WAL best-effort、undo 不可续行、manifest 不是读权威 |
-| [03-merge](03-merge.md) | 0 | 3 | 9 | 11 | resume 漏 stageHooks、生产 UnitTransaction 双源、selector 双实现 |
+| [03-merge](03-merge.md) | 0 | 3 | 8 | 11 | resume 漏 stageHooks、生产 UnitTransaction 双源、selector 双实现 |
 | [04-commands-ui](04-commands-ui.md) | 0 | 2 | 7 | 5 | 命令输出只本地化一半、fallback 双源漂移 |
 | [05-sidecars](05-sidecars.md) | 0 | 1 | 6 | 4 | 会话快照一次写失败 = 永久冻结且不可区分 |
 | [06-platform-seam](06-platform-seam.md) | 0 | 1 | 4 | 3 | IO 双默认 provider + 家族第二套原子写 |

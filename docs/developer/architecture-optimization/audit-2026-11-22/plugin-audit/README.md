@@ -34,6 +34,7 @@
 | [05-sidecars](05-sidecars.md) | activity/curator/review/approval/discovery/memory 等 | 完成 |
 | [06-platform-seam](06-platform-seam.md) | 全量平台接口使用与契约 | 完成 |
 | [07-architecture-debt](07-architecture-debt.md) | 跨包架构、重复实现、死代码、文档/门禁债 | 完成 |
+| [08-system-integrity-framework](08-system-integrity-framework.md) | 第一性原理/系统科学/系统工程整合：五域、十律、全量问题映射、修复路线、治理规则 | 完成 |
 
 ## 汇总
 
