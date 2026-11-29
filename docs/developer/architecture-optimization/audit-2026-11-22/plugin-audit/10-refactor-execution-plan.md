@@ -479,4 +479,15 @@ before-materialize | mid-materialize | after-materialize
 - **P2-6 description 解析器**：已支持 `>`/`|` block scalar 与行尾注释；剩余嵌套 YAML/多文档属 P2。
 - 另修 P3：close 后 `readBlob` 拒绝；legacy report JSON 解析失败进 failed，不再静默当无 report。
 
-仍开放 P1：K7 fsync/durability、K13 平台无 `writeBytes`（真实宿主不可用）。平台 seam 方案见 `13-platform-seam-adr.md`（P-ADR-02）；P2：G1 迁移时间戳、参数指纹、YAML 解析等。
+### 11.5 纯插件侧设计（2026-11-30，Supersedes P-ADR-02）
+
+用户约束：本插件不得修改平台源码、不得要求新增平台公开 API、不得 fork 平台原语；需要平台改动的需求按设计缺陷处理，改纯插件侧设计。
+
+- `13-platform-seam-adr.md` 标记 Superseded，不再请求 `writeBytesAtomic`/fsync；
+- 新设计：`14-pure-plugin-side-architecture.md`；
+- object 改为文本 JSON 信封，经 `writeTextAtomic` 存取；
+- `FsPort` 收敛为文本面，删除 `writeBytesAtomic`/`readBytes`；
+- skill 只支持 UTF-8 文本，含二进制 asset 的旧 skill 整条 `failed`；
+- durability 只承诺进程崩溃域，不承诺掉电；K7/K13 从平台阻塞项改为失败模型说明，待实现后关闭。
+
+因此当前 P1 不是“等待平台”，而是“待按 14 重写 FsPort/ObjectStore/materialize/迁移并复验”。P2：G1 迁移时间戳、参数指纹、嵌套 YAML 等。

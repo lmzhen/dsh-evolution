@@ -1,7 +1,8 @@
-# P-ADR-02：平台二进制原子写与 durable write 公开 seam
+# P-ADR-02：平台二进制原子写与 durable write 公开 seam（已作废）
 
-- 状态：**Proposed / blocked**
-- 范围：`@deepseek-ai/dsh-fs`、`dsh-fs-local`、`@deepseek-ai/dsh-atomic-write`
+- 状态：**Superseded by [14-pure-plugin-side-architecture.md](14-pure-plugin-side-architecture.md)**
+- 作废原因：本插件是纯插件侧方案，不得修改平台源码、不得要求新增平台公开 API、不得 fork 平台原语。下文只保留为历史证据，不再作为阻塞项或实施依据。
+- 历史范围：`@deepseek-ai/dsh-fs`、`dsh-fs-local`、`@deepseek-ai/dsh-atomic-write`
 - 关联：09 §3.6/§4.3、10 §4.6/§11.4、06-platform-seam、K7/K13
 
 ## 1. 问题

@@ -4,6 +4,8 @@
 
 它不复述 7 份审计报告，也不逐条打补丁。它先给出目标形态，再证明这个形态为什么能让绝大多数 P1/P2 **在结构上消失**，最后给出数据迁移、平台改动、实施顺序和验收。
 
+> **2026-11-30 修订（Supersedes 平台改动部分）**：本插件是**纯插件侧方案**，不得修改平台源码、不得要求新增平台公开 API、不得 fork 平台原语。本文中“要求平台增加 fsync/writeBytes/durable atomic”的条目（§4.3、§I2、§objects fsync 等）不再执行；纯插件侧替代设计见 `14-pure-plugin-side-architecture.md`：object 用文本信封经 `writeTextAtomic` 存取，skill 只支持 UTF-8 文本，durability 只承诺进程崩溃域，不承诺掉电。其余“单产品/单事务/单表面”目标继续有效。
+
 ## 0. 决策摘要
 
 目标形态：
@@ -53,7 +55,7 @@
 | 不变量 | 结构约束 |
 |---|---|
 | I1 单写者全序 | 一个 `HomeFence`，一个 kernel 提交入口；domain 不得自己开锁 |
-| I2 确认即可恢复 | 一个事务提交协议：对象→commit→head，fsync；domain 不得先写业务文件再“补提交” |
+| I2 确认即可恢复（进程崩溃域） | 一个事务提交协议：文本信封对象→commit→head，依赖平台 atomic rename；无 fsync，掉电不承诺；domain 不得先写业务文件再“补提交” |
 | I3 原子可见 | immutable commit + head 指针；读者只读 head |
 | I4 收敛恢复 | 一个 `converge()`：head 是唯一真相，派生文件/缓存可重建；没有 undo/recover 两套 |
 | I5 单一权威 | 一个 state provider、一个 IO 出口、一张 operation 表、一份 locale/fallback、一个 selector |
@@ -450,24 +452,19 @@ export async function apply(ctx, config) {
 | `evolution-all/cordis.patch.yml:39-42` 同挂 node/platform 两个 IO provider | 删除家族 IO provider；kernel 只依赖平台 fs |
 | `io-node.ts:41`、`io-platform.ts:206` 都声明 `default:true` | 只有一个默认文件后端 |
 | `io.ts:634-742` 自带 `.bak` 原子写/重试 | 删除；只用平台 durable atomic |
-| `@deepseek-ai/dsh-atomic-write` README：不 fsync | 平台增加 durable 选项；否则明确只保证进程崩溃安全 |
+| `@deepseek-ai/dsh-atomic-write` README：不 fsync | 纯插件侧：只承诺进程崩溃安全，不要求平台改动 |
 | `connection.ts` 的 `tryRegister` 包装平台错误 | 平台 route 注册 fail loud + typed envelope |
 | `host-locale.ts:16-20` 只读 settings 偏好 | 平台请求上下文提供 locale |
 | `values-fs.ts` 只转出 `withFileLock` | 平台 fs/atomic 提供完整文件接缝 |
 | `command-fallback.ts:27-44` 与 merge-ui 自写 fallback | operation 表生成唯一 fallback |
 
-### 7.1 持久原子写（必须）
+### 7.1 持久原子写（已被纯插件侧设计取代）
 
-当前 `@deepseek-ai/dsh-atomic-write` 的 `writeFileAtomic` **不 fsync**，只保证进程崩溃/替换原子性，不保证掉电持久性。目标增加：
+**本节不再执行。** 本插件不得要求平台新增 fsync/writeBytes/durable atomic；纯插件侧设计见 `14-pure-plugin-side-architecture.md`：
 
-```ts
-writeFileAtomic(path, data, { mode, durable?: boolean, signal? })
-writeBytesAtomic(path, bytes, { mode, durable?: boolean, signal? })
-```
-
-- `durable`：写临时文件 → fsync 文件 → rename → fsync 父目录（POSIX）；Windows 至少 `FlushFileBuffers` 文件，目录语义按平台能力记录。
-- kernel 的 object/commit/head 全部走 durable；ack 只在 head durable 后返回。
-- 若平台暂不提供，必须明确：当前只保证**进程崩溃安全**，掉电可能丢最后提交；这是边界，不是“已解决”。
+- object 用文本 JSON 信封经 `writeTextAtomic` 存取；
+- skill 只支持 UTF-8 文本；
+- 只承诺进程崩溃域；掉电不承诺，文档明示，不包装成“已解决”。
 
 ### 7.2 一个 fs，取消家族 IO provider
 
