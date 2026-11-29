@@ -1,0 +1,51 @@
+/** Host tool adapter: every operation tool surface becomes one platform tool. */
+
+import type { EvolutionRuntime } from '../runtime/runtime.ts'
+
+export interface ToolContentBlockLike {
+  readonly type: 'text'
+  readonly text: string
+}
+
+export interface ToolDefinitionLike {
+  readonly name: string
+  readonly description: string
+  readonly parameters: Record<string, unknown>
+  readonly output: {
+    readonly schema: Record<string, unknown>
+    render(args: unknown, value: unknown): ToolContentBlockLike[]
+  }
+  execute(args: unknown, exec: unknown): Promise<unknown>
+}
+
+export interface ToolRuntimeLike {
+  register(definition: ToolDefinitionLike): () => void
+}
+
+function render(value: unknown): ToolContentBlockLike[] {
+  return [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }]
+}
+
+/**
+ * Register all operation tools through the structural platform tools service.
+ * The generic parameters schema is a migration placeholder: operation-specific
+ * JSON schemas replace it before production registration.
+ */
+export function registerEvolutionTools(tools: ToolRuntimeLike, runtime: EvolutionRuntime): () => void {
+  const disposers: Array<() => void> = []
+  for (const tool of runtime.operations.project().tools) {
+    const operation = runtime.operations.get(tool.operation)
+    if (operation === undefined) continue
+    disposers.push(tools.register({
+      name: tool.name,
+      description: `Evolution operation ${tool.operation}`,
+      parameters: { type: 'object', properties: {}, additionalProperties: true },
+      output: {
+        schema: {},
+        render: (_args, value) => render(value),
+      },
+      execute: async (args) => await operation.run(runtime, args),
+    }))
+  }
+  return () => { for (const dispose of disposers) dispose() }
+}
