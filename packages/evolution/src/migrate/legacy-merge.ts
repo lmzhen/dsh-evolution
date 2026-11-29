@@ -124,12 +124,13 @@ export async function importLegacyMerge(
       const terminal = stateOf(run)
       const reportPath = `${root}/evolution/reports/merge-${run.id}.json`
       let report: unknown
+      let reportProblem: string | undefined
       try {
         report = await readJson(fs, reportPath)
       } catch {
         report = undefined
+        reportProblem = 'report is not valid JSON'
       }
-      let reportProblem: string | undefined
       if (typeof report === 'object' && report !== null && !Array.isArray(report)) {
         const reportRunId = (report as { runId?: unknown }).runId
         if (typeof reportRunId === 'string' && reportRunId !== run.id) {

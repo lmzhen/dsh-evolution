@@ -345,6 +345,7 @@ export class Kernel implements StoreKernel {
   }
 
   async readBlob(ref: { readonly sha256: string; readonly bytes: number }): Promise<Uint8Array> {
+    if (this.closed) throw new StoreUnavailableError('store is closed')
     if (!/^[0-9a-f]{64}$/.test(ref.sha256)) throw new StoreCorruptError('blob reference is not a sha256', { sha256: ref.sha256 })
     if (!Number.isSafeInteger(ref.bytes) || ref.bytes < 0) throw new StoreCorruptError('blob reference size is invalid', { sha256: ref.sha256 })
     const bytes = await this.storage.readObject(ref.sha256)

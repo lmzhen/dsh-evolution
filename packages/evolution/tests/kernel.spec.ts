@@ -269,6 +269,13 @@ describe('MemoryKernel', () => {
     expect((await kernel.snapshot()).query(notes, 'a')).toMatchObject({ text: 'one' })
   })
 
+  it('rejects blob reads after close', async () => {
+    const kernel = new MemoryKernel()
+    const ref = await kernel.transact(spec(), tx => tx.blob(new Uint8Array([1, 2, 3])))
+    await kernel.close()
+    await expect(kernel.readBlob(ref)).rejects.toThrow(/closed/)
+  })
+
   it('rejects writes to an undeclared domain and requires reads for writes', async () => {
     const kernel = new MemoryKernel()
     await expect(kernel.transact(spec({ reads: [], writes: ['meta'] }), tx => {
