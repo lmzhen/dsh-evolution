@@ -66,7 +66,16 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
       titleKey: 'skills.get.title',
       surfaces: {
         command: { name: '/evolution skills show', fallback: true },
-        tool: { name: 'evolution_skills_get' },
+        tool: {
+          name: 'evolution_skills_get',
+          parameters: {
+            type: 'object',
+            properties: { name: { type: 'string' } },
+            required: ['name'],
+            additionalProperties: false,
+          },
+          output: { type: 'object' },
+        },
         route: { method: 'GET', path: '/skills/get' },
         ui: { panel: 'skills', action: 'get', labelKey: 'skills.get.label' },
       },

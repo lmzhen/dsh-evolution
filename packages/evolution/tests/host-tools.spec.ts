@@ -19,6 +19,7 @@ describe('host tool adapter', () => {
     expect(tools.definitions.has('evolution_skills_list')).toBe(true)
     expect(tools.definitions.has('evolution_merge_status')).toBe(true)
     expect(tools.definitions.has('evolution_curation_list')).toBe(true)
+    expect(tools.definitions.get('evolution_skills_get')?.parameters).toMatchObject({ required: ['name'] })
     const result = await tools.definitions.get('evolution_skills_list')!.execute({}, undefined)
     expect(result).toEqual({ skills: [] })
     const rendered = tools.definitions.get('evolution_skills_list')!.output.render({}, result)

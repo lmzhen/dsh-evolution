@@ -11,6 +11,10 @@ export interface CommandSurface {
 }
 export interface ToolSurface {
   readonly name: string
+  /** JSON Schema for the model-facing arguments; absent means the adapter's generic placeholder. */
+  readonly parameters?: Record<string, unknown>
+  /** JSON Schema for the canonical output; absent means unconstrained. */
+  readonly output?: Record<string, unknown>
 }
 export interface RouteSurface {
   readonly method: 'GET' | 'POST'

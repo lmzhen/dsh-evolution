@@ -39,9 +39,9 @@ export function registerEvolutionTools(tools: ToolRuntimeLike, runtime: Evolutio
     disposers.push(tools.register({
       name: tool.name,
       description: `Evolution operation ${tool.operation}`,
-      parameters: { type: 'object', properties: {}, additionalProperties: true },
+      parameters: tool.parameters ?? { type: 'object', properties: {}, additionalProperties: true },
       output: {
-        schema: {},
+        schema: tool.output ?? {},
         render: (_args, value) => render(value),
       },
       execute: async (args) => await operation.run(runtime, args),
