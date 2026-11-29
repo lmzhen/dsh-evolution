@@ -35,15 +35,20 @@ export async function startEvolutionHost(
     : services.fs !== undefined
       ? await createFileEvolutionRuntime(services.fs, root, services.fence, options)
       : (() => { throw new Error('evolution host: either storage or fs is required') })()
-  const disposers = [
-    registerEvolutionCommand(services.commands, runtime.commands),
-    registerEvolutionTools(services.tools, runtime),
-    registerEvolutionRoutes(services.routes, runtime),
-  ]
+  const disposers: Array<() => void | Promise<void>> = []
+  try {
+    disposers.push(registerEvolutionCommand(services.commands, runtime.commands))
+    disposers.push(registerEvolutionTools(services.tools, runtime))
+    disposers.push(registerEvolutionRoutes(services.routes, runtime))
+  } catch (error) {
+    for (const dispose of disposers.reverse()) await dispose()
+    await runtime.dispose()
+    throw error
+  }
   return {
     runtime,
     async dispose() {
-      for (const dispose of disposers.reverse()) dispose()
+      for (const dispose of disposers.reverse()) await dispose()
       await runtime.dispose()
     },
   }

@@ -31,7 +31,7 @@ describe('host route adapter', () => {
       body: { name: 'beta', description: 'Beta', files: [{ path: 'SKILL.md', text: '# Beta\n' }], opId: 'create-beta' },
     })).toMatchObject({ skill: { name: 'beta' } })
     expect(await list({ method: 'GET', path: '/skills' })).toMatchObject({ skills: [{ name: 'alpha' }, { name: 'beta' }] })
-    dispose()
+    await dispose()
     expect(routes.registered.size).toBe(0)
     await runtime.dispose()
   })

@@ -14,7 +14,7 @@ export interface RouteRegistrationLike {
 }
 
 export interface RouteRuntimeLike {
-  register(route: RouteRegistrationLike): () => void
+  register(route: RouteRegistrationLike): () => void | Promise<void>
 }
 
 /**
@@ -22,8 +22,8 @@ export interface RouteRuntimeLike {
  * service. Handlers return the operation result; transport envelope/status
  * mapping belongs to the platform adapter, not this table.
  */
-export function registerEvolutionRoutes(routes: RouteRuntimeLike, runtime: EvolutionRuntime): () => void {
-  const disposers: Array<() => void> = []
+export function registerEvolutionRoutes(routes: RouteRuntimeLike, runtime: EvolutionRuntime): () => Promise<void> {
+  const disposers: Array<() => void | Promise<void>> = []
   for (const route of runtime.operations.project().routes) {
     disposers.push(routes.register({
       method: route.method,
@@ -36,5 +36,5 @@ export function registerEvolutionRoutes(routes: RouteRuntimeLike, runtime: Evolu
       }),
     }))
   }
-  return () => { for (const dispose of disposers) dispose() }
+  return async () => { for (const dispose of disposers) await dispose() }
 }

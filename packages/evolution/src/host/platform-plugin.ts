@@ -1,5 +1,6 @@
 /** Real host plugin: structural adapters over public platform services. */
 
+import { isAbsolute, normalize } from 'node:path'
 import { PlatformFence } from '../kernel/platform.ts'
 import { NodeFsPort } from '../kernel/node-fs.ts'
 import { startEvolutionHost, type EvolutionHost } from './start.ts'
@@ -50,12 +51,15 @@ interface ConnectionLike {
 }
 
 function resolveRoot(ctx: HostContextLike, config: HostPluginConfig): string {
-  if (config.root !== undefined) return config.root.replace(/[\\/]+$/, '')
+  if (config.root !== undefined) {
+    if (!isAbsolute(config.root)) throw new Error('evolution: config.root must be absolute')
+    return normalize(config.root).replace(/[\\/]+$/, '')
+  }
   const profile = ctx.get('profileContext') as ProfileContextLike | undefined
   if (profile === undefined || typeof profile.home !== 'string' || profile.home.length === 0) {
     throw new Error('evolution: config.root is required when profileContext.home is unavailable')
   }
-  return `${profile.home.replace(/[\\/]+$/, '')}/evolution`
+  return normalize(`${profile.home.replace(/[\\/]+$/, '')}/evolution`)
 }
 
 /** Mount one file-backed runtime and its command/tool/route surfaces. */
@@ -72,7 +76,7 @@ export async function mountEvolution(ctx: HostContextLike, config: HostPluginCon
   const lock = config.lock ?? await platformFileLock()
   const fence: FencePort = new PlatformFence(
     async (path, body, options) => await lock(path, body, options) as never,
-    config.lockPath ?? `${root}.lock`,
+    config.lockPath ?? `${root}.writer`,
   )
   const routes = {
     register(route: { readonly method: 'GET' | 'POST'; readonly path: string; handler(request: unknown): Promise<unknown> }) {
@@ -98,11 +102,15 @@ export async function mountEvolution(ctx: HostContextLike, config: HostPluginCon
             path: route.path,
             query,
             ...(body === undefined ? {} : { body }),
+          }).catch((error: unknown) => {
+            const message = error instanceof Error ? error.message : String(error)
+            return Response.json({ error: { code: 'evolution-operation-failed', message } }, { status: 400 })
           })
-          return Response.json(result)
+          if (result instanceof Response) return result
+          return Response.json(result === undefined ? null : result)
         },
       })
-      return () => { void dispose() }
+      return async () => { await dispose() }
     },
   }
   const host = await startEvolutionHost({
