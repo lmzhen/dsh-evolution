@@ -1,0 +1,76 @@
+/** Merge operations over MergeService: status/start/report. */
+
+import type { MergeRunKind } from '../domains/merge/index.ts'
+import type { EvolutionContext } from './context.ts'
+import { defineOperation, type OperationDefinition } from './registry.ts'
+
+export interface MergeStatusInput {
+  readonly id?: string
+}
+
+export interface MergeStatusOutput {
+  readonly latest: Awaited<ReturnType<EvolutionContext['merge']['latest']>>
+  readonly runs: Awaited<ReturnType<EvolutionContext['merge']['list']>>
+}
+
+export interface MergeStartInput {
+  readonly kind: MergeRunKind
+  readonly opId: string
+}
+
+export interface MergeStartOutput {
+  readonly run: Awaited<ReturnType<EvolutionContext['merge']['startRun']>>
+}
+
+export interface MergeReportInput {
+  readonly id: string
+}
+
+export interface MergeReportOutput {
+  readonly report: Awaited<ReturnType<EvolutionContext['merge']['report']>>
+  readonly body: unknown
+}
+
+export function mergeOperations(): readonly OperationDefinition<EvolutionContext, unknown, unknown>[] {
+  return [
+    defineOperation<EvolutionContext, MergeStatusInput, MergeStatusOutput>({
+      id: 'merge.status',
+      titleKey: 'merge.status.title',
+      surfaces: {
+        command: { name: '/evolution merge status', fallback: true },
+        tool: { name: 'evolution_merge_status' },
+        route: { method: 'GET', path: '/merge/status' },
+        ui: { panel: 'merge', action: 'status', labelKey: 'merge.status.label' },
+      },
+      async run(context) {
+        return { latest: await context.merge.latest(), runs: await context.merge.list() }
+      },
+    }),
+    defineOperation<EvolutionContext, MergeStartInput, MergeStartOutput>({
+      id: 'merge.start',
+      titleKey: 'merge.start.title',
+      surfaces: {
+        command: { name: '/evolution merge start', fallback: true },
+        tool: { name: 'evolution_merge_start' },
+        route: { method: 'POST', path: '/merge/start' },
+        ui: { panel: 'merge', action: 'start', labelKey: 'merge.start.label' },
+      },
+      async run(context, input) {
+        return { run: await context.merge.startRun({ kind: input.kind }, { opId: input.opId }) }
+      },
+    }),
+    defineOperation<EvolutionContext, MergeReportInput, MergeReportOutput>({
+      id: 'merge.report',
+      titleKey: 'merge.report.title',
+      surfaces: {
+        command: { name: '/evolution merge report', fallback: true },
+        tool: { name: 'evolution_merge_report' },
+        route: { method: 'GET', path: '/merge/report' },
+        ui: { panel: 'merge', action: 'report', labelKey: 'merge.report.label' },
+      },
+      async run(context, input) {
+        return { report: await context.merge.report(input.id), body: await context.merge.readReportBody(input.id) }
+      },
+    }),
+  ]
+}

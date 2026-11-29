@@ -54,6 +54,23 @@ describe('EvolutionRuntime', () => {
     await runtime.dispose()
   })
 
+  it('dispatches merge start/status/report through the same operation table', async () => {
+    const runtime = await createEvolutionRuntime(new MemoryKernel(), { now: () => 1_000, newId: () => 'run-1' })
+    const started = await runtime.dispatch('merge.start', { kind: 'scan', opId: 'start' }) as { run: { id: string; state: string } }
+    expect(started.run).toMatchObject({ id: 'run-1', state: 'running' })
+    const status = await runtime.dispatch('merge.status', {}) as { latest: { id: string } }
+    expect(status.latest.id).toBe('run-1')
+    await runtime.merge.finish('run-1', {
+      state: 'succeeded',
+      totals: { merged: 1, kept: 0, pending: 0, failed: 0 },
+      body: { pairs: [] },
+    }, { opId: 'finish' })
+    const report = await runtime.dispatch('merge.report', { id: 'run-1' }) as { report: { runId: string }; body: unknown }
+    expect(report.report.runId).toBe('run-1')
+    expect(report.body).toEqual({ pairs: [] })
+    await runtime.dispose()
+  })
+
   it('rejects unknown operations', async () => {
     const runtime = await createEvolutionRuntime(new MemoryKernel())
     await expect(runtime.dispatch('skills.missing', {})).rejects.toThrow(/unknown operation/)

@@ -2,7 +2,7 @@
 
 import type { SkillService } from '../domains/skills/index.ts'
 import type { CommitId } from '../kernel/index.ts'
-import type { SkillRuntimeContext } from './context.ts'
+import type { EvolutionContext } from './context.ts'
 import { defineOperation, type OperationDefinition } from './registry.ts'
 
 export interface SkillListOutput {
@@ -46,9 +46,9 @@ export interface SkillWriteOutput {
   readonly skill: Awaited<ReturnType<SkillService['create']>>
 }
 
-export function skillOperations(): readonly OperationDefinition<SkillRuntimeContext, unknown, unknown>[] {
+export function skillOperations(): readonly OperationDefinition<EvolutionContext, unknown, unknown>[] {
   return [
-    defineOperation<SkillRuntimeContext, Record<string, never>, SkillListOutput>({
+    defineOperation<EvolutionContext, Record<string, never>, SkillListOutput>({
       id: 'skills.list',
       titleKey: 'skills.list.title',
       surfaces: {
@@ -61,7 +61,7 @@ export function skillOperations(): readonly OperationDefinition<SkillRuntimeCont
         return { skills: await context.skills.list() }
       },
     }),
-    defineOperation<SkillRuntimeContext, SkillGetInput, SkillGetOutput>({
+    defineOperation<EvolutionContext, SkillGetInput, SkillGetOutput>({
       id: 'skills.get',
       titleKey: 'skills.get.title',
       surfaces: {
@@ -74,7 +74,7 @@ export function skillOperations(): readonly OperationDefinition<SkillRuntimeCont
         return { skill: await context.skills.get(input.name) }
       },
     }),
-    defineOperation<SkillRuntimeContext, SkillCreateInput, SkillWriteOutput>({
+    defineOperation<EvolutionContext, SkillCreateInput, SkillWriteOutput>({
       id: 'skills.create',
       titleKey: 'skills.create.title',
       surfaces: {
@@ -94,7 +94,7 @@ export function skillOperations(): readonly OperationDefinition<SkillRuntimeCont
         }
       },
     }),
-    defineOperation<SkillRuntimeContext, SkillUpdateInput, SkillWriteOutput>({
+    defineOperation<EvolutionContext, SkillUpdateInput, SkillWriteOutput>({
       id: 'skills.update',
       titleKey: 'skills.update.title',
       surfaces: {
@@ -113,7 +113,7 @@ export function skillOperations(): readonly OperationDefinition<SkillRuntimeCont
         }
       },
     }),
-    defineOperation<SkillRuntimeContext, SkillUndoInput, SkillWriteOutput>({
+    defineOperation<EvolutionContext, SkillUndoInput, SkillWriteOutput>({
       id: 'skills.undo',
       titleKey: 'skills.undo.title',
       surfaces: {
