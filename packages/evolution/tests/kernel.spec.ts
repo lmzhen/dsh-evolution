@@ -252,6 +252,20 @@ describe('FileKernel', () => {
     expect((await kernel.inspect()).objects).toBeLessThan(before.objects)
     expect((await kernel.snapshot()).query(notes, 'a')).toEqual({ text: 'two' })
   })
+
+  it('converges a healthy head and fails closed on a missing head commit', async () => {
+    const fs = new MemoryFs()
+    const kernel = new FileKernel(fs, '/home/evolution')
+    await kernel.transact(spec(), tx => {
+      tx.put(notes, 'a', { text: 'one' })
+    })
+    const report = await kernel.converge()
+    expect(report.domainObjects).toBe(1)
+    expect(report.head.commitId).toBe((await kernel.snapshot()).head)
+    const commits = await fs.list('/home/evolution/commits')
+    for (const commit of commits) await fs.remove(`/home/evolution/commits/${commit}`)
+    await expect(kernel.converge()).rejects.toBeInstanceOf(StoreCorruptError)
+  })
 })
 
 describe('tree materialization', () => {

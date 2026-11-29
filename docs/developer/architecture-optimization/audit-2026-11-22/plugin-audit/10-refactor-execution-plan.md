@@ -373,8 +373,8 @@ before-materialize | mid-materialize | after-materialize
 - `src/kernel/storage.ts`：MemoryStorage/FileStorage（head/commits/objects 布局）；
 - `src/kernel/tree.ts`：TreeManifest、路径安全校验、materialize（逐文件原子写、stale 清理、marker 最后写）、treeIsMaterialized、递归 listFiles；
 - `src/kernel/memory.ts`：backend-independent Kernel + MemoryKernel/FileKernel（object→commit→head、expectedHead、并发事务冲突、fault hooks、GC、codec blob 可达性）；
-- `tests/kernel.spec.ts`：16 个测试，覆盖首次提交/读、not-initialized、expectedHead 冲突、幂等重试、mutator 失败、before/after-head 崩溃、GC blob 保留、快照不可变、并发 await 不丢提交、域校验、文件持久化/重开、文件 GC、head commit 缺失 fail-closed、tree materialize/marker/stale 清理、路径穿越拒绝。
-- 以 overlay 的 vitest 运行：16/16 通过；用独立 `tsc --strict` 对 kernel 文件类型检查通过。
-- 这是**参考内核 + MemoryFs/FileStorage + tree projection**，尚未接平台 `ctx.fs`、HomeFence、完整 converge 和 package 构建注册；下一轮接平台 FsPort/HomeFence 与 runtime。
+- `tests/kernel.spec.ts`：17 个测试，覆盖首次提交/读、not-initialized、expectedHead 冲突、幂等重试、mutator 失败、before/after-head 崩溃、GC blob 保留、快照不可变、并发 await 不丢提交、域校验、文件持久化/重开、文件 GC、head commit 缺失 fail-closed、tree materialize/marker/stale 清理、路径穿越拒绝、converge 健康/损坏。
+- 以 overlay 的 vitest 运行：17/17 通过；用独立 `tsc --strict` 对 kernel 文件类型检查通过。
+- 这是**参考内核 + MemoryFs/FileStorage + tree projection + converge 校验**，尚未接平台 `ctx.fs`、HomeFence、完整 runtime 和 package 构建注册；下一轮接平台 FsPort/HomeFence 与 runtime。
 
 在这个切片通过前，不开始大规模 domain 迁移；避免“边写边改协议”。

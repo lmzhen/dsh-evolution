@@ -28,6 +28,7 @@ import type {
   Commit,
   CommitId,
   CommitPayload,
+  ConvergeReport,
   DomainCodec,
   DomainId,
   DomainRoot,
@@ -170,6 +171,19 @@ export class Kernel implements StoreKernel {
 
     this.idempotent.set(spec.idempotencyKey, result)
     return result
+  }
+
+  async converge(): Promise<ConvergeReport> {
+    if (this.closed) throw new StoreUnavailableError('store is closed')
+    const head = await this.requireHead()
+    const commit = await this.readCommit(head.commitId)
+    if (commit === undefined) throw new StoreCorruptError('head commit is missing', { commitId: head.commitId })
+    assertCommitSelfConsistent(commit)
+    if (commitSha(commit) !== head.commitSha256) {
+      throw new StoreCorruptError('head commit hash does not match', { commitId: head.commitId })
+    }
+    const roots = await this.loadRoots(commit)
+    return { head, commit, domainObjects: roots.size }
   }
 
   async collectGarbage(retain = 1): Promise<{ removedCommits: number; removedObjects: number }> {

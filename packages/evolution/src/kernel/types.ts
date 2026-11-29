@@ -72,6 +72,12 @@ export interface Snapshot {
   blob(ref: BlobRef): Promise<Uint8Array>
 }
 
+export interface ConvergeReport {
+  readonly head: Head
+  readonly commit: Commit
+  readonly domainObjects: number
+}
+
 export interface CommitPayload {
   readonly schemaVersion: 1
   readonly parent: CommitId | null
@@ -103,6 +109,7 @@ export interface StoreKernel {
   readonly home: string
   head(): Promise<ReadState<Head>>
   snapshot(): Promise<Snapshot>
+  converge(): Promise<ConvergeReport>
   transact<T>(spec: TxSpec, run: (tx: Tx) => Promise<T> | T): Promise<T>
   collectGarbage(retain?: number): Promise<{ readonly removedCommits: number; readonly removedObjects: number }>
   close(): Promise<void>
