@@ -2,7 +2,7 @@
 
 本文件把 7 份审计报告中的全部 P1/P2/P3 收束到一个统一框架：先用第一性原理定义系统不可违反的规律，再用系统科学解释这些问题为什么会成群出现，最后用系统工程把修复、验证和治理排成可执行、可验收的路线。
 
-它不是第 8 份问题清单，而是前面 7 份清单的**共同解释与决策框架**。目标形态与大规模重构方案见 [09-optimal-refactor-blueprint](09-optimal-refactor-blueprint.md)；具体证据、`file:line` 和未覆盖项仍以各报告为准。
+它不是第 8 份问题清单，而是前面 7 份清单的**共同解释与决策框架**。目标形态与大规模重构方案见 [09-optimal-refactor-blueprint](09-optimal-refactor-blueprint.md)，执行计划/Kernel 设计见 [10-refactor-execution-plan](10-refactor-execution-plan.md)；具体证据、`file:line` 和未覆盖项仍以各报告为准。
 
 ## 0. 结论摘要
 

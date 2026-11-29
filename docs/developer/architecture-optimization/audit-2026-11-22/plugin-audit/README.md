@@ -36,6 +36,7 @@
 | [07-architecture-debt](07-architecture-debt.md) | 跨包架构、重复实现、死代码、文档/门禁债 | 完成 |
 | [08-system-integrity-framework](08-system-integrity-framework.md) | 第一性原理/系统科学/系统工程整合：五域、十律、全量问题映射、修复路线、治理规则 | 完成 |
 | [09-optimal-refactor-blueprint](09-optimal-refactor-blueprint.md) | 长期最优重构蓝图：单产品/单事务/单表面、目标架构、平台改动、迁移与验收 | 完成 |
+| [10-refactor-execution-plan](10-refactor-execution-plan.md) | 执行计划与 Kernel 设计：差距矩阵、平台 ADR、workstreams、故障矩阵、里程碑 | 进行中 |
 
 ## 汇总
 

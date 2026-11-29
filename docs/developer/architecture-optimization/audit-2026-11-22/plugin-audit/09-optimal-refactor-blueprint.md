@@ -681,6 +681,8 @@ commit-post | head-pre | head-post | materialize-pre/mid/post
 
 ## 14. 实施顺序
 
+执行计划、当前差距矩阵、平台 ADR、Kernel 细节、workstreams 和里程碑见 [10-refactor-execution-plan](10-refactor-execution-plan.md)。本节只保留高层顺序；两者冲突时以 09 目标态为准，并由 10 记录执行偏差。
+
 1. **平台 ADR**：durable atomic、fs bytes/atomic、request context、duplicate route/typed envelope、structured command result。先落平台，family 不 fork。
 2. **Kernel 新包**：home/tx/tree/recovery/gc/log/errors + fault harness；用旧测试/新 property tests。
 3. **数据导入器**：旧 store-v2/legacy/sidecar → 新 store；校验/回退。

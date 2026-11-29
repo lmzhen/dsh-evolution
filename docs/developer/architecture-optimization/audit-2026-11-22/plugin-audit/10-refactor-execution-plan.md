@@ -1,0 +1,362 @@
+# 10 重构执行计划与 Kernel 设计
+
+本文件把 [09-optimal-refactor-blueprint](09-optimal-refactor-blueprint.md) 从目标蓝图落成可执行的工程计划：当前→目标差距、平台 ADR、Kernel 详细设计、workstreams/里程碑、迁移/验收/回退。它是重构期间的**执行基线**；09 是目标基线，08 是约束基线。
+
+任何偏离本文件/09 的决定，先更新本文件并写 ADR，再改代码。
+
+## 0. 当前事实（只作为差距基线）
+
+- 仓库 20 个 family 包，约 521 个 `src` 文件 / 8.1 万行；548 个 spec；103 个 gate、~69 个 verify 脚本；约 1,480 个导出。
+- 持久状态：`domain` / `store` / `store-v2` 三套 provider + 两代迁移；sidecar 文件分散在 state/runs/reports/feedback/usage/discovery/memory/projection。
+- IO：`io-node` 与 `io-platform` 同时挂载且都声明 default；family `io.ts` 自带 `.bak` 原子写。
+- 跨进程锁：HomeFence 是唯一写临界区，但进程内还有 `TargetLockSet`/`LeaseStore`/`HomeAuthority`/skill 私有串行等多套原语。
+- tree：UnitKernel 有 prepared snapshot/journal、undo/recover 两套；manifest 不是读权威。
+- merge：runtime 多处手工组装 ports；生产 `UnitTransaction` 与 recovery 双源；selector 有两份实现。
+- surface：命令/工具/route/UI/fallback 各有手写来源；locale 命令面只覆盖一半。
+- release：20 个 tarball 的矩阵；bundle 有 all/host/preset 多形态。
+
+这些事实的代码证据在 01–07 报告；本文件不重复。
+
+## 1. 当前→目标差距矩阵
+
+| 维度 | 当前 | 目标 | 删除/替换动作 |
+|---|---|---|---|
+| 包 | 20 | 1 产品包 + 1 engine + 私有 testkit（+ 可选 bundle 描述） | 包合并/删除，内部 6 模块 |
+| 持久介质 | 3 provider + sidecars | 1 store provider + 1 append log | 删 legacy runtime provider、全部 sidecar |
+| tree | unit journal/snapshot + undo/recover | manifest+blob 同事务；materialized 投影；converge | 删 unit-kernel WAL/undo |
+| 写路径 | 各 domain 自写文件/RMW | 单事务 API；object→commit→head | 删 per-domain 文件写 |
+| 并发 | fence + target/lease/serial 多套 | 1 fence + 1 in-process serial kit；长操作用 CAS | 删 target lock/lease 族 |
+| IO | 2 provider + family atomic | 平台 fs/durable atomic 唯一出口 | 删 io-registry/io-node/io-platform |
+| 组合 | 多 Cordis row + readiness | 1 runtime root/1 host row | 删 readiness、行序依赖 |
+| surface | 命令/工具/route/UI/fallback 五套手写 | 1 operation 表生成 | 删手写表/重复 locale |
+| 客户端 | 多个 client 包 | 1 client plugin/1 operation client | 合并、删重复状态 |
+| 测试/门禁 | 103 gate/69 verify | invariant 清单 + fault/parity/real-host | 删重复扫描，保留证据链 |
+| 发布 | 20 tarball | 2+ 包 | 简化 cohort/release evidence |
+
+## 2. 平台 ADR（必须先落上游，不在插件内 fork）
+
+平台改动以公开 seam 为限；以下都是**上游 ADR/PR**，不是 family 内部补丁。
+
+### P-ADR-01 Durable atomic write
+
+**问题**：`@deepseek-ai/dsh-atomic-write` 的 `writeFileAtomic` 不 fsync；只保证替换原子性，不保证掉电持久性。当前 family 又自带 `.bak`/重试，形成第二套写原语。
+
+**目标 API**：
+
+```ts
+writeFileAtomic(path, data, { mode, durable?: boolean, signal? })
+writeBytesAtomic(path, bytes, { mode, durable?: boolean, signal? })
+```
+
+- `durable`：写临时文件 → fsync 文件 → rename → fsync 父目录（POSIX）；Windows 至少 `FlushFileBuffers` 文件，目录语义按平台能力记录并有测试。
+- family kernel 的 object/commit/head 全部用 durable；ack 只在 head durable 后返回。
+- 若上游暂不做：family 只能声明“进程崩溃安全”，不能声明掉电持久；此边界写入 09/80，不伪装成已解决。
+
+**验收**：fsync 调用注入测试；kill -9 前后 head/commit 可读；Windows 替换重试仍通过；family 删除 `.bak` 后无功能回归。
+
+### P-ADR-02 单一 fs/二进制/原子端口
+
+**问题**：family 有两个 IO provider，平台 `ctx.fs` 只暴露文本接口；对象/报告 blob 需要二进制。
+
+**目标**：平台 `ctx.fs` 提供唯一文件接缝：
+
+```ts
+resolve(path): Promise<FsTarget>
+stat(target): Promise<FsInfo | undefined>
+readText(target): Promise<string>
+readBytes(target, max?): Promise<Uint8Array>
+listDir(target): Promise<FsDirEntry[]>
+writeTextAtomic(target, content, opts): Promise<FsWriteOutcome>
+writeBytesAtomic(target, bytes, opts): Promise<FsWriteOutcome>
+deleteFile(target, expected?): Promise<void>
+```
+
+family kernel 只依赖 `FsPort` 适配层；删除 `evolution-io-registry`/`io-node`/`io-platform` 与 `EvolutionIoLike` 的两套实现。
+
+**验收**：family 代码零 `node:fs`（kernel/platform 适配除外）；删除一个 provider 后启动/读写/迁移全绿；Windows rename 重试由平台统一。
+
+### P-ADR-03 请求上下文（locale/requestId/actor）
+
+**问题**：host command/route 没有统一请求上下文；命令输出只读 settings，和浏览器 locale 分叉。
+
+**目标**：
+
+```ts
+interface RequestContext {
+  locale: string       // 来自 UI/bootstrap/请求头，带来源
+  requestId: string
+  actor?: Actor
+}
+```
+
+- connection route 与 command/tool handler 都能拿到 `ctx.request`；
+- family surface 用它渲染本地化结果；只有无上下文时才读 settings，并在 diagnostics 标明 fallback。
+
+**验收**：en/ja 浏览器（无 settings 偏好）下命令/工具/UI 同语言；requestId 贯穿诊断/错误；无 locale 时 fail-safe 到设置。
+
+### P-ADR-04 Connection route 契约
+
+**目标**：
+
+- 重复 path/method 注册启动即 fail loud；
+- 统一 typed envelope（code/message/context），family 不自己 `tryRegister`/二次包装；
+- route 注册是 effect，dispose 可撤销。
+
+**验收**：重复 route 启动红；错误码/上下文可被客户端结构化消费；family 删除 `tryRegister` 后测试全绿。
+
+### P-ADR-05 结构化 command/tool 结果
+
+**目标**：command/tool 允许返回 `{ messageId, values, data }`；平台/客户端按 locale 渲染。若平台暂不支持，family 在 surface 内部用 RequestContext 渲染，但契约目标是结构化。
+
+**验收**：命令回执与 UI 文案来自同一 catalog；无 CJK 硬编码扫描通过；工具结果可被模型/UI 分别消费。
+
+## 3. Workstreams 与依赖
+
+```
+W0 平台 ADR/上游（P-ADR-01..05）
+  │
+W1 Kernel 新包（store/tx/tree/recovery/gc/log/errors）
+  │        │
+  │        └── W2 数据导入器（旧 home→新 store）
+  │
+W3 Domains（skills → merge → curation → discovery/activity/memory/usage）
+  │
+W4 Surface（operation 表/commands/tools/routes/UI/locale/fallback）
+  │
+W5 Runtime（1 host row/1 client row/HMR/diagnostics）
+  │
+W6 Cutover（一次 major；旧包删除；发布 2+ 包）
+  │
+W7 验收（故障注入/双进程/迁移回退/HMR/真机/独立复核）
+```
+
+依赖规则：W1 不依赖 W0 全部完成即可用测试 fs double 开发，但生产验收必须等 P-ADR-01/02；W3 依赖 W1 的 domain/transaction API；W4 依赖 W3 的用例接口；W5 依赖 W4；W6 不能在 W7 前。
+
+## 4. Kernel 详细设计
+
+### 4.1 模块文件
+
+`packages/evolution/src/kernel/`：
+
+```
+home.ts        # 路径/初始化/home 锁/版本
+store.ts       # head/commit/objects 读写与校验
+tx.ts          # Tx/TxSpec/Domain/事务提交
+fence.ts       # 一个 HomeFence（平台 withFileLock）
+tree.ts        # TreeManifest/blob/materialize/reconcile
+recovery.ts    # converge()
+gc.ts          # mark-sweep/retention
+log.ts         # 不可变 segment append log
+errors.ts      # Failure/ReadState/ErrorCode
+platform.ts    # FsPort/Clock/Ids/Actor 适配
+```
+
+### 4.2 核心类型
+
+```ts
+type CommitId = Brand<string,'CommitId'>
+type BlobRef = { sha256: string; bytes: number }
+type DomainId = 'skills'|'merge'|'curation'|'discovery'|'activity'|'memory'|'usage'|'meta'
+
+interface DomainCodec<T> {
+  readonly id: DomainId
+  encode(value: T): unknown
+  decode(raw: unknown): T
+  /** 可选：读取时迁移旧 schema；迁移必须纯函数。 */
+  migrate?(raw: unknown, fromVersion: number): T
+}
+
+interface Tx {
+  get<T>(codec: DomainCodec<T>, key: string): T | undefined
+  put<T>(codec: DomainCodec<T>, key: string, value: T): void
+  delete(codec: DomainCodec, key: string): void
+  blob(bytes: Uint8Array): BlobRef
+  commit(): Promise<CommitId>
+}
+
+interface TxSpec {
+  reads: readonly DomainId[]
+  writes: readonly DomainId[]
+  expectedHead?: CommitId
+  idempotencyKey: string
+  actor: Actor
+}
+
+interface Snapshot {
+  readonly head: CommitId
+  query<T>(codec: DomainCodec<T>, key: string): T | undefined
+  keys(codec: DomainCodec): readonly string[]
+  blob(ref: BlobRef): Uint8Array
+}
+```
+
+### 4.3 提交协议
+
+```
+transact(spec, run):
+  1. snapshot = readHead(); if expectedHead && snapshot.head != expectedHead -> conflict
+  2. tx = in-memory view over snapshot
+  3. result = run(tx)
+  4. collect writes; encode; blobs content-addressed
+  5. write blobs to tmp; fsync; rename into objects/ (idempotent)
+  6. fence.run:
+       re-read head; if expectedHead && changed -> conflict
+       commit = { parent, domains, tree, opId, idempotencyKey, actor, createdAt }
+       write commit tmp; fsync; rename into commits/
+       write head tmp; fsync; rename head.json
+  7. return commitId; any failure before head -> no visibility
+```
+
+- `idempotencyKey` 索引：commit 内保存；重复 transact 先查 `meta/idempotency/<hash>` 或扫描最近 commit；返回已有结果。索引本身可在 commit 内。
+- `expectedHead` 是乐观并发；没有长锁。
+- object 写在 fence 外，允许失败/孤儿；只有 commit/head 在 fence 内。
+- head 读：open+read+close；瞬时缺失重试；区分 not-initialized/unavailable/corrupt。
+
+### 4.4 Tree / materialize
+
+- `TreeManifest = { version, files: { path, blob, mode, sha256 }[], hash }`。
+- skill 写事务提交 manifest + metadata + history + queue/report；manifest/hash 是权威。
+- `materialize(commitId)`：读 manifest，逐文件写 platform durable atomic；写 `materialized/<commit>.json` 标记；失败可重试。
+- `converge()`：若 materialized marker != head，重建；删除旧文件按 manifest；失败进入 `degraded` 诊断。
+- 内部 reader 读 manifest；platform skill loader/外部工具读 materialized；runtime 在 materialize 完成前不暴露 skills。
+- undo：从历史 manifest 生成新事务；不维护 unit journal。
+
+### 4.5 恢复/GC/日志
+
+- `converge()`：校验 head/commit/objects；重建 projection/materialized；扫描非终态 runs 按规则标 interrupted/可 resume；GC 孤儿对象。
+- GC：head 可达 mark-sweep；commit 保留策略；reports/run retention 统一表；后台/维护运行，不在写路径内联。
+- 日志：`log/segments/<seq>.jsonl` 不可变；EventLog 批量写 segment；读取按 seq/offset；保留按段删除；损坏可跳过并报诊断。
+- 事件不是 MVCC 权威；必须持久的状态进 store。
+
+### 4.6 故障注入矩阵
+
+每个写事务至少覆盖：
+
+```
+before-tx | after-open | before-object-write | after-object-write
+before-commit | after-commit | before-head | after-head
+before-materialize | mid-materialize | after-materialize
+```
+
+断言：
+
+- 重启后 head 可读；
+- 状态为 before 或 after，无半发布；
+- materialize 可从 head 重建；
+- 重试幂等；
+- 无手工修复。
+
+### 4.7 Kernel 验收
+
+- in-memory 与 file 两套实现共享 contract tests；
+- property tests：随机事务序列 + 并发读者；
+- 双进程：一 writer + N readers，读不阻塞、无 torn；
+- kill -9 每个故障点；
+- Windows rename/read 窗口；
+- GC 不破坏已发布 head；
+- 无关对象/坏对象 fail closed。
+
+## 5. Domain 设计要点
+
+| Domain | 状态 | 事务脚本 | 恢复 |
+|---|---|---|---|
+| skills | tree manifest、metadata、history、health | create/update/merge/delete/undo | materialize reconcile |
+| merge | run 状态机、queue、report metadata | start/scan/pair/resume/approve/cancel | 非终态 run 标 interrupted/resume |
+| curation | pending/approval/review 状态 | enqueue/approve/reject/expire/apply | 按状态 CAS 重试 |
+| discovery | session/view snapshot | snapshot/update/evict | typed absent/ready/stale |
+| activity | event log + learning projection | append batch/project | 日志 best-effort；投影重建 |
+| memory | memory docs/tools | write/patch/delete/read | 从 store 读 |
+| usage | counters/quality | inc/set/query | 重建/保留 |
+
+长操作模式：读快照 → 提交 run started → 外部调用 → 带 expectedHead/revision 提交结果；冲突重读/重算，不持 fence。所有 model/engine 调用在事务外。
+
+## 6. Surface / Operation 设计
+
+- 一个 `defineOperation` 表；operation id 是唯一键。
+- 生成：command 表/help、tool schema、route、client RPC、UI action、fallback、locale key、parity test。
+- 首批 operation 家族：
+  - diagnostics/doctor/help
+  - merge view/scan/pair/resume/approve/cancel/report
+  - curation pending/approve/reject/release
+  - skills list/get/history/undo/health
+  - settings params/retrieval key status
+  - activity/usage views
+- result：`{ messageId, values, data }`；surface 按 RequestContext.locale 渲染。
+- fallback：生成表；删除手写第二份。
+- 静态门禁：domain/surface 无 CJK 字面量（catalog/generated 除外）；operation parity。
+
+## 7. Runtime / Client
+
+- 一个 host plugin `apply`：`createRuntime` → `ctx.effect(dispose)` → `start()`。
+- 一个 `Evolution` facade（可选外部消费）；内部模块显式依赖，不用 service locator。
+- 可选 modules：memory/review/discovery 由 config 开关；关闭时 operation 不注册，diagnostics 显示 disabled。
+- 无 `evolutionActivationReady`：没有并行 row。
+- HMR：dispose 停止新操作、取消/标记 in-flight run、关闭 kernel、撤销 effects；已提交状态保留。
+- 一个 client plugin：一个 operation client、一个查询缓存/状态机；panel 分文件；locale 来自平台。
+- diagnostics：一个 typed snapshot，doctor/UI/命令同源。
+
+## 8. 数据/仓库/发布迁移
+
+### 8.1 旧 home 导入
+
+1. 停 host；备份 `evolution/` 与 sidecar 到 `evolution.bak.<version>`；
+2. 读旧 store-v2（或 legacy domain/sidecar）→ domain records；
+3. 写入新 store（可分批事务）；校验记录数/名称/hash/report/queue；
+4. 写 migration marker + checksum；
+5. 新 runtime 启动；失败恢复备份/旧版本；
+6. 一个 major 后删除导入器/旧格式文档。
+
+### 8.2 仓库/发布
+
+- 新包 `@lmzhen/dsh-evolution`（host+client）+ `@lmzhen/dsh-evolution-engine`；可选 5 行 bundle patch；私有 testkit。
+- 旧 20 包标记 deprecated/停止发布；旧包名保留一个过渡版本的转发/提示（如平台需要），一个 major 后删除。
+- 发布 CI 从 20 tarball 改为 2+；cohort/release evidence 同步。
+- 一个安装入口；一个 scope；一个版本线。
+
+### 8.3 回退
+
+- 数据：备份 + 旧安装包；回退=停新 host、恢复备份、装旧版本。
+- 迁移单向；release notes 明确回退窗口。
+- 不提供运行时双写/旧格式兼容。
+
+## 9. 验证与里程碑
+
+### 里程碑
+
+| 里程碑 | 产出 | 退出标准 |
+|---|---|---|
+| M0 设计与 ADR | 本文、平台 ADR、09 修订 | 独立评审通过；平台改动确认路径 |
+| M1 Kernel | 新包 kernel + contract/property/fault tests | 故障矩阵全绿；双进程读；GC |
+| M2 导入器 | 旧 home→新 store + fixtures | 0.61.3 旧 home 校验通过；回退演练 |
+| M3 Domains | skills/merge/curation/discovery/activity/memory/usage | 事务脚本/状态机/失败路径测试 |
+| M4 Surface/Runtime | operation 表生成 + 1 host/1 client | parity/无 CJK/诊断/HMR |
+| M5 Cutover | 旧包删除、发布候选 | fresh/old home/真机全过 |
+| M6 Release | 唯一最终版本 | 独立复核 P0/P1=0；用户确认 |
+
+### 每阶段门
+
+- 设计门：读文档/代码/调用方/测试，写影响面/回退/失败负例，评审后才写代码。
+- 实现门：代码/测试/生成器/schema/UI/locale/文档同批；diff + 回退审查。
+- 验收门：claim→evidence 同层；未截图/未真机不宣称。
+
+## 10. 风险与缓解
+
+| 风险 | 缓解 |
+|---|---|
+| 平台 durable/request context 延期 | 先落上游 ADR；family 用测试 double 开发；明确边界，不 fork |
+| 大重写长期不可用 | 按 W1→W3→W4→W5 垂直切片；每阶段有可运行 fixture/验收 |
+| 旧数据迁移丢失 | 备份、校验和、dry run、回退演练；一次 major |
+| 单 writer 吞吐 | 短事务/批量/append log/读无锁；benchmark 门 |
+| 单插件 HMR blast radius | dispose 取消/标记 run；store 恢复；detached run resume |
+| client bundle 变大 | panel 懒加载/代码分割；measure |
+| 旧包/scope 混乱 | 一个 scope、deprecated 期、一个 major 后删 |
+
+## 11. 下一步（本轮之后的第一个实现切片）
+
+1. 在 overlay 建 `packages/evolution` 新包骨架（host/client/engine 分包/测试入口），不改旧包。
+2. 用 in-memory FsPort 实现 kernel store/tx 的 contract tests（不依赖平台 fs）。
+3. 实现 file FsPort + 平台 fs 适配；打通“head+commit+object+单 domain”最小垂直切片。
+4. 用 fault harness 覆盖 before-head/after-head 两个点。
+5. 同步 09/10/85/11 文档；把平台 ADR 交给上游确认。
+
+在这个切片通过前，不开始大规模 domain 迁移；避免“边写边改协议”。

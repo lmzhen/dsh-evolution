@@ -2,6 +2,8 @@
 
 状态：设计基线（DCR-85）。本文取代 80-p2-ledger §D1-LOCK-READ 的“只读独占锁”过渡决策，作为下一阶段 HomeFS/StateStore/Projection 的落地设计。本文不改已发布的 0.61.0；实施从后续版本开始，按阶段迁移，具体版本号在发布时由用户确认。
 
+> 2026-11-29 09 蓝图修订：head/commit/objects、HomeFence、无锁读、content-addressed store 不变；但目标态进一步收敛为“一个 store provider、一个事务 API、tree manifest 与 tree 同事务、materialized 文件为投影、无 WAL/undo 双状态机、legacy 只做一次性导入”。08 的 I1–I10 与 09 的结构决策优先于本文中仍保留的过渡描述（尤其是 UnitKernel journal/recover/undo 与 3 provider 迁移段）。
+
 ## 1. 结论
 
 不要再给 `state.lock` 加共享读锁，也不要在每个 plugin 里继续手写“读文件 + 自己加锁 + 自己拼快照”。
