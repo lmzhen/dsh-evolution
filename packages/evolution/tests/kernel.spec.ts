@@ -1,0 +1,204 @@
+import { describe, expect, it } from 'vitest'
+import {
+  MemoryKernel,
+  StoreConflictError,
+  StoreNotInitializedError,
+  type BlobRef,
+  type DomainCodec,
+  type FaultPoint,
+  type TxSpec,
+} from '../src/kernel/index.ts'
+
+interface Note {
+  readonly text: string
+  readonly blob?: BlobRef
+}
+
+const notes: DomainCodec<Note> = {
+  id: 'meta',
+  version: 1,
+  encode: value => value,
+  decode: raw => raw as Note,
+  referencedBlobs: value => (value.blob === undefined ? [] : [value.blob]),
+}
+
+const keys: DomainCodec<string[]> = {
+  id: 'usage',
+  version: 1,
+  encode: value => value,
+  decode: raw => raw as string[],
+}
+
+function spec(overrides: Partial<TxSpec> = {}): TxSpec {
+  return {
+    reads: ['meta'],
+    writes: ['meta'],
+    idempotencyKey: 'op-1',
+    opId: 'op-1',
+    ...overrides,
+  }
+}
+
+function kernelWithFault(point: FaultPoint): { kernel: MemoryKernel; fault: { current: FaultPoint | undefined } } {
+  const fault: { current: FaultPoint | undefined } = { current: undefined }
+  const kernel = new MemoryKernel({
+    hooks: {
+      onFault: at => {
+        if (at === fault.current) throw new Error(`injected crash at ${at}`)
+      },
+    },
+  })
+  return { kernel, fault }
+}
+
+describe('MemoryKernel', () => {
+  it('commits and reads a domain', async () => {
+    const kernel = new MemoryKernel()
+    await kernel.transact(spec(), tx => {
+      tx.put(notes, 'a', { text: 'hello' })
+    })
+    const snapshot = kernel.snapshot()
+    expect(snapshot.query(notes, 'a')).toEqual({ text: 'hello' })
+    expect(snapshot.keys(notes)).toEqual(['a'])
+    expect(kernel.head().kind).toBe('ok')
+  })
+
+  it('reports not-initialized before the first commit', () => {
+    const kernel = new MemoryKernel()
+    expect(kernel.head()).toEqual({ kind: 'not-initialized' })
+    expect(() => kernel.snapshot()).toThrow(StoreNotInitializedError)
+  })
+
+  it('rejects an expected-head mismatch without changing data', async () => {
+    const kernel = new MemoryKernel()
+    await kernel.transact(spec({ idempotencyKey: 'a', opId: 'a' }), tx => {
+      tx.put(notes, 'a', { text: 'one' })
+    })
+    const head = kernel.snapshot().head
+    await expect(kernel.transact(spec({ expectedHead: '0'.repeat(64) as never, idempotencyKey: 'b', opId: 'b' }), tx => {
+      tx.put(notes, 'a', { text: 'two' })
+    })).rejects.toBeInstanceOf(StoreConflictError)
+    expect(kernel.snapshot().query(notes, 'a')).toEqual({ text: 'one' })
+    expect(kernel.snapshot().head).toBe(head)
+  })
+
+  it('returns the same result for an idempotent retry', async () => {
+    const kernel = new MemoryKernel()
+    const first = await kernel.transact(spec(), tx => {
+      tx.put(notes, 'a', { text: 'one' })
+      return 'ok'
+    })
+    const second = await kernel.transact(spec(), tx => {
+      tx.put(notes, 'a', { text: 'two' })
+      return 'different'
+    })
+    expect(first).toBe('ok')
+    expect(second).toBe('ok')
+    expect(kernel.snapshot().query(notes, 'a')).toEqual({ text: 'one' })
+  })
+
+  it('does not publish a transaction whose mutator throws', async () => {
+    const kernel = new MemoryKernel()
+    await kernel.transact(spec({ idempotencyKey: 'a', opId: 'a' }), tx => {
+      tx.put(notes, 'a', { text: 'one' })
+    })
+    const head = kernel.snapshot().head
+    await expect(kernel.transact(spec({ idempotencyKey: 'b', opId: 'b' }), tx => {
+      tx.put(notes, 'a', { text: 'two' })
+      throw new Error('rejected')
+    })).rejects.toThrow('rejected')
+    expect(kernel.snapshot().head).toBe(head)
+    expect(kernel.snapshot().query(notes, 'a')).toEqual({ text: 'one' })
+  })
+
+  it('leaves the old head visible when crash is injected before head publication', async () => {
+    const { kernel, fault } = kernelWithFault('before-head')
+    await kernel.transact(spec({ idempotencyKey: 'a', opId: 'a' }), tx => {
+      tx.put(notes, 'a', { text: 'one' })
+    })
+    const oldHead = kernel.snapshot().head
+    fault.current = 'before-head'
+    await expect(kernel.transact(spec({ idempotencyKey: 'b', opId: 'b' }), tx => {
+      tx.put(notes, 'a', { text: 'two' })
+    })).rejects.toThrow('injected crash')
+    expect(kernel.snapshot().head).toBe(oldHead)
+    expect(kernel.snapshot().query(notes, 'a')).toEqual({ text: 'one' })
+    // The abandoned commit/objects are garbage, not visible state.
+    expect(kernel.inspect().commits).toBeGreaterThan(1)
+  })
+
+  it('makes the new state visible when crash is injected after head publication', async () => {
+    const { kernel, fault } = kernelWithFault('after-head')
+    await kernel.transact(spec({ idempotencyKey: 'a', opId: 'a' }), tx => {
+      tx.put(notes, 'a', { text: 'one' })
+    })
+    fault.current = 'after-head'
+    await expect(kernel.transact(spec({ idempotencyKey: 'b', opId: 'b' }), tx => {
+      tx.put(notes, 'a', { text: 'two' })
+    })).rejects.toThrow('injected crash')
+    expect(kernel.snapshot().query(notes, 'a')).toEqual({ text: 'two' })
+  })
+
+  it('keeps referenced blobs and removes unreachable generations on GC', async () => {
+    const kernel = new MemoryKernel()
+    const firstBlob = new TextEncoder().encode('first')
+    await kernel.transact(spec({ idempotencyKey: 'a', opId: 'a' }), tx => {
+      tx.put(notes, 'a', { text: 'one', blob: tx.blob(firstBlob) })
+    })
+    const secondBlob = new TextEncoder().encode('second')
+    await kernel.transact(spec({ idempotencyKey: 'b', opId: 'b' }), tx => {
+      tx.put(notes, 'a', { text: 'two', blob: tx.blob(secondBlob) })
+    })
+    const second = kernel.snapshot().query(notes, 'a')
+    expect(second?.blob).toBeDefined()
+    expect(new TextDecoder().decode(kernel.snapshot().blob(second!.blob!))).toBe('second')
+    const before = kernel.inspect()
+    const gc = await kernel.collectGarbage(1)
+    expect(gc.removedCommits).toBe(1)
+    expect(gc.removedObjects).toBeGreaterThanOrEqual(2)
+    expect(kernel.inspect().objects).toBeLessThan(before.objects)
+    expect(new TextDecoder().decode(kernel.snapshot().blob(second!.blob!))).toBe('second')
+  })
+
+  it('returns immutable snapshots', async () => {
+    const kernel = new MemoryKernel()
+    await kernel.transact(spec(), tx => {
+      tx.put(notes, 'a', { text: 'one' })
+    })
+    const value = kernel.snapshot().query(notes, 'a') as Note
+    expect(Object.isFrozen(value)).toBe(true)
+    expect(() => { (value as { text: string }).text = 'mutated' }).toThrow()
+    expect(kernel.snapshot().query(notes, 'a')).toEqual({ text: 'one' })
+  })
+
+  it('does not lose a concurrent commit when a transaction awaits', async () => {
+    const kernel = new MemoryKernel()
+    await kernel.transact(spec({ idempotencyKey: 'base', opId: 'base' }), tx => {
+      tx.put(notes, 'a', { text: 'base' })
+    })
+    let release!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    const slow = kernel.transact(spec({ idempotencyKey: 'slow', opId: 'slow' }), async tx => {
+      await gate
+      tx.put(notes, 'a', { text: 'slow' })
+      return 'slow'
+    })
+    await kernel.transact(spec({ idempotencyKey: 'fast', opId: 'fast' }), tx => {
+      tx.put(notes, 'b', { text: 'fast' })
+    })
+    release()
+    await expect(slow).rejects.toBeInstanceOf(StoreConflictError)
+    expect(kernel.snapshot().query(notes, 'b')).toEqual({ text: 'fast' })
+    expect(kernel.snapshot().query(notes, 'a')).toEqual({ text: 'base' })
+  })
+
+  it('rejects writes to an undeclared domain and requires reads for writes', async () => {
+    const kernel = new MemoryKernel()
+    await expect(kernel.transact(spec({ reads: [], writes: ['meta'] }), tx => {
+      tx.put(notes, 'a', { text: 'one' })
+    })).rejects.toThrow(/must also be declared in reads/)
+    await expect(kernel.transact(spec({ reads: ['meta'], writes: ['meta'] }), tx => {
+      tx.put(keys, 'x', ['a'])
+    })).rejects.toThrow(/not declared for write/)
+  })
+})

@@ -1,0 +1,10 @@
+{
+  "name": "@lmzhen/dsh-evolution",
+  "version": "0.0.0-refactor",
+  "private": true,
+  "type": "module",
+  "description": "DCR-85 target product package: one store, one transaction, one surface (refactor skeleton)",
+  "scripts": {
+    "test": "vitest run"
+  }
+}
