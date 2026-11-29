@@ -377,5 +377,6 @@ before-materialize | mid-materialize | after-materialize
 - 合计 18 个测试；以 overlay 的 vitest 运行：18/18 通过；用独立 `tsc --strict` 对 kernel 文件类型检查通过。
 - 这是**参考内核 + MemoryFs/FileStorage + tree projection + converge 校验 + NodeFs 验收**，尚未接平台 `ctx.fs`、HomeFence、完整 runtime 和 package 构建注册；下一轮接平台 FsPort/HomeFence 与 runtime。
 - FsPort 合约补充：`list(non-directory)` 必须返回 `[]`（不是抛错），否则 tree stale 扫描会把文件当目录；平台适配器需显式处理 `FS_NOT_DIRECTORY`。
+- 平台 fs 现状核对：`@deepseek-ai/dsh-fs` 有 `readBytes`，但公开写面只有 `writeText`/`editText`，没有 `writeBytes`；因此 P-ADR-02 的二进制原子写是平台适配器的硬前置。适配器不得用 base64/文本写来做“兼容二进制”，那会把目标存储放大并掩盖平台缺口。
 
 在这个切片通过前，不开始大规模 domain 迁移；避免“边写边改协议”。
