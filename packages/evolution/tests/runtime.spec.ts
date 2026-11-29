@@ -159,6 +159,13 @@ describe('EvolutionRuntime', () => {
     await runtime.dispose()
   })
 
+  it('rejects operation input that violates the tool schema', async () => {
+    const runtime = await createEvolutionRuntime(new MemoryKernel())
+    await expect(runtime.dispatch('skills.create', { name: 'alpha', description: 'A', opId: 'bad' }))
+      .rejects.toThrow(/input\.files is required/)
+    await runtime.dispose()
+  })
+
   it('rejects unknown operations', async () => {
     const runtime = await createEvolutionRuntime(new MemoryKernel())
     await expect(runtime.dispatch('skills.missing', {})).rejects.toThrow(/unknown operation/)

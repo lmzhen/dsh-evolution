@@ -9,6 +9,7 @@ import { SkillService } from '../domains/skills/index.ts'
 import { UsageService } from '../domains/usage/index.ts'
 import { FileKernel, StoreFailure, type FencePort, type FsPort, type StoreKernel } from '../kernel/index.ts'
 import type { EvolutionContext } from '../surface/context.ts'
+import { validateInput } from '../surface/schemas.ts'
 import { CommandRouter } from '../surface/command-router.ts'
 import { OperationRegistry, type RouteRequest } from '../surface/registry.ts'
 import { RouteRouter } from '../surface/route-router.ts'
@@ -70,6 +71,8 @@ export class EvolutionRuntime {
   async dispatch(id: string, input: unknown): Promise<unknown> {
     const operation = this.operations.get(id)
     if (operation === undefined) throw new StoreFailure('store-invalid-value', 'user', `unknown operation: ${id}`)
+    const parameters = operation.surfaces.tool?.parameters
+    if (parameters !== undefined) validateInput(parameters, input)
     for (let attempt = 0; ; attempt += 1) {
       try {
         return await operation.run(this, input)
