@@ -10,7 +10,7 @@ Design and execution plan:
 
 Current slice:
 
-- `src/index.ts` single public entry; package main/types/exports point at `lib/`; the source compiles as one package in the overlay harness (portable repo build mapping still pending);
+- `src/index.ts` single public entry; package main/types/exports point at `lib/types/` (tsc output); `pnpm run build` runs `tsc -p`; the source compiles as one package with the committed `tsconfig.json`;
 - `src/kernel/`: typed errors, commit/head/domain codecs, canonical hashing, commit/head/domain-root parsing, FsPort/MemoryFs, storage backends, backend-independent transaction kernel, text-envelope objects (base64 JSON, 8 MiB cap), durable idempotency results (bounded to the latest 4096 operations), GC, fault hooks, MemoryKernel/FileKernel, TreeManifest/materialize/converge primitives, PlatformFsPort/PlatformFence structural adapters; domain services register their codecs so GC traces live blobs after reopen; object writes use only `writeTextAtomic`; platform reads may use read-only `readBytes`;
 - `src/domains/skills/`: SkillService create/update/delete/list/get/history/undo/materialize over the kernel;
 - `src/domains/merge/`: MergeService run/progress/terminal/report plus candidate queue/decision/failure in one domain commit;
@@ -34,4 +34,4 @@ Current slice:
 - `src/client/view-model.ts`: serializable panel/action table derived from operation UI descriptors;
 - `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, host render, host start, file-runtime, client view-model, and real temp-directory acceptance (101 tests).
 
-Next: real platform text-fs/HomeFence wiring, command/tool/route handlers, then broader domains. Power-loss durability is explicitly out of scope; only process-crash recovery is claimed.
+Host mount is implemented in `src/host/platform-plugin.ts`; the remaining gap is packaging the package into the release profile and real-profile acceptance. Power-loss durability is explicitly out of scope; only process-crash recovery is claimed.
