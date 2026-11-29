@@ -19,6 +19,6 @@ Current slice:
 - `src/domains/discovery/`: DiscoveryService scan sessions and candidate records;
 - `src/surface/`: operation table, skill/merge/curation/activity/memory/usage/discovery descriptors, and platform command group router;
 - `src/runtime/`: one runtime root, bootstrap/converge, operation dispatch, command group dispatch;
-- `tests/`: kernel, skills, merge, curation, activity, memory, usage, discovery, platform, surface, command-router, runtime, and real temp-directory acceptance (50 tests).
+- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, platform, surface, command-router, runtime, and real temp-directory acceptance (53 tests).
 
 Next: real platform fs/HomeFence wiring, command/tool/route handlers, then broader domains.
