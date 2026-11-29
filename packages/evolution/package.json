@@ -4,6 +4,20 @@
   "private": true,
   "type": "module",
   "description": "DCR-85 target product package: one store, one transaction, one surface (refactor skeleton)",
+  "main": "lib/index.js",
+  "types": "lib/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/**/*.js",
+    "lib/types/**/*.d.ts",
+    "package.json"
+  ],
   "scripts": {
     "test": "vitest run"
   }

@@ -12,7 +12,6 @@ import {
   type CommitId,
   type DomainCodec,
   type FsPort,
-  type Snapshot,
   type StoreKernel,
   type TreeFile,
   type TreeManifest,

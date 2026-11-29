@@ -9,6 +9,7 @@ Design and execution plan:
 
 Current slice:
 
+- `src/index.ts` single public entry; package main/types/exports point at `lib/`; the source compiles as one package in the overlay harness (portable repo build mapping still pending);
 - `src/kernel/`: typed errors, commit/head/domain codecs, canonical hashing, commit/head/domain-root parsing, FsPort/MemoryFs, storage backends, backend-independent transaction kernel, GC, fault hooks, MemoryKernel/FileKernel, TreeManifest/materialize/converge primitives, PlatformFsPort/PlatformFence structural adapters;
 - `src/domains/skills/`: SkillService create/update/delete/list/get/history/undo/materialize over the kernel;
 - `src/domains/merge/`: MergeService run/progress/terminal/report plus candidate queue/decision/failure in one domain commit;

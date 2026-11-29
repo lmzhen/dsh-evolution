@@ -23,14 +23,14 @@ export interface Failure {
   readonly kind: FailureKind
   readonly retryable: boolean
   readonly message: string
-  readonly context?: Readonly<Record<string, string | number | boolean>>
+  readonly context?: Readonly<Record<string, string | number | boolean>> | undefined
 }
 
 export class StoreFailure extends Error implements Failure {
   readonly code: ErrorCode
   readonly kind: FailureKind
   readonly retryable: boolean
-  readonly context?: Readonly<Record<string, string | number | boolean>>
+  readonly context: Readonly<Record<string, string | number | boolean>> | undefined
 
   constructor(
     code: ErrorCode,
@@ -38,7 +38,7 @@ export class StoreFailure extends Error implements Failure {
     message: string,
     options: {
       readonly retryable?: boolean
-      readonly context?: Readonly<Record<string, string | number | boolean>>
+      readonly context?: Readonly<Record<string, string | number | boolean>> | undefined
       readonly cause?: unknown
     } = {},
   ) {
