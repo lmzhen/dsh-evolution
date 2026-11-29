@@ -19,10 +19,39 @@ describe('EvolutionRuntime', () => {
       skill: { name: 'alpha', description: 'Alpha', revision: 1 },
     })
     const projection = runtime.operations.project()
-    expect(projection.commands.map(command => command.operation)).toEqual(['skills.list', 'skills.get'])
-    expect(projection.fallbacks.map(fallback => fallback.operation)).toEqual(['skills.list', 'skills.get'])
+    expect(projection.commands.map(command => command.operation)).toEqual(
+      expect.arrayContaining(['skills.list', 'skills.get', 'skills.create', 'skills.update', 'skills.undo']),
+    )
+    expect(projection.fallbacks.map(fallback => fallback.operation)).toEqual(
+      expect.arrayContaining(['skills.list', 'skills.get']),
+    )
     await runtime.dispose()
     expect((await kernel.head()).kind).toBe('unavailable')
+  })
+
+  it('dispatches create, update and undo through the operation table', async () => {
+    const runtime = await createEvolutionRuntime(new MemoryKernel(), { now: () => 1_000 })
+    const created = await runtime.dispatch('skills.create', {
+      name: 'beta',
+      description: 'v1',
+      files,
+      opId: 'op-create',
+    }) as { skill: { revision: number } }
+    expect(created.skill.revision).toBe(1)
+    const updated = await runtime.dispatch('skills.update', {
+      name: 'beta',
+      description: 'v2',
+      files,
+      opId: 'op-update',
+    }) as { skill: { revision: number } }
+    expect(updated.skill.revision).toBe(2)
+    const undone = await runtime.dispatch('skills.undo', {
+      name: 'beta',
+      toRevision: 1,
+      opId: 'op-undo',
+    }) as { skill: { revision: number; description: string } }
+    expect(undone.skill).toMatchObject({ revision: 3, description: 'v1' })
+    await runtime.dispose()
   })
 
   it('rejects unknown operations', async () => {

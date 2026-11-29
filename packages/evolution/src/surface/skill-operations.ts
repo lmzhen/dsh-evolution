@@ -1,6 +1,7 @@
 /** Skill operations: command/tool/route/UI descriptors over SkillService. */
 
 import type { SkillService } from '../domains/skills/index.ts'
+import type { CommitId } from '../kernel/index.ts'
 import type { SkillRuntimeContext } from './context.ts'
 import { defineOperation, type OperationDefinition } from './registry.ts'
 
@@ -14,6 +15,35 @@ export interface SkillGetInput {
 
 export interface SkillGetOutput {
   readonly skill: Awaited<ReturnType<SkillService['get']>>
+}
+
+export interface SkillCreateInput {
+  readonly name: string
+  readonly description: string
+  readonly whenToUse?: string
+  readonly files: readonly { readonly path: string; readonly text: string }[]
+  readonly opId: string
+  readonly expectedHead?: CommitId
+}
+
+export interface SkillUpdateInput {
+  readonly name: string
+  readonly description: string
+  readonly whenToUse?: string
+  readonly files: readonly { readonly path: string; readonly text: string }[]
+  readonly opId: string
+  readonly expectedHead?: CommitId
+}
+
+export interface SkillUndoInput {
+  readonly name: string
+  readonly toRevision?: number
+  readonly opId: string
+  readonly expectedHead?: CommitId
+}
+
+export interface SkillWriteOutput {
+  readonly skill: Awaited<ReturnType<SkillService['create']>>
 }
 
 export function skillOperations(): readonly OperationDefinition<SkillRuntimeContext, unknown, unknown>[] {
@@ -42,6 +72,63 @@ export function skillOperations(): readonly OperationDefinition<SkillRuntimeCont
       },
       async run(context, input) {
         return { skill: await context.skills.get(input.name) }
+      },
+    }),
+    defineOperation<SkillRuntimeContext, SkillCreateInput, SkillWriteOutput>({
+      id: 'skills.create',
+      titleKey: 'skills.create.title',
+      surfaces: {
+        command: { name: '/evolution skills create', fallback: true },
+        tool: { name: 'evolution_skills_create' },
+        route: { method: 'POST', path: '/skills/create' },
+        ui: { panel: 'skills', action: 'create', labelKey: 'skills.create.label' },
+      },
+      async run(context, input) {
+        return {
+          skill: await context.skills.create({
+            name: input.name,
+            description: input.description,
+            ...(input.whenToUse === undefined ? {} : { whenToUse: input.whenToUse }),
+            files: input.files,
+          }, { opId: input.opId, ...(input.expectedHead === undefined ? {} : { expectedHead: input.expectedHead }) }),
+        }
+      },
+    }),
+    defineOperation<SkillRuntimeContext, SkillUpdateInput, SkillWriteOutput>({
+      id: 'skills.update',
+      titleKey: 'skills.update.title',
+      surfaces: {
+        command: { name: '/evolution skills update', fallback: true },
+        tool: { name: 'evolution_skills_update' },
+        route: { method: 'POST', path: '/skills/update' },
+        ui: { panel: 'skills', action: 'update', labelKey: 'skills.update.label' },
+      },
+      async run(context, input) {
+        return {
+          skill: await context.skills.update(input.name, {
+            description: input.description,
+            ...(input.whenToUse === undefined ? {} : { whenToUse: input.whenToUse }),
+            files: input.files,
+          }, { opId: input.opId, ...(input.expectedHead === undefined ? {} : { expectedHead: input.expectedHead }) }),
+        }
+      },
+    }),
+    defineOperation<SkillRuntimeContext, SkillUndoInput, SkillWriteOutput>({
+      id: 'skills.undo',
+      titleKey: 'skills.undo.title',
+      surfaces: {
+        command: { name: '/evolution skills undo', fallback: true },
+        tool: { name: 'evolution_skills_undo' },
+        route: { method: 'POST', path: '/skills/undo' },
+        ui: { panel: 'skills', action: 'undo', labelKey: 'skills.undo.label' },
+      },
+      async run(context, input) {
+        return {
+          skill: await context.skills.undo(input.name, input.toRevision, {
+            opId: input.opId,
+            ...(input.expectedHead === undefined ? {} : { expectedHead: input.expectedHead }),
+          }),
+        }
       },
     }),
   ]
