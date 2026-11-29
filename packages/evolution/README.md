@@ -6,11 +6,12 @@ Design and execution plan:
 
 - `docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/09-optimal-refactor-blueprint.md`
 - `docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/10-refactor-execution-plan.md`
+- `docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/14-pure-plugin-side-architecture.md`
 
 Current slice:
 
 - `src/index.ts` single public entry; package main/types/exports point at `lib/`; the source compiles as one package in the overlay harness (portable repo build mapping still pending);
-- `src/kernel/`: typed errors, commit/head/domain codecs, canonical hashing, commit/head/domain-root parsing, FsPort/MemoryFs, storage backends, backend-independent transaction kernel, durable idempotency results (bounded to the latest 4096 operations), GC, fault hooks, MemoryKernel/FileKernel, TreeManifest/materialize/converge primitives, PlatformFsPort/PlatformFence structural adapters; domain services register their codecs so GC traces live blobs after reopen;
+- `src/kernel/`: typed errors, commit/head/domain codecs, canonical hashing, commit/head/domain-root parsing, FsPort/MemoryFs, storage backends, backend-independent transaction kernel, text-envelope objects (base64 JSON, 8 MiB cap), durable idempotency results (bounded to the latest 4096 operations), GC, fault hooks, MemoryKernel/FileKernel, TreeManifest/materialize/converge primitives, PlatformFsPort/PlatformFence structural adapters; domain services register their codecs so GC traces live blobs after reopen; object writes use only `writeTextAtomic`; platform reads may use read-only `readBytes`;
 - `src/domains/skills/`: SkillService create/update/delete/list/get/history/undo/materialize over the kernel;
 - `src/domains/merge/`: MergeService run/progress/terminal/report plus candidate queue/decision/failure in one domain commit;
 - `src/domains/curation/`: CurationService pending → approved/rejected/expired → applied state machine;
@@ -20,7 +21,7 @@ Current slice:
 - `src/domains/discovery/`: DiscoveryService scan sessions and candidate records;
 - `src/surface/`: operation table, command/route routers, JSON-object mutation command parsing, and skill/merge/curation/activity/memory/usage/discovery descriptors;
 - `src/runtime/`: one runtime root, bootstrap/converge, operation dispatch, command group dispatch, route dispatch, and `createFileEvolutionRuntime(fs, root, fence)`;
-- `src/migrate/legacy-skills.ts`: read-only import of legacy `<home>/skills` trees into the store; text and binary assets become blobs (UTF-8 validation, binary fallback);
+- `src/migrate/legacy-skills.ts`: read-only import of legacy `<home>/skills` trees into the store; UTF-8 text only; any binary asset fails the whole skill with a reason;
 - `src/migrate/legacy-merge.ts`: read-only import of legacy merge runs/reports and queue rows;
 - `src/migrate/legacy-curation.ts`: read-only import of legacy pending review items;
 - `src/migrate/legacy-home.ts`: one idempotent read-only import entry for skills/merge/queue/curation; records a `legacy.import` activity marker with checksum after successful import;
@@ -30,6 +31,6 @@ Current slice:
 - `src/host/routes.ts`: registers operation routes over the connection route seam;
 - `src/host/start.ts`: one host composition wiring file runtime + command/tool/route registration + disposal;
 - `src/client/view-model.ts`: serializable panel/action table derived from operation UI descriptors;
-- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, host render, host start, file-runtime, client view-model, and real temp-directory acceptance (95 tests).
+- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, host render, host start, file-runtime, client view-model, and real temp-directory acceptance (97 tests).
 
-Next: real platform fs/HomeFence wiring, command/tool/route handlers, then broader domains.
+Next: real platform text-fs/HomeFence wiring, command/tool/route handlers, then broader domains. Power-loss durability is explicitly out of scope; only process-crash recovery is claimed.

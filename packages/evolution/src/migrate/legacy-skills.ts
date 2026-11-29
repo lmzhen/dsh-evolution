@@ -88,21 +88,14 @@ export async function importLegacySkills(
           }
           bytes = new TextEncoder().encode(legacyText)
         }
-        let text: string | undefined
+        let text: string
         try {
           text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
         } catch {
-          text = undefined
+          failed.push({ name, reason: `binary file is not supported: ${path}` })
+          break
         }
-        if (text === undefined) {
-          if (path === 'SKILL.md') {
-            failed.push({ name, reason: 'SKILL.md is not UTF-8 text' })
-            break
-          }
-          inputs.push({ path, bytes })
-        } else {
-          inputs.push({ path, text })
-        }
+        inputs.push({ path, text })
       }
       if (inputs.length !== files.length) continue
       const skillInput = inputs.find(input => input.path === 'SKILL.md')

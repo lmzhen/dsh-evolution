@@ -1,6 +1,7 @@
 /** Storage backends behind the kernel. Commit/head/object layout is backend-independent. */
 
 import type { FsPort } from './fs.ts'
+import { decodeObject, encodeObject } from './object.ts'
 
 export interface KernelStorage {
   readHeadText(): Promise<string | undefined>
@@ -19,14 +20,17 @@ export interface KernelStorage {
 export class MemoryStorage implements KernelStorage {
   private head: string | undefined
   private readonly commits = new Map<string, string>()
-  private readonly objects = new Map<string, Uint8Array>()
+  private readonly objects = new Map<string, string>()
 
   async readHeadText(): Promise<string | undefined> { return this.head }
   async writeHeadText(text: string): Promise<void> { this.head = text }
   async readCommitText(commitId: string): Promise<string | undefined> { return this.commits.get(commitId) }
   async writeCommitText(commitId: string, text: string): Promise<void> { this.commits.set(commitId, text) }
-  async readObject(hash: string): Promise<Uint8Array | undefined> { return this.objects.get(hash) }
-  async writeObject(hash: string, bytes: Uint8Array): Promise<void> { this.objects.set(hash, new Uint8Array(bytes)) }
+  async readObject(hash: string): Promise<Uint8Array | undefined> {
+    const text = this.objects.get(hash)
+    return text === undefined ? undefined : decodeObject(text, hash)
+  }
+  async writeObject(hash: string, bytes: Uint8Array): Promise<void> { this.objects.set(hash, encodeObject(bytes)) }
   async listCommitIds(): Promise<readonly string[]> { return [...this.commits.keys()] }
   async listObjectHashes(): Promise<readonly string[]> { return [...this.objects.keys()] }
   async removeCommit(commitId: string): Promise<void> { this.commits.delete(commitId) }
@@ -54,9 +58,12 @@ export class FileStorage implements KernelStorage {
   async writeCommitText(commitId: string, text: string): Promise<void> {
     await this.fs.writeTextAtomic(this.path(`commits/${commitId}.json`), text)
   }
-  async readObject(hash: string): Promise<Uint8Array | undefined> { return await this.fs.readBytes(this.path(`objects/${hash}`)) }
+  async readObject(hash: string): Promise<Uint8Array | undefined> {
+    const text = await this.fs.readText(this.path(`objects/${hash}`))
+    return text === undefined ? undefined : decodeObject(text, hash)
+  }
   async writeObject(hash: string, bytes: Uint8Array): Promise<void> {
-    await this.fs.writeBytesAtomic(this.path(`objects/${hash}`), bytes)
+    await this.fs.writeTextAtomic(this.path(`objects/${hash}`), encodeObject(bytes))
   }
   async listCommitIds(): Promise<readonly string[]> {
     return (await this.fs.list(this.path('commits'))).filter(name => name.endsWith('.json')).map(name => name.slice(0, -5))

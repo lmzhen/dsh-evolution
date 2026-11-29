@@ -85,20 +85,9 @@ describe('PlatformFsPort', () => {
     expect(attempts).toBe(3)
   })
 
-  it('fails loud when the platform has no binary write', async () => {
-    const port = new PlatformFsPort(new FakePlatformFs())
-    await expect(port.writeBytesAtomic('/object', new Uint8Array([1, 2, 3]))).rejects.toBeInstanceOf(StoreUnavailableError)
-    await expect(port.writeBytesAtomic('/object', new Uint8Array([1]))).rejects.toThrow(/P-ADR-02/)
-  })
-
-  it('uses the optional binary write when the platform provides it', async () => {
-    const fs = new FakePlatformFs()
-    const withBytes = Object.assign(fs, {
-      writeBytes: async (target: string, bytes: Uint8Array) => { fs.bytes.set(target, new Uint8Array(bytes)) },
-    })
-    const port = new PlatformFsPort(withBytes)
-    await port.writeBytesAtomic('/objects/x', new Uint8Array([7, 8]))
-    expect(await port.readBytes('/objects/x')).toEqual(new Uint8Array([7, 8]))
+  it('does not expose a byte write on the platform text port', () => {
+    const port = new PlatformFsPort(new FakePlatformFs()) as unknown as { writeBytesAtomic?: unknown }
+    expect(port.writeBytesAtomic).toBeUndefined()
   })
 })
 

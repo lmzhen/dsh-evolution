@@ -60,10 +60,6 @@ export class NodeFsPort implements FsPort {
     }
   }
 
-  async writeBytesAtomic(path: string, bytes: Uint8Array): Promise<void> {
-    await atomicWrite(path, bytes)
-  }
-
   async list(path: string): Promise<readonly string[]> {
     try {
       return (await readdir(path)).sort()

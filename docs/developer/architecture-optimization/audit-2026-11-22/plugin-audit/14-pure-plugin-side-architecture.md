@@ -88,9 +88,12 @@ export interface FsPort {
 }
 ```
 
+保留：
+
+- `readBytes`：只读，用于旧数据 UTF-8 校验；绝不用于 store 写入；
+
 删除：
 
-- `readBytes`：store 不再需要；迁移只读文本；
 - `writeBytesAtomic`：平台没有公开二进制写，不允许 adapter 变通。
 
 `PlatformFsPort` 只做：
@@ -254,7 +257,7 @@ interface SkillFileInput {
 
 ## 9. 验收判据
 
-- [ ] `FsPort` 无 `writeBytesAtomic`/`readBytes`；
+- [ ] `FsPort` 无 `writeBytesAtomic`；只读 `readBytes` 仅用于迁移校验；
 - [ ] object 文件是文本信封，读回字节 hash/长度一致；
 - [ ] 所有损坏用例 fail closed；
 - [ ] 含二进制 skill 整条 `failed`，无部分树；

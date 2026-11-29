@@ -44,9 +44,8 @@ export interface PlatformFsLike<Target> {
   deleteFile(target: Target, expected?: unknown): Promise<unknown>
   stat?(target: Target): Promise<unknown | undefined>
   lstat?(path: string): Promise<unknown | undefined>
+  /** Read-only byte access for legacy import/UTF-8 validation. */
   readBytes?(target: Target, signal: AbortSignal | undefined, maxBytes: number): Promise<Uint8Array>
-  /** P-ADR-02: absent on the current platform; the adapter fails loud instead of base64 fallback. */
-  writeBytes?(target: Target, bytes: Uint8Array, expected?: unknown): Promise<unknown>
 }
 
 export class PlatformFsPort<Target> implements FsPort {
@@ -82,29 +81,12 @@ export class PlatformFsPort<Target> implements FsPort {
   async readBytes(path: string): Promise<Uint8Array | undefined> {
     const target = await this.resolve(path)
     if (target === undefined) return undefined
-    if (this.fs.readBytes === undefined) {
-      throw new StoreUnavailableError('platform fs has no readBytes; binary objects cannot be read')
-    }
+    if (this.fs.readBytes === undefined) throw new StoreUnavailableError('platform fs has no readBytes')
     try {
       return new Uint8Array(await this.fs.readBytes(target, undefined, 128 * 1024 * 1024))
     } catch (error) {
       if (missing(error)) return undefined
       throw new StoreUnavailableError(`platform fs binary read failed: ${path}`, error)
-    }
-  }
-
-  async writeBytesAtomic(path: string, bytes: Uint8Array): Promise<void> {
-    const target = await this.resolve(path)
-    if (target === undefined) throw new StoreUnavailableError(`platform fs cannot resolve path: ${path}`)
-    if (this.fs.writeBytes === undefined) {
-      // Do not base64/UTF-8 a binary object just to fit the current text-only
-      // platform surface: that would hide the missing seam and inflate storage.
-      throw new StoreUnavailableError('platform fs has no writeBytes; P-ADR-02 is required for binary objects')
-    }
-    try {
-      await retryWrite(async () => await this.fs.writeBytes!(target, bytes))
-    } catch (error) {
-      throw new StoreUnavailableError(`platform fs binary write failed: ${path}`, error)
     }
   }
 

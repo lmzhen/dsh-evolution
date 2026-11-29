@@ -367,7 +367,7 @@ describe('tree materialization', () => {
     expect(marker.commitId).toBe(snapshot.head)
     expect(await fs.exists('/materialized/SKILL.md')).toBe(true)
     expect(await fs.exists('/materialized/nested/body.txt')).toBe(true)
-    expect(new TextDecoder().decode(await fs.readBytes('/materialized/SKILL.md'))).toBe('tree-body')
+    expect(await fs.readText('/materialized/SKILL.md')).toBe('tree-body')
     expect(await treeIsMaterialized(fs, '/materialized', snapshot.head, manifest)).toBe(true)
 
     await fs.writeTextAtomic('/materialized/stale.txt', 'old')

@@ -1,7 +1,7 @@
 /** Tree manifest and materialization: manifest is authority, files are a projection. */
 
 import { canonicalJson, sha256Hex } from './canonical.ts'
-import { StoreFailure } from './errors.ts'
+import { StoreCorruptError, StoreFailure } from './errors.ts'
 import type { FsPort } from './fs.ts'
 import type { BlobRef } from './types.ts'
 
@@ -92,7 +92,13 @@ export async function materializeTree(
   const paths = new Set(valid.files.map(file => file.path))
   for (const file of valid.files) {
     const bytes = await readBlob(file.blob)
-    await fs.writeBytesAtomic(joinPath(root, file.path), bytes)
+    let text: string
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    } catch {
+      throw new StoreCorruptError(`tree file is not UTF-8 text: ${file.path}`, { path: file.path })
+    }
+    await fs.writeTextAtomic(joinPath(root, file.path), text)
   }
   for (const path of await listFiles(fs, root)) {
     if (path === TREE_MARKER || paths.has(path)) continue

@@ -8,7 +8,8 @@ describe('legacy skill import', () => {
     const fs = new MemoryFs()
     await fs.writeTextAtomic('/legacy/skills/alpha/SKILL.md', '---\ndescription: Alpha from legacy\nwhenToUse: use alpha\n---\n# Alpha\n')
     await fs.writeTextAtomic('/legacy/skills/alpha/docs/body.md', 'body')
-    await fs.writeBytesAtomic('/legacy/skills/alpha/assets/icon.bin', new Uint8Array([0xff, 0x00, 0x01]))
+    await fs.writeTextAtomic('/legacy/skills/binary/SKILL.md', '---\ndescription: Binary\n---\n# Binary\n')
+    await fs.writeBytes('/legacy/skills/binary/assets/icon.bin', new Uint8Array([0xff, 0x00, 0x01]))
     await fs.writeTextAtomic('/legacy/skills/broken/README.md', 'no skill file')
     await fs.writeTextAtomic('/legacy/skills/existing/SKILL.md', '# Existing\n')
     const kernel = new MemoryKernel()
@@ -19,17 +20,22 @@ describe('legacy skill import', () => {
     const report = await importLegacySkills(skills, fs, '/legacy')
     expect(report.imported).toEqual(['alpha'])
     expect(report.skipped).toEqual(['existing'])
-    expect(report.failed).toEqual([{ name: 'broken', reason: 'SKILL.md is missing' }])
+    expect(report.failed).toEqual([
+      { name: 'binary', reason: 'binary file is not supported: assets/icon.bin' },
+      { name: 'broken', reason: 'SKILL.md is missing' },
+    ])
     const alpha = await skills.get('alpha')
     expect(alpha).toMatchObject({ description: 'Alpha from legacy', whenToUse: 'use alpha' })
-    expect(alpha?.manifest.files.map(file => file.path)).toEqual(['assets/icon.bin', 'docs/body.md', 'SKILL.md'])
-    const icon = alpha!.manifest.files.find(file => file.path === 'assets/icon.bin')!
-    expect(await kernel.readBlob(icon.blob)).toEqual(new Uint8Array([0xff, 0x00, 0x01]))
+    expect(alpha?.manifest.files.map(file => file.path)).toEqual(['docs/body.md', 'SKILL.md'])
+    expect(await skills.get('binary')).toBeUndefined()
 
     const second = await importLegacySkills(skills, fs, '/legacy')
     expect(second.imported).toEqual([])
     expect(second.skipped).toEqual(['alpha', 'existing'])
-    expect(second.failed).toEqual([{ name: 'broken', reason: 'SKILL.md is missing' }])
+    expect(second.failed).toEqual([
+      { name: 'binary', reason: 'binary file is not supported: assets/icon.bin' },
+      { name: 'broken', reason: 'SKILL.md is missing' },
+    ])
   })
 
   it('reimports a deleted skill instead of replaying the old idempotent result', async () => {

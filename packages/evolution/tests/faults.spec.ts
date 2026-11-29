@@ -28,10 +28,6 @@ class FaultyFs implements FsPort {
     await this.inner.writeTextAtomic(path, text)
   }
   async readBytes(path: string) { return await this.inner.readBytes(path) }
-  async writeBytesAtomic(path: string, bytes: Uint8Array) {
-    if (this.fail?.(path) === true) throw new Error(`injected fs failure: ${path}`)
-    await this.inner.writeBytesAtomic(path, bytes)
-  }
   async list(path: string) { return await this.inner.list(path) }
   async remove(path: string) { await this.inner.remove(path) }
   async exists(path: string) { return await this.inner.exists(path) }
@@ -101,10 +97,8 @@ describe('FileKernel fault injection', () => {
     const commitText = await fs.readText(`/home/commits/${commits[0]}`)
     const commit = JSON.parse(commitText!) as { domains: { meta: string } }
     const path = `/home/objects/${commit.domains.meta}`
-    const bytes = await fs.readBytes(path)
-    const text = new TextDecoder().decode(bytes).replace('"one"', '"two"')
-    await fs.writeBytesAtomic(path, new TextEncoder().encode(text))
-    await expect(kernel.snapshot()).rejects.toThrow(/hash does not match/)
+    await fs.writeTextAtomic(path, '{"v":1,"encoding":"base64","bytes":3,"sha256":"0000000000000000000000000000000000000000000000000000000000000000","data":"e30="}')
+    await expect(kernel.snapshot()).rejects.toThrow(/does not match/)
   })
 
   it('refuses to GC when the head commit is missing', async () => {
