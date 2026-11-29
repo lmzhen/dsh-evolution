@@ -129,6 +129,19 @@ export interface FinishRunInput {
   readonly stage?: MergeStage
 }
 
+export interface ImportRunInput {
+  readonly id: string
+  readonly kind: MergeRunKind
+  readonly state: MergeRunState
+  readonly stage: MergeStage
+  readonly progress?: MergeProgress
+  readonly startedAt: string
+  readonly endedAt?: string
+  readonly stopReason?: string
+  readonly totals?: MergeTotals
+  readonly body?: unknown
+}
+
 export class MergeService {
   private readonly kernel: StoreKernel
   private readonly now: () => number
@@ -155,6 +168,47 @@ export class MergeService {
         startedAt,
       }
       tx.put(runCodec, runKey(id), record)
+      return record
+    })
+  }
+
+  /**
+   * Import one historical run and optional report in a single commit. Existing
+   * ids are returned unchanged, so re-running a migration is idempotent.
+   */
+  async importRun(input: ImportRunInput, options: MergeWriteOptions): Promise<MergeRunRecord> {
+    requireRunId(input.id)
+    const progress = requireProgress(input.progress ?? { done: 0, total: 0 })
+    return await this.kernel.transact(this.spec(options), tx => {
+      const existing = tx.get(runCodec, runKey(input.id))
+      if (existing !== undefined) return existing
+      let resultRef: string | undefined
+      if (input.body !== undefined || input.totals !== undefined) {
+        const totals = requireTotals(input.totals ?? { merged: 0, kept: 0, pending: 0, failed: 0 })
+        const body = tx.blob(new TextEncoder().encode(JSON.stringify(input.body ?? { totals })))
+        const report: MergeReportRecord = {
+          schemaVersion: 1,
+          runId: input.id,
+          createdAt: input.endedAt ?? input.startedAt,
+          totals,
+          body,
+        }
+        tx.put(reportCodec, reportKey(input.id), report)
+        resultRef = reportKey(input.id)
+      }
+      const record: MergeRunRecord = {
+        schemaVersion: 1,
+        id: input.id,
+        kind: input.kind,
+        state: input.state,
+        stage: input.stage,
+        progress,
+        startedAt: input.startedAt,
+        ...(input.endedAt === undefined ? {} : { endedAt: input.endedAt }),
+        ...(input.stopReason === undefined ? {} : { stopReason: input.stopReason }),
+        ...(resultRef === undefined ? {} : { resultRef }),
+      }
+      tx.put(runCodec, runKey(input.id), record)
       return record
     })
   }
