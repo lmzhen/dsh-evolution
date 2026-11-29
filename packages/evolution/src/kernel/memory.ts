@@ -146,12 +146,19 @@ export class Kernel implements StoreKernel {
       if (existing === undefined) throw error
     }
     if (existing !== undefined) return existing
-    await this.transact({
-      reads: ['meta'],
-      writes: ['meta'],
-      opId: 'bootstrap',
-      idempotencyKey: 'bootstrap',
-    }, () => undefined)
+    try {
+      await this.transact({
+        reads: ['meta'],
+        writes: ['meta'],
+        opId: 'bootstrap',
+        idempotencyKey: 'bootstrap',
+      }, () => undefined)
+    } catch (error) {
+      if (!(error instanceof StoreCorruptError) || !error.message.includes('head is missing')) throw error
+      const recovered = await this.recoverGenesisHead()
+      if (recovered === undefined) throw error
+      return recovered
+    }
     return await this.requireHead()
   }
 

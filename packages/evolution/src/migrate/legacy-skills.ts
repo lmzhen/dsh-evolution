@@ -1,5 +1,7 @@
 /** Read-only legacy skill import: files become one committed tree per skill. */
 
+import { randomUUID } from 'node:crypto'
+
 import { listFiles, type FsPort } from '../kernel/index.ts'
 import type { SkillFileInput, SkillService } from '../domains/skills/index.ts'
 
@@ -59,7 +61,7 @@ export async function importLegacySkills(
   const skipped: string[] = []
   const failed: Array<{ name: string; reason: string }> = []
   const prefix = options.opIdPrefix ?? 'legacy'
-  const nonce = Date.now().toString(36)
+  const nonce = randomUUID()
 
   for (const name of await fs.list(skillsRoot)) {
     if (name.startsWith('.') || name.includes('/')) continue

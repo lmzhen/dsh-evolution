@@ -1,5 +1,7 @@
 /** Read-only import of legacy merge runs/reports into the new merge domain. */
 
+import { randomUUID } from 'node:crypto'
+
 import type { FsPort } from '../kernel/index.ts'
 import type { MergeQueueState, MergeRunKind, MergeRunRecord, MergeRunState, MergeStage, MergeTotals, MergeService } from '../domains/merge/index.ts'
 
@@ -83,7 +85,7 @@ export async function importLegacyMerge(
   legacyRoot: string,
 ): Promise<LegacyMergeImportReport> {
   const root = legacyRoot.replace(/[\\/]+$/, '')
-  const nonce = Date.now().toString(36)
+  const nonce = randomUUID()
   const imported: string[] = []
   const skipped: string[] = []
   const failed: Array<{ id: string; reason: string }> = []
@@ -185,7 +187,7 @@ export async function importLegacyMergeQueue(
   legacyRoot: string,
 ): Promise<LegacyMergeQueueReport> {
   const root = legacyRoot.replace(/[\\/]+$/, '')
-  const nonce = Date.now().toString(36)
+  const nonce = randomUUID()
   const imported: string[] = []
   const skipped: string[] = []
   const failed: Array<{ id: string; reason: string }> = []

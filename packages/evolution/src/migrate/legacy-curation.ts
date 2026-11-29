@@ -1,5 +1,7 @@
 /** Read-only import of legacy review/pending items into the curation domain. */
 
+import { randomUUID } from 'node:crypto'
+
 import type { FsPort } from '../kernel/index.ts'
 import type { CurationService, CurationState } from '../domains/curation/index.ts'
 
@@ -35,7 +37,7 @@ export async function importLegacyCuration(
   legacyRoot: string,
 ): Promise<LegacyCurationImportReport> {
   const root = legacyRoot.replace(/[\\/]+$/, '')
-  const nonce = Date.now().toString(36)
+  const nonce = randomUUID()
   const imported: string[] = []
   const skipped: string[] = []
   const failed: Array<{ id: string; reason: string }> = []

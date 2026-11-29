@@ -471,7 +471,9 @@ before-materialize | mid-materialize | after-materialize
 
 - **P2-1 meta 无界增长**：meta 记录增加 `createdAt`，超过 4096 条按最旧裁剪；进程内 map 同样封顶；`idempotencyCodec` 增加 `referencedBlobs`，幂等结果引用的 blob 由 GC 保留；非 JSON 结果改为事务失败，不再静默跳过。
 - **P2-2 update 丢 whenToUse**：update 以 `frontmatter whenToUse ?? 入参 ?? 当前值` 保留；create 也读取 frontmatter。
-- **P2-3 迁移 replay 被当成 imported**：迁移 opId 加 nonce；删除后重跑会真正重新创建。
+- **P2-3 迁移 replay 被当成 imported**：迁移 opId 使用 `randomUUID()`；删除后重跑会真正重新创建。
+- **P2 并发空库初始化**：bootstrap 事务遇到“head 缺失但 commits 存在”时恢复 genesis head 并返回，不再把健康库误报 corrupt。
+- **幂等保留窗口**：meta 只保留最近 4096 条 op 记录，更早的重试可能重新执行；这是有界内存的明确语义，不是无限期 durable。
 - **P2-4 单条畸形 legacy 记录中止整族**：null/非 object 记录进 `failed`，不中断批次。
 - **P2-5 同 action 同 opId 不同参数重放**：仍未绑参数指纹，保留为 P2。
 - **P2-6 description 解析器非 YAML**：仍未支持 block scalar/注释，保留为 P2。
