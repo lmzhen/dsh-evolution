@@ -27,7 +27,7 @@ import type { Context as HostContext } from '@deepseek-ai/cordis/src/context.ts'
 type Context = CordisContext & HostContext
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-evolution-skill-discovery/usage'
-import { appendEvolutionEvent, eventsFile, evolutionEventPayloadIssue, evolutionHome, evolutionIoAdapter, evolutionRoot, isPresent, isUnknown, listEventArchives, parseEvolutionEvents, probeText, readEvolutionTimeline, transactIo, clampedNumber, EVENT_LOG_VERSION, type EvolutionEvent, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { appendEvolutionEvent, evolutionEventPayloadIssue, evolutionHome, evolutionIoAdapter, evolutionRoot, isPresent, isUnknown, listEventArchives, parseEvolutionEvents, probeText, readEvolutionTimeline, transactIo, clampedNumber, EVENT_LOG_VERSION, type EvolutionEvent, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import { join } from 'node:path'
 
 declare module '@deepseek-ai/cordis' {
@@ -137,17 +137,19 @@ export class EvolutionFeedback {
   onRollback?: (target: string, kind: 'skill' | 'session') => void
 
   private readonly fence: { run<T>(body: () => Promise<T>): Promise<T> } | undefined
-  private readonly home: string
+  private readonly evolutionBase: string
   private service: StoreServiceSource
 
-  constructor(io?: IoLike, home = evolutionRoot(), pathOverride?: string, warn: (message: string) => void = () => {}, fence?: { run<T>(body: () => Promise<T>): Promise<T> }, service?: StoreServiceSource) {
+  constructor(io?: IoLike, home = evolutionRoot(), pathOverride?: string, warn: (message: string) => void = () => {}, fence?: { run<T>(body: () => Promise<T>): Promise<T> } | undefined, service?: StoreServiceSource) {
     // rc.68 + K-6: BOTH paths derive from the constructor surface only —
     // record() takes no backend io, so path and io backend can never disagree.
     // They derive unconditionally so a late `attachIo` (S6.4) does not need to
     // repopulate them; methods no-op on `this.io` being absent.
-    this.home = home
-    this.path = pathOverride ?? join(home, 'evolution', 'feedback.json')
-    this.eventsPath = eventsFile(home)
+    // `evolutionHome()` honors DSH_EVOLUTION_HOME; a caller-supplied root keeps
+    // the historical `<root>/evolution` layout.
+    this.evolutionBase = home === evolutionRoot() ? evolutionHome() : join(home, 'evolution')
+    this.path = pathOverride ?? join(this.evolutionBase, 'feedback.json')
+    this.eventsPath = join(this.evolutionBase, 'events.json')
     this.warn = warn
     this.fence = fence
     this.service = service
@@ -158,7 +160,7 @@ export class EvolutionFeedback {
    * events log stays append-only on the base IO. */
   private bindIo(io: IoLike | undefined): IoLike | undefined {
     if (io === undefined) return undefined
-    const home = join(this.home, 'evolution')
+    const home = this.evolutionBase
     if (!isStoreV2Active(home)) {
       const feedbackPath = this.path
       if (feedbackPath === undefined) return io
