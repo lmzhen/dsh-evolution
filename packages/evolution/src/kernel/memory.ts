@@ -103,7 +103,13 @@ export class Kernel implements StoreKernel {
 
   async head(): Promise<ReadState<Head>> {
     if (this.closed) return { kind: 'unavailable', failure: new StoreUnavailableError('store is closed') }
-    return await this.readState(async () => await this.requireHead())
+    return await this.readState(async () => {
+      const head = await this.requireHead()
+      const commit = await this.readCommit(head.commitId)
+      if (commit === undefined) throw new StoreCorruptError('current head commit is missing', { commitId: head.commitId })
+      if (commitSha(commit) !== head.commitSha256) throw new StoreCorruptError('head commit hash does not match', { commitId: head.commitId })
+      return head
+    })
   }
 
   async bootstrap(): Promise<Head> {

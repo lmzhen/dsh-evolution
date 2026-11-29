@@ -285,6 +285,7 @@ describe('FileKernel', () => {
     })
     const commits = await fs.list('/home/evolution/commits')
     for (const commit of commits) await fs.remove(`/home/evolution/commits/${commit}`)
+    expect((await kernel.head()).kind).toBe('corrupt')
     await expect(kernel.snapshot()).rejects.toBeInstanceOf(StoreCorruptError)
   })
 
