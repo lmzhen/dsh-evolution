@@ -10,7 +10,7 @@ Design and execution plan:
 Current slice:
 
 - `src/index.ts` single public entry; package main/types/exports point at `lib/`; the source compiles as one package in the overlay harness (portable repo build mapping still pending);
-- `src/kernel/`: typed errors, commit/head/domain codecs, canonical hashing, commit/head/domain-root parsing, FsPort/MemoryFs, storage backends, backend-independent transaction kernel, GC, fault hooks, MemoryKernel/FileKernel, TreeManifest/materialize/converge primitives, PlatformFsPort/PlatformFence structural adapters; domain services register their codecs so GC traces live blobs after reopen;
+- `src/kernel/`: typed errors, commit/head/domain codecs, canonical hashing, commit/head/domain-root parsing, FsPort/MemoryFs, storage backends, backend-independent transaction kernel, durable idempotency results, GC, fault hooks, MemoryKernel/FileKernel, TreeManifest/materialize/converge primitives, PlatformFsPort/PlatformFence structural adapters; domain services register their codecs so GC traces live blobs after reopen;
 - `src/domains/skills/`: SkillService create/update/delete/list/get/history/undo/materialize over the kernel;
 - `src/domains/merge/`: MergeService run/progress/terminal/report plus candidate queue/decision/failure in one domain commit;
 - `src/domains/curation/`: CurationService pending → approved/rejected/expired → applied state machine;
@@ -29,6 +29,6 @@ Current slice:
 - `src/host/tools.ts`: registers operation tools; every tool has a parameters schema and a top-level output schema;
 - `src/host/routes.ts`: registers operation routes over the connection route seam;
 - `src/host/start.ts`: one host composition wiring file runtime + command/tool/route registration + disposal;
-- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, host render, host start, file-runtime, and real temp-directory acceptance (69 tests).
+- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, host render, host start, file-runtime, and real temp-directory acceptance (74 tests).
 
 Next: real platform fs/HomeFence wiring, command/tool/route handlers, then broader domains.

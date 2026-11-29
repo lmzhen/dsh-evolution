@@ -140,7 +140,7 @@ export class MemoryService {
       reads: ['memory'] as const,
       writes: ['memory'] as const,
       opId: options.opId,
-      idempotencyKey: options.opId,
+      idempotencyKey: `memory:${options.opId}`,
       ...(options.expectedHead === undefined ? {} : { expectedHead: options.expectedHead }),
     }
   }

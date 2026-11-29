@@ -102,7 +102,7 @@ export class UsageService {
       reads: ['usage'] as const,
       writes: ['usage'] as const,
       opId: options.opId,
-      idempotencyKey: options.opId,
+      idempotencyKey: `usage:${options.opId}`,
       ...(options.expectedHead === undefined ? {} : { expectedHead: options.expectedHead }),
     }
   }

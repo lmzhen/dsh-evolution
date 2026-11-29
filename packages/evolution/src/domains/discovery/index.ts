@@ -145,7 +145,7 @@ export class DiscoveryService {
       reads: ['discovery'] as const,
       writes: ['discovery'] as const,
       opId: options.opId,
-      idempotencyKey: options.opId,
+      idempotencyKey: `discovery:${options.opId}`,
       ...(options.expectedHead === undefined ? {} : { expectedHead: options.expectedHead }),
     }
   }

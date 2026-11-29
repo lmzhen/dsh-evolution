@@ -24,6 +24,13 @@ describe('host route adapter', () => {
     expect(await get({ method: 'GET', path: '/skills/get', query: { name: 'alpha' } })).toMatchObject({
       skill: { name: 'alpha' },
     })
+    const create = routes.registered.get('POST /skills/create')!
+    expect(await create({
+      method: 'POST',
+      path: '/skills/create',
+      body: { name: 'beta', description: 'Beta', files: [{ path: 'SKILL.md', text: '# Beta\n' }], opId: 'create-beta' },
+    })).toMatchObject({ skill: { name: 'beta' } })
+    expect(await list({ method: 'GET', path: '/skills' })).toMatchObject({ skills: [{ name: 'alpha' }, { name: 'beta' }] })
     dispose()
     expect(routes.registered.size).toBe(0)
     await runtime.dispose()

@@ -44,7 +44,7 @@ export function registerEvolutionTools(tools: ToolRuntimeLike, runtime: Evolutio
         schema: tool.output ?? {},
         render: (_args, value) => render(value),
       },
-      execute: async (args) => await operation.run(runtime, args),
+      execute: async (args) => await runtime.dispatch(tool.operation, args),
     }))
   }
   return () => { for (const dispose of disposers) dispose() }

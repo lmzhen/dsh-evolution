@@ -73,7 +73,7 @@ export class Kernel implements StoreKernel {
   private readonly now: () => number
   private readonly hooks: KernelHooks
   private readonly fence: FencePort
-  private readonly codecs = new Map<DomainId, DomainCodec<unknown>>()
+  private readonly codecs = new Map<DomainId, DomainCodec<unknown>[]>()
   private readonly idempotent = new Map<string, unknown>()
   private commitChain: Promise<void> = Promise.resolve()
   private closed = false
@@ -113,11 +113,19 @@ export class Kernel implements StoreKernel {
     if (this.idempotent.has(spec.idempotencyKey)) {
       return this.idempotent.get(spec.idempotencyKey) as T
     }
+    const durable = await this.findDurableIdempotent(spec.idempotencyKey)
+    if (durable !== undefined) {
+      this.idempotent.set(spec.idempotencyKey, durable)
+      return durable as T
+    }
 
     const baseHead = await this.readHead()
     const baseCommit = baseHead === undefined ? undefined : await this.readCommit(baseHead.commitId)
     if (baseHead !== undefined && baseCommit === undefined) {
       throw new StoreCorruptError('current head commit is missing', { commitId: baseHead.commitId })
+    }
+    if (baseHead !== undefined && baseCommit !== undefined && commitSha(baseCommit) !== baseHead.commitSha256) {
+      throw new StoreCorruptError('head commit hash does not match', { commitId: baseHead.commitId })
     }
     if (spec.expectedHead !== undefined && baseHead?.commitId !== spec.expectedHead) {
       throw new StoreConflictError('expected head does not match the published head', {
@@ -164,6 +172,7 @@ export class Kernel implements StoreKernel {
           domains: domainHashes,
           opId: spec.opId,
           idempotencyKey: spec.idempotencyKey,
+          ...(result === undefined ? {} : { idempotencyResult: this.serializableResult(result) }),
           ...(spec.actor === undefined ? {} : { actor: spec.actor }),
         }
         const commit = sealCommit(payload)
@@ -221,11 +230,13 @@ export class Kernel implements StoreKernel {
         liveObjects.add(hash)
         const bytes = await this.storage.readObject(hash)
         if (bytes === undefined) continue
-        const codec = this.codecs.get(domain)
-        if (codec === undefined) continue
+        const codecs = this.codecs.get(domain)
+        if (codecs === undefined) continue
         for (const raw of Object.values(parseDomainRoot(bytes, domain).records)) {
-          const value = codec.decode(raw)
-          for (const ref of codec.referencedBlobs?.(value) ?? []) liveObjects.add(ref.sha256)
+          for (const codec of codecs) {
+            const value = codec.decode(raw)
+            for (const ref of codec.referencedBlobs?.(value) ?? []) liveObjects.add(ref.sha256)
+          }
         }
       }
     }
@@ -266,14 +277,40 @@ export class Kernel implements StoreKernel {
 
   registerCodec<T>(codec: DomainCodec<T>): void {
     this.assertDomain(codec.id)
-    this.codecs.set(codec.id, codec as DomainCodec<unknown>)
+    const list = this.codecs.get(codec.id) ?? []
+    if (!list.includes(codec as DomainCodec<unknown>)) list.push(codec as DomainCodec<unknown>)
+    this.codecs.set(codec.id, list)
   }
 
   async readBlob(ref: { readonly sha256: string; readonly bytes: number }): Promise<Uint8Array> {
     const bytes = await this.storage.readObject(ref.sha256)
     if (bytes === undefined) throw new StoreCorruptError('blob object is missing', { sha256: ref.sha256 })
     if (bytes.byteLength !== ref.bytes) throw new StoreCorruptError('blob size does not match reference', { sha256: ref.sha256 })
+    if (sha256Hex(bytes) !== ref.sha256) throw new StoreCorruptError('blob content does not match its id', { sha256: ref.sha256 })
     return new Uint8Array(bytes)
+  }
+
+  private async findDurableIdempotent(key: string): Promise<unknown | undefined> {
+    const head = await this.readHead()
+    let cursor = head?.commitId
+    let seen = 0
+    while (cursor !== undefined && seen < 1000) {
+      const commit = await this.readCommit(cursor)
+      if (commit === undefined) return undefined
+      if (commit.idempotencyKey === key && commit.idempotencyResult !== undefined) return commit.idempotencyResult
+      cursor = commit.parent ?? undefined
+      seen += 1
+    }
+    return undefined
+  }
+
+  private serializableResult(result: unknown): unknown | undefined {
+    try {
+      const text = JSON.stringify(result)
+      return text === undefined ? undefined : JSON.parse(text) as unknown
+    } catch {
+      return undefined
+    }
   }
 
   private async readState<T>(read: () => Promise<T>): Promise<ReadState<T>> {
@@ -297,7 +334,13 @@ export class Kernel implements StoreKernel {
     } catch (error) {
       throw new StoreUnavailableError('head read failed', error)
     }
-    if (text === undefined) return undefined
+    if (text === undefined) {
+      const commits = await this.storage.listCommitIds()
+      if (commits.length > 0) {
+        throw new StoreCorruptError('head is missing while commits exist', { commits: commits.length })
+      }
+      return undefined
+    }
     return parseHead(text)
   }
 
@@ -323,6 +366,7 @@ export class Kernel implements StoreKernel {
       if (hash === undefined) continue
       const bytes = await this.storage.readObject(hash)
       if (bytes === undefined) throw new StoreCorruptError(`domain ${domain} object is missing`, { domain })
+      if (sha256Hex(bytes) !== hash) throw new StoreCorruptError(`domain ${domain} object hash does not match`, { domain })
       roots.set(domain, new Map(Object.entries(parseDomainRoot(bytes, domain).records)))
     }
     return roots

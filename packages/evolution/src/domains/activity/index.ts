@@ -63,7 +63,7 @@ export class ActivityService {
       reads: ['activity'],
       writes: ['activity'],
       opId: options.opId,
-      idempotencyKey: options.opId,
+      idempotencyKey: `activity:${options.opId}`,
       ...(options.expectedHead === undefined ? {} : { expectedHead: options.expectedHead }),
     }, tx => {
       tx.put(codec, eventKey(event), event)

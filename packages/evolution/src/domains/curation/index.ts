@@ -164,7 +164,7 @@ export class CurationService {
       reads: ['curation'] as const,
       writes: ['curation'] as const,
       opId: options.opId,
-      idempotencyKey: options.opId,
+      idempotencyKey: `curation:${options.opId}`,
       ...(options.expectedHead === undefined ? {} : { expectedHead: options.expectedHead }),
     }
   }

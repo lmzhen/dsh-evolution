@@ -56,4 +56,14 @@ describe('MergeService', () => {
       expect.objectContaining({ id: 'q1', attempts: 1, lastError: 'engine timeout' }),
     ])
   })
+
+  it('keeps report bodies alive through GC', async () => {
+    const { kernel, merge } = service()
+    await kernel.bootstrap()
+    await merge.startRun({ kind: 'scan' }, { opId: 'start' })
+    await merge.finish('run-1', { state: 'succeeded', totals: { merged: 1, kept: 0, pending: 0, failed: 0 }, body: { pairs: [] } }, { opId: 'finish' })
+    const gc = await kernel.collectGarbage(1)
+    expect(gc.removedCommits).toBeGreaterThan(0)
+    expect(await merge.readReportBody('run-1')).toEqual({ pairs: [] })
+  })
 })

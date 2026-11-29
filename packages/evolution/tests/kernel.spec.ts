@@ -217,6 +217,19 @@ describe('MemoryKernel', () => {
     expect(snapshot.query(keys, 'x')).toEqual(['a'])
   })
 
+  it('dedupes a retry from the durable commit after an after-head failure', async () => {
+    const { kernel, fault } = kernelWithFault('after-head')
+    fault.current = 'after-head'
+    await expect(kernel.transact(spec({ idempotencyKey: 'durable', opId: 'durable' }), tx => {
+      tx.put(notes, 'a', { text: 'one' })
+      return 'done'
+    })).rejects.toThrow('injected crash')
+    fault.current = undefined
+    const commitsAfterFailure = (await kernel.inspect()).commits
+    expect(await kernel.transact(spec({ idempotencyKey: 'durable', opId: 'durable' }), () => 'second')).toBe('done')
+    expect((await kernel.inspect()).commits).toBe(commitsAfterFailure)
+  })
+
   it('rejects writes to an undeclared domain and requires reads for writes', async () => {
     const kernel = new MemoryKernel()
     await expect(kernel.transact(spec({ reads: [], writes: ['meta'] }), tx => {

@@ -71,6 +71,30 @@ describe('FileKernel fault injection', () => {
     expect((await kernel.head()).kind).toBe('not-initialized')
   })
 
+  it('fails closed when head is missing but commits exist', async () => {
+    const fs = new MemoryFs()
+    const kernel = new FileKernel(fs, '/home')
+    await kernel.transact(spec('a'), tx => { tx.put(notes, 'a', { text: 'one' }) })
+    await fs.remove('/home/head.json')
+    expect((await kernel.head()).kind).toBe('corrupt')
+    await expect(kernel.bootstrap()).rejects.toThrow(/head is missing/)
+    await expect(kernel.collectGarbage(1)).rejects.toThrow(/head is missing/)
+  })
+
+  it('fails closed when a domain root object is tampered', async () => {
+    const fs = new MemoryFs()
+    const kernel = new FileKernel(fs, '/home')
+    await kernel.transact(spec('a'), tx => { tx.put(notes, 'a', { text: 'one' }) })
+    const commits = await fs.list('/home/commits')
+    const commitText = await fs.readText(`/home/commits/${commits[0]}`)
+    const commit = JSON.parse(commitText!) as { domains: { meta: string } }
+    const path = `/home/objects/${commit.domains.meta}`
+    const bytes = await fs.readBytes(path)
+    const text = new TextDecoder().decode(bytes).replace('"one"', '"two"')
+    await fs.writeBytesAtomic(path, new TextEncoder().encode(text))
+    await expect(kernel.snapshot()).rejects.toThrow(/hash does not match/)
+  })
+
   it('serializes two kernels with one fence and rejects the stale writer', async () => {
     const fs = new MemoryFs()
     const fence = new SerialFence()

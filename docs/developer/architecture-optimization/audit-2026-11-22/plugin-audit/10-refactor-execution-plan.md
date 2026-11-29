@@ -400,12 +400,34 @@ before-materialize | mid-materialize | after-materialize
 - 真机只读导入（2026-11-29，`D:\dsh-homes\web`，NodeFsPort + MemoryKernel）：源 `skills` 目录 46 个，imported=46、skipped=0、failed=0，store list=46；未修改旧 home。当前只导当前版本树，不导 `.history`/`.archive`，也不处理二进制文件。
 - `src/surface/skill-operations.ts` + `src/surface/merge-operations.ts` + `src/surface/curation-operations.ts` + `src/surface/data-operations.ts` + `src/runtime/runtime.ts`：skills/merge/curation/activity/discovery/memory/usage operations、一个 runtime root、bootstrap/converge、dispatch；operation 表与七个 domain 已打通；activity.append/discovery.start/discovery.finish/memory.create/usage.increment 也走同一表。
 - `createFileEvolutionRuntime(fs, root, fence)`：FileKernel + fence + 全部 domain 的单一 file-backed composition root；MemoryFs 测试覆盖创建、写、dispose、重开读取。
-- **GC codec 修复**：每个 domain service 构造时向 kernel 注册其 DomainCodec；重开 FileKernel 后 GC 用 referencedBlobs 保留 live skill blob（新增重开+GC 测试），避免重启后首次 GC 误删报告/树 blob。
-- `tests/kernel.spec.ts`：18 个内存/FileKernel 测试；`tests/faults.spec.ts`：3 个 file-level 故障注入测试；`tests/skills.spec.ts`：4 个 skill domain 测试；`tests/merge.spec.ts`：3 个 merge run/report/queue 测试；`tests/curation.spec.ts`：2 个 curation 状态机测试；`tests/activity.spec.ts`：1 个 activity 事件测试；`tests/memory.spec.ts`：2 个 memory 文档测试；`tests/usage.spec.ts`：1 个 usage 计数测试；`tests/discovery.spec.ts`：2 个 discovery session 测试；`tests/legacy-skills.spec.ts`：1 个旧技能目录导入测试；`tests/legacy-merge.spec.ts`：2 个旧 merge runs/reports/queue 导入测试；`tests/legacy-curation.spec.ts`：1 个旧 curation 导入测试；`tests/legacy-home.spec.ts`：1 个合并导入入口测试；`tests/host-commands.spec.ts`：2 个平台命令注册/分发/本地化测试；`tests/host-tools.spec.ts`：1 个平台 tool 注册/执行测试；`tests/host-routes.spec.ts`：1 个平台 route 注册/分发测试；`tests/host-render.spec.ts`：1 个 en/zh command 文本测试；`tests/host-start.spec.ts`：1 个 host 组合/dispose 测试；`tests/file-runtime.spec.ts`：2 个 FileKernel+fence 组合 runtime 重开/GC 测试；`tests/platform.spec.ts`：4 个平台适配器测试；`tests/surface.spec.ts`：3 个 operation 表测试；`tests/command-router.spec.ts`：2 个 command group 路由测试；`tests/route-router.spec.ts`：2 个 route 路由测试；`tests/runtime.spec.ts`：8 个 runtime/operation dispatch/command/route 测试；`tests/node-fs.spec.ts` + `tests/support/node-fs-port.ts`：真实临时目录验收。
-- 合计 69 个测试；以 overlay 的 vitest 运行：69/69 通过；用独立 `tsc --strict` 对 kernel/domain/platform/surface/runtime/migrate/host 文件类型检查通过。
+- **GC codec 修复（审计 K4）**：codec registry 从单 codec 改为每 domain 多 codec 列表；merge run/report/queue 同时注册，GC 收集所有 codec 的 referencedBlobs；新增 merge report+G C 测试。
+- **幂等修复（审计 K1/K2）**：commit 持久化 `idempotencyResult`；重试先扫 head 链的 commit，after-head 崩溃后同 key 重试直接返回原结果，不再二次应用；各操作把 opId 命名空间化（skills.create/update/delete/undo、merge、curation、activity、memory、usage、discovery），跨操作同 opId 不再串结果；新增跨操作同 opId 测试。
+- **head 缺失 fail-closed（审计 K6）**：head 缺失但 commits 存在时 `readHead` 抛 StoreCorrupt，`bootstrap`/GC 拒绝重根/清库；新增测试。
+- **对象完整性（审计 K3/K9）**：domain root 读入校验 sha256；blob 读入校验 sha256+size；transact 前校验 head.commitSha256 与 commit 实际 hash；新增同长度篡改测试。
+- **POST route 修复（审计 X1）**：无 `parseRoute` 的 POST 路由把 JSON object body 作为输入；GET query 仍拒绝；host-routes 测试真实 POST `/skills/create` 并读回。
+- **skill 名称校验（审计 S1 部分）**：`requireName` 改为 kebab-case；仍待补 SKILL.md frontmatter 校验。
+- **tool authority（审计 X3 部分）**：host tools `execute` 改为 `runtime.dispatch(operation,args)`，不再直接调用 operation.run。
+- `tests/kernel.spec.ts`：19 个内存/FileKernel 测试；`tests/faults.spec.ts`：5 个 file-level 故障注入测试；`tests/skills.spec.ts`：4 个 skill domain 测试；`tests/merge.spec.ts`：4 个 merge run/report/queue/GC 测试；`tests/curation.spec.ts`：2 个 curation 状态机测试；`tests/activity.spec.ts`：1 个 activity 事件测试；`tests/memory.spec.ts`：2 个 memory 文档测试；`tests/usage.spec.ts`：1 个 usage 计数测试；`tests/discovery.spec.ts`：2 个 discovery session 测试；`tests/legacy-skills.spec.ts`：1 个旧技能目录导入测试；`tests/legacy-merge.spec.ts`：2 个旧 merge runs/reports/queue 导入测试；`tests/legacy-curation.spec.ts`：1 个旧 curation 导入测试；`tests/legacy-home.spec.ts`：1 个合并导入入口测试；`tests/host-commands.spec.ts`：2 个平台命令注册/分发/本地化测试；`tests/host-tools.spec.ts`：1 个平台 tool 注册/执行测试；`tests/host-routes.spec.ts`：1 个平台 route 注册/分发测试；`tests/host-render.spec.ts`：1 个 en/zh command 文本测试；`tests/host-start.spec.ts`：1 个 host 组合/dispose 测试；`tests/file-runtime.spec.ts`：2 个 FileKernel+fence 组合 runtime 重开/GC 测试；`tests/platform.spec.ts`：4 个平台适配器测试；`tests/surface.spec.ts`：3 个 operation 表测试；`tests/command-router.spec.ts`：2 个 command group 路由测试；`tests/route-router.spec.ts`：2 个 route 路由测试；`tests/runtime.spec.ts`：9 个 runtime/operation dispatch/command/route 测试；`tests/node-fs.spec.ts` + `tests/support/node-fs-port.ts`：真实临时目录验收。
+- 合计 74 个测试；以 overlay 的 vitest 运行：74/74 通过；用独立 `tsc --strict` 对 kernel/domain/platform/surface/runtime/migrate/host 文件类型检查通过。
 - 这是**参考内核 + MemoryFs/FileStorage + tree projection + skills/merge/curation/activity/memory/usage/discovery domain + platform adapters + operation registry + runtime root + converge 校验 + NodeFs 验收**，尚未接真实 `ctx.fs`（缺二进制写）、HomeFence 实例、真实 command/tool/route 注册和 package 构建注册；下一轮接真实平台 adapter 与 command/tool/route 注册。
 - FsPort 合约补充：`list(non-directory)` 必须返回 `[]`（不是抛错），否则 tree stale 扫描会把文件当目录；平台适配器需显式处理 `FS_NOT_DIRECTORY`。
 - 平台 fs 现状核对：`@deepseek-ai/dsh-fs` 有 `readBytes`，但公开写面只有 `writeText`/`editText`，没有 `writeBytes`；因此 P-ADR-02 的二进制原子写是平台适配器的硬前置。适配器不得用 base64/文本写来做“兼容二进制”，那会把目标存储放大并掩盖平台缺口。
 - 平台 command 现状核对：`CommandDefinition.name` 是单个 lowercase token，剩余文本在 `CommandInvocation.rawInput`。当前 operation 表里的 `/evolution skills list` 是**逻辑命令文本**；`CommandRouter` 已按 group=`evolution` + rawInput=`skills list` 做路由，真实注册适配器仍必须使用平台单 token name，不得把含空格的字符串直接注册为命令名。
 
-在这个切片通过前，不开始大规模 domain 迁移；避免“边写边改协议”。
+### 11.2 独立审计结果（2026-11-29，`kernel-review`，只读）
+
+结论：**无确认 P0**；11 个 P1，集中在内核事务/GC/读完整性与 surface route。
+
+本轮已修复：
+
+- K1 崩溃后重试重复应用 → commit 持久化 `idempotencyResult`，重试扫 head 链；
+- K2 跨操作同 opId 串结果/跳过写入 → 各操作 opId 命名空间化；
+- K3 只校验大小不校验内容 → domain root/blob 校验 sha256；
+- K4 GC 只保留最后注册 codec → 每 domain 多 codec；
+- K6 head 缺失被当成未初始化并重建 → commits 存在时 fail closed；
+- K9 head.commitSha256 不校验 → transact 前比对；
+- X1 所有 POST route 无输入 → JSON body 作为输入；
+- S1 部分：skill 名称改 kebab-case；
+- X3 部分：host tools 改为 `runtime.dispatch`。
+
+仍开放的 P1：K5 GC 不在 fence 内、K7 平台读写无重试/durability、K8 blob ref 未校验、K10 close 非 quiescent、K11 fence 可缺省、K12 无冲突重试、K13 平台无 `writeBytes`（真实宿主不可用）、C1 converge 只做校验、X2 command 输入缺失、X4 错误码丢失、S1 frontmatter 未校验、S2 历史复活、M1 queue 非法转移。P2：G1–G5 迁移时间戳/report 伪造/无 marker/路径读/二进制导入等。

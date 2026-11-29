@@ -79,7 +79,7 @@ const reportCodec: DomainCodec<MergeReportRecord> = {
   version: 1,
   encode: value => value,
   decode: raw => raw as MergeReportRecord,
-  referencedBlobs: value => [value.body],
+  referencedBlobs: value => (value.body === undefined ? [] : [value.body]),
 }
 
 const queueCodec: DomainCodec<MergeQueueEntry> = {
@@ -392,7 +392,7 @@ export class MergeService {
       reads: ['merge'] as const,
       writes: ['merge'] as const,
       opId: options.opId,
-      idempotencyKey: options.opId,
+      idempotencyKey: `merge:${options.opId}`,
       ...(options.expectedHead === undefined ? {} : { expectedHead: options.expectedHead }),
     }
   }

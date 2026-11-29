@@ -83,8 +83,8 @@ function requireName(name: string): string {
   if (typeof name !== 'string' || name.length === 0 || name.length > 128) {
     throw new StoreFailure('store-invalid-value', 'user', 'skill name must be 1..128 characters')
   }
-  if (name.includes('/') || name.includes('\\') || name === '.' || name === '..' || name.includes('\0')) {
-    throw new StoreFailure('store-invalid-value', 'user', `invalid skill name: ${name}`)
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name)) {
+    throw new StoreFailure('store-invalid-value', 'user', `skill name must be kebab-case: ${name}`)
   }
   return name
 }
@@ -187,7 +187,7 @@ export class SkillService {
       reads: ['skills'],
       writes: ['skills'],
       opId: options.opId,
-      idempotencyKey: options.opId,
+      idempotencyKey: `skills.create:${options.opId}`,
       ...(options.expectedHead === undefined ? {} : { expectedHead: options.expectedHead }),
     }, tx => {
       if (tx.get(skillCodec, skillKey(name)) !== undefined) {
@@ -213,7 +213,7 @@ export class SkillService {
       reads: ['skills'],
       writes: ['skills'],
       opId: options.opId,
-      idempotencyKey: options.opId,
+      idempotencyKey: `skills.update:${options.opId}`,
       ...(options.expectedHead === undefined ? {} : { expectedHead: options.expectedHead }),
     }, tx => {
       const current = tx.get(skillCodec, skillKey(name))
@@ -239,7 +239,7 @@ export class SkillService {
       reads: ['skills'],
       writes: ['skills'],
       opId: options.opId,
-      idempotencyKey: options.opId,
+      idempotencyKey: `skills.delete:${options.opId}`,
       ...(options.expectedHead === undefined ? {} : { expectedHead: options.expectedHead }),
     }, tx => {
       const current = tx.get(skillCodec, skillKey(name))
@@ -268,7 +268,7 @@ export class SkillService {
       reads: ['skills'],
       writes: ['skills'],
       opId: options.opId,
-      idempotencyKey: options.opId,
+      idempotencyKey: `skills.undo:${options.opId}`,
       ...(options.expectedHead === undefined ? {} : { expectedHead: options.expectedHead }),
     }, tx => {
       const current = tx.get(skillCodec, skillKey(name))

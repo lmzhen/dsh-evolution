@@ -86,6 +86,7 @@ export interface CommitPayload {
   readonly domains: Partial<Record<DomainId, string>>
   readonly opId: string
   readonly idempotencyKey: string
+  readonly idempotencyResult?: unknown
   readonly actor?: Actor
 }
 

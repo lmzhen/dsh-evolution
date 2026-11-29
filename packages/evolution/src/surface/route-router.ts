@@ -21,10 +21,19 @@ export class RouteRouter<Context> {
     if (operationId === undefined) throw new StoreFailure('store-invalid-value', 'user', `unknown route: ${request.method} ${request.path}`)
     const operation = this.registry.get(operationId)
     if (operation === undefined) throw new StoreFailure('store-invalid-value', 'bug', `operation missing from route: ${operationId}`)
-    const hasInput = (request.query !== undefined && Object.keys(request.query).length > 0) || request.body !== undefined
-    const input = operation.parseRoute !== undefined
-      ? operation.parseRoute(request)
-      : hasInput ? this.unexpectedInput(request) : {}
+    let input: unknown
+    if (operation.parseRoute !== undefined) {
+      input = operation.parseRoute(request)
+    } else if (request.body !== undefined) {
+      if (typeof request.body !== 'object' || request.body === null || Array.isArray(request.body)) {
+        throw new StoreFailure('store-invalid-value', 'user', `route body must be an object: ${request.method} ${request.path}`)
+      }
+      input = request.body
+    } else if (request.query !== undefined && Object.keys(request.query).length > 0) {
+      throw this.unexpectedInput(request)
+    } else {
+      input = {}
+    }
     return { operation: operationId, result: await this.invoke(operationId, input) }
   }
 

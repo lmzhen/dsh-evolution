@@ -24,6 +24,7 @@ export function commitPayloadOf(commit: Commit): CommitPayload {
     domains: commit.domains,
     opId: commit.opId,
     idempotencyKey: commit.idempotencyKey,
+    ...(commit.idempotencyResult === undefined ? {} : { idempotencyResult: commit.idempotencyResult }),
     ...(commit.actor === undefined ? {} : { actor: commit.actor }),
   }
 }
@@ -130,6 +131,7 @@ export function parseCommit(text: string, path = 'commit.json'): Commit {
     domains,
     opId,
     idempotencyKey,
+    ...(record.idempotencyResult === undefined ? {} : { idempotencyResult: record.idempotencyResult }),
     ...(actor === undefined ? {} : { actor }),
   }
   assertCommitSelfConsistent(commit)

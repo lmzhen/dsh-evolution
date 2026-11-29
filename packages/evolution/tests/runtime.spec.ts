@@ -123,6 +123,15 @@ describe('EvolutionRuntime', () => {
     await runtime.dispose()
   })
 
+  it('does not share idempotency across different operations', async () => {
+    const runtime = await createEvolutionRuntime(new MemoryKernel(), { now: () => 1_000 })
+    await runtime.dispatch('skills.create', { name: 'alpha', description: 'Alpha', files, opId: 'same-key' })
+    await runtime.dispatch('memory.create', { title: 'note', body: 'body', opId: 'same-key' })
+    expect((await runtime.dispatch('skills.list', {})) as { skills: unknown[] }).toMatchObject({ skills: [{ name: 'alpha' }] })
+    expect((await runtime.dispatch('memory.list', {})) as { records: unknown[] }).toMatchObject({ records: [{ title: 'note' }] })
+    await runtime.dispose()
+  })
+
   it('rejects unknown operations', async () => {
     const runtime = await createEvolutionRuntime(new MemoryKernel())
     await expect(runtime.dispatch('skills.missing', {})).rejects.toThrow(/unknown operation/)

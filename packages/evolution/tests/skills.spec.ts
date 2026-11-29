@@ -51,7 +51,7 @@ describe('SkillService', () => {
     await expect(skills.create({ name: 'bad', description: 'B', files: [{ path: '../escape', text: 'x' }] }, { opId: 'bad' }))
       .rejects.toThrow(/forbidden segment|relative/)
     await expect(skills.create({ name: 'bad/name', description: 'B', files }, { opId: 'bad-name' }))
-      .rejects.toThrow(/invalid skill name/)
+      .rejects.toThrow(/kebab-case/)
   })
 
   it('materializes the current manifest into the projection root', async () => {
