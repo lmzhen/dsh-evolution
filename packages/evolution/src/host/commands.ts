@@ -1,6 +1,7 @@
 /** Host command adapter: registers the single `evolution` command group. */
 
 import type { EvolutionRuntime } from '../runtime/runtime.ts'
+import type { CommandLocale } from './locale.ts'
 import { renderCommandResult } from './render.ts'
 
 export interface CommandDispatchLike {
@@ -31,7 +32,7 @@ export interface CommandRuntimeLike {
 export function registerEvolutionCommand(
   commands: CommandRuntimeLike,
   router: CommandDispatchLike,
-  options: { readonly name?: string; readonly description?: string } = {},
+  options: { readonly name?: string; readonly description?: string; readonly locale?: CommandLocale } = {},
 ): () => void {
   return commands.register({
     name: options.name ?? 'evolution',
@@ -40,7 +41,7 @@ export function registerEvolutionCommand(
     async handler(invocation) {
       try {
         const result = await router.dispatch(options.name ?? 'evolution', invocation.rawInput)
-        return { kind: 'success', text: renderCommandResult(result.operation, result.result) }
+        return { kind: 'success', text: renderCommandResult(result.operation, result.result, options.locale ?? 'en') }
       } catch (error) {
         return { kind: 'error', text: error instanceof Error ? error.message : String(error) }
       }

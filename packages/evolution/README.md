@@ -25,10 +25,10 @@ Current slice:
 - `src/migrate/legacy-curation.ts`: read-only import of legacy pending review items;
 - `src/migrate/legacy-home.ts`: one idempotent read-only import entry for skills/merge/queue/curation;
 - `src/host/commands.ts`: registers the single platform `evolution` command over the operation router;
-- `src/host/render.ts`: human-readable command result text for the main domains, with an en/zh dictionary in `locale.ts`;
+- `src/host/render.ts`: human-readable command result text with an en/zh dictionary; locale is passed through `registerEvolutionCommand`;
 - `src/host/tools.ts`: registers operation tools; every tool has a parameters schema and a top-level output schema;
 - `src/host/routes.ts`: registers operation routes over the connection route seam;
 - `src/host/start.ts`: one host composition wiring file runtime + command/tool/route registration + disposal;
-- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, host render, host start, file-runtime, and real temp-directory acceptance (67 tests).
+- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, host render, host start, file-runtime, and real temp-directory acceptance (68 tests).
 
 Next: real platform fs/HomeFence wiring, command/tool/route handlers, then broader domains.

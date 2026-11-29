@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryKernel } from '../src/kernel/index.ts'
 import { createEvolutionRuntime } from '../src/runtime/runtime.ts'
-import { registerRuntimeCommand, type CommandRuntimeLike } from '../src/host/commands.ts'
+import { registerEvolutionCommand, registerRuntimeCommand, type CommandRuntimeLike } from '../src/host/commands.ts'
 
 class FakeCommands implements CommandRuntimeLike {
   definition: { name: string; description: string; handler: (invocation: { rawInput: string }) => unknown } | undefined
@@ -26,6 +26,16 @@ describe('host command adapter', () => {
     expect(failure.text).toMatch(/unknown subcommand/)
     dispose()
     expect(commands.definition).toBeUndefined()
+    await runtime.dispose()
+  })
+
+  it('passes the configured locale to command rendering', async () => {
+    const runtime = await createEvolutionRuntime(new MemoryKernel(), { now: () => 1_000 })
+    const commands = new FakeCommands()
+    const dispose = registerEvolutionCommand(commands, runtime.commands, { locale: 'zh' })
+    const result = await commands.definition!.handler({ rawInput: 'skills list' }) as { kind: string; text: string }
+    expect(result).toEqual({ kind: 'success', text: '暂无技能。' })
+    dispose()
     await runtime.dispose()
   })
 })
