@@ -1,6 +1,6 @@
 # DCR-85 纯插件侧长期设计（Supersedes P-ADR-02）
 
-- 状态：**Draft / 待用户确认后实施**
+- 状态：**Implemented（store slice）；真实 ctx.fs/client 接线待完成**
 - 范围：`@lmzhen/dsh-evolution` 的 store、IO、skill tree、迁移、失败模型
 - 取代：`13-platform-seam-adr.md`（该 ADR 请求平台新增 `writeBytesAtomic`/fsync，违反纯插件侧约束）
 
@@ -83,8 +83,10 @@ skill 的文件集合限定为 UTF-8 文本：
 export interface FsPort {
   readText(path: string): Promise<string | undefined>
   writeTextAtomic(path: string, text: string): Promise<void>
+  readBytes(path: string): Promise<Uint8Array | undefined> // read-only: legacy UTF-8 validation
   list(path: string): Promise<readonly string[]>
   remove(path: string): Promise<void>
+  exists(path: string): Promise<boolean>
 }
 ```
 
@@ -257,12 +259,12 @@ interface SkillFileInput {
 
 ## 9. 验收判据
 
-- [ ] `FsPort` 无 `writeBytesAtomic`；只读 `readBytes` 仅用于迁移校验；
-- [ ] object 文件是文本信封，读回字节 hash/长度一致；
-- [ ] 所有损坏用例 fail closed；
-- [ ] 含二进制 skill 整条 `failed`，无部分树；
-- [ ] 进程崩溃恢复通过；
-- [ ] 真实 `ctx.fs` 上 create/reopen/GC/import 通过；
+- [x] `FsPort` 无 `writeBytesAtomic`；只读 `readBytes` 仅用于迁移校验；
+- [x] object 文件是文本信封，读回字节 hash/长度一致；
+- [x] 所有损坏用例 fail closed；
+- [x] 含二进制 skill 整条 `failed`，无部分树；
+- [x] 进程崩溃恢复通过（MemoryKernel / FileKernel 故障注入）；
+- [ ] 真实 `ctx.fs` 上 create/reopen/GC/import 通过（未接线）；
 - [ ] 文档不再要求平台改动，K7/K13 从阻塞项移除，改为失败模型说明；
 - [ ] 独立复核 P0=0/P1=0。
 
@@ -271,5 +273,5 @@ interface SkillFileInput {
 - base64 体积/CPU：对文本 skill 可接受，设置 8 MiB 上限；
 - 掉电可能丢最后一次提交：平台能力边界，文档明示；
 - 旧 profile 的二进制 skill 无法迁移：整条 failed，需要用户手工转文本或放弃；
-- 大对象一次性读入内存：8 MiB 上限控制；
+- 大对象一次性读入内存：blob 8 MiB、domain root 64 MiB 上限控制；domain root 超限会 fail transaction，长期需要 activity/history 保留策略；
 - `ctx.fs.writeText` 是否严格 atomic 依赖平台契约；若平台只保证 rename 原子而不保证崩溃一致，按 §4.2 处理。

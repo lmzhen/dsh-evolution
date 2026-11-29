@@ -198,6 +198,7 @@ export class Kernel implements StoreKernel {
     transaction.recordIdempotency(spec.idempotencyKey, result)
 
     const rootObjects = new Map<string, Uint8Array>()
+    const blobObjects = new Map<string, Uint8Array>()
     const domainHashes: Partial<Record<DomainId, string>> = { ...(baseCommit?.domains ?? {}) }
     for (const [domain, records] of transaction.writes()) {
       const bytes = encodeDomainRoot(records)
@@ -206,7 +207,7 @@ export class Kernel implements StoreKernel {
       domainHashes[domain] = hash
     }
     for (const [hash, bytes] of transaction.takeBlobs()) {
-      if (!rootObjects.has(hash)) rootObjects.set(hash, bytes)
+      if (!rootObjects.has(hash)) blobObjects.set(hash, bytes)
     }
 
     const expectedAtCommit = spec.expectedHead ?? baseHead?.commitId
@@ -223,7 +224,11 @@ export class Kernel implements StoreKernel {
         // Objects and commit/head must be one fenced unit: a concurrent GC may only
         // delete objects unreachable from the published head, so an in-flight object
         // cannot be visible to GC between its write and the commit that reaches it.
-        for (const [hash, bytes] of rootObjects) await this.storage.writeObject(hash, bytes)
+        for (const [hash, bytes] of rootObjects) await this.storage.writeObject(hash, bytes, 'root')
+        for (const [hash, bytes] of blobObjects) {
+          if (rootObjects.has(hash)) continue
+          await this.storage.writeObject(hash, bytes, 'blob')
+        }
         this.hooks.onFault?.('after-objects')
         const payload: CommitPayload = {
           schemaVersion: 1,

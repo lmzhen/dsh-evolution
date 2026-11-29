@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { FileStorage, MemoryFs } from '../src/kernel/index.ts'
-import { decodeObject, encodeObject, MAX_OBJECT_BYTES } from '../src/kernel/object.ts'
+import { FileStorage, MemoryFs, MemoryKernel, materializeTree, type TreeManifest } from '../src/kernel/index.ts'
+import { decodeObject, encodeObject, MAX_OBJECT_BYTES, MAX_ROOT_BYTES } from '../src/kernel/object.ts'
 import { sha256Hex } from '../src/kernel/canonical.ts'
 
 describe('text object envelope', () => {
@@ -26,9 +26,39 @@ describe('text object envelope', () => {
     expect(() => decodeObject(JSON.stringify({ ...parsed, bytes: 99 }), hash)).toThrow(/size/)
   })
 
-  it('rejects malformed envelopes and oversized objects', () => {
-    expect(() => decodeObject('not json', '0'.repeat(64))).toThrow(/valid JSON/)
-    expect(() => decodeObject('{}', '0'.repeat(64))).toThrow(/version/)
-    expect(() => encodeObject(new Uint8Array(MAX_OBJECT_BYTES + 1))).toThrow(/exceeds/)
+  it('handles empty, one-byte, and size boundaries', () => {
+    const empty = new Uint8Array(0)
+    expect(decodeObject(encodeObject(empty), sha256Hex(empty))).toEqual(empty)
+    const one = new Uint8Array([7])
+    expect(decodeObject(encodeObject(one), sha256Hex(one))).toEqual(one)
+    const exact = new Uint8Array(8)
+    expect(encodeObject(exact, 8)).toContain('"bytes":8')
+    expect(() => encodeObject(new Uint8Array(9), 8)).toThrow(/exceeds 8 bytes/)
+    expect(encodeObject(new Uint8Array(9), MAX_ROOT_BYTES)).toContain('"bytes":9')
+    expect(MAX_ROOT_BYTES).toBeGreaterThan(MAX_OBJECT_BYTES)
+  })
+
+  it('rejects malformed envelopes and invalid base64', () => {
+    const bytes = new Uint8Array([1, 2, 3])
+    const hash = sha256Hex(bytes)
+    const parsed = JSON.parse(encodeObject(bytes)) as Record<string, unknown>
+    expect(() => decodeObject('not json', hash)).toThrow(/valid JSON/)
+    expect(() => decodeObject('{}', hash)).toThrow(/version/)
+    expect(() => decodeObject(JSON.stringify({ ...parsed, encoding: 'hex' }), hash)).toThrow(/encoding/)
+    expect(() => decodeObject(JSON.stringify({ ...parsed, data: 'A===' }), hash)).toThrow(/base64/)
+    expect(() => decodeObject(JSON.stringify({ ...parsed, data: 'AB==' }), hash)).toThrow(/canonical/)
+  })
+
+  it('refuses to materialize a non-UTF-8 blob', async () => {
+    const kernel = new MemoryKernel()
+    const ref = await kernel.transact({
+      reads: [],
+      writes: [],
+      opId: 'blob',
+      idempotencyKey: 'blob',
+    }, tx => tx.blob(new Uint8Array([0xff, 0xfe])))
+    const manifest: TreeManifest = { version: 1, files: [{ path: 'SKILL.md', blob: ref }] }
+    await expect(materializeTree(new MemoryFs(), '/tree', 'c1', manifest, blob => kernel.readBlob(blob)))
+      .rejects.toThrow(/not UTF-8/)
   })
 })

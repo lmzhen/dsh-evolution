@@ -468,9 +468,9 @@ export async function apply(ctx, config) {
 
 ### 7.2 一个 fs，取消家族 IO provider
 
-- 平台 `ctx.fs`（fs-local）是唯一文件接缝；family kernel 只依赖一个 `FsPort`（read/readBytes/writeAtomic/list/stat/rename/delete）。
+- 平台 `ctx.fs`（fs-local）是唯一文件接缝；family kernel 只依赖一个 `FsPort`（readText/writeTextAtomic/list/remove/exists；只读 readBytes 仅用于旧数据 UTF-8 校验）。
 - 删除 `evolution-io-registry`、`io-node`、`io-platform` 两 provider 双默认：family 不再注册 IO provider，也不再自带 `.bak` 原子写。
-- 平台 fs 需要补齐：二进制读写、durable atomic、目录列举/原子替换；若已有则以现有 API 为准。
+- 平台 fs 不需要补齐任何新 API：object 写走文本信封；skill 只支持 UTF-8 文本；不要求平台 durable atomic。
 - 这把 06-P1-1、01-P2-4/P2-10、05-P2-1 等 IO 尾部债一次性移除。
 
 ### 7.3 请求上下文（locale/requestId/actor）

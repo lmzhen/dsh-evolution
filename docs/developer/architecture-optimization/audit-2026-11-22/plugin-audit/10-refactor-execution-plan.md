@@ -2,6 +2,9 @@
 
 本文件把 [09-optimal-refactor-blueprint](09-optimal-refactor-blueprint.md) 从目标蓝图落成可执行的工程计划：当前→目标差距、平台 ADR、Kernel 详细设计、workstreams/里程碑、迁移/验收/回退。它是重构期间的**执行基线**；09 是目标基线，08 是约束基线。
 
+> **2026-11-30 纯插件侧修订**：P-ADR-01（平台 fsync/durable atomic）与 P-ADR-02（平台 writeBytesAtomic）**作废**，本插件不得要求平台改动。§2 的 P-ADR-01/02 只保留历史证据；实际设计见 §11.5 与 `14-pure-plugin-side-architecture.md`。文中其他“等平台/上游”表述以 §11.5 为准。
+
+
 任何偏离本文件/09 的决定，先更新本文件并写 ADR，再改代码。
 
 ## 0. 当前事实（只作为差距基线）
@@ -130,7 +133,7 @@ W6 Cutover（一次 major；旧包删除；发布 2+ 包）
 W7 验收（故障注入/双进程/迁移回退/HMR/真机/独立复核）
 ```
 
-依赖规则：W1 不依赖 W0 全部完成即可用测试 fs double 开发，但生产验收必须等 P-ADR-01/02；W3 依赖 W1 的 domain/transaction API；W4 依赖 W3 的用例接口；W5 依赖 W4；W6 不能在 W7 前。
+依赖规则：W1 不依赖 W0 全部完成即可用测试 fs double 开发；P-ADR-01/02 已由纯插件侧设计取代，不再要求平台改动；W3 依赖 W1 的 domain/transaction API；W4 依赖 W3 的用例接口；W5 依赖 W4；W6 不能在 W7 前。
 
 ## 4. Kernel 详细设计
 
@@ -408,11 +411,11 @@ before-materialize | mid-materialize | after-materialize
 - **POST route 修复（审计 X1）**：无 `parseRoute` 的 POST 路由把 JSON object body 作为输入；GET query 仍拒绝；host-routes 测试真实 POST `/skills/create` 并读回。
 - **skill 名称校验（审计 S1 部分）**：`requireName` 改为 kebab-case；仍待补 SKILL.md frontmatter 校验。
 - **tool authority（审计 X3 部分）**：host tools `execute` 改为 `runtime.dispatch(operation,args)`，不再直接调用 operation.run。
-- `tests/kernel.spec.ts`：23 个内存/FileKernel 测试；`tests/faults.spec.ts`：7 个 file-level 故障注入测试；`tests/skills.spec.ts`：7 个 skill domain 测试；`tests/merge.spec.ts`：4 个 merge run/report/queue/GC 测试；`tests/curation.spec.ts`：3 个 curation 状态机测试；`tests/activity.spec.ts`：1 个 activity 事件测试；`tests/memory.spec.ts`：2 个 memory 文档测试；`tests/usage.spec.ts`：1 个 usage 计数测试；`tests/discovery.spec.ts`：2 个 discovery session 测试；`tests/legacy-skills.spec.ts`：2 个旧技能目录导入测试；`tests/legacy-merge.spec.ts`：5 个旧 merge runs/reports/queue 导入测试；`tests/legacy-curation.spec.ts`：1 个旧 curation 导入测试；`tests/legacy-home.spec.ts`：1 个合并导入入口测试；`tests/host-commands.spec.ts`：2 个平台命令注册/分发/本地化测试；`tests/host-tools.spec.ts`：1 个平台 tool 注册/执行测试；`tests/host-routes.spec.ts`：1 个平台 route 注册/分发测试；`tests/host-render.spec.ts`：1 个 en/zh command 文本测试；`tests/host-start.spec.ts`：1 个 host 组合/dispose 测试；`tests/file-runtime.spec.ts`：4 个 FileKernel+fence 组合 runtime 重开/GC/converge 测试；`tests/client-view-model.spec.ts`：1 个 client panel 投影测试；`tests/platform.spec.ts`：5 个平台适配器测试；`tests/object.spec.ts`：3 个文本信封测试；`tests/surface.spec.ts`：3 个 operation 表测试；`tests/command-router.spec.ts`：2 个 command group 路由测试；`tests/route-router.spec.ts`：2 个 route 路由测试；`tests/runtime.spec.ts`：11 个 runtime/operation dispatch/command/route 测试；`tests/node-fs.spec.ts` + `tests/support/node-fs-port.ts`：真实临时目录验收。
-- 合计 97 个测试；以 overlay 的 vitest 运行：97/97 通过；用独立 `tsc --strict` 对 kernel/domain/platform/surface/runtime/migrate/host/client 文件类型检查通过。
+- `tests/kernel.spec.ts`：23 个内存/FileKernel 测试；`tests/faults.spec.ts`：7 个 file-level 故障注入测试；`tests/skills.spec.ts`：7 个 skill domain 测试；`tests/merge.spec.ts`：4 个 merge run/report/queue/GC 测试；`tests/curation.spec.ts`：3 个 curation 状态机测试；`tests/activity.spec.ts`：1 个 activity 事件测试；`tests/memory.spec.ts`：2 个 memory 文档测试；`tests/usage.spec.ts`：1 个 usage 计数测试；`tests/discovery.spec.ts`：2 个 discovery session 测试；`tests/legacy-skills.spec.ts`：2 个旧技能目录导入测试；`tests/legacy-merge.spec.ts`：5 个旧 merge runs/reports/queue 导入测试；`tests/legacy-curation.spec.ts`：1 个旧 curation 导入测试；`tests/legacy-home.spec.ts`：1 个合并导入入口测试；`tests/host-commands.spec.ts`：2 个平台命令注册/分发/本地化测试；`tests/host-tools.spec.ts`：1 个平台 tool 注册/执行测试；`tests/host-routes.spec.ts`：1 个平台 route 注册/分发测试；`tests/host-render.spec.ts`：1 个 en/zh command 文本测试；`tests/host-start.spec.ts`：1 个 host 组合/dispose 测试；`tests/file-runtime.spec.ts`：4 个 FileKernel+fence 组合 runtime 重开/GC/converge 测试；`tests/client-view-model.spec.ts`：1 个 client panel 投影测试；`tests/platform.spec.ts`：5 个平台适配器测试；`tests/object.spec.ts`：5 个文本信封测试；`tests/surface.spec.ts`：3 个 operation 表测试；`tests/command-router.spec.ts`：2 个 command group 路由测试；`tests/route-router.spec.ts`：2 个 route 路由测试；`tests/runtime.spec.ts`：11 个 runtime/operation dispatch/command/route 测试；`tests/node-fs.spec.ts` + `tests/support/node-fs-port.ts`：真实临时目录验收。
+- 合计 99 个测试；以 overlay 的 vitest 运行：99/99 通过；用独立 `tsc --strict` 对 kernel/domain/platform/surface/runtime/migrate/host/client 文件类型检查通过。
 - 这是**参考内核 + MemoryFs/FileStorage + tree projection + skills/merge/curation/activity/memory/usage/discovery domain + platform adapters + operation registry + runtime root + converge 校验 + NodeFs 验收**，尚未接真实 `ctx.fs`（缺二进制写）、HomeFence 实例、真实 command/tool/route 注册和 package 构建注册；下一轮接真实平台 adapter 与 command/tool/route 注册。
 - FsPort 合约补充：`list(non-directory)` 必须返回 `[]`（不是抛错），否则 tree stale 扫描会把文件当目录；平台适配器需显式处理 `FS_NOT_DIRECTORY`。
-- 平台 fs 现状核对：`@deepseek-ai/dsh-fs` 有 `readBytes`，但公开写面只有 `writeText`/`editText`，没有 `writeBytes`；因此 P-ADR-02 的二进制原子写是平台适配器的硬前置。适配器不得用 base64/文本写来做“兼容二进制”，那会把目标存储放大并掩盖平台缺口。
+- 平台 fs 历史核对（已 supersede）：`@deepseek-ai/dsh-fs` 有 `readBytes`，公开写面只有文本。纯插件侧设计不再要求 `writeBytes`：object 用文本信封经 `writeTextAtomic` 存取；只读 `readBytes` 仅用于旧数据 UTF-8 校验。
 - 平台 command 现状核对：`CommandDefinition.name` 是单个 lowercase token，剩余文本在 `CommandInvocation.rawInput`。当前 operation 表里的 `/evolution skills list` 是**逻辑命令文本**；`CommandRouter` 已按 group=`evolution` + rawInput=`skills list` 做路由，真实注册适配器仍必须使用平台单 token name，不得把含空格的字符串直接注册为命令名。
 
 ### 11.2 独立审计结果（2026-11-29，`kernel-review`，只读）

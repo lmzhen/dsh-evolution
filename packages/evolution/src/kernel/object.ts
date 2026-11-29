@@ -6,6 +6,8 @@ import { StoreCorruptError, StoreFailure } from './errors.ts'
 const OBJECT_VERSION = 1
 const OBJECT_ENCODING = 'base64'
 export const MAX_OBJECT_BYTES = 8 * 1024 * 1024
+export const MAX_ROOT_BYTES = 64 * 1024 * 1024
+const MAX_ENVELOPE_CHARS = Math.ceil(MAX_ROOT_BYTES * 4 / 3) + 4096
 
 interface StoredObject {
   readonly v: 1
@@ -23,9 +25,9 @@ function recordOf(value: unknown): Record<string, unknown> {
 }
 
 /** Encode raw bytes as the one canonical text envelope. */
-export function encodeObject(bytes: Uint8Array): string {
-  if (bytes.byteLength > MAX_OBJECT_BYTES) {
-    throw new StoreFailure('store-invalid-value', 'user', `object exceeds ${MAX_OBJECT_BYTES} bytes`)
+export function encodeObject(bytes: Uint8Array, maxBytes = MAX_OBJECT_BYTES): string {
+  if (bytes.byteLength > maxBytes) {
+    throw new StoreFailure('store-invalid-value', 'user', `object exceeds ${maxBytes} bytes`)
   }
   const envelope: StoredObject = {
     v: OBJECT_VERSION,
@@ -38,7 +40,8 @@ export function encodeObject(bytes: Uint8Array): string {
 }
 
 /** Decode and verify one envelope; hash must match the content address. */
-export function decodeObject(text: string, expectedHash: string): Uint8Array {
+export function decodeObject(text: string, expectedHash: string, maxBytes = MAX_ROOT_BYTES): Uint8Array {
+  if (text.length > MAX_ENVELOPE_CHARS) throw new StoreCorruptError('object envelope is too large', { sha256: expectedHash })
   let parsed: unknown
   try {
     parsed = JSON.parse(text) as unknown
@@ -52,10 +55,10 @@ export function decodeObject(text: string, expectedHash: string): Uint8Array {
     throw new StoreCorruptError('object envelope hash is invalid', { sha256: expectedHash })
   }
   if (record.sha256 !== expectedHash) throw new StoreCorruptError('object envelope hash does not match its path', { sha256: expectedHash })
-  if (!Number.isSafeInteger(record.bytes) || (record.bytes as number) < 0 || (record.bytes as number) > MAX_OBJECT_BYTES) {
+  if (!Number.isSafeInteger(record.bytes) || (record.bytes as number) < 0 || (record.bytes as number) > maxBytes) {
     throw new StoreCorruptError('object envelope size is invalid', { sha256: expectedHash })
   }
-  if (typeof record.data !== 'string' || record.data.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(record.data)) {
+  if (typeof record.data !== 'string' || record.data.length > Math.ceil(maxBytes * 4 / 3) + 8 || record.data.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(record.data)) {
     throw new StoreCorruptError('object envelope data is not base64', { sha256: expectedHash })
   }
   const bytes = Buffer.from(record.data, 'base64')
