@@ -1,0 +1,134 @@
+/**
+ * Operation registry: one source for command, tool, route, client/UI action,
+ * fallback and locale key. Runtime registers these; generators project them.
+ */
+
+export type OperationId = string
+
+export interface CommandSurface {
+  readonly name: string
+  readonly fallback?: boolean
+}
+export interface ToolSurface {
+  readonly name: string
+}
+export interface RouteSurface {
+  readonly method: 'GET' | 'POST'
+  readonly path: string
+}
+export interface UiSurface {
+  readonly panel: string
+  readonly action: string
+  readonly labelKey: string
+}
+export interface OperationSurface {
+  readonly command?: CommandSurface
+  readonly tool?: ToolSurface
+  readonly route?: RouteSurface
+  readonly ui?: UiSurface
+}
+
+export interface OperationDefinition<Context, Input, Output> {
+  readonly id: OperationId
+  readonly titleKey: string
+  readonly surfaces: OperationSurface
+  run(context: Context, input: Input): Promise<Output>
+}
+
+export interface SurfaceProjection {
+  readonly commands: readonly (CommandSurface & { readonly operation: OperationId })[]
+  readonly tools: readonly (ToolSurface & { readonly operation: OperationId })[]
+  readonly routes: readonly (RouteSurface & { readonly operation: OperationId })[]
+  readonly ui: readonly (UiSurface & { readonly operation: OperationId })[]
+  readonly fallbacks: readonly { readonly operation: OperationId; readonly command: string }[]
+}
+
+const OP_ID = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)+$/
+const TOOL_NAME = /^[a-z][a-z0-9_]*$/
+const COMMAND_NAME = /^\/[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$/
+const ROUTE_PATH = /^\/[a-z0-9/_-]*$/
+const LOCALE_KEY = /^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$/
+
+function assertSurface(value: boolean, message: string): void {
+  if (!value) throw new Error(`operation registry: ${message}`)
+}
+
+export class OperationRegistry<Context> {
+  private readonly operations = new Map<OperationId, OperationDefinition<Context, unknown, unknown>>()
+  private readonly commandNames = new Map<string, OperationId>()
+  private readonly toolNames = new Map<string, OperationId>()
+  private readonly routes = new Map<string, OperationId>()
+  private readonly uiActions = new Map<string, OperationId>()
+
+  register<I, O>(definition: OperationDefinition<Context, I, O>): this {
+    const op = definition as OperationDefinition<Context, unknown, unknown>
+    assertSurface(OP_ID.test(op.id), `invalid operation id: ${op.id}`)
+    assertSurface(!this.operations.has(op.id), `duplicate operation id: ${op.id}`)
+    assertSurface(LOCALE_KEY.test(op.titleKey), `invalid titleKey: ${op.titleKey}`)
+    const { command, tool, route, ui } = op.surfaces
+    assertSurface(command !== undefined || tool !== undefined || route !== undefined || ui !== undefined,
+      `operation ${op.id} has no surface`)
+    if (command !== undefined) {
+      assertSurface(COMMAND_NAME.test(command.name), `invalid command name: ${command.name}`)
+      assertSurface(!this.commandNames.has(command.name), `duplicate command: ${command.name}`)
+      this.commandNames.set(command.name, op.id)
+    }
+    if (tool !== undefined) {
+      assertSurface(TOOL_NAME.test(tool.name), `invalid tool name: ${tool.name}`)
+      assertSurface(!this.toolNames.has(tool.name), `duplicate tool: ${tool.name}`)
+      this.toolNames.set(tool.name, op.id)
+    }
+    if (route !== undefined) {
+      assertSurface(ROUTE_PATH.test(route.path), `invalid route path: ${route.path}`)
+      const key = `${route.method} ${route.path}`
+      assertSurface(!this.routes.has(key), `duplicate route: ${key}`)
+      this.routes.set(key, op.id)
+    }
+    if (ui !== undefined) {
+      assertSurface(LOCALE_KEY.test(ui.labelKey), `invalid ui labelKey: ${ui.labelKey}`)
+      const key = `${ui.panel}/${ui.action}`
+      assertSurface(!this.uiActions.has(key), `duplicate ui action: ${key}`)
+      this.uiActions.set(key, op.id)
+    }
+    this.operations.set(op.id, op)
+    return this
+  }
+
+  get(id: OperationId): OperationDefinition<Context, unknown, unknown> | undefined {
+    return this.operations.get(id)
+  }
+
+  list(): readonly OperationDefinition<Context, unknown, unknown>[] {
+    return [...this.operations.values()].sort((a, b) => a.id.localeCompare(b.id))
+  }
+
+  project(): SurfaceProjection {
+    const commands: Array<CommandSurface & { operation: OperationId }> = []
+    const tools: Array<ToolSurface & { operation: OperationId }> = []
+    const routes: Array<RouteSurface & { operation: OperationId }> = []
+    const ui: Array<UiSurface & { operation: OperationId }> = []
+    const fallbacks: Array<{ operation: OperationId; command: string }> = []
+    for (const op of this.list()) {
+      if (op.surfaces.command !== undefined) {
+        commands.push({ ...op.surfaces.command, operation: op.id })
+        if (op.surfaces.command.fallback === true) fallbacks.push({ operation: op.id, command: op.surfaces.command.name })
+      }
+      if (op.surfaces.tool !== undefined) tools.push({ ...op.surfaces.tool, operation: op.id })
+      if (op.surfaces.route !== undefined) routes.push({ ...op.surfaces.route, operation: op.id })
+      if (op.surfaces.ui !== undefined) ui.push({ ...op.surfaces.ui, operation: op.id })
+    }
+    return {
+      commands: commands.sort((a, b) => a.name.localeCompare(b.name)),
+      tools: tools.sort((a, b) => a.name.localeCompare(b.name)),
+      routes: routes.sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method)),
+      ui: ui.sort((a, b) => `${a.panel}/${a.action}`.localeCompare(`${b.panel}/${b.action}`)),
+      fallbacks: fallbacks.sort((a, b) => a.command.localeCompare(b.command)),
+    }
+  }
+}
+
+export function defineOperation<Context, Input, Output>(
+  definition: OperationDefinition<Context, Input, Output>,
+): OperationDefinition<Context, Input, Output> {
+  return definition
+}

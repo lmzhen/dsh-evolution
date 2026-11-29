@@ -11,6 +11,7 @@ Current slice:
 
 - `src/kernel/`: typed errors, commit/head/domain codecs, canonical hashing, commit/head/domain-root parsing, FsPort/MemoryFs, storage backends, backend-independent transaction kernel, GC, fault hooks, MemoryKernel/FileKernel, TreeManifest/materialize/converge primitives, PlatformFsPort/PlatformFence structural adapters;
 - `src/domains/skills/`: SkillService create/update/delete/list/get/history/undo/materialize over the kernel;
-- `tests/`: kernel, skills, platform adapter, and real temp-directory acceptance (26 tests).
+- `src/surface/registry.ts`: operation table with unique command/tool/route/UI/fallback projection;
+- `tests/`: kernel, skills, platform, surface, and real temp-directory acceptance (29 tests).
 
-Next: real platform fs/HomeFence wiring, then broader domains/surface/runtime.
+Next: real platform fs/HomeFence wiring, operation handlers/runtime, then broader domains.
