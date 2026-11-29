@@ -24,7 +24,7 @@ export interface HostContextLike {
 }
 
 export interface HostPluginConfig {
-  /** Absolute store root; defaults to `<profileContext.home>/evolution`. */
+  /** Absolute store root; defaults to `<profileContext.home>/dsh-evolution`. */
   readonly root?: string
   readonly lockPath?: string
   /** Test/host override; defaults to the plugin-owned NodeFsPort. */
@@ -59,7 +59,7 @@ function resolveRoot(ctx: HostContextLike, config: HostPluginConfig): string {
   if (profile === undefined || typeof profile.home !== 'string' || profile.home.length === 0) {
     throw new Error('evolution: config.root is required when profileContext.home is unavailable')
   }
-  return normalize(`${profile.home.replace(/[\\/]+$/, '')}/evolution`)
+  return normalize(`${profile.home.replace(/[\\/]+$/, '')}/dsh-evolution`)
 }
 
 /** Mount one file-backed runtime and its command/tool/route surfaces. */

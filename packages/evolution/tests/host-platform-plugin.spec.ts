@@ -40,7 +40,7 @@ describe('platform host plugin', () => {
     expect(registrations.tools).toBeGreaterThan(10)
     expect(registrations.routes).toBeGreaterThan(5)
     expect(routes.every(route => String((route as { path?: unknown }).path).startsWith('/api/dsh-evolution/'))).toBe(true)
-    expect((await fs.list(normalize('/profile/evolution'))).length).toBeGreaterThan(0)
+    expect((await fs.list(normalize('/profile/dsh-evolution'))).length).toBeGreaterThan(0)
     expect((await host.runtime.skills.list())).toEqual([])
     expect(typeof disposer).toBe('function')
     await disposer!()

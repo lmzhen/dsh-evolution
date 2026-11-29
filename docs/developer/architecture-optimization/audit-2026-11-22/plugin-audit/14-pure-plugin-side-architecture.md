@@ -8,7 +8,7 @@
 
 本插件只使用 DSH 已公开的插件 seam：
 
-- 插件自有的 `NodeFsPort`（host 生产介质，写 `<profileContext.home>/evolution`）；
+- 插件自有的 `NodeFsPort`（host 生产介质，写 `<profileContext.home>/dsh-evolution`）；
 - `ctx.fs` 文本读写（FileKernel/测试/可选文件后端）；
 - 平台已有的 atomic rename（`atomic-write` 的进程崩溃原子性）；
 - 现有的 command/tool/route/connection 注册面。
