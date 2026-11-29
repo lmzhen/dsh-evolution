@@ -1,8 +1,9 @@
 /** Read operations for activity/memory/usage domains. */
 
 import type { ActivityEvent } from '../domains/activity/index.ts'
-import type { DiscoveryCandidate, DiscoverySession } from '../domains/discovery/index.ts'
-import type { DiscoveryState } from '../domains/discovery/index.ts'
+import type { DiscoveryCandidate, DiscoverySession, DiscoveryState } from '../domains/discovery/index.ts'
+import type { MemoryRecord } from '../domains/memory/index.ts'
+import type { UsageRecord } from '../domains/usage/index.ts'
 import type { EvolutionContext } from './context.ts'
 import { defineOperation, type OperationDefinition } from './registry.ts'
 import { arraySchema, emptyParameters, enumSchema, integerSchema, objectSchema, stringSchema } from './schemas.ts'
@@ -36,6 +37,19 @@ export interface DiscoveryFinishInput {
   readonly state: 'succeeded' | 'failed' | 'cancelled'
   readonly candidates?: readonly DiscoveryCandidate[]
   readonly error?: string
+  readonly opId: string
+}
+
+export interface MemoryCreateInput {
+  readonly title: string
+  readonly body: string
+  readonly tags?: readonly string[]
+  readonly opId: string
+}
+
+export interface UsageIncrementInput {
+  readonly key: string
+  readonly delta: number
   readonly opId: string
 }
 
@@ -167,6 +181,53 @@ export function dataOperations(): readonly OperationDefinition<EvolutionContext,
             ...(input.error === undefined ? {} : { error: input.error }),
           }, { opId: input.opId }),
         }
+      },
+    }),
+    defineOperation<EvolutionContext, MemoryCreateInput, { record: MemoryRecord }>({
+      id: 'memory.create',
+      titleKey: 'memory.create.title',
+      surfaces: {
+        tool: {
+          name: 'evolution_memory_create',
+          parameters: objectSchema({
+            title: stringSchema(),
+            body: stringSchema(),
+            tags: arraySchema(stringSchema()),
+            opId: stringSchema(),
+          }, ['title', 'body', 'opId']),
+          output: { type: 'object' },
+        },
+        route: { method: 'POST', path: '/memory/create' },
+        ui: { panel: 'memory', action: 'create', labelKey: 'memory.create.label' },
+      },
+      async run(context, input) {
+        return {
+          record: await context.memory.create({
+            title: input.title,
+            body: input.body,
+            ...(input.tags === undefined ? {} : { tags: input.tags }),
+          }, { opId: input.opId }),
+        }
+      },
+    }),
+    defineOperation<EvolutionContext, UsageIncrementInput, { record: UsageRecord }>({
+      id: 'usage.increment',
+      titleKey: 'usage.increment.title',
+      surfaces: {
+        tool: {
+          name: 'evolution_usage_increment',
+          parameters: objectSchema({
+            key: stringSchema(),
+            delta: integerSchema(),
+            opId: stringSchema(),
+          }, ['key', 'delta', 'opId']),
+          output: { type: 'object' },
+        },
+        route: { method: 'POST', path: '/usage/increment' },
+        ui: { panel: 'usage', action: 'increment', labelKey: 'usage.increment.label' },
+      },
+      async run(context, input) {
+        return { record: await context.usage.increment(input.key, input.delta, { opId: input.opId }) }
       },
     }),
     defineOperation<EvolutionContext, Record<string, never>, { records: unknown }>({
