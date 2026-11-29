@@ -14,8 +14,10 @@ Current slice:
 - `src/domains/merge/`: MergeService run/progress/terminal/report plus candidate queue/decision/failure in one domain commit;
 - `src/domains/curation/`: CurationService pending → approved/rejected/expired → applied state machine;
 - `src/domains/activity/`: ActivityService durable event append/list;
+- `src/domains/memory/`: MemoryService document metadata/body blob create/update/list/delete;
+- `src/domains/usage/`: UsageService counters and quality scores;
 - `src/surface/`: operation table with skill, merge and curation descriptors (command/tool/route/UI/fallback projection);
 - `src/runtime/`: one runtime root, bootstrap/converge, operation dispatch;
-- `tests/`: kernel, skills, merge, curation, activity, platform, surface, runtime, and real temp-directory acceptance (40 tests).
+- `tests/`: kernel, skills, merge, curation, activity, memory, usage, platform, surface, runtime, and real temp-directory acceptance (43 tests).
 
 Next: real platform fs/HomeFence wiring, command/tool/route handlers, then broader domains.

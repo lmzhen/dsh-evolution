@@ -377,12 +377,14 @@ before-materialize | mid-materialize | after-materialize
 - `src/domains/merge/index.ts`：MergeService——run 状态机/进度/终止态/report metadata+blob 同一事务；queue/decision/failure 同一 domain；无 runs.json、无独立 report 文件、无 per-run 锁；
 - `src/domains/curation/index.ts`：CurationService——pending → approved/rejected/expired → applied 状态机，同一 domain 事务；
 - `src/domains/activity/index.ts`：ActivityService——append/list 持久事件，最新优先，kind/limit 过滤；
+- `src/domains/memory/index.ts`：MemoryService——文档 metadata + body blob 同一事务，create/update/get/list/tag/delete；
+- `src/domains/usage/index.ts`：UsageService——计数/质量分数，非负校验，score 保留；
 - `src/kernel/platform.ts`：结构化 PlatformFsPort（文本/list/stat/readBytes 可选，writeBytes 缺失时 fail loud，绝不 base64 兜底）、PlatformFence（注入平台 withFileLock）；
 - `src/surface/registry.ts`：OperationRegistry——operation id 唯一；命令/工具/route/UI/fallback/locale key 从一张表投影；重复/无 surface/非法命名 fail loud；
 - `src/surface/skill-operations.ts` + `src/surface/merge-operations.ts` + `src/surface/curation-operations.ts` + `src/runtime/runtime.ts`：skills/merge/curation operations、一个 runtime root、bootstrap/converge、dispatch；operation 表与三个 domain 已打通；
-- `tests/kernel.spec.ts`：17 个内存/FileKernel 测试；`tests/skills.spec.ts`：4 个 skill domain 测试；`tests/merge.spec.ts`：3 个 merge run/report/queue 测试；`tests/curation.spec.ts`：2 个 curation 状态机测试；`tests/activity.spec.ts`：1 个 activity 事件测试；`tests/platform.spec.ts`：4 个平台适配器测试；`tests/surface.spec.ts`：3 个 operation 表测试；`tests/runtime.spec.ts`：5 个 runtime/operation dispatch 测试；`tests/node-fs.spec.ts` + `tests/support/node-fs-port.ts`：真实临时目录验收。
-- 合计 40 个测试；以 overlay 的 vitest 运行：40/40 通过；用独立 `tsc --strict` 对 kernel/domain/platform/surface/runtime 文件类型检查通过。
-- 这是**参考内核 + MemoryFs/FileStorage + tree projection + skills/merge/curation domain + platform adapters + operation registry + runtime root + converge 校验 + NodeFs 验收**，尚未接真实 `ctx.fs`（缺二进制写）、HomeFence 实例、真实 command/tool/route 注册和 package 构建注册；下一轮接真实平台 adapter 与 discovery/activity domain。
+- `tests/kernel.spec.ts`：17 个内存/FileKernel 测试；`tests/skills.spec.ts`：4 个 skill domain 测试；`tests/merge.spec.ts`：3 个 merge run/report/queue 测试；`tests/curation.spec.ts`：2 个 curation 状态机测试；`tests/activity.spec.ts`：1 个 activity 事件测试；`tests/memory.spec.ts`：2 个 memory 文档测试；`tests/usage.spec.ts`：1 个 usage 计数测试；`tests/platform.spec.ts`：4 个平台适配器测试；`tests/surface.spec.ts`：3 个 operation 表测试；`tests/runtime.spec.ts`：5 个 runtime/operation dispatch 测试；`tests/node-fs.spec.ts` + `tests/support/node-fs-port.ts`：真实临时目录验收。
+- 合计 43 个测试；以 overlay 的 vitest 运行：43/43 通过；用独立 `tsc --strict` 对 kernel/domain/platform/surface/runtime 文件类型检查通过。
+- 这是**参考内核 + MemoryFs/FileStorage + tree projection + skills/merge/curation/activity/memory/usage domain + platform adapters + operation registry + runtime root + converge 校验 + NodeFs 验收**，尚未接真实 `ctx.fs`（缺二进制写）、HomeFence 实例、真实 command/tool/route 注册和 package 构建注册；下一轮接 discovery domain、真实平台 adapter 与 command/tool/route 注册。
 - FsPort 合约补充：`list(non-directory)` 必须返回 `[]`（不是抛错），否则 tree stale 扫描会把文件当目录；平台适配器需显式处理 `FS_NOT_DIRECTORY`。
 - 平台 fs 现状核对：`@deepseek-ai/dsh-fs` 有 `readBytes`，但公开写面只有 `writeText`/`editText`，没有 `writeBytes`；因此 P-ADR-02 的二进制原子写是平台适配器的硬前置。适配器不得用 base64/文本写来做“兼容二进制”，那会把目标存储放大并掩盖平台缺口。
 
