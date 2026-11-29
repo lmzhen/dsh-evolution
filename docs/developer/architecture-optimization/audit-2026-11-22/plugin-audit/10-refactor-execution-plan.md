@@ -374,9 +374,10 @@ before-materialize | mid-materialize | after-materialize
 - `src/kernel/tree.ts`：TreeManifest、路径安全校验、materialize（逐文件原子写、stale 清理、marker 最后写）、treeIsMaterialized、递归 listFiles；
 - `src/kernel/memory.ts`：backend-independent Kernel + MemoryKernel/FileKernel（object→commit→head、expectedHead、并发事务冲突、fault hooks、GC、codec blob 可达性、converge 校验）；
 - `src/domains/skills/index.ts`：SkillService——create/update/delete/list/get/history/undo/materialize，manifest+history 同一事务，blob 内容寻址，路径/名称校验；
-- `tests/kernel.spec.ts`：17 个内存/FileKernel 测试；`tests/skills.spec.ts`：4 个 skill domain 测试；`tests/node-fs.spec.ts` + `tests/support/node-fs-port.ts`：真实临时目录上的 FileKernel/持久化/materialize 验收。
-- 合计 22 个测试；以 overlay 的 vitest 运行：22/22 通过；用独立 `tsc --strict` 对 kernel/domain 文件类型检查通过。
-- 这是**参考内核 + MemoryFs/FileStorage + tree projection + skills domain + converge 校验 + NodeFs 验收**，尚未接平台 `ctx.fs`、HomeFence、完整 runtime 和 package 构建注册；下一轮接平台 FsPort/HomeFence 与 operation surface。
+- `src/kernel/platform.ts`：结构化 PlatformFsPort（文本/list/stat/readBytes 可选，writeBytes 缺失时 fail loud，绝不 base64 兜底）、PlatformFence（注入平台 withFileLock）；
+- `tests/kernel.spec.ts`：17 个内存/FileKernel 测试；`tests/skills.spec.ts`：4 个 skill domain 测试；`tests/platform.spec.ts`：4 个平台适配器/缺失二进制写/锁预算测试；`tests/node-fs.spec.ts` + `tests/support/node-fs-port.ts`：真实临时目录上的 FileKernel/持久化/materialize 验收。
+- 合计 26 个测试；以 overlay 的 vitest 运行：26/26 通过；用独立 `tsc --strict` 对 kernel/domain/platform 文件类型检查通过。
+- 这是**参考内核 + MemoryFs/FileStorage + tree projection + skills domain + platform adapters + converge 校验 + NodeFs 验收**，尚未接真实 `ctx.fs`（缺二进制写）、HomeFence 实例、operation surface 和 package 构建注册；下一轮接真实平台 adapter 与 operation registry。
 - FsPort 合约补充：`list(non-directory)` 必须返回 `[]`（不是抛错），否则 tree stale 扫描会把文件当目录；平台适配器需显式处理 `FS_NOT_DIRECTORY`。
 - 平台 fs 现状核对：`@deepseek-ai/dsh-fs` 有 `readBytes`，但公开写面只有 `writeText`/`editText`，没有 `writeBytes`；因此 P-ADR-02 的二进制原子写是平台适配器的硬前置。适配器不得用 base64/文本写来做“兼容二进制”，那会把目标存储放大并掩盖平台缺口。
 

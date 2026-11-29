@@ -116,3 +116,8 @@ export interface StoreKernel {
   collectGarbage(retain?: number): Promise<{ readonly removedCommits: number; readonly removedObjects: number }>
   close(): Promise<void>
 }
+
+/** The kernel's only cross-process writer primitive; production wraps platform withFileLock. */
+export interface FencePort {
+  run<T>(body: () => Promise<T>): Promise<T>
+}

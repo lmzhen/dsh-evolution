@@ -32,6 +32,7 @@ import type {
   DomainCodec,
   DomainId,
   DomainRoot,
+  FencePort,
   Head,
   Snapshot,
   StoreKernel,
@@ -47,11 +48,6 @@ export type FaultPoint = 'after-objects' | 'before-commit' | 'after-commit' | 'b
 export interface KernelHooks {
   /** Test seam: throw to simulate a crash at that boundary. */
   onFault?(point: FaultPoint): void
-}
-
-/** The kernel's only cross-process writer primitive; production wraps platform withFileLock. */
-export interface FencePort {
-  run<T>(body: () => Promise<T>): Promise<T>
 }
 
 export interface KernelOptions {
