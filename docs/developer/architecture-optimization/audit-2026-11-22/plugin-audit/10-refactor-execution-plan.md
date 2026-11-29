@@ -492,6 +492,9 @@ before-materialize | mid-materialize | after-materialize
 - `FsPort` 收敛为文本写：删除 `writeBytesAtomic`；保留只读 `readBytes` 仅用于旧数据 UTF-8 校验；
 - skill 只支持 UTF-8 文本，含二进制 asset 的旧 skill 整条 `failed`；
 - **已实现**：ObjectCodec 文本信封（base64 JSON、8 MiB 上限、hash/size/编码严格校验）、MemoryStorage/FileStorage 只走文本、materialize 严格 UTF-8、迁移二进制整条 failed；新增 `tests/object.spec.ts`；97/97 通过；
-- durability 只承诺进程崩溃域，不承诺掉电；K7/K13 不再作为平台阻塞项，剩余是真实平台 text-fs 接线与崩溃验收。
+- durability 只承诺进程崩溃域，不承诺掉电；K7/K13 不再作为平台阻塞项；
+- 平台 host 插件：`src/host/platform-plugin.ts` 通过公开 `fs/commands/tools/connection/profileContext` 服务挂载，connection route 映射到 `/api/dsh-evolution/*`；`cordis.patch.yml` 单行挂载；
+- 打包验证：`tsc -p` + `npm pack` 产出 87 文件 tarball，包含 `lib/types/index.js`、`lib/types/index.d.ts`、`cordis.patch.yml`；在 `dsh plugin --profile evo-lab add <tgz>` 下依赖解析成功；
+- 真实 web profile 尚未安装（新 profile 缺 web-app bundle，平台版本不匹配，未强装）。
 
 因此当前 P1 不是“等待平台”，而是“待按 14 重写 FsPort/ObjectStore/materialize/迁移并复验”。P2：G1 迁移时间戳、参数指纹、嵌套 YAML 等。

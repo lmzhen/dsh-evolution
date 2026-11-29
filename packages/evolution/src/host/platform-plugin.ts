@@ -124,7 +124,7 @@ export async function mountEvolution(ctx: HostContextLike, config: HostPluginCon
 }
 
 export const name = 'evolution'
-export const inject = ['fs', 'commands', 'tools', 'connection']
+export const inject = ['fs', 'commands', 'tools', 'connection', 'profileContext']
 
 export async function apply(ctx: HostContextLike, config: HostPluginConfig = {}): Promise<void> {
   await mountEvolution(ctx, config)

@@ -34,4 +34,4 @@ Current slice:
 - `src/client/view-model.ts`: serializable panel/action table derived from operation UI descriptors;
 - `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, host render, host start, file-runtime, client view-model, and real temp-directory acceptance (101 tests).
 
-Host mount is implemented in `src/host/platform-plugin.ts`; the remaining gap is packaging the package into the release profile and real-profile acceptance. Power-loss durability is explicitly out of scope; only process-crash recovery is claimed.
+Host mount is implemented in `src/host/platform-plugin.ts`; `npm pack` includes the host entry and `cordis.patch.yml`, and a lab profile install resolves the package. The remaining gap is installing into a real web profile and accepting it there. Power-loss durability is explicitly out of scope; only process-crash recovery is claimed.
