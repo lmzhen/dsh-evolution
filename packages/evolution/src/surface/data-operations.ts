@@ -1,5 +1,6 @@
 /** Read operations for activity/memory/usage domains. */
 
+import type { DiscoveryState } from '../domains/discovery/index.ts'
 import type { EvolutionContext } from './context.ts'
 import { defineOperation, type OperationDefinition } from './registry.ts'
 
@@ -10,6 +11,10 @@ export interface MemoryListInput {
 export interface ActivityListInput {
   readonly kind?: string
   readonly limit?: number
+}
+
+export interface DiscoveryListInput {
+  readonly state?: DiscoveryState
 }
 
 export function dataOperations(): readonly OperationDefinition<EvolutionContext, unknown, unknown>[] {
@@ -43,6 +48,19 @@ export function dataOperations(): readonly OperationDefinition<EvolutionContext,
             ...(input.limit === undefined ? {} : { limit: input.limit }),
           }),
         }
+      },
+    }),
+    defineOperation<EvolutionContext, DiscoveryListInput, { sessions: unknown }>({
+      id: 'discovery.list',
+      titleKey: 'discovery.list.title',
+      surfaces: {
+        command: { name: '/evolution discovery list', fallback: true },
+        tool: { name: 'evolution_discovery_list' },
+        route: { method: 'GET', path: '/discovery' },
+        ui: { panel: 'discovery', action: 'list', labelKey: 'discovery.list.label' },
+      },
+      async run(context, input) {
+        return { sessions: await context.discovery.list(input.state) }
       },
     }),
     defineOperation<EvolutionContext, Record<string, never>, { records: unknown }>({

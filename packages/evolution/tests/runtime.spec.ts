@@ -86,6 +86,7 @@ describe('EvolutionRuntime', () => {
   it('exposes activity/memory/usage list operations through the same table', async () => {
     const runtime = await createEvolutionRuntime(new MemoryKernel(), { now: () => 1_000 })
     expect(await runtime.dispatch('activity.list', {})).toEqual({ events: [] })
+    expect(await runtime.dispatch('discovery.list', {})).toEqual({ sessions: [] })
     expect(await runtime.dispatch('memory.list', {})).toEqual({ records: [] })
     expect(await runtime.dispatch('usage.list', {})).toEqual({ records: [] })
     await runtime.activity.append({ kind: 'test' }, { opId: 'event' })

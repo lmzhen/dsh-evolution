@@ -2,6 +2,7 @@
 
 import { ActivityService } from '../domains/activity/index.ts'
 import { CurationService } from '../domains/curation/index.ts'
+import { DiscoveryService } from '../domains/discovery/index.ts'
 import { MemoryService } from '../domains/memory/index.ts'
 import { MergeService } from '../domains/merge/index.ts'
 import { SkillService } from '../domains/skills/index.ts'
@@ -24,6 +25,7 @@ export class EvolutionRuntime {
   readonly skills: SkillService
   readonly merge: MergeService
   readonly curation: CurationService
+  readonly discovery: DiscoveryService
   readonly activity: ActivityService
   readonly memory: MemoryService
   readonly usage: UsageService
@@ -37,6 +39,10 @@ export class EvolutionRuntime {
       ...(options.newId === undefined ? {} : { newId: options.newId }),
     })
     this.curation = new CurationService(kernel, {
+      ...(options.now === undefined ? {} : { now: options.now }),
+      ...(options.newId === undefined ? {} : { newId: options.newId }),
+    })
+    this.discovery = new DiscoveryService(kernel, {
       ...(options.now === undefined ? {} : { now: options.now }),
       ...(options.newId === undefined ? {} : { newId: options.newId }),
     })

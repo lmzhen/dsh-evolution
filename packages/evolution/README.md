@@ -16,8 +16,9 @@ Current slice:
 - `src/domains/activity/`: ActivityService durable event append/list;
 - `src/domains/memory/`: MemoryService document metadata/body blob create/update/list/delete;
 - `src/domains/usage/`: UsageService counters and quality scores;
-- `src/surface/`: operation table with skill, merge, curation, activity, memory and usage descriptors;
+- `src/domains/discovery/`: DiscoveryService scan sessions and candidate records;
+- `src/surface/`: operation table with skill, merge, curation, activity, memory, usage and discovery descriptors;
 - `src/runtime/`: one runtime root, bootstrap/converge, operation dispatch;
-- `tests/`: kernel, skills, merge, curation, activity, memory, usage, platform, surface, runtime, and real temp-directory acceptance (45 tests).
+- `tests/`: kernel, skills, merge, curation, activity, memory, usage, discovery, platform, surface, runtime, and real temp-directory acceptance (47 tests).
 
 Next: real platform fs/HomeFence wiring, command/tool/route handlers, then broader domains.
