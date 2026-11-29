@@ -476,7 +476,7 @@ before-materialize | mid-materialize | after-materialize
 - **幂等保留窗口**：meta 只保留最近 4096 条 op 记录，更早的重试可能重新执行；这是有界内存的明确语义，不是无限期 durable。
 - **P2-4 单条畸形 legacy 记录中止整族**：null/非 object 记录进 `failed`，不中断批次。
 - **P2-5 同 action 同 opId 不同参数重放**：仍未绑参数指纹，保留为 P2。
-- **P2-6 description 解析器非 YAML**：仍未支持 block scalar/注释，保留为 P2。
+- **P2-6 description 解析器**：已支持 `>`/`|` block scalar 与行尾注释；剩余嵌套 YAML/多文档属 P2。
 - 另修 P3：close 后 `readBlob` 拒绝；legacy report JSON 解析失败进 failed，不再静默当无 report。
 
 仍开放 P1：K7 fsync/durability、K13 平台无 `writeBytes`（真实宿主不可用）。平台 seam 方案见 `13-platform-seam-adr.md`（P-ADR-02）；P2：G1 迁移时间戳、参数指纹、YAML 解析等。

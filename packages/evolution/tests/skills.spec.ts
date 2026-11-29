@@ -80,6 +80,18 @@ describe('SkillService', () => {
       files: [{ path: 'SKILL.md', text: '---\nname: epsilon\ndescription: File wins\n---\n# E\n' }],
     }, { opId: 'create-epsilon' })
     expect(sourced.description).toBe('File wins')
+    const block = await skills.create({
+      name: 'theta',
+      description: 'ignored',
+      files: [{ path: 'SKILL.md', text: '---\nname: theta\ndescription: >-\n  line one\n  line two\n---\n# T\n' }],
+    }, { opId: 'create-theta' })
+    expect(block.description).toBe('line one line two')
+    const commented = await skills.create({
+      name: 'iota',
+      description: 'ignored',
+      files: [{ path: 'SKILL.md', text: '---\nname: iota\ndescription: plain # note\n---\n# I\n' }],
+    }, { opId: 'create-iota' })
+    expect(commented.description).toBe('plain')
   })
 
   it('preserves whenToUse across update and reads it from SKILL.md', async () => {

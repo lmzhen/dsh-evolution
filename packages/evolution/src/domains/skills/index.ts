@@ -101,12 +101,29 @@ function frontmatterValue(files: readonly SkillFileInput[], field: 'description'
   if (skill === undefined || !('text' in skill)) return undefined
   const lines = skill.text.replace(/^\uFEFF/, '').split(/\r?\n/)
   if (lines[0]?.trim() !== '---') return undefined
-  for (let index = 1; index < lines.length; index += 1) {
+  let index = 1
+  while (index < lines.length) {
     const line = lines[index]?.trim() ?? ''
     if (line === '---') return undefined
-    if (!line.startsWith(`${field}:`)) continue
+    if (!line.startsWith(`${field}:`)) {
+      index += 1
+      continue
+    }
     const raw = line.slice(field.length + 1).trim()
     if (raw.length === 0) return undefined
+    if (raw === '>' || raw === '>-' || raw === '|' || raw === '|-') {
+      const block: string[] = []
+      index += 1
+      while (index < lines.length) {
+        const next = lines[index] ?? ''
+        if (next.trim() === '---' || (next.length > 0 && !/^\s/.test(next))) break
+        block.push(next.trim())
+        index += 1
+      }
+      let value = raw.startsWith('|') ? block.join('\n') : block.join(' ').replace(/\s+/g, ' ')
+      if (raw.endsWith('-')) value = value.replace(/\s+$/u, '')
+      return value.trim().length === 0 ? undefined : value.trim()
+    }
     if (raw.startsWith('"') || raw.startsWith("'")) {
       try {
         const parsed = JSON.parse(raw.startsWith('"') ? raw : `"${raw.slice(1, -1)}"`) as unknown
@@ -115,7 +132,8 @@ function frontmatterValue(files: readonly SkillFileInput[], field: 'description'
         return raw.replace(/^["']|["']$/g, '')
       }
     }
-    return raw
+    const uncommented = raw.replace(/\s+#.*$/u, '').trim()
+    return uncommented.length === 0 ? undefined : uncommented
   }
   return undefined
 }
