@@ -72,7 +72,8 @@
 - 平台全升 rc.5 worktree `D:\dsh\harness-rc5`；family 0.61.0 在 rc5 下原生兼容，不再需要逐包 version exemption；`build:artifacts` 8/8 全绿（host compiler / Host bundle / Desktop bundle / client compiler / Client bundle / Web build）。
 - 用 rc5 源码宿主 `node --import tsx/esm apps/cli/src/bin.ts web --port 3097 --no-open` 起 lab profile，页面加载 family 客户端 bundle。
 - 浏览器打开 3097 后，在已安装 profile 的 `@lmzhen/dsh-evolution-ui/lib/client.js` 末尾追加 `document.title='HMR-PROBE';`；**未刷新、未导航**，窗口标题从 `DSH 本地构建 - Google Chrome` 变为 `HMR-PROBE - Google Chrome`，页面出现重建帧。证明 host 的 bundle 变更检测与 `rebuilt` 广播链路真实生效。
-- 探针已从备份还原；本轮只验证客户端插件 bundle 的 HMR，**host 服务（store service）替换的 HMR 仍未验证**。
+- 探针已从备份还原；本轮只验证客户端插件 bundle 的 HMR。
+- host 服务替换探针：在已安装 profile 的 `@lmzhen/dsh-evolution-ui/lib/index.js` 末尾追加 `console.log('HMR-HOST-PROBE')`，等待 8s；host 未重载该包，终端无重载日志、无 probe 输出，探针已还原。结论：`dsh-hmr` 的 Web HMR 路径覆盖客户端 bundle；已安装 host 包代码替换需重启 host，不是 family 的 HMR seam。
 
 ## 未完成
 
