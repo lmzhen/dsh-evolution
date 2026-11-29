@@ -67,10 +67,17 @@
 - fresh profile 安装 0.61.3：host 3098 auth=303、diagnostics=200；两目录 `mergeModelsRoot=D:\dsh\skill-merge\models` 下 doctor `models [ok]`，scan 200 启动并 `succeeded`，host 可读。
 - 结论：0.61.2 的 P1（`models_dir`/managed 模式冲突）已在 0.61.3 移除并在 fresh 两目录模型根下复测。Key 错误态仍未取得，HMR 未验证。
 
+## HMR 真实复测（客户端插件）
+
+- 平台全升 rc.5 worktree `D:\dsh\harness-rc5`；family 0.61.0 在 rc5 下原生兼容，不再需要逐包 version exemption；`build:artifacts` 8/8 全绿（host compiler / Host bundle / Desktop bundle / client compiler / Client bundle / Web build）。
+- 用 rc5 源码宿主 `node --import tsx/esm apps/cli/src/bin.ts web --port 3097 --no-open` 起 lab profile，页面加载 family 客户端 bundle。
+- 浏览器打开 3097 后，在已安装 profile 的 `@lmzhen/dsh-evolution-ui/lib/client.js` 末尾追加 `document.title='HMR-PROBE';`；**未刷新、未导航**，窗口标题从 `DSH 本地构建 - Google Chrome` 变为 `HMR-PROBE - Google Chrome`，页面出现重建帧。证明 host 的 bundle 变更检测与 `rebuilt` 广播链路真实生效。
+- 探针已从备份还原；本轮只验证客户端插件 bundle 的 HMR，**host 服务（store service）替换的 HMR 仍未验证**。
+
 ## 未完成
 
 - 双 host 只读并发已通过（3099/3100 同 lab home，均 200）；host 写 + host 读的并发压力尚未在干净机器复验：外部 writer 高压时出现 host 请求 10s 超时和 head rename EPERM，无法区分磁盘/杀软/两 host 同读争用，未归因到锁，不作为无锁读反例。
-- HMR 替换 store service 的真机验证；
+- HMR 替换 store service（host 服务）的真机验证；客户端插件 HMR 已通过，见上。
 - Key 错误态：空/有/清除已通过 credentials RPC 验证；真实 scan 用 fake retrieval key 启动后 host 20+ 分钟无响应，未拿到错误态。该次真实扫描暴露并修复了 P1-REPORTS（merge report 用错 surface，见 80/86）；错误态仍需一次能正常结束的扫描。
 - scan 运行形态：engine screen 和 candidate selection 已移子进程，但真实 host 仍在完整 scan body/row/report 阶段 CPU 阻塞 20+ 分钟且事件循环无响应；已确认不是 MVCC 读锁，仍需整体 worker 化，不能宣称 scan 可接受。
 - 迁移后重启的**完整** UI 再验收（本轮只做了 API + 迁移/回退）；
