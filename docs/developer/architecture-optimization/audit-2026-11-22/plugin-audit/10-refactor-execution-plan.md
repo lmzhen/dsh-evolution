@@ -440,4 +440,7 @@ before-materialize | mid-materialize | after-materialize
 - S1 frontmatter → `ensureFrontmatter` 为缺失 frontmatter 的 SKILL.md 注入 name/description，name 不匹配 fail；S2 删除后重建清空旧 history；M1 queue 终态不再被覆盖；
 - X4 错误码丢失 → command error 文本输出 `[code] message`（StoreFailure）。
 
-仍开放的 P1：K7 fsync/durability、K13 平台无 `writeBytes`（真实宿主不可用）、X2 mutation command 输入（当前已移除无法解析的 mutation command surface，只保留可解析的读命令）。P2：G1–G5 迁移时间戳/report 伪造/无 marker/路径读/二进制导入等。
+- X2 mutation command 输入 → 恢复 skills.create/update/undo、merge.start/report、curation.create/decide/apply 命令；除 merge.report 用位置参数外，其余以单个 JSON object 作为 rawInput，由 `parseJsonCommandInput` 校验并交给 operation；
+- M1 queue 终态、S2 历史复活、S1 frontmatter 已修复（见上）。
+
+仍开放的 P1：K7 fsync/durability、K13 平台无 `writeBytes`（真实宿主不可用）。P2：G1–G5 迁移时间戳/report 伪造/无 marker/路径读/二进制导入等。

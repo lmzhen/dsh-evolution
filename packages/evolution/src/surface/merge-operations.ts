@@ -1,8 +1,10 @@
 /** Merge operations over MergeService: status/start/report. */
 
 import type { MergeQueueState, MergeRunKind } from '../domains/merge/index.ts'
+import { StoreFailure } from '../kernel/index.ts'
 import type { EvolutionContext } from './context.ts'
 import { defineOperation, type OperationDefinition } from './registry.ts'
+import { parseJsonCommandInput } from './command-input.ts'
 import { arraySchema, emptyParameters, enumSchema, objectSchema, stringSchema } from './schemas.ts'
 
 export interface MergeStatusInput {
@@ -66,6 +68,7 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
       id: 'merge.start',
       titleKey: 'merge.start.title',
       surfaces: {
+        command: { name: '/evolution merge start', fallback: true },
         tool: {
           name: 'evolution_merge_start',
           parameters: objectSchema({
@@ -76,6 +79,9 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
         },
         route: { method: 'POST', path: '/merge/start' },
         ui: { panel: 'merge', action: 'start', labelKey: 'merge.start.label' },
+      },
+      parseCommand(args) {
+        return parseJsonCommandInput(args) as unknown as MergeStartInput
       },
       async run(context, input) {
         return { run: await context.merge.startRun({ kind: input.kind }, { opId: input.opId }) }
@@ -102,6 +108,7 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
       id: 'merge.report',
       titleKey: 'merge.report.title',
       surfaces: {
+        command: { name: '/evolution merge report', fallback: true },
         tool: {
           name: 'evolution_merge_report',
           parameters: objectSchema({ id: stringSchema() }, ['id']),
@@ -112,6 +119,11 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
         },
         route: { method: 'GET', path: '/merge/report' },
         ui: { panel: 'merge', action: 'report', labelKey: 'merge.report.label' },
+      },
+      parseCommand(args) {
+        const id = args[0]
+        if (args.length !== 1 || id === undefined) throw new StoreFailure('store-invalid-value', 'user', 'usage: evolution merge report <runId>')
+        return { id }
       },
       async run(context, input) {
         return { report: await context.merge.report(input.id), body: await context.merge.readReportBody(input.id) }

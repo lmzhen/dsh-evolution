@@ -107,6 +107,10 @@ describe('EvolutionRuntime', () => {
     expect(await runtime.dispatchCommand('evolution', 'skills show alpha')).toMatchObject({
       skill: { name: 'alpha', description: 'Alpha' },
     })
+    await runtime.dispatchCommand('evolution', 'skills create {"name":"gamma","description":"G","files":[{"path":"SKILL.md","text":"# G"}],"opId":"cmd-create"}')
+    expect(await runtime.dispatchCommand('evolution', 'skills list')).toMatchObject({
+      skills: [{ name: 'alpha' }, { name: 'gamma' }],
+    })
     await expect(runtime.dispatchCommand('evolution', 'skills show')).rejects.toThrow(/usage: evolution skills show/)
     await runtime.dispose()
   })

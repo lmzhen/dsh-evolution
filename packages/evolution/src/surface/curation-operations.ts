@@ -3,6 +3,7 @@
 import type { CurationState } from '../domains/curation/index.ts'
 import type { EvolutionContext } from './context.ts'
 import { defineOperation, type OperationDefinition } from './registry.ts'
+import { parseJsonCommandInput } from './command-input.ts'
 import { arraySchema, enumSchema, objectSchema, stringSchema } from './schemas.ts'
 
 export interface CurationListInput {
@@ -51,6 +52,7 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
       id: 'curation.create',
       titleKey: 'curation.create.title',
       surfaces: {
+        command: { name: '/evolution curation create', fallback: true },
         tool: {
           name: 'evolution_curation_create',
           parameters: objectSchema({
@@ -63,6 +65,9 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
         },
         route: { method: 'POST', path: '/curation/create' },
         ui: { panel: 'curation', action: 'create', labelKey: 'curation.create.label' },
+      },
+      parseCommand(args) {
+        return parseJsonCommandInput(args) as unknown as CurationCreateInput
       },
       async run(context, input) {
         return {
@@ -78,6 +83,7 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
       id: 'curation.decide',
       titleKey: 'curation.decide.title',
       surfaces: {
+        command: { name: '/evolution curation decide', fallback: true },
         tool: {
           name: 'evolution_curation_decide',
           parameters: objectSchema({
@@ -91,6 +97,9 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
         route: { method: 'POST', path: '/curation/decide' },
         ui: { panel: 'curation', action: 'decide', labelKey: 'curation.decide.label' },
       },
+      parseCommand(args) {
+        return parseJsonCommandInput(args) as unknown as CurationDecideInput
+      },
       async run(context, input) {
         return { item: await context.curation.decide(input.id, input.state, input.reason, { opId: input.opId }) }
       },
@@ -99,6 +108,7 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
       id: 'curation.apply',
       titleKey: 'curation.apply.title',
       surfaces: {
+        command: { name: '/evolution curation apply', fallback: true },
         tool: {
           name: 'evolution_curation_apply',
           parameters: objectSchema({ id: stringSchema(), opId: stringSchema() }, ['id', 'opId']),
@@ -106,6 +116,9 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
         },
         route: { method: 'POST', path: '/curation/apply' },
         ui: { panel: 'curation', action: 'apply', labelKey: 'curation.apply.label' },
+      },
+      parseCommand(args) {
+        return parseJsonCommandInput(args) as unknown as CurationApplyInput
       },
       async run(context, input) {
         return { item: await context.curation.apply(input.id, { opId: input.opId }) }

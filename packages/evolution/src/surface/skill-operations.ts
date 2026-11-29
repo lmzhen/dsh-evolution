@@ -4,6 +4,7 @@ import type { SkillService } from '../domains/skills/index.ts'
 import { StoreFailure, type CommitId } from '../kernel/index.ts'
 import type { EvolutionContext } from './context.ts'
 import { defineOperation, type OperationDefinition } from './registry.ts'
+import { parseJsonCommandInput } from './command-input.ts'
 import { arraySchema, emptyParameters, integerSchema, objectSchema, stringSchema } from './schemas.ts'
 
 export interface SkillListOutput {
@@ -103,6 +104,7 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
       id: 'skills.create',
       titleKey: 'skills.create.title',
       surfaces: {
+        command: { name: '/evolution skills create', fallback: true },
         tool: {
           name: 'evolution_skills_create',
           parameters: objectSchema({
@@ -117,6 +119,9 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
         },
         route: { method: 'POST', path: '/skills/create' },
         ui: { panel: 'skills', action: 'create', labelKey: 'skills.create.label' },
+      },
+      parseCommand(args) {
+        return parseJsonCommandInput(args) as unknown as SkillCreateInput
       },
       async run(context, input) {
         return {
@@ -133,6 +138,7 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
       id: 'skills.update',
       titleKey: 'skills.update.title',
       surfaces: {
+        command: { name: '/evolution skills update', fallback: true },
         tool: {
           name: 'evolution_skills_update',
           parameters: objectSchema({
@@ -148,6 +154,9 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
         route: { method: 'POST', path: '/skills/update' },
         ui: { panel: 'skills', action: 'update', labelKey: 'skills.update.label' },
       },
+      parseCommand(args) {
+        return parseJsonCommandInput(args) as unknown as SkillUpdateInput
+      },
       async run(context, input) {
         return {
           skill: await context.skills.update(input.name, {
@@ -162,6 +171,7 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
       id: 'skills.undo',
       titleKey: 'skills.undo.title',
       surfaces: {
+        command: { name: '/evolution skills undo', fallback: true },
         tool: {
           name: 'evolution_skills_undo',
           parameters: objectSchema({
@@ -174,6 +184,9 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
         },
         route: { method: 'POST', path: '/skills/undo' },
         ui: { panel: 'skills', action: 'undo', labelKey: 'skills.undo.label' },
+      },
+      parseCommand(args) {
+        return parseJsonCommandInput(args) as unknown as SkillUndoInput
       },
       async run(context, input) {
         return {
