@@ -38,8 +38,14 @@ export async function registerEvolutionRoutes(routes: RouteRuntimeLike, runtime:
       }))
     }
   } catch (error) {
-    for (const dispose of disposers.reverse()) await dispose()
+    for (const dispose of disposers.reverse()) {
+      try { await dispose() } catch { /* preserve the original registration error */ }
+    }
     throw error
   }
-  return async () => { for (const dispose of disposers) await dispose() }
+  return async () => {
+    for (const dispose of disposers) {
+      try { await dispose() } catch { /* disposal is best-effort */ }
+    }
+  }
 }

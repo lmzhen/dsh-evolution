@@ -41,14 +41,18 @@ export async function startEvolutionHost(
     disposers.push(registerEvolutionTools(services.tools, runtime))
     disposers.push(await registerEvolutionRoutes(services.routes, runtime))
   } catch (error) {
-    for (const dispose of disposers.reverse()) await dispose()
+    for (const dispose of disposers.reverse()) {
+      try { await dispose() } catch { /* preserve the original registration error */ }
+    }
     await runtime.dispose()
     throw error
   }
   return {
     runtime,
     async dispose() {
-      for (const dispose of disposers.reverse()) await dispose()
+      for (const dispose of disposers.reverse()) {
+        try { await dispose() } catch { /* disposal is best-effort */ }
+      }
       await runtime.dispose()
     },
   }

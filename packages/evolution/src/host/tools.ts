@@ -52,8 +52,14 @@ export function registerEvolutionTools(tools: ToolRuntimeLike, runtime: Evolutio
       }))
     }
   } catch (error) {
-    for (const dispose of disposers.reverse()) dispose()
+    for (const dispose of disposers.reverse()) {
+      try { dispose() } catch { /* preserve the original registration error */ }
+    }
     throw error
   }
-  return () => { for (const dispose of disposers) dispose() }
+  return () => {
+    for (const dispose of disposers) {
+      try { dispose() } catch { /* disposal is best-effort */ }
+    }
+  }
 }

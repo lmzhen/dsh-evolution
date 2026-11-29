@@ -5,7 +5,7 @@ import { dirname, isAbsolute, normalize } from 'node:path'
 import { PlatformFence } from '../kernel/platform.ts'
 import { NodeFsPort } from '../kernel/node-fs.ts'
 import { startEvolutionHost, type EvolutionHost } from './start.ts'
-import { StoreCorruptError, StoreFailure, StoreUnavailableError, type FencePort, type FsPort } from '../kernel/index.ts'
+import { StoreCorruptError, StoreFailure, StoreNotInitializedError, StoreUnavailableError, type FencePort, type FsPort } from '../kernel/index.ts'
 
 type FileLock = (path: string, body: () => Promise<unknown>, options?: { readonly waitMs?: number }) => Promise<unknown>
 
@@ -55,7 +55,7 @@ interface ConnectionLike {
 
 function trimRoot(path: string): string {
   const normalized = normalize(path)
-  return normalized.endsWith(':') ? `${normalized}\\` : normalized.replace(/[\\/]+$/, '')
+  return /^[A-Za-z]:[\\/]$/.test(normalized) ? normalized : normalized.replace(/[\\/]+$/, '')
 }
 
 function resolveRoot(ctx: HostContextLike, config: HostPluginConfig): string {
@@ -73,6 +73,16 @@ function resolveRoot(ctx: HostContextLike, config: HostPluginConfig): string {
 /** Mount one file-backed runtime and its command/tool/route surfaces. */
 export async function mountEvolution(ctx: HostContextLike, config: HostPluginConfig = {}): Promise<EvolutionHost> {
   if (mountedContexts.has(ctx as object)) throw new Error('evolution: plugin is already mounted on this context')
+  mountedContexts.add(ctx as object)
+  try {
+    return await mountEvolutionUnlocked(ctx, config)
+  } catch (error) {
+    mountedContexts.delete(ctx as object)
+    throw error
+  }
+}
+
+async function mountEvolutionUnlocked(ctx: HostContextLike, config: HostPluginConfig): Promise<EvolutionHost> {
   const commands = ctx.get('commands') as CommandsLike | undefined
   const tools = ctx.get('tools') as ToolsLike | undefined
   const connection = ctx.get('connection') as ConnectionLike | undefined
@@ -116,8 +126,10 @@ export async function mountEvolution(ctx: HostContextLike, config: HostPluginCon
             ...(body === undefined ? {} : { body }),
           }).catch((error: unknown) => {
             const message = error instanceof Error ? error.message : String(error)
-            const status = error instanceof StoreUnavailableError ? 503 : error instanceof StoreCorruptError ? 500
-              : error instanceof StoreFailure && error.code === 'store-conflict' ? 409 : 400
+            const status = error instanceof StoreUnavailableError || error instanceof StoreNotInitializedError ? 503
+              : error instanceof StoreCorruptError ? 500
+                : error instanceof StoreFailure && error.code === 'store-conflict' ? 409
+                  : error instanceof StoreFailure ? 400 : 500
             const code = error instanceof StoreFailure ? error.code : 'evolution-operation-failed'
             return Response.json({ error: { code, message } }, { status })
           })
@@ -135,14 +147,15 @@ export async function mountEvolution(ctx: HostContextLike, config: HostPluginCon
     tools: { register: definition => tools.register(definition) },
     routes,
   }, root)
-  mountedContexts.add(ctx as object)
-  if (typeof ctx.effect === 'function') {
-    ctx.effect(() => async () => {
+  const dispose = async (): Promise<void> => {
+    try {
       await host.dispose()
+    } finally {
       mountedContexts.delete(ctx as object)
-    })
+    }
   }
-  return host
+  if (typeof ctx.effect === 'function') ctx.effect(() => dispose)
+  return { runtime: host.runtime, dispose }
 }
 
 export const name = 'evolution'
