@@ -13,8 +13,9 @@ Current slice:
 - `src/domains/skills/`: SkillService create/update/delete/list/get/history/undo/materialize over the kernel;
 - `src/domains/merge/`: MergeService run/progress/terminal/report plus candidate queue/decision/failure in one domain commit;
 - `src/domains/curation/`: CurationService pending → approved/rejected/expired → applied state machine;
+- `src/domains/activity/`: ActivityService durable event append/list;
 - `src/surface/`: operation table with skill, merge and curation descriptors (command/tool/route/UI/fallback projection);
 - `src/runtime/`: one runtime root, bootstrap/converge, operation dispatch;
-- `tests/`: kernel, skills, merge, curation, platform, surface, runtime, and real temp-directory acceptance (39 tests).
+- `tests/`: kernel, skills, merge, curation, activity, platform, surface, runtime, and real temp-directory acceptance (40 tests).
 
 Next: real platform fs/HomeFence wiring, command/tool/route handlers, then broader domains.
