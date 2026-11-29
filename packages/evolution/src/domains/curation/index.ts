@@ -65,6 +65,7 @@ export class CurationService {
     this.kernel = kernel
     this.now = options.now ?? Date.now
     this.newId = options.newId ?? randomUUID
+    kernel.registerCodec(codec)
   }
 
   async create(input: { readonly kind: string; readonly title: string; readonly payload?: unknown }, options: CurationWriteOptions): Promise<CurationRecord> {

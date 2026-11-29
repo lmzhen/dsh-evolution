@@ -113,6 +113,8 @@ export interface StoreKernel {
   snapshot(): Promise<Snapshot>
   converge(): Promise<ConvergeReport>
   readBlob(ref: BlobRef): Promise<Uint8Array>
+  /** Register a domain codec so GC can trace blobs referenced by records. */
+  registerCodec<T>(codec: DomainCodec<T>): void
   transact<T>(spec: TxSpec, run: (tx: Tx) => Promise<T> | T): Promise<T>
   collectGarbage(retain?: number): Promise<{ readonly removedCommits: number; readonly removedObjects: number }>
   close(): Promise<void>

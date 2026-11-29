@@ -62,6 +62,7 @@ export class MemoryService {
     this.kernel = kernel
     this.now = options.now ?? Date.now
     this.newId = options.newId ?? randomUUID
+    kernel.registerCodec(codec)
   }
 
   async create(input: { readonly title: string; readonly body: string; readonly tags?: readonly string[] }, options: MemoryWriteOptions): Promise<MemoryRecord> {

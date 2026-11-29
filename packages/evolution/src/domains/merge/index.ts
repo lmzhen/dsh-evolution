@@ -161,6 +161,9 @@ export class MergeService {
     this.kernel = kernel
     this.now = options.now ?? Date.now
     this.newId = options.newId ?? randomUUID
+    kernel.registerCodec(runCodec)
+    kernel.registerCodec(reportCodec)
+    kernel.registerCodec(queueCodec)
   }
 
   async startRun(input: { readonly kind: MergeRunKind; readonly stage?: MergeStage }, options: MergeWriteOptions): Promise<MergeRunRecord> {

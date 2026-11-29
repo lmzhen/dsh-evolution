@@ -40,6 +40,7 @@ export class UsageService {
   constructor(kernel: StoreKernel, options: { readonly now?: () => number } = {}) {
     this.kernel = kernel
     this.now = options.now ?? Date.now
+    kernel.registerCodec(codec)
   }
 
   async increment(key: string, delta: number, options: UsageWriteOptions): Promise<UsageRecord> {

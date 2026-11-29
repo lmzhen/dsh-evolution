@@ -82,6 +82,7 @@ export class DiscoveryService {
     this.kernel = kernel
     this.now = options.now ?? Date.now
     this.newId = options.newId ?? randomUUID
+    kernel.registerCodec(codec)
   }
 
   async start(options: DiscoveryWriteOptions): Promise<DiscoverySession> {

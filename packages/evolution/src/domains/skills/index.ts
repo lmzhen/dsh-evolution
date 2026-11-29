@@ -150,6 +150,8 @@ export class SkillService {
   constructor(kernel: StoreKernel, now: () => number = Date.now) {
     this.kernel = kernel
     this.now = now
+    kernel.registerCodec(skillCodec)
+    kernel.registerCodec(historyCodec)
   }
 
   async list(): Promise<readonly SkillSummary[]> {

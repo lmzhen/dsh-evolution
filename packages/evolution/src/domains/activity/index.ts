@@ -46,6 +46,7 @@ export class ActivityService {
     this.kernel = kernel
     this.now = options.now ?? Date.now
     this.newId = options.newId ?? randomUUID
+    kernel.registerCodec(codec)
   }
 
   async append(input: { readonly kind: string; readonly message?: string; readonly data?: unknown }, options: ActivityWriteOptions): Promise<ActivityEvent> {
