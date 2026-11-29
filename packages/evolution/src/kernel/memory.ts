@@ -415,6 +415,21 @@ class Transaction implements Tx {
     return raw === undefined ? undefined : deepFreeze(codec.decode(raw))
   }
 
+  keys<T>(codec: DomainCodec<T>): readonly string[] {
+    this.kernel.assertDomain(codec.id)
+    this.kernel.registerCodec(codec)
+    if (!this.spec.reads.includes(codec.id)) {
+      throw new StoreFailure('store-invalid-value', 'bug', `domain ${codec.id} is not declared for read`)
+    }
+    const state = this.stateFor(codec.id)
+    const keys = new Set(state.base.keys())
+    for (const [key, value] of state.values) {
+      if (value === undefined) keys.delete(key)
+      else keys.add(key)
+    }
+    return [...keys].sort()
+  }
+
   put<T>(codec: DomainCodec<T>, key: string, value: T): void {
     this.kernel.assertDomain(codec.id)
     this.kernel.registerCodec(codec)

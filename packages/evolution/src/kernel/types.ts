@@ -59,6 +59,7 @@ export interface TxSpec {
 
 export interface Tx {
   get<T>(codec: DomainCodec<T>, key: string): T | undefined
+  keys<T>(codec: DomainCodec<T>): readonly string[]
   put<T>(codec: DomainCodec<T>, key: string, value: T): void
   delete<T>(codec: DomainCodec<T>, key: string): void
   blob(bytes: Uint8Array): BlobRef
@@ -110,6 +111,7 @@ export interface StoreKernel {
   head(): Promise<ReadState<Head>>
   snapshot(): Promise<Snapshot>
   converge(): Promise<ConvergeReport>
+  readBlob(ref: BlobRef): Promise<Uint8Array>
   transact<T>(spec: TxSpec, run: (tx: Tx) => Promise<T> | T): Promise<T>
   collectGarbage(retain?: number): Promise<{ readonly removedCommits: number; readonly removedObjects: number }>
   close(): Promise<void>

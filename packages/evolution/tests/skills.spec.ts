@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest'
+import { MemoryFs, MemoryKernel, StoreConflictError } from '../src/kernel/index.ts'
+import { SkillService } from '../src/domains/skills/index.ts'
+
+const files = [
+  { path: 'SKILL.md', text: '# Alpha\n' },
+  { path: 'docs/guide.md', text: 'guide body' },
+]
+
+function service(now = () => 1_000): { kernel: MemoryKernel; skills: SkillService } {
+  const kernel = new MemoryKernel()
+  return { kernel, skills: new SkillService(kernel, now) }
+}
+
+describe('SkillService', () => {
+  it('creates, lists and reads a skill from one transaction', async () => {
+    const { kernel, skills } = service()
+    const created = await skills.create({ name: 'alpha', description: 'Alpha skill', files }, { opId: 'create-alpha' })
+    expect(created.revision).toBe(1)
+    expect(created.manifest.files).toHaveLength(2)
+    const list = await skills.list()
+    expect(list).toEqual([{ name: 'alpha', description: 'Alpha skill', revision: 1, updatedAt: new Date(1_000).toISOString() }])
+    const snapshot = await kernel.snapshot()
+    const manifest = (await skills.get('alpha'))!.manifest
+    const body = manifest.files.find(file => file.path === 'SKILL.md')!
+    expect(new TextDecoder().decode(await snapshot.blob(body.blob))).toBe('# Alpha\n')
+  })
+
+  it('updates, records history and undoes to an earlier revision', async () => {
+    const { kernel, skills } = service()
+    await skills.create({ name: 'alpha', description: 'v1', files }, { opId: 'create' })
+    const head = (await kernel.snapshot()).head
+    const updated = await skills.update('alpha', {
+      description: 'v2',
+      files: [{ path: 'SKILL.md', text: '# Alpha v2\n' }],
+    }, { opId: 'update', expectedHead: head })
+    expect(updated.revision).toBe(2)
+    expect((await skills.history('alpha')).map(entry => entry.revision)).toEqual([1, 2])
+    const undone = await skills.undo('alpha', 1, { opId: 'undo' })
+    expect(undone.revision).toBe(3)
+    expect(undone.description).toBe('v1')
+    const body = undone.manifest.files.find(file => file.path === 'SKILL.md')!
+    expect(new TextDecoder().decode(await (await kernel.snapshot()).blob(body.blob))).toBe('# Alpha\n')
+  })
+
+  it('rejects duplicate names and unsafe paths', async () => {
+    const { skills } = service()
+    await skills.create({ name: 'alpha', description: 'A', files }, { opId: 'create' })
+    await expect(skills.create({ name: 'alpha', description: 'B', files }, { opId: 'create-again' }))
+      .rejects.toBeInstanceOf(StoreConflictError)
+    await expect(skills.create({ name: 'bad', description: 'B', files: [{ path: '../escape', text: 'x' }] }, { opId: 'bad' }))
+      .rejects.toThrow(/forbidden segment|relative/)
+    await expect(skills.create({ name: 'bad/name', description: 'B', files }, { opId: 'bad-name' }))
+      .rejects.toThrow(/invalid skill name/)
+  })
+
+  it('materializes the current manifest into the projection root', async () => {
+    const { kernel, skills } = service()
+    const fs = new MemoryFs()
+    await skills.create({ name: 'alpha', description: 'A', files }, { opId: 'create' })
+    const marker = await skills.materialize('alpha', fs, '/skills/alpha')
+    expect(marker.commitId).toBe((await kernel.snapshot()).head)
+    expect(new TextDecoder().decode(await fs.readBytes('/skills/alpha/SKILL.md'))).toBe('# Alpha\n')
+    expect(new TextDecoder().decode(await fs.readBytes('/skills/alpha/docs/guide.md'))).toBe('guide body')
+  })
+})
