@@ -4,8 +4,8 @@ import { createEvolutionRuntime } from '../src/runtime/runtime.ts'
 import { registerEvolutionCommand, registerRuntimeCommand, type CommandRuntimeLike } from '../src/host/commands.ts'
 
 class FakeCommands implements CommandRuntimeLike {
-  definition: { name: string; description: string; handler: (invocation: { rawInput: string }) => unknown } | undefined
-  register(definition: { name: string; description: string; handler: (invocation: { rawInput: string }) => unknown }): () => void {
+  definition: { name: string; description: string; handler: (invocation: { rawInput: string; locale?: string }) => unknown } | undefined
+  register(definition: { name: string; description: string; handler: (invocation: { rawInput: string; locale?: string }) => unknown }): () => void {
     this.definition = definition
     return () => { this.definition = undefined }
   }
@@ -29,12 +29,18 @@ describe('host command adapter', () => {
     await runtime.dispose()
   })
 
-  it('passes the configured locale to command rendering', async () => {
+  it('uses the request locale over the configured default', async () => {
     const runtime = await createEvolutionRuntime(new MemoryKernel(), { now: () => 1_000 })
     const commands = new FakeCommands()
-    const dispose = registerEvolutionCommand(commands, runtime.commands, { locale: 'zh' })
-    const result = await commands.definition!.handler({ rawInput: 'skills list' }) as { kind: string; text: string }
-    expect(result).toEqual({ kind: 'success', text: '暂无技能。' })
+    const dispose = registerEvolutionCommand(commands, runtime.commands)
+    expect(await commands.definition!.handler({ rawInput: 'skills list', locale: 'zh-CN' })).toEqual({
+      kind: 'success',
+      text: '暂无技能。',
+    })
+    expect(await commands.definition!.handler({ rawInput: 'skills list', locale: 'en' })).toEqual({
+      kind: 'success',
+      text: 'No skills.',
+    })
     dispose()
     await runtime.dispose()
   })

@@ -10,6 +10,8 @@ export interface CommandDispatchLike {
 
 export interface CommandInvocationLike {
   readonly rawInput: string
+  /** Request/session locale when the platform exposes it; `zh*` selects the zh dictionary. */
+  readonly locale?: string
 }
 
 export type CommandResultLike =
@@ -23,6 +25,11 @@ export interface CommandRuntimeLike {
     readonly input?: { readonly hint: string }
     readonly handler: (invocation: CommandInvocationLike) => CommandResultLike | Promise<CommandResultLike>
   }): () => void
+}
+
+function localeOf(locale: string | undefined): CommandLocale | undefined {
+  if (locale === undefined) return undefined
+  return locale.toLowerCase().startsWith('zh') ? 'zh' : 'en'
 }
 
 /**
@@ -41,7 +48,10 @@ export function registerEvolutionCommand(
     async handler(invocation) {
       try {
         const result = await router.dispatch(options.name ?? 'evolution', invocation.rawInput)
-        return { kind: 'success', text: renderCommandResult(result.operation, result.result, options.locale ?? 'en') }
+        return {
+          kind: 'success',
+          text: renderCommandResult(result.operation, result.result, localeOf(invocation.locale) ?? options.locale ?? 'en'),
+        }
       } catch (error) {
         return { kind: 'error', text: error instanceof Error ? error.message : String(error) }
       }

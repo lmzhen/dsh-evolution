@@ -391,7 +391,7 @@ before-materialize | mid-materialize | after-materialize
 - `src/migrate/legacy-curation.ts`：只读导入旧 `<home>/evolution/pending-state.json` keyed review 记录；status 映射 curation 状态；保留 createdAt/updatedAt、origin/sessionId payload；重复导入 skip。
 - `src/migrate/legacy-home.ts`：一个只读入口串联 skills/merge runs/queue/curation；汇总计数；重复执行幂等。
 - `src/host/commands.ts`：注册单个平台命令 `evolution`，handler 把 rawInput 交给 CommandRouter；成功/失败转 CommandResult；成功文本经 `render.ts` 输出人类可读摘要，未知 operation 回退 JSON。
-- `src/host/render.ts`：skills/merge/curation/activity/memory/usage/discovery 的 command 文本渲染；`src/host/locale.ts` 提供 en/zh 字典与 fallback；locale 由 `registerEvolutionCommand` options 传入，真实 request locale 尚未接。
+- `src/host/render.ts`：skills/merge/curation/activity/memory/usage/discovery 的 command 文本渲染；`src/host/locale.ts` 提供 en/zh 字典与 fallback；command invocation 的 `locale` 优先于注册默认，`zh*` 映射 zh。
 - `src/host/tools.ts`：operation 表里的每个 tool 注册成一个平台 tool；execute 走同一 operation；render 输出 JSON text；全部 operation tool 均有正式 parameters 与顶层 output JSON Schema（host-tools 测试逐个断言）。
 - `src/host/routes.ts`：operation 表里的每条 route 注册成平台 connection route；handler 走 RouteRouter；返回 operation 结果，传输信封/状态码仍归平台适配器。
 - `src/host/start.ts`：`startEvolutionHost({fs,fence,commands,tools,routes}, root)` 组合 file runtime + 三类 surface 注册；单一 dispose 链按注册逆序卸载并关闭 kernel。
