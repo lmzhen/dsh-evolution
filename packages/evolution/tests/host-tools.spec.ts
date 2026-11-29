@@ -20,6 +20,7 @@ describe('host tool adapter', () => {
     expect(tools.definitions.has('evolution_merge_status')).toBe(true)
     expect(tools.definitions.has('evolution_curation_list')).toBe(true)
     expect(tools.definitions.get('evolution_skills_get')?.parameters).toMatchObject({ required: ['name'] })
+    expect(tools.definitions.get('evolution_skills_list')?.output.schema).toMatchObject({ required: ['skills'] })
     for (const tool of runtime.operations.project().tools) {
       expect(tools.definitions.get(tool.name)?.parameters, tool.name).toBeDefined()
     }

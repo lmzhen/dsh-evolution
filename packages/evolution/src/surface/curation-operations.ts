@@ -3,7 +3,7 @@
 import type { CurationState } from '../domains/curation/index.ts'
 import type { EvolutionContext } from './context.ts'
 import { defineOperation, type OperationDefinition } from './registry.ts'
-import { enumSchema, objectSchema, stringSchema } from './schemas.ts'
+import { arraySchema, enumSchema, objectSchema, stringSchema } from './schemas.ts'
 
 export interface CurationListInput {
   readonly state?: CurationState
@@ -38,7 +38,7 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
         tool: {
           name: 'evolution_curation_list',
           parameters: objectSchema({ state: enumSchema(['pending', 'approved', 'rejected', 'expired', 'applied']) }),
-          output: { type: 'object' },
+          output: objectSchema({ items: arraySchema({ type: 'object' }) }, ['items']),
         },
         route: { method: 'GET', path: '/curation' },
         ui: { panel: 'curation', action: 'list', labelKey: 'curation.list.label' },
@@ -60,7 +60,7 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
             payload: { type: 'object', additionalProperties: true },
             opId: stringSchema(),
           }, ['kind', 'title', 'opId']),
-          output: { type: 'object' },
+          output: objectSchema({ item: { type: 'object' } }, ['item']),
         },
         route: { method: 'POST', path: '/curation/create' },
         ui: { panel: 'curation', action: 'create', labelKey: 'curation.create.label' },
@@ -88,7 +88,7 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
             reason: stringSchema(),
             opId: stringSchema(),
           }, ['id', 'state', 'opId']),
-          output: { type: 'object' },
+          output: objectSchema({ item: { type: 'object' } }, ['item']),
         },
         route: { method: 'POST', path: '/curation/decide' },
         ui: { panel: 'curation', action: 'decide', labelKey: 'curation.decide.label' },
@@ -105,7 +105,7 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
         tool: {
           name: 'evolution_curation_apply',
           parameters: objectSchema({ id: stringSchema(), opId: stringSchema() }, ['id', 'opId']),
-          output: { type: 'object' },
+          output: objectSchema({ item: { type: 'object' } }, ['item']),
         },
         route: { method: 'POST', path: '/curation/apply' },
         ui: { panel: 'curation', action: 'apply', labelKey: 'curation.apply.label' },
