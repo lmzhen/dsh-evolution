@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "description": "DCR-85 target product package: one store, one transaction, one surface (refactor skeleton)",
-  "main": "lib/index.js",
+  "main": "lib/types/index.js",
   "types": "lib/types/index.d.ts",
   "exports": {
     ".": {
       "types": "./lib/types/index.d.ts",
-      "default": "./lib/index.js"
+      "default": "./lib/types/index.js"
     },
     "./package.json": "./package.json",
     "./cordis.patch.yml": "./cordis.patch.yml"
@@ -26,7 +26,8 @@
     }
   },
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@deepseek-ai/dsh-atomic-write": "^0.2.2-rc.5"
