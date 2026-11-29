@@ -10,6 +10,7 @@ Design and execution plan:
 Current slice:
 
 - `src/kernel/`: typed errors, commit/head/domain codecs, canonical hashing, commit/head/domain-root parsing, FsPort/MemoryFs, storage backends, backend-independent transaction kernel, GC, fault hooks, MemoryKernel/FileKernel, TreeManifest/materialize/converge primitives;
-- `tests/kernel.spec.ts`: 17 contract/fault/GC/persistence/tree/converge tests.
+- `tests/kernel.spec.ts`: 17 contract/fault/GC/persistence/tree/converge tests;
+- `tests/node-fs.spec.ts`: real temp-directory FileKernel/materialize acceptance via test-only NodeFsPort.
 
 Next: platform FsPort + HomeFence adapter, then domains/surface/runtime.
