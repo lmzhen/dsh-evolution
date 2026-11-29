@@ -458,6 +458,6 @@ before-materialize | mid-materialize | after-materialize
 
 二次复核同时确认的 P2 已修：GC 在 head commit 缺失时不再清库（fail closed）；GC 缺 codec 时 fail closed；K9 幂等快路径先校验 head hash；X2 JSON 空白保留；X1 GET query 路由。
 
-后续补：K6 首次 bootstrap head 丢失时，若只有一条 genesis commit 则恢复 head；多条 commit 仍 fail closed。S1 的 record description 改为以 SKILL.md frontmatter 为唯一来源，输入 description 仅在无 frontmatter 时用于注入。X1 的 POST/command/tool 输入统一经 operation tool JSON Schema 校验，缺字段/多字段/类型错误在进入 domain 前拒绝。迁移导入支持二进制 asset；legacy report 的 runId 必须匹配 run；legacy run id 必须 path-safe。
+后续补：K6 首次 bootstrap head 丢失时，若只有一条 genesis commit 则恢复 head；多条 commit 仍 fail closed。S1 的 record description 改为以 SKILL.md frontmatter 为唯一来源，输入 description 仅在无 frontmatter 时用于注入。X1 的 POST/command/tool 输入统一经 operation tool JSON Schema 校验，缺字段/多字段/类型错误在进入 domain 前拒绝。迁移导入支持二进制 asset；legacy report 的 runId 必须匹配 run；legacy run id 必须 path-safe。`importLegacyHome` 在成功导入后向 activity append `legacy.import` marker（checksum + imported count），重复导入不发新 marker。
 
-仍开放 P1：K7 fsync/durability、K13 平台无 `writeBytes`（真实宿主不可用）。P2：G1 迁移时间戳、无 marker 等（二进制导入、report runId 校验、legacy run id 路径安全已修）。
+仍开放 P1：K7 fsync/durability、K13 平台无 `writeBytes`（真实宿主不可用）。P2：G1 迁移时间戳等（二进制导入、report runId 校验、legacy run id 路径安全、migration marker 已修）。

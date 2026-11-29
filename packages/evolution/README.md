@@ -23,7 +23,7 @@ Current slice:
 - `src/migrate/legacy-skills.ts`: read-only import of legacy `<home>/skills` trees into the store; text and binary assets become blobs (UTF-8 validation, binary fallback);
 - `src/migrate/legacy-merge.ts`: read-only import of legacy merge runs/reports and queue rows;
 - `src/migrate/legacy-curation.ts`: read-only import of legacy pending review items;
-- `src/migrate/legacy-home.ts`: one idempotent read-only import entry for skills/merge/queue/curation;
+- `src/migrate/legacy-home.ts`: one idempotent read-only import entry for skills/merge/queue/curation; records a `legacy.import` activity marker with checksum after successful import;
 - `src/host/commands.ts`: registers the single platform `evolution` command over the operation router;
 - `src/host/render.ts`: human-readable command result text with en/zh dictionary; invocation locale overrides the configured default;
 - `src/host/tools.ts`: registers operation tools; every tool has a parameters schema and a top-level output schema;

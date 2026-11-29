@@ -3,6 +3,7 @@ import { MemoryFs, MemoryKernel } from '../src/kernel/index.ts'
 import { SkillService } from '../src/domains/skills/index.ts'
 import { MergeService } from '../src/domains/merge/index.ts'
 import { CurationService } from '../src/domains/curation/index.ts'
+import { ActivityService } from '../src/domains/activity/index.ts'
 import { importLegacyHome, legacyImportCounts } from '../src/migrate/legacy-home.ts'
 
 describe('legacy home import', () => {
@@ -26,9 +27,12 @@ describe('legacy home import', () => {
       skills: new SkillService(kernel, () => 1_000),
       merge: new MergeService(kernel, { now: () => 1_000 }),
       curation: new CurationService(kernel, { now: () => 1_000 }),
+      activity: new ActivityService(kernel, { now: () => 1_000, newId: () => 'marker' }),
     }
     const first = await importLegacyHome(services, fs, '/legacy')
     expect(legacyImportCounts(first)).toEqual({ imported: 4, skipped: 0, failed: 0 })
+    expect(first.marker.recorded).toBe(true)
+    expect((await services.activity.list({ kind: 'legacy.import' })).length).toBe(1)
     expect((await services.skills.list()).map(skill => skill.name)).toEqual(['alpha'])
     expect((await services.merge.list()).map(run => run.id)).toEqual(['r1'])
     expect((await services.merge.queue()).map(entry => entry.id)).toEqual(['q1'])
@@ -36,5 +40,7 @@ describe('legacy home import', () => {
 
     const second = await importLegacyHome(services, fs, '/legacy')
     expect(legacyImportCounts(second)).toEqual({ imported: 0, skipped: 4, failed: 0 })
+    expect(second.marker.recorded).toBe(false)
+    expect((await services.activity.list({ kind: 'legacy.import' })).length).toBe(1)
   })
 })
