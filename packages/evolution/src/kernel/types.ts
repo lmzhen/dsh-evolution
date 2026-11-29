@@ -69,7 +69,7 @@ export interface Snapshot {
   readonly createdAt: string
   query<T>(codec: DomainCodec<T>, key: string): T | undefined
   keys<T>(codec: DomainCodec<T>): readonly string[]
-  blob(ref: BlobRef): Uint8Array
+  blob(ref: BlobRef): Promise<Uint8Array>
 }
 
 export interface CommitPayload {
@@ -101,8 +101,8 @@ export interface DomainRoot {
 
 export interface StoreKernel {
   readonly home: string
-  head(): ReadState<Head>
-  snapshot(): Snapshot
+  head(): Promise<ReadState<Head>>
+  snapshot(): Promise<Snapshot>
   transact<T>(spec: TxSpec, run: (tx: Tx) => Promise<T> | T): Promise<T>
   collectGarbage(retain?: number): Promise<{ readonly removedCommits: number; readonly removedObjects: number }>
   close(): Promise<void>

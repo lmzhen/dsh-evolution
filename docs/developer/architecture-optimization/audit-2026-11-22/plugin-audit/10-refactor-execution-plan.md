@@ -368,9 +368,12 @@ before-materialize | mid-materialize | after-materialize
 - `src/kernel/errors.ts`：typed Failure/ReadState/错误码；
 - `src/kernel/types.ts`：Commit/Head/DomainCodec/Tx/Snapshot；
 - `src/kernel/canonical.ts`：canonical JSON + sha256 + deepFreeze；
-- `src/kernel/memory.ts`：MemoryKernel（object→commit→head、expectedHead、幂等快路径、并发事务冲突、fault hooks、GC、codec blob 可达性）；
-- `tests/kernel.spec.ts`：11 个测试，覆盖首次提交/读、not-initialized、expectedHead 冲突、幂等重试、mutator 失败、before-head 崩溃、after-head 崩溃、GC blob 保留、快照不可变、并发 await 不丢提交、域校验。
-- 以 overlay 的 vitest 运行：11/11 通过；用独立 `tsc --strict` 对 kernel 文件类型检查通过。
-- 这是**内存参考实现**，尚未接入 overlay 构建/包注册；file-backed kernel、平台 FsPort、materialize/converge 和 package 集成是下一轮。
+- `src/kernel/commit.ts`：commit/head/domain-root 的解析、封存、校验；
+- `src/kernel/fs.ts`：FsPort + MemoryFs（生产平台适配待接）；
+- `src/kernel/storage.ts`：MemoryStorage/FileStorage（head/commits/objects 布局）；
+- `src/kernel/memory.ts`：backend-independent Kernel + MemoryKernel/FileKernel（object→commit→head、expectedHead、并发事务冲突、fault hooks、GC、codec blob 可达性）；
+- `tests/kernel.spec.ts`：14 个测试，覆盖首次提交/读、not-initialized、expectedHead 冲突、幂等重试、mutator 失败、before/after-head 崩溃、GC blob 保留、快照不可变、并发 await 不丢提交、域校验、文件持久化/重开、文件 GC、head commit 缺失 fail-closed。
+- 以 overlay 的 vitest 运行：14/14 通过；用独立 `tsc --strict` 对 kernel 文件类型检查通过。
+- 这是**参考内核 + MemoryFs/FileStorage**，尚未接平台 `ctx.fs`、HomeFence、materialize/converge 和 package 构建注册；下一轮接平台 FsPort/HomeFence 与 tree projection。
 
 在这个切片通过前，不开始大规模 domain 迁移；避免“边写边改协议”。

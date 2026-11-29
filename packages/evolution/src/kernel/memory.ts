@@ -1,23 +1,30 @@
 /**
- * In-memory reference kernel for the refactor.
+ * Backend-independent kernel: one transaction, one commit, one head.
  *
- * The file-backed kernel must satisfy the same contract; this implementation
- * exists so transaction, conflict, idempotency, crash and GC semantics can be
- * specified and tested without a platform fs. It deliberately keeps the same
- * commit/head/object shapes as the production design.
+ * MemoryKernel is the in-memory reference backend; the file backend will use
+ * the same class over KernelStorage. No domain writes files directly.
  */
 
 import { canonicalJson, deepFreeze, sha256Hex } from './canonical.ts'
+import {
+  assertCommitSelfConsistent,
+  commitSha,
+  createHead,
+  encodeDomainRoot,
+  parseCommit,
+  parseDomainRoot,
+  parseHead,
+  sealCommit,
+} from './commit.ts'
 import {
   StoreConflictError,
   StoreCorruptError,
   StoreFailure,
   StoreNotInitializedError,
   StoreUnavailableError,
+  type ReadState,
 } from './errors.ts'
 import type {
-  Actor,
-  BlobRef,
   Commit,
   CommitId,
   CommitPayload,
@@ -31,8 +38,8 @@ import type {
   TxSpec,
 } from './types.ts'
 import { DOMAIN_IDS } from './types.ts'
-
-const SCHEMA_VERSION = 1 as const
+import { MemoryStorage, FileStorage, type KernelStorage } from './storage.ts'
+import type { FsPort } from './fs.ts'
 
 export type FaultPoint = 'after-objects' | 'before-commit' | 'after-commit' | 'before-head' | 'after-head'
 
@@ -41,76 +48,54 @@ export interface KernelHooks {
   onFault?(point: FaultPoint): void
 }
 
-export interface MemoryKernelOptions {
+/** The kernel's only cross-process writer primitive; production wraps platform withFileLock. */
+export interface FencePort {
+  run<T>(body: () => Promise<T>): Promise<T>
+}
+
+export interface KernelOptions {
   readonly home?: string
   readonly now?: () => number
   readonly hooks?: KernelHooks
+  readonly fence?: FencePort
 }
 
-interface TxState {
-  readonly base: ReadonlyMap<string, unknown>
-  readonly values: Map<string, unknown>
-}
+const NO_FENCE: FencePort = { run: async body => await body() }
 
 function isDomainId(value: string): value is DomainId {
   return (DOMAIN_IDS as readonly string[]).includes(value)
 }
 
-function domainRecords(root: DomainRoot): Record<string, unknown> {
-  return { ...root.records }
-}
-
-function parseRoot(bytes: Uint8Array, domain: DomainId): DomainRoot {
-  let raw: unknown
-  try {
-    raw = JSON.parse(new TextDecoder().decode(bytes))
-  } catch (error) {
-    throw new StoreCorruptError(`domain ${domain} is not valid JSON`, { domain })
-  }
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    throw new StoreCorruptError(`domain ${domain} root must be an object`, { domain })
-  }
-  const record = raw as { schemaVersion?: unknown; records?: unknown }
-  if (record.schemaVersion !== SCHEMA_VERSION) {
-    throw new StoreCorruptError(`domain ${domain} has unsupported schema version`, { domain })
-  }
-  if (typeof record.records !== 'object' || record.records === null || Array.isArray(record.records)) {
-    throw new StoreCorruptError(`domain ${domain} records must be an object`, { domain })
-  }
-  return { schemaVersion: SCHEMA_VERSION, records: record.records as Record<string, unknown> }
-}
-
 /**
- * Memory implementation of the store kernel. `home` is only diagnostic; all
- * state lives in maps for deterministic tests.
+ * One kernel implementation over a storage backend. `MemoryKernel` is the
+ * in-memory composition; the file backend reuses this class with file storage.
  */
-export class MemoryKernel implements StoreKernel {
+export class Kernel implements StoreKernel {
   readonly home: string
+  private readonly storage: KernelStorage
   private readonly now: () => number
   private readonly hooks: KernelHooks
-  private readonly objects = new Map<string, Uint8Array>()
-  private readonly commits = new Map<string, Commit>()
-  private readonly idempotent = new Map<string, unknown>()
+  private readonly fence: FencePort
   private readonly codecs = new Map<DomainId, DomainCodec<unknown>>()
-  private currentHead: Head | undefined
+  private readonly idempotent = new Map<string, unknown>()
+  private commitChain: Promise<void> = Promise.resolve()
   private closed = false
 
-  constructor(options: MemoryKernelOptions = {}) {
+  constructor(storage: KernelStorage, options: KernelOptions = {}) {
+    this.storage = storage
     this.home = options.home ?? ':memory:'
     this.now = options.now ?? (() => Date.now())
     this.hooks = options.hooks ?? {}
+    this.fence = options.fence ?? NO_FENCE
   }
 
-  head(): ReturnType<StoreKernel['head']> {
-    if (this.closed) {
-      return { kind: 'unavailable', failure: new StoreUnavailableError('store is closed') }
-    }
-    if (this.currentHead === undefined) return { kind: 'not-initialized' }
-    return { kind: 'ok', value: deepFreeze({ ...this.currentHead }) }
+  async head(): Promise<ReadState<Head>> {
+    if (this.closed) return { kind: 'unavailable', failure: new StoreUnavailableError('store is closed') }
+    return await this.readState(async () => await this.requireHead())
   }
 
-  snapshot(): Snapshot {
-    return this.openSnapshot()
+  async snapshot(): Promise<Snapshot> {
+    return await this.openSnapshot()
   }
 
   async transact<T>(spec: TxSpec, run: (tx: Tx) => Promise<T> | T): Promise<T> {
@@ -120,70 +105,68 @@ export class MemoryKernel implements StoreKernel {
       return this.idempotent.get(spec.idempotencyKey) as T
     }
 
-    const previous = this.currentHead
-    const baseCommit = previous === undefined ? undefined : this.commits.get(previous.commitId)
-    if (previous !== undefined && baseCommit === undefined) {
-      throw new StoreCorruptError('current head commit is missing', { commitId: previous.commitId })
+    const baseHead = await this.readHead()
+    const baseCommit = baseHead === undefined ? undefined : await this.readCommit(baseHead.commitId)
+    if (baseHead !== undefined && baseCommit === undefined) {
+      throw new StoreCorruptError('current head commit is missing', { commitId: baseHead.commitId })
     }
-    if (spec.expectedHead !== undefined && previous?.commitId !== spec.expectedHead) {
+    if (spec.expectedHead !== undefined && baseHead?.commitId !== spec.expectedHead) {
       throw new StoreConflictError('expected head does not match the published head', {
         expected: spec.expectedHead,
-        actual: previous?.commitId ?? 'none',
+        actual: baseHead?.commitId ?? 'none',
       })
     }
 
-    const transaction = new Transaction(this, spec, baseCommit)
+    const baseRoots = await this.loadRoots(baseCommit)
+    const transaction = new Transaction(this, spec, baseRoots)
     const result = await run(transaction)
 
-    const current = this.currentHead
-    const expectedAtCommit = spec.expectedHead ?? previous?.commitId
-    if (current?.commitId !== expectedAtCommit) {
-      throw new StoreConflictError('head changed while the transaction was running', {
-        expected: expectedAtCommit ?? 'none',
-        actual: current?.commitId ?? 'none',
-      })
-    }
-
+    const rootObjects = new Map<string, Uint8Array>()
     const domainHashes: Partial<Record<DomainId, string>> = {}
-    const pendingObjects = transaction.takeObjects()
     for (const [domain, records] of transaction.writes()) {
-      const root: DomainRoot = { schemaVersion: SCHEMA_VERSION, records }
-      const bytes = new TextEncoder().encode(canonicalJson(root))
+      const bytes = encodeDomainRoot(records)
       const hash = sha256Hex(bytes)
-      this.objects.set(hash, bytes)
+      rootObjects.set(hash, bytes)
       domainHashes[domain] = hash
     }
-    for (const [hash, bytes] of pendingObjects) this.objects.set(hash, bytes)
+    for (const [hash, bytes] of transaction.takeBlobs()) {
+      if (!rootObjects.has(hash)) rootObjects.set(hash, bytes)
+    }
 
+    // Immutable objects are safe outside the fence; a crash here leaves only
+    // unreachable objects, which GC removes.
+    for (const [hash, bytes] of rootObjects) await this.storage.writeObject(hash, bytes)
     this.hooks.onFault?.('after-objects')
 
-    const payload: CommitPayload = {
-      schemaVersion: SCHEMA_VERSION,
-      parent: current?.commitId ?? null,
-      createdAt: this.isoNow(),
-      domains: domainHashes,
-      opId: spec.opId,
-      idempotencyKey: spec.idempotencyKey,
-      ...(spec.actor === undefined ? {} : { actor: spec.actor }),
-    }
-    const commitId = sha256Hex(canonicalJson(payload)) as CommitId
-    const commit: Commit = { ...payload, commitId }
-    const commitSha256 = sha256Hex(canonicalJson(commit))
-
-    this.hooks.onFault?.('before-commit')
-    this.commits.set(commitId, commit)
-    this.hooks.onFault?.('after-commit')
-
-    const head: Head = {
-      schemaVersion: SCHEMA_VERSION,
-      generation: (previous?.generation ?? 0) + 1,
-      commitId,
-      commitSha256,
-      updatedAt: this.isoNow(),
-    }
-    this.hooks.onFault?.('before-head')
-    this.currentHead = head
-    this.hooks.onFault?.('after-head')
+    const expectedAtCommit = spec.expectedHead ?? baseHead?.commitId
+    await this.serializeCommit(async () => {
+      await this.fence.run(async () => {
+        const current = await this.readHead()
+        if (current?.commitId !== expectedAtCommit) {
+          throw new StoreConflictError('head changed while the transaction was running', {
+            expected: expectedAtCommit ?? 'none',
+            actual: current?.commitId ?? 'none',
+          })
+        }
+        const payload: CommitPayload = {
+          schemaVersion: 1,
+          parent: current?.commitId ?? null,
+          createdAt: this.isoNow(),
+          domains: domainHashes,
+          opId: spec.opId,
+          idempotencyKey: spec.idempotencyKey,
+          ...(spec.actor === undefined ? {} : { actor: spec.actor }),
+        }
+        const commit = sealCommit(payload)
+        this.hooks.onFault?.('before-commit')
+        await this.storage.writeCommitText(commit.commitId, canonicalJson(commit))
+        this.hooks.onFault?.('after-commit')
+        const head = createHead(commit, (current?.generation ?? 0) + 1, this.isoNow())
+        this.hooks.onFault?.('before-head')
+        await this.storage.writeHeadText(canonicalJson(head))
+        this.hooks.onFault?.('after-head')
+      })
+    })
 
     this.idempotent.set(spec.idempotencyKey, result)
     return result
@@ -194,11 +177,12 @@ export class MemoryKernel implements StoreKernel {
     if (!Number.isSafeInteger(retain) || retain < 1) {
       throw new StoreFailure('store-invalid-value', 'user', 'retain must be a positive integer')
     }
+    const head = await this.readHead()
     const keep = new Set<string>()
-    let cursor = this.currentHead?.commitId
+    let cursor = head?.commitId
     let count = 0
     while (cursor !== undefined && count < retain) {
-      const commit = this.commits.get(cursor)
+      const commit = await this.readCommit(cursor)
       if (commit === undefined) break
       keep.add(commit.commitId)
       cursor = commit.parent ?? undefined
@@ -207,17 +191,17 @@ export class MemoryKernel implements StoreKernel {
 
     const liveObjects = new Set<string>()
     for (const commitId of keep) {
-      const commit = this.commits.get(commitId)
+      const commit = await this.readCommit(commitId)
       if (commit === undefined) continue
       for (const domain of DOMAIN_IDS) {
         const hash = commit.domains[domain]
         if (hash === undefined) continue
         liveObjects.add(hash)
-        const bytes = this.objects.get(hash)
+        const bytes = await this.storage.readObject(hash)
         if (bytes === undefined) continue
         const codec = this.codecs.get(domain)
         if (codec === undefined) continue
-        for (const raw of Object.values(parseRoot(bytes, domain).records)) {
+        for (const raw of Object.values(parseDomainRoot(bytes, domain).records)) {
           const value = codec.decode(raw)
           for (const ref of codec.referencedBlobs?.(value) ?? []) liveObjects.add(ref.sha256)
         }
@@ -225,18 +209,16 @@ export class MemoryKernel implements StoreKernel {
     }
 
     let removedCommits = 0
-    for (const commitId of this.commits.keys()) {
-      if (!keep.has(commitId)) {
-        this.commits.delete(commitId)
-        removedCommits += 1
-      }
+    for (const commitId of await this.storage.listCommitIds()) {
+      if (keep.has(commitId)) continue
+      await this.storage.removeCommit(commitId)
+      removedCommits += 1
     }
     let removedObjects = 0
-    for (const hash of this.objects.keys()) {
-      if (!liveObjects.has(hash)) {
-        this.objects.delete(hash)
-        removedObjects += 1
-      }
+    for (const hash of await this.storage.listObjectHashes()) {
+      if (liveObjects.has(hash)) continue
+      await this.storage.removeObject(hash)
+      removedObjects += 1
     }
     return { removedCommits, removedObjects }
   }
@@ -246,11 +228,11 @@ export class MemoryKernel implements StoreKernel {
   }
 
   /** Test/diagnostics: number of stored commits and objects. */
-  inspect(): { readonly commits: number; readonly objects: number; readonly head: CommitId | null } {
+  async inspect(): Promise<{ readonly commits: number; readonly objects: number; readonly head: CommitId | null }> {
     return {
-      commits: this.commits.size,
-      objects: this.objects.size,
-      head: this.currentHead?.commitId ?? null,
+      commits: (await this.storage.listCommitIds()).length,
+      objects: (await this.storage.listObjectHashes()).length,
+      head: (await this.readHead())?.commitId ?? null,
     }
   }
 
@@ -265,58 +247,75 @@ export class MemoryKernel implements StoreKernel {
     this.codecs.set(codec.id, codec as DomainCodec<unknown>)
   }
 
-  headCommit(): Commit | undefined {
-    if (this.currentHead === undefined) return undefined
-    return this.commits.get(this.currentHead.commitId)
-  }
-
-  readDomain(domain: DomainId): Map<string, unknown> {
-    return this.readDomainFrom(this.headCommit(), domain)
-  }
-
-  readDomainFrom(commit: Commit | undefined, domain: DomainId): Map<string, unknown> {
-    if (commit === undefined) return new Map()
-    const hash = commit.domains[domain]
-    if (hash === undefined) return new Map()
-    const bytes = this.objects.get(hash)
-    if (bytes === undefined) throw new StoreCorruptError(`domain ${domain} object is missing`, { domain, hash })
-    return new Map(Object.entries(domainRecords(parseRoot(bytes, domain))))
-  }
-
-  readBlob(ref: BlobRef): Uint8Array {
-    const bytes = this.objects.get(ref.sha256)
+  async readBlob(ref: { readonly sha256: string; readonly bytes: number }): Promise<Uint8Array> {
+    const bytes = await this.storage.readObject(ref.sha256)
     if (bytes === undefined) throw new StoreCorruptError('blob object is missing', { sha256: ref.sha256 })
     if (bytes.byteLength !== ref.bytes) throw new StoreCorruptError('blob size does not match reference', { sha256: ref.sha256 })
     return new Uint8Array(bytes)
   }
 
-  storeBlob(bytes: Uint8Array): BlobRef {
-    const copy = new Uint8Array(bytes)
-    const sha256 = sha256Hex(copy)
-    this.objects.set(sha256, copy)
-    return { sha256, bytes: copy.byteLength }
+  private async readState<T>(read: () => Promise<T>): Promise<ReadState<T>> {
+    try {
+      return { kind: 'ok', value: await read() }
+    } catch (error) {
+      if (error instanceof StoreNotInitializedError) return { kind: 'not-initialized' }
+      if (error instanceof StoreCorruptError) return { kind: 'corrupt', failure: error }
+      if (error instanceof StoreFailure) return { kind: 'unavailable', failure: error }
+      return {
+        kind: 'unavailable',
+        failure: new StoreUnavailableError(error instanceof Error ? error.message : String(error), error),
+      }
+    }
   }
 
-  private openSnapshot(): Snapshot {
-    if (this.closed) throw new StoreUnavailableError('store is closed')
-    if (this.currentHead === undefined) throw new StoreNotInitializedError()
-    const head = this.currentHead
-    const commit = this.commits.get(head.commitId)
-    if (commit === undefined) throw new StoreCorruptError('head commit is missing', { commitId: head.commitId })
-    if (sha256Hex(canonicalJson(commit)) !== head.commitSha256) {
-      throw new StoreCorruptError('head commit hash does not match', { commitId: head.commitId })
+  private async readHead(): Promise<Head | undefined> {
+    let text: string | undefined
+    try {
+      text = await this.storage.readHeadText()
+    } catch (error) {
+      throw new StoreUnavailableError('head read failed', error)
     }
-    if (sha256Hex(canonicalJson(commitPayloadOf(commit))) !== commit.commitId) {
-      throw new StoreCorruptError('commit id does not match its payload', { commitId: commit.commitId })
-    }
+    if (text === undefined) return undefined
+    return parseHead(text)
+  }
+
+  private async requireHead(): Promise<Head> {
+    const head = await this.readHead()
+    if (head === undefined) throw new StoreNotInitializedError()
+    return head
+  }
+
+  private async readCommit(commitId: string): Promise<Commit | undefined> {
+    const text = await this.storage.readCommitText(commitId)
+    if (text === undefined) return undefined
+    const commit = parseCommit(text)
+    if (commit.commitId !== commitId) throw new StoreCorruptError('commit file does not match its id', { commitId })
+    return commit
+  }
+
+  private async loadRoots(commit: Commit | undefined): Promise<Map<DomainId, Map<string, unknown>>> {
     const roots = new Map<DomainId, Map<string, unknown>>()
+    if (commit === undefined) return roots
     for (const domain of DOMAIN_IDS) {
       const hash = commit.domains[domain]
       if (hash === undefined) continue
-      const bytes = this.objects.get(hash)
+      const bytes = await this.storage.readObject(hash)
       if (bytes === undefined) throw new StoreCorruptError(`domain ${domain} object is missing`, { domain })
-      roots.set(domain, new Map(Object.entries(domainRecords(parseRoot(bytes, domain)))))
+      roots.set(domain, new Map(Object.entries(parseDomainRoot(bytes, domain).records)))
     }
+    return roots
+  }
+
+  private async openSnapshot(): Promise<Snapshot> {
+    if (this.closed) throw new StoreUnavailableError('store is closed')
+    const head = await this.requireHead()
+    const commit = await this.readCommit(head.commitId)
+    if (commit === undefined) throw new StoreCorruptError('head commit is missing', { commitId: head.commitId })
+    assertCommitSelfConsistent(commit)
+    if (commitSha(commit) !== head.commitSha256) {
+      throw new StoreCorruptError('head commit hash does not match', { commitId: head.commitId })
+    }
+    const roots = await this.loadRoots(commit)
     const kernel = this
     return {
       head: commit.commitId,
@@ -331,7 +330,7 @@ export class MemoryKernel implements StoreKernel {
         kernel.assertDomain(codec.id)
         return [...(roots.get(codec.id)?.keys() ?? [])].sort()
       },
-      blob(ref: BlobRef): Uint8Array {
+      blob(ref): Promise<Uint8Array> {
         return kernel.readBlob(ref)
       },
     }
@@ -344,9 +343,7 @@ export class MemoryKernel implements StoreKernel {
     if (typeof spec.opId !== 'string' || spec.opId.length === 0) {
       throw new StoreFailure('store-invalid-value', 'bug', 'opId is required')
     }
-    for (const domain of [...spec.reads, ...spec.writes]) {
-      this.assertDomain(domain)
-    }
+    for (const domain of [...spec.reads, ...spec.writes]) this.assertDomain(domain)
     for (const domain of spec.writes) {
       if (!spec.reads.includes(domain)) {
         throw new StoreFailure('store-invalid-value', 'bug', `write domain ${domain} must also be declared in reads`)
@@ -357,33 +354,44 @@ export class MemoryKernel implements StoreKernel {
   private isoNow(): string {
     return new Date(this.now()).toISOString()
   }
+
+  private async serializeCommit<T>(body: () => Promise<T>): Promise<T> {
+    const next = this.commitChain.then(body, body)
+    this.commitChain = next.then(() => undefined, () => undefined)
+    return await next
+  }
 }
 
-function commitPayloadOf(commit: Commit): CommitPayload {
-  return {
-    schemaVersion: commit.schemaVersion,
-    parent: commit.parent,
-    createdAt: commit.createdAt,
-    domains: commit.domains,
-    opId: commit.opId,
-    idempotencyKey: commit.idempotencyKey,
-    ...(commit.actor === undefined ? {} : { actor: commit.actor }),
+/** In-memory reference backend. */
+export class MemoryKernel extends Kernel {
+  constructor(options: KernelOptions = {}) {
+    super(new MemoryStorage(), options)
+  }
+}
+
+/** File-backed composition over the one FsPort; production supplies the platform adapter. */
+export class FileKernel extends Kernel {
+  constructor(fs: FsPort, root: string, options: Omit<KernelOptions, 'home'> = {}) {
+    super(new FileStorage(fs, root), { ...options, home: root })
   }
 }
 
 class Transaction implements Tx {
-  private readonly states = new Map<DomainId, TxState>()
-  private readonly pendingObjects = new Map<string, Uint8Array>()
+  private readonly states = new Map<DomainId, { readonly base: ReadonlyMap<string, unknown>; readonly values: Map<string, unknown> }>()
+  private readonly blobs = new Map<string, Uint8Array>()
 
   constructor(
-    private readonly kernel: MemoryKernel,
+    private readonly kernel: Kernel,
     private readonly spec: TxSpec,
-    private readonly baseCommit: Commit | undefined,
+    private readonly baseRoots: ReadonlyMap<DomainId, ReadonlyMap<string, unknown>>,
   ) {}
 
   get<T>(codec: DomainCodec<T>, key: string): T | undefined {
     this.kernel.assertDomain(codec.id)
     this.kernel.registerCodec(codec)
+    if (!this.spec.reads.includes(codec.id)) {
+      throw new StoreFailure('store-invalid-value', 'bug', `domain ${codec.id} is not declared for read`)
+    }
     const state = this.stateFor(codec.id)
     if (state.values.has(key)) {
       const value = state.values.get(key)
@@ -407,10 +415,11 @@ class Transaction implements Tx {
     this.stateFor(codec.id).values.set(key, undefined)
   }
 
-  blob(bytes: Uint8Array): BlobRef {
-    const ref = this.kernel.storeBlob(bytes)
-    this.pendingObjects.set(ref.sha256, new Uint8Array(bytes))
-    return ref
+  blob(bytes: Uint8Array): { readonly sha256: string; readonly bytes: number } {
+    const copy = new Uint8Array(bytes)
+    const sha256 = sha256Hex(copy)
+    this.blobs.set(sha256, copy)
+    return { sha256, bytes: copy.byteLength }
   }
 
   writes(): ReadonlyMap<DomainId, Record<string, unknown>> {
@@ -427,8 +436,8 @@ class Transaction implements Tx {
     return out
   }
 
-  takeObjects(): ReadonlyMap<string, Uint8Array> {
-    return this.pendingObjects
+  takeBlobs(): ReadonlyMap<string, Uint8Array> {
+    return this.blobs
   }
 
   private requireWrite(domain: DomainId): void {
@@ -437,16 +446,13 @@ class Transaction implements Tx {
     }
   }
 
-  private stateFor(domain: DomainId): TxState {
+  private stateFor(domain: DomainId): { readonly base: ReadonlyMap<string, unknown>; readonly values: Map<string, unknown> } {
     const existing = this.states.get(domain)
     if (existing !== undefined) return existing
-    const state: TxState = {
-      base: this.spec.reads.includes(domain) ? this.kernel.readDomainFrom(this.baseCommit, domain) : new Map(),
-      values: new Map(),
-    }
+    const state = { base: this.baseRoots.get(domain) ?? new Map<string, unknown>(), values: new Map<string, unknown>() }
     this.states.set(domain, state)
     return state
   }
 }
 
-export type { Actor }
+export type { DomainRoot }
