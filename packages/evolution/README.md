@@ -11,7 +11,7 @@ Current slice:
 
 - `src/kernel/`: typed errors, commit/head/domain codecs, canonical hashing, commit/head/domain-root parsing, FsPort/MemoryFs, storage backends, backend-independent transaction kernel, GC, fault hooks, MemoryKernel/FileKernel, TreeManifest/materialize/converge primitives, PlatformFsPort/PlatformFence structural adapters;
 - `src/domains/skills/`: SkillService create/update/delete/list/get/history/undo/materialize over the kernel;
-- `src/domains/merge/`: MergeService run/progress/terminal/report in one domain commit;
+- `src/domains/merge/`: MergeService run/progress/terminal/report plus candidate queue/decision/failure in one domain commit;
 - `src/surface/`: operation table with skill and merge descriptors (command/tool/route/UI/fallback projection);
 - `src/runtime/`: one runtime root, bootstrap/converge, operation dispatch;
 - `tests/`: kernel, skills, merge, platform, surface, runtime, and real temp-directory acceptance (35 tests).

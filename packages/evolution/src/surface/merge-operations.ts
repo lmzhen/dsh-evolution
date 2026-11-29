@@ -1,6 +1,6 @@
 /** Merge operations over MergeService: status/start/report. */
 
-import type { MergeRunKind } from '../domains/merge/index.ts'
+import type { MergeQueueState, MergeRunKind } from '../domains/merge/index.ts'
 import type { EvolutionContext } from './context.ts'
 import { defineOperation, type OperationDefinition } from './registry.ts'
 
@@ -31,6 +31,14 @@ export interface MergeReportOutput {
   readonly body: unknown
 }
 
+export interface MergeQueueInput {
+  readonly state?: MergeQueueState
+}
+
+export interface MergeQueueOutput {
+  readonly entries: Awaited<ReturnType<EvolutionContext['merge']['queue']>>
+}
+
 export function mergeOperations(): readonly OperationDefinition<EvolutionContext, unknown, unknown>[] {
   return [
     defineOperation<EvolutionContext, MergeStatusInput, MergeStatusOutput>({
@@ -57,6 +65,19 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
       },
       async run(context, input) {
         return { run: await context.merge.startRun({ kind: input.kind }, { opId: input.opId }) }
+      },
+    }),
+    defineOperation<EvolutionContext, MergeQueueInput, MergeQueueOutput>({
+      id: 'merge.queue',
+      titleKey: 'merge.queue.title',
+      surfaces: {
+        command: { name: '/evolution merge queue', fallback: true },
+        tool: { name: 'evolution_merge_queue' },
+        route: { method: 'GET', path: '/merge/queue' },
+        ui: { panel: 'merge', action: 'queue', labelKey: 'merge.queue.label' },
+      },
+      async run(context, input) {
+        return { entries: await context.merge.queue(input.state) }
       },
     }),
     defineOperation<EvolutionContext, MergeReportInput, MergeReportOutput>({

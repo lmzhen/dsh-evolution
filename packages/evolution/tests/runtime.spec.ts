@@ -60,6 +60,7 @@ describe('EvolutionRuntime', () => {
     expect(started.run).toMatchObject({ id: 'run-1', state: 'running' })
     const status = await runtime.dispatch('merge.status', {}) as { latest: { id: string } }
     expect(status.latest.id).toBe('run-1')
+    expect(await runtime.dispatch('merge.queue', {})).toEqual({ entries: [] })
     await runtime.merge.finish('run-1', {
       state: 'succeeded',
       totals: { merged: 1, kept: 0, pending: 0, failed: 0 },

@@ -5,6 +5,7 @@
 
 import { randomUUID } from 'node:crypto'
 import {
+  StoreConflictError,
   StoreFailure,
   type BlobRef,
   type CommitId,
@@ -16,6 +17,7 @@ import {
 export type MergeRunKind = 'scan' | 'pair' | 'resume'
 export type MergeRunState = 'running' | 'succeeded' | 'failed' | 'cancelled'
 export type MergeStage = 'screening' | 'decide' | 'author' | 'staging' | 'verify' | 'commit'
+export type MergeQueueState = 'pending' | 'merge' | 'keep' | 'failed'
 
 export interface MergeProgress {
   readonly done: number
@@ -50,8 +52,20 @@ export interface MergeReportRecord {
   readonly body: BlobRef
 }
 
+export interface MergeQueueEntry {
+  readonly schemaVersion: 1
+  readonly id: string
+  readonly pairKey: string
+  readonly names: readonly [string, string]
+  readonly state: MergeQueueState
+  readonly attempts: number
+  readonly updatedAt: string
+  readonly lastError?: string
+}
+
 const RUN_PREFIX = 'run/'
 const REPORT_PREFIX = 'report/'
+const QUEUE_PREFIX = 'queue/'
 
 const runCodec: DomainCodec<MergeRunRecord> = {
   id: 'merge',
@@ -68,8 +82,16 @@ const reportCodec: DomainCodec<MergeReportRecord> = {
   referencedBlobs: value => [value.body],
 }
 
+const queueCodec: DomainCodec<MergeQueueEntry> = {
+  id: 'merge',
+  version: 1,
+  encode: value => value,
+  decode: raw => raw as MergeQueueEntry,
+}
+
 function runKey(id: string): string { return `${RUN_PREFIX}${id}` }
 function reportKey(id: string): string { return `${REPORT_PREFIX}${id}` }
+function queueKey(id: string): string { return `${QUEUE_PREFIX}${id}` }
 
 function requireRunId(id: string): string {
   if (typeof id !== 'string' || id.length === 0 || id.includes('/') || id.includes('\\')) {
@@ -206,6 +228,69 @@ export class MergeService {
   async report(id: string): Promise<MergeReportRecord | undefined> {
     requireRunId(id)
     return (await this.kernel.snapshot()).query(reportCodec, reportKey(id))
+  }
+
+  async enqueue(input: {
+    readonly id?: string
+    readonly pairKey: string
+    readonly names: readonly [string, string]
+  }, options: MergeWriteOptions): Promise<MergeQueueEntry> {
+    const id = input.id ?? this.newId()
+    requireRunId(id)
+    const pairKey = input.pairKey.trim()
+    if (pairKey.length === 0) throw new StoreFailure('store-invalid-value', 'user', 'pairKey is required')
+    if (!Array.isArray(input.names) || input.names.length !== 2 || input.names.some(name => typeof name !== 'string' || name.length === 0)) {
+      throw new StoreFailure('store-invalid-value', 'user', 'names must contain two non-empty skill names')
+    }
+    const updatedAt = this.timestamp()
+    return await this.kernel.transact(this.spec(options), tx => {
+      if (tx.get(queueCodec, queueKey(id)) !== undefined) throw new StoreConflictError(`merge queue entry already exists: ${id}`)
+      const entry: MergeQueueEntry = {
+        schemaVersion: 1,
+        id,
+        pairKey,
+        names: [input.names[0], input.names[1]],
+        state: 'pending',
+        attempts: 0,
+        updatedAt,
+      }
+      tx.put(queueCodec, queueKey(id), entry)
+      return entry
+    })
+  }
+
+  async queue(state?: MergeQueueState): Promise<readonly MergeQueueEntry[]> {
+    const snapshot = await this.kernel.snapshot()
+    return snapshot.keys(queueCodec)
+      .filter(key => key.startsWith(QUEUE_PREFIX))
+      .map(key => snapshot.query(queueCodec, key))
+      .filter((entry): entry is MergeQueueEntry => entry !== undefined)
+      .filter(entry => state === undefined || entry.state === state)
+      .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt) || a.id.localeCompare(b.id))
+  }
+
+  async decide(id: string, state: Exclude<MergeQueueState, 'pending'>, options: MergeWriteOptions): Promise<MergeQueueEntry> {
+    requireRunId(id)
+    const updatedAt = this.timestamp()
+    return await this.kernel.transact(this.spec(options), tx => {
+      const current = tx.get(queueCodec, queueKey(id))
+      if (current === undefined) throw new StoreFailure('store-invalid-value', 'user', `merge queue entry not found: ${id}`)
+      const next: MergeQueueEntry = { ...current, state, updatedAt }
+      tx.put(queueCodec, queueKey(id), next)
+      return next
+    })
+  }
+
+  async failQueueEntry(id: string, error: string, options: MergeWriteOptions): Promise<MergeQueueEntry> {
+    requireRunId(id)
+    const updatedAt = this.timestamp()
+    return await this.kernel.transact(this.spec(options), tx => {
+      const current = tx.get(queueCodec, queueKey(id))
+      if (current === undefined) throw new StoreFailure('store-invalid-value', 'user', `merge queue entry not found: ${id}`)
+      const next: MergeQueueEntry = { ...current, state: 'failed', attempts: current.attempts + 1, lastError: error, updatedAt }
+      tx.put(queueCodec, queueKey(id), next)
+      return next
+    })
   }
 
   async readReportBody(id: string): Promise<unknown> {

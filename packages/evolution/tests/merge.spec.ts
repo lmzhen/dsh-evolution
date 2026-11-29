@@ -39,4 +39,21 @@ describe('MergeService', () => {
     await expect(merge.finish('run-1', { state: 'succeeded' }, { opId: 'finish-again' })).rejects.toThrow(/already cancelled/)
     await expect(merge.progress('run-1', { done: 1, total: 1 }, 'decide', { opId: 'progress-again' })).rejects.toThrow(/already cancelled/)
   })
+
+  it('queues candidate pairs and records decisions/failures', async () => {
+    const { kernel, merge } = service()
+    await kernel.bootstrap()
+    const entry = await merge.enqueue({ id: 'q1', pairKey: 'a::b', names: ['a', 'b'] }, { opId: 'enqueue' })
+    expect(entry).toMatchObject({ state: 'pending', attempts: 0, pairKey: 'a::b' })
+    expect(await merge.queue()).toHaveLength(1)
+    expect(await merge.queue('merge')).toEqual([])
+    await merge.decide('q1', 'keep', { opId: 'keep' })
+    expect((await merge.queue('keep'))[0]).toMatchObject({ id: 'q1', state: 'keep' })
+    await expect(merge.enqueue({ id: 'q1', pairKey: 'a::b', names: ['a', 'b'] }, { opId: 'enqueue-again' }))
+      .rejects.toThrow(/already exists/)
+    await merge.failQueueEntry('q1', 'engine timeout', { opId: 'fail' })
+    expect(await merge.queue('failed')).toEqual([
+      expect.objectContaining({ id: 'q1', attempts: 1, lastError: 'engine timeout' }),
+    ])
+  })
 })
