@@ -142,6 +142,16 @@ export interface ImportRunInput {
   readonly body?: unknown
 }
 
+export interface ImportQueueInput {
+  readonly id: string
+  readonly pairKey: string
+  readonly names: readonly [string, string]
+  readonly state: MergeQueueState
+  readonly attempts: number
+  readonly updatedAt: string
+  readonly lastError?: string
+}
+
 export class MergeService {
   private readonly kernel: StoreKernel
   private readonly now: () => number
@@ -309,6 +319,26 @@ export class MergeService {
         updatedAt,
       }
       tx.put(queueCodec, queueKey(id), entry)
+      return entry
+    })
+  }
+
+  async importQueueEntry(input: ImportQueueInput, options: MergeWriteOptions): Promise<MergeQueueEntry> {
+    requireRunId(input.id)
+    return await this.kernel.transact(this.spec(options), tx => {
+      const existing = tx.get(queueCodec, queueKey(input.id))
+      if (existing !== undefined) return existing
+      const entry: MergeQueueEntry = {
+        schemaVersion: 1,
+        id: input.id,
+        pairKey: input.pairKey,
+        names: [input.names[0], input.names[1]],
+        state: input.state,
+        attempts: input.attempts,
+        updatedAt: input.updatedAt,
+        ...(input.lastError === undefined ? {} : { lastError: input.lastError }),
+      }
+      tx.put(queueCodec, queueKey(input.id), entry)
       return entry
     })
   }

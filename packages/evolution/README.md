@@ -21,7 +21,7 @@ Current slice:
 - `src/surface/`: operation table, skill/merge/curation/activity/memory/usage/discovery descriptors, platform command group router, platform route router;
 - `src/runtime/`: one runtime root, bootstrap/converge, operation dispatch, command group dispatch, route dispatch;
 - `src/migrate/legacy-skills.ts`: read-only import of legacy `<home>/skills` trees into the store;
-- `src/migrate/legacy-merge.ts`: read-only import of legacy merge runs/reports;
-- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, and real temp-directory acceptance (58 tests).
+- `src/migrate/legacy-merge.ts`: read-only import of legacy merge runs/reports and queue rows;
+- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, and real temp-directory acceptance (59 tests).
 
 Next: real platform fs/HomeFence wiring, command/tool/route handlers, then broader domains.

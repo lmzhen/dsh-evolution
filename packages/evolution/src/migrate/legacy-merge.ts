@@ -1,9 +1,15 @@
 /** Read-only import of legacy merge runs/reports into the new merge domain. */
 
 import type { FsPort } from '../kernel/index.ts'
-import type { MergeRunKind, MergeRunRecord, MergeRunState, MergeStage, MergeTotals, MergeService } from '../domains/merge/index.ts'
+import type { MergeQueueState, MergeRunKind, MergeRunRecord, MergeRunState, MergeStage, MergeTotals, MergeService } from '../domains/merge/index.ts'
 
 export interface LegacyMergeImportReport {
+  readonly imported: readonly string[]
+  readonly skipped: readonly string[]
+  readonly failed: readonly { readonly id: string; readonly reason: string }[]
+}
+
+export interface LegacyMergeQueueReport {
   readonly imported: readonly string[]
   readonly skipped: readonly string[]
   readonly failed: readonly { readonly id: string; readonly reason: string }[]
@@ -133,6 +139,75 @@ export async function importLegacyMerge(
       imported.push(record.id)
     } catch (error) {
       failed.push({ id: run.id, reason: error instanceof Error ? error.message : String(error) })
+    }
+  }
+  return { imported, skipped, failed }
+}
+
+function queueStateOf(row: { readonly state?: unknown; readonly decision?: unknown; readonly failure?: unknown }): MergeQueueState {
+  if (row.failure !== undefined) return 'failed'
+  if (row.state === 'skipped') return 'keep'
+  if (row.state === 'fuse' || row.state === 'verify') {
+    const decision = row.decision
+    if (typeof decision === 'object' && decision !== null && (decision as { shouldMerge?: unknown }).shouldMerge === true) return 'merge'
+    if (typeof decision === 'object' && decision !== null && (decision as { shouldMerge?: unknown }).shouldMerge === false) return 'keep'
+  }
+  return 'pending'
+}
+
+/** Import legacy merge-state rows as queue entries; existing ids are skipped. */
+export async function importLegacyMergeQueue(
+  merge: MergeService,
+  fs: FsPort,
+  legacyRoot: string,
+): Promise<LegacyMergeQueueReport> {
+  const root = legacyRoot.replace(/[\\/]+$/, '')
+  const imported: string[] = []
+  const skipped: string[] = []
+  const failed: Array<{ id: string; reason: string }> = []
+  let document: unknown
+  try {
+    document = await readJson(fs, `${root}/evolution/merge/merge-state.json`)
+  } catch (error) {
+    return { imported, skipped, failed: [{ id: '<merge-state.json>', reason: error instanceof Error ? error.message : String(error) }] }
+  }
+  if (document === undefined) return { imported, skipped, failed }
+  const rows = typeof document === 'object' && document !== null && Array.isArray((document as { rows?: unknown }).rows)
+    ? (document as { rows: Array<Record<string, unknown>> }).rows
+    : undefined
+  if (rows === undefined) return { imported, skipped, failed: [{ id: '<merge-state.json>', reason: 'rows array is missing' }] }
+
+  const existing = new Set((await merge.queue()).map(entry => entry.id))
+  for (const row of rows) {
+    if (typeof row.id !== 'string' || row.id.length === 0) {
+      failed.push({ id: '<unknown>', reason: 'queue row id is missing' })
+      continue
+    }
+    if (existing.has(row.id)) {
+      skipped.push(row.id)
+      continue
+    }
+    if (typeof row.a !== 'string' || typeof row.b !== 'string' || typeof row.pairKey !== 'string') {
+      failed.push({ id: row.id, reason: 'queue row names/pairKey are missing' })
+      continue
+    }
+    try {
+      const failure = typeof row.failure === 'object' && row.failure !== null
+        ? (row.failure as { message?: unknown }).message
+        : undefined
+      const updatedAt = iso(row.updatedAt, Date.now())
+      const record = await merge.importQueueEntry({
+        id: row.id,
+        pairKey: row.pairKey,
+        names: [row.a, row.b],
+        state: queueStateOf(row),
+        attempts: Number.isSafeInteger(row.attempts) && (row.attempts as number) >= 0 ? row.attempts as number : 0,
+        updatedAt,
+        ...(typeof failure === 'string' ? { lastError: failure } : {}),
+      }, { opId: `legacy:merge-queue:${row.id}` })
+      imported.push(record.id)
+    } catch (error) {
+      failed.push({ id: row.id, reason: error instanceof Error ? error.message : String(error) })
     }
   }
   return { imported, skipped, failed }
