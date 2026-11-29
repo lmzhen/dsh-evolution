@@ -391,7 +391,7 @@ before-materialize | mid-materialize | after-materialize
 - `src/migrate/legacy-curation.ts`：只读导入旧 `<home>/evolution/pending-state.json` keyed review 记录；status 映射 curation 状态；保留 createdAt/updatedAt、origin/sessionId payload；重复导入 skip。
 - `src/migrate/legacy-home.ts`：一个只读入口串联 skills/merge runs/queue/curation；汇总计数；重复执行幂等。
 - `src/host/commands.ts`：注册单个平台命令 `evolution`，handler 把 rawInput 交给 CommandRouter；成功/失败转 CommandResult；当前成功输出为 JSON，本地化/人类可读排版尚未做。
-- `src/host/tools.ts`：operation 表里的每个 tool 注册成一个平台 tool；execute 走同一 operation；render 输出 JSON text；全部 operation tool 均有正式 parameters JSON Schema，skills/merge/curation/数据列表的 output schema 已带顶层字段；其余写操作 output 仍是 `{type:'object'}` 基线。
+- `src/host/tools.ts`：operation 表里的每个 tool 注册成一个平台 tool；execute 走同一 operation；render 输出 JSON text；全部 operation tool 均有正式 parameters 与顶层 output JSON Schema（host-tools 测试逐个断言）。
 - `src/host/routes.ts`：operation 表里的每条 route 注册成平台 connection route；handler 走 RouteRouter；返回 operation 结果，传输信封/状态码仍归平台适配器。
 - `src/host/start.ts`：`startEvolutionHost({fs,fence,commands,tools,routes}, root)` 组合 file runtime + 三类 surface 注册；单一 dispose 链按注册逆序卸载并关闭 kernel。
 - **不导 activity/discovery 的迁移决策**：旧 `activity.json` 是 usage telemetry（45 items，不是事件日志）；旧 `discovery-sessions.json` 是 per-session mode/digest 标志（15 个），不是目标 scan session。选择不伪造转换，目标 activity/discovery 从新写入开始，旧文件保留只读。这是明确决定，不是遗漏。

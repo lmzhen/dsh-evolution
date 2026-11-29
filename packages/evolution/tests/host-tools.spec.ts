@@ -23,6 +23,7 @@ describe('host tool adapter', () => {
     expect(tools.definitions.get('evolution_skills_list')?.output.schema).toMatchObject({ required: ['skills'] })
     for (const tool of runtime.operations.project().tools) {
       expect(tools.definitions.get(tool.name)?.parameters, tool.name).toBeDefined()
+      expect((tools.definitions.get(tool.name)?.output.schema as Record<string, unknown>).properties, tool.name).toBeDefined()
     }
     const result = await tools.definitions.get('evolution_skills_list')!.execute({}, undefined)
     expect(result).toEqual({ skills: [] })
