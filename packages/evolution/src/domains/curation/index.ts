@@ -45,6 +45,17 @@ export interface CurationWriteOptions {
   readonly expectedHead?: CommitId
 }
 
+export interface ImportCurationInput {
+  readonly id: string
+  readonly kind: string
+  readonly title: string
+  readonly state: CurationState
+  readonly createdAt: string
+  readonly updatedAt: string
+  readonly reason?: string
+  readonly payload?: unknown
+}
+
 export class CurationService {
   private readonly kernel: StoreKernel
   private readonly now: () => number
@@ -92,6 +103,28 @@ export class CurationService {
   async get(id: string): Promise<CurationRecord | undefined> {
     requireId(id)
     return (await this.kernel.snapshot()).query(codec, key(id))
+  }
+
+  /** Import one historical curation record; existing ids are returned unchanged. */
+  async importRecord(input: ImportCurationInput, options: CurationWriteOptions): Promise<CurationRecord> {
+    requireId(input.id)
+    return await this.kernel.transact(this.spec(options), tx => {
+      const existing = tx.get(codec, key(input.id))
+      if (existing !== undefined) return existing
+      const record: CurationRecord = {
+        schemaVersion: 1,
+        id: input.id,
+        kind: input.kind,
+        title: input.title,
+        state: input.state,
+        createdAt: input.createdAt,
+        updatedAt: input.updatedAt,
+        ...(input.reason === undefined ? {} : { reason: input.reason }),
+        ...(input.payload === undefined ? {} : { payload: input.payload }),
+      }
+      tx.put(codec, key(input.id), record)
+      return record
+    })
   }
 
   async decide(id: string, state: 'approved' | 'rejected' | 'expired', reason: string | undefined, options: CurationWriteOptions): Promise<CurationRecord> {
