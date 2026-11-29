@@ -498,7 +498,7 @@ before-materialize | mid-materialize | after-materialize
 - 打包验证：`tsc -p` + `npm pack` 产出 89 文件 tarball，包含 `lib/types/index.js`、`lib/types/index.d.ts`、`cordis.patch.yml`；在 `dsh plugin --profile evo-lab add <tgz>` 下依赖解析成功；
 - 真机 host 启动（2026-11-30）：从 web profile 复制 evo-test profile，移除旧 family bundle，安装新包，启动 `dsh --profile evo-test --port 64001 --no-open`；进程启动并写出 `<home>/dsh-evolution/head.json` + commits/objects，证明 host plugin 实际 apply、store bootstrap、command/tool/route 注册链路未抛错；
 - 真机 API 验收（2026-11-30）：token 登录后 `GET /api/dsh-evolution/skills` 返回 `{skills:[]}`；`POST /api/dsh-evolution/skills/create` 创建 `live-skill` 并返回完整 record；再次 GET 返回该 skill。证明 connection route、operation dispatch、domain、store 全链路在真实 host 上工作。随后停止进程、删除测试 profile 与 `dsh-evolution` store，未改旧 family 状态。
-- 未做：web UI 截图、命令/工具真实调用、client plugin、fresh registry 安装。
+- host 结构测试已调用真实 command handler（`skills list` success）与真实 tool `evolution_skills_list.execute({})`，返回 `{skills:[]}`；未做的是模型发起 tool 调用、web UI 截图、client plugin、fresh registry 安装。
 - 包内最终审计 P2 修复：自定义 root 的 lock 父目录创建/绝对路径校验；surface 分组注册失败回滚；route 错误按 unavailable=503/corrupt=500/conflict=409/invalid=400 映射；head conflict 重试 3 次；重复 mount 显式拒绝；tool 缺 parameters/output fail fast；README locale 声明改为“平台 invocation 不提供 locale”。
 - 真实 web profile 尚未安装（新 profile 缺 web-app bundle，平台版本不匹配，未强装）。
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { MemoryFs } from '../src/kernel/index.ts'
 import { mountEvolution, type HostContextLike } from '../src/host/platform-plugin.ts'
 
-function fakeContext(): { ctx: HostContextLike; registrations: { commands: number; tools: number; routes: number }; routes: unknown[] } {
+function fakeContext(): { ctx: HostContextLike; registrations: { commands: number; tools: number; routes: number }; routes: unknown[]; commands: unknown[]; tools: unknown[] } {
   const commands: unknown[] = []
   const tools: unknown[] = []
   const routes: unknown[] = []
@@ -17,12 +17,12 @@ function fakeContext(): { ctx: HostContextLike; registrations: { commands: numbe
     },
     effect() { return undefined },
   }
-  return { ctx, registrations: { get commands() { return commands.length }, get tools() { return tools.length }, get routes() { return routes.length } }, routes }
+  return { ctx, registrations: { get commands() { return commands.length }, get tools() { return tools.length }, get routes() { return routes.length } }, routes, commands, tools }
 }
 
 describe('platform host plugin', () => {
   it('mounts the runtime and registers command/tool/route surfaces', async () => {
-    const { ctx, registrations, routes } = fakeContext()
+    const { ctx, registrations, routes, commands, tools } = fakeContext()
     const fs = new MemoryFs()
     let disposer: (() => Promise<void>) | undefined
     const withEffect = {
@@ -42,6 +42,13 @@ describe('platform host plugin', () => {
     expect(routes.every(route => String((route as { path?: unknown }).path).startsWith('/api/dsh-evolution/'))).toBe(true)
     expect((await fs.list(normalize('/profile/dsh-evolution'))).length).toBeGreaterThan(0)
     expect((await host.runtime.skills.list())).toEqual([])
+    const command = commands[0] as { name: string; handler(input: { rawInput: string }): Promise<{ kind: string }> }
+    expect(command.name).toBe('evolution')
+    expect((await command.handler({ rawInput: 'skills list' })).kind).toBe('success')
+    const tool = tools.find(item => (item as { name?: string }).name === 'evolution_skills_list') as {
+      execute(args: unknown): Promise<unknown>
+    }
+    expect(await tool.execute({})).toEqual({ skills: [] })
     expect(typeof disposer).toBe('function')
     await expect(mountEvolution(withEffect, { fs: new MemoryFs(), lock: async (_path, body) => await body() }))
       .rejects.toThrow(/already mounted/)
