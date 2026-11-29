@@ -159,6 +159,14 @@ describe('EvolutionRuntime', () => {
     await runtime.dispose()
   })
 
+  it('does not replay one opId for a different operation input', async () => {
+    const runtime = await createEvolutionRuntime(new MemoryKernel())
+    await runtime.dispatch('skills.create', { name: 'one', description: 'One', files, opId: 'shared' })
+    await runtime.dispatch('skills.create', { name: 'two', description: 'Two', files, opId: 'shared' })
+    expect((await runtime.skills.list()).map(skill => skill.name)).toEqual(['one', 'two'])
+    await runtime.dispose()
+  })
+
   it('rejects operation input that violates the tool schema', async () => {
     const runtime = await createEvolutionRuntime(new MemoryKernel())
     await expect(runtime.dispatch('skills.create', { name: 'alpha', description: 'A', opId: 'bad' }))

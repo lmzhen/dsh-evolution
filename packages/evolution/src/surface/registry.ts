@@ -3,6 +3,8 @@
  * fallback and locale key. Runtime registers these; generators project them.
  */
 
+import { canonicalJson, sha256Hex } from '../kernel/index.ts'
+
 export type OperationId = string
 
 export interface CommandSurface {
@@ -155,8 +157,19 @@ export class OperationRegistry<Context> {
   }
 }
 
+function inputFingerprint(input: unknown): unknown {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) return input
+  const record = input as Record<string, unknown>
+  if (typeof record.opId !== 'string' || record.opId.length === 0) return input
+  const digest = sha256Hex(new TextEncoder().encode(canonicalJson(record))).slice(0, 16)
+  return { ...record, opId: `${record.opId}:${digest}` }
+}
+
 export function defineOperation<Context, Input, Output>(
   definition: OperationDefinition<Context, Input, Output>,
 ): OperationDefinition<Context, Input, Output> {
-  return definition
+  return {
+    ...definition,
+    run: async (context, input) => await definition.run(context, inputFingerprint(input) as Input),
+  }
 }

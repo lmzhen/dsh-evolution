@@ -31,6 +31,6 @@ Current slice:
 - `src/host/routes.ts`: registers operation routes over the connection route seam;
 - `src/host/start.ts`: one host composition wiring file runtime + command/tool/route registration + disposal;
 - `src/client/view-model.ts`: serializable panel/action table derived from operation UI descriptors;
-- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, host render, host start, file-runtime, client view-model, and real temp-directory acceptance (99 tests).
+- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, host render, host start, file-runtime, client view-model, and real temp-directory acceptance (100 tests).
 
 Next: real platform text-fs/HomeFence wiring, command/tool/route handlers, then broader domains. Power-loss durability is explicitly out of scope; only process-crash recovery is claimed.

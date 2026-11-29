@@ -50,7 +50,7 @@ skill 的文件集合限定为 UTF-8 文本：
 - 写入：`writeTextAtomic(path, JSON.stringify(envelope))`；
 - 读取：`readText` → 严格 parse → base64 decode → 校验 `bytes` 与 `sha256`；
 - 非法版本/编码/JSON/base64/hash/长度 → `StoreCorruptError`，fail closed；
-- 原始字节上限：默认 8 MiB（可配置 `maxObjectBytes`），超过 fail loud，不做截断；
+- 原始字节上限：blob 8 MiB、domain root 64 MiB；超过 fail loud，不做截断；
 - 空对象允许。
 
 为什么用 JSON 信封而不是裸文本：
@@ -141,7 +141,7 @@ interface StoredObject {
 - `TreeManifest` 不变：`{ path, blob: { sha256, bytes } }`；
 - `materializeTree` 从 store 读原始字节，按 UTF-8 严格解码后 `writeTextAtomic`；
 - 非法 UTF-8 是 store 损坏，不是“跳过文件”；
-- `treeIsMaterialized` 用文本比较；
+- `treeIsMaterialized` 用 marker 的 commitId/manifestHash 比较（不重读文件）；
 - stale 清理、marker 最后写的顺序不变。
 
 ### 3.3 SkillFileInput
@@ -213,7 +213,7 @@ interface SkillFileInput {
 - 损坏：坏 JSON、坏 base64、错 `v`、错 `encoding`、错 `bytes`、错 `sha256`、截断；
 - `FileStorage` 只写文本：object 文件内容可被 `readText` 读取，且不是裸二进制；
 - tree materialize 只写 UTF-8；非 UTF-8 blob fail closed；
-- `FsPort` 编译期只暴露文本方法。
+- `FsPort` 编译期无 byte write；只读 `readBytes` 仅用于迁移校验。
 
 ### 6.2 迁移
 
