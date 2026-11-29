@@ -17,8 +17,8 @@ Current slice:
 - `src/domains/memory/`: MemoryService document metadata/body blob create/update/list/delete;
 - `src/domains/usage/`: UsageService counters and quality scores;
 - `src/domains/discovery/`: DiscoveryService scan sessions and candidate records;
-- `src/surface/`: operation table with skill, merge, curation, activity, memory, usage and discovery descriptors;
-- `src/runtime/`: one runtime root, bootstrap/converge, operation dispatch;
-- `tests/`: kernel, skills, merge, curation, activity, memory, usage, discovery, platform, surface, runtime, and real temp-directory acceptance (47 tests).
+- `src/surface/`: operation table, skill/merge/curation/activity/memory/usage/discovery descriptors, and platform command group router;
+- `src/runtime/`: one runtime root, bootstrap/converge, operation dispatch, command group dispatch;
+- `tests/`: kernel, skills, merge, curation, activity, memory, usage, discovery, platform, surface, command-router, runtime, and real temp-directory acceptance (50 tests).
 
 Next: real platform fs/HomeFence wiring, command/tool/route handlers, then broader domains.

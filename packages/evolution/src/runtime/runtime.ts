@@ -9,6 +9,7 @@ import { SkillService } from '../domains/skills/index.ts'
 import { UsageService } from '../domains/usage/index.ts'
 import { StoreFailure, type StoreKernel } from '../kernel/index.ts'
 import type { EvolutionContext } from '../surface/context.ts'
+import { CommandRouter } from '../surface/command-router.ts'
 import { OperationRegistry } from '../surface/registry.ts'
 import { curationOperations } from '../surface/curation-operations.ts'
 import { dataOperations } from '../surface/data-operations.ts'
@@ -30,6 +31,7 @@ export class EvolutionRuntime {
   readonly memory: MemoryService
   readonly usage: UsageService
   readonly operations = new OperationRegistry<EvolutionContext>()
+  readonly commands: CommandRouter<EvolutionContext>
 
   constructor(kernel: StoreKernel, options: EvolutionRuntimeOptions = {}) {
     this.kernel = kernel
@@ -59,12 +61,17 @@ export class EvolutionRuntime {
     for (const operation of mergeOperations()) this.operations.register(operation)
     for (const operation of curationOperations()) this.operations.register(operation)
     for (const operation of dataOperations()) this.operations.register(operation)
+    this.commands = new CommandRouter(this.operations, (id, input) => this.dispatch(id, input))
   }
 
   async dispatch(id: string, input: unknown): Promise<unknown> {
     const operation = this.operations.get(id)
     if (operation === undefined) throw new StoreFailure('store-invalid-value', 'user', `unknown operation: ${id}`)
     return await operation.run(this, input)
+  }
+
+  async dispatchCommand(group: string, rawInput: string): Promise<unknown> {
+    return (await this.commands.dispatch(group, rawInput)).result
   }
 
   async dispose(): Promise<void> {

@@ -32,6 +32,8 @@ export interface OperationDefinition<Context, Input, Output> {
   readonly id: OperationId
   readonly titleKey: string
   readonly surfaces: OperationSurface
+  /** Parse the leftover tokens after the group/subcommand; absent means no arguments. */
+  parseCommand?(args: readonly string[], raw: string): Input
   run(context: Context, input: Input): Promise<Output>
 }
 
@@ -124,6 +126,19 @@ export class OperationRegistry<Context> {
       ui: ui.sort((a, b) => `${a.panel}/${a.action}`.localeCompare(`${b.panel}/${b.action}`)),
       fallbacks: fallbacks.sort((a, b) => a.command.localeCompare(b.command)),
     }
+  }
+
+  /** Platform command groups: one platform command name owns a set of subcommands. */
+  commandGroups(): readonly { readonly group: string; readonly subcommand: string; readonly operation: OperationId }[] {
+    const out: Array<{ group: string; subcommand: string; operation: OperationId }> = []
+    for (const op of this.list()) {
+      const command = op.surfaces.command
+      if (command === undefined) continue
+      const parts = command.name.split(/\s+/)
+      if (parts.length < 2 || !parts[0]?.startsWith('/')) throw new Error(`operation registry: invalid command: ${command.name}`)
+      out.push({ group: parts[0].slice(1), subcommand: parts.slice(1).join(' '), operation: op.id })
+    }
+    return out
   }
 }
 

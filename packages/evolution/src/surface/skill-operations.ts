@@ -1,7 +1,7 @@
 /** Skill operations: command/tool/route/UI descriptors over SkillService. */
 
 import type { SkillService } from '../domains/skills/index.ts'
-import type { CommitId } from '../kernel/index.ts'
+import { StoreFailure, type CommitId } from '../kernel/index.ts'
 import type { EvolutionContext } from './context.ts'
 import { defineOperation, type OperationDefinition } from './registry.ts'
 
@@ -69,6 +69,13 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
         tool: { name: 'evolution_skills_get' },
         route: { method: 'GET', path: '/skills/get' },
         ui: { panel: 'skills', action: 'get', labelKey: 'skills.get.label' },
+      },
+      parseCommand(args) {
+        const name = args[0]
+        if (args.length !== 1 || name === undefined) {
+          throw new StoreFailure('store-invalid-value', 'user', 'usage: evolution skills show <name>')
+        }
+        return { name }
       },
       async run(context, input) {
         return { skill: await context.skills.get(input.name) }

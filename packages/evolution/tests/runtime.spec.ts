@@ -98,6 +98,19 @@ describe('EvolutionRuntime', () => {
     await runtime.dispose()
   })
 
+  it('routes platform command groups through the operation table', async () => {
+    const runtime = await createEvolutionRuntime(new MemoryKernel(), { now: () => 1_000 })
+    await runtime.skills.create({ name: 'alpha', description: 'Alpha', files }, { opId: 'create' })
+    expect(await runtime.dispatchCommand('evolution', 'skills list')).toMatchObject({
+      skills: [{ name: 'alpha', description: 'Alpha' }],
+    })
+    expect(await runtime.dispatchCommand('evolution', 'skills show alpha')).toMatchObject({
+      skill: { name: 'alpha', description: 'Alpha' },
+    })
+    await expect(runtime.dispatchCommand('evolution', 'skills show')).rejects.toThrow(/usage: evolution skills show/)
+    await runtime.dispose()
+  })
+
   it('rejects unknown operations', async () => {
     const runtime = await createEvolutionRuntime(new MemoryKernel())
     await expect(runtime.dispatch('skills.missing', {})).rejects.toThrow(/unknown operation/)
