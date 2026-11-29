@@ -1,6 +1,7 @@
 /** Host command adapter: registers the single `evolution` command group. */
 
 import type { EvolutionRuntime } from '../runtime/runtime.ts'
+import { renderCommandResult } from './render.ts'
 
 export interface CommandDispatchLike {
   dispatch(group: string, rawInput: string): Promise<{ readonly operation: string; readonly result: unknown }>
@@ -23,15 +24,6 @@ export interface CommandRuntimeLike {
   }): () => void
 }
 
-function format(value: unknown): string {
-  if (typeof value === 'string') return value
-  try {
-    return JSON.stringify(value, null, 2)
-  } catch {
-    return String(value)
-  }
-}
-
 /**
  * Register one platform command (`evolution`) whose rawInput is dispatched by the
  * operation table's CommandRouter. Returns the registry disposer.
@@ -48,7 +40,7 @@ export function registerEvolutionCommand(
     async handler(invocation) {
       try {
         const result = await router.dispatch(options.name ?? 'evolution', invocation.rawInput)
-        return { kind: 'success', text: format(result.result) }
+        return { kind: 'success', text: renderCommandResult(result.operation, result.result) }
       } catch (error) {
         return { kind: 'error', text: error instanceof Error ? error.message : String(error) }
       }

@@ -20,7 +20,7 @@ describe('host command adapter', () => {
     expect(commands.definition?.name).toBe('evolution')
     const success = await commands.definition!.handler({ rawInput: 'skills list' }) as { kind: string; text: string }
     expect(success.kind).toBe('success')
-    expect(JSON.parse(success.text)).toMatchObject({ skills: [{ name: 'alpha' }] })
+    expect(success.text).toContain('alpha (rev 1)')
     const failure = await commands.definition!.handler({ rawInput: 'skills missing' }) as { kind: string; text: string }
     expect(failure.kind).toBe('error')
     expect(failure.text).toMatch(/unknown subcommand/)
