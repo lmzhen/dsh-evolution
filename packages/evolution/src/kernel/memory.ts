@@ -91,6 +91,18 @@ export class Kernel implements StoreKernel {
     return await this.readState(async () => await this.requireHead())
   }
 
+  async bootstrap(): Promise<Head> {
+    const existing = await this.readHead()
+    if (existing !== undefined) return existing
+    await this.transact({
+      reads: ['meta'],
+      writes: ['meta'],
+      opId: 'bootstrap',
+      idempotencyKey: 'bootstrap',
+    }, () => undefined)
+    return await this.requireHead()
+  }
+
   async snapshot(): Promise<Snapshot> {
     return await this.openSnapshot()
   }

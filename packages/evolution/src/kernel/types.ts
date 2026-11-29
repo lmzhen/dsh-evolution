@@ -109,6 +109,7 @@ export interface DomainRoot {
 export interface StoreKernel {
   readonly home: string
   head(): Promise<ReadState<Head>>
+  bootstrap(): Promise<Head>
   snapshot(): Promise<Snapshot>
   converge(): Promise<ConvergeReport>
   readBlob(ref: BlobRef): Promise<Uint8Array>
