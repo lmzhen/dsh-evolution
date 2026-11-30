@@ -2,7 +2,7 @@
  * G1/1.5 (S7-09): the TYPED critical section around a tree write.
  *
  * The control-plane lock used to wrap a whole pass, LLM call and all: an operator undo/restore waited up to
- * one `curatorReviewTimeoutMs` (~120s) for a review that was merely thinking. The fix is to give the critical
+ * one `curatorReviewTimeoutMs` (~300s) for a review that was merely thinking. The fix is to give the critical
  * section a shape that a review cannot be squeezed into.
  *
  * WHAT THIS TYPE CAN AND CANNOT DO (the plan wording says "cannot be put inside the lock by TYPE" - that is

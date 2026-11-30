@@ -1,3 +1,9 @@
+## 0.62.1 (2026-11-30) — review 总 timeout 默认 300s
+
+- `reviewTimeoutMs` 默认值从 120s 提高到 300s（`DEFAULT_REVIEW_TIMEOUT_MS` 单一 home），给冷前缀、长上下文、多轮工具调用的 review 留出完成时间；
+- README 补充：仍然超时可继续调大 `reviewTimeoutMs`、降低 `reviewMaxRounds`/提高 `reviewMaxToolCalls`，或切回前台注入模式；
+- 新增默认值回归测试；说明见 issue #27。
+
 ## 0.62.0 (2026-11-30) — 增量收敛：单一状态权威、IO 单默认、并发 kit、locale 出口、门禁合并
 
 - 状态：v1 store 启动时自动迁移到 store-v2，迁移后不再注册 v1；domain 在 v2 active 后只读；v1 pin 报 retired；fresh host 启动副本演练通过，v1 字节未改写。

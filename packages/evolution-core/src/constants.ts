@@ -160,7 +160,11 @@ export const DEFAULT_CONSOLIDATION_FAILURES = 3
 export const DEFAULT_SKILL_CONTENT_CHARS = MAX_SKILL_CONTENT_CHARS
 /** P3-19 (v14): defaults that were written twice (schema `.default()` AND the
  * clamp fallback literal) now have one home per value. */
-export const DEFAULT_REVIEW_TIMEOUT_MS = 120_000
+/** Total wall-clock bound for one review pass. 300s covers long-context
+ * reviews that still make multiple tool rounds after a cold prefix miss;
+ * the previous 120s bound turned a recoverable slow review into a timeout.
+ * This is one home for both the review and curator LLM legs. */
+export const DEFAULT_REVIEW_TIMEOUT_MS = 300_000
 export const DEFAULT_CURATOR_BOOT_GRACE_SECONDS = 10
 export const DEFAULT_CURATOR_REVIEW_MAX_TOKENS = 2_048
 /** Threat-scan WINDOW SIZE (not a total cap — E-12: the whole text is scanned in
