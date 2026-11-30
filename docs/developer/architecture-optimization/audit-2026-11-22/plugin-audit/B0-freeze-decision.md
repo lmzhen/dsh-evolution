@@ -9,7 +9,8 @@
   3. 继续以“本地无法跑 native”阻塞 B1 不会提高正确性，只会把风险推给以后。
 - 约束（违反即回退本 ADR）：
   - B1 代码只改旧 family，不碰平台；不发布。
-  - B1 已在本地提交（8c92b2d3a）并完成独立复核；native/CI fast lane 绿调整为 **B2 前置硬门**：没有绿不允许进入 B2/发布。B1 的本地绿只作工程证据，不作 release acceptance。
+  - CI/native 的正式布局是“平台 checkout + `packages/evolution` overlay”；B0 的 overlay lane 就是该布局。`harness-rc5` overlay fast 817/817、full 2589/2589 已从提交 SHA 取得，作为 B2 前置证据；mirror 原生布局只是发布载体，不作为 CI 替身。
+  - B1 已在本地提交（8c92b2d3a）并完成独立复核；B2 可以开始，但正式 CI 全绿仍是发布前硬门。
   - local gate 7 fail 中唯一非环境项 `gen-retrieval-contract` 必须在 B1 前处理或在 B1 同批修复；其余 6 项环境失败必须在 CI 复跑。
   - 两个 flake（target-claim、skill-observations）登记为 B1/B9 测试债；不得把单次绿色写进 release evidence。
 - 回退：如果 native CI 暴露 B0 矩阵/入口错误，回退到本 ADR 之前，重新冻结；B1 未合并时直接丢弃分支。

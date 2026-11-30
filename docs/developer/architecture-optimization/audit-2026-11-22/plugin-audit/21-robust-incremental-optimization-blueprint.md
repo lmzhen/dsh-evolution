@@ -225,6 +225,8 @@ HomeFence
 
 设计：`B2-merge-wiring-design.md`。
 
+状态：设计完成；CI/native 布局的 overlay 证据（fast 817 / full 2589）已满足 B2 前置，待实施。
+
 改动：
 
 - ports 组装收敛为一个 factory，字段缺失是类型错误（`stageHooks` 不再靠 review）；
