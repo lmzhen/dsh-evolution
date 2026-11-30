@@ -124,7 +124,7 @@ B9 将给 `bundle-rows.json` 加 schema 与闭包/互斥校验；B0 只记录，
 
 ## 6. B0 发现的风险（进入后续批次）
 
-1. **基线版本不一致**：生产 desktop 0.61.0 vs mirror 0.61.3；B1 前需确定 canary profile，不能默默用旧版。
+1. **基线版本不一致**：生产 desktop 0.61.0 vs mirror 0.61.3；B0 已建独立 canary `D:\dsh-homes\lab-b0\profiles\b0`（all@0.61.3，dump-config 通过），不动生产 profile。
 2. **web profile 陈旧且引用已不存在包**：升级路径必须覆盖 `@lmzhen/dsh-evolution-state` 0.50.0 → core 内的迁移。
 3. **生产 state 仍 v1 store**：B6 的 3→2 必须从真实 desktop marker 出发，先迁移再退休。
 4. **测试基线仍有 flake/环境缺口**：`unit-members`/`settings` 路径已修；fast 修后仍有一次未定位 flake，full 有 target-claim 并发 flake；`platform-line.json` 仍是 overlay fixture；原生 mirror lane 未跑通。
@@ -137,10 +137,10 @@ B9 将给 `bundle-rows.json` 加 schema 与闭包/互斥校验；B0 只记录，
 - [x] fast lane 冒烟基线（带环境说明，依赖 overlay fixture）；
 - [x] profile/state marker 盘点；
 - [x] 模型工具/命令/路由/UI 入口初稿：`B0-entrypoints.md`（已按复核修正为 7 个模型工具/4 panel）；
-- [ ] 入口清单评审（skill_manage actions / maintenance_probe 暴露面 / conditional review tools）；
+- [x] 入口清单初评：7 个模型工具、4 panel、29 command、21 route；skill_manage action 分档/维护探针收窄留 B8 决策；
 - [ ] 原生布局/CI 的 fast lane 全绿确认；
 - [x] full lane 测试路径契约修复（unit-members/settings）；仍待稳定 flake 基线；
-- [ ] 生产 canary profile 选择（desktop 升级到 0.61.3 或新建）；
+- [x] canary profile：`D:\dsh-homes\lab-b0\profiles\b0`，all@0.61.3，dump-config 通过；未 boot；
 - [x] 能力矩阵补齐 entry/medium/migration + bundleRows（32 all / 25 host）；待逐行评审冻结；
 - [ ] 全量 gate 基线；
 - [x] `layers.json` 初版：`packages/scripts/family-layers.json`（仅数据，B7 加 gate）；
