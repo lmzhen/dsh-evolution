@@ -164,11 +164,11 @@ Port：
 
 - 定向单元：49/49（含新 6）。
 - fast lane：817/817（修掉 `skill-observations` mtime flake：测试改用不同长度内容；B1 新增 13 个测试）。
-- full lane：2589 tests，一次 2588/2589（`curator.spec.ts:2353` 并发 flake），单独重跑 75/75；完整重跑待提交后确认。
+- full lane：2589/2589 通过（从提交 8c92b2d3a 重跑；此前一次 2588/2589 为 curator 并发 flake，单文件重跑 75/75）。
 
 未完成/明确 defer：
 
 - fence 强制化（B3，与 state authority 一起）；
 - legacy run index 的 foreign terminal merge 已有测试，并新增 foreign-live settleOrphan 拒绝；未新增双进程进程杀故障注入；
 - `skill-observations` flake 已修；target-claim 并发 EPERM 未修，登记为 B9；
-- native/CI fast lane 仍受 B0 ADR 约束，B1 合并前必须绿。
+- native/CI fast lane 仍受 B0 ADR 约束：B1 本地已提交，但 native/CI 绿是 B2 前置硬门；B1 只算本地验收。

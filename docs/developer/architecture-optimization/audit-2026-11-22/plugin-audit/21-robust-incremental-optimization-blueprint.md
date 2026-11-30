@@ -197,7 +197,7 @@ HomeFence
 
 设计：`B1-recovery-design.md`。
 
-状态：2026-11-30 已实施；fast 817/817、full 2589 tests（一次 2588/2589 flake）；fence 强制化留 B3，target-claim EPERM flake 留 B9。
+状态：2026-11-30 已实施；fast 817/817、full 2589/2589；fence 强制化留 B3，target-claim EPERM flake 留 B9；native/CI 绿是 B2 前置。
 
 改动：
 
