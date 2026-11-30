@@ -85,12 +85,20 @@
 - 新包不进入 npm、不 tag、不写 release evidence；
 - 若未来重新尝试替换，必须另起 ADR，重新过功能矩阵和独立复核。
 
-## 6. 物理清理选项
+## 6. 归档/清理选项
 
-新包代码/文档暂留，作为证据和参考。两种后续：
+新包代码/文档暂留，作为证据和参考。
 
-- **A. 归档保留（推荐）**：标记实验分支/目录，不删；旧 family 生产不动；新方案从旧 family 开始；
-- **B. 物理删除**：从工作树移除新包与 09-19 实验文档，只保留本回退决定和审计问题集；需要用户明确确认后再做。
+### A. 归档保留（已执行，2026-11-30）
+
+- 新包从 `packages/evolution` 移到 `packages/archive/dcr85-evolution`；
+- 归档目录不是 workspace/release 直系子包，不会被 build-lib/build-client/prepare-release 扫描；
+- 归档 README 说明冻结原因、保留价值和“不要从归档构建/发布”；
+- 旧 family 路径 `packages/evolution-*`、`packages/memory`、`packages/tool-skill-manage` 未动，继续生产。
+
+### B. 物理删除（未执行）
+
+从工作树移除归档包与 09–19 实验文档，只保留回退决定和审计问题集；需要用户明确确认后再做。
 
 在用户确认 B 前，不做破坏性删除。
 

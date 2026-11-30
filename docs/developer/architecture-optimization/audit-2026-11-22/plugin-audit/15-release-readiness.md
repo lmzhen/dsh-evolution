@@ -3,7 +3,7 @@
 - 日期：2026-11-30
 - 状态：**已放弃发布；路线回退旧 family（2026-11-30）**
 - 决定：见 `20-rollback-decision-and-new-plan.md`
-- 产品包：`packages/evolution`（`@lmzhen/dsh-evolution`，`0.0.0-refactor`，private）
+- 产品包：`packages/archive/dcr85-evolution`（已归档；`@lmzhen/dsh-evolution`，`0.0.0-refactor`，private）
 
 ## 1. 已完成（有证据）
 
@@ -54,7 +54,7 @@
 ## 3. 为什么不能直接发布
 
 1. **client 是产品的一半**：09 目标要求一个 client plugin；现在只有 host + view-model。没有 UI，用户装上去只能用命令/工具，不是完整产品。
-2. **release 链仍面向旧 20 包**：新包在 `packages/evolution` 根目录，`build-lib.mjs`/`build-client.mjs` 只扫描子目录；要发布必须改 release 脚本或移动包，属于结构性 cutover。
+2. **release 链仍面向旧 20 包**：新包已归档到 `packages/archive/dcr85-evolution`，不再进入 release；此条只保留为失败实验记录。
 3. **旧包仍生产**：直接发新包会出现双 family/双命令/双 store 风险；必须一次 cutover + 回退方案。
 4. **fresh registry 未验**：当前只有本地 tarball/复制 profile 的 boot，不等于 npm 新装。
 

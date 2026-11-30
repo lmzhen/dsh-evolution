@@ -1,8 +1,8 @@
 # `@lmzhen/dsh-evolution` refactor skeleton
 
-> **2026-11-30：实验终止，不发布、不 cutover。** 该包功能覆盖不完整，不能替代旧 family；旧 family 继续作为生产路径。回退决定与后续原则见 `docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/20-rollback-decision-and-new-plan.md`。此包保留为实验证据，直到另行确认是否物理删除。
+> **2026-11-30：实验终止，不发布、不 cutover。** 该包功能覆盖不完整，不能替代旧 family；旧 family 继续作为生产路径。回退决定与后续原则见 `docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/20-rollback-decision-and-new-plan.md`。此包已从 `packages/evolution` 移到 `packages/archive/dcr85-evolution`，仅作实验证据保留，不参与构建/发布。
 
-This directory is the long-term single product package from the DCR-85 refactor. It is **not published or wired into the platform build yet**; the current released family still lives in the legacy packages.
+This directory is the archived DCR-85 experiment, not a product package. The released family still lives in the legacy packages.
 
 Compatibility and installation:
 
