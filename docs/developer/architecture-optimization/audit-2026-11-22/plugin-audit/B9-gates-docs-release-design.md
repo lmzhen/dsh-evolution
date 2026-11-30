@@ -30,6 +30,11 @@
 - probe ledger 已按合并后 probe 文件重算：`verify-check-registry --strict` 8/8 axes 通过（23/23 signatures）。
 - 验收：`verify-single-source`、`gen-gate-manifest --check`、`verify-gate-manifest`、`gen-checks-fact --check`、`verify-doc-facts --strict --require-repo-docs`、`verify-probes`、`verify-traceability --strict` 全绿。`verify-layout-sync-local` 仍红是预期的镜像先改、构建线未同步。
 
+## 1.3 构建演练（2026-11-30）
+
+- overlay `node packages/evolution/scripts/build-lib.mjs` 成功：server lib + client bundles 全部写出（evolution-ui client 482.60 kB / gzip 130.28 kB 等）；
+- 这是构建链证据，不是发布；未 bump/tag/publish。
+
 ## 2. 门禁收敛
 
 ### 2.1 声明式 scanner
