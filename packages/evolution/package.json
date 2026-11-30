@@ -39,7 +39,10 @@
     "build:client": "node scripts/build-client.mjs"
   },
   "dependencies": {
-    "@deepseek-ai/dsh-atomic-write": "^0.2.2-rc.5"
+    "@deepseek-ai/dsh-atomic-write": "0.2.2-rc.5"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
   },
   "peerDependencies": {
     "react": "^18.2.0"

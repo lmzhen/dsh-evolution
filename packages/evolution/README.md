@@ -2,15 +2,23 @@
 
 This directory is the long-term single product package from the DCR-85 refactor. It is **not published or wired into the platform build yet**; the current released family still lives in the legacy packages.
 
+Compatibility and installation:
+
+- DSH line: `>=0.2.2-rc.5 <0.3.0` (`engines.dsh`); the package has no tested compatibility outside that line.
+- Install one fixed version (npm version or versioned tarball/commit); do **not** use a rolling `latest` URL in a profile dependency.
+- Do **not** mount this package and the legacy `@lmzhen/dsh-evolution-*` family in the same profile: both register the `evolution` command/tools/routes, so duplicate loader entries fail. Remove the old bundles first.
+- Surface disclosure: this package registers one `evolution` command, 22 model tools (skills, merge, curation, activity, memory, usage, discovery) and 22 HTTP routes under `/api/dsh-evolution/*`; it writes plugin-owned state under `<profileContext.home>/dsh-evolution` and never writes the legacy `evolution/` state. The client half only reads the skills route and renders one Settings section.
+
 Design and execution plan:
 
 - `docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/09-optimal-refactor-blueprint.md`
 - `docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/10-refactor-execution-plan.md`
 - `docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/14-pure-plugin-side-architecture.md`
+- `docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/17-github-all-bundle-research.md`
 
 Current slice:
 
-- `src/index.ts` single public entry; package main/types/exports point at `lib/types/` (tsc output); `pnpm run build` runs `tsc -p`; the source compiles as one package with the committed `tsconfig.json`;
+- `src/index.ts` single public entry; package main/types/exports point at `lib/types/` (tsc output); `pnpm run build` runs `tsc -p` and then `scripts/build-client.mjs`; the source compiles as one package with the committed `tsconfig.json`;
 - `src/kernel/`: typed errors, commit/head/domain codecs, canonical hashing, commit/head/domain-root parsing, FsPort/MemoryFs, storage backends, backend-independent transaction kernel, text-envelope objects (base64 JSON, 8 MiB cap), durable idempotency results (bounded to the latest 4096 operations), GC, fault hooks, MemoryKernel/FileKernel, TreeManifest/materialize/converge primitives, PlatformFsPort/PlatformFence structural adapters; domain services register their codecs so GC traces live blobs after reopen; object writes use only `writeTextAtomic`; platform reads may use read-only `readBytes`;
 - `src/domains/skills/`: SkillService create/update/delete/list/get/history/undo/materialize over the kernel;
 - `src/domains/merge/`: MergeService run/progress/terminal/report plus candidate queue/decision/failure in one domain commit;

@@ -22,9 +22,10 @@ interface SkillRow {
 
 export const inject = ['slots']
 
-const copy = (zh: boolean): { title: string; body: string; loading: string; empty: string; refresh: string; failed: string } => ({
+const copy = (zh: boolean): { title: string; body: string; note: string; loading: string; empty: string; refresh: string; failed: string } => ({
   title: zh ? '自我进化' : 'Evolution',
   body: zh ? '技能、合并、整理、记忆与活动由 evolution host 插件管理。' : 'Skills, merge, curation, memory and activity are managed by the evolution host plugin.',
+  note: zh ? '安装后会注册技能、合并、整理、记忆、活动工具，并写入 profile home 下的 dsh-evolution；不要与旧版 evolution family 同时挂载。' : 'Installs skill, merge, curation, memory and activity tools and writes dsh-evolution under the profile home; do not mount the legacy evolution family at the same time.',
   loading: zh ? '加载中…' : 'Loading…',
   empty: zh ? '还没有技能。' : 'No skills yet.',
   refresh: zh ? '刷新' : 'Refresh',
@@ -50,6 +51,7 @@ function EvolutionPanel(): ReactNode {
   return createElement('div', { 'data-role': 'evolution-settings' },
     createElement('h2', { style: { margin: '0 0 12px', fontSize: '18px' } }, text.title),
     createElement('p', { style: { margin: '0 0 16px', lineHeight: 1.6 } }, text.body),
+    createElement('p', { style: { margin: '0 0 16px', color: '#667085', lineHeight: 1.6, fontSize: '13px' } }, text.note),
     createElement('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' } },
       createElement('strong', null, zh ? '技能' : 'Skills'),
       createElement('button', {
