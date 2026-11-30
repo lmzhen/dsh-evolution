@@ -35,7 +35,7 @@ export const COMMAND_FALLBACKS: Readonly<Record<CommandFallbackSurface, CommandF
     command: '/evolution skills refresh / /evolution doctor',
   },
   merge: {
-    command: '/evolution merge status / pending / approve <id> / report',
+    command: '/evolution merge status / pending / approve <id> / report / /evolution doctor',
   },
   diagnostics: {
     command: '/evolution doctor',

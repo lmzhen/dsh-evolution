@@ -14,7 +14,7 @@ import { HistoryItemRow } from './HistoryItemRow.ts'
 import { FALLBACKS } from '@lmzhen/dsh-evolution-client-kit/generated/fallbacks'
 
 /** The merge surface fallback comes from the generated command table (one source). */
-const FALLBACK_COMMANDS = FALLBACKS.merge.command.split(' / ')
+const FALLBACK_COMMANDS = FALLBACKS.merge.command.split(' / ').map((command, index) => index === 0 || command.startsWith('/evolution') ? command : '/evolution merge ' + command)
 
 export type Translate = (key: string, values?: Readonly<Record<string, string | number>>) => string
 export interface MergeFace { store: MergeStore; t: Translate; doctorCommand?: string; settings?: SettingsFace; workspaceId?: string | (() => string | undefined); decide?: (rowId: string, verb: 'approve' | 'reject') => Promise<{ ok: boolean; message: string; code?: string }> }

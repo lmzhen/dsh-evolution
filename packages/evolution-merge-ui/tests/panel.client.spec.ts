@@ -6,7 +6,9 @@ import type { MergeBody, MergeHistoryItem, MergeOutcome, MergeRowView, MergeView
 import { MergePanel } from '../src/client/Panel.ts'
 import { CSS } from '../src/client/styles.ts'
 import { MergeStore, type MergeSource } from '../src/client/MergeStore.ts'
-import { en, zh } from '../src/client/messages.ts'
+import { dictionaries } from '../src/client/messages.ts'
+const en = dictionaries.en
+const zh = dictionaries.zh
 
 const t = (key: string): string => key
 const view = (): MergeViewPayload => ({

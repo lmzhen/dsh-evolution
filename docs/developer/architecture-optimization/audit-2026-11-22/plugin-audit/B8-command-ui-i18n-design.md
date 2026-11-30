@@ -25,6 +25,9 @@
 
 - 删除 `evolution-merge-ui/src/client/fallbacks.ts`；
 - merge 面板 fallback 改为从 client-kit 生成的 `FALLBACKS.merge.command` 派生；
+- merge-ui `messages.ts` 删除 `zh/en/ja` 快捷常量，测试改用 `dictionaries[locale]`；
+- merge fallback 的 doctor 入口补进 `COMMAND_FALLBACKS.merge`，生成表统一；
+- `panel.client.spec.ts` 13/13 通过。
 - `verify-io-single-default` 增加“UI 不得保留静态 fallback 表”检查。
 
 ## 1.2 已实施（2026-11-30）

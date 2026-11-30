@@ -1,6 +1,8 @@
 // @tier fast
 import { expect, it } from 'vitest'
-import { en, zh } from '../src/client/messages.ts'
+import { dictionaries } from '../src/client/messages.ts'
+const en = dictionaries.en
+const zh = dictionaries.zh
 
 it('maps the command surfaces to the three queue labels', () => {
   expect(zh['tab.verify']).toBe('待复核')

@@ -4,7 +4,8 @@ import { afterEach, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { createElement } from 'react'
 import { MergeSettings } from '../src/client/MergeSettings.ts'
-import { zh } from '../src/client/messages.ts'
+import { dictionaries } from '../src/client/messages.ts'
+const zh = dictionaries.zh
 
 afterEach(() => { cleanup() })
 
