@@ -882,6 +882,8 @@ const PLAN_SUMMARY = new AsyncLocalStorage<string>()
 export class SkillLibrary {
   /** R6: publish after the outer mutation lock has been released. */
   private readonly treePublisher: ((unitId: string, files: readonly TreeManifestFile[]) => Promise<void>) | undefined
+  /** Last manifest publish failure; diagnostics only, never a read authority. */
+  private manifestDegraded: string | undefined
   /** Boot reconciliation for a missing head manifest (full-manifest writer follow-up). */
   private readonly treeManifestRecoverer: (() => Promise<void>) | undefined
   private readonly pendingTreeUnits: { readonly unitId: string; readonly ops: readonly { readonly target: string; readonly after: string | null }[] }[] = []
@@ -1083,6 +1085,7 @@ export class SkillLibrary {
     if (fence?.holdsTree?.() === true) return
     const units = this.pendingTreeUnits.splice(0)
     const failed: typeof units = []
+    this.manifestDegraded = undefined
     for (const unit of units) {
       const files: TreeManifestFile[] = []
       for (const op of unit.ops) {
@@ -1097,10 +1100,20 @@ export class SkillLibrary {
         // next boundary rather than dropping the manifest permanently; cap the
         // retry set so a persistent store failure cannot grow without bound.
         failed.push(unit)
-        console.warn('skill-store: tree manifest publish failed for ' + unit.unitId + ': ' + (error instanceof Error ? error.message : String(error)))
+        this.manifestDegraded = unit.unitId + ': ' + (error instanceof Error ? error.message : String(error))
+        console.warn('skill-store: tree manifest degraded for ' + unit.unitId + ': ' + (error instanceof Error ? error.message : String(error)))
       }
     }
     if (failed.length > 0) this.pendingTreeUnits.unshift(...failed.slice(-64))
+  }
+
+  /** B7: manifest is a derived diagnostic; a failed publish is visible, not silent. */
+  manifestStatus(): { readonly degraded: boolean; readonly lastError?: string | undefined; readonly pending: number } {
+    return {
+      degraded: this.manifestDegraded !== undefined,
+      ...(this.manifestDegraded === undefined ? {} : { lastError: this.manifestDegraded }),
+      pending: this.pendingTreeUnits.length,
+    }
   }
 
 

@@ -41,7 +41,12 @@ platform:   evolution-platform imports only at adapter edges
 - `unused-export` allowlist 只能删条目；
 - gate 对新增根 export 报红，除非同批更新 allowlist 并说明。
 
-## 3. tree manifest 派生
+## 3. tree manifest 派生（状态已加）
+
+- `SkillLibrary.manifestStatus()` 返回 `{degraded,lastError,pending}`；publish 失败置 degraded，成功后清空；
+- 读决策仍然只信 snapshot/tree。
+
+### 原设计
 
 现状：`skill-store` flush 时每 unit 全树扫描并写 manifest，读决策只看 snapshot。
 
