@@ -18,7 +18,7 @@ export const FALLBACKS: Readonly<Record<'approval' | 'skill-history' | 'skill-he
     command: '/evolution skills refresh / /evolution doctor',
   },
   merge: {
-    command: '/evolution merge status / pending / approve <id> / report / /evolution doctor',
+    command: '/evolution merge status / scan / pair <a> <b> / pending / pending --expired / skipped / candidates / approve <id> / report / /evolution doctor',
   },
   diagnostics: {
     command: '/evolution doctor',

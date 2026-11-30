@@ -128,6 +128,7 @@ const rules = [
         kind: 'mustCount',
         globs: ['scripts/**/*.mjs'],
         exclude: [SELF_REL],
+        stripComments: true,
         text: "from './lib-source-text.mjs'",
         min: 1,
         message: 'no probe imports ' + SOURCE_TEXT_HOME + ' — the single source is not wired',
@@ -373,7 +374,11 @@ function runCheck(rule, check) {
   }
   if (check.kind === 'mustCount') {
     const files = filesFor(check)
-    const count = files.filter((rel) => (readRel(rel) ?? '').includes(check.text)).length
+    const count = files.filter((rel) => {
+      const raw = readRel(rel)
+      if (raw === null) return false
+      return (check.stripComments === true ? stripComments(raw) : raw).includes(check.text)
+    }).length
     if (count < check.min) violations.push({ rule: rule.id, file: '(count)', message: check.message + ' (found ' + count + ')' })
     return { scanned: files.length }
   }
