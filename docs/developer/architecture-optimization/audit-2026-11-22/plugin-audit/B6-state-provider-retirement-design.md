@@ -108,6 +108,7 @@ host start
   - `store-migration.spec.ts` v1 自动迁移 + v1 不注册（10/10）；
   - `state-auto.spec.ts` 坏 v1 在 StorePlugin apply 时 fail（6/6）；
   - `staged-promotion-first-start` 3/3。
+- fast 823/823；full 2589/2591（2 个 `installer.spec` 并发超时，单文件此前 32/32）。
 
 待续：
 
