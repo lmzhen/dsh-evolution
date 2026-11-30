@@ -38,21 +38,26 @@ function lineCount(paths) {
 function rowForms() {
   const roster = JSON.parse(readFileSync(join(packagesRoot, 'scripts/bundle-rows.json'), 'utf8'))
   const forms = new Map()
+  const rows = []
   for (const row of roster.rows) {
     const text = row.body.join('\n')
+    const matched = []
     for (const name of FAMILY_NAMES) {
       const manifest = JSON.parse(readFileSync(join(packagesRoot, name, 'package.json'), 'utf8'))
       if (text.includes(manifest.name)) {
         const set = forms.get(name) ?? new Set()
         for (const form of row.forms) set.add(form)
         forms.set(name, set)
+        matched.push(name)
       }
     }
+    rows.push({ id: row.id, group: row.group, forms: row.forms, packages: matched })
   }
-  return Object.fromEntries([...forms].map(([name, set]) => [name, [...set].sort()]))
+  return { forms: Object.fromEntries([...forms].map(([name, set]) => [name, [...set].sort()])), rows }
 }
 
-const forms = rowForms()
+const roster = rowForms()
+const forms = roster.forms
 const matrix = {
   schemaVersion: 1,
   generatedAt: new Date().toISOString(),
@@ -61,6 +66,7 @@ const matrix = {
     platformLine: JSON.parse(readFileSync(join(root, 'platform-line.json'), 'utf8')).version,
     packageCount: FAMILY_NAMES.size,
   },
+  bundleRows: roster.rows,
   packages: [],
 }
 
@@ -77,6 +83,7 @@ for (const name of [...FAMILY_NAMES].sort()) {
     version: manifest.version,
     description: manifest.description,
     installForms: forms[name] ?? [],
+    bundleRows: roster.rows.filter(row => row.packages.includes(name)).map(row => ({ id: row.id, forms: row.forms })),
     dsh: Object.keys(manifest.dsh ?? {}).sort(),
     exports: Object.keys(manifest.exports ?? {}).sort(),
     source: { files: source.length, lines: lineCount(source) },

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "status": "initial-B0",
+  "note": "Package layer map. B0 records the intended direction; B7 adds the executable gate (no reverse imports, no deep evolution-platform/src imports). Package directory names are the source keys; published names are remapped by prepare-release.",
+  "layers": {
+    "platform": [
+      "evolution-platform"
+    ],
+    "core": [
+      "evolution-core"
+    ],
+    "domain": [
+      "evolution-merge",
+      "evolution-merge-engine",
+      "evolution-curator",
+      "evolution-approval",
+      "evolution-review",
+      "evolution-maintenance",
+      "evolution-activity",
+      "evolution-skill-discovery",
+      "evolution-skill-health",
+      "memory",
+      "tool-skill-manage"
+    ],
+    "surface": [
+      "evolution-commands",
+      "evolution-host",
+      "evolution-all",
+      "evolution-agent"
+    ],
+    "client": [
+      "evolution-ui",
+      "evolution-merge-ui",
+      "evolution-client-kit"
+    ]
+  },
+  "direction": [
+    "core imports platform",
+    "domain imports core",
+    "surface imports domain",
+    "client imports client-kit",
+    "client imports core (types only)"
+  ]
+}

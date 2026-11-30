@@ -8,7 +8,7 @@
 
 用户判断成立：`@lmzhen/dsh-evolution` 新包是**架构优先**的产物，功能覆盖不合格，不能作为旧 family 的替代。
 
-- 旧 family 20 包，约 521 个 `src` 文件 / 8.1 万行 / 548 个 spec；
+- 旧 family 20 包，503 个 `src` 文件 / 8.1 万行 / 548 个 spec；
 - 新包 44 个 `src` 文件 / 5,288 行 / 28 个 spec / 104 tests；
 - 新包只有 7 个最小 domain、20 个 tool、1 个 settings section；
 - 丢失旧 family 的 skill-discovery/domain cards/`skill_search`、skill usage/quality、merge engine、review/approval/maintenance/health、完整 UI、反馈/学习图等能力。

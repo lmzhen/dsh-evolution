@@ -497,7 +497,7 @@ DCR-85 新包已归档，但之前的 all 形态调研和 tool 审查**方法**�
 
 - 不把旧 family 压成一个新包；20 包边界保留；
 - 不采用新包的 `off/read-only/core/full/custom` tool 分组作为旧 family 的产品结构；旧 family 的能力开关是 `all`/`host`/preset + 各包 `Config`；
-- 新包 22 tool 的审计结论不直接对应旧 family 的模型工具；旧 family 的模型工具是 `memory`、`skill_manage`、`skill_search`、`maintenance_probe`、`merge_stage`（子代理），需在 B0/B7 按同一判据重新盘点；
+- 新包 20 tool（22 operation）的审计结论不直接对应旧 family 的模型工具；旧 family 的模型工具名称是 7 个：`memory`、`skill_manage`、`skill_search`、`maintenance_probe`、`merge_stage`（merge child）以及 `review_done`/`review_wait`（active review），需在 B0/B7 按同一判据重新盘点；
 - 新包 `activity.append` / `usage.increment` 已退出，但旧 family 本来就不把这两个当模型工具；这是“旧路径已经正确”的证据，不是待迁移代码；
 - 新包 `skills.list/get` 与旧 family 的 platform skill catalog/provider/`skill_search` 不是同一实现；旧路径不存在同款重复，不能据此删旧能力；
 - 新包 discovery 三件是未完成状态记录器，旧 family 的 skill-discovery 是 catalog/domain cards/usage，二者不是同一功能；不能把新包的暂停结论套到旧 family。
