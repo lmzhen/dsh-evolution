@@ -1,7 +1,7 @@
 # B8 设计：命令/UI/i18n/client 单源
 
 - 日期：2026-11-30
-- 状态：merge fallback 单源 + 中文硬编码 only-decrease 门禁已落地；locale/UI 待续
+- 状态：P1-1/P1-2 已关闭（命令输出全走 catalog、fallback 单源）；UI 截图/8 语快照待续
 - 范围：21 的 B8（P1-10/11/18 + P2）
 - 不变量：一套 command fallback；人类输出统一 locale 出口；client-kit 收编纯函数；8 语言 catalog 不重做。
 
@@ -37,6 +37,16 @@
 - `packages/scripts/hardcoded-copy-baseline.json` 固化当前 1222 条中文文案；
 - `verify-io-single-default` 扫描非 generated/locale/test 源码，新增中文文案即红；
 - 删除已有条目允许，门禁只减不增。
+
+## 1.3 命令输出 locale 化（2026-11-30）
+
+- `host.commands.json` 增至 **270 key × 8 locale**（新增 194 条，`{slot}` 逐 locale 对拍）；
+- `gen-host-commands --strict --check`、`verify-i18n`、`verify-command-table` 全绿；
+- `doctor-view` 删四张中文表，facts/runtime/install form 全走 catalog；
+- `index.ts` / params / handlers 人类输出改 `hostCommandText`；
+- 全角冒号改为 `doctor.factLine`/`doctor.runtimeDetail` key；
+- `evolution-commands` CI-only 套件 **178/178**；
+- 剩余中文：`migration.ts` 启动日志、`preset-source.ts` 不渲染文案、doctor 报告英文 findings（翻译 pass 留后续）。
 
 ## 2. 目标
 

@@ -352,6 +352,8 @@ HomeFence
 
 设计：`B8-command-ui-i18n-design.md`。
 
+状态：P1-1/P1-2 已关闭（命令输出 catalog + fallback 单源）；UI 截图/8 语快照待续。
+
 改动：
 
 - 一个 command fallback 表，从 command registry 派生；删面板/health 自写表；
