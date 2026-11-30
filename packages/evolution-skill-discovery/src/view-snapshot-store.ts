@@ -1,4 +1,4 @@
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { makeSerialQueue, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import type { DiscoveryFence } from './domain-map-store.ts'
 
 /** Frozen view identity captured when a session is created. */
@@ -19,7 +19,7 @@ interface SnapshotFile { readonly schemaVersion: 1; readonly sessions: Readonly<
 export class ViewSnapshotStore {
   private readonly io: EvolutionIoLike
   private readonly path: string
-  private serial: Promise<void> = Promise.resolve()
+  private readonly serial = makeSerialQueue()
   /** Sessions whose snapshot write failed in THIS process: not legacy, not frozen. */
   private readonly failed = new Map<string, string>()
   private readonly fence: DiscoveryFence | undefined
@@ -62,8 +62,7 @@ export class ViewSnapshotStore {
       const next = apply(current)
       if (next !== null && next !== current) await this.io.writeText(this.path, next)
     })
-    this.serial = this.serial.then(task, task)
-    await this.serial
+    await this.serial(task)
   }
 
   private decode(content: string | null): SnapshotFile {

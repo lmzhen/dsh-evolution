@@ -61,5 +61,4 @@ export interface DomainMapWrite {
 export interface DomainMapStore {
   read(): Promise<DomainMapSnapshot>
   commit(expectedMapVersion: string, next: DomainMapWrite): Promise<DomainMapSnapshot>
-  rollback(): Promise<DomainMapSnapshot>
 }

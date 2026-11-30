@@ -1,4 +1,4 @@
-import { isRecord, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { isRecord, makeSerialQueue, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import type { DomainMapSnapshot, DomainMapStore, DomainMapWrite, DomainNode, SkillDomainEdge } from './domain-map.ts'
 
 /** File schema version supported by this store. */
@@ -95,7 +95,7 @@ export interface DiscoveryFence {
 }
 
 export class DomainMapFileStore implements DomainMapStore {
-  private queue: Promise<unknown> = Promise.resolve()
+  private readonly serial = makeSerialQueue()
   private readonly io: EvolutionIoLike
   private readonly path: string
   private readonly now: () => number
@@ -148,9 +148,7 @@ export class DomainMapFileStore implements DomainMapStore {
         await run()
       }
     }
-    const pending = this.queue.then(fenced, fenced)
-    this.queue = pending.catch(() => {})
-    await pending
+    await this.serial(fenced)
     return this.read()
   }
 

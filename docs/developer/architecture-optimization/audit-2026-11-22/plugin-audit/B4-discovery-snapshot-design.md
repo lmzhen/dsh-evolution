@@ -103,7 +103,7 @@ ready(snapshot) | absent | stale(epoch) | failed(reason)
 
 - view snapshot + projection journal 合并为一次 store command；
 - reachability `unmeasured` 已实施：缺 run/resultRef/manifest 输入返回 unmeasured，history 单位改 `blobs`；
-- 删除 ViewSnapshotStore 私有 serial（B5 concurrency kit）。
+- ~~删除 ViewSnapshotStore 私有 serial~~：已改用 core `makeSerialQueue`；DomainMapStore 的私有 queue 一并替换。
 
 ## 7. 验收
 

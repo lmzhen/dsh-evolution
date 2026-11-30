@@ -67,6 +67,8 @@ withWrite({
 - `home-fence.ts` / `lease-store.ts` 原语保留（平台 seam），只提供 concurrency 适配；
 - `unit-claim.ts` 由 `concurrency/target` 组合，不新增第二套 claim；
 - sidecar 手写 serial 全部改用 `makeSerialQueue`；`review` 的 skipIfBusy 用 `{skipIfBusy}` 选项；
+
+实施中：ViewSnapshotStore、DomainMapStore 手写 serial 已改用 `makeSerialQueue`。
 - 删除 `skill-store` 私有 Map 串行（迁入 kit）。
 
 ### 2.2 锁序断言
