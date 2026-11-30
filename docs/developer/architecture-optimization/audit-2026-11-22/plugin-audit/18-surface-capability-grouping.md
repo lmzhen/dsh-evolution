@@ -7,7 +7,7 @@
 
 ## 1. 先看用户而不是域
 
-内部有 7 个 domain：skills、merge、curation、activity、memory、usage、discovery。  
+内部有 7 个 domain：skills、merge、curation、activity、memory、usage、discovery。
 但 C 端用户不会按 domain 思考；他们只会问四类问题：
 
 1. **它会替我学什么、记什么？** —— 技能、记忆（核心价值）
