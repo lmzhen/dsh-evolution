@@ -155,12 +155,12 @@ B9 将给 `bundle-rows.json` 加 schema 与闭包/互斥校验；B0 只记录，
 - [x] profile/state marker 盘点；
 - [x] 模型工具/命令/路由/UI 入口初稿：`B0-entrypoints.md`（已按复核修正为 7 个模型工具/4 panel）；
 - [x] 入口清单初评：7 个模型工具、4 panel、29 command、21 route；skill_manage action 分档/维护探针收窄留 B8 决策；
-- [ ] 原生布局/CI 的 fast lane 全绿确认；
+- [ ] 原生布局/CI fast lane 全绿：按 `B0-freeze-decision.md` 后移为 B1 合并硬门；
 - [x] full lane 测试路径契约修复（unit-members/settings）；仍待稳定 flake 基线；
 - [x] canary profile：`D:\dsh-homes\lab-b0\profiles\b0`，all@0.61.3，dump-config 通过；未 boot；
-- [x] 能力矩阵补齐 entry/medium/migration + bundleRows（32 all / 25 host）；待逐行评审冻结；
+- [x] 能力矩阵补齐 entry/medium/migration + bundleRows（32 all / 25 host），已冻结；
 - [x] local gate 基线已记录并 triage：64 pass / 7 fail（6 环境 + 1 generated stale）/ 4 cannotDecide；
 - [x] `layers.json` 初版：`packages/scripts/family-layers.json`（仅数据，B7 加 gate）；
-- [ ] 矩阵冻结并由独立复核确认。
+- [x] 矩阵冻结：独立复核后修正，按 `B0-freeze-decision.md` 条件冻结，B1 可开始。
 
-在这些完成前，不进入 B1 代码修改。
+B0 条件冻结：B1 设计已写；B1 代码开始前须遵守 `B0-freeze-decision.md`（native/CI 绿为 B1 合并门，不是编码门）。
