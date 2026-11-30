@@ -21,8 +21,8 @@
 
 | # | tool | 读/写 | 实际作用 | 上游重叠 | 判断 |
 |---:|---|---|---|---|---|
-| 1 | `evolution_skills_list` | 读 | 列本插件 store 的技能名/描述/版本 | 官方 skill catalog 已向模型展示技能清单 | **替换**：接入官方 skill provider 后退出模型 tool |
-| 2 | `evolution_skills_get` | 读 | 读本插件技能正文 | 官方 `skill` loader 已负责加载技能正文 | **替换**：同上；否则模型有两条技能读取路径 |
+| 1 | `evolution_skills_list` | 读 | 列本插件 store 的技能名/描述/版本 | 官方 skill catalog 已向模型展示技能清单 | **暂留 bridge**：不是旧 domain cards；移植 provider+domain cards 后再收窄 |
+| 2 | `evolution_skills_get` | 读 | 返回 SkillRecord（manifest/revision），不含正文/usage | 官方 `skill` loader 返回正文 | **暂留管理元数据**；模型侧走官方 loader，若要当 tool 必须改成正文+usage |
 | 3 | `evolution_skills_create` | 写 | 创建技能记录/文件 | 无 | **保留** |
 | 4 | `evolution_skills_update` | 写 | 更新技能 | 无 | **保留** |
 | 5 | `evolution_skills_undo` | 写 | 回退到上一 revision | 无 | **保留**（恢复能力，历史不丢） |
@@ -47,8 +47,9 @@
 ## 3. 汇总
 
 - **保留 15 个**：skills create/update/undo、merge 4、curation 4、memory 2、activity.list、usage.list。
+- **暂留 bridge 2 个**：skills.list、skills.get（移植旧 skill-discovery 后再收窄）。
 - **立即退出模型 tool 2 个（已执行）**：activity.append、usage.increment。
-- **结构性替换 2 个**：skills.list、skills.get（接入官方 skill catalog/provider 后退出）。
+- **暂留/收窄 2 个（不是立即删）**：skills.list、skills.get。
 - **暂停 3 个**：discovery.list/start/finish（没有真实扫描器，只有状态记录）。
 
 ### 为什么 activity.append / usage.increment 必须退出
@@ -90,3 +91,27 @@
 3. discovery 三件在真实扫描器出现前不注册为 model tool；
 4. 最后决定 usage 域：接 instrumentation 或删除；
 5. 每一步都更新分组 tool 数、测试、README/设置页说明。
+
+## 6. 2026-11-30 追问后的修正
+
+### 6.1 “技能多时展示功能域”不是 evolution_skills_list
+
+- 该机制在旧 family 的 `packages/evolution-skill-discovery`：domain cards、catalog trimming、`skill_search`（名称/描述/whenToUse 检索，默认 3 条、上限 20），不是全量列表。
+- 新包 `evolution_skills_list` 只是 `context.skills.list()` 的全量数组，没有 domain 投影、没有 token budget、没有 `skill_search`。
+- 结论：两者**不是同一个东西**；新包尚未移植旧 skill-discovery 的降噪能力。
+- 因此暂不删除 `skills.list/get`：先保留作为 bridge，等移植 provider + domain cards/skill_search 后再决定是否收窄为 command/route/UI。
+
+### 6.2 evolution_skills_get 没有 usage 统计
+
+- 新包 `skills.get` 返回 `SkillRecord`：`schemaVersion/name/description/whenToUse/manifest/revision/updatedAt`；`manifest` 是文件 blob 引用，**没有正文，也没有 usage 次数/质量分**。
+- 官方 `skill` loader 返回渲染后的技能正文；所以 `skills.get` 不是官方 loader 的超集，反而对模型更不可用（只给 blob 引用）。
+- 旧 family 的 usage 统计在 `skillUsage` sidecar / UI history / `tool-skill-manage` 的 usage 接线里，不是新包这个 get。
+- 结论：`skills.get` 不应以“多出 usage”为理由保留；若要保留，只能作为**管理元数据**（command/route/client），模型侧应走官方 loader；若要继续做模型 tool，必须改成返回正文+可选 usage，否则退出。
+
+### 6.3 discovery 三件不是跨会话内容检索
+
+- 旧 `evolution-skill-discovery` 做的是技能 catalog/domain 投影/search，不是跨会话内容检索。
+- 新 `DiscoveryService` 的注释写“scan sessions and candidate records”，但实际只有 `start` 写 running、`finish` 接收调用方 candidates、`list` 列 session；**没有读取会话正文、没有检索、没有 view snapshot/domain map**。
+- 所以这三个 tool 与被让给上游的“跨会话内容检索”没有关系；它们是未完成的 skill-discovery 状态记录器。
+- 结论：如果不补真实扫描器，退出模型 tool；如果要做“技能多时降噪”，应从旧 `evolution-skill-discovery` 移植 domain cards + `skill_search`，而不是保留这三个空壳。
+
