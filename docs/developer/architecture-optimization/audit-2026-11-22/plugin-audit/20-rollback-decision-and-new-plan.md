@@ -104,6 +104,8 @@
 
 ## 7. 下一步
 
+- 新方案文档：`21-robust-incremental-optimization-blueprint.md`（旧 family 增量收敛蓝图）。
+
 1. 冻结新包：不改、不发布、不 cutover；
 2. 编写旧 family 功能等价矩阵（从 packages 枚举，不靠记忆）；
 3. 从审计报告提取 P0/P1/P2 问题集，逐项判断“旧 family 增量修”还是“删除/接受”；

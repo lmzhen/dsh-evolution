@@ -36,7 +36,14 @@
 | [07-architecture-debt](07-architecture-debt.md) | 跨包架构、重复实现、死代码、文档/门禁债 | 完成 |
 | [08-system-integrity-framework](08-system-integrity-framework.md) | 第一性原理/系统科学/系统工程整合：五域、十律、全量问题映射、修复路线、治理规则 | 完成 |
 | [09-optimal-refactor-blueprint](09-optimal-refactor-blueprint.md) | 长期最优重构蓝图：单产品/单事务/单表面、目标架构、平台改动、迁移与验收 | 完成 |
-| [10-refactor-execution-plan](10-refactor-execution-plan.md) | 执行计划与 Kernel 设计：差距矩阵、平台 ADR、workstreams、故障矩阵、里程碑 | 进行中 |
+| [10-refactor-execution-plan](10-refactor-execution-plan.md) | 执行计划与 Kernel 设计：差距矩阵、平台 ADR、workstreams、故障矩阵、里程碑 | 已终止（新包路线回退） |
+| [15-release-readiness](15-release-readiness.md) | 新包发布门与缺口 | 已放弃发布 |
+| [16-cutover-release-plan](16-cutover-release-plan.md) | 新包 cutover/release 设计 | 未执行，随回退作废 |
+| [17-github-all-bundle-research](17-github-all-bundle-research.md) | GitHub all 形态插件调研 | 完成 |
+| [18-surface-capability-grouping](18-surface-capability-grouping.md) | 新包 tool 分组设计 | 仅作实验记录 |
+| [19-tool-inventory-review](19-tool-inventory-review.md) | 22 tool 职责/重叠/退出审查 | 仅作实验记录 |
+| [20-rollback-decision-and-new-plan](20-rollback-decision-and-new-plan.md) | 回退决定与重新立项原则 | 已执行（归档） |
+| [21-robust-incremental-optimization-blueprint](21-robust-incremental-optimization-blueprint.md) | 旧 family 增量收敛蓝图（当前执行方案） | 待执行 |
 
 ## 汇总
 
