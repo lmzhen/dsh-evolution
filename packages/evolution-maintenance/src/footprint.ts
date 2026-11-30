@@ -73,10 +73,10 @@ export async function reachabilityFootprint(io: FootprintIo | undefined, skillRo
   } else {
     const history = await historyReachability(io, join(skillRoot, '.history'))
     out.push({ id: history.domain, unit: history.unit, bound: history.baseline, used: history.unreachable, lastSweep: 'this run', removed: undefined })
-    const backups = await backupsReachability(io, join(skillRoot, '.backups'), [])
+    const backups = await backupsReachability(io, join(skillRoot, '.backups'), undefined)
     out.push({ id: backups.domain, unit: backups.unit, bound: backups.baseline, used: backups.unreachable, lastSweep: 'this run', removed: undefined })
   }
-  const reports = await reportsReachability(io, join(evolutionHome(), 'reports'), [], [])
+  const reports = await reportsReachability(io, join(evolutionHome(), 'reports'), undefined, undefined)
   out.push({ id: reports.domain, unit: reports.unit, bound: reports.baseline, used: reports.unreachable, lastSweep: 'this run', removed: undefined })
   return out
 }

@@ -25,7 +25,7 @@ export interface ReachabilityIo {
 /** One domain's reading. `baseline` is the audit's measured value, quoted for comparison, never a target. */
 export interface DomainReading {
   readonly domain: string
-  readonly unit: 'bytes' | 'files'
+  readonly unit: 'bytes' | 'files' | 'blobs'
   readonly total: number
   readonly reachable: number
   readonly unreachable: number
@@ -78,7 +78,7 @@ export async function historyReachability(io: ReachabilityIo, historyRoot: strin
   const reachable = blobs.filter(blob => referenced.has(blob)).length
   return {
     domain: 'history.blobs',
-    unit: 'bytes',
+    unit: 'blobs',
     total: blobs.length,
     reachable,
     unreachable: blobs.length - reachable,
@@ -98,9 +98,12 @@ export async function historyReachability(io: ReachabilityIo, historyRoot: strin
 export async function reportsReachability(
   io: ReachabilityIo,
   reportsDir: string,
-  runIds: readonly string[],
-  resultRefs: readonly string[],
+  runIds?: readonly string[],
+  resultRefs?: readonly string[],
 ): Promise<DomainReading> {
+  if (runIds === undefined || resultRefs === undefined) {
+    return { domain: 'reports.files', unit: 'files', total: 0, reachable: 0, unreachable: 0, baseline: REPORTS_BASELINE, unmeasured: 'no run/resultRef input was supplied; this domain was not measured' }
+  }
   const listed = await probeList(io, reportsDir)
   if (isUnknown(listed)) {
     return { domain: 'reports.files', unit: 'files', total: 0, reachable: 0, unreachable: 0, baseline: REPORTS_BASELINE, unmeasured: 'the reports directory could not be listed; this domain was not measured' }
@@ -130,8 +133,11 @@ export async function reportsReachability(
 export async function backupsReachability(
   io: ReachabilityIo,
   backupsRoot: string,
-  skillsPerSnapshot: readonly number[],
+  skillsPerSnapshot?: readonly number[],
 ): Promise<DomainReading> {
+  if (skillsPerSnapshot === undefined) {
+    return { domain: 'backups.trees', unit: 'files', total: 0, reachable: 0, unreachable: 0, baseline: BACKUPS_BASELINE, unmeasured: 'the caller supplied no manifest reading; this domain was not measured' }
+  }
   const listed = await probeList(io, backupsRoot)
   if (isUnknown(listed)) {
     return { domain: 'backups.trees', unit: 'files', total: 0, reachable: 0, unreachable: 0, baseline: BACKUPS_BASELINE, unmeasured: 'the snapshot root could not be listed; this domain was not measured' }

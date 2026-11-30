@@ -37,3 +37,11 @@ it('G3/3.4: backups counts a snapshot whose manifest lists no skill as an empty 
   expect(reading.total).toBe(2)
   expect(reading.unreachable).toBe(1)
 })
+
+it('B4: missing run/resultRef or manifest input is unmeasured, not zero', async () => {
+  const io = fakeIo()
+  const reports = await reportsReachability(io, '/home/reports')
+  expect(reports.unmeasured).toContain('not measured')
+  const backups = await backupsReachability(io, '/s/.backups')
+  expect(backups.unmeasured).toContain('not measured')
+})
