@@ -1,6 +1,6 @@
 // @tier fast
 import { expect, it } from 'vitest'
-import { withRead, withWrite } from '../src/concurrency/index.ts'
+import { makeKeyedSerialQueue, withRead, withWrite } from '../src/concurrency/index.ts'
 
 it('B5: enters fence → serial → lock → task and releases in reverse', async () => {
   const order: string[] = []
@@ -36,4 +36,16 @@ it('B5: a read never acquires a fence or lock', async () => {
   const value = await withRead(async () => { touched = true; return 'ok' })
   expect(value).toBe('ok')
   expect(touched).toBe(true)
+})
+
+it('B5: a keyed queue serializes one key and not another', async () => {
+  const queue = makeKeyedSerialQueue()
+  const order: string[] = []
+  await Promise.all([
+    queue('a', async () => { order.push('a1') }),
+    queue('a', async () => { order.push('a2') }),
+    queue('b', async () => { order.push('b') }),
+  ])
+  expect(order.indexOf('a1')).toBeLessThan(order.indexOf('a2'))
+  expect(order).toContain('b')
 })

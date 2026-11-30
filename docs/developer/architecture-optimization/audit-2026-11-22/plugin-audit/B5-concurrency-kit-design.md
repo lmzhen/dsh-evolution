@@ -122,6 +122,7 @@ withWrite({
 - 新增 fileLock 顺序测试；
 - `withPlatformFileLock` 收口平台 fileLock，state/migrate 全部改走它；
 - `verify-io-single-default` 增加 `withFileLock` 位置检查（只 allowed concurrency/io-platform/authority）；
+- 新增 `makeKeyedSerialQueue`；review 的 per-session map 链改用它，链排空自动删除；
 - state 迁移入口改为 `withWrite({fence, fileLock})`，消除 state.lock→HomeFence 的 ABBA；
 - state 的迁移窗口读仍保留 state.lock（迁移一致性契约，测试要求），不与 `withRead` 的无锁读混为一谈。
 - `ViewSnapshotStore`/`DomainMapStore` 手写 serial 已改用 core `makeSerialQueue`。

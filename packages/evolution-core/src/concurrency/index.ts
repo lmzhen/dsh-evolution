@@ -53,6 +53,19 @@ export async function withWrite<T>(ports: WritePorts, task: () => Promise<T>): P
   return ports.fence === undefined ? await serialized() : await ports.fence.run(serialized)
 }
 
+/** A keyed process-local serial queue; the key's chain is removed when it drains. */
+export function makeKeyedSerialQueue(): <T>(key: string, task: () => Promise<T>) => Promise<T> {
+  const chains = new Map<string, Promise<unknown>>()
+  return <T>(key: string, task: () => Promise<T>): Promise<T> => {
+    const previous = chains.get(key) ?? Promise.resolve()
+    const run = previous.then(task, task)
+    const next = run.then(() => undefined, () => undefined)
+    chains.set(key, next)
+    void next.then(() => { if (chains.get(key) === next) chains.delete(key) })
+    return run
+  }
+}
+
 /** The platform RMW file lock, wrapped so callers do not import the platform seam directly. */
 export async function withPlatformFileLock<T>(path: string, task: () => Promise<T>): Promise<T> {
   return await withFileLock(path, task)

@@ -25,7 +25,7 @@ declare module '@deepseek-ai/dsh-llm' {
 }
 import { SessionId } from '@deepseek-ai/dsh-evolution-platform/values'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-evolution-platform/contract'
-import { advanceReview, clearReviewChannel, markReviewChannel, sweepReviewChannelSessions, withReviewContext, type EvolutionReviewScheduledEvent, type ReviewDebt, type ReviewKind, type ReviewState } from '@deepseek-ai/dsh-evolution-core'
+import { advanceReview, clearReviewChannel, makeKeyedSerialQueue, markReviewChannel, sweepReviewChannelSessions, withReviewContext, type EvolutionReviewScheduledEvent, type ReviewDebt, type ReviewKind, type ReviewState } from '@deepseek-ai/dsh-evolution-core'
 import { assertSkillsRootAliasRetired } from '@deepseek-ai/dsh-evolution-core/skills'
 import type {} from '@deepseek-ai/dsh-evolution-core/state'
 import { liveBool, unwrapLive, PROMPT_BUNDLE, reviewPrompt, verifyPromptBundle, INJECT_COMPLETION_SKILL_REVIEW_PROMPT, MAX_TIMER_DELAY_MS, DEFAULT_REVIEW_MEMORY_INTERVAL, DEFAULT_REVIEW_SKILL_INTERVAL, DEFAULT_REVIEW_TIMEOUT_MS, DEFAULT_SKILL_REVIEW_TRIGGER, DEFAULT_SKILL_REVIEW_COMPLETION_MIN_TOOL_CALLS, DEFAULT_SUBSTANTIVE_MIN_AGENT_CHARS, DEFAULT_SUBSTANTIVE_MIN_TOOL_CALLS, DEFAULT_SUBSTANTIVE_MIN_USER_CHARS, clampOnce, pickWithPolicy, userSetKeys } from '@deepseek-ai/dsh-evolution-core'
@@ -521,12 +521,10 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   }
 
   // V24-04 (v24): per-session mutex over the persisted review-state RMW.
-  // Entries self-remove when the chain drains (no sweep needed); the dispose
-  // hook clears the map like the other per-session state.
-  const reviewStateLocks = sessionState.add('reviewStateLocks', new Map<SessionId, Promise<unknown>>())
+  // The keyed queue removes its chain when it drains; no sweep/dispose map.
+  const reviewStateSerial = makeKeyedSerialQueue()
   async function withReviewStateLock<T>(id: SessionId, task: () => Promise<T>): Promise<T> {
-    const previous = reviewStateLocks.get(id) ?? Promise.resolve()
-    const next = previous.catch(() => {}).then(async () => {
+    return await reviewStateSerial(id, async () => {
       const liveAuthority = () => ctx.get('evolutionMutationAuthority') as {
         lease: {
           acquire(owner: 'foreground', runId: string): Promise<{ ok: true; token: unknown } | { ok: false }>
@@ -551,12 +549,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         if (token !== undefined && authority !== undefined) await authority.lease.release(token)
       }
     })
-    reviewStateLocks.set(id, next)
-    try {
-      return await next
-    } finally {
-      if (reviewStateLocks.get(id) === next) reviewStateLocks.delete(id)
-    }
   }
 
   ctx.on('session/event', (session, event) => {
@@ -1332,7 +1324,7 @@ function snapshotReviewParent(agent: Agent): Agent {
     // additions were missing from the list. S2-2 clears what registered at its
     // declaration instead: one collection, one registration, and
     // tests/session-state-ownership.spec.ts fails when a new per-session map
-    // skips the registry. reviewStateLocks chains self-remove when drained;
+    // skips the registry. the keyed reviewStateSerial queue self-removes when drained;
     // this clear only covers locks still pending at unload.
     for (const controller of inFlightControllers) controller.abort()
     inFlightControllers = new Set<AbortController>()
