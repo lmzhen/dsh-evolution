@@ -107,7 +107,18 @@ host start
   - `.migrated-to-store-v2.json` 写入，`source/store-v2`、commitId 记录；
   - `store-v2/head.json`、`commits/`、`objects/` 生成；
   - v1 `state/store.json` SHA256 迁移前后一致：`EE53D782...DB3842`（未改写）。
-- 限制：这是**副本上的迁移函数演练**，不是真实 host 启动；host 启动路径由 `store-plugin` 自动调用，仍需 release rehearsal 真机验证。
+- 限制：这是**副本上的迁移函数演练**，不是真实 host 启动；host 启动路径由 `store-plugin` 自动调用。
+
+### 6.2 真实 host 启动自动迁移（2026-11-30）
+
+- 复制生产 desktop evolution home 到 `D:\dsh-homes\lab-b6\evolution`（359 MB），复制 lab profile 为 `b6`；
+- `DSH_HOME=D:\dsh-homes\lab-b6`，启动 DSH 0.2.2-rc.5 web host（端口 63862）；
+- 启动成功，宿主输出 `dsh web: http://127.0.0.1:63862/?token=…`；
+- 无人工命令，`store-plugin` 自动完成 v1→v2：
+  - `.migrated-to-store-v2.json` 写入，mode=`store-v2`，source=`store`；
+  - `store-v2/head.json` + `commits/` + `objects/` 生成；
+  - v1 `state/store.json` SHA256 迁移前后一致：`16D21CAC…CF6FA2E`，字节未被改写；
+- 说明：这是真实 host 启动路径的副本演练，不是生产 home；真实 desktop 尚未迁移。
 
 
 已实施：
