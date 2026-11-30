@@ -8,7 +8,7 @@ Compatibility and installation:
 - Install one fixed version (npm version or versioned tarball/commit); do **not** use a rolling `latest` URL in a profile dependency.
 - Do **not** mount this package and the legacy `@lmzhen/dsh-evolution-*` family in the same profile: both register the `evolution` command/tools/routes, so duplicate loader entries fail. Remove the old bundles first.
 - Surface disclosure: this package registers one `evolution` command, 22 model tools (skills, merge, curation, activity, memory, usage, discovery) and 22 HTTP routes under `/api/dsh-evolution/*`; it writes plugin-owned state under `<profileContext.home>/dsh-evolution` and never writes the legacy `evolution/` state. The client half only reads the skills route and renders one Settings section.
-- Tool surface mode: current implementation has `surface: "full" | "read-only" | "off"` (default `full`); `read-only` registers only the 10 read-classified tools; `off` registers none. Command, routes and the client settings page keep working in every mode. The proposed C-end grouping (`off/read-only/core/full/custom`, four job groups) is in `18-surface-capability-grouping.md` and is not implemented yet.
+- Tool surface mode: current implementation has `surface: "off" | "read-only" | "core" | "full" | "custom"` (default `core`). `core` registers 7 skills/memory tools, `read-only` the 10 read-classified tools, `full` all 22, `off` none; `custom` reads `groups: { core, maintenance, telemetry, discovery }`. Command, routes and the client settings page keep working in every mode. Design rationale: `18-surface-capability-grouping.md`.
 
 Design and execution plan:
 

@@ -51,6 +51,7 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
         command: { name: '/evolution merge status', fallback: true },
         tool: {
           name: 'evolution_merge_status',
+      group: 'maintenance',
       access: 'read',
           parameters: emptyParameters(),
           output: objectSchema({
@@ -72,6 +73,7 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
         command: { name: '/evolution merge start', fallback: true },
         tool: {
           name: 'evolution_merge_start',
+      group: 'maintenance',
           parameters: objectSchema({
             kind: enumSchema(['scan', 'pair', 'resume']),
             opId: stringSchema(),
@@ -95,6 +97,7 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
         command: { name: '/evolution merge queue', fallback: true },
         tool: {
           name: 'evolution_merge_queue',
+      group: 'maintenance',
       access: 'read',
           parameters: objectSchema({ state: enumSchema(['pending', 'merge', 'keep', 'failed']) }),
           output: objectSchema({ entries: arraySchema({ type: 'object' }) }, ['entries']),
@@ -117,6 +120,7 @@ export function mergeOperations(): readonly OperationDefinition<EvolutionContext
         command: { name: '/evolution merge report', fallback: true },
         tool: {
           name: 'evolution_merge_report',
+      group: 'maintenance',
       access: 'read',
           parameters: objectSchema({ id: stringSchema() }, ['id']),
           output: objectSchema({

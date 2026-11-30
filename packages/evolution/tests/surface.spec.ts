@@ -8,7 +8,7 @@ const list = defineOperation<Context, Record<string, never>, string[]>({
   titleKey: 'skills.list.title',
   surfaces: {
     command: { name: '/evolution skills list', fallback: true },
-    tool: { name: 'evolution_skills_list' },
+    tool: { name: 'evolution_skills_list', group: 'core' },
     route: { method: 'GET', path: '/skills' },
     ui: { panel: 'skills', action: 'list', labelKey: 'skills.list.label' },
   },
@@ -32,7 +32,7 @@ describe('OperationRegistry', () => {
     expect(registry.list().map(op => op.id)).toEqual(['skills.get', 'skills.list'])
     const projection = registry.project()
     expect(projection.commands.map(command => command.operation)).toEqual(['skills.list', 'skills.get'])
-    expect(projection.tools).toEqual([{ name: 'evolution_skills_list', operation: 'skills.list' }])
+    expect(projection.tools).toEqual([{ name: 'evolution_skills_list', group: 'core', operation: 'skills.list' }])
     expect(projection.routes).toEqual([
       { method: 'GET', path: '/skills', operation: 'skills.list' },
       { method: 'GET', path: '/skills/get', operation: 'skills.get' },
@@ -73,7 +73,7 @@ describe('OperationRegistry', () => {
     expect(() => new OperationRegistry<Context>().register(defineOperation<Context, never, never>({
       id: 'skills.bad',
       titleKey: 'skills.bad.title',
-      surfaces: { tool: { name: 'Bad Tool' } },
+      surfaces: { tool: { name: 'Bad Tool', group: 'core' } },
       async run() { throw new Error('unused') },
     }))).toThrow(/invalid tool name/)
   })

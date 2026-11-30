@@ -62,6 +62,7 @@ export function dataOperations(): readonly OperationDefinition<EvolutionContext,
         command: { name: '/evolution memory list', fallback: true },
         tool: {
           name: 'evolution_memory_list',
+      group: 'core',
       access: 'read',
           parameters: objectSchema({ tag: stringSchema() }),
           output: objectSchema({ records: arraySchema({ type: 'object' }) }, ['records']),
@@ -84,6 +85,7 @@ export function dataOperations(): readonly OperationDefinition<EvolutionContext,
         command: { name: '/evolution activity list', fallback: true },
         tool: {
           name: 'evolution_activity_list',
+      group: 'telemetry',
       access: 'read',
           parameters: objectSchema({ kind: stringSchema(), limit: integerSchema() }),
           output: objectSchema({ events: arraySchema({ type: 'object' }) }, ['events']),
@@ -116,6 +118,7 @@ export function dataOperations(): readonly OperationDefinition<EvolutionContext,
         command: { name: '/evolution discovery list', fallback: true },
         tool: {
           name: 'evolution_discovery_list',
+      group: 'discovery',
       access: 'read',
           parameters: objectSchema({ state: enumSchema(['running', 'succeeded', 'failed', 'cancelled']) }),
           output: objectSchema({ sessions: arraySchema({ type: 'object' }) }, ['sessions']),
@@ -137,6 +140,7 @@ export function dataOperations(): readonly OperationDefinition<EvolutionContext,
       surfaces: {
         tool: {
           name: 'evolution_activity_append',
+      group: 'telemetry',
           parameters: objectSchema({
             kind: stringSchema(),
             message: stringSchema(),
@@ -164,6 +168,7 @@ export function dataOperations(): readonly OperationDefinition<EvolutionContext,
       surfaces: {
         tool: {
           name: 'evolution_discovery_start',
+      group: 'discovery',
           parameters: objectSchema({ opId: stringSchema() }, ['opId']),
           output: objectSchema({ session: { type: 'object' } }, ['session']),
         },
@@ -180,6 +185,7 @@ export function dataOperations(): readonly OperationDefinition<EvolutionContext,
       surfaces: {
         tool: {
           name: 'evolution_discovery_finish',
+      group: 'discovery',
           parameters: objectSchema({
             id: stringSchema(),
             state: enumSchema(['succeeded', 'failed', 'cancelled']),
@@ -213,6 +219,7 @@ export function dataOperations(): readonly OperationDefinition<EvolutionContext,
       surfaces: {
         tool: {
           name: 'evolution_memory_create',
+      group: 'core',
           parameters: objectSchema({
             title: stringSchema(),
             body: stringSchema(),
@@ -240,6 +247,7 @@ export function dataOperations(): readonly OperationDefinition<EvolutionContext,
       surfaces: {
         tool: {
           name: 'evolution_usage_increment',
+      group: 'telemetry',
           parameters: objectSchema({
             key: stringSchema(),
             delta: integerSchema(),
@@ -261,6 +269,7 @@ export function dataOperations(): readonly OperationDefinition<EvolutionContext,
         command: { name: '/evolution usage list', fallback: true },
         tool: {
           name: 'evolution_usage_list',
+      group: 'telemetry',
       access: 'read',
           parameters: emptyParameters(),
           output: objectSchema({ records: arraySchema({ type: 'object' }) }, ['records']),

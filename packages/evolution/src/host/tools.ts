@@ -1,5 +1,6 @@
 /** Host tool adapter: every operation tool surface becomes one platform tool. */
 
+import type { ToolGroup } from '../surface/registry.ts'
 import type { EvolutionRuntime } from '../runtime/runtime.ts'
 
 export interface ToolContentBlockLike {
@@ -26,15 +27,36 @@ function render(value: unknown): ToolContentBlockLike[] {
   return [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }]
 }
 
-/** Tool registration modes: full (default), read-only, off. */
-export type ToolSurfaceMode = 'full' | 'read-only' | 'off'
+/** Tool registration modes: core (default), full, read-only, off, custom. */
+export type ToolSurfaceMode = 'off' | 'read-only' | 'core' | 'full' | 'custom'
+export type ToolSurfaceGroups = Partial<Record<ToolGroup, boolean>>
+
+const DEFAULT_GROUPS: Record<ToolGroup, boolean> = {
+  core: true,
+  maintenance: false,
+  telemetry: false,
+  discovery: false,
+}
+
+function registersTool(tool: { readonly group: ToolGroup; readonly access?: 'read' | 'write' }, mode: ToolSurfaceMode, groups: ToolSurfaceGroups): boolean {
+  if (mode === 'off') return false
+  if (mode === 'read-only') return (tool.access ?? 'write') === 'read'
+  if (mode === 'full') return true
+  const selected = mode === 'custom' ? groups : DEFAULT_GROUPS
+  return selected[tool.group] === true
+}
 
 /**
  * Register all operation tools through the structural platform tools service.
  * The generic parameters schema is a migration placeholder: operation-specific
  * JSON schemas replace it before production registration.
  */
-export function registerEvolutionTools(tools: ToolRuntimeLike, runtime: EvolutionRuntime, mode: ToolSurfaceMode = 'full'): () => void {
+export function registerEvolutionTools(
+  tools: ToolRuntimeLike,
+  runtime: EvolutionRuntime,
+  mode: ToolSurfaceMode = 'core',
+  groups: ToolSurfaceGroups = {},
+): () => void {
   const disposers: Array<() => void> = []
   if (mode === 'off') return () => undefined
   try {
@@ -44,7 +66,7 @@ export function registerEvolutionTools(tools: ToolRuntimeLike, runtime: Evolutio
       if (tool.parameters === undefined || tool.output === undefined) {
         throw new Error(`evolution tool ${tool.name} is missing parameters/output schema`)
       }
-      if (mode === 'read-only' && (tool.access ?? 'write') !== 'read') continue
+      if (!registersTool(tool, mode, groups)) continue
       disposers.push(tools.register({
         name: tool.name,
         description: `Evolution operation ${tool.operation}`,

@@ -59,6 +59,7 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
         command: { name: '/evolution skills list', fallback: true },
         tool: {
           name: 'evolution_skills_list',
+      group: 'core',
       access: 'read',
           parameters: emptyParameters(),
           output: objectSchema({ skills: arraySchema({ type: 'object' }) }, ['skills']),
@@ -77,6 +78,7 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
         command: { name: '/evolution skills show', fallback: true },
         tool: {
           name: 'evolution_skills_get',
+      group: 'core',
       access: 'read',
           parameters: objectSchema({ name: stringSchema() }, ['name']),
           output: objectSchema({ skill: nullableObjectSchema() }, ['skill']),
@@ -109,6 +111,7 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
         command: { name: '/evolution skills create', fallback: true },
         tool: {
           name: 'evolution_skills_create',
+      group: 'core',
           parameters: objectSchema({
             name: stringSchema(),
             description: stringSchema(),
@@ -143,6 +146,7 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
         command: { name: '/evolution skills update', fallback: true },
         tool: {
           name: 'evolution_skills_update',
+      group: 'core',
           parameters: objectSchema({
             name: stringSchema(),
             description: stringSchema(),
@@ -176,6 +180,7 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
         command: { name: '/evolution skills undo', fallback: true },
         tool: {
           name: 'evolution_skills_undo',
+      group: 'core',
           parameters: objectSchema({
             name: stringSchema(),
             toRevision: integerSchema(),

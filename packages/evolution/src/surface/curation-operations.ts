@@ -38,6 +38,7 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
         command: { name: '/evolution curation list', fallback: true },
         tool: {
           name: 'evolution_curation_list',
+      group: 'maintenance',
       access: 'read',
           parameters: objectSchema({ state: enumSchema(['pending', 'approved', 'rejected', 'expired', 'applied']) }),
           output: objectSchema({ items: arraySchema({ type: 'object' }) }, ['items']),
@@ -60,6 +61,7 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
         command: { name: '/evolution curation create', fallback: true },
         tool: {
           name: 'evolution_curation_create',
+      group: 'maintenance',
           parameters: objectSchema({
             kind: stringSchema(),
             title: stringSchema(),
@@ -91,6 +93,7 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
         command: { name: '/evolution curation decide', fallback: true },
         tool: {
           name: 'evolution_curation_decide',
+      group: 'maintenance',
           parameters: objectSchema({
             id: stringSchema(),
             state: enumSchema(['approved', 'rejected', 'expired']),
@@ -116,6 +119,7 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
         command: { name: '/evolution curation apply', fallback: true },
         tool: {
           name: 'evolution_curation_apply',
+      group: 'maintenance',
           parameters: objectSchema({ id: stringSchema(), opId: stringSchema() }, ['id', 'opId']),
           output: objectSchema({ item: { type: 'object' } }, ['item']),
         },

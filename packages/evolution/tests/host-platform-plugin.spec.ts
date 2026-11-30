@@ -37,7 +37,7 @@ describe('platform host plugin', () => {
       lock: async (_path, body) => await body(),
     })
     expect(registrations.commands).toBe(1)
-    expect(registrations.tools).toBeGreaterThan(10)
+    expect(registrations.tools).toBe(7)
     expect(registrations.routes).toBeGreaterThan(5)
     expect(routes.every(route => String((route as { path?: unknown }).path).startsWith('/api/dsh-evolution/'))).toBe(true)
     expect((await fs.list(normalize('/profile/dsh-evolution'))).length).toBeGreaterThan(0)
@@ -56,14 +56,22 @@ describe('platform host plugin', () => {
   })
 
   it('filters registered tools by surface mode', async () => {
-    for (const [mode, expected] of [['full', 22], ['read-only', 10], ['off', 0]] as const) {
+    const cases = [
+      { mode: 'core' as const, expected: 7 },
+      { mode: 'full' as const, expected: 22 },
+      { mode: 'read-only' as const, expected: 10 },
+      { mode: 'off' as const, expected: 0 },
+      { mode: 'custom' as const, groups: { core: true, discovery: true }, expected: 10 },
+    ]
+    for (const item of cases) {
       const { ctx, tools } = fakeContext()
       const host = await mountEvolution(ctx, {
         fs: new MemoryFs(),
-        surface: mode,
+        surface: item.mode,
+        ...('groups' in item ? { groups: item.groups } : {}),
         lock: async (_path, body) => await body(),
       })
-      expect(tools.length).toBe(expected)
+      expect(tools.length).toBe(item.expected)
       await host.dispose()
     }
   })

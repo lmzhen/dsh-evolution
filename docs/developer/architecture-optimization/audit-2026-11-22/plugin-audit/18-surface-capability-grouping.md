@@ -1,7 +1,7 @@
 # 能力面分组设计：C 端用户视角
 
 - 日期：2026-11-30
-- 状态：设计，未最终实现
+- 状态：后端已实现（2026-11-30）；设置页切换与截图待做
 - 关联：`17-github-all-bundle-research.md`、`10-refactor-execution-plan.md`
 - 目标：在“装完即用”和“可控制/可信”之间，给 22 个 model tool 定一个长期稳定的分组与颗粒度。
 
@@ -104,7 +104,7 @@
 
 不在首屏放 7 个 domain 开关，也不放 per-tool 22 个复选框。
 
-## 7. 配置与代码落点
+## 7. 配置与代码落点（已实现）
 
 1. `ToolSurface` 增加 `group: 'core'|'maintenance'|'telemetry'|'discovery'`；`access` 已有；
 2. `HostPluginConfig.surface` 扩展为 `off|read-only|core|full|custom`；`groups?` 仅 custom 使用；

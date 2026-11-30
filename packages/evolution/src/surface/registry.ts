@@ -11,8 +11,12 @@ export interface CommandSurface {
   readonly name: string
   readonly fallback?: boolean
 }
+export type ToolGroup = 'core' | 'maintenance' | 'telemetry' | 'discovery'
+
 export interface ToolSurface {
   readonly name: string
+  /** User-facing capability group; required so a new tool cannot silently bypass surface modes. */
+  readonly group: ToolGroup
   /** Tool risk class; absent means write. Read-only surface mode registers only `read`. */
   readonly access?: 'read' | 'write'
   /** JSON Schema for the model-facing arguments; absent means the adapter's generic placeholder. */
@@ -94,6 +98,10 @@ export class OperationRegistry<Context> {
     }
     if (tool !== undefined) {
       assertSurface(TOOL_NAME.test(tool.name), `invalid tool name: ${tool.name}`)
+      assertSurface(tool.group === 'core' || tool.group === 'maintenance' || tool.group === 'telemetry' || tool.group === 'discovery',
+        `invalid tool group: ${String(tool.group)}`)
+      assertSurface(tool.access === undefined || tool.access === 'read' || tool.access === 'write',
+        `invalid tool access: ${String(tool.access)}`)
       assertSurface(!this.toolNames.has(tool.name), `duplicate tool: ${tool.name}`)
       this.toolNames.set(tool.name, op.id)
     }

@@ -147,7 +147,7 @@ describe('EvolutionRuntime', () => {
     runtime.operations.register({
       id: 'test.retry',
       titleKey: 'test.retry.title',
-      surfaces: { tool: { name: 'test_retry' } },
+      surfaces: { tool: { name: 'test_retry', group: 'core' } },
       async run() {
         attempts += 1
         if (attempts === 1) throw new StoreConflictError('head moved', { actual: 'a', expected: 'b' })

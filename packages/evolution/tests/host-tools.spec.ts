@@ -15,7 +15,7 @@ describe('host tool adapter', () => {
   it('registers every operation tool and executes one through the runtime', async () => {
     const runtime = await createEvolutionRuntime(new MemoryKernel(), { now: () => 1_000 })
     const tools = new FakeTools()
-    const dispose = registerEvolutionTools(tools, runtime)
+    const dispose = registerEvolutionTools(tools, runtime, 'full')
     expect(tools.definitions.has('evolution_skills_list')).toBe(true)
     expect(tools.definitions.has('evolution_merge_status')).toBe(true)
     expect(tools.definitions.has('evolution_curation_list')).toBe(true)
