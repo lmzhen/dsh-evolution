@@ -36,11 +36,7 @@ import { flagsOf, renderHelpText, renderHint } from './registry.ts'
 import { isParseFailure, parseSubcommand } from './parse.ts'
 import { HOST_COMMAND_HANDLERS } from './host-commands/handlers.ts'
 import { hostCommandDefForCommand } from './host-command-defs.ts'
-// G7-3: the atomic writer moved to the core io seam (one implementation); re-exported so this
-// module public surface -- Commands.atomicWriteFiles, which the F-211 spec drives -- is unchanged.
-import { atomicWriteFiles } from '@deepseek-ai/dsh-evolution-core'
 import { assertSkillsRootAliasRetired, resolveRootConfig, newSkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-export { atomicWriteFiles }
 import { join, relative } from 'node:path'
 
 export const name = 'evolution-commands'

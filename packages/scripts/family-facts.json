@@ -1265,19 +1265,6 @@
               "provenSha": "84a07c426afba8df3042bc7deaa61505bfb77ec98922192d4c226251d4b11b97"
             }
           ],
-          "gate-36": [
-            {
-              "mutate": {
-                "file": "packages/evolution-commands/src/index.ts",
-                "find": "export { atomicWriteFiles }",
-                "replace": "export { atomicWriteFiles }\n\n// mutation probe: an unguarded profile-patch writer\nexport function __mutationProbe(patchPath: string): void {\n  atomicWriteFiles([{ path: patchPath, content: 'x' }])\n}"
-              },
-              "expect": "red",
-              "note": "synthetic forward tripwire: the original preset-install writer (and its runExclusive call) was retired, so the guard now reports 0 current writers; this probe injects an unguarded profile-patch writer and requires the scan to catch it. It proves the pattern/strip-comments matcher still works, not that a live writer exists",
-              "provenAt": "2026-11-14T06:13:16.463Z",
-              "provenSha": "3966e8a78269ca932b38f4ca4d81a28800dffe1d67d8f21656386f19bde6a302"
-            }
-          ],
           "gate-46": [
             {
               "mutate": {

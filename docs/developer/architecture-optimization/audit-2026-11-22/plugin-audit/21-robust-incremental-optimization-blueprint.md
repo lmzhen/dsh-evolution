@@ -244,6 +244,8 @@ HomeFence
 
 设计：`B3-io-seam-design.md`。
 
+状态：IO 单默认/原子写删除/connection 直连已实施；contract/body 待续。
+
 改动：
 
 - `io-platform` 独占 `{default:true}`；`io-node` 退出发布 bundle（测试 double）；

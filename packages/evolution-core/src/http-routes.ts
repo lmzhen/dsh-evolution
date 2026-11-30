@@ -169,15 +169,7 @@ export function registerHostRoutes(
     effect.call(scope, () => {
       const disposers: Array<() => Promise<void>> = []
       try {
-        for (const route of routes) {
-          const outcome = connection.tryRegister?.(route)
-          if (outcome === undefined) {
-            disposers.push(register(route))
-            continue
-          }
-          if (!outcome.ok) throw new Error(outcome.error.message)
-          disposers.push(outcome.value)
-        }
+        for (const route of routes) disposers.push(register(route))
       } catch (error) {
         for (const dispose of disposers) { try { void dispose() } catch { /* best-effort rollback */ } }
         throw error

@@ -2,7 +2,6 @@
  * The connection implementation half of the family's platform boundary.
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { err, ok } from './contract/result.ts'
 import type { ConnectionPort, ConnectionRoute } from './contract/index.ts'
 
 export type { ConnectionPort, ConnectionRegisterResult, ConnectionRoute } from './contract/index.ts'
@@ -30,12 +29,5 @@ export function connectionPort(ctx: Context): ConnectionPort | undefined {
   return {
     allowsRemoteAuthorities: connection.allowsRemoteAuthorities === true,
     register,
-    tryRegister: (route) => {
-      try {
-        return ok(register(route))
-      } catch (error) {
-        return err({ code: 'E-325', message: error instanceof Error ? error.message : String(error) })
-      }
-    },
   }
 }

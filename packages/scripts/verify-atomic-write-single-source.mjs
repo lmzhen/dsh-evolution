@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * G7-3 (份数=1): the family has exactly ONE atomic writer, and it lives in the seam.
+ * B3: the family has ZERO private atomic writers; durable writes delegate to platform writeFileAtomic.
  *
  * The write path used to be duplicated: evolution-commands carried its own F-211-hardened
  * tmp+rename writer while the io seam had another. This gate keeps the count at one by refusing a
@@ -8,8 +8,7 @@
  *
  *   renameSync( together with a .tmp staging name == a private atomic writer.
  *
- * The home is evolution-core/src/io.ts (the seam). Consumers reach it through the seam or through
- * the package entry — never by growing a copy.
+ * A private renameSync + .tmp sequence is a second writer, wherever it appears.
  *
  * Usage: node packages/scripts/verify-atomic-write-single-source.mjs [packages-root]
  */
@@ -19,7 +18,6 @@ import { join } from 'node:path'
 import { stripComments } from './lib-source-text.mjs'
 
 const root = process.argv[2] ?? 'packages'
-const HOME = join('evolution-core', 'src', 'io.ts')
 const problems = []
 let scanned = 0
 
@@ -41,8 +39,7 @@ for (const entry of readdirSync(root, { withFileTypes: true })) {
       scanned += 1
       const text = stripComments(readFileSync(file, 'utf8'))
       if (!text.includes('renameSync(') || !text.includes('.tmp')) return
-      if (file.endsWith(HOME)) return
-      problems.push(file + ': carries a private atomic-write sequence — use the seam in ' + HOME)
+      problems.push(file + ': carries a private atomic-write sequence — delegate to platform writeFileAtomic')
     })
   } catch (error) {
     problems.push(src + ': unreadable (' + String(error.message) + ')')
@@ -61,4 +58,4 @@ if (problems.length > 0) {
   for (const problem of problems) console.error('  ' + problem)
   process.exit(1)
 }
-console.log('verify-atomic-write-single-source: OK — 1 atomic writer (' + HOME + '), ' + scanned + ' source file(s) scanned')
+console.log('verify-atomic-write-single-source: OK — 0 private atomic writers, ' + scanned + ' source file(s) scanned')

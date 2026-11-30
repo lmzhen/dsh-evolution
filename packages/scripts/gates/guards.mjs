@@ -293,8 +293,8 @@ export const guards = [
   gate("gate-36", {
     kind: "script",
     tree: "mirror",
-    title: "`node packages/scripts/verify-lock-usage.mjs packages`（G6-②：**写 profile patch 的源文件必须调用平台的 HMR 锁** `runExclusive`，且保留 `hmr === undefined ? 直接调用 : 加锁` 的降级形状；独立 CLI 安装器无 ctx 不在范围。**现状**：preset-install writer 已在 6dd91e3b 退役，检查器当前 0 writer ⇒ 本 gate 保留为合成 tripwire。drill：注入一个未加锁的 `atomicWriteFiles(...patchPath...)` writer ⇒ 必红（\"without calling the platform HMR lock\"）；撤回即绿 ✓。**注**：初版探针只看字符串出现 ⇒ 注释里的 `hmr.runExclusive(apply)` 让 drill 空过 ✗ ⇒ 已改为剥注释后按调用形态匹配 ✓）",
-    argv: ["node","packages/scripts/verify-lock-usage.mjs","packages"],
+    title: "`node packages/scripts/verify-io-single-default.mjs packages`（B3：唯一默认 IO provider + 唯一原子写；io-node 不得 default/不得进 bundle；atomicWriteFiles 不得回归）",
+    argv: ["node","packages/scripts/verify-io-single-default.mjs","packages"],
     lanes: ["local","ci-static"],
   }),
 
@@ -309,7 +309,7 @@ export const guards = [
   gate("gate-38", {
     kind: "script",
     tree: "mirror",
-    title: "`node packages/scripts/verify-atomic-write-single-source.mjs packages`（G7-3 份数=1：**全家族只有一个原子写实现**，家在 `evolution-core/src/io.ts`（接缝）✓；判据＝\"同时出现 `renameSync(` 与 `.tmp` 暂存名\"的文件只许是家 ✓，且**先剥注释**（注释里的名字不算 ✓）。drill：① 往 `evolution-state-json/src/index.ts` 塞一段真代码提交序列 ⇒ 必红并点名 ✓；② 同样名字只写在**注释**里 ⇒ **绿** ✓（＝\"剥注释\"这条的活体证明 ✓）；③ 撤回即绿 ✓）",
+    title: "`node packages/scripts/verify-atomic-write-single-source.mjs packages`（B3：家族不再保留私有原子写；出现 `renameSync(` + `.tmp` 暂存序列即红；剥注释后判）",
     argv: ["node","packages/scripts/verify-atomic-write-single-source.mjs","packages"],
     lanes: ["local","ci-static"],
   }),

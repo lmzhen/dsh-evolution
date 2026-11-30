@@ -1,7 +1,7 @@
 # B3 设计：IO / 平台接缝收敛
 
 - 日期：2026-11-30
-- 状态：设计，待实施
+- 状态：P1 部分已实施；contract/body 待续
 - 范围：21 的 B3；审计 P1-6（双默认 IO provider + 家族第二套原子写）
 - 不变量：一个默认 IO provider（平台 `ctx.fs`）；一个原子写原语（平台 `writeFileAtomic`）；平台错误原样冒泡；`.bak` 只作迁移读。
 
@@ -90,7 +90,31 @@
 - 删除 atomic writer 前先确认没有生产调用方（当前 grep 只有 tests/re-export/gate mutation）；回退用 git revert。
 - gate tripwire 删除需同步 gate manifest/family-facts；回退一起回。
 
-## 6. 验收
+## 6. 实施状态（2026-11-30）
+
+已实施：
+
+- `io-node` 去掉 `{default:true}`，bundle-rows 删除 `evolution-io-node` 行，两份 cordis.patch.yml 重新生成；
+- `io-platform` 保留唯一 default；
+- 删除 `io.ts` 的 `FsOps/defaultFs/atomicWriteFiles`、commands re-export、`atomic-write.spec.ts`；
+- connection 删除 `tryRegister`，`registerHostRoutes` 直接 `register`，平台错误冒泡；
+- 旧合成 tripwire 替换为 `verify-io-single-default.mjs`（gate-36），检查 io-node default、bundle 行、atomic writer 回归；
+- 更新 `family-facts.json`/gate manifest；
+- `gen-bundle-patches --check`、`verify-gate-manifest`、`verify-io-single-default` 通过。
+
+结果：fast 817/817、full 2583/2583。
+
+偏差记录：
+
+- gate 总数仍为 103，没有下降：gate ID 必须连续，删 gate-36 会迫使 37..95 全部重编号；本批先把合成 tripwire 换成真实 IO 门，门禁数量下降留 B9 合并批次。
+
+待续：
+
+- contract capability 从 ports 派生；
+- HTTP body content-length/流式/TextDecoder；
+- `.bak` 迁移读路径复核。
+
+## 7. 验收
 
 - bundle rows 矩阵 only platform default；
 - `fs` 缺失/双 default 负例；
