@@ -225,7 +225,7 @@ HomeFence
 
 设计：`B2-merge-wiring-design.md`。
 
-状态：核心接线+ports factory 已实施（唯一 unit、resume stageHooks、selector 下沉）；专项行为测试待补。
+状态：核心接线+ports factory 已实施（唯一 unit、resume stageHooks、selector 下沉）；两条 fixture 测试延后 B9。
 
 改动：
 

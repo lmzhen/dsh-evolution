@@ -1,7 +1,7 @@
 # B2 设计：merge 生产接线收敛
 
 - 日期：2026-11-30
-- 状态：核心接线+ports factory 已提交；专项测试待补
+- 状态：核心接线+ports factory 已提交并本地复核；两条 fixture 测试延后 B9
 - 范围：21 的 B2；审计 P1-7（resume 漏 stageHooks）、P1-8（unitFor 双实例）、P1-9（selector 双实现）
 - 不变量：一次 run 只有一个 UnitTransaction、一个 ports 工厂、一个 selector 实现；生产路径与测试路径必须是同一对象。
 
