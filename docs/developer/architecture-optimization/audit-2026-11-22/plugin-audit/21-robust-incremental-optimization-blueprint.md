@@ -223,6 +223,8 @@ HomeFence
 
 ### B2. merge 生产接线（P1-7..9）
 
+设计：`B2-merge-wiring-design.md`。
+
 改动：
 
 - ports 组装收敛为一个 factory，字段缺失是类型错误（`stageHooks` 不再靠 review）；

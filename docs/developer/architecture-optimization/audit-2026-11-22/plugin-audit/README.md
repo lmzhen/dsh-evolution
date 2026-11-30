@@ -43,11 +43,12 @@
 | [18-surface-capability-grouping](18-surface-capability-grouping.md) | 新包 tool 分组设计 | 仅作实验记录 |
 | [19-tool-inventory-review](19-tool-inventory-review.md) | 20 tool（22 operation）职责/重叠/退出审查 | 仅作实验记录 |
 | [20-rollback-decision-and-new-plan](20-rollback-decision-and-new-plan.md) | 回退决定与重新立项原则 | 已执行（归档） |
-| [21-robust-incremental-optimization-blueprint](21-robust-incremental-optimization-blueprint.md) | 旧 family 增量收敛蓝图（当前执行方案） | 执行中（B0） |
+| [21-robust-incremental-optimization-blueprint](21-robust-incremental-optimization-blueprint.md) | 旧 family 增量收敛蓝图（当前执行方案） | 执行中（B1 完成；B2 设计） |
 | [B0-baseline-report](B0-baseline-report.md) | B0 测试/profile/state/能力矩阵基线 | 初测完成，待评审 |
 | [B0-entrypoints](B0-entrypoints.md) | B0 模型工具/命令/路由/UI 入口清单 | 初评完成，deferred 项在文内 |
 | [B0-freeze-decision](B0-freeze-decision.md) | B0 条件冻结 ADR | Accepted；native/CI 为 B1 合并门 |
-| [B1-recovery-design](B1-recovery-design.md) | B1 UnitKernel converge/undo + legacy run 终态设计 | 已实施；fast 813 / full 2584 绿 |
+| [B1-recovery-design](B1-recovery-design.md) | B1 UnitKernel converge/undo + legacy run 终态设计 | 已实施；fast 817 / full 2589 绿 |
+| [B2-merge-wiring-design](B2-merge-wiring-design.md) | B2 merge ports/unit/selector 收敛设计 | 设计；待 native/CI 门 |
 | [family-capability-matrix](family-capability-matrix.md) | 20 包功能矩阵 | 待 B0 评审冻结 |
 
 ## 汇总
