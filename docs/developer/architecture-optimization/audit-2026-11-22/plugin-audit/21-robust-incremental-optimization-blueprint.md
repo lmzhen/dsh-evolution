@@ -350,6 +350,8 @@ HomeFence
 
 ### B8. 命令/UI/i18n/client（P1-10/11/18 + P2）
 
+设计：`B8-command-ui-i18n-design.md`。
+
 改动：
 
 - 一个 command fallback 表，从 command registry 派生；删面板/health 自写表；

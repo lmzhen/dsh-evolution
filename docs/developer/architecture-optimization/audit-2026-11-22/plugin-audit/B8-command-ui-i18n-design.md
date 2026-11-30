@@ -1,0 +1,91 @@
+# B8 设计：命令/UI/i18n/client 单源
+
+- 日期：2026-11-30
+- 状态：设计，待实施
+- 范围：21 的 B8（P1-10/11/18 + P2）
+- 不变量：一套 command fallback；人类输出统一 locale 出口；client-kit 收编纯函数；8 语言 catalog 不重做。
+
+## 1. 现状
+
+- `evolution-commands/command-catalog.ts` 与 `command-fallback.ts` 已是 command surface/fallback 的单一来源；UI 侧已有 `fallbacks.generated.ts`；
+- host 人输出有 `host-locale.ts` 统一出口，但源码仍有大量中文硬编码；
+- `client-kit` 已有 locale seam、TOKENS、workbench/panel；
+- `evolution-ui` 有 `settings-locale-fallback` 等生成/字典机制；
+- 8 语言 catalog 生成链已在。
+
+审计问题：
+
+- 部分面板/health 仍可能自写 fallback 表；
+- 中文硬编码在 `skill-usage`、`tool-skill-manage`、`evolution-commands`、`evolution-ui` 等 UI/错误文案里；
+- `zh/en/ja` 快捷常量与生成字典存在双口径；
+- core 纯函数与 client-kit 同名小函数重复；
+- 未做 8 语言命令输出快照/UI 真机截图。
+
+## 2. 目标
+
+### 2.1 command fallback 单源
+
+- 唯一来源：`CommandDef.fallback` → `command-catalog.ts` → 生成的 `fallbacks.generated.ts`；
+- 面板/health 删本地 fallback 表；
+- gate：扫描 UI 包内的 `fallback` 常量，只允许 `generated/`。
+
+### 2.2 locale 出口
+
+- 人类输出只走：
+  - host 命令：`hostCommandText` / `hostErrorText`；
+  - UI：`bindLocale`/`t`；
+- 禁止在输出路径直接拼中文；扫描规则：
+  - 排除注释/locale/generated/test；
+  - 命中即红或 allowlist 只减。
+- 删除 `zh/en/ja` 快捷常量；从生成字典按 locale 取。
+- 8 语言 catalog 生成链保留，不重做 i18n。
+
+### 2.3 client-kit 收编
+
+- `client-kit` 从 core 导入纯函数：
+  - data-table/format/merge-count/presentation 等；
+  - `EmptyState`/`renderMarkdown` 单源；
+- core 与 UI 同源，不复制实现；
+- gate：同名小函数扫描，client-kit 不得再定义 core 已有实现。
+
+### 2.4 UI
+
+- 主面板、设置、merge 面板：
+  - 常用项优先；
+  - 无冗余标签/装饰；
+  - 版本/用途摘要可见；
+- 真机截图：web profile 主面板 + 设置 + merge。
+
+## 3. 影响文件
+
+- `evolution-commands/src/command-catalog.ts`、`command-fallback.ts`、`host-locale.ts`；
+- `evolution-ui/src/fallbacks*.ts`、`states.generated.ts`、`settings-*`；
+- `evolution-client-kit/src/*`；
+- `evolution-merge-ui/src/Panel.ts`、`fallbacks.ts`；
+- `evolution-skill-health/src/routes.ts`；
+- locale catalogs / generators；
+- tests: command fallback 对拍、8 语言输出快照、同名函数扫描、UI 截图。
+
+## 4. 失败负例
+
+| 场景 | 期望 |
+|---|---|
+| 面板自写 fallback | gate 红 |
+| 输出路径硬编码中文 | scan 红 |
+| client-kit 复制 core 函数 | gate 红 |
+| 缺失 locale key | 回退 en，不显示 key |
+| UI 主路径不可用 | 截图验收失败 |
+
+## 5. 回退
+
+- 先加扫描 allowlist，只减不增；
+- locale 改造按包分批，每批保持英文/中文输出等价；
+- fallback 生成器保留旧输出，回退生成即可。
+
+## 6. 验收
+
+- fallback 单一来源对拍；
+- 8 语言命令输出快照；
+- 同名函数扫描；
+- 主面板/设置/merge 真机截图；
+- fast/full lane 绿，独立复核 P0/P1=0。
