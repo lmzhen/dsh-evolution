@@ -46,7 +46,7 @@
 | 旧 20 包 cutover | 未做 | 旧 family 仍是 0.61.3 生产路径 |
 | release 链 | 未接 | build-lib/publish/evidence 仍按旧 20 包矩阵 |
 | CI static/unit/release | 未跑 | 只跑了包内 overlay 测试 |
-| 真机 UI 截图 | 已完成（最小面板） | `evidence/dcr85-evolution-settings.png`；仅展示产品存在与 host 说明，功能面板仍缺 |
+| 真机 UI 截图 | 已完成（最小面板） | `evidence/dcr85-evolution-settings.png`；已展示 skill 列表与刷新；编辑/合并等完整功能面板仍缺 |
 | HMR / 双进程读 | 未验收 | 单进程 boot/API 已验 |
 
 ## 3. 为什么不能直接发布
