@@ -52,6 +52,8 @@
 
 - lab profile：`D:\dsh-homes\lab-b9\profiles\b9`，依赖从 overlay `dist` 的 20 个 tarball 安装；DSH 0.2.2-rc.5；
 - 模型：DeepSeek-V4.1-Flash（API key 来源为现有 credentials，未改模型/种子/降级）；
+- merge 模型根：`D:/dsh/skill-merge/models`，通过 profile `evolution-merge` config 配置；
+- `/evolution merge scan` 成功启动并 settled：runId `9b19e7a4…`，`phase=settled`、`stopReason=completed`、`pairCount=0`（fresh lab 技能库为空），`reportRef` 已写 reports；
 - 会话：`hi` 正常返回；`/evolution doctor`、`/evolution merge doctor` 在 UI 渲染为 `evolution · 诊断/state` 行；
 - 截图：`D:\dsh\_lab\b9-session.png`、`b9-merge-doctor.png`；
 - 发现的 fresh-profile P1：

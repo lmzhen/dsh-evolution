@@ -42,7 +42,7 @@
 - 发现并修复：
   - io-platform 在 workspace-write sandbox 下无法写 family home → io-node 恢复唯一 default；
   - fresh merge state bootstrap 顺序错误 → 新增测试；
-- 仍未完成：merge scan 完整成功路径（本地 int8 模型缺失，需 `mergeModelsRoot`），UI 主面板/设置面板截图，真实 desktop v1 host rehearsal。
+- 仍未完成：UI 主面板/设置面板截图；真实 desktop v1 host rehearsal 已完成副本演练。
 
 ## 1.5 vendor 模型与 scan 功能验证（2026-11-30）
 
