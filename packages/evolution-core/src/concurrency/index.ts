@@ -12,6 +12,7 @@
  * @module @deepseek-ai/dsh-evolution-core/concurrency
  */
 import type { MutationLockLease, MutationLockPort } from '../unit-kernel.ts'
+import { withFileLock } from '@deepseek-ai/dsh-evolution-platform/values/fs'
 
 /** Structural fence port: the real HomeFence satisfies it. */
 export interface WriteFencePort {
@@ -50,6 +51,11 @@ export async function withWrite<T>(ports: WritePorts, task: () => Promise<T>): P
   const fileLocked = ports.fileLock === undefined ? underLock : async (): Promise<T> => await ports.fileLock!(underLock)
   const serialized = ports.serial === undefined ? fileLocked : async (): Promise<T> => await ports.serial!(fileLocked)
   return ports.fence === undefined ? await serialized() : await ports.fence.run(serialized)
+}
+
+/** The platform RMW file lock, wrapped so callers do not import the platform seam directly. */
+export async function withPlatformFileLock<T>(path: string, task: () => Promise<T>): Promise<T> {
+  return await withFileLock(path, task)
 }
 
 /** A read is deliberately lock-free; this marker keeps the intent explicit at call sites. */

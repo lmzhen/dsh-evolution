@@ -3,8 +3,9 @@
 // - io-platform owns the default; io-node must not declare one.
 // - io-node is not a published bundle row.
 // - the retired family atomicWriteFiles writer must not come back.
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { stripComments } from './lib-source-text.mjs'
 
 const root = process.argv[2] ?? 'packages'
 const failures = []
@@ -28,6 +29,20 @@ const io = read('evolution-core/src/io.ts')
 if (io !== null && io.includes('atomicWriteFiles')) failures.push('family atomicWriteFiles is back in io.ts')
 const commands = read('evolution-commands/src/index.ts')
 if (commands !== null && commands.includes('atomicWriteFiles')) failures.push('atomicWriteFiles is re-exported by commands')
+
+const coreSrc = join(root, 'evolution-core', 'src')
+const walk = (dir) => {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) { walk(path); continue }
+    if (!entry.name.endsWith('.ts')) continue
+    const rel = path.slice(coreSrc.length + 1).replaceAll('\\', '/')
+    if (rel.startsWith('concurrency/') || rel === 'io-platform.ts' || rel === 'authority.ts') continue
+    const text = stripComments(readFileSync(path, 'utf8'))
+    if (/withFileLock\s*\(/.test(text)) failures.push(rel + ' calls withFileLock outside concurrency/io-platform/authority')
+  }
+}
+try { walk(coreSrc) } catch { failures.push('evolution-core/src is unreadable') }
 
 if (failures.length > 0) {
   console.error('verify-io-single-default: FAIL')

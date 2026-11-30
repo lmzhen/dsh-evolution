@@ -13,7 +13,7 @@ import { mkdir } from 'node:fs/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Domain } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { storageDomainPort } from '@deepseek-ai/dsh-evolution-platform/ports'
-import { withFileLock } from '@deepseek-ai/dsh-evolution-platform/values/fs'
+import { withPlatformFileLock } from '../concurrency/index.ts'
 import { evolutionHome, evolutionRoot } from '../state-store.ts'
 import { memoryRoot } from '../memory-store.ts'
 import { suppressedFile, usageFile } from '../usage.ts'
@@ -183,7 +183,7 @@ export async function migrateDomainToStore(ctx: Context, options: StateMigration
   const home = options.home ?? evolutionHome()
   await mkdir(home, { recursive: true })
   const fence = options.fence ?? liveHomeFence(ctx, home)
-  return await withWrite({ fence, fileLock: async task => await withFileLock(join(home, 'state.lock'), task) }, () => migrateDomainToStoreUnlocked(ctx, { ...options, home, fence }))
+  return await withWrite({ fence, fileLock: async task => await withPlatformFileLock(join(home, 'state.lock'), task) }, () => migrateDomainToStoreUnlocked(ctx, { ...options, home, fence }))
 }
 
 /** Result of the explicit v2 migration; `source` names the authority the document was read from. */
@@ -204,7 +204,7 @@ export async function migrateStateToV2(ctx: Context, options: StateMigrationOpti
   // marker write must sit inside the same lock or a concurrent v1 save can fall
   // into neither medium.
   const fence = options.fence ?? liveHomeFence(ctx, home)
-  return await withWrite({ fence, fileLock: async task => await withFileLock(join(home, 'state.lock'), task) }, () => migrateStateToV2Unlocked(ctx, { ...options, home, fence }))
+  return await withWrite({ fence, fileLock: async task => await withPlatformFileLock(join(home, 'state.lock'), task) }, () => migrateStateToV2Unlocked(ctx, { ...options, home, fence }))
 }
 
 async function migrateStateToV2Unlocked(ctx: Context, options: StateMigrationOptions): Promise<StateV2MigrationResult> {
@@ -374,7 +374,7 @@ export async function activatePendingStateV2(ctx: Context, options: StateMigrati
   const fence = liveHomeFence(ctx, home)
   // Lock order matches the tree write path: HomeFence first, then state.lock.
   // The fence is passed down so promotion does not request a second authority.
-  return await fence.run(async () => withFileLock(join(home, 'state.lock'), async () => {
+  return await fence.run(async () => withPlatformFileLock(join(home, 'state.lock'), async () => {
     const pendingPath = join(home, 'state', STATE_V2_PENDING_MARKER)
     const activation = readStoreActivation(home)
     if (activation?.mode === PROVIDER_STORE_V2) {
@@ -457,7 +457,7 @@ export async function revertStateToLegacy(ctx: Context, options: { readonly io: 
   }
   const generation = current.generation + 1
   const fence = liveHomeFence(ctx, home)
-  await fence.run(async () => withFileLock(join(home, 'state.lock'), async () => {
+  await fence.run(async () => withPlatformFileLock(join(home, 'state.lock'), async () => {
     await options.io.writeText(storeV2ActivationPath(home), JSON.stringify({
       mode: 'legacy',
       generation,
