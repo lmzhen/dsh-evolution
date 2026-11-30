@@ -42,6 +42,7 @@
 |---|---|---|
 | client 插件/UI | 最小实现已验证 | `src/client/index.ts` 注册 settings section；`build-client.mjs` 生成 `lib/client.js`；真实 web shell 出现 `Evolution` 设置页，截图 `evidence/dcr85-evolution-settings.png`；package `build` 已串联 tsc+client；release 流水线尚未调用该脚本 |
 | 模型发起 tool 调用 | 未验证 | 只验证了 tool handler 结构调用 |
+| tool 面收敛 | 部分 | 22→20：activity.append / usage.increment 已退出模型面；待决策 skills.list/get 接官方 provider、discovery 三件暂停、usage 域去留；104/104 测试 |
 | fresh npm registry 安装 | 未验证 | 包仍 private/0.0.0；release 链未注册 |
 | 旧 20 包 cutover | 未做 | 旧 family 仍是 0.61.3 生产路径 |
 | release 链 | 干跑通过 | `build-lib.mjs` 全量成功；`prepare-release --dev-build` 打包 21 包，新包 94 文件；仍需 final version/private=false/正式 release evidence/CI |
