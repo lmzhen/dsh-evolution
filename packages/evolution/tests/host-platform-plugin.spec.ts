@@ -58,7 +58,7 @@ describe('platform host plugin', () => {
   it('filters registered tools by surface mode', async () => {
     const cases = [
       { mode: 'core' as const, expected: 7 },
-      { mode: 'full' as const, expected: 22 },
+      { mode: 'full' as const, expected: 20 },
       { mode: 'read-only' as const, expected: 10 },
       { mode: 'off' as const, expected: 0 },
       { mode: 'custom' as const, groups: { core: true, discovery: true }, expected: 10 },

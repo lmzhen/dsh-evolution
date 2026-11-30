@@ -1,7 +1,7 @@
 # 22 个 tool 的职责/重叠/退出审查
 
 - 日期：2026-11-30
-- 状态：审查结论，未改 tool 注册
+- 状态：审查结论；已执行 activity.append / usage.increment 的模型 tool 退出（2026-11-30）
 - 关联：`18-surface-capability-grouping.md`
 - 判据：
   1. 模型是否真的需要它，还是 command/route/内部服务更合适？
@@ -47,7 +47,7 @@
 ## 3. 汇总
 
 - **保留 15 个**：skills create/update/undo、merge 4、curation 4、memory 2、activity.list、usage.list。
-- **立即退出模型 tool 2 个**：activity.append、usage.increment。
+- **立即退出模型 tool 2 个（已执行）**：activity.append、usage.increment。
 - **结构性替换 2 个**：skills.list、skills.get（接入官方 skill catalog/provider 后退出）。
 - **暂停 3 个**：discovery.list/start/finish（没有真实扫描器，只有状态记录）。
 

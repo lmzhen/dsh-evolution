@@ -35,10 +35,10 @@
 |---|---|---|---:|
 | core | 技能与记忆 | `evolution_skills_*`（5）+ `evolution_memory_*`（2） | 7 |
 | maintenance | 整理与合并 | `evolution_merge_*`（4）+ `evolution_curation_*`（4） | 8 |
-| telemetry | 活动与用量 | `evolution_activity_*`（2）+ `evolution_usage_*`（2） | 4 |
+| telemetry | 活动与用量 | `evolution_activity_list` + `evolution_usage_list` | 2 |
 | discovery | 发现与扫描 | `evolution_discovery_*`（3） | 3 |
 
-合计 22。
+合计 20（`activity.append`、`usage.increment` 的模型 tool 已退出，见 19）。
 
 ### 为什么不是 7 组
 
@@ -61,7 +61,7 @@
 | `off` | 0 | 只想安装但不让模型看到任何 evolution 工具 |
 | `read-only` | 10 个 read tool | 先观察，不让模型写 |
 | `core`（默认） | core 组 7 个 | 装完即用：学技能、记东西 |
-| `full` | 22 个 | 明确要全部能力 |
+| `full` | 20 个 | 明确要全部能力 |
 
 ### 高级（`custom`）
 
@@ -99,7 +99,7 @@
 - 顶部一行状态：`当前能力：技能与记忆`；
 - 三/四个预设的 radio/list，默认 core；
 - 一句说明：`关闭后模型看不到 evolution 工具，但命令和设置页仍可用。`
-- “全部能力”下显示权限并集警告：会注册 22 个工具，包含扫描会话与维护队列；
+- “全部能力”下显示权限并集警告：会注册 20 个工具，包含扫描会话与维护队列；
 - “自定义”折叠区：4 个组开关，每个一行白话说明 + tool 数量。
 
 不在首屏放 7 个 domain 开关，也不放 per-tool 22 个复选框。
@@ -125,7 +125,7 @@
 ## 9. 验收
 
 - 新装默认 `core`，设置页显示“技能与记忆”，模型 tool 列表 7 个；
-- 切 full 后 22 个；read-only 10 个；off 0 个；
+- 切 full 后 20 个；read-only 10 个；off 0 个；
 - command/route/设置页在四种模式下均可工作；
 - 不注册的 tool 不出现在模型上下文，但 operation 仍可由命令/路由调用；
 - 旧 family 不必并行，文档警告保留。

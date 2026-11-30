@@ -19,6 +19,10 @@ describe('host tool adapter', () => {
     expect(tools.definitions.has('evolution_skills_list')).toBe(true)
     expect(tools.definitions.has('evolution_merge_status')).toBe(true)
     expect(tools.definitions.has('evolution_curation_list')).toBe(true)
+    expect(tools.definitions.has('evolution_activity_append')).toBe(false)
+    expect(tools.definitions.has('evolution_usage_increment')).toBe(false)
+    expect(runtime.operations.get('activity.append')).toBeDefined()
+    expect(runtime.operations.get('usage.increment')).toBeDefined()
     expect(tools.definitions.get('evolution_skills_get')?.parameters).toMatchObject({ required: ['name'] })
     expect(tools.definitions.get('evolution_skills_list')?.output.schema).toMatchObject({ required: ['skills'] })
     for (const tool of runtime.operations.project().tools) {
