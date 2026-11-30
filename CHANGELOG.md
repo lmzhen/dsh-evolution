@@ -1,3 +1,15 @@
+## 0.62.0 (2026-11-30) — 增量收敛：单一状态权威、IO 单默认、并发 kit、locale 出口、门禁合并
+
+- 状态：v1 store 启动时自动迁移到 store-v2，迁移后不再注册 v1；domain 在 v2 active 后只读；v1 pin 报 retired；fresh host 启动副本演练通过，v1 字节未改写。
+- 恢复/merge：UnitKernel 收敛到 converge/undo，prepared/committed 硬前置；快照写失败 typed 且不永久冻结会话；merge 单配置事务接线、fresh profile merge state bootstrap 修复。
+- IO/平台：io-node 恢复唯一 default（平台 `ctx.fs` 的 workspace-write sandbox 不能写 family home），io-platform 保留为显式可选；删除家族 `atomicWriteFiles` 与 `.bak` 回滚；connection 直接 register。
+- 发现域：no-mtime journal 不再缓存、journal RMW 在 fence 内、DomainMap `.bak`/`rollback` 删除、reachability 缺输入返回 `unmeasured`。
+- 并发：`withWrite` 固定 `HomeFence → serial → fileLock → lock` 顺序，serial 单实现，`withFileLock` 只许 concurrency/io-platform/authority。
+- core：`layers.json` import 方向门禁、root barrel 只减、YAML 单源、tree manifest 派生诊断 `manifestStatus()`。
+- 命令/UI：命令输出词条 270 key × 8 locale，doctor/facts/params 全走 locale 出口；command fallback 单源；locale 快捷常量删除；插件页与会话 UI 真机截图。
+- 门禁：6 个 single-source 脚本合并为 1 个声明式 scanner，gate 103→97、表行 95→89；fresh profile `/evolution doctor`/`merge scan` 真机通过。
+- 未发布新包；仍是旧 family 20 包。
+
 ## 0.61.3 (2026-11-28) — 恢复两目录模型根与 worker 失败即报
 
 - 移除 0.61.2 引入的 models_dir：它会把 engine 切到 managed 模式并要求完整 f32/f16/proj 集，与 README/doctor 的两目录约定冲突；
