@@ -1,0 +1,556 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-30T01:32:40.589Z",
+  "baseline": {
+    "repositoryVersion": "0.61.3",
+    "platformLine": "0.2.2-rc.5",
+    "packageCount": 20
+  },
+  "packages": [
+    {
+      "dir": "evolution-activity",
+      "name": "@deepseek-ai/dsh-evolution-activity",
+      "version": "0.61.3",
+      "description": "Durable activity store for self-evolution plan outcomes",
+      "installForms": [
+        "all",
+        "host"
+      ],
+      "dsh": [],
+      "exports": [
+        ".",
+        "./feedback",
+        "./feedback/locale/*.json",
+        "./learning-graph",
+        "./learning-graph/locale/*.json",
+        "./locale/*.json",
+        "./package.json",
+        "./replay",
+        "./replay/locale/*.json",
+        "./threat",
+        "./threat/locale/*.json"
+      ],
+      "source": {
+        "files": 5,
+        "lines": 2901
+      },
+      "tests": {
+        "files": 9,
+        "lines": 2942
+      }
+    },
+    {
+      "dir": "evolution-agent",
+      "name": "@deepseek-ai/dsh-evolution-agent-preset",
+      "version": "0.61.3",
+      "description": "Agent preset exposing memory and skill evolution tools to a session",
+      "installForms": [],
+      "dsh": [
+        "resolverDependencies"
+      ],
+      "exports": [
+        ".",
+        "./agent.cordis.yml",
+        "./bases.json",
+        "./locale/*.json",
+        "./package.json"
+      ],
+      "source": {
+        "files": 1,
+        "lines": 8
+      },
+      "tests": {
+        "files": 2,
+        "lines": 156
+      }
+    },
+    {
+      "dir": "evolution-all",
+      "name": "@deepseek-ai/dsh-evolution-all",
+      "version": "0.61.3",
+      "description": "Full-functionality evolution bundle — DEFAULT install: host automation + model tools, all profile-root",
+      "installForms": [],
+      "dsh": [
+        "bundle"
+      ],
+      "exports": [
+        ".",
+        "./cordis.patch.yml",
+        "./locale/*.json",
+        "./package.json"
+      ],
+      "source": {
+        "files": 1,
+        "lines": 30
+      },
+      "tests": {
+        "files": 1,
+        "lines": 73
+      }
+    },
+    {
+      "dir": "evolution-approval",
+      "name": "@deepseek-ai/dsh-evolution-approval",
+      "version": "0.61.3",
+      "description": "Stage/pending approval service for Hermes-style self-evolution writes",
+      "installForms": [
+        "all",
+        "host"
+      ],
+      "dsh": [],
+      "exports": [
+        ".",
+        "./locale/*.json",
+        "./package.json"
+      ],
+      "source": {
+        "files": 2,
+        "lines": 1137
+      },
+      "tests": {
+        "files": 3,
+        "lines": 1074
+      }
+    },
+    {
+      "dir": "evolution-client-kit",
+      "name": "@lmzhen/dsh-evolution-client-kit",
+      "version": "0.61.3",
+      "description": "Shared browser seams and lifecycle for the evolution family sidebar panels",
+      "installForms": [],
+      "dsh": [],
+      "exports": [
+        ".",
+        "./generated/contracts",
+        "./generated/fallbacks",
+        "./generated/i18n",
+        "./generated/i18n/evolution-merge",
+        "./generated/i18n/evolution-settings",
+        "./generated/i18n/evolution-skill-health",
+        "./generated/i18n/evolution-skill-history",
+        "./generated/retrieval",
+        "./generated/route-client",
+        "./generated/routes",
+        "./generated/states",
+        "./locale/*.json",
+        "./package.json",
+        "./tokens"
+      ],
+      "source": {
+        "files": 31,
+        "lines": 6245
+      },
+      "tests": {
+        "files": 5,
+        "lines": 230
+      }
+    },
+    {
+      "dir": "evolution-commands",
+      "name": "@deepseek-ai/dsh-evolution-commands",
+      "version": "0.61.3",
+      "description": "Human commands for the evolution family (/evolution pending|curator|maintain|doctor)",
+      "installForms": [
+        "all",
+        "host"
+      ],
+      "dsh": [],
+      "exports": [
+        ".",
+        "./locale/*.json",
+        "./package.json"
+      ],
+      "source": {
+        "files": 24,
+        "lines": 5734
+      },
+      "tests": {
+        "files": 21,
+        "lines": 4276
+      }
+    },
+    {
+      "dir": "evolution-core",
+      "name": "@deepseek-ai/dsh-evolution-core",
+      "version": "0.61.3",
+      "description": "Shared stores, prompts, signals and lifecycle logic for the dsh-evolution plugin family",
+      "installForms": [
+        "all",
+        "host"
+      ],
+      "dsh": [],
+      "exports": [
+        ".",
+        "./authority-plugin",
+        "./composition",
+        "./contract",
+        "./errors",
+        "./extract",
+        "./http-routes",
+        "./io-node",
+        "./io-platform",
+        "./io-registry",
+        "./locale/*.json",
+        "./package.json",
+        "./persisted-write-inventory.json",
+        "./policy",
+        "./restrictor",
+        "./result",
+        "./row-overrides.json",
+        "./runtime",
+        "./runtime/locale/*.json",
+        "./skills",
+        "./state",
+        "./state/domain",
+        "./state/migrate",
+        "./state/storage",
+        "./state/store",
+        "./state/store-plugin",
+        "./subagent",
+        "./write"
+      ],
+      "source": {
+        "files": 156,
+        "lines": 33385
+      },
+      "tests": {
+        "files": 177,
+        "lines": 22071
+      }
+    },
+    {
+      "dir": "evolution-curator",
+      "name": "@deepseek-ai/dsh-evolution-curator",
+      "version": "0.61.3",
+      "description": "Deterministic skill lifecycle and recovery",
+      "installForms": [
+        "all",
+        "host"
+      ],
+      "dsh": [],
+      "exports": [
+        ".",
+        "./locale/*.json",
+        "./package.json"
+      ],
+      "source": {
+        "files": 2,
+        "lines": 2749
+      },
+      "tests": {
+        "files": 11,
+        "lines": 3405
+      }
+    },
+    {
+      "dir": "evolution-host",
+      "name": "@deepseek-ai/dsh-evolution-host",
+      "version": "0.61.3",
+      "description": "Self-evolution automation bundle — infrastructure only, plus the read-only maintenance_probe diagnostic; the shrink-path install",
+      "installForms": [],
+      "dsh": [
+        "bundle"
+      ],
+      "exports": [
+        ".",
+        "./cordis.patch.yml",
+        "./locale/*.json",
+        "./package.json"
+      ],
+      "source": {
+        "files": 1,
+        "lines": 8
+      },
+      "tests": {
+        "files": 23,
+        "lines": 3564
+      }
+    },
+    {
+      "dir": "evolution-maintenance",
+      "name": "@deepseek-ai/dsh-evolution-maintenance",
+      "version": "0.61.3",
+      "description": "Deterministic maintenance-scan surface: skill-library snapshot assembly, drift signals and mechanical-facts rendering (design 011)",
+      "installForms": [
+        "all",
+        "host"
+      ],
+      "dsh": [],
+      "exports": [
+        ".",
+        "./locale/*.json",
+        "./package.json",
+        "./tools",
+        "./tools/locale/*.json"
+      ],
+      "source": {
+        "files": 9,
+        "lines": 1610
+      },
+      "tests": {
+        "files": 11,
+        "lines": 2015
+      }
+    },
+    {
+      "dir": "evolution-merge",
+      "name": "@deepseek-ai/dsh-evolution-merge",
+      "version": "0.61.3",
+      "description": "Skill auto-merge domain: screening, two-round authoring, queues and commit orchestration",
+      "installForms": [
+        "all",
+        "host"
+      ],
+      "dsh": [],
+      "exports": [
+        ".",
+        "./locale/*.json",
+        "./package.json"
+      ],
+      "source": {
+        "files": 102,
+        "lines": 9954
+      },
+      "tests": {
+        "files": 161,
+        "lines": 8196
+      }
+    },
+    {
+      "dir": "evolution-merge-engine",
+      "name": "@deepseek-ai/dsh-evolution-merge-engine",
+      "version": "0.61.3",
+      "description": "Vendored skill-merge Node pipeline engine (byte-identical upstream) for DSH evolution-merge",
+      "installForms": [],
+      "dsh": [],
+      "exports": [
+        ".",
+        "./locale/*.json",
+        "./package.json"
+      ],
+      "source": {
+        "files": 1,
+        "lines": 53
+      },
+      "tests": {
+        "files": 0,
+        "lines": 0
+      }
+    },
+    {
+      "dir": "evolution-merge-ui",
+      "name": "@deepseek-ai/dsh-evolution-merge-ui",
+      "version": "0.61.3",
+      "description": "Web surface for skill merge: pending, retry and skipped queues",
+      "installForms": [
+        "all"
+      ],
+      "dsh": [
+        "client"
+      ],
+      "exports": [
+        ".",
+        "./client",
+        "./locale/*.json",
+        "./package.json",
+        "./src/*"
+      ],
+      "source": {
+        "files": 18,
+        "lines": 1508
+      },
+      "tests": {
+        "files": 16,
+        "lines": 1110
+      }
+    },
+    {
+      "dir": "evolution-platform",
+      "name": "@deepseek-ai/dsh-evolution-platform",
+      "version": "0.61.3",
+      "description": "The platform adapter and generated-contract surface for the dsh-evolution family",
+      "installForms": [
+        "all",
+        "host"
+      ],
+      "dsh": [],
+      "exports": [
+        ".",
+        "./contract",
+        "./contract/result",
+        "./package.json",
+        "./ports",
+        "./review-child",
+        "./service",
+        "./values",
+        "./values/fs",
+        "./values/scope"
+      ],
+      "source": {
+        "files": 44,
+        "lines": 1416
+      },
+      "tests": {
+        "files": 4,
+        "lines": 146
+      }
+    },
+    {
+      "dir": "evolution-review",
+      "name": "@deepseek-ai/dsh-evolution-review",
+      "version": "0.61.3",
+      "description": "Background review orchestration",
+      "installForms": [
+        "all",
+        "host"
+      ],
+      "dsh": [],
+      "exports": [
+        ".",
+        "./locale/*.json",
+        "./package.json"
+      ],
+      "source": {
+        "files": 8,
+        "lines": 2520
+      },
+      "tests": {
+        "files": 12,
+        "lines": 1012
+      }
+    },
+    {
+      "dir": "evolution-skill-discovery",
+      "name": "@deepseek-ai/dsh-evolution-skill-discovery",
+      "version": "0.61.3",
+      "description": "Read model and view identity for evolution skill discovery",
+      "installForms": [
+        "all",
+        "host"
+      ],
+      "dsh": [],
+      "exports": [
+        ".",
+        "./catalog",
+        "./catalog/locale/*.json",
+        "./locale/*.json",
+        "./package.json",
+        "./usage",
+        "./usage/locale/*.json"
+      ],
+      "source": {
+        "files": 33,
+        "lines": 3770
+      },
+      "tests": {
+        "files": 31,
+        "lines": 2927
+      }
+    },
+    {
+      "dir": "evolution-skill-health",
+      "name": "@deepseek-ai/dsh-evolution-skill-health",
+      "version": "0.61.3",
+      "description": "Web surface for skill health: the sidebar panel that shows what the linter found",
+      "installForms": [
+        "all"
+      ],
+      "dsh": [
+        "client"
+      ],
+      "exports": [
+        ".",
+        "./client",
+        "./locale/*.json",
+        "./package.json",
+        "./src/*"
+      ],
+      "source": {
+        "files": 10,
+        "lines": 742
+      },
+      "tests": {
+        "files": 3,
+        "lines": 165
+      }
+    },
+    {
+      "dir": "evolution-ui",
+      "name": "@deepseek-ai/dsh-evolution-ui",
+      "version": "0.61.3",
+      "description": "Web UI umbrella for the evolution family: settings and skill-history panels",
+      "installForms": [
+        "all"
+      ],
+      "dsh": [
+        "client"
+      ],
+      "exports": [
+        ".",
+        "./client",
+        "./locale/*.json",
+        "./package.json",
+        "./src/*"
+      ],
+      "source": {
+        "files": 49,
+        "lines": 7636
+      },
+      "tests": {
+        "files": 39,
+        "lines": 3836
+      }
+    },
+    {
+      "dir": "memory",
+      "name": "@deepseek-ai/dsh-memory",
+      "version": "0.61.3",
+      "description": "Memory provider registry for self-evolution",
+      "installForms": [
+        "all",
+        "host"
+      ],
+      "dsh": [],
+      "exports": [
+        ".",
+        "./files",
+        "./files/locale/*.json",
+        "./locale/*.json",
+        "./package.json",
+        "./tools",
+        "./tools/locale/*.json"
+      ],
+      "source": {
+        "files": 3,
+        "lines": 1030
+      },
+      "tests": {
+        "files": 8,
+        "lines": 1369
+      }
+    },
+    {
+      "dir": "tool-skill-manage",
+      "name": "@deepseek-ai/dsh-tool-skill-manage",
+      "version": "0.61.3",
+      "description": "Model-facing skill_manage tool",
+      "installForms": [
+        "all"
+      ],
+      "dsh": [],
+      "exports": [
+        ".",
+        "./locale/*.json",
+        "./package.json"
+      ],
+      "source": {
+        "files": 3,
+        "lines": 2071
+      },
+      "tests": {
+        "files": 11,
+        "lines": 3546
+      }
+    }
+  ]
+}

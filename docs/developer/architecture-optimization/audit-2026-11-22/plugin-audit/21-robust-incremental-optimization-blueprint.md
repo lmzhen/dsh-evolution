@@ -185,7 +185,7 @@ HomeFence
 
 - `docs/.../family-capability-matrix.md`（机器可读 JSON + 人读表）；
 - `layers.json` 初版；
-- 基线报告（测试/门禁/真机安装）。
+- 基线报告（测试/门禁/真机安装）：`B0-baseline-report.md`；能力矩阵：`family-capability-matrix.md` / `.json`。
 
 验收：
 
