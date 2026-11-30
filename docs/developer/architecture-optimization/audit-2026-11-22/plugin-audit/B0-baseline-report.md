@@ -39,15 +39,16 @@ FAMILY_TIER=fast node ../../node_modules/vitest/vitest.mjs run -c scripts/vitest
 
 结果：
 
-- 修复 overlay 环境 fixture 前：166 files / 804 tests，802 pass、2 fail；
+- 初始：166 files / 804 tests，802 pass、2 fail；
   - `evolution-core/tests/platform-line.spec.ts`：`gen-platform-line.mjs --check` 需要仓库根 `platform-line.json`，overlay 根没有；
-  - `evolution-merge-ui/tests/settings.client.spec.ts`：测试从 `process.cwd()/packages/evolution/INSTALL.md` 或 `process.cwd()/packages/INSTALL.md` 找文件；B0 命令 `cd packages/evolution` 后自然找不到，是 **CWD/路径契约**，不是 overlay layout。
-- 补上 overlay 临时 fixture（overlay 根 `platform-line.json`、`packages/evolution/packages/INSTALL.md`、`.../packages/evolution/INSTALL.md`）后：**166 files / 804 tests 全通过**。
-- 这些 fixture 是 **repo 外/未跟踪** 的；绿色结果依赖它们，不能写成“repo 原生全绿”。
+  - `evolution-merge-ui/tests/settings.client.spec.ts`：测试从 `process.cwd()` 拼 `INSTALL.md`，B0 命令 `cd packages/evolution` 后找不到。
+- B0 已修测试路径契约：
+  - `unit-members.spec.ts` 改用 `new URL('../src/unit-members.ts', import.meta.url)`；
+  - `settings.client.spec.ts` 改为 CWD 候选列表（`INSTALL.md` / `packages/INSTALL.md` / `packages/evolution/INSTALL.md`）。
+- 修后：一次 803/804（1 个非路径 flake），重跑 **166 files / 804 tests 全通过**。
+- `platform-line.json` 仍是 overlay 根 fixture（repo 外）；这是 overlay 环境缺口，不是产品逻辑。
 
-结论：fast 失败里 platform-line 是 overlay 根缺文件，INSTALL 是 CWD 契约；两者都不是产品逻辑失败，但测试路径契约本身是缺陷，应进 B0/B9 修复清单。
-
-原生 mirror 布局尝试：用 overlay vitest 指向 mirror 的 `packages/scripts/vitest.family.config.mjs` 失败于 `ERR_MODULE_NOT_FOUND`（mirror `node_modules` 不完整），因此 mirror 原生 lane 仍未取得基线；必须在 CI 或完整 pnpm install 环境重跑。
+结论：fast lane 可作冒烟基线，但存在一次未定位的 flake；不能写成“稳定全绿”。
 
 ### full lane
 
@@ -59,15 +60,18 @@ FAMILY_TIER=full node ../../node_modules/vitest/vitest.mjs run -c scripts/vitest
 
 结果：
 
-- 477 files / 2,575 tests：2,574 pass、1 fail；
-- 失败：`evolution-core/tests/unit-members.spec.ts` 源码级判据硬编码 `packages/evolution/evolution-core/src/unit-members.ts`。overlay 的 CWD 是 `packages/evolution`，拼成嵌套路径；mirror 原生路径是 `packages/evolution-core/...`，所以该测试在两种布局下都无法同时正确——这是 **test path-contract 缺陷**，不是产品逻辑失败，也不是单纯环境。
-- 结论：未取得 full lane 全绿基线；B0/B9 必须修测试路径契约，再在 CI 原生布局重跑。
+- 第一次：477 files / 2,575 tests，2,574 pass、1 fail（`unit-members.spec.ts` 路径契约，已修）；
+- 第二次：2 个 `evolution-merge/tests/target-claim.spec.ts` 失败；单独跑该文件 2/2 通过，说明是并发/时序 flake；
+- 第三次（JSON reporter）：**477 files / 2,575 tests 全部通过**。
+- 结论：full lane 有并行 flake，不能把单次绿色当作稳定基线；B0/B9 需记录/复现 flake，并在 serial lane 或 CI 上取稳定基线。
+
+原生 mirror 布局仍未能本地运行：用 overlay vitest 指向 mirror 的 `packages/scripts/vitest.family.config.mjs` 失败于 `ERR_MODULE_NOT_FOUND`（mirror `node_modules` 不完整）；必须在 CI 或完整 pnpm install 环境重跑。
 
 ### 当前基线结论
 
-- fast lane 804/804（带 overlay fixture）可作为**冒烟/回归基线**；
-- full lane 2575 中 2574 通过，唯一失败是路径契约；
-- 不能把当前结果称为“全量测试全绿”。
+- fast lane 修路径后 804/804，但有一次未定位 flake；可作冒烟基线，不是稳定全绿；
+- full lane JSON 跑出 2575/2575，但先前有 target-claim 并发 flake；不能把单次绿色称为稳定全量基线；
+- 原生 mirror lane 未取得本地基线；CI/完整 pnpm 环境必须重跑。
 
 ## 3. 安装 profile 审计
 
@@ -123,8 +127,8 @@ B9 将给 `bundle-rows.json` 加 schema 与闭包/互斥校验；B0 只记录，
 1. **基线版本不一致**：生产 desktop 0.61.0 vs mirror 0.61.3；B1 前需确定 canary profile，不能默默用旧版。
 2. **web profile 陈旧且引用已不存在包**：升级路径必须覆盖 `@lmzhen/dsh-evolution-state` 0.50.0 → core 内的迁移。
 3. **生产 state 仍 v1 store**：B6 的 3→2 必须从真实 desktop marker 出发，先迁移再退休。
-4. **测试路径契约缺陷**：2 个 fast/1 个 full 失败中，`INSTALL.md` 是 CWD 契约，`unit-members.spec.ts` 硬编码 overlay 路径且无法在 mirror 原生布局通过；绿色 fast lane 依赖未跟踪 overlay fixture。必须修测试路径契约并在 CI 原生布局重跑。
-5. **能力矩阵未达 21 §B0 的 parity gate**：当前只有 package/name/forms/source/tests，缺 entry/command/tool/route/UI、数据/介质、迁移列；B0 退出不能勾“自动矩阵”当作完成。
+4. **测试基线仍有 flake/环境缺口**：`unit-members`/`settings` 路径已修；fast 修后仍有一次未定位 flake，full 有 target-claim 并发 flake；`platform-line.json` 仍是 overlay fixture；原生 mirror lane 未跑通。
+5. **能力矩阵已有 entry/medium/migration 列，但仍需逐行评审/冻结**；`bundleRows` 已进 JSON（32 all / 25 host）。
 6. **B0 交付物仍缺**：全量 gate 基线未跑；`layers.json` 已建初稿但 gate 未加。
 
 ## 7. B0 退出条件
@@ -135,9 +139,9 @@ B9 将给 `bundle-rows.json` 加 schema 与闭包/互斥校验；B0 只记录，
 - [x] 模型工具/命令/路由/UI 入口初稿：`B0-entrypoints.md`（已按复核修正为 7 个模型工具/4 panel）；
 - [ ] 入口清单评审（skill_manage actions / maintenance_probe 暴露面 / conditional review tools）；
 - [ ] 原生布局/CI 的 fast lane 全绿确认；
-- [ ] full lane 测试路径契约修复；
+- [x] full lane 测试路径契约修复（unit-members/settings）；仍待稳定 flake 基线；
 - [ ] 生产 canary profile 选择（desktop 升级到 0.61.3 或新建）；
-- [ ] 能力矩阵补齐 entry/medium/migration，覆盖 bundle-rows 全部 row（32 all / 25 host）；
+- [x] 能力矩阵补齐 entry/medium/migration + bundleRows（32 all / 25 host）；待逐行评审冻结；
 - [ ] 全量 gate 基线；
 - [x] `layers.json` 初版：`packages/scripts/family-layers.json`（仅数据，B7 加 gate）；
 - [ ] 矩阵冻结并由独立复核确认。

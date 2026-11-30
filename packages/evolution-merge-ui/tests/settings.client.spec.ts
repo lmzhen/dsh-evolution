@@ -54,7 +54,7 @@ it('copies a confirm action immediately without native confirm', async () => {
 })
 
 it('INSTALL states the three product axes and does not collapse them into one switch', () => {
-  const candidates = [join(process.cwd(), 'packages/evolution/INSTALL.md'), join(process.cwd(), 'packages/INSTALL.md')]
+  const candidates = [join(process.cwd(), 'INSTALL.md'), join(process.cwd(), 'packages/INSTALL.md'), join(process.cwd(), 'packages/evolution/INSTALL.md')]
   const file = candidates.find(path => existsSync(path))
   if (file === undefined) throw new Error('INSTALL.md not found in ' + candidates.join(' / '))
   const install = readFileSync(file, 'utf8')

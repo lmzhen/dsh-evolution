@@ -3,6 +3,7 @@
  * G3b / A19：单元成员解析的判据 M1-M5。纯函数 + 合成索引，不依赖真实 home。
  */
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import type { SkillVersion } from '../src/skill-history.ts'
 import { candidateSkills, resolveUnitMembersFromIndexes, unitMembersAreComplete } from '../src/unit-members.ts'
@@ -15,7 +16,7 @@ const head = { skill: 'head-skill', unitId: 'u1', sources: [{ skill: 'head-skill
 
 describe('resolveUnitMembers', () => {
   it('M1：解析器不含目录枚举调用（源码级判据）', () => {
-    const source = readFileSync('packages/evolution/evolution-core/src/unit-members.ts', 'utf8')
+    const source = readFileSync(fileURLToPath(new URL('../src/unit-members.ts', import.meta.url)), 'utf8')
     for (const forbidden of ['readdir', 'discoverSkillFiles', 'treeNames']) expect(source.includes(forbidden)).toBe(false)
   })
 
