@@ -1,7 +1,7 @@
 # B4 设计：发现域快照与投影
 
 - 日期：2026-11-30
-- 状态：设计，待实施
+- 状态：P1/P2-1/P2-2 部分已实施；单 store command/reachability 待续
 - 范围：21 的 B4（P1-12）；审计 05 P1-1/P2-1/P2-2/P2-6
 - 不变量：快照写失败必须有 typed 状态，不得伪装成 legacy 冻结；view snapshot 与 projection journal 对同一 view identity 只留一个事实；读按 absent/ready/stale/failed 降级；诊断可见。
 
@@ -82,7 +82,30 @@ ready(snapshot) | absent | stale(epoch) | failed(reason)
 - 删除 `.bak` 前确认无生产调用方（当前只有测试 rollback）。
 - 快照状态是进程内/可重建派生，不引入新的持久权威。
 
-## 6. 验收
+## 6. 实施状态（2026-11-30）
+
+已实施：
+
+- `ViewSnapshotStore.put` 失败记录本进程 `failed` 并抛 typed `snapshot-unavailable`；
+- `isFrozen` 对 failed 返回 false（不冻结整个会话），成功后清除 failed；
+- `snapshotFailure()` 诊断入口；
+- `ProjectionJournal` 无 mtime backend 不再使用读缓存，避免两宿主互相覆盖；
+- 删除 `DomainMapStore.rollback()` 与 transact 内 `.bak` 写；
+- 测试：failed put 不冻结/可重试、no-mtime journal 双实例、domain-map 不再 rollback。
+
+结果：
+
+- 定向 ci-only：view-snapshot 3/3、domain-map 2/2；
+- journal 6/6；
+- fast/full lane 待最终重跑。
+
+待续：
+
+- view snapshot + projection journal 合并为一次 store command；
+- reachability `unmeasured`；
+- 删除 ViewSnapshotStore 私有 serial（B5 concurrency kit）。
+
+## 7. 验收
 
 - put throw → 同会话仍投影/下一轮重试；
 - absent vs failed 可区分；

@@ -52,11 +52,10 @@ export class ProjectionJournal {
   }
 
   private async read(): Promise<JournalFile> {
-    if (this.cache !== undefined) {
-      // Optional invalidation: a backend with mtime lets an external writer's
-      // change beat the cache. Backends without mtime keep the one-read cache
-      // (the projection-journal spec's contract).
-      if (this.io.mtime !== undefined && this.cacheMtime !== undefined) {
+    // A cache without an invalidation channel is a lost-write trap when two
+    // hosts share the home: only a backend with mtime may serve the cache.
+    if (this.cache !== undefined && this.io.mtime !== undefined) {
+      if (this.cacheMtime !== undefined) {
         const stamp = await this.io.mtime(this.path)
         if (stamp !== null && this.cacheMtime !== null && stamp !== this.cacheMtime) this.cache = undefined
       }

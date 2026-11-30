@@ -40,3 +40,24 @@ it('P2-8: concurrent puts for different sessions both survive', async () => {
   expect(await store.get('a')).toBeDefined()
   expect(await store.get('b')).toBeDefined()
 })
+
+it('B4: a failed put is not a frozen legacy session and can be retried', async () => {
+  const base = io()
+  let fail = true
+  const flaky: EvolutionIoLike = {
+    ...base,
+    writeText: async (path, content) => {
+      if (fail) throw new Error('disk full')
+      await base.writeText(path, content)
+    },
+  }
+  const store = new ViewSnapshotStore(flaky, 'snapshots.json')
+  const snapshot = { sessionId: 's1', viewKey: 'v1', cwd: '/w', viewCatalogDigest: 'c', mapVersion: 'm', configDigest: 'cfg', featureEpoch: 'e', createdAt: 1 }
+  await expect(store.put(snapshot)).rejects.toMatchObject({ code: 'snapshot-unavailable' })
+  expect(await store.isFrozen('s1', 'e')).toBe(false)
+  expect(store.snapshotFailure('s1')).toContain('disk full')
+  fail = false
+  await store.put(snapshot)
+  expect(store.snapshotFailure('s1')).toBeUndefined()
+  expect(await store.isFrozen('s1', 'e')).toBe(false)
+})

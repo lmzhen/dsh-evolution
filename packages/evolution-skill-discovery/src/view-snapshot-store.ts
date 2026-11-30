@@ -20,6 +20,8 @@ export class ViewSnapshotStore {
   private readonly io: EvolutionIoLike
   private readonly path: string
   private serial: Promise<void> = Promise.resolve()
+  /** Sessions whose snapshot write failed in THIS process: not legacy, not frozen. */
+  private readonly failed = new Map<string, string>()
   private readonly fence: DiscoveryFence | undefined
 
   constructor(io: EvolutionIoLike, path: string, fence?: DiscoveryFence) { this.io = io; this.path = path; this.fence = fence }
@@ -33,8 +35,18 @@ export class ViewSnapshotStore {
     return this.decode(await this.io.readText(this.path))
   }
 
-  /** Persist one session snapshot; first writer wins unless overwrite is explicit. */
+  /** Persist one session snapshot; a failed write is typed and remembered, never silent. */
   async put(snapshot: ViewSnapshot, options: { readonly overwrite?: boolean | undefined } = {}): Promise<void> {
+    try {
+      await this.putOnce(snapshot, options)
+      this.failed.delete(snapshot.sessionId)
+    } catch (error) {
+      this.failed.set(snapshot.sessionId, error instanceof Error ? error.message : String(error))
+      throw Object.assign(error instanceof Error ? error : new Error(String(error)), { code: 'snapshot-unavailable' })
+    }
+  }
+
+  private async putOnce(snapshot: ViewSnapshot, options: { readonly overwrite?: boolean | undefined } = {}): Promise<void> {
     const apply = (raw: string | null): string | null => {
       const current = this.decode(raw)
       if (current.sessions[snapshot.sessionId] !== undefined && options.overwrite !== true) return raw
@@ -75,6 +87,14 @@ export class ViewSnapshotStore {
    */
   async isFrozen(sessionId: string, currentFeatureEpoch: string): Promise<boolean> {
     const snapshot = await this.get(sessionId)
+    // A failed write is not a legacy session: freezing it would silently disable
+    // projection for the whole session. Let projection run; a later put retries.
+    if (snapshot === undefined && this.failed.has(sessionId)) return false
     return snapshot === undefined || snapshot.featureEpoch !== currentFeatureEpoch
+  }
+
+  /** Diagnostic: why this process considers a session's snapshot failed. */
+  snapshotFailure(sessionId: string): string | undefined {
+    return this.failed.get(sessionId)
   }
 }

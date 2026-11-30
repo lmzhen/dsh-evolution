@@ -107,8 +107,6 @@ export class DomainMapFileStore implements DomainMapStore {
     this.fence = fence
   }
 
-  private get backupPath(): string { return this.path + '.bak' }
-
   private parse(content: string | null): DomainMapSnapshot {
     if (content === null) return emptySnapshot()
     let value: unknown
@@ -130,7 +128,6 @@ export class DomainMapFileStore implements DomainMapStore {
     if (snapshot.mapVersion !== expected) throw new DomainMapVersionConflict(expected, snapshot.mapVersion)
     if (next.mapVersion === expected) throw new DomainMapValidationError('mapVersion must change on commit')
     validateWrite(next)
-    if (current !== null) await this.io.writeText(this.backupPath, current)
     const file: DomainMapFile = { schemaVersion: DOMAIN_MAP_SCHEMA_VERSION, mapVersion: next.mapVersion, updatedAt: this.now(), domains: next.domains, edges: next.edges }
     return JSON.stringify(file)
   }
@@ -157,13 +154,5 @@ export class DomainMapFileStore implements DomainMapStore {
     return this.read()
   }
 
-  async rollback(): Promise<DomainMapSnapshot> {
-    const backup = await this.io.readText(this.backupPath)
-    if (backup === null) throw new DomainMapCorruptError('domain map backup is missing')
-    const snapshot = this.parse(backup)
-    const write = async (): Promise<void> => { await this.io.writeText(this.path, backup) }
-    if (this.fence !== undefined) await this.fence.run(write)
-    else await write()
-    return snapshot
-  }
+
 }

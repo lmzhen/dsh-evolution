@@ -35,6 +35,24 @@ it('reads the journal file once and keeps concurrent writes', async () => {
   expect(io.reads).toBe(1)
 })
 
+it('B4: no-mtime backend re-reads the journal instead of losing another host write', async () => {
+  const io = new Io()
+  const withoutMtime = (): EvolutionIoLike => ({
+    readText: async path => await io.readText(path),
+    writeText: async (path, content) => await io.writeText(path, content),
+    remove: async path => await io.remove(path),
+    list: async path => await io.list(path),
+    exists: async path => await io.exists(path),
+    rename: async (from, to) => await io.rename(from, to),
+    copy: async (from, to) => await io.copy(from, to),
+  })
+  const first = new ProjectionJournal(withoutMtime(), 'journal.json')
+  await first.put(record('s', 'v1', 1))
+  const second = new ProjectionJournal(withoutMtime(), 'journal.json')
+  await second.put(record('s', 'v2', 2))
+  expect(await first.latest('s', 'v2', '1')).toMatchObject({ viewKey: 'v2' })
+})
+
 it('does not publish a cache entry when the write fails', async () => {
   const io = new Io()
   const journal = new ProjectionJournal(io, 'journal.json')

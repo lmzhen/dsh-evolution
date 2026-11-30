@@ -22,7 +22,7 @@ function edge(skillKey: string, domainId: string, role: 'primary' | 'secondary' 
 }
 
 describe('DomainMapFileStore', () => {
-  it('reads empty, commits with CAS, and rolls back to the previous bytes', async () => {
+  it('reads empty and commits with CAS', async () => {
     const io = new MemoryIo(); const path = 'map.json'; const store = new DomainMapFileStore(io, path, () => 1)
     expect(await store.read()).toMatchObject({ mapVersion: '0', domains: [], edges: [] })
     const one = await store.commit('0', { mapVersion: '1', domains: [node('a')], edges: [edge('["dsh-evolution","user-dsh","alpha"]', 'a')] })
@@ -30,9 +30,7 @@ describe('DomainMapFileStore', () => {
     const two = await store.commit('1', { mapVersion: '2', domains: [node('a')], edges: [edge('["dsh-evolution","user-dsh","alpha"]', 'a', 'secondary')] })
     expect(two.mapVersion).toBe('2')
     await expect(store.commit('0', { mapVersion: '3', domains: [], edges: [] })).rejects.toBeInstanceOf(DomainMapVersionConflict)
-    const rolled = await store.rollback()
-    expect(rolled.mapVersion).toBe('1')
-    expect((await store.read()).mapVersion).toBe('1')
+    expect((await store.read()).mapVersion).toBe('2')
   })
 
   it('rejects corrupt files and invalid writes', async () => {
