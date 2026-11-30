@@ -1,7 +1,7 @@
 # B6 设计：state provider 3→2 与 v1 退休
 
 - 日期：2026-11-30
-- 状态：v1 退休 guard 已实施；3→2 迁移/单次 staged 待续
+- 状态：v1 退休 guard + 启动时自动 v1→v2 迁移 + 迁移后不注册 v1 已实施；剩余收尾待续
 - 范围：21 的 B6（P1-14）；85 的“一个 store provider、legacy 一次性导入”
 - 不变量：一个可写 state 权威（store-v2）；domain 只作迁移源；v1 `store` 不再可写；迁移失败 load 失败；不双写、不双跳。
 
@@ -100,14 +100,21 @@ host start
 已实施：
 
 - pin `store` 且 v2 marker 存在时，启动直接报 `retired`，不再允许 v1 继续可写；
-- 测试：`state.spec.ts` 新增退休 guard 用例（pre-tag 7/7）。
+- `store-plugin` 启动时，若存在 v1 `.migrated-from-domain.json` + `state/store.json` 且无 activation，自动执行一次 `migrateStateToV2`；
+- 迁移成功后不注册 v1 provider（2 providers：domain + store-v2）；
+- 迁移失败 load fail，不留下半激活 head；
+- 测试：
+  - `state.spec.ts` 退休 guard（pre-tag 7/7）；
+  - `store-migration.spec.ts` v1 自动迁移 + v1 不注册（10/10）；
+  - `state-auto.spec.ts` 坏 v1 在 StorePlugin apply 时 fail（6/6）；
+  - `staged-promotion-first-start` 3/3。
 
 待续：
 
-- v1→v2 一次性迁移与 marker；
-- 单次 staged migration，删除 double-hop；
-- domain 只读写拒绝；
-- 并发启动/中断恢复/回退测试。
+- domain 写拒绝；
+- 真实 desktop/lab home 迁移演练与回退证据；
+- 并发启动/中断恢复测试；
+- 删除 v1 注册/代码的 removal 版本。
 
 ## 7. 验收
 

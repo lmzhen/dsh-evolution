@@ -72,9 +72,7 @@ describe('state provider auto', () => {
     const ctx = await mountStateStack(evolution, { activationReady: false })
     await ctx.evolutionIo.provider().writeText(join(evolution, 'state', 'store.json'), JSON.stringify({ version: 1, review: { s1: {} }, pending: {}, curator: null }))
     await ctx.evolutionIo.provider().writeText(join(evolution, 'state', STATE_MIGRATION_MARKER), JSON.stringify({ target: 'store' }))
-    await ctx.plugin(StorePlugin)
-    await ctx.plugin(EvolutionState, { provider: 'auto' })
-    expect(() => ctx.evolutionState.loadCuratorState()).toThrow(/marker\/store is missing or unreadable/)
+    await expect(ctx.plugin(StorePlugin)).rejects.toThrow(/turnsSinceMemory must be a non-negative integer/)
   })
 
   it('fails loud when the marker exists but the store is missing', async () => {

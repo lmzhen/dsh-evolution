@@ -51,7 +51,29 @@ describe('domain → StateStore migration', () => {
     expect(JSON.parse(await readFile(join(home, 'state', STATE_MIGRATION_MARKER), 'utf8'))).toMatchObject({ source: 'domain-store-recovered', pending: 1 })
   })
 
-  it('after migration, auto reads store; deleting the marker rolls back to domain', async () => {
+  it('B6: a v1 store migrates in place on the next start and v1 is not registered', async () => {
+    const previous = process.env.DSH_HOME
+    const root = await tempRoot('dsh-state-b6-auto-')
+    const evolution = join(root, 'evolution')
+    process.env.DSH_HOME = root
+    try {
+      const ctx = await mountStateStack(evolution, { evolution: true })
+      const domain = ctx.evolutionStateStorage.provider('domain')
+      await domain.saveReviewState('s1', { turnsSinceMemory: 1, turnsSinceSkill: 2, lastTurn: 3 })
+      const io = ctx.evolutionIo.provider()
+      await migrateDomainToStore(ctx, { io })
+      const restarted = await mountStateStack(evolution, { activationReady: false })
+      await restarted.plugin(StorePlugin)
+      expect(restarted.evolutionStateStorage.providerNames()).not.toContain('store')
+      await restarted.plugin(EvolutionState, { provider: 'auto' })
+      expect(await restarted.evolutionState.loadReviewState('s1')).toEqual({ turnsSinceMemory: 1, turnsSinceSkill: 2, lastTurn: 3 })
+    } finally {
+      if (previous === undefined) delete process.env.DSH_HOME
+      else process.env.DSH_HOME = previous
+    }
+  })
+
+  it('after migration, auto reads store; B6 auto-migrates to v2', async () => {
     const previous = process.env.DSH_HOME
     const root = await tempRoot('dsh-state-auto-migration-')
     const evolution = join(root, 'evolution')
@@ -70,11 +92,10 @@ describe('domain → StateStore migration', () => {
       await restarted.plugin(EvolutionState, { provider: 'auto' })
       expect(await restarted.evolutionState.loadReviewState('s1')).toEqual({ turnsSinceMemory: 1, turnsSinceSkill: 2, lastTurn: 3 })
       expect((await restarted.evolutionState.listPending('pending')).map(row => row.id)).toEqual(['p1'])
-      // Deleting the marker while a store exists is refused: store-era writes
-      // may be newer than the domain, so rollback must be an explicit pin.
+      // B6: the first restart already migrated v1 to store-v2; deleting the v1
+      // marker no longer rolls back, because v2 is the active authority now.
       await io.remove(join(evolution, 'state', STATE_MIGRATION_MARKER))
-      await expect(restarted.evolutionState.loadReviewState('s1')).rejects.toThrow(/refusing to silently fall back/)
-      expect(await createStateStoreProvider({ io }).loadReviewState('s1')).toMatchObject({ turnsSinceMemory: 1 })
+      expect(await restarted.evolutionState.loadReviewState('s1')).toEqual({ turnsSinceMemory: 1, turnsSinceSkill: 2, lastTurn: 3 })
     } finally {
       if (previous === undefined) delete process.env.DSH_HOME
       else process.env.DSH_HOME = previous

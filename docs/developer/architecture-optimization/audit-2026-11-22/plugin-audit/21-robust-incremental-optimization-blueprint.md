@@ -308,6 +308,8 @@ HomeFence
 
 设计：`B6-state-provider-retirement-design.md`。
 
+状态：v1 退休 guard + 自动 v1→v2 迁移 + 迁移后不注册 v1 已实施；剩 domain 写拒绝/真实 home 演练。
+
 前置：B0 marker 覆盖率证据。
 
 改动：
