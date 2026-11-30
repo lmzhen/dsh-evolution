@@ -4,7 +4,7 @@
 // - io-node is not a published bundle row.
 // - the retired family atomicWriteFiles writer must not come back.
 import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, normalize } from 'node:path'
 import { stripComments } from './lib-source-text.mjs'
 
 const root = process.argv[2] ?? 'packages'
@@ -30,6 +30,8 @@ if (io !== null && io.includes('atomicWriteFiles')) failures.push('family atomic
 const commands = read('evolution-commands/src/index.ts')
 if (commands !== null && commands.includes('atomicWriteFiles')) failures.push('atomicWriteFiles is re-exported by commands')
 
+const layers = JSON.parse(readFileSync(join(root, 'evolution-core', 'layers.json'), 'utf8')).layers
+const layerOf = (rel) => layers.find(layer => layer.match.some(pattern => new RegExp(pattern).test(rel)))
 const coreSrc = join(root, 'evolution-core', 'src')
 const walk = (dir) => {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -37,8 +39,17 @@ const walk = (dir) => {
     if (entry.isDirectory()) { walk(path); continue }
     if (!entry.name.endsWith('.ts')) continue
     const rel = path.slice(coreSrc.length + 1).replaceAll('\\', '/')
-    if (rel.startsWith('concurrency/') || rel === 'io-platform.ts' || rel === 'authority.ts') continue
     const text = stripComments(readFileSync(path, 'utf8'))
+    const sourceLayer = layerOf(rel)
+    if (sourceLayer !== undefined) {
+      for (const match of text.matchAll(/import\s+(type\s+)?[^;\n]*?from\s+'(\.[^']+)'/g)) {
+        if (match[1] !== undefined) continue
+        const target = normalize(join(dirname(rel), match[2])).replaceAll('\\', '/')
+        const targetLayer = layerOf(target)
+        if (targetLayer !== undefined && sourceLayer.rank < targetLayer.rank) failures.push(rel + ' imports higher layer ' + targetLayer.name + ' (' + target + ')')
+      }
+    }
+    if (rel.startsWith('concurrency/') || rel === 'io-platform.ts' || rel === 'authority.ts') continue
     if (/withFileLock\s*\(/.test(text)) failures.push(rel + ' calls withFileLock outside concurrency/io-platform/authority')
   }
 }

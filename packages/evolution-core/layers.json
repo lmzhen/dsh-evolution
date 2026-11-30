@@ -1,0 +1,52 @@
+{
+  "layers": [
+    {
+      "name": "primitives",
+      "rank": 0,
+      "match": [
+        "^errors\\.ts$",
+        "^numeric\\.ts$",
+        "^result\\.ts$",
+        "^limits\\.ts$",
+        "^serial\\.ts$"
+      ]
+    },
+    {
+      "name": "io",
+      "rank": 1,
+      "match": [
+        "^io\\.ts$",
+        "^io-node\\.ts$",
+        "^io-platform\\.ts$",
+        "^io-registry\\.ts$",
+        "^state-store\\.ts$",
+        "^authority\\.ts$",
+        "^home-fence\\.ts$",
+        "^lease-store\\.ts$",
+        "^mutation-authority\\.ts$",
+        "^concurrency/"
+      ]
+    },
+    {
+      "name": "state",
+      "rank": 2,
+      "match": [
+        "^state/",
+        "^store/"
+      ]
+    },
+    {
+      "name": "skill",
+      "rank": 3,
+      "match": [
+        "^skill-",
+        "^unit-",
+        "^mutation-",
+        "^target-writer\\.ts$",
+        "^target-claim",
+        "^evolution-events\\.ts$",
+        "^session-projection\\.ts$"
+      ]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 # B7 设计：core 层边界、manifest 派生、skill 真源
 
 - 日期：2026-11-30
-- 状态：YAML 依赖已单源；layers/manifest/服务定义待实施
+- 状态：YAML 单源 + layers gate 已实施；manifest/服务定义待续
 - 范围：21 的 B7（P1-13/P1-19 + P2）
 - 不变量：core 分层方向单一；根 barrel 只减不增；tree manifest 只做派生诊断；skill 读决策只信 snapshot/tree；服务定义有类型，不靠 `as unknown as`。
 
@@ -26,6 +26,13 @@ platform:   evolution-platform imports only at adapter edges
 - 目录/文件到层的映射写在 `layers.json`，gate 读取它，不把规则写死在脚本里。
 
 新增 gate：`verify-core-layers.mjs`（或并入现有 gate），扫描 core 内相对 import，违反方向即红；allowlist 只减。
+
+## 1.1 已实施（2026-11-30）
+
+- `packages/evolution-core/layers.json` 定义 primitives/io/state/skill 规则；
+- `verify-io-single-default.mjs` 读取该文件，扫描 core 内相对 import；
+- type-only import 不参与方向判定；
+- 当前 core 无反向 import，gate 通过。
 
 ## 2. 根 barrel
 
