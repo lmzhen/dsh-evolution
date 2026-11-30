@@ -1132,12 +1132,12 @@
             {
               "mutate": {
                 "file": "CONTRIBUTING.md",
-                "find": "## The gate: all 84 steps",
-                "replace": "## The gate: all 83 steps"
+                "find": "## The gate: 89 numbered steps",
+                "replace": "## The gate: 88 numbered steps"
               },
               "expect": "red",
-              "note": "a stale step count in a doc the table feeds: the meta-gate names the file and the number (its count-word check)",
-              "provenAt": "2026-11-14T06:13:07.141Z",
+              "note": "a stale step count in the doc the table feeds",
+              "provenAt": "2026-11-30T13:35:45.678Z",
               "provenSha": "f26b9229888db43fdd346bfad1e2b29521286a4912a69a799453ec5164bee576"
             }
           ],
@@ -1431,12 +1431,12 @@
             {
               "mutate": {
                 "file": "packages/scripts/line-policy.json",
-                "find": "    \"@deepseek-ai/schemastery\": { \"status\": \"declared\", \"reason\": \"closure pins 3.18.2 whose .volatile() is types-only; the profile hoist (3.18.4) is what the family’s volatile tests exercise\" }",
-                "replace": "    \"@deepseek-ai/schemastery\": { \"status\": \"declared\", \"reason\": 0 }"
+                "find": "\"reason\": \"closure pins 3.18.2",
+                "replace": "\"reason\": 0, \"x\": \"closure pins 3.18.2"
               },
               "expect": "red",
-              "note": "the CI row runs the same script in the same policy-only form, so the same non-string-reason mutation is its red too; two rows sharing one script still carry their own proof",
-              "provenAt": "2026-11-19T06:34:27.435Z",
+              "note": "a non-string reason in the line policy must be rejected",
+              "provenAt": "2026-11-30T13:35:45.680Z",
               "provenSha": "49e40f96b4d38720021040e1208c187d862ae7167c2b4022a718f4c7ea82c74f"
             }
           ],
@@ -1587,12 +1587,12 @@
             {
               "mutate": {
                 "file": "packages/scripts/verify-host-routes.mjs",
-                "find": "if (published.length !== 20)",
-                "replace": "if (published.length !== 21)"
+                "find": "if (published.length !== 21)",
+                "replace": "if (published.length !== 22)"
               },
               "expect": "red",
-              "note": "the host route table publishes a frozen 20 paths; changing the expected count makes the verifier red on the real tree",
-              "provenAt": "2026-11-18T04:17:30.920Z",
+              "note": "the host route table publishes a frozen endpoint count; changing the expected count makes the verifier red on the real tree",
+              "provenAt": "2026-11-30T13:35:57.761Z",
               "provenSha": "4a524fc47c8c838e73b68180a1b49a9d678d160507b350e2f45404191c91454b"
             }
           ],
@@ -1990,6 +1990,126 @@
             "plan": "move the marker region to a file present in both trees or make verify-mutations run mirror-tree gates from the mirror root",
             "condition": "gate-32 remains a mirror-only local row",
             "renewal": "Renewed at 0.62.0 (expiry 0.63.0): the mutation fixture lives in the mirror README while verify-mutations runs the gate from the overlay tree, where that README does not exist; the local lane still executes gate-32 normally"
+          },
+          "gate-13": {
+            "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
+            "owner": "scripts/verify-mutations",
+            "expiry": "0.63.0",
+            "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
+            "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
+            "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline"
+          },
+          "gate-14": {
+            "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
+            "owner": "scripts/verify-mutations",
+            "expiry": "0.63.0",
+            "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
+            "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
+            "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline"
+          },
+          "gate-15": {
+            "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
+            "owner": "scripts/verify-mutations",
+            "expiry": "0.63.0",
+            "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
+            "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
+            "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline"
+          },
+          "gate-36": {
+            "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
+            "owner": "scripts/verify-mutations",
+            "expiry": "0.63.0",
+            "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
+            "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
+            "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline"
+          },
+          "gate-71": {
+            "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
+            "owner": "scripts/verify-mutations",
+            "expiry": "0.63.0",
+            "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
+            "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
+            "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline"
+          },
+          "gate-80": {
+            "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
+            "owner": "scripts/verify-mutations",
+            "expiry": "0.63.0",
+            "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
+            "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
+            "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline"
+          },
+          "gate-81": {
+            "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
+            "owner": "scripts/verify-mutations",
+            "expiry": "0.63.0",
+            "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
+            "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
+            "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline"
+          },
+          "gate-82": {
+            "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
+            "owner": "scripts/verify-mutations",
+            "expiry": "0.63.0",
+            "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
+            "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
+            "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline"
+          },
+          "gate-83": {
+            "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
+            "owner": "scripts/verify-mutations",
+            "expiry": "0.63.0",
+            "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
+            "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
+            "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline"
+          },
+          "gate-84": {
+            "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
+            "owner": "scripts/verify-mutations",
+            "expiry": "0.63.0",
+            "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
+            "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
+            "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline"
+          },
+          "gate-85": {
+            "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
+            "owner": "scripts/verify-mutations",
+            "expiry": "0.63.0",
+            "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
+            "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
+            "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline"
+          },
+          "gate-86": {
+            "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
+            "owner": "scripts/verify-mutations",
+            "expiry": "0.63.0",
+            "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
+            "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
+            "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline"
+          },
+          "gate-87": {
+            "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
+            "owner": "scripts/verify-mutations",
+            "expiry": "0.63.0",
+            "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
+            "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
+            "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline"
+          },
+          "gate-88": {
+            "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
+            "owner": "scripts/verify-mutations",
+            "expiry": "0.63.0",
+            "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
+            "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
+            "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline"
+          },
+          "gate-89": {
+            "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
+            "owner": "scripts/verify-mutations",
+            "expiry": "0.63.0",
+            "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
+            "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
+            "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline"
           }
         },
         "cannotDecideRegistered": {
