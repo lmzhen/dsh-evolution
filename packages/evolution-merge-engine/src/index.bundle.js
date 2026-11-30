@@ -5777,6 +5777,35 @@ function toEngineCandidate(p, fallback = "") {
     }
   };
 }
+function selectWithErrors(report) {
+  const base = selectCandidates(report);
+  const doc = report.reportDoc ?? report;
+  const rows = Array.isArray(doc.pairs_final) ? doc.pairs_final : [];
+  const errors = /* @__PURE__ */ new Set();
+  for (const row of rows) {
+    if (row.error !== true) continue;
+    const a = typeof row.a === "string" ? row.a : "";
+    const b = typeof row.b === "string" ? row.b : "";
+    if (a !== "" && b !== "") errors.add(pairKeyOf(a, b));
+  }
+  const candidates = base.candidates.filter((candidate) => !errors.has(pairKeyOf(candidate.a, candidate.b))).filter((candidate) => {
+    const gate = candidate.gate;
+    return gate?.level === "L2" || gate?.verdict === 1;
+  });
+  const reportOnly = base.reportOnly.filter((row) => {
+    if (typeof row.a !== "string" || typeof row.b !== "string") return true;
+    return !errors.has(pairKeyOf(row.a, row.b));
+  });
+  for (const candidate of base.candidates) {
+    if (candidate.gate?.level !== "L2") reportOnly.push(candidate);
+  }
+  const skipped = base.skipped.filter((item) => !errors.has(item.pairKey));
+  for (const row of rows) {
+    if (row.error !== true) continue;
+    reportOnly.push(row);
+  }
+  return { ...base, candidates, skipped, reportOnly };
+}
 function selectCandidates(report) {
   const doc = report.reportDoc ?? report;
   const rows = Array.isArray(doc.pairs_final) ? doc.pairs_final : [];
@@ -5814,6 +5843,7 @@ export {
   runScan,
   screen,
   selectCandidates,
+  selectWithErrors,
   toCandidateFact,
   toEngineCandidate,
   toReportPair

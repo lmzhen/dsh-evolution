@@ -167,7 +167,7 @@ export function createEngineScreening(deps: EngineScreeningDeps) {
       throw new Error('engine screen failed: ' + result.error.code + (result.error.stage === undefined ? '' : ' @' + result.error.stage) + (result.error.detail === undefined ? '' : ': ' + result.error.detail))
     }
     const selection = result.selection
-    if (selection === undefined) throw new Error('engine screen returned no selection')
+    if (selection === undefined) throw Object.assign(new Error('engine screen returned no selection'), { code: 'selection-missing' })
     if (deps.onSelection !== undefined) await deps.onSelection(selection, runId, cards)
     const degraded = selection.reportOnly
       .filter(row => (row as { error?: unknown }).error === true)

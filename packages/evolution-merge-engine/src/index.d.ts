@@ -51,3 +51,4 @@ export declare function toEngineCandidate(
   readonly gate?: unknown
 }
 export declare function selectCandidates(report: Record<string, unknown>): unknown
+export declare function selectWithErrors(report: Record<string, unknown>): unknown

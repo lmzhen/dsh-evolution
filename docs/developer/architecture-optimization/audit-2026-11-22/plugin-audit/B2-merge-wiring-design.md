@@ -104,9 +104,16 @@ function makeRunPorts(runId: string, mode: RunMode, options: {...}): {
 
 结果：fast 817/817、full 2589/2589。
 
-待完成：
+复核后修复：
 
-- 真实 resume round2 stageHooks 测试；
+- gate-86：重新生成并提交 `index.bundle.js` + manifest（verify-bundle-fresh OK）；
+- `index.d.ts` 补 `selectWithErrors`；
+- fallback unit 带上 `isActive`；
+- engine-screen 的 selection 缺失改为 typed `selection-missing`。
+
+待完成（测试债，不阻塞本地运动）：
+
+- 真实 resume round2 stageHooks 装配测试；
 - unit-run-inactive 装配测试；
 - worker selector fixture 端到端。
 
