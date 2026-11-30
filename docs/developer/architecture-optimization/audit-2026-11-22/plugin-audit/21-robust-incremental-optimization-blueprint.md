@@ -242,6 +242,8 @@ HomeFence
 
 ### B3. IO/平台接缝（P1-6）
 
+设计：`B3-io-seam-design.md`。
+
 改动：
 
 - `io-platform` 独占 `{default:true}`；`io-node` 退出发布 bundle（测试 double）；

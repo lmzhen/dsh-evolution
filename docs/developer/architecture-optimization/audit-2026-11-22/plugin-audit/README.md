@@ -48,7 +48,8 @@
 | [B0-entrypoints](B0-entrypoints.md) | B0 模型工具/命令/路由/UI 入口清单 | 初评完成，deferred 项在文内 |
 | [B0-freeze-decision](B0-freeze-decision.md) | B0 条件冻结 ADR | Accepted；native/CI 为 B1 合并门 |
 | [B1-recovery-design](B1-recovery-design.md) | B1 UnitKernel converge/undo + legacy run 终态设计 | 已实施；fast 817 / full 2589 绿 |
-| [B2-merge-wiring-design](B2-merge-wiring-design.md) | B2 merge ports/unit/selector 收敛设计 | 设计完成；CI overlay 证据已满足前置，待实施 |
+| [B2-merge-wiring-design](B2-merge-wiring-design.md) | B2 merge ports/unit/selector 收敛设计 | 已本地收口；两条 fixture 测试 B9 |
+| [B3-io-seam-design](B3-io-seam-design.md) | B3 IO/平台接缝收敛设计 | 设计，待实施 |
 | [family-capability-matrix](family-capability-matrix.md) | 20 包功能矩阵 | 待 B0 评审冻结 |
 
 ## 汇总
