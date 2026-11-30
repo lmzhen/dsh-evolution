@@ -113,7 +113,7 @@ function makeRunPorts(runId: string, mode: RunMode, options: {...}): {
 
 待完成（测试债，不阻塞本地运动）：
 
-- 真实 resume round2 stageHooks 装配测试；
+- 真实 resume round2 stageHooks 装配测试（channel stageHooks 已由 `runtime-unit-scan` 覆盖）；
 - unit-run-inactive 装配测试；
 - worker selector fixture 端到端。
 

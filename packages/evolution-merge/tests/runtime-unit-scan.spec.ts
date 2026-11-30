@@ -35,8 +35,10 @@ it('runs a real scan through UnitTransactions and SkillLibrary', async () => {
     },
     async dispose() {},
   }
+  const bound: string[] = []
   const deps: MergeRuntimeDeps = {
     io, home, skills, now: () => 200,
+    stage: { bind: context => { bound.push(context.childId) }, unbind: () => {} },
     registry: { async begin() { return { id: 'run-1', signal: new AbortController().signal, startedAt: 1 } }, async stage() {}, async settle() {} },
     params: { mergeModelsRoot: '', mergeApproval: false, mergeSkippedTtlDays: 0, mergeRunTimeoutMinutes: 0, mergePairTimeoutMinutes: 15 },
     platformWrite: false, channel, parent: {}, allow: [], timeoutMinutes: 0, detached: false,
@@ -55,4 +57,5 @@ it('runs a real scan through UnitTransactions and SkillLibrary', async () => {
   expect(report.criteria).toHaveLength(1)
   const snapshot = await readMergeSnapshot({ io, home, runs: [], approval: false })
   expect(buildFacts(snapshot).counts.expired).toBe(0)
+  expect(bound).toContain('child-1')
 })
