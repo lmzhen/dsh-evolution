@@ -102,6 +102,7 @@ host start
 - pin `store` 且 v2 marker 存在时，启动直接报 `retired`，不再允许 v1 继续可写；
 - `store-plugin` 启动时，若存在 v1 `.migrated-from-domain.json` + `state/store.json` 且无 activation，自动执行一次 `migrateStateToV2`；
 - 迁移成功后不注册 v1 provider（2 providers：domain + store-v2）；
+- pin `domain` 且 v2 active 时写方法拒绝（domain 只读迁移源）；
 - 迁移失败 load fail，不留下半激活 head；
 - 测试：
   - `state.spec.ts` 退休 guard（pre-tag 7/7）；
@@ -112,7 +113,6 @@ host start
 
 待续：
 
-- domain 写拒绝；
 - 真实 desktop/lab home 迁移演练与回退证据；
 - 并发启动/中断恢复测试；
 - 删除 v1 注册/代码的 removal 版本。

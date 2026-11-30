@@ -230,6 +230,13 @@ export class EvolutionState extends Service {
     })()
   }
 
+  /** B6: the domain medium is a migration source once v2 is active; refuse writes. */
+  private assertDomainWritable(): void {
+    if (this.providerName === PROVIDER_DOMAIN && isStoreV2Active(this.home)) {
+      throw new Error('evolution-state: provider "domain" is read-only once store-v2 is active; pin "store-v2" or auto')
+    }
+  }
+
   /** Serialize state operations against the migration command across processes. */
   private async withStateLock<T>(task: () => Promise<T>): Promise<T> {
     await mkdir(this.home, { recursive: true })
@@ -260,6 +267,7 @@ export class EvolutionState extends Service {
   }
 
   saveReviewState(sessionId: string, record: ReviewStateRecord): Promise<void> {
+    this.assertDomainWritable()
     return this.run(async storage => storage.saveReviewState(sessionId, record))
   }
 
@@ -268,6 +276,7 @@ export class EvolutionState extends Service {
   }
 
   saveCuratorState(record: CuratorStateRecord): Promise<void> {
+    this.assertDomainWritable()
     return this.run(async storage => storage.saveCuratorState(record))
   }
 
@@ -275,6 +284,7 @@ export class EvolutionState extends Service {
    * the next record; returning null keeps the current record unchanged (the
    * seam has no delete semantic). */
   transactCuratorState(task: (current: CuratorStateRecord | null) => CuratorStateRecord | null): Promise<void> {
+    this.assertDomainWritable()
     return this.run(async storage => storage.transactCuratorState(task))
   }
 
@@ -283,18 +293,22 @@ export class EvolutionState extends Service {
   }
 
   savePending(record: PendingRecord): Promise<void> {
+    this.assertDomainWritable()
     return this.run(async storage => storage.savePending(record))
   }
 
   tryResolvePending(id: string, status: 'approved' | 'rejected', expectedClaimId?: string) {
+    this.assertDomainWritable()
     return this.run(async storage => storage.tryResolvePending(id, status, expectedClaimId))
   }
 
   claimPending(id: string, claimId: string) {
+    this.assertDomainWritable()
     return this.run(async storage => storage.claimPending(id, claimId))
   }
 
   releasePendingClaim(id: string, claimId: string) {
+    this.assertDomainWritable()
     return this.run(async storage => storage.releasePendingClaim(id, claimId))
   }
 }
