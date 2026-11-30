@@ -34,7 +34,12 @@ platform:   evolution-platform imports only at adapter edges
 - type-only import 不参与方向判定；
 - 当前 core 无反向 import，gate 通过。
 
-## 2. 根 barrel
+## 2. 根 barrel（已实施）
+
+- `packages/scripts/root-barrel-baseline.json` 固化当前 76 条根 export；
+- gate 要求当前 index 的 export 行是 baseline 的子集；新增行即红，删除允许；
+
+### 原设计
 
 - `evolution-core/src/index.ts` 只减不增；
 - 新模块必须从子路径导出，不默认进根；

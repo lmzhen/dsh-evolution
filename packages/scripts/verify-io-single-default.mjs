@@ -55,6 +55,16 @@ const walk = (dir) => {
 }
 try { walk(coreSrc) } catch { failures.push('evolution-core/src is unreadable') }
 
+const barrelBaseline = read('scripts/root-barrel-baseline.json')
+const barrelIndex = read('evolution-core/src/index.ts')
+if (barrelBaseline === null || barrelIndex === null) failures.push('root barrel baseline or index is missing')
+else {
+  const allowed = new Set(JSON.parse(barrelBaseline).exports)
+  for (const line of barrelIndex.split('\n').filter(line => /^export\s/.test(line))) {
+    if (!allowed.has(line)) failures.push('root barrel adds export without baseline removal: ' + line)
+  }
+}
+
 if (failures.length > 0) {
   console.error('verify-io-single-default: FAIL')
   for (const failure of failures) console.error('  - ' + failure)
