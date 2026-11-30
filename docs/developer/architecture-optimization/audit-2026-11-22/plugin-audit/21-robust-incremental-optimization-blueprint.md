@@ -330,6 +330,8 @@ HomeFence
 
 设计：`B7-core-layers-manifest-design.md`。
 
+状态：P1 收口（layers/barrel/YAML/manifest）；服务类型与 skill 拆分 P2 留 B9。
+
 改动：
 
 - `layers.json` + gate：core 内目录分层（primitives/state/skill/io）禁止反向 import；

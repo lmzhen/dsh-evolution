@@ -1,7 +1,7 @@
 # B7 设计：core 层边界、manifest 派生、skill 真源
 
 - 日期：2026-11-30
-- 状态：YAML 单源 + layers gate 已实施；manifest/服务定义待续
+- 状态：B7 P1 收口；服务类型/SkillLibrary 拆分（P2）留 B9 清理
 - 范围：21 的 B7（P1-13/P1-19 + P2）
 - 不变量：core 分层方向单一；根 barrel 只减不增；tree manifest 只做派生诊断；skill 读决策只信 snapshot/tree；服务定义有类型，不靠 `as unknown as`。
 
@@ -115,6 +115,11 @@ platform:   evolution-platform imports only at adapter edges
 - 分层 gate 先 warn 后 block；allowlist 保留已知违规，逐批删；
 - manifest 失败只降级诊断，不影响写；
 - 拆分只动文件，不改行为；每步可 revert。
+
+## 9.1 当前结论
+
+- P1：layers gate、root barrel 只减、YAML 单源、manifest 派生/degraded 状态均已落地；
+- P2：`evolutionMerge` 服务类型、`SkillLibrary` 文件拆分属于结构性清理，不阻塞 B7 P1，登记到 B9。
 
 ## 10. 验收
 
