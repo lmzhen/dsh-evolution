@@ -182,7 +182,7 @@ export interface MutationSnapshotOp {
 export interface MutationSnapshot {
   unitId: string
   journalId?: string
-  state: 'prepared' | 'committed' | 'undone'
+  state: 'prepared' | 'committed' | 'reverting' | 'undone'
   ops: readonly MutationSnapshotOp[]
   cleanup?: readonly string[]
   createdAt: number
@@ -202,6 +202,8 @@ export interface MutationSnapshotPort {
   write(snapshot: MutationSnapshot): Promise<void>
   read(unitId: string): Promise<MutationSnapshot | null>
   listPrepared?(): Promise<readonly MutationSnapshot[]>
+  /** Snapshots that need convergence: prepared or reverting. */
+  listUnsettled?(): Promise<readonly MutationSnapshot[]>
 }
 
 export interface UnitKernelEvent {
@@ -444,7 +446,8 @@ export class UnitKernel {
     const cleanup = request.cleanupPaths === undefined ? {} : { cleanup: request.cleanupPaths }
     let result: MutationResult
     try {
-      if (this.snapshots !== undefined) await bestEffort(() => this.snapshots!.write({ unitId, journalId: this.journalId, state: 'prepared', ops: eventOps, ...cleanup, createdAt: this.now(), ...this.contextFields() }))
+      // The prepared snapshot is the WAL precondition: if it cannot be written, no op may run.
+      if (this.snapshots !== undefined) await this.snapshots.write({ unitId, journalId: this.journalId, state: 'prepared', ops: eventOps, ...cleanup, createdAt: this.now(), ...this.contextFields() })
       await bestEffort(async () => this.journal?.write({ unitId, journalId: this.journalId, ...(this.context?.runId === undefined ? {} : { runId: this.context.runId }), phase: 'prepared', changed: [], target: validation.roots.find(root => root.name === primary)?.name ?? primary, roots: validation.roots.map(root => root.name) }))
       for (const op of validation.ops) {
         const snapshot = snapshots.find(entry => entry.target === op.target)
@@ -539,22 +542,30 @@ export class UnitKernel {
     })
   }
 
-  /** Recover every prepared snapshot known to the port; safe to call at boot. */
+  /** Recover every unsettled snapshot known to the port; safe to call at boot. */
   async recoverPrepared(): Promise<MutationResult[]> {
-    const prepared = await this.snapshots?.listPrepared?.() ?? []
+    const unsettled = await this.snapshots?.listUnsettled?.() ?? await this.snapshots?.listPrepared?.() ?? []
     const results: MutationResult[] = []
-    for (const snapshot of prepared) results.push(await this.recover(snapshot.unitId))
+    for (const snapshot of unsettled) results.push(await this.recover(snapshot.unitId))
     return results
   }
 
-  /** Converge a prepared unit left by a crash. Every path must be at its after-bytes; a drift refuses the whole recovery. */
+  /**
+   * Converge one unit to its before-bytes. prepared and reverting are both
+   * resumable: the snapshot state is the durable intent, and every target is
+   * classified before the first write. A target that is neither before nor
+   * after refuses the whole convergence without writing.
+   */
   async recover(unitId: string): Promise<MutationResult> {
     const snapshot = await this.snapshots?.read(unitId)
     if (snapshot === undefined || snapshot === null) {
       return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'recover-missing-snapshot', message: 'no snapshot for ' + unitId }] }
     }
-    if (snapshot.state !== 'prepared') {
-      return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'recover-not-needed', message: 'unit is not prepared: ' + unitId }] }
+    if (snapshot.state !== 'prepared' && snapshot.state !== 'reverting') {
+      return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'recover-not-needed', message: 'unit is not recoverable: ' + unitId + ' (state=' + snapshot.state + ')' }] }
+    }
+    if (this.snapshots === undefined) {
+      return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'recover-unavailable', message: 'no snapshot port for ' + unitId }] }
     }
     return await this.serial(async () => {
       let lease: MutationLockLease
@@ -564,35 +575,61 @@ export class UnitKernel {
         const code = error instanceof TransactionNotInvokedError ? 'transact-not-invoked' : 'unit-fence-failed'
         return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code, message: error instanceof Error ? error.message : String(error) }] }
       }
-      const reverted: string[] = []
       try {
-        for (const op of [...snapshot.ops].reverse()) {
-          const current = await this.io.readText(op.target)
-          if (current === op.before) continue
-          if (current !== op.after) {
-            return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'recover-drift', message: 'target is neither before nor after: ' + op.target }] }
-          }
-          const inverse: TreeChangeOp = op.before === null
-            ? { kind: 'delete', target: op.target, ...(op.skill === undefined ? {} : { skill: op.skill }) }
-            : { kind: 'write', target: op.target, content: op.before, ...(op.skill === undefined ? {} : { skill: op.skill }) }
-          await this.applyOp(inverse, op.after)
-          reverted.push(op.target)
-        }
-        for (const path of snapshot.cleanup ?? []) await this.io.remove(path).catch(() => {})
-        await this.snapshots?.write({ ...snapshot, state: 'undone' })
-        await this.journal?.write({ unitId, journalId: snapshot.journalId ?? this.journalId, ...(this.context?.runId === undefined ? {} : { runId: this.context.runId }), phase: 'undone', changed: reverted, ...(snapshot.ops[0]?.target === undefined ? {} : { target: snapshot.ops[0].target }), roots: [...new Set(snapshot.ops.map(op => op.skill).filter((skill): skill is string => skill !== undefined))] })
-        try {
-          await this.hooks?.undone?.({ unitId, changed: reverted, ops: snapshot.ops, roots: [...new Set(snapshot.ops.map(op => op.skill).filter((skill): skill is string => skill !== undefined))] })
-        } catch {
-          // best-effort hook
-        }
-        return { ok: true, unitId, dryRun: false, changed: reverted, errors: [] }
-      } catch (error) {
-        return { ok: false, unitId, dryRun: false, changed: reverted, errors: [{ code: 'recover-failed', message: error instanceof Error ? error.message : String(error) }] }
+        return await this.convergeSnapshot(snapshot)
       } finally {
         await lease.release()
       }
     })
+  }
+
+  /**
+   * One convergence engine for recover and undo. The caller holds the lock and
+   * the snapshot state is prepared|reverting. It never compensates a partially
+   * written convergence back to after: the reverting state is the resume point.
+   */
+  private async convergeSnapshot(snapshot: MutationSnapshot, driftCode = 'recover-drift'): Promise<MutationResult> {
+    const unitId = snapshot.unitId
+    const reverted: string[] = []
+    try {
+      if (snapshot.state === 'prepared' || snapshot.state === 'committed') {
+        // Durable intent: a crash after this write is resumable by recover().
+        await this.snapshots!.write({ ...snapshot, state: 'reverting' })
+      }
+      // Preflight: classify every target before writing anything.
+      for (const op of snapshot.ops) {
+        const current = await this.io.readText(op.target)
+        if (current === op.before) continue
+        if (current !== op.after) {
+          return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: driftCode, message: 'target is neither before nor after: ' + op.target }] }
+        }
+      }
+      for (const op of [...snapshot.ops].reverse()) {
+        const current = await this.io.readText(op.target)
+        if (current === op.before) continue
+        const inverse: TreeChangeOp = op.before === null
+          ? { kind: 'delete', target: op.target, ...(op.skill === undefined ? {} : { skill: op.skill }) }
+          : { kind: 'write', target: op.target, content: op.before, ...(op.skill === undefined ? {} : { skill: op.skill }) }
+        await this.applyOp(inverse, op.after)
+        reverted.push(op.target)
+      }
+      for (const path of snapshot.cleanup ?? []) await this.io.remove(path).catch(() => {})
+      await this.snapshots!.write({ ...snapshot, state: 'undone' })
+      const roots = [...new Set(snapshot.ops.map(op => op.skill).filter((skill): skill is string => skill !== undefined))]
+      try {
+        await this.journal?.write({ unitId, journalId: snapshot.journalId ?? this.journalId, ...(this.context?.runId === undefined ? {} : { runId: this.context.runId }), phase: 'undone', changed: reverted, ...(snapshot.ops[0]?.target === undefined ? {} : { target: snapshot.ops[0].target }), roots })
+      } catch {
+        // Journal is diagnostic only; the undone snapshot is the authority.
+      }
+      try {
+        await this.hooks?.undone?.({ unitId, changed: reverted, ops: snapshot.ops, roots })
+      } catch {
+        // best-effort hook; the convergence itself already landed
+      }
+      return { ok: true, unitId, dryRun: false, changed: reverted, errors: [] }
+    } catch (error) {
+      return { ok: false, unitId, dryRun: false, changed: reverted, errors: [{ code: 'recover-failed', message: error instanceof Error ? error.message : String(error) }] }
+    }
   }
 
   private contextFields(): Pick<MutationSnapshot, 'owner' | 'runId' | 'leaseId'> {
@@ -604,11 +641,14 @@ export class UnitKernel {
     if (snapshot === undefined || snapshot === null) {
       return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'undo-missing-snapshot', message: 'no committed snapshot for ' + unitId }] }
     }
-    if (snapshot.state === 'prepared') {
-      return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'undo-needs-recovery', message: 'unit has a prepared snapshot; run recover first: ' + unitId }] }
-    }
     if (snapshot.state === 'undone') {
       return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'undo-already', message: 'unit already undone: ' + unitId }] }
+    }
+    if (snapshot.state !== 'committed' && snapshot.state !== 'prepared' && snapshot.state !== 'reverting') {
+      return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'undo-not-needed', message: 'unit cannot be undone: ' + unitId + ' (state=' + snapshot.state + ')' }] }
+    }
+    if (this.snapshots === undefined) {
+      return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'undo-unavailable', message: 'no snapshot port for ' + unitId }] }
     }
     return await this.serial(async () => {
       let lease: MutationLockLease
@@ -617,45 +657,8 @@ export class UnitKernel {
       } catch (error) {
         return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'lock-failed', message: error instanceof Error ? error.message : String(error) }] }
       }
-      const undone: string[] = []
       try {
-        for (const op of snapshot.ops) {
-          const current = await this.io.readText(op.target)
-          if (current !== op.after) {
-            return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'undo-preflight', message: 'target changed after the unit: ' + op.target }] }
-          }
-        }
-        for (const op of [...snapshot.ops].reverse()) {
-          const inverse: TreeChangeOp = op.before === null
-            ? { kind: 'delete', target: op.target, ...(op.skill === undefined ? {} : { skill: op.skill }) }
-            : { kind: 'write', target: op.target, content: op.before, ...(op.skill === undefined ? {} : { skill: op.skill }) }
-          await this.applyOp(inverse, op.after)
-          undone.push(op.target)
-        }
-        for (const path of snapshot.cleanup ?? []) await this.io.remove(path).catch(() => {})
-        await this.journal?.write({ unitId, journalId: snapshot.journalId === undefined ? this.journalId : snapshot.journalId + ':undo', ...(this.context?.runId === undefined ? {} : { runId: this.context.runId }), phase: 'undone', changed: undone, ...(snapshot.ops[0]?.target === undefined ? {} : { target: snapshot.ops[0].target }), roots: [...new Set(snapshot.ops.map(op => op.skill).filter((skill): skill is string => skill !== undefined))] })
-        await this.snapshots?.write({ ...snapshot, state: 'undone' })
-        try {
-          await this.hooks?.undone?.({ unitId, changed: undone, ops: snapshot.ops, roots: [...new Set(snapshot.ops.map(op => op.skill).filter((skill): skill is string => skill !== undefined))] })
-        } catch {
-          // best-effort hook; the undo itself already landed
-        }
-        return { ok: true, unitId, dryRun: false, changed: undone, errors: [] }
-      } catch (error) {
-        for (const target of undone.reverse()) {
-          const op = snapshot.ops.find(entry => entry.target === target)
-          if (op === undefined) continue
-          try {
-            // restore(target) writes `before` only while the current bytes equal `after`; the undo
-            // wrote op.before, so the compensation passes (before=op.after, after=op.before).
-            const restored = await this.kernel.restore({ path: target, before: op.after, after: op.before })
-            if (!restored.ok) throw new Error(restored.errors[0]?.message ?? 'compensation blocked: ' + target)
-          } catch {
-            // best-effort undo compensation; the structured error below remains honest
-          }
-        }
-        const message = error instanceof Error ? error.message : String(error)
-        return { ok: false, unitId, dryRun: false, changed: undone, errors: [{ code: 'undo-failed', message }] }
+        return await this.convergeSnapshot(snapshot, 'undo-preflight')
       } finally {
         await lease.release()
       }

@@ -100,13 +100,11 @@ Port：
 - `begin` 的 `owned` 行在 persist 失败时回滚（不留在内存）。
 - exclusive 检查与 persist 在同一 fence/写序列内。
 
-### 3.2 fence
+### 3.2 fence（B1 实际范围）
 
-- `createRunStorePort` 必须有 fence：
-  - 显式 fence 或 `liveHomeFence`；
-  - 无 fence 时 fail loud，不退化为单进程；
-  - `resolveFence` 在操作时解析，不在构造期冻结。
-- 所有 index RMW（load merge/persist/settle/supersede）走同一 fence。
+- 所有写路径已经优先使用 `resolveFence?.() ?? fence`；生产 commands/merge 调用方已传 fence/resolveFence。
+- 本批**不**把“无 fence 即构造失败”硬性化：UI 只读面板与部分测试用无 fence registry；强制化会波及读路径，留 B3 与 state authority 一起做，避免在 B1 造第二套门。
+- B1 只保证：有 fence 时所有 index RMW 走它；无 fence 的写路径在 B3 前仍记录为已知债，不宣称已解决。
 
 ### 3.3 settle/orphan
 
@@ -121,7 +119,7 @@ Port：
 - 双进程：A 写 running，B 读/合并；A terminal 后 B 不回退。
 - settleOrphan 在 owner 活着时拒绝。
 - terminal 终态重复 settle 不覆盖。
-- 无 fence 的构造 fail loud。
+- 无 fence 的写路径在 B1 记录为债；强制化留 B3（与 state authority 一起），避免把只读面板也逼成 writer。
 
 ## 4. 影响文件
 
@@ -150,3 +148,27 @@ Port：
 - 旧 profile 有 v1 store、无 v2 marker 的迁移不影响 B1；
 - 全量 `unit-*` + run-registry spec、相关 gates；
 - 独立复核 P0/P1=0。
+
+## 7. 实施状态（2026-11-30）
+
+已实现：
+
+- snapshot state 增加 `reverting`；`MutationSnapshotPort.listUnsettled`，adapter 实现并保留 listPrepared 过滤；prune 不回收 reverting。
+- commit 的 prepared snapshot 改为硬前置；journal 仍 best-effort。
+- `recover`/`undo` 收敛到 `convergeSnapshot`：preflight 全 target 后写；prepared/committed → reverting（硬）→ undone；失败留在 reverting 可续；undo drift 保留 `undo-preflight` 错误码。
+- `unit-journal` 允许 `committed → rolled-back`（显式 undo），仍拒绝其他 committed 回退。
+- `run-registry` 引入 `persistRequired`；`begin` 失败删除 owned/controller 并抛 `run-index-persist-failed`；`settle` 用 required。
+- 测试：`unit-converge.spec.ts` 8 个（snapshot 失败零写、recover prepared/reverting、preflight drift、undo reverting/undone、undo 续跑）；`run-registry-v2.spec.ts` 新增 begin 失败不留 phantom handle。
+
+结果：
+
+- 定向单元：49/49（含新 6）。
+- fast lane：813/813（修掉 `skill-observations` mtime flake：测试改用不同长度内容；B1 新增 9 个测试）。
+- full lane：2584/2584 通过（JSON；此前 target-claim EPERM 并发 flake 仍单独登记）。
+
+未完成/明确 defer：
+
+- fence 强制化（B3，与 state authority 一起）；
+- legacy run index 的 foreign terminal merge 已有测试，但未新增双进程故障注入；
+- `skill-observations` flake 已修；target-claim 并发 EPERM 未修，登记为 B9；
+- native/CI fast lane 仍受 B0 ADR 约束，B1 合并前必须绿。

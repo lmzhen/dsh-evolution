@@ -58,7 +58,7 @@ export function unitSnapshotPort(io: EvolutionIoLike, home: string): MutationSna
         ...(snapshot.leaseId === undefined ? {} : { leaseId: snapshot.leaseId }),
       }
     },
-    async listPrepared(): Promise<MutationSnapshot[]> {
+    async listUnsettled(): Promise<MutationSnapshot[]> {
       const out: MutationSnapshot[] = []
       const seen = new Set<string>()
       for (const [dir, prefix] of [[unitSnapshotsDir(home, 'skill'), '.unit-snapshot-'], [unitSnapshotsDir(home), '']] as const) {
@@ -74,13 +74,16 @@ export function unitSnapshotPort(io: EvolutionIoLike, home: string): MutationSna
           } catch {
             continue
           }
-          if (snapshot.kind !== 'tree-change' || snapshot.mutationState !== 'prepared' || snapshot.ops === undefined) continue
+          if (snapshot.kind !== 'tree-change' || (snapshot.mutationState !== 'prepared' && snapshot.mutationState !== 'reverting') || snapshot.ops === undefined) continue
           if (seen.has(snapshot.unitId)) continue
           seen.add(snapshot.unitId)
-          out.push({ unitId: snapshot.unitId, ...(snapshot.journalId === undefined ? {} : { journalId: snapshot.journalId }), state: 'prepared', ops: snapshot.ops, ...(snapshot.cleanup === undefined ? {} : { cleanup: snapshot.cleanup }), createdAt: snapshot.createdAt, ...(snapshot.origin === 'foreground' || snapshot.origin === 'background_review' ? { owner: snapshot.origin } : {}), runId: snapshot.runId, ...(snapshot.leaseId === undefined ? {} : { leaseId: snapshot.leaseId }) })
+          out.push({ unitId: snapshot.unitId, ...(snapshot.journalId === undefined ? {} : { journalId: snapshot.journalId }), state: snapshot.mutationState, ops: snapshot.ops, ...(snapshot.cleanup === undefined ? {} : { cleanup: snapshot.cleanup }), createdAt: snapshot.createdAt, ...(snapshot.origin === 'foreground' || snapshot.origin === 'background_review' ? { owner: snapshot.origin } : {}), runId: snapshot.runId, ...(snapshot.leaseId === undefined ? {} : { leaseId: snapshot.leaseId }) })
         }
       }
       return out
+    },
+    async listPrepared(): Promise<MutationSnapshot[]> {
+      return ((await this.listUnsettled?.()) ?? []).filter(snapshot => snapshot.state === 'prepared')
     },
   }
 }
@@ -96,7 +99,7 @@ export async function pruneTreeChangeUnits(io: EvolutionIoLike, home: string, ke
   for (const name of names) {
     try {
       const snapshot = JSON.parse(await io.readText(join(dir, name)) ?? '') as UnitSnapshot
-      if (snapshot.kind !== 'tree-change' || snapshot.mutationState === 'prepared') continue
+      if (snapshot.kind !== 'tree-change' || snapshot.mutationState === 'prepared' || snapshot.mutationState === 'reverting') continue
       terminal.push({ name, unitId: snapshot.unitId, ...(snapshot.journalId === undefined ? {} : { journalId: snapshot.journalId }), createdAt: snapshot.createdAt })
     } catch {
       // unreadable files are left for the explicit recovery/audit path

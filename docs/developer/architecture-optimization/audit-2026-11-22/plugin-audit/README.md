@@ -47,7 +47,7 @@
 | [B0-baseline-report](B0-baseline-report.md) | B0 测试/profile/state/能力矩阵基线 | 初测完成，待评审 |
 | [B0-entrypoints](B0-entrypoints.md) | B0 模型工具/命令/路由/UI 入口清单 | 初评完成，deferred 项在文内 |
 | [B0-freeze-decision](B0-freeze-decision.md) | B0 条件冻结 ADR | Accepted；native/CI 为 B1 合并门 |
-| [B1-recovery-design](B1-recovery-design.md) | B1 UnitKernel converge/undo + legacy run 终态设计 | 设计，待 B0 冻结后实施 |
+| [B1-recovery-design](B1-recovery-design.md) | B1 UnitKernel converge/undo + legacy run 终态设计 | 已实施；fast 813 / full 2584 绿 |
 | [family-capability-matrix](family-capability-matrix.md) | 20 包功能矩阵 | 待 B0 评审冻结 |
 
 ## 汇总

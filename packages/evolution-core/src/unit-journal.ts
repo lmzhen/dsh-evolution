@@ -60,7 +60,7 @@ export function unitJournalPhaseRank(phase: UnitJournalPhase): number {
 export function assertUnitJournalTransition(from: UnitJournalPhase, to: UnitJournalPhase): void {
   if (from === to) return
   // A committed unit is final: a late failure must never rewrite its journal.
-  if (from === 'committed') throw new Error('unit-journal-terminal:' + from)
+  if (from === 'committed' && to !== 'rolled-back') throw new Error('unit-journal-terminal:' + from)
   if (to === 'failed' || to === 'rolled-back') return
   if (from === 'failed' || from === 'rolled-back') throw new Error('unit-journal-terminal:' + from)
   if (unitJournalPhaseRank(to) <= unitJournalPhaseRank(from)) throw new Error('unit-journal-nonmonotonic:' + from + '->' + to)

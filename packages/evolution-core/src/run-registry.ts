@@ -444,7 +444,7 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
     return false
   }
 
-  const persist = async (): Promise<void> => {
+  const persistRequired = async (): Promise<void> => {
     try {
       // Read-modify-write under io.transact when the backend provides it; the node
       // backend serializes in-process only. The file is the
@@ -472,6 +472,15 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
         // judge them, and dropping them would erase another writer's record.
         return serializeIndex([...merged.values()], onDisk.foreign)
       })
+    } catch (error) {
+      throw new Error('run-index-persist-failed: ' + (error instanceof Error ? error.message : String(error)))
+    }
+  }
+
+  /** Diagnostic path: a failed index write is warned, never silently treated as success. */
+  const persist = async (): Promise<void> => {
+    try {
+      await persistRequired()
     } catch (error) {
       warn(`evolution-core: could not persist the run index (${error instanceof Error ? error.message : String(error)})`)
     }
@@ -599,11 +608,16 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
         }
         owned.set(id, record)
       } else {
-        // Write-through (0.19.1, review P2): answering "started" promises a run another
-        // plane can read, so the row reaches the index before this resolves. `persist()`
-        // warns instead of throwing, so an unwritable home cannot withhold the handle.
+        // Write-through: answering "started" promises a run another plane can read.
+        // The index write is required; a failed write must not yield a phantom handle.
         owned.set(id, record)
-        await persist()
+        try {
+          await persistRequired()
+        } catch (error) {
+          owned.delete(id)
+          controllers.delete(id)
+          throw error
+        }
       }
       return {
         id,
@@ -661,7 +675,7 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
       if (outcome.resultRef !== undefined) row.resultRef = outcome.resultRef
       if (outcome.failure !== undefined) row.failure = outcome.failure
       controllers.delete(id)
-      await persist()
+      await persistRequired()
     },
 
     async settleRecovered(id, outcome) {

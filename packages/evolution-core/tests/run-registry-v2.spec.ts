@@ -45,4 +45,15 @@ describe('run registry over the MVCC store', () => {
     expect((await reader.load()).ok).toBe(true)
     expect(reader.find(handle.id)).toMatchObject({ state: 'failed' })
   })
+
+  it('does not return a phantom handle when the begin index write fails', async () => {
+    const { root, io } = await seeded()
+    const store = {
+      read: async () => emptyRunIndex(),
+      write: async () => { throw new Error('disk full') },
+    }
+    const registry = newRunRegistry({ io, home: root, store: store as never })
+    await expect(registry.begin('maintain')).rejects.toThrow(/run-index-persist-failed/)
+    expect(registry.runs()).toHaveLength(0)
+  })
 })

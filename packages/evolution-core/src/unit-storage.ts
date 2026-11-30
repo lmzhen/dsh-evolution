@@ -24,7 +24,7 @@ export interface UnitSnapshot {
   readonly summary: string
   /** Tree-change units reuse this store; merge snapshots leave these absent. */
   readonly kind?: 'merge' | 'tree-change'
-  readonly mutationState?: 'prepared' | 'committed' | 'undone'
+  readonly mutationState?: 'prepared' | 'committed' | 'reverting' | 'undone'
   readonly ops?: readonly {
     readonly target: string
     readonly before: string | null

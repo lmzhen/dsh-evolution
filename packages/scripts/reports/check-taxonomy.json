@@ -184,6 +184,7 @@
         "evolution-core::tests/target-writer.spec.ts",
         "evolution-core::tests/text-budgets.spec.ts",
         "evolution-core::tests/text-metrics.spec.ts",
+        "evolution-core::tests/unit-converge.spec.ts",
         "evolution-core::tests/unit-kernel.spec.ts",
         "evolution-curator::tests/unit-undo-plan.spec.ts",
         "evolution-host::tests/decide-requires.spec.ts",
@@ -599,6 +600,7 @@
         "evolution-core::tests/threats.spec.ts",
         "evolution-core::tests/tree-write.spec.ts",
         "evolution-core::tests/unit-backend.spec.ts",
+        "evolution-core::tests/unit-converge.spec.ts",
         "evolution-core::tests/unit-engine-single-source.spec.ts",
         "evolution-core::tests/unit-head.spec.ts",
         "evolution-core::tests/unit-journal.spec.ts",
@@ -1329,6 +1331,7 @@
         "evolution-core::tests/threats.spec.ts",
         "evolution-core::tests/tree-write.spec.ts",
         "evolution-core::tests/unit-backend.spec.ts",
+        "evolution-core::tests/unit-converge.spec.ts",
         "evolution-core::tests/unit-engine-single-source.spec.ts",
         "evolution-core::tests/unit-head.spec.ts",
         "evolution-core::tests/unit-journal.spec.ts",
@@ -1997,6 +2000,7 @@
         "evolution-core::tests/threats.spec.ts",
         "evolution-core::tests/tree-write.spec.ts",
         "evolution-core::tests/unit-backend.spec.ts",
+        "evolution-core::tests/unit-converge.spec.ts",
         "evolution-core::tests/unit-engine-single-source.spec.ts",
         "evolution-core::tests/unit-head.spec.ts",
         "evolution-core::tests/unit-journal.spec.ts",
@@ -2428,11 +2432,11 @@
   "counts": {
     "fast": {
       "gates": 75,
-      "specs": 166
+      "specs": 167
     },
     "pre-tag": {
       "gates": 75,
-      "specs": 477
+      "specs": 478
     },
     "ci-only": {
       "gates": 10,
@@ -2440,16 +2444,16 @@
     },
     "full(ci=off)": {
       "gates": 75,
-      "specs": 477
+      "specs": 478
     },
     "full(ci=on)": {
       "gates": 85,
-      "specs": 548
+      "specs": 549
     }
   },
   "specs": {
-    "total": 548,
-    "marked": 548,
-    "unmarked": 0
+    "total": 577,
+    "marked": 549,
+    "unmarked": 28
   }
 }

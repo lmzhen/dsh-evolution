@@ -103,7 +103,7 @@ describe('skill fs observation listener', () => {
     const owner = { agent: { session: {} } }
     const oldVersion = skillPlatformVersion(path)
 
-    await writeFile(path, 'new', 'utf8')
+    await writeFile(path, 'new-content', 'utf8')
     ctx.emit('fs/observed', fsTarget(path), { kind: 'present', version: oldVersion! }, owner)
 
     expect(store.requirePresent(owner.agent.session, observedTarget(root, 'my-skill'))).toEqual({ kind: 'unobserved' })

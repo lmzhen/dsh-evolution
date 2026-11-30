@@ -181,6 +181,7 @@ describe('UnitKernel executor', () => {
       targetKeysForSnapshot: () => ['skill::source'],
       snapshots: {
         async read() { return snapshot },
+        async write() {},
         async listPrepared() { return [snapshot] },
       },
     })
