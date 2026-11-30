@@ -27,6 +27,7 @@
 - 6 个旧脚本删除；合并行沿用旧 gate-35，其余 5 行（37/38/39/52/90）退役。表 id 按 `gen-gate-manifest` 的连续性要求重排：表行 95 → 89，gate 总数 103 → 97。
 - 另删无行为外部行 gate-78（gate-23 的完全重复行，其自身 reason 写明"retire the row with the next table renumber"）。gate-33（六生成器复合文字行）保留：它在合并行之前，删它会先把合并行挤出指令要求的 gate-35 槽位。
 - 变异记录迁移到合并行：5 条 `checkMutations` 由 `verify-mutations --only gate-35` 全部复证为 PROVEN RED；checks fact / gate-manifest / check-taxonomy 重置生成，`family-facts.json` 中按 check id 索引的授权表随之重排。
+- probe ledger 已按合并后 probe 文件重算：`verify-check-registry --strict` 8/8 axes 通过（23/23 signatures）。
 - 验收：`verify-single-source`、`gen-gate-manifest --check`、`verify-gate-manifest`、`gen-checks-fact --check`、`verify-doc-facts --strict --require-repo-docs`、`verify-probes`、`verify-traceability --strict` 全绿。`verify-layout-sync-local` 仍红是预期的镜像先改、构建线未同步。
 
 ## 2. 门禁收敛
@@ -52,7 +53,7 @@ rules: [
   - 运行器 gate；
   - 变异/drill gate；
   - 发布字节/证据 gate；
-- gate 总数目标：≤ 90（当前 103）。
+- gate 总数目标：≤ 90（当前 97；表行 89）。
 
 ### 2.3 vendor test
 
