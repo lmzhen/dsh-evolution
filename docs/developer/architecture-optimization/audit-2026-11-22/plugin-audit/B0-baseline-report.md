@@ -96,6 +96,11 @@ FAMILY_TIER=full node ../../node_modules/vitest/vitest.mjs run -c scripts/vitest
 - 之前“store-v2 唯一权威”是目标，不是现状；
 - B1/B4 的迁移测试必须以“desktop 有 `store.json`、无 v2 marker”为真实输入。
 
+## 4.5 入口清单
+
+- 5 个模型工具、all/host/agent-preset 工具面、29 command defs、21 route、5 UI 面板：见 `B0-entrypoints.md`；
+- 结论：旧 family 没有可直接按“平台 skill loader”删除的模型工具；新包 20-tool/分组不迁移。
+
 ## 5. 安装形态
 
 来自 `bundle-rows.json`：
@@ -121,7 +126,8 @@ B9 将给 `bundle-rows.json` 加 schema 与闭包/互斥校验；B0 只记录，
 - [x] 20 包自动矩阵；
 - [x] fast lane 冒烟基线（带环境说明）；
 - [x] profile/state marker 盘点；
-- [ ] 每包 command/tool/route/UI/capability 人工评审；
+- [x] 模型工具/命令/路由/UI 入口初稿：`B0-entrypoints.md`；
+- [ ] 入口清单评审（特别是 skill_manage actions / maintenance_probe 暴露面）；
 - [ ] 原生布局/CI 的 fast lane 全绿确认；
 - [ ] full lane 路径契约修复或明确 CI 环境；
 - [ ] 生产 canary profile 选择（desktop 升级到 0.61.3 或新建）；

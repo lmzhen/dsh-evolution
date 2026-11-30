@@ -45,6 +45,7 @@
 | [20-rollback-decision-and-new-plan](20-rollback-decision-and-new-plan.md) | 回退决定与重新立项原则 | 已执行（归档） |
 | [21-robust-incremental-optimization-blueprint](21-robust-incremental-optimization-blueprint.md) | 旧 family 增量收敛蓝图（当前执行方案） | 执行中（B0） |
 | [B0-baseline-report](B0-baseline-report.md) | B0 测试/profile/state/能力矩阵基线 | 初测完成，待评审 |
+| [B0-entrypoints](B0-entrypoints.md) | B0 模型工具/命令/路由/UI 入口清单 | 初稿，待评审 |
 | [family-capability-matrix](family-capability-matrix.md) | 20 包功能矩阵 | 待 B0 评审冻结 |
 
 ## 汇总
