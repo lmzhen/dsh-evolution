@@ -43,6 +43,28 @@ it('commits through SkillLibrary and archives the source', async () => {
   expect(await readCommitReceipt(io, home, 'run-1')).toMatchObject({ target: 'target', sources: ['src'], at: 2000 })
 })
 
+it('refuses a commit when the run is no longer active', async () => {
+  const home = await tempRoot('dsh-merge-inactive-')
+  const io = nodeEvolutionIo()
+  const lib = new SkillLibrary(home)
+  await lib.create('target', BODY('target'), 'foreground')
+  await writeFile(join(home, 'target', '.hermes-managed'), '')
+  await lib.create('src', BODY('src'), 'foreground')
+  const sourceBody = (await lib.read('src')) ?? ''
+  expect((await createStaging(io, home, {
+    runId: 'run-inactive', target: 'target',
+    sources: [{ name: 'src', body: sourceBody, files: [] }],
+    promptVersion: 'p1', ttlDays: 7, now: () => 1000,
+  })).ok).toBe(true)
+  expect((await writeStagedFile(io, home, 'run-inactive', 'SKILL.md', BODY('target'))).ok).toBe(true)
+  const unit = new MergeUnitTransactions({ io, home, backend: skillLibraryUnitBackend(lib), isActive: async () => false, claim: { async acquire() { return { async release() {} } } } })
+  const result = await commitStagedRun(io, home, 'run-inactive', skillLibraryPort(lib), { origin: 'foreground', summary: 'inactive', now: () => 2000, unit })
+  expect(result.ok).toBe(false)
+  if (result.ok) return
+  expect(result.message).toMatch(/no longer active|unit-run-inactive/)
+  expect(await lib.read('src')).toBe(sourceBody)
+})
+
 it('fails closed when archive/name capabilities are unavailable', async () => {
   const port = skillLibraryPort({} as unknown as SkillLibrary)
   await expect(port.isArchived!('src')).rejects.toThrow(/archivedNames is unavailable/)
