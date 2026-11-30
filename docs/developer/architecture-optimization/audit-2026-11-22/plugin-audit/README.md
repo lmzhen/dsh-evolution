@@ -54,7 +54,8 @@
 | [B5-concurrency-kit-design](B5-concurrency-kit-design.md) | B5 并发 kit 单源设计 | kit/锁序/门禁/serial 单源已落地；lease/curator 明确不并入 |
 | [B6-state-provider-retirement-design](B6-state-provider-retirement-design.md) | B6 state provider 3→2 设计 | v1 自动迁移 + 2 provider 已落地；真实 home 演练待续 |
 | [B7-core-layers-manifest-design](B7-core-layers-manifest-design.md) | B7 core 分层/manifest 设计 | P1 已落地；P2 留 B9 |
-| [B8-command-ui-i18n-design](B8-command-ui-i18n-design.md) | B8 命令/UI/i18n 设计 | 设计，待实施 |
+| [B8-command-ui-i18n-design](B8-command-ui-i18n-design.md) | B8 命令/UI/i18n 设计 | fallback/文案门禁/locale 快捷常量已收敛 |
+| [B9-gates-docs-release-design](B9-gates-docs-release-design.md) | B9 门禁/文档/发布设计 | 设计，待实施 |
 | [family-capability-matrix](family-capability-matrix.md) | 20 包功能矩阵 | 待 B0 评审冻结 |
 
 ## 汇总

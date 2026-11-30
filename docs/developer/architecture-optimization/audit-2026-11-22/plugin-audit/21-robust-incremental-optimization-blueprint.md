@@ -369,6 +369,8 @@ HomeFence
 
 ### B9. 门禁、文档、发布（P1-16/17 + P2/P3）
 
+设计：`B9-gates-docs-release-design.md`。
+
 改动：
 
 - 10 个 `verify-*-single-source` 合并为一个声明式 scanner（规则表：glob + 禁止/必需正则 + 豁免）；
