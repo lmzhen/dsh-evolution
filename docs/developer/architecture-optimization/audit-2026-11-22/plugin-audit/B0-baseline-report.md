@@ -66,7 +66,7 @@ FAMILY_TIER=full node ../../node_modules/vitest/vitest.mjs run -c scripts/vitest
 - serial full：2,574/2,575，失败 `tool-skill-manage/tests/skill-observations.spec.ts:109`（`skillPlatformVersion` 在快速写入后仍返回旧 version，mtime 粒度 flake）。
 - 结论：full lane 有 target-claim 并发 flake + skill-observation mtime flake；不能把单次绿色当稳定基线；B0/B9 需记录/复现，CI 需稳定车道。
 
-原生 mirror 布局仍未能本地运行：① 直接用 overlay vitest 指向 mirror config 失败于 `ERR_MODULE_NOT_FOUND`；② 把 mirror `node_modules` 临时 junction 到 overlay 后，fast lane 166 files 全部 transform 失败，config 报告 client-kit 的 8 个 generated alias 缺失（`@lmzhen/dsh-evolution-client-kit/generated/*`）。junction 已恢复，未改仓库。原生 lane 必须在 CI 或完整 pnpm install + generated 输出的环境重跑。
+原生 mirror 布局仍未能本地运行：① 直接用 overlay vitest 指向 mirror config 失败于 `ERR_MODULE_NOT_FOUND`；② junction `node_modules` 后，发现 mirror 版 `line-adapter.mjs` 把 family root 算成 `<mirror>/harness-0.2.1`（已修为 native `<mirror>/packages`）；③ 补临时 root `tsconfig.base.json`、`vendor` 后 fast lane 进到 237 tests，但 tsconfig paths 继续指 `core/agent`、`interaction/commands` 等平台 source 布局，mirror 没有这些目录，transform 仍失败。结论：native lane 需要完整平台 checkout（CI）而不是 mirror 发布载体；临时 junction/tsconfig/vendor 已清理。
 
 ### 当前基线结论
 

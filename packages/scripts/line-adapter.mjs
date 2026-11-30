@@ -87,9 +87,12 @@ export function readPolicy(env = process.env) {
 /** Sources, in resolution order. `kind` is the line vocabulary the gate checks. */
 export function paths(env = process.env) {
   const mono = env.FAMILY_LINE_MONO ?? DEFAULTS.mono
+  // Native mirror layout has family packages at <workspace>/packages; only the
+  // overlay layout nests them under <platform>/packages/evolution.
+  const familyRoot = PARENT_NAME === 'evolution' ? join(WORKSPACE, 'packages', 'evolution') : join(WORKSPACE, 'packages')
   return {
     mono,
-    evo: env.FAMILY_LINE_EVO ?? join(mono, 'packages/evolution'),
+    evo: env.FAMILY_LINE_EVO ?? familyRoot,
     profileDir: env.FAMILY_LINE_PROFILE ?? DEFAULTS.profileDir,
     closureDir: env.FAMILY_LINE_CLOSURE ?? DEFAULTS.closureDir,
     upstreamPackages: env.FAMILY_LINE_UPSTREAM ?? DEFAULTS.upstreamPackages,
