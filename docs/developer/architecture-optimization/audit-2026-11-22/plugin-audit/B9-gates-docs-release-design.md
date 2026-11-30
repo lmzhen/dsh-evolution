@@ -45,7 +45,8 @@
 - 复核 P2-1 已复验：`state-auto` 6/6、`store-migration` 10/10、`store-provider` 5/5（overlay 本地）；
 - **full lane 串行全绿**：2594/2594（`--maxWorkers=1`；并行模式下 curator/installer 的已知时序 flake 不再出现）；
 - UI 截图已入库：`evidence/b9-*.png`；
-- 仍未完成：Linux CI vendor 复验、最终 tag 发布。
+- **已发布 0.62.0**：tag `v0.62.0`，release run `46430105542`；validate / cohort / pack / publish / verify published bytes 全绿（verify 首跑因 npm 传播 404，rerun 后 PASS）；20 包 `@lmzhen/*@0.62.0` 在 registry，latest=0.62.0；不建 GitHub Release。
+- **发布后 fresh registry profile**：`D:\dsh-homes\post-0620\profiles\fresh` 从 npm 安装 20 包全 0.62.0；host 启动成功；`/api/dsh-evolution/diagnostics` 返回 family-version=0.62.0、platform-pairing ok、platform-services ok。
 
 ## 1.5 vendor 模型与 scan 功能验证（2026-11-30）
 
