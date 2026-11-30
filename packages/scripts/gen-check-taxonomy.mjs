@@ -59,7 +59,7 @@ const WINDOW = /^\s*(\/\/|\/\*|\*|import\b|$)/
 const specFiles = []
 const visit = (dir) => {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === 'lib' || entry.name === 'dist' || entry.name.startsWith('.')) continue
+    if (entry.name === 'archive' || entry.name === 'node_modules' || entry.name === 'lib' || entry.name === 'dist' || entry.name.startsWith('.')) continue
     const full = join(dir, entry.name)
     if (entry.isDirectory()) { visit(full); continue }
     if (entry.name.endsWith('.spec.ts') && relative(TREE, full).split(/[\\/]/).includes('tests')) specFiles.push(full)
@@ -73,7 +73,7 @@ const stack = [TREE]
 while (stack.length > 0) {
   const dir = stack.pop()
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === 'lib' || entry.name === 'dist' || entry.name.startsWith('.')) continue
+    if (entry.name === 'archive' || entry.name === 'node_modules' || entry.name === 'lib' || entry.name === 'dist' || entry.name.startsWith('.')) continue
     const full = join(dir, entry.name)
     if (entry.isDirectory()) { stack.push(full); continue }
     if (entry.name.endsWith('.spec.ts') && relative(TREE, full).split(/[\\/]/).includes('tests')) census.push(full)

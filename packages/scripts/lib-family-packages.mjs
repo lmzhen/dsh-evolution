@@ -50,6 +50,8 @@ export const RETIRED_PACKAGE_DIRS = new Set()
 export const RETIRED_PACKAGE_NAMES = new Set()
 
 export const NON_PACKAGE_DIRS = new Set([
+  // Frozen failure evidence, not family code: never published or gated as a package.
+  'archive',
   'scripts', 'docs', 'node_modules', 'dist', 'dist.next',
   '.release-staging', '.release-staging.next', '.release-staging.previous',
   // W7.2 (2026-11-11): shared test fixtures (no manifest, imported through tsconfig paths). It was

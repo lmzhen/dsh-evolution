@@ -1868,8 +1868,8 @@
         "path": "src/report-map.js",
         "mode": "exact",
         "purpose": "report/candidate mapping",
-        "sha256": "d08c36e7e74cc16e6fa927fdfd9d79204d67355a3aaf100c77babdafde31e38a",
-        "bytes": 3135
+        "sha256": "2480f320bc8cb76e6d933e772010736ca26ba7e2ea82745475d57401e364ea81",
+        "bytes": 4347
       },
       {
         "path": "data/minhash_params.json",
