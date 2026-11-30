@@ -476,3 +476,36 @@ B0
 ## 10. 一句话总结
 
 **保留旧 family 的功能与包边界，删除重复权威、把失败变成 typed/loud、把锁/IO/状态/命令/客户端各收敛到一个源；每批小步、可回退、有等价证据；不再用新架构换功能。**
+
+## 11. 历史讨论的保留与作废
+
+DCR-85 新包已归档，但之前的 all 形态调研和 tool 审查**方法**仍然有效，具体结论不能直接搬。
+
+### 保留（方法/发布纪律）
+
+- 固定版本安装，不用 rolling `latest`；GitHub 安装锁 commit；
+- `engines.dsh` / platform-line / peer 范围必须真实校验；
+- 旧 family 的 `all` / `host` / `agent preset` 安装形态互斥，不能重复挂载；
+- all 形态的权限是并集，必须按安装形态披露模型工具/写入面；
+- 数据/API 用自己的命名空间；迁移只读旧目录；
+- 预构建 tarball、无 postinstall 下载、校验和/资产完整性；
+- tool 审查判据：是否模型需要、是否本插件域、是否与平台官方重叠、名称是否真实、副作用是否只落在本插件。
+
+这些应落到 B9（bundle schema/互斥/文档）和 B0（能力矩阵）里，而不是停留在新包文档。
+
+### 不直接迁移（新包特化结论）
+
+- 不把旧 family 压成一个新包；20 包边界保留；
+- 不采用新包的 `off/read-only/core/full/custom` tool 分组作为旧 family 的产品结构；旧 family 的能力开关是 `all`/`host`/preset + 各包 `Config`；
+- 新包 22 tool 的审计结论不直接对应旧 family 的模型工具；旧 family 的模型工具是 `memory`、`skill_manage`、`skill_search`、`maintenance_probe`、`merge_stage`（子代理），需在 B0/B7 按同一判据重新盘点；
+- 新包 `activity.append` / `usage.increment` 已退出，但旧 family 本来就不把这两个当模型工具；这是“旧路径已经正确”的证据，不是待迁移代码；
+- 新包 `skills.list/get` 与旧 family 的 platform skill catalog/provider/`skill_search` 不是同一实现；旧路径不存在同款重复，不能据此删旧能力；
+- 新包 discovery 三件是未完成状态记录器，旧 family 的 skill-discovery 是 catalog/domain cards/usage，二者不是同一功能；不能把新包的暂停结论套到旧 family。
+
+### 真正要延续到旧 family 的 tool 问题
+
+- 核对旧 family 五个模型工具是否与平台官方 `skill` loader、memory/session 能力重叠；
+- 核对 `all` 形态是否一次性暴露全部工具，是否需要在安装形态/参数层做披露或分组；
+- 核对工具名称是否与实际行为一致（尤其 `maintenance_probe`、`merge_stage` 的适用范围）。
+
+这些进入 B0 能力矩阵的“入口/工具”列，不另立新机制。
