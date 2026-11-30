@@ -8,7 +8,8 @@
     "node": "^22.19.0 || >=24.0.0"
   },
   "scripts": {
-    "test": "echo 'Tests run inside the DeepSeek Harness monorepo: vitest run packages/evolution/*/tests'"
+    "test": "echo 'Tests run inside the DeepSeek Harness monorepo: vitest run packages/evolution/*/tests'",
+    "test:vendor": "node packages/scripts/vendor-engine-test.mjs packages"
   },
   "repository": {
     "type": "git",
