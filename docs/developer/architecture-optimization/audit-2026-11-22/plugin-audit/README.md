@@ -52,7 +52,8 @@
 | [B3-io-seam-design](B3-io-seam-design.md) | B3 IO/平台接缝收敛设计 | P1+body 已实施；contract capability deferred B8 |
 | [B4-discovery-snapshot-design](B4-discovery-snapshot-design.md) | B4 发现域快照/投影设计 | P1/P2 关键项已实施；单 store command 待续 |
 | [B5-concurrency-kit-design](B5-concurrency-kit-design.md) | B5 并发 kit 单源设计 | kit/锁序/门禁/serial 单源已落地；lease/curator 明确不并入 |
-| [B6-state-provider-retirement-design](B6-state-provider-retirement-design.md) | B6 state provider 3→2 设计 | 设计，待实施 |
+| [B6-state-provider-retirement-design](B6-state-provider-retirement-design.md) | B6 state provider 3→2 设计 | v1 自动迁移 + 2 provider 已落地；真实 home 演练待续 |
+| [B7-core-layers-manifest-design](B7-core-layers-manifest-design.md) | B7 core 分层/manifest 设计 | 设计，待实施 |
 | [family-capability-matrix](family-capability-matrix.md) | 20 包功能矩阵 | 待 B0 评审冻结 |
 
 ## 汇总

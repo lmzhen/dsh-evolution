@@ -328,6 +328,8 @@ HomeFence
 
 ### B7. core 层边界、manifest、skill 真源（P1-13/19 + P2）
 
+设计：`B7-core-layers-manifest-design.md`。
+
 改动：
 
 - `layers.json` + gate：core 内目录分层（primitives/state/skill/io）禁止反向 import；
