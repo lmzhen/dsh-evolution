@@ -285,6 +285,8 @@ HomeFence
 
 ### B5. 并发 kit（P1-15）
 
+设计：`B5-concurrency-kit-design.md`。
+
 改动：
 
 - 把 `serial`、`lease`、`home-fence`、`target-lock`、`root-gate` 收进 `evolution-core/src/concurrency`；
