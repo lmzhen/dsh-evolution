@@ -16,7 +16,7 @@
 | `evolution-merge` | `@deepseek-ai/dsh-evolution-merge` | all, host | 161 | 9954 | merge 服务、16 verb、merge_stage、路由、恢复 | keep（B2） |
 | `evolution-merge-engine` | `@deepseek-ai/dsh-evolution-merge-engine` | — | 0 | 53 | vendored 筛选/报告映射/pipeline（vendor 测试 75 文件不在 spec 车道） | keep（B9 加车道） |
 | `evolution-curator` | `@deepseek-ai/dsh-evolution-curator` | all, host | 11 | 2749 | 技能生命周期整理/恢复/history/undo/health/reports | keep |
-| `evolution-approval` | `@deepseek-ai/dsh-evolution-approval` | all, host | 3 | 1137 | staged writes、4 routes、TTL、release、preview、session policy | keep |
+| `evolution-approval` | `@deepseek-ai/dsh-evolution-approval` | all, host | 3 | 1137 | staged writes、5 routes、TTL、release、preview、session policy | keep |
 | `evolution-review` | `@deepseek-ai/dsh-evolution-review` | all, host | 12 | 2520 | 后台 review 节奏、aux 投递、notice 状态机 | keep |
 | `evolution-maintenance` | `@deepseek-ai/dsh-evolution-maintenance` | all, host | 11 | 1610 | `maintenance_probe`、maintain scan/facts/validation | keep |
 | `evolution-activity` | `@deepseek-ai/dsh-evolution-activity` | all, host | 9 | 2901 | feedback store、replay、learning graph、threat scan、bounded activity | keep |

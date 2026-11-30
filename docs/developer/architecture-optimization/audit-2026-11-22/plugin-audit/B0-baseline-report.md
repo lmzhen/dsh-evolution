@@ -143,13 +143,13 @@ B9 将给 `bundle-rows.json` 加 schema 与闭包/互斥校验；B0 只记录，
 1. **基线版本不一致**：生产 desktop 0.61.0 vs mirror 0.61.3；B0 已建独立 canary `D:\dsh-homes\lab-b0\profiles\b0`（all@0.61.3，dump-config 通过），不动生产 profile。
 2. **web profile 陈旧且引用已不存在包**：升级路径必须覆盖 `@lmzhen/dsh-evolution-state` 0.50.0 → core 内的迁移。
 3. **生产 state 仍 v1 store**：B6 的 3→2 必须从真实 desktop marker 出发，先迁移再退休。
-4. **测试基线仍有 flake/环境缺口**：`unit-members`/`settings` 路径已修；fast 修后仍有一次未定位 flake，full 有 target-claim 并发 flake；`platform-line.json` 仍是 overlay fixture；原生 mirror lane 未跑通。
+4. **测试基线仍有 flake/环境缺口**：`unit-members`/`settings` 路径已修；fast 修后仍有一次未定位 flake，full 有 target-claim 并发 flake（未定为产品 race，仍属未解决测试债）；`platform-line.json` 仍是 overlay fixture；原生 mirror lane 未跑通。
 5. **能力矩阵已有 entry/medium/migration 列，但仍需逐行评审/冻结**；`bundleRows` 已进 JSON（32 all / 25 host）。
-6. **B0 交付物仍缺**：全量 gate 基线未跑；`layers.json` 已建初稿但 gate 未加。
+6. **B0 交付物缺口**：local gate 基线已记录（64 pass / 7 fail / 4 cannotDecide）但 7 fail 未 triage；`layers.json` 已建初稿但 gate 未加。
 
 ## 8. B0 退出条件
 
-- [x] 20 包自动矩阵初稿（package/forms/source/tests，不含入口/介质/迁移列）；
+- [x] 20 包自动矩阵初稿（package/forms/source/tests + bundleRows + entry/medium/migration）；
 - [x] fast lane 冒烟基线（带环境说明，依赖 overlay fixture）；
 - [x] profile/state marker 盘点；
 - [x] 模型工具/命令/路由/UI 入口初稿：`B0-entrypoints.md`（已按复核修正为 7 个模型工具/4 panel）；

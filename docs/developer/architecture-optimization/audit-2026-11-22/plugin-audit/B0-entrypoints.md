@@ -1,7 +1,7 @@
 # B0 入口清单：模型工具、命令、路由、UI
 
 - 日期：2026-11-30
-- 状态：初稿，待 B0 评审
+- 状态：初评完成；剩余 deferred：skill_manage action 分档、维护探针收窄、README/设置页披露
 - 目的：把“功能矩阵”从包级推到入口级，避免把“架构更干净”当成删除能力的理由。
 - 证据：源码 `ctx.tools.register` / command registry / HOST_ROUTES / client generated routes；详见各包 `src` 与 `tests`。
 

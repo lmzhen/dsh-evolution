@@ -6,7 +6,7 @@
 
 - 仓库 HEAD：`4ad3fb3df`（审计开始时工作区干净）；
 - 插件包：20 个 family 包（evolution-core / merge / merge-engine / commands / UI / host / activity / curator / review / approval / maintenance / discovery / skill-health / platform / memory / tool-skill-manage 等）；
-- 源码：521 个 `.ts`/`.tsx`，约 81k 行（排除 tests、lib、dist、node_modules、release-staging）；
+- 源码：503 个 `.ts`/`.tsx`，约 81k 行（排除 tests、lib、dist、node_modules、release-staging）；
 - 测试：548 个 `.spec.ts`；
 - 平台语义对照：`D:\dsh\harness-rc5`（`dsh-v0.2.2-rc.5` 源码）；
 - 架构基线：`85-versioned-snapshot-read.md`、`10-system-framework.md`、`11-target-architecture.md`、`80-p2-ledger.md`。

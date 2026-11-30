@@ -15,7 +15,7 @@
 
 ## 0. 当前事实（只作为差距基线）
 
-- 仓库 20 个 family 包，约 521 个 `src` 文件 / 8.1 万行；548 个 spec；103 个 gate、~69 个 verify 脚本；约 1,480 个导出。
+- 仓库 20 个 family 包，503 个 `src` 文件 / 8.1 万行；548 个 spec；103 个 gate、~69 个 verify 脚本；约 1,480 个导出。
 - 持久状态：`domain` / `store` / `store-v2` 三套 provider + 两代迁移；sidecar 文件分散在 state/runs/reports/feedback/usage/discovery/memory/projection。
 - IO：`io-node` 与 `io-platform` 同时挂载且都声明 default；family `io.ts` 自带 `.bak` 原子写。
 - 跨进程锁：HomeFence 是唯一写临界区，但进程内还有 `TargetLockSet`/`LeaseStore`/`HomeAuthority`/skill 私有串行等多套原语。

@@ -41,15 +41,15 @@ function rowForms() {
   const rows = []
   for (const row of roster.rows) {
     const text = row.body.join('\n')
+    const specs = [...text.matchAll(/name:\s*'([^']+)'/g)].map(match => match[1])
     const matched = []
     for (const name of FAMILY_NAMES) {
       const manifest = JSON.parse(readFileSync(join(packagesRoot, name, 'package.json'), 'utf8'))
-      if (text.includes(manifest.name)) {
-        const set = forms.get(name) ?? new Set()
-        for (const form of row.forms) set.add(form)
-        forms.set(name, set)
-        matched.push(name)
-      }
+      if (!specs.some(spec => spec === manifest.name || spec.startsWith(manifest.name + '/'))) continue
+      const set = forms.get(name) ?? new Set()
+      for (const form of row.forms) set.add(form)
+      forms.set(name, set)
+      matched.push(name)
     }
     rows.push({ id: row.id, group: row.group, forms: row.forms, packages: matched })
   }

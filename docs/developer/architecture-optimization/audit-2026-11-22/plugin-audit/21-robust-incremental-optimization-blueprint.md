@@ -24,7 +24,7 @@
 
 ### 1.1 新包失败的事实
 
-- 旧 family：20 包、约 521 个 `src` 文件 / 8.1 万行、548 spec；
+- 旧 family：20 包、503 个 `src` 文件 / 8.1 万行、548 spec；
 - 新包：44 个 `src` 文件 / 5,288 行、28 spec / 104 tests；
 - 新包只覆盖最小 7 domain、20 tool、一个 settings section；
 - 旧 family 的 skill-discovery/domain cards/`skill_search`、usage/quality/feedback、merge engine、review/approval/maintenance/health、完整 UI、学习图、迁移覆盖面均未等价。
@@ -504,7 +504,7 @@ DCR-85 新包已归档，但之前的 all 形态调研和 tool 审查**方法**�
 
 ### 真正要延续到旧 family 的 tool 问题
 
-- 核对旧 family 五个模型工具是否与平台官方 `skill` loader、memory/session 能力重叠；
+- 核对旧 family 7 个模型工具名称是否与平台官方 `skill` loader、memory/session 能力重叠；
 - 核对 `all` 形态是否一次性暴露全部工具，是否需要在安装形态/参数层做披露或分组；
 - 核对工具名称是否与实际行为一致（尤其 `maintenance_probe`、`merge_stage` 的适用范围）。
 
