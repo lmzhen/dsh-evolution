@@ -43,3 +43,10 @@ describe('merge state v4 migration', () => {
     expect(await readV4Readiness(io, home)).toMatchObject({ ok: false, code: 'merge-state-needs-repair' })
   })
 })
+
+it('bootstraps a fresh profile with no merge directory', async () => {
+  const home = await tempRoot('dsh-merge-fresh-')
+  const result = await migrateMergeStateToV4(nodeEvolutionIo(), home)
+  expect(result.ok).toBe(true)
+  expect(await readV4Readiness(nodeEvolutionIo(), home)).toMatchObject({ ok: true, schema: 4 })
+})

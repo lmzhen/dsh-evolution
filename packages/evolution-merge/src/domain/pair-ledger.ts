@@ -74,13 +74,13 @@ export async function normalizePairLedger(io: EvolutionIoLike, home: string): Pr
   const v4 = await readV4Readiness(io, home)
   if (v4.ok) return { ok: true, migrated: false }
   if (v4.code !== 'merge-state-normalize-required' && v4.code !== 'merge-state-v4-required') return { ok: false, migrated: false, message: v4.code + ': ' + v4.message }
-  let v3 = await readStateReadiness(io, home)
-  if (!v3.ok) return { ok: false, migrated: false, message: v3.code + ': ' + v3.message }
+  // A fresh profile has no v3 state either: create the empty v3 bootstrap
+  // BEFORE reading readiness (the old order refused a fresh profile).
   if (v4.code === 'merge-state-v4-required') {
     await transactIo(io, mergeStatePath(home), current => current === null ? JSON.stringify({ schemaVersion: 3, rows: [] }) + '\n' : current)
-    v3 = await readStateReadiness(io, home)
-    if (!v3.ok) return { ok: false, migrated: false, message: v3.code + ': ' + v3.message }
   }
+  const v3 = await readStateReadiness(io, home)
+  if (!v3.ok) return { ok: false, migrated: false, message: v3.code + ': ' + v3.message }
   const backup = await createPre1bBackup(io, home)
   if (!backup.ok) return { ok: false, migrated: false, message: backup.code + ': ' + backup.message }
   await adoptLegacyProduction(io, home)
