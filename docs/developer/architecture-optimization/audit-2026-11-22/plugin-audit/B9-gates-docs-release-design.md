@@ -35,6 +35,15 @@
 - overlay `node packages/evolution/scripts/build-lib.mjs` 成功：server lib + client bundles 全部写出（evolution-ui client 482.60 kB / gzip 130.28 kB 等）；
 - 这是构建链证据，不是发布；未 bump/tag/publish。
 
+## 1.4 fresh web profile 验收（2026-11-30）
+
+- 20 个 tarball 安装到 lab-b9，fresh profile 启动成功；
+- 模型选择、会话、`/evolution doctor` / `/evolution merge doctor` 均可用；
+- 发现并修复：
+  - io-platform 在 workspace-write sandbox 下无法写 family home → io-node 恢复唯一 default；
+  - fresh merge state bootstrap 顺序错误 → 新增测试；
+- 仍未完成：merge scan 完整成功路径（本地 int8 模型缺失，需 `mergeModelsRoot`），UI 主面板/设置面板截图，真实 desktop v1 host rehearsal。
+
 ## 2. 门禁收敛
 
 ### 2.1 声明式 scanner

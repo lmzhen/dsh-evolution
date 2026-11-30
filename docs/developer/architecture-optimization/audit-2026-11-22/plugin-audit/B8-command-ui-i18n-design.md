@@ -48,6 +48,16 @@
 - `evolution-commands` CI-only 套件 **178/178**；
 - 剩余中文：`migration.ts` 启动日志、`preset-source.ts` 不渲染文案、doctor 报告英文 findings（翻译 pass 留后续）。
 
+## 1.4 fresh web profile 真机验收（2026-11-30）
+
+- lab profile：`D:\dsh-homes\lab-b9\profiles\b9`，依赖从 overlay `dist` 的 20 个 tarball 安装；DSH 0.2.2-rc.5；
+- 模型：DeepSeek-V4.1-Flash（API key 来源为现有 credentials，未改模型/种子/降级）；
+- 会话：`hi` 正常返回；`/evolution doctor`、`/evolution merge doctor` 在 UI 渲染为 `evolution · 诊断/state` 行；
+- 截图：`D:\dsh\_lab\b9-session.png`、`b9-merge-doctor.png`；
+- 发现的 fresh-profile P1：
+  1. 平台 `ctx.fs` 默认 workspace-write sandbox 拒绝写 `$DSH_HOME/evolution/merge/...` → B3 已 supersede 为 io-node 唯一 default；
+  2. fresh profile 无 merge 目录时 `normalizePairLedger` 先读 v3 再 bootstrap → 已修，新增 fresh-profile 测试。
+
 ## 2. 目标
 
 ### 2.1 command fallback 单源
