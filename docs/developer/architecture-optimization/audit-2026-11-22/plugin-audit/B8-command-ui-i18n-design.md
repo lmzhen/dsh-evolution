@@ -1,7 +1,7 @@
 # B8 设计：命令/UI/i18n/client 单源
 
 - 日期：2026-11-30
-- 状态：设计，待实施
+- 状态：merge fallback 单源已落地；locale/UI 待续
 - 范围：21 的 B8（P1-10/11/18 + P2）
 - 不变量：一套 command fallback；人类输出统一 locale 出口；client-kit 收编纯函数；8 语言 catalog 不重做。
 
@@ -20,6 +20,12 @@
 - `zh/en/ja` 快捷常量与生成字典存在双口径；
 - core 纯函数与 client-kit 同名小函数重复；
 - 未做 8 语言命令输出快照/UI 真机截图。
+
+## 1.1 已实施（2026-11-30）
+
+- 删除 `evolution-merge-ui/src/client/fallbacks.ts`；
+- merge 面板 fallback 改为从 client-kit 生成的 `FALLBACKS.merge.command` 派生；
+- `verify-io-single-default` 增加“UI 不得保留静态 fallback 表”检查。
 
 ## 2. 目标
 

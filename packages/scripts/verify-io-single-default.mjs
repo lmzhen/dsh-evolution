@@ -3,7 +3,7 @@
 // - io-platform owns the default; io-node must not declare one.
 // - io-node is not a published bundle row.
 // - the retired family atomicWriteFiles writer must not come back.
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
 import { stripComments } from './lib-source-text.mjs'
 
@@ -54,6 +54,8 @@ const walk = (dir) => {
   }
 }
 try { walk(coreSrc) } catch { failures.push('evolution-core/src is unreadable') }
+
+if (existsSync(join(root, 'evolution-merge-ui', 'src', 'client', 'fallbacks.ts'))) failures.push('merge UI still carries a static fallback table')
 
 const barrelBaseline = read('scripts/root-barrel-baseline.json')
 const barrelIndex = read('evolution-core/src/index.ts')
