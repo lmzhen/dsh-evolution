@@ -1,7 +1,7 @@
 # B9 设计：门禁、文档、发布
 
 - 日期：2026-11-30
-- 状态：设计，待实施
+- 状态：vendor test 入口已落地；gate 合并/schema/发布待续
 - 范围：21 的 B9（P1-16/17 + P2/P3）
 - 不变量：门禁脚本数量下降、规则声明式、发布证据与 claim 同层、vendor test 进门禁、fresh profile 验收。
 
@@ -13,6 +13,13 @@
 - `bundle-rows.json` 与 host/all spec 体积大；
 - 文档仍含历史批次描述，未生成当前包/层/path 图；
 - 发布链：tag CI + OIDC，scope `@lmzhen`，不建 GitHub Release。
+
+## 1.1 已实施（2026-11-30）
+
+- 新增 `packages/scripts/vendor-engine-test.mjs`；
+- 有模型时跑 `node --test`，无模型时输出 `SKIP — model root missing ...` 并退出 0；
+- `package.json` 增加 `test:vendor`；
+- 当前本机缺 `potion-multilingual-128M-int8`，所以状态是显式 SKIP，不是 pass。
 
 ## 2. 门禁收敛
 
