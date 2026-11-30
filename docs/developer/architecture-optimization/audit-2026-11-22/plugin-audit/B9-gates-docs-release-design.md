@@ -47,6 +47,7 @@
 - UI 截图已入库：`evidence/b9-*.png`；
 - **已发布 0.62.0**：tag `v0.62.0`，release run `46430105542`；validate / cohort / pack / publish / verify published bytes 全绿（verify 首跑因 npm 传播 404，rerun 后 PASS）；20 包 `@lmzhen/*@0.62.0` 在 registry，latest=0.62.0；不建 GitHub Release。
 - **发布后 fresh registry profile**：`D:\dsh-homes\post-0620\profiles\fresh` 从 npm 安装 20 包全 0.62.0；host 启动成功；`/api/dsh-evolution/diagnostics` 返回 family-version=0.62.0、platform-pairing ok、platform-services ok。
+- **已发布 0.62.1**：tag `v0.62.1`，release run `46452622431`（cohort 首跑 test-only ENOENT flake，rerun 后全绿）；20 包 `@lmzhen/*@0.62.1` latest=0.62.1；本版只改 `DEFAULT_REVIEW_TIMEOUT_MS` 120s→300s、README 与默认值测试；issue #27 已回复并附 3080 长会话 aux 实测（616k 前缀，3 请求，`cacheReadTokens=619136`，`inputTokens=327`，约 11.8s completed）。
 
 ## 1.5 vendor 模型与 scan 功能验证（2026-11-30）
 
