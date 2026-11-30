@@ -27,6 +27,7 @@
  * @module @deepseek-ai/dsh-evolution-core/skill-history
  */
 
+import { withWrite } from './concurrency/index.ts'
 import { join } from 'node:path'
 import { transactIo, type EvolutionIoLike } from './io.ts'
 import { isPresent, isUnknown, probeText } from './probe.ts'
@@ -742,7 +743,7 @@ export async function recordVersions(
       return JSON.stringify({ version: HISTORY_INDEX_VERSION, versions }, null, 2)
     })
   }
-  if (fence !== undefined) await fence.run(write)
+  if (fence !== undefined) await withWrite({ fence }, write)
   else await write()
   // v46 lint: `raceRefused` is set inside the transact task (the analyzer sees only the literal
   // initializer), and the refusal is the S3.1 case this branch exists for.

@@ -27,6 +27,7 @@
  * read as archives and never pruned (rc.72 G-2).
  */
 
+import { withWrite } from './concurrency/index.ts'
 import { transactIo, type EvolutionIoLike } from './io.ts'
 import { dirname, join } from 'node:path'
 
@@ -294,7 +295,7 @@ export async function appendEvolutionEvent(
       return JSON.stringify({ version: EVENT_LOG_VERSION, events: [...events, record] }, null, 2)
     })
   }
-  if (fence !== undefined) await fence.run(write)
+  if (fence !== undefined) await withWrite({ fence }, write)
   else await write()
   if (assigned === 0) {
     throw new Error(`${refuseMessage || 'evolution event log is malformed and was not touched'}: ${path}`)

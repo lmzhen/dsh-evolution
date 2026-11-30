@@ -3,6 +3,7 @@
  * Format-compatible with Hermes Agent / hermes-claw core fields.
  */
 
+import { withWrite } from './concurrency/index.ts'
 import { join } from 'node:path'
 import { isRecord } from './guards.ts'
 import { nodeEvolutionIo, transactIo, type EvolutionIoLike } from './io.ts'
@@ -312,7 +313,7 @@ export async function mutateUsage(
       return JSON.stringify(Object.fromEntries(map.entries()), null, 2)
     })
   }
-  if (options.fence !== undefined) await options.fence.run(run)
+  if (options.fence !== undefined) await withWrite({ fence: options.fence }, run)
   else await run()
 }
 

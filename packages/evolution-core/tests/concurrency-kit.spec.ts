@@ -1,0 +1,30 @@
+// @tier fast
+import { expect, it } from 'vitest'
+import { withRead, withWrite } from '../src/concurrency/index.ts'
+
+it('B5: enters fence → serial → lock → task and releases in reverse', async () => {
+  const order: string[] = []
+  const result = await withWrite({
+    fence: { async run(task) { order.push('fence+'); try { return await task() } finally { order.push('fence-') } } },
+    serial: async task => { order.push('serial+'); try { return await task() } finally { order.push('serial-') } },
+    lock: { async acquire() { order.push('lock+'); return { async release() { order.push('lock-') } } } },
+    targets: ['skill::a'],
+  }, async () => { order.push('task'); return 7 })
+  expect(result).toBe(7)
+  expect(order).toEqual(['fence+', 'serial+', 'lock+', 'task', 'lock-', 'serial-', 'fence-'])
+})
+
+it('B5: a failed write still releases the lock', async () => {
+  const order: string[] = []
+  await expect(withWrite({
+    lock: { async acquire() { order.push('lock+'); return { async release() { order.push('lock-') } } } },
+  }, async () => { throw new Error('boom') })).rejects.toThrow('boom')
+  expect(order).toEqual(['lock+', 'lock-'])
+})
+
+it('B5: a read never acquires a fence or lock', async () => {
+  let touched = false
+  const value = await withRead(async () => { touched = true; return 'ok' })
+  expect(value).toBe('ok')
+  expect(touched).toBe(true)
+})

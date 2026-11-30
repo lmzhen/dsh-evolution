@@ -108,6 +108,7 @@
         "evolution-core::tests/authority.spec.ts",
         "evolution-core::tests/citations.spec.ts",
         "evolution-core::tests/commit-merge-fence-lease.spec.ts",
+        "evolution-core::tests/concurrency-kit.spec.ts",
         "evolution-core::tests/content-hash.spec.ts",
         "evolution-core::tests/contracts.spec.ts",
         "evolution-core::tests/errors.spec.ts",
@@ -455,6 +456,7 @@
         "evolution-core::tests/commit-merge-fence-lease.spec.ts",
         "evolution-core::tests/commit-merge-revision.spec.ts",
         "evolution-core::tests/commit-merge.spec.ts",
+        "evolution-core::tests/concurrency-kit.spec.ts",
         "evolution-core::tests/content-hash.spec.ts",
         "evolution-core::tests/content-limit-repair.spec.ts",
         "evolution-core::tests/contracts.spec.ts",
@@ -1185,6 +1187,7 @@
         "evolution-core::tests/commit-merge-fence-lease.spec.ts",
         "evolution-core::tests/commit-merge-revision.spec.ts",
         "evolution-core::tests/commit-merge.spec.ts",
+        "evolution-core::tests/concurrency-kit.spec.ts",
         "evolution-core::tests/content-hash.spec.ts",
         "evolution-core::tests/content-limit-repair.spec.ts",
         "evolution-core::tests/contracts.spec.ts",
@@ -1846,6 +1849,7 @@
         "evolution-core::tests/commit-merge-fence-lease.spec.ts",
         "evolution-core::tests/commit-merge-revision.spec.ts",
         "evolution-core::tests/commit-merge.spec.ts",
+        "evolution-core::tests/concurrency-kit.spec.ts",
         "evolution-core::tests/content-hash.spec.ts",
         "evolution-core::tests/content-limit-repair.spec.ts",
         "evolution-core::tests/contracts.spec.ts",
@@ -2429,11 +2433,11 @@
   "counts": {
     "fast": {
       "gates": 75,
-      "specs": 167
+      "specs": 168
     },
     "pre-tag": {
       "gates": 75,
-      "specs": 477
+      "specs": 478
     },
     "ci-only": {
       "gates": 10,
@@ -2441,16 +2445,16 @@
     },
     "full(ci=off)": {
       "gates": 75,
-      "specs": 477
+      "specs": 478
     },
     "full(ci=on)": {
       "gates": 85,
-      "specs": 548
+      "specs": 549
     }
   },
   "specs": {
-    "total": 576,
-    "marked": 548,
+    "total": 577,
+    "marked": 549,
     "unmarked": 28
   }
 }

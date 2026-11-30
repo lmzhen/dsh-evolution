@@ -5,6 +5,7 @@
  * @module @deepseek-ai/dsh-evolution-core
  */
 
+import { withWrite } from './concurrency/index.ts'
 import { createHash } from 'node:crypto'
 import { isRecord } from './guards.ts'
 import { join } from 'node:path'
@@ -122,6 +123,6 @@ export async function recordMutation(
       return JSON.stringify({ version: MUTATIONS_FILE_VERSION, records: trimmed }, null, 2)
     })
   }
-  if (fence !== undefined) await fence.run(write)
+  if (fence !== undefined) await withWrite({ fence }, write)
   else await write()
 }

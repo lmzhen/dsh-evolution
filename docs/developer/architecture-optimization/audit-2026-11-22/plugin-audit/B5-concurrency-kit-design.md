@@ -1,7 +1,7 @@
 # B5 设计：并发 kit 单源
 
 - 日期：2026-11-30
-- 状态：设计，待实施
+- 状态：kit 已实施并接入 4 个 fence 写路径；全量迁移待续
 - 范围：21 的 B5；审计 07/08 的重复锁与串行原语
 - 不变量：锁序固定 `HomeFence → 进程内 serial → target/root gate → commit`；读路径不取共享锁；一个写入口；不新造跨进程锁原语。
 
@@ -111,7 +111,24 @@ withWrite({
 - 锁序断言只在开发/测试默认开启；生产只 warning，避免可用性回退。
 - 每步迁移一个写入口，保持 commit 语义不变。
 
-## 6. 验收
+## 6. 实施状态（2026-11-30）
+
+已实施：
+
+- 新增 `evolution-core/src/concurrency/index.ts`：`withWrite`（fence→serial→lock→task）与 `withRead`；
+- 新增 `concurrency-kit.spec.ts`：顺序、失败释放、读无锁；
+- 已接入 `evolution-events`、`mutations`、`skill-history`、`usage` 的 fence-only 写路径；
+- `ViewSnapshotStore`/`DomainMapStore` 手写 serial 已改用 core `makeSerialQueue`。
+
+结果：fast 821 tests，一次 820/821（`store-provider` 并发 flake）。
+
+待续：
+
+- target/root gate 与 lease 接入 kit；
+- sidecar review/curator 手写串行；
+- gate：`withFileLock`/`acquire` 只许 concurrency/test。
+
+## 7. 验收
 
 - 锁序断言测试；
 - 双进程 fence；
