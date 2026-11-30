@@ -43,7 +43,6 @@ export interface EngineScreeningDeps {
   readonly io: EvolutionIoLike
   readonly home: string
   readonly engine: EngineScreenPort
-  readonly select: (report: Record<string, unknown>) => CandidateSelection
   /** Static config or a live getter; the getter keeps `mergeModelsRoot` hot-reloadable. */
   readonly cfg?: Record<string, unknown> | (() => Record<string, unknown> | undefined)
   readonly credentials?: () => Promise<RetrievalCredentials>
@@ -167,7 +166,8 @@ export function createEngineScreening(deps: EngineScreeningDeps) {
     if (!result.ok) {
       throw new Error('engine screen failed: ' + result.error.code + (result.error.stage === undefined ? '' : ' @' + result.error.stage) + (result.error.detail === undefined ? '' : ': ' + result.error.detail))
     }
-    const selection = result.selection ?? deps.select(result.report)
+    const selection = result.selection
+    if (selection === undefined) throw new Error('engine screen returned no selection')
     if (deps.onSelection !== undefined) await deps.onSelection(selection, runId, cards)
     const degraded = selection.reportOnly
       .filter(row => (row as { error?: unknown }).error === true)

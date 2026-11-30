@@ -1,7 +1,7 @@
 # B2 设计：merge 生产接线收敛
 
 - 日期：2026-11-30
-- 状态：设计，待 native/CI 门通过后实施
+- 状态：实施中；核心接线已提交，ports factory 待下一提交
 - 范围：21 的 B2；审计 P1-7（resume 漏 stageHooks）、P1-8（unitFor 双实例）、P1-9（selector 双实现）
 - 不变量：一次 run 只有一个 UnitTransaction、一个 ports 工厂、一个 selector 实现；生产路径与测试路径必须是同一对象。
 
@@ -87,7 +87,24 @@ function makeRunPorts(runId: string, mode: RunMode, options: {...}): {
 - 唯一 unit 注入需要 index 与 tests 同步；若出问题，临时保留 `unitFor` 的旧构造一个批次，但不得长期双源。
 - selector 删除 host dead code 前先保留 worker 端到端测试；若 engine 导出不便，host `select.ts` 改为 `export { selectWithErrors } from engine` 一版，再删。
 
-## 6. 验收
+## 6. 实施状态（2026-11-30）
+
+已实施：
+
+- `index.ts` 构造唯一 `MergeUnitTransactions`（带 `isActive`/`resolveFence`/`serial`），经 `createMergeRuntime({ unit })` 注入；runtime 用一次 `resolvedUnit`，不再每个调用点 new；
+- resume channel ports 补 `stageHooks`；round2 原有；
+- selector 下沉到 engine `report-map.js` 的 `selectWithErrors`，worker 直接用；host `adapters/select.ts` 删除，engine-screen 缺 selection 即 fail；测试改 import engine。
+
+结果：fast 817/817、full 2589/2589（overlay 从改动后源码；engine lib 在 overlay 重建，未入库）。
+
+待完成：
+
+- 6 处 ports 组装完全收敛为一个 factory（当前只修了字段泄漏，未消除重复）；
+- 真实 resume round2 stageHooks 测试；
+- unit-run-inactive 装配测试；
+- worker selector fixture 端到端。
+
+## 7. 验收
 
 - 6 处 ports 矩阵测试；
 - resume 真实 child round2 + stageHooks 测试；

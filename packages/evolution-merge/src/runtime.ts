@@ -140,6 +140,9 @@ export function unitFor(deps: MergeRuntimeDeps): UnitTransaction | undefined {
 }
 
 export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService {
+  // One fallback instance for this runtime; production injects deps.unit with the
+  // isActive/resolveFence configuration, tests may omit it. Never new per call site.
+  const resolvedUnit = unitFor(deps)
   const ledger = () => pairLedger(deps.io, deps.home, deps.fence)
   const readOnly = createReadOnlyMergeService(deps.io, deps.home)
   const timeout = deps.timeoutMinutes > 0 ? deps.timeoutMinutes : undefined
@@ -237,7 +240,7 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
               ...(deps.cwd === undefined ? {} : { cwd: deps.cwd }),
               timeoutMs: params.mergePairTimeoutMinutes * 60_000,
               approval,
-              commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(unitFor(deps) === undefined ? {} : { unit: unitFor(deps) }),
+              commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(resolvedUnit === undefined ? {} : { unit: resolvedUnit }),
             ...(params.limitsSnapshot === undefined ? {} : { limits: params.limitsSnapshot.skillLimits }),
               ...(deps.isBlocked === undefined ? {} : { isBlocked: deps.isBlocked }),
               ...stageHooks,
@@ -300,7 +303,7 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
             ...(deps.cwd === undefined ? {} : { cwd: deps.cwd }),
             timeoutMs: params.mergePairTimeoutMinutes * 60_000,
             approval: params.mergeApproval,
-            commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(unitFor(deps) === undefined ? {} : { unit: unitFor(deps) }),
+            commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(resolvedUnit === undefined ? {} : { unit: resolvedUnit }),
             ...(params.limitsSnapshot === undefined ? {} : { limits: params.limitsSnapshot.skillLimits }),
             ...(deps.isBlocked === undefined ? {} : { isBlocked: deps.isBlocked }),
             ...stageHooks,
@@ -336,7 +339,7 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
             ...(deps.cwd === undefined ? {} : { cwd: deps.cwd }),
             timeoutMs: params.mergePairTimeoutMinutes * 60_000,
             approval: params.mergeApproval,
-            commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(unitFor(deps) === undefined ? {} : { unit: unitFor(deps) }),
+            commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(resolvedUnit === undefined ? {} : { unit: resolvedUnit }),
             ...(params.limitsSnapshot === undefined ? {} : { limits: params.limitsSnapshot.skillLimits }),
             ...(deps.isBlocked === undefined ? {} : { isBlocked: deps.isBlocked }),
             ...stageHooks,
@@ -420,7 +423,7 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
         const undoRunId = receipts[0]!.parentRunId ?? receipts[0]!.runId
         const undoRegistry = deps.registry as unknown as RunRegistry
         if (undoRegistry.runs('merge').some(run => run.id === undoRunId && run.supersededAt !== undefined)) return fail('undo', 'run-superseded', '该 run 已因技能树 restore 失效，不能再 undo：' + undoRunId, '运行 /evolution merge runs 查看失效标记')
-        const unit = unitFor(deps)
+        const unit = resolvedUnit
         const result = await runUndoOperation({ io: deps.io, home: deps.home, runId: undoRunId, port: skillLibraryUndoPort(deps.skills), now: deps.now, target: command.target, ...(deps.fence === undefined ? {} : { fence: deps.fence }), ...(unit === undefined ? {} : { finalizeUnit: id => unit.finalize.call(unit, id) }) })
         return result.ok ? { ok: true, text: result.message } : fail('undo', 'undo-failed', result.message, '检查回执与暂存后重试')
       }
@@ -484,16 +487,17 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
             channel: deps.channel, parent, allow: deps.allow,
             ...(deps.cwd === undefined ? {} : { cwd: deps.cwd }),
             timeoutMs: params.mergePairTimeoutMinutes * 60_000,
-            approval: params.mergeApproval, commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(unitFor(deps) === undefined ? {} : { unit: unitFor(deps) }),
+            approval: params.mergeApproval, commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(resolvedUnit === undefined ? {} : { unit: resolvedUnit }),
             ...(params.limitsSnapshot === undefined ? {} : { limits: params.limitsSnapshot.skillLimits }),
             ...(deps.isBlocked === undefined ? {} : { isBlocked: deps.isBlocked }),
+            ...stageHooks,
           }),
           round2WithRun: createNewChildRound2({
             io: deps.io, home: deps.home, cards, channel: deps.channel, parent,
             parentRunId: (runId: string) => runId,
             allow: deps.allow, ...(deps.cwd === undefined ? {} : { cwd: deps.cwd }),
             timeoutMs: params.mergePairTimeoutMinutes * 60_000,
-            commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(unitFor(deps) === undefined ? {} : { unit: unitFor(deps) }),
+            commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(resolvedUnit === undefined ? {} : { unit: resolvedUnit }),
             ...(params.limitsSnapshot === undefined ? {} : { limits: params.limitsSnapshot.skillLimits }),
             ...(deps.isBlocked === undefined ? {} : { isBlocked: deps.isBlocked }),
             ...stageHooks,
@@ -599,7 +603,7 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
               parentRunId: (runId: string) => runId,
               allow: deps.allow, ...(deps.cwd === undefined ? {} : { cwd: deps.cwd }),
               timeoutMs: params.mergePairTimeoutMinutes * 60_000,
-              commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(unitFor(deps) === undefined ? {} : { unit: unitFor(deps) }),
+              commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(resolvedUnit === undefined ? {} : { unit: resolvedUnit }),
             ...(params.limitsSnapshot === undefined ? {} : { limits: params.limitsSnapshot.skillLimits }),
               ...(deps.isBlocked === undefined ? {} : { isBlocked: deps.isBlocked }),
               ...stageHooks,

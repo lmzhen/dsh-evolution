@@ -5,7 +5,6 @@ import type { Context as HostContext } from '@deepseek-ai/cordis/src/context.ts'
 
 type Context = Omit<CordisContext, 'logger'> & HostContext
 import { screen as engineScreen } from '@deepseek-ai/dsh-evolution-merge-engine'
-import { selectWithErrors } from './adapters/select.ts'
 import { createEngineScreening, createProcessEngineScreen, type EngineScreenPort } from './adapters/engine-screen.ts'
 import { createEngineRunner, type EvolutionLlmLike } from './adapters/model-runner.ts'
 import { resolveRetrievalCredentials } from './domain/retrieval-credentials.ts'
@@ -237,10 +236,11 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
       io, ctx, authority: authorityFrom({ origin: 'subagent' }),
       limits: limitsSnapshot.skillLimits,
     })
+    // One UnitTransaction for recovery and every authoring commit; runtime must not new its own.
+    const unit = new MergeUnitTransactions({ io, home, backend: skillLibraryUnitBackend(skills), claim: targetClaimUnitPort(io, home, () => Date.now()), now: () => Date.now(), isActive: async runId => await runs.hasOwner(runId), serial: async task => await skills.runSerial(task), resolveFence: () => homeFenceFrom(ctx as unknown as { get(name: string): unknown }) })
     void ready.then(value => {
       if (!value.ok) { ctx.logger.warn('merge state is not ready: ' + value.code + ': ' + value.message); return }
-      const unit = new MergeUnitTransactions({ io, home, backend: skillLibraryUnitBackend(skills), claim: targetClaimUnitPort(io, home, () => Date.now()), now: () => Date.now(), isActive: async runId => await runs.hasOwner(runId), serial: async task => await skills.runSerial(task), resolveFence: () => homeFenceFrom(ctx as unknown as { get(name: string): unknown }) })
-      const cards = async () => await readSkillCards(skills)
+        const cards = async () => await readSkillCards(skills)
       void (async () => {
         // NFR-05: load the shared run index BEFORE recovery. Recovery settles through the
         // registry's controlled orphan upgrade (settleRecovered), which is the only way a
@@ -295,7 +295,6 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
       io,
       home,
       engine: { screen: createProcessEngineScreen(engineScreen as unknown as EngineScreenPort['screen']) },
-      select: selectWithErrors,
       cfg: liveEngineConfig,
       credentials: async () => await resolveRetrievalCredentials(ctx as unknown as { get(name: string): unknown }),
       ...(runner === undefined ? {} : { runner }),
@@ -360,7 +359,7 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
     const commands = commandsPort(scope)
     if (commands === undefined) return
     const runtime = createMergeRuntime({
-      io, home, registry: runs, skills, now: () => Date.now(), getParams, getPlatformWrite,
+      io, home, registry: runs, skills, unit, now: () => Date.now(), getParams, getPlatformWrite,
       fence: homeFence,
       ...(defaultModel === undefined ? {} : { model: defaultModel.currentSelection().model }),
       channel, parent: undefined, allow: ['merge_stage'], timeoutMinutes: startupParams.mergeRunTimeoutMinutes,

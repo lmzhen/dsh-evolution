@@ -1,8 +1,8 @@
 // @tier pre-tag
 import { expect, it } from 'vitest'
-import { selectWithErrors } from '../src/adapters/select.ts'
+import { selectWithErrors } from '@deepseek-ai/dsh-evolution-merge-engine'
 
-it('host selector keeps judge errors in reportOnly for every level', () => {
+it('engine selector keeps judge errors in reportOnly for every level', () => {
   const selection = selectWithErrors({ pairs_final: [
     { a: 'a', b: 'b', level: 'L0', verdict_id: -1, reason: 'judge down', error: true },
     { a: 'c', b: 'd', level: 'L2', verdict_id: -1, reason: 'judge down', error: true },
