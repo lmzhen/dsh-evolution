@@ -66,7 +66,7 @@ FAMILY_TIER=full node ../../node_modules/vitest/vitest.mjs run -c scripts/vitest
 - serial full：2,574/2,575，失败 `tool-skill-manage/tests/skill-observations.spec.ts:109`（`skillPlatformVersion` 在快速写入后仍返回旧 version，mtime 粒度 flake）。
 - 结论：full lane 有 target-claim 并发 flake + skill-observation mtime flake；不能把单次绿色当稳定基线；B0/B9 需记录/复现，CI 需稳定车道。
 
-原生 mirror 布局仍未能本地运行：用 overlay vitest 指向 mirror 的 `packages/scripts/vitest.family.config.mjs` 失败于 `ERR_MODULE_NOT_FOUND`（mirror `node_modules` 不完整）；必须在 CI 或完整 pnpm install 环境重跑。
+原生 mirror 布局仍未能本地运行：① 直接用 overlay vitest 指向 mirror config 失败于 `ERR_MODULE_NOT_FOUND`；② 把 mirror `node_modules` 临时 junction 到 overlay 后，fast lane 166 files 全部 transform 失败，config 报告 client-kit 的 8 个 generated alias 缺失（`@lmzhen/dsh-evolution-client-kit/generated/*`）。junction 已恢复，未改仓库。原生 lane 必须在 CI 或完整 pnpm install + generated 输出的环境重跑。
 
 ### 当前基线结论
 
