@@ -306,6 +306,8 @@ HomeFence
 
 ### B6. 状态 provider 退休（P1-14）
 
+设计：`B6-state-provider-retirement-design.md`。
+
 前置：B0 marker 覆盖率证据。
 
 改动：
