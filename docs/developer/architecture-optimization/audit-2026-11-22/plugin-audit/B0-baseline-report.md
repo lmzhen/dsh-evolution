@@ -61,9 +61,10 @@ FAMILY_TIER=full node ../../node_modules/vitest/vitest.mjs run -c scripts/vitest
 结果：
 
 - 第一次：477 files / 2,575 tests，2,574 pass、1 fail（`unit-members.spec.ts` 路径契约，已修）；
-- 第二次：2 个 `evolution-merge/tests/target-claim.spec.ts` 失败；单独跑该文件 2/2 通过，说明是并发/时序 flake；
-- 第三次（JSON reporter）：**477 files / 2,575 tests 全部通过**。
-- 结论：full lane 有并行 flake，不能把单次绿色当作稳定基线；B0/B9 需记录/复现 flake，并在 serial lane 或 CI 上取稳定基线。
+- 第二次：2 个 `evolution-merge/tests/target-claim.spec.ts` 失败；单独跑 2/2 通过，说明是并发/时序 flake；
+- 第三次（JSON reporter）：477 files / 2,575 tests 全部通过；
+- serial full：2,574/2,575，失败 `tool-skill-manage/tests/skill-observations.spec.ts:109`（`skillPlatformVersion` 在快速写入后仍返回旧 version，mtime 粒度 flake）。
+- 结论：full lane 有 target-claim 并发 flake + skill-observation mtime flake；不能把单次绿色当稳定基线；B0/B9 需记录/复现，CI 需稳定车道。
 
 原生 mirror 布局仍未能本地运行：用 overlay vitest 指向 mirror 的 `packages/scripts/vitest.family.config.mjs` 失败于 `ERR_MODULE_NOT_FOUND`（mirror `node_modules` 不完整）；必须在 CI 或完整 pnpm install 环境重跑。
 
