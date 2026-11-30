@@ -110,7 +110,22 @@ FAMILY_TIER=full node ../../node_modules/vitest/vitest.mjs run -c scripts/vitest
 - 7 个模型工具名称（5 principal + review_done/review_wait）、all/host/agent-preset + conditional gate 工具面、29 command defs、21 route、4 个 panel 注册：见 `B0-entrypoints.md`；
 - 结论：旧 family 没有可直接按“平台 skill loader”删除的模型工具；新包 20 个 tool（22 operation）/分组不迁移。
 
-## 5. 安装形态
+## 5. Gate 基线（local lane，overlay）
+
+命令：
+
+```bash
+cd D:\dsh\harness-rc5\packages\evolution
+node scripts/run-gates.mjs local --concurrency 4 --json-out D:\dsh\_b0-gates.json
+```
+
+结果：75 gates，pass=64、fail=7、cannotDecide=4、skipped=0。
+
+- fail：`gen-retrieval-contract`、`verify-family-tsconfigs`、`verify-doc-facts`、`verify-gate-manifest`、`gen-install-counts`、`verify-package-map`、`gen-line-manifest`；
+- cannotDecide：`smoke-built-entries`（artifact absent）、`verify-manifest-uniformity`（overlay 根缺 package.json）、`verify-write-inventory`（`<plane home>` 未声明）、`verify-health-admission`（corpora user=0/platform=0）；
+- 多数是 overlay/mirror 双布局与缺失输入；仍需逐条 triage，不能当作产品失败，也不能当作 gate 全绿。
+
+## 6. 安装形态
 
 来自 `bundle-rows.json`：
 
@@ -122,7 +137,7 @@ FAMILY_TIER=full node ../../node_modules/vitest/vitest.mjs run -c scripts/vitest
 
 B9 将给 `bundle-rows.json` 加 schema 与闭包/互斥校验；B0 只记录，不手工改 YAML。
 
-## 6. B0 发现的风险（进入后续批次）
+## 7. B0 发现的风险（进入后续批次）
 
 1. **基线版本不一致**：生产 desktop 0.61.0 vs mirror 0.61.3；B0 已建独立 canary `D:\dsh-homes\lab-b0\profiles\b0`（all@0.61.3，dump-config 通过），不动生产 profile。
 2. **web profile 陈旧且引用已不存在包**：升级路径必须覆盖 `@lmzhen/dsh-evolution-state` 0.50.0 → core 内的迁移。
@@ -131,7 +146,7 @@ B9 将给 `bundle-rows.json` 加 schema 与闭包/互斥校验；B0 只记录，
 5. **能力矩阵已有 entry/medium/migration 列，但仍需逐行评审/冻结**；`bundleRows` 已进 JSON（32 all / 25 host）。
 6. **B0 交付物仍缺**：全量 gate 基线未跑；`layers.json` 已建初稿但 gate 未加。
 
-## 7. B0 退出条件
+## 8. B0 退出条件
 
 - [x] 20 包自动矩阵初稿（package/forms/source/tests，不含入口/介质/迁移列）；
 - [x] fast lane 冒烟基线（带环境说明，依赖 overlay fixture）；
@@ -142,7 +157,7 @@ B9 将给 `bundle-rows.json` 加 schema 与闭包/互斥校验；B0 只记录，
 - [x] full lane 测试路径契约修复（unit-members/settings）；仍待稳定 flake 基线；
 - [x] canary profile：`D:\dsh-homes\lab-b0\profiles\b0`，all@0.61.3，dump-config 通过；未 boot；
 - [x] 能力矩阵补齐 entry/medium/migration + bundleRows（32 all / 25 host）；待逐行评审冻结；
-- [ ] 全量 gate 基线；
+- [x] local gate 基线已记录（64 pass / 7 fail / 4 cannotDecide，overlay）；fail 需 triage；
 - [x] `layers.json` 初版：`packages/scripts/family-layers.json`（仅数据，B7 加 gate）；
 - [ ] 矩阵冻结并由独立复核确认。
 
