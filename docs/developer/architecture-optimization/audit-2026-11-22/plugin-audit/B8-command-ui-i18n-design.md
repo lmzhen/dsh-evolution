@@ -1,7 +1,7 @@
 # B8 设计：命令/UI/i18n/client 单源
 
 - 日期：2026-11-30
-- 状态：merge fallback 单源已落地；locale/UI 待续
+- 状态：merge fallback 单源 + 中文硬编码 only-decrease 门禁已落地；locale/UI 待续
 - 范围：21 的 B8（P1-10/11/18 + P2）
 - 不变量：一套 command fallback；人类输出统一 locale 出口；client-kit 收编纯函数；8 语言 catalog 不重做。
 
@@ -26,6 +26,12 @@
 - 删除 `evolution-merge-ui/src/client/fallbacks.ts`；
 - merge 面板 fallback 改为从 client-kit 生成的 `FALLBACKS.merge.command` 派生；
 - `verify-io-single-default` 增加“UI 不得保留静态 fallback 表”检查。
+
+## 1.2 已实施（2026-11-30）
+
+- `packages/scripts/hardcoded-copy-baseline.json` 固化当前 1222 条中文文案；
+- `verify-io-single-default` 扫描非 generated/locale/test 源码，新增中文文案即红；
+- 删除已有条目允许，门禁只减不增。
 
 ## 2. 目标
 

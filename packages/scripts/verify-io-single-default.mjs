@@ -57,6 +57,29 @@ try { walk(coreSrc) } catch { failures.push('evolution-core/src is unreadable') 
 
 if (existsSync(join(root, 'evolution-merge-ui', 'src', 'client', 'fallbacks.ts'))) failures.push('merge UI still carries a static fallback table')
 
+const hardcodedBaseline = read('scripts/hardcoded-copy-baseline.json')
+const allowedCopy = hardcodedBaseline === null ? new Set() : new Set(JSON.parse(hardcodedBaseline).strings)
+const scanHardcoded = (dir) => {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      if (entry.name === 'generated' || entry.name === 'locale' || entry.name === 'tests' || entry.name === 'node_modules') continue
+      scanHardcoded(path)
+      continue
+    }
+    if (!/\.(ts|tsx)$/.test(entry.name)) continue
+    const text = stripComments(readFileSync(path, 'utf8'))
+    for (const match of text.matchAll(/(['"`])((?:\\\\.|(?!\\1).)*)\\1/g)) {
+      if (/[\u4e00-\u9fff]/.test(match[2]) && !allowedCopy.has(match[2])) failures.push('new hard-coded human copy: ' + path.slice(root.length + 1) + ' -> ' + match[2].slice(0, 60))
+    }
+  }
+}
+for (const entry of readdirSync(root, { withFileTypes: true })) {
+  if (!entry.isDirectory() || !entry.name.startsWith('evolution-')) continue
+  const src = join(root, entry.name, 'src')
+  if (existsSync(src)) scanHardcoded(src)
+}
+
 const barrelBaseline = read('scripts/root-barrel-baseline.json')
 const barrelIndex = read('evolution-core/src/index.ts')
 if (barrelBaseline === null || barrelIndex === null) failures.push('root barrel baseline or index is missing')
