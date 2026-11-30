@@ -44,6 +44,15 @@
   - fresh merge state bootstrap 顺序错误 → 新增测试；
 - 仍未完成：merge scan 完整成功路径（本地 int8 模型缺失，需 `mergeModelsRoot`），UI 主面板/设置面板截图，真实 desktop v1 host rehearsal。
 
+## 1.5 vendor 模型与 scan 功能验证（2026-11-30）
+
+- `skill-merge models ensure --models-dir D:\dsh\skill-merge\models` 完成：下载 1 / 构建 3 / 就位 0；
+- 模型目录包含 int8 + pca64-int8 + fp32/fp16/pca64；
+- **功能层 scan 成功**：
+  `node bin/skill-merge.js scan --corpus D:\dsh-homes\desktop\skills --out ... --embed-local ...int8 --embed-local-last ...pca64-int8 --judge stub`
+  → 51 技能、17 候选对、MERGE 4 / UNDECIDED 0 / KEEP 13；
+- **vendor 单元测试仍 9 个失败**：模型产物的 config.json 字节/尺寸与上游测试期望不一致（如 expected 274 actual 287），属 vendored 测试对构建产物的字节级断言，不是 scan 功能失败；该套件仍不能作为发布通过证据，需上游/模型产物对齐或登记为外部边界。
+
 ## 2. 门禁收敛
 
 ### 2.1 声明式 scanner
