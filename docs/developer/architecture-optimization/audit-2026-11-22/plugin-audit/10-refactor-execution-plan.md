@@ -1,5 +1,7 @@
 # 10 重构执行计划与 Kernel 设计
 
+> **2026-11-30 执行终止**：新包替换路线已回退；旧 family 继续生产。见 `20-rollback-decision-and-new-plan.md`。本文件保留为失败实验记录，不再作为执行基线。
+
 本文件把 [09-optimal-refactor-blueprint](09-optimal-refactor-blueprint.md) 从目标蓝图落成可执行的工程计划：当前→目标差距、平台 ADR、Kernel 详细设计、workstreams/里程碑、迁移/验收/回退。它是重构期间的**执行基线**；09 是目标基线，08 是约束基线。
 
 > 发布就绪与缺口见 `15-release-readiness.md`；GitHub all 形态调研见 `17-github-all-bundle-research.md`；能力面分组设计见 `18-surface-capability-grouping.md`；22 tool 职责/重叠/退出审查见 `19-tool-inventory-review.md`。

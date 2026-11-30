@@ -1,7 +1,8 @@
 # DCR-85 发布就绪与剩余缺口
 
 - 日期：2026-11-30
-- 状态：**未达发布门；等待用户决定范围**
+- 状态：**已放弃发布；路线回退旧 family（2026-11-30）**
+- 决定：见 `20-rollback-decision-and-new-plan.md`
 - 产品包：`packages/evolution`（`@lmzhen/dsh-evolution`，`0.0.0-refactor`，private）
 
 ## 1. 已完成（有证据）
