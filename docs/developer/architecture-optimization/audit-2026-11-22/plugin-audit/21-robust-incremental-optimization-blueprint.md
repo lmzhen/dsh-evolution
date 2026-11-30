@@ -195,6 +195,8 @@ HomeFence
 
 ### B1. 恢复与 run 终态（P1-1..5）
 
+设计：`B1-recovery-design.md`。
+
 改动：
 
 - UnitKernel：

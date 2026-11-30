@@ -124,7 +124,8 @@ node scripts/run-gates.mjs local --concurrency 4 --json-out D:\dsh\_b0-gates.jso
 
 - fail：`gen-retrieval-contract`、`verify-family-tsconfigs`、`verify-doc-facts`、`verify-gate-manifest`、`gen-install-counts`、`verify-package-map`、`gen-line-manifest`；
 - cannotDecide：`smoke-built-entries`（artifact absent）、`verify-manifest-uniformity`（overlay 根缺 package.json）、`verify-write-inventory`（`<plane home>` 未声明）、`verify-health-admission`（corpora user=0/platform=0）；
-- 多数是 overlay/mirror 双布局与缺失输入；仍需逐条 triage，不能当作产品失败，也不能当作 gate 全绿。
+- triage：6/7 fail 是 overlay 双布局/CWD/脚本根路径（`verify-family-tsconfigs` 报 0 source、`verify-doc-facts` 找 overlay 下 `packages/`、`verify-gate-manifest` 缺 mirror family-facts、`gen-install-counts` README 无 marker、`verify-package-map` 找 overlay `packages/README.md`、`gen-line-manifest` 扫 `D:\dsh\packages`）；`gen-retrieval-contract` 报两个 generated 文件 stale，是唯一候选代码生成漂移，进 B9。
+- 结论：local gate 基线记录完整，但 7 fail 的 6 个是环境、1 个是生成物漂移；不能当 gate 全绿，也不能据此改产品。
 
 ## 6. 安装形态
 
@@ -158,7 +159,7 @@ B9 将给 `bundle-rows.json` 加 schema 与闭包/互斥校验；B0 只记录，
 - [x] full lane 测试路径契约修复（unit-members/settings）；仍待稳定 flake 基线；
 - [x] canary profile：`D:\dsh-homes\lab-b0\profiles\b0`，all@0.61.3，dump-config 通过；未 boot；
 - [x] 能力矩阵补齐 entry/medium/migration + bundleRows（32 all / 25 host）；待逐行评审冻结；
-- [x] local gate 基线已记录（64 pass / 7 fail / 4 cannotDecide，overlay）；fail 需 triage；
+- [x] local gate 基线已记录并 triage：64 pass / 7 fail（6 环境 + 1 generated stale）/ 4 cannotDecide；
 - [x] `layers.json` 初版：`packages/scripts/family-layers.json`（仅数据，B7 加 gate）；
 - [ ] 矩阵冻结并由独立复核确认。
 
