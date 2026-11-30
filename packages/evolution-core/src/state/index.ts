@@ -13,6 +13,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { withFileLock } from '@deepseek-ai/dsh-evolution-platform/values/fs'
+import { withWrite } from '../concurrency/index.ts'
 import { evolutionHome } from '../state-store.ts'
 import { isStoreV2Active, storeV2ActivationPath } from './activation.ts'
 import type Schema from '@deepseek-ai/schemastery'
@@ -232,7 +233,8 @@ export class EvolutionState extends Service {
   /** Serialize state operations against the migration command across processes. */
   private async withStateLock<T>(task: () => Promise<T>): Promise<T> {
     await mkdir(this.home, { recursive: true })
-    return withFileLock(join(this.home, 'state.lock'), task)
+    const lockPath = join(this.home, 'state.lock')
+    return await withWrite({ fileLock: async inner => await withFileLock(lockPath, inner) }, task)
   }
 
   private storage(): EvolutionStateStorage {

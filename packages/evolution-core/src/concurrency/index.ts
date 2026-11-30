@@ -25,6 +25,8 @@ export interface WritePorts {
   readonly serial?: (<T>(task: () => Promise<T>) => Promise<T>) | undefined
   /** Per-target/root lock; must be entered AFTER the fence and serial. */
   readonly lock?: MutationLockPort | undefined
+  /** Platform file lock wrapper (RMW lock), entered AFTER fence/serial. */
+  readonly fileLock?: (<T>(task: () => Promise<T>) => Promise<T>) | undefined
   /** Target keys handed to the lock port. */
   readonly targets?: readonly string[] | undefined
 }
@@ -45,7 +47,8 @@ export async function withWrite<T>(ports: WritePorts, task: () => Promise<T>): P
       await lease?.release()
     }
   }
-  const serialized = ports.serial === undefined ? underLock : async (): Promise<T> => await ports.serial!(underLock)
+  const fileLocked = ports.fileLock === undefined ? underLock : async (): Promise<T> => await ports.fileLock!(underLock)
+  const serialized = ports.serial === undefined ? fileLocked : async (): Promise<T> => await ports.serial!(fileLocked)
   return ports.fence === undefined ? await serialized() : await ports.fence.run(serialized)
 }
 

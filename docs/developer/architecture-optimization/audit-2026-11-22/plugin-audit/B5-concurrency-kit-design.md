@@ -118,6 +118,8 @@ withWrite({
 - 新增 `evolution-core/src/concurrency/index.ts`：`withWrite`（fence→serial→lock→task）与 `withRead`；
 - 新增 `concurrency-kit.spec.ts`：顺序、失败释放、读无锁；
 - 已接入 `evolution-events`、`mutations`、`skill-history`、`usage` 的 fence-only 写路径；
+- `withWrite` 增加 `fileLock` 层；`skill-store.withMutationLock` 改走 kit；`state` 的 `state.lock` 改走 kit；
+- 新增 fileLock 顺序测试。
 - `ViewSnapshotStore`/`DomainMapStore` 手写 serial 已改用 core `makeSerialQueue`。
 
 结果：fast 821 tests，一次 820/821（`store-provider` 并发 flake）。

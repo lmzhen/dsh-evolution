@@ -14,6 +14,15 @@ it('B5: enters fence → serial → lock → task and releases in reverse', asyn
   expect(order).toEqual(['fence+', 'serial+', 'lock+', 'task', 'lock-', 'serial-', 'fence-'])
 })
 
+it('B5: file lock sits after fence/serial and before the task', async () => {
+  const order: string[] = []
+  await withWrite({
+    fence: { async run(task) { order.push('fence'); return await task() } },
+    fileLock: async task => { order.push('fileLock+'); try { return await task() } finally { order.push('fileLock-') } },
+  }, async () => { order.push('task') })
+  expect(order).toEqual(['fence', 'fileLock+', 'task', 'fileLock-'])
+})
+
 it('B5: a failed write still releases the lock', async () => {
   const order: string[] = []
   await expect(withWrite({

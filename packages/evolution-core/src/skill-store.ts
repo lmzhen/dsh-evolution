@@ -57,6 +57,7 @@ import { supportRefs } from './support-refs.ts'
 import { selectSections } from './section-selection.ts'
 import { UnitKernel, fileMutationLock, type MutationLockPort, type MutationResult, type UnitKernelHooks, type UnitKernelOptions } from './unit-kernel.ts'
 import { mutationLockFrom, liveHomeFence } from './mutation-authority.ts'
+import { withWrite } from './concurrency/index.ts'
 import { StoreKernel } from './store/store-kernel.ts'
 import { scopedTextIO } from './store/scoped-text-io.ts'
 import { buildTreeManifestFiles, readTreeManifest, type TreeManifestEntry, type TreeManifestFile } from './store/tree-manifest.ts'
@@ -1066,11 +1067,9 @@ export class SkillLibrary {
     // the write outside the fence. The old catch-and-fallback inverted this guard: the
     // "refusing an unfenced production write" error itself took the fallback path.
     const keys = targetKeys === undefined ? undefined : await this.canonicalLockKeys(targetKeys)
-    const lease = await this.lockPort().acquire(keys)
     try {
-      return await task()
+      return await withWrite({ lock: this.lockPort(), ...(keys === undefined ? {} : { targets: keys }) }, task)
     } finally {
-      await lease.release()
       await this.flushTreeUnits()
     }
   }
