@@ -9,7 +9,7 @@
       "startedAt": "2026-11-30T13:15:35.828Z",
       "artifactSha256": "f652a300d214bf50958635fab76e9b88f47ee06e63c6bc1fd504cafd53ce2b28",
       "inputsSha256": "4feec231e03556c5b36a4a41cffa7f2b5d373997928abd8c7b9d3da32963be5e",
-      "commit": "a5cc8407678b34ae018b2dce2954d7a72f7e5521",
+      "commit": "6b5bd5a38184d87cdf09ded963ec59cbbd53fa1e",
       "spike": "S1",
       "verdict": "pass",
       "readings": {
@@ -31,7 +31,7 @@
       "startedAt": "2026-11-30T13:15:35.828Z",
       "artifactSha256": "f652a300d214bf50958635fab76e9b88f47ee06e63c6bc1fd504cafd53ce2b28",
       "inputsSha256": "4feec231e03556c5b36a4a41cffa7f2b5d373997928abd8c7b9d3da32963be5e",
-      "commit": "a5cc8407678b34ae018b2dce2954d7a72f7e5521",
+      "commit": "6b5bd5a38184d87cdf09ded963ec59cbbd53fa1e",
       "spike": "S2",
       "verdict": "pass",
       "readings": {
@@ -53,7 +53,7 @@
       "startedAt": "2026-11-30T13:15:35.828Z",
       "artifactSha256": "f652a300d214bf50958635fab76e9b88f47ee06e63c6bc1fd504cafd53ce2b28",
       "inputsSha256": "4feec231e03556c5b36a4a41cffa7f2b5d373997928abd8c7b9d3da32963be5e",
-      "commit": "a5cc8407678b34ae018b2dce2954d7a72f7e5521",
+      "commit": "6b5bd5a38184d87cdf09ded963ec59cbbd53fa1e",
       "spike": "S3",
       "verdict": "pass",
       "readings": {
@@ -70,7 +70,7 @@
       "startedAt": "2026-11-30T13:15:35.828Z",
       "artifactSha256": "f652a300d214bf50958635fab76e9b88f47ee06e63c6bc1fd504cafd53ce2b28",
       "inputsSha256": "4feec231e03556c5b36a4a41cffa7f2b5d373997928abd8c7b9d3da32963be5e",
-      "commit": "a5cc8407678b34ae018b2dce2954d7a72f7e5521",
+      "commit": "6b5bd5a38184d87cdf09ded963ec59cbbd53fa1e",
       "spike": "S4",
       "verdict": "pass",
       "readings": {
@@ -90,8 +90,8 @@
     "covered": 52,
     "total": 52,
     "planned": false,
-    "source": "verify-traceability --strict at a5cc8407",
-    "measuredCommit": "a5cc8407678b34ae018b2dce2954d7a72f7e5521"
+    "source": "verify-traceability --strict at 6b5bd5a3",
+    "measuredCommit": "6b5bd5a38184d87cdf09ded963ec59cbbd53fa1e"
   },
   "generatedAt": "2026-11-30T13:15:35.828Z",
   "cohort": {
