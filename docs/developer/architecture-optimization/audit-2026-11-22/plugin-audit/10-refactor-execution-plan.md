@@ -497,9 +497,11 @@ before-materialize | mid-materialize | after-materialize
 - durability 只承诺进程崩溃域，不承诺掉电；K7/K13 不再作为平台阻塞项；
 - 平台 host 插件：`src/host/platform-plugin.ts` 通过公开 `commands/tools/connection/profileContext` 服务挂载；store 用插件自有 `NodeFsPort` 写 `<profileContext.home>/dsh-evolution`（平台 ctx.fs 默认 read-only sandbox，storageDomain 快照内存不满足跨进程），继续用 `withFileLock` 串行；connection route 映射到 `/api/dsh-evolution/*`；`cordis.patch.yml` 单行挂载；
 - host 复核 P0 修复：`ctx.effect` 改为返回异步 disposer；tool output 的 type array 改为 `oneOf`；store 改走插件自有 `NodeFsPort`，规避平台 ctx.fs read-only sandbox；storageDomain 因跨进程快照问题被否决；
-- 打包验证：`tsc -p` + `npm pack` 产出 89 文件 tarball，包含 `lib/types/index.js`、`lib/types/index.d.ts`、`cordis.patch.yml`；在 `dsh plugin --profile evo-lab add <tgz>` 下依赖解析成功；
+- 打包验证：`tsc -p` + `npm pack` 产出 92 文件 tarball，包含 `lib/types/index.js`、`lib/types/index.d.ts`、`cordis.patch.yml`；在 `dsh plugin --profile evo-lab add <tgz>` 下依赖解析成功；
 - 真机 host 启动（2026-11-30）：从 web profile 复制 evo-test profile，移除旧 family bundle，安装新包，启动 `dsh --profile evo-test --port 64001 --no-open`；进程启动并写出 `<home>/dsh-evolution/head.json` + commits/objects，证明 host plugin 实际 apply、store bootstrap、command/tool/route 注册链路未抛错；
 - 真机 API 验收（2026-11-30）：token 登录后 `GET /api/dsh-evolution/skills` 返回 `{skills:[]}`；`POST /api/dsh-evolution/skills/create` 创建 `live-skill` 并返回完整 record；再次 GET 返回该 skill。证明 connection route、operation dispatch、domain、store 全链路在真实 host 上工作。随后停止进程、删除测试 profile 与 `dsh-evolution` store，未改旧 family 状态。
+- 真机 client 验收（2026-11-30）：同一 web profile 启动后，设置页出现 `Evolution` section；点击后渲染 `DCR-85 evolution product package` 与 host 插件说明。截图：`evidence/dcr85-evolution-settings.png`。client bundle 由 `scripts/build-client.mjs` + tsdown 生成 loader artifact `lib/client.js`，随 tarball 92 文件发布。
+- 未做：模型发起 tool 调用、fresh registry 安装、旧包 cutover、release 链/CI。
 - host 结构测试已调用真实 command handler（`skills list` success）与真实 tool `evolution_skills_list.execute({})`，返回 `{skills:[]}`；未做的是模型发起 tool 调用、web UI 截图、client plugin、fresh registry 安装。
 - 包内最终审计 P2 修复：自定义 root 的 lock 父目录创建/绝对路径校验；surface 分组注册失败回滚；route 错误按 unavailable=503/corrupt=500/conflict=409/invalid=400 映射；head conflict initial + 3 retries；重复 mount 显式拒绝；tool 缺 parameters/output fail fast；README locale 声明改为“平台 invocation 不提供 locale”。
 - 真实 web profile 尚未安装（新 profile 缺 web-app bundle，平台版本不匹配，未强装）。

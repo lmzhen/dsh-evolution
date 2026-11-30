@@ -40,13 +40,13 @@
 
 | 门 | 状态 | 缺口 |
 |---|---|---|
-| client 插件/UI | 未实现 | 只有 view-model；无 client bundle、无真实界面、无截图 |
+| client 插件/UI | 最小实现已验证 | `src/client/index.ts` 注册 settings section；`build-client.mjs` 生成 `lib/client.js`；真实 web shell 出现 `Evolution` 设置页，截图 `evidence/dcr85-evolution-settings.png`；package `build` 已串联 tsc+client；release 流水线尚未调用该脚本 |
 | 模型发起 tool 调用 | 未验证 | 只验证了 tool handler 结构调用 |
 | fresh npm registry 安装 | 未验证 | 包仍 private/0.0.0；release 链未注册 |
 | 旧 20 包 cutover | 未做 | 旧 family 仍是 0.61.3 生产路径 |
 | release 链 | 未接 | build-lib/publish/evidence 仍按旧 20 包矩阵 |
 | CI static/unit/release | 未跑 | 只跑了包内 overlay 测试 |
-| 真机 UI 截图 | 未做 | 无 client 面板 |
+| 真机 UI 截图 | 已完成（最小面板） | `evidence/dcr85-evolution-settings.png`；仅展示产品存在与 host 说明，功能面板仍缺 |
 | HMR / 双进程读 | 未验收 | 单进程 boot/API 已验 |
 
 ## 3. 为什么不能直接发布
