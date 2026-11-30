@@ -38,5 +38,5 @@ export function apply(ctx: Context): void {
   // (any name collision was silently swallowed, and the second mount silently
   // dropped its default declaration and dispose). The registry now
   // distinguishes: identical object → idempotent; different object → throw.
-  ctx.effect(() => ctx.evolutionIo.registerProvider(provider), 'evolution-io-node.provider')
+  ctx.effect(() => ctx.evolutionIo.registerProvider(provider, { default: true }), 'evolution-io-node.provider')
 }

@@ -203,5 +203,5 @@ export const inject = ['evolutionIo', 'fs']
 export function apply(ctx: Context): void {
   const fs = (ctx as unknown as { readonly fs?: PlatformFs }).fs
   if (fs === undefined) throw new Error('evolution-io-platform requires the platform fs service')
-  ctx.effect(() => ctx.evolutionIo.registerProvider(platformEvolutionIo(fs, { withFileLock }), { default: true }), 'evolution-io-platform.provider')
+  ctx.effect(() => ctx.evolutionIo.registerProvider(platformEvolutionIo(fs, { withFileLock })), 'evolution-io-platform.provider')
 }

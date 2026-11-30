@@ -293,7 +293,7 @@ export const guards = [
   gate("gate-36", {
     kind: "script",
     tree: "mirror",
-    title: "`node packages/scripts/verify-io-single-default.mjs packages`（B3/B5：唯一默认 IO provider + 唯一原子写；io-node 不得 default/不得进 bundle；atomicWriteFiles 不得回归；withFileLock 只许 concurrency/io-platform/authority；core 分层 import 不得反向；root barrel 只减不增；UI 不得保留静态 fallback 表；不得新增中文硬编码文案；不得保留 locale 快捷常量）",
+    title: "`node packages/scripts/verify-io-single-default.mjs packages`（B3/B5：唯一默认 IO provider + 唯一原子写；io-node 必须是唯一 default 且在 bundle；atomicWriteFiles 不得回归；withFileLock 只许 concurrency/io-platform/authority；core 分层 import 不得反向；root barrel 只减不增；UI 不得保留静态 fallback 表；不得新增中文硬编码文案；不得保留 locale 快捷常量）",
     argv: ["node","packages/scripts/verify-io-single-default.mjs","packages"],
     lanes: ["local","ci-static"],
   }),

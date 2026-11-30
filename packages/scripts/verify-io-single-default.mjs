@@ -15,15 +15,15 @@ const read = (rel) => {
 
 const ioNode = read('evolution-core/src/io-node.ts')
 if (ioNode === null) failures.push('io-node.ts is missing')
-else if (ioNode.includes('{ default: true }')) failures.push('io-node still declares { default: true }')
+else if (!ioNode.includes('{ default: true }')) failures.push('io-node must declare the one default provider')
 
 const ioPlatform = read('evolution-core/src/io-platform.ts')
 if (ioPlatform === null) failures.push('io-platform.ts is missing')
-else if (!ioPlatform.includes('{ default: true }')) failures.push('io-platform lost its { default: true }')
+else if (ioPlatform.includes('{ default: true }')) failures.push('io-platform must not declare a second default')
 
 const bundleRows = read('scripts/bundle-rows.json')
 if (bundleRows === null) failures.push('bundle-rows.json is missing')
-else if (bundleRows.includes('evolution-io-node')) failures.push('bundle-rows still mounts evolution-io-node')
+else if (!bundleRows.includes('evolution-io-node')) failures.push('bundle-rows must mount evolution-io-node (the default provider)')
 
 const io = read('evolution-core/src/io.ts')
 if (io !== null && io.includes('atomicWriteFiles')) failures.push('family atomicWriteFiles is back in io.ts')

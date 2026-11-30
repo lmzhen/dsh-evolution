@@ -115,6 +115,19 @@
 
 已补：HTTP body 先看 content-length，再 arrayBuffer，TextDecoder 解码（不再 `Buffer.from`）。
 
+## 6.1 2026-11-30 修订：io-node 恢复唯一 default
+
+fresh web profile 实测（DSH 0.2.2-rc.5，lab-b9）：平台 `ctx.fs` 默认是 workspace-write sandbox，family home 在 `$DSH_HOME/evolution`，写 `merge-state.json` 被拒：`file access denied under workspace-write mode`。原 B3 把 io-platform 设为 default 在生产 desktop 的宽权限下可用，但在 fresh web 默认权限下会让 `/evolution merge scan` 直接失败。
+
+决定：
+
+- **io-node 是唯一 default provider**（family home 的 Node IO 不受 workspace sandbox 限制）；
+- io-platform 保留为**显式可选 provider**，不再 default；
+- bundle rows 恢复 `evolution-io-node`；
+- gate 反向：io-node 必须有 `{default:true}` 且在 bundle；io-platform 不得有第二个 default。
+
+这是对 B3 “平台 fs 为默认”的 supersede；理由是平台沙箱语义与 family home 的跨 workspace 位置冲突，不是实现偏好。
+
 ## 7. 验收
 
 - bundle rows 矩阵 only platform default；
