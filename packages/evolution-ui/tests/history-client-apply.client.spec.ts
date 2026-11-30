@@ -10,7 +10,9 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { apply, PANEL_ORDER } from '../src/panels/history/client/index.ts'
-import { NS, en, zh } from '../src/panels/history/client/messages.ts'
+import { NS, dictionaries } from '../src/panels/history/client/messages.ts'
+const en = dictionaries.en
+const zh = dictionaries.zh
 import { WORKBENCH_ID } from '../src/panels/history/client/Workbench.ts'
 
 interface SlotOptions {

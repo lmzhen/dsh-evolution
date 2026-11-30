@@ -8,6 +8,3 @@ import { dictionaries as generatedDictionaries } from '@lmzhen/dsh-evolution-cli
 export const dictionaries = generatedDictionaries
 
 export const NS = 'evolution-skill-health'
-export const zh = dictionaries.zh
-export const en = dictionaries.en
-export const ja = dictionaries.ja

@@ -69,6 +69,7 @@ const scanHardcoded = (dir) => {
     }
     if (!/\.(ts|tsx)$/.test(entry.name)) continue
     const text = stripComments(readFileSync(path, 'utf8'))
+    if (/^export const (zh|en|ja) = dictionaries/m.test(text)) failures.push('locale shortcut constant at ' + path.slice(root.length + 1))
     for (const match of text.matchAll(/(['"`])((?:\\\\.|(?!\\1).)*)\\1/g)) {
       if (/[\u4e00-\u9fff]/.test(match[2]) && !allowedCopy.has(match[2])) failures.push('new hard-coded human copy: ' + path.slice(root.length + 1) + ' -> ' + match[2].slice(0, 60))
     }

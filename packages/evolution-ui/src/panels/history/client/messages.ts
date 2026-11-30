@@ -11,10 +11,6 @@ export const dictionaries = generatedDictionaries
 
 export const NS = 'evolution-skill-history'
 
-/** Every supported dictionary for this namespace. */
-export const zh = dictionaries.zh
-export const en = dictionaries.en
-export const ja = dictionaries.ja
 
 /**
  * Resolve one message without the locale seat.

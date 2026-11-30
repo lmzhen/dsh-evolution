@@ -15,14 +15,7 @@ export const dictionaries = generatedDictionaries
 
 export const NS = 'evolution-settings'
 
-/** Every supported dictionary for this namespace. */
 
-/** Chinese copy. */
-export const zh = dictionaries.zh
-/** English copy. */
-export const en = dictionaries.en
-/** Japanese copy. */
-export const ja = dictionaries.ja
 
 /** Card titles per settings namespace. A namespace without an entry falls back to its raw name. */
 export const NAMESPACE_TITLES: Readonly<Record<string, string>> = Object.freeze({
@@ -37,7 +30,7 @@ export const NAMESPACE_TITLES: Readonly<Record<string, string>> = Object.freeze(
 })
 
 /** One message key. */
-export type MessageKey = keyof typeof zh
+export type MessageKey = keyof typeof dictionaries.zh
 
 /**
  * Resolve one message without the locale seat.
@@ -47,7 +40,7 @@ export type MessageKey = keyof typeof zh
  */
 export function message(key: MessageKey, language: SupportedLocale = 'en'): string {
   const dictionary = dictionaries[language] as Readonly<Record<string, string>>
-  return dictionary[key] ?? en[key] ?? key
+  return dictionary[key] ?? dictionaries.en[key] ?? key
 }
 
 /** Fill one template's `{slot}` placeholders through the shared client contract. */

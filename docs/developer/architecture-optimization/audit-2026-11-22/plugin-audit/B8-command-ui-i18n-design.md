@@ -28,6 +28,8 @@
 - merge-ui `messages.ts` 删除 `zh/en/ja` 快捷常量，测试改用 `dictionaries[locale]`；
 - merge fallback 的 doctor 入口补进 `COMMAND_FALLBACKS.merge`，生成表统一；
 - `panel.client.spec.ts` 13/13 通过。
+- skill-health / history / settings 的 `zh/en/ja` 快捷常量删除，测试改用 `dictionaries[locale]`；
+- gate 增加“不得保留 locale 快捷常量”检查。
 - `verify-io-single-default` 增加“UI 不得保留静态 fallback 表”检查。
 
 ## 1.2 已实施（2026-11-30）

@@ -15,7 +15,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { createElement } from 'react'
 import { skillRowCells, versionRowCells } from '@deepseek-ai/dsh-evolution-core/skills'
 import { SkillHistoryPanel, type PanelFace } from '../src/panels/history/client/Panel.ts'
-import { zh } from '../src/panels/history/client/messages.ts'
+import { dictionaries } from '../src/panels/history/client/messages.ts'
+const zh = dictionaries.zh
 import type { SkillRow, VersionRow, VersionsPayload } from '../src/panels/history/client/api.ts'
 
 /** One in-flight read a spec resolves by hand. */

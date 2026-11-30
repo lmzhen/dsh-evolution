@@ -6,7 +6,9 @@
  * and through `message()` when it is not. An unspecified language must read English.
  */
 import { describe, expect, it } from 'vitest'
-import { en, message, zh } from '../src/panels/settings/messages.ts'
+import { message, dictionaries } from '../src/panels/settings/messages.ts'
+const en = dictionaries.en
+const zh = dictionaries.zh
 
 describe('the settings card copy falls back to the platform locale', () => {
   it('resolves an unspecified language to English, and still answers Chinese on request', () => {

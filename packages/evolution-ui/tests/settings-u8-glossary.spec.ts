@@ -8,7 +8,9 @@
  * dictionary VALUES (keys themselves, and comments, are not copy).
  */
 import { describe, expect, it } from 'vitest'
-import { en, zh } from '../src/panels/settings/messages.ts'
+import { dictionaries } from '../src/panels/settings/messages.ts'
+const en = dictionaries.en
+const zh = dictionaries.zh
 
 /** Everything a reader can be shown, as one list. */
 const copy = [...Object.values(zh), ...Object.values(en)]
