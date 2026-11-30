@@ -44,7 +44,9 @@ FAMILY_TIER=fast node ../../node_modules/vitest/vitest.mjs run -c scripts/vitest
   - `evolution-merge-ui/tests/settings.client.spec.ts`：overlay 布局下 `INSTALL.md` 路径不存在。
 - 补上 overlay 临时 fixture（`platform-line.json`、`INSTALL.md`）后：**166 files / 804 tests 全通过**。
 
-结论：这两项是 overlay 布局/环境缺口，不是产品代码失败；CI/mirror 原生布局仍需单独跑一次确认。
+结论：这两项是 overlay 布局/环境缺口，不是产品代码失败。
+
+原生 mirror 布局尝试：用 overlay vitest 指向 mirror 的 `packages/scripts/vitest.family.config.mjs` 失败于 `ERR_MODULE_NOT_FOUND`（mirror `node_modules` 不完整），因此 mirror 原生 lane 仍未取得基线；必须在 CI 或完整 pnpm install 环境重跑。
 
 ### full lane
 
