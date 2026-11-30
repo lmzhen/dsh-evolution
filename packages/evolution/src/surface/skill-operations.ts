@@ -59,6 +59,7 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
         command: { name: '/evolution skills list', fallback: true },
         tool: {
           name: 'evolution_skills_list',
+      access: 'read',
           parameters: emptyParameters(),
           output: objectSchema({ skills: arraySchema({ type: 'object' }) }, ['skills']),
         },
@@ -76,6 +77,7 @@ export function skillOperations(): readonly OperationDefinition<EvolutionContext
         command: { name: '/evolution skills show', fallback: true },
         tool: {
           name: 'evolution_skills_get',
+      access: 'read',
           parameters: objectSchema({ name: stringSchema() }, ['name']),
           output: objectSchema({ skill: nullableObjectSchema() }, ['skill']),
         },

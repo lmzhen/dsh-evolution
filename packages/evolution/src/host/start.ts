@@ -4,7 +4,7 @@ import type { FencePort, FsPort, KernelStorage } from '../kernel/index.ts'
 import { createFileEvolutionRuntime, createStorageEvolutionRuntime, type EvolutionRuntime, type EvolutionRuntimeOptions } from '../runtime/runtime.ts'
 import { registerEvolutionCommand, type CommandRuntimeLike } from './commands.ts'
 import { registerEvolutionRoutes, type RouteRuntimeLike } from './routes.ts'
-import { registerEvolutionTools, type ToolRuntimeLike } from './tools.ts'
+import { registerEvolutionTools, type ToolRuntimeLike, type ToolSurfaceMode } from './tools.ts'
 
 export interface EvolutionHostServices {
   readonly fs?: FsPort
@@ -13,6 +13,8 @@ export interface EvolutionHostServices {
   readonly commands: CommandRuntimeLike
   readonly tools: ToolRuntimeLike
   readonly routes: RouteRuntimeLike
+  /** Tool registration mode; defaults to full. */
+  readonly surface?: ToolSurfaceMode
 }
 
 export interface EvolutionHost {
@@ -38,7 +40,7 @@ export async function startEvolutionHost(
   const disposers: Array<() => void | Promise<void>> = []
   try {
     disposers.push(registerEvolutionCommand(services.commands, runtime.commands))
-    disposers.push(registerEvolutionTools(services.tools, runtime))
+    disposers.push(registerEvolutionTools(services.tools, runtime, services.surface ?? 'full'))
     disposers.push(await registerEvolutionRoutes(services.routes, runtime))
   } catch (error) {
     for (const dispose of disposers.reverse()) {

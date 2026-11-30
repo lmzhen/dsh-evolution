@@ -8,6 +8,7 @@ Compatibility and installation:
 - Install one fixed version (npm version or versioned tarball/commit); do **not** use a rolling `latest` URL in a profile dependency.
 - Do **not** mount this package and the legacy `@lmzhen/dsh-evolution-*` family in the same profile: both register the `evolution` command/tools/routes, so duplicate loader entries fail. Remove the old bundles first.
 - Surface disclosure: this package registers one `evolution` command, 22 model tools (skills, merge, curation, activity, memory, usage, discovery) and 22 HTTP routes under `/api/dsh-evolution/*`; it writes plugin-owned state under `<profileContext.home>/dsh-evolution` and never writes the legacy `evolution/` state. The client half only reads the skills route and renders one Settings section.
+- Tool surface mode: current implementation has `surface: "full" | "read-only" | "off"` (default `full`); `read-only` registers only the 10 read-classified tools; `off` registers none. Command, routes and the client settings page keep working in every mode. The proposed C-end grouping (`off/read-only/core/full/custom`, four job groups) is in `18-surface-capability-grouping.md` and is not implemented yet.
 
 Design and execution plan:
 
@@ -15,6 +16,7 @@ Design and execution plan:
 - `docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/10-refactor-execution-plan.md`
 - `docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/14-pure-plugin-side-architecture.md`
 - `docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/17-github-all-bundle-research.md`
+- `docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/18-surface-capability-grouping.md`
 
 Current slice:
 
@@ -41,6 +43,6 @@ Current slice:
 - `src/host/platform-plugin.ts`: real host plugin over public platform services (`commands`, `tools`, `connection`, `profileContext`); store uses the plugin-owned `NodeFsPort` under `<profileContext.home>/dsh-evolution` because `ctx.fs` is sandboxed read-only, and fences with platform `withFileLock`; `cordis.patch.yml` mounts one row;
 - `src/client/view-model.ts`: serializable panel/action table derived from operation UI descriptors;
 - `src/client/index.ts`: browser settings section via the public `slots` service; reads `/api/dsh-evolution/skills` and lists name/revision with a refresh action; `dsh.client` declares platform `web`; `scripts/build-client.mjs` wraps the CJS body into the loader artifact `lib/client.js` (tsdown from the build tree);
-- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, host render, host start, file-runtime, client view-model, and real temp-directory acceptance (103 tests).
+- `tests/`: kernel, file-level fault injection, skills, merge, curation, activity, memory, usage, discovery, legacy import, platform, surface, command-router, route-router, runtime, host command/tool/route, host render, host start, file-runtime, client view-model, and real temp-directory acceptance (104 tests).
 
 Host mount is implemented in `src/host/platform-plugin.ts`; `npm pack` includes the host entry and `cordis.patch.yml`, and a lab profile install resolves the package. A copied web profile with the new package booted on port 64001, served GET/POST `/api/dsh-evolution/skills` over the real connection route, created a skill through the real operation table; a second boot on port 64002 rendered the client settings section and listed a skill created through the real API (screenshot in the audit evidence directory), then was stopped and removed. Model-issued tool calls and fresh-registry installation remain unverified. Power-loss durability is explicitly out of scope; only process-crash recovery is claimed.

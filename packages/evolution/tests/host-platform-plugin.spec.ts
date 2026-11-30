@@ -55,6 +55,19 @@ describe('platform host plugin', () => {
     await disposer!()
   })
 
+  it('filters registered tools by surface mode', async () => {
+    for (const [mode, expected] of [['full', 22], ['read-only', 10], ['off', 0]] as const) {
+      const { ctx, tools } = fakeContext()
+      const host = await mountEvolution(ctx, {
+        fs: new MemoryFs(),
+        surface: mode,
+        lock: async (_path, body) => await body(),
+      })
+      expect(tools.length).toBe(expected)
+      await host.dispose()
+    }
+  })
+
   it('fails loud when a required platform service is absent', async () => {
     const { ctx } = fakeContext()
     const broken: HostContextLike = { ...ctx, get: name => name === 'commands' ? undefined : ctx.get(name) }

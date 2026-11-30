@@ -2,7 +2,7 @@
 
 本文件把 [09-optimal-refactor-blueprint](09-optimal-refactor-blueprint.md) 从目标蓝图落成可执行的工程计划：当前→目标差距、平台 ADR、Kernel 详细设计、workstreams/里程碑、迁移/验收/回退。它是重构期间的**执行基线**；09 是目标基线，08 是约束基线。
 
-> 发布就绪与缺口见 `15-release-readiness.md`；GitHub all 形态调研见 `17-github-all-bundle-research.md`。
+> 发布就绪与缺口见 `15-release-readiness.md`；GitHub all 形态调研见 `17-github-all-bundle-research.md`；能力面分组设计见 `18-surface-capability-grouping.md`。
 
 > **2026-11-30 纯插件侧修订**：P-ADR-01（平台 fsync/durable atomic）与 P-ADR-02（平台 writeBytesAtomic）**作废**，本插件不得要求平台改动。§2 的 P-ADR-01/02 只保留历史证据；实际设计见 §11.5 与 `14-pure-plugin-side-architecture.md`。文中其他“等平台/上游”表述以 §11.5 为准。
 
@@ -414,7 +414,7 @@ before-materialize | mid-materialize | after-materialize
 - **skill 名称校验（审计 S1 部分）**：`requireName` 改为 kebab-case；仍待补 SKILL.md frontmatter 校验。
 - **tool authority（审计 X3 部分）**：host tools `execute` 改为 `runtime.dispatch(operation,args)`，不再直接调用 operation.run。
 - `tests/kernel.spec.ts`：23 个内存/FileKernel 测试；`tests/faults.spec.ts`：7 个 file-level 故障注入测试；`tests/skills.spec.ts`：7 个 skill domain 测试；`tests/merge.spec.ts`：4 个 merge run/report/queue/GC 测试；`tests/curation.spec.ts`：3 个 curation 状态机测试；`tests/activity.spec.ts`：1 个 activity 事件测试；`tests/memory.spec.ts`：2 个 memory 文档测试；`tests/usage.spec.ts`：1 个 usage 计数测试；`tests/discovery.spec.ts`：2 个 discovery session 测试；`tests/legacy-skills.spec.ts`：2 个旧技能目录导入测试；`tests/legacy-merge.spec.ts`：5 个旧 merge runs/reports/queue 导入测试；`tests/legacy-curation.spec.ts`：1 个旧 curation 导入测试；`tests/legacy-home.spec.ts`：1 个合并导入入口测试；`tests/host-commands.spec.ts`：2 个平台命令注册/分发/本地化测试；`tests/host-tools.spec.ts`：1 个平台 tool 注册/执行测试；`tests/host-routes.spec.ts`：1 个平台 route 注册/分发测试；`tests/host-render.spec.ts`：1 个 en/zh command 文本测试；`tests/host-start.spec.ts`：1 个 host 组合/dispose 测试；`tests/host-platform-plugin.spec.ts`：2 个真实平台服务结构挂载/缺失服务测试；`tests/file-runtime.spec.ts`：4 个 FileKernel+fence 组合 runtime 重开/GC/converge 测试；`tests/client-view-model.spec.ts`：1 个 client panel 投影测试；`tests/platform.spec.ts`：5 个平台适配器测试；`tests/object.spec.ts`：5 个文本信封测试；`tests/surface.spec.ts`：3 个 operation 表测试；`tests/command-router.spec.ts`：2 个 command group 路由测试；`tests/route-router.spec.ts`：2 个 route 路由测试；`tests/runtime.spec.ts`：13 个 runtime/operation dispatch/command/route 测试；`tests/node-fs.spec.ts` + `tests/support/node-fs-port.ts`：真实临时目录验收。
-- 合计 103 个测试；以 overlay 的 vitest 运行：103/103 通过；用独立 `tsc --strict` 对 kernel/domain/platform/surface/runtime/migrate/host/client 文件类型检查通过。
+- 合计 104 个测试；以 overlay 的 vitest 运行：104/104 通过；用独立 `tsc --strict` 对 kernel/domain/platform/surface/runtime/migrate/host/client 文件类型检查通过。
 - 这是**参考内核 + MemoryFs/FileStorage + tree projection + skills/merge/curation/activity/memory/usage/discovery domain + platform adapters + operation registry + runtime root + converge 校验 + NodeFs 验收**，尚未接真实 `ctx.fs`（缺二进制写）、HomeFence 实例、真实 command/tool/route 注册和 package 构建注册；下一轮接真实平台 adapter 与 command/tool/route 注册。
 - FsPort 合约补充：`list(non-directory)` 必须返回 `[]`（不是抛错），否则 tree stale 扫描会把文件当目录；平台适配器需显式处理 `FS_NOT_DIRECTORY`。
 - 平台 fs 历史核对（已 supersede）：`@deepseek-ai/dsh-fs` 有 `readBytes`，公开写面只有文本。纯插件侧设计不再要求 `writeBytes`：object 用文本信封经 `writeTextAtomic` 存取；只读 `readBytes` 仅用于旧数据 UTF-8 校验。
@@ -497,10 +497,10 @@ before-materialize | mid-materialize | after-materialize
 - durability 只承诺进程崩溃域，不承诺掉电；K7/K13 不再作为平台阻塞项；
 - 平台 host 插件：`src/host/platform-plugin.ts` 通过公开 `commands/tools/connection/profileContext` 服务挂载；store 用插件自有 `NodeFsPort` 写 `<profileContext.home>/dsh-evolution`（平台 ctx.fs 默认 read-only sandbox，storageDomain 快照内存不满足跨进程），继续用 `withFileLock` 串行；connection route 映射到 `/api/dsh-evolution/*`；`cordis.patch.yml` 单行挂载；
 - host 复核 P0 修复：`ctx.effect` 改为返回异步 disposer；tool output 的 type array 改为 `oneOf`；store 改走插件自有 `NodeFsPort`，规避平台 ctx.fs read-only sandbox；storageDomain 因跨进程快照问题被否决；
-- 打包验证：`tsc -p` + `npm pack` 产出 92 文件 tarball，包含 `lib/types/index.js`、`lib/types/index.d.ts`、`cordis.patch.yml`；在 `dsh plugin --profile evo-lab add <tgz>` 下依赖解析成功；
+- 打包验证：`tsc -p` + `npm pack` 产出 92 文件源包 tarball（release build-lib 会额外产 `lib/index.js`，release 包为 94 文件），包含 `lib/types/index.js`、`lib/types/index.d.ts`、`cordis.patch.yml`；在 `dsh plugin --profile evo-lab add <tgz>` 下依赖解析成功；
 - 真机 host 启动（2026-11-30）：从 web profile 复制 evo-test profile，移除旧 family bundle，安装新包，启动 `dsh --profile evo-test --port 64001 --no-open`；进程启动并写出 `<home>/dsh-evolution/head.json` + commits/objects，证明 host plugin 实际 apply、store bootstrap、command/tool/route 注册链路未抛错；
 - 真机 API 验收（2026-11-30）：token 登录后 `GET /api/dsh-evolution/skills` 返回 `{skills:[]}`；`POST /api/dsh-evolution/skills/create` 创建 `live-skill` 并返回完整 record；再次 GET 返回该 skill。证明 connection route、operation dispatch、domain、store 全链路在真实 host 上工作。随后停止进程、删除测试 profile 与 `dsh-evolution` store，未改旧 family 状态。
-- 真机 client 验收（2026-11-30）：同一 web profile 启动后，设置页出现 `Evolution` section；点击后通过 `/api/dsh-evolution/skills` 列出真实创建的 `alpha-ui · r1`，含刷新动作。截图：`evidence/dcr85-evolution-settings.png`。client bundle 由 `scripts/build-client.mjs` + tsdown 生成 loader artifact `lib/client.js`，随 tarball 92 文件发布。
+- 真机 client 验收（2026-11-30）：同一 web profile 启动后，设置页出现 `Evolution` section；点击后通过 `/api/dsh-evolution/skills` 列出真实创建的 `alpha-ui · r1`，含刷新动作。截图：`evidence/dcr85-evolution-settings.png`。client bundle 由 `scripts/build-client.mjs` + tsdown 生成 loader artifact `lib/client.js`，随源包 tarball 92 文件发布（release 包 94 文件）。
 - 包兼容与披露：`engines.dsh >=0.2.2-rc.5 <0.3.0`；`@deepseek-ai/dsh-atomic-write` 精确 `0.2.2-rc.5`；README/设置页披露 22 tool、写入目录、旧新不可并行。GitHub all 形态调研见 `17-github-all-bundle-research.md`。
 - 未做：模型发起 tool 调用、fresh registry 安装、旧包 cutover、release 链/CI。
 - host 结构测试已调用真实 command handler（`skills list` success）与真实 tool `evolution_skills_list.execute({})`，返回 `{skills:[]}`；未做的是模型发起 tool 调用、web UI 截图、client plugin、fresh registry 安装。

@@ -38,6 +38,7 @@ export function curationOperations(): readonly OperationDefinition<EvolutionCont
         command: { name: '/evolution curation list', fallback: true },
         tool: {
           name: 'evolution_curation_list',
+      access: 'read',
           parameters: objectSchema({ state: enumSchema(['pending', 'approved', 'rejected', 'expired', 'applied']) }),
           output: objectSchema({ items: arraySchema({ type: 'object' }) }, ['items']),
         },

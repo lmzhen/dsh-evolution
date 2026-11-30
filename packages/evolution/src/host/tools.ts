@@ -26,13 +26,17 @@ function render(value: unknown): ToolContentBlockLike[] {
   return [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }]
 }
 
+/** Tool registration modes: full (default), read-only, off. */
+export type ToolSurfaceMode = 'full' | 'read-only' | 'off'
+
 /**
  * Register all operation tools through the structural platform tools service.
  * The generic parameters schema is a migration placeholder: operation-specific
  * JSON schemas replace it before production registration.
  */
-export function registerEvolutionTools(tools: ToolRuntimeLike, runtime: EvolutionRuntime): () => void {
+export function registerEvolutionTools(tools: ToolRuntimeLike, runtime: EvolutionRuntime, mode: ToolSurfaceMode = 'full'): () => void {
   const disposers: Array<() => void> = []
+  if (mode === 'off') return () => undefined
   try {
     for (const tool of runtime.operations.project().tools) {
       const operation = runtime.operations.get(tool.operation)
@@ -40,6 +44,7 @@ export function registerEvolutionTools(tools: ToolRuntimeLike, runtime: Evolutio
       if (tool.parameters === undefined || tool.output === undefined) {
         throw new Error(`evolution tool ${tool.name} is missing parameters/output schema`)
       }
+      if (mode === 'read-only' && (tool.access ?? 'write') !== 'read') continue
       disposers.push(tools.register({
         name: tool.name,
         description: `Evolution operation ${tool.operation}`,

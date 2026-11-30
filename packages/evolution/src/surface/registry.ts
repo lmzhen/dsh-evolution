@@ -13,6 +13,8 @@ export interface CommandSurface {
 }
 export interface ToolSurface {
   readonly name: string
+  /** Tool risk class; absent means write. Read-only surface mode registers only `read`. */
+  readonly access?: 'read' | 'write'
   /** JSON Schema for the model-facing arguments; absent means the adapter's generic placeholder. */
   readonly parameters?: Record<string, unknown>
   /** JSON Schema for the canonical output; absent means unconstrained. */

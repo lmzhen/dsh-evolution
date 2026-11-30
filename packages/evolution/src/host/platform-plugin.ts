@@ -5,6 +5,7 @@ import { dirname, isAbsolute, normalize } from 'node:path'
 import { PlatformFence } from '../kernel/platform.ts'
 import { NodeFsPort } from '../kernel/node-fs.ts'
 import { startEvolutionHost, type EvolutionHost } from './start.ts'
+import type { ToolSurfaceMode } from './tools.ts'
 import { StoreCorruptError, StoreFailure, StoreNotInitializedError, StoreUnavailableError, type FencePort, type FsPort } from '../kernel/index.ts'
 
 type FileLock = (path: string, body: () => Promise<unknown>, options?: { readonly waitMs?: number }) => Promise<unknown>
@@ -32,6 +33,8 @@ export interface HostPluginConfig {
   readonly lockPath?: string
   /** Test/host override; defaults to the plugin-owned NodeFsPort. */
   readonly fs?: FsPort
+  /** Tool surface mode: full (default), read-only, off. */
+  readonly surface?: ToolSurfaceMode
   /** Test/host override; defaults to platform withFileLock. */
   readonly lock?: (path: string, body: () => Promise<unknown>, options?: { readonly waitMs?: number }) => Promise<unknown>
 }
@@ -143,6 +146,7 @@ async function mountEvolutionUnlocked(ctx: HostContextLike, config: HostPluginCo
   const host = await startEvolutionHost({
     fs,
     fence,
+    surface: config.surface ?? 'full',
     commands: { register: definition => commands.register(definition) },
     tools: { register: definition => tools.register(definition) },
     routes,
