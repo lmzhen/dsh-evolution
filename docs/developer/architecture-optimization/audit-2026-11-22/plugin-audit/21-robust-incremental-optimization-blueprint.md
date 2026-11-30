@@ -244,7 +244,7 @@ HomeFence
 
 设计：`B3-io-seam-design.md`。
 
-状态：IO 单默认/原子写删除/connection 直连已实施；contract/body 待续。
+状态：IO 单默认/原子写删除/connection 直连/body 已实施；contract capability deferred B8。
 
 改动：
 

@@ -102,7 +102,7 @@
 - 更新 `family-facts.json`/gate manifest；
 - `gen-bundle-patches --check`、`verify-gate-manifest`、`verify-io-single-default` 通过。
 
-结果：fast 817/817、full 2583/2583。
+结果：fast 817 tests（一次 816/817，`store-provider.spec.ts` 并发 flake，单文件重跑 5/5）；full 2583/2583。
 
 偏差记录：
 
@@ -110,7 +110,7 @@
 
 待续：
 
-- contract capability 从 ports 派生；
+- contract capability 从 ports 派生：deferred 到 B8（与 service definition/consumer 契约一起做）；
 - `.bak` 迁移读路径复核。
 
 已补：HTTP body 先看 content-length，再 arrayBuffer，TextDecoder 解码（不再 `Buffer.from`）。
