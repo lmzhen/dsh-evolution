@@ -624,6 +624,10 @@ for (const item of tarballs) {
     if (!rel.endsWith('.yml') && !rel.endsWith('.yaml')) continue
     const text = readFileSync(join(staged, ...rel.split('/')), 'utf8')
     for (const originalName of names.keys()) {
+      const releasedName = scopedPackageName(originalName)
+      // A package already published under the release scope has identical source/release
+      // names; its own composition row is not scope drift.
+      if (releasedName === originalName) continue
       if (text.includes(originalName)) {
         failures.push(`${item.name}: ${rel} still references ${originalName} (unrewritten scope in a shipped composition file)`)
       }

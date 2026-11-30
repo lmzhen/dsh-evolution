@@ -44,7 +44,7 @@
 | 模型发起 tool 调用 | 未验证 | 只验证了 tool handler 结构调用 |
 | fresh npm registry 安装 | 未验证 | 包仍 private/0.0.0；release 链未注册 |
 | 旧 20 包 cutover | 未做 | 旧 family 仍是 0.61.3 生产路径 |
-| release 链 | 未接 | build-lib/publish/evidence 仍按旧 20 包矩阵 |
+| release 链 | 干跑通过 | `build-lib.mjs` 全量成功；`prepare-release --dev-build` 打包 21 包，新包 94 文件；仍需 final version/private=false/正式 release evidence/CI |
 | CI static/unit/release | 未跑 | 只跑了包内 overlay 测试 |
 | 真机 UI 截图 | 已完成（最小面板） | `evidence/dcr85-evolution-settings.png`；已展示 skill 列表与刷新；编辑/合并等完整功能面板仍缺 |
 | HMR / 双进程读 | 未验收 | 单进程 boot/API 已验 |

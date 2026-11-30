@@ -5,27 +5,31 @@
 - 前置：`15-release-readiness.md`
 - 目标：把 `@lmzhen/dsh-evolution` 从 refactor 包接入现有 release 链，替换旧 family，且可回退。
 
-## 1. 当前阻碍
+## 1. 当前阻碍（2026-11-30 核对源码后修订）
 
-1. 新包在 `packages/evolution` 根目录；`build-lib.mjs` / `build-client.mjs` / `prepare-release.mjs` 只扫描 `packages/evolution/<child>`。
-2. 新包 `private:true`、版本 `0.0.0-refactor`；release 以旧 family 的 `evolution-host/package.json` 为版本源。
+1. `build-lib.mjs` / `build-client.mjs` / `prepare-release.mjs` 的 `evolutionRoot` 是 `packages/`，它们扫描 `packages/<child>`；新包 `packages/evolution` 正好是直接 child，**已被自动发现**，不需要移动包或改扫描规则。
+2. 新包 `private:true`、版本 `0.0.0-refactor`；`prepare-release` 不删除 `private`，发布前必须置 false 并由 `--version` 覆盖版本；release 版本源仍是 `evolution-host`。
 3. 旧 20 包仍是生产路径；新包只有 host+client 最小面板。
-4. release evidence 仍按旧包矩阵生成。
+4. release evidence / gate 仍按旧包矩阵生成；tarball audit 可能不认识新包名。
+5. ~~尚未跑 build-lib + prepare-release 干跑~~ **2026-11-30 已跑**：`build-lib.mjs` 全量成功；`prepare-release --dev-build --scope @lmzhen --version 0.0.0-dev` 打包 21 包，新包 `@lmzhen/dsh-evolution` 94 文件，含 `lib/client.js`、`lib/index.js`、`lib/types/index.js`、`cordis.patch.yml`。首次干跑暴露 prepare-release 的 YAML 同 scope 误报（新包名已是 @lmzhen），已修：release scope 与源 scope 相同的包跳过“未重写 scope”检查。
 
 ## 2. 结构性选择
 
-### 2.1 不移动包，扩展构建入口（推荐）
+### 2.1 保持位置，零扫描改动（已验证）
 
-在三个脚本里新增一个"根包"入口：
+`packages/evolution` 是 `packages/` 的直接子目录，因此：
 
-- `build-lib.mjs`：若 `packages/evolution/package.json` 是产品包，执行 `tsc -p tsconfig.json`（已有 `build` 脚本）；
-- `build-client.mjs`：扫描 `packages/evolution` 根 `dsh.client` 并调用 `packages/evolution/scripts/build-client.mjs`；
-- `prepare-release.mjs`：把根包加入 sourceDirs，包名 `@lmzhen/dsh-evolution`；
-- `family-facts/lint` 等按包名读取，新增根包映射。
+- `build-lib.mjs` 自动把它列入 `packages`，执行 `tsc -b` + tsdown；
+- `build-client.mjs` 自动发现其 `dsh.client` 并生成 `lib/client.js`；
+- `prepare-release.mjs` 的 `publishableDirs(packages)` 自动纳入它。
 
-优点：不移动 40+ 文件、不改所有脚本相对路径。
+不需要 "根包入口" 改动。需要补的只有：
 
-风险：根包与旧 family 目录共享 `packages/evolution`，`prepare-release` 的 staging 目录可能误扫旧子目录；用显式包名白名单隔离。
+- 最终版本 / `private:false`；
+- tarball/gate 对新包名的识别；
+- dry-run 验证。
+
+风险：tsdown 的 `entriesFromExports` 会把 `./client` 当 code entry 额外产 `lib/client/index.js`；不影响 `lib/client.js` loader artifact，但 tarball audit 需要允许两者。
 
 ### 2.2 移动包到 `packages/evolution/evolution`
 
