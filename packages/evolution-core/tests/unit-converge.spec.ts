@@ -66,6 +66,7 @@ describe('UnitKernel convergence', () => {
     const snapshots = new MemorySnapshots(); snapshots.failWrite = true
     const result = await unit(io, snapshots).apply(request())
     expect(result.ok).toBe(false)
+    expect(result.errors[0]?.code).toBe('snapshot-unavailable')
     expect(io.files.get('source/SKILL.md')).toBe('before')
     expect(io.writes).toEqual([])
   })
@@ -79,6 +80,15 @@ describe('UnitKernel convergence', () => {
     expect(snapshots.items.get('u1')?.state).toBe('undone')
   })
 
+  it('recoverPrepared scans reverting units through listUnsettled', async () => {
+    const io = new MemoryIo(); io.files.set('source/SKILL.md', 'before')
+    const snapshots = new MemorySnapshots(); snapshots.items.set('u1', snapshot({ state: 'reverting' }))
+    const results = await unit(io, snapshots).recoverPrepared()
+    expect(results).toHaveLength(1)
+    expect(results[0]?.ok).toBe(true)
+    expect(snapshots.items.get('u1')?.state).toBe('undone')
+  })
+
   it('recover resumes a reverting unit idempotently', async () => {
     const io = new MemoryIo(); io.files.set('source/SKILL.md', 'before')
     const snapshots = new MemorySnapshots(); snapshots.items.set('u1', snapshot({ state: 'reverting' }))
@@ -86,6 +96,17 @@ describe('UnitKernel convergence', () => {
     expect(result.ok).toBe(true)
     expect(io.writes).toEqual([])
     expect(snapshots.items.get('u1')?.state).toBe('undone')
+  })
+
+  it('re-reads the snapshot after the lock and refuses to roll back a committed unit', async () => {
+    const io = new MemoryIo(); io.files.set('source/SKILL.md', 'after')
+    const snapshots = new MemorySnapshots(); snapshots.items.set('u1', snapshot({ state: 'prepared' }))
+    const lock = { async acquire() { snapshots.items.set('u1', snapshot({ state: 'committed' })); return { async release() {} } } }
+    const kernel = new UnitKernel({ io, limits: LIMITS, lock, snapshots })
+    const result = await kernel.recover('u1')
+    expect(result.ok).toBe(false)
+    expect(result.errors[0]?.code).toBe('recover-not-needed')
+    expect(io.files.get('source/SKILL.md')).toBe('after')
   })
 
   it('refuses the whole convergence before writing on drift', async () => {
@@ -103,6 +124,7 @@ describe('UnitKernel convergence', () => {
     expect(io.files.get('source/SKILL.md')).toBe('after')
     expect(io.files.get('source/OTHER.md')).toBe('drift')
     expect(io.writes).toEqual([])
+    expect(snapshots.writes).toEqual([])
   })
 
   it('undo writes reverting before restoring and finishes undone', async () => {
@@ -128,7 +150,7 @@ describe('UnitKernel convergence', () => {
     const snapshots = new MemorySnapshots(); snapshots.items.set('u1', snapshot()); snapshots.failWrite = true
     const result = await unit(io, snapshots).undo('u1')
     expect(result.ok).toBe(false)
-    expect(result.errors[0]?.code).toBe('recover-failed')
+    expect(result.errors[0]?.code).toBe('undo-failed')
     expect(io.files.get('source/SKILL.md')).toBe('after')
     expect(io.writes).toEqual([])
   })

@@ -13,6 +13,7 @@ it('journals monotonic phases and rejects terminal/backwards transitions', () =>
   expect(() =>{  assertUnitJournalTransition('sources-archived', 'committed'); }).not.toThrow()
   expect(() =>{  assertUnitJournalTransition('committed', 'prepared'); }).toThrow()
   expect(() =>{  assertUnitJournalTransition('committed', 'failed'); }).toThrow(/terminal/)
+  expect(() =>{  assertUnitJournalTransition('committed', 'rolled-back'); }).not.toThrow()
   expect(() =>{  assertUnitJournalTransition('target-written', 'prepared'); }).toThrow()
 })
 

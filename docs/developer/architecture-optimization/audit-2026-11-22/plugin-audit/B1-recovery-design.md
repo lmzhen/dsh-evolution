@@ -154,17 +154,17 @@ Port：
 已实现：
 
 - snapshot state 增加 `reverting`；`MutationSnapshotPort.listUnsettled`，adapter 实现并保留 listPrepared 过滤；prune 不回收 reverting。
-- commit 的 prepared snapshot 改为硬前置；journal 仍 best-effort。
-- `recover`/`undo` 收敛到 `convergeSnapshot`：preflight 全 target 后写；prepared/committed → reverting（硬）→ undone；失败留在 reverting 可续；undo drift 保留 `undo-preflight` 错误码。
+- commit 的 prepared snapshot 改为硬前置；写失败返回 `snapshot-unavailable` 且不跑 rollback/hook；journal 仍是 diagnostic（失败只 warning）。
+- `recover`/`undo` 收敛到 `convergeSnapshot`：**先 preflight 全 target，再写 reverting**；在锁内重读 snapshot（避免等待期间 commit 被误回滚）；prepared/committed → reverting（硬）→ undone；失败留在 reverting 可续；undo drift 保留 `undo-preflight`，undo 失败码保留 `undo-failed`。
 - `unit-journal` 允许 `committed → rolled-back`（显式 undo），仍拒绝其他 committed 回退。
-- `run-registry` 引入 `persistRequired`；`begin` 失败删除 owned/controller 并抛 `run-index-persist-failed`；`settle` 用 required。
-- 测试：`unit-converge.spec.ts` 8 个（snapshot 失败零写、recover prepared/reverting、preflight drift、undo reverting/undone、undo 续跑）；`run-registry-v2.spec.ts` 新增 begin 失败不留 phantom handle。
+- `run-registry` 引入 `persistRequired`；`begin` 失败删除 owned/controller 并抛 `run-index-persist-failed`；`settle` 用 required，失败恢复 running 行以便重试；`settleOrphan` 拒绝有 live owner 的外来行。
+- 测试：`unit-converge.spec.ts` 10 个（snapshot 失败零写、recover prepared/reverting、preflight drift、锁内重读、undo reverting/undone、undo 续跑、recoverPrepared）；`mutation-storage-adapter.spec.ts` 覆盖 listUnsettled 与 reverting 不 prune；`run-registry-v2.spec.ts` 覆盖 begin 失败不留 phantom handle、settle 失败可重试。
 
 结果：
 
 - 定向单元：49/49（含新 6）。
-- fast lane：813/813（修掉 `skill-observations` mtime flake：测试改用不同长度内容；B1 新增 9 个测试）。
-- full lane：2584/2584 通过（JSON；此前 target-claim EPERM 并发 flake 仍单独登记）。
+- fast lane：816/816（修掉 `skill-observations` mtime flake：测试改用不同长度内容；B1 新增 12 个测试）。
+- full lane：2587/2587 通过（JSON；此前 target-claim EPERM 并发 flake 仍单独登记）。
 
 未完成/明确 defer：
 

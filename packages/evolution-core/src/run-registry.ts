@@ -563,8 +563,15 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
     async settleOrphan(id) {
       const run = this.find(id)
       if (run?.state !== 'running') return false
-      await this.settle(id, { state: 'failed', failure: 'orphan' })
-      return true
+      // Only a row whose owner is gone may be settled by a non-owner. A live
+      // owner (this process or another plane) keeps the row; the caller must
+      // cancel/wait instead of authoring a terminal verdict.
+      if (owned.has(id)) {
+        await this.settle(id, { state: 'failed', failure: 'orphan' })
+        return this.find(id)?.state !== 'running'
+      }
+      if (!ownerIsGone(run)) return false
+      return await this.settleRecovered(id, { state: 'failed', failure: 'orphan' })
     },
 
     async begin(kind, seed) {
@@ -670,12 +677,20 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
       // Terminal-once: a cancel that raced the run's own failure must not flip the
       // answer the operator already read.
       if (row === undefined || TERMINAL.has(row.state)) return
+      const previous = { state: row.state, endedAt: row.endedAt, resultRef: row.resultRef, failure: row.failure }
       row.state = outcome.state
       row.endedAt = now()
       if (outcome.resultRef !== undefined) row.resultRef = outcome.resultRef
       if (outcome.failure !== undefined) row.failure = outcome.failure
+      try {
+        await persistRequired()
+      } catch (error) {
+        // A failed persist must not consume the only terminal-once attempt: restore
+        // the running row so the caller can retry the same settle.
+        Object.assign(row, previous)
+        throw error
+      }
       controllers.delete(id)
-      await persistRequired()
     },
 
     async settleRecovered(id, outcome) {

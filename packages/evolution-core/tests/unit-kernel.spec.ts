@@ -423,6 +423,7 @@ class BumpAfterWriteIo extends MemoryIo {
     expect(undo.ok).toBe(false)
     expect(undo.errors[0]?.code).toBe('undo-preflight')
     expect(io.files.get('source/SKILL.md')).toBe('other')
+    expect(snapshots.items.get(result.unitId)?.state).toBe('committed')
   })
 
   it('calls committed hook with the unit ops', async () => {

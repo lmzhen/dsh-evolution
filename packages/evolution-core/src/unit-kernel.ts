@@ -422,11 +422,11 @@ export class UnitKernel {
     })
     const changed: string[] = []
     const warnings: string[] = []
+    /** Journal writes are diagnostic only; the durable snapshot is the authority. */
     const bestEffort = async (task: () => Promise<void>): Promise<void> => {
       try {
         await task()
       } catch (error) {
-        if (!isCommittedWarning(error)) throw error
         warnings.push(error instanceof Error ? error.message : String(error))
       }
     }
@@ -447,7 +447,13 @@ export class UnitKernel {
     let result: MutationResult
     try {
       // The prepared snapshot is the WAL precondition: if it cannot be written, no op may run.
-      if (this.snapshots !== undefined) await this.snapshots.write({ unitId, journalId: this.journalId, state: 'prepared', ops: eventOps, ...cleanup, createdAt: this.now(), ...this.contextFields() })
+      if (this.snapshots !== undefined) {
+        try {
+          await this.snapshots.write({ unitId, journalId: this.journalId, state: 'prepared', ops: eventOps, ...cleanup, createdAt: this.now(), ...this.contextFields() })
+        } catch (error) {
+          throw Object.assign(new Error('prepared snapshot unavailable: ' + (error instanceof Error ? error.message : String(error))), { code: 'snapshot-unavailable' })
+        }
+      }
       await bestEffort(async () => this.journal?.write({ unitId, journalId: this.journalId, ...(this.context?.runId === undefined ? {} : { runId: this.context.runId }), phase: 'prepared', changed: [], target: validation.roots.find(root => root.name === primary)?.name ?? primary, roots: validation.roots.map(root => root.name) }))
       for (const op of validation.ops) {
         const snapshot = snapshots.find(entry => entry.target === op.target)
@@ -481,21 +487,26 @@ export class UnitKernel {
       result = { ok: true, unitId, dryRun: false, changed, errors: [], ...(warnings.length === 0 ? {} : { warnings }) }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
+      const failureCode = (error as { code?: string } | undefined)?.code === 'transact-not-invoked'
+        ? 'transact-not-invoked'
+        : (error as { code?: string } | undefined)?.code === 'snapshot-unavailable'
+          ? 'snapshot-unavailable'
+          : 'write-failed'
+      const noOpFailure = failureCode === 'snapshot-unavailable' && changed.length === 0
       let rollbackFailure = ''
       try {
-        await this.rollback(snapshots.filter(snapshot => changed.includes(snapshot.target)))
+        if (!noOpFailure) await this.rollback(snapshots.filter(snapshot => changed.includes(snapshot.target)))
       } catch (rollbackError) {
         rollbackFailure = rollbackError instanceof Error ? rollbackError.message : String(rollbackError)
       }
       const detail = rollbackFailure === '' ? message : message + '; rollback failed: ' + rollbackFailure
-      const failureCode = (error as { code?: string } | undefined)?.code === 'transact-not-invoked' ? 'transact-not-invoked' : 'write-failed'
       try {
         await this.journal?.write({ unitId, journalId: this.journalId, ...(this.context?.runId === undefined ? {} : { runId: this.context.runId }), phase: 'failed', changed, error: detail })
       } catch (journalError) {
         warnings.push('journal failed write failed: ' + (journalError instanceof Error ? journalError.message : String(journalError)))
       }
       try {
-        await this.hooks?.rolledBack?.({
+        if (!noOpFailure) await this.hooks?.rolledBack?.({
           unitId,
           changed,
           ops: snapshots.map(snapshot => {
@@ -576,7 +587,12 @@ export class UnitKernel {
         return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code, message: error instanceof Error ? error.message : String(error) }] }
       }
       try {
-        return await this.convergeSnapshot(snapshot)
+        // Re-read after acquiring the lease: a commit may have completed while
+        // this caller waited; the current snapshot, not the pre-lock object, is authority.
+        const current = await this.snapshots!.read(unitId)
+        if (current === null) return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'recover-missing-snapshot', message: 'no snapshot for ' + unitId }] }
+        if (current.state !== 'prepared' && current.state !== 'reverting') return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'recover-not-needed', message: 'unit is not recoverable: ' + unitId + ' (state=' + current.state + ')' }] }
+        return await this.convergeSnapshot(current)
       } finally {
         await lease.release()
       }
@@ -588,21 +604,22 @@ export class UnitKernel {
    * the snapshot state is prepared|reverting. It never compensates a partially
    * written convergence back to after: the reverting state is the resume point.
    */
-  private async convergeSnapshot(snapshot: MutationSnapshot, driftCode = 'recover-drift'): Promise<MutationResult> {
+  private async convergeSnapshot(snapshot: MutationSnapshot, driftCode = 'recover-drift', failureCode = 'recover-failed'): Promise<MutationResult> {
     const unitId = snapshot.unitId
     const reverted: string[] = []
     try {
-      if (snapshot.state === 'prepared' || snapshot.state === 'committed') {
-        // Durable intent: a crash after this write is resumable by recover().
-        await this.snapshots!.write({ ...snapshot, state: 'reverting' })
-      }
-      // Preflight: classify every target before writing anything.
+      // Preflight BEFORE writing the revert intent: a refused undo must not
+      // leave a durable reverting snapshot that later auto-executes.
       for (const op of snapshot.ops) {
         const current = await this.io.readText(op.target)
         if (current === op.before) continue
         if (current !== op.after) {
           return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: driftCode, message: 'target is neither before nor after: ' + op.target }] }
         }
+      }
+      if (snapshot.state === 'prepared' || snapshot.state === 'committed') {
+        // Durable intent: a crash after this write is resumable by recover().
+        await this.snapshots!.write({ ...snapshot, state: 'reverting' })
       }
       for (const op of [...snapshot.ops].reverse()) {
         const current = await this.io.readText(op.target)
@@ -628,7 +645,7 @@ export class UnitKernel {
       }
       return { ok: true, unitId, dryRun: false, changed: reverted, errors: [] }
     } catch (error) {
-      return { ok: false, unitId, dryRun: false, changed: reverted, errors: [{ code: 'recover-failed', message: error instanceof Error ? error.message : String(error) }] }
+      return { ok: false, unitId, dryRun: false, changed: reverted, errors: [{ code: failureCode, message: error instanceof Error ? error.message : String(error) }] }
     }
   }
 
@@ -653,12 +670,16 @@ export class UnitKernel {
     return await this.serial(async () => {
       let lease: MutationLockLease
       try {
-        lease = await this.lock.acquire(await this.resolveTargetKeys(this.targetKeys))
+        lease = await this.lock.acquire(await this.resolveTargetKeys(this.targetKeysForSnapshot?.(snapshot) ?? this.targetKeys))
       } catch (error) {
         return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'lock-failed', message: error instanceof Error ? error.message : String(error) }] }
       }
       try {
-        return await this.convergeSnapshot(snapshot, 'undo-preflight')
+        const current = await this.snapshots!.read(unitId)
+        if (current === null) return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'undo-missing-snapshot', message: 'no committed snapshot for ' + unitId }] }
+        if (current.state === 'undone') return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'undo-already', message: 'unit already undone: ' + unitId }] }
+        if (current.state !== 'committed' && current.state !== 'prepared' && current.state !== 'reverting') return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'undo-not-needed', message: 'unit cannot be undone: ' + unitId + ' (state=' + current.state + ')' }] }
+        return await this.convergeSnapshot(current, 'undo-preflight', 'undo-failed')
       } finally {
         await lease.release()
       }

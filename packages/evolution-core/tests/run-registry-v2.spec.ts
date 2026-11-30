@@ -56,4 +56,24 @@ describe('run registry over the MVCC store', () => {
     await expect(registry.begin('maintain')).rejects.toThrow(/run-index-persist-failed/)
     expect(registry.runs()).toHaveLength(0)
   })
+
+  it('allows a settle retry after a failed persist', async () => {
+    const { root, io } = await seeded()
+    let fail = false
+    let doc = emptyRunIndex()
+    const store = {
+      read: async () => doc,
+      write: async (change: (current: typeof doc) => typeof doc | Promise<typeof doc>) => {
+        if (fail) throw new Error('disk full')
+        doc = await change(doc)
+      },
+    }
+    const registry = newRunRegistry({ io, home: root, store: store as never })
+    const handle = await registry.begin('maintain')
+    fail = true
+    await expect(registry.settle(handle.id, { state: 'succeeded', resultRef: 'report.json' })).rejects.toThrow(/run-index-persist-failed/)
+    fail = false
+    await registry.settle(handle.id, { state: 'succeeded', resultRef: 'report.json' })
+    expect(doc.runs.find(row => row.id === handle.id)).toMatchObject({ state: 'succeeded', resultRef: 'report.json' })
+  })
 })
