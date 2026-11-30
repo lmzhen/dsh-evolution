@@ -117,6 +117,11 @@ function makeRunPorts(runId: string, mode: RunMode, options: {...}): {
 - unit-run-inactive 已有 `library-adapter.spec.ts` 行为测试；
 - worker selector fixture 端到端。
 
+## 6.1 验收口径修订（2026-11-30）
+
+- `runtime-ports-matrix.spec.ts`、resume round2 stageHooks 装配、worker selector fixture E2E **尚未实现**；不要把这三项当作已完成验收。
+- 当前可复算的验收是既有 merge/undo/v2-bridge 套件与 B6 fresh bootstrap；上述三项登记为 B9 前测试债。
+
 ## 7. 验收
 
 - 6 处 ports 矩阵测试；

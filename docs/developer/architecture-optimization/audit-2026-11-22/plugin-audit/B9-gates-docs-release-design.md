@@ -42,7 +42,9 @@
 - 发现并修复：
   - io-platform 在 workspace-write sandbox 下无法写 family home → io-node 恢复唯一 default；
   - fresh merge state bootstrap 顺序错误 → 新增测试；
-- 仍未完成：UI 主面板/设置面板截图；真实 desktop v1 host rehearsal 已完成副本演练。
+- 复核 P2-1 已复验：`state-auto` 6/6、`store-migration` 10/10、`store-provider` 5/5（overlay 本地）；
+- UI 截图已入库：`evidence/b9-*.png`；
+- 仍未完成：Linux CI vendor 复验、最终 tag 发布。
 
 ## 1.5 vendor 模型与 scan 功能验证（2026-11-30）
 
