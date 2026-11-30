@@ -29,7 +29,7 @@
       "kind": "decl",
       "owner": "architect-01",
       "files": [
-        "packages/scripts/verify-composer-single-source.mjs"
+        "packages/scripts/verify-single-source.mjs"
       ],
       "mutation": "packages/scripts/composer.mutation.json",
       "evidence": "A",

@@ -28,10 +28,11 @@ declare module '@deepseek-ai/dsh-llm' {
     'evolution-commands': { kind: 'evolution-commands' } & ContextFormed
   }
 }
-import { appendEvolutionEvent, buildLearnPrompt, reviewPrompt, markReviewChannel, clampedNumber, liveBool, DEFAULT_SKILL_LIMITS, policyStageLimits, reportsCodec, type DomainCodec, type PolicyStageFields, eventsFile, evolutionHome, evolutionRoot, isPresent, isUnknown, probeMtime, MAX_TIMER_DELAY_MS, newRunRegistry, probeText, reportsSweepLockTarget, runStorePortIfV2, sweepReports, transactIo, type EvolutionIoLike, type RunRecord, type RunRegistry, type EvolutionErrorId } from '@deepseek-ai/dsh-evolution-core'
+import { appendEvolutionEvent, buildLearnPrompt, reviewPrompt, markReviewChannel, clampedNumber, liveBool, DEFAULT_SKILL_LIMITS, policyStageLimits, reportsCodec, type DomainCodec, type PolicyStageFields, eventsFile, evolutionHome, evolutionRoot, isPresent, isUnknown, probeMtime, MAX_TIMER_DELAY_MS, newRunRegistry, probeText, reportsSweepLockTarget, runStorePortIfV2, sweepReports, transactIo, type EvolutionIoLike, type HostLocale, type RunRecord, type RunRegistry, type EvolutionErrorId } from '@deepseek-ai/dsh-evolution-core'
 import { buildMaintainFacts, runMaintain, snapshotFromLibrary } from '@deepseek-ai/dsh-evolution-maintenance'
 import { migrateFromContext, renderNamespaceMigration } from './migration.ts'
 import { hostCommandText, hostErrorText, resolveHostLocale } from './host-locale.ts'
+import type { HostCommandKey } from './generated/host-commands.ts'
 import { flagsOf, renderHelpText, renderHint } from './registry.ts'
 import { isParseFailure, parseSubcommand } from './parse.ts'
 import { HOST_COMMAND_HANDLERS } from './host-commands/handlers.ts'
@@ -142,14 +143,14 @@ function newestRun(registry: RunRegistry, kind: 'maintain' | 'merge' | 'governan
 
 /** Sentence F, ONE wording for the three id-less forms (design `10` cell 13): an index that could
  * not be read must never answer as "there is no recent run" (G2/0.20.0). */
-function unreadableIndex(note: string | undefined): string {
-  return `本 home 的运行索引读不出来（${note ?? '原因未知'}）：这不等于「最近没有运行」。`
+function unreadableIndex(locale: HostLocale, note: string | undefined): string {
+  return hostCommandText(locale, 'command.runIndexUnreadable', { note: note ?? hostCommandText(locale, 'common.reasonUnknown') })
 }
 
 /** The explicit-id twin of {@link unreadableIndex}, worded like `maintain status` so the four
  * readers cannot drift (review P1-1). */
-function unreadableForId(id: string, note: string | undefined): string {
-  return `运行 ${id} 不在本进程的历史里，且本 home 的运行索引读不出来（${note ?? '原因未知'}）：但这不能证明那次运行没发生过。`
+function unreadableForId(locale: HostLocale, id: string, note: string | undefined): string {
+  return hostCommandText(locale, 'command.runNotInHistory', { id, note: note ?? hostCommandText(locale, 'common.reasonUnknown') })
 }
 
 /** The reader-facing report path: the `.md` digest beside the run's `.json` result. */
@@ -312,7 +313,7 @@ interface StoreReportsQuery {
   }): Promise<unknown>
 }
 
-async function readRunReport(io: EvolutionIoLike, record: RunRecord, store?: StoreReportsQuery | undefined): Promise<{ kind: 'present'; text: string; report: Partial<MaintainReportRecord> } | { kind: 'missing' } | { kind: 'unknown'; reason: string }> {
+async function readRunReport(io: EvolutionIoLike, record: RunRecord, locale: HostLocale, store?: StoreReportsQuery | undefined): Promise<{ kind: 'present'; text: string; report: Partial<MaintainReportRecord> } | { kind: 'missing' } | { kind: 'unknown'; reason: string }> {
   // A report is read from the home it was WRITTEN in (the registry record was created
   // in this process's home); the fallback path exists for a record without resultRef.
   const path = record.resultRef ?? join(evolutionHome(), 'reports', `maintain-${record.id}.json`)
@@ -342,7 +343,11 @@ async function readRunReport(io: EvolutionIoLike, record: RunRecord, store?: Sto
   if (text === null) return { kind: 'missing' }
   try {
     const parsed = JSON.parse(text) as Partial<MaintainReportRecord>
-    const header = `Maintenance run ${record.id} — ${record.state}${record.failure === undefined ? '' : ` (${record.failure})`}`
+    const header = hostCommandText(locale, 'command.maintainReportHeader', {
+      id: record.id,
+      state: record.state,
+      failure: record.failure === undefined ? '' : hostCommandText(locale, 'common.wrapParens', { value: record.failure }),
+    })
     const body = typeof parsed.text === 'string' && parsed.text.trim() !== '' ? parsed.text : renderRunRecord(record)
     // The parsed record rides along so a caller that needs the ledger's counts (handoff)
     // never re-reads the same file — the read stays single-sourced (G2/0.20.0).
@@ -396,7 +401,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     runs = registry
     void registry.load().then((loaded) => {
       // A run the previous process life left behind is reported, not hidden.
-      if (!loaded.ok) ctx.logger.warn(`evolution-commands: the run index is not usable — ${loaded.note ?? '原因未知'}`)
+      if (!loaded.ok) ctx.logger.warn(`evolution-commands: the run index is not usable — ${loaded.note ?? hostCommandText(resolveHostLocale(ctx), 'common.reasonUnknown')}`)
       else if (loaded.note !== undefined) ctx.logger.warn(`evolution-commands: ${loaded.note}`)
     }).catch((error: unknown) => {
       ctx.logger.warn(`evolution-commands: could not read the run index (${error instanceof Error ? error.message : String(error)})`)
@@ -466,6 +471,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         const err = (text: string) => ({ kind: 'error' as const, text })
         const hostLocale = resolveHostLocale(ctx)
         const hostError = (id: EvolutionErrorId, args: Record<string, string | number> = {}): string => hostErrorText(hostLocale, id, args)
+        /** ONE exit for every human-facing command string: the generated command-output catalog. */
+        const t = (key: HostCommandKey, values: Readonly<Record<string, string | number>> = {}): string => hostCommandText(hostLocale, key, values)
         // G5.3: merge owns its parser and semantics; this surface only owns the
         // /evolution namespace. Forward the RAW input so merge flags survive.
         // 0.3.80 functional check: branches that deliver into the session (or
@@ -528,9 +535,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           case 'skill.unpin': {
           const pinned = !input.startsWith('skill unpin')
           const name = input.slice(pinned ? 10 : 12).trim()
-          if (!name) return err(`用法：/evolution skill ${pinned ? 'pin' : 'unpin'} <name>`)
+          if (!name) return err(t('command.skillPinUsage', { action: pinned ? 'pin' : 'unpin' }))
           const ioRegistry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
-          if (!ioRegistry) return err('未挂载 evolution-io 注册表：无法固定或取消固定技能。')
+          if (!ioRegistry) return err(t('command.ioUnavailable.pin'))
           // The write-side library is built exactly like restructure's: one construction recipe. The
           // limits ride along because the name guard reads them, so a deployment that raised the
           // name cap can still pin such a skill.
@@ -560,7 +567,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           // C observation window: before ANY observed read exists, view_count
           // zero is not evidence — say so instead of silently showing a clean
           // (or churn-skewed) verdict.
-          const banner = observed ? '' : '使用观测尚未建立 —— 频繁变动（写入幽灵）行已被抑制。'
+          const banner = observed ? '' : t('command.health.banner')
           // G2: aggregate by RULE ID first (the same rule biting five skills is one problem, not five),
           // then list the rows. Findings are the ONLY text channel now — the free-text `reasons` list
           // was deleted with the engine switch (G2 ③).
@@ -580,16 +587,16 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           }
           const aggregate = tally.size === 0
             ? []
-            : ['Main causes: ' + [...tally.entries()].sort((a, b) => b[1].count - a[1].count).map(([rule, v]) => `${rule} (${v.severity}) x${v.count}`).join(', ')]
+            : [t('command.health.mainCauses', { causes: [...tally.entries()].sort((a, b) => b[1].count - a[1].count).map(([rule, v]) => `${rule} (${v.severity}) x${v.count}`).join(', ') })]
           // Never claim health from an empty row list: an empty list means NO DEGRADED ROW WAS
           // REPORTED, which is not the same as every skill being readable and healthy.
-          if (rows.length === 0) return ok(['Structure health: no degraded row was reported (this does NOT assert that every skill is readable).', banner].filter(Boolean).join(' '))
-          return ok([banner ? `Structure health (${rows.length} degraded): ${banner}` : `Structure health (${rows.length} degraded):`, ...aggregate, ...rows.map(line)].join('\n'))
+          if (rows.length === 0) return ok([t('command.health.noDegraded'), banner].filter(Boolean).join(' '))
+          return ok([t('command.health.degradedHeader', { count: rows.length }) + (banner ? ' ' + banner : ''), ...aggregate, ...rows.map(line)].join('\n'))
           }
           case 'review': {
           const requested = ('positionals' in command ? command.positionals[0] : undefined) ?? 'combined'
           if (requested !== 'memory' && requested !== 'skill' && requested !== 'combined') {
-            return err('用法：/evolution review [memory|skill|combined]')
+            return err(t('command.reviewUsage'))
           }
           const missing = agentMissing('review')
           if (missing) return missing
@@ -609,7 +616,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
             return err(hostError('e-305-the-invocation-agent-exposes', { a1: 'this review request' }))
           }
           if (reviewSession?.id !== undefined) markReviewChannel(String(reviewSession.id))
-          return ok(`已注入 ${requested} 复审请求；${woke ? '它会在当前会话立即执行。' : '它会在下一次唤醒时执行。'}`)
+          return ok(t('command.reviewInjected', { requested, wake: woke ? t('command.reviewWakeNow') : t('command.reviewWakeNext') }))
           }
           case 'learn': {
           // V25-08 (v25): the free-text request keeps the user's original
@@ -664,27 +671,27 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
             })
           }
           return woke
-            ? ok('已向本会话发送学习请求，请现在执行。')
-            : ok('学习请求已排入本会话队列：本宿主没有唤醒通道，会在你下一条消息时读取。')
+            ? ok(t('command.learnWoke'))
+            : ok(t('command.learnQueued'))
           }
           case 'offload': {
-          if (!('positionals' in command)) return err('用法：/evolution offload <skill> [--heading <heading>] [--dry-run]')
+          if (!('positionals' in command)) return err(t('command.offloadUsage'))
           const target = command.positionals[0] ?? ''
-          if (target === '') return err('用法：/evolution offload <skill> [--heading <heading>] [--dry-run]')
+          if (target === '') return err(t('command.offloadUsage'))
           const headingFlag = command.flags.get('heading')
           const heading = typeof headingFlag === 'string' && headingFlag.trim() !== '' ? headingFlag.trim() : undefined
           const dryRun = command.flags.has('dry-run')
           if (!dryRun && approval !== undefined && approval.isEnabled !== false) {
-            return err('当前部署开启了写入审批：offload 的子智能体是 background origin，写入会被暂存。请先关闭审批，或用 --dry-run 预览。')
+            return err(t('command.offloadApproval'))
           }
           const agent = invocationAgent
           if (agent === undefined) return err(hostError('e-305-this-invocation-carries-no', { a1: 'offload subagent' }))
           const channel = createSubagentChannel(ctx)
-          if (channel.state.kind !== 'available') return err(`offload 子智能体不可用：${channel.state.reason}`)
-          if (channel.open === undefined) return err('当前部署的 subagent 通道不支持 offload。')
+          if (channel.state.kind !== 'available') return err(t('command.offloadUnavailable', { reason: channel.state.reason }))
+          if (channel.open === undefined) return err(t('command.offloadChannelUnsupported'))
           const allow = dryRun ? ['skill', 'read', 'glob', 'grep'] : ['skill', 'read', 'glob', 'grep', 'skill_manage']
           const prepared = await channel.prepare({ kind: 'governance', allow })
-          if (prepared.kind !== 'available') return err(`offload 子智能体不可用：${prepared.reason}`)
+          if (prepared.kind !== 'available') return err(t('command.offloadUnavailable', { reason: prepared.reason }))
           const prompt = GOVERNANCE_PROMPT_TEMPLATE
             .replace('%SKILL%', target)
             .replace('%MODE%', 'offload')
@@ -707,13 +714,13 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
             await channel.dispose?.(opened.childId).catch(() => { /* platform cleanup */ })
             return ok(opened.turn.text)
           }
-          if (opened.kind === 'unavailable') return err(`offload 子智能体不可用：${opened.reason}`)
-          return err('offload 已取消。')
+          if (opened.kind === 'unavailable') return err(t('command.offloadUnavailable', { reason: opened.reason }))
+          return err(t('command.offloadCancelled'))
           }
           case 'condense': {
-          if (!('positionals' in command)) return err('用法：/evolution condense <skill> [--dry-run]')
+          if (!('positionals' in command)) return err(t('command.condenseUsage'))
           const target = command.positionals[0] ?? ''
-          if (target === '') return err('用法：/evolution condense <skill> [--dry-run]')
+          if (target === '') return err(t('command.condenseUsage'))
           const mode = 'condense'
           const heading: string | undefined = undefined
           const dryRun = command.flags.has('dry-run')
@@ -722,7 +729,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           // would report success with no historical unit. Refuse honestly;
           // dry-run has no writes and stays available.
           if (!dryRun && approval !== undefined && approval.isEnabled !== false) {
-            return err('当前部署开启了写入审批：治理子智能体是 background origin，写入会被暂存，无法保证历史 unit。请先关闭审批，或用 --dry-run 预览。')
+            return err(t('command.condenseApproval'))
           }
           const agent = invocationAgent
           if (agent === undefined) return err(hostError('e-305-this-invocation-carries-no', { a1: 'governance subagent' }))
@@ -743,30 +750,30 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
               },
             })
             if (await preflight.isPinned(target)) {
-              return err(`技能「${target}」已固定（pinned），治理子智能体不能修改；先 /evolution skill unpin ${target}。`)
+              return err(t('command.condensePinned', { name: target }))
             }
           }
           const channel = createSubagentChannel(ctx)
-          if (channel.state.kind !== 'available') return err(`治理子智能体不可用：${channel.state.reason}`)
-          if (channel.open === undefined) return err('当前部署的 subagent 通道不支持治理运行。')
-          if (runs === undefined) return err('未挂载 evolution-io 注册表：无法记录治理运行。')
+          if (channel.state.kind !== 'available') return err(t('command.governanceUnavailable', { reason: channel.state.reason }))
+          if (channel.open === undefined) return err(t('command.governanceChannelUnsupported'))
+          if (runs === undefined) return err(t('command.ioUnavailable.governance'))
           const allow = dryRun ? ['skill', 'read', 'glob', 'grep'] : ['skill', 'read', 'glob', 'grep', 'skill_manage']
           // P1-2: `open` resolves only after the child has been started, so a
           // preset/allow failure would otherwise be reported as "started" and
           // only surface in the report. `prepare` is the same preflight kernel
           // uses; answer before promising a run.
           const prepared = await channel.prepare({ kind: 'governance', allow })
-          if (prepared.kind !== 'available') return err(`治理子智能体不可用：${prepared.reason}`)
+          if (prepared.kind !== 'available') return err(t('command.governanceUnavailable', { reason: prepared.reason }))
           const active = await runs.findActive('governance')
-          if (active !== undefined) return err(`已有治理运行在跑：${active.id}。先等它完成，或用 /evolution maintain status ${active.id} 查看。`)
+          if (active !== undefined) return err(t('command.governanceActive', { id: active.id }))
           let run: Awaited<ReturnType<typeof runs.begin>>
           try {
             run = await runs.begin('governance', { exclusive: true })
           } catch {
             const current = runs.inFlight('governance')
             return err(current === undefined
-              ? '已有治理运行在跑。先等它完成，或用 /evolution maintain status 查看。'
-              : `已有治理运行在跑：${current.id}。先等它完成，或用 /evolution maintain status ${current.id} 查看。`)
+              ? t('command.governanceActiveUnknown')
+              : t('command.governanceActive', { id: current.id }))
           }
           await runs.stage(run.id, 'author', { done: 0, total: 1 })
           const prompt = GOVERNANCE_PROMPT_TEMPLATE
@@ -837,11 +844,11 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
               await runs.settle(run.id, { state: 'failed', ...(wrote ? { resultRef: reportPath } : {}), failure })
             }
           })()
-          return ok(`已启动治理：${target}（mode=${mode}${dryRun ? '，dry-run' : ''}；run=${run.id}）。完成后在技能历史查看摘要；用 /evolution maintain status ${run.id} 查状态；报告 ${reportPath}。`)
+          return ok(t('command.governanceStarted', { target, mode, dryRun: dryRun ? t('command.governanceDryRun') : '', runId: run.id, reportPath }))
           }
           case 'merge': {
           const merge = ctx.get('evolutionMerge') as undefined | { run(input: string, invocation?: { agent?: unknown }): Promise<{ ok: boolean; text: string }> }
-          if (merge === undefined) return err('merge 未挂载：当前安装形态没有 evolution-merge 行（安装形态与命令可用性见 INSTALL.md），或先运行 /evolution doctor。')
+          if (merge === undefined) return err(t('command.mergeNotMounted'))
           const result = await merge.run(rawInputTrimmed, { agent: invocation.agent })
           return result.ok ? ok(result.text) : err(result.text)
           }
@@ -849,7 +856,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         const maintainStatus = maintainSub('status')
         if (maintainStatus !== null) {
           const registry = runs
-          if (!registry) return err('未挂载 evolution-io 注册表：无法查看运行状态。')
+          if (!registry) return err(t('command.ioUnavailable.maintainStatus'))
           const synced = await syncRuns(registry)
           const wanted = maintainStatus.positionals[1]
           if (wanted !== undefined) {
@@ -858,23 +865,23 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
             const record = registry.find(wanted)
             if (!record) {
               if (!synced.ok) {
-                return err(`运行 ${wanted} 不在本进程的历史里，且本 home 的运行索引读不出来（${synced.note ?? '原因未知'}）：但这不能证明那次运行没发生过。`)
+                return err(unreadableForId(hostLocale, wanted, synced.note))
               }
-              return err(`本 home 里没有 ${wanted} 这次运行：用 /evolution maintain status 查看最近的几次。`)
+              return err(t('command.runMissing', { id: wanted }))
             }
-            return ok(synced.ok ? renderRunRecord(record) : `${renderRunRecord(record)}\n(运行索引读不出来：${synced.note ?? '原因未知'} — only this process's view is shown)`)
+            return ok(synced.ok ? renderRunRecord(record) : renderRunRecord(record) + t('command.maintainStatusIndexNote', { note: synced.note ?? t('common.reasonUnknown') }))
           }
           if (!synced.ok) {
             // P2-1: "the history is unknown" and "there is no run" must not look alike.
-            return err(`本 home 的运行历史读不出来（${synced.note ?? '原因未知'}）：这「不是」没有运行。要开始干净的历史，请修好或删除 <evolutionHome>/runs.json。`)
+            return err(t('command.maintainHistoryUnreadable', { note: synced.note ?? t('common.reasonUnknown') }))
           }
           const all = registry.runs()
-          if (all.length === 0) return ok('本 home 还没有维护运行记录：用 /evolution maintain 启动一次。')
+          if (all.length === 0) return ok(t('command.maintainNone'))
           const live = all.filter(record => record.state === 'running')
           const recent = all.filter(record => record.state !== 'running').slice(0, 5)
           return ok([
-            live.length === 0 ? 'No maintenance run in flight.' : `In flight:\n${live.map(renderRunRecord).join('\n')}`,
-            recent.length === 0 ? '' : `Recent:\n${recent.map(renderRunRecord).join('\n')}`,
+            live.length === 0 ? t('command.maintainInFlightNone') : t('command.maintainInFlight', { lines: live.map(renderRunRecord).join('\n') }),
+            recent.length === 0 ? '' : t('command.maintainRecent', { lines: recent.map(renderRunRecord).join('\n') }),
           ].filter(part => part !== '').join('\n'))
         }
         // G7.4/C7: the sub-form comes from the ONE parser; the table declares the flags.
@@ -884,35 +891,35 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         const maintainReport = maintainSub('report')
         if (maintainReport !== null) {
           const registry = runs
-          if (!registry) return err('未挂载 evolution-io 注册表：无法查看运行结果。')
+          if (!registry) return err(t('command.ioUnavailable.maintainReport'))
           const synced = await syncRuns(registry)
           const wanted = maintainReport.positionals[1]
           // Review P1-1: for the id-less form an unreadable index WINS over the in-memory view —
           // a stale record the process still holds must not answer as if the home were readable
           // (the posture `maintain status` already takes at its list branch).
-          if (wanted === undefined && !synced.ok) return err(unreadableIndex(synced.note))
+          if (wanted === undefined && !synced.ok) return err(unreadableIndex(hostLocale, synced.note))
           const record = wanted === undefined ? newestRun(registry) : registry.find(wanted)
           if (!record) {
             // Three states, three sentences: a bad id, an unreadable index, and an empty
             // home must never look alike (G2/0.20.0).
             if (wanted !== undefined) {
-              if (!synced.ok) return err(unreadableForId(wanted, synced.note))
-              return err(`本 home 里没有 ${wanted} 这次运行：用 /evolution maintain status 查看最近的几次。`)
+              if (!synced.ok) return err(unreadableForId(hostLocale, wanted, synced.note))
+              return err(t('command.runMissing', { id: wanted }))
             }
-            return err('本 home 还没有维护运行记录：用 /evolution maintain 启动一次。')
+            return err(t('command.maintainNone'))
           }
           if (wanted === undefined && record.state === 'running') {
-            return err(`最新一次运行 ${record.id} 仍在进行：它结束后才会出报告；用 /evolution maintain status ${record.id} 查看进度。`)
+            return err(t('command.maintainLatestRunning', { id: record.id }))
           }
           const ioRegistry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
-          if (!ioRegistry) return err('未挂载 evolution-io 注册表：无法查看运行结果。')
-          const probed = await readRunReport(ioRegistry.provider(), record, ctx.get('evolutionStore') as StoreReportsQuery | undefined)
+          if (!ioRegistry) return err(t('command.ioUnavailable.maintainReport'))
+          const probed = await readRunReport(ioRegistry.provider(), record, hostLocale, ctx.get('evolutionStore') as StoreReportsQuery | undefined)
           // "no result" and "an unreadable result" must not look alike (the
           // three-state rule the rest of the family follows).
           if (probed.kind === 'missing') {
-            return err(`运行 ${record.id}（${record.state}）没有结果：没有写出报告${record.failure === undefined ? '' : `（${record.failure}）`}。`)
+            return err(t('command.maintainNoResult', { id: record.id, state: record.state, failure: record.failure === undefined ? '' : t('common.wrapParens', { value: record.failure }) }))
           }
-          if (probed.kind === 'unknown') return err(`运行 ${record.id} 有报告但读不出来（${probed.reason}）：这「不是」没有结果。`)
+          if (probed.kind === 'unknown') return err(t('command.maintainReportUnreadable', { id: record.id, reason: probed.reason }))
           return ok(probed.text)
         }
         // G7.4/C7: the sub-form comes from the ONE parser; the table declares the flags.
@@ -922,35 +929,35 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         const maintainCancel = maintainSub('cancel')
         if (maintainCancel !== null) {
           const registry = runs
-          if (!registry) return err('未挂载 evolution-io 注册表：无法取消运行。')
+          if (!registry) return err(t('command.ioUnavailable.maintainCancel'))
           const synced = await syncRuns(registry)
           const wanted = maintainCancel.positionals[1]
           // Review P1-1: the id-less form answers sentence F when the index could not be read,
           // instead of acting on a stale in-memory view (same posture as `report`/`handoff`).
-          if (wanted === undefined && !synced.ok) return err(unreadableIndex(synced.note))
+          if (wanted === undefined && !synced.ok) return err(unreadableIndex(hostLocale, synced.note))
           const record = wanted === undefined ? newestRun(registry) : registry.find(wanted)
           if (!record) {
             if (wanted !== undefined) {
-              if (!synced.ok) return err(unreadableForId(wanted, synced.note))
-              return err(`本 home 里没有 ${wanted} 这次运行：用 /evolution maintain status 查看最近的几次。`)
+              if (!synced.ok) return err(unreadableForId(hostLocale, wanted, synced.note))
+              return err(t('command.runMissing', { id: wanted }))
             }
-            return err('本 home 还没有维护运行记录：用 /evolution maintain 启动一次。')
+            return err(t('command.maintainNone'))
           }
           // Omitting the id only ever cancels the ONE run this process is running: the
           // registry's owned-only cancel below refuses anything else, and the refusal is
           // worded for the id-less case with a pointer to the explicit form (G2/0.20.0).
-          const idlessHint = wanted === undefined ? ' 要取消某次运行请带上 id：/evolution maintain status 会列出它们。' : ''
+          const idlessHint = wanted === undefined ? t('command.maintainCancelIdlessHint') : ''
           // ONE cancel call (review P1-1): a run another process owns cannot be stopped
           // from here, and a terminal one has nothing to cancel — the two answers differ.
           if (!registry.cancel(record.id)) {
             if (record.state === 'running') {
               // Review P2-4: an explicit id cannot cancel a foreign run either, so the id-less
               // hint pointed at a dead end here; the terminal branch below keeps it.
-              return err(`运行 ${record.id} 正在共享本 home 的另一个进程里运行：只能在那里取消。`)
+              return err(t('command.maintainCancelForeign', { id: record.id }))
             }
-            return err(`运行 ${record.id} 已经是 ${record.state}：没有可取消的东西。${idlessHint}`)
+            return err(t('command.maintainCancelTerminal', { id: record.id, state: record.state, hint: idlessHint }))
           }
-          return ok(`维护运行 ${record.id} 已取消：扫描会在下一个检查点停止。用 /evolution maintain status ${record.id} 查看终态。`)
+          return ok(t('command.maintainCancelled', { id: record.id }))
         }
         // G7.4/C7: the sub-form comes from the ONE parser; the table declares the flags.
             break
@@ -959,29 +966,29 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         const maintainHandoff = maintainSub('handoff')
         if (maintainHandoff !== null) {
           const registry = runs
-          if (!registry) return err('未挂载 evolution-io 注册表：无法交付报告。')
+          if (!registry) return err(t('command.ioUnavailable.handoff'))
           const synced = await syncRuns(registry)
           const wanted = maintainHandoff.positionals[1]
           // Review P1-1: never inject from a stale view when the home's index is unreadable.
-          if (wanted === undefined && !synced.ok) return err(unreadableIndex(synced.note))
+          if (wanted === undefined && !synced.ok) return err(unreadableIndex(hostLocale, synced.note))
           const record = wanted === undefined ? newestRun(registry) : registry.find(wanted)
           if (!record) {
             if (wanted !== undefined) {
-              if (!synced.ok) return err(unreadableForId(wanted, synced.note))
-              return err(`本 home 里没有 ${wanted} 这次运行：用 /evolution maintain status 查看最近的几次。`)
+              if (!synced.ok) return err(unreadableForId(hostLocale, wanted, synced.note))
+              return err(t('command.runMissing', { id: wanted }))
             }
-            return err('本 home 还没有维护运行记录：用 /evolution maintain 启动一次。')
+            return err(t('command.maintainNone'))
           }
           if (wanted === undefined && record.state === 'running') {
-            return err(`最新一次运行 ${record.id} 仍在进行：它结束后才会出报告；用 /evolution maintain status ${record.id} 查看进度。`)
+            return err(t('command.maintainLatestRunning', { id: record.id }))
           }
           const ioRegistry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
-          if (!ioRegistry) return err('未挂载 evolution-io 注册表：无法交付报告。')
-          const probed = await readRunReport(ioRegistry.provider(), record, ctx.get('evolutionStore') as StoreReportsQuery | undefined)
+          if (!ioRegistry) return err(t('command.ioUnavailable.handoff'))
+          const probed = await readRunReport(ioRegistry.provider(), record, hostLocale, ctx.get('evolutionStore') as StoreReportsQuery | undefined)
           if (probed.kind === 'missing') {
-            return err(`运行 ${record.id}（${record.state}）没有结果：没有写出报告${record.failure === undefined ? '' : `（${record.failure}）`}。`)
+            return err(t('command.maintainNoResult', { id: record.id, state: record.state, failure: record.failure === undefined ? '' : t('common.wrapParens', { value: record.failure }) }))
           }
-          if (probed.kind === 'unknown') return err(`运行 ${record.id} 有报告但读不出来（${probed.reason}）：这「不是」没有结果。`)
+          if (probed.kind === 'unknown') return err(t('command.maintainReportUnreadable', { id: record.id, reason: probed.reason }))
           // Deliver ONLY a pointer plus the report-only protocol: the report file stays
           // the one result home, and the injected text stays small (G2/0.20.0).
           const missingAgent = agentMissing('handoff')
@@ -1004,8 +1011,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           const woke = deliverHandoff(invocationAgent as { followup?: unknown; inject?: unknown }, message)
           if (woke === undefined) return err(hostError('e-305-the-invocation-agent-exposes', { a1: 'this maintenance handoff' }))
           return ok(woke
-            ? `已把运行 ${record.id} 交给模型 —— 报告：${reportDigestPath(record)}。它会读取该文件并执行其中的行动项。`
-            : `已把运行 ${record.id} 交给模型并排队 —— 本宿主没有唤醒通道，因此会在你下一条消息时被读取。`)
+            ? t('command.maintainHandoffDelivered', { id: record.id, report: reportDigestPath(record) })
+            : t('command.maintainHandoffQueued', { id: record.id }))
         }
             break
           }
@@ -1017,7 +1024,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           }
           case 'skills.refresh': {
             ctx.emit('evolution/skills-refresh')
-            return ok('已请求重读技能目录：缓存已丢弃，下次查询时重新读取。')
+            return ok(t('command.skillsRefresh'))
           }
           case 'replay': {
             const replay = ctx.get('evolutionReplay') as { compare(): { report: string } } | undefined
@@ -1038,7 +1045,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           // orchestrate's three-cause conclusion — the preview must never
           // disagree with the scan it previews.
           const ioRegistry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
-          if (!ioRegistry) return err('未挂载 evolution-io 注册表：维护事实不可用。')
+          if (!ioRegistry) return err(t('command.ioUnavailable.facts'))
           const library = newSkillLibrary({ authority: authorityFrom({ origin: 'foreground' }), config: { root: skillsRootValue }, io: ioRegistry.provider(), ...(mutationLockFrom(ctx) === undefined ? {} : { mutationLock: mutationLockFrom(ctx)! }) })
           const enrichment = await buildEnrichment(ctx, library)
           const readFailures: string[] = []
@@ -1056,11 +1063,11 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           // set, inlined (not exported there); messages kept verbatim so both
           // surfaces read identically.
           if (snapshots.length === 0 && readFailures.length > 0) {
-            return err(`维护扫描读不出 ${readFailures.length} 个已登记技能（${readFailures.slice(0, 10).join(', ')}${readFailures.length > 10 ? ', …' : ''}），且一个技能都没读到：技能库未被审计。请修好读不出的技能（或它们的目录名）后重新扫描`)
+            return err(t('command.maintainFactsReadFailures', { count: readFailures.length, names: readFailures.slice(0, 10).join(', ') + (readFailures.length > 10 ? ', …' : '') }))
           }
           if (snapshots.length === 0 && skillsRootValue !== ''
             && !(await ioRegistry.provider().exists(skillsRootValue))) {
-            return err(`维护扫描发现技能库为空，但配置的技能根目录不存在（${skillsRootValue}）：请把 skillsRoot 指向真实目录（字面量 \`~\` 不会被展开），然后重新扫描`)
+            return err(t('command.maintainFactsRootMissing', { root: skillsRootValue }))
           }
           // PLAN-R2 P2-10 (2026-09-16): cause 3 — no read failures and the
           // root probe confirmed the root exists, so the library is genuinely
@@ -1070,10 +1077,10 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           // message instead of rendering an empty facts block that would
           // disagree with the scan it previews.
           if (snapshots.length === 0) {
-            return ok('维护扫描：技能库为空，无需处理。')
+            return ok(t('command.maintainFactsEmpty'))
           }
           const { facts } = buildMaintainFacts(snapshots, enrichment.usageObservedValue, undefined)
-          return ok(`维护事实（零 token 预览）：\n${facts}`)
+          return ok(t('command.maintainFactsPreview', { facts }))
         }
         const maintainFlagsDeclared = [...(isParseFailure(command) ? [] : command.flags.keys())]
           .every(flag => flagsOf('maintain').includes('--' + flag))
@@ -1098,11 +1105,11 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
             // to be reported as a `--timeout` CLI typo and permanently
             // deadlock maintain (the user had no CLI flag to fix).
             return err(timeoutFlag !== undefined
-              ? `--timeout 值不合法：应为不超过 ${MAX_TIMER_DELAY_MS} 的正整数毫秒（例如 /evolution maintain --timeout 600000）。`
-              : `maintainTimeoutMs 配置不合法：应为不超过 ${MAX_TIMER_DELAY_MS} 的正整数毫秒。请修正 evolution-commands 行的配置（maintainTimeoutMs）后重试。`)
+              ? t('command.maintainTimeoutFlagInvalid', { max: MAX_TIMER_DELAY_MS })
+              : t('command.maintainTimeoutConfigInvalid', { max: MAX_TIMER_DELAY_MS }))
           }
           const registry = runs
-          if (!registry) return err('未挂载 evolution-io 注册表：维护扫描不可用。')
+          if (!registry) return err(t('command.ioUnavailable.maintain'))
           // Review P1-1: one DSH_HOME, two planes — re-read the index so the in-flight
           // guard and the cooldown cover a scan the OTHER plane started. A read failure
           // is not "no runs": the guard proceeds fail-open and says so out loud.
@@ -1110,7 +1117,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           if (!synced.ok) ctx.logger.warn(`evolution-commands: ${synced.note ?? 'run index unreadable'} — the in-flight guard cannot see other processes' runs`)
           else if (synced.note !== undefined) ctx.logger.warn(`evolution-commands: ${synced.note}`)
           const ioRegistry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
-          if (!ioRegistry) return err('未挂载 evolution-io 注册表：维护扫描不可用。')
+          if (!ioRegistry) return err(t('command.ioUnavailable.maintain'))
           // W5 G3-S4: the channel owns the capability probe/restricted preset/timeout-dispose; a
           // missing capability surfaces as an explicit unavailable outcome (settled failed with the
           // E-323 reason) instead of a command-level pre-check duplicating the probe.
@@ -1124,7 +1131,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
             // V10-08 (F-04): a refused scan is NOT a successful scan — the
             // rejection returns kind:'error' so a consumer can distinguish
             // "ran" from "refused" by the result type instead of matching prose.
-            return err(`维护运行 ${running.id} 已经在进行中（约 ${elapsed}s 前启动）：现在重交会再开一次扫描。查看状态：/evolution maintain status ${running.id}；停止它：/evolution maintain cancel ${running.id}。`)
+            return err(t('command.maintainRunningRefusal', { id: running.id, elapsed }))
           }
           // V8-07 (0.3.47): the cooldown joins the clampedNumber family — a
           // NaN used to disable the cooldown silently (`NaN > 0` is false,
@@ -1142,7 +1149,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
             // filter would be a comparison the type system already knows is true;
             // re-add it when a second kind arrives.
             const latest = registry.runs().find(record => record.state !== 'running')
-            return err(`维护冷却中（${remaining}s）${latest === undefined ? '' : `，最近一次运行 ${latest.id}`}：现在重跑会再消耗一次模型调用。`)
+            return err(t('command.maintainCooldown', { remaining, latest: latest === undefined ? '' : t('command.maintainCooldownLatest', { id: latest.id }) }))
           }
           // Bind the run's home ONCE, here: the report and the event are written
           // after the scan settles, and they must land in the home this run started
@@ -1283,7 +1290,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
                   }
                 }
               } else {
-                ctx.logger.warn(`evolution-commands: maintenance run ${handle.id} produced no plan (${outcome.error ?? '原因未知'})`)
+                ctx.logger.warn(`evolution-commands: maintenance run ${handle.id} produced no plan (${outcome.error ?? t('common.reasonUnknown')})`)
               }
             } catch (error) {
               // A throw is a settled run, not a stuck one: the registry gets the
@@ -1296,12 +1303,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
               ctx.logger.warn(`evolution-commands: maintenance run ${handle.id} threw (${failure})`)
             }
           })()
-          return ok([
-            `Maintenance run ${handle.id} started — the scan keeps running after this reply.`,
-            `- status: /evolution maintain status ${handle.id}`,
-            `- result: /evolution maintain report ${handle.id}`,
-            `- stop:   /evolution maintain cancel ${handle.id}`,
-          ].join('\n'))
+          return ok(t('command.maintainStarted', { id: handle.id }))
         }
             break
           }
@@ -1309,7 +1311,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         }
         if (input === 'consolidate' || input.startsWith('consolidate ')) {
           const plan = /--plan\s+(\S+)/.exec(input)?.[1]
-          return err('`consolidate` 已退出用户面：机械追加由 curator 归档收尾，人类合成用 `/evolution merge pair <a> <b>`。' + (plan === undefined ? '' : '\n旧 --plan 审计只读保留：' + plan))
+          return err(t('command.consolidateRetired') + (plan === undefined ? '' : t('command.consolidatePlanKept', { plan })))
         }
         // 0.21.0 (G4/B4): the pin face. Same semantics as skill_manage's pin action — ONE library
         // method (setPinned), the same repository-worded answer, and the same E-70 decision that a
@@ -1332,7 +1334,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           // rejection. Reject it here.
           // Review P2-5: the hint still demanded an id from `report`/`cancel` and never named
           // `handoff`, so it described a grammar two releases behind the one it guards.
-          return err('未知的 maintain 参数：应为 `maintain`、`maintain --timeout <ms>` / `maintain --timeout=<ms>`、`maintain status [<id>]`、`maintain report [<id>]`、`maintain handoff [<id>]` 或 `maintain cancel [<id>]`。实际收到：' + input)
+          return err(t('command.maintainUnknownArgs', { input }))
         }
         // G7.4/C7: the ONE parser answers the shape (flag order and `=` tolerated, F-4).
         if (input === '' || input === 'help') {
@@ -1344,7 +1346,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     /** The registered definition: declared members only (A46). */
     const evolutionCommand = {
       name: 'evolution',
-      description: '自进化：状态与待批准写入',
+      description: hostCommandText(resolveHostLocale(ctx), 'command.description'),
       // F-5 (0.23.0, owner decision): this surface used to declare `recordInput: false`, so the
       // command text never reached the durable record. The decision is the OPPOSITE — an operator
       // must be able to reconstruct what was run — so the platform default (record the input)
@@ -1363,7 +1365,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       handler: (invocation: CommandInvocation): Promise<CommandResult> =>
         commandBody.run(invocation).catch((error: unknown): CommandResult => ({
           kind: 'error',
-          text: `evolution：命令失败：${error instanceof Error ? error.message : String(error)}\n请运行 /evolution doctor 检查服务与状态文件；损坏的状态文件会被隔离为 <file> 以便检查。`,
+          text: hostCommandText(resolveHostLocale(ctx), 'command.failed', { message: error instanceof Error ? error.message : String(error) }),
         })),
     }
     commandCtx.effect(() => commands.register(evolutionCommand))
@@ -1435,7 +1437,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   registerHostRoutes(ctx, () => [
     ...makeDiagnosticsRoutes(() => assembleDoctorInputs(ctx, {
       runs: doctorRuns(),
-    })),
+    }), { locale: () => resolveHostLocale(ctx) }),
   ])
   void (async () => {
     const loader = (ctx.root as { loader?: { await?(): Promise<unknown> } }).loader

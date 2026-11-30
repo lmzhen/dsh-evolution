@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { tempHome, tempRoot } from '../../test-support/temp-home.ts'
 import { captureCommands } from '../../test-support/commands-stub.ts'
+import { hostCommandText } from '../src/host-locale.ts'
 import { provideChannel } from '../../test-support/fake-channel-services.ts'
 
 it('README marks the retired mechanical-append command and does not sell it as live', () => {
@@ -191,17 +192,36 @@ describe('evolution-commands', () => {
     await ctx.plugin(Commands)
     const result = await captured!.handler({ agent: { ctx } as never, rawInput: 'skills health' })
     expect(result.kind).toBe('success')
-    expect(result.text).toContain('Structure health (2 degraded):')
+    expect(result.text).toContain(hostCommandText('zh', 'command.health.degradedHeader', { count: 2 }))
     expect(result.text).toContain('needs-restructure  fat-skill')
     expect(result.text).toContain('stamp-density')
     expect(result.text).not.toContain('Usage observation')
     const empty = await captured!.handler({ agent: { ctx } as never, rawInput: 'skills health' })
-    expect(empty.text).toContain('no degraded row was reported')
+    expect(empty.text).toContain(hostCommandText('zh', 'command.health.noDegraded'))
     // C observation window: before any observed read, the verdict says so.
     observed = false
     const windowed = await captured!.handler({ agent: { ctx } as never, rawInput: 'skills health' })
     expect(windowed.text).toContain('使用观测尚未建立')
-    expect(windowed.text).toContain('no degraded row was reported')
+    expect(windowed.text).toContain(hostCommandText('zh', 'command.health.noDegraded'))
+  })
+
+  it('B8 P1-1: command output follows the host locale preference, not a hard-coded language', async () => {
+    const ctx = activationReadyContext()
+    let captured: { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<{ kind: 'success' | 'error'; text: string }> } | undefined
+    ctx.provide('commands', captureCommands((definition) => { captured = definition as typeof captured }))
+    ;(ctx.provide as unknown as (name: string, value: unknown) => void).call(ctx, 'settings', {
+      describe: () => [{ ns: 'locale', value: { preference: 'en' } }],
+    })
+    ctx.provide('evolutionCurator', {
+      healthView: async () => [],
+      usageObserved: async () => true,
+    })
+    await ctx.plugin(Commands)
+    const health = await captured!.handler({ agent: { ctx } as never, rawInput: 'skills health' })
+    expect(health.text).toContain(hostCommandText('en', 'command.health.noDegraded'))
+    expect(health.text).not.toMatch(/[\u4e00-\u9fff]/)
+    const help = await captured!.handler({ agent: { ctx } as never, rawInput: 'help' })
+    expect(help.text).toContain(hostCommandText('en', 'help.header'))
   })
 
   it('aggregates by rule id when the curator reports findings (G2 W2)', async () => {
@@ -219,8 +239,8 @@ describe('evolution-commands', () => {
     })
     await ctx.plugin(Commands)
     const result = await captured!.handler({ agent: { ctx } as never, rawInput: 'skills health' })
-    expect(result.text).toContain('Structure health (2 degraded):')
-    expect(result.text).toContain('Main causes: body-oversize (warn) x2')
+    expect(result.text).toContain(hostCommandText('zh', 'command.health.degradedHeader', { count: 2 }))
+    expect(result.text).toContain(hostCommandText('zh', 'command.health.mainCauses', { causes: 'body-oversize (warn) x2' }))
   })
 
   it('records a learn event into the event log when the io registry is mounted (rc.68)', async () => {
@@ -459,7 +479,7 @@ describe('evolution-commands', () => {
    * outcome from the new surface instead of the command's text. Extracts the run id
    * from the reply, then polls `maintain status <id>` until the run is terminal. */
   async function settleMaintain(handler: Handler, started: { text: string }): Promise<string> {
-    const id = /Maintenance run (\S+) started/.exec(started.text)?.[1]
+    const id = /\/evolution maintain status (\S+)/.exec(started.text)?.[1]
     expect(id, `the command names its run: ${started.text}`).toBeTruthy()
     for (let attempt = 0; attempt < 2000; attempt++) {
       const status = await handler.handler({ rawInput: `maintain status ${id}` })
@@ -594,7 +614,7 @@ describe('evolution-commands', () => {
     await ctx.plugin(Commands, { root: root })
     const started = await captured!.handler({ agent: { ctx }, rawInput: 'maintain' })
     expect(started.kind).toBe('success')
-    expect(started.text).toContain('keeps running after this reply')
+    expect(started.text).toContain('/evolution maintain status')
     const runId = await settleMaintain(captured!, started)
     // The plan lives in the run's REPORT (the command only points at it).
     const report = await captured!.handler({ agent: { ctx }, rawInput: `maintain report ${runId}` })
@@ -717,8 +737,10 @@ describe('evolution-commands', () => {
     // A library whose first list() throws models an unreadable skills root —
     // the 0.3.14 shape left the single-flight flag set forever here; every
     // later re-trigger got "already running" with no log.
+    const baseIo = nodeEvolutionIo()
     ctx.provide('evolutionIo', {
       provider: () => ({
+        ...baseIo,
         list: async () => { throw new Error('unreadable library root') },
       }) as unknown as ReturnType<typeof nodeEvolutionIo>,
     })
@@ -729,7 +751,7 @@ describe('evolution-commands', () => {
     // the RUN (readable later), not in the command's result — the shape that left
     // the single-flight flag stuck in 0.3.14 is structurally gone.
     const started = await handler!.handler({ agent: { ctx }, rawInput: 'maintain' })
-    expect(started.kind).toBe('success')
+    expect(started.kind, started.text).toBe('success')
     const runId = await settleMaintain(handler!, started)
     const status = await handler!.handler({ agent: { ctx }, rawInput: `maintain status ${runId}` })
     expect(status.text).toContain('failed')
@@ -933,7 +955,7 @@ describe('evolution-commands', () => {
     }))
     await ctx.plugin(Commands, { root: root, maintainCooldownMs: 0 })
     const started = await handler!.handler({ agent: { ctx }, rawInput: 'maintain' })
-    const id = /Maintenance run (\S+) started/.exec(started.text)?.[1] as string
+    const id = /\/evolution maintain status (\S+)/.exec(started.text)?.[1] as string
     expect(id).toBeTruthy()
     // In flight: both the list form and the by-id form say so.
     const live = await handler!.handler({ agent: { ctx }, rawInput: 'maintain status' })
@@ -974,7 +996,7 @@ describe('evolution-commands', () => {
     }))
     await ctx.plugin(Commands, { root: root, maintainCooldownMs: 0 })
     const started = await handler!.handler({ agent: { ctx }, rawInput: 'maintain' })
-    const id = /Maintenance run (\S+) started/.exec(started.text)?.[1] as string
+    const id = /\/evolution maintain status (\S+)/.exec(started.text)?.[1] as string
     for (let attempt = 0; attempt < 2000 && capturedSignal === undefined; attempt++) await new Promise(resolve => setTimeout(resolve, 10))
     const cancelled = await handler!.handler({ agent: { ctx }, rawInput: `maintain cancel ${id}` })
     expect(cancelled.kind).toBe('success')

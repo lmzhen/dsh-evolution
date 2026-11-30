@@ -4,7 +4,7 @@
  * `query` and its helpers may only read immutable commits/objects; the sole
  * `fence.run` in the kernel belongs to `mutate`.
  *
- * This is the name-set check behind gate-87's narrower query slice.
+ * This is the name-set check behind gate-82's narrower query slice.
  *
  * Usage: node packages/scripts/verify-store-read-lock.mjs packages [--self-test]
  */

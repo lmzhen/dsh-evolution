@@ -96,7 +96,7 @@ runs:
       shell: bash
       working-directory: upstream
       run: |
-        # W11 A3b: setup step rows are lane-executed now. gate-69 declares the line this run
+        # W11 A3b: setup step rows are lane-executed now. gate-65 declares the line this run
         # measured; the inject/copy step above stays hand-written because it also stages the overlay.
         node packages/evolution/scripts/run-gates.mjs ci --lane ci-setup --json-out "$RUNNER_TEMP/gates-setup.json"
 
@@ -230,7 +230,7 @@ runs:
       env:
         NPM_SCOPE: ${{ inputs.npm_scope }}
       run: |
-        # W11 A3b: the release lane owns the range/registry/mutation rows. gate-59/74 are
+        # W11 A3b: the release lane owns the range/registry/mutation rows. gate-55/70 are
         # runBy:"action": the audit step below runs before evidence, and the packed smoke runs
         # after it; run-gates skips them.
         RANGE="$(node -p "require('./platform-line.json').floor")"

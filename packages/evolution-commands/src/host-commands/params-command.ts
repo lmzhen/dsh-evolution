@@ -51,5 +51,5 @@ export function runParamsCommand(context: ParamsCommandContext): CommandResult {
     return err(hostErrorText(locale, 'e-308-unknown-parameter-group-group', { a1: group, a2: paramGroups(PARAM_EXPOSURE).join(', ') }))
   }
   if (command.flags.get('json') === true) return ok(renderParamJson(selected))
-  return ok(renderParamRows(selected, { providerMounted: provider !== undefined }))
+  return ok(renderParamRows(selected, { providerMounted: provider !== undefined }, locale))
 }

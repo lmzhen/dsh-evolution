@@ -48,7 +48,14 @@ export function guardLegacyActivation(base: EvolutionIoLike, home: string, optio
     size: path => base.size === undefined ? Promise.resolve(null) : base.size(path),
     transact: async (path, task) => {
       assert(path)
-      if (base.transact === undefined) throw new Error('activation-guard: base IO has no transact')
+      if (base.transact === undefined) {
+        // Same fallback as transactIo: a backend without a transaction lock
+        // still gets one read→task→write pass, guarded before any bytes land.
+        const current = await base.readText(path)
+        const next = await task(current)
+        if (next !== null && next !== current) await base.writeText(path, next)
+        return
+      }
       await base.transact(path, task)
     },
     isSymlink: path => base.isSymlink === undefined ? Promise.resolve(null) : base.isSymlink(path),

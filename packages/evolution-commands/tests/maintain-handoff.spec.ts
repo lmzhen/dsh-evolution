@@ -216,7 +216,7 @@ describe('G2 (0.20.0) maintain handoff and id-less subcommands', () => {
     const bed = await mount()
     const auto = receiver('followup')
     const started = await bed.handler.handler({ rawInput: 'maintain', agent: auto.agent })
-    const id = /Maintenance run (\S+) started/.exec(started.text)?.[1] as string
+    const id = /\/evolution maintain status (\S+)/.exec(started.text)?.[1] as string
     expect(id).toBeTruthy()
     const early = receiver('followup')
     const running = await bed.handler.handler({ rawInput: 'maintain handoff', agent: early.agent })
@@ -283,7 +283,7 @@ describe('G2 (0.20.0) maintain handoff and id-less subcommands', () => {
     const bed = await mount({ handoff: false, live: true })
     const first = receiver('followup')
     const started = await bed.handler.handler({ rawInput: 'maintain', agent: first.agent })
-    const id = /Maintenance run (\S+) started/.exec(started.text)?.[1] as string
+    const id = /\/evolution maintain status (\S+)/.exec(started.text)?.[1] as string
     expect(id).toBeTruthy()
     for (let attempt = 0; attempt < 2000 && !bed.releaseReady(); attempt++) await new Promise(resolve => setTimeout(resolve, 10))
     bed.release()

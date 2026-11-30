@@ -9,7 +9,10 @@
  * value. Everything here is pure; the command handler supplies the data.
  * @module @deepseek-ai/dsh-evolution-commands/params
  */
-import { PARAM_EXPOSURE, PARAM_GROUP_LABELS, paramSettingsId, type ParamExposure } from '@deepseek-ai/dsh-evolution-core'
+import type { HostLocale } from '@deepseek-ai/dsh-evolution-core'
+import { PARAM_EXPOSURE, paramSettingsId, type ParamExposure } from '@deepseek-ai/dsh-evolution-core'
+import type { HostCommandKey } from './generated/host-commands.ts'
+import { hostCommandText } from './host-locale.ts'
 
 /** One registered namespace, as `settings.describe()` reports it. */
 export interface ParamSectionView {
@@ -103,49 +106,71 @@ function pad(text: string, columns: number): string {
   return text + ' '.repeat(Math.max(1, columns - used))
 }
 
-/** Settings timing, in the operator's words. */
-const APPLIES_LABELS: Readonly<Record<string, string>> = Object.freeze({ live: '立即', restart: '重启后', none: '不生效' })
+/** Settings timing, in the operator's words: one catalog key per value. */
+const APPLIES_KEYS: Readonly<Record<string, HostCommandKey>> = Object.freeze({ live: 'param.applies.live', restart: 'param.applies.restart', none: 'param.applies.none' })
 
-/** Where a row's effective value comes from, in the operator's words. */
-const SOURCE_LABELS: Readonly<Record<string, string>> = Object.freeze({ user: '我改过', deployment: '默认', unregistered: '不可改' })
+/** Where a row's effective value comes from: one catalog key per value. */
+const SOURCE_KEYS: Readonly<Record<string, HostCommandKey>> = Object.freeze({ user: 'param.source.user', deployment: 'param.source.deployment', unregistered: 'param.source.unregistered' })
 
-/** What the E-tiers mean, so the count line reads without the docs. */
-const TIER_LEGEND = '档位：E0 固定／E1 只读／E2 安装时定／E3 你可改／E4 装完固化。'
+/** The registry group's reader-facing name; the raw group id stays the `--group` value. */
+const GROUP_LABEL_KEYS: Readonly<Record<ParamExposure['group'], HostCommandKey>> = Object.freeze({
+  library: 'param.group.library',
+  'write-caps': 'param.group.write-caps',
+  review: 'param.group.review',
+  memory: 'param.group.memory',
+  curator: 'param.group.curator',
+  deployment: 'param.group.deployment',
+  merge: 'param.group.merge',
+  internal: 'param.group.internal',
+})
 
 /**
  * The source column's word for one row (F-1).
  *
  * `unregistered` covers TWO different facts: the owner publishes no settings namespace (the value
  * really cannot be written — E-315/E-316) and the settings service itself is missing (then whether
- * the value could be written is UNKNOWN). Without a provider the column must not claim "不可改", or it
- * contradicts the legend and the footer of the very same output.
+ * the value could be written is UNKNOWN). Without a provider the column must not claim "not
+ * writable", or it contradicts the legend and the footer of the very same output.
  * @param row - the row's surface facts.
  * @param providerMounted - whether a settings provider answered.
+ * @param locale - the host human-output locale.
  * @returns the label for the source column.
  */
-function sourceLabel(row: ParamSurfaceRow, providerMounted: boolean): string {
-  const label = SOURCE_LABELS[row.source] ?? row.source
-  return providerMounted || row.source !== 'unregistered' ? label : '未知'
+function sourceLabel(row: ParamSurfaceRow, providerMounted: boolean, locale: HostLocale): string {
+  const key = SOURCE_KEYS[row.source]
+  const label = key === undefined ? row.source : hostCommandText(locale, key)
+  return providerMounted || row.source !== 'unregistered' ? label : hostCommandText(locale, 'param.source.unknown')
 }
 
-export function renderParamRows(rows: readonly ParamSurfaceRow[], options: { providerMounted: boolean }): string {
-  const header = pad('参数', 36) + pad('分组', 12) + pad('档位', 6) + pad('生效', 8) + pad('来源', 10) + '当前值'
-  const body = rows.map(row => pad(row.id, 36) + pad(PARAM_GROUP_LABELS[row.group], 12) + pad(row.tier, 6)
-    + pad(APPLIES_LABELS[row.applies] ?? row.applies, 8) + pad(sourceLabel(row, options.providerMounted), 10) + renderValue(row.value))
+/**
+ * Render the rows as fixed-width text (one parameter per line, never truncated).
+ * @param rows - rows from {@link paramSurfaceRows}.
+ * @param options - whether the settings service answered at all.
+ * @param locale - the host human-output locale (headline, header, labels, legend).
+ * @returns the command text.
+ */
+export function renderParamRows(rows: readonly ParamSurfaceRow[], options: { providerMounted: boolean }, locale: HostLocale = 'zh'): string {
+  const header = pad(hostCommandText(locale, 'param.header.id'), 36) + pad(hostCommandText(locale, 'param.header.group'), 12) + pad(hostCommandText(locale, 'param.header.tier'), 6)
+    + pad(hostCommandText(locale, 'param.header.applies'), 8) + pad(hostCommandText(locale, 'param.header.source'), 10) + hostCommandText(locale, 'param.header.value')
+  const body = rows.map(row => {
+    const appliesKey = APPLIES_KEYS[row.applies]
+    return pad(row.id, 36) + pad(hostCommandText(locale, GROUP_LABEL_KEYS[row.group]), 12) + pad(row.tier, 6)
+      + pad(appliesKey === undefined ? row.applies : hostCommandText(locale, appliesKey), 8) + pad(sourceLabel(row, options.providerMounted, locale), 10) + renderValue(row.value)
+  })
   const tiers = ['E0', 'E1', 'E2', 'E3', 'E4']
     .map(tier => `${tier} ${rows.filter(row => row.tier === tier).length}`).join(' / ')
   const userRows = rows.filter(row => row.source === 'user').length
   // Without a settings provider the override count is UNKNOWN, not zero: printing
-  // '你改过的：0 项' would read as 'you changed nothing', which we cannot know.
+  // 'you changed 0 items' would read as 'you changed nothing', which we cannot know.
   const counts = options.providerMounted
-    ? `共 ${rows.length} 个参数：${tiers}；你改过的：${userRows} 项。`
-    : `共 ${rows.length} 个参数：${tiers}；是否改过：未知（没有设置服务）。`
+    ? hostCommandText(locale, 'param.counts.known', { count: rows.length, tiers, userRows })
+    : hostCommandText(locale, 'param.counts.unknown', { count: rows.length, tiers })
   const note = options.providerMounted
-    ? '来源：我改过＝你在设置里改的；默认＝安装时的配置；不可改＝该功能不提供用户可改项。'
-    : '设置服务未挂载——读不到你改过的值，所以每行显示的都是安装时的配置（这不等于「你没改过」）。'
+    ? hostCommandText(locale, 'param.note.known')
+    : hostCommandText(locale, 'param.note.unmounted')
   // The platform's command row shows a command's FIRST LINE as its collapsed summary, so the
   // headline leads and the table follows: a reader who never expands still learns what this is.
-  return [counts, '', header, ...body, '', TIER_LEGEND, note].join('\n')
+  return [counts, '', header, ...body, '', hostCommandText(locale, 'param.legend.tiers'), note].join('\n')
 }
 
 /**

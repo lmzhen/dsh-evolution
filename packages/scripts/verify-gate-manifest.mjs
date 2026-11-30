@@ -443,7 +443,7 @@ const ARGV_CI_SUBSTITUTIONS = {
   'gate-25': 'ci adds --upstream: it additionally requires upstream alignment',
   'gate-27': 'ci adds --our-scope: it narrows the platform range check further',
   'gate-28': 'ci runs the --self-test form of the same verifier',
-  'gate-49': 'ci runs the probe lane form (--probes with a baseline reporter) instead of --coverage',
+  'gate-46': 'ci runs the probe lane form (--probes with a baseline reporter) instead of --coverage',
 }
 let paritySubstituted = 0
 for (const gate of manifestGates) {

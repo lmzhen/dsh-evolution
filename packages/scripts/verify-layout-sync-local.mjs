@@ -2,7 +2,7 @@
 /**
  * Gate-15: layout-sync, resolved from the current build line instead of a CI-only relative path.
  *
- * The old external row ran D:/dsh/audit-v37/mirror-sync.mjs, which no longer exists. gate-75 keeps
+ * The old external row ran D:/dsh/audit-v37/mirror-sync.mjs, which no longer exists. gate-71 keeps
  * the release-chain comparison; this local-safe row resolves the build line through lib-env and
  * compares its scripts tree with the flat mirror's.
  */

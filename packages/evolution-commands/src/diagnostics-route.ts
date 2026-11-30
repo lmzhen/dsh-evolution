@@ -14,6 +14,7 @@
  */
 import { HOST_ROUTES, json, methodNotAllowed } from '@deepseek-ai/dsh-evolution-core/http-routes'
 import type { ConnectionFetchRouteLike } from '@deepseek-ai/dsh-evolution-core/http-routes'
+import type { HostLocale } from '@deepseek-ai/dsh-evolution-core'
 import { buildDoctorView, unavailableDoctorView, type DoctorInputs } from './doctor-view.ts'
 
 /** The view the route answers: whatever uildDoctorView produces (the CLI renders the same). */
@@ -32,6 +33,8 @@ export interface DiagnosticsRouteOptions {
   readonly timeoutMs?: number
   /** Clock seam for tests. */
   readonly now?: () => number
+  /** Locale for the two failure views this route answers itself (the assembled view carries its own). */
+  readonly locale?: () => HostLocale
 }
 
 const DEFAULT_TTL_MS = 5_000
@@ -47,6 +50,7 @@ export function makeDiagnosticsRoutes(getInputs: () => Promise<DoctorInputs>, op
   const ttlMs = options.ttlMs ?? DEFAULT_TTL_MS
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
   const now = options.now ?? (() => Date.now())
+  const locale = options.locale ?? (() => 'zh' as HostLocale)
   let cached: { readonly at: number; readonly view: DoctorView } | null = null
   let inflight: Promise<DoctorView> | null = null
 
@@ -60,7 +64,7 @@ export function makeDiagnosticsRoutes(getInputs: () => Promise<DoctorInputs>, op
         return view
       } catch (error) {
         // A failed probe is not cached: the next request must be allowed to try again.
-        return unavailableDoctorView(new Date(), error instanceof Error ? error.message : String(error))
+        return unavailableDoctorView(new Date(), error instanceof Error ? error.message : String(error), locale())
       } finally {
         inflight = null
       }
@@ -74,7 +78,7 @@ export function makeDiagnosticsRoutes(getInputs: () => Promise<DoctorInputs>, op
     requestBody: 'buffered',
     fetch: async (request) => {
       if (request.method !== 'GET') return methodNotAllowed(['GET'])
-      const view = await withBudget(assemble(), timeoutMs, () => unavailableDoctorView(new Date(), 'the diagnostics assembly exceeded its ' + String(timeoutMs) + ' ms budget; retry in a moment'))
+      const view = await withBudget(assemble(), timeoutMs, () => unavailableDoctorView(new Date(), 'the diagnostics assembly exceeded its ' + String(timeoutMs) + ' ms budget; retry in a moment', locale()))
       return json(200, { ok: true, data: view })
     },
   }]

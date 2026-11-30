@@ -17,7 +17,7 @@ export const steps = [
     reason: "mutating/helper step — registered, not run by run-gates (contract 5c)",
   }),
 
-  gate("gate-67", {
+  gate("gate-63", {
     kind: "step",
     tree: "mirror",
     title: "node packages/scripts/inject-evolution-paths.mjs upstream/tsconfig.base.json tsconfig.base.json",
@@ -27,7 +27,7 @@ export const steps = [
     reason: "mutating/helper step — registered, not run by run-gates (contract 5c)",
   }),
 
-  gate("gate-68", {
+  gate("gate-64", {
     kind: "step",
     tree: "overlay",
     title: "node packages/evolution/scripts/install-layered.mjs --home \"$HOME_DIR\" --profile web --mode all",
@@ -36,7 +36,7 @@ export const steps = [
     reason: "mutating/helper step — registered, not run by run-gates (contract 5c)",
   }),
 
-  gate("gate-69", {
+  gate("gate-65", {
     kind: "step",
     tree: "overlay",
     title: "node packages/evolution/scripts/lib-line-header.mjs --ci --policy packages/evolution/scripts/line-policy.json",
@@ -45,7 +45,7 @@ export const steps = [
     reason: "mutating/helper step — registered, not run by run-gates (contract 5c)",
   }),
 
-  gate("gate-70", {
+  gate("gate-66", {
     kind: "step",
     tree: "overlay",
     title: "node packages/evolution/scripts/prepare-release.mjs \"${ARGS[@]}\"",
@@ -55,7 +55,7 @@ export const steps = [
     reason: "mutating/helper step — registered, not run by run-gates (contract 5c)",
   }),
 
-  gate("gate-71", {
+  gate("gate-67", {
     kind: "step",
     tree: "overlay",
     title: "node packages/evolution/scripts/publish-scoped.mjs --no-provenance --dry-run",
@@ -65,7 +65,7 @@ export const steps = [
     reason: "mutating/helper step — registered, not run by run-gates (contract 5c)",
   }),
 
-  gate("gate-73", {
+  gate("gate-69", {
     kind: "step",
     tree: "overlay",
     title: "node packages/evolution/scripts/run-load-sensitive.mjs .",

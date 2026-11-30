@@ -1,7 +1,7 @@
 {
   "$comment": "How each row green can be turned red. For the rows the mutation ledger has proven, the drill IS the ledger invocation (the prover applies the recorded mutation, runs the row, asserts the verdict and restores) - so a proof and its declaration cannot drift. verify-gate-manifest reads this table directly: a row declared here is no longer a falsifiability-carrier observation. Rows that cannot be drilled derive their noDrillReason from the mutation-exemption register, so a declared reason and its registration cannot drift either.",
   "drills": {
-    "gate-87": {
+    "gate-82": {
       "drillCmd": "node packages/scripts/verify-store-kernel.mjs --self-test",
       "evidence": "inject a HomeFence call into the query body of a temporary copy of store-kernel.ts; the gate must exit 1, proving the read-lock-free claim is falsifiable",
       "provenAt": "2026-11-25T00:30:00.000Z"
@@ -26,8 +26,8 @@
       "evidence": "a stale step count in a doc the table feeds: the meta-gate names the file and the number (its count-word check)",
       "provenAt": "2026-10-14T07:49:05.991Z"
     },
-    "gate-48": {
-      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-48",
+    "gate-45": {
+      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-45",
       "evidence": "a registered axis count that disagrees with the live measurement: the ledger reports the drift and both numbers",
       "provenAt": "2026-10-14T07:49:09.220Z"
     },
@@ -41,18 +41,13 @@
       "evidence": "a DSH_HOME read introduced outside evolution-core/src: rule N1 is zero-tolerance, so the guard names the file and the line",
       "provenAt": "2026-10-14T07:49:22.928Z"
     },
-    "gate-43": {
-      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-43",
+    "gate-40": {
+      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-40",
       "evidence": "a raw writeFileSync call introduced outside the write facade: the io-discipline rule bans the raw disk write in domain src",
       "provenAt": "2026-10-14T07:52:14.854Z"
     },
     "gate-38": {
       "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-38",
-      "evidence": "renameSync co-occurring with a .tmp staging name outside the one atomic-write implementation: that co-occurrence IS the rule",
-      "provenAt": "2026-10-14T07:52:44.113Z"
-    },
-    "gate-41": {
-      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-41",
       "evidence": "a registry entry whose summary is empty: the command-table rule requires every entry to carry a non-empty summary (C7 shape)",
       "provenAt": "2026-10-14T07:53:21.655Z"
     },
@@ -68,21 +63,11 @@
     },
     "gate-37": {
       "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-37",
-      "evidence": "a second comment stripper in the tooling: the guard bans any .mjs under scripts/ other than lib-source-text.mjs from defining one BY NAME (stripComments|without",
-      "provenAt": "2026-10-14T07:57:44.131Z"
-    },
-    "gate-39": {
-      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-39",
-      "evidence": "the plain-object clause inlined into a plugin TypeScript source: rule A allows it only in the home or in a GENERATED file naming the home (the .mjs tooling file",
-      "provenAt": "2026-10-14T07:58:24.408Z"
-    },
-    "gate-40": {
-      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-40",
       "evidence": "an inline enumeration of the read-only actions (!== list && !== unpin) instead of consulting the single criterion - the mutation satisfies the guard detector co",
       "provenAt": "2026-10-14T07:58:58.267Z"
     },
-    "gate-42": {
-      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-42",
+    "gate-39": {
+      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-39",
       "evidence": "rule B of the one-lock-one-bound gate: a timer call carrying a BARE millisecond literal - the guard detector TIMER_CALL matches setTimeout(... 5000) exactly",
       "provenAt": "2026-10-14T07:59:32.105Z"
     },
@@ -91,13 +76,13 @@
       "evidence": "rule B probe: the degrade shape (direct call when no hmr is mounted) is replaced by an unconditional early return, so the platform lock can never be taken",
       "provenAt": "2026-10-14T08:01:31.182Z"
     },
-    "gate-46": {
-      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-46",
+    "gate-43": {
+      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-43",
       "evidence": "forensic probe (round 83)",
       "provenAt": "2026-10-14T08:04:33.557Z"
     },
-    "gate-44": {
-      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-44",
+    "gate-41": {
+      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-41",
       "evidence": "a control kind OUTSIDE the generators union (slider instead of number): the guard reads the view with a regex limited to number|switch|select|text and then requ",
       "provenAt": "2026-10-14T08:15:56.455Z"
     },
@@ -106,8 +91,8 @@
       "evidence": "renaming the declared key in its own home breaks the composer-reach needle: the guard pairs each declaration with a { file, needle } receipt, so the receipt sto",
       "provenAt": "2026-10-14T08:17:17.775Z"
     },
-    "gate-47": {
-      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-47",
+    "gate-44": {
+      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-44",
       "evidence": "the empty-profile guard stops declaring its own cause kind: the vacuum fixture asserts what an empty input must produce, so a wrong kind is a wrong verdict for ",
       "provenAt": "2026-10-14T08:18:18.295Z"
     },
@@ -142,8 +127,8 @@
       "provenAt": "2026-10-14T08:28:09.313Z"
     },
     "gate-35": {
-      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-35",
-      "evidence": "a hand edit to the generated installer-side port: the gate exists exactly to fail when the port is edited by hand instead of regenerated from the TypeScript sou",
+      "drillCmd": "node packages/scripts/verify-single-source.mjs packages --self-test",
+      "evidence": "B9 §2.1: the scanner declares 13 synthetic red/green samples over the six merged rule groups (plain-object clause, private comment stripper, private atomic write, retired subagent API + startActivation owner, store-v2 medium) and --self-test replays them so every net must fire; the migrated mutation records replay with verify-mutations --only gate-35",
       "provenAt": "2026-10-14T08:28:45.162Z"
     },
     "gate-30": {
@@ -181,7 +166,7 @@
       "evidence": "the single path-armed rule pointed at a file that does not exist: the arming audit re-checks these paths itself instead of trusting the report counters, because",
       "provenAt": "2026-10-14T08:37:13.545Z"
     },
-    "gate-49": {
+    "gate-46": {
       "noDrillReason": "the ledger itself: its declared state is cannot-decide while records are missing, so a mutation cannot flip it to red",
       "source": "the mutation-exemption register (verify-mutations prints it every run with its expiry)"
     },
@@ -193,7 +178,7 @@
       "noDrillReason": "self-test form: the declared argv runs the guard over SYNTHETIC fixtures (--self-test), not over repo content, so no mutation inside this repo can red it; its falsifiability is carried by the fixture ",
       "source": "the mutation-exemption register (verify-mutations prints it every run with its expiry)"
     },
-    "gate-45": {
+    "gate-42": {
       "noDrillReason": "self-test form: the declared argv runs the guard over SYNTHETIC fixtures (--self-test), not over repo content, so no mutation inside this repo can red it; its falsifiability is carried by the fixture ",
       "source": "the mutation-exemption register (verify-mutations prints it every run with its expiry)"
     },
@@ -233,40 +218,53 @@
       "noDrillReason": "BUILD-OUTPUT SUBJECT: its argv names packages/evolution/dist (a build artifact absent from the working tree) and a <platform version> placeholder the CI fills, so it judges a BUILT tree - no source mu",
       "source": "the mutation-exemption register (verify-mutations prints it every run with its expiry)"
     },
-    "gate-50": {
+    "gate-47": {
       "noDrillReason": "PRODUCER ROW, NOT A CHECK: its registered argv carries no --check, and the script only READS the machine skill corpora and WRITES scripts/reports/health-baseline.json through the engine - it has no ve",
       "source": "the mutation-exemption register (verify-mutations prints it every run with its expiry)"
     },
-    "gate-51": {
-      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-51",
+    "gate-48": {
+      "drillCmd": "node packages/scripts/verify-mutations.mjs --only gate-48",
       "evidence": "the bed manifest is roster-derived: breaking the derived relPath root makes the committed artifact stale and --check must red (the same mutation the checkMutations record pins; --only proves it and stamps provenAt/provenSha)."
     },
     "ci-only-19": {
       "noDrillReason": "requirements matrix coverage: the mutation would need a synthetic requirements matrix beyond this row's fixture; the counterpart verify-requirements/requirements.selftest self-tests cover the registry contract"
     },
-    "gate-52": {
-      "noDrillReason": "architecture guard: negative source scan; a mutation would need a synthetic tree beyond this gate's own fixtures"
-    },
-    "gate-53": {
+    "gate-49": {
       "noDrillReason": "host-route uniqueness guard: negative source scan; mutation proof is the empty-scan exit 2 path"
     },
-    "gate-54": {
+    "gate-50": {
       "noDrillReason": "generated client seam check: its --check is already the red path; no separate mutation fixture"
     },
-    "gate-55": {
+    "gate-51": {
       "noDrillReason": "traceability schema/coverage gate: red via missing row/order, covered by its own fixtures"
     },
-    "gate-56": {
+    "gate-52": {
       "noDrillReason": "release-evidence schema gate: red via malformed/missing evidence; no additional mutation fixture"
     },
-    "gate-57": {
+    "gate-53": {
       "noDrillReason": "release-evidence assembly gate: red via missing inputs; covered by its own fixtures"
     },
-    "gate-58": {
+    "gate-54": {
       "noDrillReason": "engine upstream parity gate: red via byte/sha mismatch; no additional mutation fixture"
     },
     "ci-only-18": {
       "noDrillReason": "requirements coverage release gate: red via missing requirement; no mutation fixture"
+    },
+    "gate-55": {
+      "noDrillReason": "new composite-action gate; its drill is not yet recorded in the mutation ledger",
+      "owner": "ci"
+    },
+    "gate-56": {
+      "noDrillReason": "new composite-action gate; its drill is not yet recorded in the mutation ledger",
+      "owner": "ci"
+    },
+    "gate-57": {
+      "noDrillReason": "new composite-action gate; its drill is not yet recorded in the mutation ledger",
+      "owner": "ci"
+    },
+    "gate-58": {
+      "noDrillReason": "new composite-action gate; its drill is not yet recorded in the mutation ledger",
+      "owner": "ci"
     },
     "gate-59": {
       "noDrillReason": "new composite-action gate; its drill is not yet recorded in the mutation ledger",
@@ -316,10 +314,6 @@
       "noDrillReason": "new composite-action gate; its drill is not yet recorded in the mutation ledger",
       "owner": "ci"
     },
-    "gate-71": {
-      "noDrillReason": "new composite-action gate; its drill is not yet recorded in the mutation ledger",
-      "owner": "ci"
-    },
     "gate-72": {
       "noDrillReason": "new composite-action gate; its drill is not yet recorded in the mutation ledger",
       "owner": "ci"
@@ -337,22 +331,6 @@
       "owner": "ci"
     },
     "gate-77": {
-      "noDrillReason": "new composite-action gate; its drill is not yet recorded in the mutation ledger",
-      "owner": "ci"
-    },
-    "gate-78": {
-      "noDrillReason": "new composite-action gate; its drill is not yet recorded in the mutation ledger",
-      "owner": "ci"
-    },
-    "gate-79": {
-      "noDrillReason": "new composite-action gate; its drill is not yet recorded in the mutation ledger",
-      "owner": "ci"
-    },
-    "gate-81": {
-      "noDrillReason": "new composite-action gate; its drill is not yet recorded in the mutation ledger",
-      "owner": "ci"
-    },
-    "gate-82": {
       "noDrillReason": "catalog-level drill is manual (delete a key or change a placeholder); no mutation-ledger entry is registered yet"
     },
     "gate-13": {
@@ -379,44 +357,39 @@
     "ci-only-26": {
       "noDrillReason": "overlay-only CI row: the mutation prover applies its fixture in the mirror, so this row cannot see the patch by design; CI static lane runs the real check"
     },
-    "gate-85": {
+    "gate-80": {
       "noDrillReason": "retrieval contract generator --check: red when the generated host/client constants drift from packages/scripts/retrieval-contract.json; covered by the generator check itself"
     },
-    "gate-86": {
+    "gate-81": {
       "noDrillReason": "bundle freshness gate: red when reviewed source or checked-in bundle bytes drift; the manifest intentionally records both"
     },
-    "gate-88": {
+    "gate-83": {
       "noDrillReason": "real two-process integration drill (parent holds HomeFence, child reads); a synthetic mutation cannot prove subprocess behavior. Runs on the build line (local lane) because CI static lacks the platform package's installed lib graph."
     },
-    "gate-89": {
+    "gate-84": {
       "drillCmd": "node packages/scripts/verify-store-surface.mjs packages --self-test",
       "evidence": "inject a synthetic host command that is absent from the surface registry; the closure gate must report it, proving the row can go red",
       "provenAt": "2026-11-25T09:02:00.000Z"
     },
-    "gate-90": {
-      "drillCmd": "node packages/scripts/verify-store-single-source.mjs packages --self-test",
-      "evidence": "inject a synthetic merge source that names store-v2/head.json outside the kernel; the single-source gate must report it",
-      "provenAt": "2026-11-25T09:55:00.000Z"
-    },
-    "gate-91": {
+    "gate-85": {
       "noDrillReason": "real head-file drill (bootstrap/mutate/remove/corrupt); the script itself mutates the head to prove fail-closed behavior, and a synthetic patch would only duplicate it. Runs on the build line local lane."
     },
-    "gate-92": {
+    "gate-86": {
       "drillCmd": "node packages/scripts/verify-store-read-lock.mjs packages --self-test",
       "evidence": "inject a synthetic query that calls fence.run; the read-lock gate must report it",
       "provenAt": "2026-11-25T10:28:00.000Z"
     },
-    "gate-93": {
+    "gate-87": {
       "drillCmd": "node packages/scripts/verify-store-lifecycle.mjs packages --self-test",
       "evidence": "a literal inject listing evolutionMutationAuthority must be reported, and a non-literal inject (spread/variable) must fail closed; a literal required-only inject must stay green",
       "provenAt": "2026-11-26T03:30:00.000Z"
     },
-    "gate-94": {
+    "gate-88": {
       "drillCmd": "node packages/scripts/verify-store-activation-oracle.mjs packages --self-test",
       "evidence": "a direct STATE_V2_MIGRATION_MARKER reference must be rejected while the isStoreV2Active import is not",
       "provenAt": "2026-11-25T21:55:00.000Z"
     },
-    "gate-95": {
+    "gate-89": {
       "drillCmd": "node packages/scripts/verify-store-manifest.mjs packages --self-test",
       "evidence": "a synthetic putObject(manifest) must be reported while the transactional treeManifest field is not",
       "provenAt": "2026-11-26T02:45:00.000Z"

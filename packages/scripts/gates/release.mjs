@@ -27,7 +27,7 @@ export const release = [
     ci: { cwd: "upstream", argv: ["node","packages/evolution/scripts/verify-platform-ranges.mjs","--manifest-dir","packages/evolution/.release-staging","--our-scope","$NPM_SCOPE"] },
   }),
 
-  gate("gate-48", {
+  gate("gate-45", {
     kind: "script",
     tree: "mirror",
     title: "`node packages/scripts/verify-check-registry.mjs packages --strict`（七轴总账：闭包／可执行性／到期／**mutation 覆盖（读 reports/mutation-coverage.json 的签名台账，6 探针逐条）**／**生产者接线（每条 check.requires 的 producer 必须有 manifest 行或 CI action 执行）**／真空证伪／占位符——在册的轴计数与实测不符即红，闭包破了即红）",
@@ -36,13 +36,13 @@ export const release = [
     after: ["gate-27"],
   }),
 
-  gate("gate-49", {
+  gate("gate-46", {
     kind: "script",
     tree: "mirror",
     title: "`node packages/scripts/verify-mutations.mjs --coverage`（G5/1 变异库：每条 check 需 `checkMutations` 记录，缺／残 ⇒ cannot-decide；`--only <id>` 现场打补丁→跑→断言语义→还原并校验哈希；`--self-test` 必须抓出等值 mutation 与矛盾期望，抓出即 **exit 0**；`--probes [--only <probe>] [--list] [--ledger <path>] [--no-stamp]` 逐条执行 `probes.json` 的 mutation fixture：快照→应用→探针必红→还原校验→写 `reports/mutation-coverage.json` 签名台账）",
     argv: ["node","packages/scripts/verify-mutations.mjs","--coverage"],
     lanes: ["ci-release"],
-    after: ["gate-48"],
+    after: ["gate-45"],
     registration: {
       reason: 'the mutation ledger still names retired or renumbered rows; the coverage probe reports those as cannot-decide instead of inventing a pass',
       owner: 'scripts/gates',
@@ -52,7 +52,7 @@ export const release = [
     },
   }),
 
-  gate("gate-56", {
+  gate("gate-52", {
     kind: "external",
     tree: "mirror",
     title: "`node packages/scripts/verify-release-evidence.mjs packages/evolution/dist/release-evidence.json`（W2/W3/W10/W11 发布证据：schemaVersion=2、platformLine 与 platform-line.json 逐字、manifests 范围一致；`--release` 时另要求 ciFace/gates/S1–S4 全 pass/52 项 traceability 全覆——blocked 不算 pass。缺文件/不可解析→**exit 2**）",
@@ -60,7 +60,7 @@ export const release = [
     reason: "Release evidence is a workflow job step (verify after assemble), not a gate: a gate must judge, not produce or re-verify a file the publish job owns. The table number stays reserved (ids are frozen).",
   }),
 
-  gate("gate-57", {
+  gate("gate-53", {
     kind: "external",
     tree: "mirror",
     title: "`node packages/scripts/assemble-release-evidence.mjs packages/evolution/dist/release-evidence.json --rehearsal packages/evolution/scripts/release-evidence-rehearsal.json --gates-from-manifest ci --ci-face ci --os ci`（W3/W10 发布证据装配：把 pack 写出的 schema-2 骨架与本仓演练快照（S1–S4 spike 证据 + W11 52 项 traceability）合并，并写入 CI face 与本次 compat-check 已执行的 gate 台账；`--release` 在 publish 前复验；缺输入/不合格→exit 1/2）",
@@ -68,7 +68,7 @@ export const release = [
     reason: "Release evidence is assembled by the publish job (assemble → verify → publish), not by a gate: the old row produced the evidence inside a gate, which is the synthesis this phase removes. The table number stays reserved (ids are frozen).",
   }),
 
-  gate("gate-59", {
+  gate("gate-55", {
     kind: "step",
     runBy: "action",
     tree: "overlay",
@@ -78,7 +78,7 @@ export const release = [
     reason: "action step — executed by its lane/action step, not by run-gates",
   }),
 
-  gate("gate-83", {
+  gate("gate-78", {
     kind: "step",
     runBy: "action",
     tree: "overlay",
@@ -88,7 +88,7 @@ export const release = [
     reason: "action step — every staged platform range must equal the cohort union before upload",
   }),
 
-  gate("gate-84", {
+  gate("gate-79", {
     kind: "step",
     runBy: "action",
     tree: "overlay",
@@ -98,7 +98,7 @@ export const release = [
     reason: "action step — per-cohort clean install, boot and row-survival reading",
   }),
 
-  gate("gate-74", {
+  gate("gate-70", {
     kind: "step",
     runBy: "action",
     tree: "overlay",

@@ -760,6 +760,1946 @@
       "de": "Die Migration ist abgeschlossen, aber der Provider ist weiterhin auf domain festgelegt. Setze evolution-state.provider auf auto oder store und starte neu, um den Store zu verwenden.",
       "pt": "A migração terminou, mas o provider continua fixo em domain. Altere evolution-state.provider para auto ou store e reinicie para usar o store.",
       "ru": "Миграция завершена, но provider по-прежнему закреплён за domain. Установите evolution-state.provider в auto или store и перезапустите, чтобы использовать store."
+    },
+    "doctor.home.platform-line": {
+      "zh": "README.md（兼容线声明）",
+      "en": "README.md (compatibility line declaration)",
+      "ja": "README.md（互換性ラインの宣言）",
+      "es": "README.md (declaración de la línea de compatibilidad)",
+      "fr": "README.md (déclaration de ligne de compatibilité)",
+      "de": "README.md (Erklärung der Kompatibilitätslinie)",
+      "ru": "README.md (объявление линии совместимости)",
+      "pt": "README.md (declaração da linha de compatibilidade)"
+    },
+    "doctor.home.family-version": {
+      "zh": "README.md（家族版本）",
+      "en": "README.md (family version)",
+      "ja": "README.md（ファミリーバージョン）",
+      "es": "README.md (versión de la familia)",
+      "fr": "README.md (version de la famille)",
+      "de": "README.md (Familienversion)",
+      "ru": "README.md (версия семейства)",
+      "pt": "README.md (versão da família)"
+    },
+    "doctor.home.install-form": {
+      "zh": "packages/INSTALL.md（安装形态与验证状态）",
+      "en": "packages/INSTALL.md (installation type and verification status)",
+      "ja": "packages/INSTALL.md（インストール形態と検証状態）",
+      "es": "packages/INSTALL.md (tipo de instalación y estado de verificación)",
+      "fr": "packages/INSTALL.md (type d’installation et état de vérification)",
+      "de": "packages/INSTALL.md (Installationstyp und Prüfstatus)",
+      "ru": "packages/INSTALL.md (тип установки и состояние проверки)",
+      "pt": "packages/INSTALL.md (tipo de instalação e estado de verificação)"
+    },
+    "doctor.home.preset-ids": {
+      "zh": "evolution-core/README.md（preset id 冻结表）",
+      "en": "evolution-core/README.md (frozen preset id table)",
+      "ja": "evolution-core/README.md（preset id 固定表）",
+      "es": "evolution-core/README.md (tabla congelada de preset id)",
+      "fr": "evolution-core/README.md (table figée des preset id)",
+      "de": "evolution-core/README.md (eingefrorene preset-id-Tabelle)",
+      "ru": "evolution-core/README.md (замороженная таблица preset id)",
+      "pt": "evolution-core/README.md (tabela congelada de preset id)"
+    },
+    "doctor.home.readonly-contract": {
+      "zh": "evolution-review/README.md（只读契约）",
+      "en": "evolution-review/README.md (read-only contract)",
+      "ja": "evolution-review/README.md（読み取り専用の契約）",
+      "es": "evolution-review/README.md (contrato de solo lectura)",
+      "fr": "evolution-review/README.md (contrat en lecture seule)",
+      "de": "evolution-review/README.md (Nur-Lese-Vertrag)",
+      "ru": "evolution-review/README.md (контракт только для чтения)",
+      "pt": "evolution-review/README.md (contrato somente leitura)"
+    },
+    "doctor.home.upgrade-order": {
+      "zh": "packages/INSTALL.md（升级 runbook）",
+      "en": "packages/INSTALL.md (upgrade runbook)",
+      "ja": "packages/INSTALL.md（アップグレード手順）",
+      "es": "packages/INSTALL.md (runbook de actualización)",
+      "fr": "packages/INSTALL.md (runbook de mise à niveau)",
+      "de": "packages/INSTALL.md (Upgrade-Runbook)",
+      "ru": "packages/INSTALL.md (руководство по обновлению)",
+      "pt": "packages/INSTALL.md (runbook de upgrade)"
+    },
+    "doctor.home.fallback-map": {
+      "zh": "packages/INSTALL.md（命令兜底表）",
+      "en": "packages/INSTALL.md (command fallback table)",
+      "ja": "packages/INSTALL.md（コマンドの代替表）",
+      "es": "packages/INSTALL.md (tabla de comandos alternativos)",
+      "fr": "packages/INSTALL.md (table des commandes de secours)",
+      "de": "packages/INSTALL.md (Befehls-Fallback-Tabelle)",
+      "ru": "packages/INSTALL.md (таблица запасных команд)",
+      "pt": "packages/INSTALL.md (tabela de comandos alternativos)"
+    },
+    "doctor.factLabel.platform-line": {
+      "zh": "兼容版本",
+      "en": "Compatibility line",
+      "ja": "互換バージョン",
+      "es": "Línea de compatibilidad",
+      "fr": "Ligne de compatibilité",
+      "de": "Kompatibilitätslinie",
+      "ru": "Линия совместимости",
+      "pt": "Linha de compatibilidade"
+    },
+    "doctor.factLabel.family-version": {
+      "zh": "家族版本",
+      "en": "Family version",
+      "ja": "ファミリーバージョン",
+      "es": "Versión de la familia",
+      "fr": "Version de la famille",
+      "de": "Familienversion",
+      "ru": "Версия семейства",
+      "pt": "Versão da família"
+    },
+    "doctor.factLabel.install-form": {
+      "zh": "安装方式",
+      "en": "Installation type",
+      "ja": "インストール形態",
+      "es": "Tipo de instalación",
+      "fr": "Type d’installation",
+      "de": "Installationstyp",
+      "ru": "Тип установки",
+      "pt": "Tipo de instalação"
+    },
+    "doctor.factLabel.preset-ids": {
+      "zh": "只读模式",
+      "en": "Read-only modes",
+      "ja": "読み取り専用モード",
+      "es": "Modos de solo lectura",
+      "fr": "Modes en lecture seule",
+      "de": "Nur-Lese-Modi",
+      "ru": "Режимы только для чтения",
+      "pt": "Modos somente leitura"
+    },
+    "doctor.factLabel.readonly-contract": {
+      "zh": "只读说明",
+      "en": "Read-only contract",
+      "ja": "読み取り専用の説明",
+      "es": "Contrato de solo lectura",
+      "fr": "Contrat en lecture seule",
+      "de": "Nur-Lese-Vertrag",
+      "ru": "Контракт только для чтения",
+      "pt": "Contrato somente leitura"
+    },
+    "doctor.factLabel.upgrade-order": {
+      "zh": "升级顺序",
+      "en": "Upgrade order",
+      "ja": "アップグレード順序",
+      "es": "Orden de actualización",
+      "fr": "Ordre de mise à niveau",
+      "de": "Upgrade-Reihenfolge",
+      "ru": "Порядок обновления",
+      "pt": "Ordem de upgrade"
+    },
+    "doctor.factLabel.fallback-map": {
+      "zh": "命令备用",
+      "en": "Command fallbacks",
+      "ja": "代替コマンド",
+      "es": "Comandos alternativos",
+      "fr": "Commandes de secours",
+      "de": "Befehls-Fallbacks",
+      "ru": "Запасные команды",
+      "pt": "Comandos alternativos"
+    },
+    "doctor.runtimeLabel.subagent-channel": {
+      "zh": "审阅/维护代理",
+      "en": "Review/maintenance agents",
+      "ja": "レビュー・メンテナンスエージェント",
+      "es": "Agentes de revisión y mantenimiento",
+      "fr": "Agents de revue et de maintenance",
+      "de": "Review-/Wartungs-Agenten",
+      "ru": "Агенты обзора и обслуживания",
+      "pt": "Agentes de revisão e manutenção"
+    },
+    "doctor.runtimeLabel.restricted-preset": {
+      "zh": "只读模式",
+      "en": "Read-only modes",
+      "ja": "読み取り専用モード",
+      "es": "Modos de solo lectura",
+      "fr": "Modes en lecture seule",
+      "de": "Nur-Lese-Modi",
+      "ru": "Режимы только для чтения",
+      "pt": "Modos somente leitura"
+    },
+    "doctor.runtimeLabel.host-surface": {
+      "zh": "数据连接",
+      "en": "Data connection",
+      "ja": "データ接続",
+      "es": "Conexión de datos",
+      "fr": "Connexion aux données",
+      "de": "Datenverbindung",
+      "ru": "Подключение данных",
+      "pt": "Conexão de dados"
+    },
+    "doctor.runtimeLabel.session-fold": {
+      "zh": "会话事件读取",
+      "en": "Session event reading",
+      "ja": "セッションイベントの読み取り",
+      "es": "Lectura de eventos de sesión",
+      "fr": "Lecture des événements de session",
+      "de": "Lesen der Sitzungsereignisse",
+      "ru": "Чтение событий сессии",
+      "pt": "Leitura de eventos de sessão"
+    },
+    "doctor.runtimeLabel.platform-services": {
+      "zh": "平台服务",
+      "en": "Platform services",
+      "ja": "プラットフォームサービス",
+      "es": "Servicios de plataforma",
+      "fr": "Services de la plateforme",
+      "de": "Plattformdienste",
+      "ru": "Службы платформы",
+      "pt": "Serviços da plataforma"
+    },
+    "doctor.runtimeLabel.runs": {
+      "zh": "运行记录",
+      "en": "Run registry",
+      "ja": "実行記録",
+      "es": "Registro de ejecuciones",
+      "fr": "Registre des exécutions",
+      "de": "Lauf-Register",
+      "ru": "Реестр запусков",
+      "pt": "Registro de execuções"
+    },
+    "doctor.runtimeLabel.platform-pairing": {
+      "zh": "版本兼容",
+      "en": "Version compatibility",
+      "ja": "バージョン互換",
+      "es": "Compatibilidad de versiones",
+      "fr": "Compatibilité des versions",
+      "de": "Versionskompatibilität",
+      "ru": "Совместимость версий",
+      "pt": "Compatibilidade de versões"
+    },
+    "doctor.runtimeLabel.install-form-detected": {
+      "zh": "实际安装方式",
+      "en": "Detected installation type",
+      "ja": "実際のインストール形態",
+      "es": "Tipo de instalación detectado",
+      "fr": "Type d’installation détecté",
+      "de": "Erkannter Installationstyp",
+      "ru": "Фактический тип установки",
+      "pt": "Tipo de instalação detectado"
+    },
+    "doctor.form.full": {
+      "zh": "完整功能包",
+      "en": "Full feature bundle",
+      "ja": "フル機能バンドル",
+      "es": "Paquete completo de funciones",
+      "fr": "Bundle complet de fonctionnalités",
+      "de": "Volles Funktionsbundle",
+      "ru": "Полный функциональный пакет",
+      "pt": "Pacote completo de recursos"
+    },
+    "doctor.form.human-gated": {
+      "zh": "完整功能包（人工审批）",
+      "en": "Full feature bundle (human-gated)",
+      "ja": "フル機能バンドル（人手承認）",
+      "es": "Paquete completo (aprobación humana)",
+      "fr": "Bundle complet (approbation humaine)",
+      "de": "Volles Funktionsbundle (menschliche Freigabe)",
+      "ru": "Полный пакет (с одобрением)",
+      "pt": "Pacote completo (aprovação humana)"
+    },
+    "doctor.form.preset": {
+      "zh": "会话预设包",
+      "en": "Session preset bundle",
+      "ja": "セッションプリセットバンドル",
+      "es": "Paquete de preset de sesión",
+      "fr": "Bundle de preset de session",
+      "de": "Sitzungs-Preset-Bundle",
+      "ru": "Пакет пресета сессии",
+      "pt": "Pacote de preset de sessão"
+    },
+    "doctor.form.host": {
+      "zh": "仅宿主插件（无模型工具）",
+      "en": "Host plugins only (no model tools)",
+      "ja": "ホストプラグインのみ（モデルツールなし）",
+      "es": "Solo plugins de host (sin herramientas de modelo)",
+      "fr": "Plugins hôte uniquement (sans outils de modèle)",
+      "de": "Nur Host-Plugins (keine Modellwerkzeuge)",
+      "ru": "Только хост-плагины (без модельных инструментов)",
+      "pt": "Somente plugins host (sem ferramentas de modelo)"
+    },
+    "doctor.form.layered": {
+      "zh": "分层安装（会话选用）",
+      "en": "Layered install (session opt-in)",
+      "ja": "レイヤー構成（セッションで選択）",
+      "es": "Instalación por capas (opcional por sesión)",
+      "fr": "Installation en couches (opt-in par session)",
+      "de": "Geschichtete Installation (pro Sitzung)",
+      "ru": "Слоистая установка (по выбору сессии)",
+      "pt": "Instalação em camadas (opção por sessão)"
+    },
+    "doctor.form.preset-only": {
+      "zh": "仅预设行（未挂载插件包）",
+      "en": "Preset row only (no plugin bundle mounted)",
+      "ja": "プリセット行のみ（プラグインバンドル未マウント）",
+      "es": "Solo fila de preset (sin bundle de plugins)",
+      "fr": "Ligne de preset seule (aucun bundle monté)",
+      "de": "Nur Preset-Zeile (kein Plugin-Bundle)",
+      "ru": "Только строка пресета (пакет не подключён)",
+      "pt": "Apenas linha de preset (pacote não montado)"
+    },
+    "doctor.form.none": {
+      "zh": "未安装",
+      "en": "Not installed",
+      "ja": "未インストール",
+      "es": "No instalado",
+      "fr": "Non installé",
+      "de": "Nicht installiert",
+      "ru": "Не установлено",
+      "pt": "Não instalado"
+    },
+    "doctor.factValue.platform-line": {
+      "zh": "{version}（cohort {cohort}；最低兼容 {floor}）",
+      "en": "{version} (cohort {cohort}; minimum compatible {floor})",
+      "ja": "{version}（cohort {cohort}、最低互換 {floor}）",
+      "es": "{version} (cohort {cohort}; mínimo compatible {floor})",
+      "fr": "{version} (cohort {cohort} ; minimum compatible {floor})",
+      "de": "{version} (cohort {cohort}; mindestens kompatibel {floor})",
+      "ru": "{version} (cohort {cohort}; минимально совместимо {floor})",
+      "pt": "{version} (cohort {cohort}; mínimo compatível {floor})"
+    },
+    "doctor.factValue.form": {
+      "zh": "{form}（{confidence}）",
+      "en": "{form} ({confidence})",
+      "ja": "{form}（{confidence}）",
+      "es": "{form} ({confidence})",
+      "fr": "{form} ({confidence})",
+      "de": "{form} ({confidence})",
+      "ru": "{form} ({confidence})",
+      "pt": "{form} ({confidence})"
+    },
+    "doctor.confidence.declared": {
+      "zh": "安装内容已确认",
+      "en": "installation contents confirmed",
+      "ja": "インストール内容を確認済み",
+      "es": "contenido de la instalación confirmado",
+      "fr": "contenu de l’installation confirmé",
+      "de": "Installationsinhalt bestätigt",
+      "ru": "содержимое установки подтверждено",
+      "pt": "conteúdo da instalação confirmado"
+    },
+    "doctor.confidence.inferred": {
+      "zh": "按已安装内容推断",
+      "en": "inferred from what is installed",
+      "ja": "インストール済みの内容から推定",
+      "es": "inferido de lo instalado",
+      "fr": "déduit de ce qui est installé",
+      "de": "aus dem Installierten abgeleitet",
+      "ru": "выведено по установленному",
+      "pt": "inferido do que está instalado"
+    },
+    "doctor.factValue.preset-ids": {
+      "zh": "审阅、维护各有一个只读模式；另有 {count} 个基础预设可选",
+      "en": "Review and maintenance each have a read-only mode; {count} base presets are also available",
+      "ja": "レビューとメンテナンスにそれぞれ読み取り専用モードがあり、ほかに {count} 個の基本プリセットを選べます",
+      "es": "Revisión y mantenimiento tienen cada uno un modo de solo lectura; además hay {count} presets base disponibles",
+      "fr": "La revue et la maintenance ont chacune un mode en lecture seule ; {count} presets de base sont également disponibles",
+      "de": "Review und Wartung haben je einen Nur-Lese-Modus; zusätzlich stehen {count} Basis-Presets zur Wahl",
+      "ru": "У обзора и обслуживания есть по режиму только для чтения; дополнительно доступно базовых пресетов: {count}",
+      "pt": "Revisão e manutenção têm cada uma um modo somente leitura; há ainda {count} presets base disponíveis"
+    },
+    "doctor.factValue.readonly-contract": {
+      "zh": "只读模式下能做什么，由该模式声明的工具清单决定（审阅和维护一样）",
+      "en": "What a read-only mode can do is decided by the tool list that mode declares (the same for review and maintenance)",
+      "ja": "読み取り専用モードでできることは、そのモードが宣言するツール一覧で決まります（レビューもメンテナンスも同じ）",
+      "es": "Lo que puede hacer un modo de solo lectura lo decide la lista de herramientas que ese modo declara (igual para revisión y mantenimiento)",
+      "fr": "Ce qu’un mode en lecture seule peut faire est déterminé par la liste d’outils que ce mode déclare (idem pour la revue et la maintenance)",
+      "de": "Was ein Nur-Lese-Modus darf, bestimmt die von ihm deklarierte Werkzeugliste (gleich für Review und Wartung)",
+      "ru": "Что может делать режим только для чтения, определяет объявленный им список инструментов (одинаково для обзора и обслуживания)",
+      "pt": "O que um modo somente leitura pode fazer é decidido pela lista de ferramentas que ele declara (igual para revisão e manutenção)"
+    },
+    "doctor.factValue.upgrade-order": {
+      "zh": "先升平台，再升家族，最后发布（详见 INSTALL 的升级说明）",
+      "en": "Upgrade the platform first, then the family, and publish last (see the upgrade notes in INSTALL)",
+      "ja": "まずプラットフォーム、次にファミリー、最後にリリース（詳しくは INSTALL のアップグレード手順）",
+      "es": "Actualiza primero la plataforma, luego la familia y por último publica (ver las notas de actualización en INSTALL)",
+      "fr": "Mettre à niveau la plateforme d’abord, puis la famille, et publier en dernier (voir les notes de mise à niveau dans INSTALL)",
+      "de": "Erst die Plattform, dann die Familie, zuletzt veröffentlichen (siehe Upgrade-Hinweise in INSTALL)",
+      "ru": "Сначала платформа, затем семейство, публикация в конце (см. примечания к обновлению в INSTALL)",
+      "pt": "Atualize a plataforma primeiro, depois a família e por último publique (ver as notas de upgrade no INSTALL)"
+    },
+    "doctor.factValue.fallback-map": {
+      "zh": "{count} 个功能页都有命令备用（见 INSTALL 的命令备用表）。",
+      "en": "All {count} feature pages have a command fallback (see the command fallback table in INSTALL).",
+      "ja": "{count} 個の機能ページすべてに代替コマンドがあります（INSTALL の代替コマンド表を参照）",
+      "es": "Las {count} páginas de funciones tienen un comando alternativo (ver la tabla en INSTALL).",
+      "fr": "Les {count} pages de fonctionnalités ont une commande de secours (voir la table dans INSTALL).",
+      "de": "Alle {count} Funktionsseiten haben einen Befehls-Fallback (siehe Tabelle in INSTALL).",
+      "ru": "У всех страниц функций ({count}) есть запасная команда (см. таблицу в INSTALL).",
+      "pt": "Todas as {count} páginas de recursos têm um comando alternativo (ver a tabela no INSTALL)."
+    },
+    "doctor.channel.ok": {
+      "zh": "审阅和维护代理都可用。",
+      "en": "Both the review and maintenance agents are available.",
+      "ja": "レビューとメンテナンスのエージェントはどちらも利用できます。",
+      "es": "Tanto el agente de revisión como el de mantenimiento están disponibles.",
+      "fr": "Les agents de revue et de maintenance sont tous deux disponibles.",
+      "de": "Sowohl der Review- als auch der Wartungs-Agent sind verfügbar.",
+      "ru": "Доступны и агент обзора, и агент обслуживания.",
+      "pt": "Tanto o agente de revisão quanto o de manutenção estão disponíveis."
+    },
+    "doctor.channel.remedy": {
+      "zh": "审阅和维护会明确标为不可用（不会静默改在当前会话里跑）；运行 /evolution doctor 查看修复指引。",
+      "en": "Review and maintenance are explicitly marked unavailable (they never silently run in the current session); run /evolution doctor for repair guidance.",
+      "ja": "レビューとメンテナンスは明示的に利用不可と表示されます（現在のセッションで黙って実行されることはありません）。/evolution doctor で修復手順を確認してください。",
+      "es": "La revisión y el mantenimiento se marcan explícitamente como no disponibles (nunca se ejecutan en silencio en la sesión actual); ejecuta /evolution doctor para ver la guía de reparación.",
+      "fr": "La revue et la maintenance sont explicitement marquées indisponibles (elles ne s’exécutent jamais en silence dans la session courante) ; lancez /evolution doctor pour la marche à suivre.",
+      "de": "Review und Wartung werden ausdrücklich als nicht verfügbar gemeldet (sie laufen nie stillschweigend in der aktuellen Sitzung); /evolution doctor zeigt die Reparaturhinweise.",
+      "ru": "Обзор и обслуживание явно помечаются как недоступные (они никогда не запускаются молча в текущей сессии); выполните /evolution doctor для инструкций по исправлению.",
+      "pt": "Revisão e manutenção são marcadas explicitamente como indisponíveis (nunca rodam silenciosamente na sessão atual); execute /evolution doctor para ver as orientações de correção."
+    },
+    "doctor.listSeparator": {
+      "zh": "；",
+      "en": "; ",
+      "ja": "、",
+      "es": "; ",
+      "fr": "; ",
+      "de": "; ",
+      "ru": "; ",
+      "pt": "; "
+    },
+    "doctor.preset.unknownDetail": {
+      "zh": "平台没有提供预设列表，暂时无法检查只读模式。",
+      "en": "The platform provided no preset list, so the read-only modes cannot be checked right now.",
+      "ja": "プラットフォームがプリセット一覧を提供していないため、読み取り専用モードを確認できません。",
+      "es": "La plataforma no proporcionó ninguna lista de presets, así que ahora no se pueden comprobar los modos de solo lectura.",
+      "fr": "La plateforme n’a fourni aucune liste de presets, les modes en lecture seule ne peuvent donc pas être vérifiés pour l’instant.",
+      "de": "Die Plattform hat keine Preset-Liste geliefert, daher lassen sich die Nur-Lese-Modi derzeit nicht prüfen.",
+      "ru": "Платформа не предоставила список пресетов, поэтому режимы только для чтения сейчас проверить нельзя.",
+      "pt": "A plataforma não forneceu uma lista de presets, então os modos somente leitura não podem ser verificados agora."
+    },
+    "doctor.preset.unknownRemedy": {
+      "zh": "这是平台安装不完整；重新安装或重启程序后再检查。",
+      "en": "The platform installation is incomplete; reinstall or restart the program and check again.",
+      "ja": "プラットフォームのインストールが不完全です。再インストールするか再起動してから再確認してください。",
+      "es": "La instalación de la plataforma está incompleta; reinstala o reinicia el programa y vuelve a comprobarlo.",
+      "fr": "L’installation de la plateforme est incomplète ; réinstallez ou redémarrez le programme puis vérifiez à nouveau.",
+      "de": "Die Plattforminstallation ist unvollständig; neu installieren oder das Programm neu starten und erneut prüfen.",
+      "ru": "Установка платформы неполная; переустановите или перезапустите программу и проверьте снова.",
+      "pt": "A instalação da plataforma está incompleta; reinstale ou reinicie o programa e verifique novamente."
+    },
+    "doctor.preset.failRemedy": {
+      "zh": "重新加载家族插件；若仍失败，运行 /evolution doctor 查看详情。",
+      "en": "Reload the family plugins; if it still fails, run /evolution doctor for details.",
+      "ja": "ファミリープラグインを再読み込みしてください。それでも失敗する場合は /evolution doctor で詳細を確認してください。",
+      "es": "Recarga los plugins de la familia; si sigue fallando, ejecuta /evolution doctor para ver los detalles.",
+      "fr": "Rechargez les plugins de la famille ; si cela échoue encore, lancez /evolution doctor pour les détails.",
+      "de": "Die Familien-Plugins neu laden; schlägt es weiterhin fehl, zeigt /evolution doctor die Details.",
+      "ru": "Перезагрузите плагины семейства; если ошибка осталась, выполните /evolution doctor для подробностей.",
+      "pt": "Recarregue os plugins da família; se ainda falhar, execute /evolution doctor para ver os detalhes."
+    },
+    "doctor.preset.warnDetail": {
+      "zh": "只读的审阅/维护模式还没启用（第一次运行审阅或维护时会自动创建）。",
+      "en": "The read-only review/maintenance modes are not enabled yet (they are created automatically on the first review or maintenance run).",
+      "ja": "読み取り専用のレビュー／メンテナンスモードはまだ有効になっていません（初回のレビューまたはメンテナンス実行時に自動作成されます）。",
+      "es": "Los modos de solo lectura de revisión/mantenimiento aún no están habilitados (se crean automáticamente la primera vez que ejecutas revisión o mantenimiento).",
+      "fr": "Les modes en lecture seule de revue/maintenance ne sont pas encore activés (ils sont créés automatiquement au premier lancement de la revue ou de la maintenance).",
+      "de": "Die Nur-Lese-Modi für Review/Wartung sind noch nicht aktiviert (sie werden beim ersten Review- oder Wartungslauf automatisch angelegt).",
+      "ru": "Режимы только для чтения для обзора/обслуживания ещё не включены (они создаются автоматически при первом запуске обзора или обслуживания).",
+      "pt": "Os modos somente leitura de revisão/manutenção ainda não estão habilitados (são criados automaticamente na primeira revisão ou manutenção)."
+    },
+    "doctor.preset.warnRemedy": {
+      "zh": "运行一次审阅或维护，或稍后重新检查。",
+      "en": "Run a review or maintenance once, or check again later.",
+      "ja": "レビューかメンテナンスを一度実行するか、しばらくしてから再確認してください。",
+      "es": "Ejecuta una revisión o un mantenimiento una vez, o vuelve a comprobarlo más tarde.",
+      "fr": "Lancez une revue ou une maintenance une fois, ou vérifiez plus tard.",
+      "de": "Einmal Review oder Wartung ausführen oder später erneut prüfen.",
+      "ru": "Запустите обзор или обслуживание один раз либо проверьте позже.",
+      "pt": "Execute uma revisão ou manutenção uma vez, ou verifique mais tarde."
+    },
+    "doctor.preset.okDetail": {
+      "zh": "审阅和维护的只读模式都已就绪",
+      "en": "The read-only modes for review and maintenance are both ready",
+      "ja": "レビューとメンテナンスの読み取り専用モードはどちらも準備できています",
+      "es": "Los modos de solo lectura de revisión y mantenimiento están listos",
+      "fr": "Les modes en lecture seule de revue et de maintenance sont prêts",
+      "de": "Die Nur-Lese-Modi für Review und Wartung sind beide bereit",
+      "ru": "Режимы только для чтения для обзора и обслуживания готовы",
+      "pt": "Os modos somente leitura de revisão e manutenção estão prontos"
+    },
+    "doctor.host.unmountedRemedy": {
+      "zh": "改用命令完成同样的操作：{fallback} 等；运行 /evolution doctor 查看服务状态。",
+      "en": "Use the commands for the same operations instead: {fallback} etc.; run /evolution doctor to see service status.",
+      "ja": "同じ操作はコマンドで行えます：{fallback} など。サービスの状態は /evolution doctor で確認してください。",
+      "es": "Usa los comandos para hacer lo mismo: {fallback}, etc.; ejecuta /evolution doctor para ver el estado de los servicios.",
+      "fr": "Utilisez les commandes pour les mêmes opérations : {fallback}, etc. ; lancez /evolution doctor pour l’état des services.",
+      "de": "Dieselben Aktionen über Befehle ausführen: {fallback} usw.; /evolution doctor zeigt den Dienststatus.",
+      "ru": "Те же операции доступны командами: {fallback} и т. п.; состояние служб показывает /evolution doctor.",
+      "pt": "Use os comandos para as mesmas operações: {fallback} etc.; execute /evolution doctor para ver o estado dos serviços."
+    },
+    "doctor.host.remoteAllowed": {
+      "zh": "允许远程访问（按平台设置）",
+      "en": "remote access allowed (per platform settings)",
+      "ja": "リモートアクセス可（プラットフォーム設定による）",
+      "es": "acceso remoto permitido (según la configuración de la plataforma)",
+      "fr": "accès distant autorisé (selon les réglages de la plateforme)",
+      "de": "Fernzugriff erlaubt (laut Plattform-Einstellungen)",
+      "ru": "удалённый доступ разрешён (по настройкам платформы)",
+      "pt": "acesso remoto permitido (conforme as configurações da plataforma)"
+    },
+    "doctor.host.remoteLocalOnly": {
+      "zh": "仅限本机访问（按平台设置）",
+      "en": "local access only (per platform settings)",
+      "ja": "ローカルアクセスのみ（プラットフォーム設定による）",
+      "es": "solo acceso local (según la configuración de la plataforma)",
+      "fr": "accès local uniquement (selon les réglages de la plateforme)",
+      "de": "nur lokaler Zugriff (laut Plattform-Einstellungen)",
+      "ru": "только локальный доступ (по настройкам платформы)",
+      "pt": "somente acesso local (conforme as configurações da plataforma)"
+    },
+    "doctor.host.ready": {
+      "zh": "已就绪",
+      "en": "ready",
+      "ja": "準備完了",
+      "es": "listo",
+      "fr": "prêt",
+      "de": "bereit",
+      "ru": "готово",
+      "pt": "pronto"
+    },
+    "doctor.host.readyWithCount": {
+      "zh": "已就绪 {mounted}/{total}",
+      "en": "ready {mounted}/{total}",
+      "ja": "準備完了 {mounted}/{total}",
+      "es": "listo {mounted}/{total}",
+      "fr": "prêt {mounted}/{total}",
+      "de": "bereit {mounted}/{total}",
+      "ru": "готово {mounted}/{total}",
+      "pt": "pronto {mounted}/{total}"
+    },
+    "doctor.host.detail": {
+      "zh": "{mounted}；{remote}",
+      "en": "{mounted}; {remote}",
+      "ja": "{mounted}、{remote}",
+      "es": "{mounted}; {remote}",
+      "fr": "{mounted} ; {remote}",
+      "de": "{mounted}; {remote}",
+      "ru": "{mounted}; {remote}",
+      "pt": "{mounted}; {remote}"
+    },
+    "doctor.sessionFold.detail": {
+      "zh": "事件读取通道正常：对话内容会被读取，其余记录忽略。",
+      "en": "The event channel works: conversation content is read, other records are ignored.",
+      "ja": "イベント読み取りチャネルは正常です。会話内容は読み取られ、その他の記録は無視されます。",
+      "es": "El canal de eventos funciona: se lee el contenido de la conversación y se ignoran los demás registros.",
+      "fr": "Le canal d’événements fonctionne : le contenu de la conversation est lu, les autres enregistrements sont ignorés.",
+      "de": "Der Ereigniskanal funktioniert: Gesprächsinhalte werden gelesen, übrige Aufzeichnungen ignoriert.",
+      "ru": "Канал событий работает: содержимое беседы читается, остальные записи игнорируются.",
+      "pt": "O canal de eventos funciona: o conteúdo da conversa é lido, os demais registros são ignorados."
+    },
+    "doctor.services.okDetail": {
+      "zh": "需要的服务都已就绪",
+      "en": "Every required service is mounted",
+      "ja": "必要なサービスはすべて準備できています",
+      "es": "Todos los servicios necesarios están listos",
+      "fr": "Tous les services requis sont prêts",
+      "de": "Alle benötigten Dienste sind bereit",
+      "ru": "Все необходимые службы готовы",
+      "pt": "Todos os serviços necessários estão prontos"
+    },
+    "doctor.services.warnDetail": {
+      "zh": "缺少：{missing}",
+      "en": "Missing: {missing}",
+      "ja": "不足：{missing}",
+      "es": "Faltan: {missing}",
+      "fr": "Manquants : {missing}",
+      "de": "Fehlen: {missing}",
+      "ru": "Отсутствуют: {missing}",
+      "pt": "Faltam: {missing}"
+    },
+    "doctor.services.warnRemedy": {
+      "zh": "安装 evolution-host 或 evolution-all，或检查配置。",
+      "en": "Install evolution-host or evolution-all, or check the configuration.",
+      "ja": "evolution-host または evolution-all をインストールするか、設定を確認してください。",
+      "es": "Instala evolution-host o evolution-all, o revisa la configuración.",
+      "fr": "Installez evolution-host ou evolution-all, ou vérifiez la configuration.",
+      "de": "evolution-host oder evolution-all installieren oder die Konfiguration prüfen.",
+      "ru": "Установите evolution-host или evolution-all либо проверьте конфигурацию.",
+      "pt": "Instale evolution-host ou evolution-all, ou verifique a configuração."
+    },
+    "doctor.itemSeparator": {
+      "zh": "、",
+      "en": ", ",
+      "ja": "、",
+      "es": ", ",
+      "fr": ", ",
+      "de": ", ",
+      "ru": ", ",
+      "pt": ", "
+    },
+    "doctor.runs.warnDetail": {
+      "zh": "正在运行 {running} 个，遗留 {orphaned} 个",
+      "en": "{running} running, {orphaned} orphaned",
+      "ja": "実行中 {running} 件、未回収 {orphaned} 件",
+      "es": "{running} en ejecución, {orphaned} huérfanas",
+      "fr": "{running} en cours, {orphaned} orphelines",
+      "de": "{running} laufend, {orphaned} verwaist",
+      "ru": "выполняется {running}, без владельца {orphaned}",
+      "pt": "{running} em execução, {orphaned} órfãs"
+    },
+    "doctor.runs.warnRemedy": {
+      "zh": "运行 /evolution maintain status 查看并处理遗留运行。",
+      "en": "Run /evolution maintain status to inspect and clear orphaned runs.",
+      "ja": "/evolution maintain status で未回収の実行を確認して処理してください。",
+      "es": "Ejecuta /evolution maintain status para inspeccionar y resolver las ejecuciones huérfanas.",
+      "fr": "Lancez /evolution maintain status pour inspecter et traiter les exécutions orphelines.",
+      "de": "/evolution maintain status zeigt verwaiste Runs an und hilft beim Aufräumen.",
+      "ru": "Выполните /evolution maintain status, чтобы увидеть и обработать запуски без владельца.",
+      "pt": "Execute /evolution maintain status para inspecionar e resolver as execuções órfãs."
+    },
+    "doctor.runs.okDetail": {
+      "zh": "正在运行 {running} 个，没有遗留",
+      "en": "{running} running, none orphaned",
+      "ja": "実行中 {running} 件、未回収なし",
+      "es": "{running} en ejecución, ninguna huérfana",
+      "fr": "{running} en cours, aucune orpheline",
+      "de": "{running} laufend, keine verwaist",
+      "ru": "выполняется {running}, без владельца нет",
+      "pt": "{running} em execução, nenhuma órfã"
+    },
+    "doctor.pairing.inWindow": {
+      "zh": "程序版本 {host} 在兼容范围内（{line}）",
+      "en": "Host version {host} is within the compatible range ({line})",
+      "ja": "ホストのバージョン {host} は互換範囲内です（{line}）",
+      "es": "La versión del host {host} está dentro del rango compatible ({line})",
+      "fr": "La version de l’hôte {host} est dans la plage compatible ({line})",
+      "de": "Host-Version {host} liegt im kompatiblen Bereich ({line})",
+      "ru": "Версия хоста {host} в пределах совместимого диапазона ({line})",
+      "pt": "A versão do host {host} está dentro do intervalo compatível ({line})"
+    },
+    "doctor.pairing.hostNewer": {
+      "zh": "程序已经更新（{host}，本插件声明 {line}）。",
+      "en": "The host is newer ({host}; this plugin declares {line}).",
+      "ja": "ホストが更新されています（{host}、このプラグインの宣言は {line}）。",
+      "es": "El host es más reciente ({host}; este plugin declara {line}).",
+      "fr": "L’hôte est plus récent ({host} ; ce plugin déclare {line}).",
+      "de": "Der Host ist neuer ({host}; dieses Plugin deklariert {line}).",
+      "ru": "Хост новее ({host}; этот плагин объявляет {line}).",
+      "pt": "O host está mais novo ({host}; este plugin declara {line})."
+    },
+    "doctor.pairing.hostNewerRemedy": {
+      "zh": "先升级程序，再升级本插件。",
+      "en": "Upgrade the host first, then this plugin.",
+      "ja": "まずホストを更新し、その後にこのプラグインを更新してください。",
+      "es": "Actualiza primero el host y después este plugin.",
+      "fr": "Mettez d’abord l’hôte à niveau, puis ce plugin.",
+      "de": "Zuerst den Host aktualisieren, dann dieses Plugin.",
+      "ru": "Сначала обновите хост, затем этот плагин.",
+      "pt": "Atualize primeiro o host e depois este plugin."
+    },
+    "doctor.pairing.outOfWindow": {
+      "zh": "程序版本 {host} 低于最低兼容版本（{floor}）。",
+      "en": "Host version {host} is below the minimum compatible version ({floor}).",
+      "ja": "ホストのバージョン {host} は最低互換バージョン（{floor}）を下回っています。",
+      "es": "La versión del host {host} está por debajo de la versión mínima compatible ({floor}).",
+      "fr": "La version de l’hôte {host} est inférieure à la version minimale compatible ({floor}).",
+      "de": "Host-Version {host} liegt unter der mindestens kompatiblen Version ({floor}).",
+      "ru": "Версия хоста {host} ниже минимальной совместимой версии ({floor}).",
+      "pt": "A versão do host {host} está abaixo da versão mínima compatível ({floor})."
+    },
+    "doctor.pairing.outOfWindowRemedy": {
+      "zh": "先把程序升/降到兼容版本，再重启本插件。",
+      "en": "Move the host to a compatible version, then restart this plugin.",
+      "ja": "ホストを互換バージョンに上げる／下げてから、このプラグインを再起動してください。",
+      "es": "Sube o baja el host a una versión compatible y reinicia este plugin.",
+      "fr": "Amenez l’hôte à une version compatible, puis redémarrez ce plugin.",
+      "de": "Den Host auf eine kompatible Version bringen und dann dieses Plugin neu starten.",
+      "ru": "Приведите хост к совместимой версии, затем перезапустите плагин.",
+      "pt": "Coloque o host em uma versão compatível e reinicie este plugin."
+    },
+    "doctor.pairing.unknownNoVersion": {
+      "zh": "读不到程序版本。",
+      "en": "The host version could not be read.",
+      "ja": "ホストのバージョンを読み取れません。",
+      "es": "No se pudo leer la versión del host.",
+      "fr": "La version de l’hôte n’a pas pu être lue.",
+      "de": "Die Host-Version konnte nicht gelesen werden.",
+      "ru": "Не удалось прочитать версию хоста.",
+      "pt": "Não foi possível ler a versão do host."
+    },
+    "doctor.pairing.unknownUndecidable": {
+      "zh": "无法判断版本是否兼容。",
+      "en": "Version compatibility cannot be decided.",
+      "ja": "バージョンの互換性を判定できません。",
+      "es": "No se puede determinar la compatibilidad de versiones.",
+      "fr": "Impossible de déterminer la compatibilité des versions.",
+      "de": "Die Versionskompatibilität lässt sich nicht feststellen.",
+      "ru": "Совместимость версий определить нельзя.",
+      "pt": "Não é possível determinar a compatibilidade de versões."
+    },
+    "doctor.pairing.unknownRemedy": {
+      "zh": "在会话里运行 /evolution doctor。",
+      "en": "Run /evolution doctor in a session.",
+      "ja": "セッション内で /evolution doctor を実行してください。",
+      "es": "Ejecuta /evolution doctor en una sesión.",
+      "fr": "Lancez /evolution doctor dans une session.",
+      "de": "/evolution doctor in einer Sitzung ausführen.",
+      "ru": "Выполните /evolution doctor в сессии.",
+      "pt": "Execute /evolution doctor em uma sessão."
+    },
+    "doctor.form.detectedOk": {
+      "zh": "{form}（已确认）",
+      "en": "{form} (confirmed)",
+      "ja": "{form}（確認済み）",
+      "es": "{form} (confirmado)",
+      "fr": "{form} (confirmé)",
+      "de": "{form} (bestätigt)",
+      "ru": "{form} (подтверждено)",
+      "pt": "{form} (confirmado)"
+    },
+    "doctor.form.detectedInferred": {
+      "zh": "{form}（按已安装内容推断：{evidence}）",
+      "en": "{form} (inferred from what is installed: {evidence})",
+      "ja": "{form}（インストール済みの内容から推定：{evidence}）",
+      "es": "{form} (inferido de lo instalado: {evidence})",
+      "fr": "{form} (déduit de ce qui est installé : {evidence})",
+      "de": "{form} (aus dem Installierten abgeleitet: {evidence})",
+      "ru": "{form} (выведено по установленному: {evidence})",
+      "pt": "{form} (inferido do que está instalado: {evidence})"
+    },
+    "doctor.form.inferredRemedy": {
+      "zh": "在配置里明确写出安装方式，并核对 INSTALL 的安装方式表。",
+      "en": "State the installation type explicitly in the configuration and check the installation-type table in INSTALL.",
+      "ja": "設定でインストール形態を明示し、INSTALL のインストール形態表と照合してください。",
+      "es": "Indica el tipo de instalación explícitamente en la configuración y contrasta la tabla de INSTALL.",
+      "fr": "Indiquez explicitement le type d’installation dans la configuration et vérifiez la table correspondante dans INSTALL.",
+      "de": "Den Installationstyp in der Konfiguration ausdrücklich angeben und mit der Tabelle in INSTALL abgleichen.",
+      "ru": "Укажите тип установки явно в конфигурации и сверьтесь с таблицей в INSTALL.",
+      "pt": "Declare o tipo de instalação explicitamente na configuração e confira a tabela do INSTALL."
+    },
+    "doctor.unavailable.detail": {
+      "zh": "读不到诊断所需的信息：{reason}",
+      "en": "The information this diagnostic needs could not be read: {reason}",
+      "ja": "診断に必要な情報を読み取れません：{reason}",
+      "es": "No se pudo leer la información que necesita el diagnóstico: {reason}",
+      "fr": "Les informations nécessaires au diagnostic n’ont pas pu être lues : {reason}",
+      "de": "Die für die Diagnose nötigen Informationen konnten nicht gelesen werden: {reason}",
+      "ru": "Не удалось прочитать сведения, необходимые диагностике: {reason}",
+      "pt": "Não foi possível ler as informações necessárias ao diagnóstico: {reason}"
+    },
+    "doctor.unavailable.remedy": {
+      "zh": "运行 /evolution doctor 重试；若持续失败，检查宿主日志。",
+      "en": "Run /evolution doctor again; if it keeps failing, check the host log.",
+      "ja": "/evolution doctor を再実行してください。それでも失敗する場合はホストのログを確認してください。",
+      "es": "Vuelve a ejecutar /evolution doctor; si sigue fallando, revisa el registro del host.",
+      "fr": "Relancez /evolution doctor ; si cela échoue encore, consultez le journal de l’hôte.",
+      "de": "/evolution doctor erneut ausführen; bei anhaltendem Fehler das Host-Log prüfen.",
+      "ru": "Повторите /evolution doctor; если ошибка не проходит, проверьте журнал хоста.",
+      "pt": "Execute /evolution doctor novamente; se continuar falhando, verifique o log do host."
+    },
+    "common.reasonUnknown": {
+      "zh": "原因未知",
+      "en": "reason unknown",
+      "ja": "原因不明",
+      "es": "motivo desconocido",
+      "fr": "raison inconnue",
+      "de": "Grund unbekannt",
+      "ru": "причина неизвестна",
+      "pt": "motivo desconhecido"
+    },
+    "common.wrapParens": {
+      "zh": "（{value}）",
+      "en": " ({value})",
+      "ja": "（{value}）",
+      "es": " ({value})",
+      "fr": " ({value})",
+      "de": " ({value})",
+      "ru": " ({value})",
+      "pt": " ({value})"
+    },
+    "command.runIndexUnreadable": {
+      "zh": "本 home 的运行索引读不出来（{note}）：这不等于「最近没有运行」。",
+      "en": "The run index of this home cannot be read ({note}): that is not the same as \"no recent run\".",
+      "ja": "この home の実行インデックスを読み取れません（{note}）。これは「最近の実行がない」という意味ではありません。",
+      "es": "No se puede leer el índice de ejecuciones de este home ({note}): eso no equivale a «no hay ejecuciones recientes».",
+      "fr": "L’index des exécutions de ce home n’a pas pu être lu ({note}) : cela ne veut pas dire « aucune exécution récente ».",
+      "de": "Der Lauf-Index dieses Homes ist nicht lesbar ({note}): das ist nicht dasselbe wie „kein kürzlicher Lauf“.",
+      "ru": "Индекс запусков этого home не читается ({note}): это не то же самое, что «недавних запусков нет».",
+      "pt": "Não é possível ler o índice de execuções deste home ({note}): isso não significa “nenhuma execução recente”."
+    },
+    "command.runNotInHistory": {
+      "zh": "运行 {id} 不在本进程的历史里，且本 home 的运行索引读不出来（{note}）：但这不能证明那次运行没发生过。",
+      "en": "Run {id} is not in this process’s history and the run index of this home cannot be read ({note}): but that does not prove the run never happened.",
+      "ja": "実行 {id} はこのプロセスの履歴になく、この home の実行インデックスも読み取れません（{note}）。ただし、その実行が起きなかった証拠にはなりません。",
+      "es": "La ejecución {id} no está en el historial de este proceso y el índice de ejecuciones de este home no se puede leer ({note}): pero eso no demuestra que la ejecución no ocurriera.",
+      "fr": "L’exécution {id} n’est pas dans l’historique de ce processus et l’index des exécutions de ce home n’a pas pu être lu ({note}) : cela ne prouve pas que l’exécution n’a jamais eu lieu.",
+      "de": "Lauf {id} ist nicht in der Historie dieses Prozesses, und der Lauf-Index dieses Homes ist nicht lesbar ({note}): Das beweist aber nicht, dass der Lauf nie stattgefunden hat.",
+      "ru": "Запуск {id} отсутствует в истории этого процесса, а индекс запусков этого home не читается ({note}): это не доказывает, что запуска не было.",
+      "pt": "A execução {id} não está no histórico deste processo e o índice de execuções deste home não pode ser lido ({note}): mas isso não prova que a execução nunca ocorreu."
+    },
+    "command.runMissing": {
+      "zh": "本 home 里没有 {id} 这次运行：用 /evolution maintain status 查看最近的几次。",
+      "en": "This home has no run {id}: use /evolution maintain status to see the recent ones.",
+      "ja": "この home に実行 {id} はありません。/evolution maintain status で最近の実行を確認してください。",
+      "es": "Este home no tiene ninguna ejecución {id}: usa /evolution maintain status para ver las recientes.",
+      "fr": "Ce home ne contient aucune exécution {id} : utilisez /evolution maintain status pour voir les plus récentes.",
+      "de": "Dieses Home kennt keinen Lauf {id}: /evolution maintain status zeigt die letzten Läufe.",
+      "ru": "В этом home нет запуска {id}: последние запуски показывает /evolution maintain status.",
+      "pt": "Este home não tem a execução {id}: use /evolution maintain status para ver as recentes."
+    },
+    "command.maintainStatusIndexNote": {
+      "zh": "\n(运行索引读不出来：{note} — 仅显示本进程的视图)",
+      "en": "\n(the run index could not be read: {note} — only this process’s view is shown)",
+      "ja": "\n（実行インデックスを読み取れません：{note} — このプロセスのビューのみ表示）",
+      "es": "\n(no se pudo leer el índice de ejecuciones: {note} — solo se muestra la vista de este proceso)",
+      "fr": "\n(l’index des exécutions n’a pas pu être lu : {note} — seule la vue de ce processus est affichée)",
+      "de": "\n(der Lauf-Index ist nicht lesbar: {note} — nur die Sicht dieses Prozesses wird gezeigt)",
+      "ru": "\n(индекс запусков не читается: {note} — показано только представление этого процесса)",
+      "pt": "\n(não foi possível ler o índice de execuções: {note} — apenas a visão deste processo é mostrada)"
+    },
+    "command.maintainHistoryUnreadable": {
+      "zh": "本 home 的运行历史读不出来（{note}）：这「不是」没有运行。要开始干净的历史，请修好或删除 <evolutionHome>/runs.json。",
+      "en": "The run history of this home cannot be read ({note}): this is NOT \"no runs\". To start from a clean history, repair or delete <evolutionHome>/runs.json.",
+      "ja": "この home の実行事歴を読み取れません（{note}）。これは「実行がない」こと「ではありません」。きれいな履歴から始めるには <evolutionHome>/runs.json を修復または削除してください。",
+      "es": "No se puede leer el historial de ejecuciones de este home ({note}): esto NO significa «no hay ejecuciones». Para empezar de cero, repara o elimina <evolutionHome>/runs.json.",
+      "fr": "L’historique des exécutions de ce home n’a pas pu être lu ({note}) : cela ne signifie PAS « aucune exécution ». Pour repartir d’un historique propre, réparez ou supprimez <evolutionHome>/runs.json.",
+      "de": "Die Lauf-Historie dieses Homes ist nicht lesbar ({note}): Das bedeutet NICHT „keine Läufe“. Für eine saubere Historie <evolutionHome>/runs.json reparieren oder löschen.",
+      "ru": "История запусков этого home не читается ({note}): это НЕ значит «запусков нет». Чтобы начать с чистой истории, исправьте или удалите <evolutionHome>/runs.json.",
+      "pt": "Não é possível ler o histórico de execuções deste home ({note}): isto NÃO significa “nenhuma execução”. Para começar um histórico limpo, repare ou apague <evolutionHome>/runs.json."
+    },
+    "command.maintainNone": {
+      "zh": "本 home 还没有维护运行记录：用 /evolution maintain 启动一次。",
+      "en": "This home has no maintenance run yet: start one with /evolution maintain.",
+      "ja": "この home にはまだメンテナンス実行の記録がありません。/evolution maintain で開始してください。",
+      "es": "Este home aún no tiene ejecuciones de mantenimiento: inicia una con /evolution maintain.",
+      "fr": "Ce home n’a encore aucune exécution de maintenance : lancez-en une avec /evolution maintain.",
+      "de": "Dieses Home hat noch keinen Wartungslauf: einen mit /evolution maintain starten.",
+      "ru": "В этом home ещё нет запусков обслуживания: запустите его через /evolution maintain.",
+      "pt": "Este home ainda não tem execuções de manutenção: inicie uma com /evolution maintain."
+    },
+    "command.maintainInFlightNone": {
+      "zh": "没有在飞的维护扫描。",
+      "en": "No maintenance run in flight.",
+      "ja": "実行中のメンテナンススキャンはありません。",
+      "es": "No hay ningún mantenimiento en curso.",
+      "fr": "Aucune maintenance en cours.",
+      "de": "Kein laufender Wartungsscan.",
+      "ru": "Текущих запусков обслуживания нет.",
+      "pt": "Nenhuma manutenção em andamento."
+    },
+    "command.maintainInFlight": {
+      "zh": "在飞：\n{lines}",
+      "en": "In flight:\n{lines}",
+      "ja": "実行中：\n{lines}",
+      "es": "En curso:\n{lines}",
+      "fr": "En cours :\n{lines}",
+      "de": "Laufend:\n{lines}",
+      "ru": "Выполняется:\n{lines}",
+      "pt": "Em andamento:\n{lines}"
+    },
+    "command.maintainRecent": {
+      "zh": "最近：\n{lines}",
+      "en": "Recent:\n{lines}",
+      "ja": "最近：\n{lines}",
+      "es": "Recientes:\n{lines}",
+      "fr": "Récentes :\n{lines}",
+      "de": "Zuletzt:\n{lines}",
+      "ru": "Недавние:\n{lines}",
+      "pt": "Recentes:\n{lines}"
+    },
+    "command.maintainLatestRunning": {
+      "zh": "最新一次运行 {id} 仍在进行：它结束后才会出报告；用 /evolution maintain status {id} 查看进度。",
+      "en": "The latest run {id} is still in progress: its report appears when it settles; use /evolution maintain status {id} to follow it.",
+      "ja": "最新の実行 {id} はまだ進行中です。終了後にレポートが出ます。/evolution maintain status {id} で進捗を確認できます。",
+      "es": "La última ejecución {id} sigue en curso: el informe aparece cuando termine; usa /evolution maintain status {id} para seguirla.",
+      "fr": "La dernière exécution {id} est encore en cours : son rapport apparaîtra une fois terminée ; utilisez /evolution maintain status {id} pour suivre sa progression.",
+      "de": "Der neueste Lauf {id} läuft noch: Sein Bericht erscheint nach dem Ende; /evolution maintain status {id} zeigt den Fortschritt.",
+      "ru": "Последний запуск {id} ещё выполняется: отчёт появится после завершения; прогресс показывает /evolution maintain status {id}.",
+      "pt": "A execução mais recente {id} ainda está em andamento: o relatório surge quando ela terminar; use /evolution maintain status {id} para acompanhar."
+    },
+    "command.maintainNoResult": {
+      "zh": "运行 {id}（{state}）没有结果：没有写出报告{failure}。",
+      "en": "Run {id} ({state}) has no result: no report was written{failure}.",
+      "ja": "実行 {id}（{state}）に結果はありません：レポートが書かれていません{failure}。",
+      "es": "La ejecución {id} ({state}) no tiene resultado: no se escribió ningún informe{failure}.",
+      "fr": "L’exécution {id} ({state}) n’a pas de résultat : aucun rapport n’a été écrit{failure}.",
+      "de": "Lauf {id} ({state}) hat kein Ergebnis: Es wurde kein Bericht geschrieben{failure}.",
+      "ru": "У запуска {id} ({state}) нет результата: отчёт не был записан{failure}.",
+      "pt": "A execução {id} ({state}) não tem resultado: nenhum relatório foi gravado{failure}."
+    },
+    "command.maintainReportUnreadable": {
+      "zh": "运行 {id} 有报告但读不出来（{reason}）：这「不是」没有结果。",
+      "en": "Run {id} has a report but it cannot be read ({reason}): this is NOT \"no result\".",
+      "ja": "実行 {id} のレポートはありますが読み取れません（{reason}）。これは「結果がない」こと「ではありません」。",
+      "es": "La ejecución {id} tiene informe pero no se puede leer ({reason}): esto NO significa «no hay resultado».",
+      "fr": "L’exécution {id} a un rapport mais il ne peut pas être lu ({reason}) : cela ne signifie PAS « aucun résultat ».",
+      "de": "Lauf {id} hat einen Bericht, er ist aber nicht lesbar ({reason}): Das bedeutet NICHT „kein Ergebnis“.",
+      "ru": "У запуска {id} есть отчёт, но он не читается ({reason}): это НЕ значит «результата нет».",
+      "pt": "A execução {id} tem relatório, mas ele não pode ser lido ({reason}): isto NÃO significa “nenhum resultado”."
+    },
+    "command.maintainReportHeader": {
+      "zh": "维护运行 {id} — {state}{failure}",
+      "en": "Maintenance run {id} — {state}{failure}",
+      "ja": "メンテナンス実行 {id} — {state}{failure}",
+      "es": "Ejecución de mantenimiento {id} — {state}{failure}",
+      "fr": "Exécution de maintenance {id} — {state}{failure}",
+      "de": "Wartungslauf {id} — {state}{failure}",
+      "ru": "Запуск обслуживания {id} — {state}{failure}",
+      "pt": "Execução de manutenção {id} — {state}{failure}"
+    },
+    "command.maintainCancelForeign": {
+      "zh": "运行 {id} 正在共享本 home 的另一个进程里运行：只能在那里取消。",
+      "en": "Run {id} is running in another process that shares this home: it can only be cancelled there.",
+      "ja": "実行 {id} はこの home を共有する別のプロセスで実行中です。取り消せるのはそのプロセスだけです。",
+      "es": "La ejecución {id} está corriendo en otro proceso que comparte este home: solo se puede cancelar allí.",
+      "fr": "L’exécution {id} tourne dans un autre processus partageant ce home : elle ne peut y être annulée que là.",
+      "de": "Lauf {id} läuft in einem anderen Prozess, der dieses Home teilt: Er kann nur dort abgebrochen werden.",
+      "ru": "Запуск {id} выполняется в другом процессе, использующем этот home: отменить его можно только там.",
+      "pt": "A execução {id} está rodando em outro processo que compartilha este home: só pode ser cancelada lá."
+    },
+    "command.maintainCancelTerminal": {
+      "zh": "运行 {id} 已经是 {state}：没有可取消的东西。{hint}",
+      "en": "Run {id} is already {state}: there is nothing to cancel.{hint}",
+      "ja": "実行 {id} はすでに {state} です。取り消すものはありません。{hint}",
+      "es": "La ejecución {id} ya está {state}: no hay nada que cancelar.{hint}",
+      "fr": "L’exécution {id} est déjà {state} : il n’y a rien à annuler.{hint}",
+      "de": "Lauf {id} ist bereits {state}: Es gibt nichts abzubrechen.{hint}",
+      "ru": "Запуск {id} уже {state}: отменять нечего.{hint}",
+      "pt": "A execução {id} já está {state}: não há nada para cancelar.{hint}"
+    },
+    "command.maintainCancelIdlessHint": {
+      "zh": " 要取消某次运行请带上 id：/evolution maintain status 会列出它们。",
+      "en": " To cancel a specific run, pass its id: /evolution maintain status lists them.",
+      "ja": " 特定の実行を取り消すには id を指定してください。/evolution maintain status に一覧が出ます。",
+      "es": " Para cancelar una ejecución concreta, indica su id: /evolution maintain status las enumera.",
+      "fr": " Pour annuler une exécution précise, indiquez son id : /evolution maintain status les liste.",
+      "de": " Um einen bestimmten Lauf abzubrechen, seine id angeben: /evolution maintain status listet sie.",
+      "ru": " Чтобы отменить конкретный запуск, укажите его id: список даёт /evolution maintain status.",
+      "pt": " Para cancelar uma execução específica, informe o id: /evolution maintain status as lista."
+    },
+    "command.maintainCancelled": {
+      "zh": "维护运行 {id} 已取消：扫描会在下一个检查点停止。用 /evolution maintain status {id} 查看终态。",
+      "en": "Maintenance run {id} cancelled: the scan stops at the next checkpoint. Use /evolution maintain status {id} to see the final state.",
+      "ja": "メンテナンス実行 {id} を取り消しました。スキャンは次のチェックポイントで停止します。終了状態は /evolution maintain status {id} で確認できます。",
+      "es": "Ejecución de mantenimiento {id} cancelada: el escaneo se detendrá en el próximo punto de control. Usa /evolution maintain status {id} para ver el estado final.",
+      "fr": "Exécution de maintenance {id} annulée : le scan s’arrêtera au prochain point de contrôle. Utilisez /evolution maintain status {id} pour voir l’état final.",
+      "de": "Wartungslauf {id} abgebrochen: Der Scan stoppt am nächsten Prüfpunkt. /evolution maintain status {id} zeigt den Endzustand.",
+      "ru": "Запуск обслуживания {id} отменён: сканирование остановится на ближайшей контрольной точке. Итоговое состояние показывает /evolution maintain status {id}.",
+      "pt": "Execução de manutenção {id} cancelada: a varredura para no próximo ponto de verificação. Use /evolution maintain status {id} para ver o estado final."
+    },
+    "command.maintainHandoffDelivered": {
+      "zh": "已把运行 {id} 交给模型 —— 报告：{report}。它会读取该文件并执行其中的行动项。",
+      "en": "Handed run {id} to the model — report: {report}. It will read that file and carry out the action items in it.",
+      "ja": "実行 {id} をモデルに渡しました — レポート：{report}。モデルはそのファイルを読み、中のアクション項目を実行します。",
+      "es": "Se entregó la ejecución {id} al modelo — informe: {report}. Leerá ese archivo y ejecutará los puntos de acción que contiene.",
+      "fr": "Exécution {id} transmise au modèle — rapport : {report}. Il lira ce fichier et appliquera les actions qu’il contient.",
+      "de": "Lauf {id} an das Modell übergeben — Bericht: {report}. Es liest die Datei und führt die darin genannten Schritte aus.",
+      "ru": "Запуск {id} передан модели — отчёт: {report}. Она прочитает файл и выполнит перечисленные в нём действия.",
+      "pt": "Execução {id} entregue ao modelo — relatório: {report}. Ele lerá o arquivo e executará os itens de ação contidos nele."
+    },
+    "command.maintainHandoffQueued": {
+      "zh": "已把运行 {id} 交给模型并排队 —— 本宿主没有唤醒通道，因此会在你下一条消息时被读取。",
+      "en": "Queued run {id} for the model — this host has no wake channel, so it will be read on your next message.",
+      "ja": "実行 {id} をモデル向けにキューしました — このホストには起床チャネルがないため、次のメッセージ時に読み取られます。",
+      "es": "Se puso en cola la ejecución {id} para el modelo — este host no tiene canal de activación, así que se leerá con tu próximo mensaje.",
+      "fr": "Exécution {id} mise en file pour le modèle — cet hôte n’a pas de canal de réveil, elle sera donc lue à votre prochain message.",
+      "de": "Lauf {id} für das Modell eingereiht — dieser Host hat keinen Weckkanal, daher wird er bei deiner nächsten Nachricht gelesen.",
+      "ru": "Запуск {id} поставлен в очередь для модели — у этого хоста нет канала пробуждения, поэтому он будет прочитан при следующем сообщении.",
+      "pt": "Execução {id} enfileirada para o modelo — este host não tem canal de despertar, então ela será lida na sua próxima mensagem."
+    },
+    "command.maintainFactsReadFailures": {
+      "zh": "维护扫描读不出 {count} 个已登记技能（{names}），且一个技能都没读到：技能库未被审计。请修好读不出的技能（或它们的目录名）后重新扫描",
+      "en": "The maintenance scan could not read {count} registered skill(s) ({names}) and read none at all: the skill library was not audited. Repair the unreadable skills (or their directory names) and scan again",
+      "ja": "メンテナンススキャンは登録済みスキル {count} 件（{names}）を読み取れず、1 件も読めませんでした。スキルライブラリは監査されていません。読み取れないスキル（またはそのディレクトリ名）を直してから再スキャンしてください",
+      "es": "El escaneo de mantenimiento no pudo leer {count} skills registradas ({names}) y no leyó ninguna: la biblioteca de skills no fue auditada. Repara las skills ilegibles (o los nombres de sus directorios) y vuelve a escanear",
+      "fr": "Le scan de maintenance n’a pu lire {count} skills enregistrées ({names}) et n’en a lu aucune : la bibliothèque de skills n’a pas été auditée. Réparez les skills illisibles (ou le nom de leurs répertoires) puis relancez le scan",
+      "de": "Der Wartungsscan konnte {count} registrierte Skills ({names}) nicht lesen und keinen einzigen gefunden: Die Skill-Bibliothek wurde nicht geprüft. Die unlesbaren Skills (oder ihre Verzeichnisnamen) reparieren und erneut scannen",
+      "ru": "Сканирование обслуживания не смогло прочитать {count} зарегистрированных навыков ({names}) и не прочитало ни одного: библиотека навыков не проверена. Исправьте нечитаемые навыки (или их имена каталогов) и повторите сканирование",
+      "pt": "A varredura de manutenção não conseguiu ler {count} skills registradas ({names}) e não leu nenhuma: a biblioteca de skills não foi auditada. Corrija as skills ilegíveis (ou os nomes dos diretórios) e varra novamente"
+    },
+    "command.maintainFactsRootMissing": {
+      "zh": "维护扫描发现技能库为空，但配置的技能根目录不存在（{root}）：请把 skillsRoot 指向真实目录（字面量 `~` 不会被展开），然后重新扫描",
+      "en": "The maintenance scan found the skill library empty, but the configured skill root does not exist ({root}): point skillsRoot at a real directory (a literal `~` is not expanded), then scan again",
+      "ja": "メンテナンススキャンでスキルライブラリが空と判定されましたが、設定されたスキルルートが存在しません（{root}）。skillsRoot を実在するディレクトリに向けて（リテラルの `~` は展開されません）、再スキャンしてください",
+      "es": "El escaneo de mantenimiento encontró la biblioteca de skills vacía, pero la raíz de skills configurada no existe ({root}): apunta skillsRoot a un directorio real (un `~` literal no se expande) y vuelve a escanear",
+      "fr": "Le scan de maintenance a trouvé la bibliothèque de skills vide, mais la racine de skills configurée n’existe pas ({root}) : pointez skillsRoot vers un répertoire réel (un `~` littéral n’est pas développé), puis relancez le scan",
+      "de": "Der Wartungsscan fand die Skill-Bibliothek leer, aber das konfigurierte Skill-Root existiert nicht ({root}): skillsRoot auf ein echtes Verzeichnis zeigen lassen (ein literales `~` wird nicht erweitert) und erneut scannen",
+      "ru": "Сканирование обслуживания обнаружило пустую библиотеку навыков, но настроенный корень навыков не существует ({root}): укажите в skillsRoot реальный каталог (литерал `~` не раскрывается) и повторите сканирование",
+      "pt": "A varredura de manutenção encontrou a biblioteca de skills vazia, mas a raiz de skills configurada não existe ({root}): aponte skillsRoot para um diretório real (um `~` literal não é expandido) e varra novamente"
+    },
+    "command.maintainFactsEmpty": {
+      "zh": "维护扫描：技能库为空，无需处理。",
+      "en": "Maintenance scan: the skill library is empty, nothing to do.",
+      "ja": "メンテナンススキャン：スキルライブラリは空です。対応は不要です。",
+      "es": "Escaneo de mantenimiento: la biblioteca de skills está vacía, no hay nada que hacer.",
+      "fr": "Scan de maintenance : la bibliothèque de skills est vide, rien à faire.",
+      "de": "Wartungsscan: Die Skill-Bibliothek ist leer, nichts zu tun.",
+      "ru": "Сканирование обслуживания: библиотека навыков пуста, делать нечего.",
+      "pt": "Varredura de manutenção: a biblioteca de skills está vazia, nada a fazer."
+    },
+    "command.maintainFactsPreview": {
+      "zh": "维护事实（零 token 预览）：\n{facts}",
+      "en": "Maintenance facts (0-token preview):\n{facts}",
+      "ja": "メンテナンスの事実（0 トークンのプレビュー）：\n{facts}",
+      "es": "Datos de mantenimiento (vista previa de 0 tokens):\n{facts}",
+      "fr": "Faits de maintenance (aperçu à 0 token) :\n{facts}",
+      "de": "Wartungsfakten (Vorschau mit 0 Token):\n{facts}",
+      "ru": "Факты обслуживания (просмотр без токенов):\n{facts}",
+      "pt": "Fatos de manutenção (prévia de 0 token):\n{facts}"
+    },
+    "command.maintainTimeoutFlagInvalid": {
+      "zh": "--timeout 值不合法：应为不超过 {max} 的正整数毫秒（例如 /evolution maintain --timeout 600000）。",
+      "en": "The --timeout value is invalid: it must be a positive integer number of milliseconds no greater than {max} (e.g. /evolution maintain --timeout 600000).",
+      "ja": "--timeout の値が不正です。{max} 以下の正整数ミリ秒を指定してください（例：/evolution maintain --timeout 600000）。",
+      "es": "El valor de --timeout no es válido: debe ser un número entero positivo de milisegundos no mayor que {max} (p. ej. /evolution maintain --timeout 600000).",
+      "fr": "La valeur de --timeout est invalide : elle doit être un nombre entier positif de millisecondes inférieur ou égal à {max} (par ex. /evolution maintain --timeout 600000).",
+      "de": "Der --timeout-Wert ist ungültig: eine positive ganzzahlige Millisekundenzahl bis höchstens {max} angeben (z. B. /evolution maintain --timeout 600000).",
+      "ru": "Значение --timeout недопустимо: нужно положительное целое число миллисекунд не больше {max} (например, /evolution maintain --timeout 600000).",
+      "pt": "O valor de --timeout é inválido: deve ser um inteiro positivo de milissegundos não maior que {max} (ex.: /evolution maintain --timeout 600000)."
+    },
+    "command.maintainTimeoutConfigInvalid": {
+      "zh": "maintainTimeoutMs 配置不合法：应为不超过 {max} 的正整数毫秒。请修正 evolution-commands 行的配置（maintainTimeoutMs）后重试。",
+      "en": "The maintainTimeoutMs configuration is invalid: it must be a positive integer number of milliseconds no greater than {max}. Fix the evolution-commands row’s maintainTimeoutMs and retry.",
+      "ja": "maintainTimeoutMs の設定が不正です。{max} 以下の正整数ミリ秒を指定してください。evolution-commands 行の設定（maintainTimeoutMs）を修正して再試行してください。",
+      "es": "La configuración maintainTimeoutMs no es válida: debe ser un entero positivo de milisegundos no mayor que {max}. Corrige maintainTimeoutMs en la fila evolution-commands y vuelve a intentarlo.",
+      "fr": "La configuration maintainTimeoutMs est invalide : elle doit être un nombre entier positif de millisecondes inférieur ou égal à {max}. Corrigez maintainTimeoutMs sur la ligne evolution-commands puis réessayez.",
+      "de": "Die Konfiguration maintainTimeoutMs ist ungültig: eine positive ganzzahlige Millisekundenzahl bis höchstens {max}. Die maintainTimeoutMs der evolution-commands-Zeile korrigieren und erneut versuchen.",
+      "ru": "Конфигурация maintainTimeoutMs недопустима: нужно положительное целое число миллисекунд не больше {max}. Исправьте maintainTimeoutMs в строке evolution-commands и повторите попытку.",
+      "pt": "A configuração maintainTimeoutMs é inválida: deve ser um inteiro positivo de milissegundos não maior que {max}. Corrija maintainTimeoutMs na linha evolution-commands e tente novamente."
+    },
+    "command.maintainRunningRefusal": {
+      "zh": "维护运行 {id} 已经在进行中（约 {elapsed}s 前启动）：现在重交会再开一次扫描。查看状态：/evolution maintain status {id}；停止它：/evolution maintain cancel {id}。",
+      "en": "Maintenance run {id} is already in progress (started about {elapsed}s ago): resubmitting now would start another scan. Check it with /evolution maintain status {id}; stop it with /evolution maintain cancel {id}.",
+      "ja": "メンテナンス実行 {id} がすでに進行中です（約 {elapsed}s 前に開始）。今再送信すると別のスキャンが始まります。状態：/evolution maintain status {id}、停止：/evolution maintain cancel {id}。",
+      "es": "La ejecución de mantenimiento {id} ya está en curso (iniciada hace unos {elapsed}s): reenviarla ahora abriría otro escaneo. Estado: /evolution maintain status {id}; detenerla: /evolution maintain cancel {id}.",
+      "fr": "L’exécution de maintenance {id} est déjà en cours (lancée il y a environ {elapsed}s) : la relancer maintenant ouvrirait un autre scan. État : /evolution maintain status {id} ; l’arrêter : /evolution maintain cancel {id}.",
+      "de": "Wartungslauf {id} läuft bereits (vor etwa {elapsed}s gestartet): Ein erneutes Absenden würde einen weiteren Scan starten. Status: /evolution maintain status {id}; stoppen: /evolution maintain cancel {id}.",
+      "ru": "Запуск обслуживания {id} уже выполняется (запущен около {elapsed}s назад): повторная отправка запустит ещё одно сканирование. Состояние: /evolution maintain status {id}; остановить: /evolution maintain cancel {id}.",
+      "pt": "A execução de manutenção {id} já está em andamento (iniciada há cerca de {elapsed}s): reenviar agora abriria outra varredura. Estado: /evolution maintain status {id}; parar: /evolution maintain cancel {id}."
+    },
+    "command.maintainCooldown": {
+      "zh": "维护冷却中（{remaining}s）{latest}：现在重跑会再消耗一次模型调用。",
+      "en": "Maintenance is cooling down ({remaining}s){latest}: running again now would spend another model call.",
+      "ja": "メンテナンスはクールダウン中です（{remaining}s）{latest}。今再実行するとモデル呼び出しをもう一度消費します。",
+      "es": "El mantenimiento está en enfriamiento ({remaining}s){latest}: volver a ejecutarlo ahora gastaría otra llamada al modelo.",
+      "fr": "La maintenance est en période de refroidissement ({remaining}s){latest} : la relancer maintenant consommerait un appel de modèle de plus.",
+      "de": "Die Wartung kühlt ab ({remaining}s){latest}: Ein erneuter Lauf würde einen weiteren Modellaufruf kosten.",
+      "ru": "Обслуживание на паузе ({remaining}s){latest}: повторный запуск потратит ещё один вызов модели.",
+      "pt": "A manutenção está em resfriamento ({remaining}s){latest}: rodar de novo agora gastaria outra chamada de modelo."
+    },
+    "command.maintainCooldownLatest": {
+      "zh": "，最近一次运行 {id}",
+      "en": ", latest run {id}",
+      "ja": "、最新の実行 {id}",
+      "es": ", última ejecución {id}",
+      "fr": ", dernière exécution {id}",
+      "de": ", letzter Lauf {id}",
+      "ru": ", последний запуск {id}",
+      "pt": ", última execução {id}"
+    },
+    "command.maintainStarted": {
+      "zh": "维护运行 {id} 已启动 —— 扫描在这次回复后继续跑。\n- 状态：/evolution maintain status {id}\n- 结果：/evolution maintain report {id}\n- 停止：   /evolution maintain cancel {id}",
+      "en": "Maintenance run {id} started — the scan keeps running after this reply.\n- status: /evolution maintain status {id}\n- result: /evolution maintain report {id}\n- stop:   /evolution maintain cancel {id}",
+      "ja": "メンテナンス実行 {id} を開始しました — スキャンはこの応答の後も続きます。\n- 状態：/evolution maintain status {id}\n- 結果：/evolution maintain report {id}\n- 停止：  /evolution maintain cancel {id}",
+      "es": "Ejecución de mantenimiento {id} iniciada — el escaneo sigue tras esta respuesta.\n- estado: /evolution maintain status {id}\n- resultado: /evolution maintain report {id}\n- detener:   /evolution maintain cancel {id}",
+      "fr": "Exécution de maintenance {id} lancée — le scan continue après cette réponse.\n- état : /evolution maintain status {id}\n- résultat : /evolution maintain report {id}\n- arrêt :   /evolution maintain cancel {id}",
+      "de": "Wartungslauf {id} gestartet — der Scan läuft nach dieser Antwort weiter.\n- Status: /evolution maintain status {id}\n- Ergebnis: /evolution maintain report {id}\n- Stopp:   /evolution maintain cancel {id}",
+      "ru": "Запуск обслуживания {id} начат — сканирование продолжится после этого ответа.\n- состояние: /evolution maintain status {id}\n- результат: /evolution maintain report {id}\n- остановка: /evolution maintain cancel {id}",
+      "pt": "Execução de manutenção {id} iniciada — a varredura continua após esta resposta.\n- estado: /evolution maintain status {id}\n- resultado: /evolution maintain report {id}\n- parar:   /evolution maintain cancel {id}"
+    },
+    "command.maintainUnknownArgs": {
+      "zh": "未知的 maintain 参数：应为 `maintain`、`maintain --timeout <ms>` / `maintain --timeout=<ms>`、`maintain status [<id>]`、`maintain report [<id>]`、`maintain handoff [<id>]` 或 `maintain cancel [<id>]`。实际收到：{input}",
+      "en": "Unknown maintain arguments: expected `maintain`, `maintain --timeout <ms>` / `maintain --timeout=<ms>`, `maintain status [<id>]`, `maintain report [<id>]`, `maintain handoff [<id>]` or `maintain cancel [<id>]`. Received: {input}",
+      "ja": "不明な maintain 引数です。`maintain`、`maintain --timeout <ms>` / `maintain --timeout=<ms>`、`maintain status [<id>]`、`maintain report [<id>]`、`maintain handoff [<id>]`、`maintain cancel [<id>]` のいずれかが必要です。実際の入力：{input}",
+      "es": "Argumentos de maintain desconocidos: se esperaba `maintain`, `maintain --timeout <ms>` / `maintain --timeout=<ms>`, `maintain status [<id>]`, `maintain report [<id>]`, `maintain handoff [<id>]` o `maintain cancel [<id>]`. Recibido: {input}",
+      "fr": "Arguments maintain inconnus : attendu `maintain`, `maintain --timeout <ms>` / `maintain --timeout=<ms>`, `maintain status [<id>]`, `maintain report [<id>]`, `maintain handoff [<id>]` ou `maintain cancel [<id>]`. Reçu : {input}",
+      "de": "Unbekannte maintain-Argumente: erwartet `maintain`, `maintain --timeout <ms>` / `maintain --timeout=<ms>`, `maintain status [<id>]`, `maintain report [<id>]`, `maintain handoff [<id>]` oder `maintain cancel [<id>]`. Erhalten: {input}",
+      "ru": "Неизвестные аргументы maintain: ожидается `maintain`, `maintain --timeout <ms>` / `maintain --timeout=<ms>`, `maintain status [<id>]`, `maintain report [<id>]`, `maintain handoff [<id>]` или `maintain cancel [<id>]`. Получено: {input}",
+      "pt": "Argumentos maintain desconhecidos: esperado `maintain`, `maintain --timeout <ms>` / `maintain --timeout=<ms>`, `maintain status [<id>]`, `maintain report [<id>]`, `maintain handoff [<id>]` ou `maintain cancel [<id>]`. Recebido: {input}"
+    },
+    "command.consolidateRetired": {
+      "zh": "`consolidate` 已退出用户面：机械追加由 curator 归档收尾，人类合成用 `/evolution merge pair <a> <b>`。",
+      "en": "`consolidate` has left the user surface: mechanical appends are finished by curator archiving, and human synthesis uses `/evolution merge pair <a> <b>`.",
+      "ja": "`consolidate` はユーザー向け機能から外れました。機械的な追記は curator のアーカイブで締め、人手の統合は `/evolution merge pair <a> <b>` を使います。",
+      "es": "`consolidate` ha salido de la superficie de usuario: los añadidos mecánicos los cierra el archivado del curator, y la síntesis humana usa `/evolution merge pair <a> <b>`.",
+      "fr": "`consolidate` a quitté la surface utilisateur : les ajouts mécaniques sont clôturés par l’archivage du curator, et la synthèse humaine passe par `/evolution merge pair <a> <b>`.",
+      "de": "`consolidate` ist nicht mehr Teil der Benutzeroberfläche: Mechanische Anhänge schließt die Curator-Archivierung ab, menschliche Synthese nutzt `/evolution merge pair <a> <b>`.",
+      "ru": "`consolidate` убран с пользовательской поверхности: механические дополнения завершает архивация куратора, а человеческий синтез выполняется через `/evolution merge pair <a> <b>`.",
+      "pt": "`consolidate` saiu da superfície do usuário: acréscimos mecânicos são encerrados pelo arquivamento do curador, e a síntese humana usa `/evolution merge pair <a> <b>`."
+    },
+    "command.consolidatePlanKept": {
+      "zh": "\n旧 --plan 审计只读保留：{plan}",
+      "en": "\nthe legacy --plan audit is kept read-only: {plan}",
+      "ja": "\n旧 --plan の監査記録は読み取り専用で保持：{plan}",
+      "es": "\nla auditoría heredada de --plan se conserva en solo lectura: {plan}",
+      "fr": "\nl’audit hérité de --plan est conservé en lecture seule : {plan}",
+      "de": "\ndas alte --plan-Audit bleibt schreibgeschützt erhalten: {plan}",
+      "ru": "\nстарый аудит --plan сохранён только для чтения: {plan}",
+      "pt": "\na auditoria legada de --plan é mantida somente leitura: {plan}"
+    },
+    "command.skillPinUsage": {
+      "zh": "用法：/evolution skill {action} <name>",
+      "en": "Usage: /evolution skill {action} <name>",
+      "ja": "使い方：/evolution skill {action} <name>",
+      "es": "Uso: /evolution skill {action} <name>",
+      "fr": "Utilisation : /evolution skill {action} <name>",
+      "de": "Verwendung: /evolution skill {action} <name>",
+      "ru": "Использование: /evolution skill {action} <name>",
+      "pt": "Uso: /evolution skill {action} <name>"
+    },
+    "command.ioUnavailable.pin": {
+      "zh": "未挂载 evolution-io 注册表：无法固定或取消固定技能。",
+      "en": "The evolution-io registry is not mounted: skills cannot be pinned or unpinned.",
+      "ja": "evolution-io レジストリが未マウントです。スキルのピン留め／解除はできません。",
+      "es": "El registro evolution-io no está montado: no se pueden fijar ni desfijar skills.",
+      "fr": "Le registre evolution-io n’est pas monté : impossible d’épingler ou de désépingler des skills.",
+      "de": "Die evolution-io-Registry ist nicht eingebunden: Skills lassen sich nicht anheften oder lösen.",
+      "ru": "Реестр evolution-io не подключён: закрепить или открепить навыки нельзя.",
+      "pt": "O registro evolution-io não está montado: não é possível fixar ou desafixar skills."
+    },
+    "command.ioUnavailable.maintainStatus": {
+      "zh": "未挂载 evolution-io 注册表：无法查看运行状态。",
+      "en": "The evolution-io registry is not mounted: run status cannot be read.",
+      "ja": "evolution-io レジストリが未マウントです。実行的状態を確認できません。",
+      "es": "El registro evolution-io no está montado: no se puede consultar el estado de las ejecuciones.",
+      "fr": "Le registre evolution-io n’est pas monté : impossible de consulter l’état des exécutions.",
+      "de": "Die evolution-io-Registry ist nicht eingebunden: Der Lauf-Status ist nicht lesbar.",
+      "ru": "Реестр evolution-io не подключён: состояние запусков недоступно.",
+      "pt": "O registro evolution-io não está montado: não é possível ver o estado das execuções."
+    },
+    "command.ioUnavailable.maintainReport": {
+      "zh": "未挂载 evolution-io 注册表：无法查看运行结果。",
+      "en": "The evolution-io registry is not mounted: run results cannot be read.",
+      "ja": "evolution-io レジストリが未マウントです。実行結果を確認できません。",
+      "es": "El registro evolution-io no está montado: no se pueden consultar los resultados de ejecución.",
+      "fr": "Le registre evolution-io n’est pas monté : impossible de consulter les résultats d’exécution.",
+      "de": "Die evolution-io-Registry ist nicht eingebunden: Lauf-Ergebnisse sind nicht lesbar.",
+      "ru": "Реестр evolution-io не подключён: результаты запусков недоступны.",
+      "pt": "O registro evolution-io não está montado: não é possível ver os resultados das execuções."
+    },
+    "command.ioUnavailable.maintainCancel": {
+      "zh": "未挂载 evolution-io 注册表：无法取消运行。",
+      "en": "The evolution-io registry is not mounted: runs cannot be cancelled.",
+      "ja": "evolution-io レジストリが未マウントです。実行を取り消せません。",
+      "es": "El registro evolution-io no está montado: no se pueden cancelar ejecuciones.",
+      "fr": "Le registre evolution-io n’est pas monté : impossible d’annuler des exécutions.",
+      "de": "Die evolution-io-Registry ist nicht eingebunden: Läufe lassen sich nicht abbrechen.",
+      "ru": "Реестр evolution-io не подключён: отменить запуски нельзя.",
+      "pt": "O registro evolution-io não está montado: não é possível cancelar execuções."
+    },
+    "command.ioUnavailable.handoff": {
+      "zh": "未挂载 evolution-io 注册表：无法交付报告。",
+      "en": "The evolution-io registry is not mounted: the report cannot be handed off.",
+      "ja": "evolution-io レジストリが未マウントです。レポートを引き渡せません。",
+      "es": "El registro evolution-io no está montado: no se puede entregar el informe.",
+      "fr": "Le registre evolution-io n’est pas monté : impossible de transmettre le rapport.",
+      "de": "Die evolution-io-Registry ist nicht eingebunden: Der Bericht kann nicht übergeben werden.",
+      "ru": "Реестр evolution-io не подключён: передать отчёт нельзя.",
+      "pt": "O registro evolution-io não está montado: não é possível entregar o relatório."
+    },
+    "command.ioUnavailable.facts": {
+      "zh": "未挂载 evolution-io 注册表：维护事实不可用。",
+      "en": "The evolution-io registry is not mounted: maintenance facts are unavailable.",
+      "ja": "evolution-io レジストリが未マウントです。メンテナンスの事実を取得できません。",
+      "es": "El registro evolution-io no está montado: los datos de mantenimiento no están disponibles.",
+      "fr": "Le registre evolution-io n’est pas monté : les faits de maintenance sont indisponibles.",
+      "de": "Die evolution-io-Registry ist nicht eingebunden: Wartungsfakten sind nicht verfügbar.",
+      "ru": "Реестр evolution-io не подключён: факты обслуживания недоступны.",
+      "pt": "O registro evolution-io não está montado: os fatos de manutenção não estão disponíveis."
+    },
+    "command.ioUnavailable.maintain": {
+      "zh": "未挂载 evolution-io 注册表：维护扫描不可用。",
+      "en": "The evolution-io registry is not mounted: the maintenance scan is unavailable.",
+      "ja": "evolution-io レジストリが未マウントです。メンテナンススキャンを利用できません。",
+      "es": "El registro evolution-io no está montado: el escaneo de mantenimiento no está disponible.",
+      "fr": "Le registre evolution-io n’est pas monté : le scan de maintenance est indisponible.",
+      "de": "Die evolution-io-Registry ist nicht eingebunden: Der Wartungsscan ist nicht verfügbar.",
+      "ru": "Реестр evolution-io не подключён: сканирование обслуживания недоступно.",
+      "pt": "O registro evolution-io não está montado: a varredura de manutenção não está disponível."
+    },
+    "command.ioUnavailable.governance": {
+      "zh": "未挂载 evolution-io 注册表：无法记录治理运行。",
+      "en": "The evolution-io registry is not mounted: governance runs cannot be recorded.",
+      "ja": "evolution-io レジストリが未マウントです。ガバナンス実行を記録できません。",
+      "es": "El registro evolution-io no está montado: no se pueden registrar ejecuciones de gobernanza.",
+      "fr": "Le registre evolution-io n’est pas monté : impossible d’enregistrer les exécutions de gouvernance.",
+      "de": "Die evolution-io-Registry ist nicht eingebunden: Governance-Läufe lassen sich nicht aufzeichnen.",
+      "ru": "Реестр evolution-io не подключён: записать запуски управления нельзя.",
+      "pt": "O registro evolution-io não está montado: não é possível registrar execuções de governança."
+    },
+    "command.health.banner": {
+      "zh": "使用观测尚未建立 —— 频繁变动（写入幽灵）行已被抑制。",
+      "en": "Usage observation is not established yet — frequently changing (write-ghost) rows are suppressed.",
+      "ja": "利用状況の観測はまだ確立していません。頻繁に変動する（書き込みゴースト）行は抑制されています。",
+      "es": "La observación de uso aún no está establecida: las filas de cambios frecuentes (escrituras fantasma) quedan suprimidas.",
+      "fr": "L’observation des usages n’est pas encore établie — les lignes à changements fréquents (écritures fantômes) sont masquées.",
+      "de": "Die Nutzungsbeobachtung ist noch nicht etabliert — Zeilen mit häufigen Änderungen (Schreib-Geister) werden unterdrückt.",
+      "ru": "Наблюдение за использованием ещё не установлено — строки частых изменений (призрачных записей) скрыты.",
+      "pt": "A observação de uso ainda não foi estabelecida — linhas de mudanças frequentes (escritas fantasma) ficam suprimidas."
+    },
+    "command.health.noDegraded": {
+      "zh": "结构体检：没有报告降级行（这不等于断言每个技能都可读）。",
+      "en": "Structure health: no degraded row was reported (this does NOT assert that every skill is readable).",
+      "ja": "構造チェック：低下した行は報告されていません（これはすべてのスキルが読めることの主張ではありません）。",
+      "es": "Revisión estructural: no se reportó ninguna fila degradada (esto NO afirma que todas las skills sean legibles).",
+      "fr": "Contrôle structurel : aucune ligne dégradée n’a été signalée (cela n’affirme PAS que tous les skills sont lisibles).",
+      "de": "Strukturprüfung: Es wurde keine beeinträchtigte Zeile gemeldet (das behauptet NICHT, dass jeder Skill lesbar ist).",
+      "ru": "Проверка структуры: проблемных строк не сообщено (это НЕ утверждает, что каждый навык читается).",
+      "pt": "Verificação estrutural: nenhuma linha degradada foi reportada (isto NÃO afirma que todas as skills sejam legíveis)."
+    },
+    "command.health.degradedHeader": {
+      "zh": "结构体检（{count} 项降级）：",
+      "en": "Structure health ({count} degraded):",
+      "ja": "構造チェック（{count} 件が低下）：",
+      "es": "Revisión estructural ({count} degradadas):",
+      "fr": "Contrôle structurel ({count} dégradées) :",
+      "de": "Strukturprüfung ({count} beeinträchtigt):",
+      "ru": "Проверка структуры (проблемных: {count}):",
+      "pt": "Verificação estrutural ({count} degradadas):"
+    },
+    "command.health.mainCauses": {
+      "zh": "主要原因：{causes}",
+      "en": "Main causes: {causes}",
+      "ja": "主な原因：{causes}",
+      "es": "Causas principales: {causes}",
+      "fr": "Causes principales : {causes}",
+      "de": "Hauptursachen: {causes}",
+      "ru": "Основные причины: {causes}",
+      "pt": "Principais causas: {causes}"
+    },
+    "command.reviewUsage": {
+      "zh": "用法：/evolution review [memory|skill|combined]",
+      "en": "Usage: /evolution review [memory|skill|combined]",
+      "ja": "使い方：/evolution review [memory|skill|combined]",
+      "es": "Uso: /evolution review [memory|skill|combined]",
+      "fr": "Utilisation : /evolution review [memory|skill|combined]",
+      "de": "Verwendung: /evolution review [memory|skill|combined]",
+      "ru": "Использование: /evolution review [memory|skill|combined]",
+      "pt": "Uso: /evolution review [memory|skill|combined]"
+    },
+    "command.reviewInjected": {
+      "zh": "已注入 {requested} 复审请求；{wake}",
+      "en": "Injected a {requested} review request; {wake}",
+      "ja": "{requested} レビュー要求を注入しました。{wake}",
+      "es": "Se inyectó una solicitud de revisión {requested}; {wake}",
+      "fr": "Demande de revue {requested} injectée ; {wake}",
+      "de": "Eine {requested}-Review-Anfrage wurde eingespeist; {wake}",
+      "ru": "Запрос на проверку «{requested}» внедрён; {wake}",
+      "pt": "Uma solicitação de revisão {requested} foi injetada; {wake}"
+    },
+    "command.reviewWakeNow": {
+      "zh": "它会在当前会话立即执行。",
+      "en": "it runs in this session right away.",
+      "ja": "このセッションですぐに実行されます。",
+      "es": "se ejecuta en esta sesión de inmediato.",
+      "fr": "elle s’exécute dans cette session immédiatement.",
+      "de": "sie läuft sofort in dieser Sitzung.",
+      "ru": "она выполнится в этой сессии сразу.",
+      "pt": "ela roda nesta sessão imediatamente."
+    },
+    "command.reviewWakeNext": {
+      "zh": "它会在下一次唤醒时执行。",
+      "en": "it runs on the next wake.",
+      "ja": "次に起動（ウェイク）したときに実行されます。",
+      "es": "se ejecuta en el próximo despertar.",
+      "fr": "elle s’exécutera au prochain réveil.",
+      "de": "sie läuft beim nächsten Aufwachen.",
+      "ru": "она выполнится при следующем пробуждении.",
+      "pt": "ela roda no próximo despertar."
+    },
+    "command.learnWoke": {
+      "zh": "已向本会话发送学习请求，请现在执行。",
+      "en": "Sent a learning request to this session — carry it out now.",
+      "ja": "このセッションに学習リクエストを送りました。今すぐ実行してください。",
+      "es": "Se envió una solicitud de aprendizaje a esta sesión: ejecútala ahora.",
+      "fr": "Demande d’apprentissage envoyée à cette session — exécutez-la maintenant.",
+      "de": "Eine Lernanfrage wurde an diese Sitzung gesendet — jetzt ausführen.",
+      "ru": "Запрос на обучение отправлен в эту сессию — выполните его сейчас.",
+      "pt": "Uma solicitação de aprendizado foi enviada a esta sessão — execute-a agora."
+    },
+    "command.learnQueued": {
+      "zh": "学习请求已排入本会话队列：本宿主没有唤醒通道，会在你下一条消息时读取。",
+      "en": "The learning request is queued for this session: this host has no wake channel, so it will be read on your next message.",
+      "ja": "学習リクエストをこのセッションのキューに入れました。このホストには起床チャネルがないため、次のメッセージ時に読み取られます。",
+      "es": "La solicitud de aprendizaje quedó en cola para esta sesión: este host no tiene canal de activación, así que se leerá con tu próximo mensaje.",
+      "fr": "La demande d’apprentissage est en file pour cette session : cet hôte n’a pas de canal de réveil, elle sera lue à votre prochain message.",
+      "de": "Die Lernanfrage ist für diese Sitzung eingereiht: Dieser Host hat keinen Weckkanal, sie wird bei deiner nächsten Nachricht gelesen.",
+      "ru": "Запрос на обучение поставлен в очередь этой сессии: у хоста нет канала пробуждения, он будет прочитан при следующем сообщении.",
+      "pt": "A solicitação de aprendizado ficou na fila desta sessão: este host não tem canal de despertar, então será lida na sua próxima mensagem."
+    },
+    "command.offloadUsage": {
+      "zh": "用法：/evolution offload <skill> [--heading <heading>] [--dry-run]",
+      "en": "Usage: /evolution offload <skill> [--heading <heading>] [--dry-run]",
+      "ja": "使い方：/evolution offload <skill> [--heading <heading>] [--dry-run]",
+      "es": "Uso: /evolution offload <skill> [--heading <heading>] [--dry-run]",
+      "fr": "Utilisation : /evolution offload <skill> [--heading <heading>] [--dry-run]",
+      "de": "Verwendung: /evolution offload <skill> [--heading <heading>] [--dry-run]",
+      "ru": "Использование: /evolution offload <skill> [--heading <heading>] [--dry-run]",
+      "pt": "Uso: /evolution offload <skill> [--heading <heading>] [--dry-run]"
+    },
+    "command.offloadApproval": {
+      "zh": "当前部署开启了写入审批：offload 的子智能体是 background origin，写入会被暂存。请先关闭审批，或用 --dry-run 预览。",
+      "en": "Write approval is enabled in this deployment: the offload subagent runs as a background origin, so its writes would be staged. Turn approval off first, or preview with --dry-run.",
+      "ja": "この配備では書き込み承認が有効です。offload の子エージェントは background origin のため、書き込みはステージされます。先に承認を無効にするか、--dry-run でプレビューしてください。",
+      "es": "La aprobación de escrituras está activada en este despliegue: el subagente de offload actúa como background origin, así que sus escrituras quedarían en espera. Desactiva la aprobación primero o previsualiza con --dry-run.",
+      "fr": "L’approbation des écritures est activée dans ce déploiement : le sous-agent offload agit en background origin, ses écritures seraient donc mises en attente. Désactivez d’abord l’approbation, ou prévisualisez avec --dry-run.",
+      "de": "Die Schreibfreigabe ist in dieser Bereitstellung aktiv: Der offload-Subagent läuft als background origin, seine Schreibvorgänge würden daher zurückgestellt. Zuerst die Freigabe abschalten oder mit --dry-run vorab prüfen.",
+      "ru": "В этом развёртывании включено одобрение записи: подагент offload работает как background origin, поэтому его записи будут отложены. Сначала отключите одобрение или проверьте с --dry-run.",
+      "pt": "A aprovação de escritas está ativa neste deployment: o subagente de offload atua como background origin, então suas escritas ficariam em espera. Desative a aprovação primeiro ou pré-visualize com --dry-run."
+    },
+    "command.offloadUnavailable": {
+      "zh": "offload 子智能体不可用：{reason}",
+      "en": "The offload subagent is unavailable: {reason}",
+      "ja": "offload の子エージェントを利用できません：{reason}",
+      "es": "El subagente de offload no está disponible: {reason}",
+      "fr": "Le sous-agent offload est indisponible : {reason}",
+      "de": "Der offload-Subagent ist nicht verfügbar: {reason}",
+      "ru": "Подагент offload недоступен: {reason}",
+      "pt": "O subagente de offload não está disponível: {reason}"
+    },
+    "command.offloadChannelUnsupported": {
+      "zh": "当前部署的 subagent 通道不支持 offload。",
+      "en": "The subagent channel of this deployment does not support offload.",
+      "ja": "この配備の subagent チャネルは offload に対応していません。",
+      "es": "El canal de subagentes de este despliegue no admite offload.",
+      "fr": "Le canal de sous-agents de ce déploiement ne prend pas en charge offload.",
+      "de": "Der Subagent-Kanal dieser Bereitstellung unterstützt offload nicht.",
+      "ru": "Канал подагентов этого развёртывания не поддерживает offload.",
+      "pt": "O canal de subagentes deste deployment não suporta offload."
+    },
+    "command.offloadCancelled": {
+      "zh": "offload 已取消。",
+      "en": "offload was cancelled.",
+      "ja": "offload は取り消されました。",
+      "es": "offload fue cancelado.",
+      "fr": "offload a été annulé.",
+      "de": "offload wurde abgebrochen.",
+      "ru": "offload отменён.",
+      "pt": "offload foi cancelado."
+    },
+    "command.condenseUsage": {
+      "zh": "用法：/evolution condense <skill> [--dry-run]",
+      "en": "Usage: /evolution condense <skill> [--dry-run]",
+      "ja": "使い方：/evolution condense <skill> [--dry-run]",
+      "es": "Uso: /evolution condense <skill> [--dry-run]",
+      "fr": "Utilisation : /evolution condense <skill> [--dry-run]",
+      "de": "Verwendung: /evolution condense <skill> [--dry-run]",
+      "ru": "Использование: /evolution condense <skill> [--dry-run]",
+      "pt": "Uso: /evolution condense <skill> [--dry-run]"
+    },
+    "command.condenseApproval": {
+      "zh": "当前部署开启了写入审批：治理子智能体是 background origin，写入会被暂存，无法保证历史 unit。请先关闭审批，或用 --dry-run 预览。",
+      "en": "Write approval is enabled in this deployment: the governance subagent runs as a background origin, so its writes would be staged and a history unit cannot be guaranteed. Turn approval off first, or preview with --dry-run.",
+      "ja": "この配備では書き込み承認が有効です。ガバナンス子エージェントは background origin のため、書き込みはステージされ、履歴ユニットを保証できません。先に承認を無効にするか、--dry-run でプレビューしてください。",
+      "es": "La aprobación de escrituras está activada en este despliegue: el subagente de gobernanza actúa como background origin, así que sus escrituras quedarían en espera y no se garantiza una unidad de historial. Desactiva la aprobación primero o previsualiza con --dry-run.",
+      "fr": "L’approbation des écritures est activée dans ce déploiement : le sous-agent de gouvernance agit en background origin, ses écritures seraient mises en attente et aucune unité d’historique ne peut être garantie. Désactivez d’abord l’approbation, ou prévisualisez avec --dry-run.",
+      "de": "Die Schreibfreigabe ist in dieser Bereitstellung aktiv: Der Governance-Subagent läuft als background origin, seine Schreibvorgänge würden zurückgestellt und eine Historien-Einheit ist nicht garantierbar. Zuerst die Freigabe abschalten oder mit --dry-run vorab prüfen.",
+      "ru": "В этом развёртывании включено одобрение записи: подагент управления работает как background origin, его записи будут отложены, и единица истории не гарантируется. Сначала отключите одобрение или проверьте с --dry-run.",
+      "pt": "A aprovação de escritas está ativa neste deployment: o subagente de governança atua como background origin, então suas escritas ficariam em espera e uma unidade de histórico não pode ser garantida. Desative a aprovação primeiro ou pré-visualize com --dry-run."
+    },
+    "command.condensePinned": {
+      "zh": "技能「{name}」已固定（pinned），治理子智能体不能修改；先 /evolution skill unpin {name}。",
+      "en": "Skill “{name}” is pinned, so the governance subagent cannot modify it; run /evolution skill unpin {name} first.",
+      "ja": "スキル「{name}」はピン留めされているため、ガバナンス子エージェントは変更できません。先に /evolution skill unpin {name} を実行してください。",
+      "es": "La skill «{name}» está fijada, así que el subagente de gobernanza no puede modificarla; ejecuta primero /evolution skill unpin {name}.",
+      "fr": "Le skill « {name} » est épinglé, le sous-agent de gouvernance ne peut donc pas le modifier ; lancez d’abord /evolution skill unpin {name}.",
+      "de": "Der Skill „{name}“ ist angeheftet, daher kann der Governance-Subagent ihn nicht ändern; zuerst /evolution skill unpin {name} ausführen.",
+      "ru": "Навык «{name}» закреплён, поэтому подагент управления не может его изменить; сначала выполните /evolution skill unpin {name}.",
+      "pt": "A skill “{name}” está fixada, então o subagente de governança não pode modificá-la; execute primeiro /evolution skill unpin {name}."
+    },
+    "command.governanceUnavailable": {
+      "zh": "治理子智能体不可用：{reason}",
+      "en": "The governance subagent is unavailable: {reason}",
+      "ja": "ガバナンス子エージェントを利用できません：{reason}",
+      "es": "El subagente de gobernanza no está disponible: {reason}",
+      "fr": "Le sous-agent de gouvernance est indisponible : {reason}",
+      "de": "Der Governance-Subagent ist nicht verfügbar: {reason}",
+      "ru": "Подагент управления недоступен: {reason}",
+      "pt": "O subagente de governança não está disponível: {reason}"
+    },
+    "command.governanceChannelUnsupported": {
+      "zh": "当前部署的 subagent 通道不支持治理运行。",
+      "en": "The subagent channel of this deployment does not support governance runs.",
+      "ja": "この配備の subagent チャネルはガバナンス実行に対応していません。",
+      "es": "El canal de subagentes de este despliegue no admite ejecuciones de gobernanza.",
+      "fr": "Le canal de sous-agents de ce déploiement ne prend pas en charge les exécutions de gouvernance.",
+      "de": "Der Subagent-Kanal dieser Bereitstellung unterstützt keine Governance-Läufe.",
+      "ru": "Канал подагентов этого развёртывания не поддерживает запуски управления.",
+      "pt": "O canal de subagentes deste deployment não suporta execuções de governança."
+    },
+    "command.governanceActive": {
+      "zh": "已有治理运行在跑：{id}。先等它完成，或用 /evolution maintain status {id} 查看。",
+      "en": "A governance run is already in flight: {id}. Wait for it to finish, or check it with /evolution maintain status {id}.",
+      "ja": "ガバナンス実行がすでに進行中です：{id}。完了を待つか、/evolution maintain status {id} で確認してください。",
+      "es": "Ya hay una ejecución de gobernanza en curso: {id}. Espera a que termine o consúltala con /evolution maintain status {id}.",
+      "fr": "Une exécution de gouvernance est déjà en cours : {id}. Attendez qu’elle se termine ou consultez-la avec /evolution maintain status {id}.",
+      "de": "Ein Governance-Lauf läuft bereits: {id}. Auf das Ende warten oder mit /evolution maintain status {id} prüfen.",
+      "ru": "Запуск управления уже выполняется: {id}. Дождитесь его завершения или проверьте через /evolution maintain status {id}.",
+      "pt": "Já há uma execução de governança em andamento: {id}. Aguarde terminar ou consulte com /evolution maintain status {id}."
+    },
+    "command.governanceActiveUnknown": {
+      "zh": "已有治理运行在跑。先等它完成，或用 /evolution maintain status 查看。",
+      "en": "A governance run is already in flight. Wait for it to finish, or check it with /evolution maintain status.",
+      "ja": "ガバナンス実行がすでに進行中です。完了を待つか、/evolution maintain status で確認してください。",
+      "es": "Ya hay una ejecución de gobernanza en curso. Espera a que termine o consúltala con /evolution maintain status.",
+      "fr": "Une exécution de gouvernance est déjà en cours. Attendez qu’elle se termine ou consultez-la avec /evolution maintain status.",
+      "de": "Ein Governance-Lauf läuft bereits. Auf das Ende warten oder mit /evolution maintain status prüfen.",
+      "ru": "Запуск управления уже выполняется. Дождитесь завершения или проверьте через /evolution maintain status.",
+      "pt": "Já há uma execução de governança em andamento. Aguarde terminar ou consulte com /evolution maintain status."
+    },
+    "command.governanceStarted": {
+      "zh": "已启动治理：{target}（mode={mode}{dryRun}；run={runId}）。完成后在技能历史查看摘要；用 /evolution maintain status {runId} 查状态；报告 {reportPath}。",
+      "en": "Governance started: {target} (mode={mode}{dryRun}; run={runId}). When it finishes, read the summary in skill history; check status with /evolution maintain status {runId}; report at {reportPath}.",
+      "ja": "ガバナンスを開始しました：{target}（mode={mode}{dryRun}、run={runId}）。完了後はスキル履歴で要約を確認し、状態は /evolution maintain status {runId}、レポートは {reportPath} です。",
+      "es": "Gobernanza iniciada: {target} (mode={mode}{dryRun}; run={runId}). Al terminar, consulta el resumen en el historial de skills; el estado con /evolution maintain status {runId}; el informe está en {reportPath}.",
+      "fr": "Gouvernance lancée : {target} (mode={mode}{dryRun} ; run={runId}). À la fin, lisez le résumé dans l’historique des skills ; l’état via /evolution maintain status {runId} ; rapport dans {reportPath}.",
+      "de": "Governance gestartet: {target} (mode={mode}{dryRun}; run={runId}). Nach dem Ende die Zusammenfassung im Skill-Verlauf lesen; Status über /evolution maintain status {runId}; Bericht unter {reportPath}.",
+      "ru": "Управление запущено: {target} (mode={mode}{dryRun}; run={runId}). По завершении сводка будет в истории навыков; состояние — /evolution maintain status {runId}; отчёт — {reportPath}.",
+      "pt": "Governança iniciada: {target} (mode={mode}{dryRun}; run={runId}). Ao terminar, veja o resumo no histórico de skills; o estado com /evolution maintain status {runId}; o relatório em {reportPath}."
+    },
+    "command.governanceDryRun": {
+      "zh": "，dry-run",
+      "en": ", dry-run",
+      "ja": "、dry-run",
+      "es": ", dry-run",
+      "fr": ", dry-run",
+      "de": ", dry-run",
+      "ru": ", dry-run",
+      "pt": ", dry-run"
+    },
+    "command.mergeNotMounted": {
+      "zh": "merge 未挂载：当前安装形态没有 evolution-merge 行（安装形态与命令可用性见 INSTALL.md），或先运行 /evolution doctor。",
+      "en": "merge is not mounted: this installation type has no evolution-merge row (see INSTALL.md for installation types and command availability), or run /evolution doctor first.",
+      "ja": "merge が未マウントです。このインストール形態には evolution-merge 行がありません（インストール形態とコマンドの可否は INSTALL.md を参照）。または先に /evolution doctor を実行してください。",
+      "es": "merge no está montado: este tipo de instalación no tiene una fila evolution-merge (ver INSTALL.md para tipos de instalación y disponibilidad de comandos), o ejecuta primero /evolution doctor.",
+      "fr": "merge n’est pas monté : ce type d’installation n’a pas de ligne evolution-merge (voir INSTALL.md pour les types d’installation et la disponibilité des commandes), ou lancez d’abord /evolution doctor.",
+      "de": "merge ist nicht eingebunden: Dieser Installationstyp hat keine evolution-merge-Zeile (Installationstypen und Befehlsverfügbarkeit siehe INSTALL.md), oder zuerst /evolution doctor ausführen.",
+      "ru": "merge не подключён: в этом типе установки нет строки evolution-merge (типы установки и доступность команд см. в INSTALL.md), либо сначала выполните /evolution doctor.",
+      "pt": "merge não está montado: este tipo de instalação não tem uma linha evolution-merge (ver INSTALL.md para tipos de instalação e disponibilidade de comandos), ou execute /evolution doctor primeiro."
+    },
+    "command.skillsRefresh": {
+      "zh": "已请求重读技能目录：缓存已丢弃，下次查询时重新读取。",
+      "en": "Requested a skill catalog reread: the cache is dropped and the next query reads it again.",
+      "ja": "スキルカタログの再読み取りを要求しました。キャッシュは破棄され、次の照会時に読み直します。",
+      "es": "Se solicitó releer el catálogo de skills: la caché se descartó y la próxima consulta lo leerá de nuevo.",
+      "fr": "Relecture du catalogue de skills demandée : le cache est vidé et la prochaine requête le relira.",
+      "de": "Erneutes Einlesen des Skill-Katalogs angefordert: Der Cache ist verworfen, die nächste Abfrage liest neu.",
+      "ru": "Запрошено повторное чтение каталога навыков: кеш сброшен, следующий запрос прочитает его заново.",
+      "pt": "Releitura do catálogo de skills solicitada: o cache foi descartado e a próxima consulta o lerá de novo."
+    },
+    "command.description": {
+      "zh": "自进化：状态与待批准写入",
+      "en": "Self-evolution: status and pending writes",
+      "ja": "自己進化：状態と承認待ちの書き込み",
+      "es": "Autoevolución: estado y escrituras pendientes",
+      "fr": "Auto-évolution : état et écritures en attente",
+      "de": "Selbstevolution: Status und ausstehende Schreibvorgänge",
+      "ru": "Самоэволюция: состояние и ожидающие записи",
+      "pt": "Autoevolução: estado e escritas pendentes"
+    },
+    "command.failed": {
+      "zh": "evolution：命令失败：{message}\n请运行 /evolution doctor 检查服务与状态文件；损坏的状态文件会被隔离为 <file> 以便检查。",
+      "en": "evolution: command failed: {message}\nRun /evolution doctor to check services and state files; a corrupt state file is quarantined as <file> so it can be inspected.",
+      "ja": "evolution：コマンドが失敗しました：{message}\n/evolution doctor でサービスと状態ファイルを確認してください。壊れた状態ファイルは検査できるよう <file> として隔離されます。",
+      "es": "evolution: el comando falló: {message}\nEjecuta /evolution doctor para revisar servicios y archivos de estado; un archivo de estado dañado se aísla como <file> para poder inspeccionarlo.",
+      "fr": "evolution : la commande a échoué : {message}\nLancez /evolution doctor pour vérifier les services et les fichiers d’état ; un fichier d’état corrompu est isolé sous <file> pour inspection.",
+      "de": "evolution: Befehl fehlgeschlagen: {message}\n/evolution doctor prüft Dienste und Statusdateien; eine beschädigte Statusdatei wird als <file> isoliert, damit sie untersucht werden kann.",
+      "ru": "evolution: команда завершилась ошибкой: {message}\nВыполните /evolution doctor, чтобы проверить службы и файлы состояния; повреждённый файл состояния изолируется как <file> для проверки.",
+      "pt": "evolution: o comando falhou: {message}\nExecute /evolution doctor para verificar serviços e arquivos de estado; um arquivo de estado corrompido é isolado como <file> para inspeção."
+    },
+    "command.mutationsEmpty": {
+      "zh": "还没有写入记录。",
+      "en": "No write records yet.",
+      "ja": "書き込み記録はまだありません。",
+      "es": "Aún no hay registros de escritura.",
+      "fr": "Aucun enregistrement d’écriture pour l’instant.",
+      "de": "Noch keine Schreibaufzeichnungen.",
+      "ru": "Записей о записи пока нет.",
+      "pt": "Ainda não há registros de escrita."
+    },
+    "command.mutationsList": {
+      "zh": "写入记录：已记录 {count} 条（最近 5 条）：\n{rows}",
+      "en": "Write records: {count} recorded (latest 5):\n{rows}",
+      "ja": "書き込み記録：{count} 件（最新 5 件）：\n{rows}",
+      "es": "Registros de escritura: {count} registrados (últimos 5):\n{rows}",
+      "fr": "Enregistrements d’écriture : {count} enregistrés (5 derniers) :\n{rows}",
+      "de": "Schreibaufzeichnungen: {count} erfasst (letzte 5):\n{rows}",
+      "ru": "Записи о записи: {count} (последние 5):\n{rows}",
+      "pt": "Registros de escrita: {count} registrados (últimos 5):\n{rows}"
+    },
+    "command.restoreNoArgs": {
+      "zh": "`restore` 不接受参数（收到 \"{tail}\"）。`restore` 做整树回滚，`skill restore <name>` 恢复单个技能。",
+      "en": "`restore` takes no arguments (received \"{tail}\"). `restore` rolls back the whole tree; `skill restore <name>` restores one skill.",
+      "ja": "`restore` は引数を受け取りません（受信：\"{tail}\"）。`restore` はツリー全体を戻し、`skill restore <name>` は 1 つのスキルを復元します。",
+      "es": "`restore` no acepta argumentos (recibido \"{tail}\"). `restore` revierte todo el árbol; `skill restore <name>` restaura una sola skill.",
+      "fr": "`restore` n’accepte aucun argument (reçu « {tail} »). `restore` annule toute l’arborescence ; `skill restore <name>` restaure un seul skill.",
+      "de": "`restore` akzeptiert keine Argumente (erhalten: \"{tail}\"). `restore` setzt den ganzen Baum zurück; `skill restore <name>` stellt einen einzelnen Skill wieder her.",
+      "ru": "`restore` не принимает аргументов (получено \"{tail}\"). `restore` откатывает всё дерево; `skill restore <name>` восстанавливает один навык.",
+      "pt": "`restore` não aceita argumentos (recebido \"{tail}\"). `restore` reverte toda a árvore; `skill restore <name>` restaura uma única skill."
+    },
+    "command.skillRestoreUsage": {
+      "zh": "用法：/evolution skill restore <name>",
+      "en": "Usage: /evolution skill restore <name>",
+      "ja": "使い方：/evolution skill restore <name>",
+      "es": "Uso: /evolution skill restore <name>",
+      "fr": "Utilisation : /evolution skill restore <name>",
+      "de": "Verwendung: /evolution skill restore <name>",
+      "ru": "Использование: /evolution skill restore <name>",
+      "pt": "Uso: /evolution skill restore <name>"
+    },
+    "command.skillHistoryUsage": {
+      "zh": "用法：/evolution skill history <name>",
+      "en": "Usage: /evolution skill history <name>",
+      "ja": "使い方：/evolution skill history <name>",
+      "es": "Uso: /evolution skill history <name>",
+      "fr": "Utilisation : /evolution skill history <name>",
+      "de": "Verwendung: /evolution skill history <name>",
+      "ru": "Использование: /evolution skill history <name>",
+      "pt": "Uso: /evolution skill history <name>"
+    },
+    "command.skillHistoryEmpty": {
+      "zh": "技能 \"{name}\" 还没有内容版本：下一次经 skill_manage 写入后才会出现。",
+      "en": "Skill \"{name}\" has no content version yet: the next write through skill_manage will create one.",
+      "ja": "スキル \"{name}\" にはまだ内容バージョンがありません。次に skill_manage で書き込むと作成されます。",
+      "es": "La skill \"{name}\" aún no tiene ninguna versión de contenido: aparecerá con la próxima escritura mediante skill_manage.",
+      "fr": "Le skill \"{name}\" n’a pas encore de version de contenu : la prochaine écriture via skill_manage en créera une.",
+      "de": "Der Skill \"{name}\" hat noch keine Inhaltsversion: Die nächste Schreibvorgang über skill_manage erzeugt eine.",
+      "ru": "У навыка \"{name}\" ещё нет версии содержимого: следующая запись через skill_manage её создаст.",
+      "pt": "A skill \"{name}\" ainda não tem versão de conteúdo: a próxima escrita via skill_manage criará uma."
+    },
+    "command.skillHistoryHeader": {
+      "zh": "技能 \"{name}\" 的内容版本（由旧到新，{count} 条，最多保留这么多）：",
+      "en": "Content versions of skill \"{name}\" (oldest first, {count} rows, this is the maximum kept):",
+      "ja": "スキル \"{name}\" の内容バージョン（古い順、{count} 件、これが保持上限）：",
+      "es": "Versiones de contenido de la skill \"{name}\" (de más antigua a más reciente, {count} filas, este es el máximo conservado):",
+      "fr": "Versions de contenu du skill \"{name}\" (de la plus ancienne à la plus récente, {count} lignes, c’est le maximum conservé) :",
+      "de": "Inhaltsversionen des Skills \"{name}\" (älteste zuerst, {count} Zeilen, mehr wird nicht aufbewahrt):",
+      "ru": "Версии содержимого навыка \"{name}\" (от старой к новой, {count} строк — это максимум сохраняемого):",
+      "pt": "Versões de conteúdo da skill \"{name}\" (da mais antiga para a mais recente, {count} linhas, este é o máximo mantido):"
+    },
+    "command.skillHistorySupportHeader": {
+      "zh": "支撑文件版本（仅在历史里 —— 撤销恢复的是 SKILL.md，不是这些字节）：",
+      "en": "Support-file versions (history only — undo restores SKILL.md, not these bytes):",
+      "ja": "サポートファイルのバージョン（履歴のみ — 取り消しで戻るのは SKILL.md であり、これらのバイトではありません）：",
+      "es": "Versiones de archivos de soporte (solo en el historial — la reversión restaura SKILL.md, no estos bytes):",
+      "fr": "Versions des fichiers de support (historique uniquement — l’annulation restaure SKILL.md, pas ces octets) :",
+      "de": "Versionen der Support-Dateien (nur in der Historie — die Rücknahme stellt SKILL.md wieder her, nicht diese Bytes):",
+      "ru": "Версии вспомогательных файлов (только в истории — откат восстанавливает SKILL.md, а не эти байты):",
+      "pt": "Versões de arquivos de suporte (apenas no histórico — a reversão restaura o SKILL.md, não esses bytes):"
+    },
+    "command.skillUndoUsage": {
+      "zh": "用法：/evolution skill undo <name> [--to v<N> | --unit <id>]",
+      "en": "Usage: /evolution skill undo <name> [--to v<N> | --unit <id>]",
+      "ja": "使い方：/evolution skill undo <name> [--to v<N> | --unit <id>]",
+      "es": "Uso: /evolution skill undo <name> [--to v<N> | --unit <id>]",
+      "fr": "Utilisation : /evolution skill undo <name> [--to v<N> | --unit <id>]",
+      "de": "Verwendung: /evolution skill undo <name> [--to v<N> | --unit <id>]",
+      "ru": "Использование: /evolution skill undo <name> [--to v<N> | --unit <id>]",
+      "pt": "Uso: /evolution skill undo <name> [--to v<N> | --unit <id>]"
+    },
+    "command.skillUndoConflict": {
+      "zh": "--to 与 --unit 不能同时使用",
+      "en": "--to and --unit cannot be used together",
+      "ja": "--to と --unit は同時に使えません",
+      "es": "--to y --unit no se pueden usar juntos",
+      "fr": "--to et --unit ne peuvent pas être utilisés ensemble",
+      "de": "--to und --unit können nicht zusammen verwendet werden",
+      "ru": "--to и --unit нельзя использовать одновременно",
+      "pt": "--to e --unit não podem ser usados juntos"
+    },
+    "doctor.merge.notMountedDetail": {
+      "zh": "evolutionMerge 服务未挂载：本安装形态没有合并行",
+      "en": "The evolutionMerge service is not mounted: this installation type has no merge row",
+      "ja": "evolutionMerge サービスが未マウントです。このインストール形態にはマージ行がありません",
+      "es": "El servicio evolutionMerge no está montado: este tipo de instalación no tiene fila de fusión",
+      "fr": "Le service evolutionMerge n’est pas monté : ce type d’installation n’a pas de ligne de fusion",
+      "de": "Der Dienst evolutionMerge ist nicht eingebunden: Dieser Installationstyp hat keine Merge-Zeile",
+      "ru": "Служба evolutionMerge не подключена: в этом типе установки нет строки объединения",
+      "pt": "O serviço evolutionMerge não está montado: este tipo de instalação não tem linha de merge"
+    },
+    "doctor.merge.notMountedRemedy": {
+      "zh": "安装含 evolution-merge 的 bundle 后重新运行 /evolution doctor",
+      "en": "Install a bundle that contains evolution-merge, then run /evolution doctor again",
+      "ja": "evolution-merge を含むバンドルをインストールしてから、/evolution doctor を再実行してください",
+      "es": "Instala un bundle que contenga evolution-merge y vuelve a ejecutar /evolution doctor",
+      "fr": "Installez un bundle contenant evolution-merge, puis relancez /evolution doctor",
+      "de": "Ein Bundle mit evolution-merge installieren und dann /evolution doctor erneut ausführen",
+      "ru": "Установите пакет, содержащий evolution-merge, и повторите /evolution doctor",
+      "pt": "Instale um bundle que contenha evolution-merge e execute /evolution doctor novamente"
+    },
+    "doctor.merge.probeFailedDetail": {
+      "zh": "合并状态探测失败：{message}",
+      "en": "The merge status probe failed: {message}",
+      "ja": "マージ状態の検査に失敗しました：{message}",
+      "es": "La comprobación del estado de fusión falló: {message}",
+      "fr": "La vérification de l’état de fusion a échoué : {message}",
+      "de": "Die Prüfung des Merge-Status ist fehlgeschlagen: {message}",
+      "ru": "Проверка состояния объединения не удалась: {message}",
+      "pt": "A verificação do estado de merge falhou: {message}"
+    },
+    "doctor.merge.probeFailedRemedy": {
+      "zh": "运行 /evolution merge doctor 查看详情",
+      "en": "Run /evolution merge doctor for details",
+      "ja": "/evolution merge doctor で詳細を確認してください",
+      "es": "Ejecuta /evolution merge doctor para ver los detalles",
+      "fr": "Lancez /evolution merge doctor pour les détails",
+      "de": "/evolution merge doctor zeigt die Details",
+      "ru": "Подробности покажет /evolution merge doctor",
+      "pt": "Execute /evolution merge doctor para ver os detalhes"
+    },
+    "doctor.merge.noDetail": {
+      "zh": "合并状态探测没有返回 detail",
+      "en": "The merge status probe returned no detail",
+      "ja": "マージ状態の検査が detail を返しませんでした",
+      "es": "La comprobación del estado de fusión no devolvió ningún detalle",
+      "fr": "La vérification de l’état de fusion n’a renvoyé aucun détail",
+      "de": "Die Prüfung des Merge-Status hat kein detail geliefert",
+      "ru": "Проверка состояния объединения не вернула detail",
+      "pt": "A verificação do estado de merge não retornou detalhe"
+    },
+    "doctor.merge.line": {
+      "zh": "merge: [{status}] {detail}{remedy}",
+      "en": "merge: [{status}] {detail}{remedy}",
+      "ja": "merge: [{status}] {detail}{remedy}",
+      "es": "merge: [{status}] {detail}{remedy}",
+      "fr": "merge: [{status}] {detail}{remedy}",
+      "de": "merge: [{status}] {detail}{remedy}",
+      "ru": "merge: [{status}] {detail}{remedy}",
+      "pt": "merge: [{status}] {detail}{remedy}"
+    },
+    "doctor.merge.action": {
+      "zh": "合并行：{remedy}",
+      "en": "merge row: {remedy}",
+      "ja": "マージ行：{remedy}",
+      "es": "fila de fusión: {remedy}",
+      "fr": "ligne de fusion : {remedy}",
+      "de": "Merge-Zeile: {remedy}",
+      "ru": "строка объединения: {remedy}",
+      "pt": "linha de merge: {remedy}"
+    },
+    "doctor.probeTimeout": {
+      "zh": "{label} 在 {ms}ms 内没有应答：语料被阻塞（并发写入方可能拖住观测），或服务卡死。请隔离最近写入的会话后重试。",
+      "en": "{label} did not answer within {ms}ms: the corpus is blocked (a concurrent writer may be holding up the observation) or the service is stuck. Isolate the most recently written session and retry.",
+      "ja": "{label} が {ms}ms 以内に応答しませんでした。コーパスがブロックされている（並行書き込みが観測を妨げている可能性）か、サービスが停止しています。直近に書き込んだセッションを切り離してから再試行してください。",
+      "es": "{label} no respondió en {ms}ms: el corpus está bloqueado (una escritura concurrente puede estar reteniendo la observación) o el servicio está colgado. Aísla la sesión escrita más recientemente y vuelve a intentarlo.",
+      "fr": "{label} n’a pas répondu en {ms}ms : le corpus est bloqué (une écriture concurrente peut retenir l’observation) ou le service est figé. Isolez la session écrite le plus récemment puis réessayez.",
+      "de": "{label} hat nicht innerhalb von {ms}ms geantwortet: Der Korpus ist blockiert (ein paralleler Schreiber hält die Beobachtung möglicherweise auf) oder der Dienst hängt. Die zuletzt beschriebene Sitzung isolieren und erneut versuchen.",
+      "ru": "{label} не ответил за {ms}ms: корпус заблокирован (параллельная запись может удерживать наблюдение) или служба зависла. Изолируйте недавно записанную сессию и повторите попытку.",
+      "pt": "{label} não respondeu em {ms}ms: o corpus está bloqueado (uma escrita concorrente pode estar retendo a observação) ou o serviço travou. Isole a sessão escrita mais recentemente e tente novamente."
+    },
+    "doctor.factLine": {
+      "zh": "  - {label}：{value}",
+      "en": "  - {label}: {value}",
+      "ja": "  - {label}：{value}",
+      "es": "  - {label}: {value}",
+      "fr": "  - {label} : {value}",
+      "de": "  - {label}: {value}",
+      "ru": "  - {label}: {value}",
+      "pt": "  - {label}: {value}"
+    },
+    "doctor.runtimeDetail": {
+      "zh": "：{detail}",
+      "en": ": {detail}",
+      "ja": "：{detail}",
+      "es": ": {detail}",
+      "fr": " : {detail}",
+      "de": ": {detail}",
+      "ru": ": {detail}",
+      "pt": ": {detail}"
+    },
+    "doctor.param.noConfiguration": {
+      "zh": "平台上没有挂载配置面（configEditor.configuration）：参数差异没有被检查",
+      "en": "The platform mounts no configuration surface (configEditor.configuration): parameter divergences were not checked",
+      "ja": "プラットフォームに設定面（configEditor.configuration）がマウントされていません。パラメータの差異は確認されていません",
+      "es": "La plataforma no monta ninguna superficie de configuración (configEditor.configuration): no se comprobaron las divergencias de parámetros",
+      "fr": "La plateforme ne monte aucune surface de configuration (configEditor.configuration) : les divergences de paramètres n’ont pas été vérifiées",
+      "de": "Die Plattform bindet keine Konfigurationsfläche ein (configEditor.configuration): Parameterabweichungen wurden nicht geprüft",
+      "ru": "Платформа не подключает поверхность конфигурации (configEditor.configuration): расхождения параметров не проверялись",
+      "pt": "A plataforma não monta nenhuma superfície de configuração (configEditor.configuration): as divergências de parâmetros não foram verificadas"
+    },
+    "doctor.param.noPluginRows": {
+      "zh": "平台上没有挂载插件行面（pluginManager.listPlugins）：已声明但不可达的参数没有被检查",
+      "en": "The platform mounts no plugin-row surface (pluginManager.listPlugins): declared-but-unreachable parameters were not checked",
+      "ja": "プラットフォームにプラグイン行の面（pluginManager.listPlugins）がマウントされていません。宣言済みでも到達できないパラメータは確認されていません",
+      "es": "La plataforma no monta ninguna superficie de filas de plugins (pluginManager.listPlugins): no se comprobaron los parámetros declarados pero inalcanzables",
+      "fr": "La plateforme ne monte aucune surface de lignes de plugins (pluginManager.listPlugins) : les paramètres déclarés mais inaccessibles n’ont pas été vérifiés",
+      "de": "Die Plattform bindet keine Plugin-Zeilenfläche ein (pluginManager.listPlugins): deklarierte, aber unerreichbare Parameter wurden nicht geprüft",
+      "ru": "Платформа не подключает поверхность строк плагинов (pluginManager.listPlugins): объявленные, но недоступные параметры не проверялись",
+      "pt": "A plataforma não monta nenhuma superfície de linhas de plugins (pluginManager.listPlugins): os parâmetros declarados mas inacessíveis não foram verificados"
+    },
+    "doctor.conflict.profilesDirDegraded": {
+      "zh": "本 home 的 profiles 目录无法枚举（{detail}）：基于 bundle 的安装形态与冲突检查已降级（DEGRADED），可能漏掉已安装的 bundle",
+      "en": "The profiles directory of this home cannot be enumerated ({detail}): bundle-based installation-type and conflict checks are DEGRADED and may miss installed bundles",
+      "ja": "この home の profiles ディレクトリを列挙できません（{detail}）。バンドルに基づくインストール形態と競合の検査は低下（DEGRADED）しており、インストール済みバンドルを見落とす可能性があります",
+      "es": "No se puede enumerar el directorio profiles de este home ({detail}): las comprobaciones de tipo de instalación y conflictos basadas en bundles están DEGRADED y pueden omitir bundles instalados",
+      "fr": "Le répertoire profiles de ce home ne peut pas être énuméré ({detail}) : les contrôles de type d’installation et de conflits basés sur les bundles sont DEGRADED et peuvent manquer des bundles installés",
+      "de": "Das profiles-Verzeichnis dieses Homes lässt sich nicht auflisten ({detail}): Bundle-basierte Installationstyp- und Konfliktprüfungen sind DEGRADED und können installierte Bundles übersehen",
+      "ru": "Каталог profiles этого home не удаётся перечислить ({detail}): проверки типа установки и конфликтов на основе пакетов в состоянии DEGRADED и могут пропустить установленные пакеты",
+      "pt": "Não é possível enumerar o diretório profiles deste home ({detail}): as verificações de tipo de instalação e conflitos baseadas em bundles estão DEGRADED e podem não ver bundles instalados"
+    },
+    "doctor.conflict.profileManifestDegraded": {
+      "zh": "本 profile 清单读不出来或无法解析（{detail}）：本 profile 的 bundle 行为未知，因此安装形态与冲突检查已降级（DEGRADED），可能漏掉已安装的 bundle",
+      "en": "This profile's manifest cannot be read or parsed ({detail}): the bundle behavior of this profile is unknown, so installation-type and conflict checks are DEGRADED and may miss installed bundles",
+      "ja": "この profile のマニフェストを読み取れないか解析できません（{detail}）。この profile のバンドル動作は不明のため、インストール形態と競合の検査は低下（DEGRADED）しており、インストール済みバンドルを見落とす可能性があります",
+      "es": "El manifiesto de este profile no se puede leer ni analizar ({detail}): se desconoce el comportamiento de los bundles de este profile, así que las comprobaciones de tipo de instalación y conflictos están DEGRADED y pueden omitir bundles instalados",
+      "fr": "Le manifeste de ce profile ne peut pas être lu ni analysé ({detail}) : le comportement des bundles de ce profile est inconnu, les contrôles de type d’installation et de conflits sont donc DEGRADED et peuvent manquer des bundles installés",
+      "de": "Das Manifest dieses profiles ist nicht lesbar oder nicht parsebar ({detail}): Das Bundle-Verhalten dieses profiles ist unbekannt, daher sind Installationstyp- und Konfliktprüfungen DEGRADED und können installierte Bundles übersehen",
+      "ru": "Манифест этого profile не читается или не разбирается ({detail}): поведение пакетов этого profile неизвестно, поэтому проверки типа установки и конфликтов в состоянии DEGRADED и могут пропустить установленные пакеты",
+      "pt": "O manifesto deste profile não pode ser lido ou analisado ({detail}): o comportamento dos bundles deste profile é desconhecido, então as verificações de tipo de instalação e conflitos estão DEGRADED e podem não ver bundles instalados"
+    },
+    "param.header.id": {
+      "zh": "参数",
+      "en": "Parameter",
+      "ja": "パラメータ",
+      "es": "Parámetro",
+      "fr": "Paramètre",
+      "de": "Parameter",
+      "ru": "Параметр",
+      "pt": "Parâmetro"
+    },
+    "param.header.group": {
+      "zh": "分组",
+      "en": "Group",
+      "ja": "グループ",
+      "es": "Grupo",
+      "fr": "Groupe",
+      "de": "Gruppe",
+      "ru": "Группа",
+      "pt": "Grupo"
+    },
+    "param.header.tier": {
+      "zh": "档位",
+      "en": "Tier",
+      "ja": "ティア",
+      "es": "Nivel",
+      "fr": "Palier",
+      "de": "Stufe",
+      "ru": "Уровень",
+      "pt": "Nível"
+    },
+    "param.header.applies": {
+      "zh": "生效",
+      "en": "Applies",
+      "ja": "反映",
+      "es": "Aplica",
+      "fr": "Application",
+      "de": "Wirkt",
+      "ru": "Вступает",
+      "pt": "Aplica"
+    },
+    "param.header.source": {
+      "zh": "来源",
+      "en": "Source",
+      "ja": "取得元",
+      "es": "Origen",
+      "fr": "Source",
+      "de": "Quelle",
+      "ru": "Источник",
+      "pt": "Origem"
+    },
+    "param.header.value": {
+      "zh": "当前值",
+      "en": "Current value",
+      "ja": "現在値",
+      "es": "Valor actual",
+      "fr": "Valeur actuelle",
+      "de": "Aktueller Wert",
+      "ru": "Текущее значение",
+      "pt": "Valor atual"
+    },
+    "param.applies.live": {
+      "zh": "立即",
+      "en": "live",
+      "ja": "即時",
+      "es": "inmediato",
+      "fr": "immédiat",
+      "de": "sofort",
+      "ru": "сразу",
+      "pt": "imediato"
+    },
+    "param.applies.restart": {
+      "zh": "重启后",
+      "en": "after restart",
+      "ja": "再起動後",
+      "es": "tras reiniciar",
+      "fr": "après redémarrage",
+      "de": "nach Neustart",
+      "ru": "после перезапуска",
+      "pt": "após reiniciar"
+    },
+    "param.applies.none": {
+      "zh": "不生效",
+      "en": "not applied",
+      "ja": "反映なし",
+      "es": "no aplica",
+      "fr": "sans effet",
+      "de": "wirkt nicht",
+      "ru": "не применяется",
+      "pt": "não aplica"
+    },
+    "param.source.user": {
+      "zh": "我改过",
+      "en": "overridden",
+      "ja": "変更済み",
+      "es": "modificado",
+      "fr": "modifié",
+      "de": "geändert",
+      "ru": "изменено",
+      "pt": "alterado"
+    },
+    "param.source.deployment": {
+      "zh": "默认",
+      "en": "default",
+      "ja": "デフォルト",
+      "es": "predeterminado",
+      "fr": "par défaut",
+      "de": "Standard",
+      "ru": "по умолчанию",
+      "pt": "padrão"
+    },
+    "param.source.unregistered": {
+      "zh": "不可改",
+      "en": "not writable",
+      "ja": "変更不可",
+      "es": "no modificable",
+      "fr": "non modifiable",
+      "de": "nicht änderbar",
+      "ru": "не изменяется",
+      "pt": "não alterável"
+    },
+    "param.source.unknown": {
+      "zh": "未知",
+      "en": "unknown",
+      "ja": "不明",
+      "es": "desconocido",
+      "fr": "inconnu",
+      "de": "unbekannt",
+      "ru": "неизвестно",
+      "pt": "desconhecido"
+    },
+    "param.legend.tiers": {
+      "zh": "档位：E0 固定／E1 只读／E2 安装时定／E3 你可改／E4 装完固化。",
+      "en": "Tiers: E0 fixed / E1 read-only / E2 set at install / E3 you can change / E4 frozen after install.",
+      "ja": "ティア：E0 固定／E1 読み取り専用／E2 インストール時に決定／E3 変更可／E4 インストール後は固定。",
+      "es": "Niveles: E0 fijo / E1 solo lectura / E2 fijado al instalar / E3 lo puedes cambiar / E4 congelado tras instalar.",
+      "fr": "Paliers : E0 fixe / E1 lecture seule / E2 fixé à l’installation / E3 modifiable par vous / E4 figé après installation.",
+      "de": "Stufen: E0 fest / E1 schreibgeschützt / E2 bei Installation festgelegt / E3 von dir änderbar / E4 nach Installation fixiert.",
+      "ru": "Уровни: E0 фиксировано / E1 только чтение / E2 задаётся при установке / E3 можно изменить / E4 фиксируется после установки.",
+      "pt": "Níveis: E0 fixo / E1 somente leitura / E2 definido na instalação / E3 você pode alterar / E4 congelado após instalar."
+    },
+    "param.counts.known": {
+      "zh": "共 {count} 个参数：{tiers}；你改过的：{userRows} 项。",
+      "en": "{count} parameters: {tiers}; overridden by you: {userRows}.",
+      "ja": "パラメータは全 {count} 件：{tiers}。あなたが変更したもの：{userRows} 件。",
+      "es": "{count} parámetros: {tiers}; modificados por ti: {userRows}.",
+      "fr": "{count} paramètres : {tiers} ; modifiés par vous : {userRows}.",
+      "de": "{count} Parameter: {tiers}; von dir geändert: {userRows}.",
+      "ru": "Всего параметров: {count}: {tiers}; изменено вами: {userRows}.",
+      "pt": "{count} parâmetros: {tiers}; alterados por você: {userRows}."
+    },
+    "param.counts.unknown": {
+      "zh": "共 {count} 个参数：{tiers}；是否改过：未知（没有设置服务）。",
+      "en": "{count} parameters: {tiers}; whether any were overridden: unknown (no settings service).",
+      "ja": "パラメータは全 {count} 件：{tiers}。変更の有無：不明（設定サービスがありません）。",
+      "es": "{count} parámetros: {tiers}; si alguno fue modificado: desconocido (no hay servicio de ajustes).",
+      "fr": "{count} paramètres : {tiers} ; modification éventuelle : inconnue (pas de service de paramètres).",
+      "de": "{count} Parameter: {tiers}; ob etwas geändert wurde: unbekannt (kein Einstellungsdienst).",
+      "ru": "Всего параметров: {count}: {tiers}; изменялись ли они: неизвестно (службы настроек нет).",
+      "pt": "{count} parâmetros: {tiers}; se algum foi alterado: desconhecido (sem serviço de configurações)."
+    },
+    "param.note.known": {
+      "zh": "来源：我改过＝你在设置里改的；默认＝安装时的配置；不可改＝该功能不提供用户可改项。",
+      "en": "Source: overridden = changed by you in settings; default = the installation's configuration; not writable = the feature offers no user-changeable item.",
+      "ja": "取得元：変更済み＝設定であなたが変えた値、デフォルト＝インストール時の設定、変更不可＝その機能にユーザー変更可能な項目がない。",
+      "es": "Origen: modificado = lo cambiaste en los ajustes; predeterminado = la configuración de la instalación; no modificable = la función no ofrece ningún elemento modificable por el usuario.",
+      "fr": "Source : modifié = changé par vous dans les paramètres ; par défaut = la configuration de l’installation ; non modifiable = la fonction n’offre aucun élément modifiable par l’utilisateur.",
+      "de": "Quelle: geändert = von dir in den Einstellungen geändert; Standard = die Konfiguration der Installation; nicht änderbar = die Funktion bietet keinen nutzeränderbaren Eintrag.",
+      "ru": "Источник: изменено = изменено вами в настройках; по умолчанию = конфигурация установки; не изменяется = функция не предоставляет настраиваемых пользователем параметров.",
+      "pt": "Origem: alterado = mudado por você nas configurações; padrão = a configuração da instalação; não alterável = o recurso não oferece item alterável pelo usuário."
+    },
+    "param.note.unmounted": {
+      "zh": "设置服务未挂载——读不到你改过的值，所以每行显示的都是安装时的配置（这不等于「你没改过」）。",
+      "en": "The settings service is not mounted — your overrides cannot be read, so every row shows the installation's configuration (this does not mean \"you changed nothing\").",
+      "ja": "設定サービスが未マウントです — あなたが変更した値を読み取れないため、各行はインストール時の設定を表示しています（これは「何も変更していない」という意味ではありません）。",
+      "es": "El servicio de ajustes no está montado: no se pueden leer tus modificaciones, así que cada fila muestra la configuración de la instalación (esto no significa «no cambiaste nada»).",
+      "fr": "Le service de paramètres n’est pas monté — vos modifications ne peuvent pas être lues, chaque ligne affiche donc la configuration de l’installation (cela ne signifie pas « vous n’avez rien changé »).",
+      "de": "Der Einstellungsdienst ist nicht eingebunden — deine Änderungen sind nicht lesbar, daher zeigt jede Zeile die Konfiguration der Installation (das heißt nicht „du hast nichts geändert“).",
+      "ru": "Служба настроек не подключена — ваши изменения прочитать нельзя, поэтому каждая строка показывает конфигурацию установки (это не значит «вы ничего не меняли»).",
+      "pt": "O serviço de configurações não está montado — suas alterações não podem ser lidas, então cada linha mostra a configuração da instalação (isto não significa “você não mudou nada”)."
+    },
+    "param.group.library": {
+      "zh": "技能库",
+      "en": "Skill library",
+      "ja": "スキルライブラリ",
+      "es": "Biblioteca de skills",
+      "fr": "Bibliothèque de skills",
+      "de": "Skill-Bibliothek",
+      "ru": "Библиотека навыков",
+      "pt": "Biblioteca de skills"
+    },
+    "param.group.write-caps": {
+      "zh": "写入上限",
+      "en": "Write limits",
+      "ja": "書き込み上限",
+      "es": "Límites de escritura",
+      "fr": "Limites d’écriture",
+      "de": "Schreiblimits",
+      "ru": "Лимиты записи",
+      "pt": "Limites de gravação"
+    },
+    "param.group.review": {
+      "zh": "会话回顾",
+      "en": "Session review",
+      "ja": "セッションのレビュー",
+      "es": "Revisión de sesiones",
+      "fr": "Revue de session",
+      "de": "Sitzungs-Review",
+      "ru": "Обзор сессий",
+      "pt": "Revisão de sessões"
+    },
+    "param.group.memory": {
+      "zh": "记忆",
+      "en": "Memory",
+      "ja": "メモリ",
+      "es": "Memoria",
+      "fr": "Mémoire",
+      "de": "Gedächtnis",
+      "ru": "Память",
+      "pt": "Memória"
+    },
+    "param.group.curator": {
+      "zh": "技能整理",
+      "en": "Skill curation",
+      "ja": "スキル整理",
+      "es": "Organización de skills",
+      "fr": "Rangement des skills",
+      "de": "Skill-Pflege",
+      "ru": "Упорядочивание навыков",
+      "pt": "Curadoria de skills"
+    },
+    "param.group.deployment": {
+      "zh": "安装配置",
+      "en": "Deployment config",
+      "ja": "インストール設定",
+      "es": "Configuración de instalación",
+      "fr": "Configuration de déploiement",
+      "de": "Bereitstellungskonfiguration",
+      "ru": "Конфигурация установки",
+      "pt": "Configuração de instalação"
+    },
+    "param.group.merge": {
+      "zh": "技能合并",
+      "en": "Skill merge",
+      "ja": "スキルのマージ",
+      "es": "Fusión de skills",
+      "fr": "Fusion des skills",
+      "de": "Skill-Zusammenführung",
+      "ru": "Объединение навыков",
+      "pt": "Merge de skills"
+    },
+    "param.group.internal": {
+      "zh": "内部",
+      "en": "Internal",
+      "ja": "内部",
+      "es": "Interno",
+      "fr": "Interne",
+      "de": "Intern",
+      "ru": "Внутреннее",
+      "pt": "Interno"
     }
   }
 }

@@ -137,9 +137,9 @@ function presetIssues(presets: readonly PlatformPreset[] | undefined): string[] 
  * @param platform - the platform view.
  * @returns one readable line per divergence, empty when there is nothing to compare.
  */
-function paramDivergences(platform: PlatformView): string[] {
+function paramDivergences(platform: PlatformView, locale: HostLocale): string[] {
   if (platform.configuration === undefined) {
-    return ['平台上没有挂载配置面（configEditor.configuration）：参数差异没有被检查']
+    return [hostCommandText(locale, 'doctor.param.noConfiguration')]
   }
   const issues: string[] = []
   for (const row of platform.configuration) {
@@ -160,7 +160,7 @@ function paramDivergences(platform: PlatformView): string[] {
   // The reachability half needs the platform's live rows: a declared E3 parameter whose owning
   // row this runtime does not carry is a promise the deployment never mounts.
   if (platform.plugins === undefined) {
-    issues.push('平台上没有挂载插件行面（pluginManager.listPlugins）：已声明但不可达的参数没有被检查')
+    issues.push(hostCommandText(locale, 'doctor.param.noPluginRows'))
     return issues
   }
   // TWO different causes, two sentences (0.21.0 / G1.3). `paramSettingsId` answers undefined for
@@ -621,8 +621,9 @@ async function legacyMigrationRow(ctx: { get(name: string): unknown }, home: str
 
 export async function diagnose(
   ctx: { get(name: string): unknown },
-  options: { home?: string; mounted?: MountedProfile; runs?: { readonly running: number; readonly orphaned: number } } = {},
+  options: { home?: string; mounted?: MountedProfile; runs?: { readonly running: number; readonly orphaned: number }; locale?: HostLocale } = {},
 ): Promise<DoctorReport> {
+  const locale = options.locale ?? 'zh'
   const home = options.home ?? evolutionRoot()
   const mounted = options.mounted
   const conflicts: string[] = []
@@ -635,8 +636,8 @@ export async function diagnose(
     // bundles", the identical fail-open direction.
     const detail = error instanceof Error ? error.message : String(error)
     conflicts.push(scope === 'profiles-dir'
-      ? `本 home 的 profiles 目录无法枚举（${detail}）：基于 bundle 的安装形态与冲突检查已降级（DEGRADED），可能漏掉已安装的 bundle`
-      : `本 profile 清单读不出来或无法解析（${detail}）：本 profile 的 bundle 行为未知，因此安装形态与冲突检查已降级（DEGRADED），可能漏掉已安装的 bundle`)
+      ? hostCommandText(locale, 'doctor.conflict.profilesDirDegraded', { detail })
+      : hostCommandText(locale, 'doctor.conflict.profileManifestDegraded', { detail }))
   })
   const has = (name: string) => ctx.get(name) !== undefined
   // O-2 (S3.4/A99): capability absence — the HOST-side platform probes this runtime does not
@@ -742,14 +743,14 @@ export async function diagnose(
     try {
       // R-1: a wedged approval service must render as "unknown", not hang the
       // command.
-      const pendingProbe = await probeBounded(() => approvalList('pending'), 'approval pending listing')
+      const pendingProbe = await probeBounded(() => approvalList('pending'), 'approval pending listing', locale)
       const rows = pendingProbe.ok ? pendingProbe.value : undefined
       pendingCount = Array.isArray(rows) ? rows.length : null
       // v23 (AP-2): 'executing' is the one state that can NOT resolve itself —
       // a claimed-but-crashed approve is only ever cleared by an operator
       // reject. Hiding it made doctor report "pending: 0" while a stuck
       // record sat in the queue (visible only via /evolution pending).
-      const executingProbe = await probeBounded(() => approvalList('executing'), 'approval executing listing')
+      const executingProbe = await probeBounded(() => approvalList('executing'), 'approval executing listing', locale)
       const executing = executingProbe.ok ? executingProbe.value : undefined
       executingCount = Array.isArray(executing) ? executing.length : null
     } catch {
@@ -819,7 +820,7 @@ export async function diagnose(
     actions.push(`The legacy settings document still holds ${legacy.pending.length} family value(s) — the boot migration moves them onto their rows when the settings service is available (the document itself is left alone, so nothing is lost)`)
   }
   const budgetIssues = memoryBudgetIssues(ctx)
-  const paramIssues = paramDivergences(platform)
+  const paramIssues = paramDivergences(platform, locale)
   if (paramIssues.length > 0) actions.push('Review the parameter divergences above: /evolution params shows every row with its source, /evolution policy set writes a user value, and a declared-but-unreachable row needs its owning plugin row mounted in this profile.')
   if (budgetIssues.length > 0) actions.push('Align the memory budget: leave memory-files memoryChars/userChars UNSET so the store follows evolution-policy, or set both surfaces to the same value (the review plans against the policy value while the store enforces its own)')
   // S0-4 (v43 G-1 / J-1): the one state a user cannot see for themselves. The gate
@@ -854,11 +855,11 @@ export async function diagnose(
       : ['platform pluginManager enabled rows'],
     confidence: (runtimeFlags === undefined ? 'inferred' : 'declared') as 'declared' | 'inferred',
   }
-  const view = buildDoctorView(await assembleDoctorInputs(ctx as unknown as Parameters<typeof assembleDoctorInputs>[0], options.runs === undefined ? { form } : { runs: options.runs, form }))
+  const view = buildDoctorView({ ...await assembleDoctorInputs(ctx as unknown as Parameters<typeof assembleDoctorInputs>[0], options.runs === undefined ? { form } : { runs: options.runs, form }), locale })
   // Plan §2.3: evolution-commands owns the global doctor; the merge plugin contributes one line
   // built from ITS DoctorView envelope. A missing merge row is an honest unknown, not silence.
-  const merge = await mergeDoctorLine(ctx)
-  if (merge.status !== 'ok' && merge.remedy !== undefined) actions.push('合并行：' + merge.remedy)
+  const merge = await mergeDoctorLine(ctx, locale)
+  if (merge.status !== 'ok' && merge.remedy !== undefined) actions.push(hostCommandText(locale, 'doctor.merge.action', { remedy: merge.remedy }))
   const foreignProfiles = homeProfiles(home)
     .filter(({ profile, dir }) => mounted === undefined || (profile !== mounted.profile && dir !== mounted.dir))
     .map(({ profile }) => profile)
@@ -884,16 +885,16 @@ export async function diagnose(
  * @param ctx - the host service view.
  * @returns the one-line merge fact; unknown on absence or failure (doctor must answer).
  */
-async function mergeDoctorLine(ctx: { get(name: string): unknown }): Promise<MergeDoctorLine> {
+async function mergeDoctorLine(ctx: { get(name: string): unknown }, locale: HostLocale): Promise<MergeDoctorLine> {
   const service = ctx.get('evolutionMerge') as { doctorFact?: () => Promise<unknown> } | undefined
   if (service?.doctorFact === undefined) {
-    return { status: 'unknown', detail: 'evolutionMerge 服务未挂载：本安装形态没有合并行', remedy: '安装含 evolution-merge 的 bundle 后重新运行 /evolution doctor' }
+    return { status: 'unknown', detail: hostCommandText(locale, 'doctor.merge.notMountedDetail'), remedy: hostCommandText(locale, 'doctor.merge.notMountedRemedy') }
   }
-  const probed = await probeBounded(() => service.doctorFact!(), 'merge doctor')
-  if (!probed.ok) return { status: 'unknown', detail: '合并状态探测失败：' + probed.message, remedy: '运行 /evolution merge doctor 查看详情' }
+  const probed = await probeBounded(() => service.doctorFact!(), 'merge doctor', locale)
+  if (!probed.ok) return { status: 'unknown', detail: hostCommandText(locale, 'doctor.merge.probeFailedDetail', { message: probed.message }), remedy: hostCommandText(locale, 'doctor.merge.probeFailedRemedy') }
   const value = probed.value as { status?: unknown; detail?: unknown; remedy?: unknown }
   const status = value.status === 'ok' || value.status === 'warn' || value.status === 'fail' || value.status === 'unknown' ? value.status : 'unknown'
-  const detail = typeof value.detail === 'string' && value.detail !== '' ? value.detail : '合并状态探测没有返回 detail'
+  const detail = typeof value.detail === 'string' && value.detail !== '' ? value.detail : hostCommandText(locale, 'doctor.merge.noDetail')
   return { status, detail, ...(typeof value.remedy === 'string' && value.remedy !== '' ? { remedy: value.remedy } : {}) }
 }
 
@@ -925,9 +926,10 @@ const PROBE_TIMEOUT_MS = 5_000
  *
  * @param work - the probe's work, invoked inside the guard.
  * @param label - the surface being probed (named in the finding).
+ * @param locale - the host human-output locale for the timeout finding.
  * @returns the value, or a message describing the failure/timeout.
  */
-async function probeBounded<T>(work: () => Promise<T>, label: string): Promise<{ ok: true; value: T } | { ok: false; message: string }> {
+async function probeBounded<T>(work: () => Promise<T>, label: string, locale: HostLocale): Promise<{ ok: true; value: T } | { ok: false; message: string }> {
   let started: Promise<T>
   try {
     started = work()
@@ -937,7 +939,7 @@ async function probeBounded<T>(work: () => Promise<T>, label: string): Promise<{
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<{ ok: false; message: string }>((resolve) => {
     timer = setTimeout(() => {
-      resolve({ ok: false, message: `${label} 在 ${PROBE_TIMEOUT_MS}ms 内没有应答：语料被阻塞（并发写入方可能拖住观测），或服务卡死。请隔离最近写入的会话后重试。` })
+      resolve({ ok: false, message: hostCommandText(locale, 'doctor.probeTimeout', { label, ms: PROBE_TIMEOUT_MS }) })
     }, PROBE_TIMEOUT_MS)
   })
   const settled = started.then(
@@ -1047,7 +1049,11 @@ export function renderDoctorText(report: DoctorReport, locale: HostLocale = 'zh'
   // family-specific inference, so the line stays here.
   extras.push(`services: review=${report.services.review} (${report.serviceSource === 'platform' ? 'the live row, this runtime' : 'inferred from bundles, all profiles'}) curator=${report.services.curator} approval=${report.services.approval} skillUsage=${report.services.skillUsage} io=${report.services.io}`)
   const mergeStatus = hostCommandText(locale, ('doctor.status.' + report.merge.status) as 'doctor.status.ok')
-  extras.push('merge: [' + mergeStatus + '] ' + report.merge.detail + (report.merge.remedy === undefined ? '' : hostCommandText(locale, 'doctor.nextStep') + report.merge.remedy))
+  extras.push(hostCommandText(locale, 'doctor.merge.line', {
+    status: mergeStatus,
+    detail: report.merge.detail,
+    remedy: report.merge.remedy === undefined ? '' : hostCommandText(locale, 'doctor.nextStep') + report.merge.remedy,
+  }))
   if (report.merge.status !== 'ok' && report.merge.remedy !== undefined) extras.push('  → ' + report.merge.remedy)
   // O-2 (S3.4/A99): one line, only when a capability the family uses is missing. Each entry names
   // the feature that goes quiet, because "service X is absent" alone does not tell a reader what
@@ -1090,11 +1096,11 @@ export function renderDiagnosticsText(view: DiagnosticsView, locale: HostLocale 
   const lines: string[] = []
   lines.push(hostCommandText(locale, 'doctor.diagnosticsHeader', { version: view.schemaVersion, at: view.generatedAt }))
   lines.push(hostCommandText(locale, 'doctor.facts'))
-  for (const fact of view.facts) lines.push('  - ' + fact.label + '：' + fact.value + hostCommandText(locale, 'doctor.source', { home: fact.home }))
+  for (const fact of view.facts) lines.push(hostCommandText(locale, 'doctor.factLine', { label: fact.label, value: fact.value }) + hostCommandText(locale, 'doctor.source', { home: fact.home }))
   lines.push(hostCommandText(locale, 'doctor.runtime'))
   for (const row of view.runtime) {
     const status = hostCommandText(locale, ('doctor.status.' + row.status) as 'doctor.status.ok')
-    const detail = row.detail === undefined ? '' : '：' + row.detail
+    const detail = row.detail === undefined ? '' : hostCommandText(locale, 'doctor.runtimeDetail', { detail: row.detail })
     const remedy = row.remedy === undefined ? '' : hostCommandText(locale, 'doctor.nextStep') + row.remedy
     lines.push('  - [' + status + '] ' + row.label + detail + remedy)
   }

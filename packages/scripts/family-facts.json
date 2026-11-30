@@ -318,7 +318,7 @@
           "text": "| # | Command | Working tree |"
         },
         {
-          "text": "84 numbered steps + 8 CI-only manifest rows",
+          "text": "89 numbered steps + 8 CI-only manifest rows",
           "unique": true
         }
       ],
@@ -609,7 +609,7 @@
       "machine": {
         "kind": "checks",
         "file": "scripts/gate-manifest.json",
-        "sha256": "b8d8386e3af033c1440247e2974e5e13949adf81595b53083ad6dbc3461a8b95",
+        "sha256": "0c4a6526558dba70b7bd257dd5016ccac83527819950e924659e430fb3517f87",
         "tierSource": "testing-policy",
         "rule": {
           "tier": "the earliest lane the manifest requires the check at: local => fast, pre-tag => pre-tag, ci => ci-only",
@@ -632,12 +632,12 @@
             "criterion": "smoke-built-entries"
           },
           {
-            "id": "gate-86",
+            "id": "gate-81",
             "tier": "fast",
             "criterion": "verify-bundle-fresh"
           },
           {
-            "id": "gate-85",
+            "id": "gate-80",
             "tier": "fast",
             "criterion": "gen-retrieval-contract"
           },
@@ -774,170 +774,150 @@
           {
             "id": "gate-35",
             "tier": "fast",
-            "criterion": "verify-composer-single-source"
+            "criterion": "verify-single-source"
           },
           {
             "id": "gate-36",
             "tier": "fast",
-            "criterion": "verify-lock-usage"
+            "criterion": "verify-io-single-default"
           },
           {
             "id": "gate-37",
             "tier": "fast",
-            "criterion": "verify-source-text-single-source"
+            "criterion": "verify-readonly-single-criterion"
           },
           {
             "id": "gate-38",
             "tier": "fast",
-            "criterion": "verify-atomic-write-single-source"
+            "criterion": "verify-command-table"
           },
           {
             "id": "gate-39",
             "tier": "fast",
-            "criterion": "verify-predicate-single-source"
+            "criterion": "verify-bounds"
           },
           {
             "id": "gate-40",
             "tier": "fast",
-            "criterion": "verify-readonly-single-criterion"
+            "criterion": "verify-io-discipline"
           },
           {
             "id": "gate-41",
             "tier": "fast",
-            "criterion": "verify-command-table"
+            "criterion": "verify-declarations"
           },
           {
             "id": "gate-42",
             "tier": "fast",
-            "criterion": "verify-bounds"
+            "criterion": "verify-graph-edges"
           },
           {
             "id": "gate-43",
             "tier": "fast",
-            "criterion": "verify-io-discipline"
+            "criterion": "gen-check-taxonomy"
           },
           {
             "id": "gate-44",
             "tier": "fast",
-            "criterion": "verify-declarations"
-          },
-          {
-            "id": "gate-45",
-            "tier": "fast",
-            "criterion": "verify-graph-edges"
-          },
-          {
-            "id": "gate-46",
-            "tier": "fast",
-            "criterion": "gen-check-taxonomy"
+            "criterion": "verify-verdict-records"
           },
           {
             "id": "gate-47",
             "tier": "fast",
-            "criterion": "verify-verdict-records"
-          },
-          {
-            "id": "gate-50",
-            "tier": "fast",
             "criterion": "gen-health-baseline"
           },
           {
-            "id": "gate-51",
+            "id": "gate-48",
             "tier": "fast",
             "criterion": "gen-line-manifest"
           },
           {
-            "id": "gate-52",
-            "tier": "fast",
-            "criterion": "verify-subagent-single-source"
-          },
-          {
-            "id": "gate-53",
+            "id": "gate-49",
             "tier": "fast",
             "criterion": "verify-host-routes"
           },
           {
-            "id": "gate-54",
+            "id": "gate-50",
             "tier": "fast",
             "criterion": "gen-client-seam"
           },
           {
-            "id": "gate-55",
+            "id": "gate-51",
             "tier": "fast",
             "criterion": "verify-traceability"
           },
           {
-            "id": "gate-58",
+            "id": "gate-54",
             "tier": "fast",
             "criterion": "verify-upstream"
           },
           {
-            "id": "gate-60",
+            "id": "gate-56",
             "tier": "fast",
             "criterion": "gen-about"
           },
           {
-            "id": "gate-61",
+            "id": "gate-57",
             "tier": "fast",
             "criterion": "gen-bundle-patches"
           },
           {
-            "id": "gate-62",
+            "id": "gate-58",
             "tier": "fast",
             "criterion": "gen-client-guards"
           },
           {
-            "id": "gate-63",
+            "id": "gate-59",
             "tier": "fast",
             "criterion": "gen-client-tokens"
           },
           {
-            "id": "gate-64",
+            "id": "gate-60",
             "tier": "fast",
             "criterion": "gen-param-client-view"
           },
           {
-            "id": "gate-65",
+            "id": "gate-61",
             "tier": "fast",
             "criterion": "gen-param-docs"
           },
           {
-            "id": "gate-66",
+            "id": "gate-62",
             "tier": "fast",
             "criterion": "gen-requirements"
           },
           {
-            "id": "gate-72",
+            "id": "gate-68",
             "tier": "fast",
             "criterion": "requirements.selftest"
           },
           {
-            "id": "gate-76",
+            "id": "gate-72",
             "tier": "fast",
             "criterion": "verify-probes"
           },
           {
-            "id": "gate-77",
+            "id": "gate-73",
             "tier": "fast",
             "criterion": "verify-requirements"
           },
           {
-            "id": "gate-79",
+            "id": "gate-74",
             "tier": "fast",
             "criterion": "verify-line-identity"
           },
           {
-            "id": "gate-80",
+            "id": "gate-75",
             "tier": "fast",
             "criterion": "verify-graph-edges"
           },
           {
-            "id": "gate-81",
+            "id": "gate-76",
             "tier": "fast",
             "criterion": "verify-health-admission"
           },
           {
-            "id": "gate-82",
+            "id": "gate-77",
             "tier": "fast",
             "criterion": "verify-i18n"
           },
@@ -972,47 +952,42 @@
             "criterion": "verify-test-lines"
           },
           {
-            "id": "gate-87",
+            "id": "gate-82",
             "tier": "fast",
             "criterion": "verify-store-kernel"
           },
           {
-            "id": "gate-88",
+            "id": "gate-83",
             "tier": "fast",
             "criterion": "verify-cross-process-read"
           },
           {
-            "id": "gate-89",
+            "id": "gate-84",
             "tier": "fast",
             "criterion": "verify-store-surface"
           },
           {
-            "id": "gate-90",
-            "tier": "fast",
-            "criterion": "verify-store-single-source"
-          },
-          {
-            "id": "gate-91",
+            "id": "gate-85",
             "tier": "fast",
             "criterion": "verify-store-head"
           },
           {
-            "id": "gate-92",
+            "id": "gate-86",
             "tier": "fast",
             "criterion": "verify-store-read-lock"
           },
           {
-            "id": "gate-93",
+            "id": "gate-87",
             "tier": "fast",
             "criterion": "verify-store-lifecycle"
           },
           {
-            "id": "gate-94",
+            "id": "gate-88",
             "tier": "fast",
             "criterion": "verify-store-activation-oracle"
           },
           {
-            "id": "gate-95",
+            "id": "gate-89",
             "tier": "fast",
             "criterion": "verify-store-manifest"
           },
@@ -1032,19 +1007,76 @@
             "criterion": "verify-platform-ranges"
           },
           {
-            "id": "gate-48",
+            "id": "gate-45",
             "tier": "ci-only",
             "criterion": "verify-check-registry"
           },
           {
-            "id": "gate-49",
+            "id": "gate-46",
             "tier": "ci-only",
             "criterion": "verify-mutations"
           }
         ],
         "pendingAxes": [],
         "checkMutations": {
-          "gate-51": [
+          "gate-35": [
+            {
+              "mutate": {
+                "file": "packages/scripts/install-layered.mjs",
+                "find": "? new URL('../evolution-core/lib/composition/index.js', import.meta.url)",
+                "replace": "? new URL('./lib-preset-composition.mjs', import.meta.url)"
+              },
+              "expect": "red",
+              "note": "the installer regressed to the retired generated twin: gate-35 fails because the built-core import is gone",
+              "provenAt": "2026-11-30T08:49:14.088Z",
+              "provenSha": "6a9b980a21a699446499370d7476873d91ddede586b23f54449b31912b78ec0c"
+            },
+            {
+              "mutate": {
+                "file": "packages/scripts/gen-check-taxonomy.mjs",
+                "find": "#!/usr/bin/env node",
+                "replace": "#!/usr/bin/env node\nconst withoutComments = (text) => text"
+              },
+              "expect": "red",
+              "note": "a second comment stripper in the tooling: the guard bans any .mjs under scripts/ other than lib-source-text.mjs from defining one BY NAME (stripComments|withoutComments|stripBlockComments) or by the block-comment regex literal - my first attempt used a .ts file and an unlisted name, which is why it stayed green",
+              "provenAt": "2026-11-30T08:49:14.091Z",
+              "provenSha": "99da5da4ee548f64dfe1d986bf8fb466fb161f5b81a15709fa22cb34e259c057"
+            },
+            {
+              "mutate": {
+                "file": "packages/evolution-skill-discovery/src/catalog/index.ts",
+                "find": "import type {} from '@deepseek-ai/dsh-evolution-core'",
+                "replace": "import type {} from '@deepseek-ai/dsh-evolution-core'\nconst ATOMIC_PROBE = renameSync('.tmp/probe', 'probe')"
+              },
+              "expect": "red",
+              "note": "renameSync co-occurring with a .tmp staging name outside the one atomic-write implementation: that co-occurrence IS the rule",
+              "provenAt": "2026-11-30T08:49:14.092Z",
+              "provenSha": "443fa4266f63f902cfb6a9056133841fd1d24bf841aac9aaf3b5baf3f8830fbf"
+            },
+            {
+              "mutate": {
+                "file": "packages/evolution-skill-discovery/src/catalog/index.ts",
+                "find": "import type {} from '@deepseek-ai/dsh-evolution-core'",
+                "replace": "import type {} from '@deepseek-ai/dsh-evolution-core'\nconst PLAIN_PROBE = typeof v === 'object' && v !== null && !Array.isArray(v)"
+              },
+              "expect": "red",
+              "note": "the plain-object clause inlined into a plugin TypeScript source: rule A allows it only in the home or in a GENERATED file naming the home (the .mjs tooling files are a declared exception, so the probe goes into src)",
+              "provenAt": "2026-11-30T08:49:14.093Z",
+              "provenSha": "443fa4266f63f902cfb6a9056133841fd1d24bf841aac9aaf3b5baf3f8830fbf"
+            },
+            {
+              "mutate": {
+                "file": "packages/scripts/verify-single-source.mjs",
+                "find": "const SUBAGENT_OWNER = 'evolution-core/src/subagent/channel.ts'",
+                "replace": "const SUBAGENT_OWNER = 'evolution-core/src/subagent/channel-missing.ts'"
+              },
+              "expect": "red",
+              "note": "the single-caller guard requires the channel owner file to exist; pointing the merged scanner's owner constant at a missing file makes the real tree red",
+              "provenAt": "2026-11-30T08:49:14.094Z",
+              "provenSha": "6f5c0bf120f52261a4cf677ea278ea9677c43d23e1a76338731a5a566476d2e8"
+            }
+          ],
+          "gate-48": [
             {
               "mutate": {
                 "file": "packages/scripts/gen-line-manifest.mjs",
@@ -1109,7 +1141,7 @@
               "provenSha": "f26b9229888db43fdd346bfad1e2b29521286a4912a69a799453ec5164bee576"
             }
           ],
-          "gate-48": [
+          "gate-45": [
             {
               "mutate": {
                 "file": "packages/scripts/family-facts.json",
@@ -1148,7 +1180,7 @@
               "provenSha": "84a07c426afba8df3042bc7deaa61505bfb77ec98922192d4c226251d4b11b97"
             }
           ],
-          "gate-43": [
+          "gate-40": [
             {
               "mutate": {
                 "file": "packages/evolution-skill-discovery/src/catalog/index.ts",
@@ -1162,19 +1194,6 @@
             }
           ],
           "gate-38": [
-            {
-              "mutate": {
-                "file": "packages/evolution-skill-discovery/src/catalog/index.ts",
-                "find": "import type {} from '@deepseek-ai/dsh-evolution-core'",
-                "replace": "import type {} from '@deepseek-ai/dsh-evolution-core'\nconst ATOMIC_PROBE = renameSync('.tmp/probe', 'probe')"
-              },
-              "expect": "red",
-              "note": "renameSync co-occurring with a .tmp staging name outside the one atomic-write implementation: that co-occurrence IS the rule",
-              "provenAt": "2026-10-14T07:52:44.113Z",
-              "provenSha": "84a07c426afba8df3042bc7deaa61505bfb77ec98922192d4c226251d4b11b97"
-            }
-          ],
-          "gate-41": [
             {
               "mutate": {
                 "file": "packages/evolution-commands/src/registry.ts",
@@ -1216,32 +1235,6 @@
           "gate-37": [
             {
               "mutate": {
-                "file": "packages/scripts/gen-check-taxonomy.mjs",
-                "find": "#!/usr/bin/env node",
-                "replace": "#!/usr/bin/env node\nconst withoutComments = (text) => text"
-              },
-              "expect": "red",
-              "note": "a second comment stripper in the tooling: the guard bans any .mjs under scripts/ other than lib-source-text.mjs from defining one BY NAME (stripComments|withoutComments|stripBlockComments) or by the block-comment regex literal - my first attempt used a .ts file and an unlisted name, which is why it stayed green",
-              "provenAt": "2026-10-14T07:57:44.131Z",
-              "provenSha": "d18b358c9455589ab80a5dfccb288a063940fe43a5596b2cb0b8b71257da0cd2"
-            }
-          ],
-          "gate-39": [
-            {
-              "mutate": {
-                "file": "packages/evolution-skill-discovery/src/catalog/index.ts",
-                "find": "import type {} from '@deepseek-ai/dsh-evolution-core'",
-                "replace": "import type {} from '@deepseek-ai/dsh-evolution-core'\nconst PLAIN_PROBE = typeof v === 'object' && v !== null && !Array.isArray(v)"
-              },
-              "expect": "red",
-              "note": "the plain-object clause inlined into a plugin TypeScript source: rule A allows it only in the home or in a GENERATED file naming the home (the .mjs tooling files are a declared exception, so the probe goes into src)",
-              "provenAt": "2026-10-14T07:58:24.408Z",
-              "provenSha": "84a07c426afba8df3042bc7deaa61505bfb77ec98922192d4c226251d4b11b97"
-            }
-          ],
-          "gate-40": [
-            {
-              "mutate": {
                 "file": "packages/evolution-skill-discovery/src/catalog/index.ts",
                 "find": "import type {} from '@deepseek-ai/dsh-evolution-core'",
                 "replace": "import type {} from '@deepseek-ai/dsh-evolution-core'\nconst READONLY_PROBE = action !== 'list' && action !== 'unpin'"
@@ -1252,7 +1245,7 @@
               "provenSha": "84a07c426afba8df3042bc7deaa61505bfb77ec98922192d4c226251d4b11b97"
             }
           ],
-          "gate-42": [
+          "gate-39": [
             {
               "mutate": {
                 "file": "packages/evolution-skill-discovery/src/catalog/index.ts",
@@ -1265,7 +1258,7 @@
               "provenSha": "84a07c426afba8df3042bc7deaa61505bfb77ec98922192d4c226251d4b11b97"
             }
           ],
-          "gate-46": [
+          "gate-43": [
             {
               "mutate": {
                 "file": "packages/scripts/reports/check-taxonomy.json",
@@ -1278,7 +1271,7 @@
               "provenSha": "bbe321feb3ce7644bf9e1eef2d072713a787be00185736eef1d40506bb67c60d"
             }
           ],
-          "gate-44": [
+          "gate-41": [
             {
               "mutate": {
                 "file": "packages/evolution-ui/src/panels/settings/generated-params.ts",
@@ -1304,7 +1297,7 @@
               "provenSha": "1a40671d172440fa69ff7247942cd9f0e4de2a541ffdc5b26861b5a9ca6657cd"
             }
           ],
-          "gate-47": [
+          "gate-44": [
             {
               "mutate": {
                 "file": "packages/scripts/run-gates.mjs",
@@ -1380,19 +1373,6 @@
               "note": "a write site whose leading root symbol is not in the table own legend: step 1 of the inventory audit requires every leading <root> to be declared, so an unknown root is its subject",
               "provenAt": "2026-10-14T08:28:09.313Z",
               "provenSha": "3fdd8ef62d69ab22d0ef484b926197731786796cef96600d5f58687a609dd641"
-            }
-          ],
-          "gate-35": [
-            {
-              "mutate": {
-                "file": "packages/scripts/install-layered.mjs",
-                "find": "? new URL('../evolution-core/lib/composition/index.js', import.meta.url)",
-                "replace": "? new URL('./lib-preset-composition.mjs', import.meta.url)"
-              },
-              "expect": "red",
-              "note": "the installer regressed to the retired generated twin: gate-35 fails because the built-core import is gone",
-              "provenAt": "2026-11-14T06:13:14.652Z",
-              "provenSha": "72922e4ab89dd110e64b3faf7b39bf5952995eb2e31772483bb615b078c66c80"
             }
           ],
           "gate-30": [
@@ -1486,7 +1466,7 @@
               "provenSha": "e3de8de517159eb3500246cab38fa3b13d85b7c67491c8969695543fda04220f"
             }
           ],
-          "gate-60": [
+          "gate-56": [
             {
               "mutate": {
                 "file": "packages/scripts/gen-about.mjs",
@@ -1499,7 +1479,7 @@
               "provenSha": "41df9fc3477623bc05b26dcb53d62db4425e2dd668460cf0a2f3bdaebc82bff1"
             }
           ],
-          "gate-62": [
+          "gate-58": [
             {
               "mutate": {
                 "file": "packages/scripts/gen-client-guards.mjs",
@@ -1512,7 +1492,7 @@
               "provenSha": "dad3cfa10d4a059c8a287ea2d2f3fcb2e330f86211d802c24b0edde2e5944711"
             }
           ],
-          "gate-63": [
+          "gate-59": [
             {
               "mutate": {
                 "file": "packages/scripts/gen-client-tokens.mjs",
@@ -1525,7 +1505,7 @@
               "provenSha": "abcf151380eb95a3ecd24a6a89e2b3a6697614c36b2d65c311d53d7836f1605f"
             }
           ],
-          "gate-64": [
+          "gate-60": [
             {
               "mutate": {
                 "file": "packages/scripts/gen-param-client-view.mjs",
@@ -1538,7 +1518,7 @@
               "provenSha": "1cc5396a32bc2d1689415f49c8a751049cf26a781a8d3befbf95bd7aa54528b7"
             }
           ],
-          "gate-61": [
+          "gate-57": [
             {
               "mutate": {
                 "file": "packages/scripts/gen-bundle-patches.mjs",
@@ -1551,7 +1531,7 @@
               "provenSha": "792020ec03fde7a9930a6065e5de349e0be2d95fce7e50239017426f87b8f8b4"
             }
           ],
-          "gate-65": [
+          "gate-61": [
             {
               "mutate": {
                 "file": "packages/scripts/gen-param-docs.mjs",
@@ -1564,7 +1544,7 @@
               "provenSha": "3cb1c947c5b52527a23049343ffb567ddc70136b522865cb5a30bc09dcea6ea4"
             }
           ],
-          "gate-66": [
+          "gate-62": [
             {
               "mutate": {
                 "file": "packages/scripts/gen-requirements.mjs",
@@ -1577,7 +1557,7 @@
               "provenSha": "7d857f6fe770d9bbd44523ea43df2e20a225563871236a8c9c4f34ed090b7cce"
             }
           ],
-          "gate-82": [
+          "gate-77": [
             {
               "mutate": {
                 "file": "packages/scripts/verify-i18n.mjs",
@@ -1590,20 +1570,7 @@
               "provenSha": "02230a7bfb3ff835d243fa97e66d5df9ebbafe42b2eebe41128120f7a6e43573"
             }
           ],
-          "gate-52": [
-            {
-              "mutate": {
-                "file": "packages/scripts/verify-subagent-single-source.mjs",
-                "find": "const OWNER = 'evolution-core/src/subagent/channel.ts'",
-                "replace": "const OWNER = 'evolution-core/src/subagent/channel-missing.ts'"
-              },
-              "expect": "red",
-              "note": "the single-caller guard requires the channel owner file to exist; pointing OWNER at a missing file makes the guard red on the real tree",
-              "provenAt": "2026-11-14T18:28:34.782Z",
-              "provenSha": "b9f25321f6553cb6d331e2670bac7ff61b7c548c5f38231b1769b57457b8f8d7"
-            }
-          ],
-          "gate-54": [
+          "gate-50": [
             {
               "mutate": {
                 "file": "packages/scripts/gen-client-seam.mjs",
@@ -1616,7 +1583,7 @@
               "provenSha": "0c75d79ce0d4d0827181cd0e3d292934dc0bf34f55638460a6d640bb3550a689"
             }
           ],
-          "gate-53": [
+          "gate-49": [
             {
               "mutate": {
                 "file": "packages/scripts/verify-host-routes.mjs",
@@ -1629,7 +1596,7 @@
               "provenSha": "4a524fc47c8c838e73b68180a1b49a9d678d160507b350e2f45404191c91454b"
             }
           ],
-          "gate-79": [
+          "gate-74": [
             {
               "mutate": {
                 "file": "packages/scripts/verify-line-identity.mjs",
@@ -1642,7 +1609,7 @@
               "provenSha": "32084ce2f7af213f8c555f58da144d3ef4f00afeebb2af4665fe0f07b1f37461"
             }
           ],
-          "gate-58": [
+          "gate-54": [
             {
               "mutate": {
                 "file": "packages/evolution-merge-engine/UPSTREAM.json",
@@ -1655,7 +1622,7 @@
               "provenSha": "95212e1771db348e374a4a06a93e922f006fd45d7a585704ecdb63a07af82d23"
             }
           ],
-          "gate-76": [
+          "gate-72": [
             {
               "mutate": {
                 "file": "packages/scripts/probes.json",
@@ -1668,7 +1635,7 @@
               "provenSha": "7378a6ea5898fd3169c2d975374c635216e474912ad9a25332fbe9101026127c"
             }
           ],
-          "gate-77": [
+          "gate-73": [
             {
               "mutate": {
                 "file": "packages/scripts/requirements/data.json",
@@ -1681,7 +1648,7 @@
               "provenSha": "28007b0d57416ab504766e5eb5786ed9263036706a70cc10eac2c2ebe8173c2e"
             }
           ],
-          "gate-55": [
+          "gate-51": [
             {
               "mutate": {
                 "file": "packages/scripts/traceability.json",
@@ -1733,7 +1700,7 @@
               "provenSha": "6bf4d5c5a65e9381212aa0dfe18a8a19bd8ecca9ce26030d6268b75a25b66be5"
             }
           ],
-          "gate-72": [
+          "gate-68": [
             {
               "mutate": {
                 "file": "packages/scripts/requirements.selftest.mjs",
@@ -1746,7 +1713,7 @@
               "provenSha": "5c396a215a0787f3ae641a11513eb4782317a593b33f101f752d962bfc701ebd"
             }
           ],
-          "gate-80": [
+          "gate-75": [
             {
               "mutate": {
                 "file": "packages/scripts/verify-graph-edges.mjs",
@@ -1780,12 +1747,12 @@
                 "replace": "\"reasonX\": \"the ledger itself: its declared state is cannot-decide while records are missing, so a mutation cannot flip it to red\""
               },
               "expect": "red",
-              "note": "every mutation exemption must carry a reason; removing the reason from gate-49 makes verify-exemptions red",
+              "note": "every mutation exemption must carry a reason; removing the reason from gate-46 makes verify-exemptions red",
               "provenAt": "2026-11-14T18:55:21.523Z",
               "provenSha": "3e618b3a7ed704630fd1bcacb2140dc5be30d3c742afb3a5e876733debf370bf"
             }
           ],
-          "gate-49": [
+          "gate-46": [
             {
               "mutate": {
                 "file": "packages/scripts/verify-mutations.mjs",
@@ -1816,7 +1783,7 @@
             "condition": "release gate: if the row moves to a repo-content form (arguments naming the tree it judges), delete this exemption and prove it by mutation",
             "renewal": "Renewed at 0.60.0 (expiry 0.61.0): self-test form: the declared argv runs the guard over SYNTHETIC fixtures (--self-test), not over repo content, so no mutation inside this repo can red it; its falsifiability is carried by the fixture directions the self-test asserts"
           },
-          "gate-45": {
+          "gate-42": {
             "reason": "self-test form: the declared argv runs the guard over SYNTHETIC fixtures (--self-test), not over repo content, so no mutation inside this repo can red it; its falsifiability is carried by the fixture directions the self-test asserts",
             "owner": "scripts/verify-mutations",
             "expiry": "0.62.0",
@@ -1896,7 +1863,7 @@
             "condition": "release gate: if the row gains a source-level subject or dist becomes part of the reviewed tree, delete this exemption and prove it by mutation",
             "renewal": "Renewed at 0.60.0 (expiry 0.61.0): BUILD-OUTPUT SUBJECT: its argv names packages/evolution/dist (a build artifact absent from the working tree) and a <platform version> placeholder the CI fills, so it judges a BUILT tree - no source mutation in this repo can red it without first building"
           },
-          "gate-50": {
+          "gate-47": {
             "reason": "PRODUCER ROW, NOT A CHECK: its registered argv carries no --check, and the script only READS the machine skill corpora and WRITES scripts/reports/health-baseline.json through the engine - it has no verdict to turn red, and its corpus is machine state (the reader that judges the artifact is health-admission, registered separately and cannot-decide without a platform corpus)",
             "owner": "scripts/verify-mutations",
             "expiry": "0.62.0",
@@ -1904,7 +1871,7 @@
             "condition": "release gate: if this row ever gains a --check form (the drift check the other generators carry), delete this exemption and prove it by hand-editing the artifact",
             "renewal": "Renewed at 0.60.0 (expiry 0.61.0): PRODUCER ROW, NOT A CHECK: its registered argv carries no --check, and the script only READS the machine skill corpora and WRITES scripts/reports/health-baseline.json through the engine - it has no verdict to turn red, and its corpus is machine state (the reader that judges the artifact is health-admission, registered separately and cannot-decide without a platform corpus)"
           },
-          "gate-81": {
+          "gate-76": {
             "reason": "the health-admission gate is a registered local cannot: a bare overlay has no health-baseline corpora, so it exits cannot-decide before any mutation; a mutation cannot flip a missing input",
             "owner": "scripts/gates",
             "expiry": "0.62.0",
@@ -1912,39 +1879,7 @@
             "condition": "release gate: revisit when the CI lane supplies the baseline",
             "renewal": "Renewed at 0.60.0 (expiry 0.61.0): the health-admission gate is a registered local cannot: a bare overlay has no health-baseline corpora, so it exits cannot-decide before any mutation; a mutation cannot flip a missing input"
           },
-          "gate-59": {
-            "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
-            "owner": "scripts/release",
-            "expiry": "0.62.0",
-            "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
-            "condition": "release gate: revisit when the step becomes a script with a test anchor",
-            "renewal": "Renewed at 0.60.0 (expiry 0.61.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red"
-          },
-          "gate-74": {
-            "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
-            "owner": "scripts/release",
-            "expiry": "0.62.0",
-            "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
-            "condition": "release gate: revisit when the step becomes a script with a test anchor",
-            "renewal": "Renewed at 0.60.0 (expiry 0.61.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red"
-          },
-          "gate-67": {
-            "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
-            "owner": "scripts/release",
-            "expiry": "0.62.0",
-            "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
-            "condition": "release gate: revisit when the step becomes a script with a test anchor",
-            "renewal": "Renewed at 0.60.0 (expiry 0.61.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red"
-          },
-          "gate-68": {
-            "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
-            "owner": "scripts/release",
-            "expiry": "0.62.0",
-            "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
-            "condition": "release gate: revisit when the step becomes a script with a test anchor",
-            "renewal": "Renewed at 0.60.0 (expiry 0.61.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red"
-          },
-          "gate-69": {
+          "gate-55": {
             "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
             "owner": "scripts/release",
             "expiry": "0.62.0",
@@ -1960,7 +1895,7 @@
             "condition": "release gate: revisit when the step becomes a script with a test anchor",
             "renewal": "Renewed at 0.60.0 (expiry 0.61.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red"
           },
-          "gate-71": {
+          "gate-63": {
             "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
             "owner": "scripts/release",
             "expiry": "0.62.0",
@@ -1968,7 +1903,39 @@
             "condition": "release gate: revisit when the step becomes a script with a test anchor",
             "renewal": "Renewed at 0.60.0 (expiry 0.61.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red"
           },
-          "gate-73": {
+          "gate-64": {
+            "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
+            "owner": "scripts/release",
+            "expiry": "0.62.0",
+            "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
+            "condition": "release gate: revisit when the step becomes a script with a test anchor",
+            "renewal": "Renewed at 0.60.0 (expiry 0.61.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red"
+          },
+          "gate-65": {
+            "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
+            "owner": "scripts/release",
+            "expiry": "0.62.0",
+            "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
+            "condition": "release gate: revisit when the step becomes a script with a test anchor",
+            "renewal": "Renewed at 0.60.0 (expiry 0.61.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red"
+          },
+          "gate-66": {
+            "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
+            "owner": "scripts/release",
+            "expiry": "0.62.0",
+            "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
+            "condition": "release gate: revisit when the step becomes a script with a test anchor",
+            "renewal": "Renewed at 0.60.0 (expiry 0.61.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red"
+          },
+          "gate-67": {
+            "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
+            "owner": "scripts/release",
+            "expiry": "0.62.0",
+            "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
+            "condition": "release gate: revisit when the step becomes a script with a test anchor",
+            "renewal": "Renewed at 0.60.0 (expiry 0.61.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red"
+          },
+          "gate-69": {
             "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
             "owner": "scripts/release",
             "expiry": "0.62.0",
@@ -1984,7 +1951,7 @@
             "condition": "release gate: revisit when the step becomes a script with a test anchor",
             "renewal": "Renewed at 0.60.0 (expiry 0.61.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red"
           },
-          "gate-56": {
+          "gate-52": {
             "reason": "external row: the command lives outside this family tree (release evidence/platform toolchain), declares no argv here and has no family test anchor",
             "owner": "scripts/release",
             "expiry": "0.62.0",
@@ -1992,7 +1959,7 @@
             "condition": "release gate: revisit when the step becomes a script with a test anchor",
             "renewal": "Renewed at 0.60.0 (expiry 0.61.0): external row: the command lives outside this family tree (release evidence/platform toolchain), declares no argv here and has no family test anchor"
           },
-          "gate-57": {
+          "gate-53": {
             "reason": "external row: the command lives outside this family tree (release evidence/platform toolchain), declares no argv here and has no family test anchor",
             "owner": "scripts/release",
             "expiry": "0.62.0",
@@ -2001,14 +1968,6 @@
             "renewal": "Renewed at 0.60.0 (expiry 0.61.0): external row: the command lives outside this family tree (release evidence/platform toolchain), declares no argv here and has no family test anchor"
           },
           "gate-78": {
-            "reason": "external row: the command lives outside this family tree (release evidence/platform toolchain), declares no argv here and has no family test anchor",
-            "owner": "scripts/release",
-            "expiry": "0.62.0",
-            "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
-            "condition": "release gate: revisit when the step becomes a script with a test anchor",
-            "renewal": "Renewed at 0.60.0 (expiry 0.61.0): external row: the command lives outside this family tree (release evidence/platform toolchain), declares no argv here and has no family test anchor"
-          },
-          "gate-83": {
             "reason": "action step: the envelope check has no single in-repo command row a mutation could execute; the range guard gate-27 owns the mutation proof",
             "owner": "scripts/verify-mutations",
             "expiry": "0.62.0",
@@ -2016,7 +1975,7 @@
             "condition": "the action step stays an action step",
             "renewal": "Renewed at 0.60.0 (expiry 0.61.0): action step: the envelope check has no single in-repo command row a mutation could execute; the range guard gate-27 owns the mutation proof"
           },
-          "gate-84": {
+          "gate-79": {
             "reason": "action step: the host acceptance launches an external platform process and has no single in-repo command row a mutation could execute",
             "owner": "scripts/verify-mutations",
             "expiry": "0.62.0",
@@ -2041,7 +2000,7 @@
             "plan": "split each prose cell into a real argv row (or give the row an args source); rows that stay unresolvable keep the registration",
             "renewal": "Renewed at 0.60.0 (expiry 0.61.0): the gate table cell states the step in prose or carries a placeholder the runner cannot resolve"
           },
-          "gate-81": {
+          "gate-76": {
             "reason": "the health corpora baseline is produced by the build line; a bare local overlay has no baseline to judge",
             "owner": "scripts/gates",
             "expiry": "0.62.0",

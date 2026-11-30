@@ -167,6 +167,23 @@ describe('buildDoctorView: unreadable providers become named rows, never silence
   })
 })
 
+describe('B8 P1-1: reader-facing prose resolves through the command-output catalog', () => {
+  it('renders an English view with no hard-coded Chinese left', () => {
+    const view = buildDoctorView(inputs({ locale: 'en' }))
+    const rendered = JSON.stringify([...view.facts, ...view.runtime])
+    expect(rendered).not.toMatch(/[\u4e00-\u9fff]/)
+    expect(view.runtime.find(entry => entry.key === 'runs')?.label).toBe('Run registry')
+    expect(row(view, 'host-surface').detail).toContain('ready 12/12')
+    expect(view.facts.find(fact => fact.key === 'install-form')?.value).toContain('Full feature bundle (human-gated)')
+  })
+
+  it('keeps the Chinese default when no locale is supplied', () => {
+    const view = buildDoctorView(inputs())
+    expect(view.runtime.find(entry => entry.key === 'runs')?.label).toBe('运行记录')
+    expect(row(view, 'host-surface').detail).toContain('已就绪 12/12')
+  })
+})
+
 describe('unavailableDoctorView: the safe all-unknown answer', () => {
   it('names the failure on every row and keeps the frozen shape', () => {
     const view = unavailableDoctorView(new Date('2026-10-19T00:00:00.000Z'), 'probe boom')

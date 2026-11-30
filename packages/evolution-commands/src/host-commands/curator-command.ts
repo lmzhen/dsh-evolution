@@ -152,9 +152,9 @@ export async function runMutationsCommand(context: CuratorCommandContext): Promi
         && typeof (row as { action?: unknown }).action === 'string'
         && typeof (row as { summary?: unknown }).summary === 'string')
       : []
-    if (usable.length === 0) return ok('还没有写入记录。')
+    if (usable.length === 0) return ok(hostCommandText(locale, 'command.mutationsEmpty'))
     const recent = usable.slice(-5).reverse().map(record => `${record.at.slice(0, 19)}  ${record.skillName}  ${record.action}  ${record.summary}`)
-    return ok(`写入记录：已记录 ${usable.length} 条（最近 5 条）：\n${recent.join('\n')}`)
+    return ok(hostCommandText(locale, 'command.mutationsList', { count: usable.length, rows: recent.join('\n') }))
   }
   return undefined
 }

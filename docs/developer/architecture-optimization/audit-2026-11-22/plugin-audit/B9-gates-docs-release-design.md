@@ -1,7 +1,7 @@
 # B9 设计：门禁、文档、发布
 
 - 日期：2026-11-30
-- 状态：vendor test 入口已落地；gate 合并/schema/发布待续
+- 状态：vendor test 入口已落地；6 个 single-source 门禁已并为一个声明式 scanner（§1.2）；gate 合并之外的 schema/文档/发布待续
 - 范围：21 的 B9（P1-16/17 + P2/P3）
 - 不变量：门禁脚本数量下降、规则声明式、发布证据与 claim 同层、vendor test 进门禁、fresh profile 验收。
 
@@ -20,6 +20,14 @@
 - 有模型时跑 `node --test`，无模型时输出 `SKIP — model root missing ...` 并退出 0；
 - `package.json` 增加 `test:vendor`；
 - 当前本机缺 `potion-multilingual-128M-int8`，所以状态是显式 SKIP，不是 pass。
+
+## 1.2 已实施（2026-11-30，门禁合并）
+
+- 6 个 `verify-*-single-source.mjs` 合并为 `packages/scripts/verify-single-source.mjs`：规则表 6 组（predicate / source-text / atomic-write / composer / subagent / store），逐条保留原 globs、禁止/必需正则、home 豁免与真空判据；通用引擎只认 `checks[]` 数据，`--self-test` 用 13 个合成样例证明每个网可红/可绿。
+- 6 个旧脚本删除；合并行沿用旧 gate-35，其余 5 行（37/38/39/52/90）退役。表 id 按 `gen-gate-manifest` 的连续性要求重排：表行 95 → 89，gate 总数 103 → 97。
+- 另删无行为外部行 gate-78（gate-23 的完全重复行，其自身 reason 写明"retire the row with the next table renumber"）。gate-33（六生成器复合文字行）保留：它在合并行之前，删它会先把合并行挤出指令要求的 gate-35 槽位。
+- 变异记录迁移到合并行：5 条 `checkMutations` 由 `verify-mutations --only gate-35` 全部复证为 PROVEN RED；checks fact / gate-manifest / check-taxonomy 重置生成，`family-facts.json` 中按 check id 索引的授权表随之重排。
+- 验收：`verify-single-source`、`gen-gate-manifest --check`、`verify-gate-manifest`、`gen-checks-fact --check`、`verify-doc-facts --strict --require-repo-docs`、`verify-probes`、`verify-traceability --strict` 全绿。`verify-layout-sync-local` 仍红是预期的镜像先改、构建线未同步。
 
 ## 2. 门禁收敛
 

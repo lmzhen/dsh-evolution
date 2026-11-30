@@ -27,7 +27,7 @@ export async function runDoctorCommand(context: DoctorCommandContext): Promise<C
   const mounted = mountedForDoctor === undefined
     ? {}
     : { mounted: { profile: mountedForDoctor.profile, dir: mountedForDoctor.profileDir, bundles: mountedForDoctor.bundles } }
-  const report = await diagnose(ctx, { home: evolutionRoot(), ...mounted, runs: runs() })
+  const report = await diagnose(ctx, { home: evolutionRoot(), ...mounted, runs: runs(), locale })
   // R7d: the diagnostics surface reads the v2 snapshot through the one
   // evolutionStore service when the home has migrated; legacy homes keep the
   // existing report shape and never acquire a second reader path.

@@ -35,7 +35,7 @@
       ],
       "gates": [
         "gate-03",
-        "gate-52"
+        "gate-35"
       ],
       "evidence": "A"
     },
@@ -52,7 +52,7 @@
         "beh-subagent-channel-outcomes"
       ],
       "gates": [
-        "gate-52"
+        "gate-35"
       ],
       "evidence": "A"
     },
@@ -227,7 +227,7 @@
         "beh-approval-owner-audit"
       ],
       "gates": [
-        "gate-53"
+        "gate-49"
       ],
       "evidence": "A"
     },
@@ -252,10 +252,10 @@
       ],
       "probes": [],
       "gates": [
-        "gate-53"
+        "gate-49"
       ],
       "evidence": "B",
-      "trigger": "gate-53 (verify-host-routes) is the executable check; the cited HMR probe does not execute that guard",
+      "trigger": "gate-49 (verify-host-routes) is the executable check; the cited HMR probe does not execute that guard",
       "note": "Deferred by the G8b probe audit: guard-only, no unit probe executes verify-host-routes.mjs."
     },
     {
@@ -269,10 +269,10 @@
       ],
       "probes": [],
       "gates": [
-        "gate-67"
+        "gate-63"
       ],
       "evidence": "C",
-      "note": "legacy layered/preset installer retired in 0.48; current all/host install is covered by gate-67 and the installer specs"
+      "note": "legacy layered/preset installer retired in 0.48; current all/host install is covered by gate-63 and the installer specs"
     },
     {
       "id": "A-17",
@@ -357,10 +357,10 @@
       ],
       "probes": [],
       "gates": [
-        "gate-54"
+        "gate-50"
       ],
       "evidence": "A",
-      "trigger": "gate-54 (gen-client-seam --check) is the executable check; no standalone unit probe",
+      "trigger": "gate-50 (gen-client-seam --check) is the executable check; no standalone unit probe",
       "note": "Deferred by the G8b probe audit: the executable evidence is the named gate, not a unit probe."
     },
     {
@@ -375,10 +375,10 @@
       ],
       "probes": [],
       "gates": [
-        "gate-67"
+        "gate-63"
       ],
       "evidence": "C",
-      "note": "legacy layered/preset installer retired in 0.48; current all/host install is covered by gate-67 and the installer specs"
+      "note": "legacy layered/preset installer retired in 0.48; current all/host install is covered by gate-63 and the installer specs"
     },
     {
       "id": "B-01",
@@ -393,7 +393,7 @@
         "beh-subagent-channel-outcomes"
       ],
       "gates": [
-        "gate-52"
+        "gate-35"
       ],
       "evidence": "A"
     },
@@ -463,7 +463,7 @@
         "beh-approval-owner-audit"
       ],
       "gates": [
-        "gate-53"
+        "gate-49"
       ],
       "evidence": "B"
     },
@@ -679,7 +679,7 @@
         "beh-host-route-registration"
       ],
       "gates": [
-        "gate-53"
+        "gate-49"
       ],
       "evidence": "A"
     },
@@ -785,7 +785,7 @@
         "beh-host-route-registration"
       ],
       "gates": [
-        "gate-53"
+        "gate-49"
       ],
       "evidence": "B"
     },
@@ -804,7 +804,7 @@
         "ci-only-18"
       ],
       "evidence": "A",
-      "trigger": "ci-only-18 runs verify-probes; the mutation runner is overlay-only (gate-49 cannot decide in the mirror)",
+      "trigger": "ci-only-18 runs verify-probes; the mutation runner is overlay-only (gate-46 cannot decide in the mirror)",
       "note": "Deferred by the G8b probe audit: the executable evidence is the runner gates, not a unit probe."
     },
     {
@@ -819,10 +819,10 @@
       ],
       "probes": [],
       "gates": [
-        "gate-67"
+        "gate-63"
       ],
       "evidence": "C",
-      "note": "legacy layered/preset installer retired in 0.48; current all/host install is covered by gate-67 and the installer specs"
+      "note": "legacy layered/preset installer retired in 0.48; current all/host install is covered by gate-63 and the installer specs"
     }
   ],
   "budget": {

@@ -22,14 +22,16 @@ import {
   PLATFORM_LINE,
   REVIEWER_PRESET_ID,
   createSubagentChannel,
-  errorText,
   hostSurface,
   type ChannelState,
   type DiagnosticRow,
   type DiagnosticsView,
   type DocFactRow,
+  type HostLocale,
 } from '@deepseek-ai/dsh-evolution-core'
 import { COMMAND_FALLBACKS } from './command-fallback.ts'
+import type { HostCommandKey } from './generated/host-commands.ts'
+import { hostCommandText, hostErrorText, resolveHostLocale } from './host-locale.ts'
 
 /** The install form the running profile was classified as (the seven values DoctorReport uses). */
 export type InstallFormId = 'full' | 'human-gated' | 'preset' | 'host' | 'layered' | 'preset-only' | 'none'
@@ -77,52 +79,74 @@ export interface DoctorInputs {
   readonly platformPairing?: PlatformPairing | undefined
   /** Human-facing total of registered host routes, when the carrier reports one (12 today). */
   readonly hostRouteCount?: { readonly mounted: number; readonly total: number } | undefined
+  /** Locale for every reader-facing string this view carries (host human-output locale). */
+  readonly locale?: HostLocale | undefined
 }
 
-const FACT_HOMES: Readonly<Record<string, string>> = {
-  'platform-line': 'README.md（兼容线声明）',
-  'family-version': 'README.md（家族版本）',
-  'install-form': 'packages/INSTALL.md（安装形态与验证状态）',
-  'preset-ids': 'evolution-core/README.md（preset id 冻结表）',
-  'readonly-contract': 'evolution-review/README.md（只读契约）',
-  'upgrade-order': 'packages/INSTALL.md（升级 runbook）',
-  'fallback-map': 'packages/INSTALL.md（命令兜底表）',
+/** Resolve one command-output key for this view's locale. */
+function text(locale: HostLocale, key: HostCommandKey, values: Readonly<Record<string, string | number>> = {}): string {
+  return hostCommandText(locale, key, values)
 }
 
-const FACT_LABELS: Readonly<Record<string, string>> = {
-  'platform-line': '兼容版本',
-  'family-version': '家族版本',
-  'install-form': '安装方式',
-  'preset-ids': '只读模式',
-  'readonly-contract': '只读说明',
-  'upgrade-order': '升级顺序',
-  'fallback-map': '命令备用',
+/**
+ * The generated catalog keys behind each fact row. Label, home and (where the value is prose)
+ * value template all live in the ONE host-command catalog, so no reader-facing Chinese sits in
+ * this module.
+ */
+const FACT_KEYS: Readonly<Record<string, { readonly label: HostCommandKey; readonly home: HostCommandKey }>> = {
+  'platform-line': { label: 'doctor.factLabel.platform-line', home: 'doctor.home.platform-line' },
+  'family-version': { label: 'doctor.factLabel.family-version', home: 'doctor.home.family-version' },
+  'install-form': { label: 'doctor.factLabel.install-form', home: 'doctor.home.install-form' },
+  'preset-ids': { label: 'doctor.factLabel.preset-ids', home: 'doctor.home.preset-ids' },
+  'readonly-contract': { label: 'doctor.factLabel.readonly-contract', home: 'doctor.home.readonly-contract' },
+  'upgrade-order': { label: 'doctor.factLabel.upgrade-order', home: 'doctor.home.upgrade-order' },
+  'fallback-map': { label: 'doctor.factLabel.fallback-map', home: 'doctor.home.fallback-map' },
 }
 
-const RUNTIME_LABELS: Readonly<Record<string, string>> = {
-  'subagent-channel': '审阅/维护代理',
-  'restricted-preset': '只读模式',
-  'host-surface': '数据连接',
-  'session-fold': '会话事件读取',
-  'platform-services': '平台服务',
-  runs: '运行记录',
-  'platform-pairing': '版本兼容',
-  'install-form-detected': '实际安装方式',
+/** The generated catalog key behind each runtime row's label. */
+const RUNTIME_LABEL_KEYS: Readonly<Record<string, HostCommandKey>> = {
+  'subagent-channel': 'doctor.runtimeLabel.subagent-channel',
+  'restricted-preset': 'doctor.runtimeLabel.restricted-preset',
+  'host-surface': 'doctor.runtimeLabel.host-surface',
+  'session-fold': 'doctor.runtimeLabel.session-fold',
+  'platform-services': 'doctor.runtimeLabel.platform-services',
+  runs: 'doctor.runtimeLabel.runs',
+  'platform-pairing': 'doctor.runtimeLabel.platform-pairing',
+  'install-form-detected': 'doctor.runtimeLabel.install-form-detected',
 }
 
 /**
  * The install form in reader-facing words. The ids are the SAME seven values DoctorReport
  * carries, so the text, --json and the settings card cannot disagree about the form.
  */
-const FORM_WORDS: Readonly<Record<InstallFormId, string>> = Object.freeze({
-  full: '完整功能包',
-  'human-gated': '完整功能包（人工审批）',
-  preset: '会话预设包',
-  host: '仅宿主插件（无模型工具）',
-  layered: '分层安装（会话选用）',
-  'preset-only': '仅预设行（未挂载插件包）',
-  none: '未安装',
-})
+const FORM_WORD_KEYS: Readonly<Record<InstallFormId, HostCommandKey>> = {
+  full: 'doctor.form.full',
+  'human-gated': 'doctor.form.human-gated',
+  preset: 'doctor.form.preset',
+  host: 'doctor.form.host',
+  layered: 'doctor.form.layered',
+  'preset-only': 'doctor.form.preset-only',
+  none: 'doctor.form.none',
+}
+
+function factLabel(locale: HostLocale, key: string): string {
+  const keys = FACT_KEYS[key]
+  return keys === undefined ? key : text(locale, keys.label)
+}
+
+function factHome(locale: HostLocale, key: string): string {
+  const keys = FACT_KEYS[key]
+  return keys === undefined ? 'README.md' : text(locale, keys.home)
+}
+
+function runtimeLabel(locale: HostLocale, key: string): string {
+  const label = RUNTIME_LABEL_KEYS[key]
+  return label === undefined ? key : text(locale, label)
+}
+
+function formWord(locale: HostLocale, id: InstallFormId): string {
+  return text(locale, FORM_WORD_KEYS[id])
+}
 
 /**
  * Build the seven documentation facts. Values are READER-FACING prose: the CLI text, --json and
@@ -132,72 +156,81 @@ const FORM_WORDS: Readonly<Record<InstallFormId, string>> = Object.freeze({
  * @param inputs - assembled doctor inputs.
  * @returns the ordered fact rows.
  */
-function factsOf(inputs: DoctorInputs): DocFactRow[] {
+function factsOf(inputs: DoctorInputs, locale: HostLocale): DocFactRow[] {
   const values: Record<string, string> = {
-    'platform-line': inputs.platformLine.version + '（cohort ' + (inputs.platformLine.cohort?.join(' / ') ?? inputs.platformLine.floor) + '；最低兼容 ' + inputs.platformLine.floor + '）',
+    'platform-line': text(locale, 'doctor.factValue.platform-line', {
+      version: inputs.platformLine.version,
+      cohort: inputs.platformLine.cohort?.join(' / ') ?? inputs.platformLine.floor,
+      floor: inputs.platformLine.floor,
+    }),
     'family-version': inputs.familyVersion,
-    'install-form': FORM_WORDS[inputs.form.id] + '（' + (inputs.form.confidence === 'declared' ? '安装内容已确认' : '按已安装内容推断') + '）',
-    'preset-ids': '审阅、维护各有一个只读模式；另有 ' + String(EVOLUTION_PRESET_IDS.length) + ' 个基础预设可选',
-    'readonly-contract': '只读模式下能做什么，由该模式声明的工具清单决定（审阅和维护一样）',
-    'upgrade-order': '先升平台，再升家族，最后发布（详见 INSTALL 的升级说明）',
-    'fallback-map': String(Object.keys(COMMAND_FALLBACKS).length) + ' 个功能页都有命令备用（见 INSTALL 的命令备用表）。',
+    'install-form': text(locale, 'doctor.factValue.form', {
+      form: formWord(locale, inputs.form.id),
+      confidence: text(locale, inputs.form.confidence === 'declared' ? 'doctor.confidence.declared' : 'doctor.confidence.inferred'),
+    }),
+    'preset-ids': text(locale, 'doctor.factValue.preset-ids', { count: EVOLUTION_PRESET_IDS.length }),
+    'readonly-contract': text(locale, 'doctor.factValue.readonly-contract'),
+    'upgrade-order': text(locale, 'doctor.factValue.upgrade-order'),
+    'fallback-map': text(locale, 'doctor.factValue.fallback-map', { count: Object.keys(COMMAND_FALLBACKS).length }),
   }
   const rows: DocFactRow[] = DIAGNOSTICS_FACT_KEYS.map(key => ({
     key,
-    label: FACT_LABELS[key] ?? key,
+    label: factLabel(locale, key),
     value: values[key] ?? 'unknown',
-    home: FACT_HOMES[key] ?? 'README.md',
+    home: factHome(locale, key),
   }))
   return rows.sort((a, b) => a.key.localeCompare(b.key))
 }
 
-function channelRow(channels: DoctorInputs['channels']): DiagnosticRow {
+function channelRow(channels: DoctorInputs['channels'], locale: HostLocale): DiagnosticRow {
   const unavailable = [channels.review, channels.maintenance].filter(
     (state): state is Extract<ChannelState, { kind: 'unavailable' }> => state.kind === 'unavailable',
   )
   if (unavailable.length === 0) {
-    return { key: 'subagent-channel', label: RUNTIME_LABELS['subagent-channel'] ?? '审阅/维护代理', status: 'ok', detail: '审阅和维护代理都可用。' }
+    return { key: 'subagent-channel', label: runtimeLabel(locale, 'subagent-channel'), status: 'ok', detail: text(locale, 'doctor.channel.ok') }
   }
   const reasons = unavailable.map(state => state.code + ': ' + state.reason)
   return {
     key: 'subagent-channel',
-    label: RUNTIME_LABELS['subagent-channel'] ?? '审阅/维护代理',
+    label: runtimeLabel(locale, 'subagent-channel'),
     status: 'warn',
-    detail: reasons.join('；'),
-    remedy: '审阅和维护会明确标为不可用（不会静默改在当前会话里跑）；运行 /evolution doctor 查看修复指引。',
+    detail: reasons.join(text(locale, 'doctor.listSeparator')),
+    remedy: text(locale, 'doctor.channel.remedy'),
   }
 }
 
-function presetRow(presets: DoctorInputs['presets']): DiagnosticRow {
+function presetRow(presets: DoctorInputs['presets'], locale: HostLocale): DiagnosticRow {
   const entries = [presets.reviewer, presets.maintainer]
+  const label = runtimeLabel(locale, 'restricted-preset')
   if (entries.every(entry => entry === undefined)) {
-    return { key: 'restricted-preset', label: RUNTIME_LABELS['restricted-preset'] ?? '只读模式', status: 'unknown', detail: '平台没有提供预设列表，暂时无法检查只读模式。', remedy: '这是平台安装不完整；重新安装或重启程序后再检查。' }
+    return { key: 'restricted-preset', label, status: 'unknown', detail: text(locale, 'doctor.preset.unknownDetail'), remedy: text(locale, 'doctor.preset.unknownRemedy') }
   }
   const broken = entries.filter((entry): entry is PresetFacts => entry !== undefined && entry.broken !== undefined)
   const missing = entries.filter(entry => entry === undefined || !entry.registered)
   if (broken.length > 0) {
-    return { key: 'restricted-preset', label: RUNTIME_LABELS['restricted-preset'] ?? '只读模式', status: 'fail', detail: errorText('e-324-restricted-preset-unavailable', { a1: broken.map(entry => entry.broken ?? '').join('；') }), remedy: '重新加载家族插件；若仍失败，运行 /evolution doctor 查看详情。' }
+    return { key: 'restricted-preset', label, status: 'fail', detail: hostErrorText(locale, 'e-324-restricted-preset-unavailable', { a1: broken.map(entry => entry.broken ?? '').join(text(locale, 'doctor.listSeparator')) }), remedy: text(locale, 'doctor.preset.failRemedy') }
   }
   if (missing.length > 0) {
-    return { key: 'restricted-preset', label: RUNTIME_LABELS['restricted-preset'] ?? '只读模式', status: 'warn', detail: '只读的审阅/维护模式还没启用（第一次运行审阅或维护时会自动创建）。', remedy: '运行一次审阅或维护，或稍后重新检查。' }
+    return { key: 'restricted-preset', label, status: 'warn', detail: text(locale, 'doctor.preset.warnDetail'), remedy: text(locale, 'doctor.preset.warnRemedy') }
   }
-  return { key: 'restricted-preset', label: RUNTIME_LABELS['restricted-preset'] ?? '只读模式', status: 'ok', detail: '审阅和维护的只读模式都已就绪' }
+  return { key: 'restricted-preset', label, status: 'ok', detail: text(locale, 'doctor.preset.okDetail') }
 }
 
-function hostRow(host: DoctorInputs['host'], count: DoctorInputs['hostRouteCount']): DiagnosticRow {
+function hostRow(host: DoctorInputs['host'], count: DoctorInputs['hostRouteCount'], locale: HostLocale): DiagnosticRow {
+  const label = runtimeLabel(locale, 'host-surface')
   if (!host.mounted) {
     const fallback = COMMAND_FALLBACKS.approval.command.split(' … ')[0] ?? ''
     return {
       key: 'host-surface',
-      label: RUNTIME_LABELS['host-surface'] ?? '数据连接',
+      label,
       status: 'warn',
-      detail: errorText('e-325-host-data-plane-unavailable') + '（' + (host.reason ?? 'unknown') + '）',
-      remedy: '改用命令完成同样的操作：' + fallback + ' 等；运行 /evolution doctor 查看服务状态。',
+      detail: hostErrorText(locale, 'e-325-host-data-plane-unavailable') + text(locale, 'common.wrapParens', { value: host.reason ?? 'unknown' }),
+      remedy: text(locale, 'doctor.host.unmountedRemedy', { fallback }),
     }
   }
-  const remote = host.deploymentAllowsRemote === true ? '允许远程访问（按平台设置）' : '仅限本机访问（按平台设置）'
-  const mounted = count === undefined ? '已就绪' : '已就绪 ' + String(count.mounted) + '/' + String(count.total)
-  return { key: 'host-surface', label: RUNTIME_LABELS['host-surface'] ?? '数据连接', status: 'ok', detail: mounted + '；' + remote }
+  const remote = host.deploymentAllowsRemote === true ? text(locale, 'doctor.host.remoteAllowed') : text(locale, 'doctor.host.remoteLocalOnly')
+  const mounted = count === undefined ? text(locale, 'doctor.host.ready') : text(locale, 'doctor.host.readyWithCount', { mounted: count.mounted, total: count.total })
+  return { key: 'host-surface', label, status: 'ok', detail: text(locale, 'doctor.host.detail', { mounted, remote }) }
 }
 
 /**
@@ -256,37 +289,38 @@ export function pairingOf(version: string | undefined, line: { readonly version:
   return 'in-window'
 }
 
-function pairingRow(inputs: DoctorInputs): DiagnosticRow {
+function pairingRow(inputs: DoctorInputs, locale: HostLocale): DiagnosticRow {
   const status = inputs.platformPairing ?? 'unknown'
+  const label = runtimeLabel(locale, 'platform-pairing')
   switch (status) {
     case 'in-window':
-      return { key: 'platform-pairing', label: RUNTIME_LABELS['platform-pairing'] ?? '版本兼容', status: 'ok', detail: '程序版本 ' + String(inputs.hostVersion) + ' 在兼容范围内（' + inputs.platformLine.version + '）' }
+      return { key: 'platform-pairing', label, status: 'ok', detail: text(locale, 'doctor.pairing.inWindow', { host: String(inputs.hostVersion), line: inputs.platformLine.version }) }
     case 'host-newer':
-      return { key: 'platform-pairing', label: RUNTIME_LABELS['platform-pairing'] ?? '版本兼容', status: 'warn', detail: '程序已经更新（' + String(inputs.hostVersion) + '，本插件声明 ' + inputs.platformLine.version + '）。', remedy: '先升级程序，再升级本插件。' }
+      return { key: 'platform-pairing', label, status: 'warn', detail: text(locale, 'doctor.pairing.hostNewer', { host: String(inputs.hostVersion), line: inputs.platformLine.version }), remedy: text(locale, 'doctor.pairing.hostNewerRemedy') }
     case 'out-of-window':
-      return { key: 'platform-pairing', label: RUNTIME_LABELS['platform-pairing'] ?? '版本兼容', status: 'fail', detail: '程序版本 ' + String(inputs.hostVersion) + ' 低于最低兼容版本（' + inputs.platformLine.floor + '）。', remedy: '先把程序升/降到兼容版本，再重启本插件。' }
+      return { key: 'platform-pairing', label, status: 'fail', detail: text(locale, 'doctor.pairing.outOfWindow', { host: String(inputs.hostVersion), floor: inputs.platformLine.floor }), remedy: text(locale, 'doctor.pairing.outOfWindowRemedy') }
     case 'unknown':
-      return { key: 'platform-pairing', label: RUNTIME_LABELS['platform-pairing'] ?? '版本兼容', status: 'unknown', detail: inputs.hostVersion === undefined ? '读不到程序版本。' : '无法判断版本是否兼容。', remedy: '在会话里运行 /evolution doctor。' }
+      return { key: 'platform-pairing', label, status: 'unknown', detail: inputs.hostVersion === undefined ? text(locale, 'doctor.pairing.unknownNoVersion') : text(locale, 'doctor.pairing.unknownUndecidable'), remedy: text(locale, 'doctor.pairing.unknownRemedy') }
   }
 }
 
-function runtimeOf(inputs: DoctorInputs): DiagnosticRow[] {
+function runtimeOf(inputs: DoctorInputs, locale: HostLocale): DiagnosticRow[] {
   const missing = inputs.missingServices ?? []
   const rows: DiagnosticRow[] = [
-    channelRow(inputs.channels),
-    presetRow(inputs.presets),
-    hostRow(inputs.host, inputs.hostRouteCount),
-    { key: 'session-fold', label: RUNTIME_LABELS['session-fold'] ?? '会话事件读取', status: 'ok', detail: '事件读取通道正常：对话内容会被读取，其余记录忽略。' },
+    channelRow(inputs.channels, locale),
+    presetRow(inputs.presets, locale),
+    hostRow(inputs.host, inputs.hostRouteCount, locale),
+    { key: 'session-fold', label: runtimeLabel(locale, 'session-fold'), status: 'ok', detail: text(locale, 'doctor.sessionFold.detail') },
     missing.length === 0
-      ? { key: 'platform-services', label: RUNTIME_LABELS['platform-services'] ?? '平台服务', status: 'ok', detail: '需要的服务都已就绪' }
-      : { key: 'platform-services', label: RUNTIME_LABELS['platform-services'] ?? '平台服务', status: 'warn', detail: '缺少：' + missing.join('、'), remedy: '安装 evolution-host 或 evolution-all，或检查配置。' },
+      ? { key: 'platform-services', label: runtimeLabel(locale, 'platform-services'), status: 'ok', detail: text(locale, 'doctor.services.okDetail') }
+      : { key: 'platform-services', label: runtimeLabel(locale, 'platform-services'), status: 'warn', detail: text(locale, 'doctor.services.warnDetail', { missing: missing.join(text(locale, 'doctor.itemSeparator')) }), remedy: text(locale, 'doctor.services.warnRemedy') },
     inputs.runs.orphaned > 0
-      ? { key: 'runs', label: RUNTIME_LABELS.runs ?? '运行登记', status: 'warn', detail: '正在运行 ' + String(inputs.runs.running) + ' 个，遗留 ' + String(inputs.runs.orphaned) + ' 个', remedy: '运行 /evolution maintain status 查看并处理遗留运行。' }
-      : { key: 'runs', label: RUNTIME_LABELS.runs ?? '运行登记', status: 'ok', detail: '正在运行 ' + String(inputs.runs.running) + ' 个，没有遗留' },
-    pairingRow(inputs),
+      ? { key: 'runs', label: runtimeLabel(locale, 'runs'), status: 'warn', detail: text(locale, 'doctor.runs.warnDetail', { running: inputs.runs.running, orphaned: inputs.runs.orphaned }), remedy: text(locale, 'doctor.runs.warnRemedy') }
+      : { key: 'runs', label: runtimeLabel(locale, 'runs'), status: 'ok', detail: text(locale, 'doctor.runs.okDetail', { running: inputs.runs.running }) },
+    pairingRow(inputs, locale),
     inputs.form.confidence === 'declared'
-      ? { key: 'install-form-detected', label: RUNTIME_LABELS['install-form-detected'] ?? '实际安装形态', status: 'ok', detail: FORM_WORDS[inputs.form.id] + '（已确认）' }
-      : { key: 'install-form-detected', label: RUNTIME_LABELS['install-form-detected'] ?? '实际安装形态', status: 'warn', detail: FORM_WORDS[inputs.form.id] + '（按已安装内容推断：' + inputs.form.evidence.join('、') + '）', remedy: '在配置里明确写出安装方式，并核对 INSTALL 的安装方式表。' },
+      ? { key: 'install-form-detected', label: runtimeLabel(locale, 'install-form-detected'), status: 'ok', detail: text(locale, 'doctor.form.detectedOk', { form: formWord(locale, inputs.form.id) }) }
+      : { key: 'install-form-detected', label: runtimeLabel(locale, 'install-form-detected'), status: 'warn', detail: text(locale, 'doctor.form.detectedInferred', { form: formWord(locale, inputs.form.id), evidence: inputs.form.evidence.join(text(locale, 'doctor.itemSeparator')) }), remedy: text(locale, 'doctor.form.inferredRemedy') },
   ]
   return rows.sort((a, b) => a.key.localeCompare(b.key))
 }
@@ -296,18 +330,19 @@ function runtimeOf(inputs: DoctorInputs): DiagnosticRow[] {
  * @param inputs - everything the 7+8 rows read (assembleDoctorInputs probes the live host).
  */
 export function buildDoctorView(inputs: DoctorInputs): DiagnosticsView {
+  const locale = inputs.locale ?? 'zh'
   return {
     schemaVersion: DIAGNOSTICS_VIEW_SCHEMA_VERSION,
     generatedAt: inputs.now.toISOString(),
-    facts: factsOf(inputs),
-    runtime: runtimeOf(inputs),
+    facts: factsOf(inputs, locale),
+    runtime: runtimeOf(inputs, locale),
   }
 }
 
 /** A safe view for a host whose inputs could not be assembled: every row names the failure. */
-export function unavailableDoctorView(now: Date, reason: string): DiagnosticsView {
-  const facts: DocFactRow[] = DIAGNOSTICS_FACT_KEYS.map(key => ({ key, label: FACT_LABELS[key] ?? key, value: 'unknown', home: FACT_HOMES[key] ?? 'README.md' }))
-  const runtime: DiagnosticRow[] = DIAGNOSTICS_RUNTIME_KEYS.map(key => ({ key, label: RUNTIME_LABELS[key] ?? key, status: 'unknown', detail: '读不到诊断所需的信息：' + reason, remedy: '运行 /evolution doctor 重试；若持续失败，检查宿主日志。' }))
+export function unavailableDoctorView(now: Date, reason: string, locale: HostLocale = 'zh'): DiagnosticsView {
+  const facts: DocFactRow[] = DIAGNOSTICS_FACT_KEYS.map(key => ({ key, label: factLabel(locale, key), value: 'unknown', home: factHome(locale, key) }))
+  const runtime: DiagnosticRow[] = DIAGNOSTICS_RUNTIME_KEYS.map(key => ({ key, label: runtimeLabel(locale, key), status: 'unknown', detail: text(locale, 'doctor.unavailable.detail', { reason }), remedy: text(locale, 'doctor.unavailable.remedy') }))
   return {
     schemaVersion: DIAGNOSTICS_VIEW_SCHEMA_VERSION,
     generatedAt: now.toISOString(),
@@ -481,6 +516,7 @@ export async function assembleDoctorInputs(ctx: Context, extras: {
   const host = hostSurface(ctx)
   const hostMounted = host.available
   return {
+    locale: resolveHostLocale(ctx),
     now: extras.now ?? new Date(),
     platformLine: { version: PLATFORM_LINE.version, floor: PLATFORM_LINE.floor, cohort: PLATFORM_LINE.cohort },
     familyVersion: familyVersion(),

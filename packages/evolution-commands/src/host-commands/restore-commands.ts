@@ -1,7 +1,7 @@
 /** The two whole/single-tree restore commands, both behind the same replayability refusal. */
 import type { EvolutionErrorId, HostLocale } from '@deepseek-ai/dsh-evolution-core'
 import type { CommandResult } from '@deepseek-ai/dsh-evolution-platform/contract'
-import { hostErrorText } from '../host-locale.ts'
+import { hostCommandText, hostErrorText } from '../host-locale.ts'
 
 /** What the restore handlers need. */
 export interface RestoreCommandContext {
@@ -20,7 +20,7 @@ export async function runRestoreCommand(context: RestoreCommandContext): Promise
   const { input, ctx, locale, refusal } = context
   if (input !== 'restore' && !input.startsWith('restore ')) return undefined
   const tail = input.slice('restore'.length).trim()
-  if (tail !== '') return err(`\`restore\` 不接受参数（收到 "${tail}"）。\`restore\` 做整树回滚，\`skill restore <name>\` 恢复单个技能。`)
+  if (tail !== '') return err(hostCommandText(locale, 'command.restoreNoArgs', { tail }))
   const blocked = refusal('restore')
   if (blocked !== undefined) return blocked
   const curator = ctx.get('evolutionCurator') as { restoreSnapshot(): Promise<{ ok: boolean; message: string }> } | undefined
@@ -34,7 +34,7 @@ export async function runSkillRestoreCommand(context: RestoreCommandContext): Pr
   const { input, ctx, locale, refusal } = context
   if (!input.startsWith('skill restore ')) return undefined
   const name = input.slice(14).trim()
-  if (!name) return err('用法：/evolution skill restore <name>')
+  if (!name) return err(hostCommandText(locale, 'command.skillRestoreUsage'))
   const blocked = refusal('skill restore')
   if (blocked !== undefined) return blocked
   const curator = ctx.get('evolutionCurator') as { restore(name: string): Promise<{ ok: boolean; message: string }> } | undefined
