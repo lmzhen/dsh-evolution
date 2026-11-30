@@ -55,7 +55,9 @@
 - merge 模型根：`D:/dsh/skill-merge/models`，通过 profile `evolution-merge` config 配置；
 - `/evolution merge scan` 成功启动并 settled：runId `9b19e7a4…`，`phase=settled`、`stopReason=completed`、`pairCount=0`（fresh lab 技能库为空），`reportRef` 已写 reports；
 - 会话：`hi` 正常返回；`/evolution doctor`、`/evolution merge doctor` 在 UI 渲染为 `evolution · 诊断/state` 行；
-- 截图：`D:\dsh\_lab\b9-session.png`、`b9-merge-doctor.png`；
+- 截图：`D:\dsh\_lab\b9-session.png`、`b9-merge-doctor.png`、`b9-plugin-page.png`、`b9-plugin-detail.png`；
+- 插件页：`能力进化插件 v0.61.3`、`@lmzhen/dsh-evolution-all`、32 个组件 / 31 运行 / 1 停用，toggle 开启；
+- 插件详情：中文说明、`/evolution pending|doctor|maintain|curator` 入口、设置入口说明均正常渲染；
 - 发现的 fresh-profile P1：
   1. 平台 `ctx.fs` 默认 workspace-write sandbox 拒绝写 `$DSH_HOME/evolution/merge/...` → B3 已 supersede 为 io-node 唯一 default；
   2. fresh profile 无 merge 目录时 `normalizePairLedger` 先读 v3 再 bootstrap → 已修，新增 fresh-profile 测试。
