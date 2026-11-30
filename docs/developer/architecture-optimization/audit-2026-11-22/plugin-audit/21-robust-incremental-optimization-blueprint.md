@@ -264,6 +264,8 @@ HomeFence
 
 ### B4. 发现域与快照（P1-12）
 
+设计：`B4-discovery-snapshot-design.md`。
+
 改动：
 
 - 会话快照 put 与 projection journal 合并为**一次 store command**，同一事务；
