@@ -473,7 +473,9 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
         return serializeIndex([...merged.values()], onDisk.foreign)
       })
     } catch (error) {
-      throw new Error('run-index-persist-failed: ' + (error instanceof Error ? error.message : String(error)))
+      const failure = new Error('run-index-persist-failed: ' + (error instanceof Error ? error.message : String(error)))
+      ;(failure as { code?: string }).code = 'run-index-persist-failed'
+      throw failure
     }
   }
 

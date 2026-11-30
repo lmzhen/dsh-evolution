@@ -76,4 +76,13 @@ describe('run registry over the MVCC store', () => {
     await registry.settle(handle.id, { state: 'succeeded', resultRef: 'report.json' })
     expect(doc.runs.find(row => row.id === handle.id)).toMatchObject({ state: 'succeeded', resultRef: 'report.json' })
   })
+
+  it('refuses to settle a foreign running row whose owner is alive', async () => {
+    const { root, io, store } = await seeded()
+    const owner = newRunRegistry({ io, home: root, store, now: () => 1 })
+    const handle = await owner.begin('maintain')
+    const reader = newRunRegistry({ io, home: root, store, now: () => 2 })
+    await reader.load()
+    expect(await reader.settleOrphan(handle.id)).toBe(false)
+  })
 })

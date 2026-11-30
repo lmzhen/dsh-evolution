@@ -95,8 +95,8 @@ Port：
 
 ### 3.1 begin 持久化
 
-- `begin()` 的持久写失败必须 **throw**（typed `run-index-persist-failed`），不能返回 handle。
-- `persist()` 保留“读失败合并”的降级用于诊断，但新增 `persistRequired()` 给 begin/stage/settle 的关键路径；失败语义显式。
+- `begin()` 与 `settle()` 的持久写失败必须 **throw**（typed `run-index-persist-failed`），不能返回 handle / 不能静默丢终态。
+- `persist()` 保留“读失败合并”的降级用于诊断；`stage`/`supersede` 仍走 diagnostic（进度不是终态），不宣称全部写路径 required。
 - `begin` 的 `owned` 行在 persist 失败时回滚（不留在内存）。
 - exclusive 检查与 persist 在同一 fence/写序列内。
 
@@ -163,12 +163,12 @@ Port：
 结果：
 
 - 定向单元：49/49（含新 6）。
-- fast lane：816/816（修掉 `skill-observations` mtime flake：测试改用不同长度内容；B1 新增 12 个测试）。
-- full lane：2587/2587 通过（JSON；此前 target-claim EPERM 并发 flake 仍单独登记）。
+- fast lane：817/817（修掉 `skill-observations` mtime flake：测试改用不同长度内容；B1 新增 13 个测试）。
+- full lane：2589 tests，一次 2588/2589（`curator.spec.ts:2353` 并发 flake），单独重跑 75/75；完整重跑待提交后确认。
 
 未完成/明确 defer：
 
 - fence 强制化（B3，与 state authority 一起）；
-- legacy run index 的 foreign terminal merge 已有测试，但未新增双进程故障注入；
+- legacy run index 的 foreign terminal merge 已有测试，并新增 foreign-live settleOrphan 拒绝；未新增双进程进程杀故障注入；
 - `skill-observations` flake 已修；target-claim 并发 EPERM 未修，登记为 B9；
 - native/CI fast lane 仍受 B0 ADR 约束，B1 合并前必须绿。
