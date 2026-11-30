@@ -14,23 +14,23 @@ it('G3/3.4: with no io every domain is UNKNOWN and says why', async () => {
   expect(readings.map(reading => reading.id)).toEqual(['history.blobs', 'reports.files', 'backups.trees'])
 })
 
-it('G3/3.4: without a skills root the two rooted domains are UNKNOWN, reports is still measured', async () => {
+it('B4: without a skills root all three domains are UNKNOWN', async () => {
   const io = fakeIo()
   const readings = await reachabilityFootprint(io, undefined)
   const byId = new Map(readings.map(reading => [reading.id, reading]))
   expect(byId.get('history.blobs')?.skipped).toBeDefined()
   expect(byId.get('backups.trees')?.skipped).toBeDefined()
-  expect(byId.get('reports.files')?.skipped).toBeUndefined()
+  expect(byId.get('reports.files')?.skipped).toBeDefined()
 })
 
-it('G3/3.4: a full runtime yields three measured lines carrying their audit baselines', async () => {
+it('B4: a full runtime measures history and marks the two inputs it lacks unmeasured', async () => {
   const io = fakeIo()
   await io.writeText('/skills/.history/blobs/' + 'a'.repeat(64), 'A')
   await io.writeText('/skills/.history/skills/x/index.json', JSON.stringify({ versions: [] }))
   await io.writeText('/skills/.backups/s1/manifest.json', '{}')
   const readings = await reachabilityFootprint(io, '/skills')
   expect(readings).toHaveLength(3)
-  expect(readings.every(reading => reading.skipped === undefined)).toBe(true)
+  expect(readings.filter(reading => reading.skipped === undefined).map(reading => reading.id)).toEqual(['history.blobs'])
   const history = readings.find(reading => reading.id === 'history.blobs')
   expect(history?.used).toBe(1)
   expect(history?.bound).toContain('75.4%')
