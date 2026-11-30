@@ -29,11 +29,13 @@ export async function readJsonObject(
   request: Request,
   maxBytes: number = MAX_REQUEST_BODY_BYTES,
 ): Promise<Record<string, unknown> | null> {
+  const declared = Number(request.headers.get('content-length') ?? '')
+  if (Number.isFinite(declared) && declared > maxBytes) return null
   const buffer = await request.arrayBuffer()
   if (buffer.byteLength > maxBytes || buffer.byteLength === 0) return null
   let parsed: unknown
   try {
-    parsed = JSON.parse(Buffer.from(buffer).toString('utf8'))
+    parsed = JSON.parse(new TextDecoder().decode(buffer))
   } catch {
     return null
   }

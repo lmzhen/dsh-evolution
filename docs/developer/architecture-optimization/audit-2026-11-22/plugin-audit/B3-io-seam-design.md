@@ -111,8 +111,9 @@
 待续：
 
 - contract capability 从 ports 派生；
-- HTTP body content-length/流式/TextDecoder；
 - `.bak` 迁移读路径复核。
+
+已补：HTTP body 先看 content-length，再 arrayBuffer，TextDecoder 解码（不再 `Buffer.from`）。
 
 ## 7. 验收
 
