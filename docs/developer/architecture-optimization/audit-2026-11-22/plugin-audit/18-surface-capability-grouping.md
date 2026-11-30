@@ -2,7 +2,7 @@
 
 - 日期：2026-11-30
 - 状态：后端已实现（2026-11-30）；设置页切换与截图待做
-- 关联：`17-github-all-bundle-research.md`、`10-refactor-execution-plan.md`
+- 关联：`17-github-all-bundle-research.md`、`19-tool-inventory-review.md`、`10-refactor-execution-plan.md`
 - 目标：在“装完即用”和“可控制/可信”之间，给 22 个 model tool 定一个长期稳定的分组与颗粒度。
 
 ## 1. 先看用户而不是域

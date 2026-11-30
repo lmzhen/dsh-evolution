@@ -17,6 +17,7 @@ Design and execution plan:
 - `docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/14-pure-plugin-side-architecture.md`
 - `docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/17-github-all-bundle-research.md`
 - `docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/18-surface-capability-grouping.md`
+- `docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/19-tool-inventory-review.md`
 
 Current slice:
 
