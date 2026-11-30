@@ -1,7 +1,7 @@
 # B7 设计：core 层边界、manifest 派生、skill 真源
 
 - 日期：2026-11-30
-- 状态：设计，待实施
+- 状态：YAML 依赖已单源；layers/manifest/服务定义待实施
 - 范围：21 的 B7（P1-13/P1-19 + P2）
 - 不变量：core 分层方向单一；根 barrel 只减不增；tree manifest 只做派生诊断；skill 读决策只信 snapshot/tree；服务定义有类型，不靠 `as unknown as`。
 
@@ -57,7 +57,13 @@ platform:   evolution-platform imports only at adapter edges
 
 原则：行为不变，只拆文件；不新增抽象层，不复制逻辑。
 
-## 5. YAML 单一 Loader
+## 5. YAML 单一 Loader（已实施）
+
+- 源码只剩 `yaml` 一套 parser；`js-yaml` / `@types/js-yaml` 依赖已从 `evolution-core/package.json` 删除；
+- 不再有第二套解析器可漂移。
+
+### 原设计
+
 
 两套解析器收敛到 `evolution-platform` 的一个 Loader 方言：
 
