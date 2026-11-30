@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// B3: the family has one default IO provider and one atomic-write story.
-// - io-platform owns the default; io-node must not declare one.
-// - io-node is not a published bundle row.
-// - the retired family atomicWriteFiles writer must not come back.
+// B3 (2026-11-30 supersede): the family has one default IO provider.
+// - io-node owns the default (family home is outside the platform fs sandbox).
+// - io-platform is an optional provider and must not declare a second default.
+// - io-node is a published bundle row; the retired family atomicWriteFiles writer must not come back.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
 import { stripComments } from './lib-source-text.mjs'

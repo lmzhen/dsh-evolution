@@ -130,7 +130,7 @@ fresh web profile 实测（DSH 0.2.2-rc.5，lab-b9）：平台 `ctx.fs` 默认�
 
 ## 7. 验收
 
-- bundle rows 矩阵 only platform default；
+- bundle rows 矩阵：io-node 唯一 default；io-platform 可选（2026-11-30 supersede）；
 - `fs` 缺失/双 default 负例；
 - 无 `atomicWriteFiles`/`.bak` 生产写；
 - connection 错误冒泡；
