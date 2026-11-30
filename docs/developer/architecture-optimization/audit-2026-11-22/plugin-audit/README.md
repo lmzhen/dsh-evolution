@@ -51,7 +51,7 @@
 | [B2-merge-wiring-design](B2-merge-wiring-design.md) | B2 merge ports/unit/selector 收敛设计 | 已本地收口；两条 fixture 测试 B9 |
 | [B3-io-seam-design](B3-io-seam-design.md) | B3 IO/平台接缝收敛设计 | P1+body 已实施；contract capability deferred B8 |
 | [B4-discovery-snapshot-design](B4-discovery-snapshot-design.md) | B4 发现域快照/投影设计 | P1/P2 关键项已实施；单 store command 待续 |
-| [B5-concurrency-kit-design](B5-concurrency-kit-design.md) | B5 并发 kit 单源设计 | 设计，待实施 |
+| [B5-concurrency-kit-design](B5-concurrency-kit-design.md) | B5 并发 kit 单源设计 | kit/锁序/门禁/serial 单源已落地；lease/curator 明确不并入 |
 | [family-capability-matrix](family-capability-matrix.md) | 20 包功能矩阵 | 待 B0 评审冻结 |
 
 ## 汇总

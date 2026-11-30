@@ -287,6 +287,8 @@ HomeFence
 
 设计：`B5-concurrency-kit-design.md`。
 
+状态：kit/锁序/fileLock 门禁/serial 单源已落地；lease/curator 明确不并入。
+
 改动：
 
 - 把 `serial`、`lease`、`home-fence`、`target-lock`、`root-gate` 收进 `evolution-core/src/concurrency`；

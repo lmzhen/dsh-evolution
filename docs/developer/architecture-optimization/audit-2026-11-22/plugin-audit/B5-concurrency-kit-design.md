@@ -1,7 +1,7 @@
 # B5 设计：并发 kit 单源
 
 - 日期：2026-11-30
-- 状态：kit 已实施并接入 4 个 fence 写路径；全量迁移待续
+- 状态：kit 已落地；target/root lock 经 `MutationLockPort` 接入；lease/curator 明确不并入（见 §2.4）
 - 范围：21 的 B5；审计 07/08 的重复锁与串行原语
 - 不变量：锁序固定 `HomeFence → 进程内 serial → target/root gate → commit`；读路径不取共享锁；一个写入口；不新造跨进程锁原语。
 
@@ -70,6 +70,12 @@ withWrite({
 
 实施中：ViewSnapshotStore、DomainMapStore 手写 serial 已改用 `makeSerialQueue`。
 - 删除 `skill-store` 私有 Map 串行（迁入 kit）。
+
+### 2.4 明确不并入的部分
+
+- `LeaseStore` 是 run 级 liveness/runId 互斥，不是 tree 写锁；`withWrite` 不吞 lease 语义，避免把“持有 run”与“持有 tree”混成一个概念。
+- curator 的 `mutexDepth/mutexTail` 是 skip-if-busy 控制面语义（手动 run 被拒绝），不是串行排队；保留并单独测试。
+- 这两项不是遗漏，是 B5 的边界决定；若未来要并，先改契约再加测试。
 
 ### 2.2 锁序断言
 
