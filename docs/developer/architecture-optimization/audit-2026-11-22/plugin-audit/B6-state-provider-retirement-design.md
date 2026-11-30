@@ -97,6 +97,19 @@ host start
 
 ## 6. 实施状态（2026-11-30）
 
+### 6.1 真实 home 副本迁移演练
+
+- 源：`D:\dsh-homes\desktop\evolution`（生产 desktop v1 store，359 MB）；
+- 副本：`D:\dsh\_lab\b6-evolution`；
+- 命令：`migrateStateToV2(ctx,{io,home:copy})`，通过 overlay 构建产物执行；
+- 结果：
+  - `reviewSessions: 3`、`pending: 1`、`curator: false`；
+  - `.migrated-to-store-v2.json` 写入，`source/store-v2`、commitId 记录；
+  - `store-v2/head.json`、`commits/`、`objects/` 生成；
+  - v1 `state/store.json` SHA256 迁移前后一致：`EE53D782...DB3842`（未改写）。
+- 限制：这是**副本上的迁移函数演练**，不是真实 host 启动；host 启动路径由 `store-plugin` 自动调用，仍需 release rehearsal 真机验证。
+
+
 已实施：
 
 - pin `store` 且 v2 marker 存在时，启动直接报 `retired`，不再允许 v1 继续可写；
