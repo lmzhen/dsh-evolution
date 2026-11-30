@@ -4,7 +4,7 @@
 
 本文件把 [09-optimal-refactor-blueprint](09-optimal-refactor-blueprint.md) 从目标蓝图落成可执行的工程计划：当前→目标差距、平台 ADR、Kernel 详细设计、workstreams/里程碑、迁移/验收/回退。它是重构期间的**执行基线**；09 是目标基线，08 是约束基线。
 
-> 发布就绪与缺口见 `15-release-readiness.md`；GitHub all 形态调研见 `17-github-all-bundle-research.md`；能力面分组设计见 `18-surface-capability-grouping.md`；22 tool 职责/重叠/退出审查见 `19-tool-inventory-review.md`。
+> 发布就绪与缺口见 `15-release-readiness.md`；GitHub all 形态调研见 `17-github-all-bundle-research.md`；能力面分组设计见 `18-surface-capability-grouping.md`；20 tool（22 operation）职责/重叠/退出审查见 `19-tool-inventory-review.md`。
 - 能力面模式已实现：默认 `core`（7 tool）、`full`（22）、`read-only`（10）、`off`（0）、`custom`（四组开关）；tool 元数据带 `group` 与 `access`，只过滤 host 注册面，command/route/operation 不变。
 
 

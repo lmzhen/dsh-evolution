@@ -41,7 +41,7 @@
 | [16-cutover-release-plan](16-cutover-release-plan.md) | 新包 cutover/release 设计 | 未执行，随回退作废 |
 | [17-github-all-bundle-research](17-github-all-bundle-research.md) | GitHub all 形态插件调研 | 完成 |
 | [18-surface-capability-grouping](18-surface-capability-grouping.md) | 新包 tool 分组设计 | 仅作实验记录 |
-| [19-tool-inventory-review](19-tool-inventory-review.md) | 22 tool 职责/重叠/退出审查 | 仅作实验记录 |
+| [19-tool-inventory-review](19-tool-inventory-review.md) | 20 tool（22 operation）职责/重叠/退出审查 | 仅作实验记录 |
 | [20-rollback-decision-and-new-plan](20-rollback-decision-and-new-plan.md) | 回退决定与重新立项原则 | 已执行（归档） |
 | [21-robust-incremental-optimization-blueprint](21-robust-incremental-optimization-blueprint.md) | 旧 family 增量收敛蓝图（当前执行方案） | 执行中（B0） |
 | [B0-baseline-report](B0-baseline-report.md) | B0 测试/profile/state/能力矩阵基线 | 初测完成，待评审 |
