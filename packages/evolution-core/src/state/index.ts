@@ -230,12 +230,6 @@ export class EvolutionState extends Service {
     })()
   }
 
-  /** Read-only state access never takes the writer lock. */
-  private read<T>(task: (storage: EvolutionStateStorage) => Promise<T>): Promise<T> {
-    this.assertResolvable()
-    return (async () => await task(this.storage()))()
-  }
-
   /** Serialize state operations against the migration command across processes. */
   private async withStateLock<T>(task: () => Promise<T>): Promise<T> {
     await mkdir(this.home, { recursive: true })
@@ -258,11 +252,11 @@ export class EvolutionState extends Service {
 
   /** A2: refresh the mounted provider before a decision reads pending state. */
   reload(): Promise<void> {
-    return this.read(async storage => storage.reload?.() ?? Promise.resolve())
+    return this.run(async storage => storage.reload?.() ?? Promise.resolve())
   }
 
   loadReviewState(sessionId: string): Promise<ReviewStateRecord | null> {
-    return this.read(async storage => storage.loadReviewState(sessionId))
+    return this.run(async storage => storage.loadReviewState(sessionId))
   }
 
   saveReviewState(sessionId: string, record: ReviewStateRecord): Promise<void> {
@@ -270,7 +264,7 @@ export class EvolutionState extends Service {
   }
 
   loadCuratorState(): Promise<CuratorStateRecord | null> {
-    return this.read(async storage => storage.loadCuratorState())
+    return this.run(async storage => storage.loadCuratorState())
   }
 
   saveCuratorState(record: CuratorStateRecord): Promise<void> {

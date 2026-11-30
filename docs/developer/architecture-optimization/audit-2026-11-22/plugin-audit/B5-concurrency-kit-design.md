@@ -121,7 +121,7 @@ withWrite({
 - `withWrite` 增加 `fileLock` 层；`skill-store.withMutationLock` 改走 kit；`state` 的 `state.lock` 改走 kit；
 - 新增 fileLock 顺序测试；
 - state 迁移入口改为 `withWrite({fence, fileLock})`，消除 state.lock→HomeFence 的 ABBA；
-- state 读方法改走无锁 `read()`，读路径不再取 state.lock。
+- state 的迁移窗口读仍保留 state.lock（迁移一致性契约，测试要求），不与 `withRead` 的无锁读混为一谈。
 - `ViewSnapshotStore`/`DomainMapStore` 手写 serial 已改用 core `makeSerialQueue`。
 
 结果：fast 821 tests，一次 820/821（`store-provider` 并发 flake）。
