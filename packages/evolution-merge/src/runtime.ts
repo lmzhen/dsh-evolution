@@ -171,6 +171,31 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
       const agentless = context?.agentless === true
       const detached = deps.detached !== false
       const params = paramsOf()
+      // ONE channel-ports factory: common fields (including stageHooks) are fixed here,
+      // so a new command can only pass its screening/resolve differences.
+      const channelBase = (runId: string, cards: readonly SkillCard[]) => ({
+        io: deps.io, home: deps.home, runId, cards,
+        channel: deps.channel, parent, allow: deps.allow,
+        ...(deps.cwd === undefined ? {} : { cwd: deps.cwd }),
+        timeoutMs: params.mergePairTimeoutMinutes * 60_000,
+        approval: params.mergeApproval,
+        commitPort: skillLibraryPort(deps.skills), now: deps.now,
+        ...(resolvedUnit === undefined ? {} : { unit: resolvedUnit }),
+        ...(params.limitsSnapshot === undefined ? {} : { limits: params.limitsSnapshot.skillLimits }),
+        ...(deps.isBlocked === undefined ? {} : { isBlocked: deps.isBlocked }),
+        ...stageHooks,
+      })
+      const round2Base = (cards: readonly SkillCard[]) => ({
+        io: deps.io, home: deps.home, cards,
+        channel: deps.channel, parent, allow: deps.allow,
+        ...(deps.cwd === undefined ? {} : { cwd: deps.cwd }),
+        timeoutMs: params.mergePairTimeoutMinutes * 60_000,
+        commitPort: skillLibraryPort(deps.skills), now: deps.now,
+        ...(resolvedUnit === undefined ? {} : { unit: resolvedUnit }),
+        ...(params.limitsSnapshot === undefined ? {} : { limits: params.limitsSnapshot.skillLimits }),
+        ...(deps.isBlocked === undefined ? {} : { isBlocked: deps.isBlocked }),
+        ...stageHooks,
+      })
       if (command.verb === 'pair') {
         const signal = new AbortController().signal
         if (command.a === command.b) return fail('pair', 'pair-same-source', 'merge pair 需要两个不同技能源：' + command.a, '重新指定两个不同的 family-managed 技能')
@@ -234,16 +259,8 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
           ...(detached ? { detached: true } : {}),
           makePorts: (runId) => {
             const ports = createChannelScanPorts({
-              io: deps.io, home: deps.home, runId, cards,
+              ...channelBase(runId, cards),
               screening: () => Promise.resolve(pair),
-              channel: deps.channel, parent, allow: deps.allow,
-              ...(deps.cwd === undefined ? {} : { cwd: deps.cwd }),
-              timeoutMs: params.mergePairTimeoutMinutes * 60_000,
-              approval,
-              commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(resolvedUnit === undefined ? {} : { unit: resolvedUnit }),
-            ...(params.limitsSnapshot === undefined ? {} : { limits: params.limitsSnapshot.skillLimits }),
-              ...(deps.isBlocked === undefined ? {} : { isBlocked: deps.isBlocked }),
-              ...stageHooks,
             })
             return forced === undefined ? ports : { ...ports, round1: () => Promise.resolve({ kind: 'merge' as const, decision: forced }) }
           },
@@ -279,7 +296,7 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
           cards,
           ...(detached ? { detached: true } : {}),
           makePorts: runId => createChannelScanPorts({
-            io: deps.io, home: deps.home, runId, cards,
+            ...channelBase(runId, cards),
             resolve: async candidate => {
               const live = await deps.cards(signal)
               return live.some(card => card.name === candidate.a) && live.some(card => card.name === candidate.b)
@@ -299,14 +316,6 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
                 ...(reportOnly === undefined ? {} : { reportOnly }),
               })
             },
-            channel: deps.channel, parent, allow: deps.allow,
-            ...(deps.cwd === undefined ? {} : { cwd: deps.cwd }),
-            timeoutMs: params.mergePairTimeoutMinutes * 60_000,
-            approval: params.mergeApproval,
-            commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(resolvedUnit === undefined ? {} : { unit: resolvedUnit }),
-            ...(params.limitsSnapshot === undefined ? {} : { limits: params.limitsSnapshot.skillLimits }),
-            ...(deps.isBlocked === undefined ? {} : { isBlocked: deps.isBlocked }),
-            ...stageHooks,
           }),
         })
         if (!result.ok) return failRun('scan', result.message, '修复后重新 scan；run 报告见 /evolution merge report', result)
@@ -329,20 +338,12 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
           notes: ['candidates --retry ' + row.id],
           cards,
           makePorts: runId => createChannelScanPorts({
-            io: deps.io, home: deps.home, runId, cards,
+            ...channelBase(runId, cards),
             screening: async () => [pairCandidate],
             resolve: async candidate => {
               const live = await deps.cards(signal)
               return live.some(card => card.name === candidate.a) && live.some(card => card.name === candidate.b)
             },
-            channel: deps.channel, parent, allow: deps.allow,
-            ...(deps.cwd === undefined ? {} : { cwd: deps.cwd }),
-            timeoutMs: params.mergePairTimeoutMinutes * 60_000,
-            approval: params.mergeApproval,
-            commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(resolvedUnit === undefined ? {} : { unit: resolvedUnit }),
-            ...(params.limitsSnapshot === undefined ? {} : { limits: params.limitsSnapshot.skillLimits }),
-            ...(deps.isBlocked === undefined ? {} : { isBlocked: deps.isBlocked }),
-            ...stageHooks,
           }),
         })
         if (!result.ok) return failRun('candidates', result.message, '修复后重试 candidates --retry', result)
@@ -483,24 +484,12 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
           pairTimeoutMinutes: params.mergePairTimeoutMinutes,
           ...(deps.isOwnerActive === undefined ? {} : { isOwnerActive: deps.isOwnerActive }),
           makePorts: runId => createChannelScanPorts({
-            io: deps.io, home: deps.home, runId, cards, screening: pair,
-            channel: deps.channel, parent, allow: deps.allow,
-            ...(deps.cwd === undefined ? {} : { cwd: deps.cwd }),
-            timeoutMs: params.mergePairTimeoutMinutes * 60_000,
-            approval: params.mergeApproval, commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(resolvedUnit === undefined ? {} : { unit: resolvedUnit }),
-            ...(params.limitsSnapshot === undefined ? {} : { limits: params.limitsSnapshot.skillLimits }),
-            ...(deps.isBlocked === undefined ? {} : { isBlocked: deps.isBlocked }),
-            ...stageHooks,
+            ...channelBase(runId, cards),
+            screening: pair,
           }),
           round2WithRun: createNewChildRound2({
-            io: deps.io, home: deps.home, cards, channel: deps.channel, parent,
+            ...round2Base(cards),
             parentRunId: (runId: string) => runId,
-            allow: deps.allow, ...(deps.cwd === undefined ? {} : { cwd: deps.cwd }),
-            timeoutMs: params.mergePairTimeoutMinutes * 60_000,
-            commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(resolvedUnit === undefined ? {} : { unit: resolvedUnit }),
-            ...(params.limitsSnapshot === undefined ? {} : { limits: params.limitsSnapshot.skillLimits }),
-            ...(deps.isBlocked === undefined ? {} : { isBlocked: deps.isBlocked }),
-            ...stageHooks,
           }),
         })
         if (!result.ok) return failRun('resume', result.message, '修复后重新 resume；run 报告见 /evolution merge report', result)
@@ -599,14 +588,8 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
           ports: {
             stage: createStageForCards({ io: deps.io, home: deps.home, runId: command.id, cards, now: deps.now }),
             round2: createNewChildRound2({
-              io: deps.io, home: deps.home, cards, channel: deps.channel, parent,
+              ...round2Base(cards),
               parentRunId: (runId: string) => runId,
-              allow: deps.allow, ...(deps.cwd === undefined ? {} : { cwd: deps.cwd }),
-              timeoutMs: params.mergePairTimeoutMinutes * 60_000,
-              commitPort: skillLibraryPort(deps.skills), now: deps.now, ...(resolvedUnit === undefined ? {} : { unit: resolvedUnit }),
-            ...(params.limitsSnapshot === undefined ? {} : { limits: params.limitsSnapshot.skillLimits }),
-              ...(deps.isBlocked === undefined ? {} : { isBlocked: deps.isBlocked }),
-              ...stageHooks,
             }),
           },
         })

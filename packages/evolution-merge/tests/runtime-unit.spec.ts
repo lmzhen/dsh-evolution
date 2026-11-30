@@ -12,4 +12,6 @@ it('constructs MergeUnitTransactions for a real SkillLibrary and skips fakes', a
   const real = new SkillLibrary(home, io, DEFAULT_SKILL_LIMITS)
   expect(unitFor({ io, home, skills: real, now: () => 1 } as never)).toBeInstanceOf(MergeUnitTransactions)
   expect(unitFor({ io, home, skills: {} as never, now: () => 1 } as never)).toBeUndefined()
+  const injected = { marker: true } as unknown as MergeUnitTransactions
+  expect(unitFor({ io, home, skills: {} as never, unit: injected, now: () => 1 } as never)).toBe(injected)
 })

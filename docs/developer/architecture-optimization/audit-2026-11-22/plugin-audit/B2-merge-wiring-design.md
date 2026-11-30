@@ -1,7 +1,7 @@
 # B2 设计：merge 生产接线收敛
 
 - 日期：2026-11-30
-- 状态：实施中；核心接线已提交，ports factory 待下一提交
+- 状态：核心接线+ports factory 已提交；专项测试待补
 - 范围：21 的 B2；审计 P1-7（resume 漏 stageHooks）、P1-8（unitFor 双实例）、P1-9（selector 双实现）
 - 不变量：一次 run 只有一个 UnitTransaction、一个 ports 工厂、一个 selector 实现；生产路径与测试路径必须是同一对象。
 
@@ -97,9 +97,15 @@ function makeRunPorts(runId: string, mode: RunMode, options: {...}): {
 
 结果：fast 817/817、full 2589/2589（overlay 从改动后源码；engine lib 在 overlay 重建，未入库）。
 
+已实施补充：
+
+- channel 调用全部改为 `channelBase(runId, cards)`，round2 调用改为 `round2Base(cards)`；common 字段（含 stageHooks、unit、limits、isBlocked）只在一处；
+- `unitFor` 保留一个 per-runtime fallback 实例，并新增 injected-unit 测试。
+
+结果：fast 817/817、full 2589/2589。
+
 待完成：
 
-- 6 处 ports 组装完全收敛为一个 factory（当前只修了字段泄漏，未消除重复）；
 - 真实 resume round2 stageHooks 测试；
 - unit-run-inactive 装配测试；
 - worker selector fixture 端到端。
