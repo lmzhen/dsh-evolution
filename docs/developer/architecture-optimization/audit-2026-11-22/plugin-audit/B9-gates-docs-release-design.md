@@ -43,6 +43,7 @@
   - io-platform 在 workspace-write sandbox 下无法写 family home → io-node 恢复唯一 default；
   - fresh merge state bootstrap 顺序错误 → 新增测试；
 - 复核 P2-1 已复验：`state-auto` 6/6、`store-migration` 10/10、`store-provider` 5/5（overlay 本地）；
+- **full lane 串行全绿**：2594/2594（`--maxWorkers=1`；并行模式下 curator/installer 的已知时序 flake 不再出现）；
 - UI 截图已入库：`evidence/b9-*.png`；
 - 仍未完成：Linux CI vendor 复验、最终 tag 发布。
 
