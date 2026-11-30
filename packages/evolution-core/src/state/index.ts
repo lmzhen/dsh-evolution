@@ -170,6 +170,7 @@ export class EvolutionState extends Service {
         return
       }
       if (this.providerName === PROVIDER_STORE) {
+        if (isStoreV2Active(this.home)) throw new Error('evolution-state: provider \"' + PROVIDER_STORE + '\" is retired once the v2 marker exists; pin \"' + PROVIDER_STORE_V2 + '\"')
         const marker = join(this.home, 'state', STATE_MIGRATION_MARKER)
         if (!existsSync(marker)) throw new Error('evolution-state: provider "' + PROVIDER_STORE + '" is pinned but the migration marker is missing; refusing to read an empty store as authority')
         this.assertMarkerStore()

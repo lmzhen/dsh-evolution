@@ -6,6 +6,9 @@ import EvolutionState from '../../src/state/index.ts'
 import { tempRoot } from '../../../test-support/temp-home.ts'
 import { mountStateStack } from '../../../test-support/state-stack.ts'
 import { provideActivationReady } from '../../../test-support/activation.ts'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { STATE_V2_MIGRATION_MARKER } from '../../src/state/constants.ts'
 
 describe('evolution-state', () => {
   it('delegates to the mounted storage provider', async () => {
@@ -72,4 +75,21 @@ describe('evolution-state', () => {
     await pinnedCtx.plugin(EvolutionState, { provider: 'domain' })
     expect(pinnedCtx.evolutionState).toBeDefined()
   })
+})
+
+it('B6: pinning v1 store after the v2 marker is a retired-provider error', async () => {
+  const home = await tempRoot('dsh-state-retired-')
+  const ctx = await mountStateStack(home)
+  const base = ctx.evolutionStateStorage.provider('domain')
+  ctx.evolutionStateStorage.registerProvider({ ...base, name: 'store' })
+  await mkdir(join(home, 'state'), { recursive: true })
+  await writeFile(join(home, 'state', STATE_V2_MIGRATION_MARKER), '{}')
+  const previous = process.env.DSH_EVOLUTION_HOME
+  process.env.DSH_EVOLUTION_HOME = home
+  try {
+    await expect(ctx.plugin(EvolutionState, { provider: 'store' })).rejects.toThrow(/retired/)
+  } finally {
+    if (previous === undefined) delete process.env.DSH_EVOLUTION_HOME
+    else process.env.DSH_EVOLUTION_HOME = previous
+  }
 })

@@ -1,7 +1,7 @@
 # B6 设计：state provider 3→2 与 v1 退休
 
 - 日期：2026-11-30
-- 状态：设计，待实施
+- 状态：v1 退休 guard 已实施；3→2 迁移/单次 staged 待续
 - 范围：21 的 B6（P1-14）；85 的“一个 store provider、legacy 一次性导入”
 - 不变量：一个可写 state 权威（store-v2）；domain 只作迁移源；v1 `store` 不再可写；迁移失败 load 失败；不双写、不双跳。
 
@@ -95,7 +95,21 @@ host start
 - 新版本发现 v1 无 marker 时只做一次性导入，不删数据；
 - 回退旧版本：v2 marker/head 已存在时旧版本不识别，会按 v1 启动 → 必须在迁移前备份；回退边界写入 release notes。
 
-## 6. 验收
+## 6. 实施状态（2026-11-30）
+
+已实施：
+
+- pin `store` 且 v2 marker 存在时，启动直接报 `retired`，不再允许 v1 继续可写；
+- 测试：`state.spec.ts` 新增退休 guard 用例（pre-tag 7/7）。
+
+待续：
+
+- v1→v2 一次性迁移与 marker；
+- 单次 staged migration，删除 double-hop；
+- domain 只读写拒绝；
+- 并发启动/中断恢复/回退测试。
+
+## 7. 验收
 
 - 已装 v1 / v2 / domain profile 升级；
 - v1 迁移后读一致；
