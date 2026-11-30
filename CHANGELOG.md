@@ -1,3 +1,9 @@
+## 0.62.2 (2026-12-01) — aux review 并发上限 2 → 8
+
+- `AUX_REVIEW_CONCURRENCY = 8`：aux review 的进程内信号量从 2 提到 8，减少多会话同时触发时的排队；排队过长会让父会话前缀缓存过期，把热 review 变成冷 prefill；
+- 这个信号量只是 provider/CPU 预算，不是正确性保护：跨 review 的写入仍由 review write locks 与 mutation-authority lease 按资源串行；
+- README 与并发预算测试同步；前台注入模式不受该信号量约束。
+
 ## 0.62.1 (2026-11-30) — review 总 timeout 默认 300s
 
 - `reviewTimeoutMs` 默认值从 120s 提高到 300s（`DEFAULT_REVIEW_TIMEOUT_MS` 单一 home），给冷前缀、长上下文、多轮工具调用的 review 留出完成时间；

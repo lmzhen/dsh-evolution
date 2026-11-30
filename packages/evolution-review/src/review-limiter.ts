@@ -1,13 +1,22 @@
 /**
  * Process-local bound on concurrent AUX reviews.
  *
- * The family deliberately keeps this small: one semaphore for the plugin
- * instance, no per-session or weighted fairness. A review waits for a slot
- * before its first model request; the bounded queue is what keeps a burst of
- * sessions from opening unbounded LLM streams.
+ * One semaphore for the plugin instance, no per-session or weighted fairness.
+ * A review waits for a slot before its first model request; the bounded queue
+ * keeps a burst of sessions from opening unbounded LLM streams. This is a
+ * provider/CPU budget, not a correctness guard: cross-review writes are already
+ * serialized by the review write locks and the mutation-authority lease.
+ *
+ * 8 slots matches the observed burst size of normal multi-session use: a long
+ * queue can outlive the parent prefix cache and turn a warm aux review into a
+ * cold one. Callers that need a different budget can construct their own
+ * limiter; this constant is the shipped default.
  *
  * @module @deepseek-ai/dsh-evolution-review/review-limiter
  */
+
+/** Shipped default for concurrent aux reviews. */
+export const AUX_REVIEW_CONCURRENCY = 8
 
 /** A tiny FIFO semaphore whose waiters can be aborted by unload/timeout. */
 export class ReviewLimiter {

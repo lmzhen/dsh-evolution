@@ -14,7 +14,7 @@ import { nativeReviewToolChannel, type ReviewToolChannel } from './review-tool-c
 import { PtcReviewToolHost } from './review-ptc-channel.ts'
 import { createReviewChildAgent } from '@deepseek-ai/dsh-evolution-platform/review-child'
 import { ReviewWriteLocks } from './review-write-locks.ts'
-import { ReviewLimiter } from './review-limiter.ts'
+import { AUX_REVIEW_CONCURRENCY, ReviewLimiter } from './review-limiter.ts'
 // 0.2.x replaced the shared `{ kind: 'plugin', plugin }` source with a merge-extensible
 // map: each producer declares its own kind in its own module, and there is no shared
 // catch-all plugin kind (llm/src/message.ts:103-115).
@@ -1045,7 +1045,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
    */
   let inFlightControllers = new Set<AbortController>()
   const reviewWriteLocks = new ReviewWriteLocks()
-  const auxLimiter = new ReviewLimiter(2)
+  // Provider/CPU budget only; correctness writes are guarded per resource below.
+  const auxLimiter = new ReviewLimiter(AUX_REVIEW_CONCURRENCY)
   let ptcToolHost: PtcReviewToolHost | undefined
 
 /**
