@@ -23,6 +23,7 @@ import { emptyStateDocument } from './document.ts'
 import { StoreKernel } from '../store/store-kernel.ts'
 import type { StoreWriterFence } from '../store/types.ts'
 import { liveHomeFence } from '../mutation-authority.ts'
+import { withWrite } from '../concurrency/index.ts'
 import { STATE_V2_MIGRATION_MARKER, STATE_V2_PENDING_MARKER, PROVIDER_STORE_V2 } from './constants.ts'
 import { readStoreActivation, storeV2ActivationPath } from './activation.ts'
 import { parseRunIndexDocument, type RunIndexDocument } from '../run-registry.ts'
@@ -181,7 +182,8 @@ async function migrateDomainToStoreUnlocked(ctx: Context, options: StateMigratio
 export async function migrateDomainToStore(ctx: Context, options: StateMigrationOptions): Promise<StateMigrationResult> {
   const home = options.home ?? evolutionHome()
   await mkdir(home, { recursive: true })
-  return withFileLock(join(home, 'state.lock'), () => migrateDomainToStoreUnlocked(ctx, { ...options, home }))
+  const fence = options.fence ?? liveHomeFence(ctx, home)
+  return await withWrite({ fence, fileLock: async task => await withFileLock(join(home, 'state.lock'), task) }, () => migrateDomainToStoreUnlocked(ctx, { ...options, home, fence }))
 }
 
 /** Result of the explicit v2 migration; `source` names the authority the document was read from. */
@@ -201,7 +203,8 @@ export async function migrateStateToV2(ctx: Context, options: StateMigrationOpti
   // v1 writers serialize on state.lock; the source read, head bootstrap and
   // marker write must sit inside the same lock or a concurrent v1 save can fall
   // into neither medium.
-  return withFileLock(join(home, 'state.lock'), () => migrateStateToV2Unlocked(ctx, { ...options, home }))
+  const fence = options.fence ?? liveHomeFence(ctx, home)
+  return await withWrite({ fence, fileLock: async task => await withFileLock(join(home, 'state.lock'), task) }, () => migrateStateToV2Unlocked(ctx, { ...options, home, fence }))
 }
 
 async function migrateStateToV2Unlocked(ctx: Context, options: StateMigrationOptions): Promise<StateV2MigrationResult> {

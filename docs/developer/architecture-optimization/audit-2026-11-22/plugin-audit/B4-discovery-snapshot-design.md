@@ -87,11 +87,13 @@ ready(snapshot) | absent | stale(epoch) | failed(reason)
 已实施：
 
 - `ViewSnapshotStore.put` 失败记录本进程 `failed` 并抛 typed `snapshot-unavailable`；
-- `isFrozen` 对 failed 返回 false（不冻结整个会话），成功后清除 failed；
+- `isFrozen` 只对“已存在且 epoch 旧”的快照冻结；missing/failed 都可投影，成功后清除 failed；
 - `snapshotFailure()` 诊断入口；
-- `ProjectionJournal` 无 mtime backend 不再使用读缓存，避免两宿主互相覆盖；
+- `ProjectionJournal` 删除读缓存；put/remove/removeView 的 read+write 全部在 `fence.run` 内，顺序 fence→serial；
 - 删除 `DomainMapStore.rollback()` 与 transact 内 `.bak` 写；
-- 测试：failed put 不冻结/可重试、no-mtime journal 双实例、domain-map 不再 rollback。
+- `footprint` 将 reading.unmeasured 转成 `skipped`，不再伪造 measured 0；
+- state 迁移入口改为 `withWrite({fence, fileLock})`，锁序 HomeFence→state.lock；
+- 测试：failed put 不冻结/可重试、journal RMW 双实例、domain-map 不再 rollback、reachability unmeasured。
 
 结果：
 

@@ -86,10 +86,9 @@ export class ViewSnapshotStore {
    */
   async isFrozen(sessionId: string, currentFeatureEpoch: string): Promise<boolean> {
     const snapshot = await this.get(sessionId)
-    // A failed write is not a legacy session: freezing it would silently disable
-    // projection for the whole session. Let projection run; a later put retries.
-    if (snapshot === undefined && this.failed.has(sessionId)) return false
-    return snapshot === undefined || snapshot.featureEpoch !== currentFeatureEpoch
+    // Missing/failed snapshots are not a reason to disable projection: only an
+    // explicit old-epoch snapshot is frozen. A later put records the identity.
+    return snapshot !== undefined && snapshot.featureEpoch !== currentFeatureEpoch
   }
 
   /** Diagnostic: why this process considers a session's snapshot failed. */

@@ -22,17 +22,15 @@ class Io implements EvolutionIoLike {
 const base = { text: '', source: {}, entries: [], update: false } as unknown as CatalogCapture
 const record = (sessionId: string, viewKey: string, createdAt: number): ProjectionJournalRecord => ({ sessionId, viewKey, projectionDigest: 'd', codecVersion: '1', mapVersion: 'm', policyDigest: 'p', base, createdAt })
 
-it('reads the journal file once and keeps concurrent writes', async () => {
+it('keeps concurrent writes with a fenced read-modify-write', async () => {
   const io = new Io()
   const journal = new ProjectionJournal(io, 'journal.json')
   await Promise.all([
     journal.put(record('s', 'v1', 1)),
     journal.put(record('s', 'v2', 2)),
   ])
-  expect(io.reads).toBe(1)
   expect(await journal.latest('s', 'v2', '1')).toMatchObject({ viewKey: 'v2' })
   expect(await journal.latest('s', 'v1', '1')).toMatchObject({ viewKey: 'v1' })
-  expect(io.reads).toBe(1)
 })
 
 it('B4: no-mtime backend re-reads the journal instead of losing another host write', async () => {
@@ -53,7 +51,7 @@ it('B4: no-mtime backend re-reads the journal instead of losing another host wri
   expect(await first.latest('s', 'v2', '1')).toMatchObject({ viewKey: 'v2' })
 })
 
-it('does not publish a cache entry when the write fails', async () => {
+it('failed write leaves no record', async () => {
   const io = new Io()
   const journal = new ProjectionJournal(io, 'journal.json')
   const original = io.writeText.bind(io)
@@ -63,7 +61,7 @@ it('does not publish a cache entry when the write fails', async () => {
   expect(await journal.get('s', 'v1', 'd', '1')).toBeUndefined()
 })
 
-it('invalidates the cache when an external writer changes the file mtime', async () => {
+it('re-reads when an external writer changes the file', async () => {
   const io = new Io()
   const journal = new ProjectionJournal(io, 'journal.json')
   await journal.put(record('s', 'v1', 1))

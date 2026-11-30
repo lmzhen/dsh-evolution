@@ -16,13 +16,13 @@ function io(): EvolutionIoLike {
   }
 }
 
-it('freezes legacy sessions and older epochs', async () => {
+it('freezes only older epochs; missing snapshots project', async () => {
   const store = new ViewSnapshotStore(io(), 'snapshots.json')
   const snapshot = { sessionId: 's1', viewKey: 'v1', cwd: '/w', viewCatalogDigest: 'c', mapVersion: 'm', configDigest: 'cfg', featureEpoch: 'old', createdAt: 1 }
   await store.put(snapshot)
   expect(await store.isFrozen('s1', 'new')).toBe(true)
   expect(await store.isFrozen('s1', 'old')).toBe(false)
-  expect(await store.isFrozen('missing', 'new')).toBe(true)
+  expect(await store.isFrozen('missing', 'new')).toBe(false)
   expect((await store.get('s1'))?.viewKey).toBe('v1')
   await store.put({ ...snapshot, viewKey: 'v2' })
   expect((await store.get('s1'))?.viewKey).toBe('v1')

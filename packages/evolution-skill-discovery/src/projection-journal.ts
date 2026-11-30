@@ -30,8 +30,6 @@ export class ProjectionJournal {
   private readonly path: string
   private readonly maxRecords: number
   private readonly fence: DiscoveryFence | undefined
-  private cache: JournalFile | undefined
-  private cacheMtime: number | null | undefined
   private readonly serial = makeSerialQueue()
 
   constructor(io: EvolutionIoLike, path: string, options: { readonly maxRecords?: number | undefined; readonly fence?: DiscoveryFence | undefined } = {}) {
@@ -41,45 +39,38 @@ export class ProjectionJournal {
     this.fence = options.fence
   }
 
-  private async persist(next: JournalFile): Promise<void> {
-    const write = async (): Promise<void> => { await this.io.writeText(this.path, JSON.stringify(next)) }
-    if (this.fence !== undefined) await this.fence.run(write)
-    else await write()
-    // Publish only after the bytes landed: a failed write must not leave a
-    // cache entry claiming a record that is not durable.
-    this.cache = next
-    this.cacheMtime = this.io.mtime === undefined ? null : await this.io.mtime(this.path)
-  }
-
   private async read(): Promise<JournalFile> {
-    // A cache without an invalidation channel is a lost-write trap when two
-    // hosts share the home: only a backend with mtime may serve the cache.
-    if (this.cache !== undefined && this.io.mtime !== undefined) {
-      if (this.cacheMtime !== undefined) {
-        const stamp = await this.io.mtime(this.path)
-        if (stamp !== null && this.cacheMtime !== null && stamp !== this.cacheMtime) this.cache = undefined
-      }
-      if (this.cache !== undefined) return this.cache
-    }
     const content = await this.io.readText(this.path)
-    if (content === null) { this.cache = { schemaVersion: 1, records: {} }; this.cacheMtime = this.io.mtime === undefined ? null : await this.io.mtime(this.path); return this.cache }
+    if (content === null) return { schemaVersion: 1, records: {} }
     try {
       const parsed = JSON.parse(content) as { schemaVersion?: unknown; records?: unknown }
-      this.cache = parsed.schemaVersion === 1 && typeof parsed.records === 'object' && parsed.records !== null
+      return parsed.schemaVersion === 1 && typeof parsed.records === 'object' && parsed.records !== null
         ? { schemaVersion: 1, records: parsed.records as JournalFile['records'] }
         : { schemaVersion: 1, records: {} }
-    } catch { this.cache = { schemaVersion: 1, records: {} } }
-    this.cacheMtime = this.io.mtime === undefined ? null : await this.io.mtime(this.path)
-    return this.cache
+    } catch { return { schemaVersion: 1, records: {} } }
+  }
+
+  /**
+   * One fenced read-modify-write. The read MUST be inside the fence: a read
+   * outside it lets two hosts write from the same snapshot and lose a record.
+   * Order is fence → serial, matching the family's write kit.
+   */
+  private async update(task: (current: JournalFile) => JournalFile): Promise<void> {
+    const run = async (): Promise<void> => {
+      const next = task(await this.read())
+      await this.io.writeText(this.path, JSON.stringify(next))
+    }
+    const serialized = async (): Promise<void> => await this.serial(run)
+    if (this.fence !== undefined) await this.fence.run(serialized)
+    else await serialized()
   }
 
   /** Persist one projection record; later records with the same key win. */
   async put(record: ProjectionJournalRecord): Promise<void> {
-    await this.serial(async () => {
-      const current = await this.read()
+    await this.update(current => {
       const records = { ...current.records, [keyOf(record)]: record }
       const ordered = Object.entries(records).sort((left, right) => right[1].createdAt - left[1].createdAt).slice(0, this.maxRecords)
-      await this.persist({ schemaVersion: 1, records: Object.fromEntries(ordered) })
+      return { schemaVersion: 1, records: Object.fromEntries(ordered) }
     })
   }
 
@@ -100,21 +91,19 @@ export class ProjectionJournal {
 
   /** Delete one record after a successful restore. */
   async remove(sessionId: string, viewKey: string, projectionDigest: string, codecVersion: string): Promise<void> {
-    await this.serial(async () => {
-      const current = await this.read()
+    await this.update(current => {
       const records = { ...current.records }
       delete records[keyOf({ sessionId, viewKey, projectionDigest, codecVersion })]
-      await this.persist({ schemaVersion: 1, records })
+      return { schemaVersion: 1, records }
     })
   }
 
   /** Delete every record for one session/view after a successful restore. */
   async removeView(sessionId: string, viewKey: string, _codecVersion: string): Promise<void> {
-    await this.serial(async () => {
-      const current = await this.read()
-      const records = Object.fromEntries(Object.entries(current.records).filter(([, record]) =>
-        record.sessionId !== sessionId || record.viewKey !== viewKey))
-      await this.persist({ schemaVersion: 1, records })
-    })
+    await this.update(current => ({
+      schemaVersion: 1,
+      records: Object.fromEntries(Object.entries(current.records).filter(([, record]) =>
+        record.sessionId !== sessionId || record.viewKey !== viewKey)),
+    }))
   }
 }
