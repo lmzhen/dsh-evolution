@@ -10,7 +10,7 @@
 
 不再追求“先造新架构、再补功能”。目标是在旧 family 内部收敛出一套**可执行边界 + 单一事实源 + 单一运行路径**：
 
-- **一个安装面**：`evolution-all`/`host` 仍是唯一用户安装入口，20 个包继续存在；
+- **一个主安装入口**：`evolution-all` 是用户主入口；`host`/`agent`/`preset` 是同一产品的装配形态，20 个包继续存在；
 - **一个状态权威**：store-v2 唯一可写；domain 只做迁移源；v1 store 按 marker 证据退休；
 - **一个 IO 出口**：平台 `ctx.fs` + `dsh-atomic-write`；家族不再维护第二套原子写；
 - **一个锁秩序**：HomeFence → 进程内串行 → target/root lock → commit；
