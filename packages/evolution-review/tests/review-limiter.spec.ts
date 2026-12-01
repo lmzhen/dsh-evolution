@@ -1,9 +1,10 @@
 // @tier fast
 import { expect, it } from 'vitest'
-import { AUX_REVIEW_CONCURRENCY, ReviewLimiter } from '../src/review-limiter.ts'
+import { AUX_REVIEW_CONCURRENCY, AUX_REVIEW_QUEUE_TIMEOUT_MS, ReviewLimiter } from '../src/review-limiter.ts'
 
 it('shipped aux concurrency budget allows eight reviews at once', async () => {
   expect(AUX_REVIEW_CONCURRENCY).toBe(8)
+  expect(AUX_REVIEW_QUEUE_TIMEOUT_MS).toBe(30_000)
   const limiter = new ReviewLimiter(AUX_REVIEW_CONCURRENCY)
   const releases = await Promise.all(Array.from({ length: AUX_REVIEW_CONCURRENCY }, () => limiter.acquire()))
   expect(releases.every(release => typeof release === 'function')).toBe(true)

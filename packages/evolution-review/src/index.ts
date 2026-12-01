@@ -14,7 +14,7 @@ import { nativeReviewToolChannel, type ReviewToolChannel } from './review-tool-c
 import { PtcReviewToolHost } from './review-ptc-channel.ts'
 import { createReviewChildAgent } from '@deepseek-ai/dsh-evolution-platform/review-child'
 import { ReviewWriteLocks } from './review-write-locks.ts'
-import { AUX_REVIEW_CONCURRENCY, ReviewLimiter } from './review-limiter.ts'
+import { AUX_REVIEW_CONCURRENCY, AUX_REVIEW_QUEUE_TIMEOUT_MS, ReviewLimiter } from './review-limiter.ts'
 // 0.2.x replaced the shared `{ kind: 'plugin', plugin }` source with a merge-extensible
 // map: each producer declares its own kind in its own module, and there is no shared
 // catch-all plugin kind (llm/src/message.ts:103-115).
@@ -1126,11 +1126,17 @@ function snapshotReviewParent(agent: Agent): Agent {
       ctx.logger.info('dsh-evolution-review: minimal preset has no family review surface')
       return true
     }
-    // Cutoff is the caller's boundary (turn/end), taken synchronously before
-    // any lease wait so later goal-loop turns can never leak into the review.
-    const reviewParent = snapshotReviewParent(agent)
-    const header = session.requestHeader()
-    if (header === undefined) { releaseKind(); ctx.logger.warn('dsh-evolution-review: aux review skipped — parent has no request header'); return false }
+    // The trigger boundary is the exact prefix the foreground just sent. If
+    // another turn advances the log while this review waits for capacity, the
+    // old prefix may be cold and a newer prefix is not the debt's boundary;
+    // defer instead of freezing either one. This also keeps the review's
+    // no-new-turn cutoff without a mid-turn snapshot.
+    const triggerSeq = session.seq
+    // Reserve capacity BEFORE freezing the parent prefix. A review that waits
+    // for a slot must not hold a stale snapshot whose provider cache can expire
+    // while it waits; the snapshot is taken only after admission, against the
+    // exact trigger boundary. The queue wait has its own budget and is not
+    // charged to reviewTimeoutMs (which starts below, after admission).
     const llm = llmPort(ctx)?.streamRaw
     const toolsService = toolsPort(ctx)
     const tools = toolsService?.execute
@@ -1139,19 +1145,68 @@ function snapshotReviewParent(agent: Agent): Agent {
       ctx.logger.warn('dsh-evolution-review: aux review skipped — llm/tools service is not mounted')
       return false
     }
+    const controller = new AbortController()
+    inFlightControllers.add(controller)
+    let queueTimedOut = false
+    const queueTimer = setTimeout(() => { queueTimedOut = true; controller.abort() }, AUX_REVIEW_QUEUE_TIMEOUT_MS)
+    let limiterRelease: (() => void) | undefined
+    try {
+      limiterRelease = await auxLimiter.acquire(controller.signal)
+    } finally {
+      clearTimeout(queueTimer)
+    }
+    if (limiterRelease === undefined || controller.signal.aborted) {
+      limiterRelease?.()
+      releaseKind()
+      inFlightControllers.delete(controller)
+      ctx.logger.warn(queueTimedOut
+        ? 'dsh-evolution-review: aux review queue wait exceeded ' + String(AUX_REVIEW_QUEUE_TIMEOUT_MS) + 'ms — debt deferred to the next boundary'
+        : 'dsh-evolution-review: aux review queue aborted (plugin unloading) — debt deferred to the next boundary')
+      return false
+    }
+    let slotReleased = false
+    const releaseSlot = (): void => {
+      if (slotReleased) return
+      slotReleased = true
+      limiterRelease?.()
+    }
+    // A queued turn may have advanced the log while this review waited. The
+    // frozen prefix must be the trigger boundary, not a newer (or mid-turn)
+    // one; defer and retry at the next boundary.
+    if (session.seq !== triggerSeq) {
+      releaseKind()
+      inFlightControllers.delete(controller)
+      releaseSlot()
+      ctx.logger.warn('dsh-evolution-review: parent advanced before aux review admission — debt deferred')
+      return false
+    }
+    const reviewParent = snapshotReviewParent(agent)
+    const header = session.requestHeader()
+    if (header === undefined) {
+      releaseKind()
+      inFlightControllers.delete(controller)
+      releaseSlot()
+      ctx.logger.warn('dsh-evolution-review: aux review skipped — parent has no request header')
+      return false
+    }
     const liveAuthority = () => ctx.get('evolutionMutationAuthority') as { lease?: { acquire(owner: 'background_review', runId: string, ttlMs?: number): Promise<{ ok: true; token: { id: string; owner: string; runId: string; epoch: number } } | { ok: false; reason: string }>; release(token: { id: string; owner: string; runId: string; epoch: number }): Promise<void>; renew(token: { id: string; owner: string; runId: string; epoch: number }): Promise<unknown | null> } } | undefined
     const authority = liveAuthority()
     let leaseToken: { id: string; owner: string; runId: string; epoch: number } | undefined
     if (authority?.lease !== undefined) {
       const lease = await authority.lease.acquire('background_review', 'review:' + session.id + ':' + kind, Math.max(config.reviewTimeoutMs + 30_000, 60_000)).catch(() => undefined)
-      if (lease === undefined) { releaseKind(); ctx.logger.warn('dsh-evolution-review: aux review skipped — lease acquire failed'); return false }
-      if (!lease.ok) { releaseKind(); ctx.logger.warn('dsh-evolution-review: aux review already leased (' + lease.reason + ')'); return false }
+      if (lease === undefined || !lease.ok) {
+        releaseKind()
+        inFlightControllers.delete(controller)
+        releaseSlot()
+        ctx.logger.warn(lease === undefined
+          ? 'dsh-evolution-review: aux review skipped — lease acquire failed'
+          : 'dsh-evolution-review: aux review already leased (' + lease.reason + ')')
+        return false
+      }
       leaseToken = lease.token
     }
     const reviewId = 'aux-' + randomUUID()
     const startedAt = Date.now()
-    const controller = new AbortController()
-    inFlightControllers.add(controller)
     let timedOut = false
     const timer = setTimeout(() => { timedOut = true; controller.abort() }, config.reviewTimeoutMs)
     let leaseRenewTimer: ReturnType<typeof setInterval> | undefined
@@ -1181,6 +1236,7 @@ function snapshotReviewParent(agent: Agent): Agent {
       clearTimeout(timer)
       if (leaseRenewTimer !== undefined) clearInterval(leaseRenewTimer)
       inFlightControllers.delete(controller)
+      releaseSlot()
       if (leaseToken !== undefined && authority?.lease !== undefined) await authority.lease.release(leaseToken).catch(() => {})
       ctx.logger.warn('dsh-evolution-review: aux review setup failed: ' + (error instanceof Error ? error.message : String(error)))
       return false
@@ -1197,10 +1253,7 @@ function snapshotReviewParent(agent: Agent): Agent {
       let hitRoundLimit = false
       let report: { summary: string; memoryChanged: boolean; skillsChanged: readonly string[]; unresolved: readonly string[] } | undefined
       let error: string | undefined
-      let limiterRelease: (() => void) | undefined
       try {
-        limiterRelease = await auxLimiter.acquire(controller.signal)
-        if (limiterRelease === undefined) throw new Error('aux review queue aborted')
         const prompt = reviewPrompt(kind, 'aux') + '\n\n' + AUX_COMPLETION_INSTRUCTION + (channel.instruction === undefined ? '' : '\n\n' + channel.instruction)
         const result = await withReviewContext({ reviewId, runId: reviewId, reads: new Set<string>() }, () => runReview({
           parent: reviewParent,
@@ -1241,7 +1294,7 @@ function snapshotReviewParent(agent: Agent): Agent {
         status = timedOut ? 'timeout' : controller.signal.aborted ? 'aborted' : 'failed'
         ctx.logger.warn('dsh-evolution-review: aux review failed: ' + error)
       } finally {
-        limiterRelease?.()
+        releaseSlot()
         clearTimeout(timer)
         if (leaseRenewTimer !== undefined) clearInterval(leaseRenewTimer)
         const finishedAt = Date.now()

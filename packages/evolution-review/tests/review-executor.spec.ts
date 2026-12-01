@@ -48,7 +48,7 @@ function llm(script: StreamChunk[][]): ReviewLlmPort & { requests: unknown[] } {
   return {
     requests,
     stream(options) {
-      expect('sessionId' in (options as object)).toBe(false)
+      expect((options as { sessionId?: unknown }).sessionId).toBe(SessionId('parent'))
       requests.push(options)
       const next = script.shift()
       if (next === undefined) throw new Error('unexpected request')

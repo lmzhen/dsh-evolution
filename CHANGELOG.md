@@ -1,3 +1,11 @@
+## 0.62.3 (2026-12-01) — review 先准入后快照：队列不再冻结前缀
+
+- aux review 先拿并发 slot，再冻结父会话前缀；排队期间不持有快照，不会出现“冻结后排队等缓存过期”；
+- 队列等待使用独立 30s 预算（`AUX_REVIEW_QUEUE_TIMEOUT_MS`），`reviewTimeoutMs` 只在实际准入后开始计时；
+- 准入后要求父会话 seq 仍等于触发边界；排队期间父会话推进则延迟到下一个边界，绝不冻结半轮或更新后的前缀；
+- review 请求携带父会话 `sessionId`，与前台请求共用 provider 的路由/会话头；
+- README 说明：若 provider 不支持分支前缀缓存，`cacheReadTokens` 接近 0 时应切回 `reviewMode: inject`。
+
 ## 0.62.2 (2026-12-01) — aux review 并发上限 2 → 8
 
 - `AUX_REVIEW_CONCURRENCY = 8`：aux review 的进程内信号量从 2 提到 8，减少多会话同时触发时的排队；排队过长会让父会话前缀缓存过期，把热 review 变成冷 prefill；

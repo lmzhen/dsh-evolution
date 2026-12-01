@@ -18,6 +18,12 @@
 /** Shipped default for concurrent aux reviews. */
 export const AUX_REVIEW_CONCURRENCY = 8
 
+/** Maximum time a review may wait for a concurrency slot before the debt is
+ * deferred to the next boundary. Kept separate from reviewTimeoutMs: queue
+ * wait is not review execution time, and a prefix frozen through a long queue
+ * may already be cold when the first request starts. */
+export const AUX_REVIEW_QUEUE_TIMEOUT_MS = 30_000
+
 /** A tiny FIFO semaphore whose waiters can be aborted by unload/timeout. */
 export class ReviewLimiter {
   private active = 0

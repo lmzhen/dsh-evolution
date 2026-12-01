@@ -283,6 +283,7 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
       const stream = streamReviewModel(llm, {
         provider: header.config.provider,
         model: header.config.model,
+        sessionId: parent.session.id,
         ...(header.config.reasoningEffort === undefined ? {} : { reasoningEffort: header.config.reasoningEffort }),
         ...(header.config.temperature === undefined ? {} : { temperature: header.config.temperature }),
         ...(header.config.maxTokens === undefined ? {} : { maxTokens: header.config.maxTokens }),
