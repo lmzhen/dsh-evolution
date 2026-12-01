@@ -1,3 +1,11 @@
+## 0.62.4 (2026-12-01) — review 边界冻结 + 计数清零同事务
+
+- 删除 aux review 专用并发队列/信号量：aux 与 inject 一样在完成回合边界立即启动，由 provider/LLM 层承担背压；不再存在“排队拖延总结”或“排队后前缀过期”的插件路径；
+- 前缀快照在 turn/end 处理器内**同步**冻结，早于任何 await；
+- 阈值计数在同一个 review-state 事务里、与 `advanceReview` 一起清零；删除排程后的 `consumeReviewDebt`，消除“清零晚于新一轮计数”导致擦掉新计数的竞态；
+- 删除 `state.rerun` 的完成即重跑路径：同一 session+kind 单飞，第二次边界返回 false 并保留 debt，不再可能从半轮/中途快照启动第二次 review；
+- review 请求继续携带父会话 `sessionId`；README 说明 aux 无插件级并发上限、provider 缓存不命中时切 `inject`。
+
 ## 0.62.3 (2026-12-01) — review 先准入后快照：队列不再冻结前缀
 
 - aux review 先拿并发 slot，再冻结父会话前缀；排队期间不持有快照，不会出现“冻结后排队等缓存过期”；

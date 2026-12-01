@@ -14,7 +14,6 @@ import { nativeReviewToolChannel, type ReviewToolChannel } from './review-tool-c
 import { PtcReviewToolHost } from './review-ptc-channel.ts'
 import { createReviewChildAgent } from '@deepseek-ai/dsh-evolution-platform/review-child'
 import { ReviewWriteLocks } from './review-write-locks.ts'
-import { AUX_REVIEW_CONCURRENCY, AUX_REVIEW_QUEUE_TIMEOUT_MS, ReviewLimiter } from './review-limiter.ts'
 // 0.2.x replaced the shared `{ kind: 'plugin', plugin }` source with a merge-extensible
 // map: each producer declares its own kind in its own module, and there is no shared
 // catch-all plugin kind (llm/src/message.ts:103-115).
@@ -443,7 +442,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // the rollback path. Accepted + documented (plan v20 C-3①); the same
   // statement lives on evolution-curator's acquireMutex.
   /** Aux mode runs at most one plugin-side review per parent session; a second trigger only sets rerun. */
-  const auxRunning = sessionState.add('auxRunning', new Map<SessionId, Map<'memory' | 'skill', { rerun?: 'memory' | 'skill' }>>())
+  const auxRunning = sessionState.add('auxRunning', new Map<SessionId, Set<'memory' | 'skill'>>())
   const policy = () => (ctx.get('evolutionPolicy') as { get(): PolicySnapshot } | undefined)?.get()
 
   /**
@@ -764,6 +763,16 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         // thresholds fired before the task ended).
         resetOnFire: false,
       })
+      // Counter reset and the completed-turn boundary that will schedule the
+      // review are the SAME state transaction. The old post-schedule reset could
+      // run after a newer turn had already advanced the counters and wipe it.
+      if (event.data.reason.kind === 'completed' && params().reviewMode === 'aux') {
+        const pendingAtBoundary = mergeDebt(pendingCadenceReviews.get(session.id), advanced.debt)
+        if (pendingAtBoundary !== undefined) {
+          if (pendingAtBoundary.memory) state.turnsSinceMemory = 0
+          if (pendingAtBoundary.skill) state.turnsSinceSkill = 0
+        }
+      }
       await stateService?.saveReviewState(session.id, state)
     })
     const debt = advanced.debt
@@ -802,11 +811,11 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         // decision: BOTH modes complete after the task — the old immediate
         // 'inject' contract is superseded, 0.3.39).
         if (params().reviewMode === 'aux') {
+          // The counters were reset in the same state transaction as
+          // advanceReview above, at this exact completed-turn boundary. A kind
+          // that fails to schedule stays latched for retry; it must not re-arm
+          // by leaving old counters behind.
           const scheduled = await scheduleAuxDebt(session, agent, pendingDebt, signal, 'cadence')
-          // A7: only a debt whose review actually scheduled is consumed. A failed/blocked kind
-          // keeps its counters and is written back, so a transient lease/child failure retries at
-          // the next boundary instead of silently dropping this segment's review.
-          if (scheduled.scheduled !== undefined) await consumeReviewDebt(session.id, scheduled.scheduled)
           if (scheduled.failed !== undefined) pendingCadenceReviews.set(session.id, scheduled.failed)
           return
         }
@@ -1045,8 +1054,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
    */
   let inFlightControllers = new Set<AbortController>()
   const reviewWriteLocks = new ReviewWriteLocks()
-  // Provider/CPU budget only; correctness writes are guarded per resource below.
-  const auxLimiter = new ReviewLimiter(AUX_REVIEW_CONCURRENCY)
   let ptcToolHost: PtcReviewToolHost | undefined
 
 /**
@@ -1092,27 +1099,18 @@ function snapshotReviewParent(agent: Agent): Agent {
 
 
 
-  async function consumeReviewDebt(sessionId: SessionId, debt: ReviewDebt): Promise<void> {
-    await withReviewStateLock(sessionId, async () => {
-      const service = ctx.get('evolutionState')
-      const state = await service?.loadReviewState(sessionId)
-      if (state === undefined || state === null) return
-      if (debt.memory) state.turnsSinceMemory = 0
-      if (debt.skill) state.turnsSinceSkill = 0
-      await service?.saveReviewState(sessionId, state)
-    })
-  }
-
   async function tryAuxReview(session: Session, agent: Agent, kind: 'memory' | 'skill', signal: { toolCalls: number; userChars: number; assistantChars: number }, reason: 'cadence' | 'completion'): Promise<boolean> {
-    let runningByKind = auxRunning.get(session.id)
-    if (runningByKind === undefined) { runningByKind = new Map(); auxRunning.set(session.id, runningByKind) }
-    const running = runningByKind.get(kind)
-    if (running !== undefined) { running.rerun = kind; return true }
-    const state: { rerun?: 'memory' | 'skill' } = {}
-    runningByKind.set(kind, state)
+    let running = auxRunning.get(session.id)
+    if (running === undefined) { running = new Set(); auxRunning.set(session.id, running) }
+    // A second boundary for the same kind does not start a second review and
+    // does not consume the debt either: return false so the caller keeps the
+    // debt latched for the next completed boundary. This is the single-flight
+    // rule that prevents the same segment from producing two summaries.
+    if (running.has(kind)) return false
+    running.add(kind)
     const releaseKind = (): void => {
-      runningByKind!.delete(kind)
-      if (runningByKind!.size === 0) auxRunning.delete(session.id)
+      running!.delete(kind)
+      if (running!.size === 0) auxRunning.delete(session.id)
     }
     // The minimal preset deliberately has no skill loader/catalog; the runtime
     // guard hides the family tools, and no auxiliary review should be scheduled.
@@ -1126,17 +1124,17 @@ function snapshotReviewParent(agent: Agent): Agent {
       ctx.logger.info('dsh-evolution-review: minimal preset has no family review surface')
       return true
     }
-    // The trigger boundary is the exact prefix the foreground just sent. If
-    // another turn advances the log while this review waits for capacity, the
-    // old prefix may be cold and a newer prefix is not the debt's boundary;
-    // defer instead of freezing either one. This also keeps the review's
-    // no-new-turn cutoff without a mid-turn snapshot.
-    const triggerSeq = session.seq
-    // Reserve capacity BEFORE freezing the parent prefix. A review that waits
-    // for a slot must not hold a stale snapshot whose provider cache can expire
-    // while it waits; the snapshot is taken only after admission, against the
-    // exact trigger boundary. The queue wait has its own budget and is not
-    // charged to reviewTimeoutMs (which starts below, after admission).
+    // This function is called only from a turn/end handler. Freeze the prefix
+    // synchronously, before any await: the review boundary is the completed
+    // turn that produced the debt, not a later queue/admission point. The
+    // turn-end state lock already reset the counters at this same boundary.
+    const reviewParent = snapshotReviewParent(agent)
+    const header = session.requestHeader()
+    if (header === undefined) {
+      releaseKind()
+      ctx.logger.warn('dsh-evolution-review: aux review skipped — parent has no request header')
+      return false
+    }
     const llm = llmPort(ctx)?.streamRaw
     const toolsService = toolsPort(ctx)
     const tools = toolsService?.execute
@@ -1147,48 +1145,8 @@ function snapshotReviewParent(agent: Agent): Agent {
     }
     const controller = new AbortController()
     inFlightControllers.add(controller)
-    let queueTimedOut = false
-    const queueTimer = setTimeout(() => { queueTimedOut = true; controller.abort() }, AUX_REVIEW_QUEUE_TIMEOUT_MS)
-    let limiterRelease: (() => void) | undefined
-    try {
-      limiterRelease = await auxLimiter.acquire(controller.signal)
-    } finally {
-      clearTimeout(queueTimer)
-    }
-    if (limiterRelease === undefined || controller.signal.aborted) {
-      limiterRelease?.()
-      releaseKind()
-      inFlightControllers.delete(controller)
-      ctx.logger.warn(queueTimedOut
-        ? 'dsh-evolution-review: aux review queue wait exceeded ' + String(AUX_REVIEW_QUEUE_TIMEOUT_MS) + 'ms — debt deferred to the next boundary'
-        : 'dsh-evolution-review: aux review queue aborted (plugin unloading) — debt deferred to the next boundary')
-      return false
-    }
-    let slotReleased = false
-    const releaseSlot = (): void => {
-      if (slotReleased) return
-      slotReleased = true
-      limiterRelease?.()
-    }
-    // A queued turn may have advanced the log while this review waited. The
-    // frozen prefix must be the trigger boundary, not a newer (or mid-turn)
-    // one; defer and retry at the next boundary.
-    if (session.seq !== triggerSeq) {
-      releaseKind()
-      inFlightControllers.delete(controller)
-      releaseSlot()
-      ctx.logger.warn('dsh-evolution-review: parent advanced before aux review admission — debt deferred')
-      return false
-    }
-    const reviewParent = snapshotReviewParent(agent)
-    const header = session.requestHeader()
-    if (header === undefined) {
-      releaseKind()
-      inFlightControllers.delete(controller)
-      releaseSlot()
-      ctx.logger.warn('dsh-evolution-review: aux review skipped — parent has no request header')
-      return false
-    }
+    let timedOut = false
+    const timer = setTimeout(() => { timedOut = true; controller.abort() }, config.reviewTimeoutMs)
     const liveAuthority = () => ctx.get('evolutionMutationAuthority') as { lease?: { acquire(owner: 'background_review', runId: string, ttlMs?: number): Promise<{ ok: true; token: { id: string; owner: string; runId: string; epoch: number } } | { ok: false; reason: string }>; release(token: { id: string; owner: string; runId: string; epoch: number }): Promise<void>; renew(token: { id: string; owner: string; runId: string; epoch: number }): Promise<unknown | null> } } | undefined
     const authority = liveAuthority()
     let leaseToken: { id: string; owner: string; runId: string; epoch: number } | undefined
@@ -1196,8 +1154,8 @@ function snapshotReviewParent(agent: Agent): Agent {
       const lease = await authority.lease.acquire('background_review', 'review:' + session.id + ':' + kind, Math.max(config.reviewTimeoutMs + 30_000, 60_000)).catch(() => undefined)
       if (lease === undefined || !lease.ok) {
         releaseKind()
+        clearTimeout(timer)
         inFlightControllers.delete(controller)
-        releaseSlot()
         ctx.logger.warn(lease === undefined
           ? 'dsh-evolution-review: aux review skipped — lease acquire failed'
           : 'dsh-evolution-review: aux review already leased (' + lease.reason + ')')
@@ -1207,8 +1165,6 @@ function snapshotReviewParent(agent: Agent): Agent {
     }
     const reviewId = 'aux-' + randomUUID()
     const startedAt = Date.now()
-    let timedOut = false
-    const timer = setTimeout(() => { timedOut = true; controller.abort() }, config.reviewTimeoutMs)
     let leaseRenewTimer: ReturnType<typeof setInterval> | undefined
     if (leaseToken !== undefined && authority?.lease !== undefined) {
       leaseRenewTimer = setInterval(() => {
@@ -1236,7 +1192,6 @@ function snapshotReviewParent(agent: Agent): Agent {
       clearTimeout(timer)
       if (leaseRenewTimer !== undefined) clearInterval(leaseRenewTimer)
       inFlightControllers.delete(controller)
-      releaseSlot()
       if (leaseToken !== undefined && authority?.lease !== undefined) await authority.lease.release(leaseToken).catch(() => {})
       ctx.logger.warn('dsh-evolution-review: aux review setup failed: ' + (error instanceof Error ? error.message : String(error)))
       return false
@@ -1294,7 +1249,6 @@ function snapshotReviewParent(agent: Agent): Agent {
         status = timedOut ? 'timeout' : controller.signal.aborted ? 'aborted' : 'failed'
         ctx.logger.warn('dsh-evolution-review: aux review failed: ' + error)
       } finally {
-        releaseSlot()
         clearTimeout(timer)
         if (leaseRenewTimer !== undefined) clearInterval(leaseRenewTimer)
         const finishedAt = Date.now()
@@ -1356,13 +1310,12 @@ function snapshotReviewParent(agent: Agent): Agent {
         active?.delete(kind)
         if (active !== undefined && active.size === 0) auxRunning.delete(session.id)
         inFlightControllers.delete(controller)
-        // A dispose failure must not strand the lease or the rerun; the scope
-        // teardown is best-effort after the review record has been emitted.
+        // A dispose failure must not strand the lease; the scope teardown is
+        // best-effort after the review record has been emitted.
         try { await reviewChild?.dispose() } catch (disposeError) {
           ctx.logger.warn('dsh-evolution-review: PTC review child dispose failed: ' + (disposeError instanceof Error ? disposeError.message : String(disposeError)))
         }
         if (leaseToken !== undefined && authority?.lease !== undefined) await authority.lease.release(leaseToken).catch(() => {})
-        if (state.rerun !== undefined) void tryAuxReview(session, agent, state.rerun, signal, reason)
       }
     })()
     return true
@@ -1383,7 +1336,6 @@ function snapshotReviewParent(agent: Agent): Agent {
     for (const controller of inFlightControllers) controller.abort()
     inFlightControllers = new Set<AbortController>()
     reviewWriteLocks.dispose()
-    auxLimiter.dispose()
     ptcToolHost?.dispose()
     sessionState.dispose()
   }, 'dsh-evolution-review.cleanup')

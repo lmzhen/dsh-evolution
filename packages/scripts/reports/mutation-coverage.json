@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedBy": "packages/scripts/verify-mutations.mjs --probes",
-  "generatedAt": "2026-12-01T01:50:49.265Z",
+  "generatedAt": "2026-12-01T02:31:08.742Z",
   "records": [
     {
       "probe": "beh-approval-owner-audit",
@@ -53,8 +53,8 @@
     },
     {
       "probe": "beh-review-inject-fallback",
-      "signature": "feb738dde516c96cc88bb425ecea55a0f0bb91edaf9088cc66bb8c80dc67c5b1",
-      "provenAt": "2026-12-01T01:50:49.257Z",
+      "signature": "07753a050c84ea49152f6ba1e5795eaca7f9f3cb01b7e502f9c24aeb9dac3186",
+      "provenAt": "2026-12-01T02:31:08.735Z",
       "tree": "overlay"
     },
     {

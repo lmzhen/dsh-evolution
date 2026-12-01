@@ -223,7 +223,6 @@
         "evolution-review::tests/review-executor-real-tools.spec.ts",
         "evolution-review::tests/review-executor-skill-write.spec.ts",
         "evolution-review::tests/review-executor.spec.ts",
-        "evolution-review::tests/review-limiter.spec.ts",
         "evolution-review::tests/review-notice.spec.ts",
         "evolution-review::tests/review-ptc-channel.spec.ts",
         "evolution-review::tests/review-write-locks.spec.ts",
@@ -826,7 +825,6 @@
         "evolution-review::tests/review-executor-real-tools.spec.ts",
         "evolution-review::tests/review-executor-skill-write.spec.ts",
         "evolution-review::tests/review-executor.spec.ts",
-        "evolution-review::tests/review-limiter.spec.ts",
         "evolution-review::tests/review-mode-default.spec.ts",
         "evolution-review::tests/review-notice.spec.ts",
         "evolution-review::tests/review-ptc-channel.spec.ts",
@@ -1547,7 +1545,6 @@
         "evolution-review::tests/review-executor-real-tools.spec.ts",
         "evolution-review::tests/review-executor-skill-write.spec.ts",
         "evolution-review::tests/review-executor.spec.ts",
-        "evolution-review::tests/review-limiter.spec.ts",
         "evolution-review::tests/review-mode-default.spec.ts",
         "evolution-review::tests/review-notice.spec.ts",
         "evolution-review::tests/review-ptc-channel.spec.ts",
@@ -2216,7 +2213,6 @@
         "evolution-review::tests/review-executor-real-tools.spec.ts",
         "evolution-review::tests/review-executor-skill-write.spec.ts",
         "evolution-review::tests/review-executor.spec.ts",
-        "evolution-review::tests/review-limiter.spec.ts",
         "evolution-review::tests/review-mode-default.spec.ts",
         "evolution-review::tests/review-notice.spec.ts",
         "evolution-review::tests/review-ptc-channel.spec.ts",
@@ -2393,11 +2389,11 @@
   "counts": {
     "fast": {
       "gates": 70,
-      "specs": 168
+      "specs": 167
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 478
+      "specs": 477
     },
     "ci-only": {
       "gates": 10,
@@ -2405,16 +2401,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 478
+      "specs": 477
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 549
+      "specs": 548
     }
   },
   "specs": {
-    "total": 549,
-    "marked": 549,
+    "total": 548,
+    "marked": 548,
     "unmarked": 0
   }
 }
