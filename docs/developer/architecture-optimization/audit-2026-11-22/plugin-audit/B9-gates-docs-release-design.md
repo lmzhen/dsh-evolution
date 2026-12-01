@@ -50,6 +50,7 @@
 - **已发布 0.62.1**：tag `v0.62.1`，release run `46452622431`（cohort 首跑 test-only ENOENT flake，rerun 后全绿）；20 包 `@lmzhen/*@0.62.1` latest=0.62.1；本版只改 `DEFAULT_REVIEW_TIMEOUT_MS` 120s→300s、README 与默认值测试；issue #27 已回复并附 3080 长会话 aux 实测（616k 前缀，3 请求，`cacheReadTokens=619136`，`inputTokens=327`，约 11.8s completed）。
 - **已发布 0.62.2**：tag `v0.62.2`，release run `46460616145`（validate/verify 各遇一次 test-only ENOENT 与 npm 传播 404，rerun 后全绿）；aux review 进程内并发从 2 提到 8（`AUX_REVIEW_CONCURRENCY`），README/测试同步；issue #27 已补充说明。
 - **已发布 0.62.3**：tag `v0.62.3`，release run `46556773455` 全绿；aux review 改为先准入后快照——排队不冻结前缀、排队预算 30s 与 review timeout 分离、准入后校验触发 seq、review 请求携带 parent sessionId；从机制上消除“排队等缓存过期 + timeout 被排队吃掉”；issue #27 已补充架构说明。
+- **已发布 0.62.4**：tag `v0.62.4`，release run `46561734966` 全绿；修正 0.62.3 的边界漂移：删除 aux 并发队列/信号量、快照在任何 await 前同步冻结、阈值计数与 advanceReview 同一 state 事务清零、删除排程后 consumeReviewDebt 与 state.rerun 中途重跑；三个不变量（同边界单发、冻结点=清零点、无中途快照）由代码结构保证；issue #27 已更正说明。
 
 
 ## 1.5 vendor 模型与 scan 功能验证（2026-11-30）
