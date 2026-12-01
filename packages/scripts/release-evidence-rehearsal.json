@@ -1,15 +1,15 @@
 {
-  "note": "0.62.2: aux review concurrency 8; S1-S4 carried forward and bound to 0.62.2 dist",
-  "familyVersion": "0.62.2",
+  "note": "0.62.3: review admission before prefix snapshot; S1-S4 carried forward and bound to 0.62.3 dist",
+  "familyVersion": "0.62.3",
   "spikes": [
     {
       "face": "web",
       "hostVersion": "0.2.2-rc.5",
-      "familyVersion": "0.62.2",
-      "startedAt": "2026-11-30T16:13:21.667Z",
-      "artifactSha256": "25ca99883457e04d82bbb90960ca88f8d0d0d8bab50862acdb0e34ac7f003f45",
+      "familyVersion": "0.62.3",
+      "startedAt": "2026-12-01T01:52:27.845Z",
+      "artifactSha256": "c833b3aa0088418296321ae2810daab77525d2e6bbb24eec7c040c01273a9e5c",
       "inputsSha256": "4feec231e03556c5b36a4a41cffa7f2b5d373997928abd8c7b9d3da32963be5e",
-      "commit": "5ebd5e65219c921bb6f6e0861a602f1a82f23f93",
+      "commit": "a1058a50559edf116f0bea8769df0c790e061cc8",
       "spike": "S1",
       "verdict": "pass",
       "readings": {
@@ -27,11 +27,11 @@
     {
       "face": "web",
       "hostVersion": "0.2.2-rc.5",
-      "familyVersion": "0.62.2",
-      "startedAt": "2026-11-30T16:13:21.667Z",
-      "artifactSha256": "25ca99883457e04d82bbb90960ca88f8d0d0d8bab50862acdb0e34ac7f003f45",
+      "familyVersion": "0.62.3",
+      "startedAt": "2026-12-01T01:52:27.845Z",
+      "artifactSha256": "c833b3aa0088418296321ae2810daab77525d2e6bbb24eec7c040c01273a9e5c",
       "inputsSha256": "4feec231e03556c5b36a4a41cffa7f2b5d373997928abd8c7b9d3da32963be5e",
-      "commit": "5ebd5e65219c921bb6f6e0861a602f1a82f23f93",
+      "commit": "a1058a50559edf116f0bea8769df0c790e061cc8",
       "spike": "S2",
       "verdict": "pass",
       "readings": {
@@ -49,28 +49,28 @@
     {
       "face": "web",
       "hostVersion": "0.2.2-rc.5",
-      "familyVersion": "0.62.2",
-      "startedAt": "2026-11-30T16:13:21.667Z",
-      "artifactSha256": "25ca99883457e04d82bbb90960ca88f8d0d0d8bab50862acdb0e34ac7f003f45",
+      "familyVersion": "0.62.3",
+      "startedAt": "2026-12-01T01:52:27.845Z",
+      "artifactSha256": "c833b3aa0088418296321ae2810daab77525d2e6bbb24eec7c040c01273a9e5c",
       "inputsSha256": "4feec231e03556c5b36a4a41cffa7f2b5d373997928abd8c7b9d3da32963be5e",
-      "commit": "5ebd5e65219c921bb6f6e0861a602f1a82f23f93",
+      "commit": "a1058a50559edf116f0bea8769df0c790e061cc8",
       "spike": "S3",
       "verdict": "pass",
       "readings": {
         "diagnosticsSchemaVersion": 2,
         "facts": 7,
         "runtime": 8,
-        "familyVersion": "0.62.2"
+        "familyVersion": "0.62.3"
       }
     },
     {
       "face": "headless",
       "hostVersion": "0.2.2-rc.5",
-      "familyVersion": "0.62.2",
-      "startedAt": "2026-11-30T16:13:21.667Z",
-      "artifactSha256": "25ca99883457e04d82bbb90960ca88f8d0d0d8bab50862acdb0e34ac7f003f45",
+      "familyVersion": "0.62.3",
+      "startedAt": "2026-12-01T01:52:27.845Z",
+      "artifactSha256": "c833b3aa0088418296321ae2810daab77525d2e6bbb24eec7c040c01273a9e5c",
       "inputsSha256": "4feec231e03556c5b36a4a41cffa7f2b5d373997928abd8c7b9d3da32963be5e",
-      "commit": "5ebd5e65219c921bb6f6e0861a602f1a82f23f93",
+      "commit": "a1058a50559edf116f0bea8769df0c790e061cc8",
       "spike": "S4",
       "verdict": "pass",
       "readings": {
@@ -90,10 +90,10 @@
     "covered": 52,
     "total": 52,
     "planned": false,
-    "source": "verify-traceability --strict at 5ebd5e65",
-    "measuredCommit": "5ebd5e65219c921bb6f6e0861a602f1a82f23f93"
+    "source": "verify-traceability --strict at a1058a50",
+    "measuredCommit": "a1058a50559edf116f0bea8769df0c790e061cc8"
   },
-  "generatedAt": "2026-11-30T16:13:21.667Z",
+  "generatedAt": "2026-12-01T01:52:27.845Z",
   "cohort": {
     "versions": [
       "0.2.2-rc.5"
