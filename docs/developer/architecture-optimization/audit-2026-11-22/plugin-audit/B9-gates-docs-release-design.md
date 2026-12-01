@@ -49,6 +49,7 @@
 - **发布后 fresh registry profile**：`D:\dsh-homes\post-0620\profiles\fresh` 从 npm 安装 20 包全 0.62.0；host 启动成功；`/api/dsh-evolution/diagnostics` 返回 family-version=0.62.0、platform-pairing ok、platform-services ok。
 - **已发布 0.62.1**：tag `v0.62.1`，release run `46452622431`（cohort 首跑 test-only ENOENT flake，rerun 后全绿）；20 包 `@lmzhen/*@0.62.1` latest=0.62.1；本版只改 `DEFAULT_REVIEW_TIMEOUT_MS` 120s→300s、README 与默认值测试；issue #27 已回复并附 3080 长会话 aux 实测（616k 前缀，3 请求，`cacheReadTokens=619136`，`inputTokens=327`，约 11.8s completed）。
 - **已发布 0.62.2**：tag `v0.62.2`，release run `46460616145`（validate/verify 各遇一次 test-only ENOENT 与 npm 传播 404，rerun 后全绿）；aux review 进程内并发从 2 提到 8（`AUX_REVIEW_CONCURRENCY`），README/测试同步；issue #27 已补充说明。
+- **已发布 0.62.3**：tag `v0.62.3`，release run `46556773455` 全绿；aux review 改为先准入后快照——排队不冻结前缀、排队预算 30s 与 review timeout 分离、准入后校验触发 seq、review 请求携带 parent sessionId；从机制上消除“排队等缓存过期 + timeout 被排队吃掉”；issue #27 已补充架构说明。
 
 
 ## 1.5 vendor 模型与 scan 功能验证（2026-11-30）
