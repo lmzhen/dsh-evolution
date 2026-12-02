@@ -116,6 +116,7 @@
         "evolution-core::tests/home-fence.spec.ts",
         "evolution-core::tests/instance-scope.spec.ts",
         "evolution-core::tests/io-platform.spec.ts",
+        "evolution-core::tests/jobs.spec.ts",
         "evolution-core::tests/learn-prompt.spec.ts",
         "evolution-core::tests/lease-store.spec.ts",
         "evolution-core::tests/model-surface-ledger.spec.ts",
@@ -129,6 +130,7 @@
         "evolution-core::tests/numeric.spec.ts",
         "evolution-core::tests/owner-resolver.spec.ts",
         "evolution-core::tests/params.spec.ts",
+        "evolution-core::tests/path-guard.spec.ts",
         "evolution-core::tests/platform-lifecycle.spec.ts",
         "evolution-core::tests/platform-line.spec.ts",
         "evolution-core::tests/platform-llm-route.spec.ts",
@@ -470,6 +472,7 @@
         "evolution-core::tests/io-platform.integration.spec.ts",
         "evolution-core::tests/io-platform.spec.ts",
         "evolution-core::tests/io.spec.ts",
+        "evolution-core::tests/jobs.spec.ts",
         "evolution-core::tests/learn-prompt.spec.ts",
         "evolution-core::tests/lease-store.spec.ts",
         "evolution-core::tests/library-limits-guard.spec.ts",
@@ -497,6 +500,7 @@
         "evolution-core::tests/param-registry.spec.ts",
         "evolution-core::tests/params-docs.spec.ts",
         "evolution-core::tests/params.spec.ts",
+        "evolution-core::tests/path-guard.spec.ts",
         "evolution-core::tests/platform-lifecycle.spec.ts",
         "evolution-core::tests/platform-line.spec.ts",
         "evolution-core::tests/platform-llm-route.spec.ts",
@@ -554,6 +558,7 @@
         "evolution-core::tests/skill-store.spec.ts",
         "evolution-core::tests/skill-target-locks.spec.ts",
         "evolution-core::tests/skill-transaction.spec.ts",
+        "evolution-core::tests/skill-tree-epoch.spec.ts",
         "evolution-core::tests/skill-write-intent.spec.ts",
         "evolution-core::tests/skill-write-plan.spec.ts",
         "evolution-core::tests/skill-write-service.spec.ts",
@@ -696,6 +701,7 @@
         "evolution-merge::tests/gates/rg1-backup.spec.ts",
         "evolution-merge::tests/gates/rg1-dryrun.spec.ts",
         "evolution-merge::tests/gates/rg1-fixtures.spec.ts",
+        "evolution-merge::tests/gates/rg1-m3-01-backup-missing.spec.ts",
         "evolution-merge::tests/gates/rg1-no-downgrade.spec.ts",
         "evolution-merge::tests/gates/rg1-real-fixture.spec.ts",
         "evolution-merge::tests/gates/rg1-reconcile.spec.ts",
@@ -814,6 +820,7 @@
         "evolution-merge::tests/undo-resume-skip.spec.ts",
         "evolution-merge::tests/undo-resume.spec.ts",
         "evolution-merge::tests/unit-claim.spec.ts",
+        "evolution-merge::tests/unit-fence-loss.spec.ts",
         "evolution-merge::tests/v2-merge-bridge.spec.ts",
         "evolution-merge::tests/wire.spec.ts",
         "evolution-platform::tests/contract-ports.spec.ts",
@@ -1190,6 +1197,7 @@
         "evolution-core::tests/io-platform.integration.spec.ts",
         "evolution-core::tests/io-platform.spec.ts",
         "evolution-core::tests/io.spec.ts",
+        "evolution-core::tests/jobs.spec.ts",
         "evolution-core::tests/learn-prompt.spec.ts",
         "evolution-core::tests/lease-store.spec.ts",
         "evolution-core::tests/library-limits-guard.spec.ts",
@@ -1217,6 +1225,7 @@
         "evolution-core::tests/param-registry.spec.ts",
         "evolution-core::tests/params-docs.spec.ts",
         "evolution-core::tests/params.spec.ts",
+        "evolution-core::tests/path-guard.spec.ts",
         "evolution-core::tests/platform-lifecycle.spec.ts",
         "evolution-core::tests/platform-line.spec.ts",
         "evolution-core::tests/platform-llm-route.spec.ts",
@@ -1274,6 +1283,7 @@
         "evolution-core::tests/skill-store.spec.ts",
         "evolution-core::tests/skill-target-locks.spec.ts",
         "evolution-core::tests/skill-transaction.spec.ts",
+        "evolution-core::tests/skill-tree-epoch.spec.ts",
         "evolution-core::tests/skill-write-intent.spec.ts",
         "evolution-core::tests/skill-write-plan.spec.ts",
         "evolution-core::tests/skill-write-service.spec.ts",
@@ -1416,6 +1426,7 @@
         "evolution-merge::tests/gates/rg1-backup.spec.ts",
         "evolution-merge::tests/gates/rg1-dryrun.spec.ts",
         "evolution-merge::tests/gates/rg1-fixtures.spec.ts",
+        "evolution-merge::tests/gates/rg1-m3-01-backup-missing.spec.ts",
         "evolution-merge::tests/gates/rg1-no-downgrade.spec.ts",
         "evolution-merge::tests/gates/rg1-real-fixture.spec.ts",
         "evolution-merge::tests/gates/rg1-reconcile.spec.ts",
@@ -1534,6 +1545,7 @@
         "evolution-merge::tests/undo-resume-skip.spec.ts",
         "evolution-merge::tests/undo-resume.spec.ts",
         "evolution-merge::tests/unit-claim.spec.ts",
+        "evolution-merge::tests/unit-fence-loss.spec.ts",
         "evolution-merge::tests/v2-merge-bridge.spec.ts",
         "evolution-merge::tests/wire.spec.ts",
         "evolution-platform::tests/contract-ports.spec.ts",
@@ -1842,6 +1854,7 @@
         "evolution-core::tests/io-platform.integration.spec.ts",
         "evolution-core::tests/io-platform.spec.ts",
         "evolution-core::tests/io.spec.ts",
+        "evolution-core::tests/jobs.spec.ts",
         "evolution-core::tests/learn-prompt.spec.ts",
         "evolution-core::tests/lease-store.spec.ts",
         "evolution-core::tests/library-limits-guard.spec.ts",
@@ -1870,6 +1883,7 @@
         "evolution-core::tests/param-registry.spec.ts",
         "evolution-core::tests/params-docs.spec.ts",
         "evolution-core::tests/params.spec.ts",
+        "evolution-core::tests/path-guard.spec.ts",
         "evolution-core::tests/platform-lifecycle.spec.ts",
         "evolution-core::tests/platform-line.spec.ts",
         "evolution-core::tests/platform-llm-route.spec.ts",
@@ -1929,6 +1943,7 @@
         "evolution-core::tests/skill-store.spec.ts",
         "evolution-core::tests/skill-target-locks.spec.ts",
         "evolution-core::tests/skill-transaction.spec.ts",
+        "evolution-core::tests/skill-tree-epoch.spec.ts",
         "evolution-core::tests/skill-write-intent.spec.ts",
         "evolution-core::tests/skill-write-plan.spec.ts",
         "evolution-core::tests/skill-write-service.spec.ts",
@@ -2084,6 +2099,7 @@
         "evolution-merge::tests/gates/rg1-backup.spec.ts",
         "evolution-merge::tests/gates/rg1-dryrun.spec.ts",
         "evolution-merge::tests/gates/rg1-fixtures.spec.ts",
+        "evolution-merge::tests/gates/rg1-m3-01-backup-missing.spec.ts",
         "evolution-merge::tests/gates/rg1-no-downgrade.spec.ts",
         "evolution-merge::tests/gates/rg1-real-fixture.spec.ts",
         "evolution-merge::tests/gates/rg1-reconcile.spec.ts",
@@ -2202,6 +2218,7 @@
         "evolution-merge::tests/undo-resume-skip.spec.ts",
         "evolution-merge::tests/undo-resume.spec.ts",
         "evolution-merge::tests/unit-claim.spec.ts",
+        "evolution-merge::tests/unit-fence-loss.spec.ts",
         "evolution-merge::tests/v2-merge-bridge.spec.ts",
         "evolution-merge::tests/wire.spec.ts",
         "evolution-platform::tests/contract-ports.spec.ts",
@@ -2389,11 +2406,11 @@
   "counts": {
     "fast": {
       "gates": 70,
-      "specs": 167
+      "specs": 169
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 477
+      "specs": 482
     },
     "ci-only": {
       "gates": 10,
@@ -2401,16 +2418,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 477
+      "specs": 482
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 548
+      "specs": 553
     }
   },
   "specs": {
-    "total": 548,
-    "marked": 548,
+    "total": 553,
+    "marked": 553,
     "unmarked": 0
   }
 }
