@@ -428,6 +428,8 @@ export interface CommitMergeResult {
   readonly archived?: readonly string[]
   /** One per skill written: target + each source. */
   readonly mutations?: number
+  /** The commit landed, but a post-commit fence step failed (M3-04). */
+  readonly degraded?: boolean
 }
 
 export function skillsRoot(env: NodeJS.ProcessEnv = process.env): string {

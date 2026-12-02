@@ -98,7 +98,7 @@ export async function commitStagedRun(
       if (!finalized.ok) warning = 'commit landed but finalize failed: ' + finalized.message
     }
     evidenceSha256 = digestEvidence(committed.evidence)
-    result = { ok: true, message: 'merged', unitId, archived: committed.evidence.sources.filter(source => source.archived).map(source => source.name), mutations: committed.evidence.mutations }
+    result = { ok: true, message: 'merged', unitId, archived: committed.evidence.sources.filter(source => source.archived).map(source => source.name), mutations: committed.evidence.mutations, ...(committed.degraded === true ? { degraded: true } : {}) }
   }
   if (!result.ok) {
     return { ok: false, message: result.message, plan: assembled.plan }
@@ -114,6 +114,7 @@ export async function commitStagedRun(
     create: !assembled.plan.targetExists,
     sources: assembled.plan.sources,
     pairKey: planPairKey,
+    ...(result.degraded === true ? { degraded: true } : {}),
     archived: result.archived ?? [],
     at: options.now(),
   }

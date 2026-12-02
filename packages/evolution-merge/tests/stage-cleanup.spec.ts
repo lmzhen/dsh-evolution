@@ -45,6 +45,22 @@ it('P1-7: collects refs from every index before deleting run trees', async () =>
   }
 })
 
+it('aborts orphan cleanup when an index entry is corrupt (M3-02 residue)', async () => {
+  const home = await tempRoot('dsh-stage-cleanup-corrupt-')
+  try {
+    const io = nodeEvolutionIo()
+    const indexRoot = join(home, 'merge', 'staging-index')
+    await mkdir(indexRoot, { recursive: true })
+    await writeFile(join(indexRoot, 'corrupt.json'), 'not json', 'utf8')
+    await mkdir(join(home, 'merge', 'runs', 'run-live'), { recursive: true })
+    const result = await cleanupStage(io, home, 2, new Map(), 100)
+    expect(result.failures.some(failure => failure.message.includes('cannot parse staging index entry'))).toBe(true)
+    expect(await io.exists(join(home, 'merge', 'runs', 'run-live'))).toBe(true)
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
 it('aborts orphan cleanup when the staging index is unreadable (M3-02)', async () => {
   const home = await tempRoot('dsh-stage-cleanup-unknown-')
   try {

@@ -26,7 +26,7 @@ export function skillLibraryUndoPort(skills: SkillLibrary): MergeUndoPort {
     readSkill: name => skills.read(name),
     readSupport: (name, path) => skills.readSupportFile(name, path),
     readBlob,
-    async hasArchived(name) { return (await skills.read(name)) === null },
+    async hasArchived(name) { return (await skills.readArchived(name)) !== null },
     restoreFromArchive: name => skills.restoreFromArchive(name),
     archive: (name, reason) => skills.archive(name, { reason }),
     updateSkill: (name, body, anchor) => skills.update(name, body, undefined, anchor),

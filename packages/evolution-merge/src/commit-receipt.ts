@@ -19,6 +19,7 @@ export interface CommitReceipt {
   readonly create: boolean
   readonly sources: readonly string[]
   readonly pairKey?: string
+  readonly degraded?: boolean
   readonly archived: readonly string[]
   readonly at: number
 }

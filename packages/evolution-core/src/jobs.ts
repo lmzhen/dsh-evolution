@@ -66,13 +66,13 @@ export class Jobs {
     const id = jobKey(kind, key)
     if (this.inflight.has(id)) return { status: 'skipped', reason: 'running' }
     const startedAt = Date.now()
-    const done = this.execute(kind, key, spec)
-    this.inflight.set(id, { startedAt, done: done as Promise<JobOutcome<unknown>> })
-    try {
-      return await done
-    } finally {
-      this.inflight.delete(id)
-    }
+    const { outcome, finished } = this.execute(kind, key, spec)
+    this.inflight.set(id, { startedAt, done: outcome as Promise<JobOutcome<unknown>> })
+    // The timeout returns early, but the SLOT belongs to the body: a body that
+    // ignores the abort must not make a second execution start under the same
+    // key. The slot is released only when the body actually settles.
+    void finished.then(() => this.inflight.delete(id))
+    return await outcome
   }
 
   /** Snapshot of running jobs; safe to render in diagnostics. */
@@ -109,7 +109,7 @@ export class Jobs {
     this.timers.clear()
   }
 
-  private async execute<T>(kind: string, key: string, spec: JobSpec<T>): Promise<JobOutcome<T>> {
+  private execute<T>(kind: string, key: string, spec: JobSpec<T>): { readonly outcome: Promise<JobOutcome<T>>; readonly finished: Promise<void> } {
     const controller = new AbortController()
     let timer: NodeJS.Timeout | undefined
     const timeout = spec.timeoutMs === undefined || spec.timeoutMs <= 0
@@ -130,12 +130,16 @@ export class Jobs {
     // The body may reject after the timeout won; observe it so it cannot
     // surface as an unhandled rejection.
     body.catch(() => {})
-    const outcome = timeout === undefined
-      ? await this.settled(body)
-      : await Promise.race([this.settled(body), timeout])
-    if (timer !== undefined) clearTimeout(timer)
-    if (outcome.status === 'failed' || outcome.status === 'timeout') await this.debt(kind, key, outcome, spec)
-    return outcome
+    const finished = body.then(() => undefined, () => undefined)
+    const raced = timeout === undefined
+      ? this.settled(body)
+      : Promise.race([this.settled(body), timeout])
+    const outcome = raced.then(async (value) => {
+      if (timer !== undefined) clearTimeout(timer)
+      if (value.status === 'failed' || value.status === 'timeout') await this.debt(kind, key, value, spec)
+      return value
+    })
+    return { outcome, finished }
   }
 
   private async settled<T>(body: Promise<T>): Promise<JobOutcome<T>> {

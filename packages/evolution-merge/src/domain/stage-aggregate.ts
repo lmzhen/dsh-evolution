@@ -173,13 +173,23 @@ export async function cleanupStage(io: EvolutionIoLike, home: string, now: numbe
     }
     if (rawProbe.kind === 'absent') continue
     let entry: Partial<StageEntry>
-    try { entry = JSON.parse(rawProbe.value) as Partial<StageEntry> } catch { continue }
-    if (typeof entry.rowId !== 'string' || typeof entry.ref !== 'string' || typeof entry.expiresAt !== 'number') continue
+    try {
+      entry = JSON.parse(rawProbe.value) as Partial<StageEntry>
+    } catch {
+      // A corrupt entry's ref is UNKNOWN; deleting any run tree now could
+      // remove a live staging tree (M3-02's unknown-as-empty class).
+      fail(path, new Error('cannot parse staging index entry'))
+      return stop()
+    }
+    if (typeof entry.rowId !== 'string' || typeof entry.ref !== 'string' || typeof entry.expiresAt !== 'number') {
+      fail(path, new Error('staging index entry has an invalid shape'))
+      return stop()
+    }
     if (entry.ref !== '') refs.add(entry.ref)
     entries.push({ name, entry })
   }
   // Pass 2: delete/expire only after the full ref set is known.
-  for (const { entry } of entries) {
+  for (const { name, entry } of entries) {
     if (entry.ref === undefined || entry.rowId === undefined || entry.expiresAt === undefined) continue
     const row = rows.get(entry.rowId)
     const terminal = row === undefined || row.state === 'skipped'
@@ -190,7 +200,7 @@ export async function cleanupStage(io: EvolutionIoLike, home: string, now: numbe
         // stamp it expired instead of leaving a present entry that reads as live elsewhere.
         try {
           await writeStagingIndex(io, home, { rowId: entry.rowId, pairKey: typeof entry.pairKey === 'string' ? entry.pairKey : '', ref: entry.ref, expiresAt: entry.expiresAt, createdAt: typeof entry.createdAt === 'number' ? entry.createdAt : now, state: 'expired' })
-        } catch (error) { /* the read face still derives expired; visibility is still required */ fail(join(indexRoot, String(entry.rowId) + '.json'), error) }
+        } catch (error) { /* the read face still derives expired; visibility is still required */ fail(join(indexRoot, name), error) }
         expired.push(entry.rowId)
         continue
       }

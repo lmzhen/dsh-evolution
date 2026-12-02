@@ -56,6 +56,19 @@ describe('Jobs (S3c)', () => {
     expect(jobs.status()).toEqual([])
   })
 
+  it('keeps the single-flight slot while a timed-out body still runs', async () => {
+    const jobs = new Jobs()
+    let release!: (value: string) => void
+    const body = new Promise<string>((resolve) => { release = resolve })
+    const timed = await jobs.run('maintenance', 'home', { timeoutMs: 5, run: () => body })
+    expect(timed.status).toBe('timeout')
+    // The abort signal was ignored: a second run must NOT start concurrently.
+    expect((await jobs.run('maintenance', 'home', { run: async () => 'second' })).status).toBe('skipped')
+    release('finally')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect((await jobs.run('maintenance', 'home', { run: async () => 'after' })).status).toBe('succeeded')
+  })
+
   it('owns a cadence, refuses a duplicate, and stops on dispose', async () => {
     vi.useFakeTimers()
     try {

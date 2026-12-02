@@ -119,7 +119,7 @@ export interface UnitPrepared {
 }
 export interface UnitTransaction {
   prepare(plan: UnitPlan): Promise<{ ok: true; prepared: UnitPrepared } | UnitFailure>;
-  commit(prepared: UnitPrepared, options?: { signal?: AbortSignal }): Promise<{ ok: true; evidence: UnitEvidenceRecord } | UnitFailure>;
+  commit(prepared: UnitPrepared, options?: { signal?: AbortSignal }): Promise<{ ok: true; evidence: UnitEvidenceRecord; degraded?: boolean } | UnitFailure>;
   verify(ref: { unitId: string } | { runId: string }): Promise<UnitEvidenceRecord | UnitEvidenceRecord[] | null>;
   rollback(ref: { unitId: string; reason: string }): Promise<{ ok: true; evidence: UnitEvidenceRecord } | UnitFailure>;
   finalize(unitId: string): Promise<{ ok: true; evidence: UnitEvidenceRecord } | UnitFailure>;

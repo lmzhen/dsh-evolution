@@ -4,6 +4,21 @@ import { contentHash } from '@deepseek-ai/dsh-evolution-core'
 import { type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { skillLibraryUndoPort } from '../src/index.ts'
 
+it('uses archive presence, not live absence, for hasArchived (C6-01)', async () => {
+  let archived = true
+  const fake = {
+    async read() { return 'live body' },
+    async readArchived() { return archived ? 'archived body' : null },
+    async readVersion() { return null },
+    async readSupportFile() { return null },
+    async restoreFromArchive() { return { ok: true, message: 'ok' } },
+  } as unknown as SkillLibrary
+  const port = skillLibraryUndoPort(fake)
+  expect(await port.hasArchived?.('alpha')).toBe(true)
+  archived = false
+  expect(await port.hasArchived?.('alpha')).toBe(false)
+})
+
 it('indexes version bodies by content hash for undo preflight', async () => {
   const body = '---\nname: alpha\n---\n'
   const fake = {

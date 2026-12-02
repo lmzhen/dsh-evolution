@@ -51,7 +51,7 @@ it('commits through the UnitTransaction branch without calling commitMerge', asy
   expect((await writeStagedFile(io, home, 'run-1', 'SKILL.md', BODY('umbrella'))).ok).toBe(true)
   const unit = {
     async prepare(_plan: { unitId?: string }) { return { ok: true as const, prepared: { unitId: 'u-unit', planDigest: 'd1' } } },
-    async commit() { return { ok: true as const, evidence: { unitId: 'u-unit', runId: 'run-1', planDigest: 'd1', state: 'complete' as const, target: { before: null, after: BODY('umbrella'), supportDigest: '', created: true }, sources: [{ name: 'a', before: BODY('a'), after: null, archived: true, absorbedInto: 'umbrella' }, { name: 'b', before: BODY('b'), after: null, archived: true, absorbedInto: 'umbrella' }], mutations: 3, at: 1 } } },
+    async commit() { return { ok: true as const, degraded: true, evidence: { unitId: 'u-unit', runId: 'run-1', planDigest: 'd1', state: 'complete' as const, target: { before: null, after: BODY('umbrella'), supportDigest: '', created: true }, sources: [{ name: 'a', before: BODY('a'), after: null, archived: true, absorbedInto: 'umbrella' }, { name: 'b', before: BODY('b'), after: null, archived: true, absorbedInto: 'umbrella' }], mutations: 3, at: 1 } } },
     async verify() { return null },
     async rollback() { return { ok: false as const, code: 'unit-committed' as const, message: 'no' } },
     async cancel() { return { ok: false, phase: 'none' as const } },
@@ -62,7 +62,8 @@ it('commits through the UnitTransaction branch without calling commitMerge', asy
   }, { origin: 'foreground', summary: 'merge', now: () => 2000, unit: unit as never })
   expect(result.ok, result.ok ? '' : result.message).toBe(true)
   if (!result.ok) return
-  expect(result.receipt).toMatchObject({ unitId: 'u-unit', archived: ['a', 'b'] })
+  expect(result.receipt).toMatchObject({ unitId: 'u-unit', archived: ['a', 'b'], degraded: true })
+  expect(result.result.degraded).toBe(true)
 })
 
 it('P1-6: prepares the unit under the canonical parent run id, not the stage key', async () => {

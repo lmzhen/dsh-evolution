@@ -109,6 +109,9 @@ export async function readMergeSnapshot(options: ReadSnapshotOptions): Promise<M
   ] }
   const queueRevision = createHash('sha256').update(JSON.stringify({ schemaVersion: 4, rows: rows.map(item => [item.row.id, item.row.version, item.row.state, item.row.updatedAt]), stages: stages.map(item => [item.rowId, item.version, item.state, item.updatedAt, item.ref, item.expiresAt]) })).digest('hex')
   const notes = [...(options.notes ?? [])]
+  // M3-01: the missing pre-1b manifest is insurance loss, not a state block.
+  // It stays visible to diagnostics through the snapshot's note/degraded flag.
+  if (readiness.ok && readiness.state.backupMissing === true) notes.push('backup-missing: the pre-1b backup manifest is missing; the v4 state remains usable, but old-state recovery bytes are gone')
   if (historyDegraded) notes.push('history archive port unavailable; receipts only')
   const activePairKeys = new Set(rows.filter(item => item.row.state === 'verify' || item.row.state === 'pending' || item.row.state === 'approved' || item.row.state === 'fuse').map(item => item.row.pairKey))
   const ledgerConflicts = runs.flatMap(run => run.pairs).filter(entry => (entry.result === 'merged' || entry.result === 'undone') && activePairKeys.has(entry.pairKey))

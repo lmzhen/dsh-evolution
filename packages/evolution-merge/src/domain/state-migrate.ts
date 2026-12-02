@@ -27,7 +27,7 @@ export async function migrateMergeStateToV4(
 ): Promise<MigrateToV4Result> {
   const v4 = await readV4Readiness(io, home)
   if (v4.ok) return { ok: true, migrated: false }
-  if (v4.code === 'merge-state-forward-only' || v4.code === 'merge-state-needs-repair' || v4.code === 'merge-state-backup-missing') {
+  if (v4.code === 'merge-state-forward-only' || v4.code === 'merge-state-needs-repair') {
     return { ok: false, code: v4.code, message: v4.message }
   }
   // Every non-v4 path (v1/v2, v3 normalize, v3 pending journal/report/staging,
