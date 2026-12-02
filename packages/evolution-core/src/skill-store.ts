@@ -4624,6 +4624,13 @@ export class SkillLibrary {
    * listed in the manifest and only those names are ever read back.
    */
   async snapshotAll(reason = 'pre-mutation', extras: SnapshotExtra[] = []): Promise<string> {
+    // C2a-01: a snapshot copies the whole tree, so it must exclude ordinary
+    // single-file writers just like archive/restore. The core body is separate
+    // because restoreLatestSnapshot takes the same gate and calls it inside.
+    return await this.rootGate.write(() => this.snapshotAllCore(reason, extras))
+  }
+
+  private async snapshotAllCore(reason = 'pre-mutation', extras: SnapshotExtra[] = []): Promise<string> {
     // v23 (ML-1): retention runs BEFORE the copy, so the snapshot does not
     // enshrine entries that are about to be pruned.
     // 0.5.0 V1: only the `prune` policy deletes; the default `report` names the
@@ -4934,6 +4941,13 @@ export class SkillLibrary {
    * snapshot so the rollback itself is undoable with the same state.
    */
   async restoreLatestSnapshot(extras: SnapshotExtra[] = []): Promise<SkillActionResult & { extras?: SnapshotExtra[] }> {
+    // C2a-01: whole-tree restore holds the same exclusive root gate as any
+    // structural mutation. The core body calls snapshotAllCore so the gate is
+    // not re-entered.
+    return await this.rootGate.write(() => this.restoreLatestSnapshotCore(extras))
+  }
+
+  private async restoreLatestSnapshotCore(extras: SnapshotExtra[] = []): Promise<SkillActionResult & { extras?: SnapshotExtra[] }> {
     const listed = await this.listSnapshots()
     // N14: a failed listing is NOT "no snapshot" — say which one happened, and
     // refuse before the pre-rollback snapshot (nothing has changed yet).
@@ -4949,7 +4963,7 @@ export class SkillLibrary {
     // refusal is structured and says the tree is untouched.
     let preRollbackPath: string
     try {
-      preRollbackPath = await this.snapshotAll('pre-rollback', extras)
+      preRollbackPath = await this.snapshotAllCore('pre-rollback', extras)
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
       return { ok: false, message: `在任何清理之前就拒绝了快照恢复：生成回滚前快照失败（${reason}）—— 活动目录树未改变。请解决快照写入失败后重试。` }
