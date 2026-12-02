@@ -1,6 +1,7 @@
-import { basename, dirname, isAbsolute, join, relative } from 'node:path'
+import { basename, dirname, join, relative } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { isCommittedWarning, isProcessAlive, TransactionNotInvokedError, transactIo } from './io.ts'
+import { isContainedRelativePath } from './path-guard.ts'
 import { exceedsContentLimit } from './frontmatter.ts'
 import { TargetWriter } from './target-writer.ts'
 import type { UnitClaimPort } from './unit-claim.ts'
@@ -34,7 +35,7 @@ export interface MutationRequest {
 function underRoot(rootDir: string | undefined, target: string): boolean {
   if (rootDir === undefined || rootDir === '') return false
   const rel = relative(rootDir, target)
-  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
+  return isContainedRelativePath(rel)
 }
 
 export interface MutationLimits {

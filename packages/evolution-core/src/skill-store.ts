@@ -33,7 +33,7 @@
  * (OPT-07); the movers' probe→rename window is owned by the io.ts protocol.
  */
 
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import { realpathSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -51,7 +51,7 @@ import type { SkillLimits } from './limits.ts'
 import { applyReferenceRewrite, describeReferenceRewrite, planReferenceRewrite, planRehoming } from './reference-rewrite.ts'
 import { exceedsContentLimit, frontmatterBlock, normalizeFrontmatter, parseFrontmatter, shrinksOverLimit, validateFrontmatter } from './frontmatter.ts'
 import { measureUnit } from './text-metrics.ts'
-import { resolveUnder } from './path-guard.ts'
+import { isContainedRelativePath, resolveUnder } from './path-guard.ts'
 import { FUZZY_MAX_PATTERN_CHARS, FUZZY_MAX_WORK, trimPatternBoundaries, fuzzyPatch } from './fuzzy-match.ts'
 import { makeSerialQueue } from './serial.ts'
 import { supportRefs } from './support-refs.ts'
@@ -1095,7 +1095,7 @@ export class SkillLibrary {
       const files: TreeManifestFile[] = []
       for (const op of unit.ops) {
         const rel = relative(this.root, op.target).replace(/\\/g, '/')
-        if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) continue
+        if (!isContainedRelativePath(rel)) continue
         files.push({ path: rel, content: op.after })
       }
       try {
@@ -1265,7 +1265,7 @@ export class SkillLibrary {
         const keys = new Set<string>()
         for (const op of snapshot.ops) {
           const rel = relative(this.root, op.target)
-          if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) continue
+          if (!isContainedRelativePath(rel)) continue
           const parts = rel.split(/[\\/]+/)
           const skill = parts[0]
           if (skill === undefined || skill === '') continue
@@ -3910,7 +3910,7 @@ export class SkillLibrary {
     for (const op of provided) {
       const owner = roots.find(root => {
         const rel = relative(root.dir, op.target)
-        return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
+        return isContainedRelativePath(rel)
       })
       if (owner === undefined) return { ok: false, message: '目标不属于任何声明的技能根：' + op.target }
       const skill = op.skill ?? owner.name

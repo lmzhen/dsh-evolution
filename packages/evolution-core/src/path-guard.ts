@@ -68,8 +68,16 @@ export function resolveUnder(root: string, relativePath: string): PathDecision {
   return { ok: true, path: absolute }
 }
 
-/** Prove an already-joined absolute path stays under root. */
-export function assertUnder(root: string, absolute: string): PathDecision {
+/**
+ * A `path.relative(root, target)` result that proves the target is INSIDE root:
+ * non-empty, not `..`, not absolute. The common containment predicate for
+ * callers that already hold the relative form.
+ */
+export function isContainedRelativePath(rel: string): boolean {
+  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
+}
+
+/** Prove an already-joined absolute path stays under root. */export function assertUnder(root: string, absolute: string): PathDecision {
   if (absolute.includes('\0')) return deny('path contains NUL')
   const back = relative(root, resolve(absolute))
   if (back === '' || back === '.') return deny('path resolves to the root itself')
