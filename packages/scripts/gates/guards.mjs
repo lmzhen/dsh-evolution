@@ -512,8 +512,8 @@ export const guards = [
   gate("gate-75", {
     kind: "script",
     tree: "overlay",
-    title: "node packages/evolution/scripts/verify-graph-edges.mjs --report",
-    argv: ["node","packages/evolution/scripts/verify-graph-edges.mjs","--report"],
+    title: "node packages/evolution/scripts/verify-graph-edges.mjs --self-test",
+    argv: ["node","packages/evolution/scripts/verify-graph-edges.mjs","--self-test"],
     lanes: ["local"],
     drillCmd: "node packages/scripts/verify-graph-edges.mjs --self-test",
   }),

@@ -1262,11 +1262,11 @@
     {
       "id": "gate-75",
       "kind": "script",
-      "human": "node packages/evolution/scripts/verify-graph-edges.mjs --report",
+      "human": "node packages/evolution/scripts/verify-graph-edges.mjs --self-test",
       "argv": [
         "node",
         "packages/evolution/scripts/verify-graph-edges.mjs",
-        "--report"
+        "--self-test"
       ],
       "tree": "overlay",
       "profiles": [

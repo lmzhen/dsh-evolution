@@ -2,7 +2,7 @@
  * verify-graph-edges — P0′ 门禁：技能"参见边"的解析、悬空与扫描面检查。
  *
  * 三态退出码（家法：run-gates 把任何非零折成 FAIL）：
- *   0 = 有 skill 工具的面上 边>0 且悬空=0（观测期用 --report ⇒ 恒 0，只打印读数）
+ *   0 = 有 skill 工具的面上 边>0 且悬空=0；没有可判定面 ⇒ 2（不得把观测当 pass）
  *   1 = 悬空 / 自指 / 形态非法
  *   2 = CANNOT DECIDE（边=0、技能根缺失、快照不完整 ⇒ 不给数字）
  *
@@ -39,11 +39,10 @@ const FACES = [
 ]
 
 function parseArgs(argv) {
-  const out = { report: false, selfTest: false, json: false, roots: null, planned: null }
+  const out = { selfTest: false, json: false, roots: null, planned: null }
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]
-    if (a === '--report') out.report = true
-    else if (a === '--self-test') out.selfTest = true
+    if (a === '--self-test') out.selfTest = true
     else if (a === '--json') out.json = true
     else if (a === '--roots' && argv[i + 1]) { out.roots = argv[i + 1].split(',').map((s) => s.trim()).filter(Boolean); i += 1 }
     else if (a === '--planned' && argv[i + 1]) { out.planned = argv[i + 1]; i += 1 }
@@ -251,4 +250,4 @@ const faces = args.roots ? args.roots.map((r) => ({ face: r, root: r, hasSkillTo
 const result = evaluate(faces)
 if (args.json) console.log(JSON.stringify(jsonOf(result), null, 2))
 else console.log(humanLine(result))
-process.exit(args.report ? 0 : result.exit)
+process.exit(result.exit)
