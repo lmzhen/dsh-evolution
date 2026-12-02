@@ -59,6 +59,19 @@ export function gradeAnchor(source, anchor) {
     return source.includes(literal) ? { grade: 'text' } : { grade: 'missing', symbol: null }
   }
   const symbol = typeof anchor.symbol === 'string' ? anchor.symbol : anchorSymbol(literal)
+  // SC1b-01: a symbol-only anchor proves the name survives, not its value,
+  // default, enum members or signature. `exact: true` adds the recorded literal
+  // as a second, independent assertion.
+  if (anchor.exact === true) {
+    // The literal must occupy the rest of its line: a prefix match lets an
+    // appended enum member or an extra parameter slip through.
+    const at = source.indexOf(literal)
+    const after = at < 0 ? '' : source.slice(at + literal.length)
+    const closed = at >= 0 && (after === '' || after.startsWith('\n') || after.startsWith('\r\n'))
+    return closed
+      ? { grade: symbol === null ? 'text' : 'symbol', symbol }
+      : { grade: 'missing', symbol }
+  }
   if (symbol === null) {
     return source.includes(literal) ? { grade: 'text' } : { grade: 'missing', symbol: null }
   }

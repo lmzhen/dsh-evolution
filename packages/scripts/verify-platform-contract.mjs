@@ -73,6 +73,7 @@ const CONTRACT_ANCHORS = [
     id: 'atomic-write-file-lock',
     file: 'packages/util/atomic-write/src/index.ts',
     anchor: 'export async function withFileLock<T>(',
+    exact: true,
     consumer: 'evolution-core/authority.ts — the one home writer lock (W9-authority G1)',
     finding: 'G1',
   },
@@ -87,6 +88,7 @@ const CONTRACT_ANCHORS = [
     id: 'call-id-brand',
     file: 'packages/llm/llm/src/brand.ts',
     anchor: "export type ToolCallId = Branded<'ToolCallId'>",
+    exact: true,
     consumer: 'family tests (createToolResultMessage arguments; migrated in v33 G0.2)',
     finding: 'P1-2',
   },
@@ -110,6 +112,7 @@ const CONTRACT_ANCHORS = [
     // v33 recorded 3 (the 0.1.5 line); the 0.2.x line is 4 and ships the released v3→v4
     // migration (`packages/session/session-format-v3-to-v4`), so the family's fixtures write v4.
     anchor: 'export const SESSION_FORMAT_VERSION = 4',
+    exact: true,
     consumer: 'evolution-review persistence fixtures (v4 headers; the v3 logs they used to write are migrated on read)',
     finding: 'P2-B1',
   },
@@ -124,6 +127,7 @@ const CONTRACT_ANCHORS = [
     id: 'persona-section-name',
     file: 'packages/core/system-prompt/src/index.ts',
     anchor: 'DEPLOYMENT_PERSONA_PREFIX: 0,',
+    exact: true,
     consumer: 'none — the persona section split into prefix/suffix section orders',
     finding: 'P1-3 (order scale) / persona split',
   },
@@ -131,6 +135,7 @@ const CONTRACT_ANCHORS = [
     id: 'persona-order-literal',
     file: 'packages/core/system-prompt/src/index.ts',
     anchor: 'DEPLOYMENT_PERSONA_SUFFIX: 10200,',
+    exact: true,
     consumer: 'the family guidance sections (orders 11000/11100) must stay above this ceiling',
     finding: 'P1-3',
   },
@@ -159,6 +164,7 @@ const CONTRACT_ANCHORS = [
     id: 'skill-root-include-default-roots',
     file: 'packages/skill/skill-filesystem/src/index.ts',
     anchor: 'includeDefaultRoots: z.boolean().default(true),',
+    exact: true,
     consumer: 'the family root resolution mirrors this switch (S6.4/A4): with false the platform serves a root set the family must not assume',
     finding: '1-3 (A6)',
   },
@@ -201,6 +207,7 @@ const CONTRACT_ANCHORS = [
     id: 'approval-policy-values',
     file: 'packages/interaction/user-approval/src/index.ts',
     anchor: "export type ApprovalPolicy = 'ask' | 'never'",
+    exact: true,
     consumer: 'evolution-approval\u2019s single-sourced ApprovalPolicyLike + effectiveSessionPolicy (N2 keeps the family copy in one place; this anchor is what makes a platform VALUE change visible) — A72',
     finding: '6-5 (A72)',
   },
@@ -452,6 +459,7 @@ const SEMANTIC_ASSERTIONS = [
     // The value, not just the declaration: a format bump with the same text would still change
     // what a persisted family log means, so the version is recorded as its own anchor.
     anchor: 'export const SESSION_FORMAT_VERSION = 4',
+    exact: true,
     consumer: 'evolution-review persistence fixtures (v4 headers)',
     finding: 'P2-B1',
   },

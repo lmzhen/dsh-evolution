@@ -44,6 +44,24 @@ const cases = [
     anchor: { anchor: "Branded<'ToolCallId'>" },
     expect: { grade: 'text' },
   },
+  {
+    name: 'exact enum value change is missing even though the type is declared',
+    source: "export type ApprovalPolicy = 'ask' | 'never' | 'always'\n",
+    anchor: { anchor: "export type ApprovalPolicy = 'ask' | 'never'", exact: true },
+    expect: { grade: 'missing', symbol: 'ApprovalPolicy' },
+  },
+  {
+    name: 'exact signature change is missing even though the function is declared',
+    source: 'export async function withFileLock<T>(path: string, timeout: number): Promise<T>\n',
+    anchor: { anchor: 'export async function withFileLock<T>(', exact: true },
+    expect: { grade: 'missing', symbol: 'withFileLock' },
+  },
+  {
+    name: 'exact anchor matches → symbol',
+    source: "export type ApprovalPolicy = 'ask' | 'never'\n",
+    anchor: { anchor: "export type ApprovalPolicy = 'ask' | 'never'", exact: true },
+    expect: { grade: 'symbol', symbol: 'ApprovalPolicy' },
+  },
 ]
 
 let failed = 0
