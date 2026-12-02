@@ -33,6 +33,18 @@ describe('applyReferenceRewrite (V2)', () => {
     expect(applyReferenceRewrite('references/guide.md\n', [])).toBe('references/guide.md\n')
   })
 
+  it('C2b-01: refuses to rewrite a line that changed since the plan', () => {
+    const content = '# narrow\n\nSee references/guide.md for the detail.\n'
+    const plan = planReferenceRewrite({
+      content,
+      files: ['references/guide.md'],
+      moves: [{ from: 'references/guide.md', to: 'references/narrow-guide.md' }],
+      targetFiles: ['references/narrow-guide.md'],
+    })
+    expect(plan.edits).toHaveLength(1)
+    expect(() => applyReferenceRewrite(content.replace('See ', 'Changed '), plan.edits)).toThrow(/reference-rewrite-stale/)
+  })
+
   it('leaves a move out of plan.moves when the body never cites that file', () => {
     const plan = planReferenceRewrite({
       content: 'No citations here.\n',
@@ -97,7 +109,7 @@ describe('planReferenceRewrite (design §16.7)', () => {
       moves: [{ from: 'references/guide.md', to: 'references/narrow-guide.md' }],
       targetFiles: ['references/narrow-guide.md'],
     })
-    expect(plan.edits).toEqual([{ line: 3, from: 'references/guide.md', to: 'references/narrow-guide.md', raw: 'references/guide.md' }])
+    expect(plan.edits).toEqual([{ line: 3, from: 'references/guide.md', to: 'references/narrow-guide.md', raw: 'references/guide.md', lineText: 'See references/guide.md for the detail.' }])
     expect(plan.residualDangling).toEqual([])
   })
 

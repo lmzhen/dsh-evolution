@@ -28,6 +28,8 @@ export interface ReferenceRewriteEdit {
   from: string
   /** The resolved target after the move. */
   to: string
+  /** The exact original line (C2b-01): position alone is not identity. */
+  lineText?: string
   /** The verbatim token as it appears in the body (`raw`), so a rewrite replaces
    * exactly what is there and leaves a trailing `#fragment` in place. */
   raw: string
@@ -102,6 +104,7 @@ export function planReferenceRewrite(input: {
   targetFiles: readonly string[]
 }): ReferenceRewritePlan {
   const report = resolveCitations({ content: input.content, file: 'SKILL.md', files: input.files })
+  const lines = input.content.split('\n')
   const byFrom = new Map(input.moves.map(move => [move.from, move.to]))
   const available = new Set(input.targetFiles)
   const edits: ReferenceRewriteEdit[] = []
@@ -114,7 +117,7 @@ export function planReferenceRewrite(input: {
     const to = move ?? ref.target
     if (move !== undefined) {
       used.add(ref.target)
-      if (move !== ref.target) edits.push({ line: ref.line, from: ref.target, to: move, raw: ref.raw })
+      if (move !== ref.target) edits.push({ line: ref.line, from: ref.target, to: move, raw: ref.raw, lineText: lines[ref.line - 1] ?? '' })
     } else if (!report.dangling.some(entry => entry.target === ref.target)) {
       // Already resolvable in the MOVING skill: it only stays valid if the
       // destination happens to carry the same path, which the caller proves by
@@ -152,7 +155,14 @@ export function applyReferenceRewrite(content: string, edits: readonly Reference
   for (const [lineNo, lineEdits] of byLine) {
     const index = lineNo - 1
     const original = lines[index]
-    if (original === undefined) continue
+    if (original === undefined) throw new Error('reference-rewrite-stale: line ' + lineNo + ' no longer exists')
+    // C2b-01: the plan records the exact line it was computed against. A
+    // different line at that position means the body moved between plan and
+    // apply; rewriting by position would edit the wrong bytes. Fail closed.
+    const expected = lineEdits.find(edit => edit.lineText !== undefined)?.lineText
+    if (expected !== undefined && original !== expected) {
+      throw new Error('reference-rewrite-stale: line ' + lineNo + ' changed since the plan was computed')
+    }
     let next = original
     for (const edit of lineEdits) {
       const at = next.indexOf(edit.raw)
