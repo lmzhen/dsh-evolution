@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { tempRoot } from '../../test-support/temp-home.ts'
-import { commitReceiptPath, commitStagedRun, createStaging, readCommitReceipt, writeStagedFile } from '../src/index.ts'
+import { commitReceiptPath, commitStagedRun, createStaging, pairKey, readCommitReceipt, writeStagedFile } from '../src/index.ts'
 import { legacyUnit } from './support/legacy-unit.ts'
 
 function commitWithLegacy(io: any, home: string, runId: string, port: any, options: any) {
@@ -36,6 +36,9 @@ it('commits a staged tree and writes a receipt', async () => {
   expect(result.ok, result.ok ? '' : result.message).toBe(true)
   if (!result.ok) return
   expect(result.receipt).toMatchObject({ runId: 'run-1', unitId: 'u-1', target: 'umbrella', create: true, sources: ['a', 'b'], archived: ['a', 'b'] })
+  // M2-03: the ledger row for create-umbrella is pairKey(a,b); the unit receipt
+  // must carry that same natural key, not pairKey(newTarget,a).
+  expect(result.receipt?.pairKey).toBe(pairKey('a', 'b'))
   expect(await io.readText(commitReceiptPath(home, 'run-1'))).toContain('u-1')
   expect(await readCommitReceipt(io, home, 'run-1')).toMatchObject({ unitId: 'u-1' })
 })

@@ -40,12 +40,17 @@ export async function projectRecoveredUnit(options: {
   // M2-03: an exact pairKey on the unit receipt is authoritative. A legacy
   // receipt without pairKey may only use a UNIQUE row for the run; multiple
   // rows are ambiguous and must block instead of deleting the wrong one.
+  // A receipt WITH a hint that matches no row is the same ambiguity: one
+  // candidate can be adopted (older create-umbrella receipts carried
+  // pairKey(target, a)), multiple candidates must block.
   if (pairKeyHint === undefined && candidates.length > 1) {
     return { ok: false, action: 'pair-ambiguous', message: 'recovery cannot identify the pair for run ' + options.runId + '; receipt has no pairKey and ' + String(candidates.length) + ' rows match' }
   }
-  const row = pairKeyHint !== undefined
-    ? candidates.find(item => item.pairKey === pairKeyHint)
-    : candidates.length === 1 ? candidates[0] : undefined
+  const exact = pairKeyHint !== undefined ? candidates.find(item => item.pairKey === pairKeyHint) : undefined
+  const row = exact ?? (candidates.length === 1 ? candidates[0] : undefined)
+  if (row === undefined && pairKeyHint !== undefined) {
+    return { ok: false, action: 'pair-key-mismatch', message: 'recovery pairKey does not match any row for run ' + options.runId + '; refusing to settle' }
+  }
   const rowTarget = row !== undefined && 'target' in row && typeof row.target === 'string' ? row.target : undefined
   const rowDecisionTarget = row !== undefined && 'decision' in row ? row.decision.target : undefined
   const target = rowTarget ?? rowDecisionTarget ?? options.evidence.sources[0]?.absorbedInto ?? options.evidence.target.after

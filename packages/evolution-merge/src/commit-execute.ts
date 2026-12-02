@@ -47,6 +47,14 @@ export type CommitStagedResult =
   }
   | { readonly ok: false; readonly message: string; readonly plan?: CommitMergePlan; readonly code?: CommitMergeResult['code'] }
 
+/** The ledger's natural pair key for this plan (M2-03). */
+function pairKeyOfPlan(plan: CommitMergePlan): string {
+  const first = plan.sources[0] ?? plan.target
+  // create-umbrella: the ledger row is pairKey(a,b), not pairKey(newTarget,a).
+  if (!plan.targetExists && plan.sources[1] !== undefined) return pairKey(plan.sources[0] ?? plan.target, plan.sources[1])
+  return pairKey(plan.target, first)
+}
+
 export async function commitStagedRun(
   io: EvolutionIoLike,
   home: string,
@@ -71,11 +79,11 @@ export async function commitStagedRun(
   let warning: string | undefined
   const transaction = options.unit ?? port.unit
   if (transaction === undefined) return { ok: false, message: 'commit port missing: UnitTransaction or commitMerge required', plan: assembled.plan }
+  const planPairKey = pairKeyOfPlan(assembled.plan)
   {
-    const first = assembled.plan.sources[0] ?? assembled.plan.target
     // P1-6: the unit's run identity is the canonical parent run, not the stage key.
     const unitRunId = options.parentRunId ?? runId
-    const unitPlan: UnitPlan = { runId: unitRunId, pairKey: pairKey(assembled.plan.target, first), target: assembled.plan.target, targetExists: assembled.plan.targetExists, sources: assembled.plan.sources, body: assembled.plan.body, supportFiles: assembled.plan.supportFiles, expectedTargetBody: assembled.plan.expectedTargetBody, expectedSourceBodies: assembled.plan.expectedSourceBodies, origin: options.origin, summary: options.summary, ...(options.limits === undefined ? {} : { skillLimits: options.limits }), ...(options.validationPlan === undefined ? {} : { validationPlan: options.validationPlan }), ...(options.targetRevision === undefined ? {} : { targetRevision: options.targetRevision }), ...(options.sourceRevisions === undefined ? {} : { sourceRevisions: options.sourceRevisions }), ...(options.supportDigest === undefined ? {} : { supportDigest: options.supportDigest }) }
+    const unitPlan: UnitPlan = { runId: unitRunId, pairKey: planPairKey, target: assembled.plan.target, targetExists: assembled.plan.targetExists, sources: assembled.plan.sources, body: assembled.plan.body, supportFiles: assembled.plan.supportFiles, expectedTargetBody: assembled.plan.expectedTargetBody, expectedSourceBodies: assembled.plan.expectedSourceBodies, origin: options.origin, summary: options.summary, ...(options.limits === undefined ? {} : { skillLimits: options.limits }), ...(options.validationPlan === undefined ? {} : { validationPlan: options.validationPlan }), ...(options.targetRevision === undefined ? {} : { targetRevision: options.targetRevision }), ...(options.sourceRevisions === undefined ? {} : { sourceRevisions: options.sourceRevisions }), ...(options.supportDigest === undefined ? {} : { supportDigest: options.supportDigest }) }
     const prepared = await transaction.prepare(unitPlan)
     if (!prepared.ok) return { ok: false, message: prepared.message, plan: assembled.plan }
     const committed = await transaction.commit(prepared.prepared, options.signal === undefined ? undefined : { signal: options.signal })
@@ -105,7 +113,7 @@ export async function commitStagedRun(
     target: assembled.plan.target,
     create: !assembled.plan.targetExists,
     sources: assembled.plan.sources,
-    ...(assembled.plan.sources[0] === undefined ? {} : { pairKey: pairKey(assembled.plan.target, assembled.plan.sources[0]) }),
+    pairKey: planPairKey,
     archived: result.archived ?? [],
     at: options.now(),
   }
