@@ -60,9 +60,6 @@ export type CreateStagingResult =
   | { readonly ok: true; readonly path: string; readonly manifest: StagingManifest }
   | { readonly ok: false; readonly message: string }
 
-/** Relative support paths only; the staging tree must never escape its run directory. */
-const safeRelative = isSafeRelativePath
-
 function manifestText(manifest: StagingManifest): string {
   return JSON.stringify(manifest, null, 2) + '\n'
 }
@@ -77,7 +74,7 @@ export async function createStaging(io: EvolutionIoLike, home: string, input: Cr
     if (names.has(source.name)) return { ok: false, message: 'duplicate source ' + source.name }
     names.add(source.name)
     for (const file of source.files) {
-      if (!safeRelative(file.path)) return { ok: false, message: 'unsafe support path: ' + file.path }
+      if (!isSafeRelativePath(file.path)) return { ok: false, message: 'unsafe support path: ' + file.path }
     }
   }
   const partial = final + '.partial'
