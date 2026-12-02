@@ -218,9 +218,9 @@ export function parseRunIndexDocument(text: string | null): RunIndexDocument {
 /** Select the MVCC run port only after the explicit v2 marker exists; otherwise the file stays the medium. */
 export function runStorePortIfV2(
   ctx: { get?(name: string): unknown } | undefined,
-  io: EvolutionIoLike,
+  _io: EvolutionIoLike,
   home: string,
-  fence?: { run<T>(body: () => Promise<T>): Promise<T> } | undefined,
+  _fence?: { run<T>(body: () => Promise<T>): Promise<T> } | undefined,
 ): RunStorePort | undefined {
   if (!isStoreV2Active(home)) return undefined
   // R7e: when the composition mounted the one surface service, the run index
