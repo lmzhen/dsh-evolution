@@ -18,15 +18,15 @@ describe('run registry surface adapter', () => {
         calls.push('query:' + commandId)
         return { snapshot: { domains: { runs: emptyRunIndex() } } }
       },
-      command: async (request: { commandId: string; change: (current: { domains: { runs?: unknown } }) => Record<string, unknown> | Promise<Record<string, unknown>> }) => {
-        calls.push('command:' + request.commandId)
-        await request.change({ domains: { runs: emptyRunIndex() } })
+      transact: async (domain: string, codec: { decode: (value: unknown) => unknown }, change: (current: unknown) => unknown) => {
+        calls.push('transact:' + domain)
+        await change(codec.decode(undefined))
       },
     }
     const port = runStorePortIfV2({ get: () => fake }, nodeEvolutionIo(), home)
     expect(await port?.read()).toEqual(emptyRunIndex())
     await port?.write(current => ({ ...(current ?? emptyRunIndex()), runs: [] }))
-    expect(calls).toEqual(['query:maintain.status', 'command:runs.rw'])
+    expect(calls).toEqual(['query:maintain.status', 'transact:runs'])
   })
 
   it('resolves the service per operation so an HMR replacement is not frozen', async () => {
@@ -39,9 +39,9 @@ describe('run registry surface adapter', () => {
         calls.push(label + ':query:' + commandId)
         return { snapshot: { domains: { runs: emptyRunIndex() } } }
       },
-      command: async (request: { commandId: string; change: (current: { domains: { runs?: unknown } }) => Record<string, unknown> | Promise<Record<string, unknown>> }) => {
-        calls.push(label + ':command:' + request.commandId)
-        await request.change({ domains: { runs: emptyRunIndex() } })
+      transact: async (domain: string, codec: { decode: (value: unknown) => unknown }, change: (current: unknown) => unknown) => {
+        calls.push(label + ':transact:' + domain)
+        await change(codec.decode(undefined))
       },
     })
     let current = fake('first')
@@ -50,6 +50,6 @@ describe('run registry surface adapter', () => {
     current = fake('second')
     await port?.read()
     await port?.write(index => index ?? emptyRunIndex())
-    expect(calls).toEqual(['first:query:maintain.status', 'second:query:maintain.status', 'second:command:runs.rw'])
+    expect(calls).toEqual(['first:query:maintain.status', 'second:query:maintain.status', 'second:transact:runs'])
   })
 })

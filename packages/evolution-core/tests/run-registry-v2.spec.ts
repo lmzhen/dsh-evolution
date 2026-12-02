@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { nodeEvolutionIo } from '../src/io.ts'
 import { HomeFence } from '../src/home-fence.ts'
 import { StoreKernel } from '../src/store/store-kernel.ts'
+import { createStoreService } from '../src/store/service.ts'
 import { createRunStorePort, emptyRunIndex, newRunRegistry } from '../src/run-registry.ts'
 import { tempRoot } from '../../test-support/temp-home.ts'
 
@@ -13,7 +14,7 @@ async function seeded(): Promise<{ root: string; io: ReturnType<typeof nodeEvolu
   const io = nodeEvolutionIo()
   const kernel = new StoreKernel({ io, home: root, fence: new HomeFence({ home: root }) })
   await kernel.bootstrap({ runs: emptyRunIndex() })
-  return { root, io, store: createRunStorePort(kernel) }
+  return { root, io, store: createRunStorePort(createStoreService(kernel)) }
 }
 
 describe('run registry over the MVCC store', () => {

@@ -66,7 +66,7 @@ export class StoreService {
   async transact<T>(
     domain: StoreDomainId,
     codec: DomainCodec<T>,
-    change: (current: T) => T | Promise<T>,
+    change: (current: T) => T | null | Promise<T | null>,
     options: { readonly source?: StoreCommandRequest['source']; readonly expectedCommit?: string } = {},
   ): Promise<StoreCommitResult> {
     return await this.kernel.mutate({
@@ -75,6 +75,7 @@ export class StoreService {
       ...(options.expectedCommit === undefined ? {} : { expectedHead: options.expectedCommit }),
       change: async (current) => {
         const next = await change(codec.decode(current.domains[domain]))
+        if (next === null) return {}
         return { [domain]: codec.encode(next) }
       },
     })

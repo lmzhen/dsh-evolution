@@ -46,6 +46,7 @@ import type { EvolutionIoLike } from './io.ts'
 import type { RunOutcome } from './contract.ts'
 import { guardLegacyActivation } from './store/activation-guard.ts'
 import { StoreKernel } from './store/store-kernel.ts'
+import { createStoreService, type DomainCodec, type StoreService } from './store/service.ts'
 import { liveHomeFence } from './mutation-authority.ts'
 import { isStoreV2Active } from './state/activation.ts'
 export type { RunOutcome } from './contract.ts'
@@ -191,23 +192,20 @@ export function emptyRunIndex(): RunIndexDocument {
   return { schemaVersion: RUNS_SCHEMA_VERSION, runs: [], foreign: [] }
 }
 
-/** Adapt one MVCC kernel to the run-index port. */
-export function createRunStorePort(kernel: StoreKernel): RunStorePort {
+/** Codec for the run-index domain; a missing value is an empty index. */
+const runIndexCodec: DomainCodec<RunIndexDocument | null> = {
+  decode: value => value === undefined ? null : value as RunIndexDocument,
+  encode: value => value,
+}
+
+/** Adapt one StoreService to the run-index port (S3b: service is the only business write entry). */
+export function createRunStorePort(service: StoreService): RunStorePort {
   return {
     async read() {
-      const snapshot = await kernel.query(['runs'])
-      const value = snapshot.domains.runs
-      return value === undefined ? null : value as RunIndexDocument
+      return (await service.read('runs', runIndexCodec)).value
     },
     async write(task) {
-      await kernel.mutate({
-        domains: ['runs'],
-        source: 'command',
-        change: async (current) => {
-          const next = await task(current.domains.runs === undefined ? null : current.domains.runs as RunIndexDocument)
-          return next === null ? {} : { runs: next }
-        },
-      })
+      await service.transact('runs', runIndexCodec, task)
     },
   }
 }
@@ -232,14 +230,14 @@ export function runStorePortIfV2(
   // Resolve it per operation: HMR may replace the service after this port exists.
   type RunService = {
     query?(commandId: string, domains?: readonly string[]): Promise<{ snapshot: { domains: { runs?: unknown } } }>
-    command?(request: { commandId: string; domains: readonly string[]; change: (current: { domains: { runs?: unknown } }) => Record<string, unknown> | Promise<Record<string, unknown>> }): Promise<unknown>
+    transact?(domain: string, codec: unknown, change: (current: never) => unknown): Promise<unknown>
   }
   const resolveService = (): RunService | undefined => ctx?.get?.('evolutionStore') as RunService | undefined
-  const fallback = createRunStorePort(new StoreKernel({ io, home, fence: fence ?? liveHomeFence(ctx ?? {}, home) }))
+  const fallback = createRunStorePort(createStoreService(new StoreKernel({ io, home, fence: fence ?? liveHomeFence(ctx ?? {}, home) })))
   return {
     async read() {
       const service = resolveService()
-      if (service?.query !== undefined && service.command !== undefined) {
+      if (service?.query !== undefined) {
         const result = await service.query('maintain.status', ['runs'])
         return result.snapshot.domains.runs === undefined ? null : result.snapshot.domains.runs as RunIndexDocument
       }
@@ -247,15 +245,8 @@ export function runStorePortIfV2(
     },
     async write(task) {
       const service = resolveService()
-      if (service?.query !== undefined && service.command !== undefined) {
-        await service.command({
-          commandId: 'runs.rw',
-          domains: ['runs'],
-          change: async (current) => {
-            const next = await task(current.domains.runs === undefined ? null : current.domains.runs as RunIndexDocument)
-            return next === null ? {} : { runs: next }
-          },
-        })
+      if (service?.transact !== undefined) {
+        await service.transact('runs', runIndexCodec, task)
         return
       }
       await fallback.write(task)
