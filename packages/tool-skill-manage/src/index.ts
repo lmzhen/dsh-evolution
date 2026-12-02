@@ -333,6 +333,12 @@ function planFromStaged(operation: SkillWriteArgs, origin: WriteOrigin): SkillWr
   return undefined
 }
 
+/** The one staged approval record: operation + its derived plan + both origins. */
+function stagedApprovalArgs(operation: SkillWriteArgs, libraryOrigin: WriteOrigin, reviewOrigin: WriteOrigin): { operation: SkillWriteArgs; plan?: SkillWritePlan; origin: WriteOrigin; libraryOrigin: WriteOrigin } {
+  const plan = planFromStaged(operation, libraryOrigin)
+  return { operation, ...(plan === undefined ? {} : { plan }), origin: reviewOrigin, libraryOrigin }
+}
+
 async function stagedTreeDigest(library: PreviewLibrary, names: readonly string[]): Promise<string | undefined> {
   const parts: string[] = []
   for (const name of [...new Set(names)].sort()) {
@@ -1813,7 +1819,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           // origin (review channel for any subagent) AND the library origin
           // (a delegated subagent stays 'subagent'), so replay preserves the
           // pinned-guard distinction instead of folding subagent to review.
-          args: { operation, ...(planFromStaged(operation, libraryOrigin) === undefined ? {} : { plan: planFromStaged(operation, libraryOrigin) }), origin: reviewOrigin, libraryOrigin },
+          // One constructor for the staged record: the plan is derived ONCE
+          // from the same operation the approval replay will receive (S5-9).
+          args: stagedApprovalArgs(operation, libraryOrigin, reviewOrigin),
           origin: reviewOrigin,
           // 0.3.20 (N-1): session id rides along so the approval service can
           // derive the platform override (see tool-memory for the rationale).
