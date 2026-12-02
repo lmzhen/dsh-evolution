@@ -1,5 +1,5 @@
 /** The read-only skill history and its undo (the undo write stays behind the refusal seam). */
-import type { EvolutionErrorId, HostLocale } from '@deepseek-ai/dsh-evolution-core'
+import type { HostLocale } from '@deepseek-ai/dsh-evolution-core'
 import type { CommandResult } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { hostCommandText, hostErrorText } from '../host-locale.ts'
 import { partitionVersions, type SkillVersion } from '@deepseek-ai/dsh-evolution-core/skills'
@@ -14,7 +14,6 @@ export interface SkillHistoryCommandContext {
 
 const ok = (text: string): CommandResult => ({ kind: 'success', text })
 const err = (text: string): CommandResult => ({ kind: 'error', text })
-const hostError = (locale: HostLocale, id: EvolutionErrorId): string => hostErrorText(locale, id)
 
 /** `skill history <name>`: content versions and support-file versions, kept apart. */
 export async function runSkillHistoryCommand(context: SkillHistoryCommandContext): Promise<CommandResult | undefined> {
@@ -23,7 +22,7 @@ export async function runSkillHistoryCommand(context: SkillHistoryCommandContext
   const name = input.slice(14).trim()
   if (!name) return err(hostCommandText(locale, 'command.skillHistoryUsage'))
   const curator = ctx.get('evolutionCurator') as { history(name: string): Promise<SkillVersion[]> } | undefined
-  if (!curator) return err(hostError(locale, 'e-302-curator-service-not-mounted'))
+  if (!curator) return err(hostErrorText(locale, 'e-302-curator-service-not-mounted'))
   const versions = await curator.history(name)
   if (versions.length === 0) return ok(hostCommandText(locale, 'command.skillHistoryEmpty', { name }))
   const groups = partitionVersions(versions)
@@ -55,7 +54,7 @@ export async function runSkillUndoCommand(context: SkillHistoryCommandContext): 
   const target = toMatch?.[1] === undefined ? undefined : Number(toMatch[1])
   const unitId = unitMatch?.[1]
   const result = curator === undefined
-    ? { ok: false, message: hostError(locale, 'e-302-curator-service-not-mounted') }
+    ? { ok: false, message: hostErrorText(locale, 'e-302-curator-service-not-mounted') }
     : unitId !== undefined
       ? await curator.undoUnit(name, unitId)
       : target === undefined ? await curator.undo(name) : await curator.undo(name, target)

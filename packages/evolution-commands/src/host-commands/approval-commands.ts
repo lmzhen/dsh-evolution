@@ -5,7 +5,7 @@
  */
 import type { ApprovalLike } from '@deepseek-ai/dsh-evolution-approval'
 import type { CommandResult } from '@deepseek-ai/dsh-evolution-platform/contract'
-import type { EvolutionErrorId, HostLocale } from '@deepseek-ai/dsh-evolution-core'
+import type { HostLocale } from '@deepseek-ai/dsh-evolution-core'
 import { elapsedSince } from '@deepseek-ai/dsh-evolution-core/skills'
 import { hostCommandText, hostErrorText } from '../host-locale.ts'
 import type { ParsedCommand } from '../parse.ts'
@@ -19,8 +19,6 @@ export interface ApprovalCommandContext {
 
 const ok = (text: string): CommandResult => ({ kind: 'success', text })
 const err = (text: string): CommandResult => ({ kind: 'error', text })
-const hostError = (locale: HostLocale, id: EvolutionErrorId, args: Record<string, string | number> = {}): string =>
-  hostErrorText(locale, id, args)
 
 /** Render a staged args payload without ever letting the pending surface crash. */
 function safeStagedArgs(args: unknown): string {
@@ -41,7 +39,7 @@ function safeStagedArgs(args: unknown): string {
  */
 export async function runPendingCommand(context: ApprovalCommandContext): Promise<CommandResult> {
   const { approval, command, locale } = context
-  if (!approval) return err(hostError(locale, 'e-301-approval-service-not-mounted'))
+  if (!approval) return err(hostErrorText(locale, 'e-301-approval-service-not-mounted'))
   const listed = [...await approval.list('pending'), ...await approval.list('executing')]
   const pending = [...new Map(listed.map(row => [row.id, row])).values()]
   const ttlMs = typeof approval.ttlMs === 'number' && Number.isFinite(approval.ttlMs) ? approval.ttlMs : 0
@@ -84,9 +82,9 @@ export async function runDecisionCommand(
   context: ApprovalCommandContext,
 ): Promise<CommandResult> {
   const { approval, locale } = context
-  if (!approval) return err(hostError(locale, 'e-301-approval-service-not-mounted-2'))
+  if (!approval) return err(hostErrorText(locale, 'e-301-approval-service-not-mounted-2'))
   if (verb === 'release') {
-    if (!approval.release) return err(hostError(locale, 'e-304-the-mounted-approval-service'))
+    if (!approval.release) return err(hostErrorText(locale, 'e-304-the-mounted-approval-service'))
     const result = await approval.release(id)
     return result.ok ? ok(result.message) : err(result.message)
   }
