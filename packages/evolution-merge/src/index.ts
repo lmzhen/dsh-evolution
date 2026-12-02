@@ -405,7 +405,7 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
       const tool = createMergeStageTool(io, home, exec => stage.resolve(exec), exec => stage.snapshot(exec))
       toolScope.effect(() => tools.register(tool as never), 'evolution-merge: merge_stage')
     })
-    scope.effect(() => () => { runs.cancelAll() }, 'evolution-merge: runs')
+    scope.effect(() => () => { runs.cancelAll(); runs.dispose() }, 'evolution-merge: runs')
   })
 }
 

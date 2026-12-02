@@ -423,3 +423,24 @@ it('loads a legacy index carrying removed merge projection fields', async () => 
   await reloaded.load()
   expect(reloaded.find(merge.id)).toMatchObject({ id: merge.id, kind: 'merge', state: 'succeeded' })
 })
+
+it('C6-03: a reused pid does not keep a run alive; a stale owner lease is an orphan', async () => {
+  const dir = await home()
+  const io = nodeEvolutionIo()
+  const owner = newRunRegistry({ io, home: dir, now: () => 1_000, ownerTtlMs: 50, heartbeatMs: 0, instanceId: 'owner-instance' })
+  const handle = await owner.begin('governance', { exclusive: true })
+  const document = JSON.parse(await readFile(runsFile(dir), 'utf8')) as { runs: Array<{ owner?: { instanceId: string } }> }
+  const ownerInstance = document.runs[0]?.owner?.instanceId
+  expect(ownerInstance).toBe('owner-instance')
+  // Simulate the owner process dying and its pid being reused by a live process:
+  // the lease heartbeat is stale, while process.pid is alive.
+  await writeFile(
+    join(dir, 'merge', 'run-owners', ownerInstance! + '.json'),
+    JSON.stringify({ instanceId: ownerInstance, pid: process.pid, heartbeatAt: 0 }),
+    'utf8',
+  )
+  const reader = newRunRegistry({ io, home: dir, now: () => 1_000, ownerTtlMs: 50, heartbeatMs: 0, instanceId: 'reader-instance' })
+  await reader.load()
+  expect(reader.find(handle.id)?.state).toBe('failed')
+  expect(reader.find(handle.id)?.failure).toContain('orphan')
+})

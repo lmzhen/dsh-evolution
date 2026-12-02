@@ -22,10 +22,11 @@ it('does not treat a dead-owner orphan as live', async () => {
   const registry = newRunRegistry({ io: nodeEvolutionIo(), home, now: () => 1 })
   const handle = await registry.begin('merge', { command: 'scan' })
   const path = runsFile(home)
-  const raw = JSON.parse(readFileSync(path, 'utf8')) as { runs?: Array<{ id: string; pid?: number }> }
+  const raw = JSON.parse(readFileSync(path, 'utf8')) as { runs?: Array<{ id: string; pid?: number; owner?: unknown }> }
   const record = raw.runs?.find(item => item.id === handle.id)
   if (record === undefined) throw new Error('run record missing')
   record.pid = 999_999
+  delete record.owner
   writeFileSync(path, JSON.stringify(raw))
   const reloaded = newRunRegistry({ io: nodeEvolutionIo(), home, now: () => 2 })
   await reloaded.load()

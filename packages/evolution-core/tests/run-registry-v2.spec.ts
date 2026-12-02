@@ -38,7 +38,7 @@ describe('run registry over the MVCC store', () => {
     // Rewrite the committed row with a dead owner to model a crashed process.
     await store.write((current) => {
       if (current === null) throw new Error('runs index missing')
-      const rows = current.runs.map(row => row.id === handle.id ? { ...row, pid: 999_999_999 } : row)
+      const rows = current.runs.map(row => row.id === handle.id ? { ...row, pid: 999_999_999, owner: undefined } : row)
       return { ...current, runs: rows }
     })
     const reader = newRunRegistry({ io, home: root, store, now: () => 2 })

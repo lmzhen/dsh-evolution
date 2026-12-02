@@ -68,6 +68,12 @@ export interface RunProgress {
 /** The four terminal-or-live states of a run. */
 export type RunState = 'running' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted'
 
+/** Stable process identity for a run owner; pid alone cannot survive PID reuse. */
+export interface RunOwner {
+  readonly instanceId: string
+  readonly pid: number
+}
+
 /** One tracked run. `resultRef` is a path to the run's report, never its content. */
 export interface RunRecord {
   id: string
@@ -83,6 +89,9 @@ export interface RunRecord {
    * another plane (both planes share one DSH_HOME) from the orphan of a dead one;
    * absent means the owner cannot be named, which is treated as gone. */
   pid?: number | undefined
+  /** The lease identity of the owner. New rows always carry it; legacy rows only
+   * carry `pid` and keep the old liveness rule. */
+  owner?: RunOwner | undefined
   endedAt?: number | undefined
   /** Absolute path of the run's report, written by the run owner at settle. */
   resultRef?: string | undefined
@@ -160,6 +169,8 @@ export interface RunRegistry {
   cancel(id: string): boolean
   /** Ask every running run to stop (fiber dispose). @returns how many were running. */
   cancelAll(): number
+  /** Stop the owner heartbeat and remove this process's lease (fiber dispose). */
+  dispose(): void
 }
 
 /** One complete run-index document, shared by the file and MVCC media. */
@@ -269,6 +280,12 @@ export interface RunRegistryOptions {
   now?: () => number
   /** Retained records (N3-clamped). */
   maxRecords?: number
+  /** Owner lease time-to-live; a stale lease means the owner process is gone. */
+  ownerTtlMs?: number
+  /** Heartbeat cadence for this process's owner lease; 0 disables the timer (tests). */
+  heartbeatMs?: number
+  /** Test seam for the process identity; defaults to a random UUID. */
+  instanceId?: string
 }
 
 /** Current index schema. Bump only for a structural change. */
@@ -330,6 +347,9 @@ function parseIndex(raw: string | null): { ok: boolean; records: RunRecord[]; fo
         ? {}
         : { progress: { done: record.progress.done, total: record.progress.total } }),
       ...(typeof record.pid === 'number' ? { pid: record.pid } : {}),
+      ...(typeof record.owner?.instanceId === 'string' && typeof record.owner.pid === 'number'
+        ? { owner: { instanceId: record.owner.instanceId, pid: record.owner.pid } }
+        : {}),
       ...(typeof record.endedAt === 'number' ? { endedAt: record.endedAt } : {}),
       ...(typeof record.resultRef === 'string' ? { resultRef: record.resultRef } : {}),
       ...(typeof record.failure === 'string' ? { failure: record.failure } : {}),
@@ -381,10 +401,42 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
   /** Cancellation handles — "can this still be stopped", NOT ownership (`settle` drops one). */
   const controllers = new Map<string, AbortController>()
 
+  const instanceId = options.instanceId ?? randomUUID()
+  const ownerTtlMs = options.ownerTtlMs ?? 90_000
+  const heartbeatMs = options.heartbeatMs ?? 20_000
+  const ownersDir = join(options.home, 'merge', 'run-owners')
+  const ownerLeasePath = join(ownersDir, instanceId + '.json')
+  const writeOwnerLease = async (): Promise<void> => {
+    await options.io.writeText(ownerLeasePath, JSON.stringify({ instanceId, pid: process.pid, heartbeatAt: now() }) + '\n')
+  }
+  let heartbeatTimer: ReturnType<typeof setInterval> | undefined
+  if (heartbeatMs > 0) {
+    heartbeatTimer = setInterval(() => { void writeOwnerLease().catch(() => {}) }, heartbeatMs)
+    heartbeatTimer.unref?.()
+  }
+  /** Instances whose lease is fresh. The local instance is live by construction. */
+  const liveInstances = async (): Promise<Set<string>> => {
+    const live = new Set<string>([instanceId])
+    try {
+      for (const entry of await options.io.list(ownersDir)) {
+        if (!entry.endsWith('.json')) continue
+        const raw = await options.io.readText(join(ownersDir, entry))
+        if (raw === null) continue
+        const parsed = JSON.parse(raw) as { instanceId?: unknown; heartbeatAt?: unknown }
+        if (typeof parsed.instanceId !== 'string' || typeof parsed.heartbeatAt !== 'number') continue
+        if (now() - parsed.heartbeatAt <= ownerTtlMs) live.add(parsed.instanceId)
+      }
+    } catch { /* missing/unreadable lease directory means no foreign lease can be proven */ }
+    return live
+  }
+
   /** The ONE wording of the orphan verdict. */
   const ORPHAN_FAILURE = 'no live owner process — the run was interrupted before it settled (orphan)'
-  /** A row whose owner cannot be reached: `pid` absent (an older build) or not alive. */
-  const ownerIsGone = (row: RunRecord): boolean => row.pid === undefined || !isProcessAlive(row.pid)
+  /** A row whose owner cannot be reached: no lease identity (legacy) falls back to
+   * pid; a lease identity is judged by its heartbeat, never by pid. */
+  const ownerIsGone = (row: RunRecord, live: ReadonlySet<string>): boolean => row.owner !== undefined
+    ? !live.has(row.owner.instanceId)
+    : row.pid === undefined || !isProcessAlive(row.pid)
   /** The verdict is materialized ONCE, so its `endedAt` (and the duration a reader sees) is stable. */
   const orphanOf = (row: RunRecord): RunRecord => ({ ...row, state: 'failed', endedAt: now(), failure: ORPHAN_FAILURE })
 
@@ -446,6 +498,7 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
 
   const persistRequired = async (): Promise<void> => {
     try {
+      const live = await liveInstances()
       // Read-modify-write under io.transact when the backend provides it; the node
       // backend serializes in-process only. The file is the
       // BASE and only THIS process's rows are laid over it ("one writer per row"); the
@@ -466,7 +519,7 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
           if (TERMINAL.has(row.state) && onDiskRow !== undefined && !TERMINAL.has(onDiskRow.state)) merged.set(id, row)
         }
         for (const [id, row] of merged) {
-          if (row.state === 'running' && !owned.has(id) && ownerIsGone(row)) merged.set(id, orphanOf(row))
+          if (row.state === 'running' && !owned.has(id) && ownerIsGone(row, live)) merged.set(id, orphanOf(row))
         }
         // Rows this build does not understand ride along untouched (P2-5): it cannot
         // judge them, and dropping them would erase another writer's record.
@@ -508,6 +561,7 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
       // Surviving rows are updated in place so a reader that held one across the load
       // keeps a live view; rows that vanished from the index are dropped.
       const wasRunning = new Set([...foreign.values()].filter(row => row.state === 'running').map(row => row.id))
+      const live = await liveInstances()
       const seen = new Set<string>()
       let converged = 0
       let liveElsewhere = 0
@@ -525,7 +579,7 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
         // genuinely in flight, never rewritten here (review P1-1). A row that cannot name
         // its owner is treated as gone — the conservative side, and what a row written by
         // an older build looks like.
-        if (ownerIsGone(row)) {
+        if (ownerIsGone(row, live)) {
           converged++
           adopt(orphanOf(row))
           continue
@@ -572,11 +626,15 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
         await this.settle(id, { state: 'failed', failure: 'orphan' })
         return this.find(id)?.state !== 'running'
       }
-      if (!ownerIsGone(run)) return false
+      const live = await liveInstances()
+      if (!ownerIsGone(run, live)) return false
       return await this.settleRecovered(id, { state: 'failed', failure: 'orphan' })
     },
 
     async begin(kind, seed) {
+      // The owner lease is written before the row becomes visible to another
+      // plane; a row must never point at an instance that has no lease yet.
+      await writeOwnerLease()
       // Ask-then-begin has a window; a kind that must be single-flight is
       // checked again at the mutation point, before this process owns a row.
       if (seed?.exclusive === true) {
@@ -594,6 +652,7 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
         state: 'running',
         startedAt,
         pid: process.pid,
+        owner: { instanceId, pid: process.pid },
         ...(seed?.command !== undefined ? { command: seed.command } : {}),
         ...(seed?.parentRunId !== undefined ? { parentRunId: seed.parentRunId } : {}),
         ...(seed?.total !== undefined ? { progress: { done: 0, total: seed.total } } : {}),
@@ -603,11 +662,12 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
         // transaction that writes the new row. A live owner of the same kind
         // (including another plane) refuses; a dead owner is an orphan and
         // does not block. Ask-then-begin alone could not see the other plane.
+        const live = await liveInstances()
         try {
           await writeIndex((current) => {
             const onDisk = parseIndex(current)
             const busy = [...onDisk.records, ...owned.values()].some(row =>
-              row.kind === kind && row.state === 'running' && !ownerIsGone(row))
+              row.kind === kind && row.state === 'running' && !ownerIsGone(row, live))
             if (busy) throw new Error(`run-kind-active:${kind}`)
             return serializeIndex([...onDisk.records, record], onDisk.foreign)
           })
@@ -641,6 +701,7 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
     async stage(id, stage, progress) {
       const row = owned.get(id)
       if (row === undefined || row.state !== 'running') return
+      await writeOwnerLease().catch(() => {})
       row.stage = stage
       if (progress !== undefined) row.progress = { done: progress.done, total: progress.total }
       await persist()
@@ -702,6 +763,7 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
         return owned.get(id)?.state === outcome.state
       }
       let changed = false
+      const live = await liveInstances()
       await writeIndex((current) => {
         const onDisk = parseIndex(current)
         const row = onDisk.records.find(item => item.id === id)
@@ -709,7 +771,7 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
         // The two admissible sources: an unresolved running row with a dead owner, or
         // the orphan verdict load() already materialized. Anything else is a real
         // terminal answer (someone's cancel/success) and stays put.
-        const recoverable = (row.state === 'running' && ownerIsGone(row))
+        const recoverable = (row.state === 'running' && ownerIsGone(row, live))
           || (row.state === 'failed' && row.failure === ORPHAN_FAILURE)
         if (!recoverable) return current
         changed = true
@@ -768,6 +830,14 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
         if (this.cancel(id)) count++
       }
       return count
+    },
+
+    dispose() {
+      if (heartbeatTimer !== undefined) {
+        clearInterval(heartbeatTimer)
+        heartbeatTimer = undefined
+      }
+      void options.io.remove(ownerLeasePath).catch(() => {})
     },
   }
 }

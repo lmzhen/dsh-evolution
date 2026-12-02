@@ -15,10 +15,11 @@ it('restart marks a dead-owner running run as orphan and never auto-resumes', as
   const first = newRunRegistry({ io: nodeEvolutionIo(), home, now: () => 1 })
   const handle = await first.begin('merge', { command: 'approve' })
   const path = runsFile(home)
-  const raw = JSON.parse(readFileSync(path, 'utf8')) as { runs?: Array<{ id: string; pid?: number }> }
+  const raw = JSON.parse(readFileSync(path, 'utf8')) as { runs?: Array<{ id: string; pid?: number; owner?: unknown }> }
   const record = raw.runs?.find(item => item.id === handle.id)
   if (record === undefined) throw new Error('run record missing')
   record.pid = 999_999
+  delete record.owner
   writeFileSync(path, JSON.stringify(raw))
   const second = newRunRegistry({ io: nodeEvolutionIo(), home, now: () => 2 })
   await second.load()
