@@ -10,7 +10,7 @@ import { projectRecoveredUnit } from './recovery-projection.ts'
 import { readCommitReceipts } from './commit-receipt.ts'
 import { readUndoReceipt } from './domain/undo-receipt.ts'
 
-export type RecoveryBranch = 'A' | 'B' | 'C' | 'D'
+export type { RecoveryBranch } from './phase-view.ts'
 export interface RecoveryReport {
   readonly unitId: string
   readonly runId: string
@@ -24,7 +24,7 @@ export interface RecoveryReport {
   readonly message?: string | undefined
   readonly evidenceSha256?: string
 }
-import { recoveryBranchOf } from './phase-view.ts'
+import { recoveryBranchOf, type RecoveryBranch } from './phase-view.ts'
 
 const branchOf = recoveryBranchOf
 export async function recoverCommitUnits(options: {

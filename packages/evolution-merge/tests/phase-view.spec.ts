@@ -1,20 +1,35 @@
 // @tier pre-tag
 import { expect, it } from 'vitest'
+import { UNIT_JOURNAL_PHASES } from '@deepseek-ai/dsh-evolution-core/write'
 import { journalFaceOf, recoveryBranchOf } from '../src/phase-view.ts'
 
-it('maps each journal phase to one recovery branch and one doctor face', () => {
-  expect(recoveryBranchOf('prepared')).toBe('A')
-  expect(recoveryBranchOf('target-pending')).toBe('A')
-  expect(recoveryBranchOf('target-written')).toBe('B')
-  expect(recoveryBranchOf('support-pending')).toBe('B')
-  expect(recoveryBranchOf('source-archiving')).toBe('B')
-  expect(recoveryBranchOf('sources-archived')).toBe('C')
-  expect(recoveryBranchOf('unit-written')).toBe('C')
-  expect(recoveryBranchOf('committed')).toBe('D')
-  expect(journalFaceOf('prepared')).toBe('prepared')
-  expect(journalFaceOf('source-archiving')).toBe('committing')
-  expect(journalFaceOf('unit-written')).toBe('committing')
-  expect(journalFaceOf('committed')).toBe('committed')
-  expect(journalFaceOf('rolled-back')).toBe('rolled-back')
-  expect(journalFaceOf('failed')).toBe('failed')
+it('maps every journal phase defined by core to one recovery branch and one doctor face', () => {
+  const branches = {
+    prepared: 'A',
+    'target-pending': 'A',
+    'target-written': 'B',
+    'support-pending': 'B',
+    'source-archiving': 'B',
+    'sources-archived': 'C',
+    'unit-written': 'C',
+    committed: 'D',
+    failed: 'A',
+    'rolled-back': 'A',
+  } as const
+  const faces = {
+    prepared: 'prepared',
+    'target-pending': 'prepared',
+    'target-written': 'committing',
+    'support-pending': 'committing',
+    'source-archiving': 'committing',
+    'sources-archived': 'committing',
+    'unit-written': 'committing',
+    committed: 'committed',
+    failed: 'failed',
+    'rolled-back': 'rolled-back',
+  } as const
+  for (const phase of UNIT_JOURNAL_PHASES) {
+    expect(recoveryBranchOf(phase), phase).toBe(branches[phase])
+    expect(journalFaceOf(phase), phase).toBe(faces[phase])
+  }
 })

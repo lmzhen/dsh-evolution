@@ -11,6 +11,7 @@ it('routes every merge failure code to one ledger action', () => {
   assert.deepEqual(failureRouteOf('support-changed'), { kind: 'terminal', code: 'source-changed' })
   assert.deepEqual(failureRouteOf('source-changed'), { kind: 'terminal', code: 'source-changed' })
   assert.deepEqual(failureRouteOf('source-gone'), { kind: 'remove', code: 'source-gone' })
+  assert.deepEqual(failureRouteOf('source-missing'), { kind: 'record' })
   assert.deepEqual(failureRouteOf('commit-failed'), { kind: 'report-only' })
   assert.deepEqual(failureRouteOf('validation-failed'), { kind: 'report-only' })
   assert.deepEqual(failureRouteOf('merge-validation'), { kind: 'record' })

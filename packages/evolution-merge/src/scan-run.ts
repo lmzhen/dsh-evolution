@@ -348,13 +348,14 @@ const finalizeRows: { id: string; unitId: string; evidenceSha256: string }[] = [
       continue
     }
     if (route.kind === 'remove') {
+      const removedFailure = { ...failed, code: route.code, retryable: false, retryFrom: 'none' as const }
       await pairLedger(options.io, options.home).transact(tx => {
         const current = tx.rows().find(item => item.id === row.id)
         if (current === undefined) return false
         return tx.remove(row.id, 'superseded', undefined, current.version).ok
       })
       await dropStage(options.io, options.home, row.id)
-      pairs.push(pairOf(row, candidate, 'failed', { decision: mergeDecision, failure: { ...failed, code: route.code } }))
+      pairs.push(pairOf(row, candidate, 'failed', { decision: mergeDecision, failure: removedFailure }))
       totals.failed += 1
       continue
     }
