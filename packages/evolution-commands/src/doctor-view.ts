@@ -488,6 +488,8 @@ export async function assembleDoctorInputs(ctx: Context, extras: {
     if (entry === undefined) return { id, registered: false }
     return { id, registered: true, ...(typeof entry.broken === 'string' ? { broken: entry.broken } : {}) }
   }
+  const presetOfState = (state: ChannelState, fallbackId: string): PresetFacts | undefined =>
+    presetOf(state.kind === 'available' ? state.preset.id : fallbackId)
   const bundles = await installedFamilyBundles(ctx)
   const hasAll = bundles.some(name => name.endsWith('dsh-evolution-all'))
   const hasPreset = bundles.some(name => name.endsWith('dsh-evolution-preset'))
@@ -524,7 +526,7 @@ export async function assembleDoctorInputs(ctx: Context, extras: {
     form: extras.form ?? detectedForm,
     probes: { agentPresets: get('agentPresets') !== undefined, connection: get('connection') !== undefined },
     channels: { review, maintenance },
-    presets: { reviewer: presetOf(REVIEWER_PRESET_ID), maintainer: presetOf(MAINTAINER_PRESET_ID) },
+    presets: { reviewer: presetOfState(review, REVIEWER_PRESET_ID), maintainer: presetOfState(maintenance, MAINTAINER_PRESET_ID) },
     host: {
       mounted: hostMounted,
       ...(hostMounted ? {} : { reason: host.reason }),
