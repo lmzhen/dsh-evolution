@@ -1112,6 +1112,10 @@ function snapshotReviewParent(agent: Agent): Agent {
       running!.delete(kind)
       if (running!.size === 0) auxRunning.delete(session.id)
     }
+    // R1b-03: everything after the single-flight claim runs under this finally.
+    // A throw between add() and the setup try/catch used to leave the kind
+    // locked for the session's lifetime.
+    try {
     // The minimal preset deliberately has no skill loader/catalog; the runtime
     // guard hides the family tools, and no auxiliary review should be scheduled.
     const projectedPreset = (ctx.get('sessionProjections') as {
@@ -1319,6 +1323,9 @@ function snapshotReviewParent(agent: Agent): Agent {
       }
     })()
     return true
+    } finally {
+      releaseKind()
+    }
   }
 
 
