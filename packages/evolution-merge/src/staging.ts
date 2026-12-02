@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import {
   isPresent,
   isSafePathComponent,
+  isSafeRelativePath,
   probeAbsent,
   probePresent,
   probeText,
@@ -60,10 +61,7 @@ export type CreateStagingResult =
   | { readonly ok: false; readonly message: string }
 
 /** Relative support paths only; the staging tree must never escape its run directory. */
-function safeRelative(path: string): boolean {
-  if (path === '' || path.startsWith('/') || path.startsWith('\\') || path.includes('\0')) return false
-  return path.replace(/\\/g, '/').split('/').every(part => part !== '' && part !== '.' && part !== '..')
-}
+const safeRelative = isSafeRelativePath
 
 function manifestText(manifest: StagingManifest): string {
   return JSON.stringify(manifest, null, 2) + '\n'
