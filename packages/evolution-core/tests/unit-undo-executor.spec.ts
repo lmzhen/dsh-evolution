@@ -76,6 +76,47 @@ it('restores sources, applies supports, then the body', async () => {
   expect(state.archived.has('source')).toBe(false)
 })
 
+it('retries after a mid-flight support write and skips already-restored members (C6-01/M2-05)', async () => {
+  const state: State = { skills: new Map(), supports: new Map(), blobs: new Map(), archived: new Set(), calls: [] }
+  const body0 = 'body-0'
+  const body1 = 'body-1'
+  const support0 = 'support-0'
+  const support1 = 'support-1'
+  state.skills.set('target', body1)
+  state.supports.set('target/references/a.md', support1)
+  state.blobs.set(contentHash(body0), body0)
+  state.blobs.set(contentHash(support0), support0)
+  const plan: UnitUndoPlan = {
+    restores: [], archiveTargets: [], refusals: [],
+    ops: [
+      { skill: 'target', path: 'references/a.md', remove: false, preUnitHash: contentHash(support0), expectedHash: contentHash(support1) },
+      { skill: 'target', path: '', remove: false, preUnitHash: contentHash(body0), expectedHash: contentHash(body1) },
+    ],
+  }
+  let failed = false
+  const base = sinkOf(state)
+  const flaky: UnitUndoSink = {
+    ...base,
+    async writeSupportFile(skill, path, body, anchor) {
+      const result = await base.writeSupportFile(skill, path, body, anchor)
+      if (!failed) {
+        failed = true
+        return { ok: false, message: 'disk full after bytes landed' }
+      }
+      return result
+    },
+  }
+  const first = await executeUnitUndo(plan, flaky)
+  expect(first.ok).toBe(false)
+  // The failed call actually landed its bytes; the retry must treat that as done.
+  expect(state.supports.get('target/references/a.md')).toBe(support0)
+  expect(state.skills.get('target')).toBe(body1)
+  const second = await executeUnitUndo(plan, sinkOf(state))
+  expect(second.ok).toBe(true)
+  expect(state.skills.get('target')).toBe(body0)
+  expect(state.supports.get('target/references/a.md')).toBe(support0)
+})
+
 it('writes nothing when an anchor or blob is missing', async () => {
   const state: State = { skills: new Map([['target', 'changed']]), supports: new Map(), blobs: new Map(), archived: new Set(), calls: [] }
   const plan: UnitUndoPlan = {

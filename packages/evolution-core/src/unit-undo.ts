@@ -48,8 +48,14 @@ export async function executeUnitUndo(plan: UnitUndoPlan, sink: UnitUndoSink): P
   for (const restore of plan.restores) {
     if (sink.hasArchived !== undefined) {
       const present = await sink.hasArchived(restore.skill)
-      if (!present) refusals.push(`${restore.skill}（归档成员不在 .archive）`)
-      else restores.push(restore)
+      if (present) {
+        restores.push(restore)
+        continue
+      }
+      // A previous partial run may already have restored this member; the
+      // archive entry is gone and the live skill exists. Treat that as done.
+      if (await sink.readSkill(restore.skill) !== null) continue
+      refusals.push(`${restore.skill}（归档成员不在 .archive，活动树也没有）`)
       continue
     }
     restores.push(restore)
@@ -58,11 +64,11 @@ export async function executeUnitUndo(plan: UnitUndoPlan, sink: UnitUndoSink): P
   for (const op of plan.ops) {
     const live = op.path === '' ? await sink.readSkill(op.skill) : await sink.readSupport(op.skill, op.path)
     if (live === null) {
-      // The unit may have DELETED this path (extract moving an exclusive support file). Its
-      // after-hash is then the absent-content hash, and undo must recreate it from the pre-unit
-      // blob. A remove op against an already-absent path is a no-op.
-      // A remove op against an already-absent path is a no-op (the unit's deletion landed).
+      // A previous partial run already removed this path; a remove op is done.
       if (op.remove) continue
+      // The unit DELETED this path (extract moving an exclusive support file).
+      // Its after-hash is the absent-content hash; undo recreates it from the
+      // pre-unit blob if it is still absent.
       if (op.expectedHash === contentHash('')) {
         const bytes = op.preUnitHash === undefined ? null : await sink.readBlob(op.preUnitHash)
         if (bytes === null) {
@@ -75,12 +81,21 @@ export async function executeUnitUndo(plan: UnitUndoPlan, sink: UnitUndoSink): P
       refusals.push(`${op.skill}/${op.path === '' ? 'SKILL.md' : op.path}（盘上文件不存在）`)
       continue
     }
-    if (contentHash(live) !== op.expectedHash) {
-      refusals.push(`${op.skill}/${op.path === '' ? 'SKILL.md' : op.path}（盘上字节已变，回退会覆盖别人的改动）`)
+    const liveHash = contentHash(live)
+    // A previous partial run may already have restored this path. Treat the
+    // pre-unit bytes as completed instead of refusing with "changed on disk";
+    // this is what makes a retry after a mid-flight failure possible.
+    if (op.preUnitHash !== undefined && liveHash === op.preUnitHash) continue
+    if (op.remove) {
+      if (liveHash !== op.expectedHash) {
+        refusals.push(`${op.skill}/${op.path === '' ? 'SKILL.md' : op.path}（盘上字节已变，回退会覆盖别人的改动）`)
+        continue
+      }
+      prepared.push({ ...op, bytes: '', live, absent: false })
       continue
     }
-    if (op.remove) {
-      prepared.push({ ...op, bytes: '', live, absent: false })
+    if (liveHash !== op.expectedHash) {
+      refusals.push(`${op.skill}/${op.path === '' ? 'SKILL.md' : op.path}（盘上字节已变，回退会覆盖别人的改动）`)
       continue
     }
     const bytes = op.preUnitHash === undefined ? null : await sink.readBlob(op.preUnitHash)
@@ -116,6 +131,9 @@ export async function executeUnitUndo(plan: UnitUndoPlan, sink: UnitUndoSink): P
     reverted.push(op.skill + '/SKILL.md')
   }
   for (const skill of plan.archiveTargets) {
+    // A previous partial run may already have archived the new target; an
+    // absent live tree means this step is done (retrying archive would fail).
+    if (await sink.readSkill(skill) === null) continue
     const result = await sink.archive(skill, 'merge undone')
     if (!result.ok) return { ok: false, message: `归档新目标「${skill}」失败：${result.message} —— 撤销未完成（已回退：${done()}）。`, reverted }
     reverted.push(skill)
