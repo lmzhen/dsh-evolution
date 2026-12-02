@@ -51,6 +51,7 @@ import type { SkillLimits } from './limits.ts'
 import { applyReferenceRewrite, describeReferenceRewrite, planReferenceRewrite, planRehoming } from './reference-rewrite.ts'
 import { exceedsContentLimit, frontmatterBlock, normalizeFrontmatter, parseFrontmatter, shrinksOverLimit, validateFrontmatter } from './frontmatter.ts'
 import { measureUnit } from './text-metrics.ts'
+import { resolveUnder } from './path-guard.ts'
 import { FUZZY_MAX_PATTERN_CHARS, FUZZY_MAX_WORK, trimPatternBoundaries, fuzzyPatch } from './fuzzy-match.ts'
 import { makeSerialQueue } from './serial.ts'
 import { supportRefs } from './support-refs.ts'
@@ -3784,28 +3785,32 @@ export class SkillLibrary {
     const targetNew = projected.projection.targetAfter
     const ops: TreeChangeOp[] = []
     for (const move of [...plan.support.shared, ...plan.support.exclusive]) {
-      const fromPath = join(sourceDir, ...move.from.split('/'))
-      const toPath = join(targetDir, ...move.to.split('/'))
-      const content = await this.io.readText(fromPath)
+      const from = resolveUnder(sourceDir, move.from)
+      if (!from.ok) return { ok: false, message: '提取被拒绝：support from 不安全 ' + move.from + '（' + from.message + '）' }
+      const to = resolveUnder(targetDir, move.to)
+      if (!to.ok) return { ok: false, message: '提取被拒绝：support to 不安全 ' + move.to + '（' + to.message + '）' }
+      const content = await this.io.readText(from.path)
       if (content === null) return { ok: false, message: '提取被拒绝：support 文件不存在 ' + move.from }
-      const previous = await this.readForCas(toPath)
-      ops.push({ kind: 'write', target: toPath, content, expected: previous, skill: target })
+      const previous = await this.readForCas(to.path)
+      ops.push({ kind: 'write', target: to.path, content, expected: previous, skill: target })
     }
     for (const file of plan.support.external) {
       if (file.content === undefined) return { ok: false, message: '提取被拒绝：external support 缺少已验证的内容 ' + file.from }
-      if (file.to.startsWith('/') || file.to.includes('..') || !/^(?:references|templates|scripts|assets)\//.test(file.to)) {
+      if (!/^(?:references|templates|scripts|assets)\//.test(file.to)) {
         return { ok: false, message: '提取被拒绝：external target 不安全 ' + file.to }
       }
-      const toPath = join(targetDir, ...file.to.split('/'))
-      const previous = await this.readForCas(toPath)
-      ops.push({ kind: 'write', target: toPath, content: file.content, expected: previous, skill: target })
+      const to = resolveUnder(targetDir, file.to)
+      if (!to.ok) return { ok: false, message: '提取被拒绝：external target 不安全 ' + file.to + '（' + to.message + '）' }
+      const previous = await this.readForCas(to.path)
+      ops.push({ kind: 'write', target: to.path, content: file.content, expected: previous, skill: target })
     }
     ops.push({ kind: 'write', target: join(targetDir, 'SKILL.md'), content: targetNew, expected: targetMd, skill: target })
     for (const move of plan.support.exclusive) {
-      const sourcePath = join(sourceDir, ...move.from.split('/'))
-      const previous = await this.readForCas(sourcePath)
+      const from = resolveUnder(sourceDir, move.from)
+      if (!from.ok) return { ok: false, message: '提取被拒绝：support from 不安全 ' + move.from + '（' + from.message + '）' }
+      const previous = await this.readForCas(from.path)
       if (previous === null) return { ok: false, message: '提取被拒绝：待删除 support 不存在 ' + move.from }
-      ops.push({ kind: 'delete', target: sourcePath, expected: previous, skill: source })
+      ops.push({ kind: 'delete', target: from.path, expected: previous, skill: source })
     }
     ops.push({ kind: 'write', target: join(sourceDir, 'SKILL.md'), content: sourceNew, expected: sourceMd, skill: source })
     const targetSummary = (await this.list({ withFrontmatter: true })).find(summary => summary.name === target)

@@ -629,6 +629,26 @@ describe('write gates: the confirmation MODE (0.12.0)', () => {
     expect(valueOf(refused).message).toContain('E-317')
     expect(valueOf(refused).message).not.toContain('E-319')
   })
+
+  for (const code of ['ASK_CANCELLED', 'ASK_TIMED_OUT'] as const) {
+    it(`refuses the write when the question service reports ${code} (API-4-03)`, async () => {
+      const { ctx, root } = await setup({ skillWriteConfirm: 'ask' })
+      mountUserQuestions(ctx, {
+        ask: async () => { throw Object.assign(new Error('prompt closed: ' + code), { code }) },
+      })
+      const refused = await callTool(ctx, { action: 'create', name: 'cancel-' + code, content: skillBody('cancel-' + code) }, sessionOf(undefined))
+      expect(valueOf(refused).ok).toBe(false)
+      expect(await readFile(skillPath(root, 'cancel-' + code), 'utf8').catch(() => null)).toBeNull()
+    })
+  }
+
+  it('rejects a model-supplied staged_extract_plan outside approval replay (T1-02)', async () => {
+    const { ctx } = await setup({ skillWriteConfirm: 'auto' })
+    await createTarget(ctx, 'source')
+    const refused = await callTool(ctx, { action: 'extract', name: 'source', staged_extract_plan: { source: 'source' } }, sessionOf(undefined))
+    expect(valueOf(refused).ok).toBe(false)
+    expect(valueOf(refused).message).toContain('staged_extract_plan')
+  })
 })
 
 describe('write gates: review-fix sentinels (2026-09-26 independent review)', () => {

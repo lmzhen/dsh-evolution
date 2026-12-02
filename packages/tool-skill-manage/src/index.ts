@@ -719,13 +719,16 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     }
     return true
   }
-  // A DISMISSED prompt is not consent: the platform answers `ASK_ABORTED` when the question was
-  // aborted before anyone answered (that is the `user-questions` error CODE, cited by name so it
-  // cannot rot into a line range), and the operator closing the card or cancelling the turn means
-  // the human did not say yes. That one code refuses the
-  // write like a declined prompt (E-317); every other failure stays fail-open, because those mean
-  // "no prompt could be shown", not "the human walked away".
-  const isDismissed = (error: unknown): boolean => questionErrorCode(error) === 'ASK_ABORTED'
+  // A DISMISSED prompt is not consent. The platform uses `ASK_ABORTED` for
+  // "aborted before anyone answered", `ASK_CANCELLED` for the operator closing
+  // the card, and `ASK_TIMED_OUT` for the deadline. All three mean the human
+  // did not say yes; they refuse the write like a declined prompt (E-317).
+  // Every other failure stays fail-open because it means "no prompt could be
+  // shown", not "the human walked away".
+  const isDismissed = (error: unknown): boolean => {
+    const code = questionErrorCode(error)
+    return code === 'ASK_ABORTED' || code === 'ASK_CANCELLED' || code === 'ASK_TIMED_OUT'
+  }
   const confirmSkillWrite = async (request: WriteConfirmRequest, exec: SkillToolExec): Promise<boolean> => {
     const questions = probe.get('evolutionPlatform')?.ports?.userQuestions
     if (questions === undefined) return confirmUnavailable('no user-questions service is mounted')
@@ -1007,6 +1010,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     crossSourceView?: readonly SkillSummary[],
     /** Exact reading session for observation-based writes; undefined on approval replay. */
     owner?: object,
+    /** True only for the approval runner replaying a stored record. Model tool calls
+     * must never supply `staged_extract_plan` / other runner-only fields themselves. */
+    replayed = false,
   ): Promise<{ ok: boolean; message: string; skills: string[]; proposal?: string }> {
     // T2-09/A24: re-materialize the write caps HERE, not only at the tool entry. The approve path
     // (registerRunner) calls this function directly, so a deployment that TIGHTENED skillContentChars /
@@ -1233,6 +1239,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         })), origin, change)
       },
       extract: async () => {
+        if (args.staged_extract_plan !== undefined) {
+          return { ok: false, message: 'staged_extract_plan 只接受已批准记录的回放，不能由模型直传。', skills: [] }
+        }
         let result: SkillActionResult | undefined
 
       let source = typeof args.name === 'string' ? args.name : ''
@@ -1257,8 +1266,11 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         }
       }
       const storedPlan = args.dry_run === true ? undefined : args.staged_extract_plan
+      if (storedPlan !== undefined && !replayed) {
+        return { ok: false, message: 'staged_extract_plan 只接受已批准记录的回放，不能由模型直传。', skills: [] }
+      }
       const built = storedPlan !== undefined && typeof storedPlan === 'object' && typeof (storedPlan as { source?: unknown }).source === 'string'
-        ? { ok: true as const, plan: storedPlan, candidates: [] as Array<never>, warnings: storedPlan.warnings }
+        ? { ok: true as const, plan: storedPlan, candidates: [] as Array<never>, warnings: (storedPlan as unknown as SkillPlan).warnings }
         : result === undefined
           ? await buildExtractPlanFromLibrary(library, {
             source,
@@ -1564,6 +1576,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // F-06: `session` is optional in the exec contract too — the
     // defensive chaining below is only honest if the type says so.
     async execute(args: SkillWriteArgs, exec: SkillToolExec) {
+      if (args.action === 'extract' && args.staged_extract_plan !== undefined) {
+        return { ok: false, message: 'staged_extract_plan 只接受已批准记录的回放，不能由模型直传。', skills: [] }
+      }
       // G1 §8.3: the resolved write settings are materialized for the LIBRARY here, at
       // the one entry every mutation goes through — a committed settings or policy
       // edit takes effect at the next call, with no restart and no watcher.
@@ -1855,7 +1870,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         return Promise.resolve({ ok: false, message: '旧的暂存技能写入没有 plan/intent，已拒绝无 anchor 回放；请重新发起这次写入。', skills: [] })
       }
       const replay = (gateView?: readonly SkillSummary[]): Promise<SkillActionResult> => replayPlan === undefined
-        ? executeCore(operation, wrapped.libraryOrigin ?? wrapped.origin ?? 'background_review', gateView)
+        ? executeCore(operation, wrapped.libraryOrigin ?? wrapped.origin ?? 'background_review', gateView, undefined, true)
         : (async () => {
           const refusal = await replayExecutionRefusal(operation, replayPlan.origin)
           if (refusal !== null) return { ok: false, message: refusal, skills: [] }

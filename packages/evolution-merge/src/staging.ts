@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import {
   isPresent,
+  isSafePathComponent,
   probeAbsent,
   probePresent,
   probeText,
@@ -69,10 +70,12 @@ function manifestText(manifest: StagingManifest): string {
 }
 
 export async function createStaging(io: EvolutionIoLike, home: string, input: CreateStagingInput): Promise<CreateStagingResult> {
+  if (!isSafePathComponent(input.target)) return { ok: false, message: 'unsafe staging target: ' + input.target }
   const final = stagingRoot(home, input.runId)
   if (await io.exists(final)) return { ok: false, message: 'staging already exists for run ' + input.runId }
   const names = new Set<string>()
   for (const source of input.sources) {
+    if (!isSafePathComponent(source.name)) return { ok: false, message: 'unsafe source name: ' + source.name }
     if (names.has(source.name)) return { ok: false, message: 'duplicate source ' + source.name }
     names.add(source.name)
     for (const file of source.files) {
@@ -124,7 +127,7 @@ export async function readStaging(io: EvolutionIoLike, home: string, runId: stri
   if (!isPresent(probe)) return probe
   try {
     const parsed = JSON.parse(probe.value) as Partial<StagingManifest>
-    if (parsed.schemaVersion !== STAGING_SCHEMA_VERSION || parsed.runId !== runId || typeof parsed.target !== 'string' || !Array.isArray(parsed.sources)) {
+    if (parsed.schemaVersion !== STAGING_SCHEMA_VERSION || parsed.runId !== runId || typeof parsed.target !== 'string' || !isSafePathComponent(parsed.target) || !Array.isArray(parsed.sources)) {
       return probeUnknown('staging manifest has an unexpected shape')
     }
     return probePresent({ path, manifest: parsed as StagingManifest })
@@ -134,6 +137,7 @@ export async function readStaging(io: EvolutionIoLike, home: string, runId: stri
 }
 
 export async function setStagingTarget(io: EvolutionIoLike, home: string, stageKey: string, target: string, mode?: 'merge-into-existing' | 'create-umbrella' | 'keep'): Promise<boolean> {
+  if (!isSafePathComponent(target)) return false
   const view = await readStaging(io, home, stageKey)
   if (view.kind !== 'present') return false
   const manifest = Object.assign({}, view.value.manifest, { target }, mode === undefined ? {} : { mode })

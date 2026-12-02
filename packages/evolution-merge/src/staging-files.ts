@@ -6,11 +6,14 @@
  * manifest supplies the target name. Reads are three-state, writes are atomic at the
  * file level, and copy only goes sources -> merged.
  */
-import { join } from 'node:path'
 import {
   isPresent,
+  isSafePathComponent,
+  isSafeRelativePath,
+  resolveUnder,
   probeUnknown,
   type EvolutionIoLike,
+  type PathDecision,
   type Probe,
 } from '@deepseek-ai/dsh-evolution-core'
 import { readStaging, stagingRoot } from './staging.ts'
@@ -21,16 +24,16 @@ export type StageWriteResult =
   | { readonly ok: true; readonly path: string }
   | { readonly ok: false; readonly message: string }
 
-function safeRelative(path: string): boolean {
-  if (path === '' || path.startsWith('/') || path.startsWith('\\') || path.includes('\0')) return false
-  return path.replace(/\\/g, '/').split('/').every(part => part !== '' && part !== '.' && part !== '..')
+function areaRoot(home: string, runId: string, target: string, area: StageArea, source?: string): PathDecision {
+  const root = stagingRoot(home, runId)
+  if (!isSafePathComponent(target)) return { ok: false, message: 'unsafe staging target: ' + target }
+  if (area === 'merged') return resolveUnder(root, 'merged/' + target)
+  if (source === undefined || !isSafePathComponent(source)) return { ok: false, message: 'missing or unsafe source name for sources area' }
+  return resolveUnder(root, 'sources/' + source)
 }
 
-function areaRoot(home: string, runId: string, target: string, area: StageArea, source?: string): string | null {
-  const root = stagingRoot(home, runId)
-  if (area === 'merged') return join(root, 'merged', target)
-  if (source === undefined || source === '') return null
-  return join(root, 'sources', source)
+function sourceInManifest(manifestSources: readonly string[], source: string | undefined): boolean {
+  return source !== undefined && manifestSources.includes(source)
 }
 
 export async function writeStagedFile(
@@ -41,14 +44,15 @@ export async function writeStagedFile(
   content: string,
   source?: string,
 ): Promise<StageWriteResult> {
-  if (!safeRelative(path)) return { ok: false, message: 'unsafe staged path: ' + path }
+  if (!isSafeRelativePath(path)) return { ok: false, message: 'unsafe staged path: ' + path }
   const staging = await readStaging(io, home, runId)
   if (!isPresent(staging)) return { ok: false, message: 'staging is not present for run ' + runId }
   const root = areaRoot(home, runId, staging.value.manifest.target, 'merged', source)
-  if (root === null) return { ok: false, message: 'staged write requires merged area' }
-  const target = join(root, ...path.split('/'))
+  if (!root.ok) return { ok: false, message: root.message }
+  const target = resolveUnder(root.path, path)
+  if (!target.ok) return { ok: false, message: target.message }
   try {
-    await io.writeText(target, content)
+    await io.writeText(target.path, content)
     return { ok: true, path }
   } catch (error) {
     return { ok: false, message: 'staged write failed: ' + (error instanceof Error ? error.message : String(error)) }
@@ -63,13 +67,18 @@ export async function readStagedFile(
   area: StageArea,
   source?: string,
 ): Promise<Probe<string>> {
-  if (!safeRelative(path)) return probeUnknown('unsafe staged path: ' + path)
+  if (!isSafeRelativePath(path)) return probeUnknown('unsafe staged path: ' + path)
   const staging = await readStaging(io, home, runId)
   if (!isPresent(staging)) return staging.kind === 'absent' ? { kind: 'absent' } : probeUnknown(staging.reason)
+  if (area === 'sources' && !sourceInManifest(staging.value.manifest.sources, source)) {
+    return probeUnknown('source is not in the staging manifest: ' + String(source))
+  }
   const root = areaRoot(home, runId, staging.value.manifest.target, area, source)
-  if (root === null) return probeUnknown('missing source name for sources area')
+  if (!root.ok) return probeUnknown(root.message)
+  const target = resolveUnder(root.path, path)
+  if (!target.ok) return probeUnknown(target.message)
   try {
-    const value = await io.readText(join(root, ...path.split('/')))
+    const value = await io.readText(target.path)
     return value === null ? { kind: 'absent' } : { kind: 'present', value }
   } catch (error) {
     return probeUnknown('staged read failed: ' + (error instanceof Error ? error.message : String(error)))
@@ -84,13 +93,18 @@ export async function listStagedFiles(
   path = '',
   source?: string,
 ): Promise<Probe<readonly string[]>> {
-  if (path !== '' && !safeRelative(path)) return probeUnknown('unsafe staged path: ' + path)
+  if (path !== '' && !isSafeRelativePath(path)) return probeUnknown('unsafe staged path: ' + path)
   const staging = await readStaging(io, home, runId)
   if (!isPresent(staging)) return staging.kind === 'absent' ? { kind: 'absent' } : probeUnknown(staging.reason)
+  if (area === 'sources' && !sourceInManifest(staging.value.manifest.sources, source)) {
+    return probeUnknown('source is not in the staging manifest: ' + String(source))
+  }
   const root = areaRoot(home, runId, staging.value.manifest.target, area, source)
-  if (root === null) return probeUnknown('missing source name for sources area')
+  if (!root.ok) return probeUnknown(root.message)
+  const target = path === '' ? root : resolveUnder(root.path, path)
+  if (!target.ok) return probeUnknown(target.message)
   try {
-    const entries = await io.list(join(root, ...path.split('/').filter(Boolean)))
+    const entries = await io.list(target.path)
     return { kind: 'present', value: [...entries].sort() }
   } catch (error) {
     return probeUnknown('staged list failed: ' + (error instanceof Error ? error.message : String(error)))
@@ -106,7 +120,7 @@ export async function copyStagedFile(
   from: string,
   to: string,
 ): Promise<StageWriteResult> {
-  if (!safeRelative(from) || !safeRelative(to)) return { ok: false, message: 'unsafe staged copy path' }
+  if (!isSafeRelativePath(from) || !isSafeRelativePath(to)) return { ok: false, message: 'unsafe staged copy path' }
   const sourceFile = await readStagedFile(io, home, runId, from, 'sources', source)
   if (!isPresent(sourceFile)) return { ok: false, message: 'source file is not readable: ' + from }
   return await writeStagedFile(io, home, runId, to, sourceFile.value)

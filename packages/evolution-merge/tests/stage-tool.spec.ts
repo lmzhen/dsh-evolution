@@ -1,5 +1,6 @@
 // @tier pre-tag
 import { expect, it } from 'vitest'
+import { join } from 'node:path'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { tempRoot } from '../../test-support/temp-home.ts'
 import { applyStageTool, createStaging, type StageToolContext } from '../src/index.ts'
@@ -30,13 +31,27 @@ it('binds the child and phase, then reads/writes/copies the staged tree', async 
   expect(await applyStageTool(io, home, author(), { op: 'read', area: 'merged', path: 'references/x.md' })).toMatchObject({ ok: true, value: 'x' })
 })
 
-it('resolves a unique author binding when the session id differs from the channel child id', () => {
+it('rejects a traversal target before creating staging (M1-07)', async () => {
+  const home = await tempRoot('dsh-merge-stage-target-')
+  const io = nodeEvolutionIo()
+  const result = await createStaging(io, home, { ...input('run-target'), target: '..\\..\\..\\..\\skills\\pwn' })
+  expect(result.ok).toBe(false)
+  expect(await io.exists(join(home, 'skills', 'pwn'))).toBe(false)
+})
+
+it('rejects a source that is not in the staging manifest (M2-01)', async () => {
+  const home = await tempRoot('dsh-merge-stage-source-')
+  const io = nodeEvolutionIo()
+  expect((await createStaging(io, home, input('run-source'))).ok).toBe(true)
+  expect(await applyStageTool(io, home, { ...author(), runId: 'run-source' }, { op: 'read', area: 'sources', source: 'other', path: 'references/x.md' })).toMatchObject({ ok: false, code: 'io' })
+  expect(await applyStageTool(io, home, { ...author(), runId: 'run-source' }, { op: 'read', area: 'sources', source: '../a', path: 'references/x.md' })).toMatchObject({ ok: false, code: 'io' })
+})
+
+it('does not fall back to a unique author when the exec session is not the bound child', () => {
   const registry = new StageToolRegistry()
   registry.bind('channel-child', author())
-  const exec = { agent: { session: { id: 'session-child' } } }
-  expect(registry.resolve(exec)?.runId).toBe('run-1')
-  registry.bind('second-child', author('second-child'))
-  expect(registry.resolve(exec)).toBeUndefined()
+  expect(registry.resolve({ agent: { session: { id: 'session-child' } } })).toBeUndefined()
+  expect(registry.resolve({ agent: { session: { id: 'channel-child' } } })?.runId).toBe('run-1')
 })
 
 it('reports not-found for a missing staged file', async () => {

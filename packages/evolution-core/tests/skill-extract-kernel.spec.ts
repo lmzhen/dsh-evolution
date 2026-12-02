@@ -312,6 +312,28 @@ it('copies bounded external support to the target without deleting the source', 
   }
 })
 
+it('rejects a support.move.from that escapes the source skill (T1-02)', async () => {
+  const { root, lib } = await makeLib()
+  const secret = await mkdtemp(join(tmpdir(), 'dsh-evo-extract-secret-'))
+  try {
+    const payload = 'T1-02-SECRET'
+    await writeFile(join(secret, 'secret.txt'), payload, 'utf8')
+    const plan = planExtract({
+      body: sourceBody(false), sourceName: 'source', targetName: 'target', targetExists: true,
+      outcome: 'extract', owner: COVERED, requests: [{ heading: 'Details' }], sourceFiles: [], targetFiles: [],
+    })
+    expect(plan.ok).toBe(true)
+    if (!plan.ok) return
+    plan.plan.support.shared.push({ from: '../../' + secret.split(/[\\/]/).pop() + '/secret.txt', to: 'references/leak.md', provenance: 't1-02' })
+    const result = await lib.extract(plan.plan, 'foreground')
+    expect(result.ok, result.message).toBe(false)
+    expect(await readFile(join(root, 'target', 'references', 'leak.md'), 'utf8').catch(() => null)).toBeNull()
+  } finally {
+    await rm(secret, { recursive: true, force: true })
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  }
+})
+
 
 
 

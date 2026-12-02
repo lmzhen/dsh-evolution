@@ -12,7 +12,7 @@ import { commitStagedRun, type CommitPort, type CommitStagedResult } from './com
 import type { StagedTree } from './rules.ts'
 import type { RevisionRef } from './contracts.ts'
 import type { SkillCard } from './skill-card.ts'
-import { DEFAULT_SKILL_LIMITS, type SkillLimits } from '@deepseek-ai/dsh-evolution-core'
+import { DEFAULT_SKILL_LIMITS, isSafePathComponent, type SkillLimits } from '@deepseek-ai/dsh-evolution-core'
 import { limitsSnapshotOf } from './domain/merge-limits.ts'
 import { buildValidationPlan } from './domain/validation-plan.ts'
 import { manifestFilesOf, missingManifestFile, parseAuthoringManifest } from './domain/authoring-manifest.ts'
@@ -61,7 +61,7 @@ export async function targetAdmission(
   createMode: boolean,
   isBlocked?: (name: string) => boolean | Promise<boolean>,
 ): Promise<{ readonly code: string; readonly message: string } | null> {
-  if (target.includes('/') || target.includes(':')) return { code: 'target-invalid', message: 'target must be a bare skill name: ' + target }
+  if (!isSafePathComponent(target)) return { code: 'target-invalid', message: 'target must be a safe bare skill name: ' + target }
   if (!createMode && targetCard !== undefined) {
     if (targetCard.managed !== true) return { code: 'target-not-managed', message: 'target is not family-managed: ' + target }
     if (targetCard.protectionUnknown === true || targetCard.protectedBy != null) return { code: 'target-protected', message: 'target is protected (' + (targetCard.protectedBy ?? 'unknown') + '): ' + target }
