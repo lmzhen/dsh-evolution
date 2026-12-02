@@ -14,6 +14,22 @@ description: epoch fixture.
 Body.
 `
 
+it('treeEpoch does not leak between two different roots', async () => {
+  const rootA = await tempRoot('dsh-tree-epoch-a-')
+  const rootB = await tempRoot('dsh-tree-epoch-b-')
+  try {
+    const scannerA = new SkillLibrary(rootA)
+    const writerB = new SkillLibrary(rootB)
+    const before = scannerA.treeEpoch()
+    const created = await writerB.create('one', BODY, 'foreground')
+    expect(created.ok, created.message).toBe(true)
+    expect(scannerA.treeEpoch()).toBe(before)
+  } finally {
+    await rm(rootA, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+    await rm(rootB, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  }
+})
+
 it('treeEpoch is shared by every library over the same root (R2-02)', async () => {
   const root = await tempRoot('dsh-tree-epoch-')
   try {
