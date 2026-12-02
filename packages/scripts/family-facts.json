@@ -185,6 +185,8 @@
             {
               "script": "verify-layout-sync-local.mjs",
               "reason": "the dev↔mirror script-sync identity check needs both trees; a CI checkout carries only the mirror",
+              "owner": "scripts/gate-manifest",
+              "plan": "move the identity check into the release job once the mirror tree ships beside the overlay",
               "expiry": "0.63.0"
             },
             {
@@ -609,7 +611,7 @@
       "machine": {
         "kind": "checks",
         "file": "scripts/gate-manifest.json",
-        "sha256": "9d023d1193ac83a75dc7eccb09be134d42501fa109c04d50d73c9d9619c1ce01",
+        "sha256": "8389de5025c29bba7edcb75e5fc234136083e94d2b96ca1e4d2afdd6f18d620d",
         "tierSource": "testing-policy",
         "rule": {
           "tier": "the earliest lane the manifest requires the check at: local => fast, pre-tag => pre-tag, ci => ci-only",

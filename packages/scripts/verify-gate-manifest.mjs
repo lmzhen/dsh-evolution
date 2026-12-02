@@ -338,6 +338,18 @@ const report = argv.includes('--report')
 const overlayArg = (argv.find((entry) => entry.startsWith('--overlay=')) ?? '').slice('--overlay='.length)
 const overlayRoot = overlayArg === '' ? softOverlay() : resolve(overlayArg)
 const familyVer = familyVersion(root)
+// SC1a-01: every machine-local/CI registration is a debt with an expiry; the
+// gate itself must evaluate that expiry on the CI lane, not only when a local
+// run happens to notice. A reached expiry is a problem, never an observation.
+if (familyVer !== undefined) {
+  for (const entry of [...MACHINE_LOCAL, ...CI_NOT_EXECUTED, ...CI_ONLY]) {
+    // Prose expiries are a separate debt (normalising them is S4 follow-up);
+    // this check guarantees every VERSION expiry is evaluated in CI.
+    if (typeof entry.expiry !== 'string' || !/^\d+\.\d+\.\d+$/.test(entry.expiry)) continue
+    const problemsInEntry = exemptionProblems(entry, familyVer)
+    if (problemsInEntry.length > 0) problems.push('registration ' + JSON.stringify(entry.script ?? '?') + ': ' + problemsInEntry.join('; '))
+  }
+}
 const observations = []
 const axisRegister = (() => {
   try {
