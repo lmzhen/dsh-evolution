@@ -52,4 +52,13 @@ describe('run registry surface adapter', () => {
     await port?.write(index => index ?? emptyRunIndex())
     expect(calls).toEqual(['first:query:maintain.status', 'second:query:maintain.status', 'second:transact:runs'])
   })
+
+  it('S3b-2: fails loud when v2 is active but the store service is not mounted', async () => {
+    const home = await tempRoot('dsh-run-service-absent-')
+    await mkdir(join(home, 'state'), { recursive: true })
+    await writeFile(join(home, 'state', STATE_V2_MIGRATION_MARKER), '{}\n')
+    const port = runStorePortIfV2({ get: () => undefined }, nodeEvolutionIo(), home)
+    await expect(port?.read()).rejects.toThrow(/evolutionStore service is required/)
+    await expect(port?.write(() => emptyRunIndex())).rejects.toThrow(/evolutionStore service is required/)
+  })
 })

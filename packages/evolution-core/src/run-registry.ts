@@ -45,9 +45,7 @@ import { isProcessAlive, transactIo } from './io.ts'
 import type { EvolutionIoLike } from './io.ts'
 import type { RunOutcome } from './contract.ts'
 import { guardLegacyActivation } from './store/activation-guard.ts'
-import { StoreKernel } from './store/store-kernel.ts'
-import { createStoreService, type DomainCodec, type StoreService } from './store/service.ts'
-import { liveHomeFence } from './mutation-authority.ts'
+import { type DomainCodec, type StoreService } from './store/service.ts'
 import { isStoreV2Active } from './state/activation.ts'
 export type { RunOutcome } from './contract.ts'
 
@@ -233,23 +231,22 @@ export function runStorePortIfV2(
     transact?(domain: string, codec: unknown, change: (current: never) => unknown): Promise<unknown>
   }
   const resolveService = (): RunService | undefined => ctx?.get?.('evolutionStore') as RunService | undefined
-  const fallback = createRunStorePort(createStoreService(new StoreKernel({ io, home, fence: fence ?? liveHomeFence(ctx ?? {}, home) })))
+  // S3b-2: v2 is explicit — a run port without the mounted store service must
+  // fail loud, never open a second kernel and write a parallel commit graph.
+  const noService = (): never => {
+    throw new Error('run-registry: evolutionStore service is required while the v2 store is active')
+  }
   return {
     async read() {
       const service = resolveService()
-      if (service?.query !== undefined) {
-        const result = await service.query('maintain.status', ['runs'])
-        return result.snapshot.domains.runs === undefined ? null : result.snapshot.domains.runs as RunIndexDocument
-      }
-      return await fallback.read()
+      if (service?.query === undefined) return noService()
+      const result = await service.query('maintain.status', ['runs'])
+      return result.snapshot.domains.runs === undefined ? null : result.snapshot.domains.runs as RunIndexDocument
     },
     async write(task) {
       const service = resolveService()
-      if (service?.transact !== undefined) {
-        await service.transact('runs', runIndexCodec, task)
-        return
-      }
-      await fallback.write(task)
+      if (service?.transact === undefined) return noService()
+      await service.transact('runs', runIndexCodec, task)
     },
   }
 }
