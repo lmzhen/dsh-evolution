@@ -43,3 +43,12 @@ it('CAS hook is typed expired and recordRound2Outcome keeps the row as failed, n
   expect(record.pair.failure?.code).toBe('target-taken')
   expect((await loadMergeState(v4.io, v4.home)).state.rows[0]).toMatchObject({ state: 'fuse', failure: { code: 'target-taken' } })
 })
+
+it('report-only validation failure returns the real code, not row-changed (M2-04)', async () => {
+  const v4 = await makeV4Home([v3Row({ id: 'f2', state: 'fuse', target: 'a', decision, runId: 'run-1' })])
+  const row = (await loadMergeState(v4.io, v4.home)).state.rows[0]!
+  const record = await recordRound2Outcome(v4.io, v4.home, () => 1, row, { kind: 'failed', failure: { stage: 'validation', code: 'validation-failed', message: 'validation failed', retryable: true, retryFrom: 'agent2' } })
+  expect(record.merged).toBe(false)
+  expect(record.pair.failure?.code).toBe('validation-failed')
+  expect((await loadMergeState(v4.io, v4.home)).state.rows).toHaveLength(0)
+})

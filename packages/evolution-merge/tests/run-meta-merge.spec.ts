@@ -28,3 +28,19 @@ it('rejects a stale run-meta revision', async () => {
   await writeRunMeta(io, home, { ...base('settled'), revision: first.revision })
   await expect(writeRunMeta(io, home, { ...base('cancelled'), revision: first.revision })).rejects.toThrow('revision conflict')
 })
+
+it('does not swallow a revision conflict raised inside the transaction (M3-03)', async () => {
+  const home = await tempRoot('dsh-run-meta-cas-race-')
+  const io = nodeEvolutionIo()
+  await writeRunMeta(io, home, base('running'))
+  const first = await readRunMeta(io, home, 'run-1')
+  if (first?.revision === undefined) throw new Error('missing revision')
+  const outcomes = await Promise.allSettled([
+    writeRunMeta(io, home, { ...base('settled'), revision: first.revision }),
+    writeRunMeta(io, home, { ...base('cancelled'), revision: first.revision }),
+  ])
+  expect(outcomes.filter(outcome => outcome.status === 'rejected')).toHaveLength(1)
+  const meta = await readRunMeta(io, home, 'run-1')
+  expect(meta?.revision).toBe(2)
+  expect(['settled', 'cancelled']).toContain(meta?.phase)
+})

@@ -92,6 +92,9 @@ export async function recordRound2Outcome(
     if (dropped) {
       await dropStage(io, home, row.id, row.stagingRef)
     }
+    // M2-04: this branch is report-only; without the return it falls through to
+    // the projected transition and overwrites the real failure with row-changed.
+    return { merged: false, pair: pair('failed', { failure, ...reportExtra }) }
   }
   if (failure.code === 'source-gone') {
     const dropped = await pairLedger(io, home, fence).transact(tx => {

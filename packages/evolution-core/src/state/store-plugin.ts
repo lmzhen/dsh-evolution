@@ -44,7 +44,7 @@ export async function apply(ctx: Context): Promise<void> {
   if (readStoreActivation(home) === null
     && existsSync(join(home, 'state', STATE_MIGRATION_MARKER))
     && existsSync(join(home, 'state', 'store.json'))) {
-    await migrateStateToV2(ctx, { io, home })
+    await migrateStateToV2(ctx, { io, home, recoverUnactivatedHead: true })
   }
   // A fresh provider per apply: HMR may replace the IO provider, and a cached
   // provider would keep reading through the disposed one. The effect cleanup

@@ -44,3 +44,24 @@ it('P1-7: collects refs from every index before deleting run trees', async () =>
     await rm(home, { recursive: true, force: true })
   }
 })
+
+it('aborts orphan cleanup when the staging index is unreadable (M3-02)', async () => {
+  const home = await tempRoot('dsh-stage-cleanup-unknown-')
+  try {
+    const io = nodeEvolutionIo()
+    await mkdir(join(home, 'merge', 'staging-index'), { recursive: true })
+    await mkdir(join(home, 'merge', 'runs', 'run-live'), { recursive: true })
+    const failing = {
+      ...io,
+      async list(path: string) {
+        if (path.endsWith(join('merge', 'staging-index'))) throw new Error('EACCES')
+        return await io.list(path)
+      },
+    }
+    const result = await cleanupStage(failing, home, 2, new Map(), 100)
+    expect(result.failures.length).toBeGreaterThan(0)
+    expect(await io.exists(join(home, 'merge', 'runs', 'run-live'))).toBe(true)
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})

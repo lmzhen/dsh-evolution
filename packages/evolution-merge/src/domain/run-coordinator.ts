@@ -41,17 +41,26 @@ export async function writeRunMeta(io: EvolutionIoLike, home: string, meta: Merg
       let next = meta
       let previousRevision = 0
       if (current !== null) {
+        let prev: Partial<MergeRunMeta> | undefined
         try {
-          const prev = JSON.parse(current) as Partial<MergeRunMeta>
+          prev = JSON.parse(current) as Partial<MergeRunMeta>
+        } catch {
+          // Only an unreadable old record is allowed to be replaced. A revision
+          // conflict below must escape transactIo instead of being swallowed as
+          // "unreadable old meta" (M3-03).
+          prev = undefined
+        }
+        if (prev !== undefined) {
           previousRevision = typeof prev.revision === 'number' ? prev.revision : 0
           if (meta.revision !== undefined && meta.revision !== previousRevision) throw new Error('run-meta revision conflict: expected ' + String(meta.revision) + ', found ' + String(previousRevision))
           if (prev.degraded === true) next = { ...next, degraded: true }
-          const terminal = prev.phase === 'settled' || prev.phase === 'cancelled' || prev.phase === 'undone'
+          const previousPhase = (prev.phase ?? next.phase) as MergeRunPhase
+          const terminal = previousPhase === 'settled' || previousPhase === 'cancelled' || previousPhase === 'undone'
           // Undo is the one allowed transition out of a settled record; every other
           // terminal phase is immutable (a late body write must not reopen a run).
-          const undoFromSettled = prev.phase === 'settled' && next.phase === 'undone'
-          if (terminal && next.phase !== prev.phase && !undoFromSettled) next = { ...next, phase: prev.phase, ...(prev.stopReason === undefined ? {} : { stopReason: prev.stopReason }) }
-        } catch { /* unreadable old meta is replaced by the caller's record */ }
+          const undoFromSettled = previousPhase === 'settled' && next.phase === 'undone'
+          if (terminal && next.phase !== previousPhase && !undoFromSettled) next = { ...next, phase: previousPhase, ...(prev.stopReason === undefined ? {} : { stopReason: prev.stopReason }) }
+        }
       }
       return JSON.stringify({ ...next, revision: previousRevision + 1 }, null, 2) + '\n'
     })

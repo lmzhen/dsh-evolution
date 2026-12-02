@@ -1,4 +1,5 @@
 import { readTextOrNull, listOrEmpty } from './read-probe.ts'
+import { probeList, probeText } from '@deepseek-ai/dsh-evolution-core'
 /** 1b-1 shadow staging adoption. Production staging is still owned by the old staged writers. */
 import { isAbsolute, join } from 'node:path'
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
@@ -149,19 +150,37 @@ export async function cleanupStage(io: EvolutionIoLike, home: string, now: numbe
   const orphans: string[] = []
   const failures: StageCleanupFailure[] = []
   const fail = (path: string, error: unknown): void => { failures.push({ path, message: error instanceof Error ? error.message : String(error) }) }
-  const refs = new Set<string>()
+  const stop = (): StageCleanupResult => ({ removed, expired, kept, orphans, failures })
   const indexRoot = join(home, 'merge', 'staging-index')
-  const names = await io.exists(indexRoot) ? await listOrEmpty(io, indexRoot) : []
-  // P1-7: refs must be collected from EVERY index before deleting run trees; the
-  // limit only bounds how many orphan run dirs one sweep removes, never the ref set.
+  // M3-02: unknown is not empty. If the index cannot be listed, no ref set is
+  // trustworthy and orphan cleanup below would delete live staging trees.
+  const indexProbe = await probeList(io, indexRoot)
+  if (indexProbe.kind === 'unknown') {
+    fail(indexRoot, new Error('cannot list staging index: ' + indexProbe.reason))
+    return stop()
+  }
+  const names = indexProbe.kind === 'present' ? indexProbe.value : []
+  // Pass 1: read every index entry and collect every ref BEFORE any deletion.
+  const entries: Array<{ readonly name: string; readonly entry: Partial<StageEntry> }> = []
+  const refs = new Set<string>()
   for (const name of names) {
     if (!name.endsWith('.json')) continue
-    const raw = await readTextOrNull(io, join(indexRoot, name))
-    if (raw === null) continue
+    const path = join(indexRoot, name)
+    const rawProbe = await probeText(io, path)
+    if (rawProbe.kind === 'unknown') {
+      fail(path, new Error('cannot read staging index: ' + rawProbe.reason))
+      return stop()
+    }
+    if (rawProbe.kind === 'absent') continue
     let entry: Partial<StageEntry>
-    try { entry = JSON.parse(raw) as Partial<StageEntry> } catch { continue }
+    try { entry = JSON.parse(rawProbe.value) as Partial<StageEntry> } catch { continue }
     if (typeof entry.rowId !== 'string' || typeof entry.ref !== 'string' || typeof entry.expiresAt !== 'number') continue
     if (entry.ref !== '') refs.add(entry.ref)
+    entries.push({ name, entry })
+  }
+  // Pass 2: delete/expire only after the full ref set is known.
+  for (const { entry } of entries) {
+    if (entry.ref === undefined || entry.rowId === undefined || entry.expiresAt === undefined) continue
     const row = rows.get(entry.rowId)
     const terminal = row === undefined || row.state === 'skipped'
     if (terminal || row?.state === 'pending' || row?.state === 'verify') { await dropStage(io, home, entry.rowId, entry.ref, fail); removed.push(entry.rowId); continue }
@@ -171,7 +190,7 @@ export async function cleanupStage(io: EvolutionIoLike, home: string, now: numbe
         // stamp it expired instead of leaving a present entry that reads as live elsewhere.
         try {
           await writeStagingIndex(io, home, { rowId: entry.rowId, pairKey: typeof entry.pairKey === 'string' ? entry.pairKey : '', ref: entry.ref, expiresAt: entry.expiresAt, createdAt: typeof entry.createdAt === 'number' ? entry.createdAt : now, state: 'expired' })
-        } catch (error) { /* the read face still derives expired; visibility is still required */ fail(join(indexRoot, name), error) }
+        } catch (error) { /* the read face still derives expired; visibility is still required */ fail(join(indexRoot, String(entry.rowId) + '.json'), error) }
         expired.push(entry.rowId)
         continue
       }
@@ -180,7 +199,12 @@ export async function cleanupStage(io: EvolutionIoLike, home: string, now: numbe
     kept.push(entry.rowId)
   }
   const runRoot = join(home, 'merge', 'runs')
-  const runNames = await io.exists(runRoot) ? await listOrEmpty(io, runRoot) : []
+  const runProbe = await probeList(io, runRoot)
+  if (runProbe.kind === 'unknown') {
+    fail(runRoot, new Error('cannot list staging runs: ' + runProbe.reason))
+    return stop()
+  }
+  const runNames = runProbe.kind === 'present' ? runProbe.value : []
   for (const run of runNames.slice(0, limit)) {
     const prefix = run + '/'
     if ([...refs].some(ref => ref === run || ref.startsWith(prefix))) continue
@@ -189,7 +213,7 @@ export async function cleanupStage(io: EvolutionIoLike, home: string, now: numbe
     await io.remove(tree).catch(error => fail(tree, error))
     orphans.push(run)
   }
-  return { removed, expired, kept, orphans, failures }
+  return stop()
 }
 
 /** Read all production v2 stage entries. */

@@ -55,6 +55,10 @@ export interface StateMigrationOptions {
   readonly feedbackPath?: string
   /** Stage the migration for the next host start instead of activating it now. */
   readonly stage?: boolean
+  /** Recover a head left by a crash between head publish and marker write: the
+   * head was never authoritative (no active marker), so discard and rebuild from
+   * legacy bytes. Default false keeps direct callers fail-loud. */
+  readonly recoverUnactivatedHead?: boolean
   /** Reuse an already-held fence (activation holds it before state.lock). */
   readonly fence?: StoreWriterFence
   readonly now?: () => number
@@ -207,6 +211,17 @@ export async function migrateStateToV2(ctx: Context, options: StateMigrationOpti
   return await withWrite({ fence, fileLock: async task => await withPlatformFileLock(join(home, 'state.lock'), task) }, () => migrateStateToV2Unlocked(ctx, { ...options, home, fence }))
 }
 
+/** Discard a v2 head that was published without an active marker; it was never authoritative. */
+async function discardUnactivatedStateV2(io: EvolutionIoLike, home: string): Promise<void> {
+  const headPath = join(home, 'store-v2', 'head.json')
+  if (await io.exists(headPath)) await io.remove(headPath)
+  for (const dir of ['commits', 'objects']) {
+    const path = join(home, 'store-v2', dir)
+    if (!(await io.exists(path))) continue
+    for (const name of await io.list(path)) await io.remove(join(path, name))
+  }
+}
+
 async function migrateStateToV2Unlocked(ctx: Context, options: StateMigrationOptions): Promise<StateV2MigrationResult> {
   const home = options.home ?? evolutionHome()
   const io = options.io
@@ -272,8 +287,13 @@ async function migrateStateToV2Unlocked(ctx: Context, options: StateMigrationOpt
     // Production promotion never reaches this: it removes a head that has no
     // active marker before rebootstrap. A head without its marker can only be
     // a hand-rolled/direct call; blessing it would silently drop every other
-    // domain's legacy writes after the head was published. Fail loud instead.
-    throw new Error('evolution-state-migrate-v2: a v2 head exists without an active marker; refusing to recover it (remove the staged store-v2 directory or re-run the two-stage migration)')
+    // domain's legacy writes after the head was published. The B6 auto-migration
+    // entry passes recoverUnactivatedHead because no v2 consumer could have read
+    // this head: discard it and rebuild from the current legacy bytes.
+    if (options.recoverUnactivatedHead !== true) {
+      throw new Error('evolution-state-migrate-v2: a v2 head exists without an active marker; refusing to recover it (remove the staged store-v2 directory or re-run the two-stage migration)')
+    }
+    await discardUnactivatedStateV2(io, home)
   }
 
   const snapshot = source === 'store' ? await readStateStoreSnapshot(io, v1Path) : await readDomainSnapshot(ctx)
@@ -413,13 +433,7 @@ export async function activatePendingStateV2(ctx: Context, options: StateMigrati
     // A head left by a crashed promotion is not authoritative: the active
     // marker was never written, so no v2 consumer could have read it. Remove
     // the staged store and rebuild from the current legacy bytes.
-    const headPath = join(home, 'store-v2', 'head.json')
-    if (await io.exists(headPath)) await io.remove(headPath)
-    for (const dir of ['commits', 'objects']) {
-      const path = join(home, 'store-v2', dir)
-      if (!existsSync(path)) continue
-      for (const name of await io.list(path)) await io.remove(join(path, name))
-    }
+    await discardUnactivatedStateV2(io, home)
     const result = await migrateStateToV2Unlocked(ctx, {
       ...options,
       home,

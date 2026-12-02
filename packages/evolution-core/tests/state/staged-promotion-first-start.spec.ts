@@ -8,7 +8,7 @@ import { provideActivationReady } from '../../../test-support/activation.ts'
 import { tempRoot } from '../../../test-support/temp-home.ts'
 import EvolutionState from '../../src/state/index.ts'
 import * as StorePlugin from '../../src/state/store-plugin.ts'
-import { PROVIDER_STORE_V2, STATE_V2_MIGRATION_MARKER, STATE_V2_PENDING_MARKER } from '../../src/state/constants.ts'
+import { PROVIDER_STORE_V2, STATE_MIGRATION_MARKER, STATE_V2_MIGRATION_MARKER, STATE_V2_PENDING_MARKER } from '../../src/state/constants.ts'
 import { writeStateStoreSnapshot } from '../../src/state/store.ts'
 import { nodeEvolutionIo } from '../../src/io.ts'
 import { mergeIoIfV2 } from '../../src/store/scoped-tree-io.ts'
@@ -118,6 +118,30 @@ describe('staged v2 promotion on first start (R-P1-1)', () => {
       await ctx.evolutionState.savePending({ id: 'legacy-p1', kind: 'memory', summary: 'legacy', args: {}, createdAt: 'now', status: 'pending' })
       expect((await ctx.evolutionState.listPending('pending')).map(row => row.id)).toEqual(['legacy-p1'])
       expect(ctx.evolutionState.providerSelection().effective).toBe('domain')
+    } finally {
+      restoreHome()
+    }
+  })
+
+  it('discards a v2 head left without its active marker (C5-01)', async () => {
+    const root = await tempRoot('dsh-first-start-head-')
+    const evolution = join(root, 'evolution')
+    await mkdir(join(evolution, 'state'), { recursive: true })
+    await mkdir(join(evolution, 'store-v2'), { recursive: true })
+    await writeFile(join(evolution, 'store-v2', 'head.json'), JSON.stringify({ schemaVersion: 2, generation: 1 }) + '\n')
+    await writeStateStoreSnapshot(nodeEvolutionIo(), join(evolution, 'state', 'store.json'), {
+      review: {}, pending: {}, curator: { lastRunAt: 7, runCount: 1, lastSummary: 'head-recovered', paused: false },
+    })
+    await writeFile(join(evolution, 'state', STATE_MIGRATION_MARKER), JSON.stringify({ target: 'store' }) + '\n')
+    process.env.DSH_HOME = root
+    try {
+      const ctx = await mountStateStack(evolution, { activationReady: false })
+      await ctx.plugin(StorePlugin)
+      await ctx.plugin(EvolutionState, { provider: 'auto' })
+      expect(ctx.get('evolutionActivationReady')).toMatchObject({ mode: PROVIDER_STORE_V2 })
+      expect(await ctx.evolutionState.loadCuratorState()).toMatchObject({ lastSummary: 'head-recovered' })
+      expect(existsSync(join(evolution, 'store-v2', 'head.json'))).toBe(true)
+      expect(existsSync(join(evolution, 'state', STATE_V2_MIGRATION_MARKER))).toBe(true)
     } finally {
       restoreHome()
     }
