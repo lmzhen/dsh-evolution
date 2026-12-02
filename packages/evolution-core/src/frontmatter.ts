@@ -85,6 +85,41 @@ export function frontmatterBlock(content: string): { block: string; lines: strin
   return { block: lines.slice(1, end).join('\n'), lines, end, nl }
 }
 
+/** The header bytes and the LF-normalized body, split at the closing fence. */
+export interface FrontmatterParts {
+  /** Original header bytes through the closing `---` line (no trailing newline). */
+  readonly header: string
+  /** Body after the closing fence, with CRLF normalized to LF. */
+  readonly body: string
+  /** The file's first line ending, used to rebuild it. */
+  readonly nl: string
+}
+
+/**
+ * Split a SKILL.md at its frontmatter block. Every header rewrite
+ * (patchSection/restructure/projectRestructure) uses this one split rule so a
+ * CRLF file cannot be rebuilt by three subtly different copies.
+ * @param content - the whole file.
+ * @returns the parts, or null when there is no valid frontmatter block.
+ */
+export function splitFrontmatter(content: string): FrontmatterParts | null {
+  const block = frontmatterBlock(content)
+  if (block === null) return null
+  const header = block.lines.slice(0, block.end + 1).join('\n')
+  return { header, body: content.slice(header.length).replace(/\r\n/g, '\n'), nl: block.nl }
+}
+
+/**
+ * Rebuild a file from {@link splitFrontmatter}'s parts.
+ * @param parts - header, LF body and original line ending.
+ * @param body - the new LF-normalized body.
+ * @returns the file text with the original line ending restored.
+ */
+export function joinFrontmatter(parts: FrontmatterParts, body: string): string {
+  const next = (parts.header + body).replace(/\r\n/g, '\n')
+  return parts.nl === '\r\n' ? next.replace(/\n/g, '\r\n') : next
+}
+
 /**
  * One frontmatter read (V27 G2.1): the values, the body, and every signal the
  * strict-YAML platform catalog derives from the same block. Returned by

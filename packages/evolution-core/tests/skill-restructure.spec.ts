@@ -36,6 +36,19 @@ function makeLib(): Promise<{ root: string; lib: SkillLibrary }> {
   })
 }
 
+it('patchSection rebuilds a CRLF file without doubling carriage returns (C1-01)', async () => {
+  const { root, lib } = await makeLib()
+  const file = join(root, 'demo-skill', 'SKILL.md')
+  await writeFile(file, BODY.replace(/\n/g, '\r\n'), 'utf8')
+  const result = await lib.patchSection('demo-skill', { heading: 'Details log', content: '- replaced' })
+  expect(result.ok, result.message).toBe(true)
+  const after = await readFile(file, 'utf8')
+  expect(after).toContain('\r\n')
+  expect(after).not.toContain('\r\r\n')
+  expect(after).toContain('- replaced')
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+})
+
 it('moves a body section to references/ and replaces it with a pointer line (B)', async () => {
   const { root, lib } = await makeLib()
   const result = await lib.restructure('demo-skill', [{ heading: 'Details log', toFile: 'references/release-log.md' }], 'background_review')

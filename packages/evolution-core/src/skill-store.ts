@@ -49,7 +49,7 @@ import { evolutionHome, evolutionRoot } from './state-store.ts'
 import { DEFAULT_ARCHIVE_RETENTION_POLICY, DEFAULT_CITATION_POLICY, DEFAULT_REFERENCE_REWRITE_POLICY, DEFAULT_SKILL_LIMITS, DEFAULT_SUPPORT_FILE_CHAR_POLICY } from './limits.ts'
 import type { SkillLimits } from './limits.ts'
 import { applyReferenceRewrite, describeReferenceRewrite, planReferenceRewrite, planRehoming } from './reference-rewrite.ts'
-import { exceedsContentLimit, frontmatterBlock, normalizeFrontmatter, parseFrontmatter, shrinksOverLimit, validateFrontmatter } from './frontmatter.ts'
+import { exceedsContentLimit, joinFrontmatter, normalizeFrontmatter, parseFrontmatter, shrinksOverLimit, splitFrontmatter, validateFrontmatter } from './frontmatter.ts'
 import { measureUnit } from './text-metrics.ts'
 import { isContainedRelativePath, resolveUnder } from './path-guard.ts'
 import { FUZZY_MAX_PATTERN_CHARS, FUZZY_MAX_WORK, trimPatternBoundaries, fuzzyPatch } from './fuzzy-match.ts'
@@ -765,14 +765,11 @@ function planRestructureSections(body: string, moves: SkillRestructureMove[]): R
 
 /** Project one restructure without writing: the operator preview and the store share the planner. */
 export function projectRestructureMarkdown(markdown: string, moves: SkillRestructureMove[]): { ok: true; body: string; sections: readonly PlannedRestructureSection[] } | { ok: false; message: string } {
-  const block = frontmatterBlock(markdown)
-  if (!block) return { ok: false, message: 'SKILL.md 没有有效的 frontmatter；拒绝重构。' }
-  const header = block.lines.slice(0, block.end + 1).join('\n')
-  const bodyRaw = markdown.slice(header.length)
-  const plan = planRestructureSections(bodyRaw.replace(/\r\n/g, '\n'), moves)
+  const parts = splitFrontmatter(markdown)
+  if (!parts) return { ok: false, message: 'SKILL.md 没有有效的 frontmatter；拒绝重构。' }
+  const plan = planRestructureSections(parts.body, moves)
   if ('error' in plan) return { ok: false, message: '重构被拒绝：' + plan.error }
-  const newMd = (header + plan.body).replace(/\r\n/g, '\n')
-  return { ok: true, body: block.nl === '\r\n' ? newMd.replace(/\n/g, '\r\n') : newMd, sections: plan.sections }
+  return { ok: true, body: joinFrontmatter(parts, plan.body), sections: plan.sections }
 }
 
 /** One low-level CAS result; no audit/event is emitted by this primitive. */
@@ -2490,10 +2487,9 @@ export class SkillLibrary {
     if (md === null) return { ok: false, message: `技能「${name}」不存在。` }
     const verdict = anchorVerdict(anchor, md)
     if (verdict !== 'match') return anchorRefusalFile(name, 'SKILL.md', verdict)
-    const block = frontmatterBlock(md)
-    if (!block) return { ok: false, message: 'SKILL.md 没有有效的 frontmatter；拒绝章节改写。' }
-    const header = block.lines.slice(0, block.end + 1).join('\n')
-    const body = md.slice(header.length).replace(/\r\n/g, '\n')
+    const parts = splitFrontmatter(md)
+    if (!parts) return { ok: false, message: 'SKILL.md 没有有效的 frontmatter；拒绝章节改写。' }
+    const body = parts.body
     const selection = selectSections(body, [{
       heading: edit.heading,
       ...edit.start === undefined ? {} : { start: edit.start },
@@ -2509,8 +2505,7 @@ export class SkillLibrary {
     const end = section.end
     const replacement = edit.content === '' ? [] : edit.content.replace(/\r\n/g, '\n').split('\n')
     const nextBody = [...lines.slice(0, start), ...replacement, ...lines.slice(end)].join('\n')
-    const next = `${header}${nextBody}`
-    const finalMd = block.nl === '\r\n' ? next.replace(/\n/g, '\r\n') : next
+    const finalMd = joinFrontmatter(parts, nextBody)
     if (finalMd.trimEnd() === md.trimEnd()) return { ok: true, message: `技能「${name}」未变更：章节内容一致，未写入。`, noop: true, path: dir, after: md }
     const result = await this.update(name, finalMd, origin, { sha256: contentHash(md) })
     if (!result.ok) return result
@@ -3642,19 +3637,16 @@ export class SkillLibrary {
     // AFTER the closing `---` stays with the body — a line-based slice would
     // consume it as the separator and splice the first body line onto the
     // closing fence.
-    const block = frontmatterBlock(md)
-    if (!block) return { ok: false, message: 'SKILL.md 没有有效的 frontmatter；拒绝重构。' }
+    const parts = splitFrontmatter(md)
+    if (!parts) return { ok: false, message: 'SKILL.md 没有有效的 frontmatter；拒绝重构。' }
     // P1-1 (v7 audit): the planner must receive the BODY ONLY — its rebuilt
     // body is spliced after the frontmatter header, so feeding it the full
     // text duplicated the frontmatter on every successful restructure (a
     // second `---` block the lenient parser tolerated but strict YAML
     // consumers read as duplicate name/description keys).
-    const header = block.lines.slice(0, block.end + 1).join('\n')
-    const bodyRaw = md.slice(header.length)
-    const plan = planRestructureSections(bodyRaw.replace(/\r\n/g, '\n'), moves)
+    const plan = planRestructureSections(parts.body, moves)
     if ('error' in plan) return { ok: false, message: `重构被拒绝：${plan.error}` }
-    const newMd = `${header}${plan.body}`.replace(/\r\n/g, '\n')
-    const finalMd = block.nl === '\r\n' ? newMd.replace(/\n/g, '\r\n') : newMd
+    const finalMd = joinFrontmatter(parts, plan.body)
     const newMdCheck = validateFrontmatter(finalMd, name, this.limits)
     if (newMdCheck) return { ok: false, message: `重构被拒绝：${newMdCheck}` }
     // Design §2.2: the refusal is scoped to the case it exists for. A section
