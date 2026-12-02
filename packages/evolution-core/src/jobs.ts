@@ -32,6 +32,12 @@ export interface JobSpec<T> {
   readonly onDebt?: ((debt: JobDebt) => void | Promise<void>) | undefined
 }
 
+/** A cadence owned by Jobs; `immediate` also runs once on schedule. */
+export interface ScheduledJobSpec<T> extends JobSpec<T> {
+  readonly intervalMs: number
+  readonly immediate?: boolean | undefined
+}
+
 /** Content-free visibility row for doctor/status surfaces. */
 export interface JobStatusView {
   readonly kind: string
@@ -47,6 +53,7 @@ const jobKey = (kind: string, key: string): string => kind + '\u0000' + key
  */
 export class Jobs {
   private readonly inflight = new Map<string, { readonly startedAt: number; readonly done: Promise<JobOutcome<unknown>> }>()
+  private readonly timers = new Map<string, NodeJS.Timeout>()
 
   /**
    * Execute one job.
@@ -74,6 +81,32 @@ export class Jobs {
       const [kind = '', key = ''] = id.split('\u0000')
       return { kind, key, startedAt: entry.startedAt }
     })
+  }
+
+  /**
+   * Own one cadence for `(kind,key)`; the timer starts here, not at the caller.
+   * A second schedule for the same pair is refused (one cadence per job).
+   * @returns a disposer that clears the timer.
+   */
+  schedule<T>(kind: string, key: string, spec: ScheduledJobSpec<T>): () => void {
+    const id = jobKey(kind, key)
+    if (this.timers.has(id)) throw new Error('Jobs.schedule: duplicate cadence for ' + kind + '/' + key)
+    const tick = (): void => { void this.run(kind, key, spec) }
+    const timer = setInterval(tick, spec.intervalMs)
+    timer.unref?.()
+    this.timers.set(id, timer)
+    if (spec.immediate === true) tick()
+    return () => {
+      if (this.timers.get(id) !== timer) return
+      clearInterval(timer)
+      this.timers.delete(id)
+    }
+  }
+
+  /** Stop every cadence this instance owns; in-flight jobs finish but are not rescheduled. */
+  dispose(): void {
+    for (const timer of this.timers.values()) clearInterval(timer)
+    this.timers.clear()
   }
 
   private async execute<T>(kind: string, key: string, spec: JobSpec<T>): Promise<JobOutcome<T>> {

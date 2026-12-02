@@ -21,7 +21,7 @@ declare module '@deepseek-ai/dsh-llm' {
   }
 }
 import z from '@deepseek-ai/schemastery'
-import { CuratorArchivedSkill, EvolutionGateSet, evolutionIoAdapter, SKILL_NAME_RE, DEFAULT_SKILL_LIMITS, policyStageLimits, type PolicyStageFields, DEFAULT_CURATOR_BOOT_GRACE_SECONDS, DEFAULT_CURATOR_REVIEW_MAX_TOKENS, AUTHORING_SPLIT_LINE_CHARS, usageSidecarIoIfV2, liveStoreService } from '@deepseek-ai/dsh-evolution-core'
+import { CuratorArchivedSkill, EvolutionGateSet, evolutionIoAdapter, Jobs, SKILL_NAME_RE, DEFAULT_SKILL_LIMITS, policyStageLimits, type PolicyStageFields, DEFAULT_CURATOR_BOOT_GRACE_SECONDS, DEFAULT_CURATOR_REVIEW_MAX_TOKENS, AUTHORING_SPLIT_LINE_CHARS, usageSidecarIoIfV2, liveStoreService } from '@deepseek-ai/dsh-evolution-core'
 import { relatedSkillNames } from '@deepseek-ai/dsh-evolution-core/skills'
 import { SystemSkillWriter, skillBodyTarget, skillSupportTarget } from '@deepseek-ai/dsh-evolution-core/skills'
 import { type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
@@ -373,7 +373,9 @@ export class EvolutionCurator extends Service {
   /** The clamp warning sink — the LOGIC lives in core's `clampOnce` (S2.9/T3-10), the prefix here. */
   private readonly clampWarn = (message: string): void => { this.ctx.logger.warn('evolution-curator: ' + message) }
   private lastRun = 0
-  private timer: NodeJS.Timeout | undefined
+  /** S3c: the one cadence/execution owner; no local timer or queue. */
+  private readonly jobs = new Jobs()
+  private scheduled = false
   /** B-8 (v18): set by the fiber disposer; a triggered autoCheck must not
    * keep mutating the tree after the plugin was disposed. */
   private disposed = false
@@ -684,24 +686,27 @@ export class EvolutionCurator extends Service {
     // B3 / G4: a non-owning instance never schedules (the holder ROW owns the
     // home in this process — the claim is per process, v43 FLOW2-1).
     if (!this.holdsInstance) return
-    if (this.isDisposed() || !this.enabled || this.timer) return
+    if (this.isDisposed() || !this.enabled || this.scheduled) return
+    this.scheduled = true
     // Catch-up check after the boot grace (restart with a due persisted state
     // must not wait a full interval; services mounting during boot must not
-    // see a half-built host). The regular hourly tick keeps the schedule
-    // running afterwards. Both fire autoCheck, which decides due-ness from
-    // the persisted lastRunAt — the single durable truth across restarts.
+    // see a half-built host). The regular hourly cadence keeps the schedule
+    // running afterwards. Both go through Jobs, which owns the single-flight
+    // slot and the timer.
     this.bootCheck = setTimeout(() => {
       this.bootCheck = undefined
-      void this.autoCheck()
+      void this.jobs.run('curator', 'home', { run: async () => { await this.autoCheck() } })
     }, this.bootGraceSeconds * 1000)
     this.bootCheck.unref()
-    this.timer = setInterval(() => void this.autoCheck(), 60 * 60 * 1000)
-    this.timer.unref()
+    this.jobs.schedule('curator', 'home', {
+      intervalMs: 60 * 60 * 1000,
+      run: async () => { await this.autoCheck() },
+    })
   }
 
   stop(): void {
-    if (this.timer) clearInterval(this.timer)
-    this.timer = undefined
+    this.jobs.dispose()
+    this.scheduled = false
     if (this.bootCheck) clearTimeout(this.bootCheck)
     this.bootCheck = undefined
   }

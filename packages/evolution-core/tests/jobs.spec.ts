@@ -1,5 +1,5 @@
 // @tier fast
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Jobs } from '../src/jobs.ts'
 
 const deferred = <T>() => {
@@ -48,5 +48,26 @@ describe('Jobs (S3c)', () => {
     expect(failed).toMatchObject({ status: 'failed', error: expect.any(Error) })
     expect(debts).toEqual(['failed:disk full'])
     expect(jobs.status()).toEqual([])
+  })
+
+  it('owns a cadence, refuses a duplicate, and stops on dispose', async () => {
+    vi.useFakeTimers()
+    try {
+      const jobs = new Jobs()
+      let runs = 0
+      const stop = jobs.schedule('curator', 'home', {
+        intervalMs: 1_000,
+        run: async () => { runs += 1 },
+      })
+      expect(() => jobs.schedule('curator', 'home', { intervalMs: 1_000, run: async () => {} })).toThrow(/duplicate cadence/)
+      await vi.advanceTimersByTimeAsync(2_500)
+      expect(runs).toBe(2)
+      stop()
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(runs).toBe(2)
+      jobs.dispose()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
