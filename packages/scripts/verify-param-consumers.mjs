@@ -49,16 +49,26 @@ function sourcesOf(owner) {
   return files.filter((file) => !file.replace(/\\/g, '/').endsWith('/params.ts')).map((file) => readFileSync(file, 'utf8'))
 }
 
-/** The ways code names a config key; the terminal segment covers namespaced ids. */
+/** Strip comments so a declaration or a comment cannot count as a reader. */
+function stripComments(text) {
+  return text
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/^\s*\/\/.*$/gm, ' ')
+    .replace(/\s\/\/.*$/gm, ' ')
+}
+
+/** The ways code READS a config key; a declaration (`name?:`) is not a read. */
 function readsKey(sources, id) {
   const terminal = id.split('.').pop() ?? id
   const escaped = terminal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const word = new RegExp('\\b' + escaped + '\\b')
-  return sources.some((text) => text.includes(id)
-    || text.includes("'" + terminal + "'")
-    || text.includes('"' + terminal + '"')
-    || text.includes('.' + terminal)
-    || word.test(text))
+  // `.terminal`, `['terminal']`, `"terminal"`, `'terminal'` — every one is a
+  // read; a bare word (the declaration) is not. Destructuring is covered by the
+  // consumer-symbol ledger when the local name differs.
+  const read = new RegExp('(?:\\.|\\[\\s*[\'"]?)' + escaped + '\\b|[\'"][^\'"]*\\b' + escaped + '\\b')
+  return sources.some((text) => {
+    const code = stripComments(text)
+    return (id.includes('.') && code.includes(id)) || read.test(code)
+  })
 }
 
 let registry

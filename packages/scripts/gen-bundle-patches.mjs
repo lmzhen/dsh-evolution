@@ -100,6 +100,28 @@ function validate(parsed) {
       if (!(form in parsed.forms)) throw new Error('row ' + row.id + ' names unknown form ' + String(form))
     }
   }
+  // SC2a-01: a form layout (or an explicit segment.rows) must cover every
+  // row the form claims, exactly once. A missing group or a typo in
+  // segment.rows otherwise drops the row from the generated patch silently.
+  for (const [form, spec] of Object.entries(parsed.forms)) {
+    const expected = new Set(parsed.rows.filter((row) => row.forms.includes(form)).map((row) => row.id))
+    const layout = spec.layout ?? parsed.groups.map((group) => ({ group: group.id }))
+    const seen = new Set()
+    for (const segment of layout) {
+      if (!known.has(segment.group)) throw new Error('form ' + form + ' names unknown layout group ' + String(segment.group))
+      const ids = segment.rows !== undefined
+        ? segment.rows
+        : parsed.rows.filter((row) => row.group === segment.group && row.forms.includes(form)).map((row) => row.id)
+      for (const id of ids) {
+        if (!expected.has(id)) throw new Error('form ' + form + ' layout names row ' + String(id) + ' that does not belong to this form')
+        if (seen.has(id)) throw new Error('form ' + form + ' layout lists row ' + String(id) + ' twice')
+        seen.add(id)
+      }
+    }
+    for (const id of expected) {
+      if (!seen.has(id)) throw new Error('form ' + form + ' layout drops row ' + id)
+    }
+  }
 }
 
 try {

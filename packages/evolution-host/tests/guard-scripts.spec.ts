@@ -467,6 +467,7 @@ const paramGen = join(scripts, 'gen-param-docs.mjs')
 const paramViewGen = join(scripts, 'gen-param-client-view.mjs')
 const bundleGuard = join(scripts, 'verify-bundle-rows.mjs')
 const bundleGen = join(scripts, 'gen-bundle-patches.mjs')
+const paramConsumers = join(scripts, 'verify-param-consumers.mjs')
 const builtSmoke = join(scripts, 'smoke-built-entries.mjs')
 
 /**
@@ -664,6 +665,56 @@ describe('parameter registry guard (G1/S1.3 sentry)', () => {
       .then(() => null, (caught: unknown) => caught as { code?: number; stderr?: string })
     expect(stale?.code).toBe(1)
     expect(stale?.stderr).toContain('not current')
+  })
+
+  it('SC2a-01: refuses a form layout that drops or mistypes a row', async () => {
+    const root = await tempRoot('guard-bundle-layout-')
+    await mkdir(join(root, 'scripts'), { recursive: true })
+    const roster = {
+      version: 1,
+      forms: { host: { header: [], tail: [] } },
+      groups: [
+        { id: 'group-a', banners: { host: '    # a' } },
+        { id: 'group-b', banners: { host: '    # b' } },
+      ],
+      rows: [
+        { id: 'row-a', group: 'group-a', forms: ['host'], lead: [], body: ["      id: 'row-a'"] },
+        { id: 'row-b', group: 'group-b', forms: ['host'], lead: [], body: ["      id: 'row-b'"] },
+      ],
+    }
+    const write = async (layout: unknown): Promise<void> => {
+      await writeFile(join(root, 'scripts', 'bundle-rows.json'), JSON.stringify({
+        ...roster,
+        forms: { host: { header: [], tail: [], layout } },
+      }, null, 2) + '\n', 'utf8')
+    }
+    await write([{ group: 'group-a' }])
+    const dropped = await run(process.execPath, [bundleGen, root], { encoding: 'utf8' })
+      .then(() => null, (caught: unknown) => caught as { code?: number; stderr?: string })
+    expect(dropped?.code).toBe(2)
+    expect(dropped?.stderr).toContain('layout drops row row-b')
+    await write([{ group: 'group-a', rows: ['row-a', 'row-typo'] }, { group: 'group-b' }])
+    const typo = await run(process.execPath, [bundleGen, root], { encoding: 'utf8' })
+      .then(() => null, (caught: unknown) => caught as { code?: number; stderr?: string })
+    expect(typo?.code).toBe(2)
+    expect(typo?.stderr).toContain('layout names row row-typo')
+  })
+
+  it('SC1c-01: a declaration or comment is not a parameter reader', async () => {
+    const root = await tempRoot('guard-param-consumer-')
+    await mkdir(join(root, 'scripts'), { recursive: true })
+    await mkdir(join(root, 'evolution-core', 'src'), { recursive: true })
+    await mkdir(join(root, 'evolution-review', 'src'), { recursive: true })
+    await writeFile(join(root, 'evolution-core', 'src', 'params.ts'), registrySource([entryLine('consumerFixture')]), 'utf8')
+    const source = join(root, 'evolution-review', 'src', 'index.ts')
+    await writeFile(source, 'interface Config {\n  consumerFixture?: number\n}\n// consumerFixture is documented here\n', 'utf8')
+    const declaredOnly = await run(process.execPath, [paramConsumers, root], { encoding: 'utf8' })
+      .then(() => null, (caught: unknown) => caught as { code?: number; stderr?: string })
+    expect(declaredOnly?.code).toBe(1)
+    expect(declaredOnly?.stderr).toContain('NO READER')
+    await writeFile(source, 'const value = config.consumerFixture\n', 'utf8')
+    const read = await run(process.execPath, [paramConsumers, root], { encoding: 'utf8' })
+    expect(read.stdout).toContain('resolved=1')
   })
 
   // C2b (0.8.0): the built entries are what a profile actually loads, and nothing else
