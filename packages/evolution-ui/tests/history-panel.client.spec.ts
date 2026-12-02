@@ -141,6 +141,24 @@ describe('skill-history panel: the state machine a renderer can see', () => {
     await waitFor(() => { expect(screen.queryByText('undo.reloaded')).toBeNull() })
   })
 
+  it('clears a prior write failure after a successful undo', async () => {
+    let attempts = 0
+    const undo = vi.fn(async () => {
+      attempts += 1
+      if (attempts === 1) throw new Error('offline')
+      return 'UNDONE'
+    })
+    render(createElement(SkillHistoryPanel, makeFace({ undo })))
+    await openSkill('alpha')
+    fireEvent.click(screen.getByRole('button', { name: 'undo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'undo.confirm' }))
+    await screen.findByText('undo.failed')
+    fireEvent.click(screen.getByRole('button', { name: 'undo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'undo.confirm' }))
+    await screen.findByText('undo.success(2)')
+    expect(screen.queryByText('undo.failed')).toBeNull()
+  })
+
   it('arms the undo on the first click, cancels on demand, and writes only on the confirm', async () => {
     const undo = vi.fn(async () => 'UNDONE')
     render(createElement(SkillHistoryPanel, makeFace({ undo })))

@@ -110,6 +110,12 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
   }
 
   const succeeded = (message: string): void => {
+    // U2-01: a successful write is the answer to its OWN failure. Clear the
+    // write-sourced route failure; a concurrent read failure stays visible.
+    if (failureSource.current === 'write') {
+      failureSource.current = undefined
+      setFailure(undefined)
+    }
     setNoteError(false)
     setNoteText(message)
   }
