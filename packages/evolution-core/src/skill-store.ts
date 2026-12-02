@@ -805,6 +805,11 @@ interface SingleWriteOutcome {
  * independent trees and must not wait on each other.
  */
 const ROOT_SERIAL = new Map<string, ReturnType<typeof makeSerialQueue>>()
+/** Per-root mutation generation shared by every library over that root (R2-02).
+ * The epoch cannot live on an instance: the agent tool face, curator, review and
+ * commands each build their own library, and a restore through one must be seen
+ * by a curator scan running on another. */
+const ROOT_TREE_EPOCHS = new Map<string, number>()
 
 /** The ONE queue for a skill root, created on first use (module scope, see above).
  * @param root - the resolved skill root; the key, so two spellings of one directory share a queue.
@@ -893,10 +898,10 @@ export class SkillLibrary {
   readonly limits: SkillLimits
   private readonly io: EvolutionIoLike
   private readonly onMutation: ((event: EvolutionSkillMutatedEvent) => void) | undefined
-  /** Monotone process-local generation of every notifyMutation event. Curator
-   * binds a scan to this generation so a whole-tree restore between scan and
-   * apply cannot write the old scan onto the new tree (R2-02). */
-  private treeEpochValue = 0
+  /** Monotone ROOT generation of every notifyMutation event. Curator binds a
+   * scan to this generation so a whole-tree restore between scan and apply
+   * cannot write the old scan onto the new tree (R2-02). */
+  private readonly epochKey: string
   /** 0.3.21 (F-208) + V4-20: cross-process RMW transactor. An explicitly
    * injected value wins; otherwise the IO backend's own `transact` is bound
    * when it provides one (cross-process atomicity on by default for any
@@ -942,6 +947,7 @@ export class SkillLibrary {
     treeManifestRecoverer?: () => Promise<void>,
   ) {
     this.root = root
+    this.epochKey = canonicalRootKey(root)
     this.targetLocks = targetLocksFor(root)
     this.rootGate = rootGateFor(root)
     this.io = io
@@ -1315,13 +1321,13 @@ export class SkillLibrary {
   }
 
   /** Notify the mutation observer after a successful write; observers must never fail the mutation. */
-  /** Monotone tree generation; incremented by the single mutation-notification owner. */
+  /** Monotone tree generation shared by every library over this root. */
   treeEpoch(): number {
-    return this.treeEpochValue
+    return ROOT_TREE_EPOCHS.get(this.epochKey) ?? 0
   }
 
   private notifyMutation(event: EvolutionSkillMutatedEvent): void {
-    this.treeEpochValue += 1
+    ROOT_TREE_EPOCHS.set(this.epochKey, this.treeEpoch() + 1)
     try {
       this.onMutation?.(event)
     } catch {
