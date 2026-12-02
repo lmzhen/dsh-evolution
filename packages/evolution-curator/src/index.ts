@@ -786,7 +786,10 @@ export class EvolutionCurator extends Service {
       const last = persisted?.lastRunAt ?? this.lastRun
       if (Date.now() - last >= this.lifecycle().intervalHours * 3_600_000) {
         const result = await this.run()
-        if (result.skipped === undefined && result.errors.length === 0) await this.clearDebt()
+        if (result.skipped === undefined) {
+          if (result.errors.length === 0) await this.clearDebt()
+          else await this.recordDebt('curation pass reported ' + String(result.errors.length) + ' error(s): ' + result.errors.slice(0, 3).join('; '))
+        }
       }
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
