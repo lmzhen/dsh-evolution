@@ -1,5 +1,5 @@
 // @tier pre-tag
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -262,6 +262,21 @@ describe('core run registry (S2)', () => {
     expect(second.note).toContain('failed(orphan)')
     expect(other.find('dead-elsewhere')?.state).toBe('failed')
     expect(other.find('dead-elsewhere')?.failure).toContain('no live owner')
+  })
+
+  it('does not orphan a foreign owner when the lease directory is unreadable (unknown ≠ empty)', async () => {
+    const dir = await home()
+    const io = nodeEvolutionIo()
+    await mkdir(join(dir, 'merge', 'run-owners'), { recursive: true })
+    await writeFile(join(dir, 'merge', 'run-owners', 'foreign.json'), 'not json', 'utf8')
+    await writeFile(runsFile(dir), JSON.stringify({
+      schemaVersion: RUNS_SCHEMA_VERSION,
+      runs: [{ id: 'foreign-live', kind: 'maintain', state: 'running', startedAt: 11, pid: process.pid, owner: { instanceId: 'foreign', pid: process.pid } }],
+    }), 'utf8')
+    const registry = newRunRegistry({ io, home: dir })
+    const loaded = await registry.load()
+    expect(loaded.ok).toBe(true)
+    expect(registry.find('foreign-live')?.state, 'an unreadable lease set cannot prove the owner gone').toBe('running')
   })
 
   it('preserves records this build does not understand instead of erasing them (review P2-5)', async () => {

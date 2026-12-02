@@ -402,28 +402,50 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
     heartbeatTimer = setInterval(() => { void writeOwnerLease().catch(() => {}) }, heartbeatMs)
     heartbeatTimer.unref?.()
   }
-  /** Instances whose lease is fresh. The local instance is live by construction. */
-  const liveInstances = async (): Promise<Set<string>> => {
+  /** Instances whose lease is fresh; `proven:false` means the lease set is unknown. */
+  type LiveView = { readonly live: ReadonlySet<string>; readonly proven: boolean }
+  const liveInstances = async (): Promise<LiveView> => {
     const live = new Set<string>([instanceId])
+    let proven = true
     try {
+      if (!(await options.io.exists(ownersDir))) return { live, proven: true }
       for (const entry of await options.io.list(ownersDir)) {
         if (!entry.endsWith('.json')) continue
-        const raw = await options.io.readText(join(ownersDir, entry))
+        let raw: string | null
+        try {
+          raw = await options.io.readText(join(ownersDir, entry))
+        } catch {
+          proven = false
+          continue
+        }
         if (raw === null) continue
-        const parsed = JSON.parse(raw) as { instanceId?: unknown; heartbeatAt?: unknown }
-        if (typeof parsed.instanceId !== 'string' || typeof parsed.heartbeatAt !== 'number') continue
+        let parsed: { instanceId?: unknown; heartbeatAt?: unknown }
+        try {
+          parsed = JSON.parse(raw) as { instanceId?: unknown; heartbeatAt?: unknown }
+        } catch {
+          proven = false
+          continue
+        }
+        if (typeof parsed.instanceId !== 'string' || typeof parsed.heartbeatAt !== 'number') {
+          proven = false
+          continue
+        }
         if (now() - parsed.heartbeatAt <= ownerTtlMs) live.add(parsed.instanceId)
       }
-    } catch { /* missing/unreadable lease directory means no foreign lease can be proven */ }
-    return live
+    } catch {
+      // A lease directory we could not enumerate is UNKNOWN, not empty.
+      proven = false
+    }
+    return { live, proven }
   }
 
   /** The ONE wording of the orphan verdict. */
   const ORPHAN_FAILURE = 'no live owner process — the run was interrupted before it settled (orphan)'
   /** A row whose owner cannot be reached: no lease identity (legacy) falls back to
-   * pid; a lease identity is judged by its heartbeat, never by pid. */
-  const ownerIsGone = (row: RunRecord, live: ReadonlySet<string>): boolean => row.owner !== undefined
-    ? !live.has(row.owner.instanceId)
+   * pid; a lease identity is judged by its heartbeat, never by pid. An unknown
+   * lease set never proves a foreign owner gone (fail closed). */
+  const ownerIsGone = (row: RunRecord, view: LiveView): boolean => row.owner !== undefined
+    ? view.proven && !view.live.has(row.owner.instanceId)
     : row.pid === undefined || !isProcessAlive(row.pid)
   /** The verdict is materialized ONCE, so its `endedAt` (and the duration a reader sees) is stable. */
   const orphanOf = (row: RunRecord): RunRecord => ({ ...row, state: 'failed', endedAt: now(), failure: ORPHAN_FAILURE })
