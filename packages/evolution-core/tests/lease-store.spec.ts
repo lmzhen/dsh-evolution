@@ -71,4 +71,17 @@ describe('LeaseStore', () => {
     ])
     expect(results.filter(result => result.ok)).toHaveLength(1)
   })
+
+  it('GAP-01: renew keeps the acquisition TTL instead of shrinking to the store default', async () => {
+    const home = await root()
+    let now = 1000
+    const store = new LeaseStore({ io: nodeEvolutionIo(), home, now: () => now, ttlMs: 100 })
+    const acquired = await store.acquire('background_review', 'run-5', 1000)
+    expect(acquired.ok).toBe(true)
+    if (!acquired.ok) return
+    now = 1500
+    const renewed = await store.renew(acquired.token)
+    expect(renewed?.expiresAt).toBe(2500)
+    expect(renewed?.expiresAt).toBeGreaterThan(now + 100)
+  })
 })

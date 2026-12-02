@@ -22,6 +22,8 @@ export interface LeaseToken {
   readonly owner: MutationOwner
   readonly runId: string
   readonly epoch: number
+  /** The renewal policy this lease was acquired with; renew() must not shrink it. */
+  readonly ttlMs?: number
 }
 
 export type LeaseAcquireResult =
@@ -53,8 +55,8 @@ function parseLease(raw: string | null): LeaseRecord | undefined {
   }
 }
 
-function tokenOf(record: LeaseRecord): LeaseToken {
-  return { id: record.id, owner: record.owner, runId: record.runId, epoch: record.epoch }
+function tokenOf(record: LeaseRecord, ttlMs: number): LeaseToken {
+  return { id: record.id, owner: record.owner, runId: record.runId, epoch: record.epoch, ttlMs }
 }
 
 /** Durable single-host lease store. One active lease per runId; expired leases are reclaimable. */
@@ -103,7 +105,7 @@ export class LeaseStore {
       }
       return JSON.stringify(created)
     })
-    if (created !== undefined) return { ok: true, lease: created, token: tokenOf(created) }
+    if (created !== undefined) return { ok: true, lease: created, token: tokenOf(created, ttlMs) }
     if (holder !== undefined) return { ok: false, reason: 'busy', holder }
     throw new Error('lease acquire did not create or observe a record')
   }
@@ -117,7 +119,8 @@ export class LeaseStore {
     return record !== null && record.state === 'active' && this.now() < record.expiresAt ? record : null
   }
 
-  async renew(token: LeaseToken, ttlMs = this.ttlMs): Promise<LeaseRecord | null> {
+  async renew(token: LeaseToken, ttlMs = token.ttlMs ?? this.ttlMs): Promise<LeaseRecord | null> {
+    if (ttlMs <= 0) throw new Error('lease ttl must be positive')
     const path = this.path(token.runId)
     let next: LeaseRecord | null = null
     await transactIo(this.io, path, (raw) => {
