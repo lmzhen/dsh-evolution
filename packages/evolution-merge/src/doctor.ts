@@ -13,6 +13,7 @@ import { migrationJournalPath, migrationReportPath, v2BackupPath } from './domai
 import { readMergeSnapshot } from './domain/merge-snapshot.ts'
 import { validateArtifacts, type RowState, type RunState, type JournalState, type EvidenceState, type StagingState } from './domain/consistency.ts'
 import { readCommitReceipt } from './commit-receipt.ts'
+import { journalFaceOf } from './phase-view.ts'
 import { stagingRoot } from './staging.ts'
 import { readReconcileReport, type ReconcileReport } from './domain/reconcile.ts'
 import type { DoctorView } from './wire.ts'
@@ -86,7 +87,7 @@ export async function mergeDoctor(io: EvolutionIoLike, home: string, configuredR
     const staging: StagingState = item.stage === null ? (row.state === 'fuse' ? 'missing' : 'none') : item.stage.state === 'present' || item.stage.state === 'reserved' ? 'kept' : row.state === 'fuse' ? 'missing' : 'none'
     const receipt = runId === undefined ? null : await readCommitReceipt(io, home, runId)
     const phase = receipt === null ? null : await readUnitJournal(io, home, receipt.unitId)
-    const journal: JournalState = phase === null ? 'none' : phase.phase === 'prepared' || phase.phase === 'target-pending' ? 'prepared' : phase.phase === 'target-written' || phase.phase === 'sources-archived' || phase.phase === 'support-pending' || phase.phase === 'source-archiving' ? 'committing' : phase.phase === 'committed' ? 'committed' : phase.phase === 'rolled-back' ? 'rolled-back' : 'failed'
+    const journal: JournalState = phase === null ? 'none' : journalFaceOf(phase.phase)
     const evidence: EvidenceState = receipt === null ? 'none' : 'receipt'
     const result = validateArtifacts({ row: artifactRow, run, staging, journal, evidence, activeRuns: run === 'running' || run === 'awaiting-approval' ? 1 : 0 })
     if (!result.ok) invalid.push({ id: row.id, reason: result.reason ?? 'not-allowed' })

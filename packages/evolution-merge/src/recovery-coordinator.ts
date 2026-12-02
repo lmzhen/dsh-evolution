@@ -24,13 +24,9 @@ export interface RecoveryReport {
   readonly message?: string | undefined
   readonly evidenceSha256?: string
 }
-const branchOf = (phase: string): RecoveryBranch => {
-  if (phase === 'prepared' || phase === 'target-pending') return 'A'
-  if (phase === 'target-written' || phase === 'support-pending' || phase === 'source-archiving') return 'B'
-  if (phase === 'sources-archived' || phase === 'unit-written') return 'C'
-  if (phase === 'committed') return 'D'
-  return 'A'
-}
+import { recoveryBranchOf } from './phase-view.ts'
+
+const branchOf = recoveryBranchOf
 export async function recoverCommitUnits(options: {
   readonly io: EvolutionIoLike
   readonly home: string
