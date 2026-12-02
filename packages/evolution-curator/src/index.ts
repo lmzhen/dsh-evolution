@@ -21,7 +21,7 @@ declare module '@deepseek-ai/dsh-llm' {
   }
 }
 import z from '@deepseek-ai/schemastery'
-import { CuratorArchivedSkill, EvolutionGateSet, evolutionIoAdapter, Jobs, SKILL_NAME_RE, DEFAULT_SKILL_LIMITS, policyStageLimits, type PolicyStageFields, DEFAULT_CURATOR_BOOT_GRACE_SECONDS, DEFAULT_CURATOR_REVIEW_MAX_TOKENS, AUTHORING_SPLIT_LINE_CHARS, usageSidecarIoIfV2, liveStoreService } from '@deepseek-ai/dsh-evolution-core'
+import { CuratorArchivedSkill, EvolutionGateSet, evolutionIoAdapter, JobDebtBook, Jobs, SKILL_NAME_RE, DEFAULT_SKILL_LIMITS, policyStageLimits, type PolicyStageFields, DEFAULT_CURATOR_BOOT_GRACE_SECONDS, DEFAULT_CURATOR_REVIEW_MAX_TOKENS, AUTHORING_SPLIT_LINE_CHARS, usageSidecarIoIfV2, liveStoreService } from '@deepseek-ai/dsh-evolution-core'
 import { relatedSkillNames } from '@deepseek-ai/dsh-evolution-core/skills'
 import { SystemSkillWriter, skillBodyTarget, skillSupportTarget } from '@deepseek-ai/dsh-evolution-core/skills'
 import { type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
@@ -785,11 +785,13 @@ export class EvolutionCurator extends Service {
       if (this.isDisposed()) return
       const last = persisted?.lastRunAt ?? this.lastRun
       if (Date.now() - last >= this.lifecycle().intervalHours * 3_600_000) {
-        await this.run()
+        const result = await this.run()
+        if (result.skipped === undefined && result.errors.length === 0) await this.clearDebt()
       }
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
       this.ctx.logger.warn(`evolution-curator: automatic check failed: ${reason}`)
+      await this.recordDebt(reason)
       try {
         const runId = randomUUID()
         await this.io.writeText(
@@ -811,6 +813,30 @@ export class EvolutionCurator extends Service {
       } catch (retentionError) {
         this.ctx.logger.warn(`evolution-curator: failed to recycle auto-check error reports: ${retentionError instanceof Error ? retentionError.message : String(retentionError)}`)
       }
+    }
+  }
+
+  /** The durable debt book, resolved at use time (HMR may replace the service). */
+  private debtBook(): JobDebtBook | undefined {
+    const service = liveStoreService(this.ctx)()
+    return service === undefined ? undefined : new JobDebtBook(service)
+  }
+
+  /** Persist one failed auto-check as debt; never mask the original failure. */
+  private async recordDebt(message: string): Promise<void> {
+    try {
+      await this.debtBook()?.record({ kind: 'curator', key: this.instanceHome || 'home', status: 'failed', message })
+    } catch (debtError) {
+      this.ctx.logger.warn(`evolution-curator: failed to persist job debt: ${debtError instanceof Error ? debtError.message : String(debtError)}`)
+    }
+  }
+
+  /** A successful pass clears the debt; a failed clear must not fail the pass. */
+  private async clearDebt(): Promise<void> {
+    try {
+      await this.debtBook()?.clear('curator', this.instanceHome || 'home')
+    } catch (debtError) {
+      this.ctx.logger.warn(`evolution-curator: failed to clear job debt: ${debtError instanceof Error ? debtError.message : String(debtError)}`)
     }
   }
 
