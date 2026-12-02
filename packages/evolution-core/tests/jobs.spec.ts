@@ -1,6 +1,12 @@
 // @tier fast
 import { describe, expect, it, vi } from 'vitest'
+import { HomeFence } from '../src/home-fence.ts'
+import { nodeEvolutionIo } from '../src/io.ts'
+import { JobDebtBook } from '../src/job-debts.ts'
 import { Jobs } from '../src/jobs.ts'
+import { createStoreService } from '../src/store/service.ts'
+import { StoreKernel } from '../src/store/store-kernel.ts'
+import { tempRoot } from '../../test-support/temp-home.ts'
 
 const deferred = <T>() => {
   let resolve!: (value: T) => void
@@ -69,5 +75,26 @@ describe('Jobs (S3c)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('persists a failed job debt in the store and clears it after success', async () => {
+    const home = await tempRoot('dsh-job-debts-')
+    const io = nodeEvolutionIo()
+    const kernel = new StoreKernel({ io, home, fence: new HomeFence({ home }) })
+    await kernel.bootstrap({ jobDebts: [] })
+    const book = new JobDebtBook(createStoreService(kernel), () => 123)
+    const jobs = new Jobs()
+    const outcome = await jobs.run('maintenance', 'home', {
+      run: async () => { throw new Error('disk full') },
+      onDebt: async (debt) => { await book.record(debt) },
+    })
+    expect(outcome.status).toBe('failed')
+    expect(await book.list()).toEqual([
+      { kind: 'maintenance', key: 'home', status: 'failed', message: 'disk full', attempts: 1, updatedAt: 123 },
+    ])
+    await book.record({ kind: 'maintenance', key: 'home', status: 'failed', message: 'disk full' })
+    expect((await book.list())[0]?.attempts).toBe(2)
+    await book.clear('maintenance', 'home')
+    expect(await book.list()).toEqual([])
   })
 })

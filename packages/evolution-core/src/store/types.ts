@@ -26,6 +26,7 @@ export const STORE_DOMAIN_IDS = [
   'projectionJournal',
   'viewSnapshots',
   'reports',
+  'jobDebts',
 ] as const
 
 /** One durable domain id. */
