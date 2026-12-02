@@ -9,6 +9,7 @@ import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import EvolutionApproval from '@deepseek-ai/dsh-evolution-approval'
 import * as ToolSkillManage from '../src/index.ts'
+import { skillWriteWillMutate } from '../src/index.ts'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { SKILLS_GUIDANCE, contentHash, markReviewChannel, clearReviewChannel } from '@deepseek-ai/dsh-evolution-core'
 import { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
@@ -82,6 +83,17 @@ describe('tool-skill-manage', () => {
       const value = result.value?.maxSkillNameLength
       expect(Number.isFinite(value)).toBe(false) // never a legal number reaches the plugin
     }
+  })
+
+  it('T1-01: the one will-mutate predicate treats proposal mode as read-only', () => {
+    expect(skillWriteWillMutate({ action: 'extract', dry_run: true })).toBe(false)
+    expect(skillWriteWillMutate({ action: 'extract', extract: [] })).toBe(false)
+    expect(skillWriteWillMutate({ action: 'extract' })).toBe(false)
+    expect(skillWriteWillMutate({ action: 'extract', extract: [{ heading: 'Details', to_skill: 'owner' }] })).toBe(true)
+    expect(skillWriteWillMutate({ action: 'extract', dry_run: true, proposal_id: 'p1' })).toBe(false)
+    expect(skillWriteWillMutate({ action: 'extract', proposal_id: 'p1' })).toBe(true)
+    expect(skillWriteWillMutate({ action: 'review' })).toBe(false)
+    expect(skillWriteWillMutate({ action: 'create', name: 'x', content: SKILL })).toBe(true)
   })
 
   it('registers the skill_manage tool', async () => {    const ctx = activationReadyContext()

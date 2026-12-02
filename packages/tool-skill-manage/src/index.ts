@@ -516,6 +516,22 @@ interface SkillWriteArgs {
 }
 
 /**
+ * The ONE "will this call write?" predicate. The approval seam, the
+ * lifecycle mutating flag and the rejection classifier all read it; a
+ * proposal-only call (extract dry_run or the empty-extract child proposal)
+ * must neither stage nor enter the write lifecycle.
+ */
+export function skillWriteWillMutate(args: SkillWriteArgs): boolean {
+  if (isReadOnlyAction(args.action)) return false
+  if (args.action === 'extract') {
+    if (args.dry_run === true) return false
+    if (args.proposal_id !== undefined && args.proposal_id !== '') return true
+    if (!Array.isArray(args.extract) || args.extract.length === 0) return false
+  }
+  return true
+}
+
+/**
  * The execution context this tool reads, as a minimal structural view of the platform's
  * `ToolRunContext` (extra fields are ignored).
  *
@@ -1341,7 +1357,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       // legacy facade here, or review-created skills silently escape the
       // stale/archive lifecycle. Read-only actions (list/review) must
       // never bump counters or emit mutation events.
-      const mutating = !isReadOnlyAction(action) && !(action === 'extract' && args.dry_run === true)
+      const mutating = skillWriteWillMutate(args)
       // Any non-foreground writer (review channel OR delegated subagent) is an
       // agent-authored skill and must enter the lifecycle as such.
       // P2-28: the skill bytes are ALREADY durable here. Usage bookkeeping is
@@ -1700,7 +1716,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         return { ok: false, message: refusal, skills: [] }
       }
       const approval = approvalSeam
-      if (approval && !isReadOnlyAction(args.action)) {
+      if (approval && skillWriteWillMutate(args)) {
         // v23 (AP-3): full-content updates carry the stage-time content hash so
         // the replay (executeCore staleness guard) can refuse a stale overwrite.
         // A missing current skill stays unhashed — the replay surfaces "not
