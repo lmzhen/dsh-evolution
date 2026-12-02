@@ -765,6 +765,7 @@
         "evolution-merge::tests/pair-resume.spec.ts",
         "evolution-merge::tests/params.spec.ts",
         "evolution-merge::tests/pending-actions.spec.ts",
+        "evolution-merge::tests/phase-view.spec.ts",
         "evolution-merge::tests/plugin.spec.ts",
         "evolution-merge::tests/presentation-budget.spec.ts",
         "evolution-merge::tests/prompts.spec.ts",
@@ -1490,6 +1491,7 @@
         "evolution-merge::tests/pair-resume.spec.ts",
         "evolution-merge::tests/params.spec.ts",
         "evolution-merge::tests/pending-actions.spec.ts",
+        "evolution-merge::tests/phase-view.spec.ts",
         "evolution-merge::tests/plugin.spec.ts",
         "evolution-merge::tests/presentation-budget.spec.ts",
         "evolution-merge::tests/prompts.spec.ts",
@@ -2163,6 +2165,7 @@
         "evolution-merge::tests/pair-resume.spec.ts",
         "evolution-merge::tests/params.spec.ts",
         "evolution-merge::tests/pending-actions.spec.ts",
+        "evolution-merge::tests/phase-view.spec.ts",
         "evolution-merge::tests/plugin.spec.ts",
         "evolution-merge::tests/presentation-budget.spec.ts",
         "evolution-merge::tests/prompts.spec.ts",
@@ -2410,7 +2413,7 @@
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 482
+      "specs": 483
     },
     "ci-only": {
       "gates": 10,
@@ -2418,16 +2421,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 482
+      "specs": 483
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 553
+      "specs": 554
     }
   },
   "specs": {
-    "total": 553,
-    "marked": 553,
+    "total": 554,
+    "marked": 554,
     "unmarked": 0
   }
 }
