@@ -32,6 +32,7 @@ import {
 import { COMMAND_FALLBACKS } from './command-fallback.ts'
 import type { HostCommandKey } from './generated/host-commands.ts'
 import { hostCommandText, hostErrorText, resolveHostLocale } from './host-locale.ts'
+import { readPlatformView } from './platform-view.ts'
 
 /** The install form the running profile was classified as (the seven values DoctorReport uses). */
 export type InstallFormId = 'full' | 'human-gated' | 'preset' | 'host' | 'layered' | 'preset-only' | 'none'
@@ -419,6 +420,22 @@ function familyBundlesFromProfile(ctx: Context): readonly string[] | undefined {
   }
 }
 
+/** Only the SELECTED profile bundles: the runtime form, without installed-but-disabled deps. */
+function selectedFamilyBundlesFromProfile(ctx: Context): readonly string[] | undefined {
+  const profile = (ctx as unknown as { profileContext?: { readonly dir?: unknown } }).profileContext
+  if (typeof profile?.dir !== 'string') return undefined
+  try {
+    const manifest = JSON.parse(readFileSync(join(profile.dir, 'package.json'), 'utf8')) as {
+      readonly dsh?: { readonly profile?: { readonly bundles?: readonly unknown[] } }
+    }
+    return (manifest.dsh?.profile?.bundles ?? [])
+      .filter((name): name is string => typeof name === 'string')
+      .filter(name => name.includes('dsh-evolution-'))
+  } catch {
+    return undefined
+  }
+}
+
 /** The family bundles the platform reports (soft probe: a host without the manager answers []). */
 async function installedFamilyBundles(ctx: Context): Promise<readonly string[]> {
   const fromProfile = familyBundlesFromProfile(ctx)
@@ -490,7 +507,16 @@ export async function assembleDoctorInputs(ctx: Context, extras: {
   }
   const presetOfState = (state: ChannelState, fallbackId: string): PresetFacts | undefined =>
     presetOf(state.kind === 'available' ? state.preset.id : fallbackId)
-  const bundles = await installedFamilyBundles(ctx)
+  // K1-01: the diagnostics route has no CLI report to inherit `form` from.
+  // Derive it from the SAME runtime source the CLI reads: the platform's
+  // enabled bundle rows. The profile manifest is only the fallback (it cannot
+  // distinguish "installed dependency" from "selected bundle").
+  const selectedProfileBundles = selectedFamilyBundlesFromProfile(ctx)
+  const platformForForm = selectedProfileBundles === undefined ? await readPlatformView(ctx) : undefined
+  const platformFamilyRows = platformForForm?.bundles?.filter(row => row.name.includes('dsh-evolution-'))
+  const platformHasEnabled = platformFamilyRows?.some(row => typeof (row as { enabled?: unknown }).enabled === 'boolean') === true
+  const enabledFamilyBundles = selectedProfileBundles ?? (platformHasEnabled ? platformFamilyRows?.filter(row => row.enabled).map(row => row.name) : undefined)
+  const bundles = enabledFamilyBundles ?? await installedFamilyBundles(ctx)
   const hasAll = bundles.some(name => name.endsWith('dsh-evolution-all'))
   const hasPreset = bundles.some(name => name.endsWith('dsh-evolution-preset'))
   const hasHost = bundles.some(name => name.endsWith('dsh-evolution-host'))
@@ -502,7 +528,14 @@ export async function assembleDoctorInputs(ctx: Context, extras: {
   // Fallback only: doctor.ts passes its OWN single detection as extras.form. This branch keeps
   // the diagnostics route/tests working when no caller supplied one, and uses the same semantic
   // ids (no M1..M4 words, and an empty deployment is `none`, not a fake "session preset").
-  const detectedId = classifyInstallForm({ full: hasAll, preset: hasPreset, host: hasHost, humanGated, layeredPreset: hasFamilyPreset, presetDirInstalled: false })
+  const detectedId = classifyInstallForm({
+    full: hasAll,
+    preset: hasPreset,
+    host: hasHost,
+    humanGated,
+    layeredPreset: hasHost && hasFamilyPreset,
+    presetDirInstalled: hasFamilyPreset,
+  })
   const detectedForm: DoctorInputs['form'] = detectedId === 'full' || detectedId === 'preset' || detectedId === 'human-gated'
     ? { id: detectedId, evidence: [hasAll ? 'bundle dsh-evolution-all installed' : 'bundle dsh-evolution-preset installed', ...(humanGated ? ['approval.enabled: true'] : [])], confidence: 'declared' }
     : detectedId === 'layered'
