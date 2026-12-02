@@ -894,6 +894,10 @@ export class SkillLibrary {
   readonly limits: SkillLimits
   private readonly io: EvolutionIoLike
   private readonly onMutation: ((event: EvolutionSkillMutatedEvent) => void) | undefined
+  /** Monotone process-local generation of every notifyMutation event. Curator
+   * binds a scan to this generation so a whole-tree restore between scan and
+   * apply cannot write the old scan onto the new tree (R2-02). */
+  private treeEpochValue = 0
   /** 0.3.21 (F-208) + V4-20: cross-process RMW transactor. An explicitly
    * injected value wins; otherwise the IO backend's own `transact` is bound
    * when it provides one (cross-process atomicity on by default for any
@@ -1312,7 +1316,13 @@ export class SkillLibrary {
   }
 
   /** Notify the mutation observer after a successful write; observers must never fail the mutation. */
+  /** Monotone tree generation; incremented by the single mutation-notification owner. */
+  treeEpoch(): number {
+    return this.treeEpochValue
+  }
+
   private notifyMutation(event: EvolutionSkillMutatedEvent): void {
+    this.treeEpochValue += 1
     try {
       this.onMutation?.(event)
     } catch {

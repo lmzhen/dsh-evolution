@@ -145,4 +145,26 @@ describe('evolution-curator boundaries', () => {
     expect(ctx.get('evolutionStore')).toBeUndefined()
     expect(ctx.get('evolutionMutationAuthority')).toBeUndefined()
   })
+
+  it('R2-02: skips apply when the tree generation advanced during the snapshot', async () => {
+    const home = await tempHome('dsh-curator-epoch-')
+    const ctx = await mount(home, { minIdleHours: 0, llmReview: false })
+    const skills = ctx.evolutionCurator.skills
+    const body = (name: string): string => ['---', 'name: ' + name, 'description: ' + name + ' fixture.', '---', '', '# ' + name, '', 'Body.'].join(String.fromCharCode(10))
+    await skills.create('race-skill', body('race-skill'), 'foreground')
+    const original = skills.snapshotAll.bind(skills)
+    let advanced = false
+    ;(skills as unknown as { snapshotAll: typeof skills.snapshotAll }).snapshotAll = async (...args: Parameters<typeof skills.snapshotAll>) => {
+      if (!advanced) {
+        advanced = true
+        // Simulate an operator/restore mutation landing while the snapshot is
+        // being taken; the scan above is now for an older tree generation.
+        await skills.create('race-during-snapshot', body('race-during-snapshot'), 'foreground')
+      }
+      return await original(...args)
+    }
+    const result = await ctx.evolutionCurator.run({ ignoreGates: true })
+    expect(advanced).toBe(true)
+    expect(result.skipped).toBe('superseded')
+  })
 })

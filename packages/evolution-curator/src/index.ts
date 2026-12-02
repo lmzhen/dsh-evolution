@@ -288,6 +288,14 @@ export function referencedSkillNames(contents: ReadonlyMap<string, string>): Map
   return referencedBy
 }
 
+/** Control-flow sentinel: the tree generation changed after the scan. */
+class TreeAdvancedError extends Error {
+  constructor() {
+    super('tree generation advanced after the scan')
+    this.name = 'TreeAdvancedError'
+  }
+}
+
 export class EvolutionCurator extends Service {
   // R-P1-1: the store medium (usage/suppressed sidecars via newSkillLibrary and
   // usageSidecarIoIfV2) is chosen in this constructor; wait for the store row's
@@ -1251,6 +1259,10 @@ export class EvolutionCurator extends Service {
       }
     }
     const root = this.skills.root
+    // R2-02: bind this pass to the tree generation it scanned. A whole-tree
+    // restore/rollback between scan and apply bumps the generation; applying
+    // the old scan would reintroduce what the operator just rolled back.
+    const epochAtScan = this.skills.treeEpoch()
     const rawUsage: UsageMap = await loadUsage(root, this.io)
     // Dry-run computes on clones so the persisted lifecycle state is untouched.
     const usage: UsageMap = dryRun ? new Map([...rawUsage].map(([name, record]) => [name, { ...record }])) : rawUsage
@@ -1392,6 +1404,15 @@ export class EvolutionCurator extends Service {
         skipped: 'active-session',
       }
     }
+    if (this.skills.treeEpoch() !== epochAtScan) {
+      // The scan is already stale before any snapshot or mutation. Do not mint
+      // a snapshot for a pass that cannot apply.
+      return {
+        stale: [], archived: [], errors: [],
+        report: this.skippedReport(runId, startedAt),
+        skipped: 'superseded',
+      }
+    }
     const snapshotPath = dryRun ? undefined : await this.snapshotFull('pre-curator-run')
     // OPT-18 (2026-09): post-snapshot re-check of the same min-idle gate. The
     // v28 G4.2 commit-boundary check above runs BEFORE `snapshotFull` — a
@@ -1446,32 +1467,49 @@ export class EvolutionCurator extends Service {
       },
       note: (text: string) => { this.ctx.logger.info('evolution-curator: ' + text) },
     }
-    const { archivedSkills, errors, consolidated } = await withTreeWrite(
+    const applied = await withTreeWrite(
       () => this.acquireMutex(),
       sectionView,
-      async () => this.withMergeTreeLock(() => apply({
-        dryRun,
-        archiveCandidates,
-        nominations: gatedNominations,
-        treeNames,
-        usage,
-        bundledNames,
-        suppressedNames,
-        root,
-        recommendPool: new Set(recommendPool),
-        // rc.72 H-1: the lifecycle pair folds only for names this run changed —
-        // the transitions engine mutates the snapshot (state='stale'/'archived'/
-        // 'active'), and a concurrent curator run's archive/restore must never be
-        // reverted by a stale snapshot.
-        // v31 SNAP-02: the seedBaseline archived→active resets are THIS run's
-        // durable changes — folding them (CAS expected 'archived' == disk
-        // 'archived') makes the stranding self-heal reach the sidecar instead
-        // of dying with the run's memory.
-        stateOwned: new Set([...result.transitions.map(t => t.name), ...archiveCandidates, ...resetToActive]),
-        // A2-4 (v18): the CAS basis for the lifecycle fold (see runStartStates).
-        runStartStates,
-        failedFrom: new Map(result.transitions.filter(t => t.to === 'archived').map(t => [t.name, t.from as 'active' | 'stale'])),
-      })))
+      async () => this.withMergeTreeLock(() => {
+        // Re-check under the control-plane mutex and the merge tree lock: a
+        // restore that landed after the snapshot must invalidate this pass.
+        if (this.skills.treeEpoch() !== epochAtScan) throw new TreeAdvancedError()
+        return apply({
+          dryRun,
+          archiveCandidates,
+          nominations: gatedNominations,
+          treeNames,
+          usage,
+          bundledNames,
+          suppressedNames,
+          root,
+          recommendPool: new Set(recommendPool),
+          // rc.72 H-1: the lifecycle pair folds only for names this run changed —
+          // the transitions engine mutates the snapshot (state='stale'/'archived'/
+          // 'active'), and a concurrent curator run's archive/restore must never be
+          // reverted by a stale snapshot.
+          // v31 SNAP-02: the seedBaseline archived→active resets are THIS run's
+          // durable changes — folding them (CAS expected 'archived' == disk
+          // 'archived') makes the stranding self-heal reach the sidecar instead
+          // of dying with the run's memory.
+          stateOwned: new Set([...result.transitions.map(t => t.name), ...archiveCandidates, ...resetToActive]),
+          // A2-4 (v18): the CAS basis for the lifecycle fold (see runStartStates).
+          runStartStates,
+          failedFrom: new Map(result.transitions.filter(t => t.to === 'archived').map(t => [t.name, t.from as 'active' | 'stale'])),
+        })
+      }),
+    ).catch(error => {
+      if (error instanceof TreeAdvancedError) return undefined
+      throw error
+    })
+    if (applied === undefined) {
+      return {
+        stale: [], archived: [], errors: [],
+        report: this.skippedReport(runId, startedAt),
+        skipped: 'superseded',
+      }
+    }
+    const { archivedSkills, errors, consolidated } = applied
     // v28 G4.1 (CUR-01): a disposed mid-run must not anchor the durable
     // schedule as if the pass had completed — the aborted-run bookkeeping used
     // to push lastRunAt a full intervalHours (default 168h) into the future,
