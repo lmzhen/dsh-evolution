@@ -230,10 +230,10 @@ export class MergeUnitTransactions implements UnitTransaction {
   async commit(
     prepared: UnitPrepared,
     options?: { signal?: AbortSignal },
-  ): Promise<{ ok: true; evidence: UnitEvidenceRecord } | UnitFailure> {
+  ): Promise<{ ok: true; evidence: UnitEvidenceRecord; degraded?: boolean } | UnitFailure> {
     const running = this.commits.get(prepared.unitId);
     if (running !== undefined) return await running;
-    const run = (): Promise<{ ok: true; evidence: UnitEvidenceRecord } | UnitFailure> => this.commitOnce(prepared, options);
+    const run = (): Promise<{ ok: true; evidence: UnitEvidenceRecord; degraded?: boolean } | UnitFailure> => this.commitOnce(prepared, options);
     const task = this.options.serial === undefined ? run() : this.options.serial(run);
     this.commits.set(prepared.unitId, task);
     try {
@@ -246,7 +246,7 @@ export class MergeUnitTransactions implements UnitTransaction {
   private async commitOnce(
     prepared: UnitPrepared,
     options?: { signal?: AbortSignal },
-  ): Promise<{ ok: true; evidence: UnitEvidenceRecord } | UnitFailure> {
+  ): Promise<{ ok: true; evidence: UnitEvidenceRecord; degraded?: boolean } | UnitFailure> {
     const existing = await readUnitEvidence(this.options.io, this.options.home, prepared.unitId);
     if (existing !== null)
       return existing.planDigest === prepared.planDigest
@@ -281,7 +281,10 @@ export class MergeUnitTransactions implements UnitTransaction {
     let stage: 'fence' | 'claim' | 'commit' = 'fence'
     const checkpoints: UnitJournalCheckpoint[] = [];
     const writePhase = async (phase: UnitJournalPhase, checkpointsNext: UnitJournal["checkpoints"] = checkpoints) => {
-      if (lock !== undefined && !(await lock.assertHeld())) throw new Error("unit-fence-lost");
+      // Fence checks belong to the backend's irreversible writes (its assertFence
+      // callback), not to the unit's own journal/receipt writes. A fence lost
+      // after target-written used to turn a committed unit into a reported
+      // failure (M3-04); the journal is unit-scoped and remains useful.
       await writeUnitJournal(this.options.io, this.options.home, {
         ...journalBase,
         phase,
@@ -305,6 +308,12 @@ export class MergeUnitTransactions implements UnitTransaction {
           : { ok: false as const, code: "unit-conflict" as const, message: "unit already committed with a different digest" };
       }
       stage = 'commit'
+      // One fence check immediately before the irreversible commit. After the
+      // backend returns ok the tree is authoritative; later fence loss must not
+      // rewrite that outcome (M3-04).
+      if (lock !== undefined && !(await lock.assertHeld())) {
+        return { ok: false as const, code: "unit-fence-failed" as const, message: "tree fence lost before commit" };
+      }
       await writeUnitJournal(this.options.io, this.options.home, { ...journalBase, phase: "target-pending" });
       const result = await this.options.backend.commit(
         { ...stored.plan, unitId: prepared.unitId },
@@ -319,7 +328,8 @@ export class MergeUnitTransactions implements UnitTransaction {
             return;
           }
           if (phase === "unit-written") {
-            if (lock !== undefined && !(await lock.assertHeld())) throw new Error("unit-fence-lost");
+            // No fence check: the receipt is the roll-forward evidence, and a
+            // fence lost at this point must not stop it from being written.
             await writeUnitReceipt(this.options.io, this.options.home, {
               schemaVersion: 1,
               unitId: prepared.unitId,
@@ -379,7 +389,11 @@ export class MergeUnitTransactions implements UnitTransaction {
         ...(stored.plan.validationPlan === undefined ? {} : { validationPlan: stored.plan.validationPlan }),
         at: this.now(),
       };
-      if (!(await lock.assertHeld())) throw new Error("unit-fence-lost");
+      // The backend already committed. A fence lost after commit is a degraded
+      // completion, not a failed unit: write the evidence/receipt (roll-forward
+      // inputs) and report success with degraded=true. Recovery/finalize can
+      // still re-derive the same evidence from the journal and receipt.
+      const fenceHeldAfterCommit = lock === undefined || await lock.assertHeld();
       const evidenceSha256 = unitEvidenceDigest(evidence);
       await writeUnitEvidence(this.options.io, this.options.home, evidence);
       await writeUnitReceipt(this.options.io, this.options.home, {
@@ -388,7 +402,7 @@ export class MergeUnitTransactions implements UnitTransaction {
       });
       await writePhase("committed", checkpoints);
       this.prepared.delete(prepared.unitId);
-      return { ok: true as const, evidence };
+      return { ok: true as const, evidence, ...(fenceHeldAfterCommit ? {} : { degraded: true }) };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       return {
