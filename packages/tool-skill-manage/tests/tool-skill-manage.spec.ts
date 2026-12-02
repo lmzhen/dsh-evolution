@@ -96,6 +96,39 @@ describe('tool-skill-manage', () => {
     expect(skillWriteWillMutate({ action: 'create', name: 'x', content: SKILL })).toBe(true)
   })
 
+  it('A1-01: a staged operation with an anchor replays without a serialized plan', async () => {
+    const { ctx, root } = await setup()
+    try {
+      const created = await executeOne(ctx, {
+        callId: ToolCallId('a1-create'), name: 'skill_manage',
+        arguments: { action: 'create', name: 'a1-anchor-skill', content: SKILL.replace('boundary-skill', 'a1-anchor-skill') },
+        agent: fakeAgent(undefined), signal: new AbortController().signal,
+      })
+      expect((created.value as { ok?: boolean } | undefined)?.ok).toBe(true)
+      const live = await readFile(join(root, 'skills', 'a1-anchor-skill', 'SKILL.md'), 'utf8')
+      const pending: Array<unknown> = []
+      ctx.provide('evolutionState', {
+        listPending: async () => pending,
+        savePending: async (record: unknown) => { pending.push(record) },
+        tryResolvePending: async () => ({ record: null, applied: false }),
+        claimPending: async () => null,
+        releasePendingClaim: async () => {},
+        loadReviewState: async () => null,
+        saveReviewState: async () => {},
+      })
+      await ctx.plugin(EvolutionApproval, { enabled: true, stageForeground: true })
+      const replayed = await replayRun(ctx, {
+        action: 'update', name: 'a1-anchor-skill',
+        content: SKILL.replace('boundary-skill', 'a1-anchor-skill').replace('Body.', 'Body changed.'),
+        staged_from_sha256: contentHash(live),
+      }, 'foreground')
+      expect(replayed.ok, replayed.message).toBe(true)
+      expect(await readFile(join(root, 'skills', 'a1-anchor-skill', 'SKILL.md'), 'utf8')).toContain('Body changed.')
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
   it('registers the skill_manage tool', async () => {    const ctx = activationReadyContext()
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(EvolutionIoRegistry)

@@ -1882,16 +1882,25 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       const wrapped = (args ?? {}) as { operation?: SkillWriteArgs; plan?: SkillWritePlan; origin?: 'foreground' | 'background_review'; libraryOrigin?: 'foreground' | 'subagent' | 'background_review' }
       const operation = wrapped.operation ?? {}
       const replayPlan = wrapped.plan
-      if (replayPlan === undefined && replayContext?.replayed === true && isContentWriteAction(operation.action)) {
+      // A1-01: a legacy/graph staging may carry the operation and its anchor
+      // but not the serialized plan. The plan is derivable from the anchored
+      // operation by the SAME builder the tool uses at staging time; absence
+      // of the stored plan is not an absent identity. Unanchored legacy
+      // content writes still fail closed.
+      const derivedPlan = replayPlan === undefined && stagedAnchorOf(operation) !== undefined
+        ? planFromStaged(operation, wrapped.libraryOrigin ?? wrapped.origin ?? 'background_review')
+        : undefined
+      const effectivePlan = replayPlan ?? derivedPlan
+      if (effectivePlan === undefined && replayContext?.replayed === true && isContentWriteAction(operation.action)) {
         return Promise.resolve({ ok: false, message: '旧的暂存技能写入没有 plan/intent，已拒绝无 anchor 回放；请重新发起这次写入。', skills: [] })
       }
-      const replay = (gateView?: readonly SkillSummary[]): Promise<SkillActionResult> => replayPlan === undefined
+      const replay = (gateView?: readonly SkillSummary[]): Promise<SkillActionResult> => effectivePlan === undefined
         ? executeCore(operation, wrapped.libraryOrigin ?? wrapped.origin ?? 'background_review', gateView, undefined, true)
         : (async () => {
-          const refusal = await replayExecutionRefusal(operation, replayPlan.origin)
+          const refusal = await replayExecutionRefusal(operation, effectivePlan.origin)
           if (refusal !== null) return { ok: false, message: refusal, skills: [] }
           applyLimits()
-          const result = await skillWriteService.apply(replayPlan)
+          const result = await skillWriteService.apply(effectivePlan)
           return {
             ok: result.ok,
             message: result.ok || result.code === undefined ? result.message : result.code + ': ' + result.message,
