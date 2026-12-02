@@ -7,6 +7,7 @@ import { newSkillLibrary } from '../../src/skill-store.ts'
 import { nodeEvolutionIo } from '../../src/io.ts'
 import { authorityFrom } from '../../src/write-authority.ts'
 import { StoreKernel } from '../../src/store/store-kernel.ts'
+import { createStoreService } from '../../src/store/service.ts'
 import { readTreeManifest } from '../../src/store/tree-manifest.ts'
 import { STATE_V2_MIGRATION_MARKER } from '../../src/state/constants.ts'
 import { tempHome } from '../../../test-support/temp-home.ts'
@@ -22,13 +23,14 @@ it('publishes a manifest after the outer mutation lock is released', async () =>
   const authority = new MutationAuthority({ io, home: evolution })
   const kernel = new StoreKernel({ io, home: evolution, fence: authority.homeFence })
   await kernel.bootstrap({ state: { version: 1 } })
+  const service = createStoreService(kernel)
   const lib = newSkillLibrary({
     config: { root: join(home, 'skills') },
     io,
     authority: authorityFrom({ origin: 'foreground' }),
     mutationLock: authority.mutationLock,
     fence: authority.homeFence,
-    ctx: { emit: () => {}, get: () => undefined } as never,
+    ctx: { emit: () => {}, get: (name: string) => name === 'evolutionStore' ? service : undefined } as never,
   })
   await lib.recoverOnBoot()
   const created = await lib.create('tree-skill', skill('tree-skill'), 'foreground')

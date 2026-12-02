@@ -57,11 +57,11 @@ import { makeSerialQueue } from './serial.ts'
 import { supportRefs } from './support-refs.ts'
 import { selectSections } from './section-selection.ts'
 import { UnitKernel, fileMutationLock, type MutationLockPort, type MutationResult, type UnitKernelHooks, type UnitKernelOptions } from './unit-kernel.ts'
-import { mutationLockFrom, liveHomeFence } from './mutation-authority.ts'
+import { mutationLockFrom } from './mutation-authority.ts'
 import { withWrite } from './concurrency/index.ts'
-import { StoreKernel } from './store/store-kernel.ts'
 import { scopedTextIO } from './store/scoped-text-io.ts'
-import { buildTreeManifestFiles, readTreeManifest, type TreeManifestEntry, type TreeManifestFile } from './store/tree-manifest.ts'
+import type { StoreService } from './store/service.ts'
+import { buildTreeManifestFiles, type TreeManifestEntry, type TreeManifestFile } from './store/tree-manifest.ts'
 import { isStoreV2Active } from './state/activation.ts'
 import { SkillModel } from './skill-model.ts'
 import { pruneTreeChangeUnits, unitJournalPort, unitSnapshotPort } from './mutation-storage-adapter.ts'
@@ -5244,29 +5244,25 @@ export function newSkillLibrary(options: NewSkillLibraryOptions): SkillLibrary {
   // every real skill path to the base seam, so the library code is unchanged.
   const home = evolutionHome()
   if (ctx !== undefined && isStoreV2Active(home)) {
-    const kernel = new StoreKernel({ io, home, fence: liveHomeFence(ctx, home) })
+    const service = ctx.get?.('evolutionStore') as StoreService | undefined
+    if (service === undefined) throw new Error('skill-store: evolutionStore service is required while the v2 store is active')
     effectiveIo = scopedTextIO(
-      scopedTextIO(io, { path: usageFile(root), domain: 'usage', kernel }),
-      { path: suppressedFile(root), domain: 'suppressed', kernel },
+      scopedTextIO(io, { path: usageFile(root), domain: 'usage', service }),
+      { path: suppressedFile(root), domain: 'suppressed', service },
     )
     treePublisher = async (unitId) => {
       // Full manifest per unit: the head's tree ref is the complete tree, not
       // just the last unit's delta. Read the tree at publish time, after the
       // unit lock is gone, so the snapshot reflects the committed files.
       const files = await library?.treeManifestFiles() ?? []
-      await kernel.mutate({
-        domains: [],
-        source: 'system',
-        change: () => ({}),
-        tree: { unitId },
-        treeManifest: buildTreeManifestFiles(unitId, files),
-      })
+      await service.publishTree(unitId, buildTreeManifestFiles(unitId, files))
     }
     treeManifestRecoverer = async () => {
-      const snapshot = await kernel.query(['state'])
+      const rawCodec = { decode: (value: unknown): unknown => value, encode: (value: unknown): unknown => value }
+      const state = await service.read('state', rawCodec)
       const files = await library?.treeManifestFiles() ?? []
       const next = buildTreeManifestFiles('boot-manifest', files)
-      const previous = await readTreeManifest(kernel, snapshot.tree)
+      const previous = await service.readTreeManifest(state.tree)
       // A crash after the tree unit but before its manifest commit leaves the
       // materialized tree newer than the head manifest; boot reconciles it.
       // Compare canonical tuples: the stable-stringified object orders keys
@@ -5274,13 +5270,7 @@ export function newSkillLibrary(options: NewSkillLibraryOptions): SkillLibrary {
       const canonical = (entries: readonly TreeManifestEntry[]): string =>
         JSON.stringify(entries.map(entry => [entry.path, entry.kind, entry.sha256 ?? null, entry.size ?? null]))
       if (previous !== null && canonical(previous.entries) === canonical(next.entries)) return
-      await kernel.mutate({
-        domains: [],
-        source: 'system',
-        change: () => ({}),
-        tree: { unitId: 'boot-manifest' },
-        treeManifest: next,
-      })
+      await service.publishTree('boot-manifest', next)
     }
   }
   const created = new SkillLibrary(

@@ -11,6 +11,7 @@
 
 import { requireStoreSurfaceCommand } from './surface.ts'
 import { StoreKernel } from './store-kernel.ts'
+import { readTreeManifest, type TreeManifest } from './tree-manifest.ts'
 import { StoreError } from './types.ts'
 import type { StoreCommitResult, StoreDomainId, StoreDomainValues, StoreSnapshot, StoreTreeRef } from './types.ts'
 
@@ -90,6 +91,22 @@ export class StoreService {
       if (!declared.has(domain)) throw new Error(`store surface ${commandId} may not read domain ${domain}`)
     }
     return { commandId, snapshot: await this.kernel.query(requested), generation: this.generation }
+  }
+
+  /** Publish one tree unit's manifest; tree-only commits carry no domain value. */
+  async publishTree(unitId: string, manifest: TreeManifest): Promise<StoreCommitResult> {
+    return await this.kernel.mutate({
+      domains: [],
+      source: 'system',
+      change: () => ({}),
+      tree: { unitId },
+      treeManifest: manifest,
+    })
+  }
+
+  /** Resolve the manifest a commit's tree ref names; null when the ref has none. */
+  async readTreeManifest(tree: StoreTreeRef | null): Promise<TreeManifest | null> {
+    return await readTreeManifest(this.kernel, tree)
   }
 
   /** Publish one surface mutation; the service rejects undeclared write domains. */

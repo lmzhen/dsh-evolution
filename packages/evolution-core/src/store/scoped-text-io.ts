@@ -27,10 +27,18 @@ export interface ScopedTextIOOptions {
   readonly path: string
   /** MVCC domain that owns the file text. */
   readonly domain: StoreDomainId
-  readonly kernel: StoreKernel
+  readonly kernel?: StoreKernel
   /** When present, reads/writes go through the unified surface service. */
   readonly service?: StoreServiceSource
   readonly commandId?: string | undefined
+}
+
+/** Resolve the one write/read backend; a v2 adapter without either fails loud. */
+function storeOf(options: ScopedTextIOOptions): { service: ReturnType<typeof resolveStoreService>; kernel: StoreKernel | undefined } {
+  const service = resolveStoreService(options.service)
+  if (service !== undefined) return { service, kernel: options.kernel }
+  if (options.kernel !== undefined) return { service: undefined, kernel: options.kernel }
+  throw new Error('scoped-text-io: evolutionStore service is required while the v2 store is active')
 }
 
 const textOf = (value: unknown): string | null => {
@@ -47,15 +55,15 @@ export function scopedTextIO(base: EvolutionIoLike, options: ScopedTextIOOptions
   const isTarget = (path: string): boolean => resolve(path) === target
 
   const readMapped = async (): Promise<string | null> => {
-    const service = resolveStoreService(options.service)
+    const { service, kernel } = storeOf(options)
     const snapshot = service === undefined
-      ? await options.kernel.query([options.domain])
+      ? await kernel!.query([options.domain])
       : (await service.query(options.commandId ?? 'usage.rw', [options.domain])).snapshot
     return textOf(snapshot.domains[options.domain])
   }
 
   const writeMapped = async (text: string): Promise<void> => {
-    const service = resolveStoreService(options.service)
+    const { service, kernel } = storeOf(options)
     const change = (): Record<string, unknown> => ({ [options.domain]: { text } })
     if (service !== undefined) {
       await service.command({
@@ -66,10 +74,10 @@ export function scopedTextIO(base: EvolutionIoLike, options: ScopedTextIOOptions
       })
       return
     }
-    await options.kernel.mutate({ domains: [options.domain], source: 'command', change })
+    await kernel!.mutate({ domains: [options.domain], source: 'command', change })
   }
   const clearMapped = async (): Promise<void> => {
-    const service = resolveStoreService(options.service)
+    const { service, kernel } = storeOf(options)
     const change = (): Record<string, unknown> => ({ [options.domain]: null })
     if (service !== undefined) {
       await service.command({
@@ -80,7 +88,7 @@ export function scopedTextIO(base: EvolutionIoLike, options: ScopedTextIOOptions
       })
       return
     }
-    await options.kernel.mutate({ domains: [options.domain], source: 'command', change })
+    await kernel!.mutate({ domains: [options.domain], source: 'command', change })
   }
 
   const partial: Omit<EvolutionIoLike, 'remove' | 'rename' | 'copy'> = {
@@ -110,7 +118,7 @@ export function scopedTextIO(base: EvolutionIoLike, options: ScopedTextIOOptions
         await base.transact(path, task)
         return
       }
-      const service = resolveStoreService(options.service)
+      const { service, kernel } = storeOf(options)
       const change = async (current: { domains: Partial<Record<StoreDomainId, unknown>> }): Promise<Record<string, unknown>> => {
         const previous = textOf(current.domains[options.domain])
         const next = await task(previous)
@@ -121,7 +129,7 @@ export function scopedTextIO(base: EvolutionIoLike, options: ScopedTextIOOptions
         await service.command({ commandId: options.commandId ?? 'usage.rw', domains: [options.domain], source: 'command', change })
         return
       }
-      await options.kernel.mutate({ domains: [options.domain], source: 'command', change })
+      await kernel!.mutate({ domains: [options.domain], source: 'command', change })
     },
     async list(path) {
       return await base.list(path)
@@ -142,9 +150,9 @@ export function scopedTextIO(base: EvolutionIoLike, options: ScopedTextIOOptions
     },
     mtime: async (path) => {
       if (!isTarget(path)) return base.mtime === undefined ? null : await base.mtime(path)
-      const service = resolveStoreService(options.service)
+      const { service, kernel } = storeOf(options)
       const snapshot = service === undefined
-        ? await options.kernel.query([options.domain])
+        ? await kernel!.query([options.domain])
         : (await service.query(options.commandId ?? 'usage.rw', [options.domain])).snapshot
       if (textOf(snapshot.domains[options.domain]) === null) return null
       // The commit id is the domain's cross-process revision. Exposing a stable
