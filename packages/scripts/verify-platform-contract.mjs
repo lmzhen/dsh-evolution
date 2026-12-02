@@ -569,7 +569,14 @@ for (const entry of CONTRACT_ANCHORS) {
     recordedDrift.push(`${entry.id} (${entry.finding}): ${entry.file} is gone — recorded for ${entry.consumer}`)
     continue
   }
-  const grade = gradeAnchor(readFileSync(path, 'utf8'), entry)
+  const source = readFileSync(path, 'utf8')
+  // The anchor's recorded text is part of the contract: a symbol that survives
+  // while its value/default/signature line was rewritten is still drift.
+  if (!source.includes(entry.anchor)) {
+    recordedDrift.push(`${entry.id} (${entry.finding}): ${entry.file} no longer contains the recorded text \`${entry.anchor}\` — recorded for ${entry.consumer}`)
+    continue
+  }
+  const grade = gradeAnchor(source, entry)
   if (grade.grade === 'missing') {
     const what = grade.symbol === null || grade.symbol === undefined ? `\`${entry.anchor}\`` : `a declaration of \`${grade.symbol}\``
     recordedDrift.push(`${entry.id} (${entry.finding}): ${entry.file} no longer has ${what} — recorded for ${entry.consumer}`)
