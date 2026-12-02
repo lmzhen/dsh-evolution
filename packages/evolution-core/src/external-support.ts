@@ -68,11 +68,14 @@ export async function readExternalSupport(
     try {
       canonical = await realpath(candidate)
     } catch {
-      return { ok: false, message: 'external support 文件不存在：' + ref }
+      // A path-shaped prose token is not a declaration. Only a real file under
+      // the allowed root is external support; refusing the whole extract on a
+      // route literal was C8-02.
+      continue
     }
     if (!inside(root, canonical)) return { ok: false, message: 'external support 越界：' + ref }
     const info = await stat(canonical)
-    if (!info.isFile()) return { ok: false, message: 'external support 不是普通文件：' + ref }
+    if (!info.isFile()) continue
     if (info.size > MAX_FILE_BYTES) return { ok: false, message: 'external support 超过单文件上限：' + ref }
     total += info.size
     if (total > MAX_TOTAL_BYTES) return { ok: false, message: 'external support 超过总上限：' + ref }

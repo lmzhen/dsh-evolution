@@ -39,3 +39,24 @@ it('copies an external file under the allowed root and annotates provenance', as
   }
 })
 
+it('ignores route/shebang/missing path-shaped prose instead of refusing the extract', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'dsh-external-prose-'))
+  try {
+    await mkdir(join(root, 'source'), { recursive: true })
+    const body = [
+      '# Demo',
+      '',
+      'Call /api/v1/pairs and see ../shared/scripts/missing.mjs.',
+      '',
+      '```sh',
+      '#!/usr/bin/env bash',
+      '```',
+    ].join(String.fromCharCode(10))
+    const external = await readExternalSupport(body, join(root, 'source'), root, [])
+    expect(external.ok, external.ok ? 'ok' : external.message).toBe(true)
+    if (external.ok) expect(external.files).toEqual([])
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  }
+})
+
