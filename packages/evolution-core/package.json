@@ -46,6 +46,18 @@
       "types": "./lib/types/skills.d.ts",
       "default": "./lib/skills.js"
     },
+    "./jobs": {
+      "types": "./lib/types/jobs.d.ts",
+      "default": "./lib/jobs.js"
+    },
+    "./job-debts": {
+      "types": "./lib/types/job-debts.d.ts",
+      "default": "./lib/job-debts.js"
+    },
+    "./path-guard": {
+      "types": "./lib/types/path-guard.d.ts",
+      "default": "./lib/path-guard.js"
+    },
     "./package.json": "./package.json",
     "./row-overrides.json": "./row-overrides.json",
     "./persisted-write-inventory.json": "./persisted-write-inventory.json",

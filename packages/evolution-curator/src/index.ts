@@ -21,7 +21,9 @@ declare module '@deepseek-ai/dsh-llm' {
   }
 }
 import z from '@deepseek-ai/schemastery'
-import { CuratorArchivedSkill, EvolutionGateSet, evolutionIoAdapter, JobDebtBook, Jobs, SKILL_NAME_RE, DEFAULT_SKILL_LIMITS, policyStageLimits, type PolicyStageFields, DEFAULT_CURATOR_BOOT_GRACE_SECONDS, DEFAULT_CURATOR_REVIEW_MAX_TOKENS, AUTHORING_SPLIT_LINE_CHARS, usageSidecarIoIfV2, liveStoreService } from '@deepseek-ai/dsh-evolution-core'
+import { CuratorArchivedSkill, EvolutionGateSet, evolutionIoAdapter, SKILL_NAME_RE, DEFAULT_SKILL_LIMITS, policyStageLimits, type PolicyStageFields, DEFAULT_CURATOR_BOOT_GRACE_SECONDS, DEFAULT_CURATOR_REVIEW_MAX_TOKENS, AUTHORING_SPLIT_LINE_CHARS, usageSidecarIoIfV2, liveStoreService } from '@deepseek-ai/dsh-evolution-core'
+import { Jobs } from '@deepseek-ai/dsh-evolution-core/jobs'
+import { JobDebtBook } from '@deepseek-ai/dsh-evolution-core/job-debts'
 import { relatedSkillNames } from '@deepseek-ai/dsh-evolution-core/skills'
 import { SystemSkillWriter, skillBodyTarget, skillSupportTarget } from '@deepseek-ai/dsh-evolution-core/skills'
 import { type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'

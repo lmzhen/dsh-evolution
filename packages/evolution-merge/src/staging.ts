@@ -9,8 +9,6 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import {
   isPresent,
-  isSafePathComponent,
-  isSafeRelativePath,
   probeAbsent,
   probePresent,
   probeText,
@@ -18,6 +16,7 @@ import {
   type EvolutionIoLike,
   type Probe,
 } from '@deepseek-ai/dsh-evolution-core'
+import { isSafePathComponent, isSafeRelativePath } from '@deepseek-ai/dsh-evolution-core/path-guard'
 
 export const STAGING_SCHEMA_VERSION = 1
 

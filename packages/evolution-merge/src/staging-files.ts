@@ -8,14 +8,11 @@
  */
 import {
   isPresent,
-  isSafePathComponent,
-  isSafeRelativePath,
-  resolveUnder,
   probeUnknown,
   type EvolutionIoLike,
-  type PathDecision,
   type Probe,
 } from '@deepseek-ai/dsh-evolution-core'
+import { isSafePathComponent, isSafeRelativePath, resolveUnder, type PathDecision } from '@deepseek-ai/dsh-evolution-core/path-guard'
 import { readStaging, stagingRoot } from './staging.ts'
 
 export type StageArea = 'sources' | 'merged'

@@ -18,6 +18,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readRegistry } from './lib-param-registry.mjs'
 import { familyVersion } from './lib-family-version.mjs'
+import { stripComments } from './lib-source-text.mjs'
 import { exemptionProblems } from './lib-exemptions.mjs'
 import { ownerSourceOf } from './lib-param-owners.mjs'
 
@@ -47,14 +48,6 @@ function sourcesOf(owner) {
   }
   walk(base)
   return files.filter((file) => !file.replace(/\\/g, '/').endsWith('/params.ts')).map((file) => readFileSync(file, 'utf8'))
-}
-
-/** Strip comments so a declaration or a comment cannot count as a reader. */
-function stripComments(text) {
-  return text
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/^\s*\/\/.*$/gm, ' ')
-    .replace(/\s\/\/.*$/gm, ' ')
 }
 
 /** The ways code READS a config key; a declaration (`name?:`) is not a read. */

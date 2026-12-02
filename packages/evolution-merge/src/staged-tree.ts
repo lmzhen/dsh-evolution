@@ -5,13 +5,12 @@
  * A missing SKILL.md is unknown, never an empty merge; the caller then refuses commit.
  */
 import {
-  isSafeRelativePath,
   probeList,
   probeUnknown,
-  resolveUnder,
   type EvolutionIoLike,
   type Probe,
 } from '@deepseek-ai/dsh-evolution-core'
+import { isSafeRelativePath, resolveUnder } from '@deepseek-ai/dsh-evolution-core/path-guard'
 import type { StagedTree } from './rules.ts'
 import { readStaging, stagingRoot } from './staging.ts'
 

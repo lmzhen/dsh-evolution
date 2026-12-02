@@ -31,8 +31,6 @@
  */
 
 export * from './authority.ts'
-export * from './jobs.ts'
-export * from './job-debts.ts'
 export * from './journal-protocol.ts'
 export * from './concurrency/index.ts'
 export * from './citations.ts'
@@ -40,7 +38,6 @@ export * from './citations.ts'
 export * from './tree-write.ts'
 export * from './limits.ts'
 export * from './package-identity.ts'
-export * from './path-guard.ts'
 export * from './write-authority.ts'
 export * from './write-gates.ts'
 export * from './reference-rewrite.ts'
