@@ -49,6 +49,8 @@ export interface RestrictedPresetRequest {
   readonly kind: RestrictedPresetKind
   readonly parentPresetId: string
   readonly allow: readonly string[]
+  /** Concrete registration id; absent derives the public base id (definition-only use). */
+  readonly presetId?: string
 }
 
 export type RestrictedPresetState =
@@ -70,9 +72,10 @@ export function composeRestrictedPresetDefinition(
   if (allow.length === 0) throw new Error(errorText('e-324-restricted-preset-unavailable', { a1: 'restricted preset needs a non-empty allow set' }))
   const rows = parsePresetRows(source.content)
   const display = RESTRICTED_PRESET_DISPLAY[req.kind]
-  const restrictorRow = { id: RESTRICTED_TOOLS_ROW_ID, name: RESTRICTOR_MODULE, config: { allow, presetId: restrictedPresetId(req.kind) } }
+  const id = req.presetId ?? restrictedPresetId(req.kind)
+  const restrictorRow = { id: RESTRICTED_TOOLS_ROW_ID, name: RESTRICTOR_MODULE, config: { allow, presetId: id } }
   return {
-    id: restrictedPresetId(req.kind),
+    id,
     name: display.name,
     description: display.description,
     order: display.order,

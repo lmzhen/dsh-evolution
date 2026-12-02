@@ -30,7 +30,9 @@ export function probeChannelState(ctx: Context, kind: ChannelKind): ChannelState
   if (presets === undefined) {
     return { kind: 'unavailable', code: 'E-323', reason: 'agentPresets service unavailable or incomplete' }
   }
-  const id = restrictedPresetId(kind)
-  const state = restrictedPresetState(ctx, kind)
-  return { kind: 'available', provider: 'spawn', preset: { id, registered: state?.kind === 'ready' } }
+  const current = restrictedPresetState(ctx, kind)
+  // The public base id is only the fallback; an active registration has a
+  // per-(parent,allow,context) id (C4-01), so the probe must report that one.
+  const id = current?.kind === 'ready' ? current.presetId : restrictedPresetId(kind)
+  return { kind: 'available', provider: 'spawn', preset: { id, registered: current?.kind === 'ready' } }
 }

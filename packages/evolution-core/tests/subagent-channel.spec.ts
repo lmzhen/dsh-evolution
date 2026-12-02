@@ -87,7 +87,7 @@ describe('subagent channel (G3-S1/S2)', () => {
     expect(outcome).toMatchObject({ kind: 'ok', structured: { ok: true }, childId: 'child-1', stopReason: 'completed' })
     expect(h.calls).toHaveLength(1)
     expect(h.calls[0]).toMatchObject({ provider: 'spawn', label: 'review', delivery: 'caller' })
-    expect(h.calls[0]).toMatchObject({ parent, agentPreset: REVIEWER_PRESET_ID, prompt: [{ type: 'text', text: 'task' }] })
+    expect(h.calls[0]).toMatchObject({ parent, agentPreset: expect.stringMatching(new RegExp('^' + REVIEWER_PRESET_ID + '-')), prompt: [{ type: 'text', text: 'task' }] })
     expect(h.disposed()).toBe(1)
     expect(h.log).toEqual(['register', 'start', 'dispose'])
   })
@@ -156,7 +156,7 @@ describe('subagent channel (G3-S1/S2)', () => {
     expect(opened).toMatchObject({ kind: 'ok', childId: 'child-1', turn: { text: 'round-1', stopReason: 'completed' } })
     expect(h.calls[0]).toMatchObject({
       parent,
-      agentPreset: REVIEWER_PRESET_ID,
+      agentPreset: expect.stringMatching(new RegExp('^' + REVIEWER_PRESET_ID + '-')),
       cwd: 'D:/dsh/tmp/staging-probe',
       prompt: [{ type: 'text', text: 'decide' }],
     })

@@ -86,8 +86,9 @@ describe('ensureRestrictedPreset lifecycle (G2-S5 skeleton)', () => {
     const { ctx } = fakeCtx(fake.registry)
     const first = await ensureRestrictedPreset(ctx as never, { kind: 'reviewer', parentPresetId: 'standard', allow: ['tool-skill'] })
     const second = await ensureRestrictedPreset(ctx as never, { kind: 'reviewer', parentPresetId: 'standard', allow: [' tool-skill '] })
-    expect(first).toMatchObject({ kind: 'ready', presetId: REVIEWER_PRESET_ID })
+    expect(first).toMatchObject({ kind: 'ready', presetId: expect.stringMatching(/^evolution-reviewer-readonly-/) })
     expect(second).toMatchObject({ kind: 'ready' })
+    expect(first.presetId).toBe(second.presetId)
     expect(fake.stats()).toEqual({ registers: 1, releases: 0 })
   })
 
@@ -115,16 +116,21 @@ describe('ensureRestrictedPreset lifecycle (G2-S5 skeleton)', () => {
     expect(b).toMatchObject({ kind: 'ready', allow: ['evolution_memory', 'tool-skill'] })
     expect(registers).toBe(2)
     expect(registered).toHaveLength(2)
-    const restrictor = registered[1]?.plugins?.find((row) => row.id === RESTRICTED_TOOLS_ROW_ID)
+    const restrictor = registered
+      .map(definition => definition.plugins?.find((row) => row.id === RESTRICTED_TOOLS_ROW_ID))
+      .find(row => row?.config?.allow?.includes('evolution_memory'))
     expect(restrictor?.config?.allow).toEqual(['evolution_memory', 'tool-skill'])
   })
 
-  it('releases the old registration and re-registers when the allow set changes', async () => {
+  it('keeps registrations for different allow sets instead of replacing one', async () => {
     const fake = fakeRegistry()
     const { ctx } = fakeCtx(fake.registry)
-    await ensureRestrictedPreset(ctx as never, { kind: 'reviewer', parentPresetId: 'standard', allow: ['tool-skill'] })
-    await ensureRestrictedPreset(ctx as never, { kind: 'reviewer', parentPresetId: 'standard', allow: ['tool-skill', 'evolution_memory'] })
-    expect(fake.stats()).toEqual({ registers: 2, releases: 1 })
+    const first = await ensureRestrictedPreset(ctx as never, { kind: 'reviewer', parentPresetId: 'standard', allow: ['tool-skill'] })
+    const second = await ensureRestrictedPreset(ctx as never, { kind: 'reviewer', parentPresetId: 'standard', allow: ['tool-skill', 'evolution_memory'] })
+    expect(fake.stats()).toEqual({ registers: 2, releases: 0 })
+    expect(first.presetId).not.toBe(second.presetId)
+    await disposeRestrictedPreset(ctx as never, 'reviewer')
+    expect(fake.stats()).toEqual({ registers: 2, releases: 2 })
   })
 
   it('reports failed E-324 when readDocument or register fails, and stays retryable', async () => {
@@ -142,6 +148,18 @@ describe('ensureRestrictedPreset lifecycle (G2-S5 skeleton)', () => {
   it('reports E-324 when the agentPresets service is missing', async () => {
     const { ctx } = fakeCtx(undefined)
     expect(await ensureRestrictedPreset(ctx as never, { kind: 'reviewer', parentPresetId: 'standard', allow: ['tool-skill'] })).toMatchObject({ kind: 'failed', code: 'E-324' })
+  })
+
+  it('gives two contexts distinct registration ids for the same allow set', async () => {
+    const fake = fakeRegistry()
+    const one = fakeCtx(fake.registry)
+    const two = fakeCtx(fake.registry)
+    const first = await ensureRestrictedPreset(one.ctx as never, { kind: 'reviewer', parentPresetId: 'standard', allow: ['tool-skill'] })
+    const second = await ensureRestrictedPreset(two.ctx as never, { kind: 'reviewer', parentPresetId: 'standard', allow: ['tool-skill'] })
+    expect(first.kind).toBe('ready')
+    expect(second.kind).toBe('ready')
+    expect(first.presetId).not.toBe(second.presetId)
+    expect(fake.stats()).toEqual({ registers: 2, releases: 0 })
   })
 
   it('disposes the registration and exposes the current state', async () => {

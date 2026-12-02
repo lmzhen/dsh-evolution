@@ -1,21 +1,36 @@
-// The restricted-preset lifecycle: one registration per kind, keyed by (parentPresetId, allow).
-// Registration is LAZY (first run) and single-flight; the release lives on the calling fiber's
-// effect so an HMR reload cannot leave a stale preset registered.
+// The restricted-preset lifecycle: one registration PER (parent, allow), all
+// owned by an activation lease. The old single readyKey was the C4-01 race:
+// replacing it before the previously returned preset id was used made a starter
+// run under the next caller's allow. Registrations now coexist; each start keeps
+// its exact preset id.
+import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { presetsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { normalizeAllow } from './preset-ids.ts'
+import { restrictedPresetId } from './preset-ids.ts'
 import {
   composeRestrictedPresetDefinition,
   type RestrictedPresetRequest,
   type RestrictedPresetState,
 } from './restricted-preset.ts'
 
+export type RestrictedPresetLease = RestrictedPresetState & {
+  /** Release this acquisition. Idempotent; the registration is owned by the
+   * slot and released by dispose or by the fiber effect. */
+  release(): Promise<void>
+}
+
+interface Registration {
+  readonly key: string
+  readonly state: Extract<RestrictedPresetState, { kind: 'ready' }>
+  readonly release: () => Promise<void>
+}
+
 interface RestrictedSlot {
-  readyKey?: string | undefined
-  state?: RestrictedPresetState | undefined
-  release?: (() => Promise<void>) | undefined
-  inflight?: Promise<RestrictedPresetState> | undefined
-  inflightKey?: string | undefined
+  readonly namespace: string
+  readonly registrations: Map<string, Registration>
+  readonly inflight: Map<string, Promise<Registration | RestrictedPresetState>>
+  lastState?: RestrictedPresetState | undefined
   effectInstalled?: boolean | undefined
 }
 
@@ -25,86 +40,121 @@ function slotFor(ctx: Context, kind: RestrictedPresetRequest['kind']): Restricte
   let byKind = SLOTS.get(ctx)
   if (byKind === undefined) { byKind = new Map(); SLOTS.set(ctx, byKind) }
   let slot = byKind.get(kind)
-  if (slot === undefined) { slot = {}; byKind.set(kind, slot) }
+  if (slot === undefined) {
+    slot = { namespace: randomUUID(), registrations: new Map(), inflight: new Map() }
+    byKind.set(kind, slot)
+  }
   return slot
 }
 
 function installReleaseEffect(ctx: Context, slot: RestrictedSlot): void {
   if (slot.effectInstalled === true) return
   slot.effectInstalled = true
-  ctx.effect(() => () => { void releaseRestrictedPreset(ctx, undefined, slot) }, 'evolution-restricted-preset')
+  ctx.effect(() => () => { void disposeSlot(slot) }, 'evolution-restricted-preset')
 }
 
-async function releaseRestrictedPreset(ctx: Context, kind: RestrictedPresetRequest['kind'] | undefined, explicitSlot?: RestrictedSlot): Promise<void> {
-  const slot = explicitSlot ?? (kind === undefined ? undefined : slotFor(ctx, kind))
-  if (slot === undefined) return
-  const release = slot.release
-  slot.release = undefined
-  slot.readyKey = undefined
-  slot.state = undefined
-  if (release !== undefined) await release()
+function leaseOf(reg: Registration): RestrictedPresetLease {
+  let released = false
+  return {
+    ...reg.state,
+    async release() {
+      if (released) return
+      released = true
+    },
+  }
+}
+
+function failedLease(state: RestrictedPresetState): RestrictedPresetLease {
+  return {
+    kind: 'failed',
+    code: 'E-324',
+    reason: state.kind === 'failed' ? state.reason : 'restricted preset activation failed',
+    async release() {},
+  }
+}
+
+function isRegistration(value: Registration | RestrictedPresetState): value is Registration {
+  return 'key' in value
+}
+
+async function disposeSlot(slot: RestrictedSlot): Promise<void> {
+  const releases = [...slot.registrations.values()].map(reg => reg.release())
+  slot.registrations.clear()
+  slot.inflight.clear()
+  slot.lastState = undefined
+  await Promise.allSettled(releases)
 }
 
 export interface EnsureRestrictedPresetArgs extends RestrictedPresetRequest {}
 
-export async function ensureRestrictedPreset(ctx: Context, req: EnsureRestrictedPresetArgs): Promise<RestrictedPresetState> {
+export async function ensureRestrictedPreset(ctx: Context, req: EnsureRestrictedPresetArgs): Promise<RestrictedPresetLease> {
   const allow = normalizeAllow(req.allow)
   const key = req.parentPresetId + '\n' + allow.join('\n')
   const slot = slotFor(ctx, req.kind)
-  // One registration per kind is the invariant. A same-key caller joins the
-  // in-flight promise; a different-key caller must NOT join it (that was the
-  // cross-allow race), so it waits for the current attempt and re-evaluates.
-  for (;;) {
-    if (slot.readyKey === key && slot.state !== undefined && slot.state.kind === 'ready') return slot.state
-    const inflight = slot.inflight
-    if (inflight === undefined) break
-    if (slot.inflightKey === key) return inflight
-    await inflight.catch(() => undefined)
-  }
-  const pending = (async (): Promise<RestrictedPresetState> => {
-    await releaseRestrictedPreset(ctx, req.kind, slot)
-    if (allow.length === 0) {
-      slot.state = { kind: 'failed', code: 'E-324', reason: 'allow set is empty' }
-      return slot.state
-    }
-    const registry = presetsPort(ctx)
-    if (registry === undefined) {
-      slot.state = { kind: 'failed', code: 'E-324', reason: 'agentPresets service unavailable or incomplete' }
-      return slot.state
-    }
+  const existing = slot.registrations.get(key)
+  if (existing !== undefined) return leaseOf(existing)
+
+  let pending = slot.inflight.get(key)
+  if (pending === undefined) {
+    pending = (async (): Promise<Registration | RestrictedPresetState> => {
+      if (allow.length === 0) return { kind: 'failed', code: 'E-324', reason: 'allow set is empty' }
+      const registry = presetsPort(ctx)
+      if (registry === undefined) return { kind: 'failed', code: 'E-324', reason: 'agentPresets service unavailable or incomplete' }
+      try {
+        const document = await registry.readDocument(req.parentPresetId)
+        const presetId = restrictedPresetId(req.kind, req.parentPresetId, allow, slot.namespace)
+        const definition = composeRestrictedPresetDefinition(document, {
+          kind: req.kind,
+          parentPresetId: req.parentPresetId,
+          allow,
+          presetId,
+        })
+        const release = await registry.register(definition)
+        const state: Extract<RestrictedPresetState, { kind: 'ready' }> = {
+          kind: 'ready',
+          presetId,
+          parentPresetId: req.parentPresetId,
+          allow,
+        }
+        return { key, state, release }
+      } catch (error) {
+        return { kind: 'failed', code: 'E-324', reason: error instanceof Error ? error.message : String(error) }
+      }
+    })()
+    slot.inflight.set(key, pending)
     try {
-      const document = await registry.readDocument(req.parentPresetId)
-      const definition = composeRestrictedPresetDefinition(document, { kind: req.kind, parentPresetId: req.parentPresetId, allow })
-      const release = await registry.register(definition)
-      slot.release = release
-      slot.readyKey = key
-      slot.state = { kind: 'ready', presetId: definition.id, parentPresetId: req.parentPresetId, allow }
-      installReleaseEffect(ctx, slot)
-      return slot.state
-    } catch (error) {
-      slot.readyKey = undefined
-      slot.state = { kind: 'failed', code: 'E-324', reason: error instanceof Error ? error.message : String(error) }
-      return slot.state
-    }
-  })()
-  slot.inflight = pending
-  slot.inflightKey = key
-  try {
-    return await pending
-  } finally {
-    if (slot.inflight === pending) {
-      slot.inflight = undefined
-      slot.inflightKey = undefined
+      const result = await pending
+      if (isRegistration(result)) {
+        slot.registrations.set(key, result)
+        slot.lastState = result.state
+        installReleaseEffect(ctx, slot)
+      } else {
+        slot.lastState = result
+      }
+      return isRegistration(result) ? leaseOf(result) : failedLease(result)
+    } finally {
+      if (slot.inflight.get(key) === pending) slot.inflight.delete(key)
     }
   }
+  const result = await pending
+  if (isRegistration(result)) {
+    const existingAfter = slot.registrations.get(key)
+    if (existingAfter !== undefined) return leaseOf(existingAfter)
+    slot.registrations.set(key, result)
+    slot.lastState = result.state
+    installReleaseEffect(ctx, slot)
+    return leaseOf(result)
+  }
+  return failedLease(result)
 }
 
-/** Read-only view of the current registration (doctor runtime row). */
+/** Read-only view of the latest registration for a kind (doctor/readiness). */
 export function restrictedPresetState(ctx: Context, kind: RestrictedPresetRequest['kind']): RestrictedPresetState | undefined {
-  return SLOTS.get(ctx)?.get(kind)?.state
+  return SLOTS.get(ctx)?.get(kind)?.lastState
 }
 
-/** Release the registration for one kind (HMR/tests); the fiber effect also calls this. */
+/** Release every registration for one kind (HMR/tests); the fiber effect also calls this. */
 export async function disposeRestrictedPreset(ctx: Context, kind: RestrictedPresetRequest['kind']): Promise<void> {
-  await releaseRestrictedPreset(ctx, kind)
+  const slot = SLOTS.get(ctx)?.get(kind)
+  if (slot !== undefined) await disposeSlot(slot)
 }
