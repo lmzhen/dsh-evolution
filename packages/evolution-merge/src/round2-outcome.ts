@@ -7,7 +7,7 @@ import { v4ToLegacy } from './domain/row-v4.ts'
 import type { MergeFailure, MergeReportPair, MergeRow } from './contracts.ts'
 import { pairLedger } from './domain/pair-ledger.ts'
 import { dropStage } from './domain/stage-aggregate.ts'
-import { casExpiredHook } from './domain/failure-route.ts'
+import { failureRouteOf } from './domain/failure-route.ts'
 import type { ScanRound2Outcome } from './scan-run.ts'
 
 export interface Round2Record {
@@ -61,7 +61,8 @@ export async function recordRound2Outcome(
     }
   }
   const failure: MergeFailure = outcome.failure ?? { stage: 'author', code: 'merge-failed', message: 'round2 failed', retryable: true, retryFrom: 'agent2' }
-  if (failure.code === 'merge-over-limit' || failure.code === 'limit') {
+  const route = failureRouteOf(failure.code)
+  if (route.kind === 'skip-limit') {
     const reason = 'merge-over-limit'
     const skipped = await pairLedger(io, home, fence).transact(tx => {
       const current = tx.rows().find(item => item.id === row.id)
@@ -70,9 +71,8 @@ export async function recordRound2Outcome(
     if (skipped) await dropStage(io, home, row.id)
     return { merged: false, pair: pair('failed', { failure, ...reportExtra }) }
   }
-  const cas = casExpiredHook(failure.code)
-  if (cas !== null) {
-    const terminalFailure = { ...failure, code: cas.reason, retryable: false, retryFrom: 'none' as const }
+  if (route.kind === 'terminal') {
+    const terminalFailure = { ...failure, code: route.code, retryable: false, retryFrom: 'none' as const }
     await pairLedger(io, home, fence).transact(tx => {
       const current = tx.rows().find(item => item.id === row.id)
       if (current === undefined) return false
@@ -82,7 +82,7 @@ export async function recordRound2Outcome(
     await dropStage(io, home, row.id)
     return { merged: false, pair: pair('failed', { failure: terminalFailure, ...reportExtra }) }
   }
-  if (failure.code === 'commit-failed' || failure.code === 'validation-failed') {
+  if (route.kind === 'report-only') {
     // FR-EXEC-11/14: report-only failure. The pair leaves the active queue (so a later scan
     // can evaluate it again); it is NOT written to skipped.
     const dropped = await pairLedger(io, home, fence).transact(tx => {
@@ -96,7 +96,7 @@ export async function recordRound2Outcome(
     // the projected transition and overwrites the real failure with row-changed.
     return { merged: false, pair: pair('failed', { failure, ...reportExtra }) }
   }
-  if (failure.code === 'source-gone') {
+  if (route.kind === 'remove') {
     const dropped = await pairLedger(io, home, fence).transact(tx => {
       const current = tx.rows().find(item => item.id === row.id)
       return current === undefined ? false : tx.remove(row.id, 'superseded', undefined, current.version).ok

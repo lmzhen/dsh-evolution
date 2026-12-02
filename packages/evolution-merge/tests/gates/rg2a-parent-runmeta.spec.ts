@@ -2,7 +2,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { expect, it } from 'vitest'
 import { runApproveCommand } from '../../src/approve-command.ts'
-import { casExpiredHook } from '../../src/domain/failure-route.ts'
+import { failureRouteOf } from '../../src/domain/failure-route.ts'
 import { readRunMeta, runMetaPath, writeRunMeta } from '../../src/domain/run-coordinator.ts'
 import { loadMergeState } from '../../src/state.ts'
 import { recordRound2Outcome } from '../../src/round2-outcome.ts'
@@ -36,7 +36,7 @@ it('run-meta writes only pairCount/reportRef and ignores legacy pairKeys on read
 })
 
 it('CAS hook is typed expired and recordRound2Outcome keeps the row as failed, not skipped', async () => {
-  expect(casExpiredHook('target-changed')).toEqual({ kind: 'expired', reason: 'target-taken', write: false })
+  expect(failureRouteOf('target-changed')).toEqual({ kind: 'terminal', code: 'target-taken' })
   const v4 = await makeV4Home([v3Row({ id: 'f1', state: 'fuse', target: 'a', decision, runId: 'run-1' })])
   const record = await recordRound2Outcome(v4.io, v4.home, () => 1, (await loadMergeState(v4.io, v4.home)).state.rows[0]!, { kind: 'failed', failure: { stage: 'commit', code: 'target-changed', message: 'target changed', retryable: true, retryFrom: 'agent2' } })
   expect(record.merged).toBe(false)

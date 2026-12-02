@@ -1,13 +1,18 @@
 // @tier pre-tag
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
-import { routeFailure } from '../src/domain/failure-route.ts'
+import { failureRouteOf } from '../src/domain/failure-route.ts'
 
-it('routes parameter errors and report-only failures', () => {
-  assert.deepEqual(routeFailure('bad-pair'), { kind: 'parameter', reportOnly: false })
-  assert.deepEqual(routeFailure('source-gone'), { kind: 'source-gone', reportOnly: true })
-  assert.deepEqual(routeFailure('target-taken'), { kind: 'target-taken', reportOnly: true })
-  assert.deepEqual(routeFailure('commit-failed'), { kind: 'commit', reportOnly: true })
-  assert.deepEqual(routeFailure('schema-invalid'), { kind: 'schema', reportOnly: true })
-  assert.deepEqual(routeFailure('unknown-code'), { kind: 'runtime', reportOnly: true })
+it('routes every merge failure code to one ledger action', () => {
+  assert.deepEqual(failureRouteOf('merge-over-limit'), { kind: 'skip-limit', reason: 'merge-over-limit' })
+  assert.deepEqual(failureRouteOf('limit'), { kind: 'skip-limit', reason: 'merge-over-limit' })
+  assert.deepEqual(failureRouteOf('target-changed'), { kind: 'terminal', code: 'target-taken' })
+  assert.deepEqual(failureRouteOf('target-taken'), { kind: 'terminal', code: 'target-taken' })
+  assert.deepEqual(failureRouteOf('support-changed'), { kind: 'terminal', code: 'source-changed' })
+  assert.deepEqual(failureRouteOf('source-changed'), { kind: 'terminal', code: 'source-changed' })
+  assert.deepEqual(failureRouteOf('source-gone'), { kind: 'remove', code: 'source-gone' })
+  assert.deepEqual(failureRouteOf('commit-failed'), { kind: 'report-only' })
+  assert.deepEqual(failureRouteOf('validation-failed'), { kind: 'report-only' })
+  assert.deepEqual(failureRouteOf('merge-validation'), { kind: 'record' })
+  assert.deepEqual(failureRouteOf('unknown-code'), { kind: 'record' })
 })

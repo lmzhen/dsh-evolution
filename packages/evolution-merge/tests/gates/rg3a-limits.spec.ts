@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { DEFAULT_SKILL_LIMITS } from '@deepseek-ai/dsh-evolution-core'
 import { limitsSnapshotOf } from '../../src/domain/merge-limits.ts'
 import { buildValidationPlan } from '../../src/domain/validation-plan.ts'
-import { routeFailure, routeLimitFailure } from '../../src/domain/failure-route.ts'
+import { failureRouteOf } from '../../src/domain/failure-route.ts'
 import { recordRound2Outcome } from '../../src/round2-outcome.ts'
 import { loadMergeState } from '../../src/state.ts'
 import { makeV4Home, v3Row } from '../support/schema4-home.ts'
@@ -14,8 +14,7 @@ const tree = (body: string, files: readonly { path: string; content: string }[] 
 it('produces one canonical limits snapshot and routes over-limit with lengths', () => {
   expect(limits.skillLimits.maxSkillFileBytes).toBe(8)
   expect(limits.limitsDigest).toMatch(/^[a-f0-9]{64}$/)
-  expect(routeFailure('merge-over-limit')).toMatchObject({ kind: 'over-limit', reason: 'merge-over-limit' })
-  expect(routeLimitFailure({ bodyBytes: 9 })).toMatchObject({ kind: 'over-limit', lengths: { bodyBytes: 9 } })
+  expect(failureRouteOf('merge-over-limit')).toMatchObject({ kind: 'skip-limit', reason: 'merge-over-limit' })
 })
 
 it('classifies Q09 forward/reverse/orphan mutually', () => {

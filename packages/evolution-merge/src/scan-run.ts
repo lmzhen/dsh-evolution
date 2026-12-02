@@ -16,6 +16,7 @@ import {
 } from './contracts.ts'
 import { loadMergeState } from './state.ts'
 import { pairLedger } from './domain/pair-ledger.ts'
+import { failureRouteOf } from './domain/failure-route.ts'
 import { presentStage, dropStage, type StageEntry } from './domain/stage-aggregate.ts'
 import { v4ToLegacy } from './domain/row-v4.ts'
 import type { EvolutionIoLike, RunStage } from '@deepseek-ai/dsh-evolution-core'
@@ -322,7 +323,8 @@ const finalizeRows: { id: string; unitId: string; evidenceSha256: string }[] = [
       continue
     }
     const failed = round2.failure ?? failureOf('author', 'round2 failed')
-    if (failed.code === 'merge-over-limit' || failed.code === 'limit') {
+    const route = failureRouteOf(failed.code)
+    if (route.kind === 'skip-limit') {
       const reason = 'merge-over-limit'
       const skipped = await pairLedger(options.io, options.home).transact(tx => {
         const current = tx.rows().find(item => item.id === row.id)
@@ -333,13 +335,11 @@ const finalizeRows: { id: string; unitId: string; evidenceSha256: string }[] = [
       totals.failed += 1
       continue
     }
-    if (failed.code === 'target-changed' || failed.code === 'target-taken' || failed.code === 'source-changed' || failed.code === 'support-changed' || failed.code === 'source-gone') {
-      const code = failed.code === 'target-changed' ? 'target-taken' : failed.code === 'support-changed' ? 'source-changed' : failed.code
-      const terminalFailure = { ...failed, code, retryable: false, retryFrom: 'none' as const }
+    if (route.kind === 'terminal') {
+      const terminalFailure = { ...failed, code: route.code, retryable: false, retryFrom: 'none' as const }
       await pairLedger(options.io, options.home).transact(tx => {
         const current = tx.rows().find(item => item.id === row.id)
         if (current === undefined) return false
-        if (code === 'source-gone') return tx.remove(row.id, 'superseded', undefined, current.version).ok
         return tx.transition(row.id, { type: 'failed', failure: terminalFailure }, current.version).ok
       })
       await dropStage(options.io, options.home, row.id)
@@ -347,7 +347,18 @@ const finalizeRows: { id: string; unitId: string; evidenceSha256: string }[] = [
       totals.failed += 1
       continue
     }
-    const terminal = failed.code === 'commit-failed' || failed.code === 'validation-failed' || failed.code === 'merge-validation'
+    if (route.kind === 'remove') {
+      await pairLedger(options.io, options.home).transact(tx => {
+        const current = tx.rows().find(item => item.id === row.id)
+        if (current === undefined) return false
+        return tx.remove(row.id, 'superseded', undefined, current.version).ok
+      })
+      await dropStage(options.io, options.home, row.id)
+      pairs.push(pairOf(row, candidate, 'failed', { decision: mergeDecision, failure: { ...failed, code: route.code } }))
+      totals.failed += 1
+      continue
+    }
+    const terminal = route.kind === 'report-only'
     const projected = terminal ? null : await pairLedger(options.io, options.home).transact(tx => {
       const current = tx.rows().find(item => item.id === row.id)
       if (current === undefined) return null
