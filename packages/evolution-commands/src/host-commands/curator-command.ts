@@ -16,6 +16,8 @@ export interface CuratorCommandContext {
 
 const ok = (text: string): CommandResult => ({ kind: 'success', text })
 const err = (text: string): CommandResult => ({ kind: 'error', text })
+/** One refusal for every curator subcommand that needs the mounted service. */
+const missingCurator = (locale: HostLocale): CommandResult => err(hostErrorText(locale, 'e-302-curator-service-not-mounted'))
 
 /**
  * Run one curator subcommand. Returns undefined when the input is not a curator command,
@@ -25,10 +27,9 @@ const err = (text: string): CommandResult => ({ kind: 'error', text })
  */
 export async function runCuratorCommand(context: CuratorCommandContext): Promise<CommandResult | undefined> {
   const { input, ctx, locale } = context
-  const hostError = (id: Parameters<typeof hostErrorText>[1], args: Record<string, string | number> = {}): string => hostErrorText(locale, id, args)
   if (input === 'curator run') {
     const curator = ctx.get('evolutionCurator') as { run(options?: { ignoreGates?: boolean }): Promise<{ stale: string[]; archived: string[]; errors: string[]; skipped?: string; report: { runId: string; snapshotPath?: string } }> } | undefined
-    if (!curator) return err(hostError('e-302-curator-service-not-mounted'))
+    if (!curator) return missingCurator(locale)
     const result = await curator.run({ ignoreGates: true })
     // D-12 (v18): a reentrant run that was skipped must not be reported
     // as a completed 0/0/0 pass.
@@ -39,7 +40,7 @@ export async function runCuratorCommand(context: CuratorCommandContext): Promise
   }
   if (input === 'curator pause' || input === 'curator resume') {
     const curator = ctx.get('evolutionCurator') as { setPaused(paused: boolean): Promise<void> } | undefined
-    if (!curator) return err(hostError('e-302-curator-service-not-mounted'))
+    if (!curator) return missingCurator(locale)
     const paused = input === 'curator pause'
     await curator.setPaused(paused)
     // H-07 completion: in a state-less composition the curator warns and
@@ -54,7 +55,7 @@ export async function runCuratorCommand(context: CuratorCommandContext): Promise
   }
   if (input === 'curator status') {
     const curator = ctx.get('evolutionCurator') as { status(): Promise<{ lastRunAt: number; runCount: number; lastSummary: string; paused: boolean } | null> } | undefined
-    if (!curator) return err(hostError('e-302-curator-service-not-mounted'))
+    if (!curator) return missingCurator(locale)
     const state = await curator.status()
     if (!state) return ok(hostCommandText(locale, 'command.curator.noState'))
     // A corrupt state record must not crash the command surface with a
@@ -71,7 +72,7 @@ export async function runCuratorCommand(context: CuratorCommandContext): Promise
   }
   if (input === 'curator scope') {
     const curator = ctx.get('evolutionCurator') as { scopeView(): Promise<{ managed: string[]; watched: string[]; qualityWarned: string[]; exempted: string[]; protected: string[] }> } | undefined
-    if (!curator) return err(hostError('e-302-curator-service-not-mounted'))
+    if (!curator) return missingCurator(locale)
     const view = await curator.scopeView()
     const line = (label: string, names: string[]): string => `${label}: ${names.length}${names.length === 0 ? '' : `\n  ${names.join(', ')}`}`
     return ok([
@@ -85,7 +86,7 @@ export async function runCuratorCommand(context: CuratorCommandContext): Promise
   }
   if (input === 'curator report') {
     const curator = ctx.get('evolutionCurator') as { latestReport(): Promise<{ runId: string; startedAt: string; archived: Array<{ name: string }>; failed: Array<{ name: string; reason: string }>; aborted?: string; unattributed?: string[] } | null> } | undefined
-    if (!curator) return err(hostError('e-302-curator-service-not-mounted'))
+    if (!curator) return missingCurator(locale)
     const report: unknown = await curator.latestReport()
     if (!report) return ok(hostCommandText(locale, 'command.curator.noReport'))
     // V6-41 (0.3.36): the report file is out-of-band editable — a damaged
@@ -136,10 +137,9 @@ export async function runCuratorCommand(context: CuratorCommandContext): Promise
 /** The read-only mutations log (separate command id, same curator service). */
 export async function runMutationsCommand(context: CuratorCommandContext): Promise<CommandResult | undefined> {
   const { input, ctx, locale } = context
-  const hostError = (id: Parameters<typeof hostErrorText>[1], args: Record<string, string | number> = {}): string => hostErrorText(locale, id, args)
   if (input === 'mutations') {
     const curator = ctx.get('evolutionCurator') as { skills: { listMutations(): Promise<Array<{ at: string; skillName: string; action: string; summary: string }>> } } | undefined
-    if (!curator) return err(hostError('e-302-curator-service-not-mounted'))
+    if (!curator) return missingCurator(locale)
     const records: unknown = await curator.skills.listMutations()
     // V6-41 (0.3.36): the mutations file is out-of-band editable — a
     // damaged record must not crash the command with a TypeError (the
