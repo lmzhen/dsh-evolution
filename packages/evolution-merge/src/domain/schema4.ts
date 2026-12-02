@@ -11,6 +11,8 @@ export interface MergeStateV4 {
   readonly rows: readonly V4Row[]
   readonly migration?: unknown
   readonly pre1b?: { readonly backupRef: string; readonly at: string }
+  /** The state is usable, but its historical backup manifest is missing/unreadable. */
+  readonly backupMissing?: boolean
 }
 export type V4BlockCode = 'merge-state-normalize-required' | 'merge-state-migration-required' | 'merge-state-v4-required' | 'merge-state-forward-only' | 'merge-state-needs-repair' | 'merge-state-backup-missing'
 export type V4Readiness =
@@ -43,8 +45,23 @@ async function inspect(io: EvolutionIoLike, home: string, body: Record<string, u
   const pre1b = body.pre1b
   if (!object(pre1b) || !string(pre1b.backupRef)) return blocked('merge-state-needs-repair', 'schema4 state is missing pre1b backup reference')
   const manifest = await readPre1bManifest(io, home, pre1b.backupRef).catch(() => null)
-  if (manifest === null) return blocked('merge-state-backup-missing', 'pre-1b backup manifest is unreadable: ' + pre1b.backupRef)
-  return { ok: true, schema: 4, state: { schemaVersion: 4, rows, ...(body.migration === undefined ? {} : { migration: body.migration }), pre1b: { backupRef: pre1b.backupRef, at: typeof pre1b.at === 'string' ? pre1b.at : '' } } }
+  // M3-01: a missing backup manifest is a missing INSURANCE record, not an
+  // invalid current state. The v4 head is independently authoritative; blocking
+  // every row write here turned a deleted backup manifest into a permanent
+  // lockout. Keep the missing marker visible to diagnostics/repair, but do not
+  // block normal v4 operations. The legacy import/rollback path still checks
+  // the manifest explicitly when it actually needs the backup bytes.
+  return {
+    ok: true,
+    schema: 4,
+    state: {
+      schemaVersion: 4,
+      rows,
+      ...(body.migration === undefined ? {} : { migration: body.migration }),
+      pre1b: { backupRef: pre1b.backupRef, at: typeof pre1b.at === 'string' ? pre1b.at : '' },
+      ...(manifest === null ? { backupMissing: true } : {}),
+    },
+  }
 }
 
 /** Pure read-only v4 readiness. Does not normalize, repair, or write. */
