@@ -71,6 +71,23 @@ describe('the save fence is the draft baseline (W9-g6)', () => {
     expect(mutate.mock.calls[1]?.[1]).toBe(8)
     cleanup()
   })
+
+  it('keeps the draft baseline after a refused save, so a retry cannot overwrite the concurrent write', async () => {
+    const mutate = vi.fn(async (_ops: unknown[], _revision: number) => false)
+    const view = render(card(mutate, 7))
+    open(view)
+    type(view, '321')
+    fireEvent.click(view.container.querySelector('[data-primary="true"]') as Element)
+    await vi.waitFor(() => { expect(mutate).toHaveBeenCalledTimes(1) })
+    await vi.waitFor(() => { expect(view.container.textContent).toContain(t('refused')) })
+    // The concurrent write that caused the refusal is now revision 8. The draft
+    // (and its baseline) must survive, so the retry still fences at 7.
+    view.rerender(card(mutate, 8))
+    fireEvent.click(view.container.querySelector('[data-primary="true"]') as Element)
+    await vi.waitFor(() => { expect(mutate).toHaveBeenCalledTimes(2) })
+    expect(mutate.mock.calls[1]?.[1]).toBe(7)
+    cleanup()
+  })
 })
 
 

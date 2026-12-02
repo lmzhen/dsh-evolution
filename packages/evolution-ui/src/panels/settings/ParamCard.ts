@@ -319,7 +319,6 @@ export function ParamCardView(props: ParamCardViewProps): ReactNode {
   useEffect(() => {
     if (pending === null) return
     setPending(null)
-    baseRevision.current = null
     setBusy(false)
     setClearing(null)
     // G5 P1-1: the verdict is the HOST'S boolean. Comparing the settled user layer against the
@@ -327,20 +326,20 @@ export function ParamCardView(props: ParamCardViewProps): ReactNode {
     // concurrent editor, or a field the operator had already overridden) — the exact "refused but
     // reported as saved" defect. The platform resolves `false` for a refusal, so trust it.
     if (!pending.accepted) {
-      // A refused reset reads differently from a refused save: in the first the row still shows the
-      // operator's value, which is what a reader who clicked "restore default" needs to be told.
+      // U1-01: a refused save keeps the draft AND its baseline. Clearing the
+      // baseline here made the retry use the newest revision, so the retry
+      // silently overwrote the concurrent write that caused the refusal.
       setError(t(pending.resets ? 'resetRefused' : 'refused'))
       return
     }
-    if (pending.accepted) {
-      if (pending.resets) {
-        const id = pending.field
-        setDraft(current => { if (id === undefined) return current; const next = { ...current }; delete next[id]; return next })
-        setNote(t('resetDone'))
-      } else {
-        setDraft({})
-        setNote(t('saved'))
-      }
+    baseRevision.current = null
+    if (pending.resets) {
+      const id = pending.field
+      setDraft(current => { if (id === undefined) return current; const next = { ...current }; delete next[id]; return next })
+      setNote(t('resetDone'))
+    } else {
+      setDraft({})
+      setNote(t('saved'))
     }
   }, [pending, snapshot.user, t])
   if (snapshot.status === 'loading') return createElement('p', { className: 'evolution-param-note', role: 'status' }, t('loading'))
