@@ -141,6 +141,8 @@ export interface UnitReceiptRecord {
   readonly runId: string
   readonly planDigest: string
   readonly target: string
+  /** The exact merge pair this unit belongs to; recovery matches on it instead of guessing by runId. */
+  readonly pairKey?: string
   readonly archived: readonly string[]
   readonly at: number
   /** Hash of the evidence written after this receipt; set on the final receipt. */

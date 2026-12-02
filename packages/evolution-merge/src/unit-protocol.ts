@@ -324,6 +324,7 @@ export class MergeUnitTransactions implements UnitTransaction {
               schemaVersion: 1,
               unitId: prepared.unitId,
               runId: stored.plan.runId,
+              pairKey: stored.plan.pairKey,
               planDigest: stored.digest,
               target: stored.plan.target,
               archived: stored.plan.sources.filter((source) => source !== stored.plan.target),
@@ -382,7 +383,7 @@ export class MergeUnitTransactions implements UnitTransaction {
       const evidenceSha256 = unitEvidenceDigest(evidence);
       await writeUnitEvidence(this.options.io, this.options.home, evidence);
       await writeUnitReceipt(this.options.io, this.options.home, {
-        schemaVersion: 1, unitId: prepared.unitId, runId: stored.plan.runId, planDigest: stored.digest,
+        schemaVersion: 1, unitId: prepared.unitId, runId: stored.plan.runId, pairKey: stored.plan.pairKey, planDigest: stored.digest,
         target: stored.plan.target, archived: stored.plan.sources.filter((source) => source !== stored.plan.target), at: this.now(), evidenceSha256,
       });
       await writePhase("committed", checkpoints);

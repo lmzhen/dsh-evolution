@@ -1,6 +1,7 @@
 /** Post-recovery projection: evidence -> report -> row remove -> stage drop -> settle/meta. */
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import type { UnitEvidenceRecord } from '@deepseek-ai/dsh-evolution-core/write'
+import { readUnitReceipt } from '@deepseek-ai/dsh-evolution-core/write'
 import { readCommitReceipts, writeCommitReceipt } from './commit-receipt.ts'
 import { mergeReportPath, readMergeReport, writeMergeReport } from './report.ts'
 import { pairLedger, readPairLedgerV4 } from './domain/pair-ledger.ts'
@@ -28,12 +29,27 @@ export async function projectRecoveredUnit(options: {
   readonly onPhase?: (phase: string) => void | Promise<void>
 }): Promise<ProjectionResult> {
   const evidenceSha = evidenceSha256(options.evidence)
+  const receipts = await readCommitReceipts(options.io, options.home)
+  const receipt = receipts.find(item => item.unitId === options.unitId)
+  // The unit receipt (written at commit) is the one that carries pairKey; the
+  // commit receipt is written by this projection and may not exist yet.
+  const unitReceipt = await readUnitReceipt(options.io, options.home, options.unitId)
+  const pairKeyHint = unitReceipt?.pairKey
   const ledger = await readPairLedgerV4(options.io, options.home).catch(() => null)
-  const row = ledger?.rows.find(item => item.runId === options.runId && (item.state === 'fuse' || item.state === 'approved'))
+  const candidates = ledger?.rows.filter(item => item.runId === options.runId && (item.state === 'fuse' || item.state === 'approved')) ?? []
+  // M2-03: an exact pairKey on the unit receipt is authoritative. A legacy
+  // receipt without pairKey may only use a UNIQUE row for the run; multiple
+  // rows are ambiguous and must block instead of deleting the wrong one.
+  if (pairKeyHint === undefined && candidates.length > 1) {
+    return { ok: false, action: 'pair-ambiguous', message: 'recovery cannot identify the pair for run ' + options.runId + '; receipt has no pairKey and ' + String(candidates.length) + ' rows match' }
+  }
+  const row = pairKeyHint !== undefined
+    ? candidates.find(item => item.pairKey === pairKeyHint)
+    : candidates.length === 1 ? candidates[0] : undefined
   const rowTarget = row !== undefined && 'target' in row && typeof row.target === 'string' ? row.target : undefined
   const rowDecisionTarget = row !== undefined && 'decision' in row ? row.decision.target : undefined
   const target = rowTarget ?? rowDecisionTarget ?? options.evidence.sources[0]?.absorbedInto ?? options.evidence.target.after
-  const pairKey = row?.pairKey ?? target + '\u0000' + (options.evidence.sources[0]?.name ?? '')
+  const pairKey = pairKeyHint ?? row?.pairKey ?? target + '\u0000' + (options.evidence.sources[0]?.name ?? '')
   const expectedPairKey = pairKey
   const stageEntry = (await readAllStages(options.io, options.home)).find(item => item.rowId === row?.id || item.pairKey === expectedPairKey)
   const stageRowId = row?.id ?? stageEntry?.rowId
@@ -44,8 +60,6 @@ export async function projectRecoveredUnit(options: {
       return { ok: false, action: 'stage-lost', message: 'approved+reserved has no stage tree' }
     }
   }
-  const receipts = await readCommitReceipts(options.io, options.home)
-  const receipt = receipts.find(item => item.unitId === options.unitId)
   const evidencePlan = (options.evidence as typeof options.evidence & { validationPlan?: { readonly planVersion: 1; readonly stageDigest: string; readonly revision: string } }).validationPlan
   const validationPlan = receipt?.validationPlan ?? evidencePlan
   if (receipt === undefined) {

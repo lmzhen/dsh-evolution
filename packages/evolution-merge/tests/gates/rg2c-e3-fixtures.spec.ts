@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
+import { writeUnitReceipt } from '@deepseek-ai/dsh-evolution-core/write'
 import { type UnitEvidenceRecord } from '@deepseek-ai/dsh-evolution-core/write'
 import { projectRecoveredUnit } from '../../src/recovery-projection.ts'
 import { loadMergeState } from '../../src/state.ts'
@@ -57,4 +58,30 @@ it('approved reserved without a stage tree is blocked as lost, never fused', asy
   expect(result.action).toBe('stage-lost')
   expect(await readFile(join(approved.home, 'merge', 'staging-index', 'r1.json'), 'utf8')).toContain('lost')
   void h
+})
+
+it('matches the recovery row by the receipt pairKey, not the first runId row (M2-03)', async () => {
+  const v4 = await makeV4Home([
+    v3Row({ id: 'r1', pairKey: 'p1', state: 'fuse', target: 'a', decision, runId: 'run-1' }),
+    v3Row({ id: 'r2', pairKey: 'p2', state: 'fuse', target: 'a', decision, runId: 'run-1' }),
+  ])
+  await writeUnitReceipt(v4.io, v4.home, {
+    schemaVersion: 1, unitId: 'u-1', runId: 'run-1', pairKey: 'p2', planDigest: 'd', target: 'a', archived: ['b'], at: 1,
+  })
+  const result = await projectRecoveredUnit({ io: v4.io, home: v4.home, runId: 'run-1', unitId: 'u-1', evidence, now: () => 2 })
+  expect(result.ok, result.ok ? '' : result.message).toBe(true)
+  const rows = (await loadMergeState(v4.io, v4.home)).state.rows
+  expect(rows).toHaveLength(1)
+  expect(rows[0]?.id).toBe('r1')
+})
+
+it('blocks recovery when multiple rows match and the legacy receipt has no pairKey (M2-03)', async () => {
+  const v4 = await makeV4Home([
+    v3Row({ id: 'r1', pairKey: 'p1', state: 'fuse', target: 'a', decision, runId: 'run-1' }),
+    v3Row({ id: 'r2', pairKey: 'p2', state: 'fuse', target: 'a', decision, runId: 'run-1' }),
+  ])
+  const result = await projectRecoveredUnit({ io: v4.io, home: v4.home, runId: 'run-1', unitId: 'u-1', evidence, now: () => 2 })
+  expect(result.ok).toBe(false)
+  expect(result.action).toBe('pair-ambiguous')
+  expect((await loadMergeState(v4.io, v4.home)).state.rows).toHaveLength(2)
 })
