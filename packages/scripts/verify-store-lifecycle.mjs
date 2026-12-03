@@ -28,7 +28,7 @@ function walk(dir, visit) {
     if (entry === 'node_modules' || entry === 'tests' || entry === 'dist' || entry.startsWith('.')) continue
     const path = join(dir, entry)
     if (statSync(path).isDirectory()) { walk(path, visit); continue }
-    if (entry.endsWith('.ts')) visit(path)
+    if ((entry.endsWith('.ts') || entry.endsWith('.js')) && !entry.includes('.bundle.')) visit(path)
   }
 }
 

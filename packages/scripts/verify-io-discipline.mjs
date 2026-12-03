@@ -50,7 +50,7 @@ const walk = (dir, visit) => {
     const path = join(dir, entry)
     const stat = statSync(path)
     if (stat.isDirectory()) { if (entry !== 'tests' && entry !== 'dist') walk(path, visit) }
-    else if (entry.endsWith('.ts')) visit(path)
+    else if ((entry.endsWith('.ts') || entry.endsWith('.js')) && !entry.includes('.bundle.')) visit(path)
   }
 }
 

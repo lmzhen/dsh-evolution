@@ -1655,7 +1655,7 @@ function walk(dir) {
     if (entry.isDirectory()) {
       if (SKIP.has(entry.name)) continue
       walk(path)
-    } else if (entry.name.endsWith('.ts')) {
+    } else if ((entry.name.endsWith('.ts') || entry.name.endsWith('.js')) && !entry.name.includes('.bundle.')) {
       checkedCount += 1
       const rel = relative(root, path).split('\\').join('/')
       const text = readFileSync(path, 'utf8')
