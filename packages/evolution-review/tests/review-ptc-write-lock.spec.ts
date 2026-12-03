@@ -1,5 +1,6 @@
 // @tier pre-tag
 import { expect, it } from 'vitest'
+import { auxReviewAdmission } from '../src/index.ts'
 import { reviewWriteResource } from '../src/review-executor.ts'
 import { ReviewWriteLocks } from '../src/review-write-locks.ts'
 
@@ -13,6 +14,11 @@ it('R1-05: PTC run_code takes one opaque program lock', () => {
   expect(locks.tryAcquire('ptc-review-program', 'review-b')).toBeUndefined()
   release?.()
   expect(locks.tryAcquire('ptc-review-program', 'review-b')).toBeTypeOf('function')
+})
+
+it('R1b-02: the plugin-wide aux review admission is bounded, not queued', () => {
+  expect(auxReviewAdmission(7)).toBe(true)
+  expect(auxReviewAdmission(8)).toBe(false)
 })
 
 it('R1-05: native writes still lock their own resource', () => {

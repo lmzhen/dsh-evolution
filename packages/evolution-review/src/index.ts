@@ -42,6 +42,12 @@ const DEFAULT_REVIEW_MAX_ROUNDS = 12
 /** Tool calls per auxiliary review run; completion is still required before this bound. */
 const DEFAULT_REVIEW_MAX_TOOL_CALLS = 50
 const MAX_REVIEW_MAX_TOOL_CALLS = 500
+/** R1b-02: plugin-wide in-flight bound for auxiliary reviews. No queue: an
+ * over-cap boundary is refused and its debt stays latched for the next one. */
+export const MAX_INFLIGHT_AUX_REVIEWS = 8
+export function auxReviewAdmission(inflight: number): boolean {
+  return inflight < MAX_INFLIGHT_AUX_REVIEWS
+}
 /** Keep a mistyped deployment value from turning one review into an unbounded loop. */
 const MAX_REVIEW_MAX_ROUNDS = 200
 
@@ -1052,6 +1058,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
    * created; the parent Agent is used only for tool scope/approval, with no log.
    */
   let inFlightControllers = new Set<AbortController>()
+  // R1b-02: a non-queuing admission bound (see auxReviewAdmission below).
+  let inflightAuxReviews = 0
   const reviewWriteLocks = new ReviewWriteLocks()
   let ptcToolHost: PtcReviewToolHost | undefined
 
@@ -1111,6 +1119,11 @@ function snapshotReviewParent(agent: Agent): Agent {
       running!.delete(kind)
       if (running!.size === 0) auxRunning.delete(session.id)
     }
+    if (!auxReviewAdmission(inflightAuxReviews)) {
+      releaseKind()
+      return false
+    }
+    inflightAuxReviews += 1
     // R1b-03: everything after the single-flight claim runs under this finally.
     // A throw between add() and the setup try/catch used to leave the kind
     // locked for the session's lifetime.
@@ -1339,6 +1352,7 @@ function snapshotReviewParent(agent: Agent): Agent {
     })()
     return true
     } finally {
+      inflightAuxReviews -= 1
       releaseKind()
     }
   }
