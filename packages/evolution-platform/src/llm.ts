@@ -52,7 +52,10 @@ export function llmPort(ctx: Context): LlmPort | undefined {
         if (frame.type !== 'finish') continue
         finished = true
         const reason = frame.reason
-        if (reason?.kind === 'stop' || reason?.kind === 'tool-calls' || reason?.kind === 'max-tokens') break
+        if (reason?.kind === 'stop' || reason?.kind === 'tool-calls') break
+        // max-tokens is a TRUNCATED completion, not an answer: completeText's
+        // caller asked for a full text and must not receive half of it as success.
+        if (reason?.kind === 'max-tokens') throw new EvolutionLlmError('max-tokens', 'model call reached max-tokens before completion')
         if (reason?.kind === 'aborted') {
           const failure = reason.failure
           throw new EvolutionLlmError('cancelled', 'model call aborted', failure)

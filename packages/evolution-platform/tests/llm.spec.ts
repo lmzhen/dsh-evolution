@@ -40,6 +40,14 @@ it('completeText maps an aborted finish to cancelled instead of returning half t
   await expect(port!.completeText(REQUEST)).rejects.toMatchObject({ kind: 'cancelled' })
 })
 
+it('completeText refuses a max-tokens truncated completion (API1-03)', async () => {
+  const port = llmPort(contextWith([
+    { type: 'text-delta', index: 0, text: 'half' },
+    { type: 'finish', reason: { kind: 'max-tokens' } },
+  ]))
+  await expect(port!.completeText(REQUEST)).rejects.toMatchObject({ kind: 'max-tokens' })
+})
+
 it('completeText preserves content-refused and timeout failure kinds', async () => {
   const refused = llmPort(contextWith([
     { type: 'finish', reason: { kind: 'error', failure: { message: 'refused', code: 'CONTENT_REFUSED' } } },
