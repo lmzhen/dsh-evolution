@@ -339,26 +339,29 @@ if (upstream !== undefined) {
       const full = join(clientDir, rel)
       const text = readFileSync(full, 'utf8')
       for (const seat of seats) {
-        const registration = new RegExp("name:\\s*'" + escapeRegExp(seat) + "'")
-        if (!registration.test(text)) continue
-        const at = text.search(registration)
-        // A `name: '<seat>'` with no `slots.register(` before it is a type declaration (the family's seam
-        // spells the seat's metadata on its own interface), not a contribution: nothing to judge.
-        const open = text.lastIndexOf('register(', at)
-        if (open < 0) continue
-        const args = callText(text, open + 'register'.length)
-        const occupant = lastArgument(args.slice(1, -1))
-        const body = componentBody(text, occupant)
-        if (body === undefined) {
-          notes.push(pkg.dir + '/' + String(rel) + ': occupant of ' + seat + ' (' + occupant + ') is not a function declaration in this file — geometry unchecked, declare the icon as a named function')
-          continue
-        }
-        checked += 1
-        // NOT `problems`: that is this guard's own violation list, and pushing into a local of the same
-        // name appends to the array being iterated (the loop then never ends).
-        const found = occupantProblems(body)
-        for (const problem of found) {
-          problems.push(pkg.dir + '/' + String(rel) + ': occupant of ' + seat + ' (' + occupant + ') ' + problem + ' — draw at the size the seat passes (the row owns the glyph slot, its inset and the gap)')
+        const registration = new RegExp("name:\\s*'" + escapeRegExp(seat) + "'", 'g')
+        // Every contribution must be judged, not only the first `name:` hit in
+        // the file (SC1c-05); a second occupant used to escape geometry checks.
+        for (const match of text.matchAll(registration)) {
+          const at = match.index ?? 0
+          // A `name: '<seat>'` with no `slots.register(` before it is a type declaration (the family's seam
+          // spells the seat's metadata on its own interface), not a contribution: nothing to judge.
+          const open = text.lastIndexOf('register(', at)
+          if (open < 0) continue
+          const args = callText(text, open + 'register'.length)
+          const occupant = lastArgument(args.slice(1, -1))
+          const body = componentBody(text, occupant)
+          if (body === undefined) {
+            notes.push(pkg.dir + '/' + String(rel) + ': occupant of ' + seat + ' (' + occupant + ') is not a function declaration in this file — geometry unchecked, declare the icon as a named function')
+            continue
+          }
+          checked += 1
+          // NOT `problems`: that is this guard's own violation list, and pushing into a local of the same
+          // name appends to the array being iterated (the loop then never ends).
+          const found = occupantProblems(body)
+          for (const problem of found) {
+            problems.push(pkg.dir + '/' + String(rel) + ': occupant of ' + seat + ' (' + occupant + ') ' + problem + ' — draw at the size the seat passes (the row owns the glyph slot, its inset and the gap)')
+          }
         }
       }
     }
@@ -400,6 +403,12 @@ if (upstream !== undefined) {
     }
   }
   notes.push(seats.size + ' parameterized seat(s) on the platform line, ' + checked + ' occupant(s) judged')
+  // A run that registered no occupant judged nothing; exiting 0 would call an
+  // unchecked geometry surface green (SC1c-05).
+  if (seats.size > 0 && checked === 0) {
+    console.error('verify-client-seats: cannot decide — the platform line declares ' + seats.size + ' parameterized seat(s) but no occupant was judged')
+    process.exit(2)
+  }
 } else {
   notes.push('no --upstream: parameterized-seat geometry is UNCHECKED')
 }
