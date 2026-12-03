@@ -39,12 +39,22 @@ export const STATE_DOCUMENT_VERSION = 1
 /** A review-state row with its provider-owned eviction stamp. */
 export type StoredReviewState = ReviewStateRecord & { updatedAt?: number }
 
+/** One row that failed validation and was set aside instead of failing the whole store (C5-04). */
+export interface QuarantinedStateRecord {
+  readonly table: 'review' | 'pending' | 'curator'
+  readonly key: string
+  readonly reason: string
+  readonly raw: unknown
+}
+
 /** The complete durable state document. */
 export interface StateDocument {
   version: typeof STATE_DOCUMENT_VERSION
   review: Record<string, StoredReviewState>
   curator: CuratorStateRecord | null
   pending: Record<string, PendingRecord>
+  /** Invalid rows preserved verbatim; they are excluded from the typed view and never silently dropped on write. */
+  quarantined?: QuarantinedStateRecord[]
 }
 
 /** A consumer-facing snapshot without provider-only review stamps. */
@@ -52,6 +62,7 @@ export interface StateDocumentSnapshot {
   readonly review: Record<string, StoredReviewState>
   readonly curator: CuratorStateRecord | null
   readonly pending: Record<string, PendingRecord>
+  readonly quarantined?: QuarantinedStateRecord[]
 }
 
 const invalid = (message: string): never => {
@@ -80,14 +91,34 @@ export function parseStateDocument(text: string | null): StateDocument {
   if (typeof review !== 'object' || review === null || Array.isArray(review)) invalid('review must be an object')
   if (typeof pending !== 'object' || pending === null || Array.isArray(pending)) invalid('pending must be an object')
   const document = emptyStateDocument()
+  // Preserve rows quarantined by an earlier load; they must survive a write,
+  // not be silently dropped just because the typed view excludes them.
+  if (Array.isArray(candidate.quarantined)) {
+    const inherited: QuarantinedStateRecord[] = []
+    for (const entry of candidate.quarantined) {
+      if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue
+      const row = entry as Record<string, unknown>
+      const table = row.table
+      if (table !== 'review' && table !== 'pending' && table !== 'curator') continue
+      if (typeof row.key !== 'string' || typeof row.reason !== 'string') continue
+      inherited.push({ table, key: row.key, reason: row.reason, raw: row.raw })
+    }
+    if (inherited.length > 0) document.quarantined = inherited
+  }
   for (const [sessionId, record] of Object.entries(review as Record<string, unknown>)) {
     const issue = recordIssue(REVIEW_STATE_TABLE, record)
-    if (issue !== null) invalid(`review[${sessionId}]: ${issue}`)
+    if (issue !== null) {
+      ;(document.quarantined ??= []).push({ table: 'review', key: sessionId, reason: issue, raw: record })
+      continue
+    }
     document.review[sessionId] = cloneRecord(record as StoredReviewState)
   }
   for (const [key, record] of Object.entries(pending as Record<string, unknown>)) {
     const issue = recordIssue(PENDING_TABLE, record)
-    if (issue !== null) invalid(`pending[${key}]: ${issue}`)
+    if (issue !== null) {
+      ;(document.quarantined ??= []).push({ table: 'pending', key, reason: issue, raw: record })
+      continue
+    }
     const pendingRecord = cloneRecord(record as PendingRecord)
     // A hand-written/legacy slot whose key drifted from record.id is reachable
     // by claim/resolve only after re-keying; the canonical id wins.
@@ -100,15 +131,27 @@ export function parseStateDocument(text: string | null): StateDocument {
   const curator = candidate.curator
   if (curator !== undefined && curator !== null) {
     const issue = recordIssue(CURATOR_STATE_TABLE, curator)
-    if (issue !== null) invalid('curator: ' + issue)
-    document.curator = cloneRecord(curator as CuratorStateRecord)
+    if (issue !== null) {
+      ;(document.quarantined ??= []).push({ table: 'curator', key: 'curator', reason: issue, raw: curator })
+    } else {
+      document.curator = cloneRecord(curator as CuratorStateRecord)
+    }
   }
   return document
 }
 
 /** Canonical serialization used by both providers. */
 export function serializeStateDocument(document: StateDocument): string {
-  return JSON.stringify(document, null, 2) + '\n'
+  // `quarantined` is only written when non-empty: an untouched document keeps
+  // its historical bytes, and a quarantined row is preserved across writes.
+  const body: Record<string, unknown> = {
+    version: document.version,
+    review: document.review,
+    curator: document.curator,
+    pending: document.pending,
+  }
+  if (document.quarantined !== undefined && document.quarantined.length > 0) body.quarantined = document.quarantined
+  return JSON.stringify(body, null, 2) + '\n'
 }
 
 /** Read and validate a document from an IO path; missing text is an empty document. */
@@ -122,6 +165,7 @@ export function snapshotStateDocument(document: StateDocument): StateDocumentSna
     review: document.review,
     curator: document.curator,
     pending: document.pending,
+    ...(document.quarantined === undefined || document.quarantined.length === 0 ? {} : { quarantined: document.quarantined }),
   }
 }
 
