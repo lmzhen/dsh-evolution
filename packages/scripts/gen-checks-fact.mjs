@@ -28,7 +28,8 @@
  *   --check  exit 1 when the asset differs from the derived form (drift gate)
  */
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { writeFileAtomic } from './lib-atomic-write.mjs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -152,5 +153,5 @@ if (check) {
       process.exit(1)
     }
   }
-writeFileSync(ASSET, text)
+writeFileAtomic(ASSET, text)
 console.log(stamp + ' -> wrote ' + ASSET + ' (facts=' + next.facts.length + ')')

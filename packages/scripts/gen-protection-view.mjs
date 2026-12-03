@@ -9,7 +9,8 @@
  *
  * Usage: node packages/scripts/gen-protection-view.mjs [--json] [--out <path>]
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { writeFileAtomic } from './lib-atomic-write.mjs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -87,4 +88,4 @@ else {
   console.log('protection-view: rows=' + view.rows + ' distinct=' + view.distinctProtections + ' no-protection=' + view.noIndependentProtection + ' duplicate-groups=' + view.duplicateGroups + ' (' + view.rowsInDuplicateGroups + ' rows)')
   for (const group of duplicates.slice(0, 12)) console.log('  ' + group.ids.length + 'x  ' + group.key + '  <- ' + group.ids.join(', '))
 }
-writeFileSync(out, JSON.stringify(view, null, 2) + '\n')
+writeFileAtomic(out, JSON.stringify(view, null, 2) + '\n')

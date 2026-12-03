@@ -3,7 +3,8 @@
 // It owns no scan of its own: the candidate set has exactly one implementation
 // (verify-test-lines.mjs --full), so the two sides cannot drift apart again.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { writeFileAtomic } from "./lib-atomic-write.mjs";
 import { join } from "node:path";
 import { REPO_ROOT } from "./lib-env.mjs";
 
@@ -27,5 +28,5 @@ for (const c of reading.fullCandidates ?? []) {
   rows.push({ spec: c.file, id: c.id, kind: c.kind, expectLine, status: "expected", reasonRef: c.file + ":1", expiry, owner });
 }
 const payload = { generatedBy: "gen-test-lines.mjs", measuredAt: reading.measuredAt, tree: reading.tree, specDigest: reading.specDigest, testLines: rows };
-writeFileSync(join(ROOT, "packages", "scripts", "family-test-lines.json"), JSON.stringify(payload, null, 2) + "\n", "utf8");
+writeFileAtomic(join(ROOT, "packages", "scripts", "family-test-lines.json"), JSON.stringify(payload, null, 2) + "\n", "utf8");
 console.log(JSON.stringify({ wrote: "packages/scripts/family-test-lines.json", candidates: reading.candidates, entries: rows.length, tree: reading.tree }));
