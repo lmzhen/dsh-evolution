@@ -13,8 +13,22 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const dist = process.argv[2]
-const platformVersion = process.argv[3] ?? '0.2.2-rc.5'
 if (!dist) { console.error('usage: prepare-packed-platform.mjs <dist-dir> [platform-version]'); process.exit(2) }
+// The packed artifact carries the platform line it was built for. A hard-coded
+// default silently judged a different cohort than the bytes under test (SC2b-08).
+let platformVersion = process.argv[3]
+if (platformVersion === undefined) {
+  for (const candidate of [join(dist, 'platform-line.json'), join(dist, '..', 'platform-line.json')]) {
+    try {
+      const line = JSON.parse(await readFile(candidate, 'utf8'))
+      if (typeof line.version === 'string' && line.version !== '') { platformVersion = line.version; break }
+    } catch { /* try the next candidate */ }
+  }
+}
+if (platformVersion === undefined) {
+  console.error('prepare-packed-platform: no platform-line.json under ' + dist + ' and no explicit platform version')
+  process.exit(2)
+}
 const manifest = JSON.parse(await readFile(join(dist, 'manifest.json'), 'utf8'))
 const tarballs = Object.values(manifest)
 if (tarballs.length === 0) { console.error('prepare-packed-platform: empty manifest'); process.exit(1) }
