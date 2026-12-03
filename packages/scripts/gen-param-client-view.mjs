@@ -147,7 +147,7 @@ for (const entry of registry.entries) {
   })
   sections.set(namespace, fields)
 }
-const ordered = [...sections.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1)
+const ordered = [...sections.entries()].sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)
 
 /**
  * Which bundle mounts which generated namespace (G2). The roster may be absent (a
@@ -171,7 +171,7 @@ function rowSeats() {
       .sort()
     if (rows.length > 0) seats.push({ bundle, rows })
   }
-  return seats.sort((a, b) => a.bundle < b.bundle ? -1 : 1)
+  return seats.sort((a, b) => a.bundle < b.bundle ? -1 : a.bundle > b.bundle ? 1 : 0)
 }
 const seats = rowSeats()
 // A card whose row no bundle mounts can never render: fail loud instead of shipping a dead

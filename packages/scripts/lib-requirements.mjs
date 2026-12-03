@@ -151,6 +151,14 @@ export function validateRequirements(model) {
     else if (!existsSync(join(model.root, item.owner, 'package.json'))) problem(problems, id + ' owner package does not exist: ' + item.owner)
     if (!ranks.has(item?.authority)) problem(problems, id + ' has unknown authority: ' + String(item?.authority))
     if (item?.priority !== undefined && !['P0', 'P1', 'P2', 'P3'].includes(item.priority)) problem(problems, id + ' has invalid priority: ' + String(item.priority))
+    // SC2a-10: `disposition` was read at scoring time without validation, so a
+    // hand-written `waived` zeroed a gap with no reason, owner or expiry.
+    if (item?.disposition !== undefined && !['n/a', 'waived'].includes(item.disposition)) problem(problems, id + ' has invalid disposition: ' + String(item.disposition))
+    if (item?.disposition === 'waived') {
+      for (const field of ['reason', 'owner', 'expiry']) {
+        if (typeof item[field] !== 'string' || item[field].trim() === '') problem(problems, id + ' waived without ' + field)
+      }
+    }
     if (item?.scoring !== undefined && typeof item.scoring !== 'boolean') problem(problems, id + ' scoring must be boolean')
     const criteria = asArray(item?.criteria)
     if (criteria === null || criteria.length === 0) problem(problems, id + ' has no criteria')

@@ -140,7 +140,7 @@ function byPackage(messages) {
   const packages = new Map()
   for (const [key, row] of Object.entries(messages)) {
     const dot = key.indexOf('.')
-    if (dot <= 0) throw new Error(catalog.namespace + '.' + key + ': keys are "<package directory>.<field>"')
+    if (dot <= 0) throw new Error(key + ': keys are "<package directory>.<field>" (byPackage has no catalog in scope)')
     const directory = key.slice(0, dot)
     const field = key.slice(dot + 1)
     if (!packages.has(directory)) packages.set(directory, new Map())
