@@ -61,6 +61,7 @@ if (installer === undefined) { console.error('verify-cohort-host: install-layere
 const installerCwd = valueOf('--installer-cwd') === undefined ? ROOT : resolve(valueOf('--installer-cwd'))
 
 const COHORT_HOME_MARKER = '.evolution-cohort-home'
+let installKind = 'clean'
 if (!keep && existsSync(home)) {
   // `--home` used to recursively delete ANY existing directory; a typo that
   // pointed at the real DSH home destroyed it (SC1c-04). Only an empty target
@@ -69,6 +70,7 @@ if (!keep && existsSync(home)) {
     console.error('verify-cohort-host: refusing to delete non-empty ' + home + ' (no ' + COHORT_HOME_MARKER + '); pass a fresh/empty directory')
     process.exit(2)
   }
+  installKind = 'replaced'
   rmSync(home, { recursive: true, force: true })
 }
 mkdirSync(home, { recursive: true })
@@ -128,10 +130,17 @@ try {
     process.exit(1)
   }
   const report = JSON.parse(smoke.stdout)
+  // The reading must describe the version this run was asked to verify; a
+  // stale dist used to be recorded under the caller-supplied version (SC1c-03).
+  const expectedFamily = version.replace(/^v/, '')
+  if (!String(report.family ?? '').startsWith(expectedFamily)) {
+    console.error('verify-cohort-host: host reports family version ' + String(report.family) + ', expected ' + expectedFamily)
+    process.exit(1)
+  }
   const inactive = Array.isArray(report.inactive) ? report.inactive : []
   const reading = {
     version,
-    install: 'clean',
+    install: installKind,
     boot: 200,
     activeRows: Array.isArray(report.active) ? report.active.length : 0,
     expectedActiveRows: (Number.isInteger(report.expected) ? report.expected : 0) - inactive.length,
