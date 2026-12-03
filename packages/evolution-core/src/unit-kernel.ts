@@ -482,8 +482,10 @@ export class UnitKernel {
       }
       try {
         await this.hooks?.committed?.({ unitId, changed, ops: eventOps, roots: validation.roots.map(root => root.name) })
-      } catch {
-        // Hooks are audit/history/event side effects; a completed write must not be rolled back by one.
+      } catch (error) {
+        // Hooks are audit/history/event side effects; a completed write must not be
+        // rolled back by one — but the loss has to be visible (C6-06).
+        warnings.push('committed hook failed: ' + (error instanceof Error ? error.message : String(error)))
       }
       result = { ok: true, unitId, dryRun: false, changed, errors: [], ...(warnings.length === 0 ? {} : { warnings }) }
     } catch (error) {

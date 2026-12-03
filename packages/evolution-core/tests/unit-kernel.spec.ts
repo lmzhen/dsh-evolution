@@ -434,6 +434,13 @@ class BumpAfterWriteIo extends MemoryIo {
     expect(events).toEqual([result.unitId + ':1'])
   })
 
+  it('C6-06: a throwing committed hook stays a warning, not a silent loss', async () => {
+    const io = new MemoryIo(); io.files.set('source/SKILL.md', 'old')
+    const result = await unit(io, { hooks: { committed() { throw new Error('hook down') } } }).apply(request())
+    expect(result.ok).toBe(true)
+    expect(result.warnings?.join('\n')).toContain('committed hook failed: hook down')
+  })
+
   it('calls rolledBack hook after a rollback', async () => {
     const io = new MemoryIo()
     io.files.set('source/SKILL.md', 'old-a')
