@@ -893,6 +893,8 @@ export class SkillLibrary {
   /** Boot reconciliation for a missing head manifest (full-manifest writer follow-up). */
   private readonly treeManifestRecoverer: (() => Promise<void>) | undefined
   private readonly pendingTreeUnits: { readonly unitId: string; readonly ops: readonly { readonly target: string; readonly after: string | null }[] }[] = []
+  /** C6-02: tree-change snapshots are pruned every N commits, not only on recovery. */
+  private treeCommitsSincePrune = 0
   readonly root: string
   /** The ONE read face owner/health/panel consume; a thin adapter, not a store. */
   readonly model: SkillModel
@@ -1164,12 +1166,17 @@ export class SkillLibrary {
       snapshots: unitSnapshotPort(this.io, unitHome),
       targetKeyResolver: keys => this.canonicalLockKeys(keys),
       ...options,
-      ...(publisher === undefined && afterCommit === undefined ? {} : {
-        afterCommit: async (event) => {
-          await afterCommit?.(event)
-          if (publisher !== undefined) this.pendingTreeUnits.push({ unitId: event.unitId, ops: event.ops })
-        },
-      }),
+      afterCommit: async (event) => {
+        await afterCommit?.(event)
+        if (publisher !== undefined) this.pendingTreeUnits.push({ unitId: event.unitId, ops: event.ops })
+        // Keep the snapshot/journal home bounded on the normal write path too:
+        // recovery-only pruning meant `keep` never engaged without a stale unit.
+        this.treeCommitsSincePrune += 1
+        if (this.treeCommitsSincePrune >= 50) {
+          this.treeCommitsSincePrune = 0
+          await pruneTreeChangeUnits(this.io, unitHome).catch(() => {})
+        }
+      },
     })
   }
 
