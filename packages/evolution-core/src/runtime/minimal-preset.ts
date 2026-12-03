@@ -10,6 +10,7 @@
  * @module @deepseek-ai/dsh-evolution-core/runtime/minimal-preset
  */
 import type { Context } from '@deepseek-ai/cordis'
+import { scopeOf } from '@deepseek-ai/dsh-evolution-platform/values/scope'
 
 // platform-declaration anchor: sessionProjections is declared in core PLATFORM_SERVICE_PROBES.
 
@@ -60,8 +61,12 @@ export function installMinimalPresetGuard(ctx: Context): void {
     if (disposers.has(key)) return
     const tools = (agent.ctx as { tools?: ScopedTools } | undefined)?.tools
     if (tools?.restrict === undefined) return
+    // The platform signature is `get(name, scope?: ScopeKey)`; passing the
+    // Agent object silently resolved nothing, so the deny list stayed empty
+    // (C4-08). Ask in the agent's scalar scope, like sessionSeesFamilyTools.
+    const scope = agent.ctx === undefined ? undefined : scopeOf(agent.ctx as Context)
     const known = MINIMAL_PRESET_DENY_TOOLS.filter(name => {
-      try { return tools.get?.(name, agent) !== undefined } catch { return false }
+      try { return tools.get?.(name, scope) !== undefined } catch { return false }
     })
     if (known.length === 0) return
     try {
