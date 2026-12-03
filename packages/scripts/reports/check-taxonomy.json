@@ -449,6 +449,7 @@
         "evolution-core::tests/authority.spec.ts",
         "evolution-core::tests/citations.spec.ts",
         "evolution-core::tests/commit-merge-fence-lease.spec.ts",
+        "evolution-core::tests/commit-merge-read-failure.spec.ts",
         "evolution-core::tests/commit-merge-revision.spec.ts",
         "evolution-core::tests/commit-merge.spec.ts",
         "evolution-core::tests/concurrency-kit.spec.ts",
@@ -1181,6 +1182,7 @@
         "evolution-core::tests/authority.spec.ts",
         "evolution-core::tests/citations.spec.ts",
         "evolution-core::tests/commit-merge-fence-lease.spec.ts",
+        "evolution-core::tests/commit-merge-read-failure.spec.ts",
         "evolution-core::tests/commit-merge-revision.spec.ts",
         "evolution-core::tests/commit-merge.spec.ts",
         "evolution-core::tests/concurrency-kit.spec.ts",
@@ -1844,6 +1846,7 @@
         "evolution-core::tests/authority.spec.ts",
         "evolution-core::tests/citations.spec.ts",
         "evolution-core::tests/commit-merge-fence-lease.spec.ts",
+        "evolution-core::tests/commit-merge-read-failure.spec.ts",
         "evolution-core::tests/commit-merge-revision.spec.ts",
         "evolution-core::tests/commit-merge.spec.ts",
         "evolution-core::tests/concurrency-kit.spec.ts",
@@ -2438,7 +2441,7 @@
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 489
+      "specs": 490
     },
     "ci-only": {
       "gates": 10,
@@ -2446,16 +2449,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 489
+      "specs": 490
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 560
+      "specs": 561
     }
   },
   "specs": {
-    "total": 560,
-    "marked": 560,
+    "total": 561,
+    "marked": 561,
     "unmarked": 0
   }
 }
