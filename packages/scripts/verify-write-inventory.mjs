@@ -22,7 +22,7 @@ const argv = process.argv.slice(2)
 // report "not armed" on a tree it never looked at (review P2-11).
 const VALUE_FLAGS = new Set(['--home', '--profile'])
 const positionals = argv.filter((arg, index) => !arg.startsWith('--') && !VALUE_FLAGS.has(argv[index - 1] ?? ''))
-const root = positionals[0] ?? 'packages/evolution'
+const root = positionals[0] ?? 'packages'
 const strict = argv.includes('--strict') || process.env.DSH_EVOLUTION_ARCH_STRICT === '1'
 const homeIndex = argv.indexOf('--home')
 const homeArg = homeIndex >= 0 ? argv[homeIndex + 1] : (process.env.DSH_HOME && process.env.DSH_HOME.trim() !== '' ? process.env.DSH_HOME : undefined)
@@ -36,6 +36,12 @@ if (!existsSync(root)) {
 
 const inventoryPath = join(root, INVENTORY)
 if (!existsSync(inventoryPath)) {
+  // A strict run claims to judge the write table; a missing table means it
+  // never looked, so it must not exit 0 (SC1b-03).
+  if (strict) {
+    console.error('verify-write-inventory: cannot decide — --strict requires ' + INVENTORY + ' under ' + root)
+    process.exit(2)
+  }
   console.log('verify-write-inventory: not armed: no ' + INVENTORY + ' under ' + root)
   process.exit(0)
 }
