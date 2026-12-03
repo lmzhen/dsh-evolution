@@ -21,12 +21,13 @@ void _nodeProviderIsSeam
 export const name = 'evolution-io-node'
 export const inject = ['evolutionIo']
 
-// P2-3 (v15): the provider is a MODULE-level singleton. `nodeEvolutionIo()`
-// carries no per-instance state (its cross-call bookkeeping, e.g.
-// `pendingSelfCleanup`, is already module-level in core), so instances are
-// interchangeable — a single identity makes the registry's identical-object
-// idempotency work: a second apply (HMR / re-mounted row) re-registers the
-// SAME object and gets the original dispose instead of "already registered".
+// P2-3 (v15): the provider is a MODULE-level singleton. `nodeEvolutionIo()`'s
+// cross-call bookkeeping is module-level in core (the same-path write queue is
+// PROCESS_WRITE_QUEUES, not an instance field — C7-01), so instances serialize
+// through the same queue; the single identity still makes the registry's
+// identical-object idempotency work: a second apply (HMR / re-mounted row)
+// re-registers the SAME object and gets the original dispose instead of
+// "already registered".
 const provider: EvolutionIo = { name: 'node', ...nodeEvolutionIo() }
 
 export function apply(ctx: Context): void {

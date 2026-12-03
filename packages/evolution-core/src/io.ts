@@ -389,6 +389,14 @@ export function isCommittedWarning(error: unknown): boolean {
  * `withFileLock`. The earlier claim that a `ctx.fs` provider supplied it was never true — no such
  * provider exists in the family source.
  */
+/**
+ * Process-wide same-path write queue (C7-01). It is module state, not per
+ * `nodeEvolutionIo()` instance: two backends created over the same home must
+ * serialize the same path, and the provider row's "instances are
+ * interchangeable" claim is only true when the queue is shared.
+ */
+const PROCESS_WRITE_QUEUES = new Map<string, Promise<unknown>>()
+
 export function nodeEvolutionIo(): EvolutionIoLike {
   /**
    * v43 S1-4: delegates to the canonical `isMissingPath` (probe.ts) — one
@@ -412,16 +420,15 @@ export function nodeEvolutionIo(): EvolutionIoLike {
    * that shares a directory across processes must take that lock too. The durable tmp + rename
    * commit stays here — crash atomicity and mutual exclusion are different concerns.
    */
-  const queues = new Map<string, Promise<unknown>>()
   const inProcessWrite = async <T>(path: string, run: () => Promise<T>): Promise<T> => {
-    const previous = queues.get(path) ?? Promise.resolve()
+    const previous = PROCESS_WRITE_QUEUES.get(path) ?? Promise.resolve()
     const result = previous.then(run, run)
     const settled = result.then(() => {}, () => {})
-    queues.set(path, settled)
+    PROCESS_WRITE_QUEUES.set(path, settled)
     try {
       return await result
     } finally {
-      if (queues.get(path) === settled) queues.delete(path)
+      if (PROCESS_WRITE_QUEUES.get(path) === settled) PROCESS_WRITE_QUEUES.delete(path)
     }
   }
 
