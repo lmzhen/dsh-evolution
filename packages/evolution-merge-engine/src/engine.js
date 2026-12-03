@@ -37,11 +37,14 @@ function wrapJudgeStage(stage, runner) {
       const cfg = Object.assign({}, ctx.cfg)
       const resolution = resolveJudge(cfg, ctx.env)
       if (cfg.judge === 'auto') cfg.judge = resolution.mode
+      // runPipeline receives `state` only when credentials were supplied; the
+      // judge stage must not assume that optional channel exists (PKG-07).
+      const state = ctx.state ?? (ctx.state = {})
       if (cfg.judge === 'stub2' && env.semantic && env.semantic.floors_used) {
         cfg.stub2_floors = { body: env.semantic.floors_used.body, summary: env.semantic.floors_used.summary }
-        ctx.state.stub2Floors = cfg.stub2_floors
+        state.stub2Floors = cfg.stub2_floors
       }
-      ctx.state.judgeMode = cfg.judge
+      state.judgeMode = cfg.judge
       const [verdicts, stats] = await judgeCascade(env.rerank.ranked, env.semantic.byPath, cfg, path.join(ctx.out, 'prompts'), runner)
       return { data: { verdicts, fallback: resolution.fallback }, stats, counters: { pairs: verdicts.length } }
     }
@@ -61,7 +64,7 @@ async function runWithRunner({ corpusDir, outDir, cfg, signal, onProgress, runne
   const degradation = assessDegradation({ res, cfg })
   const pairs = res.stages.find(s => s.id === 'candidates')?.data?.pairs
   let ledgerAfter
-  if (cfg.ledger_path) {
+  if (cfg.ledger_path && pairs !== undefined) {
     const allPairs = [...pairs.keys()].map(k => k.split('\u0000'))
     ledger.mark(cfg.ledger_path, allPairs, { run_out: outDir })
     ledgerAfter = Object.keys(ledger.load(cfg.ledger_path)).length

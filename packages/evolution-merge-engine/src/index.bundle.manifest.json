@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "entry": "src/index.js",
   "bundle": "src/index.bundle.js",
-  "bundleSha256": "6123126082457fd51ae8fe2912b3975ea27d7bdc03b475c395e424ac719c18d7",
-  "sourceSha256": "98879c7866901f4120bb65b9edc855526ed88d3bf7ccc1991076fc083287dfbf",
+  "bundleSha256": "b3ccb5b9c05dd3a1ab42840673854b3a56ddd6c80da7e88433651b95888e42d4",
+  "sourceSha256": "e20613df2b56e598689f1c6ba85026446f1a337b82a38a16ada663dba34a703a",
   "sourceFiles": [
     {
       "path": "src/engine.js",
-      "sha256": "6b7441f7d607440a9852558550fb2f9161d1772ab6dd599f474c813530efce82"
+      "sha256": "7c82dcca02c42fdfd63bf5f08bc51aec470973b5e4a8f20a6e79897a3da53e5b"
     },
     {
       "path": "src/index.js",
