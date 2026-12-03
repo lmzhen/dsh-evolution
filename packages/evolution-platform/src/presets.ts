@@ -36,6 +36,9 @@ export function presetsPort(ctx: Context): PresetsPort | undefined {
       if (registry.mount === undefined) throw new Error('agentPresets service has no mount()')
       return registry.mount(target, id)
     },
-    composedPreset: (target) => registry.composedPreset?.(target),
+    composedPreset: (target) => {
+      if (registry.composedPreset === undefined) throw new Error('agentPresets service has no composedPreset()')
+      return registry.composedPreset(target)
+    },
   }
 }
