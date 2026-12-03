@@ -183,6 +183,7 @@
         "evolution-core::tests/store/tree-manifest-boundary.spec.ts",
         "evolution-core::tests/store/tree-manifest.spec.ts",
         "evolution-core::tests/store/usage-sidecar-v2.spec.ts",
+        "evolution-core::tests/support-read-fold.spec.ts",
         "evolution-core::tests/target-writer.spec.ts",
         "evolution-core::tests/text-budgets.spec.ts",
         "evolution-core::tests/text-metrics.spec.ts",
@@ -592,6 +593,7 @@
         "evolution-core::tests/store/usage-sidecar-v2.spec.ts",
         "evolution-core::tests/subagent-channel.spec.ts",
         "evolution-core::tests/support-file-cap.spec.ts",
+        "evolution-core::tests/support-read-fold.spec.ts",
         "evolution-core::tests/support-remove-entry.spec.ts",
         "evolution-core::tests/target-writer.spec.ts",
         "evolution-core::tests/text-budgets.spec.ts",
@@ -1322,6 +1324,7 @@
         "evolution-core::tests/store/usage-sidecar-v2.spec.ts",
         "evolution-core::tests/subagent-channel.spec.ts",
         "evolution-core::tests/support-file-cap.spec.ts",
+        "evolution-core::tests/support-read-fold.spec.ts",
         "evolution-core::tests/support-remove-entry.spec.ts",
         "evolution-core::tests/target-writer.spec.ts",
         "evolution-core::tests/text-budgets.spec.ts",
@@ -1990,6 +1993,7 @@
         "evolution-core::tests/store/usage-sidecar-v2.spec.ts",
         "evolution-core::tests/subagent-channel.spec.ts",
         "evolution-core::tests/support-file-cap.spec.ts",
+        "evolution-core::tests/support-read-fold.spec.ts",
         "evolution-core::tests/support-remove-entry.spec.ts",
         "evolution-core::tests/target-writer.spec.ts",
         "evolution-core::tests/text-budgets.spec.ts",
@@ -2426,11 +2430,11 @@
   "counts": {
     "fast": {
       "gates": 70,
-      "specs": 174
+      "specs": 175
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 487
+      "specs": 488
     },
     "ci-only": {
       "gates": 10,
@@ -2438,16 +2442,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 487
+      "specs": 488
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 558
+      "specs": 559
     }
   },
   "specs": {
-    "total": 558,
-    "marked": 558,
+    "total": 559,
+    "marked": 559,
     "unmarked": 0
   }
 }
