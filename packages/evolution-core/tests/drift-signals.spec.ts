@@ -156,6 +156,14 @@ describe('computeDriftSignals', () => {
     expect(cluster?.detail ?? '').toContain('key=align')
   })
 
+  it('dedup truncation without groups is unknown, not pass (C8-06)', () => {
+    const snapshots = Array.from({ length: 800 }, (_, i) => ({ name: 's' + String(i), body: '# S' + String(i) + '\n\nunique' + String(i) + '\n' }))
+    const report = computeDriftSignals(snapshots)
+    const dedup = findDriftSignal(report.library, 'dedup_group')
+    expect(dedup?.verdict).toBe('unknown')
+    expect(dedup?.value).toBe('truncated')
+  })
+
   it('library signals are always present (pass=none when no group/cluster exists)', () => {
     const report = computeDriftSignals([
       { name: 'alpha-tool', body: HEALTHY },

@@ -247,7 +247,9 @@ export function computeDriftSignals(snapshots: ReadonlyArray<DriftSkillSnapshot>
   const dedupTruncation = dedup.truncated ? ' (dedup scan truncated at the pair-comparison budget)' : ''
   library.push(
     dedup.groups.length === 0
-      ? sig('dedup_group', 'pass', `none${dedupTruncation}`, 'size >= 2')
+      ? dedup.truncated
+        ? sig('dedup_group', 'unknown', 'truncated', 'size >= 2', 'the pair-comparison budget was exhausted before every pair was examined; no groups found so far is not "none"')
+        : sig('dedup_group', 'pass', 'none', 'size >= 2')
       : sig('dedup_group', 'over', `${dedup.groups.map(group => group.join(', ')).join(' | ')}${dedupTruncation}`, 'size >= 2', `members=${dedup.groups.map(group => group.join('|')).join(';')}`),
   )
 
