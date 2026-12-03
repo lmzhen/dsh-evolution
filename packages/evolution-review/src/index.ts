@@ -24,7 +24,7 @@ declare module '@deepseek-ai/dsh-llm' {
 }
 import { SessionId } from '@deepseek-ai/dsh-evolution-platform/values'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-evolution-platform/contract'
-import { advanceReview, clearReviewChannel, makeKeyedSerialQueue, markReviewChannel, sweepReviewChannelSessions, withReviewContext, type EvolutionReviewScheduledEvent, type ReviewDebt, type ReviewKind, type ReviewState } from '@deepseek-ai/dsh-evolution-core'
+import { advanceReview, clearReviewChannel, makeKeyedSerialQueue, markReviewChannel, sweepReviewChannelSessions, withReviewContext, emitEvolution, type EvolutionReviewScheduledEvent, type ReviewDebt, type ReviewKind, type ReviewState } from '@deepseek-ai/dsh-evolution-core'
 import { assertSkillsRootAliasRetired } from '@deepseek-ai/dsh-evolution-core/skills'
 import type {} from '@deepseek-ai/dsh-evolution-core/state'
 import { liveBool, unwrapLive, PROMPT_BUNDLE, reviewPrompt, verifyPromptBundle, INJECT_COMPLETION_SKILL_REVIEW_PROMPT, MAX_TIMER_DELAY_MS, DEFAULT_REVIEW_MEMORY_INTERVAL, DEFAULT_REVIEW_SKILL_INTERVAL, DEFAULT_REVIEW_TIMEOUT_MS, DEFAULT_SKILL_REVIEW_TRIGGER, DEFAULT_SKILL_REVIEW_COMPLETION_MIN_TOOL_CALLS, DEFAULT_SUBSTANTIVE_MIN_AGENT_CHARS, DEFAULT_SUBSTANTIVE_MIN_TOOL_CALLS, DEFAULT_SUBSTANTIVE_MIN_USER_CHARS, clampOnce, pickWithPolicy, userSetKeys } from '@deepseek-ai/dsh-evolution-core'
@@ -65,7 +65,7 @@ import { SessionScopedState } from './session-state.ts'
  */
 function emitReviewScheduled(ctx: Context, event: EvolutionReviewScheduledEvent): void {
   try {
-    ctx.emit('evolution/review-scheduled', event)
+    emitEvolution(ctx, 'evolution/review-scheduled', event)
   } catch (emitError) {
     ctx.logger.warn(`dsh-evolution-review: review-scheduled emit failed: ${emitError instanceof Error ? emitError.message : String(emitError)}`)
   }
@@ -684,7 +684,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       // synchronously-throwing listener (cordis emit calls listeners directly)
       // must not replace the original failure with an unhandled rejection.
       try {
-        ctx.emit('evolution/review-error', { sessionId: session.id })
+        emitEvolution(ctx, 'evolution/review-error', { sessionId: session.id })
       } catch (emitError) {
         ctx.logger.warn(`dsh-evolution-review: review-error emit failed: ${emitError instanceof Error ? emitError.message : String(emitError)}`)
       }
@@ -1256,7 +1256,7 @@ function snapshotReviewParent(agent: Agent): Agent {
         if (leaseRenewTimer !== undefined) clearInterval(leaseRenewTimer)
         const finishedAt = Date.now()
         try {
-          ctx.emit('evolution/review-completed', {
+          emitEvolution(ctx, 'evolution/review-completed', {
             version: 1,
             reviewId,
             taskId: reviewId,
@@ -1297,7 +1297,7 @@ function snapshotReviewParent(agent: Agent): Agent {
         }
         try {
           const ok = (action: typeof actions[number]): boolean => action.status === 'ok'
-          ctx.emit('evolution/plan-applied', {
+          emitEvolution(ctx, 'evolution/plan-applied', {
             sessionId: String(session.id),
             planId: reviewId,
             memoryApplied: actions.filter(action => action.type === 'memory' && ok(action)).length,

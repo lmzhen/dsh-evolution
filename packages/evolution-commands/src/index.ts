@@ -10,7 +10,7 @@ import { settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 // by `vendor/hmr/src/index.ts`. The probes are capability checks — absence degrades a feature and
 // `/evolution doctor` reports it.
 import type { Context, Volatile } from '@deepseek-ai/cordis'
-import { createSubagentChannel, authorityFrom, homeFenceFrom, mutationLockFrom, GOVERNANCE_PROMPT_TEMPLATE, withReviewContext } from '@deepseek-ai/dsh-evolution-core'
+import { createSubagentChannel, authorityFrom, homeFenceFrom, mutationLockFrom, GOVERNANCE_PROMPT_TEMPLATE, withReviewContext, emitEvolution } from '@deepseek-ai/dsh-evolution-core'
 import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-core/http-routes'
 import { assembleDoctorInputs } from './doctor-view.ts'
 import { makeDiagnosticsRoutes } from './diagnostics-route.ts'
@@ -1030,7 +1030,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
             return result.ok ? ok(result.message) : err(result.message)
           }
           case 'skills.refresh': {
-            ctx.emit('evolution/skills-refresh')
+            emitEvolution(ctx, 'evolution/skills-refresh')
             return ok(t('command.skillsRefresh'))
           }
           case 'replay': {

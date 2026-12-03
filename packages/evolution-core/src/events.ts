@@ -18,6 +18,31 @@ import type { EvolutionPlanAppliedEvent, EvolutionSkillMutatedEvent } from './co
 export type { EvolutionPlanAppliedEvent, EvolutionSkillMutatedEvent } from './contract.ts'
 import type { ReviewKind } from './signals.ts'
 
+/** Minimal emitter shape: one event name and an optional payload. */
+interface EvolutionEmitContext {
+  emit(name: string, payload?: unknown): void
+  logger?: { warn?(line: string): void }
+}
+
+/**
+ * Emit one family event without letting a listener exception unwind the
+ * producer (API-3-05). Cordis `emit` calls every listener synchronously with no
+ * isolation, so a throwing consumer used to fail the write that emitted it;
+ * the warning keeps the failure observable without turning it into the
+ * producer's error.
+ * @param ctx - the emitting context.
+ * @param name - event name.
+ * @param payload - optional event payload.
+ */
+export function emitEvolution(ctx: EvolutionEmitContext, name: string, payload?: unknown): void {
+  try {
+    ctx.emit(name, payload)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    ctx.logger?.warn?.('evolution: listener for ' + name + ' threw: ' + message)
+  }
+}
+
 export interface EvolutionReviewScheduledEvent {
   /** Owning session (payload v2): process events carry no session envelope. */
   sessionId: string

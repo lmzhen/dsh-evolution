@@ -131,7 +131,7 @@ function pointerBlock(rel: string, sectionText: string): string[] {
 function collisionsNote(collisions: readonly string[]): string {
   return collisions.length === 0 ? '' : ` collisions: ${collisions.slice(0, 5).join(', ')}`
 }
-import type { EvolutionSkillMutatedEvent } from './events.ts'
+import { emitEvolution, type EvolutionSkillMutatedEvent } from './events.ts'
 
 // G3a: process-local sequence so two tree changes in one millisecond still get distinct unit ids.
 let nextUnitSeq = 0
@@ -5277,7 +5277,7 @@ export function newSkillLibrary(options: NewSkillLibraryOptions): SkillLibrary {
     root,
     effectiveIo,
     limits,
-    ctx ? (event) => { ctx.emit('evolution/skill-mutated', event) } : undefined,
+    ctx ? (event) => { emitEvolution(ctx, 'evolution/skill-mutated', event) } : undefined,
     transact,
     // Copied once, here: the library holds the array for its lifetime and must
     // not alias a config object the caller still owns.
