@@ -45,6 +45,24 @@ import { commitSkillAction, isReadOnlySkillAction, skillActionOf } from './skill
 /** F-2: the read-only criterion is the action table's mutates flag. */
 const isReadOnlyAction = isReadOnlySkillAction
 
+/**
+ * Every skill directory one action may WRITE. The cross-source gate and the
+ * approval tree summary used to inspect only `name`; an extract writes its
+ * owner (`to_skill`), which can be a different skill (T1-04).
+ */
+export function skillWriteRoots(action: unknown, args: Record<string, unknown>): string[] {
+  const roots = new Set<string>()
+  if (typeof args.name === 'string' && args.name.trim() !== '') roots.add(args.name.trim())
+  if (action === 'extract' && Array.isArray(args.extract)) {
+    for (const entry of args.extract) {
+      if (typeof entry !== 'object' || entry === null) continue
+      const toSkill = (entry as { to_skill?: unknown }).to_skill
+      if (typeof toSkill === 'string' && toSkill.trim() !== '') roots.add(toSkill.trim())
+    }
+  }
+  return [...roots]
+}
+
 export const name = 'tool-skill-manage'
 /**
  * `evolutionMutationAuthority` is deliberately NOT injected. Cordis inject names are
@@ -1649,11 +1667,13 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       // exactly as before.
       // T2-05/A20: per-CALL (never closure state — a view from an earlier call must not be reused).
       let crossSourceView: readonly SkillSummary[] | null = null
-      if (typeof args.name === 'string' && args.name !== '' && !isReadOnlyAction(args.action)) {
-        // S1-B2: the shared gate (same body the replay runner runs).
-        const gate = await crossSourceRefusal(args.name)
+      const writeRoots = isReadOnlyAction(args.action) ? [] : skillWriteRoots(args.action, args as unknown as Record<string, unknown>)
+      for (const root of writeRoots) {
+        // S1-B2: the shared gate (same body the replay runner runs); T1-04:
+        // every root the action writes, not only `name` (extract writes to_skill).
+        const gate = await crossSourceRefusal(root)
         if (gate.refusal !== null) return { ok: false, message: gate.refusal, skills: [] }
-        crossSourceView = gate.view
+        crossSourceView = gate.view ?? crossSourceView
       }
       // The write-admission sequence, ADMISSION point (design §3). It runs BEFORE the approval
       // seam, so a write that is refused is never staged: on an approval-enabled deployment a
@@ -1920,11 +1940,16 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       // sat pending. Same action exemptions as the tool path.
       const replayAction = operation.action
       if (!isReadOnlyAction(replayAction)) {
-        return crossSourceRefusal(operation.name, 'replay').then((gate) => {
-          if (gate.refusal !== null) return { ok: false, message: `${gate.refusal}（在批准时重新检查：该写入暂存期间目录排名发生了变化）`, skills: [] }
+        return (async () => {
+          let replayView: readonly SkillSummary[] | undefined
+          for (const root of skillWriteRoots(replayAction, operation as unknown as Record<string, unknown>)) {
+            const gate = await crossSourceRefusal(root, 'replay')
+            if (gate.refusal !== null) return { ok: false, message: `${gate.refusal}（在批准时重新检查：该写入暂存期间目录排名发生了变化）`, skills: [] }
+            replayView = gate.view ?? replayView
+          }
           // The replay reuses the gate's own observation too (A20): the re-checked write pays one pass.
-          return replay(gate.view ?? undefined)
-        })
+          return await replay(replayView)
+        })()
       }
       return replay()
     }, preview)
