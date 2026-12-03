@@ -69,7 +69,13 @@ export function abortLink(signal: AbortSignal | undefined, timeoutMs: number): {
   const controller = new AbortController()
   const timer = setTimeout(() => { controller.abort(new Error('subagent turn timeout')) }, timeoutMs)
   const onAbort = (): void => { controller.abort(signal?.reason) }
-  signal?.addEventListener('abort', onAbort, { once: true })
+  if (signal?.aborted === true) {
+    // A signal that was ALREADY aborted never fires `abort` again; the child
+    // used to launch anyway and run to its timeout (C4-02 / API-3-03).
+    controller.abort(signal.reason)
+  } else {
+    signal?.addEventListener('abort', onAbort, { once: true })
+  }
   return {
     controller,
     cleanup: () => {
