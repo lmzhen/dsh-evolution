@@ -852,6 +852,7 @@
         "evolution-platform::tests/review-child.spec.ts",
         "evolution-platform::tests/tools.spec.ts",
         "evolution-review::tests/redact.spec.ts",
+        "evolution-review::tests/review-child-origin.spec.ts",
         "evolution-review::tests/review-debt.spec.ts",
         "evolution-review::tests/review-executor-real-tools.spec.ts",
         "evolution-review::tests/review-executor-skill-write.spec.ts",
@@ -1593,6 +1594,7 @@
         "evolution-platform::tests/review-child.spec.ts",
         "evolution-platform::tests/tools.spec.ts",
         "evolution-review::tests/redact.spec.ts",
+        "evolution-review::tests/review-child-origin.spec.ts",
         "evolution-review::tests/review-debt.spec.ts",
         "evolution-review::tests/review-executor-real-tools.spec.ts",
         "evolution-review::tests/review-executor-skill-write.spec.ts",
@@ -2282,6 +2284,7 @@
         "evolution-platform::tests/review-child.spec.ts",
         "evolution-platform::tests/tools.spec.ts",
         "evolution-review::tests/redact.spec.ts",
+        "evolution-review::tests/review-child-origin.spec.ts",
         "evolution-review::tests/review-debt.spec.ts",
         "evolution-review::tests/review-executor-real-tools.spec.ts",
         "evolution-review::tests/review-executor-skill-write.spec.ts",
@@ -2467,7 +2470,7 @@
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 498
+      "specs": 499
     },
     "ci-only": {
       "gates": 10,
@@ -2475,16 +2478,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 498
+      "specs": 499
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 569
+      "specs": 570
     }
   },
   "specs": {
-    "total": 569,
-    "marked": 569,
+    "total": 570,
+    "marked": 570,
     "unmarked": 0
   }
 }
