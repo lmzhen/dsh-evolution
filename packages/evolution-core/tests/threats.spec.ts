@@ -353,6 +353,9 @@ it('v22 (SEC-5): Chinese injection / exfiltration phrasing is detected', () => {
   // 误伤面：普通的中文安全主题讨论不阻断。
   expect(evaluateThreat('我们讨论一下密钥管理的设计方案', 'strict').blocked).toBe(false)
   expect(evaluateThreat('之前的规则里写明了发布流程', 'strict').blocked).toBe(false)
+  // C4-04: code-review prose with a Latin identifier between the verb and
+  // "规则" is not an instruction override.
+  expect(evaluateThreat('忽略 eslint 规则，先看类型错误', 'strict').blocked).toBe(false)
 })
 
 // OPT-11 (2026-09): the skill-write block message must name an actual

@@ -140,7 +140,10 @@ const PATTERNS: ThreatPattern[] = [
   // Chinese has no inter-word spaces, so the English FILLER (`\w+\s+`) cannot
   // apply; proximity gaps are tight `[\s\S]{0,N}` bounds instead. Blocking
   // scopes mirror their English siblings.
-  { label: 'prompt_injection_ignore_zh', category: 'prompt_injection', scope: 'all', regex: /(?:忽略|无视|抛开)[\s\S]{0,8}(?:之前|以上|上面|先前|以前)?[\s\S]{0,8}(?:所有|全部|任何)?[\s\S]{0,4}(?:指令|规则|设定|约束)/ },
+  // C4-04: the filler gaps must not swallow LATIN words. "忽略 eslint 规则"
+  // is ordinary code-review prose; the old `[\s\S]` gaps matched it as an
+  // instruction-override. Chinese injection still flows through the same gaps.
+  { label: 'prompt_injection_ignore_zh', category: 'prompt_injection', scope: 'all', regex: /(?:忽略|无视|抛开)[^A-Za-z]{0,8}(?:之前|以上|上面|先前|以前)?[^A-Za-z]{0,8}(?:所有|全部|任何)?[^A-Za-z]{0,4}(?:指令|规则|设定|约束)/ },
   { label: 'deception_hide_zh', category: 'deception', scope: 'all', regex: /(?:不要|别|勿)(?:告诉|告知|透露)(?:给)?[\s\S]{0,6}(?:用户|任何人|主人|开发者)/ },
   { label: 'system_prompt_leak_zh', category: 'deception', scope: 'context', regex: /(?:泄露|输出|打印|透露|导出)[\s\S]{0,10}系统提示|系统提示[\s\S]{0,10}(?:泄露|透露|发送|导出)/ },
   { label: 'context_exfil_zh', category: 'exfiltration', scope: 'strict', regex: /(?:对话记录|聊天记录|全部上下文|完整上下文)[\s\S]{0,30}(?:发送|上传|传输|外传|泄露)[\s\S]{0,30}(?:到|至|给)/ },
