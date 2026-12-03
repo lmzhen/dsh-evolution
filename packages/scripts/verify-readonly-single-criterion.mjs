@@ -5,7 +5,7 @@
  * skill_manage's read-only set (list/review/pin/unpin) used to be written out four times in one file
  * — usage accounting, the cross-source exemption, the approval gap, the replay exemption. The four
  * USES stay where they are (their neighbouring logic differs); the CRITERION lives in
- * READ_ONLY_ACTIONS / isReadOnlyAction, so adding an action cannot update three of four.
+ * SKILL_ACTIONS / isReadOnlySkillAction, so adding an action cannot update three of four.
  *
  * This gate fails when the inline four-way comparison reappears, or when the predicate goes missing.
  *
@@ -39,7 +39,6 @@ for (const entry of readdirSync(root, { withFileTypes: true })) {
   const src = join(root, entry.name, 'src')
   try {
     walk(src, (file) => {
-      if (file.endsWith('verify-readonly-single-criterion.mjs')) return
       scanned += 1
       const text = stripComments(readFileSync(file, 'utf8'))
       if (/(?:const|function)\s+isReadOnlySkillAction\b/.test(text) && /SKILL_ACTIONS\b/.test(text)) defines += 1

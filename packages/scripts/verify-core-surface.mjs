@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 /** Guard the core root barrel: write-engine modules live in the ./write subpath. */
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join as joinPath } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { join } from 'node:path'
 
 const root = process.argv[2] ?? process.cwd()
-const scriptSibling = joinPath(dirname(fileURLToPath(import.meta.url)), '..', 'evolution-core')
+const scriptSibling = join(dirname(fileURLToPath(import.meta.url)), '..', 'evolution-core')
 const packageRoot = existsSync(join(root, 'packages/evolution-core'))
   ? join(root, 'packages/evolution-core')
   : existsSync(join(root, 'evolution-core'))
@@ -14,8 +13,11 @@ const packageRoot = existsSync(join(root, 'packages/evolution-core'))
     : scriptSibling
 const index = readFileSync(join(packageRoot, 'src/index.ts'), 'utf8')
 const stars = [...index.matchAll(/^export \* from '([^']+)'/gm)].map(match => match[1])
+// A NAMED re-export of the same module bypassed the old star-only scan; the
+// surface rule is about the module, not the export syntax (SC1b-11).
+const exportedSources = [...index.matchAll(/^export\s+(?:\*|\{[^}]*\})\s+from\s+'([^']+)'/gm)].map(match => match[1])
 const writeOwned = ['./unit-kernel.ts', './mutation-storage-adapter.ts', './unit-claim.ts', './unit-journal.ts', './unit-storage.ts', './unit-undo.ts', './unit-undo-plan.ts', './unit-members.ts']
-const leaked = stars.filter(path => writeOwned.includes(path))
+const leaked = exportedSources.filter(path => writeOwned.includes(path))
 if (leaked.length > 0) {
   console.error('verify-core-surface: write modules leaked back into the root barrel: ' + leaked.join(', '))
   process.exit(1)

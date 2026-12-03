@@ -21,7 +21,7 @@ import { stripComments } from './lib-source-text.mjs'
 const root = process.argv[2] ?? 'packages'
 // The command surface is TypeScript: import it through a file URL (Node strips the types).
 const pkg = resolve(root, 'evolution-commands/src')
-const { HOST_COMMAND_DEFS, entryName, summaryOf } = await import(pathToFileURL(join(pkg, 'registry.ts')).href)
+const { HOST_COMMAND_DEFS, VALUE_FLAGS, entryName, summaryOf } = await import(pathToFileURL(join(pkg, 'registry.ts')).href)
 const { parseSubcommand, isParseFailure } = await import(pathToFileURL(join(pkg, 'parse.ts')).href)
 const sourcePath = join(pkg, 'index.ts')
 const handlerDir = join(pkg, 'host-commands')
@@ -84,7 +84,6 @@ for (const name of tableIds) {
 // D (P2/D3): the parser's value-flag list and the table's authored `flags` kinds are two
 // declarations of ONE fact — which flags take a value. Parse the table, not the prose: the
 // usage line is documentation, while `flags` is the declaration the help/surface read.
-const { VALUE_FLAGS } = await import(pathToFileURL(join(pkg, 'registry.ts')).href)
 const takingInFlags = new Set()
 for (const entry of HOST_COMMAND_DEFS) {
   for (const flag of entry.flags ?? []) if (flag.kind === 'value') takingInFlags.add(flag.name)
