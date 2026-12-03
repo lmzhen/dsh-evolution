@@ -30,8 +30,17 @@ const root = process.argv[2] ?? 'packages'
 const MEDIUM = [/(^|[\\/])evolution-core[\\/]src[\\/]io\.ts$/, /evolution-core[\\/]src[\\/]io-platform\.ts$/, /evolution-io-node[\\/]src[\\/]/]
 /** sync verbs, and the async frees — but NOT a method call (`.rename(`, `.remove(`). */
 const SYNC_VERB = /(?<![.\w])(rmSync|unlinkSync|renameSync|copyFileSync|writeFileSync|mkdirSync|appendFileSync)\s*\(/
+/** `import fs from 'node:fs'` then `fs.writeFileSync(...)` is the same raw call (SC1b-02). */
+const NAMESPACE_SYNC_VERB = /\b(?:fs|nodeFs|syncFs)\.(rmSync|unlinkSync|renameSync|copyFileSync|writeFileSync|mkdirSync|appendFileSync)\s*\(/
 const ASYNC_FREE = /(?<![.\w])(rm|unlink|rename|copyFile)\s*\(/
-const ASYNC_ALLOWED = /node:fs\/promises/
+/** Lock/claim control files own OS-level primitives; their paths are not domain writes. */
+const ASYNC_CONTROL = [
+  /evolution-core[\\/]src[\\/]authority\.ts$/,
+  /evolution-merge[\\/]src[\\/]target-claim\.ts$/,
+]
+/** B: a non-medium module that imports node:fs and exports its own writer is a second door. */
+const FS_IMPORT = /(?:from\s+['"]node:fs(?:\/promises)?['"]|require\(\s*['"]node:fs(?:\/promises)?['"]\s*\))/
+const EXPORTED_MUTATOR = /export\s+(?:async\s+)?(?:function|const)\s+([A-Za-z_$][\w$]*(?:write|remove|rename|copy|unlink)[\w$]*)\b/
 const problems = []
 let scanned = 0
 
@@ -52,12 +61,20 @@ for (const dir of readdirSync(root)) {
       if (MEDIUM.some((pattern) => pattern.test(file))) return
       scanned += 1
       const code = stripComments(readFileSync(file, 'utf8'))
+      const namespaceMutator = NAMESPACE_SYNC_VERB.exec(code)
+      if (namespaceMutator !== null) {
+        problems.push(file + ': calls a raw fs mutation through a namespace (' + namespaceMutator[1] + ') — go through the io seam: ' + namespaceMutator[0])
+      }
+      const exportedMutator = FS_IMPORT.test(code) ? EXPORTED_MUTATOR.exec(code) : null
+      if (exportedMutator !== null) {
+        problems.push(file + ': exports its own writer (' + exportedMutator[1] + ') over node:fs — a second door needs the seam, not a private wrapper')
+      }
       for (const line of code.split(String.fromCharCode(10))) {
         if (SYNC_VERB.test(line)) {
           problems.push(file + ': calls a raw fs mutation — go through the io seam (or, if this IS a medium, add it to MEDIUM): ' + line.trim().slice(0, 80))
           continue
         }
-        if (ASYNC_FREE.test(line) && !ASYNC_ALLOWED.test(code)) {
+        if (ASYNC_FREE.test(line) && !ASYNC_CONTROL.some((pattern) => pattern.test(file))) {
           problems.push(file + ': calls a bare ' + (ASYNC_FREE.exec(line)?.[1] ?? '') + '() — go through the io seam: ' + line.trim().slice(0, 80))
         }
       }
