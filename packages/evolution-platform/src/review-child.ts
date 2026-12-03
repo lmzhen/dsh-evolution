@@ -114,7 +114,13 @@ export async function createReviewChildAgent(parent: unknown, taskId: string, op
     if (options.ptc === true) {
       if (scope === undefined) throw new PtcExecutorUnavailableError('the parent has no scoped context')
       const plugin = await loadPtcExecutor()
-      await scope.ctx.plugin(plugin as never, {} as never)
+      const fiber = await scope.ctx.plugin(plugin as never, {} as never)
+      // `ctx.plugin` resolves a PENDING fiber too; only a committed fiber proves
+      // the PTC executor actually mounted (API1-02).
+      const mounted = fiber as unknown as { readonly committed?: unknown; readonly uid?: number | null }
+      if (mounted.committed === undefined || mounted.uid === null) {
+        throw new PtcExecutorUnavailableError('the PTC executor fiber did not become active (its dependencies are not satisfied)')
+      }
     }
     return {
       agent,
