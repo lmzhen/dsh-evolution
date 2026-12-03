@@ -1,8 +1,8 @@
 {
   "generatedBy": "gen-test-lines.mjs",
-  "measuredAt": "2026-12-03T17:04:22.494Z",
-  "tree": "4f610b26a",
-  "specDigest": "600aad30b3d1ceff7466406db1b1cbbe2ef4388d960590912285d7bf28eacaae",
+  "measuredAt": "2026-12-03T17:10:18.254Z",
+  "tree": "a94ec2619",
+  "specDigest": "501be509a13577db543e9874176c10070f546d94b59f9201744f394f9ccf03a2",
   "testLines": [
     {
       "spec": "packages/evolution-activity/tests/learning-graph/graph.spec.ts",

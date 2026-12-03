@@ -860,6 +860,7 @@
         "evolution-review::tests/review-mode-default.spec.ts",
         "evolution-review::tests/review-notice.spec.ts",
         "evolution-review::tests/review-ptc-channel.spec.ts",
+        "evolution-review::tests/review-ptc-write-lock.spec.ts",
         "evolution-review::tests/review-write-locks.spec.ts",
         "evolution-review::tests/session-state-ownership.spec.ts",
         "evolution-skill-discovery::tests/projection-journal.spec.ts",
@@ -1602,6 +1603,7 @@
         "evolution-review::tests/review-mode-default.spec.ts",
         "evolution-review::tests/review-notice.spec.ts",
         "evolution-review::tests/review-ptc-channel.spec.ts",
+        "evolution-review::tests/review-ptc-write-lock.spec.ts",
         "evolution-review::tests/review-write-locks.spec.ts",
         "evolution-review::tests/session-state-ownership.spec.ts",
         "evolution-skill-discovery::tests/projection-journal.spec.ts",
@@ -2292,6 +2294,7 @@
         "evolution-review::tests/review-mode-default.spec.ts",
         "evolution-review::tests/review-notice.spec.ts",
         "evolution-review::tests/review-ptc-channel.spec.ts",
+        "evolution-review::tests/review-ptc-write-lock.spec.ts",
         "evolution-review::tests/review-write-locks.spec.ts",
         "evolution-review::tests/review.spec.ts",
         "evolution-review::tests/session-state-ownership.spec.ts",
@@ -2470,7 +2473,7 @@
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 499
+      "specs": 500
     },
     "ci-only": {
       "gates": 10,
@@ -2478,16 +2481,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 499
+      "specs": 500
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 570
+      "specs": 571
     }
   },
   "specs": {
-    "total": 570,
-    "marked": 570,
+    "total": 571,
+    "marked": 571,
     "unmarked": 0
   }
 }
