@@ -577,6 +577,7 @@
         "evolution-core::tests/skill-write-plan.spec.ts",
         "evolution-core::tests/skill-write-service.spec.ts",
         "evolution-core::tests/snapshot-restore-postcopy-list.spec.ts",
+        "evolution-core::tests/snapshot-retention-unreadable.spec.ts",
         "evolution-core::tests/state-store.spec.ts",
         "evolution-core::tests/state/activation.spec.ts",
         "evolution-core::tests/state/domain/compatibility.spec.ts",
@@ -1312,6 +1313,7 @@
         "evolution-core::tests/skill-write-plan.spec.ts",
         "evolution-core::tests/skill-write-service.spec.ts",
         "evolution-core::tests/snapshot-restore-postcopy-list.spec.ts",
+        "evolution-core::tests/snapshot-retention-unreadable.spec.ts",
         "evolution-core::tests/state-store.spec.ts",
         "evolution-core::tests/state/activation.spec.ts",
         "evolution-core::tests/state/domain/compatibility.spec.ts",
@@ -1982,6 +1984,7 @@
         "evolution-core::tests/skill-write-plan.spec.ts",
         "evolution-core::tests/skill-write-service.spec.ts",
         "evolution-core::tests/snapshot-restore-postcopy-list.spec.ts",
+        "evolution-core::tests/snapshot-retention-unreadable.spec.ts",
         "evolution-core::tests/state-store.spec.ts",
         "evolution-core::tests/state/activation.spec.ts",
         "evolution-core::tests/state/domain/compatibility.spec.ts",
@@ -2447,7 +2450,7 @@
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 492
+      "specs": 493
     },
     "ci-only": {
       "gates": 10,
@@ -2455,16 +2458,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 492
+      "specs": 493
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 563
+      "specs": 564
     }
   },
   "specs": {
-    "total": 563,
-    "marked": 563,
+    "total": 564,
+    "marked": 564,
     "unmarked": 0
   }
 }
