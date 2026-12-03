@@ -4603,7 +4603,7 @@ export class SkillLibrary {
       origin,
       roots: [{ name, protection: 'write' }],
       rootDirs: { [name]: dir },
-      ops: [{ kind: 'delete', target, expected: before, skill: name }],
+      ops: [{ kind: 'delete', target, ...(anchor === undefined ? {} : { expected: before }), skill: name }],
       auditAction: 'remove_file',
       auditSummary: `removed ${filePath}`,
       eventAction: 'remove_file',
