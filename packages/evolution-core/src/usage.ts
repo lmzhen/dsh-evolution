@@ -607,7 +607,10 @@ export async function updateSuppressedNames(
       let parsed: { version?: unknown } | null = null
       try {
         parsed = JSON.parse(current) as { version?: unknown } | null
-      } catch {
+      } catch (error) {
+        // Never overwrite bytes we could not parse — but a silent return made the
+        // freeze indistinguishable from a dead pipeline (C7-04).
+        console.warn(`suppression sidecar ${suppressedFile(root)} is unreadable (${error instanceof Error ? error.message : String(error)}); writes stay frozen and the bytes are preserved until it is repaired`)
         return current
       }
       if (parsed !== null && typeof parsed.version === 'number' && parsed.version > SUPPRESSED_FILE_VERSION) {

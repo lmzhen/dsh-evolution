@@ -319,9 +319,18 @@ describe('usage sidecar field normalization (P2-3)', () => {
     expect(await io.readText(`${usageFile(root)}.corrupt`)).toBe(original)
     // The sidecar healed: the task's write landed on the fresh map.
     expect(await io.readText(usageFile(root))).toContain('healed-after-quarantine')
-    // The suppressed sidecar keeps its own semantics (unchanged by L-1).
+    // The suppressed sidecar keeps its own semantics (unchanged by L-1), but an
+    // unparsable body now SAYS it is frozen instead of failing silently (C7-04).
     await io.writeText(join(root, '.curator-suppressed.json'), 'not-json either')
-    await updateSuppressedNames(root, io, (names) => { names.add('x') })
+    const suppressedWarnings: string[] = []
+    const originalWarn = console.warn
+    console.warn = (message: unknown) => { suppressedWarnings.push(String(message)) }
+    try {
+      await updateSuppressedNames(root, io, (names) => { names.add('x') })
+    } finally {
+      console.warn = originalWarn
+    }
+    expect(suppressedWarnings.join('\n')).toContain('suppression sidecar')
     expect(await io.readText(join(root, '.curator-suppressed.json'))).toBe('not-json either')
   })
 
