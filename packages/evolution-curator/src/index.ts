@@ -66,7 +66,7 @@ import { type SkillHealthVerdict } from '@deepseek-ai/dsh-evolution-core/skills'
 import { evolutionHome, DEFAULT_CURATOR_INTERVAL_HOURS, DEFAULT_MIN_IDLE_HOURS, DEFAULT_STALE_AFTER_DAYS, DEFAULT_ARCHIVE_AFTER_DAYS, clampedNumber, clampOnce, liveBool, unwrapLive, pickWithPolicy, userSetKeys } from '@deepseek-ai/dsh-evolution-core'
 import { type SkillActionResult, type SkillWriteResult } from '@deepseek-ai/dsh-evolution-core/skills'
 import { DEFAULT_HEALTH_THRESHOLDS, softBodyTokenBudget } from '@deepseek-ai/dsh-evolution-core/skills'
-import { INSTANCE_KEYS, HomeAuthority, claimInstance, contentHash, isPresent, isUnknown, paramRowId, probeList, probeText, readNumberParam, releaseInstance, reportTime, reportsSweepLockTarget, sweepReports as sweepRunReports, sessionLastEventTime, transactIo } from '@deepseek-ai/dsh-evolution-core'
+import { INSTANCE_KEYS, sharedHomeAuthority, claimInstance, contentHash, isPresent, isUnknown, paramRowId, probeList, probeText, readNumberParam, releaseInstance, reportTime, reportsSweepLockTarget, sweepReports as sweepRunReports, sessionLastEventTime, transactIo } from '@deepseek-ai/dsh-evolution-core'
 import { entryTarget } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { SkillVersion } from '@deepseek-ai/dsh-evolution-core/skills'
 import { WriteAnchor } from '@deepseek-ai/dsh-evolution-core/skills'
@@ -1179,7 +1179,7 @@ export class EvolutionCurator extends Service {
   private async withMergeTreeLock<T>(body: () => Promise<T>): Promise<T> {
     const fence = this.currentHomeFence()
     if (fence !== undefined) return await fence.run(body)
-    const authority = new HomeAuthority({ home: evolutionHome() })
+    const authority = sharedHomeAuthority({ home: evolutionHome() })
     return await authority.runExclusive('tree', body)
   }
 

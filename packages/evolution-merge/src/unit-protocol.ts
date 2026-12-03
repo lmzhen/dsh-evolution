@@ -1,7 +1,7 @@
 /** G2 opaque UnitTransaction. Core owns prepare/commit/verify/rollback lifecycle. */
 import { createHash } from "node:crypto";
 import type { EvolutionIoLike, SkillLimits } from '@deepseek-ai/dsh-evolution-core';
-import { HomeAuthority, leaseAsTreeLock, type AuthorityLease, type TreeLock } from '@deepseek-ai/dsh-evolution-core';
+import { sharedHomeAuthority, leaseAsTreeLock, type AuthorityLease, type TreeLock } from '@deepseek-ai/dsh-evolution-core';
 import type { HomeFence, HomeFenceLease } from '@deepseek-ai/dsh-evolution-core';
 import {
   readUnitEvidence,
@@ -446,7 +446,7 @@ export class MergeUnitTransactions implements UnitTransaction {
     if (liveFence !== undefined) {
       fenceLease = await liveFence.acquire();
     } else {
-      const fallback = new HomeAuthority({ home: this.options.home, waitMs: this.options.waitMs ?? 5000 });
+      const fallback = sharedHomeAuthority({ home: this.options.home, waitMs: this.options.waitMs ?? 5000 });
       const fallbackLease: AuthorityLease | undefined = await fallback.lease("tree").catch(() => undefined);
       if (fallbackLease === undefined) throw new Error("tree lock unavailable");
       fenceLease = { lock: leaseAsTreeLock(fallbackLease), release: async () => { await fallbackLease.release() } };

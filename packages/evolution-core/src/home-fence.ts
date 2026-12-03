@@ -7,7 +7,7 @@
  * release is recorded on the authority instead of poisoning every later writer.
  * @module @deepseek-ai/dsh-evolution-core/home-fence
  */
-import { AuthorityBusyError, HomeAuthority, type AuthorityReleaseFailure, type TreeLock } from './authority.ts'
+import { AuthorityBusyError, HomeAuthority, sharedHomeAuthority, type AuthorityReleaseFailure, type TreeLock } from './authority.ts'
 
 export interface HomeFenceOptions {
   /** Evolution home; the authority's lock lives under `<home>/.authority/`. */
@@ -57,7 +57,7 @@ export class HomeFence {
   private readonly authority: HomeAuthority
 
   constructor(options: HomeFenceOptions) {
-    this.authority = options.authority ?? new HomeAuthority({
+    this.authority = options.authority ?? sharedHomeAuthority({
       home: options.home,
       ...(options.waitMs === undefined ? {} : { waitMs: options.waitMs }),
     })

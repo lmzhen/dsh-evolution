@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { HomeAuthority } from '../src/authority.ts'
-import { HomeFence, HomeFenceError } from '../src/home-fence.ts'
+import { HomeFence } from '../src/home-fence.ts'
 
 /**
  * W9-authority: the fence is now a lease adapter over the authority. These tests keep the public
@@ -26,13 +26,23 @@ describe('HomeFence', () => {
     expect(order).toEqual(['a-start', 'a-end', 'b-start', 'b-end'])
   })
 
-  it('reports busy when another live holder has the home', async () => {
+  it('C4-06: two fences over one home share one authority, so a nested write runs inline', async () => {
     const dir = home()
-    const first = new HomeFence({ home: dir, waitMs: 1_000 })
-    const second = new HomeFence({ home: dir, waitMs: 0 })
-    await expect(first.run(async () => {
-      await expect(second.run(async () => {})).rejects.toBeInstanceOf(HomeFenceError)
-    })).resolves.toBeUndefined()
+    const first = new HomeFence({ home: dir, waitMs: 5_000 })
+    const second = new HomeFence({ home: dir, waitMs: 5_000 })
+    await expect(first.run(async () => await second.run(async () => 'nested'))).resolves.toBe('nested')
+  })
+
+  it('C4-06: two fences over one home serialize separate async writers', async () => {
+    const dir = home()
+    const first = new HomeFence({ home: dir, waitMs: 5_000 })
+    const second = new HomeFence({ home: dir, waitMs: 5_000 })
+    const order: string[] = []
+    await Promise.all([
+      first.run(async () => { order.push('a-start'); await sleep(20); order.push('a-end') }),
+      second.run(async () => { order.push('b-start'); order.push('b-end') }),
+    ])
+    expect(order).toEqual(['a-start', 'a-end', 'b-start', 'b-end'])
   })
 
   it('releases the fence when the body throws', async () => {
@@ -55,14 +65,17 @@ describe('HomeFence', () => {
     await expect(fence.run(async () => 'next')).resolves.toBe('next')
   })
 
-  it('serves the lease form used by the mutation units', async () => {
+  it('serves the lease form used by the mutation units and queues a second lease', async () => {
     const dir = home()
     const first = new HomeFence({ home: dir, waitMs: 1_000 })
-    const second = new HomeFence({ home: dir, waitMs: 0 })
+    const second = new HomeFence({ home: dir, waitMs: 1_000 })
     const lease = await first.acquire()
-    await expect(second.acquire()).rejects.toBeInstanceOf(HomeFenceError)
+    let granted = false
+    const pending = second.acquire().then(again => { granted = true; return again })
+    await sleep(20)
+    expect(granted).toBe(false)
     await lease.release()
-    const again = await second.acquire()
+    const again = await pending
     await again.release()
   })
 })

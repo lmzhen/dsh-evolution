@@ -19,7 +19,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { withFileLock as platformFileLock } from '@deepseek-ai/dsh-evolution-platform/values/fs'
 import { isProcessAlive } from './io.ts'
 
@@ -488,4 +488,23 @@ export function leaseAsTreeLock(lease: AuthorityLease): TreeLock {
     assertHeld: async () => lease.assertHeld(),
     release: async () => { await lease.release() },
   }
+}
+
+/**
+ * C4-06: one authority per home INSIDE this process. The re-entrancy context is
+ * tracked per instance, so four independent instances over the same home made a
+ * nested scope wait on the platform lock (a 5s false-busy). Callers that do not
+ * need an isolated lock (all production mounts) share this one.
+ * @param options - home and optional wait budget; the first caller's options win.
+ * @returns the shared authority for the canonicalized home.
+ */
+const SHARED_AUTHORITIES = new Map<string, HomeAuthority>()
+export function sharedHomeAuthority(options: HomeAuthorityOptions): HomeAuthority {
+  const key = resolve(options.home)
+  let existing = SHARED_AUTHORITIES.get(key)
+  if (existing === undefined) {
+    existing = new HomeAuthority({ ...options, home: key })
+    SHARED_AUTHORITIES.set(key, existing)
+  }
+  return existing
 }
