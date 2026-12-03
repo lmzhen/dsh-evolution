@@ -5241,10 +5241,12 @@ export class SkillLibrary {
     // P3 (v17): the snapshot channel has the same stranded-lock hazard as
     // restoreFromArchive (v16 fixed only that entry point) — a writer lock
     // that rode into the snapshot rides back into the live root here, where
-    // its live-pid body structurally closes the writers' self-heal. Sweep
-    // every restored skill directory best-effort.
-    for (const entry of await this.io.list(this.root)) {
-      if (entry.startsWith('.')) continue
+    // its live-pid body structurally closes the writers' self-heal. Sweep it
+    // through the lock port (best effort) — the old empty `io.list` loop did
+    // no sweep AND a failed listing after a COMMITTED restore made the caller
+    // report "restore failed" and run the rollback a second time (C2a-02).
+    try { await this.lockPort().repair?.() } catch (error) {
+      console.warn('evolution-skill-store: restore succeeded but stale lock repair failed: ' + (error instanceof Error ? error.message : String(error)))
     }
   }
 }
