@@ -2702,6 +2702,16 @@ export const HOST_COMMANDS = {
       "de": "Intern",
       "ru": "Внутреннее",
       "pt": "Interno"
+    },
+    "doctor.sessionFold.unknownDetail": {
+      "zh": "平台连接探针不可用，无法判断事件读取通道。",
+      "en": "The platform connection probe is unavailable, so the event channel cannot be judged.",
+      "ja": "プラットフォーム接続プローブが利用できないため、イベント読み取りチャネルを判定できません。",
+      "es": "La sonda de conexión de la plataforma no está disponible; no se puede juzgar el canal de eventos.",
+      "fr": "La sonde de connexion de la plateforme est indisponible : le canal d’événements ne peut pas être jugé.",
+      "de": "Die Plattform-Verbindungssonde ist nicht verfügbar; der Ereigniskanal kann nicht beurteilt werden.",
+      "ru": "Проверка соединения платформы недоступна — канал событий оценить нельзя.",
+      "pt": "A sonda de conexão da plataforma não está disponível; não é possível avaliar o canal de eventos."
     }
   } as const
 

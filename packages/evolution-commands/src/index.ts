@@ -10,7 +10,7 @@ import { settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 // by `vendor/hmr/src/index.ts`. The probes are capability checks — absence degrades a feature and
 // `/evolution doctor` reports it.
 import type { Context, Volatile } from '@deepseek-ai/cordis'
-import { createSubagentChannel, authorityFrom, homeFenceFrom, mutationLockFrom, GOVERNANCE_PROMPT_TEMPLATE, withReviewContext, emitEvolution } from '@deepseek-ai/dsh-evolution-core'
+import { createSubagentChannel, authorityFrom, homeFenceFrom, mutationLockFrom, GOVERNANCE_PROMPT_TEMPLATE, withReviewContext, emitEvolution, isProcessAlive } from '@deepseek-ai/dsh-evolution-core'
 import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-core/http-routes'
 import { assembleDoctorInputs } from './doctor-view.ts'
 import { makeDiagnosticsRoutes } from './diagnostics-route.ts'
@@ -420,9 +420,15 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   const doctorRuns = (): { running: number; orphaned: number } => {
     try {
       const records = runs?.runs() ?? []
-      const running = records.filter(record => (record as unknown as { state?: string }).state === 'running').length
-      const active = runs?.inFlight()
-      return { running, orphaned: Math.max(0, running - (active === undefined ? 0 : 1)) }
+      const running = records.filter(record => (record as unknown as { state?: string }).state === 'running')
+      // K1-02: an ACTIVE run owned by another plane (same DSH_HOME) is not an
+      // orphan. Judge the recorded owner pid, not "running minus this process".
+      const orphaned = running.filter(record => {
+        const ownerPid = (record as unknown as { owner?: { pid?: unknown } }).owner?.pid
+        const pid = typeof ownerPid === 'number' ? ownerPid : (record as unknown as { pid?: unknown }).pid
+        return typeof pid !== 'number' || !isProcessAlive(pid)
+      }).length
+      return { running: running.length, orphaned }
     } catch {
       return { running: 0, orphaned: 0 }
     }

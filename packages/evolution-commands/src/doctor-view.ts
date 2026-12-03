@@ -311,7 +311,9 @@ function runtimeOf(inputs: DoctorInputs, locale: HostLocale): DiagnosticRow[] {
     channelRow(inputs.channels, locale),
     presetRow(inputs.presets, locale),
     hostRow(inputs.host, inputs.hostRouteCount, locale),
-    { key: 'session-fold', label: runtimeLabel(locale, 'session-fold'), status: 'ok', detail: text(locale, 'doctor.sessionFold.detail') },
+    inputs.probes.connection
+      ? { key: 'session-fold', label: runtimeLabel(locale, 'session-fold'), status: 'ok', detail: text(locale, 'doctor.sessionFold.detail') }
+      : { key: 'session-fold', label: runtimeLabel(locale, 'session-fold'), status: 'unknown', detail: text(locale, 'doctor.sessionFold.unknownDetail') },
     missing.length === 0
       ? { key: 'platform-services', label: runtimeLabel(locale, 'platform-services'), status: 'ok', detail: text(locale, 'doctor.services.okDetail') }
       : { key: 'platform-services', label: runtimeLabel(locale, 'platform-services'), status: 'warn', detail: text(locale, 'doctor.services.warnDetail', { missing: missing.join(text(locale, 'doctor.itemSeparator')) }), remedy: text(locale, 'doctor.services.warnRemedy') },
