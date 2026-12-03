@@ -85,6 +85,15 @@ describe('ProjectionRuntime', () => {
     expect(catalogText(restored)).not.toContain('<skill_domains>')
   })
 
+  it('S1-02: a reject decision is untouched and writes no journal or report', async () => {
+    const map = { read: async () => snapshot } as unknown as DomainMapStore
+    const journal = new ProjectionJournal(memoryIo(), 'journal.json')
+    const rt = runtime(map, journal)
+    const rejected: PreStepDecision = { kind: 'reject' }
+    expect(await rt.project(agent(), rejected)).toBe(rejected)
+    expect(rt.report().action).toBe('none')
+  })
+
   it('stops hiding when search becomes unavailable', async () => {
     let searchReady = true
     const map = { read: async () => snapshot } as unknown as DomainMapStore

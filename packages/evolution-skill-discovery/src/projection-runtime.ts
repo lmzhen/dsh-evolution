@@ -218,6 +218,10 @@ export class ProjectionRuntime {
    */
   async project(agent: Agent, decision: PreStepDecision, signal?: AbortSignal | undefined): Promise<PreStepDecision> {
     if (this.ports.mode === 'off') return decision
+    // S1-02: only an `enter` decision admits a new catalog. A `reject` carries
+    // no messages, so projecting it used to journal/mark applied|restored for a
+    // step that never ran.
+    if (decision.kind !== 'enter') return decision
     if (this.ports.isFrozen !== undefined && await this.ports.isFrozen(agent)) return decision
     const { view, snapshot, policy, policyDigest, state } = await this.readState(agent, signal)
     const currentCapture = captureDecisionCatalog(decision)
