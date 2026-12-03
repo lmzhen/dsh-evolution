@@ -108,6 +108,21 @@ const POINTER_REFS_PREFIX = '> 本节引用：'
 const POINTER_REFS_CAP = 12
 
 /**
+ * Append one Markdown block without mixing line endings (C2a-11): a CRLF file
+ * keeps CRLF for the separator AND the appended block, so `contentHash` sees
+ * one consistent file instead of a mixed-EOL body it normalizes away.
+ * @param base - the existing file body (empty for a create).
+ * @param addition - the block to append.
+ * @returns the combined body.
+ */
+export function appendMarkdownBlock(base: string, addition: string): string {
+  if (base === '') return addition
+  const eol = base.includes('\r\n') ? '\r\n' : '\n'
+  const normalized = addition.replace(/\r\n/g, '\n').split('\n').join(eol)
+  return base + eol + eol + normalized
+}
+
+/**
  * The body lines one moved section collapses to: the pointer plus the link list of
  * the support files it cited (excluding the file it moved into).
  * @param rel - the support path the section moved into.
@@ -3520,7 +3535,7 @@ export class SkillLibrary {
           // V24-01: carry the plan-time bytes as the CAS baseline — a read
           // error here reads as null and stays fail-closed at commit (an
           // existing file then counts as drift).
-          writes.push({ target: reference.target, content: base === '' ? reference.content : `${base}\n\n${reference.content}`, expected: previous })
+          writes.push({ target: reference.target, content: appendMarkdownBlock(base, reference.content), expected: previous })
         }
         // V2 (design §16.7): the re-homed support files ride the SAME commit as the
         // merged body — one tree change, one rollback domain, and the body's
@@ -3702,7 +3717,7 @@ export class SkillLibrary {
       const base = previous?.trimEnd() ?? ''
       writes.push({
         target,
-        content: base === '' ? entry.texts.join('\n\n') : `${base}\n\n${entry.texts.join('\n\n')}`,
+        content: appendMarkdownBlock(base, entry.texts.join('\n\n')),
         // V24-01: plan-time bytes as the CAS baseline (fail-closed on a read
         // error: `previous` is null then, so an existing file counts as drift).
         expected: previous,
