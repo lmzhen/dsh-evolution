@@ -4169,8 +4169,14 @@ export class SkillLibrary {
     for (const marker of ['.archive-reason', '.archive-name']) {
       // V27 G8.4: both markers are archive-directory metadata — dropping them is
       // what keeps a restored tree identical to the tree that was archived.
-      if (await this.io.exists(join(dest, marker))) {
-        await this.io.remove(join(dest, marker))
+      // The MOVE already committed the restore: a cleanup failure must not skip
+      // the audit/event below (C2a-05), or the tree changes with no trail.
+      try {
+        if (await this.io.exists(join(dest, marker))) {
+          await this.io.remove(join(dest, marker))
+        }
+      } catch (error) {
+        console.warn(`evolution-skill-store: restored "${name}" but could not remove ${marker}: ${error instanceof Error ? error.message : String(error)}`)
       }
     }
     // P3 (v15): `.mutations.json` documents "records every skill mutation" —
