@@ -24,7 +24,7 @@ export interface EngineReport {
 }
 export type ScreenResult =
   | { ok: true; report: EngineReport }
-  | { ok: false; error: { code: string; stage?: string; retryable?: boolean; detail?: string; exitCode?: number } }
+  | { ok: false; error: { code: string; stage?: string; retryable?: boolean; detail?: string; exitCode?: number; diagnostic?: unknown } }
 export declare function runPipeline(input: Record<string, unknown>): Promise<unknown>
 export declare function buildScanStages(): unknown[]
 export declare function makeConfig(overrides?: Record<string, unknown>): Record<string, unknown>

@@ -72,6 +72,24 @@ async function runWithRunner({ corpusDir, outDir, cfg, signal, onProgress, runne
   return { ok: true, reportDoc: built.reportDoc, sections: built.sections, degradation, strictFail: cfg.strict === true && degradation.degraded }
 }
 
+function scanFailure(scan) {
+  // Preserve the upstream failure object's typed fields: collapsing it with
+  // String() turned a cancellation and a real fault into the same SCAN_FAILED
+  // and dropped `diagnostic` (PKG-01).
+  const error = scan.error
+  if (error !== null && typeof error === 'object') {
+    return {
+      code: typeof error.code === 'string' ? error.code : 'SCAN_FAILED',
+      stage: typeof error.stage === 'string' ? error.stage : 'pipeline',
+      detail: typeof error.detail === 'string' ? error.detail : typeof error.message === 'string' ? error.message : String(error),
+      ...(typeof error.retryable === 'boolean' ? { retryable: error.retryable } : {}),
+      ...(typeof error.exitCode === 'number' ? { exitCode: error.exitCode } : {}),
+      ...(error.diagnostic === undefined ? {} : { diagnostic: error.diagnostic }),
+    }
+  }
+  return { code: 'SCAN_FAILED', stage: 'pipeline', detail: String(error ?? ''), ...(scan.exitCode === undefined ? {} : { exitCode: scan.exitCode }) }
+}
+
 export async function screen(input) {
   const { corpusDir, outDir, signal, onProgress, runner, credentials } = input
   if (!corpusDir || !outDir) return { ok: false, error: { code: 'BAD_INPUT', detail: 'corpusDir/outDir required' } }
@@ -81,11 +99,11 @@ export async function screen(input) {
     if (resolvedJudge.mode === 'deepseek') {
       if (!runner) return { ok: false, error: { code: 'RUNNER_REQUIRED', stage: 'judge', retryable: false } }
       const scan = await runWithRunner({ corpusDir, outDir, cfg, signal, onProgress, runner, ...(credentials === undefined ? {} : { credentials }) })
-      if (!scan.ok) return { ok: false, error: { code: 'SCAN_FAILED', stage: 'pipeline', detail: String(scan.error ?? ''), exitCode: scan.exitCode } }
+      if (!scan.ok) return { ok: false, error: scanFailure(scan) }
       return { ok: true, report: { ...scan, envelope: envelope(corpusDir, outDir) } }
     }
     const scan = await runScan({ corpus: [corpusDir], out: outDir, cfg, signal, onProgress, ...(credentials === undefined ? {} : { credentials }) })
-    if (!scan.ok) return { ok: false, error: { code: 'SCAN_FAILED', stage: 'pipeline', detail: String(scan.error ?? ''), exitCode: scan.exitCode } }
+    if (!scan.ok) return { ok: false, error: scanFailure(scan) }
     return { ok: true, report: { reportDoc: scan.reportDoc, sections: scan.sections, degradation: scan.degradation, strictFail: scan.strictFail, envelope: envelope(corpusDir, outDir) } }
   } catch (err) {
     return { ok: false, error: { code: 'ENGINE_ERROR', detail: String(err && err.stack || err) } }
