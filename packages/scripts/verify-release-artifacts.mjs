@@ -86,6 +86,27 @@ function yamlFiles(dir) {
 }
 
 /**
+ * Resolve one YAML step's `uses:` regardless of whether `uses` or `name` is
+ * the step's first key. `- name:` + newline + `  uses:` was invisible to the
+ * old parser (SC1c-06).
+ * @returns {{ indent: number, uses: string, usesLine: number } | null}
+ */
+function stepUses(text, index) {
+  const direct = /^(\s*)-\s+uses:\s*(\S+)(?:\s+#.*)?$/.exec(text[index])
+  if (direct !== null) return { indent: direct[1].length, uses: direct[2], usesLine: index }
+  const named = /^(\s*)-\s+name:\s*.+$/.exec(text[index])
+  if (named === null) return null
+  const indent = named[1].length
+  for (let j = index + 1; j < text.length; j += 1) {
+    const inner = text[j].length - text[j].trimStart().length
+    if (text[j].trim() !== '' && inner <= indent) break
+    const uses = /^\s*uses:\s*(\S+)(?:\s+#.*)?$/.exec(text[j])
+    if (uses !== null) return { indent, uses: uses[1], usesLine: j }
+  }
+  return null
+}
+
+/**
  * Every upload/download-artifact step of one YAML file.
  * @returns {{ line: number, kind: 'upload'|'download', name: string|undefined, crossRun: boolean }[]}
  */
@@ -93,15 +114,15 @@ function artifactSteps(file) {
   const text = lines(file)
   const steps = []
   for (let i = 0; i < text.length; i += 1) {
-    const head = /^(\s*)-\s+uses:\s*(\S+)(?:\s+#.*)?$/.exec(text[i])
+    const head = stepUses(text, i)
     if (head === null) continue
-    const uses = head[2]
+    const uses = head.uses
     const kind = uses.includes(UPLOAD) ? 'upload' : uses.includes(DOWNLOAD) ? 'download' : undefined
     if (kind === undefined) continue
-    const indent = head[1].length
+    const indent = head.indent
     let name
     let crossRun = false
-    for (let j = i + 1; j < text.length; j += 1) {
+    for (let j = head.usesLine + 1; j < text.length; j += 1) {
       const next = /^(\s*)-\s+\S/.exec(text[j])
       if (next !== null && next[1].length <= indent) break
       const named = /^\s*name:\s*(.+?)\s*$/.exec(text[j])
@@ -129,18 +150,20 @@ function compositeSteps(file) {
       job = header[1]
       continue
     }
-    const uses = /^(\s*)-\s+uses:\s*\.\/\.github\/actions\/([A-Za-z0-9._-]+)\s*(?:#.*)?$/.exec(text[i])
+    const uses = stepUses(text, i)
     if (uses === null) continue
-    const indent = uses[1].length
+    const action = /^\.\/\.github\/actions\/([A-Za-z0-9._-]+)$/.exec(uses.uses)
+    if (action === null) continue
+    const indent = uses.indent
     const inputs = new Map()
-    for (let j = i + 1; j < text.length; j += 1) {
+    for (let j = uses.usesLine + 1; j < text.length; j += 1) {
       if (/^ {2}[A-Za-z0-9_-]+:\s*$/.test(text[j])) break
       const next = /^(\s*)-\s+\S/.exec(text[j])
       if (next !== null && next[1].length <= indent) break
       const input = /^\s+([A-Za-z0-9_-]+):\s*(\S.*?)\s*$/.exec(text[j])
       if (input !== null) inputs.set(input[1], unquote(input[2]))
     }
-    steps.push({ job, action: uses[2], inputs })
+    steps.push({ job, action: action[1], inputs })
   }
   return steps
 }
@@ -237,7 +260,8 @@ function selfTest() {
     'runs:',
     '  using: composite',
     '  steps:',
-    '    - uses: actions/upload-artifact@v4',
+    '    - name: Upload dist',
+    '      uses: actions/upload-artifact@v4',
     '      with:',
     '        name: evolution-dist-${{ inputs.artifact_suffix }}',
     '        path: dist',
