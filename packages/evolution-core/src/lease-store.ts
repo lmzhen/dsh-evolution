@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import type { MutationOwner } from './contract.ts'
-import { transactIo, type EvolutionIoLike } from './io.ts'
+import { isProcessAlive, transactIo, type EvolutionIoLike } from './io.ts'
 
 /** One persisted run/claim lease. Epoch increments on every re-acquire. */
 export interface LeaseRecord {
@@ -88,7 +88,11 @@ export class LeaseStore {
     let holder: LeaseRecord | undefined
     await transactIo(this.io, path, (raw) => {
       const current = parseLease(raw)
-      if (current !== undefined && current.state === 'active' && now < current.expiresAt) {
+      // A live lease held by a DEAD pid is not a holder: reclaim it without
+      // waiting out the TTL (C6-08). The pid was written but never read before.
+      const live = current !== undefined && current.state === 'active' && now < current.expiresAt
+        && (current.pid === this.pid || isProcessAlive(current.pid))
+      if (live) {
         holder = current
         return raw
       }
@@ -116,7 +120,8 @@ export class LeaseStore {
 
   async active(runId: string): Promise<LeaseRecord | null> {
     const record = await this.get(runId)
-    return record !== null && record.state === 'active' && this.now() < record.expiresAt ? record : null
+    if (record === null || record.state !== 'active' || this.now() >= record.expiresAt) return null
+    return record.pid === this.pid || isProcessAlive(record.pid) ? record : null
   }
 
   async renew(token: LeaseToken, ttlMs = token.ttlMs ?? this.ttlMs): Promise<LeaseRecord | null> {
@@ -127,6 +132,9 @@ export class LeaseStore {
       const current = parseLease(raw)
       if (current === undefined || current.state !== 'active' || current.id !== token.id || current.epoch !== token.epoch) return raw
       const now = this.now()
+      // A heartbeat must not revive a lease that already lapsed: another process
+      // may have reclaimed it, and reviving would give two writers the same run.
+      if (now >= current.expiresAt) return raw
       next = { ...current, heartbeatAt: now, expiresAt: now + ttlMs }
       return JSON.stringify(next)
     })

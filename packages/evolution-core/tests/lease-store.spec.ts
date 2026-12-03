@@ -84,4 +84,26 @@ describe('LeaseStore', () => {
     expect(renewed?.expiresAt).toBe(2500)
     expect(renewed?.expiresAt).toBeGreaterThan(now + 100)
   })
+
+  it('C6-08: a lease held by a dead pid is inactive and immediately reclaimable', async () => {
+    const home = await root()
+    const deadHolder = new LeaseStore({ io: nodeEvolutionIo(), home, pid: 999999 })
+    const acquired = await deadHolder.acquire('foreground', 'run-dead', 10_000)
+    expect(acquired.ok).toBe(true)
+    const survivor = new LeaseStore({ io: nodeEvolutionIo(), home, pid: process.pid })
+    expect(await survivor.active('run-dead')).toBeNull()
+    const reclaimed = await survivor.acquire('foreground', 'run-dead', 10_000)
+    expect(reclaimed.ok).toBe(true)
+  })
+
+  it('C6-08: renew cannot revive an already-expired lease', async () => {
+    const home = await root()
+    let now = 1000
+    const store = new LeaseStore({ io: nodeEvolutionIo(), home, now: () => now, ttlMs: 100 })
+    const acquired = await store.acquire('foreground', 'run-expired', 100)
+    expect(acquired.ok).toBe(true)
+    if (!acquired.ok) return
+    now = 1200
+    expect(await store.renew(acquired.token)).toBeNull()
+  })
 })
