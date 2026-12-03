@@ -91,6 +91,31 @@ interface InventorySnapshot {
   readonly agentPresets?: readonly PlatformPreset[]
 }
 
+/** K1-03: doctor probes must answer even when a platform surface is blocked. */
+export const PLATFORM_PROBE_TIMEOUT_MS = 5_000
+
+/**
+ * Bound one platform probe. A blocked service is "did not answer" (undefined),
+ * exactly like a thrown probe; the doctor row names the blind spot instead of
+ * hanging the command forever.
+ * @param work - the probe call (thunk, so a sync throw is contained).
+ * @returns the value, or undefined on throw/timeout.
+ */
+export async function probePlatformWithin<T>(work: () => Promise<T> | T): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const started = Promise.resolve().then(async () => await work())
+    const timeout = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => { resolve(undefined) }, PLATFORM_PROBE_TIMEOUT_MS)
+    })
+    return await Promise.race([started, timeout])
+  } catch {
+    return undefined
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
 /**
  * Call one surface, awaiting it, and require an array back.
  * @param read - the call, or undefined when the member is absent.
@@ -99,7 +124,7 @@ interface InventorySnapshot {
 async function arrayOf<T>(read: (() => unknown) | undefined): Promise<readonly T[] | undefined> {
   if (read === undefined) return undefined
   try {
-    const value = await read()
+    const value = await probePlatformWithin(async () => await read())
     return Array.isArray(value) ? value as readonly T[] : undefined
   } catch {
     // A surface that throws is an absent surface: the caller renders the named line, and this
@@ -116,7 +141,7 @@ async function arrayOf<T>(read: (() => unknown) | undefined): Promise<readonly T
 async function objectOf<T>(read: (() => unknown) | undefined): Promise<T | undefined> {
   if (read === undefined) return undefined
   try {
-    const value = await read()
+    const value = await probePlatformWithin(async () => await read())
     // G7.1/A8: the ONE plain-object predicate lives in core (guards.ts); the T cast stays here.
     return isRecord(value) ? value as T : undefined
   } catch {

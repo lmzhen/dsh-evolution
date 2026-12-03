@@ -32,7 +32,7 @@ import {
 import { COMMAND_FALLBACKS } from './command-fallback.ts'
 import type { HostCommandKey } from './generated/host-commands.ts'
 import { hostCommandText, hostErrorText, resolveHostLocale } from './host-locale.ts'
-import { readPlatformView } from './platform-view.ts'
+import { probePlatformWithin, readPlatformView } from './platform-view.ts'
 
 /** The install form the running profile was classified as (the seven values DoctorReport uses). */
 export type InstallFormId = 'full' | 'human-gated' | 'preset' | 'host' | 'layered' | 'preset-only' | 'none'
@@ -490,7 +490,10 @@ export async function assembleDoctorInputs(ctx: Context, extras: {
   const get = (name: string): unknown => (ctx as unknown as { get(service: string): unknown }).get(name)
   const channel = createSubagentChannel(ctx)
   const probeChannel = async (kind: 'reviewer' | 'maintainer'): Promise<ChannelState> => {
-    try { return await channel.prepare({ kind, allow: ['skill'] }) } catch (error) {
+    try {
+      const prepared = await probePlatformWithin(async () => await channel.prepare({ kind, allow: ['skill'] }))
+      return prepared ?? { kind: 'unavailable', code: 'E-323', reason: 'channel probe timed out' }
+    } catch (error) {
       return { kind: 'unavailable', code: 'E-323', reason: error instanceof Error ? error.message : String(error) }
     }
   }
@@ -498,7 +501,7 @@ export async function assembleDoctorInputs(ctx: Context, extras: {
   const presetsService = get('agentPresets') as { list?(): unknown } | undefined
   let listed: readonly { id?: unknown; broken?: unknown }[] = []
   try {
-    const value = await presetsService?.list?.()
+    const value = await probePlatformWithin(async () => await presetsService?.list?.())
     if (Array.isArray(value)) listed = value as readonly { id?: unknown; broken?: unknown }[]
   } catch { listed = [] }
   const presetOf = (id: string): PresetFacts | undefined => {
