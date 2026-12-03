@@ -6,7 +6,16 @@
  * exactOptionalPropertyTypes forbids it).
  */
 import { describe, expect, it } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
 import { POLICY_STAGE_DEFAULTS, policyStageLimits } from '@deepseek-ai/dsh-evolution-core'
+import { EvolutionPolicy } from '@deepseek-ai/dsh-evolution-core/policy'
+
+describe('reviewMode direct construction', () => {
+  it('defaults to aux, matching the schema and the review plugin', () => {
+    const policy = new EvolutionPolicy(new Context(), {})
+    expect(policy.snapshot.reviewMode).toBe('aux')
+  })
+})
 
 describe('policyStageLimits', () => {
   it('returns nothing for an unmounted policy', () => {

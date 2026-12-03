@@ -165,9 +165,8 @@ export interface Config {
 // annotated `z<Config>` reading cannot express (TS2375).
 export const Config = z.object({
   reviewEnabled: z.boolean().default(true).volatile(),
-  // 0.3.74: default is 'inject' — see the Config JSDoc. 'subagent' stays a
-  // first-class opt-in for deployments that want the parent context kept clean
-  // or a dedicated review model.
+  // 0.3.74: default is 'aux' — see the Config JSDoc. 'inject' stays a
+  // debug/compatibility mode that runs in the parent session.
   reviewMode: z.union([z.const('inject'), z.const('aux')]).default('aux').volatile(),
   // G1: the canonical registry ids, merged into the row Config. No .default(): the
   // resolver applies DEFAULT_REVIEW_* when the row carries no value.

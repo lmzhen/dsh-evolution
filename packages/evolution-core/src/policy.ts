@@ -111,7 +111,7 @@ export const Config: Schema<Config> = z.object({
   // / legacy reads that bypass the loader schema. The former "strips an
   // unmatching value" wording was wrong and contradicted the V5-33 comment
   // inside the clamp.
-  // 0.3.74: mirrors the review plugin's default (inject) — the policy snapshot
+  // 0.3.74: mirrors the review plugin's default (aux) — the policy snapshot
   // overrides the plugin config, so the two defaults must not diverge.
   reviewMode: z.union([z.const('inject'), z.const('aux')]).default('aux'),
   curatorModel: z.string().default(DEFAULT_CURATOR_MODEL),
@@ -179,9 +179,9 @@ export class EvolutionPolicy extends Service {
         // cordis loader REJECTS an invalid value at load, so the clamp's
         // mismatch branch is unreachable by construction — the fallback below
         // serves direct construction / legacy reads. 0.3.74: the fallback is
-        // 'inject', matching the schema default (only an explicit 'subagent'
-        // selects the child-session split).
-        return config.reviewMode === 'aux' ? 'aux' : 'inject'
+        // 'aux', matching the schema default and the review plugin's default
+        // (only an explicit 'inject' selects the debug parent-session split).
+        return config.reviewMode === 'inject' ? 'inject' : 'aux'
       })(),
       curatorModel: config.curatorModel ?? DEFAULT_CURATOR_MODEL,
       memoryChars,
