@@ -3171,7 +3171,16 @@ export class SkillLibrary {
             stuck.push(...await rollbackTarget())
             return rollbackMessage('cancelled before next source archive', stuck)
           }
-          const fresh = await this.io.readText(join(this.dirOf(source), 'SKILL.md'))
+          let fresh: string | null
+          try {
+            fresh = await this.io.readText(join(this.dirOf(source), 'SKILL.md'))
+          } catch (error) {
+            // Target is already written: an IO failure must roll the whole merge
+            // back, not leave "target merged, sources still active" (C2a-04).
+            const stuck = await rollbackSources()
+            stuck.push(...await rollbackTarget())
+            return rollbackMessage(`读取来源技能「${source}」失败：${error instanceof Error ? error.message : String(error)}`, stuck)
+          }
           if (fresh !== sourceBodies.get(source)) {
             const stuck = await rollbackSources()
             stuck.push(...await rollbackTarget())
@@ -3217,7 +3226,17 @@ export class SkillLibrary {
           if (!targetRollback.ok) stuck.push(target)
           return rollbackMessage('cancelled before next source archive', stuck)
         }
-        const fresh = await this.io.readText(join(this.dirOf(source), 'SKILL.md'))
+        let fresh: string | null
+        try {
+          fresh = await this.io.readText(join(this.dirOf(source), 'SKILL.md'))
+        } catch (error) {
+          // Same half-commit hazard as the target-exists branch: the new target is
+          // already on disk, so a read failure rolls both sides back (C2a-04).
+          const stuck = await rollbackSources()
+          const targetRollback = await archive(target, { reason: 'merge rolled back' })
+          if (!targetRollback.ok) stuck.push(target)
+          return rollbackMessage(`读取来源技能「${source}」失败：${error instanceof Error ? error.message : String(error)}`, stuck)
+        }
         if (fresh !== sourceBodies.get(source)) {
           const stuck = await rollbackSources()
           const targetRollback = await archive(target, { reason: 'merge rolled back' })
