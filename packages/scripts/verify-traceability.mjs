@@ -12,13 +12,23 @@
  *   root: 'packages' (mirror) or 'packages/evolution' (overlay)
  * Exit: 0 pass · 1 violation · 2 cannot decide (no ledger / empty portfolio / universe incomplete).
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const argv = process.argv.slice(2)
 const root = resolve(argv.find((arg) => !arg.startsWith('--')) ?? 'packages')
 const PLANNED = argv.includes('--planned')
 const JSON_OUT = argv.includes('--json')
+// `--strict` is the documented default; accepting it (instead of silently
+// ignoring an unknown flag) keeps call sites honest (SC1a-10).
+const STRICT = argv.includes('--strict')
+const UPDATE_BUDGET = argv.includes('--update-budget')
+const KNOWN_FLAGS = new Set(['--planned', '--json', '--strict', '--update-budget'])
+const unknownFlags = argv.filter((arg) => arg.startsWith('--') && !KNOWN_FLAGS.has(arg))
+if (unknownFlags.length > 0) {
+  console.error('verify-traceability: unknown flag(s): ' + unknownFlags.join(', '))
+  process.exit(2)
+}
 
 const UNIVERSE = {
   A: 22,
@@ -130,6 +140,14 @@ if (!PLANNED) {
   }
   const budget = ledger.budget ?? {}
   const measured = measureBudget(root)
+  if (UPDATE_BUDGET) {
+    // Concept additions are an explicit, reviewable act: recompute the two
+    // tree-derived counts instead of hand-editing the ledger (SC1a-10).
+    ledger.budget = { ...budget, newPackages: measured.newPackages, newSubpaths: measured.newSubpaths }
+    writeFileSync(ledgerPath, JSON.stringify(ledger, null, 2) + '\n')
+    console.log('verify-traceability: budget updated — newPackages=' + String(measured.newPackages) + ', newSubpaths=' + String(measured.newSubpaths) + '; review the diff')
+    process.exit(0)
+  }
   if (budget.newPackages !== measured.newPackages) problems.push('budget.newPackages=' + String(budget.newPackages) + ' but the tree carries ' + String(measured.newPackages) + ' new package(s) over the 32 baseline')
   if (budget.newSubpaths !== measured.newSubpaths) problems.push('budget.newSubpaths=' + String(budget.newSubpaths) + ' but the core exports surface carries ' + String(measured.newSubpaths) + ' new subpath(s)')
   if (!Array.isArray(budget.newErrorCodes) || budget.newErrorCodes.length !== 3) problems.push('budget.newErrorCodes must name exactly three codes (E-323/E-324/E-325)')
