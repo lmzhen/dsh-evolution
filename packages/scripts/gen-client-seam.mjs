@@ -16,7 +16,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { pathToFileURL, fileURLToPath } from 'node:url'
 
 const argv = process.argv.slice(2)
 const rootArg = argv.find((arg) => !arg.startsWith('--')) ?? 'packages'
@@ -25,7 +25,7 @@ const CHECK = argv.includes('--check')
 const JSON_OUT = argv.includes('--json')
 import { tsLiteral } from './lib-ts-literal.mjs'
 
-const HERE = resolve(new URL('.', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
+const HERE = fileURLToPath(new URL('.', import.meta.url))
 const scriptsDir = existsSync(join(root, 'scripts')) ? join(root, 'scripts') : HERE
 const templates = join(scriptsDir, 'templates', 'client')
 // One generated contract lives in the client kit; every client half imports it.

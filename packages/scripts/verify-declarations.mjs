@@ -19,11 +19,12 @@
  * Usage: node packages/scripts/verify-declarations.mjs [packages-root]
  */
 import { readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { stripComments } from './lib-source-text.mjs'
 
 const root = process.argv[2] ?? 'packages'
-const here = resolve(new URL('.', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
+const here = fileURLToPath(new URL('.', import.meta.url))
 const problems = []
 
 const readFields = () => {
