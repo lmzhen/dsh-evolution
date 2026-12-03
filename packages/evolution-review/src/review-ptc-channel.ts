@@ -55,19 +55,32 @@ interface SystemPromptLike {
   assemble(context: unknown): Promise<{ sections: readonly { name: string; text: string }[] }>
 }
 
+/**
+ * The tool sections a PTC program needs, or undefined when the assembly has
+ * none. One vocabulary seam: every `tools:*` section is SDK/tool text; a
+ * platform rename still matches, and an empty match is reported by the caller
+ * instead of silently producing an empty instruction (API-3-07).
+ * @param sections - assembled system-prompt sections.
+ * @returns the joined SDK text, or undefined when no tools section was present.
+ */
+export function toolsSdkText(sections: readonly { name: string; text: string }[]): string | undefined {
+  const matched = sections.filter(section => section.name.startsWith('tools:') && section.text.length > 0)
+  return matched.length === 0 ? undefined : matched.map(section => section.text).join('\n\n')
+}
+
 /** Build the PTC program SDK text from the child's assembled tool sections. */
 async function ptcSdkInstruction(tools: PtcTools, childAgent: unknown, allowedTools: ReadonlySet<string>): Promise<string> {
-  const ctx = (childAgent as { ctx?: { get?(name: string): unknown } } | undefined)?.ctx
+  const ctx = (childAgent as { ctx?: { get?(name: string): unknown; logger?: { warn?(line: string): void } } } | undefined)?.ctx
   const systemPrompt = ctx?.get?.('systemPrompt') as SystemPromptLike | undefined
   if (systemPrompt === undefined || typeof systemPrompt.assemble !== 'function' || tools.resolve === undefined) return ''
   const raw = await tools.resolve({ agent: childAgent })
   const toolSet = filterToolSet(raw, allowedTools)
   const assembly = await systemPrompt.assemble({ scope: childAgent, toolSet })
-  return assembly.sections
-    .filter(section => section.name === 'tools:ptc-only' || section.name === 'tools:sdk')
-    .map(section => section.text)
-    .filter(text => text.length > 0)
-    .join('\n\n')
+  const text = toolsSdkText(assembly.sections)
+  if (text !== undefined) return text
+  // A mismatch used to become an empty string with no trace; say it out loud.
+  ctx?.logger?.warn?.('review PTC: system-prompt assembly carried no tools:* section; the program SDK instruction is empty')
+  return ''
 }
 
 const PTC_INSTRUCTION = 'You are reviewing in PTC mode. Write one or more run_code programs that call the available review tools. When the review is complete, call tools.review_done as the only review action of that program. A precise no-op is still completed: always finish with tools.review_done instead of stopping without it. If a write reports resource-busy, call tools.review_wait and then re-read before retrying.'

@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { withReviewContext } from '@deepseek-ai/dsh-evolution-core'
 import type { ToolDefinition } from '@deepseek-ai/dsh-evolution-platform/values'
-import { PtcReviewToolHost } from '../src/review-ptc-channel.ts'
+import { PtcReviewToolHost, toolsSdkText } from '../src/review-ptc-channel.ts'
 import { ReviewWriteLocks } from '../src/review-write-locks.ts'
 
 it('exposes review_done only while the PTC channel executes and reports completion', async () => {
@@ -71,4 +71,13 @@ it('resolves and executes the nested PTC SDK with the same child agent', async (
   expect(resolvedAgent).toBe(child)
   expect(executedAgent).toBe(child)
   channel.dispose(); host.dispose()
+})
+
+it('API-3-07: the SDK text comes from the tools:* vocabulary and reports an empty match', () => {
+  expect(toolsSdkText([
+    { name: 'base', text: 'base' },
+    { name: 'tools:sdk', text: 'sdk text' },
+    { name: 'tools:ptc-only', text: 'ptc text' },
+  ])).toBe('sdk text\n\nptc text')
+  expect(toolsSdkText([{ name: 'base', text: 'base' }])).toBeUndefined()
 })
