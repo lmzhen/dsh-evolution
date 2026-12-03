@@ -5,8 +5,10 @@
  * every unit read undefined without an error. The port now names the shape it found.
  */
 import { describe, expect, it, vi } from 'vitest'
-import type { Context } from '@deepseek-ai/cordis'
+import { Context } from '@deepseek-ai/cordis'
+import type { Context as ContextType } from '@deepseek-ai/cordis'
 import { projectionPort, type EvolutionProjectionDefinition } from '../../evolution-platform/src/ports.ts'
+import { EvolutionPlatform } from '../../evolution-platform/src/service.ts'
 
 const definition: EvolutionProjectionDefinition<'unit', { n: number }> = {
   key: 'unit',
@@ -17,7 +19,7 @@ const definition: EvolutionProjectionDefinition<'unit', { n: number }> = {
 }
 const session = {} as never
 
-const ctxOf = (registry: unknown): Context => ({ get: (name: string) => (name === 'sessionProjections' ? registry : undefined) }) as unknown as Context
+const ctxOf = (registry: unknown): ContextType => ({ get: (name: string) => (name === 'sessionProjections' ? registry : undefined) }) as unknown as ContextType
 
 describe('projection port shapes (06-P1)', () => {
   it('accepts the platform Promise<handle> contract', async () => {
@@ -40,5 +42,17 @@ describe('projection port shapes (06-P1)', () => {
 
   it('returns undefined when the host has no projection registry', () => {
     expect(projectionPort(ctxOf(undefined))).toBeUndefined()
+  })
+
+  it('API1-05: the service caches one projection port, so shape survives later reads', async () => {
+    const registry = { register: () => Promise.resolve({ stateOf: () => ({ n: 1 }), dispose: async () => {} }) }
+    const ctx = new Context()
+    ctx.provide('sessionProjections' as never, registry as never)
+    const platform = new EvolutionPlatform(ctx)
+    const first = platform.ports.projections
+    expect(first).toBeDefined()
+    await first!.register(definition)
+    expect(platform.ports.projections).toBe(first)
+    expect(platform.ports.projections!.shape).toBe('handle')
   })
 })

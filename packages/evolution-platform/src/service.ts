@@ -32,8 +32,26 @@ export class EvolutionPlatform extends Service {
   /** The family-facing contract generation this adapter implements. */
   readonly contract = CONTRACT
 
+  /** One projection port per registry identity: shape/reason are instance state (API1-05). */
+  private projectionCache: { readonly registry: unknown; readonly port: ReturnType<typeof projectionPort> } | undefined
+
   constructor(ctx: Context) {
     super(ctx, 'evolutionPlatform')
+  }
+
+  /**
+   * The projection port is CACHED for one registry identity: its `shape`/`reason`
+   * are the registration's outcome, and a fresh port per `ports` read made every
+   * consumer see the pre-registration `unrecognised` state forever.
+   * A replaced registry yields a fresh port; other ports stay uncached.
+   * @returns the port, or undefined when no projection registry is mounted.
+   */
+  private projectionsPort(): ReturnType<typeof projectionPort> {
+    const registry = this.ctx.get('sessionProjections')
+    if (this.projectionCache === undefined || this.projectionCache.registry !== registry) {
+      this.projectionCache = { registry, port: projectionPort(this.ctx) }
+    }
+    return this.projectionCache.port
   }
 
   /**
@@ -57,7 +75,7 @@ export class EvolutionPlatform extends Service {
       systemPrompt: systemPromptPort(this.ctx),
       subagents: subagentsPort(this.ctx),
       userQuestions: userQuestionsPort(this.ctx),
-      projections: projectionPort(this.ctx),
+      projections: this.projectionsPort(),
       llm: llmPort(this.ctx),
       tools: toolsPort(this.ctx),
       presets: presetsPort(this.ctx),
