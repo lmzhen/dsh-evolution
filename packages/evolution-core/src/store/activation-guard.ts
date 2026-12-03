@@ -10,6 +10,7 @@
  * @module @deepseek-ai/dsh-evolution-core/store/activation-guard
  */
 import type { EvolutionIoLike } from '../io.ts'
+import { transactIo } from '../io.ts'
 import { isStoreV2Active } from '../state/activation.ts'
 
 export class StoreActivationPendingError extends Error {
@@ -48,8 +49,10 @@ export function guardLegacyActivation(base: EvolutionIoLike, home: string, optio
     size: path => base.size === undefined ? Promise.resolve(null) : base.size(path),
     transact: async (path, task) => {
       assert(path)
-      if (base.transact === undefined) throw new Error('activation-guard: base IO has no transact')
-      await base.transact(path, task)
+      // A transact-less backend keeps the family's read→task→write fallback;
+      // throwing here made the guard drop C6-09's fallback layer.
+      if (base.transact === undefined) await transactIo(base, path, task)
+      else await base.transact(path, task)
     },
     isSymlink: path => base.isSymlink === undefined ? Promise.resolve(null) : base.isSymlink(path),
     mtime: path => base.mtime === undefined ? Promise.resolve(null) : base.mtime(path),
