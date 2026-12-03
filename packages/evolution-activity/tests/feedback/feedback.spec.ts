@@ -102,6 +102,18 @@ describe('evolution-feedback', () => {
 
   })
 
+  it('detachIo drops the deferred durable binding (A1-04)', async () => {
+    const home = await tempHome('dsh-feedback-detach-')
+    const ctx = activationReadyContext()
+    await ctx.plugin(EvolutionIoRegistry)
+    await ctx.plugin(NodeIo)
+    const io = ctx.evolutionIo.provider('node')
+    const feedback = new Feedback.EvolutionFeedback(io, home)
+    expect(feedback.durable).toBe(true)
+    feedback.detachIo()
+    expect(feedback.durable).toBe(false)
+  })
+
   it('P2-25: a future boot cache is discarded, not allowed to freeze the score', async () => {
     const home = await tempHome('dsh-feedback-future-cache-')
     const ctx = activationReadyContext()

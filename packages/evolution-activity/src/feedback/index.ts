@@ -179,6 +179,11 @@ export class EvolutionFeedback {
     this.io = this.bindIo(io)
   }
 
+  /** Drop the deferred binding on unload; a later mount re-attaches. */
+  detachIo(): void {
+    this.io = undefined
+  }
+
   /** PLAN S4.6 (2026-09-16): whether a durable backend is attached — the
    * plugin's quality push (`apply`) consults this before writing the
    * feedback pair into the skill-usage sidecar. Same no-io posture as
@@ -961,6 +966,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     const ioRegistry = (ioCtx as unknown as { evolutionIo: { provider(name?: string): EvolutionIoLike } }).evolutionIo
     const io = evolutionIoAdapter(() => ioRegistry.provider())
     feedback.attachIo(io, liveStoreService(ioCtx))
+    ioCtx.effect(() => () => { feedback.detachIo() }, 'evolution-feedback.io')
     void feedback.restore(io).catch((error: unknown) => {
       ioCtx.logger.warn(error)
     })
@@ -975,6 +981,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // idempotent — assignments replace, never stack.
   ctx.inject(['skillUsage'], (skillCtx) => {
     const skillUsage = (skillCtx as unknown as { skillUsage: SkillUsageLike }).skillUsage
+    const previousRecord = feedback.record
+    const previousRollback = feedback.onRollback
     const pushQuality = (target: string, kind: 'skill' | 'session'): void => {
       if (kind !== 'skill') return
       // PLAN S4.6 (2026-09-16, audit P2-20): no mounted io → no durable push.
@@ -1007,6 +1015,14 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       baseRecord(target, rating, note, kind ?? 'session')
       pushQuality(target, kind ?? 'session')
     }
+    // A dependency replacement or unload must put the unpatched methods back;
+    // keeping the stale wrapper alive after the skillUsage instance is gone is
+    // the A1-04 unload window.
+    skillCtx.effect(() => () => {
+      feedback.record = previousRecord
+      if (previousRollback === undefined) delete feedback.onRollback
+      else feedback.onRollback = previousRollback
+    }, 'evolution-feedback.quality-push')
   })
 
   ctx.effect(() => () => {
