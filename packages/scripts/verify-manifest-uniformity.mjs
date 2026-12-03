@@ -22,9 +22,17 @@ if (typeof expected !== 'string' || expected.trim() === '') {
 const problems = []
 const packages = readdirSync(root, { withFileTypes: true })
   .filter(entry => entry.isDirectory() && !entry.name.startsWith('.'))
+// SC1a-12: an empty tree is UNKNOWN, not a green run; and only directories that
+// actually carry a manifest are judged, so the summary cannot inflate the count.
+if (packages.length === 0) {
+  console.error('verify-manifest-uniformity: CANNOT DECIDE - no package directories under ' + root)
+  process.exit(2)
+}
+const manifests = []
 for (const entry of packages) {
   const manifest = join(root, entry.name, 'package.json')
   if (!existsSync(manifest)) continue
+  manifests.push(manifest)
   let version
   try {
     version = JSON.parse(readFileSync(manifest, 'utf8')).version
@@ -34,9 +42,13 @@ for (const entry of packages) {
   }
   if (version !== expected) problems.push(manifest + ': version ' + JSON.stringify(version) + ' != ' + expected)
 }
+if (manifests.length === 0) {
+  console.error('verify-manifest-uniformity: CANNOT DECIDE - no package.json under any of the ' + String(packages.length) + ' director(ies) in ' + root)
+  process.exit(2)
+}
 if (problems.length > 0) {
   console.error('verify-manifest-uniformity: ' + problems.length + ' problem(s):')
   for (const problem of problems.slice(0, 20)) console.error('  - ' + problem)
   process.exit(1)
 }
-console.log('verify-manifest-uniformity: ' + packages.length + ' manifest(s) at ' + expected)
+console.log('verify-manifest-uniformity: ' + String(manifests.length) + ' manifest(s) at ' + expected + ' (' + String(packages.length) + ' director(ies) scanned)')
