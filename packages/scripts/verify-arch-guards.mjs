@@ -226,7 +226,7 @@
  *       before the settings shell that provides the seat exists, so the row that activates first
  *       pins every card to the empty state for the life of its fiber — silently, because a missing
  *       seat is a legal state for an optional-service read.
- *   N40. a client half styles FOCUS with `:focus-visible` (or `:focus-within`), never with a bare
+ *   N41. a client half styles FOCUS with `:focus-visible` (or `:focus-within`), never with a bare
  *       `:focus`: the bare selector hands the keyboard user the same ring a pointer click leaves
  *       behind, and — having no gate to live in — it is what made the two client halves hand-copy
  *       the same assertion word for word (the audit's cross-package pair).
@@ -1048,13 +1048,24 @@ const RULES = [
   { id: 'N27', title: 'client halves take geometry from the scale', incident: 'a literal padding, gap or size inside a client half', canonicalForm: 'geometry comes from the scale', vacuity: 'no client half in the tree ⇒ pass; the sample carries the proof', sample: 'detector' },
   { id: 'N28', title: 'client halves import no node builtin and write nothing (E1)', incident: 'a node builtin import or a write call inside a client half', canonicalForm: 'client halves stay pure: no builtins, no writes', vacuity: 'no client half in the tree ⇒ pass; the sample carries the proof', sample: 'detector' },
   { id: 'N29', title: 'a client entry reads a platform service through a callable probe', incident: 'a direct property read of a platform service in a client entry', canonicalForm: 'the read goes through a callable probe', vacuity: 'no client entry in the tree ⇒ pass; the sample carries the proof', sample: 'detector' },
-  { id: 'N40', title: 'a client half styles focus with :focus-visible, never a bare :focus', incident: 'a bare :focus in a client half: the ring a keyboard user needs is the one a pointer click leaves, which is why the two client halves hand-copied the same assertion', canonicalForm: 'focus styling uses :focus-visible (or :focus-within); a bare :focus carries the ring for every input', vacuity: 'no client half in the tree ⇒ pass; the sample carries the proof', sample: 'detector' },
+  { id: 'N41', title: 'a client half styles focus with :focus-visible, never a bare :focus', incident: 'a bare :focus in a client half: the ring a keyboard user needs is the one a pointer click leaves, which is why the two client halves hand-copied the same assertion', canonicalForm: 'focus styling uses :focus-visible (or :focus-within); a bare :focus carries the ring for every input', vacuity: 'no client half in the tree ⇒ pass; the sample carries the proof', sample: 'detector' },
   { id: 'N30', title: 'an observable source has one owner; hooks carry references', incident: 'an inline source object built per render, or a hook returning a fresh reference', canonicalForm: 'one owner per source and stable references from hooks', vacuity: 'no observable source in the tree ⇒ pass; the sample carries the proof', sample: 'detector' },
   { id: 'N34', title: 'the settings user layer is read once, in evolution-core', incident: 'a package reading the settings user layer itself and taking its key names, so one key resolves two ways', canonicalForm: 'userSetKeys(ctx, paramRowId(owner)) is the only reader; consumers pass their own row id', vacuity: 'no user-layer read in the tree ⇒ pass; the sample carries the proof', sample: 'detector' },
   { id: 'N35', title: 'a platform file:line citation is a frozen baseline', incident: 'a new citation of another repository line number, which no guard here can re-derive when that file moves', canonicalForm: 'platform references cite a symbol, not a line number; the frozen register only burns down', vacuity: 'no platform citation in the tree ⇒ pass; the sample carries the proof', sample: 'detector' },
   { id: 'N36', title: 'a promise-form swallow of a durable read is a frozen baseline', incident: 'await io.readText(p).catch(() => null): a read failure served as absent, invisible to the catch-block rule', canonicalForm: 'durable reads use the three-state probe; a reviewed expression-form swallow is listed and only burns down', vacuity: 'no expression-form swallow in the tree ⇒ pass; the sample carries the proof', sample: 'detector' },
   { id: 'N31', title: 'every bounded store is declared in ONE ledger', incident: 'a cap constant (retention window, keep count, MAX_* key cap) sitting in code that no ledger entry names: the store is bounded, but no place can answer how long its records live (audit S1 4.3: eight rules across four packages, three of them inline)', canonicalForm: 'bounded stores are registered in evolution-core/src/store-ledger.ts, each entry naming the code that declares its bound', vacuity: 'the ledger file missing or holding no ids ⇒ the rule is NOT ARMED (printed, never silent); the reverse sweep only covers modules the ledger itself names', sample: 'detector' },
 ]
+
+// A duplicate id makes a violation's "Nxx" unlocatable and hides one of the two
+// rules from the documented/detector sets, which de-duplicate by id (SC1a-07).
+const seenRuleIds = new Set()
+for (const rule of RULES) {
+  if (seenRuleIds.has(rule.id)) {
+    console.error('verify-arch-guards: duplicate rule id ' + rule.id + ' — every rule needs one stable id')
+    process.exit(1)
+  }
+  seenRuleIds.add(rule.id)
+}
 
 /** Guards whose vacuum face is known and NOT yet handled: a registered, expiring debt.
  * Every entry names the sibling guard, what an empty input looks like there, the step
@@ -1134,7 +1145,7 @@ const INTERACTIVE_SELECTOR = /:(hover|focus|focus-visible|focus-within|active)\b
  * @returns one finding per rule that borrows an interaction colour without being interactive.
  */
 /**
- * N40 (G5 item 4): a client half must not style focus with a BARE `:focus`.
+ * N41 (G5 item 4): a client half must not style focus with a BARE `:focus`.
  *
  * The bare selector draws the ring for pointer and keyboard alike, so the ring a keyboard user
  * needs is the same one a mouse click leaves behind - and it is what made the two client halves
@@ -2098,7 +2109,7 @@ const PROFILES_LITERAL_RE = /['"]profiles[\\/]/
       && interactionColourOffenders("'.x[aria-current=true]{background:var(--dsw-alias-interactive-bg-active)}'").length === 0
       && interactionColourOffenders("'.card-button[data-primary=true]{background:var(--dsw-alias-button-primary-fill)}'").length === 0
       && interactionColourOffenders("'.x{background:var(--dsw-alias-bg-layer-2)}'").length === 0],
-    ['N40', () => bareFocusSelectors("'.x:focus{outline:2px solid var(--dsw-alias-border-l2)}'").length === 1
+    ['N41', () => bareFocusSelectors("'.x:focus{outline:2px solid var(--dsw-alias-border-l2)}'").length === 1
       && bareFocusSelectors("'.x:focus-visible{outline:2px solid var(--dsw-alias-border-l2)}'").length === 0
       && bareFocusSelectors("'.x:focus-within{background:var(--dsw-alias-bg-layer-2)}'").length === 0
       && bareFocusSelectors('// :focus belongs to the keyboard, never to a click\\nconst x = 1').length === 0
@@ -2421,7 +2432,7 @@ const scanCounts = { client: 0, live: 0, profiles: 0 }
         }
         const bareFocus = bareFocusSelectors(text)
         if (bareFocus.length > 0) {
-          violations.push(`client half styles focus with a bare :focus (N40): ${file} — ${bareFocus.slice(0, 4).join(' | ')} (use :focus-visible, or :focus-within where the container owns the ring)`)
+          violations.push(`client half styles focus with a bare :focus (N41): ${file} — ${bareFocus.slice(0, 4).join(' | ')} (use :focus-visible, or :focus-within where the container owns the ring)`)
         }
         const geometry = clientGeometryLiterals(text)
         if (geometry.length > 0) {
