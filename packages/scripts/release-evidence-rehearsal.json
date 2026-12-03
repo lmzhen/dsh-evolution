@@ -90,8 +90,8 @@
     "covered": 52,
     "total": 52,
     "planned": false,
-    "source": "verify-traceability --strict at 3f1e11fd",
-    "measuredCommit": "3f1e11fdd56cddc0d38080ac6d2a11c3893aaa15"
+    "source": "verify-traceability --strict at fa5b045b",
+    "measuredCommit": "fa5b045be69ed394286b8895914fea77bbb6982e"
   },
   "generatedAt": "2026-12-01T02:31:25.045Z",
   "cohort": {
