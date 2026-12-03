@@ -27,7 +27,6 @@
         "gate-15",
         "gate-16",
         "gate-17",
-        "gate-18",
         "gate-19",
         "gate-20",
         "gate-21",
@@ -280,7 +279,6 @@
         "gate-15",
         "gate-16",
         "gate-17",
-        "gate-18",
         "gate-19",
         "gate-20",
         "gate-21",
@@ -358,7 +356,6 @@
         "gate-15",
         "gate-16",
         "gate-17",
-        "gate-18",
         "gate-19",
         "gate-20",
         "gate-21",
@@ -933,7 +930,6 @@
         "gate-15",
         "gate-16",
         "gate-17",
-        "gate-18",
         "gate-19",
         "gate-20",
         "gate-21",
@@ -1002,6 +998,7 @@
         "ci-only-23",
         "ci-only-26",
         "gate-03",
+        "gate-18",
         "gate-27",
         "gate-45",
         "gate-46"
@@ -1102,7 +1099,6 @@
         "gate-15",
         "gate-16",
         "gate-17",
-        "gate-18",
         "gate-19",
         "gate-20",
         "gate-21",
@@ -1677,7 +1673,6 @@
         "gate-15",
         "gate-16",
         "gate-17",
-        "gate-18",
         "gate-19",
         "gate-20",
         "gate-21",
@@ -2412,7 +2407,6 @@
         "gate-15",
         "gate-16",
         "gate-17",
-        "gate-18",
         "gate-19",
         "gate-20",
         "gate-21",
@@ -2472,19 +2466,19 @@
   },
   "counts": {
     "fast": {
-      "gates": 70,
+      "gates": 69,
       "specs": 179
     },
     "pre-tag": {
-      "gates": 70,
+      "gates": 69,
       "specs": 501
     },
     "ci-only": {
-      "gates": 10,
+      "gates": 11,
       "specs": 71
     },
     "full(ci=off)": {
-      "gates": 70,
+      "gates": 69,
       "specs": 501
     },
     "full(ci=on)": {
