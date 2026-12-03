@@ -54,9 +54,11 @@ export async function readProposalReports(io: EvolutionIoLike, dir = proposalRep
   const listed = await probeList(io, dir)
   if (isUnknown(listed) || !isPresent(listed)) return []
   const names = listed.value.filter(name => name.startsWith('extract-proposal-') && name.endsWith('.json'))
-  names.sort((a, b) => b.localeCompare(a))
+  // Read BEFORE slicing: a corrupt report must not occupy one of the `limit`
+  // slots, and "newest" is the proposal's own `provenance.at`, not its
+  // URI-encoded filename.
   const proposals: ProposalView[] = []
-  for (const name of names.slice(0, limit)) {
+  for (const name of names) {
     const raw = await probeText(io, join(dir, name))
     if (!isPresent(raw)) continue
     let parsed: unknown
@@ -67,5 +69,6 @@ export async function readProposalReports(io: EvolutionIoLike, dir = proposalRep
     }
     if (isProposal(parsed)) proposals.push(parsed)
   }
-  return proposals
+  proposals.sort((a, b) => b.provenance.at - a.provenance.at)
+  return proposals.slice(0, limit)
 }

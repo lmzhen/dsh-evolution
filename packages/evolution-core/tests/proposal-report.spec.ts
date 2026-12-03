@@ -30,12 +30,28 @@ it('reads one proposal by id', async () => {
   }
 })
 
+it('reads newest proposals by provenance time and skips corrupt reports before the limit', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-proposal-newest-'))
+  try {
+    const io = nodeEvolutionIo()
+    await io.writeText(join(dir, 'extract-proposal-corrupt.json'), 'not json')
+    const newer = { ...PROPOSAL, id: 'z-newer', provenance: { ...PROPOSAL.provenance, at: 5 } }
+    const older = { ...PROPOSAL, id: 'a-older', provenance: { ...PROPOSAL.provenance, at: 1 } }
+    await writeProposalReport(io, older, dir)
+    await writeProposalReport(io, newer, dir)
+    const rows = await readProposalReports(io, dir, 2)
+    expect(rows.map(row => row.id)).toEqual(['z-newer', 'a-older'])
+  } finally {
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  }
+})
+
 it('writes and reads the newest proposal reports', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-proposal-report-'))
   try {
     const io = nodeEvolutionIo()
     await writeProposalReport(io, PROPOSAL, dir)
-    const older = { ...PROPOSAL, id: 'extract-run-0-source', provenance: { ...PROPOSAL.provenance, runId: 'run-0' } }
+    const older = { ...PROPOSAL, id: 'extract-run-0-source', provenance: { ...PROPOSAL.provenance, runId: 'run-0', at: 0 } }
     await writeProposalReport(io, older, dir)
     const rows = await readProposalReports(io, dir)
     expect(rows.map(row => row.id)).toEqual(['extract-run-1-source', 'extract-run-0-source'])
