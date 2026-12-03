@@ -159,7 +159,11 @@ for (const tarball of tarballs) {
     }
 
     const shipped = files.filter((file) => file.startsWith('lib/') && file.endsWith('.js'))
-    for (const file of shipped) {
+    // The old family scope can hide in any shipped text artifact, not only
+    // lib/**/*.js: the merge worker (`scripts/engine-screen-worker.mjs`) and the
+    // manifest itself were the two gaps (SC1c-07).
+    const scopedSources = files.filter((file) => /\.(?:js|mjs|cjs|json)$/.test(file))
+    for (const file of scopedSources) {
       const text = readFileSync(join(root, file), 'utf8')
       if (text.includes('@deepseek-ai/dsh-evolution-')) problems.push(short + ': ' + file + ' still carries a @deepseek-ai/dsh-evolution- literal')
     }
