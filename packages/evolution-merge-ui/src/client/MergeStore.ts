@@ -178,7 +178,9 @@ export class MergeStore {
     const cached = this.cache.get(key)
     const current = cached ?? loadingQueue()
     this.set({ ...this.snapshot, queue, expiredOnly, current, overlay: undefined })
-    if (cached === undefined) void this.loadQueue(queue, expiredOnly)
+    // M1-01: a blocked view/reset leaves every cached tab `idle`; switching back
+    // must re-read instead of showing a blank tab until a manual refresh.
+    if (cached === undefined || cached.status === 'idle') void this.loadQueue(queue, expiredOnly)
   }
 
   toggleExpired(): void {
@@ -188,7 +190,7 @@ export class MergeStore {
     const cached = this.cache.get(key)
     const current = cached ?? loadingQueue()
     this.set({ ...this.snapshot, expiredOnly, current, overlay: undefined })
-    if (cached === undefined) void this.loadQueue('pending', expiredOnly)
+    if (cached === undefined || cached.status === 'idle') void this.loadQueue('pending', expiredOnly)
   }
 
   refresh(): void {
