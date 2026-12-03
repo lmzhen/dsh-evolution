@@ -293,6 +293,9 @@ async function executeGate(g) {
   const scriptPath = script.startsWith('-') ? null : resolve(cwd, script)
   if (scriptPath !== null && !existsSync(scriptPath)) return base(g, { verdict: 'cannot-decide', criterionEvaluated: false, cause: { kind: 'artifact-absent' }, subject: { kind: 'paths', count: 1 }, path: cwd, ms, missing: [script], next: 'the declared script is not on disk - fix the row, or register this check as cannot-decide on this machine', evidence: script + ' absent' })
   if (observed.killedBy === 'budget' || observed.errorCode === 'ETIMEDOUT') return base(g, { verdict: 'cannot-decide', criterionEvaluated: false, cause: { kind: 'timeout' }, subject: { kind: 'paths', count: 1 }, path: cwd, ms, missing: [], next: 'the gate ran past its ' + String(budgetMs) + ' ms budget - run it on the build line, or register it as cannot-decide on this machine', evidence: script + ' killed at the ' + String(budgetMs) + ' ms budget' })
+  // OOM/CI cancellation is not an evaluated failure: the check never got to
+  // decide its criterion, so the ledger must carry `external-signal` (SC1a-03).
+  if (observed.killedBy === 'external') return base(g, { verdict: 'cannot-decide', criterionEvaluated: false, cause: { kind: 'external-signal' }, subject: { kind: 'paths', count: 1 }, path: cwd, ms, missing: [], next: 'the gate was terminated by an external signal (' + String(observed.signal) + ') - rerun it; this is not a verdict about the tree', evidence: script + ' killed by ' + String(observed.signal) })
   if (status === 0) return base(g, { verdict: 'pass', criterionEvaluated: true, subject: { kind: 'paths', count: 1 }, path: cwd, ms })
   if (status === 2) {
     // The family's CLI convention is 0 = pass / 1 = fail / 2 = CANNOT DECIDE. Collapsing 2 into
