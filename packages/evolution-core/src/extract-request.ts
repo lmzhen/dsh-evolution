@@ -1,4 +1,4 @@
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { DEFAULT_SKILL_LIMITS } from './limits.ts'
 import { measureUnit } from './text-metrics.ts'
 import { contentHash } from './mutations.ts'
@@ -56,7 +56,7 @@ async function ownerGapPlan(
   if (parsed === null) return { ok: false, message: '技能「' + source + '」没有可读取的正文。' }
   const sourceProbe = await library.listSupportFiles(source)
   if (!isPresent(sourceProbe)) return { ok: false, message: '支撑文件列表不可读；拒绝在不确定的闭包上提取。' }
-  const external = await readExternalSupport(parsed.body, join(library.root, source), dirname(library.root), [])
+  const external = await readExternalSupport(parsed.body, join(library.root, source), library.root, [])
   if (!external.ok) return { ok: false, message: external.message }
   const plan = planExtract({
     body: parsed.body,
@@ -137,7 +137,7 @@ export async function buildExtractPlanFromLibrary(
   const sourceProbe = await library.listSupportFiles(source)
   const targetProbe = await library.listSupportFiles(target)
   if (!isPresent(sourceProbe) || !isPresent(targetProbe)) return { ok: false, message: '支撑文件列表不可读；拒绝在不确定的闭包上提取。' }
-  const external = await readExternalSupport(parsed.body, join(library.root, source), dirname(library.root), targetProbe.value)
+  const external = await readExternalSupport(parsed.body, join(library.root, source), library.root, targetProbe.value)
   if (!external.ok) return { ok: false, message: external.message }
   if (input.outcome !== undefined && input.outcome !== 'extract' && input.outcome !== 'mixed') {
     return { ok: false, message: 'outcome 只能是 extract 或 mixed；owner-gap 由缺失 target 的路径自动决定。' }

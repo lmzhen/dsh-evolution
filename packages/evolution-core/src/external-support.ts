@@ -83,14 +83,17 @@ export async function readExternalSupport(
     if (targets.has(targetPath)) return { ok: false, message: 'external support 目标冲突：' + targetPath }
     targets.add(targetPath)
     const raw = await readFile(canonical, 'utf8')
-    const annotated = annotate(raw, canonical)
+    // C8-05: publish a ROOT-RELATIVE provenance, never the absolute host path
+    // (which embeds the user name). The bytes land in a publishable skill.
+    const label = relative(root, canonical).replace(/\\/g, '/')
+    const annotated = annotate(raw, label)
     files.push({
       ref,
-      originalPath: canonical,
+      originalPath: label,
       targetPath,
       content: annotated,
       sha256: createHash('sha256').update(annotated).digest('hex'),
-      provenance: 'external:' + canonical,
+      provenance: 'external:' + label,
     })
   }
   return { ok: true, files }

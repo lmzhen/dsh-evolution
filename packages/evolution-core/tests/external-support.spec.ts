@@ -17,6 +17,10 @@ it('copies an external file under the allowed root and annotates provenance', as
     if (!external.ok) return
     expect(external.files[0]?.targetPath).toBe('scripts/run.mjs')
     expect(external.files[0]?.content).toContain('external source:')
+    // C8-05: provenance is root-relative and never embeds the host path/user name.
+    expect(external.files[0]?.originalPath).toBe('shared/scripts/run.mjs')
+    expect(external.files[0]?.provenance).toBe('external:shared/scripts/run.mjs')
+    expect(external.files[0]?.content).not.toContain(root)
     const plan = planExtract({
       body,
       sourceName: 'source',
@@ -57,6 +61,22 @@ it('ignores route/shebang/missing path-shaped prose instead of refusing the extr
     if (external.ok) expect(external.files).toEqual([])
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  }
+})
+
+it('C8-05: a path outside the skills root is refused even when it exists', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'dsh-external-root-'))
+  try {
+    const skillsRoot = join(home, 'skills')
+    await mkdir(join(skillsRoot, 'source'), { recursive: true })
+    await mkdir(join(home, 'private'), { recursive: true })
+    await writeFile(join(home, 'private', 'secret.md'), 'secret', 'utf8')
+    const body = ['# Demo', '', '## Details', '', 'See ../../private/secret.md.'].join(String.fromCharCode(10))
+    const external = await readExternalSupport(body, join(skillsRoot, 'source'), skillsRoot, [])
+    expect(external.ok).toBe(false)
+    if (!external.ok) expect(external.message).toContain('越界')
+  } finally {
+    await rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
