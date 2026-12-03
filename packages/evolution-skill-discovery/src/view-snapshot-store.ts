@@ -20,11 +20,18 @@ export class ViewSnapshotStore {
   private readonly io: EvolutionIoLike
   private readonly path: string
   private readonly serial = makeSerialQueue()
+  /** S1-03: the snapshot file is a bounded session index, not an append-only log. */
+  private readonly maxSessions: number
   /** Sessions whose snapshot write failed in THIS process: not legacy, not frozen. */
   private readonly failed = new Map<string, string>()
   private readonly fence: DiscoveryFence | undefined
 
-  constructor(io: EvolutionIoLike, path: string, fence?: DiscoveryFence) { this.io = io; this.path = path; this.fence = fence }
+  constructor(io: EvolutionIoLike, path: string, fence?: DiscoveryFence, maxSessions = 1024) {
+    this.io = io
+    this.path = path
+    this.fence = fence
+    this.maxSessions = maxSessions
+  }
 
   private async fenced<T>(task: () => Promise<T>): Promise<T> {
     if (this.fence !== undefined) return await this.fence.run(task)
@@ -50,8 +57,11 @@ export class ViewSnapshotStore {
     const apply = (raw: string | null): string | null => {
       const current = this.decode(raw)
       if (current.sessions[snapshot.sessionId] !== undefined && options.overwrite !== true) return raw
-      const sessions = { ...current.sessions, [snapshot.sessionId]: { viewKey: snapshot.viewKey, cwd: snapshot.cwd, viewCatalogDigest: snapshot.viewCatalogDigest, mapVersion: snapshot.mapVersion, configDigest: snapshot.configDigest, featureEpoch: snapshot.featureEpoch, createdAt: snapshot.createdAt } }
-      return JSON.stringify({ schemaVersion: 1, sessions })
+      const merged = { ...current.sessions, [snapshot.sessionId]: { viewKey: snapshot.viewKey, cwd: snapshot.cwd, viewCatalogDigest: snapshot.viewCatalogDigest, mapVersion: snapshot.mapVersion, configDigest: snapshot.configDigest, featureEpoch: snapshot.featureEpoch, createdAt: snapshot.createdAt } }
+      const capped = Object.entries(merged)
+        .sort((left, right) => right[1].createdAt - left[1].createdAt)
+        .slice(0, this.maxSessions)
+      return JSON.stringify({ schemaVersion: 1, sessions: Object.fromEntries(capped) })
     }
     if (this.io.transact !== undefined) {
       await this.fenced(async () => { await this.io.transact!(this.path, current => apply(current)) })

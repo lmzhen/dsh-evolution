@@ -41,6 +41,17 @@ it('P2-8: concurrent puts for different sessions both survive', async () => {
   expect(await store.get('b')).toBeDefined()
 })
 
+it('S1-03: the session snapshot index is capped, keeping the newest sessions', async () => {
+  const store = new ViewSnapshotStore(io(), 'snapshots.json', undefined, 2)
+  const base = { viewKey: 'v1', cwd: '/w', viewCatalogDigest: 'c', mapVersion: 'm', configDigest: 'cfg', featureEpoch: 'e' }
+  await store.put({ sessionId: 'old', ...base, createdAt: 1 })
+  await store.put({ sessionId: 'newer', ...base, createdAt: 2 })
+  await store.put({ sessionId: 'newest', ...base, createdAt: 3 })
+  expect(await store.get('old')).toBeUndefined()
+  expect(await store.get('newer')).toBeDefined()
+  expect(await store.get('newest')).toBeDefined()
+})
+
 it('B4: a failed put is not a frozen legacy session and can be retried', async () => {
   const base = io()
   let fail = true
