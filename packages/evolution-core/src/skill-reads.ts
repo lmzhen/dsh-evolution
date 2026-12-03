@@ -108,11 +108,20 @@ export const READ_REQUIRED_ACTIONS: readonly string[] = Object.freeze([
   'update', 'patch', 'delete', 'write_file', 'remove_file', 'restructure', 'extract',
 ])
 
+/** The tool schema's non-write actions; an action OUTSIDE the schema is treated
+ * as a write so a future/unknown mutator cannot fail open (C2b-04). */
+const NON_WRITE_ACTIONS: ReadonlySet<string> = new Set(['create', 'review', 'list', 'feedback', 'pin', 'unpin'])
+
 /**
  * Does this one op write a skill the caller never read?
  *
  * V6-26 (0.3.37): the validator normalizes a missing action to `patch`, so a missing action is a
  * read-required write, never silently exempt.
+ *
+ * C2b-04: the schema's action enum is the boundary, and this gate cannot see
+ * the schema. Anything not in the non-write set is treated as a write — an
+ * unknown action (or a plan that bypassed the tool schema) must fail closed,
+ * not skip the read-before-write check.
  * @param op - one skill operation (from a tool call or a review plan).
  * @param readNames - names read this session, from {@link collectReadSkillNames}.
  * @returns true when the op is a read-required write to an unread target.
@@ -122,7 +131,9 @@ export function isUnreadWrite(
   readNames: ReadonlySet<string>,
 ): boolean {
   if (!op.name) return false
-  return READ_REQUIRED_ACTIONS.includes(op.action ?? 'patch') && !readNames.has(op.name)
+  const action = op.action ?? 'patch'
+  if (NON_WRITE_ACTIONS.has(action)) return false
+  return !readNames.has(op.name)
 }
 
 /**
