@@ -261,7 +261,8 @@
         "tool-skill-manage::tests/action-table.spec.ts",
         "tool-skill-manage::tests/inject-authority.spec.ts",
         "tool-skill-manage::tests/skill-observations.spec.ts",
-        "tool-skill-manage::tests/skill-observed-writes.spec.ts"
+        "tool-skill-manage::tests/skill-observed-writes.spec.ts",
+        "tool-skill-manage::tests/skill-write-roots.spec.ts"
       ],
       "gatesLocal": [
         "gate-01",
@@ -913,7 +914,8 @@
         "tool-skill-manage::tests/action-table.spec.ts",
         "tool-skill-manage::tests/inject-authority.spec.ts",
         "tool-skill-manage::tests/skill-observations.spec.ts",
-        "tool-skill-manage::tests/skill-observed-writes.spec.ts"
+        "tool-skill-manage::tests/skill-observed-writes.spec.ts",
+        "tool-skill-manage::tests/skill-write-roots.spec.ts"
       ],
       "gatesLocal": [
         "gate-01",
@@ -1656,7 +1658,8 @@
         "tool-skill-manage::tests/action-table.spec.ts",
         "tool-skill-manage::tests/inject-authority.spec.ts",
         "tool-skill-manage::tests/skill-observations.spec.ts",
-        "tool-skill-manage::tests/skill-observed-writes.spec.ts"
+        "tool-skill-manage::tests/skill-observed-writes.spec.ts",
+        "tool-skill-manage::tests/skill-write-roots.spec.ts"
       ],
       "gatesLocal": [
         "gate-01",
@@ -2389,6 +2392,7 @@
         "tool-skill-manage::tests/skill-observations.spec.ts",
         "tool-skill-manage::tests/skill-observed-writes.spec.ts",
         "tool-skill-manage::tests/skill-settings.spec.ts",
+        "tool-skill-manage::tests/skill-write-roots.spec.ts",
         "tool-skill-manage::tests/tool-skill-manage.spec.ts",
         "tool-skill-manage::tests/write-gates.spec.ts"
       ],
@@ -2469,11 +2473,11 @@
   "counts": {
     "fast": {
       "gates": 70,
-      "specs": 178
+      "specs": 179
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 500
+      "specs": 501
     },
     "ci-only": {
       "gates": 10,
@@ -2481,16 +2485,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 500
+      "specs": 501
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 571
+      "specs": 572
     }
   },
   "specs": {
-    "total": 571,
-    "marked": 571,
+    "total": 572,
+    "marked": 572,
     "unmarked": 0
   }
 }
