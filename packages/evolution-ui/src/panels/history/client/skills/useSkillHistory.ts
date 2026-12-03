@@ -88,6 +88,9 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
   const [noteError, setNoteError] = useState(false)
   const [pending, setPending] = useState<number | undefined>(undefined)
   const [expanded, setExpanded] = useState<OpenRow | undefined>(undefined)
+  // U2-02: the aggregate stats read had no revision input, so clearing the
+  // stats cache (refresh / undo) never re-ran it; bumping this re-runs the effect.
+  const [statsRevision, setStatsRevision] = useState(0)
   const [diffs, setDiffs] = useState<ReadonlyMap<number, DiffState>>(new Map())
   const [bodies, setBodies] = useState<ReadonlyMap<number, BodyState>>(new Map())
   const [healthByName, setHealthByName] = useState<ReadonlyMap<string, HealthPayload['rows'][number]>>(new Map())
@@ -205,6 +208,7 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
   /** What the refresh control does: both reads again, and the sentence stays. */
   const refresh = (): void => {
     face.invalidateStats?.()
+    setStatsRevision(current => current + 1)
     reloadSkills()
     if (selected !== undefined) showVersions(selected, failed, true)
   }
@@ -238,6 +242,10 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
     // message and is not shown in the eight-locale UI. The rows are READ AGAIN
     // because the restore itself recorded a new version.
     void face.undo(name, unitId === undefined ? v : undefined, unitId).then(() => {
+      // The restore recorded a new version: the shared stats (version count /
+      // last change / health) are stale until this read runs again (U2-02).
+      face.invalidateStats?.()
+      setStatsRevision(current => current + 1)
       showVersions(name, () => {
         failureSource.current = 'read'
         setFailure(undefined)
@@ -320,7 +328,7 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
       })
     void read?.catch(() => { /* the aggregate read is optional */ })
     return () => { live = false }
-  }, [face.loadStats, face.loadHealth])
+  }, [face.loadStats, face.loadHealth, statsRevision])
 
   const needle = query.trim().toLowerCase()
   const visible = useMemo(() => needle === ''
