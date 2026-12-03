@@ -243,6 +243,13 @@ export interface UnitKernelOptions {
   afterCommit?: (event: UnitKernelEvent) => Promise<void> | void
   context?: UnitKernelContext
   validateWrite?: (op: TreeChangeOp) => string | null
+  /**
+   * Async re-validation run INSIDE the unit lease, after the locked read and
+   * before any durable intent. Use it for protection markers that a concurrent
+   * pin/archive can change between the caller's pre-check and this commit
+   * (C1-03). Returning a message refuses the whole unit.
+   */
+  validateLocked?: (ops: readonly TreeChangeOp[]) => Promise<string | null>
   transact?: typeof transactIo
   /** @deprecated the kernel always re-checks the baseline; kept for source compatibility. */
   transactGuard?: boolean
@@ -307,6 +314,7 @@ export class UnitKernel {
   private readonly afterCommit: ((event: UnitKernelEvent) => Promise<void> | void) | undefined
   private readonly context: UnitKernelContext | undefined
   private readonly validateWrite: ((op: TreeChangeOp) => string | null) | undefined
+  private readonly validateLocked: ((ops: readonly TreeChangeOp[]) => Promise<string | null>) | undefined
   private readonly kernel: TargetWriter
   private readonly transactGuard: boolean
   private readonly now: () => number
@@ -330,6 +338,7 @@ export class UnitKernel {
     this.afterCommit = options.afterCommit
     this.context = options.context
     this.validateWrite = options.validateWrite
+    this.validateLocked = options.validateLocked
     this.transactGuard = options.transactGuard !== false
     this.now = options.now ?? Date.now
     this.journalId = 'j-' + String(this.now()) + '-' + Math.random().toString(36).slice(2)
@@ -406,6 +415,13 @@ export class UnitKernel {
         if (refusal !== null) {
           await release()
           return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'write-validation', message: refusal, target: op.target }] }
+        }
+      }
+      if (this.validateLocked !== undefined) {
+        const refusal = await this.validateLocked(validation.ops)
+        if (refusal !== null) {
+          await release()
+          return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'write-validation', message: refusal }] }
         }
       }
     } catch (error) {

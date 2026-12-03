@@ -2456,6 +2456,9 @@ export class SkillLibrary {
         },
       },
       validateWrite: op => op.kind === 'write' ? this.contentThreatBlock(op.content) : null,
+      // C1-03: pin/archive protection is re-read while the unit lease is held;
+      // the pre-check outside the lease is not the last word.
+      validateLocked: async () => { const protection = await this.writeProtection(name, origin); return protection === null ? null : `技能「${name}」受保护（${protection}）。` },
     })
     const result = await unit.apply({
       name,
@@ -2679,6 +2682,7 @@ export class SkillLibrary {
         },
       },
       validateWrite: op => op.kind === 'write' ? this.contentThreatBlock(op.content) : null,
+      validateLocked: async () => { const protection = await this.writeProtection(name, origin); return protection === null ? null : `技能「${name}」受保护（${protection}）。` },
     })
     const result = await unit.apply({
       name,
