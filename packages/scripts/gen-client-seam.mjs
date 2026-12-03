@@ -42,26 +42,31 @@ const SURFACE_IDS = {
   settings: 'settings',
 }
 
-/** Read HOST_ROUTES: built lib first (R13), constrained source fallback for mirror checkouts. */
+/** Read HOST_ROUTES: source of truth first, built lib must agree when present (SC2a-03). */
 async function loadHostRoutes() {
+  const sourcePath = join(root, 'evolution-core', 'src', 'http-routes.ts')
+  let fromSource
+  if (existsSync(sourcePath)) {
+    const source = readFileSync(sourcePath, 'utf8')
+    const match = /export const HOST_ROUTES = (\{[\s\S]*?\n\}) as const/.exec(source)
+    if (match !== null) fromSource = new Function('return (' + match[1] + ')')()
+  }
   const lib = join(root, 'evolution-core', 'lib', 'http-routes.js')
   if (existsSync(lib)) {
     const module = await import(pathToFileURL(lib).href)
-    if (module.HOST_ROUTES !== undefined) return module.HOST_ROUTES
+    if (module.HOST_ROUTES !== undefined) {
+      // A stale lib used to override a correct source tree and flip --check
+      // green/red in the wrong direction (SC2a-03).
+      if (fromSource !== undefined && JSON.stringify(module.HOST_ROUTES) !== JSON.stringify(fromSource)) {
+        console.error('gen-client-seam: built lib HOST_ROUTES disagrees with ' + sourcePath + ' — rebuild the lib before generating')
+        process.exit(2)
+      }
+      return module.HOST_ROUTES
+    }
   }
-  const sourcePath = join(root, 'evolution-core', 'src', 'http-routes.ts')
-  if (!existsSync(sourcePath)) {
-    console.error('gen-client-seam: cannot find HOST_ROUTES (no built lib and no ' + sourcePath + ')')
-    process.exit(2)
-  }
-  const source = readFileSync(sourcePath, 'utf8')
-  const match = /export const HOST_ROUTES = (\{[\s\S]*?\n\}) as const/.exec(source)
-  if (match === null) {
-    console.error('gen-client-seam: could not find the HOST_ROUTES literal in ' + sourcePath)
-    process.exit(2)
-  }
-  // Trusted repository source, literal object only: evaluate it as data (no identifiers expected).
-  return new Function('return (' + match[1] + ')')()
+  if (fromSource !== undefined) return fromSource
+  console.error('gen-client-seam: cannot find HOST_ROUTES (no built lib and no readable ' + sourcePath + ')')
+  process.exit(2)
 }
 
 function renderRoutes(hostRoutes) {
@@ -122,34 +127,41 @@ async function loadCommandFallbacks() {
   return { table, order }
 }
 
-/** Read the frozen diagnostics key arrays from core source (or built lib). */
+/** Read the frozen diagnostics key arrays from core source; built lib must agree (SC2a-03). */
 async function loadDiagnosticKeys() {
+  const sourcePath = join(root, 'evolution-core', 'src', 'diagnostics.ts')
+  let fromSource
+  if (existsSync(sourcePath)) {
+    const source = readFileSync(sourcePath, 'utf8')
+    const readArray = (name) => {
+      const start = source.indexOf('export const ' + name)
+      const open = start < 0 ? -1 : source.indexOf('[', start)
+      const close = open < 0 ? -1 : source.indexOf(']', open)
+      if (close < 0) {
+        console.error('gen-client-seam: could not read ' + name + ' from ' + sourcePath)
+        process.exit(2)
+      }
+      const body = source.slice(open + 1, close)
+      return body.split(',').map((part) => part.trim()).filter((part) => part !== '').map((part) => part.replaceAll("'", ''))
+    }
+    fromSource = { facts: readArray('DIAGNOSTICS_FACT_KEYS'), runtime: readArray('DIAGNOSTICS_RUNTIME_KEYS') }
+  }
   const lib = join(root, 'evolution-core', 'lib', 'diagnostics.js')
   if (existsSync(lib)) {
     const module = await import(pathToFileURL(lib).href)
     if (Array.isArray(module.DIAGNOSTICS_FACT_KEYS) && Array.isArray(module.DIAGNOSTICS_RUNTIME_KEYS)) {
+      if (fromSource !== undefined
+        && (JSON.stringify(module.DIAGNOSTICS_FACT_KEYS) !== JSON.stringify(fromSource.facts)
+          || JSON.stringify(module.DIAGNOSTICS_RUNTIME_KEYS) !== JSON.stringify(fromSource.runtime))) {
+        console.error('gen-client-seam: built lib diagnostics keys disagree with ' + sourcePath + ' — rebuild the lib before generating')
+        process.exit(2)
+      }
       return { facts: module.DIAGNOSTICS_FACT_KEYS, runtime: module.DIAGNOSTICS_RUNTIME_KEYS }
     }
   }
-  const sourcePath = join(root, 'evolution-core', 'src', 'diagnostics.ts')
-  if (!existsSync(sourcePath)) {
-    console.error('gen-client-seam: cannot find diagnostics keys (no built lib and no ' + sourcePath + ')')
-    process.exit(2)
-  }
-  const source = readFileSync(sourcePath, 'utf8')
-  const readArray = (name) => {
-    const start = source.indexOf('export const ' + name)
-    const open = start < 0 ? -1 : source.indexOf('[', start)
-    const close = open < 0 ? -1 : source.indexOf(']', open)
-    if (close < 0) {
-      console.error('gen-client-seam: could not read ' + name + ' from ' + sourcePath)
-      process.exit(2)
-    }
-    const body = source.slice(open + 1, close)
-    const items = body.split(',').map((part) => part.trim()).filter((part) => part !== '').map((part) => part.replaceAll("'", ''))
-    return items
-  }
-  return { facts: readArray('DIAGNOSTICS_FACT_KEYS'), runtime: readArray('DIAGNOSTICS_RUNTIME_KEYS') }
+  if (fromSource !== undefined) return fromSource
+  console.error('gen-client-seam: cannot find diagnostics keys (no built lib and no readable ' + sourcePath + ')')
+  process.exit(2)
 }
 
 function renderStates() {
