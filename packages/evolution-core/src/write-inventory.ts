@@ -7,7 +7,9 @@
  * and the regression specs read ONE file (the row-overrides.json pattern).
  *
  * "What keeps two writers apart" has exactly three answers in this family:
- * - `transact`       — the IO backend's cross-process write lock (transactIo);
+ * - `transact`       — the IO backend's transact (transactIo). The node backend
+ *   serializes IN-PROCESS only; cross-process exclusion belongs to
+ *   HomeAuthority/the family fence, not to this seam;
  * - `write-lock`     — the per-target `<path>.lock` protocol of the skill tree;
  * - `instance-claim` — the per-home single-instance claim (instance-scope.ts),
  *   for a writer whose sweeps cannot be expressed as one locked file.

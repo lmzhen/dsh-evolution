@@ -84,9 +84,9 @@ export async function recordMutation(
   cap = DEFAULT_MUTATION_CAP,
   fence?: { run<T>(body: () => Promise<T>): Promise<T> },
 ): Promise<void> {
-  // The read-append-write runs as one atomic transact (rc.50 P2-2): a second
-  // process sharing DSH_HOME can no longer interleave its append between our
-  // read and write and lose an audit record.
+  // The read-append-write runs inside the backend transact (rc.50 P2-2). The
+  // node backend serializes in this process only; cross-process exclusion is
+  // HomeAuthority's/family fence's job, not this transaction's.
   const write = async (): Promise<void> => {
     await transactIo(io, mutationsFile(root), (current) => {
     // P3 (v3 audit): never overwrite a malformed audit file with a re-serialized empty.
