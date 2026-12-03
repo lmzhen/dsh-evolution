@@ -91,6 +91,17 @@ export function resolveHome(env = process.env) {
 }
 
 export function profileDirectory(home, profile) {
+  // `--profile ..` used to join outside profiles/ and let install/uninstall/
+  // repair write into the home root (SC2b-02). Every caller resolves through
+  // this one function, so the containment check lives here.
+  const profilesRoot = resolve(home, 'profiles')
+  if (typeof profile !== 'string' || profile.includes('\0')) {
+    throw new Error('invalid profile name "' + String(profile) + '": it must be one path segment under ' + profilesRoot)
+  }
+  const directory = resolve(profilesRoot, profile)
+  if (directory === profilesRoot || dirname(directory) !== profilesRoot) {
+    throw new Error('invalid profile name "' + String(profile) + '": it must be one path segment under ' + profilesRoot)
+  }
   return join(home, 'profiles', profile)
 }
 
