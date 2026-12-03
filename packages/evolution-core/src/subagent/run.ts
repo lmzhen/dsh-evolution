@@ -166,7 +166,15 @@ export function createSubagentRun(
       pending = undefined
       try {
         const info = await turn.promise
-        return map({ ...info, stopReason: info.stopReason ?? 'completed' })
+        const stopReason = info.stopReason ?? 'error'
+        // A missing terminal reason is not "completed": the event never said
+        // how the child ended, so the read says so instead of inventing success
+        // (API-3-06).
+        return map({
+          ...info,
+          stopReason,
+          ...(info.stopReason === undefined && info.diagnostic === undefined ? { diagnostic: 'subagent/end carried no stopReason' } : {}),
+        })
       } finally {
         turn.cleanup()
       }
