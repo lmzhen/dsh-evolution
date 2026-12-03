@@ -36,7 +36,11 @@ const linePath = valueOf('--line')
 const line = linePath === undefined
   ? readPlatformLine(resolvePlatformLineRoot(import.meta.url))
   : parsePlatformLine(readFileSync(resolve(linePath), 'utf8'), resolve(linePath))
-const scope = valueOf('--our-scope') ?? '@lmzhen'
+const scope = valueOf('--our-scope')
+const familyNames = (name) => typeof name === 'string' && (
+  (scope !== undefined && name.startsWith(scope + '/'))
+  || (!scope && (name.startsWith('@lmzhen/') || name.startsWith('@deepseek-ai/dsh-evolution-') || name === '@deepseek-ai/dsh-memory' || name === '@deepseek-ai/dsh-tool-skill-manage'))
+)
 const platformPrefix = '@deepseek-ai/dsh-'
 
 const manifests = []
@@ -61,7 +65,7 @@ for (const file of manifests) {
     problems.push(file + ': unreadable manifest (' + (error instanceof Error ? error.message : String(error)) + ')')
     continue
   }
-  if (typeof pkg.name !== 'string' || !pkg.name.startsWith(scope + '/')) continue
+  if (!familyNames(pkg.name)) continue
   if (pkg.engines?.dsh !== line.enginesRange) problems.push(pkg.name + ': engines.dsh ' + String(pkg.engines?.dsh) + ' != ' + line.enginesRange)
   for (const section of ['dependencies', 'peerDependencies', 'optionalDependencies', 'devDependencies']) {
     for (const [name, range] of Object.entries(pkg[section] ?? {})) {
