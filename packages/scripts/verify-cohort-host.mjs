@@ -15,7 +15,7 @@
  *     --port 3097 --source local --out cohort-reading.json [--keep]
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -60,8 +60,19 @@ const installer = installerCandidates.find((candidate) => existsSync(candidate))
 if (installer === undefined) { console.error('verify-cohort-host: install-layered.mjs not found (pass --installer)'); process.exit(2) }
 const installerCwd = valueOf('--installer-cwd') === undefined ? ROOT : resolve(valueOf('--installer-cwd'))
 
-if (!keep && existsSync(home)) rmSync(home, { recursive: true, force: true })
+const COHORT_HOME_MARKER = '.evolution-cohort-home'
+if (!keep && existsSync(home)) {
+  // `--home` used to recursively delete ANY existing directory; a typo that
+  // pointed at the real DSH home destroyed it (SC1c-04). Only an empty target
+  // or a directory this script created itself may be replaced.
+  if (!existsSync(join(home, COHORT_HOME_MARKER)) && readdirSync(home).length > 0) {
+    console.error('verify-cohort-host: refusing to delete non-empty ' + home + ' (no ' + COHORT_HOME_MARKER + '); pass a fresh/empty directory')
+    process.exit(2)
+  }
+  rmSync(home, { recursive: true, force: true })
+}
 mkdirSync(home, { recursive: true })
+writeFileSync(join(home, COHORT_HOME_MARKER), 'created by verify-cohort-host; safe to replace\n')
 
 const install = spawnSync(process.execPath, [installer, '--from-dist', dist, '--home', home, '--profile', profile, '--mode', 'all', '--force'], {
   cwd: installerCwd,
@@ -94,7 +105,7 @@ for (let index = 0; index < 180; index += 1) {
 }
 if (token === undefined) {
   console.error('verify-cohort-host: host did not print a login URL\n' + output)
-  host.kill()
+  stopHost()
   process.exit(1)
 }
 
