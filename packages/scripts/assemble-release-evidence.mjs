@@ -15,6 +15,7 @@
  * Exit: 0 written/valid · 1 violation · 2 cannot decide (missing/unreadable inputs).
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
@@ -97,6 +98,16 @@ const rawSpikes = Array.isArray(rehearsal.spikes) ? rehearsal.spikes : evidence.
 const spikes = Array.isArray(rawSpikes) && typeof measuredCommit === 'string'
   ? rawSpikes.map((spike) => typeof spike?.commit === 'string' && /^[a-f0-9]{7,40}$/.test(spike.commit) && measuredCommit.startsWith(spike.commit) ? { ...spike, commit: measuredCommit } : spike)
   : rawSpikes
+function commitTimestamp(sha) {
+  if (typeof sha !== 'string' || sha === '') return undefined
+  try {
+    const value = execFileSync('git', ['show', '-s', '--format=%cI', sha], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+    return value === '' ? undefined : value
+  } catch {
+    return undefined
+  }
+}
+const generatedAt = commitTimestamp(commit) ?? new Date().toISOString()
 const assembled = {
   ...evidence,
   ...(typeof measuredCommit === 'string' ? { measuredCommit } : {}),
@@ -109,7 +120,7 @@ const assembled = {
   ...(artifacts === undefined ? {} : { artifacts }),
   ...(commit === '' ? {} : { commit }),
   ...(tag === '' ? {} : { tag }),
-  ...(release ? { evidenceStatus: 'measured', generatedAt: new Date().toISOString() } : {}),
+  ...(release ? { evidenceStatus: 'measured', generatedAt } : {}),
 }
 const expectedFamilyVersion = release ? (version !== '' ? version : familyVersion(resolve(dirname(fileURLToPath(import.meta.url)), '..'))) : null
 problems.push(...validateReleaseEvidence(assembled, { release, ...(expectedFamilyVersion === null ? {} : { expectedFamilyVersion }), ...(release ? { maxAgeMs: 7 * 24 * 60 * 60 * 1000 } : {}), ...(commit === '' ? {} : { expectedCommit: commit }), ...(tag === '' ? {} : { expectedTag: tag }) }))
