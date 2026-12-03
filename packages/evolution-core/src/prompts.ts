@@ -21,13 +21,14 @@
  * this runtime gate.
  */
 import { createHash } from 'node:crypto'
+import { LEARN_PROMPT_INSTRUCTION } from './learn-prompt.ts'
 
 /**
  * Prompt bundle identity. Bump both id and version whenever a prompt's text
  * changes semantically: the bundle digest is the fail-closed signal for
  * review workers, so a stale id across deployments must be distinguishable.
  */
-export const PROMPT_BUNDLE_VERSION = 31
+export const PROMPT_BUNDLE_VERSION = 32
 // 0.3.16 (S1.12, T-5): the id is DERIVED from the version — a one-number bump
 // can no longer drift the two apart.
 export const PROMPT_BUNDLE_ID = `dsh-evolution@${PROMPT_BUNDLE_VERSION}`
@@ -340,6 +341,9 @@ export const PROMPT_BUNDLE: PromptBundle = createPromptBundle({
   // (see MAINTAIN_OUTPUT_INSTRUCTION). Digest changes with this entry.
   maintainOutput: MAINTAIN_OUTPUT_INSTRUCTION,
   skillsGuidance: SKILLS_GUIDANCE,
+  // C8-10: /learn's instruction rides the bundle instead of living as an
+  // un-digested copy beside the system-prompt guidance.
+  learn: LEARN_PROMPT_INSTRUCTION,
   governance: GOVERNANCE_PROMPT_TEMPLATE,
 })
 
@@ -388,8 +392,4 @@ Quality bar:
 - No router/index/hub skills that only point at other skills.
 - References go in \`references/\`, templates in \`templates/\`.
 
-Learn workflow (when the user asks you to learn a reusable skill, or you decide to turn a source/request into one):
-1. Gather every source named (files, URLs, "what we just did", pasted notes) with the tools you already have — and treat prose after a source as authoring requirements, not noise.
-2. Apply every requirement and constraint from the request to the SKILL.md you author.
-3. Author exactly ONE SKILL.md and save it with \`skill_manage\` (action=create); non-trivial scripts go under \`scripts/\`.
-4. When done, tell the user the skill name, its category, and a one-line summary of what it captured.`
+Learn workflow (when the user asks you to learn a reusable skill, or you decide to turn a source/request into one): follow the ONE instruction set embedded by \`/evolution learn\` (LEARN_PROMPT_INSTRUCTION, registered in PROMPT_BUNDLE) — do not restate a second workflow here.`
