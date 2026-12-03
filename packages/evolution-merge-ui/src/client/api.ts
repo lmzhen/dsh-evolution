@@ -234,8 +234,13 @@ export async function decide(rowId: string, verb: 'approve' | 'reject', sessionI
   try {
     response = await fetch(path, { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify({ rowId, verb, sessionId }) })
   } catch { return { ok: false, failure: problem('server', 0) } }
+  // M1-09: the decide call must classify its failure like every other wire call.
+  if (response.status === 401) return { ok: false, failure: problem('unauthenticated', 401) }
+  if (response.status === 403) return { ok: false, failure: problem('forbidden', 403) }
   let body: unknown
   try { body = await response.json() } catch { return { ok: false, failure: problem('server', response.status) } }
+  if (response.status === 404) return { ok: false, failure: problem('unmounted', 404) }
+  if (!response.ok) return { ok: false, failure: problem('server', response.status) }
   if (typeof body !== 'object' || body === null) return { ok: false, failure: problem('server', response.status) }
   const record = body as { wireVersion?: unknown; ok?: unknown; message?: unknown; code?: unknown; runId?: unknown }
   if (record.wireVersion !== 1 || typeof record.ok !== 'boolean' || typeof record.message !== 'string') return { ok: false, failure: problem('wire-version', response.status) }

@@ -1,6 +1,6 @@
 // @tier fast
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { body, HOST_ROUTES, rows, view } from '../src/client/api.ts'
+import { body, decide, HOST_ROUTES, rows, view } from '../src/client/api.ts'
 
 const answer = (body: unknown, status = 200): Response => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as unknown as Response
 const facts = {
@@ -86,6 +86,13 @@ describe('merge-ui client api', () => {
   it('does not treat a generic 503 as blocked', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => answer({ code: 'maintenance' }, 503)))
     expect(await view()).toMatchObject({ ok: false, failure: { kind: 'problem', code: 'server', status: 503 } })
+  })
+
+  it('M1-09: decide classifies admission failures instead of parsing them as a decision', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => answer({}, 401)))
+    expect(await decide('mr_a', 'approve', 's1')).toMatchObject({ ok: false, failure: { kind: 'problem', code: 'unauthenticated', status: 401 } })
+    vi.stubGlobal('fetch', vi.fn(async () => answer({}, 404)))
+    expect(await decide('mr_a', 'approve', 's1')).toMatchObject({ ok: false, failure: { kind: 'problem', code: 'unmounted', status: 404 } })
   })
 })
 
