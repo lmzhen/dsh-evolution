@@ -967,6 +967,11 @@ it('v30 REV-02: a replayed write onto a policy-protected skill is refused (backg
   const replayed = await replayRun(ctx, { action: 'update', name: 'guarded-skill', content: SKILL.replace('boundary-skill', 'guarded-skill').replace('lifecycle boundary test', 'updated body') }, 'background_review')
   expect(replayed.ok).toBe(false)
   expect(replayed.message).toContain('protectedSkillNames')
+  // C3-07: the library trims skill names, so the gate must trim too — a
+  // whitespace-padded name addresses the same protected skill.
+  const padded = await replayRun(ctx, { action: 'update', name: ' guarded-skill ', content: SKILL.replace('boundary-skill', 'guarded-skill').replace('lifecycle boundary test', 'padded body') }, 'background_review')
+  expect(padded.ok).toBe(false)
+  expect(padded.message).toContain('protectedSkillNames')
   // The foreground channel stays open.
   const foreground = await replayRun(ctx, { action: 'update', name: 'guarded-skill', content: SKILL.replace('boundary-skill', 'guarded-skill').replace('lifecycle boundary test', 'operator body') }, 'foreground')
   expect(foreground.ok, foreground.message).toBe(true)

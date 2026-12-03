@@ -147,7 +147,7 @@ export function skillWriteGateContext(
 
 export function protectedSkillNamesOf(policy: unknown): readonly string[] | undefined {
   const snapshot = (policy as { get?(): { protectedSkillNames?: readonly string[] } } | undefined)?.get?.()
-  return snapshot?.protectedSkillNames
+  return snapshot?.protectedSkillNames?.map((name) => name.trim())
 }
 
 export interface WriteGateContext {
@@ -221,7 +221,7 @@ function gateArgsOf(args: unknown): GateArgs {
   const absorbedInto = scalars.absorbed_into
   return {
     action: typeof action === 'string' ? action : undefined,
-    name: typeof name === 'string' ? name : '',
+    name: typeof name === 'string' ? name.trim() : '',
     // A BLANK absorbed_into is absent: the plan validator reads it the same way
     // (`!(op.absorbed_into ?? '').trim()`), and the archive call itself is truthiness-based
     // (`args.absorbed_into ? { absorbedInto } : {}`) — so `''` performs a BARE archive and must not
