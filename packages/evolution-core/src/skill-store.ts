@@ -4957,7 +4957,18 @@ export class SkillLibrary {
     const out: Array<{ path: string; createdAt: string; reason: string }> = []
     for (const name of listed.value.sort().reverse()) {
       if (!name.startsWith('skills-')) continue
-      const manifest = await this.readSnapshotManifest(join(backupRoot, name))
+      let manifest: SnapshotManifest | null
+      try {
+        manifest = await this.readSnapshotManifest(join(backupRoot, name))
+      } catch (error) {
+        // One unreadable manifest must not poison snapshot creation: retention
+        // used to reject here, and snapshotAllCore's catch then deleted the
+        // snapshot it had just written (C2a-03). Surface it as an unreadable
+        // orphan (oldest) so retention reaps it first and restore can skip it.
+        out.push({ path: join(backupRoot, name), createdAt: '', reason: '清单读不出来或缺失（孤儿快照）' })
+        console.warn(`skill-store: snapshot manifest ${name} could not be read (${error instanceof Error ? error.message : String(error)}); treating it as an orphan`)
+        continue
+      }
       if (manifest === null) {
         // v23 (ML-2): a manifest-less/corrupt snapshot used to ESCAPE the
         // retention window entirely (list → skip → never reaped), and each
