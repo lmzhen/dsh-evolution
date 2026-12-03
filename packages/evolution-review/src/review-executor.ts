@@ -299,10 +299,14 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
       for await (const chunk of stream) {
         assembler.push(chunk)
         if (chunk.type === 'usage') {
+          // Each model request reports ITS usage; a multi-round review must
+          // accumulate, not let the last round overwrite earlier rounds (R1-07).
           usage = {
-            inputTokens: chunk.usage.inputTokens,
-            outputTokens: chunk.usage.outputTokens,
-            ...(chunk.usage.cacheReadTokens === undefined ? {} : { cacheReadTokens: chunk.usage.cacheReadTokens }),
+            inputTokens: (usage?.inputTokens ?? 0) + chunk.usage.inputTokens,
+            outputTokens: (usage?.outputTokens ?? 0) + chunk.usage.outputTokens,
+            ...(chunk.usage.cacheReadTokens === undefined && usage?.cacheReadTokens === undefined
+              ? {}
+              : { cacheReadTokens: (usage?.cacheReadTokens ?? 0) + (chunk.usage.cacheReadTokens ?? 0) }),
           }
         }
       }

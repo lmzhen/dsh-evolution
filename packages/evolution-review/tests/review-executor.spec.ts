@@ -24,6 +24,13 @@ const textChunks: StreamChunk[] = [
   { type: 'block-end', index: 0, block: { type: 'text', text: 'done' } },
   { type: 'finish', reason: { kind: 'stop' } },
 ]
+const usageTextChunks: StreamChunk[] = [
+  { type: 'block-start', index: 0, blockType: 'text' },
+  { type: 'text-delta', index: 0, text: 'done' },
+  { type: 'block-end', index: 0, block: { type: 'text', text: 'done' } },
+  { type: 'usage', usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 3 } },
+  { type: 'finish', reason: { kind: 'stop' } },
+]
 
 function parent(): ReviewParent {
   const header = {
@@ -117,6 +124,21 @@ describe('runReview', () => {
     expect(result.actions).toEqual([{ type: 'skill', action: 'skill_manage', target: 'probe', status: 'ok' }])
     expect(result.usage?.cacheReadTokens).toBe(3)
     expect(p.session.seq).toBe(7)
+  })
+
+  it('accumulates usage across model rounds (R1-07)', async () => {
+    const result = await runReview({
+      parent: parent(),
+      llm: llm([toolCallChunks, usageTextChunks]),
+      tools: tools({}),
+      instruction: 'review',
+      toolAllow: allowed(),
+      signal: new AbortController().signal,
+      markReview: () => {},
+      clearReview: () => {},
+    })
+    expect(result.requests).toBe(2)
+    expect(result.usage).toEqual({ inputTokens: 20, outputTokens: 10, cacheReadTokens: 6 })
   })
 
   it('returns an error result for a tool outside the allowlist and clears the mark', async () => {
