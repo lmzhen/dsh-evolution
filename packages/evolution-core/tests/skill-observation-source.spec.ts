@@ -36,6 +36,11 @@ describe('skill target from host path', () => {
     expect(skillTargetFromHostPath(root, resolve(root, 'README.md'))).toBeUndefined()
   })
 
+  it('does not record a case-variant skill.md as a support file', () => {
+    expect(skillTargetFromHostPath(root, resolve(root, 'my-skill/skill.md'))).toBeUndefined()
+    expect(skillTargetFromHostPath(root, resolve(root, 'my-skill/Skill.Md'))).toBeUndefined()
+  })
+
   it('rejects relative and malformed inputs', () => {
     expect(skillTargetFromHostPath(root, 'my-skill/SKILL.md')).toBeUndefined()
     expect(skillTargetFromHostPath('relative-root', resolve(root, 'my-skill/SKILL.md'))).toBeUndefined()

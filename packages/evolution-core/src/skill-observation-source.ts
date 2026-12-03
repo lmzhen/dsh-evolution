@@ -41,6 +41,10 @@ export function skillTargetFromHostPath(root: string, hostPath: string): SkillTa
   const [skill, ...rest] = parts
   if (skill === undefined || skill === '') return undefined
   if (rest.length === 1 && rest[0] === 'SKILL.md') return skillBodyTarget(skill)
+  // C3-01: a case variant (`skill.md`) is NOT a support file. Recording it as
+  // one left a fake support read in history; the skill body has one canonical
+  // name, and the writer rejects the variant anyway.
+  if (rest.length === 1 && rest[0].toLowerCase() === 'skill.md') return undefined
   return skillSupportTarget(skill, rest.join('/'))
 }
 
