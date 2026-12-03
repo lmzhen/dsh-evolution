@@ -309,6 +309,12 @@ export function validateAndNormalizeMaintainPlan(
     }
   }
   const notesText = notes.join('\n')
+  // R1-10: name a signal as a TOKEN, not an accidental substring. The old
+  // `includes(id)` let "dedup_grouper is unrelated" explain away `dedup_group`.
+  const namesSignal = (id: string): boolean => {
+    const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return new RegExp('(^|[^A-Za-z0-9_])' + escaped + '($|[^A-Za-z0-9_])').test(notesText)
+  }
   // V24-19 (v24): the coverage check covers the `no_issues` verdict too.
   // `no_issues` remains a legitimate no-action output (§7), but a no_issues
   // verdict WITH over signals in the facts and no notes anywhere was the same
@@ -322,7 +328,7 @@ export function validateAndNormalizeMaintainPlan(
       errors.push('completeness: verdict=issues with an empty plan AND no notes — every over signal must be covered by evidence or named in a note (§3)')
     } else {
       const uncovered = [...overInstances]
-        .filter(([instance, id]) => !covered.has(instance) && !notesText.includes(id))
+        .filter(([instance, id]) => !covered.has(instance) && !namesSignal(id))
         .map(([instance]) => instance)
       if (uncovered.length > 0) {
         errors.push(`completeness: over signal(s) not covered by any plan evidence nor named in a note (${uncovered.join(', ')}) — §3 requires each over signal to be addressed or explicitly explained away`)
@@ -335,7 +341,7 @@ export function validateAndNormalizeMaintainPlan(
     // every over signal while the error message claimed "explain each
     // signal".
     const uncovered = [...overInstances]
-      .filter(([, id]) => !notesText.includes(id))
+      .filter(([, id]) => !namesSignal(id))
       .map(([instance]) => instance)
     if (uncovered.length > 0) {
       errors.push(`completeness: verdict=no_issues while the facts block carries over signal(s) not named in any note (${uncovered.join(', ')}) — each signal must be explicitly explained away in notes (§3/§7)`)

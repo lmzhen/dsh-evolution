@@ -428,6 +428,16 @@ describe('P2-4: multi-skill same-id over coverage is instance-granular', () => {
     expect(uncovered.ok).toBe(false)
     expect(uncovered.errors.some(e => e.includes('skill-a::narrow_name'))).toBe(true)
   })
+
+  it('R1-10: a note naming a signal as a substring of another word does not explain it away', () => {
+    const result = validateAndNormalizeMaintainPlan(
+      { verdict: 'no_issues', plan: [], notes: ['dedup_grouper is unrelated to this sweep'] },
+      report,
+      SIGNALS,
+    )
+    expect(result.ok).toBe(false)
+    expect(result.errors?.some(error => error.includes('dedup_group'))).toBe(true)
+  })
 })
 
 describe('validation result shape', () => {
