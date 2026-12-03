@@ -45,6 +45,34 @@ async function makeLib(): Promise<{ root: string; lib: SkillLibrary }> {
   return { root, lib }
 }
 
+it('never doubles CR when a CRLF source is extracted (C8-03)', async () => {
+  const { root, lib } = await makeLib()
+  try {
+    const crlfSource = skill('source', sourceBody(false)).replace(/\n/g, '\r\n')
+    await writeFile(join(root, 'source', 'SKILL.md'), crlfSource, 'utf8')
+    const plan = planExtract({
+      body: sourceBody(false).replace(/\n/g, '\r\n'),
+      sourceName: 'source',
+      targetName: 'target',
+      targetExists: true,
+      outcome: 'extract',
+      owner: COVERED,
+      requests: [{ heading: 'Details' }],
+      sourceFiles: [],
+      targetFiles: [],
+    })
+    expect(plan.ok).toBe(true)
+    if (!plan.ok) return
+    const result = await lib.extract(plan.plan, 'foreground')
+    expect(result.ok, result.message).toBe(true)
+    const target = await readFile(join(root, 'target', 'SKILL.md'), 'utf8')
+    expect(target).not.toContain('\r\r\n')
+    expect(target).toContain('A reusable detail line.')
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  }
+})
+
 it('writes source residual and target addition in one unit', async () => {
   const { root, lib } = await makeLib()
   try {

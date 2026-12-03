@@ -40,6 +40,40 @@ export function ownerDecisionText(owner: OwnerDecision): string {
   return owner.mode === 'covered' ? 'covered by ' + (owner.name ?? 'unknown') : 'owner-gap, neededOwner=' + (owner.neededOwner ?? 'unknown')
 }
 
+/** One owner-gap plan builder: target missing and explicit non-covering owner share it. */
+async function ownerGapPlan(
+  library: ExtractPlanLibrary,
+  sourceMd: string,
+  source: string,
+  target: string,
+  requests: readonly { heading: string; start?: string; end?: string }[],
+  targetExists: boolean,
+  reason: string,
+  candidateHint: string,
+  candidates: OwnerCandidate[],
+): Promise<ExtractRequestPlan | { ok: false; message: string }> {
+  const parsed = parseFrontmatter(sourceMd)
+  if (parsed === null) return { ok: false, message: '技能「' + source + '」没有可读取的正文。' }
+  const sourceProbe = await library.listSupportFiles(source)
+  if (!isPresent(sourceProbe)) return { ok: false, message: '支撑文件列表不可读；拒绝在不确定的闭包上提取。' }
+  const external = await readExternalSupport(parsed.body, join(library.root, source), dirname(library.root), [])
+  if (!external.ok) return { ok: false, message: external.message }
+  const plan = planExtract({
+    body: parsed.body,
+    sourceName: source,
+    targetName: target,
+    targetExists,
+    outcome: 'owner-gap',
+    owner: { mode: 'owner-gap', neededOwner: target, triggerCovers: targetExists, outcomeCovers: false, reason },
+    requests,
+    sourceFiles: sourceProbe.value,
+    targetFiles: [],
+    external: external.files,
+  })
+  if (!plan.ok) return { ok: false, message: plan.message + candidateHint }
+  return { ok: true, plan: plan.plan, candidates }
+}
+
 /** Build the one extract plan both the tool and CLI consume. */
 export async function buildExtractPlanFromLibrary(
   library: ExtractPlanLibrary,
@@ -78,26 +112,7 @@ export async function buildExtractPlanFromLibrary(
     : '候选 owner：' + candidateNames.slice(0, 8).join('、') + (candidateNames.length > 8 ? ' 等' : '') + '。'
   const targetMd = await library.read(target)
   if (targetMd === null) {
-    const parsed = parseFrontmatter(sourceMd)
-    if (parsed === null) return { ok: false, message: '技能「' + source + '」没有可读取的正文。' }
-    const sourceProbe = await library.listSupportFiles(source)
-    if (!isPresent(sourceProbe)) return { ok: false, message: '支撑文件列表不可读；拒绝在不确定的闭包上提取。' }
-    const external = await readExternalSupport(parsed.body, join(library.root, source), dirname(library.root), [])
-    if (!external.ok) return { ok: false, message: external.message }
-    const plan = planExtract({
-      body: parsed.body,
-      sourceName: source,
-      targetName: target,
-      targetExists: false,
-      outcome: 'owner-gap',
-      owner: { mode: 'owner-gap', neededOwner: target, triggerCovers: true, outcomeCovers: false, reason: 'target missing; no auto create' },
-      requests,
-      sourceFiles: sourceProbe.value,
-      targetFiles: [],
-      external: external.files,
-    })
-    if (!plan.ok) return { ok: false, message: plan.message + candidateHint }
-    return { ok: true, plan: plan.plan, candidates: lookup.candidates }
+    return ownerGapPlan(library, sourceMd, source, target, requests, false, 'target missing; no auto create', candidateHint, lookup.candidates)
   }
   if (measureUnit(targetMd, 'codePoints') > DEFAULT_SKILL_LIMITS.maxSkillContentChars) return { ok: false, message: '目标技能「' + target + '」已超过 ' + DEFAULT_SKILL_LIMITS.maxSkillContentChars + ' 字符，拒绝继续提取。' }
   const candidate = findOwnerCandidate(lookup, target)
@@ -105,26 +120,7 @@ export async function buildExtractPlanFromLibrary(
   if (!candidate.managed) return { ok: false, message: '目标「' + target + '」不是家族 managed 技能；拒绝把可复用部分写进不受管目录。' }
   // EXT-002: existence of a target is not evidence of coverage; only an explicit true covers.
   if (input.ownerCovers !== true) {
-    const parsed = parseFrontmatter(sourceMd)
-    if (parsed === null) return { ok: false, message: '技能「' + source + '」没有可读取的正文。' }
-    const sourceProbe = await library.listSupportFiles(source)
-    if (!isPresent(sourceProbe)) return { ok: false, message: '支撑文件列表不可读；拒绝在不确定的闭包上提取。' }
-    const external = await readExternalSupport(parsed.body, join(library.root, source), dirname(library.root), [])
-    if (!external.ok) return { ok: false, message: external.message }
-    const plan = planExtract({
-      body: parsed.body,
-      sourceName: source,
-      targetName: target,
-      targetExists: true,
-      outcome: 'owner-gap',
-      owner: { mode: 'owner-gap', neededOwner: target, triggerCovers: false, outcomeCovers: false, reason: 'agent judged the target does not cover this part' },
-      requests,
-      sourceFiles: sourceProbe.value,
-      targetFiles: [],
-      external: external.files,
-    })
-    if (!plan.ok) return { ok: false, message: plan.message + candidateHint }
-    return { ok: true, plan: plan.plan, candidates: lookup.candidates }
+    return ownerGapPlan(library, sourceMd, source, target, requests, true, 'agent judged the target does not cover this part', candidateHint, lookup.candidates)
   }
   const overlaps = nearDuplicateSummaries({
     candidate: { name: target, description: candidate.description },

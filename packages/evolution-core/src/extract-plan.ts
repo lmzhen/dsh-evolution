@@ -196,7 +196,12 @@ export function planExtract(input: PlanExtractInput): ExtractPlanResult {
     }
     if (!input.targetExists) return { ok: false, code: 'target-missing', message: 'covered owner target does not exist' }
   }
-  const selection = selectSections(input.body, input.requests)
+  // The plan is LF internally: selection, residual and moved text all run on
+  // the same normalized view. The write boundary (`projectExtractBodies`) owns
+  // the target's line ending; feeding it CR-bearing moved text produced
+  // `\r\r\n` and an anchor that never matched (C8-03).
+  const body = input.body.replace(/\r\n/g, LF)
+  const selection = selectSections(body, input.requests)
   if (!selection.ok) return { ok: false, code: selection.code, message: selection.message }
   if (selection.sections.length === 0) return { ok: false, code: 'part-empty', message: 'at least one part is required' }
   const externalRewrites = new Map((input.external ?? []).map(file => [file.ref, file.targetPath]))
@@ -222,7 +227,7 @@ export function planExtract(input: PlanExtractInput): ExtractPlanResult {
   const first = ordered[0]
   if (first === undefined) return { ok: false, code: 'part-empty', message: 'at least one part is required' }
   const byStart = new Map(ordered.map(section => [section.start, section]))
-  const lines = input.body.split(LF)
+  const lines = body.split(LF)
   const rebuilt: string[] = []
   for (let index = 0; index < lines.length; index += 1) {
     const section = byStart.get(index)
