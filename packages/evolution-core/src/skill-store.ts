@@ -1107,7 +1107,17 @@ export class SkillLibrary {
   }
 
   /** Publish recorded units only after the outer mutation lock is gone. */
+  private treeFlushTail: Promise<void> = Promise.resolve()
   private async flushTreeUnits(): Promise<void> {
+    // C1-09: two mutation boundaries can reach here concurrently. Serializing the
+    // flush keeps publication FIFO: a newer unit cannot overtake an older unit
+    // whose publisher call is still in flight.
+    const run = this.treeFlushTail.then(async () => await this.flushTreeUnitsOnce())
+    this.treeFlushTail = run.catch(() => {})
+    return await run
+  }
+
+  private async flushTreeUnitsOnce(): Promise<void> {
     if (this.treePublisher === undefined || this.pendingTreeUnits.length === 0) return
     const fence = (this.fence ?? this.fenceResolver?.()) as { holdsTree?: () => boolean } | undefined
     // An explicit outer fence (merge/undo/consolidate) is still held here; leave
