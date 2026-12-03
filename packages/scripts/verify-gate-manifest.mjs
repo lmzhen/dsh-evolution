@@ -106,7 +106,13 @@ if (tableArmed && !existsSync(contributingPath)) { console.error('verify-gate-ma
 if (tableArmed && !existsSync(actionPath)) { console.error('verify-gate-manifest: no composite action at ' + actionPath); return { status: 2, json: null } }
 
 const tableRows = expectedTableRows
-if (!tableArmed) console.error('verify-gate-manifest: table check NOT ARMED in this layout - no repository marker above ' + root + ' (the register records this row against the mirror tree)')
+if (!tableArmed) {
+  // The register records this row against the repository tree; without the
+  // marker every read below (action.yml/CONTRIBUTING) has no subject. A crash
+  // here used to exit 1, which reads as a violated invariant (SC1a-05).
+  console.error('verify-gate-manifest: table check NOT ARMED in this layout - no repository marker above ' + root + ' (the register records this row against the mirror tree); cannot decide, exit 2')
+  return { status: 2, json: null }
+}
 if (tableArmed) {
   const lines = readFileSync(contributingPath, 'utf8').split('\n')
   const start = lines.findIndex((line) => line.startsWith(TABLE_HEADER))
