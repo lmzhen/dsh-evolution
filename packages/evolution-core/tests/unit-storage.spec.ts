@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { tempRoot } from '../../test-support/temp-home.ts'
-import { readUnitEvidence, readUnitIndex, readUnitSnapshot, unitEvidencePath, unitSnapshotPath, unitStorageKey, writeUnitEvidence, writeUnitSnapshot, type UnitEvidenceRecord, type UnitSnapshot } from '../src/unit-storage.ts'
+import { readUnitEvidence, readUnitIndex, readUnitSnapshot, unitEvidencePath, unitIndexPath, unitSnapshotPath, unitStorageKey, writeUnitEvidence, writeUnitSnapshot, type UnitEvidenceRecord, type UnitSnapshot } from '../src/unit-storage.ts'
 
 it('maps opaque unitId to a Windows-safe storage key without path separators', () => {
   const unitId = 'run-1/pairs/abc:deadbeef'
@@ -23,4 +23,16 @@ it('persists snapshot, evidence and index atomically enough for replay', async (
   await writeUnitEvidence(io, home, evidence)
   expect(await readUnitEvidence(io, home, unitId)).toEqual(evidence)
   expect((await readUnitIndex(io, home)).find(item => item.unitId === unitId)?.storageKey).toBe(unitStorageKey(unitId))
+})
+
+it('C6-07: corrupt unit-store files fail loud instead of reading as absent', async () => {
+  const home = await tempRoot('dsh-unit-storage-corrupt-')
+  const io = nodeEvolutionIo()
+  const unitId = 'run-corrupt/pairs/x:1'
+  await io.writeText(unitSnapshotPath(home, unitId), '{not json')
+  await io.writeText(unitEvidencePath(home, unitId), '{not json')
+  await io.writeText(unitIndexPath(home), '{not json')
+  await expect(readUnitSnapshot(io, home, unitId)).rejects.toMatchObject({ code: 'unit-storage-corrupt' })
+  await expect(readUnitEvidence(io, home, unitId)).rejects.toMatchObject({ code: 'unit-storage-corrupt' })
+  await expect(readUnitIndex(io, home)).rejects.toMatchObject({ code: 'unit-storage-corrupt' })
 })

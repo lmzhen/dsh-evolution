@@ -91,10 +91,28 @@ export async function writeUnitSnapshot(io: EvolutionIoLike, home: string, snaps
   return path
 }
 
+/** A unit-store file exists but its bytes are not the record it claims to be (C6-07). */
+export class UnitStorageCorruptError extends Error {
+  readonly code = 'unit-storage-corrupt'
+  constructor(message: string) {
+    super(message)
+    this.name = 'UnitStorageCorruptError'
+  }
+}
+
+function parseUnitRecord<T>(raw: string, path: string): T {
+  try {
+    return JSON.parse(raw) as T
+  } catch (error) {
+    throw new UnitStorageCorruptError('unit-store file is unreadable: ' + path + ': ' + (error instanceof Error ? error.message : String(error)))
+  }
+}
+
 export async function readUnitSnapshot(io: EvolutionIoLike, home: string, unitId: string, scope: UnitStoreScope = 'merge'): Promise<UnitSnapshot | null> {
-  const raw = await io.readText(unitSnapshotPath(home, unitId, scope))
+  const path = unitSnapshotPath(home, unitId, scope)
+  const raw = await io.readText(path)
   if (raw === null) return null
-  try { return JSON.parse(raw) as UnitSnapshot } catch { return null }
+  return parseUnitRecord<UnitSnapshot>(raw, path)
 }
 
 export async function writeUnitEvidence(io: EvolutionIoLike, home: string, evidence: UnitEvidenceRecord): Promise<string> {
@@ -113,15 +131,19 @@ export async function writeUnitEvidence(io: EvolutionIoLike, home: string, evide
 }
 
 export async function readUnitEvidence(io: EvolutionIoLike, home: string, unitId: string): Promise<UnitEvidenceRecord | null> {
-  const raw = await io.readText(unitEvidencePath(home, unitId))
+  const path = unitEvidencePath(home, unitId)
+  const raw = await io.readText(path)
   if (raw === null) return null
-  try { return JSON.parse(raw) as UnitEvidenceRecord } catch { return null }
+  return parseUnitRecord<UnitEvidenceRecord>(raw, path)
 }
 
 export async function readUnitIndex(io: EvolutionIoLike, home: string): Promise<UnitIndexEntry[]> {
-  const raw = await io.readText(unitIndexPath(home))
+  const path = unitIndexPath(home)
+  const raw = await io.readText(path)
   if (raw === null) return []
-  try { const parsed = JSON.parse(raw) as { entries?: UnitIndexEntry[] }; return Array.isArray(parsed.entries) ? parsed.entries : [] } catch { return [] }
+  const parsed = parseUnitRecord<{ entries?: UnitIndexEntry[] }>(raw, path)
+  if (!Array.isArray(parsed.entries)) throw new UnitStorageCorruptError('unit-store index has no entries array: ' + path)
+  return parsed.entries
 }
 
 export async function upsertUnitIndex(io: EvolutionIoLike, home: string, entry: UnitIndexEntry): Promise<void> {
