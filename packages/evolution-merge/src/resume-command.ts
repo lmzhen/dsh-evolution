@@ -13,6 +13,7 @@ import { recordRound2Outcome } from './round2-outcome.ts'
 import { pairLedger } from './domain/pair-ledger.ts'
 import { presentStage } from './domain/stage-aggregate.ts'
 import { v4ToLegacy } from './domain/row-v4.ts'
+import { queueOf } from './domain/state.ts'
 import { failure } from './domain/errors.ts'
 
 export interface RunResumeCommandOptions {
@@ -40,7 +41,10 @@ export interface RunResumeCommandOptions {
 
 export async function runResumeCommand(options: RunResumeCommandOptions): Promise<WithMergeRunResult> {
   const loaded = await loadMergeState(options.io, options.home)
+  if (!loaded.ok) return failure('resume', 'state-unavailable', '合并状态不可读，不能恢复：' + (loaded.note ?? 'merge-state-needs-repair'), '先运行 /evolution merge doctor 修复状态后重试')
   let row = loaded.state.rows.find(item => item.id === options.rowId)
+  const queueBefore = { verify: 0, pending: 0, fuse: 0, skipped: 0 }
+  for (const item of loaded.state.rows) queueBefore[queueOf(item.state)] += 1
   if (row === undefined) return failure('resume', 'row-not-found', '找不到可恢复行 ' + options.rowId, '运行 /evolution merge candidates 查看可恢复行')
   const selected = row
   if (selected.state === 'verify') {
@@ -106,7 +110,7 @@ export async function runResumeCommand(options: RunResumeCommandOptions): Promis
       const record = await recordRound2Outcome(options.io, options.home, options.now, row, outcome, true, options.fence)
       return {
         stopReason: record.merged ? 'completed' as const : 'failed' as const,
-        scope: { candidatePairs: 1, queueBefore: { verify: 0, pending: 0, fuse: 1, skipped: 0 } },
+        scope: { candidatePairs: 1, queueBefore },
         pairs: [record.pair],
         totals: record.merged ? { merged: 1, kept: 0, pending: 0, failed: 0 } : { merged: 0, kept: 0, pending: 0, failed: 1 },
         notes: [],

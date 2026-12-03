@@ -8,6 +8,7 @@ import { approvePending } from './pending-actions.ts'
 import { pairLedger } from './domain/pair-ledger.ts'
 import { presentStage, type StageEntry } from './domain/stage-aggregate.ts'
 import { v4ToLegacy } from './domain/row-v4.ts'
+import { queueOf } from './domain/state.ts'
 import { loadMergeState } from './state.ts'
 import type { MergeRegistryPort, WithMergeRunResult } from './run-shell.ts'
 import { withMergeRun } from './run-shell.ts'
@@ -40,9 +41,15 @@ export interface RunApproveCommandOptions {
 
 export async function runApproveCommand(options: RunApproveCommandOptions): Promise<WithMergeRunResult> {
   const loaded = await loadMergeState(options.io, options.home)
+  if (!loaded.ok) return failure('approve', 'state-unavailable', '合并状态不可读，不能批准：' + (loaded.note ?? 'merge-state-needs-repair'), '先运行 /evolution merge doctor 修复状态后重试')
   const before = loaded.state.rows.find(item => item.id === options.rowId)
   if (before === undefined) return failure('approve', 'row-not-found', '找不到待批准行 ' + options.rowId, '运行 /evolution merge pending 查看当前待批准行')
   if (before.state !== 'pending') return failure('approve', 'row-not-pending', '该行当前状态是 ' + before.state + '，不能批准', '运行 /evolution merge status ' + before.id + ' 查看行状态', before.runId)
+  // M1-04: refuse a decision-less row BEFORE the CAS to approved; the old order
+  // approved it first and left it stuck there.
+  if (before.decision === undefined) return failure('approve', 'row-invalid', '该待批准行没有持久化决策', '重新 pair 该技能对后再次批准', before.runId)
+  const queueBefore = { verify: 0, pending: 0, fuse: 0, skipped: 0 }
+  for (const item of loaded.state.rows) queueBefore[queueOf(item.state)] += 1
   if (options.agentless === true) return failure('approve', 'e-305', errorText('e-305-this-invocation-carries-no', { a1: 'approve' }), '在 GUI 或 CLI 的会话里运行 /evolution merge approve ' + before.id)
   const parentRunId = options.parentRunId ?? before.runId
   if (parentRunId === undefined) return failure('approve', 'merge-parent-required', '缺 parent run id（E-305 提示：该行可能由无会话调用创建，或父 run 已丢失）', '在 agent 会话中执行 /evolution merge approve ' + before.id, before.runId)
@@ -86,7 +93,7 @@ export async function runApproveCommand(options: RunApproveCommandOptions): Prom
       } catch (error) {
         outcome = { kind: 'failed', failure: { stage: 'author', code: 'merge-failed', message: error instanceof Error ? error.message : String(error), retryable: true, retryFrom: 'agent2' } }
       }
-      const base = { scope: { candidatePairs: 1, queueBefore: { verify: 0, pending: 0, fuse: 1, skipped: 0 } }, notes: [] as string[] }
+      const base = { scope: { candidatePairs: 1, queueBefore }, notes: [] as string[] }
       const record = await recordRound2Outcome(options.io, options.home, options.now, row, outcome, true, options.fence)
       return {
         ...base,
