@@ -129,7 +129,7 @@ export function readRegistry(root) {
   const malformed = []
   const aliases = {}
   let inAliases = false
-  for (const line of text.split(/\r?\n/)) {
+  for (const [index, line] of text.split(/\r?\n/).entries()) {
     if (line.includes('PARAM_ALIASES')) inAliases = line.includes('{')
     if (inAliases) {
       const alias = ALIAS.exec(line)
@@ -177,6 +177,11 @@ export function readRegistry(root) {
       } else {
         malformed.push(head[1] + ' (bad ending — expected the UI tail `, label: …, hint: …, control: …, unit: …, values: …[, valueLabels: …]` where the tier requires it, then exactly one of `, card: \'<row-id>\'` / `, why: \'<reason>\'`, then ` },`)')
       }
+    } else if (/^\s*\{/.test(line)) {
+      // SC2a-11: a row whose HEAD does not match (a typo in a fixed key such as
+      // `idd`, or a hand-edited line) used to vanish from the parsed set with no
+      // error. Every entry row starts with `{`; anything else that does is bad.
+      malformed.push('line ' + String(index + 1) + ': entry head does not match the documented key order — fix the row instead of letting it disappear')
     }
   }
   return { entries, malformed, aliases, groupLabels: readGroupLabels(text), text, path }
