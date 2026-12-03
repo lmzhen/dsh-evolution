@@ -151,7 +151,13 @@ const declared = (() => {
       if (Array.isArray(row.requires) && row.requires.length > 0) requires.set(row.id, row.requires)
     }
     return { criteria, requires }
-  } catch { return { criteria: new Map(), requires: new Map() } }
+  } catch (error) {
+    // A missing/unreadable fact would silently erase every row's requires and
+    // let a prerequisite-free run pass (SC1a-04). The ledger's other half is
+    // absent, so this run cannot decide anything: exit 2, not zero rows.
+    console.error('run-gates: cannot read family-facts.json — the requires ledger is absent (' + (error instanceof Error ? error.message : String(error)) + '); refusing to run without prerequisites')
+    process.exit(2)
+  }
 })()
 const declaredRequires = declared.requires
 const criterionOf = (id) => declared.criteria.get(id) ?? 'undeclared'
