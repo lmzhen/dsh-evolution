@@ -159,6 +159,7 @@
         "evolution-core::tests/skill-model.spec.ts",
         "evolution-core::tests/skill-observation-source.spec.ts",
         "evolution-core::tests/skill-observation.spec.ts",
+        "evolution-core::tests/skill-read-unknown-action.spec.ts",
         "evolution-core::tests/skill-root-gate.spec.ts",
         "evolution-core::tests/skill-stats.spec.ts",
         "evolution-core::tests/skill-store-append.spec.ts",
@@ -555,6 +556,7 @@
         "evolution-core::tests/skill-model.spec.ts",
         "evolution-core::tests/skill-observation-source.spec.ts",
         "evolution-core::tests/skill-observation.spec.ts",
+        "evolution-core::tests/skill-read-unknown-action.spec.ts",
         "evolution-core::tests/skill-restore-cleanup.spec.ts",
         "evolution-core::tests/skill-restructure.spec.ts",
         "evolution-core::tests/skill-root-gate.spec.ts",
@@ -1291,6 +1293,7 @@
         "evolution-core::tests/skill-model.spec.ts",
         "evolution-core::tests/skill-observation-source.spec.ts",
         "evolution-core::tests/skill-observation.spec.ts",
+        "evolution-core::tests/skill-read-unknown-action.spec.ts",
         "evolution-core::tests/skill-restore-cleanup.spec.ts",
         "evolution-core::tests/skill-restructure.spec.ts",
         "evolution-core::tests/skill-root-gate.spec.ts",
@@ -1962,6 +1965,7 @@
         "evolution-core::tests/skill-model.spec.ts",
         "evolution-core::tests/skill-observation-source.spec.ts",
         "evolution-core::tests/skill-observation.spec.ts",
+        "evolution-core::tests/skill-read-unknown-action.spec.ts",
         "evolution-core::tests/skill-restore-cleanup.spec.ts",
         "evolution-core::tests/skill-restructure.spec.ts",
         "evolution-core::tests/skill-root-gate.spec.ts",
@@ -2446,11 +2450,11 @@
   "counts": {
     "fast": {
       "gates": 70,
-      "specs": 176
+      "specs": 177
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 493
+      "specs": 494
     },
     "ci-only": {
       "gates": 10,
@@ -2458,16 +2462,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 493
+      "specs": 494
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 564
+      "specs": 565
     }
   },
   "specs": {
-    "total": 564,
-    "marked": 564,
+    "total": 565,
+    "marked": 565,
     "unmarked": 0
   }
 }
