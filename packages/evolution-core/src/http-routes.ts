@@ -89,8 +89,6 @@ export const HOST_ROUTES = {
   merge: {
     view: '/api/dsh-evolution/merge/view',
     rows: '/api/dsh-evolution/merge/rows',
-    run: '/api/dsh-evolution/merge/run',
-    runs: '/api/dsh-evolution/merge/runs',
     body: '/api/dsh-evolution/merge/body',
     history: '/api/dsh-evolution/merge/history',
     decision: '/api/dsh-evolution/merge/decision',

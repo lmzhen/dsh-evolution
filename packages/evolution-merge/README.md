@@ -18,4 +18,4 @@ For scan, the model root contains `potion-multilingual-128M-int8` and `potion-mu
 
 Merge approval is independent of the ordinary memory/skill approval queue. `platformWrite` is accepted as a fallback parameter, overridden by the host approval capability when available, and included in run reports and snapshots; it is not an admission check in this package. Actual write execution depends on host capability preparation and the merge state machine; neither that projected field nor `mergeApproval:false` proves that every environment permits writes.
 
-Four read-only host routes expose view, rows, body, and history data. `merge/run` and `merge/runs` are declared but not implemented. Committed merges have durable receipts for undo; recovery and reconcile report blocked or interrupted state rather than hiding it.
+Four read-only host routes expose view, rows, body, and history data. Committed merges have durable receipts for undo; recovery and reconcile report blocked or interrupted state rather than hiding it.
