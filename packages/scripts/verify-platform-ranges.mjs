@@ -45,7 +45,7 @@ if (ourScope === '@deepseek-ai' && familyPrefixes === '@deepseek-ai/dsh-') {
 }
 
 const platformLine = readPlatformLine(lineRoot === '' ? resolvePlatformLineRoot(import.meta.url) : resolve(lineRoot))
-const { semver, version: semverVersion } = loadSemver(lineRoot === '' ? resolvePlatformLineRoot(import.meta.url) : resolve(lineRoot))
+const { version: semverVersion } = loadSemver(lineRoot === '' ? resolvePlatformLineRoot(import.meta.url) : resolve(lineRoot))
 const peersRange = platformLine.peersRange
 const enginesRange = platformLine.enginesRange
 
@@ -110,13 +110,26 @@ if (platformRanges === 0) {
 
 // (c) the admission grid, two predicates: peers (npm default) vs engines (includePrerelease).
 const rows = windowRows(platformLine)
-const peerAdmits = rows.filter((row) => row.peersAdmits)
 const engineAdmits = rows.filter((row) => row.enginesAdmits)
 console.log('platform peers   (' + peersRange + '): ' + rows.filter((row) => row.peersAdmits).map((row) => row.version).join(', '))
 console.log('platform engines (' + enginesRange + '): ' + engineAdmits.map((row) => row.version).join(', '))
 console.log('window grid (' + semverVersion + '): ' + rows.map((row) => row.version + '=' + (row.expected ? 'admit' : 'deny')).join(' '))
-void semver
-void peerAdmits
+// The grid is a policy, not a printout (SC1b-08): the declared cohort must be
+// admitted by BOTH predicates, no other version may be admitted, and the two
+// predicates must agree. A split is exactly the accidental widening this gate
+// exists to catch.
+const cohort = new Set(platformLine.cohort)
+for (const version of cohort) {
+  if (!rows.some((row) => row.version === version)) problems.push('cohort member ' + version + ' is absent from the admission grid')
+}
+for (const row of rows) {
+  if (row.peersAdmits !== row.enginesAdmits) problems.push('admission grid ' + row.version + ': peers=' + String(row.peersAdmits) + ' engines=' + String(row.enginesAdmits) + ' (the two predicates disagree)')
+  if (cohort.has(row.version)) {
+    if (!row.expected) problems.push('admission grid ' + row.version + ': declared cohort member is NOT admitted')
+  } else if (row.expected) {
+    problems.push('admission grid ' + row.version + ': admitted but not in the declared cohort')
+  }
+}
 
 if (upstream !== '') {
   for (const [name, dir] of Object.entries(VENDORED_DIRS)) {
