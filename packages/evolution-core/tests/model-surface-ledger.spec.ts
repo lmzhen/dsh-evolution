@@ -18,7 +18,7 @@ it('E4：两段家族前缀的双轨摘要逐值冻结（改一个字符必须�
   // 只更新一个＝红（这正是 E4 要防的「前缀悄悄变宽而没人看见」）。
   const frozen = {
     SKILLS_GUIDANCE: { utf16: 422, utf8Bytes: 428, sha256: '6239a2c322c37a1a0aee2aacf08c80740e7815067fa94547285527a0a95408a5' },
-    DSH_AUTHORING_STANDARDS: { utf16: 3202, utf8Bytes: 3220, sha256: 'c373db031d918b5e7e2d3df6b63a0f5e42733397670138f45e648530eddec507' },
+    DSH_AUTHORING_STANDARDS: { utf16: 2871, utf8Bytes: 2889, sha256: '7c12d9999dcbe5500c79bb9e548ab4127efa3b3b75ab506cfb9df2e85f200e2f' },
   }
   const ledger = { SKILLS_GUIDANCE: measureSection(SKILLS_GUIDANCE), DSH_AUTHORING_STANDARDS: measureSection(DSH_AUTHORING_STANDARDS) }
   expect(ledger).toEqual(frozen)
