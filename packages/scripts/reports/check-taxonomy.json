@@ -161,6 +161,7 @@
         "evolution-core::tests/skill-observation.spec.ts",
         "evolution-core::tests/skill-root-gate.spec.ts",
         "evolution-core::tests/skill-stats.spec.ts",
+        "evolution-core::tests/skill-store-append.spec.ts",
         "evolution-core::tests/skill-store-authority-lock.spec.ts",
         "evolution-core::tests/skill-store-cas.spec.ts",
         "evolution-core::tests/skill-target-locks.spec.ts",
@@ -557,6 +558,7 @@
         "evolution-core::tests/skill-root-gate.spec.ts",
         "evolution-core::tests/skill-row-cells.spec.ts",
         "evolution-core::tests/skill-stats.spec.ts",
+        "evolution-core::tests/skill-store-append.spec.ts",
         "evolution-core::tests/skill-store-authority-lock.spec.ts",
         "evolution-core::tests/skill-store-boundary.spec.ts",
         "evolution-core::tests/skill-store-cas.spec.ts",
@@ -1288,6 +1290,7 @@
         "evolution-core::tests/skill-root-gate.spec.ts",
         "evolution-core::tests/skill-row-cells.spec.ts",
         "evolution-core::tests/skill-stats.spec.ts",
+        "evolution-core::tests/skill-store-append.spec.ts",
         "evolution-core::tests/skill-store-authority-lock.spec.ts",
         "evolution-core::tests/skill-store-boundary.spec.ts",
         "evolution-core::tests/skill-store-cas.spec.ts",
@@ -1954,6 +1957,7 @@
         "evolution-core::tests/skill-root-gate.spec.ts",
         "evolution-core::tests/skill-row-cells.spec.ts",
         "evolution-core::tests/skill-stats.spec.ts",
+        "evolution-core::tests/skill-store-append.spec.ts",
         "evolution-core::tests/skill-store-authority-lock.spec.ts",
         "evolution-core::tests/skill-store-boundary.spec.ts",
         "evolution-core::tests/skill-store-cas.spec.ts",
@@ -2430,11 +2434,11 @@
   "counts": {
     "fast": {
       "gates": 70,
-      "specs": 175
+      "specs": 176
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 488
+      "specs": 489
     },
     "ci-only": {
       "gates": 10,
@@ -2442,16 +2446,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 488
+      "specs": 489
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 559
+      "specs": 560
     }
   },
   "specs": {
-    "total": 559,
-    "marked": 559,
+    "total": 560,
+    "marked": 560,
     "unmarked": 0
   }
 }
