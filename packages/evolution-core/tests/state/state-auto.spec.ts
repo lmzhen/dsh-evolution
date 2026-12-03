@@ -65,14 +65,19 @@ describe('state provider auto', () => {
     await expect(ctx.plugin(EvolutionState, { provider: 'store' })).rejects.toThrow(/migration marker is missing/)
   })
 
-  it('rejects a marker whose store has a corrupt nested record', async () => {
+  it('quarantines a marker whose store has a corrupt nested record', async () => {
     const root = await tempRoot('dsh-state-marker-depth-')
     const evolution = join(root, 'evolution')
     process.env.DSH_HOME = root
     const ctx = await mountStateStack(evolution, { activationReady: false })
     await ctx.evolutionIo.provider().writeText(join(evolution, 'state', 'store.json'), JSON.stringify({ version: 1, review: { s1: {} }, pending: {}, curator: null }))
     await ctx.evolutionIo.provider().writeText(join(evolution, 'state', STATE_MIGRATION_MARKER), JSON.stringify({ target: 'store' }))
-    await expect(ctx.plugin(StorePlugin)).rejects.toThrow(/turnsSinceMemory must be a non-negative integer/)
+    // C5-04: one bad row no longer makes the whole store unreadable; it is
+    // quarantined and preserved across the next write.
+    await ctx.plugin(StorePlugin)
+    await ctx.plugin(EvolutionState, { provider: 'auto' })
+    expect(await ctx.evolutionState.loadReviewState('s1')).toBeNull()
+    expect(await ctx.evolutionState.loadCuratorState()).toBeNull()
   })
 
   it('fails loud when the marker exists but the store is missing', async () => {
