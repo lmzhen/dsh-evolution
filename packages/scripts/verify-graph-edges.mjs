@@ -110,6 +110,7 @@ function evaluate(faces) {
   const known = new Set()
   for (const s of scan) for (const k of s.skills) known.add(k.name)
   let edges = 0, dangling = 0, selfRef = 0, declaring = 0, skills = 0, skippedFaces = 0, facesWithTool = 0
+  const readFailures = []
   const unresolved = []
   for (const s of scan) {
     if (s.hasSkillTool && !s.missing) facesWithTool += 1
@@ -121,7 +122,12 @@ function evaluate(faces) {
     for (const sk of s.skills) {
       let names = []
       let text = ''
-      try { text = readFileSync(sk.path, 'utf8'); names = declared(text) } catch { continue }
+      try { text = readFileSync(sk.path, 'utf8'); names = declared(text) } catch (error) {
+        // A failed read is NOT "this skill declares no edges": record the
+        // undecided face and make the gate exit 2 (SC1a-06).
+        readFailures.push(sk.path + ': ' + (error instanceof Error ? error.message : String(error)))
+        continue
+      }
       // E16 counts the CATALOG LINE, not just the description: `- ` + name + `: ` + capped
       // description + the newline (5 fixed characters). Counting only the description understates
       // the standing cost by ~a third (measured: desc 3717 vs line 5604 across the two faces).
@@ -143,10 +149,11 @@ function evaluate(faces) {
   let exit = 0
   let reason = 'ok'
   if (reader !== 'src-import') { exit = 2; reason = 'reader-unavailable' }
+  else if (readFailures.length > 0) { exit = 2; reason = 'read-failed' }
   else if (edges === 0 || skills === 0) { exit = 2; reason = 'no-edges' }
   else if (dangling > 0 || selfRef > 0) { exit = 1; reason = selfRef > 0 ? 'self-ref' : 'dangling' }
   else if (facesWithTool === 0) { exit = 2; reason = 'no-face-with-tool' }
-  return { reader, importError, scan, skills, declaring, edges, dangling, selfRef, unresolved, skippedFaces, facesWithTool, exit, reason, channel: 'src', plannedChars }
+  return { reader, importError, scan, skills, declaring, edges, dangling, selfRef, unresolved, skippedFaces, facesWithTool, readFailures, exit, reason, channel: 'src', plannedChars }
 }
 
 function jsonOf(result) {
@@ -164,7 +171,10 @@ function jsonOf(result) {
     unresolved: decided ? result.unresolved : null,
     face: primary.face || 'none',
     reason: result.reason,
-    detail: result.reader === 'src-import' ? undefined : 'cannot import evolution-core/src/frontmatter.ts: ' + String(result.importError),
+    detail: result.reason === 'read-failed'
+      ? 'cannot read skill file(s): ' + (result.readFailures ?? []).join('; ')
+      : result.reader === 'src-import' ? undefined : 'cannot import evolution-core/src/frontmatter.ts: ' + String(result.importError),
+    readFailures: result.readFailures ?? [],
     faceAggregate: 'all',
     exit: result.exit,
     reader: result.reader,
