@@ -1,5 +1,5 @@
 {
-  "pin": "6ad238b71",
+  "pin": "8e844480c",
   "bed": {
     "mono": "overlay"
   },
@@ -88,6 +88,21 @@
       "id": "@deepseek-ai/dsh-evolution-core/skills",
       "kind": "evo-src-subpath",
       "relPath": "packages/evolution/evolution-core/src/skills.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-core/jobs",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-core/src/jobs.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-core/job-debts",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-core/src/job-debts.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-core/path-guard",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-core/src/path-guard.ts"
     },
     {
       "id": "@deepseek-ai/dsh-evolution-core/contract",
@@ -273,6 +288,26 @@
       "id": "@deepseek-ai/dsh-evolution-ui",
       "kind": "evo-src",
       "relPath": "packages/evolution/evolution-ui"
+    },
+    {
+      "id": "@deepseek-ai/dsh-memory",
+      "kind": "evo-src",
+      "relPath": "packages/evolution/memory"
+    },
+    {
+      "id": "@deepseek-ai/dsh-memory/files",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/memory/src/files/index.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-memory/tools",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/memory/src/tools/index.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-tool-skill-manage",
+      "kind": "evo-src",
+      "relPath": "packages/evolution/tool-skill-manage"
     },
     {
       "id": "@lmzhen/dsh-evolution-client-kit",
