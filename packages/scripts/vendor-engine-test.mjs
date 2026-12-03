@@ -18,9 +18,11 @@ if (!existsSync(engine)) {
   process.exit(1)
 }
 if (!existsSync(model)) {
-  console.log('vendor-engine-test: SKIP — model root missing at ' + model)
-  console.log('vendor-engine-test: set MERGE_MODELS_ROOT to a root containing potion-multilingual-128M-int8 to run the suite')
-  process.exit(0)
+  // A SKIP that exits 0 is counted as a passing gate in every caller that
+  // only reads status; no model root means the suite never ran (SC2b-06).
+  console.error('vendor-engine-test: CANNOT DECIDE — model root missing at ' + model)
+  console.error('vendor-engine-test: set MERGE_MODELS_ROOT to a root containing potion-multilingual-128M-int8 to run the suite')
+  process.exit(2)
 }
 
 const result = spawnSync(process.execPath, ['--test', 'vendor/skill-merge-pipeline/test/*.test.js'], {
