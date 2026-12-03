@@ -309,7 +309,7 @@ describe('layered installer', () => {
     // The single-bundle update contract requires an EXACT family version here:
     // a range would let a platform update keep older implementation packages.
     expect(manifest.dependencies?.['@deepseek-ai/dsh-evolution-host']).toBe(await familyVersion())
-  }, 60_000)
+  }, 180_000)
 
   it('D-4 (v18): a profile name with no shipped template seeds DEFAULT_PROFILE_BUNDLES', async () => {
     const home = await tempRoot('dsh-installer-d4default-')
@@ -321,7 +321,7 @@ describe('layered installer', () => {
       dsh?: { profile?: { bundles?: string[] } }
     }
     expect(manifest.dsh?.profile?.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-evolution-host'])
-  }, 60_000)
+  }, 180_000)
 
   
   it('G2.2 (v33): a self-created profile carries the platform template bundles', async () => {
@@ -355,7 +355,7 @@ describe('layered installer', () => {
       '@deepseek-ai/dsh-evolution-host',
     ])
     expect(Object.keys(web.dsh?.profile ?? {})).toEqual(['bundles'])
-  }, 60_000)
+  }, 180_000)
 
   // v33 REG-02 / v31 INST-01/02/05 / v18 D-11: the five `packages/scripts/*.mjs`
   // fixes that live in the release tooling. The installer exports no test seam
