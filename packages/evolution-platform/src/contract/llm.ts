@@ -34,6 +34,11 @@ export interface ModelRoute {
   readonly model: string
 }
 
+/** The deployment default model seat (`agentDefaultModel`), reduced to the read features need. */
+export interface AgentDefaultModelPort {
+  currentSelection(): ModelRoute | undefined
+}
+
 export interface EvolutionLlmRequest {
   readonly provider: string
   readonly model: string

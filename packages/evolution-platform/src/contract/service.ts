@@ -4,7 +4,7 @@
 import type { AgentIdentity, AgentsPort } from './agents.ts'
 import type { CommandsPort } from './commands.ts'
 import type { ConnectionPort } from './connection.ts'
-import type { LlmPort } from './llm.ts'
+import type { AgentDefaultModelPort, LlmPort } from './llm.ts'
 import type { ConfigEditorPort, PluginInventoryPort, PluginManagerPort } from './platformView.ts'
 import type { PresetsPort } from './presets.ts'
 import type { ProfileContextPort } from './profileContext.ts'
@@ -35,6 +35,7 @@ export interface HostPlatformPorts {
   readonly userQuestions: UserQuestionsPort | undefined
   readonly projections: ProjectionPort | undefined
   readonly llm: LlmPort | undefined
+  readonly agentDefaultModel: AgentDefaultModelPort | undefined
   readonly tools: ToolsPort | undefined
   readonly presets: PresetsPort | undefined
 }

@@ -34,6 +34,7 @@ export type { PresetDefinitionLike, PresetDocument, PresetsPort } from './preset
 export { projectionPort } from './projections.ts'
 export type { EvolutionProjectionDefinition, ProjectionHandleLike, ProjectionPort } from './projections.ts'
 export { EvolutionLlmError, llmPort, modelRoute } from './llm.ts'
-export type { EvolutionLlmFailureKind, EvolutionLlmPurpose, EvolutionLlmRequest, LlmPort, ModelRoute } from './llm.ts'
+export { agentDefaultModelPort } from './agent-default-model.ts'
+export type { AgentDefaultModelPort, EvolutionLlmFailureKind, EvolutionLlmPurpose, EvolutionLlmRequest, LlmPort, ModelRoute } from './llm.ts'
 export { registerEvolutionTool, toolsPort } from './tools.ts'
 export type { ToolsPort } from './tools.ts'

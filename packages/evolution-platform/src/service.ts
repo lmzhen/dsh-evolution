@@ -22,6 +22,7 @@ import { presetsPort } from './presets.ts'
 import { projectionPort } from './projections.ts'
 import { toolsPort } from './tools.ts'
 import { llmPort } from './llm.ts'
+import { agentDefaultModelPort } from './agent-default-model.ts'
 
 export type { HostPlatformPorts } from './contract/index.ts'
 
@@ -77,6 +78,7 @@ export class EvolutionPlatform extends Service {
       userQuestions: userQuestionsPort(this.ctx),
       projections: this.projectionsPort(),
       llm: llmPort(this.ctx),
+      agentDefaultModel: agentDefaultModelPort(this.ctx),
       tools: toolsPort(this.ctx),
       presets: presetsPort(this.ctx),
     }

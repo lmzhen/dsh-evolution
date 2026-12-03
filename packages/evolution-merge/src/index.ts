@@ -287,10 +287,21 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
       return { ...engineConfig, judge: runner === undefined ? 'stub' : 'deepseek', ...(engineInput.maxTokens === 0 ? {} : { maxTokens: engineInput.maxTokens }), ...(engineInput.timeoutMs === 0 ? {} : { timeoutMs: engineInput.timeoutMs }) }
     }
     const llm = (ctx as unknown as { get(name: string): unknown }).get('evolutionLlm') as EvolutionLlmLike | undefined
-    const defaultModel = (ctx as unknown as { get(name: string): unknown }).get('agentDefaultModel') as { currentSelection(): { provider: string; model: string } } | undefined
+    // Through the one port table: no second, hand-written `agentDefaultModel`
+    // shape in this package (API-4-01).
+    const platform = (ctx as unknown as { get(name: string): unknown }).get('evolutionPlatform') as
+      | { ports?: { agentDefaultModel?: { currentSelection(): { provider: string; model: string } | undefined } } }
+      | undefined
+    const defaultModel = platform?.ports?.agentDefaultModel
     const runner = llm === undefined || defaultModel === undefined
       ? undefined
-      : createEngineRunner(llm, () => defaultModel.currentSelection())
+      : createEngineRunner(llm, () => {
+        const selection = defaultModel.currentSelection()
+        // The seat existed at apply time but may report no selection later; fail
+        // with a named error instead of dereferencing undefined (API-4-01).
+        if (selection === undefined) throw new Error('agentDefaultModel has no current selection')
+        return selection
+      })
     const engineScreening = createEngineScreening({
       io,
       home,
@@ -358,10 +369,11 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
     }
     const commands = commandsPort(scope)
     if (commands === undefined) return
+    const startupModel = defaultModel?.currentSelection()?.model
     const runtime = createMergeRuntime({
       io, home, registry: runs, skills, unit, now: () => Date.now(), getParams, getPlatformWrite,
       fence: homeFence,
-      ...(defaultModel === undefined ? {} : { model: defaultModel.currentSelection().model }),
+      ...(startupModel === undefined ? {} : { model: startupModel }),
       channel, parent: undefined, allow: ['merge_stage'], timeoutMinutes: startupParams.mergeRunTimeoutMinutes,
       hostCapabilities,
       isBlocked: async (name) => {

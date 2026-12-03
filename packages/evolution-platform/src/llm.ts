@@ -8,6 +8,7 @@ import type { EvolutionLlmRequest, LlmPort, ModelRoute } from './contract/index.
 
 export { EvolutionLlmError } from './contract/index.ts'
 export type {
+  AgentDefaultModelPort,
   EvolutionLlmFailureKind,
   EvolutionLlmPurpose,
   EvolutionLlmRequest,
