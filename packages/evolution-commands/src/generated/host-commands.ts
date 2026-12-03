@@ -2712,6 +2712,26 @@ export const HOST_COMMANDS = {
       "de": "Die Plattform-Verbindungssonde ist nicht verfügbar; der Ereigniskanal kann nicht beurteilt werden.",
       "ru": "Проверка соединения платформы недоступна — канал событий оценить нельзя.",
       "pt": "A sonda de conexão da plataforma não está disponível; não é possível avaliar o canal de eventos."
+    },
+    "help.unknownFlag": {
+      "zh": "不认识的选项 {flag}。",
+      "en": "Unknown option {flag}.",
+      "ja": "不明なオプション {flag} です。",
+      "es": "Opción desconocida {flag}.",
+      "fr": "Option inconnue {flag}.",
+      "de": "Unbekannte Option {flag}.",
+      "ru": "Неизвестный параметр {flag}.",
+      "pt": "Opção desconhecida {flag}."
+    },
+    "help.missingValue": {
+      "zh": "选项 {flag} 缺少取值。",
+      "en": "Option {flag} needs a value.",
+      "ja": "オプション {flag} には値が必要です。",
+      "es": "La opción {flag} necesita un valor.",
+      "fr": "L’option {flag} attend une valeur.",
+      "de": "Die Option {flag} braucht einen Wert.",
+      "ru": "Параметру {flag} нужно значение.",
+      "pt": "A opção {flag} precisa de um valor."
     }
   } as const
 

@@ -16,6 +16,7 @@
 
 /** The flags whose declared form takes a value, authored in the command table. */
 import { VALUE_FLAGS } from './registry.ts'
+import { hostCommandDefForCommand } from './host-command-defs.ts'
 
 /** One parsed command line. */
 export interface ParsedCommand {
@@ -102,6 +103,15 @@ export function parseSubcommand(input: string): ParsedCommand | ParseFailure {
     if (next === undefined || next.startsWith('--')) return { kind: 'missing-value', name, flag }
     flags.set(flag, next)
     index += 1
+  }
+  // K1-07: a flag the resolved command does not declare is a SYNTAX failure, not
+  // a silently accepted boolean. Resolution uses the same table dispatch uses.
+  const def = hostCommandDefForCommand({ name, positionals })
+  if (def !== undefined) {
+    const allowed = new Set(def.flags.map(flag => flag.name))
+    for (const flag of flags.keys()) {
+      if (!allowed.has(flag)) return { kind: 'unknown-flag', name, flag }
+    }
   }
   return { name, flags, positionals }
 }

@@ -1364,6 +1364,13 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         if (input === '' || input === 'help') {
           return ok(hostCommandText(hostLocale, 'help.header') + '\n' + renderHelpText(hostLocale))
         }
+        // K1-07: grammar failures are ANSWERED as such — an unknown option or a
+        // value flag without its value used to fall through to "unknown command".
+        if (isParseFailure(command)) {
+          const key = command.kind === 'unknown-flag' ? 'help.unknownFlag' : command.kind === 'missing-value' ? 'help.missingValue' : 'help.unknown'
+          const values = command.flag === undefined ? {} : { flag: '--' + command.flag }
+          return err('/evolution ' + input + ' ' + hostCommandText(hostLocale, key, values) + '\n' + renderHint())
+        }
         return err('/evolution ' + input + ' ' + hostCommandText(hostLocale, 'help.unknown') + '\n' + renderHint())
       },
     }

@@ -1075,11 +1075,16 @@ describe('evolution-commands', () => {
     // A known subcommand without its argument, a bare unknown word, and a flag-only form: all
     // three used to return the help text with kind 'success', so a command that did nothing read
     // as done. (The control is `/evolution maintain --bogus`, which always refused.)
-    for (const rawInput of ['approve', 'skill', 'params --group', 'nonsense --x']) {
+    for (const rawInput of ['approve', 'skill', 'nonsense --x']) {
       const result = await captured!.handler({ rawInput })
       expect(result.kind, rawInput).toBe('error')
       expect(result.text, rawInput).toContain('不是本构建能应答的子命令')
     }
+    // K1-07: a declared value flag without its value now names the missing value
+    // instead of degrading into "unknown subcommand".
+    const missingValue = await captured!.handler({ rawInput: 'params --group' })
+    expect(missingValue.kind).toBe('error')
+    expect(missingValue.text).toContain('缺少取值')
   })
 
   // V10-09 (F-05): the recommendation count is STRUCTURED — it travels as

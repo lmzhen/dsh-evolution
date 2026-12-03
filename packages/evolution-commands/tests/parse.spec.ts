@@ -34,6 +34,11 @@ describe('parseSubcommand (C7 single parser, F-3/F-4)', () => {
     expect(parsed).toMatchObject({ kind: 'missing-value', name: 'params', flag: 'group' })
   })
 
+  it('K1-07: answers a SYNTAX failure for a flag the command does not declare', () => {
+    expect(parseSubcommand('params --bogus')).toMatchObject({ kind: 'unknown-flag', name: 'params', flag: 'bogus' })
+    expect(parseSubcommand('params --bogus=1')).toMatchObject({ kind: 'unknown-flag', name: 'params', flag: 'bogus' })
+  })
+
   it('reads a value flag into the flag map', () => {
     const parsed = parseSubcommand('params --group review')
     const command = parsed as unknown as { name: string; flags: Map<string, string | true>; positionals: string[] }
