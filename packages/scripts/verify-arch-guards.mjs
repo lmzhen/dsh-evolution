@@ -259,13 +259,16 @@
  *        in the docblock above the declaration, and the declaration agrees with the dispatch site. The
  *        list is not restated: it comes from the fact's home (`evolution-core/README.md`,
  *        `machine.kind = event-mode`), whose table is the set's ONE home (A98 / finding O-1).
- *   N38. `SkillTargetLocks` is constructed only by the skill provider (`evolution-core/src/skill-store.ts`):
+ *   N40. a `withTreeWrite` callback touches no io/llm/this/ctx: the typed critical
+ *        section sees only its SnapshotView, so an operator undo never waits on an
+ *        out-of-section side effect.
+ *   N42. `SkillTargetLocks` is constructed only by the skill provider (`evolution-core/src/skill-store.ts`):
  *        a second lock table would split the single-target queue again.
- *   N40. `tool-skill-manage` never calls a provider content mutator (`update`/`patch`/`patchSection`/
+ *   N44. `tool-skill-manage` never calls a provider content mutator (`update`/`patch`/`patchSection`/
  *        `writeSupportFile`/`removeSupportFile`) directly: every content write goes through
  *        `SkillWriteService.apply(plan)`. Structural actions (archive/pin/restructure/extract) stay
  *        on the library and are not part of this rule.
- *   N39. a `SkillTarget.targetKey` literal exists only in the observation target factory
+ *   N43. a `SkillTarget.targetKey` literal exists only in the observation target factory
  *        (`evolution-core/src/skill-observation.ts`): every other target is built through
  *        skillBodyTarget/skillSupportTarget/skillTargetFromHostPath so identity stays single-sourced.
  *   N37. family production code reads no DEPRECATED platform session-log accessor
@@ -1054,6 +1057,9 @@ const RULES = [
   { id: 'N35', title: 'a platform file:line citation is a frozen baseline', incident: 'a new citation of another repository line number, which no guard here can re-derive when that file moves', canonicalForm: 'platform references cite a symbol, not a line number; the frozen register only burns down', vacuity: 'no platform citation in the tree ⇒ pass; the sample carries the proof', sample: 'detector' },
   { id: 'N36', title: 'a promise-form swallow of a durable read is a frozen baseline', incident: 'await io.readText(p).catch(() => null): a read failure served as absent, invisible to the catch-block rule', canonicalForm: 'durable reads use the three-state probe; a reviewed expression-form swallow is listed and only burns down', vacuity: 'no expression-form swallow in the tree ⇒ pass; the sample carries the proof', sample: 'detector' },
   { id: 'N31', title: 'every bounded store is declared in ONE ledger', incident: 'a cap constant (retention window, keep count, MAX_* key cap) sitting in code that no ledger entry names: the store is bounded, but no place can answer how long its records live (audit S1 4.3: eight rules across four packages, three of them inline)', canonicalForm: 'bounded stores are registered in evolution-core/src/store-ledger.ts, each entry naming the code that declares its bound', vacuity: 'the ledger file missing or holding no ids ⇒ the rule is NOT ARMED (printed, never silent); the reverse sweep only covers modules the ledger itself names', sample: 'detector' },
+  { id: 'N42', title: 'SkillTargetLocks is constructed only by the skill provider', incident: 'a second per-target lock table: two lock ownerships for one skill target, so the locking guarantee only covers the caller that knows its table', canonicalForm: 'new SkillTargetLocks(...) lives only in evolution-core/src/skill-store.ts', vacuity: 'no package source scanned ⇒ NOT ARMED (printed, never silent); the detector sample carries the proof', sample: 'detector' },
+  { id: 'N43', title: 'targetKey literals live only in the observation target factory', incident: 'a hand-spelled SkillTarget.targetKey literal outside skill-observation.ts: the observation and approval keys can silently diverge', canonicalForm: 'targetKey strings are built by the observation target factory, never spelled at a call site', vacuity: 'no package source scanned ⇒ NOT ARMED (printed, never silent); the detector sample carries the proof', sample: 'detector' },
+  { id: 'N44', title: 'tool-skill-manage never calls a provider content mutator directly', incident: 'a direct library.update/patch/patchSection call bypassing SkillWriteService.apply(plan), so the write misses the plan, approval and receipt path', canonicalForm: 'tool-skill-manage routes content changes through SkillWriteService.apply', vacuity: 'no tool-skill-manage source scanned ⇒ NOT ARMED (printed, never silent); the detector sample carries the proof', sample: 'detector' },
 ]
 
 // A duplicate id makes a violation's "Nxx" unlocatable and hides one of the two
@@ -1485,6 +1491,10 @@ function inventoryViolations(sites, readSource, symbols) {
 let checkedCount = 0
 
 const violations = []
+/** N42–N44 predicates live here so the rule, its scan and its detector read ONE definition. */
+const constructsSkillTargetLocks = (text) => /new\s+SkillTargetLocks\b/.test(text)
+const spellsTargetKeyLiteral = (text) => /(?:^|[^.\w])targetKey\s*:\s*['"`]/.test(text)
+const directContentMutators = (text) => [...text.matchAll(/\blibrary\.(update|patch|patchSection|writeSupportFile|removeSupportFile)\s*\(/g)]
 /** N3 (gate, 0.3.25): Config numeric fields must carry a value clamp
  * (`.min(`/`.max(`/`.finite(`/`.nonnegative(`) — schemastery lets NaN and
  * ±Infinity through a bare `z.number()`, so the assembly-time clampedNumber()
@@ -1698,18 +1708,17 @@ function walk(dir) {
       if (rel.includes('/src/') && SKILL_LIBRARY_RE.test(text) && !rel.startsWith(`${CORE_SRC}/`) && !SKILL_LIBRARY_TODO.has(rel)) {
         violations.push(`${rel}: new SkillLibrary(...) outside core's newSkillLibrary() helper (root/limits parsing is single-sourced) — build it with newSkillLibrary({ config, io, limits?, ctx?, threatExemptLabels? })`)
       }
-      // N38: one lock table owner (the provider).
-      if (rel.includes('/src/') && rel !== 'evolution-core/src/skill-store.ts' && /new\s+SkillTargetLocks\b/.test(text)) {
-        violations.push(`${rel}: constructs SkillTargetLocks outside the skill provider (one per-target lock table)`)
+      // N42: one lock table owner (the provider).
+      if (rel.includes('/src/') && rel !== 'evolution-core/src/skill-store.ts' && constructsSkillTargetLocks(text)) {
+        violations.push(`${rel}: constructs SkillTargetLocks outside the skill provider (one per-target lock table) — N42`)
       }
-      // N39: target-key literals only in the observation target factory.
-      if (rel.includes('/src/') && rel !== 'evolution-core/src/skill-observation.ts' && /(?:^|[^.\w])targetKey\s*:\s*['"`]/.test(text)) {
-        violations.push(`${rel}: spells a SkillTarget.targetKey literal outside the observation target factory`)
+      // N43: target-key literals only in the observation target factory.
+      if (rel.includes('/src/') && rel !== 'evolution-core/src/skill-observation.ts' && spellsTargetKeyLiteral(text)) {
+        violations.push(`${rel}: spells a SkillTarget.targetKey literal outside the observation target factory — N43`)
       }
-      // N40: the tool's content writes use the plan/provider seam only.
+      // N44: the tool's content writes use the plan/provider seam only.
       if (rel.startsWith('tool-skill-manage/src/')) {
-        const direct = [...text.matchAll(/\blibrary\.(update|patch|patchSection|writeSupportFile|removeSupportFile)\s*\(/g)]
-        for (const match of direct) violations.push(`${rel}: direct library.${match[1]}(...) content mutator — route through SkillWriteService.apply(plan)`)
+        for (const match of directContentMutators(text)) violations.push(`${rel}: direct library.${match[1]}(...) content mutator — route through SkillWriteService.apply(plan) (N44)`)
       }
       // N10 (v39, S3.4 rule ④): new platform service probe — see docblock.
       {
@@ -2186,6 +2195,10 @@ const PROFILES_LITERAL_RE = /['"]profiles[\\/]/
         // without the shipped ledger is not the family tree, so the armed-failure signal is length 0 here.
         && storeLedgerViolations(unarmed).length === 0
     }],
+    // N42–N44: the forbidden shape must be detected; the clean empty text must not.
+    ['N42', () => constructsSkillTargetLocks('const a = new SkillTargetLocks()') && !constructsSkillTargetLocks('const a = 1')],
+    ['N43', () => spellsTargetKeyLiteral("return { targetKey: 'skill::x' }") && !spellsTargetKeyLiteral("return { targetKey: value }")],
+    ['N44', () => directContentMutators('await library.update(name, plan)').length === 1 && directContentMutators('await service.apply(plan)').length === 0],
   ]
   const broken = detectors.filter(([, probe]) => !probe()).map(([id]) => id)
   if (broken.length > 0) {
