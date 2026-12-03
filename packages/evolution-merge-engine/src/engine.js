@@ -11,7 +11,6 @@ import { runPipeline } from '../vendor/skill-merge-pipeline/src/pipeline/index.j
 import { defineStage } from '../vendor/skill-merge-pipeline/src/pipeline/stage.js'
 import { resolveJudge, judgeCascade } from '../vendor/skill-merge-pipeline/src/judge.js'
 import { ensureDir } from '../vendor/skill-merge-pipeline/src/io/bytes.js'
-import { resolveModels } from '../vendor/skill-merge-pipeline/src/models/firstrun.js'
 import * as corpus from '../vendor/skill-merge-pipeline/src/corpus.js'
 import * as ledger from '../vendor/skill-merge-pipeline/src/ledger.js'
 import * as report from '../vendor/skill-merge-pipeline/src/report.js'
@@ -108,18 +107,4 @@ export async function screen(input) {
   } catch (err) {
     return { ok: false, error: { code: 'ENGINE_ERROR', detail: String(err && err.stack || err) } }
   }
-}
-
-export function probe(cfgInput) {
-  const cfg = makeConfig(cfgInput ?? {})
-  const int8 = cfg.embedder_model ? join(cfg.embedder_model, 'config.json') : ''
-  const pca = cfg.embedder_model_last ? join(cfg.embedder_model_last, 'config.json') : ''
-  const models = int8 && pca && existsSync(int8) && existsSync(pca) ? 'ok' : 'missing'
-  return { models, judge: cfg.judge === 'deepseek' ? 'platform' : 'stub', ranker: cfg.rank_mode === 'vec' ? 'vec' : 'auto', onnx: false }
-}
-
-export async function ensureModels(cfgInput) {
-  const cfg = makeConfig(cfgInput ?? {})
-  const resolved = await resolveModels({ cfg, rootDir: cfg.models_dir || undefined })
-  return { ok: true, models: 'ok', dirs: resolved.dirs }
 }

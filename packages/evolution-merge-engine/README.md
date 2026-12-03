@@ -4,9 +4,9 @@ Pure merge-engine library used by `evolution-merge`. It has no Cordis plugin row
 
 ## Library surface
 
-The entry exports the vendored `runPipeline`, `runScan`, stage composition and configuration helpers, plus local `screen`, `probe`, `ensureModels`, and report-mapping functions. `screen` can run with a platform model runner for judge stages or with the vendored fallback path. `probe` reports configured model/judge/ranker availability; it is not proof that a real provider completed a merge.
+The entry exports the vendored `runPipeline`, `runScan`, stage composition and configuration helpers, plus local `screen` and report-mapping functions. `screen` can run with a platform model runner for judge stages or with the vendored fallback path. Model availability is reported by the scan itself; no separate probe can claim `models: ok` without running.
 
-Model directories and registry files are resolved from the configured model root. Missing required models are reported by default; `ensureModels` is the explicit resolution/provisioning path and honors the engine auto-provision and offline settings.
+Model directories and registry files are resolved from the configured model root. Missing required models are reported by the scan.
 
 ## Screening pipeline substantive freeze
 
