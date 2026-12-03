@@ -311,6 +311,8 @@ export interface SkillActionResult {
   anchor?: AnchorVerdict
   /** Committed bytes of this write; null for a removal. */
   after?: string | null
+  /** Non-fatal degradations the caller must surface (C1-05: content history not recorded). */
+  warnings?: readonly string[]
 }
 
 /**
@@ -1972,7 +1974,7 @@ export class SkillLibrary {
     origin?: string,
     fenceHeld = false,
     change?: ChangeSummary,
-  ): Promise<void> {
+  ): Promise<string | undefined> {
     // A committed hook or outer tree operation already holds the home fence.
     // Keep per-file transactions, but do not queue behind our own lease.
     const fence = fenceHeld ? undefined : this.currentFence()
@@ -1990,6 +1992,7 @@ export class SkillLibrary {
           return normalized.ok ? { text: normalized.text, source: change.source } : this.hostChangeSummary(action, before, after, path, summary)
         })()
     let versions: RecordedVersions | null = null
+    let historyWarning: string | undefined
     try {
       const keep = this.limits.versionKeep ?? DEFAULT_SKILL_VERSION_KEEP
       // `exactOptionalPropertyTypes` is on: omit the key rather than passing an explicit undefined.
@@ -2007,9 +2010,10 @@ export class SkillLibrary {
       }
       versions = await recordVersions(this.root, this.io, input, keep, fence)
     } catch (error) {
+      historyWarning = `content history not recorded (${error instanceof Error ? error.message : String(error)}); the mutation landed and the audit ledger keeps its hashes`
       if (!this.historyWarned) {
         this.historyWarned = true
-        console.warn(`skill-store: content history not recorded for "${skillName}" (${error instanceof Error ? error.message : String(error)}); the mutation itself landed and the audit ledger keeps its hashes`)
+        console.warn(`skill-store: ${historyWarning}`)
       }
     }
     // G4 ⑤: what THIS write introduced (and what it made worse) — never the standing backlog. The
@@ -2050,6 +2054,7 @@ export class SkillLibrary {
       // Auditing is best-effort; a transient disk failure must not surface
       // after the mutation already landed.
     }
+    return historyWarning
   }
 
   /** Recent mutation audit records (read-only inspection surface). */
@@ -2442,6 +2447,7 @@ export class SkillLibrary {
       return { ok: true, message: `技能「${name}」未变更：提供的内容与当前文件一致，未写入。`, noop: true, path: dir }
     }
     const onDisk = prepared.onDisk
+    let historyWarning: string | undefined
     const unit = this.commitUnit({
       limits: { maxSkillFileBytes: Number.MAX_SAFE_INTEGER, maxSkillContentChars: Number.MAX_SAFE_INTEGER },
       lock: this.lockPort(),
@@ -2451,7 +2457,7 @@ export class SkillLibrary {
         committed: async event => {
           const op = event.ops[0]
           if (op === undefined) return
-          await this.audit(name, 'update', op.before, op.after, 'updated', undefined, event.unitId, { sources: [{ skill: name }] }, origin, true)
+          historyWarning = await this.audit(name, 'update', op.before, op.after, 'updated', undefined, event.unitId, { sources: [{ skill: name }] }, origin, true)
           this.notifyMutation({ action: 'update', name, skillDir: dir })
         },
       },
@@ -2477,7 +2483,7 @@ export class SkillLibrary {
     }
     const warning = result.warnings === undefined || result.warnings.length === 0 ? '' : ` （警告：写入已落盘，但目录 fsync 失败 —— 持久性未确认：${result.warnings.join('；')})`
     const retention = contentRetentionFeedback({ name, action: 'update', before: current, after: onDisk })
-    return { ok: true, message: `技能「${name}」已更新。${warning}${retention === null ? '' : '\n' + retention}`, path: dir, after: onDisk, ...(prepared.norm.changed ? { normalizedFrontmatterFields: prepared.norm.fields } : {}) }
+    return { ok: true, message: `技能「${name}」已更新。${warning}${retention === null ? '' : '\n' + retention}`, path: dir, after: onDisk, ...(prepared.norm.changed ? { normalizedFrontmatterFields: prepared.norm.fields } : {}), ...(historyWarning === undefined ? {} : { warnings: [historyWarning] }) }
   }
 
   async patch(rawName: string, oldString: string, newString: string, filePath = '', replaceAll = false, origin: WriteOrigin = this.authority.origin, anchor?: WriteAnchor): Promise<SkillActionResult> {
@@ -2543,7 +2549,7 @@ export class SkillLibrary {
     if (finalMd.trimEnd() === md.trimEnd()) return { ok: true, message: `技能「${name}」未变更：章节内容一致，未写入。`, noop: true, path: dir, after: md }
     const result = await this.update(name, finalMd, origin, { sha256: contentHash(md) })
     if (!result.ok) return result
-    return { ok: true, message: `已更新「${name}」的「${edit.heading}」章节（正文 ${md.length} → ${finalMd.length} 字符）。`, path: dir, ...(result.after === undefined ? {} : { after: result.after }) }
+    return { ok: true, message: `已更新「${name}」的「${edit.heading}」章节（正文 ${md.length} → ${finalMd.length} 字符）。`, path: dir, ...(result.after === undefined ? {} : { after: result.after }), ...(result.warnings === undefined ? {} : { warnings: result.warnings }) }
   }
 
   private async patchCore(
@@ -2670,6 +2676,7 @@ export class SkillLibrary {
       return outcome.result
     }
     const onDisk = outcome.write
+    let historyWarning: string | undefined
     const unit = this.commitUnit({
       limits: { maxSkillFileBytes: Number.MAX_SAFE_INTEGER, maxSkillContentChars: Number.MAX_SAFE_INTEGER },
       lock: this.lockPort(),
@@ -2677,7 +2684,7 @@ export class SkillLibrary {
       ...(this.transact === undefined ? {} : { transact: this.transact }),
       hooks: {
         committed: async event => {
-          await this.audit(name, 'patch', outcome.audit?.before ?? current, event.ops[0]?.after ?? onDisk, outcome.audit?.summary ?? `patched ${patchLabel}`, filePath === '' ? undefined : filePath, event.unitId, { sources: [{ skill: name }] }, origin, true)
+          historyWarning = await this.audit(name, 'patch', outcome.audit?.before ?? current, event.ops[0]?.after ?? onDisk, outcome.audit?.summary ?? `patched ${patchLabel}`, filePath === '' ? undefined : filePath, event.unitId, { sources: [{ skill: name }] }, origin, true)
           this.notifyMutation({ action: 'patch', name, skillDir: dir })
         },
       },
@@ -2701,7 +2708,7 @@ export class SkillLibrary {
     }
     const warning = result.warnings === undefined || result.warnings.length === 0 ? '' : ` （警告：写入已落盘，但目录 fsync 失败 —— 持久性未确认：${result.warnings.join('；')})`
     const retention = contentRetentionFeedback({ name, action: 'patch', before: current, after: onDisk })
-    return { ...outcome.result, message: `${outcome.result.message}${warning}${retention === null ? '' : '\n' + retention}` }
+    return { ...outcome.result, message: `${outcome.result.message}${warning}${retention === null ? '' : '\n' + retention}`, ...(historyWarning === undefined ? {} : { warnings: [historyWarning] }) }
   }
 
   /**
