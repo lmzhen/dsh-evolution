@@ -97,6 +97,7 @@
         "evolution-commands::tests/host-locale.spec.ts",
         "evolution-commands::tests/migrate-state.spec.ts",
         "evolution-commands::tests/parse.spec.ts",
+        "evolution-commands::tests/platform-view-probe.spec.ts",
         "evolution-commands::tests/reports-domain.spec.ts",
         "evolution-commands::tests/store-surface.spec.ts",
         "evolution-core::tests/activation-guard.spec.ts",
@@ -439,6 +440,7 @@
         "evolution-commands::tests/migration.spec.ts",
         "evolution-commands::tests/params-view.spec.ts",
         "evolution-commands::tests/parse.spec.ts",
+        "evolution-commands::tests/platform-view-probe.spec.ts",
         "evolution-commands::tests/registry-identity.spec.ts",
         "evolution-commands::tests/registry.spec.ts",
         "evolution-commands::tests/reports-domain.spec.ts",
@@ -1183,6 +1185,7 @@
         "evolution-commands::tests/migration.spec.ts",
         "evolution-commands::tests/params-view.spec.ts",
         "evolution-commands::tests/parse.spec.ts",
+        "evolution-commands::tests/platform-view-probe.spec.ts",
         "evolution-commands::tests/registry-identity.spec.ts",
         "evolution-commands::tests/registry.spec.ts",
         "evolution-commands::tests/reports-domain.spec.ts",
@@ -1857,6 +1860,7 @@
         "evolution-commands::tests/migration.spec.ts",
         "evolution-commands::tests/params-view.spec.ts",
         "evolution-commands::tests/parse.spec.ts",
+        "evolution-commands::tests/platform-view-probe.spec.ts",
         "evolution-commands::tests/platform-view.spec.ts",
         "evolution-commands::tests/registry-identity.spec.ts",
         "evolution-commands::tests/registry.spec.ts",
@@ -2471,11 +2475,11 @@
   "counts": {
     "fast": {
       "gates": 69,
-      "specs": 180
+      "specs": 181
     },
     "pre-tag": {
       "gates": 69,
-      "specs": 502
+      "specs": 503
     },
     "ci-only": {
       "gates": 11,
@@ -2483,16 +2487,16 @@
     },
     "full(ci=off)": {
       "gates": 69,
-      "specs": 502
+      "specs": 503
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 573
+      "specs": 574
     }
   },
   "specs": {
-    "total": 573,
-    "marked": 573,
+    "total": 574,
+    "marked": 574,
     "unmarked": 0
   }
 }
