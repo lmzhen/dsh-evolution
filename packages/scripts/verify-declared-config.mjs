@@ -94,7 +94,8 @@ const PROFILE_PLANES = {
 const UPSTREAM_PLANES = {
   base: {
     // 0.2.1-rc.2 re-record (`--upstream` recompute): `hmr` stays mounted ENABLED; the base plane
-    // disables `tool-plugin-manager` ONLY — `skill-badge` and `tool-ralph` are mounted enabled again.
+    // disables tool-plugin-manager, fs-observation-policy and tool-executor-ptc — `skill-badge`
+    // and `tool-ralph` are mounted enabled again.
     disabled: ['tool-plugin-manager', 'fs-observation-policy', 'tool-executor-ptc'],
     mounted: ['tool-skill'],
     source: 'packages/bundle/base/cordis.patch.yml (tool-skill mounted; tool-plugin-manager disabled:true)',
@@ -130,30 +131,6 @@ const UPSTREAM_PLANES = {
     source: 'packages/bundle/web-app/cordis.patch.yml (skill-filesystem and tool-skill disabled:true — the platform moves the per-agent skill rows into presets; tool-ralph is enabled again in 0.2.1-rc.2)',
   },
 }
-
-/**
- * Platform `Config` keys of every row this repository OVERRIDES, snapshotted
- * from the target platform line. Two consumers:
- *   - `--upstream` recomputes them from the platform sources listed in
- *     PLATFORM_ROW_CONFIG_SOURCES and fails on drift;
- *   - every run checks that each key is NAMED in the bundle patches'
- *     whole-config-replacement note, so the acknowledgment cannot go stale
- *     when the platform adds a key (v33 G2.3).
- * Overrides replace a row's `config` wholesale, so an unnamed key silently
- * falls back to its schema default.
- */
-const PLATFORM_ROW_CONFIG_KEYS = {}
-
-/** Platform sources carrying each row's `Config` interface: the row's own
- * module. Empty because no bundle patch overrides a platform row. */
-const PLATFORM_ROW_CONFIG_SOURCES = {}
-
-/**
- * Declarations whose only reach is the preset composer. Empty because the
- * family no longer declares platform-row config in a bundle patch; the 60-char
- * cap lives only in the generated preset (evolution-core/row-overrides.json).
- */
-const COMPOSER_REACHED = []
 
 /**
  * Parse a patch layer into its items: `{ id, line, name, disabled, configKeys }`.
@@ -192,8 +169,6 @@ function parsePatchItems(text, file) {
   return items.map(item => ({ ...item, file }))
 }
 
-const composerEntry = (row, key) => COMPOSER_REACHED.find(entry => entry.row === row && entry.key === key)
-
 /**
  * Recompute one plane's row classification from the platform's own patch file.
  *
@@ -213,52 +188,6 @@ function classifyPlane(plane) {
 }
 
 /**
- * Member names of every `interface Config` block in one platform source file.
- *
- * @param text - the file's content.
- * @returns the member names at the interface's top level (nested object members
- *   and JSDoc text are not collected).
- */
-function configKeysIn(text) {
-  const keys = []
-  const lines = text.split('\n')
-  for (let index = 0; index < lines.length; index += 1) {
-    if (!/^export interface Config\b/.test(lines[index])) continue
-    let depth = 0
-    for (let cursor = index; cursor < lines.length; cursor += 1) {
-      const line = lines[cursor]
-      if (cursor > index && depth === 1) {
-        const member = /^\s+([A-Za-z0-9_]+)\??:/.exec(line)
-        if (member !== null) keys.push(member[1])
-      }
-      for (const character of line) {
-        if (character === '{') depth += 1
-        else if (character === '}') depth -= 1
-      }
-      if (cursor > index && depth === 0) break
-    }
-  }
-  return keys
-}
-
-/**
- * The platform `Config` key set of one overridden row, read from the platform
- * sources (the row module plus any base `Config` it extends).
- *
- * @param row - the platform plugin id.
- * @returns the deduplicated key names.
- */
-function platformConfigKeys(row) {
-  const keys = []
-  for (const rel of PLATFORM_ROW_CONFIG_SOURCES[row] ?? []) {
-    const path = join(upstream, 'packages', ...rel.split('/').slice(1))
-    if (!existsSync(path)) continue
-    keys.push(...configKeysIn(readFileSync(path, 'utf8')))
-  }
-  return [...new Set(keys)]
-}
-
-/**
  * Judge one declaration against one profile.
  *
  * @param item - the parsed patch item that carries the key.
@@ -270,20 +199,8 @@ function judge(item, key, profile) {
   if (item.disabled === 'true') return { reach: 'dead-row', note: 'the declaration disables the row it configures' }
   if (item.name !== null) return { reach: 'row-mounted', note: `mounted by ${item.file}` }
   const disabling = PROFILE_PLANES[profile].filter(plane => UPSTREAM_PLANES[plane].disabled.includes(item.id))
-  const entry = composerEntry(item.id, key)
-  if (disabling.length === 0) {
-    // A row no plane disables is read at profile root. The composer entry, when
-    // present, is an ADDITIONAL reach (presets under the disabled plane) — it is
-    // reported, not required.
-    return { reach: 'profile-root', note: entry === undefined ? '' : `also injected by the composer into composed presets` }
-  }
-  if (entry === undefined) return { reach: 'unreachable', note: `row disabled by ${disabling.join('+')}` }
-  const missing = entry.anchors.filter(anchor => {
-    const path = join(root, anchor.file)
-    return !existsSync(path) || !readFileSync(path, 'utf8').includes(anchor.needle)
-  })
-  if (missing.length > 0) return { reach: 'unreachable', note: `composer reach declared but not implemented in ${missing.map(anchor => anchor.file).join(', ')}` }
-  return { reach: 'preset-composer', note: `row disabled by ${disabling.join('+')}; anchor(s) verified: ${entry.anchors.map(anchor => anchor.file).join(', ')}` }
+  if (disabling.length === 0) return { reach: 'profile-root', note: '' }
+  return { reach: 'unreachable', note: `row disabled by ${disabling.join('+')}` }
 }
 
 const declarations = []
@@ -325,7 +242,7 @@ for (const { bundle, item, key, profile, verdict } of violations) {
   console.error(
     `verify-declared-config: ${strict ? 'FAIL' : 'WARN'} — ${bundle} declares ${item.id}.${key} (${item.file}:${item.line}) but profile "${profile}" has no plane that reads it (${verdict.note}). `
     + `Platform anchors: ${Object.entries(UPSTREAM_PLANES).map(([id, plane]) => `${id} ${plane.source}`).join('; ')}. `
-    + 'Fix: add a preset-composer entry WITH its code anchor to COMPOSER_REACHED, move the declaration onto a row the plane keeps enabled, or stop declaring it and state the reach in the README.',
+    + 'Fix: move the declaration onto a row the plane keeps enabled, or stop declaring it and state the reach in the README.',
   )
 }
 
@@ -368,29 +285,6 @@ function upstreamDrift() {
       }
       const notMounted = declared.mounted.filter(id => !actual.mounted.includes(id) || actual.disabled.includes(id))
       if (notMounted.length > 0) drift.push(`${plane}: the table lists ${notMounted.join(', ')} as mounted, but the platform does not mount that row enabled`)
-    }
-  }
-  for (const [row, keys] of Object.entries(PLATFORM_ROW_CONFIG_KEYS)) {
-    if (upstream !== null) {
-      const actual = platformConfigKeys(row)
-      if (actual.length === 0) {
-        drift.push(`${row}: no platform \`interface Config\` found for ${row} under ${upstream} — the recomputation cannot confirm the snapshotted key set`)
-      } else {
-        const tableOnly = keys.filter(key => !actual.includes(key))
-        const platformOnly = actual.filter(key => !keys.includes(key))
-        if (tableOnly.length > 0 || platformOnly.length > 0) {
-          drift.push(`${row}: platform Config keys drifted — the table lists ${tableOnly.join(', ') || '(none)'} that the platform no longer declares, and the platform declares ${platformOnly.join(', ') || '(none)'} that the table omits`)
-        }
-      }
-    }
-    for (const bundle of BUNDLE_PATCHES) {
-      const path = join(root, bundle, 'cordis.patch.yml')
-      if (!existsSync(path)) continue
-      const text = readFileSync(path, 'utf8')
-      const unnamed = keys.filter(key => !new RegExp(`(^|[^A-Za-z0-9_])${key}([^A-Za-z0-9_]|$)`).test(text))
-      if (unnamed.length > 0) {
-        drift.push(`${bundle}: the whole-config-replacement note has no mention of platform key(s) ${unnamed.join(', ')} for row ${row} — an override replaces \`config\` wholesale, so an unacknowledged key silently falls back to its schema default`)
-      }
     }
   }
   return drift
