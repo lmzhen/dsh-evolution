@@ -395,6 +395,26 @@ describe('evolution-approval', () => {
     expect((await ctx.evolutionApproval.list('pending')).map(row => row.id)).toContain(id)
   })
 
+  it('A1-02: an executing claim past TTL releases even when its pid was reused', async () => {
+    const home = await tempRoot('dsh-approval-release-expired-')
+    const ctx = await mountStateStack(home, { evolution: true, approval: true })
+    const decision = await ctx.evolutionApproval.request({ kind: 'memory', summary: 'reused pid', args: {}, origin: 'background_review' })
+    const id = decision.pendingId!
+    const foreignPid = spawnLivePid()
+    const now = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now - 11 * 60_000)
+    try {
+      await ctx.evolutionState.claimPending(id, `${foreignPid}:deadbeef`)
+    } finally {
+      clock.mockRestore()
+    }
+    // The foreign pid is still alive, but the claim is older than any plausible
+    // approve: releasing must not depend on that pid being the original holder.
+    const released = await ctx.evolutionApproval.release(id)
+    expect(released.ok).toBe(true)
+    expect((await ctx.evolutionApproval.list('pending')).map(row => row.id)).toContain(id)
+  })
+
   it('v43 FLOW2-1: a failing releasePendingClaim is reported and warned, never silent', async () => {
     const home = await tempRoot('dsh-approval-release-throw-')
     const ctx = await mountStateStack(home, { evolution: true, approval: true })

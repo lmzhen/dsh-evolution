@@ -61,6 +61,26 @@ function isProcessAlive(pid: number): boolean {
   }
 }
 
+/** An approve is a short write; an executing claim older than this is a crash orphan. */
+const EXECUTING_CLAIM_TTL_MS = 10 * 60_000
+
+/**
+ * Whether an `executing` claim has outlived any plausible approve run. The pid
+ * alone cannot decide: a recycled pid makes a long-dead holder look alive, and
+ * that used to close release/reject/approve forever (A1-02).
+ * @param record - an executing pending record (`claimedAt` is stamped on claim).
+ * @param now - the current epoch millis.
+ * @returns true when the claim is older than the executing TTL.
+ */
+function executingClaimExpired(record: unknown, now = Date.now()): boolean {
+  const claimedAt = record !== null && typeof record === 'object'
+    ? (record as { claimedAt?: unknown }).claimedAt
+    : undefined
+  if (typeof claimedAt !== 'string') return false
+  const claimedMs = Date.parse(claimedAt)
+  return Number.isFinite(claimedMs) && now - claimedMs > EXECUTING_CLAIM_TTL_MS
+}
+
 export type { PendingKind, PendingRecord, PendingStatus }
 
 export type WriteRunner = (args: unknown, context?: { readonly replayed: boolean }) => Promise<{ ok: boolean; message: string }>
@@ -612,7 +632,8 @@ export class EvolutionApproval extends Service {
     // R2 (round-2 audit): `0` is not a pid — `isProcessAlive(0)` probes the
     // caller's own process group on POSIX and would report a corrupt `0:<hex>`
     // claim as a live foreign holder forever. Treat pid 0 as no holder.
-    if (holderPid !== null && holderPid > 0 && holderPid !== process.pid && isProcessAlive(holderPid)) {
+    const expired = executingClaimExpired(executing)
+    if (!expired && holderPid !== null && holderPid > 0 && holderPid !== process.pid && isProcessAlive(holderPid)) {
       return { ok: false, message: `待批准写入「${id}」被 pid ${holderPid} 占用且该进程仍存活：可能有另一个进程正在执行这次批准。不要释放它：改为核验写入效果，并让那次运行跑完（已完成的批准会自行了结该记录）。` }
     }
     let released = false
@@ -669,7 +690,7 @@ export class EvolutionApproval extends Service {
           // holder or an unverifiable legacy claim; a live foreign pid is not ours to close.
           const holder = typeof (stuck as { claimedBy?: unknown }).claimedBy === 'string' ? (stuck as { claimedBy: string }).claimedBy : ''
           const holderPid = holder === '' ? null : claimHolderPid(holder)
-          if (holderPid !== null && holderPid > 0 && holderPid !== process.pid && isProcessAlive(holderPid)) {
+          if (!executingClaimExpired(stuck) && holderPid !== null && holderPid > 0 && holderPid !== process.pid && isProcessAlive(holderPid)) {
             return { ok: false, message: `待批准写入「${id}」被 pid ${holderPid} 占用且该进程仍存活：可能有另一个进程正在执行这次批准。不要拒绝它：改为核验写入效果，并让那次运行跑完。` }
           }
           const resolution = await this.state().tryResolvePending(id, 'rejected')
