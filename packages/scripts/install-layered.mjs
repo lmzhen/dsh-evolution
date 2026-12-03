@@ -53,22 +53,23 @@ function deploymentFormOf(mode) {
 import { EVOLUTION_BUNDLE_TAILS, EVOLUTION_PREFIXES, RETIRED_PACKAGE_NAMES } from './lib-family-packages.mjs'
 
 // G2-S2: the ONE composer lives in evolution-core. The source installer consumes the BUILT
-// artifact (CI runs build-lib before tests/publish); a missing build fails loud with the fix.
-//
-const COMPOSER_LIB_URL = DIST_SOURCE_ROOT === null
-  ? new URL('../evolution-core/lib/composition/index.js', import.meta.url)
-  : pathToFileURL(join(DIST_SOURCE_ROOT, 'dsh-evolution-core', 'lib', 'composition', 'index.js'))
-if (!existsSync(fileURLToPath(COMPOSER_LIB_URL))) {
-  console.error('install-layered: ' + (DIST_SOURCE_ROOT === null ? 'evolution-core build is missing (' + fileURLToPath(COMPOSER_LIB_URL) + '). Run: node packages/scripts/build-lib.mjs' : 'the packed core tarball carries no lib/composition/index.js (' + fileURLToPath(COMPOSER_LIB_URL) + ')'))
-  process.exit(1)
+// artifact only when an install/uninstall actually rewrites a preset row — `--help` and
+// package copying must not require a prior build (SC2b-09).
+function composerLibUrl() {
+  return DIST_SOURCE_ROOT === null
+    ? new URL('../evolution-core/lib/composition/index.js', import.meta.url)
+    : pathToFileURL(join(DIST_SOURCE_ROOT, 'dsh-evolution-core', 'lib', 'composition', 'index.js'))
 }
-const composer = await import(COMPOSER_LIB_URL.href)
-const {
-  presetRowId,
-  presetRowBlock,
-  presetPatchText,
-  removePresetRow,
-} = composer
+let composerModule
+async function loadComposer() {
+  if (composerModule !== undefined) return composerModule
+  const url = composerLibUrl()
+  if (!existsSync(fileURLToPath(url))) {
+    throw new Error('install-layered: ' + (DIST_SOURCE_ROOT === null ? 'evolution-core build is missing (' + fileURLToPath(url) + '). Run: node packages/scripts/build-lib.mjs' : 'the packed core tarball carries no lib/composition/index.js (' + fileURLToPath(url) + ')'))
+  }
+  composerModule = await import(url.href)
+  return composerModule
+}
 
 export function resolveHome(env = process.env) {
   // v21 (D-5): the installer must land packages in the SAME tree the runtime
@@ -869,13 +870,15 @@ export async function uninstall(options = {}) {
     }
     // P1-2 (v11): evolution-all is a DEFAULT install target — uninstall must
     // remove its bundle row symmetrically, or the leftover row resolves a
-    // package that was just deleted and bricks the profile.
-    if (!dryRun) await removeBundleFromProfile(profileDir, BUNDLES.all)
+    // package that was just deleted and bricks the profile. A HOST uninstall
+    // must not take the all row with it (SC2b-09): that turned "remove host"
+    // into "remove everything".
+    if (!dryRun && mode !== 'host') await removeBundleFromProfile(profileDir, BUNDLES.all)
     // D-2 (v18): the package set may only be deleted when NO evolution bundle
     // row remains. Deleting the packages while another row is still mounted
     // leaves a phantom row that bricks the profile at boot.
     const tailOf = (name) => String(name).slice(String(name).lastIndexOf('/') + 1)
-    const removedTails = new Set([tailOf(bundleName), 'dsh-evolution-all'])
+    const removedTails = new Set([tailOf(bundleName), ...(mode === 'host' ? [] : ['dsh-evolution-all'])])
     const remaining = dryRun
       ? detectInstalledBundles(profileDir, warnManifest).filter(name => !removedTails.has(tailOf(name)))
       : detectInstalledBundles(profileDir, warnManifest)
@@ -941,6 +944,7 @@ export async function uninstall(options = {}) {
     // the row here leaves every other profile untouched by construction.
     const patchPath = profilePatchPath(home, profile)
     const patchText = existsSync(patchPath) ? await readFile(patchPath, 'utf8') : ''
+    const { presetRowId, presetRowBlock, presetPatchText, removePresetRow } = await loadComposer()
     const presentPresets = presetTargets.filter(entry => presetRowBlock(patchText, presetRowId(entry.id)) !== null)
     if (!dryRun && presentPresets.length > 0 && !presetSkippedByInstall) {
       let text = patchText
@@ -1009,7 +1013,8 @@ export function detectInstalledBundles(profileDir, warn = () => {}) {
 /** The family preset rows one profile patch carries, in table order.
  * @param patchText - the profile patch text.
  * @returns one `{ base, rowId }` per base whose row is present. */
-export function profilePresetRows(patchText) {
+export async function profilePresetRows(patchText) {
+  const { presetRowId, presetRowBlock } = await loadComposer()
   return Object.keys(AGENT_PRESET_BASES)
     .map(name => resolveAgentPresetBase(name))
     .map(entry => ({ base: entry.base, rowId: presetRowId(entry.id) }))
@@ -1065,7 +1070,7 @@ export async function install(options = {}) {
     // A legacy preset row or one-click bundle mounts the same model rows at profile root.
     const targetPatchPath = profilePatchPath(home, profile)
     const targetPatch = existsSync(targetPatchPath) ? await readFile(targetPatchPath, 'utf8') : ''
-    const existingPresets = profilePresetRows(targetPatch)
+    const existingPresets = await profilePresetRows(targetPatch)
     if (existingPresets.length > 0 && !force) {
       throw new Error(`install-layered: profile "${profile}" carries a legacy Evolution preset row (${existingPresets.map(entry => `${entry.base} -> ${entry.rowId}`).join(', ')} in ${targetPatchPath}) and evolution-all mounts the same model rows at profile root. Remove the preset row first (0.47 or --uninstall --mode layered), or pass --force explicitly.`)
     }

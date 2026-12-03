@@ -205,6 +205,20 @@ describe('layered installer', () => {
     await expect(runInstaller(home, 'all', 'evo-test')).rejects.toThrow(/mutually exclusive/)
   }, 30_000)
 
+  it('SC2b-09: uninstalling host keeps an evolution-all bundle row', async () => {
+    const home = await tempRoot('dsh-installer-host-preserve-all-')
+    const profileDir = join(home, 'profiles', 'evo-test')
+    await mkdir(profileDir, { recursive: true })
+    await writeFile(join(profileDir, 'package.json'), JSON.stringify({
+      dependencies: { '@lmzhen/dsh-evolution-all': '0.63.0' },
+      dsh: { profile: { bundles: ['@lmzhen/dsh-evolution-host', '@lmzhen/dsh-evolution-all'] } },
+    }), 'utf8')
+    await runInstaller(home, 'host', 'evo-test', ['--uninstall'])
+    const manifest = JSON.parse(await readFile(join(profileDir, 'package.json'), 'utf8')) as { dsh?: { profile?: { bundles?: string[] } } }
+    expect(manifest.dsh?.profile?.bundles ?? []).toContain('@lmzhen/dsh-evolution-all')
+    expect(manifest.dsh?.profile?.bundles ?? []).not.toContain('@lmzhen/dsh-evolution-host')
+  })
+
   it('P1-3: --mode host refuses an evolution-all profile; --mode oneclick is removed', async () => {
     const home = await tempRoot('dsh-installer-p13-')
     const profileDir = join(home, 'profiles', 'evo-test')
