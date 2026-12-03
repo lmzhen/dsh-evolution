@@ -309,8 +309,20 @@ export function MergePanel(face: MergeFace): ReactNode {
     top: String(Math.min(menu.y, Math.max(0, (globalThis.innerHeight || 800) - 220))) + 'px',
   }
   const menuNode = menu === undefined ? null : PLATFORM_MENU === undefined
-    ? createElement('div', { 'data-role': 'sort-menu', role: 'menu', 'aria-label': t('sort.menu'), style: menuStyle },
-        createElement('button', { type: 'button', role: 'menuitem', 'data-role': 'sort-pin-top', onClick: () => { pinMenu('top') } }, t('sort.pinTop')),
+    ? createElement('div', { 'data-role': 'sort-menu', role: 'menu', 'aria-label': t('sort.menu'), style: menuStyle,
+        onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End') return
+          const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button'))
+          if (items.length === 0) return
+          event.preventDefault()
+          const current = items.indexOf(document.activeElement as HTMLElement)
+          const next = event.key === 'Home' ? 0
+            : event.key === 'End' ? items.length - 1
+              : event.key === 'ArrowDown' ? (current + 1 + items.length) % items.length
+                : (current - 1 + items.length) % items.length
+          items[next]?.focus()
+        } },
+        createElement('button', { type: 'button', role: 'menuitem', 'data-role': 'sort-pin-top', ref: (node: HTMLButtonElement | null): void => { node?.focus() }, onClick: () => { pinMenu('top') } }, t('sort.pinTop')),
         createElement('button', { type: 'button', role: 'menuitem', 'data-role': 'sort-pin-bottom', onClick: () => { pinMenu('bottom') } }, t('sort.pinBottom')),
         createElement('button', { type: 'button', role: 'menuitem', 'data-role': 'sort-cancel', onClick: () => { setMenu(undefined) } }, t('sort.cancel')),
       )

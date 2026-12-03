@@ -55,6 +55,16 @@ it('right-click pins a row to top and persists by workspace+queue', async () => 
   expect(JSON.parse(localStorage.getItem(rowOrderKey('ws-A', 'pending'))!)).toEqual(['r3', 'r1', 'r2'])
 })
 
+it('M1-11: the sort menu focuses its first item and moves focus with the arrow keys', async () => {
+  await mount()
+  await act(async () => { host.querySelectorAll('[data-role="row"]')[0]?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 20, clientY: 20 })) })
+  const first = host.querySelector('[data-role="sort-pin-top"]') as HTMLButtonElement
+  const second = host.querySelector('[data-role="sort-pin-bottom"]') as HTMLButtonElement
+  expect(document.activeElement).toBe(first)
+  await act(async () => { first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })) })
+  expect(document.activeElement).toBe(second)
+})
+
 it('persists row order across a remount', async () => {
   await mount()
   await act(async () => { host.querySelectorAll('[data-role="row"]')[2]?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 20, clientY: 20 })) })
