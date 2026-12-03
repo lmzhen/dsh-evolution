@@ -28,7 +28,7 @@
 - 生成结果：每个发布 manifest 的 `@deepseek-ai/dsh-*` peers 与 `engines.dsh` 都等于同一精确并集 `0.2.2-rc.5`；`all` bundle 只带 engines，row 包同时带 peers/engines。
 - 平台耦合：`evolution-core` 直接 import 14 个平台包；其余 16 个包只 import Cordis/Schemastery 与家族服务。`ctx.get()` 的家族服务访问遍布各包，但平台包导入集中在 core。
 - bundle：`all`/`host`/`preset` 三份 patch 除家族 row 外，只剩一个平台 `tool-skill` 覆盖（60 字符 catalog cap）。
-- 验证：`verify-platform-matrix.mjs` 已存在但未进 gate；release evidence 是单平台线；`platform-line.generated.ts` 只导出常量，未被业务使用。
+- 验证：`verify-platform-matrix.mjs` 已于 2026-12-03 删除（未注册、只覆盖单线、未构建平台包会被静默丢弃）；平台准入由 `verify-platform-ranges.mjs` 的 cohort 网格与 CI `cohort-check`/`cohort-evidence` 承担；`platform-line.generated.ts` 只导出常量，未被业务使用。
 
 ## 2. 全量问题台账
 
