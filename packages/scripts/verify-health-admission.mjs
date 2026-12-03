@@ -23,8 +23,18 @@ if (existsSync(baselinePath) === false) {
   process.exit(1)
 }
 const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'))
-const policy = existsSync(policyPath) ? JSON.parse(readFileSync(policyPath, 'utf8')) : { inForce: [] }
-const inForce = Array.isArray(policy.inForce) ? policy.inForce : []
+// A missing policy used to degrade to `inForce: []` and print OK: that is a
+// report, not an admission gate (SC1c-02). The policy is the criterion's home.
+if (existsSync(policyPath) === false) {
+  console.error('verify-health-admission: CANNOT DECIDE — no admission policy at ' + policyPath)
+  process.exit(2)
+}
+const policy = JSON.parse(readFileSync(policyPath, 'utf8'))
+const inForce = Array.isArray(policy.inForce) ? policy.inForce : null
+if (inForce === null) {
+  console.error('verify-health-admission: CANNOT DECIDE — ' + policyPath + ' carries no inForce array')
+  process.exit(2)
+}
 
 if (baseline.unit !== 'chars' || baseline.scope !== 'references markdown file count') {
   console.error('verify-health-admission: unit/scope drifted from the frozen wording')
