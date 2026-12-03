@@ -53,11 +53,18 @@ const CORRECTION_PATTERNS = [
   /(?:too|very|way\s+too)\s+(?:verbose|long|detailed|short|brief)/i,
   /(?:I|we)\s+(?:prefer|like|want|need)\b/i,
   /remember\s+(?:this|that|to)/i,
+  // The family ships a Chinese UI; a correction written in Chinese must carry
+  // the same signal as its English counterpart (C8-08).
+  /(?:不要|别|停止|不用)(?:再)?(?:这样|这么|用|写|说|做|解释|格式化)/,
+  /(?:太|过于)(?:啰嗦|冗长|长|详细|简短|简洁)/,
+  /(?:我|我们)(?:更)?(?:喜欢|希望|想要|需要|偏好)/,
+  /(?:记住|请记住|记一下)/,
 ]
 
 const FIX_PATTERNS = [
   /worked after|fixed by|the fix was|root cause/i,
   /retry(?:ing)? worked|workaround/i,
+  /(?:已|已经)?修复|修好了|根因|重试(?:后)?(?:成功|可行)/,
 ]
 
 /** Text of one persisted content block, or `''` for any other shape.

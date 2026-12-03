@@ -97,6 +97,15 @@ describe('advanceReview (activity-weighted memory counter, G4.6)', () => {
     expect(signal.assistantChars).toBe(5)
   })
 
+  it('C8-08: Chinese corrections and fix evidence carry the same signals as English', () => {
+    const correction = sig(0)
+    observeEvent(correction, { type: 'user/message', data: { content: [{ type: 'text', text: '别再用这么啰嗦的格式写' }] } } as never)
+    expect(correction.memorySignal).toBe(true)
+    const fix = sig(0)
+    observeEvent(fix, { type: 'user/message', data: { content: [{ type: 'text', text: '根因已修复' }] } } as never)
+    expect(fix.skillSignal).toBe(true)
+  })
+
   it('N4 (v12): user/assistant branches with data:null skip instead of throwing', () => {
     // P1-1 guarded tool/call only; a persisted event with `data: null` used to
     // TypeError in the user/assistant branches and the review E-6 catch then
