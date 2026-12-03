@@ -10,7 +10,7 @@ import { makeSerialQueue } from './serial.ts'
 import { payloadText } from './payload.ts'
 import { scanMemoryThreats, type ScanOptions } from './threats.ts'
 import { ENTRY_DELIMITER, DEFAULT_MEMORY_CHAR_LIMIT, DEFAULT_USER_CHAR_LIMIT, DEFAULT_CONSOLIDATION_FAILURES } from './constants.ts'
-import { measureText } from './text-metrics.ts'
+import { measureText, truncateGraphemes } from './text-metrics.ts'
 
 
 /**
@@ -44,7 +44,7 @@ const ERROR_PREVIEW_WIDTH = 80
 function previewEntries(entries: string[]): string {
   if (entries.length === 0) return ''
   const shown = entries.slice(0, ERROR_PREVIEW_ENTRIES).map((entry) => {
-    const text = entry.length > ERROR_PREVIEW_WIDTH ? `${entry.slice(0, ERROR_PREVIEW_WIDTH)}…` : entry
+    const text = entry.length > ERROR_PREVIEW_WIDTH ? truncateGraphemes(entry, ERROR_PREVIEW_WIDTH) : entry
     return `- ${text}`
   })
   const more = entries.length > ERROR_PREVIEW_ENTRIES ? `\n  (+${entries.length - ERROR_PREVIEW_ENTRIES} more)` : ''

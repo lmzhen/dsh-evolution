@@ -1,5 +1,6 @@
 import type { ExtractOutcome, ExtractPlanDraft, OwnerDecision, SupportClosure } from './extract-plan.ts'
 import { EXTRACT_PROMPT_HASH, EXTRACT_PROMPT_VERSION } from './extract-prompt.ts'
+import { truncateGraphemes } from './text-metrics.ts'
 
 /** The semantic outcome a proposal may carry; keep is valid even though planExtract only plans a split. */
 export type ProposalOutcome = ExtractOutcome | 'keep'
@@ -38,7 +39,7 @@ export function proposalFromPlan(
     id: 'extract-' + provenance.runId + '-' + plan.source,
     source: plan.source,
     outcome: plan.outcome,
-    parts: plan.parts.map(part => ({ heading: part.heading, anchor: part.anchor, reason: part.sourceText.slice(0, 160) })),
+    parts: plan.parts.map(part => ({ heading: part.heading, anchor: part.anchor, reason: truncateGraphemes(part.sourceText, 160) })),
     owner: plan.owner,
     support: plan.support,
     residual: plan.residual,
