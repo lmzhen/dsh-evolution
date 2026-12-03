@@ -173,10 +173,10 @@ export function apply(ctx: Context, config: Config): void {
     const scope = await readLayer(cwd, config.scopePolicyPath) ?? config.scopePolicy
     return new DomainPolicyStore({ global: globalPolicy, ...workspace === undefined ? {} : { workspace }, ...scope === undefined ? {} : { scope } })
   }
-  const projections = ctx.get('evolutionProjections') as { history(session: unknown): EvolutionProjectionHistoryState | undefined } | undefined
   const runtime = new ProjectionRuntime({
     skillIndexSource: source, map, policy, policyFor, journal, workingDirectory,
-    history: agent => projections?.history(agent.session),
+    // Read at call time: the projections service may mount after this row (S1-08).
+    history: agent => (ctx.get('evolutionProjections') as { history(session: unknown): EvolutionProjectionHistoryState | undefined } | undefined)?.history(agent.session),
     warn: message => ctx.logger.warn(message),
     featureEpoch: config.featureEpoch, codecVersion: '1', adapterVersion: '1', projectionSchemaVersion: '1', mode,
     ...config.maxCards === undefined ? {} : { maxCards: config.maxCards },
