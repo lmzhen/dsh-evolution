@@ -78,6 +78,8 @@ it('API-3-07: the SDK text comes from the tools:* vocabulary and reports an empt
     { name: 'base', text: 'base' },
     { name: 'tools:sdk', text: 'sdk text' },
     { name: 'tools:ptc-only', text: 'ptc text' },
+    { name: 'tools:transport', text: 'transport text' },
   ])).toBe('sdk text\n\nptc text')
   expect(toolsSdkText([{ name: 'base', text: 'base' }])).toBeUndefined()
+  expect(toolsSdkText([{ name: 'tools:transport', text: 'transport text' }])).toBeUndefined()
 })

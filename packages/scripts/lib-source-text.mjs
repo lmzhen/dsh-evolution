@@ -14,9 +14,10 @@
 /**
  * Drop line and block comments while skipping quoted strings.
  *
- * G7-3: comment text becomes BLANKS on the same line and every newline survives, so a caller that
- * reports `stripComments(text)` line numbers reports the SOURCE line. (The first version deleted
- * block comments outright, which collapsed their lines and silently shifted every later line.)
+ * G7-3: comment text becomes BLANKS in place and every newline survives, so both
+ * line numbers AND character offsets match the SOURCE text (N33 slices the raw
+ * text with a match index taken from the stripped text; collapsing a `//`
+ * comment to one newline used to shift every later offset).
  * @param text - the source text to read.
  * @returns the same text with its comments blanked out.
  */
@@ -36,8 +37,10 @@ export function stripComments(text) {
       continue
     }
     if (char === '/' && text[index + 1] === '/') {
+      const start = index
       while (index < text.length && text[index] !== '\n') index += 1
-      out += '\n'
+      for (let at = start; at < index; at += 1) out += ' '
+      if (index < text.length) out += '\n'
       continue
     }
     if (char === '/' && text[index + 1] === '*') {

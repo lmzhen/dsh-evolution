@@ -221,7 +221,13 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
       const host = ctx as unknown as { on(name: string, listener: (event: { action?: string }) => void): () => void }
       if (typeof host.on !== 'function') return () => {}
       return host.on('evolution/skill-mutated', (event) => {
-        if (event.action === 'restore') void supersedeMergeRuns(runs)
+        if (event.action === 'restore') {
+          // A corrupt run index now refuses the write (C6-05); that refusal must
+          // not become an unhandled rejection inside an event listener.
+          void supersedeMergeRuns(runs).catch(error => {
+            ctx.logger.warn('evolution-merge: supersede after restore failed: ' + (error instanceof Error ? error.message : String(error)))
+          })
+        }
       })
     }, 'evolution-merge: restore supersede')
     const policySnapshot = (ctx as unknown as { get(name: string): unknown }).get('evolutionPolicy') as { get?(): PolicyStageFields } | undefined

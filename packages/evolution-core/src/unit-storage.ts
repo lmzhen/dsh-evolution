@@ -150,7 +150,13 @@ export async function upsertUnitIndex(io: EvolutionIoLike, home: string, entry: 
   const path = unitIndexPath(home)
   const content = (current: string | null): string => {
     let entries: UnitIndexEntry[] = []
-    if (current !== null) { try { entries = (JSON.parse(current) as { entries?: UnitIndexEntry[] }).entries ?? [] } catch { entries = [] } }
+    if (current !== null) {
+      // A corrupt index must abort the transaction, not be rebuilt as a fresh
+      // one-entry index (that "healing" silently discarded every other row).
+      const parsed = parseUnitRecord<{ entries?: UnitIndexEntry[] }>(current, path)
+      if (!Array.isArray(parsed.entries)) throw new UnitStorageCorruptError('unit-store index has no entries array: ' + path)
+      entries = parsed.entries
+    }
     const next = entries.filter(item => item.unitId !== entry.unitId).concat(entry)
     return JSON.stringify({ schemaVersion: UNIT_STORAGE_SCHEMA_VERSION, entries: next }, null, 2) + '\n'
   }

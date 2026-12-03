@@ -309,6 +309,7 @@ runs:
           --dist packages/evolution/dist \
           --home "${RUNNER_TEMP}/cohort-home-${PLATFORM_VERSION}" \
           --version "$PLATFORM_VERSION" \
+          --family-version "${RELEASE_VERSION#v}" \
           --cli "$CLI_DIR/node_modules/@deepseek-ai/dsh/lib/bin.js" \
           --port 3299 --source ci \
           --out "${RUNNER_TEMP}/cohort-reading-${PLATFORM_VERSION}.json" \

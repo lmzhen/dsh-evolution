@@ -55,16 +55,21 @@ interface SystemPromptLike {
   assemble(context: unknown): Promise<{ sections: readonly { name: string; text: string }[] }>
 }
 
+/** The executor sections that are PTC PROGRAM SDK text. Other `tools:*` sections
+ * (`tools:transport` and friends) are sibling executor vocabularies and must not
+ * be spliced into a PTC instruction. */
+const PTC_SDK_SECTIONS = new Set(['tools:ptc-only', 'tools:sdk'])
+
 /**
  * The tool sections a PTC program needs, or undefined when the assembly has
- * none. One vocabulary seam: every `tools:*` section is SDK/tool text; a
- * platform rename still matches, and an empty match is reported by the caller
- * instead of silently producing an empty instruction (API-3-07).
+ * none. Explicit allowlist (so a sibling executor's `tools:*` text cannot leak
+ * in); a rename or an empty match is reported by the caller instead of silently
+ * producing an empty instruction (API-3-07).
  * @param sections - assembled system-prompt sections.
- * @returns the joined SDK text, or undefined when no tools section was present.
+ * @returns the joined SDK text, or undefined when no PTC section was present.
  */
 export function toolsSdkText(sections: readonly { name: string; text: string }[]): string | undefined {
-  const matched = sections.filter(section => section.name.startsWith('tools:') && section.text.length > 0)
+  const matched = sections.filter(section => PTC_SDK_SECTIONS.has(section.name) && section.text.length > 0)
   return matched.length === 0 ? undefined : matched.map(section => section.text).join('\n\n')
 }
 
@@ -79,7 +84,7 @@ async function ptcSdkInstruction(tools: PtcTools, childAgent: unknown, allowedTo
   const text = toolsSdkText(assembly.sections)
   if (text !== undefined) return text
   // A mismatch used to become an empty string with no trace; say it out loud.
-  ctx?.logger?.warn?.('review PTC: system-prompt assembly carried no tools:* section; the program SDK instruction is empty')
+  ctx?.logger?.warn?.('review PTC: system-prompt assembly carried no tools:sdk/tools:ptc-only section; the program SDK instruction is empty')
   return ''
 }
 

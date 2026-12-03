@@ -46,6 +46,24 @@ const profile = valueOf('--profile') ?? 'web'
 const scope = valueOf('--scope') ?? '@lmzhen'
 const keep = args.includes('--keep')
 
+/**
+ * `--version` is the PLATFORM cohort member (the reading's identity). The host
+ * reports the FAMILY version; comparing the two made every CI cohort run fail.
+ * Prefer the explicit `--family-version` (CI passes the packed release version),
+ * and fall back to the family manifest in this tree for local runs.
+ */
+const familyVersionArg = valueOf('--family-version')
+const familyVersion = (() => {
+  if (familyVersionArg !== undefined && familyVersionArg !== '') return familyVersionArg.replace(/^v/, '')
+  for (const rel of ['packages/evolution/evolution-merge/package.json', 'packages/evolution-merge/package.json']) {
+    try {
+      const parsed = JSON.parse(readFileSync(join(ROOT, rel), 'utf8'))
+      if (typeof parsed.version === 'string' && parsed.version !== '') return parsed.version
+    } catch { /* try the next layout */ }
+  }
+  return undefined
+})()
+
 if (!existsSync(dist)) { console.error('verify-cohort-host: no dist at ' + dist); process.exit(2) }
 if (!existsSync(cli)) { console.error('verify-cohort-host: no platform CLI at ' + cli); process.exit(2) }
 if (!['ci', 'local'].includes(source)) { console.error('verify-cohort-host: --source must be ci/local'); process.exit(2) }
@@ -130,11 +148,14 @@ try {
     process.exit(1)
   }
   const report = JSON.parse(smoke.stdout)
-  // The reading must describe the version this run was asked to verify; a
-  // stale dist used to be recorded under the caller-supplied version (SC1c-03).
-  const expectedFamily = version.replace(/^v/, '')
-  if (!String(report.family ?? '').startsWith(expectedFamily)) {
-    console.error('verify-cohort-host: host reports family version ' + String(report.family) + ', expected ' + expectedFamily)
+  // The reading must describe the family version this run was asked to verify;
+  // `--version` is the platform cohort member, never the family version.
+  if (familyVersion === undefined) {
+    console.error('verify-cohort-host: cannot derive the family version; pass --family-version')
+    process.exit(2)
+  }
+  if (!String(report.family ?? '').startsWith(familyVersion)) {
+    console.error('verify-cohort-host: host reports family version ' + String(report.family) + ', expected ' + familyVersion)
     process.exit(1)
   }
   const inactive = Array.isArray(report.inactive) ? report.inactive : []

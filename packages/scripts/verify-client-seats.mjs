@@ -22,7 +22,7 @@
  * Usage: node verify-client-seats.mjs <evolution-root> [--upstream <platform-root>] [--strict]
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { join, relative, resolve, sep } from 'node:path'
 
 const argv = process.argv.slice(2)
 const rootArg = argv.find(arg => !arg.startsWith('--'))
@@ -142,15 +142,27 @@ for (const pkg of packages) {
 // D. The informational package edges name client packages of the target line.
 if (upstream !== undefined) {
   const platformClientNames = new Set()
-  const clientRoot = join(upstream, 'packages', 'client')
-  if (existsSync(clientRoot)) {
-    for (const entry of readdirSync(clientRoot, { withFileTypes: true })) {
-      const inner = join(clientRoot, entry.name)
-      if (!entry.isDirectory()) continue
-      for (const candidate of [inner, ...readdirSync(inner, { withFileTypes: true }).filter(child => child.isDirectory()).map(child => join(inner, child.name))]) {
-        const manifest = json(join(candidate, 'package.json'))
-        if (manifest?.name !== undefined) platformClientNames.add(manifest.name)
-      }
+  // A client package is any platform manifest that DECLARES `dsh.client`, not
+  // only those under packages/client: `api/session-controller` is the client
+  // seat for `sessions` and the merge-ui row legitimately injects it (21-06).
+  const platformPackages = join(upstream, 'packages')
+  const platformClientRoot = join(platformPackages, 'client')
+  const queue = [{ dir: platformPackages, depth: 0 }]
+  while (queue.length > 0) {
+    const { dir, depth } = queue.shift()
+    const manifest = json(join(dir, 'package.json'))
+    // Historic rule: every package under packages/client is a client package even
+    // when its manifest does not spell out `dsh.client` (ui-slots is a service
+    // library, not a client plugin). New rule: a client package outside that
+    // directory must DECLARE `dsh.client` (api/session-controller, 21-06).
+    const insideClientRoot = dir === platformClientRoot || dir.startsWith(platformClientRoot + sep)
+    if (manifest?.name !== undefined && (insideClientRoot || manifest.dsh?.client !== undefined)) platformClientNames.add(manifest.name)
+    if (depth >= 2) continue
+    let entries
+    try { entries = readdirSync(dir, { withFileTypes: true }) } catch { continue }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.name === 'node_modules' || entry.name.startsWith('.')) continue
+      queue.push({ dir: join(dir, entry.name), depth: depth + 1 })
     }
   }
   for (const pkg of packages) {
