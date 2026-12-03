@@ -22,6 +22,8 @@ const JOBS = [
   ['platform-line', 'PLATFORM_LINE_RESULT'],
   ['compat-check', 'COMPAT_CHECK_RESULT'],
   ['compat-check-node22', 'COMPAT_CHECK_NODE22_RESULT'],
+  ['cohort-check', 'COHORT_CHECK_RESULT'],
+  ['cohort-evidence', 'COHORT_EVIDENCE_RESULT'],
   ['desktop-install', 'DESKTOP_INSTALL_RESULT'],
 ]
 const rows = []
@@ -29,7 +31,9 @@ const missing = []
 for (const [id, env] of JOBS) {
   const result = process.env[env]
   if (result === undefined || result === '') { missing.push(env); continue }
-  rows.push({ id, ok: result === 'success', reading: 'GitHub Actions job ' + id + ' result=' + result, criterionEvaluated: true })
+  // success/failure are evaluated job outcomes; skipped/cancelled never judged the tree.
+  const criterionEvaluated = result === 'success' || result === 'failure'
+  rows.push({ id, ok: result === 'success', reading: 'GitHub Actions job ' + id + ' result=' + result, criterionEvaluated })
 }
 if (missing.length > 0) {
   console.error('release-job-ledger: missing job result(s): ' + missing.join(', ') + ' — a result nobody supplied is not a reading')

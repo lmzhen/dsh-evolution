@@ -296,6 +296,8 @@ jobs:
           PLATFORM_LINE_RESULT: ${{ needs['platform-line'].result }}
           COMPAT_CHECK_RESULT: ${{ needs['compat-check'].result }}
           COMPAT_CHECK_NODE22_RESULT: ${{ needs['compat-check-node22'].result }}
+          COHORT_CHECK_RESULT: ${{ needs['cohort-check'].result }}
+          COHORT_EVIDENCE_RESULT: ${{ needs['cohort-evidence'].result }}
           DESKTOP_INSTALL_RESULT: ${{ needs['desktop-install'].result }}
         run: |
           # P1-13: the staging ledger assembled in compat-check is synthetic. This jobs-level ledger
