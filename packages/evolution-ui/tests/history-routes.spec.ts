@@ -133,7 +133,7 @@ describe('skill-history routes: the stats snapshot', () => {
     expect(quiet.feedbackRate30d).toBeNull()
     expect(quiet.health).toMatchObject({ verdict: 'unreadable', bodyChars: 7, bodyTokens: 7 })
     expect(quiet.needsAttention).toBe(true)
-    expect(stats.body.data.global.totals).toMatchObject({ skills: 2, needsAttention: 2, bodyChars: 7, bodyTokens: 7, supportFiles: 0 })
+    expect(stats.body.data.global.totals).toMatchObject({ skills: 2, needsAttention: 2, bodyChars: 7, bodyTokens: 7, supportFiles: null })
     expect(stats.body.data.global.counts).toEqual({ offload: 0, condense: 0, extract: 1 })
     expect(stats.body.data.global.governance).toEqual([{ runId: 'run-1', state: 'succeeded', startedAt: 1, target: 'panel-skill', mode: 'offload', resultRef: 'report-1' }])
     // The probe stays tiny even when every aggregate service is present: `stats` is the one read.
