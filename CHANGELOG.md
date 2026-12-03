@@ -1,3 +1,12 @@
+## 0.63.0 (2026-12-03) — 审计清零：P0/P1 关闭 + 门禁与全量测试可信
+
+- 关闭 2026-11-30 审计的全部 P0 与运行期 P1：M1-07 staging 越界写、T1-02 任意本地读、M2-01/M2-02 授权前置、API-4-03 路径守卫、C5-01 启动迁移、M3-02 三态未知、M3-03 锁内吞错、C6-01 撤销出口、M2-05 撤销成员预检、M2-04 report-only 返回、M3-04 丢栅栏降级、M3-01 备份锁死、R2-02 整树恢复 epoch、C4-01 preset id 冲突、C8-02 extract 外部路径、C6-03 租约身份判死；
+- 门禁可信度：SC1a-01 过期门禁入 CI、SC1a-02 假 pass 删除后降 P2、SC1b-01 30 个锚点补文本断言、SC1c-01 参数读者不能由注释满足、SC2a-01 layout/segment 校验；
+- 状态与结构：Store v2 `transact` 空操作、run-registry/skill-store 去掉自建 kernel 并 fail loud、Jobs 单飞/超时/债务、curator 失败债务持久化、S5-1–S5-9 收敛（safeRelative、header split/rejoin、contained-relative、phase 词汇、失败路由、staged args/plan）；
+- UI/表面：U1-01/U2-01/T1-01/A1-01/K1-01 关闭；C2b-01、C1-01 收口；
+- 全量 family 554 files / 3296 tests 通过；`CI=1` 门禁 70 pass / 0 fail / 0 cannot-decide；family typecheck exit 0；
+- SC1a-02 因真实树判定面不可得降 P2（假 pass 已删，gate-75 保留 enforcing self-test）；剩余 P2 进入发布后 backlog。
+
 ## 0.62.4 (2026-12-01) — review 边界冻结 + 计数清零同事务
 
 - 删除 aux review 专用并发队列/信号量：aux 与 inject 一样在完成回合边界立即启动，由 provider/LLM 层承担背压；不再存在“排队拖延总结”或“排队后前缀过期”的插件路径；
