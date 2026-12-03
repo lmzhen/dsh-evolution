@@ -40,8 +40,10 @@ export interface EvolutionIoLike {
   size?(path: string): Promise<number | null>
   /**
    * Optional atomic read-modify-write on one file: the read and the write run
-   * inside a single cross-process lock, so two processes that share DSH_HOME
-   * cannot interleave their RMW sequences. `task` receives the current content
+   * inside the backend's `transact`. The node backend serializes in-process
+   * only; cross-process exclusion belongs to HomeAuthority / the platform lock,
+   * so "two processes cannot interleave" is NOT a promise of this seam.
+   * `task` receives the current content
    * (`null` when missing) and returns the next content; returning `null`
    * deletes the file. A backend without it falls back to plain read+write and
    * the caller keeps its single-process chain as the second layer.

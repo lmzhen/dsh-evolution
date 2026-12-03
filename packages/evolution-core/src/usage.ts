@@ -215,9 +215,9 @@ export async function loadUsage(root: string, io: EvolutionIoLike = nodeEvolutio
 /**
  * Atomic read-modify-write on the usage sidecar (rc.50 P2-2): `task` receives
  * the map parsed from the current on-disk state and may mutate it; the result
- * is persisted inside the same transact so a second process sharing DSH_HOME
- * cannot interleave its RMW and lose a counter update. Callers keep their own
- * single-process serialize chain as the second layer.
+ * is persisted inside the backend's transact. The node backend serializes in
+ * this process only — cross-process exclusion is HomeAuthority's job, not this
+ * helper's. Callers keep their own single-process serialize chain as the second layer.
  */
 export interface UsageMutateOptions {
   /** Optional family fence; all usage RMW runs inside it. */

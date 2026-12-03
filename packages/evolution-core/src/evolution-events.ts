@@ -199,9 +199,10 @@ export async function listEventArchives(io: EvolutionIoLike, path: string): Prom
 }
 
 /**
- * Append one event under the write lock (rc.68): `seq` = current max + 1
- * computed inside the transact, so two processes appending concurrently never
- * collide. A malformed log is refused (bytes preserved) and the append fails.
+ * Append one event under the backend transact (rc.68): `seq` = current max + 1
+ * computed inside the transact, so two writers serialized by the backend never
+ * collide. The node backend is in-process only; cross-process writers must hold
+ * HomeAuthority. A malformed log is refused (bytes preserved) and the append fails.
  * Returns the assigned seq.
  *
  * Rotation (rc.71, 007 design): when the active log reaches `rotateAt`, the

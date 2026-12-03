@@ -27,13 +27,13 @@ import { evolutionHome } from './state-store.ts'
 import type { EvolutionIoLike } from './io.ts'
 
 /**
- * The lock target a reports sweep holds for one home.
+ * The target a reports sweep transacts on for one home.
  *
- * `transactIo` takes the IO write lock on THIS path (minting `<path>.lock` with
- * the io protocol's `pid:token` body) and holds it for the whole task; nothing
- * ever writes the target, because the sweep's exclusion is the point. It lives
- * inside `<home>/reports` next to the directory it protects (the sweeps' own name
- * filters ignore it, and the lock file is removed on release).
+ * `transactIo` runs the sweep inside the backend's transact; the node backend
+ * serializes in this process only, so a SECOND process is excluded by
+ * HomeAuthority/the family fence, not by a minted `.lock` file. Nothing writes
+ * the target; the sweep's exclusion is the point. It lives inside
+ * `<home>/reports` next to the directory it protects.
  *
  * Moved here from evolution-curator in 0.19.0 (S2): the maintenance reports'
  * sweep needs the SAME exclusion, and a second lock would protect nothing.
