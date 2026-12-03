@@ -622,6 +622,12 @@ function eventModeViolationsFrom(tableText, sources) {
     for (const match of code.matchAll(/ctx\.(emit|waterfall|serial|parallel|bail)\(\s*'(evolution\/[a-z0-9-]+)'/g)) {
       dispatched.add(`${match[2]} :: ${match[1]}`)
     }
+    // The family's single event emitter is `emitEvolution(ctx, name, payload)`;
+    // N33 must recognize it as an `emit` dispatch site, not require a second
+    // literal `ctx.emit` call next to it (API-3-05).
+    for (const match of code.matchAll(/emitEvolution\(\s*[^,]+,\s*'(evolution\/[a-z0-9-]+)'/g)) {
+      dispatched.add(`${match[1]} :: emit`)
+    }
   }
   for (const [name, mode] of rows) {
     if (!declared.has(name)) {
@@ -777,6 +783,7 @@ const MUTABLE_STATE_RE = /^const\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*new\s+(?:
 // scope ("dedup across instances and roots keyed by file NAME only"), and the module function that
 // needed them now takes the memory as an argument.
 const MUTABLE_STATE = new Map([
+  ['evolution-core/src/io.ts :: PROCESS_WRITE_QUEUES', 'WHY MODULE SCOPE (C7-01): the same-path serialization must cover every `nodeEvolutionIo()` instance in this process — the provider row is a module singleton, so a per-instance map would let a second backend interleave the same file. Lifecycle: entries are the in-flight promise per path and are deleted when the chain settles; no timers, no dispose needed; evidence evolution-core/tests/io.spec.ts; validity single-process (cross-process exclusion is HomeAuthority/platform lock).'],
   ['evolution-core/src/state/store-plugin.ts :: providers', 'WHY MODULE SCOPE: the provider is a stable registrant per evolution home; Cordis HMR re-applies the row and the storage registry only treats the SAME object as idempotent. Lifecycle: lazy get-or-create per home, bounded to the process lifetime, no dispose needed because the row owns the registration effect; evidence evolution-core/tests/state/state-auto.spec.ts and evolution-host/tests/host-composition.spec.ts; validity single-process (the file medium is cross-process via createTextIfAbsent/transact).'],
   ['evolution-core/src/composition/composer.ts :: overridesCache', 'WHY MODULE SCOPE (S4.4): the cache is an immutable-data memo keyed by the manifest PATH, shared by every composition caller; process scope changes no behaviour and threading it through callers would buy nothing (same rationale as the former preset-composition.ts entry this refactor replaced). Lifecycle: lazy get-or-set on first read, replaced when its source manifest is re-read; evidence evolution-core/tests/real-preset-composition.spec.ts; validity single-process cache over on-disk data.'],
   ['evolution-core/src/composition/ensure.ts :: SLOTS', 'WHY MODULE SCOPE (S4.4): the single-flight registration table is keyed by Context through a WeakMap, so a disposed fiber\'s slots die with it; lazy ensureRestrictedPreset calls for the same context must share it (a per-instance table would register the same preset twice), and the WeakMap key is exactly the lifecycle owner. Lifecycle: get-or-create per kind, release via ctx.effect on dispose; evidence evolution-core/tests/subagent-channel.spec.ts and evolution-host/tests/subagent-restrictor.spec.ts; validity single-process.'],

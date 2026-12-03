@@ -55,7 +55,7 @@ const EXEMPT_ORPHANS = new Set(['evolution/review-scheduled', 'evolution/review-
 // Legacy reader retained only to keep old activity.json ledgers readable; the
 // review subagent/plan path that emitted this event was removed in 0.30.29.
 const EXEMPT_DANGLING = new Map([['evolution/plan-applied', 'legacy activity ledger reader; no current producer']])
-const EMIT_RE = /\w*[Cc]tx\.emit\(\s*['"](evolution\/[A-Za-z0-9/-]+)['"]/g
+const EMIT_RE = /(?:\w*[Cc]tx\.emit\(\s*|emitEvolution\(\s*[^,]+,\s*)['"](evolution\/[A-Za-z0-9/-]+)['"]/g
 // P3 (v15) known boundary: these regexes match LITERAL single/double-quoted
 // event names only. `ctx.emit('evolution/' + variable)` and template-literal
 // names are invisible to this gate — any future dynamic event name must come

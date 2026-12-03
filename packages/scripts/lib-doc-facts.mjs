@@ -77,7 +77,7 @@ function collectEmittedEvents(dir, names) {
     if (!entry.name.endsWith('.ts')) continue
     const text = readText(full)
     if (text === null) continue
-    for (const match of text.matchAll(/ctx\.emit\('(evolution\/[a-z-]+)'/g)) names.add(match[1])
+    for (const match of text.matchAll(/(?:ctx\.emit\(\s*'|emitEvolution\(\s*[^,]+,\s*')(evolution\/[a-z-]+)'/g)) names.add(match[1])
   }
 }
 

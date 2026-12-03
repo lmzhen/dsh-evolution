@@ -378,6 +378,15 @@
       "marker": "transactIo(io, file",
       "state": [],
       "note": "File-backed StateStore provider (D1a, not mounted yet): every mutation is one transactIo read-modify-write; no process-local authority."
+    },
+    {
+      "id": "activation-guard-delegate",
+      "writer": "evolution-core/src/store/activation-guard.ts",
+      "serializedBy": "transact",
+      "marker": "transactIo(base,",
+      "state": [],
+      "note": "Not a file owner: the activation guard delegates a wrapped write to the SAME backend transaction used by the wrapped writer. No path is owned here; the wrapped writer's own inventory row names the file.",
+      "path": "<evolutionHome>/delegated-write.json"
     }
   ]
 }

@@ -48,6 +48,7 @@ export class EvolutionPlatform extends Service {
    * @returns the port, or undefined when no projection registry is mounted.
    */
   private projectionsPort(): ReturnType<typeof projectionPort> {
+    // platform-declaration anchor: sessionProjections is the platform's projection registry.
     const registry = this.ctx.get('sessionProjections')
     if (this.projectionCache === undefined || this.projectionCache.registry !== registry) {
       this.projectionCache = { registry, port: projectionPort(this.ctx) }

@@ -11,6 +11,7 @@ import type { AgentDefaultModelPort, ModelRoute } from './contract/llm.ts'
  * @returns the port, or undefined when the deployment has no default-model seat.
  */
 export function agentDefaultModelPort(ctx: Context): AgentDefaultModelPort | undefined {
+  // platform-declaration anchor: agentDefaultModel is a host capability (AgentDefaultModelConfig).
   const seat = ctx.get('agentDefaultModel') as { currentSelection?(): ModelRoute | undefined } | undefined
   if (seat === undefined || typeof seat.currentSelection !== 'function') return undefined
   return { currentSelection: () => seat.currentSelection?.() }
