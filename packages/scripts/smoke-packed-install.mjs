@@ -127,6 +127,38 @@ try {
     }
     const patch = item.pkg?.dsh?.bundle?.patch
     if (typeof patch === 'string' && !existsSync(join(item.dir, patch))) failures.push(item.name + ': bundle patch is absent: ' + patch)
+    // The published subpaths are the real mount points, so every concrete JS
+    // export target is parsed (and imported where the platform tree exists),
+    // not only the "." entry (SC2b-07).
+    const subTargets = []
+    const collect = (value) => {
+      if (typeof value === 'string') subTargets.push(value)
+      else if (value !== null && typeof value === 'object') for (const nested of Object.values(value)) collect(nested)
+    }
+    for (const [key, value] of Object.entries(exportsField)) {
+      if (key === '.' || key === './package.json' || key.includes('*')) continue
+      collect(value)
+    }
+    for (const target of [...new Set(subTargets)]) {
+      if (target.includes('*') || !target.endsWith('.js')) continue
+      const targetPath = join(item.dir, target.replace(/^\.\//, ''))
+      if (!existsSync(targetPath)) {
+        failures.push(item.name + ': subpath export target is absent from the tarball: ' + target)
+        continue
+      }
+      const parsedSub = spawnSync(process.execPath, ['--check', targetPath], { encoding: 'utf8' })
+      if (parsedSub.status !== 0) {
+        failures.push(item.name + ': subpath syntax check failed (' + target + '): ' + String(parsedSub.stderr).trim().split(String.fromCharCode(10))[0])
+        continue
+      }
+      if (!assetsOnly) {
+        try {
+          await import(pathToFileURL(targetPath).href)
+        } catch (error) {
+          failures.push(item.name + ': subpath import failed (' + target + '): ' + (error instanceof Error ? error.message : String(error)))
+        }
+      }
+    }
   }
   if (failures.length > 0) {
     console.error('smoke-packed-install: ' + failures.length + ' failure(s)')
