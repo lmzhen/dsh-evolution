@@ -1,7 +1,9 @@
 // @tier pre-tag
 import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { it } from 'vitest'
-import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
+import { contentHash, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { tempRoot } from '../../test-support/temp-home.ts'
 import { acquireTargetClaim } from '../src/target-claim.ts'
 
@@ -27,4 +29,26 @@ it('expires a stale target claim after its TTL', async () => {
   assert.notEqual(later, null)
   await first?.release()
   await later?.release()
+})
+
+it('a corrupt claim file does not make the target permanently unclaimable', async () => {
+  const home = await tempRoot('dsh-merge-target-claim-corrupt-')
+  const io = nodeEvolutionIo()
+  const claims = join(home, 'merge', 'claims')
+  await mkdir(claims, { recursive: true })
+  await writeFile(join(claims, contentHash('alpha') + '.json'), '{truncated', 'utf8')
+  const claim = await acquireTargetClaim(io, home, 'alpha', 1)
+  assert.notEqual(claim, null)
+  await claim?.release()
+})
+
+it('an empty guard file does not block the target forever', async () => {
+  const home = await tempRoot('dsh-merge-target-claim-guard-')
+  const io = nodeEvolutionIo()
+  const claims = join(home, 'merge', 'claims')
+  await mkdir(claims, { recursive: true })
+  await writeFile(join(claims, contentHash('alpha') + '.json.guard'), '', 'utf8')
+  const claim = await acquireTargetClaim(io, home, 'alpha', 1)
+  assert.notEqual(claim, null)
+  await claim?.release()
 })
