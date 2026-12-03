@@ -15,7 +15,7 @@
 import { createHash } from "node:crypto";
 import { transformWithEsbuild } from "vite";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { adapterCandidates, resolveAdapter } from "./lib-env.mjs";
 
@@ -149,7 +149,11 @@ const platformSourceDecorators = {
   enforce: "pre",
   async transform(code, id) {
     if (!id.endsWith(".ts") && !id.endsWith(".tsx")) return null;
-    if (!/[\\/]packages[\\/](?!evolution[\\/])/.test(id)) return null;
+    // SC2b-01: key off the family TREE, not the overlay's `evolution/` segment. In
+    // the mirror layout `packages/evolution-core/...` used to be treated as a
+    // platform source and went through esbuild; both layouts must use one pipeline.
+    if (id === familyTree || id.startsWith(familyTree + sep)) return null;
+    if (!/[\\/]packages[\\/]/.test(id)) return null;
     if (id.includes("node_modules")) return null;
     // Platform decorators are RPC metadata; the family unit lane never
     // registers those classes on a real connection. Stripping the decorator
