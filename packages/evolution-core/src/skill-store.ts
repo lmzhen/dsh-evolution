@@ -43,7 +43,7 @@ import { resolveCitations } from './citations.ts'
 import { scanContentThreats, type ScanOptions } from './threats.ts'
 import { isReviewChannelSession } from './review-channel.ts'
 import { currentReviewContext } from './review-context.ts'
-import { isCommittedWarning, nodeEvolutionIo, TransactionNotInvokedError, transactIo, type EvolutionIoLike } from './io.ts'
+import { isCommittedWarning, nodeEvolutionIo, transactIo, type EvolutionIoLike } from './io.ts'
 import { appendEvolutionEvent, eventsFile } from './evolution-events.ts'
 import { isAbsent, isPresent, isUnknown, probeAbsent, probeList, probeMtime, probePresent, probeReason, probeText, probeUnknown, type Probe } from './probe.ts'
 import { evolutionHome, evolutionRoot } from './state-store.ts'
@@ -4564,7 +4564,6 @@ export class SkillLibrary {
     }
     const before = beforeProbe.value
     let verdict = anchorVerdict(anchor, before)
-    let lockedBefore = before
     const planSink = PLAN_SINK.getStore()
     if (planSink !== undefined && verdict === 'match') {
       planSink.writes.push({
@@ -4578,26 +4577,38 @@ export class SkillLibrary {
       })
       return { ok: true, message: '支撑文件「' + filePath + '」已从「' + name + '」移除。', path: target, after: null }
     }
-    if (verdict === 'match' && this.transact) {
-      const ran = { done: false }
-      try {
-        await this.transact(this.io, target, (current) => {
-          ran.done = true
-          verdict = anchorVerdict(anchor, current)
-          if (verdict === 'match' && current !== null) lockedBefore = current
-          return verdict === 'match' ? null : current
-        })
-      } catch (error) {
-        if (error instanceof TransactionNotInvokedError) return { ok: false, message: '内部错误：删除事务没有调用任务；没有删除任何东西' }
-        throw error
-      }
-      if (!ran.done) return { ok: false, message: '内部错误：删除事务没有调用任务；没有删除任何东西' }
-    } else if (verdict === 'match') {
-      await this.io.remove(target)
-    }
     if (verdict !== 'match') return anchorRefusalFile(name, filePath, verdict)
-    await this.audit(name, 'remove_file', lockedBefore, null, `removed ${filePath}`, filePath, unitId)
-    this.notifyMutation({ action: 'remove_file', name, skillDir: dir, file: target })
+    void unitId
+    // C2a-07: the single-support-file remove used to delete through the raw
+    // backend — no unit journal, no rollback snapshot, a different lock shape.
+    // It now rides the SAME UnitKernel commit as writeSupportFile, so the
+    // remove is recoverable and audited at the one commit point.
+    const unit = this.commitUnit({
+      limits: { maxSkillFileBytes: Number.MAX_SAFE_INTEGER, maxSkillContentChars: Number.MAX_SAFE_INTEGER },
+      serial: this.serial,
+      lock: this.lockPort(),
+      targetKeys: ['skill::' + name + '::' + filePath.replace(/\\/g, '/'), skillNamespaceKey(name)],
+      ...(this.transact === undefined ? {} : { transact: this.transact }),
+      hooks: {
+        committed: async event => {
+          const op = event.ops[0]
+          if (op === undefined) return
+          await this.audit(name, 'remove_file', op.before, null, `removed ${filePath}`, filePath, event.unitId, undefined, origin, true)
+          this.notifyMutation({ action: 'remove_file', name, skillDir: dir, file: target })
+        },
+      },
+    })
+    const result = await unit.apply({
+      name,
+      origin,
+      roots: [{ name, protection: 'write' }],
+      rootDirs: { [name]: dir },
+      ops: [{ kind: 'delete', target, expected: before, skill: name }],
+      auditAction: 'remove_file',
+      auditSummary: `removed ${filePath}`,
+      eventAction: 'remove_file',
+    })
+    if (!result.ok) return { ok: false, message: result.errors.map(error => error.message).join('；') }
     return { ok: true, message: `支撑文件「${filePath}」已从「${name}」移除。`, path: target, after: null }
   }
 
