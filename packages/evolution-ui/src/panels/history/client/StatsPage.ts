@@ -241,7 +241,7 @@ export function StatsPage(face: StatsFace): ReturnType<typeof createElement> {
         : createElement('ul', { className: 'evo-stats-review-list' },
           reviews.map(review => createElement('li', { key: review.reviewId, className: 'evo-stats-review' },
             createElement('span', { className: 'evo-stats-pill ' + (review.status === 'completed' ? 'is-ok' : review.status === 'partial' ? 'is-warn' : 'is-muted') }, face.t(reviewStatusKey(review.status))),
-            createElement('span', { className: 'evo-stats-review-kind' }, face.t(review.kind === 'memory' ? 'stats.review.kind.memory' : 'stats.review.kind.skill')),
+            createElement('span', { className: 'evo-stats-review-kind' }, face.t(review.kind === 'memory' ? 'stats.review.kind.memory' : review.kind === 'combined' ? 'stats.review.kind.combined' : 'stats.review.kind.skill')),
             createElement('span', { className: 'evo-stats-review-time' }, lastAtText(new Date(review.finishedAt).toISOString())),
             reviewMetric('stats.review.requests', review.requests),
             reviewMetric('stats.review.toolCalls', review.toolCalls),

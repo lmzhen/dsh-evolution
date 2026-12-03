@@ -111,6 +111,19 @@ describe('stats page presentation', () => {
     expect(view.container.textContent).toContain('stats.review.truncated')
   })
 
+  it('U2-08: a combined review is labelled combined, not skill', async () => {
+    const combined = {
+      ...snapshot(),
+      global: {
+        ...snapshot().global,
+        reviews: [{ reviewId: 'r2', kind: 'combined', status: 'completed', startedAt: 1, finishedAt: 2, requests: 2, toolCalls: 4, waitCount: 0, hitRoundLimit: false, report: { summary: 'both', memoryChanged: false, skillsChanged: [], unresolved: [] } }],
+        reviewSummary: { total: 1, completed: 1, partial: 0, timeout: 0, failed: 0, aborted: 0, hitRoundLimit: 0, avgRequests: 2, avgToolCalls: 4 },
+      },
+    }
+    const view = render(createElement(StatsPage, { ...face('wide'), loadStats: async () => combined }))
+    await waitFor(() => { expect(view.container.textContent).toContain('stats.review.kind.combined') })
+  })
+
   it('distinguishes an empty library from a filter with no matches', async () => {
     const filtered = render(createElement(StatsPage, { ...face('wide'), view: { ...face('wide').view, query: 'zzz' } }))
     await waitFor(() => { expect(filtered.container.textContent).toContain('stats.emptyFilter') })

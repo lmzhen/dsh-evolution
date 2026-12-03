@@ -189,7 +189,8 @@ export const dictionaries = {
     "stats.review.truncated": "轮数截断",
     "markdown.code": "代码",
     "markdown.wrap": "自动换行",
-    "markdown.unwrap": "取消换行"
+    "markdown.unwrap": "取消换行",
+    "stats.review.kind.combined": "记忆 + 技能"
   },
   en: {
     "action.archive": "Archived",
@@ -376,7 +377,8 @@ export const dictionaries = {
     "stats.review.truncated": "round limit",
     "markdown.code": "Code",
     "markdown.wrap": "Wrap",
-    "markdown.unwrap": "No wrap"
+    "markdown.unwrap": "No wrap",
+    "stats.review.kind.combined": "Memory + Skills"
   },
   ja: {
     "action.archive": "アーカイブ",
@@ -563,7 +565,8 @@ export const dictionaries = {
     "stats.review.truncated": "ラウンド上限",
     "markdown.code": "コード",
     "markdown.wrap": "折り返し",
-    "markdown.unwrap": "折り返さない"
+    "markdown.unwrap": "折り返さない",
+    "stats.review.kind.combined": "メモリ＋スキル"
   },
   es: {
     "action.archive": "archivado",
@@ -750,7 +753,8 @@ export const dictionaries = {
     "stats.review.truncated": "límite de rondas",
     "markdown.code": "Código",
     "markdown.wrap": "Ajustar",
-    "markdown.unwrap": "Sin ajuste"
+    "markdown.unwrap": "Sin ajuste",
+    "stats.review.kind.combined": "Memoria + Habilidades"
   },
   fr: {
     "action.archive": "archivé",
@@ -937,7 +941,8 @@ export const dictionaries = {
     "stats.review.truncated": "limite de tours",
     "markdown.code": "Code",
     "markdown.wrap": "Retour à la ligne",
-    "markdown.unwrap": "Pas de retour"
+    "markdown.unwrap": "Pas de retour",
+    "stats.review.kind.combined": "Mémoire + Compétences"
   },
   de: {
     "action.archive": "archiviert",
@@ -1124,7 +1129,8 @@ export const dictionaries = {
     "stats.review.truncated": "Rundenlimit",
     "markdown.code": "Code",
     "markdown.wrap": "Umbruch",
-    "markdown.unwrap": "Kein Umbruch"
+    "markdown.unwrap": "Kein Umbruch",
+    "stats.review.kind.combined": "Erinnerung + Fähigkeiten"
   },
   ru: {
     "action.archive": "заархивировано",
@@ -1311,7 +1317,8 @@ export const dictionaries = {
     "stats.review.truncated": "лимит раундов",
     "markdown.code": "Код",
     "markdown.wrap": "Перенос",
-    "markdown.unwrap": "Без переноса"
+    "markdown.unwrap": "Без переноса",
+    "stats.review.kind.combined": "Память + Навыки"
   },
   pt: {
     "action.archive": "arquivamento",
@@ -1498,7 +1505,8 @@ export const dictionaries = {
     "stats.review.truncated": "limite de rodadas",
     "markdown.code": "Código",
     "markdown.wrap": "Quebrar",
-    "markdown.unwrap": "Sem quebra"
+    "markdown.unwrap": "Sem quebra",
+    "stats.review.kind.combined": "Memória + Habilidades"
   },
 } as const
 

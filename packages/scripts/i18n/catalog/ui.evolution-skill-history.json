@@ -1851,6 +1851,16 @@
       "de": "Kein Umbruch",
       "pt": "Sem quebra",
       "ru": "Без переноса"
+    },
+    "stats.review.kind.combined": {
+      "zh": "记忆 + 技能",
+      "en": "Memory + Skills",
+      "ja": "メモリ＋スキル",
+      "es": "Memoria + Habilidades",
+      "fr": "Mémoire + Compétences",
+      "de": "Erinnerung + Fähigkeiten",
+      "pt": "Memória + Habilidades",
+      "ru": "Память + Навыки"
     }
   }
 }
