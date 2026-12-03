@@ -694,16 +694,24 @@ export class EvolutionCurator extends Service {
     // must not wait a full interval; services mounting during boot must not
     // see a half-built host). The regular hourly cadence keeps the schedule
     // running afterwards. Both go through Jobs, which owns the single-flight
-    // slot and the timer.
-    this.bootCheck = setTimeout(() => {
-      this.bootCheck = undefined
-      void this.jobs.run('curator', 'home', { run: async () => { await this.autoCheck() } })
-    }, this.bootGraceSeconds * 1000)
-    this.bootCheck.unref()
-    this.jobs.schedule('curator', 'home', {
-      intervalMs: 60 * 60 * 1000,
-      run: async () => { await this.autoCheck() },
-    })
+    // slot and the timer. The boot timer is owned by this fiber's effect so a
+    // dispose path cannot leave a stray timeout behind (21-02).
+    this.ctx.effect(() => {
+      const bootCheck = setTimeout(() => {
+        this.bootCheck = undefined
+        void this.jobs.run('curator', 'home', { run: async () => { await this.autoCheck() } })
+      }, this.bootGraceSeconds * 1000)
+      bootCheck.unref()
+      this.bootCheck = bootCheck
+      this.jobs.schedule('curator', 'home', {
+        intervalMs: 60 * 60 * 1000,
+        run: async () => { await this.autoCheck() },
+      })
+      return () => {
+        if (this.bootCheck === bootCheck) this.bootCheck = undefined
+        clearTimeout(bootCheck)
+      }
+    }, 'evolution-curator.boot-check')
   }
 
   stop(): void {
