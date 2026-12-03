@@ -100,7 +100,7 @@ export interface MergeRuntimeDeps {
   readonly parent: unknown
   readonly allow: readonly string[]
   readonly cwd?: string
-  readonly timeoutMinutes: number
+  readonly timeoutMinutes: number | (() => number)
   /** Start scan/pair in the background and return the run id immediately. */
   readonly detached?: boolean
   readonly cards: (signal: AbortSignal) => Promise<readonly SkillCard[]>
@@ -108,7 +108,7 @@ export interface MergeRuntimeDeps {
   readonly isBlocked?: (name: string) => boolean | Promise<boolean>
   readonly isOwnerActive?: (runId: string) => boolean | Promise<boolean>
   /** The host's current model identity, recorded on pending decisions. */
-  readonly model?: string
+  readonly model?: string | (() => string | undefined)
   /** Run-scoped engine screening. */
   readonly screeningForRun: (cards: readonly SkillCard[], runId: string, signal: AbortSignal) => Promise<readonly MergeCandidate[]>
   readonly stage?: MergeStageBindingPort
@@ -145,21 +145,26 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
   const resolvedUnit = unitFor(deps)
   const ledger = () => pairLedger(deps.io, deps.home, deps.fence)
   const readOnly = createReadOnlyMergeService(deps.io, deps.home)
-  const timeout = deps.timeoutMinutes > 0 ? deps.timeoutMinutes : undefined
+  const readTimeout = (): number => typeof deps.timeoutMinutes === 'function' ? deps.timeoutMinutes() : deps.timeoutMinutes
+  const readModel = (): string | undefined => typeof deps.model === 'function' ? deps.model() : deps.model
   const paramsOf = (): MergeParams => {
     if (deps.getParams !== undefined) return deps.getParams()
     if (deps.params !== undefined) return deps.params
     throw new Error('merge runtime requires getParams or params')
   }
   const platformWriteOf = (): boolean => deps.getPlatformWrite?.() ?? deps.platformWrite ?? false
-  const common = () => ({
-    io: deps.io, home: deps.home, registry: deps.registry,
-    platformWrite: platformWriteOf(), now: deps.now,
-    ...(deps.model === undefined ? {} : { model: deps.model }),
-    ...(deps.isOwnerActive === undefined ? {} : { isOwnerActive: deps.isOwnerActive }),
-    ...(deps.fence === undefined ? {} : { fence: deps.fence }),
-    ...(timeout === undefined ? {} : { timeoutMinutes: timeout }),
-  })
+  const common = () => {
+    const timeout = readTimeout() > 0 ? readTimeout() : undefined
+    const model = readModel()
+    return {
+      io: deps.io, home: deps.home, registry: deps.registry,
+      platformWrite: platformWriteOf(), now: deps.now,
+      ...(model === undefined ? {} : { model }),
+      ...(deps.isOwnerActive === undefined ? {} : { isOwnerActive: deps.isOwnerActive }),
+      ...(deps.fence === undefined ? {} : { fence: deps.fence }),
+      ...(timeout === undefined ? {} : { timeoutMinutes: timeout }),
+    }
+  }
   const stage = deps.stage
   const stageHooks = stage === undefined ? {} : {
     onChild: (context: StageToolContext) => { stage.bind(context) },

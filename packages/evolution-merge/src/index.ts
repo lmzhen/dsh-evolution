@@ -170,7 +170,6 @@ export const inject: string[] = []
 export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): void {
 
   configureMergePresentation(ctx as unknown as MergePresentationContext)
-  const startupParams = resolveMergeParams(rawConfig)
   let mergeRun: ((rawInput: string, invocation?: { readonly agent?: unknown }) => Promise<MergeCommandResult>) | undefined
   let decide: ((request: { rowId: string; verb: 'approve' | 'reject'; sessionId: string }) => Promise<{ ok: boolean; message: string; code?: string; runId?: string }>) | undefined
   let source: MergeRouteSource | undefined
@@ -369,12 +368,13 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
     }
     const commands = commandsPort(scope)
     if (commands === undefined) return
-    const startupModel = defaultModel?.currentSelection()?.model
     const runtime = createMergeRuntime({
       io, home, registry: runs, skills, unit, now: () => Date.now(), getParams, getPlatformWrite,
       fence: homeFence,
-      ...(startupModel === undefined ? {} : { model: startupModel }),
-      channel, parent: undefined, allow: ['merge_stage'], timeoutMinutes: startupParams.mergeRunTimeoutMinutes,
+      // Both are read per operation, not frozen at apply time (M2-13).
+      model: () => defaultModel?.currentSelection()?.model,
+      timeoutMinutes: () => getParams().mergeRunTimeoutMinutes,
+      channel, parent: undefined, allow: ['merge_stage'],
       hostCapabilities,
       isBlocked: async (name) => {
         const curator = (ctx as unknown as { get(key: string): unknown }).get('evolutionCurator') as { isBlocked?: (name: string) => Promise<boolean> } | undefined
