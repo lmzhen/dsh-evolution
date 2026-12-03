@@ -48,6 +48,23 @@ it('completeText refuses a max-tokens truncated completion (API1-03)', async () 
   await expect(port!.completeText(REQUEST)).rejects.toMatchObject({ kind: 'max-tokens' })
 })
 
+it('completeText classifies deterministic request/context failures apart from transport (API1-01)', async () => {
+  const cases: Array<[string, string]> = [
+    ['CONTEXT_WINDOW_EXCEEDED', 'context-window'],
+    ['INVALID_REQUEST', 'invalid-request'],
+    ['UNSUPPORTED_CONTENT', 'invalid-request'],
+    ['FILES_API', 'invalid-request'],
+    ['DISCOVERY_FAILED', 'no-route'],
+    ['SERVER', 'transport'],
+  ]
+  for (const [code, kind] of cases) {
+    const port = llmPort(contextWith([
+      { type: 'finish', reason: { kind: 'error', failure: { message: 'failed', code } } },
+    ]))
+    await expect(port!.completeText(REQUEST)).rejects.toMatchObject({ kind })
+  }
+})
+
 it('completeText preserves content-refused and timeout failure kinds', async () => {
   const refused = llmPort(contextWith([
     { type: 'finish', reason: { kind: 'error', failure: { message: 'refused', code: 'CONTENT_REFUSED' } } },

@@ -3,7 +3,7 @@
  */
 import type { GenerateOptions, StreamChunk, UserMessage } from '@deepseek-ai/dsh-llm'
 
-export type EvolutionLlmFailureKind = 'model-unavailable' | 'no-route' | 'timeout' | 'cancelled' | 'content-refused' | 'max-tokens' | 'transport'
+export type EvolutionLlmFailureKind = 'model-unavailable' | 'no-route' | 'timeout' | 'cancelled' | 'content-refused' | 'max-tokens' | 'invalid-request' | 'context-window' | 'transport'
 
 /** Typed auxiliary-LLM failure; callers may map these without parsing messages. */
 export class EvolutionLlmError extends Error {

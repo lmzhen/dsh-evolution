@@ -68,10 +68,16 @@ export function llmPort(ctx: Context): LlmPort | undefined {
           // Preserve the decided code at the seam so callers do not retry it as transport.
           if (code === 'CONTENT_REFUSED') throw new EvolutionLlmError('content-refused', 'model call failed: ' + message, failure)
           if (code === 'TIMEOUT') throw new EvolutionLlmError('timeout', 'model call timed out: ' + message, failure)
-          if (/^(NO_ADAPTER|NO_DISCOVERY|MISSING_CREDENTIAL|INVALID_CREDENTIAL|AUTH|UNKNOWN_MODEL)$/.test(code)) {
+          // A deterministic request/context failure is not a transport fault:
+          // callers must be able to tell "retry the wire" from "fix the call".
+          if (code === 'CONTEXT_WINDOW_EXCEEDED') throw new EvolutionLlmError('context-window', 'model call exceeded its context window: ' + message, failure)
+          if (/^(INVALID_|UNSUPPORTED_|REQUEST_|CLIENT_UPGRADE_REQUIRED$|MODEL_UNSUPPORTED$|FILES_API$|IMAGE_OFFLOAD_REQUIRED$)/.test(code)) {
+            throw new EvolutionLlmError('invalid-request', 'model call rejected as invalid: ' + message, failure)
+          }
+          if (/^(NO_ADAPTER|NO_DISCOVERY|MISSING_CREDENTIAL|INVALID_CREDENTIAL|AUTH|UNKNOWN_MODEL|INVALID_CATALOG|DISCOVERY_FAILED|DISCOVERY_UNSUPPORTED|DUPLICATE_ADAPTER|DUPLICATE_DIRECTORY|DUPLICATE_DISCOVERY|INVALID_DIRECTORY|UNSTORABLE_PROVIDER_ID)$/.test(code)) {
             throw new EvolutionLlmError('no-route', 'model route unavailable: ' + message, failure)
           }
-          if (/^(ACCOUNT_|QUOTA|RATE_LIMIT)/.test(code)) throw new EvolutionLlmError('model-unavailable', 'model unavailable: ' + message, failure)
+          if (/^(ACCOUNT_|QUOTA|RATE_LIMIT|MODEL_SWITCH_COMPACTION_FAILED|REGISTRATION_DISPOSED)/.test(code)) throw new EvolutionLlmError('model-unavailable', 'model unavailable: ' + message, failure)
           throw new EvolutionLlmError('transport', 'model call failed: ' + message, failure)
         }
         // FinishReasonMap is merge-extensible; an unknown terminal kind is not a success.
