@@ -96,8 +96,17 @@ export async function mergeDoctor(io: EvolutionIoLike, home: string, configuredR
   let quarantineCount = 0
   try { const qraw = await io.readText(join(home, 'merge', 'merge-state.quarantine.json')); if (qraw !== null) { const parsed = JSON.parse(qraw) as unknown; quarantineCount = Array.isArray(parsed) ? parsed.length : 0 } } catch { quarantineCount = -1 }
   rows.push({ key: 'quarantine', label: 'quarantine', status: quarantineCount < 0 ? 'unknown' : quarantineCount === 0 ? 'ok' : 'warn', detail: quarantineCount < 0 ? 'quarantine 不可读' : quarantineCount + ' 行待人工检查' })
-  const holder = await authorityHolder(home).catch(() => null)
-  rows.push({ key: 'tree-lock', label: 'tree lock', status: holder == null ? 'ok' : 'warn', detail: holder == null ? 'free' : 'holder pid=' + String(holder.pid) })
+  // M1-03: a failed probe is UNKNOWN, not "free". The old `.catch(() => null)`
+  // reported an unreadable claim file as an idle tree lock.
+  let holder: Awaited<ReturnType<typeof authorityHolder>> | null = null
+  let lockReadable = true
+  try { holder = await authorityHolder(home) } catch { lockReadable = false }
+  rows.push({
+    key: 'tree-lock',
+    label: 'tree lock',
+    status: !lockReadable ? 'unknown' : holder == null ? 'ok' : 'warn',
+    detail: !lockReadable ? 'lock state unreadable' : holder == null ? 'free' : 'holder pid=' + String(holder.pid),
+  })
   const backupPath = v2BackupPath(home)
   const backupRaw = await readTextOrNull(io, backupPath)
   const backupMode = await stat(backupPath).then(value => value.mode).catch(() => null)
