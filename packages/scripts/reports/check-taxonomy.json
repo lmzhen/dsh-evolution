@@ -551,6 +551,7 @@
         "evolution-core::tests/skill-consolidate.spec.ts",
         "evolution-core::tests/skill-extract-kernel.spec.ts",
         "evolution-core::tests/skill-health.spec.ts",
+        "evolution-core::tests/skill-history-visibility.spec.ts",
         "evolution-core::tests/skill-history.spec.ts",
         "evolution-core::tests/skill-keyed-concurrency.spec.ts",
         "evolution-core::tests/skill-lint.spec.ts",
@@ -1291,6 +1292,7 @@
         "evolution-core::tests/skill-consolidate.spec.ts",
         "evolution-core::tests/skill-extract-kernel.spec.ts",
         "evolution-core::tests/skill-health.spec.ts",
+        "evolution-core::tests/skill-history-visibility.spec.ts",
         "evolution-core::tests/skill-history.spec.ts",
         "evolution-core::tests/skill-keyed-concurrency.spec.ts",
         "evolution-core::tests/skill-lint.spec.ts",
@@ -1966,6 +1968,7 @@
         "evolution-core::tests/skill-consolidate.spec.ts",
         "evolution-core::tests/skill-extract-kernel.spec.ts",
         "evolution-core::tests/skill-health.spec.ts",
+        "evolution-core::tests/skill-history-visibility.spec.ts",
         "evolution-core::tests/skill-history.spec.ts",
         "evolution-core::tests/skill-keyed-concurrency.spec.ts",
         "evolution-core::tests/skill-lint.spec.ts",
@@ -2464,7 +2467,7 @@
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 497
+      "specs": 498
     },
     "ci-only": {
       "gates": 10,
@@ -2472,16 +2475,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 497
+      "specs": 498
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 568
+      "specs": 569
     }
   },
   "specs": {
-    "total": 568,
-    "marked": 568,
+    "total": 569,
+    "marked": 569,
     "unmarked": 0
   }
 }
