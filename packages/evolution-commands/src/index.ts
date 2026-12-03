@@ -257,12 +257,15 @@ async function writeMaintainReport(
   evolutionHomePath: string,
   fence?: { run<T>(body: () => Promise<T>): Promise<T> } | undefined,
   store?: StoreReportsQuery | undefined,
-): Promise<string | undefined> {
+): Promise<{ resultRef?: string; fileWritten: boolean }> {
   // The home is bound when the RUN starts (passed in, not read here): a run belongs to
   // the home it was started in, and a later home change must not misfile its report.
   const dir = join(evolutionHomePath, 'reports')
   const path = join(dir, `maintain-${record.runId}.json`)
   let written = true
+  // K1-04: the settle-time readability probe is a FILE claim. A store-backed
+  // report has no file at `path`, so probing it settled successful runs failed.
+  let fileWritten = false
   const body = async (): Promise<void> => {
   try {
     const jsonKey = relative(evolutionHomePath, path).replace(/\\/g, '/')
@@ -281,6 +284,7 @@ async function writeMaintainReport(
     } else {
       await io.writeText(path, JSON.stringify(record, null, 2))
       await io.writeText(join(dir, `maintain-${record.runId}.md`), record.text.trim() === '' ? `Maintenance run ${record.runId}: ${record.failure ?? 'no plan'}\n` : record.text)
+      fileWritten = true
       // One sweep for every kind (core/reports.ts): the file window keeps its
       // existing retention; the v2 domain path is compacted separately.
       await transactIo(io, reportsSweepLockTarget(), async () => {
@@ -298,7 +302,7 @@ async function writeMaintainReport(
   }
   if (fence !== undefined) await fence.run(body)
   else await body()
-  return written ? path : undefined
+  return { ...(written ? { resultRef: path } : {}), fileWritten }
 }
 
 /** Three-state read of a run's result: present, missing, or unreadable (never collapsed). */
@@ -1216,7 +1220,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
                 },
               )
               const endedAt = Date.now()
-              const resultRef = await writeMaintainReport(ioRegistry.provider(), {
+              const writtenReport = await writeMaintainReport(ioRegistry.provider(), {
                 runId: handle.id,
                 ...(outcome.ok
                   ? {
@@ -1235,9 +1239,12 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
                 endedAt,
                 text: outcome.text ?? '',
               }, (message) => { ctx.logger.warn(message) }, runHome, homeFenceFrom(ctx), ctx.get('evolutionStore') as StoreReportsQuery | undefined)
+              const resultRef = writtenReport.resultRef
               // W5 G3-S4: a settle that names a resultRef must be readable NOW — otherwise the
               // terminal record points at a file a reader/replay cannot open (write/io race).
-              if (resultRef !== undefined && (ctx.get('evolutionStore') as StoreReportsQuery | undefined)?.command === undefined) {
+              // K1-04: only a FILE-backed report can be probed at `resultRef`; a store-backed
+              // one has no file there and the old condition settled successful runs failed.
+              if (resultRef !== undefined && writtenReport.fileWritten) {
                 const readable = isPresent(await probeMtime(ioRegistry.provider(), resultRef))
                 if (!readable) {
                   await registry.settle(handle.id, {
