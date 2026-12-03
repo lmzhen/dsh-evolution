@@ -10,6 +10,9 @@
  */
 import { versionReached } from './lib-family-version.mjs'
 
+/** A renewal is a bounded debt: after this many, the owner must close it or re-justify. */
+export const MAX_EXEMPTION_RENEWALS = 3
+
 /**
  * Problems with one exemption entry against the current family version.
  * @param entry - the registered exemption (reason / owner / expiry / plan).
@@ -25,6 +28,15 @@ export function exemptionProblems(entry, currentVersion) {
   if (typeof entry.expiry !== 'string' || entry.expiry.trim() === '') {
     problems.push('missing expiry')
     return problems
+  }
+  if (entry.renewal !== undefined) {
+    // SC1a-09: a free-prose renewal could ride forever. Every renewed entry
+    // states how many times it has been renewed, and the count has a ceiling.
+    if (!Number.isInteger(entry.renewals) || entry.renewals < 1) {
+      problems.push('renewal present without a positive integer renewals count')
+    } else if (entry.renewals > MAX_EXEMPTION_RENEWALS) {
+      problems.push('renewed ' + String(entry.renewals) + ' times (max ' + String(MAX_EXEMPTION_RENEWALS) + ') — close the debt instead of renewing again')
+    }
   }
   const reached = versionReached(currentVersion, entry.expiry)
   if (reached === null) problems.push('expiry "' + entry.expiry + '" is not a version, so it can never be evaluated')
