@@ -100,7 +100,7 @@ export async function runNewChildAuthoring(
   if (opened.kind !== 'ok') {
     return { kind: 'failed', failure: { stage: 'author', code: opened.kind, message: opened.kind === 'unavailable' ? opened.reason : 'round2 aborted', retryable: opened.kind !== 'aborted', retryFrom: opened.kind === 'aborted' ? 'none' : 'agent2' } }
   }
-  options.onChild?.({ runId: stageKey, childId: opened.childId, expectedChildId: opened.childId, phase: 'author' })
+  options.onChild?.({ runId: stageKey, childId: opened.childId, phase: 'author' })
   try {
     if (opened.turn.stopReason !== 'completed') {
       return { kind: 'failed', failure: { stage: 'author', code: opened.turn.stopReason, message: 'standby did not complete', retryable: true, retryFrom: 'agent2' } }

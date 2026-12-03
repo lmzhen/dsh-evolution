@@ -21,9 +21,9 @@ export class StageToolRegistry {
   }
 
   /** Diagnostic view for a refused tool call; names only, no content. */
-  snapshot(exec: unknown): { readonly childId?: string; readonly bound: number; readonly authors: number; readonly keys: readonly string[] } {
+  snapshot(exec: unknown): { readonly childId?: string; readonly bound: number; readonly authors: number;  } {
     const childId = childIdOf(exec)
-    return { ...(childId === undefined ? {} : { childId }), bound: this.bindings.size, authors: [...this.bindings.values()].filter(context => context.phase === 'author').length, keys: [...this.bindings.keys()] }
+    return { ...(childId === undefined ? {} : { childId }), bound: this.bindings.size, authors: [...this.bindings.values()].filter(context => context.phase === 'author').length }
   }
 
   resolve(exec: unknown): StageToolContext | undefined {

@@ -83,14 +83,14 @@ export function createChannelScanPorts(options: CreateScanPortsOptions): ScanPor
         allow: options.allow,
         cwd: options.cwd ?? options.home,
         timeoutMs: options.timeoutMs,
-        onChildOpened: childId => options.onChild?.({ runId: stageKey, childId, expectedChildId: childId, phase: 'decide' }),
+        onChildOpened: childId => options.onChild?.({ runId: stageKey, childId, phase: 'decide' }),
       }, candidate, signal)
       if (result.outcome.kind === 'merge') {
         if (options.approval) await result.dispose()
         else {
           sessions.set(pairKey(candidate.a, candidate.b), { result, stageKey })
           if (result.childId !== undefined) {
-            options.onChild?.({ runId: stageKey, childId: result.childId, expectedChildId: result.childId, phase: 'author' })
+            options.onChild?.({ runId: stageKey, childId: result.childId, phase: 'author' })
           }
         }
       }

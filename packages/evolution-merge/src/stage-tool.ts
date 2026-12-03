@@ -18,7 +18,6 @@ export type StagePhase = 'decide' | 'author'
 export interface StageToolContext {
   readonly runId: string
   readonly childId: string
-  readonly expectedChildId: string
   readonly phase: StagePhase
 }
 
@@ -33,7 +32,6 @@ export type StageToolResult =
   | { readonly ok: false; readonly code: 'not-merge-child' | 'phase' | 'not-found' | 'io' | 'bad-path'; readonly message: string }
 
 export async function applyStageTool(io: EvolutionIoLike, home: string, ctx: StageToolContext, op: StageToolOp): Promise<StageToolResult> {
-  if (ctx.childId !== ctx.expectedChildId) return { ok: false, code: 'not-merge-child', message: 'merge_stage is only available to the bound merge child' }
   if (op.op === 'write' || op.op === 'copy') {
     if (ctx.phase !== 'author') return { ok: false, code: 'phase', message: 'merge_stage write/copy is only allowed in the author phase' }
   }

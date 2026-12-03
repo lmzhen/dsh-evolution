@@ -15,14 +15,13 @@ const input = (runId: string) => ({
   now: () => 1000,
 })
 
-const author = (childId = 'child-1'): StageToolContext => ({ runId: 'run-1', childId, expectedChildId: 'child-1', phase: 'author' })
-const decide = (): StageToolContext => ({ runId: 'run-1', childId: 'child-1', expectedChildId: 'child-1', phase: 'decide' })
+const author = (childId = 'child-1'): StageToolContext => ({ runId: 'run-1', childId, phase: 'author' })
+const decide = (): StageToolContext => ({ runId: 'run-1', childId: 'child-1', phase: 'decide' })
 
 it('binds the child and phase, then reads/writes/copies the staged tree', async () => {
   const home = await tempRoot('dsh-merge-stage-tool-')
   const io = nodeEvolutionIo()
   expect((await createStaging(io, home, input('run-1'))).ok).toBe(true)
-  expect(await applyStageTool(io, home, author('other'), { op: 'write', path: 'SKILL.md', content: 'x' })).toMatchObject({ ok: false, code: 'not-merge-child' })
   expect(await applyStageTool(io, home, decide(), { op: 'write', path: 'SKILL.md', content: 'x' })).toMatchObject({ ok: false, code: 'phase' })
   expect(await applyStageTool(io, home, author(), { op: 'write', path: 'SKILL.md', content: 'target' })).toMatchObject({ ok: true })
   expect(await applyStageTool(io, home, author(), { op: 'read', area: 'merged', path: 'SKILL.md' })).toMatchObject({ ok: true, value: 'target' })
@@ -52,6 +51,15 @@ it('does not fall back to a unique author when the exec session is not the bound
   registry.bind('channel-child', author())
   expect(registry.resolve({ agent: { session: { id: 'session-child' } } })).toBeUndefined()
   expect(registry.resolve({ agent: { session: { id: 'channel-child' } } })?.runId).toBe('run-1')
+})
+
+it('M1-05: the diagnostic snapshot does not enumerate other bound child ids', () => {
+  const registry = new StageToolRegistry()
+  registry.bind('child-1', author('child-1'))
+  registry.bind('child-2', author('child-2'))
+  const snapshot = registry.snapshot({ agent: { session: { id: 'child-1' } } })
+  expect(snapshot).not.toHaveProperty('keys')
+  expect(JSON.stringify(snapshot)).not.toContain('child-2')
 })
 
 it('reports not-found for a missing staged file', async () => {
