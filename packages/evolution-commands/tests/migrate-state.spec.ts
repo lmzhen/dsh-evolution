@@ -1,5 +1,5 @@
 // @tier fast
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { join } from 'node:path'
 import { mountStateStack } from '../../test-support/state-stack.ts'
 import { tempRoot } from '../../test-support/temp-home.ts'
@@ -161,5 +161,18 @@ describe('/evolution migrate state', () => {
     const result = await runMigrateStateCommand({ ...command({ positionals: ['extra'] }), ctx })
     expect(result.kind).toBe('error')
     expect(result.text).toContain('migrate state')
+  })
+
+  it('K1-05: a never-arriving service answers an error instead of hanging the command', async () => {
+    vi.useFakeTimers()
+    try {
+      const pending = runMigrateStateCommand({ ...command(), ctx: { inject: () => {} } as never })
+      await vi.advanceTimersByTimeAsync(5_000)
+      const result = await pending
+      expect(result.kind).toBe('error')
+      expect(result.text).toContain('did not become available in time')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

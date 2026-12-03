@@ -43,12 +43,27 @@ export function runMigrateStateCommand(context: MigrateStateContext): CommandRes
   if (revert && (to !== undefined || dryRun)) {
     return err(hostCommandText(context.locale, 'help.migrate state'))
   }
-  // The command handler context is a restricted child: a bare `ctx.get` does
-  // not grant the services. Inject first, then migrate on the scoped context.
+  // K1-05: a missing dependency makes `inject` wait forever. A one-shot command
+  // must ANSWER (and name the missing services) instead of hanging the turn.
+  // The timer covers ACQUISITION only; once the callback enters it is cleared.
   return new Promise<CommandResult>(resolve => {
-    ;(context.ctx as unknown as Context).inject(['evolutionIo', 'evolutionStateStorage', 'evolutionState'], (scoped) => {
-      void (async (): Promise<void> => {
-        try {
+    let settled = false
+    const timer = setTimeout(() => {
+      finish(err(hostCommandText(context.locale, 'command.migrate state.error', {
+        message: 'the state services (evolutionIo/evolutionStateStorage/evolutionState) did not become available in time',
+      })))
+    }, 5_000)
+    function finish(result: CommandResult): void {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve(result)
+    }
+    try {
+      ;(context.ctx as unknown as Context).inject(['evolutionIo', 'evolutionStateStorage', 'evolutionState'], (scoped) => {
+        clearTimeout(timer)
+        void (async (): Promise<void> => {
+          try {
           const io = (scoped as unknown as { evolutionIo: { provider(): EvolutionIoLike } }).evolutionIo.provider()
           const valueFlag = (name: string): string | undefined => {
             const value = context.command.flags.get(name)
@@ -56,7 +71,7 @@ export function runMigrateStateCommand(context: MigrateStateContext): CommandRes
           }
           if (revert) {
             const rolledBack = await revertStateToLegacy(scoped, { io, home: evolutionHome() })
-            resolve(ok(hostCommandText(context.locale, 'command.migrate state.reverted', { generation: String(rolledBack.generation) })))
+            finish(ok(hostCommandText(context.locale, 'command.migrate state.reverted', { generation: String(rolledBack.generation) })))
             return
           }
           const skillsRoot = valueFlag('skills-root')
@@ -87,13 +102,18 @@ export function runMigrateStateCommand(context: MigrateStateContext): CommandRes
             : dryRun ? 'command.migrate state.dry' : 'command.migrate state.done', values)
           const selection = (scoped as unknown as { evolutionState?: { providerSelection?: () => { configured: string; effective: string } } }).evolutionState?.providerSelection?.()
           if (!staged && selection?.effective === 'domain') text += '\n' + hostCommandText(context.locale, 'command.migrate state.pin')
-          resolve(ok(text))
+          finish(ok(text))
         } catch (error) {
-          resolve(err(hostCommandText(context.locale, 'command.migrate state.error', {
+          finish(err(hostCommandText(context.locale, 'command.migrate state.error', {
             message: error instanceof Error ? error.message : String(error),
           })))
         }
       })()
-    })
+      })
+    } catch (error) {
+      finish(err(hostCommandText(context.locale, 'command.migrate state.error', {
+        message: error instanceof Error ? error.message : String(error),
+      })))
+    }
   })
 }
