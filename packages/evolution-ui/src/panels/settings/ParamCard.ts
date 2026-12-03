@@ -143,6 +143,10 @@ interface FieldBlockProps {
  */
 export function invalidReason(field: ClientParamField, text: string, peer?: string): MessageKey | null {
   const trimmed = text.trim()
+  // U1-03: an emptied NUMBER control used to stage as '' and come back as a
+  // generic Host refusal. There is no "unset" number in the wire schema; say so
+  // on the card (reset is the way to remove an override).
+  if (field.control === 'number' && trimmed === '') return 'invalidNumber'
   if (trimmed === '') return null
   if (field.control === 'number') {
     if (!Number.isFinite(Number(trimmed))) return 'invalidNumber'
@@ -365,7 +369,11 @@ export function ParamCardView(props: ParamCardViewProps): ReactNode {
   const invalidText = (field: ClientParamField): string | null => {
     const related = field.atLeast === '' ? undefined : fields.find(candidate => candidate.id === field.atLeast)
     const peer = related === undefined ? undefined : textOf(related)
-    const reason = invalidReason(field, textOf(field), peer)
+    const reason = field.control === 'number' && textOf(field).trim() === '' && !dirty.some(item => item.id === field.id)
+      // An untouched number with no stored value renders empty; only a number
+      // the operator actually EDITED to empty is the invalid '' U1-03 refuses.
+      ? null
+      : invalidReason(field, textOf(field), peer)
     if (reason === null) return null
     if (reason !== 'invalidAtLeast') return t(reason)
     const relatedLabel = related === undefined

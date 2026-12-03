@@ -59,7 +59,7 @@ describe('U-4: what the card accepts, and what it refuses to stage', () => {
     expect(invalidReason(SELECT, 'legacy-mode')).toBe('invalidSelect')
     expect(invalidReason(NUMBER, '9')).toBeNull()
     expect(invalidReason(NUMBER, 'not-a-number')).toBe('invalidNumber')
-    expect(invalidReason(NUMBER, '')).toBeNull() // an empty control is "unset", not invalid
+    expect(invalidReason(NUMBER, '')).toBe('invalidNumber') // U1-03: no empty number on the wire; use reset
   })
 
   it('RENDERS the refusal sentence for an invalid value instead of crashing (independent review P1-1)', () => {

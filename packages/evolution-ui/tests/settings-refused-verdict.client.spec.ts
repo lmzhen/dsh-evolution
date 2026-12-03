@@ -41,7 +41,8 @@ describe('the refused-write verdict (G5 P1-1)', () => {
     const input = view.container.querySelector('#' + 'evolution-param-' + FIELD.id) as HTMLInputElement
     // Different TEXT, same parsed value: the field counts as edited, and the post-write snapshot still
     // equals what was requested — the trap the old value-comparison verdict fell into.
-    fireEvent.change(input, { target: { value: ' 321 ' } })
+    // (A NUMBER input cannot hold ' 321 '; the browser normalises that to '' — U1-03 refuses it.)
+    fireEvent.change(input, { target: { value: '321.0' } })
     fireEvent.click(view.container.querySelector('[data-primary="true"]') as Element)
     await vi.waitFor(() => { expect(mutate).toHaveBeenCalledTimes(1) })
     await vi.waitFor(() => { expect(view.container.textContent).toContain(t('refused')) })
