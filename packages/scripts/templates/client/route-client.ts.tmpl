@@ -40,10 +40,10 @@ export async function requestJson<T>(doFetch: typeof fetch, path: string, init?:
   }
   if (!response.ok) {
     const failure = classify(response.status)
-    // 401/403/404 are the platform's admission answers: never interpret their body.
-    if (failure.kind !== 'server') return { ok: false, failure }
-    // Another non-2xx is the family route's own answer; keep its code/message as
-    // the detail instead of discarding the body (T1-06).
+    // 401/403 are the platform's admission answers: never interpret their body.
+    if (failure.kind === 'unauthenticated' || failure.kind === 'forbidden') return { ok: false, failure }
+    // U2-03: a family route can answer a BUSINESS 404/500 with its own envelope;
+    // read the body before surrendering a 404 to the platform-admission reading.
     let detail: string | undefined
     try {
       const body = await response.json() as { code?: unknown; message?: unknown }
@@ -51,7 +51,12 @@ export async function requestJson<T>(doFetch: typeof fetch, path: string, init?:
       const message = typeof body.message === 'string' && body.message !== '' ? body.message : ''
       if (code !== '' || message !== '') detail = code === '' ? message : message === '' ? code : code + ': ' + message
     } catch { /* a non-JSON non-2xx body changes nothing */ }
-    return { ok: false, failure: detail === undefined ? failure : { ...failure, detail } }
+    if (failure.kind === 'unmounted') {
+      // A 404 WITH a family envelope is a business answer, not "not mounted".
+      if (detail !== undefined) return { ok: false, failure: { kind: 'refused', code: 'http-404', message: detail } }
+      return { ok: false, failure }
+    }
+    return { ok: false, failure: detail === undefined || failure.kind !== 'server' ? failure : { ...failure, detail } }
   }
   let body: unknown
   try {

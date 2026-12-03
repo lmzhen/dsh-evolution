@@ -14,7 +14,7 @@ import { historyViewModel, type HistoryViewModel } from '../history-presentation
 import { SkillHistoryRefusal, type HealthPayload, type SkillRow, type VersionsPayload, type VersionRow } from '../api.ts'
 import type { RouteFailure } from '@lmzhen/dsh-evolution-client-kit/generated/route-client'
 import { fillTemplate } from '@lmzhen/dsh-evolution-client-kit'
-import { FailureBlock } from '@lmzhen/dsh-evolution-client-kit/generated/states'
+import { FailureBlock, failureText } from '@lmzhen/dsh-evolution-client-kit/generated/states'
 import { FALLBACKS } from '@lmzhen/dsh-evolution-client-kit/generated/fallbacks'
 import type { PanelFace } from '../Panel.ts'
 import type { SkillErrorNote } from '@deepseek-ai/dsh-evolution-core/skills'
@@ -133,7 +133,15 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
   }
 
   /** The sentence one failed read carries, in ONE place: every reader below reports the same way. */
-  const failedMessage = (error: unknown): string => face.t('error') + ': ' + (error instanceof Error ? error.message : String(error))
+  const failedMessage = (error: unknown): string => {
+    // U2-03: a route refusal carries the structured failure, not a log-only
+    // sentence; render the translated reason instead of `failureMessage`'s
+    // "HTTP 404" log string.
+    if (error instanceof SkillHistoryRefusal) {
+      return face.t('error') + ': ' + failureText(error.failure, key => face.t(key as never))
+    }
+    return face.t('error') + ': ' + (error instanceof Error ? error.message : String(error))
+  }
 
   /** Load one version body under the shared read ticket; used by the current default and the toggle. */
   const loadPreview = (name: string, v: number): void => {
