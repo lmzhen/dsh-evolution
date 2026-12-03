@@ -9,7 +9,7 @@
  * block the family's own reader accepts is removed, and anything else is returned byte for byte.
  */
 import { describe, expect, it } from 'vitest'
-import { displayBodyOf, readingStats } from '@deepseek-ai/dsh-evolution-core'
+import { displayBodyOf, h2Sections, readingStats } from '@deepseek-ai/dsh-evolution-core'
 
 const DOC = '---\nname: alpha\ndescription: First skill.\n---\n\n# Alpha\n\nBody text.\n'
 const CRLF = DOC.replace(/\n/g, '\r\n')
@@ -52,6 +52,14 @@ describe('displaying one version as a document', () => {
   it('is idempotent: showing an already-shown body changes nothing', () => {
     const once = displayBodyOf(DOC)
     expect(displayBodyOf(once)).toBe(once)
+  })
+})
+
+describe('H2 scan skips fenced code (C8-04)', () => {
+  it('does not treat a heading inside a fence as a section boundary', () => {
+    const body = '# Alpha\n\n## Real\n\n```md\n## Not a section\n```\n\ntext\n\n## Second\n\ntail\n'
+    expect(h2Sections(body).map(section => section.title)).toEqual(['Real', 'Second'])
+    expect(h2Sections(body)[0]?.end).toBe(body.split('\n').indexOf('## Second'))
   })
 })
 

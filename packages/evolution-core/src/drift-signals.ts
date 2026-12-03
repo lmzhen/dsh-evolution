@@ -15,6 +15,7 @@ import { assessStructureHealth, DEFAULT_HEALTH_THRESHOLDS, softBodyTokenBudget }
 import { computeDedupGroups, computePrefixClusters, LOW_QUALITY_THRESHOLD } from './quality.ts'
 import { AUTHORING_DESCRIPTION_BAR, DEFAULT_STALE_AFTER_DAYS, MAX_SKILL_CONTENT_CHARS } from './constants.ts'
 import { isFileShapedPath, scanBodyHooks, type CitationReport } from './citations.ts'
+import { fencedLineMask } from './markdown-lines.ts'
 import { graphemeCount } from './text-metrics.ts'
 
 /** One skill's library state; the assembler (not this module) reads IO. */
@@ -184,7 +185,11 @@ export function duplicateHeadings(body: string): Array<{ heading: string; count:
   // non-multiline `$` only anchors at the end of the input, so a CRLF body made
   // every heading line unmatchable and `dup_heading` reported a FALSE `pass`
   // (the maintenance prompt then never asked for the merge).
-  for (const raw of body.split('\n')) {
+  const lines = body.split('\n')
+  const fenced = fencedLineMask(lines)
+  for (let index = 0; index < lines.length; index += 1) {
+    if (fenced[index] === true) continue
+    const raw = lines[index] ?? ''
     const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw
     const m = /^##\s+(.+)$/.exec(line)
     if (m?.[1]) {

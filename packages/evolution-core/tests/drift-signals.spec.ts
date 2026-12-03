@@ -17,6 +17,11 @@ const HEALTHY = '# A\n\nintro\n\n## When to Use\n\n- x\n\n## Verification\n\n- y
 const OTHER_BODY = '# G\n\n## When to Use\n\n- z\n'
 
 describe('drift-signals pure checks', () => {
+  it('duplicateHeadings ignores headings inside fenced code (C8-04)', () => {
+    const body = '## Real\n\ntext\n\n```md\n## Real\n```\n\n## Other\n'
+    expect(duplicateHeadings(body)).toEqual([])
+  })
+
   it('detects duplicate ## headings', () => {
     const body = '# A\n\n## When to Use\n\n## When to Use\n\n## Pitfalls\n'
     expect(duplicateHeadings(body)).toEqual([{ heading: 'When to Use', count: 2 }])

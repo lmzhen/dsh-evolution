@@ -18,6 +18,7 @@
  * @module @deepseek-ai/dsh-evolution-core/document-body
  */
 import { frontmatterBlock, parseFrontmatter } from './frontmatter.ts'
+import { fencedLineMask } from './markdown-lines.ts'
 
 /**
  * The document a reader sees: the body without its leading frontmatter block.
@@ -77,13 +78,16 @@ export interface H2Section {
  */
 export function h2Sections(body: string): H2Section[] {
   const lines = body.split(String.fromCharCode(10))
+  const fenced = fencedLineMask(lines)
   const rows: H2Section[] = []
   for (let i = 0; i < lines.length; i += 1) {
+    if (fenced[i] === true) continue
     const match = /^#{2}\s+(.+?)\s*$/.exec(lines[i] ?? '')
     if (match === null) continue
     const title = (match[1] ?? '').trim()
     let end = lines.length
     for (let j = i + 1; j < lines.length; j += 1) {
+      if (fenced[j] === true) continue
       if (/^#{2}\s/.test(lines[j] ?? '')) { end = j; break }
     }
     rows.push({ title, start: i, end, count: 0 })
