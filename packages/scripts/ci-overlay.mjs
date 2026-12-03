@@ -20,7 +20,7 @@
  */
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -41,6 +41,15 @@ if (!existsSync(join(upstream, 'tsconfig.base.json'))) fail('upstream checkout c
 if (!existsSync(family) || !statSync(family).isDirectory()) fail('no family package root at ' + family)
 
 const overlay = join(upstream, 'packages', 'evolution')
+// `--upstream .` used to pass the shape checks and then delete the family's
+// own packages/evolution while copying into itself (SC2b-04). The overlay must
+// be a sibling tree, never the repository root or a descendant of the family.
+const outsideFamily = (target) => {
+  const rel = relative(family, target)
+  return rel !== '' && (rel === '..' || rel.startsWith('..' + '/') || rel.startsWith('..' + '\\'))
+}
+if (upstream === ROOT) fail('--upstream must not be the family repository root: ' + upstream)
+if (!outsideFamily(overlay)) fail('refusing to overlay into ' + overlay + ': it is inside the family root ' + family)
 // A clean checkout carries no build outputs; the local mirror can. Skip exactly what the old
 // shell block deleted afterwards (package-root node_modules/lib/dist and staging residue) so the
 // overlay equals the clean-clone shape without copying gigabytes of local build state.
