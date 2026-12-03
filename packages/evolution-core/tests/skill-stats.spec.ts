@@ -80,6 +80,14 @@ describe('skill stats totals', () => {
     expect(totals.successes).toBeNull()
   })
 
+  it('a partially measured column stays null instead of becoming a partial sum', () => {
+    const totals = computeSkillStatsTotals([row('a', null), row('b', 10)], null)
+    expect(totals.bodyChars).toBeNull()
+    expect(totals.bodyTokens).toBeNull()
+    // supportFiles IS measured on both rows, so that column is still a number.
+    expect(totals.supportFiles).toBe(2)
+  })
+
   it('sums measured zeroes as zero and counts attention only for actionable verdicts', () => {
     const rows = [
       row('a', 0, { health: { ...row('a', 0).health!, verdict: 'warn' }, needsAttention: true }),

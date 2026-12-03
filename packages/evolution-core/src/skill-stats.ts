@@ -271,16 +271,14 @@ export function filterSkillStats(rows: readonly SkillStatsRow[], filter: SkillSt
   return rows.filter(row => row.recentlyUsed === true)
 }
 
-/** Sum a nullable numeric column: all-null means the total itself is unknown, not zero. */
+/**
+ * Sum a nullable numeric column. A total is only a number when EVERY
+ * contributing row measured the column: summing the measured subset would
+ * present a partial sum as the whole (C2b-02).
+ */
 function sumNullable(values: readonly (number | null)[]): number | null {
-  let seen = false
-  let total = 0
-  for (const value of values) {
-    if (value === null) continue
-    seen = true
-    total += value
-  }
-  return seen ? total : null
+  if (values.length === 0 || values.some((value) => value === null)) return null
+  return values.reduce<number>((total, value) => total + (value as number), 0)
 }
 
 /** Compute the strip totals from the already-merged rows. */
