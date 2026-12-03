@@ -159,8 +159,9 @@ export function buildLearningGraph(
       // splits into at least one element), so the former `?? id` fallback was
       // unreachable and is gone; an empty entry just yields an empty label.
       const label = (entry.split('\n')[0] ?? '').slice(0, 80)
-      // E-21: id carries the label snapshot so edit/delete detect index drift.
-      const id = `memory:${source}:${index}:${memorySnapshotOf(label)}`
+      // E-21: id carries the FULL-entry snapshot so an edit that keeps the first
+      // line (the visible label) still changes the token and detects index drift.
+      const id = `memory:${source}:${index}:${memorySnapshotOf(entry)}`
       nodes.push({ id, kind: 'memory', label })
       // E-72: word-level matching, not substring. Split the entry into word
       // tokens on non-letter/digit/hyphen runs (a hyphenated skill name like
@@ -182,20 +183,18 @@ export type GraphNodeId =
   | { kind: 'memory'; source: 'memory' | 'user'; index: number; snapshot?: string }
 
 /**
- * E-21 snapshot token: a deterministic 8-hex-char digest of a memory entry's
- * rendered label (first line, first 80 chars). The graph builder embeds it in
- * the memory node id so a later edit/delete can detect index drift — any
- * memory write between the last render and the command shifts `memory:<source>:<index>`
+ * E-21 snapshot token: a deterministic 8-hex-char digest of the FULL memory
+ * entry (the label is only its first line). The graph builder embeds it in the
+ * memory node id so a later edit/delete can detect index drift — any memory
+ * write between the last render and the command shifts `memory:<source>:<index>`
  * positions, and the token lets the command reject a stale index instead of
- * mutating the wrong entry. FNV-1a (no imports, cross-platform).
+ * mutating the wrong entry. Hashing the whole entry (not the 80-char label) also
+ * catches an edit below the first line. FNV-1a (no imports, cross-platform).
  */
 export function memorySnapshotOf(entry: string): string {
-  // `[0]` is never undefined (split always yields one element); asserted for
-  // noUncheckedIndexedAccess — see buildLearningGraph (E-72 / D-9).
-  const label = (entry.split('\n')[0] ?? '').slice(0, 80)
   let hash = 0x811c9dc5
-  for (let i = 0; i < label.length; i += 1) {
-    hash ^= label.charCodeAt(i)
+  for (let i = 0; i < entry.length; i += 1) {
+    hash ^= entry.charCodeAt(i)
     hash = Math.imul(hash, 0x01000193)
   }
   return (hash >>> 0).toString(16).padStart(8, '0').slice(-8)

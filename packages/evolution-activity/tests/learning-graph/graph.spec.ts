@@ -164,6 +164,15 @@ describe('learning graph', () => {
     expect(readMemoryIndex({ kind: 'memory', source: 'memory', index: 0 }, [drifted]).ok).toBe(true)
   })
 
+  it('E-21: the snapshot hashes the whole entry, not only its visible first line', () => {
+    const head = 'same first line that is long enough to fill the old label window'
+    const a = head + '\nsecond line A'
+    const b = head + '\nsecond line B'
+    expect(memorySnapshotOf(a)).toMatch(/^[0-9a-f]{8}$/)
+    expect(memorySnapshotOf(a)).not.toBe(memorySnapshotOf(b))
+    expect(memorySnapshotOf(a)).toBe(memorySnapshotOf(a))
+  })
+
   it('uses word-level matching so skill "run" never links "running"/"grunt" (E-72)', () => {
     const usage = new Map([['run', {}], ['python-testing', {}]])
     // Substring matching once produced false edges for run; word matching must
