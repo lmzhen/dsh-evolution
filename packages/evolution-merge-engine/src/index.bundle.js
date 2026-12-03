@@ -2089,8 +2089,8 @@ var OnnxEmbedder = class {
   }
   async _ensure() {
     if (this.session) return;
-    const probe2 = await probeOnnx();
-    if (!probe2.available) throw new UnavailableError(INSTALL_HINT + "\uFF08" + String(probe2.error).slice(0, 160) + "\uFF09", { where: "embed-onnx" });
+    const probe = await probeOnnx();
+    if (!probe.available) throw new UnavailableError(INSTALL_HINT + "\uFF08" + String(probe.error).slice(0, 160) + "\uFF09", { where: "embed-onnx" });
     const dir = this._resolveDir();
     this.dir = dir;
     const modelPath = path8.join(dir, "onnx", "model_quantized.onnx");
@@ -5526,10 +5526,6 @@ function stageData2(res, id) {
   const s = res.stages.find((x) => x.id === id);
   return s ? s.data : {};
 }
-function stageStats3(res, id) {
-  const s = res.stages.find((x) => x.id === id);
-  return s ? s.stats : {};
-}
 async function runScan(opts) {
   const o = opts || {};
   const cfg = o.cfg;
@@ -5579,49 +5575,6 @@ async function runScan(opts) {
     pairsRows: pairsCsvRows(built.verdicts)
   });
   return { ok: true, res, cfg, skills, bp, sections: built.sections, reportDoc: built.reportDoc, out, degradation, strictFail: cfg.strict === true && degradation.degraded };
-}
-function formatScanSummary(scan, opts) {
-  if (!scan || !scan.ok) return [];
-  const verbose = !!(opts && opts.verbose) || scan.cfg && scan.cfg.verbose === true;
-  if (!verbose) {
-    const verdicts2 = stageData2(scan.res, "judge").verdicts || [];
-    const mergeRows = verdicts2.filter((r) => r.verdict_id === 1).sort((a, b) => (Number(b.rank_score) || 0) - (Number(a.rank_score) || 0) || String(a.a).localeCompare(String(b.a)));
-    const keep = verdicts2.filter((r) => r.verdict_id === -1).length;
-    const undecided = verdicts2.filter((r) => r.verdict_id === 0).length;
-    const reasons = scan.degradation && scan.degradation.reasons ? scan.degradation.reasons.map((x) => x.code) : [];
-    const conclusion = "\u7ED3\u8BBA: " + scan.skills.length + " \u4E2A\u6280\u80FD\uFF1B\u5019\u9009 " + verdicts2.length + " \u5BF9\uFF1BMERGE " + mergeRows.length + " / UNDECIDED " + undecided + " / KEEP " + keep + (reasons.length ? "\uFF1B\u964D\u7EA7/\u542F\u53D1\u5F0F: " + reasons.join(",") : "");
-    const top = mergeRows.slice(0, 3).map((r) => r.a + " \u2194 " + r.b + "\uFF08" + (r.rank_score === void 0 ? "score n/a" : "score " + r.rank_score) + "\uFF09").join("\uFF1B") || "\u6682\u65E0\u5EFA\u8BAE\u5408\u5E76\u5BF9";
-    const roots = scan.sections && scan.sections.corpus && scan.sections.corpus.roots || [];
-    const planCmd = "skill-merge plan --report " + path21.join(scan.out || ".", "report.json") + " --corpus " + (roots.join(" ") || "<dir>");
-    return [conclusion, "Top: " + top, "\u4E0B\u4E00\u6B65: " + planCmd + (scan.strictFail ? "\uFF1B\u4E25\u683C\u6A21\u5F0F: \u5B58\u5728\u964D\u7EA7/\u542F\u53D1\u5F0F\u8DEF\u5F84\uFF08exit 1\uFF09" : "")];
-  }
-  const res = scan.res;
-  const pre = stageStats3(res, "prefilter");
-  const cand = stageStats3(res, "candidates");
-  const lex = stageStats3(res, "lexical");
-  const sem = stageStats3(res, "semantic");
-  const rerank2 = stageStats3(res, "rerank");
-  const judge = stageStats3(res, "judge");
-  const verdicts = stageData2(res, "judge").verdicts || [];
-  const lines = [
-    "\u8BED\u6599: " + scan.skills.length + " \u4E2A\u6280\u80FD\uFF08" + (scan.sections.corpus.roots || []).length + " \u4E2A\u76EE\u5F55\uFF09",
-    "\u516C\u5171\u524D\u8A00\u5265\u79BB: " + JSON.stringify(scan.bp),
-    "\u2460 \u9884\u8FC7\u6EE4: " + JSON.stringify(pre),
-    "\u2461 \u5019\u9009\u751F\u6210: " + JSON.stringify(cand),
-    "\u2462 \u8BCD\u9762\u95E8\u9650: " + JSON.stringify(lex),
-    "\u2463 \u5411\u91CF\u76F8\u4F3C\u5EA6: " + JSON.stringify(sem),
-    "\u2463.5 \u7CBE\u6392: " + JSON.stringify(rerank2),
-    "\u2464 \u5224\u51B3: " + verdicts.length + " \u5BF9\uFF08" + (judge.judge_mode || scan.cfg.judge) + "\uFF09"
-  ];
-  if (judge) lines.push("   \u7EA7\u8054: " + JSON.stringify(judge));
-  const degradation = scan.degradation;
-  if (degradation && degradation.reasons.length) lines.push("\u964D\u7EA7/\u542F\u53D1\u5F0F: " + degradation.reasons.map((x) => x.code).join(", "));
-  if (scan.strictFail) lines.push("\u4E25\u683C\u6A21\u5F0F: \u5B58\u5728\u964D\u7EA7/\u542F\u53D1\u5F0F\u8DEF\u5F84 \u21D2 exit 1");
-  const supply = stageData2(res, "provision").supply;
-  if (supply && !supply.skipped) lines.push("\u6A21\u578B\u4F9B\u7ED9: \u4E0B\u8F7D " + (supply.downloaded || []).length + " \u4EF6 / \u6784\u5EFA " + (supply.built || []).length + " \u4EF6 / \u6821\u9A8C " + (supply.verified || []).length + " \u4EF6\uFF08" + (supply.managed ? "managed" : "auto") + "\uFF09");
-  lines.push("\u8FD0\u884C\u7EA7: seed=" + cand.run_seed + " mode=" + scan.cfg.seed_mode + " | \u53F0\u8D26 " + cand.ledger_total_before + " -> " + scan.sections.stage2_candidates.ledger_after + " | \u2463.5 " + rerank2.mode_used + " | \u2463 " + sem.selected + " \u5BF9");
-  lines.push("\u4EA7\u51FA: " + scan.out);
-  return lines;
 }
 
 // packages/evolution/evolution-merge-engine/src/engine.js
@@ -5679,6 +5632,20 @@ async function runWithRunner({ corpusDir, outDir, cfg, signal, onProgress, runne
   writeArtifacts(outDir, { cfg, config: cfg, report: built.reportDoc, markdown: candidatesMarkdown({ rows: built.verdicts, rerankStats: built.rerankStats, rankPlan: built.rankPlan, judgeFallback: built.judgeFallback }), candidatesRows: candidatesCsvRows(built.verdicts), pairsRows: pairsCsvRows(built.verdicts) });
   return { ok: true, reportDoc: built.reportDoc, sections: built.sections, degradation, strictFail: cfg.strict === true && degradation.degraded };
 }
+function scanFailure(scan) {
+  const error = scan.error;
+  if (error !== null && typeof error === "object") {
+    return {
+      code: typeof error.code === "string" ? error.code : "SCAN_FAILED",
+      stage: typeof error.stage === "string" ? error.stage : "pipeline",
+      detail: typeof error.detail === "string" ? error.detail : typeof error.message === "string" ? error.message : String(error),
+      ...typeof error.retryable === "boolean" ? { retryable: error.retryable } : {},
+      ...typeof error.exitCode === "number" ? { exitCode: error.exitCode } : {},
+      ...error.diagnostic === void 0 ? {} : { diagnostic: error.diagnostic }
+    };
+  }
+  return { code: "SCAN_FAILED", stage: "pipeline", detail: String(error ?? ""), ...scan.exitCode === void 0 ? {} : { exitCode: scan.exitCode } };
+}
 async function screen(input) {
   const { corpusDir, outDir, signal, onProgress, runner, credentials } = input;
   if (!corpusDir || !outDir) return { ok: false, error: { code: "BAD_INPUT", detail: "corpusDir/outDir required" } };
@@ -5688,27 +5655,15 @@ async function screen(input) {
     if (resolvedJudge.mode === "deepseek") {
       if (!runner) return { ok: false, error: { code: "RUNNER_REQUIRED", stage: "judge", retryable: false } };
       const scan2 = await runWithRunner({ corpusDir, outDir, cfg, signal, onProgress, runner, ...credentials === void 0 ? {} : { credentials } });
-      if (!scan2.ok) return { ok: false, error: { code: "SCAN_FAILED", stage: "pipeline", detail: String(scan2.error ?? ""), exitCode: scan2.exitCode } };
+      if (!scan2.ok) return { ok: false, error: scanFailure(scan2) };
       return { ok: true, report: { ...scan2, envelope: envelope(corpusDir, outDir) } };
     }
     const scan = await runScan({ corpus: [corpusDir], out: outDir, cfg, signal, onProgress, ...credentials === void 0 ? {} : { credentials } });
-    if (!scan.ok) return { ok: false, error: { code: "SCAN_FAILED", stage: "pipeline", detail: String(scan.error ?? ""), exitCode: scan.exitCode } };
+    if (!scan.ok) return { ok: false, error: scanFailure(scan) };
     return { ok: true, report: { reportDoc: scan.reportDoc, sections: scan.sections, degradation: scan.degradation, strictFail: scan.strictFail, envelope: envelope(corpusDir, outDir) } };
   } catch (err) {
     return { ok: false, error: { code: "ENGINE_ERROR", detail: String(err && err.stack || err) } };
   }
-}
-function probe(cfgInput) {
-  const cfg = makeConfig(cfgInput ?? {});
-  const int8 = cfg.embedder_model ? join(cfg.embedder_model, "config.json") : "";
-  const pca = cfg.embedder_model_last ? join(cfg.embedder_model_last, "config.json") : "";
-  const models = int8 && pca && existsSync(int8) && existsSync(pca) ? "ok" : "missing";
-  return { models, judge: cfg.judge === "deepseek" ? "platform" : "stub", ranker: cfg.rank_mode === "vec" ? "vec" : "auto", onnx: false };
-}
-async function ensureModels2(cfgInput) {
-  const cfg = makeConfig(cfgInput ?? {});
-  const resolved = await resolveModels({ cfg, rootDir: cfg.models_dir || void 0 });
-  return { ok: true, models: "ok", dirs: resolved.dirs };
 }
 
 // packages/evolution/evolution-merge-engine/src/report-map.js
@@ -5833,12 +5788,9 @@ function selectCandidates(report) {
 }
 export {
   buildScanStages,
-  ensureModels2 as ensureModels,
-  formatScanSummary,
   makeConfig,
   mapReport,
   pairKeyOf,
-  probe,
   runPipeline,
   runScan,
   screen,

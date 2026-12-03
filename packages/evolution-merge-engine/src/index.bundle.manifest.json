@@ -2,16 +2,16 @@
   "schemaVersion": 1,
   "entry": "src/index.js",
   "bundle": "src/index.bundle.js",
-  "bundleSha256": "ef82185c35c8d37737e2ed307e0c896cbb41c292608e10842763621168b9b510",
-  "sourceSha256": "846c07232e12657cd028974021b73c22de8bbfedee6c7ab245a0db36156c8885",
+  "bundleSha256": "6123126082457fd51ae8fe2912b3975ea27d7bdc03b475c395e424ac719c18d7",
+  "sourceSha256": "98879c7866901f4120bb65b9edc855526ed88d3bf7ccc1991076fc083287dfbf",
   "sourceFiles": [
     {
       "path": "src/engine.js",
-      "sha256": "2da8d77c78eda5241df3cbe9671dac87a93ad47f3eb214c2c4c745d9e0579548"
+      "sha256": "6b7441f7d607440a9852558550fb2f9161d1772ab6dd599f474c813530efce82"
     },
     {
       "path": "src/index.js",
-      "sha256": "a2a21aa120a7a39d76834bc051707707bc47ad57858a7d4f548afba8cf5c6703"
+      "sha256": "9f976eea765259ede376fbea6a7f3e473801fcf873c17be0b417776d63932358"
     },
     {
       "path": "src/report-map.js",
