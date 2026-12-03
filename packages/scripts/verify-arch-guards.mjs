@@ -608,7 +608,10 @@ function eventModeViolationsFrom(tableText, sources) {
   const dispatched = new Set()
   for (const { rel, text } of sources) {
     if (!rel.includes('/src/')) continue
-    for (const match of text.matchAll(/'(evolution\/[a-z0-9-]+)'\s*\(/g)) {
+    // GAP-04: match CODE, not comments. stripComments keeps offsets and lines,
+    // so the docblock lookup below still reads the raw source at the same spot.
+    const code = stripComments(text)
+    for (const match of code.matchAll(/'(evolution\/[a-z0-9-]+)'\s*\(/g)) {
       const before = text.slice(0, match.index)
       const open = before.lastIndexOf('/**')
       const close = before.lastIndexOf('*/')
@@ -616,7 +619,7 @@ function eventModeViolationsFrom(tableText, sources) {
       const mode = /@mode\s+([a-z]+)/.exec(block)?.[1] ?? null
       if (!declared.has(match[1]) || mode !== null) declared.set(match[1], mode)
     }
-    for (const match of text.matchAll(/ctx\.(emit|waterfall|serial|parallel|bail)\(\s*'(evolution\/[a-z0-9-]+)'/g)) {
+    for (const match of code.matchAll(/ctx\.(emit|waterfall|serial|parallel|bail)\(\s*'(evolution\/[a-z0-9-]+)'/g)) {
       dispatched.add(`${match[2]} :: ${match[1]}`)
     }
   }
@@ -713,7 +716,7 @@ const FORMAT_CLASS_TOKEN_RE = /\\p\{Cf\}/
 // carry a platform-declaration anchor in its file (optional services are read
 // through ctx.get — postmortem 0001). Baselines are the pre-v39 site counts;
 // a file already mentioning the platform passes.
-const PLATFORM_GET_RE = /ctx\.get\('(?!evolution)[A-Za-z][\w-]*'\)/g
+const PLATFORM_GET_RE = /ctx\.get\(\s*['"](?!evolution)[A-Za-z][\w-]*['"]\s*\)/g
 /** The ONLY N10 file-level exemption (G1.2): an explicit declaration marker in the file. */
 const PLATFORM_DECLARATION_RE = /platform-declaration\s+anchor/i
 const PLATFORM_GET_BASELINE = new Map([
@@ -1513,8 +1516,8 @@ const probedEvolutionKeys = new Set()
 const providedEvolutionKeys = new Set()
 /** N10b (S3.4/A99): every service key the tree probes with `ctx.get(<name>)`, family or platform. */
 const probedServiceKeys = new Set()
-const PROBE_RE = /(?:\bhas|\.get|ctx\.get)\('(evolution[A-Z]\w+)'\)/g
-const PROVIDE_RE = /(?:super\([^)]*,\s*'|\.provide\('|provide\(')(evolution[A-Z]\w+)'/g
+const PROBE_RE = /(?:\bhas|\.get|ctx\.get)\(\s*['"](evolution[A-Z]\w+)['"]\s*\)/g
+const PROVIDE_RE = /(?:super\([^)]*,\s*['"]|\.provide\(\s*['"]|provide\(\s*['"])(evolution[A-Z]\w+)['"]/g
 
 /** N8: does one manifest publish `exports['./invariant']`? An unreadable
  * manifest is UNKNOWN (reported), never silently "declares no companion". */
@@ -1547,6 +1550,10 @@ function probedServiceKeysIn(text) {
   const out = []
   for (const match of text.matchAll(/ctx\.get\(\s*'([A-Za-z][\w.]*)'\s*\)/g)) out.push(match[1])
   for (const match of text.matchAll(/ctx\.get\(\s*"([A-Za-z][\w.]*)"\s*\)/g)) out.push(match[1])
+  // Client halves probe an optional platform seat through `get?.(...)` on a cast ctx
+  // (e.g. `(ctx as { get?: ... }).get?.('configForms')`); without this form a
+  // REAL probe looked unprobed to N10b once comments stopped counting (GAP-04).
+  for (const match of text.matchAll(/\bget\?\.\(\s*['"]([A-Za-z][\w.]*)['"]\s*\)/g)) out.push(match[1])
   return out
 }
 
@@ -1623,7 +1630,7 @@ function docAnchorViolations(dir, packageDirs) {
 
 /** N16: a read on a registry receiver taken from `ctx.get('skills'|'tools')`
  * with no scope argument. Text-level by design (same posture as N12/N14). */
-const SCOPE_RECEIVER_RE = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*ctx\.get\('(?:skills|tools)'\)/g
+const SCOPE_RECEIVER_RE = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*ctx\.get\(\s*['"](?:skills|tools)['"]\s*\)/g
 const SCOPE_READ_REGISTER = new Set([
   'evolution-review/src/index.ts :: registry.get(name)',
 ])
@@ -1652,6 +1659,9 @@ function walk(dir) {
       checkedCount += 1
       const rel = relative(root, path).split('\\').join('/')
       const text = readFileSync(path, 'utf8')
+      // GAP-04: every code-shape rule reads the comment-stripped text; only
+      // declaration markers that intentionally live in comments read `text`.
+      const stripped = stripComments(text)
       // N20 reverse (v46 S1.12): remember transactional write call sites so the inventory can be
       // judged in both directions once the walk is over.
       if (rel.includes('/src/')) {
@@ -1660,13 +1670,13 @@ function walk(dir) {
         }
       }
       // H2 (v11): collect probe/provider pairs for the ghost-key check.
-      for (const match of text.matchAll(PROBE_RE)) probedEvolutionKeys.add(match[1])
+      for (const match of stripped.matchAll(PROBE_RE)) probedEvolutionKeys.add(match[1])
       // Production probes only: the shipped table describes what the PLUGIN reaches for (a spec that
       // fakes `ctx.get('commands')` is not a capability the family uses).
       if (!rel.includes('/tests/')) {
-        for (const key of probedServiceKeysIn(text)) probedServiceKeys.add(key)
+        for (const key of probedServiceKeysIn(stripped)) probedServiceKeys.add(key)
       }
-      for (const match of text.matchAll(PROVIDE_RE)) providedEvolutionKeys.add(match[1])
+      for (const match of stripped.matchAll(PROVIDE_RE)) providedEvolutionKeys.add(match[1])
       // N1: production routing — only files under a package's src/ are
       // checked, so test fixtures that set DSH_HOME for an isolated home are
       // not treated as single-source drift.
@@ -1804,7 +1814,7 @@ function walk(dir) {
       }
       // N16 (v41): scope-less platform registry read — see docblock.
       if (rel.includes('/src/')) {
-        for (const key of scopeLessReadKeys(text)) {
+        for (const key of scopeLessReadKeys(stripped)) {
           const full = `${rel} :: ${key}`
           if (SCOPE_READ_REGISTER.has(full)) continue
           violations.push(`${rel}: ${key} — a scope-less platform registry read sees the GLOBAL layer alone; ask in the calling scope via callingScope(ctx), or register a deliberate global read: ${full}`)

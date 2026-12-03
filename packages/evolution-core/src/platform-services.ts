@@ -26,6 +26,7 @@ export const PLATFORM_SERVICE_PROBES: readonly PlatformServiceProbe[] = Object.f
   { service: 'connection', feature: 'the platform exact-route carrier for family host routes', side: 'host' },
   { service: 'configEditor', feature: 'the params view inherited-vs-override column', side: 'host' },
   { service: 'configForms', feature: 'the platform config-form seat the settings page renders through', side: 'client' },
+  { service: 'remote.credentials', feature: 'the settings page credential-remote section (optional client seat)', side: 'client' },
   { service: 'evolutionApproval', feature: 'pending writes: list, approve and reject from the command surface', side: 'host' },
   { service: 'evolutionCurator', feature: '/evolution curator subcommands, skill undo and history', side: 'host' },
   { service: 'evolutionFeedback', feature: 'the feedback aggregate and event log behind skill_manage feedback', side: 'host' },
