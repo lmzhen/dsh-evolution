@@ -7,7 +7,9 @@
     "closure",
     "mono",
     "store",
-    "profile-hoist"
+    "profile-hoist",
+    "mono-build",
+    "mono-src"
   ],
   "familyKinds": [
     "evo-src",
@@ -16,7 +18,9 @@
   "machineStateKinds": [
     "profile-hoist",
     "closure",
-    "mono"
+    "mono",
+    "mono-build",
+    "mono-src"
   ],
   "familyRoots": [
     "D:/dsh/harness-0.2.1/packages/evolution",

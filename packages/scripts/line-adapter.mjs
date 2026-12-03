@@ -52,20 +52,35 @@ const UPSTREAM = firstExisting([
   join(WORKSPACE, 'dsh-upstream-0.2.1-rc.2', 'packages'),
   join(WORKSPACE, 'dsh-upstream-0.2.0-rc.2-overlay', 'packages'),
 ]) ?? join(WORKSPACE, 'dsh-upstream-0.2.1-rc.3', 'packages')
+/** Semantic-compare pnpm store directory names (`zod@4.10.0` > `zod@4.9.0`). */
+const versionTuple = (name) => {
+  const match = /(\d+)\.(\d+)\.(\d+)/.exec(name)
+  return match === null ? [0, 0, 0] : [Number(match[1]), Number(match[2]), Number(match[3])]
+}
+const byVersionDesc = (a, b) => {
+  const left = versionTuple(a)
+  const right = versionTuple(b)
+  for (let index = 0; index < 3; index += 1) if (left[index] !== right[index]) return right[index] - left[index]
+  return b.localeCompare(a)
+}
 const ZOD = (() => {
   const store = join(MONO, 'node_modules', '.pnpm')
   try {
-    const hit = readdirSync(store).filter((name) => /^zod@[0-9]/.test(name)).sort().pop()
-    if (hit !== undefined) return join(store, hit, 'node_modules', 'zod')
+    const hit = readdirSync(store).filter((name) => /^zod@[0-9]/.test(name)).sort(byVersionDesc)[0]
+    if (hit !== undefined) return { path: join(store, hit, 'node_modules', 'zod'), version: hit.slice('zod@'.length) }
   } catch { /* a missing store is 'no zod', not a crash */ }
-  return join(MONO, 'node_modules', '.pnpm', 'zod@4.4.3', 'node_modules', 'zod')
+  return { path: join(MONO, 'node_modules', '.pnpm', 'zod@4.4.3', 'node_modules', 'zod'), version: '4.4.3' }
 })()
+const zodVersionOf = (path) => {
+  const match = /zod@([0-9][^\\/]*)/.exec(path)
+  return match?.[1] ?? ZOD.version
+}
 export const DEFAULTS = {
   mono: MONO,
   profileDir: join(homedir(), '.dsh', 'profiles', 'desktop', 'node_modules', '@deepseek-ai'),
   closureDir: join(NPM_GLOBAL, '@deepseek-ai', 'dsh', 'node_modules', '@deepseek-ai'),
   upstreamPackages: UPSTREAM,
-  zod: ZOD,
+  zod: ZOD.path,
   policy: join(HERE, 'line-policy.json'),
   /** The dev tree's pnpm store — where the CLIENT test dependencies (react/react-dom/testing-library)
    * live. Resolved by glob instead of a pinned version so a store bump does not silently break the
@@ -156,18 +171,19 @@ export function resolveEntries(env = process.env) {
     seen.add(id)
     entries.push({ id, kind, resolvedPath, source })
   }
-  add('zod', 'store', p.zod, 'zod@4.4.3 (mono pnpm store)')
+  add('zod', 'store', p.zod, 'zod@' + zodVersionOf(p.zod) + ' (mono pnpm store)')
   // The client specs (`// @vitest-environment jsdom`) import React and testing-library: without these
   // aliases the whole client lane fails at import time (the bed resolved no `react` at all), which is
   // why the family's 8 client specs were red for reasons unrelated to their subject.
   for (const lib of STORE_LIBS) {
     const flat = lib.replace('/', '+')
     let dirs = []
-    try { dirs = readdirSync(p.store, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name.startsWith(flat + '@')) } catch { dirs = [] }
-    for (const dir of dirs) {
-      const candidate = join(p.store, dir.name, 'node_modules', ...lib.split('/'))
+    try { dirs = readdirSync(p.store, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name.startsWith(flat + '@')).map((e) => e.name) } catch { dirs = [] }
+    // Highest semver wins, not directory order: `4.10.0` sorts before `4.9.0` lexically.
+    for (const name of dirs.sort(byVersionDesc)) {
+      const candidate = join(p.store, name, 'node_modules', ...lib.split('/'))
       if (!existsSync(candidate)) continue
-      add(lib, 'store', candidate, 'pnpm store (client test dependency)')
+      add(lib, 'store', candidate, 'pnpm store (' + lib + ' v' + name.slice(flat.length + 1) + ')')
       break
     }
   }
@@ -257,7 +273,11 @@ export function resolveEntries(env = process.env) {
           // Subpath aliases MUST precede the root alias: Vite matches `find` as a prefix, so the
           // root mapping would swallow `pkg/sub` and append the subpath as a filesystem segment.
           if (typeof id === 'string') addSubpaths(id, join(groupPath, pkg.name))
-          add(id, 'mono', resolved, 'monorepo packages')
+          // Distinguish a BUILT platform entry from a source fallback: `mono`
+          // alone made the test bed's line identity blind to which one it
+          // resolved (SC2a-04).
+          const built = resolved.endsWith(join('lib', 'index.js'))
+          add(id, built ? 'mono-build' : 'mono-src', resolved, built ? 'monorepo built lib' : 'monorepo source')
         }
       }
     }
