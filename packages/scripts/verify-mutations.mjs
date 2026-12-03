@@ -311,6 +311,9 @@ if (probesWanted || listWanted) {
   const onSignal = (signal) => { restoreAll(); releaseLock(); console.error('verify-mutations --probes: ' + signal + ' - files restored from memory, no ledger written'); process.exit(1) }
   process.once('SIGINT', () => onSignal('SIGINT'))
   process.once('SIGTERM', () => onSignal('SIGTERM'))
+  // A thrown error path that misses the explicit releases must not leave the
+  // tmpdir lock behind and block every later run (SC1b-04).
+  process.once('exit', releaseLock)
   const probeResults = []
   const startedAt = Date.now()
   for (const probe of selected) {
@@ -385,7 +388,7 @@ if (probesWanted || listWanted) {
   }
   releaseLock()
   const summary = {
-    ok: failed.length === 0,
+    ok: failed.length === 0 && proven.length > 0,
     probes: probeResults.map((entry) => ({ ...entry, kind: probeKind(entry.status) })),
     proven: proven.length,
     cannotDecide: cannotDecide.length,
@@ -396,14 +399,23 @@ if (probesWanted || listWanted) {
   }
   if (jsonMode) console.log(JSON.stringify(summary, null, 2))
   else console.log('verify-mutations --probes: proven=' + String(proven.length) + ' cannotDecide=' + String(cannotDecide.length) + ' failed=' + String(failed.length) + ' baseline(evidence=' + String(baselineFromEvidence) + ', rerun=' + String(baselineRerun) + ')' + (cannotDecide.length === 0 ? '' : ' (cannot decide: ' + cannotDecide.map((entry) => entry.id).join(', ') + ')') + (ledgerPath === null ? ' (ledger not written)' : '; ledger ' + ledgerPath))
-  process.exit(failed.length === 0 ? 0 : 1)
+  // A run where nothing was proven cannot be a pass: exit 2 when the only
+  // outcome is cannot-decide, so a skipped probe set is not read as green
+  // (SC1b-04).
+  if (failed.length > 0) process.exit(1)
+  process.exit(proven.length === 0 && cannotDecide.length > 0 ? 2 : 0)
 }
 
 if (selfTest) {
-  // Two synthetic cases, both must be caught: an equal-value patch (nothing changed) and an
-  // expectation that contradicts reality (the harness must not call that a pass).
-  const equal = runRecord('gate-17', { mutate: { file: 'packages/scripts/family-facts.json', find: '"id": "gate-17"', replace: '"id": "gate-17"' }, expect: 'red', note: 'self-test: equal value' })
-  const contradiction = runRecord('gate-76', { mutate: { file: 'packages/scripts/family-facts.json', find: '"id": "gate-17"', replace: '"id": "gate-17x"' }, expect: 'green', note: 'self-test: expect green on a check that cannot pass here' })
+  // Two synthetic cases on a check that is GREEN here: an equal-value patch
+  // (nothing changed) and an expectation that contradicts reality. The old
+  // pair used checks that were already cannot-decide locally, so the harness
+  // "caught" environment failures instead of testing the contradiction
+  // (SC1b-04).
+  const anchor = 'export class SkillLibrary {'
+  const violate = anchor + "\n  probe = fs.writeFileSync('x')"
+  const equal = runRecord('gate-40', { mutate: { file: 'packages/evolution-core/src/skill-store.ts', find: anchor, replace: anchor }, expect: 'red', note: 'self-test: equal value' })
+  const contradiction = runRecord('gate-40', { mutate: { file: 'packages/evolution-core/src/skill-store.ts', find: anchor, replace: violate }, expect: 'green', note: 'self-test: expect green on a check that cannot pass here' })
   const caught = [equal, contradiction].filter((r) => !r.status.startsWith('PROVEN'))
   for (const result of [equal, contradiction]) console.log('  ' + result.status.padEnd(28) + result.detail)
   console.log('verify-mutations --self-test: ' + caught.length + '/2 mismatch(es) caught' + (caught.length === 2 ? ' - the harness refuses both a no-op patch and a contradicted expectation' : ' - THE HARNESS IS BLIND to at least one'))
