@@ -84,6 +84,14 @@ it('resolves a body by row id + source name + side, and refuses ambiguity', asyn
   expect((await ambiguous.json() as { message: string }).message).toContain('ambiguous')
 })
 
+it('M1-02: an unreadable body is a 503, not a 200 with an empty body', async () => {
+  const snapshot = { rows: [{ row: { id: 'mr_x' }, stage: null }], bodyRefs: [{ rowId: 'mr_x', name: 'm1', side: 'live' }] } as never
+  const routes = routesFor({ snapshot: async () => snapshot, bodyRef: async () => { throw new Error('EACCES') } })
+  const response = await fetchFrom(routes, MERGE_ROUTES.body + '?id=mr_x&name=m1&side=live')
+  expect(response.status).toBe(503)
+  expect(await response.json()).toMatchObject({ code: 'merge-body-unreadable' })
+})
+
 it('decides through the injected real-agent callback', async () => {
   const decided: string[] = []
   const routes = makeMergeRoutes({

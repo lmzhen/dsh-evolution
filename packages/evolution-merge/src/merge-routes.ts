@@ -119,7 +119,18 @@ export function makeMergeRoutes(
         const row = snapshot.rows.find(item => item.row.id === refs[0]!.rowId)
         if (row?.stage?.state === 'lost' || row?.stage?.state === 'expired') return json(404, { wireVersion: 1, code: 'merge-body-not-found', message: 'merge stage is lost' })
         const ref = refs[0]!
-        const content = source.bodyRef === undefined ? null : await source.bodyRef(ref)
+        // M1-02: an unreadable stage/body must not render as a 200 empty body —
+        // approval would show a forged "empty" and the operator would decide on it.
+        let content: string | null
+        try {
+          content = source.bodyRef === undefined ? null : await source.bodyRef(ref)
+        } catch (error) {
+          return json(503, {
+            wireVersion: 1,
+            code: 'merge-body-unreadable',
+            message: 'merge body is unreadable: ' + (error instanceof Error ? error.message : String(error)),
+          })
+        }
         return json(200, buildBodyView(snapshot, ref, content ?? ''))
       },
     },
