@@ -842,7 +842,13 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
               const failure = error instanceof Error ? error.message : String(error)
               ctx.logger.warn(`dsh-evolution-commands: tidy ${target} failed: ${failure}`)
               const wrote = await writeReport('failed', '', failure)
-              await runs.settle(run.id, { state: 'failed', ...(wrote ? { resultRef: reportPath } : {}), failure })
+              try {
+                await runs.settle(run.id, { state: 'failed', ...(wrote ? { resultRef: reportPath } : {}), failure })
+              } catch (settleError) {
+                // The run index is already failing; a settle rejection here must
+                // not become an unhandled rejection from this detached task.
+                ctx.logger.warn(`dsh-evolution-commands: tidy ${target} settle failed: ${settleError instanceof Error ? settleError.message : String(settleError)}`)
+              }
             }
           })()
           return ok(t('command.governanceStarted', { target, mode, dryRun: dryRun ? t('command.governanceDryRun') : '', runId: run.id, reportPath }))
@@ -1300,7 +1306,11 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
               const failure = aborted
                 ? 'cancelled: the scan was stopped before it settled'
                 : `Maintenance scan failed: ${error instanceof Error ? error.message : String(error)}`
-              await registry.settle(handle.id, { state: aborted ? 'cancelled' : 'failed', failure })
+              try {
+                await registry.settle(handle.id, { state: aborted ? 'cancelled' : 'failed', failure })
+              } catch (settleError) {
+                ctx.logger.warn(`evolution-commands: maintenance run ${handle.id} settle failed: ${settleError instanceof Error ? settleError.message : String(settleError)}`)
+              }
               ctx.logger.warn(`evolution-commands: maintenance run ${handle.id} threw (${failure})`)
             }
           })()
