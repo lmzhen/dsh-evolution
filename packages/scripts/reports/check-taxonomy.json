@@ -555,6 +555,7 @@
         "evolution-core::tests/skill-model.spec.ts",
         "evolution-core::tests/skill-observation-source.spec.ts",
         "evolution-core::tests/skill-observation.spec.ts",
+        "evolution-core::tests/skill-restore-cleanup.spec.ts",
         "evolution-core::tests/skill-restructure.spec.ts",
         "evolution-core::tests/skill-root-gate.spec.ts",
         "evolution-core::tests/skill-row-cells.spec.ts",
@@ -1288,6 +1289,7 @@
         "evolution-core::tests/skill-model.spec.ts",
         "evolution-core::tests/skill-observation-source.spec.ts",
         "evolution-core::tests/skill-observation.spec.ts",
+        "evolution-core::tests/skill-restore-cleanup.spec.ts",
         "evolution-core::tests/skill-restructure.spec.ts",
         "evolution-core::tests/skill-root-gate.spec.ts",
         "evolution-core::tests/skill-row-cells.spec.ts",
@@ -1956,6 +1958,7 @@
         "evolution-core::tests/skill-model.spec.ts",
         "evolution-core::tests/skill-observation-source.spec.ts",
         "evolution-core::tests/skill-observation.spec.ts",
+        "evolution-core::tests/skill-restore-cleanup.spec.ts",
         "evolution-core::tests/skill-restructure.spec.ts",
         "evolution-core::tests/skill-root-gate.spec.ts",
         "evolution-core::tests/skill-row-cells.spec.ts",
@@ -2441,7 +2444,7 @@
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 490
+      "specs": 491
     },
     "ci-only": {
       "gates": 10,
@@ -2449,16 +2452,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 490
+      "specs": 491
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 561
+      "specs": 562
     }
   },
   "specs": {
-    "total": 561,
-    "marked": 561,
+    "total": 562,
+    "marked": 562,
     "unmarked": 0
   }
 }
