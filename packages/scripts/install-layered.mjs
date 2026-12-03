@@ -297,7 +297,8 @@ async function recoverCopySwap(destination) {
   }
 }
 
-export async function copyPackage(source, destination) {
+export async function copyPackage(source, destination, options = {}) {
+  const retainPrevious = options.retainPrevious === true
   await mkdir(dirname(destination), { recursive: true })
   // P2-22a/P2-37: stage the copy into a sibling `.staging-<pid>` FIRST, then
   // swap via `.previous-<pid>`. A crash before the swap leaves the previous
@@ -341,7 +342,7 @@ export async function copyPackage(source, destination) {
     }
     throw error
   } finally {
-    if (movedAside) await rm(previous, { recursive: true, force: true })
+    if (movedAside && !retainPrevious) await rm(previous, { recursive: true, force: true })
   }
 }
 
@@ -703,7 +704,31 @@ async function readInstallJournal(profileDir) {
   }
 }
 
-async function copyAllEvolutionPackages(profileDir, dryRun) {
+/** Undo a family copy batch: restore every retained previous tree, remove new packages. */
+async function restoreCopiedPackages(backups, completed) {
+  const restoreFailures = []
+  for (const copy of [...backups].reverse()) {
+    try {
+      if (existsSync(copy.backup)) {
+        await rm(copy.destination, { recursive: true, force: true })
+        await rename(copy.backup, copy.destination)
+      } else if (completed.includes(copy) && existsSync(copy.destination)) {
+        // New package (no previous tree): remove the copy this run made.
+        await rm(copy.destination, { recursive: true, force: true })
+      }
+    } catch (restoreError) {
+      restoreFailures.push(copy.packageName + ': ' + (restoreError instanceof Error ? restoreError.message : String(restoreError)))
+    }
+  }
+  return restoreFailures
+}
+
+async function discardCopiedBackups(backups) {
+  for (const copy of backups) await rm(copy.backup, { recursive: true, force: true })
+}
+
+async function copyAllEvolutionPackages(profileDir, dryRun, options = {}) {
+  const retainBackups = options.retainBackups === true
   const copies = []
   const sourceRoot = packageSourceRoot()
   for (const entry of await readdir(sourceRoot, { withFileTypes: true })) {
@@ -724,9 +749,29 @@ async function copyAllEvolutionPackages(profileDir, dryRun) {
     const destinationScope = packageName.startsWith('@lmzhen/') ? '@lmzhen' : EVOLUTION_SCOPE
     const destination = join(profileDir, 'node_modules', destinationScope, scopedName(packageName, destinationScope))
     copies.push({ packageName, source, destination })
-    if (!dryRun) await copyPackage(source, destination)
   }
-  return copies
+  let backups = []
+  if (!dryRun) {
+    const previous = copies.map((copy) => ({ ...copy, backup: copy.destination + '.previous-' + process.pid }))
+    backups = retainBackups ? previous : []
+    const completed = []
+    try {
+      // Each package swap is atomic; retaining `.previous-<pid>` until ALL
+      // copies succeed makes the FAMILY install transactional: a failure in
+      // package N restores packages 0..N-1 instead of leaving mixed versions
+      // (SC2b-03).
+      for (const copy of previous) {
+        await copyPackage(copy.source, copy.destination, { retainPrevious: true })
+        completed.push(copy)
+      }
+    } catch (error) {
+      const restoreFailures = await restoreCopiedPackages(previous, completed)
+      const cause = error instanceof Error ? error.message : String(error)
+      throw new Error('install-layered: copying the family failed (' + cause + ')' + (restoreFailures.length === 0 ? '; every package was restored to its previous tree' : '; RESTORE ALSO FAILED for ' + restoreFailures.join(' | ')))
+    }
+    if (!retainBackups) await discardCopiedBackups(previous)
+  }
+  return { copies, backups }
 }
 
 /** A source-tree install is only directly runnable when lib/index.js exists. */
@@ -1060,21 +1105,40 @@ export async function install(options = {}) {
 
   result.bundle = bundleName
   if (profileReady) await ensureProfile(home, profile)
-  result.copied = await copyAllEvolutionPackages(profileDir, dryRun)
+  const originalManifest = !dryRun && existsSync(manifestPath) ? await readFile(manifestPath, 'utf8') : undefined
+  const copied = await copyAllEvolutionPackages(profileDir, dryRun, { retainBackups: !dryRun })
+  result.copied = copied.copies
   if (!dryRun) {
-    const dependencyInfo = await installBundlePackage(profileDir, bundleName)
-    await writeInstallJournal(profileDir, {
-      version: 1,
-      mode: 'source-copy',
-      scope: EVOLUTION_SCOPE,
-      bundle: result.bundle,
-      dependencyAdded: dependencyInfo.addedDependency === true,
-      dependencyRange: dependencyInfo.dependencyRange,
-      copied: result.copied.map(entry => entry.packageName),
-      agentPreset: priorJournal?.agentPreset === true,
-      agentPresetRows: Array.isArray(priorJournal?.agentPresetRows) ? priorJournal.agentPresetRows : [],
-      at: new Date().toISOString(),
-    })
+    try {
+      const dependencyInfo = await installBundlePackage(profileDir, bundleName)
+      await writeInstallJournal(profileDir, {
+        version: 1,
+        mode: 'source-copy',
+        scope: EVOLUTION_SCOPE,
+        bundle: result.bundle,
+        dependencyAdded: dependencyInfo.addedDependency === true,
+        dependencyRange: dependencyInfo.dependencyRange,
+        copied: result.copied.map(entry => entry.packageName),
+        agentPreset: priorJournal?.agentPreset === true,
+        agentPresetRows: Array.isArray(priorJournal?.agentPresetRows) ? priorJournal.agentPresetRows : [],
+        at: new Date().toISOString(),
+      })
+    } catch (error) {
+      // The family install is one transaction: a failure after the copies
+      // restores both the previous package trees and the previous manifest, so
+      // a half-upgraded profile never loads mixed versions (SC2b-03).
+      const restoreFailures = await restoreCopiedPackages(copied.backups, copied.backups)
+      if (originalManifest !== undefined) {
+        try {
+          await writeManifestAtomic(manifestPath, originalManifest)
+        } catch (manifestError) {
+          restoreFailures.push('manifest: ' + (manifestError instanceof Error ? manifestError.message : String(manifestError)))
+        }
+      }
+      const cause = error instanceof Error ? error.message : String(error)
+      throw new Error('install-layered: the family install failed (' + cause + ')' + (restoreFailures.length === 0 ? '; package trees and manifest were restored' : '; ROLLBACK ALSO FAILED for ' + restoreFailures.join(' | ')))
+    }
+    await discardCopiedBackups(copied.backups)
   }
   result.missingEntrypoints = missingEntrypoints(result.copied)
   return result
