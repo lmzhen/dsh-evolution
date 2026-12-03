@@ -1179,9 +1179,21 @@ function snapshotReviewParent(agent: Agent): Agent {
     const nativeChannel = nativeReviewToolChannel(reviewParent, toolAllow, { execute: tools }, agent)
     const ptcOnly = toolAllow.size === 0 && (header.tools ?? []).some(tool => tool.name === 'run_code')
     let reviewChild: Awaited<ReturnType<typeof createReviewChildAgent>> | undefined
+    const reviewChildSessionId = (child: unknown): string | undefined => {
+      const session = (child as { agent?: { session?: { id?: unknown } } } | undefined)?.agent?.session
+      return typeof session?.id === 'string' ? session.id : undefined
+    }
     let channel: ReviewToolChannel = nativeChannel
     try {
       reviewChild = ptcOnly && toolsService !== undefined ? await createReviewChildAgent(agent, reviewId, { ptc: true }) : undefined
+      if (reviewChild !== undefined) {
+        // R1-03: the PTC child executes in its own Cordis scope, so the review
+        // AsyncLocalStorage context is not visible to its tool calls. Marking the
+        // child session keeps `resolveExecOrigins` on background_review (pinned /
+        // staging semantics) instead of foreground/subagent.
+        const childSessionId = reviewChildSessionId(reviewChild)
+        if (childSessionId !== undefined) markReviewChannel(childSessionId)
+      }
       if (reviewChild !== undefined && toolsService !== undefined && ptcToolHost === undefined) {
         ptcToolHost = new PtcReviewToolHost(toolsService, reviewWriteLocks)
         ptcToolHost.register()
@@ -1190,6 +1202,8 @@ function snapshotReviewParent(agent: Agent): Agent {
         channel = await ptcToolHost.channel(reviewId, header.tools ?? [], reviewChild.agent, { provider: header.config.provider, model: header.config.model }, new Set([...AUX_TOOL_ALLOW, 'run_code', 'review_done', 'review_wait']), reviewChild.agent)
       }
     } catch (error) {
+      const childSessionId = reviewChildSessionId(reviewChild)
+      if (childSessionId !== undefined) clearReviewChannel(childSessionId)
       await reviewChild?.dispose()
       releaseKind()
       clearTimeout(timer)
@@ -1315,6 +1329,8 @@ function snapshotReviewParent(agent: Agent): Agent {
         inFlightControllers.delete(controller)
         // A dispose failure must not strand the lease; the scope teardown is
         // best-effort after the review record has been emitted.
+        const childSessionId = reviewChildSessionId(reviewChild)
+        if (childSessionId !== undefined) clearReviewChannel(childSessionId)
         try { await reviewChild?.dispose() } catch (disposeError) {
           ctx.logger.warn('dsh-evolution-review: PTC review child dispose failed: ' + (disposeError instanceof Error ? disposeError.message : String(disposeError)))
         }
