@@ -320,9 +320,10 @@ describe('v28 G2.2 (CORE-SK-01): YAML 1.2 core number forms are quoted, not spli
 })
 
 describe('v28 G2.3 (CORE-SK-02): undetectable frontmatter blocks fail closed', () => {
-  it('a BOM-prefixed fence is catalogInvalid (the platform may still parse it)', () => {
+  it('C3-02: a BOM-prefixed fence is now READ, so it is not catalogInvalid', () => {
     const bom = '\uFEFF---\nname: bom-skill\ndescription: Demo.\n---\n\n# Demo\n'
-    expect(frontmatterCatalogInvalid(bom)).toBe(true)
+    expect(parseFrontmatter(bom)?.frontmatter.name).toBe('bom-skill')
+    expect(frontmatterCatalogInvalid(bom)).toBe(false)
   })
 
   it('mixed line endings are readable, so they are NOT catalogInvalid (S1.1)', () => {
@@ -335,8 +336,9 @@ describe('v28 G2.3 (CORE-SK-02): undetectable frontmatter blocks fail closed', (
     const mixed = '---\r\nname: mixed-skill\ndescription: Demo.\n---\n\n# Demo\n'
     expect(parseFrontmatter(mixed)?.frontmatter.name).toBe('mixed-skill')
     expect(frontmatterCatalogInvalid(mixed)).toBe(false)
-    // A BOM-prefixed fence stays fail-closed: the platform may still parse it.
-    expect(frontmatterCatalogInvalid('\uFEFF---\nname: x\ndescription: Demo.\n---\n\n# D\n')).toBe(true)
+    // C3-02: the BOM is stripped before detection too, so the read agrees with
+    // the platform parser and the write path can repair the file.
+    expect(frontmatterCatalogInvalid('\uFEFF---\nname: x\ndescription: Demo.\n---\n\n# D\n')).toBe(false)
   })
 
   it('a body-only file and an unterminated block stay "not applicable" (structure health owns them)', () => {

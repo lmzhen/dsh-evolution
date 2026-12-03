@@ -61,7 +61,12 @@ function withoutCr(line: string): string {
 }
 
 export function frontmatterBlock(content: string): { block: string; lines: string[]; end: number; nl: string } | null {
-  if (!content.trimStart().startsWith('---')) return null
+  // C3-02: a UTF-8 BOM (a Windows writer's default) made the leading fence
+  // undetectable, so the file read as "no frontmatter" and the write path could
+  // never repair it. Strip one BOM before detecting; the rewrite then writes
+  // without it, which is the repair.
+  const text = content.startsWith('\uFEFF') ? content.slice(1) : content
+  if (!text.trimStart().startsWith('---')) return null
   // S1.1 (v37 P1-4): the block is located by splitting on '\n' and tolerating a
   // trailing '\r' on every line — the rule upstream `skill-filesystem` uses. The
   // old "the whole file picks ONE newline style" test made a MIXED-ending file
@@ -70,9 +75,9 @@ export function frontmatterBlock(content: string): { block: string; lines: strin
   // refused with a misleading message while the platform read the same bytes fine.
   // Lines keep their '\r', so joining them with '\n' reproduces the original bytes;
   // `nl` reports the file's FIRST line ending and is used only to rebuild text.
-  const firstBreak = content.indexOf('\n')
-  const nl = firstBreak > 0 && content[firstBreak - 1] === '\r' ? '\r\n' : '\n'
-  const lines = content.split('\n')
+  const firstBreak = text.indexOf('\n')
+  const nl = firstBreak > 0 && text[firstBreak - 1] === '\r' ? '\r\n' : '\n'
+  const lines = text.split('\n')
   const opening = (lines[0] ?? '').replace(/\r$/, '')
   if (opening !== '---') return null
   let end = -1

@@ -17,6 +17,12 @@ describe('ensureSkillFrontmatter', () => {
     expect(ensureSkillFrontmatter(text, 'notes')).toEqual({ content: text, repaired: false })
   })
 
+  it('C3-02: a BOM-prefixed frontmatter block still parses', () => {
+    const bom = '\uFEFF---\nname: notes\ndescription: Existing.\n---\n\n# Notes\n'
+    expect(parseFrontmatter(bom)?.frontmatter).toMatchObject({ name: 'notes', description: 'Existing.' })
+    expect(parseFrontmatter(bom)?.body).toContain('# Notes')
+  })
+
   it('leaves a malformed existing fence for the validator to report', () => {
     const text = '---\nname: notes\n# no closing fence\n# Notes'
     expect(ensureSkillFrontmatter(text, 'notes')).toEqual({ content: text, repaired: false })
