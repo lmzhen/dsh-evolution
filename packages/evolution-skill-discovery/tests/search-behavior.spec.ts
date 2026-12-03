@@ -22,3 +22,15 @@ it('replays the EVAL-010 mixed-language fixture without hard-coding a judge sent
   expect(none.fallback).not.toBe(true)
 })
 
+it('S1-04: refuses an unbounded query instead of running the synchronous search', async () => {
+  const row = skillIndexRowOf({
+    name: 'alpha', description: 'alpha description', whenToUse: 'use alpha',
+    invocation: { modelInvocable: true, userInvocable: true }, source: 'user-dsh', provider: 'dsh-evolution',
+  } as SkillSummary, false)
+  const index = SkillSearchIndex.fromRows('limit', [row])
+  const response = await index.search({ query: 'x'.repeat(513) })
+  expect(response.results).toHaveLength(0)
+  expect(response.degraded).toBe(true)
+  expect(response.hint).toContain('512')
+})
+

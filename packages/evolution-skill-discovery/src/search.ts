@@ -10,6 +10,10 @@ export const SKILL_SEARCH_FIELDS = ['name', 'description', 'whenToUse'] as const
 /** Index schema version; bump when indexed fields/options change. */
 export const SKILL_SEARCH_INDEX_SCHEMA_VERSION = 'skill-search-v1'
 
+/** S1-04: the synchronous lexical search must not be handed an unbounded
+ * string; longer queries are refused with a hint instead of blocking the loop. */
+export const SKILL_SEARCH_MAX_QUERY_CHARS = 512
+
 /** One lexical search request. */
 export interface SkillSearchQuery {
   readonly query: string
@@ -128,6 +132,12 @@ export class SkillSearchIndex implements SkillSearch {
   /** @returns hits, truncation, and whether the index is stale. */
   async search(query: SkillSearchQuery, options?: { readonly allowedSkillKeys?: ReadonlySet<string> | undefined }): Promise<SkillSearchResponse> {
     const limit = clampLimit(query.limit)
+    if (query.query.length > SKILL_SEARCH_MAX_QUERY_CHARS) {
+      return {
+        results: [], truncated: false, stale: this.staleState, degraded: true,
+        hint: 'Search query is longer than ' + String(SKILL_SEARCH_MAX_QUERY_CHARS) + ' characters; narrow it before searching.',
+      }
+    }
     const terms = searchTerms(query.query)
     if (terms.length === 0) return { results: [], truncated: false, stale: this.staleState }
     let fallback = false
