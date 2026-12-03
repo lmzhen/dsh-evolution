@@ -564,20 +564,54 @@ export function collectReadSkillNames(events: Iterable<{ type: string; data?: un
   return names
 }
 
-/** Every skill support file this log read through a non-failed configured file tool. */
-export function collectReadSupportFiles(
-  events: Iterable<{ type: string; data?: unknown }>,
+/** One already-normalized read entry: a projected read row or a dispatch mapped to the same shape. */
+export interface SupportReadEntry {
+  readonly tool?: string | undefined
+  readonly file?: unknown
+  readonly failed?: boolean | undefined
+}
+
+/**
+ * The ONE fold from read evidence rows to skill -> support paths. The projection
+ * path and the raw-log path used to carry two copies with different filters; both
+ * now shape their rows into {@link SupportReadEntry} and come through here.
+ * @param entries - read rows, oldest first (order does not matter: output is a set).
+ * @param options - configured file-tool names and the skills root.
+ * @returns skill -> set of skill-root-relative support paths.
+ */
+export function foldSupportReadEntries(
+  entries: Iterable<SupportReadEntry>,
   options: { toolNames: readonly string[]; root: string },
 ): Map<string, Set<string>> {
   const reads = new Map<string, Set<string>>()
-  for (const signal of foldToolDispatches(events)) {
-    const hit = supportFileReadOf(signal, options)
+  for (const entry of entries) {
+    if (entry.failed === true || typeof entry.file !== 'string') continue
+    if (entry.tool !== undefined && !options.toolNames.includes(entry.tool)) continue
+    const hit = supportFileReadFromPath(entry.file, { root: options.root })
     if (hit === null) continue
     const set = reads.get(hit.skill) ?? new Set<string>()
     set.add(hit.rel)
     reads.set(hit.skill, set)
   }
   return reads
+}
+
+/**
+ * Every skill support file this log read through a non-failed configured file tool.
+ * @param events - the session log.
+ * @param options - configured file-tool names and the skills root.
+ * @returns skill -> set of support paths.
+ */
+export function collectReadSupportFiles(
+  events: Iterable<{ type: string; data?: unknown }>,
+  options: { toolNames: readonly string[]; root: string },
+): Map<string, Set<string>> {
+  const entries: SupportReadEntry[] = []
+  for (const signal of foldToolDispatches(events)) {
+    const file = readPathArgument(signal)
+    entries.push({ tool: signal.name, ...(file === null ? {} : { file }), failed: signal.ok === false })
+  }
+  return foldSupportReadEntries(entries, options)
 }
 
 /** Tool names that touch the skill library at all — the review's skill-signal set. */

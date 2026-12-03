@@ -25,7 +25,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-evolution-platform/contract'
-import { collectReadSkillNames, collectReadSupportFiles, DEFAULT_SUPPORT_READ_TOOL_NAMES, supportFileReadFromPath } from './tool-dispatch.ts'
+import { collectReadSkillNames, collectReadSupportFiles, DEFAULT_SUPPORT_READ_TOOL_NAMES, foldSupportReadEntries } from './tool-dispatch.ts'
 import { isProjectableSession, sessionReadNames, type EvolutionReadsState } from './session-projection.ts'
 
 /**
@@ -94,18 +94,9 @@ export function sessionReadSupportFiles(
     const projections = ctx.get('evolutionProjections') as { reads(session: Session): EvolutionReadsState | undefined } | undefined
     const state = projections?.reads(session as Session)
     if (state !== undefined) {
-      const toolNames = options.toolNames ?? DEFAULT_SUPPORT_READ_TOOL_NAMES
-      const reads = new Map<string, Set<string>>()
-      for (const entry of state.reads) {
-        if (entry.failed || typeof entry.file !== 'string') continue
-        if (entry.tool !== undefined && !toolNames.includes(entry.tool)) continue
-        const hit = supportFileReadFromPath(entry.file, { root: options.root })
-        if (hit === null) continue
-        const set = reads.get(hit.skill) ?? new Set<string>()
-        set.add(hit.rel)
-        reads.set(hit.skill, set)
-      }
-      return reads
+      // Same fold as the raw-log reader: the projection path must not carry a
+      // second, subtly different filter (C2b-06).
+      return foldSupportReadEntries(state.reads, { toolNames: options.toolNames ?? DEFAULT_SUPPORT_READ_TOOL_NAMES, root: options.root })
     }
   }
   const events = session.readEvents?.()
