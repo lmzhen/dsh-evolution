@@ -19,12 +19,13 @@ const PLATFORM = /^@deepseek-ai\/dsh-(?!evolution-)/;
 const TESTKIT = /^@deepseek-ai\/dsh-[\w-]*testkit/;
 
 const specFiles = [];
+const SPEC_FILE = /\.(?:spec|test)\.(?:ts|tsx|mts|cts)$/;
 const walk = (dir) => {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     if (e.name === "node_modules") continue;
     const p = join(dir, e.name);
     if (e.isDirectory()) walk(p);
-    else if (e.name.endsWith(".spec.ts")) specFiles.push(p);
+    else if (SPEC_FILE.test(e.name)) specFiles.push(p);
   }
 };
 const familyLayout = existsSync(join(ROOT, "evolution-core", "package.json"));
@@ -60,6 +61,11 @@ for (const [i, e] of (registry.testLines ?? []).entries()) {
   for (const f of ["spec", "id", "expectLine", "status", "reasonRef", "expiry", "owner"]) {
     if (typeof e?.[f] !== "string" || e[f].trim() === "") fieldViolations.push({ index: i, spec: e?.spec ?? "?", field: f, why: "missing-or-empty" });
   }
+  // SC1c-12: a malformed expiry used to fall through `versionOf` and never
+  // expire. The field is required above; it must also be a concrete version.
+  if (typeof e?.expiry === "string" && !/^\d+\.\d+\.\d+/.test(e.expiry.trim())) {
+    fieldViolations.push({ index: i, spec: e.spec, field: "expiry", why: "not-a-version:" + e.expiry });
+  }
   if (typeof e?.status === "string" && !STATUSES.includes(e.status)) fieldViolations.push({ index: i, spec: e.spec, field: "status", why: "not-in-closed-set:" + e.status });
   if (typeof e?.expectLine === "string" && !EXPECT_LINES.includes(e.expectLine)) fieldViolations.push({ index: i, spec: e.spec, field: "expectLine", why: "not-in-closed-set:" + e.expectLine });
   if (e?.expectLine === "unknown") fieldViolations.push({ index: i, spec: e.spec, field: "expectLine", why: "unassigned" });
@@ -91,7 +97,7 @@ const staleTree = (() => {
   if (registry.tree === tree) return [];
   try {
     const changed = execFileSync('git', ['-C', ROOT, 'diff', '--name-only', registry.tree + '..' + tree, '--', 'packages'], { encoding: 'utf8' })
-      .split('\n').filter((line) => line.endsWith('.spec.ts'));
+      .split('\n').filter((line) => SPEC_FILE.test(line));
     return changed.length === 0 ? [] : changed.slice(0, 5).map((file) => file + ': spec changed after the registry tree');
   } catch (error) {
     return ['cannot compare registry tree: ' + (error instanceof Error ? error.message : String(error))];
