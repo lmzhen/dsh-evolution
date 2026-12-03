@@ -40,6 +40,23 @@ it('cancels at a phase boundary by rolling back the partial tree', async () => {
   expect(tree.get('alpha')).toBe('old')
 })
 
+it('cancels a unit-written boundary by rolling back the tree', async () => {
+  const home = await tempRoot('dsh-rg3-cancel-unit-written-')
+  const tree = new Map<string, string>([['alpha', 'old']])
+  const backend: UnitBackend = { async readSkill(n) { return tree.get(n) ?? null }, async readSupportFile() { return null }, async commit() { throw new Error('must not commit') }, async restoreTarget(n, body) { if (body === null) tree.delete(n); else tree.set(n, body) }, async restoreSource(n, body) { tree.set(n, body) } }
+  const tx = new UnitTransactions({ io: nodeEvolutionIo(), home, backend, claim: { async acquire() { return { async release() {} } } }, now: () => 1 })
+  const plan: UnitPlan = { runId: 'run-3', pairKey: 'alpha', target: 'alpha', targetExists: true, sources: [], body: 'new', supportFiles: [], expectedTargetBody: 'old', expectedSourceBodies: [], origin: 'foreground', summary: 's' }
+  const prepared = await tx.prepare(plan)
+  if (!prepared.ok) throw new Error(prepared.message)
+  const journal = await readUnitJournal(nodeEvolutionIo(), home, prepared.prepared.unitId)
+  if (journal === null) throw new Error('journal missing')
+  tree.set('alpha', 'new')
+  await writeUnitJournal(nodeEvolutionIo(), home, { ...journal, phase: 'unit-written', updatedAt: 2 })
+  const result = await tx.cancel(prepared.prepared.unitId, 'unit-written-boundary')
+  expect(result).toMatchObject({ ok: true, phase: 'unit-written' })
+  expect(tree.get('alpha')).toBe('old')
+})
+
 it('aborts inside commit and rolls back the partial tree', async () => {
   const home = await tempRoot('dsh-rg3-cancel-internal-')
   const io = nodeEvolutionIo()

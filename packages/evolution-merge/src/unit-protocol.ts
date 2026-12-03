@@ -683,7 +683,10 @@ export class MergeUnitTransactions implements UnitTransaction {
       journal.phase === "target-written" ||
       journal.phase === "source-archiving" ||
       journal.phase === "support-pending" ||
-      journal.phase === "sources-archived"
+      journal.phase === "sources-archived" ||
+      // M3-07: `unit-written` is a rollback-capable phase everywhere else
+      // (rollback()/recovery accept it); cancel used to fall through to false.
+      journal.phase === "unit-written"
     ) {
       const rolled = await this.rollback({ unitId, reason });
       return { ok: rolled.ok, phase: journal.phase };
