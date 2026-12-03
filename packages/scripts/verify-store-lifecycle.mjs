@@ -32,31 +32,42 @@ function walk(dir, visit) {
   }
 }
 
-/** Read the `inject` declaration; literal=false means an audit-unfriendly expression. */
-function declaredInject(text) {
-  const start = /\b(?:(?:export\s+)?const|static)\s+inject\b/.exec(text)
-  if (start === null) return null
-  const equals = text.indexOf('=', start.index)
-  if (equals < 0) return { names: [], literal: false }
-  const rest = text.slice(equals + 1)
-  const array = /^\s*\[([\s\S]*?)\]/.exec(rest)
-  if (array === null) return { names: [], literal: false }
-  const body = array[1].replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
-  const strings = [...body.matchAll(/['"]([^'"]+)['"]/g)].map(entry => entry[1])
-  const literal = body.replace(/['"][^'"]*['"]/g, '').replace(/[\s,]/g, '') === ''
-  return { names: strings, literal }
+/** Read EVERY `inject` declaration; literal=false means an audit-unfriendly expression. */
+function declaredInjects(text) {
+  const declarations = []
+  const startRe = /\b(?:(?:export\s+)?const|static)\s+inject\b/g
+  for (const start of text.matchAll(startRe)) {
+    const equals = text.indexOf('=', start.index)
+    if (equals < 0) {
+      declarations.push({ names: [], literal: false })
+      continue
+    }
+    const rest = text.slice(equals + 1)
+    const array = /^\s*\[([\s\S]*?)\]/.exec(rest)
+    if (array === null) {
+      declarations.push({ names: [], literal: false })
+      continue
+    }
+    const body = array[1].replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
+    const strings = [...body.matchAll(/['"]([^'"]+)['"]/g)].map(entry => entry[1])
+    const literal = body.replace(/['"][^'"]*['"]/g, '').replace(/[\s,]/g, '') === ''
+    declarations.push({ names: strings, literal })
+  }
+  return declarations
 }
 
 function audit(path, text) {
   const rel = relative(root, path)
-  const inject = declaredInject(text)
-  if (inject === null) return
-  if (!inject.literal) {
-    problems.push(rel + ': inject must be a literal string array so optional names stay auditable')
-    return
-  }
-  for (const name of inject.names) {
-    if (OPTIONAL.has(name)) problems.push(rel + ': lists optional ' + name + ' in required inject (use a use-time resolver / ctx.inject)')
+  const injects = declaredInjects(text)
+  if (injects.length === 0) return
+  for (const inject of injects) {
+    if (!inject.literal) {
+      problems.push(rel + ': inject must be a literal string array so optional names stay auditable')
+      continue
+    }
+    for (const name of inject.names) {
+      if (OPTIONAL.has(name)) problems.push(rel + ': lists optional ' + name + ' in required inject (use a use-time resolver / ctx.inject)')
+    }
   }
 }
 
@@ -71,6 +82,7 @@ if (process.argv.includes('--self-test')) {
     "export const inject = ['evolutionStore', 'tools']",
     "const x = 1\nexport const inject = ['tools', 'skillUsage', 'evolutionMutationAuthority']",
     "class Row { static inject = ['evolutionStore', 'tools'] }",
+    "export const inject = ['tools']\nclass Row { static inject = ['evolutionStore'] }",
     "class Row { static inject = pickInject() }",
     'const required = [\'tools\']\nexport const inject = [...required]',
     "export const inject = required",
