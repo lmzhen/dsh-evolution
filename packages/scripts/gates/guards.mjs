@@ -145,12 +145,17 @@ export const guards = [
   gate("gate-18", {
     kind: "script",
     tree: "mirror",
-    title: "`node packages/scripts/verify-platform-contract.mjs packages --upstream D:/dsh/_upstream/dsh-upstream-0.2.2-rc.5`",
-    argv: ["node","packages/scripts/verify-platform-contract.mjs","packages","--upstream","D:/dsh/_upstream/dsh-upstream-0.2.2-rc.5"],
+    title: "`node packages/scripts/verify-platform-contract.mjs packages --strict`",
+    // SC1a-11: no machine-local `--upstream` path in the local argv. The recorded
+    // anchors still gate every run; only the CI overlay form recomputes them from
+    // the real platform tree (`--upstream .`).
+    argv: ["node","packages/scripts/verify-platform-contract.mjs","packages","--strict"],
     // CI runs the action's overlay form: the platform citations are overlay-relative, so the guard
     // must see the overlay tree (strict mode, no --accept-recorded).
     ci: { cwd: "upstream", argv: ["node","packages/evolution/scripts/verify-platform-contract.mjs","packages/evolution","--upstream","."] },
-    lanes: ["local","ci-static"],
+    // SC1a-11: CI-only. The script requires a real platform tree; a local row can
+    // only carry a machine path (the old row did), which breaks on another machine.
+    lanes: ["ci-static"],
   }),
 
   gate("gate-19", {

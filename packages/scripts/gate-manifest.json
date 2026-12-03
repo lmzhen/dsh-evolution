@@ -364,21 +364,18 @@
     {
       "id": "gate-18",
       "kind": "script",
-      "human": "`node packages/scripts/verify-platform-contract.mjs packages --upstream D:/dsh/_upstream/dsh-upstream-0.2.2-rc.5`",
+      "human": "`node packages/scripts/verify-platform-contract.mjs packages --strict`",
       "argv": [
         "node",
         "packages/scripts/verify-platform-contract.mjs",
         "packages",
-        "--upstream",
-        "D:/dsh/_upstream/dsh-upstream-0.2.2-rc.5"
+        "--strict"
       ],
       "tree": "mirror",
       "profiles": [
-        "local",
         "ci"
       ],
       "lanes": [
-        "local",
         "ci-static"
       ],
       "ci": {
