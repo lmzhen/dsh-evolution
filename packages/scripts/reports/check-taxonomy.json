@@ -164,7 +164,6 @@
         "evolution-core::tests/skill-stats.spec.ts",
         "evolution-core::tests/skill-store-append.spec.ts",
         "evolution-core::tests/skill-store-authority-lock.spec.ts",
-        "evolution-core::tests/skill-store-cas.spec.ts",
         "evolution-core::tests/skill-target-locks.spec.ts",
         "evolution-core::tests/skill-write-intent.spec.ts",
         "evolution-core::tests/skill-write-service.spec.ts",
@@ -566,7 +565,6 @@
         "evolution-core::tests/skill-store-append.spec.ts",
         "evolution-core::tests/skill-store-authority-lock.spec.ts",
         "evolution-core::tests/skill-store-boundary.spec.ts",
-        "evolution-core::tests/skill-store-cas.spec.ts",
         "evolution-core::tests/skill-store-listing-failure.spec.ts",
         "evolution-core::tests/skill-store-read-failure.spec.ts",
         "evolution-core::tests/skill-store-read-three-state.spec.ts",
@@ -1304,7 +1302,6 @@
         "evolution-core::tests/skill-store-append.spec.ts",
         "evolution-core::tests/skill-store-authority-lock.spec.ts",
         "evolution-core::tests/skill-store-boundary.spec.ts",
-        "evolution-core::tests/skill-store-cas.spec.ts",
         "evolution-core::tests/skill-store-listing-failure.spec.ts",
         "evolution-core::tests/skill-store-read-failure.spec.ts",
         "evolution-core::tests/skill-store-read-three-state.spec.ts",
@@ -1977,7 +1974,6 @@
         "evolution-core::tests/skill-store-append.spec.ts",
         "evolution-core::tests/skill-store-authority-lock.spec.ts",
         "evolution-core::tests/skill-store-boundary.spec.ts",
-        "evolution-core::tests/skill-store-cas.spec.ts",
         "evolution-core::tests/skill-store-listing-failure.spec.ts",
         "evolution-core::tests/skill-store-read-failure.spec.ts",
         "evolution-core::tests/skill-store-read-three-state.spec.ts",
@@ -2453,11 +2449,11 @@
   "counts": {
     "fast": {
       "gates": 70,
-      "specs": 177
+      "specs": 176
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 495
+      "specs": 494
     },
     "ci-only": {
       "gates": 10,
@@ -2465,16 +2461,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 495
+      "specs": 494
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 566
+      "specs": 565
     }
   },
   "specs": {
-    "total": 566,
-    "marked": 566,
+    "total": 565,
+    "marked": 565,
     "unmarked": 0
   }
 }
