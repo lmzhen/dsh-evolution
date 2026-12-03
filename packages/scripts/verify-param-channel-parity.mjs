@@ -114,7 +114,9 @@ const aliases = new Set(Object.keys(registry.aliases))
 
 /** The channels that spell parameter names, and what each one owes the registry. */
 const CHANNELS = [
-  { name: 'deployment-carriers', file: join(root, 'evolution-policy', 'src', 'index.ts') },
+  // The policy row was merged into evolution-core; the old evolution-policy
+  // path never existed, and the missing-file branch skipped it silently (SC1c-08).
+  { name: 'deployment-carriers', file: join(root, 'evolution-core', 'src', 'policy.ts') },
   { name: 'command-face', file: join(root, 'evolution-commands', 'src', 'params.ts') },
   { name: 'doctor-face', file: join(root, 'evolution-commands', 'src', 'doctor.ts') },
   { name: 'client-field-list', file: join(root, 'evolution-ui', 'src', 'panels', 'settings', 'generated-params.ts') },
@@ -130,8 +132,13 @@ for (const owner of e3Owners) {
 }
 // 1. No channel may spell a DEPRECATED alias: writes refuse it and the generated
 // artifacts would teach a name the reader cannot use.
+const anyChannelFile = CHANNELS.some(channel => existsSync(channel.file))
 for (const channel of CHANNELS) {
-  if (!existsSync(channel.file)) continue
+  if (!existsSync(channel.file)) {
+    if (anyChannelFile) problems.push(channel.name + ': channel file is missing at ' + channel.file + ' — that surface cannot be audited')
+    else notes.push(channel.name + ': channel file absent (synthetic/vacuous root; owner checks still run)')
+    continue
+  }
   for (const literal of aliasLiterals(channel.file, aliases)) {
     problems.push(`${channel.name}: ${channel.file} spells the DEPRECATED alias "${literal}" — write the canonical id the registry declares`)
   }
@@ -140,7 +147,7 @@ for (const channel of CHANNELS) {
 // 2. The deployment carriers declare parameter names in their schema; every key
 // they declare must be a registry id (a synonym declared here is a second name
 // for one fact).
-const policySchema = join(root, 'evolution-policy', 'src', 'index.ts')
+const policySchema = join(root, 'evolution-core', 'src', 'policy.ts')
 if (existsSync(policySchema)) {
   const keys = schemaKeys(policySchema)
   if (keys === null) problems.push('deployment-carriers: ' + policySchema + ' declares no Config schema — the policy carrier check cannot run')
@@ -250,7 +257,9 @@ for (const owner of e3Owners) {
 // The generated artifacts must carry EXACTLY the ids they are generated from:
 // the client field list is the E3 rows, the document is every row.
 const clientFile = join(root, 'evolution-ui', 'src', 'panels', 'settings', 'generated-params.ts')
-if (existsSync(clientFile)) {
+if (!existsSync(clientFile)) {
+  if (anyChannelFile) problems.push('client-field-list: generated field list is missing at ' + clientFile + ' — the client channel cannot be audited')
+} else {
   const text = readFileSync(clientFile, 'utf8')
   const listed = new Set([...text.matchAll(/\{ id: '([^']+)'/g)].map(match => match[1]))
   for (const id of e3) if (!listed.has(id)) problems.push(`client-field-list: the generated field list is missing "${id}" — rerun gen-param-client-view.mjs`)
@@ -259,7 +268,9 @@ if (existsSync(clientFile)) {
 }
 
 const docFile = join(root, 'PARAMETERS.md')
-if (existsSync(docFile)) {
+if (!existsSync(docFile)) {
+  if (anyChannelFile) problems.push('document: ' + docFile + ' is missing — the parameter document cannot be audited')
+} else {
   const text = readFileSync(docFile, 'utf8')
   const documented = new Set([...text.matchAll(/^\| `([^`]+)` \|/gm)].map(match => match[1]))
   for (const id of ids) if (!documented.has(id)) problems.push(`document: ${docFile} does not document "${id}"`)
