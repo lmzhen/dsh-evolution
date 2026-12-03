@@ -1,9 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedBy": "packages/scripts/gen-protection-view.mjs",
-  "generatedAt": "2026-11-13T21:14:00.206Z",
-  "rows": 90,
-  "distinctProtections": 70,
+  "rows": 97,
+  "distinctProtections": 78,
   "noIndependentProtection": 0,
   "duplicateGroups": 2,
   "rowsInDuplicateGroups": 4,
@@ -13,14 +12,14 @@
       "key": "script:packages/scripts/verify-line-identity.mjs",
       "ids": [
         "gate-23",
-        "gate-79"
+        "gate-74"
       ]
     },
     {
       "key": "script:packages/scripts/verify-graph-edges.mjs",
       "ids": [
-        "gate-45",
-        "gate-80"
+        "gate-42",
+        "gate-75"
       ]
     }
   ]

@@ -9,7 +9,7 @@
  *
  * Usage: node packages/scripts/gen-protection-view.mjs [--json] [--out <path>]
  */
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -51,7 +51,6 @@ const duplicates = [...groups.entries()].filter(([, ids]) => ids.length > 1)
 const view = {
   schemaVersion: 1,
   generatedBy: 'packages/scripts/gen-protection-view.mjs',
-  generatedAt: new Date().toISOString(),
   rows: rows.length,
   distinctProtections: groups.size,
   noIndependentProtection: unexecutable.length,
@@ -63,6 +62,15 @@ const view = {
 
 const check = process.argv.includes('--check')
 if (check) {
+  // The generated artifact is committed; --check must prove IT is fresh. A
+  // timestamp made every checkout differ, and the old check only inspected the
+  // registration map, so a stale file passed (SC2a-06).
+  const expected = JSON.stringify(view, null, 2) + '\n'
+  const existing = existsSync(out) ? readFileSync(out, 'utf8') : ''
+  if (existing !== expected) {
+    console.error('protection-view --check: ' + out + ' is stale — regenerate it deliberately (rerun without --check)')
+    process.exit(1)
+  }
   const facts = JSON.parse(readFileSync(join(HERE, 'family-facts.json'), 'utf8'))
   const machine = (facts.facts ?? []).find((fact) => fact?.machine?.kind === 'checks')?.machine
   const registered = new Set(Object.keys(machine?.cannotDecideRegistered ?? {}))
