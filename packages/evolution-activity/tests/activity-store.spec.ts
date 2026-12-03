@@ -437,6 +437,27 @@ describe('evolution-activity store', () => {
     // A finite number still parses.
     expect(parseActivityContent(serializeActivity([{ ...base, evidenceClassReports: 2 }]))[0]?.evidenceClassReports).toBe(2)
   })
+  it('A1-08: a sidecar from a NEWER schema is reported as newer, not as unparsable', { timeout: 20_000 }, async () => {
+    const root = await tempHome('dsh-activity-newer-')
+    const file = activityFile(join(root, 'evolution'))
+    const original = JSON.stringify({ version: ACTIVITY_FILE_VERSION + 1, items: [] })
+    await nodeEvolutionIo().writeText(file, original)
+    const ctx = new Context()
+    await ctx.plugin(EvolutionIoRegistry)
+    await ctx.plugin(NodeIo)
+    const warnSpy = vi.spyOn(ctx.logger, 'warn')
+    await ctx.plugin(apply, { maxItems: 10 })
+    ctx.emit('evolution/plan-applied', payload({ planId: 'after-newer' }))
+    const items = await pollUntil(root, 'after-newer')
+    expect(items.map(item => item.planId)).toEqual(['after-newer'])
+    expect(await readFile(`${file}.corrupt`, 'utf8')).toBe(original)
+    const warnings = warnSpy.mock.calls.map(call => String(call[0])).join('\n')
+    expect(warnings).toContain('NEWER activity schema')
+    expect(warnings).not.toContain('unparsable JSON')
+    warnSpy.mockRestore()
+    await ctx.fiber.dispose()
+  })
+
   it('D: the evidence-class dimension folds into the record and keeps the key ABSENT when the payload omits it', { timeout: 20_000 }, async () => {
     // Phase 1 of the plan path's evidence-class rule is an OBSERVATION WINDOW, so the
     // dimension has to survive into the sidecar an operator actually reads.

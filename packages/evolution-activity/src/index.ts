@@ -424,14 +424,20 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     const foldActivity = async (task: (current: string | null) => Promise<string | null>): Promise<void> => {
       await write(activityFile(root), async (current) => {
         const file = activityFile(root)
-        if (!isCorruptActivity(current)) return await task(current)
+        const verdict = activityVerdict(current)
+        if (verdict === 'absent' || verdict === 'readable') return await task(current)
         // Fold would restart from [] and overwrite bytes that are still recoverable — quarantine first.
         const rescued = await io.writeText(`${file}.corrupt`, current as string).then(() => true, () => false)
         if (!rescued) {
-          ioCtx.logger.warn(`evolution-activity: ${file} is unreadable; the .corrupt copy could not be written — refusing this write so the original bytes stay recoverable`)
+          ioCtx.logger.warn(`evolution-activity: ${file} is ${verdict === 'foreign' ? 'newer than this reader' : 'unreadable'}; the .corrupt copy could not be written — refusing this write so the original bytes stay recoverable`)
           return current
         }
-        ioCtx.logger.warn(`evolution-activity: ${file} is unreadable (unparsable JSON or wrong top-level shape); the original bytes were copied to ${file}.corrupt and the store restarts from the readable entries`)
+        // A1-08: a newer envelope is not "unparsable" — name the real reason so
+        // the operator knows a newer writer owns the file, not that it rotted.
+        const reason = verdict === 'foreign'
+          ? 'was written by a NEWER activity schema than this reader understands'
+          : 'is unreadable (unparsable JSON or wrong top-level shape)'
+        ioCtx.logger.warn(`evolution-activity: ${file} ${reason}; the original bytes were copied to ${file}.corrupt and the store restarts from the readable entries`)
         return await task(current)
       })
     }
