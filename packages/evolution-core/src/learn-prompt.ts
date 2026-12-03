@@ -10,6 +10,13 @@
  */
 
 /**
+ * Bound the pasted request so a huge paste cannot crowd the command turn.
+ * The cut is explicit in the prompt: the agent must ask for the rest rather
+ * than silently treating the truncation as the whole request (C8-10).
+ */
+export const MAX_LEARN_REQUEST_CHARS = 4000
+
+/**
  * Build the agent prompt for an open-ended `/evolution learn` request.
  *
  * @param userRequest free-text the user gave after `/evolution learn`; an
@@ -18,7 +25,10 @@
  */
 export function buildLearnPrompt(userRequest: string): string {
   const request = userRequest.trim()
-  const resolved = request || 'the workflow we just went through in this conversation — review the steps taken and distill them into a reusable skill'
+  const truncated = request.length > MAX_LEARN_REQUEST_CHARS
+  const clipped = truncated ? request.slice(0, MAX_LEARN_REQUEST_CHARS) : request
+  const resolved = (clipped || 'the workflow we just went through in this conversation — review the steps taken and distill them into a reusable skill')
+    + (truncated ? '\n\n[The request was truncated at ' + String(MAX_LEARN_REQUEST_CHARS) + ' characters; ask the user for the remainder if it matters.]' : '')
   return [
     '[/learn] The user wants you to learn a reusable skill from the request below, and save it.',
     '',

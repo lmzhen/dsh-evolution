@@ -1,6 +1,6 @@
 // @tier fast
 import { expect, it } from 'vitest'
-import { buildLearnPrompt } from '@deepseek-ai/dsh-evolution-core'
+import { buildLearnPrompt, MAX_LEARN_REQUEST_CHARS } from '@deepseek-ai/dsh-evolution-core'
 
 it('buildLearnPrompt echoes the user request and points at the authoring standards', () => {
   const prompt = buildLearnPrompt('distill the auth flow from <url>')
@@ -19,4 +19,10 @@ it('buildLearnPrompt echoes the user request and points at the authoring standar
 it('buildLearnPrompt falls back to the current-workflow guidance for an empty request', () => {
   const prompt = buildLearnPrompt('')
   expect(prompt).toContain('the workflow we just went through in this conversation')
+})
+
+it('C8-10: a huge pasted request is bounded and the cut is announced', () => {
+  const prompt = buildLearnPrompt('x'.repeat(MAX_LEARN_REQUEST_CHARS + 500))
+  expect(prompt).toContain('was truncated at ' + String(MAX_LEARN_REQUEST_CHARS) + ' characters')
+  expect(prompt.length).toBeLessThan(MAX_LEARN_REQUEST_CHARS + 3000)
 })
