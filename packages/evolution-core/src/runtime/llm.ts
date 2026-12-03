@@ -6,6 +6,7 @@ import { Service } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import type { EvolutionLlmFailureKind, EvolutionLlmRequest, LlmPort, ModelRoute, StreamChunk } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { EvolutionLlmError, modelRoute } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { MAX_TIMER_DELAY_MS } from '../constants.ts'
 import type { EvolutionPlatform } from './platform.ts'
 
 export interface EvolutionLlmInput {
@@ -61,8 +62,12 @@ export class EvolutionLlm extends Service {
     if (port === undefined) throw new EvolutionLlmError('model-unavailable', 'llm-unavailable: no llm service is mounted')
     const route = input.route ?? modelRoute(this.ctx, input.agent, input.session)
     if (route === undefined) throw new EvolutionLlmError('no-route', 'llm-unavailable: no model route is configured')
-    const timeout = input.timeoutMs !== undefined && Number.isFinite(input.timeoutMs) && input.timeoutMs > 0
-      ? AbortSignal.timeout(input.timeoutMs)
+    // AbortSignal.timeout throws RangeError above 2^31-1; a caller-supplied
+    // huge timeout must become the platform's max, not crash the call runtime
+    // (API-3-04).
+    const requestedTimeout = input.timeoutMs
+    const timeout = requestedTimeout !== undefined && Number.isFinite(requestedTimeout) && requestedTimeout > 0
+      ? AbortSignal.timeout(Math.min(requestedTimeout, MAX_TIMER_DELAY_MS))
       : undefined
     const signal = input.signal === undefined ? timeout : timeout === undefined ? input.signal : AbortSignal.any([input.signal, timeout])
     const request: EvolutionLlmRequest = {
