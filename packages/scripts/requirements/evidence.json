@@ -1780,8 +1780,8 @@
       "kind": "test",
       "verdict": "pass",
       "grade": "A",
-      "ref": "evolution-merge/tests/engine-probe.spec.ts#engine probe exposes the judge gate and a ranker alongside screening",
-      "note": "judge gate retained; real-provider path still host-verified"
+      "ref": "evolution-merge/tests/engine-substance.spec.ts#keeps the stage order that the substance gate protects",
+      "note": "engine stage order frozen; real-provider path still host-verified"
     },
     {
       "id": "FR-EXEC-08",

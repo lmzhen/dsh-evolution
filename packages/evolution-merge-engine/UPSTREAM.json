@@ -1861,8 +1861,9 @@
         "path": "src/engine.js",
         "mode": "normalize",
         "purpose": "wrapper judge/stage/report wiring, key line excluded",
-        "sha256": "681f80f697629b1e8fad86121a1825b30379e45758cd8d936f1bdcaa071133fa",
-        "bytes": 6515
+        "sha256": "23a525d49735608959647f2b32d028e08413be0a52611af98b5a9f61b75852ce",
+        "bytes": 6564,
+        "change": "PKG-06 removed unused probe/ensureModels; PKG-01 preserves scan failure code/diagnostic"
       },
       {
         "path": "src/report-map.js",

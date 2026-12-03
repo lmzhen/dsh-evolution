@@ -681,7 +681,6 @@
         "evolution-merge::tests/domain-state.spec.ts",
         "evolution-merge::tests/engine-config.spec.ts",
         "evolution-merge::tests/engine-credentials.spec.ts",
-        "evolution-merge::tests/engine-probe.spec.ts",
         "evolution-merge::tests/engine-remote-key.spec.ts",
         "evolution-merge::tests/engine-substance.spec.ts",
         "evolution-merge::tests/engine-worker.spec.ts",
@@ -1407,7 +1406,6 @@
         "evolution-merge::tests/domain-state.spec.ts",
         "evolution-merge::tests/engine-config.spec.ts",
         "evolution-merge::tests/engine-credentials.spec.ts",
-        "evolution-merge::tests/engine-probe.spec.ts",
         "evolution-merge::tests/engine-remote-key.spec.ts",
         "evolution-merge::tests/engine-substance.spec.ts",
         "evolution-merge::tests/engine-worker.spec.ts",
@@ -2081,7 +2079,6 @@
         "evolution-merge::tests/domain-state.spec.ts",
         "evolution-merge::tests/engine-config.spec.ts",
         "evolution-merge::tests/engine-credentials.spec.ts",
-        "evolution-merge::tests/engine-probe.spec.ts",
         "evolution-merge::tests/engine-remote-key.spec.ts",
         "evolution-merge::tests/engine-substance.spec.ts",
         "evolution-merge::tests/engine-worker.spec.ts",
@@ -2413,7 +2410,7 @@
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 483
+      "specs": 482
     },
     "ci-only": {
       "gates": 10,
@@ -2421,16 +2418,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 483
+      "specs": 482
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 554
+      "specs": 553
     }
   },
   "specs": {
-    "total": 554,
-    "marked": 554,
+    "total": 553,
+    "marked": 553,
     "unmarked": 0
   }
 }
