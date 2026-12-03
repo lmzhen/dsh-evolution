@@ -539,8 +539,10 @@ export class MemoryStore {
     const entries = normalizeEntries(raw)
     if (render(entries) !== raw) return 'external'
     const limit = this.limitFor(target)
-    // A zero/negative limit means "unbounded".
-    if (limit > 0 && entries.some(entry => this.judgedValue(target, usageOf([entry])) > limit)) return 'over-limit'
+    // A zero/negative limit means "unbounded". The limit bounds the WHOLE body,
+    // not one entry (C8-12): a file of individually-small entries can still
+    // exceed it after a limit change.
+    if (limit > 0 && this.judgedValue(target, usageOf(entries)) > limit) return 'over-limit'
     return null
   }
 
@@ -573,14 +575,14 @@ export class MemoryStore {
       if (shrinkOnly) return null
       const limit = this.limitFor(target)
       const entries = normalizeEntries(raw)
-      const over = entries.filter(entry => this.judgedValue(target, usageOf([entry])) > limit).length
       const usage = usageOf(entries)
+      const value = this.judgedValue(target, usage)
       const limitName = this.tokenLimitFor(target) === undefined
         ? (target === 'memory' ? 'memoryCharLimit' : 'userCharLimit')
         : `${target} tokens`
       return {
         ok: false,
-        message: `${over} 条记忆超过了配置的 ${limitName}（${limit}）；它们是在更高上限下写入的。请提高上限或删除条目 —— 删除类操作仍然可用。`,
+        message: `当前记忆内容（${value} ${this.unitFor(target)}）超过了配置的 ${limitName}（${limit}）；它是在更高上限下写入的。请提高上限或删除条目 —— 删除类操作仍然可用。`,
         entries,
         chars: usage.chars,
         tokens: usage.tokens,

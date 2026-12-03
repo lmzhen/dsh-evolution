@@ -601,6 +601,19 @@ it('v28 MEM-01: lowering the limit flags a config conflict, not external drift �
   expect(after.ok).toBe(true)
 })
 
+it('C8-12: over-limit is judged on the whole body, not one entry', async () => {
+  const root = await tempRoot('dsh-evo-memory-wholelimit-')
+  const { writeFile } = await import('node:fs/promises')
+  // Two individually-small entries whose TOTAL exceeds the lowered limit.
+  await writeFile(join(root, 'MEMORY.md'), 'abc\n§\ndef\n', 'utf8')
+  const store = new MemoryStore({ root, memoryCharLimit: 5 })
+  expect(await store.detectDrift('memory')).toBe(false)
+  const grow = await store.add('memory', 'new fact')
+  expect(grow.ok).toBe(false)
+  expect(grow.message).toContain('当前记忆内容（')
+  expect(grow.message).toContain('memoryCharLimit（5）')
+})
+
 it('v28 MEM-01: the user target names userCharLimit in the config-conflict refusal', async () => {
   const root = await tempRoot('dsh-evo-memory-mem01u-')
   const original = new MemoryStore({ root, userCharLimit: 400 })
