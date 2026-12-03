@@ -11,10 +11,11 @@
  * Three primitives, three distinct jobs (they compose, they do not replace
  * each other):
  *
- * 1. **In-process serial queue** (`this.serial`, makeSerialQueue) — orders the
- *    read→plan→commit phases of one skill's mutation against OTHER mutators
- *    in this process. Used by: create/update/patch/setPinned/restructure/
- *    writeSupportFile/removeSupportFile and (whole-mutation) consolidate.
+ * 1. **In-process serial queue** (`this.serial`, makeSerialQueue) — orders
+ *    whole-tree mutations and legacy `runSerial` callers. Per-skill
+ *    create/update/patch/setPinned are ordered by `withTarget(name)` plus
+ *    `withMutationLock` and the per-directory write lock, NOT by this queue;
+ *    the old header listed them and taught a locking model the code does not use.
  *    NON-reentrant: a callback must never call a public method that wraps
  *    itself in `this.serial` (archive/restoreFromArchive deliberately do not).
  * 2. **Per-directory write lock** (io.ts LOCK_*) — cross-process mutual
@@ -2127,7 +2128,7 @@ export class SkillLibrary {
    */
   async setPinned(name: string, pinned: boolean, origin: WriteOrigin = this.authority.origin): Promise<SkillActionResult> {
     // A1-14 (v18): pin/unpin is a protection mutation and must be ordered with
-    // the other single-file mutators on the in-process serial chain — a
+    // the other single-file mutators on the per-target in-process lock — a
     // concurrent update could otherwise pass its protection check before the
     // marker lands and rewrite a skill the user just froze.
     return await this.rootGate.read(async () => {
@@ -2375,8 +2376,8 @@ export class SkillLibrary {
     // One trim per entry: paths (dirOf), validation and messages all see the same name.
     const name = rawName.trim()
     await this.ensureRecovered()
-    // F-208: the whole read→validate→write runs under the in-process serialize
-    // queue so two concurrent updates on one skill never interleave.
+    // F-208: the whole read→validate→write runs under the per-target in-process
+    // lock so two concurrent updates on one skill never interleave.
     return await this.rootGate.read(() => this.withTarget('skill::' + name, () => this.updateCore(name, content, origin, anchor)))
   }
 
@@ -2458,8 +2459,8 @@ export class SkillLibrary {
     await this.ensureRecovered()
     // One trim per entry: paths (dirOf), validation and messages all see the same name.
     const name = rawName.trim()
-    // F-208: the whole read→patch→write runs under the in-process serialize
-    // queue so two concurrent patches on one skill never interleave.
+    // F-208: the whole read→patch→write runs under the per-target in-process
+    // lock so two concurrent patches on one skill never interleave.
     const key = 'skill::' + name + (filePath === '' ? '' : '::' + filePath.replace(/\\/g, '/'))
     return await this.rootGate.read(() => this.withTarget(key, () => this.patchCore(name, oldString, newString, filePath, replaceAll, origin, anchor)))
   }
