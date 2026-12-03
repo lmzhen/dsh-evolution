@@ -21,6 +21,21 @@ import { errorText, SKILL_NAME_RE, contentHash, evolutionIoAdapter, type Evoluti
 import { relatedSkillNames } from '@deepseek-ai/dsh-evolution-core/skills'
 import { resolveExecOrigins, newSkillLibrary, type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 
+/**
+ * One staging predicate for all four graph-write branches (A1-07): approval
+ * enabled, the session policy not `never`, and either a background-review
+ * origin or foreground staging. The caller still checks the runner.
+ */
+function willStageApproval(
+  approval: ApprovalLike,
+  sessionPolicy: string | undefined,
+  origins: { readonly approval?: string },
+): boolean {
+  return approval.isEnabled !== false
+    && sessionPolicy !== 'never'
+    && (origins.approval === 'background_review' || approval.stageForeground !== false)
+}
+
 export interface GraphNode {
   id: string
   kind: 'skill' | 'memory'
@@ -584,10 +599,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
               // writes stage) — the first cut refused allow-direct combos that
               // never needed a runner.
               const sessionPolicyEdit = effectiveSessionPolicy(ctx, session)
-              const stagesForeground = approval.stageForeground !== false
-              const willStage = approval.isEnabled !== false
-                && sessionPolicyEdit !== 'never'
-                && (origins.approval === 'background_review' || stagesForeground)
+              const willStage = willStageApproval(approval, sessionPolicyEdit, origins)
               if (willStage && !approval.hasRunner('skill')) {
                 return err('无法暂存 graph 技能写入：没有注册技能回放运行器 —— 请挂载 tool-skill-manage 行（evolution-agent 预设），或禁用 evolution-approval。')
               }
@@ -676,9 +688,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
             // produce identical audit lines.
             const originsM = resolveExecOrigins(invocationAgent && { agent: invocationAgent })
             const sessionPolicyM = effectiveSessionPolicy(ctx, session)
-            const willStage = memoryApproval.isEnabled !== false
-              && sessionPolicyM !== 'never'
-              && (originsM.approval === 'background_review' || memoryApproval.stageForeground !== false)
+            const willStage = willStageApproval(memoryApproval, sessionPolicyM, originsM)
             if (willStage && !memoryApproval.hasRunner('memory')) {
               // v20 (D-3): the tool-memory row lives in evolution-all and the
               // evolution-preset overlay — the HOST bundle deliberately does
@@ -719,9 +729,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
               // foreground writes stage).
               const origins = resolveExecOrigins(invocationAgent && { agent: invocationAgent })
               const sessionPolicy = effectiveSessionPolicy(ctx, session)
-              const willStage = approval.isEnabled !== false
-                && sessionPolicy !== 'never'
-                && (origins.approval === 'background_review' || approval.stageForeground !== false)
+              const willStage = willStageApproval(approval, sessionPolicy, origins)
               if (willStage && !approval.hasRunner('skill')) {
                 return err('无法暂存 graph 技能删除：没有注册技能回放运行器 —— 请挂载 tool-skill-manage 行（evolution-agent 预设），或禁用 evolution-approval。')
               }
@@ -762,9 +770,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
             // the summary.
             const origins = resolveExecOrigins(invocationAgent && { agent: invocationAgent })
             const sessionPolicy = effectiveSessionPolicy(ctx, session)
-            const willStage = memoryApproval.isEnabled !== false
-              && sessionPolicy !== 'never'
-              && (origins.approval === 'background_review' || memoryApproval.stageForeground !== false)
+            const willStage = willStageApproval(memoryApproval, sessionPolicy, origins)
             if (willStage && !memoryApproval.hasRunner('memory')) {
               // v20 (D-3): see the edit branch — the host bundle does not
               // carry the tool-memory row.
