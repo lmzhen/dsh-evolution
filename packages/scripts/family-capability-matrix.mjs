@@ -15,13 +15,23 @@ import { fileURLToPath } from 'node:url'
 const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))))
 const packagesRoot = join(root, 'packages')
 const output = join(root, 'docs/developer/architecture-optimization/audit-2026-11-22/plugin-audit/family-capability-matrix.json')
-const FAMILY_NAMES = new Set([
-  'evolution-activity', 'evolution-agent', 'evolution-all', 'evolution-approval',
-  'evolution-client-kit', 'evolution-commands', 'evolution-core', 'evolution-curator',
-  'evolution-host', 'evolution-maintenance', 'evolution-merge', 'evolution-merge-engine',
-  'evolution-merge-ui', 'evolution-platform', 'evolution-review', 'evolution-skill-discovery',
-  'evolution-skill-health', 'evolution-ui', 'memory', 'tool-skill-manage',
-])
+const FAMILY_NAMES = new Set(
+  readdirSync(packagesRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && existsSync(join(packagesRoot, entry.name, 'package.json')))
+    .map((entry) => entry.name)
+    .filter((name) => {
+      try {
+        const manifest = JSON.parse(readFileSync(join(packagesRoot, name, 'package.json'), 'utf8'))
+        return typeof manifest.name === 'string'
+          && (manifest.name.startsWith('@deepseek-ai/dsh-evolution-')
+            || manifest.name === '@deepseek-ai/dsh-memory'
+            || manifest.name === '@deepseek-ai/dsh-tool-skill-manage'
+            || manifest.name === '@lmzhen/dsh-evolution-client-kit')
+      } catch {
+        return false
+      }
+    }),
+)
 
 function filesUnder(dir, predicate) {
   if (!existsSync(dir)) return []
