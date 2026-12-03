@@ -185,6 +185,7 @@
         "evolution-core::tests/store/tree-manifest-boundary.spec.ts",
         "evolution-core::tests/store/tree-manifest.spec.ts",
         "evolution-core::tests/store/usage-sidecar-v2.spec.ts",
+        "evolution-core::tests/subagent-abort-link.spec.ts",
         "evolution-core::tests/support-read-fold.spec.ts",
         "evolution-core::tests/target-writer.spec.ts",
         "evolution-core::tests/text-budgets.spec.ts",
@@ -600,6 +601,7 @@
         "evolution-core::tests/store/tree-manifest-boundary.spec.ts",
         "evolution-core::tests/store/tree-manifest.spec.ts",
         "evolution-core::tests/store/usage-sidecar-v2.spec.ts",
+        "evolution-core::tests/subagent-abort-link.spec.ts",
         "evolution-core::tests/subagent-channel.spec.ts",
         "evolution-core::tests/support-file-cap.spec.ts",
         "evolution-core::tests/support-read-fold.spec.ts",
@@ -1338,6 +1340,7 @@
         "evolution-core::tests/store/tree-manifest-boundary.spec.ts",
         "evolution-core::tests/store/tree-manifest.spec.ts",
         "evolution-core::tests/store/usage-sidecar-v2.spec.ts",
+        "evolution-core::tests/subagent-abort-link.spec.ts",
         "evolution-core::tests/subagent-channel.spec.ts",
         "evolution-core::tests/support-file-cap.spec.ts",
         "evolution-core::tests/support-read-fold.spec.ts",
@@ -2014,6 +2017,7 @@
         "evolution-core::tests/store/tree-manifest-boundary.spec.ts",
         "evolution-core::tests/store/tree-manifest.spec.ts",
         "evolution-core::tests/store/usage-sidecar-v2.spec.ts",
+        "evolution-core::tests/subagent-abort-link.spec.ts",
         "evolution-core::tests/subagent-channel.spec.ts",
         "evolution-core::tests/support-file-cap.spec.ts",
         "evolution-core::tests/support-read-fold.spec.ts",
@@ -2453,11 +2457,11 @@
   "counts": {
     "fast": {
       "gates": 70,
-      "specs": 177
+      "specs": 178
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 495
+      "specs": 496
     },
     "ci-only": {
       "gates": 10,
@@ -2465,16 +2469,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 495
+      "specs": 496
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 566
+      "specs": 567
     }
   },
   "specs": {
-    "total": 566,
-    "marked": 566,
+    "total": 567,
+    "marked": 567,
     "unmarked": 0
   }
 }
