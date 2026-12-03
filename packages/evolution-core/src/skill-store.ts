@@ -2161,7 +2161,7 @@ export class SkillLibrary {
     return await this.rootGate.read(async () => {
       const lease = await this.lockPort().acquire([skillNamespaceKey(name)])
       try {
-        return await this.withTarget('pin::' + name, () => this.setPinnedCore(name, pinned, origin))
+        return await this.withTarget('skill::' + name, () => this.setPinnedCore(name, pinned, origin))
       } finally {
         await lease.release()
       }
