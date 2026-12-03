@@ -4,6 +4,7 @@
 - 门禁可信度：SC1a-01 过期门禁入 CI、SC1a-02 假 pass 删除后降 P2、SC1b-01 30 个锚点补文本断言、SC1c-01 参数读者不能由注释满足、SC2a-01 layout/segment 校验；
 - 状态与结构：Store v2 `transact` 空操作、run-registry/skill-store 去掉自建 kernel 并 fail loud、Jobs 单飞/超时/债务、curator 失败债务持久化、S5-1–S5-9 收敛（safeRelative、header split/rejoin、contained-relative、phase 词汇、失败路由、staged args/plan）；
 - UI/表面：U1-01/U2-01/T1-01/A1-01/K1-01 关闭；C2b-01、C1-01 收口；
+- P2 清理：C8-03 CRLF extract、C8-04 H2 围栏扫描、C8-06 dedup 截断 unknown、C8-07 proposal 最新排序、C8-09 owner-gap 单一构造、API1-03 max-tokens 截断、PKG-01 engine diagnostic、PKG-06 删除 probe/ensureModels 桩、A1-04 feedback 卸载清理、SC1a-04 requires 账本缺失拒跑、SC1b-05 审计每个 inject 声明；
 - 全量 family 554 files / 3296 tests 通过；`CI=1` 门禁 70 pass / 0 fail / 0 cannot-decide；family typecheck exit 0；
 - SC1a-02 因真实树判定面不可得降 P2（假 pass 已删，gate-75 保留 enforcing self-test）；剩余 P2 进入发布后 backlog。
 
