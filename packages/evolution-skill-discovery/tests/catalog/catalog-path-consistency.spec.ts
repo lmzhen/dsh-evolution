@@ -1,6 +1,7 @@
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../../test-support/activation.ts'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-evolution-core'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
@@ -29,7 +30,7 @@ describe('catalog invalidation covers every write path (decision C)', () => {
     contentOf: (name: string) => Promise<string | undefined>
   }> {
     const root = await mkdtemp(join(tmpdir(), 'dsh-catalog-paths-'))
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)

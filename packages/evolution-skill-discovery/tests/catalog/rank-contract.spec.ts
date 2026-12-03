@@ -1,6 +1,7 @@
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../../test-support/activation.ts'
 import { createScope, scopeOf } from '@deepseek-ai/dsh-scope'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
 import type { SkillCandidate, SkillDefinition, SkillProvider } from '@deepseek-ai/dsh-skill'
@@ -19,7 +20,7 @@ import type { SkillCandidate, SkillDefinition, SkillProvider } from '@deepseek-a
  */
 describe('P2-10: skill rank contract', () => {
   it('a lower-rank provider wins a duplicate skill name (390 shadows 400)', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(SkillRegistry)
 
     const make = (providerName: string, rank: number): SkillProvider => ({
@@ -85,7 +86,7 @@ describe('P2-10: skill rank contract', () => {
   })
 
   it('S3-1 (G-3): the NEARER layer wins outright, so only the governing row\u2019s include/exclude applies', async () => {
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(SkillRegistry)
     // `evolution-all` mounts this row at PROFILE ROOT (the global layer) with its
     // own include list; `evolution-preset/cordis.yml` mounts the SAME package in

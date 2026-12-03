@@ -1,6 +1,7 @@
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../../test-support/activation.ts'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-evolution-core'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
@@ -11,9 +12,13 @@ import { join } from 'node:path'
 import { tempRoot } from '../../../test-support/temp-home.ts'
 
 describe('evolution-skill-catalog', () => {
+  it('S1-07: waits for evolutionActivationReady before building the library', () => {
+    expect(Catalog.inject).toContain('evolutionActivationReady')
+  })
+
   it('publishes evolution skills into ctx.skills and invalidates after mutations', async () => {
     const root = await tempRoot('dsh-skill-catalog-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -40,7 +45,7 @@ describe('evolution-skill-catalog', () => {
 
   it('V27 G5.3: the published content is the BODY, matching the upstream filesystem provider', async () => {
     const root = await tempRoot('dsh-skill-catalog-content-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -61,7 +66,7 @@ describe('evolution-skill-catalog', () => {
 
   it('X-7: repeated get() reuses the summaries cache; refresh drops it (0.3.18)', async () => {
     const root = await tempRoot('dsh-skill-catalog-cache-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     const base = nodeEvolutionIo()
@@ -97,7 +102,7 @@ describe('evolution-skill-catalog', () => {
 
   it('E-71: an out-of-band tree edit becomes visible via /evolution skills refresh (0.3.18)', async () => {
     const root = await tempRoot('dsh-skill-catalog-oob-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     const base = nodeEvolutionIo()
@@ -123,7 +128,7 @@ describe('evolution-skill-catalog', () => {
 
   it('P1-1 (v18): an upstream-invalid name or empty description is not published (and does not break snapshot)', async () => {
     const root = await tempRoot('dsh-skill-catalog-publishable-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -155,7 +160,7 @@ describe('evolution-skill-catalog', () => {
 
   it('F-14 (v18): includeSkillNames/excludeSkillNames gate publication', async () => {
     const root = await tempRoot('dsh-skill-catalog-filter-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -179,7 +184,7 @@ describe('evolution-skill-catalog', () => {
     // silently re-advertised as model-invocable by the shadow (the upstream
     // provider it shadows parses this frontmatter per skill).
     const root = await tempRoot('dsh-skill-catalog-invocation-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -220,7 +225,7 @@ describe('evolution-skill-catalog', () => {
     // conservatively to false (upstream's drop direction). The published
     // surface carries userInvocable too, so the legacy user key is symmetric.
     const root = await tempRoot('dsh-skill-catalog-legacy-inv-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
@@ -261,7 +266,7 @@ describe('evolution-skill-catalog', () => {
 
   it('§9 I-2: a degraded scan is an incomplete observation, so the registry re-consults', async () => {
     const root = await tempRoot('dsh-skill-catalog-degraded-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     const base = nodeEvolutionIo()
@@ -306,7 +311,7 @@ describe('evolution-skill-catalog', () => {
 
   it('P1-12: a scan that started before a drop never republishes its pre-mutation invocation map', async () => {
     const root = await tempRoot('dsh-skill-catalog-invocation-epoch-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     const base = nodeEvolutionIo()
@@ -356,7 +361,7 @@ describe('evolution-skill-catalog', () => {
 
   it('T2-V1/A26: a consumer never pairs a scan with another generation policies (two drops mid-scan)', async () => {
     const root = await tempRoot('dsh-skill-catalog-a26-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(EvolutionIoRegistry)
     const base = nodeEvolutionIo()
     const target = join(root, 'zeta-skill', 'SKILL.md')
@@ -412,7 +417,7 @@ describe('evolution-skill-catalog', () => {
 
   it('T2-07/A22: one listing reads each SKILL.md ONCE — the invocation map shares the scan read', async () => {
     const root = await tempRoot('dsh-skill-catalog-one-read-')
-    const ctx = new Context()
+    const ctx = activationReadyContext()
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(EvolutionIoRegistry)
     const base = nodeEvolutionIo()

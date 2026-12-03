@@ -20,7 +20,7 @@ import { newSkillLibrary, type SkillSummary } from '@deepseek-ai/dsh-evolution-c
 import { join } from 'node:path'
 
 export const name = 'evolution-skill-catalog'
-export const inject = ['skills', 'evolutionIo']
+export const inject = ['skills', 'evolutionIo', 'evolutionActivationReady']
 
 export interface Config {
   root?: string

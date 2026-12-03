@@ -12,6 +12,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import { activationReadyContext } from '../../../test-support/activation.ts'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-evolution-core'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
@@ -34,7 +35,7 @@ describe('G2 S1: the reader prefers the platform backend when the deployment mou
     await base.writeText(join(root, 'demo', 'SKILL.md'), content)
 
     // Deployment A: only the node backend.
-    const onlyNode = new Context()
+    const onlyNode = activationReadyContext()
     await onlyNode.plugin(SkillRegistry)
     await onlyNode.plugin(EvolutionIoRegistry)
     await onlyNode.plugin(NodeIo)
@@ -43,7 +44,7 @@ describe('G2 S1: the reader prefers the platform backend when the deployment mou
 
     // Deployment B: node stays the default AND a platform backend is mounted (the S0 state).
     const counted = countingIo(base)
-    const withFs = new Context()
+    const withFs = activationReadyContext()
     await withFs.plugin(SkillRegistry)
     await withFs.plugin(EvolutionIoRegistry)
     await withFs.plugin(NodeIo)
