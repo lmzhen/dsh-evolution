@@ -49,6 +49,20 @@ function clientSources(pkgDir) {
   return out
 }
 
+/** Every TS source under one shared directory (the client kit carries browser code but no `dsh.client`). */
+function sourcesUnder(dir) {
+  const out = []
+  const walk = (current) => {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const full = current + '/' + entry.name
+      if (entry.isDirectory()) walk(full)
+      else if (entry.name.endsWith('.ts') && entry.name !== 'tokens.ts') out.push(full)
+    }
+  }
+  if (existsSync(dir)) walk(dir)
+  return out
+}
+
 const argv = process.argv.slice(2)
 const rootArg = argv.find(arg => !arg.startsWith('--'))
 const root = resolve(rootArg ?? 'packages')
@@ -111,12 +125,18 @@ for (const pkg of targets) {
 // the rule falls back to its initial value, which is how the aside column lost its width once already.
 const declaredNames = new Set(flat.map(pair => pair[0]))
 const referenced = new Set()
-for (const pkg of targets) {
-  for (const file of clientSources(join(root, pkg))) {
+const scanSets = new Map()
+for (const pkg of targets) scanSets.set(pkg, clientSources(join(root, pkg)))
+// The shared client kit has no `dsh.client` manifest, but its presentation
+// sources emit CSS that reads the scale; skipping them let a bad token reference
+// in the kit pass (SC1c-10).
+scanSets.set('evolution-client-kit', sourcesUnder(join(root, 'evolution-client-kit', 'src')))
+for (const [scope, files] of scanSets) {
+  for (const file of files) {
     const text = readFileSync(file, 'utf8')
     for (const match of text.matchAll(REFERENCE)) {
       referenced.add(match[1])
-      if (!declaredNames.has(match[1])) problems.push(file + ' reads ' + match[1] + ', which client-tokens.json does not declare')
+      if (!declaredNames.has(match[1])) problems.push(file + ' reads ' + match[1] + ', which client-tokens.json does not declare (scope ' + scope + ')')
     }
   }
 }
