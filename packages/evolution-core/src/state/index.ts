@@ -14,7 +14,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { withPlatformFileLock, withWrite } from '../concurrency/index.ts'
 import { evolutionHome } from '../state-store.ts'
-import { isStoreV2Active, storeV2ActivationPath } from './activation.ts'
+import { isStoreV2Active, readStoreActivation } from './activation.ts'
 import type Schema from '@deepseek-ai/schemastery'
 import type {
   CuratorStateRecord,
@@ -123,19 +123,14 @@ export class EvolutionState extends Service {
 
   /** The v2 marker promises a readable MVCC head; a marker without one must not select an empty store. */
   private assertV2MarkerStore(): void {
-    const marker = storeV2ActivationPath(this.home)
-    if (!existsSync(marker)) return
+    // One decision point: `readStoreActivation` owns the marker format (mode),
+    // instead of this row re-parsing the same file and checking a second field
+    // (`target`) that is the activation oracle's business (C5-07).
+    const activation = readStoreActivation(this.home)
+    if (activation === null || activation.mode !== 'store-v2') return
     // Do NOT pre-read head.json here: this runs on every state operation and a
     // lock-free reader may catch Windows' rename window. The v2 provider's own
     // query already fails closed (and retries) when the head is missing/corrupt.
-    try {
-      const markerBody = JSON.parse(readFileSync(marker, 'utf8'))
-      if (typeof markerBody !== 'object' || markerBody === null || (markerBody as { target?: unknown }).target !== PROVIDER_STORE_V2) {
-        throw new Error('marker target is not ' + PROVIDER_STORE_V2)
-      }
-    } catch (error) {
-      throw new Error('evolution-state: the v2 migration marker is missing or unreadable: ' + (error instanceof Error ? error.message : String(error)))
-    }
   }
 
   /** Activation is a process-lifetime fact; a marker appearing later means another
