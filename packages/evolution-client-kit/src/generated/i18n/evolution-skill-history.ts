@@ -186,7 +186,10 @@ export const dictionaries = {
     "stats.review.requests": "轮",
     "stats.review.toolCalls": "工具调用",
     "stats.review.wait": "等待",
-    "stats.review.truncated": "轮数截断"
+    "stats.review.truncated": "轮数截断",
+    "markdown.code": "代码",
+    "markdown.wrap": "自动换行",
+    "markdown.unwrap": "取消换行"
   },
   en: {
     "action.archive": "Archived",
@@ -370,7 +373,10 @@ export const dictionaries = {
     "stats.review.requests": "rounds",
     "stats.review.toolCalls": "tool calls",
     "stats.review.wait": "waits",
-    "stats.review.truncated": "round limit"
+    "stats.review.truncated": "round limit",
+    "markdown.code": "Code",
+    "markdown.wrap": "Wrap",
+    "markdown.unwrap": "No wrap"
   },
   ja: {
     "action.archive": "アーカイブ",
@@ -554,7 +560,10 @@ export const dictionaries = {
     "stats.review.requests": "ラウンド",
     "stats.review.toolCalls": "ツール呼び出し",
     "stats.review.wait": "待機",
-    "stats.review.truncated": "ラウンド上限"
+    "stats.review.truncated": "ラウンド上限",
+    "markdown.code": "コード",
+    "markdown.wrap": "折り返し",
+    "markdown.unwrap": "折り返さない"
   },
   es: {
     "action.archive": "archivado",
@@ -738,7 +747,10 @@ export const dictionaries = {
     "stats.review.requests": "rondas",
     "stats.review.toolCalls": "llamadas",
     "stats.review.wait": "esperas",
-    "stats.review.truncated": "límite de rondas"
+    "stats.review.truncated": "límite de rondas",
+    "markdown.code": "Código",
+    "markdown.wrap": "Ajustar",
+    "markdown.unwrap": "Sin ajuste"
   },
   fr: {
     "action.archive": "archivé",
@@ -922,7 +934,10 @@ export const dictionaries = {
     "stats.review.requests": "tours",
     "stats.review.toolCalls": "appels",
     "stats.review.wait": "attentes",
-    "stats.review.truncated": "limite de tours"
+    "stats.review.truncated": "limite de tours",
+    "markdown.code": "Code",
+    "markdown.wrap": "Retour à la ligne",
+    "markdown.unwrap": "Pas de retour"
   },
   de: {
     "action.archive": "archiviert",
@@ -1106,7 +1121,10 @@ export const dictionaries = {
     "stats.review.requests": "Runden",
     "stats.review.toolCalls": "Tool-Aufrufe",
     "stats.review.wait": "Wartezeiten",
-    "stats.review.truncated": "Rundenlimit"
+    "stats.review.truncated": "Rundenlimit",
+    "markdown.code": "Code",
+    "markdown.wrap": "Umbruch",
+    "markdown.unwrap": "Kein Umbruch"
   },
   ru: {
     "action.archive": "заархивировано",
@@ -1290,7 +1308,10 @@ export const dictionaries = {
     "stats.review.requests": "раундов",
     "stats.review.toolCalls": "вызовов",
     "stats.review.wait": "ожиданий",
-    "stats.review.truncated": "лимит раундов"
+    "stats.review.truncated": "лимит раундов",
+    "markdown.code": "Код",
+    "markdown.wrap": "Перенос",
+    "markdown.unwrap": "Без переноса"
   },
   pt: {
     "action.archive": "arquivamento",
@@ -1474,7 +1495,10 @@ export const dictionaries = {
     "stats.review.requests": "rodadas",
     "stats.review.toolCalls": "chamadas",
     "stats.review.wait": "esperas",
-    "stats.review.truncated": "limite de rodadas"
+    "stats.review.truncated": "limite de rodadas",
+    "markdown.code": "Código",
+    "markdown.wrap": "Quebrar",
+    "markdown.unwrap": "Sem quebra"
   },
 } as const
 

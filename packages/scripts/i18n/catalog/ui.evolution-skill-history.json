@@ -1821,6 +1821,36 @@
       "de": "Rundenlimit",
       "pt": "limite de rodadas",
       "ru": "лимит раундов"
+    },
+    "markdown.code": {
+      "zh": "代码",
+      "en": "Code",
+      "ja": "コード",
+      "es": "Código",
+      "fr": "Code",
+      "de": "Code",
+      "pt": "Código",
+      "ru": "Код"
+    },
+    "markdown.wrap": {
+      "zh": "自动换行",
+      "en": "Wrap",
+      "ja": "折り返し",
+      "es": "Ajustar",
+      "fr": "Retour à la ligne",
+      "de": "Umbruch",
+      "pt": "Quebrar",
+      "ru": "Перенос"
+    },
+    "markdown.unwrap": {
+      "zh": "取消换行",
+      "en": "No wrap",
+      "ja": "折り返さない",
+      "es": "Sin ajuste",
+      "fr": "Pas de retour",
+      "de": "Kein Umbruch",
+      "pt": "Sem quebra",
+      "ru": "Без переноса"
     }
   }
 }

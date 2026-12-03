@@ -11,7 +11,21 @@
  * rendered diff to raw source. The live panel is what caught it; these cases keep it caught.
  */
 import { describe, expect, it } from 'vitest'
-import { rendererOf } from '../src/panels/history/client/markdown.ts'
+import { markdownLabelsFor, rendererOf } from '../src/panels/history/client/markdown.ts'
+
+describe('the platform Markdown labels', () => {
+  it('U2-05: forwards the code-toolbar labels the handwritten props used to omit', () => {
+    const labels = markdownLabelsFor({ copy: 'Copy', copied: 'Copied', footnotes: 'Footnotes', codeLabel: 'Code', wrapLabel: 'Wrap', unwrapLabel: 'No wrap' })
+    expect(labels).toMatchObject({
+      footnotes: 'Footnotes',
+      code: {
+        copyLabel: 'Copy',
+        copiedLabel: 'Copied',
+        toolbarLabels: { codeLabel: 'Code', wrapLabel: 'Wrap', unwrapLabel: 'No wrap' },
+      },
+    })
+  })
+})
 
 describe('the renderer a module row carries', () => {
   it('accepts a memo wrapper, which is an object rather than a function', () => {

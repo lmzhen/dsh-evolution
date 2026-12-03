@@ -16,18 +16,26 @@ const h = createElement as (...args: unknown[]) => ReactNode
 import type { ReactNode } from 'react'
 import { platformUiModule } from '@lmzhen/dsh-evolution-client-kit'
 
-/** The three localized words the platform renderer needs; the face owns them. */
+/** The localized words the platform renderer needs; the face owns them. */
 export interface MarkdownWords {
   readonly copy: string
   readonly copied: string
   /** The heading of the generated footnote section. */
   readonly footnotes: string
+  readonly codeLabel: string
+  readonly wrapLabel: string
+  readonly unwrapLabel: string
 }
 
 /** Copy-button labels forwarded to fenced code blocks. */
 interface MarkdownCodeLabels {
   copyLabel: string
   copiedLabel: string
+  toolbarLabels: {
+    codeLabel: string
+    wrapLabel: string
+    unwrapLabel: string
+  }
 }
 
 /** Localized Markdown chrome: every field the platform component requires. */
@@ -88,6 +96,17 @@ function markdownText(): MarkdownTextComponent | undefined {
 }
 
 /**
+ * Build the complete platform label object (including the code-toolbar labels
+ * the handwritten props used to omit, U2-05).
+ * @param words - localized chrome words.
+ * @returns labels for the platform MarkdownText component.
+ */
+export function markdownLabelsFor(words: MarkdownWords): MarkdownLabels {
+  const { copy, copied, footnotes, codeLabel, wrapLabel, unwrapLabel } = words
+  return { code: { copyLabel: copy, copiedLabel: copied, toolbarLabels: { codeLabel, wrapLabel, unwrapLabel } }, footnotes }
+}
+
+/**
  * One document, rendered by the platform component under a labels object that survives re-renders.
  *
  * The component is memoized and the platform's own call sites memoize their labels for that reason:
@@ -98,10 +117,7 @@ function markdownText(): MarkdownTextComponent | undefined {
  */
 function MarkdownBlock(props: { component: MarkdownTextComponent; text: string; words: MarkdownWords }): ReactNode {
   const { component: MarkdownText, text, words } = props
-  const { copy, copied, footnotes } = words
-  const labels = useMemo<MarkdownLabels>(() => ({
-    code: { copyLabel: copy, copiedLabel: copied }, footnotes,
-  }), [copy, copied, footnotes])
+  const labels = useMemo<MarkdownLabels>(() => markdownLabelsFor(words), [words.copy, words.copied, words.footnotes, words.codeLabel, words.wrapLabel, words.unwrapLabel])
   return h(MarkdownText, { text, labels })
 }
 

@@ -84,7 +84,7 @@ export function apply(ctx: ClientContext): void {
     loadDiff: api.diff,
     loadBody: api.body,
     undo: api.undo,
-    markdownWords: { copy: t('markdown.copy'), copied: t('markdown.copied'), footnotes: t('markdown.footnotes') },
+    markdownWords: { copy: t('markdown.copy'), copied: t('markdown.copied'), footnotes: t('markdown.footnotes'), codeLabel: t('markdown.code'), wrapLabel: t('markdown.wrap'), unwrapLabel: t('markdown.unwrap') },
   })
   const approvalApi = createApprovalApi((input, init) => fetch(input, init))
   const pendingFace = (): PendingCardFace => ({ t: pendingT, api: approvalApi, confirmMode, subscribeConfirmMode, fallback: FALLBACKS.approval })
