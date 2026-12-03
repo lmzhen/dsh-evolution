@@ -142,7 +142,12 @@ async function waitForReview(timeoutMs: number, signal: AbortSignal): Promise<vo
   signal.throwIfAborted()
 }
 
-function writeResource(call: ToolCallBlock): string | undefined {
+export function reviewWriteResource(call: ToolCallBlock): string | undefined {
+  // R1-05: a PTC program is opaque — its nested skill_manage/memory writes are
+  // not visible here. Lock the whole program on one resource so two PTC
+  // reviews cannot write the same skill concurrently; the per-resource branch
+  // below still serves the native tool channel.
+  if (call.name === 'run_code') return 'ptc-review-program'
   if (call.name !== 'skill_manage' && call.name !== 'memory') return undefined
   try {
     const parsed: unknown = JSON.parse(call.arguments)
@@ -358,7 +363,7 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
       const busy = new Map<string, string>()
       const runnable: ToolCallBlock[] = []
       for (const call of allowedCalls) {
-        const resource = writeResource(call)
+        const resource = reviewWriteResource(call)
         if (resource === undefined || input.writeLocks === undefined) { runnable.push(call); continue }
         if (held.has(resource)) { runnable.push(call); continue }
         const release = input.writeLocks.tryAcquire(resource, input.owner ?? 'review')
