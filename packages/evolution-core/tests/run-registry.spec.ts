@@ -459,3 +459,28 @@ it('C6-03: a reused pid does not keep a run alive; a stale owner lease is an orp
   expect(reader.find(handle.id)?.state).toBe('failed')
   expect(reader.find(handle.id)?.failure).toContain('orphan')
 })
+
+it('C6-04: a row with progress: null degrades its progress instead of breaking the index', async () => {
+  const dir = await home()
+  const io = nodeEvolutionIo()
+  await writeFile(runsFile(dir), JSON.stringify({
+    schemaVersion: RUNS_SCHEMA_VERSION,
+    runs: [{ id: 'row-1', kind: 'maintain', state: 'succeeded', startedAt: 1, progress: null }],
+  }), 'utf8')
+  const registry = newRunRegistry({ io, home: dir })
+  expect(await registry.load()).toMatchObject({ ok: true })
+  expect(registry.find('row-1')).toMatchObject({ id: 'row-1', state: 'succeeded' })
+  expect(registry.find('row-1')?.progress).toBeUndefined()
+  await registry.begin('maintain')
+})
+
+it('C6-05: an unreadable index is never overwritten as if it were empty', async () => {
+  const dir = await home()
+  const io = nodeEvolutionIo()
+  const path = runsFile(dir)
+  await writeFile(path, 'not-json', 'utf8')
+  const registry = newRunRegistry({ io, home: dir })
+  expect(await registry.load()).toMatchObject({ ok: false })
+  await expect(registry.begin('maintain')).rejects.toThrow(/unreadable/)
+  expect(await readFile(path, 'utf8')).toBe('not-json')
+})

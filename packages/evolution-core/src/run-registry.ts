@@ -333,7 +333,10 @@ function parseIndex(raw: string | null): { ok: boolean; records: RunRecord[]; fo
       ...(record.stage === undefined ? {} : { stage: record.stage }),
       ...(record.progress === undefined
         ? {}
-        : { progress: { done: record.progress.done, total: record.progress.total } }),
+        : typeof record.progress === 'object' && record.progress !== null
+          && typeof record.progress.done === 'number' && typeof record.progress.total === 'number'
+          ? { progress: { done: record.progress.done, total: record.progress.total } }
+          : {}),
       ...(typeof record.pid === 'number' ? { pid: record.pid } : {}),
       ...(typeof record.owner?.instanceId === 'string' && typeof record.owner.pid === 'number'
         ? { owner: { instanceId: record.owner.instanceId, pid: record.owner.pid } }
@@ -346,6 +349,19 @@ function parseIndex(raw: string | null): { ok: boolean; records: RunRecord[]; fo
     })
   }
   return { ok: true, records, foreign, ...(notes.length > 0 ? { note: notes.join('; ') } : {}) }
+}
+
+/**
+ * A write must never treat an unreadable index as empty. If the bytes cannot be
+ * parsed, merging into an empty record set would erase every foreign row and the
+ * whole history; refuse the write instead (C6-05).
+ * @param raw - the file's current text.
+ * @returns the parsed index.
+ */
+function writableIndex(raw: string | null): { ok: boolean; records: RunRecord[]; foreign: unknown[]; note?: string } {
+  const parsed = parseIndex(raw)
+  if (!parsed.ok) throw new Error('run-registry: runs.json is unreadable; refusing to overwrite it')
+  return parsed
 }
 
 /**
@@ -516,7 +532,7 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
       // gone. The row read inside this transaction IS the compare-and-swap: if its owner
       // settled it in between, it no longer reads as `running` and is left alone.
       await writeIndex((current) => {
-        const onDisk = parseIndex(current)
+        const onDisk = writableIndex(current)
         const merged = new Map<string, RunRecord>()
         for (const row of onDisk.records) merged.set(row.id, row)
         for (const [id, row] of owned) merged.set(id, row)
@@ -675,7 +691,7 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
         const live = await liveInstances()
         try {
           await writeIndex((current) => {
-            const onDisk = parseIndex(current)
+            const onDisk = writableIndex(current)
             const busy = [...onDisk.records, ...owned.values()].some(row =>
               row.kind === kind && row.state === 'running' && !ownerIsGone(row, live))
             if (busy) throw new Error(`run-kind-active:${kind}`)
@@ -731,7 +747,7 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
     async supersedeKind(kind) {
       let marked = 0
       await writeIndex((current) => {
-        const onDisk = parseIndex(current)
+        const onDisk = writableIndex(current)
         const merged = new Map<string, RunRecord>()
         for (const row of onDisk.records) merged.set(row.id, row)
         for (const [id, row] of owned) merged.set(id, row)
@@ -775,7 +791,7 @@ export function newRunRegistry(options: RunRegistryOptions): RunRegistry {
       let changed = false
       const live = await liveInstances()
       await writeIndex((current) => {
-        const onDisk = parseIndex(current)
+        const onDisk = writableIndex(current)
         const row = onDisk.records.find(item => item.id === id)
         if (row === undefined) return current
         // The two admissible sources: an unresolved running row with a dead owner, or
