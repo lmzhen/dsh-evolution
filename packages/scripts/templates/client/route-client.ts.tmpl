@@ -38,7 +38,21 @@ export async function requestJson<T>(doFetch: typeof fetch, path: string, init?:
   } catch (error) {
     return { ok: false, failure: { kind: 'server', status: 0, detail: error instanceof Error ? error.message : String(error) } }
   }
-  if (!response.ok) return { ok: false, failure: classify(response.status) }
+  if (!response.ok) {
+    const failure = classify(response.status)
+    // 401/403/404 are the platform's admission answers: never interpret their body.
+    if (failure.kind !== 'server') return { ok: false, failure }
+    // Another non-2xx is the family route's own answer; keep its code/message as
+    // the detail instead of discarding the body (T1-06).
+    let detail: string | undefined
+    try {
+      const body = await response.json() as { code?: unknown; message?: unknown }
+      const code = typeof body.code === 'string' && body.code !== '' ? body.code : ''
+      const message = typeof body.message === 'string' && body.message !== '' ? body.message : ''
+      if (code !== '' || message !== '') detail = code === '' ? message : message === '' ? code : code + ': ' + message
+    } catch { /* a non-JSON non-2xx body changes nothing */ }
+    return { ok: false, failure: detail === undefined ? failure : { ...failure, detail } }
+  }
   let body: unknown
   try {
     body = await response.json()
