@@ -1572,6 +1572,7 @@ export class EvolutionCurator extends Service {
       runId,
       startedAt,
       finishedAt,
+      dryRun,
       ...(wouldPrune === undefined ? {} : { wouldPrune }),
       staleCandidates: result.markStale,
       llmNominations,

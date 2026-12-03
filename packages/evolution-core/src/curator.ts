@@ -109,6 +109,8 @@ export interface CuratorRunReport {
    * expired" for a run that pruned under a different policy. `null` means the
    * listing could not be read — unknown, never "nothing expired". */
   wouldPrune?: string[] | null
+  /** R2-09: the run computed a plan but moved/wrote nothing (operator dry run). */
+  dryRun?: boolean
 }
 
 export interface CuratorReportInput {
@@ -120,6 +122,8 @@ export interface CuratorReportInput {
   archiveCandidates: readonly string[]
   archived: readonly CuratorArchivedSkill[]
   failed: readonly CuratorFailedSkill[]
+  /** R2-09: dry-run marker (see CuratorRunReport.dryRun). */
+  dryRun?: boolean
   /** V27 CUR-2: run-level abort reason (see CuratorRunReport.aborted). */
   aborted?: string
   /** V27 CUR-2: errors with no skill name to attribute them to. */
@@ -143,6 +147,7 @@ export function buildCuratorRunReport(input: CuratorReportInput): CuratorRunRepo
     archiveCandidates: [...input.archiveCandidates],
     archived: [...input.archived],
     failed: [...input.failed],
+    ...input.dryRun === undefined ? {} : { dryRun: input.dryRun },
     ...input.aborted === undefined ? {} : { aborted: input.aborted },
     ...input.unattributed === undefined || input.unattributed.length === 0 ? {} : { unattributed: [...input.unattributed] },
     ...input.consolidated === undefined ? {} : { consolidated: [...input.consolidated] },
@@ -165,6 +170,7 @@ export function renderCuratorReportMarkdown(report: CuratorRunReport): string {
     '',
     `- **Started** ${report.startedAt}`,
     `- **Finished** ${report.finishedAt}`,
+    ...report.dryRun === true ? ['- **Mode**: dry-run (no writes)'] : [],
     `- **Stale candidates**: ${report.staleCandidates.length}`,
     `- **LLM nominations**: ${report.llmNominations.length}`,
     `- **Archived**: ${report.archived.length}`,

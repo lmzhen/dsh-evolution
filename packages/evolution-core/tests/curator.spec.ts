@@ -29,6 +29,21 @@ it('V1: the retention line distinguishes measured counts from an unreadable list
   expect(pruned).not.toContain('Would prune')
 })
 
+it('R2-09: a dry-run report says so in its digest', () => {
+  const base = {
+    runId: 'r-dry',
+    startedAt: '2026-09-17T00:00:00.000Z',
+    finishedAt: '2026-09-17T00:00:01.000Z',
+    staleCandidates: [],
+    llmNominations: [],
+    archiveCandidates: [],
+    archived: [],
+    failed: [],
+  }
+  expect(renderCuratorReportMarkdown(buildCuratorRunReport({ ...base, dryRun: true }))).toContain('- **Mode**: dry-run (no writes)')
+  expect(renderCuratorReportMarkdown(buildCuratorRunReport(base))).not.toContain('dry-run')
+})
+
 it('V27 CUR-2: a run that was cut short carries its abort reason into the report and digest', () => {
   const report = buildCuratorRunReport({
     runId: 'r-1',
