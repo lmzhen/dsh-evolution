@@ -85,7 +85,7 @@ function literalChildren(text) {
 }
 
 const root = process.argv[2] ?? 'packages'
-const halves = ['evolution-ui/src/panels/settings', 'evolution-ui/src/panels/history/client', 'evolution-merge-ui/src/client', 'evolution-skill-health/src/client']
+const halves = ['evolution-ui/src/panels/settings', 'evolution-ui/src/panels/history/client', 'evolution-merge-ui/src/client', 'evolution-skill-health/src/client', 'evolution-client-kit/src']
 const problems = []
 let scanned = 0
 
@@ -110,14 +110,20 @@ for (const half of halves) {
       lines(text).forEach((line, index) => {
         const exempt = CROSS_FACE_EXEMPT.get(path.split(/[\\/]/).pop() ?? '')
         // A command VALUE is the feature (copy/fallback), not a prose instruction.
-        const commandValue = /command/i.test(line)
+        // Only a quoted command literal is exempt; the word "command" anywhere on
+        // the line used to silence the check (SC1c-09).
+        const commandValue = /['"](?:\/evolution\b|dsh web\b)/.test(line)
         for (const phrase of CROSS_FACE) {
           if (!exempt && !commandValue && line.includes(phrase)) problems.push(path + ':' + (index + 1) + ' carries the cross-face instruction ' + JSON.stringify(phrase))
         }
       })
     })
   } catch (error) {
-    if (error.code !== 'ENOENT') throw error
+    if (error.code === 'ENOENT') {
+      console.error('verify-client-ui-i18n: CANNOT DECIDE — scanned half is missing at ' + dir)
+      process.exit(2)
+    }
+    throw error
   }
 }
 
