@@ -65,7 +65,7 @@ function parseRows(text) {
   for (const [index, line] of text.split(/\r?\n/).entries()) {
     const idMatch = /^(\s*)-\s*id:\s*(\S+)\s*$/.exec(line)
     if (idMatch) {
-      current = { id: idMatch[2], line: index + 1, name: '', root: null }
+      current = { id: idMatch[2], line: index + 1, name: '', root: null, indent: idMatch[1].length }
       rows.push(current)
       continue
     }
@@ -76,7 +76,9 @@ function parseRows(text) {
     const nameMatch = /^\s*name:\s*'?([^'\s]+)'?\s*$/.exec(line)
     if (nameMatch && current.name === '') current.name = nameMatch[1]
     const rootMatch = /^\s*root:\s*(.+?)\s*$/.exec(line)
-    if (rootMatch && current.root === null) current.root = rootMatch[1]
+    // YAML duplicate keys: the LAST wins. Keeping the first made the guard
+    // compare a stale root when a row declares `root:` twice (SC1b-06).
+    if (rootMatch) current.root = rootMatch[1]
   }
   return rows
 }
