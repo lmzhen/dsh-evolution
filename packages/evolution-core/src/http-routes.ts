@@ -193,7 +193,9 @@ export function json(status: number, body: unknown): Response {
 }
 
 export function methodNotAllowed(allowed: readonly HttpMethod[]): Response {
-  return new Response(JSON.stringify({ error: 'method-not-allowed' }), {
+  // A1-06: every other family route answers `{ok,code,message}`; a bare
+  // `{error}` made the 405 the one shape a client could not branch on.
+  return new Response(JSON.stringify({ ok: false, code: 'method-not-allowed', message: 'method not allowed; allowed: ' + allowed.join(', ') }), {
     status: 405,
     headers: { 'content-type': 'application/json; charset=utf-8', allow: allowed.join(', ') },
   })

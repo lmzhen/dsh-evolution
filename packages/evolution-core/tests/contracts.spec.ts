@@ -66,9 +66,12 @@ describe('G0 frozen contracts', () => {
     expect(errorText('e-324-restricted-preset-unavailable', { a1: 'restrictor-mount-failed' })).toContain('restrictor-mount-failed')
   })
 
-  it('provides the shared JSON response helpers', () => {
+  it('provides the shared JSON response helpers', async () => {
     expect(json(200, { ok: true }).status).toBe(200)
-    expect(methodNotAllowed(['GET']).status).toBe(405)
+    const response = methodNotAllowed(['GET'])
+    expect(response.status).toBe(405)
+    expect(await response.json()).toMatchObject({ ok: false, code: 'method-not-allowed' })
+    expect(response.headers.get('allow')).toBe('GET')
   })
 })
 
