@@ -1,6 +1,6 @@
 // @tier fast
 import { describe, expect, it } from 'vitest'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
@@ -19,6 +19,25 @@ describe('merge state v4 migration', () => {
     const result = await migrateMergeStateToV4(nodeEvolutionIo(), home)
     expect(result.ok).toBe(true)
     expect(await readV4Readiness(nodeEvolutionIo(), home)).toMatchObject({ ok: true, schema: 4 })
+  })
+
+  it('M3-06: migrates a v1 state FILE through v2→v3→v4 instead of refusing the home', async () => {
+    const home = await tempRoot('dsh-merge-v1-')
+    await mkdir(join(home, 'merge'), { recursive: true })
+    const v1 = {
+      schemaVersion: 1,
+      rows: [{
+        id: 'p1', pairKey: 'a\u0000b', a: 'a', b: 'b', state: 'pending',
+        decision: { shouldMerge: true, mode: 'merge-into-existing', target: 'a', sources: ['b'], rationale: 'same' },
+        target: { requested: 'a' }, origin: 'human', createdAt: 'c', updatedAt: 'u',
+      }],
+    }
+    await writeFile(statePath(home), JSON.stringify(v1) + '\n')
+    const result = await migrateMergeStateToV4(nodeEvolutionIo(), home)
+    expect(result.ok).toBe(true)
+    expect(await readV4Readiness(nodeEvolutionIo(), home)).toMatchObject({ ok: true, schema: 4 })
+    const migrated = JSON.parse(await readFile(statePath(home), 'utf8')) as { rows?: unknown[] }
+    expect(migrated.rows).toHaveLength(1)
   })
 
   it('repairs a v3 state whose v2 migration journal is still pending', async () => {

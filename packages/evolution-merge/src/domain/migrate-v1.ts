@@ -10,6 +10,11 @@ export interface LegacyMergeRow {
   readonly queue?: 'pending' | 'retry' | 'skipped'
   readonly failure?: unknown
   readonly decision?: unknown
+  /** v1 rows carried these too; dropping them turned a valid skipped row into a quarantine. */
+  readonly reason?: unknown
+  readonly expired?: unknown
+  readonly targetRevision?: string
+  readonly sourceRevision?: string
   readonly runId?: string
   readonly unitId?: string
   readonly origin?: 'agent' | 'human'
@@ -30,6 +35,10 @@ export interface V2Row {
   readonly queue: 'verify' | 'pending' | 'fuse' | 'skipped'
   readonly failure?: unknown
   readonly decision?: unknown
+  readonly reason?: unknown
+  readonly expired?: unknown
+  readonly targetRevision?: string
+  readonly sourceRevision?: string
   readonly runId?: string
   readonly unitId?: string
   readonly origin?: 'agent' | 'human'
@@ -52,6 +61,10 @@ export function migrateV1Row(row: LegacyMergeRow): V2Row {
     queue,
     ...(row.failure === undefined ? {} : { failure: row.failure }),
     ...(row.decision === undefined ? {} : { decision: row.decision }),
+    ...(row.reason === undefined ? {} : { reason: row.reason }),
+    ...(row.expired === undefined ? {} : { expired: row.expired }),
+    ...(row.targetRevision === undefined ? {} : { targetRevision: row.targetRevision }),
+    ...(row.sourceRevision === undefined ? {} : { sourceRevision: row.sourceRevision }),
     ...(row.runId === undefined ? {} : { runId: row.runId }),
     ...(row.unitId === undefined ? {} : { unitId: row.unitId }),
     ...(row.origin === undefined ? {} : { origin: row.origin }),

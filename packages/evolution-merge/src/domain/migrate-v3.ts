@@ -1,6 +1,7 @@
 /** Pure v2 -> v3 state mapping. IO/backup lives in the migration runner. */
 import type { MergeDecision, MergeFailure } from '../contracts.ts'
 import type { FuseRowV3, PendingRowV3, SkippedRowV3, V3Row, VerifyRowV3 } from './row-v3.ts'
+import { migrateV1Row, type LegacyMergeRow } from './migrate-v1.ts'
 
 interface V2Row {
   readonly id?: unknown; readonly pairKey?: unknown; readonly a?: unknown; readonly b?: unknown
@@ -29,10 +30,16 @@ function originOf(value: unknown): 'agent' | 'human' | 'system' { return value =
 export function migrateV2ToV3(raw: unknown): V3Migration {
   const state = raw as V2State
   if (state === null || typeof state !== 'object' || !Array.isArray(state.rows)) return blocked('v2 state is not {rows[]}')
-  if (state.schemaVersion !== 2 && state.schemaVersion !== undefined) return blocked('v2 state schemaVersion is ' + String(state.schemaVersion))
+  // M3-06: a v1 file reaches this gate too (the documented chain is v1/v2/v3 → v4).
+  // Map its rows through the pure v1→v2 adapter first instead of refusing the home.
+  const version = state.schemaVersion
+  if (version !== undefined && version !== 1 && version !== 2) return blocked('v2 state schemaVersion is ' + String(version))
+  const rawRows = version === 1
+    ? (state.rows as LegacyMergeRow[]).map(row => migrateV1Row(row) as unknown as V2Row)
+    : state.rows as V2Row[]
   const rows: V3Row[] = []
   const quarantine: QuarantinedRow[] = []
-  for (const value of state.rows as V2Row[]) {
+  for (const value of rawRows) {
     if (!text(value.id) || !text(value.pairKey) || !text(value.a) || !text(value.b)) { quarantine.push({ reason: 'v2 row identity is incomplete', raw: value }); continue }
     if (!text(value.state) || !text(value.createdAt) || !text(value.updatedAt)) { quarantine.push({ reason: 'v2 row state/timestamps are incomplete', raw: value }); continue }
     const base = { id: value.id, pairKey: value.pairKey, a: value.a, b: value.b, version: 0, createdAt: value.createdAt, updatedAt: value.updatedAt, origin: originOf(value.origin), ...(failureOf(value.failure) === undefined ? {} : { failure: failureOf(value.failure)! }) }

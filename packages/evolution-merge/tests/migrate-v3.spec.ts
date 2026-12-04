@@ -22,6 +22,18 @@ it('maps all five v2 states and preserves identity', () => {
   expect(result.state.rows[4]).toMatchObject({ state: 'skipped', reason: 'expired', expiredAt: Date.parse('u') })
 })
 
+it('M3-06: a v1 file enters the v2→v3 gate through the v1 row adapter', () => {
+  const result = migrateV2ToV3({ schemaVersion: 1, rows: [
+    row('pending', { target: { requested: 'a' }, decision, attempts: 0 }),
+    row('skipped', { reason: 'expired' }),
+  ] })
+  expect(result.ok).toBe(true)
+  if (!result.ok) return
+  expect(result.state.schemaVersion).toBe(3)
+  expect(result.state.rows[0]).toMatchObject({ state: 'pending', target: 'a' })
+  expect(result.state.rows[1]).toMatchObject({ state: 'skipped', reason: 'expired' })
+})
+
 it('quarantines half rows and missing decision', () => {
   const half = migrateV2ToV3({ schemaVersion: 2, rows: [{ id: 'x' }] })
   expect(half.ok).toBe(true)
