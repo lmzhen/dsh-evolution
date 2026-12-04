@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "entry": "src/index.js",
   "bundle": "src/index.bundle.js",
-  "bundleSha256": "b3ccb5b9c05dd3a1ab42840673854b3a56ddd6c80da7e88433651b95888e42d4",
-  "sourceSha256": "e20613df2b56e598689f1c6ba85026446f1a337b82a38a16ada663dba34a703a",
+  "bundleSha256": "e5cc43ce8d7694d24f6c3c317b0dad06e61d5816c9374b377aca3f803f39495c",
+  "sourceSha256": "b71eaf99d039117d7a82b323a3f72d250a5dab521e99f1ccd8926a65b1a68e27",
   "sourceFiles": [
     {
       "path": "src/engine.js",
@@ -11,11 +11,11 @@
     },
     {
       "path": "src/index.js",
-      "sha256": "9f976eea765259ede376fbea6a7f3e473801fcf873c17be0b417776d63932358"
+      "sha256": "22ceebbfac6d3be23125c76a6906c1c5c8f6193f5665f3621dd2583708bdfc32"
     },
     {
       "path": "src/report-map.js",
-      "sha256": "2480f320bc8cb76e6d933e772010736ca26ba7e2ea82745475d57401e364ea81"
+      "sha256": "7a30763e08016de5d4be9ee26a3d04d2e8fb67a7075c1ab3fa47b7fe86e753f9"
     },
     {
       "path": "vendor/skill-merge-pipeline/src/arch-rules.js",

@@ -4,12 +4,19 @@ export function pairKeyOf(a, b) {
   return [a, b].sort().join('\u0000')
 }
 
+/** One arm reader for both mappers: `arms` (plural) is canonical, `arm` legacy. */
+function armsOf(p) {
+  if (Array.isArray(p.arms)) return p.arms
+  if (Array.isArray(p.arm)) return p.arm
+  return []
+}
+
 export function toCandidateFact(p) {
   return {
     score: p.rank_score ?? p.score,
-    arms: Array.isArray(p.arm) ? p.arm : (Array.isArray(p.arms) ? p.arms : []),
+    arms: armsOf(p),
     reason: p.reason,
-    source: 'lexical'
+    source: p.rank_source ?? 'engine'
   }
 }
 
@@ -24,7 +31,7 @@ export function toReportPair(p, runId = 'engine') {
     candidate: toCandidateFact(p),
     gate: { level: p.level, verdict: p.verdict_id, heuristic: p.heuristic === true },
     decision: undefined,
-    outcome: p.verdict_id === 1 ? 'pending' : 'kept',
+    outcome: p.error ? 'failed' : (p.verdict_id === 1 ? 'pending' : 'kept'),
     target: undefined,
     archived: [],
     unitId: undefined,
@@ -37,27 +44,15 @@ export function toReportPair(p, runId = 'engine') {
   }
 }
 
-export function mapReport(report, runId = 'engine') {
-  const doc = report.reportDoc ?? report
-  const pairs = (doc.pairs_final ?? []).map(p => toReportPair(p, runId))
-  return {
-    schemaVersion: 1,
-    runId,
-    kind: 'merge',
-    pairs,
-    notes: [],
-    scope: { candidatePairs: doc.stage2_candidates ? doc.stage2_candidates.candidate_pairs : pairs.length, queueBefore: { pending: 0, retry: 0, skipped: 0 } }
-  }
-}
 export function toEngineCandidate(p, fallback = '') {
   const level = p.level === 'L2(audit)' ? 'L2' : p.level
   return {
     a: p.a,
     b: p.b,
     score: p.rank_score ?? p.score,
-    arms: Array.isArray(p.arms) ? p.arms : (Array.isArray(p.arm) ? p.arm : []),
+    arms: armsOf(p),
     reason: fallback || p.reason,
-    source: 'engine',
+    source: p.rank_source ?? 'engine',
     gate: {
       level,
       verdict: p.verdict_id,
@@ -89,9 +84,6 @@ export function selectWithErrors(report) {
     if (typeof row.a !== 'string' || typeof row.b !== 'string') return true
     return !errors.has(pairKeyOf(row.a, row.b))
   })
-  for (const candidate of base.candidates) {
-    if (candidate.gate?.level !== 'L2') reportOnly.push(candidate)
-  }
   const skipped = base.skipped.filter(item => !errors.has(item.pairKey))
   for (const row of rows) {
     if (row.error !== true) continue

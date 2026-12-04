@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-evolution-merge-engine",
-  "description": "Vendored skill-merge Node pipeline engine (byte-identical upstream) for DSH evolution-merge",
+  "description": "Vendored skill-merge Node pipeline engine (upstream plus declared type patches) for DSH evolution-merge",
   "version": "0.63.0",
   "type": "module",
   "main": "lib/index.js",
@@ -17,13 +17,12 @@
     "locale/*.json",
     "lib/",
     "data/",
-    "vendor/skill-merge-pipeline/models/registry.json",
-    "vendor/skill-merge-pipeline/models/pca64/",
     "LICENSE",
     "NOTICE",
     "UPSTREAM.json"
   ],
   "scripts": {
+    "prepare": "node scripts/build.mjs",
     "build": "node scripts/build.mjs",
     "test": "node --test \"vendor/skill-merge-pipeline/test/*.test.js\"",
     "verify:upstream": "node verify-upstream.mjs",

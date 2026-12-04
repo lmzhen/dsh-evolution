@@ -1,14 +1,22 @@
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { join, resolve } from 'node:path'
+import { createRequire } from 'node:module'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const repoRoot = resolve(root, '..', '..', '..')
+const require = createRequire(import.meta.url)
+// PKG-05: the old three-level walk only matched the platform checkout; resolve
+// esbuild through Node instead so a plugin-only checkout rebuilds the bundle.
+let esbuildPath
+try {
+  esbuildPath = join(dirname(require.resolve('esbuild')), '..', 'bin', 'esbuild')
+} catch {
+  esbuildPath = join(root, '..', '..', '..', 'node_modules', '.bin', process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild')
+}
 // The published lib is derived from the checked-in bundle. Rebuild it when
 // esbuild is installed; otherwise require the checked-in source fingerprint.
-const esbuildPath = join(repoRoot, 'node_modules', '.bin', process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild')
 if (existsSync(esbuildPath)) {
   execFileSync(process.execPath, [join(root, 'scripts', 'bundle-source.mjs')], { cwd: root, stdio: 'inherit' })
 }
@@ -20,8 +28,6 @@ const assetPaths = [
   'data/minhash_params.json',
   'lib/vendor/skill-merge-pipeline/models/registry.json',
   'lib/vendor/skill-merge-pipeline/models/pca64/proj.f32',
-  'vendor/skill-merge-pipeline/models/registry.json',
-  'vendor/skill-merge-pipeline/models/pca64/proj.f32',
 ]
 const sha256 = file => createHash('sha256').update(readFileSync(file)).digest('hex')
 
@@ -29,12 +35,12 @@ rmSync(lib, { recursive: true, force: true })
 mkdirSync(join(lib, 'vendor', 'skill-merge-pipeline', 'models'), { recursive: true })
 const sourcePath = join(root, 'src', 'index.bundle.js')
 const source = readFileSync(sourcePath, 'utf8')
-if (!/var VERSION = "[^"]*";/.test(source)) throw new Error('engine bundle has no VERSION marker')
+const engineVersion = /var VERSION = "([^"]*)";/.exec(source)?.[1]
+if (engineVersion === undefined) throw new Error('engine bundle has no VERSION marker')
 const bundledRegistryPath = 'return path6.join(__dirname, "..", "..", "models", "registry.json");'
 const shippedRegistryPath = 'return path6.join(__dirname, "vendor", "skill-merge-pipeline", "models", "registry.json");'
 if (!source.includes(bundledRegistryPath)) throw new Error('engine bundle has no default registry path marker')
 const output = source
-  .replace(/var VERSION = "[^"]*";/, 'var VERSION = "' + version + '";')
   // The bundle flattens src/models/registry.js into lib/index.js, so its
   // two-level default path would resolve to node_modules/@lmzhen/models.
   // Point it at the registry copied beside the bundle instead.
@@ -51,6 +57,7 @@ for (const rel of assetPaths) if (!existsSync(join(root, rel))) throw new Error(
 const manifest = {
   schemaVersion: 1,
   version,
+  engineVersion,
   sourceBundleSha256: sha256(sourcePath),
   sourceBundleBytes: statSync(sourcePath).size,
   outputSha256: sha256(join(lib, 'index.js')),

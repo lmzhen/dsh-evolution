@@ -1,13 +1,22 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '..')
-const repoRoot = resolve(root, '..', '..', '..')
-const esbuild = join(repoRoot, 'node_modules', '.bin', process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild')
+const require = createRequire(import.meta.url)
+// PKG-05: resolve esbuild through Node's resolver, so both the platform
+// checkout (three levels up) and this plugin's two-level repo find it.
+let esbuild
+try {
+  esbuild = join(dirname(require.resolve('esbuild')), '..', 'bin', 'esbuild')
+} catch {
+  esbuild = [join(root, '..', '..', 'node_modules', '.bin', process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild'), join(root, '..', '..', '..', 'node_modules', '.bin', process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild')].find(candidate => fileExists(candidate)) ?? join(root, '..', '..', '..', 'node_modules', '.bin', process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild')
+}
+function fileExists(path) { try { return statSync(path).isFile() } catch { return false } }
 const bundlePath = join(root, 'src', 'index.bundle.js')
 const manifestPath = join(root, 'src', 'index.bundle.manifest.json')
 const sha = b => createHash('sha256').update(b).digest('hex')
@@ -34,7 +43,7 @@ const result = spawnSync(esbuild, [
   '--bundle', '--format=esm', '--platform=node', '--target=node20',
   '--external:onnxruntime-node',
   '--outfile=' + bundlePath,
-], { cwd: repoRoot, stdio: 'inherit', shell: process.platform === 'win32' })
+], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' })
 if (result.error) throw result.error
 if ((result.status ?? 1) !== 0) process.exit(result.status ?? 1)
 const bundleSha256 = sha(Buffer.from(readFileSync(bundlePath, 'utf8').replace(/\r\n/g, '\n')))
