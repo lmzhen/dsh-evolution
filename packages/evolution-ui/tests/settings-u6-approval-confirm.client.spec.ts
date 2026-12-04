@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createElement } from 'react'
 import type { ApprovalApi, PendingRow } from '../src/panels/settings/api.ts'
-import { formatText, type MessageKey } from '../src/panels/settings/messages.ts'
+import { formatText, type MessageKey } from './settings-copy.ts'
 import { PendingCard, confirmModeFrom, type PendingCardFace } from '../src/panels/settings/PendingCard.ts'
 
 /** One row, the shape the pending window reports. */

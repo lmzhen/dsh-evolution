@@ -7,7 +7,6 @@
  * @module @deepseek-ai/dsh-evolution-ui/panels/settings/messages
  */
 import { dictionaries as generatedDictionaries } from '@lmzhen/dsh-evolution-client-kit/generated/i18n/evolution-settings'
-import { fillTemplate as fill } from '@lmzhen/dsh-evolution-client-kit'
 import type { SupportedLocale } from '@lmzhen/dsh-evolution-client-kit/generated/i18n'
 
 /** Locale namespace this bundle registers. */
@@ -41,21 +40,4 @@ export type MessageKey = keyof typeof dictionaries.zh
 export function message(key: MessageKey, language: SupportedLocale = 'en'): string {
   const dictionary = dictionaries[language] as Readonly<Record<string, string>>
   return dictionary[key] ?? dictionaries.en[key] ?? key
-}
-
-/** Fill one template's `{slot}` placeholders through the shared client contract. */
-export { fill }
-
-/**
- * Resolve one message and fill its slots in one step.
- * @param key - the message key.
- * @param values - substitutions keyed by slot name.
- * @param language - supported locale; defaults to English.
- * @returns the copy a reader sees.
- */
-export function formatText(key: MessageKey, values?: Readonly<Record<string, string | number>>, language: SupportedLocale = 'en'): string {
-  const oneKey = (key + '.one') as MessageKey
-  const singular = values?.n === 1 ? message(oneKey, language) : undefined
-  const text = singular !== undefined && singular !== oneKey ? singular : message(key, language)
-  return values === undefined ? text : fill(text, values)
 }

@@ -5,7 +5,7 @@
  * are the ones a caller depends on: a supplied slot is substituted, an UNKNOWN one is left standing.
  */
 import { describe, expect, it } from 'vitest'
-import { fill, formatText, dictionaries } from '../src/panels/settings/messages.ts'
+import { fill, formatText, dictionaries } from './settings-copy.ts'
 const en = dictionaries.en
 const zh = dictionaries.zh
 

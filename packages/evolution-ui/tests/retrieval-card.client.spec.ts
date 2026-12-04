@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createElement } from 'react'
 import { RetrievalCard, type RetrievalOperations } from '../src/panels/settings/RetrievalCard.ts'
-import { formatText } from '../src/panels/settings/messages.ts'
+import { formatText } from './settings-copy.ts'
 
 const t = (key: string, values?: Readonly<Record<string, string | number>>): string => formatText(key as never, values, 'zh')
 

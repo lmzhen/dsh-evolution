@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { createElement } from 'react'
 import type { ApprovalApi, PendingRow } from '../src/panels/settings/api.ts'
-import { formatText, message, type MessageKey } from '../src/panels/settings/messages.ts'
+import { formatText, message, type MessageKey } from './settings-copy.ts'
 import { PendingCard } from '../src/panels/settings/PendingCard.ts'
 
 const row: PendingRow = {

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { render, screen, waitFor, cleanup } from '@testing-library/react'
 import { createElement } from 'react'
 import { CSS } from '../src/panels/settings/styles.ts'
-import { formatText, message, type MessageKey } from '../src/panels/settings/messages.ts'
+import { formatText, message, type MessageKey } from './settings-copy.ts'
 import { PendingCard } from '../src/panels/settings/PendingCard.ts'
 import type { ApprovalApi } from '../src/panels/settings/api.ts'
 

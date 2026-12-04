@@ -15,7 +15,7 @@ import { createElement } from 'react'
 import { FAMILY_VERSION } from '../src/panels/settings/generated-about.ts'
 import { apply, inject, PRODUCT_BUNDLE, SECTION_ID, SECTION_ORDER } from '../src/panels/settings/index.ts'
 import { CLIENT_PARAM_SECTIONS } from '../src/panels/settings/generated-params.ts'
-import { formatText, NAMESPACE_TITLES, type MessageKey } from '../src/panels/settings/messages.ts'
+import { formatText, NAMESPACE_TITLES, type MessageKey } from './settings-copy.ts'
 
 /** The copy the page renders, resolved the way the registered translator resolves it. */
 const t = (key: MessageKey, values?: Readonly<Record<string, string | number>>): string => formatText(key, values, 'zh')

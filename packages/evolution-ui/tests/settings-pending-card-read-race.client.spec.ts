@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import { cleanup, render } from '@testing-library/react'
 import { createElement } from 'react'
-import { formatText } from '../src/panels/settings/messages.ts'
+import { formatText } from './settings-copy.ts'
 import { PendingCard, type PendingCardFace } from '../src/panels/settings/PendingCard.ts'
 
 // `createElement` narrowed for the renderer, exactly as PendingCard.client.spec.ts does: this package
