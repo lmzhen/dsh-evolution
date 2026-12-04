@@ -17,7 +17,8 @@ import EvolutionApproval from '@deepseek-ai/dsh-evolution-approval'
 import * as ToolSkillManage from '../src/index.ts'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { readFile } from 'node:fs/promises'
-import { skillPlatformVersion } from '../src/skill-observations.ts'
+import { realpathSync } from 'node:fs'
+import { flushObservations, fakeObservationFs, observationVersion } from './observation-fixture.ts'
 import { join } from 'node:path'
 import { tempHome } from '../../test-support/temp-home.ts'
 import { provideActivationReady } from '../../test-support/activation.ts'
@@ -56,10 +57,11 @@ function legacyReadFrames(name: string): readonly unknown[] {
   ]
 }
 
-function observe(ctx: Context, path: string, session: object): void {
-  const version = skillPlatformVersion(path)
+function observe(ctx: Context, path: string, session: object): Promise<void> {
+  const version = observationVersion(path)
   expect(version).toBeDefined()
-  ctx.emit('fs/observed', { targetKey: path, displayPath: path } as never, { kind: 'present', version: version! }, { agent: { session } })
+  ctx.emit('fs/observed', { targetKey: realpathSync.native(path), displayPath: path } as never, { kind: 'present', version: version! }, { agent: { session } })
+  return flushObservations()
 }
 
 function skillBody(name: string, body = 'Body.'): string {
@@ -79,6 +81,7 @@ function skillPath(root: string, name: string): string {
 async function setup(config: Record<string, unknown> = { skillWriteConfirm: 'ask' }): Promise<{ ctx: Context; root: string }> {
   const root = await tempHome('dsh-write-gates-')
   const ctx = new Context()
+  ;(ctx.provide as unknown as (name: string, value: unknown) => void).call(ctx, 'fs', fakeObservationFs)
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)
@@ -134,7 +137,7 @@ describe('write gates: read-before-write (E-318)', () => {
     const { ctx, root } = await setup()
     await createTarget(ctx, 'gate-read')
     const session = sessionOf('subagent', readFrames('gate-read'))
-    observe(ctx, skillPath(root, 'gate-read'), session)
+    await observe(ctx, skillPath(root, 'gate-read'), session)
     const accepted = await callTool(
       ctx,
       { action: 'patch', summary: 'test patch', name: 'gate-read', old_string: 'Body.', new_string: 'Rewritten.' },
@@ -172,7 +175,7 @@ describe('write gates: read-before-write (E-318)', () => {
     const { ctx, root } = await setup()
     await createTarget(ctx, 'gate-foreground')
     const session = sessionOf(undefined, readFrames('gate-foreground'))
-    observe(ctx, skillPath(root, 'gate-foreground'), session)
+    await observe(ctx, skillPath(root, 'gate-foreground'), session)
     const accepted = await callTool(
       ctx,
       { action: 'patch', summary: 'test patch', name: 'gate-foreground', old_string: 'Body.', new_string: 'Operator edit.' },
@@ -220,7 +223,7 @@ describe('write gates: support-file read (P2-27)', () => {
     expect(valueOf(refused).message).toContain('references/x.md')
     expect(await readFile(path, 'utf8')).toBe('original')
     const allowedSession = sessionOf('subagent', fileReadFrames(path))
-    observe(ctx, path, allowedSession)
+    await observe(ctx, path, allowedSession)
     const allowed = await callTool(ctx, { action: 'write_file', name: 'support-gate', file_path: 'references/x.md', file_content: 'seen' }, allowedSession)
     expect(valueOf(allowed).ok, valueOf(allowed).message).toBe(true)
     expect(await readFile(path, 'utf8')).toBe('seen')

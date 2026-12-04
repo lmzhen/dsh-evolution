@@ -7,13 +7,15 @@ interface Entry {
   version: number
 }
 
-function fakeFs(): PlatformFs {
+function fakeFs(directories: readonly string[] = []): PlatformFs {
   const files = new Map<string, Entry>()
+  const dirs = new Set(directories)
   const aliases = new Map<string, string>()
   let nextVersion = 1
   const keyOf = (path: string): string => aliases.get(path) ?? path
   const target = (path: string): { targetKey: string; displayPath: string } => ({ targetKey: keyOf(path), displayPath: path })
-  const info = (key: string): { version: string; type: 'file'; size: number } | undefined => {
+  const info = (key: string): { version: string; type: string; size?: number } | undefined => {
+    if (dirs.has(key)) return { version: 'dir-1', type: 'directory' }
     const entry = files.get(key)
     return entry === undefined ? undefined : { version: String(entry.version), type: 'file', size: Buffer.byteLength(entry.content, 'utf8') }
   }
@@ -28,13 +30,6 @@ function fakeFs(): PlatformFs {
       if (expected?.kind === 'createIfAbsent' && current !== undefined) throw Object.assign(new Error('exists'), { code: 'FS_ALREADY_EXISTS' })
       if (expected?.kind === 'replaceIfVersion' && (current === undefined || String(current.version) !== expected.version)) throw stale(t.displayPath)
       files.set(t.targetKey, { content, version: nextVersion++ })
-    },
-    async editText(t, edit, expected) {
-      const current = files.get(t.targetKey)
-      if (current === undefined || (expected !== undefined && String(current.version) !== expected.version)) throw stale(t.displayPath)
-      const count = current.content.split(edit.oldString).length - 1
-      if (count !== 1) throw Object.assign(new Error('edit mismatch'), { code: 'FS_EDIT_NOT_FOUND' })
-      files.set(t.targetKey, { content: current.content.replace(edit.oldString, edit.newString), version: nextVersion++ })
     },
     async deleteFile(t, expected) {
       const current = files.get(t.targetKey)
@@ -92,7 +87,7 @@ describe('platformEvolutionIo', () => {
     expect(await io.readText('/skills/a/SKILL.md')).toBe('new')
   })
 
-  it('transacts a present file through a guarded edit and rejects stale versions', async () => {
+  it('transacts a present file through a guarded whole write and preserves the task bytes', async () => {
     const io = platformEvolutionIo(fakeFs())
     await io.writeText('/skills/a/SKILL.md', 'old')
     await io.transact!('/skills/a/SKILL.md', async current => {
@@ -102,6 +97,25 @@ describe('platformEvolutionIo', () => {
     expect(await io.readText('/skills/a/SKILL.md')).toBe('new')
     await expect(io.transact!('/skills/a/SKILL.md', async current => current === 'new' ? 'newer' : current)).resolves.toBeUndefined()
     expect(await io.readText('/skills/a/SKILL.md')).toBe('newer')
+  })
+
+  it('G04/C7-02: transact writes the task text verbatim instead of re-deriving line endings', async () => {
+    const io = platformEvolutionIo(fakeFs())
+    await io.writeText('/skills/a/SKILL.md', 'one\r\ntwo\r\n')
+    await io.transact!('/skills/a/SKILL.md', async () => 'one\ntwo\n')
+    expect(await io.readText('/skills/a/SKILL.md')).toBe('one\ntwo\n')
+  })
+
+  it('G04/C7-02: copy/rename/remove refuse directory targets instead of reading them as text', async () => {
+    const io = platformEvolutionIo(fakeFs(['/skills/tree']))
+    const operations = [
+      () => io.copy('/skills/tree', '/skills/tree-copy'),
+      () => io.rename('/skills/tree', '/skills/tree-moved'),
+      () => io.remove('/skills/tree'),
+    ]
+    for (const operation of operations) {
+      await expect(operation()).rejects.toMatchObject({ code: 'EVOLUTION_IO_UNSUPPORTED' })
+    }
   })
 
   it('creates and deletes inside one transaction without writing a no-op', async () => {

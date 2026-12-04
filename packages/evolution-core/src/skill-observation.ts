@@ -131,6 +131,17 @@ export function skillHostIdentity(hostPath: string): string | undefined {
   }
 }
 
+/**
+ * The same `skillpath:` identity from a platform `FsTarget.targetKey`, which the
+ * platform already resolved (realpath for the local backend). This is the G04
+ * observation identity: the listener no longer re-resolves host paths itself.
+ * @param targetKey - platform target key (stable identity, opaque to features).
+ * @returns the family's canonical target identity.
+ */
+export function skillIdentityFromTargetKey(targetKey: string): string {
+  return 'skillpath:' + createHash('sha256').update(targetKey.replaceAll('\\', '/')).digest('hex')
+}
+
 export class SkillObservationStore {
   private byOwner = new WeakMap<SkillObservationOwner, Map<string, SkillObservation>>()
 

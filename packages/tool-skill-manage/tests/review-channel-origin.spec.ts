@@ -19,8 +19,9 @@ import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import * as ToolSkillManage from '../src/index.ts'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { clearReviewChannel, markReviewChannel, withReviewContext } from '@deepseek-ai/dsh-evolution-core'
-import { skillPlatformVersion } from '../src/skill-observations.ts'
+import { flushObservations, fakeObservationFs, observationVersion } from './observation-fixture.ts'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -36,6 +37,7 @@ async function setup() {
   const previousHome = process.env.DSH_HOME
   process.env.DSH_HOME = root
   const ctx = activationReadyContext()
+  ;(ctx.provide as unknown as (name: string, value: unknown) => void).call(ctx, 'fs', fakeObservationFs)
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(EvolutionIoRegistry)
   await ctx.plugin(NodeIo)
@@ -61,11 +63,12 @@ async function setup() {
   // A library-level refusal rides the structured payload: `ok: false` with the
   // reason in `message` (`isError` stays false — only a schema reject sets it).
   const okOf = (result: { value?: unknown }): boolean => (result.value as { ok?: boolean } | undefined)?.ok === true
-  const observe = (sessionId: string, name: string): void => {
+  const observe = async (sessionId: string, name: string): Promise<void> => {
     const path = join(root, 'skills', name, 'SKILL.md')
-    const version = skillPlatformVersion(path)
+    const version = observationVersion(path)
     expect(version).toBeDefined()
-    ctx.emit('fs/observed', { targetKey: path, displayPath: path } as never, { kind: 'present', version: version! }, { agent: { session: sessionFor(sessionId) } })
+    ctx.emit('fs/observed', { targetKey: realpathSync.native(path), displayPath: path } as never, { kind: 'present', version: version! }, { agent: { session: sessionFor(sessionId) } })
+    await flushObservations()
   }
   return {
     root,
@@ -122,7 +125,7 @@ describe('review-channel origin (S2.2, v37 P1-2)', () => {
       const blocked = await withReviewContext({ reviewId: 'read-proof', runId: 'read-proof', reads: new Set<string>() }, async () =>
         await run(MARKED_SESSION, { action: 'update', name: 'run-read-skill', content: skill('run-read-skill', 'Body v2.') }))
       expect(okOf(blocked)).toBe(false)
-      observe(MARKED_SESSION, 'run-read-skill')
+      await observe(MARKED_SESSION, 'run-read-skill')
       const allowed = await withReviewContext({ reviewId: 'read-proof', runId: 'read-proof', reads: new Set(['run-read-skill']) }, async () =>
         await run(MARKED_SESSION, { action: 'update', name: 'run-read-skill', content: skill('run-read-skill', 'Body v3.') }))
       expect(okOf(allowed), messageOf(allowed)).toBe(true)
@@ -180,7 +183,7 @@ describe('review-channel origin (S2.2, v37 P1-2)', () => {
       expect(messageOf(review)).toContain('受保护（pinned）')
       // The review plugin clears the mark on the next `{ kind: 'user' }` message.
       clearReviewChannel(MARKED_SESSION)
-      observe(MARKED_SESSION, 'window-skill')
+      await observe(MARKED_SESSION, 'window-skill')
       const afterUser = await run(MARKED_SESSION, { action: 'update', name: 'window-skill', content: skill('window-skill', 'Body v3.') })
       expect(okOf(afterUser), messageOf(afterUser)).toBe(true)
       expect(messageOf(afterUser)).not.toContain('受保护')

@@ -2,29 +2,29 @@
  * The skill-domain listener for platform `fs/observed`.
  *
  * A successful platform read (generic `read`, `str_replace_editor view`, etc.)
- * emits one synchronous observation. This listener maps that host path to a
+ * emits one synchronous observation. This listener maps that display path to a
  * skill target and records the platform's opaque freshness token for the exact
  * reading session. It is deliberately limited to recording: no write behavior,
  * no lock, and no version reinterpretation live here.
  *
+ * G04: the handler itself stays synchronous (the platform rejects a throwing
+ * observer), but all byte/version work goes through `ctx.fs` on a queued task.
+ * The version string is the platform's `FsVersion`; this package never derives
+ * one from `stat` fields.
+ *
  * @module @deepseek-ai/dsh-tool-skill-manage/skill-observations
  */
-import { closeSync, fstatSync, openSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import type {} from '@deepseek-ai/dsh-fs'
+import type { FileSystem, FsObservation, FsTarget } from '@deepseek-ai/dsh-fs'
 import { contentHash, sessionAudited, ToolDispatchNormalizer } from '@deepseek-ai/dsh-evolution-core'
-import { parseFrontmatter, SkillObservationStore, skillHostIdentity, skillTargetFromHostPath } from '@deepseek-ai/dsh-evolution-core/skills'
+import { parseFrontmatter, SkillObservationStore, skillIdentityFromTargetKey, skillTargetFromHostPath, type SkillTarget } from '@deepseek-ai/dsh-evolution-core/skills'
 
 /** Actor shape the platform carries on `fs/observed`. */
 type ObservationActor = { agent?: { session?: object } } | undefined
 
-/**
- * Register the listener for one tool-plugin context.
- * @param ctx - the plugin context; its effect owns the listener and the store.
- * @param root - absolute skills root captured at apply time.
- * @returns the store the future SkillWriteService reads; also cleared on dispose.
- */
+/** The platform filesystem surface this listener consumes (structurally `ctx.fs`). */
+type ObservationFs = Pick<FileSystem, 'readText' | 'stat' | 'resolve'>
+
 interface SkillResultEventData {
   readonly isError?: unknown
   readonly message?: { readonly source?: { readonly callId?: unknown }; readonly content?: unknown }
@@ -41,23 +41,46 @@ function resultText(content: unknown): string {
   return parts.join('\n')
 }
 
-function recordSkillToolRead(store: SkillObservationStore, root: string, session: object, text: string): void {
+function observationFs(ctx: Context): ObservationFs | undefined {
+  const direct = (ctx as Context & { fs?: ObservationFs }).fs
+  if (direct !== undefined) return direct
+  return (ctx as Context & { get?(name: string): unknown }).get?.('fs') as ObservationFs | undefined
+}
+
+/**
+ * Record one platform read only when the bytes belong to the version the event
+ * named: read first, then re-stat; a change between the two makes the version
+ * differ from the event and the observation is dropped.
+ */
+async function captureObserved(fs: ObservationFs, store: SkillObservationStore, owner: object, target: FsTarget, version: string, recorded: SkillTarget): Promise<void> {
+  try {
+    const content = await fs.readText(target)
+    const info = await fs.stat(target)
+    if (info === undefined || info.type !== 'file' || String(info.version) !== version) return
+    store.record(owner, { ...recorded, identityKey: skillIdentityFromTargetKey(String(target.targetKey)) }, { kind: 'present', version: contentHash(content) })
+  } catch {
+    // Observation is advisory; a failed read must not surface in the read tool.
+  }
+}
+
+async function recordSkillToolRead(ctx: Context, store: SkillObservationStore, root: string, session: object, text: string): Promise<void> {
+  const fs = observationFs(ctx)
+  if (fs === undefined) return
   const base = /Base directory for this skill: ([^\n]+)/.exec(text)?.[1]?.trim()
   const instructions = /<skill_instructions>\n([\s\S]*?)\n<\/skill_instructions>/.exec(text)?.[1]
   if (base === undefined || instructions === undefined) return
-  const path = join(base, 'SKILL.md')
-  let markdown: string
+  const path = base.replace(/[\\/]+$/, '') + '/SKILL.md'
+  const recorded = skillTargetFromHostPath(root, path)
+  if (recorded === undefined) return
   try {
-    markdown = readFileSync(path, 'utf8')
+    const target = await fs.resolve(path)
+    const markdown = await fs.readText(target)
+    const parsed = parseFrontmatter(markdown)
+    if (parsed === null || parsed.body.trim() !== instructions.trim()) return
+    store.record(session, { ...recorded, identityKey: skillIdentityFromTargetKey(String(target.targetKey)) }, { kind: 'present', version: contentHash(markdown) })
   } catch {
-    return
+    // Same advisory rule as the fs/observed path.
   }
-  const parsed = parseFrontmatter(markdown)
-  if (parsed === null || parsed.body.trim() !== instructions.trim()) return
-  const target = skillTargetFromHostPath(root, path)
-  const identityKey = skillHostIdentity(path)
-  if (target === undefined || identityKey === undefined) return
-  store.record(session, { ...target, identityKey }, { kind: 'present', version: contentHash(markdown) })
 }
 
 export function installSkillObservationListener(ctx: Context, root: string, store: SkillObservationStore = new SkillObservationStore()): SkillObservationStore {
@@ -75,64 +98,25 @@ export function installSkillObservationListener(ctx: Context, root: string, stor
     const signal = dispatches.settledSignalOf(event, scope)
     if (signal === null || signal.name !== 'skill' || signal.ok !== true) return
     const data = event.data as SkillResultEventData | undefined
-    recordSkillToolRead(store, root, session, resultText(data?.message?.content))
+    void recordSkillToolRead(ctx, store, root, session, resultText(data?.message?.content))
   })
-  ctx.on('fs/observed', (fsTarget, observation, actor) => {
-    // T1-03: the platform requires this handler to be synchronous and
-    // non-throwing. Pure path checks run before ANY IO; every IO failure is
-    // absorbed here instead of escaping into the platform's read tool.
+  ctx.on('fs/observed', (fsTarget, observation: FsObservation, actor) => {
+    // The platform requires this handler to be synchronous and non-throwing.
+    // Ownership uses displayPath (the host spelling the root is configured in);
+    // identity uses targetKey (the backend's realpath identity).
     try {
       if (observation.kind !== 'present') return
       const owner = (actor as ObservationActor)?.agent?.session
       if (owner === undefined) return
-      const hostPath = String(fsTarget.targetKey)
-      // Ownership is a pure path question — decide it before touching the file.
-      const recorded = skillTargetFromHostPath(root, hostPath)
+      const recorded = skillTargetFromHostPath(root, String(fsTarget.displayPath ?? fsTarget.targetKey))
       if (recorded === undefined) return
-      const identityKey = skillHostIdentity(hostPath)
-      if (identityKey === undefined) return
-      // The platform event carries its FsVersion, not content. Open ONCE and use
-      // fstat/read on the same handle: two independent stat probes could agree
-      // while the bytes changed between them (Windows metadata lag), which would
-      // grant a newer-content licence.
-      const version = String(observation.version)
-      let fd: number | undefined
-      let content: string
-      try {
-        fd = openSync(hostPath, 'r')
-        const info = fstatSync(fd, { bigint: true })
-        if (!info.isFile()) return
-        if (platformVersionOf(info) !== version) return
-        content = readFileSync(fd, 'utf8')
-      } catch {
-        return
-      } finally {
-        if (fd !== undefined) {
-          try { closeSync(fd) } catch { /* already closed */ }
-        }
-      }
-      store.record(owner, { ...recorded, identityKey }, { kind: 'present', version: contentHash(content) })
+      const fs = observationFs(ctx)
+      if (fs === undefined) return
+      void captureObserved(fs, store, owner, fsTarget, String(observation.version), recorded)
     } catch {
       // A throwing observation handler would surface inside the platform read
       // tool that emitted the event; observation is advisory.
     }
   })
   return store
-}
-
-/** One filesystem stat's platform tuple; the handler derives it from the SAME fd it reads. */
-function platformVersionOf(info: { dev: bigint; ino: bigint; size: bigint; mtimeNs: bigint; ctimeNs: bigint }): string {
-  return `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`
-}
-
-/**
- * Platform `LocalFileSystem` version for one host path: the same
- * `dev:ino:size:mtimeNs:ctimeNs` tuple it emits on `fs/observed`.
- * @param hostPath - absolute host path.
- * @returns the opaque version, or undefined for non-regular/missing paths.
- */
-export function skillPlatformVersion(hostPath: string): string | undefined {
-  const info = statSync(hostPath, { bigint: true, throwIfNoEntry: false })
-  if (info === undefined || !info.isFile()) return undefined
-  return platformVersionOf(info)
 }

@@ -35,19 +35,12 @@ interface PlatformWriteIntent {
   readonly version?: string
 }
 
-interface PlatformEdit {
-  readonly oldString: string
-  readonly newString: string
-  readonly replaceAll: boolean
-}
-
 /** The public subset of `ctx.fs` this adapter consumes. */
 export interface PlatformFs {
   resolve(path: string): Promise<PlatformTarget>
   stat(target: PlatformTarget): Promise<PlatformInfo | undefined>
   readText(target: PlatformTarget): Promise<string>
   writeText(target: PlatformTarget, content: string, expected?: PlatformWriteIntent): Promise<unknown>
-  editText(target: PlatformTarget, edit: PlatformEdit, expected?: { readonly version: string }): Promise<unknown>
   deleteFile(target: PlatformTarget, expected?: { readonly version: string }): Promise<unknown>
   listDir(target: PlatformTarget): Promise<Array<{ readonly name: string }>>
   moveFile(source: PlatformTarget, destination: PlatformTarget, options: unknown): Promise<{ readonly sourceDeleted: boolean }>
@@ -66,6 +59,30 @@ function isMissing(error: unknown): boolean {
 
 function eexist(message: string): Error {
   return Object.assign(new Error(message), { code: 'EEXIST' })
+}
+
+/** The platform backend is text-file-only; trees must not be silently text-copied. */
+function unsupported(message: string): Error {
+  return Object.assign(new Error(message), { code: 'EVOLUTION_IO_UNSUPPORTED' })
+}
+
+/** The seam's copy/rename contract is a whole target; the platform backend can only
+ * move/copy regular text files. A directory or special file is refused loudly
+ * instead of being read as text (C7-02). */
+async function requireTextFile(fs: PlatformFs, path: string): Promise<PlatformTarget> {
+  const target = await fs.resolve(path)
+  let info: PlatformInfo | undefined
+  try {
+    info = await fs.stat(target)
+  } catch (error) {
+    if (isMissing(error)) throw new Error('cannot copy missing file: ' + path)
+    throw error
+  }
+  if (info === undefined) throw new Error('cannot copy missing file: ' + path)
+  if (info.type !== 'file') {
+    throw unsupported('platform io cannot copy/rename ' + info.type + ' target as text: ' + path + ' (use the node backend for directory trees)')
+  }
+  return target
 }
 
 async function readOrNull(fs: PlatformFs, path: string): Promise<string | null> {
@@ -101,9 +118,12 @@ export function platformEvolutionIo(
     async remove(path) {
       const target = await fs.resolve(path)
       try {
+        const info = await fs.stat(target)
+        if (info?.type === 'directory') throw unsupported('platform io cannot remove a directory target: ' + path + ' (use the node backend for directory trees)')
         await fs.deleteFile(target)
       } catch (error) {
-        if (!isMissing(error)) throw error
+        if (isMissing(error)) return
+        throw error
       }
     },
     async list(path) {
@@ -127,14 +147,14 @@ export function platformEvolutionIo(
       }
     },
     async rename(path, destination) {
-      const source = await fs.resolve(path)
+      const source = await requireTextFile(fs, path)
       const target = await fs.resolve(destination)
       const outcome = await fs.moveFile(source, target, {})
       if (outcome.sourceDeleted !== true) throw new Error('platform move retained the source: ' + path)
     },
     async copy(path, destination) {
-      const content = await readOrNull(fs, path)
-      if (content === null) throw new Error('cannot copy missing file: ' + path)
+      const source = await requireTextFile(fs, path)
+      const content = await fs.readText(source)
       const target = await fs.resolve(destination)
       await fs.writeText(target, content)
     },
@@ -181,11 +201,10 @@ export function platformEvolutionIo(
         }
         return
       }
-      // A whole-file literal replacement is the platform's guarded read→write
-      // critical section. Empty files cannot express a non-empty oldString.
-      if (current === null) throw new Error('platform file vanished during transact: ' + path)
-      if (current === '') await fs.writeText(target, next, { kind: 'replaceIfVersion', version: info.version })
-      else await fs.editText(target, { oldString: current, newString: next, replaceAll: false }, { version: info.version })
+      // G04/C7-02: always replace the whole file with the exact bytes the task
+      // returned. `editText` re-derives the write from the old text and can
+      // "preserve" a line-ending style the task deliberately changed.
+      await fs.writeText(target, next, { kind: 'replaceIfVersion', version: info.version })
       }
       if (lock === undefined) await run()
       else await lock(path, run)

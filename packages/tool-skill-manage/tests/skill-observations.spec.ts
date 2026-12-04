@@ -1,13 +1,15 @@
 // @tier fast
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { contentHash } from '@deepseek-ai/dsh-evolution-core'
 import type { FsTarget } from '@deepseek-ai/dsh-fs'
-import { skillBodyTarget, skillHostIdentity, skillSupportTarget } from '@deepseek-ai/dsh-evolution-core/skills'
-import { installSkillObservationListener, skillPlatformVersion } from '../src/skill-observations.ts'
+import { skillBodyTarget, skillIdentityFromTargetKey, skillSupportTarget } from '@deepseek-ai/dsh-evolution-core/skills'
+import { installSkillObservationListener } from '../src/skill-observations.ts'
+import { flushObservations, observationVersion, observedContext } from './observation-fixture.ts'
 
 const roots: string[] = []
 afterEach(async () => {
@@ -29,7 +31,7 @@ async function writeSkillFile(root: string, rel: string, content: string): Promi
 
 function observedTarget(root: string, skill: string, rel = '') {
   const path = join(root, skill, rel === '' ? 'SKILL.md' : rel)
-  const identityKey = skillHostIdentity(path)
+  const identityKey = skillIdentityFromTargetKey(realpathSync.native(path))
   expect(identityKey).toBeDefined()
   return rel === ''
     ? { ...skillBodyTarget(skill), identityKey: identityKey! }
@@ -37,18 +39,20 @@ function observedTarget(root: string, skill: string, rel = '') {
 }
 
 function fsTarget(path: string): FsTarget {
-  return { targetKey: path, displayPath: path } as FsTarget
+  let targetKey = path
+  try { targetKey = realpathSync.native(path) } catch { /* missing path: keep raw */ }
+  return { targetKey, displayPath: path } as FsTarget
 }
 
 function emitRead(ctx: Context, path: string, actor: object | undefined): void {
-  const version = skillPlatformVersion(path)
+  const version = observationVersion(path)
   expect(version).toBeDefined()
   ctx.emit('fs/observed', fsTarget(path), { kind: 'present', version: version! }, actor)
 }
 
 describe('skill fs observation listener', () => {
   it('records the content hash for the exact session owner', async () => {
-    const ctx = new Context()
+    const ctx = observedContext()
     const root = await makeRoot()
     const store = installSkillObservationListener(ctx, root)
     const bodyPath = await writeSkillFile(root, 'my-skill/SKILL.md', 'body')
@@ -58,16 +62,19 @@ describe('skill fs observation listener', () => {
     emitRead(ctx, bodyPath, owner)
     emitRead(ctx, supportPath, owner)
 
+    await flushObservations()
+
     expect(store.requirePresent(owner.agent.session, observedTarget(root, 'my-skill'))).toEqual({
       version: contentHash('body'),
     })
+    await flushObservations()
     expect(store.requirePresent(owner.agent.session, observedTarget(root, 'my-skill', 'references/a.md'))).toEqual({
       version: contentHash('support'),
     })
   })
 
   it('does not share an observation with another session', async () => {
-    const ctx = new Context()
+    const ctx = observedContext()
     const root = await makeRoot()
     const store = installSkillObservationListener(ctx, root)
     const path = await writeSkillFile(root, 'my-skill/SKILL.md', 'body')
@@ -76,12 +83,15 @@ describe('skill fs observation listener', () => {
 
     emitRead(ctx, path, ownerA)
 
+    await flushObservations()
+
     expect(store.requirePresent(ownerA.agent.session, observedTarget(root, 'my-skill'))).toBeDefined()
+    await flushObservations()
     expect(store.requirePresent(ownerB.agent.session, observedTarget(root, 'my-skill'))).toEqual({ kind: 'unobserved' })
   })
 
   it('ignores non-skill paths, absent observations, and actor-less events', async () => {
-    const ctx = new Context()
+    const ctx = observedContext()
     const root = await makeRoot()
     const store = installSkillObservationListener(ctx, root)
     const loose = await writeSkillFile(root, 'README.md', 'loose')
@@ -92,24 +102,28 @@ describe('skill fs observation listener', () => {
     ctx.emit('fs/observed', fsTarget(bodyPath), { kind: 'absent' }, owner)
     emitRead(ctx, bodyPath, undefined)
 
+    await flushObservations()
+
     expect(store.requirePresent(owner.agent.session, observedTarget(root, 'my-skill'))).toEqual({ kind: 'unobserved' })
   })
 
   it('does not record when the platform version is stale for the current bytes', async () => {
-    const ctx = new Context()
+    const ctx = observedContext()
     const root = await makeRoot()
     const store = installSkillObservationListener(ctx, root)
     const path = await writeSkillFile(root, 'my-skill/SKILL.md', 'old')
     const owner = { agent: { session: {} } }
-    const oldVersion = skillPlatformVersion(path)
+    const oldVersion = observationVersion(path)
 
     await writeFile(path, 'new-content', 'utf8')
     ctx.emit('fs/observed', fsTarget(path), { kind: 'present', version: oldVersion! }, owner)
 
+    await flushObservations()
+
     expect(store.requirePresent(owner.agent.session, observedTarget(root, 'my-skill'))).toEqual({ kind: 'unobserved' })
   })
   it('T1-03: an unreadable/missing observed path never throws into the platform', async () => {
-    const ctx = new Context()
+    const ctx = observedContext()
     const root = await makeRoot()
     installSkillObservationListener(ctx, root)
     const owner = { agent: { session: {} } }
@@ -120,7 +134,7 @@ describe('skill fs observation listener', () => {
   })
 
   it('bridges a skill tool result into a read-time observation (H5b)', async () => {
-    const ctx = new Context()
+    const ctx = observedContext()
     const root = await makeRoot()
     const store = installSkillObservationListener(ctx, root)
     const path = await writeSkillFile(root, 'bridged-skill/SKILL.md', '---\nname: bridged-skill\ndescription: bridge probe\n---\n\nBody text.\n')
@@ -137,19 +151,23 @@ describe('skill fs observation listener', () => {
         },
       },
     })
+    await flushObservations()
     expect(store.requirePresent(session, observedTarget(root, 'bridged-skill'))).toEqual({ version: contentHash('---\nname: bridged-skill\ndescription: bridge probe\n---\n\nBody text.\n') })
   })
 
   it('clears every observation when the plugin context disposes (HMR)', async () => {
-    const ctx = new Context()
+    const ctx = observedContext()
     const root = await makeRoot()
     const store = installSkillObservationListener(ctx, root)
     const path = await writeSkillFile(root, 'my-skill/SKILL.md', 'body')
     const owner = { agent: { session: {} } }
     emitRead(ctx, path, owner)
+    await flushObservations()
     expect(store.requirePresent(owner.agent.session, observedTarget(root, 'my-skill'))).toBeDefined()
 
     await ctx.fiber.dispose()
+
+    await flushObservations()
 
     expect(store.requirePresent(owner.agent.session, observedTarget(root, 'my-skill'))).toEqual({ kind: 'unobserved' })
   })
