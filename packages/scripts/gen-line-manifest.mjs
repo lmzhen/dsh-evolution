@@ -38,7 +38,7 @@ const familyPairs = readdirSync(join(ROOT, 'packages'))
   // The family publishes two runtime packages outside the evolution naming
   // prefix: without them the line manifest cannot say where `dsh-memory` or
   // `dsh-tool-skill-manage` resolved from (SC2a-05).
-  .filter((p) => typeof p.id === 'string' && (p.id.startsWith('@deepseek-ai/dsh-evolution-') || p.id === '@lmzhen/dsh-evolution-client-kit' || p.id === '@deepseek-ai/dsh-memory' || p.id === '@deepseek-ai/dsh-tool-skill-manage'))
+  .filter((p) => typeof p.id === 'string' && (p.id.startsWith('@deepseek-ai/dsh-evolution-') || p.id === '@deepseek-ai/dsh-evolution-client-kit' || p.id === '@deepseek-ai/dsh-memory' || p.id === '@deepseek-ai/dsh-tool-skill-manage'))
   .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 // F1 (release review 2026-10-15): the artifact must be MACHINE-INDEPENDENT. It used to record the
 // resolved ABSOLUTE path and an `unresolved` kind decided by existsSync, so the committed manifest

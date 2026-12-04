@@ -14,9 +14,9 @@
  */
 import { createElement, useEffect, useRef, useState, type ReactNode } from 'react'
 import { hunkRows } from '../hunk-lines.ts'
-import type { FallbackHint } from '@lmzhen/dsh-evolution-client-kit/generated/contracts'
-import { FailureBlock, failureText } from '@lmzhen/dsh-evolution-client-kit/generated/states'
-import { DecisionFrame, EmptyState } from '@lmzhen/dsh-evolution-client-kit'
+import type { FallbackHint } from '@deepseek-ai/dsh-evolution-client-kit/generated/contracts'
+import { FailureBlock, failureText } from '@deepseek-ai/dsh-evolution-client-kit/generated/states'
+import { DecisionFrame, EmptyState } from '@deepseek-ai/dsh-evolution-client-kit'
 import type { ApprovalApi, PendingRow } from './api.ts'
 import type { MessageKey } from './messages.ts'
 import {

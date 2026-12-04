@@ -10,7 +10,7 @@
  * @module @deepseek-ai/dsh-evolution-ui/panels/settings/client
  */
 
-import type { ConfigFormLike as KitConfigFormLike, ConfigFormSnapshotLike as KitConfigFormSnapshotLike, ConfigFormsSeat as KitConfigFormsSeat, ConfigPathOpLike, LocaleSeat as KitLocaleSeat } from '@lmzhen/dsh-evolution-client-kit'
+import type { ConfigFormLike as KitConfigFormLike, ConfigFormSnapshotLike as KitConfigFormSnapshotLike, ConfigFormsSeat as KitConfigFormsSeat, ConfigPathOpLike, LocaleSeat as KitLocaleSeat } from '@deepseek-ai/dsh-evolution-client-kit'
 
 /** Snapshot of one settings row, as the client seat reports it. */
 export interface ParamSectionSnapshot {

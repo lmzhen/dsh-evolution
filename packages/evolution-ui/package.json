@@ -47,7 +47,7 @@
     "@deepseek-ai/dsh-evolution-platform": "workspace:^"
   },
   "dependencies": {
-    "@lmzhen/dsh-evolution-client-kit": "workspace:^",
+    "@deepseek-ai/dsh-evolution-client-kit": "workspace:^",
     "@deepseek-ai/dsh-evolution-core": "workspace:^",
     "@deepseek-ai/dsh-evolution-curator": "workspace:^"
   },

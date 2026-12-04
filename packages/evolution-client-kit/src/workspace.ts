@@ -1,6 +1,6 @@
 /**
  * Read the panel workspace id from the platform's sessions + workspaces services.
- * @module @lmzhen/dsh-evolution-client-kit
+ * @module @deepseek-ai/dsh-evolution-client-kit
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 

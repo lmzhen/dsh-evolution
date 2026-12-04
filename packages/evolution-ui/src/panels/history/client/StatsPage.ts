@@ -7,7 +7,7 @@
  * @module @deepseek-ai/dsh-evolution-ui/panels/history/client
  */
 import { createElement, useEffect, useMemo, useRef, useState } from 'react'
-import { DataTable, DATA_TABLE_CSS, type DataTableColumn } from '@lmzhen/dsh-evolution-client-kit'
+import { DataTable, DATA_TABLE_CSS, type DataTableColumn } from '@deepseek-ai/dsh-evolution-client-kit'
 import type { SkillStatsFilter, SkillStatsRow, SkillStatsSnapshot, SkillStatsSortKey } from '@deepseek-ai/dsh-evolution-core/skills'
 import { filterRows, sortRows } from './table-model.ts'
 import type { WorkbenchDataState } from './WorkbenchStore.ts'

@@ -14,7 +14,7 @@
 import { createElement, useMemo } from 'react'
 const h = createElement as (...args: unknown[]) => ReactNode
 import type { ReactNode } from 'react'
-import { platformUiModule } from '@lmzhen/dsh-evolution-client-kit'
+import { platformUiModule } from '@deepseek-ai/dsh-evolution-client-kit'
 
 /** The localized words the platform renderer needs; the face owns them. */
 export interface MarkdownWords {

@@ -7,8 +7,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/lmzhen/dsh-evolution.git",
-    "directory": "packages/evolution-merge"
+    "url": "git+https://github.com/deepseek-ai/deepseek-harness.git",
+    "directory": "packages/evolution/evolution-merge"
   },
   "type": "module",
   "main": "lib/index.js",

@@ -26,7 +26,7 @@ const FAMILY_NAMES = new Set(
           && (manifest.name.startsWith('@deepseek-ai/dsh-evolution-')
             || manifest.name === '@deepseek-ai/dsh-memory'
             || manifest.name === '@deepseek-ai/dsh-tool-skill-manage'
-            || manifest.name === '@lmzhen/dsh-evolution-client-kit')
+            || manifest.name === '@deepseek-ai/dsh-evolution-client-kit')
       } catch {
         return false
       }

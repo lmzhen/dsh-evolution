@@ -6,9 +6,9 @@
  * can no longer drift from the host table or grow a second HTTP vocabulary.
  * @module @deepseek-ai/dsh-evolution-ui/panels/history/client
  */
-import { ROUTES } from '@lmzhen/dsh-evolution-client-kit/generated/routes'
-import { failureMessage, requestJson } from '@lmzhen/dsh-evolution-client-kit/generated/route-client'
-import type { RouteFailure } from '@lmzhen/dsh-evolution-client-kit/generated/route-client'
+import { ROUTES } from '@deepseek-ai/dsh-evolution-client-kit/generated/routes'
+import { failureMessage, requestJson } from '@deepseek-ai/dsh-evolution-client-kit/generated/route-client'
+import type { RouteFailure } from '@deepseek-ai/dsh-evolution-client-kit/generated/route-client'
 import type { SkillStatsSnapshot } from '@deepseek-ai/dsh-evolution-core/skills'
 import { parseSkillStats } from './stats-api.ts'
 

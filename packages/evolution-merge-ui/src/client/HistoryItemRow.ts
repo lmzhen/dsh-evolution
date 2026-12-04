@@ -1,6 +1,6 @@
 /** Structured rows for the read-only merge archive; the modal owns focus and scrolling. */
 import { createElement, type ReactNode } from 'react'
-import { formatLocalDateTime } from '@lmzhen/dsh-evolution-client-kit'
+import { formatLocalDateTime } from '@deepseek-ai/dsh-evolution-client-kit'
 import type { MergeHistoryItem } from './api.ts'
 
 type Translate = (key: string, values?: Readonly<Record<string, string | number>>) => string

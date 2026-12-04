@@ -836,7 +836,7 @@ async function removeCopiedEvolutionPackages(profileDir, dryRun = false) {
     removed += 1
   }
   // Only the legacy nested copy belongs to the installer. The canonical
-  // @lmzhen/dsh-evolution-client-kit may be a pnpm-installed dependency of the
+  // @deepseek-ai/dsh-evolution-client-kit may be a pnpm-installed dependency of the
   // profile; the journal path removes exactly what this run copied.
   const legacyNestedKit = join(profileDir, 'node_modules', '@lmzhen', '@lmzhen', 'dsh-evolution-client-kit')
   if (existsSync(legacyNestedKit)) {

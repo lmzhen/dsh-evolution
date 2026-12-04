@@ -6,7 +6,7 @@
  * navigation; copying a second table implementation would let those rules drift.
  *
  * The component is controlled: the caller owns sort state and row actions. It renders no data logic.
- * @module @lmzhen/dsh-evolution-client-kit
+ * @module @deepseek-ai/dsh-evolution-client-kit
  */
 import { createElement, type ReactNode } from 'react'
 

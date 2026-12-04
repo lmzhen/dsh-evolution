@@ -8,9 +8,9 @@
  * declared only on the section root (so the SAME card rendered unstyled on the Plugins page).
  */
 import { describe, expect, it } from 'vitest'
-import { injectPluginStyles } from '@lmzhen/dsh-evolution-client-kit'
+import { injectPluginStyles } from '@deepseek-ai/dsh-evolution-client-kit'
 import { CSS, CSS_TAG_ID } from '../src/panels/settings/styles.ts'
-import { TOKEN_CSS } from '@lmzhen/dsh-evolution-client-kit/tokens'
+import { TOKEN_CSS } from '@deepseek-ai/dsh-evolution-client-kit/tokens'
 
 describe('the settings stylesheet', () => {
   it('T5-02/A57: every selector appears ONCE — one class never carries two rules', () => {

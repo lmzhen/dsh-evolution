@@ -212,14 +212,14 @@ export function resolveEntries(env = process.env) {
   // 2a. client-kit subpaths must be declared BEFORE the root package alias (prefix matching).
   {
     const kitSrc = join(p.evo, 'evolution-client-kit', 'src')
-    add('@lmzhen/dsh-evolution-client-kit/generated/contracts', 'kit-subpath', join(kitSrc, 'generated/contracts.generated.ts'), 'overlay src subpath')
-    add('@lmzhen/dsh-evolution-client-kit/generated/fallbacks', 'kit-subpath', join(kitSrc, 'generated/fallbacks.generated.ts'), 'overlay src subpath')
-    add('@lmzhen/dsh-evolution-client-kit/generated/route-client', 'kit-subpath', join(kitSrc, 'generated/route-client.generated.ts'), 'overlay src subpath')
-    add('@lmzhen/dsh-evolution-client-kit/generated/routes', 'kit-subpath', join(kitSrc, 'generated/routes.generated.ts'), 'overlay src subpath')
-    add('@lmzhen/dsh-evolution-client-kit/generated/states', 'kit-subpath', join(kitSrc, 'generated/states.generated.ts'), 'overlay src subpath')
-    add('@lmzhen/dsh-evolution-client-kit/tokens', 'kit-subpath', join(kitSrc, 'tokens.ts'), 'overlay src subpath')
+    add('@deepseek-ai/dsh-evolution-client-kit/generated/contracts', 'kit-subpath', join(kitSrc, 'generated/contracts.generated.ts'), 'overlay src subpath')
+    add('@deepseek-ai/dsh-evolution-client-kit/generated/fallbacks', 'kit-subpath', join(kitSrc, 'generated/fallbacks.generated.ts'), 'overlay src subpath')
+    add('@deepseek-ai/dsh-evolution-client-kit/generated/route-client', 'kit-subpath', join(kitSrc, 'generated/route-client.generated.ts'), 'overlay src subpath')
+    add('@deepseek-ai/dsh-evolution-client-kit/generated/routes', 'kit-subpath', join(kitSrc, 'generated/routes.generated.ts'), 'overlay src subpath')
+    add('@deepseek-ai/dsh-evolution-client-kit/generated/states', 'kit-subpath', join(kitSrc, 'generated/states.generated.ts'), 'overlay src subpath')
+    add('@deepseek-ai/dsh-evolution-client-kit/tokens', 'kit-subpath', join(kitSrc, 'tokens.ts'), 'overlay src subpath')
     for (const ns of ['evolution-settings', 'evolution-skill-history', 'evolution-merge', 'evolution-skill-health']) {
-      add('@lmzhen/dsh-evolution-client-kit/generated/i18n/' + ns, 'kit-subpath', join(kitSrc, 'generated/i18n', ns + '.ts'), 'overlay src subpath')
+      add('@deepseek-ai/dsh-evolution-client-kit/generated/i18n/' + ns, 'kit-subpath', join(kitSrc, 'generated/i18n', ns + '.ts'), 'overlay src subpath')
     }
   }
   // 2. the family's own packages, from the dev overlay SOURCE (the tree the tests exercise).

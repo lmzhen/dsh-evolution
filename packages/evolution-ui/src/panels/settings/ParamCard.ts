@@ -17,7 +17,7 @@ import { createElement, useEffect, useRef, useState, type ReactNode } from 'reac
 import type { ClientParamField } from './generated-params.ts'
 import { NAMESPACE_TITLES, type MessageKey } from './messages.ts'
 import { PARAM_FIELDS, PARAM_GROUPS, PARAM_UNITS, PARAM_VALUES } from './generated-param-i18n.ts'
-import type { SupportedLocale } from '@lmzhen/dsh-evolution-client-kit/generated/i18n'
+import type { SupportedLocale } from '@deepseek-ai/dsh-evolution-client-kit/generated/i18n'
 /**
  * One staged write awaiting the Host's answer. The verdict is the Host's own boolean (the settings
  * scope performs a recovery read before it resolves), so this record carries only what the effect

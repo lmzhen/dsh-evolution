@@ -3,8 +3,8 @@
  * registered through the platform's locale seat.
  * @module @deepseek-ai/dsh-evolution-ui/panels/history/client/messages
  */
-import { dictionaries as generatedDictionaries } from '@lmzhen/dsh-evolution-client-kit/generated/i18n/evolution-skill-history'
-import type { SupportedLocale } from '@lmzhen/dsh-evolution-client-kit/generated/i18n'
+import { dictionaries as generatedDictionaries } from '@deepseek-ai/dsh-evolution-client-kit/generated/i18n/evolution-skill-history'
+import type { SupportedLocale } from '@deepseek-ai/dsh-evolution-client-kit/generated/i18n'
 
 /** Locale namespace this panel registers. */
 export const dictionaries = generatedDictionaries
@@ -24,4 +24,4 @@ export function message(key: string, language: SupportedLocale = 'en'): string {
 }
 
 /** Fill one template's `{slot}` placeholders through the shared client contract. */
-export { fillTemplate as fill } from '@lmzhen/dsh-evolution-client-kit'
+export { fillTemplate as fill } from '@deepseek-ai/dsh-evolution-client-kit'

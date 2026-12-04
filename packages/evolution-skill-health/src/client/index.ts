@@ -4,13 +4,13 @@
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import { createElement, type ReactNode } from 'react'
-import { registerSurface } from '@lmzhen/dsh-evolution-client-kit'
+import { registerSurface } from '@deepseek-ai/dsh-evolution-client-kit'
 import * as api from './api.ts'
 import { PANEL_ID, PANEL_ORDER } from './ids.ts'
 import { NS, dictionaries } from './messages.ts'
 import { SkillHealthPanel, type HealthFace } from './Panel.ts'
 import { CSS, CSS_TAG_ID } from './styles.ts'
-import { requireClientSeats } from '@lmzhen/dsh-evolution-client-kit'
+import { requireClientSeats } from '@deepseek-ai/dsh-evolution-client-kit'
 
 /** Required client services: the slot registry, locale seat and page navigation. */
 export const inject = ['slots', 'locale']

@@ -11,13 +11,13 @@
  * @module @deepseek-ai/dsh-evolution-ui/panels/settings/client/DiagnosticsCard
  */
 import { createElement, useEffect, useRef, useState, type ReactNode } from 'react'
-import type { DiagnosticRow, DiagnosticsView } from '@lmzhen/dsh-evolution-client-kit/generated/contracts'
+import type { DiagnosticRow, DiagnosticsView } from '@deepseek-ai/dsh-evolution-client-kit/generated/contracts'
 import type { DiagnosticsApi, DiagnosticsState } from './diagnostics-state.ts'
-import type { RouteAnswer } from '@lmzhen/dsh-evolution-client-kit/generated/route-client'
-import type { FallbackHint } from '@lmzhen/dsh-evolution-client-kit/generated/contracts'
+import type { RouteAnswer } from '@deepseek-ai/dsh-evolution-client-kit/generated/route-client'
+import type { FallbackHint } from '@deepseek-ai/dsh-evolution-client-kit/generated/contracts'
 import type { MessageKey } from './messages.ts'
-import { FailureBlock } from '@lmzhen/dsh-evolution-client-kit/generated/states'
-import { formatLocalClock, formatLocalDateTime, isSameLocalDay } from '@lmzhen/dsh-evolution-client-kit'
+import { FailureBlock } from '@deepseek-ai/dsh-evolution-client-kit/generated/states'
+import { formatLocalClock, formatLocalDateTime, isSameLocalDay } from '@deepseek-ai/dsh-evolution-client-kit'
 
 /** Injected face: the copy seat, the one host call, and this surface's command fallback. */
 export interface DiagnosticsCardFace {
@@ -95,7 +95,7 @@ export function DiagnosticsCard(props: DiagnosticsCardFace): ReactNode {
   const [state, setState] = useState<DiagnosticsState>({ phase: 'loading' })
   const [refreshing, setRefreshing] = useState(false)
   const [copyNotice, setCopyNotice] = useState('')
-  const [refreshFailure, setRefreshFailure] = useState<import('@lmzhen/dsh-evolution-client-kit/generated/route-client').RouteFailure | undefined>(undefined)
+  const [refreshFailure, setRefreshFailure] = useState<import('@deepseek-ai/dsh-evolution-client-kit/generated/route-client').RouteFailure | undefined>(undefined)
   // Collapsible like every other card in the section (same head geometry, same chevron); it starts
   // closed so a diagnostic read never dominates the section before the operator asks for it.
   const [open, setOpen] = useState(false)

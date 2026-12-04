@@ -14,12 +14,12 @@ import { CSS_TAG_ID } from './styles.ts'
 import type { HealthOutcome } from './api.ts'
 import { platformSegmentedTabs } from './platform-tabs.ts'
 import { healthViewModel } from './health-presentation.ts'
-import type { RouteFailure } from '@lmzhen/dsh-evolution-client-kit/generated/route-client'
+import type { RouteFailure } from '@deepseek-ai/dsh-evolution-client-kit/generated/route-client'
 import type { SkillHealthWireDims, SkillHealthWireFinding, SkillHealthWireRow } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { ProposalView } from '@deepseek-ai/dsh-evolution-core'
-import { FailureBlock } from '@lmzhen/dsh-evolution-client-kit/generated/states'
-import { FALLBACKS } from '@lmzhen/dsh-evolution-client-kit/generated/fallbacks'
-import { EmptyState, fillTemplate, formatLocalClock, formatLocalDateTime, isSameLocalDay } from '@lmzhen/dsh-evolution-client-kit'
+import { FailureBlock } from '@deepseek-ai/dsh-evolution-client-kit/generated/states'
+import { FALLBACKS } from '@deepseek-ai/dsh-evolution-client-kit/generated/fallbacks'
+import { EmptyState, fillTemplate, formatLocalClock, formatLocalDateTime, isSameLocalDay } from '@deepseek-ai/dsh-evolution-client-kit'
 
 export type HealthFinding = SkillHealthWireFinding
 export type HealthDims = SkillHealthWireDims

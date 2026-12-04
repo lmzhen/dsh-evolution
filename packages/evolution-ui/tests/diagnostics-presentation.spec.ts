@@ -1,7 +1,7 @@
 // @tier fast
 import { expect, it } from 'vitest'
 import { diagnosticsReading } from '../src/panels/settings/DiagnosticsCard.ts'
-import type { DiagnosticRow } from '@lmzhen/dsh-evolution-client-kit/generated/contracts'
+import type { DiagnosticRow } from '@deepseek-ai/dsh-evolution-client-kit/generated/contracts'
 
 const row = (key: string, status: DiagnosticRow['status']): DiagnosticRow => ({ key: key as never, label: key, status })
 

@@ -12,7 +12,7 @@
  * @module @deepseek-ai/dsh-evolution-ui/panels/history/client
  */
 import { createElement, useEffect, useState, type ReactNode } from 'react'
-import { formatLocalDateTime } from '@lmzhen/dsh-evolution-client-kit'
+import { formatLocalDateTime } from '@deepseek-ai/dsh-evolution-client-kit'
 import { button, chip, note } from './atoms.ts'
 import type { RowCell, SkillRow, VersionRow } from './api.ts'
 

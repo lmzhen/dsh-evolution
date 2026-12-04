@@ -11,14 +11,14 @@ async function profileWith(versions: Record<string, string>): Promise<string> {
   const installed = {
     '@lmzhen/dsh-evolution-core': '0.53.0',
     '@lmzhen/dsh-evolution-ui': '0.53.0',
-    '@lmzhen/dsh-evolution-client-kit': '0.53.0',
+    '@deepseek-ai/dsh-evolution-client-kit': '0.53.0',
     ...versions,
   }
   for (const [name, version] of Object.entries(installed)) {
     const dir = join(root, 'node_modules', name)
     await mkdir(dir, { recursive: true })
     const manifest = name === '@lmzhen/dsh-evolution-ui'
-      ? { name, version, dependencies: { '@lmzhen/dsh-evolution-client-kit': '0.53.0' } }
+      ? { name, version, dependencies: { '@deepseek-ai/dsh-evolution-client-kit': '0.53.0' } }
       : { name, version }
     await writeFile(join(dir, 'package.json'), JSON.stringify(manifest))
   }
@@ -63,10 +63,10 @@ describe('family coherence', () => {
   })
 
   it('names an old implementation package reached through another dependency', async () => {
-    const root = await profileWith({ '@lmzhen/dsh-evolution-client-kit': '0.51.1' })
+    const root = await profileWith({ '@deepseek-ai/dsh-evolution-client-kit': '0.51.1' })
     const coherence = checkFamilyCoherence(root)
     expect(coherence?.mismatched).toEqual([
-      { name: '@lmzhen/dsh-evolution-client-kit', version: '0.51.1' },
+      { name: '@deepseek-ai/dsh-evolution-client-kit', version: '0.51.1' },
     ])
   })
 

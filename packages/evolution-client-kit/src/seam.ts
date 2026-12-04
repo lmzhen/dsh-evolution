@@ -4,7 +4,7 @@
  * The browser bundle keeps platform specifiers external, so these seat shapes are the
  * smallest contract the panels consume; keeping one copy prevents the three panels from
  * drifting when the platform adds a field.
- * @module @lmzhen/dsh-evolution-client-kit
+ * @module @deepseek-ai/dsh-evolution-client-kit
  */
 import type { ReactNode } from 'react'
 import type { SupportedLocale } from './generated/i18n.generated.ts'

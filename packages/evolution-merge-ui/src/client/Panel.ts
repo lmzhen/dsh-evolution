@@ -2,16 +2,16 @@
 import { createElement, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
 import { CSS_TAG_ID } from './styles.ts'
 import { platformModal } from './platform-modal.ts'
-import { PLATFORM_MENU, renderPlatformMenu } from '@lmzhen/dsh-evolution-client-kit'
+import { PLATFORM_MENU, renderPlatformMenu } from '@deepseek-ai/dsh-evolution-client-kit'
 import { isBlocked, type MergeFailure, type MergeProblem, type MergeQueue } from './api.ts'
 import type { MergeStore, OverlayState, QueueState, StoreSnapshot } from './MergeStore.ts'
-import { EmptyState, TaskBanner, type SettingsFace } from '@lmzhen/dsh-evolution-client-kit'
+import { EmptyState, TaskBanner, type SettingsFace } from '@deepseek-ai/dsh-evolution-client-kit'
 import { createRowOrderStore, moveRow, orderRows, pinRow, resolveWorkspaceId, rowOrderKey, type RowOrderEdge } from './sorting.ts'
 import { MergeRunStrips } from './MergeRunStrip.ts'
 import { MergeRow, type RowSortHandlers } from './MergeRow.ts'
 import { MergeSettings } from './MergeSettings.ts'
 import { HistoryItemRow } from './HistoryItemRow.ts'
-import { FALLBACKS } from '@lmzhen/dsh-evolution-client-kit/generated/fallbacks'
+import { FALLBACKS } from '@deepseek-ai/dsh-evolution-client-kit/generated/fallbacks'
 
 /** The merge surface fallback comes from the generated command table (one source). */
 const FALLBACK_COMMANDS = FALLBACKS.merge.command.split(' / ').map((command, index) => index === 0 || command.startsWith('/evolution') ? command : '/evolution merge ' + command)

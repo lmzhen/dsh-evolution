@@ -1,4 +1,4 @@
-# @lmzhen/dsh-evolution-client-kit
+# @deepseek-ai/dsh-evolution-client-kit
 
 Internal browser-only library shared by the evolution sidebar panels. It is not a plugin row and exposes no command, panel, or model tool of its own.
 

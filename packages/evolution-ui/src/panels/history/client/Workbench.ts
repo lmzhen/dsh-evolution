@@ -4,8 +4,8 @@
  * @module @deepseek-ai/dsh-evolution-ui/panels/history/client
  */
 import { createElement, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { PAGE_SURFACE_CLASS } from '@lmzhen/dsh-evolution-client-kit'
-import { tokenVars } from '@lmzhen/dsh-evolution-client-kit/tokens'
+import { PAGE_SURFACE_CLASS } from '@deepseek-ai/dsh-evolution-client-kit'
+import { tokenVars } from '@deepseek-ai/dsh-evolution-client-kit/tokens'
 import type { SkillStatsSnapshot } from '@deepseek-ai/dsh-evolution-core/skills'
 import { SkillHistoryPanel, type PanelFace } from './Panel.ts'
 import { PendingCard, type PendingCardFace } from '../../settings/PendingCard.ts'

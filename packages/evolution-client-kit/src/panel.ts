@@ -1,6 +1,6 @@
 /**
  * One registration path for a sidebar panel: locale, stylesheet, row and body.
- * @module @lmzhen/dsh-evolution-client-kit
+ * @module @deepseek-ai/dsh-evolution-client-kit
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ReactNode } from 'react'

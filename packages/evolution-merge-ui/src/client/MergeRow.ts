@@ -1,6 +1,6 @@
 /** One merge row: summary, stage, facts, one primary decision and the copy/sort drawer. */
 import { createElement, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import { DecisionFrame, type PresentationAction } from '@lmzhen/dsh-evolution-client-kit'
+import { DecisionFrame, type PresentationAction } from '@deepseek-ai/dsh-evolution-client-kit'
 import type { MergeRowView } from './api.ts'
 import { summarizePair } from './merge-presentation.ts'
 

@@ -1,5 +1,5 @@
 {
-  "name": "@lmzhen/dsh-evolution-client-kit",
+  "name": "@deepseek-ai/dsh-evolution-client-kit",
   "description": "Shared browser seams and lifecycle for the evolution family sidebar panels",
   "version": "0.63.0",
   "private": false,
@@ -8,8 +8,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lmzhen/dsh-evolution.git",
-    "directory": "packages/evolution-client-kit"
+    "url": "git+https://github.com/deepseek-ai/deepseek-harness.git",
+    "directory": "packages/evolution/evolution-client-kit"
   },
   "type": "module",
   "main": "lib/index.js",

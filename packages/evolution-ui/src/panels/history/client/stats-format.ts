@@ -1,5 +1,5 @@
 /** One formatter set for both the data table and its narrow card presentation. */
-import { formatLocalDateTime } from '@lmzhen/dsh-evolution-client-kit'
+import { formatLocalDateTime } from '@deepseek-ai/dsh-evolution-client-kit'
 
 export function numberText(value: number | null | undefined): string {
   return value === null || value === undefined ? '—' : value.toLocaleString()

@@ -28,7 +28,7 @@ async function callInstaller(body: string): Promise<unknown> {
 }
 
 it('P1-14: scope stripping uses the destination scope, so the community kit is not nested', () => {
-  expect(scopedName('@lmzhen/dsh-evolution-client-kit', '@lmzhen')).toBe('dsh-evolution-client-kit')
+  expect(scopedName('@deepseek-ai/dsh-evolution-client-kit', '@deepseek-ai')).toBe('dsh-evolution-client-kit')
   expect(scopedName('@deepseek-ai/dsh-evolution-host', '@deepseek-ai')).toBe('dsh-evolution-host')
 })
 
@@ -584,8 +584,8 @@ describe('layered installer', () => {
       "const packages = {",
       "  '@lmzhen/dsh-evolution-all': { '@lmzhen/dsh-evolution-core': target, '@lmzhen/dsh-evolution-ui': target },",
       "  '@lmzhen/dsh-evolution-core': {},",
-      "  '@lmzhen/dsh-evolution-ui': { '@lmzhen/dsh-evolution-client-kit': target },",
-      "  '@lmzhen/dsh-evolution-client-kit': {},",
+      "  '@lmzhen/dsh-evolution-ui': { '@deepseek-ai/dsh-evolution-client-kit': target },",
+      "  '@deepseek-ai/dsh-evolution-client-kit': {},",
       "}",
       "for (const [name, deps] of Object.entries(packages)) {",
       "  const dir = join(root, 'node_modules', name)",
@@ -613,7 +613,7 @@ describe('layered installer', () => {
       '@lmzhen/dsh-evolution-all',
       '@lmzhen/dsh-evolution-core',
       '@lmzhen/dsh-evolution-ui',
-      '@lmzhen/dsh-evolution-client-kit',
+      '@deepseek-ai/dsh-evolution-client-kit',
     ]) {
       expect(JSON.parse(await readFile(join(profileDir, 'node_modules', name, 'package.json'), 'utf8')).version).toBe('0.53.0')
     }

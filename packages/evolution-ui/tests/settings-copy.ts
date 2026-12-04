@@ -3,7 +3,7 @@
  * filling, while production (U1-09) keeps only `message()` and the locale seat's
  * owned template filler. Re-export the production copy so a test file has ONE import.
  */
-import { fillTemplate as fill } from '@lmzhen/dsh-evolution-client-kit'
+import { fillTemplate as fill } from '@deepseek-ai/dsh-evolution-client-kit'
 import { message, type MessageKey } from '../src/panels/settings/messages.ts'
 
 export { dictionaries, NAMESPACE_TITLES } from '../src/panels/settings/messages.ts'

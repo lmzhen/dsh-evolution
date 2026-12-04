@@ -6,8 +6,8 @@
  * locale registration.
  * @module @deepseek-ai/dsh-evolution-ui/panels/settings/messages
  */
-import { dictionaries as generatedDictionaries } from '@lmzhen/dsh-evolution-client-kit/generated/i18n/evolution-settings'
-import type { SupportedLocale } from '@lmzhen/dsh-evolution-client-kit/generated/i18n'
+import { dictionaries as generatedDictionaries } from '@deepseek-ai/dsh-evolution-client-kit/generated/i18n/evolution-settings'
+import type { SupportedLocale } from '@deepseek-ai/dsh-evolution-client-kit/generated/i18n'
 
 /** Locale namespace this bundle registers. */
 export const dictionaries = generatedDictionaries

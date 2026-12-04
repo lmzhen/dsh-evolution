@@ -1,6 +1,6 @@
 /** Platform SegmentedTabs reached through the rc.3 client module table. */
 import type { ReactNode } from 'react'
-import { platformUiModule } from '@lmzhen/dsh-evolution-client-kit'
+import { platformUiModule } from '@deepseek-ai/dsh-evolution-client-kit'
 
 export interface SegmentedTabItem {
   readonly value: string

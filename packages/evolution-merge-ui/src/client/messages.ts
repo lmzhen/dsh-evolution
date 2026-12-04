@@ -3,7 +3,7 @@
  * platform's locale seat.
  * @module @lmzhen/dsh-evolution-merge-ui/client/messages
  */
-import { dictionaries as generatedDictionaries } from '@lmzhen/dsh-evolution-client-kit/generated/i18n/evolution-merge'
+import { dictionaries as generatedDictionaries } from '@deepseek-ai/dsh-evolution-client-kit/generated/i18n/evolution-merge'
 
 export const dictionaries = generatedDictionaries
 
