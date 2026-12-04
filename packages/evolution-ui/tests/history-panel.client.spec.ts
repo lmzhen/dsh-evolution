@@ -88,11 +88,22 @@ it('P1-12: a failed read renders the shared failure sentence and the command fal
 })
 
 it('does not show library-wide success counts inside one skill detail', async () => {
-  render(createElement(SkillHistoryPanel, makeFace({
-    loadHealth: async () => ({ rows: [], governance: [], counts: { offload: 0, condense: 0, extract: 1 } }),
-  })))
+  render(createElement(SkillHistoryPanel, makeFace()))
   await openSkill('alpha')
   expect(document.body.textContent).not.toContain('stats.activity')
+})
+
+it('U2-04: a failed stats read leaves a visible hint, and Refresh retries it', async () => {
+  let reads = 0
+  render(createElement(SkillHistoryPanel, makeFace({
+    loadStats: async () => { reads += 1; throw new Error('stats down') },
+  })))
+  await waitFor(() => {
+    expect(document.querySelector('[data-role="stats-unavailable"]')?.textContent).toBe('stats.failed')
+  })
+  await openSkill('alpha')
+  fireEvent.click(screen.getByRole('button', { name: 'refresh' }))
+  await waitFor(() => { expect(reads).toBeGreaterThanOrEqual(2) })
 })
 
 describe('skill-history panel: the state machine a renderer can see', () => {

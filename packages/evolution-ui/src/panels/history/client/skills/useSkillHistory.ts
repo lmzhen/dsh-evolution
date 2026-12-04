@@ -11,7 +11,7 @@ import { createElement, useEffect, useMemo, useRef, useState, type ReactNode } f
 import { type OpenKind } from '../chrome.ts'
 import { DiffBody, PreviewBody, type BodyState, type DiffState } from '../document.ts'
 import { historyViewModel, type HistoryViewModel } from '../history-presentation.ts'
-import { SkillHistoryRefusal, type HealthPayload, type SkillRow, type VersionsPayload, type VersionRow } from '../api.ts'
+import { SkillHistoryRefusal, type HealthRow, type SkillRow, type VersionsPayload, type VersionRow } from '../api.ts'
 import type { RouteFailure } from '@lmzhen/dsh-evolution-client-kit/generated/route-client'
 import { fillTemplate } from '@lmzhen/dsh-evolution-client-kit'
 import { FailureBlock, failureText } from '@lmzhen/dsh-evolution-client-kit/generated/states'
@@ -34,7 +34,9 @@ export interface SkillHistoryController {
   readonly skillsLoaded: boolean
   readonly selected: string | undefined
   readonly onOpen: (name: string) => void
-  readonly healthByName: ReadonlyMap<string, HealthPayload['rows'][number]>
+  readonly healthByName: ReadonlyMap<string, HealthRow>
+  /** U2-04: the aggregate stats read failed; the list says so and Refresh retries it. */
+  readonly statsFailed: boolean
   readonly errorNotes: ReadonlyMap<string, readonly SkillErrorNote[]>
   readonly onRefresh: () => void
   readonly noteText: string | undefined
@@ -93,7 +95,8 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
   const [statsRevision, setStatsRevision] = useState(0)
   const [diffs, setDiffs] = useState<ReadonlyMap<number, DiffState>>(new Map())
   const [bodies, setBodies] = useState<ReadonlyMap<number, BodyState>>(new Map())
-  const [healthByName, setHealthByName] = useState<ReadonlyMap<string, HealthPayload['rows'][number]>>(new Map())
+  const [healthByName, setHealthByName] = useState<ReadonlyMap<string, HealthRow>>(new Map())
+  const [statsFailed, setStatsFailed] = useState(false)
   const [errorNotes, setErrorNotes] = useState<ReadonlyMap<string, readonly SkillErrorNote[]>>(new Map())
   // Every rows read takes a ticket, and only the newest one may write state. Without it a slow reply
   // for skill A lands while B is open: B would show A's rows, and B's restore buttons would post A's
@@ -312,35 +315,31 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
 
   useEffect(() => {
     const loadStats = face.loadStats
-    const loadHealth = face.loadHealth
-    if (loadStats === undefined && loadHealth === undefined) return
+    if (loadStats === undefined) return
     let live = true
-    const fromStats = loadStats === undefined
-      ? undefined
-      : loadStats().then((snapshot) => {
-        if (!live) return
-        setHealthByName(new Map(snapshot.rows
-          .filter(row => row.health !== null)
-          .map(row => [row.name, {
-            name: row.name,
-            verdict: row.health!.verdict,
-            bodyChars: row.health!.bodyChars,
-            supportFiles: row.health!.supportFiles,
-            findings: row.health!.findings,
-          }])))
-        setErrorNotes(new Map(snapshot.rows
-          .filter(row => row.errorNotes !== null)
-          .map(row => [row.name, row.errorNotes!])))
-      }).catch(() => { /* fall back to the legacy health read below */ })
-    const read = loadStats !== undefined
-      ? fromStats
-      : loadHealth!().then((payload) => {
-        if (!live) return
-        setHealthByName(new Map(payload.rows.map(row => [row.name, row])))
-      })
-    void read?.catch(() => { /* the aggregate read is optional */ })
+    void loadStats().then((snapshot) => {
+      if (!live) return
+      setStatsFailed(false)
+      setHealthByName(new Map(snapshot.rows
+        .filter(row => row.health !== null)
+        .map(row => [row.name, {
+          name: row.name,
+          verdict: row.health!.verdict,
+          bodyChars: row.health!.bodyChars,
+          supportFiles: row.health!.supportFiles,
+          findings: row.health!.findings,
+        }])))
+      setErrorNotes(new Map(snapshot.rows
+        .filter(row => row.errorNotes !== null)
+        .map(row => [row.name, row.errorNotes!])))
+    }).catch(() => {
+      // U2-04: the stats read is optional for rendering, but its failure must not
+      // read as "no badges because everything is healthy". Refresh re-runs this
+      // effect through statsRevision.
+      if (live) setStatsFailed(true)
+    })
     return () => { live = false }
-  }, [face.loadStats, face.loadHealth, statsRevision])
+  }, [face.loadStats, statsRevision])
 
   const needle = query.trim().toLowerCase()
   const visible = useMemo(() => needle === ''
@@ -377,6 +376,7 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
     selected,
     onOpen: open,
     healthByName,
+    statsFailed,
     errorNotes,
     onRefresh: refresh,
     noteText,

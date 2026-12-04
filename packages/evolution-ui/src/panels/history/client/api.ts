@@ -133,16 +133,6 @@ export interface VersionBodyRow {
  * compares it (`undoable: entry.hash !== liveHash`, routes.ts) and delivers the verdict per row, so the
  * "current" marker has one source. A declared field nobody reads is drift waiting to happen.
  */
-/** One recent governance run, as the aggregate health route reports it. */
-export interface GovernanceRow {
-  readonly runId: string
-  readonly state: string
-  readonly startedAt: number
-  readonly target: string | null
-  readonly mode: string | null
-  readonly resultRef: string | null
-}
-
 /** One measured skill row from the aggregate health read. */
 export interface HealthRow {
   readonly name: string
@@ -150,12 +140,6 @@ export interface HealthRow {
   readonly bodyChars: number | null
   readonly supportFiles: number | null
   readonly findings: number
-}
-
-export interface HealthPayload {
-  readonly rows: readonly HealthRow[]
-  readonly governance: readonly GovernanceRow[]
-  readonly counts: { readonly offload: number; readonly condense: number; readonly extract: number } | null
 }
 
 export interface VersionsPayload {
@@ -167,7 +151,6 @@ export interface VersionsPayload {
 export interface SkillHistoryApi {
   readonly skills: () => Promise<readonly SkillRow[]>
   readonly versions: (name: string) => Promise<VersionsPayload>
-  readonly health: () => Promise<HealthPayload>
   readonly stats: () => Promise<SkillStatsSnapshot>
   readonly undo: (name: string, v?: number, unitId?: string) => Promise<string>
   readonly diff: (name: string, v: number) => Promise<VersionDiffRow>
@@ -202,44 +185,6 @@ export function createSkillHistoryApi(fetchImpl: typeof fetch = fetch): SkillHis
   return {
     skills: async () => await request(HOST_ROUTES.skills) as readonly SkillRow[],
     versions: async (name: string) => await request(HOST_ROUTES.versions + '?name=' + encodeURIComponent(name)) as VersionsPayload,
-    health: async () => {
-      const data = await request(HOST_ROUTES.health) as { rows?: unknown; governance?: unknown; counts?: unknown }
-      const rows = Array.isArray(data.rows)
-        ? (data.rows as Array<Record<string, unknown>>).map(row => {
-          const dims = row.dims !== null && typeof row.dims === 'object' ? row.dims as Record<string, unknown> : {}
-          return {
-            name: typeof row.name === 'string' ? row.name : '',
-            verdict: typeof row.verdict === 'string' ? row.verdict : 'unknown',
-            bodyChars: typeof dims.bodyChars === 'number' ? dims.bodyChars : null,
-            supportFiles: typeof dims.supportFiles === 'number' ? dims.supportFiles : null,
-            findings: Array.isArray(row.findings) ? row.findings.length : 0,
-          }
-        }).filter(row => row.name !== '')
-        : []
-      const governance = Array.isArray(data.governance)
-        ? (data.governance as Array<Record<string, unknown>>)
-          .filter(row => typeof row.runId === 'string' && typeof row.startedAt === 'number')
-          .map(row => ({
-            runId: row.runId as string,
-            state: typeof row.state === 'string' ? row.state : 'unknown',
-            startedAt: row.startedAt as number,
-            target: typeof row.target === 'string' ? row.target : null,
-            mode: typeof row.mode === 'string' ? row.mode : null,
-            resultRef: typeof row.resultRef === 'string' ? row.resultRef : null,
-          }))
-        : []
-      const counts = data.counts !== null && typeof data.counts === 'object'
-        ? (() => {
-          const raw = data.counts as Record<string, unknown>
-          return {
-            offload: typeof raw.offload === 'number' ? raw.offload : 0,
-            condense: typeof raw.condense === 'number' ? raw.condense : 0,
-            extract: typeof raw.extract === 'number' ? raw.extract : 0,
-          }
-        })()
-        : null
-      return { rows, governance, counts }
-    },
     stats: async () => parseSkillStats(await request(HOST_ROUTES.stats)),
     diff: async (name: string, v: number) => await request(HOST_ROUTES.diff + '?name=' + encodeURIComponent(name) + '&v=' + String(v)) as VersionDiffRow,
     body: async (name: string, v: number) => await request(HOST_ROUTES.body + '?name=' + encodeURIComponent(name) + '&v=' + String(v)) as VersionBodyRow,

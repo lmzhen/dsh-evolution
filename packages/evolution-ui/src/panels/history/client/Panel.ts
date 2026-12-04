@@ -11,7 +11,7 @@ import type { Copy } from './chrome.ts'
 import { SkillList } from './skills/SkillList.ts'
 import { SkillDetail } from './skills/SkillDetail.ts'
 import { useSkillHistory } from './skills/useSkillHistory.ts'
-import type { HealthPayload, SkillRow, VersionBodyRow, VersionDiffRow, VersionsPayload } from './api.ts'
+import type { SkillRow, VersionBodyRow, VersionDiffRow, VersionsPayload } from './api.ts'
 import type { SkillStatsSnapshot } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { MarkdownWords } from './markdown.ts'
 
@@ -21,7 +21,6 @@ export interface PanelFace extends Copy {
   readonly markdownWords: MarkdownWords
   readonly loadSkills: () => Promise<readonly SkillRow[]>
   readonly loadVersions: (name: string) => Promise<VersionsPayload>
-  readonly loadHealth?: () => Promise<HealthPayload>
   readonly loadStats?: () => Promise<SkillStatsSnapshot>
   /** Drop the workbench's shared stats cache; the panel refresh calls this before re-reading. */
   readonly invalidateStats?: () => void
@@ -58,6 +57,7 @@ export function SkillHistoryPanel(face: PanelFace): ReactNode {
         selected: history.selected,
         onOpen: history.onOpen,
         healthByName: history.healthByName,
+        statsFailed: history.statsFailed,
       }),
       createElement(SkillDetail, {
         copy: face,

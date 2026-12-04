@@ -299,8 +299,8 @@ export function makeSkillHistoryRoutes(services: RouteServices, _audit: Decision
       fetch: (request) => {
         if (request.method !== 'GET') return Promise.resolve(methodNotAllowed(['GET']))
         // Pure route-family probe: the table's full read lives on `stats`. Keeping this answer small
-        // means a deployment can advertise the family without paying for the aggregate scan, and the
-        // old aggregate shape has one compatibility reader (`api.health`) rather than a second writer.
+        // means a deployment can advertise the family without paying for the aggregate scan; no
+        // client reader consumes the old aggregate shape any more.
         return Promise.resolve(json(200, { ok: true, data: { surface: 'skill-history' } }))
       },
     },
