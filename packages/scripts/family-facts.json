@@ -198,6 +198,11 @@
               "script": "verify-store-head.mjs",
               "reason": "needs the build overlay's installed platform lib graph; CI static cannot import the store's platform dependencies",
               "expiry": "release gate: run on the build line after build-lib; move into the action if CI installs the platform dependency graph"
+            },
+            {
+              "script": "verify-evolution-types.mjs",
+              "reason": "the ratchet runs tsc over the overlay tree; the validate action does not carry the TypeScript toolchain plus the committed baseline in this checkout",
+              "expiry": "release wiring: add the step to the action or keep local-only"
             }
           ],
           "machineLocal": [],
