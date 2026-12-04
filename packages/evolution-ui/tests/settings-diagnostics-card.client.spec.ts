@@ -79,6 +79,16 @@ describe('diagnostics card', () => {
     expect(screen.queryByText('Technical details')).toBeNull()
   })
 
+  it('U1-08: unmounting before the view resolves drops the late answer', async () => {
+    let resolve: ((answer: RouteAnswer<DiagnosticsView>) => void) | undefined
+    const api = { view: vi.fn(() => new Promise<RouteAnswer<DiagnosticsView>>((done) => { resolve = done })) }
+    const result = renderCard({ t, api: api as never, fallback: FALLBACKS.diagnostics })
+    expect(screen.getByText('正在读取…')).toBeTruthy()
+    result.unmount()
+    await act(async () => { resolve?.(ok(view)) })
+    expect(document.body.textContent).toBe('')
+  })
+
   it('renders an all-healthy summary when every runtime row is ok', async () => {
     const healthy: DiagnosticsView = {
       ...view,

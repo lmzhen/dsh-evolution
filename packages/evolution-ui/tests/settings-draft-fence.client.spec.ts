@@ -24,12 +24,12 @@ if (FIELD === undefined) throw new Error('the memory-files row lost its numeric 
 
 const h = createElement as unknown as (type: unknown, props: unknown) => Parameters<typeof render>[0]
 
-function state(revision: number) {
-  return { status: 'ready', value: {}, base: undefined, user: {}, revision, writable: true }
+function state(revision: number, value: Record<string, unknown> = {}) {
+  return { status: 'ready', value, base: undefined, user: {}, revision, writable: true }
 }
 
-const card = (mutate: unknown, revision: number) =>
-  h(RowConfigCard, { namespace: 'memory-files', fields, t, form: { state: state(revision), mutate } })
+const card = (mutate: unknown, revision: number, value: Record<string, unknown> = {}) =>
+  h(RowConfigCard, { namespace: 'memory-files', fields, t, form: { state: state(revision, value), mutate } })
 
 function open(view: ReturnType<typeof render>): void {
   fireEvent.click(view.container.querySelector('.evolution-param-head') as Element)
@@ -69,6 +69,33 @@ describe('the save fence is the draft baseline (W9-g6)', () => {
     fireEvent.click(view.container.querySelector('[data-primary="true"]') as Element)
     await vi.waitFor(() => { expect(mutate).toHaveBeenCalledTimes(2) })
     expect(mutate.mock.calls[1]?.[1]).toBe(8)
+    cleanup()
+  })
+
+  it('re-baselines after the draft is discarded (U1-08)', async () => {
+    const mutate = vi.fn(async (_ops: unknown[], _revision: number) => true)
+    const view = render(card(mutate, 7))
+    open(view)
+    type(view, '321')
+    // A concurrent write lands while the draft is open.
+    view.rerender(card(mutate, 8))
+    fireEvent.click(view.container.querySelector('.evolution-param-footer-actions .evolution-param-button') as Element)
+    type(view, '322')
+    fireEvent.click(view.container.querySelector('[data-primary="true"]') as Element)
+    await vi.waitFor(() => { expect(mutate).toHaveBeenCalledTimes(1) })
+    // The abandoned draft must not keep fencing at 7: a new draft starts from 8.
+    expect(mutate.mock.calls[0]?.[1]).toBe(8)
+    cleanup()
+  })
+
+  it('refuses to apply an empty numeric field instead of staging an invalid value (U1-08)', () => {
+    const mutate = vi.fn(async (_ops: unknown[], _revision: number) => true)
+    const view = render(card(mutate, 7, { memoryChars: 100 }))
+    open(view)
+    type(view, '')
+    const apply = view.container.querySelector('[data-primary="true"]') as HTMLButtonElement
+    expect(apply.disabled).toBe(true)
+    expect(view.container.textContent).toContain(t('invalidNumber'))
     cleanup()
   })
 

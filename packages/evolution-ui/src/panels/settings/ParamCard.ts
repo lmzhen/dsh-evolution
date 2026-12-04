@@ -480,7 +480,7 @@ export function ParamCardView(props: ParamCardViewProps): ReactNode {
             type: 'button',
             className: 'evolution-param-button',
             disabled: busy || dirty.length === 0,
-            onClick: () => { setDraft({}); setError('') },
+            onClick: () => { setDraft({}); baseRevision.current = null; setError('') },
           }, t('discard')),
           createElement('button', {
             type: 'button',

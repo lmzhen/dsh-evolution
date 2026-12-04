@@ -100,7 +100,13 @@ export function RetrievalCard(props: RetrievalCardFace): ReactNode {
       for (const [ref, value] of Object.entries(draft)) {
         if (value === '') continue
         const answer = await operations.set(ref, value)
-        if (!answer.ok) { setFailure(t('retrievalOperationFailed', { message: answer.message })); return }
+        if (!answer.ok) {
+          // U1-08: earlier keys in this batch may already have landed. Reload so
+          // the face never shows a stale "not configured" for bytes the host kept.
+          await load().catch(() => {})
+          setFailure(t('retrievalOperationFailed', { message: answer.message }))
+          return
+        }
       }
       setDraft({})
       await load()

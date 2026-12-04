@@ -69,6 +69,23 @@ it('keeps the card usable but says so when the deployment has no writable creden
   await waitFor(() => { expect(screen.getByText('当前环境不支持保存 Key；用环境变量配置仍然生效。')).toBeTruthy() })
 })
 
+it('re-reads after a partial batch failure so an already-written key is not shown as absent (U1-08)', async () => {
+  let calls = 0
+  const set = vi.fn(async () => {
+    calls += 1
+    return calls === 1 ? { ok: true as const, value: undefined } : { ok: false as const, message: 'credential/rejected' }
+  })
+  const ops = operations({ set })
+  render(createElement(RetrievalCard, { t, operations: ops }))
+  await waitFor(() => { expect(screen.getByText('检索增强（可选）')).toBeTruthy() })
+  fireEvent.change(screen.getByLabelText('SiliconFlow API Key'), { target: { value: 'sf-key' } })
+  fireEvent.change(screen.getByLabelText('StartLux 精排 API Key'), { target: { value: 'bamboo-key' } })
+  await act(async () => { fireEvent.click(screen.getByText('保存')) })
+  await waitFor(() => { expect(screen.getByRole('alert').textContent).toContain('credential/rejected') })
+  // The first set landed; the face must reload instead of keeping the stale draft/status.
+  expect(ops.describe).toHaveBeenCalledTimes(2)
+})
+
 it('surfaces a write refusal and does not claim a save', async () => {
   const ops = operations({ set: vi.fn(async () => ({ ok: false as const, message: 'credential/rejected: read only' })) })
   render(createElement(RetrievalCard, { t, operations: ops }))
