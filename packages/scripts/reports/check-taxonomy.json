@@ -227,6 +227,7 @@
         "evolution-merge::tests/v2-merge-bridge.spec.ts",
         "evolution-platform::tests/contract-ports.spec.ts",
         "evolution-platform::tests/llm.spec.ts",
+        "evolution-platform::tests/ports-contract.spec.ts",
         "evolution-platform::tests/presets.spec.ts",
         "evolution-platform::tests/review-child.spec.ts",
         "evolution-platform::tests/tools.spec.ts",
@@ -854,6 +855,7 @@
         "evolution-merge::tests/wire.spec.ts",
         "evolution-platform::tests/contract-ports.spec.ts",
         "evolution-platform::tests/llm.spec.ts",
+        "evolution-platform::tests/ports-contract.spec.ts",
         "evolution-platform::tests/presets.spec.ts",
         "evolution-platform::tests/review-child.spec.ts",
         "evolution-platform::tests/tools.spec.ts",
@@ -1603,6 +1605,7 @@
         "evolution-merge::tests/wire.spec.ts",
         "evolution-platform::tests/contract-ports.spec.ts",
         "evolution-platform::tests/llm.spec.ts",
+        "evolution-platform::tests/ports-contract.spec.ts",
         "evolution-platform::tests/presets.spec.ts",
         "evolution-platform::tests/review-child.spec.ts",
         "evolution-platform::tests/tools.spec.ts",
@@ -2300,6 +2303,7 @@
         "evolution-merge::tests/wire.spec.ts",
         "evolution-platform::tests/contract-ports.spec.ts",
         "evolution-platform::tests/llm.spec.ts",
+        "evolution-platform::tests/ports-contract.spec.ts",
         "evolution-platform::tests/presets.spec.ts",
         "evolution-platform::tests/review-child.spec.ts",
         "evolution-platform::tests/tools.spec.ts",
@@ -2489,11 +2493,11 @@
   "counts": {
     "fast": {
       "gates": 69,
-      "specs": 183
+      "specs": 184
     },
     "pre-tag": {
       "gates": 69,
-      "specs": 507
+      "specs": 508
     },
     "ci-only": {
       "gates": 11,
@@ -2501,16 +2505,16 @@
     },
     "full(ci=off)": {
       "gates": 69,
-      "specs": 507
+      "specs": 508
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 578
+      "specs": 579
     }
   },
   "specs": {
-    "total": 578,
-    "marked": 578,
+    "total": 579,
+    "marked": 579,
     "unmarked": 0
   }
 }
