@@ -1,5 +1,5 @@
 {
-  "pin": "8e844480c",
+  "pin": "ae3ef9099",
   "bed": {
     "mono": "overlay"
   },
@@ -88,6 +88,11 @@
       "id": "@deepseek-ai/dsh-evolution-core/skills",
       "kind": "evo-src-subpath",
       "relPath": "packages/evolution/evolution-core/src/skills.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-core/table-model",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-core/src/table-model.ts"
     },
     {
       "id": "@deepseek-ai/dsh-evolution-core/jobs",
