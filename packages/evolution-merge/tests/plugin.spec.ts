@@ -22,6 +22,19 @@ it('mounts routes and merge_stage, without the removed /merge alias, with a mini
   const scope = {
     get(name: string) {
       if (name === 'evolutionIo') return { provider: () => io }
+      if (name === 'evolutionPlatform') {
+        return {
+          ports: {
+            connection: {
+              allowsRemoteAuthorities: false,
+              register: (route: { path: string; fetch: (request: Request) => Promise<Response> }) => {
+                routes.push(route)
+                return async () => {}
+              },
+            },
+          },
+        }
+      }
       if (name === 'commands') return { register: (definition: unknown) => { commands.push(definition); return () => {} } }
       if (name === 'tools') return { register: (definition: unknown) => { tools.push(definition); return () => {} } }
       return undefined
