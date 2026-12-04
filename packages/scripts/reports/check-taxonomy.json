@@ -86,6 +86,7 @@
         "evolution-activity::tests/v2-feedback.spec.ts",
         "evolution-client-kit::tests/data-table.spec.ts",
         "evolution-client-kit::tests/format.spec.ts",
+        "evolution-client-kit::tests/locale.spec.ts",
         "evolution-client-kit::tests/merge-count.spec.ts",
         "evolution-client-kit::tests/presentation.spec.ts",
         "evolution-client-kit::tests/route-client.spec.ts",
@@ -425,6 +426,7 @@
         "evolution-approval::tests/routes.spec.ts",
         "evolution-client-kit::tests/data-table.spec.ts",
         "evolution-client-kit::tests/format.spec.ts",
+        "evolution-client-kit::tests/locale.spec.ts",
         "evolution-client-kit::tests/merge-count.spec.ts",
         "evolution-client-kit::tests/panel.spec.ts",
         "evolution-client-kit::tests/presentation.spec.ts",
@@ -1171,6 +1173,7 @@
         "evolution-approval::tests/routes.spec.ts",
         "evolution-client-kit::tests/data-table.spec.ts",
         "evolution-client-kit::tests/format.spec.ts",
+        "evolution-client-kit::tests/locale.spec.ts",
         "evolution-client-kit::tests/merge-count.spec.ts",
         "evolution-client-kit::tests/panel.spec.ts",
         "evolution-client-kit::tests/presentation.spec.ts",
@@ -1844,6 +1847,7 @@
         "evolution-approval::tests/routes.spec.ts",
         "evolution-client-kit::tests/data-table.spec.ts",
         "evolution-client-kit::tests/format.spec.ts",
+        "evolution-client-kit::tests/locale.spec.ts",
         "evolution-client-kit::tests/merge-count.spec.ts",
         "evolution-client-kit::tests/panel.spec.ts",
         "evolution-client-kit::tests/presentation.spec.ts",
@@ -2479,11 +2483,11 @@
   "counts": {
     "fast": {
       "gates": 69,
-      "specs": 182
+      "specs": 183
     },
     "pre-tag": {
       "gates": 69,
-      "specs": 504
+      "specs": 505
     },
     "ci-only": {
       "gates": 11,
@@ -2491,16 +2495,16 @@
     },
     "full(ci=off)": {
       "gates": 69,
-      "specs": 504
+      "specs": 505
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 575
+      "specs": 576
     }
   },
   "specs": {
-    "total": 575,
-    "marked": 575,
+    "total": 576,
+    "marked": 576,
     "unmarked": 0
   }
 }
