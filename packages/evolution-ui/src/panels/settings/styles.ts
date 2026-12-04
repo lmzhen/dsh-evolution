@@ -43,8 +43,6 @@ export const CSS = [
   '.evolution-param-count{color:var(--dsw-alias-label-tertiary);font-size:var(--evo-type-xs);line-height:var(--evo-leading-base)}',
   '.evolution-param-chevron{color:var(--dsw-alias-label-tertiary);font-size:var(--evo-type-xs);line-height:var(--evo-leading-base)}',
   '.evolution-param-body{padding:0 var(--evo-space-14) var(--evo-space-12);border-top:var(--evo-hairline-width) solid var(--dsw-alias-border-l2)}',
-  // U-5: the save destination, quieter than the chip it sits beside.
-  '.evolution-param-dest{color:var(--dsw-alias-label-tertiary);font-size:var(--evo-type-xs)}',
   '.evolution-param-group{margin:var(--evo-space-12) 0 0;font-size:var(--evo-type-sm);font-weight:600;color:var(--dsw-alias-label-secondary);text-transform:none}',
   '.evolution-param-field{display:flex;flex-direction:column;gap:var(--evo-space-6);padding:var(--evo-space-12) 0}',
   '.evolution-param-field+.evolution-param-field{border-top:var(--evo-hairline-width) solid var(--dsw-alias-border-l2)}',
@@ -58,7 +56,6 @@ export const CSS = [
   '.evolution-param-link{color:var(--dsw-alias-brand-primary);font-size:var(--evo-type-sm);text-decoration:underline;text-underline-offset:2px}',
   '.evolution-param-link:hover{color:var(--dsw-alias-label-primary)}',
   '.evolution-retrieval-links{display:flex;flex-wrap:wrap;gap:var(--evo-space-12)}',
-  '.evolution-param-value{color:var(--dsw-alias-label-secondary);font-size:var(--evo-type-xs);line-height:var(--evo-leading-base)}',
   '.evolution-param-input{width:100%;box-sizing:border-box;padding:var(--evo-space-8) var(--evo-space-10);border:var(--evo-hairline-width) solid var(--dsw-alias-border-l2);border-radius:var(--evo-radius-control);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:var(--evo-type-body);line-height:var(--evo-leading-base)}',
   // The family's one focus ring, the same one the history panel draws: a field that only recoloured
   // its border left a keyboard reader with a weaker affordance than the rest of the family (W8).
@@ -93,12 +90,6 @@ export const CSS = [
   '.evolution-approval-decision [data-role="decision-primary"]:disabled,.evolution-approval-decision [data-role="decision-secondary"]:disabled{color:var(--dsw-alias-label-dimmed);cursor:default}',
   '.evolution-approval-decision [data-role="decision-details"] details{margin:0}',
   '.evolution-approval-decision [data-role="decision-details"] summary{cursor:pointer;color:var(--dsw-alias-label-tertiary);font-size:var(--evo-type-xs)}',
-  '.evolution-approval-item [data-role="empty-state"]{padding:var(--evo-space-20) var(--evo-space-16);text-align:center}',
-  '.evolution-approval-item [data-role="empty-title"]{margin:0 0 var(--evo-space-6);font-size:var(--evo-type-lg)}',
-  '.evolution-approval-item [data-role="empty-description"]{margin:0 auto var(--evo-space-12);max-width:34em;color:var(--dsw-alias-label-secondary);font-size:var(--evo-type-sm)}',
-  '.evolution-approval-item [data-role="empty-actions"]{display:flex;justify-content:center;gap:var(--evo-space-8)}',
-  '.evolution-approval-item [data-role="empty-primary"]{padding:var(--evo-space-6) var(--evo-space-12);border:0;border-radius:var(--evo-radius-control);background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);font-size:var(--evo-type-sm);cursor:pointer}',
-  '.evolution-approval-item [data-role="empty-secondary"]{padding:var(--evo-space-6) var(--evo-space-12);border:var(--evo-hairline-width) solid var(--dsw-alias-border-l2);border-radius:var(--evo-radius-control);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:var(--evo-type-sm);cursor:pointer}',
   '.evo-pending-empty [data-role="empty-title"]{margin:0 0 var(--evo-space-6);font-size:var(--evo-type-lg)}',
   '.evo-pending-empty [data-role="empty-description"]{margin:0 auto var(--evo-space-12);max-width:34em;color:var(--dsw-alias-label-secondary);font-size:var(--evo-type-sm);white-space:pre-line;text-wrap:pretty}',
   '.evo-pending-empty [data-role="empty-actions"]{display:flex;justify-content:center;gap:var(--evo-space-8)}',
@@ -142,7 +133,6 @@ export const CSS = [
   '.evo-diag-badge[data-status="warn"]{color:var(--dsw-alias-state-warn-primary)}',
   '.evo-diag-badge[data-status="fail"]{color:var(--dsw-alias-state-error-primary)}',
   '.evo-diag-badge[data-status="unknown"]{color:var(--dsw-alias-label-tertiary)}',
-  '.evo-diag-list{display:flex;flex-direction:column}',
   '.evo-diag-item{padding:var(--evo-space-12) 0}',
   '.evo-diag-item+.evo-diag-item{border-top:var(--evo-hairline-width) solid var(--dsw-alias-border-l2)}',
   '.evo-diag-label{display:block;color:var(--dsw-alias-label-tertiary);font-size:var(--evo-type-xs);line-height:var(--evo-leading-base)}',

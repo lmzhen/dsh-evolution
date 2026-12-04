@@ -44,8 +44,6 @@ export type ConfigFormsSeat = KitConfigFormsSeat
  * the helper renders from `state` and writes through `mutate`.
  */
 export interface RowConfigViewProps {
-  /** `summary` is the row's one-line description fallback; `page` is the whole form. */
-  readonly view: 'summary' | 'page'
   /** Absent when the Host serves no configuration for this row. */
   readonly form?: RowConfigForm | undefined
 }

@@ -63,7 +63,7 @@ describe('the per-row configuration entry', () => {
     const mutate = vi.fn(async (_ops: unknown[], _revision: number) => true)
     const second = fields.filter(field => field.control === 'number')[1]
     if (second === undefined) throw new Error('the memory-files row lost its second numeric field')
-    const view = render(card({ view: 'page', form: { state: state({}), mutate } }))
+    const view = render(card({ form: { state: state({}), mutate } }))
     fireEvent.click(view.container.querySelector('.evolution-param-head') as Element)
     for (const [field, value] of [[NUMBER_FIELD, '321'], [second, '654']] as const) {
       const input = view.container.querySelector('#' + 'evolution-param-' + field.id) as HTMLInputElement
@@ -85,7 +85,7 @@ describe('the per-row configuration entry', () => {
 
   it('renders the row from the page state and submits the edit through mutate', async () => {
     const mutate = vi.fn(async (_ops: unknown[], _revision: number) => true)
-    const view = render(card({ view: 'page', form: { state: state({}), mutate } }))
+    const view = render(card({ form: { state: state({}), mutate } }))
     // The card opens collapsed, exactly as it does in our own section.
     fireEvent.click(view.container.querySelector('.evolution-param-head') as Element)
     const input = view.container.querySelector('#' + 'evolution-param-' + NUMBER_FIELD.id) as HTMLInputElement
@@ -108,7 +108,7 @@ describe('the per-row configuration entry', () => {
     // read) — the old fixture simulated it by leaving the value in place, which the value-comparison
     // verdict could see but the contract's own answer states directly.
     const mutate = vi.fn(async (_ops: unknown[], _revision: number) => false)
-    const view = render(card({ view: 'page', form: { state: state({ [NUMBER_FIELD.id]: 200 }), mutate } }))
+    const view = render(card({ form: { state: state({ [NUMBER_FIELD.id]: 200 }), mutate } }))
     fireEvent.click(view.container.querySelector('.evolution-param-head') as Element)
     fireEvent.click(resetButton(view.container))
     await vi.waitFor(() => { expect(mutate).toHaveBeenCalledTimes(1) })
@@ -121,13 +121,13 @@ describe('the per-row configuration entry', () => {
 
   it('audit T5-05/A60: a reset that lands leaves no error line, and the row drops its override', async () => {
     const mutate = vi.fn(async (_ops: unknown[], _revision: number) => true)
-    const view = render(card({ view: 'page', form: { state: state({ [NUMBER_FIELD.id]: 200 }), mutate } }))
+    const view = render(card({ form: { state: state({ [NUMBER_FIELD.id]: 200 }), mutate } }))
     fireEvent.click(view.container.querySelector('.evolution-param-head') as Element)
     fireEvent.click(resetButton(view.container))
     await vi.waitFor(() => { expect(mutate).toHaveBeenCalledTimes(1) })
     // The page re-renders the entry from its own state — the override is gone, which is the evidence
     // the verdict reads. Same op list, opposite verdict: the check is structural.
-    view.rerender(card({ view: 'page', form: { state: state({}), mutate } }))
+    view.rerender(card({ form: { state: state({}), mutate } }))
     await vi.waitFor(() => { expect(view.container.textContent).not.toContain(t('resetRefused')) })
     expect(findButton(view.container, t('reset'))).toBeUndefined()
     cleanup()
@@ -137,7 +137,7 @@ describe('the per-row configuration entry', () => {
     let release: any = null
     const hold = new Promise<void>((resolve) => { release = resolve })
     const mutate = vi.fn(async () => { await hold; return true })
-    const view = render(card({ view: 'page', form: { state: state({ [NUMBER_FIELD.id]: 200 }), mutate } }))
+    const view = render(card({ form: { state: state({ [NUMBER_FIELD.id]: 200 }), mutate } }))
     fireEvent.click(view.container.querySelector('.evolution-param-head') as Element)
     fireEvent.click(resetButton(view.container))
     await vi.waitFor(() => { expect(findButton(view.container, t('resetting'))).toBeDefined() })
@@ -149,7 +149,7 @@ describe('the per-row configuration entry', () => {
 
   it('audit T5-05/A60: a throwing settings service reaches the reader instead of escaping', async () => {
     const mutate = vi.fn(async () => { throw new Error('this path is not volatile') })
-    const view = render(card({ view: 'page', form: { state: state({ [NUMBER_FIELD.id]: 200 }), mutate } }))
+    const view = render(card({ form: { state: state({ [NUMBER_FIELD.id]: 200 }), mutate } }))
     fireEvent.click(view.container.querySelector('.evolution-param-head') as Element)
     fireEvent.click(resetButton(view.container))
     await vi.waitFor(() => { expect(view.container.textContent).toContain('this path is not volatile') })
@@ -166,7 +166,7 @@ describe('the per-row configuration entry', () => {
     // ('Config field evolution-approval.pendingTtlMs is not volatile', measured on the isolated face).
     expect(numberField?.id).toBe('evolution-approval.pendingTtlMs')
     const mutate = vi.fn(async (_ops: unknown[], _revision: number) => true)
-    const view = render(h(RowConfigCard, { namespace: 'evolution-approval', fields: approvalFields, t, view: 'page', form: { state: state({ pendingTtlMs: 5 }), mutate } }))
+    const view = render(h(RowConfigCard, { namespace: 'evolution-approval', fields: approvalFields, t, form: { state: state({ pendingTtlMs: 5 }), mutate } }))
     fireEvent.click(view.container.querySelector('.evolution-param-head') as Element)
     const input = view.container.querySelector('[id="evolution-param-evolution-approval.pendingTtlMs"]') as HTMLInputElement
     fireEvent.change(input, { target: { value: '600000' } })
@@ -176,7 +176,7 @@ describe('the per-row configuration entry', () => {
     cleanup()
   })
   it('states the missing settings seat instead of drawing dead controls', () => {
-    const page = render(card({ view: 'page' }))
+    const page = render(card({}))
     expect(page.container.textContent).toBe(t('seatMissing'))
     cleanup()
   })

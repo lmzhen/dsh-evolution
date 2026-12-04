@@ -27,7 +27,7 @@ function page(options: { user?: Record<string, unknown>; base?: Record<string, u
   const user = options.user ?? {}
   const base = options.base ?? {}
   const state = { status: options.status ?? 'ready', value: { ...base, ...user }, base, user, revision: 7, writable: true }
-  const view = render(h(RowConfigCard, { namespace: 'evolution-curator', fields, t, view: 'page', form: { state, mutate: async () => true } }))
+  const view = render(h(RowConfigCard, { namespace: 'evolution-curator', fields, t, form: { state, mutate: async () => true } }))
   fireEvent.click(view.container.querySelector('.evolution-param-head') as Element)
   return view
 }

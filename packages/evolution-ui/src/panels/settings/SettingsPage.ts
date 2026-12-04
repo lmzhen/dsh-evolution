@@ -86,7 +86,6 @@ export function EvolutionSettingsPage(props: EvolutionSettingsPageProps): ReactN
       createElement('h3', { key: 'group-' + group, className: 'evolution-settings-group', 'data-role': 'settings-group' }, t(('group.' + group) as MessageKey)),
       ...items.map(({ card, form }, index) => createElement(RowConfigCard, {
         key: card.namespace + ':' + String(index),
-        view: 'page',
         ...(form === undefined ? {} : { form: formFace(form) }),
         namespace: card.namespace,
         fields: card.fields,

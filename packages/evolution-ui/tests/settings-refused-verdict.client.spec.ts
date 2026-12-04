@@ -31,7 +31,7 @@ function state(user: Record<string, unknown>) {
 }
 
 const card = (mutate: unknown, user: Record<string, unknown>) =>
-  h(RowConfigCard, { namespace: 'memory-files', fields, t, view: 'page', form: { state: state(user), mutate } })
+  h(RowConfigCard, { namespace: 'memory-files', fields, t, form: { state: state(user), mutate } })
 
 describe('the refused-write verdict (G5 P1-1)', () => {
   it('reports a refused save even when the user layer already holds the requested value', async () => {

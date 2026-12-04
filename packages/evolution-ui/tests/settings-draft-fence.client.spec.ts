@@ -29,7 +29,7 @@ function state(revision: number) {
 }
 
 const card = (mutate: unknown, revision: number) =>
-  h(RowConfigCard, { namespace: 'memory-files', fields, t, view: 'page', form: { state: state(revision), mutate } })
+  h(RowConfigCard, { namespace: 'memory-files', fields, t, form: { state: state(revision), mutate } })
 
 function open(view: ReturnType<typeof render>): void {
   fireEvent.click(view.container.querySelector('.evolution-param-head') as Element)
