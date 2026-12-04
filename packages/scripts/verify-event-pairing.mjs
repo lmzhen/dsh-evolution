@@ -66,7 +66,9 @@ const EMIT_RE = /(?:\w*[Cc]tx\.emit\(\s*|emitEvolution\(\s*[^,]+,\s*)['"](evolut
 // `ioCtx.on(...)`), and `\w*ctx` is case-SENSITIVE — it matched only bare
 // `ctx` and lowercase `…xctx`, so the very receivers the comment claimed
 // were covered were never counted. `(\w*[Cc]tx)` covers both spellings.
-const ON_RE = /\w*[Cc]tx\.on\(\s*['"](evolution\/[A-Za-z0-9/-]+)['"]/g
+// G05/API-3-01: production subscriptions go through the family adapter
+// `platformEvents(ctx).on(...)`; accept that receiver in addition to a raw ctx.
+const ON_RE = /(?:\w*[Cc]tx|platformEvents\([^)]*\))\.on\(\s*['"](evolution\/[A-Za-z0-9/-]+)['"]/g
 
 /** File declaring the persisted event log's record type. */
 const PERSISTED_EVENT_FILE = 'evolution-core/src/evolution-events.ts'
