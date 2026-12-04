@@ -29,8 +29,8 @@ This directory holds the 20 packages of the dsh-evolution family. For the user g
 |---|---|
 | `evolution-skill-health` | Read-only health route + sidebar panel (disabled in `all`) |
 | `evolution-skill-discovery` | catalog provider, health route/panel and usage counters (subpaths `./catalog`, `./health`, `./usage`);  `skill_search`, `/skill-domain`, pre-step domain cards; `mode: off` default |
-| `tool-skill-manage` | `skill_manage` (13 actions), write gates, approval, guidance |
-| `memory` | registry, `MEMORY.md`/`USER.md` provider and model tools (subpaths `./files`, `./tools`);  `ctx.memory` provider registry |
+| `evolution-tool-skill-manage` | `skill_manage` (13 actions), write gates, approval, guidance |
+| `evolution-memory` | registry, `MEMORY.md`/`USER.md` provider and model tools (subpaths `./files`, `./tools`);  `ctx.memory` provider registry |
 
 ### Command and UI
 
@@ -47,7 +47,7 @@ This directory holds the 20 packages of the dsh-evolution family. For the user g
 |---|---|
 | `evolution-host` | Infrastructure bundle (24 rows + 1 override) |
 | `evolution-all` | Full bundle (31 rows + 1 override); default |
-| `evolution-agent` | Agent preset delta (5 rows) + 4 base table; not a bundle |
+| `evolution-agent-preset` | Agent preset delta (5 rows) + 4 base table; not a bundle |
 
 ## Command and tool entry points
 
