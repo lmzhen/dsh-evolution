@@ -1,3 +1,14 @@
+## 0.64.0 (2026-12-05) — P2 清零：审计 281/281 关闭
+
+- 2026-11-30 审计全部关闭：P0 0、运行期 P1 0、门禁 P1 0，**P2 251 条全部关闭**，累计 281/281（S1 5 + S2 14 + S3 1 + S4 4 + S5 1 + S6 5 + P2 251）；
+- **紧耦合组 G01–G19 全部关闭**：undo 状态转移、后台接线、测试证据补测、迁移 v1、包面清单等按组根治，不拆成逐条补丁；
+- G09 discovery 两面拆分 + 单源 lint：discovery 拆成搜索面/生成面两套公开面（off 只要求搜索 4 服务，on 的 domain 子插件声明式等激活，llm 同步拒绝保留）；平台 oxlint 单源 + 行级 waiver 取代 overlay 配置；
+- G10 工具链收口：test-support 包化（302 处导入）、lib-cli 统一 22 个脚本、doc-facts 16 kind 表驱动、工具链负向测试、line-adapter 导出派生与 tier 单源；
+- 包重命名对齐目录与用途：`memory` → `evolution-memory`、`tool-skill-manage` → `evolution-tool-skill-manage`、`evolution-agent` → `evolution-agent-preset`（包清单、bundle roster、门禁、probe、文档随之更新）；
+- 发布前独立复核修复 4 条 P1：mutation 台账与 probe fixture 路径、gate-46 失效锚点与 live 记录、protection-view 生成器改为 `--write` 显式写入（`e624e3a60`）；
+- 候选打包审计再拦下 1 条发布阻断：`prepare-release` 未重写 `dsh.resolverDependencies` 这张平台解析器读取的名字表，agent-preset 的发布清单残留 `@deepseek-ai/dsh-evolution-*` 旧 scope——按同一 family 映射重写后 20 包审计通过；
+- 全量 family **582 files / 3406 tests** 通过（CI=1 full lane）；local 门禁 **67 pass / 0 fail / 3 registered cannot-decide**（gate-05 平台作用域、gate-29 占位 plane home、gate-76 健康语料，均按在册口径）；ci-static 66 pass / 0 fail、ci-release 4 pass / 0 fail 两条 lane 全绿。
+
 ## 0.63.0 (2026-12-03) — 审计清零：P0/P1 关闭 + 门禁与全量测试可信
 
 - 关闭 2026-11-30 审计的全部 P0 与运行期 P1：M1-07 staging 越界写、T1-02 任意本地读、M2-01/M2-02 授权前置、API-4-03 路径守卫、C5-01 启动迁移、M3-02 三态未知、M3-03 锁内吞错、C6-01 撤销出口、M2-05 撤销成员预检、M2-04 report-only 返回、M3-04 丢栅栏降级、M3-01 备份锁死、R2-02 整树恢复 epoch、C4-01 preset id 冲突、C8-02 extract 外部路径、C6-03 租约身份判死；
