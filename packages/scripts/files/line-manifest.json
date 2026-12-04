@@ -1,5 +1,5 @@
 {
-  "pin": "297e7be8f",
+  "pin": "b58f1edb3",
   "bed": {
     "mono": "overlay"
   },
@@ -68,11 +68,6 @@
       "id": "@deepseek-ai/dsh-evolution-core/subagent",
       "kind": "evo-src-subpath",
       "relPath": "packages/evolution/evolution-core/src/subagent/index.ts"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-core/http-routes",
-      "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/evolution-core/src/http-routes.ts"
     },
     {
       "id": "@deepseek-ai/dsh-evolution-core/runtime",
@@ -238,6 +233,11 @@
       "id": "@deepseek-ai/dsh-evolution-platform/ports",
       "kind": "evo-src-subpath",
       "relPath": "packages/evolution/evolution-platform/src/ports.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-platform/http-routes",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-platform/src/http-routes.ts"
     },
     {
       "id": "@deepseek-ai/dsh-evolution-platform/values",
