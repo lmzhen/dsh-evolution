@@ -947,6 +947,10 @@ export class SkillLibrary {
   private readonly mutationLockResolver: (() => MutationLockPort | undefined) | undefined
   private readonly fence: HistoryFence | undefined
   private readonly fenceResolver: (() => HistoryFence | undefined) | undefined
+  /** Factory libraries fail closed without an authority lock; direct construction
+   * (test/tooling) deterministically uses the per-directory file lock instead of
+   * branching on VITEST/NODE_ENV (23-08). */
+  private readonly requireAuthorityLock: boolean
   /** skill-history.ts: the content history is best-effort, so a failure must not be SILENT —
    * but it is a deployment condition, not a per-write event, so it warns once per instance. */
   private historyWarned = false
@@ -965,6 +969,7 @@ export class SkillLibrary {
     fenceResolver?: () => HistoryFence | undefined,
     treePublisher?: (unitId: string, files: readonly TreeManifestFile[]) => Promise<void>,
     treeManifestRecoverer?: () => Promise<void>,
+    requireAuthorityLock = false,
   ) {
     this.root = root
     this.epochKey = canonicalRootKey(root)
@@ -979,6 +984,7 @@ export class SkillLibrary {
     this.mutationLockResolver = mutationLockResolver
     this.fence = fence
     this.fenceResolver = fenceResolver
+    this.requireAuthorityLock = requireAuthorityLock
     this.treePublisher = treePublisher
     this.treeManifestRecoverer = treeManifestRecoverer
     // V4-20: bind the ONE transaction seam by default. Explicit injection stays
@@ -1253,20 +1259,17 @@ export class SkillLibrary {
 
   private keyedTargetLocks(): boolean {
     const lock = this.currentMutationLock()
-    if (lock !== undefined) return lock.keyed === true
-    // A test library may have no injected lock (fileMutationLock fallback). A
-    // production library without one must still fail closed, never silently
-    // bypass the fence because the keyed probe swallowed the assembly error.
-    if (process.env['VITEST'] !== 'true' && process.env['NODE_ENV'] !== 'test') this.lockPort()
-    return false
+    return lock === undefined ? false : lock.keyed === true
   }
 
   private lockPort(): MutationLockPort {
     const lock = this.currentMutationLock()
     if (lock !== undefined) return lock
-    // Fail loud outside tests: production skill writes must use the family authority fence.
-    if (process.env['VITEST'] === 'true' || process.env['NODE_ENV'] === 'test') return fileMutationLock(this.io, this.root)
-    throw new Error('skill-store: no authority mutationLock was supplied; refusing an unfenced production write')
+    // 23-08: no VITEST/NODE_ENV branch. The factory's production composition
+    // fails closed; a direct construction (tests/tooling) takes the documented
+    // per-directory fallback in every environment.
+    if (this.requireAuthorityLock) throw new Error('skill-store: no authority mutationLock was supplied; refusing an unfenced production write')
+    return fileMutationLock(this.io, this.root)
   }
 
   private recovery: Promise<void> | undefined
@@ -5331,6 +5334,7 @@ export function newSkillLibrary(options: NewSkillLibraryOptions): SkillLibrary {
     options.fence === undefined && ctx !== undefined ? () => (ctx.get?.('evolutionMutationAuthority') as { readonly homeFence?: HistoryFence } | undefined)?.homeFence : undefined,
     treePublisher,
     treeManifestRecoverer,
+    true,
   )
   library = created
   return created

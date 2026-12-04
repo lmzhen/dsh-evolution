@@ -422,7 +422,7 @@ describe('evolution-commands', () => {
     ctx.provide('evolutionIo', { provider: () => io })
     await ctx.plugin(Commands, { root })
     const marker = join(skillDir, markerEntryName('pinned'))
-    const library = newSkillLibrary({ authority: authorityFrom({ origin: 'foreground' }), config: { root }, io })
+    const library = newSkillLibrary({ authority: authorityFrom({ origin: 'foreground' }), config: { root }, io, mutationLock: { keyed: true, acquire: async () => ({ release: async () => {} }) } })
     expect(await library.isPinned('demo-skill'), 'a fresh skill is not pinned').toBe(false)
     const pinned = await captured!.handler({ agent: { ctx }, rawInput: 'skill pin demo-skill' })
     expect(pinned.kind).toBe('success')

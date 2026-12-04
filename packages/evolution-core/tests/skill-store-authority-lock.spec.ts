@@ -5,12 +5,32 @@ import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { MutationAuthority } from '../src/mutation-authority.ts'
-import { newSkillLibrary } from '../src/skill-store.ts'
+import { SkillLibrary, newSkillLibrary } from '../src/skill-store.ts'
 import { nodeEvolutionIo } from '../src/io.ts'
 import { authorityFrom } from '../src/write-authority.ts'
 import { tempRoot } from '../../test-support/temp-home.ts'
 
 const skill = (name: string) => '---' + String.fromCharCode(10) + 'name: ' + name + String.fromCharCode(10) + 'description: Test authority lock wiring with a unique body.' + String.fromCharCode(10) + '---' + String.fromCharCode(10) + String.fromCharCode(10) + '# ' + name + String.fromCharCode(10)
+
+it('23-08: a direct construction takes the same file lock in every environment', async () => {
+  const root = await tempRoot('dsh-skill-env-lock-')
+  const io = nodeEvolutionIo()
+  const previous = { vitest: process.env['VITEST'], nodeEnv: process.env['NODE_ENV'] }
+  process.env['VITEST'] = 'false'
+  process.env['NODE_ENV'] = 'production'
+  try {
+    // No injected authority lock AND no test-env exemption: the constructor's
+    // documented per-directory fallback must still complete the write.
+    const direct = new SkillLibrary(join(root, 'skills'), io)
+    const created = await direct.create('env-lock-skill', skill('env-lock-skill'), 'foreground')
+    expect(created.ok, created.ok ? '' : created.message).toBe(true)
+  } finally {
+    if (previous.vitest === undefined) delete process.env['VITEST']
+    else process.env['VITEST'] = previous.vitest
+    if (previous.nodeEnv === undefined) delete process.env['NODE_ENV']
+    else process.env['NODE_ENV'] = previous.nodeEnv
+  }
+})
 
 it('records pin and remove_file when no outer fence is held', async () => {
   const root = await tempRoot('dsh-skill-standalone-fence-')
