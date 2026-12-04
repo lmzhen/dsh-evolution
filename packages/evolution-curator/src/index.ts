@@ -2456,7 +2456,7 @@ export class EvolutionCurator extends Service {
           record.state = 'active'
           record.archived_at = null
         }
-      }, { onQuarantine: (message) => { this.ctx.logger.warn(`evolution-curator: ${message}`) } })
+      }, { onQuarantine: (message) => { this.ctx.logger.warn(`evolution-curator: ${message}`) }, ...(this.currentHomeFence() === undefined ? {} : { fence: this.currentHomeFence() }) })
     } catch (error) {
       this.ctx.logger.warn(`evolution-curator: failed to persist restore usage state: ${error instanceof Error ? error.message : String(error)}`)
     }
