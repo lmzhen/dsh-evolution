@@ -55,7 +55,10 @@ export async function bootstrapDomainMapWithFacts(
   const primary = new Set<SkillKey>()
   const edges: SkillDomainEdge[] = []
   for (const [domainIndex, domain] of checked.domains.entries()) {
-    for (const name of domain.evidenceSkillKeys) {
+    // S1-06: an LLM may repeat an evidence key inside one domain; the store
+    // rejects the duplicate skill/domain edge AFTER the paid call. Dedupe here
+    // (same domain) so a valid proposal is not thrown away for a repeated name.
+    for (const name of new Set(domain.evidenceSkillKeys)) {
       const fact = byName.get(name)
       if (fact === undefined) continue
       const role = primary.has(fact.skillKey) ? 'secondary' : 'primary'
