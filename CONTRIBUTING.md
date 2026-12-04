@@ -115,7 +115,7 @@ The same registry decides each row's lane (`local`/`pre-tag`/`ci-static`/`ci-uni
 | 78 | node packages/evolution/scripts/verify-platform-envelope.mjs --manifest-dir packages/evolution/.release-staging --line platform-line.json | overlay |
 | 79 | node packages/evolution/scripts/verify-cohort-host.mjs --dist packages/evolution/dist --version <cohort-member> --source ci | overlay |
 | 80 | `node packages/scripts/gen-retrieval-contract.mjs --check` | mirror |
-| 81 | `node packages/evolution-merge-engine/scripts/verify-bundle-fresh.mjs`（审过的 src/vendor 源码与入库 index.bundle.js/manifest 必须同源） | mirror |
+| 81 | `node packages/evolution-merge-engine/scripts/verify-bundle-fresh.mjs`（构建生成的 index.bundle.js/manifest 必须与 src/vendor 源码同源；缺失时按 vendor 源重生成） | mirror |
 | 82 | `node packages/scripts/verify-store-kernel.mjs packages`（DCR-85：query 无写锁、写入单一 HomeFence + IO seam、MVCC 路径已入 inventory） | mirror |
 | 83 | `node packages/evolution/evolution-core/scripts/verify-cross-process-read.mjs`（DCR-85 R8：父进程持 HomeFence，子进程仍能读到同一 commit） | overlay |
 | 84 | `node packages/scripts/verify-store-surface.mjs packages`（DCR-85 §9：每个 host command 有 surface id，每个 command-kind id 是真实 host command） | mirror |

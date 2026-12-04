@@ -611,7 +611,7 @@
       "machine": {
         "kind": "checks",
         "file": "scripts/gate-manifest.json",
-        "sha256": "a512af8478d7d85765714b59f837ebbcf11f96ff465984cf6caacf90e0080734",
+        "sha256": "9ad9f3eba2872435ae12d2ece675c9ef36a0d7f062140fed0c826b58baf5f4e5",
         "tierSource": "testing-policy",
         "rule": {
           "tier": "the earliest lane the manifest requires the check at: local => fast, pre-tag => pre-tag, ci => ci-only",

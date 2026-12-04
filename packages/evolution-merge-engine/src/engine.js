@@ -1,4 +1,5 @@
-// @ts-check`n// Build note: lib/index.js is generated from src/index.bundle.js; scripts/build.mjs
+// @ts-check
+// Build note: lib/index.js is generated from src/index.bundle.js; scripts/build.mjs
 // regenerates that bundle from this file on every build.
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
@@ -46,11 +47,12 @@ function wrapJudgeStage(stage, runner) {
       }
       state.judgeMode = cfg.judge
       const [verdicts, stats] = await judgeCascade(env.rerank.ranked, env.semantic.byPath, cfg, path.join(ctx.out, 'prompts'), runner)
-      return { data: { verdicts, fallback: resolution.fallback }, stats, counters: { pairs: verdicts.length } }
+      return { data: { verdicts, fallback: resolution.fallback }, stats, counters: { pairs: /** @type {any[]} */ (verdicts).length } }
     }
   })
 }
 
+/** @param {any} input */
 async function runWithRunner({ corpusDir, outDir, cfg, signal, onProgress, runner, credentials }) {
   const o = { cfg, corpus: [corpusDir], out: outDir, signal, onProgress }
   ensureDir(outDir)
@@ -60,7 +62,7 @@ async function runWithRunner({ corpusDir, outDir, cfg, signal, onProgress, runne
   if (cfg.judge_cache && !cfg.judge_cache_path) cfg.judge_cache_path = path.join(outDir, 'judge_cache.json')
   const stages = buildScanStages().map(s => s.id === 'judge' ? wrapJudgeStage(s, runner) : s)
   const res = await runPipeline({ cfg, out: outDir, stages, input: { skills }, signal, onProgress, ...(credentials === undefined ? {} : { state: { retrievalCredentials: credentials } }) })
-  if (!res.ok) return { ok: false, error: res.error, exitCode: res.exitCode }
+  if (!res.ok) { const failed = /** @type {any} */ (res); return { ok: false, error: failed.error, exitCode: failed.exitCode } }
   const degradation = assessDegradation({ res, cfg })
   const pairs = res.stages.find(s => s.id === 'candidates')?.data?.pairs
   let ledgerAfter
@@ -74,6 +76,7 @@ async function runWithRunner({ corpusDir, outDir, cfg, signal, onProgress, runne
   return { ok: true, reportDoc: built.reportDoc, sections: built.sections, degradation, strictFail: cfg.strict === true && degradation.degraded }
 }
 
+/** @param {any} scan */
 function scanFailure(scan) {
   // Preserve the upstream failure object's typed fields: collapsing it with
   // String() turned a cancellation and a real fault into the same SCAN_FAILED
@@ -92,6 +95,7 @@ function scanFailure(scan) {
   return { code: 'SCAN_FAILED', stage: 'pipeline', detail: String(error ?? ''), ...(scan.exitCode === undefined ? {} : { exitCode: scan.exitCode }) }
 }
 
+/** @param {any} input */
 export async function screen(input) {
   const { corpusDir, outDir, signal, onProgress, runner, credentials } = input
   if (!corpusDir || !outDir) return { ok: false, error: { code: 'BAD_INPUT', detail: 'corpusDir/outDir required' } }
@@ -108,6 +112,6 @@ export async function screen(input) {
     if (!scan.ok) return { ok: false, error: scanFailure(scan) }
     return { ok: true, report: { reportDoc: scan.reportDoc, sections: scan.sections, degradation: scan.degradation, strictFail: scan.strictFail, envelope: envelope(corpusDir, outDir) } }
   } catch (err) {
-    return { ok: false, error: { code: 'ENGINE_ERROR', detail: String(err && err.stack || err) } }
+    return { ok: false, error: { code: 'ENGINE_ERROR', detail: String(/** @type {any} */ (err) && /** @type {any} */ (err).stack || err) } }
   }
 }
