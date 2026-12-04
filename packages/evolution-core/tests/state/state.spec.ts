@@ -22,6 +22,17 @@ describe('evolution-state', () => {
     expect(await ctx.evolutionState.listPending()).toHaveLength(1)
   })
 
+  it('R1b-01: persists pending review debt next to the counters', async () => {
+    const home = await tempRoot('dsh-state-debt-')
+    const ctx = await mountStateStack(home, { evolution: true })
+    await ctx.evolutionState.saveReviewState('s-debt', {
+      turnsSinceMemory: 0, turnsSinceSkill: 0, lastTurn: 9, pendingDebt: { memory: true, skill: false },
+    })
+    expect(await ctx.evolutionState.loadReviewState('s-debt')).toEqual({
+      turnsSinceMemory: 0, turnsSinceSkill: 0, lastTurn: 9, pendingDebt: { memory: true, skill: false },
+    })
+  })
+
   it('S-07: a pinned provider typo fails at MOUNT when a provider is already registered', async () => {
     const home = await tempRoot('dsh-state-typo-')
     const ctx = await mountStateStack(home)

@@ -555,6 +555,28 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     })
   }
 
+  /** R1b-01: clear the domains a schedule actually completed, preserving debt
+   * that a newer boundary merged in (or that failed to schedule). */
+  async function clearPersistedDebt(id: SessionId, debt: ReviewDebt): Promise<void> {
+    const service = ctx.get('evolutionState') as {
+      loadReviewState(sessionId: string): Promise<ReviewState | null>
+      saveReviewState(sessionId: string, record: ReviewState): Promise<void>
+    } | undefined
+    if (service === undefined) return
+    await withReviewStateLock(id, async () => {
+      const current = await service.loadReviewState(id)
+      const pending = current?.pendingDebt
+      if (current === null || pending === undefined) return
+      const remaining: ReviewDebt = {
+        memory: pending.memory && !debt.memory,
+        skill: pending.skill && !debt.skill,
+      }
+      if (remaining.memory || remaining.skill) current.pendingDebt = remaining
+      else delete current.pendingDebt
+      await service.saveReviewState(id, current)
+    })
+  }
+
   platformEvents(ctx).on('session/event', (session, event) => {
     // C axis (v41): only the sessions that actually carry the family's model
     // rows are reviewed. Without this gate a user who installed a variant was
@@ -771,11 +793,16 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       // Counter reset and the completed-turn boundary that will schedule the
       // review are the SAME state transaction. The old post-schedule reset could
       // run after a newer turn had already advanced the counters and wipe it.
+      // R1b-01: the consumed debt is written to the same row, so a crash or a
+      // failed schedule cannot lose the segment; the next boundary merges it.
       if (event.data.reason.kind === 'completed' && params().reviewMode === 'aux') {
-        const pendingAtBoundary = mergeDebt(pendingCadenceReviews.get(session.id), advanced.debt)
+        const pendingAtBoundary = mergeDebt(mergeDebt(state.pendingDebt, pendingCadenceReviews.get(session.id)), advanced.debt)
         if (pendingAtBoundary !== undefined) {
           if (pendingAtBoundary.memory) state.turnsSinceMemory = 0
           if (pendingAtBoundary.skill) state.turnsSinceSkill = 0
+          state.pendingDebt = pendingAtBoundary
+        } else {
+          delete state.pendingDebt
         }
       }
       await stateService?.saveReviewState(session.id, state)
@@ -809,7 +836,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       // two debt domains (its tasks are independent).
       const pendingDebt = params().reviewMode === 'inject'
         ? (debt ?? pendingCadenceReviews.get(session.id))
-        : mergeDebt(pendingCadenceReviews.get(session.id), debt)
+        : mergeDebt(mergeDebt(state.pendingDebt, pendingCadenceReviews.get(session.id)), debt)
       if (pendingDebt !== undefined) {
         pendingCadenceReviews.delete(session.id)
         // Explicit 'inject' deployments also execute at the end (the user
@@ -822,6 +849,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           // by leaving old counters behind.
           const scheduled = await scheduleAuxDebt(session, agent, pendingDebt, signal, 'cadence')
           if (scheduled.failed !== undefined) pendingCadenceReviews.set(session.id, scheduled.failed)
+          if (scheduled.scheduled !== undefined) await clearPersistedDebt(session.id, scheduled.scheduled)
           return
         }
         const pendingKind = injectKind(pendingDebt)

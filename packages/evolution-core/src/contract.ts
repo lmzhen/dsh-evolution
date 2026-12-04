@@ -47,6 +47,8 @@ export interface ReviewStateRecord {
   turnsSinceMemory: number
   turnsSinceSkill: number
   lastTurn: number
+  /** Debt persisted at the boundary that consumed the counters (R1b-01). */
+  pendingDebt?: { readonly memory: boolean; readonly skill: boolean }
 }
 
 /** Curator bookkeeping record. */

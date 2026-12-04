@@ -46,6 +46,8 @@ export interface ReviewState {
   turnsSinceMemory: number
   turnsSinceSkill: number
   lastTurn: number
+  /** Debt persisted at the boundary that consumed the counters (R1b-01). */
+  pendingDebt?: ReviewDebt
 }
 
 const CORRECTION_PATTERNS = [
