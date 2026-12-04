@@ -2386,7 +2386,7 @@ export class SkillLibrary {
     // land during PREPARE: duplicated on success and phantom when a later op is
     // refused. The final unit's committed hook audits each collected write.
     if (PLAN_SINK.getStore() === undefined) {
-      await this.audit(normalized, 'create', null, onDisk, 'created', undefined, result.unitId, options.unitHead, undefined, fenceHeld)
+      await this.audit(normalized, 'create', null, onDisk, 'created', undefined, result.unitId, options.unitHead, origin, fenceHeld)
       this.notifyMutation({ action: 'create', name: normalized, skillDir: dir })
     }
     // Both warnings ride the normal success path (audit/event included) — a

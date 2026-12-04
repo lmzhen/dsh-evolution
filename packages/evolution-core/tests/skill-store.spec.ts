@@ -39,6 +39,15 @@ description: Run and debug Python tests.
 Run tests with pytest.
 `
 
+it('C1-08: a create records its write origin in the mutation ledger', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'dsh-evo-skills-origin-'))
+  const lib = new SkillLibrary(root)
+  await lib.create('origin-skill', SKILL.replace('python-testing', 'origin-skill'), 'background_review')
+  const created = (await lib.listMutations()).find(m => m.action === 'create' && m.skillName === 'origin-skill')
+  expect(created?.origin).toBe('background_review')
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+})
+
 it('setPinned writes the marker, audits it, and refuses the background review', async () => {  const root = await mkdtemp(join(tmpdir(), 'dsh-evo-skills-pin-'))
   const lib = new SkillLibrary(root)
   await lib.create('pin-target', SKILL.replace('python-testing', 'pin-target'), 'background_review')
