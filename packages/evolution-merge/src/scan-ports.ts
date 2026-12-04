@@ -23,7 +23,7 @@ import type { StageToolContext } from './stage-tool.ts'
 import { runAuthoring } from './authoring-flow.ts'
 import { buildRound2Prompt, MERGE_PROMPT_VERSION, promptHashOf } from './prompts.ts'
 import { stageKeyOf } from './staging.ts'
-import { createStageTree, reserveStage, type StageEntry } from './domain/stage-aggregate.ts'
+import { createStageTree, dropStage, reserveStage, type StageEntry } from './domain/stage-aggregate.ts'
 import type { ScanPorts, ScanRound2Outcome } from './scan-run.ts'
 import { sourceRevisionOf, targetRevisionOf } from './revision.ts'
 
@@ -66,7 +66,12 @@ export function createStageForCards(options: StageForCardsOptions) {
       sources: options.cards.filter(card => card.name === row.a || card.name === row.b).map(card => ({ name: card.name, body: card.body, files: card.files ?? [] })),
       promptVersion: 'merge-b/v1', ttlDays: 7, now: options.now,
     })
-    return staged.ok ? { ok: true as const, entry } : { ok: false as const, message: staged.message }
+    return staged.ok ? { ok: true as const, entry } : await (async () => {
+      // M2-08: the reservation already landed; a failed tree write must not leave
+      // a reserved stage entry pointing at a tree that does not exist.
+      await dropStage(options.io, options.home, row.id, stageKey)
+      return { ok: false as const, message: staged.message }
+    })()
   }
 }
 export function createChannelScanPorts(options: CreateScanPortsOptions): ScanPorts {
@@ -109,7 +114,21 @@ export function createChannelScanPorts(options: CreateScanPortsOptions): ScanPor
           ? { ...result.outcome, degraded: ['round1 child failed: ' + (result.outcome.failure?.code ?? 'unknown')], ...(round1Usage === undefined ? {} : { usage: round1Usage }) }
           : { ...result.outcome, ...(round1Usage === undefined ? {} : { usage: round1Usage }) }
     },
-    stage: createStageForCards({ io: options.io, home: options.home, runId: options.runId, cards: options.cards, now: options.now }),
+    stage: async (row: MergeRow, decision: MergeDecision) => {
+      const started = await createStageForCards({ io: options.io, home: options.home, runId: options.runId, cards: options.cards, now: options.now })(row, decision)
+      if (!started.ok) {
+        // M2-08: a failed stage ends this pair's reuse session now; otherwise the
+        // round1 child (and its lease) lives until the scan ends.
+        const key = pairKey(row.a, row.b)
+        const held = sessions.get(key)
+        if (held !== undefined) {
+          sessions.delete(key)
+          await held.result.dispose()
+          if (held.result.childId !== undefined) options.onChildClosed?.(held.result.childId)
+        }
+      }
+      return started
+    },
     async round2(row: MergeRow, decision: MergeDecision, signal: AbortSignal): Promise<ScanRound2Outcome> {
       const key = pairKey(row.a, row.b)
       const entry = sessions.get(key)
@@ -165,6 +184,15 @@ export function createChannelScanPorts(options: CreateScanPortsOptions): ScanPor
         await entry.result.dispose()
         if (entry.result.childId !== undefined) options.onChildClosed?.(entry.result.childId)
       }
+    },
+    /** M2-08: release every round1 child still parked for a later round2. */
+    async dispose() {
+      const held = [...sessions.values()]
+      sessions.clear()
+      await Promise.all(held.map(async (entry) => {
+        await entry.result.dispose()
+        if (entry.result.childId !== undefined) options.onChildClosed?.(entry.result.childId)
+      }))
     },
   }
 }

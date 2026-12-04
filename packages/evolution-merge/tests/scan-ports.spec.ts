@@ -49,3 +49,23 @@ it('runs scan through channel authoring and commit', async () => {
   expect(disposed).toBe(1)
   expect(phases).toEqual(['decide', 'author'])
 })
+
+it('M2-08: dispose releases a round1 child parked for a round2 that will not run', async () => {
+  const home = await tempRoot('dsh-merge-scan-dispose-')
+  const io = nodeEvolutionIo()
+  let disposed = 0
+  const channel: ConversationChannelLike = {
+    async open() { return { kind: 'ok', childId: 'child-1', turn: { text: 'standby', stopReason: 'completed' } } },
+    async continueTurn() { return { kind: 'ok', childId: 'child-1', turn: { text: JSON.stringify(decision), stopReason: 'completed' } } },
+    async dispose() { disposed += 1 },
+  }
+  const ports = createChannelScanPorts({
+    io, home, runId: 'run-1', cards,
+    screening: async () => [{ a: 'alpha-skill', b: 'beta-skill' }],
+    channel, parent: {}, allow: [], timeoutMs: 1000, approval: false, commitPort: commitPort(), now: () => 200,
+  })
+  const round1 = await ports.round1({ a: 'alpha-skill', b: 'beta-skill' }, new AbortController().signal)
+  expect(round1.kind).toBe('merge')
+  await ports.dispose?.()
+  expect(disposed).toBe(1)
+})

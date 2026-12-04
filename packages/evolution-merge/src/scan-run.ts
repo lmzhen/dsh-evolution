@@ -60,6 +60,8 @@ export interface ScanPorts {
   round1(candidate: MergeCandidate, signal: AbortSignal): Promise<ScanRound1Outcome>
   stage?(row: MergeRow, decision: MergeDecision): Promise<{ readonly ok: true; readonly entry: StageEntry } | { readonly ok: false; readonly message: string }>
   round2(row: MergeRow, decision: MergeDecision, signal: AbortSignal): Promise<ScanRound2Outcome>
+  /** M2-08: release subagent sessions parked for a round2 that this scan will not run. */
+  dispose?(): Promise<void>
 }
 
 export interface RunScanOptions {
@@ -136,6 +138,8 @@ const finalizeRows: { id: string; unitId: string; evidenceSha256: string }[] = [
     if (isAborted(options.signal)) {
       stopReason = 'cancelled'
       remaining.push(...candidates.slice(index).map(candidate => ({ pairKey: pairKey(candidate.a, candidate.b), queue: 'verify' as const })))
+      // M2-08: no later round2 will consume these sessions; release their children now.
+      await options.ports.dispose?.()
       break
     }
     if (timeoutMs > 0 && options.now() - startedAt >= timeoutMs) {
@@ -200,6 +204,8 @@ const finalizeRows: { id: string; unitId: string; evidenceSha256: string }[] = [
     if (isAborted(options.signal)) {
       stopReason = 'cancelled'
       remaining.push(...candidates.slice(index).map(candidate => ({ pairKey: pairKey(candidate.a, candidate.b), queue: 'verify' as const })))
+      // M2-08: no later round2 will consume these sessions; release their children now.
+      await options.ports.dispose?.()
       break
     }
     if (round1.kind === 'failed') {
@@ -298,6 +304,8 @@ const finalizeRows: { id: string; unitId: string; evidenceSha256: string }[] = [
       await dropStage(options.io, options.home, row.id, row.stagingRef)
       stopReason = 'cancelled'
       remaining.push(...candidates.slice(index).map(candidate => ({ pairKey: pairKey(candidate.a, candidate.b), queue: 'verify' as const })))
+      // M2-08: no later round2 will consume these sessions; release their children now.
+      await options.ports.dispose?.()
       break
     }
     await stage('author', { done: index, total: candidates.length })
