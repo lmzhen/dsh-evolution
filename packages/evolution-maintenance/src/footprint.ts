@@ -8,7 +8,7 @@
  * and becomes informative as each reader lands.
  */
 import { join } from 'node:path'
-import { STORE_LEDGER, evolutionHome } from '@deepseek-ai/dsh-evolution-core'
+import { STORE_LEDGER, backupsReachability, evolutionHome, historyReachability, reportsReachability } from '@deepseek-ai/dsh-evolution-core'
 import type { StoreFootprint } from './render-facts.ts'
 import type { ReachabilityIo } from '@deepseek-ai/dsh-evolution-core'
 
@@ -64,7 +64,6 @@ export async function reachabilityFootprint(io: FootprintIo | undefined, skillRo
   if (io === undefined) {
     return domains.map(domain => ({ id: domain, unit: 'files', bound: 'unmeasured', skipped: 'the maintenance runtime has no io; nothing was measured' }))
   }
-  const { historyReachability, reportsReachability, backupsReachability } = await import('@deepseek-ai/dsh-evolution-core')
   const out: StoreFootprint[] = []
   if (skillRoot === undefined) {
     for (const domain of ['history.blobs', 'backups.trees']) {
@@ -77,14 +76,14 @@ export async function reachabilityFootprint(io: FootprintIo | undefined, skillRo
       ...(history.unmeasured === undefined ? { used: history.unreachable, lastSweep: 'this run' } : { skipped: history.unmeasured }),
       removed: undefined,
     })
-    const backups = await backupsReachability(io, join(skillRoot, '.backups'), undefined as never)
+    const backups = await backupsReachability(io, join(skillRoot, '.backups'), undefined)
     out.push({
       id: backups.domain, unit: backups.unit, bound: backups.baseline,
       ...(backups.unmeasured === undefined ? { used: backups.unreachable, lastSweep: 'this run' } : { skipped: backups.unmeasured }),
       removed: undefined,
     })
   }
-  const reports = await reportsReachability(io, join(evolutionHome(), 'reports'), undefined as never, undefined as never)
+  const reports = await reportsReachability(io, join(evolutionHome(), 'reports'), undefined, undefined)
   const toRow = (reading: Awaited<ReturnType<typeof reportsReachability>>): StoreFootprint => ({
     id: reading.domain, unit: reading.unit, bound: reading.baseline,
     ...(reading.unmeasured === undefined ? { used: reading.unreachable, lastSweep: 'this run' } : { skipped: reading.unmeasured }),

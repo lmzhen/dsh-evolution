@@ -10,9 +10,7 @@
  */
 
 import type { Context as CordisContext } from '@deepseek-ai/cordis'
-import type { Context as HostContext } from '@deepseek-ai/cordis/src/context.ts'
-
-type Context = CordisContext & HostContext
+type Context = CordisContext
 import { authorityFrom, mutationLockFrom } from '@deepseek-ai/dsh-evolution-core'
 import z from '@deepseek-ai/schemastery'
 import { toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'

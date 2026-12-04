@@ -35,7 +35,7 @@ import type { LiveValue } from '@deepseek-ai/dsh-evolution-core'
 // `ToolDispatchSignal` fields instead of on an event type.
 import { classifySessionEvent, paramRowId, readDispatchSignal, sessionAudited, sessionTurnSignals } from '@deepseek-ai/dsh-evolution-core'
 
-import { isReviewNotice, noticeAfter, type NoticeEventKind, type NoticeMessage, type ReviewNotice } from './review-notice.ts'
+import { isReviewNotice, noticeAfter, REVIEW_RESULT_SUMMARY, type NoticeEventKind, type NoticeMessage, type ReviewNotice } from './review-notice.ts'
 
 /** Model requests per auxiliary review run. One skill of incremental edits may need many rounds. */
 const DEFAULT_REVIEW_MAX_ROUNDS = 12
@@ -521,7 +521,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // session and emits no `evolution/plan-applied` — an empty ledger is a
   // property of the composition, so it is disclosed once at load, not per review.
   if (params().reviewMode === 'inject') {
-    ctx.logger.warn('dsh-evolution-review: reviewMode "inject" (debug-only) runs the review in the parent session and emits NO evolution/plan-applied ledger entry — evolution-activity and evolution-replay stay empty in this mode (see the evolution-review README, "Known Limitations and Deferred Work"). Set reviewMode: "branch" on the evolution-policy row to keep the audited plan path; branch review is a temporary platform-gap path (see the README known limitations).')
+    ctx.logger.warn('dsh-evolution-review: reviewMode "inject" (debug-only) runs the review in the parent session and emits NO evolution/plan-applied ledger entry — evolution-activity and evolution-replay stay empty in this mode (see the evolution-review README, "Known Limitations and Deferred Work"). Set reviewMode: "aux" on the evolution-policy row to keep the audited plan path; aux review is the shipped path (see the README known limitations).')
   }
 
   // V24-04 (v24): per-session mutex over the persisted review-state RMW.
@@ -1282,6 +1282,16 @@ function snapshotReviewParent(agent: Agent): Agent {
         clearTimeout(timer)
         if (leaseRenewTimer !== undefined) clearInterval(leaseRenewTimer)
         const finishedAt = Date.now()
+        // R1-08: the default aux mode delivered no result notice at all, so
+        // `reviewNotice` was dead outside the debug inject mode. One quiet
+        // result notice per completed review, gated by the same knob.
+        if (params().reviewNotice) {
+          try {
+            deliverMessage(agent, REVIEW_RESULT_SUMMARY + ' finished (' + kind + '): ' + status + '.', REVIEW_RESULT_SUMMARY)
+          } catch (noticeError) {
+            ctx.logger.warn('dsh-evolution-review: aux result notice failed: ' + (noticeError instanceof Error ? noticeError.message : String(noticeError)))
+          }
+        }
         try {
           emitEvolution(ctx, 'evolution/review-completed', {
             version: 1,
