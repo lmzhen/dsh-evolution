@@ -57,3 +57,37 @@ it('G1/1.5: an operator restore does not wait for a pass parked in its whole-tre
   openGate?.()
   await run
 })
+
+it('R2-08: a whole-tree rollback does not wait for a pass parked in its snapshot', async () => {
+  await tempHome('dsh-curator-lock-rollback-')
+  const ctx = activationReadyContext()
+  await ctx.plugin(EvolutionIoRegistry)
+  await ctx.plugin(NodeIo)
+  await ctx.plugin(EvolutionCurator, { enabled: true, curatorIntervalHours: 24 })
+  const skills = ctx.evolutionCurator.skills
+  await skills.create('rollback-me', BODY('rollback-me', 'body'), 'foreground')
+  await skills.snapshotAll('seed')
+  let openGate: (() => void) | undefined
+  const gate = new Promise<void>((resolve) => { openGate = resolve })
+  let entered = false
+  const snapshotAll = skills.snapshotAll.bind(skills)
+  skills.snapshotAll = async (...args: Parameters<typeof snapshotAll>) => {
+    if (!entered) {
+      entered = true
+      await gate
+    }
+    return await snapshotAll(...args)
+  }
+  const run = ctx.evolutionCurator.run({ ignoreGates: true })
+  const operator = (async () => {
+    for (let i = 0; i < 200 && !entered; i += 1) await new Promise(resolve => setTimeout(resolve, 5))
+    const result = await ctx.evolutionCurator.restoreSnapshot()
+    expect(result.ok, result.ok ? '' : result.message).toBe(true)
+    return 'done' as const
+  })()
+  const raced = await Promise.race([operator, new Promise<'waited'>(resolve => setTimeout(() => { resolve('waited') }, 6000))])
+  expect(entered).toBe(true)
+  expect(raced).toBe('done')
+  openGate?.()
+  await run
+})

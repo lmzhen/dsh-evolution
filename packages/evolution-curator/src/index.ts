@@ -70,20 +70,9 @@ import { blobPath } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import type { SkillHealthAssessment, SkillHealthThresholds } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { CuratorStateRecord } from '@deepseek-ai/dsh-evolution-core/state'
+import type { EvolutionLlm } from '@deepseek-ai/dsh-evolution-core'
 import type { Session } from '@deepseek-ai/dsh-evolution-platform/contract'
 
-
-/** The runtime service surface the curator's advisory pass consumes. */
-interface CuratorLlm {
-  available(): boolean
-  text(input: {
-    readonly purpose: 'evolution-curator'
-    readonly route: { readonly provider: string; readonly model: string }
-    readonly messages: ReturnType<typeof createUserMessage>[]
-    readonly maxTokens: number
-    readonly signal?: AbortSignal | undefined
-  }): Promise<string>
-}
 
 /** Quality-warned skills may turn stale after this many idle days (package-private tunable, P2-8). */
 
@@ -862,7 +851,7 @@ export class EvolutionCurator extends Service {
     // `tsc` at the mirror instead of breaking at runtime after an upgrade.
     // The hand-written shape was: { stream(options: { provider; model;
     // messages: unknown[]; maxTokens }) }.
-    const llm = this.ctx.get('evolutionLlm') as CuratorLlm | undefined
+    const llm = this.ctx.get('evolutionLlm') as EvolutionLlm | undefined
     // S1-C3: an absent llm service is an observability event, not a silent
     // empty set — the E-52 discipline ("a silent catch once hid a whole-channel
     // failure behind an empty nomination set") applies equally to the channel

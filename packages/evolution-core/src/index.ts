@@ -121,3 +121,7 @@ export type {
 export * from './diagnostics.ts'
 export * from './platform-line.generated.ts'
 export * from './session-fold.ts'
+// The real auxiliary-LLM service contract: features cast `ctx.get('evolutionLlm')`
+// to this instead of keeping a hand-written twin that drifts from it (R2-08).
+export { EvolutionLlm } from './runtime/llm.ts'
+export type { EvolutionLlmInput } from './runtime/llm.ts'
