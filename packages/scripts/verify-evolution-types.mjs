@@ -1,0 +1,114 @@
+#!/usr/bin/env node
+/**
+ * PKG-03: the evolution tests' type gate.
+ *
+ * The platform type gate (tsconfig.host.json) never references the evolution
+ * packages, so `tsc` on the tests used to be nobody's job. This gate runs one
+ * noEmit program over every evolution src/test file and compares the diagnostics
+ * against a committed baseline (a ratchet: a NEW diagnostic is red, an old one
+ * may be paid down). `--write-baseline` regenerates the baseline deliberately.
+ *
+ * Usage: node packages/scripts/verify-evolution-types.mjs packages/evolution [--write-baseline]
+ * Exit: 0 clean/ratcheted, 1 new diagnostics, 2 cannot-decide (no tsc/config).
+ */
+import { existsSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { tmpdir } from 'node:os'
+import { spawnSync } from 'node:child_process'
+
+const argv = process.argv.slice(2)
+const rootArg = argv.find(arg => !arg.startsWith('--')) ?? 'packages/evolution'
+const ROOT = resolve(rootArg)
+const WRITE = argv.includes('--write-baseline')
+const BASELINE = fileURLToPath(new URL('./files/evolution-types-baseline.json', import.meta.url))
+
+/** Locate the repo's tsc from the package root (overlay or mirror). */
+function findTsc() {
+  const candidates = [
+    join(ROOT, '..', '..', 'node_modules', 'typescript', 'bin', 'tsc'),
+    join(ROOT, '..', '..', '..', 'node_modules', 'typescript', 'bin', 'tsc'),
+    join(ROOT, '..', 'node_modules', 'typescript', 'bin', 'tsc'),
+  ]
+  return candidates.find(candidate => existsSync(candidate))
+}
+
+function makeConfig() {
+  const tmp = mkdtempSync(join(tmpdir(), 'dsh-evolution-types-'))
+  const config = join(ROOT, '.tsconfig.verify-types.tmp.json')
+  const repoRoot = resolve(ROOT, '..', '..')
+  const body = {
+    extends: '../../tsconfig.base.json',
+    compilerOptions: {
+      noEmit: true,
+      composite: false,
+      incremental: false,
+      declaration: false,
+      declarationMap: false,
+      sourceMap: false,
+      typeRoots: [join(repoRoot, 'node_modules', '@types')],
+      types: ['node'],
+    },
+    include: [
+      'evolution-*/src/**/*.ts',
+      'evolution-*/tests/**/*.ts',
+      'tool-skill-manage/src/**/*.ts',
+      'tool-skill-manage/tests/**/*.ts',
+      'memory/src/**/*.ts',
+      'memory/tests/**/*.ts',
+      'test-support/**/*.ts',
+    ],
+  }
+  writeFileSync(config, JSON.stringify(body, null, 2))
+  return { tmp, config }
+}
+
+const tsc = findTsc()
+if (tsc === undefined) {
+  console.error('verify-evolution-types: tsc not found — the type gate cannot decide (install dependencies first)')
+  process.exit(2)
+}
+const { tmp, config } = makeConfig()
+try {
+  const run = spawnSync(process.execPath, [tsc, '-p', config, '--pretty', 'false'], { encoding: 'utf8', cwd: resolve(ROOT, '..', '..') })
+  if (run.error !== undefined) {
+    console.error('verify-evolution-types: tsc failed to start: ' + run.error.message)
+    process.exit(2)
+  }
+  const repoRoot = resolve(ROOT, '..', '..')
+  const diagnostics = `${run.stdout ?? ''}\n${run.stderr ?? ''}`
+    .split(/\r?\n/)
+    .map(line => /^(.+?)\((\d+),(\d+)\): error (TS\d+):/.exec(line))
+    .filter(Boolean)
+    .map(match => {
+      const file = match[1].replace(/\\/g, '/')
+      const rel = file.startsWith(repoRoot.replace(/\\/g, '/') + '/') ? file.slice(repoRoot.replace(/\\/g, '/').length + 1) : file
+      return `${rel}(${match[2]},${match[3]}): ${match[4]}`
+    })
+  const current = [...new Set(diagnostics)].sort()
+  if (WRITE) {
+    writeFileSync(BASELINE, JSON.stringify({ generatedAt: new Date().toISOString(), diagnostics: current }, null, 2) + '\n')
+    console.log(`verify-evolution-types: wrote ${current.length} diagnostic key(s) to ${relative(process.cwd(), BASELINE)}`)
+    process.exit(0)
+  }
+  if (!existsSync(BASELINE)) {
+    console.error('verify-evolution-types: baseline missing — run with --write-baseline once and commit the result')
+    process.exit(2)
+  }
+  const baseline = new Set(JSON.parse(readFileSync(BASELINE, 'utf8')).diagnostics ?? [])
+  const added = current.filter(key => !baseline.has(key))
+  if (current.length === 0 && added.length === 0) {
+    console.log('verify-evolution-types: OK — 0 diagnostics')
+    process.exit(0)
+  }
+  if (added.length > 0) {
+    console.error(`verify-evolution-types: ${added.length} NEW diagnostic(s) over the ${baseline.size}-entry baseline:`)
+    for (const line of added.slice(0, 25)) console.error('  - ' + line)
+    process.exit(1)
+  }
+  console.log(`verify-evolution-types: OK — ${current.length} ratcheted diagnostic(s), none new (baseline ${baseline.size})`)
+  process.exit(0)
+} finally {
+  rmSync(tmp, { recursive: true, force: true })
+  rmSync(config, { force: true })
+}

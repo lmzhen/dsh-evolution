@@ -1584,6 +1584,24 @@
       ]
     },
     {
+      "id": "gate-90",
+      "kind": "script",
+      "human": "node packages/evolution/scripts/verify-evolution-types.mjs packages/evolution",
+      "argv": [
+        "node",
+        "packages/evolution/scripts/verify-evolution-types.mjs",
+        "packages/evolution"
+      ],
+      "tree": "overlay",
+      "profiles": [
+        "local"
+      ],
+      "noDrillReason": "the drill would edit a test file and re-run tsc; the ratchet baseline is the evidence and a new diagnostic is rejected by exit 1. The mirror drill form cannot share the overlay path keys.",
+      "lanes": [
+        "local"
+      ]
+    },
+    {
       "id": "gate-03",
       "kind": "toolchain",
       "human": "`node node_modules/vitest/vitest.mjs run packages/evolution -c packages/evolution/scripts/vitest.family.config.mjs --maxWorkers=2`",

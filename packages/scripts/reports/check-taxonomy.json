@@ -79,7 +79,8 @@
         "gate-86",
         "gate-87",
         "gate-88",
-        "gate-89"
+        "gate-89",
+        "gate-90"
       ],
       "specs": [
         "evolution-activity::tests/v2-feedback.spec.ts",
@@ -335,7 +336,8 @@
         "gate-86",
         "gate-87",
         "gate-88",
-        "gate-89"
+        "gate-89",
+        "gate-90"
       ]
     },
     "pre-tag": {
@@ -411,7 +413,8 @@
         "gate-86",
         "gate-87",
         "gate-88",
-        "gate-89"
+        "gate-89",
+        "gate-90"
       ],
       "specs": [
         "evolution-activity::tests/activity-store.spec.ts",
@@ -991,7 +994,8 @@
         "gate-86",
         "gate-87",
         "gate-88",
-        "gate-89"
+        "gate-89",
+        "gate-90"
       ]
     },
     "ci-only": {
@@ -1160,7 +1164,8 @@
         "gate-86",
         "gate-87",
         "gate-88",
-        "gate-89"
+        "gate-89",
+        "gate-90"
       ],
       "specs": [
         "evolution-activity::tests/activity-store.spec.ts",
@@ -1740,7 +1745,8 @@
         "gate-86",
         "gate-87",
         "gate-88",
-        "gate-89"
+        "gate-89",
+        "gate-90"
       ]
     },
     "full(ci=on)": {
@@ -1828,7 +1834,8 @@
         "gate-86",
         "gate-87",
         "gate-88",
-        "gate-89"
+        "gate-89",
+        "gate-90"
       ],
       "specs": [
         "evolution-activity::tests/activity-store.spec.ts",
@@ -2480,17 +2487,18 @@
         "gate-86",
         "gate-87",
         "gate-88",
-        "gate-89"
+        "gate-89",
+        "gate-90"
       ]
     }
   },
   "counts": {
     "fast": {
-      "gates": 68,
+      "gates": 69,
       "specs": 184
     },
     "pre-tag": {
-      "gates": 68,
+      "gates": 69,
       "specs": 508
     },
     "ci-only": {
@@ -2498,11 +2506,11 @@
       "specs": 72
     },
     "full(ci=off)": {
-      "gates": 68,
+      "gates": 69,
       "specs": 508
     },
     "full(ci=on)": {
-      "gates": 79,
+      "gates": 80,
       "specs": 580
     }
   },

@@ -665,4 +665,13 @@ export const guards = [
     lanes: ["local","ci-static"],
   }),
 
+  gate("gate-90", {
+    kind: "script",
+    tree: "overlay",
+    title: "node packages/evolution/scripts/verify-evolution-types.mjs packages/evolution",
+    argv: ["node","packages/evolution/scripts/verify-evolution-types.mjs","packages/evolution"],
+    lanes: ["local"],
+    noDrillReason: "the drill would edit a test file and re-run tsc; the ratchet baseline is the evidence and a new diagnostic is rejected by exit 1. The mirror drill form cannot share the overlay path keys.",
+  }),
+
 ]
