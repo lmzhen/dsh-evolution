@@ -5,16 +5,12 @@
 import { errorText, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import { loadMergeState } from './state.ts'
 import { runScanCommand } from './scan-command.ts'
-import { withMergeRun, type MergeRegistryPort, type WithMergeRunResult } from './run-shell.ts'
-import { attachRunToRow } from './domain/row-run.ts'
+import type { MergeRegistryPort, WithMergeRunResult } from './run-shell.ts'
 import type { ScanPorts, ScanRound2Outcome } from './scan-run.ts'
 import type { MergeDecision, MergeRow } from './contracts.ts'
-import { recordRound2Outcome } from './round2-outcome.ts'
-import { pairLedger } from './domain/pair-ledger.ts'
-import { presentStage } from './domain/stage-aggregate.ts'
-import { v4ToLegacy } from './domain/row-v4.ts'
 import { queueOf } from './domain/state.ts'
 import { failure } from './domain/errors.ts'
+import { executeRound2Run, stageApprovedRow } from './round2-execute.ts'
 
 export interface RunResumeCommandOptions {
   readonly io: EvolutionIoLike
@@ -78,45 +74,28 @@ export async function runResumeCommand(options: RunResumeCommandOptions): Promis
   const decision = selected.decision
   if (decision === undefined) return failure('resume', 'row-invalid', '该 fuse 行没有持久化决策', '重新 pair 该技能对后再次恢复', row.runId)
   if (selected.state === 'approved' && options.ports.stage !== undefined) {
-    const staged = await options.ports.stage(selected, decision)
-    if (!staged.ok) return failure('resume', 'stage-failed', staged.message, '检查暂存目录后重试；不影响已记录的决策', selected.runId)
-    const fused = await pairLedger(options.io, options.home, options.fence).transact(tx => {
-      const current = tx.rows().find(item => item.id === selected.id)
-      if (current === undefined) return null
-      const moved = tx.transition(selected.id, { type: 'staged', stagingRef: staged.entry.ref, stagingExpiresAt: staged.entry.expiresAt }, current.version)
-      return moved.ok && moved.row !== null ? v4ToLegacy(moved.row) : null
+    const staged = await stageApprovedRow({
+      io: options.io, home: options.home, ...(options.fence === undefined ? {} : { fence: options.fence }),
+      row: selected, decision, stage: options.ports.stage, command: 'resume',
+      failure: (code, message, next, runId) => failure('resume', code, message, next, runId),
     })
-    if (fused === null) return failure('resume', 'row-changed', '行在暂存完成前被并发修改：' + selected.id, '运行 /evolution merge status ' + selected.id + ' 后重试', selected.runId)
-    await presentStage(options.io, options.home, staged.entry)
-    row = fused
+    if (!staged.ok) return staged.result
+    row = staged.row
   }
-  const result = await withMergeRun({
-    io: options.io, home: options.home, registry: options.registry,
-    command: 'resume', approval: { platformWrite: options.platformWrite, mergeApproval: options.approval }, pairKey: row.pairKey,
-    ...(row.stagingRef === undefined ? {} : { stagingRef: row.stagingRef }),
-    parentRunId, now: options.now,
+  return await executeRound2Run({
+    io: options.io, home: options.home, ...(options.fence === undefined ? {} : { fence: options.fence }),
+    registry: options.registry,
+    command: 'resume',
+    approval: { platformWrite: options.platformWrite, mergeApproval: options.approval },
+    row,
+    decision,
+    parentRunId,
+    now: options.now,
     ...(options.detached === true ? { detached: true } : {}),
-    async body(ctx) {
-      await attachRunToRow(options.io, options.home, row.id, ctx.runId, options.isOwnerActive, options.fence)
-      await ctx.stage('author', { done: 0, total: 1 })
-      let outcome
-      try {
-        outcome = options.round2WithRun === undefined
-          ? await options.ports.round2(row, decision, ctx.signal)
-          : await options.round2WithRun(row, decision, ctx.signal, ctx.runId)
-      } catch (error) {
-        outcome = { kind: 'failed' as const, failure: { stage: 'author' as const, code: 'merge-failed', message: error instanceof Error ? error.message : String(error), retryable: true, retryFrom: 'agent2' as const } }
-      }
-      const record = await recordRound2Outcome(options.io, options.home, options.now, row, outcome, true, options.fence)
-      return {
-        stopReason: record.merged ? 'completed' as const : 'failed' as const,
-        scope: { candidatePairs: 1, queueBefore },
-        pairs: [record.pair],
-        totals: record.merged ? { merged: 1, kept: 0, pending: 0, failed: 0 } : { merged: 0, kept: 0, pending: 0, failed: 1 },
-        notes: [],
-        ...(record.finalize === undefined ? {} : { finalize: record.finalize }),
-      }
-    },
+    queueBefore,
+    round2: (signal, runId) => options.round2WithRun === undefined
+      ? options.ports.round2(row, decision, signal)
+      : options.round2WithRun(row, decision, signal, runId),
+    ...(options.isOwnerActive === undefined ? {} : { isOwnerActive: options.isOwnerActive }),
   })
-  return result
 }

@@ -2,20 +2,16 @@
  * approve command: one pending row is atomically taken to fuse, then a new run executes
  * round2 with the persisted decision. A second approve loses at approvePending (not-pending).
  */
-import { errorText, type EvolutionIoLike, type RunStage } from '@deepseek-ai/dsh-evolution-core'
+import { errorText, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import type { MergeDecision, MergeRow } from './contracts.ts'
 import { approvePending } from './pending-actions.ts'
-import { pairLedger } from './domain/pair-ledger.ts'
-import { presentStage, type StageEntry } from './domain/stage-aggregate.ts'
-import { v4ToLegacy } from './domain/row-v4.ts'
+import type { StageEntry } from './domain/stage-aggregate.ts'
 import { queueOf } from './domain/state.ts'
 import { loadMergeState } from './state.ts'
 import type { MergeRegistryPort, WithMergeRunResult } from './run-shell.ts'
-import { withMergeRun } from './run-shell.ts'
-import { attachRunToRow } from './domain/row-run.ts'
 import type { ScanRound2Outcome } from './scan-run.ts'
-import { recordRound2Outcome } from './round2-outcome.ts'
 import { failure } from './domain/errors.ts'
+import { executeRound2Run, stageApprovedRow } from './round2-execute.ts'
 
 export interface ApprovePorts {
   stage?(row: MergeRow, decision: MergeDecision): Promise<{ readonly ok: true; readonly entry: StageEntry } | { readonly ok: false; readonly message: string }>
@@ -59,51 +55,28 @@ export async function runApproveCommand(options: RunApproveCommandOptions): Prom
   const decision = row.decision
   if (decision === undefined) return failure('approve', 'row-invalid', '该待批准行没有持久化决策', '重新 pair 该技能对后再次批准', row.runId)
   if (options.ports.stage !== undefined) {
-    const staged = await options.ports.stage(row, decision)
-    if (!staged.ok) return failure('approve', 'stage-failed', staged.message, '检查暂存目录后重试；不影响已记录的决策', row.runId)
-    const fused = await pairLedger(options.io, options.home, options.fence).transact(tx => {
-      const current = tx.rows().find(item => item.id === row.id)
-      if (current === undefined) return null
-      const moved = tx.transition(row.id, { type: 'staged', stagingRef: staged.entry.ref, stagingExpiresAt: staged.entry.expiresAt }, current.version)
-      return moved.ok && moved.row !== null ? v4ToLegacy(moved.row) : null
+    const staged = await stageApprovedRow({
+      io: options.io, home: options.home, ...(options.fence === undefined ? {} : { fence: options.fence }),
+      row, decision, stage: options.ports.stage, command: 'approve',
+      failure: (code, message, next, runId) => failure('approve', code, message, next, runId),
     })
-    if (fused === null) return failure('approve', 'row-changed', '行在暂存完成前被并发修改：' + row.id, '运行 /evolution merge status ' + row.id + ' 后重试', row.runId)
-    await presentStage(options.io, options.home, staged.entry)
-    row = fused
+    if (!staged.ok) return staged.result
+    row = staged.row
   }
-  return await withMergeRun({
+  return await executeRound2Run({
     io: options.io,
     home: options.home,
-    registry: options.registry,
     ...(options.fence === undefined ? {} : { fence: options.fence }),
+    registry: options.registry,
     command: 'approve',
     approval: { platformWrite: options.platformWrite, mergeApproval: true },
-    pairKey: row.pairKey,
-    ...(row.stagingRef === undefined ? {} : { stagingRef: row.stagingRef }),
+    row,
+    decision,
     parentRunId,
     now: options.now,
     ...(options.detached === true ? { detached: true } : {}),
-    async body(ctx) {
-      await attachRunToRow(options.io, options.home, row.id, ctx.runId, options.isOwnerActive, options.fence)
-      const stage = (name: RunStage) => ctx.stage(name, { done: 0, total: 1 })
-      await stage('author')
-      let outcome: ScanRound2Outcome
-      try {
-        outcome = await options.ports.round2(row, decision, ctx.signal, ctx.runId)
-      } catch (error) {
-        outcome = { kind: 'failed', failure: { stage: 'author', code: 'merge-failed', message: error instanceof Error ? error.message : String(error), retryable: true, retryFrom: 'agent2' } }
-      }
-      const base = { scope: { candidatePairs: 1, queueBefore }, notes: [] as string[] }
-      const record = await recordRound2Outcome(options.io, options.home, options.now, row, outcome, true, options.fence)
-      return {
-        ...base,
-        stopReason: record.merged ? 'completed' as const : 'failed' as const,
-        pairs: [record.pair],
-        totals: record.merged
-          ? { merged: 1, kept: 0, pending: 0, failed: 0 }
-          : { merged: 0, kept: 0, pending: 0, failed: 1 },
-        ...(record.finalize === undefined ? {} : { finalize: record.finalize }),
-      }
-    },
+    queueBefore,
+    round2: (signal, runId) => options.ports.round2(row, decision, signal, runId),
+    ...(options.isOwnerActive === undefined ? {} : { isOwnerActive: options.isOwnerActive }),
   })
 }
