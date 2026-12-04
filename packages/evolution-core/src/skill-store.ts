@@ -5334,7 +5334,10 @@ export function newSkillLibrary(options: NewSkillLibraryOptions): SkillLibrary {
     options.fence === undefined && ctx !== undefined ? () => (ctx.get?.('evolutionMutationAuthority') as { readonly homeFence?: HistoryFence } | undefined)?.homeFence : undefined,
     treePublisher,
     treeManifestRecoverer,
-    true,
+    // A helper call with no ctx cannot resolve a late authority row, so it must
+    // fail closed at first write. A ctx-composed row resolves the authority at
+    // use time; if it is still absent, the documented file fallback applies.
+    ctx === undefined,
   )
   library = created
   return created

@@ -28,15 +28,6 @@ const LEGACY_SETTLED: EvolutionActivationReady = Object.freeze({ mode: 'legacy',
  */
 export function provideActivationReady(ctx: Context, ready: EvolutionActivationReady = LEGACY_SETTLED): void {
   ctx.provide('evolutionActivationReady', ready)
-  // 23-08: consumer rows built through `newSkillLibrary` fail closed without an
-  // authority lock. A bare test context has no MutationAuthority row, so declare
-  // its in-process semantics explicitly: the tests' root serial queue is the
-  // ordering layer, and the lease is a no-op. Production composition provides the
-  // real home-fence lock through this same service.
-  ;(ctx.provide as unknown as (name: string, value: unknown) => void).call(ctx, 'evolutionMutationAuthority', {
-    mutationLock: { keyed: true, acquire: async () => ({ release: async () => {} }) },
-    lease: { acquire: async () => ({ ok: true, token: {} }), release: async () => {} },
-  })
 }
 
 /**
