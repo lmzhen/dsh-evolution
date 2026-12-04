@@ -12,8 +12,8 @@
  * platform a timed-out assembly still finishes; it then populates the cache for the next read.
  * @module @deepseek-ai/dsh-evolution-commands/diagnostics-route
  */
-import { HOST_ROUTES, json, methodNotAllowed } from '@deepseek-ai/dsh-evolution-core/http-routes'
-import type { ConnectionFetchRouteLike } from '@deepseek-ai/dsh-evolution-core/http-routes'
+import { HOST_ROUTES, json, methodNotAllowed } from '@deepseek-ai/dsh-evolution-platform/http-routes'
+import type { ConnectionFetchRouteLike } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import type { HostLocale } from '@deepseek-ai/dsh-evolution-core'
 import { buildDoctorView, unavailableDoctorView, type DoctorInputs } from './doctor-view.ts'
 

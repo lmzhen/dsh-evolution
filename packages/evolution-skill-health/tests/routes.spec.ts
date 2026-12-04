@@ -1,7 +1,7 @@
 // @tier fast
 import { expect, it } from 'vitest'
 import type { ProposalView } from '@deepseek-ai/dsh-evolution-core'
-import type { DecisionAudit } from '@deepseek-ai/dsh-evolution-core/http-routes'
+import type { DecisionAudit } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import { makeSkillHealthRoutes, ROUTES, toRouteRows } from '../src/routes.ts'
 
 it('keeps needs-restructure, severity, message and dims in the route row', () => {

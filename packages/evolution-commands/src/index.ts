@@ -11,7 +11,7 @@ import { settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 // `/evolution doctor` reports it.
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import { createSubagentChannel, authorityFrom, homeFenceFrom, mutationLockFrom, GOVERNANCE_PROMPT_TEMPLATE, withReviewContext, emitEvolution, isProcessAlive } from '@deepseek-ai/dsh-evolution-core'
-import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-core/http-routes'
+import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import { assembleDoctorInputs } from './doctor-view.ts'
 import { makeDiagnosticsRoutes } from './diagnostics-route.ts'
 import z from '@deepseek-ai/schemastery'

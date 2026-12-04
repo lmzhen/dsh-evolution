@@ -22,13 +22,13 @@ import {
   PLATFORM_LINE,
   REVIEWER_PRESET_ID,
   createSubagentChannel,
-  hostSurface,
   type ChannelState,
   type DiagnosticRow,
   type DiagnosticsView,
   type DocFactRow,
   type HostLocale,
 } from '@deepseek-ai/dsh-evolution-core'
+import { hostSurface } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import { COMMAND_FALLBACKS } from './command-fallback.ts'
 import type { HostCommandKey } from './generated/host-commands.ts'
 import { hostCommandText, hostErrorText, resolveHostLocale } from './host-locale.ts'

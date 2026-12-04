@@ -16,7 +16,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-evolution-curator'
 import { newRunRegistry, evolutionHome, runStorePortIfV2, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import { join } from 'node:path'
-import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-core/http-routes'
+import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import { makeSkillHistoryRoutes } from './routes.ts'
 
 export const name = 'evolution-skill-history'

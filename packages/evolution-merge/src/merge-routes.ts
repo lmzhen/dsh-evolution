@@ -5,7 +5,7 @@
  * always provided the snapshot, and the legacy branches were the only consumers of
  * facts.ts / wire-projection.ts (W11 D2b).
  */
-import { HOST_ROUTES, json, methodNotAllowed, type ConnectionFetchRouteLike, type DecisionAudit } from '@deepseek-ai/dsh-evolution-core/http-routes'
+import { HOST_ROUTES, json, methodNotAllowed, type ConnectionFetchRouteLike, type DecisionAudit } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import type { QueueId } from './wire.ts'
 import type { MergeSnapshot, BodyRef } from './domain/merge-snapshot.ts'
 import { buildBodyView, buildFacts as buildSnapshotFacts, buildHistoryView, buildQueuePage } from './surface/merge-view.ts'

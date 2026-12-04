@@ -8,8 +8,8 @@
  * printing a number we do not have.
  * @module @deepseek-ai/dsh-evolution-skill-health
  */
-import { HOST_ROUTES, json } from '@deepseek-ai/dsh-evolution-core/http-routes'
-import type { ConnectionFetchRouteLike, DecisionAudit } from '@deepseek-ai/dsh-evolution-core/http-routes'
+import { HOST_ROUTES, json } from '@deepseek-ai/dsh-evolution-platform/http-routes'
+import type { ConnectionFetchRouteLike, DecisionAudit } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import type { ProposalView } from '@deepseek-ai/dsh-evolution-core'
 import type { SkillHealthWireDims, SkillHealthWireFinding, SkillHealthWireRow } from '@deepseek-ai/dsh-evolution-core/skills'
 

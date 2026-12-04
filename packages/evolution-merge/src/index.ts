@@ -12,7 +12,7 @@ import { commandsPort, settingsPort, toolsPort } from '@deepseek-ai/dsh-evolutio
 import { authorityFrom, createSubagentChannel, evolutionHome, evolutionIoAdapter, homeFenceFrom, liveHomeFence, liveStoreService, mergeIoIfV2, newRunRegistry, reportsSweepLockTarget, runStorePortIfV2, sweepReports, transactIo, type EvolutionIoLike, type PolicyStageFields } from '@deepseek-ai/dsh-evolution-core'
 import { type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { newSkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-core/http-routes'
+import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import { loadMergeState } from './state.ts'
 import { pairLedger } from './domain/pair-ledger.ts'
 import { legacyToV3 } from './domain/row-v3-bridge.ts'

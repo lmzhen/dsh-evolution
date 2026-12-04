@@ -9,7 +9,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 // Activates the Context merges this row reads. Type-only: the platform packages stay dev-time edges.
 import type {} from '@deepseek-ai/dsh-evolution-curator'
-import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-core/http-routes'
+import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import { readProposalReports, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import { makeSkillHealthRoutes } from './routes.ts'
 

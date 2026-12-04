@@ -17,8 +17,8 @@ import { undoableFor, unitUndoableFlags } from './unit-undoable.ts'
 import { buildSkillStatsSnapshot } from './stats.ts'
 import { contentHash, displayBodyOf, errorText, graphemeCount, measureUnit, truncateGraphemes, VERSION_BODY_PREVIEW_GRAPHEMES } from '@deepseek-ai/dsh-evolution-core'
 import { elapsedSince, latestVersionAt, partitionVersions, skillRowCells, textDiffFacts, versionActionKind, versionRowCells } from '@deepseek-ai/dsh-evolution-core/skills'
-import { HOST_ROUTES, json, methodNotAllowed, readJsonObject } from '@deepseek-ai/dsh-evolution-core/http-routes'
-import type { ConnectionFetchRouteLike, DecisionAudit } from '@deepseek-ai/dsh-evolution-core/http-routes'
+import { HOST_ROUTES, json, methodNotAllowed, readJsonObject } from '@deepseek-ai/dsh-evolution-platform/http-routes'
+import type { ConnectionFetchRouteLike, DecisionAudit } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 
 /** Route paths: the ONE declaration lives in core (W1); the client constants are generated from it. */
 export const SKILL_HISTORY_ROUTES = HOST_ROUTES.skillHistory

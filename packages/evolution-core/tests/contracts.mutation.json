@@ -2,7 +2,7 @@
   "probe": "decl-contracts-surface",
   "edits": [
     {
-      "file": "packages/evolution-core/src/http-routes.ts",
+      "file": "packages/evolution-platform/src/http-routes.ts",
       "find": "rows: '/api/dsh-evolution/skill-health/rows',",
       "replace": "rows: '/dsh-evolution/skill-health/rows',"
     }

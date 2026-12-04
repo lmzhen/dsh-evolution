@@ -206,7 +206,7 @@ export function resolveEntries(env = process.env) {
     const coreSrcDir = join(p.evo, 'evolution-core', 'src')
     add('@deepseek-ai/dsh-evolution-core/composition', 'evo-subpath', join(coreSrcDir, 'composition/index.ts'), 'overlay src subpath')
     add('@deepseek-ai/dsh-evolution-core/subagent', 'evo-subpath', join(coreSrcDir, 'subagent/index.ts'), 'overlay src subpath')
-    add('@deepseek-ai/dsh-evolution-core/http-routes', 'evo-subpath', join(coreSrcDir, 'http-routes.ts'), 'overlay src subpath')
+    add('@deepseek-ai/dsh-evolution-platform/http-routes', 'evo-subpath', join(p.evo, 'evolution-platform', 'src', 'http-routes.ts'), 'overlay src subpath')
     add('@deepseek-ai/dsh-evolution-core/restrictor', 'evo-subpath', join(coreSrcDir, 'restrictor.ts'), 'overlay src subpath')
   }
   // 2a. client-kit subpaths must be declared BEFORE the root package alias (prefix matching).

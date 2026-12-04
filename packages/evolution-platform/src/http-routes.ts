@@ -1,20 +1,25 @@
 /**
  * The Host data-plane contract + Fetch-shaped helpers every family route surface shares (W1/W6).
  *
- * WHY THIS IS IN CORE: HOST_ROUTES is the ONE path table (clients are generated from it), and the
- * response/body helpers are thin platform-Request utilities. The loopback fence that used to live here
- * is GONE (G4): trust, browser auth and owner admission are applied by the platform's connection
- * carrier BEFORE a route's fetch(request) runs, so a family copy of those rules was a second admission
- * path (and did diverge).
+ * WHY THIS IS IN evolution-platform: HOST_ROUTES is the ONE path table (clients are generated from it),
+ * and the response/body helpers are thin platform-Request utilities. This is the family's platform
+ * adapter package, so the host data-plane contract lives here rather than in the kernel (23-03).
+ *
+ * The loopback fence that used to live here is GONE (G4): trust, browser auth and owner admission are
  *
  * Layering: pure transport. Nothing here knows about skills, approvals, curators or route tables.
- * @module @deepseek-ai/dsh-evolution-core/http-routes
+ * @module @deepseek-ai/dsh-evolution-platform/http-routes
  */
 
-import { isRecord } from './guards.ts'
 import type { Context } from '@deepseek-ai/cordis'
-import type { EvolutionPlatform } from './runtime/platform.ts'
-import { connectionPort, type ConnectionPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import type { EvolutionPlatform } from './service.ts'
+import { connectionPort } from './connection.ts'
+import type { ConnectionPort } from './contract/index.ts'
+
+/** Local record guard: the transport layer imports nothing from the kernel. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
 
 /** Largest request body a family route accepts; a bigger one reads as "no body" (400 from the handler). */
 export const MAX_REQUEST_BODY_BYTES = 64 * 1024

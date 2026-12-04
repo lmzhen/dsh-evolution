@@ -55,7 +55,7 @@
     "@deepseek-ai/dsh-evolution-core/state/store": ["./packages/evolution-core/src/state/store.ts"],
     "@deepseek-ai/dsh-evolution-core/state/migrate": ["./packages/evolution-core/src/state/migrate.ts"],
     "@deepseek-ai/dsh-evolution-core/state/store-plugin": ["./packages/evolution-core/src/state/store-plugin.ts"],
-    "@deepseek-ai/dsh-evolution-core/http-routes": ["./packages/evolution-core/src/http-routes.ts"],
+    "@deepseek-ai/dsh-evolution-platform/http-routes": ["./packages/evolution-platform/src/http-routes.ts"],
     "@deepseek-ai/dsh-evolution-core/extract": ["./packages/evolution-core/src/extract.ts"],
     "@deepseek-ai/dsh-evolution-core/result": ["./packages/evolution-core/src/result.ts"],
     "@deepseek-ai/dsh-evolution-core/errors": ["./packages/evolution-core/src/errors.ts"],

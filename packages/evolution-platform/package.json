@@ -26,6 +26,10 @@
       "types": "./lib/types/ports.d.ts",
       "default": "./lib/ports.js"
     },
+    "./http-routes": {
+      "types": "./lib/types/http-routes.d.ts",
+      "default": "./lib/http-routes.js"
+    },
     "./values": {
       "types": "./lib/types/values.d.ts",
       "default": "./lib/values.js"

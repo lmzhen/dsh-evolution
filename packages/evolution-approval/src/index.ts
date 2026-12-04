@@ -31,8 +31,8 @@ import z from '@deepseek-ai/schemastery'
 import type { PendingKind, PendingRecord, PendingStatus } from '@deepseek-ai/dsh-evolution-core/state'
 import type { EvolutionState } from '@deepseek-ai/dsh-evolution-core/state'
 import { makeApprovalRoutes } from './routes.ts'
-import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-core/http-routes'
-import type { DecisionAudit } from '@deepseek-ai/dsh-evolution-core/http-routes'
+import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-platform/http-routes'
+import type { DecisionAudit } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 
 /** A claim id carries its holder pid as `<pid>:<hex token>` (minted by `newClaimId()`). */
 const CLAIM_ID_RE = /^(\d+):[0-9a-f]*$/

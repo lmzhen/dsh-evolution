@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { createSubagentChannel } from '@deepseek-ai/dsh-evolution-core'
 import * as SkillHistory from '../src/panels/history/host.ts'
-import { HOST_ROUTES } from '@deepseek-ai/dsh-evolution-core/http-routes'
+import { HOST_ROUTES } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import { provideHostConnection } from '../../test-support/host-route-harness.ts'
 
 const expectedRoutes = (): string[] => Object.values(HOST_ROUTES.skillHistory).sort()

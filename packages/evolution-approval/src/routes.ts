@@ -18,8 +18,8 @@
 import { PENDING_STATUSES } from '@deepseek-ai/dsh-evolution-core/state'
 import type { PendingKind, PendingRecord, PendingStatus } from '@deepseek-ai/dsh-evolution-core/state'
 import { elapsedSince, textDiffFacts } from '@deepseek-ai/dsh-evolution-core/skills'
-import { HOST_ROUTES, json, methodNotAllowed, readJsonObject } from '@deepseek-ai/dsh-evolution-core/http-routes'
-import type { ConnectionFetchRouteLike, DecisionAudit } from '@deepseek-ai/dsh-evolution-core/http-routes'
+import { HOST_ROUTES, json, methodNotAllowed, readJsonObject } from '@deepseek-ai/dsh-evolution-platform/http-routes'
+import type { ConnectionFetchRouteLike, DecisionAudit } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import type { WritePreview } from './index.ts'
 
 /** Route paths: the ONE declaration lives in core (W1) and the browser half is generated from it. */

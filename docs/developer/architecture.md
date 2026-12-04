@@ -1,40 +1,44 @@
-# 架构：36 个包如何叠起来
+# 架构：20 个物理包如何叠起来
 
-> 2026-11-16：这里的“36 个包”是历史包组/逻辑行口径（含子路径与发布行）；当前 `packages/*` 物理源码包是 20 个（20 个发布包；preset/state 已吸收，platform-contract 已并入 adapter）。目标架构与包边界调整见 [架构优化执行入口](architecture-optimization/README.md)。Phase 7 完成后本页统一为物理包口径。
+> 2026-12-04：本页已统一为**物理源码包口径**：`packages/*` 下 20 个包（18 个 `evolution-*` + `dsh-memory` + `dsh-tool-skill-manage`）。历史上的“36 个包”是包组/逻辑行口径，已退役。目标架构与包边界调整见[架构优化执行入口](architecture-optimization/README.md)。
 
 ## 1. 一张图
 
 ```text
 用户/模型
   │  /evolution …        memory / skill_manage / skill_search / merge_stage
-  │  设置页/侧栏面板       HTTP 路由
+  │  设置页/侧栏面板       HTTP 路由（HOST_ROUTES 在 evolution-platform/http-routes）
   ▼
-命令与 UI 层      evolution-commands · evolution-ui（工作台+参数卡）· evolution-merge-ui · evolution-client-kit
+命令与 UI 层      evolution-commands · evolution-ui · evolution-merge-ui · evolution-client-kit
+  │               evolution-skill-health（侧栏健康面板，UI 包）
   ▼
-领域服务层        review · curator · merge · approval · learning-graph · skill-health · skill-usage
+领域服务层        review · curator · merge · merge-engine · approval · activity · replay
+  │               learning/反馈面在 activity；维护扫描在 maintenance
   ▼
-能力底座          core（SkillLibrary / MemoryStore / prompts / projections / events）
+能力底座          evolution-platform（宿主端口/服务契约/HTTP 路由契约）
+  │               evolution-core（SkillLibrary / MemoryStore / prompts / projections / events）
   │               memory · memory-files · tool-memory · tool-skill-manage
-  │               skill-catalog · skill-discovery
+  │               skill-discovery（目录/检索/域卡）
   ▼
 控制面            policy · threat · approval · state
   ▼
-状态与 IO         state-storage · state-json / state-domain · io · io-node
+状态与 IO         evolution-core/state · evolution-core/io · 平台 workingDirectory/fs 端口
   ▼
 $DSH_HOME 文件（memories / skills / evolution / merge）
 ```
 
-## 2. 七个包组
+## 2. 物理包分组（20）
 
 | 组 | 包 | 职责 |
 |---|---|---|
-| 基础 | contract/adapter/core/io/io-node/state-storage/state-json/state-domain/state/policy/threat/approval | 类型、宿主适配、IO、状态、事务、策略、威胁、技能/记忆底座与可暂存写审批 |
-| 合并 | merge/merge-engine | 合并域 + 引擎 |
-| 审查自动化 | review/maintenance/curator/learning-graph/activity/feedback/replay | 审查、维护、整理、图、账本、反馈、回放 |
-| 技能生态 | skill-catalog/skill-discovery/skill-health/skill-usage/tool-skill-manage | 目录、检索/域卡、健康、用量、写入工具 |
-| 命令与 UI | commands/ui/merge-ui/client-kit | 命令面、工作台页、平台插件参数卡、合并视图、客户端基础 |
-| 安装形态 | host/all/preset/agent | 基础设施/全量/兼容/预设 delta |
-| 记忆与工具 | memory/memory-files/tool-memory | 记忆注册表、文件 provider、模型工具 |
+| 平台适配 | evolution-platform | 宿主端口、服务契约、连接/命令/预设适配、`http-routes` 线协议 |
+| 底座 | evolution-core | 技能/记忆写库、状态、IO、投影、事件、策略/威胁/审批规则 |
+| 合并 | evolution-merge / evolution-merge-engine | 合并域 + vendored 引擎 |
+| 审查自动化 | evolution-review / evolution-maintenance / evolution-curator / evolution-activity | 审查、维护扫描、整理、事件账本/反馈 |
+| 技能生态 | evolution-skill-discovery / evolution-skill-health / tool-skill-manage | 目录/检索/域卡、健康面板（UI）、模型侧写入工具 |
+| 命令与 UI | evolution-commands / evolution-ui / evolution-merge-ui / evolution-client-kit | 命令面、工作台、合并视图、客户端基础 |
+| 安装形态 | evolution-host / evolution-all / evolution-agent | 基础设施 / 全量 / 预设 delta |
+| 记忆与工具 | memory / memory-files / tool-memory | 记忆注册表、文件 provider、模型工具 |
 
 ## 3. 三条最重要的写路径
 

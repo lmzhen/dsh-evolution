@@ -13,8 +13,8 @@
  *   expect(await res.json()).toMatchObject({ ok: true })
  */
 import type { Context } from '@deepseek-ai/cordis'
-import type { ConnectionFetchRouteLike } from '@deepseek-ai/dsh-evolution-core/http-routes'
-import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-core/http-routes'
+import type { ConnectionFetchRouteLike } from '@deepseek-ai/dsh-evolution-platform/http-routes'
+import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 
 export interface HostConnectionOptions {
   readonly allowsRemoteAuthorities?: boolean
@@ -129,7 +129,7 @@ export class HostConnectionHarness {
  */
 export async function mountHostRoutes(
   ctx: Context,
-  build: (audit: import('@deepseek-ai/dsh-evolution-core/http-routes').DecisionAudit) => readonly ConnectionFetchRouteLike[],
+  build: (audit: import('@deepseek-ai/dsh-evolution-platform/http-routes').DecisionAudit) => readonly ConnectionFetchRouteLike[],
   options: HostConnectionOptions = {},
 ): Promise<HostConnectionHarness> {
   const harness = new HostConnectionHarness(options)

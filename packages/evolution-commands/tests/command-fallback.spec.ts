@@ -5,7 +5,7 @@
  * command-face answer, and every hint names a family command.
  */
 import { describe, expect, it } from 'vitest'
-import { HOST_ROUTES } from '@deepseek-ai/dsh-evolution-core/http-routes'
+import { HOST_ROUTES } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import { COMMAND_FALLBACKS, COMMAND_FALLBACK_SURFACES } from '../src/command-fallback.ts'
 
 const HOST_SURFACE_IDS: Readonly<Record<string, string>> = {

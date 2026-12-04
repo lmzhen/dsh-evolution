@@ -15,7 +15,7 @@ import {
   DIAGNOSTICS_RUNTIME_KEYS,
   DIAGNOSTICS_VIEW_SCHEMA_VERSION,
 } from '../src/diagnostics.ts'
-import { HOST_ROUTES, MAX_REQUEST_BODY_BYTES, hostSurface, json, methodNotAllowed } from '../src/http-routes.ts'
+import { HOST_ROUTES, MAX_REQUEST_BODY_BYTES, hostSurface, json, methodNotAllowed } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 
 describe('G0 frozen contracts', () => {
   it('freezes the user preset ids and the restricted preset ids', () => {
