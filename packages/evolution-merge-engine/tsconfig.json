@@ -2,12 +2,15 @@
   "extends": "../tsconfig.pkg.json",
   "compilerOptions": {
     "noEmit": true,
+    "allowJs": true,
+    "checkJs": false,
     "declaration": false,
     "declarationMap": false,
     "composite": false,
     "emitDeclarationOnly": false
   },
   "include": [
+    "src/**/*.js",
     "src/index.d.ts"
   ],
   "references": []

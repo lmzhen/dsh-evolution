@@ -36,7 +36,7 @@ export const guards = [
   gate("gate-81", {
     kind: "script",
     tree: "mirror",
-    title: "`node packages/evolution-merge-engine/scripts/verify-bundle-fresh.mjs`（审过的 src/vendor 源码与入库 index.bundle.js/manifest 必须同源）",
+    title: "`node packages/evolution-merge-engine/scripts/verify-bundle-fresh.mjs`（构建生成的 index.bundle.js/manifest 必须与 src/vendor 源码同源；缺失时按 vendor 源重生成）",
     argv: ["node","packages/evolution-merge-engine/scripts/verify-bundle-fresh.mjs"],
     ci: { cwd: "upstream", argv: ["node","packages/evolution/evolution-merge-engine/scripts/verify-bundle-fresh.mjs"] },
     lanes: ["local","ci-static"],

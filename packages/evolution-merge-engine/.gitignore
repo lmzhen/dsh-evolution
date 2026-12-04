@@ -1,3 +1,5 @@
 lib/
 node_modules/
 vendor/models/
+src/index.bundle.js
+src/index.bundle.manifest.json

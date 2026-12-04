@@ -2325,17 +2325,28 @@ let writeInventoryCount = 0
   }
 }
 
-// H-6 (v18): a source-tree `.mjs` copy is never legitimate — the runtime is
-// TypeScript under `src/`; scripts live under `scripts/`. The 0.3.63
-// install-layered.mjs duplicate (a 627-line byte-identical copy in a package
-// src/) was invisible to every other guard; this one makes it fail loud.
+// H-6 (v18; GAP-05): a source-tree copy of a script is never legitimate. The
+// runtime is TypeScript under `src/`; the ONE recorded exception is the
+// merge-engine's JS glue, which is upstream-shaped and type-checked through
+// `tsconfig.json` (`allowJs` + `// @ts-check`). Everything else under src/
+// that is not `.ts` fails loud.
 {
-  const srcMjs = []
+  const MERGE_ENGINE_JS = new Set([
+    'evolution-merge-engine/src/engine.js',
+    'evolution-merge-engine/src/index.js',
+    'evolution-merge-engine/src/report-map.js',
+    // Generated at build time and gitignored; the gate itself may materialize it.
+    'evolution-merge-engine/src/index.bundle.js',
+    'evolution-merge-engine/src/index.bundle.manifest.json',
+  ])
+  const srcForeign = []
   const scanSrc = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name)
       if (entry.isDirectory()) { scanSrc(path); continue }
-      if (entry.isFile() && entry.name.endsWith('.mjs')) srcMjs.push(relative(root, path))
+      if (!entry.isFile() || entry.name.endsWith('.ts')) continue
+      const rel = relative(root, path).replace(/\\/g, '/')
+      if (!MERGE_ENGINE_JS.has(rel)) srcForeign.push(rel)
     }
   }
   for (const entry of readdirSync(root, { withFileTypes: true })) {
@@ -2343,8 +2354,8 @@ let writeInventoryCount = 0
     const src = join(root, entry.name, 'src')
     if (existsSync(src)) scanSrc(src)
   }
-  if (srcMjs.length > 0) {
-    violations.push(`source-tree .mjs file(s) (H-6: scripts belong under scripts/, not package src/): ${srcMjs.join(', ')}`)
+  if (srcForeign.length > 0) {
+    violations.push(`source-tree non-.ts file(s) (H-6/GAP-05: only the recorded merge-engine JS glue may live under package src/): ${srcForeign.join(', ')}`)
   }
 }
 

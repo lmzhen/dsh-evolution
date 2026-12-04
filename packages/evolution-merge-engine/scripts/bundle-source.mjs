@@ -10,13 +10,28 @@ const root = resolve(here, '..')
 const require = createRequire(import.meta.url)
 // PKG-05: resolve esbuild through Node's resolver, so both the platform
 // checkout (three levels up) and this plugin's two-level repo find it.
+/**
+ * Find the esbuild binary without assuming a checkout depth: walk this
+ * package's ancestors, accepting either their own `node_modules` or the
+ * `upstream` junction a mirror uses to point at the platform checkout.
+ */
+function findEsbuild(start) {
+  for (let dir = start; ; dir = dirname(dir)) {
+    for (const base of [dir, join(dir, 'upstream')]) {
+      const candidate = join(base, 'node_modules', '.bin', process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild')
+      if (fileExists(candidate)) return candidate
+    }
+    if (dirname(dir) === dir) return undefined
+  }
+}
+function fileExists(path) { try { return statSync(path).isFile() } catch { return false } }
 let esbuild
 try {
   esbuild = join(dirname(require.resolve('esbuild')), '..', 'bin', 'esbuild')
 } catch {
-  esbuild = [join(root, '..', '..', 'node_modules', '.bin', process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild'), join(root, '..', '..', '..', 'node_modules', '.bin', process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild')].find(candidate => fileExists(candidate)) ?? join(root, '..', '..', '..', 'node_modules', '.bin', process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild')
+  esbuild = findEsbuild(root)
 }
-function fileExists(path) { try { return statSync(path).isFile() } catch { return false } }
+if (esbuild === undefined) throw new Error('bundle-source: esbuild is required to build the engine bundle')
 const bundlePath = join(root, 'src', 'index.bundle.js')
 const manifestPath = join(root, 'src', 'index.bundle.manifest.json')
 const sha = b => createHash('sha256').update(b).digest('hex')

@@ -1,25 +1,14 @@
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const require = createRequire(import.meta.url)
-// PKG-05: the old three-level walk only matched the platform checkout; resolve
-// esbuild through Node instead so a plugin-only checkout rebuilds the bundle.
-let esbuildPath
-try {
-  esbuildPath = join(dirname(require.resolve('esbuild')), '..', 'bin', 'esbuild')
-} catch {
-  esbuildPath = join(root, '..', '..', '..', 'node_modules', '.bin', process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild')
-}
-// The published lib is derived from the checked-in bundle. Rebuild it when
-// esbuild is installed; otherwise require the checked-in source fingerprint.
-if (existsSync(esbuildPath)) {
-  execFileSync(process.execPath, [join(root, 'scripts', 'bundle-source.mjs')], { cwd: root, stdio: 'inherit' })
-}
+// 23-05: the bundle is generated, never checked in. Build the vendor source
+// first (this also verifies esbuild is available), then require the artifact
+// and source fingerprint to agree.
+execFileSync(process.execPath, [join(root, 'scripts', 'bundle-source.mjs')], { cwd: root, stdio: 'inherit' })
 execFileSync(process.execPath, [join(root, 'scripts', 'verify-bundle-fresh.mjs')], { cwd: root, stdio: 'inherit' })
 const lib = join(root, 'lib')
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
