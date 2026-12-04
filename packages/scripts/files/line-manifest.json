@@ -1,5 +1,5 @@
 {
-  "pin": "2067ad495",
+  "pin": "2b06e4ca8",
   "bed": {
     "mono": "overlay"
   },
@@ -43,6 +43,71 @@
       "id": "@deepseek-ai/dsh-evolution-approval",
       "kind": "evo-src",
       "relPath": "packages/evolution/evolution-approval"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-client-kit",
+      "kind": "evo-src",
+      "relPath": "packages/evolution/evolution-client-kit"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/contracts",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-client-kit/src/generated/contracts.generated.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/fallbacks",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-client-kit/src/generated/fallbacks.generated.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/route-client",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-client-kit/src/generated/route-client.generated.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/routes",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-client-kit/src/generated/routes.generated.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/states",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-client-kit/src/generated/states.generated.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-client-kit/tokens",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-client-kit/src/tokens.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/i18n",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-client-kit/src/generated/i18n.generated.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/i18n/evolution-settings",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-client-kit/src/generated/i18n/evolution-settings.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/i18n/evolution-skill-history",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-client-kit/src/generated/i18n/evolution-skill-history.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/i18n/evolution-merge",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-client-kit/src/generated/i18n/evolution-merge.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/i18n/evolution-skill-health",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-client-kit/src/generated/i18n/evolution-skill-health.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/retrieval",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-client-kit/src/generated/retrieval.generated.ts"
     },
     {
       "id": "@deepseek-ai/dsh-evolution-commands",
@@ -318,71 +383,6 @@
       "id": "@deepseek-ai/dsh-tool-skill-manage",
       "kind": "evo-src",
       "relPath": "packages/evolution/tool-skill-manage"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-client-kit",
-      "kind": "evo-src",
-      "relPath": "packages/evolution/evolution-client-kit"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/contracts",
-      "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/evolution-client-kit/src/generated/contracts.generated.ts"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/fallbacks",
-      "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/evolution-client-kit/src/generated/fallbacks.generated.ts"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/route-client",
-      "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/evolution-client-kit/src/generated/route-client.generated.ts"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/routes",
-      "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/evolution-client-kit/src/generated/routes.generated.ts"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/states",
-      "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/evolution-client-kit/src/generated/states.generated.ts"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-client-kit/tokens",
-      "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/evolution-client-kit/src/tokens.ts"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/i18n",
-      "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/evolution-client-kit/src/generated/i18n.generated.ts"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/i18n/evolution-settings",
-      "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/evolution-client-kit/src/generated/i18n/evolution-settings.ts"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/i18n/evolution-skill-history",
-      "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/evolution-client-kit/src/generated/i18n/evolution-skill-history.ts"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/i18n/evolution-merge",
-      "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/evolution-client-kit/src/generated/i18n/evolution-merge.ts"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/i18n/evolution-skill-health",
-      "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/evolution-client-kit/src/generated/i18n/evolution-skill-health.ts"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-client-kit/generated/retrieval",
-      "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/evolution-client-kit/src/generated/retrieval.generated.ts"
     },
     {
       "id": "@deepseek-ai/schemastery",
