@@ -1433,7 +1433,7 @@ export class SkillLibrary {
     const validation = validateSupportPath(filePath)
     if (validation) throw new Error(validation)
     const dir = this.dirOf(name)
-    const target = join(dir, ...filePath.replace(/\\/g, '/').split('/').filter(Boolean))
+    const target = this.supportPath(dir, filePath)
     try {
       return await this.io.readText(target)
     } catch (error) {
@@ -1630,7 +1630,7 @@ export class SkillLibrary {
     if (!isPresent(listed)) return []
     const dir = this.dirOf(name)
     return await Promise.all(listed.value.map(async path => {
-      const content = await this.io.readText(join(dir, ...path.replace(/\\/g, '/').split('/').filter(Boolean)))
+      const content = await this.io.readText(this.supportPath(dir, path))
       if (content === null) throw new Error('support file disappeared: ' + name + '/' + path)
       return { path, content }
     }))
@@ -1651,6 +1651,11 @@ export class SkillLibrary {
 
     return skillDir(this.root, name.trim())
 
+  }
+
+  /** C2a-08: one support-file path builder (normalize separators + empty segments). */
+  private supportPath(dir: string, relPath: string): string {
+    return join(dir, ...relPath.replace(/\\/g, '/').split('/').filter(Boolean))
   }
 
 
@@ -2592,7 +2597,7 @@ export class SkillLibrary {
     if (filePath) {
       const validation = validateSupportPath(filePath)
       if (validation) return { ok: false, message: validation }
-      target = join(dir, ...filePath.replace(/\\/g, '/').split('/').filter(Boolean))
+      target = this.supportPath(dir, filePath)
       patchLabel = filePath
     }
     const compute = (current: string | null): SingleWriteOutcome => {
@@ -3077,13 +3082,13 @@ export class SkillLibrary {
         if (Buffer.byteLength(file.content, 'utf8') > limits.maxSkillFileBytes) return { ok: false, message: `支撑文件超过 ${limits.maxSkillFileBytes} 字节：${file.path}` }
         const threat = this.contentThreatBlock(file.content)
         if (threat) return { ok: false, message: threat }
-        const previous = await this.io.readText(join(dir, ...file.path.replace(/\\/g, '/').split('/').filter(Boolean)))
+        const previous = await this.io.readText(this.supportPath(dir, file.path))
         supportPrevious.set(file.path, previous)
       }
       for (const ref of supportRefs(plan.body)) {
         if (supportPaths.has(ref)) continue
         const existing = plan.targetExists
-          ? await this.io.exists(join(dir, ...ref.replace(/\\/g, '/').split('/').filter(Boolean)))
+          ? await this.io.exists(this.supportPath(dir, ref))
           : false
         if (!existing) return { ok: false, message: `正文引用了未提供的支撑文件「${ref}」；拒绝提交。` }
       }
@@ -3127,7 +3132,7 @@ export class SkillLibrary {
       const rollbackTarget = async (): Promise<string[]> => {
         const stuck: string[] = []
         const support = plan.supportFiles.map(file => ({
-          target: join(dir, ...file.path.replace(/\\/g, '/').split('/').filter(Boolean)),
+          target: this.supportPath(dir, file.path),
           content: supportPrevious.get(file.path) ?? null,
           previous: file.content,
         }))
@@ -3206,7 +3211,7 @@ export class SkillLibrary {
         const writes: TreeChangeWrite[] = [
           { target: targetPath, content: plan.body.trimEnd() + '\n', expected: plan.expectedTargetBody },
           ...plan.supportFiles.map(file => ({
-            target: join(dir, ...file.path.replace(/\\/g, '/').split('/').filter(Boolean)),
+            target: this.supportPath(dir, file.path),
             content: file.content,
             expected: supportPrevious.get(file.path) ?? null,
           })),
@@ -3263,7 +3268,7 @@ export class SkillLibrary {
           return { ok: false, message: 'tree fence lost before support write; recovery required' }
         }
         const writes: TreeChangeWrite[] = plan.supportFiles.map(file => ({
-          target: join(dir, ...file.path.replace(/\\/g, '/').split('/').filter(Boolean)),
+          target: this.supportPath(dir, file.path),
           content: file.content,
           expected: supportPrevious.get(file.path) ?? null,
         }))
@@ -4422,7 +4427,7 @@ export class SkillLibrary {
     if (Buffer.byteLength(content, 'utf8') > this.limits.maxSkillFileBytes) return { ok: false, message: `支撑文件超过 ${this.limits.maxSkillFileBytes} 字节。` }
     const threat = this.contentThreatBlock(content)
     if (threat) return { ok: false, message: threat }
-    const target = join(dir, ...filePath.replace(/\\/g, '/').split('/').filter(Boolean))
+    const target = this.supportPath(dir, filePath)
     const probe = await probeText(this.io, target)
     if (isUnknown(probe)) return unreadableTarget(name + '/' + filePath, probe.reason)
     const current = isPresent(probe) ? probe.value : null
@@ -4497,7 +4502,7 @@ export class SkillLibrary {
     if (protection) return { ok: false, message: `技能「${name}」受保护（${protection}）。` }
     const validation = validateSupportPath(filePath)
     if (validation) return { ok: false, message: validation }
-    const target = join(dir, ...filePath.replace(/\\/g, '/').split('/').filter(Boolean))
+    const target = this.supportPath(dir, filePath)
     if (!await this.io.exists(target)) {
       if (anchor !== undefined) return anchorRefusalFile(name, filePath, 'missing')
       return { ok: false, message: `文件「${filePath}」不在技能「${name}」里。` }
