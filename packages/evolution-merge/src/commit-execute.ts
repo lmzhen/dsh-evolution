@@ -9,7 +9,7 @@ import { assembleStagedCommit, type CommitAssemblyPort } from './commit-assembly
 import { writeCommitReceipt, type CommitReceipt } from './commit-receipt.ts'
 import { pairKey } from './contracts.ts'
 import { evidenceSha256 as digestEvidence } from './domain/evidence-hash.ts'
-import type { UnitTransaction } from './unit-protocol.ts'
+import type { UnitErrorCode, UnitTransaction } from './unit-protocol.ts'
 import type { UnitPlan } from './unit-protocol.ts'
 
 export interface CommitPort extends CommitAssemblyPort {
@@ -45,7 +45,7 @@ export type CommitStagedResult =
     readonly receipt?: CommitReceipt
     readonly warning?: string
   }
-  | { readonly ok: false; readonly message: string; readonly plan?: CommitMergePlan; readonly code?: CommitMergeResult['code'] }
+  | { readonly ok: false; readonly message: string; readonly plan?: CommitMergePlan; readonly code?: CommitMergeResult['code'] | UnitErrorCode }
 
 /** The ledger's natural pair key for this plan (M2-03). */
 function pairKeyOfPlan(plan: CommitMergePlan): string {
@@ -87,7 +87,7 @@ export async function commitStagedRun(
     const prepared = await transaction.prepare(unitPlan)
     if (!prepared.ok) return { ok: false, message: prepared.message, plan: assembled.plan }
     const committed = await transaction.commit(prepared.prepared, options.signal === undefined ? undefined : { signal: options.signal })
-    if (!committed.ok) return { ok: false, message: committed.message, plan: assembled.plan, ...(committed.code === 'target-changed' || committed.code === 'source-changed' || committed.code === 'support-changed' ? { code: committed.code } : {}) }
+    if (!committed.ok) return { ok: false, message: committed.message, plan: assembled.plan, code: committed.code }
     const unitId = committed.evidence.unitId
     if (committed.evidence.unitId !== prepared.prepared.unitId && !prepared.prepared.unitId.startsWith('legacy:')) return { ok: false, message: 'unit evidence does not match prepared unitId', plan: assembled.plan }
     const finalize = (transaction as { finalize?: (unitId: string) => Promise<{ ok: true; evidence: import('@deepseek-ai/dsh-evolution-core/write').UnitEvidenceRecord } | { ok: false; message: string }> }).finalize

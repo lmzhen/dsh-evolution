@@ -157,3 +157,24 @@ it('does not write a receipt when commitMerge throws', async () => {
   }, { origin: 'foreground', summary: 'merge', now: () => 2000 })).rejects.toThrow('commit unknown')
   expect(await readCommitReceipt(io, home, 'run-1')).toBeNull()
 })
+
+it('M2-06: a transient unit failure keeps its code instead of becoming commit-failed', async () => {
+  const home = await tempRoot('dsh-merge-commit-code-')
+  const io = nodeEvolutionIo()
+  expect((await createStaging(io, home, input('run-1'))).ok).toBe(true)
+  expect((await writeStagedFile(io, home, 'run-1', 'SKILL.md', BODY('umbrella'))).ok).toBe(true)
+  const unit = {
+    async prepare() { return { ok: true as const, prepared: { unitId: 'u-unit', planDigest: 'd1' } } },
+    async commit() { return { ok: false as const, code: 'unit-claim-failed' as const, message: 'target busy' } },
+    async verify() { return null }, async rollback() { return { ok: false as const, code: 'unit-committed' as const, message: 'no' } },
+    async cancel() { return { ok: false, phase: 'none' as const } },
+  }
+  const result = await commitWithLegacy(io, home, 'run-1', {
+    async readSkill(name: string) { return name === 'a' ? BODY('a') : name === 'b' ? BODY('b') : null },
+    async commitMerge() { throw new Error('old path must not run') },
+    unit: unit as never,
+  }, { origin: 'foreground', summary: 'merge', now: () => 2000, unit: unit as never })
+  expect(result.ok).toBe(false)
+  if (result.ok) return
+  expect(result.code).toBe('unit-claim-failed')
+})
