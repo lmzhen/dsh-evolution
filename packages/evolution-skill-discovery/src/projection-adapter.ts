@@ -8,7 +8,6 @@ declare module '@deepseek-ai/dsh-llm' {
     'evolution-skill-projection': {
       readonly kind: 'evolution-skill-projection'
       readonly entries: readonly CatalogEntry[]
-      readonly hiddenNames: readonly string[]
       readonly digest: string
     } & ContextFormed
   }
@@ -92,7 +91,7 @@ export function renderProjectionContext(result: ProjectionResult): UserMessage |
   if (result.context === '') return undefined
   return createUserMessage({
     content: [{ type: 'text', text: result.context }],
-    source: { kind: 'evolution-skill-projection', entries: result.catalogEntries, hiddenNames: result.hiddenNames, digest: result.digest },
+    source: { kind: 'evolution-skill-projection', entries: result.catalogEntries, digest: result.digest },
   })
 }
 

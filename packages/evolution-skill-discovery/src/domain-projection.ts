@@ -35,15 +35,14 @@ function qualityPasses(node: DomainNode, domains: readonly DomainNode[]): boolea
 
 export function buildDomainProjection(input: DomainProjectionInput): ProjectionResult {
   const mode = input.mode ?? 'on'
-  if (mode === 'off') return projectCatalog({ entries: input.entries, rows: input.rows, activeManagedSkillKeys: new Set(), cards: [], viewKey: input.viewKey, scope: input.scope, mapVersion: input.mapVersion, policyDigest: input.policyDigest, viewCatalogDigest: input.viewCatalogDigest, adapterVersion: input.adapterVersion, projectionSchemaVersion: input.projectionSchemaVersion, discoveryMode: input.discoveryMode, complete: false })
+  if (mode === 'off') return projectCatalog({ entries: input.entries,  cards: [], viewKey: input.viewKey, scope: input.scope, mapVersion: input.mapVersion, policyDigest: input.policyDigest, viewCatalogDigest: input.viewCatalogDigest, adapterVersion: input.adapterVersion, projectionSchemaVersion: input.projectionSchemaVersion, discoveryMode: input.discoveryMode, complete: false })
   const staleByAge = input.staleAfterHours !== undefined && input.snapshot.domains.some(node => input.now !== undefined && input.now - node.updatedAt > input.staleAfterHours! * 3_600_000)
   const mapStale = input.mapStale === true || staleByAge
   const structurallyComplete = input.complete
   if (!structurallyComplete) {
     return projectCatalog({
       entries: input.entries,
-      rows: input.rows,
-      activeManagedSkillKeys: new Set(),
+      
       cards: [],
       viewKey: input.viewKey,
       scope: input.scope,
@@ -67,7 +66,6 @@ export function buildDomainProjection(input: DomainProjectionInput): ProjectionR
     .filter(node => input.policy.pinned.has(node.id) || qualityPasses(node, domains))
     .sort((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
     .slice(0, Math.max(1, input.maxCards ?? 12))
-  const domainById = new Map(domains.map(node => [node.id, node]))
   const cards: DomainCard[] = cardDomains.map(node => {
     let managedModelInvocableCount = 0
     let externalCatalogCount = 0
@@ -103,23 +101,9 @@ export function buildDomainProjection(input: DomainProjectionInput): ProjectionR
   if (budget !== undefined && budget > 0) {
     while (cards.length > 1 && Math.ceil(JSON.stringify(cards).length / 4) > budget) cards.pop()
   }
-  const cardIds = new Set(cards.map(card => card.id))
-  const wouldHide = new Set<SkillKey>()
-  for (const edge of input.snapshot.edges) {
-    if (edge.status !== 'active' || edge.role !== 'primary') continue
-    const node = domainById.get(edge.domainId)
-    const row = rowByKey.get(edge.skillKey)
-    if (node === undefined || row === undefined) continue
-    if (node.status !== 'active' || !cardIds.has(node.id) || !row.managed || !row.modelInvocable || row.protected || row.pinned) continue
-    if (edge.skillHash !== row.threeFieldHash) continue
-    if (input.policy.disabled.has(node.id)) continue
-    wouldHide.add(edge.skillKey)
-  }
-  const activeManaged = mode === 'on' && !mapStale && input.searchAvailable !== false && input.policy.degraded.length === 0 ? wouldHide : new Set<SkillKey>()
   const projected = projectCatalog({
     entries: input.entries,
-    rows: input.rows,
-    activeManagedSkillKeys: activeManaged,
+    
     cards,
     viewKey: input.viewKey,
     scope: input.scope,

@@ -1,18 +1,6 @@
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
-import type { SkillSummary } from '@deepseek-ai/dsh-skill'
-import { projectCatalog, skillIndexRowOf, skillKeyOf, type CatalogEntry, type DomainCard } from '../src/index.ts'
-
-function summary(name: string, provider = 'dsh-evolution', modelInvocable = true): SkillSummary {
-  return {
-    name,
-    description: name + ' description',
-    whenToUse: 'when ' + name,
-    invocation: { modelInvocable, userInvocable: true },
-    source: 'user-dsh',
-    provider,
-  }
-}
+import { projectCatalog, type CatalogEntry, type DomainCard } from '../src/index.ts'
 
 const card: DomainCard = {
   id: 'domain-a',
@@ -31,15 +19,15 @@ const card: DomainCard = {
   mapStale: false,
 }
 
-function input(entries: CatalogEntry[], complete = true) {
+const entries: CatalogEntry[] = [
+  { name: 'alpha', description: 'a' },
+  { name: 'beta', description: 'b' },
+  { name: 'gamma', description: 'g' },
+]
+
+function input(complete = true) {
   return {
     entries,
-    rows: [
-      skillIndexRowOf(summary('alpha'), true),
-      skillIndexRowOf(summary('beta', 'other'), false),
-      skillIndexRowOf(summary('gamma'), true),
-    ],
-    activeManagedSkillKeys: new Set([skillKeyOf(summary('alpha'))]),
     cards: [card],
     viewKey: 'view',
     scope: 'agent',
@@ -54,47 +42,27 @@ function input(entries: CatalogEntry[], complete = true) {
 }
 
 describe('projectCatalog', () => {
-  it('hides only active managed; keeps external and unclassified/provisional', () => {
-    const entries = [
-      { name: 'alpha', description: 'a' },
-      { name: 'beta', description: 'b' },
-      { name: 'gamma', description: 'g' },
-    ]
-    const result = projectCatalog(input(entries))
-    expect(result.hiddenNames).toEqual(['alpha'])
-    expect(result.catalogEntries.map(entry => entry.name)).toEqual(['beta', 'gamma'])
+  it('renders cards over the full catalog (S1-05: no hidden managed branch)', () => {
+    const result = projectCatalog(input())
+    expect(result.catalogEntries.map(entry => entry.name)).toEqual(['alpha', 'beta', 'gamma'])
     expect(result.context).toContain('Domain A')
     expect(result.context).not.toContain('beta')
     expect(result.context).not.toContain('<available_skills>')
-  })
-
-  it('fails open when a catalog name is ambiguous across providers', () => {
-    summary('alpha')
-    const external = summary('alpha', 'other')
-    const base = input([{ name: 'alpha', description: 'a' }])
-    const result = projectCatalog({
-      ...base,
-      rows: [...base.rows, skillIndexRowOf(external, false)],
-    })
-    expect(result.hiddenNames).toEqual([])
-    expect(result.catalogEntries.map(entry => entry.name)).toEqual(['alpha'])
+    expect(result.complete).toBe(true)
   })
 
   it('fails open on incomplete input', () => {
-    const entries = [{ name: 'alpha', description: 'a' }]
-    const result = projectCatalog(input(entries, false))
+    const result = projectCatalog(input(false))
     expect(result.complete).toBe(false)
-    expect(result.hiddenNames).toEqual([])
     expect(result.catalogEntries).toEqual(entries)
     expect(result.context).toBe('')
   })
 
   it('is deterministic and changes digest with identity', () => {
-    const a = projectCatalog(input([{ name: 'alpha', description: 'a' }]))
-    const b = projectCatalog(input([{ name: 'alpha', description: 'a' }]))
+    const a = projectCatalog(input())
+    const b = projectCatalog(input())
     expect(a).toEqual(b)
-    const c = projectCatalog({ ...input([{ name: 'alpha', description: 'a' }]), mapVersion: 'm2' })
+    const c = projectCatalog({ ...input(), mapVersion: 'm2' })
     expect(a.digest).not.toBe(c.digest)
   })
 })
-

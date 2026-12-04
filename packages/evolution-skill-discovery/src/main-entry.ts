@@ -61,15 +61,19 @@ export const name = 'evolution-skill-discovery'
 // bound in apply; require the store row's settled activation answer first.
 export const inject = ['skills', 'workingDirectory', 'tools', 'evolutionIo', 'systemPrompt', 'evolutionActivationReady']
 
-class PlatformSource implements SkillIndexSource {
+export class PlatformSource implements SkillIndexSource {
   private readonly ctx: Context
   private readonly library: SkillLibrary
+  private markerCache: { readonly stamp: string; readonly facts: SkillIndexMarkerFacts } | undefined
   constructor(ctx: Context, library: SkillLibrary) { this.ctx = ctx; this.library = library }
   async snapshot(query: SkillIndexQuery): Promise<SkillIndexSourceSnapshot> {
     const snapshot = await this.ctx.skills.snapshot({ cwd: query.cwd, ...query.scope === undefined ? {} : { scope: query.scope } })
     return { skills: snapshot.skills, complete: snapshot.complete }
   }
   async markerFacts(): Promise<SkillIndexMarkerFacts> {
+    const names = (await this.library.treeNames()).slice().sort()
+    const stamp = this.library.treeEpoch() + ':' + names.join('\0')
+    if (this.markerCache?.stamp === stamp) return this.markerCache.facts
     const summaries = await this.library.list()
     const managed = new Set<string>()
     const protectedKeys = new Set<string>()
@@ -80,7 +84,9 @@ class PlatformSource implements SkillIndexSource {
       if (summary.protectedBy !== null || summary.protectionUnknown) protectedKeys.add(key)
       if (summary.protectedBy === 'pinned') pinned.add(key)
     }
-    return { managed, protected: protectedKeys, pinned }
+    const facts: SkillIndexMarkerFacts = { managed, protected: protectedKeys, pinned }
+    this.markerCache = { stamp, facts }
+    return facts
   }
 }
 

@@ -1,9 +1,5 @@
 import { sanitizeUntrustedText } from './security.ts'
-import {
-  projectionDigestOf,
-  type SkillIndexRow,
-  type SkillKey,
-} from './identity.ts'
+import { projectionDigestOf } from './identity.ts'
 
 /** One skill entry from the platform catalog message. */
 export interface CatalogEntry {
@@ -33,8 +29,6 @@ export interface DomainCard {
 /** Input of the pure catalog projection contract. */
 export interface ProjectionInput {
   readonly entries: readonly CatalogEntry[]
-  readonly rows: readonly SkillIndexRow[]
-  readonly activeManagedSkillKeys: ReadonlySet<SkillKey>
   readonly cards: readonly DomainCard[]
   readonly viewKey: string
   readonly scope: string
@@ -51,7 +45,6 @@ export interface ProjectionInput {
 export interface ProjectionResult {
   readonly catalogEntries: readonly CatalogEntry[]
   readonly context: string
-  readonly hiddenNames: readonly string[]
   readonly scope: string
   readonly digest: string
   readonly complete: boolean
@@ -102,17 +95,17 @@ function renderCards(cards: readonly DomainCard[]): string {
 }
 
 /**
- * Pure catalog projection: hide only active managed entries, preserve every
- * other entry, and render L1 cards. Incomplete input fails open.
- * @param input - view rows, active managed keys, cards, and identity inputs.
- * @returns projected entries/context/hidden names and digest.
+ * Pure catalog projection: render the domain cards over the full catalog. The
+ * catalog is never reduced here: S1-05 removed the unreachable "hidden managed"
+ * branch, so domain cards are awareness only.
+ * @param input - view rows, cards, and identity inputs.
+ * @returns projected entries/context and digest.
  */
 export function projectCatalog(input: ProjectionInput): ProjectionResult {
   if (!input.complete) {
     return {
       catalogEntries: input.entries,
       context: '',
-      hiddenNames: [],
       scope: input.scope,
       digest: projectionDigestOf({
         viewKey: input.viewKey,
@@ -127,27 +120,9 @@ export function projectCatalog(input: ProjectionInput): ProjectionResult {
     }
   }
 
-  const rowsByName = new Map<string, SkillIndexRow[]>()
-  for (const row of input.rows) {
-    const list = rowsByName.get(row.name)
-    if (list === undefined) rowsByName.set(row.name, [row])
-    else list.push(row)
-  }
-  const hiddenNames = input.entries
-    .filter(entry => {
-      const candidates = rowsByName.get(entry.name)
-      if (candidates === undefined || candidates.length !== 1) return false
-      const row = candidates[0]!
-      return row.managed && row.modelInvocable && !row.protected && input.activeManagedSkillKeys.has(row.skillKey)
-    })
-    .map(entry => entry.name)
-    .sort()
-  const hidden = new Set(hiddenNames)
-  const catalogEntries = input.entries.filter(entry => !hidden.has(entry.name))
   return {
-    catalogEntries,
+    catalogEntries: input.entries,
     context: renderCards(input.cards),
-    hiddenNames,
     scope: input.scope,
     digest: projectionDigestOf({
       viewKey: input.viewKey,

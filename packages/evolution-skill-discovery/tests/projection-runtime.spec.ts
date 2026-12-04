@@ -72,15 +72,15 @@ describe('ProjectionRuntime', () => {
     const journal = new ProjectionJournal(memoryIo(), 'journal.json')
     const rt = runtime(map, journal)
     const applied = await rt.project(agent(), decision())
-    expect(catalogText(applied)).toContain('- `beta`:')
-    expect(catalogText(applied)).not.toContain('- alpha:')
+        expect(catalogText(applied)).toContain('- `beta`:')
+    expect(catalogText(applied)).toContain('- `alpha`:')
     expect(catalogText(applied)).toContain('<skill_domains>')
     expect(catalogText(applied)).toContain('d1')
     expect(rt.report().action).toBe('applied')
     broken = true
     const restored = await rt.project(agent(), applied)
     expect(rt.report().action).toBe('restored')
-    expect(catalogText(restored)).toContain('- alpha:')
+    expect(catalogText(restored)).toContain('- `alpha`:')
     expect(catalogText(restored)).toContain('FOOTER')
     expect(catalogText(restored)).not.toContain('<skill_domains>')
   })
@@ -102,7 +102,7 @@ describe('ProjectionRuntime', () => {
       featureEpoch: 'e', codecVersion: 'c1', adapterVersion: 'a', projectionSchemaVersion: 'p', mode: 'on', searchAvailable: () => searchReady,
     })
     const applied = await rt.project(agent(), decision())
-    expect(catalogText(applied)).not.toContain('- alpha:')
+    expect(catalogText(applied)).toContain('- `alpha`:')
     searchReady = false
     const restored = await rt.project(agent(), applied)
     expect(catalogText(restored)).toContain('- `alpha`:')
@@ -137,7 +137,7 @@ describe('ProjectionRuntime', () => {
     const rt = runtime(map, new ProjectionJournal(memoryIo(), 'journal.json'))
     await rt.project(agent(), decision())
     const reemitted = await rt.project(agent(), decision())
-    expect(catalogText(reemitted)).not.toContain('- alpha:')
+    expect(catalogText(reemitted)).toContain('- `alpha`:')
     expect(catalogText(reemitted)).toContain('- `beta`:')
   })
 
@@ -151,7 +151,7 @@ describe('ProjectionRuntime', () => {
     const applied = await runtime(map, journal).project(first, decision())
     const restarted = new ProjectionRuntime({ skillIndexSource: source, map: { read: async () => { throw new Error('broken') } } as unknown as DomainMapStore, policy: new DomainPolicyStore({ global: { mode: 'on' } }), journal, workingDirectory: { ensure: async () => '/w' }, featureEpoch: 'e', codecVersion: 'c1', adapterVersion: 'a', projectionSchemaVersion: 'p', mode: 'on' })
     const restored = await restarted.project(first, applied)
-    expect(catalogText(restored)).toContain('- alpha:')
+    expect(catalogText(restored)).toContain('- `alpha`:')
   })
 
   it('recovers the catalog from session history when no current capture or journal exists', async () => {
@@ -213,11 +213,11 @@ describe('ProjectionRuntime', () => {
     const map = { read: async () => allSnapshot } as unknown as DomainMapStore
     const rt = new ProjectionRuntime({ skillIndexSource: allSource, map, policy: new DomainPolicyStore({ global: { mode: 'on' } }), journal, workingDirectory: { ensure: async () => '/w' }, featureEpoch: 'e', codecVersion: 'c1', adapterVersion: 'a', projectionSchemaVersion: 'p', mode: 'on' })
     const applied = await rt.project(sessionAgent, t2)
-    expect(catalogText(applied)).not.toContain('- `alpha`:')
+    expect(catalogText(applied)).toContain('- `alpha`:')
     const restarted = new ProjectionRuntime({ skillIndexSource: allSource, map: { read: async () => { throw new Error('broken') } } as unknown as DomainMapStore, policy: new DomainPolicyStore({ global: { mode: 'on' } }), journal, workingDirectory: { ensure: async () => '/w' }, featureEpoch: 'e', codecVersion: 'c1', adapterVersion: 'a', projectionSchemaVersion: 'p', mode: 'on' })
     const restored = await restarted.project(sessionAgent, applied)
-    expect(catalogText(restored)).toContain('- gamma:')
-    expect(catalogText(restored)).toContain('- alpha:')
+    expect(catalogText(restored)).toContain('- `gamma`:')
+    expect(catalogText(restored)).toContain('- `alpha`:')
   })
 
   it('restores a projected-only cold session from its full source entries instead of blocking', async () => {
@@ -274,7 +274,7 @@ describe('ProjectionRuntime', () => {
     const a = await rt.project(aAgent, decision())
     const b = await rt.project(bAgent, decision())
     expect(catalogText(a)).toContain('- `alpha`:')
-    expect(catalogText(b)).not.toContain('- `alpha`:')
+    expect(catalogText(b)).toContain('- `alpha`:')
   })
 
 
@@ -316,7 +316,7 @@ describe('ProjectionRuntime', () => {
       featureEpoch: 'e', codecVersion: 'c1', adapterVersion: 'a', projectionSchemaVersion: 'p', mode: 'on',
     })
     const restored = await restarted.project(agentWithoutLog, applied)
-    expect(catalogText(restored)).toContain('- alpha:')
+    expect(catalogText(restored)).toContain('- `alpha`:')
     expect(catalogText(restored)).not.toContain('evolution-skill-projection')
   })
 
