@@ -42,6 +42,28 @@ it('R-G3a-2：一次 undoUnit 把整单元回滚 —— 本单元创建的文件
   } finally { await rm(home, { recursive: true, force: true }) }
 })
 
+it('R2-04: a single-skill undo is one unit and can itself be undone', async () => {
+  const { home, curator, lib } = await setup()
+  try {
+    const before = await lib.read('u-skill')
+    const restructured = await lib.restructure('u-skill', [{ heading: 'Extra', toFile: 'references/extra.md' }], 'foreground')
+    expect(restructured.ok, restructured.message).toBe(true)
+    const unit = newestUnitId(await lib.listVersions('u-skill'))
+    expect(unit).toBeDefined()
+    const undone = await curator.undoUnit('u-skill', unit)
+    expect(undone.ok, undone.message).toBe(true)
+    expect(await lib.read('u-skill')).toBe(before)
+    expect(existsSync(join(home, 'skills', 'u-skill', 'references', 'extra.md'))).toBe(false)
+    const undoUnit = newestUnitId(await lib.listVersions('u-skill'))
+    expect(undoUnit).toBeDefined()
+    expect(undoUnit).not.toBe(unit)
+    const redone = await curator.undoUnit('u-skill', undoUnit)
+    expect(redone.ok, redone.message).toBe(true)
+    expect(await lib.read('u-skill')).not.toContain('## Extra')
+    expect(existsSync(join(home, 'skills', 'u-skill', 'references', 'extra.md'))).toBe(true)
+  } finally { await rm(home, { recursive: true, force: true }) }
+})
+
 it('R-G3a-4：追加型搬移必须写回旧字节、不得删文件', async () => {
   const { home, curator, lib, file } = await setup()
   try {

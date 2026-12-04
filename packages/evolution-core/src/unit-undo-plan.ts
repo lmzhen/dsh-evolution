@@ -13,7 +13,6 @@
  * means the caller writes nothing.
  */
 import { BASELINE_ACTION, entryTarget, type SkillVersion } from './skill-history.ts'
-import { contentHash } from './mutations.ts'
 
 export interface UnitUndoMember {
   readonly skill: string
@@ -26,14 +25,19 @@ export interface UnitUndoMember {
   readonly createdInUnit?: boolean
 }
 
+/** One path's bytes in one of the unit's two snapshots. */
+export type UnitUndoState =
+  | { readonly kind: 'present'; readonly hash: string }
+  | { readonly kind: 'absent' }
+
 export interface UnitUndoOp {
   readonly skill: string
   /** '' means SKILL.md; otherwise a support path relative to the skill directory. */
   readonly path: string
-  readonly remove: boolean
-  readonly preUnitHash?: string
-  /** The bytes the unit left on disk; the executor's CAS anchor. */
-  readonly expectedHash: string
+  /** The path's state BEFORE the unit (the undo target). */
+  readonly before: UnitUndoState
+  /** The path's state AFTER the unit (the state an undo must start from). */
+  readonly after: UnitUndoState
 }
 
 export interface UnitUndoRestore {
@@ -111,20 +115,32 @@ export function planUnitUndoAcross(members: readonly UnitUndoMember[]): UnitUndo
     refusals.push(...slotRefusals.map(reason => member.skill + '：' + reason))
     for (const [path, slot] of support) {
       if (slot.newest === undefined) continue
+      // A removal entry's hash is the REMOVED bytes: before=present(removed), after=absent.
+      // Otherwise the unit either created the path (no baseline/beforeHash) or changed it.
       const removal = slot.oldest?.removed === true
-      const preUnitHash = removal ? slot.oldest?.hash : slot.baseline !== undefined ? slot.baseline.hash : slot.oldest?.beforeHash
+      const before: UnitUndoState = removal
+        ? { kind: 'present', hash: slot.oldest!.hash }
+        : slot.baseline !== undefined
+          ? { kind: 'present', hash: slot.baseline.hash }
+          : slot.oldest?.beforeHash !== undefined
+            ? { kind: 'present', hash: slot.oldest.beforeHash }
+            : { kind: 'absent' }
       ops.push({
         skill: member.skill,
         path,
-        remove: !removal && preUnitHash === undefined,
-        ...(preUnitHash === undefined ? {} : { preUnitHash }),
-        expectedHash: removal ? contentHash('') : slot.newest.hash,
+        before,
+        after: removal ? { kind: 'absent' } : { kind: 'present', hash: slot.newest.hash },
       })
     }
     if (body.newest !== undefined) {
       const preUnitHash = body.baseline !== undefined ? body.baseline.hash : body.oldest?.beforeHash
       if (preUnitHash === undefined) refusals.push(`${member.skill}：SKILL.md 缺少单元前字节`)
-      else ops.push({ skill: member.skill, path: '', remove: false, preUnitHash, expectedHash: body.newest.hash })
+      else ops.push({
+        skill: member.skill,
+        path: '',
+        before: { kind: 'present', hash: preUnitHash },
+        after: { kind: 'present', hash: body.newest.hash },
+      })
     }
   }
   return { ops, restores, archiveTargets, refusals }

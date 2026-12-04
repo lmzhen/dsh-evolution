@@ -8,6 +8,8 @@ import { executeUnitUndo, planUnitUndoAcross, type UnitUndoExecution, type UnitU
 import type { CommitReceipt } from './commit-receipt.ts'
 
 export interface MergeUndoPort extends UnitUndoSink {
+  /** Plain body read used by the merge undo's own commit-receipt preflight. */
+  readSkill(skill: string): Promise<string | null>
   listVersions(skill: string): Promise<readonly SkillVersion[]>
 }
 

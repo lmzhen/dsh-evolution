@@ -17,12 +17,11 @@ function port(calls: string[]): MergeUndoPort {
   return {
     listVersions: async (skill: string) => { calls.push('list:' + skill); return [] },
     readSkill: async (skill: string) => { calls.push('read:' + skill); return 'body' },
-    readSupport: async () => null,
+    readObservation: async () => ({ kind: 'absent' as const }),
     readBlob: async () => null,
     restoreFromArchive: async () => ({ ok: true }) as never,
     archive: async () => ({ ok: true }) as never,
-    updateSkill: async () => ({ ok: true }) as never,
-    writeSupportFile: async () => ({ ok: true }) as never,
+    applyWrites: async () => ({ ok: true }) as never,
   } as unknown as MergeUndoPort
 }
 

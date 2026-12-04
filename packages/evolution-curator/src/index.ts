@@ -25,12 +25,8 @@ import { CuratorArchivedSkill, EvolutionGateSet, evolutionIoAdapter, SKILL_NAME_
 import { Jobs } from '@deepseek-ai/dsh-evolution-core/jobs'
 import { JobDebtBook } from '@deepseek-ai/dsh-evolution-core/job-debts'
 import { relatedSkillNames } from '@deepseek-ai/dsh-evolution-core/skills'
-import { SystemSkillWriter, skillBodyTarget, skillSupportTarget } from '@deepseek-ai/dsh-evolution-core/skills'
+import { SystemSkillWriter, skillBodyTarget, skillSupportTarget, type SkillWriteOp } from '@deepseek-ai/dsh-evolution-core/skills'
 import { type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-
-function anchorExpect(anchor: WriteAnchor): { kind: 'absent' } | { kind: 'present'; version: string } {
-  return 'absent' in anchor ? { kind: 'absent' } : { kind: 'present', version: anchor.sha256 }
-}
 
 function systemAction(result: SkillWriteResult): SkillActionResult {
   if (!result.ok) return { ok: false, message: result.message }
@@ -55,7 +51,7 @@ import { emptyRecord, loadSuppressedNames, updateSuppressedNames } from '@deepse
 // declare its own 120_000 beside it, which the bounds gate reports as a second home of the same number.
 import { DEFAULT_CURATOR_MODEL, DEFAULT_REVIEW_TIMEOUT_MS as DEFAULT_CURATOR_REVIEW_TIMEOUT_MS, MAX_TIMER_DELAY_MS, DEFAULT_SOFT_BODY_TOKENS, UPSTREAM_LIMIT_CHARS_PER_TOKEN, usageObserved } from '@deepseek-ai/dsh-evolution-core'
 import { lintSkill } from '@deepseek-ai/dsh-evolution-core/skills'
-import { newestUnitId, planUnitUndo } from './unit-undo-plan.ts'
+import { newestUnitId } from './unit-undo-plan.ts'
 import { executeUnitUndo, type UnitUndoSink } from '@deepseek-ai/dsh-evolution-core/write'
 import { historyIndexFile, parseHistoryIndex } from '@deepseek-ai/dsh-evolution-core/skills'
 import { resolveUnitMembers, staleRouteStubs } from '@deepseek-ai/dsh-evolution-core/write'
@@ -69,7 +65,6 @@ import { DEFAULT_HEALTH_THRESHOLDS, softBodyTokenBudget } from '@deepseek-ai/dsh
 import { INSTANCE_KEYS, sharedHomeAuthority, claimInstance, contentHash, isPresent, isUnknown, paramRowId, probeList, probeText, readNumberParam, releaseInstance, reportTime, reportsSweepLockTarget, sweepReports as sweepRunReports, sessionLastEventTime, transactIo } from '@deepseek-ai/dsh-evolution-core'
 import { entryTarget } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { SkillVersion } from '@deepseek-ai/dsh-evolution-core/skills'
-import { WriteAnchor } from '@deepseek-ai/dsh-evolution-core/skills'
 import { CURATOR_PROMPT, CURATOR_DRY_RUN_BANNER, PROMPT_BUNDLE, verifyPromptBundle } from '@deepseek-ai/dsh-evolution-core'
 import { blobPath } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
@@ -2678,91 +2673,57 @@ export class EvolutionCurator extends Service {
           })
         }
         const plan = planUnitUndoAcross(crossMembers)
-        const writer = new SystemSkillWriter(this.skills)
-        const sink: UnitUndoSink = {
-          readSkill: skill => this.skills.read(skill),
-          readSupport: (skill, path) => this.skills.readSupportFile(skill, path),
-          readBlob: async (hash) => {
-            const probe = await probeText(this.io, blobPath(this.skills.root, hash))
-            return isPresent(probe) ? probe.value : null
-          },
-          restoreFromArchive: skill => this.skills.restoreFromArchive(skill, 'foreground'),
-          archive: (skill, reason) => this.skills.archive(skill, { reason }, 'foreground'),
-          updateSkill: async (skill, body, anchor) => systemAction(await writer.apply({
-            origin: 'foreground',
-            ops: [{ kind: 'write', target: skillBodyTarget(skill), content: body, expect: { kind: 'present', version: anchor.sha256 } }],
-          })),
-          writeSupportFile: async (skill, path, body, anchor) => systemAction(await writer.apply({
-            origin: 'foreground',
-            ops: [{
-              kind: 'write',
-              target: skillSupportTarget(skill, path),
-              content: body,
-              expect: anchor === undefined ? { kind: 'absent' } : { kind: 'present', version: anchor.sha256 },
-            }],
-          })),
-          removeSupportFile: async (skill, path, anchor) => systemAction(await writer.apply({
-            origin: 'foreground',
-            ops: [{ kind: 'remove', target: skillSupportTarget(skill, path), expect: { kind: 'present', version: anchor.sha256 } }],
-          })),
-        }
-        const result = await executeUnitUndo(plan, sink)
+        const result = await executeUnitUndo(plan, this.unitUndoSink())
         return { ok: result.ok, message: result.message }
       }
     }
-    const blobOf = async (hash: string | undefined): Promise<string | null> => {
-      if (hash === undefined) return null
-      const probe = await probeText(this.io, blobPath(this.skills.root, hash))
-      return isPresent(probe) ? probe.value : null
+    const member: UnitUndoMember = {
+      skill: name,
+      entries: members,
+      status: 'live',
+      ...(members.some(entry => entry.action === 'create') ? { createdInUnit: true } : {}),
     }
-    // The decision itself is pure (`unit-undo-plan.ts`) so it can be tested without a host; this
-    // method only resolves hashes to bytes and applies the anchors that the plan produced.
-    const plan = planUnitUndo(members, versions)
-    const refused: string[] = [...plan.refusals]
-    const ops: Array<{ remove: boolean; path: string; bytes: string; anchor: WriteAnchor }> = []
-    for (const op of plan.ops) {
-      const back = await blobOf(op.preUnitHash)
-      if (op.preUnitHash !== undefined && back === null) { refused.push(`${op.path}（before 字节读不到：blob ${op.preUnitHash}）`); continue }
-      const liveProbe = await probeText(this.io, join(this.skills.root, name, ...op.path.split('/')))
-      // R2-03: a missing/unreadable live file cannot be anchored as `present`;
-      // refusing here keeps the ZERO-WRITE promise instead of failing after
-      // earlier support files were already restored.
-      if (!isPresent(liveProbe)) {
-        refused.push(`${op.path}（盘上文件缺失或读不到：${isUnknown(liveProbe) ? liveProbe.reason : 'missing'}）`)
-        continue
-      }
-      if (contentHash(liveProbe.value) !== op.expectedHash) {
-        refused.push(`${op.path}（盘上字节已变，回退会覆盖别人的改动）`)
-        continue
-      }
-      ops.push({ remove: op.remove, path: op.path, bytes: back ?? '', anchor: { sha256: op.expectedHash } })
-    }
-    const bodyBytes = await blobOf(plan.bodyPreUnitHash)
-    if (plan.bodyPreUnitHash !== undefined && bodyBytes === null) refused.push('SKILL.md（正文 before 字节读不到）')
-    if (refused.length > 0) {
-      return { ok: false, message: `整单元撤销未开始（零写）—— 预检未通过：${refused.join('；')}。修好后可重试。` }
-    }
-    const undoUnitId = `u-undo-${Date.now().toString(36)}`
-    const reverted: string[] = []
-    const done = (): string => (reverted.length === 0 ? '无' : reverted.join(', '))
-    const writer = new SystemSkillWriter(this.skills)
-    for (const op of ops) {
-      const outcome = await writer.apply(op.remove
-        ? { origin: 'foreground', ops: [{ kind: 'remove', target: skillSupportTarget(name, op.path), expect: anchorExpect(op.anchor), unitId: undoUnitId }] }
-        : { origin: 'foreground', ops: [{ kind: 'write', target: skillSupportTarget(name, op.path), content: op.bytes, expect: anchorExpect(op.anchor) }] })
-      if (!outcome.ok) return { ok: false, message: `「${op.path}」：${outcome.message} —— 撤销未完成（已回退：${done()}）。` }
-      reverted.push(op.path)
-    }
-    if (plan.bodyPreUnitHash !== undefined && bodyBytes !== null) {
-      const outcome = await writer.apply({
-        origin: 'foreground',
-        ops: [{ kind: 'write', target: skillBodyTarget(name), content: bodyBytes, expect: { kind: 'present', version: contentHash(live) } }],
-      })
-      if (!outcome.ok) return { ok: false, message: `正文：${outcome.message} —— 撤销未完成（已回退：${done()}）。` }
-      reverted.push('SKILL.md')
-    }
-    return { ok: true, message: `已按单元撤销「${name}」：${reverted.join(', ')}（撤销单元 ${undoUnitId}，被撤单元 ${unit}）。` }
+    const plan = planUnitUndoAcross([member])
+    const result = await executeUnitUndo(plan, this.unitUndoSink())
+    return { ok: result.ok, message: result.message }
   }
+
+  /** The one undo sink: three-state reads, blob reads, and ALL inverse writes as one batch. */
+  private unitUndoSink(): UnitUndoSink {
+    const writer = new SystemSkillWriter(this.skills)
+    return {
+      readObservation: async (skill, path) => {
+        const probe = path === ''
+          ? await this.skills.readSkillProbe(skill)
+          : await this.skills.readSupportFileProbe(skill, path)
+        if (isUnknown(probe)) return { kind: 'unknown', reason: probe.reason }
+        return isPresent(probe) ? { kind: 'present', bytes: probe.value } : { kind: 'absent' }
+      },
+      readBlob: async (hash) => {
+        const probe = await probeText(this.io, blobPath(this.skills.root, hash))
+        return isPresent(probe) ? probe.value : null
+      },
+      restoreFromArchive: skill => this.skills.restoreFromArchive(skill, 'foreground'),
+      archive: (skill, reason) => this.skills.archive(skill, { reason }, 'foreground'),
+      applyWrites: async (writes) => {
+        if (writes.length === 0) return { ok: true, message: '没有需要写回的路径。' }
+        const ops: SkillWriteOp[] = writes.map(write => write.bytes === null
+          ? {
+              kind: 'remove' as const,
+              target: write.path === '' ? skillBodyTarget(write.skill) : skillSupportTarget(write.skill, write.path),
+              expect: write.expect,
+            }
+          : {
+              kind: 'write' as const,
+              target: write.path === '' ? skillBodyTarget(write.skill) : skillSupportTarget(write.skill, write.path),
+              content: write.bytes,
+              expect: write.expect,
+            })
+        return systemAction(await writer.apply({ origin: 'foreground', ops }))
+      },
+    }
+  }
+
   /** The content the live bytes replaced: the CHAIN first, the recorded order as the fallback.
    *
    * Every entry written from 0.10.0 on carries `beforeHash`, read under the content lock, so the link

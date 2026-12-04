@@ -29,9 +29,12 @@ it('RG0 adapters may use only their declared raw methods', () => {
     if (normalized === 'adapters/undo.ts') {
       expect(source, file).toContain('skills.archive(')
       expect(source, file).toContain('restoreFromArchive(')
-      expect(source, file).toContain('skills.update(')
-      expect(source, file).toContain('skills.writeSupportFile(')
-      expect(source, file).toContain('skills.removeSupportFile(')
+      // R2-03/R2-04: the undo writes every inverse path in ONE plan; the adapter
+      // therefore owns the batch entry (`apply`) instead of per-op writers.
+      expect(source, file).toContain('skills.apply(')
+      expect(source, file).not.toContain('skills.update(')
+      expect(source, file).not.toContain('skills.writeSupportFile(')
+      expect(source, file).not.toContain('skills.removeSupportFile(')
       expect(source, file).not.toContain('skills.commitMerge')
       expect(source, file).not.toContain('applyTreeChange(')
       continue

@@ -34,8 +34,8 @@ it('plans target ops plus an archived source restore', () => {
   expect(plan.restores).toEqual([{ skill: 'source', archivedPath: 'source-2026' }])
   expect(plan.archiveTargets).toEqual([])
   expect(plan.ops).toEqual([
-    { skill: 'target', path: 'references/a.md', remove: false, preUnitHash: 'file-0', expectedHash: 'file-1' },
-    { skill: 'target', path: '', remove: false, preUnitHash: 'body-0', expectedHash: 'body-1' },
+    { skill: 'target', path: 'references/a.md', before: { kind: 'present', hash: 'file-0' }, after: { kind: 'present', hash: 'file-1' } },
+    { skill: 'target', path: '', before: { kind: 'present', hash: 'body-0' }, after: { kind: 'present', hash: 'body-1' } },
   ])
 })
 
@@ -61,7 +61,7 @@ it('removes a support file the unit created and refuses a body with no pre-unit 
       ],
     },
   ])
-  expect(plan.ops).toContainEqual({ skill: 'target', path: 'references/new.md', remove: true, expectedHash: 'file-new' })
+  expect(plan.ops).toContainEqual({ skill: 'target', path: 'references/new.md', before: { kind: 'absent' }, after: { kind: 'present', hash: 'file-new' } })
   expect(plan.refusals.join('|')).toContain('SKILL.md 缺少单元前字节')
 })
 

@@ -25,19 +25,23 @@ it('undoes a merge receipt by restoring the source and target body', async () =>
         : [version(3, 'archive', contentHash('src'))]
     },
     async readSkill(skill) { return skill === 'target' ? state.target : state.source },
-    async readSupport() { return null },
+    async readObservation(skill, path) {
+      if (path !== '') return { kind: 'absent' as const }
+      const body = skill === 'target' ? state.target : state.source
+      return body === null ? { kind: 'absent' as const } : { kind: 'present' as const, bytes: body }
+    },
     async readBlob(hash) { return hash === contentHash(body0) ? body0 : null },
     async hasArchived() { return state.archived },
     async restoreFromArchive(skill) { state.calls.push('restore:' + skill); state.archived = false; return { ok: true, message: 'restored' } },
     async archive(skill) { state.calls.push('archive:' + skill); return { ok: true, message: 'archived' } },
-    async updateSkill(skill, body, anchor) {
-      if (contentHash(state.target) !== anchor.sha256) return { ok: false, message: 'anchor' }
-      state.target = body
-      state.calls.push('update:' + skill)
+    async applyWrites(writes) {
+      for (const write of writes) {
+        if (write.path !== '') continue
+        state.target = write.bytes ?? state.target
+        state.calls.push('update:' + write.skill)
+      }
       return { ok: true, message: 'updated' }
     },
-    async writeSupportFile() { return { ok: true, message: 'written' } },
-    async removeSupportFile() { return { ok: true, message: 'removed' } },
   }
   const receipt: CommitReceipt = { runId: 'run-1', unitId: 'u-1', target: 'target', create: false, sources: ['source'], archived: ['source'], at: 1 }
   const result = await undoMergeReceipt(receipt, port)

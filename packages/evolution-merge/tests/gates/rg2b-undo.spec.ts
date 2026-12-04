@@ -20,14 +20,27 @@ function port(state: { target: string | null; source: string | null; calls: stri
   return {
     async listVersions(skill) { return skill === 'target' ? [version(1, 'baseline', contentHash('body-0')), version(2, 'merge', contentHash('body-1'), contentHash('body-0'))] : [version(3, 'archive', contentHash('src'))] },
     async readSkill(skill) { return skill === 'target' ? state.target : state.source },
-    async readSupport() { return null },
-    async readBlob(hash) { return hash === contentHash('body-0') ? 'body-0' : null },
+    async readObservation(skill, path) {
+      if (path !== '') return { kind: 'absent' as const }
+      const body = skill === 'target' ? state.target : state.source
+      return body === null ? { kind: 'absent' as const } : { kind: 'present' as const, bytes: body }
+    },
+    async readBlob(hash) {
+      if (hash === contentHash('body-0')) return 'body-0'
+      if (hash === contentHash('src')) return 'src'
+      return null
+    },
     async hasArchived() { return state.source === null },
     async restoreFromArchive() { state.source = 'src'; state.calls.push('restore-source'); return { ok: true, message: 'restored' } },
     async archive(skill) { state.target = null; state.calls.push('archive:' + skill); return { ok: true, message: 'archived' } },
-    async updateSkill(_skill, body) { state.target = body; state.calls.push('update-target'); return { ok: true, message: 'updated' } },
-    async writeSupportFile() { return { ok: true, message: 'written' } },
-    async removeSupportFile() { return { ok: true, message: 'removed' } },
+    async applyWrites(writes) {
+      for (const write of writes) {
+        if (write.path !== '') continue
+        state.target = write.bytes
+        state.calls.push('update-target')
+      }
+      return { ok: true, message: 'updated' }
+    },
   }
 }
 async function setup(create = false): Promise<{ home: string; io: ReturnType<typeof nodeEvolutionIo>; state: { target: string | null; source: string | null; calls: string[] } }> {
@@ -66,14 +79,19 @@ it('undoes all pairs of one run and target in reverse order', async () => {
   const multiPort: MergeUndoPort = {
     async listVersions(skill) { return skill === 'target' ? versions : [] },
     async readSkill(skill) { return live.get(skill) ?? null },
-    async readSupport() { return null },
+    async readObservation(skill, path) {
+      if (path !== '') return { kind: 'absent' as const }
+      const body = live.get(skill) ?? null
+      return body === null ? { kind: 'absent' as const } : { kind: 'present' as const, bytes: body }
+    },
     async readBlob(hash) { return hash === contentHash('body-0') ? 'body-0' : hash === contentHash('body-1') ? 'body-1' : null },
     async hasArchived() { return true },
     async restoreFromArchive(skill) { live.set(skill, skill === 'source-1' ? 'src-1' : 'src-2'); return { ok: true, message: 'restored' } },
     async archive(skill) { live.set(skill, null); return { ok: true, message: 'archived' } },
-    async updateSkill(_skill, body) { live.set('target', body); return { ok: true, message: 'updated' } },
-    async writeSupportFile() { return { ok: true, message: 'written' } },
-    async removeSupportFile() { return { ok: true, message: 'removed' } },
+    async applyWrites(writes) {
+      for (const write of writes) live.set(write.skill, write.bytes)
+      return { ok: true, message: 'updated' }
+    },
   }
   const result = await runUndoOperation({ io, home, runId: 'run-1', target: 'target', port: multiPort, now: () => 3 })
   expect(result.ok, result.ok ? '' : result.message).toBe(true)
