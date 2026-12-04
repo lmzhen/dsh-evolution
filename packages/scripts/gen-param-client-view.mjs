@@ -17,81 +17,25 @@
  * Usage: node gen-param-client-view.mjs <evolution-root> [--check]
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { readRegistry } from './lib-param-registry.mjs'
+
+const SCRIPTS = dirname(fileURLToPath(import.meta.url))
+// SC2a-02: the English labels/units/groups/enums live in param-copy.json (the
+// same catalog the i18n generator reads); this script derives them instead of
+// keeping a second hand-written table.
+const PARAM_COPY = JSON.parse(readFileSync(join(SCRIPTS, 'i18n', 'catalog', 'param-copy.json'), 'utf8'))
+const labelEnOf = (id) => PARAM_COPY.fields[id]?.label?.en ?? undefined
+const groupOf = (group) => PARAM_COPY.groups[group] ?? undefined
+const unitEnOf = (unit) => PARAM_COPY.units[unit]?.en ?? undefined
+const valueLabelsEnOf = (id, values) => values.map(value => PARAM_COPY.values[id]?.[value]?.en ?? value)
 
 /** One single-quoted TypeScript string literal (the family lint style). */
 function single(value) {
   return "'" + String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"
 }
 
-/** English display text for the generated parameter cards. The registry keeps its Chinese UI tail as the single source; these are the language twin. */
-const FIELD_LABEL_EN = {
-  'evolution-approval.enabled': 'Enable approval pipeline',
-  'evolution-approval.pendingTtlMs': 'Pending expiry',
-  approvalConfirm: 'Confirm before approving',
-  'evolution-commands.maintainHandoffOnSettle': 'Hand off after a scan',
-  curatorIntervalHours: 'Tidy-up interval',
-  staleAfterDays: 'Days until stale',
-  archiveAfterDays: 'Archive after stale',
-  minIdleHours: 'Minimum idle time',
-  minIdleFailOpen: 'Run without activity signal',
-  llmReview: 'Let the model nominate',
-  curatorReviewMaxTokens: 'Model token budget',
-  curatorReviewTimeoutMs: 'Model review timeout',
-  healthSoftBodyChars: 'Body length (legacy chars)',
-  healthSoftBodyTokens: 'Body length (tokens)',
-  healthStampDensityPerKb: 'Log-like density threshold',
-  healthChurnMinPatches: 'Write-only threshold',
-  mergeApproval: 'Merge approval',
-  mergeSkippedTtlDays: 'Keep skipped pairs',
-  mergeRunTimeoutMinutes: 'Run time limit',
-  reviewSkillInterval: 'Skill review interval',
-  reviewMemoryInterval: 'Memory review interval',
-  skillReviewTrigger: 'Skill review trigger',
-  skillReviewCompletionMinToolCalls: 'Minimum tool calls on completion',
-  reviewEnabled: 'Enable automatic review',
-  reviewMode: 'Review location',
-  reviewWakeInject: 'Notify on deferred result',
-  reviewNotice: 'Result notice',
-  memoryChars: 'Memory store limit (legacy chars)',
-  userChars: 'User profile limit (legacy chars)',
-  memoryTokens: 'Memory token budget',
-  userTokens: 'User profile token budget',
-  addDatePrefix: 'Prefix memory entries with date',
-  maxConsolidationFailures: 'Consolidation retries',
-  entryPreviewChars: 'Memory preview length',
-  skillContentChars: 'Skill body limit',
-  maxSkillFileBytes: 'Support file size limit',
-  maxSkillNameLength: 'Skill name length limit',
-  maxDescriptionLength: 'Description length limit',
-  descriptionStrict: 'Reject invalid descriptions',
-  strictCrossSource: 'Reject external references',
-  citationPolicy: 'Citation check',
-  supportFileCharPolicy: 'Oversize support file',
-  skillWriteConfirm: 'Confirm before writing',
-  skillWriteConfirmTimeoutSeconds: 'Confirmation timeout',
-}
-/** Display names for the closed group axis. */
-const UNIT_EN = { '处': 'patches', '处/KB': 'per KB', '次': 'calls', '分钟': 'min', '毫秒': 'ms', '秒': 's', '天': 'days', '小时': 'hours', '字符': 'chars', '字节': 'bytes', 'token': 'tokens' }
-/** Display names for the closed group axis. */
-const GROUP_LABELS = {
-  deployment: ['默认', 'Defaults'],
-  'write-caps': ['写入上限', 'Write limits'],
-  curator: ['技能整理', 'Skill tidy-up'],
-  merge: ['合并', 'Merge'],
-  review: ['审查', 'Review'],
-  memory: ['记忆', 'Memory'],
-}
-/** Display names for enum values, per field. */
-const VALUE_LABELS_EN = {
-  approvalConfirm: ['Execute directly', 'Ask first'],
-  skillReviewTrigger: ['By interval', 'On completion', 'Both'],
-  reviewMode: ['Plugin auxiliary', 'In this session (debug)'],
-  citationPolicy: ['Verify first', 'Refuse'],
-  supportFileCharPolicy: ['Warn only', 'Refuse write'],
-  skillWriteConfirm: ['Write directly', 'Wait for answer', 'Cancel on timeout'],
-}
 const argv = process.argv.slice(2)
 const rootArg = argv.find(arg => !arg.startsWith('--'))
 const root = resolve(rootArg ?? 'packages')
@@ -127,19 +71,19 @@ for (const entry of registry.entries) {
     group: entry.group,
     doc: entry.summary,
     label: entry.label ?? '',
-    labelEn: FIELD_LABEL_EN[entry.id] ?? entry.label ?? entry.id,
+    labelEn: labelEnOf(entry.id) ?? entry.label ?? entry.id,
     hint: entry.hint ?? '',
     hintEn: entry.summary,
-    groupLabel: GROUP_LABELS[entry.group]?.[0] ?? entry.group,
-    groupLabelEn: GROUP_LABELS[entry.group]?.[1] ?? entry.group,
+    groupLabel: groupOf(entry.group)?.zh ?? entry.group,
+    groupLabelEn: groupOf(entry.group)?.en ?? entry.group,
     control: entry.control ?? 'text',
     unit: entry.unit ?? '',
-    unitEn: UNIT_EN[entry.unit ?? ''] ?? entry.unit ?? '',
+    unitEn: unitEnOf(entry.unit ?? '') ?? entry.unit ?? '',
     values: (entry.values ?? '').split('|').filter(Boolean),
     // Display names for `values`, same order; an empty list keeps the raw value as the
     // option text (older registries have no valueLabels at all).
     valueLabels: (entry.valueLabels ?? '').split('|').filter(Boolean),
-    valueLabelsEn: VALUE_LABELS_EN[entry.id] ?? (entry.valueLabels ?? '').split('|').filter(Boolean),
+    valueLabelsEn: valueLabelsEnOf(entry.id, (entry.values ?? '').split('|').filter(Boolean)),
     // U-4: the cross-field constraint travels with the field, so the CARD can refuse a violating
     // pair before a save is attempted. It is declared once in the registry (params.ts) and the Host
     // write path derives the same check from that same column.

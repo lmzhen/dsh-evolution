@@ -7,7 +7,7 @@ const SCRIPTS = import.meta.dirname
 const EVOLUTION_ROOT = resolve(SCRIPTS, '..')
 const SOURCE = resolve(SCRIPTS, 'i18n/catalog/host.errors.json')
 const TARGET = resolve(EVOLUTION_ROOT, 'evolution-core/src/generated/errors.localized.ts')
-const LOCALES = ['zh', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt']
+import { LOCALES } from './lib-i18n.mjs'
 const CHECK = process.argv.includes('--check')
 const STRICT = process.argv.includes('--strict')
 

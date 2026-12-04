@@ -5,7 +5,7 @@ const SCRIPTS = import.meta.dirname
 const EVOLUTION_ROOT = resolve(SCRIPTS, '..')
 const SOURCE = resolve(SCRIPTS, 'i18n/catalog/host.commands.json')
 const TARGET = resolve(EVOLUTION_ROOT, 'evolution-commands/src/generated/host-commands.ts')
-const LOCALES = ['zh', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt']
+import { LOCALES } from './lib-i18n.mjs'
 const CHECK = process.argv.includes('--check')
 const STRICT = process.argv.includes('--strict')
 const source = JSON.parse(await readFile(SOURCE, 'utf8'))
