@@ -16,6 +16,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { stripComments } from './lib-source-text.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
@@ -27,10 +28,6 @@ const SHADOW_RE = /\b(?:promoteShadow|shadowPromotion|promote_shadow)\b/
 const REGISTRY = join(HERE, 'files', 'shadow-promotions.json')
 // Packages whose whole point is an install target / engine wrapper, not a code split.
 const INSTALL_TARGETS = new Set(['evolution-agent', 'evolution-all', 'evolution-host', 'evolution-merge-engine'])
-
-function stripComments(text) {
-  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
-}
 
 function boundaryViolations(rel, text) {
   // evolution-core owns those paths; the platform route table spells the API
