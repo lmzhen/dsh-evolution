@@ -15,7 +15,13 @@ import {
   type UnitEvidenceRecord,
   type UnitSnapshot,
 } from '@deepseek-ai/dsh-evolution-core/write';
-import { readUnitJournal, writeUnitJournal, type UnitJournal, type UnitJournalCheckpoint, type UnitJournalPhase } from '@deepseek-ai/dsh-evolution-core/write';
+import { readUnitJournal, writeUnitJournal, unitJournalPhaseRank, type UnitJournal, type UnitJournalCheckpoint, type UnitJournalPhase } from '@deepseek-ai/dsh-evolution-core/write';
+
+/** M3-08: the rollback window is defined by the core phase order, not a hand list. */
+function isRollbackablePhase(phase: UnitJournalPhase): boolean {
+  const rank = unitJournalPhaseRank(phase)
+  return rank >= unitJournalPhaseRank('target-pending') && rank <= unitJournalPhaseRank('unit-written')
+}
 
 export interface UnitSupportFile {
   readonly path: string;
@@ -463,7 +469,7 @@ export class MergeUnitTransactions implements UnitTransaction {
     let liveSupport = await Promise.all(snapshot.supportAfter.map(async file => ({ path: file.path, content: await this.options.backend.readSupportFile(snapshot.target, file.path) })))
     const supportMatches = (): boolean => liveSupport.every(file => file.content === (snapshot.supportAfter.find(item => item.path === file.path)?.content ?? null))
     if (supportMatches()) return { ok: true }
-    if (!["support-pending", "sources-archived", "unit-written"].includes(journal.phase) || this.options.backend.restoreSupportFile === undefined)
+    if (!isRollbackablePhase(journal.phase) || this.options.backend.restoreSupportFile === undefined)
       return { ok: false, message: "support file live hash does not match the prepared support; manual recovery required" }
     for (const file of snapshot.supportAfter) await this.options.backend.restoreSupportFile(snapshot.target, file.path, file.content)
     liveSupport = await Promise.all(snapshot.supportAfter.map(async file => ({ path: file.path, content: await this.options.backend.readSupportFile(snapshot.target, file.path) })))
@@ -678,16 +684,7 @@ export class MergeUnitTransactions implements UnitTransaction {
       this.prepared.delete(unitId);
       return { ok: true, phase: "prepared" as const };
     }
-    if (
-      journal.phase === "target-pending" ||
-      journal.phase === "target-written" ||
-      journal.phase === "source-archiving" ||
-      journal.phase === "support-pending" ||
-      journal.phase === "sources-archived" ||
-      // M3-07: `unit-written` is a rollback-capable phase everywhere else
-      // (rollback()/recovery accept it); cancel used to fall through to false.
-      journal.phase === "unit-written"
-    ) {
+    if (isRollbackablePhase(journal.phase)) {
       const rolled = await this.rollback({ unitId, reason });
       return { ok: rolled.ok, phase: journal.phase };
     }
