@@ -68,7 +68,6 @@
         "gate-72",
         "gate-73",
         "gate-74",
-        "gate-75",
         "gate-76",
         "gate-77",
         "gate-80",
@@ -325,7 +324,6 @@
         "gate-72",
         "gate-73",
         "gate-74",
-        "gate-75",
         "gate-76",
         "gate-77",
         "gate-80",
@@ -402,7 +400,6 @@
         "gate-72",
         "gate-73",
         "gate-74",
-        "gate-75",
         "gate-76",
         "gate-77",
         "gate-80",
@@ -983,7 +980,6 @@
         "gate-72",
         "gate-73",
         "gate-74",
-        "gate-75",
         "gate-76",
         "gate-77",
         "gate-80",
@@ -1153,7 +1149,6 @@
         "gate-72",
         "gate-73",
         "gate-74",
-        "gate-75",
         "gate-76",
         "gate-77",
         "gate-80",
@@ -1734,7 +1729,6 @@
         "gate-72",
         "gate-73",
         "gate-74",
-        "gate-75",
         "gate-76",
         "gate-77",
         "gate-80",
@@ -1823,7 +1817,6 @@
         "gate-72",
         "gate-73",
         "gate-74",
-        "gate-75",
         "gate-76",
         "gate-77",
         "gate-80",
@@ -2476,7 +2469,6 @@
         "gate-72",
         "gate-73",
         "gate-74",
-        "gate-75",
         "gate-76",
         "gate-77",
         "gate-80",
@@ -2494,11 +2486,11 @@
   },
   "counts": {
     "fast": {
-      "gates": 69,
+      "gates": 68,
       "specs": 184
     },
     "pre-tag": {
-      "gates": 69,
+      "gates": 68,
       "specs": 508
     },
     "ci-only": {
@@ -2506,11 +2498,11 @@
       "specs": 72
     },
     "full(ci=off)": {
-      "gates": 69,
+      "gates": 68,
       "specs": 508
     },
     "full(ci=on)": {
-      "gates": 80,
+      "gates": 79,
       "specs": 580
     }
   },
