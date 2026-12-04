@@ -19,9 +19,9 @@ const DOC_SURFACES: Record<string, { readonly readme: string; readonly source: s
   reviewMemoryInterval: { readme: 'evolution-review/README.md', source: 'evolution-review/src/index.ts' },
   reviewSkillInterval: { readme: 'evolution-review/README.md', source: 'evolution-review/src/index.ts' },
   curatorIntervalHours: { readme: 'evolution-curator/README.md', source: 'evolution-curator/src/settings.ts' },
-  skillContentChars: { readme: 'tool-skill-manage/README.md', source: 'tool-skill-manage/src/index.ts' },
-  memoryChars: { readme: 'memory/docs/files/README.md', source: 'memory/src/files/index.ts' },
-  userChars: { readme: 'memory/docs/files/README.md', source: 'memory/src/files/index.ts' },
+  skillContentChars: { readme: 'evolution-tool-skill-manage/README.md', source: 'evolution-tool-skill-manage/src/index.ts' },
+  memoryChars: { readme: 'evolution-memory/docs/files/README.md', source: 'evolution-memory/src/files/index.ts' },
+  userChars: { readme: 'evolution-memory/docs/files/README.md', source: 'evolution-memory/src/files/index.ts' },
 }
 
 const MARKER = /G0\/S0\.3/
