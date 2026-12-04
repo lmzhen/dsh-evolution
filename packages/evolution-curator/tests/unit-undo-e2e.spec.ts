@@ -2,7 +2,7 @@
 /** G3a-2/3/4 端到端：undoUnit 必须整单元回滚（零写预检 + 四分量），并守住两条硬判据。 */
 import { expect, it } from 'vitest'
 import { activationReadyContext } from '../../test-support/activation.ts'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -130,6 +130,39 @@ it('R-G3a-3：支撑文件被手改过 ⇒ 零写拒绝，文件原样保留', a
     expect(undone.message).toContain('references/extra.md')
     expect(existsSync(target)).toBe(true)
     expect(readFileSync(target, 'utf8')).toBe(handEdited)
+  } finally { await rm(home, { recursive: true, force: true }) }
+})
+
+it('R2-03: a MISSING support file refuses the whole unit before any write', async () => {
+  const { home, curator, lib } = await setup()
+  try {
+    const target = join(home, 'skills', 'u-skill', 'references', 'extra.md')
+    const moved = await lib.restructure('u-skill', [{ heading: 'Extra', toFile: 'references/extra.md' }], 'foreground')
+    expect(moved.ok, moved.message).toBe(true)
+    const liveBody = await lib.read('u-skill')
+    rmSync(target)
+    const unit = newestUnitId(await lib.listVersions('u-skill'))
+    const undone = await curator.undoUnit('u-skill', unit)
+    expect(undone.ok).toBe(false)
+    expect(undone.message).toContain('references/extra.md')
+    expect(await lib.read('u-skill')).toBe(liveBody)
+  } finally { await rm(home, { recursive: true, force: true }) }
+})
+
+it('R2-03: an UNREADABLE support path refuses the whole unit before any write', async () => {
+  const { home, curator, lib } = await setup()
+  try {
+    const target = join(home, 'skills', 'u-skill', 'references', 'extra.md')
+    const moved = await lib.restructure('u-skill', [{ heading: 'Extra', toFile: 'references/extra.md' }], 'foreground')
+    expect(moved.ok, moved.message).toBe(true)
+    const liveBody = await lib.read('u-skill')
+    rmSync(target)
+    mkdirSync(target)
+    const unit = newestUnitId(await lib.listVersions('u-skill'))
+    const undone = await curator.undoUnit('u-skill', unit)
+    expect(undone.ok).toBe(false)
+    expect(undone.message).toContain('references/extra.md')
+    expect(await lib.read('u-skill')).toBe(liveBody)
   } finally { await rm(home, { recursive: true, force: true }) }
 })
 

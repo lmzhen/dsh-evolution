@@ -2722,7 +2722,14 @@ export class EvolutionCurator extends Service {
       const back = await blobOf(op.preUnitHash)
       if (op.preUnitHash !== undefined && back === null) { refused.push(`${op.path}（before 字节读不到：blob ${op.preUnitHash}）`); continue }
       const liveProbe = await probeText(this.io, join(this.skills.root, name, ...op.path.split('/')))
-      if (isPresent(liveProbe) && contentHash(liveProbe.value) !== op.expectedHash) {
+      // R2-03: a missing/unreadable live file cannot be anchored as `present`;
+      // refusing here keeps the ZERO-WRITE promise instead of failing after
+      // earlier support files were already restored.
+      if (!isPresent(liveProbe)) {
+        refused.push(`${op.path}（盘上文件缺失或读不到：${isUnknown(liveProbe) ? liveProbe.reason : 'missing'}）`)
+        continue
+      }
+      if (contentHash(liveProbe.value) !== op.expectedHash) {
         refused.push(`${op.path}（盘上字节已变，回退会覆盖别人的改动）`)
         continue
       }
