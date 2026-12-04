@@ -3155,6 +3155,49 @@ export class SkillLibrary {
         return stuck
       }
 
+      // C2a-08: the archive loop is identical in both target branches; only the
+      // way a half-merged target is undone differs (restore vs archive).
+      const archiveSources = async (undoTarget: () => Promise<string[]>): Promise<CommitMergeResult | null> => {
+        for (const source of sources) {
+          if (plan.signal?.aborted) {
+            const stuck = await rollbackSources()
+            stuck.push(...await undoTarget())
+            return rollbackMessage('cancelled before next source archive', stuck)
+          }
+          let fresh: string | null
+          try {
+            fresh = await this.io.readText(join(this.dirOf(source), 'SKILL.md'))
+          } catch (error) {
+            // C2a-04: a read failure after the target write rolls the whole merge back.
+            const stuck = await rollbackSources()
+            stuck.push(...await undoTarget())
+            return rollbackMessage(`读取来源技能「${source}」失败：${error instanceof Error ? error.message : String(error)}`, stuck)
+          }
+          if (fresh !== sourceBodies.get(source)) {
+            const stuck = await rollbackSources()
+            stuck.push(...await undoTarget())
+            return rollbackMessage(`来源技能「${source}」在归档前被改过`, stuck)
+          }
+          if (plan.assertFence !== undefined && !(await plan.assertFence())) {
+            return { ok: false, message: 'tree fence lost before source archive; recovery required' }
+          }
+          await plan.onPhase?.('source-archiving', { source })
+          const archivedResult = await archive(source, {
+            absorbedInto: target,
+            unitId,
+            unitHead: { skill: target },
+            reason: `Merged into ${target}`,
+          })
+          if (!archivedResult.ok) {
+            const stuck = await rollbackSources()
+            stuck.push(...await undoTarget())
+            return rollbackMessage(archivedResult.message, stuck)
+          }
+          archived.push(source)
+        }
+        return null
+      }
+
       if (plan.targetExists) {
         for (const source of sources) {
           const fresh = await this.io.readText(join(this.dirOf(source), 'SKILL.md'))
@@ -3189,44 +3232,8 @@ export class SkillLibrary {
           const stuck = await rollbackTarget()
           return rollbackMessage('cancelled before sources archived', stuck)
         }
-        for (const source of sources) {
-          if (plan.signal?.aborted) {
-            const stuck = await rollbackSources()
-            stuck.push(...await rollbackTarget())
-            return rollbackMessage('cancelled before next source archive', stuck)
-          }
-          let fresh: string | null
-          try {
-            fresh = await this.io.readText(join(this.dirOf(source), 'SKILL.md'))
-          } catch (error) {
-            // Target is already written: an IO failure must roll the whole merge
-            // back, not leave "target merged, sources still active" (C2a-04).
-            const stuck = await rollbackSources()
-            stuck.push(...await rollbackTarget())
-            return rollbackMessage(`读取来源技能「${source}」失败：${error instanceof Error ? error.message : String(error)}`, stuck)
-          }
-          if (fresh !== sourceBodies.get(source)) {
-            const stuck = await rollbackSources()
-            stuck.push(...await rollbackTarget())
-            return rollbackMessage(`来源技能「${source}」在归档前被改过`, stuck)
-          }
-          if (plan.assertFence !== undefined && !(await plan.assertFence())) {
-            return { ok: false, message: 'tree fence lost before source archive; recovery required' }
-          }
-          await plan.onPhase?.('source-archiving', { source })
-          const archivedResult = await archive(source, {
-            absorbedInto: target,
-            unitId,
-            unitHead: { skill: target },
-            reason: `Merged into ${target}`,
-          })
-          if (!archivedResult.ok) {
-            const stuck = await rollbackSources()
-            stuck.push(...await rollbackTarget())
-            return rollbackMessage(archivedResult.message, stuck)
-          }
-          archived.push(source)
-        }
+        const failedTargetExists = await archiveSources(rollbackTarget)
+        if (failedTargetExists !== null) return failedTargetExists
         await plan.onPhase?.('sources-archived')
         await this.foldArchivedUsage(sources, new Date().toISOString())
         await plan.onPhase?.('unit-written')
@@ -3243,48 +3250,13 @@ export class SkillLibrary {
         const targetRollback = await archive(target, { reason: 'merge cancelled' })
         return rollbackMessage('cancelled before sources archived', targetRollback.ok ? [] : [target])
       }
-      for (const source of sources) {
-        if (plan.signal?.aborted) {
-          const stuck = await rollbackSources()
-          const targetRollback = await archive(target, { reason: 'merge cancelled' })
-          if (!targetRollback.ok) stuck.push(target)
-          return rollbackMessage('cancelled before next source archive', stuck)
-        }
-        let fresh: string | null
-        try {
-          fresh = await this.io.readText(join(this.dirOf(source), 'SKILL.md'))
-        } catch (error) {
-          // Same half-commit hazard as the target-exists branch: the new target is
-          // already on disk, so a read failure rolls both sides back (C2a-04).
-          const stuck = await rollbackSources()
-          const targetRollback = await archive(target, { reason: 'merge rolled back' })
-          if (!targetRollback.ok) stuck.push(target)
-          return rollbackMessage(`读取来源技能「${source}」失败：${error instanceof Error ? error.message : String(error)}`, stuck)
-        }
-        if (fresh !== sourceBodies.get(source)) {
-          const stuck = await rollbackSources()
-          const targetRollback = await archive(target, { reason: 'merge rolled back' })
-          if (!targetRollback.ok) stuck.push(target)
-          return rollbackMessage(`来源技能「${source}」在归档前被改过`, stuck)
-        }
-        if (plan.assertFence !== undefined && !(await plan.assertFence())) {
-          return { ok: false, message: 'tree fence lost before source archive; recovery required' }
-        }
-        await plan.onPhase?.('source-archiving', { source })
-        const result = await archive(source, {
-          absorbedInto: target,
-          unitId,
-          unitHead: { skill: target },
-          reason: `Merged into ${target}`,
-        })
-        if (!result.ok) {
-          const stuck = await rollbackSources()
-          const targetRollback = await archive(target, { reason: 'merge rolled back' })
-          if (!targetRollback.ok) stuck.push(target)
-          return rollbackMessage(result.message, stuck)
-        }
-        archived.push(source)
-      }
+      const failedNewTarget = await archiveSources(async () => {
+        const stuck: string[] = []
+        const targetRollback = await archive(target, { reason: 'merge rolled back' })
+        if (!targetRollback.ok) stuck.push(target)
+        return stuck
+      })
+      if (failedNewTarget !== null) return failedNewTarget
       if (plan.supportFiles.length > 0) {
         await plan.onPhase?.('support-pending')
         if (plan.assertFence !== undefined && !(await plan.assertFence())) {
