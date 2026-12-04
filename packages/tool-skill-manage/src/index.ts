@@ -18,7 +18,7 @@
  * @module @deepseek-ai/dsh-tool-skill-manage
  */
 
-import { platformEvents, settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { platformEvents, suppressAutoSettings } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context, Fiber, Volatile } from '@deepseek-ai/cordis'
 import { currentReviewContext, skillWriteGateContext, protectedSkillNamesOf, authorityFrom, compareTextBudget, measureUnit, TEXT_BUDGETS } from '@deepseek-ai/dsh-evolution-core'
 import { effectiveSessionPolicy, type ApprovalLike, type PreviewAnswer, type WritePreview } from '@deepseek-ai/dsh-evolution-approval'
@@ -690,17 +690,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
 
   // G1: suppress the platform's auto-generated settings page for this row (the
   // family renders its own card from the registry). Probed, not assumed: a host
-  // without the capability still loads.
-  ctx.inject(['settings'], (injected) => {
-    const settings = settingsPort(injected)
-    if (settings?.configure === undefined) return
-    // v46 S1.12b (finding 6-1): the owner argument is what the platform looks the presentation up by.
-    // Omitting it registers the suppression on the settings service's own fiber, so a row that
-    // re-mounts keeps a dead key and the auto form can return (platform precedent:
-    // settings.configure({ auto: false }, plugin.fiber) — settings/src/index.ts:266).
-    const disposer = settings.configure({ auto: false }, ctx.fiber)
-    if (typeof disposer === 'function') ctx.effect(() => disposer as () => void, 'tool-skill-manage: settings presentation')
-  })
+  // T1-08: one platform helper owns the auto-form suppression block.
+  suppressAutoSettings(ctx, 'tool-skill-manage')
   // Hermes SKILLS_GUIDANCE parity: when the system-prompt service is mounted,
   // register the skills guidance section exactly when THIS tool mounts (i.e.
   // when `skill_manage` is actually available to the model — the DSH analogue

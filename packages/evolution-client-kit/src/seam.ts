@@ -43,6 +43,26 @@ export interface SlotsSeat {
   register(options: PanelRowOptions | PanelBodyOptions, component: (props: never) => ReactNode): () => void
 }
 
+/** One view contribution inside a keyed workbench page (T1-08: named, not a loose Record). */
+export interface ViewRegistrationOptions {
+  readonly name: string
+  readonly id: string
+  readonly order: number
+  readonly label: () => string
+  readonly inject: () => unknown
+}
+
+/** The workbench view slot: the same inject seat, with view-shaped registration options. */
+export interface ViewSlotsSeat extends Omit<SlotsSeat, 'register'> {
+  register(options: ViewRegistrationOptions, component: (props: never) => ReactNode): () => void
+}
+
+/** The seat a workbench page contribution needs: view slots plus the locale seat. */
+export interface WorkbenchSeat {
+  slots: ViewSlotsSeat
+  locale: LocaleSeat
+}
+
 /** Everything a sidebar panel asks the shell for. */
 export interface ClientSeam {
   slots: SlotsSeat

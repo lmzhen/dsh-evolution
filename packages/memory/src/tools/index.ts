@@ -3,7 +3,7 @@
  * @module @deepseek-ai/dsh-tool-memory
  */
 
-import { settingsPort, systemPromptPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { suppressAutoSettings, systemPromptPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import { effectiveSessionPolicy, type ApprovalLike } from '@deepseek-ai/dsh-evolution-approval'
 import z from '@deepseek-ai/schemastery'
@@ -110,17 +110,8 @@ export async function apply(ctx: Context, rawConfig: Config = {}): Promise<void>
 
   // G1: suppress the platform's auto-generated settings page for this row (the
   // family renders its own card from the registry). Probed, not assumed: a host
-  // without the capability still loads.
-  ctx.inject(['settings'], (injected) => {
-    const settings = settingsPort(injected)
-    if (settings?.configure === undefined) return
-    // v46 S1.12b (finding 6-1): the owner argument is what the platform looks the presentation up by.
-    // Omitting it registers the suppression on the settings service's own fiber, so a row that
-    // re-mounts keeps a dead key and the auto form can return (platform precedent:
-    // settings.configure({ auto: false }, plugin.fiber) — settings/src/index.ts:266).
-    const disposer = settings.configure({ auto: false }, ctx.fiber)
-    if (typeof disposer === 'function') ctx.effect(() => disposer as () => void, 'tool-memory: settings presentation')
-  })
+  // T1-08: one platform helper owns the auto-form suppression block.
+  suppressAutoSettings(ctx, 'tool-memory')
   // S1-B3: with the tool disabled, prior staged memory writes used to become
   // permanently unreachable — approve fell through to "No replay runner
   // registered" and released the claim back to `pending` with no way forward.

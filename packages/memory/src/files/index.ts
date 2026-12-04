@@ -3,7 +3,7 @@
  * @module @deepseek-ai/dsh-memory-files
  */
 
-import { settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { suppressAutoSettings } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { evolutionHome, liveHomeFence, liveStoreService, memoryIoIfV2, memoryRoot } from '@deepseek-ai/dsh-evolution-core'
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import { createHash } from 'node:crypto'
@@ -71,17 +71,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
 
   // G1: suppress the platform's auto-generated settings page for this row (the
   // family renders its own card from the registry). Probed, not assumed: a host
-  // without the capability still loads.
-  ctx.inject(['settings'], (injected) => {
-    const settings = settingsPort(injected)
-    if (settings?.configure === undefined) return
-    // v46 S1.12b (finding 6-1): the owner argument is what the platform looks the presentation up by.
-    // Omitting it registers the suppression on the settings service's own fiber, so a row that
-    // re-mounts keeps a dead key and the auto form can return (platform precedent:
-    // settings.configure({ auto: false }, plugin.fiber) — settings/src/index.ts:266).
-    const disposer = settings.configure({ auto: false }, ctx.fiber)
-    if (typeof disposer === 'function') ctx.effect(() => disposer as () => void, 'memory-files: settings presentation')
-  })
+  // T1-08: one platform helper owns the auto-form suppression block.
+  suppressAutoSettings(ctx, 'memory-files')
   // G3.1 (0.3.23): clamp the numeric memory limit so a 0/negative/NaN/±Infinity
   // value falls back to the package default. A 0 limit is never an "unbounded"
   // meaning (MemoryStore keeps its own internal defense); the schema `.min(1)`

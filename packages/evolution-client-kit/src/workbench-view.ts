@@ -5,7 +5,7 @@
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import { bindLocale } from './locale.ts'
-import type { LocaleDictionaries } from './seam.ts'
+import type { LocaleDictionaries, WorkbenchSeat } from './seam.ts'
 import type { ReactNode } from 'react'
 import { injectPluginStyles } from './styles.ts'
 
@@ -20,25 +20,13 @@ export interface WorkbenchViewSpec<Face> {
   readonly face: (t: (key: string, values?: Readonly<Record<string, string | number>>) => string) => Face
 }
 
-interface WorkbenchSlots {
-  inject(name: string, callback: () => Generator<() => void, void, void>): unknown
-  register(options: Record<string, unknown>, component: unknown): () => void
-}
-interface WorkbenchSeam {
-  slots: WorkbenchSlots
-  locale: {
-    register(namespace: string, dictionaries: LocaleDictionaries): () => void
-    bind(namespace: string): (key: string) => string
-  }
-}
-
 /**
  * Register one view into `evolution.workbench.view`.
  * @param ctx - client cordis context.
  * @param spec - view identity, copy, styles, component and face factory.
  */
 export function registerWorkbenchView<Face>(ctx: ClientContext, spec: WorkbenchViewSpec<Face>): void {
-  const seam = ctx as unknown as WorkbenchSeam
+  const seam = ctx as unknown as WorkbenchSeat
   ctx.effect(() => injectPluginStyles(typeof document === 'undefined' ? undefined : document, spec.styles.css, spec.styles.tagId), spec.namespace + ': styles')
   const { t } = bindLocale(ctx, spec.namespace, spec.dictionaries)
   seam.slots.inject('evolution.workbench.view', function* () {

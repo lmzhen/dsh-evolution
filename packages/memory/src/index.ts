@@ -7,6 +7,12 @@
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type Schema from '@deepseek-ai/schemastery'
+import type { MemoryOperation, MemoryApplyResult } from '@deepseek-ai/dsh-evolution-core'
+
+// T1-08: the provider contract's two record types live in evolution-core's
+// memory store; this package re-exports them instead of keeping a second
+// definition that can drift.
+export type { MemoryApplyResult, MemoryOperation } from '@deepseek-ai/dsh-evolution-core'
 
 export type MemoryTarget = 'memory' | 'user'
 
@@ -14,29 +20,6 @@ export type MemoryTarget = 'memory' | 'user'
 export interface Config {
   /** Provider to use; empty = first registered provider (row order). */
   provider?: string
-}
-
-export interface MemoryOperation {
-  action: 'add' | 'replace' | 'remove'
-  facts?: string | undefined
-  /** PLAN-R2 P2-6 (2026-09-16): content is an accepted alias honored by the
-   * reference store (applyBatchCore resolves the pair through core's
-   * `payloadText`, T3-06/A34); third-party providers may normalize it to their
-   * own field. */
-  content?: string | undefined
-  old_text?: string | undefined
-}
-
-export interface MemoryApplyResult {
-  ok: boolean
-  message: string
-  entries: string[]
-  chars: number
-  limit: number
-  /** Estimated tokens for the same entries; present on token-aware providers. */
-  tokens?: number
-  /** Token budget when the provider runs token mode; absent for legacy char mode. */
-  tokenLimit?: number
 }
 
 /** Fired after ANY successful memory write (P2 fix): the snapshot refresh

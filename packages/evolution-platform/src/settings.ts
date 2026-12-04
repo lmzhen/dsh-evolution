@@ -22,3 +22,20 @@ export function settingsPort(ctx: Context): SettingsPort | undefined {
     ...(typeof service.describe === 'function' ? { describe: (options?: { redactSecrets?: boolean }) => service.describe!(options) } : {}),
   }
 }
+
+/**
+ * T1-08: the one "this plugin owns a structured settings form, so the generic
+ * auto form must not appear" registration. Three packages carried the same
+ * `ctx.inject(['settings'])` block verbatim; the owner argument is what the
+ * platform looks the presentation up by, so it has to be correct everywhere.
+ * @param ctx - the plugin's context.
+ * @param owner - stable owner label included in the effect label.
+ */
+export function suppressAutoSettings(ctx: Context, owner: string): void {
+  ctx.inject(['settings'], (injected) => {
+    const settings = settingsPort(injected)
+    if (settings?.configure === undefined) return
+    const disposer = settings.configure({ auto: false }, ctx.fiber)
+    if (typeof disposer === 'function') ctx.effect(() => disposer, owner + ': settings presentation')
+  })
+}

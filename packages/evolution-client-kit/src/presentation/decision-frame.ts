@@ -1,25 +1,12 @@
 /** One decision card: title, facts, at most one primary, secondary actions and details. */
 import { createElement, type ReactNode } from 'react'
-import type { DecisionModel, PresentationAction } from './types.ts'
+import type { DecisionModel } from './types.ts'
+import { presentationActionButton } from './action-button.ts'
 
 /** Props for the shared decision frame. */
 export interface DecisionFrameProps {
   readonly decision: DecisionModel
   readonly className?: string | undefined
-}
-
-function actionButton(action: PresentationAction, role: 'primary' | 'secondary'): ReactNode {
-  return createElement('button', {
-    key: action.id,
-    type: 'button',
-    'data-role': role === 'primary' ? 'decision-primary' : 'decision-secondary',
-    'data-action': action.id,
-    'aria-busy': action.busy === true ? 'true' : undefined,
-    ...(action.attributes ?? {}),
-    disabled: action.disabled === true || action.busy === true,
-    title: action.title ?? action.label,
-    onClick: () => { if (action.disabled !== true && action.busy !== true) void action.onSelect() },
-  }, action.label)
 }
 
 /**
@@ -42,7 +29,7 @@ export function DecisionFrame({ decision, className }: DecisionFrameProps): Reac
   ),
   decision.details === undefined ? null : createElement('div', { 'data-role': 'decision-details' }, decision.details),
   decision.primary === undefined && secondary.length === 0 ? null : createElement('div', { 'data-role': 'decision-actions' },
-    decision.primary === undefined ? null : actionButton(decision.primary, 'primary'),
-    secondary.map(action => actionButton(action, 'secondary')),
+    decision.primary === undefined ? null : presentationActionButton(decision.primary, 'primary', 'decision', true),
+    secondary.map(action => presentationActionButton(action, 'secondary', 'decision', true)),
   ))
 }
