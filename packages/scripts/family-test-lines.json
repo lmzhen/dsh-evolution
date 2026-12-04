@@ -1,8 +1,8 @@
 {
   "generatedBy": "gen-test-lines.mjs",
-  "measuredAt": "2026-12-04T09:05:32.015Z",
-  "tree": "0b9398d59",
-  "specDigest": "ac46c8c6429c0867cd7817d9632d11043e878e06a7386af8ea23726bbd6ed74a",
+  "measuredAt": "2026-12-04T09:29:29.280Z",
+  "tree": "93d05b5f0",
+  "specDigest": "d5598782f2c4895b4764bd8c96f9c37be7665a862b6d2905ce6b39724a17360e",
   "testLines": [
     {
       "spec": "packages/evolution-activity/tests/learning-graph/graph.spec.ts",
@@ -1241,16 +1241,6 @@
       "expectLine": "both",
       "status": "expected",
       "reasonRef": "packages/evolution-skill-discovery/tests/projection-runtime.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "evolution-skill-discovery"
-    },
-    {
-      "spec": "packages/evolution-skill-discovery/tests/projection.spec.ts",
-      "id": "@deepseek-ai/dsh-skill",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-skill-discovery/tests/projection.spec.ts:1",
       "expiry": "0.64.0",
       "owner": "evolution-skill-discovery"
     },

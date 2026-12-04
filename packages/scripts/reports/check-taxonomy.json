@@ -240,6 +240,7 @@
         "evolution-review::tests/review-write-locks.spec.ts",
         "evolution-review::tests/session-state-ownership.spec.ts",
         "evolution-skill-discovery::tests/domain-bootstrap.spec.ts",
+        "evolution-skill-discovery::tests/marker-cache.spec.ts",
         "evolution-skill-discovery::tests/projection-journal.spec.ts",
         "evolution-skill-health::tests/api.client.spec.ts",
         "evolution-skill-health::tests/health-presentation.spec.ts",
@@ -869,6 +870,7 @@
         "evolution-review::tests/review-write-locks.spec.ts",
         "evolution-review::tests/session-state-ownership.spec.ts",
         "evolution-skill-discovery::tests/domain-bootstrap.spec.ts",
+        "evolution-skill-discovery::tests/marker-cache.spec.ts",
         "evolution-skill-discovery::tests/projection-journal.spec.ts",
         "evolution-skill-discovery::tests/usage/io-evidence.spec.ts",
         "evolution-skill-health::tests/api.client.spec.ts",
@@ -1617,6 +1619,7 @@
         "evolution-review::tests/review-write-locks.spec.ts",
         "evolution-review::tests/session-state-ownership.spec.ts",
         "evolution-skill-discovery::tests/domain-bootstrap.spec.ts",
+        "evolution-skill-discovery::tests/marker-cache.spec.ts",
         "evolution-skill-discovery::tests/projection-journal.spec.ts",
         "evolution-skill-discovery::tests/usage/io-evidence.spec.ts",
         "evolution-skill-health::tests/api.client.spec.ts",
@@ -2332,6 +2335,7 @@
         "evolution-skill-discovery::tests/generation-composition.spec.ts",
         "evolution-skill-discovery::tests/main-entry-host.spec.ts",
         "evolution-skill-discovery::tests/main-entry.spec.ts",
+        "evolution-skill-discovery::tests/marker-cache.spec.ts",
         "evolution-skill-discovery::tests/projection-journal.spec.ts",
         "evolution-skill-discovery::tests/projection-runtime.spec.ts",
         "evolution-skill-discovery::tests/projection.spec.ts",
@@ -2485,11 +2489,11 @@
   "counts": {
     "fast": {
       "gates": 69,
-      "specs": 182
+      "specs": 183
     },
     "pre-tag": {
       "gates": 69,
-      "specs": 506
+      "specs": 507
     },
     "ci-only": {
       "gates": 11,
@@ -2497,16 +2501,16 @@
     },
     "full(ci=off)": {
       "gates": 69,
-      "specs": 506
+      "specs": 507
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 577
+      "specs": 578
     }
   },
   "specs": {
-    "total": 577,
-    "marked": 577,
+    "total": 578,
+    "marked": 578,
     "unmarked": 0
   }
 }
