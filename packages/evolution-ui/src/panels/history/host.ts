@@ -35,6 +35,28 @@ export function apply(ctx: Context): void {
   // evolution-core/src/usage.ts, and `evolutionFeedback` by
   // evolution-activity/src/feedback/index.ts. Both are probes for an optional
   // aggregate read; absence keeps the route's usage/feedback fields null.
+  // U1-06: one registry load per stats request, not one per aggregate reader. The
+  // two readers run concurrently (stats.ts), share this promise, and the memo drops
+  // as soon as it settles so a later request sees fresh runs.
+  const readGovernanceRuns = async () => {
+    const ioRegistry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+    if (ioRegistry === undefined) return null
+    const io = ioRegistry.provider()
+    const home = evolutionHome()
+    const store = runStorePortIfV2(ctx, io, home)
+    const registry = newRunRegistry({ io, home, ...(store === undefined ? {} : { store }) })
+    const loaded = await registry.load()
+    return loaded.ok ? registry.runs('governance') : null
+  }
+  type LoadedRuns = Awaited<ReturnType<typeof readGovernanceRuns>>
+  let runsInFlight: Promise<LoadedRuns> | undefined
+  const loadedRuns = (): Promise<LoadedRuns> => {
+    if (runsInFlight === undefined) {
+      const promise = readGovernanceRuns()
+      runsInFlight = promise.finally(() => { runsInFlight = undefined })
+    }
+    return runsInFlight
+  }
   registerHostRoutes(ctx, audit => makeSkillHistoryRoutes({
     getCurator: () => ctx.get('evolutionCurator'),
     getHealthView: async () => {
@@ -61,12 +83,9 @@ export function apply(ctx: Context): void {
       const ioRegistry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
       if (ioRegistry === undefined) return null
       const io = ioRegistry.provider()
-      const home = evolutionHome()
-      const store = runStorePortIfV2(ctx, io, home)
-      const registry = newRunRegistry({ io, home, ...(store === undefined ? {} : { store }) })
-      const loaded = await registry.load()
-      if (!loaded.ok) return null
-      const recent = registry.runs('governance').slice(0, 5)
+      const runs = await loadedRuns()
+      if (runs === null) return null
+      const recent = runs.slice(0, 5)
       const rows: Array<{ runId: string; state: string; startedAt: number; target: string | null; mode: string | null; resultRef: string | null }> = []
       for (const run of recent) {
         let target: string | null = null
@@ -107,13 +126,10 @@ export function apply(ctx: Context): void {
       const ioRegistry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
       if (ioRegistry === undefined) return null
       const io = ioRegistry.provider()
-      const home = evolutionHome()
-      const store = runStorePortIfV2(ctx, io, home)
-      const registry = newRunRegistry({ io, home, ...(store === undefined ? {} : { store }) })
-      const loaded = await registry.load()
-      if (!loaded.ok) return null
+      const runs = await loadedRuns()
+      if (runs === null) return null
       const counts = { offload: 0, condense: 0, extract: 0 }
-      for (const run of registry.runs('governance')) {
+      for (const run of runs) {
         if (run.state !== 'succeeded' || run.resultRef === undefined) continue
         try {
           const raw = await io.readText(run.resultRef)
@@ -125,14 +141,15 @@ export function apply(ctx: Context): void {
       const restructureUnits = new Set<string>()
       const extractUnits = new Set<string>()
       try {
-        for (const skill of await curator.skills.list()) {
-          const history = await curator.history(skill.name)
+        const skills = await curator.skills.list()
+        await Promise.all(skills.map(async skill => {
+          const history = await curator.history!(skill.name)
           for (const entry of history) {
             if (typeof entry.unitId !== 'string' || entry.unitId === '') continue
             if (entry.action === 'restructure') restructureUnits.add(entry.unitId)
             else if (entry.action === 'extract') extractUnits.add(entry.unitId)
           }
-        }
+        }))
       } catch { return null }
       counts.offload = restructureUnits.size
       counts.extract = extractUnits.size

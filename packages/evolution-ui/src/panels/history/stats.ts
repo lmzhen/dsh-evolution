@@ -262,9 +262,16 @@ export async function buildSkillStatsSnapshot(services: RouteServices, curator: 
     ? null
     : await services.getFeedbackWindow(30).catch(() => null)
   const feedbackWindow = feedbackWindowOf(feedbackWindowRead)
-  const counts = countsOf(await services.getCounts?.().catch(() => null) ?? null)
-  const governance = governanceOf(await services.getGovernance?.().catch(() => null) ?? null)
-  const allReviews = reviewsOf(await services.getReviews?.().catch(() => null) ?? null)
+  // U1-06: the three aggregate readers are independent — run them together, not
+  // one after another; host.ts makes counts+governance share one registry load.
+  const [countsRead, governanceRead, reviewsRead] = await Promise.all([
+    services.getCounts === undefined ? null : services.getCounts().catch(() => null),
+    services.getGovernance === undefined ? null : services.getGovernance().catch(() => null),
+    services.getReviews === undefined ? null : services.getReviews().catch(() => null),
+  ])
+  const counts = countsOf(countsRead ?? null)
+  const governance = governanceOf(governanceRead ?? null)
+  const allReviews = reviewsOf(reviewsRead ?? null)
   const reviewSummary = reviewSummaryOf(allReviews)
   const reviews = allReviews.slice(-8).reverse()
 
