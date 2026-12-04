@@ -1,6 +1,6 @@
 # 架构：20 个物理包如何叠起来
 
-> 2026-12-04：本页已统一为**物理源码包口径**：`packages/*` 下 20 个包（18 个 `evolution-*` + `dsh-memory` + `dsh-tool-skill-manage`）。历史上的“36 个包”是包组/逻辑行口径，已退役。目标架构与包边界调整见[架构优化执行入口](architecture-optimization/README.md)。
+> 2026-12-04：本页已统一为**物理源码包口径**：`packages/*` 下 20 个包（全部为 `evolution-*`，含 `evolution-memory` 与 `evolution-tool-skill-manage`；旧的 `memory` / `tool-skill-manage` 目录已退役）。历史上的“36 个包”是包组/逻辑行口径，已退役。目标架构与包边界调整见[架构优化执行入口](architecture-optimization/README.md)。
 
 ## 1. 一张图
 
@@ -17,7 +17,7 @@
   ▼
 能力底座          evolution-platform（宿主端口/服务契约/HTTP 路由契约）
   │               evolution-core（SkillLibrary / MemoryStore / prompts / projections / events）
-  │               memory · memory-files · tool-memory · tool-skill-manage
+  │               evolution-memory · evolution-tool-skill-manage
   │               skill-discovery（目录/检索/域卡）
   ▼
 控制面            policy · threat · approval · state
@@ -35,10 +35,10 @@ $DSH_HOME 文件（memories / skills / evolution / merge）
 | 底座 | evolution-core | 技能/记忆写库、状态、IO、投影、事件、策略/威胁/审批规则 |
 | 合并 | evolution-merge / evolution-merge-engine | 合并域 + vendored 引擎 |
 | 审查自动化 | evolution-review / evolution-maintenance / evolution-curator / evolution-activity | 审查、维护扫描、整理、事件账本/反馈 |
-| 技能生态 | evolution-skill-discovery / evolution-skill-health / tool-skill-manage | 目录/检索/域卡、健康面板（UI）、模型侧写入工具 |
+| 技能生态 | evolution-skill-discovery / evolution-skill-health / evolution-tool-skill-manage | 目录/检索/域卡、健康面板（UI）、模型侧写入工具 |
 | 命令与 UI | evolution-commands / evolution-ui / evolution-merge-ui / evolution-client-kit | 命令面、工作台、合并视图、客户端基础 |
-| 安装形态 | evolution-host / evolution-all / evolution-agent | 基础设施 / 全量 / 预设 delta |
-| 记忆与工具 | memory / memory-files / tool-memory | 记忆注册表、文件 provider、模型工具 |
+| 安装形态 | evolution-host / evolution-all / evolution-agent-preset | 基础设施 / 全量 / 预设 delta |
+| 记忆与工具 | evolution-memory | 记忆注册表、文件 provider 与模型工具（子入口 `./files`、`./tools`） |
 
 ## 3. 三条最重要的写路径
 

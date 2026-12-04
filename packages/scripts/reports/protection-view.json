@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "generatedBy": "packages/scripts/gen-protection-view.mjs",
-  "rows": 97,
-  "distinctProtections": 78,
+  "rows": 99,
+  "distinctProtections": 80,
   "noIndependentProtection": 0,
-  "duplicateGroups": 2,
-  "rowsInDuplicateGroups": 4,
+  "duplicateGroups": 1,
+  "rowsInDuplicateGroups": 2,
   "unexecutable": [],
   "duplicates": [
     {
@@ -13,13 +13,6 @@
       "ids": [
         "gate-23",
         "gate-74"
-      ]
-    },
-    {
-      "key": "script:packages/scripts/verify-graph-edges.mjs",
-      "ids": [
-        "gate-42",
-        "gate-75"
       ]
     }
   ]

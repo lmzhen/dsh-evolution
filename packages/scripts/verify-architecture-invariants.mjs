@@ -64,7 +64,7 @@ function selfTest() {
   assert(shadowViolations('x', 'promoteShadow(name)', []).length === 1, 'self-test: unregistered shadow promotion must red')
   assert(shadowViolations('x', 'promoteShadow(name)', ['x']).length === 0, 'self-test: registered site passes')
   assert(microPackageViolations('evolution-x', 1).length === 1, 'self-test: 1-file package must red')
-  assert(microPackageViolations('evolution-agent', 1).length === 0, 'self-test: install target is exempt')
+  assert(microPackageViolations('evolution-agent-preset', 1).length === 0, 'self-test: install target is exempt')
   if (fails.length) { console.error('SELF-TEST FAILED:\n  ' + fails.join('\n  ')); return 1 }
   console.log('SELF-TEST OK (6 checks)')
   return 0

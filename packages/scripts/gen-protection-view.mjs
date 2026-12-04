@@ -7,7 +7,10 @@
  * script or the same CI step protect the same thing once. This script names the distinct
  * protections instead of asserting a target count, so deletions can be argued from data.
  *
- * Usage: node packages/scripts/gen-protection-view.mjs [--json] [--out <path>]
+ * Usage: node packages/scripts/gen-protection-view.mjs [--json] [--write] [--out <path>]
+ *   --check  compare the committed artifact with the current tree (never writes)
+ *   --write  deliberately regenerate the artifact (the ONLY mode that writes it; --json is a
+ *            read-only machine view, so a JSON consumer cannot leave a dirty tree behind)
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { writeFileAtomic } from './lib-atomic-write.mjs'
@@ -61,6 +64,7 @@ const view = {
   duplicates,
 }
 
+const write = process.argv.includes('--write')
 const check = process.argv.includes('--check')
 if (check) {
   // The generated artifact is committed; --check must prove IT is fresh. A
@@ -69,7 +73,7 @@ if (check) {
   const expected = JSON.stringify(view, null, 2) + '\n'
   const existing = existsSync(out) ? readFileSync(out, 'utf8') : ''
   if (existing !== expected) {
-    console.error('protection-view --check: ' + out + ' is stale — regenerate it deliberately (rerun without --check)')
+    console.error('protection-view --check: ' + out + ' is stale — regenerate it deliberately with --write')
     process.exit(1)
   }
   const facts = JSON.parse(readFileSync(join(HERE, 'family-facts.json'), 'utf8'))
@@ -88,4 +92,7 @@ else {
   console.log('protection-view: rows=' + view.rows + ' distinct=' + view.distinctProtections + ' no-protection=' + view.noIndependentProtection + ' duplicate-groups=' + view.duplicateGroups + ' (' + view.rowsInDuplicateGroups + ' rows)')
   for (const group of duplicates.slice(0, 12)) console.log('  ' + group.ids.length + 'x  ' + group.key + '  <- ' + group.ids.join(', '))
 }
-writeFileAtomic(out, JSON.stringify(view, null, 2) + '\n')
+if (write) {
+  writeFileAtomic(out, JSON.stringify(view, null, 2) + '\n')
+  console.log('protection-view: wrote ' + out)
+}

@@ -2,7 +2,7 @@
   "version": 1,
   "scope": "gate-02 (verify-lint.mjs) legacy findings: platform .oxlintrc.json rules, non-style, outside generated/archive/vendor/scripts/tests. Match key = file + rule + trimmed source line.",
   "owner": "scripts/gates",
-  "reason": "PKG-08: the deleted packages/oxlint.release.json switched four write-path type rules off package-wide; the platform rule set is now the single source and these are its existing findings in the family tree.",
+  "reason": "PKG-08: the deleted family-side oxlint.release.json overlay switched four write-path type rules off package-wide; the platform rule set is now the single source and these are its existing findings in the family tree.",
   "plan": "Burn down rule by rule (fix the finding, then delete its row); do not renew. New findings are never registered here — fix them.",
   "expiry": "0.65.0",
   "files": {

@@ -139,6 +139,20 @@ function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'))
 }
 
+/**
+ * `npm pack --json` normally prints ONE JSON document, but npm runs the package's `prepare`
+ * script first and forwards that script's stdout into the same stream (measured on npm 11/12:
+ * packing the build-time engine bundle emits its bundle-source/build lines before the JSON).
+ * Parsing the whole capture would turn a green pack into `Unexpected token 'b'`, so the JSON
+ * document is located at the first line that opens an array/object; the JSON itself is the only
+ * remaining content and is parsed as a whole.
+ */
+function parsePackJson(raw) {
+  const start = raw.search(/^(?:\[|\{)/m)
+  if (start < 0) throw new Error('npm pack --json printed no JSON document: ' + JSON.stringify(raw.slice(0, 200)))
+  return JSON.parse(raw.slice(start))
+}
+
 function npmPack(cwd) {
   if (process.platform === 'win32') {
     const node = process.env.EVOLUTION_NPM_NODE
@@ -508,7 +522,7 @@ rewriteScopedScripts(staged, familyNames)
   }
   let packed
   try {
-    const raw = JSON.parse(npmPack(staged))
+    const raw = parsePackJson(npmPack(staged))
     // npm 11 packs as an array; npm 12 switched to an object keyed by the
     // package id. Accept both so the loop (and local runs) stay portable.
     packed = Array.isArray(raw) ? raw[0] : Object.values(raw)[0]

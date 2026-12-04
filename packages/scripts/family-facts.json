@@ -616,7 +616,7 @@
       "machine": {
         "kind": "checks",
         "file": "scripts/gate-manifest.json",
-        "sha256": "f2aec83c607f2023a1ec9250cf7fdaa68c5594ec0edaef4e66225339d03fa7d9",
+        "sha256": "1b25d26bfaaee5016826455c4c26dda936dd800e391f934d8446a4c82f25bed9",
         "tierSource": "testing-policy",
         "rule": {
           "tier": "the earliest lane the manifest requires the check at: local => fast, pre-tag => pre-tag, ci => ci-only",
@@ -1118,13 +1118,13 @@
             {
               "mutate": {
                 "file": "packages/evolution-skill-discovery/src/catalog/index.ts",
-                "find": "ctx.on('evolution/skill-mutated', () => {",
-                "replace": "ctx.on('evolution/skill-mutated-typo', () => {"
+                "find": "platformEvents(ctx).on('evolution/skill-mutated', () => {",
+                "replace": "platformEvents(ctx).on('evolution/skill-mutated-typo', () => {"
               },
               "expect": "red",
-              "note": "renaming a listener leaves the emit unlistened, so the pairing guard must red; this is the replacement evidence for the real-tree pass retired from guard-scripts.spec.ts (G5 step 3)",
-              "provenAt": "2026-10-14T07:48:57.625Z",
-              "provenSha": "84a07c426afba8df3042bc7deaa61505bfb77ec98922192d4c226251d4b11b97"
+              "note": "renaming a listener leaves the emit unlistened, so the pairing guard must red (the listener goes through the platformEvents port since the platform seam converged); this is the replacement evidence for the real-tree pass retired from guard-scripts.spec.ts (G5 step 3)",
+              "provenAt": "2026-12-04T20:07:03.386Z",
+              "provenSha": "06858a24005db825cf2d2d8f4ab2366ad4aa00ad5b56b5881ae7ea83624bf148"
             }
           ],
           "gate-12": [
@@ -1287,13 +1287,13 @@
             {
               "mutate": {
                 "file": "packages/evolution-ui/src/panels/settings/generated-params.ts",
-                "find": "      { id: 'evolution-approval.pendingTtlMs', group: 'deployment', groupLabel: '默认', groupLabelEn: 'Defaults', doc: 'How long a staged write may wait before it expires: expired writes are closed as rejected and are NEVER executed; 0 (the default) means the window never expires.', label: '待批过期时间', labelEn: 'Pending expiry', hint: '一条待批写入最多等多久：超时后按「拒绝」处理，不会执行，也不会改动任何内容；0 表示一直保留（默认）。', hintEn: 'How long a staged write may wait before it expires: expired writes are closed as rejected and are NEVER executed; 0 (the default) means the window never expires.', control: 'number', unit: '毫秒', unitEn: 'ms', values: [], valueLabels: [], valueLabelsEn: [], atLeast: '' },",
-                "replace": "      { id: 'evolution-approval.pendingTtlMs', group: 'deployment', groupLabel: '默认', groupLabelEn: 'Defaults', doc: 'How long a staged write may wait before it expires: expired writes are closed as rejected and are NEVER executed; 0 (the default) means the window never expires.', label: '待批过期时间', labelEn: 'Pending expiry', hint: '一条待批写入最多等多久：超时后按「拒绝」处理，不会执行，也不会改动任何内容；0 表示一直保留（默认）。', hintEn: 'How long a staged write may wait before it expires: expired writes are closed as rejected and are NEVER executed; 0 (the default) means the window never expires.', control: 'switch', unit: '毫秒', unitEn: 'ms', values: [], valueLabels: [], valueLabelsEn: [], atLeast: '' },"
+                "find": "      { id: 'evolution-approval.pendingTtlMs', group: 'deployment', groupLabel: '默认', groupLabelEn: 'Defaults', doc: 'How long a staged write may wait before it expires: expired writes are closed as rejected and are NEVER executed; 0 (the default) means the window never expires.', label: '待批过期时间', labelEn: 'Pending approval expiry', hint: '一条待批写入最多等多久：超时后按「拒绝」处理，不会执行，也不会改动任何内容；0 表示一直保留（默认）。', hintEn: 'How long a staged write may wait before it expires: expired writes are closed as rejected and are NEVER executed; 0 (the default) means the window never expires.', control: 'number', unit: '毫秒', unitEn: 'ms', values: [], valueLabels: [], valueLabelsEn: [], atLeast: '' },",
+                "replace": "      { id: 'evolution-approval.pendingTtlMs', group: 'deployment', groupLabel: '默认', groupLabelEn: 'Defaults', doc: 'How long a staged write may wait before it expires: expired writes are closed as rejected and are NEVER executed; 0 (the default) means the window never expires.', label: '待批过期时间', labelEn: 'Pending approval expiry', hint: '一条待批写入最多等多久：超时后按「拒绝」处理，不会执行，也不会改动任何内容；0 表示一直保留（默认）。', hintEn: 'How long a staged write may wait before it expires: expired writes are closed as rejected and are NEVER executed; 0 (the default) means the window never expires.', control: 'switch', unit: '毫秒', unitEn: 'ms', values: [], valueLabels: [], valueLabelsEn: [], atLeast: '' },"
               },
               "expect": "red",
               "note": "declaring a switch field without a C6 exception: B checks exception <=> no platform piece, so a switch/select field absent from client-exceptions.json is its subject (the number -> switch mutation reaches that branch)",
-              "provenAt": "2026-11-14T06:13:17.615Z",
-              "provenSha": "8487e84c84b710597b28e76c76d2f7da1cc58f48601b67f95cc832f0a1d37e7b"
+              "provenAt": "2026-12-04T20:07:04.771Z",
+              "provenSha": "26574349873d633b929dc0b5c5dea64a3a33abec72235fd4f9c9042e07e82583"
             }
           ],
           "gate-09": [
@@ -1365,13 +1365,13 @@
             {
               "mutate": {
                 "file": "packages/README.md",
-                "find": "| `memory` | registry, `MEMORY.md`/`USER.md` provider and model tools (subpaths `./files`, `./tools`);  `ctx.memory` provider registry |\n",
+                "find": "| `evolution-memory` | registry, `MEMORY.md`/`USER.md` provider and model tools (subpaths `./files`, `./tools`);  `ctx.memory` provider registry |\n",
                 "replace": ""
               },
               "expect": "red",
               "note": "one published package dropped from the Package map: the roster must list exactly the publishable packages in the tree, so a missing row is its subject (the README table is real content, not a comment)",
-              "provenAt": "2026-11-14T06:13:12.944Z",
-              "provenSha": "2fdf663120459ba82a2906cfe2550ea41fc1cdc3956e5264fc9db5073d922944"
+              "provenAt": "2026-12-04T20:07:04.078Z",
+              "provenSha": "28f76b8d421fb85df032aed25153bdba1b26e1a9d66b1f340729fefa5109d078"
             }
           ],
           "gate-29": [
@@ -1599,13 +1599,13 @@
             {
               "mutate": {
                 "file": "packages/scripts/verify-host-routes.mjs",
-                "find": "if (published.length !== 21)",
-                "replace": "if (published.length !== 22)"
+                "find": "if (published.length !== 19) problems.push('HOST_ROUTES carries ' + published.length + ' endpoint path(s), expected 19')",
+                "replace": "if (published.length !== 20) problems.push('HOST_ROUTES carries ' + published.length + ' endpoint path(s), expected 19')"
               },
               "expect": "red",
               "note": "the host route table publishes a frozen endpoint count; changing the expected count makes the verifier red on the real tree",
-              "provenAt": "2026-11-30T13:35:57.761Z",
-              "provenSha": "4a524fc47c8c838e73b68180a1b49a9d678d160507b350e2f45404191c91454b"
+              "provenAt": "2026-12-04T20:07:05.890Z",
+              "provenSha": "e7082c8d6f7b82799c111af251250205893cf7ba13ec2ab205c8cc5f10cc803d"
             }
           ],
           "gate-74": [
@@ -1775,6 +1775,32 @@
               "note": "the coverage gate must be able to go red: forcing its account exit to 1 proves the gate truly consumes cannotDecide, instead of exempting the ledger itself",
               "provenAt": "2026-11-14T19:16:31.936Z",
               "provenSha": "1f3a88e5c289b98b957faa4d8f350b531196553fcad3e8bc666e5ddbd4f48b6e"
+            }
+          ],
+          "gate-90": [
+            {
+              "mutate": {
+                "file": "packages/evolution-memory/tests/tools/memory-interpolation-contract.spec.ts",
+                "find": "import { expect, it } from 'vitest'",
+                "replace": "import { expect, it } from 'vitest'\nconst __mutationProbe: number = 'red'"
+              },
+              "expect": "red",
+              "note": "the ratchet judges the family test tree against a committed diagnostic baseline; a new diagnostic is exactly its subject, so adding one to a test file must red (this row has no self-test form to fall back on)",
+              "provenAt": "2026-12-04T20:07:36.523Z",
+              "provenSha": "4f08681faa4da79fb2281a64737d8fcd5486103835e38fe5e1b5c41e9116a04f"
+            }
+          ],
+          "gate-91": [
+            {
+              "mutate": {
+                "file": "packages/evolution-skill-health/src/client/ids.ts",
+                "find": "export const PANEL_ORDER = 40",
+                "replace": "export const PANEL_ORDER = pending.json"
+              },
+              "expect": "red",
+              "note": "a src literal naming an evolution policy/state file outside evolution-core is the model-write-boundary rule this guard owns; the guard must red on it (its --self-test form proves the fixture, this record proves the live tree)",
+              "provenAt": "2026-12-04T20:07:09.518Z",
+              "provenSha": "5273713ac1a63d30c5297c01b8044283108ba5af71dce328f12e72bc80d3f161"
             }
           ]
         },

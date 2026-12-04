@@ -2,7 +2,7 @@
 /**
  * verify-lint — gate-02: the family lint check (G09/PKG-08).
  *
- * Replaces the retired `packages/oxlint.release.json` overlay. There is ONE rule source:
+ * Replaces the retired family-side `oxlint.release.json` overlay. There is ONE rule source:
  * the platform checkout's `.oxlintrc.json` (the file the platform's own `pnpm lint`
  * reads). This runner does not keep a second rule set; it only defines the GATE SCOPE
  * and the legacy debt:
@@ -64,6 +64,13 @@ const IGNORES = [
   '**/generated-*',
   '**/*.generated.ts',
   '**/archive/**',
+  // Release staging is a build product (prepare-release writes it before the static lane
+  // runs in CI): its package copies carry their own tsconfig paths and duplicate sources,
+  // so linting it would report staging artifacts as family source. It is the pack step's
+  // subject, not this gate's.
+  '**/.release-staging/**',
+  '**/.release-staging.next/**',
+  '**/.release-staging.previous/**',
 ]
 /** The platform's style category lives in a JS plugin; CLI `-A style` cannot reach it. */
 const STYLE_RULE = /^@stylistic\(/
