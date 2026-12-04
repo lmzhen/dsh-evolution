@@ -244,10 +244,6 @@ function rewritePackage(pkg, ourNames, sourceDir) {
     delete pkg.exports?.['./src/*']
     if (typeof pkg.description === 'string') pkg.description = `${pkg.description} (community build)`
   }
-  if (pkg.name.endsWith('/dsh-evolution-merge')) {
-    const engine = `${scope ?? '@deepseek-ai'}/dsh-evolution-merge-engine`
-    if (pkg.dependencies?.[engine] !== undefined) pkg.dependencies[engine] = releaseVersion
-  }
   return pkg
 }
 
@@ -425,10 +421,10 @@ rewriteScopedScripts(staged, familyNames)
   // in the validation loop, after every package had already packed. (The
   // validation loop below unconditionally walks lib/, so lib/ is a hard
   // prerequisite for every family package.)
-  // v31 GUARD-02: freshness warning — build-lib never cleans orphaned lib/
-  // outputs and `tsc -b` does not remove deleted modules' declarations, so a
-  // rename/delete followed by pack-without-rebuild used to ship stale files
-  // under lib/types. Warn (not fail): a rebuild is the operator's call.
+  // v31 GUARD-02: freshness warning — `tsc -b` does not remove declarations for
+  // deleted modules, and packing without a rebuild ships those orphaned lib/types
+  // bytes. build-lib.mjs does `rmSync(lib)` per package before every build, so the
+  // stale-output risk is specifically pack-without-rebuild, not a normal build.
   {
     // v46 S1.12 (finding T5-12) turned this from a warn into a FAIL: stale bytes under lib/types
     // ship to users and the warn fired twice without stopping a release. v46 review (CI-caught): the

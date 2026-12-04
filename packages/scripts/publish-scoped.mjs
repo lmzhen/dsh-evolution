@@ -31,8 +31,8 @@ function hasFlag(name) { return argv.includes(name) }
 // (manual repair scenarios only); release.yml runs bare so the choice is the
 // script's.
 const tagArg = argv.includes('--tag') ? argv[argv.indexOf('--tag') + 1] : undefined
-if (argv.includes('--tag') && (tagArg === undefined || tagArg === '')) {
-  throw new Error('--tag requires a value (e.g. --tag latest or --tag next); a bare --tag would silently fall back to the version-driven tag')
+if (argv.includes('--tag') && (tagArg === undefined || tagArg === '' || tagArg.startsWith('--'))) {
+  throw new Error('--tag requires a value (e.g. --tag latest or --tag next); a bare --tag or a following flag would silently fall back to the version-driven tag')
 }
 let tag = 'next'
 const dryRun = hasFlag('--dry-run')
@@ -119,7 +119,9 @@ function viewIntegrity(name, version) {
 }
 
 function packageExists(name) {
-  const outcome = viewOutcome(() => npm(['view', name, 'version', '--json'], { stdio: ['ignore', 'pipe', 'ignore'] }))
+  // SC2b-11: keep stderr — viewOutcome classifies npm's E404 text, so dropping it
+  // turned "not published yet" into "registry could not answer".
+  const outcome = viewOutcome(() => npm(['view', name, 'version', '--json'], { stdio: ['ignore', 'pipe', 'pipe'] }))
   if (outcome.kind === 'error') return viewFailure(name, outcome)
   return outcome.kind === 'present'
 }

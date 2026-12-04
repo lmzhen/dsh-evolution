@@ -65,4 +65,5 @@ for (const name of packages) {
 // artifact stayed current. build-client.mjs discovers those packages itself and
 // is a no-op when none declares `dsh.client`.
 const clientBuild = join(evolutionRoot, 'scripts', 'build-client.mjs')
-if (existsSync(clientBuild)) run(clientBuild, [], repoRoot)
+if (!existsSync(clientBuild)) throw new Error('build-lib: build-client.mjs is missing — refusing to skip the browser-half build silently')
+run(clientBuild, [], repoRoot)
