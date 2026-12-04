@@ -48,6 +48,14 @@ afterEach(() => {
 })
 
 describe('diagnostics card', () => {
+  it('U1-05: a collapsed card does not read; the first open reads once', async () => {
+    const api = { view: vi.fn(async () => ok(view)) }
+    render(createElement(DiagnosticsCard, { t, api: api as never, fallback: FALLBACKS.diagnostics }))
+    expect(api.view).not.toHaveBeenCalled()
+    fireEvent.click(document.querySelector('.evolution-param-head') as Element)
+    await waitFor(() => { expect(api.view).toHaveBeenCalledTimes(1) })
+  })
+
   it('renders loading first, then a summary plus the runtime rows — and never the view facts', async () => {
     let resolve: ((answer: RouteAnswer<DiagnosticsView>) => void) | undefined
     const api = { view: vi.fn(() => new Promise<RouteAnswer<DiagnosticsView>>((done) => { resolve = done })) }

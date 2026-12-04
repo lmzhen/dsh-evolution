@@ -102,9 +102,13 @@ export function DiagnosticsCard(props: DiagnosticsCardFace): ReactNode {
   // A read ticket: a slow answer that arrives after the reader refreshed is dropped, never rendered
   // over a newer one (the same rule the pending card's preview follows).
   const ticket = useRef(0)
+  /** U1-05: one timer per in-flight read, cleared on refresh and unmount. */
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const loaded = useRef(false)
   const read = (keepView: boolean): void => {
     const current = ticket.current + 1
     ticket.current = current
+    if (timerRef.current !== undefined) clearTimeout(timerRef.current)
     if (keepView) { setRefreshing(true); setRefreshFailure(undefined) }
     else setState({ phase: 'loading' })
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -118,6 +122,7 @@ export function DiagnosticsCard(props: DiagnosticsCardFace): ReactNode {
         ok: false,
         failure: { kind: 'server', status: 0, detail: 'diagnostics read timed out' },
       }), 60_000)
+      timerRef.current = timer
     })
     void Promise.race([api.view(), timeout]).then((answer) => {
       if (ticket.current !== current) return
@@ -131,13 +136,24 @@ export function DiagnosticsCard(props: DiagnosticsCardFace): ReactNode {
       else setState({ phase: 'failed', failure })
     }).finally(() => {
       if (timer !== undefined) clearTimeout(timer)
+      if (timerRef.current === timer) timerRef.current = undefined
       if (ticket.current === current) setRefreshing(false)
     })
   }
   useEffect(() => {
+    // U1-05: a collapsed card must not read. The first open starts the one mount-time read;
+    // Refresh remains the only way to read again.
+    if (!open || loaded.current) return
+    loaded.current = true
     read(false)
     // The read runs once per mount: diagnostics change slowly and a focus-triggered refetch would
     // flicker the card (W7 §3).
+  }, [open])
+  useEffect(() => () => {
+    // U1-05: invalidate a late answer and clear the last-resort timer on unmount.
+    ticket.current += 1
+    if (timerRef.current !== undefined) clearTimeout(timerRef.current)
+    timerRef.current = undefined
   }, [])
   const refresh = (): void => { read(true) }
   const copyRemedy = (command: string): void => {
