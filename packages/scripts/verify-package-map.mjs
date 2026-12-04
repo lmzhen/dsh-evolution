@@ -91,6 +91,24 @@ if (basename(resolve(root)) === 'packages') {
   }
 }
 
+// GAP-08: manifest hygiene — a dead ./src/* export and a dependency listed twice
+// (dependencies + peerDependencies) are both invisible to the map half above.
+for (const name of dirs) {
+  let manifest
+  try { manifest = JSON.parse(readFileSync(join(root, name, 'package.json'), 'utf8')) } catch { continue }
+  for (const [subpath, target] of Object.entries(manifest.exports ?? {})) {
+    const targets = typeof target === 'string' ? [target] : Object.values(target ?? {}).flat()
+    if (subpath.includes('/src/') || targets.some(value => typeof value === 'string' && value.startsWith('./src/'))) {
+      problems.push(join(root, name, 'package.json') + ' exports ' + subpath + ' from src/, but "files" ships only lib/ — the published subpath cannot resolve')
+    }
+  }
+  for (const dependency of Object.keys(manifest.dependencies ?? {})) {
+    if (manifest.peerDependencies?.[dependency] !== undefined) {
+      problems.push(join(root, name, 'package.json') + ' lists ' + dependency + ' in both dependencies and peerDependencies — one placement only')
+    }
+  }
+}
+
 // F-103 discipline: a scan that found nothing is not a pass, it is a vacuum.
 if (dirs.length === 0) problems.push(root + ' carries no publishable package — a map check over an empty tree proves nothing')
 
