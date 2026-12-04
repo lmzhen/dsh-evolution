@@ -1,5 +1,5 @@
 /** Merge command adapter over the family command catalog. No parser/usage table here. */
-import { parseCommand } from '@deepseek-ai/dsh-evolution-commands'
+import { parseCommand } from '@deepseek-ai/dsh-evolution-commands/command-catalog'
 import { MERGE_COMMAND_DEFS } from './command-defs.ts'
 
 export type MergeCliCommand =

@@ -21,7 +21,7 @@ export function flagsOf(name: string): string[] {
  * `skill pin` all derived the SAME key as their parent and every flag lookup silently saw the parent entry
  * only (nine collisions). A bare parent (`maintain [--timeout]`) keeps its one-token key, so parent lookups
  * still resolve: the one call site that named an entry by a name the key no longer produced was the preset
- * dispatch branch, and it now asks for the entry own key (`preset install`).
+ * dispatch branch, and it now asks for the entry own key (`preset rows`).
  */
 export function entryName(entry: HostCommandDef): string {
   return entry.words.join(' ')

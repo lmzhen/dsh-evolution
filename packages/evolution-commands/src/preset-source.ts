@@ -78,7 +78,7 @@ export interface BaseAbilityRow {
 /**
  * The ONE host-side answer to "can this base be used here?".
  *
- * Both host entry points ask it: `/evolution preset install` refuses a base through this function,
+ * Both host entry points ask it: `the preset install row (retired host command)` refuses a base through this function,
  * and `/evolution doctor` enumerates the installable bases through it, with the SAME probe — the
  * runtime's own answer (`ctx.get(<service>)`), which is exactly the reason a later mount would
  * refuse. A doctor that infers the answer from bundle names instead (it did until v46 S2.8) can

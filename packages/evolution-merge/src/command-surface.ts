@@ -1,6 +1,6 @@
 /** Generated merge CommandSurface from command-defs; no handwritten table. */
 import type { ActionId, CommandActionRule, CommandSpec, CommandSurface } from './wire.ts'
-import { buildSurface } from '@deepseek-ai/dsh-evolution-commands'
+import { buildSurface } from '@deepseek-ai/dsh-evolution-commands/command-catalog'
 import { MERGE_COMMAND_DEFS } from './command-defs.ts'
 const generated = buildSurface(MERGE_COMMAND_DEFS, '/evolution merge')
 export const MERGE_COMMANDS: readonly CommandSpec[] = generated.commands.map(command => ({

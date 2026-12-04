@@ -464,7 +464,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       run: async (invocation: CommandInvocation): Promise<CommandResult> => {
         // V24-12 (v24): collapse internal whitespace for DISPATCH. The grammar
         // matches are single-space exact forms (`pending --detail`, `skills
-        // health`, `preset install`, …), so a harmless double-space variant
+        // health`, `preset rows`, …), so a harmless double-space variant
         // (`pending  --detail`) used to miss every branch, fall through to
         // the help fallback, and return `kind:'success'` with the full help
         // text — indistinguishable from a real result (the exact failure
@@ -519,6 +519,29 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         const maintainSub = (sub: string) => {
           if (isParseFailure(command) || command.name !== 'maintain' || command.positionals[0] !== sub) return null
           return [...command.flags.keys()].every(flag => flagsOf('maintain').includes('--' + flag)) ? command : null
+        }
+        // K1-06: report/cancel/handoff repeated the same six-state lookup
+        // (registry → sync → wanted/current → unreadable vs missing). One
+        // helper keeps the three-state wording identical across the three.
+        const locateMaintainRun = async (
+          sub: { readonly positionals: readonly string[] },
+          unavailableKey: 'command.ioUnavailable.maintainReport' | 'command.ioUnavailable.maintainCancel' | 'command.ioUnavailable.handoff',
+        ): Promise<{ readonly registry: RunRegistry; readonly record: RunRecord; readonly wanted: string | undefined; readonly synced: { readonly ok: boolean; readonly note?: string } } | CommandResult> => {
+          const registry = runs
+          if (!registry) return err(t(unavailableKey))
+          const synced = await syncRuns(registry)
+          const wanted = sub.positionals[1]
+          // P1-1: never answer from a stale in-memory view when the home index is unreadable.
+          if (wanted === undefined && !synced.ok) return err(unreadableIndex(hostLocale, synced.note))
+          const record = wanted === undefined ? newestRun(registry) : registry.find(wanted)
+          if (!record) {
+            if (wanted !== undefined) {
+              if (!synced.ok) return err(unreadableForId(hostLocale, wanted, synced.note))
+              return err(t('command.runMissing', { id: wanted }))
+            }
+            return err(t('command.maintainNone'))
+          }
+          return { registry, record, wanted, synced }
         }
         const def = !isParseFailure(command) ? hostCommandDefForCommand(command) : undefined
         switch (def?.id) {
@@ -617,15 +640,10 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
             source: { kind: 'evolution-commands', form: 'notice', summary: 'manual evolution review' },
           })
           const agent = invocationAgent as { followup?: unknown; inject?: unknown }
-          let woke = false
-          if (typeof agent.followup === 'function') {
-            (agent as unknown as { followup: (message: unknown) => void }).followup(message)
-            woke = true
-          } else if (typeof agent.inject === 'function') {
-            (agent as unknown as { inject: (message: unknown) => void }).inject(message)
-          } else {
-            return err(hostError('e-305-the-invocation-agent-exposes', { a1: 'this review request' }))
-          }
+          // K1-06: the waking-vs-next-step choice lives in ONE helper; review had
+          // hand-written the same followup-first probe as learn/handoff.
+          const woke = deliverHandoff(agent, message)
+          if (woke === undefined) return err(hostError('e-305-the-invocation-agent-exposes', { a1: 'this review request' }))
           if (reviewSession?.id !== undefined) markReviewChannel(String(reviewSession.id))
           return ok(t('command.reviewInjected', { requested, wake: woke ? t('command.reviewWakeNow') : t('command.reviewWakeNext') }))
           }
@@ -659,17 +677,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           const missingAgent = agentMissing('learn')
           if (missingAgent) return missingAgent
           const agent = invocationAgent as { followup?: unknown; inject?: unknown }
-          // N13b: never select the primitive into a local — call it ON the
-          // receiver (a prototype method loses its receiver when detached, 0.3.73).
-          let woke = false
-          if (typeof agent.followup === 'function') {
-            (agent as unknown as { followup: (message: unknown) => void }).followup(message)
-            woke = true
-          } else if (typeof agent.inject === 'function') {
-            (agent as unknown as { inject: (message: unknown) => void }).inject(message)
-          } else {
-            return err(hostError('e-305-the-invocation-agent-exposes', { a1: 'this learn request' }))
-          }
+          // K1-06: same ONE handoff helper as review/handoff.
+          const woke = deliverHandoff(agent, message)
+          if (woke === undefined) return err(hostError('e-305-the-invocation-agent-exposes', { a1: 'this learn request' }))
           // rc.68: the learn action joins the event timeline (the loop
           // substrate). Soft probe: without the io registry the log is
           // skipped and the inject is never blocked.
@@ -907,24 +917,12 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           case 'maintain.report': {
         const maintainReport = maintainSub('report')
         if (maintainReport !== null) {
-          const registry = runs
-          if (!registry) return err(t('command.ioUnavailable.maintainReport'))
-          const synced = await syncRuns(registry)
-          const wanted = maintainReport.positionals[1]
+          const located = await locateMaintainRun(maintainReport, 'command.ioUnavailable.maintainReport')
+          if ('kind' in located) return located
+          const { record, wanted } = located
           // Review P1-1: for the id-less form an unreadable index WINS over the in-memory view —
           // a stale record the process still holds must not answer as if the home were readable
           // (the posture `maintain status` already takes at its list branch).
-          if (wanted === undefined && !synced.ok) return err(unreadableIndex(hostLocale, synced.note))
-          const record = wanted === undefined ? newestRun(registry) : registry.find(wanted)
-          if (!record) {
-            // Three states, three sentences: a bad id, an unreadable index, and an empty
-            // home must never look alike (G2/0.20.0).
-            if (wanted !== undefined) {
-              if (!synced.ok) return err(unreadableForId(hostLocale, wanted, synced.note))
-              return err(t('command.runMissing', { id: wanted }))
-            }
-            return err(t('command.maintainNone'))
-          }
           if (wanted === undefined && record.state === 'running') {
             return err(t('command.maintainLatestRunning', { id: record.id }))
           }
@@ -945,21 +943,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           case 'maintain.cancel': {
         const maintainCancel = maintainSub('cancel')
         if (maintainCancel !== null) {
-          const registry = runs
-          if (!registry) return err(t('command.ioUnavailable.maintainCancel'))
-          const synced = await syncRuns(registry)
-          const wanted = maintainCancel.positionals[1]
-          // Review P1-1: the id-less form answers sentence F when the index could not be read,
-          // instead of acting on a stale in-memory view (same posture as `report`/`handoff`).
-          if (wanted === undefined && !synced.ok) return err(unreadableIndex(hostLocale, synced.note))
-          const record = wanted === undefined ? newestRun(registry) : registry.find(wanted)
-          if (!record) {
-            if (wanted !== undefined) {
-              if (!synced.ok) return err(unreadableForId(hostLocale, wanted, synced.note))
-              return err(t('command.runMissing', { id: wanted }))
-            }
-            return err(t('command.maintainNone'))
-          }
+          const located = await locateMaintainRun(maintainCancel, 'command.ioUnavailable.maintainCancel')
+          if ('kind' in located) return located
+          const { registry, record, wanted } = located
           // Omitting the id only ever cancels the ONE run this process is running: the
           // registry's owned-only cancel below refuses anything else, and the refusal is
           // worded for the id-less case with a pointer to the explicit form (G2/0.20.0).
@@ -982,20 +968,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           case 'maintain.handoff': {
         const maintainHandoff = maintainSub('handoff')
         if (maintainHandoff !== null) {
-          const registry = runs
-          if (!registry) return err(t('command.ioUnavailable.handoff'))
-          const synced = await syncRuns(registry)
-          const wanted = maintainHandoff.positionals[1]
-          // Review P1-1: never inject from a stale view when the home's index is unreadable.
-          if (wanted === undefined && !synced.ok) return err(unreadableIndex(hostLocale, synced.note))
-          const record = wanted === undefined ? newestRun(registry) : registry.find(wanted)
-          if (!record) {
-            if (wanted !== undefined) {
-              if (!synced.ok) return err(unreadableForId(hostLocale, wanted, synced.note))
-              return err(t('command.runMissing', { id: wanted }))
-            }
-            return err(t('command.maintainNone'))
-          }
+          const located = await locateMaintainRun(maintainHandoff, 'command.ioUnavailable.handoff')
+          if ('kind' in located) return located
+          const { record, wanted } = located
           if (wanted === undefined && record.state === 'running') {
             return err(t('command.maintainLatestRunning', { id: record.id }))
           }

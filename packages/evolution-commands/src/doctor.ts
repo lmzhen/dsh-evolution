@@ -438,7 +438,7 @@ function userPatchTexts(home: string): string[] {
 }
 
 /** Whether a base's `requires.service` precondition is met HERE — the SAME function and the SAME
- * probe `/evolution preset install` refuses through (`baseRefusalReason` over the runtime's own
+ * probe `the preset install row (retired host command)` refuses through (`baseRefusalReason` over the runtime's own
  * service store), so the doctor and the write entry cannot reach different conclusions about one
  * deployment.
  * @param base - the table row.
@@ -494,7 +494,7 @@ function installedLayeredPresetIds(home: string): string[] {
  * installed variant and compare it byte-for-byte with the file on disk.
  *
  * The recomputation goes through composePresetEntry — the SAME composer
- * /evolution preset install and install-layered.mjs apply (base patch rows +
+ * the preset install row (retired host command) and install-layered.mjs apply (base patch rows +
  * collision guard + row-overrides.json), so doctor cannot disagree with the
  * installer about what "fresh" means. Read-only by contract: the snapshot is
  * never rewritten.
@@ -506,7 +506,7 @@ function probePresetFreshness(home: string, servicePresent: (name: string) => bo
   const basesPath = resolveAgentPresetAsset('bases.json')
   // The package's OWN delta: DSH_EVOLUTION_DELTA_PATH is documented as a
   // source-installer knob (README), so this session-side comparison must not
-  // read it — doctor answers what /evolution preset install would write.
+  // read it — doctor answers what the preset install row (retired host command) would write.
   const deltaPath = resolveAgentPresetAsset('agent.cordis.yml')
   const bases = basesPath === null ? null : readAgentPresetBases(basesPath)
   // The family half of the comparison. Without the delta there is nothing to
@@ -670,7 +670,7 @@ export async function diagnose(
   const host = forms.host
   const preset = forms.preset
   // V25-07/V26-02 (v25/v26): the layered side is detected by its DELIVERED
-  // ARTIFACT — the declared preset ROW `/evolution preset install` and the
+  // ARTIFACT — the declared preset ROW `the preset install row (retired host command)` and the
   // layered installer both write — rather than bare marker existence, so a
   // stale leftover cannot report a layered install or flag a healthy deployment.
   // ONE detection feeds installForm AND every layered conflict row.

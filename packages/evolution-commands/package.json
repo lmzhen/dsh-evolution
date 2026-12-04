@@ -19,6 +19,10 @@
       "default": "./lib/index.js"
     },
     "./package.json": "./package.json",
+    "./command-catalog": {
+      "types": "./lib/types/command-catalog.d.ts",
+      "default": "./lib/command-catalog.js"
+    },
     "./locale/*.json": "./locale/*.json"
   },
   "files": [
