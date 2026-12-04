@@ -6,7 +6,7 @@ import { settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 
 import type {} from '@deepseek-ai/dsh-evolution-core/io-registry'
 import { Context, Service } from '@deepseek-ai/cordis'
-import { authorityFrom, homeFenceFrom, withTreeWrite, type SnapshotView } from '@deepseek-ai/dsh-evolution-core'
+import { authorityFrom, homeFenceFrom } from '@deepseek-ai/dsh-evolution-core'
 import type { Fiber, Volatile } from '@deepseek-ai/cordis'
 import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
@@ -1101,7 +1101,7 @@ export class EvolutionCurator extends Service {
     }
     this.runClaim = true
     // G1/1.5 (S7-09): the mutex no longer wraps the whole pass. It is taken INSIDE runCore, around the
-    // mutation block only (see the withTreeWrite call there), so an LLM call, a whole-tree snapshot and
+    // mutation block only (see the mutex acquisition there), so an LLM call, a whole-tree snapshot and
     // every skip return path are outside it - an operator undo/restore no longer waits for a review that
     // is merely thinking. The release still happens before retention (P3 v17).
     try {
@@ -1473,32 +1473,13 @@ export class EvolutionCurator extends Service {
     // mutex. Everything above it - the scan, the recommendation LLM call, the whole-tree snapshot - runs
     // unlocked, which is what the item is about.
     const apply = this.applyMutations.bind(this)
-    const sectionView: SnapshotView = {
-      names: [...treeNames],
-      read: async (name: string) => {
-        const listed = await this.skills.list({ withContent: true })
-        return listed.find(entry => entry.name === name)?.content
-      },
-      writeSkill: async (name: string, content: string) => {
-        const current = await this.skills.read(name)
-        const outcome = await new SystemSkillWriter(this.skills).apply({
-          origin: 'background_review',
-          ops: [{
-            kind: 'write',
-            target: skillBodyTarget(name),
-            content,
-            expect: current === null ? { kind: 'absent' } : { kind: 'present', version: contentHash(current) },
-            ...(current === null ? { create: false } : {}),
-          }],
-        })
-        if (!outcome.ok) throw new Error(outcome.message)
-      },
-      note: (text: string) => { this.ctx.logger.info('evolution-curator: ' + text) },
-    }
-    const applied = await withTreeWrite(
-      () => this.acquireMutex(),
-      sectionView,
-      async () => this.withMergeTreeLock(() => {
+    // R2-06: the view was never read by this callback, so it only paid for an
+    // extra whole-tree list per call. The critical section is the mutex itself;
+    // the typed view had no consumer here.
+    const releaseMutex = await this.acquireMutex()
+    let applied: Awaited<ReturnType<typeof apply>> | undefined
+    try {
+      applied = await this.withMergeTreeLock(() => {
         // Re-check under the control-plane mutex and the merge tree lock: a
         // restore that landed after the snapshot must invalidate this pass.
         if (this.skills.treeEpoch() !== epochAtScan) throw new TreeAdvancedError()
@@ -1525,11 +1506,13 @@ export class EvolutionCurator extends Service {
           runStartStates,
           failedFrom: new Map(result.transitions.filter(t => t.to === 'archived').map(t => [t.name, t.from as 'active' | 'stale'])),
         })
-      }),
-    ).catch(error => {
-      if (error instanceof TreeAdvancedError) return undefined
-      throw error
-    })
+      })
+    } catch (error) {
+      if (error instanceof TreeAdvancedError) applied = undefined
+      else throw error
+    } finally {
+      releaseMutex()
+    }
     if (applied === undefined) {
       return {
         stale: [], archived: [], errors: [],
