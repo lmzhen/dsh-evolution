@@ -83,6 +83,13 @@ describe('memory budget surfaces (S2-12③)', () => {
     expect(first).toMatchObject({ ok: true, tokens: 10, tokenLimit: 10 })
   })
 
+  it('T1-07: a fractional token budget is floored before it reaches the store', async () => {
+    const ctx = await context({ memoryChars: 4000, userChars: 900, memoryTokens: 10.9 })
+    await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-memory-fractional-token-') })
+    const budget = budgetOf(ctx) as unknown as Budget & { memoryTokens?: number }
+    expect(budget.memoryTokens).toBe(10)
+  })
+
   it('an opt-in token budget is used by the store and published on the budget surface', async () => {
     const ctx = await context()
     await ctx.plugin(MemoryFiles, { root: await tempRoot('dsh-memory-token-budget-'), memoryTokens: 8 })

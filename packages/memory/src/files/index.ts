@@ -146,12 +146,12 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
    */
   const effectiveTokenLimit = (id: 'memoryTokens' | 'userTokens'): number | undefined => {
     const rowToken = canonicalTokenBudget(id)
-    if (rowToken !== undefined) return rowToken
+    if (rowToken !== undefined) return floorLimit(rowToken)
     const rowChar = canonicalBudget(id === 'memoryTokens' ? 'memoryChars' : 'userChars')
     if (rowChar !== undefined) return undefined
     const policy = policyTokens()
     const policyToken = id === 'memoryTokens' ? policy.memory : policy.user
-    return policyToken ?? (id === 'memoryTokens' ? DEFAULT_MEMORY_TOKENS : DEFAULT_USER_TOKENS)
+    return floorLimit(policyToken ?? (id === 'memoryTokens' ? DEFAULT_MEMORY_TOKENS : DEFAULT_USER_TOKENS))
   }
   /**
    * Whether the OPERATOR set this budget on THIS ROW (G0/S0.4 + G1). The canonical
