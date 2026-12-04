@@ -62,9 +62,9 @@
       "kind": "beh",
       "owner": "client-frontend-01",
       "files": [
-        "packages/evolution-core/tests/host-routes.spec.ts"
+        "packages/evolution-platform/tests/host-routes.spec.ts"
       ],
-      "mutation": "packages/evolution-core/tests/host-routes.mutation.json",
+      "mutation": "packages/evolution-platform/tests/host-routes.mutation.json",
       "evidence": "A",
       "note": "connection.fetch registration + caller-fiber disposer + audit snapshot + E-325"
     },

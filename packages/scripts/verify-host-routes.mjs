@@ -21,10 +21,10 @@ const JSON_OUT = argv.includes('--json')
 const problems = []
 const seenPaths = []
 
-const coreDir = join(root, 'evolution-core')
-const coreRoutes = join(coreDir, 'src', 'http-routes.ts')
+const platformDir = join(root, 'evolution-platform')
+const coreRoutes = join(platformDir, 'src', 'http-routes.ts')
 if (!existsSync(coreRoutes)) {
-  console.error('verify-host-routes: core http-routes.ts not found under ' + root)
+  console.error('verify-host-routes: platform http-routes.ts not found under ' + root)
   process.exit(2)
 }
 const coreSource = readFileSync(coreRoutes, 'utf8')
@@ -59,7 +59,7 @@ function walk(dir, rel) {
     // does not register a route on it.
     if (relToRoot === 'evolution-core/src/platform-services.ts') continue
     scanned += 1
-    const isCoreTable = relToRoot === 'evolution-core/src/http-routes.ts'
+    const isCoreTable = relToRoot === 'evolution-platform/src/http-routes.ts'
     const isGenerated = /\/client\/[^/]*\.generated\.ts$/.test(relToRoot) || /\/generated\/[^/]*\.generated\.ts$/.test(relToRoot)
     const lines = readFileSync(full, 'utf8').split(/\r?\n/)
     lines.forEach((line, index) => {
@@ -93,8 +93,8 @@ for (const [pkg, rel] of [
   const routesFile = join(root, pkg, rel)
   if (!existsSync(routesFile)) { problems.push(pkg + ': ' + rel + ' is missing'); continue }
   const source = readFileSync(routesFile, 'utf8')
-  if (!/from '@deepseek-ai\/dsh-evolution-core\/http-routes'/.test(source) || !/HOST_ROUTES/.test(source)) {
-    problems.push(pkg + ': routes.ts must import HOST_ROUTES from core/http-routes')
+  if (!/from '@deepseek-ai\/dsh-evolution-platform\/http-routes'/.test(source) || !/HOST_ROUTES/.test(source)) {
+    problems.push(pkg + ': routes.ts must import HOST_ROUTES from platform/http-routes')
   }
 }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * G5/W6-W7 client seam generator: renders the client route table and the shared route client into
- * the client kit, from the ONE host declaration (evolution-core HOST_ROUTES).
+ * the client kit, from the ONE host declaration (evolution-platform HOST_ROUTES).
  *
  * R13 (W6): the publish pipeline builds first, so the generator prefers the BUILT core lib. A mirror
  * checkout has no lib; there it falls back to a constrained static read of src/http-routes.ts (the
@@ -44,14 +44,14 @@ const SURFACE_IDS = {
 
 /** Read HOST_ROUTES: source of truth first, built lib must agree when present (SC2a-03). */
 async function loadHostRoutes() {
-  const sourcePath = join(root, 'evolution-core', 'src', 'http-routes.ts')
+  const sourcePath = join(root, 'evolution-platform', 'src', 'http-routes.ts')
   let fromSource
   if (existsSync(sourcePath)) {
     const source = readFileSync(sourcePath, 'utf8')
     const match = /export const HOST_ROUTES = (\{[\s\S]*?\n\}) as const/.exec(source)
     if (match !== null) fromSource = new Function('return (' + match[1] + ')')()
   }
-  const lib = join(root, 'evolution-core', 'lib', 'http-routes.js')
+  const lib = join(root, 'evolution-platform', 'lib', 'http-routes.js')
   if (existsSync(lib)) {
     const module = await import(pathToFileURL(lib).href)
     if (module.HOST_ROUTES !== undefined) {

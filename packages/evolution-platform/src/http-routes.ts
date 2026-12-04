@@ -18,7 +18,9 @@ import type { ConnectionPort } from './contract/index.ts'
 
 /** Local record guard: the transport layer imports nothing from the kernel. */
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
+  if (value === null) return false
+  if (typeof value !== 'object') return false
+  return !Array.isArray(value)
 }
 
 /** Largest request body a family route accepts; a bigger one reads as "no body" (400 from the handler). */
