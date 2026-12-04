@@ -1261,18 +1261,12 @@
     },
     {
       "id": "gate-75",
-      "kind": "script",
-      "human": "node packages/evolution/scripts/verify-graph-edges.mjs --self-test",
-      "argv": [
-        "node",
-        "packages/evolution/scripts/verify-graph-edges.mjs",
-        "--self-test"
-      ],
+      "kind": "external",
+      "human": "retired: the duplicate graph-edges self-test row; gate-42 now includes a live fixture evaluation",
+      "argv": null,
       "tree": "overlay",
-      "profiles": [
-        "local"
-      ],
-      "drillCmd": "node packages/scripts/verify-graph-edges.mjs --self-test",
+      "profiles": [],
+      "reason": "SC1a-02: this row duplicated gate-42's self-test and could never judge a real tree (no skills root in the repo). The table number stays reserved (ids are frozen, rows are not renumbered); gate-42 now runs the same self-test including a live fixture evaluation, so deleting this row removes a false-green surface instead of moving it.",
       "lanes": [
         "local"
       ]

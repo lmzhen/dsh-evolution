@@ -514,6 +514,14 @@ export const guards = [
     lanes: ["local","ci-static"],
   }),
 
+  gate("gate-75", {
+    kind: "external",
+    tree: "overlay",
+    title: "retired: the duplicate graph-edges self-test row; gate-42 now includes a live fixture evaluation",
+    lanes: ["local"],
+    reason: "SC1a-02: this row duplicated gate-42's self-test and could never judge a real tree (no skills root in the repo). The table number stays reserved (ids are frozen, rows are not renumbered); gate-42 now runs the same self-test including a live fixture evaluation, so deleting this row removes a false-green surface instead of moving it.",
+  }),
+
   gate("gate-76", {
     kind: "script",
     tree: "mirror",
