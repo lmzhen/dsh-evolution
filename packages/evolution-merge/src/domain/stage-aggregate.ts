@@ -97,6 +97,18 @@ export async function createStageTree(io: EvolutionIoLike, home: string, input: 
 export async function readStageTree(io: EvolutionIoLike, home: string, runId: string): Promise<Awaited<ReturnType<typeof readStaging>>> { return await readStaging(io, home, runId) }
 export async function setStageTreeTarget(io: EvolutionIoLike, home: string, stageKey: string, target: string, mode?: 'merge-into-existing' | 'create-umbrella' | 'keep'): Promise<boolean> { return await setStagingTarget(io, home, stageKey, target, mode) }
 export async function writeStageIndex(io: EvolutionIoLike, home: string, entry: StagingEntry): Promise<void> { await writeStagingIndex(io, home, entry) }
+/** M3-05: the ONE expired-index shape, shared by reconcile and the cleanup sweep. */
+export async function writeExpiredStageIndex(
+  io: EvolutionIoLike,
+  home: string,
+  entry: Pick<StageEntry, 'rowId' | 'pairKey' | 'ref' | 'expiresAt' | 'createdAt' | 'runId'>,
+): Promise<void> {
+  await writeStagingIndex(io, home, {
+    rowId: entry.rowId, pairKey: entry.pairKey, ref: entry.ref, expiresAt: entry.expiresAt,
+    createdAt: entry.createdAt, state: 'expired',
+    ...(entry.runId === undefined ? {} : { runId: entry.runId }),
+  })
+}
 export async function readStageIndex(io: EvolutionIoLike, home: string, rowId: string, now = Date.now()): Promise<StagingEntry | null> { return await readStagingIndex(io, home, rowId, now) }
 
 export async function readStageEntry(io: EvolutionIoLike, home: string, rowId: string): Promise<StageEntry | null> {
@@ -199,7 +211,7 @@ export async function cleanupStage(io: EvolutionIoLike, home: string, now: numbe
         // The index is the durable record both the read face and the resume path consult:
         // stamp it expired instead of leaving a present entry that reads as live elsewhere.
         try {
-          await writeStagingIndex(io, home, { rowId: entry.rowId, pairKey: typeof entry.pairKey === 'string' ? entry.pairKey : '', ref: entry.ref, expiresAt: entry.expiresAt, createdAt: typeof entry.createdAt === 'number' ? entry.createdAt : now, state: 'expired' })
+          await writeExpiredStageIndex(io, home, { rowId: entry.rowId, pairKey: typeof entry.pairKey === 'string' ? entry.pairKey : '', ref: entry.ref, expiresAt: entry.expiresAt, createdAt: typeof entry.createdAt === 'number' ? entry.createdAt : now })
         } catch (error) { /* the read face still derives expired; visibility is still required */ fail(join(indexRoot, name), error) }
         expired.push(entry.rowId)
         continue

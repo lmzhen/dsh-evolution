@@ -13,7 +13,7 @@ import { transactIo, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-cor
 import { readV4Readiness } from './schema4.ts'
 import { pairLedger } from './pair-ledger.ts'
 import { planSkippedExpiry } from './skipped-expiry.ts'
-import { presentStage, readAllStages, readStageTree, writeStageIndex, type StageEntry } from './stage-aggregate.ts'
+import { presentStage, readAllStages, readStageTree, writeExpiredStageIndex, type StageEntry } from './stage-aggregate.ts'
 import { pendingExpiry, type LiveRowFacts } from './live-facts.ts'
 import { expirePendingInTx } from './expiry-write.ts'
 import type { V4Row } from './row-v4.ts'
@@ -159,7 +159,7 @@ export async function reconcileMergeState(options: ReconcileOptions): Promise<Re
   // NFR-06: the index (the record the read face and the resume path consult) must agree
   // with the read-side derivation that an expired stage is no longer present.
   for (const entry of expiredStages) {
-    try { await writeStageIndex(options.io, options.home, { ...entry, state: 'expired' }) } catch { /* report keeps the read-side verdict */ }
+    try { await writeExpiredStageIndex(options.io, options.home, entry) } catch { /* report keeps the read-side verdict */ }
   }
   const notes: string[] = []
   if (expiredStages.length > 0) notes.push(String(expiredStages.length) + ' expired stage(s) marked in the index')
