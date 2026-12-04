@@ -18,7 +18,7 @@ import { PARAM_ALIASES } from '@deepseek-ai/dsh-evolution-core'
 const DOC_SURFACES: Record<string, { readonly readme: string; readonly source: string }> = {
   reviewMemoryInterval: { readme: 'evolution-review/README.md', source: 'evolution-review/src/index.ts' },
   reviewSkillInterval: { readme: 'evolution-review/README.md', source: 'evolution-review/src/index.ts' },
-  curatorIntervalHours: { readme: 'evolution-curator/README.md', source: 'evolution-curator/src/index.ts' },
+  curatorIntervalHours: { readme: 'evolution-curator/README.md', source: 'evolution-curator/src/settings.ts' },
   skillContentChars: { readme: 'tool-skill-manage/README.md', source: 'tool-skill-manage/src/index.ts' },
   memoryChars: { readme: 'memory/docs/files/README.md', source: 'memory/src/files/index.ts' },
   userChars: { readme: 'memory/docs/files/README.md', source: 'memory/src/files/index.ts' },
