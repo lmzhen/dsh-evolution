@@ -616,7 +616,7 @@
       "machine": {
         "kind": "checks",
         "file": "scripts/gate-manifest.json",
-        "sha256": "e5587532e14f8773c6c5c6c48f56a0f6fd455d3e1c5e769183fdd646b36e8c6b",
+        "sha256": "5146f63e667f55ac96b31c178f48fc7fd57dc0c1a837a2721a55e9c81b9a0b4e",
         "tierSource": "testing-policy",
         "rule": {
           "tier": "the earliest lane the manifest requires the check at: local => fast, pre-tag => pre-tag, ci => ci-only",
@@ -997,6 +997,11 @@
             "id": "gate-90",
             "tier": "fast",
             "criterion": "verify-evolution-types"
+          },
+          {
+            "id": "gate-91",
+            "tier": "fast",
+            "criterion": "verify-architecture-invariants"
           },
           {
             "id": "gate-03",

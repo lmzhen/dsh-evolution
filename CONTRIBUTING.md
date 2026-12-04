@@ -124,6 +124,8 @@ The same registry decides each row's lane (`local`/`pre-tag`/`ci-static`/`ci-uni
 | 87 | `node packages/scripts/verify-store-lifecycle.mjs packages`（DCR-85：必需 `inject` 不得含可选 evolutionStore/authority；只读字面量 `inject` 数组（`export const inject` / `static inject`），构造期捕获交给 mount/late-provide 行为矩阵） | mirror |
 | 88 | `node packages/scripts/verify-store-activation-oracle.mjs packages`（DCR-85：v2 介质判定只能经 state/activation.ts；迁移/激活文件除外） | mirror |
 | 89 | `node packages/scripts/verify-store-manifest.mjs packages`（DCR-85：tree manifest 只能经 StoreMutation.treeManifest 在 commit 事务内写；禁止 pre-commit putObject/publish 助手） | mirror |
+| 90 | node packages/evolution/scripts/verify-evolution-types.mjs packages/evolution | overlay |
+| 91 | node packages/scripts/verify-architecture-invariants.mjs packages | mirror |
 
 ## Pull request checklist
 

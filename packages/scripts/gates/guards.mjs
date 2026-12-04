@@ -674,4 +674,13 @@ export const guards = [
     noDrillReason: "the drill would edit a test file and re-run tsc; the ratchet baseline is the evidence and a new diagnostic is rejected by exit 1. The mirror drill form cannot share the overlay path keys.",
   }),
 
+  gate("gate-91", {
+    kind: "script",
+    tree: "mirror",
+    title: "node packages/scripts/verify-architecture-invariants.mjs packages",
+    argv: ["node","packages/scripts/verify-architecture-invariants.mjs","packages"],
+    lanes: ["local","ci-static"],
+    drillCmd: "node packages/scripts/verify-architecture-invariants.mjs packages --self-test",
+  }),
+
 ]

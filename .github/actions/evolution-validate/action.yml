@@ -378,3 +378,10 @@ runs:
         # `upstream/` tree the other steps work in.
         node packages/scripts/verify-gate-manifest.mjs packages
 
+    - name: 'Verify architecture invariants (SC1a-08: shadow/no micro-packages/model write boundary)'
+      shell: bash
+      run: |
+        # Runs in the FAMILY checkout (the mirror tree the invariant scans), not the
+        # overlaid upstream/: this is a source-shape guard, not a built-artifact check.
+        node packages/scripts/verify-architecture-invariants.mjs packages
+
