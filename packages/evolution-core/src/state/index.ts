@@ -72,6 +72,10 @@ export class EvolutionState extends Service {
    * appeared during THIS start is already settled by the required
    * `evolutionActivationReady` dependency. */
   private readonly v2ActiveAtMount: boolean
+  /** C5-03: a validated v1 marker+store image is a mount-time fact; re-reading
+   * the store on every operation walked straight into the rename window that the
+   * v2 path deliberately avoids. */
+  private markerStoreChecked = false
 
   constructor(ctx: Context, config: Config = {}) {
     super(ctx, 'evolutionState')
@@ -104,6 +108,7 @@ export class EvolutionState extends Service {
    * medium with no pin — exactly the silent rebind the mount check exists to stop. */
   /** Validate the marker + a real store image before auto may select it. */
   private assertMarkerStore(): void {
+    if (this.markerStoreChecked) return
     const marker = join(this.home, 'state', STATE_MIGRATION_MARKER)
     if (!existsSync(marker)) return
     const storePath = join(this.home, 'state', 'store.json')
@@ -119,6 +124,7 @@ export class EvolutionState extends Service {
     if (typeof markerBody !== 'object' || markerBody === null || (markerBody as { target?: unknown }).target !== 'store') {
       throw new Error('evolution-state: the migration marker is invalid (target != store): ' + marker)
     }
+    this.markerStoreChecked = true
   }
 
   /** The v2 marker promises a readable MVCC head; a marker without one must not select an empty store. */
