@@ -642,6 +642,7 @@
         "evolution-curator::tests/curator.spec.ts",
         "evolution-curator::tests/instance-claim.spec.ts",
         "evolution-curator::tests/io-preference.spec.ts",
+        "evolution-curator::tests/llm-contract.spec.ts",
         "evolution-curator::tests/propose-keeps.spec.ts",
         "evolution-curator::tests/referenced-skills.spec.ts",
         "evolution-curator::tests/tree-lock-scope.spec.ts",
@@ -873,6 +874,7 @@
         "evolution-skill-discovery::tests/usage/io-evidence.spec.ts",
         "evolution-skill-health::tests/api.client.spec.ts",
         "evolution-skill-health::tests/health-presentation.spec.ts",
+        "evolution-skill-health::tests/panel.client.spec.ts",
         "evolution-skill-health::tests/routes.spec.ts",
         "evolution-ui::tests/diagnostics-presentation.spec.ts",
         "evolution-ui::tests/history-apply-order.spec.ts",
@@ -1389,6 +1391,7 @@
         "evolution-curator::tests/curator.spec.ts",
         "evolution-curator::tests/instance-claim.spec.ts",
         "evolution-curator::tests/io-preference.spec.ts",
+        "evolution-curator::tests/llm-contract.spec.ts",
         "evolution-curator::tests/propose-keeps.spec.ts",
         "evolution-curator::tests/referenced-skills.spec.ts",
         "evolution-curator::tests/tree-lock-scope.spec.ts",
@@ -1620,6 +1623,7 @@
         "evolution-skill-discovery::tests/usage/io-evidence.spec.ts",
         "evolution-skill-health::tests/api.client.spec.ts",
         "evolution-skill-health::tests/health-presentation.spec.ts",
+        "evolution-skill-health::tests/panel.client.spec.ts",
         "evolution-skill-health::tests/routes.spec.ts",
         "evolution-ui::tests/diagnostics-presentation.spec.ts",
         "evolution-ui::tests/history-apply-order.spec.ts",
@@ -2075,6 +2079,7 @@
         "evolution-curator::tests/curator.spec.ts",
         "evolution-curator::tests/instance-claim.spec.ts",
         "evolution-curator::tests/io-preference.spec.ts",
+        "evolution-curator::tests/llm-contract.spec.ts",
         "evolution-curator::tests/propose-keeps.spec.ts",
         "evolution-curator::tests/referenced-skills.spec.ts",
         "evolution-curator::tests/tree-lock-scope.spec.ts",
@@ -2345,6 +2350,7 @@
         "evolution-skill-discovery::tests/view-snapshot-store.spec.ts",
         "evolution-skill-health::tests/api.client.spec.ts",
         "evolution-skill-health::tests/health-presentation.spec.ts",
+        "evolution-skill-health::tests/panel.client.spec.ts",
         "evolution-skill-health::tests/routes.spec.ts",
         "evolution-ui::tests/diagnostics-presentation.spec.ts",
         "evolution-ui::tests/history-apply-order.spec.ts",
@@ -2487,7 +2493,7 @@
     },
     "pre-tag": {
       "gates": 69,
-      "specs": 505
+      "specs": 507
     },
     "ci-only": {
       "gates": 11,
@@ -2495,16 +2501,16 @@
     },
     "full(ci=off)": {
       "gates": 69,
-      "specs": 505
+      "specs": 507
     },
     "full(ci=on)": {
       "gates": 80,
-      "specs": 576
+      "specs": 578
     }
   },
   "specs": {
-    "total": 576,
-    "marked": 576,
+    "total": 578,
+    "marked": 578,
     "unmarked": 0
   }
 }
