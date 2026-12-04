@@ -7,9 +7,14 @@ import { settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type {} from '@deepseek-ai/dsh-evolution-core/io-registry'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { authorityFrom, homeFenceFrom } from '@deepseek-ai/dsh-evolution-core'
-import type { Fiber, Volatile } from '@deepseek-ai/cordis'
+import type { Fiber } from '@deepseek-ai/cordis'
+import { DEFAULT_QUALITY_WARN_STALE_AFTER_DAYS, validateCuratorSettings, type Config, type CuratorLiveNumberKey, type CuratorNumericKey, type CuratorPolicyFields, type CuratorSettings } from './settings.ts'
+import { gateConsolidations, referencedSkillNames, systemAction, TreeAdvancedError, type CuratorRunResult, type CuratorStateRecordShape } from './domain-helpers.ts'
+import { buildCuratorHealthView, type CuratorHealthRow } from './health-view.ts'
+export { gateConsolidations, referencedSkillNames, type CuratorRunResult, type CuratorStateRecordShape } from './domain-helpers.ts'
+export { DEFAULT_QUALITY_WARN_STALE_AFTER_DAYS, validateCuratorSettings, type Config, type CuratorSettings } from './settings.ts'
 import { randomUUID } from 'node:crypto'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { createUserMessage } from '@deepseek-ai/dsh-evolution-platform/values'
 import type { ContextFormed } from '@deepseek-ai/dsh-evolution-platform/contract'
 // 0.2.x replaced the shared `{ kind: 'plugin', plugin }` source with a merge-extensible
@@ -28,20 +33,9 @@ import { relatedSkillNames } from '@deepseek-ai/dsh-evolution-core/skills'
 import { SystemSkillWriter, skillBodyTarget, skillSupportTarget, type SkillWriteOp } from '@deepseek-ai/dsh-evolution-core/skills'
 import { type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 
-function systemAction(result: SkillWriteResult): SkillActionResult {
-  if (!result.ok) return { ok: false, message: result.message }
-  return {
-    ok: true,
-    message: result.message,
-    ...(result.noop === true ? { noop: true } : {}),
-    ...(result.path === undefined ? {} : { path: result.path }),
-    ...(result.normalizedFrontmatterFields === undefined ? {} : { normalizedFrontmatterFields: [...result.normalizedFrontmatterFields] }),
-  }
-}
-
 /** Shape of one history index file (only the field this reading needs). */
 type RawIndex = { versions?: unknown[] }
-import { eventsFile, readEvolutionEvents, writeProposalReport, type ProposalView } from '@deepseek-ai/dsh-evolution-core'
+import { writeProposalReport, type ProposalView } from '@deepseek-ai/dsh-evolution-core'
 import { EXTRACT_PROMPT_HASH } from '@deepseek-ai/dsh-evolution-core/extract'
 import { newSkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { foldCuratorFields, loadUsage, mutateUsage, type UsageMap } from '@deepseek-ai/dsh-evolution-core'
@@ -50,7 +44,6 @@ import { emptyRecord, loadSuppressedNames, updateSuppressedNames } from '@deepse
 // G2.4/C3: the review ceiling has ONE home (core's DEFAULT_REVIEW_TIMEOUT_MS) — this package used to
 // declare its own 120_000 beside it, which the bounds gate reports as a second home of the same number.
 import { DEFAULT_CURATOR_MODEL, DEFAULT_REVIEW_TIMEOUT_MS as DEFAULT_CURATOR_REVIEW_TIMEOUT_MS, MAX_TIMER_DELAY_MS, DEFAULT_SOFT_BODY_TOKENS, UPSTREAM_LIMIT_CHARS_PER_TOKEN, usageObserved } from '@deepseek-ai/dsh-evolution-core'
-import { lintSkill } from '@deepseek-ai/dsh-evolution-core/skills'
 import { newestUnitId } from './unit-undo-plan.ts'
 import { executeUnitUndo, type UnitUndoSink } from '@deepseek-ai/dsh-evolution-core/write'
 import { historyIndexFile, parseHistoryIndex } from '@deepseek-ai/dsh-evolution-core/skills'
@@ -58,227 +51,21 @@ import { resolveUnitMembers, staleRouteStubs } from '@deepseek-ai/dsh-evolution-
 import { computeDedupGroups, buildCuratorRunReport, computeLifecycleTransitions, computePrefixClusters, computeQualityScores, computeScopeView, parseCuratorNominations, renderCuratorReportMarkdown, type CuratorConsolidation, type CuratorNominations, type CuratorRunReport, type ScopeView } from '@deepseek-ai/dsh-evolution-core'
 import { planUnitUndoAcross, type UnitUndoMember, unitMembersAreComplete } from '@deepseek-ai/dsh-evolution-core/write'
 import { parseFrontmatter } from '@deepseek-ai/dsh-evolution-core/skills'
-import { type SkillHealthVerdict } from '@deepseek-ai/dsh-evolution-core/skills'
 import { evolutionHome, DEFAULT_CURATOR_INTERVAL_HOURS, DEFAULT_MIN_IDLE_HOURS, DEFAULT_STALE_AFTER_DAYS, DEFAULT_ARCHIVE_AFTER_DAYS, clampedNumber, clampOnce, liveBool, unwrapLive, pickWithPolicy, userSetKeys } from '@deepseek-ai/dsh-evolution-core'
-import { type SkillActionResult, type SkillWriteResult } from '@deepseek-ai/dsh-evolution-core/skills'
-import { DEFAULT_HEALTH_THRESHOLDS, softBodyTokenBudget } from '@deepseek-ai/dsh-evolution-core/skills'
+import { DEFAULT_HEALTH_THRESHOLDS, type SkillActionResult } from '@deepseek-ai/dsh-evolution-core/skills'
 import { INSTANCE_KEYS, sharedHomeAuthority, claimInstance, contentHash, isPresent, isUnknown, paramRowId, probeList, probeText, readNumberParam, releaseInstance, reportTime, reportsSweepLockTarget, sweepReports as sweepRunReports, sessionLastEventTime, transactIo } from '@deepseek-ai/dsh-evolution-core'
 import { entryTarget } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { SkillVersion } from '@deepseek-ai/dsh-evolution-core/skills'
 import { CURATOR_PROMPT, CURATOR_DRY_RUN_BANNER, PROMPT_BUNDLE, verifyPromptBundle } from '@deepseek-ai/dsh-evolution-core'
 import { blobPath } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
-import type { SkillHealthAssessment, SkillHealthThresholds } from '@deepseek-ai/dsh-evolution-core/skills'
-import type { CuratorStateRecord } from '@deepseek-ai/dsh-evolution-core/state'
 import type { EvolutionLlm } from '@deepseek-ai/dsh-evolution-core'
 import type { Session } from '@deepseek-ai/dsh-evolution-platform/contract'
-
-
-/** Quality-warned skills may turn stale after this many idle days (package-private tunable, P2-8). */
-
-const DEFAULT_QUALITY_WARN_STALE_AFTER_DAYS = 7
-
-/** B-10 (v18): the optional LLM nomination pass gets its own timeout so a
- * hung/unresponsive provider cannot hold the control-plane mutex forever
- * (`run()` never returns; `restore()`/`consolidate()` queue behind it).
- * 120s matches the review subagent default; the 32-bit ceiling is Node's
- * timer-delay limit (`AbortSignal.timeout` throws above it). */
-// (the ceiling is core's DEFAULT_REVIEW_TIMEOUT_MS, imported under this name above)
-// V27 G2.4: the timer ceiling is the core protocol constant (was a local copy).
-
-
 
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
     evolutionCurator: EvolutionCurator
-  }
-}
-
-export interface Config {
-  enabled?: boolean
-  /** Canonical registry id for the due-ness interval. G0/S0.3: the legacy alias
-   * `intervalHours` is migration/doctor input only; live rows use `curatorIntervalHours`. */
-  curatorIntervalHours?: Volatile<number | undefined>
-  staleAfterDays?: Volatile<number>
-  archiveAfterDays?: Volatile<number>
-  /** Skill-tree root for curator scope/snapshot/archive (D2, v11) — a custom
-   * root deployment (review/tool-skill-manage write another tree) must point
-   * the curator at the SAME tree or lifecycle decisions land on the default
-   * tree and never see the deployed skills. Empty uses skillsRoot(). */
-  root?: string
-  /** Spend one LLM review pass on stale candidates before the deterministic archive step. */
-  llmReview?: Volatile<boolean>
-  curatorProvider?: string
-  /** Quality-warned skills may turn stale after this many idle days. */
-  /** Deployment face since 0.21.0/G5: the quality-warning pair (this window and feedback's
-   * threshold) moved to the deployment rows together, so the field is a plain number — no
-   * `.volatile()`, no user layer, and the reader must not unwrap a reference that never arrives. */
-  qualityWarnStaleAfterDays?: number | undefined
-  /** Skip automatic runs while any session was active within this many hours (0 disables). */
-  minIdleHours?: Volatile<number>
-  /** When true (default), a missing `agents` service is treated as "no active
-   * session" (fail-open — the idle gate lets the run proceed); when false the
-   * gate fails closed and defers the run until activity can be measured. */
-  minIdleFailOpen?: Volatile<boolean>
-  /** Skill names excluded from the automated lifecycle. */
-  excludeSkillNames?: string[]
-  /** Include usage records whose created_by is not 'agent' in lifecycle decisions. */
-  manageUnmanaged?: boolean
-  /** Archive long-unused bundled skills too (with suppression against re-seeds). */
-  pruneBuiltins?: boolean
-  /** Static scheduled-task skill references; such skills never auto-transition. */
-  referencedSkillNames?: string[]
-  /** Start the interval timer on context ready (auto-curation). Default true. */
-  autoStart?: boolean
-  /** Seconds between host boot and the first automatic schedule check (restart catch-up). */
-  bootGraceSeconds?: number
-  /** Max tokens for the optional LLM nomination pass. */
-  curatorReviewMaxTokens?: Volatile<number>
-  /** Timeout (ms) for the optional LLM nomination pass (B-10, v18). */
-  curatorReviewTimeoutMs?: Volatile<number>
-  /** Structure-health soft body limit (estimated tokens). */
-  healthSoftBodyTokens?: Volatile<number>
-  /** Deprecated character line; converted once to `healthSoftBodyTokens`. */
-  healthSoftBodyChars?: Volatile<number>
-  /** Structure-health stamp-density ceiling per KB — see DEFAULT_HEALTH_THRESHOLDS. */
-  healthStampDensityPerKb?: Volatile<number>
-  /** Structure-health write-ghost floor: patches at/above with zero reads (A2). */
-  healthChurnMinPatches?: Volatile<number>
-}
-
-/** Curator behaviour a user may change (G3/S3.3). Field names are the CANONICAL
- * parameter ids from the registry, so the settings document, the params output,
- * the doctor report and the cards all spell one name. */
-export interface CuratorSettings {
-  /** Minimum hours between deterministic curation passes. */
-  curatorIntervalHours: number
-  /** Inactive days before a skill counts as stale. */
-  staleAfterDays: number
-  /** Inactive days before a stale skill is archived (>= staleAfterDays). */
-  archiveAfterDays: number
-  /** Age at which a low quality score starts warning. */
-  qualityWarnStaleAfterDays: number
-  /** Idle hours required before an automatic pass runs (0 disables the gate). */
-  minIdleHours: number
-  /** Let the idle gate open when the activity probe is unavailable. */
-  minIdleFailOpen: boolean
-  /** Enable the LLM nomination pass on top of the deterministic lifecycle. */
-  llmReview: boolean
-  /** Token budget of the curator LLM review. */
-  curatorReviewMaxTokens: number
-  /** Wall-clock bound of the curator LLM review. */
-  curatorReviewTimeoutMs: number
-  /** Body token line the health view judges against. */
-  healthSoftBodyTokens: number
-  /** Legacy character view of the same line; not used for judgment. */
-  healthSoftBodyChars: number
-  /** Stamp density per KB that flags log-like content in a body. */
-  healthStampDensityPerKb: number
-  /** Patches without a read that flag a write-ghost skill. */
-  healthChurnMinPatches: number
-}
-
-/** The policy-snapshot fields this group reads (structural, so core stays a leaf). */
-interface CuratorPolicyFields {
-  curatorIntervalHours?: number | undefined
-  staleAfterDays?: number | undefined
-  archiveAfterDays?: number | undefined
-}
-
-/** The section's numeric fields — the ones a malformed (NaN/Infinity) user value
- * must not reach a comparison as-is. */
-type CuratorLiveNumberKey = 'curatorIntervalHours' | 'staleAfterDays' | 'archiveAfterDays' | 'minIdleHours' | 'curatorReviewMaxTokens' | 'curatorReviewTimeoutMs' | 'healthSoftBodyTokens' | 'healthSoftBodyChars' | 'healthStampDensityPerKb' | 'healthChurnMinPatches'
-
-type CuratorNumericKey = 'curatorIntervalHours' | 'staleAfterDays' | 'archiveAfterDays'
-  | 'qualityWarnStaleAfterDays' | 'minIdleHours' | 'curatorReviewMaxTokens'
-  | 'curatorReviewTimeoutMs' | 'healthSoftBodyTokens' | 'healthSoftBodyChars' | 'healthStampDensityPerKb'
-  | 'healthChurnMinPatches'
-
-
-
-/**
- * The cross-field rule the schema cannot express (A2-17): an archive threshold
- * below the stale threshold makes the engine reactivate stale records instead of
- * archiving them, so a resolved pair that violates it is refused at WRITE time.
- * The runtime keeps its clamp for the carriers this hook never sees (the policy
- * snapshot and the plugin row).
- * @param value - the resolved section the platform hands the owner.
- */
-export function validateCuratorSettings(value: Pick<CuratorSettings, 'archiveAfterDays' | 'staleAfterDays'>): void {
-  if (value.archiveAfterDays < value.staleAfterDays) {
-    throw new Error(`archiveAfterDays (${value.archiveAfterDays}) must be >= staleAfterDays (${value.staleAfterDays})`)
-  }
-}
-
-/** Domain result of one curator pass; lifecycle outcome lives in the contract. */
-export interface CuratorRunResult {
-  stale: string[]
-  archived: string[]
-  errors: string[]
-  report: CuratorRunReport
-  skipped?: string
-  /** LLM nominations when the optional review pass is enabled (audit visibility). */
-  nominations?: CuratorNominations
-}
-
-/**
- * Persisted curator-state record. The base fields are the authoritative
- * `CuratorStateRecord` from evolution-state-storage; `schemaVersion` is an
- * optional on-disk shape marker the storage seam leaves untyped (kept for
- * legacy reads — 0.3.18, E-53).
- */
-export type CuratorStateRecordShape = CuratorStateRecord & { schemaVersion?: number }
-
-/**
- * Block LLM-nominated consolidations that would touch a gate-protected name:
- * exclude / referenced / suppressed skills must never merge (neither as the
- * source being archived nor as the umbrella being edited). Mirrors the control
- * plane's `consolidate()` guard; automatic nominations must pass the same gate.
- */
-export function gateConsolidations(
-  consolidations: CuratorConsolidation[],
-  gates: EvolutionGateSet | { exclude?: ReadonlySet<string>; referenced?: ReadonlySet<string>; suppressed?: ReadonlySet<string> },
-): CuratorConsolidation[] {
-  // Decision B: the same GateSet the lifecycle engine reads - and it now also
-  // blocks protected builtins (e.g. `plan`) that the name-set check missed.
-  // P3 (v15, verification pending): this gate covers marker/name protection for
-  // BOTH directions, but the merge-executor's own marker check is the last
-  // line of defence for `into` — `SkillLibrary.consolidate` calls
-  // `writeProtection(targetName)` (see skill-store.ts consolidate) and refuses
-  // pinned/bundled targets on its own. If that ever stops holding, this is
-  // where a `into` marker pre-filter must be added.
-  const gateSet = gates instanceof EvolutionGateSet ? gates : new EvolutionGateSet(gates)
-  return consolidations.filter(n => !gateSet.isBlocked(n.from) && !gateSet.isBlocked(n.into))
-}
-
-
-/**
- * G5 (in-use protection): which skills are POINTED AT by others, and by whom.
- *
- * Pure: derived from the bodies already in hand, using `relatedSkillNames` — the single reader of
- * that frontmatter field — so this map can never disagree with the catalog or the audit. The value
- * is a Set of SOURCES, not a boolean, because a refusal has to be able to name the referrers.
- * @param contents - skill name to its whole SKILL.md text.
- * @returns target name to the set of skills naming it; targets nobody names are absent.
- */
-export function referencedSkillNames(contents: ReadonlyMap<string, string>): Map<string, Set<string>> {
-  const referencedBy = new Map<string, Set<string>>()
-  for (const [owner, text] of contents) {
-    for (const target of relatedSkillNames(text, owner)) {
-      const sources = referencedBy.get(target) ?? new Set<string>()
-      sources.add(owner)
-      referencedBy.set(target, sources)
-    }
-  }
-  return referencedBy
-}
-
-/** Control-flow sentinel: the tree generation changed after the scan. */
-class TreeAdvancedError extends Error {
-  constructor() {
-    super('tree generation advanced after the scan')
-    this.name = 'TreeAdvancedError'
   }
 }
 
@@ -517,7 +304,7 @@ export class EvolutionCurator extends Service {
    * @returns the current plain value, or undefined when nothing supplied one.
    */
   private rowValue(key: CuratorLiveNumberKey): number | undefined {
-    return unwrapLive(this.config[key])
+    return unwrapLive((this.config as unknown as Record<CuratorLiveNumberKey, unknown>)[key]) as number | undefined
   }
 
   /**
@@ -629,7 +416,7 @@ export class EvolutionCurator extends Service {
     // that validation (G3.1 doctrine); falling back to the row value keeps a
     // malformed override from folding into a comparison or a timer.
     const number = (key: CuratorNumericKey, min: number, max?: number): number => {
-      const lower = row[key]
+      const lower = (row as unknown as Record<CuratorNumericKey, number>)[key]
       return clampedNumber(pick(key), lower, max === undefined ? { min } : { min, max })
     }
     return {
@@ -1405,27 +1192,7 @@ export class EvolutionCurator extends Service {
     // contradicting the cross-layer invariant both files document. Re-check at
     // the commit boundary; a hit skips the pass with the same structured shape
     // as the pre-run gate (one agents.list of cost, nothing applied).
-    if (!ignoreGates && settings.minIdleHours > 0 && this.recentSessionActive()) {
-      // v29 CUR-04: persist the seeded usage baseline even though the pass is
-      // skipped. `seedBaseline` stamped fresh `created_at` anchors for skills
-      // absent from the sidecar; discarding them made a busy host (every tick
-      // inside minIdleHours) re-seed a NEWER created_at on every attempt, so
-      // those skills could never reach staleAfterDays. Set-if-absent only —
-      // existing on-disk records are untouched. Best-effort: a persist failure
-      // downgrades to a warn (the next run re-seeds identically).
-      if (!dryRun) {
-        try {
-          await mutateUsage(root, this.io, (map) => {
-            for (const [name, record] of usage) {
-              if (!map.has(name)) map.set(name, { ...record })
-            }
-          }, { ...(this.currentHomeFence() === undefined ? {} : { fence: this.currentHomeFence() }) })
-        } catch (error) {
-          this.ctx.logger.warn(`evolution-curator: failed to persist the seeded usage baseline on a session-blocked run (${error instanceof Error ? error.message : String(error)})`)
-        }
-      }
-      // No `pre-curator-run` snapshot on the blocked path (v29 CUR-05): the
-      // report simply carries none, matching the other pre-run gate skips.
+    if (!ignoreGates && await this.blockedByActiveSession(settings, usage, root, dryRun)) {
       return {
         stale: [], archived: [], errors: [],
         report: this.skippedReport(runId, startedAt),
@@ -2044,6 +1811,27 @@ export class EvolutionCurator extends Service {
     return { archivedSkills, errors, suppressedChanged, consolidated: executedConsolidations }
   }
 
+  /**
+   * R2-07: the pre-snapshot and post-snapshot min-idle rechecks were 28 duplicated
+   * lines. One method now owns both the recheck and the set-if-absent seed persist.
+   * @returns true when an active session blocks this pass.
+   */
+  private async blockedByActiveSession(settings: CuratorSettings, usage: UsageMap, root: string, dryRun: boolean): Promise<boolean> {
+    if (settings.minIdleHours <= 0 || !this.recentSessionActive()) return false
+    if (!dryRun) {
+      try {
+        await mutateUsage(root, this.io, (map) => {
+          for (const [name, record] of usage) {
+            if (!map.has(name)) map.set(name, { ...record })
+          }
+        }, { ...(this.currentHomeFence() === undefined ? {} : { fence: this.currentHomeFence() }) })
+      } catch (error) {
+        this.ctx.logger.warn(`evolution-curator: failed to persist the seeded usage baseline on a session-blocked run (${error instanceof Error ? error.message : String(error)})`)
+      }
+    }
+    return true
+  }
+
   private recentSessionActive(): boolean {
     const settings = this.settings()
     const platform = this.ctx.get('evolutionPlatform') as {
@@ -2209,110 +1997,8 @@ export class EvolutionCurator extends Service {
     }, await this.protectedNameMap(), gates)
   }
 
-  /**
-   * Structure-health view (rc.73 A1, 008 design): degraded skills only,
-   * derived on demand — never persisted. Signals for review/curate proposals;
-   * the deterministic assessment stays here, refinement stays in the judgment
-   * layer.
-   */
-  async healthView(): Promise<Array<{
-    name: string
-    verdict: SkillHealthVerdict
-    dims: Omit<Pick<SkillHealthAssessment['dims'], 'bodyChars' | 'bodyTokens' | 'stampDensityPerKb' | 'supportGroups' | 'supportFiles' | 'churnPatches' | 'churnReads'>, 'bodyChars' | 'bodyTokens'> & { readonly bodyChars: number | null; readonly bodyTokens: number | null; readonly readable?: boolean }
-    findings: SkillHealthAssessment['findings']
-    hardCapHits?: number | null
-    protection?: string | null
-  }>> {
-    const settings = this.settings()
-    const thresholds: SkillHealthThresholds = {
-      softBodyTokens: settings.healthSoftBodyTokens,
-      stampDensityPerKb: settings.healthStampDensityPerKb,
-      churnMinPatches: settings.healthChurnMinPatches,
-      hardCapMinHits: DEFAULT_HEALTH_THRESHOLDS.hardCapMinHits,
-    }
-    const eventLog = await readEvolutionEvents(this.io, eventsFile(dirname(this.skills.root)))
-    const hardCapHits = new Map<string, number>()
-    for (const event of eventLog.events) {
-      if (event.type !== 'hard-cap' || event.target === undefined) continue
-      hardCapHits.set(event.target, (hardCapHits.get(event.target) ?? 0) + 1)
-    }
-    const usage = await loadUsage(this.skills.root, this.io)
-    // C observation window: before ANY observed read exists in the library,
-    // `view_count` zero is not evidence (reads were invisible pre-A2), so the
-    // churn dimension is suppressed — no counts reach the assessment at all.
-    const observed = usageObserved(usage)
-    // G2: ALL rows, not just the degraded ones. A view that omits healthy and unreadable rows cannot
-    // tell 'nothing is wrong' from 'nothing could be read', and the panel has no denominator.
-    type HealthRow = Awaited<ReturnType<EvolutionCurator['healthView']>>[number]
-    const rows: HealthRow[] = []
-    // One unreadable SKILL.md used to make model.list() reject, which the route surfaced as
-    // HTTP 400 and hid every other skill. Falling back to the tree names keeps the scan: each
-    // failed skill then arrives at assessHealth() === null and becomes an unreadable row.
-    let summaries: ReadonlyArray<{ name: string; protectedBy: string | null }>
-    try {
-      summaries = await this.skills.model.list()
-    } catch {
-      summaries = (await this.skills.treeNames()).map((name: string) => ({ name, protectedBy: null }))
-    }
-    for (const summary of summaries) {
-      const record = usage.get(summary.name)
-      const assessment = await this.skills.assessHealth(summary.name, thresholds, observed && record ? {
-        patchCount: record.patch_count,
-        readCount: record.view_count,
-        ...(eventLog.malformed ? { hardCapHits: null } : { hardCapHits: hardCapHits.get(summary.name) ?? 0 }),
-      } : eventLog.malformed ? { hardCapHits: null } : { hardCapHits: hardCapHits.get(summary.name) ?? 0 })
-      if (assessment !== null) {
-        rows.push({
-          name: summary.name,
-          verdict: assessment.verdict,
-          dims: assessment.dims,
-          findings: assessment.findings,
-          hardCapHits: eventLog.malformed ? null : (hardCapHits.get(summary.name) ?? 0),
-          ...(summary.protectedBy === null ? {} : { protection: summary.protectedBy }),
-        })
-        continue
-      }
-      // Unreadable: still a row, still says WHY — an absent measurement must never read as healthy.
-      const findings = lintSkill({
-        skillName: summary.name,
-        dims: {
-          bodyChars: null,
-          bodyTokens: null,
-          stampDensityPerKb: null,
-          stampHits: null,
-          supportGroups: 0,
-          supportFiles: null,
-          churnPatches: null,
-          churnReads: null,
-          hardCapHits: null,
-        },
-        softLineTokens: softBodyTokenBudget(thresholds),
-        overSoftLine: false,
-        overTwiceSoftLine: false,
-        stampLimitPerKb: thresholds.stampDensityPerKb,
-        churnMinPatches: thresholds.churnMinPatches,
-        hardCapMinHits: thresholds.hardCapMinHits,
-        readable: false,
-      })
-      rows.push({
-        name: summary.name,
-        verdict: 'unreadable',
-        dims: {
-          bodyChars: null,
-          bodyTokens: null,
-          stampDensityPerKb: null,
-          supportGroups: 0,
-          supportFiles: null,
-          churnPatches: null,
-          churnReads: null,
-          readable: false,
-        },
-        findings,
-        hardCapHits: eventLog.malformed ? null : (hardCapHits.get(summary.name) ?? 0),
-        ...(summary.protectedBy === null ? {} : { protection: summary.protectedBy }),
-      })
-    }
-    return rows
+  async healthView(): Promise<CuratorHealthRow[]> {
+    return await buildCuratorHealthView(this.skills, this.io, this.settings())
   }
 
   /** Whether the library has ANY observed read evidence (C observation-window gate for churn signals). */
