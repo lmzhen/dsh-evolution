@@ -29,7 +29,7 @@ import { defineTool } from '@deepseek-ai/dsh-evolution-platform/values'
 import type { Agent } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type {} from '@deepseek-ai/dsh-evolution-core/io-registry'
 import { clampOnce, liveBool, unwrapLive, contentHash, evolutionIoAdapter, DEFAULT_ARCHIVE_RETENTION_POLICY, DEFAULT_CITATION_POLICY, DEFAULT_REFERENCE_REWRITE_POLICY, DEFAULT_SKILL_LIMITS, DEFAULT_SKILL_VERSION_KEEP, DEFAULT_SUPPORT_FILE_CHAR_POLICY, paramRowId, policyStageLimits, userSetKeys, type PolicyStageFields, DSH_AUTHORING_STANDARDS, callingScope, isPresent, isUnknown, probePresent, probeUnknown, type Probe, SKILLS_GUIDANCE, SKILLS_GUIDANCE_SECTION_ORDER, computeDedupGroups, nearDuplicateSummaries, type SkillLimits } from '@deepseek-ai/dsh-evolution-core'
-import { DEFAULT_SKILL_WRITE_SUMMARY_CHARS, newSkillLibrary, normalizeChangeSummary, resolveExecOrigins, sessionReadSkillNames, sessionReadSupportFiles, authoringFeedback, parseFrontmatter, projectRestructureMarkdown, type ChangeSummary, type SkillActionResult, type SkillRestructureMove, type WriteOrigin } from '@deepseek-ai/dsh-evolution-core/skills'
+import { DEFAULT_SKILL_WRITE_SUMMARY_CHARS, newSkillLibrary, normalizeChangeSummary, resolveExecOrigins, sessionReadSkillNames, sessionReadSupportFiles, authoringFeedback, parseFrontmatter, projectRestructureMarkdown, projectSectionEdit, type ChangeSummary, type SkillActionResult, type SkillRestructureMove, type WriteOrigin } from '@deepseek-ai/dsh-evolution-core/skills'
 import { installSkillObservationListener } from './skill-observations.ts'
 import { SkillObservationStore, SkillWriteService, skillBodyTarget, skillSupportTarget, type SkillWritePlan, type SkillWritePlanResult, type SkillWriteServiceResult } from '@deepseek-ai/dsh-evolution-core/skills'
 import { fuzzyPatch } from '@deepseek-ai/dsh-evolution-core'
@@ -424,6 +424,21 @@ async function previewSkillWrite(library: PreviewLibrary, args: unknown): Promis
   }
   if (action === 'patch') {
     if (before === null) return { available: false, reason: '该技能没有可修补的正文' }
+    const section = operation.section
+    if (section !== undefined && section !== null) {
+      if (typeof section.heading !== 'string' || typeof section.content !== 'string') {
+        return { available: false, reason: '章节改写需要 heading 与 content，无法预览' }
+      }
+      const projected = projectSectionEdit(before, {
+        heading: section.heading,
+        content: section.content,
+        ...typeof section.start === 'string' ? { start: section.start } : {},
+        ...typeof section.end === 'string' ? { end: section.end } : {},
+      })
+      return projected.ok
+        ? bodyOnDisk(projected.markdown)
+        : { available: false, reason: projected.message }
+    }
     const patched = fuzzyPatch(before, operation.old_string ?? '', operation.new_string ?? '', operation.replace_all === true)
     return patched === null
       ? { available: false, reason: '暂存的旧文本不在当前正文里 —— 批准它会被拒绝' }
@@ -469,12 +484,18 @@ async function previewSkillWrite(library: PreviewLibrary, args: unknown): Promis
       : { available: true, path, before, after: null }
   }
   if (action === 'extract') {
-    const built = await buildExtractPlanFromLibrary(library, {
-      source: typeof operation.name === 'string' ? operation.name : '',
-      items: Array.isArray(operation.extract) ? operation.extract : [],
-      ...(operation.outcome === undefined ? {} : { outcome: operation.outcome }),
-      ...(operation.owner_covers === undefined ? {} : { ownerCovers: operation.owner_covers }),
-    })
+    // T1-05/B1-2: a staged record carries the exact plan the operator previewed;
+    // project THAT plan instead of rebuilding one from the tree (a rebuild can
+    // differ when the tree moved since staging).
+    const stagedPlan = operation.staged_extract_plan
+    const built = stagedPlan !== undefined
+      ? { ok: true as const, plan: stagedPlan }
+      : await buildExtractPlanFromLibrary(library, {
+        source: typeof operation.name === 'string' ? operation.name : '',
+        items: Array.isArray(operation.extract) ? operation.extract : [],
+        ...(operation.outcome === undefined ? {} : { outcome: operation.outcome }),
+        ...(operation.owner_covers === undefined ? {} : { ownerCovers: operation.owner_covers }),
+      })
     if (!built.ok) return { available: false, reason: built.message }
     const source = built.plan.source
     const target = built.plan.target.name

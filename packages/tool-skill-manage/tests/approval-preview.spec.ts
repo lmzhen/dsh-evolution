@@ -112,6 +112,33 @@ describe('the staged skill write preview', () => {
     expect(missing.reason).toContain('会被拒绝')
   })
 
+  it('T1-05: a section patch preview projects the same SKILL.md the write path stores', async () => {
+    const { root, preview } = await mount()
+    const body = BODY.replace('Body.\n', 'Body.\n\n## Extra\n\nDetail text.\n')
+    await writeFile(join(root, 'skills', 'preview-skill', 'SKILL.md'), body)
+    const answer = await preview({
+      operation: {
+        action: 'patch',
+        name: 'preview-skill',
+        section: { heading: 'Extra', content: 'New detail.' },
+        staged_from_sha256: contentHash(body),
+      },
+    }) as { available: boolean; after: string }
+    expect(answer.available).toBe(true)
+    expect(answer.after).toContain('## Extra\nNew detail.')
+    expect(answer.after).not.toContain('Detail text.')
+    const missing = await preview({
+      operation: {
+        action: 'patch',
+        name: 'preview-skill',
+        section: { heading: 'Absent', content: 'x' },
+        staged_from_sha256: contentHash(body),
+      },
+    }) as { available: boolean; reason: string }
+    expect(missing.available).toBe(false)
+    expect(missing.reason).toContain('章节改写被拒绝')
+  })
+
   it('B1-2: a restructure preview projects the moved section and its support file', async () => {
     const { preview, root } = await mount()
     const body = BODY.replace('Body.\n', 'Body.\n\n## Extra\n\nDetail text.\n')

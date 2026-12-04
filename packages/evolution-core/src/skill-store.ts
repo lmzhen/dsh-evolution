@@ -784,6 +784,38 @@ function planRestructureSections(body: string, moves: SkillRestructureMove[]): R
 }
 
 /** Project one restructure without writing: the operator preview and the store share the planner. */
+/**
+ * R2/T1-05: project one section edit to the exact SKILL.md the write path stores.
+ *
+ * The write path (`patchSectionCore`) and the approval preview both call this
+ * function, so the diff an operator approves and the bytes that land cannot be
+ * computed by two different implementations.
+ * @param markdown - the current SKILL.md.
+ * @param edit - heading plus replacement content (optionally a start/end sub-block).
+ * @returns the projected markdown (or a refusal), and whether nothing would change.
+ */
+export function projectSectionEdit(markdown: string, edit: SkillSectionEdit): { ok: true; markdown: string; noop: boolean } | { ok: false; message: string } {
+  if (typeof edit.heading !== 'string' || edit.heading.trim() === '') return { ok: false, message: '章节改写需要非空 heading。' }
+  const parts = splitFrontmatter(markdown)
+  if (!parts) return { ok: false, message: 'SKILL.md 没有有效的 frontmatter；拒绝章节改写。' }
+  const body = parts.body
+  const selection = selectSections(body, [{
+    heading: edit.heading,
+    ...edit.start === undefined ? {} : { start: edit.start },
+    ...edit.end === undefined ? {} : { end: edit.end },
+  }])
+  if (!selection.ok) return { ok: false, message: `章节改写被拒绝：${selection.message}` }
+  const section = selection.sections[0]
+  if (section === undefined) return { ok: false, message: '章节改写被拒绝：没有匹配的章节。' }
+  const lines = body.split('\n')
+  const start = section.anchorStart === undefined ? section.start + 1 : section.start
+  const end = section.end
+  const replacement = edit.content === '' ? [] : edit.content.replace(/\r\n/g, '\n').split('\n')
+  const nextBody = [...lines.slice(0, start), ...replacement, ...lines.slice(end)].join('\n')
+  const finalMd = joinFrontmatter(parts, nextBody)
+  return { ok: true, markdown: finalMd, noop: finalMd.trimEnd() === markdown.trimEnd() }
+}
+
 export function projectRestructureMarkdown(markdown: string, moves: SkillRestructureMove[]): { ok: true; body: string; sections: readonly PlannedRestructureSection[] } | { ok: false; message: string } {
   const parts = splitFrontmatter(markdown)
   if (!parts) return { ok: false, message: 'SKILL.md 没有有效的 frontmatter；拒绝重构。' }
@@ -2545,26 +2577,10 @@ export class SkillLibrary {
     if (md === null) return { ok: false, message: `技能「${name}」不存在。` }
     const verdict = anchorVerdict(anchor, md)
     if (verdict !== 'match') return anchorRefusalFile(name, 'SKILL.md', verdict)
-    const parts = splitFrontmatter(md)
-    if (!parts) return { ok: false, message: 'SKILL.md 没有有效的 frontmatter；拒绝章节改写。' }
-    const body = parts.body
-    const selection = selectSections(body, [{
-      heading: edit.heading,
-      ...edit.start === undefined ? {} : { start: edit.start },
-      ...edit.end === undefined ? {} : { end: edit.end },
-    }])
-    if (!selection.ok) return { ok: false, message: `章节改写被拒绝：${selection.message}` }
-    const section = selection.sections[0]
-    if (section === undefined) return { ok: false, message: '章节改写被拒绝：没有匹配的章节。' }
-    const lines = body.split('\n')
-    // Whole-section: keep the heading itself and replace only the content
-    // after it. Sub-block: replace the selected inclusive lines.
-    const start = section.anchorStart === undefined ? section.start + 1 : section.start
-    const end = section.end
-    const replacement = edit.content === '' ? [] : edit.content.replace(/\r\n/g, '\n').split('\n')
-    const nextBody = [...lines.slice(0, start), ...replacement, ...lines.slice(end)].join('\n')
-    const finalMd = joinFrontmatter(parts, nextBody)
-    if (finalMd.trimEnd() === md.trimEnd()) return { ok: true, message: `技能「${name}」未变更：章节内容一致，未写入。`, noop: true, path: dir, after: md }
+    const projected = projectSectionEdit(md, edit)
+    if (!projected.ok) return { ok: false, message: projected.message }
+    const finalMd = projected.markdown
+    if (projected.noop) return { ok: true, message: `技能「${name}」未变更：章节内容一致，未写入。`, noop: true, path: dir, after: md }
     const result = await this.update(name, finalMd, origin, { sha256: contentHash(md) })
     if (!result.ok) return result
     return { ok: true, message: `已更新「${name}」的「${edit.heading}」章节（正文 ${md.length} → ${finalMd.length} 字符）。`, path: dir, ...(result.after === undefined ? {} : { after: result.after }), ...(result.warnings === undefined ? {} : { warnings: result.warnings }) }
