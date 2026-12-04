@@ -197,7 +197,9 @@ export const name = 'evolution-io-platform'
 export const inject = ['evolutionIo', 'fs']
 
 /**
- * Register the platform provider as the default IO backend.
+ * Register the platform provider as an OPTIONAL backend. It is not the default:
+ * `io-node` is the one provider that declares `default: true`, so a host with
+ * both mounted still resolves the node backend for a nameless `provider()`.
  * @param ctx - plugin context carrying `evolutionIo` and `fs`.
  */
 export function apply(ctx: Context): void {

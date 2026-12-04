@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import EvolutionIoRegistry from '../src/io-registry.ts'
+import * as NodeIo from '../src/io-node.ts'
 import { apply as mountPlatformIo } from '../src/io-platform.ts'
 import { SkillLibrary } from '../src/skill-store.ts'
 import { DEFAULT_SKILL_LIMITS } from '../src/limits.ts'
@@ -34,4 +35,14 @@ it('runs the real skill write path on the platform filesystem backend', async ()
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+it('API-3-08: the platform provider is optional; io-node keeps the default', async () => {
+  const ctx = new Context()
+  new LocalFileSystem(ctx, { cwd: await mkdtemp(join(tmpdir(), 'evolution-platform-default-')), diffBasisMaxBytes: 1_048_576 })
+  await ctx.plugin(EvolutionIoRegistry)
+  await ctx.plugin(NodeIo)
+  await ctx.plugin({ apply: mountPlatformIo, inject: ['evolutionIo', 'fs'] })
+  const registry = ctx.get('evolutionIo') as { provider(): { name?: string } }
+  expect(registry.provider().name).toBe('node')
 })
