@@ -37,6 +37,6 @@ const result = spawnSync(esbuild, [
 ], { cwd: repoRoot, stdio: 'inherit', shell: process.platform === 'win32' })
 if (result.error) throw result.error
 if ((result.status ?? 1) !== 0) process.exit(result.status ?? 1)
-const bundleSha256 = sha(readFileSync(bundlePath))
+const bundleSha256 = sha(Buffer.from(readFileSync(bundlePath, 'utf8').replace(/\r\n/g, '\n')))
 writeFileSync(manifestPath, JSON.stringify({ schemaVersion: 1, entry: 'src/index.js', bundle: 'src/index.bundle.js', bundleSha256, sourceSha256, sourceFiles }, null, 2) + '\n')
 console.log('bundle-source: source=' + sourceSha256.slice(0, 12) + ' bundle=' + bundleSha256.slice(0, 12))

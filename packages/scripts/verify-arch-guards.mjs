@@ -73,8 +73,9 @@
  *       registered: read failure and "nothing is there" are different states
  *       (the read three-state discipline); each entry names its migration path.
  *       0.3.78 (B3): the four registered debts landed on probeList/probeMtime
- *       (evolution-core/src/probe.ts) and SWALLOW_CATCH is EMPTY — the rule now
- *       bites only NEW two-state reads.
+ *       (evolution-core/src/probe.ts); three deliberate legacy exceptions remain
+ *       in SWALLOW_CATCH (each names why it is safe), and the rule bites only NEW
+ *       two-state reads.
  *   N15. a family code anchor (`evolution-core/src/x.ts:42`, and since v46 S2.7 also the bare
  *       `file.mjs:42` form when the basename is unique) must resolve in EVERY citation surface —
  *       Markdown, script comments and source comments:
@@ -843,28 +844,13 @@ function wakeLocalKeys(text) {
 // N14 (P5): a durable-read failure degraded to 'absent'. Key = 'try {<100 chars>} catch -> absent'.
 const CATCH_ABSENT_RE = /catch\s*(?:\([^)]*\))?\s*\{/g
 const DURABLE_READ_RE = /\b(?:readSkillProbe|readSupportFileProbe|readSupportFile|readFile|readdir|statSync|readText|list|listFiles)\s*\(/
-// v41 phase-1 follow-up: the migration the entries below name has LANDED —
-// `evolution-core/src/probe.ts` exports the read three-state
-// (`Probe<T>` = present | absent | unknown{reason}) and its first real
-// consumer is `tool-skill-manage`'s catalogWinner ({ winner, unverifiable }
-// allowed the illegal combination, so the union replaced it). The remaining
-// entries below still describe their own site; their "migrate to the union"
-// tail is the checklist for the next pass, not a re-design.
-// B3 / G4 (0.3.78): the four remaining debts are CLEARED — every durable read
-// behind them now goes through probeList/probeMtime (probe.ts), so an
-// unreadable store is unknown{reason} and only a genuinely missing path (or
-// the backend's own "missing reads as empty", rc.50 P2-4) is absent:
-//   - evolution-commands' fs adapter returns null for ENOENT/ENOTDIR only and
-//     RETHROWS every other stat failure, which probeMtime reports as unknown;
-//   - skill-store's listSupportFiles answers Probe<string[]> (a partial listing
-//     is unknown, never a short list that reads as complete);
-//   - skill-store's listSnapshots answers Probe<...> and BOTH consumers respect
-//     it: retention prunes nothing it cannot enumerate, and the restore refuses
-//     with the read reason instead of "No skill snapshot available";
-//   - evolution-curator's latestReport/retainReports separate a missing reports
-//     directory from an unreadable one (the warn names the failure).
-// The register stays EMPTY on purpose: it is a defect list, and the whole list
-// landed. A new entry means a new two-state read — migrate it, do not grow this.
+// v41/B3 (0.3.78): `evolution-core/src/probe.ts` owns the read three-state
+// (`Probe<T>` = present | absent | unknown{reason}); the four migrations this
+// register used to track have landed (evolution-commands' fs adapter,
+// listSupportFiles, listSnapshots, and latestReport/retainReports all separate
+// unknown from absent). Three deliberate legacy exceptions remain below, each
+// with its own safe reason. A new entry means a new two-state read — migrate it,
+// do not grow this.
 const SWALLOW_CATCH = new Map([
   ['evolution-skill-discovery/src/main-entry.ts :: try {const text = await io.readText(isAbsolute(path) ? path : resolve(cwd, path)) return text === null ? } catch -> absent', 'unreadable policy layer is optional; the warning is emitted and the configured fallback is used'],
   ['evolution-merge/src/domain/staging-index.ts :: try {raw = await io.readText(stagingIndexPath(home, rowId))} catch -> absent', 'missing staging index means no entry'],
@@ -1769,18 +1755,8 @@ function walk(dir) {
           }
         }
       }
-      // N31 (G3/3.2): bounded stores live in ONE ledger. Both directions live in the pure helper so
-      // the startup self-test can prove it bites (a re-spelled check witnesses nothing).
-      if (rel.includes("/src/")) {
-        const reader = (relPath) => {
-          // The ledger writes repo-friendly paths (packages/...), while this guard resolves against the
-          // packages root: normalize once here instead of forcing the ledger to know the guard's root.
-          const normalized = relPath.startsWith("packages/") ? relPath.slice("packages/".length) : relPath
-          const full = join(root, normalized)
-          return existsSync(full) ? readFileSync(full, "utf8") : null
-        }
-        for (const message of storeLedgerViolations(reader)) violations.push(message)
-      }
+      // N31 (G3/3.2): bounded stores live in ONE ledger — judged ONCE after the
+      // file walk (GAP-10: this used to rerun the whole ledger scan per src file).
       // N13a (P5): a must-execute payload may not ride the non-waking primitive.
       if (rel.includes('/src/')) {
         for (const match of inertText(text).matchAll(AGENT_INJECT_RE)) {
@@ -1912,6 +1888,21 @@ function walk(dir) {
       }
     }
   }
+}
+
+// N31 (G3/3.2): bounded stores live in ONE ledger — judged ONCE after the file
+// walk (GAP-10: this used to rerun the whole ledger scan for every src file).
+// Both directions live in the pure helper so the startup self-test can prove it
+// bites (a re-spelled check witnesses nothing).
+{
+  const reader = (relPath) => {
+    // The ledger writes repo-friendly paths (packages/...), while this guard resolves against the
+    // packages root: normalize once here instead of forcing the ledger to know the guard's root.
+    const normalized = relPath.startsWith("packages/") ? relPath.slice("packages/".length) : relPath
+    const full = join(root, normalized)
+    return existsSync(full) ? readFileSync(full, "utf8") : null
+  }
+  for (const message of storeLedgerViolations(reader)) violations.push(message)
 }
 
 // N38 / N39 predicates live HERE (top level) so the rule, its detector and its probe all read the

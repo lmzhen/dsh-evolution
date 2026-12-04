@@ -31,7 +31,7 @@ const sourceSha256 = sha(Buffer.from(sourceFiles.map(file => file.path + '\0' + 
 const problems = []
 if (sourceSha256 !== manifest.sourceSha256) problems.push('source fingerprint changed')
 if (JSON.stringify(sourceFiles) !== JSON.stringify(manifest.sourceFiles)) problems.push('source file list/hash changed')
-if (sha(readFileSync(bundlePath)) !== manifest.bundleSha256) problems.push('bundle bytes changed')
+if (sha(Buffer.from(readFileSync(bundlePath, 'utf8').replace(/\r\n/g, '\n'))) !== manifest.bundleSha256) problems.push('bundle bytes changed')
 if (problems.length > 0) {
   console.error('verify-bundle-fresh: ' + problems.join('; ') + '; run `node scripts/bundle-source.mjs` in an environment with esbuild')
   process.exit(1)
