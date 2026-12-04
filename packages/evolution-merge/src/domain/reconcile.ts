@@ -15,6 +15,7 @@ import { pairLedger } from './pair-ledger.ts'
 import { planSkippedExpiry } from './skipped-expiry.ts'
 import { presentStage, readAllStages, readStageTree, writeStageIndex, type StageEntry } from './stage-aggregate.ts'
 import { pendingExpiry, type LiveRowFacts } from './live-facts.ts'
+import { expirePendingInTx } from './expiry-write.ts'
 import type { V4Row } from './row-v4.ts'
 
 export const RECONCILE_REPORT_VERSION = 1
@@ -121,8 +122,7 @@ export async function reconcileMergeState(options: ReconcileOptions): Promise<Re
           if (removed.ok) actions.push({ kind: 'source-gone', rowId: row.id, from: 'pending', to: 'removed', code: 'source-gone', detail: [row.a, row.b].filter(name => !options.live?.managed(name)).join(', ') })
           continue
         }
-        const moved = tx.transition(row.id, { type: 'expired', kind }, current.version)
-        if (moved.ok) actions.push({ kind: 'pending-expired', rowId: row.id, from: 'pending', to: 'pending', code: kind })
+        if (expirePendingInTx(tx, row.id, kind)) actions.push({ kind: 'pending-expired', rowId: row.id, from: 'pending', to: 'pending', code: kind })
         continue
       }
       if (row.state !== 'approved') continue
