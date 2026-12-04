@@ -569,6 +569,28 @@ describe('evolution-curator', () => {
     expect(fat?.verdict).toBe('needs-restructure')
   })
 
+  it('R2-10: an unreadable row carries the same protection/hard-cap fields as a readable row', async () => {
+    const home = await tempHome('dsh-curator-health-unreadable-')
+    const ctx = activationReadyContext()
+    await ctx.plugin(EvolutionIoRegistry)
+    await ctx.plugin(NodeIo)
+    await ctx.plugin(EvolutionCurator)
+    const skills = ctx.evolutionCurator.skills
+    await skills.create('broken-skill', '---\nname: broken-skill\ndescription: b\n---\n\nBody.\n', 'foreground')
+    await writeFile(join(home, 'skills', 'broken-skill', '.pinned'), '')
+    const original = skills.assessHealth.bind(skills)
+    ;(skills as unknown as { assessHealth: () => Promise<null> }).assessHealth = async () => null
+    try {
+      const rows = await ctx.evolutionCurator.healthView()
+      const broken = rows.find(row => row.name === 'broken-skill')
+      expect(broken?.verdict).toBe('unreadable')
+      expect(broken?.protection).toBeTruthy()
+      expect(broken?.hardCapHits).toBe(0)
+    } finally {
+      ;(skills as unknown as { assessHealth: typeof original }).assessHealth = original
+    }
+  })
+
   it('healthView folds usage churn into the assessment (A2 write-ghost)', async () => {
     await tempHome('dsh-curator-churn-')
     const ctx = activationReadyContext()

@@ -2341,6 +2341,8 @@ export class EvolutionCurator extends Service {
           readable: false,
         },
         findings,
+        hardCapHits: eventLog.malformed ? null : (hardCapHits.get(summary.name) ?? 0),
+        ...(summary.protectedBy === null ? {} : { protection: summary.protectedBy }),
       })
     }
     return rows
