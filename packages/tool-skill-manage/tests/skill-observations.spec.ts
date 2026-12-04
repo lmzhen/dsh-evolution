@@ -108,6 +108,17 @@ describe('skill fs observation listener', () => {
 
     expect(store.requirePresent(owner.agent.session, observedTarget(root, 'my-skill'))).toEqual({ kind: 'unobserved' })
   })
+  it('T1-03: an unreadable/missing observed path never throws into the platform', async () => {
+    const ctx = new Context()
+    const root = await makeRoot()
+    installSkillObservationListener(ctx, root)
+    const owner = { agent: { session: {} } }
+    const missing = join(root, 'ghost-skill', 'SKILL.md')
+    expect(() => {
+      ctx.emit('fs/observed', fsTarget(missing), { kind: 'present', version: 'stale' }, owner)
+    }).not.toThrow()
+  })
+
   it('bridges a skill tool result into a read-time observation (H5b)', async () => {
     const ctx = new Context()
     const root = await makeRoot()

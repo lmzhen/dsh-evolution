@@ -9,7 +9,7 @@
  *
  * @module @deepseek-ai/dsh-tool-skill-manage/skill-observations
  */
-import { readFileSync, statSync } from 'node:fs'
+import { closeSync, fstatSync, openSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-fs'
@@ -78,31 +78,51 @@ export function installSkillObservationListener(ctx: Context, root: string, stor
     recordSkillToolRead(store, root, session, resultText(data?.message?.content))
   })
   ctx.on('fs/observed', (fsTarget, observation, actor) => {
-    if (observation.kind !== 'present') return
-    const owner = (actor as ObservationActor)?.agent?.session
-    if (owner === undefined) return
-
-    // The platform event carries its FsVersion, not content. Read the bytes only
-    // when the platform version still matches before/after the read: if a writer
-    // changed the file between the tool's read and this listener, no observation
-    // is recorded (the next write must re-read), never a newer-content licence.
-    const hostPath = String(fsTarget.targetKey)
-    const version = String(observation.version)
-    if (skillPlatformVersion(hostPath) !== version) return
-    let content: string
+    // T1-03: the platform requires this handler to be synchronous and
+    // non-throwing. Pure path checks run before ANY IO; every IO failure is
+    // absorbed here instead of escaping into the platform's read tool.
     try {
-      content = readFileSync(hostPath, 'utf8')
+      if (observation.kind !== 'present') return
+      const owner = (actor as ObservationActor)?.agent?.session
+      if (owner === undefined) return
+      const hostPath = String(fsTarget.targetKey)
+      // Ownership is a pure path question — decide it before touching the file.
+      const recorded = skillTargetFromHostPath(root, hostPath)
+      if (recorded === undefined) return
+      const identityKey = skillHostIdentity(hostPath)
+      if (identityKey === undefined) return
+      // The platform event carries its FsVersion, not content. Open ONCE and use
+      // fstat/read on the same handle: two independent stat probes could agree
+      // while the bytes changed between them (Windows metadata lag), which would
+      // grant a newer-content licence.
+      const version = String(observation.version)
+      let fd: number | undefined
+      let content: string
+      try {
+        fd = openSync(hostPath, 'r')
+        const info = fstatSync(fd, { bigint: true })
+        if (!info.isFile()) return
+        if (platformVersionOf(info) !== version) return
+        content = readFileSync(fd, 'utf8')
+      } catch {
+        return
+      } finally {
+        if (fd !== undefined) {
+          try { closeSync(fd) } catch { /* already closed */ }
+        }
+      }
+      store.record(owner, { ...recorded, identityKey }, { kind: 'present', version: contentHash(content) })
     } catch {
-      return
+      // A throwing observation handler would surface inside the platform read
+      // tool that emitted the event; observation is advisory.
     }
-    if (skillPlatformVersion(hostPath) !== version) return
-    const recorded = skillTargetFromHostPath(root, hostPath)
-    if (recorded === undefined) return
-    const identityKey = skillHostIdentity(hostPath)
-    if (identityKey === undefined) return
-    store.record(owner, { ...recorded, identityKey }, { kind: 'present', version: contentHash(content) })
   })
   return store
+}
+
+/** One filesystem stat's platform tuple; the handler derives it from the SAME fd it reads. */
+function platformVersionOf(info: { dev: bigint; ino: bigint; size: bigint; mtimeNs: bigint; ctimeNs: bigint }): string {
+  return `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`
 }
 
 /**
@@ -114,5 +134,5 @@ export function installSkillObservationListener(ctx: Context, root: string, stor
 export function skillPlatformVersion(hostPath: string): string | undefined {
   const info = statSync(hostPath, { bigint: true, throwIfNoEntry: false })
   if (info === undefined || !info.isFile()) return undefined
-  return `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`
+  return platformVersionOf(info)
 }

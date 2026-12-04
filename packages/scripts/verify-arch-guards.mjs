@@ -342,6 +342,10 @@ const RAW_WRITE_REGISTER = new Set([
   // W9-state-lock: the migration/state lock lives under the evolution home and the
   // platform withFileLock requires its parent; creating that directory is lock protocol,
   // not a second state medium (the bytes still go through transactIo / createTextIfAbsent).
+  // read-only observation (audit T1-03): open/fstat/read on ONE handle binds the
+  // platform version to the exact bytes; the module never writes (all mutation
+  // goes through the IO seam). The single-handle read is the point of the rule.
+  'tool-skill-manage/src/skill-observations.ts',
   'evolution-core/src/state/index.ts',
   'evolution-core/src/state/migrate.ts',
   'evolution-core/src/authority.ts',
