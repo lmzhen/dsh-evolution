@@ -17,11 +17,12 @@ export const guards = [
   }),
 
   gate("gate-02", {
-    kind: "toolchain",
+    kind: "script",
     tree: "overlay",
-    title: "`node node_modules/oxlint/bin/oxlint -c packages/evolution/oxlint.release.json packages/evolution --ignore-pattern '**/tests/**' --ignore-pattern '**/vendor/**' --ignore-pattern '**/scripts/**' -A style`",
-    argv: ["node","node_modules/oxlint/bin/oxlint","-c","packages/evolution/oxlint.release.json","packages/evolution","--ignore-pattern","**/tests/**","--ignore-pattern","**/vendor/**","--ignore-pattern","**/scripts/**","-A","style"],
+    title: "`node packages/evolution/scripts/verify-lint.mjs node_modules/oxlint/bin/oxlint`（平台 `.oxlintrc.json` 单一规则源；generated/archive 忽略；样式类不入本门禁；既有非样式问题按 `lint-waivers.json` 行级登记，新违规即红）",
+    argv: ["node","packages/evolution/scripts/verify-lint.mjs","node_modules/oxlint/bin/oxlint"],
     lanes: ["local","ci-static"],
+    timeoutMs: 600000,
   }),
 
   gate("gate-05", {

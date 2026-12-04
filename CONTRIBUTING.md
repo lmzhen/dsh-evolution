@@ -36,7 +36,7 @@ The same registry decides each row's lane (`local`/`pre-tag`/`ci-static`/`ci-uni
 | # | Command | Working tree |
 |---|---|---|
 | 1 | `node packages/evolution/scripts/verify-family-types.mjs` | overlay |
-| 2 | `node node_modules/oxlint/bin/oxlint -c packages/evolution/oxlint.release.json packages/evolution --ignore-pattern '**/tests/**' --ignore-pattern '**/vendor/**' --ignore-pattern '**/scripts/**' -A style` | overlay |
+| 2 | `node packages/evolution/scripts/verify-lint.mjs node_modules/oxlint/bin/oxlint`（平台 `.oxlintrc.json` 单一规则源；generated/archive 忽略；样式类不入本门禁；既有非样式问题按 `lint-waivers.json` 行级登记，新违规即红） | overlay |
 | 3 | `node node_modules/vitest/vitest.mjs run packages/evolution -c packages/evolution/scripts/vitest.family.config.mjs --maxWorkers=2` | overlay |
 | 4 | `node packages/evolution/scripts/build-lib.mjs` | overlay |
 | 5 | `node packages/evolution/scripts/smoke-built-entries.mjs packages/evolution` | overlay |

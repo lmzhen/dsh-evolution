@@ -1,0 +1,2808 @@
+{
+  "version": 1,
+  "scope": "gate-02 (verify-lint.mjs) legacy findings: platform .oxlintrc.json rules, non-style, outside generated/archive/vendor/scripts/tests. Match key = file + rule + trimmed source line.",
+  "owner": "scripts/gates",
+  "reason": "PKG-08: the deleted packages/oxlint.release.json switched four write-path type rules off package-wide; the platform rule set is now the single source and these are its existing findings in the family tree.",
+  "plan": "Burn down rule by rule (fix the finding, then delete its row); do not renew. New findings are never registered here — fix them.",
+  "expiry": "0.65.0",
+  "files": {
+    "packages/evolution/evolution-activity/src/feedback/index.ts": [
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 27,
+        "text": "type Context = CordisContext & HostContext"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 143,
+        "text": "constructor(io?: IoLike, home = evolutionRoot(), pathOverride?: string, warn: (message: string) => void = () => {}, fence?: { run<T>(body: () => Promise<T>): Promise<T> } | undefined, service?: StoreServiceSource) {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 955,
+        "text": "liveHomeFence(ctx as unknown as { get(name: string): unknown }, evolutionHome()),"
+      },
+      {
+        "rule": "typescript(unbound-method)",
+        "line": 984,
+        "text": "const previousRecord = feedback.record"
+      }
+    ],
+    "packages/evolution/evolution-activity/src/index.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 412,
+        "text": "const fence = homeFenceFrom(ioCtx as unknown as { get(name: string): unknown })"
+      },
+      {
+        "rule": "typescript(require-await)",
+        "line": 450,
+        "text": "foldActivity(async (current) => {"
+      },
+      {
+        "rule": "typescript(require-await)",
+        "line": 468,
+        "text": "foldActivity(async (current) => {"
+      }
+    ],
+    "packages/evolution/evolution-activity/src/threat/index.ts": [
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 10,
+        "text": "type Context = CordisContext & HostContext"
+      }
+    ],
+    "packages/evolution/evolution-approval/src/index.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 314,
+        "text": "if (typeof disposer === 'function') this.ctx.effect(() => disposer as () => void, 'evolution-approval: settings presentation')"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 328,
+        "text": "await state.reload?.()"
+      }
+    ],
+    "packages/evolution/evolution-approval/src/routes.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 216,
+        "text": "return await decide(current => approval.release!(current), id)"
+      }
+    ],
+    "packages/evolution/evolution-client-kit/src/presentation/action-menu.ts": [
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 47,
+        "text": "export function renderPlatformMenu(primitives: MenuPrimitives, actions: readonly RowMenuAction[], label: string, style: Record<string, string | number>, className?: string | undefined): ReactNode {"
+      }
+    ],
+    "packages/evolution/evolution-client-kit/src/workspace.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 28,
+        "text": "const byId = seat?.list?.getSnapshot?.()?.byId ?? {}"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 47,
+        "text": "const row = workspaces?.list?.getSnapshot?.()?.items?.find(item => item.sessionIds?.includes(sessionId) === true)"
+      }
+    ],
+    "packages/evolution/evolution-commands/src/diagnostics-route.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 53,
+        "text": "const locale = options.locale ?? (() => 'zh' as HostLocale)"
+      }
+    ],
+    "packages/evolution/evolution-commands/src/doctor-view.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 404,
+        "text": "if (typeof profile?.dir !== 'string' || typeof profile?.installAnchor !== 'string') return undefined"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 523,
+        "text": "const enabledFamilyBundles = selectedProfileBundles ?? (platformHasEnabled ? platformFamilyRows?.filter(row => row.enabled).map(row => row.name) : undefined)"
+      }
+    ],
+    "packages/evolution/evolution-commands/src/doctor.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 856,
+        "text": "confidence: (runtimeFlags === undefined ? 'inferred' : 'declared') as 'declared' | 'inferred',"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 893,
+        "text": "const probed = await probeBounded(() => service.doctorFact!(), 'merge doctor', locale)"
+      }
+    ],
+    "packages/evolution/evolution-commands/src/host-commands/handlers.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 60,
+        "text": "ctx: context.ctx as DoctorCommandContext['ctx'],"
+      }
+    ],
+    "packages/evolution/evolution-commands/src/host-locale.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 17,
+        "text": "const value = settings?.describe?.({ redactSecrets: false })?.find(entry => entry.ns === 'locale')?.value"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 33,
+        "text": "const template = HOST_COMMANDS[key][locale] ?? HOST_COMMANDS[key].zh"
+      }
+    ],
+    "packages/evolution/evolution-commands/src/index.ts": [
+      {
+        "rule": "typescript(no-dynamic-delete)",
+        "line": 248,
+        "text": "if (match !== null && !kept.has(match[1]!)) delete next[key]"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 248,
+        "text": "if (match !== null && !kept.has(match[1]!)) delete next[key]"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 258,
+        "text": "fence?: { run<T>(body: () => Promise<T>): Promise<T> } | undefined,"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 259,
+        "text": "store?: StoreReportsQuery | undefined,"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 305,
+        "text": "return { ...(written ? { resultRef: path } : {}), fileWritten }"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 320,
+        "text": "async function readRunReport(io: EvolutionIoLike, record: RunRecord, locale: HostLocale, store?: StoreReportsQuery | undefined): Promise<{ kind: 'present'; text: string; report: Partial<MaintainReportRecord> } | { kind: 'missing' } | { kind: 'unknown'; reason: string }> {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 386,
+        "text": "if (typeof disposer === 'function') scope.effect(() => disposer as () => void, 'evolution-commands: settings presentation')"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 561,
+        "text": "if (def === undefined || isParseFailure(command)) break"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 725,
+        "text": "const opened = await withReviewContext({ reviewId: runId, runId, reads: new Set<string>() }, async () => await channel.open!({"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 726,
+        "text": "parent: agent as never,"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 731,
+        "text": "...(invocation.signal === undefined ? {} : { signal: invocation.signal }),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 803,
+        "text": ".replace('%HEADING%', heading ?? 'whole skill')"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 815,
+        "text": "...(heading === undefined ? {} : { heading }),"
+      },
+      {
+        "rule": "typescript(no-confusing-void-expression)",
+        "line": 825,
+        "text": "new Promise<boolean>(resolve => setTimeout(() => resolve(false), GOVERNANCE_REPORT_TIMEOUT_MS)),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 836,
+        "text": "parent: agent as never,"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 860,
+        "text": "await runs.settle(run.id, { state, ...(wrote ? { resultRef: reportPath } : {}), ...(failure === undefined ? {} : { failure }) })"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 1041,
+        "text": "const library = newSkillLibrary({ authority: authorityFrom({ origin: 'foreground' }), config: { root: skillsRootValue }, io: ioRegistry.provider(), ctx, ...(mutationLockFrom(ctx) === undefined ? {} : { mutationLock: mutationLockFrom(ctx)! }) })"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 1165,
+        "text": "const library = newSkillLibrary({ authority: authorityFrom({ origin: 'foreground' }), config: { root: skillsRootValue }, io: ioRegistry.provider(), ctx, ...(mutationLockFrom(ctx) === undefined ? {} : { mutationLock: mutationLockFrom(ctx)! }) })"
+      }
+    ],
+    "packages/evolution/evolution-commands/src/registry.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 46,
+        "text": "const header = HOST_COMMANDS['help.subcommands'][locale] ?? HOST_COMMANDS['help.subcommands'].en"
+      }
+    ],
+    "packages/evolution/evolution-core/src/authority-plugin.ts": [
+      {
+        "rule": "typescript(no-unnecessary-boolean-literal-compare)",
+        "line": 32,
+        "text": "keyed: config.keyedSkillLocks === true,"
+      }
+    ],
+    "packages/evolution/evolution-core/src/authority.ts": [
+      {
+        "rule": "typescript(require-await)",
+        "line": 488,
+        "text": "assertHeld: async () => lease.assertHeld(),"
+      }
+    ],
+    "packages/evolution/evolution-core/src/composition/ensure.ts": [
+      {
+        "rule": "typescript(require-await)",
+        "line": 60,
+        "text": "async release() {"
+      }
+    ],
+    "packages/evolution/evolution-core/src/concurrency/index.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 51,
+        "text": "const fileLocked = ports.fileLock === undefined ? underLock : async (): Promise<T> => await ports.fileLock!(underLock)"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 52,
+        "text": "const serialized = ports.serial === undefined ? fileLocked : async (): Promise<T> => await ports.serial!(fileLocked)"
+      }
+    ],
+    "packages/evolution/evolution-core/src/errors.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 112,
+        "text": "const template = row[locale] ?? row.en"
+      }
+    ],
+    "packages/evolution/evolution-core/src/external-support.ts": [
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 14,
+        "text": "if (support !== null) return support[1] + '/' + support[2]"
+      },
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 14,
+        "text": "if (support !== null) return support[1] + '/' + support[2]"
+      }
+    ],
+    "packages/evolution/evolution-core/src/extract-request.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 88,
+        "text": "if (item === null || typeof item !== 'object') return { ok: false, message: 'extract 的每一项都必须是对象。' }"
+      },
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 117,
+        "text": "if (measureUnit(targetMd, 'codePoints') > DEFAULT_SKILL_LIMITS.maxSkillContentChars) return { ok: false, message: '目标技能「' + target + '」已超过 ' + DEFAULT_SKILL_LIMITS.maxSkillContentChars + ' 字符，拒绝继续提取。' }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 142,
+        "text": "if (input.outcome !== undefined && input.outcome !== 'extract' && input.outcome !== 'mixed') {"
+      },
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 163,
+        "text": "return { ok: false, message: '目标「' + target + '」投影后约 ' + projectedChars + ' 字符，超过 ' + DEFAULT_SKILL_LIMITS.maxSkillContentChars + ' 上限；拒绝提取。' }"
+      },
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 163,
+        "text": "return { ok: false, message: '目标「' + target + '」投影后约 ' + projectedChars + ' 字符，超过 ' + DEFAULT_SKILL_LIMITS.maxSkillContentChars + ' 上限；拒绝提取。' }"
+      }
+    ],
+    "packages/evolution/evolution-core/src/home-fence.ts": [
+      {
+        "rule": "typescript(require-await)",
+        "line": 46,
+        "text": "assertHeld: async () => authority.assertHeld('tree'),"
+      }
+    ],
+    "packages/evolution/evolution-core/src/io-platform.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-conversion)",
+        "line": 53,
+        "text": "return typeof (error as { code?: unknown } | undefined)?.code === 'string' ? String((error as { code: string }).code) : ''"
+      },
+      {
+        "rule": "typescript(no-unnecessary-boolean-literal-compare)",
+        "line": 153,
+        "text": "if (outcome.sourceDeleted !== true) throw new Error('platform move retained the source: ' + path)"
+      }
+    ],
+    "packages/evolution/evolution-core/src/io.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 132,
+        "text": "if (!invoked) throw new TransactionNotInvokedError(path)"
+      }
+    ],
+    "packages/evolution/evolution-core/src/jobs.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 70,
+        "text": "this.inflight.set(id, { startedAt, done: outcome as Promise<JobOutcome<unknown>> })"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 96,
+        "text": "timer.unref?.()"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 120,
+        "text": "resolve({ status: 'timeout', timeoutMs: spec.timeoutMs! })"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 122,
+        "text": "timer.unref?.()"
+      },
+      {
+        "rule": "typescript(prefer-promise-reject-errors)",
+        "line": 128,
+        "text": "body = Promise.reject(error)"
+      },
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 157,
+        "text": "? { kind, key, status: 'timeout', message: 'timed out after ' + outcome.timeoutMs + 'ms' }"
+      }
+    ],
+    "packages/evolution/evolution-core/src/opt-in.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 111,
+        "text": "const scope = agent?.ctx === undefined ? undefined : scopeOf(agent.ctx as Context)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 112,
+        "text": "return FAMILY_SESSION_TOOL_NAMES.some(name => tools.get(name, scope as OpaqueScopeKey | undefined) !== undefined)"
+      }
+    ],
+    "packages/evolution/evolution-core/src/policy.ts": [
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 12,
+        "text": "type Context = CordisContext & HostContext"
+      }
+    ],
+    "packages/evolution/evolution-core/src/reference-rewrite.ts": [
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 158,
+        "text": "if (original === undefined) throw new Error('reference-rewrite-stale: line ' + lineNo + ' no longer exists')"
+      },
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 164,
+        "text": "throw new Error('reference-rewrite-stale: line ' + lineNo + ' changed since the plan was computed')"
+      }
+    ],
+    "packages/evolution/evolution-core/src/run-registry.ts": [
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 223,
+        "text": "_fence?: { run<T>(body: () => Promise<T>): Promise<T> } | undefined,"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 336,
+        "text": ": typeof record.progress === 'object' && record.progress !== null"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 419,
+        "text": "heartbeatTimer.unref?.()"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 814,
+        "text": "if (changed) await this.load()"
+      }
+    ],
+    "packages/evolution/evolution-core/src/runtime/projections.ts": [
+      {
+        "rule": "typescript(no-unsafe-call)",
+        "line": 120,
+        "text": "try { await handle.dispose() } catch { /* best-effort teardown */ }"
+      },
+      {
+        "rule": "typescript(no-unsafe-member-access)",
+        "line": 120,
+        "text": "try { await handle.dispose() } catch { /* best-effort teardown */ }"
+      }
+    ],
+    "packages/evolution/evolution-core/src/section-selection.ts": [
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 49,
+        "text": "if (matching.length > 1) return { ok: false, code: 'heading-ambiguous', message: 'heading \"## ' + wanted + '\" appears ' + matching.length + ' times (ambiguous anchor)' }"
+      }
+    ],
+    "packages/evolution/evolution-core/src/session-projection.ts": [
+      {
+        "rule": "typescript(no-base-to-string)",
+        "line": 221,
+        "text": "const text = message.content.map(block => block !== null && typeof block === 'object' && (block as { type?: unknown }).type === 'text' ? String((block as { text?: unknown }).text ?? '') : '').join('')"
+      }
+    ],
+    "packages/evolution/evolution-core/src/skill-reads.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 93,
+        "text": "if (isProjectableSession(session as Session)) {"
+      }
+    ],
+    "packages/evolution/evolution-core/src/skill-store.ts": [
+      {
+        "rule": "typescript(require-await)",
+        "line": 1100,
+        "text": "private async canonicalTargetKey(targetKey: string): Promise<string> {"
+      },
+      {
+        "rule": "typescript(no-confusing-void-expression)",
+        "line": 1153,
+        "text": "const run = this.treeFlushTail.then(async () => await this.flushTreeUnitsOnce())"
+      },
+      {
+        "rule": "typescript(no-confusing-void-expression)",
+        "line": 1155,
+        "text": "return await run"
+      },
+      {
+        "rule": "typescript(require-await)",
+        "line": 1206,
+        "text": "apply: async (request: Parameters<UnitKernel['apply']>[0]) => {"
+      },
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 1319,
+        "text": "}).catch(error => {"
+      },
+      {
+        "rule": "typescript(no-deprecated)",
+        "line": 2357,
+        "text": "transactGuard: false,"
+      },
+      {
+        "rule": "typescript(no-unnecessary-boolean-literal-compare)",
+        "line": 3837,
+        "text": "if (plan.target.exists !== true) return { ok: false, message: '提取被拒绝：target 不存在；owner-gap 不自动 create。' }"
+      },
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 3986,
+        "text": "return { ok: false, message: '写入超过 ' + this.limits.maxSkillFileBytes + ' 字节：' + op.target }"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 4292,
+        "text": "...(results[index]?.after === undefined ? {} : { after: results[index]!.after }),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 4292,
+        "text": "...(results[index]?.after === undefined ? {} : { after: results[index]!.after }),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 4316,
+        "text": "this.notifyMutation({ action: write.auditAction as EvolutionSkillMutatedEvent['action'], name: write.skill, skillDir: this.dirOf(write.skill), ...(write.path === undefined ? {} : { file: write.target }) })"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 4348,
+        "text": "const write = sink.writes[cursor++]!"
+      },
+      {
+        "rule": "eslint(prefer-const)",
+        "line": 4532,
+        "text": "let verdict = anchorVerdict(anchor, before)"
+      },
+      {
+        "rule": "eslint(prefer-const)",
+        "line": 5277,
+        "text": "let library: SkillLibrary | undefined"
+      }
+    ],
+    "packages/evolution/evolution-core/src/skill-write-service.ts": [
+      {
+        "rule": "typescript(require-await)",
+        "line": 89,
+        "text": "async planCreate(owner: SkillWriteOwner, name: string, content: string, origin: WriteOrigin = 'foreground', managed = false): Promise<SkillWritePlanResult> {"
+      }
+    ],
+    "packages/evolution/evolution-core/src/state/document.ts": [
+      {
+        "rule": "typescript(no-dynamic-delete)",
+        "line": 203,
+        "text": "for (const victim of victims) delete document.review[victim]"
+      },
+      {
+        "rule": "typescript(no-dynamic-delete)",
+        "line": 271,
+        "text": "if (document.pending[victim.id]?.resolvedAt === victim.resolvedAt) delete document.pending[victim.id]"
+      }
+    ],
+    "packages/evolution/evolution-core/src/state/domain/index.ts": [
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 588,
+        "text": "const value = Reflect.get(target, key)"
+      },
+      {
+        "rule": "typescript(no-unsafe-return)",
+        "line": 589,
+        "text": "if (typeof value !== 'function') return value"
+      },
+      {
+        "rule": "typescript(no-unsafe-call)",
+        "line": 590,
+        "text": "return (...args: unknown[]) => withProvider(async () => await value.apply(target, args))"
+      },
+      {
+        "rule": "typescript(no-unsafe-member-access)",
+        "line": 590,
+        "text": "return (...args: unknown[]) => withProvider(async () => await value.apply(target, args))"
+      },
+      {
+        "rule": "typescript(no-unsafe-return)",
+        "line": 590,
+        "text": "return (...args: unknown[]) => withProvider(async () => await value.apply(target, args))"
+      }
+    ],
+    "packages/evolution/evolution-core/src/state/migrate.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 81,
+        "text": "const mounted = (ctx as unknown as { evolutionStateStorage?: { provider(name?: string): { reload?(): Promise<void>; listReviewStates?(): Promise<readonly { sessionId: string; record: StoredReviewState }[]>; listPending(status?: string): Promise<readonly PendingRecord[]>; loadCuratorState(): Promise<CuratorStateRecord | null> } | undefined } }).evolutionStateStorage?.provider?.('domain')"
+      },
+      {
+        "rule": "sonarjs(no-duplicated-branches)",
+        "line": 106,
+        "text": "else if (key === record.id) pending[record.id] = record"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 108,
+        "text": "const curated = domain.table(CURATOR_STATE_TABLE).get(CURATOR_STATE_KEY) as CuratorStateRecord | undefined"
+      }
+    ],
+    "packages/evolution/evolution-core/src/state/store.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 67,
+        "text": "if (io.exists !== undefined && await io.exists(path)) throw new Error('evolution-state-store: refusing to overwrite an existing store: ' + path)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 72,
+        "text": "if (io.exists !== undefined && await io.exists(path)) throw new Error('evolution-state-store: refusing to overwrite an existing store: ' + path)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 116,
+        "text": "if (!ran) throw new Error('evolution-state-store: transaction did not run the task')"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 117,
+        "text": "return result!"
+      }
+    ],
+    "packages/evolution/evolution-core/src/state/v2-provider.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 130,
+        "text": "if (!ran) throw new Error('evolution-state-v2: mutation did not run')"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 131,
+        "text": "return result!"
+      }
+    ],
+    "packages/evolution/evolution-core/src/store/scoped-text-io.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 60,
+        "text": "? await kernel!.query([options.domain])"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 77,
+        "text": "await kernel!.mutate({ domains: [options.domain], source: 'command', change })"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 91,
+        "text": "await kernel!.mutate({ domains: [options.domain], source: 'command', change })"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 132,
+        "text": "await kernel!.mutate({ domains: [options.domain], source: 'command', change })"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 155,
+        "text": "? await kernel!.query([options.domain])"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 224,
+        "text": "fence?: StoreWriterFence | undefined,"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 271,
+        "text": "fence?: StoreWriterFence | undefined,"
+      }
+    ],
+    "packages/evolution/evolution-core/src/store/scoped-tree-io.ts": [
+      {
+        "rule": "typescript(require-await)",
+        "line": 78,
+        "text": "const change = async (current: { domains: Partial<Record<StoreDomainId, unknown>> }): Promise<Record<string, FileMap>> => {"
+      },
+      {
+        "rule": "typescript(no-dynamic-delete)",
+        "line": 80,
+        "text": "if (text === null) delete map[key]"
+      },
+      {
+        "rule": "typescript(no-dynamic-delete)",
+        "line": 132,
+        "text": "if (next === null) delete map[target.key]"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 225,
+        "text": "fence?: StoreWriterFence | undefined,"
+      }
+    ],
+    "packages/evolution/evolution-core/src/store/service.ts": [
+      {
+        "rule": "typescript(no-redundant-type-constituents)",
+        "line": 38,
+        "text": "readonly decode: (value: unknown | undefined) => T"
+      }
+    ],
+    "packages/evolution/evolution-core/src/store/store-kernel.ts": [
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 70,
+        "text": "const prototype = Object.getPrototypeOf(value)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 90,
+        "text": "return Object.freeze(value) as T"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 346,
+        "text": "for (const hash of Object.values(commit.domains)) if (hash !== undefined) keepObjects.add(hash)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-conversion)",
+        "line": 515,
+        "text": "throw new StoreError('store-invalid-source', `unknown commit source \"${String(source)}\"`)"
+      }
+    ],
+    "packages/evolution/evolution-core/src/subagent/run.ts": [
+      {
+        "rule": "typescript(unbound-method)",
+        "line": 156,
+        "text": "const send = platform?.ports.subagents?.sendMessage"
+      }
+    ],
+    "packages/evolution/evolution-core/src/target-writer.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 85,
+        "text": "if (conflict) throw Object.assign(new Error('concurrent modification detected: ' + target.path), { noWrite: true })"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 89,
+        "text": "if (!invoked) throw new Error('internal error: the write transaction for ' + target.path + ' did not invoke the task; no write was performed')"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 135,
+        "text": "if (conflict) return { ok: false, changed: [], errors: [{ code: 'cas-conflict', message: error instanceof Error ? error.message : String(error), target: target.path }] }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 140,
+        "text": "if (conflict || (!wrote && deferred)) return { ok: false, changed: [], errors: [{ code: 'cas-conflict', message: 'concurrent modification detected: ' + target.path, target: target.path }] }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 140,
+        "text": "if (conflict || (!wrote && deferred)) return { ok: false, changed: [], errors: [{ code: 'cas-conflict', message: 'concurrent modification detected: ' + target.path, target: target.path }] }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 140,
+        "text": "if (conflict || (!wrote && deferred)) return { ok: false, changed: [], errors: [{ code: 'cas-conflict', message: 'concurrent modification detected: ' + target.path, target: target.path }] }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 141,
+        "text": "if (!wrote) return { ok: false, changed: [], errors: [{ code: 'write-failed', message: 'transaction did not invoke the write task: ' + target.path, target: target.path }] }"
+      }
+    ],
+    "packages/evolution/evolution-core/src/text-metrics.ts": [
+      {
+        "rule": "typescript(no-misused-spread)",
+        "line": 87,
+        "text": "if (segmenter === undefined) return [...text]"
+      }
+    ],
+    "packages/evolution/evolution-core/src/unit-kernel.ts": [
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 126,
+        "text": "errors.push({ code: 'file-too-large', message: 'write exceeds ' + limits.maxSkillFileBytes + ' bytes', target })"
+      },
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 130,
+        "text": "errors.push({ code: 'skill-too-large', message: 'SKILL.md exceeds ' + limits.maxSkillContentChars + ' characters', target })"
+      },
+      {
+        "rule": "typescript(require-await)",
+        "line": 293,
+        "text": "async acquire() {"
+      },
+      {
+        "rule": "typescript(no-deprecated)",
+        "line": 342,
+        "text": "this.transactGuard = options.transactGuard !== false"
+      },
+      {
+        "rule": "eslint(prefer-const)",
+        "line": 384,
+        "text": "let handle: PreparedMutation"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 386,
+        "text": "if (handle !== undefined) {"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 493,
+        "text": "if (this.snapshots !== undefined) await this.snapshots!.write({ unitId, journalId: this.journalId, state: 'committed', ops: eventOps, ...cleanup, createdAt: this.now(), ...this.contextFields() })"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 493,
+        "text": "if (this.snapshots !== undefined) await this.snapshots!.write({ unitId, journalId: this.journalId, state: 'committed', ops: eventOps, ...cleanup, createdAt: this.now(), ...this.contextFields() })"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 570,
+        "text": "if ((prepared as PreparedMutation).kind !== 'prepared') return prepared as MutationResult"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 611,
+        "text": "const current = await this.snapshots!.read(unitId)"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 641,
+        "text": "await this.snapshots!.write({ ...snapshot, state: 'reverting' })"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 653,
+        "text": "await this.snapshots!.write({ ...snapshot, state: 'undone' })"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 683,
+        "text": "if (snapshot.state !== 'committed' && snapshot.state !== 'prepared' && snapshot.state !== 'reverting') {"
+      },
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 684,
+        "text": "return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'undo-not-needed', message: 'unit cannot be undone: ' + unitId + ' (state=' + snapshot.state + ')' }] }"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 697,
+        "text": "const current = await this.snapshots!.read(unitId)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 700,
+        "text": "if (current.state !== 'committed' && current.state !== 'prepared' && current.state !== 'reverting') return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'undo-not-needed', message: 'unit cannot be undone: ' + unitId + ' (state=' + current.state + ')' }] }"
+      },
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 700,
+        "text": "if (current.state !== 'committed' && current.state !== 'prepared' && current.state !== 'reverting') return { ok: false, unitId, dryRun: false, changed: [], errors: [{ code: 'undo-not-needed', message: 'unit cannot be undone: ' + unitId + ' (state=' + current.state + ')' }] }"
+      },
+      {
+        "rule": "typescript(no-confusing-void-expression)",
+        "line": 751,
+        "text": "const defaultSleep = async (ms: number): Promise<void> => await new Promise(resolve => setTimeout(resolve, ms))"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 785,
+        "text": "if (acquired) {"
+      }
+    ],
+    "packages/evolution/evolution-core/src/unit-storage.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-parameters)",
+        "line": 103,
+        "text": "function parseUnitRecord<T>(raw: string, path: string): T {"
+      }
+    ],
+    "packages/evolution/evolution-core/src/unit-undo-plan.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 122,
+        "text": "? { kind: 'present', hash: slot.oldest!.hash }"
+      }
+    ],
+    "packages/evolution/evolution-curator/src/index.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 193,
+        "text": "if (typeof disposer === 'function') ctx.effect(() => disposer as () => void, 'evolution-curator: settings presentation')"
+      }
+    ],
+    "packages/evolution/evolution-maintenance/src/tools.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 97,
+        "text": "const library = newSkillLibrary({ authority: authorityFrom({ origin: 'foreground' }), config: rootConfig, io: ioRegistry.provider(), ...(mutationLockFrom(ctx) === undefined ? {} : { mutationLock: mutationLockFrom(ctx)! }) })"
+      }
+    ],
+    "packages/evolution/evolution-memory/src/files/index.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 229,
+        "text": "const fence = liveHomeFence(ctx as unknown as { get(name: string): unknown }, evolutionHome())"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 237,
+        "text": "...(fence === undefined ? {} : { fence }),"
+      }
+    ],
+    "packages/evolution/evolution-memory/src/tools/index.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 176,
+        "text": "ctx.effect(() => systemPrompt.context!({"
+      }
+    ],
+    "packages/evolution/evolution-merge-engine/src/index.d.ts": [
+      {
+        "rule": "typescript(no-unnecessary-boolean-literal-compare)",
+        "line": 1,
+        "text": "export interface EngineCfg {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 1,
+        "text": "export interface EngineCfg {"
+      },
+      {
+        "rule": "typescript(no-useless-default-assignment)",
+        "line": 1,
+        "text": "export interface EngineCfg {"
+      }
+    ],
+    "packages/evolution/evolution-merge-ui/src/client/MergeRow.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 125,
+        "text": "onDragStart: (event: DragEvent<HTMLDivElement>) => { if (event.dataTransfer != null) { event.dataTransfer.setData('text/plain', row.id); event.dataTransfer.effectAllowed = 'move' } sort.start(row.id) },"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 126,
+        "text": "onDragOver: (event: DragEvent<HTMLDivElement>) => { event.preventDefault(); if (event.dataTransfer != null) event.dataTransfer.dropEffect = 'move'; sort.over(event) },"
+      }
+    ],
+    "packages/evolution/evolution-merge-ui/src/client/MergeRunStrip.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 40,
+        "text": "createElement('button', { type: 'button', 'data-role': 'run-report', 'data-action': 'report', disabled: !reportEnabled, title: reportEnabled ? (report?.command ?? t('run.report')) : t('run.noReport'), onClick: () => { if (reportEnabled && report !== undefined) copy(report.command) } }, t('run.report')),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 40,
+        "text": "createElement('button', { type: 'button', 'data-role': 'run-report', 'data-action': 'report', disabled: !reportEnabled, title: reportEnabled ? (report?.command ?? t('run.report')) : t('run.noReport'), onClick: () => { if (reportEnabled && report !== undefined) copy(report.command) } }, t('run.report')),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 40,
+        "text": "createElement('button', { type: 'button', 'data-role': 'run-report', 'data-action': 'report', disabled: !reportEnabled, title: reportEnabled ? (report?.command ?? t('run.report')) : t('run.noReport'), onClick: () => { if (reportEnabled && report !== undefined) copy(report.command) } }, t('run.report')),"
+      }
+    ],
+    "packages/evolution/evolution-merge-ui/src/client/MergeSettings.ts": [
+      {
+        "rule": "typescript(no-unnecessary-boolean-literal-compare)",
+        "line": 32,
+        "text": "createElement(SettingChip, { section: 'platform-write', label: t('settings.platformWrite'), value: platformFallback, disabled: platformCapability === false, missing: platform === undefined, t }),"
+      }
+    ],
+    "packages/evolution/evolution-merge-ui/src/client/MergeStore.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 147,
+        "text": "? { status: 'ready', refreshing: true, rows: previous!.rows, ...(previous!.nextCursor === undefined ? {} : { nextCursor: previous!.nextCursor }) }"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 147,
+        "text": "? { status: 'ready', refreshing: true, rows: previous!.rows, ...(previous!.nextCursor === undefined ? {} : { nextCursor: previous!.nextCursor }) }"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 147,
+        "text": "? { status: 'ready', refreshing: true, rows: previous!.rows, ...(previous!.nextCursor === undefined ? {} : { nextCursor: previous!.nextCursor }) }"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 162,
+        "text": "? { status: 'ready', refreshing: false, rows: previous!.rows, failure: outcome.failure, ...(previous!.nextCursor === undefined ? {} : { nextCursor: previous!.nextCursor }) }"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 162,
+        "text": "? { status: 'ready', refreshing: false, rows: previous!.rows, failure: outcome.failure, ...(previous!.nextCursor === undefined ? {} : { nextCursor: previous!.nextCursor }) }"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 162,
+        "text": "? { status: 'ready', refreshing: false, rows: previous!.rows, failure: outcome.failure, ...(previous!.nextCursor === undefined ? {} : { nextCursor: previous!.nextCursor }) }"
+      }
+    ],
+    "packages/evolution/evolution-merge-ui/src/client/Panel.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 79,
+        "text": "const first = nodes[0]!"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 80,
+        "text": "const last = nodes[nodes.length - 1]!"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 197,
+        "text": "const result = await face.decide!(rowId, verb)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 210,
+        "text": "if (navigator.clipboard?.writeText === undefined) throw new Error('clipboard unavailable')"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 210,
+        "text": "if (navigator.clipboard?.writeText === undefined) throw new Error('clipboard unavailable')"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 278,
+        "text": "const next = event.key === 'Home' ? QUEUES[0]! : event.key === 'End' ? QUEUES[QUEUES.length - 1]! : QUEUES[(index + delta + QUEUES.length) % QUEUES.length]!"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 278,
+        "text": "const next = event.key === 'Home' ? QUEUES[0]! : event.key === 'End' ? QUEUES[QUEUES.length - 1]! : QUEUES[(index + delta + QUEUES.length) % QUEUES.length]!"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 278,
+        "text": "const next = event.key === 'Home' ? QUEUES[0]! : event.key === 'End' ? QUEUES[QUEUES.length - 1]! : QUEUES[(index + delta + QUEUES.length) % QUEUES.length]!"
+      }
+    ],
+    "packages/evolution/evolution-merge-ui/src/client/api.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 179,
+        "text": "...(stageOf(row) === undefined ? {} : { stageView: stageOf(row)! }),"
+      }
+    ],
+    "packages/evolution/evolution-merge-ui/src/client/index.ts": [
+      {
+        "rule": "typescript(no-non-null-asserted-optional-chain)",
+        "line": 43,
+        "text": "settings: { ...(seat?.get('evolution-merge') === undefined ? {} : { merge: seat?.get('evolution-merge')! }), ...(seat?.get('evolution-approval') === undefined ? {} : { platform: seat?.get('evolution-approval')! }) },"
+      },
+      {
+        "rule": "typescript(no-non-null-asserted-optional-chain)",
+        "line": 43,
+        "text": "settings: { ...(seat?.get('evolution-merge') === undefined ? {} : { merge: seat?.get('evolution-merge')! }), ...(seat?.get('evolution-approval') === undefined ? {} : { platform: seat?.get('evolution-approval')! }) },"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 43,
+        "text": "settings: { ...(seat?.get('evolution-merge') === undefined ? {} : { merge: seat?.get('evolution-merge')! }), ...(seat?.get('evolution-approval') === undefined ? {} : { platform: seat?.get('evolution-approval')! }) },"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 43,
+        "text": "settings: { ...(seat?.get('evolution-merge') === undefined ? {} : { merge: seat?.get('evolution-merge')! }), ...(seat?.get('evolution-approval') === undefined ? {} : { platform: seat?.get('evolution-approval')! }) },"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 43,
+        "text": "settings: { ...(seat?.get('evolution-merge') === undefined ? {} : { merge: seat?.get('evolution-merge')! }), ...(seat?.get('evolution-approval') === undefined ? {} : { platform: seat?.get('evolution-approval')! }) },"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 43,
+        "text": "settings: { ...(seat?.get('evolution-merge') === undefined ? {} : { merge: seat?.get('evolution-merge')! }), ...(seat?.get('evolution-approval') === undefined ? {} : { platform: seat?.get('evolution-approval')! }) },"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 50,
+        "text": "return { ok: false, message: 'message' in failure && typeof failure.message === 'string' ? failure.message : t('decide.failed'), ...(failure.kind === 'problem' && failure.code !== undefined ? { code: failure.code } : {}) }"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/adapters/engine-screen.ts": [
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 30,
+        "text": "readonly runner?: (prompt: string, cfg?: Record<string, unknown>, signal?: AbortSignal | undefined) => Promise<string>"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 49,
+        "text": "readonly runner?: (prompt: string, cfg?: Record<string, unknown>, signal?: AbortSignal | undefined) => Promise<string>"
+      },
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 127,
+        "text": ".catch(error => { if (!settled) child.send({ type: 'runner-response', id: message.id, ok: false, error: error instanceof Error ? error.message : String(error) }) })"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 155,
+        "text": "const runner = deps.runner === undefined ? undefined : (prompt: string, cfg?: Record<string, unknown>) => deps.runner!(prompt, cfg, signal)"
+      },
+      {
+        "rule": "typescript(no-base-to-string)",
+        "line": 174,
+        "text": ".map(row => { const value = row as { a?: unknown; b?: unknown }; return 'gate error: ' + String(value.a ?? '?') + ' + ' + String(value.b ?? '?') })"
+      },
+      {
+        "rule": "typescript(no-base-to-string)",
+        "line": 174,
+        "text": ".map(row => { const value = row as { a?: unknown; b?: unknown }; return 'gate error: ' + String(value.a ?? '?') + ' + ' + String(value.b ?? '?') })"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/adapters/model-runner.ts": [
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 27,
+        "text": "export function createEngineRunner(llm: EvolutionLlmLike, route: () => ModelRoute): (prompt: string, cfg?: Record<string, unknown>, signal?: AbortSignal | undefined) => Promise<string> {"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 28,
+        "text": "return async (prompt: string, cfg?: Record<string, unknown>, runSignal?: AbortSignal | undefined): Promise<string> => {"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/approve-command.ts": [
+      {
+        "rule": "typescript(unbound-method)",
+        "line": 60,
+        "text": "row, decision, stage: options.ports.stage, command: 'approve',"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/command-surface.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 9,
+        "text": "rowActions: command.rowActions.map(action => ({ id: action.id as ActionId, command: action.command, confirm: action.confirm } as CommandActionRule)),"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/commit-execute.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 109,
+        "text": "...(evidenceSha256 === undefined ? {} : { evidenceSha256 }),"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/doctor.ts": [
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 98,
+        "text": "rows.push({ key: 'quarantine', label: 'quarantine', status: quarantineCount < 0 ? 'unknown' : quarantineCount === 0 ? 'ok' : 'warn', detail: quarantineCount < 0 ? 'quarantine 不可读' : quarantineCount + ' 行待人工检查' })"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 135,
+        "text": "rows.push({ key: 'install', label: 'install form', status: io.exists === undefined ? 'unknown' : 'ok', detail: 'merge plugin loaded' })"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/domain/expiry-write.ts": [
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 28,
+        "text": "fence?: Fence | undefined,"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/domain/merge-snapshot.ts": [
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 62,
+        "text": "const hostOnly = options.hostOnly === undefined ? undefined : await options.hostOnly().catch((error) => ({ code: 'E-323' as const, detail: error instanceof Error ? error.message : String(error) }))"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 78,
+        "text": "const live = needsLive ? await options.live!().catch(() => undefined) : undefined"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 78,
+        "text": "const live = needsLive ? await options.live!().catch(() => undefined) : undefined"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 115,
+        "text": "if (readiness.ok && readiness.state.backupMissing === true) notes.push('backup-missing: the pre-1b backup manifest is missing; the v4 state remains usable, but old-state recovery bytes are gone')"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/domain/migrate-v3.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 32,
+        "text": "if (state === null || typeof state !== 'object' || !Array.isArray(state.rows)) return blocked('v2 state is not {rows[]}')"
+      },
+      {
+        "rule": "typescript(no-base-to-string)",
+        "line": 36,
+        "text": "if (version !== undefined && version !== 1 && version !== 2) return blocked('v2 state schemaVersion is ' + String(version))"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 45,
+        "text": "const base = { id: value.id, pairKey: value.pairKey, a: value.a, b: value.b, version: 0, createdAt: value.createdAt, updatedAt: value.updatedAt, origin: originOf(value.origin), ...(failureOf(value.failure) === undefined ? {} : { failure: failureOf(value.failure)! }) }"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/domain/provider-key.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-conversion)",
+        "line": 6,
+        "text": "if (normalized === '' || normalized.includes('/') || normalized.includes(':') || !PROVIDER.test(normalized)) throw new Error('provider key is invalid: ' + String(value))"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/domain/row-v4.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 62,
+        "text": "function advance<T extends V4Row>(row: T, at: string, patch: Partial<V4Row>): T { return { ...row, ...patch, version: row.version + 1, updatedAt: at } as T }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 126,
+        "text": "if (row.state === 'fuse') return { ...base, state: 'fuse', target: row.target, decision: row.decision, ...(row.sourceRevision === undefined ? {} : { sourceRevision: row.sourceRevision }), ...(row.runId === undefined ? {} : { runId: row.runId }), ...(row.staging?.kind === 'present' ? { stagingRef: row.staging.ref, stagingExpiresAt: row.staging.expiresAt } : row.staging?.kind === 'expired' && row.staging.ref !== undefined ? { stagingRef: row.staging.ref, stagingExpiresAt: row.staging.expiresAt } : {}) }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 126,
+        "text": "if (row.state === 'fuse') return { ...base, state: 'fuse', target: row.target, decision: row.decision, ...(row.sourceRevision === undefined ? {} : { sourceRevision: row.sourceRevision }), ...(row.runId === undefined ? {} : { runId: row.runId }), ...(row.staging?.kind === 'present' ? { stagingRef: row.staging.ref, stagingExpiresAt: row.staging.expiresAt } : row.staging?.kind === 'expired' && row.staging.ref !== undefined ? { stagingRef: row.staging.ref, stagingExpiresAt: row.staging.expiresAt } : {}) }"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 134,
+        "text": "const moved = transitionV4(rows[index]!, write.event, write.expectedVersion, at)"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 143,
+        "text": "const current = rows[index]!"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 145,
+        "text": "const event: V4Event = write.terminal === 'committed' ? { type: 'committed', unitId: write.unit! } : { type: write.terminal }"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 148,
+        "text": "return moved.row === null ? { ok: true, rows: rows.filter((_, atIndex) => atIndex !== index), row: null } : { ok: true, rows: rows.map((row, atIndex) => atIndex === index ? moved.row! : row), row: moved.row }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 151,
+        "text": "if (write.kind === 'createVerify' && (write.row.state !== 'verify' || write.row.verifySubState !== 'unverified')) return bad('row-invalid', 'createVerify requires verify/unverified')"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 152,
+        "text": "if (write.kind === 'createSkipped' && write.row.state !== 'skipped') return bad('row-invalid', 'createSkipped requires skipped')"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 172,
+        "text": "...(row.origin === undefined ? {} : { origin: row.origin }),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 173,
+        "text": "...(row.attempts === undefined ? {} : { attempts: row.attempts }),"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/domain/run-coordinator.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 57,
+        "text": "const previousPhase = (prev.phase ?? next.phase) as MergeRunPhase"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/domain/schema4.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 40,
+        "text": "return { body: value, rows: value.rows as readonly V4Row[] }"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/domain/stage-aggregate.ts": [
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 139,
+        "text": "await io.remove(index).catch(error => onError?.(index, error))"
+      },
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 146,
+        "text": "await io.remove(tree).catch(error => onError?.(tree, error))"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 208,
+        "text": "if (terminal || row?.state === 'pending' || row?.state === 'verify') { await dropStage(io, home, entry.rowId, entry.ref, fail); removed.push(entry.rowId); continue }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 208,
+        "text": "if (terminal || row?.state === 'pending' || row?.state === 'verify') { await dropStage(io, home, entry.rowId, entry.ref, fail); removed.push(entry.rowId); continue }"
+      },
+      {
+        "rule": "typescript(no-confusing-void-expression)",
+        "line": 235,
+        "text": "await io.remove(tree).catch(error => fail(tree, error))"
+      },
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 235,
+        "text": "await io.remove(tree).catch(error => fail(tree, error))"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/domain/state-bootstrap.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 105,
+        "text": "return { schemaVersion: 3, rows: rows as readonly V3Row[] }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 123,
+        "text": "return value.version === 1 ? value : null"
+      },
+      {
+        "rule": "typescript(no-unnecessary-boolean-literal-compare)",
+        "line": 160,
+        "text": "if (report !== null && report.ready !== true) return blocked('merge-state-migration-blocked', 'migration report is not ready')"
+      },
+      {
+        "rule": "typescript(no-unnecessary-boolean-literal-compare)",
+        "line": 198,
+        "text": "if (report !== null && report.ready !== true) { outcome = blocked('merge-state-migration-blocked', 'migration report is not ready'); return current }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 245,
+        "text": "if (migrated && outcome.ok) {"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/index.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 111,
+        "text": "if (typeof disposer === 'function') scope.effect(() => disposer as () => void, 'evolution-merge: settings presentation')"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 194,
+        "text": "const credentials = await resolveRetrievalCredentials(ctx as unknown as { get(name: string): unknown })"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 210,
+        "text": "const homeFence = liveHomeFence(ctx as unknown as { get(name: string): unknown }, home)"
+      },
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 217,
+        "text": "})().catch(error => ({ ok: false as const, code: 'merge-state-migration-blocked' as const, message: error instanceof Error ? error.message : String(error) }))"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 219,
+        "text": "const runs = newRunRegistry({ io, home, ...(runStore === undefined ? {} : { store: runStore }), warn: (message) => { ctx.logger.warn(message) }, ...(homeFence === undefined ? {} : { fence: homeFence }) })"
+      },
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 227,
+        "text": "void supersedeMergeRuns(runs).catch(error => {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 245,
+        "text": "const unit = new MergeUnitTransactions({ io, home, backend: skillLibraryUnitBackend(skills), claim: targetClaimUnitPort(io, home, () => Date.now()), now: () => Date.now(), isActive: async runId => await runs.hasOwner(runId), serial: async task => await skills.runSerial(task), resolveFence: () => homeFenceFrom(ctx as unknown as { get(name: string): unknown }) })"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 273,
+        "text": "if (reconciled.actions.length > 0) ctx.logger?.info?.('merge reconcile: ' + String(reconciled.actions.length) + ' action(s)')"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 273,
+        "text": "if (reconciled.actions.length > 0) ctx.logger?.info?.('merge reconcile: ' + String(reconciled.actions.length) + ' action(s)')"
+      },
+      {
+        "rule": "typescript(no-confusing-void-expression)",
+        "line": 275,
+        "text": "await sweepReports({ io, dir: join(home, 'reports'), buckets: [{ prefix: 'merge-', keep: 20 }], owner: 'evolution-merge', warn: message => ctx.logger.warn(message) })"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 315,
+        "text": "credentials: async () => await resolveRetrievalCredentials(ctx as unknown as { get(name: string): unknown }),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 421,
+        "text": "const tools = toolsPort(toolScope as unknown as Context)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 424,
+        "text": "toolScope.effect(() => tools.register(tool as never), 'evolution-merge: merge_stage')"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/merge-routes.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 90,
+        "text": "try { return json(200, buildQueuePage(snapshot as MergeSnapshot, queue as QueueId, expiredOnly, query.get('cursor') ?? undefined, Number.isFinite(limit) ? limit : 50)) } catch (error) { return bad(error instanceof Error ? error.message : 'queue cursor is stale') }"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 119,
+        "text": "const row = snapshot.rows.find(item => item.row.id === refs[0]!.rowId)"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 121,
+        "text": "const ref = refs[0]!"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/new-child-authoring.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 69,
+        "text": "if (expiredStage && stageEntry !== null) await dropStage(options.io, options.home, row.id, stageEntry.ref)"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/phase-view.ts": [
+      {
+        "rule": "typescript(no-redundant-type-constituents)",
+        "line": 21,
+        "text": "export function recoveryBranchOf(phase: UnitJournalPhase | string): RecoveryBranch {"
+      },
+      {
+        "rule": "typescript(no-redundant-type-constituents)",
+        "line": 34,
+        "text": "export function journalFaceOf(phase: UnitJournalPhase | string): JournalFace {"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/recovery-coordinator.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 59,
+        "text": "if (journal.kind === 'tree-change' || (journal.kind === undefined && journal.runId === journal.unitId)) { reports.push({ unitId: journal.unitId, runId: journal.runId, phase: journal.phase, branch: branchOf(journal.phase as string), action: 'none', ok: true, code: 'skill-unit-skipped' }); continue }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 60,
+        "text": "if (options.isActive?.(journal.runId) === true) { reports.push({ unitId: journal.unitId, runId: journal.runId, phase: journal.phase, branch: branchOf(journal.phase as string), action: 'none', ok: true, code: 'skipped-active-run' }); continue }"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/resume-command.ts": [
+      {
+        "rule": "typescript(unbound-method)",
+        "line": 79,
+        "text": "row: selected, decision, stage: options.ports.stage, command: 'resume',"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/run-shell.ts": [
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 147,
+        "text": ".catch(error => ({ kind: 'error' as const, error }))"
+      },
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 147,
+        "text": ".catch(error => ({ kind: 'error' as const, error }))"
+      },
+      {
+        "rule": "typescript(no-confusing-void-expression)",
+        "line": 169,
+        "text": "new Promise<{ kind: 'drain-timeout' }>(resolve => { drainTimer = setTimeout(() => resolve({ kind: 'drain-timeout' }), options.drainMs ?? DETACHED_DRAIN_MS) }),"
+      },
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 175,
+        "text": "await options.registry.settle(handle.id, { state: 'failed', failure: 'timeout: body did not stop within 30s drain window' }).catch(error => {"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/runtime.ts": [
+      {
+        "rule": "typescript(no-unnecessary-boolean-literal-compare)",
+        "line": 71,
+        "text": "&& !(item.failure !== undefined && item.failure.retryable !== true))"
+      },
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 78,
+        "text": "return { shouldMerge: true, mode: 'create-umbrella', target, sources: [a, b], rationale: 'forced pair merge of ' + sorted.join(' and '), confidence: 0.5, aSummary: 'A: ' + sorted[0] + ' 的现有技能面。', bSummary: 'B: ' + sorted[1] + ' 的现有技能面。' }"
+      },
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 78,
+        "text": "return { shouldMerge: true, mode: 'create-umbrella', target, sources: [a, b], rationale: 'forced pair merge of ' + sorted.join(' and '), confidence: 0.5, aSummary: 'A: ' + sorted[0] + ' 的现有技能面。', bSummary: 'B: ' + sorted[1] + ' 的现有技能面。' }"
+      },
+      {
+        "rule": "typescript(require-await)",
+        "line": 348,
+        "text": "screening: async () => [pairCandidate],"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 430,
+        "text": "const undoRunId = receipts[0]!.parentRunId ?? receipts[0]!.runId"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 430,
+        "text": "const undoRunId = receipts[0]!.parentRunId ?? receipts[0]!.runId"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 533,
+        "text": "const sourceExpected = candidate.decision?.sourceRevisionRef ?? candidate.sourceRevisionRef"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 534,
+        "text": "const targetExpected = candidate.decision?.targetRevisionRef ?? candidate.targetRevisionRef"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/scan-ports.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 178,
+        "text": "...(authored.lengths === undefined ? {} : { lengths: authored.lengths }),"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/scan-run.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 230,
+        "text": "const keepReason = round1.decision?.rationale?.trim()"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 245,
+        "text": "const decided = options.model === undefined || round1.decision!.model !== undefined ? round1.decision! : { ...round1.decision!, model: options.model }"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 245,
+        "text": "const decided = options.model === undefined || round1.decision!.model !== undefined ? round1.decision! : { ...round1.decision!, model: options.model }"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 245,
+        "text": "const decided = options.model === undefined || round1.decision!.model !== undefined ? round1.decision! : { ...round1.decision!, model: options.model }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 245,
+        "text": "const decided = options.model === undefined || round1.decision!.model !== undefined ? round1.decision! : { ...round1.decision!, model: options.model }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 245,
+        "text": "const decided = options.model === undefined || round1.decision!.model !== undefined ? round1.decision! : { ...round1.decision!, model: options.model }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 245,
+        "text": "const decided = options.model === undefined || round1.decision!.model !== undefined ? round1.decision! : { ...round1.decision!, model: options.model }"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 265,
+        "text": "const moved = tx.transition(row.id, { type: 'auto-approved', decision: mergeDecision!, target: mergeDecision!.target, ...(row.runId === undefined ? {} : { runId: row.runId }) }, current.version)"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 265,
+        "text": "const moved = tx.transition(row.id, { type: 'auto-approved', decision: mergeDecision!, target: mergeDecision!.target, ...(row.runId === undefined ? {} : { runId: row.runId }) }, current.version)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 265,
+        "text": "const moved = tx.transition(row.id, { type: 'auto-approved', decision: mergeDecision!, target: mergeDecision!.target, ...(row.runId === undefined ? {} : { runId: row.runId }) }, current.version)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 265,
+        "text": "const moved = tx.transition(row.id, { type: 'auto-approved', decision: mergeDecision!, target: mergeDecision!.target, ...(row.runId === undefined ? {} : { runId: row.runId }) }, current.version)"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 427,
+        "text": "...(pairs.find(pair => pair.outcome === 'merged' && pair.unitId !== undefined) === undefined ? {} : { commit: (() => { const pair = pairs.find(item => item.outcome === 'merged' && item.unitId !== undefined)!; return { ...(pair.unitId === undefined ? {} : { unitId: pair.unitId }), ...(pair.target === undefined ? {} : { target: pair.target.actual ?? pair.target.requested }), ...(pair.target === undefined ? {} : { created: pair.target.created }) } })() }),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 427,
+        "text": "...(pairs.find(pair => pair.outcome === 'merged' && pair.unitId !== undefined) === undefined ? {} : { commit: (() => { const pair = pairs.find(item => item.outcome === 'merged' && item.unitId !== undefined)!; return { ...(pair.unitId === undefined ? {} : { unitId: pair.unitId }), ...(pair.target === undefined ? {} : { target: pair.target.actual ?? pair.target.requested }), ...(pair.target === undefined ? {} : { created: pair.target.created }) } })() }),"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/skill-library-unit-backend.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 34,
+        "text": "...(plan.runId === undefined ? {} : { runId: plan.runId }),"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/surface/merge-view.ts": [
+      {
+        "rule": "typescript(no-unnecessary-boolean-literal-compare)",
+        "line": 31,
+        "text": "if (row.row.failure !== undefined && row.row.failure.retryable === false) return [renderAction('pair', context, true, true), renderAction('discard', context, true, true)]"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 37,
+        "text": "if (row.row.state === 'verify') return [renderAction('retry-candidates', context)]"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 52,
+        "text": "const staging = stage === null ? undefined : stage.state === 'reserved' || stage.state === 'present' ? { state: 'kept' as const, ...(stage.expiresAt === undefined ? {} : { expiresAt: stage.expiresAt }) } : undefined"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 58,
+        "text": "...(verifyState(row) === undefined ? {} : { verifySubState: verifyState(row)! }),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 64,
+        "text": "...(state.origin === undefined ? {} : { origin: state.origin }),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 68,
+        "text": "...(state.attempts === undefined ? {} : { attempts: state.attempts }),"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/undo-operation.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 23,
+        "text": "const last = [...remaining].sort((a, b) => {"
+      }
+    ],
+    "packages/evolution/evolution-merge/src/unit-protocol.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 320,
+        "text": "if (lock !== undefined && !(await lock.assertHeld())) {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 329,
+        "text": "await this.options.onPhase?.(\"support-pending\" as never);"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 402,
+        "text": "const fenceHeldAfterCommit = lock === undefined || await lock.assertHeld();"
+      },
+      {
+        "rule": "typescript(require-await)",
+        "line": 480,
+        "text": "private async evidenceFor("
+      }
+    ],
+    "packages/evolution/evolution-platform/src/contract/connection.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-arguments)",
+        "line": 13,
+        "text": "export type ConnectionRegisterResult = Result<() => Promise<void>, FamilyError>"
+      }
+    ],
+    "packages/evolution/evolution-platform/src/http-routes.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 118,
+        "text": "return platform?.ports?.connection ?? connectionPort(ctx)"
+      }
+    ],
+    "packages/evolution/evolution-platform/src/llm.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 46,
+        "text": "...(llm.stream === undefined ? {} : { streamRaw: (options: GenerateOptions) => llm.stream!(options) }),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 106,
+        "text": "const value = registry?.snapshot?.(session, ['modelSelection'])?.values?.modelSelection as"
+      }
+    ],
+    "packages/evolution/evolution-platform/src/platformView.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 35,
+        "text": "...(typeof service.listBundles === 'function' ? { listBundles: () => service.listBundles!() } : {}),"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 36,
+        "text": "...(typeof service.listPlugins === 'function' ? { listPlugins: () => service.listPlugins!() } : {}),"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 45,
+        "text": "...(typeof service.list === 'function' ? { list: () => service.list!() } : {}),"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 54,
+        "text": "...(typeof service.configuration === 'function' ? { configuration: () => service.configuration!() } : {}),"
+      }
+    ],
+    "packages/evolution/evolution-platform/src/settings.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 21,
+        "text": "...(typeof service.configure === 'function' ? { configure: (options: { auto: boolean }, owner: unknown) => service.configure!(options, owner as Fiber) } : {}),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 21,
+        "text": "...(typeof service.configure === 'function' ? { configure: (options: { auto: boolean }, owner: unknown) => service.configure!(options, owner as Fiber) } : {}),"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 22,
+        "text": "...(typeof service.describe === 'function' ? { describe: (options?: { redactSecrets?: boolean }) => service.describe!(options) } : {}),"
+      }
+    ],
+    "packages/evolution/evolution-platform/src/subagents.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 34,
+        "text": "? { sendMessage: (sender: unknown, targetId: string, content: unknown, options: SubagentSendOptions) => subagents.sendMessage!(sender, targetId, content, options) }"
+      }
+    ],
+    "packages/evolution/evolution-platform/src/systemPrompt.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 25,
+        "text": "...(typeof service.context === 'function' ? { context: (context: PromptContext) => service.context!(context) } : {}),"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 26,
+        "text": "...(typeof service.assemble === 'function' ? { assemble: (context: unknown) => service.assemble!(context) } : {}),"
+      }
+    ],
+    "packages/evolution/evolution-platform/src/tools.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 17,
+        "text": "const tools = ctx.get('tools') as ToolRuntime | undefined"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 24,
+        "text": "...(typeof tools.resolve === 'function' ? { resolve: <T = unknown>(context: unknown) => tools.resolve!(context as Parameters<NonNullable<ToolRuntime['resolve']>>[0]) as Promise<T> } : {}),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 24,
+        "text": "...(typeof tools.resolve === 'function' ? { resolve: <T = unknown>(context: unknown) => tools.resolve!(context as Parameters<NonNullable<ToolRuntime['resolve']>>[0]) as Promise<T> } : {}),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 24,
+        "text": "...(typeof tools.resolve === 'function' ? { resolve: <T = unknown>(context: unknown) => tools.resolve!(context as Parameters<NonNullable<ToolRuntime['resolve']>>[0]) as Promise<T> } : {}),"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 25,
+        "text": "...(typeof tools.execute === 'function' ? { execute: <T = unknown>(input: unknown) => tools.execute!(input as Parameters<NonNullable<ToolRuntime['execute']>>[0]) as Promise<T> } : {}),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 25,
+        "text": "...(typeof tools.execute === 'function' ? { execute: <T = unknown>(input: unknown) => tools.execute!(input as Parameters<NonNullable<ToolRuntime['execute']>>[0]) as Promise<T> } : {}),"
+      }
+    ],
+    "packages/evolution/evolution-review/src/index.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 374,
+        "text": "if (typeof disposer === 'function') ctx.effect(() => disposer as () => void, 'dsh-evolution-review: settings presentation')"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 899,
+        "text": ": mergeDebt(pendingCadenceReviews.get(session.id), debt)!"
+      },
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 1122,
+        "text": "const value = Reflect.get(target, property, target)"
+      },
+      {
+        "rule": "typescript(no-unsafe-call)",
+        "line": 1123,
+        "text": "return typeof value === 'function' ? value.bind(target) : value"
+      },
+      {
+        "rule": "typescript(no-unsafe-member-access)",
+        "line": 1123,
+        "text": "return typeof value === 'function' ? value.bind(target) : value"
+      },
+      {
+        "rule": "typescript(no-unsafe-return)",
+        "line": 1123,
+        "text": "return typeof value === 'function' ? value.bind(target) : value"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 1146,
+        "text": "const releaseKind = (): void => {"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 1147,
+        "text": "running!.delete(kind)"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 1148,
+        "text": "if (running!.size === 0) auxRunning.delete(session.id)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 1148,
+        "text": "if (running!.size === 0) auxRunning.delete(session.id)"
+      },
+      {
+        "rule": "typescript(unbound-method)",
+        "line": 1182,
+        "text": "const llm = llmPort(ctx)?.streamRaw"
+      },
+      {
+        "rule": "typescript(unbound-method)",
+        "line": 1184,
+        "text": "const tools = toolsService?.execute"
+      },
+      {
+        "rule": "typescript(no-redundant-type-constituents)",
+        "line": 1194,
+        "text": "const liveAuthority = () => ctx.get('evolutionMutationAuthority') as { lease?: { acquire(owner: 'background_review', runId: string, ttlMs?: number): Promise<{ ok: true; token: { id: string; owner: string; runId: string; epoch: number } } | { ok: false; reason: string }>; release(token: { id: string; owner: string; runId: string; epoch: number }): Promise<void>; renew(token: { id: string; owner: string; runId: string; epoch: number }): Promise<unknown | null> } } | undefined"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 1215,
+        "text": "void authority.lease!.renew(leaseToken!).then(record => { if (record === null) controller.abort() }).catch(() => { controller.abort() })"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 1215,
+        "text": "void authority.lease!.renew(leaseToken!).then(record => { if (record === null) controller.abort() }).catch(() => { controller.abort() })"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 1215,
+        "text": "void authority.lease!.renew(leaseToken!).then(record => { if (record === null) controller.abort() }).catch(() => { controller.abort() })"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 1307,
+        "text": "status = timedOut ? 'timeout' : controller.signal.aborted ? 'aborted' : 'failed'"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 1335,
+        "text": "const projected = (ctx.get('sessionProjections') as {"
+      }
+    ],
+    "packages/evolution/evolution-review/src/review-executor.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 89,
+        "text": "parameters: {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 102,
+        "text": "parameters: {"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 330,
+        "text": "const parsed = parseWaitRequest(waitCalls[0]!.arguments)"
+      },
+      {
+        "rule": "typescript(no-confusing-void-expression)",
+        "line": 333,
+        "text": ": await waitForReview(parsed.timeoutMs, signal)"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 336,
+        "text": "messages.push(createToolResultMessage({ callId: waitCalls[0]!.id, content: [{ type: 'text', text: released === false ? 'review_wait timed out' : 'review_wait released' }], isError: released === false }))"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 348,
+        "text": "const parsed = parseReviewReport(doneCalls[0]!.arguments)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-boolean-literal-compare)",
+        "line": 432,
+        "text": "if (call.name === 'skill' && item.result.isError !== true) {"
+      }
+    ],
+    "packages/evolution/evolution-review/src/review-ptc-channel.ts": [
+      {
+        "rule": "typescript(no-confusing-void-expression)",
+        "line": 51,
+        "text": "...(typeof (full as { dispose?: unknown }).dispose === 'function' ? { dispose: () => (full as { dispose(): void }).dispose() } : {}),"
+      },
+      {
+        "rule": "typescript(no-base-to-string)",
+        "line": 100,
+        "text": "const text = typeof sessionId === 'string' ? sessionId : String(sessionId ?? '')"
+      },
+      {
+        "rule": "typescript(require-await)",
+        "line": 119,
+        "text": "async execute(args, exec) {"
+      },
+      {
+        "rule": "typescript(no-this-alias)",
+        "line": 197,
+        "text": "const host = this"
+      }
+    ],
+    "packages/evolution/evolution-review/src/review-tool-channel.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 47,
+        "text": "visibleTools: (header?.tools ?? []) as readonly ToolSchema[],"
+      }
+    ],
+    "packages/evolution/evolution-review/src/review-write-locks.ts": [
+      {
+        "rule": "typescript(no-confusing-void-expression)",
+        "line": 84,
+        "text": "const timer = setTimeout(() => finish(false), Math.max(1, timeoutMs))"
+      },
+      {
+        "rule": "typescript(no-confusing-void-expression)",
+        "line": 85,
+        "text": "const onAbort = (): void => finish(false)"
+      }
+    ],
+    "packages/evolution/evolution-skill-discovery/src/catalog-codec.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 33,
+        "text": "return message.source as CatalogSource"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 39,
+        "text": "if (source === undefined || source.form !== 'catalog') return undefined"
+      }
+    ],
+    "packages/evolution/evolution-skill-discovery/src/catalog/index.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 97,
+        "text": "const library = newSkillLibrary({ authority: authorityFrom({ origin: 'foreground' }), config: rawConfig, io, ctx, ...(mutationLockFrom(ctx) === undefined ? {} : { mutationLock: mutationLockFrom(ctx)! }) })"
+      }
+    ],
+    "packages/evolution/evolution-skill-discovery/src/domain-bootstrap.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 66,
+        "text": "edges.push({ skillKey: fact.skillKey, domainId: checked.domains[domainIndex]!.id, role, confidence: 1, source: 'create', skillHash: fact.threeFieldHash, mapVersion: expectedMapVersion, status: 'active', assignedAt: now })"
+      }
+    ],
+    "packages/evolution/evolution-skill-discovery/src/domain-generation-llm.ts": [
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 88,
+        "text": "if (timeout.aborted) throw new DomainGenerationError('timeout', 'domain generation timed out after ' + this.options.timeoutMs + 'ms')"
+      }
+    ],
+    "packages/evolution/evolution-skill-discovery/src/domain-generation.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 78,
+        "text": "if (candidate === null || typeof candidate !== 'object') { errors.push('domain is not an object'); continue }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-boolean-literal-compare)",
+        "line": 84,
+        "text": "if (candidate.evidenceSkillKeys?.some(key => !known.has(key)) === true) errors.push('domain evidence references unknown skill')"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 84,
+        "text": "if (candidate.evidenceSkillKeys?.some(key => !known.has(key)) === true) errors.push('domain evidence references unknown skill')"
+      }
+    ],
+    "packages/evolution/evolution-skill-discovery/src/domain-map-store.ts": [
+      {
+        "rule": "typescript(require-await)",
+        "line": 126,
+        "text": "private async commitNow(current: string | null, expected: string, next: DomainMapWrite): Promise<string> {"
+      }
+    ],
+    "packages/evolution/evolution-skill-discovery/src/domain-projection.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 39,
+        "text": "const staleByAge = input.staleAfterHours !== undefined && input.snapshot.domains.some(node => input.now !== undefined && input.now - node.updatedAt > input.staleAfterHours! * 3_600_000)"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 59,
+        "text": "const staleEdgeDomains = new Set(input.snapshot.edges.filter(edge => edge.status === 'active' && edge.role === 'primary' && rowByKey.get(edge.skillKey) !== undefined && edge.skillHash !== rowByKey.get(edge.skillKey)!.threeFieldHash).map(edge => edge.domainId))"
+      }
+    ],
+    "packages/evolution/evolution-skill-discovery/src/main-entry.ts": [
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 4,
+        "text": "type Context = CordisContext & HostContext"
+      },
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 73,
+        "text": "const stamp = this.library.treeEpoch() + ':' + names.join('\\0')"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 132,
+        "text": "async allowedSkillKeys(agent?: Agent | undefined, signal?: AbortSignal | undefined): Promise<ReadonlySet<string> | undefined> {"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 132,
+        "text": "async allowedSkillKeys(agent?: Agent | undefined, signal?: AbortSignal | undefined): Promise<ReadonlySet<string> | undefined> {"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 147,
+        "text": "async search(query: { query: string; limit?: number | undefined }, options?: { readonly allowedSkillKeys?: ReadonlySet<string> | undefined }, agent?: Agent | undefined, signal?: AbortSignal | undefined) {"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 147,
+        "text": "async search(query: { query: string; limit?: number | undefined }, options?: { readonly allowedSkillKeys?: ReadonlySet<string> | undefined }, agent?: Agent | undefined, signal?: AbortSignal | undefined) {"
+      }
+    ],
+    "packages/evolution/evolution-skill-discovery/src/projection-adapter.ts": [
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 63,
+        "text": "export function applyReplacementDecision(decision: PreStepDecision, sourceEntries: readonly CatalogEntry[], result: ProjectionResult, seen?: ReadonlySet<string> | undefined): PreStepDecision {"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 105,
+        "text": "export function applyProjectedDecision(decision: PreStepDecision, capture: CatalogCapture, result: ProjectionResult, seen?: ReadonlySet<string> | undefined): PreStepDecision {"
+      }
+    ],
+    "packages/evolution/evolution-skill-discovery/src/projection-journal.ts": [
+      {
+        "rule": "typescript(no-confusing-void-expression)",
+        "line": 63,
+        "text": "const serialized = async (): Promise<void> => await this.serial(run)"
+      },
+      {
+        "rule": "typescript(no-dynamic-delete)",
+        "line": 96,
+        "text": "delete records[keyOf({ sessionId, viewKey, projectionDigest, codecVersion })]"
+      }
+    ],
+    "packages/evolution/evolution-skill-discovery/src/projection-runtime.ts": [
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 14,
+        "text": "ensure(agent: Agent, signal?: AbortSignal | undefined): Promise<string>"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 78,
+        "text": "function sessionCatalogCapture(agent: Agent, history?: ProjectionHistoryView | undefined): CatalogCapture | undefined {"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 111,
+        "text": "function sessionProjectionDigests(agent: Agent, history?: ProjectionHistoryView | undefined): ReadonlySet<string> {"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 136,
+        "text": "report(agent?: Agent | undefined): ProjectionReport { return agent === undefined ? this.last : this.lastByAgent.get(String(agent.id)) ?? this.last }"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 183,
+        "text": "private async readState(agent: Agent, signal?: AbortSignal | undefined): Promise<{ readonly view: Awaited<ReturnType<SkillIndex['read']>>; readonly snapshot: DomainMapSnapshot | undefined; readonly policy: ReturnType<DomainPolicyStore['resolve']>; readonly policyDigest: string; readonly state: ViewState }> {"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 207,
+        "text": "async inspect(agent: Agent, signal?: AbortSignal | undefined): Promise<ViewState> {"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 219,
+        "text": "async project(agent: Agent, decision: PreStepDecision, signal?: AbortSignal | undefined): Promise<PreStepDecision> {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 231,
+        "text": "if (decision.kind === 'enter') {"
+      }
+    ],
+    "packages/evolution/evolution-skill-discovery/src/search.ts": [
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 67,
+        "text": "return [...chars.slice(1).map((char, position) => chars[position] + char), chars.at(-1) as string]"
+      },
+      {
+        "rule": "typescript(require-await)",
+        "line": 121,
+        "text": "async rebuild(rows: readonly SkillIndexRow[]): Promise<boolean> {"
+      },
+      {
+        "rule": "typescript(require-await)",
+        "line": 133,
+        "text": "async search(query: SkillSearchQuery, options?: { readonly allowedSkillKeys?: ReadonlySet<string> | undefined }): Promise<SkillSearchResponse> {"
+      },
+      {
+        "rule": "typescript(require-await)",
+        "line": 198,
+        "text": "async get(key: SearchIndexCacheKey, rows: readonly SkillIndexRow[]): Promise<{ index: SkillSearchIndex; stale: boolean } | undefined> {"
+      }
+    ],
+    "packages/evolution/evolution-skill-discovery/src/tool.ts": [
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 6,
+        "text": "type Context = CordisContext & HostContext"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 12,
+        "text": "search(query: SkillSearchQuery, options?: { readonly allowedSkillKeys?: ReadonlySet<string> | undefined }, agent?: Agent | undefined, signal?: AbortSignal | undefined): Promise<SkillSearchResponse>"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 12,
+        "text": "search(query: SkillSearchQuery, options?: { readonly allowedSkillKeys?: ReadonlySet<string> | undefined }, agent?: Agent | undefined, signal?: AbortSignal | undefined): Promise<SkillSearchResponse>"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 14,
+        "text": "allowedSkillKeys?(agent: Agent | undefined, signal?: AbortSignal | undefined): ReadonlySet<string> | undefined | Promise<ReadonlySet<string> | undefined>"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 21,
+        "text": "export async function searchWithDegraded(provider: SkillSearchProvider | undefined, query: SkillSearchQuery, allowedSkillKeys?: ReadonlySet<string> | undefined, agent?: Agent | undefined, signal?: AbortSignal | undefined): Promise<SkillSearchResponse> {"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 21,
+        "text": "export async function searchWithDegraded(provider: SkillSearchProvider | undefined, query: SkillSearchQuery, allowedSkillKeys?: ReadonlySet<string> | undefined, agent?: Agent | undefined, signal?: AbortSignal | undefined): Promise<SkillSearchResponse> {"
+      },
+      {
+        "rule": "typescript(no-duplicate-type-constituents)",
+        "line": 21,
+        "text": "export async function searchWithDegraded(provider: SkillSearchProvider | undefined, query: SkillSearchQuery, allowedSkillKeys?: ReadonlySet<string> | undefined, agent?: Agent | undefined, signal?: AbortSignal | undefined): Promise<SkillSearchResponse> {"
+      },
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 90,
+        "text": ": 'Found ' + value.results.length + ' skill result(s)' + (value.fallback === true ? ' (OR fallback).' : '.') + (value.stale === true ? ' (stale index).' : '') + '\\n'"
+      }
+    ],
+    "packages/evolution/evolution-skill-discovery/src/view-snapshot-store.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 67,
+        "text": "await this.fenced(async () => { await this.io.transact!(this.path, current => apply(current)) })"
+      },
+      {
+        "rule": "typescript(no-confusing-void-expression)",
+        "line": 70,
+        "text": "const task = async (): Promise<void> => await this.fenced(async () => {"
+      }
+    ],
+    "packages/evolution/evolution-skill-health/src/client/Panel.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 108,
+        "text": "if (typeof navigator === 'undefined' || navigator.clipboard === undefined) throw new Error('clipboard unavailable')"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 299,
+        "text": ": t('proposal.owner.owner-gap') + (proposal.owner.neededOwner === undefined ? '' : ': ' + proposal.owner.neededOwner))),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 303,
+        "text": "(proposal.parts ?? []).length === 0 ? null : createElement('p', { 'data-role': 'proposal-reusable' },"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 304,
+        "text": "t('proposal.reusable') + t('punct.colon') + (proposal.parts ?? []).map(part => part.heading).join(t('punct.list'))),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 305,
+        "text": "(proposal.warnings ?? []).length === 0 ? null : createElement('p', { 'data-role': 'proposal-warnings' },"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 306,
+        "text": "t('proposal.warnings') + t('punct.colon') + (proposal.warnings ?? []).join(t('punct.warning'))),"
+      }
+    ],
+    "packages/evolution/evolution-tool-skill-manage/src/index.ts": [
+      {
+        "rule": "typescript(no-base-to-string)",
+        "line": 287,
+        "text": "'outcome: ' + String(value.outcome ?? 'unknown'),"
+      },
+      {
+        "rule": "typescript(no-base-to-string)",
+        "line": 288,
+        "text": "'target: ' + String(value.target ?? '—'),"
+      },
+      {
+        "rule": "typescript(no-base-to-string)",
+        "line": 289,
+        "text": "'neededOwner: ' + String(value.neededOwner ?? '—'),"
+      },
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 625,
+        "text": "void library.recoverOnBoot().catch(error => {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 752,
+        "text": ": { ok: false, message: result.code === undefined ? result.message : result.code + ': ' + result.message }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 904,
+        "text": "for (const item of args.extract) if (typeof item?.to_skill === 'string' && item.to_skill !== '') names.push(item.to_skill)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 1047,
+        "text": "outcome = report.outcome === 'extract' || report.outcome === 'mixed' ? report.outcome : undefined"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 1049,
+        "text": "items = report.parts.map(part => ({ heading: part.heading, ...(part.anchor.start === undefined ? {} : { start: part.anchor.start }), ...(part.anchor.end === undefined ? {} : { end: part.anchor.end }), to_skill: report.owner.name! }))"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 1054,
+        "text": "if (storedPlan !== undefined && !replayed) {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 1057,
+        "text": "const built = storedPlan !== undefined && typeof storedPlan === 'object' && typeof (storedPlan as { source?: unknown }).source === 'string'"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 1091,
+        "text": "return result ?? { ok: false, message: 'extract did not produce a result' }"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 1094,
+        "text": "if (action !== undefined && Object.prototype.hasOwnProperty.call(simpleActions, action)) result = await commitSkillAction(simpleActions[action]!)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 1112,
+        "text": "if (name !== undefined && name !== '' && (action === 'create' || action === 'update' || action === 'patch')) {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 1530,
+        "text": "const sectionPatch = args.section !== undefined && args.section !== null"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 1562,
+        "text": "for (const item of args.extract) if (typeof item?.to_skill === 'string' && item.to_skill !== '') names.push(item.to_skill)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 1679,
+        "text": "message: result.ok || result.code === undefined ? result.message : result.code + ': ' + result.message,"
+      }
+    ],
+    "packages/evolution/evolution-tool-skill-manage/src/preview.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 108,
+        "text": "if (section !== undefined && section !== null) {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 201,
+        "text": "if (section !== undefined && section !== null) {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 233,
+        "text": "heading: typeof item?.heading === 'string' ? item.heading : '',"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 234,
+        "text": "...(typeof item?.start === 'string' ? { start: item.start } : {}),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 235,
+        "text": "...(typeof item?.end === 'string' ? { end: item.end } : {}),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 236,
+        "text": "toFile: typeof item?.to_file === 'string' ? item.to_file : '',"
+      }
+    ],
+    "packages/evolution/evolution-tool-skill-manage/src/skill-observations.ts": [
+      {
+        "rule": "typescript(no-confusing-void-expression)",
+        "line": 86,
+        "text": "ctx.effect(() => () => store.clear(), 'tool-skill-manage.skill-observations')"
+      },
+      {
+        "rule": "typescript(no-base-to-string)",
+        "line": 89,
+        "text": "if (!sessionAudited(ctx, String((session as { id?: unknown }).id ?? ''), false)) return"
+      },
+      {
+        "rule": "typescript(no-base-to-string)",
+        "line": 95,
+        "text": "const scope = String((session as { id?: unknown }).id ?? '')"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 108,
+        "text": "const owner = (actor as ObservationActor)?.agent?.session"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 110,
+        "text": "const recorded = skillTargetFromHostPath(root, String(fsTarget.displayPath ?? fsTarget.targetKey))"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-conversion)",
+        "line": 110,
+        "text": "const recorded = skillTargetFromHostPath(root, String(fsTarget.displayPath ?? fsTarget.targetKey))"
+      }
+    ],
+    "packages/evolution/evolution-ui/src/panels/history/client/StatsPage.ts": [
+      {
+        "rule": "typescript(no-unsafe-return)",
+        "line": 121,
+        "text": "render: row => createElement('div', { className: 'evo-stats-skill' },"
+      },
+      {
+        "rule": "typescript(no-unsafe-return)",
+        "line": 133,
+        "text": "render: row => createElement('span', { className: 'evo-stats-pill ' + statusTone(row.health?.verdict) }, face.t(statusKey(row.health?.verdict))),"
+      },
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 149,
+        "text": "const activity = successCounts === null || successCounts === undefined || successOperations.length === 0"
+      },
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 159,
+        "text": "const cards = visible.length === 0"
+      },
+      {
+        "rule": "typescript(no-unsafe-return)",
+        "line": 164,
+        "text": "visible.map(row => createElement('article', { key: row.name, className: 'evo-stats-card' },"
+      },
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 181,
+        "text": "const sortControl = layout === 'narrow'"
+      },
+      {
+        "rule": "typescript(no-unsafe-return)",
+        "line": 191,
+        "text": "}, SORT_OPTIONS.map(option => createElement('option', { key: option.key, value: option.key }, face.t(option.label)))),"
+      },
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 217,
+        "text": "const reviewSummaryLine = reviewSummary === undefined"
+      },
+      {
+        "rule": "typescript(no-redundant-type-constituents)",
+        "line": 227,
+        "text": "const reviewMetric = (label: string, value: number | undefined): ReturnType<typeof createElement> | null => value === undefined"
+      },
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 232,
+        "text": "const reviewSection = snapshot === null"
+      },
+      {
+        "rule": "typescript(no-unsafe-return)",
+        "line": 242,
+        "text": "reviews.map(review => createElement('li', { key: review.reviewId, className: 'evo-stats-review' },"
+      },
+      {
+        "rule": "typescript(no-unsafe-return)",
+        "line": 277,
+        "text": "FILTERS.map(entry => createElement('button', {"
+      },
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 306,
+        "text": "empty: createElement('div', { className: 'evo-stats-empty' },"
+      }
+    ],
+    "packages/evolution/evolution-ui/src/panels/history/client/Workbench.ts": [
+      {
+        "rule": "typescript(unbound-method)",
+        "line": 95,
+        "text": "const state = useSyncExternalStore(props.store.subscribe, props.store.getState, props.store.getState)"
+      },
+      {
+        "rule": "typescript(unbound-method)",
+        "line": 95,
+        "text": "const state = useSyncExternalStore(props.store.subscribe, props.store.getState, props.store.getState)"
+      },
+      {
+        "rule": "typescript(unbound-method)",
+        "line": 95,
+        "text": "const state = useSyncExternalStore(props.store.subscribe, props.store.getState, props.store.getState)"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 184,
+        "text": "const next = event.key === 'Home' ? viewOrder[0]! : event.key === 'End' ? viewOrder[viewOrder.length - 1]! : viewOrder[(index + delta + viewOrder.length) % viewOrder.length]!"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 184,
+        "text": "const next = event.key === 'Home' ? viewOrder[0]! : event.key === 'End' ? viewOrder[viewOrder.length - 1]! : viewOrder[(index + delta + viewOrder.length) % viewOrder.length]!"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 184,
+        "text": "const next = event.key === 'Home' ? viewOrder[0]! : event.key === 'End' ? viewOrder[viewOrder.length - 1]! : viewOrder[(index + delta + viewOrder.length) % viewOrder.length]!"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 216,
+        "text": "...props.stats!,"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 216,
+        "text": "...props.stats!,"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 217,
+        "text": "loadStats: loadStats ?? props.stats!.loadStats,"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 217,
+        "text": "loadStats: loadStats ?? props.stats!.loadStats,"
+      }
+    ],
+    "packages/evolution/evolution-ui/src/panels/history/client/atoms.ts": [
+      {
+        "rule": "typescript(no-unsafe-return)",
+        "line": 53,
+        "text": "}, PATHS[name].map((d, index) => createElement('path', { key: index, d })))"
+      }
+    ],
+    "packages/evolution/evolution-ui/src/panels/history/client/chrome.ts": [
+      {
+        "rule": "typescript(no-unsafe-return)",
+        "line": 49,
+        "text": "cells.map(cell => createElement('span', {"
+      },
+      {
+        "rule": "typescript(no-unsafe-return)",
+        "line": 89,
+        "text": "return ["
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 219,
+        "text": "if (typeof navigator === 'undefined' || navigator.clipboard === undefined) throw new Error('clipboard unavailable')"
+      }
+    ],
+    "packages/evolution/evolution-ui/src/panels/history/client/skills/SkillDetail.ts": [
+      {
+        "rule": "typescript(no-unsafe-return)",
+        "line": 67,
+        "text": "props.errorNotes.map((entry, index) => createElement('li', {"
+      },
+      {
+        "rule": "typescript(restrict-plus-operands)",
+        "line": 68,
+        "text": "key: entry.at + ':' + index,"
+      }
+    ],
+    "packages/evolution/evolution-ui/src/panels/history/client/skills/useSkillHistory.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 146,
+        "text": "return face.t('error') + ': ' + failureText(error.failure, key => face.t(key as never))"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 217,
+        "text": "if (controlledSelection) face.onSelect?.(name)"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 327,
+        "text": "verdict: row.health!.verdict,"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 328,
+        "text": "bodyChars: row.health!.bodyChars,"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 329,
+        "text": "supportFiles: row.health!.supportFiles,"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 330,
+        "text": "findings: row.health!.findings,"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 334,
+        "text": ".map(row => [row.name, row.errorNotes!])))"
+      },
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 366,
+        "text": "const failureNode = failure === undefined"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 372,
+        "text": "onQuery: controlledQuery ? face.onQuery! : setLocalQuery,"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 372,
+        "text": "onQuery: controlledQuery ? face.onQuery! : setLocalQuery,"
+      }
+    ],
+    "packages/evolution/evolution-ui/src/panels/history/client/stats-api.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 167,
+        "text": "...(numberOrNull(source.requests) === null ? {} : { requests: numberOrNull(source.requests)! }),"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 168,
+        "text": "...(numberOrNull(source.toolCalls) === null ? {} : { toolCalls: numberOrNull(source.toolCalls)! }),"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 169,
+        "text": "...(numberOrNull(source.waitCount) === null ? {} : { waitCount: numberOrNull(source.waitCount)! }),"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 207,
+        "text": "const runId = typeof source?.runId === 'string' ? source.runId : ''"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 208,
+        "text": "const startedAt = numberOrNull(source?.startedAt)"
+      }
+    ],
+    "packages/evolution/evolution-ui/src/panels/history/host.ts": [
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 146,
+        "text": "const history = await curator.history!(skill.name)"
+      }
+    ],
+    "packages/evolution/evolution-ui/src/panels/settings/DiagnosticsCard.ts": [
+      {
+        "rule": "typescript(no-confusing-void-expression)",
+        "line": 121,
+        "text": "timer = setTimeout(() => resolve({"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 161,
+        "text": "if (navigator.clipboard?.writeText === undefined) { setCopyNotice(t('diagCopyFailed')); return }"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 161,
+        "text": "if (navigator.clipboard?.writeText === undefined) { setCopyNotice(t('diagCopyFailed')); return }"
+      },
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 171,
+        "text": "const header = createElement('button', {"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 210,
+        "text": "? createElement('button', { type: 'button', className: 'evolution-param-button', 'data-action': 'diag-copy-remedy', onClick: () => { copyRemedy(reading.topIssue!.remedy!) } }, t('diagCopyRemedy'))"
+      },
+      {
+        "rule": "typescript(no-non-null-assertion)",
+        "line": 210,
+        "text": "? createElement('button', { type: 'button', className: 'evolution-param-button', 'data-action': 'diag-copy-remedy', onClick: () => { copyRemedy(reading.topIssue!.remedy!) } }, t('diagCopyRemedy'))"
+      }
+    ],
+    "packages/evolution/evolution-ui/src/panels/settings/ParamCard.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 50,
+        "text": "return fieldCopy(field)?.label?.[lang] ?? (lang === 'zh' ? field.label : (field.labelEn ?? field.label))"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 55,
+        "text": "return fieldCopy(field)?.hint?.[lang] ?? (lang === 'zh' ? field.hint : (field.hintEn ?? field.doc))"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 60,
+        "text": "return (PARAM_GROUPS as Readonly<Record<string, CopyRow>>)[field.group]?.[lang] ?? (lang === 'zh' ? (field.groupLabel ?? field.group) : (field.groupLabelEn ?? field.group))"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 60,
+        "text": "return (PARAM_GROUPS as Readonly<Record<string, CopyRow>>)[field.group]?.[lang] ?? (lang === 'zh' ? (field.groupLabel ?? field.group) : (field.groupLabelEn ?? field.group))"
+      },
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 222,
+        "text": "...field.values.map(value => createElement('option', { key: value, value }, valueOf(field, value, lang))),"
+      },
+      {
+        "rule": "typescript(no-unsafe-return)",
+        "line": 222,
+        "text": "...field.values.map(value => createElement('option', { key: value, value }, valueOf(field, value, lang))),"
+      },
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 237,
+        "text": "const unit = unitText === '' ? null : createElement('span', { className: 'evolution-param-unit' }, t('paramUnitWrap', { unit: unitText }))"
+      },
+      {
+        "rule": "typescript(no-dynamic-delete)",
+        "line": 342,
+        "text": "setDraft(current => { if (id === undefined) return current; const next = { ...current }; delete next[id]; return next })"
+      },
+      {
+        "rule": "typescript(no-unsafe-return)",
+        "line": 453,
+        "text": ": fields.flatMap((field, index) => ["
+      }
+    ],
+    "packages/evolution/evolution-ui/src/panels/settings/PendingCard.ts": [
+      {
+        "rule": "sonarjs(no-duplicated-branches)",
+        "line": 116,
+        "text": "else if (viewKind === 'ready' && rowCount > 0) setOpen(true)"
+      },
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 233,
+        "text": "...view.answer.truncated ? [createElement('span', { className: 'evolution-param-fact', key: 'cut' }, t('approvalDiffCut'))] : [],"
+      },
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 268,
+        "text": "const raw = title === entry.summary ? undefined : createElement('details', { className: 'evolution-param-details' },"
+      },
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 316,
+        "text": "...(raw === undefined ? {} : { details: raw }),"
+      }
+    ],
+    "packages/evolution/evolution-ui/src/panels/settings/RetrievalCard.ts": [
+      {
+        "rule": "typescript(no-confusing-void-expression)",
+        "line": 147,
+        "text": "onChange: (event: { target: { value: string } }) => setDraft(previous => ({ ...previous, [ref]: event.target.value })),"
+      }
+    ],
+    "packages/evolution/evolution-ui/src/panels/settings/SettingsPage.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-arguments)",
+        "line": 68,
+        "text": "const rows = cards.map(card => ({ namespace: card.namespace, card, form: seat?.get<Record<string, unknown>>(card.namespace) }))"
+      },
+      {
+        "rule": "typescript(no-unsafe-argument)",
+        "line": 84,
+        "text": "...(props.retrieval === undefined ? [] : [createElement(RetrievalCard, { key: 'retrieval', ...props.retrieval })]),"
+      },
+      {
+        "rule": "typescript(no-unsafe-argument)",
+        "line": 85,
+        "text": "...groupParamCards(rows).flatMap(({ group, items }) => ["
+      },
+      {
+        "rule": "typescript(no-unsafe-return)",
+        "line": 85,
+        "text": "...groupParamCards(rows).flatMap(({ group, items }) => ["
+      },
+      {
+        "rule": "typescript(no-unsafe-assignment)",
+        "line": 87,
+        "text": "...items.map(({ card, form }, index) => createElement(RowConfigCard, {"
+      },
+      {
+        "rule": "typescript(no-unsafe-return)",
+        "line": 87,
+        "text": "...items.map(({ card, form }, index) => createElement(RowConfigCard, {"
+      }
+    ],
+    "packages/evolution/evolution-ui/src/panels/settings/index.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 76,
+        "text": "const retrievalOperations = createRetrievalOperations(seam, t as (key: 'retrievalUnavailable') => string)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 84,
+        "text": "}, ((_props: { close?: () => void }): ReactNode => createElement(EvolutionSettingsPage, {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 98,
+        "text": "}, SectionIcon as unknown as (props: never) => unknown)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 106,
+        "text": "yield seam.slots.register({ name: 'plugins.detail.section', id: 'evolution-install-scope' }, ((props: { subject?: { kind?: string; pkg?: { name?: string } } }): ReactNode => {"
+      }
+    ],
+    "packages/evolution/evolution-ui/src/panels/settings/messages.ts": [
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 42,
+        "text": "return dictionary[key] ?? dictionaries.en[key] ?? key"
+      }
+    ],
+    "packages/evolution/evolution-ui/src/panels/settings/retrieval-operations.ts": [
+      {
+        "rule": "typescript(require-await)",
+        "line": 29,
+        "text": "const unavailable = async (): Promise<{ ok: false; message: string }> => ({ ok: false, message: t('retrievalUnavailable') })"
+      }
+    ],
+    "packages/evolution/evolution-ui/src/react.d.ts": [
+      {
+        "rule": "typescript(no-explicit-any)",
+        "line": 13,
+        "text": "export function createElement(type: unknown, props?: unknown, ...children: unknown[]): any"
+      }
+    ]
+  }
+}

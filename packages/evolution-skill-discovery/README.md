@@ -8,7 +8,11 @@ Optional skill search, domain projection, and catalog-trimming package. The main
 
 `skill_search` is independently registered unless `searchEnabled:false`. It searches name, description, and `whenToUse` summaries, not skill bodies. Results default to 3 and are capped at 20. Empty or degraded results include a hint to use the full catalog or load an exact skill by name.
 
-`featureEpoch` is required even when discovery is off. The composition also requires the declared platform services, including `skills`, `workingDirectory`, `tools`, `evolutionIo`, and `systemPrompt`.
+`featureEpoch` is required even when discovery is off. The search face's required platform services are `skills`, `workingDirectory`, `tools`, and `evolutionIo`; it lists the skill tree through a read-only library and never writes.
+
+## Two faces
+
+`mode:off` mounts only the **search face**, so the default bundles do not wait for the store's activation answer or for generation. `mode:on` additionally mounts the **domain face** as its own plugin whose required `evolutionActivationReady` wait keeps the v2/legacy medium decision on the settled activation answer (R-P1-1); that face also carries projection, the domain map, and `/skill-domain`. A `mode:on` mount without an llm still fails loud immediately, before the activation wait starts.
 
 ## Enabling domain mode
 
