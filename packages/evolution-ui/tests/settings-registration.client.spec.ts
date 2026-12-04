@@ -10,7 +10,7 @@
  * registered and not even injected, so a row has no configuration entry to open.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createElement } from 'react'
 import { FAMILY_VERSION } from '../src/panels/settings/generated-about.ts'
 import { apply, inject, PRODUCT_BUNDLE, SECTION_ID, SECTION_ORDER } from '../src/panels/settings/index.ts'
@@ -103,6 +103,13 @@ afterEach(() => {
 })
 
 describe('the settings section', () => {
+  it('U1-07: a failed diagnostics read renders the command fallback', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
+    renderSection()
+    fireEvent.click(await screen.findByText('诊断'))
+    expect(await screen.findByText(/\/evolution doctor/)).toBeDefined()
+  })
+
   it('registers one section and one icon under the same id, and no per-row configuration', () => {
     const { ctx, registrations } = shell()
     apply(ctx)

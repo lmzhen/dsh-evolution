@@ -18,6 +18,7 @@ import { DiagnosticsCard } from './DiagnosticsCard.ts'
 import type { DiagnosticsApi } from './diagnostics-state.ts'
 import type { ConfigFormLike, ConfigFormsSeat, RowConfigForm } from './seam.ts'
 import { FAMILY_VERSION } from './generated-about.ts'
+import { FALLBACKS } from '@lmzhen/dsh-evolution-client-kit/generated/fallbacks'
 import { groupParamCards } from './settings-groups.ts'
 import { RetrievalCard, type RetrievalCardFace } from './RetrievalCard.ts'
 
@@ -93,6 +94,6 @@ export function EvolutionSettingsPage(props: EvolutionSettingsPageProps): ReactN
         ...(props.lang === undefined ? {} : { lang: props.lang }),
       })),
     ]),
-    createElement(DiagnosticsCard, { key: 'diagnostics', t, api: props.diagnostics }),
+    createElement(DiagnosticsCard, { key: 'diagnostics', t, api: props.diagnostics, fallback: FALLBACKS.diagnostics }),
   )
 }
