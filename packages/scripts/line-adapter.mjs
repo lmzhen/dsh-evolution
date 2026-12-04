@@ -31,14 +31,16 @@ const PARENT_NAME = dirname(HERE).split(/[\\/]/).pop()
 const WORKSPACE = PARENT_NAME === 'evolution' ? resolve(HERE, '..', '..', '..') : resolve(HERE, '..', '..')
 const PLATFORM_ROOT = existsSync(join(WORKSPACE, 'packages', 'boot', 'app-boot')) ? WORKSPACE : undefined
 const firstExisting = (candidates) => candidates.find((dir) => typeof dir === 'string' && dir !== '' && existsSync(dir))
-const NPM_GLOBAL = (() => {
+// Lazy (SC2a-04): importing this module must not exec `npm root -g`; the global
+// closure is a last-resort source and only its readers pay for the probe.
+const npmGlobalRoot = () => {
   try {
     const out = execSync('npm root -g', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
     if (out !== '') return out
   } catch { /* fall through to the platform default */ }
   const roaming = process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming')
   return firstExisting([join(roaming, 'npm', 'node_modules'), join(homedir(), '.npm-global', 'lib', 'node_modules')]) ?? join(roaming, 'npm', 'node_modules')
-})()
+}
 const MONO = firstExisting([
   process.env.FAMILY_LINE_MONO,
   PLATFORM_ROOT,
@@ -78,7 +80,7 @@ const zodVersionOf = (path) => {
 export const DEFAULTS = {
   mono: MONO,
   profileDir: join(homedir(), '.dsh', 'profiles', 'desktop', 'node_modules', '@deepseek-ai'),
-  closureDir: join(NPM_GLOBAL, '@deepseek-ai', 'dsh', 'node_modules', '@deepseek-ai'),
+  closureDir: join(npmGlobalRoot(), '@deepseek-ai', 'dsh', 'node_modules', '@deepseek-ai'),
   upstreamPackages: UPSTREAM,
   zod: ZOD.path,
   policy: join(HERE, 'line-policy.json'),
@@ -175,6 +177,7 @@ export function resolveEntries(env = process.env) {
   // The client specs (`// @vitest-environment jsdom`) import React and testing-library: without these
   // aliases the whole client lane fails at import time (the bed resolved no `react` at all), which is
   // why the family's 8 client specs were red for reasons unrelated to their subject.
+  const storeLibVersions = {}
   for (const lib of STORE_LIBS) {
     const flat = lib.replace('/', '+')
     let dirs = []
@@ -183,9 +186,19 @@ export function resolveEntries(env = process.env) {
     for (const name of dirs.sort(byVersionDesc)) {
       const candidate = join(p.store, name, 'node_modules', ...lib.split('/'))
       if (!existsSync(candidate)) continue
-      add(lib, 'store', candidate, 'pnpm store (' + lib + ' v' + name.slice(flat.length + 1) + ')')
+      const version = name.slice(flat.length + 1)
+      storeLibVersions[lib] = version
+      add(lib, 'store', candidate, 'pnpm store (' + lib + ' v' + version + ')')
       break
     }
+  }
+  // SC2a-04: react and react-dom must come from the SAME major — picking one
+  // version of each independently used to split a client lane that only one
+  // combination supports.
+  const reactMajor = storeLibVersions.react?.split('.')[0]
+  const reactDomMajor = storeLibVersions['react-dom']?.split('.')[0]
+  if (reactMajor !== undefined && reactDomMajor !== undefined && reactMajor !== reactDomMajor) {
+    throw new Error(`line-adapter: react v${storeLibVersions.react} and react-dom v${storeLibVersions['react-dom']} are different major lines in ${p.store}`)
   }
   // 2a. frozen core subpaths (G0): alias matching treats a find string as a prefix, so the subpaths
   //     must be declared BEFORE the root package alias or they resolve to <root>/composition.
