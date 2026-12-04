@@ -46,6 +46,10 @@
       "types": "./lib/types/skills.d.ts",
       "default": "./lib/skills.js"
     },
+    "./table-model": {
+      "types": "./lib/types/table-model.d.ts",
+      "default": "./lib/table-model.js"
+    },
     "./jobs": {
       "types": "./lib/types/jobs.d.ts",
       "default": "./lib/jobs.js"
