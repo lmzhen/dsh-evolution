@@ -99,6 +99,13 @@ describe('skill-history client api', () => {
     expect(stats.global.governance).toEqual([{ runId: 'run-1', state: 'succeeded', startedAt: 1, target: 'a', mode: 'offload', resultRef: null }])
   })
 
+  it('U1-02: a version refusal rides 200 + ok:false and keeps the host sentence', async () => {
+    const stub = stubFetch({ ok: true, body: { ok: false, code: 'not-found', message: '该版本不在「a」的记录历史里' } })
+    const api = createSkillHistoryApi(stub.fetch)
+    await expect(api.body('a', 9)).rejects.toBeInstanceOf(SkillHistoryRefusal)
+    await expect(api.body('a', 9)).rejects.toThrow('该版本不在「a」的记录历史里')
+  })
+
   it('surfaces a business refusal verbatim and never as a silent empty result', async () => {
     const stub = stubFetch({ ok: true, body: { ok: false, code: 'undo-refused', message: 'Version v3 of "a" 存的是支撑文件的字节\'s bytes' } })
     const api = createSkillHistoryApi(stub.fetch)

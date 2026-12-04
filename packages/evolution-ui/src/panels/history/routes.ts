@@ -134,7 +134,7 @@ export function makeSkillHistoryRoutes(services: RouteServices, _audit: Decision
       fetch: (request) => {
         if (request.method !== 'GET') return Promise.resolve(methodNotAllowed(['GET']))
         const name = new URL(request.url).searchParams.get('name')?.trim() ?? ''
-        if (name === '') return Promise.resolve(json(400, { ok: false, code: 'bad-request', message: '缺少技能名' }))
+        if (name === '') return Promise.resolve(json(200, { ok: false, code: 'bad-request', message: '缺少技能名' }))
         return withCurator(async (curator) => {
           const versions = await curator.history(name)
           // The PANEL must not own the classification: core decides which entries hold the body
@@ -189,13 +189,13 @@ export function makeSkillHistoryRoutes(services: RouteServices, _audit: Decision
         const rawV = params.get('v')?.trim() ?? ''
         const v = Number.parseInt(rawV, 10)
         if (name === '' || !/^\d+$/.test(rawV) || !Number.isInteger(v) || v < 1) {
-          return Promise.resolve(json(400, { ok: false, code: 'bad-request', message: '需要技能名和版本号' }))
+          return Promise.resolve(json(200, { ok: false, code: 'bad-request', message: '需要技能名和版本号' }))
         }
         return withCurator(async (curator) => {
           const groups = partitionVersions(await curator.history(name))
           const index = groups.content.findIndex(entry => entry.v === v)
           if (index === -1) {
-            return json(404, { ok: false, code: 'not-found', message: '该版本不在「' + name + '」的记录历史里' })
+            return json(200, { ok: false, code: 'not-found', message: '该版本不在「' + name + '」的记录历史里' })
           }
           const entry = groups.content[index]
           // `beforeHash` is the AUTHORITATIVE predecessor (core computes it from the bytes a write lock
@@ -211,7 +211,7 @@ export function makeSkillHistoryRoutes(services: RouteServices, _audit: Decision
           const after = entry === undefined ? null : await curator.skills.readVersion(name, v)
           const before = previous === undefined ? '' : await curator.skills.readVersion(name, previous.v)
           if (after === null || before === null) {
-            return json(404, { ok: false, code: 'not-found', message: '该版本的存储内容读不出来' })
+            return json(200, { ok: false, code: 'not-found', message: '该版本的存储内容读不出来' })
           }
           const facts = textDiffFacts(before, after, 'SKILL.md')
           return json(200, { ok: true, data: { v, against: previous?.v ?? null, ...facts } })
@@ -229,12 +229,12 @@ export function makeSkillHistoryRoutes(services: RouteServices, _audit: Decision
         const rawV = params.get('v')?.trim() ?? ''
         const v = Number.parseInt(rawV, 10)
         if (name === '' || !/^\d+$/.test(rawV) || !Number.isInteger(v) || v < 1) {
-          return Promise.resolve(json(400, { ok: false, code: 'bad-request', message: '需要技能名和版本号' }))
+          return Promise.resolve(json(200, { ok: false, code: 'bad-request', message: '需要技能名和版本号' }))
         }
         return withCurator(async (curator) => {
           // The same read the undo path and the diff route use, so a version has ONE reader.
           const text = await curator.skills.readVersion(name, v)
-          if (text === null) return json(404, { ok: false, code: 'not-found', message: '该版本的存储内容读不出来' })
+          if (text === null) return json(200, { ok: false, code: 'not-found', message: '该版本的存储内容读不出来' })
           const truncated = measureUnit(text, 'graphemes') > MAX_BODY_CHARS
           const head = truncated ? truncateGraphemes(text, MAX_BODY_CHARS, '') : text
           const visible = displayBodyOf(head)
@@ -260,14 +260,14 @@ export function makeSkillHistoryRoutes(services: RouteServices, _audit: Decision
         return (async () => {
           const payload = await readJsonObject(request)
           const name = typeof payload?.name === 'string' ? payload.name.trim() : ''
-          if (name === '') return json(400, { ok: false, code: 'bad-request', message: '缺少技能名' })
+          if (name === '') return json(200, { ok: false, code: 'bad-request', message: '缺少技能名' })
           const raw = payload?.v
           if (raw !== undefined && (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 1)) {
-            return json(400, { ok: false, code: 'bad-request', message: '版本号必须是正整数' })
+            return json(200, { ok: false, code: 'bad-request', message: '版本号必须是正整数' })
           }
           const unitId = typeof payload?.unitId === 'string' ? payload.unitId.trim() : ''
           if (raw !== undefined && unitId !== '') {
-            return json(400, { ok: false, code: 'bad-request', message: '版本号和写入单元不能同时指定' })
+            return json(200, { ok: false, code: 'bad-request', message: '版本号和写入单元不能同时指定' })
           }
           return withCurator(async (curator) => {
             const result = unitId !== ''
