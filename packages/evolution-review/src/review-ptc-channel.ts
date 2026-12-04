@@ -15,6 +15,7 @@
  */
 import { defineTool } from '@deepseek-ai/dsh-evolution-platform/values'
 import type { ToolDefinition } from '@deepseek-ai/dsh-evolution-platform/values'
+import { systemPromptPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { currentReviewContext } from '@deepseek-ai/dsh-evolution-core'
 import type { ReviewReport, ReviewToolOutcome } from './review-executor.ts'
 import { REVIEW_DONE_TOOL_NAME, REVIEW_WAIT_TOOL_NAME, parseReviewReport } from './review-executor.ts'
@@ -51,10 +52,6 @@ function filterToolSet(full: unknown, allowed: ReadonlySet<string>): unknown {
   }
 }
 
-interface SystemPromptLike {
-  assemble(context: unknown): Promise<{ sections: readonly { name: string; text: string }[] }>
-}
-
 /** The executor sections that are PTC PROGRAM SDK text. Other `tools:*` sections
  * (`tools:transport` and friends) are sibling executor vocabularies and must not
  * be spliced into a PTC instruction. */
@@ -76,8 +73,8 @@ export function toolsSdkText(sections: readonly { name: string; text: string }[]
 /** Build the PTC program SDK text from the child's assembled tool sections. */
 async function ptcSdkInstruction(tools: PtcTools, childAgent: unknown, allowedTools: ReadonlySet<string>): Promise<string> {
   const ctx = (childAgent as { ctx?: { get?(name: string): unknown; logger?: { warn?(line: string): void } } } | undefined)?.ctx
-  const systemPrompt = ctx?.get?.('systemPrompt') as SystemPromptLike | undefined
-  if (systemPrompt === undefined || typeof systemPrompt.assemble !== 'function' || tools.resolve === undefined) return ''
+  const systemPrompt = ctx === undefined ? undefined : systemPromptPort(ctx as never)
+  if (systemPrompt?.assemble === undefined || tools.resolve === undefined) return ''
   const raw = await tools.resolve({ agent: childAgent })
   const toolSet = filterToolSet(raw, allowedTools)
   const assembly = await systemPrompt.assemble({ scope: childAgent, toolSet })

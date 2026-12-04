@@ -5,6 +5,7 @@
  * derived from the exact live registry entry and its session origin.
  */
 import type { Context } from '@deepseek-ai/cordis'
+import type { Agent } from '@deepseek-ai/dsh-agent'
 
 /** The part of an Agent this port needs; the platform Agent has more fields. */
 export interface AgentIdentity {
@@ -20,6 +21,8 @@ export interface AgentIdentity {
 export interface AgentsPort {
   /** @returns the live agent registered under this id, if any. */
   get(id: string): AgentIdentity | undefined
+  /** The full platform Agent for consumers that need its runtime faces (review). */
+  getAgent(id: string): Agent | undefined
   /** @returns every live agent, or an empty list when the service has no list face. */
   list(): readonly AgentIdentity[]
   /**

@@ -103,18 +103,12 @@ export type HostSurface =
   | { readonly available: true; readonly allowsRemoteAuthorities: boolean }
   | { readonly available: false; readonly code: 'E-325'; readonly reason: 'connection-missing' | 'service-absent' }
 
-/** Resolve through the port; only a context with NO platform service falls back to its direct service (legacy tests/fakes). */
+/** Resolve through the platform port, then the single adapter. The old raw
+ * `ctx.connection` fallback duplicated connectionPort's probing and skipped its
+ * REGISTER_REQUIRED message (API1-10). */
 function connectionFor(ctx: Context): ConnectionPort | undefined {
   const platform = ctx.get('evolutionPlatform') as EvolutionPlatform | undefined
-  const port = platform?.ports?.connection ?? connectionPort(ctx)
-  if (port !== undefined) return port
-  // Cordis' inject callback hands the service on the scope for fake contexts that do not implement get().
-  const raw = (ctx as unknown as { connection?: { allowsRemoteAuthorities?: boolean; fetch?: { register?: (route: unknown) => unknown } } }).connection
-  if (raw?.fetch?.register === undefined) return undefined
-  return {
-    allowsRemoteAuthorities: raw.allowsRemoteAuthorities === true,
-    register: route => raw.fetch!.register!(route) as () => Promise<void>,
-  }
+  return platform?.ports?.connection ?? connectionPort(ctx)
 }
 
 export function hostSurface(ctx: Context): HostSurface {

@@ -2,6 +2,7 @@
  * The agents implementation half of the family's platform boundary.
  */
 import type { Context } from '@deepseek-ai/cordis'
+import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { AgentIdentity, AgentsPort } from './contract/index.ts'
 
 export type { AgentIdentity, AgentsPort } from './contract/index.ts'
@@ -27,6 +28,7 @@ export function agentsPort(ctx: Context): AgentsPort | undefined {
   const list = typeof agents.list === 'function' ? agents.list.bind(agents) : undefined
   return {
     get: (id) => get === undefined ? undefined : asIdentity(get(id)),
+    getAgent: (id) => get === undefined ? undefined : get(id) as Agent | undefined,
     list: () => list === undefined ? [] : list().map(asIdentity).filter((agent): agent is AgentIdentity => agent !== undefined),
     isRoot: (agent) => {
       const live = get === undefined ? undefined : asIdentity(get(agent.id))

@@ -2,7 +2,7 @@ import type { Context as CordisContext } from '@deepseek-ai/cordis'
 import type { Context as HostContext } from '@deepseek-ai/cordis/src/context.ts'
 
 type Context = CordisContext & HostContext
-import { commandsPort, workingDirectoryPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { commandsPort, skillsPort, workingDirectoryPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Agent } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { isAbsolute, join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -67,7 +67,9 @@ export class PlatformSource implements SkillIndexSource {
   private markerCache: { readonly stamp: string; readonly facts: SkillIndexMarkerFacts } | undefined
   constructor(ctx: Context, library: SkillLibrary) { this.ctx = ctx; this.library = library }
   async snapshot(query: SkillIndexQuery): Promise<SkillIndexSourceSnapshot> {
-    const snapshot = await this.ctx.skills.snapshot({ cwd: query.cwd, ...query.scope === undefined ? {} : { scope: query.scope } })
+    const skills = skillsPort(this.ctx)
+    if (skills === undefined) throw new Error('evolution-skill-discovery: skills service is required for the catalog snapshot')
+    const snapshot = await skills.snapshot({ cwd: query.cwd, ...query.scope === undefined ? {} : { scope: query.scope } })
     return { skills: snapshot.skills, complete: snapshot.complete }
   }
   async markerFacts(): Promise<SkillIndexMarkerFacts> {

@@ -3,7 +3,7 @@
  * @module @deepseek-ai/dsh-evolution-review
  */
 
-import { llmPort, settingsPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { agentsPort, llmPort, settingsPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { randomUUID } from 'node:crypto'
@@ -595,7 +595,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       || cadenceResetWarned.size >= COUNTER_SWEEP_THRESHOLD
       || pendingReviewNotices.size >= COUNTER_SWEEP_THRESHOLD
     if (sweepDue) {
-      const isAlive = (id: SessionId): boolean => ctx.agents.get(id) !== undefined
+      const isAlive = (id: SessionId): boolean => agentsPort(ctx)?.get(id) !== undefined
       sweepDeadSessionEntries(cumulativeToolCalls, isAlive)
       sweepDeadSessionEntries(dispatchDigest, isAlive)
       sweepDeadSessionEntries(completionInjected, isAlive)
@@ -605,7 +605,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       sweepDeadSessionEntries(pendingReviewNotices, isAlive)
       // S2.2 (v37): the review-channel marks are keyed by session as well — a
       // session with no live agent can never execute another write.
-      sweepReviewChannelSessions(id => ctx.agents.get(SessionId(id)) !== undefined)
+      sweepReviewChannelSessions(id => agentsPort(ctx)?.get(SessionId(id)) !== undefined)
     }
     void onTurnEnd(session, event)
   })
@@ -701,7 +701,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     if (!params().reviewEnabled) return
     if (session.header.origin === 'subagent') return
     if ((session.header as { visibility?: 'background' }).visibility === 'background') return
-    const agent = ctx.agents.get(session.id)
+    const agent = agentsPort(ctx)?.getAgent(session.id)
     if (!agent) return
     // 0.2.x: the turn window comes from the family's `evolutionSignals` projection — the same
     // `foldTurnEvent` fold, driven once per committed event and reset at `turn/start` — instead of

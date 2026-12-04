@@ -11,6 +11,7 @@ interface SystemPromptServiceLike {
   section(section: PromptSection): () => void
   variable(name: string, provider: (context: unknown) => string | undefined): () => void
   context?(context: PromptContext): () => void
+  assemble?(context: unknown): Promise<{ readonly sections: readonly { readonly name: string; readonly text: string }[] }>
 }
 
 /** Resolve the system-prompt port; undefined means the host has no such service. */
@@ -22,5 +23,6 @@ export function systemPromptPort(ctx: Context): SystemPromptPort | undefined {
     section: (section) => service.section(section),
     variable: (name, provider) => service.variable(name, provider),
     ...(typeof service.context === 'function' ? { context: (context: PromptContext) => service.context!(context) } : {}),
+    ...(typeof service.assemble === 'function' ? { assemble: (context: unknown) => service.assemble!(context) } : {}),
   }
 }
