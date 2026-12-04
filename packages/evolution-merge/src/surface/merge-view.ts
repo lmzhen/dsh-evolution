@@ -2,6 +2,7 @@
 import type { MergeSnapshot, SnapshotRow, SnapshotRun, BodyRef } from '../domain/merge-snapshot.ts'
 import type { Facts, QueuePage, RowFact, BodyView, HistoryView, RunView, RunDetail, RunsView, DoctorView, QueueId, MergeCounts, ActionRef, VerifySubState } from '../wire.ts'
 import { MERGE_COMMAND_SURFACE } from '../command-surface.ts'
+import { canRetry } from '../contracts.ts'
 import { graphemeCount, truncateGraphemes, MERGE_BODY_PREVIEW_BYTES } from '@deepseek-ai/dsh-evolution-core'
 
 const base = '/evolution merge '
@@ -28,7 +29,9 @@ function actions(row: SnapshotRow): readonly ActionRef[] {
   if (row.row.state === 'pending') return [renderAction('approve', context), renderAction('reject', context, true, true), renderAction('discard', context, true, true)]
   if (row.row.state === 'approved' || row.row.state === 'fuse') {
     if (row.row.failure !== undefined && row.row.failure.retryable === false) return [renderAction('pair', context, true, true), renderAction('discard', context, true, true)]
-    return [renderAction('retry-resume', context, true, true), renderAction('discard', context, true, true), renderAction('status', context)]
+    // M1-08: the retry limit used to live only in the type; the UI now disables
+    // the action when `canRetry` says the record is exhausted.
+    return [renderAction('retry-resume', context, canRetry(row.row)), renderAction('discard', context, true, true), renderAction('status', context)]
   }
   if (row.row.state === 'skipped') return [renderAction('restore', context, true, true)]
   if (row.row.state === 'verify') return [renderAction('retry-candidates', context)]
@@ -57,7 +60,7 @@ export function toRowFact(row: SnapshotRow): RowFact {
     a: state.a, b: state.b,
     ...(target === undefined ? {} : { target }),
     ...(summary === undefined ? {} : { summary }),
-    ...(state.state === 'skipped' ? { reason: state.reason, reasonCode: state.reason } : {}),
+    ...(state.state === 'skipped' ? { reason: state.reason, reasonCode: state.skipSource ?? state.reason } : {}),
     ...(state.origin === undefined ? {} : { origin: state.origin }),
     ...(state.failure === undefined ? {} : { failure: { stage: state.failure.stage, code: state.failure.code, retryable: state.failure.retryable, retryFrom: state.failure.retryFrom, detail: state.failure.message } }),
     ...(staging === undefined ? {} : { staging }),
@@ -89,11 +92,16 @@ function runView(run: SnapshotRun, readAt: number, includeResultRef = false): Ru
   }
   return { wireVersion: 1, readAt, id: record.id, state, command: record.command ?? 'scan', ...(record.stage === undefined ? {} : { stage: record.stage }), progress, startedAt: record.startedAt, ...(record.endedAt === undefined ? {} : { endedAt: record.endedAt }), ...(stopReason === undefined ? {} : { stopReason }), ...(record.failure === undefined ? {} : { failure: { stage: 'settle', code: 'run-failed', retryable: false, retryFrom: 'none', detail: record.failure } }), ...(record.parentRunId === undefined ? {} : { parentRunId: record.parentRunId }), ...(run.pairs[0]?.pairKey === undefined ? {} : { currentPairKey: run.pairs[0].pairKey }), ...(record.resultRef === undefined ? {} : { resultRef: record.resultRef }), actions: [{ id: 'status', command: base + 'status ' + record.id, confirm: false, enabled: true }, { id: 'report', command: base + 'report ' + record.id, confirm: false, enabled: record.resultRef !== undefined }, { id: 'cancel', command: base + 'cancel ' + record.id, confirm: false, enabled: record.state === 'running' }] }
 }
+function wireRun(run: RunView): RunView {
+  // M1-10: the pair key's NUL separator must not reach the browser; the CLI
+  // already rewrote it, the wire view did not.
+  return run.currentPairKey === undefined ? run : { ...run, currentPairKey: run.currentPairKey.replaceAll('\u0000', ' + ') }
+}
 export function buildFacts(snapshot: MergeSnapshot, retrieval?: { readonly embedding: boolean; readonly ranker: boolean }): Facts {
   const ordered = [...snapshot.runs].sort((a, b) => b.record.startedAt - a.record.startedAt)
   const active = ordered.find(run => run.record.state === 'running')
   const last = ordered.find(run => run.record.state !== 'running')
-  return { wireVersion: 1, readAt: snapshot.readAt, ...(retrieval === undefined ? {} : { retrieval }), approval: { mergeApproval: snapshot.approval.mergeApproval, ...(snapshot.approval.platformWrite === undefined ? {} : { platformWrite: snapshot.approval.platformWrite }) }, counts: counts(snapshot.rows), active: active === undefined ? null : runView(active, snapshot.readAt), last: last === undefined ? null : runView(last, snapshot.readAt), startCommands: { scan: base + 'scan', pair: base + 'pair <a> <b>' }, fallback: MERGE_COMMAND_SURFACE.fallback, notes: snapshot.notes, degraded: snapshot.degraded }
+  return { wireVersion: 1, readAt: snapshot.readAt, ...(retrieval === undefined ? {} : { retrieval }), approval: { mergeApproval: snapshot.approval.mergeApproval, ...(snapshot.approval.platformWrite === undefined ? {} : { platformWrite: snapshot.approval.platformWrite }) }, counts: counts(snapshot.rows), active: active === undefined ? null : wireRun(runView(active, snapshot.readAt)), last: last === undefined ? null : wireRun(runView(last, snapshot.readAt)), startCommands: { scan: base + 'scan', pair: base + 'pair <a> <b>' }, fallback: MERGE_COMMAND_SURFACE.fallback, notes: snapshot.notes, degraded: snapshot.degraded }
 }
 function encodeCursor(snapshot: MergeSnapshot, offset: number): string { return Buffer.from(JSON.stringify({ revision: snapshot.queueRevision, offset }), 'utf8').toString('base64url') }
 export function parseCursor(cursor: string, snapshot: MergeSnapshot): number {

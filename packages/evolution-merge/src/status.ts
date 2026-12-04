@@ -55,7 +55,7 @@ export function formatRunDetail(detail: RunDetail): string {
   const lines = ['merge run ' + detail.id + ' [' + detail.state + '] command=' + detail.command
     + (detail.stage === undefined ? '' : ' stage=' + detail.stage)
     + (detail.progress === null || detail.progress === undefined ? '' : ' progress=' + String(detail.progress.done) + '/' + String(detail.progress.total))
-    + (detail.currentPairKey === undefined ? '' : ' currentPair=' + detail.currentPairKey.replace('\u0000', ' + '))]
+    + (detail.currentPairKey === undefined ? '' : ' currentPair=' + detail.currentPairKey.replaceAll('\u0000', ' + '))]
   lines.push('started=' + new Date(detail.startedAt).toISOString()
     + (detail.endedAt === undefined ? '' : ' ended=' + new Date(detail.endedAt).toISOString())
     + (detail.parentRunId === undefined ? '' : ' parent=' + detail.parentRunId)
