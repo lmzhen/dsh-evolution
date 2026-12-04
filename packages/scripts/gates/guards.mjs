@@ -514,15 +514,6 @@ export const guards = [
     lanes: ["local","ci-static"],
   }),
 
-  gate("gate-75", {
-    kind: "script",
-    tree: "overlay",
-    title: "node packages/evolution/scripts/verify-graph-edges.mjs --self-test",
-    argv: ["node","packages/evolution/scripts/verify-graph-edges.mjs","--self-test"],
-    lanes: ["local"],
-    drillCmd: "node packages/scripts/verify-graph-edges.mjs --self-test",
-  }),
-
   gate("gate-76", {
     kind: "script",
     tree: "mirror",

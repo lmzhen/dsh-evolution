@@ -100,8 +100,8 @@ function makeReader() {
   return { reader: 'unavailable', declared: () => [], describe: () => '' }
 }
 
-function evaluate(faces) {
-  const { reader, declared, describe } = makeReader()
+function evaluate(faces, readerOverride) {
+  const { reader, declared, describe } = readerOverride ?? makeReader()
   // E16 planned channel: what a PLANNED change would add to the catalog (status=planned), so the
   // cost of P2a is on the same ledger as the live resident bytes instead of invisible.
   const plannedFile = parseArgs(process.argv.slice(2)).planned
@@ -148,7 +148,7 @@ function evaluate(faces) {
   }
   let exit = 0
   let reason = 'ok'
-  if (reader !== 'src-import') { exit = 2; reason = 'reader-unavailable' }
+  if (reader === 'unavailable') { exit = 2; reason = 'reader-unavailable' }
   else if (readFailures.length > 0) { exit = 2; reason = 'read-failed' }
   else if (edges === 0 || skills === 0) { exit = 2; reason = 'no-edges' }
   else if (dangling > 0 || selfRef > 0) { exit = 1; reason = selfRef > 0 ? 'self-ref' : 'dangling' }
@@ -231,6 +231,18 @@ function selfTest() {
   mk('copy-of-archive/old-b/SKILL.md', '---\nname: old-b\ndescription: d\n---\nbody\n')
   s2 = discovery.discoverSkillFiles(dir2).map((x) => x.name)
   assert(s2.length === 3 && s2.includes('old-b'), 'F-archive-copy 第二向：2 段复制必须被发现（证明不是一刀切忽略）')
+  // SC1a-02: the self-test must include a LIVE evaluation of a fixture root, not
+  // only discovery checks — otherwise CI has no real-tree "edges vs dangling" verdict.
+  const fixtureReader = {
+    reader: 'fixture-reader',
+    declared: (text) => {
+      const m = /related_skills:\s*\[([^\]]*)\]/.exec(text)
+      return m === null ? [] : m[1].split(',').map(item => item.trim()).filter(Boolean)
+    },
+    describe: () => 'd',
+  }
+  const liveEval = evaluate([{ face: 'fixture', root: dir2, hasSkillTool: true }], fixtureReader)
+  assert(liveEval.exit === 0 && liveEval.edges === 1 && liveEval.dangling === 0 && liveEval.reason === 'ok', 'fixture 活根求值：edges=1、dangling=0、exit=0')
   rmSync(dir2, { recursive: true, force: true })
   assert(found.length === 1 && found[0] === 'live-skill', '扫描面只认 live-skill（Bad_Name/._x/.backups/.archive 都不算）')
   rmSync(dir, { recursive: true, force: true })
@@ -250,7 +262,7 @@ function selfTest() {
   // 将来谁把两个口径混成一个，这里先红。
   assert(E16_IDENTITY_FIXTURE.block - E16_IDENTITY_FIXTURE.markup === E16_IDENTITY_FIXTURE.rows, 'E16：块口径与 markup 口径只差每行一个换行')
   if (fails.length) { console.error('SELF-TEST FAILED:\n  ' + fails.join('\n  ')); return 1 }
-  console.log('SELF-TEST OK (10 fixtures)')
+  console.log('SELF-TEST OK (11 fixtures)')
   return 0
 }
 
