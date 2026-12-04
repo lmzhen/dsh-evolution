@@ -5,12 +5,20 @@
  * queue and keeps the stage as a chip. The API queue must never expose the raw state.
  */
 
-export const MERGE_STATE_VERSION = 3
+/** The pair-ledger on-disk schema; v3 is migrated in place to v4 rows. */
+export const MERGE_LEDGER_VERSION = 3 as const
+/** Legacy alias kept for the consumer-facing MergeState v3 shape. */
+export const MERGE_STATE_VERSION = MERGE_LEDGER_VERSION
+/** The read-model snapshot schema the wire/doctor surfaces report. */
+export const MERGE_SNAPSHOT_VERSION = 4 as const
+
+export type MergeCommand =
+  | 'scan' | 'pair' | 'status' | 'report' | 'cancel' | 'runs' | 'doctor' | 'reconcile'
+  | 'pending' | 'candidates' | 'approve' | 'reject' | 'resume' | 'skipped' | 'discard' | 'undo'
 
 export type MergePairState = 'verify' | 'pending' | 'approved' | 'fuse' | 'skipped'
 export type MergeQueue = 'verify' | 'pending' | 'fuse' | 'skipped'
 export type MergeStage = 'verify' | 'decide' | 'author' | 'commit'
-export type MergeCommand = 'scan' | 'pair' | 'approve' | 'resume'
 
 export const MERGE_PAIR_STATES: readonly MergePairState[] = ['verify', 'pending', 'approved', 'fuse', 'skipped']
 

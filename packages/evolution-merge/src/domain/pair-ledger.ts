@@ -11,9 +11,10 @@ import { normalizeV3State, parseV4State, readV4Readiness } from './schema4.ts'
 import type { V4Row } from './row-v4.ts'
 import { isV3Row, type V3Row } from './row-v3.ts'
 import { transactMergeState, type V4RowTx } from './schema4.ts'
+import { MERGE_LEDGER_VERSION } from '../contracts.ts'
 
 export interface PairLedgerRead {
-  readonly schemaVersion: 3
+  readonly schemaVersion: typeof MERGE_LEDGER_VERSION
   readonly ledgerVersion?: number
   readonly migration?: unknown
   readonly rows: readonly V3Row[]
@@ -43,7 +44,7 @@ export async function readPairLedger(io: EvolutionIoLike, home: string): Promise
     }
   } catch { /* readiness already validated the state; header is optional */ }
   return {
-    schemaVersion: 3,
+    schemaVersion: MERGE_LEDGER_VERSION,
     ...(typeof header.ledgerVersion === 'number' ? { ledgerVersion: header.ledgerVersion } : {}),
     ...(header.migration === undefined ? {} : { migration: header.migration }),
     rows: ready.state.rows,
@@ -77,7 +78,7 @@ export async function normalizePairLedger(io: EvolutionIoLike, home: string): Pr
   // A fresh profile has no v3 state either: create the empty v3 bootstrap
   // BEFORE reading readiness (the old order refused a fresh profile).
   if (v4.code === 'merge-state-v4-required') {
-    await transactIo(io, mergeStatePath(home), current => current === null ? JSON.stringify({ schemaVersion: 3, rows: [] }) + '\n' : current)
+    await transactIo(io, mergeStatePath(home), current => current === null ? JSON.stringify({ schemaVersion: MERGE_LEDGER_VERSION, rows: [] }) + '\n' : current)
   }
   const v3 = await readStateReadiness(io, home)
   if (!v3.ok) return { ok: false, migrated: false, message: v3.code + ': ' + v3.message }
@@ -90,7 +91,7 @@ export async function normalizePairLedger(io: EvolutionIoLike, home: string): Pr
     const header = JSON.parse(current) as { schemaVersion?: unknown; rows?: unknown; migration?: unknown }
     if (header.schemaVersion === 4) return current
     if (header.schemaVersion !== 3 || !Array.isArray(header.rows) || !header.rows.every(isV3Row)) throw new Error('merge-state-normalize-required')
-    const v4State = normalizeV3State({ schemaVersion: 3, rows: header.rows, ...(header.migration === undefined ? {} : { migration: header.migration }) }, { backupRef: backup.id, at: new Date().toISOString() })
+    const v4State = normalizeV3State({ schemaVersion: MERGE_LEDGER_VERSION, rows: header.rows, ...(header.migration === undefined ? {} : { migration: header.migration }) }, { backupRef: backup.id, at: new Date().toISOString() })
     wrote = true
     return JSON.stringify(v4State, null, 2) + '\n'
   })

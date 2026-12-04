@@ -8,6 +8,7 @@ import { readRunMeta, type MergeRunMeta } from './run-coordinator.ts'
 import { mergeReportPath, readMergeReport } from '../report.ts'
 import { readCommitReceipts } from '../commit-receipt.ts'
 import type { MergeReport } from '../contracts.ts'
+import { MERGE_SNAPSHOT_VERSION } from '../contracts.ts'
 import type { V4Row } from './row-v4.ts'
 import { pendingExpiry, persistedExpiry, type LiveRowFacts } from './live-facts.ts'
 import type { QueueId, MergeCounts, DoctorFact, ExpiredKind } from '../wire.ts'
@@ -20,7 +21,7 @@ export interface HistoryItem { readonly name: string; readonly kind: 'merged' | 
   readonly generation?: number }
 export interface MergeSnapshot {
   readonly wireVersion: 1
-  readonly schemaVersion: 4
+  readonly schemaVersion: typeof MERGE_SNAPSHOT_VERSION
   readonly readAt: number
   readonly queueRevision: string
   readonly consistency: 'eventual'
@@ -61,7 +62,7 @@ export async function readMergeSnapshot(options: ReadSnapshotOptions): Promise<M
   const hostOnly = options.hostOnly === undefined ? undefined : await options.hostOnly().catch((error) => ({ code: 'E-323' as const, detail: error instanceof Error ? error.message : String(error) }))
   const readiness = await readV4Readiness(options.io, options.home)
   if (!readiness.ok) {
-    return { wireVersion: 1, schemaVersion: 4, readAt, queueRevision: 'blocked', consistency: 'eventual', ...(hostOnly === undefined ? {} : { hostOnly }), blocked: { code: readiness.code, message: readiness.message, readiness }, rows: [], stages: [], runs: [], reports: [], report: null, history: [], bodyRefs: [], doctor: { counts: emptyCounts, staging: { state: 'absent', dirs: 0 }, rows: [] }, approval: { mergeApproval: options.approval, ...(options.platformWrite === undefined ? {} : { platformWrite: options.platformWrite }) }, notes: options.notes ?? [], degraded: true }
+    return { wireVersion: 1, schemaVersion: MERGE_SNAPSHOT_VERSION, readAt, queueRevision: 'blocked', consistency: 'eventual', ...(hostOnly === undefined ? {} : { hostOnly }), blocked: { code: readiness.code, message: readiness.message, readiness }, rows: [], stages: [], runs: [], reports: [], report: null, history: [], bodyRefs: [], doctor: { counts: emptyCounts, staging: { state: 'absent', dirs: 0 }, rows: [] }, approval: { mergeApproval: options.approval, ...(options.platformWrite === undefined ? {} : { platformWrite: options.platformWrite }) }, notes: options.notes ?? [], degraded: true }
   }
   const ledger = await readPairLedgerV4(options.io, options.home)
   // Read-time derivation only: a stage past its TTL reads as expired even when the
@@ -107,7 +108,7 @@ export async function readMergeSnapshot(options: ReadSnapshotOptions): Promise<M
     { key: 'staging-index', status: stages.length === 0 ? 'warn' : 'ok', detail: String(stages.length) + ' entries; ' + String(stagingLost) + ' lost/expired' },
     { key: 'consistency', status: rows.some(item => item.expired) ? 'warn' : 'ok', detail: String(counts.expired) + ' expired' },
   ] }
-  const queueRevision = createHash('sha256').update(JSON.stringify({ schemaVersion: 4, rows: rows.map(item => [item.row.id, item.row.version, item.row.state, item.row.updatedAt]), stages: stages.map(item => [item.rowId, item.version, item.state, item.updatedAt, item.ref, item.expiresAt]) })).digest('hex')
+  const queueRevision = createHash('sha256').update(JSON.stringify({ schemaVersion: MERGE_SNAPSHOT_VERSION, rows: rows.map(item => [item.row.id, item.row.version, item.row.state, item.row.updatedAt]), stages: stages.map(item => [item.rowId, item.version, item.state, item.updatedAt, item.ref, item.expiresAt]) })).digest('hex')
   const notes = [...(options.notes ?? [])]
   // M3-01: the missing pre-1b manifest is insurance loss, not a state block.
   // It stays visible to diagnostics through the snapshot's note/degraded flag.
@@ -116,7 +117,7 @@ export async function readMergeSnapshot(options: ReadSnapshotOptions): Promise<M
   const activePairKeys = new Set(rows.filter(item => item.row.state === 'verify' || item.row.state === 'pending' || item.row.state === 'approved' || item.row.state === 'fuse').map(item => item.row.pairKey))
   const ledgerConflicts = runs.flatMap(run => run.pairs).filter(entry => (entry.result === 'merged' || entry.result === 'undone') && activePairKeys.has(entry.pairKey))
   if (ledgerConflicts.length > 0) notes.push('ledger-conflict: a run says completed but the ledger still has it active (' + String(ledgerConflicts.length) + ')')
-  return { wireVersion: 1, schemaVersion: 4, readAt, queueRevision, consistency: 'eventual', ...(hostOnly === undefined ? {} : { hostOnly }), rows, stages, runs, reports, report: reports.at(-1)?.report ?? null, history, bodyRefs, doctor, approval: { mergeApproval: options.approval, ...(options.platformWrite === undefined ? {} : { platformWrite: options.platformWrite }) }, notes, degraded: notes.length > 0 }
+  return { wireVersion: 1, schemaVersion: MERGE_SNAPSHOT_VERSION, readAt, queueRevision, consistency: 'eventual', ...(hostOnly === undefined ? {} : { hostOnly }), rows, stages, runs, reports, report: reports.at(-1)?.report ?? null, history, bodyRefs, doctor, approval: { mergeApproval: options.approval, ...(options.platformWrite === undefined ? {} : { platformWrite: options.platformWrite }) }, notes, degraded: notes.length > 0 }
 }
 async function readHistory(io: EvolutionIoLike, home: string): Promise<readonly HistoryItem[]> {
   const receipts = await readCommitReceipts(io, home)
