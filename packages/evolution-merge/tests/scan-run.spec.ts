@@ -30,6 +30,29 @@ it('runs merge then keep, dropping the committed row and keeping the skipped row
   expect(rows.map(row => row.state)).toEqual(['skipped'])
 })
 
+it('M2-07: a merged row is removed before the report is written, without finalize', async () => {
+  const home = await tempRoot('dsh-merge-scan-immediate-')
+  const io = nodeEvolutionIo()
+  const draft = await runScan({ io, home, now: () => 1000, signal: new AbortController().signal, approval: false, ports: ports() })
+  expect(draft.pairs.map(pair => pair.outcome)).toEqual(['merged', 'kept'])
+  const rows = (await loadMergeState(io, home)).state.rows
+  expect(rows.some(row => row.state === 'fuse')).toBe(false)
+})
+
+it('M2-07: one pair throwing does not abort the rest of the scan', async () => {
+  const home = await tempRoot('dsh-merge-scan-isolate-')
+  const io = nodeEvolutionIo()
+  let calls = 0
+  const draft = await runScan({
+    io, home, now: () => 1000, signal: new AbortController().signal, approval: false,
+    ports: ports({ async resolve() { calls += 1; if (calls === 1) throw new Error('resolve exploded'); return true } }),
+  })
+  expect(draft.pairs).toHaveLength(2)
+  expect(draft.pairs[0]?.outcome).toBe('failed')
+  expect(draft.pairs[1]?.outcome).toBe('kept')
+  expect(draft.totals.failed).toBe(1)
+})
+
 it('records the model identity on a pending decision', async () => { const home = await tempRoot('dsh-merge-scan-model-'); const io = nodeEvolutionIo(); await runScan({ io, home, now: () => 1000, signal: new AbortController().signal, approval: true, model: 'deepseek-flash', ports: ports() }); const rows = (await loadMergeState(io, home)).state.rows; expect(rows).toHaveLength(2); expect(rows[0]?.decision?.model).toBe('deepseek-flash') })
 
 it('records a validation failure as failed, not skipped', async () => { const home = await tempRoot('dsh-merge-scan-validation-'); const io = nodeEvolutionIo(); const draft = await runScan({ io, home, now: () => 1000, signal: new AbortController().signal, approval: false, ports: ports({ async round2() { return { kind: 'failed', failure: { stage: 'validate', code: 'merge-validation', message: 'bad tree', retryable: false, retryFrom: 'none' } } } }) }); expect(draft.totals.failed).toBe(1); expect(draft.pairs[0]?.outcome).toBe('failed'); const rows = (await loadMergeState(io, home)).state.rows; expect(rows.some(row => row.a === 'a' && row.b === 'b' && row.state === 'skipped')).toBe(false); const failedRow = rows.find(row => row.a === 'a' && row.b === 'b'); expect(failedRow?.state).toBe('fuse'); expect(failedRow?.failure?.code).toBe('merge-validation') });

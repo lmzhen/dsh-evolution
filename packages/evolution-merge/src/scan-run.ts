@@ -131,7 +131,6 @@ export async function runScan(options: RunScanOptions): Promise<MergeRunReportDr
   const degradedNotes: string[] = []
   const totals = { merged: 0, kept: 0, pending: 0, failed: 0 }
   const remaining: { pairKey: string; queue: ReturnType<typeof queueOf> }[] = []
-const finalizeRows: { id: string; unitId: string; evidenceSha256: string }[] = []
   let stopReason: MergeRunReportDraft['stopReason'] = 'completed'
 
   for (let index = 0; index < candidates.length; index += 1) {
@@ -148,6 +147,7 @@ const finalizeRows: { id: string; unitId: string; evidenceSha256: string }[] = [
       break
     }
     const candidate = candidates[index] as MergeCandidate
+    try {
     await stage('decide', { done: index, total: candidates.length })
     let row: MergeRow
     try {
@@ -316,7 +316,15 @@ const finalizeRows: { id: string; unitId: string; evidenceSha256: string }[] = [
       round2 = { kind: 'failed', failure: failureOf('author', error) }
     }
     if (round2.kind === 'merged') {
-      finalizeRows.push({ id: row.id, unitId: round2.unitId ?? 'unknown', evidenceSha256: round2.evidenceSha256 ?? 'unknown' })
+      // M2-07: the commit landed NOW; remove its ledger row now instead of waiting
+      // for the report's finalize hook (a failed report write used to leave the row
+      // in fuse and busyTarget pinned).
+      const removed = await pairLedger(options.io, options.home).transact(tx => {
+        const current = tx.rows().find(item => item.id === row.id)
+        return current === undefined ? true : tx.remove(row.id, 'committed', { unitId: round2.unitId ?? 'unknown', evidenceSha256: round2.evidenceSha256 ?? 'unknown' }, current.version).ok
+      })
+      if (!removed) degradedNotes.push('merged row ' + row.id + ' changed before its commit record')
+      await dropStage(options.io, options.home, row.id)
       pairs.push({ ...pairOf(row, candidate, 'merged', {
         decision: mergeDecision,
         ...(round2.manifestFiles === undefined ? {} : { manifestFiles: round2.manifestFiles }),
@@ -390,6 +398,12 @@ const finalizeRows: { id: string; unitId: string; evidenceSha256: string }[] = [
     row = projected
     pairs.push(pairOf(row, candidate, 'failed', { decision: mergeDecision, failure: failed, ...(round2.manifestFiles === undefined ? {} : { manifestFiles: round2.manifestFiles }), ...(round2.criteria === undefined ? {} : { criteria: round2.criteria }), ...(round2.validationIssues === undefined ? {} : { validation: { issues: round2.validationIssues } }) }))
     totals.failed += 1
+    } catch (error) {
+      // M2-07: one pair's I/O failure must not erase the whole scan report or
+      // abort the remaining pairs.
+      pairs.push({ id: '', pairKey: pairKey(candidate.a, candidate.b), a: candidate.a, b: candidate.b, queue: 'verify', candidate, outcome: 'failed', archived: [], failure: failureOf('decide', error) })
+      totals.failed += 1
+    }
   }
 
   const selectionReportOnly = (candidates as readonly MergeCandidate[] & { readonly reportOnly?: readonly unknown[] }).reportOnly ?? []
@@ -415,15 +429,5 @@ const finalizeRows: { id: string; unitId: string; evidenceSha256: string }[] = [
     timing: { screeningMs: 0, gateMs: 0, agentMs: Math.max(0, options.now() - startedAt), commitMs: 0 },
     criteria: pairs.map(pair => pair.criteria ?? criteriaFrom(pair.gate?.level ?? 'L2', pair.gate?.verdict ?? 0, pair.decision?.shouldMerge === true ? 'merge' : 'keep')),
     ...(remaining.length === 0 ? {} : { remaining }),
-    ...(finalizeRows.length === 0 ? {} : { finalize: async () => {
-      for (const item of finalizeRows) {
-        const removed = await pairLedger(options.io, options.home).transact(tx => {
-          const current = tx.rows().find(entry => entry.id === item.id);
-          return current === undefined ? true : tx.remove(item.id, 'committed', { unitId: item.unitId, evidenceSha256: item.evidenceSha256 }, current.version).ok;
-        });
-        if (!removed) throw new Error('row changed before commit record: ' + item.id);
-        await dropStage(options.io, options.home, item.id);
-      }
-    } })
   }
 }
