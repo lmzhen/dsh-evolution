@@ -3,7 +3,7 @@
  * @module @deepseek-ai/dsh-evolution-review
  */
 
-import { agentsPort, llmPort, settingsPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { agentsPort, llmPort, platformEvents, settingsPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { randomUUID } from 'node:crypto'
@@ -555,7 +555,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     })
   }
 
-  ctx.on('session/event', (session, event) => {
+  platformEvents(ctx).on('session/event', (session, event) => {
     // C axis (v41): only the sessions that actually carry the family's model
     // rows are reviewed. Without this gate a user who installed a variant was
     // still injected with review prompts in a session running the platform's
@@ -672,9 +672,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     if (outcome.settled) void settleNotice(sessionId, 'discarded')
   }
 
-  ctx.on('agent/inbox/inserted', (payload) => { foldNoticeEvent('inserted', payload) })
-  ctx.on('agent/inbox/claimed', (payload) => { foldNoticeEvent('claimed', payload) })
-  ctx.on('agent/inbox/discarded', (payload) => { foldNoticeEvent('discarded', payload) })
+  platformEvents(ctx).on('agent/inbox/inserted', (payload) => { foldNoticeEvent('inserted', payload) })
+  platformEvents(ctx).on('agent/inbox/claimed', (payload) => { foldNoticeEvent('claimed', payload) })
+  platformEvents(ctx).on('agent/inbox/discarded', (payload) => { foldNoticeEvent('discarded', payload) })
 
   async function onTurnEnd(session: Session, event: SessionEvent<'turn/end'>): Promise<void> {
     // 0.3.18 (E-6): the listener is fire-and-forget (`void`), so EVERYTHING

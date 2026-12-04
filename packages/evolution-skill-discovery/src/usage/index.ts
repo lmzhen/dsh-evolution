@@ -4,6 +4,7 @@
  */
 
 import type { } from '@deepseek-ai/dsh-evolution-core/io-registry'
+import { platformEvents } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type Schema from '@deepseek-ai/schemastery'
@@ -127,7 +128,7 @@ export class SkillUsageRegistry extends Service {
       // A call/result pair spans a single tool call, so oldest-first eviction
       // at this cap cannot re-pair a real pair.
       const reads = new ToolDispatchNormalizer({ maxTracked: LIVE_DISPATCH_LEDGER_CAP })
-      const dispose = ctx.on('session/event', (session, event) => {
+      const dispose = platformEvents(ctx).on('session/event', (session, event) => {
         // C axis (v41): a session that does not carry the family's model rows
         // is not observed — view counts and the observation window belong to the
         // sessions that mounted the family (a deployment without session scoping

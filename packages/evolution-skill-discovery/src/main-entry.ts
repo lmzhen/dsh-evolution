@@ -2,7 +2,7 @@ import type { Context as CordisContext } from '@deepseek-ai/cordis'
 import type { Context as HostContext } from '@deepseek-ai/cordis/src/context.ts'
 
 type Context = CordisContext & HostContext
-import { commandsPort, skillsPort, workingDirectoryPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { commandsPort, platformEvents, skillsPort, workingDirectoryPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Agent } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { isAbsolute, join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -148,7 +148,7 @@ export function apply(ctx: Context, config: Config): void {
     },
   }
   if (config.searchEnabled !== false) ctx.effect(() => registerSkillSearchTool(ctx, search))
-  ctx.on('evolution/skill-mutated', () => { searchCache.clear() })
+  platformEvents(ctx).on('evolution/skill-mutated', () => { searchCache.clear() })
   if (mode === 'off') return
 
   const fence = liveHomeFence(ctx as unknown as { get(name: string): unknown }, join(root, 'evolution'))
@@ -194,7 +194,7 @@ export function apply(ctx: Context, config: Config): void {
     descriptionStaleAfterHours,
     isFrozen: async agent => snapshots.isFrozen(String(agent.session.id), config.featureEpoch),
   })
-  ctx.on('agent/created', async ({ agent, source: start }) => {
+  platformEvents(ctx).on('agent/created', async ({ agent, source: start }) => {
     try { installDiscoveryAwareness(agent.ctx as Context) } catch (error) { ctx.logger.warn('evolution-skill-discovery: awareness install failed: ' + (error instanceof Error ? error.message : String(error))) }
     if (start !== 'startup') return
     try {
@@ -210,7 +210,7 @@ export function apply(ctx: Context, config: Config): void {
       ctx.logger.warn('evolution-skill-discovery: initial view snapshot failed: ' + (error instanceof Error ? error.message : String(error)))
     }
   })
-  ctx.on('agent/pre-step', async ({ agent, signal }, next) => {
+  platformEvents(ctx).on('agent/pre-step', async ({ agent, signal }, next) => {
     const decision = await next()
     try { return await runtime.project(agent, decision, signal) } catch (error) {
       ctx.logger.warn('evolution-skill-discovery: projection failed open: ' + (error instanceof Error ? error.message : String(error)))

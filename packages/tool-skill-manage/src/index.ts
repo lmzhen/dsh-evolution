@@ -18,7 +18,7 @@
  * @module @deepseek-ai/dsh-tool-skill-manage
  */
 
-import { settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { platformEvents, settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context, Fiber, Volatile } from '@deepseek-ai/cordis'
 import { currentReviewContext, skillWriteGateContext, protectedSkillNamesOf, authorityFrom, compareTextBudget, measureUnit, TEXT_BUDGETS } from '@deepseek-ai/dsh-evolution-core'
 import { effectiveSessionPolicy, type ApprovalLike, type PreviewAnswer, type WritePreview } from '@deepseek-ai/dsh-evolution-approval'
@@ -909,7 +909,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // that moment (this row, user layer included) — the deployment's allocation, as long
   // as no widening write ever landed. The fiber guard keeps a child fiber's candidate
   // out of this row's decision (precedent: packages/llm/llm-pi-ai/src/index.ts:172-181).
-  ctx.on('internal/config', (fiber: Fiber, next: () => unknown) => {
+  platformEvents(ctx).on('internal/config', (fiber: Fiber, next: () => unknown) => {
     const value = next()
     if (fiber !== ctx.fiber) return value
     const ceilings = rowSettings()

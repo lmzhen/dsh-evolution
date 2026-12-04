@@ -6,6 +6,8 @@
  * when a feature calls it. No host runtime value is imported here.
  */
 export { commandsPort } from './commands.ts'
+export { platformEvents } from './events.ts'
+export type { PlatformEvents } from './events.ts'
 export type { CommandsPort } from './commands.ts'
 export { profileContextPort } from './profileContext.ts'
 export type { ProfileContextPort } from './profileContext.ts'

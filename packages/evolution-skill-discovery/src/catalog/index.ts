@@ -9,6 +9,7 @@
  */
 
 import type {} from '@deepseek-ai/dsh-evolution-core/io-registry'
+import { platformEvents } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context } from '@deepseek-ai/cordis'
 import { authorityFrom, mutationLockFrom } from '@deepseek-ai/dsh-evolution-core'
 import z from '@deepseek-ai/schemastery'
@@ -425,10 +426,10 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       control = providerControl
       return provider
     })
-    const disposeEvent = ctx.on('evolution/skill-mutated', () => {
+    const disposeEvent = platformEvents(ctx).on('evolution/skill-mutated', () => {
       dropSummariesCache()
     })
-    const disposeRefresh = ctx.on('evolution/skills-refresh', () => {
+    const disposeRefresh = platformEvents(ctx).on('evolution/skills-refresh', () => {
       dropSummariesCache()
     })
     return () => {
