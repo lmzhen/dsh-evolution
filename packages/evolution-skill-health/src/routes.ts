@@ -8,7 +8,7 @@
  * printing a number we do not have.
  * @module @deepseek-ai/dsh-evolution-skill-health
  */
-import { HOST_ROUTES, json, methodNotAllowed } from '@deepseek-ai/dsh-evolution-core/http-routes'
+import { HOST_ROUTES, json } from '@deepseek-ai/dsh-evolution-core/http-routes'
 import type { ConnectionFetchRouteLike, DecisionAudit } from '@deepseek-ai/dsh-evolution-core/http-routes'
 import type { ProposalView } from '@deepseek-ai/dsh-evolution-core'
 import type { SkillHealthWireDims, SkillHealthWireFinding, SkillHealthWireRow } from '@deepseek-ai/dsh-evolution-core/skills'
@@ -90,16 +90,26 @@ export function makeSkillHealthRoutes(
     path: ROUTES.rows,
     methods: ['GET'],
     requestBody: 'buffered',
-    fetch: async (request) => {
-      if (request.method !== 'GET') return methodNotAllowed(['GET'])
+    fetch: async (_request) => {
       const curator = deps.getCurator()
-      const view = curator?.healthView === undefined ? undefined : await curator.healthView()
+      // R2-11(c): a throwing healthView is an unavailable scan, not HTTP 500.
+      let view: unknown
+      try {
+        view = curator?.healthView === undefined ? undefined : await curator.healthView()
+      } catch {
+        view = undefined
+      }
       // P2-12: "the probe exists" is not "the reading is available". A malformed
       // (non-array) healthView must not read as a complete empty scan, and a
       // proposal seam that answers undefined is unavailable, not empty.
       const scanComplete = Array.isArray(view)
       const rows = scanComplete ? toRouteRows(view as Parameters<typeof toRouteRows>[0]) : []
-      const proposalsRead = await deps.getProposals?.()
+      let proposalsRead: readonly ProposalView[] | undefined
+      try {
+        proposalsRead = await deps.getProposals?.()
+      } catch {
+        proposalsRead = undefined
+      }
       const proposals = Array.isArray(proposalsRead) ? proposalsRead : []
       const proposalStatus = Array.isArray(proposalsRead) ? 'available' : 'unavailable'
       // W6 §3: every family route answers the SAME envelope (the shared client route-client

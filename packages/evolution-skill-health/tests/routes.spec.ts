@@ -69,6 +69,17 @@ it('P2-12: a non-array healthView is unavailable, not a complete empty scan', as
   expect(body.data.scan.status).toBe('unavailable')
 })
 
+it('R2-11: a throwing healthView is an unavailable scan, not HTTP 500', async () => {
+  const route = makeSkillHealthRoutes({ getCurator: () => ({ healthView: async () => { throw new Error('scan blew up') } }) }, AUDIT)[0]!
+  const response = await route.fetch(new Request('http://localhost' + ROUTES.rows, { method: 'GET' }))
+  expect(response.status).toBe(200)
+  const body = await response.json() as { ok: boolean; data: { rows: unknown[]; truncated: boolean; scan: { status: string } } }
+  expect(body.ok).toBe(true)
+  expect(body.data.rows).toEqual([])
+  expect(body.data.truncated).toBe(true)
+  expect(body.data.scan.status).toBe('unavailable')
+})
+
 it('P2-12: a proposal seam that answers undefined is unavailable, not empty', async () => {
   const route = makeSkillHealthRoutes({
     getCurator: () => ({ healthView: async () => [] }),

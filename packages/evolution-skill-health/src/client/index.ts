@@ -3,7 +3,7 @@
  * @module @deepseek-ai/dsh-evolution-skill-health/client
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import type { ReactNode } from 'react'
+import { createElement, type ReactNode } from 'react'
 import { registerSurface } from '@lmzhen/dsh-evolution-client-kit'
 import * as api from './api.ts'
 import { PANEL_ID, PANEL_ORDER } from './ids.ts'
@@ -22,7 +22,8 @@ export { PANEL_ID, PANEL_ORDER }
 /** The view component receives the workbench's activeView marker alongside its face. */
 function HealthView(props: HealthFace & { activeView?: string; openHistory?: (name: string) => void }): ReactNode {
   if (props.activeView !== 'health') return null
-  return props.openHistory === undefined ? SkillHealthPanel(props) : SkillHealthPanel({ ...props, openHistory: props.openHistory })
+  // R2-11(a): a component with hooks is mounted, never called as a plain function.
+  return createElement(SkillHealthPanel, props)
 }
 
 /**
