@@ -116,6 +116,21 @@ describe('skill-history panel: the state machine a renderer can see', () => {
     expect(screen.getByText('undo.success(2)')).toBeTruthy()
   })
 
+  it('U2-07: a confirmed restore fires one POST even when confirm is clicked twice', async () => {
+    const pending = deferred<string>()
+    let calls = 0
+    render(createElement(SkillHistoryPanel, makeFace({
+      undo: () => { calls += 1; return pending.promise },
+    })))
+    await openSkill('alpha')
+    fireEvent.click(await screen.findByRole('button', { name: 'undo' }))
+    const confirm = await screen.findByRole('button', { name: 'undo.confirm' })
+    fireEvent.click(confirm)
+    fireEvent.click(confirm)
+    await waitFor(() => { expect(calls).toBe(1) })
+    pending.resolve('UNDONE')
+  })
+
   it('does not call a successful undo failed when the follow-up list read fails', async () => {
     const reads: Array<Deferred<VersionsPayload>> = []
     render(createElement(SkillHistoryPanel, makeFace({

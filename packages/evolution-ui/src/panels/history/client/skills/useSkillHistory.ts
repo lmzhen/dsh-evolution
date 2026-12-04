@@ -102,6 +102,8 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
   const selectedRef = useRef(selected)
 
   const failureSource = useRef<'read' | 'write' | undefined>(undefined)
+  /** U2-07: one restore POST at a time; a double-confirm used to fire two writes. */
+  const undoInFlight = useRef(false)
   const failed = (error: unknown, source: 'read' | 'write' = 'read'): void => {
     failureSource.current = source
     setNoteError(true)
@@ -245,6 +247,8 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
       return
     }
     setPending(undefined)
+    if (undoInFlight.current) return
+    undoInFlight.current = true
     const name = selected
     // The write result is localized here; the host sentence is a CLI/diagnostic
     // message and is not shown in the eight-locale UI. The rows are READ AGAIN
@@ -261,7 +265,7 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
         setNoteText(face.t('undo.reloaded'))
       })
       succeeded(unitId === undefined ? face.format('undo.success', { n: v }) : face.t('undo.successUnit'))
-    }).catch((error: unknown) => { failed(error, 'write') })
+    }).catch((error: unknown) => { failed(error, 'write') }).finally(() => { undoInFlight.current = false })
   }
 
   /**
