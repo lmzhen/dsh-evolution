@@ -1,3 +1,4 @@
+// @tier pre-tag
 // @ts-nocheck — the toolchain scripts are .mjs without published types.
 import { describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
