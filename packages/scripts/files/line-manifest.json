@@ -1,5 +1,5 @@
 {
-  "pin": "ae3ef9099",
+  "pin": "297e7be8f",
   "bed": {
     "mono": "overlay"
   },
@@ -48,6 +48,11 @@
       "id": "@deepseek-ai/dsh-evolution-commands",
       "kind": "evo-src",
       "relPath": "packages/evolution/evolution-commands"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-commands/command-catalog",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-commands/src/command-catalog.ts"
     },
     {
       "id": "@deepseek-ai/dsh-evolution-core",
