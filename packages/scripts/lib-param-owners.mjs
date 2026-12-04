@@ -14,8 +14,10 @@ export const OWNER_ALIASES = new Map([
   ['evolution-policy', 'evolution-core'],
   ['evolution-state-storage', 'evolution-core'],
   ['evolution-state-domain', 'evolution-core'],
-  ['memory-files', 'memory'],
-  ['tool-memory', 'memory'],
+  ['memory-files', 'evolution-memory'],
+  ['tool-memory', 'evolution-memory'],
+  ['memory', 'evolution-memory'],
+  ['tool-skill-manage', 'evolution-tool-skill-manage'],
   ['skill-usage', 'evolution-skill-discovery'],
   ['evolution-skill-catalog', 'evolution-skill-discovery'],
   ['evolution-feedback', 'evolution-activity'],
@@ -33,8 +35,8 @@ export const ownerPackageOf = (owner) => OWNER_ALIASES.get(owner) ?? owner
  * code follow this map, while gates that assert the package exists use ownerPackageOf above.
  */
 export const OWNER_SOURCES = new Map([
-  ['memory-files', 'memory/src/files'],
-  ['tool-memory', 'memory/src/tools'],
+  ['memory-files', 'evolution-memory/src/files'],
+  ['tool-memory', 'evolution-memory/src/tools'],
   ['skill-usage', 'evolution-skill-discovery/src/usage'],
   ['evolution-skill-catalog', 'evolution-skill-discovery/src/catalog'],
   ['evolution-feedback', 'evolution-activity/src/feedback'],

@@ -186,7 +186,7 @@ const rules = [
       },
       {
         kind: 'mustDeclareDependency',
-        bundles: ['evolution-all', 'evolution-host', 'evolution-agent'],
+        bundles: ['evolution-all', 'evolution-host', 'evolution-agent-preset'],
         dependency: '@deepseek-ai/dsh-evolution-core',
         message: 'does not declare @deepseek-ai/dsh-evolution-core (the restrictor row must be resolvable)',
       },

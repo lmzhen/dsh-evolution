@@ -485,8 +485,8 @@ const PLATFORM_CITE_BASELINE = new Map([
   ['scripts/verify-param-channel-parity.mjs', 4],
   ['scripts/verify-platform-contract.mjs', 2],
   ['memory/src/tools/index.ts', 1],
-  ['tool-skill-manage/src/index.ts', 5],
-  ['tool-skill-manage/tests/skill-settings.spec.ts', 1],
+  ['evolution-tool-skill-manage/src/index.ts', 5],
+  ['evolution-tool-skill-manage/tests/skill-settings.spec.ts', 1],
 ])
 
 /** N36: promise-form swallows of a durable read — the line calls a read method AND its `catch`
@@ -734,7 +734,7 @@ const PLATFORM_GET_BASELINE = new Map([
   ['evolution-commands/src/index.ts', 4],
   ['evolution-approval/src/index.ts', 3],
   ['evolution-curator/src/index.ts', 2],
-  ['tool-skill-manage/src/index.ts', 2],
+  ['evolution-tool-skill-manage/src/index.ts', 2],
   ['evolution-activity/src/learning-graph/index.ts', 2],
   ['evolution-core/src/state/domain/index.ts', 1],
   ['evolution-review/src/index.ts', 9],

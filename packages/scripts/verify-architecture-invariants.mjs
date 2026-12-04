@@ -27,7 +27,7 @@ const MODEL_BOUNDARY_RE = /(^|[^-])evolution\/(?:approval|policy|events)\/|pendi
 const SHADOW_RE = /\b(?:promoteShadow|shadowPromotion|promote_shadow)\b/
 const REGISTRY = join(HERE, 'files', 'shadow-promotions.json')
 // Packages whose whole point is an install target / engine wrapper, not a code split.
-const INSTALL_TARGETS = new Set(['evolution-agent', 'evolution-all', 'evolution-host', 'evolution-merge-engine'])
+const INSTALL_TARGETS = new Set(['evolution-agent-preset', 'evolution-all', 'evolution-host', 'evolution-merge-engine'])
 
 function boundaryViolations(rel, text) {
   // evolution-core owns those paths; the platform route table spells the API

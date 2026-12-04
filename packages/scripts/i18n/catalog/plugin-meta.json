@@ -42,7 +42,7 @@
       "ru": "Журнал действий",
       "pt": "Registro de atividades"
     },
-    "evolution-agent.description": {
+    "evolution-agent-preset.description": {
       "zh": "自进化预设，让会话能记住东西，也能改自己的技能。",
       "en": "The Evolution preset, which lets a session remember and edit skills.",
       "ja": "自己進化プリセットで、セッションはメモリを使い、スキルも編集できる。",
@@ -52,7 +52,7 @@
       "ru": "Режим «Самоэволюция»: сессия может запоминать и править навыки.",
       "pt": "O preset Evolution, que deixa a sessão lembrar e editar skills."
     },
-    "evolution-agent.title": {
+    "evolution-agent-preset.title": {
       "zh": "智能体预设",
       "en": "Agent preset",
       "ja": "エージェントのプリセット",
@@ -562,7 +562,7 @@
       "ru": "Память на компьютере",
       "pt": "Memória local"
     },
-    "memory.description": {
+    "evolution-memory.description": {
       "zh": "内部机制，无需设置。",
       "en": "Internal component. Nothing to configure.",
       "ja": "内部用で、設定する項目はありません。",
@@ -572,7 +572,7 @@
       "ru": "Внутренняя часть, настраивать нечего.",
       "pt": "De uso interno; não há nada para configurar."
     },
-    "memory.title": {
+    "evolution-memory.title": {
       "zh": "记忆支持",
       "en": "Memory support",
       "ja": "メモリの土台",
@@ -622,7 +622,7 @@
       "ru": "Память агента",
       "pt": "Memória do agente"
     },
-    "tool-skill-manage.description": {
+    "evolution-tool-skill-manage.description": {
       "zh": "让智能体自己新建、更新和归档技能。",
       "en": "Lets the agent create, update and archive its own skills.",
       "ja": "エージェントが自分のスキルを作り、直し、アーカイブできる。",
@@ -632,7 +632,7 @@
       "ru": "Агент может создавать, обновлять и отправлять в архив свои навыки.",
       "pt": "Deixa o agente criar, atualizar e arquivar as próprias skills."
     },
-    "tool-skill-manage.title": {
+    "evolution-tool-skill-manage.title": {
       "zh": "技能编辑",
       "en": "Skill editing",
       "ja": "スキルの編集",

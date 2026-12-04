@@ -44,7 +44,7 @@ Validated cohort: **DSH 0.2.2-rc.5** (exact union; the 0.2.2 final is not admitt
 
 Parameter viewing uses `/evolution params`; fallbacks cover `approval`, `skill-history`, `skill-health`, `merge`, and `diagnostics`; examples include `/evolution pending`, `/evolution restore`, `/evolution skills`, `/evolution merge`, `/evolution doctor`. The generated table lives in evolution-client-kit; if a fallback names a retired command, treat it as a documentation defect.
 
-Preset bases and preconditions are single-sourced in [evolution-agent/README.md](evolution-agent/README.md).
+Preset bases and preconditions are single-sourced in [evolution-agent-preset/README.md](evolution-agent-preset/README.md).
 
 ## Installer flags
 

@@ -422,7 +422,7 @@
         "W8"
       ],
       "files": [
-        "memory/src/tools/index.ts",
+        "evolution-memory/src/tools/index.ts",
         "evolution-core/src/memory-store.ts"
       ],
       "probes": [
