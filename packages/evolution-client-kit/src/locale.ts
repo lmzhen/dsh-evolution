@@ -7,11 +7,6 @@ export const FALLBACK_LOCALE = 'en' as const
 /** Dictionary lookup used by the panel body and row label. */
 export type Translate = (key: string, values?: Readonly<Record<string, string | number>>) => string
 
-function interpolate(text: string, values?: Readonly<Record<string, string | number>>): string {
-  if (values === undefined) return text
-  return text.replace(/\{(\w+)\}/g, (_match, key: string) => String(values[key] ?? ''))
-}
-
 /**
  * Fill `{slot}` placeholders, keeping an unmatched placeholder visible.
  * This is the panel-copy contract (a missing value is a bug to see, not an empty string).
@@ -56,9 +51,9 @@ export function bindLocale(
     t: (key, values) => {
       if (values?.n === 1) {
         const singular = lookup(key + '.one')
-        if (singular !== key + '.one') return interpolate(singular, values)
+        if (singular !== key + '.one') return fillTemplate(singular, values)
       }
-      return interpolate(lookup(key), values)
+      return fillTemplate(lookup(key), values)
     },
     label: () => lookup('entry.label'),
   }
