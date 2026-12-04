@@ -178,6 +178,26 @@ export async function runStateProviderConsistency(
   assert((await provider.listPending('approved')).map(record => record.id)).toContain(`${idPrefix}live`)
   assert((await provider.listPending('pending')).map(record => record.id)).not.toContain(`${idPrefix}live`)
 
+  // --- E-10 parity: resolving an already-resolved record with a different
+  // status is a no-op that returns the existing record (json/domain agreed since
+  // 0.3.17; the shared vector now makes every provider prove it). ---
+  const twice = pending(`${idPrefix}twice`)
+  await provider.savePending(twice)
+  await provider.claimPending(`${idPrefix}twice`, `${claimPrefix}twice`)
+  assert((await provider.tryResolvePending(`${idPrefix}twice`, 'approved')).applied).toBe(true)
+  const secondResolve = await provider.tryResolvePending(`${idPrefix}twice`, 'rejected')
+  assert(secondResolve.applied).toBe(false)
+  assert(secondResolve.record?.status).toBe('approved')
+  assert((await provider.listPending('rejected')).map(record => record.id)).not.toContain(`${idPrefix}twice`)
+
+  // --- C5-05: missing-id failure vectors are shared too. A claim of an unknown
+  // record answers null; a resolve of one answers applied:false / record:null
+  // (never throws, never invents a row). ---
+  assert(await provider.claimPending(`${idPrefix}missing`, `${claimPrefix}missing`)).toBeNull()
+  const missingResolve = await provider.tryResolvePending(`${idPrefix}missing`, 'approved')
+  assert(missingResolve.applied).toBe(false)
+  assert(missingResolve.record).toBeNull()
+
   // --- since 0.3.22 (G7.4): attribution (origin/sessionId) survives claim → resolve ---
   const attrib = pending(`${idPrefix}attrib`, 'memory', { origin: 'background_review', sessionId: attributionSessionId })
   await provider.savePending(attrib)
