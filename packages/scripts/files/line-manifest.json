@@ -1,5 +1,5 @@
 {
-  "pin": "2b06e4ca8",
+  "pin": "c456fedc1",
   "bed": {
     "mono": "overlay"
   },
@@ -32,7 +32,7 @@
     {
       "id": "@deepseek-ai/dsh-evolution-agent-preset",
       "kind": "evo-src",
-      "relPath": "packages/evolution/evolution-agent-preset-preset"
+      "relPath": "packages/evolution/evolution-agent-preset"
     },
     {
       "id": "@deepseek-ai/dsh-evolution-all",
@@ -270,6 +270,21 @@
       "relPath": "packages/evolution/evolution-maintenance/src/tools.ts"
     },
     {
+      "id": "@deepseek-ai/dsh-evolution-memory",
+      "kind": "evo-src",
+      "relPath": "packages/evolution/evolution-memory"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-memory/files",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-memory/src/files/index.ts"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-memory/tools",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-memory/src/tools/index.ts"
+    },
+    {
       "id": "@deepseek-ai/dsh-evolution-merge",
       "kind": "evo-src",
       "relPath": "packages/evolution/evolution-merge"
@@ -360,29 +375,14 @@
       "relPath": "packages/evolution/evolution-skill-health"
     },
     {
-      "id": "@deepseek-ai/dsh-evolution-ui",
-      "kind": "evo-src",
-      "relPath": "packages/evolution/evolution-ui"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-memory",
-      "kind": "evo-src",
-      "relPath": "packages/evolution/evolution-memory"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-memory/files",
-      "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/evolution-memory/src/files/index.ts"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-memory/tools",
-      "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/evolution-memory/src/tools/index.ts"
-    },
-    {
       "id": "@deepseek-ai/dsh-evolution-tool-skill-manage",
       "kind": "evo-src",
       "relPath": "packages/evolution/evolution-tool-skill-manage"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-ui",
+      "kind": "evo-src",
+      "relPath": "packages/evolution/evolution-ui"
     },
     {
       "id": "@deepseek-ai/schemastery",

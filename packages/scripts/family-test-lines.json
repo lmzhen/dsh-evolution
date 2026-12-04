@@ -1,8 +1,8 @@
 {
   "generatedBy": "gen-test-lines.mjs",
-  "measuredAt": "2026-12-04T16:37:07.007Z",
-  "tree": "2b06e4ca8",
-  "specDigest": "c7ca4bf632f0c3a8eb15e0843d9a55face12130815326d0265d4f02efb542e6d",
+  "measuredAt": "2026-12-04T16:57:15.359Z",
+  "tree": "c456fedc1",
+  "specDigest": "cba0c10b6bd595865d433896b65cf0923c2c4f28babd2444e119855218bc8dff",
   "testLines": [
     {
       "spec": "packages/evolution-activity/tests/learning-graph/graph.spec.ts",
@@ -52,27 +52,7 @@
       "status": "expected",
       "reasonRef": "packages/evolution-agent-preset/tests/agent-composition.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "evolution-agent"
-    },
-    {
-      "spec": "packages/evolution-agent-preset/tests/agent-composition.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-memory",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-agent-preset/tests/agent-composition.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "evolution-agent"
-    },
-    {
-      "spec": "packages/evolution-agent-preset/tests/agent-composition.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-memory/files",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-agent-preset/tests/agent-composition.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "evolution-agent"
+      "owner": "evolution-agent-preset"
     },
     {
       "spec": "packages/evolution-agent-preset/tests/row-contract.spec.ts",
@@ -82,31 +62,11 @@
       "status": "expected",
       "reasonRef": "packages/evolution-agent-preset/tests/row-contract.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "evolution-agent"
+      "owner": "evolution-agent-preset"
     },
     {
       "spec": "packages/evolution-all/tests/all.spec.ts",
       "id": "@deepseek-ai/dsh-app-boot",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-all/tests/all.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "evolution-all"
-    },
-    {
-      "spec": "packages/evolution-all/tests/all.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-memory/tools",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-all/tests/all.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "evolution-all"
-    },
-    {
-      "spec": "packages/evolution-all/tests/all.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-tool-skill-manage",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -155,16 +115,6 @@
       "owner": "evolution-commands"
     },
     {
-      "spec": "packages/evolution-commands/tests/platform-view.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-memory/files",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-commands/tests/platform-view.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "evolution-commands"
-    },
-    {
       "spec": "packages/evolution-core/tests/io-platform.domain.spec.ts",
       "id": "@deepseek-ai/dsh-fs-local",
       "kind": "platform",
@@ -207,16 +157,6 @@
     {
       "spec": "packages/evolution-core/tests/preset-composition.spec.ts",
       "id": "@deepseek-ai/dsh-agent-loop",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-core/tests/preset-composition.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "evolution-core"
-    },
-    {
-      "spec": "packages/evolution-core/tests/preset-composition.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-memory/tools",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -635,49 +575,9 @@
       "owner": "evolution-host"
     },
     {
-      "spec": "packages/evolution-host/tests/inject-paths.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-memory",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-host/tests/inject-paths.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "evolution-host"
-    },
-    {
-      "spec": "packages/evolution-host/tests/inject-paths.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-memory/tools",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-host/tests/inject-paths.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "evolution-host"
-    },
-    {
       "spec": "packages/evolution-host/tests/installation-matrix.spec.ts",
       "id": "@deepseek-ai/dsh-agent-loop-testkit",
       "kind": "testkit",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-host/tests/installation-matrix.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "evolution-host"
-    },
-    {
-      "spec": "packages/evolution-host/tests/installation-matrix.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-memory",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-host/tests/installation-matrix.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "evolution-host"
-    },
-    {
-      "spec": "packages/evolution-host/tests/installation-matrix.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-memory/files",
-      "kind": "platform",
       "expectLine": "both",
       "status": "expected",
       "reasonRef": "packages/evolution-host/tests/installation-matrix.spec.ts:1",
@@ -725,26 +625,6 @@
       "owner": "evolution-host"
     },
     {
-      "spec": "packages/evolution-host/tests/installation-matrix.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-memory/tools",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-host/tests/installation-matrix.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "evolution-host"
-    },
-    {
-      "spec": "packages/evolution-host/tests/installation-matrix.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-tool-skill-manage",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-host/tests/installation-matrix.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "evolution-host"
-    },
-    {
       "spec": "packages/evolution-host/tests/installer.spec.ts",
       "id": "@deepseek-ai/dsh-app-boot",
       "kind": "platform",
@@ -757,16 +637,6 @@
     {
       "spec": "packages/evolution-host/tests/installer.spec.ts",
       "id": "@deepseek-ai/dsh-agent-preset",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-host/tests/installer.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "evolution-host"
-    },
-    {
-      "spec": "packages/evolution-host/tests/installer.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-memory/tools",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -853,6 +723,66 @@
       "reasonRef": "packages/evolution-maintenance/tests/orchestrate.spec.ts:1",
       "expiry": "0.64.0",
       "owner": "evolution-maintenance"
+    },
+    {
+      "spec": "packages/evolution-memory/tests/tools/boundary.spec.ts",
+      "id": "@deepseek-ai/dsh-llm",
+      "kind": "platform",
+      "expectLine": "both",
+      "status": "expected",
+      "reasonRef": "packages/evolution-memory/tests/tools/boundary.spec.ts:1",
+      "expiry": "0.64.0",
+      "owner": "evolution-memory"
+    },
+    {
+      "spec": "packages/evolution-memory/tests/tools/boundary.spec.ts",
+      "id": "@deepseek-ai/dsh-agent",
+      "kind": "platform",
+      "expectLine": "both",
+      "status": "expected",
+      "reasonRef": "packages/evolution-memory/tests/tools/boundary.spec.ts:1",
+      "expiry": "0.64.0",
+      "owner": "evolution-memory"
+    },
+    {
+      "spec": "packages/evolution-memory/tests/tools/boundary.spec.ts",
+      "id": "@deepseek-ai/dsh-agent-loop-testkit",
+      "kind": "testkit",
+      "expectLine": "both",
+      "status": "expected",
+      "reasonRef": "packages/evolution-memory/tests/tools/boundary.spec.ts:1",
+      "expiry": "0.64.0",
+      "owner": "evolution-memory"
+    },
+    {
+      "spec": "packages/evolution-memory/tests/tools/memory-interpolation.spec.ts",
+      "id": "@deepseek-ai/dsh-system-prompt",
+      "kind": "platform",
+      "expectLine": "both",
+      "status": "expected",
+      "reasonRef": "packages/evolution-memory/tests/tools/memory-interpolation.spec.ts:1",
+      "expiry": "0.64.0",
+      "owner": "evolution-memory"
+    },
+    {
+      "spec": "packages/evolution-memory/tests/tools/memory-interpolation.spec.ts",
+      "id": "@deepseek-ai/dsh-agent-loop-testkit",
+      "kind": "testkit",
+      "expectLine": "both",
+      "status": "expected",
+      "reasonRef": "packages/evolution-memory/tests/tools/memory-interpolation.spec.ts:1",
+      "expiry": "0.64.0",
+      "owner": "evolution-memory"
+    },
+    {
+      "spec": "packages/evolution-memory/tests/tools/tool-memory.spec.ts",
+      "id": "@deepseek-ai/dsh-agent-loop-testkit",
+      "kind": "testkit",
+      "expectLine": "both",
+      "status": "expected",
+      "reasonRef": "packages/evolution-memory/tests/tools/tool-memory.spec.ts:1",
+      "expiry": "0.64.0",
+      "owner": "evolution-memory"
     },
     {
       "spec": "packages/evolution-platform/tests/llm.spec.ts",
@@ -958,16 +888,6 @@
       "spec": "packages/evolution-review/tests/review-executor-skill-write.spec.ts",
       "id": "@deepseek-ai/dsh-agent-loop-testkit",
       "kind": "testkit",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-review/tests/review-executor-skill-write.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "evolution-review"
-    },
-    {
-      "spec": "packages/evolution-review/tests/review-executor-skill-write.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-tool-skill-manage",
-      "kind": "platform",
       "expectLine": "both",
       "status": "expected",
       "reasonRef": "packages/evolution-review/tests/review-executor-skill-write.spec.ts:1",
@@ -1375,424 +1295,304 @@
       "owner": "evolution-skill-discovery"
     },
     {
-      "spec": "packages/memory/tests/files/memory-budget-surfaces.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-memory",
-      "kind": "platform",
+      "spec": "packages/evolution-tool-skill-manage/tests/approval-preview.spec.ts",
+      "id": "@deepseek-ai/dsh-agent-loop-testkit",
+      "kind": "testkit",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/memory/tests/files/memory-budget-surfaces.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/approval-preview.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "memory"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/memory/tests/files/memory-files-clamp.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-memory",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/memory/tests/files/memory-files-clamp.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "memory"
-    },
-    {
-      "spec": "packages/memory/tests/files/provider.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-memory",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/memory/tests/files/provider.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "memory"
-    },
-    {
-      "spec": "packages/memory/tests/tools/boundary.spec.ts",
-      "id": "@deepseek-ai/dsh-llm",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/memory/tests/tools/boundary.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "memory"
-    },
-    {
-      "spec": "packages/memory/tests/tools/boundary.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/create-tree-reads.spec.ts",
       "id": "@deepseek-ai/dsh-agent",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/memory/tests/tools/boundary.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/create-tree-reads.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "memory"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/memory/tests/tools/boundary.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-memory",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/memory/tests/tools/boundary.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "memory"
-    },
-    {
-      "spec": "packages/memory/tests/tools/boundary.spec.ts",
-      "id": "@deepseek-ai/dsh-agent-loop-testkit",
-      "kind": "testkit",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/memory/tests/tools/boundary.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "memory"
-    },
-    {
-      "spec": "packages/memory/tests/tools/memory-interpolation.spec.ts",
-      "id": "@deepseek-ai/dsh-system-prompt",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/memory/tests/tools/memory-interpolation.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "memory"
-    },
-    {
-      "spec": "packages/memory/tests/tools/memory-interpolation.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-memory",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/memory/tests/tools/memory-interpolation.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "memory"
-    },
-    {
-      "spec": "packages/memory/tests/tools/memory-interpolation.spec.ts",
-      "id": "@deepseek-ai/dsh-agent-loop-testkit",
-      "kind": "testkit",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/memory/tests/tools/memory-interpolation.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "memory"
-    },
-    {
-      "spec": "packages/memory/tests/tools/tool-memory.spec.ts",
-      "id": "@deepseek-ai/dsh-evolution-memory",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/memory/tests/tools/tool-memory.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "memory"
-    },
-    {
-      "spec": "packages/memory/tests/tools/tool-memory.spec.ts",
-      "id": "@deepseek-ai/dsh-agent-loop-testkit",
-      "kind": "testkit",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/memory/tests/tools/tool-memory.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "memory"
-    },
-    {
-      "spec": "packages/tool-skill-manage/tests/approval-preview.spec.ts",
-      "id": "@deepseek-ai/dsh-agent-loop-testkit",
-      "kind": "testkit",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/approval-preview.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
-    },
-    {
-      "spec": "packages/tool-skill-manage/tests/create-tree-reads.spec.ts",
-      "id": "@deepseek-ai/dsh-agent",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/create-tree-reads.spec.ts:1",
-      "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
-    },
-    {
-      "spec": "packages/tool-skill-manage/tests/create-tree-reads.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/create-tree-reads.spec.ts",
       "id": "@deepseek-ai/dsh-skill",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/create-tree-reads.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/create-tree-reads.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/create-tree-reads.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/create-tree-reads.spec.ts",
       "id": "@deepseek-ai/dsh-agent-loop-testkit",
       "kind": "testkit",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/create-tree-reads.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/create-tree-reads.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/extract-agent.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/extract-agent.spec.ts",
       "id": "@deepseek-ai/dsh-llm",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/extract-agent.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/extract-agent.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/extract-agent.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/extract-agent.spec.ts",
       "id": "@deepseek-ai/dsh-agent",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/extract-agent.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/extract-agent.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/extract-agent.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/extract-agent.spec.ts",
       "id": "@deepseek-ai/dsh-agent-loop-testkit",
       "kind": "testkit",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/extract-agent.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/extract-agent.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/review-channel-origin.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/review-channel-origin.spec.ts",
       "id": "@deepseek-ai/dsh-llm",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/review-channel-origin.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/review-channel-origin.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/review-channel-origin.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/review-channel-origin.spec.ts",
       "id": "@deepseek-ai/dsh-agent",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/review-channel-origin.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/review-channel-origin.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/review-channel-origin.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/review-channel-origin.spec.ts",
       "id": "@deepseek-ai/dsh-agent-loop-testkit",
       "kind": "testkit",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/review-channel-origin.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/review-channel-origin.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/skill-observations.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/skill-observations.spec.ts",
       "id": "@deepseek-ai/dsh-fs",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/skill-observations.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/skill-observations.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/skill-observed-writes.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/skill-observed-writes.spec.ts",
       "id": "@deepseek-ai/dsh-llm",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/skill-observed-writes.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/skill-observed-writes.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/skill-observed-writes.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/skill-observed-writes.spec.ts",
       "id": "@deepseek-ai/dsh-agent",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/skill-observed-writes.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/skill-observed-writes.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/skill-observed-writes.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/skill-observed-writes.spec.ts",
       "id": "@deepseek-ai/dsh-agent-loop-testkit",
       "kind": "testkit",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/skill-observed-writes.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/skill-observed-writes.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/skill-settings.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/skill-settings.spec.ts",
       "id": "@deepseek-ai/dsh-llm",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/skill-settings.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/skill-settings.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/skill-settings.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/skill-settings.spec.ts",
       "id": "@deepseek-ai/dsh-agent",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/skill-settings.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/skill-settings.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/skill-settings.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/skill-settings.spec.ts",
       "id": "@deepseek-ai/dsh-agent-loop-testkit",
       "kind": "testkit",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/skill-settings.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/skill-settings.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/skill-settings.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/skill-settings.spec.ts",
       "id": "@deepseek-ai/dsh-storage",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/skill-settings.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/skill-settings.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/skill-settings.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/skill-settings.spec.ts",
       "id": "@deepseek-ai/dsh-storage-json",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/skill-settings.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/skill-settings.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/skill-settings.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/skill-settings.spec.ts",
       "id": "@deepseek-ai/dsh-storage-domain",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/skill-settings.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/skill-settings.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/tool-skill-manage.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/tool-skill-manage.spec.ts",
       "id": "@deepseek-ai/dsh-llm",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/tool-skill-manage.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/tool-skill-manage.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/tool-skill-manage.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/tool-skill-manage.spec.ts",
       "id": "@deepseek-ai/dsh-agent",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/tool-skill-manage.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/tool-skill-manage.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/tool-skill-manage.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/tool-skill-manage.spec.ts",
       "id": "@deepseek-ai/dsh-agent-loop-testkit",
       "kind": "testkit",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/tool-skill-manage.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/tool-skill-manage.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/tool-skill-manage.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/tool-skill-manage.spec.ts",
       "id": "@deepseek-ai/dsh-system-prompt",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/tool-skill-manage.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/tool-skill-manage.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/write-gates.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/write-gates.spec.ts",
       "id": "@deepseek-ai/dsh-llm",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/write-gates.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/write-gates.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/write-gates.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/write-gates.spec.ts",
       "id": "@deepseek-ai/dsh-agent",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/write-gates.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/write-gates.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/write-gates.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/write-gates.spec.ts",
       "id": "@deepseek-ai/dsh-agent-loop-testkit",
       "kind": "testkit",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/write-gates.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/write-gates.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/write-gates.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/write-gates.spec.ts",
       "id": "@deepseek-ai/dsh-storage",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/write-gates.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/write-gates.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/write-gates.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/write-gates.spec.ts",
       "id": "@deepseek-ai/dsh-storage-json",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/write-gates.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/write-gates.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     },
     {
-      "spec": "packages/tool-skill-manage/tests/write-gates.spec.ts",
+      "spec": "packages/evolution-tool-skill-manage/tests/write-gates.spec.ts",
       "id": "@deepseek-ai/dsh-storage-domain",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/tool-skill-manage/tests/write-gates.spec.ts:1",
+      "reasonRef": "packages/evolution-tool-skill-manage/tests/write-gates.spec.ts:1",
       "expiry": "0.64.0",
-      "owner": "tool-skill-manage"
+      "owner": "evolution-tool-skill-manage"
     }
   ]
 }
