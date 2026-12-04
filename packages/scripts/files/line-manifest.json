@@ -32,7 +32,7 @@
     {
       "id": "@deepseek-ai/dsh-evolution-agent-preset",
       "kind": "evo-src",
-      "relPath": "packages/evolution/evolution-agent"
+      "relPath": "packages/evolution/evolution-agent-preset-preset"
     },
     {
       "id": "@deepseek-ai/dsh-evolution-all",
@@ -365,24 +365,24 @@
       "relPath": "packages/evolution/evolution-ui"
     },
     {
-      "id": "@deepseek-ai/dsh-memory",
+      "id": "@deepseek-ai/dsh-evolution-memory",
       "kind": "evo-src",
-      "relPath": "packages/evolution/memory"
+      "relPath": "packages/evolution/evolution-memory"
     },
     {
-      "id": "@deepseek-ai/dsh-memory/files",
+      "id": "@deepseek-ai/dsh-evolution-memory/files",
       "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/memory/src/files/index.ts"
+      "relPath": "packages/evolution/evolution-memory/src/files/index.ts"
     },
     {
-      "id": "@deepseek-ai/dsh-memory/tools",
+      "id": "@deepseek-ai/dsh-evolution-memory/tools",
       "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/memory/src/tools/index.ts"
+      "relPath": "packages/evolution/evolution-memory/src/tools/index.ts"
     },
     {
-      "id": "@deepseek-ai/dsh-tool-skill-manage",
+      "id": "@deepseek-ai/dsh-evolution-tool-skill-manage",
       "kind": "evo-src",
-      "relPath": "packages/evolution/tool-skill-manage"
+      "relPath": "packages/evolution/evolution-tool-skill-manage"
     },
     {
       "id": "@deepseek-ai/schemastery",

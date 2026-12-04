@@ -46,7 +46,7 @@ const walk = (dir, visit) => {
 }
 
 for (const dir of readdirSync(root)) {
-  if (!dir.startsWith('evolution-') && dir !== 'tool-memory' && dir !== 'tool-skill-manage' && dir !== 'memory' && dir !== 'memory-files' && dir !== 'skill-usage') continue
+  if (!dir.startsWith('evolution-')) continue
   const src = join(root, dir, 'src')
   try {
     walk(src, (file) => {

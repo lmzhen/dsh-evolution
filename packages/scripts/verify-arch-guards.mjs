@@ -711,7 +711,7 @@ const CORE_ALLOWED_FAMILY = new Set([
   '@deepseek-ai/dsh-evolution-platform/contract',
   '@deepseek-ai/dsh-evolution-platform',
   '@deepseek-ai/dsh-evolution-core/state',
-  '@deepseek-ai/dsh-memory',
+  '@deepseek-ai/dsh-evolution-memory',
 ])
 // N6 (v39): composition-only packages (see docblock).
 const BUNDLE_PKGS = new Set(['evolution-host', 'evolution-all', 'evolution-agent'])

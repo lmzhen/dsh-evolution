@@ -814,7 +814,7 @@
       "path": "packages/evolution/evolution-activity"
     },
     {
-      "path": "packages/evolution/evolution-agent"
+      "path": "packages/evolution/evolution-agent-preset-preset"
     },
     {
       "path": "packages/evolution/evolution-all"
@@ -868,10 +868,10 @@
       "path": "packages/evolution/evolution-ui"
     },
     {
-      "path": "packages/evolution/memory"
+      "path": "packages/evolution/evolution-memory"
     },
     {
-      "path": "packages/evolution/tool-skill-manage"
+      "path": "packages/evolution/evolution-tool-skill-manage"
     },
     {
       "path": "packages/evolution/scripts"

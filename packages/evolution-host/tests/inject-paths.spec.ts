@@ -49,15 +49,15 @@ describe('inject-evolution-paths (N-7 purity, derived alias set)', () => {
     await writeFile(target, TARGET)
     await writeFile(mirror, MIRROR)
     await familyPackage(root, 'evolution-core', '@deepseek-ai/dsh-evolution-core', { '.': './lib/index.js' }, ['index.ts'])
-    await familyPackage(root, 'memory', '@deepseek-ai/dsh-memory', { '.': './lib/index.js', './tools': './lib/tools/index.js' }, ['index.ts', 'tools/index.ts'])
+    await familyPackage(root, 'evolution-memory', '@deepseek-ai/dsh-evolution-memory', { '.': './lib/index.js', './tools': './lib/tools/index.js' }, ['index.ts', 'tools/index.ts'])
     const { stdout } = await run(process.execPath, [injector, target, mirror], { encoding: 'utf8' })
     expect(stdout).toContain('wrote 3 family alias(es)')
     const next = await readFile(target, 'utf8')
     // Upstream rows survive; derived aliases (root AND subpath) land inside the paths block.
     expect(next).toContain('"@deepseek-ai/dsh-session"')
     expect(next).toContain('"@deepseek-ai/dsh-evolution-core"')
-    expect(next).toContain('"@deepseek-ai/dsh-memory/tools"')
-    expect(next).toContain('./packages/evolution/memory/src/tools/index.ts')
+    expect(next).toContain('"@deepseek-ai/dsh-evolution-memory/tools"')
+    expect(next).toContain('./packages/evolution/evolution-memory/src/tools/index.ts')
     // The mirror argument is a cross-check only: a package absent from the checkout is never
     // injected — exactly the drift the old copy-the-mirror implementation shipped.
     expect(next).not.toContain('evolution-deleted-package')

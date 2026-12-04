@@ -138,7 +138,7 @@ export const AGENT_PRESET_BASES = Object.freeze(Object.fromEntries(
 ))
 
 function readAgentPresetTable() {
-  const path = fileURLToPath(new URL('../evolution-agent/bases.json', import.meta.url))
+  const path = fileURLToPath(new URL('../evolution-agent-preset/bases.json', import.meta.url))
   let parsed
   try {
     parsed = JSON.parse(readFileSync(path, 'utf8'))

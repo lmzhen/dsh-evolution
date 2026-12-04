@@ -45,42 +45,42 @@
       "owner": "evolution-activity"
     },
     {
-      "spec": "packages/evolution-agent/tests/agent-composition.spec.ts",
+      "spec": "packages/evolution-agent-preset/tests/agent-composition.spec.ts",
       "id": "@deepseek-ai/dsh-app-boot",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/evolution-agent/tests/agent-composition.spec.ts:1",
+      "reasonRef": "packages/evolution-agent-preset/tests/agent-composition.spec.ts:1",
       "expiry": "0.64.0",
       "owner": "evolution-agent"
     },
     {
-      "spec": "packages/evolution-agent/tests/agent-composition.spec.ts",
-      "id": "@deepseek-ai/dsh-memory",
+      "spec": "packages/evolution-agent-preset/tests/agent-composition.spec.ts",
+      "id": "@deepseek-ai/dsh-evolution-memory",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/evolution-agent/tests/agent-composition.spec.ts:1",
+      "reasonRef": "packages/evolution-agent-preset/tests/agent-composition.spec.ts:1",
       "expiry": "0.64.0",
       "owner": "evolution-agent"
     },
     {
-      "spec": "packages/evolution-agent/tests/agent-composition.spec.ts",
-      "id": "@deepseek-ai/dsh-memory/files",
+      "spec": "packages/evolution-agent-preset/tests/agent-composition.spec.ts",
+      "id": "@deepseek-ai/dsh-evolution-memory/files",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/evolution-agent/tests/agent-composition.spec.ts:1",
+      "reasonRef": "packages/evolution-agent-preset/tests/agent-composition.spec.ts:1",
       "expiry": "0.64.0",
       "owner": "evolution-agent"
     },
     {
-      "spec": "packages/evolution-agent/tests/row-contract.spec.ts",
+      "spec": "packages/evolution-agent-preset/tests/row-contract.spec.ts",
       "id": "@deepseek-ai/dsh-app-boot",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
-      "reasonRef": "packages/evolution-agent/tests/row-contract.spec.ts:1",
+      "reasonRef": "packages/evolution-agent-preset/tests/row-contract.spec.ts:1",
       "expiry": "0.64.0",
       "owner": "evolution-agent"
     },
@@ -96,7 +96,7 @@
     },
     {
       "spec": "packages/evolution-all/tests/all.spec.ts",
-      "id": "@deepseek-ai/dsh-memory/tools",
+      "id": "@deepseek-ai/dsh-evolution-memory/tools",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -106,7 +106,7 @@
     },
     {
       "spec": "packages/evolution-all/tests/all.spec.ts",
-      "id": "@deepseek-ai/dsh-tool-skill-manage",
+      "id": "@deepseek-ai/dsh-evolution-tool-skill-manage",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -156,7 +156,7 @@
     },
     {
       "spec": "packages/evolution-commands/tests/platform-view.spec.ts",
-      "id": "@deepseek-ai/dsh-memory/files",
+      "id": "@deepseek-ai/dsh-evolution-memory/files",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -216,7 +216,7 @@
     },
     {
       "spec": "packages/evolution-core/tests/preset-composition.spec.ts",
-      "id": "@deepseek-ai/dsh-memory/tools",
+      "id": "@deepseek-ai/dsh-evolution-memory/tools",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -636,7 +636,7 @@
     },
     {
       "spec": "packages/evolution-host/tests/inject-paths.spec.ts",
-      "id": "@deepseek-ai/dsh-memory",
+      "id": "@deepseek-ai/dsh-evolution-memory",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -646,7 +646,7 @@
     },
     {
       "spec": "packages/evolution-host/tests/inject-paths.spec.ts",
-      "id": "@deepseek-ai/dsh-memory/tools",
+      "id": "@deepseek-ai/dsh-evolution-memory/tools",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -666,7 +666,7 @@
     },
     {
       "spec": "packages/evolution-host/tests/installation-matrix.spec.ts",
-      "id": "@deepseek-ai/dsh-memory",
+      "id": "@deepseek-ai/dsh-evolution-memory",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -676,7 +676,7 @@
     },
     {
       "spec": "packages/evolution-host/tests/installation-matrix.spec.ts",
-      "id": "@deepseek-ai/dsh-memory/files",
+      "id": "@deepseek-ai/dsh-evolution-memory/files",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -726,7 +726,7 @@
     },
     {
       "spec": "packages/evolution-host/tests/installation-matrix.spec.ts",
-      "id": "@deepseek-ai/dsh-memory/tools",
+      "id": "@deepseek-ai/dsh-evolution-memory/tools",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -736,7 +736,7 @@
     },
     {
       "spec": "packages/evolution-host/tests/installation-matrix.spec.ts",
-      "id": "@deepseek-ai/dsh-tool-skill-manage",
+      "id": "@deepseek-ai/dsh-evolution-tool-skill-manage",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -766,7 +766,7 @@
     },
     {
       "spec": "packages/evolution-host/tests/installer.spec.ts",
-      "id": "@deepseek-ai/dsh-memory/tools",
+      "id": "@deepseek-ai/dsh-evolution-memory/tools",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -966,7 +966,7 @@
     },
     {
       "spec": "packages/evolution-review/tests/review-executor-skill-write.spec.ts",
-      "id": "@deepseek-ai/dsh-tool-skill-manage",
+      "id": "@deepseek-ai/dsh-evolution-tool-skill-manage",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -1376,7 +1376,7 @@
     },
     {
       "spec": "packages/memory/tests/files/memory-budget-surfaces.spec.ts",
-      "id": "@deepseek-ai/dsh-memory",
+      "id": "@deepseek-ai/dsh-evolution-memory",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -1386,7 +1386,7 @@
     },
     {
       "spec": "packages/memory/tests/files/memory-files-clamp.spec.ts",
-      "id": "@deepseek-ai/dsh-memory",
+      "id": "@deepseek-ai/dsh-evolution-memory",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -1396,7 +1396,7 @@
     },
     {
       "spec": "packages/memory/tests/files/provider.spec.ts",
-      "id": "@deepseek-ai/dsh-memory",
+      "id": "@deepseek-ai/dsh-evolution-memory",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -1426,7 +1426,7 @@
     },
     {
       "spec": "packages/memory/tests/tools/boundary.spec.ts",
-      "id": "@deepseek-ai/dsh-memory",
+      "id": "@deepseek-ai/dsh-evolution-memory",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -1456,7 +1456,7 @@
     },
     {
       "spec": "packages/memory/tests/tools/memory-interpolation.spec.ts",
-      "id": "@deepseek-ai/dsh-memory",
+      "id": "@deepseek-ai/dsh-evolution-memory",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -1476,7 +1476,7 @@
     },
     {
       "spec": "packages/memory/tests/tools/tool-memory.spec.ts",
-      "id": "@deepseek-ai/dsh-memory",
+      "id": "@deepseek-ai/dsh-evolution-memory",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",

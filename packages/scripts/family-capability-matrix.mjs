@@ -24,8 +24,8 @@ const FAMILY_NAMES = new Set(
         const manifest = JSON.parse(readFileSync(join(packagesRoot, name, 'package.json'), 'utf8'))
         return typeof manifest.name === 'string'
           && (manifest.name.startsWith('@deepseek-ai/dsh-evolution-')
-            || manifest.name === '@deepseek-ai/dsh-memory'
-            || manifest.name === '@deepseek-ai/dsh-tool-skill-manage'
+            || manifest.name === '@deepseek-ai/dsh-evolution-memory'
+            || manifest.name === '@deepseek-ai/dsh-evolution-tool-skill-manage'
             || manifest.name === '@deepseek-ai/dsh-evolution-client-kit')
       } catch {
         return false

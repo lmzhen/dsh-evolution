@@ -4,7 +4,7 @@
 # agent-preset-class family model tool rows (tool-memory / tool-skill-manage /
 # evolution-skill-catalog), all mounted at PROFILE-ROOT
 # level: installing
-# @lmzhen/dsh-evolution-all is the default "most complete first" path — every
+# @deepseek-ai/dsh-evolution-all is the default "most complete first" path — every
 # session gets the automation AND the memory/skill tools AND the
 # SKILLS/MEMORY guidance injection, with no agent-preset step.
 # (v20 wording: the host plane inside this bundle also carries the read-only
@@ -63,11 +63,11 @@
 
     # ── memory seam: registry, provider, model-facing tool ───────────────────
     - id: memory
-      name: '@deepseek-ai/dsh-memory'
+      name: '@deepseek-ai/dsh-evolution-memory'
     - id: memory-files
-      name: '@deepseek-ai/dsh-memory/files'
+      name: '@deepseek-ai/dsh-evolution-memory/files'
     - id: tool-memory
-      name: '@deepseek-ai/dsh-memory/tools'
+      name: '@deepseek-ai/dsh-evolution-memory/tools'
 
     # ── skills: usage telemetry, model-facing management tools ───────────────
     # `sessionScoped: true` is shared with evolution-host/preset (byte-identical
@@ -77,7 +77,7 @@
       config:
         sessionScoped: true
     - id: tool-skill-manage
-      name: '@deepseek-ai/dsh-tool-skill-manage'
+      name: '@deepseek-ai/dsh-evolution-tool-skill-manage'
     # S3-1 (G-3) LAYER SEMANTICS: this row files into the GLOBAL layer (profile
     # root). It governs sessions WITHOUT the Evolution agent preset; with the
     # preset active, the preset layer is NEARER and wins a duplicate name

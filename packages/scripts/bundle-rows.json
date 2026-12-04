@@ -10,7 +10,7 @@
         "# agent-preset-class family model tool rows (tool-memory / tool-skill-manage /",
         "# evolution-skill-catalog), all mounted at PROFILE-ROOT",
         "# level: installing",
-        "# @lmzhen/dsh-evolution-all is the default \"most complete first\" path — every",
+        "# @deepseek-ai/dsh-evolution-all is the default \"most complete first\" path — every",
         "# session gets the automation AND the memory/skill tools AND the",
         "# SKILLS/MEMORY guidance injection, with no agent-preset step.",
         "# (v20 wording: the host plane inside this bundle also carries the read-only",
@@ -38,7 +38,7 @@
         "# This layer owns the shared self-evolution INFRASTRUCTURE: registries,",
         "# providers, control plane, background review/curator, and observability.",
         "# It registers NO memory/skill model tools; `memory`/`skill_manage` are the",
-        "# agent-preset layer (see ../evolution-agent/agent.cordis.yml), so a profile",
+        "# agent-preset layer (see ../evolution-agent-preset/agent.cordis.yml), so a profile",
         "# can run evolution automation without exposing them to every session.",
         "# v20 correction (E-1): the former \"NO model-facing tools\" claim was false —",
         "# the bundle carries exactly ONE read-only model-visible tool, the",
@@ -358,7 +358,7 @@
       ],
       "lead": [],
       "body": [
-        "      name: '@deepseek-ai/dsh-memory'"
+        "      name: '@deepseek-ai/dsh-evolution-memory'"
       ],
       "bodies": {},
       "leads": {}
@@ -372,7 +372,7 @@
       ],
       "lead": [],
       "body": [
-        "      name: '@deepseek-ai/dsh-memory/files'"
+        "      name: '@deepseek-ai/dsh-evolution-memory/files'"
       ],
       "bodies": {},
       "leads": {}
@@ -385,7 +385,7 @@
       ],
       "lead": [],
       "body": [
-        "      name: '@deepseek-ai/dsh-memory/tools'"
+        "      name: '@deepseek-ai/dsh-evolution-memory/tools'"
       ],
       "bodies": {},
       "leads": {}
@@ -436,7 +436,7 @@
       ],
       "lead": [],
       "body": [
-        "      name: '@deepseek-ai/dsh-tool-skill-manage'"
+        "      name: '@deepseek-ai/dsh-evolution-tool-skill-manage'"
       ],
       "bodies": {},
       "leads": {}

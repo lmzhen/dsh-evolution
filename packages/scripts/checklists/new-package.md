@@ -31,7 +31,7 @@ Skeleton: `templates/package/package.json.tmpl`, `templates/package/src-index.ts
       `packages/tsdown.package.config.ts`. — *`tsc -b tsconfig.host.json` fails
       when a reference list is missing the new package.*
 - [ ] Mount it: a row in the composition bundles that must carry it
-      (`evolution-agent/agent.cordis.yml` for the preset delta, `cordis.yml` /
+      (`evolution-agent-preset/agent.cordis.yml` for the preset delta, `cordis.yml` /
       `cordis.patch.yml` for the bundles). Bundles carry rows only, never code. —
       *N6 fails runtime code in a bundle; `verify-profile-bundles.mjs` and
       `bundle-mutual-exclusion.spec.ts` fail a row set that breaks E-33

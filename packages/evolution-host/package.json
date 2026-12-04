@@ -25,7 +25,7 @@
     }
   },
   "dependencies": {
-    "@deepseek-ai/dsh-memory": "workspace:^",
+    "@deepseek-ai/dsh-evolution-memory": "workspace:^",
     "@deepseek-ai/dsh-evolution-approval": "workspace:^",
     "@deepseek-ai/dsh-evolution-review": "workspace:^",
     "@deepseek-ai/dsh-evolution-curator": "workspace:^",
@@ -40,10 +40,10 @@
   "devDependencies": {
     "@deepseek-ai/dsh-agent-loop-testkit": "workspace:^",
     "@deepseek-ai/dsh-skill": "workspace:^",
-    "@deepseek-ai/dsh-tool-skill-manage": "workspace:^",
+    "@deepseek-ai/dsh-evolution-tool-skill-manage": "workspace:^",
     "@deepseek-ai/cordis": "workspace:^",
     "@deepseek-ai/dsh-evolution-skill-discovery": "workspace:^",
-    "@deepseek-ai/dsh-memory": "workspace:^"
+    "@deepseek-ai/dsh-evolution-memory": "workspace:^"
   },
   "exports": {
     ".": {

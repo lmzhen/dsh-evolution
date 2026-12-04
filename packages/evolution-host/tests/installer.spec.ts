@@ -86,7 +86,7 @@ async function withStaging<T>(manifest: Record<string, unknown>, fn: () => Promi
   // The delta lives INSIDE the staging on a real scoped install; keeping
   // DSH_EVOLUTION_DELTA_PATH unset is what puts packageSourceRoot() on the
   // code path the scope check guards.
-  await writeFile(join(stagingDir, 'evolution-agent', 'agent.cordis.yml'), '- id: tool-memory\n  name: "@deepseek-ai/dsh-memory/tools"\n')
+  await writeFile(join(stagingDir, 'evolution-agent', 'agent.cordis.yml'), '- id: tool-memory\n  name: "@deepseek-ai/dsh-evolution-memory/tools"\n')
   try {
     return await fn()
   } finally {

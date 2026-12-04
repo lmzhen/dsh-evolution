@@ -1,7 +1,7 @@
 # New preset base (`--base`)
 
 **When to use:** you are adding a `--base` value — a new row in the **one** table
-(`packages/evolution-agent/bases.json`) that the installer, the
+(`packages/evolution-agent-preset/bases.json`) that the installer, the
 `/evolution preset install` command and the docs all read, so a base cannot be
 half-added.
 
@@ -9,7 +9,7 @@ Skeleton: `templates/base/bases-row.json.tmpl`.
 
 ## Checklist
 
-- [ ] Add the row to `packages/evolution-agent/bases.json`: `name` (the
+- [ ] Add the row to `packages/evolution-agent-preset/bases.json`: `name` (the
       `--base` value = the platform base patch's file stem), `id` (the preset id;
       the composed row's id is `preset-<id>`), `display: { name, description, order }`
       (what the picker renders — an id the platform did not ship is rendered from the
@@ -22,7 +22,7 @@ Skeleton: `templates/base/bases-row.json.tmpl`.
       `evolution-commands` share `baseUnavailableReason()` (the 0.3.78 TDZ
       incident: the refusal used to run before `profileDir` existed).*
 - [ ] Nothing else ships: the display copy lives in the row (`display`), not in a `preset.<name>.yml` file — those were deleted with the preset directory in 0.2.x.
-- [ ] Update the table in the fact's home, `evolution-agent/README.md`
+- [ ] Update the table in the fact's home, `evolution-agent-preset/README.md`
       §Preset variants — the doc and `bases.json` are checked against each other.
       — *`verify-doc-facts.mjs` (N19 `preset-bases`) fails a base the home does
       not state, a precondition it does not mention, and any doc that denies a

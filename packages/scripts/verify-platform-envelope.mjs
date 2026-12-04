@@ -39,7 +39,7 @@ const line = linePath === undefined
 const scope = valueOf('--our-scope')
 const familyNames = (name) => typeof name === 'string' && (
   (scope !== undefined && name.startsWith(scope + '/'))
-  || (!scope && (name.startsWith('@lmzhen/') || name.startsWith('@deepseek-ai/dsh-evolution-') || name === '@deepseek-ai/dsh-memory' || name === '@deepseek-ai/dsh-tool-skill-manage'))
+  || (!scope && (name.startsWith('@lmzhen/') || name.startsWith('@deepseek-ai/dsh-evolution-') || name === '@deepseek-ai/dsh-evolution-memory' || name === '@deepseek-ai/dsh-evolution-tool-skill-manage'))
 )
 const platformPrefix = '@deepseek-ai/dsh-'
 

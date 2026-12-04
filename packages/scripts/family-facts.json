@@ -363,10 +363,10 @@
     {
       "id": "preset-bases",
       "title": "the --base table: which bases exist, their ids and their preconditions",
-      "home": "evolution-agent/README.md",
+      "home": "evolution-agent-preset/README.md",
       "machine": {
         "kind": "bases-json",
-        "file": "evolution-agent/bases.json"
+        "file": "evolution-agent-preset/bases.json"
       },
       "must": [
         {
@@ -391,7 +391,7 @@
         {
           "file": "INSTALL.md",
           "scope": "tree",
-          "text": "evolution-agent/README.md"
+          "text": "evolution-agent-preset/README.md"
         }
       ]
     },

@@ -42,7 +42,7 @@ it('G-C: every model row package named by the all.patch resolves in the dependen
   // to host.patch, whose dependency-contract covers them); all's OWN closure
   // must cover the three model rows plus the host package itself.
   const declared = new Set([...Object.keys(manifest.dependencies), ...Object.keys(manifest.devDependencies ?? {}), ...Object.keys(manifest.peerDependencies ?? {})])
-  const modelNames = ['@deepseek-ai/dsh-memory/tools', '@deepseek-ai/dsh-tool-skill-manage', '@deepseek-ai/dsh-evolution-skill-discovery/catalog', '@deepseek-ai/dsh-evolution-skill-discovery']
+  const modelNames = ['@deepseek-ai/dsh-evolution-memory/tools', '@deepseek-ai/dsh-evolution-tool-skill-manage', '@deepseek-ai/dsh-evolution-skill-discovery/catalog', '@deepseek-ai/dsh-evolution-skill-discovery']
   for (const row of rows) {
     const name = rowName(row)
     if (name.startsWith('@deepseek-ai/') && modelNames.includes(name)) {

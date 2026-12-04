@@ -37,11 +37,6 @@ function packageTail(name: string): string {
 function isFamilyPackage(name: string): boolean {
   const tail = packageTail(name)
   return tail.startsWith('dsh-evolution-')
-    || tail === 'dsh-memory'
-    || tail === 'dsh-memory-files'
-    || tail === 'dsh-skill-usage'
-    || tail === 'dsh-tool-memory'
-    || tail === 'dsh-tool-skill-manage'
 }
 
 /**

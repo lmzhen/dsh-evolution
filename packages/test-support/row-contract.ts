@@ -51,8 +51,8 @@ export const HOST_ROW_NAMES = {
   'evolution-state-domain': scoped('@deepseek-ai/dsh-evolution-core/state/domain'),
   'evolution-state-store': scoped('@deepseek-ai/dsh-evolution-core/state/store-plugin'),
   'evolution-state': scoped('@deepseek-ai/dsh-evolution-core/state'),
-  memory: scoped('@deepseek-ai/dsh-memory'),
-  'memory-files': scoped('@deepseek-ai/dsh-memory/files'),
+  memory: scoped('@deepseek-ai/dsh-evolution-memory'),
+  'memory-files': scoped('@deepseek-ai/dsh-evolution-memory/files'),
   'skill-usage': scoped('@deepseek-ai/dsh-evolution-skill-discovery/usage'),
   'evolution-approval': scoped('@deepseek-ai/dsh-evolution-approval'),
   'evolution-threat': scoped('@deepseek-ai/dsh-evolution-activity/threat'),
@@ -75,8 +75,8 @@ export const AGENT_EVOLUTION_ROW_IDS = [
 ] as const
 
 export const AGENT_EVOLUTION_ROW_NAMES = {
-  'tool-memory': scoped('@deepseek-ai/dsh-memory/tools'),
-  'tool-skill-manage': scoped('@deepseek-ai/dsh-tool-skill-manage'),
+  'tool-memory': scoped('@deepseek-ai/dsh-evolution-memory/tools'),
+  'tool-skill-manage': scoped('@deepseek-ai/dsh-evolution-tool-skill-manage'),
   'evolution-skill-catalog': scoped('@deepseek-ai/dsh-evolution-skill-discovery/catalog'),
   'evolution-skill-discovery': scoped('@deepseek-ai/dsh-evolution-skill-discovery'),
 } as const

@@ -56,7 +56,7 @@ export type MemoryTarget = 'memory' | 'user'
 export interface MemoryOperation {
   action: 'add' | 'replace' | 'remove'
   facts?: string | undefined
-  /** PLAN-R2 P2-6 (2026-09-16): the dsh-memory contract's alias. applyBatchCore
+  /** PLAN-R2 P2-6 (2026-09-16): the dsh-evolution-memory contract's alias. applyBatchCore
    * resolves the pair through core's `payloadText` (T3-06/A34), so a provider
    * reusing this store directly can write the tool-memory schema shape without
    * a normalization shim. */

@@ -18,11 +18,6 @@ import { join } from 'node:path'
  * that the gate reads the SAME array instead of restating it. */
 export const EVOLUTION_PREFIXES = [
   'dsh-evolution-',
-  'dsh-memory',
-  'dsh-memory-files',
-  'dsh-skill-usage',
-  'dsh-tool-memory',
-  'dsh-tool-skill-manage',
 ]
 
 /** The evolution INSTALL-TARGET bundle tails (all / host / preset), in ONE
