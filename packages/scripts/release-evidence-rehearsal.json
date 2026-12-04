@@ -1,5 +1,5 @@
 {
-  "note": "0.63.0: audit closure + gate trust + P2 batch; spikes rebound to the 0.63.0 dist",
+  "note": "0.64.0 candidate: traceability rebound to 99ff314b (P2 closure + pack-scope fix). S1-S4 still carry the 0.63.0-host readings measured at fa5b045be; they must be re-measured on the 0.64.0 dist on a real host before the release evidence gate / publish.",
   "familyVersion": "0.63.0",
   "spikes": [
     {
@@ -90,8 +90,8 @@
     "covered": 52,
     "total": 52,
     "planned": false,
-    "source": "verify-traceability --strict at fa5b045b",
-    "measuredCommit": "fa5b045be69ed394286b8895914fea77bbb6982e"
+    "source": "verify-traceability --strict at 99ff314b",
+    "measuredCommit": "99ff314bdaefa9844115d29e06c06941bb11c373"
   },
   "generatedAt": "2026-12-01T02:31:25.045Z",
   "cohort": {
