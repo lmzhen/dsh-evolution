@@ -10,7 +10,7 @@ export const name = 'evolution-ui'
 /** No required service: every nested row resolves its own optional seats. */
 export const inject: string[] = []
 
-/** Mount the four panel host halves through their existing owners. */
+/** Mount the skill-history host half through its existing owner. */
 export function apply(ctx: Context): void {
   applyHistory(ctx)
 }

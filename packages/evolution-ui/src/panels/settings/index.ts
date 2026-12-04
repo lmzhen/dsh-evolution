@@ -34,8 +34,8 @@ export const inject = ['slots', 'locale'] as const
 export const SECTION_ID = 'evolution'
 export const SECTION_ORDER = 25
 
-/** The one product bundle whose install-scope line this section decorates. */
-export const PRODUCT_BUNDLE = '@lmzhen/dsh-evolution-all'
+/** The product bundle whose install-scope line this section decorates. */
+export const PRODUCT_BUNDLE = '@deepseek-ai/dsh-evolution-all'
 
 /**
  * Register the locale namespace, the settings section with its nav icon, and the bundle's
@@ -98,7 +98,7 @@ export function apply(ctx: ClientContext): void {
     }, SectionIcon as unknown as (props: never) => unknown)
   })
 
-  const PRODUCT_BUNDLE_NAMES = new Set([PRODUCT_BUNDLE, '@deepseek-ai/dsh-evolution-all'])
+  const PRODUCT_BUNDLE_NAMES = new Set([PRODUCT_BUNDLE])
   // Install scope only: which family this page belongs to (version) and where its parameters and
   // runtime checks live. The parameter cards and the diagnostics card are on the settings page, so
   // the Plugins page states the scope and points there instead of growing a second copy of both.

@@ -30,7 +30,8 @@ export interface PendingCardFace {
   api: ApprovalApi
   /**
    * U-6 (registry `approvalConfirm`): read PER RENDER, like the entry's own seat probe — a value
-   * captured once would pin the gate for the life of the fiber. Absent ⇒ the shipped default `auto`.
+   * captured once would pin the gate for the life of the fiber. Absent ⇒ the safe default `ask` (only
+ * an explicit `auto` skips the confirmation).
    */
   confirmMode?: () => 'auto' | 'ask'
   /** Subscribe to settings changes; the card re-reads the effective value after each change. */
@@ -45,7 +46,7 @@ export interface PendingCardFace {
 /**
  * U-6: the registry's gate word, read out of a section's user layer. ONE definition, exported so the
  * mapping itself is judgeable: the entry does the wiring, this does the reading. Anything that is not
- * one of the two explicit words falls back to the shipped default (`auto`) — a document written by a
+ * one of the two explicit words falls back to the shipped default (`ask`) — a document written by a
  * future version must not silently turn the confirmation ON, and a typo must not turn it off. The
  * independent review flagged that this reader had no case at all (P2-11).
  */
@@ -95,7 +96,7 @@ export function PendingCard(props: PendingCardFace): ReactNode {
   const { t, api } = props
   // The shared failure renderer speaks key-STRING; this card's keys stay typed at this one boundary.
   const translate = (key: string, values?: Readonly<Record<string, string | number>>): string => t(key as MessageKey, values)
-  // U-6: which entry is ARMED for a second click. `auto` (the default) never arms: an approval batch
+  // U-6: which entry is ARMED for a second click. Only an explicit `auto` never arms: an approval batch
   // must not be interrupted by a confirmation nobody asked for (31 号 §U-6 的风险行).
   const readConfirmMode = (): 'auto' | 'ask' => props.confirmMode?.() ?? 'ask'
   const [confirmMode, setConfirmMode] = useState<'auto' | 'ask'>(readConfirmMode)
@@ -107,7 +108,7 @@ export function PendingCard(props: PendingCardFace): ReactNode {
   const [armed, setArmed] = useState<string | null>(null)
   const [state, setState] = useState<PendingState>(INITIAL_PENDING_STATE)
   const [open, setOpen] = useState(true)
-  // P2-3: an empty window collapses itself; a window that gains rows opens so the decision is visible.
+  // P2-3: both an empty window and a window that gains rows open, so the state/decision is visible.
   const viewKind = state.view.kind
   const rowCount = state.view.kind === 'ready' ? state.view.rows.length : 0
   useEffect(() => {

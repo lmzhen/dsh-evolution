@@ -1,5 +1,5 @@
 /**
- * The skill-history HTTP surface: six exact Fetch routes over the curator's read/write seam (five
+ * The skill-history HTTP surface: seven exact Fetch routes over the curator's read/write seam (six
  * reads plus the one write).
  *
  * W6/G4: the carrier is the platform's Host connection data plane — the fence, browser auth and
