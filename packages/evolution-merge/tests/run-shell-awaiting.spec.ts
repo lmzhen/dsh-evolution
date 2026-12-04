@@ -3,7 +3,7 @@
 // pending rows — never a mode flag, and never a screen for a failed/cancelled run.
 import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { readRunMeta } from '../src/domain/run-coordinator.ts'
 import { withMergeRun, type MergeRegistryPort, type MergeRunReportDraft } from '../src/index.ts'
 

@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { guardLegacyActivation } from '../src/store/activation-guard.ts'
 import type { EvolutionIoLike } from '../src/io.ts'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 it('C6-09: a transact-less backend keeps the read→task→write fallback through the guard', async () => {
   const files = new Map<string, string>()

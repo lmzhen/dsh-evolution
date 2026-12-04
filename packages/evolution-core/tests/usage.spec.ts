@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { bumpSupportRead, bumpView, emptyRecord, foldCuratorFields, getRecord, idleDays, loadSuppressedNames, loadUsage, mutateUsage, nodeEvolutionIo, normalizeUsageRecord, recentViewCount, updateSuppressedNames, usageFile } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 describe('support-file demand (design §5.5)', () => {
   it('bumps a per-path counter, creates the map on first evidence only, and moves the read clock', () => {
     const map = new Map([['demo', emptyRecord()]])

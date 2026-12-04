@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { HybridMutationLock, TargetLockSet, TargetMutationLock } from '@deepseek-ai/dsh-evolution-core'
 import { authorityFrom, nodeEvolutionIo, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import { SkillLibrary, skillNamespaceKey } from '@deepseek-ai/dsh-evolution-core/skills'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const skill = (name: string, body: string) => `---\nname: ${name}\ndescription: A sufficiently long description for the keyed concurrency test.\n---\n\n${body}\n`
 

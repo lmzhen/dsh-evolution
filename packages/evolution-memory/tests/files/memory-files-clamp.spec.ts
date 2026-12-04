@@ -1,11 +1,11 @@
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
-import { activationReadyContext } from '../../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import MemoryRegistry from '@deepseek-ai/dsh-evolution-memory'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import * as MemoryFiles from '../../src/files/index.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 // memoryChars/userChars 0 is never an "unbounded" meaning (a 0 limit
 // would truncate every entry to nothing; MemoryStore keeps its own internal

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ENTRY_DELIMITER, MemoryStore } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 /**
  * F-201: a fact carrying the on-disk entry delimiter (or ending in `\n§`) would

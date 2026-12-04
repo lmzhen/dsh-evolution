@@ -10,7 +10,7 @@ import { StoreKernel } from '../../src/store/store-kernel.ts'
 import { createStoreService } from '../../src/store/service.ts'
 import { readTreeManifest } from '../../src/store/tree-manifest.ts'
 import { STATE_V2_MIGRATION_MARKER } from '../../src/state/constants.ts'
-import { tempHome } from '../../../test-support/temp-home.ts'
+import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const skill = (name: string) => '---\nname: ' + name + '\ndescription: Tree manifest boundary fixture with a unique body.\n---\n\n# ' + name + '\n\n## Details\n\nDetail text for the restructure fixture.\n'
 

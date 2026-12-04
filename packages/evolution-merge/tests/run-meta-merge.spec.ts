@@ -1,7 +1,7 @@
 // @tier fast
 import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { readRunMeta, writeRunMeta, type MergeRunMeta } from '../src/domain/run-coordinator.ts'
 
 const base = (phase: MergeRunMeta['phase']): MergeRunMeta => ({

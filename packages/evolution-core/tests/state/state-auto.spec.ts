@@ -1,8 +1,8 @@
 // @tier fast
 import { afterAll, describe, expect, it } from 'vitest'
 import { join } from 'node:path'
-import { mountStateStack } from '../../../test-support/state-stack.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { mountStateStack } from '@deepseek-ai/dsh-evolution-test-support/state-stack'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import EvolutionState from '../../src/state/index.ts'
 import * as StorePlugin from '../../src/state/store-plugin.ts'
 import { STATE_MIGRATION_MARKER, STATE_V2_MIGRATION_MARKER } from '../../src/state/constants.ts'

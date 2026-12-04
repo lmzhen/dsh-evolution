@@ -29,6 +29,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
+import { parseCli } from './lib-cli.mjs'
 import { EVOLUTION_BUNDLE_TAILS as EVOLUTION_BUNDLES, EVOLUTION_PREFIXES } from './lib-family-packages.mjs'
 
 const tail = (name) => name.slice(name.lastIndexOf('/') + 1)
@@ -149,15 +150,15 @@ function selfTest() {
   }
 }
 
-const argv = process.argv.slice(2)
-const unknown = argv.filter(arg => arg.startsWith('--') && arg !== '--self-test')
-if (unknown.length > 0) {
-  console.error(`verify-profile-bundles: unknown flag ${unknown.join(', ')} — usage: verify-profile-bundles.mjs [profile-dir | --self-test]`)
-  process.exit(2)
-}
-const result = argv.includes('--self-test')
+const cli = parseCli({
+  name: 'verify-profile-bundles',
+  usage: 'verify-profile-bundles.mjs [profile-dir | --self-test]',
+  flags: { '--self-test': 'boolean' },
+  root: { name: 'profile-dir', default: join(homedir(), '.dsh', 'profiles', 'web'), required: false },
+})
+const result = cli.flags['self-test']
   ? selfTest()
-  : checkProfile(resolve(argv.find(arg => !arg.startsWith('--')) ?? join(homedir(), '.dsh', 'profiles', 'web')))
+  : checkProfile(cli.root ?? resolve(process.cwd()))
 if (result.code === 0) console.log(result.output)
 else console.error(result.output)
 process.exit(result.code)

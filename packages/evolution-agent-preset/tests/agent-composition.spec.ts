@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
-import { cordisRows, rowId, rowName } from '../../test-support/cordis-rows.ts'
-import { AGENT_EVOLUTION_ROW_NAMES } from '../../test-support/row-contract.ts'
+import { cordisRows, rowId, rowName } from '@deepseek-ai/dsh-evolution-test-support/cordis-rows'
+import { AGENT_EVOLUTION_ROW_NAMES } from '@deepseek-ai/dsh-evolution-test-support/row-contract'
 
 // rc.53: `agent.cordis.yml` is now the DELTA only (the four evolution rows).
 // The installed preset = runtime platform `standard` rows + this delta,

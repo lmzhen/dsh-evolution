@@ -1,6 +1,6 @@
 // @tier ci-only
 import { describe, expect, it, vi } from 'vitest'
-import { activationReadyContext } from '../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import { authorityFrom, emptyRecord, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { markerEntryName, newSkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import * as Commands from '../src/index.ts'
@@ -8,10 +8,10 @@ import { existsSync, readFileSync } from 'node:fs'
 import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { tempHome, tempRoot } from '../../test-support/temp-home.ts'
-import { captureCommands } from '../../test-support/commands-stub.ts'
+import { tempHome, tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
+import { captureCommands } from '@deepseek-ai/dsh-evolution-test-support/commands-stub'
 import { hostCommandText } from '../src/host-locale.ts'
-import { provideChannel } from '../../test-support/fake-channel-services.ts'
+import { provideChannel } from '@deepseek-ai/dsh-evolution-test-support/fake-channel-services'
 
 it('README marks the retired mechanical-append command and does not sell it as live', () => {
   const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8')

@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { type UnitEvidenceRecord, type UnitJournal } from '@deepseek-ai/dsh-evolution-core/write'
 import { type UnitTransaction } from '../support/unit.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { recoverCommitUnits } from '../../src/recovery-coordinator.ts'
 
 const evidence: UnitEvidenceRecord = { schemaVersion: 1, unitId: 'u-1', runId: 'run-1', planDigest: 'd', state: 'complete', target: { before: 'old', after: 'new', supportDigest: '', created: false }, sources: [{ name: 'b', before: 'b', after: null, archived: true, absorbedInto: 'new' }], mutations: 1, at: 1 }

@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { it } from 'vitest'
 import { contentHash, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { acquireTargetClaim } from '../src/target-claim.ts'
 
 it('one approve writer per target at a time', async () => {

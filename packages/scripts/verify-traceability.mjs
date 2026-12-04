@@ -14,21 +14,21 @@
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { parseCli } from './lib-cli.mjs'
 
-const argv = process.argv.slice(2)
-const root = resolve(argv.find((arg) => !arg.startsWith('--')) ?? 'packages')
-const PLANNED = argv.includes('--planned')
-const JSON_OUT = argv.includes('--json')
+const cli = parseCli({
+  name: 'verify-traceability',
+  usage: 'verify-traceability.mjs <root> [--planned] [--json] [--strict] [--update-budget]',
+  flags: { '--planned': 'boolean', '--json': 'boolean', '--strict': 'boolean', '--update-budget': 'boolean' },
+  root: { default: 'packages' },
+})
+const root = cli.root
+const PLANNED = cli.flags.planned
+const JSON_OUT = cli.flags.json
 // `--strict` is the documented default; accepting it (instead of silently
 // ignoring an unknown flag) keeps call sites honest (SC1a-10).
-const STRICT = argv.includes('--strict')
-const UPDATE_BUDGET = argv.includes('--update-budget')
-const KNOWN_FLAGS = new Set(['--planned', '--json', '--strict', '--update-budget'])
-const unknownFlags = argv.filter((arg) => arg.startsWith('--') && !KNOWN_FLAGS.has(arg))
-if (unknownFlags.length > 0) {
-  console.error('verify-traceability: unknown flag(s): ' + unknownFlags.join(', '))
-  process.exit(2)
-}
+const STRICT = cli.flags.strict
+const UPDATE_BUDGET = cli.flags['update-budget']
 
 const UNIVERSE = {
   A: 22,

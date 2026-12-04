@@ -1,6 +1,6 @@
 // @tier pre-tag
 import { expect, it } from 'vitest'
-import { activationReadyContext } from '../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

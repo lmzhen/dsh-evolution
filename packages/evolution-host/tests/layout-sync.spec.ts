@@ -9,7 +9,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const run = promisify(execFile)
 const guard = fileURLToPath(new URL('../../scripts/verify-layout-sync.mjs', import.meta.url))
@@ -51,7 +51,10 @@ describe('verify-layout-sync (P1-② layout drift guard)', () => {
     const error = await run(process.execPath, [guard], { encoding: 'utf8' })
       .then(() => null, (caught: unknown) => caught as { code?: number; stderr?: string })
     expect(error).not.toBeNull()
-    expect(error?.code).toBe(1)
+    // SC1c-11: every toolchain usage error is EXIT.USAGE (2) — this row used to be one of the
+    // three scripts that exited 1, which made "refused to run" indistinguishable from "ran and
+    // failed" to the gate runner.
+    expect(error?.code).toBe(2)
     expect(error?.stderr).toContain('both required')
   })
 

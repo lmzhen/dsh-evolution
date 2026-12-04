@@ -1,4 +1,4 @@
-import { executeOne } from '../../test-support/tool-executor.ts'
+import { executeOne } from '@deepseek-ai/dsh-evolution-test-support/tool-executor'
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
@@ -9,12 +9,12 @@ import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import * as ToolSkillManage from '../src/index.ts'
 import { validateSkillSettings, type SkillSettings } from '../src/index.ts'
-import { mutableVol } from '../../test-support/volatile-config.ts'
+import { mutableVol } from '@deepseek-ai/dsh-evolution-test-support/volatile-config'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { provideActivationReady } from '../../test-support/activation.ts'
+import { provideActivationReady } from '@deepseek-ai/dsh-evolution-test-support/activation'
 
 function fakeAgent(): Agent {
   return { session: { header: { origin: undefined }, append: () => {} } } as unknown as Agent

@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { MergeUnitTransactions, type UnitBackend } from '../support/unit.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
-import { spawnTsx } from '../../../test-support/tsx-launcher.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
+import { spawnTsx } from '@deepseek-ai/dsh-evolution-test-support/tsx-launcher'
 
 const POINTS = ['prepared', 'target-pending', 'target-applied', 'target-written', 'source-archiving', 'sources-archived', 'unit-written', 'committed'] as const
 

@@ -7,7 +7,7 @@ import * as DomainFacility from '@deepseek-ai/dsh-storage-domain'
 import EvolutionStateStorageRegistry from '@deepseek-ai/dsh-evolution-core/state/storage'
 import * as DomainState from '../../../src/state/domain/index.ts'
 import { runStateProviderConsistency } from '@deepseek-ai/dsh-evolution-core/state'
-import { tempRoot } from '../../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 async function mount(home: string) {
   const ctx = new Context()

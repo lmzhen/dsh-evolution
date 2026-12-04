@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { ACTIVITY_FILE_VERSION, isCorruptActivity, loadActivityState } from '../src/index.ts'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 // v43 audit (H-3 / J-6 / FLOW6-6): the activity sidecar's read side ignored
 // `version`, so a future-version file folded fine and was then rewritten as the

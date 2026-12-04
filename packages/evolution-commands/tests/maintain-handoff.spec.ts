@@ -10,10 +10,10 @@ import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import * as Commands from '../src/index.ts'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { tempHome } from '../../test-support/temp-home.ts'
-import { captureCommands } from '../../test-support/commands-stub.ts'
-import { provideChannel } from '../../test-support/fake-channel-services.ts'
-import { activationReadyContext } from '../../test-support/activation.ts'
+import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
+import { captureCommands } from '@deepseek-ai/dsh-evolution-test-support/commands-stub'
+import { provideChannel } from '@deepseek-ai/dsh-evolution-test-support/fake-channel-services'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 
 type Result = { kind: 'success' | 'error'; text: string }
 type Handler = { handler(invocation: { rawInput?: string; agent?: unknown }): Promise<Result> }

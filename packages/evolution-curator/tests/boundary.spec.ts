@@ -1,6 +1,6 @@
 // @tier ci-only
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { activationReadyContext } from '../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import { join } from 'node:path'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
@@ -12,7 +12,7 @@ import { EvolutionPlatform } from '@deepseek-ai/dsh-evolution-platform/service'
 import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
 import EvolutionCurator from '../src/index.ts'
 import { evolutionHome } from '@deepseek-ai/dsh-evolution-core'
-import { tempHome } from '../../test-support/temp-home.ts'
+import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 // v21 (T-8): some tests restore DSH_HOME only on the success path — one
 // failing assertion used to leak a temp-dir DSH_HOME into later tests in the

@@ -1,4 +1,4 @@
-import { executeOne } from '../../test-support/tool-executor.ts'
+import { executeOne } from '@deepseek-ai/dsh-evolution-test-support/tool-executor'
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
@@ -16,9 +16,9 @@ import { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { tempHome } from '../../test-support/temp-home.ts'
-import { mountStateStack } from '../../test-support/state-stack.ts'
-import { activationReadyContext } from '../../test-support/activation.ts'
+import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
+import { mountStateStack } from '@deepseek-ai/dsh-evolution-test-support/state-stack'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 
 const fakeSessions = new Map<string | undefined, { header: { origin?: string }; append: () => void }>()
 

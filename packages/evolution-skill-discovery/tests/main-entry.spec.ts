@@ -3,12 +3,12 @@ import { expect, it } from 'vitest'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { Context } from '@deepseek-ai/cordis'
-import { executeOne, mountToolHost } from '../../test-support/tool-host.ts'
+import { executeOne, mountToolHost } from '@deepseek-ai/dsh-evolution-test-support/tool-host'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
 import { provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as mainEntry from '../src/main-entry.ts'
-import { activationReadyContext } from '../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 
 async function base(): Promise<Context> {
   const ctx = activationReadyContext()

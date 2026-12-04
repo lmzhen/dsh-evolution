@@ -3,7 +3,7 @@ import { seedRow } from './support/seed-row.ts'
 import { expect, it, vi } from 'vitest'
 import { contentHash, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { join } from 'node:path'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import {
   loadMergeState, pairKey, rowIdOf, runApproveCommand, runResumeCommand,
   type MergeDecision, type MergeRegistryPort, type MergeRow, type ScanPorts,

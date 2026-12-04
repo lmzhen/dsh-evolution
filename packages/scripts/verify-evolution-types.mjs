@@ -16,11 +16,16 @@ import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
+import { parseCli } from './lib-cli.mjs'
 
-const argv = process.argv.slice(2)
-const rootArg = argv.find(arg => !arg.startsWith('--')) ?? 'packages/evolution'
-const ROOT = resolve(rootArg)
-const WRITE = argv.includes('--write-baseline')
+const cli = parseCli({
+  name: 'verify-evolution-types',
+  usage: 'verify-evolution-types.mjs [packages/evolution] [--write-baseline]',
+  flags: { '--write-baseline': 'boolean' },
+  root: { default: 'packages/evolution' },
+})
+const ROOT = cli.root
+const WRITE = cli.flags['write-baseline']
 const BASELINE = fileURLToPath(new URL('./files/evolution-types-baseline.json', import.meta.url))
 
 /** Locate the repo's tsc from the package root (overlay or mirror). */

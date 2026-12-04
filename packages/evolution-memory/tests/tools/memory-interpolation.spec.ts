@@ -8,7 +8,7 @@
  * as `{{cwd}}`. The stored bytes were never rewritten; the registration flag is the whole fix.
  */
 import { describe, expect, it } from 'vitest'
-import { provideActivationReady } from '../../../test-support/activation.ts'
+import { provideActivationReady } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -19,7 +19,7 @@ import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import * as MemoryFiles from '../../src/files/index.ts'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import * as ToolMemory from '../../src/tools/index.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const POISON = 'Deploy template: {{APP_NAME}} on port {{PORT}}; root {{cwd}}'
 

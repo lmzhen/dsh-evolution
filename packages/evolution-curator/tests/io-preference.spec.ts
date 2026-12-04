@@ -5,12 +5,12 @@
  * otherwise only a statement about source code.
  */
 import { describe, expect, it } from 'vitest'
-import { activationReadyContext } from '../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { EvolutionCurator } from '../src/index.ts'
-import { countingIo } from '../../test-support/counting-io.ts'
+import { countingIo } from '@deepseek-ai/dsh-evolution-test-support/counting-io'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

@@ -17,7 +17,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { join } from 'node:path'
 import { appendEvolutionEvent, eventsFile, MUTATIONS_FILE_VERSION, mutateUsage, nodeEvolutionIo, recordMutation, saveSuppressedNames, SUPPRESSED_FILE_VERSION, suppressedFile, updateSuppressedNames, usageFile } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 interface Row {
   label: string

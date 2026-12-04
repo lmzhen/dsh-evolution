@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isMissingPath, isUnknown, nodeEvolutionIo, probeList, probeMtime, probeReason } from '@deepseek-ai/dsh-evolution-core'
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 /** An IO seam whose list/mtime throw the given error for one path. */
 function failingIo(base: EvolutionIoLike, failures: Map<string, unknown>): EvolutionIoLike {

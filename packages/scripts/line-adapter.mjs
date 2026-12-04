@@ -200,37 +200,20 @@ export function resolveEntries(env = process.env) {
   if (reactMajor !== undefined && reactDomMajor !== undefined && reactMajor !== reactDomMajor) {
     throw new Error(`line-adapter: react v${storeLibVersions.react} and react-dom v${storeLibVersions['react-dom']} are different major lines in ${p.store}`)
   }
-  // 2a. frozen core subpaths (G0): alias matching treats a find string as a prefix, so the subpaths
-  //     must be declared BEFORE the root package alias or they resolve to <root>/composition.
-  {
-    const coreSrcDir = join(p.evo, 'evolution-core', 'src')
-    add('@deepseek-ai/dsh-evolution-core/composition', 'evo-subpath', join(coreSrcDir, 'composition/index.ts'), 'overlay src subpath')
-    add('@deepseek-ai/dsh-evolution-core/subagent', 'evo-subpath', join(coreSrcDir, 'subagent/index.ts'), 'overlay src subpath')
-    add('@deepseek-ai/dsh-evolution-platform/http-routes', 'evo-subpath', join(p.evo, 'evolution-platform', 'src', 'http-routes.ts'), 'overlay src subpath')
-    add('@deepseek-ai/dsh-evolution-core/restrictor', 'evo-subpath', join(coreSrcDir, 'restrictor.ts'), 'overlay src subpath')
-  }
-  // 2a. client-kit subpaths must be declared BEFORE the root package alias (prefix matching).
-  {
-    const kitSrc = join(p.evo, 'evolution-client-kit', 'src')
-    add('@deepseek-ai/dsh-evolution-client-kit/generated/contracts', 'kit-subpath', join(kitSrc, 'generated/contracts.generated.ts'), 'overlay src subpath')
-    add('@deepseek-ai/dsh-evolution-client-kit/generated/fallbacks', 'kit-subpath', join(kitSrc, 'generated/fallbacks.generated.ts'), 'overlay src subpath')
-    add('@deepseek-ai/dsh-evolution-client-kit/generated/route-client', 'kit-subpath', join(kitSrc, 'generated/route-client.generated.ts'), 'overlay src subpath')
-    add('@deepseek-ai/dsh-evolution-client-kit/generated/routes', 'kit-subpath', join(kitSrc, 'generated/routes.generated.ts'), 'overlay src subpath')
-    add('@deepseek-ai/dsh-evolution-client-kit/generated/states', 'kit-subpath', join(kitSrc, 'generated/states.generated.ts'), 'overlay src subpath')
-    add('@deepseek-ai/dsh-evolution-client-kit/tokens', 'kit-subpath', join(kitSrc, 'tokens.ts'), 'overlay src subpath')
-    for (const ns of ['evolution-settings', 'evolution-skill-history', 'evolution-merge', 'evolution-skill-health']) {
-      add('@deepseek-ai/dsh-evolution-client-kit/generated/i18n/' + ns, 'kit-subpath', join(kitSrc, 'generated/i18n', ns + '.ts'), 'overlay src subpath')
-    }
-  }
   // 2. the family's own packages, from the dev overlay SOURCE (the tree the tests exercise).
+  //    SC2a-02: the subpath aliases are DERIVED from each manifest's `exports` — the old hand-copied
+  //    core/client-kit block registered the same files as a second list (and under a second kind),
+  //    so a new subpath had to be added twice. The vite config sorts aliases by `find` length, so
+  //    insertion order no longer matters even though a subpath must win over its package root.
   if (existsSync(p.evo)) {
     for (const dir of readdirSync(p.evo, { withFileTypes: true })) {
       if (!dir.isDirectory()) continue
       const pkgPath = join(p.evo, dir.name, 'package.json')
-      const src = join(p.evo, dir.name, 'src/index.ts')
-      if (!existsSync(pkgPath) || !existsSync(src)) continue
+      if (!existsSync(pkgPath)) continue
       const id = readName(pkgPath)
-      add(id, 'evo-src', src, 'overlay src')
+      if (typeof id !== 'string') continue
+      const src = join(p.evo, dir.name, 'src/index.ts')
+      if (existsSync(src)) add(id, 'evo-src', src, 'overlay src')
       // Family subpaths must resolve to SOURCE too. Without these, the platform-package scan below
       // registers the built lib/*.js subpaths first and the test bed externalizes them, so their
       // bare peer imports (@deepseek-ai/dsh-tools, ...) fail to resolve. Source subpaths also keep
@@ -240,7 +223,15 @@ export function resolveEntries(env = process.env) {
       for (const [key, value] of Object.entries(pkg?.exports ?? {})) {
         if (!key.startsWith('./') || key === './package.json') continue
         const target = typeof value === 'string' ? value : value?.default
-        if (typeof target !== 'string' || !target.startsWith('./lib/') || !target.endsWith('.js')) continue
+        if (typeof target !== 'string' || !target.startsWith('./')) continue
+        // A source-exported workspace package (test-support) exports its fixture modules directly
+        // from the package root: the alias target is the exported .ts file itself.
+        if (target.endsWith('.ts') && !target.startsWith('./lib/')) {
+          const source = join(p.evo, dir.name, target.slice(2))
+          if (existsSync(source)) add(id + key.slice(1), 'evo-src-subpath', source, 'overlay src subpath')
+          continue
+        }
+        if (!target.startsWith('./lib/') || !target.endsWith('.js')) continue
         const source = join(p.evo, dir.name, 'src', target.slice('./lib/'.length).replace(/\.js$/, '.ts'))
         if (existsSync(source)) add(id + key.slice(1), 'evo-src-subpath', source, 'overlay src subpath')
       }

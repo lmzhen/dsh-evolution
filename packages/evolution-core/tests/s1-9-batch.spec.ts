@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { latestActivityAt, nodeEvolutionIo, observeEvent, scanThreats, type TurnSignals } from '@deepseek-ai/dsh-evolution-core'
 import { yamlPlainScalarNeedsQuotes } from '@deepseek-ai/dsh-evolution-core/skills'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 describe('0.3.16 S1.9 batch (E-42..E-50)', () => {
   it('E-45: hermes_env matches the win32 %USERPROFILE% form', () => {

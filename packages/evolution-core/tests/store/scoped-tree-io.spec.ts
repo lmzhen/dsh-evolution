@@ -9,7 +9,7 @@ import { createStoreService } from '../../src/store/service.ts'
 import { scopedTreeIO, mergeIoIfV2 } from '../../src/store/scoped-tree-io.ts'
 import { StoreActivationPendingError } from '../../src/store/activation-guard.ts'
 import { STATE_V2_MIGRATION_MARKER } from '../../src/state/constants.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 describe('scoped tree IO bridge', () => {
   it('maps run-meta/report files into domains and delegates dot locks', async () => {

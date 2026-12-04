@@ -2,7 +2,7 @@
 import { expect, it, vi } from 'vitest'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { createProcessEngineScreen, resolveEngineWorkerPath } from '../src/adapters/engine-screen.ts'
 
 it('resolves the worker in both source and bundled layouts', async () => {

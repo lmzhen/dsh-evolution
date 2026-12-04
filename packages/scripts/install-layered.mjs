@@ -251,9 +251,9 @@ export function scopedName(packageName, scope = EVOLUTION_SCOPE) {
     : packageName
 }
 
-async function readPackageName(packageDir) {
+async function readPackageManifest(packageDir) {
   const raw = await readFile(join(packageDir, 'package.json'), 'utf8')
-  return JSON.parse(raw).name
+  return JSON.parse(raw)
 }
 
 /** v31 INST-01: the profile manifest and the install journal are the two
@@ -736,7 +736,11 @@ async function copyAllEvolutionPackages(profileDir, dryRun, options = {}) {
     if (!entry.isDirectory()) continue
     const source = join(sourceRoot, entry.name)
     if (!existsSync(join(source, 'package.json'))) continue
-    const packageName = await readPackageName(source)
+    const manifest = await readPackageManifest(source)
+    // 23-04: a PRIVATE workspace package (the shared test fixtures) is workspace-only — it is never
+    // installed into a profile even though its name carries the family prefix.
+    if (manifest.private === true) continue
+    const packageName = manifest.name
     // D-18 (v18): install and uninstall must use the SAME package set. The
     // uninstall side filters the SCOPED package directory name; install used
     // to copy any directory carrying a package.json. (Compare the scope-less

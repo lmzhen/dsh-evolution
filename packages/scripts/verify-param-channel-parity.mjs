@@ -28,6 +28,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { parseCli } from './lib-cli.mjs'
 import { readNamespaces, readRegistry } from './lib-param-registry.mjs'
 import { ownerPackageOf, ownerSourceOf } from './lib-param-owners.mjs'
 
@@ -44,15 +45,14 @@ const ALLOWED = new Set([
   'overridden', 'deployment', 'unregistered', 'user', 'hooks', 'paramSection', 'apply',
 ])
 
-const argv = process.argv.slice(2)
-const rootArg = argv.find(arg => !arg.startsWith('--'))
-const root = resolve(rootArg ?? 'packages')
-const strict = argv.includes('--strict')
-const unknown = argv.filter(arg => arg.startsWith('--') && arg !== '--strict')
-if (unknown.length > 0) {
-  console.error('verify-param-channel-parity: unknown flag ' + unknown.join(', ') + ' — usage: node verify-param-channel-parity.mjs <evolution-root> [--strict]')
-  process.exit(2)
-}
+const cli = parseCli({
+  name: 'verify-param-channel-parity',
+  usage: 'verify-param-channel-parity.mjs <evolution-root> [--strict]',
+  flags: { '--strict': 'boolean' },
+  root: { default: 'packages' },
+})
+const root = cli.root
+const strict = cli.flags.strict
 
 /** The deprecated alias literals one file spells (canonical names never fail here). */
 function aliasLiterals(path, aliases) {

@@ -8,7 +8,7 @@ import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import { comparePlans, clampReplayWeights, Config, DEFAULT_WEIGHTS, EvolutionReplayDriver } from '../../src/replay/index.ts'
 import * as ReplayPlugin from '../../src/replay/index.ts'
-import { tempHome } from '../../../test-support/temp-home.ts'
+import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 describe('evolution-replay', () => {
   it('groups recorded plans by policy fingerprint instead of the random plan id', () => {

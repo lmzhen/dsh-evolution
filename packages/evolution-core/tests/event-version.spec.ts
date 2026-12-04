@@ -1,7 +1,7 @@
 // @tier pre-tag
 import { describe, expect, it } from 'vitest'
 import { appendEvolutionEvent, eventsFile, nodeEvolutionIo, parseEvolutionEvents, readEvolutionEvents } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 /**
  * F-338: the event-log reader is v1-ONLY. A future-format body (`version !==

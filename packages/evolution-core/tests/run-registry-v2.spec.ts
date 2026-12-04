@@ -7,7 +7,7 @@ import { HomeFence } from '../src/home-fence.ts'
 import { StoreKernel } from '../src/store/store-kernel.ts'
 import { createStoreService } from '../src/store/service.ts'
 import { createRunStorePort, emptyRunIndex, newRunRegistry } from '../src/run-registry.ts'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 async function seeded(): Promise<{ root: string; io: ReturnType<typeof nodeEvolutionIo>; store: ReturnType<typeof createRunStorePort> }> {
   const root = await tempRoot('dsh-runs-v2-')

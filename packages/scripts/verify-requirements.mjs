@@ -8,21 +8,20 @@
  *
  * Usage: node verify-requirements.mjs <evolution-root> [--strict] [--json]
  */
+import { parseCli } from './lib-cli.mjs'
 import { RequirementsLoadError, docsCurrent, evaluateRequirements, loadBaseline, loadRequirements, strictProblems, summarize, validateRequirements } from './lib-requirements.mjs'
 
-const argv = process.argv.slice(2)
-const root = argv.find(arg => !arg.startsWith('--'))
-if (root === undefined) {
-  console.error('verify-requirements: usage: node verify-requirements.mjs <evolution-root> [--strict] [--json]')
-  process.exit(2)
-}
-const unknown = argv.filter(arg => arg.startsWith('--') && !['--strict', '--json', '--report'].includes(arg))
-if (unknown.length > 0) {
-  console.error('verify-requirements: unknown flag(s): ' + unknown.join(', '))
-  process.exit(2)
-}
-const strict = argv.includes('--strict')
-const jsonOut = argv.includes('--json')
+const cli = parseCli({
+  name: 'verify-requirements',
+  usage: 'verify-requirements.mjs <evolution-root> [--strict] [--json]',
+  // --report is accepted for the historical call shape and carries no branch (the default IS the
+  // report); the flag stays declared so the accepted argv surface does not silently narrow.
+  flags: { '--strict': 'boolean', '--json': 'boolean', '--report': 'boolean' },
+  root: { required: true },
+})
+const root = cli.root
+const strict = cli.flags.strict
+const jsonOut = cli.flags.json
 
 let model
 try {

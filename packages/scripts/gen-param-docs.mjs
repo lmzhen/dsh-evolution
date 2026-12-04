@@ -11,18 +11,18 @@
  *   --check  verify the document is current instead of writing it
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname } from 'node:path'
+import { parseCli } from './lib-cli.mjs'
 import { docsPath, readRegistry, registryViolations, renderParamDocs } from './lib-param-registry.mjs'
 
-const argv = process.argv.slice(2)
-const rootArg = argv.find(arg => !arg.startsWith('--'))
-const root = resolve(rootArg ?? 'packages')
-const check = argv.includes('--check')
-const unknown = argv.filter(arg => arg.startsWith('--') && arg !== '--check')
-if (unknown.length > 0) {
-  console.error('gen-param-docs: unknown flag ' + unknown.join(', ') + ' — usage: node gen-param-docs.mjs <evolution-root> [--check]')
-  process.exit(2)
-}
+const cli = parseCli({
+  name: 'gen-param-docs',
+  usage: 'gen-param-docs.mjs <evolution-root> [--check]',
+  flags: { '--check': 'boolean' },
+  root: { default: 'packages' },
+})
+const root = cli.root
+const check = cli.flags.check
 
 let registry
 try {

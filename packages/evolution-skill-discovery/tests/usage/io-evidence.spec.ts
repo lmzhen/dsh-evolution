@@ -5,13 +5,13 @@
  * persists via THIS service, and this spec proves the service really uses the preferred backend.
  */
 import { describe, expect, it } from 'vitest'
-import { activationReadyContext } from '../../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import SkillUsageRegistry from '../../src/usage/index.ts'
-import { countingIo } from '../../../test-support/counting-io.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { countingIo } from '@deepseek-ai/dsh-evolution-test-support/counting-io'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 describe('G2 S3: skill-usage writes through the platform backend when mounted', () => {
   it('serves record() through the registry default, and works with a second backend mounted', async () => {

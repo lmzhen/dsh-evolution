@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { nodeEvolutionIo, contentHash } from '@deepseek-ai/dsh-evolution-core'
 import { join } from 'node:path'
 import { acquireTargetClaim } from '../../src/target-claim.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 it('reclaims a target claim left by the same pid in an older process instance', async () => {
   const home = await tempRoot('dsh-rg4-claim-pid-')

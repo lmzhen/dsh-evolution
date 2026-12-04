@@ -6,7 +6,7 @@ import { readUnitJournal, writeUnitJournal } from '@deepseek-ai/dsh-evolution-co
 import { skillLibraryUnitBackend, UnitTransactions, type UnitBackend, type UnitPlan } from '../support/unit.ts'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 it('cancels a prepared unit before any tree write', async () => {
   const home = await tempRoot('dsh-rg3-cancel-')

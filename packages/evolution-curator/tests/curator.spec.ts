@@ -13,9 +13,9 @@ import { DEFAULT_SKILL_LIMITS, computeDedupGroups, computeLifecycleTransitions, 
 import { parseHistoryIndex } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { UsageRecord } from '@deepseek-ai/dsh-evolution-core'
 import { SkillLibrary, blobPath, historyIndexFile } from '@deepseek-ai/dsh-evolution-core/skills'
-import { tempHome } from '../../test-support/temp-home.ts'
-import { vol } from '../../test-support/volatile-config.ts'
-import { activationReadyContext } from '../../test-support/activation.ts'
+import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
+import { vol } from '@deepseek-ai/dsh-evolution-test-support/volatile-config'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 
 // v21 (T-8): most tests below set DSH_HOME and restore it only on the SUCCESS
 // path — one failing assertion used to leak a temp-dir DSH_HOME into every

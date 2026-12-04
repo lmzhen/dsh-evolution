@@ -1,4 +1,4 @@
-import { executeOne } from '../../../test-support/tool-executor.ts'
+import { executeOne } from '@deepseek-ai/dsh-evolution-test-support/tool-executor'
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'

@@ -11,7 +11,7 @@ import { createStoreService } from '../../src/store/service.ts'
 import { memoryIoIfV2, scopedTextIO, discoveryIoIfV2 } from '../../src/store/scoped-text-io.ts'
 import { mergeIoIfV2 } from '../../src/store/scoped-tree-io.ts'
 import { STATE_V2_MIGRATION_MARKER } from '../../src/state/constants.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 describe('scoped text IO bridge', () => {
   it('maps one file path to one MVCC domain and delegates every other path', async () => {

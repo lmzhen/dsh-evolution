@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { join } from 'node:path'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { pairKey, readStagedTree, runNewChildAuthoring, stageKeyOf, writeStagedFile, type CommitPort, type ConversationChannelLike, type MergeDecision, type MergeRow, type SkillCard } from '../src/index.ts'
 import { createStaging } from '../src/staging.ts'
 import { legacyUnit } from './support/legacy-unit.ts'

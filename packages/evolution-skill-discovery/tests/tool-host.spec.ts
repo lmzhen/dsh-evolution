@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import { executeOne, mountToolHost } from '../../test-support/tool-host.ts'
+import { executeOne, mountToolHost } from '@deepseek-ai/dsh-evolution-test-support/tool-host'
 import { registerSkillSearchTool } from '../src/index.ts'
 
 it('registers skill_search with the static schema and executes provider results', async () => {

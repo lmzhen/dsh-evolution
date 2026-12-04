@@ -11,11 +11,11 @@
  * whether the recommend pass calls the LLM at all depends on state other cases in that file leave behind.
  * The snapshot needs no candidate pool and no provider - it is the same window, without the dependency. */
 import { expect, it } from 'vitest'
-import { activationReadyContext } from '../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import EvolutionCurator from '../src/index.ts'
-import { tempHome } from '../../test-support/temp-home.ts'
+import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const BODY = (name: string, text: string): string => '---\nname: ' + name + '\ndescription: Demo.\n---\n\n' + text
 

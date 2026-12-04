@@ -3,7 +3,7 @@
  * whether the numbers can match the audit at all - the reports rule that a record WITHOUT a resultRef
  * still owns the conventional reports/maintain-<id>.json path. */
 import { expect, it } from 'vitest'
-import { fakeIo } from '../../test-support/fake-io.ts'
+import { fakeIo } from '@deepseek-ai/dsh-evolution-test-support/fake-io'
 import { historyReachability, reportsReachability, backupsReachability } from '../src/reachability.ts'
 
 it('G3/3.4: history counts blobs the indexes no longer reference as unreachable', async () => {

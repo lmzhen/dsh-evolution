@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { join } from 'node:path'
 import { HomeFence, nodeEvolutionIo, scopedTextIO, StoreKernel } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { loadMergeState, mergeStatePath } from '../src/state.ts'
 
 describe('merge state through the MVCC text bridge', () => {

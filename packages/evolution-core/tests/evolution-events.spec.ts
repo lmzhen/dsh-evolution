@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { appendEvolutionEvent, eventsFile, EVENT_LOG_RETAIN_ARCHIVES, evolutionEventPayloadIssue, nodeEvolutionIo, readEvolutionEvents, readEvolutionTimeline, retainEventArchives } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 describe('evolution event log (rc.68)', () => {
   it('appends with monotonic unique seq under concurrent writers', async () => {

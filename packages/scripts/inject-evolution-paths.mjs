@@ -18,11 +18,11 @@
  */
 import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { usageError } from './lib-cli.mjs'
 
 const [, , target, mirrorArg] = process.argv
 if (!target) {
-  console.error('usage: inject-evolution-paths.mjs <target-tsconfig> [mirror-tsconfig]')
-  process.exit(1)
+  usageError('inject-evolution-paths', 'inject-evolution-paths.mjs <target-tsconfig> [mirror-tsconfig]', 'missing target tsconfig')
 }
 
 const targetPath = resolve(target)
@@ -35,6 +35,12 @@ if (!existsSync(familyRoot)) {
 
 function sourceFor(dir, exportTarget) {
   const bare = exportTarget.replace(/^\.\//, '')
+  // SC2a-02/23-04: a private workspace test package exports its fixture modules as source .ts files
+  // from the package root (no build step). The alias target IS the export target, not a lib/ sibling.
+  if (!bare.startsWith('lib/') && bare.endsWith('.ts')) {
+    const direct = join(dir, bare)
+    return existsSync(direct) ? direct : null
+  }
   if (!bare.startsWith('lib/')) return null
   const rel = bare.slice('lib/'.length).replace(/\.js$/, '').replace(/\/index$/, '')
   const candidates = [join(dir, 'src', rel + '.ts'), join(dir, 'src', rel, 'index.ts'), join(dir, 'src', rel + '.tsx')]

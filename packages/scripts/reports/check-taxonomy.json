@@ -928,7 +928,8 @@
         "evolution-ui::tests/settings-u7-a11y.client.spec.ts",
         "evolution-ui::tests/settings-u8-glossary.spec.ts",
         "evolution-ui::tests/stats-page-layout.client.spec.ts",
-        "evolution-ui::tests/workbench-store.spec.ts"
+        "evolution-ui::tests/workbench-store.spec.ts",
+        "scripts::tests/toolchain.spec.ts"
       ],
       "gatesLocal": [
         "gate-01",
@@ -1682,7 +1683,8 @@
         "evolution-ui::tests/settings-u7-a11y.client.spec.ts",
         "evolution-ui::tests/settings-u8-glossary.spec.ts",
         "evolution-ui::tests/stats-page-layout.client.spec.ts",
-        "evolution-ui::tests/workbench-store.spec.ts"
+        "evolution-ui::tests/workbench-store.spec.ts",
+        "scripts::tests/toolchain.spec.ts"
       ],
       "gatesLocal": [
         "gate-01",
@@ -2427,7 +2429,8 @@
         "evolution-ui::tests/settings-u7-a11y.client.spec.ts",
         "evolution-ui::tests/settings-u8-glossary.spec.ts",
         "evolution-ui::tests/stats-page-layout.client.spec.ts",
-        "evolution-ui::tests/workbench-store.spec.ts"
+        "evolution-ui::tests/workbench-store.spec.ts",
+        "scripts::tests/toolchain.spec.ts"
       ],
       "gatesLocal": [
         "gate-01",
@@ -2510,7 +2513,7 @@
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 509
+      "specs": 510
     },
     "ci-only": {
       "gates": 11,
@@ -2518,16 +2521,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 509
+      "specs": 510
     },
     "full(ci=on)": {
       "gates": 81,
-      "specs": 581
+      "specs": 582
     }
   },
   "specs": {
-    "total": 581,
-    "marked": 581,
+    "total": 582,
+    "marked": 582,
     "unmarked": 0
   }
 }

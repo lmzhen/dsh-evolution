@@ -6,8 +6,8 @@ import {
   AGENT_EVOLUTION_ROW_IDS,
   AGENT_EVOLUTION_ROW_NAMES,
   HOST_ROW_IDS,
-} from '../../test-support/row-contract.ts'
-import { cordisRows, pinnedRowIds, rowId, rowIds } from '../../test-support/cordis-rows.ts'
+} from '@deepseek-ai/dsh-evolution-test-support/row-contract'
+import { cordisRows, pinnedRowIds, rowId, rowIds } from '@deepseek-ai/dsh-evolution-test-support/cordis-rows'
 
 const rows = cordisRows(loadOverlayPatches('test', fileURLToPath(new URL('../agent.cordis.yml', import.meta.url))))
 

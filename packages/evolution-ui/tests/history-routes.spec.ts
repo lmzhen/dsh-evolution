@@ -11,15 +11,15 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
-import { activationReadyContext } from '../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import EvolutionCurator from '@deepseek-ai/dsh-evolution-curator'
 import { DEFAULT_SKILL_LIMITS, MAX_REQUEST_BODY_BYTES, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-import { mountHostRoutes } from '../../test-support/host-route-harness.ts'
+import { mountHostRoutes } from '@deepseek-ai/dsh-evolution-test-support/host-route-harness'
 import { SKILL_HISTORY_ROUTES, makeSkillHistoryRoutes } from '../src/panels/history/routes.ts'
-import { tempHome } from '../../test-support/temp-home.ts'
+import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 describe('skill-history routes: the curator seam', () => {
   it('answers the family\'s E-302 sentence when the curator is not mounted', async () => {

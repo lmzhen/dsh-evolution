@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { createStateStoreProvider } from '../../src/state/store.ts'
 import { runStateProviderConsistency } from '../../src/state/index.ts'
 import { nodeEvolutionIo } from '../../src/io.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const providerAt = async (): Promise<{ provider: ReturnType<typeof createStateStoreProvider>; home: string; io: ReturnType<typeof nodeEvolutionIo> }> => {
   const home = await tempRoot('dsh-state-store-')

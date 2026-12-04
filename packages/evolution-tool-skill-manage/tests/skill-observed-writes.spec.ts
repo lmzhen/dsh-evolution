@@ -12,9 +12,9 @@ import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import * as ToolSkillManage from '../src/index.ts'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
-import { executeOne } from '../../test-support/tool-executor.ts'
+import { executeOne } from '@deepseek-ai/dsh-evolution-test-support/tool-executor'
 import { flushObservations, fakeObservationFs, observationVersion } from './observation-fixture.ts'
-import { activationReadyContext } from '../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 
 const skill = (name: string, body: string) => `---\nname: ${name}\ndescription: A sufficiently long description for the observed write test.\n---\n\n${body}\n`
 

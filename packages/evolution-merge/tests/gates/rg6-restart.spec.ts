@@ -3,7 +3,7 @@ import { seedRow } from '../support/seed-row.ts'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { newRunRegistry, nodeEvolutionIo, runsFile } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { loadMergeState, pairKey, rowIdOf, runResumeCommand, type MergeDecision, type MergeRow } from '../../src/index.ts'
 import { readRunMeta } from '../../src/domain/run-coordinator.ts'
 

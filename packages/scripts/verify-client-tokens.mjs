@@ -15,6 +15,7 @@
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { parseCli } from './lib-cli.mjs'
 import { readTokens, renderModule } from './gen-client-tokens.mjs'
 import { clientHalfDirs } from './lib-family-packages.mjs'
 
@@ -63,15 +64,15 @@ function sourcesUnder(dir) {
   return out
 }
 
-const argv = process.argv.slice(2)
-const rootArg = argv.find(arg => !arg.startsWith('--'))
-const root = resolve(rootArg ?? 'packages')
-const strict = argv.includes('--strict')
-const unknown = argv.filter(arg => arg.startsWith('--') && arg !== '--strict')
-if (unknown.length > 0) {
-  console.error('verify-client-tokens: unknown flag ' + unknown.join(', ') + ' - usage: node verify-client-tokens.mjs <evolution-root> [--strict]')
-  process.exit(2)
-}
+const cli = parseCli({
+  name: 'verify-client-tokens',
+  usage: 'verify-client-tokens.mjs <evolution-root> [--strict]',
+  flags: { '--strict': 'boolean' },
+  root: { default: 'packages' },
+})
+const root = cli.root
+const rootArg = cli.rootArg
+const strict = cli.flags.strict
 
 const problems = []
 // v46 S2.3 (finding T7-08): the browser halves come from the ONE rule (manifest `dsh.client`),

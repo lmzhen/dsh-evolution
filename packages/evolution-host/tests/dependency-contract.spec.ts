@@ -9,8 +9,8 @@ import { loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { AGENT_EVOLUTION_ROW_NAMES } from '../../test-support/row-contract.ts'
-import { cordisRows, insertedRows, rowIds, rowName } from '../../test-support/cordis-rows.ts'
+import { AGENT_EVOLUTION_ROW_NAMES } from '@deepseek-ai/dsh-evolution-test-support/row-contract'
+import { cordisRows, insertedRows, rowIds, rowName } from '@deepseek-ai/dsh-evolution-test-support/cordis-rows'
 
 interface Subject {
   id: string

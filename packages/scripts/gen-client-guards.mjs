@@ -11,20 +11,21 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { parseCli } from './lib-cli.mjs'
 
-const argv = process.argv.slice(2)
-const rootArg = argv.find((arg) => !arg.startsWith('--')) ?? 'packages'
-const check = argv.includes('--check')
-const unknown = argv.filter((arg) => arg.startsWith('--') && arg !== '--check')
-if (unknown.length > 0) {
-  console.error('gen-client-guards: unknown flag ' + unknown.join(', ') + ' - usage: node gen-client-guards.mjs <evolution-root> [--check]')
-  process.exit(2)
-}
+const cli = parseCli({
+  name: 'gen-client-guards',
+  usage: 'gen-client-guards.mjs <evolution-root> [--check]',
+  flags: { '--check': 'boolean' },
+  root: { default: 'packages' },
+})
+const root = cli.root
+const check = cli.flags.check
 
-const SOURCE = join(rootArg, 'evolution-core/src/guards.ts')
+const SOURCE = join(root, 'evolution-core/src/guards.ts')
 const TARGETS = [
-  join(rootArg, 'evolution-ui/src/panels/settings/guards.ts'),
-  join(rootArg, 'evolution-ui/src/panels/history/client/guards.ts'),
+  join(root, 'evolution-ui/src/panels/settings/guards.ts'),
+  join(root, 'evolution-ui/src/panels/history/client/guards.ts'),
 ]
 const NL = String.fromCharCode(10)
 const source = readFileSync(SOURCE, 'utf8')

@@ -13,8 +13,8 @@ import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import SkillUsageRegistry from '@deepseek-ai/dsh-evolution-skill-discovery/usage'
 import * as Feedback from '../../src/feedback/index.ts'
 import { join } from 'node:path'
-import { countingIo } from '../../../test-support/counting-io.ts'
-import { tempHome } from '../../../test-support/temp-home.ts'
+import { countingIo } from '@deepseek-ai/dsh-evolution-test-support/counting-io'
+import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 20))
 

@@ -1,8 +1,8 @@
-import { executeOne } from '../../../test-support/tool-executor.ts'
+import { executeOne } from '@deepseek-ai/dsh-evolution-test-support/tool-executor'
 import * as PtcToolExecutor from '@deepseek-ai/dsh-tool-executor-ptc'
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
-import { activationReadyContext } from '../../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
 import { ToolRuntime, defineTool } from '@deepseek-ai/dsh-tools'
 import { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
@@ -17,7 +17,7 @@ import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import SkillUsageRegistry from '../../src/usage/index.ts'
 import { clearReviewChannel, eventsFile, loadUsage, markReviewChannel, nodeEvolutionIo, readEvolutionTimeline, saveUsage, ToolDispatchNormalizer } from '@deepseek-ai/dsh-evolution-core'
 import { skillsRoot } from '@deepseek-ai/dsh-evolution-core/skills'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 /** S2-P2-12: a settled `tool/result` frame — view counting moved to SETTLE, so
  * a synthetic call must be paired with its outcome to count a view. */

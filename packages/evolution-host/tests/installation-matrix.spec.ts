@@ -21,8 +21,8 @@ import SkillRegistry from '@deepseek-ai/dsh-skill'
 import * as ToolMemory from '@deepseek-ai/dsh-evolution-memory/tools'
 import * as ToolSkillManage from '@deepseek-ai/dsh-evolution-tool-skill-manage'
 import * as EvolutionSkillCatalog from '@deepseek-ai/dsh-evolution-skill-discovery/catalog'
-import { tempRoot } from '../../test-support/temp-home.ts'
-import { provideActivationReady } from '../../test-support/activation.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
+import { provideActivationReady } from '@deepseek-ai/dsh-evolution-test-support/activation'
 
 describe('layered installation matrix', () => {
   it('host-only: services exist, model tools do not', async () => {

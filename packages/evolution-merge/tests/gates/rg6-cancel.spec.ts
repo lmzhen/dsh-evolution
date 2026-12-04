@@ -1,7 +1,7 @@
 // @tier pre-tag
 import { expect, it } from 'vitest'
 import { newRunRegistry, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 it('cancel affects only the requested merge run, never other kinds', async () => {
   const home = await tempRoot('dsh-rg6-cancel-')

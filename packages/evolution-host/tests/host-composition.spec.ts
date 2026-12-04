@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
 import { fileURLToPath } from 'node:url'
-import { HOST_ROW_IDS, MODEL_TOOL_NAMES } from '../../test-support/row-contract.ts'
-import { insertedRows, pinnedRowIds, rowId, rowName } from '../../test-support/cordis-rows.ts'
+import { HOST_ROW_IDS, MODEL_TOOL_NAMES } from '@deepseek-ai/dsh-evolution-test-support/row-contract'
+import { insertedRows, pinnedRowIds, rowId, rowName } from '@deepseek-ai/dsh-evolution-test-support/cordis-rows'
 
 const patch = loadOverlayPatches('test', fileURLToPath(new URL('../cordis.patch.yml', import.meta.url)))
 const rows = insertedRows(patch)

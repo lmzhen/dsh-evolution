@@ -12,7 +12,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import { activationReadyContext } from '../../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-evolution-core'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
@@ -20,8 +20,8 @@ import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import * as Catalog from '../../src/catalog/index.ts'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { join } from 'node:path'
-import { countingIo } from '../../../test-support/counting-io.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { countingIo } from '@deepseek-ai/dsh-evolution-test-support/counting-io'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 describe('G2 S1: the reader prefers the platform backend when the deployment mounts one', () => {
   it('serves catalog reads through the registry default, with a second backend mounted', async () => {

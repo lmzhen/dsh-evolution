@@ -6,7 +6,7 @@ import { JobDebtBook } from '../src/job-debts.ts'
 import { Jobs } from '../src/jobs.ts'
 import { createStoreService } from '../src/store/service.ts'
 import { StoreKernel } from '../src/store/store-kernel.ts'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const deferred = <T>() => {
   let resolve!: (value: T) => void

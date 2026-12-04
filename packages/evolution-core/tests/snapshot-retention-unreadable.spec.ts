@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { join } from 'node:path'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-import { fakeIo } from '../../test-support/fake-io.ts'
+import { fakeIo } from '@deepseek-ai/dsh-evolution-test-support/fake-io'
 
 const SKILL = (name: string) => `---\nname: ${name}\ndescription: D.\n---\n\n# ${name}\n\nBody.\n`
 

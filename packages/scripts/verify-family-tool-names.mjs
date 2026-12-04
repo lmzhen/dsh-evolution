@@ -15,14 +15,16 @@
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { parseCli } from './lib-cli.mjs'
 
-const argv = process.argv.slice(2)
-const root = argv[0]
-const strict = argv.includes('--strict')
-if (typeof root !== 'string' || root === '') {
-  console.error('usage: node verify-family-tool-names.mjs <packages-root> [--strict]')
-  process.exit(1)
-}
+const cli = parseCli({
+  name: 'verify-family-tool-names',
+  usage: 'verify-family-tool-names.mjs <packages-root> [--strict]',
+  flags: { '--strict': 'boolean' },
+  root: { name: 'packages-root', required: true, mustExist: true },
+})
+const root = cli.root
+const strict = cli.flags.strict
 
 const optInPath = join(root, 'evolution-core', 'src', 'opt-in.ts')
 const optIn = readFileSync(optInPath, 'utf8')

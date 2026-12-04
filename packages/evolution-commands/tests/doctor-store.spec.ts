@@ -1,7 +1,7 @@
 // @tier fast
 import { expect, it } from 'vitest'
 import { runDoctorCommand } from '../src/host-commands/doctor-command.ts'
-import { tempHome } from '../../test-support/temp-home.ts'
+import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 it('doctor --json includes the v2 store commit when evolutionStore is mounted', async () => {
   await tempHome('dsh-doctor-store-')

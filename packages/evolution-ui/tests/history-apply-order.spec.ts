@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import * as SkillHistory from '../src/panels/history/host.ts'
 import { SKILL_HISTORY_ROUTES } from '../src/panels/history/routes.ts'
-import { provideHostConnection } from '../../test-support/host-route-harness.ts'
+import { provideHostConnection } from '@deepseek-ai/dsh-evolution-test-support/host-route-harness'
 
 const expected = (): string[] => [
   SKILL_HISTORY_ROUTES.body,

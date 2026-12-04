@@ -1,11 +1,11 @@
 // @tier pre-tag
 import { describe, expect, it, vi } from 'vitest'
-import { activationReadyContext } from '../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import EvolutionCurator from '../src/index.ts'
 import { INSTANCE_KEYS, evolutionHome, instanceHolder } from '@deepseek-ai/dsh-evolution-core'
-import { tempHome } from '../../test-support/temp-home.ts'
+import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 async function mount(autoStart = false) {
   const ctx = activationReadyContext()

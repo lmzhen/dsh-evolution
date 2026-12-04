@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { HomeFence, StoreKernel, createStoreService, mergeIoIfV2, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { writeMergeReport } from '../src/report.ts'
 
 it('writes a merge report through reports.rw on an active v2 home', async () => {

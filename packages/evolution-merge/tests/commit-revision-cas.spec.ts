@@ -5,7 +5,7 @@
 import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { revisionSupportDigest, type CommitMergePlan, type RevisionFile } from '@deepseek-ai/dsh-evolution-core/skills'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { makeV4Home, v3Row } from './support/schema4-home.ts'
 import {
   commitStagedRun, createStaging, pairKey, recordRound2Outcome, runAuthoring, runNewChildAuthoring, stageKeyOf,

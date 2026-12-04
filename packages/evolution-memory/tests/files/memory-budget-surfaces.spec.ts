@@ -17,9 +17,9 @@ import MemoryRegistry from '@deepseek-ai/dsh-evolution-memory'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import * as MemoryFiles from '../../src/files/index.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
-import { mutableVol } from '../../../test-support/volatile-config.ts'
-import { activationReadyContext } from '../../../test-support/activation.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
+import { mutableVol } from '@deepseek-ai/dsh-evolution-test-support/volatile-config'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 
 interface Budget {
   memoryChars: number

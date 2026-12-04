@@ -2,7 +2,7 @@ import { seedRow } from './support/seed-row.ts'
 // @tier pre-tag
 import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { loadMergeState, pairKey, rowIdOf, runApproveCommand, runResumeCommand, type MergeDecision, type MergeRegistryPort, type MergeRow } from '../src/index.ts'
 
 const AT = '2026-10-20T00:00:00.000Z'

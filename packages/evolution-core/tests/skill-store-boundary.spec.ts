@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { loadMutations } from '@deepseek-ai/dsh-evolution-core'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
-import { fakeIo } from '../../test-support/fake-io.ts'
-import { deadLockBody } from '../../test-support/lock-fixtures.ts'
+import { fakeIo } from '@deepseek-ai/dsh-evolution-test-support/fake-io'
+import { deadLockBody } from '@deepseek-ai/dsh-evolution-test-support/lock-fixtures'
 const SKILL = '---\nname: boundary-skill\ndescription: Boundary test skill.\n---\n\n# Boundary\n\nKeep me.\n'
 
 describe('SkillLibrary IO boundaries', () => {

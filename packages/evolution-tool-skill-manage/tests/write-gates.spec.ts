@@ -1,4 +1,4 @@
-import { executeOne } from '../../test-support/tool-executor.ts'
+import { executeOne } from '@deepseek-ai/dsh-evolution-test-support/tool-executor'
 // @tier ci-only
 /**
  * The write-admission sequence (design dsh-evolution-write-gate-design.md §3/§4.2).
@@ -20,8 +20,8 @@ import { readFile } from 'node:fs/promises'
 import { realpathSync } from 'node:fs'
 import { flushObservations, fakeObservationFs, observationVersion } from './observation-fixture.ts'
 import { join } from 'node:path'
-import { tempHome } from '../../test-support/temp-home.ts'
-import { provideActivationReady } from '../../test-support/activation.ts'
+import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
+import { provideActivationReady } from '@deepseek-ai/dsh-evolution-test-support/activation'
 
 /** A session stub: the exec path reads the id, the origin header and the event log. */
 function sessionOf(origin: string | undefined, events: readonly unknown[] = []) {

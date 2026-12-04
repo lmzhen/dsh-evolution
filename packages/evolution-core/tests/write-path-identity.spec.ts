@@ -13,7 +13,7 @@
 import { expect, it } from 'vitest'
 import { authorityFrom } from '../src/index.ts'
 import { SkillLibrary } from '../src/skills.ts'
-import { fakeIo } from '../../test-support/fake-io.ts'
+import { fakeIo } from '@deepseek-ai/dsh-evolution-test-support/fake-io'
 
 /** One template; only the name line differs, because the validator insists it matches the skill. */
 const BODY = (name: string): string => '---\nname: ' + name + '\ndescription: Shared.\n---\n\nbody line\n'

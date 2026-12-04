@@ -1,6 +1,6 @@
 // @tier ci-only
 import { describe, expect, it, vi } from 'vitest'
-import { provideActivationReady } from '../../../test-support/activation.ts'
+import { provideActivationReady } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import { Context } from '@deepseek-ai/cordis'
 import MemoryRegistry from '@deepseek-ai/dsh-evolution-memory'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
@@ -11,8 +11,8 @@ import * as ToolMemory from '../../src/tools/index.ts'
 import { MEMORY_GUIDANCE, MEMORY_TOOL_DESCRIPTION } from '../../src/tools/index.ts'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { clearReviewChannel, markReviewChannel } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../../test-support/temp-home.ts'
-import { mutableVol } from '../../../test-support/volatile-config.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
+import { mutableVol } from '@deepseek-ai/dsh-evolution-test-support/volatile-config'
 
 /** The `memory` tool's declared output schema, as the tests read it back. */
 interface MemoryToolResult {

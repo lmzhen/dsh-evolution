@@ -15,14 +15,14 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { changelogHead } from './lib-changelog.mjs'
+import { usageError } from './lib-cli.mjs'
 
 const argv = process.argv.slice(2)
 
 const devDir = resolve(argv[0] ?? '')
 const mirrorDir = resolve(argv[1] ?? '')
 if (!argv[0] || !argv[1]) {
-  console.error('usage: verify-layout-sync.mjs <dev-scripts-dir> <mirror-scripts-dir> (both required)')
-  process.exit(1)
+  usageError('verify-layout-sync', 'verify-layout-sync.mjs <dev-scripts-dir> <mirror-scripts-dir> (both required)', 'both directory arguments are required')
 }
 
 const normalize = (content) => content.replace(/\r\n/g, '\n').replace(/\r/g, '\n')

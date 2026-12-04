@@ -3,7 +3,7 @@
 // the LIVE tree (body + support) and refuses with a typed code before writing anything.
 import { expect, it } from 'vitest'
 import { SkillLibrary, revisionSupportDigest } from '@deepseek-ai/dsh-evolution-core/skills'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const BODY = (name: string): string => '---\nname: ' + name + '\ndescription: A merge revision fixture.\n---\n\n# ' + name + '\n'
 

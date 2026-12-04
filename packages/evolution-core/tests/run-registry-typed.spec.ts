@@ -2,7 +2,7 @@
 import { writeFile } from 'node:fs/promises'
 import { expect, it } from 'vitest'
 import { nodeEvolutionIo, newRunRegistry } from '../src/index.ts'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 it('ensureLoaded throws on invalid runs and findActive is explicit', async () => {
   const home = await tempRoot('dsh-run-typed-')

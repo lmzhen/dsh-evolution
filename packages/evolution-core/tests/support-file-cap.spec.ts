@@ -9,7 +9,7 @@
 import { expect, it } from 'vitest'
 import { CONTENT_SPLIT_HINT, DEFAULT_SKILL_LIMITS, MAX_SKILL_CONTENT_CHARS } from '@deepseek-ai/dsh-evolution-core'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-import { fakeIo } from '../../test-support/fake-io.ts'
+import { fakeIo } from '@deepseek-ai/dsh-evolution-test-support/fake-io'
 
 const BODY = '---\nname: cap-skill\ndescription: D.\n---\n\nBody.\n'
 const over = (extra: number): string => 'x'.repeat(MAX_SKILL_CONTENT_CHARS + extra)

@@ -20,7 +20,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { familyVersion, versionReached } from './lib-family-version.mjs'
-import { declaredPreTag, unknownProfiles } from './gates/model.mjs'
+import { tierOf, unknownProfiles } from './gates/model.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const TREE = resolve(HERE, '..')
@@ -46,13 +46,17 @@ if (__badProfiles.length > 0) {
   console.error('profile literal outside the vocabulary (local/pre-tag/ci): ' + __badProfiles.map((e) => e.id + '=' + e.bad.join(',')).join(' '))
   process.exit(2)
 }
-const gatesWith = (predicate) => manifest.gates.filter(predicate).map((gate) => gate.id).sort()
-// gates are keyed by the TIER their profiles express (R22': the manifest is the membership home)
-const laneGates = {
-  fast: gatesWith((gate) => (gate.profiles ?? []).includes('local')),
-  'pre-tag': declaredPreTag(manifest.gates).map((gate) => gate.id).sort(),
-  'ci-only': gatesWith((gate) => (gate.profiles ?? []).includes('ci') && !(gate.profiles ?? []).includes('local')),
+// gates are keyed by the TIER their profiles express (R22': the manifest is the membership home).
+// SC2a-02: the tier is the SAME derivation the checks fact records (gates/model.mjs tierOf) — a row
+// with pre-tag + ci profiles belongs to exactly one tier, so the view and the fact cannot disagree.
+const gatesByTier = { fast: [], 'pre-tag': [], 'ci-only': [] }
+for (const gate of manifest.gates) {
+  const tier = tierOf(gate)
+  if (tier === undefined) continue
+  gatesByTier[tier].push(gate.id)
 }
+for (const ids of Object.values(gatesByTier)) ids.sort()
+const laneGates = gatesByTier
 
 // --- source 2: the spec headers (R28 window rule) ------------------------------------------
 const WINDOW = /^\s*(\/\/|\/\*|\*|import\b|$)/

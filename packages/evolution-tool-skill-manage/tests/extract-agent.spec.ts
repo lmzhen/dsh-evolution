@@ -1,7 +1,7 @@
-import { executeOne } from '../../test-support/tool-executor.ts'
+import { executeOne } from '@deepseek-ai/dsh-evolution-test-support/tool-executor'
 // @tier ci-only
 import { describe, expect, it, vi } from 'vitest'
-import { activationReadyContext } from '../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import SkillUsageRegistry from '@deepseek-ai/dsh-evolution-skill-discovery/usage'
@@ -9,7 +9,7 @@ import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import * as ToolSkillManage from '../src/index.ts'
-import { tempHome } from '../../test-support/temp-home.ts'
+import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const seen: Array<Record<string, unknown>> = []
 vi.mock('@deepseek-ai/dsh-evolution-core', async (importOriginal) => {

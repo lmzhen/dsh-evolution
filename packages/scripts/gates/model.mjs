@@ -29,10 +29,31 @@ export function profilesOf(entry) {
   return profiles
 }
 
+/**
+ * The EARLIEST lane a row is required at — the ONE tier derivation (SC2a-02).
+ *
+ * The checks fact (family-facts.json) records this tier per executable row and the taxonomy view
+ * projects membership from it; they used to derive it with two different predicates, so a row
+ * carrying both `pre-tag` and a `ci-*` lane landed in TWO lanes in the view but only `pre-tag` in
+ * the fact. The earliest-lane rule keeps one meaning: `local => fast`, `pre-tag => pre-tag`,
+ * anything else runnable => `ci-only`. A row with no profile (a step/external row) has no tier and
+ * returns undefined — it is not a check.
+ * @param entry - a registry row (lanes) or a manifest row (profiles).
+ * @returns 'fast' | 'pre-tag' | 'ci-only' | undefined.
+ */
+export function tierOf(entry) {
+  const profiles = Array.isArray(entry?.profiles) ? entry.profiles : profilesOf(entry ?? {})
+  if (profiles.length === 0) return undefined
+  if (profiles.includes('local')) return 'fast'
+  if (profiles.includes('pre-tag')) return 'pre-tag'
+  return 'ci-only'
+}
+
 // ---- the ONE projection (formerly lib-gate-projection.mjs) --------------------------------------
 const profileOf = (row) => (Array.isArray(row.profiles) ? row.profiles : [])
 export const runnableRows = (rows) => rows.filter((row) => RUNNABLE_KINDS.has(row.kind))
-export const declaredPreTag = (rows) => rows.filter((row) => profileOf(row).includes('pre-tag'))
+// SC2a-02: the pre-tag lane list is now a tier projection (tierOf above); the old
+// declaredPreTag predicate was the second derivation and is deleted with the second caller.
 export const unknownProfiles = (rows) => rows
   .map((row) => ({ id: row.id, bad: profileOf(row).filter((profile) => !['local', 'pre-tag', 'ci'].includes(profile)) }))
   .filter((entry) => entry.bad.length > 0)

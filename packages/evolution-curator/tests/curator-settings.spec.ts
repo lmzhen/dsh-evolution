@@ -6,9 +6,9 @@ import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import EvolutionCurator, { validateCuratorSettings } from '../src/index.ts'
 import { loadUsage, nodeEvolutionIo, saveUsage } from '@deepseek-ai/dsh-evolution-core'
 import type { UsageRecord } from '@deepseek-ai/dsh-evolution-core'
-import { mutableVol, vol } from '../../test-support/volatile-config.ts'
-import { tempHome } from '../../test-support/temp-home.ts'
-import { activationReadyContext } from '../../test-support/activation.ts'
+import { mutableVol, vol } from '@deepseek-ai/dsh-evolution-test-support/volatile-config'
+import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 
 // v21 (T-8): restore the real DSH_HOME after EVERY test, success or failure —
 // one failing assertion must not leak a temp home into the rest of the worker.

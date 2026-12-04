@@ -34,7 +34,11 @@ const familyPairs = readdirSync(join(ROOT, 'packages'))
   .sort()
   .map((n) => ({ dir: n, pkg: join(ROOT, 'packages', n, 'package.json') }))
   .filter((p) => existsSync(p.pkg))
-  .map((p) => ({ dir: p.dir, id: JSON.parse(readFileSync(p.pkg, 'utf8')).name }))
+  .map((p) => ({ dir: p.dir, manifest: JSON.parse(readFileSync(p.pkg, 'utf8')) }))
+  // 23-04: PRIVATE workspace packages (the shared test fixtures) carry a manifest but are not part
+  // of the runtime line — the bed resolves them through source aliases, never through an entry.
+  .filter((p) => p.manifest.private !== true)
+  .map((p) => ({ dir: p.dir, id: p.manifest.name }))
   // The family publishes two runtime packages outside the evolution naming
   // prefix: without them the line manifest cannot say where the renamed packages resolved from (SC2a-05).
   .filter((p) => typeof p.id === 'string' && (p.id.startsWith('@deepseek-ai/dsh-evolution-') || p.id === '@deepseek-ai/dsh-evolution-client-kit' || p.id === '@deepseek-ai/dsh-evolution-memory' || p.id === '@deepseek-ai/dsh-evolution-tool-skill-manage'))

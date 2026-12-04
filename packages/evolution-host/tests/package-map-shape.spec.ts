@@ -7,7 +7,7 @@ import { promisify } from 'node:util'
 import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const run = promisify(execFile)
 const scripts = fileURLToPath(new URL('../../scripts', import.meta.url))

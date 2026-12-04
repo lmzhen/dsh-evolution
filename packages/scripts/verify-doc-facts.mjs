@@ -17,25 +17,19 @@
  * Usage (both layouts — dev packages/evolution/scripts, flat mirror packages/scripts):
  *   node <scripts-dir>/verify-doc-facts.mjs <evolution-root> [--strict] [--require-repo-docs]
  */
-import { existsSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { parseCli } from './lib-cli.mjs'
 import { docFactViolations, formatDocFacts } from './lib-doc-facts.mjs'
 
-const argv = process.argv.slice(2)
-const rootArg = argv.find(arg => !arg.startsWith('--'))
-const root = resolve(rootArg ?? 'packages/evolution')
-const strict = argv.includes('--strict')
-if (rootArg !== undefined && !existsSync(root)) {
-  console.error(`verify-doc-facts: no such root ${root} — usage: node verify-doc-facts.mjs <evolution-root> [--strict] [--require-repo-docs]`)
-  process.exit(2)
-}
-const unknown = argv.filter(arg => arg.startsWith('--') && !['--strict', '--require-repo-docs'].includes(arg))
-if (unknown.length > 0) {
-  console.error(`verify-doc-facts: unknown flag ${unknown.join(', ')} — usage: node verify-doc-facts.mjs <evolution-root> [--strict] [--require-repo-docs]`)
-  process.exit(2)
-}
+const cli = parseCli({
+  name: 'verify-doc-facts',
+  usage: 'verify-doc-facts.mjs <evolution-root> [--strict] [--require-repo-docs]',
+  flags: { '--strict': 'boolean', '--require-repo-docs': 'boolean' },
+  root: { default: 'packages/evolution', mustExist: 'explicit' },
+})
+const root = cli.root
+const strict = cli.flags.strict
 
-const result = docFactViolations(root, { requireRepoDocs: argv.includes('--require-repo-docs') })
+const result = docFactViolations(root, { requireRepoDocs: cli.flags['require-repo-docs'] })
 console.log(`verify-doc-facts: ${formatDocFacts(result, root)}`)
 if (result.violations.length > 0) {
   const level = strict ? 'FAIL' : 'WARN'

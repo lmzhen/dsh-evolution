@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { composeEntries, loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
 import { fileURLToPath } from 'node:url'
-import { cordisRows, insertedRows, rowId } from '../../test-support/cordis-rows.ts'
+import { cordisRows, insertedRows, rowId } from '@deepseek-ai/dsh-evolution-test-support/cordis-rows'
 
 const hostPatch = loadOverlayPatches('test', fileURLToPath(new URL('../cordis.patch.yml', import.meta.url)))
 const hostRows = insertedRows(hostPatch)

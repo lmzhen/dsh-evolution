@@ -7,8 +7,8 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
-import { insertedRows, rowIds } from '../../test-support/cordis-rows.ts'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { insertedRows, rowIds } from '@deepseek-ai/dsh-evolution-test-support/cordis-rows'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 // @ts-expect-error -- plain ESM installer helper
 import { scopedName } from '../../scripts/install-layered.mjs'
 

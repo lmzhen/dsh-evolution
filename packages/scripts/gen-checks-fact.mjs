@@ -32,6 +32,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { writeFileAtomic } from './lib-atomic-write.mjs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { tierOf } from './gates/model.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ASSET = join(HERE, 'family-facts.json')
@@ -45,14 +46,6 @@ const CARRIER_REL = 'scripts/gate-manifest.json'
 const RUNNABLE_KINDS = new Set(['script', 'toolchain'])
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'))
-
-/** tier: the earliest lane the manifest requires the check at. */
-function tierOf(gate) {
-  const profiles = Array.isArray(gate.profiles) ? gate.profiles : []
-  if (profiles.includes('local')) return 'fast'
-  if (profiles.includes('pre-tag')) return 'pre-tag'
-  return 'ci-only'
-}
 
 /** criterion: the script/tool the row runs, by basename; a runnable row always names one. */
 function criterionOf(gate) {

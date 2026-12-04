@@ -1,7 +1,7 @@
 // @tier pre-tag
 import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { readUnitEvidence, readUnitIndex, readUnitSnapshot, unitEvidencePath, unitIndexPath, unitSnapshotPath, unitStorageKey, upsertUnitIndex, writeUnitEvidence, writeUnitSnapshot, type UnitEvidenceRecord, type UnitSnapshot } from '../src/unit-storage.ts'
 
 it('maps opaque unitId to a Windows-safe storage key without path separators', () => {

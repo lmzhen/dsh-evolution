@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest'
 import { frontmatterCatalogInvalid } from '@deepseek-ai/dsh-evolution-core/skills'
 import { parseFrontmatter } from '@deepseek-ai/dsh-evolution-core/skills'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-import { fakeIo } from '../../test-support/fake-io.ts'
+import { fakeIo } from '@deepseek-ai/dsh-evolution-test-support/fake-io'
 
 const LF = '---\nname: mixed-skill\ndescription: Mixed endings.\n---\n\n# Body\n\nKeep me.\n'
 // LF first line, CRLF from the body on (PowerShell Add-Content / editor / git hunk).

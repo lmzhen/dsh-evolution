@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { DIAGNOSTICS_FACT_KEYS, DIAGNOSTICS_RUNTIME_KEYS, PLATFORM_LINE } from '@deepseek-ai/dsh-evolution-core'
 import { HOST_ROUTES } from '@deepseek-ai/dsh-evolution-platform/http-routes'
-import { mountHostRoutes } from '../../test-support/host-route-harness.ts'
+import { mountHostRoutes } from '@deepseek-ai/dsh-evolution-test-support/host-route-harness'
 import { makeDiagnosticsRoutes } from '../src/diagnostics-route.ts'
 import type { DoctorInputs } from '../src/doctor-view.ts'
 

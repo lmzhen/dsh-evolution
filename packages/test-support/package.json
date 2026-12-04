@@ -1,0 +1,45 @@
+{
+  "name": "@deepseek-ai/dsh-evolution-test-support",
+  "version": "0.63.0",
+  "private": true,
+  "description": "Shared test fixtures for the dsh-evolution family (workspace-only, never published)",
+  "type": "module",
+  "exports": {
+    "./activation": "./activation.ts",
+    "./commands-stub": "./commands-stub.ts",
+    "./cordis-rows": "./cordis-rows.ts",
+    "./counting-io": "./counting-io.ts",
+    "./fake-channel-services": "./fake-channel-services.ts",
+    "./fake-io": "./fake-io.ts",
+    "./host-route-harness": "./host-route-harness.ts",
+    "./lock-fixtures": "./lock-fixtures.ts",
+    "./mutation-fixture": "./mutation-fixture.ts",
+    "./projection-session": "./projection-session.ts",
+    "./row-contract": "./row-contract.ts",
+    "./state-stack": "./state-stack.ts",
+    "./temp-home": "./temp-home.ts",
+    "./tool-executor": "./tool-executor.ts",
+    "./tool-host": "./tool-host.ts",
+    "./tsx-launcher": "./tsx-launcher.ts",
+    "./volatile-config": "./volatile-config.ts",
+    "./package.json": "./package.json"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@deepseek-ai/dsh-evolution-approval": "workspace:^",
+    "@deepseek-ai/dsh-evolution-core": "workspace:^",
+    "@deepseek-ai/dsh-evolution-platform": "workspace:^"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:^",
+    "@deepseek-ai/dsh-session": "workspace:^",
+    "@deepseek-ai/dsh-storage": "workspace:^",
+    "@deepseek-ai/dsh-storage-domain": "workspace:^",
+    "@deepseek-ai/dsh-storage-json": "workspace:^",
+    "@deepseek-ai/dsh-system-prompt": "workspace:^",
+    "@deepseek-ai/dsh-tools": "workspace:^"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.11"
+  }
+}

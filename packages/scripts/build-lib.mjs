@@ -16,7 +16,7 @@
  * with ENOENT by design (see README G5.5).
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -28,6 +28,9 @@ const config = join(evolutionRoot, 'tsdown.package.config.ts')
 
 const packages = readdirSync(evolutionRoot, { withFileTypes: true })
   .filter(entry => entry.isDirectory() && existsSync(join(evolutionRoot, entry.name, 'package.json')))
+  // 23-04: private workspace packages (the shared test fixtures) are consumed as SOURCE through the
+  // test bed aliases — they have no tsconfig project and no runtime entry to build.
+  .filter(entry => JSON.parse(readFileSync(join(evolutionRoot, entry.name, 'package.json'), 'utf8')).private !== true)
   .map(entry => entry.name)
   .sort()
 

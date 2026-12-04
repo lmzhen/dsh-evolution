@@ -8,8 +8,8 @@ import { authoringFeedback } from '@deepseek-ai/dsh-evolution-core/skills'
 import { frontmatterCatalogInvalid, parseFrontmatter, relatedSkillNames, validateFrontmatter } from '@deepseek-ai/dsh-evolution-core/skills'
 import { resolveSkillsRoot, RESTRUCTURE_TARGET_RE, SkillLibrary, skillsRoot } from '@deepseek-ai/dsh-evolution-core/skills'
 import { skillBodyTarget } from '@deepseek-ai/dsh-evolution-core/skills'
-import { fakeIo } from '../../test-support/fake-io.ts'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { fakeIo } from '@deepseek-ai/dsh-evolution-test-support/fake-io'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 /**
  * G2 S4: the "a writer is here" signal is gone with the write-lock protocol. The surviving

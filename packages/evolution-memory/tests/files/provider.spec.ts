@@ -1,6 +1,6 @@
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
-import { activationReadyContext } from '../../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import MemoryRegistry from '@deepseek-ai/dsh-evolution-memory'
 import EvolutionIoRegistry, { type EvolutionIo } from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
@@ -8,7 +8,7 @@ import * as MemoryFiles from '../../src/files/index.ts'
 import { memoryRoot, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { tempHome, tempRoot } from '../../../test-support/temp-home.ts'
+import { tempHome, tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 describe('memory-files', () => {
   it('registers a provider on ctx.memory', async () => {

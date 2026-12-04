@@ -2,7 +2,7 @@ import { seedRow } from '../support/seed-row.ts'
 // @tier pre-tag
 import { expect, it, vi } from 'vitest'
 import { newRunRegistry, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { pairKey, rowIdOf, runApproveCommand, type MergeDecision, type MergeRow } from '../../src/index.ts'
 import { readRunMeta } from '../../src/domain/run-coordinator.ts'
 

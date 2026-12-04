@@ -4,7 +4,7 @@
  * attempted), and a full runtime (three measured lines). Wiring this into a run before giving it its own
  * cases is exactly how the previous attempt turned another test red. */
 import { expect, it } from 'vitest'
-import { fakeIo } from '../../test-support/fake-io.ts'
+import { fakeIo } from '@deepseek-ai/dsh-evolution-test-support/fake-io'
 import { reachabilityFootprint } from '../src/footprint.ts'
 
 it('G3/3.4: with no io every domain is UNKNOWN and says why', async () => {

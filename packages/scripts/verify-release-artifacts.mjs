@@ -27,6 +27,7 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
+import { parseCli } from './lib-cli.mjs'
 
 const UPLOAD = 'actions/upload-artifact@'
 const DOWNLOAD = 'actions/download-artifact@'
@@ -368,18 +369,18 @@ function selfTest() {
   }
 }
 
-const argv = process.argv.slice(2)
-const unknown = argv.filter(arg => arg.startsWith('--') && arg !== '--strict' && arg !== '--self-test')
-if (unknown.length > 0) {
-  console.error(`verify-release-artifacts: unknown flag ${unknown.join(', ')} — usage: verify-release-artifacts.mjs [github-dir] [--strict] [--self-test]`)
-  process.exit(1)
-}
-const github = findGithub(argv.find(arg => !arg.startsWith('--')) ?? process.cwd())
+const cli = parseCli({
+  name: 'verify-release-artifacts',
+  usage: 'verify-release-artifacts.mjs [github-dir] [--strict] [--self-test]',
+  flags: { '--strict': 'boolean', '--self-test': 'boolean' },
+  root: { name: 'github-dir', required: false },
+})
+const github = findGithub(cli.rootArg ?? process.cwd())
 if (github === undefined) {
   console.error('verify-release-artifacts: no .github/workflows directory found above the working directory')
   process.exit(1)
 }
-if (argv.includes('--self-test')) {
+if (cli.flags['self-test']) {
   const result = selfTest()
   console.log(result.output)
   if (result.code !== 0) process.exit(result.code)

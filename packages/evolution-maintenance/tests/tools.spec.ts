@@ -5,7 +5,7 @@ import { DEFAULT_PROBE_TIMEOUT_MS, emptyRecord, nodeEvolutionIo } from '@deepsee
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import * as MaintenanceTools from '../src/tools.ts'
-import { tempHome } from '../../test-support/temp-home.ts'
+import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 describe('evolution-maintenance tools registration', () => {
   it('binds the register disposer to the plugin fiber (G4.2)', async () => {

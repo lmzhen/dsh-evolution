@@ -1,8 +1,8 @@
 // @tier fast
 import { describe, expect, it, vi } from 'vitest'
 import { join } from 'node:path'
-import { mountStateStack } from '../../test-support/state-stack.ts'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { mountStateStack } from '@deepseek-ai/dsh-evolution-test-support/state-stack'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { runMigrateStateCommand } from '../src/host-commands/migrate-state.ts'
 import { activatePendingStateV2 } from '@deepseek-ai/dsh-evolution-core/state/migrate'
 import { STATE_V2_MIGRATION_MARKER, STATE_V2_PENDING_MARKER } from '@deepseek-ai/dsh-evolution-core/state/storage'

@@ -15,15 +15,20 @@
  *   root: 'packages' (mirror) or 'packages/evolution' (overlay)
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
-
-const argv = process.argv.slice(2)
-const rootArg = argv.find((arg) => !arg.startsWith('--')) ?? 'packages'
-const root = resolve(rootArg)
-const CHECK = argv.includes('--check')
-const JSON_OUT = argv.includes('--json')
+import { parseCli } from './lib-cli.mjs'
 import { tsLiteral } from './lib-ts-literal.mjs'
+
+const cli = parseCli({
+  name: 'gen-client-seam',
+  usage: 'gen-client-seam.mjs <root> [--check] [--json]',
+  flags: { '--check': 'boolean', '--json': 'boolean' },
+  root: { default: 'packages' },
+})
+const root = cli.root
+const CHECK = cli.flags.check
+const JSON_OUT = cli.flags.json
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
 const scriptsDir = existsSync(join(root, 'scripts')) ? join(root, 'scripts') : HERE

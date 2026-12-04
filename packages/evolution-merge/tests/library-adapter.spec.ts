@@ -6,7 +6,7 @@ import { DEFAULT_SKILL_LIMITS, HomeFence, nodeEvolutionIo } from '@deepseek-ai/d
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { MergeUnitTransactions } from '../src/unit-protocol.ts'
 import { skillLibraryUnitBackend } from '../src/skill-library-unit-backend.ts'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { commitStagedRun, createStaging, readCommitReceipt, skillLibraryPort, writeStagedFile } from '../src/index.ts'
 
 const BODY = (name: string) => ['---', 'name: ' + name, 'description: adapter fixture', '---', '', '# ' + name, ''].join('\n')

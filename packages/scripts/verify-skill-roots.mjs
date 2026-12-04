@@ -40,14 +40,16 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { parseCli } from './lib-cli.mjs'
 
-const argv = process.argv.slice(2)
-const root = argv[0]
-const strict = argv.includes('--strict')
-if (typeof root !== 'string' || root === '') {
-  console.error('usage: node verify-skill-roots.mjs <packages-root> [--strict]')
-  process.exit(1)
-}
+const cli = parseCli({
+  name: 'verify-skill-roots',
+  usage: 'verify-skill-roots.mjs <packages-root> [--strict]',
+  flags: { '--strict': 'boolean' },
+  root: { name: 'packages-root', required: true },
+})
+const root = cli.root
+const strict = cli.flags.strict
 
 /** The value a consumer resolves when its row declares no `root:` — the family default
  * (`$DSH_HOME/skills`, resolved by core). A string, never `undefined`, so it can take part in

@@ -18,7 +18,7 @@ import { parse as loadStrictYaml } from 'yaml'
 import { frontmatterCatalogInvalid } from '@deepseek-ai/dsh-evolution-core/skills'
 import { parseFrontmatter } from '@deepseek-ai/dsh-evolution-core/skills'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-import { fakeIo } from '../../test-support/fake-io.ts'
+import { fakeIo } from '@deepseek-ai/dsh-evolution-test-support/fake-io'
 
 /** The frontmatter block as the platform's parser extracts it. */
 function blockOf(content: string): string {

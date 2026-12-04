@@ -1,0 +1,823 @@
+#!/usr/bin/env node
+/**
+ * lib-doc-facts-kinds — the TABLE-DRIVEN machine re-derivations of the N19 doc facts
+ * (SC2a-08: the 17 kind branches used to be one 590-line if/return function).
+ *
+ * Each handler re-derives the value a fact states from the code/data that owns it and
+ * returns the violations it finds; lib-doc-facts.mjs owns the dispatch and the unknown-kind
+ * message, and reads this module's MACHINE_KINDS table. Keeping the derivation per kind makes a
+ * new kind a table entry, not one more branch in a function nobody can read whole.
+ * @module lib-doc-facts-kinds
+ *
+ * The event/service derivations are deliberately RECOGNISING MORE SPELLINGS than the original
+ * three regexes (double quotes, template literals, and any receiver expression such as
+ * `this.ctx.emit` / `scope.provide`): the old form only saw a literal `ctx.emit('` / `super(ctx, '`
+ * and therefore could only report events/services the home listed TWICE, never a site the
+ * derivation missed. A false NEGATIVE there is the dangerous direction — the home table stays
+ * green while a production emit site is invisible.
+ */
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { familyVersion, versionReached } from './lib-family-version.mjs'
+
+const readText = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : null)
+
+/**
+ * Collect the family's own event names from the production emit sites.
+ *
+ * Widened (SC2a-08): the receiver may be ANY expression (`this.ctx`, `scope`, a local binding) and
+ * the literal may use single, double or backtick quotes. Two spellings are recognised: the cordis
+ * `<receiver>.emit('evolution/…')` call, and the family's `emitEvolution(ctx, 'evolution/…')`
+ * wrapper. The event-name shape is what keeps this safe — a non-event .emit() cannot match.
+ * @param dir - a package's `src` directory.
+ * @param names - the accumulator set.
+ */
+function collectEmittedEvents(dir, names) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) { collectEmittedEvents(full, names); continue }
+    if (!entry.name.endsWith('.ts')) continue
+    const text = readText(full)
+    if (text === null) continue
+    for (const match of text.matchAll(/(?:[\w$]+(?:\.[\w$]+)*\.emit\(\s*|emitEvolution\(\s*[^,]+,\s*)(['"`])(evolution\/[a-z-]+)\1/g)) names.add(match[2])
+  }
+}
+
+/** A ctx-like receiver: the cordis context itself or a `this.ctx`-style member chain. */
+const CTX_RECEIVER = /(?:^|\.)(?:ctx|context|scope)$/
+
+/**
+ * Collect the service keys a family package mounts on its context.
+ *
+ * Widened (SC2a-08): `.provide()` takes any receiver and any quote style; `.set()` does too but its
+ * receiver must be ctx-like (`this.ctx.set`, `scope.set`) because every collection in the family has
+ * a `.set()` as well and a Map key is not a service key. `super(<ctx>, 'name')` accepts a variable
+ * context (was `super(ctx, 'name')` only). `ctx.plugin()` is NOT a key site: it mounts a plugin
+ * VALUE, and the mounted plugin's keys appear at its own `super`/`provide` site — a rule that
+ * treated a plugin-file string as a service key would invent keys.
+ * @param dir - a package's `src` directory.
+ * @param keys - the accumulator set.
+ */
+function collectServiceKeys(dir, keys) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) { collectServiceKeys(full, keys); continue }
+    if (!entry.name.endsWith('.ts')) continue
+    const text = readText(full)
+    if (text === null) continue
+    for (const match of text.matchAll(/([\w$]+(?:\.[\w$]+)*)\.(provide|set)\(\s*(['"`])([A-Za-z_$][\w$]*)\3/g)) {
+      if (match[2] === 'set' && !CTX_RECEIVER.test(match[1])) continue
+      keys.add(match[4])
+    }
+    for (const match of text.matchAll(/super\(\s*[\w$]+(?:\.[\w$]+)*\s*,\s*(['"`])([A-Za-z_$][\w$]*)\1/g)) keys.add(match[2])
+  }
+}
+
+/**
+ * Read a machine owner, which may be a REPO-scope asset rather than a file under the packages
+ * root: the release workflow lives at `<repo>/.github/workflows/`, so the same declaration must
+ * resolve from the mirror (`packages` → `<repo>`) and from a build overlay that mirrors only
+ * `packages/evolution` (→ `<overlay>`). The candidate chain is root, root/.., root/../..
+ * @param root - the packages root the guard was pointed at.
+ * @param machine - the fact's `machine` entry.
+ * @returns the text plus the path it was found at, or null.
+ */
+function readMachineText(root, machine) {
+  for (const base of [root, join(root, '..'), join(root, '..', '..')]) {
+    const text = readText(join(base, machine.file))
+    if (text !== null) return { text, path: join(base, machine.file) }
+  }
+  return null
+}
+
+/**
+ * The shared owner read for the kinds that re-derive from ONE machine file.
+ * A repo-scope owner that this layout cannot carry is NOT ARMED (printed, no violation); in an
+ * armed tree the same absence is a violation (a deleted workflow must not silently disarm the fact).
+ * @returns `{ text }` when readable, `{ unarmed: true }` or `{ violation }` otherwise.
+ */
+function ownerTextOf(fact, root, repoScope) {
+  const machine = fact.machine
+  const owner = readMachineText(root, machine)
+  if (owner !== null) return { text: owner.text }
+  if (repoScope) {
+    console.log('doc-facts: fact "' + fact.id + '" not armed in this layout — no ' + machine.file + ' up to three levels above ' + root)
+    return { unarmed: true }
+  }
+  return { violation: machine.file + ': fact ' + fact.id + ' names a machine owner that does not exist under ' + root + ' — the fact cannot be re-derived (a missing owner is not a pass)' }
+}
+
+function kindEventMode(context) {
+  const { fact, root, docs, home, repoScope, asset, factsAsset } = context
+  const machine = fact.machine
+  const out = []
+  // v46 S2.5 (finding O-1): the family's own event SET is re-derived from the production emit
+  // sites. The home states the set and the mode each event carries today; an event added,
+  // renamed or dropped in code without the table fails here. The group-6 rule (N33, `@mode`)
+  // reads this fact instead of restating the list.
+  const names = new Set()
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const src = join(root, entry.name, 'src')
+    if (existsSync(src)) collectEmittedEvents(src, names)
+  }
+  if (names.size === 0) {
+    out.push(`${fact.home}: no ctx.emit('evolution/…') site found under ${root} — the event set cannot be re-derived (a vacuum pass is not a pass)`)
+    return out
+  }
+  for (const name of [...names].sort()) {
+    if (!home.includes(name)) out.push(`${fact.home}: ${name} is emitted in the sources but the home does not list it — this table is the set's ONE home`)
+  }
+  // The reverse direction too: a row for an event no source emits any more is a stale entry in
+  // the set's home (the rename case, which a forwards-only check never sees).
+  const listed = new Set([...home.matchAll(/\| `(evolution\/[a-z-]+)` \|/g)].map(match => match[1]))
+  for (const name of listed) {
+    if (!names.has(name)) out.push(`${fact.home}: lists ${name}, which no production source emits — a stale row in the event set's home`)
+  }
+  return out
+}
+
+function kindServiceKeyPrefix(context) {
+  const { fact, root, docs, home, repoScope, asset, factsAsset } = context
+  const FACTS_ASSET = factsAsset
+  const machine = fact.machine
+  const out = []
+  // v46 S2.6 (finding O-3 / fixture A100): every service key this family mounts carries the
+  // family prefix, and the two historical generic keys are REGISTERED exceptions — reason and
+  // expiry required — not silent ones. The set is re-derived from the mount sites, so a new
+  // unprefixed key (which a platform service of the same name could shadow) fails here.
+  const keys = new Set()
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const src = join(root, entry.name, 'src')
+    if (existsSync(src)) collectServiceKeys(src, keys)
+  }
+  if (keys.size === 0) {
+    out.push(`${fact.home}: no service mount site found under ${root} — the key set cannot be re-derived (a vacuum pass is not a pass)`)
+    return out
+  }
+  const exceptions = new Map()
+  for (const exception of machine.exceptions ?? []) {
+    for (const field of ['key', 'reason', 'expiry']) {
+      if (typeof exception?.[field] !== 'string' || exception[field].trim() === '') {
+        out.push(`${FACTS_ASSET}: fact ${fact.id} exception for "${String(exception?.key ?? '?')}" has no ${field} — an exception without a reason and an expiry is a silent one`)
+      }
+    }
+    if (typeof exception?.key === 'string') exceptions.set(exception.key, exception)
+  }
+  for (const key of [...keys].sort()) {
+    if (!home.includes(key)) out.push(`${fact.home}: the mount sites carry the key "${key}" but the home does not name it`)
+    if (key.startsWith(machine.prefix) || exceptions.has(key)) continue
+    out.push(`${fact.home}: "${key}" is mounted without the ${machine.prefix} prefix and no exception registers it — a generic key can be shadowed by a platform service of the same name`)
+  }
+  for (const key of exceptions.keys()) {
+    if (!keys.has(key)) out.push(`${FACTS_ASSET}: fact ${fact.id} registers "${key}" as an exception, but no mount site carries it any more — a stale exception`)
+  }
+  return out
+}
+
+function kindPresetIds(context) {
+  const { fact, root, docs, home, repoScope, asset, factsAsset } = context
+  const machine = fact.machine
+  const out = []
+  // The restricted-preset id SET is re-derived from composition/preset-ids.ts: a renamed or added
+  // id must reach the ONE home (evolution-core README) or this fails. The ids are internally
+  // generated names (.agent-preset ids), never a user-facing preset picker entry.
+  const idsOwner = readMachineText(root, machine)
+  if (idsOwner === null) {
+    if (repoScope) { console.log('doc-facts: fact "' + fact.id + '" not armed in this layout — no ' + machine.file); return out }
+    out.push(machine.file + ': fact ' + fact.id + ' names a machine owner that does not exist — the id set cannot be re-derived')
+    return out
+  }
+  const ids = [...idsOwner.text.matchAll(/(?:REVIEWER_PRESET_ID|MAINTAINER_PRESET_ID)\s*=\s*'([^']+)'/g)].map((match) => match[1])
+  const familyMatch = /EVOLUTION_PRESET_IDS\s*=\s*\[([^\]]*)\]/.exec(idsOwner.text)
+  const familyIds = familyMatch === null ? [] : [...familyMatch[1].matchAll(/'([^']+)'/g)].map((match) => match[1])
+  if (ids.length !== 2) out.push(machine.file + ': expected exactly two restricted preset ids, found ' + ids.length + ' — the doc fact cannot lock a moving set')
+  for (const id of [...ids, ...familyIds]) {
+    if (!home.includes(id)) out.push(fact.home + ': the preset id "' + id + '" (' + machine.file + ') is not stated in the fact home — the doc and the ids disagree')
+  }
+  return out
+}
+
+function kindReadonlyContract(context) {
+  const { fact, root, docs, home, repoScope, asset, factsAsset } = context
+  const machine = fact.machine
+  const out = []
+  // The review subagent's authority is a RESTRICTED preset whose tool surface is the caller's
+  // reviewToolAllow (schema default [skill]). Re-derive the default list and the read-only stance.
+  const contractOwner = readMachineText(root, machine)
+  if (contractOwner === null) {
+    if (repoScope) { console.log('doc-facts: fact "' + fact.id + '" not armed in this layout — no ' + machine.file); return out }
+    out.push(machine.file + ': fact ' + fact.id + ' names a machine owner that does not exist — the readonly contract cannot be re-derived')
+    return out
+  }
+  const allowMatch = /reviewToolAllow:[^\n]*\.default\(\[([^\]]*)\]\)/.exec(contractOwner.text)
+  const allow = allowMatch === null ? [] : [...allowMatch[1].matchAll(/'([^']+)'/g)].map((match) => match[1])
+  if (allow.length === 0) out.push(machine.file + ': no reviewToolAllow default found — the read-only contract cannot be re-derived')
+  if (!home.includes('reviewToolAllow')) out.push(fact.home + ': the home does not name reviewToolAllow — a reader cannot tell where the tool surface is configured')
+  if (!/read-only|restricted preset|只读/i.test(home)) out.push(fact.home + ': the home does not state that review runs under a read-only restricted preset')
+  for (const tool of allow) {
+    if (!home.includes(tool)) out.push(fact.home + ': the review default tool "' + tool + '" is not stated in the home')
+  }
+  return out
+}
+
+function kindInstallForms(context) {
+  const { fact, root, docs, home, repoScope, asset, factsAsset } = context
+  const machine = fact.machine
+  const out = []
+  // The install-form matrix is re-derived from the bundle roster (the ONE source the three patch
+  // files are generated from). A form added/removed in the roster must reach the install home.
+  const rosterOwner = readMachineText(root, machine)
+  if (rosterOwner === null) {
+    if (repoScope) { console.log('doc-facts: fact "' + fact.id + '" not armed in this layout — no ' + machine.file); return out }
+    out.push(machine.file + ': fact ' + fact.id + ' names a machine owner that does not exist — the install forms cannot be re-derived')
+    return out
+  }
+  let roster
+  try { roster = JSON.parse(rosterOwner.text) } catch (error) {
+    out.push(machine.file + ': unreadable bundle roster (' + (error instanceof Error ? error.message : String(error)) + ') — the install-form fact cannot be re-derived')
+    return out
+  }
+  const forms = Object.keys(roster.forms ?? {})
+  if (forms.length === 0) out.push(machine.file + ': the roster carries zero install forms — a vacuum matrix is not a pass')
+  for (const form of forms) {
+    // A form whose roster target is a preset composition ships inside another bundle (standalone →
+    // evolution-preset/cordis.yml); only form keys that ARE published bundles get a package name.
+    const target = typeof roster.forms[form]?.target === 'string' ? roster.forms[form].target : ''
+    const token = target === '' ? 'dsh-evolution-' + form : target.split('/')[0]
+    if (!home.includes(token)) out.push(fact.home + ': the install form "' + form + '" (' + token + ') is not stated in the install home')
+  }
+  return out
+}
+
+function kindUpgradeOrder(context) {
+  const { fact, root, docs, home, repoScope, asset, factsAsset } = context
+  const machine = fact.machine
+  const out = []
+  // The upgrade runbook's ORDER is the claim: the platform line first, the family second, the
+  // release last. Re-derive it from the home's own runbook section and refuse a reversed claim
+  // elsewhere (a family upgrade before the platform upgrade is the failure this fact exists for).
+  const positions = ['platform', 'family', 'publish'].map((token) => home.indexOf(token))
+  if (positions.some((position) => position < 0)) {
+    out.push(fact.home + ': the upgrade runbook does not name all three steps (platform · family · publish)')
+  } else if (!(positions[0] < positions[1] && positions[1] < positions[2])) {
+    out.push(fact.home + ': the upgrade runbook order is not platform → family → publish — the reader would upgrade the wrong layer first')
+  }
+  const reversed = /family[^\n.]{0,80}\b(before|then earlier than)\b[^\n.]{0,40}platform/i
+  for (const doc of docs) {
+    if (doc.rel === fact.home || doc.reasonLayer) continue
+    if (reversed.test(doc.text)) out.push(doc.label + ': claims the family is upgraded before the platform — the runbook home states the opposite order')
+  }
+  return out
+}
+
+function kindFallbackMap(context) {
+  const { fact, root, docs, home, repoScope, asset, factsAsset } = context
+  const machine = fact.machine
+  const out = []
+  // The fallback surface list and each surface's command are re-derived from the command-side
+  // table; a surface that ships without a command-line answer (or a home that forgets one) fails.
+  const fallbackOwner = readMachineText(root, machine)
+  if (fallbackOwner === null) {
+    if (repoScope) { console.log('doc-facts: fact "' + fact.id + '" not armed in this layout — no ' + machine.file); return out }
+    out.push(machine.file + ': fact ' + fact.id + ' names a machine owner that does not exist — the fallback map cannot be re-derived')
+    return out
+  }
+  const surfaces = [...fallbackOwner.text.matchAll(/\n  '?([a-z-]+)'?:\s*\{/g)].map((match) => match[1])
+  const commands = [...fallbackOwner.text.matchAll(/command:\s*'([^']+)'/g)].map((match) => match[1])
+  if (surfaces.length === 0) out.push(machine.file + ': no fallback surface found — the command-face map cannot be re-derived (a vacuum pass is not a pass)')
+  if (commands.length !== surfaces.length) out.push(machine.file + ': ' + surfaces.length + ' surface(s) but ' + commands.length + ' command(s) — every surface needs one command-face answer')
+  for (const surface of surfaces) {
+    if (!home.includes(surface)) out.push(fact.home + ': the fallback surface "' + surface + '" (' + machine.file + ') is not stated in the install home')
+  }
+  const tokens = [...new Set(commands.map((command) => (/\/evolution\s+[a-z-]+/.exec(command) ?? [])[0]).filter((token) => token !== undefined))]
+  for (const token of tokens) {
+    if (!home.includes(token)) out.push(fact.home + ': the fallback command "' + token + '" is not stated in the install home')
+  }
+  return out
+}
+
+function kindBasesJson(context) {
+  const { fact, root, docs, home, repoScope, asset, factsAsset } = context
+  const machine = fact.machine
+  const out = []
+  // The fact names a machine owner file; a repo-scope owner that this layout does not carry
+  // is NOT ARMED (printed, no violation), while a missing owner in an armed tree is a violation.
+  const owner = ownerTextOf(fact, root, repoScope)
+  if (owner.unarmed === true) return out
+  if (owner.violation !== undefined) { out.push(owner.violation); return out }
+  const text = owner.text
+  let table
+  try { table = JSON.parse(text) } catch (error) {
+    out.push(`${machine.file}: unreadable base table (${error instanceof Error ? error.message : String(error)}) — N19 cannot re-derive the --base fact`)
+    return out
+  }
+  for (const base of table.bases ?? []) {
+    // 0.2.x (G6): the per-variant metadata FILES are gone — a declarative preset
+    // row carries its own display copy, so the value the home must state is the
+    // row's `display` (what the picker renders) instead of a metadata file name.
+    const display = base.display ?? {}
+    if (typeof display.name !== 'string' || typeof display.description !== 'string' || typeof display.order !== 'number') {
+      out.push(`${machine.file}: base "${String(base.name)}" carries no complete display copy (name/description/order) — a 0.2.x preset row renders its own display, so a base without one shows the bare id`)
+      continue
+    }
+    for (const value of [base.name, base.id, display.name]) {
+      if (!home.includes(String(value))) out.push(`${fact.home}: the base table entry "${String(value)}" (${machine.file}) is not stated in the fact's home — the doc and the table disagree`)
+    }
+    if (base.requires !== undefined && !home.includes(base.requires.service)) {
+      out.push(`${fact.home}: base "${base.name}" requires service ${base.requires.service} (${machine.file}) but the home does not state the precondition`)
+    }
+    if (base.unsupported !== undefined && !/unsupported/i.test(home)) {
+      out.push(`${fact.home}: base "${base.name}" is registered as unsupported in ${machine.file} but the home does not say so`)
+    }
+    for (const re of [`no \`${base.name}\` base`, `There is no \`${base.name}\` base`, `no ${base.name} base is published`]) {
+      for (const doc of docs) {
+        if (doc.rel === fact.home || doc.reasonLayer) continue
+        if (doc.text.includes(re)) out.push(`${doc.label}: claims "${re}" while ${machine.file} registers that base — a doc may not deny a base the table carries`)
+      }
+    }
+  }
+  const names = new Set((table.bases ?? []).map(base => base.name))
+  for (const doc of docs) {
+    if (doc.reasonLayer) continue
+    for (const match of doc.text.matchAll(/--base\s+(?:`)?([A-Za-z][\w-]*)/g)) {
+      if (!names.has(match[1])) out.push(`${doc.label}: offers \`--base ${match[1]}\` which ${machine.file} does not carry (bases: ${[...names].join(', ')})`)
+    }
+  }
+  return out
+}
+
+function kindRowOverrideCap(context) {
+  const { fact, root, docs, home, repoScope, asset, factsAsset } = context
+  const machine = fact.machine
+  const out = []
+  // The fact names a machine owner file; a repo-scope owner that this layout does not carry
+  // is NOT ARMED (printed, no violation), while a missing owner in an armed tree is a violation.
+  const owner = ownerTextOf(fact, root, repoScope)
+  if (owner.unarmed === true) return out
+  if (owner.violation !== undefined) { out.push(owner.violation); return out }
+  const text = owner.text
+  const value = new RegExp(`${machine.key}:\\s*(\\d+)`).exec(text)?.[1]
+  if (value === undefined) {
+    out.push(`${machine.file}: no \`${machine.key}: <digits>\` line — the row-override value the fact states cannot be re-derived`)
+    return out
+  }
+  if (!home.includes(`${value}-char`)) out.push(`${fact.home}: ${machine.file} sets ${machine.key}: ${value}, but the home does not state the "${value}-char" cap`)
+  for (const doc of docs) {
+    if (doc.rel === fact.home || doc.reasonLayer) continue
+    for (const match of doc.text.matchAll(/(\d+)-char catalog cap/g)) {
+      if (match[1] !== value) out.push(`${doc.label}: says "${match[1]}-char catalog cap" while ${machine.file} sets ${value} — one value, one number`)
+    }
+  }
+  return out
+}
+
+function kindDoctorForms(context) {
+  const { fact, root, docs, home, repoScope, asset, factsAsset } = context
+  const machine = fact.machine
+  const out = []
+  // The fact names a machine owner file; a repo-scope owner that this layout does not carry
+  // is NOT ARMED (printed, no violation), while a missing owner in an armed tree is a violation.
+  const owner = ownerTextOf(fact, root, repoScope)
+  if (owner.unarmed === true) return out
+  if (owner.violation !== undefined) { out.push(owner.violation); return out }
+  const text = owner.text
+  const declared = [...text.matchAll(new RegExp(`${machine.field}\\s*:([^\\n]*)`, 'g'))].map(match => match[1] ?? '')
+  const richest = declared.sort((a, b) => [...b.matchAll(/'/g)].length - [...a.matchAll(/'/g)].length)[0] ?? ''
+  const forms = [...new Set([...richest.matchAll(/'([a-z-]+)'/g)].map(match => match[1]))]
+  if (forms.length === 0) {
+    out.push(`${machine.file}: no \`${machine.field}\` union found — the doctor report shape the fact cites cannot be read (looked for ${machine.field}: 'a' | 'b')`)
+    return out
+  }
+  for (const form of forms) {
+    if (!home.includes(form)) out.push(`${fact.home}: ${machine.file} reports \`deployment: ${form}\` but the home has no entry for it — every reported form needs a documented meaning`)
+  }
+  return out
+}
+
+function kindPlatformVersion(context) {
+  const { fact, root, docs, home, repoScope, asset, factsAsset } = context
+  const machine = fact.machine
+  const out = []
+  // The fact names a machine owner file; a repo-scope owner that this layout does not carry
+  // is NOT ARMED (printed, no violation), while a missing owner in an armed tree is a violation.
+  const owner = ownerTextOf(fact, root, repoScope)
+  if (owner.unarmed === true) return out
+  if (owner.violation !== undefined) { out.push(owner.violation); return out }
+  const text = owner.text
+  // v46 S2.1 (finding T7-03): the platform line this family validates against has ONE home —
+  // the release workflow. The fact's home must state both pinned values, and no other tracked
+  // document may present a DIFFERENT line as the validated one. The claim idioms are PAIRED
+  // with the pinned version instead of forbidding a version string: a document may legitimately
+  // mention an older line while comparing lines or recording history (README.md:275 does).
+  let version
+  let floor
+  let cohort
+  if (machine.file.endsWith('.json')) {
+    try {
+      const line = JSON.parse(text)
+      version = line.version
+      floor = line.floor
+      cohort = Array.isArray(line.cohort) ? line.cohort.filter((entry) => typeof entry === 'string') : undefined
+    } catch { /* reported as unarmed */ }
+  } else {
+    version = /^\s*PLATFORM_VERSION:\s*(\S+)\s*$/m.exec(text)?.[1]
+    floor = /^\s*PLATFORM_FLOOR:\s*(\S+)\s*$/m.exec(text)?.[1]
+  }
+  if (version === undefined) {
+    // The owner is a REPO-scope asset. A tree that does not carry the family repository root —
+    // a build overlay that mirrors only packages/evolution and finds the PLATFORM's own
+    // release.yml — cannot re-derive the fact. Say so, the way N20 prints 「not armed」 for a
+    // tree without the write inventory, instead of inventing a violation every such layout
+    // would carry forever. The mirror's own loss of the line is caught by verify-gate-manifest,
+    // which reads the same file from the repository root and fails when it is gone.
+    console.log(`doc-facts: fact "${fact.id}" not armed in this layout — no PLATFORM_VERSION under ${machine.file} up to three levels above ${root}`)
+    return out
+  }
+  if (!home.includes(version)) out.push(`${fact.home}: ${machine.file} pins PLATFORM_VERSION ${version}, but the home does not state that line`)
+  if (cohort !== undefined && cohort.length > 0) {
+    const range = cohort.join(' || ')
+    if (!home.includes(range)) out.push(`${fact.home}: ${machine.file} declares the exact cohort range ${range}, but the home does not state it`)
+  } else if (floor !== undefined && !home.includes('^' + floor)) {
+    out.push(`${fact.home}: ${machine.file} pins PLATFORM_FLOOR ${floor}, but the home does not state the ^${floor} range the published packages declare`)
+  }
+  const CLAIMS = [
+    /Validated platform line: DSH `([^`]+)`/g,
+    /已验证[^\n]*?平台线[^\n]*?`([^`]+)`/g,
+    /`dsh-v(\d[\w.-]*)`/g,
+  ]
+  for (const doc of docs) {
+    if (doc.rel === fact.home || doc.reasonLayer) continue
+    for (const claim of CLAIMS) {
+      for (const match of doc.text.matchAll(claim)) {
+        if (match[1] !== version) out.push(`${doc.label}: presents \`${match[1]}\` as the validated platform line while ${machine.file} pins ${version} — one line, one home`)
+      }
+    }
+  }
+  return out
+}
+
+function kindFamilyVersion(context) {
+  const { fact, root, docs, home, repoScope, asset, factsAsset } = context
+  const machine = fact.machine
+  const out = []
+  // The fact names a machine owner file; a repo-scope owner that this layout does not carry
+  // is NOT ARMED (printed, no violation), while a missing owner in an armed tree is a violation.
+  const owner = ownerTextOf(fact, root, repoScope)
+  if (owner.unarmed === true) return out
+  if (owner.violation !== undefined) { out.push(owner.violation); return out }
+  const text = owner.text
+  // G4.4: the family's own version has ONE home document that states it. No other tracked document
+  // may present a DIFFERENT value as the current one — comparing versions or recording history is
+  // legitimate (mirrors the platform-version kind, which forbids the same confusion for the line).
+  const version = /"version"\s*:\s*"([^"]+)"/.exec(text)?.[1]
+  if (version === undefined) {
+    console.log(`doc-facts: fact "${fact.id}" not armed in this layout — no version under ${machine.file}`)
+    return out
+  }
+  if (!home.includes(version)) out.push(`${fact.home}: ${machine.file} is ${version}, but the home does not state it`)
+  const CLAIMS = [
+    /\|\s*Family version\s*\|\s*`([^`]+)`/g,
+    /\|\s*家族版本\s*\|\s*`([^`]+)`/g,
+  ]
+  for (const doc of docs) {
+    if (doc.rel === fact.home || doc.reasonLayer) continue
+    for (const claim of CLAIMS) {
+      for (const match of doc.text.matchAll(claim)) {
+        if (match[1] !== version) out.push(`${doc.label}: presents \`${match[1]}\` as the family version while ${machine.file} is ${version}`)
+      }
+    }
+  }
+  return out
+}
+
+function kindGateSet(context) {
+  const { fact, root, docs, home, repoScope, asset, factsAsset } = context
+  const FACTS_ASSET = factsAsset
+  const machine = fact.machine
+  const out = []
+  // The fact names a machine owner file; a repo-scope owner that this layout does not carry
+  // is NOT ARMED (printed, no violation), while a missing owner in an armed tree is a violation.
+  const owner = ownerTextOf(fact, root, repoScope)
+  if (owner.unarmed === true) return out
+  if (owner.violation !== undefined) { out.push(owner.violation); return out }
+  const text = owner.text
+  // v46 S2.4 (finding T7-05, facts half): the gate's executed set has ONE home — the registers
+  // below — and two consumers: this re-derivation and verify-gate-manifest.mjs, which used to
+  // carry its own copies. The registers are configuration, so every entry must be complete.
+  const registers = machine.registers ?? {}
+  for (const kind of ['localOnly', 'machineLocal', 'ciOnly']) {
+    for (const entry of registers[kind] ?? []) {
+      for (const field of ['script', 'reason']) {
+        if (typeof entry?.[field] !== 'string' || entry[field].trim() === '') {
+          out.push(`${FACTS_ASSET}: fact ${fact.id} register ${kind} has an entry without ${field} — name the script and the reason`)
+        }
+      }
+      // A debt names how it ends (expiry) or who owns the permanent exception (owner).
+      const expiring = typeof entry?.expiry === 'string' && entry.expiry.trim() !== ''
+      const owned = typeof entry?.owner === 'string' && entry.owner.trim() !== ''
+      if (!expiring && !owned) out.push(`${FACTS_ASSET}: fact ${fact.id} register ${kind} entry ${JSON.stringify(entry?.script ?? '?')} has neither expiry nor owner`)
+    }
+  }
+  const executed = new Set([...text.matchAll(/scripts\/([A-Za-z0-9._-]+\.mjs)/g)].map(match => match[1]))
+  // W10 M3b2: the action may run a REGISTRY LANE instead of naming every script. A lane covers the
+  // rows it selects, so the executed set must include those rows' scripts (CI override argv wins).
+  const laneRuns = [...text.matchAll(/run-gates\.mjs\s+ci\s+--lane\s+(ci-[a-z-]+)/g)].map((match) => match[1])
+  if (laneRuns.length > 0) {
+    try {
+      const gates = JSON.parse(readFileSync(join(root, 'scripts', 'gate-manifest.json'), 'utf8')).gates ?? []
+      for (const gate of gates) {
+        if (!laneRuns.some((lane) => Array.isArray(gate.lanes) && gate.lanes.includes(lane))) continue
+        const declared = gate.ci !== undefined && Array.isArray(gate.ci.argv) ? gate.ci.argv : gate.argv
+        // Step rows carry shell `command` text (A1b/A3b): the lane executes it, so its scripts
+        // belong to the executed set too.
+        const tokens = [...(declared ?? []), ...(typeof gate.command === 'string' ? gate.command.split(/[\s|&;()]+/) : [])]
+        for (const token of tokens) if (/scripts\//.test(token) && /\.mjs$/.test(token)) executed.add(token.replace(/^.*[\\/]/, ''))
+      }
+    } catch { /* unreadable manifest: the manifest gate names it; executed stays literal here */ }
+  }
+  if (executed.size === 0) {
+    out.push(`${machine.file}: the gate machine reads no script at all — the executed set cannot be derived (a vacuum pass is not a pass)`)
+    return out
+  }
+  const declared = new Set([...home.matchAll(/(?:packages\/(?:evolution\/)?scripts\/)([A-Za-z0-9._-]+\.mjs)/g)].map(match => match[1]))
+  if (declared.size === 0) {
+    out.push(`${fact.home}: the gate table names no family script — the executed set cannot be compared`)
+    return out
+  }
+  const localOnly = new Set((registers.localOnly ?? []).map(entry => entry.script))
+  const machineLocal = new Set((registers.machineLocal ?? []).map(entry => entry.script))
+  for (const entry of registers.ciOnly ?? []) {
+    if (!executed.has(entry.script)) out.push(`${FACTS_ASSET}: fact ${fact.id} registers ${entry.script} as ciOnly, but ${machine.file} does not execute it — stale register entry (${entry.owner ?? '?'})`)
+  }
+  for (const script of declared) {
+    if (executed.has(script) || localOnly.has(script)) continue
+    out.push(`${fact.home}: declares ${script}, which neither ${machine.file} executes nor the localOnly register covers — a declared check nobody runs`)
+  }
+  for (const entry of registers.localOnly ?? []) {
+    if (executed.has(entry.script)) out.push(`${FACTS_ASSET}: fact ${fact.id} registers ${entry.script} as localOnly, but ${machine.file} executes it — the entry is stale (${entry.expiry})`)
+  }
+  for (const entry of registers.machineLocal ?? []) {
+    if (!home.includes(entry.script)) out.push(`${FACTS_ASSET}: fact ${fact.id} registers ${entry.script} as machine-local, but ${fact.home} never names it — a register entry for a step the table dropped`)
+  }
+  return out
+}
+
+function kindTestingPolicy(context) {
+  const { fact, root, docs, home, repoScope, asset, factsAsset } = context
+  const FACTS_ASSET = factsAsset
+  const machine = fact.machine
+  const out = []
+  // The fact names a machine owner file; a repo-scope owner that this layout does not carry
+  // is NOT ARMED (printed, no violation), while a missing owner in an armed tree is a violation.
+  const owner = ownerTextOf(fact, root, repoScope)
+  if (owner.unarmed === true) return out
+  if (owner.violation !== undefined) { out.push(owner.violation); return out }
+  const text = owner.text
+  // G0 S0.1: the testing policy is DATA — leaf tiers, per-tier budget param ids, the resolver pin
+  // and the exception registers. The gates may only compare (R84): no closed set is defined here,
+  // the leaf-tier list comes from the fact itself and full must never reappear as a tier.
+  const tierTable = machine.tiers !== null && typeof machine.tiers === 'object' && !Array.isArray(machine.tiers) ? machine.tiers : {}
+  const tiers = Object.keys(tierTable)
+  if (tiers.length === 0) { out.push(FACTS_ASSET + ': fact ' + fact.id + ' declares no leaf tier - every check would be untiered'); return out }
+  // R71: 'full' is an execution lane, never a declared tier. The ban is DERIVED from the data:
+  // the cumulative chain ends in a lane that is not a declared tier, so declaring that lane as a
+  // tier empties the chain's lane half and fails below - this branch keeps no name list.
+  const chain = Array.isArray(machine.cumulative) ? machine.cumulative : []
+  if (chain.length === 0) { out.push(FACTS_ASSET + ': fact ' + fact.id + ' states no cumulative lane chain - the run lanes would be undefined'); return out }
+  const laneNames = chain.filter((lane) => !tiers.includes(lane))
+  if (laneNames.length === 0) { out.push(FACTS_ASSET + ': fact ' + fact.id + ' cumulative [' + chain.join(', ') + '] names only declared tiers - the chain must name an execution lane, and full is never a declared tier (R71)'); return out }
+  // R28/R71: the per-tier body is data (required / requiredFrom / forbid) and this branch only
+  // compares. An empty tier has three states: required (a member count turns emptiness red),
+  // not required YET (needs requiredFrom + reason + expiry + owner, and it EXPIRES), or
+  // orthogonal (outside the chain, so it must say why it is not in it).
+  const vocabulary = Array.isArray(machine.forbidVocabulary) ? machine.forbidVocabulary : []
+  if (vocabulary.length === 0) { out.push(FACTS_ASSET + ': fact ' + fact.id + ' declares no forbid vocabulary - a per-tier ban list could name anything'); return out }
+  const current = familyVersion(root)
+  // R28: the @tier header contract is DATA too - the marker, the window rule, the exactly-once
+  // requirement and the version from which a spec without a marker is red. This branch only
+  // compares; the taxonomy view is what counts specimens.
+  const header = machine.headerContract
+  if (header === null || typeof header !== 'object' || Array.isArray(header)) { out.push(FACTS_ASSET + ': fact ' + fact.id + ' declares no headerContract - the @tier convention would have no carrier'); return out }
+  for (const field of ['marker', 'window', 'specGlob', 'requiredFrom', 'owner', 'reason']) {
+    if (typeof header[field] !== 'string' || header[field].trim() === '') out.push(FACTS_ASSET + ': fact ' + fact.id + ' headerContract is missing ' + field + ' - the marker would be a convention without a carrier')
+  }
+  if (header.exactlyOnce !== true) out.push(FACTS_ASSET + ': fact ' + fact.id + ' headerContract.exactlyOnce must be true - 0 markers and 2 markers are both red (R28: ambiguity is not a default)')
+  if (typeof header.membersFrom !== 'string' || machine[header.membersFrom] === undefined) out.push(FACTS_ASSET + ': fact ' + fact.id + ' headerContract.membersFrom names ' + String(header.membersFrom) + ', which is not a block of this fact - the member closed set has no home')
+  if (versionReached(current, header.requiredFrom) === null) out.push(FACTS_ASSET + ': fact ' + fact.id + ' headerContract.requiredFrom "' + String(header.requiredFrom) + '" is not a version - the dated requirement cannot be evaluated')
+
+  if (current === undefined) { out.push(FACTS_ASSET + ': fact ' + fact.id + ' cannot read the family version under ' + root + ' - a version-based exemption cannot be evaluated (a vacuum pass is not a pass)'); return out }
+  for (const tier of tiers) {
+    const entry = tierTable[tier] ?? {}
+    // the tier BUDGET is data too (the redesign's schema: tiers.<t>.maxWallMs), and a measured
+    // reading must carry its stamp - a bare number beside another bare number is how a budget
+    // stops meaning anything.
+    if (entry.maxWallMs !== undefined && (!Number.isInteger(entry.maxWallMs) || entry.maxWallMs <= 0)) out.push(FACTS_ASSET + ': fact ' + fact.id + ' tier ' + tier + ' maxWallMs is not a positive integer')
+    const measured = entry.budgetMeasured
+    if (measured !== undefined) {
+      if (!Number.isInteger(measured.ms) || measured.ms <= 0) out.push(FACTS_ASSET + ': fact ' + fact.id + ' tier ' + tier + ' budgetMeasured.ms is not a positive integer')
+      for (const field of ['where', 'note']) if (typeof measured[field] !== 'string' || measured[field].trim() === '') out.push(FACTS_ASSET + ': fact ' + fact.id + ' tier ' + tier + ' budgetMeasured has no ' + field + ' - a reading without a stamp is not evidence')
+    }
+    if (typeof entry.required !== 'boolean') out.push(FACTS_ASSET + ': fact ' + fact.id + ' tier ' + tier + ' does not state required (true|false) - an unstated requirement is how an empty tier passes')
+    const forbid = Array.isArray(entry.forbid) ? entry.forbid : null
+    if (forbid === null) out.push(FACTS_ASSET + ': fact ' + fact.id + ' tier ' + tier + ' carries no forbid list - the ban list is part of the tier policy')
+    else for (const banned of forbid) if (!vocabulary.includes(banned)) out.push(FACTS_ASSET + ': fact ' + fact.id + ' tier ' + tier + ' forbids "' + String(banned) + '", which is not in forbidVocabulary [' + vocabulary.join(', ') + '] - the vocabulary is data, not a per-tier invention')
+    const inChain = chain.includes(tier)
+    if (inChain && typeof entry.reason === 'string' && entry.reason.trim() !== '') out.push(FACTS_ASSET + ': fact ' + fact.id + ' tier ' + tier + ' is in the cumulative chain and carries a reason - the reason marks an orthogonal tier, and a chain tier is not orthogonal (R71)')
+    if (!inChain) for (const field of ['reason', 'owner']) if (typeof entry[field] !== 'string' || entry[field].trim() === '') out.push(FACTS_ASSET + ': fact ' + fact.id + ' tier ' + tier + ' is outside the cumulative chain and has no ' + field + ' - an orthogonal tier states why it is not in the chain and who owns that')
+    if (entry.required !== false) continue
+    for (const field of ['requiredFrom', 'reason', 'expiry', 'owner']) if (typeof entry[field] !== 'string' || entry[field].trim() === '') out.push(FACTS_ASSET + ': fact ' + fact.id + ' tier ' + tier + ' is not required yet and has no ' + field + ' - an empty tier without requiredFrom/reason/expiry/owner is either instantly red or a permanent exemption (R28)')
+    const reached = versionReached(current, entry.requiredFrom)
+    if (reached === null) out.push(FACTS_ASSET + ': fact ' + fact.id + ' tier ' + tier + ' requiredFrom "' + String(entry.requiredFrom) + '" is not a version - the exemption expiry cannot be evaluated')
+    else if (reached) out.push(FACTS_ASSET + ': fact ' + fact.id + ' tier ' + tier + ' is still not required although the family version ' + current + ' reached requiredFrom ' + String(entry.requiredFrom) + ' - an expired exemption is red, not permanent (R28; owner ' + String(entry.owner) + ')')
+  }
+  const params = machine.baselineParamOfTier ?? {}
+  for (const tier of tiers) {
+    const id = params[tier]
+    if (typeof id !== 'string' || id.trim() === '') out.push(`${FACTS_ASSET}: fact ${fact.id} leaf tier ${tier} has no budget param id — the number must live in the param registry, not here`)
+  }
+  for (const key of Object.keys(params)) {
+    if (!tiers.includes(key)) out.push(`${FACTS_ASSET}: fact ${fact.id} declares a budget for ${key}, which is not a leaf tier`)
+  }
+  const adapter = machine.adapter ?? {}
+  if (typeof adapter.script !== 'string' || adapter.script.trim() === '') out.push(`${FACTS_ASSET}: fact ${fact.id} adapter names no script`)
+  if (!/^[0-9a-f]{64}$/.test(String(adapter.sha256 ?? ''))) out.push(`${FACTS_ASSET}: fact ${fact.id} adapter sha256 is not 64 hex — the pin is the bytes, not a label`)
+  if (typeof adapter.expectedLine !== 'string' || adapter.expectedLine.trim() === '') out.push(`${FACTS_ASSET}: fact ${fact.id} adapter has no expectedLine`)
+  const ext = adapter.extendsExternal
+  if (ext !== undefined) {
+    if (!/^[0-9a-f]{64}$/.test(String(ext.sha256 ?? ''))) out.push(`${FACTS_ASSET}: fact ${fact.id} extendsExternal sha256 is not 64 hex`)
+    if (ext.sha256 !== adapter.sha256) out.push(`${FACTS_ASSET}: fact ${fact.id} adapter sha256 and extendsExternal sha256 disagree — one fact, one value`)
+    if (String(ext.path ?? '').includes('packages/')) out.push(`${FACTS_ASSET}: fact ${fact.id} extendsExternal points inside the repo — that is the in-repo form, drop the block`)
+  }
+  const timeouts = machine.timeouts ?? {}
+  for (const slot of ['gate', 'spec']) {
+    const t = timeouts[slot]
+    if (t === undefined) { out.push(`${FACTS_ASSET}: fact ${fact.id} timeouts.${slot} is missing — the number must have one home`) ; continue }
+    if (typeof t.paramId !== 'string' || t.paramId.trim() === '') out.push(`${FACTS_ASSET}: fact ${fact.id} timeouts.${slot} names no paramId — the registry owns the name, this fact owns the number`)
+    if (!Number.isInteger(t.ms) || t.ms <= 0) out.push(`${FACTS_ASSET}: fact ${fact.id} timeouts.${slot}.ms is not a positive integer — canonical form is milliseconds`)
+  }
+  for (const entry of timeouts.overrides ?? []) {
+    for (const field of ['path', 'reasonRef', 'expiry', 'owner']) {
+      if (typeof entry?.[field] !== 'string' || entry[field].trim() === '') out.push(`${FACTS_ASSET}: fact ${fact.id} timeouts.overrides entry is missing ${field}`)
+    }
+    if (!Number.isInteger(entry?.ms) || entry.ms <= 0) out.push(`${FACTS_ASSET}: fact ${fact.id} timeouts.overrides entry has no positive integer ms`)
+  }
+  for (const [kind, fields] of [["testLines", ["spec", "expectedLine", "reasonRef", "expiry", "owner"]], ["overrides", ["path", "reasonRef", "expiry", "owner"]]]) {
+    for (const entry of machine[kind] ?? []) {
+      for (const field of fields) {
+        if (typeof entry?.[field] !== 'string' || entry[field].trim() === '') out.push(`${FACTS_ASSET}: fact ${fact.id} ${kind} entry is missing ${field}`)
+      }
+    }
+  }
+  return out
+}
+
+function kindChecks(context) {
+  const { fact, root, docs, home, repoScope, asset, factsAsset } = context
+  const FACTS_ASSET = factsAsset
+  const machine = fact.machine
+  const out = []
+  // The fact names a machine owner file; a repo-scope owner that this layout does not carry
+  // is NOT ARMED (printed, no violation), while a missing owner in an armed tree is a violation.
+  const owner = ownerTextOf(fact, root, repoScope)
+  if (owner.unarmed === true) return out
+  if (owner.violation !== undefined) { out.push(owner.violation); return out }
+  const text = owner.text
+  // G0 S0.3: the declaration face. The carrier (the table transcription) owns the
+  // commands; this fact owns what nothing else owns - the claim, the tier and the
+  // criterion - plus the registers for what has not been written. Everything below is
+  // re-derived from the carrier, so a declaration that drifts from the table fails here
+  // instead of standing on its own.
+  const sha = createHash('sha256').update(text).digest('hex')
+  if (sha !== machine.sha256) {
+    out.push(String(machine.file) + ': the carrier moved (sha256 ' + sha.slice(0, 8) + ' != pinned ' + String(machine.sha256).slice(0, 8) + ') - re-run gen-checks-fact.mjs so the declarations follow the table')
+  }
+  let gates = []
+  try {
+    gates = JSON.parse(text).gates ?? []
+  } catch (error) {
+    out.push(String(machine.file) + ': the carrier is not valid JSON (' + (error instanceof Error ? error.message : String(error)) + ')')
+    return out
+  }
+  if (gates.length === 0) {
+    out.push(String(machine.file) + ': the carrier declares no gate - the declaration face cannot be compared (a vacuum pass is not a pass)')
+    return out
+  }
+  const tierFact = (asset?.facts ?? []).find((entry) => entry?.id === machine.tierSource)
+  const tierTable = tierFact?.machine?.tiers
+  const tiers = tierTable !== null && typeof tierTable === 'object' && !Array.isArray(tierTable) ? Object.keys(tierTable) : []
+  if (tiers.length === 0) {
+    out.push(FACTS_ASSET + ': fact ' + fact.id + ' names tierSource ' + String(machine.tierSource) + ', which is not the fact that owns the tier closed set - the tiers have no home to compare against')
+    return out
+  }
+  const memberScripts = new Set()
+  for (const gate of gates) for (const token of (Array.isArray(gate?.argv) ? gate.argv : [])) { const hit = /([A-Za-z0-9._-]+\.(?:mjs|cjs))$/.exec(String(token)); if (hit !== null) memberScripts.add(hit[1]) }
+  const rows = Array.isArray(machine.declarations) ? machine.declarations : []
+  const rowById = new Map()
+  for (const row of rows) {
+    if (typeof row?.id !== 'string' || row.id === '') { out.push(FACTS_ASSET + ': fact ' + fact.id + ' carries a declaration with no id - an unnameable row cannot be joined to the table'); continue }
+    if (rowById.has(row.id)) out.push(FACTS_ASSET + ': fact ' + fact.id + ' declares ' + row.id + ' twice - one row per check')
+    rowById.set(row.id, row)
+  }
+  const gateById = new Map(gates.map((gate) => [gate.id, gate]))
+  const runnableById = new Map(gates.filter((gate) => gate.kind === 'script' || gate.kind === 'toolchain').map((gate) => [gate.id, gate]))
+  for (const id of runnableById.keys()) if (!rowById.has(id)) out.push(String(machine.file) + ': ' + id + ' is a runnable check the declaration face never saw - every executable row needs a tier and a criterion')
+  for (const id of rowById.keys()) if (!runnableById.has(id)) out.push(FACTS_ASSET + ': fact ' + fact.id + ' declares ' + id + ', which is not a runnable row in ' + String(machine.file) + ' - a stale declaration')
+  // the AXIS register: a non-zero gap in one of the meta-gate's axes is a registered debt
+  // (count + reason + expiry + owner). The registry compares these counts against the LIVE
+  // observations; this branch only refuses a shapeless entry.
+  const axes = Array.isArray(machine.pendingAxes) ? machine.pendingAxes : []
+  if (!Array.isArray(machine.pendingAxes)) out.push(FACTS_ASSET + ': fact ' + fact.id + ' carries no pendingAxes register - a meta-gate gap would stand as a bare number (an EMPTY array is the clean state: it means no debts)')
+  const seenAxes = new Set()
+  for (const entry of axes) {
+    const label = String(entry?.axis ?? '(no axis)')
+    if (typeof entry?.axis !== 'string' || entry.axis.trim() === '') out.push(FACTS_ASSET + ': fact ' + fact.id + ' pendingAxes entry names no axis')
+    else if (seenAxes.has(entry.axis)) out.push(FACTS_ASSET + ': fact ' + fact.id + ' pendingAxes registers ' + entry.axis + ' twice - one entry per axis')
+    else seenAxes.add(entry.axis)
+    for (const field of ['reasonRef', 'expiry', 'owner']) if (typeof entry?.[field] !== 'string' || entry[field].trim() === '') out.push(FACTS_ASSET + ': fact ' + fact.id + ' pendingAxes ' + label + ' is missing ' + field)
+    if (!Number.isInteger(entry?.rows) || entry.rows < 0) out.push(FACTS_ASSET + ': fact ' + fact.id + ' pendingAxes ' + label + ' carries no non-negative integer rows - the register must state the measured size of the gap')
+  }
+  for (const [id, row] of rowById) {
+    const gate = gateById.get(id)
+    // M2: the declaration is checked against BOTH forms the row declares (argv + human cell)
+    const cmd = Array.isArray(gate?.argv) ? gate.argv.join(' ') : String(gate?.human ?? '')
+    const reason = gateById.get(id)?.reason
+    // R38/R42: the declared prerequisites. Static half at declaration time: closed mode, an
+    // owner and a reason, the product path a `present` requirement must name, and an in-repo
+    // `run` script that exists. The runtime half is decideRequires' matrix.
+    const requires = Array.isArray(row.requires) ? row.requires : []
+    const ownScript = /([A-Za-z0-9._-]+\.(?:mjs|cjs))$/.exec(Array.isArray(row.criterion) ? '' : String(row.criterion))
+    const seenRequires = new Set()
+    for (const entry of requires) {
+      const label = id + '.requires[' + String(entry?.script ?? '?') + ']'
+      if (typeof entry?.script !== 'string' || entry.script.trim() === '') { out.push(FACTS_ASSET + ': fact ' + fact.id + ' ' + label + ' names no script'); continue }
+      if (seenRequires.has(entry.script)) out.push(FACTS_ASSET + ': fact ' + fact.id + ' ' + label + ' is declared twice - one entry per prerequisite')
+      seenRequires.add(entry.script)
+      if (!['run', 'present'].includes(entry.mode)) out.push(FACTS_ASSET + ': fact ' + fact.id + ' ' + label + '.mode must be run|present (got ' + String(entry.mode) + ') - an unlisted mode has no semantics')
+      for (const field of ['reason', 'owner']) if (typeof entry[field] !== 'string' || entry[field].trim() === '') out.push(FACTS_ASSET + ': fact ' + fact.id + ' ' + label + ' has no ' + field + ' - an unowned prerequisite is nobody s job')
+      if (entry.mode === 'present') {
+        if (typeof entry.path !== 'string' || entry.path.trim() === '') out.push(FACTS_ASSET + ': fact ' + fact.id + ' ' + label + ' is mode=present and names no path - the report must say WHICH product is missing')
+      } else if (entry.mode === 'run') {
+        if (typeof entry.path === 'string' && entry.path.trim() !== '') out.push(FACTS_ASSET + ': fact ' + fact.id + ' ' + label + ' is mode=run and carries a path - run names a script, present names a product')
+        const candidates = /[\\/]/.test(entry.script) ? [join(root, entry.script)] : [join(root, entry.script), join(root, 'scripts', entry.script)]
+        if (!candidates.some((candidate) => existsSync(candidate))) out.push(FACTS_ASSET + ': fact ' + fact.id + ' ' + label + ' runs a script this tree does not have (' + candidates[0] + ') - an in-repo prerequisite that is gone is red, not cannot-decide')
+      }
+      if (ownScript !== null && ownScript[1] === entry.script) out.push(FACTS_ASSET + ': fact ' + fact.id + ' ' + label + ' requires the script that judges this very row - a step cannot be its own prerequisite')
+      else if (memberScripts.has(entry.script)) console.log('doc-facts: ' + fact.id + ' ' + id + ' requires ' + entry.script + ', which is also a manifest row - allowed (a producer row), and the tier must run it before this check')
+    }
+    const tier = row.tier
+    if (typeof tier !== 'string' || tier === '') out.push(FACTS_ASSET + ': fact ' + fact.id + ' ' + id + '.tier is missing - every check states the lane the policy requires it at')
+    else if (!tiers.includes(tier)) out.push(FACTS_ASSET + ': fact ' + fact.id + ' ' + id + '.tier "' + tier + '" is neither one of the ' + String(machine.tierSource) + ' tiers [' + tiers.join(', ') + '] - a tier outside the policy closed set')
+    if (typeof row.criterion !== 'string' || row.criterion === '') out.push(FACTS_ASSET + ': fact ' + fact.id + ' ' + id + '.criterion is missing - every check names what judges it')
+    else if (!cmd.includes(row.criterion)) out.push(FACTS_ASSET + ': fact ' + fact.id + ' ' + id + '.criterion "' + row.criterion + '" does not occur in the command the table runs (' + cmd + ') - the declaration and the table disagree')
+  }
+  return out
+}
+
+function kindSkillNameHome(context) {
+  const { fact, root, docs, home, repoScope, asset, factsAsset } = context
+  const machine = fact.machine
+  const out = []
+  // The fact names a machine owner file; a repo-scope owner that this layout does not carry
+  // is NOT ARMED (printed, no violation), while a missing owner in an armed tree is a violation.
+  const owner = ownerTextOf(fact, root, repoScope)
+  if (owner.unarmed === true) return out
+  if (owner.violation !== undefined) { out.push(owner.violation); return out }
+  const text = owner.text
+  // v46 S2.5b (finding T2-01): the family's canonical name is the DIRECTORY name, and the
+  // validator is what makes that true — it refuses a frontmatter `name` that differs from the
+  // expected (directory-derived) one. This re-derives that enforcement from the marker, so
+  // weakening the validator cannot leave the home's口径 sentence standing on its own. The
+  // platform's own provider publishes the frontmatter name; that divergence is what the home
+  // documents and what Decision 1 will settle.
+  if (!text.includes(machine.marker)) {
+    out.push(`${machine.file}: the marker "${machine.marker}" is gone — the validator no longer enforces that a skill's frontmatter name equals its target, so the home's name口径 may be false`)
+  }
+  return out
+}
+
+/**
+ * kind -> handler. A new machine kind is a new table entry, never another branch in one function.
+ * lib-doc-facts.mjs owns the dispatch and the unknown-kind message; this module owns the
+ * re-derivations.
+ */
+export const MACHINE_KINDS = new Map([
+  ['event-mode', kindEventMode],
+  ['service-key-prefix', kindServiceKeyPrefix],
+  ['preset-ids', kindPresetIds],
+  ['readonly-contract', kindReadonlyContract],
+  ['install-forms', kindInstallForms],
+  ['upgrade-order', kindUpgradeOrder],
+  ['fallback-map', kindFallbackMap],
+  ['bases-json', kindBasesJson],
+  ['row-override-cap', kindRowOverrideCap],
+  ['doctor-forms', kindDoctorForms],
+  ['platform-version', kindPlatformVersion],
+  ['family-version', kindFamilyVersion],
+  ['gate-set', kindGateSet],
+  ['testing-policy', kindTestingPolicy],
+  ['checks', kindChecks],
+  ['skill-name-home', kindSkillNameHome],
+])

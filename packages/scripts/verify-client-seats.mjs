@@ -23,18 +23,17 @@
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
+import { parseCli } from './lib-cli.mjs'
 
-const argv = process.argv.slice(2)
-const rootArg = argv.find(arg => !arg.startsWith('--'))
-const root = resolve(rootArg ?? 'packages')
-const upstreamArg = argv.indexOf('--upstream')
-const upstream = upstreamArg < 0 ? undefined : resolve(argv[upstreamArg + 1] ?? '')
-const strict = argv.includes('--strict')
-const unknown = argv.filter(arg => arg.startsWith('--') && arg !== '--strict' && arg !== '--upstream')
-if (unknown.length > 0) {
-  console.error('verify-client-seats: unknown flag ' + unknown.join(', ') + ' — usage: node verify-client-seats.mjs <evolution-root> [--upstream <platform-root>] [--strict]')
-  process.exit(2)
-}
+const cli = parseCli({
+  name: 'verify-client-seats',
+  usage: 'verify-client-seats.mjs <evolution-root> [--upstream <platform-root>] [--strict]',
+  flags: { '--upstream': 'value', '--strict': 'boolean' },
+  root: { default: 'packages' },
+})
+const root = cli.root
+const upstream = cli.flags.upstream === undefined ? undefined : resolve(cli.flags.upstream)
+const strict = cli.flags.strict
 
 const problems = []
 const notes = []

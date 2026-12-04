@@ -49,10 +49,11 @@ export const NON_PACKAGE_DIRS = new Set([
   'archive',
   'scripts', 'docs', 'node_modules', 'dist', 'dist.next',
   '.release-staging', '.release-staging.next', '.release-staging.previous',
-  // W7.2 (2026-11-11): shared test fixtures (no manifest, imported through tsconfig paths). It was
-  // always skipped by the package.json rule, so naming it here changes nothing about publication —
-  // it makes the DIRECTORIES that legitimately carry no manifest a declared set, which is what
-  // verify-package-map.mjs's tree half needs to tell "declared" from "stray".
+  // W7.2 (2026-11-11): shared test fixtures. Since 23-04 this is a real PRIVATE workspace package
+  // (@deepseek-ai/dsh-evolution-test-support): it carries a manifest, but it is never published and
+  // never installed into a profile, so the publishable rule still excludes it by name. Naming it here
+  // is what keeps verify-package-map's tree half from treating a declared non-package directory as a
+  // stray copy.
   'test-support',
 ])
 

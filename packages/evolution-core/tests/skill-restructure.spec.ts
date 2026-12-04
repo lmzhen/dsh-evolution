@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { DEFAULT_SKILL_LIMITS, isPresent, missingSupportPointers, withReviewContext } from '@deepseek-ai/dsh-evolution-core'
 import { parseFrontmatter } from '@deepseek-ai/dsh-evolution-core/skills'
 import { SkillLibrary, validateRestructureTarget } from '@deepseek-ai/dsh-evolution-core/skills'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const BODY = `---
 name: demo-skill

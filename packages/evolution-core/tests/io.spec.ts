@@ -13,7 +13,7 @@ import { chmod, mkdir, readdir, rename, stat, writeFile, readFile, utimes, open 
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { nodeEvolutionIo, renameWithRetry, transactIo, writeDurableTmp } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 // A genuinely alive foreign pid: the tests below need a LIVE holder that is NOT
 // this process (F-367 recycles our own pid leftover, and F-366 sweeps our own

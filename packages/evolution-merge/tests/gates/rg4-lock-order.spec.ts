@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { UnitTransactions, type UnitBackend, type UnitPlan } from '../support/unit.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 it('acquires target claim only at commit, after the tree fence', async () => {
   const home = await tempRoot('dsh-rg4-order-')

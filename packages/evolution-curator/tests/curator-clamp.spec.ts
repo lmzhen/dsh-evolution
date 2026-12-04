@@ -1,13 +1,13 @@
 // @tier pre-tag
 import { describe, expect, it } from 'vitest'
-import { activationReadyContext } from '../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import EvolutionCurator from '../src/index.ts'
-import { vol } from '../../test-support/volatile-config.ts'
+import { vol } from '@deepseek-ai/dsh-evolution-test-support/volatile-config'
 
 // minIdleHours 0 = "no idle gate" (the gate guard is `> 0`); bootGraceSeconds 0
 // = "no boot grace" (setTimeout(0)). Every other numeric field is a threshold /

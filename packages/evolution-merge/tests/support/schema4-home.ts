@@ -1,7 +1,7 @@
 import { writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { mergeStatePath } from '../../src/state.ts'
 import { createPre1bBackup } from '../../src/domain/pre-1b-backup.ts'
 import { v3ToV4 } from '../../src/domain/row-v4.ts'

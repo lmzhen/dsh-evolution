@@ -1,7 +1,7 @@
 // @tier pre-tag
 import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { loadMergeState, mergeStatePath, pairKey, rowIdOf } from '../src/index.ts'
 import { pairLedger } from '../src/domain/pair-ledger.ts'
 import { makeV4Home } from './support/schema4-home.ts'

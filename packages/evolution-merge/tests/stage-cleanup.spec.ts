@@ -4,7 +4,7 @@ import { mkdir, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { cleanupStage } from '../src/domain/stage-aggregate.ts'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 it('P0-3: refuses a traversal staging ref and keeps the outside tree', async () => {
   const home = await tempRoot('dsh-stage-cleanup-traversal-')

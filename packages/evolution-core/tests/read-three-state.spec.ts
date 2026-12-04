@@ -8,7 +8,7 @@
 import { expect, it } from 'vitest'
 import { SkillLibrary } from '../src/skill-store.ts'
 import { isAbsent, isPresent, isUnknown } from '../src/probe.ts'
-import { fakeIo } from '../../test-support/fake-io.ts'
+import { fakeIo } from '@deepseek-ai/dsh-evolution-test-support/fake-io'
 
 const BODY = (name: string): string => '---\nname: ' + name + '\ndescription: Demo.\n---\n\nbody'
 

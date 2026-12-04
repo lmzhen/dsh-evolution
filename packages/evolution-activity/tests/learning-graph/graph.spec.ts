@@ -8,8 +8,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as Graph from '../../src/learning-graph/index.ts'
 import { buildLearningGraph, graphDensity, memorySnapshotOf, parseGraphNodeId, readMemoryIndex, renderNodeLine, resolveGraphNode } from '../../src/learning-graph/index.ts'
-import { tempHome } from '../../../test-support/temp-home.ts'
-import { captureCommands } from '../../../test-support/commands-stub.ts'
+import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
+import { captureCommands } from '@deepseek-ai/dsh-evolution-test-support/commands-stub'
 
 /** The registered /graph handler, captured through a stub `commands` service. */
 type GraphHandler = { handler(invocation: CommandInvocation): Promise<{ kind: 'success' | 'error'; text: string }> }

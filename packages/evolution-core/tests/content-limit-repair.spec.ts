@@ -12,7 +12,7 @@ import { expect, it } from 'vitest'
 import { CONTENT_SPLIT_HINT, DEFAULT_SKILL_LIMITS } from '@deepseek-ai/dsh-evolution-core'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { exceedsContentLimit } from '@deepseek-ai/dsh-evolution-core/skills'
-import { fakeIo } from '../../test-support/fake-io.ts'
+import { fakeIo } from '@deepseek-ai/dsh-evolution-test-support/fake-io'
 
 const LIMIT = 300
 const LIMITS = { ...DEFAULT_SKILL_LIMITS, maxSkillContentChars: LIMIT }

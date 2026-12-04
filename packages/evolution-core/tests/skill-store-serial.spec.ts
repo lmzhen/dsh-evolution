@@ -11,7 +11,7 @@
  */
 import { expect, it } from 'vitest'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const skillOf = (name: string) =>
   '---' + String.fromCharCode(10)

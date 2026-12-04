@@ -7,8 +7,8 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import EvolutionApproval from '../src/index.ts'
 import { effectiveSessionPolicy } from '../src/index.ts'
-import { tempRoot } from '../../test-support/temp-home.ts'
-import { mountStateStack } from '../../test-support/state-stack.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
+import { mountStateStack } from '@deepseek-ai/dsh-evolution-test-support/state-stack'
 
 const AUDIT = { channel: 'command', principal: 'owner', deploymentAllowsRemote: false } as const
 

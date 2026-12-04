@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadOverlayPatches, composeEntries } from '@deepseek-ai/dsh-app-boot'
 import { fileURLToPath } from 'node:url'
-import { cordisRows, rowId, type CordisRow } from '../../test-support/cordis-rows.ts'
+import { cordisRows, rowId, type CordisRow } from '@deepseek-ai/dsh-evolution-test-support/cordis-rows'
 
 // V10-14 -> 0.3.54 (route B): `dsh-evolution-all` is the FULL bundle
 // (infra + the three model rows). The one-click `dsh-evolution-preset` bundle was

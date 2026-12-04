@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { insertedRows, rowName } from '../../test-support/cordis-rows.ts'
+import { insertedRows, rowName } from '@deepseek-ai/dsh-evolution-test-support/cordis-rows'
 import { dirname, join } from 'node:path'
 
 const here = dirname(fileURLToPath(import.meta.url))

@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import type { PendingRecord, PendingStatus } from '@deepseek-ai/dsh-evolution-core/state'
 import type { DecisionAudit } from '@deepseek-ai/dsh-evolution-platform/http-routes'
-import { mountHostRoutes } from '../../test-support/host-route-harness.ts'
+import { mountHostRoutes } from '@deepseek-ai/dsh-evolution-test-support/host-route-harness'
 import { APPROVAL_ROUTES, makeApprovalRoutes, type ApprovalFace } from '../src/routes.ts'
 import type { WritePreview } from '../src/index.ts'
 

@@ -1,6 +1,6 @@
 // @tier ci-only
 import { describe, expect, it, vi } from 'vitest'
-import { activationReadyContext } from '../../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import SkillUsageRegistry from '@deepseek-ai/dsh-evolution-skill-discovery/usage'
@@ -8,7 +8,7 @@ import * as Feedback from '../../src/feedback/index.ts'
 import { appendEvolutionEvent, readEvolutionEvents } from '@deepseek-ai/dsh-evolution-core'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { tempHome } from '../../../test-support/temp-home.ts'
+import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 /** Deterministic log fixture for the persistence regressions below: `seq` is
  * the ordering key and `at` derives from it, so every boot reads one log. */

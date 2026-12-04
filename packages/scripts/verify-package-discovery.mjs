@@ -10,15 +10,17 @@
  * class this check exists to convert into a red gate.
  * @module verify-package-discovery
  */
+import { parseCli } from './lib-cli.mjs'
 import { installerAccepts, manifestName, publishableDirs } from './lib-family-packages.mjs'
 
-const argv = process.argv.slice(2)
-const root = argv[0]
-const strict = argv.includes('--strict')
-if (typeof root !== 'string' || root === '') {
-  console.error('usage: node verify-package-discovery.mjs <packages-root> [--strict]')
-  process.exit(1)
-}
+const cli = parseCli({
+  name: 'verify-package-discovery',
+  usage: 'verify-package-discovery.mjs <packages-root> [--strict]',
+  flags: { '--strict': 'boolean' },
+  root: { name: 'packages-root', required: true },
+})
+const root = cli.root
+const strict = cli.flags.strict
 
 const dirs = publishableDirs(root)
 const unreadable = []

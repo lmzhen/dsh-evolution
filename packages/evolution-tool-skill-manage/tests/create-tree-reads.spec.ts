@@ -9,7 +9,7 @@
  * single create.
  */
 import { expect, it } from 'vitest'
-import { activationReadyContext } from '../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
 import SkillUsageRegistry from '@deepseek-ai/dsh-evolution-skill-discovery/usage'

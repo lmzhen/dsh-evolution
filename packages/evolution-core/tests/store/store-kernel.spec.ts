@@ -11,7 +11,7 @@ import {
   StoreError,
   type StoreWriterFence,
 } from '../../src/store/types.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const openFence = (): StoreWriterFence => ({
   run: async <T>(body: () => Promise<T>): Promise<T> => await body(),

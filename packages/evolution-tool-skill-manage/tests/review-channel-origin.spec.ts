@@ -1,4 +1,4 @@
-import { executeOne } from '../../test-support/tool-executor.ts'
+import { executeOne } from '@deepseek-ai/dsh-evolution-test-support/tool-executor'
 // @tier ci-only
 /**
  * S2.2 (v37 P1-2): `skill_manage` reads the family review-channel mark.
@@ -10,7 +10,7 @@ import { executeOne } from '../../test-support/tool-executor.ts'
  * The mark restores both, and only for the marked session.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { activationReadyContext } from '../../test-support/activation.ts'
+import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import SkillUsageRegistry from '@deepseek-ai/dsh-evolution-skill-discovery/usage'

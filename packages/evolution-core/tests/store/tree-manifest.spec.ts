@@ -4,7 +4,7 @@ import { HomeFence } from '../../src/home-fence.ts'
 import { nodeEvolutionIo } from '../../src/io.ts'
 import { StoreKernel } from '../../src/store/store-kernel.ts'
 import { buildTreeManifest, readTreeManifest } from '../../src/store/tree-manifest.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 describe('tree manifest', () => {
   it('canonicalizes a unit and rides the commit tree ref', async () => {

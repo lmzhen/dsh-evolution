@@ -4,7 +4,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { PARAM_EXPOSURE, PARAM_NAMESPACES } from '@deepseek-ai/dsh-evolution-core'
 import * as Commands from '../src/index.ts'
 import { paramGroups, paramSurfaceRows, renderParamJson, renderParamRows, type ParamSectionView } from '../src/params.ts'
-import { captureCommands } from '../../test-support/commands-stub.ts'
+import { captureCommands } from '@deepseek-ai/dsh-evolution-test-support/commands-stub'
 
 /** The command handler the stub captured, as the tests call it. */
 type Handler = (invocation: { rawInput?: string }) => Promise<{ kind: 'success' | 'error'; text: string }>

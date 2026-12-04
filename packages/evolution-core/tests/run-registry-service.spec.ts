@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { nodeEvolutionIo } from '../src/io.ts'
 import { emptyRunIndex, runStorePortIfV2 } from '../src/run-registry.ts'
 import { STATE_V2_MIGRATION_MARKER } from '../src/state/constants.ts'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 describe('run registry surface adapter', () => {
   it('uses the mounted evolutionStore commands for read and write', async () => {

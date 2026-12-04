@@ -14,19 +14,19 @@
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseCli } from './lib-cli.mjs'
 import { docsPath, readRegistry, registryViolations, renderParamDocs } from './lib-param-registry.mjs'
 
-const argv = process.argv.slice(2)
-const rootArg = argv.find(arg => !arg.startsWith('--'))
-const root = resolve(rootArg ?? 'packages')
-const strict = argv.includes('--strict')
-const unknown = argv.filter(arg => arg.startsWith('--') && arg !== '--strict')
-if (unknown.length > 0) {
-  console.error('verify-param-registry: unknown flag ' + unknown.join(', ') + ' — usage: node verify-param-registry.mjs <evolution-root> [--strict]')
-  process.exit(2)
-}
+const cli = parseCli({
+  name: 'verify-param-registry',
+  usage: 'verify-param-registry.mjs <evolution-root> [--strict]',
+  flags: { '--strict': 'boolean' },
+  root: { default: 'packages' },
+})
+const root = cli.root
+const strict = cli.flags.strict
 
 let registry
 try {

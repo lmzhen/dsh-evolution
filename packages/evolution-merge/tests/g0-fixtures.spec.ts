@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { loadUsage, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { loadMergeState } from '../src/index.ts'
 // @ts-expect-error -- plain ESM fixture helper
 import { seedArchivedUsage, seedPendingMerge } from '../../scripts/acceptance/fixtures.mjs'

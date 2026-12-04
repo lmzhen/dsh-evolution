@@ -1,7 +1,7 @@
 // @tier pre-tag
 import { expect, it } from 'vitest'
 import { DEFAULT_SKILL_LIMITS, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { readCommitReceipt, runAuthoring, writeStagedFile, type CommitPort, type SkillCard } from '../src/index.ts'
 import { legacyUnit } from './support/legacy-unit.ts'
 

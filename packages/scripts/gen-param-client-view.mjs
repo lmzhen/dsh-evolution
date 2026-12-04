@@ -17,8 +17,9 @@
  * Usage: node gen-param-client-view.mjs <evolution-root> [--check]
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseCli } from './lib-cli.mjs'
 import { readRegistry } from './lib-param-registry.mjs'
 
 const SCRIPTS = dirname(fileURLToPath(import.meta.url))
@@ -36,15 +37,14 @@ function single(value) {
   return "'" + String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"
 }
 
-const argv = process.argv.slice(2)
-const rootArg = argv.find(arg => !arg.startsWith('--'))
-const root = resolve(rootArg ?? 'packages')
-const check = argv.includes('--check')
-const unknown = argv.filter(arg => arg.startsWith('--') && arg !== '--check')
-if (unknown.length > 0) {
-  console.error('gen-param-client-view: unknown flag ' + unknown.join(', ') + ' — usage: node gen-param-client-view.mjs <evolution-root> [--check]')
-  process.exit(2)
-}
+const cli = parseCli({
+  name: 'gen-param-client-view',
+  usage: 'gen-param-client-view.mjs <evolution-root> [--check]',
+  flags: { '--check': 'boolean' },
+  root: { default: 'packages' },
+})
+const root = cli.root
+const check = cli.flags.check
 
 const registry = readRegistry(root)
 /**

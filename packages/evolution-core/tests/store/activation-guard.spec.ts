@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { nodeEvolutionIo } from '../../src/io.ts'
 import { guardLegacyActivation, StoreActivationPendingError } from '../../src/store/activation-guard.ts'
 import { STATE_V2_MIGRATION_MARKER } from '../../src/state/constants.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 describe('legacy activation guard', () => {
   it('refuses a write after the v2 medium appears, while reads stay readable', async () => {

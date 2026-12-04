@@ -4,7 +4,7 @@ import { HomeFence } from '../../src/home-fence.ts'
 import { nodeEvolutionIo } from '../../src/io.ts'
 import { StoreKernel } from '../../src/store/store-kernel.ts'
 import { createStoreService, liveStoreService, resolveStoreService } from '../../src/store/service.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 describe('store surface service', () => {
   it('enforces the command domain closure for reads and writes', async () => {

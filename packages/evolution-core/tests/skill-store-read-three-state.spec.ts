@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { isUnknown, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
-import { fakeIo } from '../../test-support/fake-io.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
+import { fakeIo } from '@deepseek-ai/dsh-evolution-test-support/fake-io'
 
 const SKILL = '---\nname: three-state\ndescription: Three state reads.\n---\n\n# Body\n'
 const norm = (path: string) => path.replaceAll('\\', '/')

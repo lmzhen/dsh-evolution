@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { SkillObservationStore } from '@deepseek-ai/dsh-evolution-core/skills'
 import { SkillWriteService } from '@deepseek-ai/dsh-evolution-core/skills'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const roots: string[] = []
 afterEach(async () => {

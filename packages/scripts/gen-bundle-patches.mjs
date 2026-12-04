@@ -16,6 +16,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { parseCli } from './lib-cli.mjs'
 
 /**
  * Render one form's patch file.
@@ -64,15 +65,14 @@ function render(roster, form) {
   return out.join("\n") + "\n"
 }
 
-const argv = process.argv.slice(2)
-const rootArg = argv.find((arg) => !arg.startsWith('--'))
-const root = resolve(rootArg ?? 'packages')
-const check = argv.includes('--check')
-const unknown = argv.filter((arg) => arg.startsWith('--') && arg !== '--check')
-if (unknown.length > 0) {
-  console.error('gen-bundle-patches: unknown flag ' + unknown.join(', ') + ' — usage: node gen-bundle-patches.mjs <evolution-root> [--check]')
-  process.exit(2)
-}
+const cli = parseCli({
+  name: 'gen-bundle-patches',
+  usage: 'gen-bundle-patches.mjs <evolution-root> [--check]',
+  flags: { '--check': 'boolean' },
+  root: { default: 'packages' },
+})
+const root = cli.root
+const check = cli.flags.check
 
 const rosterPath = join(root, 'scripts', 'bundle-rows.json')
 let roster

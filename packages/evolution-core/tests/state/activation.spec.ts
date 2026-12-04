@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { isStoreV2Active, readStoreActivation, StoreActivationCorruptError, storeV2ActivationPath } from '../../src/state/activation.ts'
 import { revertStateToLegacy } from '../../src/state/migrate.ts'
 import { nodeEvolutionIo } from '../../src/io.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 describe('store activation oracle', () => {
   it('treats an absent marker as legacy and reads mode/generation from the record', async () => {

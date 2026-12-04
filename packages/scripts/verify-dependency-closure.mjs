@@ -40,23 +40,18 @@
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, extname, join, relative, resolve } from 'node:path'
+import { parseCli } from './lib-cli.mjs'
 import { coveredByFiles } from './files-glob.mjs'
 
-const root = process.argv[2]
-if (!root || !existsSync(root)) {
-  console.error('usage: verify-dependency-closure.mjs <packages-root> [--json]')
-  process.exit(2)
-}
-// Unknown flags are a typo surface: a misspelled `--stict` must fail loud,
-// never silently run the default (both directions are always enforced;
-// --strict is accepted as the shared gate-chain spelling).
-const KNOWN_FLAGS = new Set(['--json', '--strict'])
-const unknownFlags = process.argv.slice(3).filter(arg => !KNOWN_FLAGS.has(arg))
-if (unknownFlags.length > 0) {
-  console.error(`usage: verify-dependency-closure.mjs <packages-root> [--json] — unknown flag: ${unknownFlags.join(' ')}`)
-  process.exit(2)
-}
-const asJson = process.argv.includes('--json')
+const cli = parseCli({
+  name: 'verify-dependency-closure',
+  usage: 'verify-dependency-closure.mjs <packages-root> [--json]',
+  // both directions are always enforced; --strict is the shared gate-chain spelling.
+  flags: { '--json': 'boolean', '--strict': 'boolean' },
+  root: { name: 'packages-root', required: true },
+})
+const root = cli.root
+const asJson = cli.flags.json
 
 const scope = '@deepseek-ai/'
 const offenders = []

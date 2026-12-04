@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { apply } from '../src/index.ts'
 
 it('passes the production merge_stage allow-list to the runtime', () => {

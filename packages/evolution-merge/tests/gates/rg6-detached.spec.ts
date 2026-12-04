@@ -3,7 +3,7 @@ import { seedRow } from '../support/seed-row.ts'
 import { createHash } from 'node:crypto'
 import { expect, it, vi } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { loadMergeState, pairKey, rowIdOf, runApproveCommand, runResumeCommand, type MergeDecision, type MergeRegistryPort, type MergeRow } from '../../src/index.ts'
 import { mergeStatePath } from '../../src/state.ts'
 

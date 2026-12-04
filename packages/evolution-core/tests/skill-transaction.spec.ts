@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { transactIo } from '@deepseek-ai/dsh-evolution-core'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-import { fakeIo } from '../../test-support/fake-io.ts'
+import { fakeIo } from '@deepseek-ai/dsh-evolution-test-support/fake-io'
 
 /**
  * F-208: SkillLibrary mutators are transaction-aware. Two layers are shipped:

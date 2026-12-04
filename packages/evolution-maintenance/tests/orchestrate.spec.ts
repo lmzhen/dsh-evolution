@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { renderMaintainTemplate, runMaintain, type MaintainRuntime } from '../src/index.ts'
 import { MAINTAIN_OUTPUT_INSTRUCTION, MAINTAIN_PROMPT, DRIFT_SIGNAL_NOUNS, PROMPT_BUNDLE } from '@deepseek-ai/dsh-evolution-core'
-import { legacyChannel } from '../../test-support/fake-channel-services.ts'
+import { legacyChannel } from '@deepseek-ai/dsh-evolution-test-support/fake-channel-services'
 
 /** I-5 (v37): a minimal platform Agent stand-in — the tightened MaintainRuntime.parent
  * now requires one, and the orchestrator only forwards it to the spawn request. */

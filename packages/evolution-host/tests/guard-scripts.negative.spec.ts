@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.setConfig({ testTimeout: 30_000 })
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
-import { CROSS_PACKAGE_IMPORT_NAME, assertRunShape, runGuard, twoStage, undeclaredCrossPackageImport, vacuumRoot } from '../../test-support/mutation-fixture.ts'
+import { CROSS_PACKAGE_IMPORT_NAME, assertRunShape, runGuard, twoStage, undeclaredCrossPackageImport, vacuumRoot } from '@deepseek-ai/dsh-evolution-test-support/mutation-fixture'
 
 const scripts = fileURLToPath(new URL('../../scripts', import.meta.url))
 const closure = join(scripts, 'verify-dependency-closure.mjs')

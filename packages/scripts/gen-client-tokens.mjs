@@ -12,6 +12,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseCli } from './lib-cli.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -96,14 +97,15 @@ export function renderModule() {
  * @returns the process exit code.
  */
 function main(args) {
-  const rootArg = args.find(arg => !arg.startsWith('--'))
-  const root = resolve(rootArg ?? 'packages')
-  const check = args.includes('--check')
-  const unknown = args.filter(arg => arg.startsWith('--') && arg !== '--check')
-  if (unknown.length > 0) {
-    console.error('gen-client-tokens: unknown flag ' + unknown.join(', ') + ' - usage: node gen-client-tokens.mjs <evolution-root> [--check]')
-    return 2
-  }
+  const cli = parseCli({
+    name: 'gen-client-tokens',
+    usage: 'gen-client-tokens.mjs <evolution-root> [--check]',
+    flags: { '--check': 'boolean' },
+    root: { default: 'packages' },
+  }, args)
+  const root = cli.root
+  const rootArg = cli.rootArg
+  const check = cli.flags.check
   const targets = [TARGET]
   if (!existsSync(join(root, TARGET, 'package.json'))) {
     console.error('gen-client-tokens: missing client kit at ' + join(root, TARGET) + ' — there is no target for the generated scale')

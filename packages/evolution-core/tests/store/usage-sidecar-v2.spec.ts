@@ -9,7 +9,7 @@ import { createStoreService, type StoreService } from '../../src/store/service.t
 import { usageSidecarIoIfV2 } from '../../src/store/scoped-text-io.ts'
 import { emptyRecord, mutateUsage, usageFile } from '../../src/usage.ts'
 import { STATE_V2_MIGRATION_MARKER } from '../../src/state/constants.ts'
-import { tempRoot } from '../../../test-support/temp-home.ts'
+import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 describe('usage sidecar v2 adapter', () => {
   it('writes usage through the v2 domain instead of another file', async () => {

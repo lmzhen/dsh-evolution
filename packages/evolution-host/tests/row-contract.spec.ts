@@ -7,8 +7,8 @@ import {
   HOST_ROW_IDS,
   HOST_ROW_NAMES,
   MODEL_TOOL_NAMES,
-} from '../../test-support/row-contract.ts'
-import { insertedRows, rowId, rowIds, rowName } from '../../test-support/cordis-rows.ts'
+} from '@deepseek-ai/dsh-evolution-test-support/row-contract'
+import { insertedRows, rowId, rowIds, rowName } from '@deepseek-ai/dsh-evolution-test-support/cordis-rows'
 
 const rows = insertedRows(loadOverlayPatches('test', fileURLToPath(new URL('../cordis.patch.yml', import.meta.url))))
 
