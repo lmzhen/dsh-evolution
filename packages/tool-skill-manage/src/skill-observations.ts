@@ -42,9 +42,7 @@ function resultText(content: unknown): string {
 }
 
 function observationFs(ctx: Context): ObservationFs | undefined {
-  const direct = (ctx as Context & { fs?: ObservationFs }).fs
-  if (direct !== undefined) return direct
-  return (ctx as Context & { get?(name: string): unknown }).get?.('fs') as ObservationFs | undefined
+  return (ctx as Context & { fs?: ObservationFs }).fs
 }
 
 /**
