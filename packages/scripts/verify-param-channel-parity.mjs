@@ -244,7 +244,11 @@ for (const owner of e3Owners) {
   // The CODE, not the prose: six of the seven rows document this exact call in a comment, so
   // testing the raw file text let a row pass with the real call deleted (review P0, 0.21.0).
   const code = stripComments(text)
+  // T1-08: the suppression now has ONE implementation (`suppressAutoSettings` in
+  // evolution-platform); a row that calls that helper has the same effect, so the
+  // guard accepts either the literal call or the shared helper.
   const autoOff = /settings\.configure\(\{\s*auto:\s*false\s*\},\s*[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\.fiber\s*\)/.test(code)
+    || /suppressAutoSettings\([^)]*\)/.test(code)
   const autoOffWithoutOwner = /settings\.configure\(\{\s*auto:\s*false\s*\}\)/.test(code)
   if (autoOffWithoutOwner) {
     problems.push('owner-config: ' + owner + ' calls settings.configure({ auto: false }) WITHOUT an owner — pass the plugin fiber: settings.configure({ auto: false }, ctx.fiber). The presentation is looked up by the registering fiber, so without it a re-mounted row keeps a dead key')
