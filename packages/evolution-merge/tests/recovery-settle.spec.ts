@@ -79,6 +79,30 @@ it('C1: a failed branch-B rollForward falls back to rollback', async () => {
   expect(reports[0]).toMatchObject({ branch: 'B', action: 'rollback', ok: true })
 })
 
+it('M2-09: a recovered journal is removed so a later boot does not repeat it', async () => {
+  const home = await homeWithRun({ id: 'run-1', kind: 'merge', state: 'running', startedAt: 1, pid: 999_999 })
+  const io = nodeEvolutionIo()
+  const registry = newRunRegistry({ io, home, now: () => 5 })
+  expect((await registry.load()).ok).toBe(true)
+  const reports = await recoverCommitUnits({ io, home, unit: fakeUnit(), now: () => 6, runs: registry })
+  expect(reports[0]).toMatchObject({ action: 'finalize', ok: true })
+  await expect(readFile(join(home, 'merge', 'unit-journals', 'u.json'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+})
+
+it('M2-09: one faulting unit does not abort the rest of startup recovery', async () => {
+  const home = await tempRoot('dsh-recovery-isolate-')
+  await mkdir(join(home, 'merge', 'unit-journals'), { recursive: true })
+  await writeFile(join(home, 'merge', 'unit-journals', 'a.json'), JSON.stringify({ ...journal, unitId: 'u-a', phase: 'prepared' }))
+  await writeFile(join(home, 'merge', 'unit-journals', 'b.json'), JSON.stringify({ ...journal, unitId: 'u-b', phase: 'prepared' }))
+  const io = nodeEvolutionIo()
+  const reports = await recoverCommitUnits({ io, home, now: () => 6, unit: fakeUnit({
+    async rollback() { throw new Error('boom') },
+  }) })
+  expect(reports).toHaveLength(2)
+  expect(reports[0]).toMatchObject({ code: 'recovery-threw', ok: false })
+  expect(reports[1]).toMatchObject({ code: 'recovery-threw', ok: false })
+})
+
 it('C1: branch-B rollback failure is reported with both causes', async () => {
   const home = await homeWithJournal('target-written')
   const io = nodeEvolutionIo()
