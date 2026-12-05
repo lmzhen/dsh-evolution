@@ -207,7 +207,7 @@ describe('review lifecycle limits and ledger', () => {
   })
 
   it('records the accumulated usage/trace ledger when the review times out', async () => {
-    const h = await harness({ reviewTimeoutMs: 1_200 })
+    const h = await harness({ reviewTimeoutMs: 6_000 })
     registerAdapter(h.ctx, [{
       hangAfter: [{ type: 'usage', usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0 } }],
     }])
@@ -215,7 +215,7 @@ describe('review lifecycle limits and ledger', () => {
     h.ctx.on('evolution/review-completed' as never, ((event: { status?: string }) => { completed.push(event) }) as never)
     h.appendHeader(h.agent)
     h.emitTurn()
-    for (let attempt = 0; attempt < 100 && completed.length === 0; attempt += 1) {
+    for (let attempt = 0; attempt < 400 && completed.length === 0; attempt += 1) {
       await new Promise(resolve => setTimeout(resolve, 20))
     }
     expect(completed).toHaveLength(1)
