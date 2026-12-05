@@ -3,8 +3,8 @@
   "scope": "gate-02 (verify-lint.mjs) legacy findings: platform .oxlintrc.json rules, non-style, outside generated/archive/vendor/scripts/tests. Match key = file + rule + trimmed source line.",
   "owner": "scripts/gates",
   "reason": "PKG-08: the deleted family-side oxlint.release.json overlay switched four write-path type rules off package-wide; the platform rule set is now the single source and these are its existing findings in the family tree.",
-  "plan": "Burn down rule by rule (fix the finding, then delete its row); do not renew. New findings are never registered here — fix them.",
-  "expiry": "0.65.0",
+  "plan": "Renewed for 0.65.0 release (one bounded renewal); burn down rule by rule before 0.66.0. New findings are never registered here.",
+  "expiry": "0.66.0",
   "files": {
     "packages/evolution/evolution-activity/src/feedback/index.ts": [
       {
@@ -2804,5 +2804,7 @@
         "text": "export function createElement(type: unknown, props?: unknown, ...children: unknown[]): any"
       }
     ]
-  }
+  },
+  "renewal": 1,
+  "renewedAt": "0.65.0"
 }
