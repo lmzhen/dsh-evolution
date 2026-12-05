@@ -112,6 +112,15 @@ export function parseSubcommand(input: string): ParsedCommand | ParseFailure {
     for (const flag of flags.keys()) {
       if (!allowed.has(flag)) return { kind: 'unknown-flag', name, flag }
     }
+    // A boolean flag is presence only. `--dry-run=false` used to be stored as
+    // the string "false", which every consumer's `=== true` read as false and
+    // executed the real write. Reject the whole token instead of guessing.
+    for (const [flag, value] of flags) {
+      if (typeof value !== 'string') continue
+      if (def.flags.some(candidate => candidate.name === flag && candidate.kind === 'boolean')) {
+        return { kind: 'unknown-flag', name, flag: flag + '=' + value }
+      }
+    }
   }
   return { name, flags, positionals }
 }

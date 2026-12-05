@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { applyReferenceRewrite, planReferenceRewrite, planRehoming, type ReferenceMove } from './reference-rewrite.ts'
 import { selectSections, type SectionSelectionRequest } from './section-selection.ts'
 import { externalRefs, supportRefs } from './support-refs.ts'
-import { frontmatterBlock } from './frontmatter.ts'
+import { frontmatterBlock, joinFrontmatter, splitFrontmatter } from './frontmatter.ts'
 
 const LF = String.fromCharCode(10)
 
@@ -301,11 +301,10 @@ export interface ExtractProjection {
  * @returns both next documents, or the refusal that makes projection impossible.
  */
 export function projectExtractBodies(plan: ExtractPlanDraft, sourceMd: string, targetMd: string): { ok: true; projection: ExtractProjection } | { ok: false; message: string } {
-  const sourceBlock = frontmatterBlock(sourceMd)
+  const sourceParts = splitFrontmatter(sourceMd)
   const targetBlock = frontmatterBlock(targetMd)
-  if (!sourceBlock) return { ok: false, message: 'source 没有有效 frontmatter' }
+  if (!sourceParts) return { ok: false, message: 'source 没有有效 frontmatter' }
   if (!targetBlock) return { ok: false, message: 'target 没有有效 frontmatter' }
-  const sourceHeader = sourceBlock.lines.slice(0, sourceBlock.end + 1).join(LF)
   const targetNormalized = targetMd.replace(/\r\n/g, LF)
   const targetLines = targetNormalized.split(LF)
   for (const part of plan.parts) {
@@ -314,7 +313,6 @@ export function projectExtractBodies(plan: ExtractPlanDraft, sourceMd: string, t
   const additions = plan.parts.map(part => part.movedText).join(LF + LF)
   const targetRaw = targetNormalized.trimEnd() + LF + LF + additions + LF
   const targetAfter = targetBlock.nl === '\r\n' ? targetRaw.replace(/\n/g, '\r\n') : targetRaw
-  const sourceRaw = (sourceHeader + plan.residual).replace(/\r\n/g, LF)
-  const sourceAfter = sourceBlock.nl === '\r\n' ? sourceRaw.replace(/\n/g, '\r\n') : sourceRaw
+  const sourceAfter = joinFrontmatter(sourceParts, plan.residual)
   return { ok: true, projection: { sourceAfter, targetAfter } }
 }

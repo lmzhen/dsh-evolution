@@ -115,10 +115,23 @@ const FRAGMENT_RE = /^#([A-Za-z0-9._-]+)/
 
 /** Whether the token starting at `start` is the argument of a shell command. */
 function isProseCommand(line: string, start: number): boolean {
-  const head = line.slice(0, start).trimEnd()
-  if (head === '') return false
-  const word = head.split(/\s+/).pop() ?? ''
-  return PROSE_COMMAND_PREFIXES.includes(word)
+  // Only the word immediately before the token matters. Copying the whole
+  // prefix per match made a line of repeated citations quadratic; the scan is
+  // bounded to 256 chars (a longer whitespace run means "no command word").
+  const max = 256
+  let end = start
+  let steps = 0
+  while (end > 0 && steps < max && /\s/.test(line[end - 1] ?? '')) {
+    end -= 1
+    steps += 1
+  }
+  if (end === 0) return false
+  let begin = end
+  while (begin > 0 && steps < max && !/\s/.test(line[begin - 1] ?? '')) {
+    begin -= 1
+    steps += 1
+  }
+  return PROSE_COMMAND_PREFIXES.includes(line.slice(begin, end))
 }
 
 /** The token's final path segment (`references/a/b.md` -> `b.md`). */
@@ -244,7 +257,8 @@ export function resolveCitations(input: {
   const refs: CitationRef[] = []
   const seen = new Set<string>()
   let truncated = false
-  let fence: string | null = null
+  let fence: { char: string; length: number } | null = null
+  let matchesScanned = 0
   const lines = input.content.split('\n')
   for (let index = 0; index < lines.length && !truncated; index += 1) {
     const rawLine = lines[index] ?? ''
@@ -252,12 +266,18 @@ export function resolveCitations(input: {
     const fenceMark = FENCE_RE.exec(line)
     if (fenceMark) {
       const marker = fenceMark[1] ?? ''
-      fence = fence === null ? marker.slice(0, 1) : null
+      if (fence === null) fence = { char: marker.slice(0, 1), length: marker.length }
+      else if (marker.slice(0, 1) === fence.char && marker.length >= fence.length) fence = null
       continue
     }
     const tokenRe = base === 'root' ? ROOT_TOKEN_RE : FILE_TOKEN_RE
     tokenRe.lastIndex = 0
     for (const match of line.matchAll(tokenRe)) {
+      matchesScanned += 1
+      if (matchesScanned > budget) {
+        truncated = true
+        break
+      }
       const matched = match[0]
       const matchedAt = match.index
       let start = matchedAt
@@ -267,6 +287,7 @@ export function resolveCitations(input: {
       const fragment = FRAGMENT_RE.exec(tail)?.[1]
       const token = matched.replace(TRAILING_PUNCT_RE, '')
       const scanned = line.slice(start, matchedAt + matched.length)
+      const linkDestination = isLinkDestination(line, start, matchedAt + matched.length)
       let kind: CitationKind
       let target: string | null
       if (fence !== null) {
@@ -279,8 +300,9 @@ export function resolveCitations(input: {
         kind = 'prose'
         target = null
       } else if (base === 'root') {
-        kind = rootKind(scanned, token, files)
-        target = kind === 'citation' ? token : null
+        const rootToken = linkDestination && token.endsWith('/') ? token.slice(0, -1) : token
+        kind = rootKind(line, start, matchedAt + matched.length, scanned, rootToken, files)
+        target = kind === 'citation' ? rootToken : null
       } else {
         // File base resolves the WHOLE path token including any `../` prefix the
         // start-extension pulled in (a token matched mid-path is relative from
@@ -323,12 +345,18 @@ export function resolveCitations(input: {
 }
 
 /** Root-base classification of one already-extended token. */
-function rootKind(scanned: string, token: string, files: ReadonlySet<string>): CitationKind {
+function rootKind(line: string, start: number, end: number, scanned: string, token: string, files: ReadonlySet<string>): CitationKind {
   const traversal = scanned.split('/').includes('..')
   // Existence is judged on the TOKEN (trailing sentence punctuation already
   // stripped): scanning `scanned` made `references/x.md.` a dotless last
-  // segment and reported a sentence-final citation as prose.
-  const namesFile = !traversal && (FILE_SEGMENT_RE.test(lastSegmentOf(token)) || files.has(token))
+  // segment and reported a sentence-final citation as prose. A Markdown link
+  // destination is intent evidence even when its target is a directory or a
+  // missing file, which is how the moved-section rewrite learns to keep it.
+  const namesFile = !traversal && (
+    FILE_SEGMENT_RE.test(lastSegmentOf(token))
+    || files.has(token)
+    || isLinkDestination(line, start, end)
+  )
   const classified = classifyToken(scanned)
   return classified === 'citation' && !namesFile ? 'prose' : classified
 }

@@ -121,8 +121,36 @@ export function splitFrontmatter(content: string): FrontmatterParts | null {
  * @returns the file text with the original line ending restored.
  */
 export function joinFrontmatter(parts: FrontmatterParts, body: string): string {
-  const next = (parts.header + body).replace(/\r\n/g, '\n')
+  // The closing fence is not a line break: without this guard a caller that
+  // passes a trimmed residual rebuilds `---# Heading` and destroys the block.
+  const separated = body.startsWith('\n') ? body : '\n' + body
+  const next = (parts.header + separated).replace(/\r\n/g, '\n')
   return parts.nl === '\r\n' ? next.replace(/\n/g, '\r\n') : next
+}
+
+/**
+ * Rename the strict-YAML `name` key without rewriting the rest of the header.
+ * Handles the three legal key forms (`name:`, `"name":`, `'name':`) so a
+ * quoted header cannot pass staging and then fail at apply.
+ * @param content - the whole SKILL.md text.
+ * @param name - the new skill name.
+ * @returns the rebuilt text (unchanged when there is no frontmatter/name key).
+ */
+export function renameFrontmatterName(content: string, name: string): string {
+  const parts = splitFrontmatter(content)
+  if (parts === null) return content
+  const lines = parts.header.split('\n')
+  let renamed = false
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? ''
+    if (!/^\s*(?:"name"|'name'|name)\s*:/.test(line)) continue
+    const indent = /^\s*/.exec(line)?.[0] ?? ''
+    lines[index] = indent + 'name: ' + name
+    renamed = true
+    break
+  }
+  if (!renamed) return content
+  return joinFrontmatter({ ...parts, header: lines.join('\n') }, parts.body)
 }
 
 /**

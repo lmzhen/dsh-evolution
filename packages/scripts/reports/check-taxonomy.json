@@ -98,6 +98,7 @@
         "evolution-commands::tests/help-locale.spec.ts",
         "evolution-commands::tests/host-locale.spec.ts",
         "evolution-commands::tests/migrate-state.spec.ts",
+        "evolution-commands::tests/parse-boolean.spec.ts",
         "evolution-commands::tests/parse.spec.ts",
         "evolution-commands::tests/platform-view-probe.spec.ts",
         "evolution-commands::tests/reports-domain.spec.ts",
@@ -105,6 +106,7 @@
         "evolution-core::tests/activation-guard.spec.ts",
         "evolution-core::tests/authority-target-locks.spec.ts",
         "evolution-core::tests/authority.spec.ts",
+        "evolution-core::tests/canonical-citations.spec.ts",
         "evolution-core::tests/citations.spec.ts",
         "evolution-core::tests/commit-merge-fence-lease.spec.ts",
         "evolution-core::tests/concurrency-kit.spec.ts",
@@ -116,6 +118,7 @@
         "evolution-core::tests/external-support.spec.ts",
         "evolution-core::tests/extract-plan.spec.ts",
         "evolution-core::tests/extract-prompt.spec.ts",
+        "evolution-core::tests/frontmatter-canonical.spec.ts",
         "evolution-core::tests/hard-cap-event.spec.ts",
         "evolution-core::tests/health-baseline.spec.ts",
         "evolution-core::tests/home-fence.spec.ts",
@@ -447,6 +450,7 @@
         "evolution-commands::tests/migrate-state.spec.ts",
         "evolution-commands::tests/migration.spec.ts",
         "evolution-commands::tests/params-view.spec.ts",
+        "evolution-commands::tests/parse-boolean.spec.ts",
         "evolution-commands::tests/parse.spec.ts",
         "evolution-commands::tests/platform-view-probe.spec.ts",
         "evolution-commands::tests/registry-identity.spec.ts",
@@ -458,6 +462,7 @@
         "evolution-core::tests/audit-locked-baseline.spec.ts",
         "evolution-core::tests/authority-target-locks.spec.ts",
         "evolution-core::tests/authority.spec.ts",
+        "evolution-core::tests/canonical-citations.spec.ts",
         "evolution-core::tests/citations.spec.ts",
         "evolution-core::tests/commit-merge-fence-lease.spec.ts",
         "evolution-core::tests/commit-merge-read-failure.spec.ts",
@@ -479,6 +484,7 @@
         "evolution-core::tests/extract-plan.spec.ts",
         "evolution-core::tests/extract-prompt.spec.ts",
         "evolution-core::tests/family-coherence.spec.ts",
+        "evolution-core::tests/frontmatter-canonical.spec.ts",
         "evolution-core::tests/frontmatter-mixed-endings.spec.ts",
         "evolution-core::tests/frontmatter-normalize.spec.ts",
         "evolution-core::tests/frontmatter-platform-string-fields.spec.ts",
@@ -1203,6 +1209,7 @@
         "evolution-commands::tests/migrate-state.spec.ts",
         "evolution-commands::tests/migration.spec.ts",
         "evolution-commands::tests/params-view.spec.ts",
+        "evolution-commands::tests/parse-boolean.spec.ts",
         "evolution-commands::tests/parse.spec.ts",
         "evolution-commands::tests/platform-view-probe.spec.ts",
         "evolution-commands::tests/registry-identity.spec.ts",
@@ -1214,6 +1221,7 @@
         "evolution-core::tests/audit-locked-baseline.spec.ts",
         "evolution-core::tests/authority-target-locks.spec.ts",
         "evolution-core::tests/authority.spec.ts",
+        "evolution-core::tests/canonical-citations.spec.ts",
         "evolution-core::tests/citations.spec.ts",
         "evolution-core::tests/commit-merge-fence-lease.spec.ts",
         "evolution-core::tests/commit-merge-read-failure.spec.ts",
@@ -1235,6 +1243,7 @@
         "evolution-core::tests/extract-plan.spec.ts",
         "evolution-core::tests/extract-prompt.spec.ts",
         "evolution-core::tests/family-coherence.spec.ts",
+        "evolution-core::tests/frontmatter-canonical.spec.ts",
         "evolution-core::tests/frontmatter-mixed-endings.spec.ts",
         "evolution-core::tests/frontmatter-normalize.spec.ts",
         "evolution-core::tests/frontmatter-platform-string-fields.spec.ts",
@@ -1888,6 +1897,7 @@
         "evolution-commands::tests/migrate-state.spec.ts",
         "evolution-commands::tests/migration.spec.ts",
         "evolution-commands::tests/params-view.spec.ts",
+        "evolution-commands::tests/parse-boolean.spec.ts",
         "evolution-commands::tests/parse.spec.ts",
         "evolution-commands::tests/platform-view-probe.spec.ts",
         "evolution-commands::tests/platform-view.spec.ts",
@@ -1900,6 +1910,7 @@
         "evolution-core::tests/audit-locked-baseline.spec.ts",
         "evolution-core::tests/authority-target-locks.spec.ts",
         "evolution-core::tests/authority.spec.ts",
+        "evolution-core::tests/canonical-citations.spec.ts",
         "evolution-core::tests/citations.spec.ts",
         "evolution-core::tests/commit-merge-fence-lease.spec.ts",
         "evolution-core::tests/commit-merge-read-failure.spec.ts",
@@ -1921,6 +1932,7 @@
         "evolution-core::tests/extract-plan.spec.ts",
         "evolution-core::tests/extract-prompt.spec.ts",
         "evolution-core::tests/family-coherence.spec.ts",
+        "evolution-core::tests/frontmatter-canonical.spec.ts",
         "evolution-core::tests/frontmatter-mixed-endings.spec.ts",
         "evolution-core::tests/frontmatter-normalize.spec.ts",
         "evolution-core::tests/frontmatter-platform-string-fields.spec.ts",
@@ -2513,11 +2525,11 @@
   "counts": {
     "fast": {
       "gates": 70,
-      "specs": 185
+      "specs": 188
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 511
+      "specs": 514
     },
     "ci-only": {
       "gates": 11,
@@ -2525,16 +2537,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 511
+      "specs": 514
     },
     "full(ci=on)": {
       "gates": 81,
-      "specs": 583
+      "specs": 586
     }
   },
   "specs": {
-    "total": 583,
-    "marked": 583,
+    "total": 586,
+    "marked": 586,
     "unmarked": 0
   }
 }

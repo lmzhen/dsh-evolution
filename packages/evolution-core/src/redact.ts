@@ -98,7 +98,40 @@ const URL_CREDENTIALS_PATTERN = /([a-z][a-z0-9+.-]{0,63}:\/\/[^\s:/@]+:)([^\s/@]
 // `new RegExp`, so each backslash must survive JS string-escape processing.
 const PEM_HEAD = '-----BEGIN\\s+(?:(?:RSA|EC|DSA|OPENSSH|ENCRYPTED|PGP)\\s+)?PRIVATE\\s+KEY(?:\\s+BLOCK)?-----'
 const PEM_TAIL = '-----END\\s+(?:(?:RSA|EC|DSA|OPENSSH|ENCRYPTED|PGP)\\s+)?PRIVATE\\s+KEY(?:\\s+BLOCK)?-----'
-const PEM_PRIVATE_KEY_PATTERN = new RegExp(`${PEM_HEAD}[\\s\\S]*?${PEM_TAIL}`, 'g')
+const PEM_HEAD_RE = new RegExp(PEM_HEAD, 'g')
+const PEM_TAIL_RE = new RegExp(PEM_TAIL, 'g')
+
+/**
+ * Mask complete PEM private-key blocks in linear time.
+ *
+ * The old lazy `HEAD[\s\S]*?TAIL` regex re-walked the rest of the text for
+ * every BEGIN, so a flood of unterminated BEGINs was quadratic. Pair the
+ * already-located heads/tails instead; an unterminated BEGIN stays verbatim
+ * (the conservative behavior: never swallow the rest of a field).
+ * @param text - text about to cross a model boundary.
+ * @returns text with complete PEM blocks replaced.
+ */
+function redactPemBlocks(text: string): string {
+  const heads = [...text.matchAll(PEM_HEAD_RE)]
+  if (heads.length === 0) return text
+  const tails = [...text.matchAll(PEM_TAIL_RE)]
+  if (tails.length === 0) return text
+  let out = ''
+  let written = 0
+  let tailIndex = 0
+  for (const head of heads) {
+    const headStart = head.index
+    if (headStart < written) continue
+    const headEnd = headStart + head[0].length
+    while (tailIndex < tails.length && (tails[tailIndex]?.index ?? -1) < headEnd) tailIndex += 1
+    const tail = tails[tailIndex]
+    if (tail === undefined) break
+    out += text.slice(written, headStart) + '<redacted-private-key>'
+    written = tail.index + tail[0].length
+    tailIndex += 1
+  }
+  return out + text.slice(written)
+}
 
 // v28 G5.1 (REDACT-01): the block-style form the inline pattern cannot reach —
 // its separator `[\t ]*[:=]` and value class are same-line-only, so YAML /
@@ -161,7 +194,7 @@ export function redactSecrets(text: string): string {
   let out = text
   // v28 G5.1: PEM blocks first — the value-shape passes below only mask the
   // well-known token prefixes, and a key body carries no marker to anchor on.
-  out = out.replace(PEM_PRIVATE_KEY_PATTERN, '<redacted-private-key>')
+  out = redactPemBlocks(out)
   for (const [, pattern] of SECRET_PATTERNS) {
     out = out.replace(pattern, '<redacted>')
   }

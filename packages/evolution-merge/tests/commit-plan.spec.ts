@@ -20,6 +20,14 @@ it('rewrites only the frontmatter name', () => {
   expect(rewriteFrontmatterName('no frontmatter', 'x')).toBe('no frontmatter')
 })
 
+it('rewrites a quoted strict-YAML name instead of failing at apply', () => {
+  const body = BODY('old-name', 'body text').replace('name: old-name', '"name": old-name')
+  const rewritten = rewriteFrontmatterName(body, 'new-name')
+  expect(rewritten).toContain('name: new-name')
+  expect(rewritten).not.toContain('"name": old-name')
+  expect(rewritten).toContain('body text')
+})
+
 it('assembles a commit plan and preserves source expectations', () => {
   const result = buildCommitPlan({
     target: 'umbrella',

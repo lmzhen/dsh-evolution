@@ -6,6 +6,7 @@
  * never decides whether a merge is allowed (validateStagedTree does that).
  */
 import type { SkillLimits } from '@deepseek-ai/dsh-evolution-core'
+import { renameFrontmatterName } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { CommitMergePlan, WriteOrigin } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { RevisionRef } from './contracts.ts'
 
@@ -31,17 +32,7 @@ export function resolveTargetName(requested: string, exists: (name: string) => b
 
 /** Rewrite only the frontmatter name; body bytes stay otherwise intact. */
 export function rewriteFrontmatterName(body: string, name: string): string {
-  const lines = body.split('\n')
-  if (lines[0]?.trim() !== '---') return body
-  const end = lines.findIndex((line, index) => index > 0 && line.trim() === '---')
-  if (end < 0) return body
-  for (let index = 1; index < end; index += 1) {
-    if (/^name\s*:/.test(lines[index] ?? '')) {
-      lines[index] = 'name: ' + name
-      return lines.join('\n')
-    }
-  }
-  return body
+  return renameFrontmatterName(body, name)
 }
 
 export interface BuildCommitPlanInput {
