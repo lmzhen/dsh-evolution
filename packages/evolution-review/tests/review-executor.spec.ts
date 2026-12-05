@@ -4,7 +4,7 @@ import { createUserMessage, projectToolUpdates, ToolCallId } from '@deepseek-ai/
 import type { ContentBlock, GenerateOptions, Message, StreamChunk } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import type { EpochHeader } from '@deepseek-ai/dsh-session'
-import { captureReviewBoundary, runReview } from '../src/review-executor.ts'
+import { captureReviewBoundary, runReview, waitForReview } from '../src/review-executor.ts'
 import type { ReviewBoundary, ReviewBoundarySource, ReviewLlmPort, ReviewParent, ReviewToolPort } from '../src/review-executor.ts'
 import { nativeReviewToolChannel } from '../src/review-tool-channel.ts'
 import type { ReviewToolChannel } from '../src/review-tool-channel.ts'
@@ -116,6 +116,15 @@ function allowed(): ReadonlySet<string> {
 function names(toolsList: readonly { readonly name: string }[] | undefined): string[] {
   return (toolsList ?? []).map(tool => tool.name)
 }
+
+it('aborts review_wait immediately instead of sleeping out its timeout (P2-16)', async () => {
+  const controller = new AbortController()
+  const started = Date.now()
+  const waiting = waitForReview(60_000, controller.signal)
+  setTimeout(() => controller.abort(), 10)
+  await expect(waiting).rejects.toThrow('review_wait aborted')
+  expect(Date.now() - started).toBeLessThan(1_000)
+})
 
 describe('captureReviewBoundary', () => {
   it('freezes the prefix only while the Session still sits at the boundary seq', () => {

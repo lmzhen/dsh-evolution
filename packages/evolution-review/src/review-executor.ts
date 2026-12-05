@@ -182,9 +182,19 @@ function parseWaitRequest(raw: string): { resource?: string; timeoutMs: number }
   return { timeoutMs: 1_000 }
 }
 
-async function waitForReview(timeoutMs: number, signal: AbortSignal): Promise<void> {
+export async function waitForReview(timeoutMs: number, signal: AbortSignal): Promise<void> {
   if (signal.aborted) throw new Error('review_wait aborted')
-  await new Promise<void>(resolve => setTimeout(resolve, timeoutMs))
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, timeoutMs)
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      reject(new Error('review_wait aborted'))
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
   signal.throwIfAborted()
 }
 

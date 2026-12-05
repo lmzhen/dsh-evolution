@@ -191,7 +191,11 @@ export class PtcReviewToolHost {
   async channel(taskId: string, parentHeaderTools: readonly { readonly name: string }[], childAgent: unknown, modelSelection: unknown, allowedTools: ReadonlySet<string>, toolSetAgent: unknown = childAgent): Promise<ReviewToolChannel & { control: PtcReviewControl; dispose(): void }> {
     this.register()
     this.active.add(taskId)
-    const sdk = await ptcSdkInstruction(this.tools, childAgent, allowedTools).catch(() => '')
+    // A PTC review without its SDK instruction cannot complete review_done; the
+    // old `catch(() => '')` silently ran to max rounds with no cause. Fail the
+    // channel setup instead, so the caller's setup catch logs the real reason
+    // and leaves the debt for a retry.
+    const sdk = await ptcSdkInstruction(this.tools, childAgent, allowedTools)
     const control: PtcReviewControl = { done: false, waitCount: 0 }
     this.controls.set(taskId, control)
     const host = this
