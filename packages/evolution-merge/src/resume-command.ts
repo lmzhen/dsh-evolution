@@ -83,10 +83,11 @@ export async function runResumeCommand(options: RunResumeCommandOptions): Promis
   if (anchored.targetRevisionRef === undefined || anchored.sourceRevisionRef === undefined) {
     return failure('resume', 'revisions-missing', '该行的决策没有目标/源 revision 锚，不能安全恢复', '重新 pair 该技能对后再恢复', row.runId)
   }
-  if (selected.state === 'approved' && options.ports.stage !== undefined) {
+  const stagePort = options.ports.stage?.bind(options.ports)
+  if (selected.state === 'approved' && stagePort !== undefined) {
     const staged = await stageApprovedRow({
       io: options.io, home: options.home, ...(options.fence === undefined ? {} : { fence: options.fence }),
-      row: selected, decision: anchored, stage: options.ports.stage, command: 'resume',
+      row: selected, decision: anchored, stage: (stage, progress) => stagePort(stage, progress), command: 'resume',
       failure: (code, message, next, runId) => failure('resume', code, message, next, runId),
     })
     if (!staged.ok) return staged.result

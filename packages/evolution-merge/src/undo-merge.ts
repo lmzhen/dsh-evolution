@@ -4,6 +4,7 @@
  * executor. No command/routing logic here.
  */
 import type { SkillVersion } from '@deepseek-ai/dsh-evolution-core/skills'
+import type { Probe } from '@deepseek-ai/dsh-evolution-core'
 import { executeUnitUndo, planUnitUndoAcross, type UnitUndoExecution, type UnitUndoMember, type UnitUndoSink } from '@deepseek-ai/dsh-evolution-core/write'
 import type { CommitReceipt } from './commit-receipt.ts'
 
@@ -11,6 +12,8 @@ export interface MergeUndoPort extends UnitUndoSink {
   /** Plain body read used by the merge undo's own commit-receipt preflight. */
   readSkill(skill: string): Promise<string | null>
   listVersions(skill: string): Promise<readonly SkillVersion[]>
+  /** Digest of the skill's current support-file set; unknown must stay unknown. */
+  readSupportDigest?(skill: string): Promise<Probe<string>>
 }
 
 export interface UndoMergeOptions {

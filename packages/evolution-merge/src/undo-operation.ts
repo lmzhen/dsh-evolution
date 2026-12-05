@@ -11,7 +11,7 @@ import { readRunMeta, writeRunMeta } from './domain/run-coordinator.ts'
 import { readUnitEvidence } from '@deepseek-ai/dsh-evolution-core/write'
 import { evidenceSha256 as unitEvidenceDigest } from './domain/evidence-hash.ts'
 
-export type UndoErrorCode = 'undo-unavailable-legacy-receipt' | 'undo-evidence-expired' | 'undo-evidence-hash-mismatch' | 'undo-target-drift' | 'undo-source-drift' | 'undo-partial-state' | 'undo-unit-not-committed'
+export type UndoErrorCode = 'undo-unavailable-legacy-receipt' | 'undo-evidence-expired' | 'undo-evidence-hash-mismatch' | 'undo-target-drift' | 'undo-source-drift' | 'undo-partial-state' | 'undo-unit-not-committed' | 'undo-support-unknown' | 'undo-support-drift'
 export interface UndoResult { readonly ok: boolean; readonly code?: UndoErrorCode; readonly message: string; readonly undone: readonly string[]; /** True when a journal phase remains and `resumeUndo` can continue. */ readonly resumable?: boolean }
 interface PlanPair { readonly receipt: CommitReceipt; readonly evidence: UnitEvidenceRecord; readonly targetNow: string | null; readonly sourcesNow: Readonly<Record<string, string | null>>; readonly done: boolean; readonly targetDone: boolean; readonly sourcesDone: boolean }
 
@@ -47,13 +47,25 @@ async function preflight(io: EvolutionIoLike, home: string, port: MergeUndoPort,
   const targetBefore = evidence.target.before
   const targetAllowed = targetNow === targetAfter || (receipt.create ? targetNow === null : targetNow === targetBefore)
   if (!targetAllowed) return { ok: false, code: 'undo-target-drift', message: 'target no longer matches the committed unit', undone: [] }
+  // A merge can change support files without changing the body. `supportDigest`
+  // is part of the unit's target revision; a body-only "done" check is how a
+  // successful undo used to leave the merged support bytes behind (P1-03).
+  let targetSupportDone = true
+  if (evidence.target.supportDigest !== '' && port.readSupportDigest !== undefined) {
+    const support = await port.readSupportDigest(receipt.target)
+    if (support.kind === 'unknown') return { ok: false, code: 'undo-support-unknown', message: 'target support files are unreadable; undo unavailable (fail-closed)', undone: [] }
+    targetSupportDone = support.kind === 'present' && support.value === evidence.target.supportDigest
+  }
+  if (targetNow === targetBefore && !targetSupportDone) {
+    return { ok: false, code: 'undo-support-drift', message: 'target body matches the pre-merge bytes but its support files do not match the committed unit; refusing a partial undo', undone: [] }
+  }
   const sourcesNow: Record<string, string | null> = {}
   for (const source of evidence.sources) {
     const live = await port.readSkill(source.name)
     sourcesNow[source.name] = live
     if (live !== null && live !== source.before) return { ok: false, code: 'undo-source-drift', message: 'source no longer matches the archived unit: ' + source.name, undone: [] }
   }
-  const targetDone = receipt.create ? targetNow === null : targetNow === targetBefore
+  const targetDone = (receipt.create ? targetNow === null : targetNow === targetBefore) && targetSupportDone
   const sourcesDone = evidence.sources.every(source => sourcesNow[source.name] === source.before)
   return { receipt, evidence, targetNow, sourcesNow, done: targetDone && sourcesDone, targetDone, sourcesDone }
 }

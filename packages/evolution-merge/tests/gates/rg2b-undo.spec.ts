@@ -64,6 +64,26 @@ it('undoes a committed pair, writes undo receipt and marks the run undone', asyn
   expect((await readRunMeta(io, home, 'run-1'))?.phase).toBe('undone')
 })
 
+it('refuses a body-already-restored target whose support bytes still differ (P1-03)', async () => {
+  const home = await tempRoot('dsh-rg2b-undo-support-')
+  const io = nodeEvolutionIo()
+  const ev: UnitEvidenceRecord = { ...evidence, target: { ...evidence.target, supportDigest: 'unit-support' } }
+  await writeUnitEvidence(io, home, ev)
+  await writeCommitReceipt(io, home, { runId: 'run-1', unitId: 'u-1', evidenceSha256: evidenceSha256(ev), target: 'target', create: false, sources: ['source'], archived: ['source'], at: 1, pairKey: 'a\u0000b' })
+  await writeRunMeta(io, home, { version: 1, runId: 'run-1', phase: 'settled', pairCount: 1, createdAt: AT, updatedAt: AT })
+  const state = { target: 'body-0', source: 'src', calls: [] as string[] }
+  const supportPort: MergeUndoPort = {
+    ...port(state),
+    async readSupportDigest() { return { kind: 'present' as const, value: 'different-support' } },
+  }
+  const result = await runUndoOperation({ io, home, runId: 'run-1', port: supportPort, now: () => 2 })
+  expect(result.ok).toBe(false)
+  if (result.ok) return
+  expect(result.code).toBe('undo-support-drift')
+  expect(state.target).toBe('body-0')
+  expect(await readUndoReceipt(io, home, 'run-1', 'a\u0000b')).toBeNull()
+})
+
 it('undoes all pairs of one run and target in reverse order', async () => {
   const home = await tempRoot('dsh-rg2b-undo-multi-')
   const io = nodeEvolutionIo()

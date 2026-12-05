@@ -3,7 +3,8 @@
  * version, so the first readBlob call indexes all version bodies once; an undo is rare enough
  * that this is preferable to adding a second hash index.
  */
-import { contentHash } from '@deepseek-ai/dsh-evolution-core'
+import { createHash } from 'node:crypto'
+import { contentHash, probePresent, probeUnknown, type Probe } from '@deepseek-ai/dsh-evolution-core'
 import { skillBodyTarget, skillSupportTarget, type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { type UnitUndoObservation, type UnitUndoSink, type UnitUndoWrite } from '@deepseek-ai/dsh-evolution-core/write'
 import type { MergeUndoPort } from '../undo-merge.ts'
@@ -51,5 +52,24 @@ export function skillLibraryUndoPort(skills: SkillLibrary): MergeUndoPort {
     archive: (name, reason) => skills.archive(name, { reason }),
     applyWrites,
   }
-  return { ...sink, readSkill: name => skills.read(name), listVersions: name => skills.listVersions(name) }
+  return {
+    ...sink,
+    readSkill: name => skills.read(name),
+    listVersions: name => skills.listVersions(name),
+    // The unit evidence stores sha256(JSON.stringify(supportFiles)), where a
+    // supportFiles entry is exactly {path, content}. Rebuild the same shape in
+    // path order; an unreadable file stays unknown, never "no support".
+    readSupportDigest: async (name): Promise<Probe<string>> => {
+      const listed = await skills.listSupportFiles(name)
+      if (listed.kind === 'unknown') return probeUnknown(listed.reason)
+      const files: Array<{ path: string; content: string }> = []
+      const paths = listed.kind === 'present' ? [...listed.value] : []
+      for (const path of paths.sort()) {
+        const probe = await skills.readSupportFileProbe(name, path)
+        if (probe.kind === 'unknown') return probeUnknown(probe.reason)
+        if (probe.kind === 'present') files.push({ path, content: probe.value })
+      }
+      return probePresent(createHash('sha256').update(JSON.stringify(files)).digest('hex'))
+    },
+  }
 }
