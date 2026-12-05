@@ -1097,8 +1097,8 @@
               },
               "expect": "red",
               "note": "the bed manifest is derived from the in-repo roster: changing the derived relPath root makes the committed artifact stale, so --check must red. The anchor is the generator source, not a count, so a future roster change cannot silently unhook it.",
-              "provenAt": "2026-10-15T08:52:31.426Z",
-              "provenSha": "f8f1d653869b4762238f8d9e090a092c247222bea63d88a850449c71a7e31d9e"
+              "provenAt": "2026-12-05T15:44:00.697Z",
+              "provenSha": "eff42b4321f0ba4fa56e8b4aec5fedf7f5d733d527bdfa90112171fdec104b3e"
             }
           ],
           "gate-17": [
@@ -1136,8 +1136,8 @@
               },
               "expect": "red",
               "note": "a hand edit in a generated artifact must fail the four-channel parity guard before the byte-freshness check even runs; replacement evidence for the retired real-tree pass",
-              "provenAt": "2026-10-14T07:49:02.553Z",
-              "provenSha": "144ad133e417671b15001e42925999c5bf376c527b1d92de63f9b3a8d8c06b90"
+              "provenAt": "2026-12-05T15:42:44.780Z",
+              "provenSha": "d58c6d1327b9b9f168bc87866821ae716030da8157eb898d4317e7714460cb3f"
             }
           ],
           "gate-22": [
@@ -1175,8 +1175,8 @@
               },
               "expect": "red",
               "note": "one source import renamed to a package the manifest does not declare (the whole line is the anchor: the bare specifier occurs twice in this file and twice in the manifest)",
-              "provenAt": "2026-10-14T07:49:12.878Z",
-              "provenSha": "84a07c426afba8df3042bc7deaa61505bfb77ec98922192d4c226251d4b11b97"
+              "provenAt": "2026-12-05T15:42:25.308Z",
+              "provenSha": "06858a24005db825cf2d2d8f4ab2366ad4aa00ad5b56b5881ae7ea83624bf148"
             }
           ],
           "gate-07": [
@@ -1214,8 +1214,8 @@
               },
               "expect": "red",
               "note": "a generated summary lookup that returns an empty string: verify-command-table requires every table entry to carry a non-empty summary (C7 shape)",
-              "provenAt": "2026-11-14T15:11:45.529Z",
-              "provenSha": "ed9cf5d1e9513c9ac89fc5cb5ccf20207456ff2750295938eac7576363d473e0"
+              "provenAt": "2026-12-05T15:43:47.829Z",
+              "provenSha": "3cf504b0a6b5696c102e73d6d0eb525de5912b1797049d862cf7a809aceca5e6"
             }
           ],
           "gate-10": [
@@ -1227,8 +1227,8 @@
               },
               "expect": "red",
               "note": "two registry rows sharing one id: the param-registry guard requires unique canonical ids",
-              "provenAt": "2026-10-14T07:55:16.394Z",
-              "provenSha": "7f5f34f7e6fac9ab7ee7bf8716530e2f82752581bbfc4b9f5c48dd035ed27e66"
+              "provenAt": "2026-12-05T15:42:42.333Z",
+              "provenSha": "a43aafbdd817ec3a96571107bbf8db97ce4c4cf436aa0e0798e2fdd2d35d0ed3"
             }
           ],
           "gate-11": [
@@ -1240,8 +1240,8 @@
               },
               "expect": "red",
               "note": "a hand edit to one of the three GENERATED patches: by the guard its own header states, a hand edit of any patch is drift by definition, because bundle-rows.json is the single source and the generator --check proves currency",
-              "provenAt": "2026-10-14T07:57:12.619Z",
-              "provenSha": "d447171ff0cabe2852ee11da5f3012517c4fe41a5d46325c865ae7379b3df731"
+              "provenAt": "2026-12-05T15:42:43.658Z",
+              "provenSha": "6fc977fe784fd2fc975cdf194000a34530655bd5fcf01ca4794d86339fb7ac25"
             }
           ],
           "gate-37": [
@@ -1253,8 +1253,8 @@
               },
               "expect": "red",
               "note": "an inline enumeration of the read-only actions (!== list && !== unpin) instead of consulting the single criterion - the mutation satisfies the guard detector constant INLINE exactly",
-              "provenAt": "2026-10-14T07:58:58.267Z",
-              "provenSha": "84a07c426afba8df3042bc7deaa61505bfb77ec98922192d4c226251d4b11b97"
+              "provenAt": "2026-12-05T15:43:46.447Z",
+              "provenSha": "06858a24005db825cf2d2d8f4ab2366ad4aa00ad5b56b5881ae7ea83624bf148"
             }
           ],
           "gate-39": [
@@ -1266,8 +1266,8 @@
               },
               "expect": "red",
               "note": "rule B of the one-lock-one-bound gate: a timer call carrying a BARE millisecond literal - the guard detector TIMER_CALL matches setTimeout(... 5000) exactly",
-              "provenAt": "2026-10-14T07:59:32.105Z",
-              "provenSha": "84a07c426afba8df3042bc7deaa61505bfb77ec98922192d4c226251d4b11b97"
+              "provenAt": "2026-12-05T15:43:50.272Z",
+              "provenSha": "06858a24005db825cf2d2d8f4ab2366ad4aa00ad5b56b5881ae7ea83624bf148"
             }
           ],
           "gate-43": [
@@ -1279,8 +1279,8 @@
               },
               "expect": "red",
               "note": "forensic probe (round 83)",
-              "provenAt": "2026-10-14T08:04:33.557Z",
-              "provenSha": "bbe321feb3ce7644bf9e1eef2d072713a787be00185736eef1d40506bb67c60d"
+              "provenAt": "2026-12-05T15:43:55.187Z",
+              "provenSha": "4504f9a01d9ea689c16271b1a6c971a4936d990740c2439519f20054c84ebb79"
             }
           ],
           "gate-41": [
@@ -1318,8 +1318,8 @@
               },
               "expect": "red",
               "note": "the empty-profile guard stops declaring its own cause kind: the vacuum fixture asserts what an empty input must produce, so a wrong kind is a wrong verdict for it",
-              "provenAt": "2026-10-14T08:18:18.295Z",
-              "provenSha": "5dd6dc3b76f7b5b98096bd13cac2605cc59e99438db2579fd40ed4afaceb8e36"
+              "provenAt": "2026-12-05T15:43:59.169Z",
+              "provenSha": "0be78ffcff7f4f0ac112429821b257582d77045bdafbb166367ba68fed65be29"
             }
           ],
           "gate-20": [
@@ -1331,8 +1331,8 @@
               },
               "expect": "red",
               "note": "a name in the hardcoded family-session tool list that no package produces: the gate links that list to the tool packages, and the whole point is that a rename turns the probe blind",
-              "provenAt": "2026-10-14T08:19:24.222Z",
-              "provenSha": "75a59788fe3ec29d4ab8b5b9ddf4e7586f436493ef764ab220391298d5275a9d"
+              "provenAt": "2026-12-05T15:42:53.334Z",
+              "provenSha": "81cec47b7be063d4e57d3d155692662114725e03112d7a397ba08015d230c2ef"
             }
           ],
           "gate-26": [
@@ -1344,8 +1344,8 @@
               },
               "expect": "red",
               "note": "a dangling reference to the client token scale from a client source (anchored on a unique import line): the guard collects every var(--evo-...) reference from the halves and requires each name to be declared by the generated tokens.ts",
-              "provenAt": "2026-10-14T08:20:33.739Z",
-              "provenSha": "2b609a0d6b33eeb6e55f5858b44f7a89b3b0d584635b6c61b72f94be4e41f96a"
+              "provenAt": "2026-12-05T15:43:17.618Z",
+              "provenSha": "85977a29c73def1e604bd82192caf93280b2e391484a4ce6d060448511c6dd1c"
             }
           ],
           "gate-31": [
@@ -1357,8 +1357,8 @@
               },
               "expect": "red",
               "note": "a code added to the SOURCE table as real code (anchored on the first export line, so the addition is not swallowed by a comment block) while the README documents no row for it",
-              "provenAt": "2026-10-14T08:25:43.657Z",
-              "provenSha": "7ff64c87802b38028c797c64e6fddfb244f030c0c8027bbff9c901d09f1dbee4"
+              "provenAt": "2026-12-05T15:43:22.297Z",
+              "provenSha": "b5b6581d68205c02fafe069ac312d5df8f923cfb9798e8c5c8221b976ac01237"
             }
           ],
           "gate-34": [
@@ -1383,8 +1383,8 @@
               },
               "expect": "red",
               "note": "a write site whose leading root symbol is not in the table own legend: step 1 of the inventory audit requires every leading <root> to be declared, so an unknown root is its subject",
-              "provenAt": "2026-10-14T08:28:09.313Z",
-              "provenSha": "3fdd8ef62d69ab22d0ef484b926197731786796cef96600d5f58687a609dd641"
+              "provenAt": "2026-12-05T15:43:19.561Z",
+              "provenSha": "ddfcf1d6ed731fb5fea06bdf2e6f0181978c536045d669908bae43dea3a9ca61"
             }
           ],
           "gate-30": [
@@ -1409,8 +1409,8 @@
               },
               "expect": "red",
               "note": "a package whose manifest name leaves the family scope: the release script would still publish it while the installer discovery rule would never accept it - exactly the silent gap this gate converts into a red",
-              "provenAt": "2026-11-14T06:13:01.349Z",
-              "provenSha": "a1993aff0dbd56afa56bdda93b71113acdcbd0f96fb9e4858657ab4f2aa3c15f"
+              "provenAt": "2026-12-05T15:42:50.661Z",
+              "provenSha": "46fa3af346a40cbb2e0fdd114f1e4b66a8841ad16bd379aed26d1b8a3954affd"
             }
           ],
           "gate-21": [
@@ -1435,8 +1435,8 @@
               },
               "expect": "red",
               "note": "removing a card namespace from the generated client view leaves an owner with registry rows but no card: judgement C compares the generated view against the registry owner set, so an owner without a card is its subject",
-              "provenAt": "2026-11-14T06:13:08.732Z",
-              "provenSha": "8487e84c84b710597b28e76c76d2f7da1cc58f48601b67f95cc832f0a1d37e7b"
+              "provenAt": "2026-12-05T15:43:16.343Z",
+              "provenSha": "26574349873d633b929dc0b5c5dea64a3a33abec72235fd4f9c9042e07e82583"
             }
           ],
           "gate-23": [
@@ -1448,21 +1448,21 @@
               },
               "expect": "red",
               "note": "a non-string reason in the line policy must be rejected",
-              "provenAt": "2026-11-30T13:35:45.680Z",
-              "provenSha": "49e40f96b4d38720021040e1208c187d862ae7167c2b4022a718f4c7ea82c74f"
+              "provenAt": "2026-12-05T15:42:59.553Z",
+              "provenSha": "e2965509e762af3ffaac42b75ab059d5a839b0ce1689de62ff4cb992ab1dca4d"
             }
           ],
           "gate-28": [
             {
               "mutate": {
                 "file": ".github/workflows/release.yml",
-                "find": "name: evolution-dist-pack",
+                "find": "name: evolution-dist-pack\n          path: dist",
                 "replace": "name: evolution-dist-pack-x"
               },
               "expect": "red",
               "note": "a download-artifact name no producer anywhere carries: with a cross-run download the name only has to exist somewhere in the repository workflows, so a name that exists nowhere is exactly the class of the 2026-10-09 artifact-not-found incident",
-              "provenAt": "2026-11-14T06:13:10.299Z",
-              "provenSha": "e7751bf52f13973a9a0f9d7aecca58390c59bcae8a87b3d2f1ab9ccd53d953b1"
+              "provenAt": "2026-12-05T15:44:25.516Z",
+              "provenSha": "8ce2a43b213f5011f6e2fbe71733084943ae777ff8064ec1d335cbe8aa25da47"
             }
           ],
           "gate-24": [
@@ -1578,8 +1578,8 @@
               },
               "expect": "red",
               "note": "the four ui catalogs are a pinned invariant; changing the expected count makes the verifier red on the real tree",
-              "provenAt": "2026-11-14T18:27:49.489Z",
-              "provenSha": "02230a7bfb3ff835d243fa97e66d5df9ebbafe42b2eebe41128120f7a6e43573"
+              "provenAt": "2026-12-05T15:44:08.449Z",
+              "provenSha": "936b39fd94cce06693d73af60e0d3c09d6ebc13903cef4d23d07a7ca688a98a2"
             }
           ],
           "gate-50": [
@@ -1591,8 +1591,8 @@
               },
               "expect": "red",
               "note": "the client seam is generated from scripts/templates/client; a missing template directory makes --check crash red instead of producing a stale write",
-              "provenAt": "2026-11-14T18:28:49.609Z",
-              "provenSha": "0c75d79ce0d4d0827181cd0e3d292934dc0bf34f55638460a6d640bb3550a689"
+              "provenAt": "2026-12-05T15:44:03.440Z",
+              "provenSha": "4bba274ea6cf7c30f012bf93faf844421bd38da1b0f142bd55e3437d8981f2cd"
             }
           ],
           "gate-49": [
@@ -1604,8 +1604,8 @@
               },
               "expect": "red",
               "note": "the host route table publishes a frozen endpoint count; changing the expected count makes the verifier red on the real tree",
-              "provenAt": "2026-12-04T20:07:05.890Z",
-              "provenSha": "e7082c8d6f7b82799c111af251250205893cf7ba13ec2ab205c8cc5f10cc803d"
+              "provenAt": "2026-12-05T15:44:02.380Z",
+              "provenSha": "795179379d5f5a0231b6991ac6f860ac5ec2b75bd822e4e809aa470eb63b403f"
             }
           ],
           "gate-74": [
@@ -1630,8 +1630,8 @@
               },
               "expect": "red",
               "note": "UPSTREAM.json names the vendored files; pointing one entry at a missing path must make verify-upstream red",
-              "provenAt": "2026-11-14T18:32:40.282Z",
-              "provenSha": "95212e1771db348e374a4a06a93e922f006fd45d7a585704ecdb63a07af82d23"
+              "provenAt": "2026-12-05T15:44:06.541Z",
+              "provenSha": "54be32fba60a22c1034ef0d58f45252362f05374b60cf946d1f23179363f8afc"
             }
           ],
           "gate-72": [
@@ -1669,8 +1669,8 @@
               },
               "expect": "red",
               "note": "the traceability universe is closed; an unknown id must make verify-traceability red",
-              "provenAt": "2026-11-14T18:37:08.018Z",
-              "provenSha": "103816f26a7e917ea55e2379ebe5099ecb211d109c373c33a3e5b5e8c11830ca"
+              "provenAt": "2026-12-05T15:44:04.588Z",
+              "provenSha": "31149ef670d4685917bc594bbd52467b509ebb9032790c6114555460f925c8ce"
             }
           ],
           "ci-only-20": [

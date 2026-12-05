@@ -55,6 +55,7 @@ export function validate(record, path = 'record') {
   else {
     for (const field of IDENTITY_FIELDS) {
       if (typeof identity[field] !== 'string' || identity[field].trim() === '') v.push(path + '.identity.' + field + ' is required')
+      else if (record?.verdict === 'pass' && (identity[field] === 'unknown' || identity[field] === 'absent')) v.push(path + '.identity.' + field + ' is a placeholder, not a comparable reading')
     }
     if (!CI.includes(identity.ci)) v.push(path + '.identity.ci must be on|off (got ' + String(identity.ci) + ')')
   }

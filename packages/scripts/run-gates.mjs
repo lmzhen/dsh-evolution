@@ -74,7 +74,11 @@ const byProfile = {
 }
 
 const sha8 = (p) => { try { return createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 8) } catch { return 'absent' } }
-const gitHead = () => { const r = spawnSync('git', ['-C', MIRROR_ROOT, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }); return (r.stdout || 'unknown').trim() || 'unknown' }
+const gitHead = () => {
+  const r = spawnSync('git', ['-C', MIRROR_ROOT, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' })
+  const head = (r.stdout || '').trim()
+  return head !== '' ? head : sha8(join(HERE, 'gate-manifest.json'))
+}
 // policySha is the keep-list identity: a canonical projection of the facts asset, so the mutation
 // prover's own stamps (provenAt/provenSha) cannot churn it - those are data about proofs, not policy.
 const VOLATILE = new Set(['provenAt', 'provenSha'])
@@ -91,10 +95,11 @@ const canonical = (value) => {
   return value
 }
 const policySha8 = (p) => { try { return createHash('sha256').update(JSON.stringify(canonical(JSON.parse(readFileSync(p, 'utf8'))))).digest('hex').slice(0, 8) } catch { return 'unknown' } }
+const platformLine = (() => { try { return JSON.parse(readFileSync(join(MIRROR_ROOT, 'platform-line.json'), 'utf8')).version } catch { return undefined } })()
 const identityFor = (lane) => ({
-  face: 'unknown',
+  face: process.env.DSH_GATE_FACE ?? 'evolution',
   channel: 'src',
-  platformLine: 'unknown',
+  platformLine: typeof platformLine === 'string' ? platformLine : undefined,
   adapterSha: sha8(resolveAdapter() ?? join('D:', 'dsh', '_tools', 'lib-line.mjs')),
   policySha: policySha8(join(HERE, 'family-facts.json')),
   familyVersion: (() => { try { return JSON.parse(readFileSync(join(MIRROR_ROOT, 'package.json'), 'utf8')).version } catch { return 'unknown' } })(),
