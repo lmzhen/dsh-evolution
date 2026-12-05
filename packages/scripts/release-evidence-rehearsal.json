@@ -7,7 +7,7 @@
       "familyVersion": "0.65.0",
       "startedAt": "2026-12-05T11:10:30.497Z",
       "artifactSha256": "db8c17fe32c8ec65b465130cad063e72aa7a4a763ba93551f45063f57f6873f5",
-      "commit": "00df8e6536bfd05ed149f18cf2dce09b501b520f",
+      "commit": "da564b318d2cf3a0bee08208010aac380946cf3c",
       "spike": "S1",
       "verdict": "pass",
       "readings": {
@@ -28,7 +28,7 @@
       "familyVersion": "0.65.0",
       "startedAt": "2026-12-05T11:10:30.497Z",
       "artifactSha256": "db8c17fe32c8ec65b465130cad063e72aa7a4a763ba93551f45063f57f6873f5",
-      "commit": "00df8e6536bfd05ed149f18cf2dce09b501b520f",
+      "commit": "da564b318d2cf3a0bee08208010aac380946cf3c",
       "spike": "S2",
       "verdict": "pass",
       "readings": {
@@ -49,7 +49,7 @@
       "familyVersion": "0.65.0",
       "startedAt": "2026-12-05T11:10:30.497Z",
       "artifactSha256": "db8c17fe32c8ec65b465130cad063e72aa7a4a763ba93551f45063f57f6873f5",
-      "commit": "00df8e6536bfd05ed149f18cf2dce09b501b520f",
+      "commit": "da564b318d2cf3a0bee08208010aac380946cf3c",
       "spike": "S3",
       "verdict": "pass",
       "readings": {
@@ -65,7 +65,7 @@
       "familyVersion": "0.65.0",
       "startedAt": "2026-12-05T11:10:45.000Z",
       "artifactSha256": "db8c17fe32c8ec65b465130cad063e72aa7a4a763ba93551f45063f57f6873f5",
-      "commit": "00df8e6536bfd05ed149f18cf2dce09b501b520f",
+      "commit": "da564b318d2cf3a0bee08208010aac380946cf3c",
       "spike": "S4",
       "verdict": "pass",
       "readings": {
@@ -87,7 +87,7 @@
     "total": 52,
     "planned": false,
     "source": "verify-traceability --strict at a9cda8195",
-    "measuredCommit": "00df8e6536bfd05ed149f18cf2dce09b501b520f"
+    "measuredCommit": "da564b318d2cf3a0bee08208010aac380946cf3c"
   },
   "generatedAt": "2026-12-05T11:11:29.368Z",
   "cohort": {
