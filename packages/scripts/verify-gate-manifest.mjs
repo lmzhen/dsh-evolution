@@ -122,6 +122,12 @@ if (tableArmed) {
     while (end < lines.length && /^\|/.test(lines[end])) end += 1
     const actual = lines.slice(start, end).join('\n')
     if (actual !== renderTableBlock(expectedTableRows)) problems.push('the CONTRIBUTING gate table does not match the registry rendering — rerun gen-gate-manifest.mjs')
+    // Independent recompute (DCR-04/P1-10): count table rows straight from the
+    // Markdown, without the renderer used to generate it.
+    const physicalRows = lines.slice(start + 1, end).filter((line) => /^\|\s*\d+\s*\|/.test(line))
+    if (physicalRows.length !== expectedTableRows.length) {
+      problems.push('the CONTRIBUTING gate table has ' + physicalRows.length + ' physical row(s), the generated table has ' + expectedTableRows.length + ' — the view hid a row')
+    }
   }
 }
 
