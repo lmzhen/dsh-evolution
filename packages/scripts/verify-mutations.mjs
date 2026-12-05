@@ -388,7 +388,7 @@ if (probesWanted || listWanted) {
   }
   releaseLock()
   const summary = {
-    ok: failed.length === 0 && proven.length > 0,
+    ok: failed.length === 0 && cannotDecide.length === 0 && proven.length > 0,
     probes: probeResults.map((entry) => ({ ...entry, kind: probeKind(entry.status) })),
     proven: proven.length,
     cannotDecide: cannotDecide.length,
@@ -402,8 +402,10 @@ if (probesWanted || listWanted) {
   // A run where nothing was proven cannot be a pass: exit 2 when the only
   // outcome is cannot-decide, so a skipped probe set is not read as green
   // (SC1b-04).
+  // A run with ANY unproven selected probe is not a pass: one proven record used to
+  // make the whole probe set green while the rest could not be decided (P2-43).
   if (failed.length > 0) process.exit(1)
-  process.exit(proven.length === 0 && cannotDecide.length > 0 ? 2 : 0)
+  process.exit(cannotDecide.length > 0 || proven.length === 0 ? 2 : 0)
 }
 
 if (selfTest) {
