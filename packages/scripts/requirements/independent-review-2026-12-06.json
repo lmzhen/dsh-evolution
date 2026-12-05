@@ -1,0 +1,17 @@
+{
+  "reviewer": "requirements-reviewer-2026-12-06",
+  "reviewedAt": "2026-12-06",
+  "kind": "independent-requirements-review",
+  "items": [
+    { "id": "FR-CAND-01", "criterion": "AC-2", "verdict": "pass", "basis": "DCR-04; evolution-merge/tests/select-host.spec.ts deterministic subset; engine-substance stage order" },
+    { "id": "V2-DATA-02", "criterion": "AC-1", "verdict": "pass", "basis": "evolution-merge/src/domain/schema4.ts:31; pre-1b-backup.ts:41; state-migrate-v4.spec.ts" },
+    { "id": "V2-EXEC-01", "criterion": "AC-1", "verdict": "pass", "basis": "scan-run.ts:247-259; approve-command.ts:52-65; rg3b-runtime-target.spec.ts:36-59" },
+    { "id": "V2-LIFE-01", "criterion": "AC-1", "verdict": "pass", "basis": "command-defs.ts:32; command-catalog.ts:50; commands-v2.spec.ts:18,46" },
+    { "id": "V2-QUERY-01", "criterion": "AC-1", "verdict": "pass", "basis": "merge-view.ts:1; rg5-get-zero-write.spec.ts:7-14; read-convergence.spec.ts:32-39" },
+    { "id": "V2-UI-01", "criterion": "AC-1", "verdict": "pass", "basis": "Panel.ts:21,282-289; api.ts:193-195; panel.client.spec.ts:90-96" },
+    { "id": "V2-UI-02", "criterion": "AC-1", "verdict": "pass", "basis": "merge-view.ts:50; MergeRow.ts:24-39; panel.client.spec.ts:37-96" },
+    { "id": "V2-UI-03", "criterion": "AC-1", "verdict": "pass", "basis": "api.ts:168; Panel.ts:24-51,161-174; panel.client.spec.ts:133-182" },
+    { "id": "V2-WIRE-01", "criterion": "AC-1", "verdict": "pass", "basis": "wire.ts:66-150; merge-view.ts:104,117,139; wire.spec.ts:8-16" },
+    { "id": "V2-WIRE-02", "criterion": "AC-1", "verdict": "pass", "basis": "wire.ts:33-39,164-169; command-surface.spec.ts:5-19; merge-command.spec.ts:43-46" }
+  ]
+}

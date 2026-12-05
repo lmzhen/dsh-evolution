@@ -2637,10 +2637,10 @@
       "kind": "review",
       "verdict": "pass",
       "grade": "A",
-      "ref": "evolution-merge/src/domain/schema4.ts#schema4StatePath; evolution-merge/src/domain/pre-1b-backup.ts#statePath",
+      "ref": "packages/scripts/requirements/independent-review-2026-12-06.json#V2-DATA-02",
       "reviewer": "requirements-reviewer-2026-12-06",
       "checkedAt": "2026-12-06",
-      "note": "independent review by requirements-reviewer: PASS against code/test refs"
+      "note": "independent review artifact: independent-review-2026-12-06.json (verdict + code/test basis per item)"
     },
     {
       "id": "V2-EXEC-01",
@@ -2648,10 +2648,10 @@
       "kind": "review",
       "verdict": "pass",
       "grade": "A",
-      "ref": "evolution-merge/src/approve-command.ts#stageApprovedRow",
+      "ref": "packages/scripts/requirements/independent-review-2026-12-06.json#V2-EXEC-01",
       "reviewer": "requirements-reviewer-2026-12-06",
       "checkedAt": "2026-12-06",
-      "note": "independent review by requirements-reviewer: PASS against code/test refs"
+      "note": "independent review artifact: independent-review-2026-12-06.json (verdict + code/test basis per item)"
     },
     {
       "id": "V2-LIFE-01",
@@ -2659,10 +2659,10 @@
       "kind": "review",
       "verdict": "pass",
       "grade": "A",
-      "ref": "evolution-merge/src/command-defs.ts:32",
+      "ref": "packages/scripts/requirements/independent-review-2026-12-06.json#V2-LIFE-01",
       "reviewer": "requirements-reviewer-2026-12-06",
       "checkedAt": "2026-12-06",
-      "note": "independent review by requirements-reviewer: PASS against code/test refs"
+      "note": "independent review artifact: independent-review-2026-12-06.json (verdict + code/test basis per item)"
     },
     {
       "id": "V2-QUERY-01",
@@ -2670,10 +2670,10 @@
       "kind": "review",
       "verdict": "pass",
       "grade": "A",
-      "ref": "evolution-merge/src/surface/merge-view.ts + evolution-merge/src/domain/live-facts.ts",
+      "ref": "packages/scripts/requirements/independent-review-2026-12-06.json#V2-QUERY-01",
       "reviewer": "requirements-reviewer-2026-12-06",
       "checkedAt": "2026-12-06",
-      "note": "independent review by requirements-reviewer: PASS against code/test refs"
+      "note": "independent review artifact: independent-review-2026-12-06.json (verdict + code/test basis per item)"
     },
     {
       "id": "V2-UI-01",
@@ -2681,10 +2681,10 @@
       "kind": "review",
       "verdict": "pass",
       "grade": "A",
-      "ref": "evolution-merge-ui/src/client/MergeStore.ts + Panel.ts#QUEUES",
+      "ref": "packages/scripts/requirements/independent-review-2026-12-06.json#V2-UI-01",
       "reviewer": "requirements-reviewer-2026-12-06",
       "checkedAt": "2026-12-06",
-      "note": "independent review by requirements-reviewer: PASS against code/test refs"
+      "note": "independent review artifact: independent-review-2026-12-06.json (verdict + code/test basis per item)"
     },
     {
       "id": "V2-UI-02",
@@ -2692,10 +2692,10 @@
       "kind": "review",
       "verdict": "pass",
       "grade": "A",
-      "ref": "evolution-merge/src/surface/merge-view.ts#summary + evolution-merge-ui/src/client/MergeRow.ts",
+      "ref": "packages/scripts/requirements/independent-review-2026-12-06.json#V2-UI-02",
       "reviewer": "requirements-reviewer-2026-12-06",
       "checkedAt": "2026-12-06",
-      "note": "independent review by requirements-reviewer: PASS against code/test refs"
+      "note": "independent review artifact: independent-review-2026-12-06.json (verdict + code/test basis per item)"
     },
     {
       "id": "V2-UI-03",
@@ -2703,10 +2703,10 @@
       "kind": "review",
       "verdict": "pass",
       "grade": "A",
-      "ref": "evolution-merge-ui/src/client/Panel.ts + evolution-merge/src/surface/*",
+      "ref": "packages/scripts/requirements/independent-review-2026-12-06.json#V2-UI-03",
       "reviewer": "requirements-reviewer-2026-12-06",
       "checkedAt": "2026-12-06",
-      "note": "independent review by requirements-reviewer: PASS against code/test refs"
+      "note": "independent review artifact: independent-review-2026-12-06.json (verdict + code/test basis per item)"
     },
     {
       "id": "V2-WIRE-01",
@@ -2714,10 +2714,10 @@
       "kind": "review",
       "verdict": "pass",
       "grade": "A",
-      "ref": "evolution-merge/src/domain/merge-snapshot.ts:23,65,120 + surface/merge-view.ts",
+      "ref": "packages/scripts/requirements/independent-review-2026-12-06.json#V2-WIRE-01",
       "reviewer": "requirements-reviewer-2026-12-06",
       "checkedAt": "2026-12-06",
-      "note": "independent review by requirements-reviewer: PASS against code/test refs"
+      "note": "independent review artifact: independent-review-2026-12-06.json (verdict + code/test basis per item)"
     },
     {
       "id": "V2-WIRE-02",
@@ -2725,10 +2725,10 @@
       "kind": "review",
       "verdict": "pass",
       "grade": "A",
-      "ref": "evolution-merge/src/command-surface.ts + command-defs.ts",
+      "ref": "packages/scripts/requirements/independent-review-2026-12-06.json#V2-WIRE-02",
       "reviewer": "requirements-reviewer-2026-12-06",
       "checkedAt": "2026-12-06",
-      "note": "independent review by requirements-reviewer: PASS against code/test refs"
+      "note": "independent review artifact: independent-review-2026-12-06.json (verdict + code/test basis per item)"
     }
   ]
 }

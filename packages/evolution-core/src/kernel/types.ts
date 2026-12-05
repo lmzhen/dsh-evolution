@@ -6,7 +6,7 @@
  * `wireOf`). It does not own business state, IO, locks or scheduling.
  *
  * Reuse rules:
- *  - `Probe<T>` is the family's existing three-state read (`core/src/probe.ts`).
+ *  - `Probe<T>` is the family's existing three-state read (`evolution-core/src/probe.ts`).
  *  - `Decision<T>` is the family's existing Result (`platform/contract/result`).
  *  - `Store`/`Run`/`Ledger` are interfaces here; the production implementations
  *    are adapters over StoreKernel/Jobs/RunRegistry/reports, added by G5/G7.
