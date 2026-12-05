@@ -21,5 +21,5 @@ it('U2-03: a 404 carrying a family envelope is a business refusal, not "not moun
   const answer = await requestJson(doFetch, '/api/x')
   expect(answer.ok).toBe(false)
   if (answer.ok) return
-  expect(answer.failure).toMatchObject({ kind: 'refused', code: 'http-404', message: 'merge-body-not-found: merge body not found' })
+  expect(answer.failure).toMatchObject({ kind: 'refused', code: 'merge-body-not-found', message: 'merge body not found' })
 })

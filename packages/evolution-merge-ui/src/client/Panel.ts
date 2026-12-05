@@ -298,7 +298,7 @@ export function MergePanel(face: MergeFace): ReactNode {
   const taskBanner = view.counts.pending > 0
     ? createElement(TaskBanner, { count: view.counts.pending, text: t('task.pending') })
     : null
-  const list = uiState === 'ready' && queue.status === 'ready' ? createElement('div', { 'data-role': 'rows', id: 'merge-rows', role: 'tabpanel' }, visibleRows.map(row => createElement(MergeRow, { row, t, copy, sort: sortHandlers, openBoth, onDecide: face.decide === undefined ? undefined : decideRow, busy: deciding === row.id }))) : null
+  const list = uiState === 'ready' && queue.status === 'ready' ? createElement('div', { 'data-role': 'rows', id: 'merge-rows', role: 'tabpanel' }, visibleRows.map(row => createElement(MergeRow, { key: row.id, row, t, copy, sort: sortHandlers, openBoth, onDecide: face.decide === undefined ? undefined : decideRow, busy: deciding === row.id }))) : null
   const empty = uiState === 'empty' ? createElement('div', null, createElement('p', { 'data-role': 'note' }, t('empty.' + snapshot.queue)), createElement('p', { 'data-role': 'empty-scope' }, t('empty.scope'))) : null
   const staleViewFailure = snapshot.viewState === 'ready' ? snapshot.viewFailure : undefined
   const activeFailure = viewFailure !== undefined ? viewFailure : staleViewFailure !== undefined ? staleViewFailure : queue.failure
@@ -361,7 +361,7 @@ export function MergePanel(face: MergeFace): ReactNode {
                 createElement('button', { type: 'button', 'data-role': 'start-scan', onClick: () => { copy(view.startCommands.scan) } }, t('start.scan')),
                 createElement('button', { type: 'button', 'data-role': 'start-pair', onClick: () => { copy(view.startCommands.pair) } }, t('start.pair')),
                 createElement('button', { type: 'button', 'data-role': 'doctor', onClick: () => { copy(doctorCommand) } }, t('doctor.open'))))),
-          view.degraded ? createElement('p', { 'data-role': 'degraded' }, t('degraded') + ' ' + view.notes.join(',')) : null,
+          view.degraded ? createElement('div', { 'data-role': 'degraded' }, t('degraded'), createElement('ul', { className: 'evo-merge-degraded-notes' }, view.notes.map(note => createElement('li', { key: note }, note)))) : null,
           createElement('div', { 'data-role': 'footer-tools' },
             createElement('button', { type: 'button', 'data-role': 'history', onClick: () => { openHistory() } }, t('history')),
             createElement('button', { type: 'button', 'data-role': 'refresh', onClick: () => { store.refresh() } }, t('refresh')),

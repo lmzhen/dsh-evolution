@@ -239,10 +239,19 @@ export async function decide(rowId: string, verb: 'approve' | 'reject', sessionI
   if (response.status === 403) return { ok: false, failure: problem('forbidden', 403) }
   let body: unknown
   try { body = await response.json() } catch { return { ok: false, failure: problem('server', response.status) } }
-  if (response.status === 404) return { ok: false, failure: problem('unmounted', 404) }
-  if (!response.ok) return { ok: false, failure: problem('server', response.status) }
-  if (typeof body !== 'object' || body === null) return { ok: false, failure: problem('server', response.status) }
-  const record = body as { wireVersion?: unknown; ok?: unknown; message?: unknown; code?: unknown; runId?: unknown }
+  const envelope = typeof body === 'object' && body !== null
+    ? body as { wireVersion?: unknown; ok?: unknown; message?: unknown; code?: unknown; runId?: unknown }
+    : undefined
+  const familyCode = typeof envelope?.code === 'string' && envelope.code !== '' ? envelope.code : undefined
+  const familyMessage = typeof envelope?.message === 'string' && envelope.message !== '' ? envelope.message : undefined
+  if (response.status === 404) {
+    return { ok: false, failure: familyCode === undefined ? problem('unmounted', 404) : problem('refused', 404, familyCode, familyMessage) }
+  }
+  if (!response.ok) {
+    return { ok: false, failure: familyCode === undefined ? problem('server', response.status) : problem('refused', response.status, familyCode, familyMessage) }
+  }
+  if (envelope === undefined) return { ok: false, failure: problem('server', response.status) }
+  const record = envelope
   if (record.wireVersion !== 1 || typeof record.ok !== 'boolean' || typeof record.message !== 'string') return { ok: false, failure: problem('wire-version', response.status) }
   return { ok: true, payload: { ok: record.ok, message: record.message, ...(typeof record.code === 'string' ? { code: record.code } : {}), ...(typeof record.runId === 'string' ? { runId: record.runId } : {}) } }
 }

@@ -45,15 +45,20 @@ export async function requestJson<T>(doFetch: typeof fetch, path: string, init?:
     // U2-03: a family route can answer a BUSINESS 404/500 with its own envelope;
     // read the body before surrendering a 404 to the platform-admission reading.
     let detail: string | undefined
+    let familyCode: string | undefined
+    let familyMessage: string | undefined
     try {
       const body = await response.json() as { code?: unknown; message?: unknown }
       const code = typeof body.code === 'string' && body.code !== '' ? body.code : ''
       const message = typeof body.message === 'string' && body.message !== '' ? body.message : ''
+      if (code !== '') familyCode = code
+      if (message !== '') familyMessage = message
       if (code !== '' || message !== '') detail = code === '' ? message : message === '' ? code : code + ': ' + message
     } catch { /* a non-JSON non-2xx body changes nothing */ }
     if (failure.kind === 'unmounted') {
-      // A 404 WITH a family envelope is a business answer, not "not mounted".
-      if (detail !== undefined) return { ok: false, failure: { kind: 'refused', code: 'http-404', message: detail } }
+      // A 404 WITH a family envelope is a business answer, not "not mounted";
+      // preserve its code instead of replacing it with a transport label (P2-21).
+      if (detail !== undefined) return { ok: false, failure: { kind: 'refused', code: familyCode ?? 'http-404', message: familyMessage ?? detail } }
       return { ok: false, failure }
     }
     return { ok: false, failure: detail === undefined || failure.kind !== 'server' ? failure : { ...failure, detail } }

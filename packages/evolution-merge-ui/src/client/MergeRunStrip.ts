@@ -26,7 +26,7 @@ function runStrip(run: MergeRunView, t: Translate, copy: (command: string) => vo
     createElement('span', { key: 'id', 'data-role': 'run-id', title: run.id }, t('run.id') + ' ' + run.id),
     run.stage === undefined ? null : createElement('span', { key: 'stage', 'data-role': 'run-stage' }, t('stage.' + run.stage)),
     run.endedAt === undefined ? null : createElement('span', { key: 'ended', 'data-role': 'run-ended' }, t('run.endedAt') + ' ' + (formatLocalDateTime(run.endedAt) ?? '')),
-    run.failure === undefined ? null : createElement('span', { key: 'failure', 'data-role': 'run-failure', title: run.failure.detail }, t('run.failure') + ' ' + run.failure.code),
+    run.failure === undefined ? null : createElement('span', { key: 'failure', 'data-role': 'run-failure', title: run.failure.detail }, t('run.failure') + ' ' + run.failure.code + (run.failure.detail === undefined || run.failure.detail === '' ? '' : ' — ' + run.failure.detail)),
     run.currentPairKey === undefined ? null : createElement('span', { key: 'pair', 'data-role': 'run-current-pair' }, t('run.currentPair') + ' ' + run.currentPairKey),
     run.parentRunId === undefined ? null : createElement('span', { key: 'parent', 'data-role': 'run-parent' }, t('run.parent') + ' ' + run.parentRunId),
     run.resultRef === undefined ? null : createElement('span', { key: 'ref', 'data-role': 'run-result-ref', title: run.resultRef }, t('run.resultRef')),

@@ -62,6 +62,16 @@
       "pt": "Copiar comando de rejeição",
       "ru": "Скопировать команду отклонения"
     },
+    "action.resume": {
+      "zh": "复制恢复命令",
+      "en": "Copy resume command",
+      "ja": "再開コマンドをコピー",
+      "es": "Copiar el comando de reanudación",
+      "fr": "Copier la commande de reprise",
+      "de": "Fortsetzungs-Befehl kopieren",
+      "pt": "Copiar comando de retomada",
+      "ru": "Скопировать команду продолжения"
+    },
     "action.report": {
       "zh": "复制报告命令",
       "en": "Copy report command",

@@ -62,6 +62,16 @@
       "pt": "{n} meses atrás",
       "ru": "{n} мес. назад"
     },
+    "approvalAgeYears": {
+      "zh": "{n} 年前",
+      "en": "{n} yr ago",
+      "ja": "{n} 年前",
+      "es": "hace {n} años",
+      "fr": "il y a {n} ans",
+      "de": "vor {n} J.",
+      "pt": "{n} anos atrás",
+      "ru": "{n} г. назад"
+    },
     "approvalAgeNow": {
       "zh": "刚刚",
       "en": "Just now",
@@ -1241,6 +1251,16 @@
       "de": "vor 1 Monat",
       "pt": "1 mês atrás",
       "ru": "1 месяц назад"
+    },
+    "approvalAgeYears.one": {
+      "zh": "1 年前",
+      "en": "1 yr ago",
+      "ja": "1 年前",
+      "es": "hace 1 año",
+      "fr": "il y a 1 an",
+      "de": "vor 1 Jahr",
+      "pt": "1 ano atrás",
+      "ru": "1 год назад"
     },
     "approvalCount.one": {
       "zh": "1 项待我确认",

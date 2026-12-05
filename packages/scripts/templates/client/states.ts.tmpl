@@ -55,7 +55,7 @@ export function failureText(failure: RouteFailure, t: Translate): string {
     case 'unauthenticated': return t('failureUnauthorized')
     case 'forbidden': return t('failureForbidden')
     case 'unmounted': return t('failureUnmounted')
-    case 'server': return failure.status === 0 ? t('failureServer') : t('failureServer') + ' (HTTP ' + String(failure.status) + ')'
+    case 'server': return (failure.status === 0 ? t('failureServer') : t('failureServer') + ' (HTTP ' + String(failure.status) + ')') + (failure.detail === undefined ? '' : ' — ' + failure.detail)
     case 'refused': return failure.message
   }
 }

@@ -75,13 +75,22 @@ export function loading(state: PendingState): PendingState {
  * being shown the same line a slow answer shows.
  */
 export function loaded(state: PendingState, rows: readonly PendingRow[]): PendingState {
+  // The host reads the pending and executing windows separately; a record can
+  // cross the claim between the two reads and appear in both. One id renders
+  // one card; the executing copy is the newer truth (P1-07).
+  const byId = new Map<string, PendingRow>()
+  for (const row of rows) {
+    const previous = byId.get(row.id)
+    if (previous === undefined || row.status === 'executing') byId.set(row.id, row)
+  }
+  const unique = [...byId.values()]
   // Stale markers describe rows; a row that left the window takes its marker with it.
-  const live = new Set(rows.map(row => row.id))
+  const live = new Set(unique.map(row => row.id))
   return {
     ...state,
     refreshing: false,
     stale: state.stale.filter(id => live.has(id)),
-    view: rows.length === 0 ? { kind: 'empty' } : { kind: 'ready', rows },
+    view: unique.length === 0 ? { kind: 'empty' } : { kind: 'ready', rows: unique },
   }
 }
 

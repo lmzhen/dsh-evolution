@@ -101,7 +101,7 @@ export function MergeRow(props: { row: MergeRowView; t: Translate; copy: (comman
   }
   const facts = [
     ...(row.target === undefined ? [] : [{ label: t('row.target'), value: row.target }]),
-    ...(row.failure === undefined ? [] : [{ label: t('row.failure'), value: row.failure.code + (row.failure.retryable ? '' : ' · ' + t('row.noRetry')) }]),
+    ...(row.failure === undefined ? [] : [{ label: t('row.failure'), value: row.failure.code + (row.failure.message !== row.failure.code ? ' — ' + row.failure.message : '') + (row.failure.retryable ? '' : ' · ' + t('row.noRetry')) }]),
     ...(row.expired === undefined ? [] : [{ label: t('row.expired'), value: t('expired.' + row.expired) }]),
     ...(row.reasonCode === undefined && row.reason === undefined ? [] : [{ label: t('row.reason'), value: reasonText(t, row.reasonCode, row.reason ?? '') }]),
   ]

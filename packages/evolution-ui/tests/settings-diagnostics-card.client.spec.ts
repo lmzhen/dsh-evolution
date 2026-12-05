@@ -115,7 +115,7 @@ describe('diagnostics card', () => {
   it('renders a rejected read as a failure instead of staying in loading', async () => {
     const api = { view: vi.fn(async () => { throw new Error('diagnostics transport rejected') }) }
     renderCard({ t, api: api as never, fallback: FALLBACKS.diagnostics })
-    await waitFor(() => { expect(screen.getByText('读取失败，可以手动重试。')).toBeTruthy() })
+    await waitFor(() => { expect(screen.getByText(/读取失败，可以手动重试。/)).toBeTruthy() })
     expect(screen.queryByText('正在读取…')).toBeNull()
   })
 
@@ -126,7 +126,7 @@ describe('diagnostics card', () => {
         .mockResolvedValueOnce(ok(view)),
     }
     renderCard({ t, api: api as never, fallback: FALLBACKS.diagnostics })
-    await waitFor(() => { expect(screen.getByText('读取失败，可以手动重试。')).toBeTruthy() })
+    await waitFor(() => { expect(screen.getByText(/读取失败，可以手动重试。/)).toBeTruthy() })
     const retry = document.querySelector('[data-action="diag-retry"]')
     // The sentence promised a manual retry; a failure state without the control was a dead end.
     expect(retry).toBeTruthy()

@@ -64,6 +64,7 @@ const AGE_KEYS: Readonly<Record<string, MessageKey>> = Object.freeze({
   hours: 'approvalAgeHours',
   days: 'approvalAgeDays',
   months: 'approvalAgeMonths',
+  years: 'approvalAgeYears',
 })
 
 /** Which word one staged kind gets. */
