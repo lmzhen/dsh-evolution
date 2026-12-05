@@ -482,7 +482,7 @@ if (!argv.includes('--json')) console.log('argv-ci-parity: compared ' + parityCh
 // G2/M5: the registry is a LEDGER over these observations. It consumes this object instead of
 // re-deriving them (a second implementation of a discovery is how two counts start to differ).
 if (argv.includes('--json')) {
-  const payload = { schema: 1, manifestRows: manifestGates.length, familyVersion: familyVer === undefined ? null : familyVer, tableRows: tableRows.length, criteria: CRITERIA, observations, problems, notes }
+  const payload = { schema: 1, manifestRows: manifestGates.length, observedRows: manifestGates.length, familyVersion: familyVer === undefined ? null : familyVer, tableRows: tableRows.length, criteria: CRITERIA, observations, problems, notes }
   if (options.silent !== true) console.log(JSON.stringify(payload, null, 2))
   return { status: problems.length > 0 ? 1 : 0, json: payload }
 }

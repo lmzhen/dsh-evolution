@@ -155,32 +155,44 @@
             {
               "script": "gen-install-counts.mjs",
               "reason": "the counts come from the mirror tree and README, which the overlay does not carry",
-              "expiry": "release-phase wiring: add the step to the action or mark the row local-only"
+              "expiry": "0.66.0",
+              "owner": "scripts/gate-manifest",
+              "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             },
             {
               "script": "smoke-built-entries.mjs",
               "reason": "needs an installed platform scope; the local runner executes it, the publish job does not",
-              "expiry": "release-phase wiring: add the step to the action or mark the row local-only"
+              "expiry": "0.66.0",
+              "owner": "scripts/gate-manifest",
+              "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             },
             {
               "script": "gen-health-baseline.mjs",
               "reason": "the health-baseline corpus is produced from the TARGET machine's user skills (the family maintains it per machine); the CI overlay carries no user skills, so a CI run would produce an empty corpus rather than the real one",
-              "expiry": "release gate: the corpus is refreshed on the machine that owns it and its digest is recorded in the release readings; if a CI-side corpus is ever required, this row moves into the action"
+              "expiry": "0.66.0",
+              "owner": "scripts/gate-manifest",
+              "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             },
             {
               "script": "gen-line-manifest.mjs",
               "reason": "the bed manifest is generated from the MIRROR and ships from there; the validate job checks out the platform repo and copies only packages/evolution/**, so the committed artifact never reaches that tree (tried in CI on 2026-10-15: the generator derives ROOT from its own location, scanned packages/packages and died MODULE_NOT_FOUND; porcelain then saw the regenerated file as untracked)",
-              "expiry": "release gate: the three-part sequence (generate -> git status --porcelain -- **/files/line-manifest.json -> --check) runs in the mirror local/pre-tag gate; revisit if the release job ever ships the mirror packages/scripts tree into the checkout"
+              "expiry": "0.66.0",
+              "owner": "scripts/gate-manifest",
+              "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             },
             {
               "script": "verify-health-admission.mjs",
               "reason": "needs both local health corpora; on a machine without them it must report CANNOT DECIDE rather than pass",
-              "expiry": "release gate: run it in the mirror local/pre-tag lane and record the reading; move into the action if a CI corpus is ever required"
+              "expiry": "0.66.0",
+              "owner": "scripts/gate-manifest",
+              "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             },
             {
               "script": "verify-family-types.mjs",
               "reason": "judges the family sources against the overlay platform project graph; when every diagnostic is outside packages/evolution the row is CANNOT DECIDE on this machine (the build line owns the platform graph), which needs the installed overlay",
-              "expiry": "release gate: the row can move into the action once the platform project graph typechecks in the released checkout"
+              "expiry": "0.66.0",
+              "owner": "scripts/gate-manifest",
+              "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             },
             {
               "script": "verify-layout-sync-local.mjs",
@@ -192,17 +204,23 @@
             {
               "script": "verify-cross-process-read.mjs",
               "reason": "needs the build overlay's installed platform lib graph; the CI static checkout has no evolution-platform/node_modules, so the child process cannot resolve @deepseek-ai/dsh-atomic-write",
-              "expiry": "release gate: run on the build line after build-lib; move into the action if CI installs the platform dependency graph"
+              "expiry": "0.66.0",
+              "owner": "scripts/gate-manifest",
+              "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             },
             {
               "script": "verify-store-head.mjs",
               "reason": "needs the build overlay's installed platform lib graph; CI static cannot import the store's platform dependencies",
-              "expiry": "release gate: run on the build line after build-lib; move into the action if CI installs the platform dependency graph"
+              "expiry": "0.66.0",
+              "owner": "scripts/gate-manifest",
+              "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             },
             {
               "script": "verify-evolution-types.mjs",
               "reason": "the ratchet runs tsc over the overlay tree; the validate action does not carry the TypeScript toolchain plus the committed baseline in this checkout",
-              "expiry": "release wiring: add the step to the action or keep local-only"
+              "expiry": "0.66.0",
+              "owner": "scripts/gate-manifest",
+              "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             }
           ],
           "machineLocal": [],
@@ -1039,9 +1057,7 @@
                 "replace": "? new URL('./lib-preset-composition.mjs', import.meta.url)"
               },
               "expect": "red",
-              "note": "the installer regressed to the retired generated twin: gate-35 fails because the built-core import is gone",
-              "provenAt": "2026-11-30T08:49:14.088Z",
-              "provenSha": "6a9b980a21a699446499370d7476873d91ddede586b23f54449b31912b78ec0c"
+              "note": "the installer regressed to the retired generated twin: gate-35 fails because the built-core import is gone"
             },
             {
               "mutate": {
@@ -1050,9 +1066,7 @@
                 "replace": "#!/usr/bin/env node\nconst withoutComments = (text) => text"
               },
               "expect": "red",
-              "note": "a second comment stripper in the tooling: the guard bans any .mjs under scripts/ other than lib-source-text.mjs from defining one BY NAME (stripComments|withoutComments|stripBlockComments) or by the block-comment regex literal - my first attempt used a .ts file and an unlisted name, which is why it stayed green",
-              "provenAt": "2026-11-30T08:49:14.091Z",
-              "provenSha": "99da5da4ee548f64dfe1d986bf8fb466fb161f5b81a15709fa22cb34e259c057"
+              "note": "a second comment stripper in the tooling: the guard bans any .mjs under scripts/ other than lib-source-text.mjs from defining one BY NAME (stripComments|withoutComments|stripBlockComments) or by the block-comment regex literal - my first attempt used a .ts file and an unlisted name, which is why it stayed green"
             },
             {
               "mutate": {
@@ -1061,9 +1075,7 @@
                 "replace": "import type {} from '@deepseek-ai/dsh-evolution-core'\nconst ATOMIC_PROBE = renameSync('.tmp/probe', 'probe')"
               },
               "expect": "red",
-              "note": "renameSync co-occurring with a .tmp staging name outside the one atomic-write implementation: that co-occurrence IS the rule",
-              "provenAt": "2026-11-30T08:49:14.092Z",
-              "provenSha": "443fa4266f63f902cfb6a9056133841fd1d24bf841aac9aaf3b5baf3f8830fbf"
+              "note": "renameSync co-occurring with a .tmp staging name outside the one atomic-write implementation: that co-occurrence IS the rule"
             },
             {
               "mutate": {
@@ -1072,9 +1084,7 @@
                 "replace": "import type {} from '@deepseek-ai/dsh-evolution-core'\nconst PLAIN_PROBE = typeof v === 'object' && v !== null && !Array.isArray(v)"
               },
               "expect": "red",
-              "note": "the plain-object clause inlined into a plugin TypeScript source: rule A allows it only in the home or in a GENERATED file naming the home (the .mjs tooling files are a declared exception, so the probe goes into src)",
-              "provenAt": "2026-11-30T08:49:14.093Z",
-              "provenSha": "443fa4266f63f902cfb6a9056133841fd1d24bf841aac9aaf3b5baf3f8830fbf"
+              "note": "the plain-object clause inlined into a plugin TypeScript source: rule A allows it only in the home or in a GENERATED file naming the home (the .mjs tooling files are a declared exception, so the probe goes into src)"
             },
             {
               "mutate": {
@@ -1083,9 +1093,7 @@
                 "replace": "const SUBAGENT_OWNER = 'evolution-core/src/subagent/channel-missing.ts'"
               },
               "expect": "red",
-              "note": "the single-caller guard requires the channel owner file to exist; pointing the merged scanner's owner constant at a missing file makes the real tree red",
-              "provenAt": "2026-11-30T08:49:14.094Z",
-              "provenSha": "6f5c0bf120f52261a4cf677ea278ea9677c43d23e1a76338731a5a566476d2e8"
+              "note": "the single-caller guard requires the channel owner file to exist; pointing the merged scanner's owner constant at a missing file makes the real tree red"
             }
           ],
           "gate-48": [
@@ -1098,7 +1106,8 @@
               "expect": "red",
               "note": "the bed manifest is derived from the in-repo roster: changing the derived relPath root makes the committed artifact stale, so --check must red. The anchor is the generator source, not a count, so a future roster change cannot silently unhook it.",
               "provenAt": "2026-12-05T15:44:00.697Z",
-              "provenSha": "eff42b4321f0ba4fa56e8b4aec5fedf7f5d733d527bdfa90112171fdec104b3e"
+              "provenSha": "eff42b4321f0ba4fa56e8b4aec5fedf7f5d733d527bdfa90112171fdec104b3e",
+              "mode": "freshness"
             }
           ],
           "gate-17": [
@@ -1109,9 +1118,7 @@
                 "replace": "\"id\": \"gate-17x\""
               },
               "expect": "red",
-              "note": "breaking one declaration id breaks the closure both ways, so the doc-facts gate must red: this is the replacement evidence for the real-tree pass retired from guard-scripts.spec.ts (G5 step 3)",
-              "provenAt": "2026-10-14T07:48:55.098Z",
-              "provenSha": "a53db5bf2f8ce2a784ebd942f26d9a9326445a9e33ef0e0a229c55f7f251220d"
+              "note": "breaking one declaration id breaks the closure both ways, so the doc-facts gate must red: this is the replacement evidence for the real-tree pass retired from guard-scripts.spec.ts (G5 step 3)"
             }
           ],
           "gate-08": [
@@ -1137,7 +1144,8 @@
               "expect": "red",
               "note": "a hand edit in a generated artifact must fail the four-channel parity guard before the byte-freshness check even runs; replacement evidence for the retired real-tree pass",
               "provenAt": "2026-12-05T15:42:44.780Z",
-              "provenSha": "d58c6d1327b9b9f168bc87866821ae716030da8157eb898d4317e7714460cb3f"
+              "provenSha": "d58c6d1327b9b9f168bc87866821ae716030da8157eb898d4317e7714460cb3f",
+              "mode": "freshness"
             }
           ],
           "gate-22": [
@@ -1149,8 +1157,7 @@
               },
               "expect": "red",
               "note": "a stale step count in the doc the table feeds",
-              "provenAt": "2026-11-30T13:35:45.678Z",
-              "provenSha": "f26b9229888db43fdd346bfad1e2b29521286a4912a69a799453ec5164bee576"
+              "mode": "freshness"
             }
           ],
           "gate-45": [
@@ -1161,9 +1168,7 @@
                 "replace": "\"rows\": 60"
               },
               "expect": "cannot-decide",
-              "note": "corrupting the checks fact kind leaves the ledger unable to read its own register: the honest verdict is cannot-decide and NOT green (a green here would be the defect). Measured 2026-10-15: the check returns cannot-decide that disagrees with the live measurement: the ledger reports the drift and both numbers",
-              "provenAt": "2026-10-15T05:15:54.284Z",
-              "provenSha": "34b4dd4370b79c69984ea06b8a5965ed5b40a7fcb5a5f04ce6f6bf83abbca432"
+              "note": "corrupting the checks fact kind leaves the ledger unable to read its own register: the honest verdict is cannot-decide and NOT green (a green here would be the defect). Measured 2026-10-15: the check returns cannot-decide that disagrees with the live measurement: the ledger reports the drift and both numbers"
             }
           ],
           "gate-06": [
@@ -1187,9 +1192,7 @@
                 "replace": "import type {} from '@deepseek-ai/dsh-evolution-core'\nconst DSH_HOME_PROBE = process.env.DSH_HOME"
               },
               "expect": "red",
-              "note": "a DSH_HOME read introduced outside evolution-core/src: rule N1 is zero-tolerance, so the guard names the file and the line",
-              "provenAt": "2026-10-14T07:49:22.928Z",
-              "provenSha": "84a07c426afba8df3042bc7deaa61505bfb77ec98922192d4c226251d4b11b97"
+              "note": "a DSH_HOME read introduced outside evolution-core/src: rule N1 is zero-tolerance, so the guard names the file and the line"
             }
           ],
           "gate-40": [
@@ -1200,9 +1203,7 @@
                 "replace": "import type {} from '@deepseek-ai/dsh-evolution-core'\nconst IO_DISCIPLINE_PROBE = writeFileSync('/tmp/nope', 'x')"
               },
               "expect": "red",
-              "note": "a raw writeFileSync call introduced outside the write facade: the io-discipline rule bans the raw disk write in domain src",
-              "provenAt": "2026-10-14T07:52:14.854Z",
-              "provenSha": "84a07c426afba8df3042bc7deaa61505bfb77ec98922192d4c226251d4b11b97"
+              "note": "a raw writeFileSync call introduced outside the write facade: the io-discipline rule bans the raw disk write in domain src"
             }
           ],
           "gate-38": [
@@ -1215,7 +1216,8 @@
               "expect": "red",
               "note": "a generated summary lookup that returns an empty string: verify-command-table requires every table entry to carry a non-empty summary (C7 shape)",
               "provenAt": "2026-12-05T15:43:47.829Z",
-              "provenSha": "3cf504b0a6b5696c102e73d6d0eb525de5912b1797049d862cf7a809aceca5e6"
+              "provenSha": "3cf504b0a6b5696c102e73d6d0eb525de5912b1797049d862cf7a809aceca5e6",
+              "mode": "freshness"
             }
           ],
           "gate-10": [
@@ -1241,7 +1243,8 @@
               "expect": "red",
               "note": "a hand edit to one of the three GENERATED patches: by the guard its own header states, a hand edit of any patch is drift by definition, because bundle-rows.json is the single source and the generator --check proves currency",
               "provenAt": "2026-12-05T15:42:43.658Z",
-              "provenSha": "6fc977fe784fd2fc975cdf194000a34530655bd5fcf01ca4794d86339fb7ac25"
+              "provenSha": "6fc977fe784fd2fc975cdf194000a34530655bd5fcf01ca4794d86339fb7ac25",
+              "mode": "freshness"
             }
           ],
           "gate-37": [
@@ -1317,9 +1320,7 @@
                 "replace": "    cause: { kind: 'invariant-violation' },"
               },
               "expect": "red",
-              "note": "the empty-profile guard stops declaring its own cause kind: the vacuum fixture asserts what an empty input must produce, so a wrong kind is a wrong verdict for it",
-              "provenAt": "2026-12-05T15:43:59.169Z",
-              "provenSha": "0be78ffcff7f4f0ac112429821b257582d77045bdafbb166367ba68fed65be29"
+              "note": "the empty-profile guard stops declaring its own cause kind: the vacuum fixture asserts what an empty input must produce, so a wrong kind is a wrong verdict for it"
             }
           ],
           "gate-20": [
@@ -1395,9 +1396,7 @@
                 "replace": "import type { ApprovalApi, PendingRow } from './api.ts'\nconst FACE_PROBE = 'dsh web'"
               },
               "expect": "red",
-              "note": "a cross-face instruction (dsh web) placed in a string literal inside a client half: rule B bans exactly those literals, and this file is inside src/client so it is in the scan surface (the plugin sources are not)",
-              "provenAt": "2026-10-14T08:29:21.275Z",
-              "provenSha": "2b609a0d6b33eeb6e55f5858b44f7a89b3b0d584635b6c61b72f94be4e41f96a"
+              "note": "a cross-face instruction (dsh web) placed in a string literal inside a client half: rule B bans exactly those literals, and this file is inside src/client so it is in the scan surface (the plugin sources are not)"
             }
           ],
           "gate-19": [
@@ -1421,9 +1420,7 @@
                 "replace": ""
               },
               "expect": "red",
-              "note": "a root row whose package NAME is dropped: the guard fails loud on a row it cannot attribute to either side (a parse-shape failure must never pass silently), which is the second of its two judgements; the agreement comparison cannot fire here because no derived consumer declares a root",
-              "provenAt": "2026-10-14T08:32:28.937Z",
-              "provenSha": "c257ed0fe7100b16158830e0997f889da8e1e2e4e4e2d555662b17fc69484859"
+              "note": "a root row whose package NAME is dropped: the guard fails loud on a row it cannot attribute to either side (a parse-shape failure must never pass silently), which is the second of its two judgements; the agreement comparison cannot fire here because no derived consumer declares a root"
             }
           ],
           "gate-25": [
@@ -1436,7 +1433,8 @@
               "expect": "red",
               "note": "removing a card namespace from the generated client view leaves an owner with registry rows but no card: judgement C compares the generated view against the registry owner set, so an owner without a card is its subject",
               "provenAt": "2026-12-05T15:43:16.343Z",
-              "provenSha": "26574349873d633b929dc0b5c5dea64a3a33abec72235fd4f9c9042e07e82583"
+              "provenSha": "26574349873d633b929dc0b5c5dea64a3a33abec72235fd4f9c9042e07e82583",
+              "mode": "freshness"
             }
           ],
           "gate-23": [
@@ -1473,9 +1471,7 @@
                 "replace": "      { id: 'N9', armedWhen: 'path-exists', subjects: [CORE_SRC + '/threats-probe.ts'] },"
               },
               "expect": "red",
-              "note": "the single path-armed rule pointed at a file that does not exist: the arming audit re-checks these paths itself instead of trusting the report counters, because deleting a subject used to leave the family count above zero and the rule went silently unarmed",
-              "provenAt": "2026-10-14T08:37:13.545Z",
-              "provenSha": "e3de8de517159eb3500246cab38fa3b13d85b7c67491c8969695543fda04220f"
+              "note": "the single path-armed rule pointed at a file that does not exist: the arming audit re-checks these paths itself instead of trusting the report counters, because deleting a subject used to leave the family count above zero and the rule went silently unarmed"
             }
           ],
           "gate-56": [
@@ -1488,7 +1484,8 @@
               "expect": "red",
               "note": "the settings about constant is generated into RELATIVE; pointing the generator at a missing path makes --check red instead of silently rewriting an unread file",
               "provenAt": "2026-11-14T18:20:29.657Z",
-              "provenSha": "41df9fc3477623bc05b26dcb53d62db4425e2dd668460cf0a2f3bdaebc82bff1"
+              "provenSha": "41df9fc3477623bc05b26dcb53d62db4425e2dd668460cf0a2f3bdaebc82bff1",
+              "mode": "freshness"
             }
           ],
           "gate-58": [
@@ -1501,7 +1498,8 @@
               "expect": "red",
               "note": "the guard token is generated from guards.ts; pointing the generator at a missing source makes --check red instead of rewriting a stale token",
               "provenAt": "2026-11-14T18:23:15.710Z",
-              "provenSha": "dad3cfa10d4a059c8a287ea2d2f3fcb2e330f86211d802c24b0edde2e5944711"
+              "provenSha": "dad3cfa10d4a059c8a287ea2d2f3fcb2e330f86211d802c24b0edde2e5944711",
+              "mode": "freshness"
             }
           ],
           "gate-59": [
@@ -1514,7 +1512,8 @@
               "expect": "red",
               "note": "the client token constant is generated into RELATIVE; changing the target makes --check red instead of silently rewriting an unread file",
               "provenAt": "2026-11-14T18:23:17.089Z",
-              "provenSha": "abcf151380eb95a3ecd24a6a89e2b3a6697614c36b2d65c311d53d7836f1605f"
+              "provenSha": "abcf151380eb95a3ecd24a6a89e2b3a6697614c36b2d65c311d53d7836f1605f",
+              "mode": "freshness"
             }
           ],
           "gate-60": [
@@ -1527,7 +1526,8 @@
               "expect": "red",
               "note": "the parameter client view is generated from the labels; changing one label makes the committed view stale, so --check must red",
               "provenAt": "2026-11-14T18:23:18.690Z",
-              "provenSha": "1cc5396a32bc2d1689415f49c8a751049cf26a781a8d3befbf95bd7aa54528b7"
+              "provenSha": "1cc5396a32bc2d1689415f49c8a751049cf26a781a8d3befbf95bd7aa54528b7",
+              "mode": "freshness"
             }
           ],
           "gate-57": [
@@ -1540,7 +1540,8 @@
               "expect": "red",
               "note": "each bundle patch is generated at target; pointing the generator at a missing file makes --check report the committed patch stale",
               "provenAt": "2026-11-14T18:25:33.930Z",
-              "provenSha": "792020ec03fde7a9930a6065e5de349e0be2d95fce7e50239017426f87b8f8b4"
+              "provenSha": "792020ec03fde7a9930a6065e5de349e0be2d95fce7e50239017426f87b8f8b4",
+              "mode": "freshness"
             }
           ],
           "gate-61": [
@@ -1553,7 +1554,8 @@
               "expect": "red",
               "note": "PARAMETERS.md is generated at docsPath(root); changing the target makes --check see no previous file and red",
               "provenAt": "2026-11-14T18:25:35.713Z",
-              "provenSha": "3cb1c947c5b52527a23049343ffb567ddc70136b522865cb5a30bc09dcea6ea4"
+              "provenSha": "3cb1c947c5b52527a23049343ffb567ddc70136b522865cb5a30bc09dcea6ea4",
+              "mode": "freshness"
             }
           ],
           "gate-62": [
@@ -1566,7 +1568,8 @@
               "expect": "red",
               "note": "the requirements/traceability docs are generated at docsPaths(root); a shifted root makes --check red instead of writing outside the tree",
               "provenAt": "2026-11-14T18:25:38.767Z",
-              "provenSha": "7d857f6fe770d9bbd44523ea43df2e20a225563871236a8c9c4f34ed090b7cce"
+              "provenSha": "7d857f6fe770d9bbd44523ea43df2e20a225563871236a8c9c4f34ed090b7cce",
+              "mode": "freshness"
             }
           ],
           "gate-77": [
@@ -1772,9 +1775,7 @@
                 "replace": "if (accountWanted) process.exit(1)"
               },
               "expect": "red",
-              "note": "the coverage gate must be able to go red: forcing its account exit to 1 proves the gate truly consumes cannotDecide, instead of exempting the ledger itself",
-              "provenAt": "2026-11-14T19:16:31.936Z",
-              "provenSha": "1f3a88e5c289b98b957faa4d8f350b531196553fcad3e8bc666e5ddbd4f48b6e"
+              "note": "the coverage gate must be able to go red: forcing its account exit to 1 proves the gate truly consumes cannotDecide, instead of exempting the ledger itself"
             }
           ],
           "gate-90": [

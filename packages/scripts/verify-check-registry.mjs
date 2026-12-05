@@ -89,6 +89,9 @@ if (gateRun.status !== 0 || gateRun.json === null) {
   process.exit(2)
 }
 const observations = Array.isArray(gateRun.json.observations) ? gateRun.json.observations : []
+// P1-10: `live=0` is only a measured zero when the meta-gate actually scanned rows.
+// An empty scan is cannot-decide, never green.
+const observedRows = Number.isInteger(gateRun.json.observedRows) ? gateRun.json.observedRows : 0
 const liveCount = (criterion) => observations.filter((entry) => entry.criterion === criterion).length
 
 // --- the register: a gap is a debt with a measured size, an expiry and an owner --------------
@@ -101,7 +104,11 @@ addAxis('closure', missingDeclarations.length + staleDeclarations.length, missin
 for (const [axis, criterion] of [['argv-ci-parity', 'argv-ci-parity'], ['executability', 'executability'], ['no-placeholders', 'no-placeholders'], ['expiry-due', 'expiry-due'], ['falsifiability-carrier', 'falsifiability-carrier']]) {
   const live = liveCount(criterion)
   const entry = registeredOf(axis)
-  if (live === 0) { addAxis(axis, 0, 'pass', 'no live observation'); continue }
+  if (live === 0) {
+    if (observedRows === 0) addAxis(axis, 0, 'cannot-decide', 'the meta-gate observed zero rows - an empty scan is not a pass')
+    else addAxis(axis, 0, 'pass', 'measured zero across ' + String(observedRows) + ' row(s)')
+    continue
+  }
   if (entry === undefined) { addAxis(axis, live, 'fail', 'a live gap is not registered - a bare number is not a debt'); continue }
   if (entry.rows !== live) { addAxis(axis, live, 'fail', 'the register says ' + entry.rows + ' row(s), the live observation says ' + live + ' (drift: the debt changed size)'); continue }
   addAxis(axis, live, 'registered', 'registered until ' + entry.expiry + ' (owner ' + entry.owner + ')')
@@ -109,7 +116,11 @@ for (const [axis, criterion] of [['argv-ci-parity', 'argv-ci-parity'], ['executa
 // ── measured axes (W9 S4): both now have a data source, so a live gap is a debt, not prose ──
 const addMeasuredAxis = (axis, live, detail) => {
   const entry = registeredOf(axis)
-  if (live === 0) { addAxis(axis, 0, 'pass', detail); return }
+  if (live === 0) {
+    if (observedRows === 0) addAxis(axis, 0, 'cannot-decide', detail + ' — the meta-gate observed zero rows')
+    else addAxis(axis, 0, 'pass', detail + ' — measured zero across ' + String(observedRows) + ' row(s)')
+    return
+  }
   if (entry === undefined) { addAxis(axis, live, 'fail', detail + ' — the gap is not registered (a bare number is not a debt)'); return }
   if (entry.rows !== live) { addAxis(axis, live, 'fail', 'the register says ' + entry.rows + ' row(s), the live observation says ' + live + ' — ' + detail); return }
   addAxis(axis, live, 'registered', 'registered until ' + entry.expiry + ' (owner ' + entry.owner + '): ' + detail)

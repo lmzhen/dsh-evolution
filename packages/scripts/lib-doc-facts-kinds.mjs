@@ -515,11 +515,25 @@ function kindGateSet(context) {
           out.push(`${FACTS_ASSET}: fact ${fact.id} register ${kind} has an entry without ${field} — name the script and the reason`)
         }
       }
-      // A debt names how it ends (expiry) or who owns the permanent exception (owner).
-      const expiring = typeof entry?.expiry === 'string' && entry.expiry.trim() !== ''
+      // A debt names how it ends (expiry, which must be a version) or who owns the
+      // permanent exception (owner). Prose expiries cannot be evaluated (P2-46).
+      const expiry = typeof entry?.expiry === 'string' ? entry.expiry.trim() : ''
       const owned = typeof entry?.owner === 'string' && entry.owner.trim() !== ''
-      if (!expiring && !owned) out.push(`${FACTS_ASSET}: fact ${fact.id} register ${kind} entry ${JSON.stringify(entry?.script ?? '?')} has neither expiry nor owner`)
+      if (expiry !== '') {
+        const current = familyVersion(root)
+        const reached = versionReached(current, expiry)
+        if (reached === null) out.push(`${FACTS_ASSET}: fact ${fact.id} register ${kind} entry ${JSON.stringify(entry?.script ?? '?')} expiry "${expiry}" is not a version, so it can never be evaluated`)
+        else if (reached === true) out.push(`${FACTS_ASSET}: fact ${fact.id} register ${kind} entry ${JSON.stringify(entry?.script ?? '?')} expired at ${expiry} (family is ${current})`)
+      } else if (!owned) {
+        out.push(`${FACTS_ASSET}: fact ${fact.id} register ${kind} entry ${JSON.stringify(entry?.script ?? '?')} has neither a version expiry nor an owner`)
+      }
     }
+  }
+  for (const entry of machine.workflowSteps ?? []) {
+    if (typeof entry?.script !== 'string' || entry.script.trim() === '' || typeof entry?.reason !== 'string' || entry.reason.trim() === '') {
+      out.push(`${FACTS_ASSET}: fact ${fact.id} workflowSteps has an entry without script|reason`)
+    }
+    if (typeof entry?.owner !== 'string' || entry.owner.trim() === '') out.push(`${FACTS_ASSET}: fact ${fact.id} workflowSteps entry ${JSON.stringify(entry?.script ?? '?')} has no owner`)
   }
   const executed = new Set([...text.matchAll(/scripts\/([A-Za-z0-9._-]+\.mjs)/g)].map(match => match[1]))
   // W10 M3b2: the action may run a REGISTRY LANE instead of naming every script. A lane covers the

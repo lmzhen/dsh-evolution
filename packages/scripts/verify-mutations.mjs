@@ -81,6 +81,7 @@ const anchorState = (gate) => {
     let text
     try { text = readFileSync(resolvePath(REPO_ROOT, rel), 'utf8') } catch { return 'broken' }
     if (text.split(find).length - 1 !== 1) return 'broken'
+    if (typeof record.provenSha === 'string' && createHash('sha256').update(text).digest('hex') !== record.provenSha) return 'broken'
   }
   return 'ok'
 }
@@ -104,6 +105,9 @@ const counts = {
   cannotDecide: entries.filter((e) => e.status === 'cannot-decide').length,
   exempt: entries.filter((e) => e.status === 'exempt').length,
   redProven: entries.filter((e) => e.status === 'recorded' && (records[e.id] ?? []).some((r) => r.expect === 'red' && typeof r.provenAt === 'string')).length,
+  // P2-45: a generated-artifact freshness proof is not behavioral falsification.
+  // Keep the two in separate columns instead of inflating one "redProven" number.
+  freshnessRedProven: entries.filter((e) => e.status === 'recorded' && (records[e.id] ?? []).length > 0 && (records[e.id] ?? []).every((r) => r.mode === 'freshness') && (records[e.id] ?? []).some((r) => r.expect === 'red' && typeof r.provenAt === 'string')).length,
   unstamped: entries.filter((e) => e.status === 'recorded' && !(records[e.id] ?? []).every((r) => typeof r.provenAt === 'string')).length,
 }
 const accountWanted = (process.argv.includes('--coverage') || (!process.argv.includes('--only') && !process.argv.includes('--self-test'))) && !process.argv.includes('--probes') && !process.argv.includes('--list')
@@ -112,7 +116,7 @@ else if (accountWanted) {
   const exemptIds = entries.filter((e) => e.status === 'exempt').map((e) => e.id)
   if (exemptIds.length > 0) console.log('verify-mutations: EXEMPT ' + String(exemptIds.length) + ' check(s) (registered with reason + expiry, printed every run): ' + exemptIds.join(', '))
   const unstampedIds = entries.filter((e) => e.status === 'recorded' && !(records[e.id] ?? []).every((r) => typeof r.provenAt === 'string')).map((e) => e.id)
-  console.log('verify-mutations --coverage: ' + gates.length + ' gate(s): recorded=' + counts.recorded + ' unstamped=' + counts.unstamped + (unstampedIds.length > 0 ? ' (' + unstampedIds.slice(0, 6).join(',') + ')' : '') + ' cannotDecide=' + counts.cannotDecide + ' redProven=' + counts.redProven)
+  console.log('verify-mutations --coverage: ' + gates.length + ' gate(s): recorded=' + counts.recorded + ' unstamped=' + counts.unstamped + (unstampedIds.length > 0 ? ' (' + unstampedIds.slice(0, 6).join(',') + ')' : '') + ' cannotDecide=' + counts.cannotDecide + ' redProven=' + counts.redProven + ' behavior=' + (counts.redProven - counts.freshnessRedProven) + ' freshness=' + counts.freshnessRedProven)
   const missing = entries.filter((e) => e.status === 'cannot-decide')
   for (const entry of missing.slice(0, 8)) console.log('  - ' + entry.id + ': ' + entry.why)
   if (missing.length > 8) console.log('  ... ' + (missing.length - 8) + ' more')
