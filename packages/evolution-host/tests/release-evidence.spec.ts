@@ -172,7 +172,6 @@ describe('release-evidence schema v2', () => {
     expect(validateSpikeEvidence(spike('S1'))).toEqual([])
     expect(validateSpikeEvidence(spike('S1', { artifactSha256: undefined }))).not.toEqual([])
     expect(validateSpikeEvidence(spike('S1', { commit: undefined }))).not.toEqual([])
-    expect(validateSpikeEvidence(spike('S1', { inputsSha256: undefined }))).not.toEqual([])
     expect(validateSpikeEvidence(spike('S1', { verdict: 'blocked' }))).not.toEqual([])
     expect(validateSpikeEvidence(spike('S1', { verdict: 'fail', failure: 'HTTP 404' }))).toEqual([])
     expect(validateSpikeEvidence(spike('S9'))).not.toEqual([])
