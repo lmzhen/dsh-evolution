@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedBy": "packages/scripts/verify-mutations.mjs --probes",
-  "generatedAt": "2026-12-05T15:55:08.407Z",
+  "generatedAt": "2026-12-05T20:35:29.428Z",
   "records": [
     {
       "probe": "beh-approval-owner-audit",
@@ -83,8 +83,8 @@
     },
     {
       "probe": "decl-client-seats",
-      "signature": "8c30cbeec49f438741786b4bed601e11692f6e8f4a89e9cb10d39742a73b012f",
-      "provenAt": "2026-12-05T11:03:20.828Z",
+      "signature": "d05ef1f164d9b34ada558c95593c0b83661982b1f7376cc519e885facc1f25b1",
+      "provenAt": "2026-12-05T20:32:16.842Z",
       "tree": "overlay"
     },
     {
@@ -107,20 +107,20 @@
     },
     {
       "probe": "decl-dependency-closure",
-      "signature": "aa94dbd3ab3c44a4530a09596d40293d74947d4866776517e36df80236c1c2c3",
-      "provenAt": "2026-12-05T11:03:20.833Z",
+      "signature": "84483d0bc7035da75b33aedf8c89a40c527a49a3a6d0f2da4a0f75fc36afcdd5",
+      "provenAt": "2026-12-05T20:33:19.714Z",
       "tree": "overlay"
     },
     {
       "probe": "decl-doc-facts",
-      "signature": "194fca58c228899167f78c5282b51d186831203b95481375ba537471af05d4f5",
-      "provenAt": "2026-12-05T11:03:20.848Z",
+      "signature": "40b6f5d480343904afa917a3ef55688886beef8ff839648d711e004858e481e1",
+      "provenAt": "2026-12-05T20:35:29.414Z",
       "tree": "overlay"
     },
     {
       "probe": "decl-platform-contract",
-      "signature": "abf8c159428033c2bd359a3ea5b6e47e1a92a2b1d984d8d881b09adbd3e59df7",
-      "provenAt": "2026-12-05T11:03:20.835Z",
+      "signature": "e53abd0d965e00d640729058eee9baaafd237d3841f4a4731571d9b8a0f77071",
+      "provenAt": "2026-12-05T20:34:27.749Z",
       "tree": "overlay"
     },
     {
