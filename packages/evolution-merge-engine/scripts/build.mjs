@@ -16,8 +16,13 @@ function hasEsbuild() {
   try {
     createRequire(import.meta.url).resolve('esbuild')
     return true
-  } catch {
-    return false
+  } catch { /* pnpm layouts hide it from this package; walk ancestors like bundle-source */ }
+  const bin = process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild'
+  for (let dir = root; ; dir = dirname(dir)) {
+    for (const base of [dir, join(dir, 'upstream')]) {
+      if (existsSync(join(base, 'node_modules', '.bin', bin))) return true
+    }
+    if (dirname(dir) === dir) return false
   }
 }
 if (!hasEsbuild()) {
