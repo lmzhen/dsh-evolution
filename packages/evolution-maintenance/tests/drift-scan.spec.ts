@@ -38,4 +38,29 @@ describe('snapshotFromLibrary', () => {
     const signals = report.skills[0]?.signals ?? []
     expect(signals.find(signal => signal.id === 'quality_low')?.verdict).toBe('unknown')
   })
+
+  it('scans support files from their own base and carries the completeness verdict', async () => {
+    const pointed: SkillLibraryLike = {
+      async list() {
+        return [{ name: 's' }]
+      },
+      async read() {
+        return '# S\n\nIntro.\n\n> 详见 references/alpha.md\n'
+      },
+    }
+    const snapshots = await snapshotFromLibrary(pointed, {
+      supportFiles: new Map([['s', ['references/alpha.md', 'references/proxy.md']]]),
+      supportContents: new Map([['s', {
+        files: new Map([['references/alpha.md', '## Alpha\n\nSee proxy.md.\n']]),
+        complete: true,
+      }]]),
+    })
+    const snapshot = snapshots[0]
+    const child = snapshot?.supportCitations?.get('references/alpha.md')
+    expect(child?.refs.map(ref => ({ base: ref.base, target: ref.target }))).toEqual([{ base: 'file', target: 'references/proxy.md' }])
+    expect(snapshot?.supportCitationsComplete).toBe(true)
+    const report = computeDriftSignals(snapshots)
+    const pointer = report.skills[0]?.signals.find(signal => signal.id === 'pointer_missing')
+    expect(pointer?.verdict).toBe('pass')
+  })
 })

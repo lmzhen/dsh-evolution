@@ -1,6 +1,6 @@
 // @tier fast
 import { describe, expect, it } from 'vitest'
-import { isFileShapedPath, resolveCitations, scanBodyHooks } from '@deepseek-ai/dsh-evolution-core'
+import { isFileShapedPath, relativeCitationPath, resolveCitations, scanBodyHooks } from '@deepseek-ai/dsh-evolution-core'
 
 const files = ['references/x.md', 'references/archive/old.md', 'templates/a.tmpl', 'scripts/build.mjs']
 
@@ -11,6 +11,7 @@ describe('resolveCitations (design §5.2)', () => {
   it('resolves support-dir citations from the skill root', () => {
     const report = scan('见 references/x.md 与 templates/a.tmpl')
     expect(report.refs.map(ref => ref.target)).toEqual(['references/x.md', 'templates/a.tmpl'])
+    expect(report.refs.every(ref => ref.base === 'root')).toBe(true)
     expect(report.dangling).toEqual([])
     expect(report.foreign).toEqual([])
   })
@@ -97,8 +98,69 @@ describe('resolveCitations (design §5.2)', () => {
   })
 })
 
-describe('scanBodyHooks (design §5.6)', () => {
-  it('accepts a sanctioned hook line and reads its target', () => {
+describe('file-base citations (restructure root fix)', () => {
+  const support = ['references/proxy.md', 'references/sub/x.md', 'templates/a.tmpl', 'scripts/build.mjs']
+  const scanFile = (content: string, file = 'references/alpha.md'): ReturnType<typeof resolveCitations> =>
+    resolveCitations({ content, file, files: support })
+
+  it('resolves links from the containing file, not from the skill root', () => {
+    const report = scanFile('See [proxy.md](proxy.md) and ../templates/a.tmpl and sub/x.md.')
+    expect(report.refs.map(ref => ref.target)).toEqual(['references/proxy.md', 'templates/a.tmpl', 'references/sub/x.md'])
+    expect(report.refs.every(ref => ref.base === 'file')).toBe(true)
+    expect(report.dangling).toEqual([])
+  })
+
+  it('reads a root-style token inside a support file file-relatively (the bug #30 3b)', () => {
+    const report = scanFile('See references/proxy.md for the proxy notes.')
+    expect(report.refs[0]?.base).toBe('file')
+    expect(report.dangling.map(ref => ref.target)).toEqual(['references/references/proxy.md'])
+  })
+
+  it('treats a link-shaped bare token as a citation even when the file is missing', () => {
+    const report = scanFile('See [gone.md](gone.md).')
+    expect(report.dangling.map(ref => ref.target)).toEqual(['references/gone.md'])
+  })
+
+  it('never promotes an unprovable bare prose mention (no false dangling)', () => {
+    const report = scanFile('见 gone.md for more.')
+    expect(report.refs.map(ref => ref.kind)).toEqual(['foreign'])
+    expect(report.dangling).toEqual([])
+  })
+
+  it('refuses paths that resolve outside the skill root (the traversal boundary)', () => {
+    for (const content of ['see ../../etc/x.md', 'see ../..//references/x.md']) {
+      const report = scanFile(content)
+      expect(report.dangling).toEqual([])
+      expect(report.refs.every(ref => ref.target === null)).toBe(true)
+    }
+  })
+
+  it('strips sentence punctuation before resolving a file-base token', () => {
+    const report = scanFile('见 proxy.md。以及 proxy.md, 结束')
+    expect(report.refs.map(ref => ref.target)).toEqual(['references/proxy.md'])
+    expect(report.dangling).toEqual([])
+  })
+
+  it('keeps a support-dir token a citation in any directory depth', () => {
+    const report = resolveCitations({ content: 'see ../proxy.md and ../sub/x.md', file: 'references/archive/old.md', files: support })
+    expect(report.refs.map(ref => ref.target)).toEqual(['references/proxy.md', 'references/sub/x.md'])
+    expect(report.dangling).toEqual([])
+  })
+})
+
+describe('relativeCitationPath (the one root -> file rewrite rule)', () => {
+  it('rewrites root-view links to the new file-relative form', () => {
+    expect(relativeCitationPath('references/alpha.md', 'references/proxy.md')).toBe('proxy.md')
+    expect(relativeCitationPath('references/alpha.md', 'references/sub/x.md')).toBe('sub/x.md')
+    expect(relativeCitationPath('references/alpha.md', 'templates/a.tmpl')).toBe('../templates/a.tmpl')
+    expect(relativeCitationPath('references/archive/old.md', 'references/proxy.md')).toBe('../proxy.md')
+    expect(relativeCitationPath('SKILL.md', 'references/proxy.md')).toBe('references/proxy.md')
+    // A citation of the destination itself names the file, never ''.
+    expect(relativeCitationPath('references/alpha.md', 'references/alpha.md')).toBe('alpha.md')
+  })
+})
+
+describe('scanBodyHooks (design §5.6)', () => {  it('accepts a sanctioned hook line and reads its target', () => {
     const scan = scanBodyHooks('- schema 校验失败怎么办 → references/x.md\n')
     expect(scan.targets).toEqual(['references/x.md'])
     expect(scan.kept.size).toBe(0)

@@ -7,7 +7,7 @@
  * probe result can never disagree with the facts block. No IO, no writes.
  */
 
-import { computeDedupGroups, computePrefixClusters, duplicateHeadings, graphemeCount, missingSupportPointers, narrowNameMatches, overlongLines, retirementReport, truncateGraphemes, type DriftSkillSnapshot } from '@deepseek-ai/dsh-evolution-core'
+import { citationHealth, computeDedupGroups, computePrefixClusters, duplicateHeadings, graphemeCount, missingSupportPointers, narrowNameMatches, overlongLines, retirementReport, truncateGraphemes, type DriftSkillSnapshot } from '@deepseek-ai/dsh-evolution-core'
 import { HEALTH_STAMP_RE, MIN_STAMP_BODY_CHARS } from '@deepseek-ai/dsh-evolution-core/skills'
 
 export const PROBE_SIGNALS: ReadonlyArray<string> = [
@@ -119,23 +119,28 @@ export function computeProbe(
       return result(signal, long.map(line => `line ${line.lineNo}: ${line.chars} chars`), target)
     }
     case 'pointer_missing': {
-      const missing = missingSupportPointers(body, snapshot.supportFiles ?? [])
-      return result(signal, missing.map(path => `no body reference: ${path}`), target)
+      const missing = missingSupportPointers(body, snapshot.supportFiles ?? [], snapshot.supportCitations)
+      // The probed detail reads through the SAME calculators as the facts block:
+      // a file cited by a support file is pointed at one hop deeper, and a
+      // partial support scan cannot prove a file unpointed.
+      const partial = snapshot.supportCitations !== undefined && snapshot.supportCitationsComplete === false
+      const lines = missing.map(path => `no body reference: ${path}`)
+      if (partial && missing.length > 0) lines.push('support contents partially unreadable — a missing pointer is not proven')
+      return result(signal, lines, target)
     }
     case 'citation_resolution': {
-      // Reads the assembled scan (single source: drift-scan). A missing scan is
-      // `unknown`, never a fabricated clean pass (design §5.2).
-      const citations = snapshot.citations
-      if (citations === undefined) return result(signal, ['not-scanned (support files not enumerated)'], target)
-      if (citations.truncated) return result(signal, [`scan truncated at ${citations.refs.length} refs`], target)
-      const cited = citations.refs.filter(ref => ref.kind === 'citation')
-      const dangling = citations.dangling.map(ref => `${ref.target ?? ref.raw}:${ref.line}`)
-      const unverified = citations.unverified.map(ref => `${ref.target ?? ref.raw}:${ref.line}`)
+      // Reads the assembled scan (single source: drift-signals.citationHealth).
+      // A missing/partial scan is `unknown`, never a fabricated clean pass
+      // (design §5.2), and support files are judged from their own directory.
+      const health = citationHealth(snapshot)
+      if (!health.scanned) return result(signal, ['not-scanned (support files not enumerated)'], target)
+      if (health.truncated) return result(signal, [`scan truncated at ${health.cited} refs`], target)
+      if (health.incomplete) return result(signal, [`partial support scan (dangling=${health.dangling.length} so far)`], target)
       return result(
         signal,
-        dangling.length > 0
-          ? dangling.map(entry => `dangling ${entry}`)
-          : [`dangling=0 of ${cited.length} (foreign=${citations.foreign.length}${unverified.length === 0 ? '' : `, unverified=${unverified.length}: ${unverified.slice(0, 3).join(', ')}`})`],
+        health.dangling.length > 0
+          ? health.dangling.map(entry => `dangling ${entry.file}:${entry.target}:${entry.line}`)
+          : [`dangling=0 of ${health.cited} (foreign=${health.foreign}${health.unverified.length === 0 ? '' : `, unverified=${health.unverified.length}: ${health.unverified.slice(0, 3).map(entry => `${entry.file}:${entry.target}`).join(', ')}`})`],
         target,
       )
     }

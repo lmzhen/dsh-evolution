@@ -4,9 +4,9 @@ vi.setConfig({ testTimeout: 30_000 })
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DEFAULT_SKILL_LIMITS, isPresent, missingSupportPointers, withReviewContext } from '@deepseek-ai/dsh-evolution-core'
+import { DEFAULT_SKILL_LIMITS, isPresent, missingSupportPointers, resolveCitations, withReviewContext } from '@deepseek-ai/dsh-evolution-core'
 import { parseFrontmatter } from '@deepseek-ai/dsh-evolution-core/skills'
-import { SkillLibrary, validateRestructureTarget } from '@deepseek-ai/dsh-evolution-core/skills'
+import { projectRestructure, SkillLibrary, validateRestructureTarget } from '@deepseek-ai/dsh-evolution-core/skills'
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const BODY = `---
@@ -139,7 +139,14 @@ it('A3 (design §2.2): a section citing an EXISTING support file moves under the
   const result = await lib.restructure('demo-skill', [{ heading: 'Usage', toFile: 'references/usage.md' }], 'background_review')
   expect(result.ok).toBe(true)
   const moved = await readFile(join(root, 'demo-skill', 'references', 'usage.md'), 'utf8').catch(() => '')
-  expect(moved).toContain('references/guide.md')
+  // The moved text lives one directory deeper, so the link is written relative
+  // to THAT file — keeping `references/guide.md` would point at
+  // `references/references/guide.md` (issue #30 3b).
+  expect(moved).toContain('guide.md')
+  expect(moved).not.toContain('references/guide.md')
+  const listed = await lib.listSupportFiles('demo-skill')
+  const files = isPresent(listed) ? listed.value : []
+  expect(resolveCitations({ content: moved, file: 'references/usage.md', files }).dangling).toEqual([])
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 })
 
@@ -341,25 +348,35 @@ it('never duplicates frontmatter on success or on repeated restructures (v7 audi
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 })
 
-// V3: a moved section's citations travel one hop deeper, so the body keeps a pure
-// LINK LIST of them — otherwise `pointer_missing` (body-level) reports files that
-// are perfectly reachable through the new reference file. Measured on the live
-// skill: without this line, moving 验证手法 took missing 0 -> 8.
-it('V3: the pointer block carries the moved section citations so the body still points at them', async () => {
+// V3: a moved section's citations travel one hop deeper. The child keeps every
+// link (rewritten to its own directory), so the parent no longer duplicates the
+// list; the drift pointer signal must associate the child's citations instead of
+// reporting the files missing (issue #30 3a + requirement 4).
+it('V3: the child keeps the moved citations, the parent drops the duplicate list, and the scan associates it', async () => {
   const { root, lib } = await makeLib()
   await lib.writeSupportFile('demo-skill', 'references/known-limitations.md', '# limits', 'foreground')
   await lib.writeSupportFile('demo-skill', 'scripts/probe.mjs', '// probe', 'foreground')
+  await lib.writeSupportFile('demo-skill', 'references/guide.md', '# guide', 'foreground')
   const withRefs = BODY.replace('Use it with care.', 'See references/known-limitations.md and scripts/probe.mjs, then references/guide.md.')
   await lib.update('demo-skill', withRefs, 'foreground')
   const moved = await lib.restructure('demo-skill', [{ heading: 'Usage', toFile: 'references/usage-playbook.md' }], 'foreground')
   expect(moved.ok, moved.message).toBe(true)
   const md = (await lib.read('demo-skill')) ?? ''
   expect(md).toContain('> 详见 references/usage-playbook.md')
-  expect(md).toContain('> 本节引用：references/known-limitations.md · scripts/probe.mjs')
-  // The invariant the line buys: those files stay POINTED AT from the body.
+  // The parent's duplicate link list is gone: the child retains every link.
+  expect(md).not.toContain('> 本节引用：')
+  const child = await readFile(join(root, 'demo-skill', 'references', 'usage-playbook.md'), 'utf8')
+  expect(child).toContain('known-limitations.md')
+  expect(child).toContain('../scripts/probe.mjs')
+  expect(child).toContain('guide.md')
+  expect(child).not.toContain('references/references')
   const listed = await lib.listSupportFiles('demo-skill')
   const files = isPresent(listed) ? listed.value : []
-  expect(missingSupportPointers(md, files)).toEqual([])
+  // Body-only, the cited files look unpointed — which is why the association scan exists.
+  expect(missingSupportPointers(md, files).sort()).toEqual(['references/guide.md', 'references/known-limitations.md', 'scripts/probe.mjs'])
+  const citation = resolveCitations({ content: child, file: 'references/usage-playbook.md', files })
+  expect(citation.dangling).toEqual([])
+  expect(missingSupportPointers(md, files, new Map([['references/usage-playbook.md', citation]]))).toEqual([])
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 })
 
@@ -392,6 +409,187 @@ it('the restructure target rule is at least as strict as the write path (no orph
     const written = await lib.writeSupportFile('demo-skill', target, '# probe', 'foreground')
     expect(written.ok, target + ' is accepted by restructure but refused by the write path').toBe(true)
   }
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+})
+
+// ── restructure root fix (0.65): one projection, post-state citations, blocks ──
+
+/** The blank-line separated markdown blocks that start with a pointer line. */
+function pointerBlocks(markdown: string): string[][] {
+  return markdown
+    .split(/\n{2,}/)
+    .map(block => block.split('\n'))
+    .filter(lines => (lines[0] ?? '').startsWith('> 详见'))
+}
+
+const FOUR_H2 = `---
+name: four-h2
+description: four consecutive sections.
+---
+
+# Four
+
+Intro.
+
+## Alpha
+
+Alpha detail. See [references/proxy.md](references/proxy.md).
+
+## Beta
+
+Beta detail.
+
+## Gamma
+
+Gamma detail.
+
+## Delta
+
+Delta detail.
+
+## Pitfalls
+
+- See the Alpha section above for context.
+`
+
+it('R65/#28 1a: a heading carrying the on-disk "## " prefix names the same section', async () => {
+  const { root, lib } = await makeLib()
+  const result = await lib.restructure('demo-skill', [{ heading: '## Details log', toFile: 'references/log.md' }], 'foreground')
+  expect(result.ok, result.message).toBe(true)
+  expect(await lib.read('demo-skill')).toContain('> 详见 references/log.md')
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+})
+
+it('R65/#28 1b: a section may cite its own destination; the post-state is clean', async () => {
+  const { root, lib } = await makeLib()
+  await lib.update('demo-skill', BODY.replace('Use it with care.', 'The split file is [references/usage.md](references/usage.md).'), 'foreground')
+  const result = await lib.restructure('demo-skill', [{ heading: 'Usage', toFile: 'references/usage.md' }], 'foreground')
+  expect(result.ok, result.message).toBe(true)
+  const moved = await readFile(join(root, 'demo-skill', 'references', 'usage.md'), 'utf8')
+  // Both the link text and its destination are written from the new file.
+  expect(moved).toContain('[usage.md](usage.md)')
+  expect(moved).not.toContain('references/references')
+  const listed = await lib.listSupportFiles('demo-skill')
+  const files = isPresent(listed) ? listed.value : []
+  expect(resolveCitations({ content: moved, file: 'references/usage.md', files }).dangling).toEqual([])
+  expect(resolveCitations({ content: (await lib.read('demo-skill')) ?? '', file: 'SKILL.md', files }).dangling).toEqual([])
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+})
+
+it('R65/#28 1b: a section may cite a destination ANOTHER move creates', async () => {
+  const { root, lib } = await makeLib()
+  await lib.update('demo-skill', BODY.replace('- rc.67 fixed X', '- rc.67 fixed X. See [references/usage.md](references/usage.md).'), 'foreground')
+  const result = await lib.restructure('demo-skill', [
+    { heading: 'Details log', toFile: 'references/log.md' },
+    { heading: 'Usage', toFile: 'references/usage.md' },
+  ], 'foreground')
+  expect(result.ok, result.message).toBe(true)
+  const listed = await lib.listSupportFiles('demo-skill')
+  const files = isPresent(listed) ? listed.value : []
+  for (const rel of ['references/log.md', 'references/usage.md']) {
+    const content = await readFile(join(root, 'demo-skill', ...rel.split('/')), 'utf8')
+    expect(resolveCitations({ content, file: rel, files }).dangling).toEqual([])
+  }
+  const log = await readFile(join(root, 'demo-skill', 'references', 'log.md'), 'utf8')
+  expect(log).toContain('[usage.md](usage.md)')
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+})
+
+it('R65/#30 3a: four consecutive pointer blocks stay four separate markdown blocks', async () => {
+  const { root, lib } = await makeLib()
+  await lib.create('four-h2', FOUR_H2, 'foreground')
+  await lib.writeSupportFile('four-h2', 'references/proxy.md', '# proxy', 'foreground')
+  const result = await lib.restructure('four-h2', [
+    { heading: '## Alpha', toFile: 'references/alpha.md' },
+    { heading: 'Beta', toFile: 'references/beta.md' },
+    { heading: 'Gamma', toFile: 'references/gamma.md' },
+    { heading: 'Delta', toFile: 'references/delta.md' },
+  ], 'foreground')
+  expect(result.ok, result.message).toBe(true)
+  const md = (await lib.read('four-h2')) ?? ''
+  const blocks = pointerBlocks(md)
+  expect(blocks.map(block => block[0])).toEqual([
+    '> 详见 references/alpha.md',
+    '> 详见 references/beta.md',
+    '> 详见 references/gamma.md',
+    '> 详见 references/delta.md',
+  ])
+  // Every block is exactly one line (the child keeps its own links) and is
+  // separated from its neighbours by exactly one blank line.
+  expect(blocks.every(block => block.length === 1)).toBe(true)
+  expect(md).not.toContain('> 本节引用：')
+  expect(md).toContain('\n\n> 详见 references/alpha.md\n\n> 详见 references/beta.md\n\n> 详见 references/gamma.md\n\n> 详见 references/delta.md\n\n## Pitfalls')
+  const lines = md.split('\n')
+  for (let index = 0; index < lines.length; index += 1) {
+    if (!(lines[index] ?? '').startsWith('> 详见')) continue
+    expect(lines[index - 1], 'a pointer block must be preceded by a blank line').toBe('')
+    expect(lines[index + 1], 'a one-line pointer block must be followed by a blank line').toBe('')
+  }
+  // Prose cross-references are REPORTED, not refused.
+  expect(result.warnings?.some(warning => warning.includes('Alpha'))).toBe(true)
+  expect(result.message).toContain('Alpha')
+  const mutations = (await lib.listMutations()).filter(record => record.action === 'restructure')
+  expect(mutations.some(record => record.summary.includes('[dangling:'))).toBe(false)
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+})
+
+it('R65/#30 3b: moved links become file-relative (root -> file base, nested and cross-dir)', async () => {
+  const { root, lib } = await makeLib()
+  await lib.writeSupportFile('demo-skill', 'references/proxy.md', '# proxy', 'foreground')
+  await lib.writeSupportFile('demo-skill', 'templates/tpl.md', '# tpl', 'foreground')
+  await mkdir(join(root, 'demo-skill', 'references', 'sub'), { recursive: true })
+  await writeFile(join(root, 'demo-skill', 'references', 'sub', 'nested.md'), '# nested\n')
+  await lib.update('demo-skill', BODY.replace('Use it with care.', 'Use [references/proxy.md](references/proxy.md), then see templates/tpl.md and references/sub/nested.md。'), 'foreground')
+  const result = await lib.restructure('demo-skill', [{ heading: 'Usage', toFile: 'references/usage.md' }], 'foreground')
+  expect(result.ok, result.message).toBe(true)
+  const moved = await readFile(join(root, 'demo-skill', 'references', 'usage.md'), 'utf8')
+  expect(moved).toContain('[proxy.md](proxy.md)')
+  expect(moved).toContain('../templates/tpl.md')
+  expect(moved).toContain('sub/nested.md')
+  expect(moved).not.toContain('references/references')
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+})
+
+it('R65: sentence-final punctuation survives the rewrite and still resolves', async () => {
+  const { root, lib } = await makeLib()
+  await lib.writeSupportFile('demo-skill', 'references/proxy.md', '# proxy', 'foreground')
+  await lib.update('demo-skill', BODY.replace('Use it with care.', '见 references/proxy.md。'), 'foreground')
+  const result = await lib.restructure('demo-skill', [{ heading: 'Usage', toFile: 'references/usage.md' }], 'foreground')
+  expect(result.ok, result.message).toBe(true)
+  const moved = await readFile(join(root, 'demo-skill', 'references', 'usage.md'), 'utf8')
+  expect(moved).toContain('见 proxy.md。')
+  const listed = await lib.listSupportFiles('demo-skill')
+  const files = isPresent(listed) ? listed.value : []
+  expect(resolveCitations({ content: moved, file: 'references/usage.md', files }).dangling).toEqual([])
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+})
+
+it('R65: an unscanned support listing keeps the legacy link list and never invents a dangling claim', () => {
+  const projected = projectRestructure({
+    body: '\n# S\n\n## Alpha\n\nSee references/proxy.md.\n',
+    moves: [{ heading: '## Alpha', toFile: 'references/alpha.md' }],
+    files: null,
+    current: new Map([['references/alpha.md', null]]),
+  })
+  expect(projected.ok).toBe(true)
+  if (!projected.ok) return
+  expect(projected.body).toContain('> 详见 references/alpha.md')
+  // Unknown listing: the parent keeps the conservative body-level pointer list
+  // (the child keeps the link too), and the operator is told the duplication was
+  // NOT collapsed — no dangling claim is invented either way.
+  expect(projected.body).toContain('> 本节引用：references/proxy.md')
+  expect(projected.warnings.some(warning => warning.includes('未做重复裁剪'))).toBe(true)
+  // The rewrite itself does not depend on the scan.
+  expect(projected.files[0]?.content).toContain('proxy.md')
+  expect(projected.files[0]?.content).not.toContain('references/proxy.md')
+})
+
+it('G4 ⑤-d: a NEW support file still gets its file-base dead links judged (never skipped)', async () => {
+  const { root, lib } = await makeLib()
+  const written = await lib.writeSupportFile('demo-skill', 'references/dead.md', 'See [missing.md](missing.md).', 'foreground')
+  expect(written.ok, written.message).toBe(true)
+  const records = (await lib.listMutations()).filter(record => record.action === 'write_file')
+  expect(records.at(-1)?.summary).toContain('[dangling: references/missing.md]')
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 })
 

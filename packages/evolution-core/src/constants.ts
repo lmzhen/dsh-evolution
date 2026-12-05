@@ -174,6 +174,16 @@ export const DEFAULT_CURATOR_REVIEW_MAX_TOKENS = 2_048
  * — the two packages previously wrote 65_536 independently (G0/S0.1). */
 export const DEFAULT_THREAT_MAX_SCAN_CHARS = 65_536
 
+/** C-18: win32 reserves these stems with ANY extension (`nul.md` hits the NUL
+ * device). The set is shared by skill-directory/support-file name validation and
+ * the restructure destination validator — a second copy would drift and mint an
+ * orphan one path accepts and another refuses. */
+export const WIN32_RESERVED_DEVICE_NAMES: ReadonlySet<string> = new Set([
+  'con', 'prn', 'aux', 'nul',
+  'com1', 'com2', 'com3', 'com4', 'com5', 'com6', 'com7', 'com8', 'com9',
+  'lpt1', 'lpt2', 'lpt3', 'lpt4', 'lpt5', 'lpt6', 'lpt7', 'lpt8', 'lpt9',
+])
+
 /** 0.3.17 (S3.10, T-1): control-plane fields a model-facing write call may
  * never carry — single source for plan-validator, evolution-policy and the
  * threat scanner (they used to each hardcode the list).

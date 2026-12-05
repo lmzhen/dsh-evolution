@@ -1580,4 +1580,77 @@ it('patches one section in place without resending the old text', async () => {
   }
 })
 
+const STAGE_BODY = `---
+name: stage-skill
+description: staged restructure fixture.
+---
 
+# Stage
+
+## Details log
+
+- detail
+
+## Usage
+
+Use it.
+`
+
+/** Mount the full state+approval stack with the staged skill written directly:
+ * these tests drive the STAGING decision, not skill creation. */
+async function setupRestructureStaging(): Promise<{ ctx: Context; root: string; previousHome: string | undefined }> {
+  const root = await tempHome('dsh-restructure-stage-')
+  const previousHome = process.env.DSH_HOME
+  process.env.DSH_HOME = root
+  const ctx = await mountStateStack(root, { evolution: true, approval: true })
+  await mountAgentLoopTestDependencies(ctx)
+  await ctx.plugin(SkillUsageRegistry, { root })
+  await ctx.plugin(ToolSkillManage)
+  await mkdir(join(root, 'skills', 'stage-skill'), { recursive: true })
+  await writeFile(join(root, 'skills', 'stage-skill', 'SKILL.md'), STAGE_BODY)
+  return { ctx, root, previousHome }
+}
+
+it('R65/#28 1a: an un-replayable restructure is refused at STAGE — no pending item is created', async () => {
+  const { ctx, root, previousHome } = await setupRestructureStaging()
+  const execute = (arguments_: Record<string, unknown>) => executeOne(ctx, {
+    callId: ToolCallId(`stage-refuse-${Math.random()}`),
+    name: 'skill_manage',
+    arguments: arguments_,
+    agent: fakeAgent(undefined),
+    signal: new AbortController().signal,
+  })
+  // The projection the write path and the preview run is applied AT STAGING:
+  // a heading that matches nothing can never be approved, so it must never
+  // become a pending record that fails identically forever.
+  const typo = await execute({ action: 'restructure', name: 'stage-skill', restructure: [{ heading: '## No such section', to_file: 'references/nope.md' }] })
+  expect((typo.value as { ok?: boolean } | undefined)?.ok).toBe(false)
+  expect((typo.value as { message?: string } | undefined)?.message ?? '').toContain('heading in the body')
+  expect(await ctx.evolutionApproval.list('pending')).toHaveLength(0)
+  expect(await readFile(join(root, 'skills', 'stage-skill', 'SKILL.md'), 'utf8')).toBe(STAGE_BODY)
+  if (previousHome === undefined) delete process.env.DSH_HOME
+  else process.env.DSH_HOME = previousHome
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+})
+
+it('R65/#28 1a: a "## "-prefixed heading stages and replays through real approval', async () => {
+  const { ctx, root, previousHome } = await setupRestructureStaging()
+  const staged = await executeOne(ctx, {
+    callId: ToolCallId(`stage-prefixed-${Math.random()}`),
+    name: 'skill_manage',
+    arguments: { action: 'restructure', name: 'stage-skill', restructure: [{ heading: '## Details log', to_file: 'references/log.md' }] },
+    agent: fakeAgent(undefined),
+    signal: new AbortController().signal,
+  })
+  expect((staged.value as { pending_id?: string } | undefined)?.pending_id).toBeTruthy()
+  const pending = await ctx.evolutionApproval.list('pending')
+  expect(pending).toHaveLength(1)
+  const approved = await ctx.evolutionApproval.approve(pending[0]!.id, { channel: 'command', principal: 'owner', deploymentAllowsRemote: false } as never)
+  expect(approved.ok, approved.message).toBe(true)
+  const md = await readFile(join(root, 'skills', 'stage-skill', 'SKILL.md'), 'utf8')
+  expect(md).toContain('> 详见 references/log.md')
+  expect(await readFile(join(root, 'skills', 'stage-skill', 'references', 'log.md'), 'utf8')).toContain('## Details log')
+  if (previousHome === undefined) delete process.env.DSH_HOME
+  else process.env.DSH_HOME = previousHome
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+})

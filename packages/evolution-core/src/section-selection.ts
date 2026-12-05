@@ -1,8 +1,8 @@
-import { h2Sections } from './document-body.ts'
+import { h2Sections, normalizeHeading } from './document-body.ts'
 
 const LF = String.fromCharCode(10)
 
-/** One section/block selection request. Heading is exact; start/end select a content sub-block. */
+/** One section/block selection request. Heading is normalized (leading `## ` optional); start/end select a content sub-block. */
 export interface SectionSelectionRequest {
   heading: string
   start?: string
@@ -29,11 +29,13 @@ export type SectionSelectionResult =
  * Select whole H2 sections or exact content sub-blocks from one body.
  *
  * The H2 scan is document-body's h2Sections, so restructure and extract share
- * one boundary rule. A start/end pair selects an inclusive, contiguous run of
- * exact lines inside that heading; it cannot select the heading itself, overlap
- * another request, or leave a selected range empty.
+ * one boundary rule. A request heading goes through document-body's
+ * normalizeHeading, so the on-disk form (`## Alpha`) and the bare title
+ * (`Alpha`) name the same section. A start/end pair selects an inclusive,
+ * contiguous run of exact lines inside that heading; it cannot select the
+ * heading itself, overlap another request, or leave a selected range empty.
  * @param body - markdown after frontmatter.
- * @param requests - exact heading plus optional start/end line pairs.
+ * @param requests - normalized heading plus optional start/end line pairs.
  * @returns selected ranges in request order, or the first refusal.
  */
 export function selectSections(body: string, requests: readonly SectionSelectionRequest[]): SectionSelectionResult {
@@ -43,7 +45,7 @@ export function selectSections(body: string, requests: readonly SectionSelection
   for (let requestIndex = 0; requestIndex < requests.length; requestIndex += 1) {
     const request = requests[requestIndex]
     if (request === undefined) continue
-    const wanted = request.heading.trim()
+    const wanted = normalizeHeading(request.heading)
     const matching = sections.filter(section => section.title === wanted)
     if (matching.length === 0) return { ok: false, code: 'heading-missing', message: 'no "## ' + wanted + '" heading in the body' }
     if (matching.length > 1) return { ok: false, code: 'heading-ambiguous', message: 'heading "## ' + wanted + '" appears ' + matching.length + ' times (ambiguous anchor)' }

@@ -9,14 +9,17 @@
 
 import type { Context as CordisContext } from '@deepseek-ai/cordis'
 type Context = CordisContext
-import type { SnapshotOptions } from './drift-scan.ts'
-import { idleDays, isPresent, usageObserved, type SkillLiveness, type UsageMap } from '@deepseek-ai/dsh-evolution-core'
+import type { SnapshotOptions, SupportContentScan } from './drift-scan.ts'
+import { idleDays, isFileShapedPath, isPresent, usageObserved, type SkillLiveness, type UsageMap } from '@deepseek-ai/dsh-evolution-core'
 import { frontmatterCatalogInvalid, parseFrontmatter } from '@deepseek-ai/dsh-evolution-core/skills'
 import { type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 
 export interface Enrichment {
   descriptions: ReadonlyMap<string, string>
   supportFiles: ReadonlyMap<string, readonly string[]>
+  /** Support-file bytes per skill (see {@link SupportContentScan}); the drift
+   * pointer signal associates the citations a support file carries. */
+  supportContents: ReadonlyMap<string, SupportContentScan>
   quality: ReadonlyMap<string, number>
   usageObservedValue: boolean | undefined
   /** Protection marker per skill (list().protectedBy — single source). */
@@ -51,6 +54,7 @@ export function enrichmentSnapshotOptions(enrichment: Enrichment): SnapshotOptio
   return {
     descriptions: enrichment.descriptions,
     supportFiles: enrichment.supportFiles,
+    supportContents: enrichment.supportContents,
     quality: enrichment.quality,
     protected: enrichment.protected,
     catalogInvalid: enrichment.catalogInvalid,
@@ -70,6 +74,7 @@ export async function buildEnrichment(ctx: Context, library: SkillLibrary): Prom
   const usageObservedValue = usageMap ? usageObserved(usageMap) : undefined
   const descriptions = new Map<string, string>()
   const supportFiles = new Map<string, readonly string[]>()
+  const supportContents = new Map<string, SupportContentScan>()
   const quality = new Map<string, number>()
   const protectedMap = new Map<string, string>()
   const catalogInvalid = new Map<string, boolean>()
@@ -118,7 +123,25 @@ export async function buildEnrichment(ctx: Context, library: SkillLibrary): Prom
     // N14: only the PRESENT branch may claim "these are the support files" —
     // an unreadable directory stays out of the map instead of reading as none.
     const files = await library.listSupportFiles(entry.name)
-    if (isPresent(files) && files.value.length > 0) supportFiles.set(entry.name, files.value)
+    if (isPresent(files) && files.value.length > 0) {
+      supportFiles.set(entry.name, files.value)
+      // One read per file-shaped support entry: the drift pointer signal has to
+      // associate the links a moved child keeps. A listed file that no longer
+      // reads (race/vanished) makes the scan PARTIAL — a partial association
+      // never lets the signal call an unpointed file proven missing.
+      const contents = new Map<string, string>()
+      let complete = true
+      for (const path of files.value) {
+        if (!isFileShapedPath(path)) continue
+        const probe = await library.readSupportFileProbe(entry.name, path)
+        if (!isPresent(probe)) {
+          complete = false
+          continue
+        }
+        contents.set(path, probe.value)
+      }
+      supportContents.set(entry.name, { files: contents, complete })
+    }
     const record = usageMap?.get(entry.name)
     if (typeof record?.quality_score === 'number') quality.set(entry.name, record.quality_score)
     const reads = record?.support_reads
@@ -128,7 +151,7 @@ export async function buildEnrichment(ctx: Context, library: SkillLibrary): Prom
     if (big !== null && Object.keys(big).length > 0) supportChars.set(entry.name, big)
   }
   return {
-    descriptions, supportFiles, quality, usageObservedValue,
+    descriptions, supportFiles, supportContents, quality, usageObservedValue,
     protected: protectedMap, catalogInvalid, demand, liveness, supportChars,
   }
 }

@@ -11,7 +11,6 @@ import {
   anchorVerdict,
   newSkillLibrary,
   normalizeFrontmatter,
-  projectRestructureMarkdown,
   projectSectionEdit,
   skillBodyTarget,
   skillSupportTarget,
@@ -24,7 +23,7 @@ import { buildExtractPlanFromLibrary, projectExtractBodies, type SkillPlan } fro
 import type { PreviewAnswer } from '@deepseek-ai/dsh-evolution-approval'
 
 /** The library surface the preview reads (moved with the preview helpers). */
-export type PreviewLibrary = Pick<ReturnType<typeof newSkillLibrary>, 'root' | 'read' | 'model' | 'readSupportFile' | 'readSkillProbe' | 'readSupportFileProbe' | 'listSupportFiles'>
+export type PreviewLibrary = Pick<ReturnType<typeof newSkillLibrary>, 'root' | 'read' | 'model' | 'readSupportFile' | 'readSkillProbe' | 'readSupportFileProbe' | 'listSupportFiles' | 'planRestructure'>
 
 export interface SkillWriteArgs {
   action?: string
@@ -42,7 +41,7 @@ export interface SkillWriteArgs {
   problem?: 'wrong' | 'outdated' | 'incomplete' | 'unsafe'
   /** feedback: optional short explanation for the negative report; max 20 code points. */
   note?: string
-  /** restructure: body sections (by exact `## heading`) moved to references/ (008 batch B). */
+  /** restructure: body sections (by heading; the `## ` prefix is optional) moved to references/ (008 batch B). */
   restructure?: Array<{ heading?: string; start?: string; end?: string; to_file?: string }>
   /** patch: replace one H2 section's content (or an exact sub-block) in place. */
   section?: { heading?: string; start?: string; end?: string; content?: string }
@@ -235,21 +234,19 @@ export async function previewSkillWrite(library: PreviewLibrary, args: unknown):
       ...(typeof item?.end === 'string' ? { end: item.end } : {}),
       toFile: typeof item?.to_file === 'string' ? item.to_file : '',
     }))
-    const projected = projectRestructureMarkdown(before, moves)
-    if (!projected.ok) return { available: false, reason: projected.message }
-    const files: Array<{ path: string; before: string | null; after: string | null }> = []
-    const byRel = new Map<string, string[]>()
-    for (const section of projected.sections) {
-      const texts = byRel.get(section.rel) ?? []
-      texts.push(section.text)
-      byRel.set(section.rel, texts)
-    }
-    for (const [rel, texts] of [...byRel.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-      const current = await library.readSupportFile(name, rel)
-      const base = current?.trimEnd() ?? ''
-      files.push({ path: name + '/' + rel, before: current, after: base === '' ? texts.join('\n\n') : base + '\n\n' + texts.join('\n\n') })
-    }
-    return { available: true, path: 'SKILL.md', before, after: projected.body, files }
+    // ONE projection (T-restructure): the write path, the approval replay and
+    // this preview all call SkillLibrary.planRestructure, so the body bytes, the
+    // destination appends and the pointer blocks are decided once. The pre-fix
+    // branch re-derived the destination append here (a second planner that could
+    // advertise bytes the write path never stored).
+    const planned = await library.planRestructure(name, moves)
+    if (!planned.ok) return { available: false, reason: planned.message }
+    const files: Array<{ path: string; before: string | null; after: string | null }> = planned.plan.files.map(file => ({
+      path: name + '/' + file.rel,
+      before: file.current,
+      after: file.content,
+    }))
+    return { available: true, path: 'SKILL.md', before, after: planned.plan.markdown, files }
   }
   if (action === 'delete') {
     return before === null

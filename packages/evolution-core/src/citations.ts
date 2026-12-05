@@ -11,11 +11,25 @@
  * (`skills/scripts/foo.py`), and a prose command line
  * (`npm run scripts/build.mjs`).
  *
- * CONTRACT: a token whose path STARTS WITH a support directory is a citation of
- * this skill and is resolved from the SKILL ROOT, in whichever file it is
- * written. A token that merely contains a support directory further along its
- * path belongs to something else: it is reported as `foreign` and never
- * resolved.
+ * CONTRACT (v0.65 restructure root fix): a citation is read from the file it is
+ * WRITTEN in, because a markdown reader resolves a relative link against that
+ * file's directory — not against the skill root.
+ *
+ *  - `SKILL.md` (base `root`): a token starting with a support directory is a
+ *    citation of this skill, resolved from the skill root.
+ *  - a support file (base `file`): every token is resolved against that file's
+ *    DIRECTORY (`references/alpha.md` resolves `proxy.md` to
+ *    `references/proxy.md`, and `references/proxy.md` to
+ *    `references/references/proxy.md` — which is exactly why a moved section's
+ *    links are rewritten in the same write). A token counts as a citation when
+ *    it is support-dir shaped, when the resolved path exists, or when it is a
+ *    markdown link destination (a bare prose mention that names nothing cannot
+ *    be proven to be a citation, so it is reported foreign — the documented
+ *    boundary).
+ *  - A token that merely contains a support directory further along its path
+ *    (`skills/scripts/foo.py`) belongs to something else: it is reported as
+ *    `foreign` and never resolved. A resolution that leaves the skill root is
+ *    foreign too (the traversal boundary).
  *
  * PURE: existence is decided against the caller's file list, so identical
  * inputs always answer the same report.
@@ -23,6 +37,13 @@
 
 /** Support directories that make a path a citation of the owning skill. */
 export const CITATION_SUPPORT_DIRS: readonly string[] = ['references', 'templates', 'scripts', 'assets']
+
+/** The directory a citation is read from. */
+export type CitationBase =
+  /** Resolved from the skill root (`SKILL.md`). */
+  | 'root'
+  /** Resolved against the containing support file's directory. */
+  | 'file'
 
 /** How one path-shaped token was classified. */
 export type CitationKind =
@@ -45,8 +66,8 @@ export interface CitationRef {
   line: number
   /** Skill-root-relative target, or null when the token is not a citation of this skill. */
   target: string | null
-  /** The base a citation is read from; this scanner resolves the skill root only. */
-  base: 'root'
+  /** The base the token was read from (see {@link CitationBase}). */
+  base: CitationBase
   kind: CitationKind
   /** Whether `target` names a file in the caller's file list. */
   exists: boolean
@@ -73,7 +94,13 @@ export const DEFAULT_CITATION_REF_BUDGET = 500
 /** Words that introduce an executable command rather than a citation. */
 const PROSE_COMMAND_PREFIXES: readonly string[] = ['npm', 'pnpm', 'yarn', 'npx', 'node', 'python', 'python3', 'bash', 'sh', 'git', 'gh', 'run']
 
-const TOKEN_RE = /(?:references|templates|scripts|assets)\/[A-Za-z0-9._/-]+/g
+/** Root-base tokens: a support directory may sit at the start, optionally after
+ * `./`/`../` (which root base reports foreign — the documented narrowing). */
+const ROOT_TOKEN_RE = /(?:references|templates|scripts|assets)\/[A-Za-z0-9._/-]+/g
+/** File-base tokens: a support-dir path (optionally relative), or a bare
+ * relative path whose final segment is file-shaped. */
+const FILE_TOKEN_RE = /(?:\.{1,2}\/)*(?:references|templates|scripts|assets)\/[A-Za-z0-9._/-]+|[A-Za-z0-9_][A-Za-z0-9._-]*(?:\/[A-Za-z0-9._-]+)*\.[A-Za-z0-9]+/g
+const SUPPORT_SHAPED_RE = /^(?:\.{1,2}\/)*(?:references|templates|scripts|assets)\//
 const TOKEN_CHAR_RE = /[A-Za-z0-9._/-]/
 const FENCE_RE = /^\s*(`{3,}|~{3,})/
 const TRAILING_PUNCT_RE = /[.,;:]+$/
@@ -107,6 +134,92 @@ function classifyToken(token: string): CitationKind {
   return CITATION_SUPPORT_DIRS.includes(head) ? 'citation' : 'foreign'
 }
 
+/** The directory a file's citations are read from (`references/a.md` -> `references`). */
+function dirOfFile(file: string): string {
+  const normalized = file.replace(/\\/g, '/').replace(/^\.\//, '')
+  const cut = normalized.lastIndexOf('/')
+  return cut <= 0 ? '' : normalized.slice(0, cut)
+}
+
+/**
+ * Resolve `token` against `dir` inside the skill, collapsing `.`/`..` segments.
+ * @param dir - the containing file's directory (skill-root-relative; '' = root).
+ * @param token - the token as written.
+ * @returns the skill-root-relative path, or null when it escapes the skill root
+ *   (absolute tokens included).
+ */
+function resolveCitationPath(dir: string, token: string): string | null {
+  if (token.startsWith('/')) return null
+  const stack = dir === '' ? [] : dir.split('/')
+  for (const segment of token.split('/')) {
+    if (segment === '' || segment === '.') continue
+    if (segment === '..') {
+      if (stack.length === 0) return null
+      stack.pop()
+      continue
+    }
+    stack.push(segment)
+  }
+  return stack.length === 0 ? null : stack.join('/')
+}
+
+/**
+ * The path a citation must be WRITTEN as once it lives in `fromFile`, so the
+ * same target resolves from that file's directory.
+ *
+ * This is the one rule the restructure projection applies to moved text and the
+ * consolidation demote applies to the demoted body: a root view link
+ * (`references/proxy.md`) becomes `proxy.md` inside `references/alpha.md`, and
+ * a cross-directory target becomes `../templates/a.tmpl`.
+ * @param fromFile - the skill-root-relative file the text is written into.
+ * @param target - the skill-root-relative target the citation names.
+ * @returns the file-relative form of that target.
+ */
+export function relativeCitationPath(fromFile: string, target: string): string {
+  const dir = dirOfFile(fromFile)
+  const fromParts = dir === '' ? [] : dir.split('/')
+  const targetParts = target.split('/')
+  let shared = 0
+  while (shared < fromParts.length && shared < targetParts.length && fromParts[shared] === targetParts[shared]) shared += 1
+  const up = fromParts.length - shared
+  const rest = targetParts.slice(shared)
+  const relative = [...Array.from({ length: up }, () => '..'), ...rest].join('/')
+  // A citation of the file itself points at its own name, never at ''.
+  return relative === '' ? lastSegmentOf(target) : relative
+}
+
+/** Whether `token` sits where a markdown link's destination belongs (`](x.md)` or `<x.md>`). */
+function isLinkDestination(line: string, start: number, end: number): boolean {
+  const before = line.slice(0, start).trimEnd()
+  const after = line.slice(end).trimStart()
+  return (before.endsWith('(') || before.endsWith('<')) && (after.startsWith(')') || after.startsWith('>'))
+}
+
+/**
+ * Classify one file-base candidate token.
+ * @returns the kind and, for a citation, the skill-root-relative target.
+ */
+function classifyFileToken(
+  line: string,
+  start: number,
+  end: number,
+  token: string,
+  dir: string,
+  files: ReadonlySet<string>,
+): { kind: CitationKind; target: string | null } {
+  const joined = resolveCitationPath(dir, token)
+  // Escaping the skill root is the traversal boundary: never a citation.
+  if (joined === null) return { kind: 'foreign', target: null }
+  const namesFile = FILE_SEGMENT_RE.test(lastSegmentOf(joined)) || files.has(joined)
+  if (!namesFile) return { kind: 'prose', target: null }
+  const head = joined.split('/')[0] ?? ''
+  if (!CITATION_SUPPORT_DIRS.includes(head)) return { kind: 'foreign', target: null }
+  // Intent: support-dir shaped, already naming a real file, or a markdown link.
+  // A bare prose mention of an absent file cannot be proven to be a citation.
+  const intended = SUPPORT_SHAPED_RE.test(token) || files.has(joined) || isLinkDestination(line, start, end)
+  return intended ? { kind: 'citation', target: joined } : { kind: 'foreign', target: null }
+}
+
 /**
  * Resolve every path-shaped token in `content`.
  * @param input - content, the skill-root-relative path of its owner, the skill's
@@ -122,6 +235,8 @@ export function resolveCitations(input: {
 }): CitationReport {
   const budget = input.budget ?? DEFAULT_CITATION_REF_BUDGET
   const files = new Set(input.files.map(path => path.replace(/\\/g, '/')))
+  const dir = dirOfFile(input.file)
+  const base: CitationBase = dir === '' ? 'root' : 'file'
   const refs: CitationRef[] = []
   const seen = new Set<string>()
   let truncated = false
@@ -136,7 +251,9 @@ export function resolveCitations(input: {
       fence = fence === null ? marker.slice(0, 1) : null
       continue
     }
-    for (const match of line.matchAll(TOKEN_RE)) {
+    const tokenRe = base === 'root' ? ROOT_TOKEN_RE : FILE_TOKEN_RE
+    tokenRe.lastIndex = 0
+    for (const match of line.matchAll(tokenRe)) {
       const matched = match[0]
       const matchedAt = match.index
       let start = matchedAt
@@ -146,21 +263,29 @@ export function resolveCitations(input: {
       const fragment = FRAGMENT_RE.exec(tail)?.[1]
       const token = matched.replace(TRAILING_PUNCT_RE, '')
       const scanned = line.slice(start, matchedAt + matched.length)
-      const classified: CitationKind = fence !== null
-        ? 'fence'
-        : prefix.endsWith(':') && line.slice(start, start + 2) === '//'
-          ? 'url'
-          : isProseCommand(line, start)
-            ? 'prose'
-            : classifyToken(scanned)
-      // A citation names a FILE: a dotless last segment is a directory mention
-      // (`references/templates/scripts` in prose), and a `..` segment is a
-      // traversal — a different defect class the old scanner also skipped. Both
-      // are prose unless the listing proves the path is a real entry.
-      const traversal = scanned.split('/').includes('..')
-      const namesFile = !traversal && (FILE_SEGMENT_RE.test(lastSegmentOf(scanned)) || files.has(token))
-      const kind: CitationKind = classified === 'citation' && !namesFile ? 'prose' : classified
-      const target = kind === 'citation' ? token : null
+      let kind: CitationKind
+      let target: string | null
+      if (fence !== null) {
+        kind = 'fence'
+        target = null
+      } else if (prefix.endsWith(':') && line.slice(start, start + 2) === '//') {
+        kind = 'url'
+        target = null
+      } else if (isProseCommand(line, start)) {
+        kind = 'prose'
+        target = null
+      } else if (base === 'root') {
+        kind = rootKind(scanned, token, files)
+        target = kind === 'citation' ? token : null
+      } else {
+        // File base resolves the WHOLE path token including any `../` prefix the
+        // start-extension pulled in (a token matched mid-path is relative from
+        // there); trailing sentence punctuation is not part of the path.
+        const resolved = scanned.replace(TRAILING_PUNCT_RE, '')
+        const classified = classifyFileToken(line, start, matchedAt + matched.length, resolved, dir, files)
+        kind = classified.kind
+        target = classified.target
+      }
       const key = `${index}|${kind}|${target ?? token}`
       if (seen.has(key)) continue
       seen.add(key)
@@ -168,7 +293,7 @@ export function resolveCitations(input: {
         raw: token,
         line: index + 1,
         target,
-        base: 'root',
+        base,
         kind,
         exists: target !== null && files.has(target),
         ...(fragment === undefined ? {} : { fragment }),
@@ -191,6 +316,17 @@ export function resolveCitations(input: {
     foreign: refs.filter(ref => ref.kind !== 'citation'),
     truncated,
   }
+}
+
+/** Root-base classification of one already-extended token. */
+function rootKind(scanned: string, token: string, files: ReadonlySet<string>): CitationKind {
+  const traversal = scanned.split('/').includes('..')
+  // Existence is judged on the TOKEN (trailing sentence punctuation already
+  // stripped): scanning `scanned` made `references/x.md.` a dotless last
+  // segment and reported a sentence-final citation as prose.
+  const namesFile = !traversal && (FILE_SEGMENT_RE.test(lastSegmentOf(token)) || files.has(token))
+  const classified = classifyToken(scanned)
+  return classified === 'citation' && !namesFile ? 'prose' : classified
 }
 
 /** The sanctioned body hook (design §5.6): a list item whose payload is

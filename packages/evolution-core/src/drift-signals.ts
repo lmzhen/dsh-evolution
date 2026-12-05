@@ -37,6 +37,13 @@ export interface DriftSkillSnapshot {
   catalogInvalid?: boolean | undefined
   /** Citation scan of the body (design §5.2); undefined = not scanned. */
   citations?: CitationReport | undefined
+  /** Citation scans of the support files, by skill-root-relative path. A moved
+   * section's citations live here after a restructure, so the body's pointer
+   * signal must be able to associate them; undefined = not scanned. */
+  supportCitations?: ReadonlyMap<string, CitationReport> | undefined
+  /** False when at least one support file could not be read: a PARTIAL scan
+   * never reads as clean (the same rule the body's `citations.truncated` has). */
+  supportCitationsComplete?: boolean | undefined
   /** Per-support-file read counts (design §5.5); undefined = no evidence. */
   demand?: Readonly<Record<string, number>> | undefined
   /** Idle age of the owning skill (design §5.6); undefined = no record to age. */
@@ -112,11 +119,35 @@ const NARROW_NAME_PATTERNS: ReadonlyArray<{ label: string; re: RegExp }> = [
   { label: 'session-verb', re: /^(?:fix|debug|audit|salvage|diagnose|investigate)[-_][a-z0-9-]+$/i },
 ]
 
-/** Detect support files the body never references (by basename or relative path). */
-export function missingSupportPointers(body: string, supportFiles: readonly string[]): string[] {
+/** Detect support files the body never references (by basename or relative path).
+ *
+ * `supportCitations` closes the duplicate-pointer question the restructure fix
+ * raises: when the parent drops its "this section cites …" list, the files stay
+ * reachable through the moved child, and a file cited by a support file is still
+ * pointed at (one hop deeper). Without a scan the body-only verdict is kept.
+ * @param body - SKILL.md content.
+ * @param supportFiles - the skill's support paths.
+ * @param supportCitations - per-support-file citation scans, when available.
+ * @returns the support paths nothing points at.
+ */
+export function missingSupportPointers(
+  body: string,
+  supportFiles: readonly string[],
+  supportCitations?: ReadonlyMap<string, CitationReport>,
+): string[] {
+  const associated = new Set<string>()
+  if (supportCitations !== undefined) {
+    for (const report of supportCitations.values()) {
+      for (const ref of report.refs) {
+        if (ref.kind === 'citation' && ref.target !== null) associated.add(ref.target)
+      }
+    }
+  }
   return supportFiles.filter((path) => {
     const base = path.split('/').pop() ?? path
-    return base.length > 0 && !body.includes(base) && !body.includes(path)
+    if (base.length === 0) return false
+    if (body.includes(base) || body.includes(path)) return false
+    return !associated.has(path)
   })
 }
 
@@ -165,10 +196,16 @@ export function retirementReport(snapshot: DriftSkillSnapshot, supportFiles: rea
   const idle = snapshot.liveness?.idleDays
   if (idle === undefined) return { candidates: [], status: 'no-age' }
   if (snapshot.citations === undefined) return { candidates: [], status: 'unscanned' }
+  // A partial support scan cannot prove a file is uncited (the child that cites
+  // it may be the one file that failed to read): report the reason, never a list.
+  if (snapshot.supportCitationsComplete === false) return { candidates: [], status: 'unscanned' }
   if (idle < DEFAULT_STALE_AFTER_DAYS) return { candidates: [], status: 'none' }
   const cited = new Set<string>()
-  for (const ref of snapshot.citations.refs) {
-    if (ref.kind === 'citation' && ref.target !== null) cited.add(ref.target)
+  const reports = [snapshot.citations, ...(snapshot.supportCitations?.values() ?? [])]
+  for (const report of reports) {
+    for (const ref of report.refs) {
+      if (ref.kind === 'citation' && ref.target !== null) cited.add(ref.target)
+    }
   }
   const { kept } = scanBodyHooks(snapshot.body)
   const demand = snapshot.demand ?? {}
@@ -332,7 +369,7 @@ export function computeDriftSignals(snapshots: ReadonlyArray<DriftSkillSnapshot>
         : sig('overlong_line', 'over', long.map(l => `${l.lineNo}:${l.chars}`).join(', '), `${DRIFT_MAX_LINE_CHARS}`),
     )
 
-    const missing = supportEnumerated ? missingSupportPointers(body, supportFiles) : undefined
+    const missing = supportEnumerated ? missingSupportPointers(body, supportFiles, snapshot.supportCitations) : undefined
     // Hook coverage rides the EXISTING signal as detail (design §5.6): a file
     // mentioned without the sanctioned hook form is still pointed at, so the
     // verdict stays with `missingSupportPointers`.
@@ -340,15 +377,20 @@ export function computeDriftSignals(snapshots: ReadonlyArray<DriftSkillSnapshot>
     const unhookedDetail = unhooked.length === 0
       ? undefined
       : `unhooked=${unhooked.length}: ${unhooked.slice(0, 5).join(', ')}`
+    // A partial support scan cannot prove a file is unpointed: it may be cited by
+    // the support file that could not be read. Report the reason, not a verdict.
+    const associationPartial = supportEnumerated && snapshot.supportCitations !== undefined && snapshot.supportCitationsComplete === false
     signals.push(
       !supportEnumerated
         ? sig('pointer_missing', 'unknown', 'not-enumerated', undefined, 'support files not enumerated')
         : (missing ?? []).length === 0
           ? sig('pointer_missing', 'pass', 'none', undefined, unhookedDetail)
-          : sig('pointer_missing', 'over', missing?.join(', ') ?? '', undefined, unhookedDetail),
+          : associationPartial
+            ? sig('pointer_missing', 'unknown', `unpointed=${missing?.length ?? 0} (support scan incomplete)`, undefined, `${missing?.slice(0, 5).join(', ') ?? ''}${unhookedDetail === undefined ? '' : ' · ' + unhookedDetail}`)
+            : sig('pointer_missing', 'over', missing?.join(', ') ?? '', undefined, unhookedDetail),
     )
 
-    signals.push(citationSignal(snapshot.citations))
+    signals.push(citationSignal(snapshot))
     signals.push(demandSignal(snapshot, supportFiles, supportEnumerated))
 
     const narrow = narrowNameMatches(snapshot.name)
@@ -392,16 +434,81 @@ export function computeDriftSignals(snapshots: ReadonlyArray<DriftSkillSnapshot>
   return { library, skills }
 }
 
-/** Dangling-citation verdict: a partial scan is `unknown`, never a clean pass. */
-function citationSignal(citations: CitationReport | undefined): DriftSignal {
-  if (citations === undefined) return sig('citation_resolution', 'unknown', 'not-scanned', undefined, 'support-file list missing')
-  if (citations.truncated) return sig('citation_resolution', 'unknown', `truncated at ${citations.refs.length} refs`, undefined, 'partial scan — not a clean verdict')
-  const cited = citations.refs.filter(ref => ref.kind === 'citation')
-  if (citations.dangling.length > 0) {
-    const missing = citations.dangling.slice(0, 5).map(ref => ref.target ?? ref.raw).join(', ')
-    return sig('citation_resolution', 'over', `dangling=${citations.dangling.length}/${cited.length}`, 'dangling=0', `missing: ${missing}`)
+/** One dangling/unverified citation with the file it was read from. */
+export interface CitationHealthRef {
+  /** `SKILL.md` or a support path. */
+  file: string
+  /** Skill-root-relative target (or the raw token when unresolved). */
+  target: string
+  /** 1-based line in that file. */
+  line: number
+}
+
+/** Aggregated citation health over the body AND the support files.
+ *
+ * A restructure moves citations one hop deeper; judging only SKILL.md would call
+ * a moved file's rewritten links clean without ever reading them. A partial scan
+ * (truncated budget, unreadable support file) is incomplete, and callers must
+ * report that as `unknown` — never as a clean pass.
+ */
+export interface CitationHealth {
+  /** False when neither the body nor any support file was scanned. */
+  scanned: boolean
+  /** A scan stopped at its ref budget. */
+  truncated: boolean
+  /** At least one support file could not be read. */
+  incomplete: boolean
+  /** Citation tokens seen across every scanned file. */
+  cited: number
+  /** Non-citation path tokens seen across every scanned file. */
+  foreign: number
+  dangling: readonly CitationHealthRef[]
+  unverified: readonly CitationHealthRef[]
+}
+
+/**
+ * Aggregate the body and support-file citation reports of one snapshot.
+ * @param snapshot - the drift snapshot.
+ * @returns counts plus the dangling/unverified refs with their file.
+ */
+export function citationHealth(snapshot: DriftSkillSnapshot): CitationHealth {
+  const reports: Array<{ file: string; report: CitationReport }> = []
+  if (snapshot.citations !== undefined) reports.push({ file: 'SKILL.md', report: snapshot.citations })
+  for (const [file, report] of snapshot.supportCitations ?? []) reports.push({ file, report })
+  const dangling: CitationHealthRef[] = []
+  const unverified: CitationHealthRef[] = []
+  let cited = 0
+  let foreign = 0
+  let truncated = false
+  for (const { file, report } of reports) {
+    cited += report.refs.filter(ref => ref.kind === 'citation').length
+    foreign += report.foreign.length
+    truncated = truncated || report.truncated
+    for (const ref of report.dangling) dangling.push({ file, target: ref.target ?? ref.raw, line: ref.line })
+    for (const ref of report.unverified) unverified.push({ file, target: ref.target ?? ref.raw, line: ref.line })
   }
-  return sig('citation_resolution', 'pass', `citations=${cited.length} foreign=${citations.foreign.length}${citations.unverified.length === 0 ? '' : ` unverified=${citations.unverified.length}`}`)
+  return {
+    scanned: reports.length > 0,
+    truncated,
+    incomplete: snapshot.supportCitationsComplete === false,
+    cited,
+    foreign,
+    dangling,
+    unverified,
+  }
+}
+
+/** Dangling-citation verdict: a partial scan is `unknown`, never a clean pass. */
+function citationSignal(snapshot: DriftSkillSnapshot): DriftSignal {
+  const health = citationHealth(snapshot)
+  if (!health.scanned) return sig('citation_resolution', 'unknown', 'not-scanned', undefined, 'support-file list missing')
+  if (health.truncated) return sig('citation_resolution', 'unknown', `truncated at ${health.cited} refs`, undefined, 'partial scan — not a clean verdict')
+  if (health.incomplete) return sig('citation_resolution', 'unknown', `partial support scan (dangling=${health.dangling.length} so far)`, undefined, 'a support file could not be read — not a clean verdict')
+  if (health.dangling.length > 0) {
+    const missing = health.dangling.slice(0, 5).map(ref => `${ref.file}:${ref.target}`).join(', ')
+    return sig('citation_resolution', 'over', `dangling=${health.dangling.length}/${health.cited}`, 'dangling=0', `missing: ${missing}`)
+  }
+  return sig('citation_resolution', 'pass', `citations=${health.cited} foreign=${health.foreign}${health.unverified.length === 0 ? '' : ` unverified=${health.unverified.length}`}`)
 }
 
 /** V4 (design §16.6): the report half of the support-file cap. Only files the

@@ -67,6 +67,22 @@ export interface H2Section {
 }
 
 /**
+ * The ONE H2 heading normalizer (restructure root fix, 0.65).
+ *
+ * A caller copies a heading from the rendered markdown (`## Alpha`) as often as
+ * from a title list (`Alpha`); both name the same section. Normalizing in one
+ * place — here, next to the H2 scan — is what keeps the selector, extract and
+ * the restructure tool inputs from each carrying their own strip rule (the old
+ * split: extract stripped `#+`, restructure did not, so `## Alpha` could never
+ * match and the staged record was doomed).
+ * @param raw - a heading as written, with or without leading `#` marks.
+ * @returns the bare title.
+ */
+export function normalizeHeading(raw: string): string {
+  return raw.trim().replace(/^#+\s*/, '').trim()
+}
+
+/**
  * The H2 sections of a body, in document order — the ONE scan (G3).
  *
  * Both the restructure candidate list and the store anchor validation call this function, so a
@@ -84,7 +100,7 @@ export function h2Sections(body: string): H2Section[] {
     if (fenced[i] === true) continue
     const match = /^#{2}\s+(.+?)\s*$/.exec(lines[i] ?? '')
     if (match === null) continue
-    const title = (match[1] ?? '').trim()
+    const title = normalizeHeading(match[1] ?? '')
     let end = lines.length
     for (let j = i + 1; j < lines.length; j += 1) {
       if (fenced[j] === true) continue

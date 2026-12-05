@@ -57,6 +57,7 @@ import { FUZZY_MAX_PATTERN_CHARS, FUZZY_MAX_WORK, trimPatternBoundaries, fuzzyPa
 import { makeSerialQueue } from './serial.ts'
 import { supportRefs } from './support-refs.ts'
 import { selectSections } from './section-selection.ts'
+import { appendMarkdownBlock, appendPointerBlocks, pointerBlockLines, projectRestructure, rewriteCitationsToFile, validateRestructureTarget, type RestructurePlan, type SkillRestructureMove } from './restructure-plan.ts'
 import { UnitKernel, fileMutationLock, type MutationLockPort, type MutationResult, type UnitKernelHooks, type UnitKernelOptions } from './unit-kernel.ts'
 import { mutationLockFrom } from './mutation-authority.ts'
 import { withWrite } from './concurrency/index.ts'
@@ -78,7 +79,7 @@ import { revisionFingerprint, revisionSupportDigest, type RevisionAnchor, type R
 import { type ChangeSummary, type UnitHead, clipChangeSummary, contentRetentionFeedback, DEFAULT_SKILL_WRITE_SUMMARY_CHARS, HISTORY_DIR, loadVersionContent, loadVersions, normalizeChangeSummary, recordVersions, type HistoryFence, type RecordedVersions, type SkillVersion } from './skill-history.ts'
 import { getRecord, loadUsage, mutateUsage, suppressedFile, usageFile } from './usage.ts'
 import { assessStructureHealth, DEFAULT_HEALTH_THRESHOLDS, lintBody, type SkillHealthAssessment, type SkillHealthThresholds } from './skill-health.ts'
-import { CONTENT_SPLIT_HINT, DEFAULT_SKILL_VERSION_KEEP, PROTECTED_BUILTIN_SKILLS, SKILL_NAME_RE, SUPPORT_DIRS } from './constants.ts'
+import { CONTENT_SPLIT_HINT, DEFAULT_SKILL_VERSION_KEEP, PROTECTED_BUILTIN_SKILLS, SKILL_NAME_RE, SUPPORT_DIRS, WIN32_RESERVED_DEVICE_NAMES } from './constants.ts'
 
 /**
  * The CLASS boundary default authority (G1/1.1, Stage 2).
@@ -91,59 +92,11 @@ import { CONTENT_SPLIT_HINT, DEFAULT_SKILL_VERSION_KEEP, PROTECTED_BUILTIN_SKILL
  */
 const CLASS_DEFAULT_AUTHORITY: WriteAuthority = authorityFrom({ origin: 'foreground' })
 
-/** 0.3.16 (S1.13, T-6): the pointer-line prefix written into a body when a
- * section is moved to references/ — single literal, both restructure and
- * append-mode consolidation emit the same discoverability line. */
-const POINTER_LINE_PREFIX = '> 详见 references/'
-
-/** V3: the pure LINK LIST that travels with a pointer line. A moved section's
- * citations move one hop deeper, so without this line the body stops mentioning
- * those files at all and `pointer_missing` (body-level by design) reports them as
- * unpointed — measured on the live skill, moving 验证手法 took `missing` from 0 to
- * 8 until the list was emitted. Design §2.3 explicitly allows link-list lines in
- * the body, and a list of paths carries no content claim. */
-const POINTER_REFS_PREFIX = '> 本节引用：'
-/** Cap keeps the line readable; an ellipsis marks a truncated list (visible, never
- * silently short). */
-const POINTER_REFS_CAP = 12
-
 /**
- * Append one Markdown block without mixing line endings (C2a-11): a CRLF file
- * keeps CRLF for the separator AND the appended block, so `contentHash` sees
- * one consistent file instead of a mixed-EOL body it normalizes away.
- * @param base - the existing file body (empty for a create).
- * @param addition - the block to append.
- * @returns the combined body.
+ * Collision tail for the refusal plan note (empty when nothing collided).
+ * @param collisions - paths the re-home plan had to rename.
+ * @returns the note fragment appended to the refusal message.
  */
-export function appendMarkdownBlock(base: string, addition: string): string {
-  if (base === '') return addition
-  const eol = base.includes('\r\n') ? '\r\n' : '\n'
-  const normalized = addition.replace(/\r\n/g, '\n').split('\n').join(eol)
-  return base + eol + eol + normalized
-}
-
-/**
- * The body lines one moved section collapses to: the pointer plus the link list of
- * the support files it cited (excluding the file it moved into).
- * @param rel - the support path the section moved into.
- * @param sectionText - the moved section's text.
- * @returns one or two body lines.
- */
-function pointerBlock(rel: string, sectionText: string): string[] {
-  const cited = [...new Set(resolveCitations({ content: sectionText, file: 'SKILL.md', files: [] })
-    .refs.filter(ref => ref.kind === 'citation' && ref.target !== null)
-    .map(ref => ref.target as string))]
-    .filter(target => target !== rel)
-    .sort()
-  const lines = [`${POINTER_LINE_PREFIX}${rel.split('/').at(-1)}`]
-  if (cited.length > 0) {
-    const shown = cited.slice(0, POINTER_REFS_CAP)
-    lines.push(`${POINTER_REFS_PREFIX}${shown.join(' · ')}${cited.length > shown.length ? ' …' : ''}`)
-  }
-  return lines
-}
-
-/** Collision tail for the refusal plan note (empty when nothing collided). */
 function collisionsNote(collisions: readonly string[]): string {
   return collisions.length === 0 ? '' : ` collisions: ${collisions.slice(0, 5).join(', ')}`
 }
@@ -316,25 +269,8 @@ export interface SkillActionResult {
 }
 
 /**
- * One section move of a restructure proposal (008 batch B): a body section
- * anchored by its exact `## heading` line is moved to a references/ support
- * file and replaced by a pointer line. The skill name/dir never change —
- * restructure is a content-distribution repair, not a routing change.
+ * One incremental section edit: replace a whole H2 content area or an exact sub-block.
  */
-export interface SkillRestructureMove {
-  /** The `##` heading title, matched as an exact line (leading `##` + spaces); no fuzzy matching. */
-  heading: string
-  /** Optional inclusive content anchors inside the heading; both must be provided together. */
-  start?: string
-  end?: string
-  /** Destination support file: `references/<topic>.md` (references/ only — moved content is log/detail, never a template or script). */
-  toFile: string
-}
-
-/** Upper bound of moves per restructure proposal (validator and core agree). */
-export const MAX_RESTRUCTURE_MOVES = 5
-
-/** One incremental section edit: replace a whole H2 content area or an exact sub-block. */
 export interface SkillSectionEdit {
   /** Exact `##` heading title (without the leading `## `). */
   heading: string
@@ -344,14 +280,6 @@ export interface SkillSectionEdit {
   /** Replacement content (without the `##` heading line for a whole-section edit). */
   content: string
 }
-
-/** Restructure targets are plain markdown files under references/ — no
- * subdirectories, no other support kind. V8-10 (0.3.47): the regex-level
- * `(?!.*\.\.)` keeps the restructure-created set EXACTLY the set
- * validateSupportPath can reopen — a `references/my..notes.md` target (double
- * dots) used to pass here while every later patch/write/remove on it was
- * refused as traversal (an orphan file the user could not touch). */
-export const RESTRUCTURE_TARGET_RE = /^references\/[a-z0-9](?!.*\.\.)[a-z0-9._-]*\.md$/
 
 /** F-20 (v18): the character rule shared by support-file names and snapshot
  * `extras/` entry names. The two exported names used to carry the same literal
@@ -604,30 +532,6 @@ async function listNames(root: string, io: EvolutionIoLike): Promise<string[]> {
  * removeSupportFile. */
 const SUPPORT_FILE_NAME_RE = SUPPORT_ENTRY_NAME_RE
 
-/** C-18: win32 reserves these stems with ANY extension (`nul.md` hits the
- * NUL device), and they are fully inside the charset above — so the reserved
- * set is checked on the first-dot prefix as well; the charset close alone
- * cannot refuse them. Exported single source: `badName` (skill directories,
- * P2-11/v15) and `validateSupportPath` (support-file stems, C-18) both
- * consume this one set — a third copy would drift. */
-const WIN32_RESERVED_DEVICE_NAMES: ReadonlySet<string> = new Set([
-  'con', 'prn', 'aux', 'nul',
-  'com1', 'com2', 'com3', 'com4', 'com5', 'com6', 'com7', 'com8', 'com9',
-  'lpt1', 'lpt2', 'lpt3', 'lpt4', 'lpt5', 'lpt6', 'lpt7', 'lpt8', 'lpt9',
-])
-
-/** A1-6 (v18): the regex alone admits `references/nul.md` (a Windows device
- * stem), which the support-file layer refuses. Restructure must use the same
- * rule, or it creates an orphan the later patch/write/remove paths refuse.
- * Single source shared with the plan validator. */
-export function validateRestructureTarget(filePath: string): string | null {
-  if (!RESTRUCTURE_TARGET_RE.test(filePath)) return `toFile must be references/<topic>.md (got "${filePath}").`
-  const file = filePath.slice(filePath.lastIndexOf('/') + 1)
-  const stem = file.split('.')[0]?.toLowerCase() ?? ''
-  if (WIN32_RESERVED_DEVICE_NAMES.has(stem)) return `toFile "${filePath}" uses a Windows reserved device name.`
-  return null
-}
-
 export function validateSupportPath(filePath: string): string | null {
   const normalized = filePath.replace(/\\/g, '/')
   if (normalized.includes('..')) return '不允许路径穿越。'
@@ -656,27 +560,6 @@ export function validateSupportPath(filePath: string): string | null {
   }
   return null
 }
-
-/**
- * Index of `pattern` inside `content`, treating whitespace runs (spaces/tabs)
- * as flexible and literal escape sequences (`\n`, `\t`, `\r`) as their real
- * characters: a PATTERN whitespace run matches any content run of any length
- * (even empty), while extra whitespace that only exists in the content is not
- * skipped — the flexibility is one-sided on the pattern, and a backslash-
- * escaped char in the pattern matches the real char in the content
- * (model-copy drift). Returns the [start, end) range in the ORIGINAL content
- * so a patch can replace exactly the matched span and keep every other byte
- * intact. Returns null when no fuzzy match exists.
- */
-interface PlannedRestructureSection {
-  rel: string
-  heading: string
-  text: string
-}
-
-/** Planned section extraction (pure; no IO): new body + extracted section texts. */
-type RestructurePlan = { error: string } | { body: string; sections: PlannedRestructureSection[] }
-
 
 /**
  * One content write of a tree-change plan; `target` is an absolute path.
@@ -747,43 +630,6 @@ interface TreeChangePlan {
   unitHead?: UnitHead
 }
 
-function planRestructureSections(body: string, moves: SkillRestructureMove[]): RestructurePlan {
-  // One scan (h2Sections) and one selection rule; extract reuses the same
-  // selector for start/end sub-blocks, so restructure and extract cannot drift
-  // on heading ambiguity, empty sections or duplicate moves.
-  const selection = selectSections(body, moves.map(move => ({
-    heading: move.heading,
-    ...(move.start === undefined ? {} : { start: move.start }),
-    ...(move.end === undefined ? {} : { end: move.end }),
-  })))
-  if (!selection.ok) return { error: selection.message }
-  const lines = body.split('\n')
-  const spans = selection.sections.map(section => {
-    const move = moves[section.requestIndex]
-    return {
-      start: section.start,
-      end: section.end,
-      rel: move?.toFile ?? '',
-      heading: section.heading,
-      text: section.text,
-    }
-  })
-  // Rebuild the body line-wise: a moved section collapses to its pointer line.
-  const byStart = new Map(spans.map(span => [span.start, span]))
-  const rebuilt: string[] = []
-  for (let i = 0; i < lines.length; i += 1) {
-    const span = byStart.get(i)
-    if (span) {
-      rebuilt.push(...pointerBlock(span.rel, span.text))
-      i = span.end - 1
-    } else {
-      rebuilt.push(lines[i] ?? '')
-    }
-  }
-  return { body: rebuilt.join('\n'), sections: spans.map(({ rel, heading, text }) => ({ rel, heading, text })) }
-}
-
-/** Project one restructure without writing: the operator preview and the store share the planner. */
 /**
  * R2/T1-05: project one section edit to the exact SKILL.md the write path stores.
  *
@@ -814,14 +660,6 @@ export function projectSectionEdit(markdown: string, edit: SkillSectionEdit): { 
   const nextBody = [...lines.slice(0, start), ...replacement, ...lines.slice(end)].join('\n')
   const finalMd = joinFrontmatter(parts, nextBody)
   return { ok: true, markdown: finalMd, noop: finalMd.trimEnd() === markdown.trimEnd() }
-}
-
-export function projectRestructureMarkdown(markdown: string, moves: SkillRestructureMove[]): { ok: true; body: string; sections: readonly PlannedRestructureSection[] } | { ok: false; message: string } {
-  const parts = splitFrontmatter(markdown)
-  if (!parts) return { ok: false, message: 'SKILL.md 没有有效的 frontmatter；拒绝重构。' }
-  const plan = planRestructureSections(parts.body, moves)
-  if ('error' in plan) return { ok: false, message: '重构被拒绝：' + plan.error }
-  return { ok: true, body: joinFrontmatter(parts, plan.body), sections: plan.sections }
 }
 
 /** One low-level CAS result; no audit/event is emitted by this primitive. */
@@ -1808,19 +1646,28 @@ export class SkillLibrary {
     return await this.io.exists(markerPath(dir, 'pinned'))
   }
 
-  /** Count non-empty support subdirectories (richness input for quality scoring). */
   /** G4 ⑤-d: the dangling targets THIS write introduced, as a receipt note (empty when none).
    *
-   * Uses the SAME resolver as the drift signal, so a receipt and a drift row can never disagree;
-   * an absent or unknown listing reports nothing rather than inventing a dead link.
+   * The owner FILE decides the resolution base: `SKILL.md` is read from the skill
+   * root, a support file from its own directory — the same resolver semantics the
+   * drift signal uses, so a receipt and a drift row can never disagree. A NEW
+   * support file is NOT skipped: `before === null` means "nothing to compare
+   * against", so every dangling link it introduces is reported (the old guard
+   * let a newly created reference file carry dead links silently). An absent or
+   * unknown listing reports nothing rather than inventing a dead link.
+   * @param skillName - the owning skill.
+   * @param before - the file's bytes before the write (null = created).
+   * @param after - the file's bytes after the write.
+   * @param path - the file's skill-relative path; undefined = SKILL.md itself.
+   * @returns the receipt note fragment, or an empty string.
    */
-  private async danglingNoteFor(skillName: string, before: string, after: string): Promise<string> {
+  private async danglingNoteFor(skillName: string, before: string | null, after: string, path: string | undefined): Promise<string> {
     try {
       const listing = await this.listSupportFiles(skillName)
       if (!isPresent(listing)) return ''
       const files = listing.value
-      const owner = 'SKILL.md'
-      const seen = new Set(resolveCitations({ content: before, file: owner, files }).dangling.map(ref => ref.target ?? ref.raw))
+      const owner = path ?? 'SKILL.md'
+      const seen = new Set(before === null ? [] : resolveCitations({ content: before, file: owner, files }).dangling.map(ref => ref.target ?? ref.raw))
       const introduced = resolveCitations({ content: after, file: owner, files }).dangling
         .map(ref => ref.target ?? ref.raw)
         .filter(target => !seen.has(target))
@@ -2073,9 +1920,9 @@ export class SkillLibrary {
     // G4 ⑤-d: filled below when THIS write turns a reference into a dead link.
     // G4 ⑤-d: a write that turns a reference into a dead link says so; decided by the same resolver
     // the drift signal uses, and only for targets THIS write broke.
-    const danglingNote = before === null || after === null || before === after
+    const danglingNote = after === null || before === after || (before === null && path === undefined)
       ? ''
-      : await this.danglingNoteFor(skillName, before, after)
+      : await this.danglingNoteFor(skillName, before, after, path)
     if (before !== null && after !== null && before !== after) {
       try {
         const groups = await this.countSupportDirs(skillName)
@@ -3504,10 +3351,17 @@ export class SkillLibrary {
             demotedBody = decision.rewritten
           }
           const target = join(targetDir, 'references', `${source}.md`)
-          referenceWrites.push({ target, content: `<!-- demoted from ${source} at ${new Date().toISOString()} -->\n${demotedBody.trim()}\n` })
-          // Same convention as restructure: the pointer carries the link list of
-          // what the demoted body cited, so the target body keeps mentioning them.
-          demotedPointers.push(pointerBlock(`references/${source}.md`, demotedBody))
+          const demotedRel = `references/${source}.md`
+          // Same convention as restructure, through the SAME block emitter: the
+          // pointer names the destination from the umbrella's root view and the
+          // parent does not duplicate the links the demoted file keeps (the
+          // drift pointer signal associates support-file citations; when the
+          // body had no citations the block is one line).
+          demotedPointers.push(pointerBlockLines(demotedRel, []))
+          // The demoted body lives one hop deeper: rewrite its citations to the
+          // file's own directory (root view `references/x.md` -> `x.md`), the
+          // same rule the restructure projection applies to moved text.
+          referenceWrites.push({ target, content: `<!-- demoted from ${source} at ${new Date().toISOString()} -->\n${rewriteCitationsToFile(demotedBody, demotedRel).trim()}\n` })
           plannedSourceBytes.set(source, sourceMd)
         }
         // Discoverability: the umbrella's body gains one pointer per demoted
@@ -3587,8 +3441,7 @@ export class SkillLibrary {
           if (validation) throw new Error(`merge validation failed: ${validation}`)
           writes.push({ target: join(targetDir, 'SKILL.md'), content: merged, expected: freshTargetMd })
         } else {
-          const pointerLines = demotedPointers.map(lines => `\n${lines.join('\n')}`).join('')
-          const extended = freshTargetMd.trimEnd() + pointerLines + '\n'
+          const extended = appendPointerBlocks(freshTargetMd, demotedPointers)
           const validation = validateFrontmatter(extended, targetName, this.limits)
           if (validation) throw new Error(`merge validation failed: ${validation}`)
           writes.push({ target: join(targetDir, 'SKILL.md'), content: extended, expected: freshTargetMd })
@@ -3636,15 +3489,18 @@ export class SkillLibrary {
 
   /**
    * Content-distribution repair (008 batch B, 009-R kernel): move body
-   * sections — anchored by their exact `## heading` lines — into references/
-   * support files and replace each span with a pointer line. The skill
-   * name/dir never change (routing stays; only content location shifts, so a
-   * fat body sheds its log-like detail). Deterministic, never automatic:
-   * candidates come from an approved review plan. The write batch goes
-   * through the tree-change kernel — one commit point, byte-level rollback.
-   * Package integrity (009-R): a moved section whose text carries
-   * support-directory links is refused (those links' files stay behind in the
-   * same package; the moved text belongs in references/ beside them).
+   * sections into references/ support files and replace each span with a
+   * pointer block. The skill name/dir never change (routing stays; only content
+   * location shifts, so a fat body sheds its log-like detail). Deterministic,
+   * never automatic: candidates come from an approved review plan. The write
+   * batch goes through the tree-change kernel — one commit point, byte-level
+   * rollback.
+   *
+   * ONE projection (restructure-plan.ts): the body, the destination bytes, the
+   * rewritten citations and the pointer blocks are decided there, so the write
+   * path, the approval preview and the stage-time check cannot disagree. The
+   * post-change cell view lets a section cite its own destination (or another
+   * move's); a citation that exists in neither is still refused.
    */
   async restructure(
     rawName: string,
@@ -3663,106 +3519,103 @@ export class SkillLibrary {
     }
   }
 
+  /**
+   * Project one restructure WITHOUT writing. The write path, the approval
+   * preview and the stage-time admissibility check all call this, so a staged
+   * record cannot advertise (or replay) bytes nobody planned, and a heading
+   * that cannot match is refused before it is enqueued.
+   *
+   * The plan is deterministic over `(SKILL.md, moves, support listing,
+   * destination bytes)`; the approval flow binds those bytes with its tree
+   * digest, so the preview's projection and the replay's projection agree.
+   * @param rawName - the skill name.
+   * @param moves - the requested section moves.
+   * @returns the projection, or the refusal a caller returns verbatim.
+   */
+  async planRestructure(rawName: string, moves: readonly SkillRestructureMove[]): Promise<{ ok: true; plan: RestructurePlan } | { ok: false; message: string }> {
+    const name = rawName.trim()
+    await this.ensureRecovered()
+    const badName = this.badName(name)
+    if (badName) return { ok: false, message: badName }
+    const md = await this.io.readText(join(this.dirOf(name), 'SKILL.md'))
+    if (!md) return { ok: false, message: `技能「${name}」不存在。` }
+    return await this.buildRestructurePlan(name, md, moves)
+  }
+
+  /**
+   * The one restructure projection over already-read SKILL.md bytes.
+   *
+   * Reads the post-change inputs (support listing, destination baselines) and
+   * hands them to the pure planner. The citation policy decides the posture:
+   * `refuse` keeps the conservative "a moved section may not cite support
+   * files" refusal; `verify` resolves the post-change file view.
+   * @param name - the validated skill name.
+   * @param md - the current SKILL.md bytes.
+   * @param moves - the requested section moves.
+   * @returns the projection, or its refusal.
+   */
+  private async buildRestructurePlan(name: string, md: string, moves: readonly SkillRestructureMove[]): Promise<{ ok: true; plan: RestructurePlan } | { ok: false; message: string }> {
+    // 0.3.16 (E-38/E-38a): the block boundary is frontmatterBlock's strict line
+    // rule (P3-3); planning runs on a \n-normalized body and joinFrontmatter
+    // restores the file's own line ending, so a CRLF file keeps them.
+    const parts = splitFrontmatter(md)
+    if (!parts) return { ok: false, message: 'SKILL.md 没有有效的 frontmatter；拒绝重构。' }
+    const policy = this.limits.citationPolicy ?? DEFAULT_CITATION_POLICY
+    // A1-6: the planner validates every destination; read only the ones that
+    // can be real, so an invalid `to_file` never builds a filesystem path here.
+    const current = new Map<string, string | null>()
+    for (const move of moves) {
+      // Element-shape guard BEFORE the field read: a null element must not throw
+      // here (the projection owns the structured refusal, but this pre-read runs
+      // first). `unknown` is deliberate — model/plan payloads have crossed the
+      // declared element type before (V8-09).
+      const raw: unknown = move
+      if (raw === null || typeof raw !== 'object') continue
+      const toFile = (raw as { toFile?: unknown }).toFile
+      if (typeof toFile !== 'string' || validateRestructureTarget(toFile) !== null) continue
+      if (current.has(toFile)) continue
+      const probe = await this.readSupportFileProbe(name, toFile)
+      if (isUnknown(probe)) return { ok: false, message: `重构被拒绝：支撑文件「${toFile}」当前读不到，无法确定追加基线。` }
+      current.set(toFile, isPresent(probe) ? probe.value : null)
+    }
+    const listing = policy === 'refuse' ? null : await this.listSupportFiles(name)
+    const files = listing !== null && isPresent(listing) ? listing.value : null
+    const projected = projectRestructure({ body: parts.body, moves, files, current, citationPolicy: policy })
+    if (!projected.ok) return { ok: false, message: projected.message }
+    return {
+      ok: true,
+      plan: {
+        body: projected.body,
+        markdown: joinFrontmatter(parts, projected.body),
+        files: projected.files,
+        sections: projected.sections,
+        warnings: projected.warnings,
+      },
+    }
+  }
+
   private async restructureCore(name: string, moves: SkillRestructureMove[], origin: WriteOrigin, change?: ChangeSummary): Promise<SkillActionResult> {
     const badName = this.badName(name)
     if (badName) return { ok: false, message: badName }
-    if (moves.length === 0) return { ok: false, message: '重构至少需要一次章节搬移。' }
-    if (moves.length > MAX_RESTRUCTURE_MOVES) return { ok: false, message: `重构超过 ${MAX_RESTRUCTURE_MOVES} 次搬移。` }
-    for (const move of moves) {
-      // V24-20a (v24): element-shape guard BEFORE the field reads — a null
-      // element used to throw on `move.heading` instead of returning the
-      // structured refusal the library owes every entry point. The `unknown`
-      // view is deliberate: the declared element type promises an object, but
-      // model/plan payloads have historically crossed that promise (V8-09).
-      const raw: unknown = move
-      if (raw === null || typeof raw !== 'object') {
-        return { ok: false, message: '每次重构搬移都必须是带 heading 的对象。' }
-      }
-      if (typeof move.heading !== 'string' || !move.heading.trim()) {
-        return { ok: false, message: '每次重构搬移都需要非空的 heading。' }
-      }
-      if ((move.start === undefined) !== (move.end === undefined)) {
-        return { ok: false, message: '子块搬移必须同时提供 start 和 end。' }
-      }
-      if (move.start !== undefined && (typeof move.start !== 'string' || typeof move.end !== 'string' || !move.start.trim() || !move.end.trim())) {
-        return { ok: false, message: '子块搬移的 start/end 必须是匹配行的非空文本。' }
-      }
-      // A1-6 (v18): reuse the single validator (regex + Windows device stems)
-      // so restructure cannot mint a target the support-file layer refuses.
-      const targetIssue = validateRestructureTarget(move.toFile)
-      if (targetIssue) return { ok: false, message: targetIssue }
-    }
     const dir = this.dirOf(name)
     const md = await this.io.readText(join(dir, 'SKILL.md'))
     if (!md) return { ok: false, message: `技能「${name}」不存在。` }
-    // 0.3.16 (E-38/E-38a): the block boundary once used the loose
-    // indexOf('\n---', 3) form, which matched a `----` line and leaked
-    // frontmatter into the body — frontmatterBlock owns the strict line rule
-    // (P3-3). Planning runs on a \n-normalized body, but the final SKILL.md
-    // re-uses the file's own line ending so a CRLF file keeps them (E-38a).
-    // The body slice is byte-based (md.slice(header.length)) so the newline
-    // AFTER the closing `---` stays with the body — a line-based slice would
-    // consume it as the separator and splice the first body line onto the
-    // closing fence.
-    const parts = splitFrontmatter(md)
-    if (!parts) return { ok: false, message: 'SKILL.md 没有有效的 frontmatter；拒绝重构。' }
-    // P1-1 (v7 audit): the planner must receive the BODY ONLY — its rebuilt
-    // body is spliced after the frontmatter header, so feeding it the full
-    // text duplicated the frontmatter on every successful restructure (a
-    // second `---` block the lenient parser tolerated but strict YAML
-    // consumers read as duplicate name/description keys).
-    const plan = planRestructureSections(parts.body, moves)
-    if ('error' in plan) return { ok: false, message: `重构被拒绝：${plan.error}` }
-    const finalMd = joinFrontmatter(parts, plan.body)
-    const newMdCheck = validateFrontmatter(finalMd, name, this.limits)
+    const planned = await this.buildRestructurePlan(name, md, moves)
+    if (!planned.ok) return planned
+    const plan = planned.plan
+    const newMdCheck = validateFrontmatter(plan.markdown, name, this.limits)
     if (newMdCheck) return { ok: false, message: `重构被拒绝：${newMdCheck}` }
-    // Design §2.2: the refusal is scoped to the case it exists for. A section
-    // carrying citations used to be refused outright — which blocked the ONLY
-    // non-destructive way to shrink a citation-dense body (measured: 10/10
-    // sections of the family's own maintenance skill). Nothing LEAVES the skill
-    // on a restructure, so the failure mode is not "dangling" but "a citation
-    // whose target does not exist": that is what is checked here. An
-    // unavailable file listing keeps the conservative token scan — unknown never
-    // passes on a write path.
-    const policy = this.limits.citationPolicy ?? DEFAULT_CITATION_POLICY
-    const listing = policy === 'refuse' ? null : await this.listSupportFiles(name)
-    const files = listing !== null && isPresent(listing) ? listing.value : null
-    for (const section of plan.sections) {
-      const refs = supportRefs(section.text)
-      if (refs.length === 0) continue
-      if (files === null) {
-        return { ok: false, message: `重构被拒绝：章节「## ${section.heading}」引用了会留在原地的支撑文件（${refs.join(', ')}）：请拆开该章节，或连同它的文件一起搬。` }
-      }
-      const report = resolveCitations({ content: section.text, file: 'SKILL.md', files })
-      if (report.dangling.length > 0) {
-        const missing = report.dangling.map(ref => ref.target ?? ref.raw).join(', ')
-        return { ok: false, message: `重构被拒绝：章节「## ${section.heading}」引用的支撑文件不存在（${missing}）：请修正引用，或先创建该文件。` }
-      }
-    }
-    // Aggregate by destination: two moves into one file append in move order.
-    const byRel = new Map<string, { rel: string; texts: string[] }>()
-    for (const section of plan.sections) {
-      const entry = byRel.get(section.rel) ?? { rel: section.rel, texts: [] }
-      entry.texts.push(section.text)
-      byRel.set(section.rel, entry)
-    }
-    const writes: TreeChangeWrite[] = []
-    for (const entry of byRel.values()) {
-      const target = join(dir, ...entry.rel.split('/'))
-      const previous = await this.readForCas(target)
-      const base = previous?.trimEnd() ?? ''
-      writes.push({
-        target,
-        content: appendMarkdownBlock(base, entry.texts.join('\n\n')),
-        // V24-01: plan-time bytes as the CAS baseline (fail-closed on a read
-        // error: `previous` is null then, so an existing file counts as drift).
-        expected: previous,
-      })
-    }
-    writes.push({ target: join(dir, 'SKILL.md'), content: finalMd, expected: md })
+    const writes: TreeChangeWrite[] = plan.files.map(file => ({
+      target: join(dir, ...file.rel.split('/')),
+      content: file.content,
+      // V24-01: plan-time bytes as the CAS baseline — a concurrent writer makes
+      // the commit refuse instead of silently overwriting bytes nobody read.
+      expected: file.current,
+    }))
+    writes.push({ target: join(dir, 'SKILL.md'), content: plan.markdown, expected: md })
     const protection = await this.writeProtection(name, origin)
     if (protection !== null) return { ok: false, message: `技能「${name}」受保护（${protection}）。` }
-    const summary = `moved ${plan.sections.length} section(s): ${[...byRel.keys()].join(', ')}`
+    const summary = `moved ${plan.sections.length} section(s): ${plan.files.map(file => file.rel).join(', ')}`
     const ops: TreeChangeOp[] = writes.map(write => ({
       kind: 'write' as const,
       target: write.target,
@@ -3800,7 +3653,13 @@ export class SkillLibrary {
       eventAction: 'restructure',
     })
     if (!result.ok) return { ok: false, message: result.errors.map(error => error.message).join('；') }
-    return { ok: true, message: `已重构「${name}」：把 ${plan.sections.length} 个章节搬到 references/（正文 ${md.length} → ${finalMd.length} 字符）。`, path: dir }
+    const base = `已重构「${name}」：把 ${plan.sections.length} 个章节搬到 references/（正文 ${md.length} → ${plan.markdown.length} 字符）。`
+    return {
+      ok: true,
+      message: plan.warnings.length === 0 ? base : base + '\n' + plan.warnings.join('\n'),
+      path: dir,
+      ...(plan.warnings.length === 0 ? {} : { warnings: plan.warnings }),
+    }
   }
 
   /**

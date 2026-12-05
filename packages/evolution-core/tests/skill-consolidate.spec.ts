@@ -264,7 +264,10 @@ it('V2: apply works in reference mode too — the demoted body keeps working ref
   expect(names).toContain('references/narrow-a.md')
   expect(names).toContain('references/guide.md')
   const demotedBody = await readFile(join(root, 'umbrella', 'references', 'narrow-a.md'), 'utf8')
-  expect(demotedBody).toContain('references/guide.md')
+  // The demoted body is written one hop deeper, so its links are rewritten to
+  // the file's own directory (root view `references/guide.md` -> `guide.md`).
+  expect(demotedBody).toContain('guide.md')
+  expect(demotedBody).not.toContain('references/guide.md')
   expect(await danglingIn(lib, 'umbrella')).toEqual([])
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 })

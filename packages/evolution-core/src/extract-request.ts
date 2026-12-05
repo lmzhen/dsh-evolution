@@ -1,3 +1,4 @@
+import { normalizeHeading } from './document-body.ts'
 import { join } from 'node:path'
 import { DEFAULT_SKILL_LIMITS } from './limits.ts'
 import { measureUnit } from './text-metrics.ts'
@@ -86,12 +87,12 @@ export async function buildExtractPlanFromLibrary(
   let target = ''
   for (const item of raw) {
     if (item === null || typeof item !== 'object') return { ok: false, message: 'extract 的每一项都必须是对象。' }
-    const heading = typeof item.heading === 'string' ? item.heading.trim().replace(/^#+\s*/, '') : ''
+    const heading = typeof item.heading === 'string' ? normalizeHeading(item.heading) : ''
     const toSkill = typeof item.to_skill === 'string' ? item.to_skill.trim() : ''
     if (heading === '' || toSkill === '') return { ok: false, message: 'extract 的每一项都需要 heading 与 to_skill。' }
     if (target === '') target = toSkill
     if (target !== toSkill) return { ok: false, message: '一次 extract 只能有一个 to_skill；多目标请分多次调用。' }
-    const toHeading = typeof item.to_heading === 'string' ? item.to_heading.trim().replace(/^#+\s*/, '') : undefined
+    const toHeading = typeof item.to_heading === 'string' ? normalizeHeading(item.to_heading) : undefined
     if (toHeading !== undefined && toHeading !== heading) {
       return { ok: false, message: 'to_heading 暂不支持改名；G3 要求 heading 与 to_heading 相同。' }
     }

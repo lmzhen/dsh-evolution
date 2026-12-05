@@ -29,7 +29,7 @@ import { defineTool } from '@deepseek-ai/dsh-evolution-platform/values'
 import type { Agent } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type {} from '@deepseek-ai/dsh-evolution-core/io-registry'
 import { clampOnce, liveBool, unwrapLive, contentHash, evolutionIoAdapter, DEFAULT_ARCHIVE_RETENTION_POLICY, DEFAULT_CITATION_POLICY, DEFAULT_REFERENCE_REWRITE_POLICY, DEFAULT_SKILL_LIMITS, DEFAULT_SKILL_VERSION_KEEP, DEFAULT_SUPPORT_FILE_CHAR_POLICY, paramRowId, policyStageLimits, userSetKeys, type PolicyStageFields, DSH_AUTHORING_STANDARDS, callingScope, isPresent, isUnknown, probePresent, probeUnknown, type Probe, SKILLS_GUIDANCE, SKILLS_GUIDANCE_SECTION_ORDER, computeDedupGroups, nearDuplicateSummaries, type SkillLimits } from '@deepseek-ai/dsh-evolution-core'
-import { DEFAULT_SKILL_WRITE_SUMMARY_CHARS, newSkillLibrary, normalizeChangeSummary, resolveExecOrigins, sessionReadSkillNames, sessionReadSupportFiles, authoringFeedback, parseFrontmatter, type ChangeSummary, type SkillActionResult, type WriteOrigin } from '@deepseek-ai/dsh-evolution-core/skills'
+import { DEFAULT_SKILL_WRITE_SUMMARY_CHARS, newSkillLibrary, normalizeChangeSummary, resolveExecOrigins, sessionReadSkillNames, sessionReadSupportFiles, authoringFeedback, parseFrontmatter, type ChangeSummary, type SkillActionResult, type SkillRestructureMove, type WriteOrigin } from '@deepseek-ai/dsh-evolution-core/skills'
 import { installSkillObservationListener } from './skill-observations.ts'
 import { SkillObservationStore, SkillWriteService, skillBodyTarget, skillSupportTarget, type SkillWritePlan, type SkillWritePlanResult, type SkillWriteServiceResult } from '@deepseek-ai/dsh-evolution-core/skills'
 import { isContentWriteAction, planFromStaged, previewSkillWrite, stagedAnchorOf, stagedApprovalArgs, stagedTreeDigest, type SkillWriteArgs } from './preview.ts'
@@ -61,6 +61,33 @@ export function skillWriteRoots(action: unknown, args: Record<string, unknown>):
     }
   }
   return [...roots]
+}
+
+/**
+ * The ONE model-args -> core-move mapping. The stage-time admissibility check
+ * and the replay branch both read the record through it, so the plan that was
+ * checked at staging is the plan the replay executes (the schema-bypassed
+ * replay channel still gets the structural refusal for a null element).
+ * @param restructure - the staged/model `restructure` argument array.
+ * @returns the core moves, or the structural refusal.
+ */
+function restructureMovesOf(restructure: SkillWriteArgs['restructure']): { ok: true; moves: SkillRestructureMove[] } | { ok: false; message: string } {
+  const entries = Array.isArray(restructure) ? restructure : []
+  // `unknown` view: the replay channel bypasses the tool schema, so a null/non-
+  // object element must be a structural refusal here, not a TypeError below.
+  const raw: readonly unknown[] = entries
+  if (raw.some(move => move === null || typeof move !== 'object')) {
+    return { ok: false, message: 'restructure 的每一项都必须是带 heading 与 to_file 的对象。' }
+  }
+  return {
+    ok: true,
+    moves: entries.map(move => ({
+      heading: typeof move.heading === 'string' ? move.heading : '',
+      ...(typeof move.start === 'string' ? { start: move.start } : {}),
+      ...(typeof move.end === 'string' ? { end: move.end } : {}),
+      toFile: typeof move.to_file === 'string' ? move.to_file : '',
+    })),
+  }
 }
 
 export const name = 'tool-skill-manage'
@@ -1009,19 +1036,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       pin: () => library.setPinned(name, true, origin),
       unpin: () => library.setPinned(name, false, origin),
       restructure: async () => {
-        const moves = Array.isArray(args.restructure) ? args.restructure : []
-        if (moves.some((move) => {
-          const raw: unknown = move
-          return raw === null || typeof raw !== 'object'
-        })) {
-          return { ok: false, message: 'restructure 的每一项都必须是带 heading 与 to_file 的对象。' }
-        }
-        return library.restructure(name, moves.map(move => ({
-          heading: typeof move.heading === 'string' ? move.heading : '',
-          ...(typeof move.start === 'string' ? { start: move.start } : {}),
-          ...(typeof move.end === 'string' ? { end: move.end } : {}),
-          toFile: typeof move.to_file === 'string' ? move.to_file : '',
-        })), origin, change)
+        const mapped = restructureMovesOf(args.restructure)
+        if (!mapped.ok) return { ok: false, message: mapped.message }
+        return library.restructure(name, mapped.moves, origin, change)
       },
       extract: async () => {
         if (args.staged_extract_plan !== undefined) {
@@ -1319,7 +1336,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       + 'Protected bundled/hub skills reject any mutation; pinned skills reject deletion and are read-only to the background review.'
       + 'feedback records a negative report for a loaded skill; it may include note (max 20 Unicode characters). '
       + 'Prefer patching an umbrella over creating narrow skills. '
-      + 'restructure moves entire body sections (by their exact "## heading" line, or an optional start/end sub-block, via restructure: [{heading, start?, end?, to_file: "references/<topic>.md"}]) into a references/ file and replaces each with a pointer line — the skill name and directory never change. '
+      + 'restructure moves entire body sections (by heading — the leading "## " is optional, the title is matched exactly — or an optional start/end sub-block, via restructure: [{heading, start?, end?, to_file: "references/<topic>.md"}]) into a references/ file and replaces each with a pointer block; citations inside the moved text are rewritten to the new file\'s relative paths. The skill name and directory never change. '
       + 'extract moves a reusable part (exact heading, optional start/end sub-block) into an existing class-level owner: extract: [{heading, start?, end?, to_skill}]. One target per call; an empty extract list returns the child-agent proposal (outcome/target/neededOwner/parts) without writing; supply extract items to apply, and use owner_covers only as an explicit override; owner-gap is reported, never auto-created.'
       + 'Created/edited SKILL.md MUST start with YAML frontmatter (a name/description block), or creation is rejected. ' + DSH_AUTHORING_STANDARDS,
     parameters: {
@@ -1572,6 +1589,19 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
             if (!built.ok) return { ok: false, message: built.message, skills: [] }
             stagedExtractPlan = built.plan
             names.push(built.plan.source, built.plan.target.name)
+          }
+          // Restructure admissibility: the SAME projection the write path and the
+          // approval preview run. A plan that cannot replay (a heading matching
+          // nothing, a citation whose post-move target does not exist, an invalid
+          // destination) is refused now, so the record never becomes a pending
+          // item that fails identically forever (issue #28). The plan itself is
+          // not enqueued (the approval flow still replays the operation); the
+          // projection is deterministic over the tree the digest below binds.
+          if (args.action === 'restructure') {
+            const mapped = restructureMovesOf(args.restructure)
+            if (!mapped.ok) return { ok: false, message: mapped.message, skills: [] }
+            const planned = await library.planRestructure(args.name, mapped.moves)
+            if (!planned.ok) return { ok: false, message: planned.message, skills: [] }
           }
           const digest = await stagedTreeDigest(library, names)
           if (digest === undefined) return { ok: false, message: '目标当前读不到，无法绑定结构写入的暂存树 —— 先修好可读性再批准', skills: [] }

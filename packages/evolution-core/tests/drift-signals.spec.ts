@@ -301,3 +301,78 @@ describe('support-file retirement evidence (design §5.6)', () => {
   })
 })
 
+describe('support-file citation association (restructure root fix)', () => {
+  const files = ['references/alpha.md', 'references/proxy.md', 'references/dead.md']
+  // The pointer replaced the moved section: proxy.md is only named by the child.
+  const body = '# S\n\nIntro.\n\n> 详见 references/alpha.md\n'
+  const bodyCitations = resolveCitations({ content: body, file: 'SKILL.md', files })
+  const child = '## Alpha\n\nSee proxy.md.\n'
+  const childCitations = resolveCitations({ content: child, file: 'references/alpha.md', files })
+  const supportCitations = new Map([['references/alpha.md', childCitations]])
+
+  it('a file cited by the child counts as pointed at; body-only it looks missing', () => {
+    expect(missingSupportPointers(body, files)).toContain('references/proxy.md')
+    const report = computeDriftSignals([{
+      name: 's',
+      body,
+      supportFiles: files,
+      citations: bodyCitations,
+      supportCitations,
+      supportCitationsComplete: true,
+      usageObserved: true,
+    }])
+    const pointer = findDriftSignal(report.skills[0]?.signals ?? [], 'pointer_missing')
+    // dead.md is genuinely unpointed; proxy.md is reachable through the child.
+    expect(pointer?.verdict).toBe('over')
+    expect(pointer?.value).toBe('references/dead.md')
+  })
+
+  it('a partial support scan reports unknown, never a proven missing pointer', () => {
+    const report = computeDriftSignals([{
+      name: 's',
+      body,
+      supportFiles: files,
+      citations: bodyCitations,
+      supportCitations,
+      supportCitationsComplete: false,
+      usageObserved: true,
+    }])
+    const pointer = findDriftSignal(report.skills[0]?.signals ?? [], 'pointer_missing')
+    expect(pointer?.verdict).toBe('unknown')
+    expect(pointer?.detail).toContain('references/dead.md')
+  })
+
+  it('citation_resolution judges support files from their own directory', () => {
+    const broken = resolveCitations({ content: 'See [missing.md](missing.md).\n', file: 'references/alpha.md', files })
+    expect(broken.dangling.map(ref => ref.target)).toEqual(['references/missing.md'])
+    const report = computeDriftSignals([{
+      name: 's',
+      body,
+      supportFiles: files,
+      citations: bodyCitations,
+      supportCitations: new Map([['references/alpha.md', broken]]),
+      supportCitationsComplete: true,
+      usageObserved: true,
+    }])
+    const signal = findDriftSignal(report.skills[0]?.signals ?? [], 'citation_resolution')
+    expect(signal?.verdict).toBe('over')
+    expect(signal?.detail).toContain('references/alpha.md:references/missing.md')
+  })
+
+  it('retirement never proposes a file the child still cites', () => {
+    const snapshot: DriftSkillSnapshot = {
+      name: 's',
+      body,
+      supportFiles: files,
+      citations: bodyCitations,
+      supportCitations,
+      supportCitationsComplete: true,
+      liveness: { idleDays: 45 },
+      demand: {},
+    }
+    expect(retirementReport(snapshot, files).candidates.map(candidate => candidate.path)).toEqual(['references/dead.md'])
+    // A partial support scan cannot prove any file uncited.
+    expect(retirementReport({ ...snapshot, supportCitationsComplete: false }, files).status).toBe('unscanned')
+  })
+})
+

@@ -9,7 +9,7 @@
  * block the family's own reader accepts is removed, and anything else is returned byte for byte.
  */
 import { describe, expect, it } from 'vitest'
-import { displayBodyOf, h2Sections, readingStats } from '@deepseek-ai/dsh-evolution-core'
+import { displayBodyOf, h2Sections, normalizeHeading, readingStats } from '@deepseek-ai/dsh-evolution-core'
 
 const DOC = '---\nname: alpha\ndescription: First skill.\n---\n\n# Alpha\n\nBody text.\n'
 const CRLF = DOC.replace(/\n/g, '\r\n')
@@ -60,6 +60,14 @@ describe('H2 scan skips fenced code (C8-04)', () => {
     const body = '# Alpha\n\n## Real\n\n```md\n## Not a section\n```\n\ntext\n\n## Second\n\ntail\n'
     expect(h2Sections(body).map(section => section.title)).toEqual(['Real', 'Second'])
     expect(h2Sections(body)[0]?.end).toBe(body.split('\n').indexOf('## Second'))
+  })
+
+  it('normalizes a heading once: on-disk form and bare title name the same section', () => {
+    expect(normalizeHeading('## Alpha')).toBe('Alpha')
+    expect(normalizeHeading('###   Alpha  ')).toBe('Alpha')
+    expect(normalizeHeading('Alpha')).toBe('Alpha')
+    expect(normalizeHeading('   ## Alpha')).toBe('Alpha')
+    expect(h2Sections('## Alpha\n\nbody\n').map(section => section.title)).toEqual(['Alpha'])
   })
 })
 
