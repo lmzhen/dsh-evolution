@@ -3,24 +3,28 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFil
 import { createHash } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 // 0.64.0: this package declares `prepare: node scripts/build.mjs`, so a
 // package-manager install runs it BEFORE devDependencies (esbuild) exist.
 // The bundle is a build artifact: when esbuild is unavailable, skip here and
 // let the explicit build-lib step produce lib/ with the full dependency graph.
-// A non-esbuild failure still fails this script. scripts/ is not in the
-// published files, so this skip does not change release tarball bytes.
-try {
-  execFileSync(process.execPath, [join(root, 'scripts', 'bundle-source.mjs')], { cwd: root, stdio: 'inherit' })
-} catch (error) {
-  const text = String(error?.stdout ?? '') + String(error?.stderr ?? '') + String(error?.message ?? '')
-  if (text.includes('bundle-source: esbuild is required to build the engine bundle')) {
-    console.warn('evolution-merge-engine prepare: esbuild not installed yet — skipping the prepare-time build; build-lib will produce lib/.')
-    process.exit(0)
+// scripts/ is not in the published files, so this skip does not change
+// release tarball bytes; a present esbuild still builds normally.
+function hasEsbuild() {
+  try {
+    createRequire(import.meta.url).resolve('esbuild')
+    return true
+  } catch {
+    return false
   }
-  throw error
 }
+if (!hasEsbuild()) {
+  console.warn('evolution-merge-engine prepare: esbuild not installed yet — skipping the prepare-time build; build-lib will produce lib/.')
+  process.exit(0)
+}
+execFileSync(process.execPath, [join(root, 'scripts', 'bundle-source.mjs')], { cwd: root, stdio: 'inherit' })
 execFileSync(process.execPath, [join(root, 'scripts', 'verify-bundle-fresh.mjs')], { cwd: root, stdio: 'inherit' })
 const lib = join(root, 'lib')
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
