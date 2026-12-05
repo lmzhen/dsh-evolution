@@ -450,6 +450,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
    * the same kind is refused and its debt stays latched for a later completed boundary. The kind is
    * released only when that review's background run settles, not when its setup returns. */
   const auxRunning = sessionState.add('auxRunning', new Map<SessionId, Set<'memory' | 'skill'>>())
+  /** Review ids executing in THIS process; persisted state distinguishes live from orphan. */
+  const inFlightReviewIds = new Set<string>()
   const policy = () => (ctx.get('evolutionPolicy') as { get(): PolicySnapshot } | undefined)?.get()
 
   /**
@@ -558,8 +560,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   }
 
   /** R1b-01: clear the domains a schedule actually completed, preserving debt
-   * that a newer boundary merged in (or that failed to schedule). */
-  async function clearPersistedDebt(id: SessionId, debt: ReviewDebt): Promise<void> {
+   * that a newer boundary merged in (or that failed to schedule). */  async function clearPersistedDebt(id: SessionId, debt: ReviewDebt): Promise<void> {
     const service = ctx.get('evolutionState') as {
       loadReviewState(sessionId: string): Promise<ReviewState | null>
       saveReviewState(sessionId: string, record: ReviewState): Promise<void>
@@ -576,6 +577,49 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       if (remaining.memory || remaining.skill) current.pendingDebt = remaining
       else delete current.pendingDebt
       await service.saveReviewState(id, current)
+    })
+  }
+
+  /**
+   * Persist the review currently owning this session. A live id in this
+   * process is a hard conflict; an unknown id is an orphan from a previous
+   * process (its debt stays latched) and the stale marker is cleared.
+   */
+  async function setInFlightReview(sessionId: SessionId, record: { reviewId: string; kind: 'memory' | 'skill'; startedAt: number; boundarySeq: number }): Promise<'ok' | 'conflict' | 'unavailable'> {
+    const service = ctx.get('evolutionState') as {
+      loadReviewState(id: string): Promise<ReviewState | null>
+      saveReviewState(id: string, state: ReviewState): Promise<void>
+    } | undefined
+    if (service === undefined) return 'unavailable'
+    let conflict = false
+    await withReviewStateLock(sessionId, async () => {
+      const current = await service.loadReviewState(sessionId) ?? { turnsSinceMemory: 0, turnsSinceSkill: 0, lastTurn: -1 }
+      const existing = current.inFlightReview ?? []
+      const sameKind = existing.find(entry => entry.kind === record.kind)
+      if (sameKind !== undefined) {
+        if (inFlightReviewIds.has(sameKind.reviewId)) { conflict = true; return }
+        ctx.logger.warn('dsh-evolution-review: clearing an orphaned in-flight review ' + sameKind.reviewId + ' (kind ' + sameKind.kind + '); its debt stays latched')
+      }
+      current.inFlightReview = [...existing.filter(entry => entry.kind !== record.kind), record]
+      await service.saveReviewState(sessionId, current)
+    })
+    return conflict ? 'conflict' : 'ok'
+  }
+
+  async function clearInFlightReview(sessionId: SessionId, reviewId: string): Promise<void> {
+    const service = ctx.get('evolutionState') as {
+      loadReviewState(id: string): Promise<ReviewState | null>
+      saveReviewState(id: string, state: ReviewState): Promise<void>
+    } | undefined
+    if (service === undefined) return
+    await withReviewStateLock(sessionId, async () => {
+      const current = await service.loadReviewState(sessionId)
+      const existing = current?.inFlightReview
+      if (current === null || current === undefined || existing === undefined || !existing.some(entry => entry.reviewId === reviewId)) return
+      const remaining = existing.filter(entry => entry.reviewId !== reviewId)
+      if (remaining.length === 0) delete current.inFlightReview
+      else current.inFlightReview = remaining
+      await service.saveReviewState(sessionId, current)
     })
   }
 
@@ -876,7 +920,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           // by leaving old counters behind.
           const scheduled = await scheduleAuxDebt(session, agent, boundaryHolder.boundary, pendingDebt, signal, 'cadence')
           if (scheduled.failed !== undefined) pendingCadenceReviews.set(session.id, scheduled.failed)
-          if (scheduled.scheduled !== undefined) await clearPersistedDebt(session.id, scheduled.scheduled)
           return
         }
         const pendingKind = injectKind(pendingDebt)
@@ -1167,6 +1210,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     let leaseToken: { id: string; owner: string; runId: string; epoch: number } | undefined
     let leaseRenewTimer: ReturnType<typeof setInterval> | undefined
     let reviewChild: Awaited<ReturnType<typeof createReviewChildAgent>> | undefined
+    /** Persisted in-flight marker this attempt owns (cleared by teardown). */
+    let persistedReviewId: string | undefined
     /** PTC nested writes are log-only session events; collect them for the action ledger. */
     const ptcNestedActions = new Map<string, ReviewAction>()
     let disposePtcNested: (() => void) | undefined
@@ -1178,6 +1223,14 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // The single lifecycle teardown: timers, abort registration, review-child
     // scope, channel registration, mutation lease, then the kind+slot latch.
     const teardown = async (): Promise<void> => {
+      if (persistedReviewId !== undefined) {
+        const id = persistedReviewId
+        persistedReviewId = undefined
+        inFlightReviewIds.delete(id)
+        try { await clearInFlightReview(session.id, id) } catch (stateError) {
+          ctx.logger.warn('dsh-evolution-review: could not clear in-flight review ' + id + ': ' + (stateError instanceof Error ? stateError.message : String(stateError)))
+        }
+      }
       disposePtcNested?.()
       disposePtcNested = undefined
       if (leaseRenewTimer !== undefined) { clearInterval(leaseRenewTimer); leaseRenewTimer = undefined }
@@ -1235,6 +1288,16 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       leaseToken = acquired.token
     }
     const reviewId = 'aux-' + randomUUID()
+    const inFlight = await setInFlightReview(session.id, { reviewId, kind, startedAt, boundarySeq: boundary.boundarySeq })
+    if (inFlight === 'conflict') {
+      ctx.logger.warn('dsh-evolution-review: another live review already owns this session; refusing a second writer')
+      await teardown()
+      return false
+    }
+    if (inFlight === 'ok') {
+      persistedReviewId = reviewId
+      inFlightReviewIds.add(reviewId)
+    }
     if (leaseToken !== undefined && lease !== undefined) {
       const token = leaseToken
       leaseRenewTimer = setInterval(() => {
@@ -1417,6 +1480,11 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         }
         // ONE teardown: emits the ledger first, then releases channel/child/lease
         // and the kind+admission latch held for the whole background run.
+        if (status === 'completed' || status === 'partial') {
+          await clearPersistedDebt(session.id, { memory: kind === 'memory', skill: kind === 'skill' }).catch((debtError: unknown) => {
+            ctx.logger.warn('dsh-evolution-review: could not clear the scheduled debt: ' + (debtError instanceof Error ? debtError.message : String(debtError)))
+          })
+        }
         await teardown()
       }
     })()

@@ -141,6 +141,9 @@ export interface SkillStatsReview {
   readonly waitCount?: number
   readonly toolMode?: 'native' | 'ptc'
   readonly preset?: string
+  readonly usage?: { readonly inputTokens: number; readonly outputTokens: number; readonly cacheReadTokens: number; readonly cacheWriteTokens: number }
+  readonly cacheMiss?: boolean
+  readonly trace?: readonly { readonly round: number; readonly durationMs: number; readonly toolWaitMs: number; readonly outcome: string }[]
   readonly report?: { readonly summary: string; readonly memoryChanged: boolean; readonly skillsChanged: readonly string[]; readonly unresolved: readonly string[] }
 }
 

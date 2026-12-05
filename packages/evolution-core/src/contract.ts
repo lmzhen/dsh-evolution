@@ -49,6 +49,13 @@ export interface ReviewStateRecord {
   lastTurn: number
   /** Debt persisted at the boundary that consumed the counters (R1b-01). */
   pendingDebt?: { readonly memory: boolean; readonly skill: boolean }
+  /** Aux reviews currently owned by this session; cleared on terminal/setup failure. */
+  inFlightReview?: readonly {
+    readonly reviewId: string
+    readonly kind: 'memory' | 'skill'
+    readonly startedAt: number
+    readonly boundarySeq: number
+  }[]
 }
 
 /** Curator bookkeeping record. */

@@ -160,6 +160,29 @@ function reviewsOf(value: unknown): SkillStatsReview[] | undefined {
     if (reviewId === undefined || kind === undefined || status === undefined || startedAt === null || finishedAt === null) continue
     const report = recordOf(source.report)
     const strings = (input: unknown): string[] => Array.isArray(input) ? input.filter((item): item is string => typeof item === 'string') : []
+    const usageSource = recordOf(source.usage)
+    const usage = usageSource === null
+      ? undefined
+      : (() => {
+          const inputTokens = numberOrNull(usageSource.inputTokens)
+          const outputTokens = numberOrNull(usageSource.outputTokens)
+          const cacheReadTokens = numberOrNull(usageSource.cacheReadTokens)
+          const cacheWriteTokens = numberOrNull(usageSource.cacheWriteTokens)
+          return inputTokens === null || outputTokens === null || cacheReadTokens === null || cacheWriteTokens === null
+            ? undefined
+            : { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens }
+        })()
+    const trace = Array.isArray(source.trace)
+      ? source.trace.flatMap(item => {
+          const entry = recordOf(item)
+          if (entry === null) return []
+          const round = numberOrNull(entry.round)
+          const durationMs = numberOrNull(entry.durationMs)
+          const toolWaitMs = numberOrNull(entry.toolWaitMs)
+          const outcome = typeof entry.outcome === 'string' ? entry.outcome : undefined
+          return round === null || durationMs === null || toolWaitMs === null || outcome === undefined ? [] : [{ round, durationMs, toolWaitMs, outcome }]
+        })
+      : undefined
     rows.push({
       reviewId, kind, status, startedAt, finishedAt,
       ...(typeof source.partialReason === 'string' && source.partialReason !== '' ? { partialReason: source.partialReason } : {}),
@@ -169,6 +192,9 @@ function reviewsOf(value: unknown): SkillStatsReview[] | undefined {
       ...(numberOrNull(source.waitCount) === null ? {} : { waitCount: numberOrNull(source.waitCount)! }),
       ...(source.toolMode === 'native' || source.toolMode === 'ptc' ? { toolMode: source.toolMode } : {}),
       ...(typeof source.preset === 'string' && source.preset !== '' ? { preset: source.preset } : {}),
+      ...(usage === undefined ? {} : { usage }),
+      ...(source.cacheMiss === true ? { cacheMiss: true } : {}),
+      ...(trace === undefined || trace.length === 0 ? {} : { trace }),
       ...(report !== null && typeof report.summary === 'string' ? { report: { summary: report.summary, memoryChanged: report.memoryChanged === true, skillsChanged: strings(report.skillsChanged), unresolved: strings(report.unresolved) } } : {}),
     })
   }
