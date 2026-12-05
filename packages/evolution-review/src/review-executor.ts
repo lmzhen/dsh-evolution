@@ -621,6 +621,7 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
       }
       const toolStartedAt = Date.now()
       let batch: { results: readonly ReviewToolOutcome[] }
+      let toolBatchFailure: string | undefined
       try {
         if (runnable.length === 0) batch = { results: [] }
         else if (input.channel === undefined) {
@@ -631,17 +632,30 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
           })
         } else batch = await input.channel.execute(runnable, roundController.signal)
       } catch (toolError) {
-        if (!applyCancellation()) {
-          status = 'failed'
-          error = toolError instanceof Error ? toolError.message : String(toolError)
+        // The platform drains committed outcomes into ToolBatchExecutionError
+        // before throwing. Dropping `partial` made the ledger omit writes the
+        // model already performed (P2-11). Record them, then fail this batch.
+        const partial = partialToolResults(toolError)
+        if (partial !== undefined) {
+          batch = { results: partial }
+          toolBatchFailure = toolError instanceof Error ? toolError.message : String(toolError)
+          if (!applyCancellation()) {
+            status = 'failed'
+            error = toolBatchFailure
+          }
+        } else {
+          if (!applyCancellation()) {
+            status = 'failed'
+            error = toolError instanceof Error ? toolError.message : String(toolError)
+          }
+          roundTrace.outcome = roundOutcomeFor(status)
+          break
         }
-        roundTrace.outcome = roundOutcomeFor(status)
-        break
       } finally {
         roundTrace.toolWaitMs = Date.now() - toolStartedAt
         for (const release of releases) release()
       }
-      const channelCompletion = input.channel?.completion?.()
+      const channelCompletion = toolBatchFailure === undefined ? input.channel?.completion?.() : undefined
       if (channelCompletion?.done === true && channelCompletion.report !== undefined) {
         report = channelCompletion.report
         done = true
@@ -705,6 +719,11 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
         }))
       }
       toolCalls += calls.length
+      if (toolBatchFailure !== undefined) {
+        partialReason = 'tool batch failed after committed outcomes: ' + toolBatchFailure
+        roundTrace.outcome = roundOutcomeFor(status)
+        break
+      }
       if (toolCalls >= maxToolCalls) { partialReason = 'max tool calls reached before review_done'; status = 'partial'; break }
       if (round === maxRounds) { hitRoundLimit = true; partialReason = 'max review rounds reached before review_done'; status = 'partial'; break }
     }
@@ -715,6 +734,19 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
   }
 
   return finish()
+}
+
+/**
+ * Read the committed outcomes the platform attaches to a failed tool batch.
+ * Structural by design: review does not depend on the tools package, and a
+ * forged/foreign error is treated as having no partial results.
+ */
+function partialToolResults(error: unknown): readonly ReviewToolOutcome[] | undefined {
+  if (error === null || typeof error !== 'object') return undefined
+  const value = error as { name?: unknown; partial?: unknown }
+  if (value.name !== 'ToolBatchExecutionError') return undefined
+  const partial = value.partial as { results?: unknown } | null | undefined
+  return Array.isArray(partial?.results) ? partial.results as readonly ReviewToolOutcome[] : undefined
 }
 
 /** Classify a skill-write tool error without importing the write service's enum. */

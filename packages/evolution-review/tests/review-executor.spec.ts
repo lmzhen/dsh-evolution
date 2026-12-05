@@ -563,4 +563,28 @@ describe('runReview', () => {
     })
     expect(warm.cacheMiss).toBe(false)
   })
+
+  it('records committed outcomes from a failed tool batch (P2-11)', async () => {
+    const partialResult = {
+      callId: call.id,
+      result: { content: [{ type: 'text' as const, text: 'committed' }] as ContentBlock[], isError: false },
+    }
+    const batchError = Object.assign(new Error('tool batch failed'), {
+      name: 'ToolBatchExecutionError',
+      partial: { results: [partialResult] },
+    })
+    const failingTools: ReviewToolPort = {
+      async execute() { throw batchError },
+    }
+    const result = await runReview({
+      boundary: boundary(),
+      llm: llm([toolCallChunks, textChunks]),
+      tools: failingTools,
+      instruction: 'review',
+      toolAllow: allowed(),
+      signal: new AbortController().signal,
+    })
+    expect(result.status).toBe('failed')
+    expect(result.actions.some(action => action.action === 'skill_manage' && action.status === 'ok')).toBe(true)
+  })
 })

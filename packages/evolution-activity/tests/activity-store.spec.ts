@@ -147,6 +147,11 @@ describe('evolution-activity store', () => {
     expect(items.map(item => item.planId)).toEqual(['plan-2', 'plan-3'])
   })
 
+  it('keeps staged ops as a separate activity dimension (P1-05)', () => {
+    const [record] = applyActivityEvent([], payload({ stagedOps: 2 }), 20, 100)
+    expect(record).toMatchObject({ memoryApplied: 1, skillApplied: 2, rejectedOps: 3, stagedOps: 2 })
+  })
+
   it('bounds the review preview while preserving the full text length', () => {
     const text = 'x'.repeat(REVIEW_TEXT_PREVIEW_CHARS + 500)
     const [record] = applyReviewActivityEvent([], {

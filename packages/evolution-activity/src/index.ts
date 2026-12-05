@@ -30,6 +30,8 @@ export interface EvolutionActivityRecord {
   memoryApplied: number
   skillApplied: number
   rejectedOps: number
+  /** Ops staged for approval rather than applied; a separate dimension from rejected. */
+  stagedOps?: number | undefined
   /** R-03: ops skipped because the session never read the named skill — a third
    * "not done" cause that is neither a validation reject nor a failure. Optional
    * so payloads/sidecars without it keep parsing (absent = none recorded). */
@@ -116,6 +118,7 @@ export function applyActivityEvent(
     memoryApplied: event.memoryApplied,
     skillApplied: event.skillApplied,
     rejectedOps: event.rejectedOps,
+    ...event.stagedOps !== undefined ? { stagedOps: event.stagedOps } : {},
     // R-03: a plan whose ops were ALL skipped (session never read the skill)
     // has nothing accepted and nothing rejected — keep the third dimension.
     ...event.skippedUnread !== undefined ? { skippedUnread: event.skippedUnread } : {},
@@ -447,13 +450,26 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         return await task(current)
       })
     }
+    const foldWithRetry = async (task: (current: string | null) => Promise<string | null>): Promise<void> => {
+      let lastError: unknown
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          await foldActivity(task)
+          return
+        } catch (error) {
+          lastError = error
+          if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 25 * (attempt + 1)))
+        }
+      }
+      throw lastError
+    }
     // In-process serialization: each event is one transactIo cycle, so
     // concurrent outcomes in THIS process can never overwrite each other's
     // newest record (the backend lock covers other processes).
     let chain: Promise<unknown> = Promise.resolve()
     ioCtx.on('evolution/plan-applied', (event) => {
       const run = chain.then(() =>
-        foldActivity(async (current) => {
+        foldWithRetry(async (current) => {
           const items = applyActivityEvent(parseActivityContent(current), event, maxItems)
           return serializeActivity(items, parseActivityReviews(current))
         }),
@@ -471,7 +487,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
 
     ioCtx.on('evolution/review-completed', (event) => {
       const run = chain.then(() =>
-        foldActivity(async (current) => {
+        foldWithRetry(async (current) => {
           const reviews = applyReviewActivityEvent(parseActivityReviews(current), event, maxItems)
           return serializeActivity(parseActivityContent(current), reviews)
         }),

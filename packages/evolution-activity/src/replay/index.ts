@@ -28,6 +28,8 @@ export interface ReplayPlan {
   policyId: string
   acceptedOps: number
   rejectedOps: number
+  /** Ops staged for approval; distinct from rejected and accepted (P1-05). */
+  stagedOps?: number | undefined
   memoryOps: number
   skillOps: number
   evidenceQuotes: number
@@ -134,7 +136,7 @@ export function comparePlans(plans: ReplayPlan[], weights: ReplayWeights = DEFAU
     winner: winner.plan.policyId,
     margin,
     plans,
-    report: scored.map(({ plan, score }) => `${plan.policyId}: ${score.toFixed(1)} (${plan.acceptedOps} accepted, ${plan.rejectedOps} rejected${(plan.skippedUnread ?? 0) > 0 ? `, ${plan.skippedUnread} op(s) skipped (skill not read this session)` : ''}${(plan.executionFailures ?? 0) > 0 ? `, ${plan.executionFailures} failed${plan.executionError !== undefined ? `: ${plan.executionError}` : ''}` : ''})`).join('\n') + singleNote,
+    report: scored.map(({ plan, score }) => `${plan.policyId}: ${score.toFixed(1)} (${plan.acceptedOps} accepted, ${plan.rejectedOps} rejected${(plan.stagedOps ?? 0) > 0 ? `, ${plan.stagedOps} staged` : ''}${(plan.skippedUnread ?? 0) > 0 ? `, ${plan.skippedUnread} op(s) skipped (skill not read this session)` : ''}${(plan.executionFailures ?? 0) > 0 ? `, ${plan.executionFailures} failed${plan.executionError !== undefined ? `: ${plan.executionError}` : ''}` : ''})`).join('\n') + singleNote,
   }
 }
 
@@ -261,6 +263,7 @@ export class EvolutionReplayDriver {
       policyId: typeof plan.policyFingerprint === 'string' && plan.policyFingerprint.length > 0 ? plan.policyFingerprint : plan.planId,
       acceptedOps: memoryApplied + skillApplied,
       rejectedOps: count(plan.rejectedOps),
+    ...(plan.stagedOps === undefined ? {} : { stagedOps: count(plan.stagedOps) }),
       memoryOps: memoryApplied,
       skillOps: skillApplied,
       // A missing evidenceQuotes keeps the E-76-era heuristic (≈ applied ops);
