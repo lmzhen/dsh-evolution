@@ -8,27 +8,16 @@ import { createRequire } from 'node:module'
 const root = fileURLToPath(new URL('..', import.meta.url))
 // 0.64.0: this package declares `prepare: node scripts/build.mjs`, so a
 // package-manager install runs it BEFORE devDependencies (esbuild) exist.
-// The bundle is a build artifact: when esbuild is unavailable, skip here and
-// let the explicit build-lib step produce lib/ with the full dependency graph.
-// scripts/ is not in the published files, so this skip does not change
-// release tarball bytes; a present esbuild still builds normally.
-function hasEsbuild() {
-  try {
-    createRequire(import.meta.url).resolve('esbuild')
-    return true
-  } catch { /* pnpm layouts hide it from this package; walk ancestors like bundle-source */ }
-  const bin = process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild'
-  for (let dir = root; ; dir = dirname(dir)) {
-    for (const base of [dir, join(dir, 'upstream')]) {
-      if (existsSync(join(base, 'node_modules', '.bin', bin))) return true
-    }
-    if (dirname(dir) === dir) return false
-  }
-}
-if (!hasEsbuild()) {
-  console.warn('evolution-merge-engine prepare: esbuild not installed yet — skipping the prepare-time build; build-lib will produce lib/.')
+// Only that lifecycle invocation may skip: build-lib and explicit builds run
+// the full bundle (bundle-source fails loud if esbuild is genuinely absent).
+// scripts/ is not in the published files, so this does not change tarball bytes.
+if (process.env.npm_lifecycle_event === 'prepare') {
+  console.warn('evolution-merge-engine prepare: skipping the prepare-time build; build-lib will produce lib/.')
   process.exit(0)
 }
+// 23-05: the bundle is generated, never checked in. Build the vendor source
+// first (this also verifies esbuild is available), then require the artifact
+// and source fingerprint to agree.
 execFileSync(process.execPath, [join(root, 'scripts', 'bundle-source.mjs')], { cwd: root, stdio: 'inherit' })
 execFileSync(process.execPath, [join(root, 'scripts', 'verify-bundle-fresh.mjs')], { cwd: root, stdio: 'inherit' })
 const lib = join(root, 'lib')
