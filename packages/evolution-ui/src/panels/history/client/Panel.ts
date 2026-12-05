@@ -58,6 +58,7 @@ export function SkillHistoryPanel(face: PanelFace): ReactNode {
         onOpen: history.onOpen,
         healthByName: history.healthByName,
         statsFailed: history.statsFailed,
+    statsError: history.statsError,
       }),
       createElement(SkillDetail, {
         copy: face,

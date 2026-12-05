@@ -180,7 +180,10 @@ export class MergeStore {
     this.set({ ...this.snapshot, queue, expiredOnly, current, overlay: undefined })
     // M1-01: a blocked view/reset leaves every cached tab `idle`; switching back
     // must re-read instead of showing a blank tab until a manual refresh.
-    if (cached === undefined || cached.status === 'idle') void this.loadQueue(queue, expiredOnly)
+    // A ready cache is shown immediately but re-read in the background: the view
+    // counters are fresh, so a cache-only tab would show stale rows beside a new
+    // count without saying so (P2-25).
+    if (cached === undefined || cached.status !== 'loading') void this.loadQueue(queue, expiredOnly)
   }
 
   toggleExpired(): void {

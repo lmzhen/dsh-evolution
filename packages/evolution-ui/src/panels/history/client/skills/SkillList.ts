@@ -28,6 +28,8 @@ export interface SkillListProps {
   readonly healthByName: ReadonlyMap<string, SkillListHealth>
   /** U2-04: the aggregate stats read failed; badges are absent, not "healthy". */
   readonly statsFailed?: boolean
+  /** Original host sentence when the stats read failed (P2-23). */
+  readonly statsError?: string | undefined
 }
 
 /**
@@ -46,7 +48,7 @@ export function SkillList(props: SkillListProps): ReactNode {
   return createElement('aside', { className: 'evo-hist-aside' },
     searchField(props.copy, props.query, props.onQuery),
     props.statsFailed === true
-      ? createElement('p', { className: 'evo-hist-hint', 'data-role': 'stats-unavailable' }, props.copy.t('stats.failed'))
+      ? createElement('p', { className: 'evo-hist-hint', 'data-role': 'stats-unavailable' }, props.copy.t('stats.failed'), props.statsError === undefined || props.statsError === '' ? '' : ' — ' + props.statsError)
       : null,
     createElement('div', { className: 'evo-hist-list', ref: listRef },
       props.skills.length === 0

@@ -24,7 +24,7 @@ export interface WorkbenchFace {
   /** The data overview view; absent in older test hosts that do not mount the stats page. */
   readonly stats?: Omit<StatsFace, 'view' | 'onView' | 'layout' | 'openSkill' | 'onOrganize'>
   /** Whether a feature view is actually mounted (merge is optional). */
-  readonly hasView?: (view: 'merge') => boolean
+  readonly hasView?: (view: 'merge' | 'health') => boolean
   /** Subscribe to the view ledger so a late merge half still supplies its tab. */
   readonly subscribeViews?: (listener: () => void) => () => void
   /** Read-only task counts for the first landing; absent keeps history. */
@@ -113,6 +113,11 @@ export function WorkbenchPage(props: WorkbenchFace & { readonly renderSlot?: (na
     () => props.hasView?.('merge') ?? true,
     () => props.hasView?.('merge') ?? true,
   )
+  const hasHealth = useSyncExternalStore(
+    props.subscribeViews ?? (() => () => {}),
+    () => props.hasView?.('health') ?? false,
+    () => props.hasView?.('health') ?? false,
+  )
   const hasData = props.stats !== undefined
   const sharedStats = useSharedStats(props.stats?.loadStats)
   const [statsEpoch, setStatsEpoch] = useState(0)
@@ -144,8 +149,9 @@ export function WorkbenchPage(props: WorkbenchFace & { readonly renderSlot?: (na
   }, [view, dataMounted])
   useEffect(() => {
     if (view === 'merge' && !hasMerge) props.store.setDefaultView('history')
+    if (view === 'health' && !hasHealth) props.store.setDefaultView('history')
     if (view === 'data' && !hasData) props.store.setDefaultView('history')
-  }, [view, hasMerge, hasData, props.store])
+  }, [view, hasMerge, hasHealth, hasData, props.store])
   useEffect(() => {
     const load = props.loadTaskCounts
     if (load === undefined || state.explicitView === true) return
@@ -174,8 +180,8 @@ export function WorkbenchPage(props: WorkbenchFace & { readonly renderSlot?: (na
     document.querySelector<HTMLElement>('.evo-stats-title')?.focus()
   }, [view])
   // Keyboard order contains only tabs that actually rendered; a hidden view has no button to land on.
-  const viewOrder: readonly WorkbenchView[] = (['history', 'data', 'pending', 'merge'] as const)
-    .filter(value => (value !== 'merge' || hasMerge) && (value !== 'data' || hasData))
+  const viewOrder: readonly WorkbenchView[] = (['history', 'data', 'pending', 'merge', 'health'] as const)
+    .filter(value => (value !== 'merge' || hasMerge) && (value !== 'data' || hasData) && (value !== 'health' || hasHealth))
   const onTabKey = (event: { key: string; preventDefault: () => void }, current: WorkbenchView): void => {
     const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
     if (delta === 0 && event.key !== 'Home' && event.key !== 'End') return
@@ -193,6 +199,7 @@ export function WorkbenchPage(props: WorkbenchFace & { readonly renderSlot?: (na
         !hasData ? null : createElement('button', { id: 'evo-workbench-tab-data', type: 'button', role: 'tab', tabIndex: view === 'data' ? 0 : -1, 'aria-selected': view === 'data' ? 'true' : 'false', 'aria-controls': 'evo-workbench-panel', 'data-active': view === 'data' ? 'true' : undefined, onClick: () => { props.store.setView('data') }, onKeyDown: (event: { key: string; preventDefault: () => void }) => { onTabKey(event, 'data') } }, props.t('workbench.data')),
         createElement('button', { id: 'evo-workbench-tab-pending', type: 'button', role: 'tab', tabIndex: view === 'pending' ? 0 : -1, 'aria-selected': view === 'pending' ? 'true' : 'false', 'aria-controls': 'evo-workbench-panel', 'data-active': view === 'pending' ? 'true' : undefined, onClick: () => { props.store.setView('pending') }, onKeyDown: (event: { key: string; preventDefault: () => void }) => { onTabKey(event, 'pending') } }, props.t('workbench.pending')),
         !hasMerge ? null : createElement('button', { id: 'evo-workbench-tab-merge', type: 'button', role: 'tab', tabIndex: view === 'merge' ? 0 : -1, 'aria-selected': view === 'merge' ? 'true' : 'false', 'aria-controls': 'evo-workbench-panel', 'data-active': view === 'merge' ? 'true' : undefined, onClick: () => { props.store.setView('merge') }, onKeyDown: (event: { key: string; preventDefault: () => void }) => { onTabKey(event, 'merge') } }, props.t('workbench.merge')),
+        !hasHealth ? null : createElement('button', { id: 'evo-workbench-tab-health', type: 'button', role: 'tab', tabIndex: view === 'health' ? 0 : -1, 'aria-selected': view === 'health' ? 'true' : 'false', 'aria-controls': 'evo-workbench-panel', 'data-active': view === 'health' ? 'true' : undefined, onClick: () => { props.store.setView('health') }, onKeyDown: (event: { key: string; preventDefault: () => void }) => { onTabKey(event, 'health') } }, props.t('workbench.health')),
       ),
     ),
     createElement('div', { className: 'evo-workbench-body', id: 'evo-workbench-panel', role: 'tabpanel', 'aria-labelledby': 'evo-workbench-tab-' + view, tabIndex: 0, ref: bodyRef },

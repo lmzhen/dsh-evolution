@@ -7,12 +7,12 @@ const answer = (body: unknown, ok = true): Response => ({ ok, json: async () => 
 describe('fetchMergePendingCount', () => {
   it('reads active.pending from the merge wire view', async () => {
     const fetchImpl = vi.fn(async () => answer({ wireVersion: 1, counts: { active: { pending: 3 } } }))
-    await expect(fetchMergePendingCount(fetchImpl as unknown as typeof fetch)).resolves.toBe(3)
+    await expect(fetchMergePendingCount(fetchImpl as unknown as typeof fetch)).resolves.toEqual({ ok: true, count: 3 })
   })
 
-  it('refuses a different wire version and a malformed body', async () => {
-    await expect(fetchMergePendingCount((async () => answer({ wireVersion: 2, counts: { active: { pending: 9 } } })) as unknown as typeof fetch)).resolves.toBe(0)
-    await expect(fetchMergePendingCount((async () => answer({ wireVersion: 1, counts: {} })) as unknown as typeof fetch)).resolves.toBe(0)
-    await expect(fetchMergePendingCount((async () => answer({}, false)) as unknown as typeof fetch)).resolves.toBe(0)
+  it('reports a failure instead of zero for a different wire version or malformed body', async () => {
+    await expect(fetchMergePendingCount((async () => answer({ wireVersion: 2, counts: { active: { pending: 9 } } })) as unknown as typeof fetch)).resolves.toEqual({ ok: false })
+    await expect(fetchMergePendingCount((async () => answer({ wireVersion: 1, counts: {} })) as unknown as typeof fetch)).resolves.toEqual({ ok: false })
+    await expect(fetchMergePendingCount((async () => answer({}, false)) as unknown as typeof fetch)).resolves.toEqual({ ok: false })
   })
 })

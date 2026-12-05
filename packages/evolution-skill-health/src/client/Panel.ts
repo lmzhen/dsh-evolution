@@ -325,7 +325,9 @@ export function SkillHealthPanel(face: HealthFace): ReactNode {
         }, item.label)))
     })(),
     viewMode === 'skills'
-      ? createElement('div', { id: 'evo-health-skills', role: 'tabpanel' }, skillQueue(shown, t, healthViewModel(shown.rows)))
+      ? failed !== undefined || scan?.status === 'unavailable' || view.loaded !== true
+        ? null
+        : createElement('div', { id: 'evo-health-skills', role: 'tabpanel' }, skillQueue(shown, t, healthViewModel(shown.rows)))
       : createElement('div', { id: 'evo-health-rules', role: 'tabpanel' },
         createElement('h3', { 'data-role': 'group-title' }, t('ruleTable.title')), ruleTable(shown, t)),
   )

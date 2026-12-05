@@ -99,7 +99,8 @@ it('U2-04: a failed stats read leaves a visible hint, and Refresh retries it', a
     loadStats: async () => { reads += 1; throw new Error('stats down') },
   })))
   await waitFor(() => {
-    expect(document.querySelector('[data-role="stats-unavailable"]')?.textContent).toBe('stats.failed')
+    expect(document.querySelector('[data-role="stats-unavailable"]')?.textContent).toContain('stats.failed')
+    expect(document.querySelector('[data-role="stats-unavailable"]')?.textContent).toContain('stats down')
   })
   await openSkill('alpha')
   fireEvent.click(screen.getByRole('button', { name: 'refresh' }))

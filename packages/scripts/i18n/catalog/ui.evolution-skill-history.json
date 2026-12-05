@@ -962,6 +962,16 @@
       "pt": "Skills",
       "ru": "Навыки"
     },
+    "workbench.health": {
+      "zh": "健康检查",
+      "en": "Skill health",
+      "ja": "スキル健全性",
+      "es": "Salud de skills",
+      "fr": "Santé des skills",
+      "de": "Skill-Zustand",
+      "pt": "Saúde das skills",
+      "ru": "Здоровье навыков"
+    },
     "workbench.merge": {
       "zh": "合并建议",
       "en": "Merge suggestions",

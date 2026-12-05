@@ -37,6 +37,8 @@ export interface SkillHistoryController {
   readonly healthByName: ReadonlyMap<string, HealthRow>
   /** U2-04: the aggregate stats read failed; the list says so and Refresh retries it. */
   readonly statsFailed: boolean
+  /** The original stats read failure sentence; shown instead of a generic line (P2-23). */
+  readonly statsError: string | undefined
   readonly errorNotes: ReadonlyMap<string, readonly SkillErrorNote[]>
   readonly onRefresh: () => void
   readonly noteText: string | undefined
@@ -97,11 +99,14 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
   const [bodies, setBodies] = useState<ReadonlyMap<number, BodyState>>(new Map())
   const [healthByName, setHealthByName] = useState<ReadonlyMap<string, HealthRow>>(new Map())
   const [statsFailed, setStatsFailed] = useState(false)
+  const [statsError, setStatsError] = useState<string | undefined>(undefined)
   const [errorNotes, setErrorNotes] = useState<ReadonlyMap<string, readonly SkillErrorNote[]>>(new Map())
   // Every rows read takes a ticket, and only the newest one may write state. Without it a slow reply
   // for skill A lands while B is open: B would show A's rows, and B's restore buttons would post A's
   // version number at B's name — a write against the wrong skill.
   const readTickets = useRef({ versions: 0, preview: 0, diff: 0 })
+  /** The list read is independent of the detail reads; a slow old list must not replace a newer one (P2-24). */
+  const listReadTicket = useRef(0)
   const selectedRef = useRef(selected)
 
   const failureSource = useRef<'read' | 'write' | undefined>(undefined)
@@ -167,7 +172,17 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
   const reloadSkills = (): void => {
     // `finally`, not `then`: a FAILED read is an answer too — the reader gets the empty list plus the
     // error sentence instead of a spinner that never stops.
-    void face.loadSkills().then((next) => { setSkills(next); clearReadFailure() }).catch(failed).finally(() => { setSkillsLoaded(true) })
+    const ticket = listReadTicket.current + 1
+    listReadTicket.current = ticket
+    void face.loadSkills().then((next) => {
+      if (listReadTicket.current !== ticket) return
+      setSkills(next)
+      clearReadFailure()
+    }).catch((error: unknown) => {
+      if (listReadTicket.current === ticket) failed(error)
+    }).finally(() => {
+      if (listReadTicket.current === ticket) setSkillsLoaded(true)
+    })
   }
 
   /**
@@ -320,6 +335,7 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
     void loadStats().then((snapshot) => {
       if (!live) return
       setStatsFailed(false)
+      setStatsError(undefined)
       setHealthByName(new Map(snapshot.rows
         .filter(row => row.health !== null)
         .map(row => [row.name, {
@@ -332,11 +348,11 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
       setErrorNotes(new Map(snapshot.rows
         .filter(row => row.errorNotes !== null)
         .map(row => [row.name, row.errorNotes!])))
-    }).catch(() => {
+    }).catch((error: unknown) => {
       // U2-04: the stats read is optional for rendering, but its failure must not
       // read as "no badges because everything is healthy". Refresh re-runs this
       // effect through statsRevision.
-      if (live) setStatsFailed(true)
+      if (live) { setStatsFailed(true); setStatsError(failedMessage(error)) }
     })
     return () => { live = false }
   }, [face.loadStats, statsRevision])
@@ -377,6 +393,7 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
     onOpen: open,
     healthByName,
     statsFailed,
+    statsError,
     errorNotes,
     onRefresh: refresh,
     noteText,

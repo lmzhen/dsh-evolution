@@ -90,8 +90,14 @@ export function apply(ctx: ClientContext): void {
   const pendingFace = (): PendingCardFace => ({ t: pendingT, api: approvalApi, confirmMode, subscribeConfirmMode, fallback: FALLBACKS.approval })
 
   const loadTaskCounts = async (): Promise<WorkbenchTaskCounts> => {
-    const pending = approvalApi.pending().then(answer => answer.ok ? answer.data.length : 0).catch(() => 0)
-    const merge = fetchMergePendingCount()
+    const pending = approvalApi.pending().then(answer => {
+      if (!answer.ok) throw new Error('pending count unavailable')
+      return answer.data.length
+    })
+    const merge = fetchMergePendingCount().then(result => {
+      if (!result.ok) throw new Error('merge count unavailable')
+      return result.count
+    })
     const [pendingCount, mergeCount] = await Promise.all([pending, merge])
     return { pending: pendingCount, merge: mergeCount }
   }
