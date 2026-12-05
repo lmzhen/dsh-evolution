@@ -484,7 +484,7 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
           round2: () => failed('author', 'resume-needs-child', 'fuse resume needs a new child'),
         }
         const result = await runResumeCommand({
-          ...common(), rowId: row.id, ports: basePorts, approval: params.mergeApproval,
+          ...common(), rowId: row.id, ports: basePorts, approval: params.mergeApproval, cards,
           ...(agentless ? { agentless: true } : {}),
           ...(detached ? { detached: true } : {}),
           pairTimeoutMinutes: params.mergePairTimeoutMinutes,

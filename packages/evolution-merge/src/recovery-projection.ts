@@ -18,6 +18,9 @@ export async function projectRecoveredUnit(options: {
   readonly runId: string
   readonly unitId: string
   readonly evidence: UnitEvidenceRecord
+  /** Authoritative identity from the unit journal; never inferred from skill bytes. */
+  readonly unitTarget?: string
+  readonly unitPairKey?: string
   readonly now: () => number
   /** Branch D: the unit committed, but the run was interrupted by process death. */
   readonly interrupted?: boolean
@@ -35,8 +38,17 @@ export async function projectRecoveredUnit(options: {
   // commit receipt is written by this projection and may not exist yet.
   const unitReceipt = await readUnitReceipt(options.io, options.home, options.unitId)
   const pairKeyHint = unitReceipt?.pairKey
-  const ledger = await readPairLedgerV4(options.io, options.home).catch(() => null)
-  const candidates = ledger?.rows.filter(item => item.runId === options.runId && (item.state === 'fuse' || item.state === 'approved')) ?? []
+  let ledger: Awaited<ReturnType<typeof readPairLedgerV4>>
+  try {
+    ledger = await readPairLedgerV4(options.io, options.home)
+  } catch (error) {
+    // A broken ledger is not an empty ledger: recovering without it would
+    // delete a guessed row and write a synthetic identity (P2-10).
+    return { ok: false, action: 'ledger-unreadable', message: 'recovery cannot read the pair ledger: ' + (error instanceof Error ? error.message : String(error)) }
+  }
+  // A missing ledger is a legitimate first recovery (no rows yet); only a
+  // READ failure blocks. Do not conflate absent with unreadable.
+  const candidates = ledger === null ? [] : ledger.rows.filter(item => item.runId === options.runId && (item.state === 'fuse' || item.state === 'approved'))
   // M2-03: an exact pairKey on the unit receipt is authoritative. A legacy
   // receipt without pairKey may only use a UNIQUE row for the run; multiple
   // rows are ambiguous and must block instead of deleting the wrong one.
@@ -53,8 +65,12 @@ export async function projectRecoveredUnit(options: {
   }
   const rowTarget = row !== undefined && 'target' in row && typeof row.target === 'string' ? row.target : undefined
   const rowDecisionTarget = row !== undefined && 'decision' in row ? row.decision.target : undefined
-  const target = rowTarget ?? rowDecisionTarget ?? options.evidence.sources[0]?.absorbedInto ?? options.evidence.target.after
-  const pairKey = pairKeyHint ?? row?.pairKey ?? target + '\u0000' + (options.evidence.sources[0]?.name ?? '')
+  const target = rowTarget ?? rowDecisionTarget ?? unitReceipt?.target ?? receipt?.target ?? options.unitTarget
+    ?? options.evidence.sources.find(source => source.absorbedInto !== '')?.absorbedInto
+  const pairKey = pairKeyHint ?? row?.pairKey ?? unitReceipt?.pairKey ?? receipt?.pairKey ?? options.unitPairKey ?? options.unitId
+  if (target === undefined) {
+    return { ok: false, action: 'identity-unavailable', message: 'recovery has no authoritative target for unit ' + options.unitId + '; refusing to synthesize one' }
+  }
   const expectedPairKey = pairKey
   const stageEntry = (await readAllStages(options.io, options.home)).find(item => item.rowId === row?.id || item.pairKey === expectedPairKey)
   const stageRowId = row?.id ?? stageEntry?.rowId
@@ -79,21 +95,50 @@ export async function projectRecoveredUnit(options: {
     })
   }
   const at = options.now()
+  const recoveredPair: MergeReport['pairs'][number] = {
+    id: row?.id ?? options.unitId,
+    pairKey,
+    a: row?.a ?? target,
+    b: row?.b ?? options.evidence.sources[0]?.name ?? '',
+    queue: 'fuse',
+    outcome: 'merged',
+    archived: options.evidence.sources.filter(source => source.archived).map(source => source.name),
+    unitId: options.unitId,
+    ...(validationPlan === undefined ? {} : { validationPlan }),
+  }
+  const recount = (pairs: readonly MergeReport['pairs'][number][]): MergeReport['totals'] => ({
+    merged: pairs.filter(pair => pair.outcome === 'merged').length,
+    kept: pairs.filter(pair => pair.outcome === 'kept').length,
+    pending: pairs.filter(pair => pair.outcome === 'pending').length,
+    failed: pairs.filter(pair => pair.outcome === 'failed').length,
+  })
+  let pairCount = 1
   let reportPath: string
   const existing = await readMergeReport(options.io, options.home, options.runId)
   if (existing.kind === 'present') {
     reportPath = mergeReportPath(options.home, options.runId)
-    if (validationPlan !== undefined && existing.value.pairs.every(pair => pair.validationPlan === undefined)) {
-      await writeMergeReport(options.io, options.home, { ...existing.value, pairs: existing.value.pairs.map(pair => ({ ...pair, validationPlan })) })
-    }
+    const pairs = existing.value.pairs.some(pair => pair.unitId === options.unitId)
+      ? existing.value.pairs.map(pair => pair.unitId === options.unitId ? recoveredPair : pair)
+      : [...existing.value.pairs, recoveredPair]
+    pairCount = pairs.length
+    const notes = existing.value.notes.includes('recovered from unit journal')
+      ? existing.value.notes
+      : [...existing.value.notes, 'recovered from unit journal']
+    await writeMergeReport(options.io, options.home, {
+      ...existing.value,
+      scope: { ...existing.value.scope, candidatePairs: Math.max(existing.value.scope.candidatePairs, pairs.length) },
+      pairs,
+      totals: recount(pairs),
+      notes,
+    })
   }
   else {
     const report: MergeReport = {
       schemaVersion: 2, runId: options.runId, kind: 'merge', command: 'approve', startedAt: at, endedAt: at,
       stopReason: options.interrupted === true ? 'interrupted' : 'completed', approval: { platformWrite: false, mergeApproval: true },
       scope: { candidatePairs: 1, queueBefore: { verify: 0, pending: 0, fuse: 0, skipped: 0 } },
-      pairs: [{ id: row?.id ?? options.unitId, pairKey, a: row?.a ?? target, b: row?.b ?? options.evidence.sources[0]?.name ?? '', queue: 'fuse', outcome: 'merged', archived: options.evidence.sources.filter(source => source.archived).map(source => source.name), unitId: options.unitId, ...(validationPlan === undefined ? {} : { validationPlan }) }],
-      totals: { merged: 1, kept: 0, pending: 0, failed: 0 }, notes: ['recovered from unit journal'],
+      pairs: [recoveredPair],
+      totals: recount([recoveredPair]), notes: ['recovered from unit journal'],
     }
     await options.onPhase?.('report')
     try { reportPath = await writeMergeReport(options.io, options.home, report) } catch (error) { return { ok: false, action: 'report-write-failed', message: error instanceof Error ? error.message : String(error) } }
@@ -113,7 +158,7 @@ export async function projectRecoveredUnit(options: {
   }
   await options.onPhase?.('run-meta')
   const meta = await readRunMeta(options.io, options.home, options.runId)
-  await writeRunMeta(options.io, options.home, { version: 1, runId: options.runId, ...(meta?.pid === undefined ? {} : { pid: meta.pid }), phase: 'settled', ...(options.interrupted === true ? { stopReason: 'interrupted' } : {}), reportRef: reportPath, pairCount: 1, ...(meta?.parentRunId === undefined ? {} : { parentRunId: meta.parentRunId }), ...(meta?.stagingRef === undefined ? {} : { stagingRef: meta.stagingRef }), ...(meta?.pairs === undefined ? {} : { pairs: meta.pairs }), createdAt: meta?.createdAt ?? new Date(at).toISOString(), updatedAt: new Date(at).toISOString() })
+  await writeRunMeta(options.io, options.home, { version: 1, runId: options.runId, ...(meta?.pid === undefined ? {} : { pid: meta.pid }), phase: 'settled', ...(options.interrupted === true ? { stopReason: 'interrupted' } : {}), reportRef: reportPath, pairCount, ...(meta?.parentRunId === undefined ? {} : { parentRunId: meta.parentRunId }), ...(meta?.stagingRef === undefined ? {} : { stagingRef: meta.stagingRef }), ...(meta?.pairs === undefined ? {} : { pairs: meta.pairs }), createdAt: meta?.createdAt ?? new Date(at).toISOString(), updatedAt: new Date(at).toISOString() })
   await options.onPhase?.('settle')
   if (options.runs !== undefined) {
     const outcome = { state: options.interrupted === true ? 'interrupted' as const : 'succeeded' as const, resultRef: reportPath }

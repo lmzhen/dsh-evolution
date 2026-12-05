@@ -20,6 +20,7 @@ import { readV4Readiness } from './domain/schema4.ts'
 import { readMergeSnapshot } from './domain/merge-snapshot.ts'
 import type { HistoryItem } from './domain/merge-snapshot.ts'
 import { readCommitReceipts } from './commit-receipt.ts'
+import { readUndoReceipt } from './domain/undo-receipt.ts'
 import { MergeUnitTransactions } from './unit-protocol.ts'
 import { skillLibraryUnitBackend } from './skill-library-unit-backend.ts'
 import { targetClaimUnitPort } from './unit-claim.ts'
@@ -343,7 +344,22 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
           const items = new Map<string, HistoryItem>()
           const receipts = [...await readCommitReceipts(io, home)].sort((a, b) => a.at - b.at)
           const generationOf = new Map(receipts.map((receipt, index) => [receipt.runId, index + 1]))
-          for (const receipt of receipts) for (const name of receipt.sources) items.set(name, { name, kind: 'merged', reason: '已合并进「' + receipt.target + '」，最后一版保留可查。', reasonCode: 'merged', lastVersion: 1, archivedAt: receipt.at, sourceRunId: receipt.runId, runId: receipt.runId, absorbedInto: receipt.target, generation: generationOf.get(receipt.runId) ?? 1 })
+          // A committed unit with an undo receipt is restored, not merged. The
+          // history read model must follow the settlement receipt, not the
+          // commit receipt alone (P2-09).
+          const undoneUnits = new Set<string>()
+          for (const receipt of receipts) {
+            const undone = await readUndoReceipt(io, home, receipt.runId, receipt.pairKey ?? receipt.unitId)
+            if (undone !== null) undoneUnits.add(receipt.unitId)
+          }
+          for (const receipt of receipts) {
+            const undone = undoneUnits.has(receipt.unitId)
+            for (const name of receipt.sources) {
+              items.set(name, undone
+                ? { name, kind: 'other', reason: '合并已撤销，源技能已恢复。', reasonCode: 'undone', lastVersion: 1, archivedAt: null, sourceRunId: receipt.runId, runId: receipt.runId, generation: generationOf.get(receipt.runId) ?? 1 }
+                : { name, kind: 'merged', reason: '已合并进「' + receipt.target + '」，最后一版保留可查。', reasonCode: 'merged', lastVersion: 1, archivedAt: receipt.at, sourceRunId: receipt.runId, runId: receipt.runId, absorbedInto: receipt.target, generation: generationOf.get(receipt.runId) ?? 1 })
+            }
+          }
           const archived = await (skills as unknown as { archivedNames?: () => Promise<string[] | null> }).archivedNames?.() ?? []
           const reasonOf = (skills as unknown as { readArchiveReason?: (name: string) => Promise<string | null> }).readArchiveReason
           const archivedAtOf = (skills as unknown as { readArchivedAt?: (name: string) => Promise<number | null> }).readArchivedAt

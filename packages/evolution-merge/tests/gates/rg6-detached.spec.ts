@@ -8,7 +8,7 @@ import { loadMergeState, pairKey, rowIdOf, runApproveCommand, runResumeCommand, 
 import { mergeStatePath } from '../../src/state.ts'
 
 const AT = '2026-10-20T00:00:00.000Z'
-const DECISION: MergeDecision = { shouldMerge: true, mode: 'merge-into-existing', target: 'a', sources: ['a', 'b'], rationale: 'same' }
+const DECISION: MergeDecision = { shouldMerge: true, mode: 'merge-into-existing', target: 'a', sources: ['a', 'b'], rationale: 'same', targetRevisionRef: { kind: 'present', sha256: 'target-before' }, sourceRevisionRef: { kind: 'present', sha256: 'sources-before' }, sourceRevisions: { a: { kind: 'present', sha256: 'a-before' }, b: { kind: 'present', sha256: 'b-before' } }, supportDigest: 'support-before' }
 const row = (): MergeRow => { const key = pairKey('a', 'b'); return { id: rowIdOf(key), pairKey: key, a: 'a', b: 'b', state: 'pending', queue: 'pending', decision: DECISION, runId: 'parent-run', createdAt: AT, updatedAt: AT } }
 function registry() {
   const calls: string[] = []

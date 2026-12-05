@@ -8,6 +8,8 @@ import { runScanCommand } from './scan-command.ts'
 import type { MergeRegistryPort, WithMergeRunResult } from './run-shell.ts'
 import type { ScanPorts, ScanRound2Outcome } from './scan-run.ts'
 import type { MergeDecision, MergeRow } from './contracts.ts'
+import type { SkillCard } from './skill-card.ts'
+import { withDecisionRevisions } from './revision.ts'
 import { queueOf } from './domain/state.ts'
 import { failure } from './domain/errors.ts'
 import { executeRound2Run, stageApprovedRow } from './round2-execute.ts'
@@ -25,6 +27,8 @@ export interface RunResumeCommandOptions {
   readonly rowId: string
   readonly platformWrite: boolean
   readonly approval: boolean
+  /** Current cards, used to re-anchor the persisted decision at resume time. */
+  readonly cards?: readonly SkillCard[]
   readonly parentRunId?: string
   readonly detached?: boolean
   readonly pairTimeoutMinutes?: number
@@ -73,10 +77,16 @@ export async function runResumeCommand(options: RunResumeCommandOptions): Promis
   if (parentRunId === undefined) return failure('resume', 'merge-parent-required', '缺 parent run id（E-305 提示：该行可能由无会话调用创建，或父 run 已丢失）', '在 agent 会话中执行 /evolution merge resume --retry ' + row.id, row.runId)
   const decision = selected.decision
   if (decision === undefined) return failure('resume', 'row-invalid', '该 fuse 行没有持久化决策', '重新 pair 该技能对后再次恢复', row.runId)
+  // A resumed decision must carry the revisions the commit will CAS against.
+  // Legacy rows without them are refused rather than committing unanchored.
+  const anchored = options.cards === undefined ? decision : withDecisionRevisions(decision, options.cards, selected.a, selected.b)
+  if (anchored.targetRevisionRef === undefined || anchored.sourceRevisionRef === undefined) {
+    return failure('resume', 'revisions-missing', '该行的决策没有目标/源 revision 锚，不能安全恢复', '重新 pair 该技能对后再恢复', row.runId)
+  }
   if (selected.state === 'approved' && options.ports.stage !== undefined) {
     const staged = await stageApprovedRow({
       io: options.io, home: options.home, ...(options.fence === undefined ? {} : { fence: options.fence }),
-      row: selected, decision, stage: options.ports.stage, command: 'resume',
+      row: selected, decision: anchored, stage: options.ports.stage, command: 'resume',
       failure: (code, message, next, runId) => failure('resume', code, message, next, runId),
     })
     if (!staged.ok) return staged.result
@@ -88,7 +98,7 @@ export async function runResumeCommand(options: RunResumeCommandOptions): Promis
     command: 'resume',
     approval: { platformWrite: options.platformWrite, mergeApproval: options.approval },
     row,
-    decision,
+    decision: anchored,
     parentRunId,
     now: options.now,
     ...(options.detached === true ? { detached: true } : {}),
