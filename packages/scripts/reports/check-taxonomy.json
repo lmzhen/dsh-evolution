@@ -122,6 +122,7 @@
         "evolution-core::tests/instance-scope.spec.ts",
         "evolution-core::tests/io-platform.spec.ts",
         "evolution-core::tests/jobs.spec.ts",
+        "evolution-core::tests/kernel-contracts.spec.ts",
         "evolution-core::tests/learn-prompt.spec.ts",
         "evolution-core::tests/lease-store.spec.ts",
         "evolution-core::tests/model-surface-ledger.spec.ts",
@@ -493,6 +494,7 @@
         "evolution-core::tests/io-platform.spec.ts",
         "evolution-core::tests/io.spec.ts",
         "evolution-core::tests/jobs.spec.ts",
+        "evolution-core::tests/kernel-contracts.spec.ts",
         "evolution-core::tests/learn-prompt.spec.ts",
         "evolution-core::tests/lease-store.spec.ts",
         "evolution-core::tests/library-limits-guard.spec.ts",
@@ -1248,6 +1250,7 @@
         "evolution-core::tests/io-platform.spec.ts",
         "evolution-core::tests/io.spec.ts",
         "evolution-core::tests/jobs.spec.ts",
+        "evolution-core::tests/kernel-contracts.spec.ts",
         "evolution-core::tests/learn-prompt.spec.ts",
         "evolution-core::tests/lease-store.spec.ts",
         "evolution-core::tests/library-limits-guard.spec.ts",
@@ -1934,6 +1937,7 @@
         "evolution-core::tests/io-platform.spec.ts",
         "evolution-core::tests/io.spec.ts",
         "evolution-core::tests/jobs.spec.ts",
+        "evolution-core::tests/kernel-contracts.spec.ts",
         "evolution-core::tests/learn-prompt.spec.ts",
         "evolution-core::tests/lease-store.spec.ts",
         "evolution-core::tests/library-limits-guard.spec.ts",
@@ -2509,11 +2513,11 @@
   "counts": {
     "fast": {
       "gates": 70,
-      "specs": 184
+      "specs": 185
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 510
+      "specs": 511
     },
     "ci-only": {
       "gates": 11,
@@ -2521,16 +2525,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 510
+      "specs": 511
     },
     "full(ci=on)": {
       "gates": 81,
-      "specs": 582
+      "specs": 583
     }
   },
   "specs": {
-    "total": 582,
-    "marked": 582,
+    "total": 583,
+    "marked": 583,
     "unmarked": 0
   }
 }

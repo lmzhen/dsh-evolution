@@ -18,6 +18,12 @@ describe('Result vocabulary', () => {
     expect(familyError('E-303', cause)).toEqual({ code: 'E-303', message: 'boom', cause })
     expect(familyError('E-302', 'plain')).toEqual({ code: 'E-302', message: 'plain', cause: 'plain' })
   })
+
+  it('accepts a domain code without a second error vocabulary', () => {
+    const failure = familyError('SKILL_STALE_VERSION', new Error('changed'))
+    expect(failure.code).toBe('SKILL_STALE_VERSION')
+    expect(failure.message).toBe('changed')
+  })
 })
 
 

@@ -5,15 +5,28 @@
  * is the typed seam for code that wants an explicit success/failure value
  * without throwing through a domain boundary.
  */
-export type FamilyErrorCode =
+/** Known E-3xx codes. Domain codes are intentionally open vocabulary (G1). */
+export type KnownFamilyErrorCode =
   | 'E-301' | 'E-302' | 'E-303' | 'E-304' | 'E-305' | 'E-306' | 'E-307' | 'E-308' | 'E-309' | 'E-310'
   | 'E-311' | 'E-312' | 'E-313' | 'E-314' | 'E-315' | 'E-316' | 'E-317' | 'E-318' | 'E-319' | 'E-320'
   | 'E-321' | 'E-322' | 'E-323' | 'E-324' | 'E-325' | 'E-326'
+
+/**
+ * The error-code space. E-3xx stays documented; domain boundaries add their
+ * own stable codes (SKILL_STALE_VERSION, NOT_PENDING, ...). Keeping the open
+ * member here avoids a second Result/error vocabulary; G6 owns the code
+ * registry that makes domain codes discoverable and gated.
+ */
+export type FamilyErrorCode = KnownFamilyErrorCode | (string & {})
 
 export interface FamilyError {
   readonly code: FamilyErrorCode
   readonly message: string
   readonly cause?: unknown
+  /** Whether the same plan may be retried without user action. */
+  readonly retriable?: boolean
+  /** Operator-facing detail; never a second message source. */
+  readonly detail?: string
 }
 
 export type Result<T, E = FamilyError> =
