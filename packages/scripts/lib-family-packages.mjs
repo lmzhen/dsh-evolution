@@ -30,6 +30,7 @@ export const EVOLUTION_PREFIXES = [
 export const EVOLUTION_BUNDLE_TAILS = [
   'dsh-evolution-all',
   'dsh-evolution-host',
+  'dsh-evolution-preset',
 ]
 
 /** Directories under packages/ that are not publishable packages, by NAME.

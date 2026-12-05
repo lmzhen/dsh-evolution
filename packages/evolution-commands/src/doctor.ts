@@ -36,7 +36,7 @@ const tailOf = (name: string): string => name.slice(name.lastIndexOf('/') + 1)
  * side (install-layered.mjs, verify-profile-bundles.mjs) imports the list
  * from packages/scripts/lib-family-packages.mjs; guard-scripts.spec.ts pins
  * the two sides to each other. */
-export const EVOLUTION_BUNDLE_TAILS = new Set(['dsh-evolution-all', 'dsh-evolution-host'])
+export const EVOLUTION_BUNDLE_TAILS = new Set(['dsh-evolution-all', 'dsh-evolution-host', 'dsh-evolution-preset'])
 const LEGACY_PRESET_TAIL = 'dsh-evolution-preset'
 
 /** G3-② (B2): one delivered preset variant compared against a fresh generation.

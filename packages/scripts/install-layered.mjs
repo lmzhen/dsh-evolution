@@ -274,6 +274,27 @@ async function writeManifestAtomic(manifestPath, contents) {
 }
 
 /**
+ * Read the profile manifest for a WRITE decision. A missing manifest is the
+ * fresh-home shape; a present but unparsable one is corruption and must stop
+ * install/uninstall before any package is moved (P2-34).
+ */
+function readProfileManifestStrict(profileDir) {
+  const manifestPath = join(profileDir, 'package.json')
+  if (!existsSync(manifestPath)) return null
+  let raw
+  try {
+    raw = readFileSync(manifestPath, 'utf8')
+  } catch (error) {
+    throw new Error(`install-layered: cannot read the profile manifest ${manifestPath} (${error instanceof Error ? error.message : String(error)}); refusing to modify the profile`)
+  }
+  try {
+    return JSON.parse(raw)
+  } catch (error) {
+    throw new Error(`install-layered: the profile manifest ${manifestPath} is corrupt (${error instanceof Error ? error.message : String(error)}); refusing to modify the profile. Repair or remove the file first.`)
+  }
+}
+
+/**
  * Remove or recover swap residue left by an interrupted copy.
  *
  * P2-37: a crash between "old tree moved aside" and "staged tree renamed in"
@@ -534,7 +555,7 @@ function pnpmInvocation(command) {
  * @param options - profile/home, optional target version and pnpm executable.
  * @returns A summary of what changed; no writes in dry-run.
  */
-export async function repairProfile(options = {}) {
+async function repairProfileUnlocked(options = {}) {
   const home = options.home ?? resolveHome(options.env)
   const profile = options.profile ?? 'web'
   const dryRun = options.dryRun === true
@@ -622,6 +643,8 @@ export async function repairProfile(options = {}) {
       cwd: profileDir,
       stdio: 'inherit',
       shell: invocation.shell,
+      timeout: 30 * 60_000,
+      killSignal: 'SIGTERM',
       env: { ...process.env, DSH_EVOLUTION_REPAIR: '1' },
     })
     installed = true
@@ -799,7 +822,8 @@ function missingEntrypoints(copies) {
 async function removeBundleFromProfile(profileDir, bundleName, options = {}) {
   const manifestPath = join(profileDir, 'package.json')
   if (!existsSync(manifestPath)) return false
-  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  const manifest = readProfileManifestStrict(profileDir)
+  if (manifest === null) return false
   const bundles = manifest.dsh?.profile?.bundles
   if (!Array.isArray(bundles)) return false
   // V7-18 scope-agnostic match (same tail rule the mutual-exclusion check
@@ -850,7 +874,7 @@ async function removeCopiedEvolutionPackages(profileDir, dryRun = false) {
   return removed
 }
 
-export async function uninstall(options = {}) {
+async function uninstallUnlocked(options = {}) {
   const mode = normalizeMode(options.mode ?? 'all')
   if (!MODES.has(mode)) throw new Error(`unknown mode ${mode}; expected one of ${[...MODES].join(', ')} (or the product names variant/attach)`)
   const home = options.home ?? resolveHome(options.env)
@@ -863,6 +887,9 @@ export async function uninstall(options = {}) {
   // the installer ACTUALLY wrote. Journal-less installs (≤0.3.64) keep the
   // name-based fallback rules below.
   const journal = await readInstallJournal(profileDir)
+  // A present-but-corrupt manifest cannot guide any removal; stop before
+  // touching node_modules or the journal (P2-34).
+  readProfileManifestStrict(profileDir)
 
   if (mode === 'all' || mode === 'host' || mode === 'layered' || mode === 'oneclick') {
     const bundleName = mode === 'all' ? BUNDLES.all : mode === 'oneclick' ? BUNDLES.oneclick : BUNDLES.host
@@ -1017,6 +1044,49 @@ export function detectInstalledBundles(profileDir, warn = () => {}) {
 /** The family preset rows one profile patch carries, in table order.
  * @param patchText - the profile patch text.
  * @returns one `{ base, rowId }` per base whose row is present. */
+/**
+ * Serialize install/uninstall/repair for one profile. The lock is a directory
+ * next to the profile, so a crashed run can be detected and removed manually;
+ * a concurrent run refuses instead of interleaving package/manifest writes
+ * (P2-35).
+ */
+async function withProfileLock(home, profile, task) {
+  const profileDir = profileDirectory(home, profile)
+  await mkdir(dirname(profileDir), { recursive: true })
+  const lock = profileDir + '.install-lock'
+  try {
+    await mkdir(lock)
+  } catch (error) {
+    if (error instanceof Error && error.code === 'EEXIST') {
+      throw new Error(`install-layered: profile "${profile}" is locked by another install/uninstall/repair (${lock}); wait for it to finish or remove a stale lock`)
+    }
+    throw error
+  }
+  try {
+    return await task()
+  } finally {
+    await rm(lock, { recursive: true, force: true })
+  }
+}
+
+export async function repairProfile(options = {}) {
+  const home = options.home ?? resolveHome(options.env)
+  const profile = options.profile ?? 'web'
+  return await withProfileLock(home, profile, () => repairProfileUnlocked(options))
+}
+
+export async function install(options = {}) {
+  const home = options.home ?? resolveHome(options.env)
+  const profile = options.profile ?? 'web'
+  return await withProfileLock(home, profile, () => installUnlocked(options))
+}
+
+export async function uninstall(options = {}) {
+  const home = options.home ?? resolveHome(options.env)
+  const profile = options.profile ?? 'web'
+  return await withProfileLock(home, profile, () => uninstallUnlocked(options))
+}
+
 export async function profilePresetRows(patchText) {
   const { presetRowId, presetRowBlock } = await loadComposer()
   return Object.keys(AGENT_PRESET_BASES)
@@ -1034,17 +1104,14 @@ export function detectInstalledAllBundle(profileDir) {
 /** N11 (v12): does this profile's manifest carry the given bundle row?
  * Scope-agnostic tail match — same rule the install-time conflict check uses. */
 function manifestCarriesBundle(profileDir, bundle) {
-  try {
-    const manifest = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8'))
-    const bundles = Array.isArray(manifest?.dsh?.profile?.bundles) ? manifest.dsh.profile.bundles : []
-    const tail = bundle.slice(bundle.lastIndexOf('/') + 1)
-    return bundles.some(entry => typeof entry === 'string' && (entry === bundle || entry.endsWith(`/${tail}`)))
-  } catch {
-    return false
-  }
+  const manifest = readProfileManifestStrict(profileDir)
+  if (manifest === null) return false
+  const bundles = Array.isArray(manifest?.dsh?.profile?.bundles) ? manifest.dsh.profile.bundles : []
+  const tail = bundle.slice(bundle.lastIndexOf('/') + 1)
+  return bundles.some(entry => typeof entry === 'string' && (entry === bundle || entry.endsWith(`/${tail}`)))
 }
 
-export async function install(options = {}) {
+async function installUnlocked(options = {}) {
   const mode = normalizeMode(options.mode ?? 'all')
   if (!MODES.has(mode)) throw new Error(`unknown mode ${mode}; expected one of ${[...MODES].join(', ')} (or the product names variant/attach)`)
   // W11 §30.16: 0.48 ships only the two product forms. agent/layered/oneclick are
@@ -1081,7 +1148,7 @@ export async function install(options = {}) {
     const existingPresetBundle = detectInstalledBundles(profileDir, warnManifest)
       .filter(name => /(?:^|\/)dsh-evolution-preset$/.test(String(name).trim()))
     if (existingPresetBundle.length > 0 && !force) {
-      throw new Error(`install-layered: profile "${profile}" carries the legacy one-click preset bundle (${existingPresetBundle.join(', ')}); evolution-all mounts the same model rows at profile root (E-33). Remove it first or pass --force explicitly.`)
+      throw new Error(`install-layered: profile "${profile}" carries the legacy one-click preset bundle (${existingPresetBundle.join(', ')}); it is mutually exclusive with evolution-all, which mounts the same model rows at profile root (E-33). Remove it first or pass --force explicitly.`)
     }
   }
 
@@ -1094,15 +1161,16 @@ export async function install(options = {}) {
   const other = BUNDLES.oneclick
   const otherTail = other.slice(other.lastIndexOf('/') + 1)
   const manifestPath = join(profileDir, 'package.json')
-  if (existsSync(manifestPath)) {
-    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  const existingManifest = readProfileManifestStrict(profileDir)
+  if (existingManifest !== null) {
+    const manifest = existingManifest
     const existing = Array.isArray(manifest.dsh?.profile?.bundles) ? manifest.dsh.profile.bundles : []
     const directSiblings = [...new Set([
       ...Object.keys(manifest.dependencies ?? {}),
       ...Object.keys(manifest.optionalDependencies ?? {}),
     ])].filter(name => isFamilyPackage(name) && !isFamilyBundle(name))
-    if (mode === 'all' && directSiblings.length > 0) {
-      throw new Error(`install-layered: profile "${profile}" already pins family implementation packages directly (${directSiblings.join(', ')}). Install-layered would create another mixed family. Run --repair first.`)
+    if (directSiblings.length > 0) {
+      throw new Error(`install-layered: profile "${profile}" already pins family implementation packages directly (${directSiblings.join(', ')}). Installing another form would create a mixed family. Run --repair first.`)
     }
     if (existing.some(entry => typeof entry === 'string' && (entry === other || entry.endsWith(`/${otherTail}`)))) {
       throw new Error(`install-layered: profile "${profile}" already carries the ${other} bundle; host and the legacy preset are mutually exclusive (E-33). Uninstall it first.`)
@@ -1125,9 +1193,9 @@ export async function install(options = {}) {
         mode: 'source-copy',
         scope: EVOLUTION_SCOPE,
         bundle: result.bundle,
-        dependencyAdded: dependencyInfo.addedDependency === true,
+        dependencyAdded: dependencyInfo.addedDependency === true || priorJournal?.dependencyAdded === true,
         dependencyRange: dependencyInfo.dependencyRange,
-        copied: result.copied.map(entry => entry.packageName),
+        copied: [...new Set([...(Array.isArray(priorJournal?.copied) ? priorJournal.copied : []), ...result.copied.map(entry => entry.packageName)])],
         agentPreset: priorJournal?.agentPreset === true,
         agentPresetRows: Array.isArray(priorJournal?.agentPresetRows) ? priorJournal.agentPresetRows : [],
         at: new Date().toISOString(),
