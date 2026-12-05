@@ -2624,12 +2624,12 @@
       "id": "FR-CAND-01",
       "criterion": "AC-2",
       "kind": "review",
-      "verdict": "pass",
+      "verdict": "fail",
       "grade": "A",
       "ref": "evolution-merge/src/domain/selection-policy.ts + evolution-merge/tests/selection-policy.spec.ts",
-      "reviewer": "lead-g8-review-2026-12-05",
-      "checkedAt": "2026-12-05",
-      "note": "stage order, thresholds and selection policy are frozen by the parity fixture; only wrapper/IO/diagnostics changed"
+      "reviewer": "requirements-reviewer-2026-12-06",
+      "checkedAt": "2026-12-06",
+      "note": "independent review FAIL: vendor parity runner not gated; source patches change ④/⑤ inputs; worker selectWithErrors second filter has no parity case"
     },
     {
       "id": "V2-DATA-02",
@@ -2638,9 +2638,9 @@
       "verdict": "pass",
       "grade": "A",
       "ref": "evolution-merge/src/domain/schema4.ts#schema4StatePath; evolution-merge/src/domain/pre-1b-backup.ts#statePath",
-      "reviewer": "lead-g8-review-2026-12-05",
-      "checkedAt": "2026-12-05",
-      "note": "pending/skipped use the single merge/merge-state.json; runs stay in run registry; backup and migration paths read the same file"
+      "reviewer": "requirements-reviewer-2026-12-06",
+      "checkedAt": "2026-12-06",
+      "note": "independent review by requirements-reviewer: PASS against code/test refs"
     },
     {
       "id": "V2-EXEC-01",
@@ -2649,9 +2649,9 @@
       "verdict": "pass",
       "grade": "A",
       "ref": "evolution-merge/src/approve-command.ts#stageApprovedRow",
-      "reviewer": "lead-g8-review-2026-12-05",
-      "checkedAt": "2026-12-05",
-      "note": "staging is created only in the approve path after decide; pending has no staging and approve re-resolves the live tree before copying"
+      "reviewer": "requirements-reviewer-2026-12-06",
+      "checkedAt": "2026-12-06",
+      "note": "independent review by requirements-reviewer: PASS against code/test refs"
     },
     {
       "id": "V2-LIFE-01",
@@ -2660,9 +2660,9 @@
       "verdict": "pass",
       "grade": "A",
       "ref": "evolution-merge/src/command-defs.ts:32",
-      "reviewer": "lead-g8-review-2026-12-05",
-      "checkedAt": "2026-12-05",
-      "note": "merge undo declares required value --run and retry is a boolean flag, not in the value table"
+      "reviewer": "requirements-reviewer-2026-12-06",
+      "checkedAt": "2026-12-06",
+      "note": "independent review by requirements-reviewer: PASS against code/test refs"
     },
     {
       "id": "V2-QUERY-01",
@@ -2671,9 +2671,9 @@
       "verdict": "pass",
       "grade": "A",
       "ref": "evolution-merge/src/surface/merge-view.ts + evolution-merge/src/domain/live-facts.ts",
-      "reviewer": "lead-g8-review-2026-12-05",
-      "checkedAt": "2026-12-05",
-      "note": "surface/merge-view builders are pure over one MergeSnapshot; GET derives, Reconcile owns writes"
+      "reviewer": "requirements-reviewer-2026-12-06",
+      "checkedAt": "2026-12-06",
+      "note": "independent review by requirements-reviewer: PASS against code/test refs"
     },
     {
       "id": "V2-UI-01",
@@ -2682,9 +2682,9 @@
       "verdict": "pass",
       "grade": "A",
       "ref": "evolution-merge-ui/src/client/MergeStore.ts + Panel.ts#QUEUES",
-      "reviewer": "lead-g8-review-2026-12-05",
-      "checkedAt": "2026-12-05",
-      "note": "four queues; counts.active/expired split; expired rows read-only and excluded from counts; pending-expired keeps pair/discard actions; skipped-ttl marked expired"
+      "reviewer": "requirements-reviewer-2026-12-06",
+      "checkedAt": "2026-12-06",
+      "note": "independent review by requirements-reviewer: PASS against code/test refs"
     },
     {
       "id": "V2-UI-02",
@@ -2693,9 +2693,9 @@
       "verdict": "pass",
       "grade": "A",
       "ref": "evolution-merge/src/surface/merge-view.ts#summary + evolution-merge-ui/src/client/MergeRow.ts",
-      "reviewer": "lead-g8-review-2026-12-05",
-      "checkedAt": "2026-12-05",
-      "note": "summary slots only on pending and may be null; host emits facts only; client locale renders the missing-summary sentence"
+      "reviewer": "requirements-reviewer-2026-12-06",
+      "checkedAt": "2026-12-06",
+      "note": "independent review by requirements-reviewer: PASS against code/test refs"
     },
     {
       "id": "V2-UI-03",
@@ -2704,9 +2704,9 @@
       "verdict": "pass",
       "grade": "A",
       "ref": "evolution-merge-ui/src/client/Panel.ts + evolution-merge/src/surface/*",
-      "reviewer": "lead-g8-review-2026-12-05",
-      "checkedAt": "2026-12-05",
-      "note": "host returns facts/codes; client owns locale/three states/actions; doctor/body/history are independent surfaces"
+      "reviewer": "requirements-reviewer-2026-12-06",
+      "checkedAt": "2026-12-06",
+      "note": "independent review by requirements-reviewer: PASS against code/test refs"
     },
     {
       "id": "V2-WIRE-01",
@@ -2715,9 +2715,9 @@
       "verdict": "pass",
       "grade": "A",
       "ref": "evolution-merge/src/domain/merge-snapshot.ts:23,65,120 + surface/merge-view.ts",
-      "reviewer": "lead-g8-review-2026-12-05",
-      "checkedAt": "2026-12-05",
-      "note": "all query surfaces carry wireVersion 1; status/runs use RunView while doctor is independent"
+      "reviewer": "requirements-reviewer-2026-12-06",
+      "checkedAt": "2026-12-06",
+      "note": "independent review by requirements-reviewer: PASS against code/test refs"
     },
     {
       "id": "V2-WIRE-02",
@@ -2726,9 +2726,9 @@
       "verdict": "pass",
       "grade": "A",
       "ref": "evolution-merge/src/command-surface.ts + command-defs.ts",
-      "reviewer": "lead-g8-review-2026-12-05",
-      "checkedAt": "2026-12-05",
-      "note": "ActionRef carries id/command/confirm/enabled/disabledReason; CommandSpec is JSON-safe and handler map is separate; surface is versioned"
+      "reviewer": "requirements-reviewer-2026-12-06",
+      "checkedAt": "2026-12-06",
+      "note": "independent review by requirements-reviewer: PASS against code/test refs"
     }
   ]
 }
