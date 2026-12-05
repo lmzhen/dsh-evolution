@@ -151,7 +151,11 @@ try {
         failures.push(item.name + ': subpath syntax check failed (' + target + '): ' + String(parsedSub.stderr).trim().split(String.fromCharCode(10))[0])
         continue
       }
-      if (!assetsOnly) {
+      // Browser halves (dsh.client) are not Node-importable: they reference
+      // window at module scope. The syntax check above is the CI guard; the
+      // real web host loads these bundles in the browser during host acceptance.
+      const browserBundle = target.endsWith('/lib/client.js')
+      if (!assetsOnly && !browserBundle) {
         try {
           await import(pathToFileURL(targetPath).href)
         } catch (error) {
