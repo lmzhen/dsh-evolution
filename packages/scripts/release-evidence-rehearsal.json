@@ -1,5 +1,5 @@
 {
-  "note": "0.64.0: S1-S4 re-measured on the packed 0.64.0 dist (20 tgz; artifactSha256 binds lmzhen-dsh-evolution-all-0.64.0.tgz, inputsSha256 binds dist/platform-line.json + the 20 tarball hashes recorded in _lab/rc064/s1s4/s1s4-inputs.json). Web face: isolated fresh home D:\\dsh\\_lab\\rc064\\home-realhost, profile rc064, platform 0.2.2-rc.5 (npm @deepseek-ai/dsh 0.2.2-rc.5), port 59991, launch-token -> dsh-auth cookie owner auth. Headless face: host-route lifecycle specs in the harness-rc5 overlay. The cohort block is a real local clean-install/boot/row reading (verify-cohort-host.mjs --source local); the release publish job still must supply its own CI-measured cohort evidence.",
+  "note": "0.64.0 candidate: rebind to the final family tree c7ebd9f4; the packed all tarball is byte-identical (0912495f...). S1-S4 readings remain the 0.64.0 real-host measurements.",
   "familyVersion": "0.64.0",
   "spikes": [
     {
@@ -9,7 +9,7 @@
       "startedAt": "2026-12-04T21:29:18.000Z",
       "artifactSha256": "0912495f527393ba2cf3ef72c5d77e89e6e302f3e289175532393bc627beb3a3",
       "inputsSha256": "25e0613fe0f7a9cd0e733a1e9bf5b8b1e84ef797d52247ee570ffdf98bc7835c",
-      "commit": "cc753f51217a94cc2a2a0d006414db796b7902de",
+      "commit": "c7ebd9f4cc00385b8df44693d14fe903aebe946d",
       "spike": "S1",
       "verdict": "pass",
       "readings": {
@@ -31,7 +31,7 @@
       "startedAt": "2026-12-04T21:29:18.000Z",
       "artifactSha256": "0912495f527393ba2cf3ef72c5d77e89e6e302f3e289175532393bc627beb3a3",
       "inputsSha256": "25e0613fe0f7a9cd0e733a1e9bf5b8b1e84ef797d52247ee570ffdf98bc7835c",
-      "commit": "cc753f51217a94cc2a2a0d006414db796b7902de",
+      "commit": "c7ebd9f4cc00385b8df44693d14fe903aebe946d",
       "spike": "S2",
       "verdict": "pass",
       "readings": {
@@ -53,7 +53,7 @@
       "startedAt": "2026-12-04T21:29:18.000Z",
       "artifactSha256": "0912495f527393ba2cf3ef72c5d77e89e6e302f3e289175532393bc627beb3a3",
       "inputsSha256": "25e0613fe0f7a9cd0e733a1e9bf5b8b1e84ef797d52247ee570ffdf98bc7835c",
-      "commit": "cc753f51217a94cc2a2a0d006414db796b7902de",
+      "commit": "c7ebd9f4cc00385b8df44693d14fe903aebe946d",
       "spike": "S3",
       "verdict": "pass",
       "readings": {
@@ -70,7 +70,7 @@
       "startedAt": "2026-12-04T21:32:33.000Z",
       "artifactSha256": "0912495f527393ba2cf3ef72c5d77e89e6e302f3e289175532393bc627beb3a3",
       "inputsSha256": "25e0613fe0f7a9cd0e733a1e9bf5b8b1e84ef797d52247ee570ffdf98bc7835c",
-      "commit": "cc753f51217a94cc2a2a0d006414db796b7902de",
+      "commit": "c7ebd9f4cc00385b8df44693d14fe903aebe946d",
       "spike": "S4",
       "verdict": "pass",
       "readings": {
@@ -90,8 +90,8 @@
     "covered": 52,
     "total": 52,
     "planned": false,
-    "source": "verify-traceability --strict at cc753f512",
-    "measuredCommit": "cc753f51217a94cc2a2a0d006414db796b7902de"
+    "source": "verify-traceability --strict at c7ebd9f4",
+    "measuredCommit": "c7ebd9f4cc00385b8df44693d14fe903aebe946d"
   },
   "generatedAt": "2026-12-04T21:34:00.000Z",
   "cohort": {
