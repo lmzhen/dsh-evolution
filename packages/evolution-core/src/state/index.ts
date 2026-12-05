@@ -272,6 +272,19 @@ export class EvolutionState extends Service {
     return this.run(async storage => storage.saveReviewState(sessionId, record))
   }
 
+  transactReviewState(sessionId: string, task: (current: ReviewStateRecord | null) => ReviewStateRecord | null): Promise<void> {
+    this.assertDomainWritable()
+    return this.run(async storage => {
+      if (storage.transactReviewState !== undefined) {
+        await storage.transactReviewState(sessionId, task)
+        return
+      }
+      const current = await storage.loadReviewState(sessionId)
+      const next = task(current)
+      if (next !== null) await storage.saveReviewState(sessionId, next)
+    })
+  }
+
   loadCuratorState(): Promise<CuratorStateRecord | null> {
     return this.run(async storage => storage.loadCuratorState())
   }

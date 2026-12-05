@@ -471,7 +471,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       const run = chain.then(() =>
         foldWithRetry(async (current) => {
           const items = applyActivityEvent(parseActivityContent(current), event, maxItems)
-          return serializeActivity(items, parseActivityReviews(current))
+          return await Promise.resolve(serializeActivity(items, parseActivityReviews(current)))
         }),
       )
       chain = run.then(() => undefined, () => undefined)
@@ -489,7 +489,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       const run = chain.then(() =>
         foldWithRetry(async (current) => {
           const reviews = applyReviewActivityEvent(parseActivityReviews(current), event, maxItems)
-          return serializeActivity(parseActivityContent(current), reviews)
+          return await Promise.resolve(serializeActivity(parseActivityContent(current), reviews))
         }),
       )
       chain = run.then(() => undefined, () => undefined)

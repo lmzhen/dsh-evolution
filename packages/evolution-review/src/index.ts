@@ -24,7 +24,7 @@ declare module '@deepseek-ai/dsh-llm' {
 }
 import { SessionId } from '@deepseek-ai/dsh-evolution-platform/values'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-evolution-platform/contract'
-import { advanceReview, clearReviewChannel, makeKeyedSerialQueue, markReviewChannel, sweepReviewChannelSessions, withReviewContext, emitEvolution, type EvolutionReviewScheduledEvent, type ReviewDebt, type ReviewKind, type ReviewState } from '@deepseek-ai/dsh-evolution-core'
+import { advanceReview, clearReviewChannel, makeKeyedSerialQueue, markReviewChannel, sweepReviewChannelSessions, withReviewContext, emitEvolution, readPtcNestedDispatch, type EvolutionReviewScheduledEvent, type ReviewDebt, type ReviewKind, type ReviewState } from '@deepseek-ai/dsh-evolution-core'
 import { assertSkillsRootAliasRetired } from '@deepseek-ai/dsh-evolution-core/skills'
 import type {} from '@deepseek-ai/dsh-evolution-core/state'
 import { liveBool, unwrapLive, PROMPT_BUNDLE, reviewPrompt, verifyPromptBundle, INJECT_COMPLETION_SKILL_REVIEW_PROMPT, MAX_TIMER_DELAY_MS, DEFAULT_REVIEW_MEMORY_INTERVAL, DEFAULT_REVIEW_SKILL_INTERVAL, DEFAULT_REVIEW_TIMEOUT_MS, DEFAULT_SKILL_REVIEW_TRIGGER, DEFAULT_SKILL_REVIEW_COMPLETION_MIN_TOOL_CALLS, DEFAULT_SUBSTANTIVE_MIN_AGENT_CHARS, DEFAULT_SUBSTANTIVE_MIN_TOOL_CALLS, DEFAULT_SUBSTANTIVE_MIN_USER_CHARS, clampOnce, pickWithPolicy, userSetKeys } from '@deepseek-ai/dsh-evolution-core'
@@ -559,24 +559,37 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     })
   }
 
-  /** R1b-01: clear the domains a schedule actually completed, preserving debt
-   * that a newer boundary merged in (or that failed to schedule). */  async function clearPersistedDebt(id: SessionId, debt: ReviewDebt): Promise<void> {
+  /** One atomic review-state RMW when the provider supports it; legacy providers fall back under the same lock. */
+  async function transactReviewState(id: SessionId, task: (current: ReviewState | null) => ReviewState | null): Promise<void> {
     const service = ctx.get('evolutionState') as {
+      transactReviewState?(sessionId: string, task: (current: ReviewState | null) => ReviewState | null): Promise<void>
       loadReviewState(sessionId: string): Promise<ReviewState | null>
-      saveReviewState(sessionId: string, record: ReviewState): Promise<void>
+      saveReviewState(sessionId: string, state: ReviewState): Promise<void>
     } | undefined
     if (service === undefined) return
     await withReviewStateLock(id, async () => {
+      if (service.transactReviewState !== undefined) {
+        await service.transactReviewState(id, task)
+        return
+      }
       const current = await service.loadReviewState(id)
+      const next = task(current)
+      if (next !== null) await service.saveReviewState(id, next)
+    })
+  }
+
+  /** R1b-01: clear the domains a schedule actually completed, preserving debt
+   * that a newer boundary merged in (or that failed to schedule). */  async function clearPersistedDebt(id: SessionId, debt: ReviewDebt): Promise<void> {
+    await transactReviewState(id, current => {
       const pending = current?.pendingDebt
-      if (current === null || pending === undefined) return
+      if (current === null || pending === undefined) return current
       const remaining: ReviewDebt = {
         memory: pending.memory && !debt.memory,
         skill: pending.skill && !debt.skill,
       }
       if (remaining.memory || remaining.skill) current.pendingDebt = remaining
       else delete current.pendingDebt
-      await service.saveReviewState(id, current)
+      return current
     })
   }
 
@@ -591,19 +604,19 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       saveReviewState(id: string, state: ReviewState): Promise<void>
     } | undefined
     if (service === undefined) return 'unavailable'
-    let conflict = false
+    const outcome = { conflict: false }
     await withReviewStateLock(sessionId, async () => {
       const current = await service.loadReviewState(sessionId) ?? { turnsSinceMemory: 0, turnsSinceSkill: 0, lastTurn: -1 }
       const existing = current.inFlightReview ?? []
       const sameKind = existing.find(entry => entry.kind === record.kind)
       if (sameKind !== undefined) {
-        if (inFlightReviewIds.has(sameKind.reviewId)) { conflict = true; return }
+        if (inFlightReviewIds.has(sameKind.reviewId)) { outcome.conflict = true; return }
         ctx.logger.warn('dsh-evolution-review: clearing an orphaned in-flight review ' + sameKind.reviewId + ' (kind ' + sameKind.kind + '); its debt stays latched')
       }
       current.inFlightReview = [...existing.filter(entry => entry.kind !== record.kind), record]
       await service.saveReviewState(sessionId, current)
     })
-    return conflict ? 'conflict' : 'ok'
+    return outcome.conflict ? 'conflict' : 'ok'
   }
 
   async function clearInFlightReview(sessionId: SessionId, reviewId: string): Promise<void> {
@@ -615,7 +628,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     await withReviewStateLock(sessionId, async () => {
       const current = await service.loadReviewState(sessionId)
       const existing = current?.inFlightReview
-      if (current === null || current === undefined || existing === undefined || !existing.some(entry => entry.reviewId === reviewId)) return
+      if (current === null || existing === undefined || !existing.some(entry => entry.reviewId === reviewId)) return
       const remaining = existing.filter(entry => entry.reviewId !== reviewId)
       if (remaining.length === 0) delete current.inFlightReview
       else current.inFlightReview = remaining
@@ -698,14 +711,12 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // warn, not info: this family logs at warn everywhere, and the default host level drops info — the
     // one line that says WHY the window reopened was invisible on a real machine (E8).
     ctx.logger.warn(`dsh-evolution-review: the outstanding review notice settled (${why}) — the review window restarts`)
-    const stateService = ctx.get('evolutionState')
     try {
-      await withReviewStateLock(sessionId, async () => {
-        const fresh = await stateService?.loadReviewState(sessionId)
-        if (fresh === undefined || fresh === null) return
+      await transactReviewState(sessionId, fresh => {
+        if (fresh === null) return null
         fresh.turnsSinceMemory = 0
         fresh.turnsSinceSkill = 0
-        await stateService?.saveReviewState(sessionId, fresh)
+        return fresh
       })
     } catch (resetError) {
       if (!cadenceResetWarned.has(sessionId)) {
@@ -832,8 +843,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     const boundaryHolder: { boundary: ReviewBoundary | undefined } = { boundary: undefined }
     if (settlesHere) {
       await settleNotice(session.id, 'turn-end')
-    } else await withReviewStateLock(session.id, async () => {
-      state = await stateService?.loadReviewState(session.id) ?? { turnsSinceMemory: 0, turnsSinceSkill: 0, lastTurn: -1 }
+    } else await transactReviewState(session.id, current => {
+      state = current ?? { turnsSinceMemory: 0, turnsSinceSkill: 0, lastTurn: -1 }
       advanced.debt = advanceReview(state, event.data.turn, signal, {
         memoryInterval: params().reviewMemoryInterval,
         skillInterval: params().reviewSkillInterval,
@@ -872,7 +883,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       if (pendingAtBoundary !== undefined) {
         boundaryHolder.boundary = captureReviewBoundary(agent, event.data.turn, boundarySeq)
       }
-      await stateService?.saveReviewState(session.id, state)
+      return state
     })
     const debt = advanced.debt
     const kind = injectKind(debt)
@@ -1329,13 +1340,12 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       const childSessionForActions = reviewChildSessionId(reviewChild)
       if (childSessionForActions !== undefined) {
         disposePtcNested = platformEvents(ctx).on('session/event', (eventSession, event) => {
-          if (String(eventSession.id) !== childSessionForActions || event.type !== 'tool/ptc-dispatch') return
-          const data = event.data as { subCallId?: unknown; name?: unknown; arguments?: unknown; isError?: unknown }
-          const action = ptcNestedAction(data.name, data.arguments, data.isError)
+          if (String(eventSession.id) !== childSessionForActions) return
+          const nested = readPtcNestedDispatch(event)
+          if (nested === null) return
+          const action = ptcNestedAction(nested.name, nested.arguments, nested.isError)
           if (action === undefined) return
-          const subCallId = typeof data.subCallId === 'string' ? data.subCallId : ''
-          if (subCallId === '') return
-          ptcNestedActions.set(subCallId, action)
+          ptcNestedActions.set(nested.subCallId, action)
         })
       }
     } catch (error) {

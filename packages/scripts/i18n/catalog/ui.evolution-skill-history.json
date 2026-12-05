@@ -1812,6 +1812,26 @@
       "pt": "esperas",
       "ru": "ожиданий"
     },
+    "stats.review.tokens": {
+      "zh": "tokens",
+      "en": "tokens",
+      "ja": "トークン",
+      "es": "tokens",
+      "fr": "tokens",
+      "de": "Token",
+      "pt": "tokens",
+      "ru": "токенов"
+    },
+    "stats.review.cacheMiss": {
+      "zh": "缓存未命中",
+      "en": "cache miss",
+      "ja": "キャッシュ未命中",
+      "es": "sin caché",
+      "fr": "cache manqué",
+      "de": "Cache-Miss",
+      "pt": "sem cache",
+      "ru": "без кэша"
+    },
     "stats.review.truncated": {
       "zh": "轮数截断",
       "en": "round limit",

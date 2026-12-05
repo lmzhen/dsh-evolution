@@ -277,6 +277,21 @@ export function apply(ctx: Context): void {
       }
     },
 
+    async transactReviewState(sessionId, task) {
+      const table = (await ensure()).table(REVIEW_STATE_TABLE)
+      const stored = table.get(sessionId)
+      const current = stored === undefined ? null : structuredClone(stored)
+      const next = task(current)
+      if (next === null) return
+      const issue = recordIssue(REVIEW_STATE_TABLE, next) ?? assertCloneable(next)
+      if (issue !== null) throw new Error(`evolution-state-domain: refusing to persist an invalid review-state record: ${issue}`)
+      const parsed = reviewStateSchema.safeParse(next)
+      if (!parsed.success) throw new Error(`evolution-state-domain: refusing to persist an invalid review-state record: ${parsed.error.issues[0]?.message ?? 'schema mismatch'}`)
+      const stamped = { ...cloneRecord(parsed.data), updatedAt: Date.now() } as ReviewStateRecord & { updatedAt: number }
+      if (stored === undefined) await table.put(sessionId, stamped)
+      else await table.update(sessionId, () => stamped)
+    },
+
     async loadCuratorState() {
       const record = (await ensure()).table(CURATOR_STATE_TABLE).get(CURATOR_STATE_KEY)
       return record === undefined ? null : structuredClone(record)

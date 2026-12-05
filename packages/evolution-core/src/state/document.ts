@@ -203,6 +203,24 @@ export function saveReviewInDocument(document: StateDocument, sessionId: string,
   for (const victim of victims) delete document.review[victim]
 }
 
+/** Apply one review transaction; null keeps the current row and must not leak a mutation. */
+export function transactReviewInDocument(
+  document: StateDocument,
+  sessionId: string,
+  task: (current: ReviewStateRecord | null) => ReviewStateRecord | null,
+  now: number = Date.now(),
+): void {
+  const stored = document.review[sessionId]
+  let current: ReviewStateRecord | null = null
+  if (stored !== undefined) {
+    const { updatedAt: _stamp, ...consumer } = stored
+    current = cloneRecord(consumer)
+  }
+  const next = task(current)
+  if (next === null) return
+  saveReviewInDocument(document, sessionId, next, now)
+}
+
 /** Apply one curator save (null is not a delete; the seam has no delete semantic). */
 export function saveCuratorInDocument(document: StateDocument, record: CuratorStateRecord): void {
   document.curator = assertCuratorRecord(record)

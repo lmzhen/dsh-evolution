@@ -411,6 +411,26 @@ export function readDispatchSignal(event: {
   }
 }
 
+/** One settled PTC sub-dispatch, normalized for ledger consumers. */
+export interface PtcNestedDispatch {
+  readonly subCallId: string
+  readonly name: string
+  readonly arguments: unknown
+  readonly isError: boolean
+}
+
+/**
+ * Read one SETTLED PTC nested dispatch. This is the one place allowed to
+ * compare the PTC event type; consumers receive normalized fields.
+ */
+export function readPtcNestedDispatch(event: { type?: string; data?: unknown } | undefined): PtcNestedDispatch | null {
+  if (event?.type !== PTC_DISPATCH_EVENT) return null
+  const signal = readDispatchSignal(event)
+  if (signal === null) return null
+  const data = event.data as { isError?: unknown } | null | undefined
+  return { subCallId: signal.callId, name: signal.name, arguments: signal.arguments, isError: data?.isError === true }
+}
+
 /** Tool names that READ one skill. The single authority for skill-read detection. */
 const SKILL_READ_TOOL_NAMES = new Set(['skill'])
 

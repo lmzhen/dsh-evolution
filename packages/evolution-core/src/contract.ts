@@ -103,6 +103,8 @@ export interface EvolutionStateStorage {
   listReviewStates?(): Promise<readonly { sessionId: string; record: ReviewStateRecord; updatedAt?: number }[]>
   loadReviewState(sessionId: string): Promise<ReviewStateRecord | null>
   saveReviewState(sessionId: string, record: ReviewStateRecord): Promise<void>
+  /** Atomic read-modify-write of one review row; absent means the provider predates the seam. */
+  transactReviewState?(sessionId: string, task: (current: ReviewStateRecord | null) => ReviewStateRecord | null): Promise<void>
   loadCuratorState(): Promise<CuratorStateRecord | null>
   saveCuratorState(record: CuratorStateRecord): Promise<void>
   transactCuratorState(task: (current: CuratorStateRecord | null) => CuratorStateRecord | null): Promise<void>

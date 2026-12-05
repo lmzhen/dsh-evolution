@@ -30,6 +30,7 @@ import {
   savePendingInDocument,
   saveReviewInDocument,
   transactCuratorInDocument,
+  transactReviewInDocument,
 } from './document.ts'
 import {
   PROVIDER_STORE,
@@ -136,6 +137,10 @@ export function createStateStoreProvider(options: StateStoreOptions): EvolutionS
 
     async saveReviewState(sessionId, record) {
       await mutate(document => { saveReviewInDocument(document, sessionId, record) })
+    },
+
+    async transactReviewState(sessionId, task) {
+      await mutate(document => { transactReviewInDocument(document, sessionId, task) })
     },
 
     async loadCuratorState() {

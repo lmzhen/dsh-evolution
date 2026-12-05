@@ -246,6 +246,8 @@ export function StatsPage(face: StatsFace): ReturnType<typeof createElement> {
             reviewMetric('stats.review.requests', review.requests),
             reviewMetric('stats.review.toolCalls', review.toolCalls),
             reviewMetric('stats.review.wait', review.waitCount),
+            review.usage === undefined ? null : reviewMetric('stats.review.tokens', review.usage.inputTokens + review.usage.outputTokens),
+            review.cacheMiss === true ? createElement('span', { className: 'evo-stats-review-reason' }, face.t('stats.review.cacheMiss')) : null,
             review.hitRoundLimit === true ? createElement('span', { className: 'evo-stats-review-reason' }, face.t('stats.review.truncated')) : null,
             review.partialReason === undefined ? null : createElement('span', { className: 'evo-stats-review-reason' }, review.partialReason),
             review.report !== undefined && review.report.unresolved.length > 0 ? createElement('span', { className: 'evo-stats-review-reason' }, review.report.unresolved.join(' · ')) : null))))
