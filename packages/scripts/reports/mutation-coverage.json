@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "generatedBy": "packages/scripts/verify-mutations.mjs --probes",
-  "generatedAt": "2026-12-05T11:03:20.855Z",
+  "generatedAt": "2026-12-05T15:55:08.407Z",
   "records": [
     {
       "probe": "beh-approval-owner-audit",
-      "signature": "fa51c16a9a65e36077934bee6050df29f9697b1df5cf788b7749006e1dc2ca1e",
-      "provenAt": "2026-12-05T11:03:20.838Z",
+      "signature": "0b3b6de1139944cd9efa77993681074580bf3de8b6036c32d24c04d834765b2d",
+      "provenAt": "2026-12-05T15:55:08.398Z",
       "tree": "overlay"
     },
     {
@@ -35,8 +35,8 @@
     },
     {
       "probe": "beh-plugin-record-not-dispatch",
-      "signature": "fca11981609a6923193e6bc081fb82be8300f42585c5f0d7134bf3843b098561",
-      "provenAt": "2026-12-05T11:03:20.843Z",
+      "signature": "b6b21f94ac55c60669289034094def205630b07d54a5e6a85d1458101a68633c",
+      "provenAt": "2026-12-05T15:54:49.435Z",
       "tree": "overlay"
     },
     {
@@ -53,8 +53,8 @@
     },
     {
       "probe": "beh-review-inject-fallback",
-      "signature": "dbed2786de68d3b26f1b7b64afaa8d97265c99575c92f005a23cde8b20af3b5b",
-      "provenAt": "2026-12-05T11:03:20.810Z",
+      "signature": "a38d2d1e597ed342e7f8416c02469975c06ec1c50dc95d8821d9752f6bcf5611",
+      "provenAt": "2026-12-05T15:54:30.518Z",
       "tree": "overlay"
     },
     {
@@ -89,8 +89,8 @@
     },
     {
       "probe": "decl-composer-single-source",
-      "signature": "8031a314715402f94cbb3c4cabf298779a361c00e40af946ed6e9d84a7bcedf6",
-      "provenAt": "2026-12-05T11:03:20.798Z",
+      "signature": "e5d8dbad40c06f3bfd38fc39623308d04f0310f95844e2914f555904a70e37f4",
+      "provenAt": "2026-12-05T15:54:03.981Z",
       "tree": "overlay"
     },
     {
