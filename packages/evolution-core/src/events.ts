@@ -98,11 +98,30 @@ export interface EvolutionReviewCompletedEvent {
   readonly report?: { readonly summary: string; readonly memoryChanged: boolean; readonly skillsChanged: readonly string[]; readonly unresolved: readonly string[] } | undefined
   readonly partialReason?: string | undefined
   readonly usage?: { readonly inputTokens: number; readonly outputTokens: number; readonly cacheReadTokens: number; readonly cacheWriteTokens: number } | undefined
+  /** Per-round cost/attribution trace; bounded by the review executor. */
+  readonly trace?: readonly EvolutionReviewRoundTrace[] | undefined
+  /** The first review round billed uncached input without reading a cached prefix. */
+  readonly cacheMiss?: boolean | undefined
   readonly startedAt: number
   readonly finishedAt: number
   readonly model?: { readonly provider: string; readonly model: string } | undefined
   readonly promptVersion?: string | undefined
   readonly error?: string | undefined
+}
+
+/** One model round's cost and first-token/tool-wait attribution inside an auxiliary review. */
+export interface EvolutionReviewRoundTrace {
+  readonly round: number
+  readonly durationMs: number
+  /** Milliseconds from round start to the first streamed chunk, when one arrived. */
+  readonly firstTokenMs?: number | undefined
+  /** Milliseconds this round blocked on tool execution or `review_wait`. */
+  readonly toolWaitMs: number
+  readonly inputTokens: number
+  readonly outputTokens: number
+  readonly cacheReadTokens: number
+  readonly cacheWriteTokens: number
+  readonly outcome: 'ok' | 'round-timeout' | 'timeout' | 'aborted' | 'error'
 }
 
 

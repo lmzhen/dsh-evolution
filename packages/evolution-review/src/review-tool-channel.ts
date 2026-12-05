@@ -2,20 +2,20 @@
  * Review tool transport boundary.
  *
  * The review runner owns completion/limits; a channel owns the concrete tool
- * protocol. Native keeps the parent-visible tool catalog byte-identical for
- * prefix caching and enforces the review allowlist at dispatch; PTC supplies the
- * same port from a detached review child. The runner never branches on the
- * platform tool mode.
+ * protocol. Native declares the parent catalog and lets the runner append the
+ * review tools as a tool-history addition after the parent prefix; PTC supplies
+ * the same port from a detached review child whose review tools live in the
+ * program SDK. The runner never branches on the platform tool mode.
  *
  * @module @deepseek-ai/dsh-evolution-review/review-tool-channel
  */
 import type { ToolSchema } from '@deepseek-ai/dsh-evolution-platform/contract'
-import type { ReviewParent, ReviewReport, ReviewToolOutcome, ReviewToolPort } from './review-executor.ts'
+import type { ReviewBoundary, ReviewParent, ReviewReport, ReviewToolOutcome, ReviewToolPort } from './review-executor.ts'
 
 /** One executable tool transport for a review task. */
 export interface ReviewToolChannel {
   readonly mode: 'native' | 'ptc'
-  /** Tool schemas the model may see; the runner adds `review_done` itself. */
+  /** Tool schemas the model may see; the runner adds the review tools itself. */
   readonly visibleTools: readonly ToolSchema[]
   /** Extra instruction appended after the review prompt (channel-specific protocol). */
   readonly instruction?: string
@@ -23,16 +23,17 @@ export interface ReviewToolChannel {
   completion?(): { readonly done: boolean; readonly report?: ReviewReport; readonly waitCount?: number } | undefined
   /** Execute the model's calls; implementations must not append to the parent Session. */
   execute(calls: Parameters<ReviewToolPort['execute']>[0]['calls'], signal: AbortSignal): Promise<{ readonly results: readonly ReviewToolOutcome[] }>
+  /** Release channel-owned registrations for this task (PTC tool windows). */
+  dispose?(): void
 }
 
-/** Native transport: the frozen parent header's direct tools plus the live tools service. */
+/** Native transport: the frozen boundary's parent catalog plus the live tools service. */
 export function nativeReviewToolChannel(
-  parent: ReviewParent,
+  boundary: ReviewBoundary,
   toolAllow: ReadonlySet<string>,
   tools: ReviewToolPort,
-  executionAgent: unknown = parent,
+  executionAgent: ReviewParent,
 ): ReviewToolChannel {
-  const header = parent.session.requestHeader()
   const blocked = (call: Parameters<ReviewToolPort['execute']>[0]['calls'][number]): ReviewToolOutcome => ({
     callId: call.id,
     result: {
@@ -42,14 +43,15 @@ export function nativeReviewToolChannel(
   })
   return {
     mode: 'native',
-    // Cache-stability: the provider sees the same catalog as the parent. The
-    // allowlist is enforced below, before any tool executes.
-    visibleTools: (header?.tools ?? []) as readonly ToolSchema[],
+    // The parent catalog is the declaration base. The runner appends the review
+    // tools as a tool-history addition, so a route with in-history tool updates
+    // projects them after the parent prefix; the message prefix stays untouched.
+    visibleTools: boundary.header.tools ?? [],
     instruction: 'Use only the review tools in this catalog (skill_manage, memory, skill, skill_search, read, glob, grep). Any other tool call is rejected before execution.',
     async execute(calls, signal) {
       const runnable = calls.filter(call => toolAllow.has(call.name))
       if (runnable.length === 0) return { results: calls.map(blocked) }
-      const executed = await tools.execute({ calls: runnable, signal, agent: executionAgent as ReviewParent })
+      const executed = await tools.execute({ calls: runnable, signal, agent: executionAgent })
       const byId = new Map(executed.results.map(result => [result.callId, result]))
       return { results: calls.map(call => byId.get(call.id) ?? blocked(call)) }
     },

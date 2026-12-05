@@ -80,9 +80,9 @@ interface ReviewScheduler {
 
 - 每个 `(session, kind)` 最多一个 queued/running task；重复触发合并。
 - 同一 session 的 memory/skill 可以并行；不同 session 可以并行。
-- 全局并发上限 `maxConcurrentReviews`（默认 2，可配置）；超出时按 FIFO 排队。
-- 每 task 的 deadline 从“开始执行”起算，不把排队时间算进 review 的 120s；排队超时单独记录 `queue-timeout`。
-- 不做复杂公平调度；只保证单一 session 不会无限插队（队列按 session 轮转）。实现可以是一个 `Map<SessionId, {memory?, skill?}>` + 全局 FIFO；这是最简形态。
+- 全局并发上限：一个不排队的准入上限（当前 `MAX_INFLIGHT_AUX_REVIEWS = 8`）；超出时**拒绝本次启动**，debt 保持闩锁到下一个完成边界，不入队。
+- 每 task 的 deadline 从“开始执行”起算（当前总 `reviewTimeoutMs` 默认 300s，单轮再取 `min(剩余, 60s)`）；排队/准入等待不计入 review 预算。
+- 不做复杂公平调度；实现是 per-session/per-kind 闩锁 + 进程级计数，没有队列。
 
 ### 4.2 `ReviewTask`
 
@@ -260,7 +260,8 @@ PTC 会话父 header 只有 `run_code`，且 `run_code` 的 nested dispatch 会 
 DeepSeek 的上下文缓存是前缀缓存。结构上 system/message 来自父 `deriveMessages()`，review instruction 追加在末尾；两种通道的 tools 目录不同：
 
 - **PTC**：顶层 tools 只含父 header 的 `run_code`，不插入合成完成工具；并按 PTC 路由回放父 `toolHistory()`。system/父 messages 与父请求一致，只有 review instruction 是追加后缀。
-- **native**：`nativeReviewToolChannel` 现在向模型发送父 header 的**完整工具目录**，执行层按 review allowlist 拦截（非 allowlist 返回 `isError`，不执行）；runner 只在末尾追加 `review_done`/`review_wait`。父工具目录保持一致，但合成工具仍是后缀差异；不能用提示词替代执行层限制。
+- **native**：请求保留父 header 的**完整工具目录**作为声明基线，并回放父 `toolHistory()` 与 `stop`；父 messages 前缀原样不动。`review_wait`/`review_done` 以 **in-history tool addition** 追加在父前缀之后（一条 developer 消息 + 对应的 `ToolHistory` update）。声明了 `toolUpdate` 的路由由平台 `projectToolUpdates` 把这两个工具投影为父前缀之后的新增声明；没有该能力的路由退回显式目录（父目录 + 两个 review 工具），review 仍可完成。执行层按 review allowlist 拦截（非 allowlist 返回 `isError`，不执行），不能用提示词替代。
+- 因此“父前缀完全逐字节一致”只对 **messages/system** 成立，**tools 目录始终多出两个 review 工具**（在 capable 路由上表现为 in-history 新增）；不要再宣称请求前缀 byte-identical。
 - 2026-11-20 实测（隔离 home，同一 prompt/三文件，`cacheRead/(input+cacheRead+cacheWrite)`，每模式 2 条 review；**这是 native 仍裁剪工具目录时的读数**）：
 
   | 实际模式 | toolMode | 首条 | 第二条 |
@@ -294,7 +295,7 @@ DeepSeek 的上下文缓存是前缀缓存。结构上 system/message 来自父 
 - 模型调用 `review_wait({ resource, timeoutMs })`；wait 在工具侧阻塞到释放或超时，不做模型轮询。
 - wait 返回后模型必须重新读取目标文件，再生成新 patch；旧的 stage-time anchor 不允许直接重放。
 - CAS drift → 工具返回 `content-changed`；模型可重读重试；等待/重试耗尽 → `partial`。
-- `review_wait` 计入 `toolCalls`；模型拿到 wait 结果后仍需要一次请求，因此会占用一轮模型调用；用 `maxRounds`/deadline 兜底，wait 自身另有上限，不能无限占用 120s 总预算。
+- `review_wait` 计入 `toolCalls`；模型拿到 wait 结果后仍需要一次请求，因此会占用一轮模型调用；用 `maxRounds`/deadline 兜底，wait 自身另有上限，不能无限占用总预算（当前总 300s、单轮 60s）。
 - 不实现自动 rebase；不做跨进程资源协调器；desktop/web 共用 home 不作为当前目标。
 
 ### 8.3 多会话
@@ -342,7 +343,7 @@ interface EvolutionReviewActivityRecordV3 {
 - UI 的“技能自动进化”页按 kind 分开展示 memory/skill；`partial` 显示原因和未解决项。
 - 不把 `review_done` 的摘要当成功证据；`status` 与 `report` 分列。
 - 自动复查区块增加轻量汇总：完成/部分/超时/失败计数、平均轮数、平均工具调用、轮数截断数；最近 8 条每行补 `requests/toolCalls/waitCount/hitRoundLimit`。汇总覆盖 activity 保留的全部 review，不只看最近 8 条。
-- 轮数/时间/工具调用上限：`reviewMaxRounds`、`reviewTimeoutMs`、`reviewMaxToolCalls`（默认 12 / 120000 / 50）是部署配置；不新增独立 `truncated` 状态，UI 用 `partial + hitRoundLimit` 标示轮数截断。
+- 轮数/时间/工具调用上限：`reviewMaxRounds`、`reviewTimeoutMs`、`reviewMaxToolCalls`（默认 12 / 300000 / 50）是部署配置；单轮另有 `min(剩余预算, 60s)` 的 deadline；不新增独立 `truncated` 状态，UI 用 `partial + hitRoundLimit` 标示轮数截断。
 
 ## 10. 平台侧改动清单
 
@@ -813,3 +814,13 @@ interface EvolutionReviewActivityRecordV3 {
 - 根因：review runner 直接调 LLM，未经过 agent loop，PTC executor 的 `tools:sdk`/`tools:ptc-only` system prompt section 从未组装；`review_done`/`review_wait` 的 `when` 又只在 execute 期间激活；SDK toolset 被提前 dispose，PTC 保留环境在首个程序后失去 binding。
 - 0.59.1 修复：PTC channel 在创建时从 child `systemPrompt.assemble` 提取 SDK 并追加到 instruction；先激活 task 再组 SDK；SDK toolset 生命周期覆盖 review；child 执行、parent 提供 catalog。
 - 发布策略：用户指定先发 0.59.1，再通过 npm web 验证 PTC 真机；0.59.0 的 PTC 验收不视为通过。
+
+### Round 43（2026-12-05，issue #27 可证实部分与边界/账本/预算收敛）
+
+- **ReviewBoundary 单源**：完成回合的 `withReviewStateLock` 内、`advanceReview` 之后、`saveReviewState` 之前同步冻结 `{sessionId, seq, turn, header, messages, toolHistory}`；`scheduleAuxDebt → tryAuxReview → runReview` 只传这个 boundary，`tryAuxReview` 不再 live 读 `requestHeader()`/`deriveMessages()`，`snapshotReviewParent` 代理删除。启动前校验 `session.seq === boundary.seq`；父会话推进则拒绝启动、debt 保持闩锁到下一个完成边界（不冻结半轮/更新前缀）。completion 通道路径同样使用同一 capture。
+- **失败账本**：`runReview` 改为总是返回显式 `ReviewExecutionResult`（`status: completed | partial | timeout | aborted | failed`），中止/超时/模型/工具异常都带着已累计的 `usage / requests / toolCalls / actions / trace` 返回；删除 `ReviewPartialFailure` 与 index catch 里的丢字段路径。`review-completed`、`plan-applied`、activity 在每种状态下都写同一账本。
+- **生命期并发租约**：准入 slot 改为覆盖整个后台执行期（启动前取槽，`teardown()` 释放）；kind 闩锁与 slot 走同一个释放函数。超限仍为“拒绝 + debt latch”，不恢复排队。
+- **预算与归因**：总预算保留 `reviewTimeoutMs=300s` / 默认 12 轮（产品决定）；新增单轮 `min(剩余, 60s)` deadline，剩余不足 1s 时不再发新一轮并标 partial；每轮记录有界 trace（input/output/cacheRead/cacheWrite/firstToken/toolWait/outcome），首轮 `cacheRead≈0` 打 `cacheMiss`，随 review-completed 与 activity 落盘，供 issue #27 复现归因。
+- **native 前缀口径**：见 §7.4 修订——父 messages 前缀不变、父完整目录/toolHistory/stop 保留，review 工具作为 in-history addition；不再使用 “byte-identical” 表述。
+- 测试：executor 新增第 n 请求以 n−1 为前缀、abort 后账本保留、native toolHistory/stop/in-history 投影、预算耗尽与单轮 deadline、cacheMiss；orchestration 新增 9 并发只进 8 且第 9 个 debt 保留、save 阻塞后推进的边界拒绝、timeout 账本落 event。
+- 未做/边界：运行期失败仍不重新闩锁（只有调度失败会保 debt）；未按 issue #27 建议做 200k 字符窗口（会破坏前缀复用，根因归到 cacheRead 观测与单轮预算）；trace 字段目前只进 activity/event，未进 UI；native 首轮缓存命中仍需真机 `cacheReadTokens` 复测。

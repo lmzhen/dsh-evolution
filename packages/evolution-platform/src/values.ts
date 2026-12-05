@@ -27,7 +27,7 @@ export type {
   SkillSummary,
 } from '@deepseek-ai/dsh-skill'
 export type { Domain } from '@deepseek-ai/dsh-storage-domain'
-export { BlockAssembler, createToolResultMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
+export { BlockAssembler, createDeveloperMessage, createToolResultMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 export type {
   ContentBlock,
   ContextFormed,

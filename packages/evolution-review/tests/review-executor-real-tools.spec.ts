@@ -6,9 +6,9 @@ import { SessionId } from '@deepseek-ai/dsh-session'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { clearReviewChannel, markReviewChannel } from '@deepseek-ai/dsh-evolution-core'
+import { clearReviewChannel } from '@deepseek-ai/dsh-evolution-core'
 import { MockAdapter, textResponse, toolCallResponse } from '../../../core/agent-loop/tests/mock-adapter.ts'
-import { runReview } from '../src/review-executor.ts'
+import { captureReviewBoundary, runReview } from '../src/review-executor.ts'
 import type { ReviewLlmPort, ReviewToolPort } from '../src/review-executor.ts'
 import { executeTool } from './support/execute-tool.ts'
 
@@ -57,6 +57,8 @@ describe('review executor over a real ToolsService', () => {
       parent.followup(createUserMessage({ content: [{ type: 'text', text: 'task' }], source: { kind: 'user' } }))
       await waitForIdle(ctx, parent)
       const before = parent.session.seq
+      const boundary = captureReviewBoundary(parent, 1, before)
+      expect(boundary).toBeDefined()
       const llm: ReviewLlmPort = { stream: options => adapter.stream(options) }
       const tools: ReviewToolPort = {
         execute: async input => {
@@ -69,18 +71,18 @@ describe('review executor over a real ToolsService', () => {
         },
       }
       const result = await runReview({
-        parent,
+        boundary: boundary!,
         llm,
         tools,
+        executionAgent: parent,
         instruction: 'review',
         toolAllow: new Set(['probe']),
         signal: new AbortController().signal,
-        markReview: () => markReviewChannel(parent.session.id),
-        clearReview: () => clearReviewChannel(parent.session.id),
       })
       expect(toolRuns).toBe(1)
       expect(seenAgent).toBe(parent)
       expect(result.actions).toEqual([{ type: 'tool', action: 'probe', target: 'probe', status: 'ok' }])
+      expect(result.status).toBe('partial')
       expect(parent.session.seq).toBe(before)
       expect(ctx.sessions.list().map(session => session.id)).toEqual([parent.session.id])
     } finally {

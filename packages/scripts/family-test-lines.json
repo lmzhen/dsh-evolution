@@ -1,8 +1,8 @@
 {
   "generatedBy": "gen-test-lines.mjs",
-  "measuredAt": "2026-12-04T20:47:30.885Z",
-  "tree": "59e0725f2",
-  "specDigest": "6a5c2deebecc01bf61606fb9bcc752c89e03c63379414ffc2d26998124a9e786",
+  "measuredAt": "2026-12-05T09:38:07.523Z",
+  "tree": "34bebd719",
+  "specDigest": "10a556cb08a08881b3a19033d61d6fa6c824be695fcd9544bede4a96a0f691d8",
   "testLines": [
     {
       "spec": "packages/evolution-activity/tests/learning-graph/graph.spec.ts",
@@ -927,6 +927,16 @@
     {
       "spec": "packages/evolution-review/tests/review-orchestration.spec.ts",
       "id": "@deepseek-ai/dsh-session",
+      "kind": "platform",
+      "expectLine": "both",
+      "status": "expected",
+      "reasonRef": "packages/evolution-review/tests/review-orchestration.spec.ts:1",
+      "expiry": "0.65.0",
+      "owner": "evolution-review"
+    },
+    {
+      "spec": "packages/evolution-review/tests/review-orchestration.spec.ts",
+      "id": "@deepseek-ai/dsh-agent",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",

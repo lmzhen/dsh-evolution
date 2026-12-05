@@ -41,12 +41,12 @@ token 数是写入前的保守估算：取 UTF-8 字节数 ÷ 3 与 Unicode 码�
 | 设置 | 默认值 | 说明 |
 |---|---|---|
 | `reviewEnabled` | `true` | 自动复盘总开关 |
-| `reviewMode` | `inject` | 在当前会话内复盘；`branch` 使用后台子会话 |
+| `reviewMode` | `aux` | `aux` 在插件自己的工具循环里复用完成回合的父前缀，不向父会话追加；`inject` 是调试/兼容模式，把复盘作为父会话的一次普通回合执行 |
 | `reviewMemoryInterval` | `10` | 记忆复盘的活动量间隔 |
 | `reviewSkillInterval` | `10` | 技能复盘的活动量间隔 |
 | `skillReviewTrigger` | `cadence` | 技能复盘按节奏、按完成或两者；完成通道阈值默认 20 次工具调用 |
 
-间隔不是用户消息数。`inject` 会在父会话追加复盘；`branch` 需要子会话支持，并有独立的通知边界。cadence 的实质信号与加权规则、completion 的原生工具调用计数差异见 [功能指南](features.md#复盘)。
+间隔不是用户消息数。`aux` 在完成边界冻结父前缀并后台执行，最多同时跑 8 个复盘（超出不排队，债务保留到下一个完成边界）；`inject` 会在父会话追加复盘回合。cadence 的实质信号与加权规则、completion 的原生工具调用计数差异见 [功能指南](features.md#复盘)。
 
 host 形态没有 `memory` / `skill_manage` 等家族模型行，自动复盘和用量统计的会话门控不会命中。
 

@@ -105,15 +105,36 @@ describe('evolution-activity store', () => {
     hitRoundLimit: true,
     report: { summary: 'partial report', memoryChanged: false, skillsChanged: ['probe'], unresolved: ['left'] },
     partialReason: 'max tool calls reached before review_done',
+    trace: [{ round: 1, durationMs: 5, firstTokenMs: 2, toolWaitMs: 0, inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0, outcome: 'ok' }],
+    cacheMiss: true,
     actions: [],
     startedAt: 1,
     finishedAt: 2,
-    at: 3,
   }, 10)
   const record = events[0]!
-  expect(record).toMatchObject({ taskId: 't1', kind: 'skill', status: 'partial', toolMode: 'ptc', preset: 'cordis', requests: 2, toolCalls: 4, waitCount: 1, hitRoundLimit: true, partialReason: 'max tool calls reached before review_done' })
-  expect(parseActivityReviews(serializeActivity([], events))[0]).toMatchObject({ taskId: 't1', status: 'partial', toolMode: 'ptc', preset: 'cordis', waitCount: 1 })
+  expect(record).toMatchObject({ taskId: 't1', kind: 'skill', status: 'partial', toolMode: 'ptc', preset: 'cordis', requests: 2, toolCalls: 4, waitCount: 1, hitRoundLimit: true, partialReason: 'max tool calls reached before review_done', cacheMiss: true })
+  expect(record.trace?.[0]).toMatchObject({ round: 1, inputTokens: 10, cacheReadTokens: 0, outcome: 'ok' })
+  expect(parseActivityReviews(serializeActivity([], events))[0]).toMatchObject({ taskId: 't1', status: 'partial', toolMode: 'ptc', preset: 'cordis', waitCount: 1, cacheMiss: true })
+  expect(parseActivityReviews(serializeActivity([], events))[0]?.trace?.[0]?.outcome).toBe('ok')
 })
+
+  it('leaves the trace and cacheMiss absent on records that never carried them', () => {
+    const [record] = applyReviewActivityEvent([], {
+      version: 1,
+      reviewId: 'review-no-trace',
+      sessionId: 'session-a',
+      kind: 'memory',
+      status: 'completed',
+      trigger: { reason: 'cadence', toolCalls: 0, userChars: 10, assistantChars: 10 },
+      finalText: 'done',
+      actions: [],
+      startedAt: 1,
+      finishedAt: 2,
+    }, 10, 3)
+    expect(record).toBeDefined()
+    expect(record && 'trace' in record).toBe(false)
+    expect(record && 'cacheMiss' in record).toBe(false)
+  })
 
   it('folds plan-applied payloads into a bounded record list (pure fold)', () => {
     let items: EvolutionActivityRecord[] = []

@@ -8,8 +8,8 @@
 
 ### 1.1 达到轮数或时间上限时标记 `partial` / `truncated`
 
-- 当前默认 `reviewMaxRounds = 12`、`reviewTimeoutMs = 120_000`。
-- 当前达到轮数上限后循环正常返回，随后只要 `toolAllow` 非空就标 `completed`；从记录上无法区分“真正完成”和“被上限截断”。
+- 决策时的默认值：`reviewMaxRounds = 12`、`reviewTimeoutMs = 120_000`；0.62.1 起总超时默认改为 `300_000`（`DEFAULT_REVIEW_TIMEOUT_MS` 单一来源），轮数上限未变。
+- 当时达到轮数上限后循环正常返回，随后只要 `toolAllow` 非空就标 `completed`；从记录上无法区分“真正完成”和“被上限截断”。
 - 目标：达到任一上限且最后一轮仍有工具调用时，必须记录为 `partial`（或 `truncated`），不得标 `completed`。
 - review 记录至少持久化：`requests`、`toolCalls`、`hitRoundLimit`、`timeout`、`partialReason`。
 - UI/活动记录要能看出“未完成/被截断”，而不是只显示成功。
@@ -58,7 +58,7 @@
 - 桌面端 `activity.json` 当前保留 200 条：completed 86、failed 113、timeout 1。
 - 113 条失败中 112 条是历史 `review requires an idle parent`，发生在 2026-11-17/18；之后未复发。
 - 现有成功记录没有 `requests` / `hitRoundLimit` / `partial` 字段；`skill_manage:ok` 的次数也不等于真实文件 mutation 次数，因此“成功”不能作为“所有修改完整完成”的证据。
-- 当前代码默认值：`DEFAULT_REVIEW_MAX_ROUNDS = 12`（review 包）、`DEFAULT_REVIEW_TIMEOUT_MS = 120_000`（core）；桌面 profile 只覆盖了两个 cadence interval，未覆盖上限。
+- 决策时代码默认值：`DEFAULT_REVIEW_MAX_ROUNDS = 12`（review 包）、`DEFAULT_REVIEW_TIMEOUT_MS = 120_000`（core，0.62.1 起为 `300_000`）；桌面 profile 只覆盖了两个 cadence interval，未覆盖上限。
 
 ## 5. 未来实现的验收口径
 
@@ -265,7 +265,7 @@ PTC 不能复用父 agent 执行工具，因为平台 `run_code` 的嵌套 dispa
    - 模型在收到 `resource-busy` 后调用一次 `review_wait({ resource, timeoutMs })`；
    - wait 在工具侧阻塞到锁释放或自身 deadline，不做模型侧轮询；
    - 返回后模型重新读取目标文件，再生成新的 patch；
-   - wait 有上限，不能无限占用 review 的 120 秒总预算。
+   - wait 有上限，不能无限占用 review 总预算（当前总 300s、单轮 60s）。
 3. **预算与状态**：
    - wait 是一次工具调用，计入 `toolCalls`；不额外消耗模型轮次（模型在等 tool result，不是在连续请求）；
    - review 仍有轮数/时间上限；等待后仍无法完成则 `partial`，记录 `partialReason='lock-wait-exhausted'`；

@@ -9,7 +9,7 @@ import z from '@deepseek-ai/schemastery'
 import { randomUUID } from 'node:crypto'
 import { createUserMessage } from '@deepseek-ai/dsh-evolution-platform/values'
 import type { Agent, ContextFormed } from '@deepseek-ai/dsh-evolution-platform/contract'
-import { AUX_COMPLETION_INSTRUCTION, ReviewPartialFailure, runReview } from './review-executor.ts'
+import { AUX_COMPLETION_INSTRUCTION, captureReviewBoundary, runReview, type ReviewAction, type ReviewBoundary, type ReviewReport, type ReviewRoundTrace } from './review-executor.ts'
 import { nativeReviewToolChannel, type ReviewToolChannel } from './review-tool-channel.ts'
 import { PtcReviewToolHost } from './review-ptc-channel.ts'
 import { createReviewChildAgent } from '@deepseek-ai/dsh-evolution-platform/review-child'
@@ -432,7 +432,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   const cadenceResetWarned = sessionState.add('cadenceResetWarned', new Set<SessionId>())
   // 0.3.18 (E-19): ONE in-flight review subagent process-wide. The shared
   // skill tree and memory have no cross-writer mutex, so two overlapping
-  // reviews (a 120s window is long) could fuzzyPatch the same file
+  // reviews (a multi-minute window is long) could fuzzyPatch the same file
   // concurrently. While set, turn/end signals still accumulate (state was
   // already advanced above) but never spawn a second subagent.
   // v20 (C-3) cross-layer contract: the ONLY writer exclusion shared with the
@@ -446,7 +446,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // interleave window: the loser records a failed op and the snapshot stays
   // the rollback path. Accepted + documented (plan v20 C-3①); the same
   // statement lives on evolution-curator's acquireMutex.
-  /** Aux mode runs at most one plugin-side review per parent session; a second trigger only sets rerun. */
+  /** Aux mode runs at most one plugin-side review per parent session and kind: a second boundary for
+   * the same kind is refused and its debt stays latched for a later completed boundary. The kind is
+   * released only when that review's background run settles, not when its setup returns. */
   const auxRunning = sessionState.add('auxRunning', new Map<SessionId, Set<'memory' | 'skill'>>())
   const policy = () => (ctx.get('evolutionPolicy') as { get(): PolicySnapshot } | undefined)?.get()
 
@@ -725,6 +727,11 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     if ((session.header as { visibility?: 'background' }).visibility === 'background') return
     const agent = agentsPort(ctx)?.getAgent(session.id)
     if (!agent) return
+    // Session seq (the NEXT event's number) at this turn/end boundary. Every
+    // await below can let a newer turn append; the boundary capture refuses
+    // unless the Session still sits exactly here, so a half-started next turn
+    // can never become the reviewed prefix.
+    const boundarySeq = session.seq
     // 0.2.x: the turn window comes from the family's `evolutionSignals` projection — the same
     // `foldTurnEvent` fold, driven once per committed event and reset at `turn/start` — instead of
     // re-reading the session log at every boundary.
@@ -771,6 +778,12 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // the same reason the v22 drift flag is a holder) does not narrow it to
     // the literal `null` initializer.
     const advanced: { debt: ReviewDebt | null } = { debt: null }
+    // ReviewBoundary single source: the prefix is frozen INSIDE the same state
+    // transaction that consumed the counters (after advanceReview, before
+    // saveReviewState), so a slow save or a later await cannot move the reviewed
+    // prefix. The scheduler and executor receive only this boundary; nothing
+    // re-reads the live Session header/messages.
+    const boundaryHolder: { boundary: ReviewBoundary | undefined } = { boundary: undefined }
     if (settlesHere) {
       await settleNotice(session.id, 'turn-end')
     } else await withReviewStateLock(session.id, async () => {
@@ -795,8 +808,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       // run after a newer turn had already advanced the counters and wipe it.
       // R1b-01: the consumed debt is written to the same row, so a crash or a
       // failed schedule cannot lose the segment; the next boundary merges it.
+      let pendingAtBoundary: ReviewDebt | undefined
       if (event.data.reason.kind === 'completed' && params().reviewMode === 'aux') {
-        const pendingAtBoundary = mergeDebt(mergeDebt(state.pendingDebt, pendingCadenceReviews.get(session.id)), advanced.debt)
+        pendingAtBoundary = mergeDebt(mergeDebt(state.pendingDebt, pendingCadenceReviews.get(session.id)), advanced.debt)
         if (pendingAtBoundary !== undefined) {
           if (pendingAtBoundary.memory) state.turnsSinceMemory = 0
           if (pendingAtBoundary.skill) state.turnsSinceSkill = 0
@@ -804,6 +818,12 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         } else {
           delete state.pendingDebt
         }
+      }
+      // A Session that already advanced past this turn/end event fails the
+      // capture; the boundary stays undefined and the debt below remains
+      // latched for a later completed boundary instead of freezing half a turn.
+      if (pendingAtBoundary !== undefined) {
+        boundaryHolder.boundary = captureReviewBoundary(agent, event.data.turn, boundarySeq)
       }
       await stateService?.saveReviewState(session.id, state)
     })
@@ -847,7 +867,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           // advanceReview above, at this exact completed-turn boundary. A kind
           // that fails to schedule stays latched for retry; it must not re-arm
           // by leaving old counters behind.
-          const scheduled = await scheduleAuxDebt(session, agent, pendingDebt, signal, 'cadence')
+          const scheduled = await scheduleAuxDebt(session, agent, boundaryHolder.boundary, pendingDebt, signal, 'cadence')
           if (scheduled.failed !== undefined) pendingCadenceReviews.set(session.id, scheduled.failed)
           if (scheduled.scheduled !== undefined) await clearPersistedDebt(session.id, scheduled.scheduled)
           return
@@ -921,7 +941,11 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     if (!shouldCompletionReview(event.data.reason, cumulative, params().skillReviewCompletionMinToolCalls)) return
     completionInjected.add(session.id)
     if (params().reviewMode === 'aux') {
-      if (!(await tryAuxReview(session, agent, 'skill', signal, 'completion'))) {
+      // The completion channel shares the same boundary rule: freeze the prefix
+      // at this turn/end event only; a Session that moved on refuses it and the
+      // completion latch is rolled back for a later boundary.
+      const boundary = captureReviewBoundary(agent, event.data.turn, boundarySeq)
+      if (!(await tryAuxReview(session, agent, boundary, 'skill', signal, 'completion'))) {
         completionInjected.delete(session.id)
       }
       return
@@ -1081,80 +1105,84 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   }
 
   /** Tools the plugin-side review may call; every name must already be in the parent request head. */
-  /**
-   * Run one plugin-side review over the parent prefix. No child Agent/Session is
-   * created; the parent Agent is used only for tool scope/approval, with no log.
-   */
   let inFlightControllers = new Set<AbortController>()
-  // R1b-02: a non-queuing admission bound (see auxReviewAdmission below).
+  // R1b-02: a non-queuing admission bound. The slot is held for the WHOLE
+  // background execution, not only for setup: the slot is taken before the
+  // review starts and released by the run's teardown. An over-cap boundary is
+  // refused and its debt stays latched for the next completed boundary.
   let inflightAuxReviews = 0
   const reviewWriteLocks = new ReviewWriteLocks()
   let ptcToolHost: PtcReviewToolHost | undefined
 
-/**
- * Freeze the parent prefix for an aux review.
- *
- * The review executor requires an idle parent because it reuses the live
- * request prefix and refuses if the session grows. A long goal loop is never
- * idle, so aux review could never run there. A frozen proxy keeps the exact
- * messages/header/tool-history/seq at the trigger point; review tools still
- * execute with the real parent agent (real Session/scope/approval), and the
- * parent can continue without the seq guard tripping.
- */
-function snapshotReviewParent(agent: Agent): Agent {
-  const session = agent.session
-  const seq = session.seq
-  const header = session.requestHeader()
-  const messages = session.deriveMessages()
-  const toolHistory = session.toolHistory()
-  const snapshotSession = {
-    id: session.id,
-    header: session.header,
-    seq,
-    requestHeader: () => header,
-    deriveMessages: () => messages,
-    toolHistory: () => toolHistory,
-  }
-  return new Proxy(agent, {
-    get(target, property) {
-      if (property === 'status') return 'idle'
-      if (property === 'session') return snapshotSession
-      const value = Reflect.get(target, property, target)
-      return typeof value === 'function' ? value.bind(target) : value
-    },
-  })
-}
-
-
-  async function scheduleAuxDebt(session: Session, agent: Agent, debt: ReviewDebt, signal: { toolCalls: number; userChars: number; assistantChars: number }, reason: 'cadence' | 'completion'): Promise<{ scheduled?: ReviewDebt; failed?: ReviewDebt }> {
-    const memory = debt.memory ? await tryAuxReview(session, agent, 'memory', signal, reason) : false
-    const skill = debt.skill ? await tryAuxReview(session, agent, 'skill', signal, reason) : false
+  async function scheduleAuxDebt(session: Session, agent: Agent, boundary: ReviewBoundary | undefined, debt: ReviewDebt, signal: { toolCalls: number; userChars: number; assistantChars: number }, reason: 'cadence' | 'completion'): Promise<{ scheduled?: ReviewDebt; failed?: ReviewDebt }> {
+    if (boundary === undefined) return splitScheduledDebt(debt, { memory: false, skill: false })
+    const memory = debt.memory ? await tryAuxReview(session, agent, boundary, 'memory', signal, reason) : false
+    const skill = debt.skill ? await tryAuxReview(session, agent, boundary, 'skill', signal, reason) : false
     return splitScheduledDebt(debt, { memory, skill })
   }
 
-
-
-  async function tryAuxReview(session: Session, agent: Agent, kind: 'memory' | 'skill', signal: { toolCalls: number; userChars: number; assistantChars: number }, reason: 'cadence' | 'completion'): Promise<boolean> {
+  async function tryAuxReview(session: Session, agent: Agent, boundary: ReviewBoundary | undefined, kind: 'memory' | 'skill', signal: { toolCalls: number; userChars: number; assistantChars: number }, reason: 'cadence' | 'completion'): Promise<boolean> {
+    // No boundary means the Session had already advanced past the completed
+    // turn (or had no request header): never freeze a later/half-turn prefix.
+    if (boundary === undefined) return false
     let running = auxRunning.get(session.id)
     if (running === undefined) { running = new Set(); auxRunning.set(session.id, running) }
+    const kinds = running
     // A second boundary for the same kind does not start a second review and
     // does not consume the debt either: return false so the caller keeps the
     // debt latched for the next completed boundary. This is the single-flight
     // rule that prevents the same segment from producing two summaries.
-    if (running.has(kind)) return false
-    running.add(kind)
-    const releaseKind = (): void => {
-      running!.delete(kind)
-      if (running!.size === 0) auxRunning.delete(session.id)
+    if (kinds.has(kind)) return false
+    kinds.add(kind)
+    // ONE release path (R1b-07): the kind latch and the admission slot are
+    // released together, and only by the run's teardown. Setup failures and the
+    // background run's finally both call it; the guard makes it idempotent.
+    let slotTaken = false
+    let released = false
+    const releaseLatch = (): void => {
+      if (released) return
+      released = true
+      kinds.delete(kind)
+      if (kinds.size === 0) auxRunning.delete(session.id)
+      if (slotTaken) inflightAuxReviews -= 1
     }
     if (!auxReviewAdmission(inflightAuxReviews)) {
-      releaseKind()
+      releaseLatch()
       return false
     }
+    slotTaken = true
     inflightAuxReviews += 1
-    // R1b-03: everything after the single-flight claim runs under this finally.
-    // A throw between add() and the setup try/catch used to leave the kind
-    // locked for the session's lifetime.
+    const header = boundary.header
+    const liveAuthority = () => ctx.get('evolutionMutationAuthority') as { lease?: { acquire(owner: 'background_review', runId: string, ttlMs?: number): Promise<{ ok: true; token: { id: string; owner: string; runId: string; epoch: number } } | { ok: false; reason: string }>; release(token: { id: string; owner: string; runId: string; epoch: number }): Promise<void>; renew(token: { id: string; owner: string; runId: string; epoch: number }): Promise<unknown | null> } } | undefined
+    const authority = liveAuthority()
+    const lease = authority?.lease
+    let controller: AbortController | undefined
+    let leaseToken: { id: string; owner: string; runId: string; epoch: number } | undefined
+    let leaseRenewTimer: ReturnType<typeof setInterval> | undefined
+    let reviewChild: Awaited<ReturnType<typeof createReviewChildAgent>> | undefined
+    let channel: (ReviewToolChannel & { dispose?(): void }) | undefined
+    const reviewChildSessionId = (child: unknown): string | undefined => {
+      const session = (child as { agent?: { session?: { id?: unknown } } } | undefined)?.agent?.session
+      return typeof session?.id === 'string' ? session.id : undefined
+    }
+    // The single lifecycle teardown: timers, abort registration, review-child
+    // scope, channel registration, mutation lease, then the kind+slot latch.
+    const teardown = async (): Promise<void> => {
+      if (leaseRenewTimer !== undefined) { clearInterval(leaseRenewTimer); leaseRenewTimer = undefined }
+      if (controller !== undefined) inFlightControllers.delete(controller)
+      const childSessionId = reviewChildSessionId(reviewChild)
+      if (childSessionId !== undefined) clearReviewChannel(childSessionId)
+      try { channel?.dispose?.() } catch (disposeError) {
+        ctx.logger.warn('dsh-evolution-review: review channel dispose failed: ' + (disposeError instanceof Error ? disposeError.message : String(disposeError)))
+      }
+      if (reviewChild !== undefined) {
+        try { await reviewChild.dispose() } catch (disposeError) {
+          ctx.logger.warn('dsh-evolution-review: PTC review child dispose failed: ' + (disposeError instanceof Error ? disposeError.message : String(disposeError)))
+        }
+      }
+      if (leaseToken !== undefined && lease !== undefined) await lease.release(leaseToken).catch(() => {})
+      releaseLatch()
+    }
     try {
     // The minimal preset deliberately has no skill loader/catalog; the runtime
     // guard hides the family tools, and no auxiliary review should be scheduled.
@@ -1164,67 +1192,48 @@ function snapshotReviewParent(agent: Agent): Agent {
     const headerPreset = (session as { header?: { agentPreset?: unknown } }).header?.agentPreset
     const activePreset = typeof projectedPreset === 'string' ? projectedPreset : typeof headerPreset === 'string' ? headerPreset : undefined
     if (activePreset === 'minimal') {
-      releaseKind()
       ctx.logger.info('dsh-evolution-review: minimal preset has no family review surface')
+      await teardown()
       return true
     }
-    // This function is called only from a turn/end handler. Freeze the prefix
-    // synchronously, before any await: the review boundary is the completed
-    // turn that produced the debt, not a later queue/admission point. The
-    // turn-end state lock already reset the counters at this same boundary.
-    const reviewParent = snapshotReviewParent(agent)
-    const header = session.requestHeader()
-    if (header === undefined) {
-      releaseKind()
-      ctx.logger.warn('dsh-evolution-review: aux review skipped — parent has no request header')
-      return false
-    }
+    // The boundary already carries the frozen header/messages/tool history at
+    // the completed turn; nothing below re-reads the live Session prefix.
     const llm = llmPort(ctx)?.streamRaw
     const toolsService = toolsPort(ctx)
     const tools = toolsService?.execute
     if (llm === undefined || tools === undefined) {
-      releaseKind()
       ctx.logger.warn('dsh-evolution-review: aux review skipped — llm/tools service is not mounted')
+      await teardown()
       return false
     }
-    const controller = new AbortController()
-    inFlightControllers.add(controller)
-    let timedOut = false
-    const timer = setTimeout(() => { timedOut = true; controller.abort() }, config.reviewTimeoutMs)
-    const liveAuthority = () => ctx.get('evolutionMutationAuthority') as { lease?: { acquire(owner: 'background_review', runId: string, ttlMs?: number): Promise<{ ok: true; token: { id: string; owner: string; runId: string; epoch: number } } | { ok: false; reason: string }>; release(token: { id: string; owner: string; runId: string; epoch: number }): Promise<void>; renew(token: { id: string; owner: string; runId: string; epoch: number }): Promise<unknown | null> } } | undefined
-    const authority = liveAuthority()
-    let leaseToken: { id: string; owner: string; runId: string; epoch: number } | undefined
-    if (authority?.lease !== undefined) {
-      const lease = await authority.lease.acquire('background_review', 'review:' + session.id + ':' + kind, Math.max(config.reviewTimeoutMs + 30_000, 60_000)).catch(() => undefined)
-      if (lease === undefined || !lease.ok) {
-        releaseKind()
-        clearTimeout(timer)
-        inFlightControllers.delete(controller)
-        ctx.logger.warn(lease === undefined
+    const reviewController = new AbortController()
+    controller = reviewController
+    inFlightControllers.add(reviewController)
+    const startedAt = Date.now()
+    const deadlineAt = startedAt + config.reviewTimeoutMs
+    if (lease !== undefined) {
+      const acquired = await lease.acquire('background_review', 'review:' + session.id + ':' + kind, Math.max(config.reviewTimeoutMs + 30_000, 60_000)).catch(() => undefined)
+      if (acquired === undefined || !acquired.ok) {
+        ctx.logger.warn(acquired === undefined
           ? 'dsh-evolution-review: aux review skipped — lease acquire failed'
-          : 'dsh-evolution-review: aux review already leased (' + lease.reason + ')')
+          : 'dsh-evolution-review: aux review already leased (' + acquired.reason + ')')
+        await teardown()
         return false
       }
-      leaseToken = lease.token
+      leaseToken = acquired.token
     }
     const reviewId = 'aux-' + randomUUID()
-    const startedAt = Date.now()
-    let leaseRenewTimer: ReturnType<typeof setInterval> | undefined
-    if (leaseToken !== undefined && authority?.lease !== undefined) {
+    if (leaseToken !== undefined && lease !== undefined) {
+      const token = leaseToken
       leaseRenewTimer = setInterval(() => {
-        void authority.lease!.renew(leaseToken!).then(record => { if (record === null) controller.abort() }).catch(() => { controller.abort() })
+        void lease.renew(token).then(record => { if (record === null) reviewController.abort() }).catch(() => { reviewController.abort() })
       }, Math.max(5_000, Math.min(30_000, Math.floor(config.reviewTimeoutMs / 2))))
     }
     const AUX_TOOL_ALLOW = new Set(['skill_manage', 'memory', 'skill', 'skill_search', 'read', 'glob', 'grep'])
     const toolAllow = new Set((header.tools ?? []).map(tool => tool.name).filter(name => AUX_TOOL_ALLOW.has(name)))
-    const nativeChannel = nativeReviewToolChannel(reviewParent, toolAllow, { execute: tools }, agent)
+    const nativeChannel = nativeReviewToolChannel(boundary, toolAllow, { execute: tools }, agent)
     const ptcOnly = toolAllow.size === 0 && (header.tools ?? []).some(tool => tool.name === 'run_code')
-    let reviewChild: Awaited<ReturnType<typeof createReviewChildAgent>> | undefined
-    const reviewChildSessionId = (child: unknown): string | undefined => {
-      const session = (child as { agent?: { session?: { id?: unknown } } } | undefined)?.agent?.session
-      return typeof session?.id === 'string' ? session.id : undefined
-    }
-    let channel: ReviewToolChannel = nativeChannel
+    channel = nativeChannel
     try {
       reviewChild = ptcOnly && toolsService !== undefined ? await createReviewChildAgent(agent, reviewId, { ptc: true }) : undefined
       if (reviewChild !== undefined) {
@@ -1243,72 +1252,78 @@ function snapshotReviewParent(agent: Agent): Agent {
         channel = await ptcToolHost.channel(reviewId, header.tools ?? [], reviewChild.agent, { provider: header.config.provider, model: header.config.model }, new Set([...AUX_TOOL_ALLOW, 'run_code', 'review_done', 'review_wait']), reviewChild.agent)
       }
     } catch (error) {
-      const childSessionId = reviewChildSessionId(reviewChild)
-      if (childSessionId !== undefined) clearReviewChannel(childSessionId)
-      await reviewChild?.dispose()
-      releaseKind()
-      clearTimeout(timer)
-      if (leaseRenewTimer !== undefined) clearInterval(leaseRenewTimer)
-      inFlightControllers.delete(controller)
-      if (leaseToken !== undefined && authority?.lease !== undefined) await authority.lease.release(leaseToken).catch(() => {})
       ctx.logger.warn('dsh-evolution-review: aux review setup failed: ' + (error instanceof Error ? error.message : String(error)))
+      await teardown()
+      return false
+    }
+    // Start validation: the live Session must still be exactly at the frozen
+    // completed boundary. If it advanced, do NOT run a review over the new
+    // prefix; the debt stays latched and the next completed boundary retries.
+    if (session.seq !== boundary.boundarySeq) {
+      ctx.logger.warn('dsh-evolution-review: aux review skipped — the Session advanced past the completed boundary; its debt stays latched for the next completed boundary')
+      await teardown()
       return false
     }
     emitReviewScheduled(ctx, { sessionId: session.id, kind, toolCalls: signal.toolCalls, userChars: signal.userChars, assistantChars: signal.assistantChars, channel: 'aux' })
     void (async () => {
       let finalText = ''
       let status: 'completed' | 'partial' | 'failed' | 'timeout' | 'aborted' = 'failed'
-      let actions: readonly { type: 'skill' | 'memory' | 'tool'; action: string; target: string; status: 'ok' | 'staged' | 'error' }[] = []
+      let actions: ReviewAction[] = []
       let usage: { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number } | undefined
       let requests = 0
       let toolCalls = 0
       let waitCount = 0
       let hitRoundLimit = false
-      let report: { summary: string; memoryChanged: boolean; skillsChanged: readonly string[]; unresolved: readonly string[] } | undefined
+      let report: ReviewReport | undefined
+      let partialReason: string | undefined
       let error: string | undefined
+      let trace: ReviewRoundTrace[] = []
+      let cacheMiss = false
       try {
         const prompt = reviewPrompt(kind, 'aux') + '\n\n' + AUX_COMPLETION_INSTRUCTION + (channel.instruction === undefined ? '' : '\n\n' + channel.instruction)
         const result = await withReviewContext({ reviewId, runId: reviewId, reads: new Set<string>() }, () => runReview({
-          parent: reviewParent,
+          boundary,
           llm: { stream: options => llm(options) },
           tools: { execute: input => tools({ calls: input.calls, signal: input.signal, agent }) },
-          channel,
+          ...(channel === undefined ? {} : { channel }),
+          executionAgent: agent,
           writeLocks: reviewWriteLocks,
           owner: reviewId,
           instruction: prompt,
           toolAllow,
           maxRounds: config.reviewMaxRounds,
           maxToolCalls: config.reviewMaxToolCalls,
-          signal: controller.signal,
-          markReview: () => {},
-          clearReview: () => {},
+          deadlineAt,
+          signal: reviewController.signal,
         }))
+        // runReview always returns its accumulated ledger; the catch below only
+        // covers an executor bug, so no status can lose usage/requests/actions.
+        status = result.status
         finalText = result.finalText
-        actions = result.actions
+        actions = [...result.actions]
         requests = result.requests
         toolCalls = result.toolCalls
         waitCount = result.waitCount
         hitRoundLimit = result.hitRoundLimit
         report = result.report
+        partialReason = result.partialReason
+        error = result.error
+        trace = [...result.trace]
+        cacheMiss = result.cacheMiss
         if (result.usage !== undefined) {
           usage = {
             inputTokens: result.usage.inputTokens ?? 0,
             outputTokens: result.usage.outputTokens ?? 0,
             cacheReadTokens: result.usage.cacheReadTokens ?? 0,
-            cacheWriteTokens: 0,
+            cacheWriteTokens: result.usage.cacheWriteTokens ?? 0,
           }
         }
-        status = result.done && result.partialReason === undefined ? 'completed' : 'partial'
-        if (result.partialReason !== undefined) error = result.partialReason
-        if (toolAllow.size === 0 && reviewChild === undefined) { status = 'failed'; error = 'aux review has no allowed tools for this parent; refusing to report completed' }
+        if (channel.mode === 'native' && toolAllow.size === 0) { status = 'failed'; error = 'aux review has no allowed tools for this parent; refusing to report completed' }
       } catch (caught) {
         error = caught instanceof Error ? caught.message : String(caught)
-        if (caught instanceof ReviewPartialFailure && caught.actions.length > 0) actions = caught.actions
-        status = timedOut ? 'timeout' : controller.signal.aborted ? 'aborted' : 'failed'
-        ctx.logger.warn('dsh-evolution-review: aux review failed: ' + error)
+        status = reviewController.signal.aborted ? 'aborted' : 'failed'
+        ctx.logger.warn('dsh-evolution-review: aux review executor failed: ' + error)
       } finally {
-        clearTimeout(timer)
-        if (leaseRenewTimer !== undefined) clearInterval(leaseRenewTimer)
         const finishedAt = Date.now()
         // R1-08: the default aux mode delivered no result notice at all, so
         // `reviewNotice` was dead outside the debug inject mode. One quiet
@@ -1350,8 +1365,10 @@ function snapshotReviewParent(agent: Agent): Agent {
             waitCount,
             hitRoundLimit,
             ...(report === undefined ? {} : { report }),
-            ...(status === 'partial' && error !== undefined ? { partialReason: error } : status === 'timeout' ? { partialReason: 'review-timeout' } : {}),
+            ...(status === 'partial' && partialReason !== undefined ? { partialReason } : status === 'timeout' ? { partialReason: partialReason ?? 'review-timeout' } : {}),
             ...(usage === undefined ? {} : { usage }),
+            ...(trace.length === 0 ? {} : { trace }),
+            ...(trace.length === 0 ? {} : { cacheMiss }),
             startedAt,
             finishedAt,
             model: { provider: header.config.provider, model: header.config.model },
@@ -1369,32 +1386,26 @@ function snapshotReviewParent(agent: Agent): Agent {
             skillApplied: actions.filter(action => action.type === 'skill' && ok(action)).length,
             rejectedOps: actions.filter(action => action.status === 'error').length,
             stagedOps: actions.filter(action => action.status === 'staged').length,
-            ...(error === undefined ? {} : { executionError: error }),
+            ...((error ?? partialReason) === undefined ? {} : { executionError: error ?? partialReason }),
           })
         } catch (emitError) {
           ctx.logger.warn('dsh-evolution-review: aux plan-applied emit failed: ' + (emitError instanceof Error ? emitError.message : String(emitError)))
         }
-        const active = auxRunning.get(session.id)
-        active?.delete(kind)
-        if (active !== undefined && active.size === 0) auxRunning.delete(session.id)
-        inFlightControllers.delete(controller)
-        // A dispose failure must not strand the lease; the scope teardown is
-        // best-effort after the review record has been emitted.
-        const childSessionId = reviewChildSessionId(reviewChild)
-        if (childSessionId !== undefined) clearReviewChannel(childSessionId)
-        try { await reviewChild?.dispose() } catch (disposeError) {
-          ctx.logger.warn('dsh-evolution-review: PTC review child dispose failed: ' + (disposeError instanceof Error ? disposeError.message : String(disposeError)))
-        }
-        if (leaseToken !== undefined && authority?.lease !== undefined) await authority.lease.release(leaseToken).catch(() => {})
+        // ONE teardown: emits the ledger first, then releases channel/child/lease
+        // and the kind+admission latch held for the whole background run.
+        await teardown()
       }
     })()
     return true
-    } finally {
-      inflightAuxReviews -= 1
-      releaseKind()
+    } catch (setupError) {
+      // Setup failures keep the debt latched: the caller retries at the next
+      // completed boundary. teardown is the single release path for every
+      // resource claimed above it.
+      ctx.logger.warn('dsh-evolution-review: aux review start failed: ' + (setupError instanceof Error ? setupError.message : String(setupError)))
+      await teardown()
+      return false
     }
   }
-
 
   ctx.effect(() => () => {
     // T3-09/A37: unload cancels this fiber's long work FIRST — the subagent leg sees an aborted

@@ -1,13 +1,15 @@
 /**
- * Plugin-side review execution over the parent request prefix.
+ * Plugin-side review execution over one immutable parent boundary prefix.
  *
- * This module deliberately has no AgentLoop child: it replays the parent
- * messages/tools, runs a bounded tool loop, and keeps every intermediate
- * message in memory. The caller owns ReviewRun persistence and audit.
+ * The orchestrator captures a {@link ReviewBoundary} inside the completed-turn
+ * state transaction; this module never re-reads the live Session. It runs a
+ * bounded tool loop over that frozen prefix and returns every outcome — normal,
+ * partial, timeout, aborted, failed — as one {@link ReviewExecutionResult}, so
+ * the caller records the accumulated usage/action/trace ledger on every exit.
  *
  * @module @deepseek-ai/dsh-evolution-review/review-executor
  */
-import { BlockAssembler, createToolResultMessage, createUserMessage } from '@deepseek-ai/dsh-evolution-platform/values'
+import { BlockAssembler, createDeveloperMessage, createToolResultMessage, createUserMessage } from '@deepseek-ai/dsh-evolution-platform/values'
 import { recordReviewRead } from '@deepseek-ai/dsh-evolution-core'
 import type { ContentBlock, ContextFormed, GenerateOptions, Message, RequestMessage, StreamChunk, ToolCallBlock, ToolCallId, ToolHistory, ToolSchema } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type { EpochHeader, SessionId } from '@deepseek-ai/dsh-evolution-platform/contract'
@@ -20,10 +22,25 @@ declare module '@deepseek-ai/dsh-llm' {
   }
 }
 
-/** Minimal parent view required by the executor; a live Agent is structurally compatible. */
-export interface ReviewParent {
-  readonly id: SessionId
-  readonly status: string
+/**
+ * The parent request prefix frozen at one completed-turn boundary.
+ *
+ * `boundarySeq` is the Session seq (the NEXT event's number) at the boundary:
+ * the review may start only while the live Session is still exactly there, so a
+ * half-started next turn can never become the reviewed prefix.
+ */
+export interface ReviewBoundary {
+  readonly sessionId: SessionId
+  readonly boundarySeq: number
+  /** Completed turn this boundary belongs to (carried into the review audit). */
+  readonly turn: number
+  readonly header: EpochHeader
+  readonly messages: readonly Message[]
+  readonly toolHistory: ToolHistory
+}
+
+/** Minimal Session surface the boundary capture reads; a live Session is structurally compatible. */
+export interface ReviewBoundarySource {
   readonly session: {
     readonly id: SessionId
     readonly seq: number
@@ -31,6 +48,39 @@ export interface ReviewParent {
     deriveMessages(): readonly Message[]
     toolHistory?(): ToolHistory | undefined
   }
+}
+
+/**
+ * Freeze the parent prefix for the completed turn `turn`.
+ *
+ * Synchronous by contract: the caller runs it inside the review-state
+ * transaction, and the returned boundary is valid only while the Session has
+ * not advanced past `seq`.
+ * @param source - the live parent (agent or Session view) at the boundary.
+ * @param turn - the completed turn number.
+ * @param seq - the Session seq (next-event number) that identifies the boundary.
+ * @returns the frozen boundary, or undefined when the Session already advanced
+ *   or carries no request header yet.
+ */
+export function captureReviewBoundary(source: ReviewBoundarySource, turn: number, seq: number): ReviewBoundary | undefined {
+  const session = source.session
+  if (session.seq !== seq) return undefined
+  const header = session.requestHeader()
+  if (header === undefined) return undefined
+  return Object.freeze({
+    sessionId: session.id,
+    boundarySeq: seq,
+    turn,
+    header,
+    messages: session.deriveMessages(),
+    toolHistory: session.toolHistory?.() ?? Object.freeze({ tools: header.tools ?? [], updates: [] }),
+  })
+}
+
+/** Minimal execution agent view: tools run with the REAL parent Agent for scope/approval. */
+export interface ReviewParent {
+  readonly id: SessionId
+  readonly session: { readonly id: SessionId }
 }
 
 /** Outcome of one tool call, shaped by the platform ToolBatchResult. */
@@ -53,7 +103,6 @@ export interface ReviewLlmPort {
   stream(options: GenerateOptions): AsyncIterable<StreamChunk>
 }
 
-
 /** Structured completion report required by the aux review protocol. */
 export interface ReviewReport {
   readonly summary: string
@@ -66,22 +115,17 @@ export interface ReviewReport {
 export const REVIEW_DONE_TOOL_NAME = 'review_done'
 
 /** Tool that lets the model wait for a resource lock before re-reading. */
-
-/** Classify a skill-write tool error without importing the write service's enum. */
-function skillErrorKind(text: string): 'stale' | 'busy' | 'unobserved' | 'ambiguous' | 'not-found' | undefined {
-  if (/SKILL_STALE_VERSION/.test(text)) return 'stale'
-  if (/SKILL_RESOURCE_BUSY|resource-busy/.test(text)) return 'busy'
-  if (/SKILL_NOT_OBSERVED/.test(text)) return 'unobserved'
-  if (/SKILL_AMBIGUOUS_EDIT/.test(text)) return 'ambiguous'
-  if (/SKILL_NOT_FOUND/.test(text)) return 'not-found'
-  return undefined
-}
-
 export const REVIEW_WAIT_TOOL_NAME = 'review_wait'
 
 /** Extra instruction appended to aux prompts only; foreground prompts stay unchanged. */
 export const AUX_COMPLETION_INSTRUCTION = 'When all durable changes for this review are complete, call review_done as the only tool call in your final batch. Do not call it while more edits remain. A precise no-op is still a completed review: always finish with review_done and an unchanged report instead of stopping without it. If a write is locked, call review_wait once, then re-read the target and retry; never reapply a stale patch.'
 
+/** Upper bound of one model round; the total review deadline may be shorter. */
+export const REVIEW_ROUND_DEADLINE_MS = 60_000
+/** Do not open another model round with less budget than this left. */
+export const REVIEW_MIN_ROUND_BUDGET_MS = 1_000
+/** Rounds kept in the per-review trace (the default round budget is 12). */
+export const REVIEW_TRACE_LIMIT = 64
 
 const REVIEW_WAIT_TOOL: ToolSchema = {
   name: REVIEW_WAIT_TOOL_NAME,
@@ -111,6 +155,9 @@ const REVIEW_DONE_TOOL: ToolSchema = {
   } as ToolSchema['parameters'],
 }
 
+/** The review tools appended after the parent tool catalog. */
+const REVIEW_ADDITION_TOOLS: readonly ToolSchema[] = [REVIEW_WAIT_TOOL, REVIEW_DONE_TOOL]
+
 export function parseReviewReport(raw: string): ReviewReport | undefined {
   try {
     const parsed: unknown = JSON.parse(raw)
@@ -122,7 +169,6 @@ export function parseReviewReport(raw: string): ReviewReport | undefined {
     return { summary: value.summary, memoryChanged: value.memoryChanged, skillsChanged: value.skillsChanged, unresolved: value.unresolved }
   } catch { return undefined }
 }
-
 
 function parseWaitRequest(raw: string): { resource?: string; timeoutMs: number } {
   try {
@@ -162,21 +208,6 @@ export function reviewWriteResource(call: ToolCallBlock): string | undefined {
   return call.name === 'skill_manage' ? 'skill:<unnamed>' : 'memory:default'
 }
 
-export class ReviewModelError extends Error {
-  constructor(message: string, readonly code: 'timeout' | 'cancelled' | 'transport') { super(message); this.name = 'ReviewModelError' }
-}
-
-async function* streamReviewModel(llm: ReviewLlmPort, options: GenerateOptions, signal: AbortSignal): AsyncIterable<StreamChunk> {
-  try { yield* llm.stream(options) } catch (error) {
-    const code = signal.aborted ? 'cancelled' : (error as { name?: unknown }).name === 'TimeoutError' ? 'timeout' : 'transport'
-    throw new ReviewModelError(error instanceof Error ? error.message : String(error), code)
-  }
-}
-
-export class ReviewPartialFailure extends Error {
-  constructor(message: string, readonly actions: readonly ReviewAction[] = []) { super(message); this.name = 'ReviewPartialFailure' }
-}
-
 export interface ReviewAction {
   readonly type: 'tool' | 'skill' | 'memory'
   readonly action: string
@@ -189,9 +220,27 @@ export interface ReviewUsage {
   readonly inputTokens?: number
   readonly outputTokens?: number
   readonly cacheReadTokens?: number
+  readonly cacheWriteTokens?: number
+}
+
+/** Explicit outcome of one review run; the caller records this verbatim. */
+export type ReviewOutcomeStatus = 'completed' | 'partial' | 'timeout' | 'aborted' | 'failed'
+
+/** One model round's bounded cost/attribution record. */
+export interface ReviewRoundTrace {
+  readonly round: number
+  readonly durationMs: number
+  readonly firstTokenMs?: number | undefined
+  readonly toolWaitMs: number
+  readonly inputTokens: number
+  readonly outputTokens: number
+  readonly cacheReadTokens: number
+  readonly cacheWriteTokens: number
+  readonly outcome: 'ok' | 'round-timeout' | 'timeout' | 'aborted' | 'error'
 }
 
 export interface ReviewExecutionResult {
+  readonly status: ReviewOutcomeStatus
   readonly finalText: string
   readonly actions: readonly ReviewAction[]
   readonly usage?: ReviewUsage
@@ -202,25 +251,31 @@ export interface ReviewExecutionResult {
   readonly hitRoundLimit: boolean
   readonly report?: ReviewReport
   readonly partialReason?: string
+  readonly error?: string
+  /** Per-round cost/attribution trace, bounded by {@link REVIEW_TRACE_LIMIT}. */
+  readonly trace: readonly ReviewRoundTrace[]
+  /** The first round read no cached prefix while it did bill uncached input. */
+  readonly cacheMiss: boolean
 }
 
-
 export interface RunReviewInput {
-  readonly parent: ReviewParent
+  readonly boundary: ReviewBoundary
   readonly llm: ReviewLlmPort
   readonly tools: ReviewToolPort
   /** Optional native/PTC transport; when present it owns visible tools and execution. */
   readonly channel?: ReviewToolChannel
+  /** The real parent agent used for tool execution; omitted only in structural tests. */
+  readonly executionAgent?: ReviewParent
   /** Optional process-local write lock registry for recoverable resource-busy results. */
   readonly writeLocks?: ReviewWriteLocks
   readonly owner?: string
   readonly instruction: string
   readonly toolAllow: ReadonlySet<string>
   readonly signal: AbortSignal
+  /** Absolute epoch-ms deadline for the whole review; each round gets min(remaining, 60s). */
+  readonly deadlineAt?: number
   readonly maxRounds?: number
   readonly maxToolCalls?: number
-  readonly markReview: () => void
-  readonly clearReview: () => void
 }
 
 function toolTarget(name: string, raw: string): string {
@@ -243,80 +298,253 @@ function actionType(name: string): ReviewAction['type'] {
   return 'tool'
 }
 
+function addUsage(total: ReviewUsage, next: ReviewUsage): ReviewUsage {
+  return {
+    inputTokens: (total.inputTokens ?? 0) + (next.inputTokens ?? 0),
+    outputTokens: (total.outputTokens ?? 0) + (next.outputTokens ?? 0),
+    cacheReadTokens: (total.cacheReadTokens ?? 0) + (next.cacheReadTokens ?? 0),
+    cacheWriteTokens: (total.cacheWriteTokens ?? 0) + (next.cacheWriteTokens ?? 0),
+  }
+}
+
 /**
- * Execute one review in the parent's request prefix without creating a child.
+ * Assemble the review request prefix from the frozen boundary.
  *
- * @param input - parent view, LLM/tool ports, allowlist, cancellation, and review mark hooks.
- * @returns final text, action ledger, usage, and request/tool counts.
- * @throws ReviewToolNotAllowedError when the model requests a tool outside the parent-visible allowlist.
- * @throws Error when the parent Session grows during review or the model returns no header.
+ * Native keeps the parent message prefix untouched and appends the two review
+ * tools as a tool-history addition: routes that support in-history tool updates
+ * project the addition after the parent declarations (the parent `tools`
+ * declaration itself is unchanged), while routes without that capability use
+ * the explicit catalog. PTC replays the parent catalog and tool history as-is;
+ * its review tools live inside the program SDK.
+ * @param boundary - frozen parent prefix.
+ * @param channel - selected transport, when one exists.
+ * @param instruction - review instruction appended after the parent prefix.
+ * @returns messages, tools, and tool history for every round of one review.
+ */
+function assembleReviewRequest(
+  boundary: ReviewBoundary,
+  channel: ReviewToolChannel | undefined,
+  instruction: string,
+): { readonly messages: readonly RequestMessage[]; readonly tools: readonly ToolSchema[]; readonly toolHistory: ToolHistory } {
+  const instructionMessage = createUserMessage({
+    content: [{ type: 'text', text: instruction }],
+    source: { kind: 'evolution-review' },
+  })
+  if (channel?.mode === 'ptc') {
+    return {
+      messages: [...boundary.messages, instructionMessage],
+      tools: channel.visibleTools,
+      toolHistory: boundary.toolHistory,
+    }
+  }
+  const additionMessage = createDeveloperMessage({
+    source: { kind: 'evolution-review' },
+    content: REVIEW_ADDITION_TOOLS.map(tool => ({ type: 'tool-addition' as const, toolName: tool.name })),
+  })
+  return {
+    messages: [...boundary.messages, additionMessage, instructionMessage],
+    tools: [...(channel?.visibleTools ?? boundary.header.tools ?? []), ...REVIEW_ADDITION_TOOLS],
+    toolHistory: {
+      tools: boundary.toolHistory.tools,
+      updates: [...boundary.toolHistory.updates, { messageId: additionMessage.id, additions: REVIEW_ADDITION_TOOLS }],
+    },
+  }
+}
+
+/** The platform-reported failure message of a terminal `finish(error)` chunk. */
+function finishFailureMessage(finish: StreamChunk): string | undefined {
+  if (finish.type !== 'finish' || finish.reason.kind !== 'error') return undefined
+  const failure = finish.reason.failure as { readonly message?: unknown; readonly code?: unknown }
+  const message = typeof failure.message === 'string' ? failure.message : 'model call failed'
+  const code = typeof failure.code === 'string' ? ' [' + failure.code + ']' : ''
+  return message + code
+}
+
+/** The trace outcome that matches a settled run status (undefined while the round itself is still ok). */
+function roundOutcomeFor(status: ReviewOutcomeStatus | undefined): ReviewRoundTrace['outcome'] {
+  if (status === 'aborted') return 'aborted'
+  if (status === 'timeout') return 'timeout'
+  if (status === 'partial') return 'round-timeout'
+  if (status === 'completed') return 'ok'
+  return 'error'
+}
+
+/**
+ * Execute one review on the frozen parent prefix.
+ *
+ * Always returns the accumulated ledger together with an explicit status; a
+ * model/transport/tool failure, cancellation, or deadline is a result, not a
+ * thrown error, so no caller catch can drop usage/actions/trace.
+ * @param input - boundary, LLM/tool ports, allowlist, cancellation, budget, and trace options.
+ * @returns outcome status, final text, action ledger, usage, request/tool counts, and round trace.
  */
 export async function runReview(input: RunReviewInput): Promise<ReviewExecutionResult> {
-  const { parent, llm, tools, instruction, toolAllow, signal, markReview, clearReview } = input
-  if (parent.status !== 'idle') throw new Error('review requires an idle parent')
-  const header = parent.session.requestHeader()
-  if (header === undefined) throw new Error('review requires the parent request header')
-  const beforeSeq = parent.session.seq
-  // PTC keeps the parent's full tool catalog; replaying its tool history keeps
-  // the request prefix byte-identical to the parent for provider prefix caching.
-  // Native adds synthetic completion tools, so its catalog intentionally differs.
-  const toolHistory = input.channel?.mode === 'ptc' ? parent.session.toolHistory?.() : undefined
-  const messages: RequestMessage[] = [
-    ...parent.session.deriveMessages(),
-    createUserMessage({
-      content: [{ type: 'text', text: instruction }],
-      source: { kind: 'evolution-review' },
-    }),
-  ]
-  const maxRounds = input.maxRounds ?? 4
+  const { boundary, llm, tools, instruction, toolAllow, signal } = input
+  const request = assembleReviewRequest(boundary, input.channel, instruction)
+  const maxRounds = input.maxRounds ?? 12
   const maxToolCalls = input.maxToolCalls ?? 50
+  const messages: RequestMessage[] = [...request.messages]
   const actions: ReviewAction[] = []
+  const trace: ReviewRoundTrace[] = []
   let finalText = ''
-  let usage: ReviewUsage | undefined
+  let usage: ReviewUsage = {}
+  let usageObserved = false
   let requests = 0
   let toolCalls = 0
+  let waitCount = 0
   let done = false
   let hitRoundLimit = false
-  let partialReason: string | undefined
   let report: ReviewReport | undefined
-  let waitCount = 0
-  markReview()
+  let partialReason: string | undefined
+  let error: string | undefined
+  let status: ReviewOutcomeStatus | undefined
+
+  const finish = (): ReviewExecutionResult => {
+    let outcome: ReviewOutcomeStatus
+    if (status !== undefined) outcome = status
+    else if (done) outcome = 'completed'
+    else {
+      outcome = 'partial'
+      if (partialReason === undefined) partialReason = 'missing review_done'
+    }
+    if (partialReason !== undefined && outcome === 'completed') outcome = 'partial'
+    const first = trace[0]
+    return {
+      status: outcome,
+      finalText,
+      actions,
+      ...usageObserved ? { usage } : {},
+      requests,
+      toolCalls,
+      waitCount,
+      done,
+      hitRoundLimit,
+      ...report === undefined ? {} : { report },
+      ...partialReason === undefined ? {} : { partialReason },
+      ...error === undefined ? {} : { error },
+      trace,
+      cacheMiss: first !== undefined && first.inputTokens > 0 && first.cacheReadTokens === 0,
+    }
+  }
+
   try {
-    for (let round = 0; round < maxRounds; round += 1) {
-      signal.throwIfAborted()
+    for (let round = 1; round <= maxRounds; round += 1) {
+      if (signal.aborted) {
+        status = 'aborted'
+        error = 'review aborted'
+        break
+      }
+      const roundStartedAt = Date.now()
+      let roundBudget = REVIEW_ROUND_DEADLINE_MS
+      if (input.deadlineAt !== undefined) {
+        const remaining = input.deadlineAt - roundStartedAt
+        if (remaining <= 0) {
+          status = 'timeout'
+          partialReason = 'review-timeout'
+          error = 'review deadline exceeded'
+          break
+        }
+        if (remaining < REVIEW_MIN_ROUND_BUDGET_MS) {
+          // Starting a round with less than this cannot finish a model request;
+          // the spent ledger stays and the run is partial, not completed.
+          status = 'partial'
+          partialReason = 'review budget exhausted before the next round'
+          break
+        }
+        roundBudget = Math.min(roundBudget, remaining)
+      }
+      let firstTokenMs: number | undefined
+      let roundTimedOut = false
+      let roundUsage: ReviewUsage = {}
+      let roundOutcome: ReviewRoundTrace['outcome'] = 'ok'
+      const roundTrace: { -readonly [K in keyof ReviewRoundTrace]: ReviewRoundTrace[K] } = {
+        round,
+        durationMs: 0,
+        toolWaitMs: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        outcome: 'ok',
+      }
+      const roundController = new AbortController()
+      const relayAbort = (): void => { roundController.abort() }
+      signal.addEventListener('abort', relayAbort, { once: true })
+      const roundTimer = setTimeout(() => { roundTimedOut = true; roundController.abort() }, Math.max(1, roundBudget))
       const assembler = new BlockAssembler()
-      const stream = streamReviewModel(llm, {
-        provider: header.config.provider,
-        model: header.config.model,
-        sessionId: parent.session.id,
-        ...(header.config.reasoningEffort === undefined ? {} : { reasoningEffort: header.config.reasoningEffort }),
-        ...(header.config.temperature === undefined ? {} : { temperature: header.config.temperature }),
-        ...(header.config.maxTokens === undefined ? {} : { maxTokens: header.config.maxTokens }),
-        messages,
-        tools: [
-          ...(input.channel?.visibleTools ?? header.tools ?? []),
-          ...(input.channel?.mode === 'ptc' ? [] : [REVIEW_WAIT_TOOL, REVIEW_DONE_TOOL]),
-        ] as ToolSchema[],
-        ...(toolHistory === undefined ? {} : { toolHistory }),
-        signal,
-      }, signal)
       requests += 1
-      for await (const chunk of stream) {
-        assembler.push(chunk)
-        if (chunk.type === 'usage') {
-          // Each model request reports ITS usage; a multi-round review must
-          // accumulate, not let the last round overwrite earlier rounds (R1-07).
-          usage = {
-            inputTokens: (usage?.inputTokens ?? 0) + chunk.usage.inputTokens,
-            outputTokens: (usage?.outputTokens ?? 0) + chunk.usage.outputTokens,
-            ...(chunk.usage.cacheReadTokens === undefined && usage?.cacheReadTokens === undefined
-              ? {}
-              : { cacheReadTokens: (usage?.cacheReadTokens ?? 0) + (chunk.usage.cacheReadTokens ?? 0) }),
+      const cancellation = (): { status: ReviewOutcomeStatus; partialReason?: string; error?: string } | undefined => {
+        if (signal.aborted) return { status: 'aborted', error: 'review aborted' }
+        if (!roundTimedOut) return undefined
+        if (input.deadlineAt !== undefined && Date.now() >= input.deadlineAt) {
+          return { status: 'timeout', partialReason: 'review-timeout', error: 'review deadline exceeded' }
+        }
+        return { status: 'partial', partialReason: 'review round deadline exceeded' }
+      }
+      const applyCancellation = (): boolean => {
+        const cancelled = cancellation()
+        if (cancelled === undefined) return false
+        status = cancelled.status
+        if (cancelled.partialReason !== undefined) partialReason = cancelled.partialReason
+        if (cancelled.error !== undefined) error = cancelled.error
+        return true
+      }
+      try {
+        const stream = llm.stream({
+          provider: boundary.header.config.provider,
+          model: boundary.header.config.model,
+          sessionId: boundary.sessionId,
+          ...(boundary.header.config.reasoningEffort === undefined ? {} : { reasoningEffort: boundary.header.config.reasoningEffort }),
+          ...(boundary.header.config.temperature === undefined ? {} : { temperature: boundary.header.config.temperature }),
+          ...(boundary.header.config.maxTokens === undefined ? {} : { maxTokens: boundary.header.config.maxTokens }),
+          ...(boundary.header.config.stop === undefined ? {} : { stop: boundary.header.config.stop }),
+          messages: [...messages],
+          tools: [...request.tools] as ToolSchema[],
+          toolHistory: request.toolHistory,
+          signal: roundController.signal,
+        })
+        for await (const chunk of stream) {
+          if (firstTokenMs === undefined) firstTokenMs = Date.now() - roundStartedAt
+          assembler.push(chunk)
+          if (chunk.type === 'usage') {
+            usageObserved = true
+            roundUsage = addUsage(roundUsage, chunk.usage)
           }
         }
+        if (applyCancellation()) {
+          roundOutcome = roundOutcomeFor(status)
+        } else if (assembler.finish.kind === 'error') {
+          roundOutcome = 'error'
+          status = 'failed'
+          error = finishFailureMessage({ type: 'finish', reason: assembler.finish })
+        } else if (assembler.finish.kind === 'aborted') {
+          roundOutcome = 'aborted'
+          status = 'aborted'
+          error = 'model stream aborted'
+        }
+      } catch (caught) {
+        if (!applyCancellation()) {
+          status = 'failed'
+          error = caught instanceof Error ? caught.message : String(caught)
+        }
+        roundOutcome = roundOutcomeFor(status)
+      } finally {
+        clearTimeout(roundTimer)
+        signal.removeEventListener('abort', relayAbort)
+        roundTrace.durationMs = Date.now() - roundStartedAt
+        roundTrace.firstTokenMs = firstTokenMs
+        roundTrace.inputTokens = roundUsage.inputTokens ?? 0
+        roundTrace.outputTokens = roundUsage.outputTokens ?? 0
+        roundTrace.cacheReadTokens = roundUsage.cacheReadTokens ?? 0
+        roundTrace.cacheWriteTokens = roundUsage.cacheWriteTokens ?? 0
+        roundTrace.outcome = roundOutcome
+        roundTrace.toolWaitMs = 0
+        usage = addUsage(usage, roundUsage)
+        if (trace.length < REVIEW_TRACE_LIMIT) trace.push(roundTrace)
       }
-      signal.throwIfAborted()
-      const assistant = assembler.message({ provider: header.config.provider, model: header.config.model })
+      if (status !== undefined) break
+
+      const assistant = assembler.message({ provider: boundary.header.config.provider, model: boundary.header.config.model })
       const text = assistant.content.filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
         .map(block => block.text).join('')
       if (text !== '') finalText = text
@@ -324,32 +552,41 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
       if (calls.length === 0) break
       const waitCalls = input.channel?.mode === 'ptc' ? [] : calls.filter(call => call.name === REVIEW_WAIT_TOOL_NAME)
       if (waitCalls.length > 0) {
-        if (calls.length !== 1) { partialReason = 'review_wait must be the only tool call in its batch'; break }
+        if (calls.length !== 1) { partialReason = 'review_wait must be the only tool call in its batch'; status = 'partial'; break }
         toolCalls += 1
         waitCount += 1
-        const parsed = parseWaitRequest(waitCalls[0]!.arguments)
-        const released = parsed.resource !== undefined && input.writeLocks !== undefined
-          ? await input.writeLocks.wait(parsed.resource, parsed.timeoutMs, signal)
-          : await waitForReview(parsed.timeoutMs, signal)
-        actions.push({ type: 'tool', action: REVIEW_WAIT_TOOL_NAME, target: parsed.resource ?? 'resource', status: released === false ? 'error' : 'ok' })
+        const waitCall = waitCalls[0]
+        if (waitCall === undefined) { status = 'failed'; error = 'review_wait call missing'; break }
+        const parsed = parseWaitRequest(waitCall.arguments)
+        let released = true
+        const waitStartedAt = Date.now()
+        try {
+          released = parsed.resource !== undefined && input.writeLocks !== undefined
+            ? await input.writeLocks.wait(parsed.resource, parsed.timeoutMs, roundController.signal)
+            : (await waitForReview(parsed.timeoutMs, roundController.signal), true)
+        } catch (waitError) {
+          if (!applyCancellation()) {
+            status = 'failed'
+            error = waitError instanceof Error ? waitError.message : String(waitError)
+          }
+          roundTrace.outcome = roundOutcomeFor(status)
+          break
+        } finally {
+          roundTrace.toolWaitMs = Date.now() - waitStartedAt
+        }
+        actions.push({ type: 'tool', action: REVIEW_WAIT_TOOL_NAME, target: parsed.resource ?? 'resource', status: released ? 'ok' : 'error' })
         messages.push(assistant)
-        messages.push(createToolResultMessage({ callId: waitCalls[0]!.id, content: [{ type: 'text', text: released === false ? 'review_wait timed out' : 'review_wait released' }], isError: released === false }))
-        if (released === false) { partialReason = 'lock-wait-exhausted'; break }
-        if (toolCalls >= maxToolCalls) { partialReason = 'max tool calls reached before review_done'; break }
+        messages.push(createToolResultMessage({ callId: waitCall.id, content: [{ type: 'text', text: released ? 'review_wait released' : 'review_wait timed out' }], isError: !released }))
+        if (!released) { partialReason = 'lock-wait-exhausted'; status = 'partial'; break }
+        if (toolCalls >= maxToolCalls) { partialReason = 'max tool calls reached before review_done'; status = 'partial'; break }
         continue
       }
       const doneCalls = input.channel?.mode === 'ptc' ? [] : calls.filter(call => call.name === REVIEW_DONE_TOOL_NAME)
       if (doneCalls.length > 0) {
         toolCalls += calls.length
-        if (calls.length !== 1) {
-          partialReason = 'review_done must be the only tool call in its batch'
-          break
-        }
+        if (calls.length !== 1) { partialReason = 'review_done must be the only tool call in its batch'; status = 'partial'; break }
         const parsed = parseReviewReport(doneCalls[0]!.arguments)
-        if (parsed === undefined) {
-          partialReason = 'review_done report is invalid'
-          break
-        }
+        if (parsed === undefined) { partialReason = 'review_done report is invalid'; status = 'partial'; break }
         report = parsed
         done = true
         actions.push({ type: 'tool', action: REVIEW_DONE_TOOL_NAME, target: 'review', status: 'ok' })
@@ -372,14 +609,26 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
         releases.push(release)
         runnable.push(call)
       }
+      const toolStartedAt = Date.now()
       let batch: { results: readonly ReviewToolOutcome[] }
       try {
-        batch = runnable.length === 0
-          ? { results: [] as ReviewToolOutcome[] }
-          : input.channel === undefined
-            ? await tools.execute({ calls: runnable, signal, agent: parent })
-            : await input.channel.execute(runnable, signal)
+        if (runnable.length === 0) batch = { results: [] }
+        else if (input.channel === undefined) {
+          batch = await tools.execute({
+            calls: runnable,
+            signal: roundController.signal,
+            ...(input.executionAgent === undefined ? {} : { agent: input.executionAgent }),
+          })
+        } else batch = await input.channel.execute(runnable, roundController.signal)
+      } catch (toolError) {
+        if (!applyCancellation()) {
+          status = 'failed'
+          error = toolError instanceof Error ? toolError.message : String(toolError)
+        }
+        roundTrace.outcome = roundOutcomeFor(status)
+        break
       } finally {
+        roundTrace.toolWaitMs = Date.now() - toolStartedAt
         for (const release of releases) release()
       }
       const channelCompletion = input.channel?.completion?.()
@@ -446,26 +695,24 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
         }))
       }
       toolCalls += calls.length
-      if (toolCalls >= maxToolCalls) { partialReason = 'max tool calls reached before review_done'; break }
-      if (round === maxRounds - 1) hitRoundLimit = true
-      if (parent.session.seq !== beforeSeq) throw new ReviewPartialFailure('review tool mutated the parent Session', actions)
+      if (toolCalls >= maxToolCalls) { partialReason = 'max tool calls reached before review_done'; status = 'partial'; break }
+      if (round === maxRounds) { hitRoundLimit = true; partialReason = 'max review rounds reached before review_done'; status = 'partial'; break }
     }
-  } finally {
-    clearReview()
+  } catch (caught) {
+    // An unexpected executor failure still returns the accumulated ledger.
+    status = 'failed'
+    error = caught instanceof Error ? caught.message : String(caught)
   }
-  if (parent.session.seq !== beforeSeq) throw new ReviewPartialFailure('review mutated the parent Session', actions)
-  if (!done && partialReason === undefined) partialReason = 'missing review_done'
-  if (hitRoundLimit) partialReason = 'max review rounds reached before review_done'
-  return {
-    finalText,
-    actions,
-    ...(usage === undefined ? {} : { usage }),
-    requests,
-    toolCalls,
-    done,
-    hitRoundLimit,
-    waitCount,
-    ...(report === undefined ? {} : { report }),
-    ...(partialReason === undefined ? {} : { partialReason }),
-  }
+
+  return finish()
+}
+
+/** Classify a skill-write tool error without importing the write service's enum. */
+function skillErrorKind(text: string): 'stale' | 'busy' | 'unobserved' | 'ambiguous' | 'not-found' | undefined {
+  if (/SKILL_STALE_VERSION/.test(text)) return 'stale'
+  if (/SKILL_RESOURCE_BUSY|resource-busy/.test(text)) return 'busy'
+  if (/SKILL_NOT_OBSERVED/.test(text)) return 'unobserved'
+  if (/SKILL_AMBIGUOUS_EDIT/.test(text)) return 'ambiguous'
+  if (/SKILL_NOT_FOUND/.test(text)) return 'not-found'
+  return undefined
 }

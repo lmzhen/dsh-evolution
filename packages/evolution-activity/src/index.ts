@@ -69,6 +69,10 @@ export interface EvolutionReviewActivityRecord {
   finalTextChars?: number | undefined
   actions: EvolutionReviewCompletedEvent['actions']
   usage?: EvolutionReviewCompletedEvent['usage']
+  /** Per-round cost/attribution trace recorded by the review executor. */
+  trace?: EvolutionReviewCompletedEvent['trace']
+  /** The first review round read no cached prefix. */
+  cacheMiss?: boolean | undefined
   startedAt: number
   finishedAt: number
   model?: EvolutionReviewCompletedEvent['model']
@@ -175,6 +179,8 @@ export function applyReviewActivityEvent(
     ...event.partialReason === undefined ? {} : { partialReason: event.partialReason },
     actions: event.actions,
     ...event.usage === undefined ? {} : { usage: event.usage },
+    ...event.trace === undefined ? {} : { trace: event.trace },
+    ...event.cacheMiss === undefined ? {} : { cacheMiss: event.cacheMiss },
     startedAt: event.startedAt,
     finishedAt: event.finishedAt,
     ...event.model === undefined ? {} : { model: event.model },

@@ -15,8 +15,8 @@ import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import * as ToolSkillManage from '@deepseek-ai/dsh-evolution-tool-skill-manage'
 import { clearReviewChannel, withReviewContext } from '@deepseek-ai/dsh-evolution-core'
-import { runReview } from '../src/review-executor.ts'
-import type { ReviewLlmPort, ReviewParent, ReviewToolPort } from '../src/review-executor.ts'
+import { captureReviewBoundary, runReview } from '../src/review-executor.ts'
+import type { ReviewBoundarySource, ReviewLlmPort, ReviewParent, ReviewToolPort } from '../src/review-executor.ts'
 import { executeTool } from './support/execute-tool.ts'
 
 const parentId = SessionId('aux-skill-parent')
@@ -42,11 +42,10 @@ const textChunks: StreamChunk[] = [
   { type: 'finish', reason: { kind: 'stop' } },
 ]
 
-function parent(): ReviewParent {
+function parent(): ReviewParent & ReviewBoundarySource {
   const header = { config: { provider: 'mock', model: 'mock' }, tools: [{ name: 'skill_manage', description: '', parameters: {} }] } as EpochHeader
   return {
     id: parentId,
-    status: 'idle',
     session: {
       id: parentId,
       seq: 9,
@@ -89,15 +88,15 @@ describe('real skill_manage write', () => {
           return { results }
         },
       }
+      const boundary = captureReviewBoundary(p, 1, p.session.seq)
+      expect(boundary).toBeDefined()
       const result = await withReviewContext({ reviewId: 'ctx-review', runId: 'ctx-run' }, () => runReview({
-        parent: p,
+        boundary: boundary!,
         llm,
         tools,
         instruction: 'review',
         toolAllow: new Set(['skill_manage']),
         signal: new AbortController().signal,
-        markReview: () => {},
-        clearReview: () => {},
       }))
       expect(result.actions).toEqual([{ type: 'skill', action: 'skill_manage', target: 'aux-skill', status: 'ok' }])
       const dir = join(root, 'skills', 'aux-skill')
