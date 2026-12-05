@@ -1,3 +1,8 @@
+## 0.65.0 (2026-12-06) — G1–G8 全部关闭：63/63，独立证据与门禁收口
+
+- G1 kernel contracts；G2 canonical/bounded；G3 skill write/approval；G4 merge transaction；G5 review/ledger；G6 surface/UI；G7 install transaction；G8 evidence/release。
+- 全量 586 files / 3487 tests；local gates 67/0/3；ci-static 64/0/2；281 条重验 0 open。
+
 ## 0.64.1 (2026-12-05) — issue #27/#28/#29/#30 根修
 
 - #28 restructure 根修：heading 单归一化（extract 复用同一归一化器）；staging 存可回放计划（body 写 + 每个目标各自的 expect，body 的 expect 绑定计划读到的输入字节）；citation 读改后状态并按 own/cross target 各自 base 解析（root vs file base，越界限本 skill）。
@@ -356,10 +361,6 @@
 
 # Changelog
 
-## 0.65.0 (2026-12-06) — G1–G8 全部关闭：63/63，独立证据与门禁收口
-
-- G1 kernel contracts；G2 canonical/bounded；G3 skill write/approval；G4 merge transaction；G5 review/ledger；G6 surface/UI；G7 install transaction；G8 evidence/release。
-- 全量 586 files / 3487 tests；local gates 67/0/3；ci-static 64/0/2；281 条重验 0 open。
 ## 0.43.0 (surface convergence) — 单一 all 安装、平台 row config、命令面 27 条
 > **范围**：S0–S4 产品面收敛。`@lmzhen/dsh-evolution-all` 成为唯一产品安装；8 个参数 row 注册到平台 `plugins.row.config`，诊断进入 `plugins.detail.section`；删除自建 `settings.section`；命令表 30→27，删除 `preset install` / `policy set` / `migrate`，迁移保留启动时幂等执行；`evolution-preset` 停止发布，发布包 37→36；安装器默认 `all`；INSTALL/README 收为单一产品安装。
 > **验证**：UI 150/150、commands 166/166、verify-command-table 27、verify-surface-convergence、verify-doc-facts、traceability 52/52、requirements PASS、package discovery/map 36。真实 web Plugins 页面受平台客户端初始化问题阻塞，已记录为发布后跟进项。
