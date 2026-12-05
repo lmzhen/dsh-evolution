@@ -20,6 +20,19 @@ function findEsbuild(start) {
     for (const base of [dir, join(dir, 'upstream')]) {
       const candidate = join(base, 'node_modules', '.bin', process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild')
       if (fileExists(candidate)) return candidate
+      // pnpm only links a .bin for direct dependencies; the platform checkout
+      // installs esbuild transitively, so also accept its store entry.
+      try {
+        const store = join(base, 'node_modules', '.pnpm')
+        const candidates = readdirSync(store)
+          .filter(name => name.startsWith('esbuild@'))
+          .sort()
+          .reverse()
+        for (const name of candidates) {
+          const stored = join(store, name, 'node_modules', 'esbuild', 'bin', 'esbuild')
+          if (fileExists(stored)) return stored
+        }
+      } catch { /* no pnpm store at this level */ }
     }
     if (dirname(dir) === dir) return undefined
   }
