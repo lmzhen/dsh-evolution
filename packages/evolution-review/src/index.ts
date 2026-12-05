@@ -778,6 +778,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // the same reason the v22 drift flag is a holder) does not narrow it to
     // the literal `null` initializer.
     const advanced: { debt: ReviewDebt | null } = { debt: null }
+    /** Latch consumed by the boundary transaction; a newer latch must survive. */
+    let latchAtBoundary: ReviewDebt | undefined
     // ReviewBoundary single source: the prefix is frozen INSIDE the same state
     // transaction that consumed the counters (after advanceReview, before
     // saveReviewState), so a slow save or a later await cannot move the reviewed
@@ -810,7 +812,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       // failed schedule cannot lose the segment; the next boundary merges it.
       let pendingAtBoundary: ReviewDebt | undefined
       if (event.data.reason.kind === 'completed' && params().reviewMode === 'aux') {
-        pendingAtBoundary = mergeDebt(mergeDebt(state.pendingDebt, pendingCadenceReviews.get(session.id)), advanced.debt)
+        latchAtBoundary = pendingCadenceReviews.get(session.id)
+        pendingAtBoundary = mergeDebt(mergeDebt(state.pendingDebt, latchAtBoundary), advanced.debt)
         if (pendingAtBoundary !== undefined) {
           if (pendingAtBoundary.memory) state.turnsSinceMemory = 0
           if (pendingAtBoundary.skill) state.turnsSinceSkill = 0
@@ -854,11 +857,15 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       // discarded a fresh 'combined' and delivered a stale single kind).
       // Inject keeps v0.58's latest-trigger-wins semantics; only AUX merges the
       // two debt domains (its tasks are independent).
+      const latchAtDelivery = latchAtBoundary ?? pendingCadenceReviews.get(session.id)
       const pendingDebt = params().reviewMode === 'inject'
-        ? (debt ?? pendingCadenceReviews.get(session.id))
-        : mergeDebt(mergeDebt(state.pendingDebt, pendingCadenceReviews.get(session.id)), debt)
+        ? (debt ?? latchAtDelivery)
+        : mergeDebt(mergeDebt(state.pendingDebt, latchAtDelivery), debt)
       if (pendingDebt !== undefined) {
-        pendingCadenceReviews.delete(session.id)
+        // A newer completed boundary may have replaced the latch while this
+        // older boundary was awaiting its schedule. Only clear the latch we
+        // actually consumed; an unconditional delete lost the newer debt (P2-18).
+        if (pendingCadenceReviews.get(session.id) === latchAtDelivery) pendingCadenceReviews.delete(session.id)
         // Explicit 'inject' deployments also execute at the end (the user
         // decision: BOTH modes complete after the task — the old immediate
         // 'inject' contract is superseded, 0.3.39).
