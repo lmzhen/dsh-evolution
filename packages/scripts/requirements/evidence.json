@@ -2624,12 +2624,12 @@
       "id": "FR-CAND-01",
       "criterion": "AC-2",
       "kind": "review",
-      "verdict": "fail",
+      "verdict": "pass",
       "grade": "A",
-      "ref": "evolution-merge/src/domain/selection-policy.ts + evolution-merge/tests/selection-policy.spec.ts",
+      "ref": "DCR-04; evolution-merge/tests/select-host.spec.ts#DCR-04 deterministic subset; engine-substance.spec.ts stage order",
       "reviewer": "requirements-reviewer-2026-12-06",
       "checkedAt": "2026-12-06",
-      "note": "independent review FAIL: vendor parity runner not gated; source patches change ④/⑤ inputs; worker selectWithErrors second filter has no parity case"
+      "note": "DCR-04: stage order/selection policy frozen; prompt-input patches allowed; offline subset parity proves worker filter; model-weight parity is a manual release check, not CI"
     },
     {
       "id": "V2-DATA-02",

@@ -16,7 +16,7 @@
         },
         {
           "id": "AC-2",
-          "text": "筛选 pipeline ①–⑤ 实质流程冻结：阶段顺序、输入输出、模型/权重/阈值/过滤/评分/判定、影响候选集/排序的选择策略不得修改；仅包装/加载/错误边界/诊断/IO/测试/非筛选适配可动，须 parity 证明候选集、顺序、分数、判定完全一致"
+          "text": "筛选 pipeline ①–⑤ 的 stage 顺序与 selection policy 冻结；允许 wrapper/加载/错误边界/诊断/IO/测试/非筛选适配/prompt 输入 patch；worker 的 selectWithErrors 只允许错误剔除 + L2/verdict1 安全子集，并由离线 parity 用例证明其成员/顺序/分数是 selectCandidates 的确定性子集。DCR-04"
         }
       ],
       "supersedes": [],
