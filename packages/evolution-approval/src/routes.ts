@@ -232,8 +232,9 @@ export function makeApprovalRoutes(approval: ApprovalFace, audit: DecisionAudit)
         if (request.method !== 'POST') return methodNotAllowed(['POST'])
         const id = idOf(await readJsonObject(request))
         if (id === '') return json(400, { ok: false, code: 'bad-request', message: '缺少 id' })
-        if (approval.restage === undefined) return json(200, { ok: false, code: 'NOT_RESTAGEABLE', message: '这个部署没有提供重新暂存' })
-        return await decide(current => approval.restage!(current), id)
+        const restage = approval.restage === undefined ? undefined : approval.restage.bind(approval)
+        if (restage === undefined) return json(200, { ok: false, code: 'NOT_RESTAGEABLE', message: '这个部署没有提供重新暂存' })
+        return await decide(current => restage(current), id)
       },
     },
     {

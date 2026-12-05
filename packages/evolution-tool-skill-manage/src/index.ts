@@ -874,7 +874,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       staged = { ...operation, staged_from_sha256: stageCurrent === null ? 'absent' : contentHash(stageCurrent) }
     }
     if (action === 'patch' && name !== '') {
-      const sectionPatch = operation.section !== undefined && operation.section !== null
+      const sectionPatch = operation.section !== undefined
       const patchFile = !sectionPatch && typeof operation.file_path === 'string' ? operation.file_path : ''
       let stageCurrent: string | null
       try {
@@ -901,7 +901,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     if ((action === 'delete' || action === 'extract') && name !== '') {
       const names = [name]
       if (action === 'extract' && Array.isArray(operation.extract)) {
-        for (const item of operation.extract) if (typeof item?.to_skill === 'string' && item.to_skill !== '') names.push(item.to_skill)
+        for (const item of operation.extract) if (typeof item.to_skill === 'string' && item.to_skill !== '') names.push(item.to_skill)
       }
       let stagedExtractPlan: SkillPlan | undefined
       if (action === 'extract') {
