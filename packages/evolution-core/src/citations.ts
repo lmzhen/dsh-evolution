@@ -99,7 +99,11 @@ const PROSE_COMMAND_PREFIXES: readonly string[] = ['npm', 'pnpm', 'yarn', 'npx',
 const ROOT_TOKEN_RE = /(?:references|templates|scripts|assets)\/[A-Za-z0-9._/-]+/g
 /** File-base tokens: a support-dir path (optionally relative), or a bare
  * relative path whose final segment is file-shaped. */
-const FILE_TOKEN_RE = /(?:\.{1,2}\/)*(?:references|templates|scripts|assets)\/[A-Za-z0-9._/-]+|[A-Za-z0-9_][A-Za-z0-9._-]*(?:\/[A-Za-z0-9._-]+)*\.[A-Za-z0-9]+/g
+// Token boundaries are REQUIRED for a linear scan: without them a long run
+// of token characters makes the engine retry the unbounded quantifiers from
+// every offset (O(n^2)); they are also the correct tokenization — a path starts
+// at a non-token character, never mid-run.
+const FILE_TOKEN_RE = /(?<![A-Za-z0-9._/-])(?:(?:\.{1,2}\/)*(?:references|templates|scripts|assets)\/[A-Za-z0-9._/-]+|(?:\.{1,2}\/)*[A-Za-z0-9_][A-Za-z0-9._-]*(?:\/[A-Za-z0-9._-]+)*\.[A-Za-z0-9]+)/g
 const SUPPORT_SHAPED_RE = /^(?:\.{1,2}\/)*(?:references|templates|scripts|assets)\//
 const TOKEN_CHAR_RE = /[A-Za-z0-9._/-]/
 const FENCE_RE = /^\s*(`{3,}|~{3,})/

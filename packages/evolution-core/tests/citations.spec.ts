@@ -199,5 +199,14 @@ describe('scanBodyHooks (design §5.6)', () => {  it('accepts a sanctioned hook 
   it('reads CRLF bodies and deduplicates repeated hooks', () => {
     expect(scanBodyHooks('- 症状 → references/x.md\r\n- 另一症状 → references/x.md\r\n').targets).toEqual(['references/x.md'])
   })
+  it('scans a long token run in linear time (no regex restart per offset)', () => {
+    // Regression: the file-base token regex used to retry an unbounded
+    // quantifier from every character, making one 200k-char line take minutes.
+    const started = performance.now()
+    const report = scan('y'.repeat(200_000))
+    expect(report.refs).toEqual([])
+    expect(performance.now() - started).toBeLessThan(2_000)
+  })
+
 })
 
