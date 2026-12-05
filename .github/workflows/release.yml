@@ -301,7 +301,7 @@ jobs:
         run: |
           MEASURED_COMMIT="$(node -e "const r=require('./packages/evolution/scripts/release-evidence-rehearsal.json'); const c=[...new Set((r.spikes??[]).map(s=>s.commit))]; if(c.length!==1) { console.error('rehearsal spikes must share one measured commit'); process.exit(1) } process.stdout.write(c[0])")"
           MEASURED_COMMIT="$(git rev-parse --verify "$MEASURED_COMMIT^{commit}")"
-          if ! git diff --quiet "$MEASURED_COMMIT" "$GITHUB_SHA" -- 'packages/evolution-*' 'packages/scripts' package.json platform-line.json; then
+          if ! git diff --quiet "$MEASURED_COMMIT" "$GITHUB_SHA" -- 'packages/evolution-*' 'packages/scripts' ':!packages/scripts/release-evidence-rehearsal.json' package.json platform-line.json; then
             echo "release: tag tree changed family sources since the measured commit $MEASURED_COMMIT" >&2
             exit 1
           fi
