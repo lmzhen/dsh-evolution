@@ -114,6 +114,7 @@ jobs:
           upstream_ref: ${{ needs.platform-line.outputs.upstream_ref }}
           node_version: '24'
           artifact_suffix: released
+          install_smoke: 'true'
           npm_scope: ${{ env.NPM_SCOPE }}
 
   compat-check-node22:
@@ -230,7 +231,7 @@ jobs:
   publish:
     name: publish
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [platform-line, compat-check, compat-check-node22, cohort-check, cohort-evidence, desktop-install]
+    needs: [platform-line, pack, compat-check, compat-check-node22, cohort-check, cohort-evidence, desktop-install]
     runs-on: ubuntu-latest
     environment: npm-publish
     permissions:
@@ -260,6 +261,22 @@ jobs:
           name: evolution-scripts-released
           path: packages/evolution/scripts
 
+      # P2-37: the Windows lane consumes `evolution-dist-pack` while publish
+      # consumes `evolution-dist-released`; two independent packs must be the
+      # same bytes or the gate could be green on bytes this release never ships.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: evolution-dist-pack
+          path: ${{ runner.temp }}/dist-pack
+
+      - name: Assert packed and released tarballs are byte-identical
+        shell: bash
+        run: |
+          set -euo pipefail
+          diff -u \
+            <(cd packages/evolution/dist && sha256sum *.tgz | sort) \
+            <(cd "$RUNNER_TEMP/dist-pack" && sha256sum *.tgz | sort)
+
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: cohort-evidence
@@ -284,7 +301,7 @@ jobs:
         run: |
           MEASURED_COMMIT="$(node -e "const r=require('./packages/evolution/scripts/release-evidence-rehearsal.json'); const c=[...new Set((r.spikes??[]).map(s=>s.commit))]; if(c.length!==1) { console.error('rehearsal spikes must share one measured commit'); process.exit(1) } process.stdout.write(c[0])")"
           MEASURED_COMMIT="$(git rev-parse --verify "$MEASURED_COMMIT^{commit}")"
-          if ! git diff --quiet "$MEASURED_COMMIT" "$GITHUB_SHA" -- 'packages/evolution-*' package.json platform-line.json; then
+          if ! git diff --quiet "$MEASURED_COMMIT" "$GITHUB_SHA" -- 'packages/evolution-*' 'packages/scripts' package.json platform-line.json; then
             echo "release: tag tree changed family sources since the measured commit $MEASURED_COMMIT" >&2
             exit 1
           fi

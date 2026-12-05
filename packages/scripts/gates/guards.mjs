@@ -502,8 +502,8 @@ export const guards = [
   gate("gate-73", {
     kind: "script",
     tree: "overlay",
-    title: "node packages/evolution/scripts/verify-requirements.mjs packages/evolution",
-    argv: ["node","packages/evolution/scripts/verify-requirements.mjs","packages/evolution"],
+    title: "node packages/evolution/scripts/verify-requirements.mjs packages/evolution --strict",
+    argv: ["node","packages/evolution/scripts/verify-requirements.mjs","packages/evolution","--strict"],
     lanes: ["local","ci-static"],
   }),
 

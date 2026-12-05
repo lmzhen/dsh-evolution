@@ -7,10 +7,10 @@
 
 | total | satisfied | partial | gap | n/a | unverified | docDrift | scored |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 251 | 240 | 1 | 0 | 1 | 9 | 0 | 222 |
+| 251 | 250 | 0 | 0 | 1 | 0 | 0 | 222 |
 
 历史审计基线（gap-report.md (0.30.24)）：total 251 / satisfied 186 / partial 50 / gap 4 / drift 3 / n/a 1 / unverified 7。
-当前证据计算：satisfied 240 / partial 1 / gap 0 / drift 0 / n/a 1 / unverified 9。
+当前证据计算：satisfied 250 / partial 0 / gap 0 / drift 0 / n/a 1 / unverified 0。
 
 ## 权威顺序
 
@@ -182,7 +182,7 @@ scan 处理候选集全部对，无 per-run 对数上限；按候选分数降序
 
 | ID | 状态 | 优先级 | 权威 | owner | 需求 |
 | --- | --- | --- | --- | --- | --- |
-| FR-CAND-01 | partial | P0 | v1 | evolution-merge | 严格复用原筛选 pipeline ①–⑤，不另写一套 |
+| FR-CAND-01 | satisfied | P0 | v1 | evolution-merge | 严格复用原筛选 pipeline ①–⑤，不另写一套 |
 | FR-CAND-02 | satisfied | P0 | v1 | evolution-merge | ⑤ judge 保留为候选闸门 |
 | FR-CAND-03 | satisfied | P0 | v1 | evolution-merge | L0/L1 KEEP 只进报告，不进第 1 轮 |
 | FR-CAND-04 | satisfied | P0 | v1 | evolution-merge | L2 MERGE/UNDECIDED 进第 1 轮 |
@@ -196,7 +196,7 @@ scan 处理候选集全部对，无 per-run 对数上限；按候选分数降序
 严格复用原筛选 pipeline ①–⑤，不另写一套
 
 - AC-1 stage 顺序与原 pipeline 一致；输入输出可对照 → pass (A)
-- AC-2 筛选 pipeline ①–⑤ 实质流程冻结：阶段顺序、输入输出、模型/权重/阈值/过滤/评分/判定、影响候选集/排序的选择策略不得修改；仅包装/加载/错误边界/诊断/IO/测试/非筛选适配可动，须 parity 证明候选集、顺序、分数、判定完全一致 → missing
+- AC-2 筛选 pipeline ①–⑤ 实质流程冻结：阶段顺序、输入输出、模型/权重/阈值/过滤/评分/判定、影响候选集/排序的选择策略不得修改；仅包装/加载/错误边界/诊断/IO/测试/非筛选适配可动，须 parity 证明候选集、顺序、分数、判定完全一致 → pass (A)
 
 ### FR-CAND-02 ⑤ judge 保留为候选闸门
 
@@ -695,9 +695,9 @@ approve 前重新 resolve/校验；source-gone 从 active 队列清除；target-
 | FR-UI-11 | satisfied | P1 | v1 | evolution-merge-ui | 面板获得焦点时刷新；不要求轮询 |
 | FR-UI-12 | satisfied | P1 | v1 | evolution-merge-ui | 本次运行区显示 stage/进度/失败/结束时间；待合并行的 staging 现场在行上显示 |
 | FR-UI-13 | satisfied | P1 | v1 | evolution-merge-ui | 面板 v1 只 all；preset 命令 fallback；host-only 明确 E-323 |
-| V2-UI-01 | unverified | P2 | v2 | evolution-merge-ui | 四队列 + counts.active/expired 分离；expired 只读可见、不计数；pending-expired 有 pair/discard 出口；skipped-ttl 标 expired 不删 |
-| V2-UI-02 | unverified | P2 | v2 | evolution-merge-ui | summary 仅在 pending，三槽 a/b/rationale 可空；host 不出中文占位；缺失由 client locale 显示“无摘要” |
-| V2-UI-03 | unverified | P2 | v2 | evolution-merge-ui | host 只给事实/code，client 管 locale/三态/actions；doctor/body/history 独立；body/history 读面保留 |
+| V2-UI-01 | satisfied | P2 | v2 | evolution-merge-ui | 四队列 + counts.active/expired 分离；expired 只读可见、不计数；pending-expired 有 pair/discard 出口；skipped-ttl 标 expired 不删 |
+| V2-UI-02 | satisfied | P2 | v2 | evolution-merge-ui | summary 仅在 pending，三槽 a/b/rationale 可空；host 不出中文占位；缺失由 client locale 显示“无摘要” |
+| V2-UI-03 | satisfied | P2 | v2 | evolution-merge-ui | host 只给事实/code，client 管 locale/三态/actions；doctor/body/history 独立；body/history 读面保留 |
 | GAP-UI-01 | satisfied | P1 | v2 | evolution-merge-ui | loading/空/失败三态互斥（FR-UI-02/03） |
 | GAP-UI-02 | satisfied | P1 | v2 | evolution-merge-ui | locale 完整：failure*、stage.verify/screening/settle、origin.system；t 支持插值（FR-UI-04） |
 | GAP-UI-03 | satisfied | P1 | v2 | evolution-merge-ui | focus/visibilitychange 刷新（FR-UI-05） |
@@ -790,19 +790,19 @@ UI 三态互斥：读取中/空/失败
 
 四队列 + counts.active/expired 分离；expired 只读可见、不计数；pending-expired 有 pair/discard 出口；skipped-ttl 标 expired 不删
 
-- AC-1 四队列 + counts.active/expired 分离；expired 只读可见、不计数；pending-expired 有 pair/discard 出口；skipped-ttl 标 expired 不删 → missing
+- AC-1 四队列 + counts.active/expired 分离；expired 只读可见、不计数；pending-expired 有 pair/discard 出口；skipped-ttl 标 expired 不删 → pass (A)
 
 ### V2-UI-02 summary 仅在 pending，三槽 a/b/rationale 可空；host 不出中文占位；缺失由 client locale 显示...
 
 summary 仅在 pending，三槽 a/b/rationale 可空；host 不出中文占位；缺失由 client locale 显示“无摘要”
 
-- AC-1 summary 仅在 pending，三槽 a/b/rationale 可空；host 不出中文占位；缺失由 client locale 显示“无摘要” → missing
+- AC-1 summary 仅在 pending，三槽 a/b/rationale 可空；host 不出中文占位；缺失由 client locale 显示“无摘要” → pass (A)
 
 ### V2-UI-03 host 只给事实/code，client 管 locale/三态/actions；doctor/body/history 独立；body/h...
 
 host 只给事实/code，client 管 locale/三态/actions；doctor/body/history 独立；body/history 读面保留
 
-- AC-1 host 只给事实/code，client 管 locale/三态/actions；doctor/body/history 独立；body/history 读面保留 → missing
+- AC-1 host 只给事实/code，client 管 locale/三态/actions；doctor/body/history 独立；body/history 读面保留 → pass (A)
 
 ### GAP-UI-01 loading/空/失败三态互斥（FR-UI-02/03）
 
@@ -1171,13 +1171,13 @@ wire/命令面版本化（v2.1）
 
 | ID | 状态 | 优先级 | 权威 | owner | 需求 |
 | --- | --- | --- | --- | --- | --- |
-| V2-EXEC-01 | unverified | P2 | v2 | evolution-merge | staging 在 decide 之后：agent1 只读源，不建 staging；pending 不产生 staging；approve 后重新 resolve 活树，再复制两源到 staging |
-| V2-LIFE-01 | unverified | P2 | v2 | evolution-merge | undo 的 --run 必填，省略不猜最新；--retry 是布尔 flag，不进取值参数表 |
+| V2-EXEC-01 | satisfied | P2 | v2 | evolution-merge | staging 在 decide 之后：agent1 只读源，不建 staging；pending 不产生 staging；approve 后重新 resolve 活树，再复制两源到 staging |
+| V2-LIFE-01 | satisfied | P2 | v2 | evolution-merge | undo 的 --run 必填，省略不猜最新；--retry 是布尔 flag，不进取值参数表 |
 | V2-DATA-01 | satisfied | P2 | v2 | evolution-merge | 一个 merge unit + 底层 per-skill mutations（1+N）；merge unit 记 target+sources+runId；不新增 merge 级事件流 |
-| V2-DATA-02 | unverified | P2 | v2 | evolution-merge | pending/skipped 用单 evolution/merge-state.json，作为三文件设计的显式例外；runs 仍走 run registry；必须配损坏/备份/迁移保障 |
-| V2-WIRE-01 | unverified | P2 | v2 | evolution-merge | 查询面拆 7 个版本化信封：Facts、QueuePage、RunView+RunDetail、RunsView、BodyView、HistoryView、DoctorView；wireVersion=1，全部携带；status/runs 用 RunView，doctor 独立、面板不请求 |
-| V2-WIRE-02 | unverified | P2 | v2 | evolution-merge | ActionRef[]{id,command,confirm,enabled,disabledReason}；CommandSpec 只放 JSON-safe schema/actions/fallback，handler map 另层，CommandSurface 版本化；/merge 别名 0.31 弃用提示、0.32 删除 |
-| V2-QUERY-01 | unverified | P2 | v2 | evolution-merge | MergeFacts 纯读、Reconcile 唯一写、共用同一派生；GET 零写；读时收敛只派生不落盘 |
+| V2-DATA-02 | satisfied | P2 | v2 | evolution-merge | pending/skipped 用单 evolution/merge-state.json，作为三文件设计的显式例外；runs 仍走 run registry；必须配损坏/备份/迁移保障 |
+| V2-WIRE-01 | satisfied | P2 | v2 | evolution-merge | 查询面拆 7 个版本化信封：Facts、QueuePage、RunView+RunDetail、RunsView、BodyView、HistoryView、DoctorView；wireVersion=1，全部携带；status/runs 用 RunView，doctor 独立、面板不请求 |
+| V2-WIRE-02 | satisfied | P2 | v2 | evolution-merge | ActionRef[]{id,command,confirm,enabled,disabledReason}；CommandSpec 只放 JSON-safe schema/actions/fallback，handler map 另层，CommandSurface 版本化；/merge 别名 0.31 弃用提示、0.32 删除 |
+| V2-QUERY-01 | satisfied | P2 | v2 | evolution-merge | MergeFacts 纯读、Reconcile 唯一写、共用同一派生；GET 零写；读时收敛只派生不落盘 |
 | GAP-P0-01 | satisfied | P0 | v2 | evolution-merge | approve/resume 必须后台，命令立即返回 run id（FR-RUN-02/FR-APP-07） |
 | GAP-P0-02 | satisfied | P0 | v2 | evolution-merge | 提交期保护/范围链：target 必须 family-managed；pinned 在 marker-after-snapshot 后仍拒（FR-SCOPE-01/02、FR-LIFE-04） |
 | GAP-P0-03 | satisfied | P0 | v2 | evolution-merge | 崩溃恢复不得回滚已提交 merge；journal 记录真实分段；恢复先读 receipt/unit（FR-LIFE-02、FR-VAL-08） |
@@ -1188,13 +1188,13 @@ wire/命令面版本化（v2.1）
 
 staging 在 decide 之后：agent1 只读源，不建 staging；pending 不产生 staging；approve 后重新 resolve 活树，再复制两源到 staging
 
-- AC-1 staging 在 decide 之后：agent1 只读源，不建 staging；pending 不产生 staging；approve 后重新 resolve 活树，再复制两源到 staging → missing
+- AC-1 staging 在 decide 之后：agent1 只读源，不建 staging；pending 不产生 staging；approve 后重新 resolve 活树，再复制两源到 staging → pass (A)
 
 ### V2-LIFE-01 undo 的 --run 必填，省略不猜最新；--retry 是布尔 flag，不进取值参数表
 
 undo 的 --run 必填，省略不猜最新；--retry 是布尔 flag，不进取值参数表
 
-- AC-1 undo 的 --run 必填，省略不猜最新；--retry 是布尔 flag，不进取值参数表 → missing
+- AC-1 undo 的 --run 必填，省略不猜最新；--retry 是布尔 flag，不进取值参数表 → pass (A)
 
 ### V2-DATA-01 一个 merge unit + 底层 per-skill mutations（1+N）；merge unit 记 target+sources...
 
@@ -1206,25 +1206,25 @@ undo 的 --run 必填，省略不猜最新；--retry 是布尔 flag，不进取�
 
 pending/skipped 用单 evolution/merge-state.json，作为三文件设计的显式例外；runs 仍走 run registry；必须配损坏/备份/迁移保障
 
-- AC-1 pending/skipped 用单 evolution/merge-state.json，作为三文件设计的显式例外；runs 仍走 run registry；必须配损坏/备份/迁移保障 → missing
+- AC-1 pending/skipped 用单 evolution/merge-state.json，作为三文件设计的显式例外；runs 仍走 run registry；必须配损坏/备份/迁移保障 → pass (A)
 
 ### V2-WIRE-01 查询面拆 7 个版本化信封：Facts、QueuePage、RunView+RunDetail、RunsView、BodyView、Histo...
 
 查询面拆 7 个版本化信封：Facts、QueuePage、RunView+RunDetail、RunsView、BodyView、HistoryView、DoctorView；wireVersion=1，全部携带；status/runs 用 RunView，doctor 独立、面板不请求
 
-- AC-1 查询面拆 7 个版本化信封：Facts、QueuePage、RunView+RunDetail、RunsView、BodyView、HistoryView、DoctorView；wireVersion=1，全部携带；status/runs 用 RunView，doctor 独立、面板不请求 → missing
+- AC-1 查询面拆 7 个版本化信封：Facts、QueuePage、RunView+RunDetail、RunsView、BodyView、HistoryView、DoctorView；wireVersion=1，全部携带；status/runs 用 RunView，doctor 独立、面板不请求 → pass (A)
 
 ### V2-WIRE-02 ActionRef[]{id,command,confirm,enabled,disabledReason}；CommandSpec 只放 J...
 
 ActionRef[]{id,command,confirm,enabled,disabledReason}；CommandSpec 只放 JSON-safe schema/actions/fallback，handler map 另层，CommandSurface 版本化；/merge 别名 0.31 弃用提示、0.32 删除
 
-- AC-1 ActionRef[]{id,command,confirm,enabled,disabledReason}；CommandSpec 只放 JSON-safe schema/actions/fallback，handler map 另层，CommandSurface 版本化；/merge 别名 0.31 弃用提示、0.32 删除 → missing
+- AC-1 ActionRef[]{id,command,confirm,enabled,disabledReason}；CommandSpec 只放 JSON-safe schema/actions/fallback，handler map 另层，CommandSurface 版本化；/merge 别名 0.31 弃用提示、0.32 删除 → pass (A)
 
 ### V2-QUERY-01 MergeFacts 纯读、Reconcile 唯一写、共用同一派生；GET 零写；读时收敛只派生不落盘
 
 MergeFacts 纯读、Reconcile 唯一写、共用同一派生；GET 零写；读时收敛只派生不落盘
 
-- AC-1 MergeFacts 纯读、Reconcile 唯一写、共用同一派生；GET 零写；读时收敛只派生不落盘 → missing
+- AC-1 MergeFacts 纯读、Reconcile 唯一写、共用同一派生；GET 零写；读时收敛只派生不落盘 → pass (A)
 
 ### GAP-P0-01 approve/resume 必须后台，命令立即返回 run id（FR-RUN-02/FR-APP-07）
 

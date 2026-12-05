@@ -5,7 +5,7 @@
   "sourceCommit": "2238f96",
   "sourceTreeHash": "63f5701e43c9dd86f5ce88022f96ed066d3dd853",
   "vendorManifestHash": "ff2a7654f2f75e6245c3c9381bea982dd20ad48bc64cbac5816b4913806d40cd",
-  "vendorFileCount": 324,
+  "vendorFileCount": 325,
   "testPatchSet": [
     {
       "path": "node/parity/align.js",
@@ -1894,5 +1894,8 @@
         "sha256": "df90f4d7dd1022f6906329bbb859d91ad3906e2be15dad050ee429e3930d3a96"
       }
     ]
-  }
+  },
+  "excludedPaths": [
+    "node/docs/contracts.md"
+  ]
 }

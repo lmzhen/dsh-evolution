@@ -107,7 +107,7 @@ The same registry decides each row's lane (`local`/`pre-tag`/`ci-static`/`ci-uni
 | 70 | node packages/evolution/scripts/smoke-packed-install.mjs packages/evolution/dist --assets-only | overlay |
 | 71 | node packages/evolution/scripts/verify-layout-sync.mjs packages/evolution/scripts ../packages/scripts | overlay |
 | 72 | node packages/evolution/scripts/verify-probes.mjs packages/evolution | overlay |
-| 73 | node packages/evolution/scripts/verify-requirements.mjs packages/evolution | overlay |
+| 73 | node packages/evolution/scripts/verify-requirements.mjs packages/evolution --strict | overlay |
 | 74 | node packages/scripts/verify-line-identity.mjs --manifest packages/scripts/files/line-manifest.json --strict | mirror |
 | 75 | retired: the duplicate graph-edges self-test row; gate-42 now includes a live fixture evaluation | overlay |
 | 76 | node packages/scripts/verify-health-admission.mjs | mirror |

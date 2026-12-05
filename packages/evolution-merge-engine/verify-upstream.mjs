@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('.', import.meta.url))
@@ -7,6 +7,30 @@ const doc = JSON.parse(readFileSync(join(root, 'UPSTREAM.json'), 'utf8'))
 const sha = b => createHash('sha256').update(b).digest('hex')
 let bad = 0
 const patched = new Map([...(doc.testPatchSet ?? []), ...(doc.sourcePatchSet ?? [])].map(x => [x.path, x]))
+// P2-07: the manifest must describe the WHOLE vendor tree. Checking only the
+// declared files let a deleted row (or an undeclared file) pass while the
+// printed count stayed a self-report.
+const walk = (dir, rel = '') => {
+  const out = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const next = rel === '' ? entry.name : rel + '/' + entry.name
+    if (entry.isDirectory()) out.push(...walk(join(dir, entry.name), next))
+    else out.push('node/' + next)
+  }
+  return out
+}
+const vendorRoot = join(root, 'vendor', 'skill-merge-pipeline')
+const diskPaths = new Set(existsSync(vendorRoot) ? walk(vendorRoot) : [])
+const excludedPaths = new Set(Array.isArray(doc.excludedPaths) ? doc.excludedPaths : [])
+const declaredPaths = new Set([
+  ...(doc.files ?? []).map(entry => entry.path),
+  ...(doc.testPatchSet ?? []).map(entry => entry.path),
+  ...(doc.sourcePatchSet ?? []).map(entry => entry.path),
+  ...excludedPaths,
+])
+for (const path of diskPaths) if (!declaredPaths.has(path)) { console.error('UNDECLARED VENDOR FILE', path); bad++ }
+for (const path of declaredPaths) if (!diskPaths.has(path)) { console.error('MISSING VENDOR FILE', path); bad++ }
+if (doc.vendorFileCount !== diskPaths.size) { console.error('VENDOR COUNT MISMATCH declared=' + String(doc.vendorFileCount) + ' measured=' + String(diskPaths.size)); bad++ }
 const SOURCE_PATCH_ALLOWLIST = new Set([
   'node/src/scan.js',
   'node/src/stages/rerank.js',

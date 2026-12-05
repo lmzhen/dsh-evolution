@@ -105,7 +105,11 @@ function evaluate(faces, readerOverride) {
   // E16 planned channel: what a PLANNED change would add to the catalog (status=planned), so the
   // cost of P2a is on the same ledger as the live resident bytes instead of invisible.
   const plannedFile = parseArgs(process.argv.slice(2)).planned
-  const plannedChars = plannedFile === null ? null : plannedResidentChars(plannedFile)
+  // Three states, not two (P2-47): absent channel, measured rows, or INVALID
+  // input. An invalid planned table must be red; null alone used to read as
+  // "not provided" and silently disabled the cost channel.
+  const plannedProbe = plannedFile === null ? undefined : plannedResidentChars(plannedFile)
+  const plannedChars = plannedProbe ?? null
   const scan = faces.map((f) => ({ ...f, skills: discovery.discoverSkillFiles(f.root), missing: !existsSync(f.root) }))
   const known = new Set()
   for (const s of scan) for (const k of s.skills) known.add(k.name)
@@ -148,7 +152,8 @@ function evaluate(faces, readerOverride) {
   }
   let exit = 0
   let reason = 'ok'
-  if (reader === 'unavailable') { exit = 2; reason = 'reader-unavailable' }
+  if (plannedFile !== null && plannedProbe === null) { exit = 1; reason = 'planned-invalid' }
+  else if (reader === 'unavailable') { exit = 2; reason = 'reader-unavailable' }
   else if (readFailures.length > 0) { exit = 2; reason = 'read-failed' }
   else if (edges === 0 || skills === 0) { exit = 2; reason = 'no-edges' }
   else if (dangling > 0 || selfRef > 0) { exit = 1; reason = selfRef > 0 ? 'self-ref' : 'dangling' }

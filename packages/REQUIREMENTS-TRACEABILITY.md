@@ -25,7 +25,7 @@
 | FR-RUN-09 | satisfied | P1 | v1 | evolution-merge | 1 | pass:A |
 | FR-RUN-10 | satisfied | P1 | v1 | evolution-merge | 1 | pass:A |
 | FR-RUN-11 | satisfied | P0 | v1 | evolution-merge | 1 | pass:A |
-| FR-CAND-01 | partial | P0 | v1 | evolution-merge | 2 | pass:A, missing |
+| FR-CAND-01 | satisfied | P0 | v1 | evolution-merge | 2 | pass:A, pass:A |
 | FR-CAND-02 | satisfied | P0 | v1 | evolution-merge | 1 | pass:A |
 | FR-CAND-03 | satisfied | P0 | v1 | evolution-merge | 1 | pass:A |
 | FR-CAND-04 | satisfied | P0 | v1 | evolution-merge | 1 | pass:A |
@@ -105,9 +105,9 @@
 | FR-UI-11 | satisfied | P1 | v1 | evolution-merge-ui | 1 | pass:A |
 | FR-UI-12 | satisfied | P1 | v1 | evolution-merge-ui | 1 | pass:A |
 | FR-UI-13 | satisfied | P1 | v1 | evolution-merge-ui | 1 | pass:A |
-| V2-UI-01 | unverified | P2 | v2 | evolution-merge-ui | 1 | missing |
-| V2-UI-02 | unverified | P2 | v2 | evolution-merge-ui | 1 | missing |
-| V2-UI-03 | unverified | P2 | v2 | evolution-merge-ui | 1 | missing |
+| V2-UI-01 | satisfied | P2 | v2 | evolution-merge-ui | 1 | pass:A |
+| V2-UI-02 | satisfied | P2 | v2 | evolution-merge-ui | 1 | pass:A |
+| V2-UI-03 | satisfied | P2 | v2 | evolution-merge-ui | 1 | pass:A |
 | GAP-UI-01 | satisfied | P1 | v2 | evolution-merge-ui | 1 | pass:A |
 | GAP-UI-02 | satisfied | P1 | v2 | evolution-merge-ui | 1 | pass:A |
 | GAP-UI-03 | satisfied | P1 | v2 | evolution-merge-ui | 1 | pass:A |
@@ -159,13 +159,13 @@
 | NFR-08 | satisfied | P1 | v1 | evolution-merge | 1 | pass:A |
 | NFR-09 | satisfied | P1 | v2 | evolution-merge | 1 | pass:A |
 | NFR-10 | satisfied | P1 | v2 | evolution-merge | 1 | pass:A |
-| V2-EXEC-01 | unverified | P2 | v2 | evolution-merge | 1 | missing |
-| V2-LIFE-01 | unverified | P2 | v2 | evolution-merge | 1 | missing |
+| V2-EXEC-01 | satisfied | P2 | v2 | evolution-merge | 1 | pass:A |
+| V2-LIFE-01 | satisfied | P2 | v2 | evolution-merge | 1 | pass:A |
 | V2-DATA-01 | satisfied | P2 | v2 | evolution-merge | 1 | pass:A |
-| V2-DATA-02 | unverified | P2 | v2 | evolution-merge | 1 | missing |
-| V2-WIRE-01 | unverified | P2 | v2 | evolution-merge | 1 | missing |
-| V2-WIRE-02 | unverified | P2 | v2 | evolution-merge | 1 | missing |
-| V2-QUERY-01 | unverified | P2 | v2 | evolution-merge | 1 | missing |
+| V2-DATA-02 | satisfied | P2 | v2 | evolution-merge | 1 | pass:A |
+| V2-WIRE-01 | satisfied | P2 | v2 | evolution-merge | 1 | pass:A |
+| V2-WIRE-02 | satisfied | P2 | v2 | evolution-merge | 1 | pass:A |
+| V2-QUERY-01 | satisfied | P2 | v2 | evolution-merge | 1 | pass:A |
 | GAP-P0-01 | satisfied | P0 | v2 | evolution-merge | 1 | pass:A |
 | GAP-P0-02 | satisfied | P0 | v2 | evolution-merge | 1 | pass:A |
 | GAP-P0-03 | satisfied | P0 | v2 | evolution-merge | 1 | pass:A |
