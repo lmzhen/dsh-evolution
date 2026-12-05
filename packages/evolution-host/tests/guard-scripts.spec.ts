@@ -23,6 +23,7 @@ it('doctor.ts EVOLUTION_BUNDLE_TAILS matches lib-family-packages EVOLUTION_BUNDL
   const lib = await import(pathToFileURL(join(scripts, 'lib-family-packages.mjs')).href) as { EVOLUTION_BUNDLE_TAILS: string[] }
   const doctorSource = await import(new URL('../../evolution-commands/src/doctor.ts', import.meta.url).href) as { EVOLUTION_BUNDLE_TAILS: Set<string> }
   expect([...doctorSource.EVOLUTION_BUNDLE_TAILS].sort()).toEqual([...lib.EVOLUTION_BUNDLE_TAILS].sort())
+  expect(lib.EVOLUTION_BUNDLE_TAILS).toContain('dsh-evolution-preset')
 })
 const closure = join(scripts, 'verify-dependency-closure.mjs')
 const archGuards = join(scripts, 'verify-arch-guards.mjs')

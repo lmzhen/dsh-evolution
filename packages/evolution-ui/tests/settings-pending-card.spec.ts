@@ -76,6 +76,8 @@ describe('the pending card state machine', () => {
   it('separates an empty window from a read that has not answered', () => {
     expect(loaded(INITIAL_PENDING_STATE, []).view).toEqual({ kind: 'empty' })
     expect(loaded(INITIAL_PENDING_STATE, [row()]).view).toEqual({ kind: 'ready', rows: [row()] })
+    const crossed = loaded(INITIAL_PENDING_STATE, [row({ status: 'pending' }), row({ status: 'executing' })])
+    expect(crossed.view).toEqual({ kind: 'ready', rows: [row({ status: 'executing' })] })
   })
 
   it('keeps the reason of a failed read and the sentence of a refusal', () => {

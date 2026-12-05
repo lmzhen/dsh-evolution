@@ -93,6 +93,8 @@ describe('merge-ui client api', () => {
     expect(await decide('mr_a', 'approve', 's1')).toMatchObject({ ok: false, failure: { kind: 'problem', code: 'unauthenticated', status: 401 } })
     vi.stubGlobal('fetch', vi.fn(async () => answer({}, 404)))
     expect(await decide('mr_a', 'approve', 's1')).toMatchObject({ ok: false, failure: { kind: 'problem', code: 'unmounted', status: 404 } })
+    vi.stubGlobal('fetch', vi.fn(async () => answer({ code: 'row-not-pending', message: 'row is not pending' }, 400)))
+    expect(await decide('mr_a', 'approve', 's1')).toMatchObject({ ok: false, failure: { kind: 'problem', code: 'refused', status: 400, wireCode: 'row-not-pending', message: 'row is not pending' } })
   })
 })
 
