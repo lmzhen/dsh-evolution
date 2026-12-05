@@ -749,6 +749,23 @@ function partialToolResults(error: unknown): readonly ReviewToolOutcome[] | unde
   return Array.isArray(partial?.results) ? partial.results as readonly ReviewToolOutcome[] : undefined
 }
 
+/** Classify a PTC nested dispatch into the same action ledger as a native call. */
+export function ptcNestedAction(name: unknown, args: unknown, isError: unknown): ReviewAction | undefined {
+  if (name !== 'skill_manage' && name !== 'memory') return undefined
+  const value = args as { name?: unknown; target?: unknown } | null | undefined
+  const target = typeof value?.name === 'string'
+    ? value.name
+    : typeof value?.target === 'string'
+      ? value.target
+      : name
+  return {
+    type: name === 'memory' ? 'memory' : 'skill',
+    action: name,
+    target,
+    status: isError === true ? 'error' : 'ok',
+  }
+}
+
 /** Classify a skill-write tool error without importing the write service's enum. */
 function skillErrorKind(text: string): 'stale' | 'busy' | 'unobserved' | 'ambiguous' | 'not-found' | undefined {
   if (/SKILL_STALE_VERSION/.test(text)) return 'stale'

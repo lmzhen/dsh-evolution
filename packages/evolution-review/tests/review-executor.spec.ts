@@ -4,7 +4,7 @@ import { createUserMessage, projectToolUpdates, ToolCallId } from '@deepseek-ai/
 import type { ContentBlock, GenerateOptions, Message, StreamChunk } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import type { EpochHeader } from '@deepseek-ai/dsh-session'
-import { captureReviewBoundary, runReview, waitForReview } from '../src/review-executor.ts'
+import { captureReviewBoundary, ptcNestedAction, runReview, waitForReview } from '../src/review-executor.ts'
 import type { ReviewBoundary, ReviewBoundarySource, ReviewLlmPort, ReviewParent, ReviewToolPort } from '../src/review-executor.ts'
 import { nativeReviewToolChannel } from '../src/review-tool-channel.ts'
 import type { ReviewToolChannel } from '../src/review-tool-channel.ts'
@@ -124,6 +124,12 @@ it('aborts review_wait immediately instead of sleeping out its timeout (P2-16)',
   setTimeout(() => controller.abort(), 10)
   await expect(waiting).rejects.toThrow('review_wait aborted')
   expect(Date.now() - started).toBeLessThan(1_000)
+})
+
+it('derives native-shaped actions for PTC nested writes (P2-12)', () => {
+  expect(ptcNestedAction('skill_manage', { name: 'probe' }, false)).toEqual({ type: 'skill', action: 'skill_manage', target: 'probe', status: 'ok' })
+  expect(ptcNestedAction('memory', { target: 'notes' }, true)).toEqual({ type: 'memory', action: 'memory', target: 'notes', status: 'error' })
+  expect(ptcNestedAction('read', { name: 'probe' }, false)).toBeUndefined()
 })
 
 describe('captureReviewBoundary', () => {

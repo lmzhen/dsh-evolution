@@ -9,7 +9,7 @@ import z from '@deepseek-ai/schemastery'
 import { randomUUID } from 'node:crypto'
 import { createUserMessage } from '@deepseek-ai/dsh-evolution-platform/values'
 import type { Agent, ContextFormed } from '@deepseek-ai/dsh-evolution-platform/contract'
-import { AUX_COMPLETION_INSTRUCTION, captureReviewBoundary, runReview, type ReviewAction, type ReviewBoundary, type ReviewReport, type ReviewRoundTrace } from './review-executor.ts'
+import { AUX_COMPLETION_INSTRUCTION, captureReviewBoundary, ptcNestedAction, runReview, type ReviewAction, type ReviewBoundary, type ReviewReport, type ReviewRoundTrace } from './review-executor.ts'
 import { nativeReviewToolChannel, type ReviewToolChannel } from './review-tool-channel.ts'
 import { PtcReviewToolHost } from './review-ptc-channel.ts'
 import { createReviewChildAgent } from '@deepseek-ai/dsh-evolution-platform/review-child'
@@ -1160,6 +1160,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     let leaseToken: { id: string; owner: string; runId: string; epoch: number } | undefined
     let leaseRenewTimer: ReturnType<typeof setInterval> | undefined
     let reviewChild: Awaited<ReturnType<typeof createReviewChildAgent>> | undefined
+    /** PTC nested writes are log-only session events; collect them for the action ledger. */
+    const ptcNestedActions = new Map<string, ReviewAction>()
+    let disposePtcNested: (() => void) | undefined
     let channel: (ReviewToolChannel & { dispose?(): void }) | undefined
     const reviewChildSessionId = (child: unknown): string | undefined => {
       const session = (child as { agent?: { session?: { id?: unknown } } } | undefined)?.agent?.session
@@ -1168,6 +1171,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // The single lifecycle teardown: timers, abort registration, review-child
     // scope, channel registration, mutation lease, then the kind+slot latch.
     const teardown = async (): Promise<void> => {
+      disposePtcNested?.()
+      disposePtcNested = undefined
       if (leaseRenewTimer !== undefined) { clearInterval(leaseRenewTimer); leaseRenewTimer = undefined }
       if (controller !== undefined) inFlightControllers.delete(controller)
       const childSessionId = reviewChildSessionId(reviewChild)
@@ -1251,6 +1256,18 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       if (reviewChild !== undefined && ptcToolHost !== undefined) {
         channel = await ptcToolHost.channel(reviewId, header.tools ?? [], reviewChild.agent, { provider: header.config.provider, model: header.config.model }, new Set([...AUX_TOOL_ALLOW, 'run_code', 'review_done', 'review_wait']), reviewChild.agent)
       }
+      const childSessionForActions = reviewChildSessionId(reviewChild)
+      if (childSessionForActions !== undefined) {
+        disposePtcNested = platformEvents(ctx).on('session/event', (eventSession, event) => {
+          if (String(eventSession.id) !== childSessionForActions || event.type !== 'tool/ptc-dispatch') return
+          const data = event.data as { subCallId?: unknown; name?: unknown; arguments?: unknown; isError?: unknown }
+          const action = ptcNestedAction(data.name, data.arguments, data.isError)
+          if (action === undefined) return
+          const subCallId = typeof data.subCallId === 'string' ? data.subCallId : ''
+          if (subCallId === '') return
+          ptcNestedActions.set(subCallId, action)
+        })
+      }
     } catch (error) {
       ctx.logger.warn('dsh-evolution-review: aux review setup failed: ' + (error instanceof Error ? error.message : String(error)))
       await teardown()
@@ -1300,7 +1317,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         // covers an executor bug, so no status can lose usage/requests/actions.
         status = result.status
         finalText = result.finalText
-        actions = [...result.actions]
+        actions = [...result.actions, ...ptcNestedActions.values()]
         requests = result.requests
         toolCalls = result.toolCalls
         waitCount = result.waitCount
