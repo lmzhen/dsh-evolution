@@ -249,6 +249,13 @@ function unreadableTarget(label: string, error: unknown): SkillActionResult {
 export interface SkillActionResult {
   ok: boolean
   message: string
+  /**
+   * Machine refusal code, when the mutator knows one. The approval replay maps
+   * `SKILL_STALE_VERSION` to a re-stageable refusal; everything else stays a
+   * generic replay failure. Only refusals that a caller can act on differently
+   * carry one; absent means "no typed reason".
+   */
+  code?: string
   path?: string
   /** Frontmatter keys auto-quoted for catalog-loadable YAML (0.3.11) — set
    * only when the write path modified the block. */
@@ -3526,8 +3533,11 @@ export class SkillLibrary {
    * that cannot match is refused before it is enqueued.
    *
    * The plan is deterministic over `(SKILL.md, moves, support listing,
-   * destination bytes)`; the approval flow binds those bytes with its tree
-   * digest, so the preview's projection and the replay's projection agree.
+   * destination bytes)` and CARRIES the input it was computed from
+   * (`RestructurePlan.source`): the approval seam stages this plan as its own
+   * `SkillWritePlan` (one write op per target, each with an `expect` CAS anchor),
+   * so the preview and the replay execute the same bytes without re-planning
+   * against a tree that may have moved on.
    * @param rawName - the skill name.
    * @param moves - the requested section moves.
    * @returns the projection, or the refusal a caller returns verbatim.
@@ -3585,6 +3595,7 @@ export class SkillLibrary {
     return {
       ok: true,
       plan: {
+        source: md,
         body: projected.body,
         markdown: joinFrontmatter(parts, projected.body),
         files: projected.files,
@@ -4171,8 +4182,12 @@ export class SkillLibrary {
           for (const write of sink.writes) {
             const before = write.expected
             const after = write.content
-            await this.audit(write.skill, write.auditAction, before, after, write.auditSummary, write.path, event.unitId, { sources: [{ skill: write.skill }] }, plan.origin, true)
-            this.notifyMutation({ action: write.auditAction as EvolutionSkillMutatedEvent['action'], name: write.skill, skillDir: this.dirOf(write.skill), ...(write.path === undefined ? {} : { file: write.target }) })
+            const auditAction = plan.auditAction ?? write.auditAction
+            // The plan's own identity: one multi-file action (restructure) is ONE
+            // history verb, and its host fallback summary must stay host-sourced.
+            const hostSummary = plan.hostSummary === undefined ? undefined : { text: plan.hostSummary, source: 'host' as const }
+            await this.audit(write.skill, auditAction, before, after, plan.hostSummary ?? write.auditSummary, write.path, event.unitId, { sources: [{ skill: write.skill }] }, plan.origin, true, hostSummary)
+            this.notifyMutation({ action: auditAction, name: write.skill, skillDir: this.dirOf(write.skill), ...(write.path === undefined ? {} : { file: write.target }) })
           }
         },
       },
@@ -4186,9 +4201,9 @@ export class SkillLibrary {
       ops: sink.writes.map(write => write.content === null
         ? { kind: 'delete' as const, target: write.target, expected: write.expected, skill: write.skill }
         : { kind: 'write' as const, target: write.target, content: write.content, expected: write.expected, skill: write.skill }),
-      auditAction: 'update',
+      auditAction: plan.auditAction ?? 'update',
       auditSummary: plan.summary ?? 'applied write plan',
-      eventAction: 'update',
+      eventAction: plan.auditAction ?? 'update',
     })
     if (!applied.ok) return { ok: false, message: applied.errors.map(error => error.message).join('；'), outcomes: [], ...(applied.warnings === undefined ? {} : { warnings: applied.warnings }) }
     await this.flushTreeUnits()

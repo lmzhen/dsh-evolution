@@ -69,3 +69,15 @@ replay：
 - approval-preview + tool-skill-manage：10 files / 121 tests passed；build 0。
 - extract 追加：暂存保存 `ExtractPlanDraft`，回放直接执行该 plan；`staged_tree_sha256` 覆盖 source/target。
 - tool-skill-manage 全量 10 files / 121 tests passed；build 0。
+
+## 6. 后续（2026-12-05，#29）：restructure 计划化，tree digest 退出 restructure
+
+issue #29 的 2b 根因是 restructure 只绑定“整树 digest”：任何兄弟写入都让记录永久不可批，且没有恢复动作。长期方案（`D:\dsh\_lab\issues\issue-29.json`）已经落地：
+
+- staging 调 `SkillLibrary.planRestructure`，把 `RestructurePlan` 转成完整 `SkillWritePlan`（body 写 op + 每个目标文件写 op，各自带 `expect` 当前版本 hash/absent；`plan.auditAction=restructure`、`hostSummary` 保留历史口径），存入 pending 的 `args.plan`。`RestructurePlan.source` 是计划输入字节，body 的 `expect` 即它的 contentHash，所以计划自带 CAS 锚。
+- preview 只校验并投影该 plan 的字节，不再按当前 body 重规划；失配返回 `{available:false, code:'STALE_VERSION'}`。
+- approval service 的失败改为结构化 `{ok:false, code, message}`（route 原样透传），删除中文正则猜确定性；`STALE_VERSION` 之外的重放失败统一 `REPLAY_FAILED`。
+- 新增 `ApprovalFace.restage(id)` + `POST /api/dsh-evolution/approval/restage` + `HOST_ROUTES.approval.restage`（20 endpoints）：在 claim 内按当前字节重算 plan，成功原地更新同一 pending 记录（保留 id、刷新 createdAt），失败不改记录；preview 校验不通过则拒绝；永不自动批准。UI 在 `STALE_VERSION` 时把卡片主操作换成“重新暂存”，成功后刷新并展示新预览。
+- restructure 的 `staged_tree_sha256` 分支与固定文案“请重新预览并暂存”已删除。
+
+**仍未计划化（明确退出条件）**：delete 与 extract 仍绑定输入树 digest——它们的写路径 plan 形态是 archive 与跨技能 `ExtractPlanDraft`，`SkillWritePlan` 尚无对应 op。等 `SkillWritePlan` 增加 archive 且 extract 暂存整技能 plan 后，`SkillWriteArgs.staged_tree_sha256`、`stagedTreeDigest` 与回放树校验一并删除；restructure 不得再回到该路径。

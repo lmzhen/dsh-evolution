@@ -5,25 +5,32 @@
  * projectors with the write path so a preview cannot advertise different bytes.
  * The plugin factory keeps the ctx-bound execution path (`executeCore`) and
  * imports these anchors/preview from here.
+ *
+ * 0.65 (issue #29): a staged record carries the SAME `SkillWritePlan` its replay
+ * executes. `previewSkillWrite` therefore validates that plan's per-target
+ * `expect` and projects the plan's bytes — it never re-plans against the current
+ * body (the pre-fix restructure preview did exactly that and could show a diff for
+ * a record approval would refuse). The only operations without a `SkillWritePlan`
+ * are delete/extract (they own archive/extract plan shapes on the write path);
+ * their previews read the stored operation directly.
  */
 import { contentHash, fuzzyPatch, isPresent, isUnknown } from '@deepseek-ai/dsh-evolution-core'
 import {
-  anchorVerdict,
   newSkillLibrary,
   normalizeFrontmatter,
   projectSectionEdit,
   skillBodyTarget,
   skillSupportTarget,
-  type SkillRestructureMove,
+  type RestructurePlan,
+  type SkillWriteOp,
   type SkillWritePlan,
-  type WriteAnchor,
   type WriteOrigin,
 } from '@deepseek-ai/dsh-evolution-core/skills'
 import { buildExtractPlanFromLibrary, projectExtractBodies, type SkillPlan } from '@deepseek-ai/dsh-evolution-core/extract'
 import type { PreviewAnswer } from '@deepseek-ai/dsh-evolution-approval'
 
 /** The library surface the preview reads (moved with the preview helpers). */
-export type PreviewLibrary = Pick<ReturnType<typeof newSkillLibrary>, 'root' | 'read' | 'model' | 'readSupportFile' | 'readSkillProbe' | 'readSupportFileProbe' | 'listSupportFiles' | 'planRestructure'>
+export type PreviewLibrary = Pick<ReturnType<typeof newSkillLibrary>, 'root' | 'read' | 'model' | 'readSupportFile' | 'readSkillProbe' | 'readSupportFileProbe' | 'listSupportFiles'>
 
 export interface SkillWriteArgs {
   action?: string
@@ -55,30 +62,44 @@ export interface SkillWriteArgs {
   dry_run?: boolean
   /** Apply a persisted extract proposal by id. */
   proposal_id?: string
-  /** v23 (AP-3): stage-time content hash of the target skill, attached to
-   * update/edit stagings so the replay can refuse a stale full-content
-   * overwrite (memory carries old_text for the same purpose). Absent on
-   * legacy records and on non-staging paths — the guard is opt-in. */
+  /**
+   * v23 (AP-3): stage-time content hash of the target skill.
+   *
+   * The approval flow's authoritative form is the plan: `stagedApprovalArgs`
+   * derives it from this anchor and the stored content (`planFromStaged`), and
+   * the replay/preview execute THAT plan. The field is still stored because the
+   * learning-graph staging path (`evolution-activity`) builds the record itself
+   * with an anchored operation only; keeping the anchor lets one derivation serve
+   * both producers.
+   *
+   * EXIT CONDITION: when the learning-graph path stores `plan` directly (or a
+   * shared staging builder it calls does), delete this field together with
+   * `planFromStaged`/`stagedAnchorOf` — the record's plan becomes the only form.
+   */
   staged_from_sha256?: string
-  /** B1-2: digest of the skill trees the structural action reads (delete/restructure/extract). */
+  /**
+   * Tree digest of the skills a NON-PLAN structural action reads.
+   *
+   * EXIT CONDITION (long-term plan-ization): delete and extract still own their
+   * own plan shapes on the write path (archive / cross-skill ExtractPlan), so the
+   * approval flow binds their input tree instead of a SkillWritePlan. The moment
+   * `SkillWritePlan` grows an archive op and extract stages a whole-skill plan,
+   * this field and `stagedTreeDigest` are deleted together with their replay check
+   * — restructure is already off it and must not be re-added.
+   */
   staged_tree_sha256?: string
-  /** B1-2: the exact extract plan the operator previewed; replay executes this plan, not a rebuild. */
+  /** Legacy extract plan: the deletion-free move plan the operator previewed. */
   staged_extract_plan?: SkillPlan
 }
 
+/** The wrapper a pending record's args carries: the operation plus the plan its replay runs. */
+export interface StagedSkillWriteArgs {
+  readonly operation?: SkillWriteArgs
+  readonly plan?: SkillWritePlan
+  readonly origin?: WriteOrigin
+  readonly libraryOrigin?: WriteOrigin
+}
 
-/**
- * What the staged skill write WOULD store, resolved WITHOUT writing.
- *
- * It lives here because this module owns what a skill operation MEANS: the bytes come from the same
- * helpers the write path uses (`normalizeFrontmatter`, `fuzzyPatch`, the `trimEnd() + '\n'` trailing
- * rule the library commits with), and the stage-time anchor is judged by core's own `anchorVerdict`, so
- * the preview cannot advertise bytes the approve path then refuses. Everything it cannot resolve is an
- * answer with a reason — never a guess and never a partial diff.
- * @param library - the family skill library (reads only).
- * @param args - the staged record's args: `{ operation }`.
- * @returns the before/after pair, or why there is none to show.
- */
 export function isContentWriteAction(action: unknown): boolean {
   return action === 'create' || action === 'update' || action === 'patch' || action === 'write_file' || action === 'remove_file'
 }
@@ -89,6 +110,17 @@ export function stagedAnchorOf(operation: SkillWriteArgs): { kind: 'absent' } | 
   return raw === 'absent' ? { kind: 'absent' } : { kind: 'present', version: raw }
 }
 
+/**
+ * The plan a content operation names: its bytes + the stage-time anchor.
+ *
+ * This is an ATTRIBUTE READ, not a planner: the content and the expected version
+ * are both stored on the operation, so the plan's identity does not depend on the
+ * current tree. Restructure cannot be derived this way (its planned bytes are the
+ * projection) and MUST carry `args.plan`.
+ * @param operation - the staged skill operation.
+ * @param origin - the library write face the plan replays as.
+ * @returns the plan, or undefined when the operation is not plan-derivable.
+ */
 export function planFromStaged(operation: SkillWriteArgs, origin: WriteOrigin): SkillWritePlan | undefined {
   const name = typeof operation.name === 'string' ? operation.name.trim() : ''
   if (name === '') return undefined
@@ -123,10 +155,63 @@ export function planFromStaged(operation: SkillWriteArgs, origin: WriteOrigin): 
   return undefined
 }
 
+/**
+ * Turn a restructure projection into the ONE plan its approval replay executes.
+ *
+ * Every destination becomes a write op with its own `expect` (the plan-time bytes
+ * or absence), and the body op carries `contentHash(plan.source)` — the exact input
+ * the projection read. Per-target expects replace the old whole-tree digest: a
+ * sibling write that does not touch a target this plan writes leaves the record
+ * approvable, which is the issue #29 2b recovery the tree digest denied.
+ * @param name - the skill name.
+ * @param plan - the library's restructure projection.
+ * @param origin - the library write face.
+ * @param summary - the model/host change summary, when the caller supplied one.
+ * @returns the plan the pending record stores.
+ */
+export function planFromRestructure(name: string, plan: RestructurePlan, origin: WriteOrigin, summary?: string): SkillWritePlan {
+  const ops: SkillWriteOp[] = [
+    { kind: 'write', target: skillBodyTarget(name), content: plan.markdown, expect: { kind: 'present', version: contentHash(plan.source) } },
+    ...plan.files.map(file => ({
+      kind: 'write' as const,
+      target: skillSupportTarget(name, file.rel),
+      content: file.content,
+      expect: file.current === null ? { kind: 'absent' as const } : { kind: 'present' as const, version: contentHash(file.current) },
+    })),
+  ]
+  return {
+    origin,
+    ops,
+    auditAction: 'restructure',
+    ...summary === undefined || summary === '' ? {} : { summary },
+    hostSummary: `moved ${plan.sections.length} section(s): ${plan.files.map(file => file.rel).join(', ')}`,
+  }
+}
+
 /** The one staged approval record: operation + its derived plan + both origins. */
-export function stagedApprovalArgs(operation: SkillWriteArgs, libraryOrigin: WriteOrigin, reviewOrigin: WriteOrigin): { operation: SkillWriteArgs; plan?: SkillWritePlan; origin: WriteOrigin; libraryOrigin: WriteOrigin } {
-  const plan = planFromStaged(operation, libraryOrigin)
-  return { operation, ...(plan === undefined ? {} : { plan }), origin: reviewOrigin, libraryOrigin }
+export function stagedApprovalArgs(operation: SkillWriteArgs, libraryOrigin: WriteOrigin, reviewOrigin: WriteOrigin, plan?: SkillWritePlan): { operation: SkillWriteArgs; plan?: SkillWritePlan; origin: WriteOrigin; libraryOrigin: WriteOrigin } {
+  const effective = plan ?? planFromStaged(operation, libraryOrigin)
+  return { operation, ...(effective === undefined ? {} : { plan: effective }), origin: reviewOrigin, libraryOrigin }
+}
+
+/**
+ * The plan one staged record replays: the stored plan when the fixture carries
+ * one, otherwise the plan the operation itself names (legacy content records and
+ * the learning-graph staging path, which stores an anchored operation only).
+ * @param args - one pending record's args.
+ * @returns the plan, or undefined when this action has no SkillWritePlan.
+ */
+export function stagedPlanOf(args: unknown): SkillWritePlan | undefined {
+  const wrapped = (args ?? {}) as StagedSkillWriteArgs
+  if (wrapped.plan !== undefined) {
+    // A forged/corrupted record can carry a plan-shaped object with no op list;
+    // treating it as "no plan" routes to the structured refusal instead of a
+    // TypeError inside the preview/replay.
+    return Array.isArray((wrapped.plan as { ops?: unknown }).ops) ? wrapped.plan : undefined
+  }
+  const operation = wrapped.operation
+  if (operation === undefined) return undefined
+  return planFromStaged(operation, wrapped.libraryOrigin ?? wrapped.origin ?? 'background_review')
 }
 
 export async function stagedTreeDigest(library: PreviewLibrary, names: readonly string[]): Promise<string | undefined> {
@@ -147,111 +232,144 @@ export async function stagedTreeDigest(library: PreviewLibrary, names: readonly 
   return contentHash(parts.join('\n'))
 }
 
+/** A plan op's target as (skill, support path, display path). */
+function opTargetOf(op: SkillWriteOp): { name: string; rel: string; path: string } {
+  if (op.kind === 'createSkill') return { name: op.skill, rel: '', path: 'SKILL.md' }
+  const rel = op.target.relPath
+  return { name: op.target.skill, rel, path: rel === '' ? 'SKILL.md' : rel }
+}
+
+/** A plan op's expected content version. `createSkill` is create-if-absent by definition and carries none. */
+function opExpectOf(op: SkillWriteOp): { kind: 'absent' } | { kind: 'present'; version: string } | undefined {
+  return op.kind === 'createSkill' ? undefined : op.expect
+}
+
+/**
+ * Whether the plan's expected version still holds for one target.
+ * @param expect - the plan's expectation.
+ * @param current - the bytes on disk now (`null` = absent).
+ * @returns true when the replay's CAS would pass.
+ */
+function expectHolds(expect: { kind: 'absent' } | { kind: 'present'; version: string }, current: string | null): boolean {
+  return expect.kind === 'absent' ? current === null : current !== null && contentHash(current) === expect.version
+}
+
+/**
+ * The bytes the write path commits for a body.
+ *
+ * T2-04/A19: only SKILL.md goes through the frontmatter pass; a support file
+ * commits verbatim + the trailing-newline rule. Mirrors the same rule the plan
+ * replay's mutators apply, so the preview cannot advertise another byte.
+ * @param content - the plan's content.
+ * @param body - true when the target is SKILL.md.
+ * @returns the projected answer or the refusal reason.
+ */
+function bodyOnDisk(path: string, before: string | null, content: string, body: boolean): PreviewAnswer {
+  if (!body) return { available: true, path, before, after: content }
+  const norm = normalizeFrontmatter(content)
+  if (norm.issues.length > 0) return { available: false, reason: 'frontmatter 无法自动修复：' + norm.issues.join('; ') }
+  return { available: true, path, before, after: (norm.changed ? norm.content : content).trimEnd() + '\n' }
+}
+
+/** Project one plan op onto the bytes its replay would store (assumes `current` matches `expect`). */
+function projectOp(op: SkillWriteOp, current: string | null, path: string, body: boolean): PreviewAnswer {
+  switch (op.kind) {
+    case 'createSkill':
+      return bodyOnDisk(path, null, op.content, true)
+    case 'write':
+      return bodyOnDisk(path, current, op.content, body)
+    case 'patch': {
+      if (current === null) return { available: false, reason: '该技能没有可修补的正文' }
+      const patched = fuzzyPatch(current, op.oldString, op.newString, op.replaceAll)
+      if (patched === null) return { available: false, reason: '暂存的旧文本不在当前正文里 —— 批准它会被拒绝' }
+      // The patch mutator normalizes SKILL.md's frontmatter and commits trimEnd + '\n'.
+      if (body) {
+        const norm = normalizeFrontmatter(patched)
+        if (norm.issues.length > 0) return { available: false, reason: 'frontmatter 无法自动修复：' + norm.issues.join('; ') }
+        return { available: true, path, before: current, after: (norm.changed ? norm.content : patched).trimEnd() + '\n' }
+      }
+      return { available: true, path, before: current, after: patched.trimEnd() + '\n' }
+    }
+    case 'patchSection': {
+      if (current === null) return { available: false, reason: '该技能没有可修补的正文' }
+      const projected = projectSectionEdit(current, op.section)
+      if (!projected.ok) return { available: false, reason: projected.message }
+      const norm = normalizeFrontmatter(projected.markdown)
+      if (norm.issues.length > 0) return { available: false, reason: 'frontmatter 无法自动修复：' + norm.issues.join('; ') }
+      return { available: true, path, before: current, after: (norm.changed ? norm.content : projected.markdown).trimEnd() + '\n' }
+    }
+    case 'remove':
+      if (current === null) return { available: false, reason: '该支撑文件不存在，无法移除' }
+      return { available: true, path, before: current, after: null }
+  }
+}
+
+/**
+ * The plan-based preview: validate every target's `expect`, then show the plan's
+ * before/after bytes. A failed expectation is STALE_VERSION — structured, so the
+ * card can offer "re-stage" instead of showing a diff recomputed from the new
+ * bytes (which is a different write than the operator staged).
+ * @param library - the family skill library (reads only).
+ * @param plan - the stored plan to replay.
+ * @returns the projected bytes, or the structured stale/unavailable answer.
+ */
+export async function previewSkillPlan(library: PreviewLibrary, plan: SkillWritePlan): Promise<PreviewAnswer> {
+  const projected: Array<{ path: string; filePath: string; before: string | null; after: string | null }> = []
+  for (const op of plan.ops) {
+    const target = opTargetOf(op)
+    const probe = target.rel === ''
+      ? await library.readSkillProbe(target.name)
+      : await library.readSupportFileProbe(target.name, target.rel)
+    if (isUnknown(probe)) {
+      return { available: false, reason: '目标当前读不到（' + probe.reason + '），无法核验暂存计划 —— 先修好可读性再批准' }
+    }
+    const current = isPresent(probe) ? probe.value : null
+    const expect = opExpectOf(op)
+    if (expect !== undefined && !expectHolds(expect, current)) {
+      return {
+        available: false,
+        code: 'STALE_VERSION',
+        reason: '目标在这次写入暂存之后发生了变化 —— 批准会重放另一份字节；可以重新暂存这条记录。',
+      }
+    }
+    const answer = projectOp(op, current, target.rel === '' ? 'SKILL.md' : target.rel, target.rel === '')
+    if (!answer.available) return answer
+    projected.push({
+      path: target.rel === '' ? 'SKILL.md' : target.rel,
+      filePath: target.rel === '' ? 'SKILL.md' : target.name + '/' + target.rel,
+      before: answer.before,
+      after: answer.after,
+    })
+  }
+  const first = projected[0]
+  if (first === undefined) return { available: false, reason: '这条暂存写入没有可预览的目标' }
+  return {
+    available: true,
+    path: first.path,
+    before: first.before,
+    after: first.after,
+    ...(projected.length > 1 ? { files: projected.slice(1).map(file => ({ path: file.filePath, before: file.before, after: file.after })) } : {}),
+  }
+}
+
 export async function previewSkillWrite(library: PreviewLibrary, args: unknown): Promise<PreviewAnswer> {
-  const wrapped = (args ?? {}) as { operation?: SkillWriteArgs }
+  const wrapped = (args ?? {}) as StagedSkillWriteArgs
   const operation = wrapped.operation ?? {}
+  const plan = stagedPlanOf(args)
+  if (plan !== undefined) return await previewSkillPlan(library, plan)
+  // The plan-less branches below are the two structural actions that still own a
+  // write-path plan shape of their own (archive / ExtractPlan). See
+  // `SkillWriteArgs.staged_tree_sha256` for their exit condition.
   const name = typeof operation.name === 'string' ? operation.name.trim() : ''
   if (name === '') return { available: false, reason: '这条暂存写入没有指明技能' }
-  const filePath = typeof operation.file_path === 'string' && operation.file_path !== '' ? operation.file_path : null
-  const path = filePath ?? 'SKILL.md'
-  // S4-01 (G0/0.7): built on the library OWN three-state read (readSkillProbe/readSupportFileProbe),
-  // not on a local try/catch around an absorbing read. The library absorbs ENOENT/EISDIR and rethrows
-  // everything else by contract, and a rethrow read as "absent" let an unverifiable target pass the
-  // anchor - the downgrade the library docblock warns about. `unknown` now refuses the approval, and
-  // the three states are named once in the library instead of re-derived at each call site.
-  const probe = filePath === null
-    ? await library.readSkillProbe(name)
-    : await library.readSupportFileProbe(name, filePath)
-  if (isUnknown(probe)) {
-    return { available: false, reason: '目标当前读不到（' + probe.reason + '），无法核验暂存锚点 —— 先修好可读性再批准' }
-  }
-  const before: string | null = isPresent(probe) ? probe.value : null
-  const staged = operation.staged_from_sha256
-  const anchor: WriteAnchor | undefined = typeof staged === 'string' && staged !== ''
-    ? staged === 'absent' ? { absent: true } : { sha256: staged }
-    : undefined
-  if (anchorVerdict(anchor, before) !== 'match') {
-    return { available: false, reason: '目标在这次写入暂存之后发生了变化 —— 批准它会被拒绝' }
-  }
   const action = typeof operation.action === 'string' ? operation.action : ''
-  /**
-   * The bytes the write path commits for a body.
-   *
-   * T2-04/A19: the library normalizes frontmatter ONLY for SKILL.md (skill-store's `target === skillMd`
-   * branch); a support-file write commits the bytes with the trailing-newline rule and nothing else. The
-   * preview used to run the SKILL.md pass on EVERY target, so a support file whose body opens with a
-   * `---` fence (routine in reference docs) was shown with quoted YAML values — or refused outright with
-   * "frontmatter cannot be auto-fixed" — while the approve path stored the untouched bytes: the operator
-   * decided on a diff the write path never produces. `filePath === null` is exactly "the target is
-   * SKILL.md", the same discrimination the library makes.
-   */
-  const bodyOnDisk = (content: string): PreviewAnswer => {
-    if (filePath !== null) return { available: true, path, before, after: content.trimEnd() + '\n' }
-    const norm = normalizeFrontmatter(content)
-    if (norm.issues.length > 0) return { available: false, reason: 'frontmatter 无法自动修复：' + norm.issues.join('; ') }
-    return { available: true, path, before, after: (norm.changed ? norm.content : content).trimEnd() + '\n' }
-  }
-  if (action === 'create' || action === 'update') {
-    return typeof operation.content === 'string' ? bodyOnDisk(operation.content) : { available: false, reason: '"' + action + '" 没有携带内容' }
-  }
-  if (action === 'patch') {
-    if (before === null) return { available: false, reason: '该技能没有可修补的正文' }
-    const section = operation.section
-    if (section !== undefined && section !== null) {
-      if (typeof section.heading !== 'string' || typeof section.content !== 'string') {
-        return { available: false, reason: '章节改写需要 heading 与 content，无法预览' }
-      }
-      const projected = projectSectionEdit(before, {
-        heading: section.heading,
-        content: section.content,
-        ...typeof section.start === 'string' ? { start: section.start } : {},
-        ...typeof section.end === 'string' ? { end: section.end } : {},
-      })
-      return projected.ok
-        ? bodyOnDisk(projected.markdown)
-        : { available: false, reason: projected.message }
-    }
-    const patched = fuzzyPatch(before, operation.old_string ?? '', operation.new_string ?? '', operation.replace_all === true)
-    return patched === null
-      ? { available: false, reason: '暂存的旧文本不在当前正文里 —— 批准它会被拒绝' }
-      : bodyOnDisk(patched)
-  }
-  if (action === 'write_file') {
-    if (typeof operation.file_content !== 'string') return { available: false, reason: '"write_file" 没有携带内容' }
-    // Support files are stored byte-verbatim (no frontmatter pass, no trailing-newline rule).
-    return { available: true, path, before, after: operation.file_content }
-  }
-  if (action === 'remove_file') {
-    return before === null
-      ? { available: false, reason: '该支撑文件不存在，无法移除' }
-      : { available: true, path, before, after: null }
-  }
-  if (action === 'restructure') {
-    if (before === null) return { available: false, reason: '该技能没有可重构的正文' }
-    const moves: SkillRestructureMove[] = (Array.isArray(operation.restructure) ? operation.restructure : []).map(item => ({
-      heading: typeof item?.heading === 'string' ? item.heading : '',
-      ...(typeof item?.start === 'string' ? { start: item.start } : {}),
-      ...(typeof item?.end === 'string' ? { end: item.end } : {}),
-      toFile: typeof item?.to_file === 'string' ? item.to_file : '',
-    }))
-    // ONE projection (T-restructure): the write path, the approval replay and
-    // this preview all call SkillLibrary.planRestructure, so the body bytes, the
-    // destination appends and the pointer blocks are decided once. The pre-fix
-    // branch re-derived the destination append here (a second planner that could
-    // advertise bytes the write path never stored).
-    const planned = await library.planRestructure(name, moves)
-    if (!planned.ok) return { available: false, reason: planned.message }
-    const files: Array<{ path: string; before: string | null; after: string | null }> = planned.plan.files.map(file => ({
-      path: name + '/' + file.rel,
-      before: file.current,
-      after: file.content,
-    }))
-    return { available: true, path: 'SKILL.md', before, after: planned.plan.markdown, files }
-  }
   if (action === 'delete') {
+    const probe = await library.readSkillProbe(name)
+    if (isUnknown(probe)) return { available: false, reason: '目标当前读不到（' + probe.reason + '），无法核验暂存锚点 —— 先修好可读性再批准' }
+    const before = isPresent(probe) ? probe.value : null
     return before === null
       ? { available: false, reason: '该技能没有可删除的正文' }
-      : { available: true, path, before, after: null }
+      : { available: true, path: 'SKILL.md', before, after: null }
   }
   if (action === 'extract') {
     // T1-05/B1-2: a staged record carries the exact plan the operator previewed;
@@ -286,7 +404,15 @@ export async function previewSkillWrite(library: PreviewLibrary, args: unknown):
     }
     return { available: true, path: source + '/SKILL.md', before: sourceBefore, after: projected.projection.sourceAfter, files }
   }
+  if (action === 'restructure') {
+    // A restructure staged BEFORE the plan migration (or a forged record) has no
+    // planned bytes; re-planning from the current body is exactly the pre-fix bug.
+    return {
+      available: false,
+      code: 'STALE_VERSION',
+      reason: '这条重构的暂存记录没有保存计划；请重新暂存后再预览，批准不会另按当前正文重算。',
+    }
+  }
+  // Content actions without a plan mean the record never carried an anchor.
   return { available: false, reason: '"' + action + '" has no byte-level preview' }
 }
-
-

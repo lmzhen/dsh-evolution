@@ -392,6 +392,26 @@
       "pt": "liberando…",
       "ru": "Возвращаем…"
     },
+    "approvalRestage": {
+      "zh": "按当前内容重新暂存",
+      "en": "Re-stage from current content",
+      "ja": "現在の内容で再ステージ",
+      "es": "Rehacer con el contenido actual",
+      "fr": "Re-préparer avec le contenu actuel",
+      "de": "Mit aktuellem Inhalt neu vorbereiten",
+      "pt": "Preparar de novo com o conteúdo atual",
+      "ru": "Подготовить заново по текущему содержимому"
+    },
+    "approvalRestaging": {
+      "zh": "重新暂存中…",
+      "en": "Re-staging…",
+      "ja": "再ステージ中…",
+      "es": "Rehaciendo…",
+      "fr": "Re-préparation…",
+      "de": "Wird neu vorbereitet…",
+      "pt": "Preparando de novo…",
+      "ru": "Подготавливаем заново…"
+    },
     "approvalRetry": {
       "zh": "重试",
       "en": "Retry",
@@ -411,6 +431,16 @@
       "de": "{n} laufen",
       "pt": "{n} em execução",
       "ru": "Выполняется: {n}"
+    },
+    "approvalStale": {
+      "zh": "目标在暂存后发生了变化；重新暂存会按当前内容重算计划，不会自动批准。",
+      "en": "The target changed after staging. Re-staging rebuilds the plan from the current content; it never auto-approves.",
+      "ja": "ステージ後にターゲットが変更されました。再ステージすると現在の内容から計画を作り直します（自動承認はしません）。",
+      "es": "El destino cambió después de preparar el cambio. Rehacerlo reconstruye el plan con el contenido actual; nunca se aprueba solo.",
+      "fr": "La cible a changé depuis la préparation. La re-préparation reconstruit le plan à partir du contenu actuel ; elle n’approuve jamais à votre place.",
+      "de": "Das Ziel hat sich seit dem Vorbereiten geändert. Erneutes Vorbereiten baut den Plan aus dem aktuellen Inhalt neu auf – ohne automatische Freigabe.",
+      "pt": "O destino mudou depois de preparar a alteração. Preparar de novo reconstrói o plano com o conteúdo atual; nunca aprova sozinho.",
+      "ru": "Цель изменилась после подготовки. Повторная подготовка заново строит план по текущему содержимому и никогда не одобряет автоматически."
     },
     "approvalTitle": {
       "zh": "待我确认的变更",
@@ -1191,16 +1221,6 @@
       "de": "1 Zeile entfernt",
       "pt": "1 linha removida",
       "ru": "Удалена 1 строка"
-    },
-    "approvalRefused": {
-      "zh": "这次操作没有被受理：记录可能已被处理，或等待已过期。",
-      "en": "The action was not accepted: the record may already be handled or the pending window expired.",
-      "ja": "操作は受け付けられませんでした。記録がすでに処理済みか、保留期限が切れている可能性があります。",
-      "es": "La acción no se aceptó: el registro puede estar ya gestionado o haber caducado.",
-      "fr": "L’action n’a pas été acceptée : l’enregistrement est peut-être déjà traité ou la fenêtre a expiré.",
-      "de": "Die Aktion wurde nicht angenommen: Der Eintrag ist eventuell bereits erledigt oder das Zeitfenster abgelaufen.",
-      "pt": "A ação não foi aceita: o registro pode já ter sido tratado ou a janela expirou.",
-      "ru": "Действие не принято: запись, возможно, уже обработана или срок ожидания истёк."
     },
     "approvalAgeDays.one": {
       "zh": "1 天前",

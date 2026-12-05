@@ -307,9 +307,13 @@ describe('write gates: the execution point still refuses a stored plan', () => {
       saveReviewState: async () => {},
     })
     await ctx.plugin(EvolutionApproval, { enabled: true })
-    // The forged-record route: the runner executes STORED args with no schema in front.
+    // The plan replay re-runs the execution-point gates BEFORE applying the plan,
+    // so a hand-built (empty) plan is enough to reach them; the shape refusals
+    // fire first and the plan is never applied.
+    const emptyPlan = { origin: 'background_review', ops: [] }
     const missing = await ctx.evolutionApproval.run('skill', {
       operation: { action: 'patch', summary: 'test patch', name: 'gate-replay', old_string: 'Body.' },
+      plan: emptyPlan,
       origin: 'background_review',
       libraryOrigin: 'background_review',
     }, { interface: 'background_review' })
@@ -317,6 +321,7 @@ describe('write gates: the execution point still refuses a stored plan', () => {
     expect(missing.message).toContain('skill_manage patch requires new_string')
     const malformed = await ctx.evolutionApproval.run('skill', {
       operation: { action: 'create', name: 42, content: skillBody('gate-replay') },
+      plan: emptyPlan,
       origin: 'background_review',
       libraryOrigin: 'background_review',
     }, { interface: 'background_review' })
@@ -726,8 +731,13 @@ describe('write gates: review-fix sentinels (2026-09-26 independent review)', ()
       saveReviewState: async () => {},
     })
     await ctx.plugin(EvolutionApproval, { enabled: true })
+    // A plan-carrying replay reaches the execution gates first (the plan is what
+    // a real record stores); the hand-built empty plan is never applied because
+    // these cases are refused at the gate, and the last control's `apply` lands
+    // on the provider's own empty-plan refusal.
     const replay = (operation: Record<string, unknown>) => ctx.evolutionApproval.run('skill', {
       operation,
+      plan: { origin: 'background_review', ops: [] },
       origin: 'background_review',
       libraryOrigin: 'background_review',
     }, { interface: 'background_review' })

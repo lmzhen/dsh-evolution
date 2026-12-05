@@ -190,6 +190,16 @@ export interface RestructureProjectionInput {
 
 /** A library-level restructure plan: the pure projection plus the final SKILL.md bytes. */
 export interface RestructurePlan extends RestructureProjection {
+  /**
+   * The SKILL.md bytes this projection was computed from (the planner's input).
+   *
+   * A plan that names only its OUTPUT cannot be replayed against later bytes: the
+   * approval seam stages this plan and must bind the same input the projection saw,
+   * or approval would overwrite a body nobody planned (the plan's per-target
+   * `expect` is `contentHash(source)`). Carrying the input on the plan keeps the
+   * binding honest without a second read that a concurrent write could invalidate.
+   */
+  readonly source: string
   /** The bytes the write path stores for SKILL.md (frontmatter rebuilt with the file's own EOL). */
   readonly markdown: string
 }

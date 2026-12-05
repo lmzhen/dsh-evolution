@@ -389,12 +389,12 @@ describe('tool-skill-manage', () => {
     }
   })
 
-  it('v21 (R-2): the scalar gate itself is reached through the approval replay runner (schema bypassed)', async () => {
-    // The tool schema rejects a non-string scalar BEFORE executeCore, so the
-    // previous test can only prove the refusal is structured end-to-end. The
-    // approval replay runner (`evolutionApproval.run('skill', args)`) invokes
-    // executeCore DIRECTLY with no schema in front — the exact route a forged
-    // pending record would take — so this test drives the new gate itself.
+  it('v21 (R-2) + issue #29: a schema-bypassed record WITHOUT a plan is refused before any raw-arg execution', async () => {
+    // The tool schema rejects a non-string scalar BEFORE executeCore. The old
+    // replay channel re-ran executeCore on the raw stored args, so this test
+    // pinned the scalar gate there. Plan-ized replay removed that channel: a
+    // record that names no plan (the forged-record route) is refused BEFORE any
+    // arg is read, so the raw-arg surface no longer exists at all.
     const { ctx, root, previousHome } = await setup()
     const pending: Array<unknown> = []
     ctx.provide('evolutionState', {
@@ -411,21 +411,20 @@ describe('tool-skill-manage', () => {
 
     const badName = await replayRun(ctx, { action: 'create', name: 42, content: SKILL })
     expect(badName.ok).toBe(false)
-    expect(badName.message).toContain('"name" must be a string')
+    expect(badName.message).toContain('没有保存可回放的计划')
     const badPatch = await replayRun(ctx, { action: 'patch', summary: 'test patch', name: 'scalar-guard-skill', old_string: 7 })
     expect(badPatch.ok).toBe(false)
-    expect(badPatch.message).toContain('"old_string" must be a string')
-    // A restructure move with non-string fields is coerced to '' and refused
-    // by the library's own structured heading check — also never a TypeError.
+    expect(badPatch.message).toContain('没有保存可回放的计划')
     const badMove = await replayRun(ctx, { action: 'restructure', name: 'scalar-guard-skill', restructure: [{ heading: 9, to_file: 'references/x.md' }] })
     expect(badMove.ok).toBe(false)
+    expect(badMove.message).toContain('没有保存可回放的计划')
     expect(badMove.message).not.toContain('TypeError')
     if (previousHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = previousHome
     await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   })
 
-  it('V24-20a: a null restructure ELEMENT is refused structurally through the schema-bypassed replay runner', async () => {
+  it('V24-20a: a forged restructure record (null ELEMENT, no plan) is refused structurally, never a TypeError', async () => {
     const { ctx, root, previousHome } = await setup()
     const pending: Array<unknown> = []
     ctx.provide('evolutionState', {
@@ -438,15 +437,16 @@ describe('tool-skill-manage', () => {
       saveReviewState: async () => {},
     })
     await ctx.plugin(EvolutionApproval, { enabled: true, stageForeground: true })
-    // `restructure: [null]` used to throw reading `.heading` of null inside
-    // the map (the replay channel has no schema in front of it).
+    // `restructure: [null]` used to throw reading `.heading` of null inside the
+    // map. A forged record has no plan, and a plan-less restructure is refused
+    // before the rewrite — the plan is the only replayable form now.
     const nullElement = await ctx.evolutionApproval.run('skill', {
       operation: { action: 'restructure', name: 'element-guard-skill', restructure: [null] },
       origin: 'foreground',
       libraryOrigin: 'foreground',
     }, { interface: 'background_review' })
     expect(nullElement.ok).toBe(false)
-    expect(nullElement.message).toContain('必须是带 heading 与 to_file 的对象')
+    expect(nullElement.message).toContain('没有保存可回放的计划')
     expect(nullElement.message).not.toContain('TypeError')
     if (previousHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = previousHome
@@ -963,17 +963,20 @@ it('v30 REV-02: a replayed write onto a policy-protected skill is refused (backg
   const created = await replayRun(ctx, { action: 'create', name: 'guarded-skill', content: SKILL.replace('boundary-skill', 'guarded-skill') }, 'foreground')
   expect(created.ok).toBe(true)
   // The replay (autonomous origin) onto the protected name is refused by the
-  // CURRENT policy, even though the tool channel itself would allow it.
-  const replayed = await replayRun(ctx, { action: 'update', name: 'guarded-skill', content: SKILL.replace('boundary-skill', 'guarded-skill').replace('lifecycle boundary test', 'updated body') }, 'background_review')
+  // CURRENT policy, even though the tool channel itself would allow it. The
+  // record carries a plan (here derived from the anchored operation) so the
+  // replay reaches the execution-point gates instead of the no-plan refusal.
+  const current = await readFile(join(root, 'skills', 'guarded-skill', 'SKILL.md'), 'utf8')
+  const replayed = await replayRun(ctx, { action: 'update', name: 'guarded-skill', content: SKILL.replace('boundary-skill', 'guarded-skill').replace('lifecycle boundary test', 'updated body'), staged_from_sha256: contentHash(current) }, 'background_review')
   expect(replayed.ok).toBe(false)
   expect(replayed.message).toContain('protectedSkillNames')
   // C3-07: the library trims skill names, so the gate must trim too — a
   // whitespace-padded name addresses the same protected skill.
-  const padded = await replayRun(ctx, { action: 'update', name: ' guarded-skill ', content: SKILL.replace('boundary-skill', 'guarded-skill').replace('lifecycle boundary test', 'padded body') }, 'background_review')
+  const padded = await replayRun(ctx, { action: 'update', name: ' guarded-skill ', content: SKILL.replace('boundary-skill', 'guarded-skill').replace('lifecycle boundary test', 'padded body'), staged_from_sha256: contentHash(current) }, 'background_review')
   expect(padded.ok).toBe(false)
   expect(padded.message).toContain('protectedSkillNames')
   // The foreground channel stays open.
-  const foreground = await replayRun(ctx, { action: 'update', name: 'guarded-skill', content: SKILL.replace('boundary-skill', 'guarded-skill').replace('lifecycle boundary test', 'operator body') }, 'foreground')
+  const foreground = await replayRun(ctx, { action: 'update', name: 'guarded-skill', content: SKILL.replace('boundary-skill', 'guarded-skill').replace('lifecycle boundary test', 'operator body'), staged_from_sha256: contentHash(current) }, 'foreground')
   expect(foreground.ok, foreground.message).toBe(true)
   if (previousHome === undefined) delete process.env.DSH_HOME
   else process.env.DSH_HOME = previousHome
@@ -1193,7 +1196,7 @@ it('P1-13: approving the staged update is refused once the skill exists', async 
   // The foreground session creates the same skill AFTER staging.
   const created = await replayRun(ctx, { action: 'create', name: 'no-anchor-skill', content: SKILL.replace('boundary-skill', 'no-anchor-skill') }, 'foreground')
   expect(created.ok, created.message).toBe(true)
-  const approved = await ctx.evolutionApproval.approve(decision.pending_id as string)
+  const approved = await ctx.evolutionApproval.approve(decision.pending_id as string, { channel: 'command', principal: 'owner', deploymentAllowsRemote: false } as never)
   // Pre-fix this returned ok:true and the created content was replaced.
   expect(approved.ok).toBe(false)
   expect(approved.message).toContain('SKILL_STALE_VERSION')
@@ -1653,4 +1656,89 @@ it('R65/#28 1a: a "## "-prefixed heading stages and replays through real approva
   if (previousHome === undefined) delete process.env.DSH_HOME
   else process.env.DSH_HOME = previousHome
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+})
+
+/**
+ * Issue #29 end to end: a staged restructure stores a complete `SkillWritePlan`,
+ * a sibling patch landing first turns the old record into a STRUCTURED stale
+ * refusal, re-staging rebuilds the same record against the current bytes, and the
+ * approval writes exactly the bytes the operator previewed.
+ */
+it('issue #29: stage → sibling approval → STALE_VERSION → restage (same id) → preview → approve writes the previewed bytes', async () => {
+  const { ctx, root, previousHome } = await setupRestructureStaging()
+  const audit = { channel: 'command', principal: 'owner', deploymentAllowsRemote: false } as never
+  const stage = async (arguments_: Record<string, unknown>) => await executeOne(ctx, {
+    callId: ToolCallId(`issue29-${Math.random()}`),
+    name: 'skill_manage',
+    arguments: arguments_,
+    agent: fakeAgent(undefined),
+    signal: new AbortController().signal,
+  })
+  const bodyPath = join(root, 'skills', 'stage-skill', 'SKILL.md')
+  const logPath = join(root, 'skills', 'stage-skill', 'references', 'log.md')
+  try {
+    // 1. Stage the restructure. The record carries a PLAN, not only an operation.
+    const staged = await stage({ action: 'restructure', name: 'stage-skill', summary: 'move the log', restructure: [{ heading: 'Details log', to_file: 'references/log.md' }] })
+    const id = (staged.value as { pending_id?: string } | undefined)?.pending_id
+    expect(id, JSON.stringify(staged.value)).toBeTruthy()
+    const record = (await ctx.evolutionApproval.list('pending')).find(row => row.id === id)!
+    const args = record.args as { operation: { staged_tree_sha256?: string }; plan?: { ops: Array<{ kind: string; expect?: { kind: string; version?: string }; content?: string }> } }
+    expect(args.plan).toBeDefined()
+    // Per-target expects replace the retired tree digest: body + every destination.
+    expect(args.plan?.ops).toHaveLength(2)
+    for (const op of args.plan!.ops) expect(op.expect, JSON.stringify(op)).toBeDefined()
+    expect(args.plan?.ops[0]?.expect).toEqual({ kind: 'present', version: contentHash(STAGE_BODY) })
+    expect(args.plan?.ops[0]?.content).toContain('> 详见 references/log.md')
+    expect(args.plan?.ops[1]?.expect).toEqual({ kind: 'absent' })
+    expect(args.operation.staged_tree_sha256).toBeUndefined()
+
+    // preview = replay bytes: capture what the operator would see BEFORE any change.
+    const preview = ctx.evolutionApproval.previewOf('skill')!
+    const planned = await preview(record.args) as unknown as { available: boolean; after: string; files: Array<{ path: string; after: string | null }> }
+    expect(planned.available).toBe(true)
+    const plannedLog = planned.files.find(file => file.path === 'stage-skill/references/log.md')?.after
+    expect(plannedLog).toContain('## Details log')
+
+    // 2. A sibling write lands first: stage + approve a one-line patch.
+    const sibling = await stage({ action: 'patch', name: 'stage-skill', old_string: 'Use it.', new_string: 'Use it well.', summary: 'sibling edit' })
+    const siblingId = (sibling.value as { pending_id?: string } | undefined)?.pending_id
+    expect(siblingId).toBeTruthy()
+    const siblingApproved = await ctx.evolutionApproval.approve(siblingId!, audit)
+    expect(siblingApproved.ok, siblingApproved.message).toBe(true)
+    const bodyAfterSibling = await readFile(bodyPath, 'utf8')
+    expect(bodyAfterSibling).toContain('Use it well.')
+
+    // 3. The OLD restructure is now structurally stale: preview says so, approve
+    //    answers the CODE (no re-plan, no bytes written, record still pending).
+    const stalePreview = await preview(record.args) as { available: boolean; code?: string }
+    expect(stalePreview.available).toBe(false)
+    expect(stalePreview.code).toBe('STALE_VERSION')
+    const refused = await ctx.evolutionApproval.approve(id!, audit)
+    expect(refused.ok).toBe(false)
+    expect(refused.ok === false && refused.code).toBe('STALE_VERSION')
+    expect(await readFile(bodyPath, 'utf8')).toBe(bodyAfterSibling)
+    expect((await ctx.evolutionApproval.list('pending')).some(row => row.id === id)).toBe(true)
+
+    // 4. Re-stage the SAME record: fresh plan from today's bytes, fresh preview,
+    //    still NOT approved (the runner must not have run).
+    const restaged = await ctx.evolutionApproval.restage(id!)
+    expect(restaged.ok, restaged.message).toBe(true)
+    const refreshed = (await ctx.evolutionApproval.list('pending')).find(row => row.id === id)!
+    const freshPlan = (refreshed.args as { plan: { ops: Array<{ expect: { kind: string; version?: string } }> } }).plan
+    expect(freshPlan.ops[0]?.expect).toEqual({ kind: 'present', version: contentHash(bodyAfterSibling) })
+    const fresh = await preview(refreshed.args) as unknown as { available: boolean; after: string; files: Array<{ path: string; after: string | null }> }
+    expect(fresh.available).toBe(true)
+    const freshLog = fresh.files.find(file => file.path === 'stage-skill/references/log.md')?.after
+    expect(freshLog).toContain('## Details log')
+
+    // 5. Approve: the files on disk are byte-identical to the fresh preview.
+    const approved = await ctx.evolutionApproval.approve(id!, audit)
+    expect(approved.ok, approved.message).toBe(true)
+    expect(await readFile(bodyPath, 'utf8')).toBe(fresh.after)
+    expect(await readFile(logPath, 'utf8')).toBe(freshLog)
+  } finally {
+    if (previousHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previousHome
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  }
 })

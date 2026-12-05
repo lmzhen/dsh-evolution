@@ -1599,8 +1599,8 @@
             {
               "mutate": {
                 "file": "packages/scripts/verify-host-routes.mjs",
-                "find": "if (published.length !== 19) problems.push('HOST_ROUTES carries ' + published.length + ' endpoint path(s), expected 19')",
-                "replace": "if (published.length !== 20) problems.push('HOST_ROUTES carries ' + published.length + ' endpoint path(s), expected 19')"
+                "find": "if (published.length !== 20) problems.push('HOST_ROUTES carries ' + published.length + ' endpoint path(s), expected 20')",
+                "replace": "if (published.length !== 21) problems.push('HOST_ROUTES carries ' + published.length + ' endpoint path(s), expected 20')"
               },
               "expect": "red",
               "note": "the host route table publishes a frozen endpoint count; changing the expected count makes the verifier red on the real tree",

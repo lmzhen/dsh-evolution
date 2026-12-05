@@ -59,6 +59,19 @@ export interface SkillWritePlan {
   readonly ops: readonly SkillWriteOp[]
   readonly summary?: string
   readonly stagedAt?: string
+  /**
+   * Audit/event verb for the shared commit, when it differs from the per-op mutator
+   * verb (`update` / `write_file`). A restructure is many file writes but ONE
+   * operator-visible action: the history ledger must keep saying `restructure`, or
+   * the plan-ized replay silently re-labels every structural write as an update.
+   */
+  readonly auditAction?: string
+  /**
+   * Host-authored change summary for the audit ledger when the caller supplied no
+   * model summary (`summary` is the MODEL channel and its source is recorded as
+   * model; a host fallback must not masquerade as one).
+   */
+  readonly hostSummary?: string
 }
 
 /** One target's committed result; bytes/version are filled by the provider. */

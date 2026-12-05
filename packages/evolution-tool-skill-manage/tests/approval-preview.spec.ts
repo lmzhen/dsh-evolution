@@ -15,7 +15,7 @@ import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import EvolutionApproval from '@deepseek-ai/dsh-evolution-approval'
 import SkillUsageRegistry from '@deepseek-ai/dsh-evolution-skill-discovery/usage'
 import { contentHash } from '@deepseek-ai/dsh-evolution-core'
-import { normalizeFrontmatter, SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
+import { normalizeFrontmatter } from '@deepseek-ai/dsh-evolution-core/skills'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -139,36 +139,50 @@ describe('the staged skill write preview', () => {
     expect(missing.reason).toContain('章节改写被拒绝')
   })
 
-  it('B1-2: a restructure preview projects the moved section and its support file', async () => {
+  it('issue #29 2a/2b: a restructure with NO stored plan is refused, never re-planned from the current body', async () => {
     const { preview, root } = await mount()
     const body = BODY.replace('Body.\n', 'Body.\n\n## Extra\n\nDetail text.\n')
     await writeFile(join(root, 'skills', 'preview-skill', 'SKILL.md'), body)
-    const answer = await preview({ operation: { action: 'restructure', name: 'preview-skill', restructure: [{ heading: 'Extra', to_file: 'references/extra.md' }] } }) as { available: boolean; after: string; files: Array<{ path: string; after: string }> }
-    expect(answer.available).toBe(true)
-    expect(answer.after).toContain('references/extra.md')
-    expect(answer.after).not.toContain('Detail text.')
-    expect(answer.files).toContainEqual({ path: 'preview-skill/references/extra.md', before: null, after: '## Extra\n\nDetail text.\n' })
+    // Pre-fix the preview re-ran the projection and showed a plausible diff for a
+    // record approval would refuse. The store now carries the plan (the staging
+    // builder writes it); without one the only honest answer is STALE_VERSION,
+    // whose recovery is a re-stage — not a diff computed from newer bytes.
+    const answer = await preview({ operation: { action: 'restructure', name: 'preview-skill', restructure: [{ heading: 'Extra', to_file: 'references/extra.md' }] } }) as { available: boolean; code?: string; reason: string }
+    expect(answer.available).toBe(false)
+    expect(answer.code).toBe('STALE_VERSION')
+    expect(answer.reason).toContain('没有保存计划')
   })
 
-  it('T-restructure: the preview and the replay store byte-identical files', async () => {
+  it('a staged restructure PLAN is previewed from its own bytes, and a moved target turns it stale', async () => {
     const { preview, root } = await mount()
-    const body = BODY.replace('Body.\n', 'Body.\n\n## Extra\n\nExtra detail cites [references/proxy.md](references/proxy.md).\n')
+    const body = BODY.replace('Body.\n', 'Body.\n\n## Extra\n\nDetail text.\n')
     await writeFile(join(root, 'skills', 'preview-skill', 'SKILL.md'), body)
-    await mkdir(join(root, 'skills', 'preview-skill', 'references'), { recursive: true })
-    await writeFile(join(root, 'skills', 'preview-skill', 'references', 'proxy.md'), '# proxy\n')
-    // The heading arrives in its on-disk form: one normalizer on both surfaces.
-    const answer = await preview({
-      operation: { action: 'restructure', name: 'preview-skill', restructure: [{ heading: '## Extra', to_file: 'references/extra.md' }] },
-    }) as { available: boolean; after: string; files: Array<{ path: string; before: string | null; after: string | null }> }
-    expect(answer.available).toBe(true)
-    const library = new SkillLibrary(join(root, 'skills'))
-    const replayed = await library.restructure('preview-skill', [{ heading: '## Extra', toFile: 'references/extra.md' }], 'foreground')
-    expect(replayed.ok, replayed.message).toBe(true)
-    expect(await readFile(join(root, 'skills', 'preview-skill', 'SKILL.md'), 'utf8')).toBe(answer.after)
-    const extra = answer.files.find(file => file.path === 'preview-skill/references/extra.md')
-    expect(extra?.after).toBe(await readFile(join(root, 'skills', 'preview-skill', 'references', 'extra.md'), 'utf8'))
-    // The moved link was rewritten to the child's own directory in BOTH receipts.
-    expect(extra?.after).toContain('proxy.md')
+    // The plan shape the staging builder produces: the projected body as a write
+    // op with its stage-time `expect`, plus one write op per destination.
+    const planned = await preview({
+      operation: { action: 'restructure', name: 'preview-skill', restructure: [{ heading: 'Extra', to_file: 'references/extra.md' }] },
+      plan: {
+        origin: 'foreground',
+        ops: [
+          { kind: 'write', target: { skill: 'preview-skill', relPath: '' }, content: body.replace('## Extra\n\nDetail text.\n', '> 详见 references/extra.md\n'), expect: { kind: 'present', version: contentHash(body) } },
+          { kind: 'write', target: { skill: 'preview-skill', relPath: 'references/extra.md' }, content: '## Extra\n\nDetail text.\n', expect: { kind: 'absent' } },
+        ],
+      },
+    }) as { available: boolean; after?: string; files?: Array<{ path: string; after: string | null }> }
+    expect(planned.available).toBe(true)
+    expect(planned.after).toContain('> 详见 references/extra.md')
+    expect(planned.files).toContainEqual({ path: 'preview-skill/references/extra.md', before: null, after: '## Extra\n\nDetail text.\n' })
+    // Any target drifting from its own `expect` makes the WHOLE plan stale.
+    await writeFile(join(root, 'skills', 'preview-skill', 'SKILL.md'), body + '\nsibling edit\n')
+    const stale = await preview({
+      operation: { action: 'restructure', name: 'preview-skill' },
+      plan: {
+        origin: 'foreground',
+        ops: [{ kind: 'write', target: { skill: 'preview-skill', relPath: '' }, content: body, expect: { kind: 'present', version: contentHash(body) } }],
+      },
+    }) as { available: boolean; code?: string }
+    expect(stale.available).toBe(false)
+    expect(stale.code).toBe('STALE_VERSION')
   })
 
   it('B1-2: a delete preview shows the current body and no after bytes', async () => {

@@ -32,6 +32,7 @@ const pendingFace = (): PendingCardFace => ({
     approve: async () => ({ ok: true, data: null }),
     reject: async () => ({ ok: true, data: null }),
     release: async () => ({ ok: true, data: null }),
+    restage: async () => ({ ok: true, data: null }),
     preview: async () => ({ ok: true, data: { available: false, reason: 'n/a' } }),
   },
   confirmMode: () => 'auto',

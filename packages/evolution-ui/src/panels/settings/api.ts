@@ -35,7 +35,8 @@ export interface PreviewHunk {
 
 /**
  * What a staged write WOULD store. `available: false` carries the host's reason — plenty of records have
- * no bytes worth showing, and the reader is owed that sentence rather than an empty diff.
+ * no bytes worth showing, and the reader is owed that sentence rather than an empty diff. `code` is the
+ * structured stale signal (`STALE_VERSION`): the card then offers "re-stage" instead of a dead end.
  */
 export type PreviewAnswer =
   | {
@@ -46,7 +47,7 @@ export type PreviewAnswer =
     readonly hunks: readonly PreviewHunk[]
     readonly truncated: boolean
   }
-  | { readonly available: false; readonly reason: string }
+  | { readonly available: false; readonly reason: string; readonly code?: string | undefined }
 
 /** What one call answered: the generated four-state RouteAnswer (no local failure vocabulary). */
 export type ApprovalAnswer<T> = RouteAnswer<T>
@@ -70,6 +71,8 @@ export interface ApprovalApi {
   reject: (id: string) => Promise<ApprovalAnswer<unknown>>
   /** Put an EXECUTING claim back into the pending window without replaying it. */
   release: (id: string) => Promise<ApprovalAnswer<unknown>>
+  /** Rebuild one pending record's plan from the current bytes (same id); never approves (issue #29 2b). */
+  restage: (id: string) => Promise<ApprovalAnswer<unknown>>
   /** What that staged write would store, resolved by the host without running it. */
   preview: (id: string) => Promise<ApprovalAnswer<PreviewAnswer>>
 }
@@ -90,6 +93,7 @@ export function createApprovalApi(doFetch: typeof fetch): ApprovalApi {
     approve: async id => await post(ROUTES.approval.approve, id),
     reject: async id => await post(ROUTES.approval.reject, id),
     release: async id => await post(ROUTES.approval.release, id),
+    restage: async id => await post(ROUTES.approval.restage, id),
     preview: async id => await requestJson<PreviewAnswer>(doFetch, ROUTES.approval.preview + '?id=' + encodeURIComponent(id)),
   }
 }

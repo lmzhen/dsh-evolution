@@ -48,6 +48,7 @@ function face(api: Partial<ApprovalApi>): { t: (key: MessageKey) => string; api:
     approve: async () => ({ ok: true, data: null }),
     reject: async () => ({ ok: true, data: null }),
     release: async () => ({ ok: true, data: null }),
+    restage: async () => ({ ok: true, data: null }),
     preview: async () => ({ ok: true, data: { available: false, reason: 'no preview in this fixture' } }),
     ...api,
   }
@@ -188,12 +189,36 @@ describe('the pending card', () => {
     await waitFor(() => { expect(screen.getByText(message('approvalEmpty'))).toBeDefined() })
   })
 
-  it('shows the localized refusal summary when a decision is refused', async () => {
-    const approve = vi.fn(async () => ({ ok: false as const, failure: { kind: 'refused' as const, code: 'approval-refused', message: 'not in the pending window' } }))
+  it('shows the HOST sentence on a refusal, never a generic "maybe expired" replacement (issue #29 2a)', async () => {
+    const serverMessage = 'SKILL_STALE_VERSION: 目标在这次写入暂存之后发生了变化'
+    const approve = vi.fn(async () => ({ ok: false as const, failure: { kind: 'refused' as const, code: 'STALE_VERSION', message: serverMessage } }))
     mount(face({ pending: windowStub([row()]), approve }))
     await waitFor(() => { expect(screen.getByText(message('approvalApprove'))).toBeDefined() })
     fireEvent.click(screen.getByText(message('approvalApprove')))
-    await waitFor(() => { expect(screen.getByText(message('approvalRefused'))).toBeDefined() })
+    await waitFor(() => { expect(screen.getByText(serverMessage)).toBeDefined() })
+    expect(screen.queryByText(message('approvalStale'))).not.toBeNull()
+  })
+
+  it('issue #29 2b: a STALE_VERSION refusal turns the row into "re-stage", which reloads the preview', async () => {
+    const approve = vi.fn(async () => ({ ok: false as const, failure: { kind: 'refused' as const, code: 'STALE_VERSION', message: '目标在这次写入暂存之后发生了变化' } }))
+    let restaged = false
+    const restage = vi.fn(async () => { restaged = true; return { ok: true as const, data: null } })
+    const preview = vi.fn(async () => ({
+      ok: true as const,
+      data: restaged
+        ? { available: true as const, path: 'SKILL.md', linesAdded: 1, linesRemoved: 1, truncated: false, hunks: [{ path: 'SKILL.md', oldText: 'old', newText: 'new' }] }
+        : { available: false as const, code: 'STALE_VERSION', reason: '目标在这次写入暂存之后发生了变化' },
+    }))
+    mount(face({ pending: windowStub([row()]), approve, restage, preview: preview as never }))
+    await waitFor(() => { expect(screen.getByText(message('approvalApprove'))).toBeDefined() })
+    fireEvent.click(screen.getByText(message('approvalApprove')))
+    await waitFor(() => { expect(screen.getByText(message('approvalRestage'))).toBeDefined() })
+    // The stale row's primary is the recovery action, not a dead approve.
+    expect(screen.queryByText(message('approvalApprove'))).toBeNull()
+    fireEvent.click(screen.getByText(message('approvalRestage')))
+    await waitFor(() => { expect(restage).toHaveBeenCalledWith('p-1') })
+    // The re-staged row shows its fresh preview (the host answer is re-read).
+    await waitFor(() => { expect(screen.getByText('+ new')).toBeDefined() })
   })
 
   it('C-11: two hunks keep their own rows (keys are scoped to the hunk)', async () => {

@@ -34,6 +34,7 @@ interface Face extends ApprovalFace {
   readonly audits: DecisionAudit[]
   failNext: boolean
   refuseNext: boolean
+  refuseCode: 'NOT_PENDING' | 'STALE_VERSION'
   preview: WritePreview | undefined
 }
 
@@ -43,6 +44,7 @@ function makeFace(): Face {
     audits: [],
     failNext: false,
     refuseNext: false,
+    refuseCode: 'NOT_PENDING',
     preview: undefined,
     previewOf: () => face.preview,
     list: async (status: PendingStatus = 'pending') => {
@@ -54,13 +56,13 @@ function makeFace(): Face {
       face.calls.push('approve:' + id)
       face.audits.push(audit)
       if (face.failNext) throw new Error('state medium is unreadable')
-      return face.refuseNext ? { ok: false, message: 'pending record "x" is not in the pending window' } : { ok: true, message: 'approved ' + id }
+      return face.refuseNext ? { ok: false, code: face.refuseCode, message: 'pending record "x" is not in the pending window' } : { ok: true, message: 'approved ' + id }
     },
     reject: async (id: string, audit: DecisionAudit) => {
       face.calls.push('reject:' + id)
       face.audits.push(audit)
       if (face.failNext) throw new Error('state medium is unreadable')
-      return face.refuseNext ? { ok: false, message: 'nothing to reject' } : { ok: true, message: 'rejected ' + id }
+      return face.refuseNext ? { ok: false, code: 'NOT_PENDING', message: 'nothing to reject' } : { ok: true, message: 'rejected ' + id }
     },
   }
   return face
@@ -143,15 +145,37 @@ describe('approval routes: the two decisions', () => {
     expect(face.audits[0]?.deploymentAllowsRemote).toBe(true)
   })
 
-  it('keeps a business refusal at HTTP 200 with the service wording', async () => {
+  it('keeps a business refusal at HTTP 200 with the service code and wording', async () => {
     const face = makeFace()
     face.refuseNext = true
     const host = await mount(face)
     const { status, body } = await host.json<{ ok?: unknown; code?: unknown; message?: unknown }>(APPROVAL_ROUTES.approve, { method: 'POST', body: { id: 'gone' } })
     expect(status).toBe(200)
     expect(body.ok).toBe(false)
-    expect(body.code).toBe('approval-refused')
+    // The service's own code passes THROUGH: 'approval-refused' here erased the
+    // one fact the card needs to choose an action (issue #29 2a).
+    expect(body.code).toBe('NOT_PENDING')
     expect(String(body.message)).toContain('pending window')
+  })
+
+  it('passes a STALE_VERSION refusal through untouched so the card can offer re-stage', async () => {
+    const face = makeFace()
+    face.refuseNext = true
+    face.refuseCode = 'STALE_VERSION'
+    const host = await mount(face)
+    const { body } = await host.json<{ code?: unknown; message?: unknown }>(APPROVAL_ROUTES.approve, { method: 'POST', body: { id: 'stale' } })
+    expect(body.code).toBe('STALE_VERSION')
+  })
+
+  it('re-stages through the same decision envelope; a deployment without the face says so structurally', async () => {
+    const face = makeFace()
+    const host = await mount(face)
+    const missing = await host.json<{ ok?: unknown; code?: unknown }>(APPROVAL_ROUTES.restage, { method: 'POST', body: { id: 'p-1' } })
+    expect(missing.status).toBe(200)
+    expect(missing.body.code).toBe('NOT_RESTAGEABLE')
+    face.restage = async id => ({ ok: true, message: 're-staged ' + id })
+    const restaged = await host.json<{ ok: boolean; data?: { message: string } }>(APPROVAL_ROUTES.restage, { method: 'POST', body: { id: 'p-1' } })
+    expect(restaged.body).toMatchObject({ ok: true, data: { message: 're-staged p-1' } })
   })
 
   it('reports a service throw as an answer instead of an empty 500', async () => {
@@ -189,10 +213,10 @@ describe('approval routes: the preview', () => {
 
   it('passes a refusal through as an answer, and says so when the kind has no preview', async () => {
     const refusing = makeFace()
-    refusing.preview = async () => ({ available: false, reason: 'the target changed after it was staged' })
+    refusing.preview = async () => ({ available: false, code: 'STALE_VERSION', reason: 'the target changed after it was staged' })
     const refusingHost = await mount(refusing)
     expect((await refusingHost.json(APPROVAL_ROUTES.preview + '?id=p-1')).body)
-      .toMatchObject({ ok: true, data: { available: false, reason: 'the target changed after it was staged' } })
+      .toMatchObject({ ok: true, data: { available: false, code: 'STALE_VERSION', reason: 'the target changed after it was staged' } })
 
     const bare = makeFace()
     const bareHost = await mount(bare)

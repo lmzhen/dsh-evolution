@@ -20,7 +20,7 @@ import type { PendingKind, PendingRecord, PendingStatus } from '@deepseek-ai/dsh
 import { elapsedSince, textDiffFacts } from '@deepseek-ai/dsh-evolution-core/skills'
 import { HOST_ROUTES, json, methodNotAllowed, readJsonObject } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import type { ConnectionFetchRouteLike, DecisionAudit } from '@deepseek-ai/dsh-evolution-platform/http-routes'
-import type { WritePreview } from './index.ts'
+import type { ApprovalResult, WritePreview } from './index.ts'
 
 /** Route paths: the ONE declaration lives in core (W1) and the browser half is generated from it. */
 export const APPROVAL_ROUTES = HOST_ROUTES.approval
@@ -56,10 +56,12 @@ export interface PendingRow {
  */
 export interface ApprovalFace {
   list(status?: PendingStatus): Promise<PendingRecord[]>
-  approve(id: string, audit: DecisionAudit): Promise<{ ok: boolean; message: string }>
-  reject(id: string, audit: DecisionAudit): Promise<{ ok: boolean; message: string }>
+  approve(id: string, audit: DecisionAudit): Promise<ApprovalResult>
+  reject(id: string, audit: DecisionAudit): Promise<ApprovalResult>
   /** Release an executing claim; absent on fixtures that only model approve/reject. */
-  release?(id: string): Promise<{ ok: boolean; message: string }>
+  release?(id: string): Promise<ApprovalResult>
+  /** Rebuild one pending record's plan from current bytes (issue #29 2b); absent = not offered. */
+  restage?(id: string): Promise<ApprovalResult>
   /** The preview the replayer of that kind registered, when it registered one. */
   previewOf(kind: PendingKind): WritePreview | undefined
 }
@@ -67,10 +69,10 @@ export interface ApprovalFace {
 /**
  * Run one decision against the service.
  *
- * A refusal is a BUSINESS answer, not a transport failure: the body carries the service's own
- * sentence — the same one the console command prints — so the two faces cannot drift. A throw is
- * reported the same way rather than escaping as an empty 500, because the operator's next step
- * ("reject it", "retry") is only actionable if the reason is visible.
+ * A refusal is a BUSINESS answer, not a transport failure: the body carries the
+ * service's own CODE and sentence, so the card can turn `STALE_VERSION` into a
+ * re-stage action and show the real reason (issue #29 2a). A throw is reported
+ * the same way rather than escaping as an empty 500.
  */
 function structuredOf(record: PendingRecord): { verb: string; target: string; operationCount: number; actions: readonly string[] } {
   const args = record.args as { target?: unknown; operations?: unknown[]; action?: unknown; operation?: { action?: unknown; name?: unknown } } | undefined
@@ -94,12 +96,14 @@ function structuredOf(record: PendingRecord): { verb: string; target: string; op
 }
 
 async function decide(
-  run: (id: string) => Promise<{ ok: boolean; message: string }>,
+  run: (id: string) => Promise<ApprovalResult>,
   id: string,
 ): Promise<Response> {
   try {
     const result = await run(id)
-    return json(200, result.ok ? { ok: true, data: result } : { ok: false, code: 'approval-refused', message: result.message })
+    // The service's code passes through untouched: 'approval-refused' here used
+    // to erase the one thing the client needed to pick a recovery action.
+    return json(200, result.ok ? { ok: true, data: { ok: true, message: result.message } } : { ok: false, code: result.code, message: result.message })
   } catch (error) {
     return json(200, {
       ok: false,
@@ -179,7 +183,11 @@ export function makeApprovalRoutes(approval: ApprovalFace, audit: DecisionAudit)
             return json(200, { ok: true, data: { available: false, reason: '类型 "' + record.kind + '" 的写入没有可预览内容' } })
           }
           const answer = await preview(record.args)
-          if (!answer.available) return json(200, { ok: true, data: { available: false, reason: answer.reason } })
+          if (!answer.available) {
+            // `code` is the structured stale signal (a re-stageable record); the
+            // reason is the host's sentence. Both leave the host untouched.
+            return json(200, { ok: true, data: { available: false, reason: answer.reason, ...(answer.code === undefined ? {} : { code: answer.code }) } })
+          }
           // The diff facts come from core's ONE implementation, the same one the history panel's diff
           // route uses: the two faces describe a change with the same numbers.
           const facts = textDiffFacts(answer.before ?? '', answer.after ?? '', answer.path)
@@ -212,8 +220,20 @@ export function makeApprovalRoutes(approval: ApprovalFace, audit: DecisionAudit)
         if (request.method !== 'POST') return methodNotAllowed(['POST'])
         const id = idOf(await readJsonObject(request))
         if (id === '') return json(400, { ok: false, code: 'bad-request', message: '缺少 id' })
-        if (approval.release === undefined) return json(200, { ok: false, code: 'approval-refused', message: '这个部署没有提供 release' })
+        if (approval.release === undefined) return json(200, { ok: false, code: 'NOT_SUPPORTED', message: '这个部署没有提供 release' })
         return await decide(current => approval.release!(current), id)
+      },
+    },
+    {
+      path: APPROVAL_ROUTES.restage,
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: async (request) => {
+        if (request.method !== 'POST') return methodNotAllowed(['POST'])
+        const id = idOf(await readJsonObject(request))
+        if (id === '') return json(400, { ok: false, code: 'bad-request', message: '缺少 id' })
+        if (approval.restage === undefined) return json(200, { ok: false, code: 'NOT_RESTAGEABLE', message: '这个部署没有提供重新暂存' })
+        return await decide(current => approval.restage!(current), id)
       },
     },
     {

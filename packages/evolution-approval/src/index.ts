@@ -65,6 +65,16 @@ function isProcessAlive(pid: number): boolean {
 const EXECUTING_CLAIM_TTL_MS = 10 * 60_000
 
 /**
+ * Runner codes that mean "the staged input no longer matches the target".
+ *
+ * The runner reports the code; the approval vocabulary only needs to know which
+ * ones a re-stage can recover. `SKILL_PLAN_MISSING` is a record staged before the
+ * plan migration — re-staging the same operation against today's bytes rebuilds
+ * its plan, so it belongs to the same recovery family.
+ */
+const STALE_RUNNER_CODES = new Set(['SKILL_STALE_VERSION', 'SKILL_PLAN_MISSING'])
+
+/**
  * Whether an `executing` claim has outlived any plausible approve run. The pid
  * alone cannot decide: a recycled pid makes a long-dead holder look alive, and
  * that used to close release/reject/approve forever (A1-02).
@@ -83,7 +93,79 @@ function executingClaimExpired(record: unknown, now = Date.now()): boolean {
 
 export type { PendingKind, PendingRecord, PendingStatus }
 
-export type WriteRunner = (args: unknown, context?: { readonly replayed: boolean }) => Promise<{ ok: boolean; message: string }>
+/**
+ * The machine-readable reason a decision was refused.
+ *
+ * The card/route no longer guesses determinism from a Chinese sentence: the
+ * service says WHY in a stable code and the sentence stays a diagnostic. Each
+ * code calls for a different operator action — re-stage, reject, release,
+ * verify the landed effect — so folding them into one `approval-refused` made
+ * the refusal unactionable (issue #29 2a).
+ */
+export type ApprovalFailureCode =
+  /** The record is not in the pending window (rotated, resolved, or never existed). */
+  | 'NOT_PENDING'
+  /** The record is claimed by an approve/reject that may still be running. */
+  | 'EXECUTING'
+  /** The family run lease is held by another writer; retry after it drains. */
+  | 'LEASE_BUSY'
+  /** A durable executed marker says this record already replayed. */
+  | 'ALREADY_EXECUTED'
+  /** The replay ran and failed for a reason that may clear. */
+  | 'REPLAY_FAILED'
+  /** The target changed since staging: the record can be re-staged against it. */
+  | 'STALE_VERSION'
+  /** This record kind has no registered re-stager. */
+  | 'NOT_RESTAGEABLE'
+  /** Re-staging itself failed (the write cannot be planned/applied from today's bytes). */
+  | 'RESTAGE_FAILED'
+  /** The capability itself is absent on this deployment (e.g. no release face). */
+  | 'NOT_SUPPORTED'
+
+/** One decision's answer: success sentence, or a structured refusal. */
+export type ApprovalResult =
+  | { readonly ok: true; readonly message: string }
+  | { readonly ok: false; readonly code: ApprovalFailureCode; readonly message: string }
+
+/** Build a structured refusal (one constructor so a code cannot ship without a sentence). */
+function refusal(code: ApprovalFailureCode, message: string): ApprovalResult {
+  return { ok: false, code, message }
+}
+
+/**
+ * The replay runner's answer. `code` is the runner's own typed code (e.g. the
+ * skill provider's `SKILL_STALE_VERSION`); the approval service maps the stale
+ * family onto {@link ApprovalFailureCode}. Absent means "no machine reason".
+ */
+export type WriteRunnerResult = { readonly ok: boolean; readonly message: string; readonly code?: string }
+
+export type WriteRunner = (args: unknown, context?: { readonly replayed: boolean }) => Promise<WriteRunnerResult>
+
+/**
+ * Re-build one staged record's args from CURRENT bytes (issue #29 2b).
+ *
+ * Registered by the package that owns the replay, beside its runner: only that
+ * package knows how its operation becomes a replayable plan. `ok` replaces the
+ * record's args in place (same id, fresh `createdAt`); `false` leaves every
+ * stored byte untouched and reports why. A re-stage NEVER approves.
+ */
+export type WriteRestager = (args: unknown) => Promise<{ readonly ok: true; readonly args: unknown } | { readonly ok: false; readonly message: string }>
+
+/**
+ * Map a runner's structured failure onto the approval vocabulary.
+ *
+ * No sentence sniffing: the runner that owns the bytes reports its code, and only
+ * the stale family gets the re-stage guidance because only that family can be
+ * repaired by rebuilding the plan from today's bytes (issue #29 2a/2b).
+ * @param result - the failed runner answer.
+ * @returns the structured refusal the face hands back.
+ */
+function replayFailure(result: WriteRunnerResult): ApprovalResult {
+  if (result.code !== undefined && STALE_RUNNER_CODES.has(result.code)) {
+    return refusal('STALE_VERSION', `${result.message} 这条记录可以重新暂存：会按当前字节重算计划，不会自动批准。`)
+  }
+  return refusal('REPLAY_FAILED', result.message)
+}
 
 /**
  * What one staged write WOULD store, resolved by the package that owns its replay.
@@ -104,7 +186,17 @@ export type PreviewAnswer =
     /** Additional files the operation writes or deletes (multi-root extract). */
     readonly files?: readonly { readonly path: string; readonly before: string | null; readonly after: string | null }[]
   }
-  | { readonly available: false; readonly reason: string }
+  | {
+    readonly available: false
+    readonly reason: string
+    /**
+     * Machine reason when the preview is unavailable because the record can no
+     * longer replay as staged (`STALE_VERSION`): the card turns that into a
+     * "re-stage" action instead of a dead end. Absent = no bytes worth showing,
+     * or a reason a re-stage cannot fix.
+     */
+    readonly code?: string
+  }
 
 /**
  * Resolve one staged write's before/after WITHOUT running it.
@@ -173,7 +265,7 @@ export type ApprovalLike = {
    * actually be staged). Optional: absent means "unknown" and callers must
    * not pre-refuse on it. */
   stageForeground?: boolean
-  registerRunner(kind: PendingKind, runner: WriteRunner, preview?: WritePreview): () => void
+  registerRunner(kind: PendingKind, runner: WriteRunner, preview?: WritePreview, restager?: WriteRestager): () => void
   /** T4-09/A51: the staged window's effective expiry in ms, 0 = never. Optional for the same reason
    * the other reads are: an older/partial implementation simply does not answer, and a caller must not
    * read that absence as "expires immediately". */
@@ -191,6 +283,10 @@ export type ApprovalLike = {
    * released only as an explicitly destructive operator action. Optional: only
    * the real service implements it. */
   release?(id: string): Promise<{ ok: boolean; message: string }>
+  /** Issue #29 2b: rebuild one pending record's plan from the CURRENT bytes, in
+   * place (same id, fresh createdAt). Never approves. Optional: a deployment
+   * without a re-stager keeps its records static and the card hides the action. */
+  restage?(id: string): Promise<ApprovalResult>
 }
 
 /** 0.3.23 (G4.8): the shape of the platform approval-policy probe that the
@@ -289,7 +385,8 @@ export class EvolutionApproval extends Service {
   }
   private readonly runners = new Map<PendingKind, WriteRunner>()
   private readonly previews = new Map<PendingKind, WritePreview>()
-  private readonly inFlight = new Map<string, Promise<{ ok: boolean; message: string }>>()
+  private readonly restagers = new Map<PendingKind, WriteRestager>()
+  private readonly inFlight = new Map<string, Promise<ApprovalResult>>()
 
   constructor(ctx: Context, config: Config = {}) {
     super(ctx, 'evolutionApproval')
@@ -375,15 +472,17 @@ export class EvolutionApproval extends Service {
     return unwrapLive(this.enabledConfig) ?? false
   }
 
-  registerRunner(kind: PendingKind, runner: WriteRunner, preview?: WritePreview): () => void {
+  registerRunner(kind: PendingKind, runner: WriteRunner, preview?: WritePreview, restager?: WriteRestager): () => void {
     // P3 (v3 audit): a duplicate kind would silently shadow the first runner
     // (mirroring EvolutionStateStorageRegistry.registerProvider, which throws).
     if (this.runners.has(kind)) throw new Error(`approval runner for "${kind}" is already registered`)
     this.runners.set(kind, runner)
     if (preview !== undefined) this.previews.set(kind, preview)
+    if (restager !== undefined) this.restagers.set(kind, restager)
     return () => {
       if (this.runners.get(kind) === runner) this.runners.delete(kind)
       if (preview !== undefined && this.previews.get(kind) === preview) this.previews.delete(kind)
+      if (restager !== undefined && this.restagers.get(kind) === restager) this.restagers.delete(kind)
     }
   }
 
@@ -416,7 +515,8 @@ export class EvolutionApproval extends Service {
     }
     const runner = this.runners.get(kind)
     if (!runner) return { ok: false, message: `没有为类型「${kind}」注册回放运行器。` }
-    return await runner(args)
+    const result = await runner(args)
+    return { ok: result.ok, message: result.message }
   }
 
   /** Evaluate one mutation. Returns allow, or stores the write and returns staged. */
@@ -567,11 +667,11 @@ export class EvolutionApproval extends Service {
     return await this.state().listPending(status)
   }
 
-  async approve(id: string, audit: DecisionAudit): Promise<{ ok: boolean; message: string }> {
+  async approve(id: string, audit: DecisionAudit): Promise<ApprovalResult> {
     // P2-22: the TTL is a gate on EVERY decision, not only on list(). A caller
     // holding an id must not execute a record the window already closed.
     await this.expireStale()
-    if (await this.alreadyExecuted(id)) return { ok: false, message: '待批准写入「' + id + '」已执行过（跨进程记录），不会重复回放。' }
+    if (await this.alreadyExecuted(id)) return refusal('ALREADY_EXECUTED', '待批准写入「' + id + '」已执行过（跨进程记录），不会重复回放。')
     // Dedupe OUTSIDE the lease: concurrent callers must share one execution.
     // When the dedupe sat inside `withApprovalLease`, the second caller lost the
     // non-blocking lease and returned a false "lease busy" even though the first
@@ -579,12 +679,85 @@ export class EvolutionApproval extends Service {
     return await this.dedupe(`approve:${id}`, async () => {
       const result = await this.withApprovalLease(id, async () => {
         await this.refreshState()
-        if (await this.alreadyExecuted(id)) return { ok: false, message: '待批准写入「' + id + '」已执行过（跨进程记录），不会重复回放。' }
+        if (await this.alreadyExecuted(id)) return refusal('ALREADY_EXECUTED', '待批准写入「' + id + '」已执行过（跨进程记录），不会重复回放。')
         const resolved = await this.doApprove(id, audit)
         if (resolved.ok) await this.markExecuted(id)
         return resolved
       })
-      return result ?? { ok: false, message: '待批准写入「' + id + '」正在被另一个批准/过期进程处理：lease 被占用。' }
+      return result ?? refusal('LEASE_BUSY', '待批准写入「' + id + '」正在被另一个批准/过期进程处理：lease 被占用。')
+    })
+  }
+
+  /**
+   * Rebuild one pending record's plan from the CURRENT bytes, in place (issue #29 2b).
+   *
+   * The operator's action after a `STALE_VERSION`: the stored record keeps its id
+   * (and its place in the window), while the args are recomputed by the owning
+   * package — a fresh plan whose per-target `expect` matches the tree as it is
+   * now, a fresh `createdAt` so the TTL starts over. This is a TRANSACTION inside
+   * one claim: a concurrent approve/re-stage sees `EXECUTING`; a re-stage that
+   * cannot produce a previewable payload leaves every stored byte untouched.
+   * Re-staging NEVER approves — the record is still a pending decision.
+   * @param id - the pending record id.
+   * @returns the success sentence, or a structured refusal.
+   */
+  async restage(id: string): Promise<ApprovalResult> {
+    await this.expireStale()
+    if (await this.alreadyExecuted(id)) return refusal('ALREADY_EXECUTED', '待批准写入「' + id + '」已执行过（跨进程记录），不会重新暂存。')
+    // One re-stage per record at a time, like approve/reject; the lease keeps a
+    // family writer from landing between the plan build and the preview check.
+    return await this.dedupe(`restage:${id}`, async () => {
+      const result = await this.withApprovalLease<ApprovalResult>(id, async (): Promise<ApprovalResult> => {
+        await this.refreshState()
+        const claimId = this.newClaimId()
+        const record = await this.state().claimPending(id, claimId)
+        if (!record) {
+          const stuck = (await this.state().listPending('executing')).find(item => item.id === id)
+          if (stuck) return refusal('EXECUTING', `待批准写入「${id}」正在执行：不能在执行中重新暂存。等它跑完，或核验效果后再处理。`)
+          return refusal('NOT_PENDING', `待批准写入「${id}」不在待批准窗口里（已轮转或已了结）。`)
+        }
+        let saved = false
+        try {
+          const restager = this.restagers.get(record.kind)
+          if (restager === undefined) return refusal('NOT_RESTAGEABLE', `类型「${record.kind}」的记录没有注册重新暂存能力。`)
+          let built: Awaited<ReturnType<WriteRestager>>
+          try {
+            built = await restager(record.args)
+          } catch (error) {
+            this.ctx.logger.warn(error)
+            return refusal('RESTAGE_FAILED', '重新暂存失败：' + (error instanceof Error ? error.message : String(error)))
+          }
+          if (!built.ok) return refusal('RESTAGE_FAILED', built.message)
+          // The rebuilt payload must be previewable NOW: a re-stage that merely
+          // moves the dead end is refused and the stored record is not touched.
+          const preview = this.previews.get(record.kind)
+          if (preview !== undefined) {
+            const answer = await preview(built.args)
+            if (!answer.available) return refusal(answer.code === 'STALE_VERSION' ? 'STALE_VERSION' : 'RESTAGE_FAILED', answer.reason)
+          }
+          // Same id, fresh attempt. The record lands back in `pending` in ONE
+          // save: no executing window is left behind (the claim is our lock,
+          // the stored status is the operator-visible state).
+          const updated: PendingRecord = {
+            id: record.id,
+            kind: record.kind,
+            summary: record.summary,
+            args: built.args,
+            createdAt: new Date().toISOString(),
+            status: 'pending',
+            ...(record.origin === undefined ? {} : { origin: record.origin }),
+            ...(record.sessionId === undefined ? {} : { sessionId: record.sessionId }),
+          }
+          await this.state().savePending(updated)
+          saved = true
+          return { ok: true, message: `已按当前字节重新暂存「${id}」；请复核新预览后再批准（不会自动批准）。` }
+        } finally {
+          if (!saved) {
+            await this.state().releasePendingClaim(id, claimId).catch((error: unknown) => { this.ctx.logger.warn(error) })
+          }
+        }
+      })
+      return result ?? refusal('LEASE_BUSY', '待批准写入「' + id + '」正在被另一个批准/过期进程处理：lease 被占用。')
     })
   }
 
@@ -608,22 +781,22 @@ export class EvolutionApproval extends Service {
    * expected to verify the effect first; rejecting closes the record instead
    * (the stored `claimedBy` rides along as the seam's release credential, so no
    * state-seam expansion is needed). */
-  async release(id: string): Promise<{ ok: boolean; message: string }> {
+  async release(id: string): Promise<ApprovalResult> {
     const executing = (await this.state().listPending('executing')).find(item => item.id === id)
     if (!executing) {
       const pending = (await this.state().listPending('pending')).find(item => item.id === id)
-      if (pending) return { ok: false, message: `待批准写入「${id}」已经在待批准窗口里：直接批准或拒绝它。` }
-      return { ok: false, message: `待批准写入「${id}」不在执行窗口中：没有可释放的。` }
+      if (pending) return refusal('NOT_PENDING', `待批准写入「${id}」已经在待批准窗口里：直接批准或拒绝它。`)
+      return refusal('NOT_PENDING', `待批准写入「${id}」不在执行窗口中：没有可释放的。`)
     }
     // The dedupe map keys in-flight work as `approve:${id}` / `reject:${id}`;
     // either running means the record is NOT an orphan in THIS process. It says
     // nothing about another process (v43 FLOW2-1) — the pid check below does.
     if (this.inFlight.has(`approve:${id}`) || this.inFlight.has(`reject:${id}`)) {
-      return { ok: false, message: `待批准写入「${id}」在本进程里有正在运行的批准或拒绝：不要释放它。改为核验效果；已完成的批准会自行了结该记录。` }
+      return refusal('EXECUTING', `待批准写入「${id}」在本进程里有正在运行的批准或拒绝：不要释放它。改为核验效果；已完成的批准会自行了结该记录。`)
     }
     const claimId = typeof (executing as { claimedBy?: unknown }).claimedBy === 'string' ? (executing as { claimedBy: string }).claimedBy : ''
     if (claimId === '') {
-      return { ok: false, message: `待批准写入「${id}」没有可释放的占用声明（记录形状异常）：请改为拒绝它。` }
+      return refusal('EXECUTING', `待批准写入「${id}」没有可释放的占用声明（记录形状异常）：请改为拒绝它。`)
     }
     // v43 FLOW2-1: a claim naming a LIVE pid that is not ours means another
     // process may be mid-approve right now — never roll that record back under
@@ -634,7 +807,7 @@ export class EvolutionApproval extends Service {
     // claim as a live foreign holder forever. Treat pid 0 as no holder.
     const expired = executingClaimExpired(executing)
     if (!expired && holderPid !== null && holderPid > 0 && holderPid !== process.pid && isProcessAlive(holderPid)) {
-      return { ok: false, message: `待批准写入「${id}」被 pid ${holderPid} 占用且该进程仍存活：可能有另一个进程正在执行这次批准。不要释放它：改为核验写入效果，并让那次运行跑完（已完成的批准会自行了结该记录）。` }
+      return refusal('EXECUTING', `待批准写入「${id}」被 pid ${holderPid} 占用且该进程仍存活：可能有另一个进程正在执行这次批准。不要释放它：改为核验写入效果，并让那次运行跑完（已完成的批准会自行了结该记录）。`)
     }
     let released = false
     let failure = ''
@@ -650,7 +823,7 @@ export class EvolutionApproval extends Service {
     }
     if (!released) {
       const cause = failure === '' ? 'the claim no longer matches the record — a concurrent writer moved it' : failure
-      return { ok: false, message: `释放「${id}」没有生效（${cause}）：除非它已了结，否则仍处于 EXECUTING 且保留占用声明，写入效果也仍未核验。请重试，或拒绝它以在不重放的情况下关闭记录。` }
+      return refusal('LEASE_BUSY', `释放「${id}」没有生效（${cause}）：除非它已了结，否则仍处于 EXECUTING 且保留占用声明，写入效果也仍未核验。请重试，或拒绝它以在不重放的情况下关闭记录。`)
     }
     // The unverifiable branch is the honest degradation: the message is the
     // operator's confirmation surface, and it must name the replay risk.
@@ -663,10 +836,10 @@ export class EvolutionApproval extends Service {
     }
   }
 
-  async reject(id: string, audit: DecisionAudit): Promise<{ ok: boolean; message: string }> {
+  async reject(id: string, audit: DecisionAudit): Promise<ApprovalResult> {
     const result = await this.withApprovalLease(id, async () => {
       await this.refreshState()
-      if (await this.alreadyExecuted(id)) return { ok: false, message: '待批准写入「' + id + '」已执行过（跨进程记录），不会拒绝为未执行。' }
+      if (await this.alreadyExecuted(id)) return refusal('ALREADY_EXECUTED', '待批准写入「' + id + '」已执行过（跨进程记录），不会拒绝为未执行。')
       return await this.dedupe(`reject:${id}`, async () => {
       // Reject claims the record like approve does, so a pending write resolves
       // on a single gate (F-204). The executing-rescue branch below does NOT
@@ -691,12 +864,12 @@ export class EvolutionApproval extends Service {
           const holder = typeof (stuck as { claimedBy?: unknown }).claimedBy === 'string' ? (stuck as { claimedBy: string }).claimedBy : ''
           const holderPid = holder === '' ? null : claimHolderPid(holder)
           if (!executingClaimExpired(stuck) && holderPid !== null && holderPid > 0 && holderPid !== process.pid && isProcessAlive(holderPid)) {
-            return { ok: false, message: `待批准写入「${id}」被 pid ${holderPid} 占用且该进程仍存活：可能有另一个进程正在执行这次批准。不要拒绝它：改为核验写入效果，并让那次运行跑完。` }
+            return refusal('EXECUTING', `待批准写入「${id}」被 pid ${holderPid} 占用且该进程仍存活：可能有另一个进程正在执行这次批准。不要拒绝它：改为核验写入效果，并让那次运行跑完。`)
           }
           const resolution = await this.state().tryResolvePending(id, 'rejected')
           return resolution.applied
             ? { ok: true, message: `已拒绝执行中的写入「${id}」（未持有占用声明：这可能与在途的批准运行器抢跑；如果写入已落地，其效果按现状保留。请手动核验写入状态）。` }
-            : { ok: false, message: `待批准写入「${id}」无法拒绝：它并发地了结了。` }
+            : refusal('NOT_PENDING', `待批准写入「${id}」无法拒绝：它并发地了结了。`)
         }
         // 0.3.28 (V4-18): the record was NOT found AND is not 'executing', so it
         // is no longer in the active window — either it was already resolved
@@ -704,7 +877,7 @@ export class EvolutionApproval extends Service {
         // never existed. The old "already being resolved by another writer"
         // message mis-attributed a rotated/archived id to a live concurrent
         // writer (the cap rotation magnified it into a misleading claim).
-        return { ok: false, message: `待批准写入「${id}」不在待批准窗口里（已轮转或已了结）。` }
+        return refusal('NOT_PENDING', `待批准写入「${id}」不在待批准窗口里（已轮转或已了结）。`)
       }
       // P3 (v15): the claim is HELD here — pass it so a concurrent unscoped
       // writer cannot be stomped (same scoping the approve main path uses
@@ -715,13 +888,13 @@ export class EvolutionApproval extends Service {
         // 0.3.17 (E-61): the claim stays HELD otherwise — the reject path was
         // asymmetric with approve (which releases on every failure branch).
         await this.state().releasePendingClaim(id, claimId)
-        return { ok: false, message: `待批准写入「${id}」已不在待批准状态（已了结或不存在）。` }
+        return refusal('NOT_PENDING', `待批准写入「${id}」已不在待批准状态（已了结或不存在）。`)
       }
       await this.recordDecision(resolution.record, audit)
       return { ok: true, message: `已拒绝 ${resolution.record.kind} 写入「${id}」。` }
       })
     })
-    return result ?? { ok: false, message: '待批准写入「' + id + '」正在被另一个批准/过期进程处理：lease 被占用。' }
+    return result ?? refusal('LEASE_BUSY', '待批准写入「' + id + '」正在被另一个批准/过期进程处理：lease 被占用。')
   }
 
   /**
@@ -758,7 +931,7 @@ export class EvolutionApproval extends Service {
     return `${process.pid}:${randomUUID().split('-').join('')}`
   }
 
-  private dedupe(id: string, task: () => Promise<{ ok: boolean; message: string }>): Promise<{ ok: boolean; message: string }> {
+  private dedupe(id: string, task: () => Promise<ApprovalResult>): Promise<ApprovalResult> {
     const existing = this.inFlight.get(id)
     if (existing) return existing
     const run = task().finally(() => { this.inFlight.delete(id) })
@@ -779,7 +952,7 @@ export class EvolutionApproval extends Service {
     }
   }
 
-  private async doApprove(id: string, audit: DecisionAudit): Promise<{ ok: boolean; message: string }> {
+  private async doApprove(id: string, audit: DecisionAudit): Promise<ApprovalResult> {
     const claimId = this.newClaimId()
     const record = await this.state().claimPending(id, claimId)
     if (!record) {
@@ -797,11 +970,11 @@ export class EvolutionApproval extends Service {
         // executing state is also a CONCURRENT in-flight approve, and rejecting
         // that would kill a live run. Keep the honest attribution (the reject
         // side already had it) so a late approve is not steered into sabotage.
-        return { ok: false, message: `待批准写入「${id}」正在执行：可能有另一个写入方正在了结它，或此前一次批准跑过之后崩了。如果不是你发起的这次批准，就不要拒绝它（在途的运行会自行完成）；改为核验效果。确实卡住的记录（运行器没有任何动静）仍然可以拒绝 —— /evolution pending 会把它显示为 EXECUTING。` }
+        return refusal('EXECUTING', `待批准写入「${id}」正在执行：可能有另一个写入方正在了结它，或此前一次批准跑过之后崩了。如果不是你发起的这次批准，就不要拒绝它（在途的运行会自行完成）；改为核验效果。确实卡住的记录（运行器没有任何动静）仍然可以拒绝 —— /evolution pending 会把它显示为 EXECUTING。`)
       }
       // 0.3.28 (V4-18): as in reject, a non-executing miss is a rotated/archived
       // id, not a live concurrent writer — keep the attribution honest.
-      return { ok: false, message: `待批准写入「${id}」不在待批准窗口里（已轮转或已了结）。` }
+      return refusal('NOT_PENDING', `待批准写入「${id}」不在待批准窗口里（已轮转或已了结）。`)
     }
     const runner = this.runners.get(record.kind)
     if (!runner) {
@@ -815,50 +988,28 @@ export class EvolutionApproval extends Service {
         const resolution = await this.state().tryResolvePending(id, 'approved', claimId)
         if (!resolution.applied) {
           const rejected = (await this.state().listPending('rejected')).find(item => item.id === id)
-          if (rejected) return { ok: false, message: `能力「${id}」已获批准，但记录被并发地了结为「rejected」：没有代码运行，也无需重放；重新提交前请先核验。` }
-          return { ok: false, message: `待批准写入「${id}」已被另一个写入方了结。` }
+          if (rejected) return refusal('NOT_PENDING', `能力「${id}」已获批准，但记录被并发地了结为「rejected」：没有代码运行，也无需重放；重新提交前请先核验。`)
+          return refusal('NOT_PENDING', `待批准写入「${id}」已被另一个写入方了结。`)
         }
         await this.recordDecision(resolution.record, audit)
         return { ok: true, message: '能力已批准，可在 Creator 模式下手动激活（未执行任何代码）。' }
       }
       await this.state().releasePendingClaim(id, claimId)
-      return { ok: false, message: `没有为类型「${record.kind}」注册回放运行器。` }
+      return refusal('REPLAY_FAILED', `没有为类型「${record.kind}」注册回放运行器。`)
     }
     try {
       const result = await runner(record.args, { replayed: true })
       if (!result.ok) {
         await this.state().releasePendingClaim(id, claimId)
-        // v32 REV-07: a replay that fails on staleness/not-found was usually
-        // defeated by a SIBLING record from the same plan (an earlier approve
-        // changed the target) — the record would deterministically fail every
-        // retry. Name that, and point at reject as the way out, instead of
-        // leaving a permanently un-approvable pending row.
-        // F-7 (2026-10-12): the vocabulary is bilingual (English stubs in the specs, Chinese
-        // producers in the tree) and also covers the skill-store's anchor-drift refusal.
-        // deterministic "Path traversal is not allowed." refusal — a staged
-        // record with a traversal target fails every approve the same way.
-        // Long-term option: the store layer could surface structured errors
-        // with a machine-readable code (deferred this cycle; see the plan's
-        // non-goals list).
-        // F-7 (2026-10-12): the vocabulary is language-agnostic now — the user-visible refusals
-        // are Chinese, so the Chinese phrasings of the same five cases are matched too. The
-        // structured-code option above remains the long-term fix.
-        const deterministic = new RegExp(
-          'changed since this plan|no entry matching|not found|no longer exists|path traversal|' +
-            '在图渲染之后被改动过|匹配到多条不同条目|已不存在|不存在|路径穿越|不在技能|找不到|被改动过|已改动|不匹配|已过期|changed since it was read',
-          'i',
-        ).test(result.message)
-        return {
-          ok: false,
-          message: deterministic
-            ? `${result.message} 同一计划里的兄弟写入可能已改动该目标，反复批准会一直失败；除非目标再次变更，请驳回该记录。`
-            : result.message,
-        }
+        // The runner's typed code decides the refusal class (F-7 replaced the old
+        // bilingual regex that guessed determinism from the sentence). A stale
+        // record is re-stageable; every other replay failure is not.
+        return replayFailure(result)
       }
     } catch (error) {
       await this.state().releasePendingClaim(id, claimId)
       this.ctx.logger.warn(error)
-      return { ok: false, message: '回放运行器失败：该待批准写入仍处于待批准状态。' }
+      return refusal('REPLAY_FAILED', '回放运行器失败：该待批准写入仍处于待批准状态。')
     }
     // v28 G1.3 (APPR-01): the resolve sits inside the same protection the
     // runner has — a thrown resolve (state-file quarantine, lock budget,
@@ -872,10 +1023,7 @@ export class EvolutionApproval extends Service {
       return `failed: ${error instanceof Error ? error.message : String(error)}`
     })
     if (typeof resolution === 'string') {
-      return {
-        ok: false,
-        message: `已批准写入「${id}」已重放，但了结记录失败（${resolution.slice('failed: '.length)}）：效果已经落地，而审计行仍停在「executing」。请手动核验该写入；批准不会再次重跑它。`,
-      }
+      return refusal('REPLAY_FAILED', `已批准写入「${id}」已重放，但了结记录失败（${resolution.slice('failed: '.length)}）：效果已经落地，而审计行仍停在「executing」。请手动核验该写入；批准不会再次重跑它。`)
     }
     if (!resolution.applied) {
       // P2-2 (v14): the claim-scoped resolve refused, which means the record
@@ -885,16 +1033,13 @@ export class EvolutionApproval extends Service {
       // resolved": the operator must verify the effect, not re-approve.
       const rejected = (await this.state().listPending('rejected')).find(item => item.id === id)
       if (rejected) {
-        return {
-          ok: false,
-          message: `已批准写入「${id}」已重放，但记录被并发地了结为「rejected」：效果已落地，而审计显示为 rejected。请核验该写入，且不要重放它。`,
-        }
+        return refusal('REPLAY_FAILED', `已批准写入「${id}」已重放，但记录被并发地了结为「rejected」：效果已落地，而审计显示为 rejected。请核验该写入，且不要重放它。`)
       }
-      return { ok: false, message: `待批准写入「${id}」已被另一个写入方了结。` }
+      return refusal('NOT_PENDING', `待批准写入「${id}」已被另一个写入方了结。`)
     }
     // 0.3.17 (E-61): the success message names what was approved, not just
     // the kind — a reviewer acting on several batches can tell them apart.
-    if (resolution.record === null) return { ok: false, message: `已批准写入「${id}」已重放，但了结记录返回空记录：请核验该写入。` }
+    if (resolution.record === null) return refusal('REPLAY_FAILED', `已批准写入「${id}」已重放，但了结记录返回空记录：请核验该写入。`)
     await this.recordDecision(resolution.record, audit)
     return { ok: true, message: `已批准 ${record.kind} 写入「${id}」（${record.summary}）。` }
   }

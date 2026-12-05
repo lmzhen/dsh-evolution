@@ -16,6 +16,7 @@ export const ROUTES = {
     approve: '/api/dsh-evolution/approval/approve',
     reject: '/api/dsh-evolution/approval/reject',
     release: '/api/dsh-evolution/approval/release',
+    restage: '/api/dsh-evolution/approval/restage',
   },
   'skill-history': {
     skills: '/api/dsh-evolution/skill-history/skills',

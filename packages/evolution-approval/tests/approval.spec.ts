@@ -261,40 +261,146 @@ describe('evolution-approval', () => {
     expect(await ctx.evolutionApproval.list('rejected')).toHaveLength(1)
   })
 
-  it('PLAN S4.4 (2026-09-16): a deterministic path-traversal replay failure carries the REV-07 reject guidance', async () => {
+  it('a replay failure without a runner code is REPLAY_FAILED and keeps the runner sentence VERBATIM (no regex guesses)', async () => {
     const home = await tempRoot('dsh-approval-traversal-')
     const ctx = await mountStateStack(home, { evolution: true, approval: true })
-    // Exactly the core skill-store refusal for a staged record whose target
-    // carries a traversal path — it fails every approve the same way, so the
-    // record must get the "reject instead of re-approving" guidance too.
+    // The old service sniffed Chinese words ("不存在", "路径穿越", …) out of the
+    // message and appended reject guidance. The runner owns the code now; with no
+    // code the sentence is passed through and the record stays pending.
     ctx.evolutionApproval.registerRunner('memory', async () => ({ ok: false, message: 'Path traversal is not allowed.' }))
     const decision = await ctx.evolutionApproval.request({ kind: 'memory', summary: 'traverse', args: {}, origin: 'background_review' })
     const failed = await ctx.evolutionApproval.approve(decision.pendingId!, AUDIT)
     expect(failed.ok).toBe(false)
-    expect(failed.message).toContain('Path traversal is not allowed.')
-    expect(failed.message).toContain('请驳回该记录')
-    // The record stays pending, so the guided reject can actually act on it.
+    expect(failed.ok === false && failed.code).toBe('REPLAY_FAILED')
+    expect(failed.message).toBe('Path traversal is not allowed.')
+    expect(failed.message).not.toContain('请驳回该记录')
+    // The record stays pending, so a deliberate reject can still act on it.
     expect(await ctx.evolutionApproval.list('pending')).toHaveLength(1)
   })
 
-  it('PLAN S4.4 (2026-09-16): the pre-existing deterministic vocabulary keeps the reject guidance', async () => {
+  it('a runner-declared stale plan maps to STALE_VERSION with the re-stage hint', async () => {
     const home = await tempRoot('dsh-approval-detvocab-')
     const ctx = await mountStateStack(home, { evolution: true, approval: true })
-    ctx.evolutionApproval.registerRunner('memory', async () => ({ ok: false, message: 'entry "x" not found' }))
+    ctx.evolutionApproval.registerRunner('memory', async () => ({ ok: false, code: 'SKILL_STALE_VERSION', message: '技能「x」在这次写入暂存之后发生了变化。' }))
     const decision = await ctx.evolutionApproval.request({ kind: 'memory', summary: 'stale', args: {}, origin: 'background_review' })
     const failed = await ctx.evolutionApproval.approve(decision.pendingId!, AUDIT)
     expect(failed.ok).toBe(false)
-    expect(failed.message).toContain('请驳回该记录')
+    expect(failed.ok === false && failed.code).toBe('STALE_VERSION')
+    expect(failed.message).toContain('技能「x」在这次写入暂存之后发生了变化。')
+    // Only the stale family gets the recovery sentence: a re-stage is the action.
+    expect(failed.message).toContain('重新暂存')
   })
 
-  it('PLAN S4.4 (2026-09-16): a non-deterministic replay failure stays verbatim without reject guidance', async () => {
+  it('a non-stale replay failure stays verbatim and is not offered as re-stageable', async () => {
     const home = await tempRoot('dsh-approval-verbatim-')
     const ctx = await mountStateStack(home, { evolution: true, approval: true })
     ctx.evolutionApproval.registerRunner('memory', async () => ({ ok: false, message: 'replay failed' }))
     const decision = await ctx.evolutionApproval.request({ kind: 'memory', summary: 'fail', args: {}, origin: 'background_review' })
     const failed = await ctx.evolutionApproval.approve(decision.pendingId!, AUDIT)
     expect(failed.ok).toBe(false)
+    expect(failed.ok === false && failed.code).toBe('REPLAY_FAILED')
     expect(failed.message).toBe('replay failed')
+  })
+
+  it('issue #29 2b: restage rebuilds the SAME record from current bytes and never approves', async () => {
+    const home = await tempRoot('dsh-approval-restage-')
+    const ctx = await mountStateStack(home, { evolution: true, approval: true })
+    const executions: unknown[] = []
+    let rebuilds = 0
+    ctx.evolutionApproval.registerRunner(
+      'skill',
+      async (args) => { executions.push(args); return { ok: true, message: 'applied' } },
+      // The preview the approval service validates a rebuilt payload against.
+      async args => (args as { fresh?: boolean }).fresh === true
+        ? { available: true, path: 'SKILL.md', before: 'old', after: 'new' }
+        : { available: false, code: 'STALE_VERSION', reason: 'staged bytes moved' },
+      async args => {
+        rebuilds += 1
+        return { ok: true, args: { ...(args as Record<string, unknown>), fresh: true } }
+      },
+    )
+    const decision = await ctx.evolutionApproval.request({ kind: 'skill', summary: 'restage', args: { stale: true }, origin: 'background_review' })
+    const id = decision.pendingId!
+    const before = (await ctx.evolutionApproval.list('pending')).find(row => row.id === id)
+    const restaged = await ctx.evolutionApproval.restage(id)
+    expect(restaged.ok, restaged.message).toBe(true)
+    expect(rebuilds).toBe(1)
+    const rows = await ctx.evolutionApproval.list('pending')
+    const after = rows.find(row => row.id === id)
+    expect(after).toBeDefined()
+    // Same id (the operator's row), fresh args, and NOTHING ran: re-staging is
+    // not an approval, so the runner was never invited.
+    expect(after?.args).toEqual({ stale: true, fresh: true })
+    expect(Date.parse(after!.createdAt)).toBeGreaterThanOrEqual(Date.parse(before!.createdAt))
+    expect(executions).toHaveLength(0)
+    expect(await ctx.evolutionApproval.list('executing')).toHaveLength(0)
+    const approved = await ctx.evolutionApproval.approve(id, AUDIT)
+    expect(approved.ok, approved.message).toBe(true)
+    expect(executions).toEqual([{ stale: true, fresh: true }])
+  })
+
+  it('issue #29 2b: a rebuilt payload that is not replayable is refused and the stored record is untouched', async () => {
+    const home = await tempRoot('dsh-approval-restage-refused-')
+    const ctx = await mountStateStack(home, { evolution: true, approval: true })
+    ctx.evolutionApproval.registerRunner(
+      'skill',
+      async () => ({ ok: true, message: 'applied' }),
+      async () => ({ available: false, reason: 'the old text is gone from the target' }),
+      async () => ({ ok: true, args: { broken: true } }),
+    )
+    const decision = await ctx.evolutionApproval.request({ kind: 'skill', summary: 'restage', args: { original: true }, origin: 'background_review' })
+    const id = decision.pendingId!
+    const restaged = await ctx.evolutionApproval.restage(id)
+    expect(restaged.ok).toBe(false)
+    expect(restaged.ok === false && restaged.code).toBe('RESTAGE_FAILED')
+    expect(restaged.message).toContain('old text is gone')
+    const kept = (await ctx.evolutionApproval.list('pending')).find(row => row.id === id)
+    expect(kept?.args).toEqual({ original: true })
+    expect(await ctx.evolutionApproval.list('executing')).toHaveLength(0)
+  })
+
+  it('issue #29 2b: restage refuses an EXECUTING record and a kind with no re-stager', async () => {
+    const home = await tempRoot('dsh-approval-restage-busy-')
+    const ctx = await mountStateStack(home, { evolution: true, approval: true })
+    ctx.evolutionApproval.registerRunner('skill', async () => ({ ok: true, message: 'applied' }))
+    const decision = await ctx.evolutionApproval.request({ kind: 'skill', summary: 'restage', args: {}, origin: 'background_review' })
+    const id = decision.pendingId!
+    // No re-stager registered for 'skill' yet.
+    const refused = await ctx.evolutionApproval.restage(id)
+    expect(refused.ok).toBe(false)
+    expect(refused.ok === false && refused.code).toBe('NOT_RESTAGEABLE')
+    // A concurrent approve/reject claim makes the row executing; restage is not a
+    // second resolution gate and must refuse without touching it.
+    await ctx.evolutionState.claimPending(id, `${process.pid}:deadbeef`)
+    const executing = await ctx.evolutionApproval.restage(id)
+    expect(executing.ok).toBe(false)
+    expect(executing.ok === false && executing.code).toBe('EXECUTING')
+    expect((await ctx.evolutionApproval.list('pending')).find(row => row.id === id)).toBeUndefined()
+  })
+
+  it('issue #29 2b: concurrent restages share ONE rebuild (single-flight)', async () => {
+    const home = await tempRoot('dsh-approval-restage-single-')
+    const ctx = await mountStateStack(home, { evolution: true, approval: true })
+    let rebuilds = 0
+    let release: ((result: { ok: true; args: unknown }) => void) | undefined
+    const held = new Promise<{ ok: true; args: unknown }>((resolve) => { release = resolve })
+    ctx.evolutionApproval.registerRunner(
+      'skill',
+      async () => ({ ok: true, message: 'applied' }),
+      async () => ({ available: true, path: 'SKILL.md', before: 'a', after: 'b' }),
+      async () => { rebuilds += 1; return await held },
+    )
+    const decision = await ctx.evolutionApproval.request({ kind: 'skill', summary: 'restage', args: { n: 1 }, origin: 'background_review' })
+    const id = decision.pendingId!
+    const first = ctx.evolutionApproval.restage(id)
+    const second = ctx.evolutionApproval.restage(id)
+    for (let attempt = 0; attempt < 200 && rebuilds === 0; attempt += 1) await new Promise(resolve => setTimeout(resolve, 5))
+    expect(rebuilds).toBe(1)
+    release!({ ok: true, args: { n: 2 } })
+    const [a, b] = await Promise.all([first, second])
+    expect(a.ok && b.ok).toBe(true)
+    expect(rebuilds).toBe(1)
+    expect((await ctx.evolutionApproval.list('pending')).find(row => row.id === id)?.args).toEqual({ n: 2 })
   })
 
   it('S2-P2-22: release returns an orphaned executing record to the pending window', async () => {

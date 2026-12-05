@@ -20,7 +20,7 @@ import { DecisionFrame, EmptyState } from '@deepseek-ai/dsh-evolution-client-kit
 import type { ApprovalApi, PendingRow } from './api.ts'
 import type { MessageKey } from './messages.ts'
 import {
-  beginAction, collapsed, endAction, expanded, failed, INITIAL_PENDING_STATE, loaded, loading, noticed, previewArrived,
+  beginAction, clearedStale, collapsed, endAction, expanded, failed, INITIAL_PENDING_STATE, loaded, loading, markedStale, noticed, previewArrived,
   type PendingState, type PreviewView,
 } from './pending-state.ts'
 
@@ -181,16 +181,43 @@ export function PendingCard(props: PendingCardFace): ReactNode {
       const answer = action === 'approve' ? await api.approve(id) : action === 'reject' ? await api.reject(id) : await api.release(id)
       if (actionTickets.current.get(id) !== ticket) return
       if (!answer.ok) {
-        // A refused approve/reject/release is a normal race (handled, expired,
-        // disabled). The host sentence is a diagnostic; the operator sees the
-        // localized summary, not Chinese in the other seven locales.
-        const text = answer.failure.kind === 'refused' ? t('approvalRefused') : failureText(answer.failure, translate)
-        apply(current => noticed(endAction(current, id), text))
+        // The host's own sentence, never a generic summary: the service now
+        // returns a structured code, and STALE_VERSION is the one refusal with a
+        // recovery action (issue #29 2a/2b).
+        const stale = answer.failure.kind === 'refused' && answer.failure.code === 'STALE_VERSION'
+        apply(current => {
+          const ended = endAction(current, id)
+          return noticed(stale ? markedStale(ended, id) : ended, failureText(answer.failure, translate))
+        })
         return
       }
       apply(current => noticed(endAction(current, id), null))
       // The decision landed: re-read rather than removing the row locally, so the list always shows
       // what the host actually holds.
+      await load()
+    })()
+  }
+
+  /**
+   * Re-stage one stale record: the host rebuilds its plan from the CURRENT bytes
+   * and updates the same row in place (no new id, no approval). A success reloads
+   * the window and opens the fresh preview, so the operator reviews the new bytes
+   * before the decision is theirs again.
+   */
+  const restage = (id: string): void => {
+    if (latest.current.busy.includes(id)) return
+    const ticket = (actionTickets.current.get(id) ?? 0) + 1
+    actionTickets.current.set(id, ticket)
+    apply(current => beginAction(current, id))
+    void (async () => {
+      const answer = await api.restage(id)
+      if (actionTickets.current.get(id) !== ticket) return
+      if (!answer.ok) {
+        apply(current => noticed(endAction(current, id), failureText(answer.failure, translate)))
+        return
+      }
+      apply(current => previewArrived(expanded(clearedStale(endAction(current, id), id), id), id, { kind: 'loading' }))
+      await loadPreview(id)
       await load()
     })()
   }
@@ -207,9 +234,13 @@ export function PendingCard(props: PendingCardFace): ReactNode {
     const answer = await api.preview(id)
     if (ticket !== previewTicket.current || latest.current.open !== id) return
     const view: PreviewView = answer.ok
-      ? answer.data.available ? { kind: 'ready', answer: answer.data } : { kind: 'unavailable', reason: answer.data.reason }
+      ? answer.data.available ? { kind: 'ready', answer: answer.data } : { kind: 'unavailable', reason: answer.data.reason, ...(answer.data.code === undefined ? {} : { code: answer.data.code }) }
       : { kind: 'failed', failure: answer.failure }
-    apply(current => previewArrived(current, id, view))
+    apply(current => {
+      const next = previewArrived(current, id, view)
+      // A stale preview is the same recovery signal as a stale approve.
+      return view.kind === 'unavailable' && view.code === 'STALE_VERSION' ? markedStale(next, id) : next
+    })
   }
 
   const togglePreview = (id: string): void => {
@@ -273,6 +304,16 @@ export function PendingCard(props: PendingCardFace): ReactNode {
       label: state.open === entry.id ? t('approvalPreviewClose') : t('approvalPreview'),
       onSelect: () => { togglePreview(entry.id) },
     }
+    // A stale row's staged bytes no longer match the target: approving would fail
+    // identically every time, so the ONE useful action is re-staging the plan
+    // against today's bytes (issue #29 2b). Reject stays available to close it.
+    const stale = state.stale.includes(entry.id)
+    const restageAction = {
+      id: 'restage-' + entry.id,
+      label: busy ? t('approvalRestaging') : t('approvalRestage'),
+      disabled: busy,
+      onSelect: () => { restage(entry.id) },
+    }
     const primary = executing
       ? {
         id: 'release-' + entry.id,
@@ -287,16 +328,18 @@ export function PendingCard(props: PendingCardFace): ReactNode {
           attributes: { 'data-confirm': 'yes' },
           onSelect: () => { setArmed(null); decide(entry.id, 'approve') },
         }
-        : {
-          id: 'approve-' + entry.id,
-          label: busy ? t('approvalApproving') : t('approvalApprove'),
-          disabled: busy,
-          onSelect: () => {
-            // The gate sits on the destructive side only, and only when the registry says ask.
-            if (confirmMode === 'ask') { setArmed(entry.id); return }
-            decide(entry.id, 'approve')
-          },
-        }
+        : stale
+          ? restageAction
+          : {
+            id: 'approve-' + entry.id,
+            label: busy ? t('approvalApproving') : t('approvalApprove'),
+            disabled: busy,
+            onSelect: () => {
+              // The gate sits on the destructive side only, and only when the registry says ask.
+              if (confirmMode === 'ask') { setArmed(entry.id); return }
+              decide(entry.id, 'approve')
+            },
+          }
     const secondary = executing
       ? []
       : confirming
@@ -305,7 +348,11 @@ export function PendingCard(props: PendingCardFace): ReactNode {
           { id: 'reject-' + entry.id, label: busy ? t('approvalRejecting') : t('approvalReject'), disabled: busy, onSelect: () => { decide(entry.id, 'reject') } },
           previewAction,
         ]
-    const summary = executing ? t('approvalExecuting') : confirming ? t('approvalConfirmNamed', { n: title }) : undefined
+    const summary = executing
+      ? t('approvalExecuting')
+      : confirming
+        ? t('approvalConfirmNamed', { n: title })
+        : stale ? t('approvalStale') : undefined
     return createElement('div', { className: 'evolution-approval-item', key: entry.id },
       createElement(DecisionFrame, { className: 'evolution-approval-decision', decision: {
         title,

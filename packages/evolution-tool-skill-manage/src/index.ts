@@ -21,7 +21,7 @@
 import { platformEvents, suppressAutoSettings } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context, Fiber, Volatile } from '@deepseek-ai/cordis'
 import { currentReviewContext, skillWriteGateContext, protectedSkillNamesOf, authorityFrom, compareTextBudget, measureUnit, TEXT_BUDGETS } from '@deepseek-ai/dsh-evolution-core'
-import { effectiveSessionPolicy, type ApprovalLike, type WritePreview } from '@deepseek-ai/dsh-evolution-approval'
+import { effectiveSessionPolicy, type ApprovalLike, type WritePreview, type WriteRestager } from '@deepseek-ai/dsh-evolution-approval'
 import z from '@deepseek-ai/schemastery'
 import type { SystemPromptPort } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { registerEvolutionTool, skillsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
@@ -32,7 +32,7 @@ import { clampOnce, liveBool, unwrapLive, contentHash, evolutionIoAdapter, DEFAU
 import { DEFAULT_SKILL_WRITE_SUMMARY_CHARS, newSkillLibrary, normalizeChangeSummary, resolveExecOrigins, sessionReadSkillNames, sessionReadSupportFiles, authoringFeedback, parseFrontmatter, type ChangeSummary, type SkillActionResult, type SkillRestructureMove, type WriteOrigin } from '@deepseek-ai/dsh-evolution-core/skills'
 import { installSkillObservationListener } from './skill-observations.ts'
 import { SkillObservationStore, SkillWriteService, skillBodyTarget, skillSupportTarget, type SkillWritePlan, type SkillWritePlanResult, type SkillWriteServiceResult } from '@deepseek-ai/dsh-evolution-core/skills'
-import { isContentWriteAction, planFromStaged, previewSkillWrite, stagedAnchorOf, stagedApprovalArgs, stagedTreeDigest, type SkillWriteArgs } from './preview.ts'
+import { isContentWriteAction, planFromRestructure, previewSkillWrite, stagedApprovalArgs, stagedPlanOf, stagedTreeDigest, type SkillWriteArgs, type StagedSkillWriteArgs } from './preview.ts'
 export type { SkillWriteArgs } from './preview.ts'
 import { createSubagentChannel } from '@deepseek-ai/dsh-evolution-core'
 import { buildExtractPlanFromLibrary, ownerDecisionText, EXTRACT_PROMPT_V1, ownerCandidatesFromSummaries, proposalFromPlan, readProposalReport, writeProposalReport, type ExtractPlanLibrary, type ExtractPartRequest, type SkillPlan } from '@deepseek-ai/dsh-evolution-core/extract'
@@ -88,6 +88,22 @@ function restructureMovesOf(restructure: SkillWriteArgs['restructure']): { ok: t
       toFile: typeof move.to_file === 'string' ? move.to_file : '',
     })),
   }
+}
+
+/**
+ * The ONE structural-summary rule: a non-foreground delete/restructure/extract
+ * must say why. The direct executor and the staging planner both call it, so a
+ * staged record can never carry a write the replay would refuse for a reason
+ * known at staging time.
+ * @param action - the skill action.
+ * @param origin - the library write face.
+ * @param summary - the caller's one-line change summary.
+ * @returns the refusal sentence, or null when the write may proceed.
+ */
+function structuralSummaryRefusal(action: string | undefined, origin: WriteOrigin, summary: string | undefined): string | null {
+  const structural = action === 'restructure' || action === 'extract' || action === 'delete'
+  if (!structural || origin === 'foreground' || summary !== undefined) return null
+  return `动作「${action}」的后台写入必须提供 summary（一句变更原因）。`
 }
 
 export const name = 'tool-skill-manage'
@@ -814,6 +830,121 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     return await library.identify(filePath === '' ? skillBodyTarget(name) : skillSupportTarget(name, filePath))
   }
 
+  /**
+   * What one staged skill write would store, resolved from the CURRENT bytes.
+   *
+   * ONE builder for both the tool's staging path and the approval re-stage path
+   * (issue #29 2b): the record's args are a replayable plan, and re-staging is the
+   * same computation against the bytes as they are now. Nothing here writes; a
+   * caller that only stages gets the payload, and the plan (not a tree digest) is
+   * what the preview and the replay both consume.
+   *
+   * Restructure stages a complete `SkillWritePlan` (one write op per target with
+   * its own `expect`); update/patch/write_file/remove_file stage an anchored
+   * operation whose plan is derived by attribute (`planFromStaged`); delete and
+   * extract still bind their input tree (exit condition on
+   * `SkillWriteArgs.staged_tree_sha256`).
+   * @param operation - the model/human write arguments.
+   * @param libraryOrigin - the library write face.
+   * @param reviewOrigin - the approval origin (review channel for subagents).
+   * @returns the pending-record payload, or the staging refusal.
+   */
+  async function stagedSkillWrite(
+    operation: SkillWriteArgs,
+    libraryOrigin: WriteOrigin,
+    reviewOrigin: WriteOrigin,
+  ): Promise<{ ok: true; args: { operation: SkillWriteArgs; plan?: SkillWritePlan; origin: WriteOrigin; libraryOrigin: WriteOrigin } } | { ok: false; message: string }> {
+    const action = operation.action
+    const name = typeof operation.name === 'string' ? operation.name : ''
+    const summary = typeof operation.summary === 'string' ? operation.summary : undefined
+    // The same structural rule the direct executor applies at its bytes; a record
+    // that is staged without its summary would fail every approval identically.
+    const structuralRefusal = structuralSummaryRefusal(action, libraryOrigin, summary)
+    if (structuralRefusal !== null) return { ok: false, message: structuralRefusal }
+    let staged: SkillWriteArgs = operation
+    if (action === 'update' && name !== '') {
+      let stageCurrent: string | null
+      try {
+        stageCurrent = await library.read(name)
+      } catch (error) {
+        const rawCode = (error as { code?: unknown } | undefined)?.code
+        const code = typeof rawCode === 'string' ? rawCode : 'IO 失败'
+        return { ok: false, message: '目标当前读不到（' + code + '），无法核验暂存锚点 —— 先修好可读性再批准' }
+      }
+      staged = { ...operation, staged_from_sha256: stageCurrent === null ? 'absent' : contentHash(stageCurrent) }
+    }
+    if (action === 'patch' && name !== '') {
+      const sectionPatch = operation.section !== undefined && operation.section !== null
+      const patchFile = !sectionPatch && typeof operation.file_path === 'string' ? operation.file_path : ''
+      let stageCurrent: string | null
+      try {
+        if (patchFile === '') {
+          stageCurrent = await library.read(name)
+        } else {
+          const probe = await library.readSupportFileProbe(name, patchFile)
+          if (isUnknown(probe)) return { ok: false, message: '目标当前读不到（' + probe.reason + '），无法核验暂存锚点 —— 先修好可读性再批准' }
+          stageCurrent = isPresent(probe) ? probe.value : null
+        }
+      } catch (error) {
+        const rawCode = (error as { code?: unknown } | undefined)?.code
+        const code = typeof rawCode === 'string' ? rawCode : 'IO 失败'
+        return { ok: false, message: '目标当前读不到（' + code + '），无法核验暂存锚点 —— 先修好可读性再批准' }
+      }
+      staged = { ...operation, staged_from_sha256: stageCurrent === null ? 'absent' : contentHash(stageCurrent) }
+    }
+    if ((action === 'write_file' || action === 'remove_file') && name !== '' && typeof operation.file_path === 'string' && operation.file_path !== '') {
+      const supportProbe = await library.readSupportFileProbe(name, operation.file_path)
+      if (isUnknown(supportProbe)) return { ok: false, message: '目标当前读不到（' + supportProbe.reason + '），无法核验暂存锚点 —— 先修好可读性再批准' }
+      const stageFile: string | null = isPresent(supportProbe) ? supportProbe.value : null
+      staged = { ...operation, staged_from_sha256: stageFile === null ? 'absent' : contentHash(stageFile) }
+    }
+    if ((action === 'delete' || action === 'extract') && name !== '') {
+      const names = [name]
+      if (action === 'extract' && Array.isArray(operation.extract)) {
+        for (const item of operation.extract) if (typeof item?.to_skill === 'string' && item.to_skill !== '') names.push(item.to_skill)
+      }
+      let stagedExtractPlan: SkillPlan | undefined
+      if (action === 'extract') {
+        const built = await buildExtractPlanFromLibrary(library, {
+          source: name,
+          items: Array.isArray(operation.extract) ? operation.extract : [],
+          ...(operation.outcome === undefined ? {} : { outcome: operation.outcome }),
+          ...(operation.owner_covers === undefined ? {} : { ownerCovers: operation.owner_covers }),
+        })
+        if (!built.ok) return { ok: false, message: built.message }
+        stagedExtractPlan = built.plan
+        names.push(built.plan.source, built.plan.target.name)
+      }
+      const digest = await stagedTreeDigest(library, names)
+      if (digest === undefined) return { ok: false, message: '目标当前读不到，无法绑定结构写入的暂存树 —— 先修好可读性再批准' }
+      staged = { ...staged, staged_tree_sha256: digest, ...(stagedExtractPlan === undefined ? {} : { staged_extract_plan: stagedExtractPlan }) }
+    }
+    if (action === 'restructure' && name !== '') {
+      const mapped = restructureMovesOf(operation.restructure)
+      if (!mapped.ok) return { ok: false, message: mapped.message }
+      // The ONE projection the write path, the preview and this stage-time check
+      // run. The returned plan carries the input bytes it was computed from; the
+      // SkillWritePlan below pins them as the body's `expect`.
+      const planned = await library.planRestructure(name, mapped.moves)
+      if (!planned.ok) return { ok: false, message: planned.message }
+      // Structural anchors belong to the pre-plan records only; a re-staged
+      // restructure must not carry the retired tree digest forward.
+      const clean: SkillWriteArgs = { ...operation }
+      delete clean.staged_tree_sha256
+      delete clean.staged_from_sha256
+      delete clean.staged_extract_plan
+      const plan = planFromRestructure(name, planned.plan, libraryOrigin, summary)
+      return { ok: true, args: stagedApprovalArgs(clean, libraryOrigin, reviewOrigin, plan) }
+    }
+    const record = stagedApprovalArgs(staged, libraryOrigin, reviewOrigin)
+    // A content write whose operation names no derivable plan (no name / no
+    // file_path) must not enter the window: approve could only refuse it.
+    if (isContentWriteAction(action) && record.plan === undefined) {
+      return { ok: false, message: `动作「${action}」缺少 name 或 file_path，无法生成可回放的暂存计划。` }
+    }
+    return { ok: true, args: record }
+  }
+
   async function executeCore(
     args: SkillWriteArgs,
     origin: WriteOrigin = 'foreground',
@@ -825,7 +956,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     /** True only for the approval runner replaying a stored record. Model tool calls
      * must never supply `staged_extract_plan` / other runner-only fields themselves. */
     replayed = false,
-  ): Promise<{ ok: boolean; message: string; skills: string[]; proposal?: string }> {
+  ): Promise<{ ok: boolean; message: string; skills: string[]; proposal?: string; code?: string }> {
     // T2-09/A24: re-materialize the write caps HERE, not only at the tool entry. The approve path
     // (registerRunner) calls this function directly, so a deployment that TIGHTENED skillContentChars /
     // maxSkillFileBytes while the record sat pending used to replay the write under the old, wider caps —
@@ -860,10 +991,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     }
     // Model-origin structural writes must explain themselves; foreground/human
     // writes keep the host fallback so the CLI and UI are never blocked.
-    const structural = action === 'restructure' || action === 'extract' || action === 'delete'
-    if (structural && origin !== 'foreground' && change === undefined) {
-      return { ok: false, message: `动作「${action}」的后台写入必须提供 summary（一句变更原因）。`, skills: [] }
-    }
+    const structuralRefusal = structuralSummaryRefusal(action, origin, args.summary)
+    if (structuralRefusal !== null) return { ok: false, message: structuralRefusal, skills: [] }
     if (action === 'review') {
       // v31 TSM-05: the tree scan fails loud on a transient read error
       // (REG-01 posture) — the tool surface owes the model a structured
@@ -925,7 +1054,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       typeof args.staged_from_sha256 === 'string' && args.staged_from_sha256 !== ''
         ? args.staged_from_sha256 === 'absent' ? { absent: true } : { sha256: args.staged_from_sha256 }
         : undefined
-    if (typeof args.staged_tree_sha256 === 'string' && (action === 'delete' || action === 'restructure' || action === 'extract') && typeof args.name === 'string' && args.name !== '') {
+    if (typeof args.staged_tree_sha256 === 'string' && (action === 'delete' || action === 'extract') && typeof args.name === 'string' && args.name !== '') {
       const names = [args.name]
       if (action === 'extract' && Array.isArray(args.extract)) {
         for (const item of args.extract) if (typeof item?.to_skill === 'string' && item.to_skill !== '') names.push(item.to_skill)
@@ -935,7 +1064,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       }
       const current = await stagedTreeDigest(library, names)
       if (current !== args.staged_tree_sha256) {
-        return { ok: false, message: 'SKILL_STALE_VERSION: 结构写入的输入树在这次暂存之后发生了变化，批准会执行另一份字节；请重新预览并暂存。', skills: [] }
+        return { ok: false, code: 'SKILL_STALE_VERSION', message: 'SKILL_STALE_VERSION: 结构写入的输入树在这次暂存之后发生了变化，批准会执行另一份字节；可以重新暂存这条记录。', skills: [] }
       }
     }
     if (owner !== undefined && stagedAnchor === undefined
@@ -1396,16 +1525,11 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       // contract (agent and session are both optional); same fix as tool-memory.
       // OPT-01 (2026-09, against platform 0.1.5-rc.2): ToolRuntime passes a
       // DEEP-FROZEN args object to execute (core/tools `deepFreeze` on the
-      // execution context), so the stage anchor is built into a SHALLOW COPY
-      // instead of being assigned onto `args` — the in-place write threw
-      // `TypeError: ... not extensible` on EVERY real dispatch of
-      // update/edit/write_file/remove_file (the plain-harness tests passed
-      // because they mount no approval service and skip the block entirely).
-      // The copy feeds BOTH the staged record and the direct executeCore call,
-      // so the direct path keeps the same lock-verified staleness guard it had
-      // while the tag lived on `args`. Declared unconditionally: create/delete
-      // (and approval-less compositions) pass `args` through untouched.
-      let operation: SkillWriteArgs = args
+      // execution context), so a stage anchor must be built into a SHALLOW COPY
+      // instead of being assigned onto `args`. The copy is built inside
+      // `stagedSkillWrite` (the one staging builder, shared with approval
+      // restage); the direct path below reads `args` unchanged.
+      const operation: SkillWriteArgs = args
       // S2.2 (v37): the 'inject' review prompt runs in the PARENT session, whose
       // header carries no origin — the family mark (core review-channel.ts) is
       // what identifies the review's own writes there, resolving to the same
@@ -1505,108 +1629,15 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       }
       const approval = approvalSeam
       if (approval && skillWriteWillMutate(args)) {
-        // v23 (AP-3): full-content updates carry the stage-time content hash so
-        // the replay (executeCore staleness guard) can refuse a stale overwrite.
-        // A missing current skill stays unhashed — the replay surfaces "not
-        // found" naturally.
-        // P1-13 (v37): the 'absent' sentinel covers a target that does not exist
-        // YET — same as the support-file anchor below. Unanchored staging let a
-        // foreground create between staging and approval be overwritten silently.
-        if (args.action === 'update' && typeof args.name === 'string' && args.name !== '') {
-          // P2-04 (round-2 audit): an UNREADABLE target now anchors as
-          // 'absent' (fail-closed, the same posture as the /graph staging)
-          // instead of staying unanchored — an unanchored staging let a
-          // concurrent change between staging and approval be overwritten
-          // silently. A truly absent target anchors 'absent' identically.
-          // S4-01 (G0/0.7): P2-04 chose "unreadable anchors as absent" over "unanchored" - a binary
-          // choice that never considered the third option: REFUSE the staging. The library rethrows
-          // anything but ENOENT/EISDIR by contract, so an unreadable 技能 now refuses instead of
-          // claiming it does not exist.
-          let stageCurrent: string | null
-          try {
-            stageCurrent = await library.read(args.name)
-          } catch (error) {
-            // no-base-to-string: `code` is unknown, and String(unknown) prints [object Object] for a
-            // non-primitive - the refusal message would then carry a placeholder instead of the errno.
-            const rawCode = (error as { code?: unknown } | undefined)?.code
-            const code = typeof rawCode === 'string' ? rawCode : 'IO 失败'
-            return { ok: false, message: '目标当前读不到（' + code + '），无法核验暂存锚点 —— 先修好可读性再批准', skills: [] }
-          }
-          operation = { ...args, staged_from_sha256: stageCurrent === null ? 'absent' : contentHash(stageCurrent) }
-        }
-        // v30 REV-03: the anchor extends to support-file writes/removes —
-        // the staged sha covers the file's current bytes, or the sentinel
-        // 'absent' when the file does not exist yet (create-on-write), and
-        // likewise when the target is unreadable (P2-04: fail-closed, the
-        // same posture as the skill anchor above).
-        // A patch is staged with the target bytes too: approving it after the target
-        // changed must replay against the bytes the operator saw, not against whatever
-        // the file became. The content hash is the same staged_from_sha256 anchor the
-        // update path uses; SkillLibrary.patch verifies it inside the write lock.
-        if (args.action === 'patch' && typeof args.name === 'string' && args.name !== '') {
-          const sectionPatch = args.section !== undefined && args.section !== null
-          const patchFile = !sectionPatch && typeof args.file_path === 'string' ? args.file_path : ''
-          let stageCurrent: string | null
-          try {
-            if (patchFile === '') {
-              stageCurrent = await library.read(args.name)
-            } else {
-              const probe = await library.readSupportFileProbe(args.name, patchFile)
-              if (isUnknown(probe)) return { ok: false, message: '目标当前读不到（' + probe.reason + '），无法核验暂存锚点 —— 先修好可读性再批准', skills: [] }
-              stageCurrent = isPresent(probe) ? probe.value : null
-            }
-          } catch (error) {
-            const rawCode = (error as { code?: unknown } | undefined)?.code
-            const code = typeof rawCode === 'string' ? rawCode : 'IO 失败'
-            return { ok: false, message: '目标当前读不到（' + code + '），无法核验暂存锚点 —— 先修好可读性再批准', skills: [] }
-          }
-          operation = { ...args, staged_from_sha256: stageCurrent === null ? 'absent' : contentHash(stageCurrent) }
-        }
-        if ((args.action === 'write_file' || args.action === 'remove_file') && typeof args.name === 'string' && args.name !== '' && typeof args.file_path === 'string' && args.file_path !== '') {
-          // S4-01 (G0/0.7): the same three-state read as the preview above - P2-04 had chosen
-          // "unreadable anchors as absent" over "unanchored" without considering REFUSE; the library
-          // names the third state now, so this site reads it instead of re-deriving it from a throw.
-          const supportProbe = await library.readSupportFileProbe(args.name, args.file_path)
-          if (isUnknown(supportProbe)) {
-            return { ok: false, message: '目标当前读不到（' + supportProbe.reason + '），无法核验暂存锚点 —— 先修好可读性再批准', skills: [] }
-          }
-          const stageFile: string | null = isPresent(supportProbe) ? supportProbe.value : null
-          operation = { ...args, staged_from_sha256: stageFile === null ? 'absent' : contentHash(stageFile) }
-        }
-        if ((args.action === 'delete' || args.action === 'restructure' || args.action === 'extract') && typeof args.name === 'string' && args.name !== '') {
-          const names = [args.name]
-          if (args.action === 'extract' && Array.isArray(args.extract)) {
-            for (const item of args.extract) if (typeof item?.to_skill === 'string' && item.to_skill !== '') names.push(item.to_skill)
-          }
-          let stagedExtractPlan: SkillPlan | undefined
-          if (args.action === 'extract') {
-            const built = await buildExtractPlanFromLibrary(library, {
-              source: typeof args.name === 'string' ? args.name : '',
-              items: Array.isArray(args.extract) ? args.extract : [],
-              ...(args.outcome === undefined ? {} : { outcome: args.outcome }),
-              ...(args.owner_covers === undefined ? {} : { ownerCovers: args.owner_covers }),
-            })
-            if (!built.ok) return { ok: false, message: built.message, skills: [] }
-            stagedExtractPlan = built.plan
-            names.push(built.plan.source, built.plan.target.name)
-          }
-          // Restructure admissibility: the SAME projection the write path and the
-          // approval preview run. A plan that cannot replay (a heading matching
-          // nothing, a citation whose post-move target does not exist, an invalid
-          // destination) is refused now, so the record never becomes a pending
-          // item that fails identically forever (issue #28). The plan itself is
-          // not enqueued (the approval flow still replays the operation); the
-          // projection is deterministic over the tree the digest below binds.
-          if (args.action === 'restructure') {
-            const mapped = restructureMovesOf(args.restructure)
-            if (!mapped.ok) return { ok: false, message: mapped.message, skills: [] }
-            const planned = await library.planRestructure(args.name, mapped.moves)
-            if (!planned.ok) return { ok: false, message: planned.message, skills: [] }
-          }
-          const digest = await stagedTreeDigest(library, names)
-          if (digest === undefined) return { ok: false, message: '目标当前读不到，无法绑定结构写入的暂存树 —— 先修好可读性再批准', skills: [] }
-          operation = { ...operation, staged_tree_sha256: digest, ...(stagedExtractPlan === undefined ? {} : { staged_extract_plan: stagedExtractPlan }) }
-        }
+        // ONE staging builder, shared with approval restage: it resolves the plan
+        // and stage anchors from the CURRENT bytes and returns the pending record's
+        // args. A write the replay could never apply (an un-replayable restructure,
+        // a structural write with no summary, an unreadable anchor target) is
+        // refused HERE instead of becoming a record that fails identically forever
+        // (issues #28/#29). The record's `plan` is the bytes the preview validates
+        // and the runner replays.
+        const staged = await stagedSkillWrite(args, libraryOrigin, reviewOrigin)
+        if (!staged.ok) return { ok: false, message: staged.message, skills: [] }
         const decision = await approval.request({
           kind: 'skill',
           summary: `skill ${args.action ?? '?'} ${args.name ?? ''}`.trim(),
@@ -1614,9 +1645,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           // origin (review channel for any subagent) AND the library origin
           // (a delegated subagent stays 'subagent'), so replay preserves the
           // pinned-guard distinction instead of folding subagent to review.
-          // One constructor for the staged record: the plan is derived ONCE
-          // from the same operation the approval replay will receive (S5-9).
-          args: stagedApprovalArgs(operation, libraryOrigin, reviewOrigin),
+          args: staged.args,
           origin: reviewOrigin,
           // 0.3.20 (N-1): session id rides along so the approval service can
           // derive the platform override (see tool-memory for the rationale).
@@ -1656,6 +1685,10 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
 
   /** The execution-point gates a stored plan must still pass at approve time. */
   async function replayExecutionRefusal(args: SkillWriteArgs, origin: WriteOrigin): Promise<string | null> {
+    // The same structural rule the staging builder applied: a record staged by an
+    // older version without its summary must not pass the execution point now.
+    const structural = structuralSummaryRefusal(args.action, origin, args.summary)
+    if (structural !== null) return structural
     const refusal = await runWriteGates(skillWriteGateContext({
       policy: ctx.get('evolutionPolicy'),
       confirm: undefined,
@@ -1681,53 +1714,69 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   ctx.inject(['evolutionApproval'], (approvalCtx) => {
     const approval = (approvalCtx as unknown as { evolutionApproval: ApprovalLike }).evolutionApproval
     const preview: WritePreview = async args => await previewSkillWrite(library, args)
-    const dispose = approval.registerRunner('skill', (args, replayContext) => {
-      const wrapped = (args ?? {}) as { operation?: SkillWriteArgs; plan?: SkillWritePlan; origin?: 'foreground' | 'background_review'; libraryOrigin?: 'foreground' | 'subagent' | 'background_review' }
+    /**
+     * Re-stage one record from the CURRENT bytes: the same builder the tool used
+     * when it staged, run again against the tree as it is now. The approval
+     * service validates the returned payload's preview before it replaces the
+     * record, so a re-stage can only succeed for a write that is approvable NOW;
+     * it never auto-approves (issue #29 2b).
+     */
+    const restage: WriteRestager = async args => {
+      const wrapped = (args ?? {}) as StagedSkillWriteArgs
+      const operation = wrapped.operation
+      if (operation === undefined) return { ok: false, message: '这条暂存记录没有可重新暂存的操作参数。' }
+      const libraryOrigin = wrapped.libraryOrigin ?? wrapped.origin ?? 'background_review'
+      const reviewOrigin = wrapped.origin ?? libraryOrigin
+      const staged = await stagedSkillWrite(operation, libraryOrigin, reviewOrigin)
+      return staged.ok ? { ok: true, args: staged.args } : { ok: false, message: staged.message }
+    }
+    const dispose = approval.registerRunner('skill', async (args) => {
+      const wrapped = (args ?? {}) as StagedSkillWriteArgs
       const operation = wrapped.operation ?? {}
-      const replayPlan = wrapped.plan
-      // A1-01: a legacy/graph staging may carry the operation and its anchor
-      // but not the serialized plan. The plan is derivable from the anchored
-      // operation by the SAME builder the tool uses at staging time; absence
-      // of the stored plan is not an absent identity. Unanchored legacy
-      // content writes still fail closed.
-      const derivedPlan = replayPlan === undefined && stagedAnchorOf(operation) !== undefined
-        ? planFromStaged(operation, wrapped.libraryOrigin ?? wrapped.origin ?? 'background_review')
-        : undefined
-      const effectivePlan = replayPlan ?? derivedPlan
-      if (effectivePlan === undefined && replayContext?.replayed === true && isContentWriteAction(operation.action)) {
-        return Promise.resolve({ ok: false, message: '旧的暂存技能写入没有 plan/intent，已拒绝无 anchor 回放；请重新发起这次写入。', skills: [] })
+      // The ONE plan a record replays: the stored `plan`, or the plan a legacy
+      // anchored operation names by attribute (A1-01: the graph/learning staging
+      // path stores an anchored operation, not a serialized plan).
+      const plan = stagedPlanOf(args)
+      // Issue #28/#29: a plan-ized write replayed without a plan would have to
+      // re-plan from the current tree — exactly the bytes the operator never saw.
+      // Refuse BEFORE any re-plan; the record stays pending and can be re-staged.
+      // `replayContext.replayed` no longer decides this: NO channel may execute a
+      // content/structural record without the bytes it staged (the legacy direct
+      // `run()` channel included).
+      if (plan === undefined && (isContentWriteAction(operation.action) || operation.action === 'restructure')) {
+        return { ok: false, code: 'SKILL_PLAN_MISSING', message: '旧的暂存技能写入没有保存可回放的计划，批准不会按当前库重算；请重新暂存这条记录。' }
       }
-      const replay = (gateView?: readonly SkillSummary[]): Promise<SkillActionResult> => effectivePlan === undefined
-        ? executeCore(operation, wrapped.libraryOrigin ?? wrapped.origin ?? 'background_review', gateView, undefined, true)
-        : (async () => {
-          const refusal = await replayExecutionRefusal(operation, effectivePlan.origin)
-          if (refusal !== null) return { ok: false, message: refusal, skills: [] }
-          applyLimits()
-          const result = await skillWriteService.apply(effectivePlan)
-          return {
-            ok: result.ok,
-            message: result.ok || result.code === undefined ? result.message : result.code + ': ' + result.message,
-            skills: [],
-          }
-        })()
+      const replay = async (gateView?: readonly SkillSummary[]) => {
+        // delete/extract still own their write-path plan shapes (archive /
+        // ExtractPlan); see `SkillWriteArgs.staged_tree_sha256` for the exit
+        // condition. They replay through the one executor as before.
+        if (plan === undefined) return await executeCore(operation, wrapped.libraryOrigin ?? wrapped.origin ?? 'background_review', gateView, undefined, true)
+        const refusal = await replayExecutionRefusal(operation, plan.origin)
+        if (refusal !== null) return { ok: false, message: refusal }
+        applyLimits()
+        const result = await skillWriteService.apply(plan)
+        // A typed stale refusal keeps its code: the approval face maps it to
+        // STALE_VERSION so the card offers "re-stage" instead of a dead end.
+        return result.ok
+          ? { ok: true, message: result.message }
+          : { ok: false, code: result.code, message: result.code + ': ' + result.message }
+      }
       // S1-B2: the replay re-runs the cross-source gate the tool path ran at
       // staging time — the catalog ranking may have changed while the write
       // sat pending. Same action exemptions as the tool path.
       const replayAction = operation.action
       if (!isReadOnlyAction(replayAction)) {
-        return (async () => {
-          let replayView: readonly SkillSummary[] | undefined
-          for (const root of skillWriteRoots(replayAction, operation as unknown as Record<string, unknown>)) {
-            const gate = await crossSourceRefusal(root, 'replay')
-            if (gate.refusal !== null) return { ok: false, message: `${gate.refusal}（在批准时重新检查：该写入暂存期间目录排名发生了变化）`, skills: [] }
-            replayView = gate.view ?? replayView
-          }
-          // The replay reuses the gate's own observation too (A20): the re-checked write pays one pass.
-          return await replay(replayView)
-        })()
+        let replayView: readonly SkillSummary[] | undefined
+        for (const root of skillWriteRoots(replayAction, operation as unknown as Record<string, unknown>)) {
+          const gate = await crossSourceRefusal(root, 'replay')
+          if (gate.refusal !== null) return { ok: false, message: `${gate.refusal}（在批准时重新检查：该写入暂存期间目录排名发生了变化）` }
+          replayView = gate.view ?? replayView
+        }
+        // The replay reuses the gate's own observation too (A20): the re-checked write pays one pass.
+        return await replay(replayView)
       }
-      return replay()
-    }, preview)
+      return await replay()
+    }, preview, restage)
     approvalCtx.effect(() => dispose, 'tool-skill-manage.approval-runner')
   })
 }

@@ -14,7 +14,7 @@ import type { RouteFailure } from '@deepseek-ai/dsh-evolution-client-kit/generat
 export type PreviewView =
   | { readonly kind: 'loading' }
   | { readonly kind: 'ready'; readonly answer: Extract<PreviewAnswer, { available: true }> }
-  | { readonly kind: 'unavailable'; readonly reason: string }
+  | { readonly kind: 'unavailable'; readonly reason: string; readonly code?: string | undefined }
   | { readonly kind: 'failed'; readonly failure: RouteFailure }
 
 /** What the card is showing right now. */
@@ -34,10 +34,16 @@ export interface PendingState {
   /** The row whose preview is open, or null. One at a time: a preview is a thing being read. */
   readonly open: string | null
   readonly preview: PreviewView | null
+  /**
+   * Rows the host reported as STALE_VERSION: their staged bytes no longer match
+   * the target, so the card offers "re-stage" (rebuild the plan in place) — the
+   * recovery path issue #29 2b asks for, instead of only reject-and-lose.
+   */
+  readonly stale: readonly string[]
 }
 
 /** The state a card mounts in: still loading, nothing in flight, nothing said yet. */
-export const INITIAL_PENDING_STATE: PendingState = { view: { kind: 'loading' }, busy: [], notice: null, refreshing: false, open: null, preview: null }
+export const INITIAL_PENDING_STATE: PendingState = { view: { kind: 'loading' }, busy: [], notice: null, refreshing: false, open: null, preview: null, stale: [] }
 
 /** Open one row's preview: the row is now the open one and its answer is on the way. */
 export function expanded(state: PendingState, id: string): PendingState {
@@ -69,7 +75,14 @@ export function loading(state: PendingState): PendingState {
  * being shown the same line a slow answer shows.
  */
 export function loaded(state: PendingState, rows: readonly PendingRow[]): PendingState {
-  return { ...state, refreshing: false, view: rows.length === 0 ? { kind: 'empty' } : { kind: 'ready', rows } }
+  // Stale markers describe rows; a row that left the window takes its marker with it.
+  const live = new Set(rows.map(row => row.id))
+  return {
+    ...state,
+    refreshing: false,
+    stale: state.stale.filter(id => live.has(id)),
+    view: rows.length === 0 ? { kind: 'empty' } : { kind: 'ready', rows },
+  }
 }
 
 /** The list could not be read: the classified failure stays on screen next to a retry control. */
@@ -90,4 +103,14 @@ export function endAction(state: PendingState, id: string): PendingState {
 /** One refusal or failure line under the list; `null` clears it (a later success does). */
 export function noticed(state: PendingState, message: string | null): PendingState {
   return { ...state, notice: message }
+}
+
+/** Mark one row stale: the host said its staged bytes no longer match the target. */
+export function markedStale(state: PendingState, id: string): PendingState {
+  return state.stale.includes(id) ? state : { ...state, stale: [...state.stale, id] }
+}
+
+/** The row was re-staged: its plan is fresh, so the stale marker no longer applies. */
+export function clearedStale(state: PendingState, id: string): PendingState {
+  return state.stale.includes(id) ? { ...state, stale: state.stale.filter(candidate => candidate !== id) } : state
 }

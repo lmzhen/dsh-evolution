@@ -80,6 +80,7 @@ export const HOST_ROUTES = {
     approve: '/api/dsh-evolution/approval/approve',
     reject: '/api/dsh-evolution/approval/reject',
     release: '/api/dsh-evolution/approval/release',
+    restage: '/api/dsh-evolution/approval/restage',
   },
   skillHistory: {
     skills: '/api/dsh-evolution/skill-history/skills',
