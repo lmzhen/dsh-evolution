@@ -49,10 +49,7 @@ it('P1-04: refuses to resume a persisted decision without revision anchors (revi
   const home = await tempRoot('dsh-merge-resume-anchors-')
   const io = nodeEvolutionIo()
   const key = pairKey('a', 'b')
-  const legacy = { ...DECISION } as Partial<MergeDecision>
-  delete legacy.targetRevisionRef
-  delete legacy.sourceRevisionRef
-  delete legacy.sourceRevisions
+  const { targetRevisionRef: _target, sourceRevisionRef: _source, sourceRevisions: _revisions, ...legacy } = DECISION
   const row: MergeRow = {
     id: rowIdOf(key), pairKey: key, a: 'a', b: 'b', state: 'fuse', queue: 'fuse',
     decision: legacy as MergeDecision, runId: 'parent-run', createdAt: AT, updatedAt: AT,

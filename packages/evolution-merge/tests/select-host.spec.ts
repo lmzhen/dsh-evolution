@@ -27,7 +27,7 @@ it('DCR-04: the worker filter is exactly a deterministic subset of selectCandida
     { a: 'g', b: 'h', level: 'L1', verdict_id: 1, action: 'MERGE', reason: 'judge down', error: true, gate: { level: 'L1', verdict: 1 } },
   ] }
   const base = selectCandidates(report) as { candidates: Array<{ a: string; b: string; score?: number }> }
-  const filtered = selectWithErrors(report).candidates as Array<{ a: string; b: string; score?: number }>
+  const filtered = (selectWithErrors(report) as { candidates: Array<{ a: string; b: string; score?: number }> }).candidates
   const expected = base.candidates.filter(candidate => (candidate.a !== 'g' && candidate.b !== 'h')
     && (candidate.a === 'e' || candidate.a === 'a'))
   expect(filtered.map(candidate => [candidate.a, candidate.b, candidate.score])).toEqual(expected.map(candidate => [candidate.a, candidate.b, candidate.score]))
