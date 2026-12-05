@@ -1,3 +1,12 @@
+## 0.64.1 (2026-12-05) — issue #27/#28/#29/#30 根修
+
+- #28 restructure 根修：heading 单归一化（extract 复用同一归一化器）；staging 存可回放计划（body 写 + 每个目标各自的 expect，body 的 expect 绑定计划读到的输入字节）；citation 读改后状态并按 own/cross target 各自 base 解析（root vs file base，越界限本 skill）。
+- #30 结构面：restructure 单投影（写路径/预览/暂存校验共用 core `projectRestructure`，删第二规划器与 `projectRestructureMarkdown`）；pointer 块按空行分块、与 consolidation demote 共用单一 emitter；moved/consolidated 链接改 file-relative 重写；support 文件按自身 base 做 audit/drift 扫描（含新增文件）并关联支撑文件 citation，pointer_missing 不再漏判；prose warning。
+- #29 approval：拒绝统一结构化 `{ok:false, code, message}` 端到端透传（NOT_PENDING/EXECUTING/LEASE_BUSY/ALREADY_EXECUTED/REPLAY_FAILED/STALE_VERSION/NOT_RESTAGEABLE/RESTAGE_FAILED/NOT_SUPPORTED），删中文文案正则，PendingCard 显示宿主原话；STALE_VERSION 改 in-place re-stage（同 record id 重建、不批准，路由/UI 同步）；restructure 暂存改 plan 化，删除整树 digest 旧分支与「请重新预览并暂存」泛化文案。
+- #27 review 边界：ReviewBoundary 在同一 state 事务内冻结（header/messages/toolHistory/boundarySeq/turn），启动前校验 live session seq 仍在边界，前进则保留 debt；超时/中止/失败也保留 usage/requests/toolCalls/actions/trace 账本；准入租约覆盖整个后台运行；单轮 deadline = min(remaining, 60s)，剩余不足 1s 记 partial 不再开轮；每轮记有界 trace + 首轮 cacheMiss 标记；native 请求保留父 catalog/toolHistory/stop，前缀口径据实（删除 byte-identical 与 120s/无上限旧说法）。
+- 性能：citation token 扫描线性化，修复 100k 长 token run 的 O(n²)（`evolution-core/src/citations.ts`）。
+- 实测：全量 family **582 files / 3453 tests** 通过（`FAMILY_TIER=full CI=1 --maxWorkers=4`，0.64.0 为 3406 tests）；local 门禁 **67 pass / 0 fail / 3 registered cannot-decide**（gate-05 平台作用域、gate-29 占位 plane home、gate-76 健康语料，均按在册口径）；ci-release 4 pass / 0 fail（gate-16/27/45/46）；mutation probes 23/23 red-proven，coverage 99 门禁 recorded=56 / redProven=55 / cannotDecide=0；`verify-check-registry --strict` 8 轴全过；`audit-release-tarballs` 20/20 包通过，`smoke-packed-install` assets/full 各 20 包通过；平台线 `0.2.2-rc.5`，S1–S4 在 0.64.1 dist 真机重测。
+
 ## 0.64.0 (2026-12-05) — P2 清零：审计 281/281 关闭
 
 - 2026-11-30 审计全部关闭：P0 0、运行期 P1 0、门禁 P1 0，**P2 251 条全部关闭**，累计 281/281（S1 5 + S2 14 + S3 1 + S4 4 + S5 1 + S6 5 + P2 251）；
