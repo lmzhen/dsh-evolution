@@ -45,6 +45,27 @@ it('runs an explicit pair through the scan shell', async () => {
   expect((await loadMergeState(io, home)).state.rows.map(row => row.state)).toEqual(['skipped'])
 })
 
+it('P1-04: refuses to resume a persisted decision without revision anchors (revisions-missing)', async () => {
+  const home = await tempRoot('dsh-merge-resume-anchors-')
+  const io = nodeEvolutionIo()
+  const key = pairKey('a', 'b')
+  const legacy = { ...DECISION } as Partial<MergeDecision>
+  delete legacy.targetRevisionRef
+  delete legacy.sourceRevisionRef
+  delete legacy.sourceRevisions
+  const row: MergeRow = {
+    id: rowIdOf(key), pairKey: key, a: 'a', b: 'b', state: 'fuse', queue: 'fuse',
+    decision: legacy as MergeDecision, runId: 'parent-run', createdAt: AT, updatedAt: AT,
+  }
+  await seedRow(io, home, row)
+  const result = await runResumeCommand({
+    approval: true, io, home, registry: registry(), ports: ports(), rowId: row.id,
+    platformWrite: true, now: () => 200,
+  })
+  expect(result.ok).toBe(false)
+  expect((result as { error?: { code?: string } }).error?.code).toBe('revisions-missing')
+})
+
 it('resumes a fuse row with its persisted decision', async () => {
   const home = await tempRoot('dsh-merge-resume-command-')
   const io = nodeEvolutionIo()

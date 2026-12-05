@@ -120,6 +120,21 @@ describe('layered installer', () => {
     expect(rowIds(patchRows)).toContain('evolution-review')
   }, 60_000)
 
+  it('P1-08: a second install keeps ownership, so uninstall removes the dependency row', async () => {
+    const home = await tempRoot('dsh-installer-ownership-')
+    const profileDir = join(home, 'profiles', 'evo-test')
+    const journalPath = join(profileDir, '.evolution-install.json')
+    await runInstaller(home, 'host')
+    const first = JSON.parse(await readFile(journalPath, 'utf8')) as { dependencyAdded?: boolean }
+    expect(first.dependencyAdded).toBe(true)
+    await runInstaller(home, 'host')
+    const second = JSON.parse(await readFile(journalPath, 'utf8')) as { dependencyAdded?: boolean }
+    expect(second.dependencyAdded).toBe(true)
+    await runInstaller(home, 'host', 'evo-test', ['--uninstall'])
+    const manifest = JSON.parse(await readFile(join(profileDir, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> }
+    expect(manifest.dependencies?.['@deepseek-ai/dsh-evolution-host']).toBeUndefined()
+  }, 120_000)
+
   it('refuses the removed one-click install but keeps the uninstall hint', async () => {
     const home = await tempRoot('dsh-installer-oneclick-')
     await expect(runInstaller(home, 'oneclick', 'web')).rejects.toThrow(/removed in 0\.48.*--uninstall/)
