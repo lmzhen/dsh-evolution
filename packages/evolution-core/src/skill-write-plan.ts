@@ -23,6 +23,8 @@ export type SkillWriteOp =
     readonly skill: string
     readonly content: string
     readonly managed?: boolean
+    /** Absence is the create's CAS; preview uses it to detect a target that appeared after staging. */
+    readonly expect?: { readonly kind: 'absent' }
   }
   | {
     readonly kind: 'write'
@@ -95,5 +97,7 @@ export interface SkillWriteResult {
   readonly path?: string
   /** The provider refused because an expected version/absence no longer held. */
   readonly stale?: true
+  /** Machine refusal code from the mutator; never inferred from the message. */
+  readonly code?: string
   readonly noop?: boolean
 }

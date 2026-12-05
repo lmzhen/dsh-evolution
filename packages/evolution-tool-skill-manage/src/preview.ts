@@ -27,6 +27,7 @@ import {
   type WriteOrigin,
 } from '@deepseek-ai/dsh-evolution-core/skills'
 import { buildExtractPlanFromLibrary, projectExtractBodies, type SkillPlan } from '@deepseek-ai/dsh-evolution-core/extract'
+import { skillTreeDigest } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { PreviewAnswer } from '@deepseek-ai/dsh-evolution-approval'
 
 /** The library surface the preview reads (moved with the preview helpers). */
@@ -127,7 +128,7 @@ export function planFromStaged(operation: SkillWriteArgs, origin: WriteOrigin): 
   const anchor = stagedAnchorOf(operation)
   const summary = typeof operation.summary === 'string' ? operation.summary : undefined
   if (operation.action === 'create') {
-    return { origin, ...(summary === undefined ? {} : { summary }), ops: [{ kind: 'createSkill', skill: name, content: operation.content ?? '', ...(origin === 'foreground' ? {} : { managed: true }) }] }
+    return { origin, ...(summary === undefined ? {} : { summary }), ops: [{ kind: 'createSkill', skill: name, content: operation.content ?? '', expect: { kind: 'absent' }, ...(origin === 'foreground' ? {} : { managed: true }) }] }
   }
   if (operation.action === 'update') {
     if (anchor === undefined) return undefined
@@ -215,21 +216,7 @@ export function stagedPlanOf(args: unknown): SkillWritePlan | undefined {
 }
 
 export async function stagedTreeDigest(library: PreviewLibrary, names: readonly string[]): Promise<string | undefined> {
-  const parts: string[] = []
-  for (const name of [...new Set(names)].sort()) {
-    let body: string | null
-    try { body = await library.read(name) } catch { return undefined }
-    parts.push('skill:' + name + ':' + (body === null ? 'absent' : contentHash(body)))
-    const support = await library.listSupportFiles(name)
-    if (isUnknown(support)) return undefined
-    if (!isPresent(support)) continue
-    for (const path of [...support.value].sort()) {
-      const content = await library.readSupportFileProbe(name, path)
-      if (isUnknown(content)) return undefined
-      parts.push('file:' + name + '/' + path + ':' + (isPresent(content) ? contentHash(content.value) : 'absent'))
-    }
-  }
-  return contentHash(parts.join('\n'))
+  return await skillTreeDigest(library, names)
 }
 
 /** A plan op's target as (skill, support path, display path). */
@@ -239,9 +226,9 @@ function opTargetOf(op: SkillWriteOp): { name: string; rel: string; path: string
   return { name: op.target.skill, rel, path: rel === '' ? 'SKILL.md' : rel }
 }
 
-/** A plan op's expected content version. `createSkill` is create-if-absent by definition and carries none. */
+/** A plan op's expected content version. `createSkill` defaults to absence when an older plan carries none. */
 function opExpectOf(op: SkillWriteOp): { kind: 'absent' } | { kind: 'present'; version: string } | undefined {
-  return op.kind === 'createSkill' ? undefined : op.expect
+  return op.kind === 'createSkill' ? (op.expect ?? { kind: 'absent' }) : op.expect
 }
 
 /**
@@ -275,7 +262,7 @@ function bodyOnDisk(path: string, before: string | null, content: string, body: 
 function projectOp(op: SkillWriteOp, current: string | null, path: string, body: boolean): PreviewAnswer {
   switch (op.kind) {
     case 'createSkill':
-      return bodyOnDisk(path, null, op.content, true)
+      return bodyOnDisk(path, current, op.content, true)
     case 'write':
       return bodyOnDisk(path, current, op.content, body)
     case 'patch': {
@@ -364,6 +351,13 @@ export async function previewSkillWrite(library: PreviewLibrary, args: unknown):
   if (name === '') return { available: false, reason: '这条暂存写入没有指明技能' }
   const action = typeof operation.action === 'string' ? operation.action : ''
   if (action === 'delete') {
+    if (typeof operation.staged_tree_sha256 === 'string' && operation.staged_tree_sha256 !== '') {
+      const currentTree = await stagedTreeDigest(library, [name])
+      if (currentTree === undefined) return { available: false, reason: '目标当前读不到，无法核验暂存树 —— 先修好可读性再批准' }
+      if (currentTree !== operation.staged_tree_sha256) {
+        return { available: false, code: 'STALE_VERSION', reason: '目标树在这次暂存之后发生了变化 —— 批准会归档另一份字节；可以重新暂存这条记录。' }
+      }
+    }
     const probe = await library.readSkillProbe(name)
     if (isUnknown(probe)) return { available: false, reason: '目标当前读不到（' + probe.reason + '），无法核验暂存锚点 —— 先修好可读性再批准' }
     const before = isPresent(probe) ? probe.value : null
@@ -387,6 +381,13 @@ export async function previewSkillWrite(library: PreviewLibrary, args: unknown):
     if (!built.ok) return { available: false, reason: built.message }
     const source = built.plan.source
     const target = built.plan.target.name
+    if (typeof operation.staged_tree_sha256 === 'string' && operation.staged_tree_sha256 !== '') {
+      const currentTree = await stagedTreeDigest(library, [source, target])
+      if (currentTree === undefined) return { available: false, reason: 'source/target 当前读不到，无法核验暂存树 —— 先修好可读性再批准' }
+      if (currentTree !== operation.staged_tree_sha256) {
+        return { available: false, code: 'STALE_VERSION', reason: 'source/target 树在这次暂存之后发生了变化 —— 批准会执行另一份字节；可以重新暂存这条记录。' }
+      }
+    }
     const sourceBefore = await library.read(source)
     const targetBefore = await library.read(target)
     if (sourceBefore === null || targetBefore === null) return { available: false, reason: 'source/target 在预览期间不可读。' }

@@ -191,7 +191,10 @@ export function makeApprovalRoutes(approval: ApprovalFace, audit: DecisionAudit)
           // The diff facts come from core's ONE implementation, the same one the history panel's diff
           // route uses: the two faces describe a change with the same numbers.
           const facts = textDiffFacts(answer.before ?? '', answer.after ?? '', answer.path)
-          return json(200, { ok: true, data: { available: true, path: answer.path, ...facts } })
+          const files = answer.files === undefined
+            ? undefined
+            : answer.files.map(file => ({ path: file.path, ...textDiffFacts(file.before ?? '', file.after ?? '', file.path) }))
+          return json(200, { ok: true, data: { available: true, path: answer.path, ...facts, ...(files === undefined ? {} : { files }) } })
         } catch (error) {
           return json(200, {
             ok: false,

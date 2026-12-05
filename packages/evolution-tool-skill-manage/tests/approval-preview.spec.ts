@@ -250,6 +250,24 @@ describe('the staged skill write preview', () => {
     expect(absent.reason).toContain('不存在，无法移除')
   })
 
+  it('detects a create target that appeared after staging (P1-02)', async () => {
+    const { preview } = await mount()
+    const stale = await preview({
+      operation: { action: 'create', name: 'preview-skill', content: BODY },
+    }) as { available: boolean; code?: string }
+    expect(stale.available).toBe(false)
+    expect(stale.code).toBe('STALE_VERSION')
+  })
+
+  it('detects a structural delete whose staged tree changed (P2-05)', async () => {
+    const { preview } = await mount()
+    const stale = await preview({
+      operation: { action: 'delete', name: 'preview-skill', staged_tree_sha256: 'not-the-current-tree' },
+    }) as { available: boolean; code?: string }
+    expect(stale.available).toBe(false)
+    expect(stale.code).toBe('STALE_VERSION')
+  })
+
   it('answers without bytes for operations that have none, and for an unnamed skill', async () => {
     const { preview } = await mount()
     const pinned = await preview({ operation: { action: 'pin', name: 'preview-skill' } }) as { available: boolean; reason: string }

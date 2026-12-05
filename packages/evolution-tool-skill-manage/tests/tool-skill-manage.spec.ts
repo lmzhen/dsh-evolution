@@ -1742,3 +1742,51 @@ it('issue #29: stage → sibling approval → STALE_VERSION → restage (same id
     await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
+
+// P0-01: a staged extract must replay the SAVED ExtractPlan, not fall into the
+// model-input guard that refuses `staged_extract_plan`. This is the real
+// stage→approve path, not a preview-only assertion.
+it('P0-G3: stage → approve applies the saved extract plan', async () => {
+  const root = await tempHome('dsh-approve-extract-')
+  const previousHome = process.env.DSH_HOME
+  process.env.DSH_HOME = root
+  try {
+    const ctx = await mountStateStack(root, { evolution: true, approval: true })
+    await mountAgentLoopTestDependencies(ctx)
+    await ctx.plugin(SkillUsageRegistry, { root })
+    await ctx.plugin(ToolSkillManage)
+    const sourceBody = ['---', 'name: extract-source', 'description: Source fixture for extract.', '---', '', '# Source', '', 'Intro.', '', '## Details', '', 'A reusable detail line.', '', '## Usage', '', 'Use it.'].join('\n')
+    const targetBody = ['---', 'name: extract-target', 'description: Target covers reusable details.', '---', '', '# Target', '', 'Existing.'].join('\n')
+    await mkdir(join(root, 'skills', 'extract-source'), { recursive: true })
+    await mkdir(join(root, 'skills', 'extract-target'), { recursive: true })
+    await writeFile(join(root, 'skills', 'extract-source', 'SKILL.md'), sourceBody)
+    await writeFile(join(root, 'skills', 'extract-target', 'SKILL.md'), targetBody)
+    await writeFile(join(root, 'skills', 'extract-target', '.hermes-managed'), '')
+    const reads = [sourceBody, targetBody].flatMap((_body, index) => {
+      const name = index === 0 ? 'extract-source' : 'extract-target'
+      return [
+        { type: 'tool/call', data: { callId: 'extract-read-' + name, name: 'skill', arguments: JSON.stringify({ name }) } },
+        { type: 'tool/result', data: { isError: false, message: { source: { callId: 'extract-read-' + name }, content: [] } } },
+      ]
+    })
+    const session = { id: 'approve-extract', header: { origin: 'subagent' }, readEvents: () => reads }
+    const staged = await executeOne(ctx, {
+      callId: ToolCallId('extract-stage'),
+      name: 'skill_manage',
+      arguments: { action: 'extract', summary: 'extract details into target', name: 'extract-source', extract: [{ heading: 'Details', to_skill: 'extract-target' }], owner_covers: true },
+      agent: { session } as unknown as Agent,
+      signal: new AbortController().signal,
+    })
+    expect((staged.value as { pending_id?: string } | undefined)?.pending_id, JSON.stringify(staged.value)).toBeTruthy()
+    const pending = await ctx.evolutionApproval.list('pending')
+    expect(pending.length).toBe(1)
+    const approved = await ctx.evolutionApproval.approve(pending[0]!.id, { channel: 'command', principal: 'owner', deploymentAllowsRemote: false } as never)
+    expect(approved.ok, approved.message).toBe(true)
+    expect(await readFile(join(root, 'skills', 'extract-source', 'SKILL.md'), 'utf8')).toContain('Use it.')
+    expect(await readFile(join(root, 'skills', 'extract-target', 'SKILL.md'), 'utf8')).toContain('A reusable detail line.')
+  } finally {
+    if (previousHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previousHome
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  }
+})

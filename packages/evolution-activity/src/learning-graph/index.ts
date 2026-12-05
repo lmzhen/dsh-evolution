@@ -19,7 +19,7 @@ import { effectiveSessionPolicy, type ApprovalLike } from '@deepseek-ai/dsh-evol
 import z from '@deepseek-ai/schemastery'
 import { errorText, SKILL_NAME_RE, contentHash, evolutionIoAdapter, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import { relatedSkillNames } from '@deepseek-ai/dsh-evolution-core/skills'
-import { resolveExecOrigins, newSkillLibrary, type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
+import { resolveExecOrigins, newSkillLibrary, skillTreeDigest, type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 
 /**
  * One staging predicate for all four graph-write branches (A1-07): approval
@@ -732,10 +732,12 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
               if (willStage && !approval.hasRunner('skill')) {
                 return err('无法暂存 graph 技能删除：没有注册技能回放运行器 —— 请挂载 tool-skill-manage 行（evolution-agent 预设），或禁用 evolution-approval。')
               }
+              const treeDigest = await skillTreeDigest(withSkills(), [parsed.name])
+              if (treeDigest === undefined) return err('目标当前读不到，无法绑定 graph 删除的暂存树 —— 先修好可读性再批准。')
               const decision = await approval.request({
                 kind: 'skill',
                 summary: `graph delete ${parsed.name}`,
-                args: { operation: { action: 'delete', name: parsed.name }, origin: origins.approval, libraryOrigin: origins.library },
+                args: { operation: { action: 'delete', name: parsed.name, staged_tree_sha256: treeDigest }, origin: origins.approval, libraryOrigin: origins.library },
                 origin: origins.approval,
                 ...session?.id ? { sessionId: session.id } : {},
                 session,

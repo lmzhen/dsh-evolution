@@ -92,7 +92,7 @@ export class SkillWriteService {
       ok: true,
       plan: {
         origin,
-        ops: [{ kind: 'createSkill', skill: name, content, ...(managed ? { managed: true } : {}) }],
+        ops: [{ kind: 'createSkill', skill: name, content, expect: { kind: 'absent' }, ...(managed ? { managed: true } : {}) }],
       },
     }
   }
@@ -260,7 +260,7 @@ export class SkillWriteService {
         // turn a landed write into a tool failure (K6).
       }
     }
-    return actionResult(result, plan)
+    return actionResult(result)
   }
 
   private async observeOutcomes(result: { readonly outcomes: readonly { readonly target: SkillTarget; readonly version?: string }[] }, owner: SkillWriteOwner): Promise<void> {
@@ -398,13 +398,11 @@ function notObserved(): SkillWritePlanResult {
 
 function anchorOf(version: string): WriteAnchor { return { sha256: version } }
 
-function actionResult(result: { ok: boolean; message: string; noop?: boolean; stale?: true; anchor?: 'match' | 'drift' | 'missing'; path?: string; normalizedFrontmatterFields?: readonly string[] }, plan?: SkillWritePlan): SkillWriteServiceResult {
+function actionResult(result: { ok: boolean; message: string; code?: string; noop?: boolean; stale?: true; anchor?: 'match' | 'drift' | 'missing'; path?: string; normalizedFrontmatterFields?: readonly string[] }): SkillWriteServiceResult {
   if (result.ok) return { ok: true, message: result.message, ...(result.noop === true ? { noop: true } : {}), ...(result.path === undefined ? {} : { path: result.path }), ...(result.normalizedFrontmatterFields === undefined ? {} : { normalizedFrontmatterFields: result.normalizedFrontmatterFields }) }
-  const only = plan?.ops.length === 1 ? plan.ops[0] : undefined
-  const absentCreate = only !== undefined
-    && (only.kind === 'createSkill' || (only.kind === 'write' && only.target.relPath === '' && only.expect.kind === 'absent' && only.create !== false))
-    && (result.stale === true || /已存在|target appeared|changed after plan|concurrent modification/i.test(result.message))
-  if (absentCreate) return { ok: false, code: 'SKILL_ALREADY_EXISTS', message: result.message }
+  // The mutator owns the refusal code. Message text is never a classifier:
+  // a reworded sentence must not silently turn ALREADY_EXISTS into INVALID.
+  if (result.code === 'SKILL_ALREADY_EXISTS') return { ok: false, code: 'SKILL_ALREADY_EXISTS', message: result.message }
   if (result.stale === true) return { ok: false, code: 'SKILL_STALE_VERSION', message: result.message }
   return { ok: false, code: 'SKILL_INVALID', message: result.message }
 }

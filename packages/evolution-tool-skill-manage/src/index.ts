@@ -862,6 +862,14 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     const structuralRefusal = structuralSummaryRefusal(action, libraryOrigin, summary)
     if (structuralRefusal !== null) return { ok: false, message: structuralRefusal }
     let staged: SkillWriteArgs = operation
+    if (action === 'create' && name !== '') {
+      // A create has no meaningful pending window when the target already
+      // exists: preview would be stale and every restage would loop. Refuse at
+      // stage time with the actionable alternative; the post-stage race stays
+      // protected by the plan's `expect: absent` + the library's createIfAbsent.
+      const current = await library.read(name)
+      if (current !== null) return { ok: false, message: `技能「${name}」已存在，不能暂存 create；请改用 update。` }
+    }
     if (action === 'update' && name !== '') {
       let stageCurrent: string | null
       try {
@@ -1696,9 +1704,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       warn: warnWriteGateOnce,
     }, { point: 'execution', args, origin }))
     if (refusal !== null) return refusal
-    if (args.action === 'patch' && args.summary === undefined) {
-      return '插件升级后，动作「patch」必须提供 summary（一句变更原因）。\n这是升级前的暂存记录，之后的「patch」会带有 summary。'
-    }
     if ((args.action === 'create' || args.action === 'update') && args.content !== undefined) {
       const parsed = parseFrontmatter(args.content)
       if (parsed !== null) {
@@ -1737,6 +1742,25 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       // anchored operation names by attribute (A1-01: the graph/learning staging
       // path stores an anchored operation, not a serialized plan).
       const plan = stagedPlanOf(args)
+      // Extract owns an ExtractPlan, not a SkillWritePlan. Replay THAT plan
+      // directly (after the staged tree still matches) instead of entering the
+      // generic executor, whose model-input guard correctly refuses this
+      // runner-only field. Before this, every approved extract died here.
+      if (plan === undefined && operation.action === 'extract' && operation.staged_extract_plan !== undefined) {
+        const stagedPlan = operation.staged_extract_plan
+        const names = [stagedPlan.source, stagedPlan.target.name]
+        if (typeof operation.staged_tree_sha256 === 'string') {
+          const current = await stagedTreeDigest(library, names)
+          if (current !== operation.staged_tree_sha256) {
+            return { ok: false, code: 'SKILL_STALE_VERSION', message: 'SKILL_STALE_VERSION: 结构写入的输入树在这次暂存之后发生了变化，批准会执行另一份字节；可以重新暂存这条记录。' }
+          }
+        }
+        applyLimits()
+        const result = await library.extract(stagedPlan, wrapped.libraryOrigin ?? wrapped.origin ?? 'background_review')
+        return result.ok
+          ? { ok: true, message: result.message }
+          : { ok: false, ...(result.code === undefined ? {} : { code: result.code }), message: (result.code === undefined ? '' : result.code + ': ') + result.message }
+      }
       // Issue #28/#29: a plan-ized write replayed without a plan would have to
       // re-plan from the current tree — exactly the bytes the operator never saw.
       // Refuse BEFORE any re-plan; the record stays pending and can be re-staged.

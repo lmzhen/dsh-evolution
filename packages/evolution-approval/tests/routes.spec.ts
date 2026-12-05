@@ -211,6 +211,25 @@ describe('approval routes: the preview', () => {
     expect(Array.isArray(body.body.data.hunks)).toBe(true)
   })
 
+  it('keeps every file of a multi-file preview (P2-03)', async () => {
+    const face = makeFace()
+    face.preview = async () => ({
+      available: true,
+      path: 'source/SKILL.md',
+      before: 'a\nb\n',
+      after: 'a\nc\n',
+      files: [
+        { path: 'target/SKILL.md', before: 'x\n', after: 'x\ny\n' },
+        { path: 'target/references/a.md', before: null, after: 'moved\n' },
+      ],
+    })
+    const host = await mount(face)
+    const body = await host.json<{ ok: boolean; data: { files?: Array<{ path?: unknown; linesAdded?: unknown }> } }>(APPROVAL_ROUTES.preview + '?id=p-1')
+    expect(body.body.ok).toBe(true)
+    expect(body.body.data.files?.map(file => file.path)).toEqual(['target/SKILL.md', 'target/references/a.md'])
+    expect(body.body.data.files?.[0]?.linesAdded).toBe(1)
+  })
+
   it('passes a refusal through as an answer, and says so when the kind has no preview', async () => {
     const refusing = makeFace()
     refusing.preview = async () => ({ available: false, code: 'STALE_VERSION', reason: 'the target changed after it was staged' })

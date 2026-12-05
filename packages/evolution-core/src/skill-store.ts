@@ -2164,7 +2164,7 @@ export class SkillLibrary {
     }
     const { onDisk, norm } = prepared
     const dir = this.dirOf(normalized)
-    if (await this.io.exists(join(dir, 'SKILL.md'))) return { ok: false, message: `技能「${normalized}」已存在。` }
+    if (await this.io.exists(join(dir, 'SKILL.md'))) return { ok: false, code: 'SKILL_ALREADY_EXISTS', message: `技能「${normalized}」已存在。` }
     // v21 (D-6): NTFS and macOS default filesystems match names case-
     // insensitively while the skill namespace is lowercase-only — a hand-
     // maintained tree carrying `My-Tool/` made create('my-tool') diverge
@@ -2190,7 +2190,7 @@ export class SkillLibrary {
     }
     for (const entry of rootEntries) {
       if (typeof entry === 'string' && entry !== normalized && entry.toLowerCase() === normalized.toLowerCase()) {
-        return { ok: false, message: `技能「${normalized}」与已存在的大小写变体目录「${entry}」冲突（技能名只允许小写）：请重命名其中一个。` }
+        return { ok: false, code: 'SKILL_ALREADY_EXISTS', message: `技能「${normalized}」与已存在的大小写变体目录「${entry}」冲突（技能名只允许小写）：请重命名其中一个。` }
       }
     }
     // C-15: a pre-existing directory carrying a protection marker is
@@ -2228,7 +2228,7 @@ export class SkillLibrary {
       ...(options.unitId === undefined ? {} : { unitId: options.unitId }),
     })
     if (!result.ok) {
-      if (result.errors.some(error => error.code === 'cas-drift' || error.message.includes('concurrent modification'))) return { ok: false, message: `技能「${normalized}」已存在。` }
+      if (result.errors.some(error => error.code === 'cas-drift' || error.message.includes('concurrent modification'))) return { ok: false, code: 'SKILL_ALREADY_EXISTS', message: `技能「${normalized}」已存在。` }
       return { ok: false, message: result.errors.map(error => error.message).join('；') }
     }
     const createDurabilityWarning = result.warnings === undefined ? '' : result.warnings.join('；')
@@ -4111,7 +4111,8 @@ export class SkillLibrary {
       ok: result.ok,
       message: result.message,
       outcomes,
-      ...(result.stale === true ? { stale: true as const } : {}),
+      ...(result.code === undefined ? {} : { code: result.code }),
+    ...(result.stale === true ? { stale: true as const } : {}),
       ...(result.noop === true ? { noop: true } : {}),
       ...(result.path === undefined ? {} : { path: result.path }),
       ...(result.normalizedFrontmatterFields === undefined ? {} : { normalizedFrontmatterFields: result.normalizedFrontmatterFields }),
