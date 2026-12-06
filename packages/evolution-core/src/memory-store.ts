@@ -263,11 +263,21 @@ export class MemoryStore {
   }
 
   async read(target: MemoryTarget): Promise<string[]> {
+    return (await this.readProbe(target)).entries
+  }
+
+  /**
+   * One read observation for callers that need the oversized verdict too.
+   * `renderContext` used to re-stat an empty target to decide whether it was
+   * empty or skipped; the same call now carries both facts.
+   */
+  private async readProbe(target: MemoryTarget): Promise<{ entries: string[]; oversized: { size: number; byteLimit: number } | null }> {
     // Oversized files are skipped whole (claw alignment); a later write to the
     // same target is refused via `oversizedRefusal` instead of overwriting.
-    if (await this.oversizedFile(target)) return []
+    const oversized = await this.oversizedFile(target)
+    if (oversized !== null) return { entries: [], oversized }
     const raw = await this.io.readText(fileFor(this.root, target))
-    return raw === null ? [] : [...new Set(normalizeEntries(raw))]
+    return { entries: raw === null ? [] : [...new Set(normalizeEntries(raw))], oversized: null }
   }
 
   // 0.3.16 (S1.10, D-2): `write()` was a bare public write path bypassing
@@ -699,13 +709,13 @@ export class MemoryStore {
   }
 
   async renderContext(): Promise<string> {
-    const memory = await this.read('memory')
-    const user = await this.read('user')
+    const memory = await this.readProbe('memory')
+    const user = await this.readProbe('user')
     const parts: string[] = []
-    for (const [target, label, entries] of [['memory', 'Memory', memory], ['user', 'User Profile', user]] as const) {
-      // An oversized file read as empty; probe once more here so the injected
-      // context states the skip instead of silently dropping the block.
-      const oversized = entries.length === 0 ? await this.oversizedFile(target) : null
+    for (const [target, label, probe] of [['memory', 'Memory', memory], ['user', 'User Profile', user]] as const) {
+      const entries = probe.entries
+      // The oversized verdict travels with the read; no second stat.
+      const oversized = probe.oversized
       if (oversized) {
         parts.push(`## ${label} — file skipped: ${oversized.size} bytes (limit ${oversized.byteLimit}); not read`)
         continue

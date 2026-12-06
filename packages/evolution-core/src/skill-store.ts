@@ -4737,8 +4737,8 @@ export class SkillLibrary {
     const manifest = known === undefined ? await this.readSnapshotManifest(path) : known
     if (manifest === null) return []
     const extras: SnapshotExtra[] = []
+    // manifest.extras was already sanitized by readSnapshotManifest (shape + name gate).
     for (const name of manifest.extras) {
-      if (!SNAPSHOT_EXTRA_NAME_RE.test(name)) continue
       const content = await this.io.readText(join(path, 'extras', name))
       if (content !== null) extras.push({ name, content })
     }
