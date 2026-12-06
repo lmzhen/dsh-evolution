@@ -6,7 +6,7 @@ Model-facing `skill_manage` tool for reading and mutating reusable skills. It sh
 
 `review`, `list`, `create`, `update`, `patch`, `delete`, `write_file`, `remove_file`, `restructure`, `extract`, `feedback`, `pin`, and `unpin`.
 
-Create/update take a complete `SKILL.md`; patch replaces the first anchor unless `replace_all=true`. Support files are addressed by `file_path`. Restructure moves a body section into a support file; extract moves a reusable part into an existing owner skill. Delete archives to `.archive`, with `absorbed_into` recording an umbrella where applicable.
+Create/update take a complete `SKILL.md`; patch replaces the first anchor unless `replace_all=true`. Support files are addressed by `file_path`. Restructure moves a body section into a support file; extract is a two-step proposal flow: the first call persists a proposal and returns `proposal_id`; call it again with that id to move the part into the owner (only the apply call writes). Delete archives to `.archive`, with `absorbed_into` recording an umbrella where applicable.
 
 Created or edited skill files require valid YAML frontmatter. Protected bundled/hub skills reject mutation; pinned skills reject deletion and are read-only to background review.
 

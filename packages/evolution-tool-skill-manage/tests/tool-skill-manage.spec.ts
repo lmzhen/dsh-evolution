@@ -85,13 +85,11 @@ describe('tool-skill-manage', () => {
     }
   })
 
-  it('T1-01: the one will-mutate predicate treats proposal mode as read-only', () => {
-    expect(skillWriteWillMutate({ action: 'extract', dry_run: true })).toBe(false)
-    expect(skillWriteWillMutate({ action: 'extract', extract: [] })).toBe(false)
+  it('T1-01: the one will-mutate predicate treats proposal generation as read-only', () => {
+    expect(skillWriteWillMutate({ action: 'extract', extract: [{ heading: 'Details', to_skill: 'owner' }] })).toBe(false)
     expect(skillWriteWillMutate({ action: 'extract' })).toBe(false)
-    expect(skillWriteWillMutate({ action: 'extract', extract: [{ heading: 'Details', to_skill: 'owner' }] })).toBe(true)
-    expect(skillWriteWillMutate({ action: 'extract', dry_run: true, proposal_id: 'p1' })).toBe(false)
     expect(skillWriteWillMutate({ action: 'extract', proposal_id: 'p1' })).toBe(true)
+    expect(skillWriteWillMutate({ action: 'extract', staged_extract_plan: {} as never })).toBe(true)
     expect(skillWriteWillMutate({ action: 'review' })).toBe(false)
     expect(skillWriteWillMutate({ action: 'create', name: 'x', content: SKILL })).toBe(true)
   })
@@ -673,7 +671,7 @@ Use it.
     await ctx.fiber.dispose()
   })
 
-  it('action=extract moves a part into an existing owner', async () => {
+  it('action=extract is two steps: persist a proposal, then apply its id', async () => {
     const root = await tempHome('dsh-skill-extract-')
     const ctx = activationReadyContext()
     await mountAgentLoopTestDependencies(ctx)
@@ -717,21 +715,14 @@ Existing.
     expect((await execute({ action: 'create', name: 'extract-source', content: source })).value?.ok).toBe(true)
     expect((await execute({ action: 'create', name: 'extract-target', content: target })).value?.ok).toBe(true)
     await writeFile(join(root, 'skills', 'extract-target', '.hermes-managed'), '')
-    const planned = await execute({ action: 'extract', name: 'extract-source', dry_run: true, owner_covers: true, extract: [{ heading: 'Details', to_skill: 'extract-target' }] })
+    const planned = await execute({ action: 'extract', name: 'extract-source', owner_covers: true, extract: [{ heading: 'Details', to_skill: 'extract-target' }] })
     expect(planned.value?.ok).toBe(true)
+    const proposalId = (planned.value as { proposal_id?: string }).proposal_id
+    expect(proposalId).toBeTruthy()
     expect((planned.value as { message?: string }).message ?? '').toContain('outcome=extract')
-    const agentMode = await execute({ action: 'extract', name: 'extract-source', dry_run: true })
-    const gap = await execute({ action: 'extract', name: 'extract-source', dry_run: true, extract: [{ heading: 'Details', to_skill: 'missing-owner' }] })
-    expect(gap.value?.ok).toBe(true)
-    expect(JSON.parse((gap.value as { proposal?: string }).proposal ?? '{}').outcome).toBe('owner-gap')
-    expect((gap.value as { message?: string }).message ?? '').toContain('neededOwner=missing-owner')
-    expect(agentMode.value?.ok).toBe(false)
-    expect((agentMode.value as { message?: string }).message ?? '').toContain('extract agent 不可用')
-    const proposal = JSON.parse((planned.value as { proposal?: string }).proposal ?? '{}') as { outcome?: string; owner?: { mode?: string } }
-    expect(proposal.outcome).toBe('extract')
-    expect(proposal.owner?.mode).toBe('covered')
+    // Proposal generation never writes the skill.
     expect(await readFile(join(root, 'skills', 'extract-source', 'SKILL.md'), 'utf8')).toContain('reusable detail')
-    const extracted = await execute({ action: 'extract', name: 'extract-source', owner_covers: true, extract: [{ heading: 'Details', to_skill: 'extract-target' }] })
+    const extracted = await execute({ action: 'extract', name: 'extract-source', proposal_id: proposalId, summary: 'extract details into target' })
     expect(extracted.value?.ok).toBe(true)
     const sourceMd = await readFile(join(root, 'skills', 'extract-source', 'SKILL.md'), 'utf8')
     const targetMd = await readFile(join(root, 'skills', 'extract-target', 'SKILL.md'), 'utf8')
@@ -739,6 +730,16 @@ Existing.
     expect(sourceMd).not.toContain('reusable detail')
     expect(targetMd).toContain('## Details')
     expect(targetMd).toContain('reusable detail')
+    const empty = await execute({ action: 'extract', name: 'extract-source' })
+    expect(empty.value?.ok).toBe(false)
+    expect((empty.value as { message?: string }).message ?? '').toContain('extract 需要 extract items')
+    const gap = await execute({ action: 'extract', name: 'extract-source', extract: [{ heading: 'Usage', to_skill: 'missing-owner' }] })
+    expect(gap.value?.ok).toBe(true)
+    const gapId = (gap.value as { proposal_id?: string }).proposal_id
+    expect(gapId).toBeTruthy()
+    const gapApply = await execute({ action: 'extract', name: 'extract-source', proposal_id: gapId, summary: 'apply gap proposal' })
+    expect(gapApply.value?.ok).toBe(false)
+    expect((gapApply.value as { message?: string }).message ?? '').toContain('owner-gap')
     await ctx.fiber.dispose()
   })
 
@@ -1770,10 +1771,19 @@ it('P0-G3: stage → approve applies the saved extract plan', async () => {
       ]
     })
     const session = { id: 'approve-extract', header: { origin: 'subagent' }, readEvents: () => reads }
+    const proposed = await executeOne(ctx, {
+      callId: ToolCallId('extract-propose'),
+      name: 'skill_manage',
+      arguments: { action: 'extract', name: 'extract-source', extract: [{ heading: 'Details', to_skill: 'extract-target' }], owner_covers: true },
+      agent: { session } as unknown as Agent,
+      signal: new AbortController().signal,
+    })
+    const proposalId = (proposed.value as { proposal_id?: string } | undefined)?.proposal_id
+    expect(proposalId, JSON.stringify(proposed.value)).toBeTruthy()
     const staged = await executeOne(ctx, {
       callId: ToolCallId('extract-stage'),
       name: 'skill_manage',
-      arguments: { action: 'extract', summary: 'extract details into target', name: 'extract-source', extract: [{ heading: 'Details', to_skill: 'extract-target' }], owner_covers: true },
+      arguments: { action: 'extract', summary: 'extract details into target', name: 'extract-source', proposal_id: proposalId },
       agent: { session } as unknown as Agent,
       signal: new AbortController().signal,
     })

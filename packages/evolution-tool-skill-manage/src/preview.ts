@@ -60,7 +60,6 @@ export interface SkillWriteArgs {
   /** Semantic owner coverage supplied by the caller; false means this target must not be written. */
   owner_covers?: boolean
   /** extract plan only; no write. */
-  dry_run?: boolean
   /** Apply a persisted extract proposal by id. */
   proposal_id?: string
   /**

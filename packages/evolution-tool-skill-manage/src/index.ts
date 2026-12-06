@@ -26,7 +26,6 @@ import z from '@deepseek-ai/schemastery'
 import type { SystemPromptPort } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { registerEvolutionTool, skillsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { defineTool } from '@deepseek-ai/dsh-evolution-platform/values'
-import type { Agent } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type {} from '@deepseek-ai/dsh-evolution-core/io-registry'
 import { clampOnce, liveBool, unwrapLive, contentHash, evolutionIoAdapter, DEFAULT_ARCHIVE_RETENTION_POLICY, DEFAULT_CITATION_POLICY, DEFAULT_REFERENCE_REWRITE_POLICY, DEFAULT_SKILL_LIMITS, DEFAULT_SKILL_VERSION_KEEP, DEFAULT_SUPPORT_FILE_CHAR_POLICY, paramRowId, policyStageLimits, userSetKeys, type PolicyStageFields, DSH_AUTHORING_STANDARDS, callingScope, isPresent, isUnknown, probePresent, probeUnknown, type Probe, SKILLS_GUIDANCE, SKILLS_GUIDANCE_SECTION_ORDER, computeDedupGroups, nearDuplicateSummaries, type SkillLimits } from '@deepseek-ai/dsh-evolution-core'
 import { DEFAULT_SKILL_WRITE_SUMMARY_CHARS, newSkillLibrary, normalizeChangeSummary, resolveExecOrigins, sessionReadSkillNames, sessionReadSupportFiles, authoringFeedback, parseFrontmatter, type ChangeSummary, type SkillActionResult, type SkillRestructureMove, type WriteOrigin } from '@deepseek-ai/dsh-evolution-core/skills'
@@ -34,8 +33,7 @@ import { installSkillObservationListener } from './skill-observations.ts'
 import { SkillObservationStore, SkillWriteService, skillBodyTarget, skillSupportTarget, type SkillWritePlan, type SkillWritePlanResult, type SkillWriteServiceResult } from '@deepseek-ai/dsh-evolution-core/skills'
 import { isContentWriteAction, planFromRestructure, previewSkillWrite, stagedApprovalArgs, stagedPlanOf, stagedTreeDigest, type SkillWriteArgs, type StagedSkillWriteArgs } from './preview.ts'
 export type { SkillWriteArgs } from './preview.ts'
-import { createSubagentChannel } from '@deepseek-ai/dsh-evolution-core'
-import { buildExtractPlanFromLibrary, ownerDecisionText, EXTRACT_PROMPT_V1, ownerCandidatesFromSummaries, proposalFromPlan, readProposalReport, writeProposalReport, type ExtractPlanLibrary, type ExtractPartRequest, type SkillPlan } from '@deepseek-ai/dsh-evolution-core/extract'
+import { buildExtractPlanFromLibrary, ownerDecisionText, proposalFromPlan, readProposalReport, writeProposalReport, type ExtractPartRequest, type SkillPlan } from '@deepseek-ai/dsh-evolution-core/extract'
 import type { CitationPolicy, EvolutionIoLike, LiveValue, SupportFileCharPolicy } from '@deepseek-ai/dsh-evolution-core'
 import type { WriteAnchor } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { SkillSummary } from '@deepseek-ai/dsh-evolution-platform/contract'
@@ -276,78 +274,18 @@ export function validateSkillSettings(
  * The library surface the preview reads. The write path owns the rest (locks, gates, audit), and none
  * of it runs here: a preview reads the CURRENT bytes and computes what the replay would store.
  */
-async function proposeExtractWithAgent(
-  ctx: Context,
-  parent: Agent | undefined,
-  library: ExtractPlanLibrary,
-  source: string,
-): Promise<{ ok: true; proposal: string } | { ok: false; message: string }> {
-  if (parent === undefined) return { ok: false, message: 'extract agent 不可用：当前调用没有 agent 上下文。' }
-  const body = await library.read(source)
-  if (body === null) return { ok: false, message: '技能「' + source + '」不存在。' }
-  const summaries = await library.model.list({ withContent: true, withFrontmatter: true })
-  const lookup = ownerCandidatesFromSummaries(source, summaries)
-  const support = await library.listSupportFiles(source)
-  const input = JSON.stringify({
-    source,
-    body,
-    support: isPresent(support) ? support.value : null,
-    candidates: lookup.candidates.map(candidate => ({ name: candidate.name, description: candidate.description, whenToUse: candidate.whenToUse ?? null, headings: candidate.headings })),
-    excluded: lookup.excluded,
-  })
-  const outcome = await createSubagentChannel(ctx).run({
-    parent,
-    label: 'dsh-evolution-extract',
-    kind: 'maintainer',
-    allow: ['skill'],
-    promptText: EXTRACT_PROMPT_V1 + '\n\nEXTRACT INPUT\n' + input,
-    timeoutMs: 120_000,
-    outputSchema: {
-      type: 'object',
-      additionalProperties: false,
-      required: ['outcome', 'reason'],
-      properties: {
-        outcome: { type: 'string', enum: ['keep', 'extract', 'mixed', 'owner-gap'] },
-        target: { type: 'string' },
-        neededOwner: { type: 'string' },
-        reason: { type: 'string' },
-        parts: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['heading'], properties: { heading: { type: 'string' }, start: { type: 'string' }, end: { type: 'string' } } } },
-      },
-    },
-  })
-  if (outcome.kind !== 'ok') return { ok: false, message: 'extract agent 不可用：' + ('reason' in outcome ? outcome.reason : outcome.kind) }
-  return { ok: true, proposal: JSON.stringify(outcome.structured) }
-}
-
-/** Render agent/structured proposals as outcome lines instead of opaque JSON. */
-function formatProposal(raw: string): string {
-  try {
-    const value = JSON.parse(raw) as { outcome?: unknown; target?: unknown; neededOwner?: unknown; reason?: unknown; parts?: unknown }
-    const parts = Array.isArray(value.parts)
-      ? value.parts.map(part => part !== null && typeof part === 'object' && 'heading' in part ? String((part as { heading: unknown }).heading) : '').filter(Boolean)
-      : []
-    return [
-      'outcome: ' + String(value.outcome ?? 'unknown'),
-      'target: ' + String(value.target ?? '—'),
-      'neededOwner: ' + String(value.neededOwner ?? '—'),
-      'parts: ' + (parts.length === 0 ? '—' : parts.join(', ')),
-      ...(typeof value.reason === 'string' && value.reason !== '' ? ['reason: ' + value.reason] : []),
-    ].join('\n')
-  } catch { return raw }
-}
-
 /**
  * The ONE "will this call write?" predicate. The approval seam, the
  * lifecycle mutating flag and the rejection classifier all read it; a
- * proposal-only call (extract dry_run or the empty-extract child proposal)
+ * proposal-only call (extract without proposal_id)
  * must neither stage nor enter the write lifecycle.
  */
 export function skillWriteWillMutate(args: SkillWriteArgs): boolean {
   if (isReadOnlyAction(args.action)) return false
   if (args.action === 'extract') {
-    if (args.dry_run === true) return false
     if (args.proposal_id !== undefined && args.proposal_id !== '') return true
-    if (!Array.isArray(args.extract) || args.extract.length === 0) return false
+    if (args.staged_extract_plan !== undefined) return true
+    return false
   }
   return true
 }
@@ -855,6 +793,27 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     reviewOrigin: WriteOrigin,
   ): Promise<{ ok: true; args: { operation: SkillWriteArgs; plan?: SkillWritePlan; origin: WriteOrigin; libraryOrigin: WriteOrigin } } | { ok: false; message: string }> {
     const action = operation.action
+    // Applying a persisted proposal is a write: hydrate its report into the
+    // staging arguments BEFORE any gate reads them, so the approval record is
+    // built from the same parts the handler will apply.
+    if (action === 'extract' && operation.proposal_id !== undefined && operation.proposal_id !== '') {
+      const registry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+      const io = registry?.provider()
+      if (io === undefined) return { ok: false, message: 'proposal_id 需要 evolutionIo 提供者。' }
+      const report = await readProposalReport(io, operation.proposal_id)
+      if (report === null) return { ok: false, message: '找不到 extract proposal：' + operation.proposal_id }
+      if (report.outcome === 'keep') return { ok: false, message: '该 proposal 的结论是 keep，没有可应用提取。' }
+      if (report.outcome === 'owner-gap' || report.owner.mode !== 'covered' || report.owner.name === undefined) {
+        return { ok: false, message: '该 proposal 未覆盖 owner（owner-gap），不能应用。' }
+      }
+      operation = {
+        ...operation,
+        name: report.source,
+        extract: report.parts.map(part => ({ heading: part.heading, ...(part.anchor.start === undefined ? {} : { start: part.anchor.start }), ...(part.anchor.end === undefined ? {} : { end: part.anchor.end }), to_skill: report.owner.name as string })),
+        ...(report.outcome === 'extract' || report.outcome === 'mixed' ? { outcome: report.outcome } : {}),
+        owner_covers: true,
+      }
+    }
     const name = typeof operation.name === 'string' ? operation.name : ''
     const summary = typeof operation.summary === 'string' ? operation.summary : undefined
     // The same structural rule the direct executor applies at its bytes; a record
@@ -964,7 +923,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     /** True only for the approval runner replaying a stored record. Model tool calls
      * must never supply `staged_extract_plan` / other runner-only fields themselves. */
     replayed = false,
-  ): Promise<{ ok: boolean; message: string; skills: string[]; proposal?: string; code?: string }> {
+  ): Promise<{ ok: boolean; message: string; skills: string[]; proposal_id?: string; code?: string }> {
     // T2-09/A24: re-materialize the write caps HERE, not only at the tool entry. The approve path
     // (registerRunner) calls this function directly, so a deployment that TIGHTENED skillContentChars /
     // maxSkillFileBytes while the record sat pending used to replay the write under the old, wider caps —
@@ -999,7 +958,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     }
     // Model-origin structural writes must explain themselves; foreground/human
     // writes keep the host fallback so the CLI and UI are never blocked.
-    const structuralRefusal = structuralSummaryRefusal(action, origin, args.summary)
+    const structuralRefusal = skillWriteWillMutate(args) ? structuralSummaryRefusal(action, origin, args.summary) : null
     if (structuralRefusal !== null) return { ok: false, message: structuralRefusal, skills: [] }
     if (action === 'review') {
       // v31 TSM-05: the tree scan fails loud on a transient read error
@@ -1099,7 +1058,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       }
     }
     let result
-    let proposal: string | undefined
+    let proposalId: string | undefined
     const summary = typeof args.summary === 'string' ? args.summary : undefined
   const simpleActions: Record<string, () => Promise<SkillActionResult>> = {
       create: async () => {
@@ -1178,76 +1137,80 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         return library.restructure(name, mapped.moves, origin, change)
       },
       extract: async () => {
-        if (args.staged_extract_plan !== undefined) {
+        if (args.staged_extract_plan !== undefined && !replayed) {
           return { ok: false, message: 'staged_extract_plan 只接受已批准记录的回放，不能由模型直传。', skills: [] }
         }
-        let result: SkillActionResult | undefined
-
-      let source = typeof args.name === 'string' ? args.name : ''
-      let items: ExtractPartRequest[] = Array.isArray(args.extract) ? args.extract as ExtractPartRequest[] : []
-      let outcome = args.outcome
-      let ownerCovers = args.owner_covers
-      if (args.proposal_id !== undefined && args.proposal_id !== '') {
-        const registry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
-        const io = registry?.provider()
-        if (io === undefined) { result = { ok: false, message: 'proposal_id 需要 evolutionIo 提供者。' }; }
-        else {
-          const report = await readProposalReport(io, args.proposal_id)
-          if (report === null) result = { ok: false, message: '找不到 extract proposal：' + args.proposal_id }
-          else if (report.outcome === 'keep') result = { ok: false, message: '该 proposal 的结论是 keep，没有可应用提取。' }
-          else if (report.outcome === 'owner-gap' || report.owner.mode !== 'covered' || report.owner.name === undefined) result = { ok: false, message: '该 proposal 未覆盖 owner（owner-gap），不能应用。' }
-          else {
-            source = report.source
-            outcome = report.outcome === 'extract' || report.outcome === 'mixed' ? report.outcome : undefined
-            ownerCovers = undefined
-            items = report.parts.map(part => ({ heading: part.heading, ...(part.anchor.start === undefined ? {} : { start: part.anchor.start }), ...(part.anchor.end === undefined ? {} : { end: part.anchor.end }), to_skill: report.owner.name! }))
+        const applying = args.proposal_id !== undefined && args.proposal_id !== ''
+        let source = typeof args.name === 'string' ? args.name : ''
+        let items: ExtractPartRequest[] = Array.isArray(args.extract) ? args.extract as ExtractPartRequest[] : []
+        let outcome = args.outcome
+        let ownerCovers = args.owner_covers
+        if (applying) {
+          const registry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+          const io = registry?.provider()
+          if (io === undefined) return { ok: false, message: 'proposal_id 需要 evolutionIo 提供者。', skills: [] }
+          const report = await readProposalReport(io, args.proposal_id as string)
+          if (report === null) return { ok: false, message: '找不到 extract proposal：' + args.proposal_id, skills: [] }
+          if (report.outcome === 'keep') return { ok: false, message: '该 proposal 的结论是 keep，没有可应用提取。', skills: [] }
+          if (report.outcome === 'owner-gap' || report.owner.mode !== 'covered' || report.owner.name === undefined) {
+            return { ok: false, message: '该 proposal 未覆盖 owner（owner-gap），不能应用。', skills: [] }
           }
+          source = report.source
+          outcome = report.outcome === 'extract' || report.outcome === 'mixed' ? report.outcome : undefined
+          // The proposal already resolved and validated its owner decision; re-deriving it
+          // without the original override turned an explicit `owner_covers` proposal back
+          // into owner-gap at apply time.
+          ownerCovers = true
+          items = report.parts.map(part => ({ heading: part.heading, ...(part.anchor.start === undefined ? {} : { start: part.anchor.start }), ...(part.anchor.end === undefined ? {} : { end: part.anchor.end }), to_skill: report.owner.name as string }))
+        } else if (items.length === 0 && args.staged_extract_plan === undefined) {
+          return { ok: false, message: 'extract 需要 extract items：先提供要提取的章节，得到 proposal_id 后再按 id 应用。', skills: [] }
         }
-      }
-      const storedPlan = args.dry_run === true ? undefined : args.staged_extract_plan
-      if (storedPlan !== undefined && !replayed) {
-        return { ok: false, message: 'staged_extract_plan 只接受已批准记录的回放，不能由模型直传。', skills: [] }
-      }
-      const built = storedPlan !== undefined && typeof storedPlan === 'object' && typeof (storedPlan as { source?: unknown }).source === 'string'
-        ? { ok: true as const, plan: storedPlan, candidates: [] as Array<never>, warnings: (storedPlan as unknown as SkillPlan).warnings }
-        : result === undefined
-          ? await buildExtractPlanFromLibrary(library, {
+        const storedPlan = args.staged_extract_plan
+        const built = storedPlan !== undefined && typeof storedPlan === 'object' && typeof (storedPlan as { source?: unknown }).source === 'string'
+          ? { ok: true as const, plan: storedPlan, candidates: [] as Array<never>, warnings: (storedPlan as unknown as SkillPlan).warnings }
+          : await buildExtractPlanFromLibrary(library, {
             source,
             items,
             ...(outcome === undefined ? {} : { outcome }),
             ...(ownerCovers === undefined ? {} : { ownerCovers }),
           })
-          : { ok: false as const, message: result.message }
-      if (!built.ok) {
-        result = { ok: false, message: built.message }
-      } else {
+        if (!built.ok) return { ok: false, message: built.message, skills: [] }
         const plan: SkillPlan = built.plan
-        proposal = JSON.stringify(proposalFromPlan(plan, { runId: 'tool-' + Date.now().toString(36) }))
         const ownerText = ownerDecisionText(plan.owner)
         const decisionLine = `提取判定：outcome=${plan.outcome}；target=${plan.target.name}；owner=${ownerText}`
         const candidateLines = built.candidates.slice(0, 8).map(candidate => '- ' + candidate.name + '：' + candidate.description + (candidate.whenToUse === undefined ? '' : '；whenToUse: ' + candidate.whenToUse) + (candidate.headings.length === 0 ? '' : '；headings: ' + candidate.headings.join(' / ')))
-        result = args.dry_run === true
-          ? { ok: true, message: '提取计划（未写入）：' + plan.parts.map(part => '## ' + part.heading).join(', ') + ' -> ' + plan.target.name + '\n' + decisionLine + (candidateLines.length === 0 ? '' : '\n候选 owner：\n' + candidateLines.join('\n')) }
-          : await library.extract(plan, origin, change)
+        if (!applying && storedPlan === undefined) {
+          const proposal = proposalFromPlan(plan, { runId: 'tool-' + Date.now().toString(36) })
+          const registry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+          const io = registry?.provider()
+          if (io === undefined) return { ok: false, message: 'extract 提议需要 evolutionIo 提供者。', skills: [] }
+          try {
+            await writeProposalReport(io, proposal)
+          } catch (error) {
+            return { ok: false, message: '提取提议写入失败：' + (error instanceof Error ? error.message : String(error)), skills: [] }
+          }
+          return {
+            ok: true,
+            message: '提取提议已保存（未写入技能）。proposal_id: ' + proposal.id + '\n' + decisionLine + (candidateLines.length === 0 ? '' : '\n候选 owner：\n' + candidateLines.join('\n')),
+            skills: [],
+            proposal_id: proposal.id,
+          }
+        }
+        let result = await library.extract(plan, origin, change)
         if (result.ok && built.warnings !== undefined && built.warnings.length > 0) {
           result = { ...result, message: result.message + '\n' + built.warnings.join('\n') }
         }
-        if (args.dry_run === true) {
-          try {
-            const registry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
-            const io = registry?.provider()
-            if (io !== undefined) await writeProposalReport(io, proposalFromPlan(plan, { runId: 'tool-' + Date.now().toString(36) }))
-          } catch { /* best-effort proposal report */ }
-        }
         if (result.ok) result = { ...result, message: result.message + '\n' + decisionLine }
-      }
-
-        return result ?? { ok: false, message: 'extract did not produce a result' }
+        return result
       },
     }
     if (action !== undefined && Object.prototype.hasOwnProperty.call(simpleActions, action)) result = await commitSkillAction(simpleActions[action]!)
 
     else result = { ok: false, message: `未知动作「${action}」。` }
+    if (action === 'extract') {
+      const proposed = (result as unknown as { proposal_id?: unknown }).proposal_id
+      if (typeof proposed === 'string') proposalId = proposed
+    }
 
     // v35 C9: the library refused because the anchor did not hold — report it in
     // this channel's staged wording (which kinds of drift exist is the tool's
@@ -1313,7 +1276,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         ? `${result.message}\n\nAuthoring check:\n${feedbackLines.map(line => `- ${line}`).join('\n')}`
         : result.message,
       skills: [],
-      ...(proposal === undefined ? {} : { proposal }),
+      ...(proposalId === undefined ? {} : { proposal_id: proposalId }),
     }
   }
 
@@ -1474,7 +1437,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       + 'feedback records a negative report for a loaded skill; it may include note (max 20 Unicode characters). '
       + 'Prefer patching an umbrella over creating narrow skills. '
       + 'restructure moves entire body sections (by heading — the leading "## " is optional, the title is matched exactly — or an optional start/end sub-block, via restructure: [{heading, start?, end?, to_file: "references/<topic>.md"}]) into a references/ file and replaces each with a pointer block; citations inside the moved text are rewritten to the new file\'s relative paths. The skill name and directory never change. '
-      + 'extract moves a reusable part (exact heading, optional start/end sub-block) into an existing class-level owner: extract: [{heading, start?, end?, to_skill}]. One target per call; an empty extract list returns the child-agent proposal (outcome/target/neededOwner/parts) without writing; supply extract items to apply, and use owner_covers only as an explicit override; owner-gap is reported, never auto-created.'
+      + 'extract moves a reusable part (exact heading, optional start/end sub-block) into an existing class-level owner. It is ALWAYS two steps: call extract with extract: [{heading, start?, end?, to_skill}] to build and persist a proposal; the result carries proposal_id and nothing is written. Call extract again with that proposal_id to apply it; only the apply step can write (and can enter approval). An empty extract list is refused. Use owner_covers only as an explicit override; owner-gap is reported, never auto-created.'
       + 'Created/edited SKILL.md MUST start with YAML frontmatter (a name/description block), or creation is rejected. ' + DSH_AUTHORING_STANDARDS,
     parameters: {
       action: { type: 'string', required: true, enum: ['review', 'list', 'create', 'update', 'patch', 'delete', 'write_file', 'remove_file', 'restructure', 'extract', 'feedback', 'pin', 'unpin'] },
@@ -1494,7 +1457,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       extract: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { heading: { type: 'string' }, start: { type: 'string' }, end: { type: 'string' }, to_skill: { type: 'string' }, to_heading: { type: 'string' } } } },
       outcome: { type: 'string', enum: ['extract', 'mixed'] },
       owner_covers: { type: 'boolean' },
-      dry_run: { type: 'boolean' },
       proposal_id: { type: 'string' },
     },
     output: {
@@ -1506,10 +1468,10 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           message: { type: 'string', required: true },
           skills: { type: 'array', required: true, items: { type: 'string' } },
           pending_id: { type: 'string' },
-          proposal: { type: 'string' },
+          proposal_id: { type: 'string' },
         },
       },
-      render: (_args, value) => [{ type: 'text', text: `${value.ok ? 'OK' : 'Error'}: ${value.message}` + (value.proposal === undefined ? '' : '\n\n' + formatProposal(value.proposal)) }],
+      render: (_args, value) => [{ type: 'text', text: `${value.ok ? 'OK' : 'Error'}: ${value.message}` }],
     },
     isConcurrencySafe: () => false,
     // F-06: `session` is optional in the exec contract too — the
@@ -1678,14 +1640,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
             ...decision.pendingId !== undefined ? { pending_id: decision.pendingId } : {},
           }
         }
-      }
-      if (operation.action === 'extract' && (operation.extract === undefined || operation.extract.length === 0)) {
-        const source = typeof operation.name === 'string' ? operation.name.trim() : ''
-        if (source === '') return { ok: false, message: 'extract agent 需要 name。', skills: [] }
-        const proposed = await proposeExtractWithAgent(ctx, exec.agent as unknown as Agent | undefined, library, source)
-        return proposed.ok
-          ? { ok: true, message: '提取提议（未写入；确认后按 extract items 提交）。', skills: [], proposal: proposed.proposal }
-          : { ok: false, message: proposed.message, skills: [] }
       }
       return await executeCore(operation, libraryOrigin, crossSourceView ?? undefined, exec.agent?.session)
     },
