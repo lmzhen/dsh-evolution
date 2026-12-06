@@ -22,8 +22,6 @@ import { validate, counts, render, actionBlock, exitCodeFor, EXIT } from './gate
 import { createAsyncRunner, decideRequires, clampConcurrency, runTasks } from './gates/runner.mjs'
 import { LANES } from './gates/model.mjs'
 import { resolveAdapter, softOverlay } from './lib-env.mjs'
-import { familyVersion } from './lib-family-version.mjs'
-import { exemptionProblems } from './lib-exemptions.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 // The runner lives in TWO layouts: the flat mirror (packages/scripts) and the CI overlay
@@ -357,13 +355,14 @@ if (records.length === 0) {
   })
 }
 
-const familyVersionValue = familyVersion(join(HERE, '..'))
 // W9-gates §3.1: "cannot decide" is a debt with an owner, not a permanent red.
 const unregisteredCannotDecide = records
   .filter((record) => record.verdict === 'cannot-decide')
   .filter((record) => {
     const registration = (manifest.gates.find((row) => row.id === record.id) ?? {}).registration
-    return registration === undefined || exemptionProblems(registration, familyVersionValue).length > 0
+    // Registration validity (owner/expiry/renewals) is judged by verify-exemptions.
+    const hasRegistration = registration !== undefined
+    return !hasRegistration
   })
 const c = counts(records)
 const violations = records.flatMap((r) => validate(r, r.id))
