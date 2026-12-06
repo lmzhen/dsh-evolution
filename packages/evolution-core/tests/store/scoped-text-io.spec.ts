@@ -136,3 +136,20 @@ describe('scoped text IO bridge', () => {
 function existsFile(path: string): boolean {
   return existsSync(path)
 }
+
+describe('shared seam rename', () => {
+  it('moves a mapped file out to a base destination', async () => {
+    const root = await tempRoot('dsh-scoped-text-move-')
+    const io = nodeEvolutionIo()
+    const kernel = new StoreKernel({ io, home: root, fence: new HomeFence({ home: root }) })
+    const mapped = join(root, 'merge', 'merge-state.json')
+    const target = join(root, 'archive', 'moved.json')
+    await mkdir(join(root, 'merge'), { recursive: true })
+    await mkdir(join(root, 'archive'), { recursive: true })
+    await kernel.bootstrap({ merge: { text: 'state\\n' } })
+    const scoped = scopedTextIO(io, { path: mapped, domain: 'merge', kernel })
+    await scoped.rename(mapped, target)
+    expect(await scoped.readText(mapped)).toBeNull()
+    expect(await readFile(target, 'utf8')).toBe('state\\n')
+  })
+})
