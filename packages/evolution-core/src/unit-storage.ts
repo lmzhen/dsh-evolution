@@ -45,7 +45,7 @@ export interface TreeChangeUnitSnapshot {
   readonly journalId?: string
   readonly kind: 'tree-change'
   readonly mutationState?: 'prepared' | 'committed' | 'reverting' | 'undone'
-  readonly ops?: readonly {
+  readonly ops: readonly {
     readonly target: string
     readonly before: string | null
     readonly after: string | null

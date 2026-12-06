@@ -773,3 +773,5 @@ export class MemoryStore {
     return this.drifted(target, await this.io.readText(fileFor(this.root, target)))
   }
 }
+
+export { checkMemoryOperation, type MemoryOperationLike } from './memory-validation.ts'

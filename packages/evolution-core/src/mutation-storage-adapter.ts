@@ -35,7 +35,7 @@ export function unitSnapshotPort(io: EvolutionIoLike, home: string): MutationSna
     },
     async read(unitId: string): Promise<MutationSnapshot | null> {
       const snapshot = await readTreeChangeSnapshot(io, home, unitId)
-      if (snapshot === null || snapshot.ops === undefined) return null
+      if (snapshot === null) return null
       return {
         unitId,
         ...(snapshot.journalId === undefined ? {} : { journalId: snapshot.journalId }),
@@ -64,10 +64,10 @@ export function unitSnapshotPort(io: EvolutionIoLike, home: string): MutationSna
           } catch {
             continue
           }
-          if (snapshot === null || (snapshot.mutationState !== 'prepared' && snapshot.mutationState !== 'reverting') || snapshot.ops === undefined) continue
+          if (snapshot === null || (snapshot.mutationState !== 'prepared' && snapshot.mutationState !== 'reverting')) continue
           if (seen.has(snapshot.unitId)) continue
           seen.add(snapshot.unitId)
-          out.push({ unitId: snapshot.unitId, ...(snapshot.journalId === undefined ? {} : { journalId: snapshot.journalId }), state: snapshot.mutationState, ops: snapshot.ops, ...(snapshot.cleanup === undefined ? {} : { cleanup: snapshot.cleanup }), createdAt: snapshot.createdAt, ...(snapshot.origin === 'foreground' || snapshot.origin === 'background_review' ? { owner: snapshot.origin } : {}), runId: snapshot.runId, ...(snapshot.leaseId === undefined ? {} : { leaseId: snapshot.leaseId }) })
+          out.push({ unitId: snapshot.unitId, ...(snapshot.journalId === undefined ? {} : { journalId: snapshot.journalId }), state: snapshot.mutationState, ops: snapshot.ops, ...(snapshot.cleanup === undefined ? {} : { cleanup: snapshot.cleanup }), createdAt: snapshot.createdAt, ...(snapshot.origin === 'foreground' || snapshot.origin === 'background_review' ? { owner: snapshot.origin } : {}), ...(snapshot.runId === undefined ? {} : { runId: snapshot.runId }), ...(snapshot.leaseId === undefined ? {} : { leaseId: snapshot.leaseId }) })
         }
       }
       return out

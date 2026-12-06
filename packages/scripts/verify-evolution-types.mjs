@@ -41,9 +41,14 @@ function findTsc() {
 function makeConfig() {
   const tmp = mkdtempSync(join(tmpdir(), 'dsh-evolution-types-'))
   const config = join(ROOT, '.tsconfig.verify-types.tmp.json')
-  const repoRoot = resolve(ROOT, '..', '..')
+  // The family root is either the flat mirror's `packages` or the overlay's
+  // `packages/evolution`; derive the repo root from which one this is, so the
+  // temp config never points at a non-existent tsconfig (TS5083 used to be
+  // dropped by the line regex and print a false OK).
+  const familyRoot = ROOT
+  const repoRoot = familyRoot.endsWith('packages') ? resolve(familyRoot, '..') : resolve(familyRoot, '..', '..')
   const body = {
-    extends: '../../tsconfig.base.json',
+    extends: relative(ROOT, join(repoRoot, 'tsconfig.base.json')).replace(/\\/g, '/'),
     compilerOptions: {
       noEmit: true,
       composite: false,
@@ -81,7 +86,9 @@ try {
     process.exit(2)
   }
   const repoRoot = resolve(ROOT, '..', '..')
-  const diagnostics = `${run.stdout ?? ''}\n${run.stderr ?? ''}`
+  const raw = `${run.stdout ?? ''}\n${run.stderr ?? ''}`
+  const errorLines = raw.split(/\r?\n/).filter(line => /error TS\d+:/.test(line))
+  const diagnostics = raw
     .split(/\r?\n/)
     .map(line => /^(.+?)\((\d+),(\d+)\): error (TS\d+):/.exec(line))
     .filter(Boolean)
@@ -90,6 +97,11 @@ try {
       const rel = file.startsWith(repoRoot.replace(/\\/g, '/') + '/') ? file.slice(repoRoot.replace(/\\/g, '/').length + 1) : file
       return `${rel}(${match[2]},${match[3]}): ${match[4]}`
     })
+  if (errorLines.length !== diagnostics.length) {
+    console.error('verify-evolution-types: tsc reported ' + String(errorLines.length - diagnostics.length) + ' error line(s) without a file position (config/extends failure):')
+    for (const line of errorLines.filter(line => !/^\(?\.?\.?\/?.+?\(\d+,\d+\): error/.test(line)).slice(0, 5)) console.error('  - ' + line)
+    process.exit(2)
+  }
   const current = [...new Set(diagnostics)].sort()
   if (WRITE) {
     writeFileSync(BASELINE, JSON.stringify({ generatedAt: new Date().toISOString(), diagnostics: current }, null, 2) + '\n')
