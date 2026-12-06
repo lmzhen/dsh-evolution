@@ -22,8 +22,3 @@ Prefer clear boundaries over exhaustive coverage. Leave a skill unassigned when 
 Return only a JSON object with a "domains" array. Each domain must have title, purpose, inScope, outOfScope, triggers, and evidenceSkillKeys. No markdown fences and no prose.`
 }
 
-export const DOMAIN_GENERATION_PROMPT_V2 = buildDomainGenerationPrompt()
-
-
-/** Active prompt; v1 remains frozen for traceability. */
-export const DOMAIN_GENERATION_PROMPT = DOMAIN_GENERATION_PROMPT_V2

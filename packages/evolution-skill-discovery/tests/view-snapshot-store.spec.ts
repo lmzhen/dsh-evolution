@@ -66,9 +66,7 @@ it('B4: a failed put is not a frozen legacy session and can be retried', async (
   const snapshot = { sessionId: 's1', viewKey: 'v1', cwd: '/w', viewCatalogDigest: 'c', mapVersion: 'm', configDigest: 'cfg', featureEpoch: 'e', createdAt: 1 }
   await expect(store.put(snapshot)).rejects.toMatchObject({ code: 'snapshot-unavailable' })
   expect(await store.isFrozen('s1', 'e')).toBe(false)
-  expect(store.snapshotFailure('s1')).toContain('disk full')
   fail = false
   await store.put(snapshot)
-  expect(store.snapshotFailure('s1')).toBeUndefined()
   expect(await store.isFrozen('s1', 'e')).toBe(false)
 })

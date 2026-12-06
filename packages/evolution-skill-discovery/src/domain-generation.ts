@@ -42,12 +42,6 @@ export function mintDomainId(title: string): string {
   return 'domain-' + createHash('sha256').update(title).digest('hex').slice(0, 12)
 }
 
-/** @returns direct for <=100 skills; prechunk-eligible above 100. */
-export function domainGenerationMode(skillCount: number): 'direct' | 'prechunk-eligible' {
-  if (!Number.isSafeInteger(skillCount) || skillCount < 0) throw new RangeError('skillCount must be a non-negative safe integer')
-  return skillCount <= 100 ? 'direct' : 'prechunk-eligible'
-}
-
 function nonEmpty(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0
 }

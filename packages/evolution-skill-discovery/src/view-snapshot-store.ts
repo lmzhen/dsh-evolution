@@ -101,8 +101,4 @@ export class ViewSnapshotStore {
     return snapshot !== undefined && snapshot.featureEpoch !== currentFeatureEpoch
   }
 
-  /** Diagnostic: why this process considers a session's snapshot failed. */
-  snapshotFailure(sessionId: string): string | undefined {
-    return this.failed.get(sessionId)
-  }
 }

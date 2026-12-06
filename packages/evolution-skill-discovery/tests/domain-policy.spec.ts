@@ -1,6 +1,6 @@
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
-import { DomainPolicyValidationError, domainGenerationMode, mergeDomainPolicy, validateDomainGeneration, type GeneratedDomain, type GenerationSkillFact } from '../src/index.ts'
+import { DomainPolicyValidationError, mergeDomainPolicy, validateDomainGeneration, type GeneratedDomain, type GenerationSkillFact } from '../src/index.ts'
 
 function facts(count: number): GenerationSkillFact[] {
   return Array.from({ length: count }, (_, index) => ({ name: 'skill-' + index, description: 'description ' + index, whenToUse: 'when ' + index }))
@@ -47,12 +47,5 @@ describe('domain generation contract', () => {
     expect(validateDomainGeneration(input, primaryParent).ok).toBe(false)
     const embedding = { ...proposal(8), embedding: [1, 2, 3] }
     expect(validateDomainGeneration(input, embedding).ok).toBe(false)
-  })
-
-  it('uses direct generation through 100 skills and prechunk above 100', () => {
-    expect(domainGenerationMode(40)).toBe('direct')
-    expect(domainGenerationMode(100)).toBe('direct')
-    expect(domainGenerationMode(101)).toBe('prechunk-eligible')
-    expect(() => domainGenerationMode(-1)).toThrow(RangeError)
   })
 })
