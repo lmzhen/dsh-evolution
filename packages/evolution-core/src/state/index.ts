@@ -14,7 +14,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { withPlatformFileLock, withWrite } from '../concurrency/index.ts'
 import { evolutionHome } from '../state-store.ts'
-import { isStoreV2Active, readStoreActivation } from './activation.ts'
+import { isStoreV2Active } from './activation.ts'
 import type Schema from '@deepseek-ai/schemastery'
 import type {
   CuratorStateRecord,
@@ -127,105 +127,86 @@ export class EvolutionState extends Service {
     this.markerStoreChecked = true
   }
 
-  /** The v2 marker promises a readable MVCC head; a marker without one must not select an empty store. */
-  private assertV2MarkerStore(): void {
-    // One decision point: `readStoreActivation` owns the marker format (mode),
-    // instead of this row re-parsing the same file and checking a second field
-    // (`target`) that is the activation oracle's business (C5-07).
-    const activation = readStoreActivation(this.home)
-    if (activation === null || activation.mode !== 'store-v2') return
-    // Do NOT pre-read head.json here: this runs on every state operation and a
-    // lock-free reader may catch Windows' rename window. The v2 provider's own
-    // query already fails closed (and retries) when the head is missing/corrupt.
-  }
-
-  /** Activation is a process-lifetime fact; a marker appearing later means another
-   * host promoted it, and this process must restart instead of silently switching. */
-  private assertActivationStable(): void {
+  /**
+   * Activation is a process-lifetime fact; a marker appearing later means another
+   * host promoted it, and this process must restart instead of silently switching.
+   * Reads the marker once and returns the settled answer; every resolver branch
+   * below consumes that one observation instead of re-reading the same file.
+   */
+  private assertActivationStable(): boolean {
     const now = isStoreV2Active(this.home)
     if (now !== this.v2ActiveAtMount) {
       throw new Error('evolution-state: the v2 activation marker changed while this host was running; restart the host before using the new medium')
     }
+    return now
   }
 
-  private assertProviderChoice(): void {
-    this.assertActivationStable()
+  /**
+   * Resolve the provider NAME from one activation observation. This is the single
+   * home for the pin/auto/empty rules; the caller decides whether it needs a
+   * storage object (run) or only the diagnostic name (providerSelection).
+   */
+  private chooseProvider(active: boolean): string {
+    const names = this.ctx.evolutionStateStorage.providerNames()
     if (this.providerName === 'auto') {
-      const names = this.ctx.evolutionStateStorage.providerNames()
-      if (isStoreV2Active(this.home)) {
+      if (active) {
         if (!names.includes(PROVIDER_STORE_V2)) throw new Error('evolution-state: the v2 migration marker exists but no "' + PROVIDER_STORE_V2 + '" provider is registered')
-        this.assertV2MarkerStore()
-        return
+        return PROVIDER_STORE_V2
       }
       const marker = join(this.home, 'state', STATE_MIGRATION_MARKER)
       if (existsSync(marker)) {
         if (!names.includes(PROVIDER_STORE)) throw new Error('evolution-state: the migration marker exists but no "' + PROVIDER_STORE + '" provider is registered')
         this.assertMarkerStore()
+        return PROVIDER_STORE
       }
-      return
+      if (existsSync(join(this.home, 'state', 'store.json'))) {
+        throw new Error('evolution-state: store exists but the migration marker is missing; refusing to silently fall back to domain and lose store-era writes. Pin provider: domain explicitly to roll back.')
+      }
+      if (names.includes(PROVIDER_DOMAIN)) return PROVIDER_DOMAIN
+      throw new Error('evolution-state: auto has no migration marker and no "' + PROVIDER_DOMAIN + '" provider; refusing to guess a state authority')
     }
-    if (this.providerName !== '') {
-      if (this.providerName === PROVIDER_STORE_V2) {
-        if (!isStoreV2Active(this.home)) throw new Error('evolution-state: provider "' + PROVIDER_STORE_V2 + '" is pinned but the v2 migration marker is missing; run /evolution migrate state --to v2 first')
-        this.assertV2MarkerStore()
-        return
-      }
-      if (this.providerName === PROVIDER_STORE) {
-        if (isStoreV2Active(this.home)) throw new Error('evolution-state: provider \"' + PROVIDER_STORE + '\" is retired once the v2 marker exists; pin \"' + PROVIDER_STORE_V2 + '\"')
-        const marker = join(this.home, 'state', STATE_MIGRATION_MARKER)
-        if (!existsSync(marker)) throw new Error('evolution-state: provider "' + PROVIDER_STORE + '" is pinned but the migration marker is missing; refusing to read an empty store as authority')
-        this.assertMarkerStore()
-      }
-      return
+    if (this.providerName === '') {
+      if (names.length <= 1) return ''
+      throw new Error(
+        'evolution-state: ' + String(names.length) + ' state providers are registered (' + names.join(', ')
+        + ') and this row pins none, so the effective medium would be registration order — a silent'
+        + ' rebind that leaves existing state on disk and unreadable. Pin one: provider: <name>.',
+      )
     }
-    const names = this.ctx.evolutionStateStorage.providerNames()
-    if (names.length <= 1) return
-    throw new Error(
-      'evolution-state: ' + String(names.length) + ' state providers are registered (' + names.join(', ')
-      + ') and this row pins none, so the effective medium would be registration order — a silent'
-      + ' rebind that leaves existing state on disk and unreadable. Pin one: provider: <name>.',
-    )
-  }
-
-  /** `auto` is the migration switch: the marker is the explicit one-way signal. */
-  private autoProviderName(): string {
-    const names = this.ctx.evolutionStateStorage.providerNames()
-    if (isStoreV2Active(this.home)) {
-      this.assertV2MarkerStore()
+    if (this.providerName === PROVIDER_STORE_V2) {
+      if (!active) throw new Error('evolution-state: provider "' + PROVIDER_STORE_V2 + '" is pinned but the v2 migration marker is missing; run /evolution migrate state --to v2 first')
       return PROVIDER_STORE_V2
     }
-    const marker = join(this.home, 'state', STATE_MIGRATION_MARKER)
-    if (existsSync(marker)) {
-      // Full image validation: size alone lets a whitespace/truncated file pass.
+    if (this.providerName === PROVIDER_STORE) {
+      if (active) throw new Error('evolution-state: provider "' + PROVIDER_STORE + '" is retired once the v2 marker exists; pin "' + PROVIDER_STORE_V2 + '"')
+      const marker = join(this.home, 'state', STATE_MIGRATION_MARKER)
+      if (!existsSync(marker)) throw new Error('evolution-state: provider "' + PROVIDER_STORE + '" is pinned but the migration marker is missing; refusing to read an empty store as authority')
       this.assertMarkerStore()
       return PROVIDER_STORE
     }
-    const storePath = join(this.home, 'state', 'store.json')
-    if (existsSync(storePath)) {
-      throw new Error('evolution-state: store exists but the migration marker is missing; refusing to silently fall back to domain and lose store-era writes. Pin provider: domain explicitly to roll back.')
-    }
-    if (names.includes(PROVIDER_DOMAIN)) return PROVIDER_DOMAIN
-    throw new Error('evolution-state: auto has no migration marker and no "' + PROVIDER_DOMAIN + '" provider; refusing to guess a state authority')
+    return this.providerName
   }
 
-  /** Validate synchronously (legacy callers rely on a throw, not a rejected promise). */
-  private assertResolvable(): void {
-    this.assertProviderChoice()
-    if (this.providerName !== '' && this.providerName !== 'auto') {
-      // Throws synchronously for an unknown/absent pinned provider; the mount-time
-      // check stays lazy only while the registry is empty.
-      this.ctx.evolutionStateStorage.provider(this.providerName)
-    }
+  /** Mount-time validation: resolve the choice but do not open a storage object. */
+  private assertProviderChoice(): void {
+    void this.chooseProvider(this.assertActivationStable())
   }
 
-  /** Validate the pin synchronously, then resolve the current provider
-   * asynchronously so an auto marker failure is a rejected operation, matching
-   * the legacy caller contract. `internal` providers own their writer lock;
-   * legacy providers keep the caller-side state.lock. */
+  /**
+   * One resolution for both validation and use. The returned storage is the one
+   * the operation will use, so the second validation (and its synchronous marker
+   * reads) is gone; a throw here still happens synchronously before the promise.
+   */
+  private resolve(): EvolutionStateStorage {
+    const name = this.chooseProvider(this.assertActivationStable())
+    return this.ctx.evolutionStateStorage.provider(name || undefined)
+  }
+
+  /** Validate the pin synchronously, then run against the resolved storage.
+   * `internal` providers own their writer lock; legacy providers keep the caller-side state.lock. */
   private run<T>(task: (storage: EvolutionStateStorage) => Promise<T>): Promise<T> {
-    this.assertResolvable()
+    const storage = this.resolve()
     return (async () => {
-      const storage = this.storage()
       if (storage.locking === 'internal') return await task(storage)
       return await this.withStateLock(() => task(storage))
     })()
@@ -245,17 +226,11 @@ export class EvolutionState extends Service {
     return await withWrite({ fileLock: async inner => await withPlatformFileLock(lockPath, inner) }, task)
   }
 
-  private storage(): EvolutionStateStorage {
-    this.assertProviderChoice()
-    const name = this.providerName === 'auto' ? this.autoProviderName() : this.providerName
-    return this.ctx.evolutionStateStorage.provider(name || undefined)
-  }
-
   /** Effective provider after `auto` resolves, for operator diagnostics. */
   providerSelection(): { configured: string; effective: string } {
     const configured = this.providerName === '' ? 'auto' : this.providerName
-    this.assertResolvable()
-    return { configured, effective: this.providerName === 'auto' ? this.autoProviderName() : this.providerName }
+    const name = this.chooseProvider(this.assertActivationStable())
+    return { configured, effective: this.providerName === 'auto' ? name : this.providerName }
   }
 
   /** A2: refresh the mounted provider before a decision reads pending state. */

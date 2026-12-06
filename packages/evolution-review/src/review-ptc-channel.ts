@@ -14,7 +14,7 @@
  * @module @deepseek-ai/dsh-evolution-review/review-ptc-channel
  */
 import { defineTool } from '@deepseek-ai/dsh-evolution-platform/values'
-import type { ToolDefinition } from '@deepseek-ai/dsh-evolution-platform/values'
+import type { ToolDefinition } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { systemPromptPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { currentReviewContext } from '@deepseek-ai/dsh-evolution-core'
 import type { ReviewReport, ReviewToolOutcome } from './review-executor.ts'

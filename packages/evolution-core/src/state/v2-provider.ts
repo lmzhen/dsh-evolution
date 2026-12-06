@@ -15,11 +15,6 @@ import { StoreKernel } from '../store/store-kernel.ts'
 import { resolveStoreService, type DomainCodec, type StoreServiceSource } from '../store/service.ts'
 import type { StoreWriterFence } from '../store/types.ts'
 import { StoreCorruptError } from '../store/types.ts'
-import type {
-  EvolutionStateStorage,
-  PendingResolution,
-  PendingStatus,
-} from '../contract.ts'
 import {
   PROVIDER_STORE_V2,
 } from './constants.ts'
@@ -27,20 +22,13 @@ import {
   assertCuratorRecord,
   assertPendingRecord,
   assertReviewRecord,
-  claimPendingInDocument,
   emptyStateDocument,
-  listPendingInDocument,
   parseStateDocument,
-  releasePendingClaimInDocument,
-  resolvePendingInDocument,
-  saveCuratorInDocument,
-  savePendingInDocument,
-  saveReviewInDocument,
   serializeStateDocument,
   snapshotStateDocument,
-  transactCuratorInDocument,
   type StateDocument,
 } from './document.ts'
+import { bindDocumentProvider } from './bind-document-provider.ts'
 
 /** Registered provider name for the MVCC-backed state is single-sourced in constants.ts. */
 
@@ -131,62 +119,13 @@ export function createStateV2Provider(options: StateV2ProviderOptions): Evolutio
     return result!
   }
 
-  return {
+  return bindDocumentProvider({
     name: PROVIDER_STORE_V2,
     locking: 'internal',
-
-    async listReviewStates() {
-      const document = await readDocument()
-      return Object.entries(document.review).map(([sessionId, record]) => {
-        const { updatedAt, ...consumer } = record
-        return { sessionId, record: structuredClone(consumer), ...(updatedAt === undefined ? {} : { updatedAt }) }
-      })
-    },
-
-    async loadReviewState(sessionId) {
-      const stored = (await readDocument()).review[sessionId]
-      if (stored === undefined) return null
-      const { updatedAt: _updatedAt, ...consumer } = stored
-      return structuredClone(consumer)
-    },
-
-    async saveReviewState(sessionId, record) {
-      await mutateDocument(document => { saveReviewInDocument(document, sessionId, record, options.now?.() ?? Date.now()) })
-    },
-
-    async loadCuratorState() {
-      const curator = (await readDocument()).curator
-      return curator === null ? null : structuredClone(curator)
-    },
-
-    async saveCuratorState(record) {
-      await mutateDocument(document => { saveCuratorInDocument(document, record) })
-    },
-
-    async transactCuratorState(task) {
-      await mutateDocument(document => { transactCuratorInDocument(document, task) })
-    },
-
-    async listPending(status: PendingStatus = 'pending') {
-      return listPendingInDocument(await readDocument(), status)
-    },
-
-    async savePending(record) {
-      await mutateDocument(document => { savePendingInDocument(document, record) })
-    },
-
-    async claimPending(id, claimId) {
-      return await mutateDocument(document => claimPendingInDocument(document, id, claimId))
-    },
-
-    async releasePendingClaim(id, claimId) {
-      await mutateDocument(document => { releasePendingClaimInDocument(document, id, claimId) })
-    },
-
-    async tryResolvePending(id, status, expectedClaimId): Promise<PendingResolution> {
-      return await mutateDocument(document => resolvePendingInDocument(document, id, status, expectedClaimId))
-    },
-  }
+    read: readDocument,
+    mutate: mutateDocument,
+    ...(options.now === undefined ? {} : { now: options.now }),
+  })
 }
 
 /** Re-export the document helpers R2 migration/tests need without importing the medium. */

@@ -22,19 +22,9 @@ import {
   type StateDocumentSnapshot,
 } from './document.ts'
 import {
-  claimPendingInDocument,
-  listPendingInDocument,
-  releasePendingClaimInDocument,
-  resolvePendingInDocument,
-  saveCuratorInDocument,
-  savePendingInDocument,
-  saveReviewInDocument,
-  transactCuratorInDocument,
-  transactReviewInDocument,
-} from './document.ts'
-import {
   PROVIDER_STORE,
 } from './constants.ts'
+import { bindDocumentProvider } from './bind-document-provider.ts'
 import type {
   CuratorStateRecord,
   EvolutionStateStorage,
@@ -118,64 +108,7 @@ export function createStateStoreProvider(options: StateStoreOptions): EvolutionS
     return result!
   }
 
-  return {
-    name: PROVIDER_STORE,
-
-    async listReviewStates() {
-      return Object.entries((await read()).review).map(([sessionId, record]) => {
-        const { updatedAt, ...consumer } = record
-        return { sessionId, record: structuredClone(consumer), ...(updatedAt === undefined ? {} : { updatedAt }) }
-      })
-    },
-
-    async loadReviewState(sessionId) {
-      const stored = (await read()).review[sessionId]
-      if (stored === undefined) return null
-      const { updatedAt: _updatedAt, ...consumer } = stored
-      return structuredClone(consumer)
-    },
-
-    async saveReviewState(sessionId, record) {
-      await mutate(document => { saveReviewInDocument(document, sessionId, record) })
-    },
-
-    async transactReviewState(sessionId, task) {
-      await mutate(document => { transactReviewInDocument(document, sessionId, task) })
-    },
-
-    async loadCuratorState() {
-      const curator = (await read()).curator
-      return curator === null ? null : structuredClone(curator)
-    },
-
-    async saveCuratorState(record) {
-      await mutate(document => { saveCuratorInDocument(document, record) })
-    },
-
-    async transactCuratorState(task) {
-      await mutate(document => { transactCuratorInDocument(document, task) })
-    },
-
-    async listPending(status: PendingStatus = 'pending') {
-      return listPendingInDocument(await read(), status)
-    },
-
-    async savePending(record) {
-      await mutate(document => { savePendingInDocument(document, record) })
-    },
-
-    async claimPending(id, claimId) {
-      return await mutate(document => claimPendingInDocument(document, id, claimId))
-    },
-
-    async releasePendingClaim(id, claimId) {
-      await mutate(document => { releasePendingClaimInDocument(document, id, claimId) })
-    },
-
-    async tryResolvePending(id, status, expectedClaimId): Promise<PendingResolution> {
-      return await mutate(document => resolvePendingInDocument(document, id, status, expectedClaimId))
-    },
-  }
+  return bindDocumentProvider({ name: PROVIDER_STORE, read, mutate })
 }
 
 export type { CuratorStateRecord, PendingRecord, ReviewStateRecord }

@@ -1,5 +1,9 @@
 /**
- * The working-directory half of the family's platform contract. The shape is
- * generated from the platform's public service type.
+ * The working-directory half of the family's platform contract.
+ *
+ * Hand-written Pick over the platform service type (the generated twin is
+ * retired at 0.66).
  */
-export type { WorkingDirectoryPort } from './ports.generated.ts'
+import type { WorkingDirectoryService } from '@deepseek-ai/dsh-working-directory'
+
+export type WorkingDirectoryPort = Pick<WorkingDirectoryService, 'ensure'>

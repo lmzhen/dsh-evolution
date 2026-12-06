@@ -1,7 +1,9 @@
 /**
  * The commands half of the family's platform contract.
  *
- * The port shape is generated from the platform service type; this file only
- * selects which half of the contract it belongs to.
+ * Hand-written shape (the generated twin retired at 0.66): one Pick over the
+ * platform service type keeps the family-facing surface explicit and reviewable.
  */
-export type { CommandsPort } from './ports.generated.ts'
+import type { CommandRuntime } from '@deepseek-ai/dsh-commands'
+
+export type CommandsPort = Pick<CommandRuntime, 'register'>
