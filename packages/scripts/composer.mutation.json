@@ -3,10 +3,10 @@
   "edits": [
     {
       "file": "packages/scripts/install-layered.mjs",
-      "find": "? new URL('../evolution-core/lib/composition/index.js', import.meta.url)",
-      "replace": "? new URL('./lib-preset-composition.mjs', import.meta.url)"
+      "find": "import { homedir } from 'node:os'",
+      "replace": "import { homedir } from 'node:os'\nimport '../evolution-core/lib/composition/index.js'"
     }
   ],
   "expect": "red",
-  "note": "the installer regressing to the retired generated twin must fail the single-source gate"
+  "note": "the installer reintroducing the retired composer import must fail the single-source gate"
 }

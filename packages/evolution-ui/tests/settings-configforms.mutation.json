@@ -2,9 +2,9 @@
   "probe": "decl-configforms-seat",
   "edits": [
     {
-      "file": "packages/evolution-ui/src/panels/settings/RowConfigCard.ts",
-      "find": "  if (form === undefined) {",
-      "replace": "  if (false) {"
+      "file": "packages/evolution-ui/tests/helpers/RowConfigCard.ts",
+      "find": "  if (form === undefined) return createElement",
+      "replace": "  if (false) return createElement"
     }
   ],
   "expect": "red",
