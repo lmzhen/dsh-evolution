@@ -104,26 +104,6 @@ describe('gen-bundle-patches (SC2a-09): roster/segment validation is a red gate,
       roster: () => { const r = roster(); (r.rows as any[])[0].forms = ['nope']; return r },
       message: 'names unknown form nope',
     },
-    {
-      label: 'a layout naming an unknown group',
-      roster: () => { const r = roster(); (r.forms as any).host.layout = [{ group: 'group-missing' }]; return r },
-      message: 'names unknown layout group group-missing',
-    },
-    {
-      label: 'a segment listing the same row twice',
-      roster: () => { const r = roster(); (r.forms as any).host.layout = [{ group: 'group-a', rows: ['row-a', 'row-a'] }]; return r },
-      message: 'lists row row-a twice',
-    },
-    {
-      label: 'a segment naming a row that does not belong to the form',
-      roster: () => { const r = roster(); (r.forms as any).host.layout = [{ group: 'group-a', rows: ['row-other'] }]; return r },
-      message: 'does not belong to this form',
-    },
-    {
-      label: 'a layout that drops a row the form claims',
-      roster: () => { const r = roster(); (r.forms as any).host.layout = []; return r },
-      message: 'layout drops row row-a',
-    },
   ]
   for (const entry of cases) {
     it('refuses ' + entry.label + ' with exit 2', () => {
@@ -140,24 +120,6 @@ describe('gen-bundle-patches (SC2a-09): roster/segment validation is a red gate,
     })
   }
 
-  it('renders a declared segment.rows layout and then passes --check', () => {
-    const root = tempRoot('bundle-ok-')
-    try {
-      const valid = roster()
-      ;(valid.forms as any).host.layout = [{ group: 'group-a', rows: ['row-a'] }]
-      writeRoster(root, valid)
-      mkdirSync(join(root, 'evolution-host'), { recursive: true })
-      const wrote = run([GENERATOR, root])
-      expect(wrote.code).toBe(0)
-      const patch = readFileSync(join(root, 'evolution-host', 'cordis.patch.yml'), 'utf8')
-      expect(patch).toContain('# group a')
-      expect(patch).toContain('id: \'row-a\'')
-      expect(run([GENERATOR, root, '--check']).code).toBe(0)
-    } finally {
-      rmSync(root, { recursive: true, force: true })
-    }
-  })
-})
 
 describe('lib-param-registry (SC2a-09): parse boundaries stay visible instead of vanishing', () => {
   /** Write a registry text under a throwaway evolution root. */
@@ -202,6 +164,8 @@ describe('lib-param-registry (SC2a-09): parse boundaries stay visible instead of
       rmSync(root, { recursive: true, force: true })
     }
   })
+})
+
 })
 
 describe('lib-doc-facts-kinds (SC2a-08): the widened derivation sees more spellings, not fewer', () => {

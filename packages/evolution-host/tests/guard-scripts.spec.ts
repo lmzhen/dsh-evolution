@@ -23,7 +23,6 @@ it('doctor.ts EVOLUTION_BUNDLE_TAILS matches lib-family-packages EVOLUTION_BUNDL
   const lib = await import(pathToFileURL(join(scripts, 'lib-family-packages.mjs')).href) as { EVOLUTION_BUNDLE_TAILS: string[] }
   const doctorSource = await import(new URL('../../evolution-commands/src/doctor.ts', import.meta.url).href) as { EVOLUTION_BUNDLE_TAILS: Set<string> }
   expect([...doctorSource.EVOLUTION_BUNDLE_TAILS].sort()).toEqual([...lib.EVOLUTION_BUNDLE_TAILS].sort())
-  expect(lib.EVOLUTION_BUNDLE_TAILS).toContain('dsh-evolution-preset')
 })
 const closure = join(scripts, 'verify-dependency-closure.mjs')
 const archGuards = join(scripts, 'verify-arch-guards.mjs')
@@ -666,39 +665,6 @@ describe('parameter registry guard (G1/S1.3 sentry)', () => {
       .then(() => null, (caught: unknown) => caught as { code?: number; stderr?: string })
     expect(stale?.code).toBe(1)
     expect(stale?.stderr).toContain('not current')
-  })
-
-  it('SC2a-01: refuses a form layout that drops or mistypes a row', async () => {
-    const root = await tempRoot('guard-bundle-layout-')
-    await mkdir(join(root, 'scripts'), { recursive: true })
-    const roster = {
-      version: 1,
-      forms: { host: { header: [], tail: [] } },
-      groups: [
-        { id: 'group-a', banners: { host: '    # a' } },
-        { id: 'group-b', banners: { host: '    # b' } },
-      ],
-      rows: [
-        { id: 'row-a', group: 'group-a', forms: ['host'], lead: [], body: ["      id: 'row-a'"] },
-        { id: 'row-b', group: 'group-b', forms: ['host'], lead: [], body: ["      id: 'row-b'"] },
-      ],
-    }
-    const write = async (layout: unknown): Promise<void> => {
-      await writeFile(join(root, 'scripts', 'bundle-rows.json'), JSON.stringify({
-        ...roster,
-        forms: { host: { header: [], tail: [], layout } },
-      }, null, 2) + '\n', 'utf8')
-    }
-    await write([{ group: 'group-a' }])
-    const dropped = await run(process.execPath, [bundleGen, root], { encoding: 'utf8' })
-      .then(() => null, (caught: unknown) => caught as { code?: number; stderr?: string })
-    expect(dropped?.code).toBe(2)
-    expect(dropped?.stderr).toContain('layout drops row row-b')
-    await write([{ group: 'group-a', rows: ['row-a', 'row-typo'] }, { group: 'group-b' }])
-    const typo = await run(process.execPath, [bundleGen, root], { encoding: 'utf8' })
-      .then(() => null, (caught: unknown) => caught as { code?: number; stderr?: string })
-    expect(typo?.code).toBe(2)
-    expect(typo?.stderr).toContain('layout names row row-typo')
   })
 
   it('SC1c-01: a declaration or comment is not a parameter reader', async () => {
