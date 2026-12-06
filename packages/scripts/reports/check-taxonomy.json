@@ -126,6 +126,7 @@
         "evolution-core::tests/jobs.spec.ts",
         "evolution-core::tests/learn-prompt.spec.ts",
         "evolution-core::tests/lease-store.spec.ts",
+        "evolution-core::tests/memory-validation.spec.ts",
         "evolution-core::tests/model-surface-ledger.spec.ts",
         "evolution-core::tests/mutation-authority-keyed.spec.ts",
         "evolution-core::tests/mutation-authority-target-lock.spec.ts",
@@ -500,6 +501,7 @@
         "evolution-core::tests/long-runs.spec.ts",
         "evolution-core::tests/memory-delimiter.spec.ts",
         "evolution-core::tests/memory-store.spec.ts",
+        "evolution-core::tests/memory-validation.spec.ts",
         "evolution-core::tests/model-surface-ledger.spec.ts",
         "evolution-core::tests/mutation-authority-keyed.spec.ts",
         "evolution-core::tests/mutation-authority-target-lock.spec.ts",
@@ -1246,6 +1248,7 @@
         "evolution-core::tests/long-runs.spec.ts",
         "evolution-core::tests/memory-delimiter.spec.ts",
         "evolution-core::tests/memory-store.spec.ts",
+        "evolution-core::tests/memory-validation.spec.ts",
         "evolution-core::tests/model-surface-ledger.spec.ts",
         "evolution-core::tests/mutation-authority-keyed.spec.ts",
         "evolution-core::tests/mutation-authority-target-lock.spec.ts",
@@ -1924,6 +1927,7 @@
         "evolution-core::tests/long-runs.spec.ts",
         "evolution-core::tests/memory-delimiter.spec.ts",
         "evolution-core::tests/memory-store.spec.ts",
+        "evolution-core::tests/memory-validation.spec.ts",
         "evolution-core::tests/model-surface-ledger.spec.ts",
         "evolution-core::tests/mutation-authority-keyed.spec.ts",
         "evolution-core::tests/mutation-authority-target-lock.spec.ts",
@@ -2484,11 +2488,11 @@
   "counts": {
     "fast": {
       "gates": 70,
-      "specs": 183
+      "specs": 184
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 504
+      "specs": 505
     },
     "ci-only": {
       "gates": 11,
@@ -2496,16 +2500,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 504
+      "specs": 505
     },
     "full(ci=on)": {
       "gates": 81,
-      "specs": 573
+      "specs": 574
     }
   },
   "specs": {
-    "total": 573,
-    "marked": 573,
+    "total": 574,
+    "marked": 574,
     "unmarked": 0
   }
 }
