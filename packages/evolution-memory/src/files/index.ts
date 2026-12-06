@@ -9,7 +9,7 @@ import type { Context, Volatile } from '@deepseek-ai/cordis'
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import z from '@deepseek-ai/schemastery'
-import { DEFAULT_CONSOLIDATION_FAILURES, DEFAULT_MEMORY_CHAR_LIMIT, DEFAULT_USER_CHAR_LIMIT, DEFAULT_MEMORY_TOKENS, DEFAULT_USER_TOKENS, UPSTREAM_LIMIT_CHARS_PER_TOKEN, paramRowId, payloadText, userSetKeys, evolutionIoAdapter, makeSerialQueue, MemoryStore, clampOnce, liveBool, unwrapLive } from '@deepseek-ai/dsh-evolution-core'
+import { DEFAULT_CONSOLIDATION_FAILURES, DEFAULT_MEMORY_CHAR_LIMIT, DEFAULT_USER_CHAR_LIMIT, DEFAULT_MEMORY_TOKENS, DEFAULT_USER_TOKENS, UPSTREAM_LIMIT_CHARS_PER_TOKEN, paramRowId, userSetKeys, evolutionIoAdapter, makeSerialQueue, MemoryStore, clampOnce, liveBool, unwrapLive } from '@deepseek-ai/dsh-evolution-core'
 import type { LiveValue, MemoryStoreOptions } from '@deepseek-ai/dsh-evolution-core'
 import type {} from '@deepseek-ai/dsh-evolution-core/io-registry'
 import type { MemoryOperation, MemoryProvider, MemorySnapshot, MemoryTarget } from '../index.ts'
@@ -110,15 +110,16 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     const policy = ctx.get('evolutionPolicy') as { get?: () => { memoryChars?: number; userChars?: number; memoryTokens?: number; userTokens?: number } } | undefined
     return policy?.get?.()
   }
-  const policyTokens = (): { memory: number | undefined; user: number | undefined } => {
+  /** Policy token value for one key: explicit token first, then the char conversion. */
+  const policyTokenOf = (key: 'memoryTokens' | 'userTokens'): number | undefined => {
     const snapshot = policySnapshot()
-    return {
-      memory: snapshot?.memoryTokens
-        ?? (snapshot?.memoryChars === undefined ? undefined : Math.round(snapshot.memoryChars / UPSTREAM_LIMIT_CHARS_PER_TOKEN)),
-      user: snapshot?.userTokens
-        ?? (snapshot?.userChars === undefined ? undefined : Math.round(snapshot.userChars / UPSTREAM_LIMIT_CHARS_PER_TOKEN)),
-    }
+    const explicit = key === 'memoryTokens' ? snapshot?.memoryTokens : snapshot?.userTokens
+    if (explicit !== undefined) return explicit
+    const chars = key === 'memoryTokens' ? snapshot?.memoryChars : snapshot?.userChars
+    return chars === undefined ? undefined : Math.round(chars / UPSTREAM_LIMIT_CHARS_PER_TOKEN)
   }
+  /** Whether the user layer names this key (the VALUE still arrives via the live field). */
+  const userHas = (key: string): boolean => userSetKeys(ctx, paramRowId('memory-files')).has(key)
   const DEFAULTS = { memoryChars: DEFAULT_MEMORY_CHAR_LIMIT, userChars: DEFAULT_USER_CHAR_LIMIT } as const
   /**
    * The live value of one canonical budget key (G1 §8.3).
@@ -130,19 +131,46 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   /** The explicitly configured opt-in token budget, if any. */
   const canonicalTokenBudget = (id: 'memoryTokens' | 'userTokens'): number | undefined =>
     unwrapLive(id === 'memoryTokens' ? rawConfig.memoryTokens : rawConfig.userTokens)
+
+  const TOKEN_DEFAULTS = { memoryTokens: DEFAULT_MEMORY_TOKENS, userTokens: DEFAULT_USER_TOKENS } as const
+  type BudgetKey = 'memoryChars' | 'userChars' | 'memoryTokens' | 'userTokens'
+  /**
+   * ONE resolution for the four-source × two-unit budget. The candidate order is
+   * user (via the live row field) > explicit config > legacy row char (token keys
+   * only; it keeps char mode) > policy (token or char conversion) > package
+   * default. `source` is the winner's name, so the budget surface and doctor do
+   * not carry a second branch ladder.
+   */
+  const resolveBudget = (key: BudgetKey): { value: number | undefined; source: 'user' | 'config' | 'legacy-char' | 'policy' | 'default' } => {
+    const token = key === 'memoryTokens' || key === 'userTokens'
+    if (token) {
+      const rowToken = canonicalTokenBudget(key)
+      if (rowToken !== undefined) return { value: rowToken, source: userHas(key) ? 'user' : 'config' }
+      const charKey = key === 'memoryTokens' ? 'memoryChars' : 'userChars'
+      if (canonicalBudget(charKey) !== undefined) return { value: undefined, source: 'legacy-char' }
+      const policy = policyTokenOf(key)
+      if (policy !== undefined) return { value: policy, source: 'policy' }
+      const snapshot = policySnapshot()
+      const policyAny = key === 'memoryTokens'
+        ? snapshot?.memoryTokens !== undefined || snapshot?.memoryChars !== undefined
+        : snapshot?.userTokens !== undefined || snapshot?.userChars !== undefined
+      return { value: TOKEN_DEFAULTS[key], source: policyAny ? 'policy' : 'default' }
+    }
+    const row = canonicalBudget(key)
+    if (row !== undefined) return { value: row, source: userHas(key) ? 'user' : 'config' }
+    const policy = policySnapshot()
+    const policyValue = key === 'memoryChars' ? policy?.memoryChars : policy?.userChars
+    if (policyValue !== undefined) return { value: policyValue, source: 'policy' }
+    return { value: DEFAULTS[key], source: 'default' }
+  }
   /**
    * The token budget the store should use. A row-level char value is an explicit
    * legacy override and keeps char mode; otherwise the row token value wins over
    * the policy token value, which wins over the token default.
    */
-  const effectiveTokenLimit = (id: 'memoryTokens' | 'userTokens'): number | undefined => {
-    const rowToken = canonicalTokenBudget(id)
-    if (rowToken !== undefined) return floorLimit(rowToken)
-    const rowChar = canonicalBudget(id === 'memoryTokens' ? 'memoryChars' : 'userChars')
-    if (rowChar !== undefined) return undefined
-    const policy = policyTokens()
-    const policyToken = id === 'memoryTokens' ? policy.memory : policy.user
-    return floorLimit(policyToken ?? (id === 'memoryTokens' ? DEFAULT_MEMORY_TOKENS : DEFAULT_USER_TOKENS))
+  const effectiveTokenLimit = (key: 'memoryTokens' | 'userTokens'): number | undefined => {
+    const resolved = resolveBudget(key)
+    return resolved.value === undefined ? undefined : floorLimit(resolved.value)
   }
   /**
    * Whether the OPERATOR set this budget on THIS ROW (G0/S0.4 + G1). The canonical
@@ -158,12 +186,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
    * @param id - the canonical registry id.
    * @returns the resolved, unclamped budget.
    */
-  const budget = (id: 'memoryChars' | 'userChars'): number => {
-    const explicit = canonicalBudget(id)
-    if (explicit !== undefined) return explicit
-    const policy = policySnapshot()
-    return (id === 'memoryChars' ? policy?.memoryChars : policy?.userChars) ?? DEFAULTS[id]
-  }
+  const budget = (key: 'memoryChars' | 'userChars'): number => resolveBudget(key).value ?? DEFAULTS[key]
   // One resolved number feeds the store, the budget view and doctor.
   const memoryChars = (): number => floorLimit(field('memoryChars', budget('memoryChars'), DEFAULT_MEMORY_CHAR_LIMIT))
   const userChars = (): number => floorLimit(field('userChars', budget('userChars'), DEFAULT_USER_CHAR_LIMIT))
@@ -242,13 +265,10 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   const provider: MemoryProvider = {
     name: rawConfig.providerName ?? 'files',
     read: (target: MemoryTarget) => currentStore().read(target),
-    applyBatch: async (target: MemoryTarget, operations: MemoryOperation[]) => {
-      // T3-06/A34: the payload alias is resolved by core's ONE rule, so this
-      // provider cannot disagree with the validator or the store about a blank
-      // `facts` sitting next to a real `content`.
-      const normalized = operations.map(op => ({ action: op.action, facts: payloadText(op), old_text: op.old_text }))
-      return await serializedWrite(() => currentStore().applyBatch(target, normalized))
-    },
+    // The store already resolves the facts/content alias through core's ONE
+    // `payloadText`; re-mapping here was the second parse of the same pair.
+    applyBatch: async (target: MemoryTarget, operations: MemoryOperation[]) =>
+      await serializedWrite(() => currentStore().applyBatch(target, operations)),
     snapshot: async (): Promise<MemorySnapshot> => {
       // 0.3.17 (E-73): serial reads — a concurrent write between the two
       // Promise.all reads used to produce a mixed-generation snapshot. V4-12:
@@ -279,12 +299,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
    * @param id - the canonical registry id.
    * @returns 'user', 'config', 'policy' or 'default'.
    */
-  const limitSource = (id: 'memoryChars' | 'userChars'): string => {
-    if (userSetKeys(ctx, paramRowId('memory-files')).has(id)) return 'user'
-    if (explicitBudget(id)) return 'config'
-    const policy = policySnapshot()
-    return (id === 'memoryChars' ? policy?.memoryChars : policy?.userChars) === undefined ? 'default' : 'policy'
-  }
+  const limitSource = (id: 'memoryChars' | 'userChars'): string => resolveBudget(id).source
   // S2-12③: publish the EFFECTIVE budget so doctor can compare the two surfaces
   // at run time (the same one-writer/one-reader contract as evolutionFeedback /
   // evolutionReplay). Every member is a LIVE VIEW (G1 §8.3): the user layer can
@@ -297,24 +312,12 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     get userTokens(): number | undefined { return effectiveTokenLimit('userTokens') },
     get memorySource(): string { return limitSource('memoryChars') },
     get userSource(): string { return limitSource('userChars') },
-    get memoryTokenSource(): string {
-      if (userSetKeys(ctx, paramRowId('memory-files')).has('memoryTokens')) return 'user'
-      if (canonicalTokenBudget('memoryTokens') !== undefined) return 'config'
-      const rowChar = canonicalBudget('memoryChars')
-      if (rowChar !== undefined) return 'legacy-char'
-      return policySnapshot()?.memoryTokens === undefined && policySnapshot()?.memoryChars === undefined ? 'default' : 'policy'
-    },
-    get userTokenSource(): string {
-      if (userSetKeys(ctx, paramRowId('memory-files')).has('userTokens')) return 'user'
-      if (canonicalTokenBudget('userTokens') !== undefined) return 'config'
-      const rowChar = canonicalBudget('userChars')
-      if (rowChar !== undefined) return 'legacy-char'
-      return policySnapshot()?.userTokens === undefined && policySnapshot()?.userChars === undefined ? 'default' : 'policy'
-    },
+    get memoryTokenSource(): string { return resolveBudget('memoryTokens').source },
+    get userTokenSource(): string { return resolveBudget('userTokens').source },
     get policyMemoryChars(): number | undefined { return policySnapshot()?.memoryChars },
     get policyUserChars(): number | undefined { return policySnapshot()?.userChars },
-    get policyMemoryTokens(): number | undefined { return policyTokens().memory },
-    get policyUserTokens(): number | undefined { return policyTokens().user },
+    get policyMemoryTokens(): number | undefined { return policyTokenOf('memoryTokens') },
+    get policyUserTokens(): number | undefined { return policyTokenOf('userTokens') },
   })
   ctx.effect(() => ctx.memory.registerProvider(provider), 'memory-files.provider')
 }

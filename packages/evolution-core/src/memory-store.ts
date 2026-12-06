@@ -8,6 +8,7 @@ import { nodeEvolutionIo, TransactionNotInvokedError, transactIo, type Evolution
 import { evolutionRoot } from './state-store.ts'
 import { makeSerialQueue } from './serial.ts'
 import { payloadText } from './payload.ts'
+import { checkMemoryOperation } from './memory-validation.ts'
 import { scanMemoryThreats, type ScanOptions } from './threats.ts'
 import { ENTRY_DELIMITER, DEFAULT_MEMORY_CHAR_LIMIT, DEFAULT_USER_CHAR_LIMIT, DEFAULT_CONSOLIDATION_FAILURES } from './constants.ts'
 import { measureText, truncateGraphemes } from './text-metrics.ts'
@@ -627,13 +628,16 @@ export class MemoryStore {
     const datePrefix = this.addDatePrefix ? `## ${new Date().toISOString().slice(0, 10)}\n` : ''
     for (const [index, op] of operations.entries()) {
       const position = index + 1
+      const operationRefusal = checkMemoryOperation(op, position)
+      if (operationRefusal !== null) {
+        return { result: { ok: false, message: operationRefusal + previewEntries(entries), entries, chars: entries.join(ENTRY_DELIMITER).length, limit: this.limitFor(target) }, write: null }
+      }
       if (op.action === 'add') {
         // PLAN-R2 P2-6 (2026-09-16): `content` is the schema alias for the new
         // body. T3-06/A34: precedence goes to the first NON-BLANK of the two
         // (core's `payloadText`), not to a blank `facts` that shadows a body the
         // op does carry.
         const body = payloadText(op)
-        if (!body) return { result: { ok: false, message: `第 ${position} 个操作（add）：必须提供 facts。未应用任何操作。${previewEntries(entries)}`, entries, chars: entries.join(ENTRY_DELIMITER).length, limit: this.limitFor(target) }, write: null }
         const threat = this.memoryThreatBlock(body)
         if (threat) return { result: { ok: false, message: `第 ${position} 个操作：${threat}${previewEntries(entries)}`, entries, chars: entries.join(ENTRY_DELIMITER).length, limit: this.limitFor(target) }, write: null }
         // V8-02 (0.3.47): same post-prefix inspection as addCore — the
@@ -651,12 +655,7 @@ export class MemoryStore {
       // silently fall into the REPLACE branch — a semantic drift that passed
       // as ok:true. Fail loud on the contract violation instead. The action is
       // inspected through unknown (the caller's type can lie).
-      const rawAction: unknown = op.action
-      if (rawAction !== 'remove' && rawAction !== 'replace') {
-        return { result: { ok: false, message: `第 ${position} 个操作：未知动作「${String(rawAction)}」（应为 add/remove/replace）。未应用任何操作。${previewEntries(entries)}`, entries, chars: entries.join(ENTRY_DELIMITER).length, limit: this.limitFor(target) }, write: null }
-      }
       const needle = (op.old_text ?? '').trim()
-      if (!needle) return { result: { ok: false, message: `第 ${position} 个操作（${op.action}）：必须提供 old_text。未应用任何操作。${previewEntries(entries)}`, entries, chars: entries.join(ENTRY_DELIMITER).length, limit: this.limitFor(target) }, write: null }
       const matches = working.map((entry, matchIndex) => ({ entry, matchIndex })).filter(({ entry }) => entry.includes(needle))
       if (matches.length === 0) {
         return { result: this.failure(target, `第 ${position} 个操作：找不到匹配 "${needle}" 的条目。未应用任何操作。`, entries), write: null }
@@ -671,7 +670,6 @@ export class MemoryStore {
         // PLAN-R2 P2-6 (2026-09-16): same `content` alias as the add branch —
         // this is the replacement body slot, not a facts-only field.
         const body = payloadText(op)
-        if (!body) return { result: { ok: false, message: `第 ${position} 个操作（replace）：必须提供 facts。${previewEntries(entries)}`, entries, chars: entries.join(ENTRY_DELIMITER).length, limit: this.limitFor(target) }, write: null }
         const threat = this.memoryThreatBlock(body)
         if (threat) return { result: { ok: false, message: `第 ${position} 个操作：${threat}${previewEntries(entries)}`, entries, chars: entries.join(ENTRY_DELIMITER).length, limit: this.limitFor(target) }, write: null }
         // C-02: the replaced entry carries the date prefix like an

@@ -10,7 +10,7 @@ import z from '@deepseek-ai/schemastery'
 import { registerEvolutionTool } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { defineTool } from '@deepseek-ai/dsh-evolution-platform/values'
 import type {} from '../index.ts'
-import { clampedNumber, unwrapLive, MEMORY_GUIDANCE_SECTION_ORDER, payloadText, truncateGraphemes, MEMORY_ENTRY_PREVIEW_GRAPHEMES } from '@deepseek-ai/dsh-evolution-core'
+import { checkMemoryOperation, clampedNumber, unwrapLive, MEMORY_GUIDANCE_SECTION_ORDER, payloadText, truncateGraphemes, MEMORY_ENTRY_PREVIEW_GRAPHEMES } from '@deepseek-ai/dsh-evolution-core'
 import { resolveExecOrigins } from '@deepseek-ai/dsh-evolution-core/skills'
 
 export const name = 'tool-memory'
@@ -281,25 +281,7 @@ export async function apply(ctx: Context, rawConfig: Config = {}): Promise<void>
   // replace additionally needs non-blank facts; an out-of-enum action is
   // rejected loud (V6-25). Rejections below reuse the store's exact message
   // text minus the on-disk entry preview (unknowable before the write).
-  const requiredFieldRejection = (
-    op: { action?: MemoryAction | undefined; facts?: string | undefined; content?: string | undefined; old_text?: string | undefined },
-    position: number,
-  ): string | null => {
-    const body = payloadText(op)
-    if (op.action === 'add') {
-      return body ? null : `第 ${position} 个操作（add）：必须提供 facts。未应用任何操作。`
-    }
-    if (op.action !== 'remove' && op.action !== 'replace') {
-      return `第 ${position} 个操作：未知动作「${String(op.action)}」（应为 add/remove/replace）。未应用任何操作。`
-    }
-    if (!(op.old_text ?? '').trim()) {
-      return `第 ${position} 个操作（${op.action}）：必须提供 old_text。未应用任何操作。`
-    }
-    if (op.action === 'replace' && !body) {
-      return `第 ${position} 个操作（replace）：必须提供 facts。`
-    }
-    return null
-  }
+  const requiredFieldRejection = (op: { action?: MemoryAction | undefined; facts?: string | undefined; content?: string | undefined; old_text?: string | undefined }, position: number): string | null => checkMemoryOperation(op, position)
 
   // S1-B3: gated on memoryDisabled — a disabled tool must not appear in the
   // catalog. (The approval runner below registers in both modes.)

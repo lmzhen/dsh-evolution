@@ -98,6 +98,7 @@ export * from './live.ts'
 export * from './numeric.ts'
 export * from './opt-in.ts'
 export * from './payload.ts'
+export * from './memory-validation.ts'
 
 // G0 contract surface: /subagent types + state probe, /composition preset constants.
 export * from './subagent/index.ts'
