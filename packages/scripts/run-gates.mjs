@@ -356,10 +356,11 @@ if (records.length === 0) {
 }
 
 // W9-gates §3.1: "cannot decide" is a debt with an owner, not a permanent red.
+const registrationById = new Map(manifest.gates.map((gate) => [gate.id, gate.registration]))
 const unregisteredCannotDecide = records
   .filter((record) => record.verdict === 'cannot-decide')
   .filter((record) => {
-    const registration = (manifest.gates.find((row) => row.id === record.id) ?? {}).registration
+    const registration = registrationById.get(record.id)
     // Registration validity (owner/expiry/renewals) is judged by verify-exemptions.
     const hasRegistration = registration !== undefined
     return !hasRegistration
