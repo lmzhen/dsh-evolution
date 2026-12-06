@@ -55,6 +55,12 @@ function previewEntries(entries: string[]): string {
 
 export type MemoryTarget = 'memory' | 'user'
 
+/** What a batch may do to the file: grow (add/replace) or shrink (remove-only). */
+type MemoryWriteCapability = 'grow' | 'shrink'
+
+/** Shrink-only batches still refuse to load a pathologically large file (v33 R2-1). */
+const SHRINK_LOAD_CEILING = 64 * 1024 * 1024
+
 export interface MemoryOperation {
   action: 'add' | 'replace' | 'remove'
   facts?: string | undefined
@@ -388,7 +394,7 @@ export class MemoryStore {
    *
    * @param target - memory target being written
    * @param core - the in-transaction read-modify-write for the locked body
-   * @param shrinkOnly - v29 MEM-02: every queued operation REMOVES an entry
+   * @param capability - v29 MEM-02: "shrink" means every queued operation REMOVES an entry
    *   (the recovery path for a limit lowered under existing content). The
    *   oversized read-guard is skipped for these batches: a canonical file
    *   written under a ≥10× higher limit trips the `limit × 10` byte bound, and
@@ -400,16 +406,15 @@ export class MemoryStore {
   private async chainedWrite(
     target: MemoryTarget,
     core: (raw: string) => Promise<{ result: MemoryApplyResult; write: string | null }>,
-    shrinkOnly = false,
+    capability: MemoryWriteCapability,
   ): Promise<MemoryApplyResult> {
     // M-7 (v3 audit): the oversized read-guard must run BEFORE the transact —
     // inside it, node transact has already loaded the whole file, so the
     // "skipped for reading (never loaded)" contract only holds pre-lock.
-    // v33 R2-1: the shrinkOnly bypass keeps a hard ceiling - a pathological
+    // v33 R2-1: the shrink capability keeps a hard ceiling — a pathological
     // (externally corrupted) file must not be loaded whole just because the
     // batch is remove-only.
-    const SHRINK_LOAD_CEILING = 64 * 1024 * 1024
-    if (!shrinkOnly) {
+    if (capability === 'grow') {
       const refusal = await this.oversizedRefusal(target)
       if (refusal) return refusal
     } else {
@@ -458,7 +463,7 @@ export class MemoryStore {
 
   private async addChained(target: MemoryTarget, facts: string): Promise<MemoryApplyResult> {
     if (!facts.trim()) return { ok: false, message: '内容不能为空。', entries: [], chars: 0, limit: this.limitFor(target) }
-    return await this.chainedWrite(target, async raw => await this.addCore(target, facts, raw))
+    return await this.chainedWrite(target, async raw => await this.addCore(target, facts, raw), 'grow')
   }
 
   /**
@@ -551,8 +556,8 @@ export class MemoryStore {
    * @param target - memory target whose char limit bounds one parsed entry
    * @param raw - on-disk body, or `null` when the file does not exist
    */
-  private driftKind(target: MemoryTarget, raw: string | null): 'external' | 'over-limit' | null {
-    if (raw === null || raw.trim() === '') return null
+  private lockedState(target: MemoryTarget, raw: string | null): 'empty' | 'canonical' | 'external' | 'over-limit' {
+    if (raw === null || raw.trim() === '') return 'empty'
     const entries = normalizeEntries(raw)
     if (render(entries) !== raw) return 'external'
     const limit = this.limitFor(target)
@@ -560,14 +565,14 @@ export class MemoryStore {
     // not one entry (C8-12): a file of individually-small entries can still
     // exceed it after a limit change.
     if (limit > 0 && this.judgedValue(target, usageOf(entries)) > limit) return 'over-limit'
-    return null
+    return 'canonical'
   }
 
   /** External-drift predicate: canonical-form violations only (see
-   * {@link driftKind}). `detectDrift` and the write paths share it, so a write
+   * {@link lockedState}). `detectDrift` and the write paths share it, so a write
    * and a later read never disagree about the same bytes. */
   private drifted(target: MemoryTarget, raw: string | null): boolean {
-    return this.driftKind(target, raw) === 'external'
+    return this.lockedState(target, raw) === 'external'
   }
 
   /**
@@ -575,21 +580,21 @@ export class MemoryStore {
    * writing may proceed. Both write paths return this unchanged, so their
    * refusals stay byte-identical and each carries the same backup.
    *
-   * The `'over-limit'` state never refuses shrink-only batches (`shrinkOnly`):
+   * The `'over-limit'` state never refuses shrink-capability batches:
    * removing entries is the advertised recovery for a limit lowered under
    * existing content, and the batch's own final limit check still gates the
    * result.
    *
    * @param target - memory target that owns the drifted file
    * @param raw - locked file body
-   * @param shrinkOnly - every queued operation removes an entry (no growth)
+   * @param capability - "grow" or "shrink" (every queued operation removes an entry)
    * @returns the refusal to hand back, or `null` to continue writing
    */
-  private async driftRefusal(target: MemoryTarget, raw: string, shrinkOnly = false): Promise<MemoryApplyResult | null> {
-    const kind = this.driftKind(target, raw)
-    if (kind === null) return null
-    if (kind === 'over-limit') {
-      if (shrinkOnly) return null
+  private async driftRefusal(target: MemoryTarget, raw: string, capability: MemoryWriteCapability = 'grow'): Promise<MemoryApplyResult | null> {
+    const state = this.lockedState(target, raw)
+    if (state !== 'external' && state !== 'over-limit') return null
+    if (state === 'over-limit') {
+      if (capability === 'shrink') return null
       const limit = this.limitFor(target)
       const entries = normalizeEntries(raw)
       const usage = usageOf(entries)
@@ -621,8 +626,8 @@ export class MemoryStore {
     // 'over-limit' state (canonical body under a lowered limit) — the drift
     // gate lets them through; grows still refuse with the config-naming text.
     // v29 MEM-02: they also bypass the oversized read-guard (see chainedWrite).
-    const shrinkOnly = operations.every(op => op.action === 'remove')
-    return await this.chainedWrite(target, async raw => await this.applyBatchCore(target, operations, raw, shrinkOnly), shrinkOnly)
+    const capability: MemoryWriteCapability = operations.every(op => op.action === 'remove') ? 'shrink' : 'grow'
+    return await this.chainedWrite(target, async raw => await this.applyBatchCore(target, operations, raw, capability), capability)
   }
 
   /** Batch RMW inside the transaction. `write: null` = failure/no-op, disk untouched. */
@@ -630,11 +635,11 @@ export class MemoryStore {
     target: MemoryTarget,
     operations: MemoryOperation[],
     raw: string,
-    shrinkOnly = false,
+    capability: MemoryWriteCapability = 'grow',
   ): Promise<{ result: MemoryApplyResult; write: string | null }> {
     // The oversized guard runs pre-transact in applyBatch(); drift is derived
     // from the locked view below.
-    const refusal = await this.driftRefusal(target, raw, shrinkOnly)
+    const refusal = await this.driftRefusal(target, raw, capability)
     if (refusal) return { result: refusal, write: null }
     const entries = [...new Set(normalizeEntries(raw))]
     const working = [...entries]
