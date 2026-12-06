@@ -209,7 +209,6 @@
         "evolution-merge-ui::tests/merge-settings-retrieval.client.spec.ts",
         "evolution-merge-ui::tests/panel.client.spec.ts",
         "evolution-merge-ui::tests/platform-menu.client.spec.ts",
-        "evolution-merge-ui::tests/previous-ui.client.spec.ts",
         "evolution-merge-ui::tests/settings.client.spec.ts",
         "evolution-merge-ui::tests/sorting-panel.client.spec.ts",
         "evolution-merge-ui::tests/sorting.client.spec.ts",
@@ -687,7 +686,6 @@
         "evolution-merge-ui::tests/merge-settings-retrieval.client.spec.ts",
         "evolution-merge-ui::tests/panel.client.spec.ts",
         "evolution-merge-ui::tests/platform-menu.client.spec.ts",
-        "evolution-merge-ui::tests/previous-ui.client.spec.ts",
         "evolution-merge-ui::tests/settings.client.spec.ts",
         "evolution-merge-ui::tests/sorting-panel.client.spec.ts",
         "evolution-merge-ui::tests/sorting.client.spec.ts",
@@ -771,7 +769,6 @@
         "evolution-merge::tests/gates/rg4a-command-catalog.spec.ts",
         "evolution-merge::tests/gates/rg4a-dispatch.spec.ts",
         "evolution-merge::tests/gates/rg4c-optional.spec.ts",
-        "evolution-merge::tests/gates/rg4c-previous-ui.spec.ts",
         "evolution-merge::tests/gates/rg5-get-zero-write.spec.ts",
         "evolution-merge::tests/gates/rg5-run-meta.spec.ts",
         "evolution-merge::tests/gates/rg6-cancel.spec.ts",
@@ -1438,7 +1435,6 @@
         "evolution-merge-ui::tests/merge-settings-retrieval.client.spec.ts",
         "evolution-merge-ui::tests/panel.client.spec.ts",
         "evolution-merge-ui::tests/platform-menu.client.spec.ts",
-        "evolution-merge-ui::tests/previous-ui.client.spec.ts",
         "evolution-merge-ui::tests/settings.client.spec.ts",
         "evolution-merge-ui::tests/sorting-panel.client.spec.ts",
         "evolution-merge-ui::tests/sorting.client.spec.ts",
@@ -1522,7 +1518,6 @@
         "evolution-merge::tests/gates/rg4a-command-catalog.spec.ts",
         "evolution-merge::tests/gates/rg4a-dispatch.spec.ts",
         "evolution-merge::tests/gates/rg4c-optional.spec.ts",
-        "evolution-merge::tests/gates/rg4c-previous-ui.spec.ts",
         "evolution-merge::tests/gates/rg5-get-zero-write.spec.ts",
         "evolution-merge::tests/gates/rg5-run-meta.spec.ts",
         "evolution-merge::tests/gates/rg6-cancel.spec.ts",
@@ -2142,7 +2137,6 @@
         "evolution-merge-ui::tests/merge-settings-retrieval.client.spec.ts",
         "evolution-merge-ui::tests/panel.client.spec.ts",
         "evolution-merge-ui::tests/platform-menu.client.spec.ts",
-        "evolution-merge-ui::tests/previous-ui.client.spec.ts",
         "evolution-merge-ui::tests/settings.client.spec.ts",
         "evolution-merge-ui::tests/sorting-panel.client.spec.ts",
         "evolution-merge-ui::tests/sorting.client.spec.ts",
@@ -2226,7 +2220,6 @@
         "evolution-merge::tests/gates/rg4a-command-catalog.spec.ts",
         "evolution-merge::tests/gates/rg4a-dispatch.spec.ts",
         "evolution-merge::tests/gates/rg4c-optional.spec.ts",
-        "evolution-merge::tests/gates/rg4c-previous-ui.spec.ts",
         "evolution-merge::tests/gates/rg5-get-zero-write.spec.ts",
         "evolution-merge::tests/gates/rg5-run-meta.spec.ts",
         "evolution-merge::tests/gates/rg6-cancel.spec.ts",
@@ -2497,11 +2490,11 @@
   "counts": {
     "fast": {
       "gates": 70,
-      "specs": 184
+      "specs": 183
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 506
+      "specs": 504
     },
     "ci-only": {
       "gates": 11,
@@ -2509,16 +2502,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 506
+      "specs": 504
     },
     "full(ci=on)": {
       "gates": 81,
-      "specs": 578
+      "specs": 576
     }
   },
   "specs": {
-    "total": 578,
-    "marked": 578,
+    "total": 576,
+    "marked": 576,
     "unmarked": 0
   }
 }
