@@ -1,8 +1,8 @@
 {
   "generatedBy": "gen-test-lines.mjs",
-  "measuredAt": "2026-12-06T09:35:59.112Z",
-  "tree": "f4a8a18a7",
-  "specDigest": "2443a2855af6c0cdf39c5ba3d53fc8a22232c1ba9d4f3c47933732a4d9ef8a97",
+  "measuredAt": "2026-12-06T09:43:47.740Z",
+  "tree": "6be829df4",
+  "specDigest": "0ff2311f93b7055d8f9d515edfa64edf086f0b4021c66c27ab9a0099e78a27b4",
   "testLines": [
     {
       "spec": "packages/evolution-activity/tests/learning-graph/graph.spec.ts",
@@ -45,26 +45,6 @@
       "owner": "evolution-activity"
     },
     {
-      "spec": "packages/evolution-agent-preset/tests/agent-composition.spec.ts",
-      "id": "@deepseek-ai/dsh-app-boot",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-agent-preset/tests/agent-composition.spec.ts:1",
-      "expiry": "0.66.0",
-      "owner": "evolution-agent-preset"
-    },
-    {
-      "spec": "packages/evolution-agent-preset/tests/row-contract.spec.ts",
-      "id": "@deepseek-ai/dsh-app-boot",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-agent-preset/tests/row-contract.spec.ts:1",
-      "expiry": "0.66.0",
-      "owner": "evolution-agent-preset"
-    },
-    {
       "spec": "packages/evolution-all/tests/all.spec.ts",
       "id": "@deepseek-ai/dsh-app-boot",
       "kind": "platform",
@@ -81,36 +61,6 @@
       "expectLine": "both",
       "status": "expected",
       "reasonRef": "packages/evolution-commands/tests/doctor-view.spec.ts:1",
-      "expiry": "0.66.0",
-      "owner": "evolution-commands"
-    },
-    {
-      "spec": "packages/evolution-commands/tests/doctor.spec.ts",
-      "id": "@deepseek-ai/dsh-agent-preset",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-commands/tests/doctor.spec.ts:1",
-      "expiry": "0.66.0",
-      "owner": "evolution-commands"
-    },
-    {
-      "spec": "packages/evolution-commands/tests/doctor.spec.ts",
-      "id": "@deepseek-ai/dsh-skill-catalog",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-commands/tests/doctor.spec.ts:1",
-      "expiry": "0.66.0",
-      "owner": "evolution-commands"
-    },
-    {
-      "spec": "packages/evolution-commands/tests/doctor.spec.ts",
-      "id": "@deepseek-ai/dsh-web-app",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-commands/tests/doctor.spec.ts:1",
       "expiry": "0.66.0",
       "owner": "evolution-commands"
     },

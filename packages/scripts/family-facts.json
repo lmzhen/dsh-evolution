@@ -379,41 +379,6 @@
       "cites": []
     },
     {
-      "id": "preset-bases",
-      "title": "the --base table: which bases exist, their ids and their preconditions",
-      "home": "evolution-agent-preset/README.md",
-      "machine": {
-        "kind": "bases-json",
-        "file": "evolution-agent-preset/bases.json"
-      },
-      "must": [
-        {
-          "text": "| `--base` | Platform base patch (read verbatim) | Preset id | Row id | Display copy |"
-        }
-      ],
-      "forbid": [
-        {
-          "re": "There is no `cordis` base",
-          "why": "false since 0.3.78 (B1): bases.json registers cordis with requires.service=dynamicCordisRunner and the installer/command refuse it only when that service is absent"
-        },
-        {
-          "re": "`bases.json` carries `standard` and `ptc`",
-          "why": "stale table inventory: bases.json carries four bases"
-        },
-        {
-          "re": "no `cordis` base is published",
-          "why": "same 0.3.78 drift on the install document"
-        }
-      ],
-      "cites": [
-        {
-          "file": "INSTALL.md",
-          "scope": "tree",
-          "text": "evolution-agent-preset/README.md"
-        }
-      ]
-    },
-    {
       "id": "row-override-cap-reach",
       "title": "where the 60-char catalog cap actually takes effect (composer-reached row)",
       "home": "README.md",

@@ -2,30 +2,25 @@
  * `/evolution doctor` — read-only self-check (0.3.55, WB2).
  *
  * Turns "what the README would explain" into "the tool tells you directly":
- * install form, three-way conflict detection (all/host/preset + layered,
- * including preset-bundle × layered via the preset's delivered agent.cordis.yml), the
- * environment surfaces that bit us before (v10 P2-12/13), and which evolution
- * services are actually mounted in this runtime. Always ends with suggested
- * actions so any finding carries its next step.
+ * install form (all vs host), the environment surfaces that bit us before
+ * (v10 P2-12/13), and which evolution services are actually mounted in this
+ * runtime. Always ends with suggested actions so any finding carries its next step.
  */
 import { hostCommandText } from './host-locale.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import { settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { HostLocale } from '@deepseek-ai/dsh-evolution-core'
 import { readFileSync } from 'node:fs'
-import { scopedPackageName, asRecord } from '@deepseek-ai/dsh-evolution-core'
+import { asRecord } from '@deepseek-ai/dsh-evolution-core'
 import { join } from 'node:path'
-import { createRequire } from 'node:module'
 import { evolutionRoot, isDeprecatedParamId, PARAM_EXPOSURE, paramSettingsId, resolveParamId, scopedProbeReport, absentHostServices, type EvolutionIoLike, type PlatformServiceProbe, type ScopedProbeReport } from '@deepseek-ai/dsh-evolution-core'
-import { composePresetEntry, presetRowBlock, presetRowBody, presetRowId } from '@deepseek-ai/dsh-evolution-core/composition'
 import type { DiagnosticsView } from '@deepseek-ai/dsh-evolution-core'
 import { assembleDoctorInputs, buildDoctorView, classifyInstallForm, type InstallFormId } from './doctor-view.ts'
 import { readLegacyDocumentState } from './migration.ts'
 import { readPlatformView } from './platform-view.ts'
 import type { PlatformPlugin, PlatformPreset, PlatformView } from './platform-view.ts'
-import { FAMILY_PRESET_ID_STEM, baseRefusalReason, resolvePresetBasePatch, type PresetProfileTarget } from './preset-source.ts'
 // G3: the ONE owner of <home>/profiles reads (scanProfiles is its only readdirSync).
-import { PROFILE_PATCH_FILENAME, homeProfiles, profileBundles, profilePatchText, readTextOrEmpty, scanProfiles } from './profiles.ts'
+import { homeProfiles, scanProfiles } from './profiles.ts'
 import type { MountedProfile } from './profiles.ts'
 
 /** D-6 (v18): exact-segment tail match (the loose substring form matched a
@@ -35,8 +30,7 @@ const tailOf = (name: string): string => name.slice(name.lastIndexOf('/') + 1)
  * side (install-layered.mjs, verify-profile-bundles.mjs) imports the list
  * from packages/scripts/lib-family-packages.mjs; guard-scripts.spec.ts pins
  * the two sides to each other. */
-export const EVOLUTION_BUNDLE_TAILS = new Set(['dsh-evolution-all', 'dsh-evolution-host', 'dsh-evolution-preset'])
-const LEGACY_PRESET_TAIL = 'dsh-evolution-preset'
+export const EVOLUTION_BUNDLE_TAILS = new Set(['dsh-evolution-all', 'dsh-evolution-host'])
 
 /** G3-② (B2): one delivered preset variant compared against a fresh generation.
  * "absent" is the user simply not using that base (never an action); "unknown"
@@ -82,11 +76,10 @@ export interface ScopedProbeCheck {
  * @param bundles - package names.
  * @returns one flag per form.
  */
-function familyForms(bundles: readonly string[]): { full: boolean; host: boolean; preset: boolean } {
+function familyForms(bundles: readonly string[]): { full: boolean; host: boolean } {
   return {
     full: bundles.some(name => tailOf(name) === 'dsh-evolution-all'),
     host: bundles.some(name => tailOf(name) === 'dsh-evolution-host'),
-    preset: bundles.some(name => tailOf(name) === LEGACY_PRESET_TAIL),
   }
 }
 
@@ -344,245 +337,13 @@ export function collectEvolutionBundles(home: string, onReadError?: (error: unkn
         dsh?: { profile?: { bundles?: string[] } }
       }
       for (const name of manifest.dsh?.profile?.bundles ?? []) {
-        if (EVOLUTION_BUNDLE_TAILS.has(tailOf(name)) || tailOf(name) === LEGACY_PRESET_TAIL) bundles.push(name)
+        if (EVOLUTION_BUNDLE_TAILS.has(tailOf(name))) bundles.push(name)
       }
     } catch (error) {
       onReadError?.(error, 'profile-manifest')
     }
   }
   return bundles
-}
-
-/** G3-② (B2): the family delta container. An optionalDependency of this
- * package, so resolution may legitimately fail; every failure degrades to
- * "unknown" — the doctor never throws.
- * Platform anchor: `packages/boot/app-boot/src/profile.ts` — a family preset is a ROW in the
- * profile's own patch layer there (`PROFILE_PATCH_FILENAME`), never a preset directory. */
-// G-04: DERIVED, never written. The literal that used to stand here was patched by the release script, so a
-// published install depended on that rewrite reaching this copy.
-const AGENT_PRESET_PACKAGE = scopedPackageName('dsh-evolution-agent-preset', import.meta.url)
-
-/** Resolve one asset the package declares in its exports map.
- * @param asset - bases.json or agent.cordis.yml.
- * @returns the file path, or null when the package is not installed. */
-function resolveAgentPresetAsset(asset: string): string | null {
-  try {
-    return createRequire(import.meta.url).resolve(`${AGENT_PRESET_PACKAGE}/${asset}`)
-  } catch {
-    // Optional dependency absent (or the export renamed): "cannot recompute",
-    // which the caller reports as unknown instead of guessing a path.
-    return null
-  }
-}
-
-/** The base rows of bases.json: the comparison iterates the same table the
- * installer reads, so doctor cannot check a different set of variants.
- * S1-F1: rows also carry the optional `unsupported` note — the layered-form
- * detection below must not treat a base that carries NO family model rows
- * (minimal) as a double-mount participant.
- * @param path - resolved bases.json.
- * @returns the rows, or null when the table is unreadable or malformed. */
-function readAgentPresetBases(path: string): Array<BaseRow> | null {
-  try {
-    const parsed = JSON.parse(readFileSync(path, 'utf8')) as { bases?: unknown }
-    if (!Array.isArray(parsed.bases)) return null
-    const rows: BaseRow[] = []
-    for (const raw of parsed.bases) {
-      const entry = raw as { name?: unknown; id?: unknown; display?: unknown; requires?: unknown; unsupported?: unknown }
-      if (typeof entry.name !== 'string' || typeof entry.id !== 'string') return null
-      const display = entry.display as { name?: unknown; description?: unknown; order?: unknown } | null | undefined
-      if (display === null || typeof display !== 'object'
-        || typeof display.name !== 'string' || typeof display.description !== 'string'
-        || typeof display.order !== 'number' || !Number.isInteger(display.order)) return null
-      const requires = entry.requires as { service?: unknown } | null | undefined
-      rows.push({
-        name: entry.name,
-        id: entry.id,
-        display: { name: display.name, description: display.description, order: display.order },
-        ...(requires !== null && typeof requires === 'object' && typeof requires.service === 'string'
-          ? { requires: { service: requires.service } }
-          : {}),
-        ...(typeof entry.unsupported === 'string' ? { unsupported: entry.unsupported } : {}),
-      })
-    }
-    return rows.length > 0 ? rows : null
-  } catch {
-    // A missing or torn table is a broken install, not "no bases": the caller
-    // reports unknown rather than comparing against an empty expectation.
-    return null
-  }
-}
-
-/** One base row of the family table, as the doctor reads it. */
-interface BaseRow {
-  name: string
-  id: string
-  display: { name: string; description: string; order: number }
-  requires?: { service: string }
-  unsupported?: string
-}
-
-/** Every USER-layer patch text that can carry a family preset row: each profile's own patch, then
- * the home layer (`<home>/cordis.patch.yml`), which the platform composes AFTER the profile layer
- * (`readProfilePatches` in `packages/boot/app-boot/src/profile-context.ts`). A row written there
- * mounts exactly like one in the profile patch, so a probe reading only the per-profile patches
- * reports a home-layer install as no install at all.
- * @param home - resolved DSH_HOME.
- * @returns the patch texts that exist, in profile-then-home order.
- */
-function userPatchTexts(home: string): string[] {
-  const texts = homeProfiles(home).map(({ dir }) => profilePatchText(dir))
-  texts.push(readTextOrEmpty(join(home, PROFILE_PATCH_FILENAME)))
-  return texts.filter(text => text !== '')
-}
-
-/** Whether a base's `requires.service` precondition is met HERE — the SAME function and the SAME
- * probe `the preset install row (retired host command)` refuses through (`baseRefusalReason` over the runtime's own
- * service store), so the doctor and the write entry cannot reach different conclusions about one
- * deployment.
- * @param base - the table row.
- * @param servicePresent - whether a service name resolves in this runtime.
- * @returns true when the base can be installed here.
- */
-function baseInstallable(base: BaseRow, servicePresent: (name: string) => boolean): boolean {
-  return baseRefusalReason(base, servicePresent) === undefined
-}
-
-/**
- * S1-F1: ids of the family's INSTALLED preset rows — every declared preset row in a USER patch
- * layer that can actually carry the family model rows.
- *
- * The artifact is a declared preset ROW in a user patch layer, so this probe reads every profile's
- * own patch AND the home layer (`userPatchTexts`). A probe narrowed to one base id leaves a
- * `--base ptc|cordis` install invisible; one narrowed to the profile layer alone (it was until v46
- * S2.8/T4-07) leaves a home-layer install invisible — either way installForm degrades to
- * `none`/`host` and the action ladder recommends installing `evolution-all` on top, the exact
- * double-mount the doctor exists to prevent.
- *
- * A row counts only when the base table names its id as a SUPPORTED family base (the `unsupported`
- * minimal base carries no model rows and cannot double-mount anything). When the table itself
- * cannot be read, any `preset-<family stem>*` row counts — the flag-rather-than-stay-silent
- * posture of {@link probePresetFreshness}.
- * @param home - resolved DSH_HOME.
- * @returns installed family base ids, in profile-then-table order.
- */
-function installedLayeredPresetIds(home: string): string[] {
-  const basesPath = resolveAgentPresetAsset('bases.json')
-  const bases = basesPath === null ? null : readAgentPresetBases(basesPath)
-  const ids = new Set<string>()
-  for (const text of userPatchTexts(home)) {
-    if (text === '') continue
-    if (bases === null) {
-      // Table unreadable, so base ids cannot arbitrate: match the family's own
-      // row-id stem, which every shipped base shares (`evolution-agent/bases.json`).
-      for (const match of text.matchAll(/^\s*- id:\s*(preset-[a-z0-9-]+)\s*$/gm)) {
-        if (match[1]?.startsWith(`preset-${FAMILY_PRESET_ID_STEM}`)) ids.add(match[1].slice('preset-'.length))
-      }
-      continue
-    }
-    for (const base of bases) {
-      if (typeof base.unsupported === 'string') continue
-      if (presetRowBlock(text, presetRowId(base.id)) !== null) ids.add(base.id)
-    }
-  }
-  return [...ids]
-}
-
-/**
- * G3-② (B2): recompute what a fresh generation would write for every
- * installed variant and compare it byte-for-byte with the file on disk.
- *
- * The recomputation goes through composePresetEntry — the SAME composer
- * the preset install row (retired host command) and install-layered.mjs apply (base patch rows +
- * collision guard + row-overrides.json), so doctor cannot disagree with the
- * installer about what "fresh" means. Read-only by contract: the snapshot is
- * never rewritten.
- * @param home - resolved DSH_HOME.
- * @param servicePresent - whether a service name resolves in this runtime (the write entry's probe).
- * @returns one row per profile × installable base of the family bases.json.
- */
-function probePresetFreshness(home: string, servicePresent: (name: string) => boolean): PresetFreshnessRow[] {
-  const basesPath = resolveAgentPresetAsset('bases.json')
-  // The package's OWN delta: DSH_EVOLUTION_DELTA_PATH is documented as a
-  // source-installer knob (README), so this session-side comparison must not
-  // read it — doctor answers what the preset install row (retired host command) would write.
-  const deltaPath = resolveAgentPresetAsset('agent.cordis.yml')
-  const bases = basesPath === null ? null : readAgentPresetBases(basesPath)
-  // The family half of the comparison. Without the delta there is nothing to
-  // generate, and the reason travels into every row it blocks.
-  let delta: string | null = null
-  let deltaFailure = `${AGENT_PRESET_PACKAGE}/agent.cordis.yml could not be resolved — is the family agent-preset package installed?`
-  if (deltaPath !== null) {
-    try {
-      delta = readFileSync(deltaPath, 'utf8')
-    } catch (error) {
-      deltaFailure = `${deltaPath} could not be read (${error instanceof Error ? error.message : String(error)})`
-    }
-  }
-  const profiles = homeProfiles(home)
-  if (bases === null) {
-    // No table means no base can be NAMED, but an installed row is still
-    // visible in the patch — report it as unknown instead of silently clean.
-    const tablePath = basesPath ?? `${AGENT_PRESET_PACKAGE}/bases.json`
-    return profiles.flatMap(({ profile, dir }) => {
-      const patchPath = join(dir, PROFILE_PATCH_FILENAME)
-      const text = profilePatchText(dir)
-      return [...text.matchAll(/^\s*- id:\s*(preset-[a-z0-9-]+)\s*$/gm)]
-        .map(match => match[1] as string)
-        .map(id => ({
-          profile,
-          base: id.slice('preset-'.length),
-          destination: patchPath,
-          status: 'unknown' as const,
-          detail: `the family base table could not be read (${tablePath}) — a fresh generation cannot be recomputed`,
-        }))
-    })
-  }
-  const rows: PresetFreshnessRow[] = []
-  for (const { profile, dir } of profiles) {
-    const patchPath = join(dir, PROFILE_PATCH_FILENAME)
-    const text = profilePatchText(dir)
-    const bundles = profileBundles(dir)
-    for (const base of bases) {
-      // A base this deployment cannot install has no fresh generation to compare
-      // against, so it is SKIPPED rather than reported stale. "Cannot install" is
-      // the runtime's own answer, the same one the write entry refuses by.
-      if (!baseInstallable(base, servicePresent)) continue
-      // Not installed is not an error: the user may simply not use this base.
-      const block = presetRowBlock(text, presetRowId(base.id))
-      if (block === null) {
-        rows.push({ profile, base: base.name, destination: patchPath, status: 'absent' })
-        continue
-      }
-      if (delta === null) {
-        rows.push({ profile, base: base.name, destination: patchPath, status: 'unknown', detail: deltaFailure })
-        continue
-      }
-      // The base patch is read only here: an absent row above needs no platform
-      // file, so a home with no family preset never fails this probe. The
-      // module-graph candidate inside the resolver reaches the running
-      // installation, which is the same one every profile of this home mounts.
-      const target: PresetProfileTarget = { profile, profileDir: dir, patchPath, bundles }
-      let fresh: string
-      try {
-        fresh = composePresetEntry(readFileSync(resolvePresetBasePatch(base.name, target), 'utf8'), delta, {
-          rowId: presetRowId(base.id),
-          id: base.id,
-          name: base.display.name,
-          description: base.display.description,
-          order: base.display.order,
-        })
-      } catch (error) {
-        rows.push({ profile, base: base.name, destination: patchPath, status: 'unknown', detail: error instanceof Error ? error.message : String(error) })
-        continue
-      }
-      // Compare ROW BODIES: the block in the patch is the enclosing item (column 0 for a row the
-      // Web editor saved, `- insert:` for one the installer wrote), the recomputation is always an
-      // `- insert:` entry — comparing them raw called every editor-saved row stale forever.
-      rows.push({ profile, base: base.name, destination: patchPath, status: presetRowBody(fresh) === presetRowBody(block) ? 'fresh' : 'differs' })
-    }
-  }
-  return rows
 }
 
 /**
@@ -644,11 +405,7 @@ export async function diagnose(
   // renders no section at all), and the table lives in evolution-core so the set is declared once
   // and cross-checked by the arch guard.
   const capabilityAbsence = absentHostServices(has)
-  // G3-② (B2): the variant half of the report. Computed before the action
-  // ladder so a stale snapshot contributes its own regeneration step. The
-  // comparison reads the profile patches and the platform base patches — the
-  // same two files the installer writes and reads.
-  const presetFreshness = probePresetFreshness(home, has)
+  const presetFreshness: PresetFreshnessRow[] = []
 
   // G5: the RUNNING profile's form comes from the platform's own bundle surface when it is
   // mounted. The cross-profile enumeration above stays for the N13 question ("which forms
@@ -664,45 +421,8 @@ export async function diagnose(
   const forms = runtimeFlags ?? aggregateFlags
   const full = forms.full
   const host = forms.host
-  const preset = forms.preset
-  // V25-07/V26-02 (v25/v26): the layered side is detected by its DELIVERED
-  // ARTIFACT — the declared preset ROW `the preset install row (retired host command)` and the
-  // layered installer both write — rather than bare marker existence, so a
-  // stale leftover cannot report a layered install or flag a healthy deployment.
-  // ONE detection feeds installForm AND every layered conflict row.
-  // S1-F1: the artifact is enumerated across EVERY installed family base — the
-  // old single-id probe was blind to `--base ptc|cordis` installs and
-  // misdirected them into the `all`-on-top advice below.
-  const layeredIds = installedLayeredPresetIds(home)
-  const presetDirInstalled = layeredIds.length > 0
-  const layeredArtifactLabel = presetDirInstalled ? layeredIds.join(', ') : 'evolution'
-  const layered = host && presetDirInstalled
 
   if (full && host) conflicts.push('evolution-all and evolution-host are installed together — the infra rows double-mount and startup fails loud. Keep ONE: remove the other bundle.')
-  if (full && preset) conflicts.push('evolution-all and evolution-preset are installed together — the infra rows double-mount. Keep ONE.')
-  if (host && preset) conflicts.push('evolution-host and evolution-preset are installed together — the infra rows double-mount. Keep ONE.')
-  // V27 G6.4: the conflict is the DELIVERED preset artifact, not the
-  // host+preset `layered` form — `all` mounts the same four model rows at
-  // profile root, so `all` + a preset directory double-mounts them even when
-  // the host bundle is absent (the old `full && layered` condition required
-  // host and stayed silent for exactly that combination).
-  // PLAN S5.10 (2026-09-16, audit P2-28 closing half): the warn spells out the
-  // MECHANISM that until now only INSTALL.md documented — the four model rows
-  // AND the systemPrompt sections exist twice across the profile and preset
-  // layers, and the preset loader does not fail on it: shadowing semantics
-  // hand the session to the nearest layer, so the duplication is swallowed
-  // silently instead of failing loud like the bundle×bundle infra rows above.
-  if (full && presetDirInstalled) conflicts.push(`evolution-all and the layered Evolution preset (${layeredArtifactLabel}) are both present — the three model rows AND the systemPrompt sections double-instance across the profile and preset layers; the preset loader does not fail on it, shadowing semantics take the nearest layer, so an Evolution-preset session silently runs the preset's copies of everything. Keep ONE (use layered without all, or drop the preset).`)
-  // V24-11 (v24): the preset BUNDLE mounts the same three model rows as `all`
-  // (tool-memory / tool-skill-manage / skill-catalog),
-  // so bundle × layered preset dir is the same double-mount as all × layered
-  // — but `layered` requires `host`, so this combination used to pass the
-  // matrix silently (installForm even reports the healthy 'preset') and a
-  // user following the M4 steps on top of the one-click bundle got no
-  // conflict at all. Same explicit S5.10 mechanism wording as the all ×
-  // layered row above.
-  if (preset && presetDirInstalled) conflicts.push(`evolution-preset and the layered Evolution preset (${layeredArtifactLabel}) are both present — the preset bundle carries the same model rows as all, so the four model rows AND the systemPrompt sections double-instance and shadowing semantics take the nearest layer (the preset loader does not fail on it). Keep ONE (drop the preset bundle, or remove the layered preset).`)
-
   // P0-1 fix (v11): `evolutionReview` is NOT a provided service — review only
   // registers session-event hooks. Infer its presence from the install form
   // (any of the three bundles carries the review row) instead of a ghost key.
@@ -710,7 +430,7 @@ export async function diagnose(
   // (row present AND enabled), not an inference from which bundles are installed. Without that
   // surface (a trimmed base, or the headless plane) the inference stays, labelled in the report.
   const reviewRow = platform.plugins === undefined ? undefined : familyRow(platform.plugins, 'evolution-review')
-  const reviewMounted = reviewRow?.enabled ?? (full || host || preset)
+  const reviewMounted = reviewRow?.enabled ?? (full || host)
   const services = {
     review: reviewMounted,
     curator: has('evolutionCurator'),
@@ -757,7 +477,7 @@ export async function diagnose(
 
   const approval = ctx.get('evolutionApproval') as { readonly isEnabled?: boolean } | undefined
   const humanGated = approval?.isEnabled === true
-  const installForm: DoctorReport['installForm'] = classifyInstallForm({ full, preset, host, humanGated, layeredPreset: layered, presetDirInstalled })
+  const installForm: DoctorReport['installForm'] = classifyInstallForm({ full, preset: false, host, humanGated, layeredPreset: false, presetDirInstalled: false })
   // OPT-22 (2026-09): only real double-mount rows drive the action ladder's
   // "keep exactly one" advice. The enumeration/manifest DEGRADED detail also
   // lives in `conflicts` (report + --json compatibility) — but that detail
@@ -783,8 +503,6 @@ export async function diagnose(
   if (mountConflicts.length > 0) actions.push('Resolve the conflict first: keep exactly one of evolution-all / evolution-host / evolution-preset / layered.')
   else if (undecidable) actions.push('The install form is UNDECIDABLE (see the DEGRADED row above): an unreadable profiles directory or profile manifest hides whatever is installed, so this report must not add or remove a bundle. Fix the reported read failure, then re-run /evolution doctor.')
   else if (installForm === 'none') actions.push('Install the default full bundle: dsh plugin --profile web add @lmzhen/dsh-evolution-all')
-  else if (installForm === 'preset-only') actions.push(`The Evolution preset row is installed but no profile mounts an evolution bundle — re-add @lmzhen/dsh-evolution-host for the layered layout (do NOT add all on top of the preset: that double-mounts the model rows), or drop the row (${layeredArtifactLabel}) from the profile patch if the layered layout is no longer wanted.`)
-  else if (installForm === 'layered') actions.push('Variant form (session opt-in): model tools follow the Evolution preset, and a session on a platform original preset carries no family rows; add @lmzhen/dsh-evolution-all instead if every session should have them.')
   // O-2 (S3.4/A99): absent capabilities get their own next step BESIDE the ladder (the ladder
   // answers "which install form do I have"; this answers "what can I not use"). The finding and its
   // step ship together, like every other row of this report.

@@ -27,7 +27,7 @@ const MODEL_BOUNDARY_RE = /(^|[^-])evolution\/(?:approval|policy|events)\/|pendi
 const SHADOW_RE = /\b(?:promoteShadow|shadowPromotion|promote_shadow)\b/
 const REGISTRY = join(HERE, 'files', 'shadow-promotions.json')
 // Packages whose whole point is an install target / engine wrapper, not a code split.
-const INSTALL_TARGETS = new Set(['evolution-agent-preset', 'evolution-all', 'evolution-host', 'evolution-merge-engine'])
+const INSTALL_TARGETS = new Set(['evolution-all', 'evolution-host', 'evolution-merge-engine'])
 
 function boundaryViolations(rel, text) {
   // evolution-core owns those paths; the platform route table spells the API
@@ -64,9 +64,8 @@ function selfTest() {
   assert(shadowViolations('x', 'promoteShadow(name)', []).length === 1, 'self-test: unregistered shadow promotion must red')
   assert(shadowViolations('x', 'promoteShadow(name)', ['x']).length === 0, 'self-test: registered site passes')
   assert(microPackageViolations('evolution-x', 1).length === 1, 'self-test: 1-file package must red')
-  assert(microPackageViolations('evolution-agent-preset', 1).length === 0, 'self-test: install target is exempt')
   if (fails.length) { console.error('SELF-TEST FAILED:\n  ' + fails.join('\n  ')); return 1 }
-  console.log('SELF-TEST OK (6 checks)')
+  console.log('SELF-TEST OK (5 checks)')
   return 0
 }
 

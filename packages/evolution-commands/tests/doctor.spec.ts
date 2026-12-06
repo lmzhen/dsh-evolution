@@ -1,13 +1,11 @@
 // @tier ci-only
 import { describe, expect, it, vi } from 'vitest'
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { createRequire } from 'node:module'
+import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { PLATFORM_SERVICE_PROBES, sessionAudited } from '@deepseek-ai/dsh-evolution-core'
-import { composePresetEntry, mergePresetRow, presetRowId, removePresetRow } from '@deepseek-ai/dsh-evolution-core/composition'
 import { DIAGNOSTICS_FACT_KEYS, DIAGNOSTICS_RUNTIME_KEYS } from '@deepseek-ai/dsh-evolution-core'
 import { collectEvolutionBundles, diagnose, renderDiagnosticsText, renderDoctorText } from '../src/doctor.ts'
 
@@ -33,101 +31,6 @@ function legacyStub(home: string, user: Record<string, unknown>): { get(name: st
         ? { provider: (): { readText(path: string): Promise<string | null> } => ({ readText: async (path: string) => path === document && existsSync(document) ? await readFile(document, 'utf8') : null }) }
         : undefined,
   }
-}
-
-/** G3-② (B2): the delta and the base table doctor compares against, resolved
- * from the installed family package through the same export a user install uses. */
-function familyAsset(asset: string): string {
-  return createRequire(import.meta.url).resolve(`@deepseek-ai/dsh-evolution-agent-preset/${asset}`)
-}
-
-/** G3-② (B2): the platform base preset patch a delivered row composes from — the shape a
- * bundle ships (`packages/bundle/web-app/presets/<base>.patch.yml`): one `insert` entry whose
- * preset row carries the base composition under `config.plugins`. It holds the
- * `- id: tool-skill` row the composer injects the 60-char cap onto, so the fixture exercises
- * the shared row-overrides table as well as the composition. */
-const PLATFORM_BASE_PATCH = [
-  '- insert:',
-  '    - id: preset-standard',
-  "      name: '@deepseek-ai/dsh-agent-preset'",
-  '      config:',
-  '        id: standard',
-  '        plugins:',
-  '          - id: tool-skill',
-  "            name: '@deepseek-ai/dsh-skill-catalog'",
-  '',
-  '          - id: persona',
-  "            text: 'harness persona'",
-  '',
-].join('\n')
-
-/** One row of the family base table (evolution-agent/bases.json) — the SAME table
- * `/evolution preset install` takes its row identity from. */
-interface BaseRow {
-  name: string
-  id: string
-  display: { name: string; description: string; order: number }
-}
-
-const FAMILY_BASES = (JSON.parse(readFileSync(familyAsset('bases.json'), 'utf8')) as { bases: BaseRow[] }).bases
-
-/** One base-table row by base NAME, or a loud fixture error. */
-function familyBase(name: string): BaseRow {
-  const row = FAMILY_BASES.find(candidate => candidate.name === name)
-  if (row === undefined) throw new Error(`fixture: bases.json carries no base named "${name}"`)
-  return row
-}
-
-/** The profile patch a family row is delivered into (`PROFILE_PATCH_FILENAME`). */
-function profilePatch(home: string, profile = 'web'): string {
-  return join(home, 'profiles', profile, 'cordis.patch.yml')
-}
-
-/** Where the platform base patch of one base lives for a profile: the resolver's own
- * profile-relative candidate (`<profileDir>/node_modules/@deepseek-ai/dsh-web-app/presets/<base>.patch.yml`). */
-function platformBasePatch(home: string, base: string, profile = 'web'): string {
-  return join(home, 'profiles', profile, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets', `${base}.patch.yml`)
-}
-
-/**
- * Deliver the 0.2.x preset artifact: ONE `- insert:` row carrying the declarative
- * `@deepseek-ai/dsh-agent-preset` row in the target profile's own patch layer — the file the
- * platform's Web editor saves preset edits to and the doctor reads. The row goes through the
- * SAME core functions the installer applies (`composePresetEntry` + `mergePresetRow`) from the
- * same family rows, so a fixture cannot describe an artifact the installer would never write.
- * @param home - the DSH_HOME whose profile receives the row.
- * @param base - the base NAME from bases.json (`standard` / `ptc` / `cordis` / `minimal`).
- * @param profile - the profile whose patch receives the row; defaults to `web`.
- * @param options - `basePatch: null` withholds the platform base patch the row was composed
- * against (a delivered row outliving the platform tree it describes); a string seeds THAT text;
- * `destination: 'home'` lands the row in the home layer instead of the profile's own patch.
- * @returns the patch path the row landed in.
- */
-async function deliverPresetRow(
-  home: string,
-  base: string,
-  profile = 'web',
-  options: { basePatch?: string | null; destination?: 'profile' | 'home' } = {},
-): Promise<string> {
-  const row = familyBase(base)
-  if (options.basePatch !== null) {
-    const seeded = platformBasePatch(home, base, profile)
-    await mkdir(dirname(seeded), { recursive: true })
-    await writeFile(seeded, options.basePatch ?? PLATFORM_BASE_PATCH, 'utf8')
-  }
-  const entry = composePresetEntry(PLATFORM_BASE_PATCH, readFileSync(familyAsset('agent.cordis.yml'), 'utf8'), {
-    rowId: presetRowId(row.id),
-    id: row.id,
-    name: row.display.name,
-    description: row.display.description,
-    order: row.display.order,
-  })
-  // The home layer (<home>/cordis.patch.yml) is composed by the platform AFTER the profile's own
-  // patch, so a row there mounts identically (S2.8/T4-07).
-  const patchPath = options.destination === 'home' ? join(home, 'cordis.patch.yml') : profilePatch(home, profile)
-  const current = existsSync(patchPath) ? readFileSync(patchPath, 'utf8') : ''
-  await writeFile(patchPath, mergePresetRow(current, entry, presetRowId(row.id)), 'utf8')
-  return patchPath
 }
 
 async function makeProfile(home: string, profile: string, bundles: string[]): Promise<void> {
@@ -166,148 +69,6 @@ describe('doctor (WB2, 0.3.55)', () => {
         } finally {
       await rm(home, { recursive: true, force: true })
     }
-  })
-
-  it('T-WB2: host-only without the delivered row reports host; with it reports layered', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'doctor-host-'))
-    try {
-      await makeProfile(home, 'web', ['@lmzhen/dsh-evolution-host'])
-      expect((await diagnose(stub, { home })).installForm).toBe('host')
-      // V26-02 (v25/v26): 'layered' keys on the DELIVERED artifact — a profile
-      // patch holding no family row (here the platform's own empty-list seed) is
-      // not a layered install.
-      await writeFile(profilePatch(home), '[]\n', 'utf8')
-      expect((await diagnose(stub, { home })).installForm).toBe('host')
-      await deliverPresetRow(home, 'standard')
-      expect((await diagnose(stub, { home })).installForm).toBe('layered')
-      // ...and the product name for that layout: the variant form, in which a
-      // session on a platform original preset carries no family rows at all.
-        } finally {
-      await rm(home, { recursive: true, force: true })
-    }
-  })
-
-  it('V27 G6.4: all × a delivered preset row is flagged without the host bundle; a bare patch is not', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'doctor-all-presetdir-'))
-    try {
-      await makeProfile(home, 'web', ['@lmzhen/dsh-evolution-all'])
-      // A leftover profile patch with no family row is not an install (same
-      // artifact rule as the preset-bundle case above).
-      await writeFile(profilePatch(home), '[]\n', 'utf8')
-      expect((await diagnose(stub, { home })).conflicts).toEqual([])
-      // The delivered preset artifact + `all` double-mounts the four model rows
-      // even when evolution-host is absent — the old `full && layered` condition
-      // required host and stayed silent for exactly this combination.
-      await deliverPresetRow(home, 'standard')
-      const report = await diagnose(stub, { home })
-      expect(report.conflicts.some(conflict => conflict.includes('evolution-all and the layered Evolution preset'))).toBe(true)
-      expect(report.actions[0]).toContain('Resolve the conflict first')
-    } finally {
-      await rm(home, { recursive: true, force: true })
-    }
-  })
-
-  it('S1-F1: a ptc/cordis layered install is detected like the default base, not misread as none', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'doctor-ptc-layered-'))
-    try {
-      // host + the `--base ptc` row = layered (the old probe saw only the
-      // default `evolution` row and reported 'host').
-      await makeProfile(home, 'web', ['@lmzhen/dsh-evolution-host'])
-      await deliverPresetRow(home, 'ptc')
-      const hostReport = await diagnose(stub, { home })
-      expect(hostReport.installForm).toBe('layered')
-          // The ptc row with NO evolution bundle = preset-only (used to read as 'none'
-      // and the action ladder then recommended installing `all` on top — the exact
-      // double-mount this report exists to prevent). The artifact lives in the
-      // profile's own patch layer now, so this state is the profile that outlived
-      // its bundles rather than a home without a profile.
-      await makeProfile(home, 'web', [])
-      const onlyReport = await diagnose(stub, { home })
-      expect(onlyReport.installForm).toBe('preset-only')
-      expect(onlyReport.actions[0]).toContain('double-mounts the model rows')
-    } finally {
-      await rm(home, { recursive: true, force: true })
-    }
-  })
-
-  it('S1-F1: all × a delivered ptc artifact is flagged; a minimal-base or foreign artifact is not', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'doctor-all-ptc-'))
-    try {
-      await makeProfile(home, 'web', ['@lmzhen/dsh-evolution-all'])
-      // ptc IS a supported family base: the conflict the default id raises
-      // must raise here too.
-      await deliverPresetRow(home, 'ptc')
-      expect((await diagnose(stub, { home })).conflicts.some(conflict => conflict.includes('evolution-ptc'))).toBe(true)
-      // minimal carries NO family model rows (unsupported in bases.json) — it
-      // cannot double-mount, so all + minimal stays healthy.
-      const patchPath = profilePatch(home)
-      await writeFile(patchPath, removePresetRow(readFileSync(patchPath, 'utf8'), presetRowId('evolution-ptc')), 'utf8')
-      await deliverPresetRow(home, 'minimal')
-      expect((await diagnose(stub, { home })).conflicts).toEqual([])
-      // A FOREIGN preset row is not a family layered install either.
-      await writeFile(patchPath, removePresetRow(readFileSync(patchPath, 'utf8'), presetRowId('evolution-minimal')), 'utf8')
-      await writeFile(patchPath, mergePresetRow(
-        readFileSync(patchPath, 'utf8'),
-        "- insert:\n    - id: preset-some-other-plugin\n      name: '@some/other-plugin'\n",
-        'preset-some-other-plugin',
-      ), 'utf8')
-      expect((await diagnose(stub, { home })).conflicts).toEqual([])
-    } finally {
-      await rm(home, { recursive: true, force: true })
-    }
-  })
-
-  it('T-WB2: one-click preset reports preset', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'doctor-preset-'))
-    try {
-      await makeProfile(home, 'web', ['@lmzhen/dsh-evolution-preset'])
-      expect((await diagnose(stub, { home })).installForm).toBe('preset')
-    } finally {
-      await rm(home, { recursive: true, force: true })
-    }
-  })
-
-  it('V25-07/V24-11: preset bundle × a POPULATED layered preset row is flagged; a bare patch is not', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'doctor-preset-layered-'))
-    try {
-      await makeProfile(home, 'web', ['@lmzhen/dsh-evolution-preset'])
-      // A leftover profile patch with no family row is NOT a layered install — no
-      // conflict (V25-07: detection keys on the delivered agent-preset row artifact).
-      await writeFile(profilePatch(home), '[]\n', 'utf8')
-      expect((await diagnose(stub, { home })).conflicts).toEqual([])
-      // The delivered artifact flips it into a real double-mount.
-      await deliverPresetRow(home, 'standard')
-      const report = await diagnose(stub, { home })
-      expect(report.conflicts.some(c => c.includes('layered Evolution preset'))).toBe(true)
-    } finally {
-      await rm(home, { recursive: true, force: true })
-    }
-  })
-
-  it('S5.10 (audit P2-28): the all/standalone × layered-preset warn names the double-instance and shadowing semantics explicitly', async () => {
-    // Previously only INSTALL.md carried this warning: the four model rows AND
-    // the systemPrompt sections double-instance across the profile and preset
-    // layers, and the preset loader fails SOFT (shadowing semantics take the
-    // nearest layer) — so the doctor row must say what actually happens, not
-    // just "double-mount".
-    const makeCase = async (bundle: string): Promise<void> => {
-      const home = await mkdtemp(join(tmpdir(), 'doctor-shadow-warn-'))
-      try {
-        await makeProfile(home, 'web', [bundle])
-        await writeFile(profilePatch(home), '[]\n', 'utf8')
-        await deliverPresetRow(home, 'standard')
-        const report = await diagnose(stub, { home })
-        const row = report.conflicts.find(conflict => conflict.includes('layered Evolution preset'))
-        expect(row, bundle).toBeDefined()
-        expect(row, bundle).toContain('systemPrompt sections')
-        expect(row, bundle).toContain('shadowing semantics take the nearest layer')
-        expect(row, bundle).toContain('Keep ONE')
-      } finally {
-        await rm(home, { recursive: true, force: true })
-      }
-    }
-    await makeCase('@lmzhen/dsh-evolution-all')
-    await makeCase('@lmzhen/dsh-evolution-preset')
   })
 
   it('T-WB2: all+host double install is flagged with a choose-one action', async () => {
@@ -535,35 +296,6 @@ describe('doctor (WB2, 0.3.55)', () => {
     }
   })
 
-  it('OPT-23: a delivered preset row with NO bundles reports preset-only — and never advises installing all', async () => {
-    // V27 G6.4's real state: the host bundle was removed after a layered
-    // install, leaving the self-contained delta preset row in the profile patch.
-    // The old form ladder reported `none` and its advice installed all — the exact
-    // all × preset double-mount this report flags.
-    const home = await mkdtemp(join(tmpdir(), 'doctor-preset-only-'))
-    try {
-      await makeProfile(home, 'web', [])
-      await deliverPresetRow(home, 'standard')
-      const report = await diagnose(stub, { home })
-      expect(report.installForm).toBe('preset-only')
-      expect(report.actions.some(action => action.includes('@lmzhen/dsh-evolution-all'))).toBe(false)
-      expect(report.actions.some(action => action.includes('@lmzhen/dsh-evolution-host'))).toBe(true)
-      expect(report.actions.some(action => action.includes('double-mount'))).toBe(true)
-      // A plain 'none' install (nothing anywhere) keeps the install-all advice.
-      const empty = await mkdtemp(join(tmpdir(), 'doctor-none-'))
-      try {
-        const noneReport = await diagnose(stub, { home: empty })
-        expect(noneReport.installForm).toBe('none')
-  expect(noneReport.view.runtime.find(row => row.key === 'install-form-detected')?.detail).toContain('未安装')
-  expect(noneReport.view.runtime.find(row => row.key === 'install-form-detected')?.detail).not.toContain('会话预设包')
-        expect(noneReport.actions.some(action => action.includes('@lmzhen/dsh-evolution-all'))).toBe(true)
-      } finally {
-        await rm(empty, { recursive: true, force: true })
-      }
-    } finally {
-      await rm(home, { recursive: true, force: true })
-    }
-  })
   it('S2.1 (v37 P1-3): the platform-owned profiles/node_modules is not a profile', async () => {
     // `app-boot` creates `$DSH_HOME/profiles/node_modules` on every launch and it
     // never holds a manifest. Before S2.1 the enumeration reported ENOENT as a torn
@@ -634,89 +366,6 @@ describe('doctor (WB2, 0.3.55)', () => {
     }
   })
 
-  it('G3-② (B2): a row matching a fresh generation is fresh; a hand-edited one DIFFERS and is left untouched', async () => {
-    // The row is an INSTALL-TIME snapshot of the platform composition: it mounts
-    // fine while describing a platform that has moved on, and only a recompute
-    // against the live platform base patch can tell the two apart.
-    const home = await mkdtemp(join(tmpdir(), 'doctor-preset-fresh-'))
-    try {
-      await makeProfile(home, 'web', ['@lmzhen/dsh-evolution-host'])
-      const patchPath = await deliverPresetRow(home, 'standard')
-
-      const report = await diagnose(stub, { home })
-      const row = report.presetFreshness.find(entry => entry.base === 'standard')
-      expect(row?.destination).toBe(patchPath)
-      expect(row?.status).toBe('fresh')
-      expect(report.actions.some(action => action.includes(patchPath))).toBe(false)
-      expect(renderDoctorText(report, 'en')).toContain(`${patchPath}  fresh`)
-
-      // One hand-edited line is the whole failure: the row still mounts, but it
-      // no longer describes a generation this platform can produce.
-      const edited = `${readFileSync(patchPath, 'utf8')}# hand edit\n`
-      await writeFile(patchPath, edited, 'utf8')
-      const stale = await diagnose(stub, { home })
-      expect(stale.presetFreshness.find(entry => entry.base === 'standard')?.status).toBe('differs')
-      expect(stale.actions.some(action => action.includes(patchPath))).toBe(true)
-      // The line a user reads: pinned verbatim, destination included.
-      expect(renderDoctorText(stale, 'en')).toContain(`preset:   standard → ${patchPath}  DIFFERS from a fresh generation — it is an install-time snapshot; re-run the installer (all/host) to regenerate`)
-      // READ-ONLY: reporting an install-time snapshot never rewrites it.
-      expect(readFileSync(patchPath, 'utf8')).toBe(edited)
-    } finally {
-      await rm(home, { recursive: true, force: true })
-    }
-  })
-
-  it('G3-② (B2): a patch without the row is absent; an unresolvable or malformed platform base is unknown', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'doctor-preset-unknown-'))
-    try {
-      // The web-app bundle is mounted AND the runtime provides the service it brings
-      // (`dynamicCordisRunner`), so every SUPPORTED base is enumerated: cordis needs both
-      // halves (`baseRefusalReason` over `ctx.get`), and minimal is skipped as
-      // registered-unsupported (it carries no family model rows to compare).
-      await makeProfile(home, 'web', ['@lmzhen/dsh-evolution-host', '@deepseek-ai/dsh-web-app'])
-      const deployed = serviceStub('dynamicCordisRunner')
-      const patchPath = profilePatch(home)
-      // A profile patch without the row is not an installed variant (the artifact
-      // rule the install-form check already uses) and is nothing to act on either.
-      const absent = await diagnose(deployed, { home })
-      expect(absent.presetFreshness.map(entry => entry.base)).toEqual(expect.arrayContaining(['standard', 'ptc', 'cordis']))
-      expect(absent.presetFreshness.find(entry => entry.base === 'standard')?.status).toBe('absent')
-      expect(absent.actions.some(action => action.includes(patchPath))).toBe(false)
-      expect(renderDoctorText(absent)).not.toContain(patchPath)
-
-      // The row is delivered, but the platform base patch it describes is not on
-      // disk (the desktop shape: the platform packages live inside app.asar) — one
-      // half of the comparison is missing, so the row is unknown, never a fake fresh.
-      const root = await mkdtemp(join(tmpdir(), 'doctor-preset-root-'))
-      const previousRoot = process.env.DSH_AGENT_PRESET_ROOT
-      process.env.DSH_AGENT_PRESET_ROOT = root
-      try {
-        await deliverPresetRow(home, 'standard', 'web', { basePatch: null })
-        const unmounted = await diagnose(deployed, { home })
-        const unmountedRow = unmounted.presetFreshness.find(entry => entry.base === 'standard')
-        expect(unmountedRow?.status).toBe('unknown')
-        expect(unmountedRow?.detail).toContain('standard.patch.yml does not exist')
-        expect(unmounted.actions.some(action => action.includes(patchPath))).toBe(false)
-        expect(renderDoctorText(unmounted, 'en')).toContain('could not be recomputed')
-      } finally {
-        if (previousRoot === undefined) delete process.env.DSH_AGENT_PRESET_ROOT
-        else process.env.DSH_AGENT_PRESET_ROOT = previousRoot
-        await rm(root, { recursive: true, force: true })
-      }
-
-      // A platform base patch that exists but cannot produce a composition (no
-      // `plugins:` list) degrades the same way instead of reporting the row as clean.
-      const malformed = platformBasePatch(home, 'standard')
-      await mkdir(dirname(malformed), { recursive: true })
-      await writeFile(malformed, '- insert:\n    - id: preset-standard\n', 'utf8')
-      const failedRow = (await diagnose(deployed, { home })).presetFreshness.find(entry => entry.base === 'standard')
-      expect(failedRow?.status).toBe('unknown')
-      expect(failedRow?.detail).toContain('carries no `plugins:` list')
-    } finally {
-      await rm(home, { recursive: true, force: true })
-    }
-  })
-
   it('S3.4/A99: the capability-absence section lists the host probes that do not resolve, and stays away when they all do', async () => {
     const home = await mkdtemp(join(tmpdir(), 'doctor-capability-'))
     try {
@@ -735,48 +384,6 @@ describe('doctor (WB2, 0.3.55)', () => {
       const present = await diagnose(serviceStub(...hostServices), { home })
       expect(present.capabilityAbsence).toEqual([])
       expect(renderDoctorText(present)).not.toContain('capability absence')
-    } finally {
-      await rm(home, { recursive: true, force: true })
-    }
-  })
-
-  it('S2.8 (T4-06): the doctor asks the runtime whether a base is installable, exactly as the write entry does', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'doctor-base-service-'))
-    try {
-      // A bundle row is not the service: a profile that mounts `@deepseek-ai/dsh-web-app` while
-      // the service's own row is disabled installs nothing (the overlay shape). The freshness
-      // probe must therefore not enumerate the cordis base as installable while
-      // `/evolution preset install --base cordis` refuses it by name.
-      await makeProfile(home, 'web', ['@lmzhen/dsh-evolution-host', '@deepseek-ai/dsh-web-app'])
-      const withoutService = await diagnose(stub, { home })
-      expect(withoutService.presetFreshness.map(entry => entry.base)).not.toContain('cordis')
-      expect(withoutService.presetFreshness.map(entry => entry.base)).toEqual(expect.arrayContaining(['standard', 'ptc']))
-      // With the service present — the ordinary web-app deployment — the same base is enumerated,
-      // so the judgement narrowed rather than dropping the base from the report.
-      const withService = await diagnose(serviceStub('dynamicCordisRunner'), { home })
-      expect(withService.presetFreshness.map(entry => entry.base)).toContain('cordis')
-    } finally {
-      await rm(home, { recursive: true, force: true })
-    }
-  })
-
-  it('S2.8 (T4-07): a preset row in the HOME layer is an install, not a missing one', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'doctor-home-layer-'))
-    try {
-      // The platform composes the home layer AFTER the profile's own patch
-      // (`readProfilePatches`), so a row moved there mounts identically. Reading only
-      // `profiles/*/` reported 'host', fired no conflict row, and advised installing
-      // `evolution-all` on top of the mounted preset.
-      await makeProfile(home, 'web', ['@lmzhen/dsh-evolution-host'])
-      await deliverPresetRow(home, 'standard', 'web', { destination: 'home' })
-      const report = await diagnose(stub, { home })
-      expect(report.installForm).toBe('layered')
-          // The same detection feeds every layered conflict row: stacking `all` on that
-      // home-layer install is the double-mount the doctor exists to prevent.
-      await makeProfile(home, 'web', ['@lmzhen/dsh-evolution-host', '@lmzhen/dsh-evolution-all'])
-      const stacked = await diagnose(stub, { home })
-      expect(stacked.conflicts.some(conflict => conflict.includes('evolution-all and the layered Evolution preset'))).toBe(true)
-      expect(stacked.actions[0]).toContain('Resolve the conflict first')
     } finally {
       await rm(home, { recursive: true, force: true })
     }

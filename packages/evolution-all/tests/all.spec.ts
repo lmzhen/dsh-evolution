@@ -30,7 +30,7 @@ it('evolution-all aggregates the host entry, the mounted row packages and the sh
     rowPackages.add(parts.length > 2 ? parts.slice(0, 2).join('/') : name)
   }
   for (const name of rowPackages) expect(declared.has(name), 'mounted row package ' + name + ' must be a dependency of evolution-all').toBe(true)
-  for (const name of ['@deepseek-ai/dsh-evolution-agent-preset', '@deepseek-ai/dsh-evolution-core']) {
+  for (const name of ['@deepseek-ai/dsh-evolution-core']) {
     expect(declared.has(name), name + ' must be a dependency of evolution-all').toBe(true)
   }
 })

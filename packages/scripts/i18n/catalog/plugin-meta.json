@@ -42,26 +42,6 @@
       "ru": "Журнал действий",
       "pt": "Registro de atividades"
     },
-    "evolution-agent-preset.description": {
-      "zh": "自进化预设，让会话能记住东西，也能改自己的技能。",
-      "en": "The Evolution preset, which lets a session remember and edit skills.",
-      "ja": "自己進化プリセットで、セッションはメモリを使い、スキルも編集できる。",
-      "es": "El preset Evolution, con el que la sesión recuerda y edita skills.",
-      "fr": "Le preset Evolution permet à une session de garder en mémoire et de modifier ses skills.",
-      "de": "Das Preset Evolution, mit dem eine Sitzung sich Dinge merken und Skills bearbeiten kann.",
-      "ru": "Режим «Самоэволюция»: сессия может запоминать и править навыки.",
-      "pt": "O preset Evolution, que deixa a sessão lembrar e editar skills."
-    },
-    "evolution-agent-preset.title": {
-      "zh": "智能体预设",
-      "en": "Agent preset",
-      "ja": "エージェントのプリセット",
-      "es": "Preset de agente",
-      "fr": "Preset d’agent",
-      "de": "Agent-Preset",
-      "ru": "Режим агента",
-      "pt": "Preset de agente"
-    },
     "evolution-approval.description": {
       "zh": "改记忆、改技能之前先攒着，等你批准才保存；默认关闭。",
       "en": "Holds the agent's memory and skill changes until you approve them; off by default.",

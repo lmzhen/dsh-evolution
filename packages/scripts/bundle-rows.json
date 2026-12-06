@@ -37,9 +37,9 @@
         "#",
         "# This layer owns the shared self-evolution INFRASTRUCTURE: registries,",
         "# providers, control plane, background review/curator, and observability.",
-        "# It registers NO memory/skill model tools; `memory`/`skill_manage` are the",
-        "# agent-preset layer (see ../evolution-agent-preset/agent.cordis.yml), so a profile",
-        "# can run evolution automation without exposing them to every session.",
+        "# It registers NO memory/skill model tools; those live only in the all bundle's",
+        "# model rows, so a host-only profile can run evolution automation without exposing",
+        "# them to every session.",
         "# v20 correction (E-1): the former \"NO model-facing tools\" claim was false —",
         "# the bundle carries exactly ONE read-only model-visible tool, the",
         "# `maintenance_probe` row below (its only model-facing surface)."

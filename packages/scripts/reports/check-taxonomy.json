@@ -1019,8 +1019,6 @@
         "evolution-activity::tests/feedback/io-evidence-fs.spec.ts",
         "evolution-activity::tests/learning-graph/graph.spec.ts",
         "evolution-activity::tests/threat/threat-guard.spec.ts",
-        "evolution-agent-preset::tests/agent-composition.spec.ts",
-        "evolution-agent-preset::tests/row-contract.spec.ts",
         "evolution-all::tests/all.spec.ts",
         "evolution-commands::tests/commands.spec.ts",
         "evolution-commands::tests/doctor-merge.spec.ts",
@@ -1845,8 +1843,6 @@
         "evolution-activity::tests/replay/replay.spec.ts",
         "evolution-activity::tests/threat/threat-guard.spec.ts",
         "evolution-activity::tests/v2-feedback.spec.ts",
-        "evolution-agent-preset::tests/agent-composition.spec.ts",
-        "evolution-agent-preset::tests/row-contract.spec.ts",
         "evolution-all::tests/all.spec.ts",
         "evolution-approval::tests/approval.spec.ts",
         "evolution-approval::tests/expiry.spec.ts",
@@ -2498,7 +2494,7 @@
     },
     "ci-only": {
       "gates": 11,
-      "specs": 72
+      "specs": 70
     },
     "full(ci=off)": {
       "gates": 70,
@@ -2506,12 +2502,12 @@
     },
     "full(ci=on)": {
       "gates": 81,
-      "specs": 576
+      "specs": 574
     }
   },
   "specs": {
-    "total": 576,
-    "marked": 576,
+    "total": 574,
+    "marked": 574,
     "unmarked": 0
   }
 }

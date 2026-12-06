@@ -9,8 +9,7 @@ import { loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { AGENT_EVOLUTION_ROW_NAMES } from '@deepseek-ai/dsh-evolution-test-support/row-contract'
-import { cordisRows, insertedRows, rowIds, rowName } from '@deepseek-ai/dsh-evolution-test-support/cordis-rows'
+import { cordisRows, insertedRows, rowName } from '@deepseek-ai/dsh-evolution-test-support/cordis-rows'
 
 interface Subject {
   id: string
@@ -25,7 +24,6 @@ interface Subject {
 const SUBJECTS: Subject[] = [
   { id: 'evolution-all', manifestUrl: new URL('../../evolution-all/package.json', import.meta.url), patchUrl: new URL('../../evolution-all/cordis.patch.yml', import.meta.url), rows: 'inserted', bundlePatch: './cordis.patch.yml', closure: true },
   { id: 'evolution-host', manifestUrl: new URL('../package.json', import.meta.url), patchUrl: new URL('../cordis.patch.yml', import.meta.url), rows: 'inserted', bundlePatch: './cordis.patch.yml' },
-  { id: 'evolution-agent', manifestUrl: new URL('../../evolution-agent-preset/package.json', import.meta.url), patchUrl: new URL('../../evolution-agent-preset/agent.cordis.yml', import.meta.url), rows: 'all', toolVector: AGENT_EVOLUTION_ROW_NAMES },
 ]
 
 const PACKAGES_DIR = fileURLToPath(new URL('../../', import.meta.url))
@@ -94,17 +92,7 @@ describe('dependency contract (one suite, four subjects)', () => {
       expect(manifest.dsh?.bundle?.patch).toBe(subject.bundlePatch)
     })
   }
-  it('evolution-agent: mounts no host-plane row', () => {
-    const agentRows = loadOverlayPatches('test', fileURLToPath(new URL('../../evolution-agent-preset/agent.cordis.yml', import.meta.url)))
-    const ids = new Set(rowIds(cordisRows(agentRows)))
-    for (const id of ['memory', 'memory-files', 'skill-usage', 'evolution-state', 'evolution-approval']) {
-      expect(ids.has(id), 'agent preset must not mount the host-plane row ' + id).toBe(false)
-    }
-  })
-  it('evolution-agent: keeps every row id unique in the full preset', () => {
-    const rows = cordisRows(loadOverlayPatches('test', fileURLToPath(new URL('../../evolution-agent-preset/agent.cordis.yml', import.meta.url))))
-    const ids = rowIds(rows)
-    expect(new Set(ids).size).toBe(ids.length)
-  })
+
 })
+
 

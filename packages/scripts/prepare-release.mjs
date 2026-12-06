@@ -247,7 +247,7 @@ function rewritePackage(pkg, ourNames, sourceDir) {
   // SC1c-07 fallout (0.64.0): `dsh.resolverDependencies` is a SECOND name table the platform
   // resolver reads, not a dependency section — the loop above never touched it, so the published
   // manifest kept `@deepseek-ai/dsh-evolution-*` literals (the widened tarball audit caught it:
-  // "@lmzhen/dsh-evolution-agent-preset: package.json still carries a @deepseek-ai/dsh-evolution-
+  // "@lmzhen/dsh-evolution-host: package.json still carries a @deepseek-ai/dsh-evolution-
   // literal"). Rewrite it through the same family map so the packed manifest names the release scope.
   if (scope && Array.isArray(pkg.dsh?.resolverDependencies)) {
     pkg.dsh.resolverDependencies = pkg.dsh.resolverDependencies.map((name) => (ourNames.has(name) ? scopedPackageName(name) : name))

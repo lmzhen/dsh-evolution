@@ -1,5 +1,5 @@
 {
-  "pin": "f4a8a18a7",
+  "pin": "6be829df4",
   "bed": {
     "mono": "overlay"
   },
@@ -28,11 +28,6 @@
       "id": "@deepseek-ai/dsh-evolution-activity/threat",
       "kind": "evo-src-subpath",
       "relPath": "packages/evolution/evolution-activity/src/threat/index.ts"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-agent-preset",
-      "kind": "evo-src",
-      "relPath": "packages/evolution/evolution-agent-preset"
     },
     {
       "id": "@deepseek-ai/dsh-evolution-all",

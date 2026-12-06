@@ -38,7 +38,6 @@
   "dependencies": {
     "@deepseek-ai/dsh-evolution-host": "workspace:^",
     "@deepseek-ai/dsh-evolution-tool-skill-manage": "workspace:^",
-    "@deepseek-ai/dsh-evolution-agent-preset": "workspace:^",
     "@deepseek-ai/dsh-evolution-merge": "workspace:^",
     "@deepseek-ai/dsh-evolution-merge-ui": "workspace:^",
     "@deepseek-ai/dsh-evolution-core": "workspace:^",

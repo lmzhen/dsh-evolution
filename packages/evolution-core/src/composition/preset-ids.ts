@@ -4,7 +4,7 @@ import { scopedPackageName } from '../package-identity.ts'
 
 export type RestrictedPresetKind = 'reviewer' | 'maintainer' | 'governance'
 
-// Derived from bases.json (single source: packages/evolution-agent-preset/bases.json).
+// Frozen ids of the retired family preset layer; 0.66 ships no preset-base table.
 export const EVOLUTION_PRESET_IDS = ['evolution', 'evolution-ptc', 'evolution-cordis', 'evolution-minimal'] as const
 export const REVIEWER_PRESET_ID = 'evolution-reviewer-readonly' as const
 export const MAINTAINER_PRESET_ID = 'evolution-maintainer-readonly' as const
