@@ -1422,13 +1422,8 @@ export class SkillLibrary {
   async revisionFingerprint(rawName: string): Promise<string | null> {
     const name = rawName.trim()
     if (this.badName(name) !== null) return null
-    let body: string | null
-    try {
-      body = await this.io.readText(join(this.dirOf(name), 'SKILL.md'))
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException | undefined)?.code === 'EISDIR') return null
-      throw error
-    }
+    // One read boundary: read() already trims, rejects bad names and absorbs EISDIR.
+    const body = await this.read(name)
     if (body === null) return null
     return revisionFingerprint(name, body, await this.liveSupportFiles(name))
   }
@@ -3677,9 +3672,11 @@ export class SkillLibrary {
       ops.push({ kind: 'delete', target: from.path, expected: previous, skill: source })
     }
     ops.push({ kind: 'write', target: join(sourceDir, 'SKILL.md'), content: sourceNew, expected: sourceMd, skill: source })
-    const targetSummary = (await this.list({ withFrontmatter: true })).find(summary => summary.name === target)
-    if (targetSummary === undefined) return { ok: false, message: '提取被拒绝：target 不在技能库中。' }
-    if (!targetSummary.managed) return { ok: false, message: '提取被拒绝：target 不是家族管理的技能。' }
+    // O(1): the target's SKILL.md read + its own .hermes-managed probe. list() read
+    // every skill and every marker in the library for this one answer.
+    if (await this.read(target) === null) return { ok: false, message: '提取被拒绝：target 不在技能库中。' }
+    const managed = await this.isManaged(target).catch(() => false)
+    if (!managed) return { ok: false, message: '提取被拒绝：target 不是家族管理的技能。' }
     for (const name of [source, target]) {
       const protection = await this.writeProtection(name, origin)
       if (protection !== null) return { ok: false, message: '技能「' + name + '」受保护（' + protection + '）。' }

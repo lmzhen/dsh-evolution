@@ -34,9 +34,10 @@
  * PURE: existence is decided against the caller's file list, so identical
  * inputs always answer the same report.
  */
+import { SUPPORT_DIRS } from './constants.ts'
 
 /** Support directories that make a path a citation of the owning skill. */
-export const CITATION_SUPPORT_DIRS: readonly string[] = ['references', 'templates', 'scripts', 'assets']
+export const CITATION_SUPPORT_DIRS: readonly string[] = SUPPORT_DIRS
 
 /** The directory a citation is read from. */
 export type CitationBase =

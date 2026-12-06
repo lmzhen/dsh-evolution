@@ -17,7 +17,7 @@
  * to be able to say HOW much it is not showing.
  * @module @deepseek-ai/dsh-evolution-core/document-body
  */
-import { frontmatterBlock, parseFrontmatter } from './frontmatter.ts'
+import { frontmatterBlock } from './frontmatter.ts'
 import { fencedLineMask } from './markdown-lines.ts'
 
 /**
@@ -28,9 +28,11 @@ import { fencedLineMask } from './markdown-lines.ts'
 export function displayBodyOf(content: string): string {
   const block = frontmatterBlock(content)
   if (block === null) return content
-  // The reader's verdict, not a second parser: a block it refuses is left alone.
-  if (parseFrontmatter(content) === null) return content
   const body = block.lines.slice(block.end + 1).join('\n')
+  // The reader returns null only for "no block or empty body"; the block exists
+  // here, so the same condition is this trim. The returned bytes are the raw
+  // body, exactly what the old second parse was used to gate.
+  if (body.trim() === '') return content
   // One leading blank line separates the block from the body; the document starts at its text.
   return body.replace(/^\s*\n/, '')
 }
