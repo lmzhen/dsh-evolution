@@ -52,8 +52,7 @@
       "id": "evolution-core-runtime",
       "banners": {
         "all": "    # ── runtime services: one projection owner per composition ───────────────",
-        "host": "    # ── runtime services: one projection owner per composition ───────────────",
-        "preset": "    # ── runtime services: one projection owner per composition ───────────────"
+        "host": "    # ── runtime services: one projection owner per composition ───────────────"
       },
       "header": [],
       "tail": []
@@ -62,8 +61,7 @@
       "id": "evolution-policy",
       "banners": {
         "all": "    # ── control plane ───────────────────────────────────────────────────────",
-        "host": "    # ── control plane ───────────────────────────────────────────────────────",
-        "preset": "    # ── control plane ───────────────────────────────────────────────────────"
+        "host": "    # ── control plane ───────────────────────────────────────────────────────"
       },
       "header": [],
       "tail": []
@@ -72,18 +70,7 @@
       "id": "evolution-io",
       "banners": {
         "all": "    # ── IO seam: one registry, one node:fs provider ─────────────────────────",
-        "host": "    # ── IO seam: one registry, one node:fs provider ─────────────────────────",
-        "preset": "    # ── IO seam: one registry, one node:fs provider ─────────────────────────"
-      },
-      "header": [],
-      "tail": []
-    },
-    {
-      "id": "storage-host",
-      "banners": {
-        "standalone": [
-          "# ── durable state: DSH storage-domain KV is the primary provider ────────────"
-        ]
+        "host": "    # ── IO seam: one registry, one node:fs provider ─────────────────────────"
       },
       "header": [],
       "tail": []
@@ -92,8 +79,7 @@
       "id": "evolution-state-storage",
       "banners": {
         "all": "    # ── durable state: registry + platform storage-domain provider ───────────",
-        "host": "    # ── durable state: registry + platform storage-domain provider ───────────",
-        "preset": "    # ── durable state: registry + platform storage-domain provider ───────────"
+        "host": "    # ── durable state: registry + platform storage-domain provider ───────────"
       },
       "header": [],
       "tail": []
@@ -102,8 +88,7 @@
       "id": "memory",
       "banners": {
         "all": "    # ── memory seam: registry, provider, model-facing tool ───────────────────",
-        "host": "    # ── memory seam: registry and provider, no model tool ───────────────────",
-        "preset": "    # ── memory: registry, provider, model-facing tool ───────────────────────"
+        "host": "    # ── memory seam: registry and provider, no model tool ───────────────────"
       },
       "header": [],
       "tail": []
@@ -112,8 +97,7 @@
       "id": "skill-usage",
       "banners": {
         "all": "    # ── skills: usage telemetry, model-facing management tools ───────────────",
-        "host": "    # ── skill telemetry (skill catalog/writer live in agent presets) ────────",
-        "preset": "    # ── skills: usage telemetry, model-facing management tool ───────────────"
+        "host": "    # ── skill telemetry (skill catalog/writer live in agent presets) ────────"
       },
       "header": [],
       "tail": []
@@ -122,8 +106,7 @@
       "id": "evolution-approval",
       "banners": {
         "all": "    # ── write admission: staged approval (off by default) + threat guard ────",
-        "host": "    # ── write admission: staged approval (off by default) + threat guard ────",
-        "preset": "    # ── write admission: staged approval (off by default) + threat guard ────"
+        "host": "    # ── write admission: staged approval (off by default) + threat guard ────"
       },
       "header": [],
       "tail": []
@@ -132,8 +115,7 @@
       "id": "evolution-review",
       "banners": {
         "all": "    # ── review / curator / observability / human controls ───────────────────",
-        "host": "    # ── review / curator / observability / human controls ───────────────────",
-        "preset": "    # ── review / curator / observability / human controls ───────────────────"
+        "host": "    # ── review / curator / observability / human controls ───────────────────"
       },
       "header": [],
       "tail": []
@@ -236,20 +218,6 @@
       "lead": [],
       "body": [
         "      name: '@deepseek-ai/dsh-evolution-core/io-node'"
-      ],
-      "bodies": {},
-      "leads": {}
-    },
-    {
-      "id": "evolution-io-platform",
-      "group": "evolution-io",
-      "forms": [
-        "all",
-        "host"
-      ],
-      "lead": [],
-      "body": [
-        "      name: '@deepseek-ai/dsh-evolution-core/io-platform'"
       ],
       "bodies": {},
       "leads": {}
