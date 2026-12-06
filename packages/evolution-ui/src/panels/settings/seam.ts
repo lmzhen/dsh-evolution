@@ -10,7 +10,7 @@
  * @module @deepseek-ai/dsh-evolution-ui/panels/settings/client
  */
 
-import type { ConfigFormLike as KitConfigFormLike, ConfigFormSnapshotLike as KitConfigFormSnapshotLike, ConfigFormsSeat as KitConfigFormsSeat, ConfigPathOpLike, LocaleSeat as KitLocaleSeat } from '@deepseek-ai/dsh-evolution-client-kit'
+import type { ConfigFormSnapshotLike as KitConfigFormSnapshotLike, ConfigFormsSeat as KitConfigFormsSeat, ConfigPathOpLike, LocaleSeat as KitLocaleSeat } from '@deepseek-ai/dsh-evolution-client-kit'
 
 /** Snapshot of one settings row, as the client seat reports it. */
 export interface ParamSectionSnapshot {
@@ -29,30 +29,12 @@ export type SettingsPathOpLike = ConfigPathOpLike
 /** One row's client form state; client-kit owns the shape. */
 export type ConfigFormSnapshotLike<T = Record<string, unknown>> = KitConfigFormSnapshotLike<T>
 
-/** One row's client write face; client-kit owns the shape. */
-export type ConfigFormLike<T = Record<string, unknown>> = KitConfigFormLike<T>
-
 /**
  * The client settings seat, probed rather than injected: a deployment may compose the
  * family without the settings surface, and a REQUIRED inject for a missing service
  * leaves the whole browser half pending forever (no error, no UI).
  */
 export type ConfigFormsSeat = KitConfigFormsSeat
-
-/**
- * The face the test helper uses to render a parameter card with a page-owned form:
- * the helper renders from `state` and writes through `mutate`.
- */
-export interface RowConfigViewProps {
-  /** Absent when the Host serves no configuration for this row. */
-  readonly form?: RowConfigForm | undefined
-}
-
-/** The row form the page derived from its settings seat. */
-export interface RowConfigForm {
-  readonly state: ConfigFormSnapshotLike
-  readonly mutate: (ops: readonly SettingsPathOpLike[], revision?: number) => Promise<boolean>
-}
 
 /** The locale seat; client-kit owns the shape. */
 export type LocaleSeat = KitLocaleSeat

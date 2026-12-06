@@ -6,7 +6,7 @@
  * No `plugins.row.config` entry is registered: the parameters moved back into
  * Settings → Self-evolution, where the page reads the platform's own client settings seat
  * (`ctx.get('configForms')`) and renders the card body from the same `state` + `mutate` pair
- * the Plugins page hands a row entry (one implementation, `RowConfigCard`, one write model).
+ * the page renders inline (one implementation, `ParamCardView`, one write model).
  *
  * The seat is READ, never injected: this package also ships the skill-history panel, and a
  * required inject for a service a deployment may not compose leaves the whole browser half

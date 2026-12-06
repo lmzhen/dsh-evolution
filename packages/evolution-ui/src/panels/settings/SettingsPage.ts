@@ -4,7 +4,7 @@
  *
  * The row state and the write face come from the platform's own client settings seat, read as
  * the page's `state` + `mutate` pair — the same pair the Plugins page hands a
- * `plugins.row.config` entry. So the card body has ONE implementation (`RowConfigCard`) and
+ * `plugins.row.config` entry. So the card body has ONE implementation (`ParamCardView`) and
  * every save is ONE revision-fenced op list; this module owns only the grouping and the
  * re-render when a row's snapshot moves.
  * @module @deepseek-ai/dsh-evolution-ui/panels/settings/client
@@ -12,11 +12,11 @@
 import { createElement, useEffect, useState, type ReactNode } from 'react'
 import type { ClientParamField } from './generated-params.ts'
 import type { MessageKey } from './messages.ts'
-import type { ParamLanguage } from './ParamCard.ts'
-import { RowConfigCard } from './RowConfigCard.ts'
+import { ParamCardView, type ParamLanguage, type SettingsParamOp } from './ParamCard.ts'
+import { sectionSnapshotOf } from './source.ts'
 import { DiagnosticsCard } from './DiagnosticsCard.ts'
 import type { DiagnosticsApi } from './diagnostics-state.ts'
-import type { ConfigFormLike, ConfigFormsSeat, RowConfigForm } from './seam.ts'
+import type { ConfigFormsSeat } from './seam.ts'
 import { FAMILY_VERSION } from './generated-about.ts'
 import { FALLBACKS } from '@deepseek-ai/dsh-evolution-client-kit/generated/fallbacks'
 import { groupParamCards } from './settings-groups.ts'
@@ -38,19 +38,6 @@ export interface EvolutionSettingsPageProps {
   readonly diagnostics: DiagnosticsApi
   /** Optional retrieval credential card; absent in a host without the credentials Remote. */
   readonly retrieval?: RetrievalCardFace
-}
-
-/**
- * The `state` + `mutate` pair the page hands a card, built exactly the way the Plugins page
- * builds it for a row entry: the snapshot this render read and one atomic write per save.
- * @param form - the seat's form for one namespace.
- * @returns the pair `RowConfigCard` renders and writes through.
- */
-function formFace(form: ConfigFormLike): RowConfigForm {
-  return {
-    state: form.getSnapshot(),
-    mutate: async (ops, revision) => await form.mutate(ops, revision),
-  }
 }
 
 /**
@@ -84,14 +71,23 @@ export function EvolutionSettingsPage(props: EvolutionSettingsPageProps): ReactN
     ...(props.retrieval === undefined ? [] : [createElement(RetrievalCard, { key: 'retrieval', ...props.retrieval })]),
     ...groupParamCards(rows).flatMap(({ group, items }) => [
       createElement('h3', { key: 'group-' + group, className: 'evolution-settings-group', 'data-role': 'settings-group' }, t(('group.' + group) as MessageKey)),
-      ...items.map(({ card, form }, index) => createElement(RowConfigCard, {
-        key: card.namespace + ':' + String(index),
-        ...(form === undefined ? {} : { form: formFace(form) }),
-        namespace: card.namespace,
-        fields: card.fields,
-        t,
-        ...(props.lang === undefined ? {} : { lang: props.lang }),
-      })),
+      ...items.map(({ card, form }, index) => {
+        if (form === undefined) {
+          return createElement('p', { key: card.namespace + ':' + String(index), className: 'evolution-param-note', role: 'status' }, t('seatMissing'))
+        }
+        const state = form.getSnapshot()
+        return createElement(ParamCardView, {
+          key: card.namespace + ':' + String(index),
+          namespace: card.namespace,
+          fields: card.fields,
+          t,
+          ...(props.lang === undefined ? {} : { lang: props.lang }),
+          snapshot: sectionSnapshotOf(state),
+          revision: state.revision,
+          mutateOnce: async (ops: readonly SettingsParamOp[], baseRevision?: number) => form.mutate(ops, baseRevision ?? state.revision),
+          clear: async (field: string, baseRevision?: number) => form.mutate([{ op: 'unset', path: [field] }], baseRevision ?? state.revision),
+        })
+      }),
     ]),
     createElement(DiagnosticsCard, { key: 'diagnostics', t, api: props.diagnostics, fallback: FALLBACKS.diagnostics }),
   )
