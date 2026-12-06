@@ -63,7 +63,7 @@ export interface VersionRowFacts {
   readonly path?: string
   readonly summary?: string
   /** Where the summary came from; absent on entries recorded before summaries existed. */
-  readonly summarySource?: 'model' | 'host' | 'fallback'
+  readonly summarySource?: 'model' | 'host'
   /** U-5: the body hash the host recorded for this version (the row shows a short code, hover = full). */
   readonly hash?: string
 }

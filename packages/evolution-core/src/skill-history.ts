@@ -46,7 +46,7 @@ export const HISTORY_INDEX_VERSION = 1
 export const BASELINE_ACTION = 'baseline'
 
 /** Where a one-line change summary came from. */
-export type SummarySource = 'model' | 'host' | 'fallback'
+export type SummarySource = 'model' | 'host'
 
 /** One user-facing change summary, separate from the machine label in the mutation ledger. */
 export interface ChangeSummary {
@@ -361,7 +361,7 @@ function readVersionEntry(entry: unknown): SkillVersion | null {
   // only by the chain link, so a field added here cannot be forgotten by one of them (a field this
   // reader drops is dropped for good on the next write).
   const summary = typeof candidate.summary === 'string' && candidate.summary !== '' ? candidate.summary : undefined
-  const summarySource = candidate.summarySource === 'model' || candidate.summarySource === 'host' || candidate.summarySource === 'fallback'
+  const summarySource = candidate.summarySource === 'model' || candidate.summarySource === 'host'
     ? candidate.summarySource
     : undefined
   const path = typeof candidate.path === 'string' && candidate.path !== '' ? candidate.path : undefined

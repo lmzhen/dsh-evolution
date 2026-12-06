@@ -260,8 +260,6 @@
  *        in the docblock above the declaration, and the declaration agrees with the dispatch site. The
  *        list is not restated: it comes from the fact's home (`evolution-core/README.md`,
  *        `machine.kind = event-mode`), whose table is the set's ONE home (A98 / finding O-1).
- *   N40. a `withTreeWrite` callback touches no io/llm/this/ctx: the typed critical
- *        section sees only its SnapshotView, so an operator undo never waits on an
  *        out-of-section side effect.
  *   N42. `SkillTargetLocks` is constructed only by the skill provider (`evolution-core/src/skill-store.ts`):
  *        a second lock table would split the single-target queue again.
@@ -1039,7 +1037,6 @@ const RULES = [
   { id: 'N17', title: 'dispatch modality is read in registered sites only', incident: 'branching on dispatch.kind outside the registered sites', canonicalForm: 'the single vocabulary reader is consulted only where registered', vacuity: 'no modality branch in the tree ⇒ pass; the sample carries the proof', sample: 'detector' },
   { id: 'N18', title: 'session/event consumers consult the opt-in gate', incident: 'a session/event consumer that never consults the audited gate', canonicalForm: 'the consumer consults sessionAudited before reading the stream', vacuity: 'no session/event consumer in the tree ⇒ pass; the sample carries the proof', sample: 'detector' },
   { id: 'N19', title: 'one home per family fact (docs cite, never copy)', incident: 'a fact with no home, no must entry, or an empty table', canonicalForm: 'every fact carries id, home, must, and cites its machine owner', vacuity: 'an empty fact table is a VIOLATION and a fact without a home is too; the sample asserts both', sample: 'detector' },
-  { id: 'N40', title: 'a withTreeWrite callback touches no io/llm/this/ctx', incident: 'an LLM call or a tree copy written inside the typed critical section, so an operator undo waits for it', canonicalForm: 'the callback uses only its SnapshotView argument', vacuity: 'the startup self-test feeds it a callback that streams and one that only reads the view', sample: 'detector' },
   { id: 'N39', title: 'one owner for the <home>/profiles surface', incident: 'a second reader of <home>/profiles outside evolution-commands/src/profiles.ts (diagnostics and the write-path exclusion then share one answer)', canonicalForm: 'every profile-directory read lives in profiles.ts (scanProfiles is its only readdirSync)', vacuity: 'no package source scanned ⇒ the rule is NOT ARMED (printed, never silent); the design archive records a drill that injects a join(home, \'profiles\') and expects the file named', sample: 'detector' },
   { id: 'N20', title: 'declared persisted write sites match their writers', incident: 'a writer with the wrong serialization, or a claim nobody makes', canonicalForm: 'persisted-write-inventory.json matches the writers in the tree', vacuity: 'no write inventory under the root ⇒ the rule is NOT ARMED (printed, never silent); the sample carries the proof', sample: 'detector' },
   { id: 'N21', title: 'error codes are spelled once, in evolution-core/src/errors.ts', incident: 'a literal E-3xx string outside errors.ts', canonicalForm: 'codes come from errors.ts (errorText or the code table)', vacuity: 'no error-code literal outside errors.ts ⇒ pass; the sample carries the proof', sample: 'detector' },
@@ -1334,67 +1331,6 @@ function mutableStateBindings(text) {
   for (const match of text.matchAll(MUTABLE_STATE_RE)) {
     const name = match[1]
     if (new RegExp('\\b' + name + '\\.(?:add|set|delete|clear)\\(').test(text)) out.push(name)
-  }
-  return out
-}
-
-/**
- * N40 (G1/1.5, S7-09): the callback of a withTreeWrite section must not reach for io / llm / this / ctx.
- *
- * The typed section hands the callback a SnapshotView and nothing else, which stops NEW code from having
- * another entry - but a callback is a CLOSURE, so it can still reach the enclosing scope. TypeScript cannot
- * refuse that, so the executable form of "an LLM call cannot be put inside the lock" is this source rule:
- * any io / llm / this. / ctx. reference INSIDE the callback body is a violation.
- *
- * Pure over the source text so the startup self-test can prove it bites (same posture as N14/N36). The body
- * is located by brace matching after the marker, because a line-based test would miss a multi-line body -
- * which is exactly the shape the incident has.
- * @param text - one source file.
- * @returns the offending references, in source order.
- */
-function treeWriteCallbackOffenders(text) {
-  const out = []
-  const marker = 'withTreeWrite('
-  let from = 0
-  for (;;) {
-    const at = text.indexOf(marker, from)
-    if (at < 0) break
-    from = at + marker.length
-    // `fn` is the LAST argument of the call, so its arrow is the LAST arrow inside the call span. The
-    // span itself must come from PAREN MATCHING - the first cut stopped at the first ')' and in the
-    // shape a probe uses (an inline 'async () => () => {}' acquire) that landed inside the empty
-    // parameter list, so the callback body was never read. The red proof caught it; the self-test now has
-    // that same shape so it would catch it first next time.
-    const openParen = text.indexOf('(', at)
-    if (openParen < 0) continue
-    let pdepth = 0
-    let closeParen = openParen
-    for (let i = openParen; i < text.length; i += 1) {
-      if (text[i] === '(') pdepth += 1
-      else if (text[i] === ')') {
-        pdepth -= 1
-        if (pdepth === 0) { closeParen = i; break }
-      }
-    }
-    const call = text.slice(openParen, closeParen + 1)
-    const arrow = call.lastIndexOf('=>')
-    if (arrow < 0) continue
-    const relOpen = call.indexOf('{', arrow)
-    if (relOpen < 0) continue
-    const open = openParen + relOpen
-    let depth = 0
-    let end = open
-    for (let i = open; i < closeParen; i += 1) {
-      if (text[i] === '{') depth += 1
-      else if (text[i] === '}') {
-        depth -= 1
-        if (depth === 0) { end = i; break }
-      }
-    }
-    const body = text.slice(open, end + 1)
-    for (const match of body.matchAll(/\b(?:this\.(?:io|llm|ctx)|ctx\.|llm\.|io\.)/g)) {
-      out.push(match[0])
-    }
   }
   return out
 }
@@ -1858,13 +1794,6 @@ function walk(dir) {
           violations.push(`${rel}: ${swallowed.length - allowedSwallows} NEW read failure(s) served as absent (line ${swallowed.join(', ')}) — a durable read's failure is not "absent" (rule N36); read it with probeText/probeList/probeMtime. Frozen baseline for this file: ${allowedSwallows}`)
         }
       }
-      // N40 (G1/1.5, S7-09): a typed tree-write section must not reach io/llm/this/ctx - see the docblock.
-      {
-        const offenders = treeWriteCallbackOffenders(text)
-        if (offenders.length > 0) {
-          violations.push(rel + ': ' + offenders.length + ' reference(s) inside a withTreeWrite callback reach outside the section (' + offenders.slice(0, 3).join(', ') + ') - the section sees only its SnapshotView (rule N40)')
-        }
-      }
       // N37 (6-2/A69): deprecated platform session-log accessors — see the docblock. PRODUCTION only:
       // the specs build Session-shaped stubs on purpose (they exercise the projection the platform
       // registry drives), so a test file naming the accessors is a fixture, not a family read.
@@ -2178,13 +2107,6 @@ const PROFILES_LITERAL_RE = /['"]profiles[\\/]/
       && !profilesLineOffends('const files = readdirSync(skillsRoot)')
       && !profilesLineOffends("const root = join(home, 'agents')")
       && !profilesLineOffends("console.log('profiles-foreign: ' + name)")],
-    ['N40', () => treeWriteCallbackOffenders('await withTreeWrite(q, view, async (view) => { await llm.stream({ signal }) })').length === 1
-      && treeWriteCallbackOffenders('await withTreeWrite(q, view, async (view) => { view.note(text) })').length === 0
-      && treeWriteCallbackOffenders('await withTreeWrite(q, view, async (view) => { await this.io.writeText(p, c) })').length === 1
-      && treeWriteCallbackOffenders('const f = withTreeWrite(q, view, async (view) => view.read(name))').length === 0
-      // The probe shape: an arrow BEFORE the callback (a fake acquire). The first cut took the first
-      // arrow and read the empty inner body, so this sample is what failed to catch it.
-      && treeWriteCallbackOffenders('await withTreeWrite(async () => () => {}, view, async (v) => { await this.llm.stream({}) })').length === 1],
     // N31: the incident (a cap constant no ledger entry names), the clean tree (every cap named), and
     // the two forward shapes the ledger can lie with (a missing export, a vanished snippet).
     ['N31', () => {

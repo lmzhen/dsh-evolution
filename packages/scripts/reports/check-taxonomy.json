@@ -186,7 +186,6 @@
         "evolution-core::tests/store/store-kernel.spec.ts",
         "evolution-core::tests/store/store-service.spec.ts",
         "evolution-core::tests/store/tree-manifest-boundary.spec.ts",
-        "evolution-core::tests/store/tree-manifest.spec.ts",
         "evolution-core::tests/store/usage-sidecar-v2.spec.ts",
         "evolution-core::tests/subagent-abort-link.spec.ts",
         "evolution-core::tests/support-read-fold.spec.ts",
@@ -593,7 +592,6 @@
         "evolution-core::tests/state-store.spec.ts",
         "evolution-core::tests/state/activation.spec.ts",
         "evolution-core::tests/state/document-quarantine.spec.ts",
-        "evolution-core::tests/state/domain/compatibility.spec.ts",
         "evolution-core::tests/state/staged-promotion-first-start.spec.ts",
         "evolution-core::tests/state/state-auto.spec.ts",
         "evolution-core::tests/state/state.spec.ts",
@@ -608,7 +606,6 @@
         "evolution-core::tests/store/store-kernel.spec.ts",
         "evolution-core::tests/store/store-service.spec.ts",
         "evolution-core::tests/store/tree-manifest-boundary.spec.ts",
-        "evolution-core::tests/store/tree-manifest.spec.ts",
         "evolution-core::tests/store/usage-sidecar-v2.spec.ts",
         "evolution-core::tests/subagent-abort-link.spec.ts",
         "evolution-core::tests/subagent-channel.spec.ts",
@@ -620,7 +617,6 @@
         "evolution-core::tests/text-metrics.spec.ts",
         "evolution-core::tests/threats.spec.ts",
         "evolution-core::tests/toolchain-param-registry.spec.ts",
-        "evolution-core::tests/tree-write.spec.ts",
         "evolution-core::tests/unit-backend.spec.ts",
         "evolution-core::tests/unit-converge.spec.ts",
         "evolution-core::tests/unit-engine-single-source.spec.ts",
@@ -1347,7 +1343,6 @@
         "evolution-core::tests/state-store.spec.ts",
         "evolution-core::tests/state/activation.spec.ts",
         "evolution-core::tests/state/document-quarantine.spec.ts",
-        "evolution-core::tests/state/domain/compatibility.spec.ts",
         "evolution-core::tests/state/staged-promotion-first-start.spec.ts",
         "evolution-core::tests/state/state-auto.spec.ts",
         "evolution-core::tests/state/state.spec.ts",
@@ -1362,7 +1357,6 @@
         "evolution-core::tests/store/store-kernel.spec.ts",
         "evolution-core::tests/store/store-service.spec.ts",
         "evolution-core::tests/store/tree-manifest-boundary.spec.ts",
-        "evolution-core::tests/store/tree-manifest.spec.ts",
         "evolution-core::tests/store/usage-sidecar-v2.spec.ts",
         "evolution-core::tests/subagent-abort-link.spec.ts",
         "evolution-core::tests/subagent-channel.spec.ts",
@@ -1374,7 +1368,6 @@
         "evolution-core::tests/text-metrics.spec.ts",
         "evolution-core::tests/threats.spec.ts",
         "evolution-core::tests/toolchain-param-registry.spec.ts",
-        "evolution-core::tests/tree-write.spec.ts",
         "evolution-core::tests/unit-backend.spec.ts",
         "evolution-core::tests/unit-converge.spec.ts",
         "evolution-core::tests/unit-engine-single-source.spec.ts",
@@ -2035,7 +2028,6 @@
         "evolution-core::tests/state-store.spec.ts",
         "evolution-core::tests/state/activation.spec.ts",
         "evolution-core::tests/state/document-quarantine.spec.ts",
-        "evolution-core::tests/state/domain/compatibility.spec.ts",
         "evolution-core::tests/state/domain/domain-state.spec.ts",
         "evolution-core::tests/state/domain/domain.spec.ts",
         "evolution-core::tests/state/domain/provider-consistency.spec.ts",
@@ -2053,7 +2045,6 @@
         "evolution-core::tests/store/store-kernel.spec.ts",
         "evolution-core::tests/store/store-service.spec.ts",
         "evolution-core::tests/store/tree-manifest-boundary.spec.ts",
-        "evolution-core::tests/store/tree-manifest.spec.ts",
         "evolution-core::tests/store/usage-sidecar-v2.spec.ts",
         "evolution-core::tests/subagent-abort-link.spec.ts",
         "evolution-core::tests/subagent-channel.spec.ts",
@@ -2065,7 +2056,6 @@
         "evolution-core::tests/text-metrics.spec.ts",
         "evolution-core::tests/threats.spec.ts",
         "evolution-core::tests/toolchain-param-registry.spec.ts",
-        "evolution-core::tests/tree-write.spec.ts",
         "evolution-core::tests/unit-backend.spec.ts",
         "evolution-core::tests/unit-converge.spec.ts",
         "evolution-core::tests/unit-engine-single-source.spec.ts",
@@ -2507,11 +2497,11 @@
   "counts": {
     "fast": {
       "gates": 70,
-      "specs": 185
+      "specs": 184
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 509
+      "specs": 506
     },
     "ci-only": {
       "gates": 11,
@@ -2519,16 +2509,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 509
+      "specs": 506
     },
     "full(ci=on)": {
       "gates": 81,
-      "specs": 581
+      "specs": 578
     }
   },
   "specs": {
-    "total": 581,
-    "marked": 581,
+    "total": 578,
+    "marked": 578,
     "unmarked": 0
   }
 }
