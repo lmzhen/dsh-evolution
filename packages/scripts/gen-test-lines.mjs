@@ -3,18 +3,20 @@
 // It owns no scan of its own: the candidate set has exactly one implementation
 // (verify-test-lines.mjs --full), so the two sides cannot drift apart again.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { writeFileAtomic } from "./lib-atomic-write.mjs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { REPO_ROOT } from "./lib-env.mjs";
 
 const ROOT = process.argv[2] ?? REPO_ROOT;
-const raw = execFileSync("node", [join(ROOT, "packages", "scripts", "verify-test-lines.mjs"), ROOT, "--full"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+const scriptsRoot = existsSync(join(ROOT, "packages", "scripts")) ? join(ROOT, "packages", "scripts") : join(ROOT, "scripts")
+const raw = execFileSync("node", [join(scriptsRoot, "verify-test-lines.mjs"), ROOT, "--full"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const reading = JSON.parse(raw.slice(raw.indexOf("{")));
 // The registry is a debt with a due version: the first minor after the family
 // version that produced it. A literal from the last release expired the whole
 // registry the moment the version was bumped.
-const familyVersion = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
+const versionRoot = existsSync(join(ROOT, "package.json")) ? ROOT : join(ROOT, "..", "..")
+const familyVersion = JSON.parse(readFileSync(join(versionRoot, "package.json"), "utf8")).version;
 const [familyMajor, familyMinor] = familyVersion.split(".");
 const expiry = familyMajor + "." + String(Number(familyMinor) + 1) + ".0";
 const rows = [];
@@ -28,5 +30,5 @@ for (const c of reading.fullCandidates ?? []) {
   rows.push({ spec: c.file, id: c.id, kind: c.kind, expectLine, status: "expected", reasonRef: c.file + ":1", expiry, owner });
 }
 const payload = { generatedBy: "gen-test-lines.mjs", measuredAt: reading.measuredAt, tree: reading.tree, specDigest: reading.specDigest, testLines: rows };
-writeFileAtomic(join(ROOT, "packages", "scripts", "family-test-lines.json"), JSON.stringify(payload, null, 2) + "\n", "utf8");
-console.log(JSON.stringify({ wrote: "packages/scripts/family-test-lines.json", candidates: reading.candidates, entries: rows.length, tree: reading.tree }));
+writeFileAtomic(join(scriptsRoot, "family-test-lines.json"), JSON.stringify(payload, null, 2) + "\n", "utf8");
+console.log(JSON.stringify({ wrote: relative(process.cwd(), join(scriptsRoot, "family-test-lines.json")), candidates: reading.candidates, entries: rows.length, tree: reading.tree }));
