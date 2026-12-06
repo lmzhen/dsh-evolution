@@ -863,16 +863,7 @@ export class SkillLibrary {
     // G1/1.4 (S2-02): the queue is per ROOT and shared by every instance (see ROOT_SERIAL above); a
     // per-instance queue ordered nothing across the six services that write this tree.
     this.serial = serialForRoot(this.root)
-    this.model = new SkillModel({
-      list: async query => await this.list(query),
-      read: async name => await this.read(name),
-      listSupportFiles: async name => {
-        const probe = await this.listSupportFiles(name)
-        if (!isPresent(probe)) throw new Error('support listing unreadable for ' + name)
-        return probe.value
-      },
-      readSupportFile: async (name, path) => await this.readSupportFile(name, path),
-    })
+    this.model = new SkillModel({ list: async query => await this.list(query) })
   }
 
   /**
