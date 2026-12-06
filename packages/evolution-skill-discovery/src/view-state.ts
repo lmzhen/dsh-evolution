@@ -85,22 +85,7 @@ export class ViewStateRegistry {
     this.prune()
   }
 
-  get(viewKey: string, mapVersion: string, policyDigest: string, codecVersion: string): ViewState | undefined {
-    const key = viewKey + '|' + mapVersion + '|' + policyDigest + '|' + codecVersion
-    const entry = this.entries.get(key)
-    if (entry === undefined) return undefined
-    if (this.now() - entry.at > this.ttlMs) {
-      this.entries.delete(key)
-      return undefined
-    }
-    return entry.state
-  }
-
-  deleteView(viewKey: string): void {
-    for (const [key, entry] of this.entries) if (entry.state.viewKey === viewKey) this.entries.delete(key)
-  }
-
-  prune(): void {
+  private prune(): void {
     const now = this.now()
     for (const [key, entry] of this.entries) if (now - entry.at > this.ttlMs) this.entries.delete(key)
     while (this.entries.size > this.limit) {

@@ -216,7 +216,6 @@ describe('skill-usage', () => {
     const record = usage.get('demo')
     if (record) record.quality_score = 0.9
     await saveUsage(root, usage, nodeEvolutionIo())
-    await ctx.skillUsage.invalidate()
     // A subsequent telemetry write must not re-cover the external quality change.
     await ctx.skillUsage.record('demo', 'view')
     const seen = (await ctx.skillUsage.report()).get('demo')
@@ -251,7 +250,6 @@ describe('skill-usage', () => {
     ctx.emit('session/event', {} as never, toolCall('skill_search', { name: 'demo-read' }))
     // S2-P2-12: the view counts at settle — pair the `skill` call with its result.
     ctx.emit('session/event', {} as never, toolResult('c1'))
-    await ctx.skillUsage.invalidate()
     const seen = (await ctx.skillUsage.report()).get('demo-read')
     expect(seen?.view_count).toBe(1)
   })
@@ -271,7 +269,6 @@ describe('skill-usage', () => {
       type: 'tool/result',
       data: { message: { source: { callId: 'c1' }, content: [{ type: 'tool-result', toolCallId: 'c1', isError: true }] } },
     } as never)
-    await ctx.skillUsage.invalidate()
     expect((await ctx.skillUsage.report()).get('failed-read')?.view_count ?? 0).toBe(0)
   })
 
@@ -286,7 +283,6 @@ describe('skill-usage', () => {
       type: 'tool/call',
       data: { turn: 1, step: 1, callId: 'c1', name: 'skill', arguments: JSON.stringify({ name: 'hanging-read' }) },
     } as never)
-    await ctx.skillUsage.invalidate()
     expect((await ctx.skillUsage.report()).get('hanging-read')?.view_count ?? 0).toBe(0)
   })
 
@@ -306,7 +302,6 @@ describe('skill-usage', () => {
     } as never
     ctx.emit('session/event', {} as never, end)
     ctx.emit('session/event', {} as never, end)
-    await ctx.skillUsage.invalidate()
     expect((await ctx.skillUsage.report()).get('ptc-orphan')?.view_count ?? 0).toBe(1)
   })
 
@@ -337,7 +332,6 @@ describe('skill-usage', () => {
       arguments: { code: 'await tools.skill({name:"ptc-read"})', description: 'read one skill' },
       agent, signal: new AbortController().signal,
     } as never)
-    await ctx.skillUsage.invalidate()
     expect((await ctx.skillUsage.report()).get('ptc-read')?.view_count).toBe(1)
     const { events } = await readEvolutionTimeline(nodeEvolutionIo(), eventsFile(root))
     expect(events.filter(event => event.type === 'usage')).toHaveLength(1)
@@ -359,7 +353,7 @@ describe('skill-usage', () => {
     }
     read(1)
     read(2)
-    await ctx.skillUsage.invalidate()
+    await new Promise(resolve => setTimeout(resolve, 25))
     const { events } = await readEvolutionTimeline(nodeEvolutionIo(), eventsFile(root))
     const anchors = events.filter(event => event.type === 'usage')
     expect(anchors).toHaveLength(1)
@@ -380,7 +374,6 @@ describe('skill-usage', () => {
       type: 'tool/call',
       data: { turn: 1, step: 1, callId: 'c1', name: 'skill', arguments: JSON.stringify({ name: 'never-created' }) },
     } as never)
-    await ctx.skillUsage.invalidate()
     expect((await ctx.skillUsage.report()).has('never-created')).toBe(false)
   })
 
@@ -403,7 +396,6 @@ describe('skill-usage', () => {
       type: 'tool/call',
       data: { turn: 1, step: 1, callId: 'c2', name: 42, arguments: JSON.stringify({ name: 'malformed-demo' }) },
     } as never)
-    await ctx.skillUsage.invalidate()
     const seen = (await ctx.skillUsage.report()).get('malformed-demo')
     expect(seen?.view_count).toBe(0)
   })
@@ -421,7 +413,6 @@ describe('skill-usage', () => {
       type: 'tool/call',
       data: { turn: 1, step: 1, callId: 'c1', name: 'skill', arguments: 'null' },
     } as never)
-    await ctx.skillUsage.invalidate()
     const seen = (await ctx.skillUsage.report()).get('null-args-demo')
     expect(seen?.view_count).toBe(0)
   })

@@ -15,7 +15,6 @@ import {
   restoreCatalog,
   type CatalogCapture,
 } from '../src/index.ts'
-import { ViewStateRegistry } from '../src/view-state.ts'
 
 const entries = [{ name: 'alpha', description: 'a' }, { name: 'beta', description: 'b' }]
 const text = [
@@ -53,18 +52,6 @@ describe('ViewState', () => {
   it('keeps per-view readiness and blocks hiding on search degradation', () => {
     const degraded = deriveViewState({ ...base, viewKey: 'v2', map: 'ready', search: 'degraded', policy: 'ready', catalogComplete: true })
     expect(canProject(degraded)).toBe(true)
-  })
-
-  it('does not let one view authorize another and bounds the registry', () => {
-    const registry = new ViewStateRegistry({ limit: 2, now: () => 0 })
-    const a = deriveViewState({ ...base, map: 'ready', search: 'ready', policy: 'ready', catalogComplete: true })
-    const b = deriveViewState({ ...base, viewKey: 'v2', map: 'empty', search: 'ready', policy: 'ready', catalogComplete: true })
-    registry.set(a, 'codec-1')
-    registry.set(b, 'codec-1')
-    expect(registry.get('v1', 'm', 'p', 'codec-1')?.phase).toBe('ready')
-    expect(registry.get('v2', 'm', 'p', 'codec-1')?.phase).toBe('unavailable')
-    registry.set(deriveViewState({ ...base, viewKey: 'v3', map: 'empty', search: 'ready', policy: 'ready', catalogComplete: true }), 'codec-1')
-    expect(registry.get('v1', 'm', 'p', 'codec-1')).toBeUndefined()
   })
 })
 
@@ -124,14 +111,14 @@ describe('ProjectionJournal and adapter', () => {
     const base = capture()
     const record = { sessionId: 's', viewKey: 'v', projectionDigest: 'd', codecVersion: 'c1', mapVersion: 'm', policyDigest: 'p', base, createdAt: 1 }
     await journal.put(record)
-    expect(await journal.get('s', 'v', 'd', 'c1')).toEqual(record)
+    expect(await journal.latest('s', 'v', 'c1')).toEqual(record)
 
     const decision = platformDecision()
     const applied = applyCapturedProjection(decision, base, [{ name: 'alpha', description: 'a' }])
     const restored = restoreCapturedProjection(applied, base)
     if (restored.kind !== 'enter') throw new Error('expected enter')
     expect(restored.messages[0]?.content).toEqual([{ type: 'text', text }])
-    await journal.remove('s', 'v', 'd', 'c1')
-    expect(await journal.get('s', 'v', 'd', 'c1')).toBeUndefined()
+    await journal.removeView('s', 'v', 'c1')
+    expect(await journal.latest('s', 'v', 'c1')).toBeUndefined()
   })
 })

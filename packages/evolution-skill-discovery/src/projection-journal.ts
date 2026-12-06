@@ -74,11 +74,6 @@ export class ProjectionJournal {
     })
   }
 
-  /** @returns the exact projection record for one view/digest/codec, if present. */
-  async get(sessionId: string, viewKey: string, projectionDigest: string, codecVersion: string): Promise<ProjectionJournalRecord | undefined> {
-    return this.serial(async () => (await this.read()).records[keyOf({ sessionId, viewKey, projectionDigest, codecVersion })])
-  }
-
   /** @returns newest record for a view, used when leaving ready without a known digest. */
   async latest(sessionId: string, viewKey: string, codecVersion: string): Promise<ProjectionJournalRecord | undefined> {
     return this.serial(async () => {
@@ -86,15 +81,6 @@ export class ProjectionJournal {
         .filter(record => record.sessionId === sessionId && record.viewKey === viewKey && record.codecVersion === codecVersion)
         .sort((left, right) => right.createdAt - left.createdAt)
       return matches[0]
-    })
-  }
-
-  /** Delete one record after a successful restore. */
-  async remove(sessionId: string, viewKey: string, projectionDigest: string, codecVersion: string): Promise<void> {
-    await this.update(current => {
-      const records = { ...current.records }
-      delete records[keyOf({ sessionId, viewKey, projectionDigest, codecVersion })]
-      return { schemaVersion: 1, records }
     })
   }
 

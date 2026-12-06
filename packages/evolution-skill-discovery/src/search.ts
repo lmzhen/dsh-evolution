@@ -117,18 +117,6 @@ export class SkillSearchIndex implements SkillSearch {
   /** Mark the current index stale before a rebuild finishes. */
   markStale(): void { this.staleState = true }
 
-  /** Rebuild from this view's full rows; a failed rebuild keeps the old engine stale. */
-  async rebuild(rows: readonly SkillIndexRow[]): Promise<boolean> {
-    this.staleState = true
-    try {
-      this.engine = build(rows)
-      this.staleState = false
-      return true
-    } catch {
-      return false
-    }
-  }
-
   /** @returns hits, truncation, and whether the index is stale. */
   async search(query: SkillSearchQuery, options?: { readonly allowedSkillKeys?: ReadonlySet<string> | undefined }): Promise<SkillSearchResponse> {
     const limit = clampLimit(query.limit)
@@ -225,11 +213,6 @@ export class SkillSearchCache {
       old.index.markStale()
       return { index: old.index, stale: true }
     }
-  }
-
-  /** Drop every index for one view. */
-  invalidate(viewKey: string): void {
-    for (const [cacheKey, entry] of this.entries) if (entry.viewKey === viewKey) this.entries.delete(cacheKey)
   }
 
   /** Drop every cached view index. */

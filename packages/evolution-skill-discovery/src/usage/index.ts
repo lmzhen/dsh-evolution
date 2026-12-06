@@ -353,20 +353,6 @@ export class SkillUsageRegistry extends Service {
     })
   }
 
-  /**
-   * Barrier for external writers: every mutate reads the sidecar fresh from
-   * disk (rc.50 P2-2 transact), so a curator direct-write is visible on the
-   * next call without a cache flush; this waits for queued work to drain.
-   * V6-44 (0.3.37): test-support API — no production consumer uses it
-   * (tests use it as a drain barrier); kept by declaration.
-   * @internal Exported for this package's own tests only.
-   */
-  async invalidate(): Promise<void> {
-    // A no-op task is the barrier: it settles only after everything queued
-    // before it has settled, which is what the drain means here.
-    await this.serial(async () => {})
-  }
-
   /** P1-1 (v15): write the FEEDBACK-owned quality signal onto the usage
    * sidecar. Renamed from `setQuality` (it no longer writes the fields the
    * name claims): the curator's six-factor `scoreTree` overwrites

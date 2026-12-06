@@ -58,7 +58,7 @@ it('failed write leaves no record', async () => {
   io.writeText = async () => { throw new Error('disk full') }
   await expect(journal.put(record('s', 'v1', 1))).rejects.toThrow('disk full')
   io.writeText = original
-  expect(await journal.get('s', 'v1', 'd', '1')).toBeUndefined()
+  expect(await journal.latest('s', 'v1', '1')).toBeUndefined()
 })
 
 it('re-reads when an external writer changes the file', async () => {
@@ -66,16 +66,9 @@ it('re-reads when an external writer changes the file', async () => {
   const journal = new ProjectionJournal(io, 'journal.json')
   await journal.put(record('s', 'v1', 1))
   await io.writeText('journal.json', JSON.stringify({ schemaVersion: 1, records: { ['s|v2|d|1']: record('s', 'v2', 2) } }))
-  expect(await journal.get('s', 'v2', 'd', '1')).toMatchObject({ viewKey: 'v2' })
+  expect(await journal.latest('s', 'v2', '1')).toMatchObject({ viewKey: 'v2' })
 })
 
-it('remove deletes only the exact record', async () => {
-  const io = new Io()
-  const journal = new ProjectionJournal(io, 'journal.json')
-  await journal.put(record('s', 'v1', 1))
-  await journal.remove('s', 'v1', 'd', '1')
-  expect(await journal.get('s', 'v1', 'd', '1')).toBeUndefined()
-})
 it('removeView deletes every record for one session/view', async () => {
   const io = new Io()
   const journal = new ProjectionJournal(io, 'journal.json')

@@ -50,8 +50,6 @@ describe('SkillSearchIndex', () => {
     expect((await left.search({ query: 'alpha' }, { allowedSkillKeys: new Set() })).results).toHaveLength(0)
     left.markStale()
     expect((await left.search({ query: 'alpha' })).stale).toBe(true)
-    await left.rebuild(rows(['gamma']))
-    expect((await left.search({ query: 'gamma' })).stale).toBe(false)
   })
 
   it('does one OR fallback only on zero AND hits and never returns score/body/nextK', async () => {
@@ -67,7 +65,7 @@ describe('SkillSearchIndex', () => {
     expect(exact.results[0]?.matchedBy).toBe('name')
   })
 
-  it('keys per-view cache by searchIndexKey and invalidates one view', async () => {
+  it('keys per-view cache by searchIndexKey and bounds it', async () => {
     const cache = new SkillSearchCache()
     const key = { viewKey: 'v', viewCatalogDigest: 'c1', policyDigest: 'p1', discoveryMode: 'on' }
     const first = await cache.get(key, rows(['alpha']))
@@ -80,9 +78,6 @@ describe('SkillSearchIndex', () => {
     expect(bounded.size).toBe(2)
     const second = await cache.get(key, rows(['beta']))
     expect(second?.index).toBe(first?.index)
-    cache.invalidate('v')
-    const fresh = await cache.get(key, rows(['gamma']))
-    expect(fresh?.index).not.toBe(first?.index)
   })
 })
 

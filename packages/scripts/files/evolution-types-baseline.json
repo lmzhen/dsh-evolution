@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T08:04:10.442Z",
+  "generatedAt": "2026-12-06T09:17:20.622Z",
   "diagnostics": [
     "packages/evolution/evolution-activity/src/feedback/index.ts(25,45): TS2877",
     "packages/evolution/evolution-activity/src/threat/index.ts(8,45): TS2877",
@@ -41,7 +41,6 @@
     "packages/evolution/evolution-merge-ui/tests/MergeStore.client.spec.ts(130,39): TS6133",
     "packages/evolution/evolution-merge-ui/tests/copy-failure.client.spec.ts(37,77): TS7006",
     "packages/evolution/evolution-merge-ui/tests/decision-notice.client.spec.ts(20,34): TS2375",
-    "packages/evolution/evolution-merge-ui/tests/fixtures/previous-ui/Panel.ts(5,10): TS2305",
     "packages/evolution/evolution-merge-ui/tests/panel.client.spec.ts(109,156): TS7006",
     "packages/evolution/evolution-merge-ui/tests/panel.client.spec.ts(116,134): TS7006",
     "packages/evolution/evolution-merge-ui/tests/settings.client.spec.ts(29,77): TS7006",
@@ -74,7 +73,7 @@
     "packages/evolution/evolution-skill-discovery/tests/projection-journal.spec.ts(42,39): TS2554",
     "packages/evolution/evolution-skill-discovery/tests/usage/skill-usage.spec.ts(11,28): TS2307",
     "packages/evolution/evolution-skill-discovery/tests/usage/skill-usage.spec.ts(12,62): TS2307",
-    "packages/evolution/evolution-skill-discovery/tests/usage/skill-usage.spec.ts(488,42): TS7006",
+    "packages/evolution/evolution-skill-discovery/tests/usage/skill-usage.spec.ts(478,42): TS7006",
     "packages/evolution/evolution-skill-health/tests/panel.client.spec.ts(25,26): TS2345",
     "packages/evolution/evolution-skill-health/tests/panel.client.spec.ts(40,69): TS2322",
     "packages/evolution/evolution-tool-skill-manage/tests/skill-observations.spec.ts(119,9): TS2769",
