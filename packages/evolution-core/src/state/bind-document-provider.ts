@@ -15,7 +15,6 @@ import type {
   PendingRecord,
   PendingResolution,
   PendingStatus,
-  ReviewStateRecord,
 } from '../contract.ts'
 import {
   claimPendingInDocument,
@@ -45,13 +44,8 @@ export interface DocumentProviderBinding {
 
 /** Build the shared twelve-method state surface over one medium. */
 export function bindDocumentProvider(binding: DocumentProviderBinding): EvolutionStateStorage {
-  const { read, mutate } = binding
-  const saveReview = async (sessionId: string, record: ReviewStateRecord): Promise<void> => {
-    await mutate(document => {
-      if (binding.now === undefined) saveReviewInDocument(document, sessionId, record)
-      else saveReviewInDocument(document, sessionId, record, binding.now())
-    })
-  }
+  const read = async (): Promise<StateDocument> => await binding.read()
+  const mutate = async <T>(task: (document: StateDocument) => T | Promise<T>): Promise<T> => await binding.mutate(task)
   return {
     name: binding.name,
     ...(binding.locking === undefined ? {} : { locking: binding.locking }),
@@ -70,7 +64,12 @@ export function bindDocumentProvider(binding: DocumentProviderBinding): Evolutio
       return structuredClone(consumer)
     },
 
-    saveReviewState: saveReview,
+    async saveReviewState(sessionId, record) {
+      await mutate(document => {
+        if (binding.now === undefined) saveReviewInDocument(document, sessionId, record)
+        else saveReviewInDocument(document, sessionId, record, binding.now())
+      })
+    },
 
     async transactReviewState(sessionId, task) {
       await mutate(document => { transactReviewInDocument(document, sessionId, task) })

@@ -29,8 +29,6 @@ import type {
   CuratorStateRecord,
   EvolutionStateStorage,
   PendingRecord,
-  PendingResolution,
-  PendingStatus,
   ReviewStateRecord,
 } from '../contract.ts'
 

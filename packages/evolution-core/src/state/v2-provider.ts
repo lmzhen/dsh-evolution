@@ -18,6 +18,7 @@ import { StoreCorruptError } from '../store/types.ts'
 import {
   PROVIDER_STORE_V2,
 } from './constants.ts'
+import type { EvolutionStateStorage } from '../contract.ts'
 import {
   assertCuratorRecord,
   assertPendingRecord,
