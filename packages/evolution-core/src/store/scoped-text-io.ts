@@ -21,6 +21,7 @@ import { StoreKernel } from './store-kernel.ts'
 import { resolveStoreService, type StoreServiceSource } from './service.ts'
 import type { StoreDomainId, StoreWriterFence } from './types.ts'
 import { suppressedFile, usageFile } from '../usage.ts'
+import { scopedIO, scopedTextOf, type ScopedTarget } from './scoped-io.ts'
 
 export interface ScopedTextIOOptions {
   /** Absolute path of the single mapped file. */
@@ -33,6 +34,8 @@ export interface ScopedTextIOOptions {
   readonly commandId?: string | undefined
 }
 
+const textOf = (value: unknown): string | null => scopedTextOf(value, 'scoped-text-io')
+
 /** Resolve the one write/read backend; a v2 adapter without either fails loud. */
 function storeOf(options: ScopedTextIOOptions): { service: ReturnType<typeof resolveStoreService>; kernel: StoreKernel | undefined } {
   const service = resolveStoreService(options.service)
@@ -41,19 +44,10 @@ function storeOf(options: ScopedTextIOOptions): { service: ReturnType<typeof res
   throw new Error('scoped-text-io: evolutionStore service is required while the v2 store is active')
 }
 
-const textOf = (value: unknown): string | null => {
-  if (value === null || value === undefined) return null
-  if (typeof value !== 'object' || Array.isArray(value)) throw new Error('scoped-text-io: the domain value is not a {text} document')
-  const text = (value as { text?: unknown }).text
-  if (typeof text !== 'string') throw new Error('scoped-text-io: the domain value has no string text')
-  return text
-}
-
 /** Wrap one base IO and map exactly `options.path` to one MVCC domain. */
 export function scopedTextIO(base: EvolutionIoLike, options: ScopedTextIOOptions): EvolutionIoLike {
-  const target = resolve(options.path)
-  const isTarget = (path: string): boolean => resolve(path) === target
-
+  const targetPath = resolve(options.path)
+  const isTarget = (path: string): boolean => resolve(path) === targetPath
   const readMapped = async (): Promise<string | null> => {
     const { service, kernel } = storeOf(options)
     const snapshot = service === undefined
@@ -61,17 +55,11 @@ export function scopedTextIO(base: EvolutionIoLike, options: ScopedTextIOOptions
       : (await service.query(options.commandId ?? 'usage.rw', [options.domain])).snapshot
     return textOf(snapshot.domains[options.domain])
   }
-
   const writeMapped = async (text: string): Promise<void> => {
     const { service, kernel } = storeOf(options)
     const change = (): Record<string, unknown> => ({ [options.domain]: { text } })
     if (service !== undefined) {
-      await service.command({
-        commandId: options.commandId ?? 'usage.rw',
-        domains: [options.domain],
-        source: 'command',
-        change,
-      })
+      await service.command({ commandId: options.commandId ?? 'usage.rw', domains: [options.domain], source: 'command', change })
       return
     }
     await kernel!.mutate({ domains: [options.domain], source: 'command', change })
@@ -80,141 +68,42 @@ export function scopedTextIO(base: EvolutionIoLike, options: ScopedTextIOOptions
     const { service, kernel } = storeOf(options)
     const change = (): Record<string, unknown> => ({ [options.domain]: null })
     if (service !== undefined) {
-      await service.command({
-        commandId: options.commandId ?? 'usage.rw',
-        domains: [options.domain],
-        source: 'command',
-        change,
-      })
+      await service.command({ commandId: options.commandId ?? 'usage.rw', domains: [options.domain], source: 'command', change })
       return
     }
     await kernel!.mutate({ domains: [options.domain], source: 'command', change })
   }
-
-  const partial: Omit<EvolutionIoLike, 'remove' | 'rename' | 'copy'> = {
-    get processScope() { return base.processScope },
-    async readText(path) {
-      return isTarget(path) ? await readMapped() : await base.readText(path)
-    },
-    async writeText(path, content) {
-      if (isTarget(path)) {
-        await writeMapped(content)
-        return
-      }
-      await base.writeText(path, content)
-    },
-    async createTextIfAbsent(path, content) {
-      if (isTarget(path)) {
-        if (await readMapped() !== null) throw Object.assign(new Error('scoped-text-io: mapped file exists'), { code: 'EEXIST' })
-        await writeMapped(content)
-        return
-      }
-      if (base.createTextIfAbsent === undefined) throw new Error('scoped-text-io: base IO has no createTextIfAbsent')
-      await base.createTextIfAbsent(path, content)
-    },
-    async transact(path, task) {
-      if (!isTarget(path)) {
-        if (base.transact === undefined) throw new Error('scoped-text-io: base IO has no transact')
-        await base.transact(path, task)
-        return
-      }
-      const { service, kernel } = storeOf(options)
-      const change = async (current: { domains: Partial<Record<StoreDomainId, unknown>> }): Promise<Record<string, unknown>> => {
-        const previous = textOf(current.domains[options.domain])
-        const next = await task(previous)
-        if (next === null) return { [options.domain]: null }
-        return { [options.domain]: { text: next } }
-      }
-      if (service !== undefined) {
-        await service.command({ commandId: options.commandId ?? 'usage.rw', domains: [options.domain], source: 'command', change })
-        return
-      }
-      await kernel!.mutate({ domains: [options.domain], source: 'command', change })
-    },
-    async list(path) {
-      return await base.list(path)
-    },
-    async exists(path) {
-      return isTarget(path) ? await readMapped() !== null : await base.exists(path)
-    },
-    size: async (path) => {
-      if (!isTarget(path)) return base.size === undefined ? null : await base.size(path)
-      const text = await readMapped()
-      return text === null ? null : Buffer.byteLength(text, 'utf8')
-    },
-    isSymlink: async (path) => {
-      if (isTarget(path)) {
-        return (await readMapped()) === null ? null : false
-      }
-      return base.isSymlink === undefined ? null : await base.isSymlink(path)
-    },
-    mtime: async (path) => {
-      if (!isTarget(path)) return base.mtime === undefined ? null : await base.mtime(path)
-      const { service, kernel } = storeOf(options)
-      const snapshot = service === undefined
-        ? await kernel!.query([options.domain])
-        : (await service.query(options.commandId ?? 'usage.rw', [options.domain])).snapshot
-      if (textOf(snapshot.domains[options.domain]) === null) return null
-      // The commit id is the domain's cross-process revision. Exposing a stable
-      // numeric projection lets caches (ProjectionJournal) invalidate after any
-      // commit instead of caching a null mtime forever.
-      const revision = Number.parseInt(snapshot.commitId.slice(0, 12), 16)
-      return Number.isFinite(revision) ? revision : 0
-    },
-  }
-  // Property syntax (not object methods) keeps the io-discipline gate's
-  // "one write facade" shape: a bare method named remove/rename/copy reads as
-  // a raw call to the gate.
-  const adapter: EvolutionIoLike = {
-    ...partial,
-    remove: async (path) => {
-      if (isTarget(path)) {
-        await clearMapped()
-        return
-      }
-      await base.remove(path)
-    },
-    rename: async (path, destination) => {
-      if (isTarget(path) || isTarget(destination)) {
-        if (isTarget(path) && isTarget(destination)) {
-          const text = await readMapped()
-          if (text === null) throw new Error('scoped-text-io: mapped file is missing')
-          await writeMapped(text)
+  const target = (): ScopedTarget => {
+    const { service, kernel } = storeOf(options)
+    return {
+      id: targetPath,
+      read: readMapped,
+      write: async text => { if (text === null) await clearMapped(); else await writeMapped(text) },
+      transact: async task => {
+        const change = async (current: { domains: Partial<Record<StoreDomainId, unknown>> }): Promise<Record<string, unknown>> => {
+          const previous = textOf(current.domains[options.domain])
+          const next = await task(previous)
+          if (next === null) return { [options.domain]: null }
+          return { [options.domain]: { text: next } }
+        }
+        if (service !== undefined) {
+          await service.command({ commandId: options.commandId ?? 'usage.rw', domains: [options.domain], source: 'command', change })
           return
         }
-        if (isTarget(path)) {
-          throw new Error('scoped-text-io: the mapped file cannot be renamed away through this adapter')
-        }
-        const text = await base.readText(path)
-        if (text === null) throw new Error('scoped-text-io: source is missing')
-        await writeMapped(text)
-        return
-      }
-      await base.rename(path, destination)
-    },
-    copy: async (path, destination) => {
-      if (isTarget(path)) {
-        const text = await readMapped()
-        if (text === null) throw new Error('scoped-text-io: mapped file is missing')
-        if (isTarget(destination)) {
-          await writeMapped(text)
-          return
-        }
-        await base.writeText(destination, text)
-        return
-      }
-      if (isTarget(destination)) {
-        const text = await base.readText(path)
-        if (text === null) throw new Error('scoped-text-io: source is missing')
-        await writeMapped(text)
-        return
-      }
-      await base.copy(path, destination)
-    },
+        await kernel!.mutate({ domains: [options.domain], source: 'command', change })
+      },
+      mtime: async () => {
+        const snapshot = service === undefined
+          ? await kernel!.query([options.domain])
+          : (await service.query(options.commandId ?? 'usage.rw', [options.domain])).snapshot
+        if (textOf(snapshot.domains[options.domain]) === null) return null
+        const revision = Number.parseInt(snapshot.commitId.slice(0, 12), 16)
+        return Number.isFinite(revision) ? revision : 0
+      },
+    }
   }
-  return adapter
+  return scopedIO(base, { target: (path) => isTarget(path) ? target() : undefined }, 'scoped-text-io')
 }
-
 /** Map the two memory documents into their own domains under the v2 marker. */
 export function memoryIoIfV2(
   ctx: { get?(name: string): unknown } | undefined,

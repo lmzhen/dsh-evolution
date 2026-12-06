@@ -18,6 +18,7 @@ import { isStoreV2Active } from '../state/activation.ts'
 import { guardLegacyActivation } from './activation-guard.ts'
 import { StoreKernel } from './store-kernel.ts'
 import { scopedTextIO } from './scoped-text-io.ts'
+import { scopedIO, type ScopedListTarget, type ScopedTarget } from './scoped-io.ts'
 import { resolveStoreService, type StoreServiceSource } from './service.ts'
 import type { StoreDomainId, StoreWriterFence } from './types.ts'
 
@@ -65,7 +66,6 @@ export function scopedTreeIO(base: EvolutionIoLike, options: ScopedTreeIOOptions
     }
     return undefined
   }
-
   const readMap = async (domain: StoreDomainId, commandId: string | undefined): Promise<FileMap> => {
     const service = resolveStoreService(options.service)
     const snapshot = service === undefined
@@ -82,139 +82,56 @@ export function scopedTreeIO(base: EvolutionIoLike, options: ScopedTreeIOOptions
       return { [domain]: map }
     }
     if (service !== undefined) {
-      await service.command({
-        commandId: commandId ?? options.commandId ?? 'merge',
-        domains: [domain],
-        source: 'command',
-        change,
-      })
+      await service.command({ commandId: commandId ?? options.commandId ?? 'merge', domains: [domain], source: 'command', change })
       return
     }
     await options.kernel.mutate({ domains: [domain], source: 'command', change })
   }
-
-  const partial: Omit<EvolutionIoLike, 'remove' | 'rename' | 'copy'> = {
-    get processScope() { return base.processScope },
-    async readText(path) {
-      const target = mapped(path)
-      if (target === undefined) return await base.readText(path)
-      return (await readMap(target.domain, target.commandId))[target.key] ?? null
-    },
-    async writeText(path, content) {
-      const target = mapped(path)
-      if (target === undefined) {
-        await base.writeText(path, content)
-        return
-      }
-      await writeMap(target.domain, target.key, content, target.commandId)
-    },
-    async createTextIfAbsent(path, content) {
-      const target = mapped(path)
-      if (target === undefined) {
-        if (base.createTextIfAbsent === undefined) throw new Error('scoped-tree-io: base IO has no createTextIfAbsent')
-        await base.createTextIfAbsent(path, content)
-        return
-      }
-      if ((await readMap(target.domain, target.commandId))[target.key] !== undefined) throw Object.assign(new Error('scoped-tree-io: mapped file exists'), { code: 'EEXIST' })
-      await writeMap(target.domain, target.key, content, target.commandId)
-    },
-    async transact(path, task) {
-      const target = mapped(path)
-      if (target === undefined) {
-        if (base.transact === undefined) throw new Error('scoped-tree-io: base IO has no transact')
-        await base.transact(path, task)
-        return
-      }
-      const change = async (current: { domains: Partial<Record<StoreDomainId, unknown>> }): Promise<Record<string, FileMap>> => {
-        const map = recordOf(current.domains[target.domain])
-        const previous = map[target.key] ?? null
-        const next = await task(previous)
-        if (next === null) delete map[target.key]
-        else map[target.key] = next
-        return { [target.domain]: map }
-      }
-      const service = resolveStoreService(options.service)
-      if (service !== undefined) {
-        await service.command({ commandId: target.commandId ?? options.commandId ?? 'merge', domains: [target.domain], source: 'command', change })
-        return
-      }
-      await options.kernel.mutate({ domains: [target.domain], source: 'command', change })
-    },
-    async list(path) {
-      const key = relativeKey(path).replace(/\/+$/, '')
-      const mapping = prefixes.find(entry => entry.prefix === key)
-      if (mapping === undefined) return await base.list(path)
-      const map = await readMap(mapping.domain, mapping.commandId)
-      const prefix = key === '' ? '' : key + '/'
-      const names = new Set<string>()
-      for (const file of Object.keys(map)) {
-        if (!file.startsWith(prefix)) continue
-        const rest = file.slice(prefix.length)
-        const name = rest.split('/')[0]
-        if (name !== undefined && name !== '') names.add(name)
-      }
-      return [...names]
-    },
-    async exists(path) {
-      const target = mapped(path)
-      if (target === undefined) return await base.exists(path)
-      return (await readMap(target.domain, target.commandId))[target.key] !== undefined
-    },
-    size: async (path) => {
-      const target = mapped(path)
-      if (target === undefined) return base.size === undefined ? null : await base.size(path)
-      const text = (await readMap(target.domain, target.commandId))[target.key]
-      return text === undefined ? null : Buffer.byteLength(text, 'utf8')
-    },
-    isSymlink: async (path) => {
-      const target = mapped(path)
-      if (target === undefined) return base.isSymlink === undefined ? null : await base.isSymlink(path)
-      return (await readMap(target.domain, target.commandId))[target.key] === undefined ? null : false
-    },
-    mtime: async (path) => {
-      const target = mapped(path)
-      if (target === undefined) return base.mtime === undefined ? null : await base.mtime(path)
-      return null
-    },
+  const target = (path: string): ScopedTarget | undefined => {
+    const hit = mapped(path)
+    if (hit === undefined) return undefined
+    return {
+      id: hit.domain + '::' + hit.key,
+      read: async () => (await readMap(hit.domain, hit.commandId))[hit.key] ?? null,
+      write: async (text) => { await writeMap(hit.domain, hit.key, text, hit.commandId) },
+      transact: async (task) => {
+        const change = async (current: { domains: Partial<Record<StoreDomainId, unknown>> }): Promise<Record<string, FileMap>> => {
+          const map = recordOf(current.domains[hit.domain])
+          const next = await task(map[hit.key] ?? null)
+          if (next === null) delete map[hit.key]
+          else map[hit.key] = next
+          return { [hit.domain]: map }
+        }
+        const service = resolveStoreService(options.service)
+        if (service !== undefined) {
+          await service.command({ commandId: hit.commandId ?? options.commandId ?? 'merge', domains: [hit.domain], source: 'command', change })
+          return
+        }
+        await options.kernel.mutate({ domains: [hit.domain], source: 'command', change })
+      },
+      mtime: async () => null,
+    }
   }
-
-  const adapter: EvolutionIoLike = {
-    ...partial,
-    remove: async (path) => {
-      const target = mapped(path)
-      if (target === undefined) {
-        await base.remove(path)
-        return
-      }
-      await writeMap(target.domain, target.key, null, target.commandId)
-    },
-    rename: async (path, destination) => {
-      const from = mapped(path)
-      const to = mapped(destination)
-      if (from === undefined && to === undefined) {
-        await base.rename(path, destination)
-        return
-      }
-      const text = from === undefined ? await base.readText(path) : (await readMap(from.domain, from.commandId))[from.key] ?? null
-      if (text === null) throw new Error('scoped-tree-io: source is missing')
-      if (to === undefined) await base.writeText(destination, text)
-      else await writeMap(to.domain, to.key, text, to.commandId)
-      if (from !== undefined) await writeMap(from.domain, from.key, null, from.commandId)
-    },
-    copy: async (path, destination) => {
-      const from = mapped(path)
-      const to = mapped(destination)
-      if (from === undefined && to === undefined) {
-        await base.copy(path, destination)
-        return
-      }
-      const text = from === undefined ? await base.readText(path) : (await readMap(from.domain, from.commandId))[from.key] ?? null
-      if (text === null) throw new Error('scoped-tree-io: source is missing')
-      if (to === undefined) await base.writeText(destination, text)
-      else await writeMap(to.domain, to.key, text, to.commandId)
-    },
+  const listTarget = (path: string): ScopedListTarget | undefined => {
+    const key = relativeKey(path).replace(/\/+$/, '')
+    const mapping = prefixes.find(entry => entry.prefix === key)
+    if (mapping === undefined) return undefined
+    return {
+      list: async () => {
+        const map = await readMap(mapping.domain, mapping.commandId)
+        const prefix = key === '' ? '' : key + '/'
+        const names = new Set<string>()
+        for (const file of Object.keys(map)) {
+          if (!file.startsWith(prefix)) continue
+          const rest = file.slice(prefix.length)
+          const name = rest.split('/')[0]
+          if (name !== undefined && name !== '') names.add(name)
+        }
+        return [...names]
+      },
+    }
   }
-  return adapter
+  return scopedIO(base, { target, listTarget }, 'scoped-tree-io')
 }
 
 /** One kernel/one view for merge state plus its run-meta/report files. */

@@ -47,6 +47,35 @@ describe('run registry over the MVCC store', () => {
     expect(reader.find(handle.id)).toMatchObject({ state: 'failed' })
   })
 
+  it('legacy pid fallback keeps an ownerless row alive while its pid is alive', async () => {
+    const { root, io, store } = await seeded()
+    const owner = newRunRegistry({ io, home: root, store, now: () => 1 })
+    const handle = await owner.begin('maintain')
+    await store.write((current) => {
+      if (current === null) throw new Error('runs index missing')
+      return { ...current, runs: current.runs.map(row => row.id === handle.id ? { ...row, pid: process.pid, owner: undefined } : row) }
+    })
+    const reader = newRunRegistry({ io, home: root, store, now: () => 2 })
+    expect((await reader.load()).ok).toBe(true)
+    expect(reader.find(handle.id)).toMatchObject({ state: 'running' })
+    expect(await reader.settleOrphan(handle.id)).toBe(false)
+  })
+
+  it('upgrades the materialized orphan verdict through settleRecovered', async () => {
+    const { root, io, store } = await seeded()
+    const owner = newRunRegistry({ io, home: root, store, now: () => 1 })
+    const handle = await owner.begin('merge')
+    await store.write((current) => {
+      if (current === null) throw new Error('runs index missing')
+      return { ...current, runs: current.runs.map(row => row.id === handle.id ? { ...row, pid: 999_999_999, owner: undefined } : row) }
+    })
+    const reader = newRunRegistry({ io, home: root, store, now: () => 2 })
+    expect((await reader.load()).ok).toBe(true)
+    expect(reader.find(handle.id)).toMatchObject({ state: 'failed' })
+    expect(await reader.settleRecovered(handle.id, { state: 'succeeded', resultRef: 'merge/report.json' })).toBe(true)
+    expect(reader.find(handle.id)).toMatchObject({ state: 'succeeded', resultRef: 'merge/report.json' })
+  })
+
   it('does not return a phantom handle when the begin index write fails', async () => {
     const { root, io } = await seeded()
     const store = {
