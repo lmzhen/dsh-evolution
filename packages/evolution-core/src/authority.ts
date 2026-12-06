@@ -20,6 +20,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
+import { isMissingPath } from './probe.ts'
 import { withFileLock as platformFileLock } from '@deepseek-ai/dsh-evolution-platform/values/fs'
 import { isProcessAlive } from './io.ts'
 
@@ -41,7 +42,7 @@ export async function authorityHolder(home: string): Promise<{ readonly pid: num
     return Number.isInteger(pid) && pid > 0 ? { pid } : undefined
   } catch (error) {
     // ENOENT means free; anything else means we could not read the lock and must not call it free.
-    if ((error as { code?: unknown }).code === 'ENOENT') return undefined
+    if (isMissingPath(error)) return undefined
     throw error
   }
 }
@@ -293,7 +294,7 @@ async function removeExitedLock(lockPath: string): Promise<boolean> {
   try {
     record = await readFile(lockPath, 'utf8')
   } catch (error) {
-    if ((error as { code?: unknown }).code === 'ENOENT') return true
+    if (isMissingPath(error)) return true
     throw error
   }
   const pid = Number.parseInt(record.trim(), 10)
@@ -311,7 +312,7 @@ async function removeExitedLock(lockPath: string): Promise<boolean> {
     try {
       again = await readFile(lockPath, 'utf8')
     } catch (error) {
-      if ((error as { code?: unknown }).code === 'ENOENT') return true
+      if (isMissingPath(error)) return true
       throw error
     }
     if (again !== record) return false
@@ -326,7 +327,7 @@ async function removeExitedLock(lockPath: string): Promise<boolean> {
       await readFile(lockPath, 'utf8')
       return false
     } catch (error) {
-      return (error as { code?: unknown }).code === 'ENOENT'
+      return isMissingPath(error)
     }
   } finally {
     await rm(claim, { force: true }).catch(() => {})

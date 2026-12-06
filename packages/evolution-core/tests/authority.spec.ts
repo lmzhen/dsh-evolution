@@ -1,9 +1,9 @@
 // @tier fast
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { AuthorityBusyError, AuthorityOrderError, AuthorityReentryError, HomeAuthority } from '../src/authority.ts'
+import { AuthorityBusyError, AuthorityOrderError, AuthorityReentryError, HomeAuthority, authorityHolder } from '../src/authority.ts'
 
 /**
  * W9-authority acceptance: the properties the platform lock cannot provide by itself —
@@ -28,6 +28,13 @@ function fakeLock(options: { releaseError?: unknown; acquireError?: unknown } = 
   }) as unknown as NonNullable<ConstructorParameters<typeof HomeAuthority>[0]['lock']>
   return { lock, calls }
 }
+
+it('authorityHolder treats ENOTDIR like a missing lock through the one predicate', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'authority-missing-'))
+  const parentIsFile = join(dir, 'blocker')
+  writeFileSync(parentIsFile, 'x')
+  expect(await authorityHolder(parentIsFile)).toBeUndefined()
+})
 
 describe('HomeAuthority: nesting is explicit', () => {
   it('runs nested scopes inline without taking the lock twice', async () => {
