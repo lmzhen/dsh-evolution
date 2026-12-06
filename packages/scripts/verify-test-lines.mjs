@@ -10,7 +10,8 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { REPO_ROOT } from "./lib-env.mjs";
+import { PACKAGES_ROOT, REPO_ROOT } from "./lib-env.mjs";
+import { familyVersion as readFamilyVersion } from "./lib-family-version.mjs";
 
 const ROOT = process.argv[2] ?? REPO_ROOT;
 const STRICT = process.argv.includes("--strict");
@@ -22,7 +23,7 @@ const specFiles = [];
 const SPEC_FILE = /\.(?:spec|test)\.(?:ts|tsx|mts|cts)$/;
 const walk = (dir) => {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
-    if (e.name === "node_modules") continue;
+    if (e.name === "node_modules" || e.name === "archive" || e.name === "lib" || e.name === "dist") continue;
     const p = join(dir, e.name);
     if (e.isDirectory()) walk(p);
     else if (SPEC_FILE.test(e.name)) specFiles.push(p);
@@ -35,8 +36,8 @@ walk(scanRoot);
 // Line endings are a checkout artifact, not test identity: the registry is
 // generated on Windows (CRLF) and verified on Linux CI (LF). Normalize before
 // hashing so the digest names the spec content, not the working tree.
-const specDigest = createHash("sha256").update(specFiles.map((f) => readFileSync(f, "utf8").replace(/\r\n/g, "\n")).sort().join("\u0000")).digest("hex");
 const candidates = [];
+const candidatePaths = new Map();
 for (const f of specFiles) {
   const text = readFileSync(f, "utf8");
   for (const m of text.matchAll(/(?:from\s+)?["'](@deepseek-ai\/[^"']+)["']/g)) {
@@ -44,10 +45,16 @@ for (const f of specFiles) {
     if (FAMILY.test(id)) continue;
     const kind = TESTKIT.test(id) ? "testkit" : PLATFORM.test(id) ? "platform" : null;
     if (kind === null) continue;
-    candidates.push({ file: (familyLayout ? "packages/" : "") + relative(ROOT, f).split("\\").join("/"), id, kind });
+    const file = (familyLayout ? "packages/" : "") + relative(ROOT, f).split("\\").join("/");
+    candidates.push({ file, id, kind });
+    candidatePaths.set(file, f);
   }
 }
 
+// The digest covers only specs that actually carry platform/testkit imports: extra local
+// specs and archive copies must not change the registry identity, while a changed candidate
+// still invalidates the stamp. candidatePaths maps the layout-neutral name back to bytes.
+const specDigest = createHash("sha256").update([...candidatePaths.keys()].sort().map((file) => file + "\u0000" + readFileSync(candidatePaths.get(file), "utf8").replace(/\r\n/g, "\n")).join("\u0000")).digest("hex");
 let tree = "unknown";
 try { tree = execFileSync("git", ["-C", ROOT, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim(); } catch {}
 const registryPath = familyLayout
@@ -75,9 +82,7 @@ const versionOf = (raw) => {
   const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(raw));
   return m === null ? undefined : [Number(m[1]), Number(m[2]), Number(m[3])];
 };
-const familyVersion = (() => {
-  try { return versionOf(JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8')).version) } catch { return undefined }
-})();
+const familyVersion = versionOf(readFamilyVersion(PACKAGES_ROOT, REPO_ROOT));
 const expiredEntries = (registry.testLines ?? []).filter((entry) => {
   const expiry = versionOf(entry?.expiry);
   if (expiry === undefined || familyVersion === undefined) return false;

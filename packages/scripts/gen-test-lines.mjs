@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { writeFileAtomic } from "./lib-atomic-write.mjs";
 import { join, relative } from "node:path";
 import { REPO_ROOT } from "./lib-env.mjs";
+import { familyVersion as readFamilyVersion } from "./lib-family-version.mjs";
 
 const ROOT = process.argv[2] ?? REPO_ROOT;
 const scriptsRoot = existsSync(join(ROOT, "packages", "scripts")) ? join(ROOT, "packages", "scripts") : join(ROOT, "scripts")
@@ -15,8 +16,7 @@ const reading = JSON.parse(raw.slice(raw.indexOf("{")));
 // The registry is a debt with a due version: the first minor after the family
 // version that produced it. A literal from the last release expired the whole
 // registry the moment the version was bumped.
-const versionRoot = existsSync(join(ROOT, "package.json")) ? ROOT : join(ROOT, "..", "..")
-const familyVersion = JSON.parse(readFileSync(join(versionRoot, "package.json"), "utf8")).version;
+const familyVersion = readFamilyVersion(ROOT, REPO_ROOT) ?? JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")).version;
 const [familyMajor, familyMinor] = familyVersion.split(".");
 const expiry = familyMajor + "." + String(Number(familyMinor) + 1) + ".0";
 const rows = [];

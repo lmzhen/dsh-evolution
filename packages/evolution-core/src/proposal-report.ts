@@ -3,6 +3,7 @@ import type { EvolutionIoLike } from './io.ts'
 import { isPresent, isUnknown, probeList, probeText } from './probe.ts'
 import type { ProposalView } from './proposal-view.ts'
 import { evolutionHome } from './state-store.ts'
+import { isRecord } from './guards.ts'
 
 /** Directory for the one proposal lane; reports are retention-swept with the other run reports. */
 export function proposalReportDir(): string {
@@ -27,11 +28,55 @@ export async function writeProposalReport(io: EvolutionIoLike, proposal: Proposa
   return path
 }
 
+const isString = (value: unknown): value is string => typeof value === 'string'
+const isOptionalString = (value: unknown): boolean => value === undefined || isString(value)
+
+function isAnchor(value: unknown): boolean {
+  if (!isRecord(value) || !isString(value.heading)) return false
+  return isOptionalString(value.start) && isOptionalString(value.end)
+}
+
+function isPart(value: unknown): boolean {
+  return isRecord(value) && isString(value.heading) && isAnchor(value.anchor) && isString(value.reason)
+}
+
+function isOwner(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (value.mode !== 'covered' && value.mode !== 'owner-gap') return false
+  if (typeof value.triggerCovers !== 'boolean' || typeof value.outcomeCovers !== 'boolean' || !isString(value.reason)) return false
+  if (!isOptionalString(value.name) || !isOptionalString(value.neededOwner)) return false
+  // Apply needs a concrete target whenever the proposal claims coverage.
+  return value.mode !== 'covered' || isString(value.name)
+}
+
+const isEdge = (value: unknown, keys: readonly string[]): boolean =>
+  isRecord(value) && keys.every((key) => isString(value[key]))
+
+function isSupport(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (!Array.isArray(value.exclusive) || !value.exclusive.every((entry) => isEdge(entry, ['from', 'to']))) return false
+  if (!Array.isArray(value.shared) || !value.shared.every((entry) => isEdge(entry, ['from', 'to', 'provenance']))) return false
+  if (!Array.isArray(value.external) || !value.external.every((entry) => isEdge(entry, ['from', 'to', 'provenance', 'originalPath']))) return false
+  return Array.isArray(value.unresolved) && value.unresolved.every(isString)
+    && Array.isArray(value.dangling) && value.dangling.every(isString)
+}
+
+function isProvenance(value: unknown): boolean {
+  return isRecord(value) && value.promptVersion === 'v1' && isString(value.runId) && typeof value.at === 'number'
+    && Number.isFinite(value.at) && isOptionalString(value.promptHash) && isOptionalString(value.model)
+}
+
 function isProposal(value: unknown): value is ProposalView {
-  if (value === null || typeof value !== 'object') return false
-  const candidate = value as { version?: unknown; id?: unknown; source?: unknown; outcome?: unknown }
-  return candidate.version === 1 && typeof candidate.id === 'string' && typeof candidate.source === 'string'
-    && (candidate.outcome === 'keep' || candidate.outcome === 'extract' || candidate.outcome === 'mixed' || candidate.outcome === 'owner-gap')
+  if (!isRecord(value)) return false
+  if (value.version !== 1 || !isString(value.id) || !isString(value.source)) return false
+  if (value.outcome !== 'keep' && value.outcome !== 'extract' && value.outcome !== 'mixed' && value.outcome !== 'owner-gap') return false
+  if (!Array.isArray(value.parts) || !value.parts.every(isPart)) return false
+  if (!isOwner(value.owner)) return false
+  if (value.support !== undefined && !isSupport(value.support)) return false
+  if (value.residual !== undefined && !isString(value.residual)) return false
+  if (!Array.isArray(value.warnings) || !value.warnings.every(isString)) return false
+  if (!isProvenance(value.provenance)) return false
+  return value.status === 'proposed' || value.status === 'previewed' || value.status === 'stale' || value.status === 'dismissed'
 }
 
 /**

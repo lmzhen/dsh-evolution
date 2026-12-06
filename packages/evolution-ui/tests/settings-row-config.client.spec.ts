@@ -16,6 +16,7 @@ import { createElement } from 'react'
 import { CLIENT_PARAM_SECTIONS } from '../src/panels/settings/generated-params.ts'
 import { formatText, type MessageKey } from './settings-copy.ts'
 import { RowConfigCard } from './helpers/RowConfigCard.ts'
+import { EvolutionSettingsPage } from '../src/panels/settings/SettingsPage.ts'
 
 /**
  * `createElement` narrowed for the renderer: this package carries its own minimal ambient
@@ -183,3 +184,14 @@ describe('the per-row configuration entry', () => {
 })
 
 
+
+it('production page states the missing seat instead of drawing dead controls', () => {
+  const page = render(h(EvolutionSettingsPage, {
+    cards: [{ namespace: 'memory-files', fields }],
+    seat: () => undefined,
+    t,
+    diagnostics: { view: async () => ({ ok: true, value: {} }) },
+  }))
+  expect(page.container.textContent).toContain(t('seatMissing'))
+  cleanup()
+})

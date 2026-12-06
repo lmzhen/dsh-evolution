@@ -13,7 +13,7 @@ export const guards = [
     title: "`node packages/evolution/scripts/verify-family-types.mjs`",
     argv: ["node","packages/evolution/scripts/verify-family-types.mjs"],
     lanes: ["local"],
-    registration: {"reason":"this row is executable only on the build overlay; the flat mirror has no packages/evolution tree, so a no-overlay local run cannot resolve it","owner":"scripts/toolchain","expiry":"0.99.0","renewals":3,"plan":"run local gates from the flat mirror with --overlay (the supported release line), or give the row a mirror-local per-package tsc fallback","renewal":"Registered at 0.49.0, renewed at 0.50.0, 0.51.1 and 0.55.0 (expiry 0.56.0): the overlay tsc row passes on the release line; the registration only covers the no-overlay invocation."},
+    registration: {"reason":"this row is executable only on the build overlay; the flat mirror has no packages/evolution tree, so a no-overlay local run cannot resolve it","owner":"scripts/toolchain","expiry":"0.67.0","renewals":3,"plan":"run local gates from the flat mirror with --overlay (the supported release line), or give the row a mirror-local per-package tsc fallback","renewal":"Registered at 0.49.0, renewed at 0.50.0, 0.51.1 and 0.55.0 (expiry 0.56.0): the overlay tsc row passes on the release line; the registration only covers the no-overlay invocation."},
   }),
 
   gate("gate-02", {
@@ -31,7 +31,7 @@ export const guards = [
     title: "`node packages/evolution/scripts/smoke-built-entries.mjs packages/evolution`",
     argv: ["node","packages/evolution/scripts/smoke-built-entries.mjs","packages/evolution"],
     lanes: ["local"],
-    registration: {"reason":"smoke-built-entries needs built lib artifacts and a complete platform scope that a bare local overlay does not carry","owner":"scripts/gates","expiry":"0.99.0","renewals":3,"plan":"run after build-lib with --platform on CI; local bare-overlay invocation stays a registered cannot-decide","renewal":"Renewed at 0.61.0: local overlay still lacks the platform scope; CI (`main release`) builds and validates the packed entries, so this registration covers only the no-build local invocation."},
+    registration: {"reason":"smoke-built-entries needs built lib artifacts and a complete platform scope that a bare local overlay does not carry","owner":"scripts/gates","expiry":"0.67.0","renewals":3,"plan":"run after build-lib with --platform on CI; local bare-overlay invocation stays a registered cannot-decide","renewal":"Renewed at 0.61.0: local overlay still lacks the platform scope; CI (`main release`) builds and validates the packed entries, so this registration covers only the no-build local invocation."},
   }),
 
   gate("gate-81", {
@@ -242,7 +242,7 @@ export const guards = [
     // CI uses a synthetic plane home (the action's --home "$RUNNER_TEMP/plane-home").
     ci: { argv: ["node","packages/scripts/verify-write-inventory.mjs","packages","--strict","--home","${RUNNER_TEMP}/plane-home"] },
     lanes: ["local","ci-static"],
-    registration: {"reason":"the local argv carries a <plane home> placeholder; CI resolves it with $RUNNER_TEMP/plane-home","owner":"scripts/gate-manifest","expiry":"0.99.0","renewals":3,"plan":"CI override supplies the plane home; local runs use the registration instead of inventing a real profile","renewal":"Renewed at 0.61.0: CI ci-static resolves the placeholder and is the release evidence; the local row remains a registered cannot-decide."},
+    registration: {"reason":"the local argv carries a <plane home> placeholder; CI resolves it with $RUNNER_TEMP/plane-home","owner":"scripts/gate-manifest","expiry":"0.67.0","renewals":3,"plan":"CI override supplies the plane home; local runs use the registration instead of inventing a real profile","renewal":"Renewed at 0.61.0: CI ci-static resolves the placeholder and is the release evidence; the local row remains a registered cannot-decide."},
   }),
 
   gate("gate-30", {
@@ -529,7 +529,7 @@ export const guards = [
     title: "node packages/scripts/verify-health-admission.mjs",
     argv: ["node","packages/scripts/verify-health-admission.mjs"],
     lanes: ["local"],
-    registration: {"reason":"the health corpora baseline is produced by the build line; a bare local checkout has no baseline to judge","owner":"scripts/gates","expiry":"0.99.0","renewals":3,"plan":"CI release lane supplies the corpora; local runs keep the row registered until the baseline ships with the overlay","renewal":"Renewed at 0.61.0: local corpora are still absent; the CI release lane remains the green evidence."},
+    registration: {"reason":"the health corpora baseline is produced by the build line; a bare local checkout has no baseline to judge","owner":"scripts/gates","expiry":"0.67.0","renewals":3,"plan":"CI release lane supplies the corpora; local runs keep the row registered until the baseline ships with the overlay","renewal":"Renewed at 0.61.0: local corpora are still absent; the CI release lane remains the green evidence."},
   }),
 
   gate("gate-77", {
@@ -614,7 +614,7 @@ export const guards = [
     title: "`node packages/evolution/evolution-core/scripts/verify-cross-process-read.mjs`（DCR-85 R8：父进程持 HomeFence，子进程仍能读到同一 commit）",
     argv: ["node","packages/evolution/evolution-core/scripts/verify-cross-process-read.mjs"],
     lanes: ["local"],
-    registration: {"reason":"needs the build overlay's installed platform lib graph; CI static lane lacks evolution-platform/node_modules, so a ci-static run cannot resolve @deepseek-ai/dsh-atomic-write","owner":"scripts/gates","expiry":"0.99.0","renewals":3,"plan":"run on the build line via the local lane after build-lib; the CI static lane keeps gate-82/89 static checks","renewal":"Registered at 0.61.0: the drill passed locally but the ci-static environment has no platform dependency install."},
+    registration: {"reason":"needs the build overlay's installed platform lib graph; CI static lane lacks evolution-platform/node_modules, so a ci-static run cannot resolve @deepseek-ai/dsh-atomic-write","owner":"scripts/gates","expiry":"0.67.0","renewals":3,"plan":"run on the build line via the local lane after build-lib; the CI static lane keeps gate-82/89 static checks","renewal":"Registered at 0.61.0: the drill passed locally but the ci-static environment has no platform dependency install."},
   }),
 
   gate("gate-84", {
@@ -631,7 +631,7 @@ export const guards = [
     title: "`node packages/evolution/evolution-core/scripts/verify-store-head.mjs`（DCR-85：head 是唯一 commit point，缺失/损坏必须 fail closed）",
     argv: ["node","packages/evolution/evolution-core/scripts/verify-store-head.mjs"],
     lanes: ["local"],
-    registration: {"reason":"needs the build overlay's installed platform lib graph; CI static lane cannot resolve the store's platform dependencies","owner":"scripts/gates","expiry":"0.99.0","renewals":3,"plan":"run on the build line via the local lane after build-lib","renewal":"Registered at 0.61.0: the drill passed locally but the ci-static checkout has no platform dependency install."},
+    registration: {"reason":"needs the build overlay's installed platform lib graph; CI static lane cannot resolve the store's platform dependencies","owner":"scripts/gates","expiry":"0.67.0","renewals":3,"plan":"run on the build line via the local lane after build-lib","renewal":"Registered at 0.61.0: the drill passed locally but the ci-static checkout has no platform dependency install."},
   }),
 
   gate("gate-86", {

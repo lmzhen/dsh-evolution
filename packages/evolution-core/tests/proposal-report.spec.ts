@@ -60,3 +60,18 @@ it('writes and reads the newest proposal reports', async () => {
   }
 })
 
+
+it('rejects a report whose envelope is valid but whose owner/parts are not', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-proposal-malformed-'))
+  try {
+    const io = nodeEvolutionIo()
+    // A hand-edited or half-written report can pass the old shallow shape check while
+    // omitting the nested fields apply dereferences. It must read as absent, not throw.
+    const { parts: _parts, owner: _owner, ...envelope } = PROPOSAL
+    await io.writeText(join(dir, 'extract-proposal-malformed.json'), JSON.stringify({ ...envelope, id: 'malformed' }))
+    expect(await readProposalReport(io, 'malformed', dir)).toBeNull()
+    expect(await readProposalReports(io, dir)).toEqual([])
+  } finally {
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  }
+})

@@ -2,11 +2,11 @@
   "probe": "decl-configforms-seat",
   "edits": [
     {
-      "file": "packages/evolution-ui/tests/helpers/RowConfigCard.ts",
-      "find": "  if (form === undefined) return createElement",
-      "replace": "  if (false) return createElement"
+      "file": "packages/evolution-ui/src/panels/settings/SettingsPage.ts",
+      "find": "        if (form === undefined) {",
+      "replace": "        if (false) {"
     }
   ],
   "expect": "red",
-  "note": "the row card must state a missing settings seat, not draw dead controls"
+  "note": "the production settings page must state a missing settings seat, not draw dead controls"
 }
