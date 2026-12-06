@@ -393,7 +393,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     if (!ioRegistry) return
     const home = evolutionHome()
     const io = ioRegistry.provider()
-    const fence = homeFenceFrom(ioCtx)
     const storeService = liveStoreService(ioCtx)()
     if (isStoreV2Active(home) && storeService === undefined) throw new Error('run-registry: evolutionStore service is required while the v2 store is active')
     const store = storeService === undefined ? undefined : createRunStorePort(storeService)
