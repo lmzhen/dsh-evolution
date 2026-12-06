@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-evolution-platform",
-  "description": "The platform adapter and generated-contract surface for the dsh-evolution family",
+  "description": "The platform adapter and hand-written family contract surface for the dsh-evolution family",
   "version": "0.65.0",
   "publishConfig": {
     "access": "public"

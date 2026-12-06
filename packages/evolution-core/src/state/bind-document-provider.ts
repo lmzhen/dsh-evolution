@@ -72,7 +72,10 @@ export function bindDocumentProvider(binding: DocumentProviderBinding): Evolutio
     },
 
     async transactReviewState(sessionId, task) {
-      await mutate(document => { transactReviewInDocument(document, sessionId, task) })
+      await mutate(document => {
+        if (binding.now === undefined) transactReviewInDocument(document, sessionId, task)
+        else transactReviewInDocument(document, sessionId, task, binding.now())
+      })
     },
 
     async loadCuratorState() {

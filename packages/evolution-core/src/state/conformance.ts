@@ -134,6 +134,12 @@ export async function runStateProviderConsistency(
   // --- since 0.3.22 (G7.4): review-state round-trip ---
   await provider.saveReviewState(sessionId, { turnsSinceMemory: 1, turnsSinceSkill: 2, lastTurn: 3 })
   assert(await provider.loadReviewState(sessionId)).toEqual({ turnsSinceMemory: 1, turnsSinceSkill: 2, lastTurn: 3 })
+  // The optional transact path must be a single atomic RMW and must hand the task
+  // the same copy discipline as curator; absent on providers without the extension.
+  if (provider.transactReviewState !== undefined) {
+    await provider.transactReviewState(sessionId, current => current === null ? null : { ...current, lastTurn: 4 })
+    assert(await provider.loadReviewState(sessionId)).toEqual({ turnsSinceMemory: 1, turnsSinceSkill: 2, lastTurn: 4 })
+  }
 
   // --- since 0.3.22 (G7.4): curator-state — missing seed creates; null = keep; overwrite replaces ---
   assert(await provider.loadCuratorState()).toBeNull()

@@ -230,6 +230,9 @@ export class EvolutionState extends Service {
   providerSelection(): { configured: string; effective: string } {
     const configured = this.providerName === '' ? 'auto' : this.providerName
     const name = this.chooseProvider(this.assertActivationStable())
+    // A pinned-but-unknown provider must fail here exactly as the operation path
+    // would; diagnostics may not report a provider that cannot be opened.
+    if (this.providerName !== '' && this.providerName !== 'auto') this.ctx.evolutionStateStorage.provider(this.providerName)
     return { configured, effective: this.providerName === 'auto' ? name : this.providerName }
   }
 
