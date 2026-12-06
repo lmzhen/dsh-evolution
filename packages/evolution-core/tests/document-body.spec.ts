@@ -9,7 +9,7 @@
  * block the family's own reader accepts is removed, and anything else is returned byte for byte.
  */
 import { describe, expect, it } from 'vitest'
-import { displayBodyOf, h2Sections, normalizeHeading, readingStats } from '@deepseek-ai/dsh-evolution-core'
+import { displayBodyOf, h2Sections, normalizeHeading } from '@deepseek-ai/dsh-evolution-core'
 
 const DOC = '---\nname: alpha\ndescription: First skill.\n---\n\n# Alpha\n\nBody text.\n'
 const CRLF = DOC.replace(/\n/g, '\r\n')
@@ -68,13 +68,5 @@ describe('H2 scan skips fenced code (C8-04)', () => {
     expect(normalizeHeading('Alpha')).toBe('Alpha')
     expect(normalizeHeading('   ## Alpha')).toBe('Alpha')
     expect(h2Sections('## Alpha\n\nbody\n').map(section => section.title)).toEqual(['Alpha'])
-  })
-})
-
-describe('how much of a version a reader is looking at (W23)', () => {
-  it('reports the counts and whether anything was left out', () => {
-    expect(readingStats('abcdef', 'abcdef')).toEqual({ totalChars: 6, shownChars: 6, truncated: false })
-    expect(readingStats('abcdef', 'abc')).toEqual({ totalChars: 6, shownChars: 3, truncated: true })
-    expect(readingStats('', '')).toEqual({ totalChars: 0, shownChars: 0, truncated: false })
   })
 })

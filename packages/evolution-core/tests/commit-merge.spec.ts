@@ -57,10 +57,6 @@ it('commitMerge archives sources and writes the target with one unit', async () 
   expect(targetVersions.at(-1)?.action).toBe('merge')
   expect((await lib.listVersions('src-a')).some(v => v.unitId === result.unitId)).toBe(true)
   expect((await lib.listVersions('target-skill')).some(v => v.unitId === 'u-test-merge')).toBe(true)
-  const baseline = await lib.listBaselineVersions('target-skill')
-  expect(baseline.length).toBeGreaterThan(0)
-  expect(baseline[0]?.unitHead?.baseline).toBe(true)
-  expect((await lib.listVersions('target-skill')).length).toBeGreaterThan(baseline.length)
 })
 
 it('commitMerge creates the umbrella target first, then archives sources', async () => {

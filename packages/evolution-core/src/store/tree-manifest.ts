@@ -11,7 +11,6 @@
  */
 
 import { createHash } from 'node:crypto'
-import type { TreeChangeOp } from '../unit-kernel.ts'
 import { StoreKernel } from './store-kernel.ts'
 import type { StoreTreeRef } from './types.ts'
 
@@ -50,28 +49,6 @@ export function buildTreeManifestFiles(unitId: string, files: readonly TreeManif
   }
   const entries = [...seen.values()].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
   return { version: 1, unitId, entries }
-}
-
-/** Build the canonical manifest for one tree unit's changed files. */
-export function buildTreeManifest(unitId: string, ops: readonly TreeChangeOp[]): TreeManifest {
-  const entries: TreeManifestEntry[] = []
-  for (const op of ops) {
-    const path = op.target.replace(/\\/g, '/')
-    if (op.kind === 'write') {
-      entries.push({ path, kind: 'file', sha256: sha256(op.content), size: Buffer.byteLength(op.content, 'utf8') })
-    } else {
-      entries.push({ path, kind: 'deleted' })
-    }
-  }
-  entries.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
-  // Duplicate targets are last-write-wins in the kernel; keep the manifest
-  // consistent with that by keeping the last entry for each path.
-  const unique: TreeManifestEntry[] = []
-  const seen = new Map<string, TreeManifestEntry>()
-  for (const entry of entries) seen.set(entry.path, entry)
-  for (const entry of seen.values()) unique.push(entry)
-  unique.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
-  return { version: 1, unitId, entries: unique }
 }
 
 /** Resolve the manifest a commit's tree ref names; null when the ref has none. */

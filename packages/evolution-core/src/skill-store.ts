@@ -773,8 +773,6 @@ const PLAN_SUMMARY = new AsyncLocalStorage<string>()
 export class SkillLibrary {
   /** R6: publish after the outer mutation lock has been released. */
   private readonly treePublisher: ((unitId: string, files: readonly TreeManifestFile[]) => Promise<void>) | undefined
-  /** Last manifest publish failure; diagnostics only, never a read authority. */
-  private manifestDegraded: string | undefined
   /** Boot reconciliation for a missing head manifest (full-manifest writer follow-up). */
   private readonly treeManifestRecoverer: (() => Promise<void>) | undefined
   private readonly pendingTreeUnits: { readonly unitId: string; readonly ops: readonly { readonly target: string; readonly after: string | null }[] }[] = []
@@ -990,7 +988,6 @@ export class SkillLibrary {
     if (fence?.holdsTree?.() === true) return
     const units = this.pendingTreeUnits.splice(0)
     const failed: typeof units = []
-    this.manifestDegraded = undefined
     for (const unit of units) {
       const files: TreeManifestFile[] = []
       for (const op of unit.ops) {
@@ -1005,22 +1002,11 @@ export class SkillLibrary {
         // next boundary rather than dropping the manifest permanently; cap the
         // retry set so a persistent store failure cannot grow without bound.
         failed.push(unit)
-        this.manifestDegraded = unit.unitId + ': ' + (error instanceof Error ? error.message : String(error))
         console.warn('skill-store: tree manifest degraded for ' + unit.unitId + ': ' + (error instanceof Error ? error.message : String(error)))
       }
     }
     if (failed.length > 0) this.pendingTreeUnits.unshift(...failed.slice(-64))
   }
-
-  /** B7: manifest is a derived diagnostic; a failed publish is visible, not silent. */
-  manifestStatus(): { readonly degraded: boolean; readonly lastError?: string | undefined; readonly pending: number } {
-    return {
-      degraded: this.manifestDegraded !== undefined,
-      ...(this.manifestDegraded === undefined ? {} : { lastError: this.manifestDegraded }),
-      pending: this.pendingTreeUnits.length,
-    }
-  }
-
 
   /** The one UnitKernel constructor: storage ports are fixed here, callers pass the rest. */
   private commitUnit(options: Omit<UnitKernelOptions, 'io' | 'journal' | 'snapshots'>): UnitKernel {
@@ -1964,22 +1950,6 @@ export class SkillLibrary {
   }
 
   /** Versions from the latest merge baseline onward; old versions stay listable via listVersions. */
-  async listBaselineVersions(rawName: string): Promise<SkillVersion[]> {
-    const versions = await this.listVersions(rawName)
-    let start = -1
-    for (let index = versions.length - 1; index >= 0; index -= 1) {
-      if (versions[index]?.unitHead?.baseline === true) { start = index; break }
-    }
-    return start < 0 ? versions : versions.slice(start)
-  }
-
-  /**
-   * One version's content, read back from the content-addressed blob store.
-   * @param rawName - the skill's name.
-   * @param v - the version number (see {@link SkillLibrary.listVersions}).
-   * @returns the content, or null when the version does not exist, the name is unusable, or the
-   *   blob cannot be read — never an empty string.
-   */
   async readVersion(rawName: string, v: number): Promise<string | null> {
     const name = rawName.trim()
     if (this.badName(name) !== null) return null
@@ -5210,6 +5180,5 @@ export type {
   SupportFileCharPolicy,
   PolicyStageFields,
 } from './limits.ts'
-export { authoringFeedback, ensureSkillFrontmatter, frontmatterBlock, frontmatterCatalogInvalid, normalizeFrontmatter, parseFrontmatter, relatedSkillNames, validateFrontmatter, yamlPlainScalarNeedsQuotes } from './frontmatter.ts'
-export type { FrontmatterRepair } from './frontmatter.ts'
+export { authoringFeedback, frontmatterBlock, frontmatterCatalogInvalid, normalizeFrontmatter, parseFrontmatter, relatedSkillNames, validateFrontmatter, yamlPlainScalarNeedsQuotes } from './frontmatter.ts'
 export type { AuthoringFeedback, Frontmatter, FrontmatterNormalizeResult, FrontmatterRead, PlatformStringSplit } from './frontmatter.ts'

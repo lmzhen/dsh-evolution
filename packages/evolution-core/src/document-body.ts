@@ -35,26 +35,6 @@ export function displayBodyOf(content: string): string {
   return body.replace(/^\s*\n/, '')
 }
 
-/** How much of one version the reader is looking at. */
-export interface ReadingStats {
-  /** Characters in the stored version. */
-  readonly totalChars: number
-  /** Characters the panel holds (the route's own bound). */
-  readonly shownChars: number
-  /** Whether anything was left out. */
-  readonly truncated: boolean
-}
-
-/**
- * How much of a version the panel is showing.
- * @param full - the whole stored text.
- * @param shown - the part the route handed over.
- * @returns the counts, so the panel can say what it is not showing.
- */
-export function readingStats(full: string, shown: string): ReadingStats {
-  return { totalChars: full.length, shownChars: shown.length, truncated: shown.length < full.length }
-}
-
 /**
  * One H2 section of a body: its title, its line span and how many times that title occurs.
  * @property count - occurrences of `title` in the SAME body; a candidate list may only offer 1.
