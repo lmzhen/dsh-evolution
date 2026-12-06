@@ -176,7 +176,6 @@
         "evolution-core::tests/state/staged-promotion-first-start.spec.ts",
         "evolution-core::tests/state/state-auto.spec.ts",
         "evolution-core::tests/state/store-migration.spec.ts",
-        "evolution-core::tests/state/store-provider.spec.ts",
         "evolution-core::tests/state/store-service-plugin.spec.ts",
         "evolution-core::tests/state/v2-provider.spec.ts",
         "evolution-core::tests/store/activation-guard.spec.ts",
@@ -595,7 +594,6 @@
         "evolution-core::tests/state/state-auto.spec.ts",
         "evolution-core::tests/state/state.spec.ts",
         "evolution-core::tests/state/store-migration.spec.ts",
-        "evolution-core::tests/state/store-provider.spec.ts",
         "evolution-core::tests/state/store-service-plugin.spec.ts",
         "evolution-core::tests/state/v2-provider.spec.ts",
         "evolution-core::tests/store/activation-guard.spec.ts",
@@ -1341,7 +1339,6 @@
         "evolution-core::tests/state/state-auto.spec.ts",
         "evolution-core::tests/state/state.spec.ts",
         "evolution-core::tests/state/store-migration.spec.ts",
-        "evolution-core::tests/state/store-provider.spec.ts",
         "evolution-core::tests/state/store-service-plugin.spec.ts",
         "evolution-core::tests/state/v2-provider.spec.ts",
         "evolution-core::tests/store/activation-guard.spec.ts",
@@ -2025,7 +2022,6 @@
         "evolution-core::tests/state/state-auto.spec.ts",
         "evolution-core::tests/state/state.spec.ts",
         "evolution-core::tests/state/store-migration.spec.ts",
-        "evolution-core::tests/state/store-provider.spec.ts",
         "evolution-core::tests/state/store-service-plugin.spec.ts",
         "evolution-core::tests/state/v2-provider.spec.ts",
         "evolution-core::tests/store/activation-guard.spec.ts",
@@ -2484,11 +2480,11 @@
   "counts": {
     "fast": {
       "gates": 70,
-      "specs": 183
+      "specs": 182
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 504
+      "specs": 503
     },
     "ci-only": {
       "gates": 11,
@@ -2496,16 +2492,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 504
+      "specs": 503
     },
     "full(ci=on)": {
       "gates": 81,
-      "specs": 573
+      "specs": 572
     }
   },
   "specs": {
-    "total": 573,
-    "marked": 573,
+    "total": 572,
+    "marked": 572,
     "unmarked": 0
   }
 }
