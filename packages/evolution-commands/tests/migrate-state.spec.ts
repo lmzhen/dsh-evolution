@@ -113,15 +113,18 @@ describe('/evolution migrate state', () => {
     expect(result.text).toContain('migrate state')
   })
 
-  it('writes the store and reports the counts', async () => {
+  it('defaults to staging v2 (the v1 target is retired)', async () => {
     const { ctx, home } = await seeded()
     const previous = process.env.DSH_HOME
     process.env.DSH_HOME = home
     try {
       const result = await runMigrateStateCommand({ ...command(), ctx })
       expect(result).toMatchObject({ kind: 'success' })
-      expect(result.text).toContain('Migrated')
-      expect(result.text).toContain(join(home, 'evolution', 'state', 'store.json'))
+      expect(result.text).toContain('Staged')
+      const evolution = join(home, 'evolution')
+      const io = ctx.evolutionIo.provider()
+      expect(await io.exists(join(evolution, 'state', STATE_V2_PENDING_MARKER))).toBe(true)
+      expect(await io.exists(join(evolution, 'state', 'store.json'))).toBe(false)
     } finally {
       if (previous === undefined) delete process.env.DSH_HOME
       else process.env.DSH_HOME = previous
@@ -136,7 +139,7 @@ describe('/evolution migrate state', () => {
       const result = await runMigrateStateCommand({ ...command({ dryRun: true }), ctx })
       expect(result.kind).toBe('success')
       expect(result.text).toContain('dry-run')
-      expect(await ctx.evolutionIo.provider().exists(join(home, 'evolution', 'state', 'store.json'))).toBe(false)
+      expect(await ctx.evolutionIo.provider().exists(join(home, 'evolution', 'state', STATE_V2_PENDING_MARKER))).toBe(false)
     } finally {
       if (previous === undefined) delete process.env.DSH_HOME
       else process.env.DSH_HOME = previous

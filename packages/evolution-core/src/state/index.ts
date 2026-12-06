@@ -9,7 +9,7 @@
 
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { withPlatformFileLock, withWrite } from '../concurrency/index.ts'
@@ -23,8 +23,7 @@ import type {
   PendingStatus,
   ReviewStateRecord,
 } from './storage.ts'
-import { PROVIDER_DOMAIN, PROVIDER_STORE, PROVIDER_STORE_V2, STATE_MIGRATION_MARKER } from './storage.ts'
-import { parseStateStoreImage } from './store.ts'
+import { PROVIDER_DOMAIN, PROVIDER_STORE_V2, STATE_MIGRATION_MARKER } from './storage.ts'
 
 export * from './storage.ts'
 
@@ -72,14 +71,12 @@ export class EvolutionState extends Service {
    * appeared during THIS start is already settled by the required
    * `evolutionActivationReady` dependency. */
   private readonly v2ActiveAtMount: boolean
-  /** C5-03: a validated v1 marker+store image is a mount-time fact; re-reading
-   * the store on every operation walked straight into the rename window that the
-   * v2 path deliberately avoids. */
-  private markerStoreChecked = false
-
   constructor(ctx: Context, config: Config = {}) {
     super(ctx, 'evolutionState')
     this.providerName = config.provider ?? ''
+    if (this.providerName === 'store') {
+      throw new Error('evolution-state: provider "store" (v1) is retired in 0.66; pin "store-v2" after /evolution migrate state --to v2')
+    }
     this.home = evolutionHome()
     this.v2ActiveAtMount = isStoreV2Active(this.home)
     // S-07: a PINNED provider name is verified at mount when any
@@ -106,27 +103,6 @@ export class EvolutionState extends Service {
   /** P2-5: the multi-provider refusal is not a mount-time-only check. A provider
    * registered after this row mounted used to make registration order the effective
    * medium with no pin — exactly the silent rebind the mount check exists to stop. */
-  /** Validate the marker + a real store image before auto may select it. */
-  private assertMarkerStore(): void {
-    if (this.markerStoreChecked) return
-    const marker = join(this.home, 'state', STATE_MIGRATION_MARKER)
-    if (!existsSync(marker)) return
-    const storePath = join(this.home, 'state', 'store.json')
-    let markerBody: unknown
-    try {
-      markerBody = JSON.parse(readFileSync(marker, 'utf8'))
-      const storeText = readFileSync(storePath, 'utf8')
-      if (storeText.trim() === '') throw new Error('store image is empty')
-      parseStateStoreImage(storeText)
-    } catch (error) {
-      throw new Error('evolution-state: the migration marker/store is missing or unreadable: ' + (error instanceof Error ? error.message : String(error)))
-    }
-    if (typeof markerBody !== 'object' || markerBody === null || (markerBody as { target?: unknown }).target !== 'store') {
-      throw new Error('evolution-state: the migration marker is invalid (target != store): ' + marker)
-    }
-    this.markerStoreChecked = true
-  }
-
   /**
    * Activation is a process-lifetime fact; a marker appearing later means another
    * host promoted it, and this process must restart instead of silently switching.
@@ -153,14 +129,14 @@ export class EvolutionState extends Service {
         if (!names.includes(PROVIDER_STORE_V2)) throw new Error('evolution-state: the v2 migration marker exists but no "' + PROVIDER_STORE_V2 + '" provider is registered')
         return PROVIDER_STORE_V2
       }
-      const marker = join(this.home, 'state', STATE_MIGRATION_MARKER)
-      if (existsSync(marker)) {
-        if (!names.includes(PROVIDER_STORE)) throw new Error('evolution-state: the migration marker exists but no "' + PROVIDER_STORE + '" provider is registered')
-        this.assertMarkerStore()
-        return PROVIDER_STORE
-      }
-      if (existsSync(join(this.home, 'state', 'store.json'))) {
-        throw new Error('evolution-state: store exists but the migration marker is missing; refusing to silently fall back to domain and lose store-era writes. Pin provider: domain explicitly to roll back.')
+      // The v1 provider is retired in 0.66: a v1 marker/store is a migration
+      // SOURCE that the state-store row promotes before this facade is constructed.
+      // If it is still here, the source was not promoted (missing row, failed
+      // start, or a bare test) - never serve domain over unread store-era writes.
+      const legacyMarker = join(this.home, 'state', STATE_MIGRATION_MARKER)
+      const legacyStore = join(this.home, 'state', 'store.json')
+      if (existsSync(legacyMarker) || existsSync(legacyStore)) {
+        throw new Error('evolution-state: a legacy v1 store is present but not promoted; the v1 provider is retired in 0.66. Start the host with the state-store row (or run /evolution migrate state --to v2) to promote it, or restore from backup.')
       }
       if (names.includes(PROVIDER_DOMAIN)) return PROVIDER_DOMAIN
       throw new Error('evolution-state: auto has no migration marker and no "' + PROVIDER_DOMAIN + '" provider; refusing to guess a state authority')
@@ -177,12 +153,8 @@ export class EvolutionState extends Service {
       if (!active) throw new Error('evolution-state: provider "' + PROVIDER_STORE_V2 + '" is pinned but the v2 migration marker is missing; run /evolution migrate state --to v2 first')
       return PROVIDER_STORE_V2
     }
-    if (this.providerName === PROVIDER_STORE) {
-      if (active) throw new Error('evolution-state: provider "' + PROVIDER_STORE + '" is retired once the v2 marker exists; pin "' + PROVIDER_STORE_V2 + '"')
-      const marker = join(this.home, 'state', STATE_MIGRATION_MARKER)
-      if (!existsSync(marker)) throw new Error('evolution-state: provider "' + PROVIDER_STORE + '" is pinned but the migration marker is missing; refusing to read an empty store as authority')
-      this.assertMarkerStore()
-      return PROVIDER_STORE
+    if (this.providerName === 'store') {
+      throw new Error('evolution-state: provider "store" (v1) is retired in 0.66; pin "store-v2" after /evolution migrate state --to v2')
     }
     return this.providerName
   }

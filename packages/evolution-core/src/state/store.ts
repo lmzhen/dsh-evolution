@@ -9,9 +9,7 @@
  * @module @deepseek-ai/dsh-evolution-core/state/store
  */
 
-import { join } from 'node:path'
-import { evolutionHome } from '../state-store.ts'
-import { transactIo, type EvolutionIoLike } from '../io.ts'
+import type { EvolutionIoLike } from '../io.ts'
 import {
   emptyStateDocument,
   parseStateDocument,
@@ -21,17 +19,6 @@ import {
   type StateDocument,
   type StateDocumentSnapshot,
 } from './document.ts'
-import {
-  PROVIDER_STORE,
-} from './constants.ts'
-import { bindDocumentProvider } from './bind-document-provider.ts'
-import type {
-  CuratorStateRecord,
-  EvolutionStateStorage,
-  PendingRecord,
-  ReviewStateRecord,
-} from '../contract.ts'
-
 export type { StoredReviewState } from './document.ts'
 
 export interface StateStoreOptions {
@@ -72,41 +59,4 @@ export async function readStateStoreSnapshot(io: EvolutionIoLike, path: string):
   return snapshotStateDocument(await readStateDocument(io, path))
 }
 
-/**
- * Build the file-backed provider. All mutating methods are a single
- * `transactIo` RMW over the shared document; readers parse the current file,
- * never a cached copy.
- */
-export function createStateStoreProvider(options: StateStoreOptions): EvolutionStateStorage {
-  const file = options.path ?? join(options.home ?? evolutionHome(), 'state', 'store.json')
-  const io = options.io
-
-  const read = async (): Promise<StateDocument> => await readStateDocument(io, file)
-
-  const mutate = async <T>(task: (document: StateDocument) => T | Promise<T>): Promise<T> => {
-    let result: T
-    let ran = false
-    await transactIo(io, file, (current) => {
-      const document = parseStateDocument(current)
-      const outcome = task(document)
-      if (outcome instanceof Promise) {
-        return outcome.then((value) => {
-          result = value
-          ran = true
-          const next = serializeStateDocument(document)
-          return next === current ? current : next
-        })
-      }
-      result = outcome
-      ran = true
-      const next = serializeStateDocument(document)
-      return next === current ? current : next
-    })
-    if (!ran) throw new Error('evolution-state-store: transaction did not run the task')
-    return result!
-  }
-
-  return bindDocumentProvider({ name: PROVIDER_STORE, read, mutate })
-}
-
-export type { CuratorStateRecord, PendingRecord, ReviewStateRecord }
+export type { CuratorStateRecord, PendingRecord, ReviewStateRecord } from "../contract.ts"

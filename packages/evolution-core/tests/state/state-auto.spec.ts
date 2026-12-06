@@ -14,8 +14,8 @@ afterAll(() => {
   else process.env.DSH_HOME = previousDshHome
 })
 
-describe('state provider auto', () => {
-  it('uses domain before the migration marker and store after it', async () => {
+describe('state provider auto (v1 retired)', () => {
+  it('uses domain before the v2 marker', async () => {
     const root = await tempRoot('dsh-state-auto-')
     const evolution = join(root, 'evolution')
     process.env.DSH_HOME = root
@@ -25,11 +25,6 @@ describe('state provider auto', () => {
     const domain = ctx.evolutionStateStorage.provider('domain')
     await domain.saveCuratorState({ lastRunAt: 1, runCount: 2, lastSummary: 'on-domain', paused: false })
     expect(await ctx.evolutionState.loadCuratorState()).toMatchObject({ lastSummary: 'on-domain' })
-    // The marker is the explicit switch; a non-empty store image is required, so
-    // a half-migration cannot silently serve an empty authority.
-    await writeStateStoreSnapshot(ctx.evolutionIo.provider(), join(evolution, 'state', 'store.json'), { review: {}, curator: null, pending: {} })
-    await ctx.evolutionIo.provider().writeText(join(evolution, 'state', STATE_MIGRATION_MARKER), JSON.stringify({ target: 'store' }))
-    expect(await ctx.evolutionState.loadCuratorState()).toBeNull()
   })
 
   it('refuses a v2 activation that appears while the host is running', async () => {
@@ -43,53 +38,23 @@ describe('state provider auto', () => {
     expect(() => ctx.evolutionState.loadCuratorState()).toThrow(/restart the host/)
   })
 
-  it('mounts before the store provider and validates on the first operation', async () => {
-    const root = await tempRoot('dsh-state-auto-order-')
+  it('refuses a legacy v1 store that no row promoted instead of serving domain over it', async () => {
+    const root = await tempRoot('dsh-state-v1-unpromoted-')
     const evolution = join(root, 'evolution')
     process.env.DSH_HOME = root
-    const ctx = await mountStateStack(evolution, { activationReady: false })
-    await writeStateStoreSnapshot(ctx.evolutionIo.provider(), join(evolution, 'state', 'store.json'), { review: {}, curator: null, pending: {} })
-    await ctx.evolutionIo.provider().writeText(join(evolution, 'state', STATE_MIGRATION_MARKER), JSON.stringify({ target: 'store' }))
-    // The state row mounts before the store provider row; it must not throw here.
+    const ctx = await mountStateStack(evolution)
+    const io = ctx.evolutionIo.provider()
+    await writeStateStoreSnapshot(io, join(evolution, 'state', 'store.json'), { review: {}, curator: null, pending: {} })
+    await io.writeText(join(evolution, 'state', STATE_MIGRATION_MARKER), JSON.stringify({ target: 'store' }))
     await ctx.plugin(EvolutionState, { provider: 'auto' })
-    await ctx.plugin(StorePlugin)
-    expect(await ctx.evolutionState.loadCuratorState()).toBeNull()
+    expect(() => ctx.evolutionState.loadCuratorState()).toThrow(/legacy v1 store is present but not promoted/)
   })
 
-  it('refuses an explicit store pin without the migration marker', async () => {
+  it('refuses the retired v1 store pin', async () => {
     const root = await tempRoot('dsh-state-pin-store-')
     const evolution = join(root, 'evolution')
     process.env.DSH_HOME = root
-    const ctx = await mountStateStack(evolution, { activationReady: false })
-    await ctx.plugin(StorePlugin)
-    await expect(ctx.plugin(EvolutionState, { provider: 'store' })).rejects.toThrow(/migration marker is missing/)
-  })
-
-  it('quarantines a marker whose store has a corrupt nested record', async () => {
-    const root = await tempRoot('dsh-state-marker-depth-')
-    const evolution = join(root, 'evolution')
-    process.env.DSH_HOME = root
-    const ctx = await mountStateStack(evolution, { activationReady: false })
-    await ctx.evolutionIo.provider().writeText(join(evolution, 'state', 'store.json'), JSON.stringify({ version: 1, review: { s1: {} }, pending: {}, curator: null }))
-    await ctx.evolutionIo.provider().writeText(join(evolution, 'state', STATE_MIGRATION_MARKER), JSON.stringify({ target: 'store' }))
-    // C5-04: one bad row no longer makes the whole store unreadable; it is
-    // quarantined and preserved across the next write.
-    await ctx.plugin(StorePlugin)
-    await ctx.plugin(EvolutionState, { provider: 'auto' })
-    expect(await ctx.evolutionState.loadReviewState('s1')).toBeNull()
-    expect(await ctx.evolutionState.loadCuratorState()).toBeNull()
-  })
-
-  it('fails loud when the marker exists but the store is missing', async () => {
-    const root = await tempRoot('dsh-state-auto-half-')
-    const evolution = join(root, 'evolution')
-    process.env.DSH_HOME = root
-    const ctx = await mountStateStack(evolution, { activationReady: false })
-    await ctx.plugin(StorePlugin)
-    await ctx.plugin(EvolutionState, { provider: 'auto' })
-    await ctx.evolutionIo.provider().writeText(join(evolution, 'state', STATE_MIGRATION_MARKER), JSON.stringify({ target: 'store' }))
-    expect(() => ctx.evolutionState.loadCuratorState()).toThrow(/unreadable|missing|invalid/)
-    await ctx.evolutionIo.provider().writeText(join(evolution, 'state', 'store.json'), '   \n')
-    expect(() => ctx.evolutionState.loadCuratorState()).toThrow(/unreadable|invalid/)
+    const ctx = await mountStateStack(evolution)
+    await expect(ctx.plugin(EvolutionState, { provider: 'store' })).rejects.toThrow(/provider "store" \(v1\) is retired/)
   })
 })

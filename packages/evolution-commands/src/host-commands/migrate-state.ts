@@ -1,16 +1,15 @@
 /**
  * `/evolution migrate state [--dry-run]`.
  *
- * The one explicit data-migration entry point: it reads the mounted domain provider
- * (or opens the domain when the row is not mounted yet), writes a complete file
- * StateStore snapshot, and never deletes the old data. The host owner decides when
- * to switch `evolution-state.provider` to `store`.
+ * The one explicit data-migration entry point: it reads the mounted domain (or
+ * the legacy v1 store) and stages a complete MVCC v2 snapshot; the next host
+ * start promotes it. The v1 provider is retired, so `--to v2` is the only target.
  * @module evolution-commands/src/host-commands/migrate-state
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { CommandResult } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { evolutionHome } from '@deepseek-ai/dsh-evolution-core'
-import { migrateDomainToStore, migrateStateToV2, revertStateToLegacy } from '@deepseek-ai/dsh-evolution-core/state/migrate'
+import { migrateStateToV2, revertStateToLegacy } from '@deepseek-ai/dsh-evolution-core/state/migrate'
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import { join } from 'node:path'
 import { hostCommandText } from '../host-locale.ts'
@@ -83,20 +82,18 @@ export function runMigrateStateCommand(context: MigrateStateContext): CommandRes
             projectionJournal: join(discoveryRoot, 'projection-journal.json'),
             viewSnapshots: join(discoveryRoot, 'view-snapshots.json'),
           }
-          const result = to === 'v2'
-            ? await migrateStateToV2(scoped, {
-              io,
-              home: evolutionHome(),
-              dryRun,
-              stage: true,
-              ...(skillsRoot === undefined ? {} : { skillsRoot }),
-              ...(memoryRoot === undefined ? {} : { memoryRoot }),
-              ...(discoveryPaths === undefined ? {} : { discoveryPaths }),
-              ...(feedbackPath === undefined ? {} : { feedbackPath }),
-            })
-            : await migrateDomainToStore(scoped, { io, home: evolutionHome(), dryRun })
+          const result = await migrateStateToV2(scoped, {
+            io,
+            home: evolutionHome(),
+            dryRun,
+            stage: true,
+            ...(skillsRoot === undefined ? {} : { skillsRoot }),
+            ...(memoryRoot === undefined ? {} : { memoryRoot }),
+            ...(discoveryPaths === undefined ? {} : { discoveryPaths }),
+            ...(feedbackPath === undefined ? {} : { feedbackPath }),
+          })
           const values = { review: result.reviewSessions, pending: result.pending, curator: result.curator ? 'yes' : 'no', path: result.path }
-          const staged = to === 'v2' && !dryRun && 'commitId' in result && result.commitId === ''
+          const staged = !dryRun && 'commitId' in result && result.commitId === ''
           let text = hostCommandText(context.locale, staged
             ? 'command.migrate state.staged'
             : dryRun ? 'command.migrate state.dry' : 'command.migrate state.done', values)

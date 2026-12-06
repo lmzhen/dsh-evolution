@@ -18,7 +18,7 @@ import { evolutionHome, evolutionRoot } from '../state-store.ts'
 import { memoryRoot } from '../memory-store.ts'
 import { suppressedFile, usageFile } from '../usage.ts'
 import type { EvolutionIoLike } from '../io.ts'
-import { readStateStoreSnapshot, writeStateStoreSnapshot, type StateStoreSnapshot, type StoredReviewState } from './store.ts'
+import { readStateStoreSnapshot, type StateStoreSnapshot, type StoredReviewState } from './store.ts'
 import { emptyStateDocument } from './document.ts'
 import { StoreKernel } from '../store/store-kernel.ts'
 import type { StoreWriterFence } from '../store/types.ts'
@@ -115,80 +115,6 @@ async function readDomainSnapshot(ctx: Context): Promise<StateStoreSnapshot> {
 }
 
 export { STATE_MIGRATION_MARKER }
-
-/**
- * Migrate the three state tables. The store file is published with
- * create-if-absent, so a stale rerun cannot overwrite a newer store.
- */
-async function migrateDomainToStoreUnlocked(ctx: Context, options: StateMigrationOptions): Promise<StateMigrationResult> {
-  const home = options.home ?? evolutionHome()
-  const storePath = join(home, 'state', 'store.json')
-  const markerPath = join(home, 'state', STATE_MIGRATION_MARKER)
-  const io = options.io
-  if (await io.exists(storePath)) {
-    try {
-      const existing = await readStateStoreSnapshot(io, storePath)
-      const recovered: StateMigrationResult = {
-        reviewSessions: Object.keys(existing.review).length,
-        pending: Object.keys(existing.pending).length,
-        curator: existing.curator !== null,
-        path: storePath,
-        dryRun: options.dryRun === true,
-      }
-      if (options.dryRun === true) return recovered
-      if (!(await io.exists(markerPath))) {
-        await io.writeText(markerPath, JSON.stringify({
-          migratedAt: new Date(options.now?.() ?? Date.now()).toISOString(),
-          source: 'domain-store-recovered',
-          target: 'store',
-          reviewSessions: recovered.reviewSessions,
-          pending: recovered.pending,
-          curator: recovered.curator,
-        }, null, 2) + '\n')
-      }
-      return recovered
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('refusing to overwrite')) throw error
-      throw new Error('evolution-state-migrate: store already exists; refusing to overwrite it: ' + storePath)
-    }
-  }
-  // Read the legacy domain through one helper shared with the v2 migration.
-  const snapshot = await readDomainSnapshot(ctx)
-  const review = snapshot.review
-  const pending = snapshot.pending
-  const curator = snapshot.curator
-  const result: StateMigrationResult = {
-    reviewSessions: Object.keys(review).length,
-    pending: Object.keys(pending).length,
-    curator: curator !== null,
-    path: storePath,
-    dryRun: options.dryRun === true,
-  }
-  if (options.dryRun === true) return result
-  await writeStateStoreSnapshot(io, storePath, { review, curator, pending })
-  await io.writeText(markerPath, JSON.stringify({
-    migratedAt: new Date(options.now?.() ?? Date.now()).toISOString(),
-    source: 'domain',
-    target: 'store',
-    reviewSessions: result.reviewSessions,
-    pending: result.pending,
-    curator: result.curator,
-  }, null, 2) + '\n')
-  return result
-}
-
-
-/**
- * Public entry: hold the same cross-process state.lock every EvolutionState
- * operation holds, so no state write can interleave between the snapshot read
- * and the marker publish.
- */
-export async function migrateDomainToStore(ctx: Context, options: StateMigrationOptions): Promise<StateMigrationResult> {
-  const home = options.home ?? evolutionHome()
-  await mkdir(home, { recursive: true })
-  const fence = options.fence ?? liveHomeFence(ctx, home)
-  return await withWrite({ fence, fileLock: async task => await withPlatformFileLock(join(home, 'state.lock'), task) }, () => migrateDomainToStoreUnlocked(ctx, { ...options, home, fence }))
-}
 
 /** Result of the explicit v2 migration; `source` names the authority the document was read from. */
 export interface StateV2MigrationResult extends StateMigrationResult {

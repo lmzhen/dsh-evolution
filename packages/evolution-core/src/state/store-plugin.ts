@@ -1,10 +1,9 @@
 /**
  * Cordis row for the file StateStore provider.
  *
- * The provider is registered but not selected until `EvolutionState` sees the
- * migration marker (or is pinned to `store`). This lets `/evolution migrate state`
- * publish the snapshot while the host is still running on the old domain, then
- * the next restart selects the store without a second command.
+ * A legacy v1 store (marker + store.json) is promoted to the MVCC authority on
+ * startup; the v1 provider itself is retired, so no process ever serves the v1
+ * bytes as an authority again.
  * @module @deepseek-ai/dsh-evolution-core/state/store-plugin
  */
 import type { Context } from '@deepseek-ai/cordis'
@@ -14,7 +13,6 @@ import { evolutionHome } from '../state-store.ts'
 import { evolutionIoAdapter } from '../io.ts'
 import type {} from '../io-registry.ts'
 import type {} from './storage.ts'
-import { createStateStoreProvider } from './store.ts'
 import { createStateV2Provider } from './v2-provider.ts'
 import { activatePendingStateV2, migrateStateToV2 } from './migrate.ts'
 import { STATE_MIGRATION_MARKER } from './constants.ts'
@@ -49,11 +47,6 @@ export async function apply(ctx: Context): Promise<void> {
   // A fresh provider per apply: HMR may replace the IO provider, and a cached
   // provider would keep reading through the disposed one. The effect cleanup
   // unregisters this exact object before the next apply registers its own.
-  const activeAfterMigration = readStoreActivation(home)
-  if (activeAfterMigration?.mode !== 'store-v2') {
-    const provider = createStateStoreProvider({ io, home })
-    ctx.effect(() => ctx.evolutionStateStorage.registerProvider(provider), 'evolution-state-store.provider')
-  }
   // R2: the MVCC provider is registered but never auto-selected until the
   // explicit v2 marker exists. Its fence is resolved per use so HMR/late
   // authority provisioning cannot freeze a stale writer lock.
