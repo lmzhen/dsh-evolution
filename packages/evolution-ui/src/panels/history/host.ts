@@ -14,7 +14,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 // Activates the Context merges this row reads. Type-only: the platform packages stay dev-time edges.
 import type {} from '@deepseek-ai/dsh-evolution-curator'
-import { newRunRegistry, evolutionHome, runStorePortIfV2, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { newRunRegistry, evolutionHome, createRunStorePort, isStoreV2Active, liveStoreService, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import { join } from 'node:path'
 import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import { makeSkillHistoryRoutes } from './routes.ts'
@@ -43,7 +43,9 @@ export function apply(ctx: Context): void {
     if (ioRegistry === undefined) return null
     const io = ioRegistry.provider()
     const home = evolutionHome()
-    const store = runStorePortIfV2(ctx, io, home)
+    const storeService = liveStoreService(ctx)()
+    if (isStoreV2Active(home) && storeService === undefined) throw new Error('run-registry: evolutionStore service is required while the v2 store is active')
+    const store = storeService === undefined ? undefined : createRunStorePort(storeService)
     const registry = newRunRegistry({ io, home, ...(store === undefined ? {} : { store }) })
     const loaded = await registry.load()
     return loaded.ok ? registry.runs('governance') : null

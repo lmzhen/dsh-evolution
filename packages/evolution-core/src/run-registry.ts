@@ -46,7 +46,6 @@ import type { EvolutionIoLike } from './io.ts'
 import type { RunOutcome } from './contract.ts'
 import { guardLegacyActivation } from './store/activation-guard.ts'
 import { type DomainCodec, type StoreService } from './store/service.ts'
-import { isStoreV2Active } from './state/activation.ts'
 export type { RunOutcome } from './contract.ts'
 
 /** The kinds of long-running work the registry tracks. */
@@ -213,42 +212,6 @@ export function parseRunIndexDocument(text: string | null): RunIndexDocument {
   const parsed = parseIndex(text)
   if (!parsed.ok) throw new Error('run-registry: index is not a run document')
   return { schemaVersion: RUNS_SCHEMA_VERSION, runs: parsed.records, foreign: parsed.foreign }
-}
-
-/** Select the MVCC run port only after the explicit v2 marker exists; otherwise the file stays the medium. */
-export function runStorePortIfV2(
-  ctx: { get?(name: string): unknown } | undefined,
-  _io: EvolutionIoLike,
-  home: string,
-  _fence?: { run<T>(body: () => Promise<T>): Promise<T> } | undefined,
-): RunStorePort | undefined {
-  if (!isStoreV2Active(home)) return undefined
-  // R7e: when the composition mounted the one surface service, the run index
-  // uses its declared maintain.* commands instead of opening a second kernel.
-  // Resolve it per operation: HMR may replace the service after this port exists.
-  type RunService = {
-    query?(commandId: string, domains?: readonly string[]): Promise<{ snapshot: { domains: { runs?: unknown } } }>
-    transact?(domain: string, codec: unknown, change: (current: never) => unknown): Promise<unknown>
-  }
-  const resolveService = (): RunService | undefined => ctx?.get?.('evolutionStore') as RunService | undefined
-  // S3b-2: v2 is explicit — a run port without the mounted store service must
-  // fail loud, never open a second kernel and write a parallel commit graph.
-  const noService = (): never => {
-    throw new Error('run-registry: evolutionStore service is required while the v2 store is active')
-  }
-  return {
-    async read() {
-      const service = resolveService()
-      if (service?.query === undefined) return noService()
-      const result = await service.query('maintain.status', ['runs'])
-      return result.snapshot.domains.runs === undefined ? null : result.snapshot.domains.runs as RunIndexDocument
-    },
-    async write(task) {
-      const service = resolveService()
-      if (service?.transact === undefined) return noService()
-      await service.transact('runs', runIndexCodec, task)
-    },
-  }
 }
 
 /** Options for {@link newRunRegistry}. */

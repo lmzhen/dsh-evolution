@@ -9,7 +9,7 @@ import { createEngineScreening, createProcessEngineScreen, type EngineScreenPort
 import { createEngineRunner, type EvolutionLlmLike } from './adapters/model-runner.ts'
 import { resolveRetrievalCredentials } from './domain/retrieval-credentials.ts'
 import { commandsPort, settingsPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
-import { authorityFrom, createSubagentChannel, evolutionHome, evolutionIoAdapter, homeFenceFrom, liveHomeFence, liveStoreService, mergeIoIfV2, newRunRegistry, reportsSweepLockTarget, runStorePortIfV2, sweepReports, transactIo, type EvolutionIoLike, type PolicyStageFields } from '@deepseek-ai/dsh-evolution-core'
+import { authorityFrom, createSubagentChannel, evolutionHome, evolutionIoAdapter, homeFenceFrom, liveHomeFence, liveStoreService, createRunStorePort, isStoreV2Active, mergeIoIfV2, newRunRegistry, reportsSweepLockTarget, sweepReports, transactIo, type EvolutionIoLike, type PolicyStageFields } from '@deepseek-ai/dsh-evolution-core'
 import { type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { newSkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-platform/http-routes'
@@ -214,7 +214,9 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
       if (!migration.ok) return migration
       return { ok: true as const, migrated: migration.migrated }
     })().catch(error => ({ ok: false as const, code: 'merge-state-migration-blocked' as const, message: error instanceof Error ? error.message : String(error) }))
-    const runStore = runStorePortIfV2(ctx, io, home, homeFence)
+    const storeService = liveStoreService(ctx)()
+    if (isStoreV2Active(home) && storeService === undefined) throw new Error('run-registry: evolutionStore service is required while the v2 store is active')
+    const runStore = storeService === undefined ? undefined : createRunStorePort(storeService)
     const runs = newRunRegistry({ io, home, ...(runStore === undefined ? {} : { store: runStore }), warn: (message) => { ctx.logger.warn(message) }, ...(homeFence === undefined ? {} : { fence: homeFence }) })
     ctx.effect(() => {
       const host = ctx as unknown as { on(name: string, listener: (event: { action?: string }) => void): () => void }
