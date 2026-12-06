@@ -3754,7 +3754,7 @@ export class SkillLibrary {
         return { ok: false, message: '拒绝目录树变更：无法安全预读 ' + write.target + '（' + (error instanceof Error ? error.message : String(error)) + '）；未执行任何写入' }
       }
       if (Buffer.byteLength(write.content, 'utf8') > this.limits.maxSkillFileBytes) {
-        return { ok: false, message: '写入超过 ' + this.limits.maxSkillFileBytes + ' 字节：' + write.target }
+        return { ok: false, message: '写入超过 ' + String(this.limits.maxSkillFileBytes) + ' 字节：' + write.target }
       }
       const threat = this.contentThreatBlock(write.content)
       if (threat) return { ok: false, message: threat }

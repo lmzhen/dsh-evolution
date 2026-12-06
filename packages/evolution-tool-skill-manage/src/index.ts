@@ -810,7 +810,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         ...operation,
         name: report.source,
         extract: report.parts.map(part => ({ heading: part.heading, ...(part.anchor.start === undefined ? {} : { start: part.anchor.start }), ...(part.anchor.end === undefined ? {} : { end: part.anchor.end }), to_skill: report.owner.name as string })),
-        ...(report.outcome === 'extract' || report.outcome === 'mixed' ? { outcome: report.outcome } : {}),
+        outcome: report.outcome,
         owner_covers: true,
       }
     }
@@ -1150,7 +1150,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           const io = registry?.provider()
           if (io === undefined) return { ok: false, message: 'proposal_id 需要 evolutionIo 提供者。', skills: [] }
           const report = await readProposalReport(io, args.proposal_id as string)
-          if (report === null) return { ok: false, message: '找不到 extract proposal：' + args.proposal_id, skills: [] }
+          if (report === null) return { ok: false, message: '找不到 extract proposal：' + String(args.proposal_id), skills: [] }
           if (report.outcome === 'keep') return { ok: false, message: '该 proposal 的结论是 keep，没有可应用提取。', skills: [] }
           if (report.outcome === 'owner-gap' || report.owner.mode !== 'covered' || report.owner.name === undefined) {
             return { ok: false, message: '该 proposal 未覆盖 owner（owner-gap），不能应用。', skills: [] }
@@ -1167,7 +1167,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         }
         const storedPlan = args.staged_extract_plan
         const built = storedPlan !== undefined && typeof storedPlan === 'object' && typeof (storedPlan as { source?: unknown }).source === 'string'
-          ? { ok: true as const, plan: storedPlan, candidates: [] as Array<never>, warnings: (storedPlan as unknown as SkillPlan).warnings }
+          ? { ok: true as const, plan: storedPlan, candidates: [] as Array<never>, warnings: storedPlan.warnings }
           : await buildExtractPlanFromLibrary(library, {
             source,
             items,

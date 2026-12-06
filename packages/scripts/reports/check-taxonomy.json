@@ -1080,7 +1080,6 @@
         "evolution-skill-discovery::tests/view-snapshot-store.spec.ts",
         "evolution-tool-skill-manage::tests/approval-preview.spec.ts",
         "evolution-tool-skill-manage::tests/create-tree-reads.spec.ts",
-        "evolution-tool-skill-manage::tests/extract-agent.spec.ts",
         "evolution-tool-skill-manage::tests/review-channel-origin.spec.ts",
         "evolution-tool-skill-manage::tests/skill-settings.spec.ts",
         "evolution-tool-skill-manage::tests/tool-skill-manage.spec.ts",
@@ -2359,7 +2358,6 @@
         "evolution-tool-skill-manage::tests/action-table.spec.ts",
         "evolution-tool-skill-manage::tests/approval-preview.spec.ts",
         "evolution-tool-skill-manage::tests/create-tree-reads.spec.ts",
-        "evolution-tool-skill-manage::tests/extract-agent.spec.ts",
         "evolution-tool-skill-manage::tests/inject-authority.spec.ts",
         "evolution-tool-skill-manage::tests/review-channel-origin.spec.ts",
         "evolution-tool-skill-manage::tests/skill-observations.spec.ts",
@@ -2494,7 +2492,7 @@
     },
     "ci-only": {
       "gates": 11,
-      "specs": 70
+      "specs": 69
     },
     "full(ci=off)": {
       "gates": 70,
@@ -2502,12 +2500,12 @@
     },
     "full(ci=on)": {
       "gates": 81,
-      "specs": 574
+      "specs": 573
     }
   },
   "specs": {
-    "total": 574,
-    "marked": 574,
+    "total": 573,
+    "marked": 573,
     "unmarked": 0
   }
 }

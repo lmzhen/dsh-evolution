@@ -167,11 +167,11 @@ const rules = [
       },
       { kind: 'mustExist', files: ['scripts/install-layered.mjs'], message: 'missing scripts/install-layered.mjs' },
       {
-        kind: 'mustContain',
-        file: 'scripts/install-layered.mjs',
-        text: 'evolution-core/lib/composition/index.js',
-        message: 'install-layered.mjs does not import the built core composer (expected evolution-core/lib/composition/index.js)',
-      },
+      kind: 'mustNotContain',
+      file: 'scripts/install-layered.mjs',
+      text: 'evolution-core/lib/composition/index.js',
+      message: 'install-layered.mjs still imports the retired preset composer',
+    },
       {
         kind: 'mustNotContain',
         file: 'scripts/install-layered.mjs',

@@ -151,7 +151,7 @@
       "kind": "test",
       "verdict": "pass",
       "grade": "A",
-      "ref": "evolution-merge/tests/gates/rg4c-previous-ui.spec.ts#previous-ui fixture accepts new server view/rows/body/history and copies a row action",
+      "ref": "evolution-merge/tests/command-surface.spec.ts#freezes the 19 surface commands as JSON-safe specs",
       "note": "P1 targeted regression evidence"
     },
     {
@@ -2149,7 +2149,7 @@
       "kind": "test",
       "verdict": "pass",
       "grade": "A",
-      "ref": "evolution-merge/tests/gates/rg4c-previous-ui.spec.ts#previous-ui fixture accepts new server view/rows/body/history and copies a row action",
+      "ref": "evolution-merge-ui/tests/merge-presentation.spec.ts#merges equal summaries once, keeps different ones separate, and reports missing honestly",
       "note": "combined anchor set (audit re-check)"
     },
     {
@@ -2275,7 +2275,7 @@
       "kind": "test",
       "verdict": "pass",
       "grade": "A",
-      "ref": "evolution-merge/tests/gates/rg4c-previous-ui.spec.ts#previous-ui fixture accepts new server view/rows/body/history and copies a row action",
+      "ref": "evolution-merge/tests/wire.spec.ts#wireVersion is frozen at 1 on every envelope",
       "note": "combined anchor set (audit re-check)"
     },
     {

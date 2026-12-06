@@ -2192,7 +2192,6 @@
     "docs": [
       "scripts/checklists/index.md",
       "scripts/checklists/new-package.md",
-      "scripts/checklists/new-base.md",
       "scripts/checklists/new-command.md",
       "scripts/checklists/new-event.md",
       "scripts/checklists/new-consumer.md",

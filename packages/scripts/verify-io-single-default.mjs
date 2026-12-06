@@ -18,8 +18,8 @@ if (ioNode === null) failures.push('io-node.ts is missing')
 else if (!ioNode.includes('{ default: true }')) failures.push('io-node must declare the one default provider')
 
 const ioPlatform = read('evolution-core/src/io-platform.ts')
-if (ioPlatform === null) failures.push('io-platform.ts is missing')
-else if (ioPlatform.includes('{ default: true }')) failures.push('io-platform must not declare a second default')
+// io-platform was retired in 0.66; if a branch reintroduces it, it still must not declare a default.
+if (ioPlatform !== null && ioPlatform.includes('{ default: true }')) failures.push('io-platform must not declare a second default')
 
 const bundleRows = read('scripts/bundle-rows.json')
 if (bundleRows === null) failures.push('bundle-rows.json is missing')
