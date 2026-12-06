@@ -4,7 +4,7 @@ Shared library for the evolution family: skill and memory stores, write kernels 
 
 The root entry is a library, not a user-facing command. The package also exposes `./composition`, `./subagent`, `./http-routes`, `./restrictor`, and `./runtime` subpaths.
 
-The `./io-platform` subpath adapts the platform filesystem service (`ctx.fs`) to the family's existing `EvolutionIoLike` seam. It is the production backend used by the shipped composition rows; `./io-node` remains available for tests and standalone consumers as the legacy local backend.
+`./io-node` is the family's file backend and is the only provider mounted by the shipped composition rows. The platform `ctx.fs` does not support directory copy/rename, so it is not a second production backend for the skill tree; workspace file access stays in the platform adapter.
 
 The former `./platform` compatibility barrel is removed: feature packages import port types from `@lmzhen/dsh-evolution-platform/contract`, port functions from `@lmzhen/dsh-evolution-platform/ports`, and host runtime helpers from `@lmzhen/dsh-evolution-platform/values`. `./runtime` no longer mounts `evolutionPlatform`; the bundle's `evolution-platform` row owns it and mounts before core/runtime.
 

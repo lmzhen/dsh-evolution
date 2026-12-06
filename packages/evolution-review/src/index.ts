@@ -33,7 +33,7 @@ import type { LiveValue } from '@deepseek-ai/dsh-evolution-core'
 // evolution-core's tool-dispatch module, which owns the event types, the
 // per-dispatch dedup and the skill-read tool names. This file matches on
 // `ToolDispatchSignal` fields instead of on an event type.
-import { classifySessionEvent, paramRowId, readDispatchSignal, sessionAudited, sessionTurnSignals } from '@deepseek-ai/dsh-evolution-core'
+import { classifySessionEvent, paramRowId, sessionAudited, sessionTurnSignals } from '@deepseek-ai/dsh-evolution-core'
 
 import { isReviewNotice, noticeAfter, REVIEW_RESULT_SUMMARY, type NoticeEventKind, type NoticeMessage, type ReviewNotice } from './review-notice.ts'
 
@@ -391,7 +391,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // arrive. Re-reading the session log at every review was the last synchronous log read; the
   // platform's `deriveMessages()` carries native tool blocks, but a PTC sub-dispatch is log-only
   // (it never becomes a message), so the family keeps its own tail instead of losing that evidence.
-  const dispatchDigest = sessionState.add('dispatchDigest', new Map<SessionId, ReviewDispatchFrame[]>())
   // P3 (v15): per-mount one-shot for the stateless warn (was module-level).
   let statelessReviewStateWarned = false
   // S2-8 (FLOW1-3): the mark was withheld because human input was queued ahead.
@@ -646,7 +645,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // G6-S2/W8 fold: a plugin record is not evidence and not a turn boundary — it is tolerated
     // read-only and never enters the dispatch digest (one classifier: core session-fold).
     if (classifySessionEvent(event) === 'plugin-record') return
-    appendDispatchFrame(dispatchDigest, session.id, event)
     // S2.2 (v37): `{ kind: 'user' }` is the platform's attestation of human
     // input and ends the review window; plugin notices (our prompt included)
     // never do. `data` crosses the durable log, so the guard tolerates garbage.
@@ -669,7 +667,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // maps below and nothing else (cumulativeToolCalls was listed twice, a copy-paste residue that
     // would have hidden a missing map behind a duplicate).
     const sweepDue = cumulativeToolCalls.size >= COUNTER_SWEEP_THRESHOLD
-      || dispatchDigest.size >= COUNTER_SWEEP_THRESHOLD
       || completionInjected.size >= COUNTER_SWEEP_THRESHOLD
       || pendingCadenceReviews.size >= COUNTER_SWEEP_THRESHOLD
       || pendingCadenceWarned.size >= COUNTER_SWEEP_THRESHOLD
@@ -678,7 +675,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     if (sweepDue) {
       const isAlive = (id: SessionId): boolean => agentsPort(ctx)?.get(id) !== undefined
       sweepDeadSessionEntries(cumulativeToolCalls, isAlive)
-      sweepDeadSessionEntries(dispatchDigest, isAlive)
       sweepDeadSessionEntries(completionInjected, isAlive)
       sweepDeadSessionEntries(pendingCadenceReviews, isAlive)
       sweepDeadSessionEntries(pendingCadenceWarned, isAlive)
@@ -1567,45 +1563,6 @@ export function shouldCompletionReview(reason: { kind?: string } | undefined, se
 const COUNTER_SWEEP_THRESHOLD = 128
 
 /**
- * Dispatch frames kept per session for the review digest.
- *
- * The digest renders at most 12 tool lines and pairs a result with the call that opened it, so 128
- * frames (≈64 dispatches) is far more than the renderer can spend — and unlike the whole-log scan it
- * replaced, the memory this holds is bounded per session rather than proportional to the log.
- */
-const DISPATCH_DIGEST_FRAMES = 128
-
-/** One dispatch frame the review digest can render (a native call/result or a PTC sub-dispatch). */
-interface ReviewDispatchFrame {
-  readonly type: string
-  /** Session seq of the frame, so a plan can cite a real `event_seq`. */
-  readonly seq?: number
-  readonly data?: unknown
-}
-
-/**
- * Keep one dispatch-relevant frame in a session's bounded digest.
- *
- * A frame is kept when the family's dispatch vocabulary recognizes it as opening a dispatch
- * (`readDispatchSignal`) or as answering one (`resultCallIdOf`) — the two shapes the digest renders.
- * Everything else (message frames, boundaries, chunks) is not evidence and is not copied.
- * @param digest - the per-session digest map.
- * @param id - the owning session.
- * @param event - the committed session event.
- */
-function appendDispatchFrame(
-  digest: Map<SessionId, ReviewDispatchFrame[]>,
-  id: SessionId,
-  event: { type: string; seq?: number; data?: unknown },
-): void {
-  if (readDispatchSignal(event) === null && resultCallIdOf(event) === null) return
-  const frames = digest.get(id) ?? []
-  frames.push({ type: event.type, ...event.seq === undefined ? {} : { seq: event.seq }, ...event.data === undefined ? {} : { data: event.data } })
-  if (frames.length > DISPATCH_DIGEST_FRAMES) frames.splice(0, frames.length - DISPATCH_DIGEST_FRAMES)
-  digest.set(id, frames)
-}
-
-/**
  * Remove every entry whose session is no longer live (rc.42 audit P1-10):
  * `cumulativeToolCalls` / `completionInjected` / `pendingCadenceReviews` are keyed by
  * SessionId with no platform session-end hook to prune against, so they grew
@@ -1621,27 +1578,4 @@ export function sweepDeadSessionEntries<K>(entries: Map<K, unknown> | Set<K>, is
     }
   }
   return removed
-}
-
-
-
-
-/**
- * The call one log event ANSWERS, in either platform vocabulary.
- *
- * A native tool-result event names its call inside the message (`message.source`,
- * the shape `createToolResultMessage` produces — llm/src/message.ts:258), and a
- * PTC settle event carries `isError` plus the outcome `content` on its own
- * payload. Classified structurally, from the payload, so this file never
- * discriminates on a dispatch event type (arch guard N11).
- * @param event - one persisted session event.
- * @returns the answered call id, or `null` when the event carries no outcome.
- */
-function resultCallIdOf(event: { type?: string; data?: unknown } | undefined): string | null {
-  const data = event?.data as { message?: { source?: { callId?: unknown } }; subCallId?: unknown; isError?: unknown } | null | undefined
-  if (data === undefined || data === null) return null
-  const native = data.message?.source?.callId
-  if (typeof native === 'string') return native
-  if (typeof data.subCallId === 'string' && typeof data.isError === 'boolean') return data.subCallId
-  return null
 }

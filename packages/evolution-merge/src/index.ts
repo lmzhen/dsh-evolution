@@ -15,7 +15,6 @@ import { newSkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import { loadMergeState } from './state.ts'
 import { pairLedger } from './domain/pair-ledger.ts'
-import { legacyToV3 } from './domain/row-v3-bridge.ts'
 import { readV4Readiness } from './domain/schema4.ts'
 import { readMergeSnapshot } from './domain/merge-snapshot.ts'
 import type { HistoryItem } from './domain/merge-snapshot.ts'
@@ -213,8 +212,7 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
     const ready = (async () => {
       const migration = await migrateMergeStateToV4(io, home, homeFence)
       if (!migration.ok) return migration
-      const loaded = await loadMergeState(io, home)
-      return { ok: true as const, schema: 3 as const, migrated: migration.migrated, state: { schemaVersion: 3 as const, rows: loaded.state.rows.map(legacyToV3).filter((row): row is NonNullable<typeof row> => row !== null) }, quarantine: [], report: null }
+      return { ok: true as const, migrated: migration.migrated }
     })().catch(error => ({ ok: false as const, code: 'merge-state-migration-blocked' as const, message: error instanceof Error ? error.message : String(error) }))
     const runStore = runStorePortIfV2(ctx, io, home, homeFence)
     const runs = newRunRegistry({ io, home, ...(runStore === undefined ? {} : { store: runStore }), warn: (message) => { ctx.logger.warn(message) }, ...(homeFence === undefined ? {} : { fence: homeFence }) })

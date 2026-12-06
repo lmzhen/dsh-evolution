@@ -1,8 +1,8 @@
 {
   "generatedBy": "gen-test-lines.mjs",
-  "measuredAt": "2026-12-05T22:51:33.351Z",
-  "tree": "61531adc1",
-  "specDigest": "85814803f50e5e24acb77ed9bbb8192400b8c658ea1c885934d496e6f41a8524",
+  "measuredAt": "2026-12-06T08:11:32.805Z",
+  "tree": "3165f4759",
+  "specDigest": "007a4cc93082c8a921ffa3aad1cbe69706a1afe7a4b68ed93f1efea82d1b5faa",
   "testLines": [
     {
       "spec": "packages/evolution-activity/tests/learning-graph/graph.spec.ts",
@@ -113,26 +113,6 @@
       "reasonRef": "packages/evolution-commands/tests/doctor.spec.ts:1",
       "expiry": "0.66.0",
       "owner": "evolution-commands"
-    },
-    {
-      "spec": "packages/evolution-core/tests/io-platform.domain.spec.ts",
-      "id": "@deepseek-ai/dsh-fs-local",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-core/tests/io-platform.domain.spec.ts:1",
-      "expiry": "0.66.0",
-      "owner": "evolution-core"
-    },
-    {
-      "spec": "packages/evolution-core/tests/io-platform.integration.spec.ts",
-      "id": "@deepseek-ai/dsh-fs-local",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-core/tests/io-platform.integration.spec.ts:1",
-      "expiry": "0.66.0",
-      "owner": "evolution-core"
     },
     {
       "spec": "packages/evolution-core/tests/opt-in.spec.ts",

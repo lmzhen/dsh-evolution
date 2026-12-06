@@ -123,9 +123,7 @@
         "evolution-core::tests/health-baseline.spec.ts",
         "evolution-core::tests/home-fence.spec.ts",
         "evolution-core::tests/instance-scope.spec.ts",
-        "evolution-core::tests/io-platform.spec.ts",
         "evolution-core::tests/jobs.spec.ts",
-        "evolution-core::tests/kernel-contracts.spec.ts",
         "evolution-core::tests/learn-prompt.spec.ts",
         "evolution-core::tests/lease-store.spec.ts",
         "evolution-core::tests/model-surface-ledger.spec.ts",
@@ -171,7 +169,6 @@
         "evolution-core::tests/skill-store-append.spec.ts",
         "evolution-core::tests/skill-store-authority-lock.spec.ts",
         "evolution-core::tests/skill-target-locks.spec.ts",
-        "evolution-core::tests/skill-write-intent.spec.ts",
         "evolution-core::tests/skill-write-service.spec.ts",
         "evolution-core::tests/state-store.spec.ts",
         "evolution-core::tests/state/activation.spec.ts",
@@ -495,12 +492,8 @@
         "evolution-core::tests/health-baseline.spec.ts",
         "evolution-core::tests/home-fence.spec.ts",
         "evolution-core::tests/instance-scope.spec.ts",
-        "evolution-core::tests/io-platform.domain.spec.ts",
-        "evolution-core::tests/io-platform.integration.spec.ts",
-        "evolution-core::tests/io-platform.spec.ts",
         "evolution-core::tests/io.spec.ts",
         "evolution-core::tests/jobs.spec.ts",
-        "evolution-core::tests/kernel-contracts.spec.ts",
         "evolution-core::tests/learn-prompt.spec.ts",
         "evolution-core::tests/lease-store.spec.ts",
         "evolution-core::tests/library-limits-guard.spec.ts",
@@ -593,7 +586,6 @@
         "evolution-core::tests/skill-target-locks.spec.ts",
         "evolution-core::tests/skill-transaction.spec.ts",
         "evolution-core::tests/skill-tree-epoch.spec.ts",
-        "evolution-core::tests/skill-write-intent.spec.ts",
         "evolution-core::tests/skill-write-plan.spec.ts",
         "evolution-core::tests/skill-write-service.spec.ts",
         "evolution-core::tests/snapshot-restore-postcopy-list.spec.ts",
@@ -1254,12 +1246,8 @@
         "evolution-core::tests/health-baseline.spec.ts",
         "evolution-core::tests/home-fence.spec.ts",
         "evolution-core::tests/instance-scope.spec.ts",
-        "evolution-core::tests/io-platform.domain.spec.ts",
-        "evolution-core::tests/io-platform.integration.spec.ts",
-        "evolution-core::tests/io-platform.spec.ts",
         "evolution-core::tests/io.spec.ts",
         "evolution-core::tests/jobs.spec.ts",
-        "evolution-core::tests/kernel-contracts.spec.ts",
         "evolution-core::tests/learn-prompt.spec.ts",
         "evolution-core::tests/lease-store.spec.ts",
         "evolution-core::tests/library-limits-guard.spec.ts",
@@ -1352,7 +1340,6 @@
         "evolution-core::tests/skill-target-locks.spec.ts",
         "evolution-core::tests/skill-transaction.spec.ts",
         "evolution-core::tests/skill-tree-epoch.spec.ts",
-        "evolution-core::tests/skill-write-intent.spec.ts",
         "evolution-core::tests/skill-write-plan.spec.ts",
         "evolution-core::tests/skill-write-service.spec.ts",
         "evolution-core::tests/snapshot-restore-postcopy-list.spec.ts",
@@ -1944,12 +1931,8 @@
         "evolution-core::tests/health-baseline.spec.ts",
         "evolution-core::tests/home-fence.spec.ts",
         "evolution-core::tests/instance-scope.spec.ts",
-        "evolution-core::tests/io-platform.domain.spec.ts",
-        "evolution-core::tests/io-platform.integration.spec.ts",
-        "evolution-core::tests/io-platform.spec.ts",
         "evolution-core::tests/io.spec.ts",
         "evolution-core::tests/jobs.spec.ts",
-        "evolution-core::tests/kernel-contracts.spec.ts",
         "evolution-core::tests/learn-prompt.spec.ts",
         "evolution-core::tests/lease-store.spec.ts",
         "evolution-core::tests/library-limits-guard.spec.ts",
@@ -2045,7 +2028,6 @@
         "evolution-core::tests/skill-target-locks.spec.ts",
         "evolution-core::tests/skill-transaction.spec.ts",
         "evolution-core::tests/skill-tree-epoch.spec.ts",
-        "evolution-core::tests/skill-write-intent.spec.ts",
         "evolution-core::tests/skill-write-plan.spec.ts",
         "evolution-core::tests/skill-write-service.spec.ts",
         "evolution-core::tests/snapshot-restore-postcopy-list.spec.ts",
@@ -2525,11 +2507,11 @@
   "counts": {
     "fast": {
       "gates": 70,
-      "specs": 188
+      "specs": 185
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 514
+      "specs": 509
     },
     "ci-only": {
       "gates": 11,
@@ -2537,16 +2519,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 514
+      "specs": 509
     },
     "full(ci=on)": {
       "gates": 81,
-      "specs": 586
+      "specs": 581
     }
   },
   "specs": {
-    "total": 586,
-    "marked": 586,
+    "total": 581,
+    "marked": 581,
     "unmarked": 0
   }
 }

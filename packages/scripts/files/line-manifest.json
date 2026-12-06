@@ -1,5 +1,5 @@
 {
-  "pin": "2ee282506",
+  "pin": "3165f4759",
   "bed": {
     "mono": "overlay"
   },
@@ -203,11 +203,6 @@
       "id": "@deepseek-ai/dsh-evolution-core/io-node",
       "kind": "evo-src-subpath",
       "relPath": "packages/evolution/evolution-core/src/io-node.ts"
-    },
-    {
-      "id": "@deepseek-ai/dsh-evolution-core/io-platform",
-      "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/evolution-core/src/io-platform.ts"
     },
     {
       "id": "@deepseek-ai/dsh-evolution-core/authority-plugin",

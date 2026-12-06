@@ -17,7 +17,6 @@
       "match": [
         "^io\\.ts$",
         "^io-node\\.ts$",
-        "^io-platform\\.ts$",
         "^io-registry\\.ts$",
         "^state-store\\.ts$",
         "^authority\\.ts$",

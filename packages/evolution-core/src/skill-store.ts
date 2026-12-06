@@ -70,7 +70,6 @@ import { pruneTreeChangeUnits, unitJournalPort, unitSnapshotPort } from './mutat
 import { projectExtractBodies, type ExtractPlanDraft } from './extract-plan.ts'
 import { diffFindings } from './skill-lint.ts'
 import { contentHash, loadMutations, recordMutation, type MutationRecord } from './mutations.ts'
-import { type SkillWriteRefusalReason } from './skill-write-intent.ts'
 import type { SkillWriteOp, SkillWriteOutcome, SkillWritePlan, SkillWriteResult } from './skill-write-plan.ts'
 import { skillBodyTarget, skillNamespaceKey, type SkillTarget } from './skill-observation.ts'
 import { SkillTargetLocks } from './skill-target-locks.ts'
@@ -667,14 +666,6 @@ export function projectSectionEdit(markdown: string, edit: SkillSectionEdit): { 
   const nextBody = [...lines.slice(0, start), ...replacement, ...lines.slice(end)].join('\n')
   const finalMd = joinFrontmatter(parts, nextBody)
   return { ok: true, markdown: finalMd, noop: finalMd.trimEnd() === markdown.trimEnd() }
-}
-
-/** One low-level CAS result; no audit/event is emitted by this primitive. */
-export interface SkillFileCasResult {
-  readonly ok: boolean
-  readonly message: string
-  readonly reason?: SkillWriteRefusalReason | undefined
-  readonly path?: string | undefined
 }
 
 /**
