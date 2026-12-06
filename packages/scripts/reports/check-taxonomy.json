@@ -180,6 +180,7 @@
         "evolution-core::tests/state/v2-provider.spec.ts",
         "evolution-core::tests/store/activation-guard.spec.ts",
         "evolution-core::tests/store/codecs.spec.ts",
+        "evolution-core::tests/store/scoped-seam.spec.ts",
         "evolution-core::tests/store/scoped-text-io.spec.ts",
         "evolution-core::tests/store/scoped-tree-io.spec.ts",
         "evolution-core::tests/store/store-kernel.spec.ts",
@@ -598,6 +599,7 @@
         "evolution-core::tests/state/v2-provider.spec.ts",
         "evolution-core::tests/store/activation-guard.spec.ts",
         "evolution-core::tests/store/codecs.spec.ts",
+        "evolution-core::tests/store/scoped-seam.spec.ts",
         "evolution-core::tests/store/scoped-text-io.spec.ts",
         "evolution-core::tests/store/scoped-tree-io.spec.ts",
         "evolution-core::tests/store/store-kernel.spec.ts",
@@ -1343,6 +1345,7 @@
         "evolution-core::tests/state/v2-provider.spec.ts",
         "evolution-core::tests/store/activation-guard.spec.ts",
         "evolution-core::tests/store/codecs.spec.ts",
+        "evolution-core::tests/store/scoped-seam.spec.ts",
         "evolution-core::tests/store/scoped-text-io.spec.ts",
         "evolution-core::tests/store/scoped-tree-io.spec.ts",
         "evolution-core::tests/store/store-kernel.spec.ts",
@@ -2026,6 +2029,7 @@
         "evolution-core::tests/state/v2-provider.spec.ts",
         "evolution-core::tests/store/activation-guard.spec.ts",
         "evolution-core::tests/store/codecs.spec.ts",
+        "evolution-core::tests/store/scoped-seam.spec.ts",
         "evolution-core::tests/store/scoped-text-io.spec.ts",
         "evolution-core::tests/store/scoped-tree-io.spec.ts",
         "evolution-core::tests/store/store-kernel.spec.ts",
@@ -2480,11 +2484,11 @@
   "counts": {
     "fast": {
       "gates": 70,
-      "specs": 182
+      "specs": 183
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 503
+      "specs": 504
     },
     "ci-only": {
       "gates": 11,
@@ -2492,16 +2496,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 503
+      "specs": 504
     },
     "full(ci=on)": {
       "gates": 81,
-      "specs": 572
+      "specs": 573
     }
   },
   "specs": {
-    "total": 572,
-    "marked": 572,
+    "total": 573,
+    "marked": 573,
     "unmarked": 0
   }
 }
