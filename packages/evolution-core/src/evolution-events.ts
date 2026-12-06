@@ -27,9 +27,9 @@
  * read as archives and never pruned (rc.72 G-2).
  */
 
-import { withWrite } from './concurrency/index.ts'
-import { transactIo, type EvolutionIoLike } from './io.ts'
 import { dirname, join } from 'node:path'
+import { type EvolutionIoLike } from './io.ts'
+import { transactFenced } from './json-sidecar.ts'
 
 export const EVENT_LOG_VERSION = 1
 
@@ -237,8 +237,7 @@ export async function appendEvolutionEvent(
   // C-06 (v10 audit): the shape parse below is REUSED for the event list via
   // v1EventRecords — the body used to be JSON.parsed twice per append.
   let parsedBody: { version?: unknown; events?: unknown } | null = null
-  const write = async (): Promise<void> => {
-    await transactIo(io, path, async (current) => {
+  await transactFenced(io, path, fence, async (current) => {
     // A10 (audit P2-14): the lock layer is contractually allowed to re-invoke
     // this task whole (a LostWriteLock converts into a full read-modify-write
     // retry). Closure state captured during a PREVIOUS attempt must reset
@@ -293,11 +292,8 @@ export async function appendEvolutionEvent(
     }
     const record: EvolutionEvent = { ...(event as Omit<EvolutionEvent, 'seq' | 'at'>), seq: maxSeq + 1, at: new Date().toISOString() }
     assigned = record.seq
-      return JSON.stringify({ version: EVENT_LOG_VERSION, events: [...events, record] }, null, 2)
-    })
-  }
-  if (fence !== undefined) await withWrite({ fence }, write)
-  else await write()
+    return JSON.stringify({ version: EVENT_LOG_VERSION, events: [...events, record] }, null, 2)
+  })
   if (assigned === 0) {
     throw new Error(`${refuseMessage || 'evolution event log is malformed and was not touched'}: ${path}`)
   }

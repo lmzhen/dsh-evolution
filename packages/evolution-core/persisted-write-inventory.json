@@ -65,49 +65,58 @@
       "note": "Immutable content objects addressed by sha256; readers resolve them from one commit without a lock."
     },
     {
+      "id": "sidecar-carrier",
+      "path": "<callerSupplied>",
+      "writer": "evolution-core/src/json-sidecar.ts",
+      "serializedBy": "transact",
+      "marker": "transactIo(io, path, task)",
+      "state": [],
+      "note": "The shared sidecar carrier (P1-3/P1-10): ONE transactIo call site behind fence→transact for every versioned JSON sidecar (usage, suppression, mutation audit) and, through the same carrier, memory's text store and the event log. The target is the caller's path — each durable sidecar has its own row below; this row vouches for the primitive itself."
+    },
+    {
       "id": "usage",
       "path": "<skillsRoot>/.usage.json",
       "writer": "evolution-core/src/usage.ts",
       "serializedBy": "transact",
-      "marker": "transactIo(io, usageFile(root)",
+      "marker": "transactSidecar<UsageMap, UsageCorruptCause>",
       "state": [],
-      "note": "Skill usage counters. RMW under the IO backend's transact (node: in-process only; cross-process via HomeAuthority); the reader side rebuilds from the events log."
+      "note": "Skill usage counters. RMW under the IO backend's transact (node: in-process only; cross-process via HomeAuthority) through the shared sidecar carrier; posture quarantine-heal. The reader side rebuilds from the events log."
     },
     {
       "id": "suppressed",
       "path": "<skillsRoot>/.curator-suppressed.json",
       "writer": "evolution-core/src/usage.ts",
       "serializedBy": "transact",
-      "marker": "transactIo(io, suppressedFile(root)",
+      "marker": "transactSidecar<Set<string>, unknown>",
       "state": [],
-      "note": "Curator suppression list (archived bundled skills that must not re-seed)."
+      "note": "Curator suppression list (archived bundled skills that must not re-seed). Through the shared sidecar carrier; postures preserve-freeze (RMW writer) and overwrite (plain test/fixture writer)."
     },
     {
       "id": "mutations",
       "path": "<skillsRoot>/.mutations.json",
       "writer": "evolution-core/src/mutations.ts",
       "serializedBy": "transact",
-      "marker": "transactIo(io, mutationsFile(root)",
+      "marker": "transactSidecar<MutationRecord[], undefined>",
       "state": [],
-      "note": "Skill mutation audit records (bounded ring)."
+      "note": "Skill mutation audit records (bounded ring). Through the shared sidecar carrier; posture drop-append."
     },
     {
       "id": "events",
       "path": "<evolutionHome>/events.json",
       "writer": "evolution-core/src/evolution-events.ts",
       "serializedBy": "transact",
-      "marker": "transactIo(io, path",
+      "marker": "transactFenced(io, path, fence, async (current) => {",
       "state": [],
-      "note": "The rc.68 evolution event log; feedback/skill-usage stats fold it. Shares ONE file with the \"feedback-events\" site (two writers, one log under the IO lock)."
+      "note": "The rc.68 evolution event log; feedback/skill-usage stats fold it. Shares ONE file with the \"feedback-events\" site (two writers, one log under the IO lock). Writes through the shared sidecar CARRIER only: F-338's stricter refusals and the in-transaction rotation stay in this module (they are not the shared JSON corrupt-body policy)."
     },
     {
       "id": "memory",
       "path": "<memoryRoot>/<target>.md",
       "writer": "evolution-core/src/memory-store.ts",
       "serializedBy": "transact",
-      "marker": "transactIo(this.io, fileFor(this.root, target)",
+      "marker": "transactFenced(this.io, fileFor(this.root, target), this.fence",
       "state": [],
-      "note": "Durable memory documents written by the memory tool."
+      "note": "Durable memory documents written by the memory tool. The fence→transact half is the shared sidecar carrier; the memory-only strategy (oversized pre-read guard, canonical-drift refusal, structured result) stays in the store."
     },
     {
       "id": "curator-reports",

@@ -5,11 +5,10 @@
  * @module @deepseek-ai/dsh-evolution-core
  */
 
-import { withWrite } from './concurrency/index.ts'
 import { createHash } from 'node:crypto'
-import { isRecord } from './guards.ts'
 import { join } from 'node:path'
-import { nodeEvolutionIo, transactIo, type EvolutionIoLike } from './io.ts'
+import { nodeEvolutionIo, type EvolutionIoLike } from './io.ts'
+import { newerThanSupported, transactSidecar, type SidecarDecode } from './json-sidecar.ts'
 
 export interface MutationRecord {
   skillName: string
@@ -76,7 +75,31 @@ export async function loadMutations(root: string, io: EvolutionIoLike = nodeEvol
   return parseMutationRecords(await io.readText(mutationsFile(root)))
 }
 
-/** Append one record, trim to `cap`, and write atomically (versioned shape). */
+/** Decode an audit body for the append writer: parse damage is the corrupt case
+ * the `drop-append` posture drops (P3/C-08), a newer declared version is
+ * preserved (A2-11), and the field-level guard is the one the reader uses. */
+function decodeMutationRecordList(current: string): SidecarDecode<MutationRecord[], undefined> {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(current) as unknown
+  } catch {
+    return { kind: 'corrupt', cause: undefined }
+  }
+  const version = newerThanSupported(parsed, MUTATIONS_FILE_VERSION)
+  if (version !== undefined) return { kind: 'future', version }
+  return { kind: 'ok', state: recordsFromParsed(parsed) }
+}
+
+/**
+ * Append one record, trim to `cap`, and write atomically (versioned shape).
+ *
+ * Corrupt-body posture: `drop-append` (P3 / P1-3). A malformed audit file is
+ * never overwritten — this append is dropped and EVERY drop warns (C-08: the
+ * old wording claimed "warn once" but the guard has no once-guard, and each
+ * dropped append is independently worth seeing). A newer on-disk version is
+ * preserved the same way (A2-11). Auditing stays best-effort: no retry, and the
+ * mutation itself never fails on auditing.
+ */
 export async function recordMutation(
   root: string,
   io: EvolutionIoLike,
@@ -84,45 +107,32 @@ export async function recordMutation(
   cap = DEFAULT_MUTATION_CAP,
   fence?: { run<T>(body: () => Promise<T>): Promise<T> },
 ): Promise<void> {
+  const file = mutationsFile(root)
   // The read-append-write runs inside the backend transact (rc.50 P2-2). The
   // node backend serializes in this process only; cross-process exclusion is
   // HomeAuthority's/family fence's job, not this transaction's.
-  const write = async (): Promise<void> => {
-    await transactIo(io, mutationsFile(root), (current) => {
-    // P3 (v3 audit): never overwrite a malformed audit file with a re-serialized empty.
-    // P3 (v15): parse exactly ONCE — the malformed guard and the record
-    // extraction used to JSON.parse the same bytes twice inside one transact
-    // (the guard distinguishes malformed-JSON-preserve from
-    // valid-but-shapeless-migrate, which is why the two checks are separate
-    // even though the parse is shared).
-    let parsed: unknown = []
-    if (current !== null) {
-      try {
-        parsed = JSON.parse(current)
-      } catch {
+  await transactSidecar<MutationRecord[], undefined>(
+    {
+      io,
+      path: file,
+      fence,
+      posture: 'drop-append',
+      fresh: () => [],
+      decode: decodeMutationRecordList,
+      encode: records => JSON.stringify({ version: MUTATIONS_FILE_VERSION, records }, null, 2),
+      report: (_stage, message) => {
+        console.warn(message)
+      },
+      messages: {
         // C-08: the drop is not silent — every append against the malformed
-        // file warns (the wording used to claim "warn once"; the guard has no
-        // once-guard and each dropped append is independently worth seeing).
-        // Still best-effort — no retry, and the mutation itself never fails
-        // on auditing.
-        console.warn(`mutation audit record dropped: ${mutationsFile(root)} is malformed and was not overwritten`)
-        return current
-      }
-    }
-    // A2-11 (v18): a newer on-disk version is never downgraded by this writer.
-    if (isRecord(parsed)) {
-      const version = (parsed as { version?: unknown }).version
-      if (typeof version === 'number' && version > MUTATIONS_FILE_VERSION) {
-        console.warn(`mutation audit record dropped: ${mutationsFile(root)} declares version ${version} (newer than ${MUTATIONS_FILE_VERSION}); not overwritten`)
-        return current
-      }
-    }
-    const existing = recordsFromParsed(parsed)
-    existing.push(record)
-    const trimmed = existing.length > cap ? existing.slice(existing.length - cap) : existing
-      return JSON.stringify({ version: MUTATIONS_FILE_VERSION, records: trimmed }, null, 2)
-    })
-  }
-  if (fence !== undefined) await withWrite({ fence }, write)
-  else await write()
+        // file warns.
+        refused: () => `mutation audit record dropped: ${file} is malformed and was not overwritten`,
+        futureVersion: version => `mutation audit record dropped: ${file} declares version ${version} (newer than ${MUTATIONS_FILE_VERSION}); not overwritten`,
+      },
+    },
+    (existing) => {
+      existing.push(record)
+      return existing.length > cap ? existing.slice(existing.length - cap) : existing
+    },
+  )
 }

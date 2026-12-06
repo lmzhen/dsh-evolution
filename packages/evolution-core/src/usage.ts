@@ -3,10 +3,10 @@
  * Format-compatible with Hermes Agent / hermes-claw core fields.
  */
 
-import { withWrite } from './concurrency/index.ts'
 import { join } from 'node:path'
 import { isRecord } from './guards.ts'
-import { nodeEvolutionIo, transactIo, type EvolutionIoLike } from './io.ts'
+import { nodeEvolutionIo, type EvolutionIoLike } from './io.ts'
+import { newerThanSupported, transactSidecar, type SidecarDecode } from './json-sidecar.ts'
 
 type SkillState = 'active' | 'stale' | 'archived'
 
@@ -212,12 +212,80 @@ export async function loadUsage(root: string, io: EvolutionIoLike = nodeEvolutio
   return parseUsage(await io.readText(usageFile(root)))
 }
 
+/** The usage sidecar's accepted schema version. The writer still emits NO
+ * `version` key (P2-5): the guard protects a body a NEWER runtime wrote — which
+ * is exactly the file left behind after that runtime upgraded. */
+const USAGE_FILE_VERSION = 1
+
+/** The two unusable-body shapes the quarantine messages distinguish: the whole
+ * file (unparsable JSON / array / scalar) and per-entry damage. */
+type UsageCorruptCause =
+  | { readonly kind: 'file' }
+  | { readonly kind: 'entries'; readonly bad: readonly string[] }
+
+/** One sidecar record is malformed when it is not a JSON object: `null`,
+ * scalars and arrays all fail the per-record shape. */
+const malformedEntry = (value: unknown): boolean => !isRecord(value)
+
+/** `N malformed entry/entries (a, b, …)` — the prefix the two per-entry
+ * quarantine messages share. */
+function malformedEntriesPhrase(bad: readonly string[]): string {
+  return `${bad.length} malformed entr${bad.length === 1 ? 'y' : 'ies'} (${bad.slice(0, 5).join(', ')})`
+}
+
+/** Persist the map in the sidecar's established shape (insertion order, 2-space JSON). */
+function encodeUsage(map: UsageMap): string {
+  return JSON.stringify(Object.fromEntries(map.entries()), null, 2)
+}
+
+/**
+ * Decode a usage body for the RMW writer (rc.50 P2-2 / P2-9 / V6-20 / A2-11).
+ * Whole-file damage and per-entry damage are kept APART because their
+ * quarantine messages differ; the policy itself (copy the bytes, report, then
+ * continue — with the whole file restarting empty and the per-entry case
+ * keeping the good entries) is the shared `quarantine-heal` posture.
+ * @param current - the non-null body read inside the transaction.
+ */
+function decodeUsageForWrite(current: string): SidecarDecode<UsageMap, UsageCorruptCause> {
+  let parsed: Record<string, unknown> | null = null
+  try {
+    const probe = JSON.parse(current) as unknown
+    if (isRecord(probe)) parsed = probe
+  } catch { parsed = null }
+  // V6-20 (0.3.37): an ARRAY/scalar top level must never fold into "0"/"1"
+  // phantom records — the shape every per-entry guard already had, missing only
+  // at the top level.
+  if (parsed === null) return { kind: 'corrupt', cause: { kind: 'file' } }
+  const body = parsed
+  // A2-11 (v18): a newer on-disk version is never downgraded by this writer
+  // (a skill literally named `version` holds an object, not a number, so this
+  // cannot false-positive on a usage map).
+  const version = newerThanSupported(body, USAGE_FILE_VERSION)
+  if (version !== undefined) return { kind: 'future', version }
+  // P2-9 (v19): a malformed ENTRY is quarantined and the good entries continue
+  // to be served; v18's whole-file freeze made every later RMW a silent no-op.
+  const bad = Object.keys(body).filter(name => malformedEntry(body[name]))
+  const state: UsageMap = new Map()
+  for (const [name, record] of Object.entries(body)) {
+    if (malformedEntry(record)) continue
+    state.set(name, normalizeUsageRecord(record))
+  }
+  return bad.length === 0 ? { kind: 'ok', state } : { kind: 'salvage', state, cause: { kind: 'entries', bad } }
+}
+
 /**
  * Atomic read-modify-write on the usage sidecar (rc.50 P2-2): `task` receives
  * the map parsed from the current on-disk state and may mutate it; the result
  * is persisted inside the backend's transact. The node backend serializes in
  * this process only — cross-process exclusion is HomeAuthority's job, not this
  * helper's. Callers keep their own single-process serialize chain as the second layer.
+ *
+ * Corruption posture (v21 L-1, P1-3): `quarantine-heal` — the shared policy in
+ * json-sidecar.ts. A malformed sidecar is never overwritten by the RMW: the
+ * original bytes are copied to `.corrupt`, the refusal is reported, and the
+ * task runs on the recovered state (whole-file damage restarts empty; damaged
+ * entries are dropped and the rest keep serving). A FAILED rescue copy refuses
+ * the write — the bytes on disk stay the only recovery source (v21 L-2).
  */
 export interface UsageMutateOptions {
   /** Optional family fence; all usage RMW runs inside it. */
@@ -234,87 +302,44 @@ export async function mutateUsage(
   task: (map: UsageMap) => void | Promise<void>,
   options: UsageMutateOptions = {},
 ): Promise<void> {
-  const run = async (): Promise<void> => {
-    await transactIo(io, usageFile(root), async (current) => {
-    // P3 (v3 audit): a malformed sidecar is never overwritten by the RMW —
-    // JSON.parse swallow→empty then persist would destroy recoverable telemetry.
-    // P3 (v17): the same preserve applies to "valid JSON, wrong top-level
-    // shape" (array/scalar) — parseUsage folds those to an empty map, and
-    // persisting that would DESTROY the original bytes (mutations.ts and the
-    // suppression sidecar both keep array compat; usage is the odd one out).
-    // v21 (L-1): the WHOLE-FILE branches (unparsable JSON / array / scalar)
-    // used to freeze every later RMW as a SILENT no-op — telemetry counts,
-    // feedback and the curator's lifecycle fold all stopped landing with no
-    // throw and no warn (the exact defect shape the v19 P2-9 note fixed for
-    // the malformed-ENTRIES case). Same healing posture as state-json's E-9:
-    // quarantine the original bytes, warn via onQuarantine, continue with an
-    // empty map. A FAILED quarantine copy keeps the freeze but says so — the
-    // bytes on disk stay the only recovery source, so overwriting them is
-    // refused (v21 L-2, the P2-17 discipline state-json already follows).
-    let shapePreserved = false
-    let recovered: string | null = null
-    const quarantineCopy = async (): Promise<boolean> => {
-      const corruptPath = `${usageFile(root)}.corrupt`
-      return io.writeText(corruptPath, current as string).then(() => true, () => false)
-    }
-    if (current !== null) {
-      let parsed: Record<string, unknown> | null = null
-      try {
-        const probe = JSON.parse(current) as unknown
-        if (isRecord(probe)) parsed = probe
-      } catch { parsed = null }
-      if (parsed === null) {
-        // Whole-file corruption (unparsable JSON) or wrong top-level shape
-        // (array/scalar): quarantine + warn + restart empty (parseUsage folds
-        // the preserved bytes to an empty map below).
-        const copied = await quarantineCopy()
-        if (!copied) {
-          options.onQuarantine?.(`usage sidecar ${usageFile(root)} is unreadable; the .corrupt copy could not be written — refusing this write so the original bytes stay recoverable (telemetry is frozen until the file is recovered manually)`)
-          return current
-        }
-        options.onQuarantine?.(`usage sidecar ${usageFile(root)} is unreadable (unparsable JSON or wrong top-level shape); the original bytes were copied to ${usageFile(root)}.corrupt and the sidecar restarts empty`)
-      } else {
-        const record = parsed
-        const isMalformed = (value: unknown): boolean => value === null || typeof value !== 'object' || Array.isArray(value)
-        // A2-11 (v18): a newer on-disk version is never downgraded by this
-        // writer (a skill literally named `version` holds an object, not a
-        // number, so this cannot false-positive on a usage map). v21 (L-1):
-        // the freeze now says so — the old silence was indistinguishable from
-        // a dead pipeline.
-        if (typeof record.version === 'number' && record.version > 1) {
-          // S3-5 (J-6): the SAME refusal its siblings report. Handing the message
-          // to `onQuarantine` alone made the freeze silent whenever the caller had
-          // no callback — the one artifact of the four whose version refusal could
-          // go unreported (pinned by tests/version-policy-uniformity.spec.ts).
-          const message = `usage sidecar ${usageFile(root)} carries schema version ${String(record.version)} (> this runtime) — writes stay frozen and the bytes preserved until the runtime is upgraded`
+  const file = usageFile(root)
+  const corruptFile = `${file}.corrupt`
+  await transactSidecar<UsageMap, UsageCorruptCause>(
+    {
+      io,
+      path: file,
+      fence: options.fence,
+      posture: 'quarantine-heal',
+      fresh: () => new Map<string, UsageRecord>(),
+      decode: decodeUsageForWrite,
+      encode: encodeUsage,
+      // S3-5 (J-6): the future-version refusal is reported even when the caller
+      // supplied no callback — the one artifact whose version refusal used to
+      // go unreported. The healing messages stay observable only through
+      // `onQuarantine` (P2-9), exactly as before.
+      report: (stage, message) => {
+        if (stage === 'future-version') {
           if (options.onQuarantine !== undefined) options.onQuarantine(message)
           else console.warn(message)
-          shapePreserved = true
-        } else if (Object.values(record).some(isMalformed)) {
-          // P2-9 (v19): keep the original bytes in a quarantine copy, warn,
-          // and continue with the good entries so the facility heals itself.
-          // v21 (L-2): when the rescue copy ITSELF fails, refuse the write
-          // instead of destroying the only recoverable bytes — and never
-          // claim a copy exists when it does not.
-          const bad = Object.keys(record).filter(key => isMalformed(record[key]))
-          const copied = await quarantineCopy()
-          if (!copied) {
-            options.onQuarantine?.(`usage sidecar ${usageFile(root)} carried ${bad.length} malformed entr${bad.length === 1 ? 'y' : 'ies'} (${bad.slice(0, 5).join(', ')}); the .corrupt copy could not be written — refusing this write so the original bytes stay recoverable`)
-            return current
-          }
-          recovered = JSON.stringify(Object.fromEntries(Object.entries(record).filter(([, value]) => !isMalformed(value))))
-          options.onQuarantine?.(`usage sidecar ${usageFile(root)} carried ${bad.length} malformed entr${bad.length === 1 ? 'y' : 'ies'} (${bad.slice(0, 5).join(', ')}); the original bytes were copied to ${usageFile(root)}.corrupt and the remaining entries continue to be served`)
+        } else {
+          options.onQuarantine?.(message)
         }
-      }
-    }
-    if (shapePreserved) return current
-    const map = parseUsage(recovered ?? current)
-    await task(map)
-      return JSON.stringify(Object.fromEntries(map.entries()), null, 2)
-    })
-  }
-  if (options.fence !== undefined) await withWrite({ fence: options.fence }, run)
-  else await run()
+      },
+      messages: {
+        futureVersion: version => `usage sidecar ${file} carries schema version ${String(version)} (> this runtime) — writes stay frozen and the bytes preserved until the runtime is upgraded`,
+        quarantineFailed: cause => cause.kind === 'file'
+          ? `usage sidecar ${file} is unreadable; the .corrupt copy could not be written — refusing this write so the original bytes stay recoverable (telemetry is frozen until the file is recovered manually)`
+          : `usage sidecar ${file} carried ${malformedEntriesPhrase(cause.bad)}; the .corrupt copy could not be written — refusing this write so the original bytes stay recoverable`,
+        healed: cause => cause.kind === 'file'
+          ? `usage sidecar ${file} is unreadable (unparsable JSON or wrong top-level shape); the original bytes were copied to ${corruptFile} and the sidecar restarts empty`
+          : `usage sidecar ${file} carried ${malformedEntriesPhrase(cause.bad)}; the original bytes were copied to ${corruptFile} and the remaining entries continue to be served`,
+      },
+    },
+    async (map) => {
+      await task(map)
+      return map
+    },
+  )
 }
 
 /** Curator-owned usage fields (rc.67 K-2): the curator writes ONLY this set —
@@ -397,8 +422,7 @@ export function foldCuratorFields(
  * @internal P3-16 (v14): no production caller (verified by grep); exported for
  * the family's tests only. Do not use it to write the sidecar in new code. */
 export async function saveUsage(root: string, map: UsageMap, io: EvolutionIoLike = nodeEvolutionIo()): Promise<void> {
-  const obj = Object.fromEntries(map.entries())
-  await io.writeText(usageFile(root), JSON.stringify(obj, null, 2))
+  await io.writeText(usageFile(root), encodeUsage(map))
 }
 
 export function getRecord(map: UsageMap, name: string): UsageRecord {
@@ -521,20 +545,55 @@ export async function loadSuppressedNames(root: string, io: EvolutionIoLike = no
   return parseSuppressed(await io.readText(suppressedFile(root)))
 }
 
+/** Read names out of an already-parsed body; anything else reads as empty.
+ * The legacy plain-array shape stays readable (B2 read compat). */
+function suppressedNamesFromParsed(parsed: unknown): Set<string> {
+  const names = Array.isArray(parsed)
+    ? parsed
+    : isRecord(parsed) && Array.isArray((parsed as { names?: unknown }).names)
+      ? (parsed as { names: unknown[] }).names
+      : []
+  return new Set(names.filter((entry): entry is string => typeof entry === 'string'))
+}
+
 function parseSuppressed(raw: string | null): Set<string> {
   if (raw === null) return new Set()
   try {
-    const parsed = JSON.parse(raw) as unknown
-    const names = Array.isArray(parsed)
-      ? parsed
-      : typeof parsed === 'object' && parsed !== null && Array.isArray((parsed as { names?: unknown }).names)
-        ? (parsed as { names: unknown[] }).names
-        : []
-    return new Set(names.filter((entry): entry is string => typeof entry === 'string'))
+    return suppressedNamesFromParsed(JSON.parse(raw) as unknown)
   } catch {
     // Malformed sidecar is treated as empty. Suppression is best-effort.
     return new Set()
   }
+}
+
+/** The suppression sidecar's written shape: v1 `{ version, names }`, sorted. */
+function encodeSuppressed(names: ReadonlySet<string>): string {
+  return JSON.stringify({ version: SUPPRESSED_FILE_VERSION, names: [...names].sort() }, null, 2)
+}
+
+/** Decode a suppression body for a writer. An unparsable body is the corrupt
+ * case (the posture decides: overwrite for the plain writer, freeze for the
+ * RMW writer); an array is the legacy v1 shape and a null/scalar body carries
+ * no names — exactly what `parseSuppressed` has always answered. */
+function decodeSuppressedForWrite(current: string): SidecarDecode<Set<string>, unknown> {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(current) as unknown
+  } catch (error) {
+    return { kind: 'corrupt', cause: error }
+  }
+  // V24-09 (v24): a newer on-disk version is never downgraded. `parseSuppressed`
+  // deliberately ignores `version`; the guard reads it directly so an unknown
+  // future shape (carrying fields this runtime does not know) keeps its bytes
+  // instead of being rewritten back to the v1 shape.
+  const version = newerThanSupported(parsed, SUPPRESSED_FILE_VERSION)
+  if (version !== undefined) return { kind: 'future', version }
+  return { kind: 'ok', state: suppressedNamesFromParsed(parsed) }
+}
+
+/** The one wording both suppression writers use for a newer on-disk schema. */
+function futureSuppressedMessage(file: string, version: number): string {
+  return `suppression sidecar ${file} declares version ${String(version)} (newer than ${SUPPRESSED_FILE_VERSION}); not overwritten`
 }
 
 /**
@@ -544,44 +603,39 @@ function parseSuppressed(raw: string | null): Set<string> {
  * {@link updateSuppressedNames}) — exported for the family's tests only. Do
  * not use it to write the sidecar in new code.
  *
- * The write rides the {@link transactIo} channel (the same lock the RMW
- * writer uses), not the former naked read → `io.writeText`: that form was an
- * unserialized read-modify-write — the last `saveSuppressedNames` in this file
- * with no lock, while its sibling `saveUsage` already carried the `@internal`
- * test-only note. Version discipline is unchanged (V24-09 / S2-14): a read
- * failure surfaces (an unreadable sidecar is never written over), a newer
- * on-disk schema is warned about and preserved byte-for-byte (the
- * byte-identical result short-circuits the write), and a malformed sidecar is
- * still overwritten with the v1 shape (the historical plain-writer posture).
+ * The write rides the shared sidecar carrier ({@link transactFenced}: the same
+ * lock the RMW writer uses), not the former naked read → `io.writeText`: that
+ * form was an unserialized read-modify-write — the last `saveSuppressedNames`
+ * in this file with no lock, while its sibling `saveUsage` already carried the
+ * `@internal` test-only note. Version discipline is unchanged (V24-09 /
+ * S2-14): a read failure surfaces (S2-14: an unreadable sidecar is never
+ * written over — `readText` answers null only for a MISSING path), a newer
+ * on-disk schema is warned about and preserved byte-for-byte, and a malformed
+ * sidecar is still overwritten with the v1 shape (the historical plain-writer
+ * `overwrite` posture).
  */
 export async function saveSuppressedNames(
   root: string,
   names: ReadonlySet<string>,
   io: EvolutionIoLike = nodeEvolutionIo(),
 ): Promise<void> {
-  await transactIo(io, suppressedFile(root), (current) => {
-    // V24-09 (v24): same future-version discipline as the RMW path below and
-    // the mutations/usage/events writers (A2-11 / L-1 / F-338) — a newer
-    // on-disk schema is never downgraded by this writer.
-    // S2-14 (root cause B): and neither is one this writer could not READ. The
-    // former `.catch(() => null)` folded a read failure (EACCES/EIO/EISDIR —
-    // `readText` answers null only for a MISSING path) into "no sidecar", skipped
-    // the version guard and overwrote it: the one fold in this file that permitted
-    // a downgrade. The failure now surfaces to the caller.
-    if (current !== null) {
-      try {
-        const parsed = JSON.parse(current) as { version?: unknown } | null
-        if (parsed !== null && typeof parsed.version === 'number' && parsed.version > SUPPRESSED_FILE_VERSION) {
-          console.warn(`suppression sidecar ${suppressedFile(root)} declares version ${String(parsed.version)} (newer than ${SUPPRESSED_FILE_VERSION}); not overwritten`)
-          // Byte-identical result → transactIo/io.transact skip the write.
-          return current
-        }
-      } catch {
-        // Malformed — the plain write below matches the historical behavior.
-      }
-    }
-    return JSON.stringify({ version: SUPPRESSED_FILE_VERSION, names: [...names].sort() }, null, 2)
-  })
+  const file = suppressedFile(root)
+  await transactSidecar<Set<string>, unknown>(
+    {
+      io,
+      path: file,
+      posture: 'overwrite',
+      fresh: () => new Set<string>(),
+      decode: decodeSuppressedForWrite,
+      encode: encodeSuppressed,
+      report: (_stage, message) => {
+        console.warn(message)
+      },
+      messages: { futureVersion: version => futureSuppressedMessage(file, version) },
+    },
+    // A wholesale write: the given names replace whatever the body held.
+    () => new Set(names),
+  )
 }
 
 /**
@@ -589,37 +643,37 @@ export async function saveSuppressedNames(
  * receives the set parsed from the current on-disk state and may mutate it;
  * the result is persisted inside the same transact so a second process
  * sharing DSH_HOME cannot interleave its RMW. Best-effort posture unchanged.
+ *
+ * Corrupt-body posture: `preserve-freeze` (P1-3). A body this writer cannot
+ * parse is NEVER overwritten — the bytes stay on disk until repaired, and the
+ * freeze now says so instead of looking like a dead pipeline (C7-04). A newer
+ * on-disk version is preserved the same way (V24-09 / S2-14).
  */
 export async function updateSuppressedNames(
   root: string,
   io: EvolutionIoLike,
   task: (names: Set<string>) => void | Promise<void>,
 ): Promise<void> {
-  await transactIo(io, suppressedFile(root), async (current) => {
-    // P3: never overwrite a malformed suppression sidecar; V24-09 (v24): a
-    // newer on-disk version is never downgraded by this writer — the family
-    // discipline the mutations (A2-11), usage (L-1) and evolution-events
-    // (F-338) writers already follow. parseSuppressed below deliberately
-    // ignores `version`; this guard reads it directly so an unknown future
-    // shape (carrying fields this runtime does not know) keeps its bytes
-    // instead of being rewritten back to the v1 shape.
-    if (current !== null) {
-      let parsed: { version?: unknown } | null = null
-      try {
-        parsed = JSON.parse(current) as { version?: unknown } | null
-      } catch (error) {
-        // Never overwrite bytes we could not parse — but a silent return made the
-        // freeze indistinguishable from a dead pipeline (C7-04).
-        console.warn(`suppression sidecar ${suppressedFile(root)} is unreadable (${error instanceof Error ? error.message : String(error)}); writes stay frozen and the bytes are preserved until it is repaired`)
-        return current
-      }
-      if (parsed !== null && typeof parsed.version === 'number' && parsed.version > SUPPRESSED_FILE_VERSION) {
-        console.warn(`suppression sidecar ${suppressedFile(root)} declares version ${String(parsed.version)} (newer than ${SUPPRESSED_FILE_VERSION}); not overwritten`)
-        return current
-      }
-    }
-    const names = parseSuppressed(current)
-    await task(names)
-    return JSON.stringify({ version: SUPPRESSED_FILE_VERSION, names: [...names].sort() }, null, 2)
-  })
+  const file = suppressedFile(root)
+  await transactSidecar<Set<string>, unknown>(
+    {
+      io,
+      path: file,
+      posture: 'preserve-freeze',
+      fresh: () => new Set<string>(),
+      decode: decodeSuppressedForWrite,
+      encode: encodeSuppressed,
+      report: (_stage, message) => {
+        console.warn(message)
+      },
+      messages: {
+        futureVersion: version => futureSuppressedMessage(file, version),
+        refused: cause => `suppression sidecar ${file} is unreadable (${cause instanceof Error ? cause.message : String(cause)}); writes stay frozen and the bytes are preserved until it is repaired`,
+      },
+    },
+    async (names) => {
+      await task(names)
+      return names
+    },
+  )
 }

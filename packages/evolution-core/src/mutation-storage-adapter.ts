@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { contentHash } from './mutations.ts'
-import { readUnitSnapshot, unitSnapshotsDir, unitStorageKey, writeUnitSnapshot, type UnitSnapshot } from './unit-storage.ts'
+import { readTreeChangeSnapshot, treeChangeFromRecord, unitSnapshotsDir, unitStorageKey, writeTreeChangeSnapshot, type TreeChangeUnitSnapshot } from './unit-storage.ts'
 import { unitJournalPath, writeUnitJournal, type UnitJournal, type UnitJournalPhase } from './unit-journal.ts'
 import type { EvolutionIoLike } from './io.ts'
 import type { MutationJournalPort, MutationJournalRecord, MutationSnapshot, MutationSnapshotPort } from './unit-kernel.ts'
@@ -13,39 +13,29 @@ import type { MutationJournalPort, MutationJournalRecord, MutationSnapshot, Muta
 export function unitSnapshotPort(io: EvolutionIoLike, home: string): MutationSnapshotPort {
   return {
     async write(snapshot: MutationSnapshot): Promise<void> {
-      const first = snapshot.ops[0]
-      const body: UnitSnapshot = {
-        schemaVersion: 1,
+      const body: TreeChangeUnitSnapshot = {
+        schemaVersion: 2,
         unitId: snapshot.unitId,
         ...(snapshot.journalId === undefined ? {} : { journalId: snapshot.journalId }),
-        planDigest: contentHash(JSON.stringify(snapshot.ops)),
-        runId: snapshot.runId ?? snapshot.unitId,
-        target: first?.target ?? '',
-        targetExists: true,
-        targetBefore: first?.before ?? null,
-        ...(first?.after === null || first?.after === undefined ? {} : { targetAfter: first.after }),
-        supportBefore: [],
-        supportAfter: [],
-        sourceBefore: [],
-        origin: snapshot.owner ?? 'foreground',
-        ...(snapshot.leaseId === undefined ? {} : { leaseId: snapshot.leaseId }),
-        summary: 'tree-change ' + snapshot.unitId,
-        createdAt: snapshot.createdAt,
         kind: 'tree-change',
-        mutationState: snapshot.state,
-        ...(snapshot.cleanup === undefined ? {} : { cleanup: snapshot.cleanup }),
+        ...(snapshot.state === undefined ? {} : { mutationState: snapshot.state }),
         ops: snapshot.ops.map(op => ({
           target: op.target,
           before: op.before,
           after: op.after,
           ...(op.skill === undefined ? {} : { skill: op.skill }),
         })),
+        ...(snapshot.cleanup === undefined ? {} : { cleanup: snapshot.cleanup }),
+        ...(snapshot.owner === undefined ? {} : { origin: snapshot.owner }),
+        ...(snapshot.runId === undefined ? {} : { runId: snapshot.runId }),
+        ...(snapshot.leaseId === undefined ? {} : { leaseId: snapshot.leaseId }),
+        createdAt: snapshot.createdAt,
       }
-      await writeUnitSnapshot(io, home, body, 'skill')
+      await writeTreeChangeSnapshot(io, home, body)
     },
     async read(unitId: string): Promise<MutationSnapshot | null> {
-      const snapshot = await readUnitSnapshot(io, home, unitId, 'skill') ?? await readUnitSnapshot(io, home, unitId)
-      if (snapshot === null || snapshot.kind !== 'tree-change' || snapshot.ops === undefined) return null
+      const snapshot = await readTreeChangeSnapshot(io, home, unitId)
+      if (snapshot === null || snapshot.ops === undefined) return null
       return {
         unitId,
         ...(snapshot.journalId === undefined ? {} : { journalId: snapshot.journalId }),
@@ -54,7 +44,7 @@ export function unitSnapshotPort(io: EvolutionIoLike, home: string): MutationSna
         ...(snapshot.cleanup === undefined ? {} : { cleanup: snapshot.cleanup }),
         createdAt: snapshot.createdAt,
         ...(snapshot.origin === 'foreground' || snapshot.origin === 'background_review' ? { owner: snapshot.origin } : {}),
-        runId: snapshot.runId,
+        runId: snapshot.runId ?? unitId,
         ...(snapshot.leaseId === undefined ? {} : { leaseId: snapshot.leaseId }),
       }
     },
@@ -68,13 +58,13 @@ export function unitSnapshotPort(io: EvolutionIoLike, home: string): MutationSna
           if (prefix !== '' && !name.startsWith(prefix)) continue
           const raw = await io.readText(join(dir, name))
           if (raw === null) continue
-          let snapshot: UnitSnapshot
+          let snapshot: TreeChangeUnitSnapshot | null
           try {
-            snapshot = JSON.parse(raw) as UnitSnapshot
+            snapshot = treeChangeFromRecord(JSON.parse(raw))
           } catch {
             continue
           }
-          if (snapshot.kind !== 'tree-change' || (snapshot.mutationState !== 'prepared' && snapshot.mutationState !== 'reverting') || snapshot.ops === undefined) continue
+          if (snapshot === null || (snapshot.mutationState !== 'prepared' && snapshot.mutationState !== 'reverting') || snapshot.ops === undefined) continue
           if (seen.has(snapshot.unitId)) continue
           seen.add(snapshot.unitId)
           out.push({ unitId: snapshot.unitId, ...(snapshot.journalId === undefined ? {} : { journalId: snapshot.journalId }), state: snapshot.mutationState, ops: snapshot.ops, ...(snapshot.cleanup === undefined ? {} : { cleanup: snapshot.cleanup }), createdAt: snapshot.createdAt, ...(snapshot.origin === 'foreground' || snapshot.origin === 'background_review' ? { owner: snapshot.origin } : {}), runId: snapshot.runId, ...(snapshot.leaseId === undefined ? {} : { leaseId: snapshot.leaseId }) })
@@ -98,8 +88,8 @@ export async function pruneTreeChangeUnits(io: EvolutionIoLike, home: string, ke
   const terminal: Array<{ name: string; unitId: string; journalId?: string; createdAt: number }> = []
   for (const name of names) {
     try {
-      const snapshot = JSON.parse(await io.readText(join(dir, name)) ?? '') as UnitSnapshot
-      if (snapshot.kind !== 'tree-change' || snapshot.mutationState === 'prepared' || snapshot.mutationState === 'reverting') continue
+      const snapshot = treeChangeFromRecord(JSON.parse(await io.readText(join(dir, name)) ?? ''))
+      if (snapshot === null || snapshot.mutationState === 'prepared' || snapshot.mutationState === 'reverting') continue
       terminal.push({ name, unitId: snapshot.unitId, ...(snapshot.journalId === undefined ? {} : { journalId: snapshot.journalId }), createdAt: snapshot.createdAt })
     } catch {
       // unreadable files are left for the explicit recovery/audit path

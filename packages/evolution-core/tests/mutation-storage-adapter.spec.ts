@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { sep } from 'node:path'
 import { type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
-import { pruneTreeChangeUnits, readUnitJournal, readUnitSnapshot, unitJournalPort, unitSnapshotPort, type MutationJournalRecord, type MutationSnapshot } from '@deepseek-ai/dsh-evolution-core/write'
+import { pruneTreeChangeUnits, readUnitJournal, readUnitSnapshot, unitJournalPort, unitSnapshotPath, unitSnapshotPort, type MutationJournalRecord, type MutationSnapshot } from '@deepseek-ai/dsh-evolution-core/write'
 
 class MemoryIo implements EvolutionIoLike {
   readonly files = new Map<string, string>()
@@ -41,6 +41,26 @@ describe('unit storage adapters', () => {
     expect(read).toEqual(SNAP)
     expect(await readUnitSnapshot(io, HOME, 'u-1', 'skill')).not.toBeNull()
     expect(await readUnitSnapshot(io, HOME, 'u-1')).toBeNull()
+  })
+
+  it('writes the minimal tree-change schema and still reads legacy fake-merge bytes', async () => {
+    const io = new MemoryIo()
+    const port = unitSnapshotPort(io, HOME)
+    await port.write(SNAP)
+    const raw = io.files.get(unitSnapshotPath(HOME, 'u-1', 'skill')) ?? ''
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+    expect(parsed).toMatchObject({ schemaVersion: 2, kind: 'tree-change', unitId: 'u-1' })
+    expect(parsed).not.toHaveProperty('planDigest')
+    expect(parsed).not.toHaveProperty('targetBefore')
+    expect(parsed).not.toHaveProperty('summary')
+    // bytes written by the previous adapter (fake merge fields) still read back.
+    io.files.set(unitSnapshotPath(HOME, 'legacy-u', 'skill'), JSON.stringify({
+      schemaVersion: 1, unitId: 'legacy-u', kind: 'tree-change', mutationState: 'committed', createdAt: 6,
+      planDigest: 'old', runId: 'legacy-u', target: '', targetExists: true, targetBefore: null,
+      supportBefore: [], supportAfter: [], sourceBefore: [], origin: 'foreground', summary: 'tree-change legacy-u',
+      ops: [{ target: 'D:/skills/a/SKILL.md', before: 'b', after: 'a' }],
+    }))
+    expect(await port.read('legacy-u')).toMatchObject({ unitId: 'legacy-u', state: 'committed', ops: [{ target: 'D:/skills/a/SKILL.md' }] })
   })
 
   it('persists undone state', async () => {

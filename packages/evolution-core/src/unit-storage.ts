@@ -36,6 +36,63 @@ export interface UnitSnapshot {
   readonly createdAt: number
 }
 
+/** Tree-change units get their own minimal record; merge keeps the full UnitSnapshot. */
+export const TREE_CHANGE_SNAPSHOT_SCHEMA_VERSION = 2
+
+export interface TreeChangeUnitSnapshot {
+  readonly schemaVersion: 1 | typeof TREE_CHANGE_SNAPSHOT_SCHEMA_VERSION
+  readonly unitId: string
+  readonly journalId?: string
+  readonly kind: 'tree-change'
+  readonly mutationState?: 'prepared' | 'committed' | 'reverting' | 'undone'
+  readonly ops?: readonly {
+    readonly target: string
+    readonly before: string | null
+    readonly after: string | null
+    readonly skill?: string
+  }[]
+  readonly cleanup?: readonly string[]
+  readonly origin?: string
+  readonly runId?: string
+  readonly leaseId?: string
+  readonly createdAt: number
+}
+
+/** Read a record as a tree-change snapshot; older fake-merge fields are ignored. */
+export function treeChangeFromRecord(value: unknown): TreeChangeUnitSnapshot | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null
+  const record = value as Record<string, unknown>
+  if (record.kind !== 'tree-change' || !Array.isArray(record.ops)) return null
+  if (typeof record.unitId !== 'string' || typeof record.createdAt !== 'number') return null
+  return {
+    schemaVersion: record.schemaVersion === TREE_CHANGE_SNAPSHOT_SCHEMA_VERSION ? TREE_CHANGE_SNAPSHOT_SCHEMA_VERSION : 1,
+    unitId: record.unitId,
+    ...(typeof record.journalId === 'string' ? { journalId: record.journalId } : {}),
+    kind: 'tree-change',
+    ...(record.mutationState === 'prepared' || record.mutationState === 'committed' || record.mutationState === 'reverting' || record.mutationState === 'undone' ? { mutationState: record.mutationState } : {}),
+    ops: record.ops as TreeChangeUnitSnapshot['ops'],
+    ...(Array.isArray(record.cleanup) ? { cleanup: record.cleanup.filter((entry): entry is string => typeof entry === 'string') } : {}),
+    ...(typeof record.origin === 'string' ? { origin: record.origin } : {}),
+    ...(typeof record.runId === 'string' ? { runId: record.runId } : {}),
+    ...(typeof record.leaseId === 'string' ? { leaseId: record.leaseId } : {}),
+    createdAt: record.createdAt,
+  }
+}
+
+export async function writeTreeChangeSnapshot(io: EvolutionIoLike, home: string, snapshot: TreeChangeUnitSnapshot): Promise<string> {
+  const path = unitSnapshotPath(home, snapshot.unitId, 'skill')
+  const content = JSON.stringify(snapshot, null, 2) + '\n'
+  await transactIo(io, path, () => content)
+  return path
+}
+
+export async function readTreeChangeSnapshot(io: EvolutionIoLike, home: string, unitId: string): Promise<TreeChangeUnitSnapshot | null> {
+  const path = unitSnapshotPath(home, unitId, 'skill')
+  const raw = await io.readText(path)
+  if (raw === null) return null
+  return treeChangeFromRecord(parseUnitRecord<unknown>(raw, path))
+}
+
 export interface UnitEvidenceRecord {
   readonly schemaVersion: typeof UNIT_STORAGE_SCHEMA_VERSION
   readonly unitId: string

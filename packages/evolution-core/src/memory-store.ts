@@ -4,7 +4,8 @@
  */
 
 import { basename, join } from 'node:path'
-import { nodeEvolutionIo, TransactionNotInvokedError, transactIo, type EvolutionIoLike } from './io.ts'
+import { nodeEvolutionIo, TransactionNotInvokedError, type EvolutionIoLike } from './io.ts'
+import { transactFenced } from './json-sidecar.ts'
 import { evolutionRoot } from './state-store.ts'
 import { makeSerialQueue } from './serial.ts'
 import { payloadText } from './payload.ts'
@@ -369,6 +370,12 @@ export class MemoryStore {
    * only their own in-transaction core, so the two write paths cannot drift in
    * their guard order, their missing-file handling or their error text.
    *
+   * P1-10: the fence→transact half is the shared sidecar carrier
+   * ({@link transactFenced}). The memory-only strategy stays here — the
+   * oversized pre-read guard, the canonical-drift refusal (a structured
+   * refusal the model can recover from, the OPPOSITE posture to usage's
+   * quarantine-heal) and the result contract.
+   *
    * @param target - memory target being written
    * @param core - the in-transaction read-modify-write for the locked body
    * @param shrinkOnly - v29 MEM-02: every queued operation REMOVES an entry
@@ -406,19 +413,18 @@ export class MemoryStore {
       }
     }
     let outcome: MemoryApplyResult | undefined
-    const run = async (): Promise<void> => {
-      await transactIo(this.io, fileFor(this.root, target), async (current) => {
-      const step = await core(current ?? '')
-      outcome = step.result
-      // M-4 (v3 audit): a failure on a MISSING file must keep it missing —
-      // returning '' would fabricate an empty file. `null` (DELETE) is safe
-      // here: the file does not exist, so the remove is a no-op.
-      return step.write ?? (current ?? null)
-    })
-    }
     try {
-      if (this.fence !== undefined) await this.fence.run(run)
-      else await run()
+      // P1-10: the fence→transact order is the shared sidecar carrier, so the
+      // in-process serial chain (`this.serial`, held by the public entry
+      // points) → fence → backend transact sequence has one owner.
+      await transactFenced(this.io, fileFor(this.root, target), this.fence, async (current) => {
+        const step = await core(current ?? '')
+        outcome = step.result
+        // M-4 (v3 audit): a failure on a MISSING file must keep it missing —
+        // returning '' would fabricate an empty file. `null` (DELETE) is safe
+        // here: the file does not exist, so the remove is a no-op.
+        return step.write ?? (current ?? null)
+      })
     } catch (error) {
       // C-01: the transact seam now reports a contract-violating backend with a
       // typed error; memory's contract is a structured refusal, not a throw.
