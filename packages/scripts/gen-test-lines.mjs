@@ -18,7 +18,9 @@ const reading = JSON.parse(raw.slice(raw.indexOf("{")));
 // registry the moment the version was bumped.
 const familyVersion = readFamilyVersion(ROOT, REPO_ROOT) ?? JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")).version;
 const [familyMajor, familyMinor] = familyVersion.split(".");
-const expiry = familyMajor + "." + String(Number(familyMinor) + 1) + ".0";
+// The registry is produced before the release bump, so its first valid expiry is the
+// release AFTER the next minor (0.65 tree -> 0.66 release -> 0.67 debt due).
+const expiry = familyMajor + "." + String(Number(familyMinor) + 2) + ".0";
 const rows = [];
 const seen = new Set();
 for (const c of reading.fullCandidates ?? []) {

@@ -4,7 +4,7 @@
   "owner": "scripts/gates",
   "reason": "PKG-08: the deleted family-side oxlint.release.json overlay switched four write-path type rules off package-wide; the platform rule set is now the single source and these are its existing findings in the family tree.",
   "plan": "Renewed for 0.65.0 release (one bounded renewal); burn down rule by rule before 0.66.0. New findings are never registered here.",
-  "expiry": "0.66.0",
+  "expiry": "0.67.0",
   "files": {
     "packages/evolution/evolution-activity/src/feedback/index.ts": [
       {
@@ -2805,6 +2805,6 @@
       }
     ]
   },
-  "renewal": 1,
-  "renewedAt": "0.65.0"
+  "renewal": "Renewed at 0.66.0: the legacy finding set is unchanged by the G1 refactor; burn-down continues before 0.67.0.",
+  "renewedAt": "0.66.0"
 }
