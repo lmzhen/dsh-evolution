@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -44,55 +44,9 @@ async function runInstaller(home: string, mode: string, profile = 'evo-test', ex
  * @param base - the base name (the file's stem).
  * @param rows - the plugin row lines, at column 0.
  */
-async function writeBasePatch(rootDir: string, base: string, rows: string[]): Promise<void> {
-  await mkdir(rootDir, { recursive: true })
-  await writeFile(join(rootDir, `${base}.patch.yml`), [
-    `# ${base} base patch fixture`,
-    '- insert:',
-    '    - id: preset-fixture',
-    "      name: '@deepseek-ai/dsh-agent-preset'",
-    '      config:',
-    '        id: fixture',
-    '        order: 1',
-    '        plugins:',
-    ...rows.map(row => '          ' + row),
-    '',
-  ].join('\n'))
-}
-
-/** PLAN S5.8 (2026-09-16, audit P2-26): the packages root the installer
- * resolves its staging against (`<pkg>/tests/../../` = the overlay root in the
- * dev tree and `packages/evolution/` in the mirror layout — the same
- * PACKAGES_DIR `install-layered.mjs` derives from its own URL). */
-const stagingDir = fileURLToPath(new URL('../../.release-staging', import.meta.url))
-
-/** The freshness baseline the installer compares the staging version against
- * (P2-22/V24-17: the FAMILY version from the family source tree). */
 async function familyVersion(): Promise<string> {
   const manifest = JSON.parse(await readFile(fileURLToPath(new URL('../../evolution-host/package.json', import.meta.url)), 'utf8')) as { version?: string }
   return manifest.version ?? ''
-}
-
-/** Run one scoped-install scenario against a MINIMAL `.release-staging` (the
- * agent mode reads only the freshness manifest and the delta from it, so the
- * real `packageSourceRoot()` code path is exercised without a full pack). Any
- * pre-existing staging is moved aside and restored, never destroyed. */
-async function withStaging<T>(manifest: Record<string, unknown>, fn: () => Promise<T>): Promise<T> {
-  const backup = `${stagingDir}.spec-backup`
-  const hadStaging = existsSync(stagingDir)
-  if (hadStaging) await rename(stagingDir, backup)
-  await mkdir(join(stagingDir, 'evolution-agent'), { recursive: true })
-  await writeFile(join(stagingDir, '.staging-manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
-  // The delta lives INSIDE the staging on a real scoped install; keeping
-  // DSH_EVOLUTION_DELTA_PATH unset is what puts packageSourceRoot() on the
-  // code path the scope check guards.
-  await writeFile(join(stagingDir, 'evolution-agent', 'agent.cordis.yml'), '- id: tool-memory\n  name: "@deepseek-ai/dsh-evolution-memory/tools"\n')
-  try {
-    return await fn()
-  } finally {
-    await rm(stagingDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-    if (hadStaging) await rename(backup, stagingDir)
-  }
 }
 
 describe('layered installer', () => {
@@ -135,12 +89,6 @@ describe('layered installer', () => {
     expect(manifest.dependencies?.['@deepseek-ai/dsh-evolution-host']).toBeUndefined()
   }, 120_000)
 
-  it('refuses the removed one-click install but keeps the uninstall hint', async () => {
-    const home = await tempRoot('dsh-installer-oneclick-')
-    await expect(runInstaller(home, 'oneclick', 'web')).rejects.toThrow(/removed in 0\.48.*--uninstall/)
-    await expect(readFile(join(home, 'profiles', 'web', 'package.json'), 'utf8')).rejects.toThrow()
-  }, 60_000)
-
   it('release refuses a non-@lmzhen npm scope', async () => {
     const script = fileURLToPath(new URL('../../scripts/prepare-release.mjs', import.meta.url))
     const error = await run(process.execPath, [script, '--scope', '@wrong', '--version', '0.0.0'])
@@ -148,49 +96,6 @@ describe('layered installer', () => {
     expect(error?.code).toBe(2)
     expect(error?.stderr).toContain('release scope must be @lmzhen')
   }, 30_000)
-
-  it('uninstalls a legacy layered profile without touching user data', async () => {
-    const home = await tempRoot('dsh-installer-uninstall-')
-    const profileDir = join(home, 'profiles', 'evo-test')
-    await mkdir(join(profileDir, 'node_modules/@deepseek-ai/dsh-evolution-host'), { recursive: true })
-    await writeFile(join(profileDir, 'package.json'), JSON.stringify({ dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-evolution-host'] } } }), 'utf8')
-    await runInstaller(home, 'layered', 'evo-test', ['--uninstall'])
-    const manifest = JSON.parse(await readFile(join(profileDir, 'package.json'), 'utf8')) as { dsh?: { profile?: { bundles?: string[] } } }
-    // The platform base row survives an evolution uninstall — uninstall removes
-    // evolution bundles, not the profile's platform foundation.
-    expect(manifest.dsh?.profile?.bundles).toEqual(['@deepseek-ai/dsh-base'])
-  }, 60_000)
-
-  it('uninstalls a legacy one-click profile without touching user data', async () => {
-    const home = await tempRoot('dsh-installer-uninstall-oneclick-')
-    const profileDir = join(home, 'profiles', 'evo-test')
-    await mkdir(join(profileDir, 'node_modules/@deepseek-ai/dsh-evolution-preset'), { recursive: true })
-    await writeFile(join(profileDir, 'package.json'), JSON.stringify({ dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-evolution-preset'] } } }), 'utf8')
-    await runInstaller(home, 'oneclick', 'evo-test', ['--uninstall'])
-    const manifest = JSON.parse(await readFile(join(profileDir, 'package.json'), 'utf8')) as { dsh?: { profile?: { bundles?: string[] } } }
-    expect(manifest.dsh?.profile?.bundles).toEqual(['@deepseek-ai/dsh-base'])
-  }, 60_000)
-
-  it('uninstalls a legacy preset row from the profile patch', async () => {
-    const home = await tempRoot('dsh-installer-uninstall-row-')
-    const profileDir = join(home, 'profiles', 'evo-test')
-    await mkdir(join(profileDir, 'node_modules/@deepseek-ai/dsh-evolution-host'), { recursive: true })
-    await writeFile(join(profileDir, 'package.json'), JSON.stringify({ dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-evolution-host'] } } }), 'utf8')
-    await writeFile(join(profileDir, 'cordis.patch.yml'), [
-      '- insert:',
-      '    - id: preset-evolution',
-      "      name: '@deepseek-ai/dsh-agent-preset'",
-      '      config:',
-      '        id: evolution',
-      '        plugins:',
-      '          - id: tool-memory',
-      '',
-    ].join('\n'), 'utf8')
-    await runInstaller(home, 'layered', 'evo-test', ['--uninstall'])
-    const patch = await readFile(join(profileDir, 'cordis.patch.yml'), 'utf8')
-    expect(patch).not.toContain('preset-evolution')
-    expect(patch).not.toContain('dsh-agent-preset')
-  }, 60_000)
 
   it('does not write profile files in dry-run mode', async () => {
     const dryHome = await tempRoot('dsh-installer-dry2-')
@@ -212,14 +117,6 @@ describe('layered installer', () => {
   
   
   
-  it('P1-3: --mode all refuses when the profile already carries the one-click preset bundle', async () => {
-    const home = await tempRoot('dsh-installer-all-preset-')
-    const profileDir = join(home, 'profiles', 'evo-test')
-    await mkdir(profileDir, { recursive: true })
-    await writeFile(join(profileDir, 'package.json'), JSON.stringify({ dsh: { profile: { bundles: ['@lmzhen/dsh-evolution-preset'] } } }), 'utf8')
-    await expect(runInstaller(home, 'all', 'evo-test')).rejects.toThrow(/mutually exclusive/)
-  }, 30_000)
-
   it('SC2b-09: uninstalling host keeps an evolution-all bundle row', async () => {
     const home = await tempRoot('dsh-installer-host-preserve-all-')
     const profileDir = join(home, 'profiles', 'evo-test')
@@ -234,15 +131,6 @@ describe('layered installer', () => {
     expect(manifest.dsh?.profile?.bundles ?? []).not.toContain('@lmzhen/dsh-evolution-host')
   })
 
-  it('P1-3: --mode host refuses an evolution-all profile; --mode oneclick is removed', async () => {
-    const home = await tempRoot('dsh-installer-p13-')
-    const profileDir = join(home, 'profiles', 'evo-test')
-    await mkdir(profileDir, { recursive: true })
-    await writeFile(join(profileDir, 'package.json'), JSON.stringify({ dsh: { profile: { bundles: ['@lmzhen/dsh-evolution-all'] } } }), 'utf8')
-    await expect(runInstaller(home, 'host')).rejects.toThrow(/evolution-all/)
-    await expect(runInstaller(home, 'oneclick')).rejects.toThrow(/removed in 0\.48/)
-  }, 30_000)
-
   it('N10 (v12): --dry-run host refuses too — dry-run reads the real profile state', async () => {
     const home = await tempRoot('dsh-installer-n10-')
     const profileDir = join(home, 'profiles', 'evo-test')
@@ -253,78 +141,6 @@ describe('layered installer', () => {
     // the host bundle as installable on an all profile.
     await expect(runInstaller(home, 'host', 'evo-test', ['--dry-run'])).rejects.toThrow(/evolution-all/)
   }, 30_000)
-
-  it('P2-2 (v13): --dry-run host refuses a profile carrying the oneclick/preset bundle (E-33)', async () => {
-    const home = await tempRoot('dsh-installer-p22a-')
-    const profileDir = join(home, 'profiles', 'evo-test')
-    await mkdir(profileDir, { recursive: true })
-    await writeFile(join(profileDir, 'package.json'), JSON.stringify({ dsh: { profile: { bundles: ['@lmzhen/dsh-evolution-preset'] } } }), 'utf8')
-    // N10 killed the dry-run loophole for evolution-all only; the E-33
-    // host⇄preset check stayed behind the dry-run gate and reported
-    // "installable" (wet-run refused). Dry-run must match the real mode.
-    await expect(runInstaller(home, 'host', 'evo-test', ['--dry-run'])).rejects.toThrow(/mutually exclusive/)
-  }, 30_000)
-
-  it('P2-2 (v13): --dry-run oneclick is refused because oneclick installation is removed', async () => {
-    const home = await tempRoot('dsh-installer-p22b-')
-    const profileDir = join(home, 'profiles', 'evo-test')
-    await mkdir(profileDir, { recursive: true })
-    await writeFile(join(profileDir, 'package.json'), JSON.stringify({ dsh: { profile: { bundles: ['@lmzhen/dsh-evolution-host'] } } }), 'utf8')
-    await expect(runInstaller(home, 'oneclick', 'evo-test', ['--dry-run'])).rejects.toThrow(/removed in 0\.48/)
-  }, 30_000)
-
-  it('P1-2: --uninstall removes the evolution-all bundle row too (symmetric with host/preset)', async () => {
-    const home = await tempRoot('dsh-installer-p12-')
-    const profileDir = join(home, 'profiles', 'evo-test')
-    const manifestPath = join(profileDir, 'package.json')
-    await mkdir(profileDir, { recursive: true })
-    await writeFile(manifestPath, JSON.stringify({ dsh: { profile: { bundles: ['@lmzhen/dsh-evolution-all'] } } }), 'utf8')
-    const { stdout } = await runInstaller(home, 'layered', 'evo-test', ['--uninstall'])
-    const after = JSON.parse(await readFile(manifestPath, 'utf8')) as { dsh?: { profile?: { bundles?: string[] } } }
-    // N11 (v12): the manifest carries NO host/oneclick row, so the report must
-    // not print a phantom `bundle:` line claiming it removed one.
-    expect(stdout).not.toContain('bundle:')
-    expect(after.dsh?.profile?.bundles ?? []).not.toContain('@lmzhen/dsh-evolution-all')
-  }, 30_000)
-
-  it('P2-42 + N11: a dry-run uninstall reports preset: false and no phantom bundle line', async () => {
-    const home = await tempRoot('dsh-installer-p242-')
-    const { stdout } = await runInstaller(home, 'layered', 'evo-test', ['--uninstall', '--dry-run'])
-    // The old assertion `not.toContain('removedAgentPreset')` was vacuous — the
-    // CLI prints `preset:   <bool>`; assert the TRUE value (and that no
-    // removed-bundle claim sneaks in either).
-    expect(stdout).toMatch(/preset:\s+false/)
-    expect(stdout).not.toContain('bundle:')
-  }, 30_000)
-
-  
-  it('D-1 (v18): --mode oneclick is refused before reading the profile patch', async () => {
-    const home = await tempRoot('dsh-installer-d1b-')
-    const profileDir = join(home, 'profiles', 'evo-test')
-    await mkdir(profileDir, { recursive: true })
-    await writeFile(join(profileDir, 'package.json'), JSON.stringify({ dsh: { profile: { bundles: [] } } }), 'utf8')
-    await expect(runInstaller(home, 'oneclick', 'evo-test', ['--dry-run'])).rejects.toThrow(/removed in 0\.48/)
-  }, 30_000)
-
-    it('D-3/D-4 (v18): a fresh profile is seeded with the platform bundles and the mounted bundle is pinned', async () => {
-    const home = await tempRoot('dsh-installer-d34-')
-    // D-4 parity: a name WITH a shipped template seeds that template
-    // (`PROFILE_TEMPLATES.web = base + web-app`), matching upstream initProfile.
-    await runInstaller(home, 'host', 'web')
-    const manifest = JSON.parse(await readFile(join(home, 'profiles', 'web', 'package.json'), 'utf8')) as {
-      dependencies?: Record<string, string>
-      dsh?: { profile?: { bundles?: string[] } }
-    }
-    expect(manifest.dsh?.profile?.bundles).toEqual([
-      '@deepseek-ai/dsh-base',
-      '@deepseek-ai/dsh-web-app',
-      '@deepseek-ai/dsh-evolution-host',
-    ])
-    // D-3: the mounted bundle is pinned in dependencies, not only in bundles.
-    // The single-bundle update contract requires an EXACT family version here:
-    // a range would let a platform update keep older implementation packages.
-    expect(manifest.dependencies?.['@deepseek-ai/dsh-evolution-host']).toBe(await familyVersion())
-  }, 180_000)
 
   it('D-4 (v18): a profile name with no shipped template seeds DEFAULT_PROFILE_BUNDLES', async () => {
     const home = await tempRoot('dsh-installer-d4default-')
@@ -700,9 +516,15 @@ describe('layered installer', () => {
     expect(await readFile(join(profileDir, 'node_modules/@lmzhen/dsh-evolution-ui/marker'), 'utf8')).toBe('old')
   }, 30_000)
 
+  it('P1-3: legacy install modes and --base are refused', async () => {
+    const home = await tempRoot('dsh-installer-legacy-')
+    for (const mode of ['agent', 'layered', 'oneclick']) {
+      await expect(runInstaller(home, mode)).rejects.toThrow(/unknown mode/)
+    }
+    await expect(runInstaller(home, 'all', 'evo-test', ['--uninstall', '--mode', 'layered'])).rejects.toThrow(/unknown mode/)
+    const error = await run(process.execPath, [installer, '--base', 'standard'])
+      .then(() => null, (caught: unknown) => caught as { stderr?: string })
+    expect(error?.stderr).toContain('unknown argument --base')
+  }, 30_000)
+
 })
-
-void writeBasePatch
-void familyVersion
-void withStaging
-

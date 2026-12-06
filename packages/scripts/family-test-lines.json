@@ -1,8 +1,8 @@
 {
   "generatedBy": "gen-test-lines.mjs",
-  "measuredAt": "2026-12-06T09:22:42.493Z",
-  "tree": "96df5dd5d",
-  "specDigest": "2c8c6d22cf417f2b874699a4910ad6f4b5929b5f001a974c92bca800bbe6c93d",
+  "measuredAt": "2026-12-06T09:35:52.459Z",
+  "tree": "4e1118dbc",
+  "specDigest": "2443a2855af6c0cdf39c5ba3d53fc8a22232c1ba9d4f3c47933732a4d9ef8a97",
   "testLines": [
     {
       "spec": "packages/evolution-activity/tests/learning-graph/graph.spec.ts",
@@ -616,16 +616,6 @@
     },
     {
       "spec": "packages/evolution-host/tests/installer.spec.ts",
-      "id": "@deepseek-ai/dsh-agent-preset",
-      "kind": "platform",
-      "expectLine": "both",
-      "status": "expected",
-      "reasonRef": "packages/evolution-host/tests/installer.spec.ts:1",
-      "expiry": "0.66.0",
-      "owner": "evolution-host"
-    },
-    {
-      "spec": "packages/evolution-host/tests/installer.spec.ts",
       "id": "@deepseek-ai/dsh-base",
       "kind": "platform",
       "expectLine": "both",
@@ -636,7 +626,7 @@
     },
     {
       "spec": "packages/evolution-host/tests/installer.spec.ts",
-      "id": "@deepseek-ai/dsh-web-app",
+      "id": "@deepseek-ai/dsh-sdk-minimal",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",
@@ -646,7 +636,7 @@
     },
     {
       "spec": "packages/evolution-host/tests/installer.spec.ts",
-      "id": "@deepseek-ai/dsh-sdk-minimal",
+      "id": "@deepseek-ai/dsh-web-app",
       "kind": "platform",
       "expectLine": "both",
       "status": "expected",

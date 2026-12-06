@@ -42,7 +42,7 @@ dsh plugin --profile web add @lmzhen/dsh-evolution-host
 
 ## 互斥
 
-`all` 与 `host` 共享基础行，混挂会在启动时重复注册并失败。切换形态时先移除旧形态，再安装新形态。0.48 只保留 all/host 两种安装形态；旧的 one-click preset 与分层预设安装已移除，`--uninstall --mode oneclick|agent|layered` 仅保留一个版本用于清理 0.47 及更早的 profile。
+`all` 与 `host` 共享基础行，混挂会在启动时重复注册并失败。切换形态时先移除旧形态，再安装新形态。0.66 只保留 all/host 两种安装形态；one-click preset、分层预设、安装器 composer 与 preset 基表均已删除，0.46/0.47 profile 必须先用 0.65.x 清理，0.66 不再改写旧 preset 行。
 
 ## 升级
 

@@ -2,13 +2,13 @@
 /**
  * Local installer for the dsh-evolution family.
  *
- * Install modes (0.48):
+ * Install modes:
  *   all      the full product bundle (default)
  *   host     the infrastructure-only bundle
  *
- * Reverse-only modes (one version): agent, layered and oneclick are accepted by
- * --uninstall to remove a 0.46/0.47 install. Their install paths and the
- * installer-side preset composer were removed in 0.48.
+ * The 0.46/0.47 migration window is closed in 0.66: legacy modes, preset rows
+ * and the installer-side composer are gone. Users still on 0.47 must clean up
+ * with 0.65 first; see INSTALL.md.
  *
  * This installer targets DSH source/debug layouts: it copies the evolution
  * packages into the profile's node_modules and writes the profile manifest.
@@ -27,49 +27,12 @@ import { homedir } from 'node:os'
 
 const BUNDLES = {
   host: `${EVOLUTION_SCOPE}/dsh-evolution-host`,
-  oneclick: `${EVOLUTION_SCOPE}/dsh-evolution-preset`,
   all: `${EVOLUTION_SCOPE}/dsh-evolution-all`,
 }
 
-const MODES = new Set(['all', 'host', 'agent', 'layered', 'oneclick'])
-// 0.3.77 (C axis): the two PRODUCT forms get first-class names. `variant` is
-// the session-level opt-in layout (host bundle + generated preset = the
-// historical `layered`); `attach` mounts everything on the original presets
-// (= `oneclick`). The old names stay valid; one normalizer so a library caller
-// and the CLI cannot disagree about which mode was asked for.
-const MODE_ALIASES = new Map([['variant', 'layered'], ['attach', 'oneclick']])
-const normalizeMode = (mode) => MODE_ALIASES.get(mode) ?? mode
-/** The product form a mode installs: ① variant / ② attach / infra-only / preset-only. */
-function deploymentFormOf(mode) {
-  if (mode === 'all') return 'attach'
-  if (mode === 'layered') return 'variant'
-  if (mode === 'oneclick') return 'attach'
-  if (mode === 'host') return 'host-only'
-  return 'preset-only'
-}
-// v43 audit (S1-2): the allowlist moved to lib-family-packages.mjs so this
-// installer and verify-package-discovery.mjs read ONE array. A local copy here
-// let a new package be published while the installer silently ignored it.
-import { EVOLUTION_BUNDLE_TAILS, EVOLUTION_PREFIXES, RETIRED_PACKAGE_NAMES } from './lib-family-packages.mjs'
+const MODES = new Set(['all', 'host'])
 
-// G2-S2: the ONE composer lives in evolution-core. The source installer consumes the BUILT
-// artifact only when an install/uninstall actually rewrites a preset row — `--help` and
-// package copying must not require a prior build (SC2b-09).
-function composerLibUrl() {
-  return DIST_SOURCE_ROOT === null
-    ? new URL('../evolution-core/lib/composition/index.js', import.meta.url)
-    : pathToFileURL(join(DIST_SOURCE_ROOT, 'dsh-evolution-core', 'lib', 'composition', 'index.js'))
-}
-let composerModule
-async function loadComposer() {
-  if (composerModule !== undefined) return composerModule
-  const url = composerLibUrl()
-  if (!existsSync(fileURLToPath(url))) {
-    throw new Error('install-layered: ' + (DIST_SOURCE_ROOT === null ? 'evolution-core build is missing (' + fileURLToPath(url) + '). Run: node packages/scripts/build-lib.mjs' : 'the packed core tarball carries no lib/composition/index.js (' + fileURLToPath(url) + ')'))
-  }
-  composerModule = await import(url.href)
-  return composerModule
-}
+import { EVOLUTION_BUNDLE_TAILS, EVOLUTION_PREFIXES, RETIRED_PACKAGE_NAMES } from './lib-family-packages.mjs'
 
 export function resolveHome(env = process.env) {
   // v21 (D-5): the installer must land packages in the SAME tree the runtime
@@ -104,145 +67,6 @@ export function profileDirectory(home, profile) {
     throw new Error('invalid profile name "' + String(profile) + '": it must be one path segment under ' + profilesRoot)
   }
   return join(home, 'profiles', profile)
-}
-
-/**
- * The agent-preset BASES a layered install can compose the Evolution preset on.
- *
- * A base names the runtime platform preset whose rows are merged verbatim
- * (`packages/bundle/web-app/presets/<base>.patch.yml`); the evolution delta is
- * identical for every base, so a variant differs only in which platform
- * composition it follows, the preset id it registers under, and the display
- * copy it publishes. This table is the single authority for all four: the base
- * patch resolver, the preset/row ids, the published display copy, and the
- * refusal sweeps all read it, so a variant cannot be half-added (an id one
- * consumer knows and another does not is exactly the stranded / double-mounted
- * preset this installer keeps re-learning).
- *
- * The id must satisfy the platform's own `PRESET_ID`
- * (`packages/preset/agent-preset-registry/src/preset.ts`, `/^[a-z0-9][a-z0-9-]*$/`).
- * The id also decides display copy: the platform resolves localized text for its
- * SHIPPED ids only — a preset that publishes no `name` is looked up in the
- * dictionary by id and falls back to the bare id
- * (`packages/preset/agent-preset-registry/src/display.ts:47-72`) — so a family
- * variant publishes its own `name` / `description` / `order`.
- */
-// 0.3.75 (v41 P2-26 sibling): the table lives in the agent package's
-// bases.json, which is ALSO what `/evolution preset install --base` reads at
-// runtime — the npm path used to know `standard` only, so an npm-installed
-// family could not reach the ptc variant at all. `name` is one fact: the
-// `--base` value, the platform composition directory, and the agent-preset
-// registry id the runtime composes against.
-export const AGENT_PRESET_BASES = Object.freeze(Object.fromEntries(
-  readAgentPresetTable().bases.map(base => [base.name, Object.freeze({ id: base.id, display: Object.freeze({ ...base.display }), requires: base.requires, unsupported: base.unsupported })]),
-))
-
-function readAgentPresetTable() {
-  const path = fileURLToPath(new URL('../evolution-agent-preset/bases.json', import.meta.url))
-  let parsed
-  try {
-    parsed = JSON.parse(readFileSync(path, 'utf8'))
-  } catch (error) {
-    throw new Error(`install-layered: cannot read the agent-preset table ${path} (${error instanceof Error ? error.message : String(error)})`)
-  }
-  const bases = parsed?.bases
-  if (!Array.isArray(bases) || bases.length === 0) {
-    throw new Error(`install-layered: ${path} carries no bases[] — refusing to install without a preset table`)
-  }
-  const table = bases.map(base => {
-    if (typeof base?.name !== 'string' || typeof base?.id !== 'string') {
-      throw new Error(`install-layered: ${path} entry ${JSON.stringify(base)} needs name/id strings`)
-    }
-    // The display copy is REQUIRED, not decorative: the platform localizes its
-    // own shipped ids only, so a variant without a name lists as its bare id.
-    const display = base.display
-    if (display === null || typeof display !== 'object'
-      || typeof display.name !== 'string' || display.name === ''
-      || typeof display.description !== 'string' || display.description === ''
-      || !Number.isInteger(display.order)) {
-      throw new Error(`install-layered: ${path} entry "${base.name}" needs display { name, description, order } (name/description strings, order integer)`)
-    }
-    // G1-② (0.3.78): the optional ability fields are validated, never ignored —
-    // a mistyped requires/unsupported would silently turn a refusal into an
-    // install, which is the failure mode they exist to prevent.
-    if (base.requires !== undefined && (typeof base.requires !== 'object' || base.requires === null || typeof base.requires.service !== 'string')) {
-      throw new Error(`install-layered: ${path} entry "${base.name}" needs requires.service as a string`)
-    }
-    if (base.unsupported !== undefined && (typeof base.unsupported !== 'string' || base.unsupported === '')) {
-      throw new Error(`install-layered: ${path} entry "${base.name}" needs unsupported as a non-empty reason string`)
-    }
-    const entry = { name: base.name, id: base.id, display: { name: display.name, description: display.description, order: display.order } }
-    if (base.requires !== undefined) entry.requires = { service: base.requires.service }
-    if (base.unsupported !== undefined) entry.unsupported = base.unsupported
-    return entry
-  })
-  const defaultBase = parsed?.default
-  if (typeof defaultBase !== 'string' || !table.some(base => base.name === defaultBase)) {
-    throw new Error(`install-layered: ${path} default ${JSON.stringify(defaultBase)} is not one of ${table.map(base => base.name).join(', ')}`)
-  }
-  return { defaultBase, bases: table }
-}
-
-/** The base a run composes on when the caller names none — bases.json's
- * `default`, so the table and its default cannot disagree. */
-export const DEFAULT_AGENT_PRESET_BASE = readAgentPresetTable().defaultBase
-
-/**
- * Resolve one base name to its canonical entry.
- *
- * Fails loud on anything outside {@link AGENT_PRESET_BASES}: a silent fallback
- * to `standard` would install the wrong preset under the requested variant's
- * name — a session that mounts rows the user did not ask for, with nothing in
- * the output saying so. The lookup is own-property only, so an inherited name
- * (`constructor`, `toString`) cannot pass for a base either.
- * @param base - the base name; defaults to {@link DEFAULT_AGENT_PRESET_BASE}.
- * @returns the canonical entry, carrying the resolved `base` name.
- */
-export function resolveAgentPresetBase(base = DEFAULT_AGENT_PRESET_BASE) {
-  const name = typeof base === 'string' ? base.trim() : ''
-  if (name !== '' && Object.hasOwn(AGENT_PRESET_BASES, name)) return { base: name, ...AGENT_PRESET_BASES[name] }
-  throw new Error(
-    `install-layered: unknown agent-preset base ${JSON.stringify(base)}; expected one of ${Object.keys(AGENT_PRESET_BASES).join(', ')}`,
-  )
-}
-
-/**
- * Resolve the caller's base selection — one name, a comma list, or repeats —
- * into a deduplicated, table-ordered list.
- *
- * The variant install is ONE decision ("which platform compositions should the
- * family follow?"), not a single choice: a user who switches between the
- * standard and the ptc platform preset needs both variants on disk, and asking
- * them to re-run the installer once per base leaves two generated presets that
- * may follow two different platform versions. Order follows bases.json rather
- * than argument order, so the same request always produces the same set.
- * @param selection - `undefined` (the table default), one name, or a list of
- * names (each entry may itself be a comma list).
- * @returns the canonical entries, each carrying its resolved `base` name.
- */
-export function resolveAgentPresetBases(selection = undefined) {
-  const raw = selection === undefined ? [DEFAULT_AGENT_PRESET_BASE] : Array.isArray(selection) ? selection : [selection]
-  const names = new Set()
-  for (const item of raw) {
-    for (const part of String(item).split(',')) {
-      const name = part.trim()
-      if (name === '') continue
-      // Validate EVERY name before any of them is used: a typo in the second
-      // entry must not install the first variant and then abort.
-      resolveAgentPresetBase(name)
-      names.add(name)
-    }
-  }
-  if (names.size === 0) {
-    throw new Error(`install-layered: no agent-preset base selected; expected one or more of ${Object.keys(AGENT_PRESET_BASES).join(', ')}`)
-  }
-  return Object.keys(AGENT_PRESET_BASES).filter(base => names.has(base)).map(base => resolveAgentPresetBase(base))
-}
-
-/** The profile's own patch layer — the file a family preset row is written to
- * (`packages/boot/app-boot/src/profile.ts`, `PROFILE_PATCH_FILENAME`). */
-export function profilePatchPath(home, profile = 'web') {
-  return join(profileDirectory(home, profile), 'cordis.patch.yml')
 }
 
 export function scopedName(packageName, scope = EVOLUTION_SCOPE) {
@@ -634,8 +458,6 @@ async function repairProfileUnlocked(options = {}) {
       dependencyAdded: true,
       dependencyRange: targetVersion,
       copied: [],
-      agentPreset: false,
-      agentPresetRows: [],
       at: new Date().toISOString(),
     })
     pnpmStarted = true
@@ -875,121 +697,49 @@ async function removeCopiedEvolutionPackages(profileDir, dryRun = false) {
 }
 
 async function uninstallUnlocked(options = {}) {
-  const mode = normalizeMode(options.mode ?? 'all')
-  if (!MODES.has(mode)) throw new Error(`unknown mode ${mode}; expected one of ${[...MODES].join(', ')} (or the product names variant/attach)`)
+  const mode = options.mode ?? 'all'
+  if (!MODES.has(mode)) throw new Error(`unknown mode ${mode}; expected one of ${[...MODES].join(', ')}`)
   const home = options.home ?? resolveHome(options.env)
   const profile = options.profile ?? 'web'
   const dryRun = options.dryRun === true
   const profileDir = profileDirectory(home, profile)
-  const result = { mode, home, profile, profileDir, removedBundle: null, removedPackages: 0, removedAgentPreset: false, removedPresetBases: [], packagesKeptFor: [] }
-  // v21 (S-1): consume the journal when present (installs made by this
-  // installer since 0.3.65) so the reverse actions scope themselves to what
-  // the installer ACTUALLY wrote. Journal-less installs (≤0.3.64) keep the
-  // name-based fallback rules below.
+  const result = { mode, home, profile, profileDir, removedBundle: null, removedPackages: 0, packagesKeptFor: [] }
   const journal = await readInstallJournal(profileDir)
-  // A present-but-corrupt manifest cannot guide any removal; stop before
-  // touching node_modules or the journal (P2-34).
   readProfileManifestStrict(profileDir)
 
-  if (mode === 'all' || mode === 'host' || mode === 'layered' || mode === 'oneclick') {
-    const bundleName = mode === 'all' ? BUNDLES.all : mode === 'oneclick' ? BUNDLES.oneclick : BUNDLES.host
-    // D-17 (v18): report the real outcome in dry-run too (the old `!dryRun &&`
-    // made a dry-run uninstall always claim no bundle would be removed).
-    result.removedBundle = manifestCarriesBundle(profileDir, bundleName) ? bundleName : null
-    if (!dryRun && result.removedBundle !== null) {
-      await removeBundleFromProfile(profileDir, bundleName, { keepDependency: journal?.dependencyAdded === false })
-    }
-    // P1-2 (v11): evolution-all is a DEFAULT install target — uninstall must
-    // remove its bundle row symmetrically, or the leftover row resolves a
-    // package that was just deleted and bricks the profile. A HOST uninstall
-    // must not take the all row with it (SC2b-09): that turned "remove host"
-    // into "remove everything".
-    if (!dryRun && mode !== 'host') await removeBundleFromProfile(profileDir, BUNDLES.all)
-    // D-2 (v18): the package set may only be deleted when NO evolution bundle
-    // row remains. Deleting the packages while another row is still mounted
-    // leaves a phantom row that bricks the profile at boot.
-    const tailOf = (name) => String(name).slice(String(name).lastIndexOf('/') + 1)
-    const removedTails = new Set([tailOf(bundleName), ...(mode === 'host' ? [] : ['dsh-evolution-all'])])
-    const remaining = dryRun
-      ? detectInstalledBundles(profileDir, warnManifest).filter(name => !removedTails.has(tailOf(name)))
-      : detectInstalledBundles(profileDir, warnManifest)
-    if (remaining.length > 0) {
-      result.packagesKeptFor = remaining
-      // v22 (R-2): a full uninstall did NOT complete (another bundle row still
-      // holds packages) — keep the journal for the uninstall that will
-      // actually replay it.
-    } else if (journal !== null && Array.isArray(journal.copied)) {
-      // v21 (S-1): journal-guided removal — delete exactly the packages THIS
-      // installer copied (tails of the recorded scoped names), not every
-      // scope entry that happens to match the family prefixes (a manually
-      // installed or platform-shipped same-prefix package must survive).
-      // V24-16 (v24): the scope comes from the JOURNAL, not the current
-      // environment — the journal records the scope the install actually
-      // used (`scope:` field, written since v1 of the format but never
-      // read). With `EVOLUTION_SCOPE=@lmzhen` at install time and an
-      // unscoped shell at uninstall time, the old code rm'd under
-      // `@deepseek-ai/` (nonexistent) with `force: true` — every removal
-      // no-op'd silently while the summary still reported
-      // `removedPackages = N`, leaving the real packages on disk.
-      const journalScope = typeof journal.scope === 'string' && journal.scope.length > 0 ? journal.scope : EVOLUTION_SCOPE
-      if (journalScope !== EVOLUTION_SCOPE) {
-        console.warn(`install-layered: journal was written under scope "${journalScope}" but EVOLUTION_SCOPE is "${EVOLUTION_SCOPE}" — removing from "${journalScope}" (set EVOLUTION_SCOPE=${journalScope} to silence this warning)`)
-      }
-      const recorded = journal.copied.filter(name => typeof name === 'string' && name.length > 0)
-      if (!dryRun) {
-        for (const fullName of recorded) {
-          const packageScope = fullName.startsWith('@') ? fullName.slice(0, fullName.indexOf('/')) : journalScope
-          await rm(join(profileDir, 'node_modules', packageScope, fullName.slice(fullName.lastIndexOf('/') + 1)), { recursive: true, force: true })
-        }
-      }
-      result.removedPackages = recorded.length
-      // v22 (R-2): the replay completed — NOW the record can go. Deleted
-      // inside the mode branch and only after the keep/removed decision, so
-      // `--mode agent` (which never replays) and kept-package runs (oneclick
-      // install + `uninstall --mode host`) preserve it.
-      if (!dryRun) await rm(join(profileDir, INSTALL_JOURNAL), { force: true })
-    } else {
-      result.removedPackages = await removeCopiedEvolutionPackages(profileDir, dryRun)
-      // v22 (R-2): journal-less legacy fallback completed — same rule.
-      if (!dryRun && journal !== null) await rm(join(profileDir, INSTALL_JOURNAL), { force: true })
-    }
+  const bundleName = mode === 'all' ? BUNDLES.all : BUNDLES.host
+  // D-17 (v18): report the real outcome in dry-run too.
+  result.removedBundle = manifestCarriesBundle(profileDir, bundleName) ? bundleName : null
+  if (!dryRun && result.removedBundle !== null) {
+    await removeBundleFromProfile(profileDir, bundleName, { keepDependency: journal?.dependencyAdded === false })
   }
-  if (mode === 'agent' || mode === 'layered') {
-    // P2-42 (v11): report the real outcome — a dry-run, or a patch with no
-    // family row, does not mean "deleted".
-    // v21 (S-1): the journal records whether THIS installer installed the
-    // preset — a row it declined to overwrite (`--force` was not given) must
-    // survive the uninstall of a preset-less host install.
-    const presetSkippedByInstall = journal !== null && journal.agentPreset === false
-    // Which preset ROWS this run owns. With no `--base` the uninstall is not
-    // narrowed: every family preset row in this profile's patch is an
-    // installer-generated artifact of this family, and a variant left behind
-    // after "uninstall" would keep mounting family model rows for any session
-    // that selects it. Naming a base narrows the reverse action to that variant.
-    const presetSelection = options.bases !== undefined && options.bases.length > 0 ? options.bases : options.base
-    const presetTargets = presetSelection === undefined
-      ? Object.keys(AGENT_PRESET_BASES).map(entry => resolveAgentPresetBase(entry))
-      : resolveAgentPresetBases(presetSelection)
-    // The row lives in THIS profile's own patch layer (0.2.x), so the reverse
-    // action reads that one file — no other profile is consulted, and removing
-    // the row here leaves every other profile untouched by construction.
-    const patchPath = profilePatchPath(home, profile)
-    const patchText = existsSync(patchPath) ? await readFile(patchPath, 'utf8') : ''
-    const { presetRowId, presetRowBlock, presetPatchText, removePresetRow } = await loadComposer()
-    const presentPresets = presetTargets.filter(entry => presetRowBlock(patchText, presetRowId(entry.id)) !== null)
-    if (!dryRun && presentPresets.length > 0 && !presetSkippedByInstall) {
-      let text = patchText
-      for (const entry of presentPresets) text = removePresetRow(text, presetRowId(entry.id))
-      await writeManifestAtomic(patchPath, presetPatchText(text))
-      result.removedAgentPreset = true
-      result.removedPresetBases = presentPresets.map(entry => entry.base)
+  // D-2 (v18): delete the package set only when NO evolution bundle row remains.
+  const tailOf = (name) => String(name).slice(String(name).lastIndexOf('/') + 1)
+  const removedTails = new Set([tailOf(bundleName)])
+  const remaining = dryRun
+    ? detectInstalledBundles(profileDir, warnManifest).filter(name => !removedTails.has(tailOf(name)))
+    : detectInstalledBundles(profileDir, warnManifest)
+  if (remaining.length > 0) {
+    result.packagesKeptFor = remaining
+  } else if (journal !== null && Array.isArray(journal.copied)) {
+    // Journal-guided removal: delete exactly the packages THIS installer copied.
+    const journalScope = typeof journal.scope === 'string' && journal.scope.length > 0 ? journal.scope : EVOLUTION_SCOPE
+    if (journalScope !== EVOLUTION_SCOPE) {
+      console.warn(`install-layered: journal was written under scope "${journalScope}" but EVOLUTION_SCOPE is "${EVOLUTION_SCOPE}" — removing from "${journalScope}" (set EVOLUTION_SCOPE=${journalScope} to silence this warning)`)
     }
+    const recorded = journal.copied.filter(name => typeof name === 'string' && name.length > 0)
+    if (!dryRun) {
+      for (const fullName of recorded) {
+        const packageScope = fullName.startsWith('@') ? fullName.slice(0, fullName.indexOf('/')) : journalScope
+        await rm(join(profileDir, 'node_modules', packageScope, fullName.slice(fullName.lastIndexOf('/') + 1)), { recursive: true, force: true })
+      }
+    }
+    result.removedPackages = recorded.length
+    if (!dryRun) await rm(join(profileDir, INSTALL_JOURNAL), { force: true })
+  } else {
+    result.removedPackages = await removeCopiedEvolutionPackages(profileDir, dryRun)
+    if (!dryRun && journal !== null) await rm(join(profileDir, INSTALL_JOURNAL), { force: true })
   }
-  // v22 (R-2): the journal is consumed and deleted INSIDE the replaying mode
-  // branch above (and only after the keep/removed decision) — the v21 attempt
-  // placed an unconditional delete here, which discarded the record for
-  // `--mode agent` runs and for uninstall modes whose reverse actions were
-  // skipped (packages kept), re-opening the S-1 over-deletion hole.
   return result
 }
 
@@ -1087,14 +837,6 @@ export async function uninstall(options = {}) {
   return await withProfileLock(home, profile, () => uninstallUnlocked(options))
 }
 
-export async function profilePresetRows(patchText) {
-  const { presetRowId, presetRowBlock } = await loadComposer()
-  return Object.keys(AGENT_PRESET_BASES)
-    .map(name => resolveAgentPresetBase(name))
-    .map(entry => ({ base: entry.base, rowId: presetRowId(entry.id) }))
-    .filter(entry => presetRowBlock(patchText, entry.rowId) !== null)
-}
-
 export function detectInstalledAllBundle(profileDir) {
   // P3 (v15/v16): exact-segment tail match — a loose substring would
   // false-positive on `dsh-evolution-allowlist`.
@@ -1112,23 +854,16 @@ function manifestCarriesBundle(profileDir, bundle) {
 }
 
 async function installUnlocked(options = {}) {
-  const mode = normalizeMode(options.mode ?? 'all')
-  if (!MODES.has(mode)) throw new Error(`unknown mode ${mode}; expected one of ${[...MODES].join(', ')} (or the product names variant/attach)`)
-  // W11 §30.16: 0.48 ships only the two product forms. agent/layered/oneclick are
-  // reverse-only; their install paths and the installer-side preset composer are gone.
-  if (mode !== 'all' && mode !== 'host') {
-    throw new Error(`install-layered: mode "${mode}" was removed in 0.48; only --mode all (default) or --mode host installs. Legacy modes are accepted only by --uninstall.`)
-  }
+  const mode = options.mode ?? 'all'
+  if (!MODES.has(mode)) throw new Error(`unknown mode ${mode}; expected one of ${[...MODES].join(', ')}`)
   const home = options.home ?? resolveHome(options.env)
   const profile = options.profile ?? 'web'
   const dryRun = options.dryRun === true
-  const force = options.force === true
   const profileDir = profileDirectory(home, profile)
   const profileReady = !dryRun
   const priorJournal = await readInstallJournal(profileDir)
   const result = {
     mode,
-    form: deploymentFormOf(mode),
     home,
     profile,
     profileDir,
@@ -1137,29 +872,11 @@ async function installUnlocked(options = {}) {
     bundle: null,
   }
 
-  if (mode === 'all') {
-    // A legacy preset row or one-click bundle mounts the same model rows at profile root.
-    const targetPatchPath = profilePatchPath(home, profile)
-    const targetPatch = existsSync(targetPatchPath) ? await readFile(targetPatchPath, 'utf8') : ''
-    const existingPresets = await profilePresetRows(targetPatch)
-    if (existingPresets.length > 0 && !force) {
-      throw new Error(`install-layered: profile "${profile}" carries a legacy Evolution preset row (${existingPresets.map(entry => `${entry.base} -> ${entry.rowId}`).join(', ')} in ${targetPatchPath}) and evolution-all mounts the same model rows at profile root. Remove the preset row first (0.47 or --uninstall --mode layered), or pass --force explicitly.`)
-    }
-    const existingPresetBundle = detectInstalledBundles(profileDir, warnManifest)
-      .filter(name => /(?:^|\/)dsh-evolution-preset$/.test(String(name).trim()))
-    if (existingPresetBundle.length > 0 && !force) {
-      throw new Error(`install-layered: profile "${profile}" carries the legacy one-click preset bundle (${existingPresetBundle.join(', ')}); it is mutually exclusive with evolution-all, which mounts the same model rows at profile root (E-33). Remove it first or pass --force explicitly.`)
-    }
-  }
-
   const bundleName = mode === 'all' ? BUNDLES.all : BUNDLES.host
   const installedAll = detectInstalledAllBundle(profileDir)
   if (mode !== 'all' && installedAll.length > 0) {
     throw new Error(`install-layered: profile "${profile}" already carries an evolution-all bundle (${installedAll.join(', ')}). evolution-all is the DEFAULT full-functionality install; host would double-mount its infra rows. Uninstall all first.`)
   }
-  // E-33: host and the legacy one-click preset bundle are mutually exclusive.
-  const other = BUNDLES.oneclick
-  const otherTail = other.slice(other.lastIndexOf('/') + 1)
   const manifestPath = join(profileDir, 'package.json')
   const existingManifest = readProfileManifestStrict(profileDir)
   if (existingManifest !== null) {
@@ -1171,9 +888,6 @@ async function installUnlocked(options = {}) {
     ])].filter(name => isFamilyPackage(name) && !isFamilyBundle(name))
     if (directSiblings.length > 0) {
       throw new Error(`install-layered: profile "${profile}" already pins family implementation packages directly (${directSiblings.join(', ')}). Installing another form would create a mixed family. Run --repair first.`)
-    }
-    if (existing.some(entry => typeof entry === 'string' && (entry === other || entry.endsWith(`/${otherTail}`)))) {
-      throw new Error(`install-layered: profile "${profile}" already carries the ${other} bundle; host and the legacy preset are mutually exclusive (E-33). Uninstall it first.`)
     }
     if (mode === 'all' && existing.some(entry => typeof entry === 'string' && (entry === BUNDLES.host || entry.endsWith('/dsh-evolution-host')))) {
       throw new Error(`install-layered: profile "${profile}" already carries the host bundle; evolution-all and host cannot co-exist. Uninstall host first.`)
@@ -1196,8 +910,6 @@ async function installUnlocked(options = {}) {
         dependencyAdded: dependencyInfo.addedDependency === true || priorJournal?.dependencyAdded === true,
         dependencyRange: dependencyInfo.dependencyRange,
         copied: [...new Set([...(Array.isArray(priorJournal?.copied) ? priorJournal.copied : []), ...result.copied.map(entry => entry.packageName)])],
-        agentPreset: priorJournal?.agentPreset === true,
-        agentPresetRows: Array.isArray(priorJournal?.agentPresetRows) ? priorJournal.agentPresetRows : [],
         at: new Date().toISOString(),
       })
     } catch (error) {
@@ -1224,9 +936,8 @@ async function installUnlocked(options = {}) {
 /** Flag table for `--help` and for the INSTALL.md parity fixture (G2/S2.3).
  * Every flag the parser accepts appears here exactly once, with its value kind. */
 export const INSTALL_FLAGS = [
-  { flag: '--mode', value: '<all|host>', summary: 'install plane (default all); legacy agent/layered/oneclick are accepted only by --uninstall' },
+  { flag: '--mode', value: '<all|host>', summary: 'install plane (default all)' },
   { flag: '--profile', value: '<name>', summary: 'profile directory under $DSH_HOME/profiles (default web)' },
-  { flag: '--base', value: '<name>[,<name>...]', summary: 'uninstall-only: narrow legacy preset-row removal to these bases (repeatable)' },
   { flag: '--home', value: '<dir>', summary: 'harness home to write into (default $DSH_HOME)' },
   { flag: '--from-dist', value: '<dir>', summary: 'install the packed tarballs from a prepare-release dist directory (packed-install guard; no build step needed)' },
   { flag: '--dry-run', value: '', summary: 'report what would change and write nothing' },
@@ -1234,7 +945,7 @@ export const INSTALL_FLAGS = [
   { flag: '--repair', value: '', summary: 'convert a mixed family profile to a single pnpm-managed all bundle' },
   { flag: '--version', value: '<x.y.z>', summary: 'repair-only: target family version (default: the installed all version)' },
   { flag: '--pnpm', value: '<path>', summary: 'repair-only: pnpm executable or JS entry point (default: DSH_PNPM or pnpm on PATH)' },
-  { flag: '--uninstall', value: '', summary: 'remove a legacy install and its preset rows' },
+  { flag: '--uninstall', value: '', summary: 'remove the installed family bundle and copied packages' },
   { flag: '--help', value: '', summary: 'print this table and exit' },
 ]
 
@@ -1255,7 +966,7 @@ export function usageText() {
 function parseArgs(argv) {
   // W11 C: the documented default (INSTALL_FLAGS/INSTALL.md) is all. The old `layered` default was
   // a second product decision that the library default (`options.mode ?? 'all'`) never observed.
-  const options = { mode: 'all', profile: 'web', bases: [] }
+  const options = { mode: 'all', profile: 'web' }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     // D-15 (v18): a missing value used to fall through silently (`--mode`
@@ -1268,13 +979,6 @@ function parseArgs(argv) {
     }
     if (arg === '--mode') options.mode = next()
     else if (arg === '--profile') options.profile = next()
-    // `--base` selects the platform agent preset the generated family preset
-    // follows. Omitted means the historical `standard` base via
-    // resolveAgentPresetBase's default — never a per-call-site default.
-    // `--base` repeats and accepts a comma list (v41: one install covers every
-    // platform composition the user switches between) — `bases` is the
-    // selection, while `base` stays the single-name API the library callers use.
-    else if (arg === '--base') options.bases.push(next())
     // The same normalization `$DSH_HOME` gets: PowerShell/cmd do NOT expand a literal `~` for a
   // native command, so `resolve('~/.dsh')` used to install into `<cwd>/~/.dsh` — a tree no runtime
   // reads (G6 review, P2).
@@ -1343,7 +1047,6 @@ if (isMain) {
       if (result.packagesKeptFor.length > 0) {
         console.log(`kept:     packages retained for still-mounted bundle(s): ${result.packagesKeptFor.join(', ')}`)
       }
-      console.log(`preset:   ${result.removedAgentPreset}`)
       if (options.dryRun) console.log('dry-run:  no files were written')
     } else {
       const result = await install(options)
@@ -1351,7 +1054,6 @@ if (isMain) {
       // branch above indents correctly) — realign with the surrounding try.
       console.log(`scope:    ${EVOLUTION_SCOPE}`)
       console.log(`mode:     ${result.mode}`)
-      console.log(`form:     ${result.form}`)
       console.log(`profile:  ${result.profile} (${result.profileDir})`)
       if (result.bundle) console.log(`bundle:   ${result.bundle}`)
       console.log(`copied:   ${result.copied.length} evolution packages`)

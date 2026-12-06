@@ -19,9 +19,9 @@ This file is the canonical statement of the product install surface. The root [I
 
 ## Internal composition (not product choices)
 
-The one-click `dsh-evolution-preset` bundle was retired: the package and its bundle patch are gone. Existing 0.46/0.47 profiles can still be cleaned up with `--uninstall --mode oneclick`; it cannot be installed. The legacy `agent` and `layered` install paths were removed in the same release; only `--uninstall --mode agent|layered|oneclick` remains, for one version, so a 0.46/0.47 profile can be cleaned up.
+The 0.46/0.47 migration window is closed in 0.66. The one-click `dsh-evolution-preset` bundle, the `agent`/`layered` install paths, the installer-side preset composer and the preset-base table are gone. A profile still on 0.46/0.47 must be cleaned up with 0.65.x first; 0.66 does not rewrite legacy preset rows.
 
-The historical bundles share infrastructure rows; mounting two double-registers services and the loader fails loud. Shrinking a product install means disabling rows or uninstalling `all`; a leftover legacy preset row or one-click bundle is exclusive with `all` because its model rows would double-mount.
+The two remaining bundles share infrastructure rows; mounting two double-registers services and the loader fails loud. Shrinking a product install means disabling rows or uninstalling `all`.
 
 ## Validation status
 
@@ -31,11 +31,10 @@ Validated cohort: **DSH 0.2.2-rc.5** (exact union; the 0.2.2 final is not admitt
 |---|---|---|
 | all | verified | packed install + web host + desktop smoke in the release gate |
 | host | verified | source installer/lab and packed smoke |
-| preset/layered | internal only | migration/dev path; not a product claim |
 
 ## Known differences
 
-- Under variant, `/evolution` commands remain visible globally; automatic behavior is session-gated.
+- `/evolution` commands remain visible globally; automatic behavior is session-gated.
 - `skill-health` is disabled in the `all` bundle by default.
 - `reviewProvider`, `reviewContextMessages`, `reviewMessageChars`, `reviewMaxDepth`, and `reviewToolAllow` were removed from the registry and the bundles: no code ever read them. The review subagent takes its provider/model from the parent session header, and its tool allowlist is the parent's tools intersected with the family allowlist (a derived guarantee, not a knob).
 - The local `evolution-io-node` backend guarantees same-path serialization only within one process. Cross-process read-modify-write over a shared home requires the platform `ctx.fs` provider; the Node backend alone is not a cross-process lock.
@@ -44,13 +43,13 @@ Validated cohort: **DSH 0.2.2-rc.5** (exact union; the 0.2.2 final is not admitt
 
 Parameter viewing uses `/evolution params`; fallbacks cover `approval`, `skill-history`, `skill-health`, `merge`, and `diagnostics`; examples include `/evolution pending`, `/evolution restore`, `/evolution skills`, `/evolution merge`, `/evolution doctor`. The generated table lives in evolution-client-kit; if a fallback names a retired command, treat it as a documentation defect.
 
-Preset bases and preconditions are single-sourced in [evolution-agent-preset/README.md](evolution-agent-preset/README.md).
+The 0.46/0.47 preset bases are documented only for the 0.65 migration path; 0.66 ships no preset-base table.
 
 ## Installer flags
 
-`install-layered.mjs` accepts: `--mode`, `--profile`, `--base`, `--home`, `--from-dist`, `--dry-run`, `--force`, `--repair`, `--version`, `--pnpm`, `--uninstall`, `--help`.
+`install-layered.mjs` accepts: `--mode`, `--profile`, `--home`, `--from-dist`, `--dry-run`, `--force`, `--repair`, `--version`, `--pnpm`, `--uninstall`, `--help`.
 
-`--mode all` is the product install; `--mode host` is the advanced infrastructure plane. `--base` narrows legacy preset-row removal during `--uninstall`; `--dry-run` reports changes without writing. `--from-dist <dir>` installs the packed release tarballs (`prepare-release` output) instead of the source tree; the CI packed-install guard uses it. `--repair` converts a legacy copy/direct-sibling profile to a single pnpm-managed `all` bundle; `--version` and `--pnpm` configure that repair (target version and pnpm executable). Legacy agent/layered/oneclick values are accepted only by `--uninstall` and are not product choices.
+`--mode all` is the product install; `--mode host` is the advanced infrastructure plane. `--dry-run` reports changes without writing. `--from-dist <dir>` installs the packed release tarballs (`prepare-release` output) instead of the source tree; the CI packed-install guard uses it. `--repair` converts a mixed family profile to a single pnpm-managed `all` bundle; `--version` and `--pnpm` configure that repair (target version and pnpm executable). Any legacy agent/layered/oneclick value is rejected with an unknown-mode error.
 
 ## Merge control axes
 
