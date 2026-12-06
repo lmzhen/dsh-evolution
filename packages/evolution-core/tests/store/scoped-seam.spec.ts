@@ -80,6 +80,12 @@ describe('shared scoped seam method matrix', () => {
     await scoped.rename(base, renamed)
     expect(await readFile(renamed, 'utf8')).toBe('base\n')
     expect(await scoped.exists(base)).toBe(false)
+    const base2 = join(root, 'in2.json')
+    await writeFile(base2, 'base2\n')
+    await scoped.rename(base2, mapped)
+    expect(await scoped.readText(mapped)).toBe('base2\n')
+    // base→mapped is copy+write (the legacy text adapter never deleted the base source).
+    expect(await scoped.exists(base2)).toBe(true)
   })
 
   it('covers copy and rename across tree mappings', async () => {
@@ -96,5 +102,9 @@ describe('shared scoped seam method matrix', () => {
     expect(await scoped.readText(meta)).toBeNull()
     await scoped.copy(report, meta)
     expect(await scoped.readText(meta)).toBe('{"phase":"running"}\n')
+    const meta3 = join(root, 'merge', 'run-meta', 'm3.json')
+    await scoped.rename(report, meta3)
+    expect(await scoped.readText(meta3)).toBe('{"phase":"running"}\n')
+    expect(await scoped.readText(report)).toBeNull()
   })
 })
