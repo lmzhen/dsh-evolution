@@ -1257,8 +1257,8 @@
               },
               "expect": "red",
               "note": "forensic probe (round 83)",
-              "provenAt": "2026-12-06T13:42:33.094Z",
-              "provenSha": "63f715691dff24311ffb3fa56b3ee63b3f2633d5f590c0d10399d5cd5d64a4a9"
+              "provenAt": "2026-12-06T17:15:46.464Z",
+              "provenSha": "fb798e9bb90e9c042ae85ed081f68e1141bc0750abc394cfdb7783d6be2c8b94"
             }
           ],
           "gate-41": [
@@ -1359,8 +1359,8 @@
               },
               "expect": "red",
               "note": "a write site whose leading root symbol is not in the table own legend: step 1 of the inventory audit requires every leading <root> to be declared, so an unknown root is its subject",
-              "provenAt": "2026-12-05T15:43:19.561Z",
-              "provenSha": "ddfcf1d6ed731fb5fea06bdf2e6f0181978c536045d669908bae43dea3a9ca61"
+              "provenAt": "2026-12-06T17:15:44.602Z",
+              "provenSha": "3f3aba536c2af29d6baff38ba39fd0d81ba0745419b775b7e5585ca774243b3f"
             }
           ],
           "gate-30": [

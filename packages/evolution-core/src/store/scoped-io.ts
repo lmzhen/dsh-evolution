@@ -20,7 +20,7 @@ export interface ScopedTarget {
   /** Write the value, or clear it when null. */
   write(text: string | null): Promise<void>
   /** Atomic read-modify-write over the mapped value. */
-  transact(task: (current: string | null) => string | null): Promise<void>
+  transact(task: (current: string | null) => string | null | Promise<string | null>): Promise<void>
   /** Revision projection for caches; absent means the medium has no mtime. */
   mtime?(): Promise<number | null>
 }

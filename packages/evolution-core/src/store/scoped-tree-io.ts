@@ -77,9 +77,9 @@ export function scopedTreeIO(base: EvolutionIoLike, options: ScopedTreeIOOptions
     const service = resolveStoreService(options.service)
     const change = async (current: { domains: Partial<Record<StoreDomainId, unknown>> }): Promise<Record<string, FileMap>> => {
       const map = recordOf(current.domains[domain])
-      if (text === null) delete map[key]
-      else map[key] = text
-      return { [domain]: map }
+      const next = Object.fromEntries(Object.entries(map).filter(([entry]) => text !== null || entry !== key))
+      if (text !== null) next[key] = text
+      return { [domain]: next }
     }
     if (service !== undefined) {
       await service.command({ commandId: commandId ?? options.commandId ?? 'merge', domains: [domain], source: 'command', change })
@@ -98,9 +98,9 @@ export function scopedTreeIO(base: EvolutionIoLike, options: ScopedTreeIOOptions
         const change = async (current: { domains: Partial<Record<StoreDomainId, unknown>> }): Promise<Record<string, FileMap>> => {
           const map = recordOf(current.domains[hit.domain])
           const next = await task(map[hit.key] ?? null)
-          if (next === null) delete map[hit.key]
-          else map[hit.key] = next
-          return { [hit.domain]: map }
+          const out = Object.fromEntries(Object.entries(map).filter(([entry]) => next !== null || entry !== hit.key))
+          if (next !== null) out[hit.key] = next
+          return { [hit.domain]: out }
         }
         const service = resolveStoreService(options.service)
         if (service !== undefined) {
@@ -109,7 +109,7 @@ export function scopedTreeIO(base: EvolutionIoLike, options: ScopedTreeIOOptions
         }
         await options.kernel.mutate({ domains: [hit.domain], source: 'command', change })
       },
-      mtime: async () => null,
+      mtime: () => Promise.resolve(null),
     }
   }
   const listTarget = (path: string): ScopedListTarget | undefined => {
