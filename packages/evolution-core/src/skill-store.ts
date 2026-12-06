@@ -58,7 +58,7 @@ import { makeSerialQueue } from './serial.ts'
 import { supportRefs } from './support-refs.ts'
 import { selectSections } from './section-selection.ts'
 import { appendMarkdownBlock, appendPointerBlocks, pointerBlockLines, projectRestructure, rewriteCitationsToFile, validateRestructureTarget, type RestructurePlan, type SkillRestructureMove } from './restructure-plan.ts'
-import { UnitKernel, fileMutationLock, type MutationLockPort, type MutationResult, type UnitKernelHooks, type UnitKernelOptions } from './unit-kernel.ts'
+import { UnitKernel, fileMutationLock, type MutationLockPort, type MutationResult, type TreeChangeOp, type UnitKernelHooks, type UnitKernelOptions } from './unit-kernel.ts'
 import { mutationLockFrom } from './mutation-authority.ts'
 import { withWrite } from './concurrency/index.ts'
 import { scopedTextIO } from './store/scoped-text-io.ts'
@@ -585,45 +585,19 @@ interface TreeChangeWrite {
   skill?: string
 }
 
-/** One deletion in a tree-change plan; expected is the plan-time baseline for CAS. */
-interface TreeChangeDelete {
-  target: string
-  expected?: string | null
-  skill?: string
-}
-
-/** Ordered write/delete operation. ops takes precedence over writes/deletes when present. */
-type TreeChangeOp =
-  | { kind: 'write'; target: string; content: string; expected?: string | null; skill?: string }
-  | { kind: 'delete'; target: string; expected?: string | null; skill?: string }
-
-/** One declared root; names are validated and each root's own protection applies. */
-interface TreeChangeRoot {
-  name: string
-  protection: 'write' | 'delete' | 'none'
-}
-
 /**
- * Deterministic tree-change plan (009 kernel): a batch of content writes (and,
- * for multi-root extract, deletes) with one commit point. The kernel owns
- * validation order, pre-read versions, rollback bytes, audit and the mutation
- * event — mutators compose plans, they never implement two-phase commit
- * themselves.
+ * Deterministic tree-change plan: one skill root, a batch of content writes, and
+ * one commit point. The caller composes writes; the kernel owns validation
+ * order, pre-read versions, rollback bytes, audit and the mutation event.
  */
 interface TreeChangePlan {
   /** The caller already holds the home fence (e.g. merge's outer UnitTransaction). */
   readonly nested?: boolean
-  /** Primary/legacy skill; also the first root when roots is absent. */
+  /** The one skill this plan writes under. */
   name: string
   origin: WriteOrigin
-  /** Legacy root protection; ignored when roots is present. */
   protection: 'write' | 'delete' | 'none'
-  /** Explicit roots for a cross-skill unit; first root must include name. */
-  roots?: TreeChangeRoot[]
   writes: TreeChangeWrite[]
-  deletes?: TreeChangeDelete[]
-  /** Ordered operations; when present, writes/deletes are ignored. */
-  ops?: TreeChangeOp[]
   auditAction: string
   auditSummary: string
   eventAction: string
@@ -635,7 +609,6 @@ interface TreeChangePlan {
   /** Override the kernel-computed head (a merge names both the target and every archived source). */
   unitHead?: UnitHead
 }
-
 /**
  * R2/T1-05: project one section edit to the exact SKILL.md the write path stores.
  *
@@ -3752,82 +3725,54 @@ export class SkillLibrary {
 
   private async applyTreeChange(plan: TreeChangePlan): Promise<SkillActionResult> {
     const primaryName = plan.name.trim()
-    const declared = plan.roots ?? [{ name: primaryName, protection: plan.protection }]
-    const roots: Array<{ name: string; protection: 'write' | 'delete' | 'none'; dir: string }> = []
-    for (const root of declared) {
-      const name = root.name.trim()
-      if (roots.some(entry => entry.name === name)) return { ok: false, message: '目录树变更声明了重复的根「' + name + '」。' }
-      const badName = this.badName(name, { allowReserved: true })
-      if (badName) return { ok: false, message: badName }
-      const dir = this.dirOf(name)
-      const body = await this.io.readText(join(dir, 'SKILL.md'))
-      if (body === null) return { ok: false, message: '技能「' + name + '」不存在。' }
-      const protection = root.protection === 'write'
-        ? await this.writeProtection(name, plan.origin)
-        : root.protection === 'delete'
-          ? await this.deleteProtection(name)
-          : null
-      if (protection) return { ok: false, message: '技能「' + name + '」受保护（' + protection + '）。' }
-      roots.push({ name, protection: root.protection, dir })
-    }
-    if (!roots.some(root => root.name === primaryName)) {
-      return { ok: false, message: '目录树变更的 primary skill「' + primaryName + '」不在 roots 中。' }
-    }
-    const provided: TreeChangeOp[] = plan.ops ?? [
-      ...plan.writes.map(write => ({ kind: 'write' as const, ...write })),
-      ...(plan.deletes ?? []).map(del => ({ kind: 'delete' as const, ...del })),
-    ]
-    if (provided.length === 0) return { ok: false, message: '目录树变更为空。' }
+    const badName = this.badName(primaryName, { allowReserved: true })
+    if (badName) return { ok: false, message: badName }
+    const dir = this.dirOf(primaryName)
+    const body = await this.io.readText(join(dir, 'SKILL.md'))
+    if (body === null) return { ok: false, message: '技能「' + primaryName + '」不存在。' }
+    const protection = plan.protection === 'write'
+      ? await this.writeProtection(primaryName, plan.origin)
+      : plan.protection === 'delete'
+        ? await this.deleteProtection(primaryName)
+        : null
+    if (protection) return { ok: false, message: '技能「' + primaryName + '」受保护（' + protection + '）。' }
+    if (plan.writes.length === 0) return { ok: false, message: '目录树变更为空。' }
     const landing: Array<{
-      kind: 'write' | 'delete'
       target: string
-      content: string | null
+      content: string
       previous: string | null
       expected: string | null | undefined
-      skill: string
-      dir: string
       rel: string
     }> = []
-    for (const op of provided) {
-      const owner = roots.find(root => {
-        const rel = relative(root.dir, op.target)
-        return isContainedRelativePath(rel)
-      })
-      if (owner === undefined) return { ok: false, message: '目标不属于任何声明的技能根：' + op.target }
-      const skill = op.skill ?? owner.name
-      if (!roots.some(root => root.name === skill)) return { ok: false, message: '目标声明的技能「' + skill + '」不在 roots 中：' + op.target }
+    for (const write of plan.writes) {
+      const rel = relative(dir, write.target)
+      if (!isContainedRelativePath(rel)) return { ok: false, message: '目标不属于声明的技能根：' + write.target }
       let previous: string | null
       try {
-        previous = await this.io.readText(op.target)
+        previous = await this.io.readText(write.target)
       } catch (error) {
-        return { ok: false, message: '拒绝目录树变更：无法安全预读 ' + op.target + '（' + (error instanceof Error ? error.message : String(error)) + '）；未执行任何写入' }
+        return { ok: false, message: '拒绝目录树变更：无法安全预读 ' + write.target + '（' + (error instanceof Error ? error.message : String(error)) + '）；未执行任何写入' }
       }
-      if (op.kind === 'delete' && previous === null) return { ok: false, message: '拒绝目录树变更：删除目标不存在 ' + op.target }
-      if (op.kind === 'write') {
-        if (Buffer.byteLength(op.content, 'utf8') > this.limits.maxSkillFileBytes) {
-          return { ok: false, message: '写入超过 ' + this.limits.maxSkillFileBytes + ' 字节：' + op.target }
-        }
-        const threat = this.contentThreatBlock(op.content)
-        if (threat) return { ok: false, message: threat }
+      if (Buffer.byteLength(write.content, 'utf8') > this.limits.maxSkillFileBytes) {
+        return { ok: false, message: '写入超过 ' + this.limits.maxSkillFileBytes + ' 字节：' + write.target }
       }
-      const rel = relative(owner.dir, op.target).split(String.fromCharCode(92)).join('/')
-      landing.push({ kind: op.kind, target: op.target, content: op.kind === 'write' ? op.content : null, previous, expected: op.expected, skill, dir: owner.dir, rel })
+      const threat = this.contentThreatBlock(write.content)
+      if (threat) return { ok: false, message: threat }
+      landing.push({ target: write.target, content: write.content, previous, expected: write.expected, rel: rel.split(String.fromCharCode(92)).join('/') })
     }
     const unitId = plan.unitId ?? 'u-' + Date.now().toString(36) + '-' + (nextUnitSeq += 1).toString(36)
     const unit = this.commitUnit({
       limits: this.limits,
       ...(plan.nested === true ? { nested: true as const } : { lock: this.lockPort() }),
-      targetKeys: [...new Set(landing.map(entry => entry.skill))].map(skillNamespaceKey),
+      targetKeys: [skillNamespaceKey(primaryName)],
       ...(this.transact === undefined ? {} : { transact: this.transact }),
       now: () => Date.now(),
     })
     const applied = await unit.apply({
       name: primaryName,
-      roots: roots.map(root => ({ name: root.name, protection: root.protection })),
-      ops: landing.map(entry => entry.kind === 'delete'
-        ? { kind: 'delete' as const, target: entry.target, ...(entry.expected === undefined ? {} : { expected: entry.expected }) }
-        : { kind: 'write' as const, target: entry.target, content: entry.content ?? '', ...(entry.expected === undefined ? {} : { expected: entry.expected }) }),
-      rootDirs: Object.fromEntries(roots.map(root => [root.name, root.dir])),
+      roots: [{ name: primaryName, protection: plan.protection }],
+      ops: landing.map(entry => ({ kind: 'write' as const, target: entry.target, content: entry.content, ...(entry.expected === undefined ? {} : { expected: entry.expected }) })),
+      rootDirs: { [primaryName]: dir },
       origin: plan.origin,
       auditAction: plan.auditAction,
       auditSummary: plan.auditSummary,
@@ -3842,34 +3787,27 @@ export class SkillLibrary {
         .filter(entry => basename(entry.target) !== 'SKILL.md')
         .map(entry => ({
           path: entry.rel,
-          kind: entry.kind === 'delete' ? 'removed' : entry.previous === null ? 'created' : 'moved',
+          kind: entry.previous === null ? 'created' : 'moved',
           ...(entry.previous === null ? {} : { beforeRef: contentHash(entry.previous) }),
-          ...(entry.kind === 'delete' || entry.content === null ? {} : { afterRef: contentHash(entry.content) }),
+          afterRef: contentHash(entry.content),
         })),
-      sources: roots.map(root => ({ skill: root.name })),
+      sources: [{ skill: primaryName }],
     }
-    const affected = new Set<string>()
     for (let index = 0; index < landing.length; index += 1) {
       const entry = landing[index]
       if (entry === undefined) continue
-      await this.audit(entry.skill, plan.auditAction, entry.previous, entry.kind === 'delete' ? null : entry.content, plan.auditSummary, entry.rel === 'SKILL.md' ? undefined : entry.rel, unitId, index === 0 ? (plan.unitHead ?? defaultHead) : undefined, plan.origin, plan.nested === true)
-      affected.add(entry.skill)
+      await this.audit(primaryName, plan.auditAction, entry.previous, entry.content, plan.auditSummary, entry.rel === 'SKILL.md' ? undefined : entry.rel, unitId, index === 0 ? (plan.unitHead ?? defaultHead) : undefined, plan.origin, plan.nested === true)
     }
-    for (const skill of affected) {
-      const dir = roots.find(root => root.name === skill)?.dir
-      if (dir !== undefined) this.notifyMutation({ action: plan.eventAction, name: skill, skillDir: dir })
-    }
-    const primaryDir = roots.find(root => root.name === primaryName)?.dir ?? roots[0]?.dir ?? ''
+    this.notifyMutation({ action: plan.eventAction, name: primaryName, skillDir: dir })
     const warnings = applied.warnings ?? []
     return {
       ok: true,
       message: warnings.length === 0
         ? plan.eventAction + ' "' + primaryName + '" succeeded.'
         : plan.eventAction + ' "' + primaryName + '" succeeded （警告：' + warnings.join('; ') + ')',
-      path: primaryDir,
+      path: dir,
     }
   }
-
   /**
    * Restore one skill from `.archive/` back to the active root. Hermes-style
    * recoverability: archival never deletes, and this is the control-plane
