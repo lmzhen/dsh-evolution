@@ -4692,11 +4692,11 @@ export class SkillLibrary {
   /** Snapshots as a THREE-state read (N14): absent = no .backups directory,
    * unknown = it exists but could not be listed (a caller must not read a
    * failed listing as "no snapshots to restore"). */
-  async listSnapshots(): Promise<Probe<Array<{ path: string; createdAt: string; reason: string }>>> {
+  async listSnapshots(): Promise<Probe<Array<{ path: string; createdAt: string; reason: string; manifest?: SnapshotManifest | null }>>> {
     const backupRoot = join(this.root, '.backups')
     const listed = await probeList(this.io, backupRoot)
     if (!isPresent(listed)) return listed
-    const out: Array<{ path: string; createdAt: string; reason: string }> = []
+    const out: Array<{ path: string; createdAt: string; reason: string; manifest?: SnapshotManifest | null }> = []
     for (const name of listed.value.sort().reverse()) {
       if (!name.startsWith('skills-')) continue
       let manifest: SnapshotManifest | null
@@ -4707,7 +4707,7 @@ export class SkillLibrary {
         // used to reject here, and snapshotAllCore's catch then deleted the
         // snapshot it had just written (C2a-03). Surface it as an unreadable
         // orphan (oldest) so retention reaps it first and restore can skip it.
-        out.push({ path: join(backupRoot, name), createdAt: '', reason: '清单读不出来或缺失（孤儿快照）' })
+        out.push({ path: join(backupRoot, name), createdAt: '', reason: '清单读不出来或缺失（孤儿快照）', manifest: null })
         console.warn(`skill-store: snapshot manifest ${name} could not be read (${error instanceof Error ? error.message : String(error)}); treating it as an orphan`)
         continue
       }
@@ -4720,7 +4720,7 @@ export class SkillLibrary {
         out.push({ path: join(backupRoot, name), createdAt: '', reason: '清单读不出来或缺失（孤儿快照）' })
         continue
       }
-      out.push({ path: join(backupRoot, name), createdAt: manifest.createdAt, reason: manifest.reason })
+      out.push({ path: join(backupRoot, name), createdAt: manifest.createdAt, reason: manifest.reason, manifest })
     }
     // A1-21 (v18): the manifest's createdAt is the authoritative recency
     // (same-millisecond random-suffix names can sort wrongly by name).
@@ -4733,8 +4733,8 @@ export class SkillLibrary {
    * manifest — an `extras/` directory is never listed directly, so unknown
    * files cannot leak back as state on the next restore.
    */
-  async readSnapshotExtras(path: string): Promise<SnapshotExtra[]> {
-    const manifest = await this.readSnapshotManifest(path)
+  async readSnapshotExtras(path: string, known?: SnapshotManifest | null): Promise<SnapshotExtra[]> {
+    const manifest = known === undefined ? await this.readSnapshotManifest(path) : known
     if (manifest === null) return []
     const extras: SnapshotExtra[] = []
     for (const name of manifest.extras) {
@@ -4793,15 +4793,16 @@ export class SkillLibrary {
     // broke exactly on the path the comment above claims is covered. Nothing
     // has been cleared, so the refusal is structured and retryable, matching
     // the pre-rollback posture above.
+    const latestManifest = latest.manifest === undefined ? await this.readSnapshotManifest(latest.path) : latest.manifest
     let snapshotExtras: SnapshotExtra[]
     try {
-      snapshotExtras = await this.readSnapshotExtras(latest.path)
+      snapshotExtras = await this.readSnapshotExtras(latest.path, latestManifest)
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
       return { ok: false, message: `在任何清理之前就拒绝了快照恢复：读取快照清单或附属文件失败（${reason}）—— 活动目录树未改变。请解决读取失败后重试。` }
     }
     try {
-      await this.restoreSnapshotIntoRoot(latest.path)
+      await this.restoreSnapshotIntoRoot(latest.path, latestManifest)
     } catch (error) {
       // 0.3.16 (E-13): the old shape cleared the active root and then restored
       // with NO protection — a damaged/incomplete snapshot left the tree
@@ -4849,13 +4850,13 @@ export class SkillLibrary {
    * drives the repopulation (skills, sidecars, `.archive`). Extracted from
    * restoreLatestSnapshot so a failed restore can roll itself back (E-13).
    */
-  private async restoreSnapshotIntoRoot(snapshotPath: string): Promise<void> {
+  private async restoreSnapshotIntoRoot(snapshotPath: string, known?: SnapshotManifest | null): Promise<void> {
     // A1-3 (v18): read and validate the manifest BEFORE clearing anything.
     // The old order cleared the active tree first, then treated an
     // unreadable/skills-less manifest as "restore nothing" and still reported
     // ok:true. A manifest.json that exists but cannot be parsed is corruption,
     // not a legacy snapshot, and must refuse before the destructive clear.
-    const manifest = await this.readSnapshotManifest(snapshotPath)
+    const manifest = known === undefined ? await this.readSnapshotManifest(snapshotPath) : known
     if (manifest === null) {
       // A1-16 + P2-3 (v19): the refusal must precede EVERY destructive step.
       // The v18 shape cleared the active tree first and only then rejected a
