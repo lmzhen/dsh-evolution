@@ -1,0 +1,26 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "incremental": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "typeRoots": [
+      "D:\\dsh\\dsh-evolution-mirror\\node_modules\\@types"
+    ],
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "evolution-*/src/**/*.ts",
+    "evolution-*/tests/**/*.ts",
+    "tool-skill-manage/src/**/*.ts",
+    "tool-skill-manage/tests/**/*.ts",
+    "memory/src/**/*.ts",
+    "memory/tests/**/*.ts",
+    "test-support/**/*.ts"
+  ]
+}

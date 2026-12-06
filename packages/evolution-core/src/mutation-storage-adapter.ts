@@ -18,7 +18,7 @@ export function unitSnapshotPort(io: EvolutionIoLike, home: string): MutationSna
         unitId: snapshot.unitId,
         ...(snapshot.journalId === undefined ? {} : { journalId: snapshot.journalId }),
         kind: 'tree-change',
-        ...(snapshot.state === undefined ? {} : { mutationState: snapshot.state }),
+        mutationState: snapshot.state,
         ops: snapshot.ops.map(op => ({
           target: op.target,
           before: op.before,
