@@ -1018,11 +1018,13 @@
             {
               "mutate": {
                 "file": "packages/scripts/install-layered.mjs",
-                "find": "? new URL('../evolution-core/lib/composition/index.js', import.meta.url)",
-                "replace": "? new URL('./lib-preset-composition.mjs', import.meta.url)"
+                "find": "import { homedir } from 'node:os'",
+                "replace": "import { homedir } from 'node:os'\nimport '../evolution-core/lib/composition/index.js'"
               },
               "expect": "red",
-              "note": "the installer regressed to the retired generated twin: gate-35 fails because the built-core import is gone"
+              "note": "the installer reintroducing the retired composer import must fail the single-source gate",
+              "provenAt": "2026-12-06T13:42:28.898Z",
+              "provenSha": "0456a83fff83e9fba2995c4e0c0e25d53810c004d89e3f9e895a14688498f02d"
             },
             {
               "mutate": {
@@ -1031,7 +1033,9 @@
                 "replace": "#!/usr/bin/env node\nconst withoutComments = (text) => text"
               },
               "expect": "red",
-              "note": "a second comment stripper in the tooling: the guard bans any .mjs under scripts/ other than lib-source-text.mjs from defining one BY NAME (stripComments|withoutComments|stripBlockComments) or by the block-comment regex literal - my first attempt used a .ts file and an unlisted name, which is why it stayed green"
+              "note": "a second comment stripper in the tooling: the guard bans any .mjs under scripts/ other than lib-source-text.mjs from defining one BY NAME (stripComments|withoutComments|stripBlockComments) or by the block-comment regex literal - my first attempt used a .ts file and an unlisted name, which is why it stayed green",
+              "provenAt": "2026-12-06T13:42:28.902Z",
+              "provenSha": "162b992fdb6b3ff45b6c4edd619c980c5d47da973ac309b6b0ca5973d959ef5b"
             },
             {
               "mutate": {
@@ -1040,7 +1044,9 @@
                 "replace": "import type {} from '@deepseek-ai/dsh-evolution-core'\nconst ATOMIC_PROBE = renameSync('.tmp/probe', 'probe')"
               },
               "expect": "red",
-              "note": "renameSync co-occurring with a .tmp staging name outside the one atomic-write implementation: that co-occurrence IS the rule"
+              "note": "renameSync co-occurring with a .tmp staging name outside the one atomic-write implementation: that co-occurrence IS the rule",
+              "provenAt": "2026-12-06T13:42:28.903Z",
+              "provenSha": "06858a24005db825cf2d2d8f4ab2366ad4aa00ad5b56b5881ae7ea83624bf148"
             },
             {
               "mutate": {
@@ -1049,7 +1055,9 @@
                 "replace": "import type {} from '@deepseek-ai/dsh-evolution-core'\nconst PLAIN_PROBE = typeof v === 'object' && v !== null && !Array.isArray(v)"
               },
               "expect": "red",
-              "note": "the plain-object clause inlined into a plugin TypeScript source: rule A allows it only in the home or in a GENERATED file naming the home (the .mjs tooling files are a declared exception, so the probe goes into src)"
+              "note": "the plain-object clause inlined into a plugin TypeScript source: rule A allows it only in the home or in a GENERATED file naming the home (the .mjs tooling files are a declared exception, so the probe goes into src)",
+              "provenAt": "2026-12-06T13:42:28.904Z",
+              "provenSha": "06858a24005db825cf2d2d8f4ab2366ad4aa00ad5b56b5881ae7ea83624bf148"
             },
             {
               "mutate": {
@@ -1058,7 +1066,9 @@
                 "replace": "const SUBAGENT_OWNER = 'evolution-core/src/subagent/channel-missing.ts'"
               },
               "expect": "red",
-              "note": "the single-caller guard requires the channel owner file to exist; pointing the merged scanner's owner constant at a missing file makes the real tree red"
+              "note": "the single-caller guard requires the channel owner file to exist; pointing the merged scanner's owner constant at a missing file makes the real tree red",
+              "provenAt": "2026-12-06T13:42:28.905Z",
+              "provenSha": "54c91de57f1ce8be15e206bde3d1f8d63769e45640143727537a7a0c50475e4a"
             }
           ],
           "gate-48": [
@@ -1207,8 +1217,8 @@
               },
               "expect": "red",
               "note": "a hand edit to one of the three GENERATED patches: by the guard its own header states, a hand edit of any patch is drift by definition, because bundle-rows.json is the single source and the generator --check proves currency",
-              "provenAt": "2026-12-05T15:42:43.658Z",
-              "provenSha": "6fc977fe784fd2fc975cdf194000a34530655bd5fcf01ca4794d86339fb7ac25",
+              "provenAt": "2026-12-06T13:42:30.179Z",
+              "provenSha": "a06f7d57e8190f547c1d45e71d6508face9c4d68abbb6c109d94adad449f12d4",
               "mode": "freshness"
             }
           ],
@@ -1247,8 +1257,8 @@
               },
               "expect": "red",
               "note": "forensic probe (round 83)",
-              "provenAt": "2026-12-05T15:43:55.187Z",
-              "provenSha": "4504f9a01d9ea689c16271b1a6c971a4936d990740c2439519f20054c84ebb79"
+              "provenAt": "2026-12-06T13:42:33.094Z",
+              "provenSha": "63f715691dff24311ffb3fa56b3ee63b3f2633d5f590c0d10399d5cd5d64a4a9"
             }
           ],
           "gate-41": [
@@ -1336,8 +1346,8 @@
               },
               "expect": "red",
               "note": "one published package dropped from the Package map: the roster must list exactly the publishable packages in the tree, so a missing row is its subject (the README table is real content, not a comment)",
-              "provenAt": "2026-12-04T20:07:04.078Z",
-              "provenSha": "28f76b8d421fb85df032aed25153bdba1b26e1a9d66b1f340729fefa5109d078"
+              "provenAt": "2026-12-06T13:42:31.172Z",
+              "provenSha": "e5028dfa136a7246cf572e4c09a7b4444c7bbc7d4e1579674de9d5466410a99a"
             }
           ],
           "gate-29": [
@@ -1637,8 +1647,8 @@
               },
               "expect": "red",
               "note": "the traceability universe is closed; an unknown id must make verify-traceability red",
-              "provenAt": "2026-12-05T15:44:04.588Z",
-              "provenSha": "31149ef670d4685917bc594bbd52467b509ebb9032790c6114555460f925c8ce"
+              "provenAt": "2026-12-06T13:42:34.191Z",
+              "provenSha": "7c248f00c5d92758a039234336c537dc5aea9c92aee5741471a7bd4d014b6345"
             }
           ],
           "ci-only-20": [
