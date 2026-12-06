@@ -25,6 +25,7 @@ const cli = parseCli({
   root: { default: 'packages/evolution' },
 })
 const ROOT = cli.root
+const REPO_ROOT = ROOT.endsWith('packages') ? resolve(ROOT, '..') : resolve(ROOT, '..', '..')
 const WRITE = cli.flags['write-baseline']
 const BASELINE = fileURLToPath(new URL('./files/evolution-types-baseline.json', import.meta.url))
 
@@ -56,7 +57,7 @@ function makeConfig() {
       declaration: false,
       declarationMap: false,
       sourceMap: false,
-      typeRoots: [join(repoRoot, 'node_modules', '@types')],
+      typeRoots: [join(REPO_ROOT, 'node_modules', '@types')],
       types: ['node'],
     },
     include: [
@@ -80,12 +81,11 @@ if (tsc === undefined) {
 }
 const { tmp, config } = makeConfig()
 try {
-  const run = spawnSync(process.execPath, [tsc, '-p', config, '--pretty', 'false'], { encoding: 'utf8', cwd: resolve(ROOT, '..', '..') })
+  const run = spawnSync(process.execPath, [tsc, '-p', config, '--pretty', 'false'], { encoding: 'utf8', cwd: REPO_ROOT })
   if (run.error !== undefined) {
     console.error('verify-evolution-types: tsc failed to start: ' + run.error.message)
     process.exit(2)
   }
-  const repoRoot = resolve(ROOT, '..', '..')
   const raw = `${run.stdout ?? ''}\n${run.stderr ?? ''}`
   const errorLines = raw.split(/\r?\n/).filter(line => /error TS\d+:/.test(line))
   const diagnostics = raw
@@ -94,37 +94,44 @@ try {
     .filter(Boolean)
     .map(match => {
       const file = match[1].replace(/\\/g, '/')
-      const rel = file.startsWith(repoRoot.replace(/\\/g, '/') + '/') ? file.slice(repoRoot.replace(/\\/g, '/').length + 1) : file
+      const repo = REPO_ROOT.replace(/\\/g, '/')
+      const rel = file.startsWith(repo + '/') ? file.slice(repo.length + 1) : file
       return `${rel}(${match[2]},${match[3]}): ${match[4]}`
     })
   if (errorLines.length !== diagnostics.length) {
     console.error('verify-evolution-types: tsc reported ' + String(errorLines.length - diagnostics.length) + ' error line(s) without a file position (config/extends failure):')
     for (const line of errorLines.filter(line => !/^\(?\.?\.?\/?.+?\(\d+,\d+\): error/.test(line)).slice(0, 5)) console.error('  - ' + line)
+    const tsconfig = join(REPO_ROOT, 'tsconfig.base.json')
+    console.error('verify-evolution-types: cannot decide — check ' + tsconfig + ' exists and typeRoots resolve')
     process.exit(2)
   }
   const current = [...new Set(diagnostics)].sort()
+  const finish = (code) => {
+    rmSync(tmp, { recursive: true, force: true })
+    rmSync(config, { force: true })
+    process.exit(code)
+  }
   if (WRITE) {
     writeFileSync(BASELINE, JSON.stringify({ generatedAt: new Date().toISOString(), diagnostics: current }, null, 2) + '\n')
     console.log(`verify-evolution-types: wrote ${current.length} diagnostic key(s) to ${relative(process.cwd(), BASELINE)}`)
-    process.exit(0)
+    finish(0)
   }
   if (!existsSync(BASELINE)) {
     console.error('verify-evolution-types: baseline missing — run with --write-baseline once and commit the result')
-    process.exit(2)
+    finish(2)
   }
   const baseline = new Set(JSON.parse(readFileSync(BASELINE, 'utf8')).diagnostics ?? [])
   const added = current.filter(key => !baseline.has(key))
   if (current.length === 0 && added.length === 0) {
     console.log('verify-evolution-types: OK — 0 diagnostics')
-    process.exit(0)
+    finish(0)
   }
   if (added.length > 0) {
     console.error(`verify-evolution-types: ${added.length} NEW diagnostic(s) over the ${baseline.size}-entry baseline:`)
     for (const line of added.slice(0, 25)) console.error('  - ' + line)
-    process.exit(1)
+    finish(1)
   }
   console.log(`verify-evolution-types: OK — ${current.length} ratcheted diagnostic(s), none new (baseline ${baseline.size})`)
-  process.exit(0)
 } finally {
   rmSync(tmp, { recursive: true, force: true })
   rmSync(config, { force: true })
