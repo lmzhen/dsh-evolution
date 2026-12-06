@@ -20,7 +20,7 @@
  * @module @deepseek-ai/dsh-evolution-feedback
  */
 
-import { liveHomeFence, HomeFence, guardLegacyActivation, isRecord, liveStoreService, isStoreV2Active, scopedTextIO, StoreKernel, type StoreServiceSource } from '@deepseek-ai/dsh-evolution-core'
+import { liveHomeFence, guardLegacyActivation, isRecord, liveStoreService, isStoreV2Active, resolveStoreService, type DomainCodec, type StoreServiceSource } from '@deepseek-ai/dsh-evolution-core'
 import type { Context as CordisContext } from '@deepseek-ai/cordis'
 import type { Context as HostContext } from '@deepseek-ai/cordis/src/context.ts'
 
@@ -66,6 +66,15 @@ export interface FeedbackState {
 type IoLike = EvolutionIoLike
 
 const CACHE_VERSION = 2
+
+/** The feedback domain carries the rebuild cache as the same { text } envelope the file used. */
+const feedbackCacheCodec: DomainCodec<{ text: string | null }> = {
+  decode: value => {
+    if (!isRecord(value)) return { text: null }
+    return { text: typeof value.text === 'string' ? value.text : null }
+  },
+  encode: value => ({ text: value.text }),
+}
 
 /** Cache snapshot cadence (rc.72 G-3): every N-th appended event refreshes the
  * boot cache, so `cache.lastSeq` always stays inside the retention window —
@@ -161,16 +170,39 @@ export class EvolutionFeedback {
   private bindIo(io: IoLike | undefined): IoLike | undefined {
     if (io === undefined) return undefined
     const home = this.evolutionBase
+    // R7: the cache is a StoreService domain under v2; only the events log
+    // stays on the base IO. Legacy activation keeps the guard on the cache path.
     if (!isStoreV2Active(home)) {
       const feedbackPath = this.path
       if (feedbackPath === undefined) return io
       return guardLegacyActivation(io, home, { path: path => path === feedbackPath })
     }
+    return io
+  }
+
+  /** The one cache read: service domain under v2, the legacy file otherwise. */
+  private async readCacheText(): Promise<string | null> {
+    const service = resolveStoreService(this.service)
+    if (service !== undefined) return (await service.read('feedback', feedbackCacheCodec)).value.text
+    if (isStoreV2Active(this.evolutionBase)) throw new Error('evolution-feedback: evolutionStore service is required while the v2 store is active')
+    const io = this.io
     const path = this.path
-    if (path === undefined) return io
-    const kernel = new StoreKernel({ io, home, fence: this.fence ?? new HomeFence({ home }) })
-    const serviceOptions = this.service === undefined ? {} : { service: this.service, commandId: 'feedback.rw' }
-    return scopedTextIO(io, { path, domain: 'feedback', kernel, ...serviceOptions })
+    if (io === undefined || path === undefined) return null
+    return await io.readText(path)
+  }
+
+  /** The one cache write: one feedback-domain commit under v2. */
+  private async writeCacheText(body: string): Promise<void> {
+    const service = resolveStoreService(this.service)
+    if (service !== undefined) {
+      await service.transact('feedback', feedbackCacheCodec, () => ({ text: body }))
+      return
+    }
+    if (isStoreV2Active(this.evolutionBase)) throw new Error('evolution-feedback: evolutionStore service is required while the v2 store is active')
+    const io = this.io
+    const path = this.path
+    if (io === undefined || path === undefined) return
+    await io.writeText(path, body)
   }
 
   /** Bind the evolution IO backend after construction (S6.4 deferred binding). */
@@ -237,7 +269,7 @@ export class EvolutionFeedback {
       // C2 (v35): the cache file is read ONCE for both consumers below — the
       // migration branch's parseAggregate and the boot cache's parseCache (both
       // are pure; the migration writes only the event log, never this file).
-      const rawCache = await io.readText(path)
+      const rawCache = await this.readCacheText()
       const noLog = rawEvents === null || rawEvents.trim() === ''
       if (noLog && archiveNames.length === 0) {
         // V24-05 (v24): the migration path now consumes the SAME per-record
@@ -344,7 +376,7 @@ export class EvolutionFeedback {
         this.warnOnce(TRUNCATED_TIMELINE_WARN)
       } else if (maxSeq > 0 && (!cache || cache.lastSeq !== maxSeq)) {
         try {
-          await io.writeText(path, JSON.stringify({ version: CACHE_VERSION, lastSeq: maxSeq, ...truth }, null, 2))
+          await this.writeCacheText(JSON.stringify({ version: CACHE_VERSION, lastSeq: maxSeq, ...truth }, null, 2))
         } catch {
           // Best-effort: the cache is disposable.
         }
@@ -585,7 +617,7 @@ export class EvolutionFeedback {
       // with `maxSeq` would erase that band and seal the loss. Fold the delta.
       let rawCache: string | null
       try {
-        rawCache = await recordIo.readText(path)
+        rawCache = await this.readCacheText()
       } catch {
         // A failed cache read is NOT an absent cache — folding from zero would
         // erase the band it carries. Skip the refresh (fail-closed).
@@ -595,7 +627,7 @@ export class EvolutionFeedback {
       const floor = events[0]?.seq ?? 0
       const state = cache && cache.lastSeq >= floor - 1 ? foldWithDelta(cache, events, this.warn) : foldFeedbackState(events, this.warn)
       const body = JSON.stringify({ version: CACHE_VERSION, lastSeq: maxSeq, ...state }, null, 2)
-      await recordIo.writeText(path, body)
+      await this.writeCacheText(body)
     } catch {
       // Best-effort: the cache is disposable.
     }
