@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T09:17:20.622Z",
+  "generatedAt": "2026-12-06T09:19:17.778Z",
   "diagnostics": [
     "packages/evolution/evolution-activity/src/feedback/index.ts(25,45): TS2877",
     "packages/evolution/evolution-activity/src/threat/index.ts(8,45): TS2877",
@@ -73,7 +73,7 @@
     "packages/evolution/evolution-skill-discovery/tests/projection-journal.spec.ts(42,39): TS2554",
     "packages/evolution/evolution-skill-discovery/tests/usage/skill-usage.spec.ts(11,28): TS2307",
     "packages/evolution/evolution-skill-discovery/tests/usage/skill-usage.spec.ts(12,62): TS2307",
-    "packages/evolution/evolution-skill-discovery/tests/usage/skill-usage.spec.ts(478,42): TS7006",
+    "packages/evolution/evolution-skill-discovery/tests/usage/skill-usage.spec.ts(479,42): TS7006",
     "packages/evolution/evolution-skill-health/tests/panel.client.spec.ts(25,26): TS2345",
     "packages/evolution/evolution-skill-health/tests/panel.client.spec.ts(40,69): TS2322",
     "packages/evolution/evolution-tool-skill-manage/tests/skill-observations.spec.ts(119,9): TS2769",
