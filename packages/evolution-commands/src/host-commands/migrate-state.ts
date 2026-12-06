@@ -98,7 +98,7 @@ export function runMigrateStateCommand(context: MigrateStateContext): CommandRes
             ? 'command.migrate state.staged'
             : dryRun ? 'command.migrate state.dry' : 'command.migrate state.done', values)
           const selection = (scoped as unknown as { evolutionState?: { providerSelection?: () => { configured: string; effective: string } } }).evolutionState?.providerSelection?.()
-          if (!staged && selection?.effective === 'domain') text += '\n' + hostCommandText(context.locale, 'command.migrate state.pin')
+          if (!staged && !dryRun && selection?.effective === 'domain') text += '\n' + hostCommandText(context.locale, 'command.migrate state.pin')
           finish(ok(text))
         } catch (error) {
           finish(err(hostCommandText(context.locale, 'command.migrate state.error', {

@@ -5,6 +5,7 @@ import { mountStateStack } from '@deepseek-ai/dsh-evolution-test-support/state-s
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import EvolutionState from '../../src/state/index.ts'
 import * as StorePlugin from '../../src/state/store-plugin.ts'
+import { migrateStateToV2, revertStateToLegacy } from '../../src/state/migrate.ts'
 import { STATE_MIGRATION_MARKER } from '../../src/state/constants.ts'
 import { writeStateStoreSnapshot } from '../../src/state/store.ts'
 
@@ -57,5 +58,29 @@ describe('legacy v1 store → MVCC v2 promotion', () => {
     await restarted.plugin(StorePlugin)
     await restarted.plugin(EvolutionState, { provider: 'auto' })
     expect(await restarted.evolutionState.loadReviewState('s1')).toMatchObject({ lastTurn: 3 })
+  })
+  it('revert names domain as the legacy authority and re-stage reads domain, not stale v1 bytes', async () => {
+    const root = await tempRoot('dsh-state-revert-domain-')
+    const evolution = join(root, 'evolution')
+    process.env.DSH_HOME = root
+    const seeded = await mountStateStack(evolution, { evolution: true })
+    await seeded.evolutionStateStorage.provider('domain').saveReviewState('domain-only', { turnsSinceMemory: 9, turnsSinceSkill: 9, lastTurn: 9 })
+    await seedV1(evolution)
+    const first = await mountStateStack(evolution, { activationReady: false })
+    await first.plugin(StorePlugin)
+    await first.plugin(EvolutionState, { provider: 'auto' })
+    expect(await first.evolutionState.loadReviewState('s1')).toMatchObject({ lastTurn: 3 })
+    const io = first.evolutionIo.provider()
+    await revertStateToLegacy(first, { io, home: evolution })
+
+    const restarted = await mountStateStack(evolution, { activationReady: false })
+    await restarted.plugin(StorePlugin)
+    await restarted.plugin(EvolutionState, { provider: 'auto' })
+    // The legacy authority after an explicit revert is the domain; v1 bytes are residue.
+    expect(await restarted.evolutionState.loadReviewState('domain-only')).toMatchObject({ lastTurn: 9 })
+    expect(await restarted.evolutionState.loadReviewState('s1')).toBeNull()
+
+    const staged = await migrateStateToV2(restarted, { io, home: evolution, stage: true })
+    expect(staged.source).toBe('domain')
   })
 })

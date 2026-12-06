@@ -170,7 +170,12 @@ async function migrateStateToV2Unlocked(ctx: Context, options: StateMigrationOpt
     }, null, 2) + '\n')
   }
   const v1Path = join(home, 'state', 'store.json')
-  const source: 'store' | 'domain' = await io.exists(v1Path) ? 'store' : 'domain'
+  // After `--revert` the activation record names the legacy medium explicitly:
+  // that medium is the domain again, so a stale v1 store must not be re-imported.
+  const priorActivation = readStoreActivation(home)
+  const source: 'store' | 'domain' = priorActivation?.mode === 'legacy'
+    ? 'domain'
+    : await io.exists(v1Path) ? 'store' : 'domain'
   if (options.stage === true) {
     const current = readStoreActivation(home)
     if (current?.mode === PROVIDER_STORE_V2) throw new Error('evolution-state-migrate-v2: the v2 migration is already active')

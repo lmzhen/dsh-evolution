@@ -14,7 +14,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { withPlatformFileLock, withWrite } from '../concurrency/index.ts'
 import { evolutionHome } from '../state-store.ts'
-import { isStoreV2Active } from './activation.ts'
+import { isStoreV2Active, readStoreActivation } from './activation.ts'
 import type Schema from '@deepseek-ai/schemastery'
 import type {
   CuratorStateRecord,
@@ -129,10 +129,17 @@ export class EvolutionState extends Service {
         if (!names.includes(PROVIDER_STORE_V2)) throw new Error('evolution-state: the v2 migration marker exists but no "' + PROVIDER_STORE_V2 + '" provider is registered')
         return PROVIDER_STORE_V2
       }
+      // An explicit legacy activation is the post---revert state: the legacy
+      // medium is the domain, and any v1 bytes left on disk are migration residue.
+      if (readStoreActivation(this.home)?.mode === 'legacy') {
+        if (names.includes(PROVIDER_DOMAIN)) return PROVIDER_DOMAIN
+        throw new Error('evolution-state: this home was explicitly reverted to the legacy medium, but no "domain" provider is registered')
+      }
       // The v1 provider is retired in 0.66: a v1 marker/store is a migration
       // SOURCE that the state-store row promotes before this facade is constructed.
-      // If it is still here, the source was not promoted (missing row, failed
-      // start, or a bare test) - never serve domain over unread store-era writes.
+      // If it is still here without an activation record, the source was not
+      // promoted (missing row, failed start, or a bare test) - never serve domain
+      // over unread store-era writes.
       const legacyMarker = join(this.home, 'state', STATE_MIGRATION_MARKER)
       const legacyStore = join(this.home, 'state', 'store.json')
       if (existsSync(legacyMarker) || existsSync(legacyStore)) {
