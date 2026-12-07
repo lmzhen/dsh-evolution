@@ -28,9 +28,9 @@ export async function probeStagingEntry(io: EvolutionIoLike, home: string, rowId
   const probe = await probeText(io, stagingIndexPath(home, rowId))
   if (probe.kind === 'unknown') return { kind: 'unknown', reason: probe.reason }
   if (probe.kind === 'absent') return { kind: 'absent' }
-  let entry: Partial<StagingEntry>
-  try { entry = JSON.parse(probe.value) as Partial<StagingEntry> } catch { return { kind: 'corrupt', reason: 'parse' } }
-  if (entry === null || typeof entry !== 'object' || entry.rowId !== rowId || typeof entry.ref !== 'string' || typeof entry.expiresAt !== 'number') return { kind: 'corrupt', reason: 'shape' }
+  let entry: Partial<StagingEntry> | null
+  try { entry = JSON.parse(probe.value) as Partial<StagingEntry> | null } catch { return { kind: 'corrupt', reason: 'parse' } }
+  if (entry === null || entry.rowId !== rowId || typeof entry.ref !== 'string' || typeof entry.expiresAt !== 'number') return { kind: 'corrupt', reason: 'shape' }
   return { kind: 'present', entry: entry as StagingEntry }
 }
 
