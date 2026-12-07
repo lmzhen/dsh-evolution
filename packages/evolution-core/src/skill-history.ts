@@ -211,8 +211,12 @@ export function orderVersions(versions: readonly SkillVersion[]): SkillVersion[]
     backward.push(cursor)
     const before = cursor.beforeHash
     const candidates = before === undefined ? undefined : byHash.get(before)
-    while (candidates !== undefined && candidates.length > 0 && used.has(candidates[candidates.length - 1]!)) candidates.pop()
-    cursor = candidates === undefined || candidates.length === 0 ? undefined : candidates[candidates.length - 1]
+    while (candidates !== undefined) {
+      const last = candidates[candidates.length - 1]
+      if (last === undefined || !used.has(last)) break
+      candidates.pop()
+    }
+    cursor = candidates?.[candidates.length - 1]
   }
   return backward.length === versions.length ? backward.reverse() : [...versions]
 }
