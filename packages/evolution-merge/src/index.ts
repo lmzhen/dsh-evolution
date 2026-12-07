@@ -4,8 +4,7 @@ import type { Context as CordisContext, Fiber } from '@deepseek-ai/cordis'
 import type { Context as HostContext } from '@deepseek-ai/cordis/src/context.ts'
 
 type Context = Omit<CordisContext, 'logger'> & HostContext
-import { screen as engineScreen } from '@deepseek-ai/dsh-evolution-merge-engine'
-import { createEngineScreening, createProcessEngineScreen, type EngineScreenPort } from './adapters/engine-screen.ts'
+import { createEngineScreening, createProcessEngineScreen } from './adapters/engine-screen.ts'
 import { createEngineRunner, type EvolutionLlmLike } from './adapters/model-runner.ts'
 import { resolveRetrievalCredentials } from './domain/retrieval-credentials.ts'
 import { commandsPort, settingsPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
@@ -311,7 +310,7 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
     const engineScreening = createEngineScreening({
       io,
       home,
-      engine: { screen: createProcessEngineScreen(engineScreen as unknown as EngineScreenPort['screen']) },
+      engine: { screen: createProcessEngineScreen() },
       cfg: liveEngineConfig,
       credentials: async () => await resolveRetrievalCredentials(ctx as unknown as { get(name: string): unknown }),
       ...(runner === undefined ? {} : { runner }),

@@ -1,5 +1,5 @@
 // @tier fast
-import { expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
@@ -21,9 +21,7 @@ it('runs a local engine screen in a child process instead of the host loop', asy
   const corpusDir = join(root, 'corpus')
   const outDir = join(root, 'engine')
   await mkdir(corpusDir, { recursive: true })
-  const direct = vi.fn(async () => ({ ok: true as const, report: { direct: true } }))
-  const port = createProcessEngineScreen(direct)
+  const port = createProcessEngineScreen()
   const result = await port({ corpusDir, outDir, cfg: { judge: 'stub' } })
-  expect(direct).not.toHaveBeenCalled()
   if (!result.ok) expect(String(result.error.detail ?? '')).not.toContain('ERR_UNSUPPORTED_ESM_URL_SCHEME')
 }, 60_000)

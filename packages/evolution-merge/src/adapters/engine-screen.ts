@@ -71,7 +71,6 @@ export async function snapshotCards(io: EvolutionIoLike, home: string, runId: st
  * CPU-bound and would otherwise occupy the host event loop for the whole scan;
  * the model-backed path keeps the in-process runner because a function cannot
  * cross the process boundary.
- * @param direct - the in-process engine port used when a runner is present.
  * @returns an engine port that isolates the local screening process.
  */
 /** Resolve the worker in both source (src/adapters) and bundled (lib) layouts. */
@@ -82,7 +81,7 @@ export function resolveEngineWorkerPath(here: string): string | undefined {
   ].find(candidate => existsSync(candidate))
 }
 
-export function createProcessEngineScreen(direct: EngineScreenPort['screen']): EngineScreenPort['screen'] {
+export function createProcessEngineScreen(): EngineScreenPort['screen'] {
   const here = dirname(fileURLToPath(import.meta.url))
   // Source adapters live under src/adapters; the published/bundled entry lives
   // directly under lib/. Check both layouts so packaging never silently falls
@@ -92,8 +91,7 @@ export function createProcessEngineScreen(direct: EngineScreenPort['screen']): E
     // A missing worker means packaging is broken; falling back would put the
     // CPU-bound engine back on the host event loop this adapter exists to protect.
     if (workerPath === undefined) throw new Error('engine screen worker missing: refusing to run CPU-bound screening in the host')
-    void direct
-    const child = fork(workerPath, [], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] })
+      const child = fork(workerPath, [], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] })
     const result = await new Promise<EngineScreenResult>((resolveResult, reject) => {
       let settled = false
       const finish = (value: EngineScreenResult): void => {
