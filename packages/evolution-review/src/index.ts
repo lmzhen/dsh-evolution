@@ -344,8 +344,7 @@ export interface ReviewSettings {
  * @param warn - sink for the once-per-key clamp warning.
  * @returns the row layer of the review knobs.
  */
-export function resolveReviewRowSettings(rawConfig: Config, warn: (message: string) => void): ReviewSettings {
-  const warned = new Set<string>()
+export function resolveReviewRowSettings(rawConfig: Config, warn: (message: string) => void, warned: Set<string> = new Set<string>()): ReviewSettings {
   return {
     reviewSkillInterval: clampOnce(warned, warn, 'reviewSkillInterval', unwrapLive(rawConfig.reviewSkillInterval), DEFAULT_REVIEW_SKILL_INTERVAL, 1),
     reviewMemoryInterval: clampOnce(warned, warn, 'reviewMemoryInterval', unwrapLive(rawConfig.reviewMemoryInterval), DEFAULT_REVIEW_MEMORY_INTERVAL, 1),
@@ -458,8 +457,12 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
    * per call, so a committed edit needs neither a restart nor a watcher.
    * @returns the row layer of the review settings.
    */
+  // P1-6: the warn-once set is INSTANCE state, not re-created per call — the
+  // old inner Set made a bad value warn on every params() read (11× per
+  // turn-end), contradicting the function's own "once per key" contract.
+  const warnedSettings = new Set<string>()
   const rowSettings = (): ReviewSettings =>
-    resolveReviewRowSettings(rawConfig, (message) => { ctx.logger.warn('dsh-evolution-review: ' + message) })
+    resolveReviewRowSettings(rawConfig, (message) => { ctx.logger.warn('dsh-evolution-review: ' + message) }, warnedSettings)
   // S2.9 (T3-10): the settings user layer is read through ONE core function
   // (`userSetKeys`), which reads KEY NAMES and never values — the platform resolves the user
   // layer into the row's live fields, so the value comes from `rowSettings()`.

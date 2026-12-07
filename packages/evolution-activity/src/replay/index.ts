@@ -342,10 +342,14 @@ export class EvolutionReplayDriver {
    * (see {@link EvolutionReplayDriver.markSourceReadable}).
    */
   markSourceUnreadable(): void {
-    this.sourceCorrupt = true
-    // 0.18.1 (S3): an ANSWERED read — even a corrupt verdict — retires a
-    // previous read FAILURE; only the current read's state may qualify.
-    this.sourceReadFailure = null
+    // FLOW6-6 (v43): P1-11 — one state transition; the three public markers are
+    // naming wrappers, so the two fields can never be set to an impossible pair.
+    this.setSource({ corrupt: true, failure: null })
+  }
+
+  private setSource(next: { readonly corrupt: boolean; readonly failure: string | null }): void {
+    this.sourceCorrupt = next.corrupt
+    this.sourceReadFailure = next.failure
   }
 
   /**
@@ -361,8 +365,7 @@ export class EvolutionReplayDriver {
    * `apply()` emits at mark time.
    */
   markSourceReadable(): void {
-    this.sourceCorrupt = false
-    this.sourceReadFailure = null
+    this.setSource({ corrupt: false, failure: null })
   }
 
   /**
@@ -373,7 +376,9 @@ export class EvolutionReplayDriver {
    * @param reason - the failure's message, as thrown.
    */
   markSourceReadFailed(reason: string): void {
-    this.sourceReadFailure = reason
+    // A failed read is not evidence of corruption: keep the prior corrupt flag
+    // (the old setter also left it untouched), only carry the new failure.
+    this.setSource({ corrupt: this.sourceCorrupt, failure: reason })
   }
 
   compare(weights: ReplayWeights = this.weights): ReplayResult {

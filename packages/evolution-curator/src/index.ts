@@ -1217,18 +1217,7 @@ export class EvolutionCurator extends Service {
     // already-taken snapshot is retained and pruned by the usual rotation.
     // The seeded usage baseline is persisted here too (v29 CUR-04 rationale:
     // discarding it would re-seed a NEWER created_at on every blocked attempt).
-    if (!ignoreGates && settings.minIdleHours > 0 && this.recentSessionActive()) {
-      if (!dryRun) {
-        try {
-          await mutateUsage(root, this.io, (map) => {
-            for (const [name, record] of usage) {
-              if (!map.has(name)) map.set(name, { ...record })
-            }
-          }, { ...(this.currentHomeFence() === undefined ? {} : { fence: this.currentHomeFence() }) })
-        } catch (error) {
-          this.ctx.logger.warn(`evolution-curator: failed to persist the seeded usage baseline on a session-blocked run (${error instanceof Error ? error.message : String(error)})`)
-        }
-      }
+    if (!ignoreGates && await this.blockedByActiveSession(settings, usage, root, dryRun)) {
       return {
         stale: [], archived: [], errors: [],
         report: this.skippedReport(runId, startedAt),
