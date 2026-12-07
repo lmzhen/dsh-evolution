@@ -203,6 +203,60 @@ export async function apply(ctx: Context, rawConfig: Config = {}): Promise<void>
     ctx.logger.warn('tool-memory: systemPrompt service not mounted; memory guidance and snapshot are not injected (the write tool still works)')
   }
 
+  /**
+   * P1-7: ONE shape/field/required-field validation for the tool path and the
+   * approval replay path. The conflict rule (facts vs content) stays at the
+   * tool path because it is input disambiguation, not payload shape.
+   */
+  function validateMemoryWrite(raw: {
+    readonly target?: unknown
+    readonly action?: unknown
+    readonly facts?: unknown
+    readonly content?: unknown
+    readonly old_text?: unknown
+    readonly operations?: unknown
+  }, options: { readonly coerceTarget: boolean }): { readonly ok: true; readonly value: MemoryWriteArgs } | { readonly ok: false; readonly message: string } {
+    if (raw.operations !== undefined && !Array.isArray(raw.operations)) {
+      return { ok: false, message: '形状不合法：operations 必须是 {action, content?, old_text?} 对象的数组（单个操作时可省略 operations）。' }
+    }
+    if (Array.isArray(raw.operations)) {
+      if (raw.operations.length === 0) return { ok: false, message: '没有提供任何操作（operations 数组为空）。' }
+      for (const [index, operation] of raw.operations.entries()) {
+        if (operation === null || typeof operation !== 'object') return { ok: false, message: 'operations 的每一项都必须是对象。' }
+        for (const field of ['facts', 'content', 'old_text'] as const) {
+          const value = (operation as Record<string, unknown>)[field]
+          if (value === undefined || value === null || typeof value === 'string') continue
+          return { ok: false, message: `memory：operations[${index}].${field} 必须是字符串（收到 ${typeof value}）；拒绝写入 —— 重新批准无法修复载荷缺陷，请驳回该记录。` }
+        }
+      }
+    }
+    const target = options.coerceTarget
+      ? (raw.target === 'user' ? 'user' : 'memory')
+      : raw.target
+    if (target !== 'memory' && target !== 'user') {
+      return { ok: false, message: `memory："target" 必须是 "memory" 或 "user"（收到 ${String(target)}）；拒绝写入。` }
+    }
+    for (const field of ['facts', 'old_text', 'content'] as const) {
+      const value = raw[field]
+      if (value !== undefined && value !== null && typeof value !== 'string') {
+        return { ok: false, message: `memory："${field}" 必须是字符串（收到 ${typeof value}）；拒绝写入。` }
+      }
+    }
+    const value: MemoryWriteArgs = Array.isArray(raw.operations)
+      ? { target, operations: raw.operations as MemoryWriteArgs['operations'] }
+      : { target, action: (raw.action ?? 'add') as MemoryWriteArgs['action'], facts: payloadText(raw as { facts?: unknown; content?: unknown }), old_text: raw.old_text as string | undefined }
+    if (value.operations !== undefined) {
+      for (const [index, operation] of value.operations.entries()) {
+        const rejection = requiredFieldRejection(operation, index + 1)
+        if (rejection !== null) return { ok: false, message: rejection }
+      }
+    } else {
+      const rejection = requiredFieldRejection(value, 1)
+      if (rejection !== null) return { ok: false, message: rejection }
+    }
+    return { ok: true, value }
+  }
+
   async function executeCore(normalized: MemoryWriteArgs): Promise<{
     ok: boolean
     message: string
@@ -212,51 +266,12 @@ export async function apply(ctx: Context, rawConfig: Config = {}): Promise<void>
     tokens?: number
     tokenLimit?: number
   }> {
-    // V24-20a (v24): element-level shape guard on the DIRECT entry. The
-    // approval replay runner calls executeCore with the STORED staged args
-    // and no tool schema in front of it, so `operations: [null]` used to
-    // reach applyBatch and throw a bare TypeError. (The tool-execute path
-    // rejects the same shape earlier, in its conflict pre-check.)
-    if (normalized.operations?.some((op) => {
-      const raw: unknown = op
-      return raw === null || typeof raw !== 'object'
-    })) {
-      return { ok: false, message: 'operations 的每一项都必须是对象。', entries: [], chars: 0, limit: 0 }
-    }
-    // v30 TSM-03: field-level guards mirroring tool-skill-manage's scalar
-    // guard. The approval replay runner executes STORED args with no schema:
-    // a garbage STRING `target` (e.g. "memori") used to retarget the write
-    // to USER.md silently (fileFor maps anything ≠ 'memory' to the user
-    // profile), and non-string facts/old_text escaped as bare TypeErrors
-    // from inside the store.
-    // `unknown`-typed alias: the runtime value may violate the declared
-    // union (the replay channel executes stored args without a schema), so
-    // the comparison below must stay a REAL guard.
-    const target: unknown = normalized.target
-    if (target !== 'memory' && target !== 'user') {
-      return { ok: false, message: `memory："target" 必须是 "memory" 或 "user"（收到 ${String(target)}）；拒绝写入。`, entries: [], chars: 0, limit: 0 }
-    }
-    for (const field of ['facts', 'old_text', 'content'] as const) {
-      const value = (normalized as unknown as Record<string, unknown>)[field]
-      if (value !== undefined && value !== null && typeof value !== 'string') {
-        return { ok: false, message: `memory："${field}" 必须是字符串（收到 ${typeof value}）；拒绝写入。`, entries: [], chars: 0, limit: 0 }
-      }
-    }
-    // PLAN S3.6 (T2-03/A18): the OPERATION payload gets the same field gate, by INDEX and by FIELD.
-    // `content` is the documented alias of `facts` (T3-06) and was the one field the guards above
-    // did not name: a staged `operations: [{action:'add', content: 5}]` reached the store, threw, and
-    // the approval path answered the generic "Replay runner failed" while the record stayed pending
-    // forever. A payload defect can never be approved away, so the refusal says how to dispose of it.
-    for (const [index, operation] of (normalized.operations ?? []).entries()) {
-      for (const field of ['facts', 'content', 'old_text'] as const) {
-        const value = (operation as unknown as Record<string, unknown>)[field]
-        if (value === undefined || value === null || typeof value === 'string') continue
-        return { ok: false, message: `memory：operations[${index}].${field} 必须是字符串（收到 ${typeof value}）；拒绝写入 —— 重新批准无法修复载荷缺陷，请驳回该记录。`, entries: [], chars: 0, limit: 0 }
-      }
-    }
-    const result = normalized.operations
-      ? await ctx.memory.applyBatch(normalized.target, normalized.operations)
-      : await ctx.memory.applyBatch(normalized.target, [{ action: normalized.action ?? 'add', facts: normalized.facts, old_text: normalized.old_text }])
+    const validated = validateMemoryWrite(normalized, { coerceTarget: false })
+    if (!validated.ok) return { ok: false, message: validated.message, entries: [], chars: 0, limit: 0 }
+    const value = validated.value
+    const result = value.operations
+      ? await ctx.memory.applyBatch(value.target, value.operations)
+      : await ctx.memory.applyBatch(value.target, [{ action: value.action ?? 'add', facts: value.facts, old_text: value.old_text }])
     // 0.3.18 (S4.2, E-20): the snapshot refresh happens ONLY in the
     // memory-applied listener (single sink — MemoryRegistry emits after every
     // successful write). A render here raced the listener's render and could
@@ -347,59 +362,19 @@ export async function apply(ctx: Context, rawConfig: Config = {}): Promise<void>
           const content = payloadText({ content: a.content })
           return facts !== '' && content !== '' && facts !== content
         }
-        // V24-20a (v24): element-level shape guard — `operations: [null]` used
-        // to reach `conflict` and throw a bare TypeError (`a.facts` on null).
-        // Same "schema is not a guarantee" posture as V8-09 (array container)
-        // and D-1 (scalar fields); the approval staged-args replay path does
-        // not pass the schema, so the guard is not redundant with it.
+        // P1-7: conflict stays here (input disambiguation); shape/field/required
+        // checks are the ONE validator shared with the replay path.
         if (Array.isArray(args.operations)) {
           for (const op of args.operations) {
-            const raw: unknown = op
-            if (raw === null || typeof raw !== 'object') {
-              return { ok: false, message: 'operations 的每一项都必须是对象。', entries: [], chars: 0, limit: 0 }
-            }
-            if (conflict(op)) return { ok: false, message: '每个操作只能提供 facts 或 content 之一（同一字段）：两者给了不同的值。', entries: [], chars: 0, limit: 0 }
+            if (op !== null && typeof op === 'object' && conflict(op)) return { ok: false, message: '每个操作只能提供 facts 或 content 之一（同一字段）：两者给了不同的值。', entries: [], chars: 0, limit: 0 }
           }
         } else if (conflict(args)) {
           return { ok: false, message: '只能提供 facts 或 content 之一（同一字段）：两者给了不同的值。', entries: [], chars: 0, limit: 0 }
         }
-        // V7-07 (0.3.43): an EMPTY operations array is a no-op input — reject it
-        // BEFORE the approval gate (a "memory 0 ops" approval record would be
-        // staged and is meaningless to replay; the 0.3.37 V6-25 declaration
-        // assumed this check existed).
-        if (Array.isArray(args.operations) && args.operations.length === 0) {
-          return { ok: false, message: '没有提供任何操作（operations 数组为空）。', entries: [], chars: 0, limit: 0 }
-        }
-        // F-07: a NON-ARRAY `operations` payload (garbage that slipped
-        // past the schema) used to fall into the single-operation branch, so the
-        // model received an error about the WRONG shape (e.g. "facts required")
-        // instead of the real one. Return a structured shape error before any
-        // normalization/approval; an ABSENT operations field keeps the single-op
-        // path (the documented bare action/content/old_text form).
-        if (args.operations !== undefined && !Array.isArray(args.operations)) {
-          return { ok: false, message: '形状不合法：operations 必须是 {action, content?, old_text?} 对象的数组（单个操作时可省略 operations）。', entries: [], chars: 0, limit: 0 }
-        }
-        const target = args.target === 'user' ? 'user' : 'memory'
-        const normalized: MemoryWriteArgs = Array.isArray(args.operations)
-          ? { target, operations: args.operations }
-          : { target, action: args.action ?? 'add', facts: payloadText(args), old_text: args.old_text }
-        // PLAN-R2 P2-7 (2026-09-16): existence pre-check of the per-action
-        // required fields BEFORE the approval gate, on BOTH paths — each
-        // operations[] element (store position = index + 1) and the normalized
-        // single operation (position 1). The store's required-field rejection
-        // (see requiredFieldRejection above) used to run only at EXECUTION, so
-        // an approval-enabled deployment staged such a write first and the
-        // approved replay then failed hard — V7-07 fixed the empty-operations
-        // sibling of this; this closes the per-operation gap the same way.
-        if (normalized.operations) {
-          for (const [index, op] of normalized.operations.entries()) {
-            const rejection = requiredFieldRejection(op, index + 1)
-            if (rejection) return { ok: false, message: rejection, entries: [], chars: 0, limit: 0 }
-          }
-        } else {
-          const rejection = requiredFieldRejection(normalized, 1)
-          if (rejection) return { ok: false, message: rejection, entries: [], chars: 0, limit: 0 }
-        }
+        const validated = validateMemoryWrite(args, { coerceTarget: true })
+        if (!validated.ok) return { ok: false, message: validated.message, entries: [], chars: 0, limit: 0 }
+        const normalized = validated.value
+        const target = normalized.target
         // F-329 parity for single operations (V4-15): only qualify the summary's
         // target when it differs from the default 'memory', so a lone add to the
         // default target reads "memory add" instead of the redundant "memory
