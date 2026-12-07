@@ -347,7 +347,7 @@ export async function runScan(options: RunScanOptions): Promise<MergeRunReportDr
       continue
     }
     if (outcome.recordedRow !== undefined) row = outcome.recordedRow
-    const extras = outcome.route === 'skip-limit' || outcome.route === 'report-only'
+    const extras = outcome.route === 'skip-limit' || outcome.route === 'report-only' || outcome.route === 'record'
       ? { ...(round2.manifestFiles === undefined ? {} : { manifestFiles: round2.manifestFiles }), ...(round2.criteria === undefined ? {} : { criteria: round2.criteria }), ...(round2.validationIssues === undefined ? {} : { validation: { issues: round2.validationIssues } }) }
       : {}
     pairs.push(pairOf(row, candidate, 'failed', { decision: mergeDecision, failure: outcome.failure, ...extras }))

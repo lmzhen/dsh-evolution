@@ -8,7 +8,7 @@ import { readRunMeta, type MergeRunMeta } from './run-coordinator.ts'
 import { mergeReportPath, readMergeReport } from '../report.ts'
 import { readCommitReceipts } from '../commit-receipt.ts'
 import type { MergeReport } from '../contracts.ts'
-import { MERGE_SNAPSHOT_VERSION } from '../contracts.ts'
+import { MERGE_SNAPSHOT_VERSION, queueOf } from '../contracts.ts'
 import type { V4Row } from './row-v4.ts'
 import { pendingExpiry, persistedExpiry, type LiveRowFacts } from './live-facts.ts'
 import type { QueueId, MergeCounts, DoctorFact, ExpiredKind } from '../wire.ts'
@@ -54,7 +54,6 @@ export interface ReadSnapshotOptions {
   readonly live?: () => Promise<LiveRowFacts | undefined>
 }
 const emptyCounts: MergeCounts = { active: { verify: 0, pending: 0, fuse: 0, skipped: 0 }, expired: 0 }
-const queueOf = (state: V4Row['state']): QueueId => state === 'approved' || state === 'fuse' ? 'fuse' : state === 'verify' ? 'verify' : state === 'pending' ? 'pending' : 'skipped'
 
 export async function readMergeSnapshot(options: ReadSnapshotOptions): Promise<MergeSnapshot> {
   const now = options.now ?? (() => Date.now())

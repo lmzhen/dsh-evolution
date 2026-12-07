@@ -30,7 +30,7 @@ export async function probeStagingEntry(io: EvolutionIoLike, home: string, rowId
   if (probe.kind === 'absent') return { kind: 'absent' }
   let entry: Partial<StagingEntry>
   try { entry = JSON.parse(probe.value) as Partial<StagingEntry> } catch { return { kind: 'corrupt', reason: 'parse' } }
-  if (entry.rowId !== rowId || typeof entry.ref !== 'string' || typeof entry.expiresAt !== 'number') return { kind: 'corrupt', reason: 'shape' }
+  if (entry === null || typeof entry !== 'object' || entry.rowId !== rowId || typeof entry.ref !== 'string' || typeof entry.expiresAt !== 'number') return { kind: 'corrupt', reason: 'shape' }
   return { kind: 'present', entry: entry as StagingEntry }
 }
 

@@ -1,8 +1,9 @@
 /**
- * Commit receipt: <run>/commit.json, written immediately after a successful commit.
- * It is the idempotency/recovery marker — merge resume and run start read it before
- * replaying a commit. Receipt write failure must not turn a landed commit into a failure;
- * the caller reports the warning instead.
+ * Commit receipt: one durable per-unit file under merge/receipts/<parent>/<leaf>.json,
+ * written immediately after a successful commit. The legacy <run>/commit.json is
+ * read-only history (P1-12). It is the idempotency/recovery marker — merge resume and
+ * run start read it before replaying a commit. Receipt write failure must not turn a
+ * landed commit into a failure; the caller reports the warning instead.
  */
 import { join } from 'node:path'
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
