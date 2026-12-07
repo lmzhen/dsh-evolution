@@ -510,19 +510,36 @@ export class MergeUnitTransactions implements UnitTransaction {
   }
 
   async finalize(unitId: string) {
-    return await this.withRecoveryFence(async () => this.finalizeUnlocked(unitId))
+    return await this.withRecoveryFence(async () => this.settleUnlocked(unitId, "finalize"))
   }
 
-  private async finalizeUnlocked(unitId: string) {
-    const existing = await readUnitEvidence(this.options.io, this.options.home, unitId);
-    if (existing !== null) return { ok: true as const, evidence: existing };
-    const snapshot = await readUnitSnapshot(this.options.io, this.options.home, unitId);
-    const journal = await readUnitJournal(this.options.io, this.options.home, unitId);
-    const receipt = await readUnitReceipt(this.options.io, this.options.home, unitId);
-    if (snapshot === null || journal === null || (journal.phase !== "committed" && receipt === null))
-      return { ok: false as const, code: "unit-rollback-blocked" as const, message: "unit is not committed; manual recovery required" };
+  async rollForward(unitId: string) {
+    return await this.withRecoveryFence(async () => this.settleUnlocked(unitId, "rollForward"))
+  }
+
+  /**
+   * P1-10: finalize and rollForward are the same seven-step settlement; only the
+   * entry whitelist, receipt participation, two refusal sentences and the
+   * journal-write condition differ. One kernel keeps the recovery invariants
+   * from drifting apart.
+   */
+  private async settleUnlocked(unitId: string, mode: "finalize" | "rollForward") {
+    const existing = await readUnitEvidence(this.options.io, this.options.home, unitId)
+    if (existing !== null) return { ok: true as const, evidence: existing }
+    const snapshot = await readUnitSnapshot(this.options.io, this.options.home, unitId)
+    const journal = await readUnitJournal(this.options.io, this.options.home, unitId)
+    const receipt = mode === "finalize" ? await readUnitReceipt(this.options.io, this.options.home, unitId) : null
+    const entered = mode === "finalize"
+      ? journal !== null && (journal.phase === "committed" || receipt !== null)
+      : journal !== null && ["target-written", "support-pending", "source-archiving", "sources-archived", "unit-written"].includes(journal.phase)
+    if (snapshot === null || journal === null || !entered)
+      return {
+        ok: false as const,
+        code: "unit-rollback-blocked" as const,
+        message: mode === "finalize" ? "unit is not committed; manual recovery required" : "unit is not roll-forwardable; manual recovery required",
+      }
     if (
-      receipt !== null &&
+      mode === "finalize" && receipt !== null &&
       (receipt.unitId !== unitId ||
         receipt.runId !== snapshot.runId ||
         receipt.planDigest !== snapshot.planDigest ||
@@ -532,69 +549,35 @@ export class MergeUnitTransactions implements UnitTransaction {
         ok: false as const,
         code: "unit-rollback-blocked" as const,
         message: "unit receipt does not match snapshot; manual recovery required",
-      };
-    const checkpoints = journal.checkpoints ?? [];
-    const missing = snapshot.sourceBefore.filter((source) => !checkpoints.some((item) => item.source === source.name));
+      }
+    const checkpoints = journal.checkpoints ?? []
+    const missing = snapshot.sourceBefore.filter((source) => !checkpoints.some((item) => item.source === source.name))
     if (missing.length > 0)
       return {
         ok: false as const,
         code: "unit-rollback-blocked" as const,
         message: "source checkpoint missing: " + missing.map((item) => item.name).join(","),
-      };
-    const liveTarget = await this.options.backend.readSkill(snapshot.target);
-    if (liveTarget === null || !sameTarget(liveTarget, snapshot.targetAfter))
-      return { ok: false as const, code: "unit-rollback-blocked" as const, message: "target live hash does not match the prepared target; manual recovery required" };
-    const liveSources = await Promise.all(snapshot.sourceBefore.map(async source => ({ name: source.name, body: await this.options.backend.readSkill(source.name) })));
-    const liveSource = liveSources.find(source => source.body !== null);
-    if (liveSource !== undefined)
-      return { ok: false as const, code: "unit-rollback-blocked" as const, message: "source is still live: " + liveSource.name };
-    const support = await this.completeSupport(snapshot, journal)
-    if (!support.ok) return { ok: false as const, code: "unit-rollback-blocked" as const, message: support.message }
-    const evidence = await this.evidenceFor(unitId, snapshot, journal, (await this.options.backend.readSkill(snapshot.target)) ?? "")
-    if (receipt?.evidenceSha256 !== undefined && unitEvidenceDigest(evidence) !== receipt.evidenceSha256)
-      return { ok: false as const, code: "unit-rollback-blocked" as const, message: "receipt evidence hash does not match rebuilt evidence" };
-    await writeUnitEvidence(this.options.io, this.options.home, evidence);
-    if (journal.phase !== "committed")
-      await writeUnitJournal(this.options.io, this.options.home, { ...journal, phase: "committed", checkpoints, updatedAt: this.now() });
-    return { ok: true as const, evidence };
-  }
-
-  async rollForward(unitId: string) {
-    return await this.withRecoveryFence(async () => this.rollForwardUnlocked(unitId))
-  }
-
-  private async rollForwardUnlocked(unitId: string) {
-    const existing = await readUnitEvidence(this.options.io, this.options.home, unitId);
-    if (existing !== null) return { ok: true as const, evidence: existing };
-    const snapshot = await readUnitSnapshot(this.options.io, this.options.home, unitId);
-    const journal = await readUnitJournal(this.options.io, this.options.home, unitId);
-    if (snapshot === null || journal === null || !["target-written", "support-pending", "source-archiving", "sources-archived", "unit-written"].includes(journal.phase))
-      return {
-        ok: false as const,
-        code: "unit-rollback-blocked" as const,
-        message: "unit is not roll-forwardable; manual recovery required",
-      };
-    const checkpoints = journal.checkpoints ?? [];
-    const missing = snapshot.sourceBefore.filter((source) => !checkpoints.some((item) => item.source === source.name));
-    if (missing.length > 0)
-      return {
-        ok: false as const,
-        code: "unit-rollback-blocked" as const,
-        message: "source checkpoint missing: " + missing.map((item) => item.name).join(","),
-      };
-    const targetAfter = await this.options.backend.readSkill(snapshot.target);
+      }
+    const targetAfter = await this.options.backend.readSkill(snapshot.target)
     if (targetAfter === null || !sameTarget(targetAfter, snapshot.targetAfter))
-      return { ok: false as const, code: "unit-rollback-blocked" as const, message: "target missing or drifted; manual recovery required" };
-    const liveSources = await Promise.all(snapshot.sourceBefore.map(async source => ({ name: source.name, body: await this.options.backend.readSkill(source.name) })));
-    const liveSource = liveSources.find(source => source.body !== null);
+      return {
+        ok: false as const,
+        code: "unit-rollback-blocked" as const,
+        message: mode === "finalize" ? "target live hash does not match the prepared target; manual recovery required" : "target missing or drifted; manual recovery required",
+      }
+    const liveSources = await Promise.all(snapshot.sourceBefore.map(async source => ({ name: source.name, body: await this.options.backend.readSkill(source.name) })))
+    const liveSource = liveSources.find(source => source.body !== null)
     if (liveSource !== undefined)
-      return { ok: false as const, code: "unit-rollback-blocked" as const, message: "source is still live: " + liveSource.name };
+      return { ok: false as const, code: "unit-rollback-blocked" as const, message: "source is still live: " + liveSource.name }
     const support = await this.completeSupport(snapshot, journal)
     if (!support.ok) return { ok: false as const, code: "unit-rollback-blocked" as const, message: support.message }
     const evidence = await this.evidenceFor(unitId, snapshot, journal, targetAfter)
-    await writeUnitEvidence(this.options.io, this.options.home, evidence);
-    await writeUnitJournal(this.options.io, this.options.home, { ...journal, phase: "committed", checkpoints, updatedAt: this.now() });
-    return { ok: true as const, evidence };
+    if (mode === "finalize" && receipt?.evidenceSha256 !== undefined && unitEvidenceDigest(evidence) !== receipt.evidenceSha256)
+      return { ok: false as const, code: "unit-rollback-blocked" as const, message: "receipt evidence hash does not match rebuilt evidence" }
+    await writeUnitEvidence(this.options.io, this.options.home, evidence)
+    if (mode === "rollForward" || journal.phase !== "committed")
+      await writeUnitJournal(this.options.io, this.options.home, { ...journal, phase: "committed", checkpoints, updatedAt: this.now() })
+    return { ok: true as const, evidence }
   }
 
   async rollback(ref: { unitId: string; reason: string }) {
