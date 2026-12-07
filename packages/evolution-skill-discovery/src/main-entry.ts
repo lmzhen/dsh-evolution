@@ -129,35 +129,32 @@ export function apply(ctx: Context, config: Config): void {
   let searchHealthy = false
   let domainSeat: DiscoveryDomainSeat | undefined
   const search = {
-    async allowedSkillKeys(agent?: Agent | undefined, signal?: AbortSignal | undefined): Promise<ReadonlySet<string> | undefined> {
-      if (mode === 'off' || agent === undefined) return undefined
-      const seat = domainSeat
-      // The domain face is still waiting out the store's activation answer; no policy
-      // layers exist yet. Fail open, exactly like an unreadable map did before.
-      if (seat === undefined) return undefined
-      const cwd = await workingDirectory.ensure(agent, signal)
-      const view = await index.read({ cwd, scopeKey: String(agent.id), scope: agent, signal })
-      let snapshot: DomainMapSnapshot | undefined
-      try { snapshot = await seat.map.read() } catch { return undefined }
-      const known = new Set(snapshot.domains.map(node => node.id))
-      const effective = (await seat.policyFor(cwd)).resolve(known)
-      const blocked = new Set(snapshot.edges.filter(edge => edge.status === 'active' && effective.disabled.has(edge.domainId)).map(edge => edge.skillKey))
-      return new Set(view.rows.filter(row => row.modelInvocable && !blocked.has(row.skillKey)).map(row => row.skillKey))
-    },
     async search(query: { query: string; limit?: number | undefined }, options?: { readonly allowedSkillKeys?: ReadonlySet<string> | undefined }, agent?: Agent | undefined, signal?: AbortSignal | undefined) {
       if (agent === undefined) return searchUnavailable()
       const cwd = await workingDirectory.ensure(agent, signal)
       const view = await index.read({ cwd, scopeKey: String(agent.id), scope: agent, signal })
       let policyDigest = 'off'
+      let allowedSkillKeys = options?.allowedSkillKeys
       if (mode !== 'off') {
         const seat = domainSeat
         if (seat === undefined) { searchHealthy = false; return searchWaitingForActivation() }
-        policyDigest = (await seat.policyFor(cwd)).digest()
+        const policy = await seat.policyFor(cwd)
+        policyDigest = policy.digest()
+        if (allowedSkillKeys === undefined) {
+          let snapshot: DomainMapSnapshot | undefined
+          try { snapshot = await seat.map.read() } catch { snapshot = undefined }
+          if (snapshot !== undefined) {
+            const known = new Set(snapshot.domains.map(node => node.id))
+            const effective = policy.resolve(known)
+            const blocked = new Set(snapshot.edges.filter(edge => edge.status === 'active' && effective.disabled.has(edge.domainId)).map(edge => edge.skillKey))
+            allowedSkillKeys = new Set(view.rows.filter(row => row.modelInvocable && !blocked.has(row.skillKey)).map(row => row.skillKey))
+          }
+        }
       }
       const cached = await searchCache.get({ viewKey: view.viewKey, viewCatalogDigest: view.viewCatalogDigest, policyDigest, discoveryMode: mode }, view.rows)
       if (cached === undefined) { searchHealthy = false; return { results: [], truncated: false, degraded: true, hint: 'Skill search index is unavailable. Use the full catalog or skill(name).' } }
       searchHealthy = true
-      const result = await cached.index.search(query, options)
+      const result = await cached.index.search(query, allowedSkillKeys === undefined ? undefined : { allowedSkillKeys })
       return result.stale || cached.stale ? { ...result, stale: true } : result
     },
   }

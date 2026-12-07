@@ -20,17 +20,19 @@ it('registers skill_search with the static schema and executes provider results'
 })
 
 
-it('passes a current-view allowed set into the search provider', async () => {
+it('calls the provider once and folds view policy inside it', async () => {
   const ctx = new Context()
   await mountToolHost(ctx)
+  let calls = 0
   await ctx.plugin(Object.assign((inner: Context) => {
     registerSkillSearchTool(inner, {
-      allowedSkillKeys: () => new Set(['alpha']),
-      search: async (_query, options) => ({ results: [{ name: 'alpha', description: 'a' }, { name: 'beta', description: 'b' }].filter(hit => options?.allowedSkillKeys?.has(hit.name)), truncated: false }),
+      search: async () => {
+        calls += 1
+        return { results: [{ name: 'alpha', description: 'a' }], truncated: false }
+      },
     })
   }, { inject: ['tools'] }))
   const result = await executeOne(ctx, { signal: new AbortController().signal, callId: ToolCallId('search-2'), name: 'skill_search', arguments: { query: 'x' } })
+  expect(calls).toBe(1)
   expect(JSON.stringify(result.content)).toContain('alpha')
-  expect(JSON.stringify(result.content)).not.toContain('beta')
 })
-

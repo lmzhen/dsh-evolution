@@ -53,11 +53,7 @@ export interface HealthFace {
 /** Translator shape the panel needs: keys plus `.one`/placeholder values. */
 type HealthTranslate = (key: string, values?: Readonly<Record<string, string | number>>) => string
 
-/** Kinds in the order the summary reads them. */
-const KINDS = ['healthy', 'warn', 'needs-restructure', 'error', 'unreadable'] as const
-
-/** UI tone per verdict; the CSS keys are ok/warn/error/unreadable. */
-const RULE_KEYS = new Set(['unreadable-skill', 'body-oversize-2x', 'body-oversize', 'stamp-density', 'body-without-support', 'references-sprawl', 'scope-overloaded', 'write-ghost'])
+import { HEALTH_KINDS as KINDS, HEALTH_RULE_KEYS as RULE_KEYS, HEALTH_TONE as TONE, HEALTH_COUNT_UNIT as COUNT_UNIT, HEALTH_VERDICT_ORDER } from './health-presentation.ts'
 
 /** A rule speaks the operator's language; an unknown rule keeps its raw id rather than inventing one. */
 function ruleName(t: (key: string) => string, rule: string): string {
@@ -66,14 +62,6 @@ function ruleName(t: (key: string) => string, rule: string): string {
   const label = t(key)
   return label === key ? rule : label
 }
-
-const TONE: Readonly<Record<HealthRow['verdict'], string>> = Object.freeze({
-  healthy: 'ok',
-  warn: 'warn',
-  'needs-restructure': 'warn',
-  error: 'error',
-  unreadable: 'unreadable',
-})
 
 /** One row per rule, with the skills that carry it — the view the report is actually read in. */
 function byRule(rows: readonly HealthRow[]): Array<{ rule: string; count: number; skills: string[] }> {
@@ -91,11 +79,10 @@ function byRule(rows: readonly HealthRow[]): Array<{ rule: string; count: number
 
 /** The verdict a rule's row speaks in: the worst one among the skills that carry it. */
 function worstVerdict(face: HealthFace, skills: readonly string[]): string {
-  const order = ['error', 'needs-restructure', 'warn', 'unreadable', 'healthy']
-  let worst = 'healthy'
+  let worst: HealthRow['verdict'] = 'healthy'
   for (const row of face.rows) {
     if (!skills.includes(row.name)) continue
-    if (order.indexOf(row.verdict) < order.indexOf(worst)) worst = row.verdict
+    if (HEALTH_VERDICT_ORDER.indexOf(row.verdict) < HEALTH_VERDICT_ORDER.indexOf(worst)) worst = row.verdict
   }
   return worst
 }
@@ -156,7 +143,6 @@ function readAtNode(value: number | undefined, t: (key: string) => string): Reac
 }
 
 /** The count column's unit: most rules count skills; these two count timestamps/files. */
-const COUNT_UNIT: Readonly<Record<string, string>> = { 'stamp-density': 'count.unit.stamps', 'references-sprawl': 'count.unit.files' }
 
 /** The rule table: a grid so counts line up, with a tone bar per row and skill pills. */
 function ruleTable(face: HealthFace, t: (key: string) => string): ReactNode {

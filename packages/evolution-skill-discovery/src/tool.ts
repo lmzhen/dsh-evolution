@@ -10,8 +10,6 @@ import type { SkillSearchQuery, SkillSearchResponse } from './search.ts'
 /** Search dependency supplied by the composition; absent search degrades. */
 export interface SkillSearchProvider {
   search(query: SkillSearchQuery, options?: { readonly allowedSkillKeys?: ReadonlySet<string> | undefined }, agent?: Agent | undefined, signal?: AbortSignal | undefined): Promise<SkillSearchResponse>
-  /** Optional current-view policy filter; called per tool call. */
-  allowedSkillKeys?(agent: Agent | undefined, signal?: AbortSignal | undefined): ReadonlySet<string> | undefined | Promise<ReadonlySet<string> | undefined>
 }
 
 /** Static model-facing description; no dynamic domain list/tree. */
@@ -93,8 +91,7 @@ export function registerSkillSearchTool(ctx: Context, provider: SkillSearchProvi
     },
     async execute(args, exec) {
       try {
-        const allowed = await provider?.allowedSkillKeys?.(exec.agent, exec.signal)
-        return toToolResponse(await searchWithDegraded(provider, { query: args.query, limit: args.limit }, allowed, exec.agent, exec.signal))
+        return toToolResponse(await searchWithDegraded(provider, { query: args.query, limit: args.limit }, undefined, exec.agent, exec.signal))
       } catch (error) {
         return { results: [], truncated: false, degraded: true, hint: 'Skill search failed: ' + (error instanceof Error ? error.message : String(error)) }
       }
