@@ -75,12 +75,10 @@ export interface EvolutionIoLike {
    * site is optional-call + null-fallback, so omission stays legal):
    *   - evolution-curator: run-report recency ordering (2 call sites);
    *   - evolution-commands: `.bak` freshness probe in the preset installer.
-   * S3-P2-10: evolution-skill-catalog's summaries stamp — the third consumer —
-   * moved to a NAMES-based stamp over `list()` (a required seam method): the
-   * root-mtime stamp was invalidated by the family's own sidecar flushes in
-   * the watched root, so every usage-counter write paid a full rescan. The
-   * names stamp is sidecar-immune and works on mtime-less backends. Register
-   * new consumers here (the seam contract).
+   * P1-9: evolution-skill-catalog no longer probes mtime OR a root name set —
+   * its summaries cache is invalidated by events/epoch only, and out-of-band
+   * changes require the explicit refresh. Register new consumers here (the
+   * seam contract).
    */
   mtime?(this: void, path: string): Promise<number | null>
 }

@@ -121,7 +121,7 @@ describe('evolution-skill-catalog', () => {
     await base.writeText(join(root, 'other-skill', 'SKILL.md'), make('other-skill', 'Second skill.'))
     expect(await ctx.skills.get('other-skill')).toBeUndefined()
     ctx.emit('evolution/skills-refresh')
-    // After the refresh the mtime stamp rebuilds the cache AND the registry
+    // After the refresh the explicit invalidation rebuilds the cache AND the registry
     // re-collects: the out-of-band skill is visible without a restart.
     expect((await ctx.skills.get('other-skill'))?.name).toBe('other-skill')
   })
@@ -342,8 +342,9 @@ describe('evolution-skill-catalog', () => {
     await ctx.plugin(Catalog, { root })
     const first = ctx.skills.list()
     await atGate
-    // Content-only edit: no root ENTRY name changes (S3-P2-10: the stamp is
-    // the non-dot entry-name set, not the mtime), so the summaries cache keeps
+    // Content-only edit: in-band writes invalidate via the mutation event; an
+    // out-of-band edit waits for the explicit refresh (P1-9 removed the stamp),
+    // so the summaries cache keeps
     // serving scan B once the interleave settles.
     await base.writeText(target, make('Post mutation.', ''))
     ctx.emit('evolution/skill-mutated', { action: 'update', name: 'zeta-skill' })
