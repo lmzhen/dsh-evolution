@@ -528,8 +528,8 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
             return fail('approve', 'source-gone', missingSource + ' 已不在 family-managed 技能库，已从 active 队列清除', '重新 pair 该技能对；剩余行用 /evolution merge discard ' + candidate.id, candidate.runId)
           }
           const decision = candidate.decision
-          const sourceExpected = decision?.sourceRevisionRef ?? candidate.sourceRevisionRef
-          const targetExpected = decision?.targetRevisionRef ?? candidate.targetRevisionRef
+          const sourceExpected = decision?.sourceRevisionRef
+          const targetExpected = decision?.targetRevisionRef
           // P1-06: the five revision/expire blocks are ONE ordered table. Every
           // entry keeps its original trigger, expire reason, failure code and
           // text; the first hit still wins and the CAS is still inside

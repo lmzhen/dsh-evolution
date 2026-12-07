@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
-import { commitReceiptPath, commitStagedRun, createStaging, pairKey, readCommitReceipt, writeStagedFile } from '../src/index.ts'
+import { commitStagedRun, createStaging, pairKey, readCommitReceipt, writeStagedFile } from '../src/index.ts'
 import { legacyUnit } from './support/legacy-unit.ts'
 
 function commitWithLegacy(io: any, home: string, runId: string, port: any, options: any) {
@@ -39,7 +39,8 @@ it('commits a staged tree and writes a receipt', async () => {
   // M2-03: the ledger row for create-umbrella is pairKey(a,b); the unit receipt
   // must carry that same natural key, not pairKey(newTarget,a).
   expect(result.receipt?.pairKey).toBe(pairKey('a', 'b'))
-  expect(await io.readText(commitReceiptPath(home, 'run-1'))).toContain('u-1')
+  // P1-12: the durable receipt is the ONE write; the legacy <run>/commit.json is
+  // no longer produced (readCommitReceipt still reads old files).
   expect(await readCommitReceipt(io, home, 'run-1')).toMatchObject({ unitId: 'u-1' })
 })
 

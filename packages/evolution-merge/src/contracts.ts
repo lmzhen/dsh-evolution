@@ -193,8 +193,6 @@ export interface MergeRow {
   readonly decision?: MergeDecision
   readonly sourceRevision?: string
   readonly targetRevision?: string
-  readonly sourceRevisionRef?: RevisionRef
-  readonly targetRevisionRef?: RevisionRef
   readonly runId?: string
   readonly unitId?: string
   readonly origin?: 'agent' | 'human' | 'system'

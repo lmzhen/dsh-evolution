@@ -50,12 +50,14 @@ function parseReceipt(raw: string | null): CommitReceipt | null {
 }
 
 export async function writeCommitReceipt(io: EvolutionIoLike, home: string, receipt: CommitReceipt): Promise<string> {
-  const path = commitReceiptPath(home, receipt.runId)
-  await io.writeText(path, JSON.stringify(receipt, null, 2) + '\n')
+  // P1-12: ONE durable receipt per unit. The legacy <run>/commit.json first write
+  // is gone (readCommitReceipt still reads old files); the durable file is the
+  // single authority and removes one crash window between the two writes.
   const parent = receipt.parentRunId ?? receipt.runId.split('/pairs/')[0] ?? receipt.runId
   // One durable file per unit: two pairs of the same run/target must not overwrite each other.
   const leaf = (receipt.runId + '-' + receipt.unitId).replace(/[^A-Za-z0-9._-]+/g, '-')
-  await io.writeText(durableReceiptPath(home, parent, leaf), JSON.stringify({ ...receipt, parentRunId: parent }, null, 2) + '\n')
+  const path = durableReceiptPath(home, parent, leaf)
+  await io.writeText(path, JSON.stringify({ ...receipt, parentRunId: parent }, null, 2) + '\n')
   return path
 }
 
