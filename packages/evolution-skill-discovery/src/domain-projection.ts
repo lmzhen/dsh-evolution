@@ -49,9 +49,10 @@ export function buildDomainProjection(input: DomainProjectionInput): ProjectionR
   if (mode === 'off') return projectCatalog({ ...catalogBase, cards: [], complete: false })
   // The runtime already computes the map state (mapStale); only fall back to the
   // age rule when no caller supplied it, so production pays one stale decision.
+  const staleAfterHours = input.staleAfterHours
   const staleByAge = input.mapStale !== undefined
     ? false
-    : input.staleAfterHours !== undefined && input.snapshot.domains.some(node => input.now !== undefined && input.now - node.updatedAt > input.staleAfterHours! * 3_600_000)
+    : staleAfterHours !== undefined && input.snapshot.domains.some(node => input.now !== undefined && input.now - node.updatedAt > staleAfterHours * 3_600_000)
   const mapStale = input.mapStale ?? staleByAge
   const structurallyComplete = input.complete
   if (!structurallyComplete) {
