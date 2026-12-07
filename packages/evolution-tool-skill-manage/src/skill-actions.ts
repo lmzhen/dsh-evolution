@@ -49,6 +49,9 @@ export const SKILL_ACTIONS: Readonly<Record<SkillActionId, SkillActionMeta>> = O
   unpin: { mutates: false, needsName: true, gate: 'none', summary: 'none' },
 })
 
+/** The ids in table order; the tool schema enum derives from this list. */
+export const SKILL_ACTION_IDS: readonly SkillActionId[] = Object.freeze(Object.keys(SKILL_ACTIONS) as SkillActionId[])
+
 export function skillActionOf(action: unknown): SkillActionMeta | undefined {
   return typeof action === 'string' && Object.prototype.hasOwnProperty.call(SKILL_ACTIONS, action)
     ? SKILL_ACTIONS[action as SkillActionId]

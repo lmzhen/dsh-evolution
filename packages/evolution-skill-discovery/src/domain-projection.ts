@@ -56,8 +56,22 @@ export function buildDomainProjection(input: DomainProjectionInput): ProjectionR
     })
   }
   const rowByKey = new Map<SkillKey, SkillIndexRow>(input.rows.map(row => [row.skillKey, row]))
-  const staleEdgeDomains = new Set(input.snapshot.edges.filter(edge => edge.status === 'active' && edge.role === 'primary' && rowByKey.get(edge.skillKey) !== undefined && edge.skillHash !== rowByKey.get(edge.skillKey)!.threeFieldHash).map(edge => edge.domainId))
-  const linkedKeys = new Set(input.snapshot.edges.filter(edge => edge.status === 'active' || edge.status === 'pending').map(edge => edge.skillKey))
+  // ONE edge pass: linked keys, stale-primary domains, and the per-domain card counts.
+  const staleEdgeDomains = new Set<string>()
+  const linkedKeys = new Set<SkillKey>()
+  const domainCounts = new Map<string, { managed: number; external: number; pending: number }>()
+  for (const edge of input.snapshot.edges) {
+    const linked = edge.status === 'active' || edge.status === 'pending'
+    if (linked) linkedKeys.add(edge.skillKey)
+    const row = rowByKey.get(edge.skillKey)
+    if (edge.status === 'active' && edge.role === 'primary' && row !== undefined && edge.skillHash !== row.threeFieldHash) staleEdgeDomains.add(edge.domainId)
+    if (row === undefined) continue
+    const counts = domainCounts.get(edge.domainId) ?? { managed: 0, external: 0, pending: 0 }
+    if (edge.status === 'pending') counts.pending += 1
+    else if (edge.status === 'active' && row.managed && row.modelInvocable && !row.protected && !row.pinned) counts.managed += 1
+    else if (edge.status === 'active' && !row.managed) counts.external += 1
+    domainCounts.set(edge.domainId, counts)
+  }
   const unclassifiedCount = input.rows.filter(row => row.modelInvocable && !linkedKeys.has(row.skillKey)).length
   const domains = input.snapshot.domains.filter(node => node.status === 'active' || node.status === 'provisional')
   const cardDomains = domains
@@ -67,18 +81,10 @@ export function buildDomainProjection(input: DomainProjectionInput): ProjectionR
     .sort((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
     .slice(0, Math.max(1, input.maxCards ?? 12))
   const cards: DomainCard[] = cardDomains.map(node => {
-    let managedModelInvocableCount = 0
-    let externalCatalogCount = 0
-    let pendingCount = 0
-    for (const edge of input.snapshot.edges) {
-      if (edge.domainId !== node.id) continue
-      const row = rowByKey.get(edge.skillKey)
-      if (row === undefined) continue
-      if (edge.status === 'pending') { pendingCount += 1; continue }
-      if (edge.status !== 'active') continue
-      if (row.managed && row.modelInvocable && !row.protected && !row.pinned) managedModelInvocableCount += 1
-      else if (!row.managed) externalCatalogCount += 1
-    }
+    const counts = domainCounts.get(node.id) ?? { managed: 0, external: 0, pending: 0 }
+    const managedModelInvocableCount = counts.managed
+    const externalCatalogCount = counts.external
+    const pendingCount = counts.pending
     return {
       id: node.id,
       title: node.name,

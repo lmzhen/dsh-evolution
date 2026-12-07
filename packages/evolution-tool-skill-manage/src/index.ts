@@ -39,8 +39,14 @@ import type { WriteAnchor } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { SkillSummary } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type {} from '@deepseek-ai/dsh-evolution-skill-discovery/usage'
 import { DEFAULT_WRITE_CONFIRM_MODE, DEFAULT_WRITE_CONFIRM_TIMEOUT_SECONDS, runWriteGates, type WriteConfirmMode, type WriteConfirmRequest } from '@deepseek-ai/dsh-evolution-core'
-import { commitSkillAction, isReadOnlySkillAction, skillActionOf } from './skill-actions.ts'
+import { commitSkillAction, isReadOnlySkillAction, skillActionOf, SKILL_ACTION_IDS } from './skill-actions.ts'
 /** F-2: the read-only criterion is the action table's mutates flag. */
+/** The one authoring-strict refusal: same words for the direct tool path and the replay gate. */
+const descriptionStrictRefusal = (strict: boolean, feedback: { readonly over60: boolean; readonly descriptionChars: number }): string | null =>
+  strict && feedback.over60
+    ? `作者检查：description 为 ${feedback.descriptionChars}/60 个字符，超过严格上限；请压到 60 以内，或设置 descriptionStrict=false。`
+    : null
+
 const isReadOnlyAction = isReadOnlySkillAction
 
 /**
@@ -1052,9 +1058,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         const feedback = authoringFeedback(parsed.frontmatter)
         candidateDescription = parsed.frontmatter.description ?? ''
         feedbackLines = feedback.lines
-        if (settings().descriptionStrict && feedback.over60) {
-          return { ok: false, message: `作者检查：description 为 ${feedback.descriptionChars}/60 个字符，超过严格上限；请压到 60 以内，或设置 descriptionStrict=false。`, skills: [] }
-        }
+        const strict = descriptionStrictRefusal(settings().descriptionStrict, feedback)
+        if (strict !== null) return { ok: false, message: strict, skills: [] }
       }
     }
     let result
@@ -1440,7 +1445,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       + 'extract moves a reusable part (exact heading, optional start/end sub-block) into an existing class-level owner. It is ALWAYS two steps: call extract with extract: [{heading, start?, end?, to_skill}] to build and persist a proposal; the result carries proposal_id and nothing is written. Call extract again with that proposal_id to apply it; only the apply step can write (and can enter approval). An empty extract list is refused. Use owner_covers only as an explicit override; owner-gap is reported, never auto-created.'
       + 'Created/edited SKILL.md MUST start with YAML frontmatter (a name/description block), or creation is rejected. ' + DSH_AUTHORING_STANDARDS,
     parameters: {
-      action: { type: 'string', required: true, enum: ['review', 'list', 'create', 'update', 'patch', 'delete', 'write_file', 'remove_file', 'restructure', 'extract', 'feedback', 'pin', 'unpin'] },
+      action: { type: 'string', required: true, enum: [...SKILL_ACTION_IDS] },
       name: { type: 'string' },
       content: { type: 'string' },
       old_string: { type: 'string' },
@@ -1662,9 +1667,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       const parsed = parseFrontmatter(args.content)
       if (parsed !== null) {
         const feedback = authoringFeedback(parsed.frontmatter)
-        if (settings().descriptionStrict && feedback.over60) {
-          return `作者检查：description 为 ${feedback.descriptionChars}/60 个字符，超过严格上限；请压到 60 以内，或设置 descriptionStrict=false。`
-        }
+        const strict = descriptionStrictRefusal(settings().descriptionStrict, feedback)
+        if (strict !== null) return strict
       }
     }
     return null
