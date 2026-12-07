@@ -11,7 +11,8 @@ import { MIN_STAMP_BODY_CHARS } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { Agent } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type { SubagentChannel } from '@deepseek-ai/dsh-evolution-core'
 import { DEFAULT_HEALTH_THRESHOLDS } from '@deepseek-ai/dsh-evolution-core/skills'
-import { snapshotFromLibrary, type SkillLibraryLike } from './drift-scan.ts'
+import { readSnapshotsOrExplain } from './snapshot-read.ts'
+import type { SkillLibraryLike } from './drift-scan.ts'
 import { enrichmentSnapshotOptions, type Enrichment } from './enrichment.ts'
 import { renderFacts, type StoreFootprint } from './render-facts.ts'
 import { reachabilityFootprint, reclamationFootprint, type FootprintIo } from './footprint.ts'
@@ -242,42 +243,35 @@ export async function runMaintain(runtime: MaintainRuntime, options: MaintainOpt
     // the probe (which reads it off the snapshot) and the facts block (which
     // injects it) can never disagree (E-36).
     const enrichment = options.enrichment?.()
-    const readFailures: string[] = []
-    const snapshots = await snapshotFromLibrary(runtime.library, {
-      ...(enrichment === undefined ? {} : enrichmentSnapshotOptions(enrichment)),
-      // E-9 (v18): a single unreadable SKILL.md is skipped with a trace.
-      // V27 M-02: the trace is also the evidence that separates "empty library"
-      // from "unreadable library" below.
+    const read = await readSnapshotsOrExplain(runtime.library, {
+      ...(enrichment === undefined ? {} : { snapshotOptions: enrichmentSnapshotOptions(enrichment) }),
+      // V27 M-02: the read trace is what separates "empty library" from
+      // "unreadable library"; the ONE discrimination lives in snapshot-read.
       onReadError: (name, error) => {
-        readFailures.push(name)
         runtime.logger?.warn(`evolution-maintenance: skipping unreadable skill "${name}": ${error instanceof Error ? error.message : String(error)}`)
       },
+      ...(runtime.rootExists === undefined ? {} : { rootExists: runtime.rootExists }),
+      ...(runtime.skillRoot === undefined ? {} : { skillRoot: runtime.skillRoot }),
     })
+    if (!read.ok && read.cause === 'read-failures') {
+      const readFailures = read.readFailures
+      return {
+        ok: false,
+        recommendationCount: 0,
+        error: `维护扫描无法读取列出的 ${readFailures.length} 个技能（${readFailures.slice(0, 10).join(', ')}${readFailures.length > 10 ? ', …' : ''}），且一个技能都没读到 —— `
+          + 'the library was NOT audited; fix the unreadable skills (or their directory names) and run the scan again',
+      }
+    }
+    if (!read.ok) {
+      return {
+        ok: false,
+        recommendationCount: 0,
+        error: `维护扫描发现技能库为空，但配置的技能根目录不存在${read.root ? ` (${read.root})` : ''} —— `
+          + 'point the skillsRoot config at a real directory (a literal `~` is not expanded) and run the scan again',
+      }
+    }
+    const snapshots = read.snapshots
     if (snapshots.length === 0) {
-      // V27 M-02: "the scan assembled no snapshots" has three causes, and only
-      // one of them may be reported as a clean library:
-      //   1. the configured root does not exist (the seam lists a missing
-      //      directory as empty) — a configuration error, not a verdict;
-      //   2. the root exists and every listed entry was unreadable — the tree
-      //      was NOT audited, so "no issues" would be a false clean bill;
-      //   3. the root exists and lists nothing — genuinely empty, the only case
-      //      where "nothing to do" is the truth.
-      if (readFailures.length > 0) {
-        return {
-          ok: false,
-          recommendationCount: 0,
-          error: `维护扫描无法读取列出的 ${readFailures.length} 个技能（${readFailures.slice(0, 10).join(', ')}${readFailures.length > 10 ? ', …' : ''}），且一个技能都没读到 —— `
-            + 'the library was NOT audited; fix the unreadable skills (or their directory names) and run the scan again',
-        }
-      }
-      if (runtime.rootExists && !(await runtime.rootExists())) {
-        return {
-          ok: false,
-          recommendationCount: 0,
-          error: `维护扫描发现技能库为空，但配置的技能根目录不存在${runtime.skillRoot ? ` (${runtime.skillRoot})` : ''} —— `
-            + 'point the skillsRoot config at a real directory (a literal `~` is not expanded) and run the scan again',
-        }
-      }
       // Genuinely empty: no facts to review — do not spend a model call.
       return { ok: true, recommendationCount: 0, runId: options.runId ?? randomUUID(), verdict: 'no_issues', text: '维护扫描：技能库为空，无需处理。' }
     }

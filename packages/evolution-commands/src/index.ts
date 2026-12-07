@@ -29,7 +29,7 @@ declare module '@deepseek-ai/dsh-llm' {
   }
 }
 import { appendEvolutionEvent, buildLearnPrompt, reviewPrompt, markReviewChannel, clampedNumber, liveBool, DEFAULT_SKILL_LIMITS, policyStageLimits, reportsCodec, type DomainCodec, type PolicyStageFields, eventsFile, evolutionHome, evolutionRoot, isPresent, isUnknown, probeMtime, MAX_TIMER_DELAY_MS, newRunRegistry, probeText, reportsSweepLockTarget, createRunStorePort, isStoreV2Active, liveStoreService, sweepReports, transactIo, type EvolutionIoLike, type HostLocale, type RunRecord, type RunRegistry, type EvolutionErrorId } from '@deepseek-ai/dsh-evolution-core'
-import { buildMaintainFacts, runMaintain, snapshotFromLibrary } from '@deepseek-ai/dsh-evolution-maintenance'
+import { buildMaintainFacts, readSnapshotsOrExplain, runMaintain } from '@deepseek-ai/dsh-evolution-maintenance'
 import { migrateFromContext, renderNamespaceMigration } from './migration.ts'
 import { hostCommandText, hostErrorText, resolveHostLocale } from './host-locale.ts'
 import type { HostCommandKey } from './generated/host-commands.ts'
@@ -1041,37 +1041,22 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           if (!ioRegistry) return err(t('command.ioUnavailable.facts'))
           const library = newSkillLibrary({ authority: authorityFrom({ origin: 'foreground' }), config: { root: skillsRootValue }, io: ioRegistry.provider(), ctx, ...(mutationLockFrom(ctx) === undefined ? {} : { mutationLock: mutationLockFrom(ctx)! }) })
           const enrichment = await buildEnrichment(ctx, library)
-          const readFailures: string[] = []
-          const snapshots = await snapshotFromLibrary(library, {
-            // T3-02/A30: the SHARED enrichment → options mapping (the preview and the
-            // probe tool each used to spell this list out).
-            ...enrichmentSnapshotOptions(enrichment),
-            // V27 M-02 evidence, same as runMaintain's onReadError.
+          const provider = ioRegistry.provider()
+          const read = await readSnapshotsOrExplain(library, {
+            snapshotOptions: enrichmentSnapshotOptions(enrichment),
+            // V27 M-02 evidence, same sink as runMaintain's onReadError.
             onReadError: (name, error) => {
-              readFailures.push(name)
               ctx.logger.warn(`evolution-maintenance: skipping unreadable skill "${name}": ${error instanceof Error ? error.message : String(error)}`)
             },
+            ...(skillsRootValue === '' ? {} : { rootExists: async () => await provider.exists(skillsRootValue), skillRoot: skillsRootValue }),
           })
-          // orchestrate.ts's three-cause discrimination for an empty snapshot
-          // set, inlined (not exported there); messages kept verbatim so both
-          // surfaces read identically.
-          if (snapshots.length === 0 && readFailures.length > 0) {
-            return err(t('command.maintainFactsReadFailures', { count: readFailures.length, names: readFailures.slice(0, 10).join(', ') + (readFailures.length > 10 ? ', …' : '') }))
+          if (!read.ok && read.cause === 'read-failures') {
+            const names = read.readFailures.slice(0, 10).join(', ') + (read.readFailures.length > 10 ? ', …' : '')
+            return err(t('command.maintainFactsReadFailures', { count: read.readFailures.length, names }))
           }
-          if (snapshots.length === 0 && skillsRootValue !== ''
-            && !(await ioRegistry.provider().exists(skillsRootValue))) {
-            return err(t('command.maintainFactsRootMissing', { root: skillsRootValue }))
-          }
-          // PLAN-R2 P2-10 (2026-09-16): cause 3 — no read failures and the
-          // root probe confirmed the root exists, so the library is genuinely
-          // empty. The full scan answers this with plain text and NO facts
-          // block (orchestrate.ts: "Genuinely empty: no facts to review — do
-          // not spend a model call"), so the preview returns the same verbatim
-          // message instead of rendering an empty facts block that would
-          // disagree with the scan it previews.
-          if (snapshots.length === 0) {
-            return ok(t('command.maintainFactsEmpty'))
-          }
+          if (!read.ok) return err(t('command.maintainFactsRootMissing', { root: read.root ?? skillsRootValue }))
+          if (read.snapshots.length === 0) return ok(t('command.maintainFactsEmpty'))
+          const snapshots = read.snapshots
           const { facts } = buildMaintainFacts(snapshots, enrichment.usageObservedValue, undefined)
           return ok(t('command.maintainFactsPreview', { facts }))
         }

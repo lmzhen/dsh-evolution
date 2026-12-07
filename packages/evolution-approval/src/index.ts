@@ -908,17 +908,12 @@ export class EvolutionApproval extends Service {
    */
   private deriveSessionPolicy(sessionId?: string, session?: unknown): 'ask' | 'never' | undefined {
     if (!sessionId && !session) return undefined
+    // P1-5: delegate to the exported single owner when a session object is
+    // available; only the no-session config fallback stays local.
+    const viaSession = effectiveSessionPolicy(this.ctx, session)
+    if (viaSession !== undefined) return viaSession
     const platformApproval = this.ctx.get('approval') as ApprovalPolicyLike | undefined
     if (!platformApproval) return undefined
-    // 0.3.40 (V6-27): the platform overrideOf resolves the policy from the
-    // session's log view — the SESSION OBJECT is required; a bare id string
-    // throws a TypeError in the real implementation. Without a session object
-    // we do NOT probe (the id would crash the real platform service) — the
-    // config chain below stands.
-    const override = session !== undefined ? platformApproval.overrideOf(session) : undefined
-    if (override === 'never' || override === 'ask') return override
-    // The config field itself is optional at runtime (a bare platform stub) —
-    // read it through the optional shape.
     return (platformApproval as Partial<ApprovalPolicyLike>).config?.policy ?? 'ask'
   }
 
