@@ -91,6 +91,23 @@ function executingClaimExpired(record: unknown, now = Date.now()): boolean {
   return Number.isFinite(claimedMs) && now - claimedMs > EXECUTING_CLAIM_TTL_MS
 }
 
+/** P1-6: the ONE claim/orphan reading for release and reject. */
+interface ClaimState {
+  readonly claimId: string
+  readonly holderPid: number | null
+  readonly expired: boolean
+  /** A live pid that is not ours; null when the holder is dead/ours/unknown. */
+  readonly liveForeignPid: number | null
+}
+
+function claimStateOf(record: unknown, now = Date.now()): ClaimState {
+  const claimId = typeof (record as { claimedBy?: unknown } | null | undefined)?.claimedBy === 'string' ? (record as { claimedBy: string }).claimedBy : ''
+  const holderPid = claimId === '' ? null : claimHolderPid(claimId)
+  const expired = executingClaimExpired(record, now)
+  const liveForeignPid = !expired && holderPid !== null && holderPid > 0 && holderPid !== process.pid && isProcessAlive(holderPid) ? holderPid : null
+  return { claimId, holderPid, expired, liveForeignPid }
+}
+
 export type { PendingKind, PendingRecord, PendingStatus }
 
 /**
@@ -794,25 +811,19 @@ export class EvolutionApproval extends Service {
     if (this.inFlight.has(`approve:${id}`) || this.inFlight.has(`reject:${id}`)) {
       return refusal('EXECUTING', `待批准写入「${id}」在本进程里有正在运行的批准或拒绝：不要释放它。改为核验效果；已完成的批准会自行了结该记录。`)
     }
-    const claimId = typeof (executing as { claimedBy?: unknown }).claimedBy === 'string' ? (executing as { claimedBy: string }).claimedBy : ''
-    if (claimId === '') {
+    // P1-6: one claim reading decides no-claim and live-foreign for both
+    // release and reject; only the operator message differs.
+    const claim = claimStateOf(executing)
+    if (claim.claimId === '') {
       return refusal('EXECUTING', `待批准写入「${id}」没有可释放的占用声明（记录形状异常）：请改为拒绝它。`)
     }
-    // v43 FLOW2-1: a claim naming a LIVE pid that is not ours means another
-    // process may be mid-approve right now — never roll that record back under
-    // a run that is still going.
-    const holderPid = claimHolderPid(claimId)
-    // R2 (round-2 audit): `0` is not a pid — `isProcessAlive(0)` probes the
-    // caller's own process group on POSIX and would report a corrupt `0:<hex>`
-    // claim as a live foreign holder forever. Treat pid 0 as no holder.
-    const expired = executingClaimExpired(executing)
-    if (!expired && holderPid !== null && holderPid > 0 && holderPid !== process.pid && isProcessAlive(holderPid)) {
-      return refusal('EXECUTING', `待批准写入「${id}」被 pid ${holderPid} 占用且该进程仍存活：可能有另一个进程正在执行这次批准。不要释放它：改为核验写入效果，并让那次运行跑完（已完成的批准会自行了结该记录）。`)
+    if (claim.liveForeignPid !== null) {
+      return refusal('EXECUTING', `待批准写入「${id}」被 pid ${claim.liveForeignPid} 占用且该进程仍存活：可能有另一个进程正在执行这次批准。不要释放它：改为核验写入效果，并让那次运行跑完（已完成的批准会自行了结该记录）。`)
     }
     let released = false
     let failure = ''
     try {
-      await this.state().releasePendingClaim(id, claimId)
+      await this.state().releasePendingClaim(id, claim.claimId)
       // v43 FLOW2-1: a provider-side no-op (the claim no longer matches the
       // record) must not read as success — the row would stay executing +
       // claimed with no trace anywhere. Confirm against the pending window.
@@ -827,7 +838,7 @@ export class EvolutionApproval extends Service {
     }
     // The unverifiable branch is the honest degradation: the message is the
     // operator's confirmation surface, and it must name the replay risk.
-    const unverifiable = holderPid === null
+    const unverifiable = claim.holderPid === null
       ? ' Its claim carries no pid, so liveness could NOT be verified: another process may still be running this approve.'
       : ''
     return {
@@ -861,10 +872,9 @@ export class EvolutionApproval extends Service {
         if (stuck) {
           // Never overwrite an approve that may still be running. The rescue is only for a dead
           // holder or an unverifiable legacy claim; a live foreign pid is not ours to close.
-          const holder = typeof (stuck as { claimedBy?: unknown }).claimedBy === 'string' ? (stuck as { claimedBy: string }).claimedBy : ''
-          const holderPid = holder === '' ? null : claimHolderPid(holder)
-          if (!executingClaimExpired(stuck) && holderPid !== null && holderPid > 0 && holderPid !== process.pid && isProcessAlive(holderPid)) {
-            return refusal('EXECUTING', `待批准写入「${id}」被 pid ${holderPid} 占用且该进程仍存活：可能有另一个进程正在执行这次批准。不要拒绝它：改为核验写入效果，并让那次运行跑完。`)
+          const claim = claimStateOf(stuck)
+          if (claim.liveForeignPid !== null) {
+            return refusal('EXECUTING', `待批准写入「${id}」被 pid ${claim.liveForeignPid} 占用且该进程仍存活：可能有另一个进程正在执行这次批准。不要拒绝它：改为核验写入效果，并让那次运行跑完。`)
           }
           const resolution = await this.state().tryResolvePending(id, 'rejected')
           return resolution.applied
