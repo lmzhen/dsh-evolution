@@ -218,6 +218,13 @@ export async function stagedTreeDigest(library: PreviewLibrary, names: readonly 
   return await skillTreeDigest(library, names)
 }
 
+
+/** Three-state comparison of the staged tree digest: one rule for preview and replay. */
+export async function stagedTreeState(library: PreviewLibrary, names: readonly string[], expected: string): Promise<'match' | 'stale' | 'unreadable'> {
+  const current = await stagedTreeDigest(library, names)
+  if (current === undefined) return 'unreadable'
+  return current === expected ? 'match' : 'stale'
+}
 /** A plan op's target as (skill, support path, display path). */
 function opTargetOf(op: SkillWriteOp): { name: string; rel: string; path: string } {
   if (op.kind === 'createSkill') return { name: op.skill, rel: '', path: 'SKILL.md' }
@@ -351,9 +358,9 @@ export async function previewSkillWrite(library: PreviewLibrary, args: unknown):
   const action = typeof operation.action === 'string' ? operation.action : ''
   if (action === 'delete') {
     if (typeof operation.staged_tree_sha256 === 'string' && operation.staged_tree_sha256 !== '') {
-      const currentTree = await stagedTreeDigest(library, [name])
-      if (currentTree === undefined) return { available: false, reason: '目标当前读不到，无法核验暂存树 —— 先修好可读性再批准' }
-      if (currentTree !== operation.staged_tree_sha256) {
+      const treeState = await stagedTreeState(library, [name], operation.staged_tree_sha256)
+      if (treeState === 'unreadable') return { available: false, reason: '目标当前读不到，无法核验暂存树 —— 先修好可读性再批准' }
+      if (treeState === 'stale') {
         return { available: false, code: 'STALE_VERSION', reason: '目标树在这次暂存之后发生了变化 —— 批准会归档另一份字节；可以重新暂存这条记录。' }
       }
     }
@@ -381,9 +388,9 @@ export async function previewSkillWrite(library: PreviewLibrary, args: unknown):
     const source = built.plan.source
     const target = built.plan.target.name
     if (typeof operation.staged_tree_sha256 === 'string' && operation.staged_tree_sha256 !== '') {
-      const currentTree = await stagedTreeDigest(library, [source, target])
-      if (currentTree === undefined) return { available: false, reason: 'source/target 当前读不到，无法核验暂存树 —— 先修好可读性再批准' }
-      if (currentTree !== operation.staged_tree_sha256) {
+      const treeState = await stagedTreeState(library, [source, target], operation.staged_tree_sha256)
+      if (treeState === 'unreadable') return { available: false, reason: 'source/target 当前读不到，无法核验暂存树 —— 先修好可读性再批准' }
+      if (treeState === 'stale') {
         return { available: false, code: 'STALE_VERSION', reason: 'source/target 树在这次暂存之后发生了变化 —— 批准会执行另一份字节；可以重新暂存这条记录。' }
       }
     }

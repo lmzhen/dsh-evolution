@@ -31,7 +31,7 @@ import { clampOnce, liveBool, unwrapLive, contentHash, evolutionIoAdapter, DEFAU
 import { DEFAULT_SKILL_WRITE_SUMMARY_CHARS, newSkillLibrary, normalizeChangeSummary, resolveExecOrigins, sessionReadSkillNames, sessionReadSupportFiles, authoringFeedback, parseFrontmatter, type ChangeSummary, type SkillActionResult, type SkillRestructureMove, type WriteOrigin } from '@deepseek-ai/dsh-evolution-core/skills'
 import { installSkillObservationListener } from './skill-observations.ts'
 import { SkillObservationStore, SkillWriteService, skillBodyTarget, skillSupportTarget, type SkillWritePlan, type SkillWritePlanResult, type SkillWriteServiceResult } from '@deepseek-ai/dsh-evolution-core/skills'
-import { isContentWriteAction, planFromRestructure, previewSkillWrite, stagedApprovalArgs, stagedPlanOf, stagedTreeDigest, type SkillWriteArgs, type StagedSkillWriteArgs } from './preview.ts'
+import { isContentWriteAction, planFromRestructure, previewSkillWrite, stagedApprovalArgs, stagedPlanOf, stagedTreeDigest, stagedTreeState, type SkillWriteArgs, type StagedSkillWriteArgs } from './preview.ts'
 export type { SkillWriteArgs } from './preview.ts'
 import { buildExtractPlanFromLibrary, ownerDecisionText, proposalFromPlan, readProposalReport, writeProposalReport, type ExtractPartRequest, type SkillPlan } from '@deepseek-ai/dsh-evolution-core/extract'
 import type { CitationPolicy, EvolutionIoLike, LiveValue, SupportFileCharPolicy } from '@deepseek-ai/dsh-evolution-core'
@@ -1036,8 +1036,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       if (action === 'extract' && args.staged_extract_plan !== undefined) {
         names.push(args.staged_extract_plan.source, args.staged_extract_plan.target.name)
       }
-      const current = await stagedTreeDigest(library, names)
-      if (current !== args.staged_tree_sha256) {
+      const treeState = await stagedTreeState(library, names, args.staged_tree_sha256)
+      if (treeState !== 'match') {
         return { ok: false, code: 'SKILL_STALE_VERSION', message: 'SKILL_STALE_VERSION: 结构写入的输入树在这次暂存之后发生了变化，批准会执行另一份字节；可以重新暂存这条记录。', skills: [] }
       }
     }
@@ -1709,8 +1709,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         const stagedPlan = operation.staged_extract_plan
         const names = [stagedPlan.source, stagedPlan.target.name]
         if (typeof operation.staged_tree_sha256 === 'string') {
-          const current = await stagedTreeDigest(library, names)
-          if (current !== operation.staged_tree_sha256) {
+          const treeState = await stagedTreeState(library, names, operation.staged_tree_sha256)
+          if (treeState !== 'match') {
             return { ok: false, code: 'SKILL_STALE_VERSION', message: 'SKILL_STALE_VERSION: 结构写入的输入树在这次暂存之后发生了变化，批准会执行另一份字节；可以重新暂存这条记录。' }
           }
         }
