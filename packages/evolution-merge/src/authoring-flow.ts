@@ -7,16 +7,14 @@ import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import type { UnitTransaction } from './unit-protocol.ts'
 import { createStaging, setStagingTarget } from './staging.ts'
 import { readStagedTree } from './staged-tree.ts'
-import { validateStagedTree, hasBlockingFinding, type RuleFinding } from './rules.ts'
+import { hasBlockingFinding, type RuleFinding } from './rules.ts'
 import { commitStagedRun, type CommitPort, type CommitStagedResult } from './commit-execute.ts'
 import type { StagedTree } from './rules.ts'
 import type { RevisionRef } from './contracts.ts'
 import type { SkillCard } from './skill-card.ts'
-import { DEFAULT_SKILL_LIMITS, type SkillLimits } from '@deepseek-ai/dsh-evolution-core'
+import type { SkillLimits } from '@deepseek-ai/dsh-evolution-core'
 import { isSafePathComponent } from '@deepseek-ai/dsh-evolution-core/path-guard'
-import { limitsSnapshotOf } from './domain/merge-limits.ts'
-import { buildValidationPlan } from './domain/validation-plan.ts'
-import { manifestFilesOf, missingManifestFile, parseAuthoringManifest } from './domain/authoring-manifest.ts'
+import { evaluateAuthoringTree } from './domain/authoring-evaluation.ts'
 
 /** Decision-time anchors threaded from round 1 into the commit CAS. */
 export interface CommitRevisionRefs {
@@ -108,17 +106,21 @@ export async function runAuthoring(options: RunAuthoringOptions): Promise<Author
   // FR-VAL-03: the same-child path parses the child's files[] declaration too, so a
   // manifest that promises a file the tree does not contain fails here — not only on the
   // new-child approve path.
-  const manifest = parseAuthoringManifest(authored)
-  const stagedPaths = tree.value.files.map(file => file.path)
-  const manifestFiles = manifestFilesOf(manifest, stagedPaths)
-  const missing = missingManifestFile(manifestFiles, stagedPaths)
-  if (missing !== null) return { ok: false, code: 'merge-manifest-missing', message: 'manifest file missing from staged tree: ' + missing }
-  const limitsSnapshot = limitsSnapshotOf(options.limits ?? DEFAULT_SKILL_LIMITS)
   const participants = new Set(options.sources ?? [])
   const supportSources = options.cards.filter(card => participants.has(card.name)).flatMap(card => (card.files ?? []).map(file => ({ path: file.path, content: file.content, source: card.name })))
-  const validationPlan = buildValidationPlan({ tree: tree.value, target: options.target, limits: limitsSnapshot, cards: options.cards, supportSources, ...(options.promptVersion === undefined ? {} : { promptVersion: options.promptVersion }), ...(options.promptHash === undefined ? {} : { promptHash: options.promptHash }), supportFiles: tree.value.files.map(file => ({ path: file.path, content: file.content, source: 'staged' })), manifestFiles, ...(options.sources === undefined ? {} : { participants: [...options.sources, options.target] }), existingSupport: (options.cards.find(card => card.name === options.target)?.files ?? []).map(file => file.path) })
-  const findings = [...validateStagedTree(tree.value, limitsSnapshot.skillLimits), ...validationPlan.findings]
-  const lengths = { bodyBytes: Buffer.byteLength(tree.value.body, 'utf8'), fileBytes: tree.value.files.reduce((sum, file) => sum + Buffer.byteLength(file.content, 'utf8'), 0), totalBytes: Buffer.byteLength(tree.value.body, 'utf8') + tree.value.files.reduce((sum, file) => sum + Buffer.byteLength(file.content, 'utf8'), 0) }
+  const evaluation = evaluateAuthoringTree({
+    tree: tree.value,
+    authoredText: authored,
+    target: options.target,
+    cards: options.cards,
+    ...(options.limits === undefined ? {} : { limits: options.limits }),
+    ...(options.promptVersion === undefined ? {} : { promptVersion: options.promptVersion }),
+    ...(options.promptHash === undefined ? {} : { promptHash: options.promptHash }),
+    participants: options.sources ?? [],
+    supportSources,
+  })
+  if (evaluation.missing !== null) return { ok: false, code: 'merge-manifest-missing', message: 'manifest file missing from staged tree: ' + evaluation.missing }
+  const { limitsSnapshot, validationPlan, findings, lengths } = evaluation
   if (hasBlockingFinding(findings)) return { ok: false, code: findings.some(finding => finding.rule === 'limit') ? 'merge-over-limit' : 'merge-validation', message: 'staged tree failed the rule gate', findings, lengths }
   const commit = await commitStagedRun(options.io, options.home, stageKey, options.commitPort, {
     // P1-6: the staged key is `run-1/pairs/abc`; the ROW's run id is the parent.

@@ -12,14 +12,10 @@ import { stageKeyOf, stagingRoot } from './staging.ts'
 import { createStageTree, readStageEntry, readStageTree, resetStageTree, setStageTreeTarget, dropStage } from './domain/stage-aggregate.ts'
 import { pairKey } from './contracts.ts'
 import { readStagedTree } from './staged-tree.ts'
-import { validateStagedTree, hasBlockingFinding } from './rules.ts'
-import { DEFAULT_SKILL_LIMITS } from '@deepseek-ai/dsh-evolution-core'
-import { limitsSnapshotOf } from './domain/merge-limits.ts'
-import { buildValidationPlan } from './domain/validation-plan.ts'
+import { evaluateAuthoringTree } from './domain/authoring-evaluation.ts'
 import { commitStagedRun, type CommitPort } from './commit-execute.ts'
 import type { StageToolContext } from './stage-tool.ts'
 import type { ScanRound2Outcome } from './scan-run.ts'
-import { manifestFilesOf, missingManifestFile, parseAuthoringManifest } from './domain/authoring-manifest.ts'
 import { MERGE_PROMPT_VERSION, promptHashOf } from './prompts.ts'
 import { targetAdmission } from './authoring-flow.ts'
 
@@ -113,15 +109,20 @@ export async function runNewChildAuthoring(
     }
     const tree = await readStagedTree(options.io, options.home, stageKey)
     if (tree.kind !== 'present') return { kind: 'failed', failure: { stage: 'author', code: 'staging-missing', message: tree.kind === 'unknown' ? tree.reason : 'staged tree absent', retryable: true, retryFrom: 'agent2' } }
-    const manifest = parseAuthoringManifest(turn.turn.text)
-    const stagedPaths = tree.value.files.map(file => file.path)
-    const manifestFiles = manifestFilesOf(manifest, stagedPaths)
-    const missing = missingManifestFile(manifestFiles, stagedPaths)
-    if (missing !== null) return { kind: 'failed', failure: { stage: 'author', code: 'merge-manifest-missing', message: 'manifest file missing from staged tree: ' + missing, retryable: true, retryFrom: 'agent2' } }
-    const limitsSnapshot = limitsSnapshotOf(options.limits ?? DEFAULT_SKILL_LIMITS)
-    const validationPlan = buildValidationPlan({ tree: tree.value, target: decision.target, limits: limitsSnapshot, cards: options.cards, promptVersion: MERGE_PROMPT_VERSION, promptHash: promptHashOf(round2Prompt), supportFiles: tree.value.files.map(file => ({ path: file.path, content: file.content, source: 'staged' })), manifestFiles, participants: [row.a, row.b, decision.target], existingSupport: (options.cards.find(card => card.name === decision.target)?.files ?? []).map(file => file.path), supportSources: options.cards.filter(card => card.name === row.a || card.name === row.b).flatMap(card => (card.files ?? []).map(file => ({ path: file.path, content: file.content, source: card.name }))) })
-    const findings = [...validateStagedTree(tree.value, limitsSnapshot.skillLimits), ...validationPlan.findings]
-    if (hasBlockingFinding(findings)) {
+    const evaluation = evaluateAuthoringTree({
+      tree: tree.value,
+      authoredText: turn.turn.text,
+      target: decision.target,
+      cards: options.cards,
+      ...(options.limits === undefined ? {} : { limits: options.limits }),
+      promptVersion: MERGE_PROMPT_VERSION,
+      promptHash: promptHashOf(round2Prompt),
+      participants: [row.a, row.b],
+      supportSources: options.cards.filter(card => card.name === row.a || card.name === row.b).flatMap(card => (card.files ?? []).map(file => ({ path: file.path, content: file.content, source: card.name }))),
+    })
+    if (evaluation.missing !== null) return { kind: 'failed', failure: { stage: 'author', code: 'merge-manifest-missing', message: 'manifest file missing from staged tree: ' + evaluation.missing, retryable: true, retryFrom: 'agent2' } }
+    const { validationPlan, findings } = evaluation
+    if (evaluation.blocking) {
       const lengths = { bodyBytes: Buffer.byteLength(tree.value.body, 'utf8'), fileBytes: tree.value.files.reduce((sum, file) => sum + Buffer.byteLength(file.content, 'utf8'), 0), totalBytes: Buffer.byteLength(tree.value.body, 'utf8') + tree.value.files.reduce((sum, file) => sum + Buffer.byteLength(file.content, 'utf8'), 0) }
       // FR-EXEC-11/14: only a LIMIT finding is over-limit (a policy close); every other
       // blocking rule (manifest mismatch, support conflict, validation plan) is a
