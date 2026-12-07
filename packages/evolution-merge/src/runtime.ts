@@ -26,6 +26,7 @@ import { runApproveCommand } from './approve-command.ts'
 import { runResumeCommand } from './resume-command.ts'
 import { loadMergeState } from './state.ts'
 import { pairLedger } from './domain/pair-ledger.ts'
+import { rejectPending } from './pending-actions.ts'
 import { expirePendingRow } from './domain/expiry-write.ts'
 import { readCommitReceipts } from './commit-receipt.ts'
 import { runUndoOperation } from './undo-operation.ts'
@@ -144,7 +145,6 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
   // One fallback instance for this runtime; production injects deps.unit with the
   // isActive/resolveFence configuration, tests may omit it. Never new per call site.
   const resolvedUnit = unitFor(deps)
-  const ledger = () => pairLedger(deps.io, deps.home, deps.fence)
   const readOnly = createReadOnlyMergeService(deps.io, deps.home)
   const readTimeout = (): number => typeof deps.timeoutMinutes === 'function' ? deps.timeoutMinutes() : deps.timeoutMinutes
   const readModel = (): string | undefined => typeof deps.model === 'function' ? deps.model() : deps.model
@@ -358,16 +358,16 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
         return { ok: true, text: 'candidates --retry 完成：merged ' + String(result.report.totals.merged) + ' / pending ' + String(result.report.totals.pending) + ' / failed ' + String(result.report.totals.failed) }
       }
       if (command.verb === 'reject') {
-        const loaded = await loadMergeState(deps.io, deps.home)
-        const row = loaded.state.rows.find(item => item.id === command.id)
-        if (row === undefined) return fail('reject', 'row-not-found', '找不到合并行 ' + command.id, '运行 /evolution merge pending 查看待处理行', command.id)
-        const changed = await ledger().transact(tx => {
-          const current = tx.rows().find(item => item.id === row.id)
-          if (current === undefined || current.state !== 'pending') return false
-          return tx.transition(row.id, { type: 'skipped', reason: 'rejected', origin: 'human' }, current.version).ok
-        })
-        if (!changed) return fail('reject', 'row-not-pending', '该行不是 pending，或已被并发修改：' + command.id, '运行 /evolution merge status ' + command.id + ' 后重试', row.runId)
-        await dropRuntimeStage(deps.io, deps.home, row, deps.now())
+        // P1-07: ONE reject owner (pending-actions.rejectPending) — the inline
+        // transaction here had drifted: expired pending rows were rejectable
+        // through runtime but refused by the tested owner (and the two paths
+        // returned different codes).
+        const rejected = await rejectPending(deps.io, deps.home, deps.now, command.id, deps.fence)
+        if (!rejected.ok) {
+          if (rejected.reason === 'not-found') return fail('reject', 'row-not-found', '找不到合并行 ' + command.id, '运行 /evolution merge pending 查看待处理行', command.id)
+          return fail('reject', 'row-not-pending', rejected.message, '运行 /evolution merge status ' + command.id + ' 后重试', rejected.row?.runId)
+        }
+        await dropRuntimeStage(deps.io, deps.home, rejected.row, deps.now())
         return { ok: true, text: '已拒绝合并：' + command.id }
       }
       if (command.verb === 'reconcile') {
