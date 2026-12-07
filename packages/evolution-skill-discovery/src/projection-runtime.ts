@@ -67,8 +67,16 @@ function catalogText(message: { content: readonly { type: string; text?: string 
   return message.content.map(block => block.type === 'text' ? block.text ?? '' : '').join('')
 }
 
+// A capture is immutable; both derivations can be reused across pre-step/restore
+// for the SAME object (the runtime may visit one capture more than once).
+const fullTextCache = new WeakMap<CatalogCapture, string>()
+const fullCaptureCache = new WeakMap<CatalogCapture, CatalogCapture | undefined>()
 function fullCatalogText(capture: CatalogCapture): string {
-  return catalogText(renderCatalog(capture, capture.entries))
+  const cached = fullTextCache.get(capture)
+  if (cached !== undefined) return cached
+  const text = catalogText(renderCatalog(capture, capture.entries))
+  fullTextCache.set(capture, text)
+  return text
 }
 
 function captureOfFrame(frame: ProjectionHistoryView['catalogs'][number]): CatalogCapture {
@@ -104,7 +112,10 @@ function sessionCatalogCapture(agent: Agent, history?: ProjectionHistoryView | u
 
 /** The full platform catalog carried by a (possibly projected) capture. */
 function fullCaptureOf(capture: CatalogCapture): CatalogCapture | undefined {
-  return captureCatalog(renderCatalog(capture, capture.entries))
+  if (fullCaptureCache.has(capture)) return fullCaptureCache.get(capture)
+  const full = captureCatalog(renderCatalog(capture, capture.entries))
+  fullCaptureCache.set(capture, full)
+  return full
 }
 
 /** Digest of every projection context already present in session history. */

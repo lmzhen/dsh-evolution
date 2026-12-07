@@ -35,25 +35,27 @@ function qualityPasses(node: DomainNode, domains: readonly DomainNode[]): boolea
 
 export function buildDomainProjection(input: DomainProjectionInput): ProjectionResult {
   const mode = input.mode ?? 'on'
-  if (mode === 'off') return projectCatalog({ entries: input.entries,  cards: [], viewKey: input.viewKey, scope: input.scope, mapVersion: input.mapVersion, policyDigest: input.policyDigest, viewCatalogDigest: input.viewCatalogDigest, adapterVersion: input.adapterVersion, projectionSchemaVersion: input.projectionSchemaVersion, discoveryMode: input.discoveryMode, complete: false })
-  const staleByAge = input.staleAfterHours !== undefined && input.snapshot.domains.some(node => input.now !== undefined && input.now - node.updatedAt > input.staleAfterHours! * 3_600_000)
-  const mapStale = input.mapStale === true || staleByAge
+  const catalogBase = {
+    entries: input.entries,
+    viewKey: input.viewKey,
+    scope: input.scope,
+    mapVersion: input.mapVersion,
+    policyDigest: input.policyDigest,
+    viewCatalogDigest: input.viewCatalogDigest,
+    adapterVersion: input.adapterVersion,
+    projectionSchemaVersion: input.projectionSchemaVersion,
+    discoveryMode: input.discoveryMode,
+  } as const
+  if (mode === 'off') return projectCatalog({ ...catalogBase, cards: [], complete: false })
+  // The runtime already computes the map state (mapStale); only fall back to the
+  // age rule when no caller supplied it, so production pays one stale decision.
+  const staleByAge = input.mapStale !== undefined
+    ? false
+    : input.staleAfterHours !== undefined && input.snapshot.domains.some(node => input.now !== undefined && input.now - node.updatedAt > input.staleAfterHours! * 3_600_000)
+  const mapStale = input.mapStale ?? staleByAge
   const structurallyComplete = input.complete
   if (!structurallyComplete) {
-    return projectCatalog({
-      entries: input.entries,
-      
-      cards: [],
-      viewKey: input.viewKey,
-      scope: input.scope,
-      mapVersion: input.mapVersion,
-      policyDigest: input.policyDigest,
-      viewCatalogDigest: input.viewCatalogDigest,
-      adapterVersion: input.adapterVersion,
-      projectionSchemaVersion: input.projectionSchemaVersion,
-      discoveryMode: input.discoveryMode,
-      complete: false,
-    })
+    return projectCatalog({ ...catalogBase, cards: [], complete: false })
   }
   const rowByKey = new Map<SkillKey, SkillIndexRow>(input.rows.map(row => [row.skillKey, row]))
   // ONE edge pass: linked keys, stale-primary domains, and the per-domain card counts.
@@ -107,20 +109,7 @@ export function buildDomainProjection(input: DomainProjectionInput): ProjectionR
   if (budget !== undefined && budget > 0) {
     while (cards.length > 1 && Math.ceil(JSON.stringify(cards).length / 4) > budget) cards.pop()
   }
-  const projected = projectCatalog({
-    entries: input.entries,
-    
-    cards,
-    viewKey: input.viewKey,
-    scope: input.scope,
-    mapVersion: input.mapVersion,
-    policyDigest: input.policyDigest,
-    viewCatalogDigest: input.viewCatalogDigest,
-    adapterVersion: input.adapterVersion,
-    projectionSchemaVersion: input.projectionSchemaVersion,
-    discoveryMode: input.discoveryMode,
-    complete: true,
-  })
+  const projected = projectCatalog({ ...catalogBase, cards, complete: true })
   return projected
 }
 

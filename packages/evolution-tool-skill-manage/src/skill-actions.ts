@@ -33,8 +33,8 @@ export interface SkillActionMeta {
 }
 
 export const SKILL_ACTIONS: Readonly<Record<SkillActionId, SkillActionMeta>> = Object.freeze({
-  list: { mutates: false, needsName: false, gate: 'none', summary: 'none' },
   review: { mutates: false, needsName: false, gate: 'none', summary: 'none' },
+  list: { mutates: false, needsName: false, gate: 'none', summary: 'none' },
   create: { mutates: true, needsName: true, gate: 'write', summary: 'host' },
   update: { mutates: true, needsName: true, gate: 'write', summary: 'host' },
   patch: { mutates: true, needsName: true, gate: 'write', summary: 'required' },
