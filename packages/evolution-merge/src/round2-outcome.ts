@@ -3,11 +3,10 @@
  * row is dropped (commit landed) or kept in fuse with a failure. No report/registry logic.
  */
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
-import { v4ToLegacy } from './domain/row-v4.ts'
 import type { MergeFailure, MergeReportPair, MergeRow } from './contracts.ts'
 import { pairLedger } from './domain/pair-ledger.ts'
 import { dropStage } from './domain/stage-aggregate.ts'
-import { failureRouteOf } from './domain/failure-route.ts'
+import { applyFailureOutcome } from './failure-outcome.ts'
 import type { ScanRound2Outcome } from './scan-run.ts'
 
 export interface Round2Record {
@@ -61,58 +60,9 @@ export async function recordRound2Outcome(
     }
   }
   const failure: MergeFailure = outcome.failure ?? { stage: 'author', code: 'merge-failed', message: 'round2 failed', retryable: true, retryFrom: 'agent2' }
-  const route = failureRouteOf(failure.code)
-  if (route.kind === 'skip-limit') {
-    const reason = 'merge-over-limit'
-    const skipped = await pairLedger(io, home, fence).transact(tx => {
-      const current = tx.rows().find(item => item.id === row.id)
-      return current === undefined ? false : tx.transition(row.id, { type: 'skipped', reason, origin: 'system', skipSource: 'system' }, current.version).ok
-    })
-    if (skipped) await dropStage(io, home, row.id)
-    return { merged: false, pair: pair('failed', { failure, ...reportExtra }) }
+  const result = await applyFailureOutcome(io, home, row, failure, fence)
+  if (result.route === 'record' && result.recordedRow === undefined) {
+    return { merged: false, pair: pair('failed', { failure: { ...failure, code: 'row-changed', message: 'row changed before failure record' }, ...reportExtra }, false) }
   }
-  if (route.kind === 'terminal') {
-    const terminalFailure = { ...failure, code: route.code, retryable: false, retryFrom: 'none' as const }
-    await pairLedger(io, home, fence).transact(tx => {
-      const current = tx.rows().find(item => item.id === row.id)
-      if (current === undefined) return false
-      const moved = tx.transition(row.id, { type: 'failed', failure: terminalFailure }, current.version)
-      return moved.ok
-    })
-    await dropStage(io, home, row.id)
-    return { merged: false, pair: pair('failed', { failure: terminalFailure, ...reportExtra }) }
-  }
-  if (route.kind === 'report-only') {
-    // FR-EXEC-11/14: report-only failure. The pair leaves the active queue (so a later scan
-    // can evaluate it again); it is NOT written to skipped.
-    const dropped = await pairLedger(io, home, fence).transact(tx => {
-      const current = tx.rows().find(item => item.id === row.id)
-      return current === undefined ? false : tx.remove(row.id, 'superseded', undefined, current.version).ok
-    })
-    if (dropped) {
-      await dropStage(io, home, row.id, row.stagingRef)
-    }
-    // M2-04: this branch is report-only; without the return it falls through to
-    // the projected transition and overwrites the real failure with row-changed.
-    return { merged: false, pair: pair('failed', { failure, ...reportExtra }) }
-  }
-  if (route.kind === 'remove') {
-    const dropped = await pairLedger(io, home, fence).transact(tx => {
-      const current = tx.rows().find(item => item.id === row.id)
-      return current === undefined ? false : tx.remove(row.id, 'superseded', undefined, current.version).ok
-    })
-    if (dropped) await dropStage(io, home, row.id, row.stagingRef)
-    return { merged: false, pair: pair('failed', { failure }, false) }
-  }
-  const projected = await pairLedger(io, home, fence).transact(tx => {
-    const current = tx.rows().find(item => item.id === row.id)
-    if (current === undefined) return null
-    const moved = tx.transition(row.id, { type: 'failed', failure }, current.version)
-    return moved.ok && moved.row !== null ? v4ToLegacy(moved.row) : null
-  })
-  if (projected === null) return { merged: false, pair: pair('failed', { failure: { ...failure, code: 'row-changed', message: 'row changed before failure record' }, ...reportExtra }, false) }
-  return {
-    merged: false,
-    pair: pair('failed', { failure, ...reportExtra }),
-  }
+  return { merged: false, pair: pair('failed', { failure: result.failure, ...reportExtra }, result.route !== 'remove') }
 }

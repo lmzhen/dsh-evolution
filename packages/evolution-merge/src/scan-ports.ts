@@ -10,12 +10,6 @@ import type { UnitTransaction } from './unit-protocol.ts'
 import type { MergeCandidate, MergeDecision, MergeRow } from './contracts.ts'
 import { pairKey } from './contracts.ts'
 
-function classifyCommitFailure(message: string): string {
-  if (message.includes('目标技能') && (message.includes('被改过') || message.includes('不存在'))) return message.includes('被改过') ? 'target-changed' : 'target-taken'
-  if (message.includes('来源技能') && message.includes('被改过')) return 'source-changed'
-  if (message.includes('来源技能') && message.includes('不存在')) return 'source-gone'
-  return 'authoring-failed'
-}
 import type { SkillCard } from './skill-card.ts'
 import { runRound1OverChannel, type ChannelRound1Result, type ConversationChannelLike } from './channel-port.ts'
 import type { CommitPort } from './commit-execute.ts'
@@ -166,7 +160,9 @@ export function createChannelScanPorts(options: CreateScanPortsOptions): ScanPor
         const usage = entry.result.usage?.()
         if (!authored.ok) {
           const limit = authored.findings?.some(finding => finding.rule === 'limit') === true
-          const code = authored.code ?? (limit ? 'merge-over-limit' : authored.findings === undefined ? classifyCommitFailure(authored.message) : 'merge-validation')
+          // P1-11: failure identity comes from the typed `code` (commit assembly/authoring
+      // already carry it); no message-text classification.
+      const code = authored.code ?? (limit ? 'merge-over-limit' : authored.findings === undefined ? 'authoring-failed' : 'merge-validation')
           return { kind: 'failed', failure: { stage: 'author', code, message: authored.message, retryable: code !== 'target-changed' && code !== 'source-changed' && code !== 'support-changed', retryFrom: code === 'target-changed' || code === 'source-changed' || code === 'support-changed' ? 'none' : 'agent2', ...(authored.lengths === undefined ? {} : { lengths: authored.lengths }), ...(usage === undefined ? {} : { usage }) }, }
         }
         const receipt = authored.commit.receipt

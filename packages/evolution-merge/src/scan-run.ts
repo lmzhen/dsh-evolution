@@ -16,7 +16,7 @@ import {
 } from './contracts.ts'
 import { loadMergeState } from './state.ts'
 import { pairLedger } from './domain/pair-ledger.ts'
-import { failureRouteOf } from './domain/failure-route.ts'
+import { applyFailureOutcome } from './failure-outcome.ts'
 import { presentStage, dropStage, type StageEntry } from './domain/stage-aggregate.ts'
 import { v4ToLegacy } from './domain/row-v4.ts'
 import type { EvolutionIoLike, RunStage } from '@deepseek-ai/dsh-evolution-core'
@@ -338,65 +338,19 @@ export async function runScan(options: RunScanOptions): Promise<MergeRunReportDr
       totals.merged += 1
       continue
     }
-    const failed = round2.failure ?? failureOf('author', 'round2 failed')
-    const route = failureRouteOf(failed.code)
-    if (route.kind === 'skip-limit') {
-      const reason = 'merge-over-limit'
-      const skipped = await pairLedger(options.io, options.home).transact(tx => {
-        const current = tx.rows().find(item => item.id === row.id)
-        return current === undefined ? false : tx.transition(row.id, { type: 'skipped', reason, origin: 'system', skipSource: 'system' }, current.version).ok
-      })
-      if (skipped) await dropStage(options.io, options.home, row.id)
-      pairs.push(pairOf(row, candidate, 'failed', { decision: mergeDecision, failure: failed, ...(round2.manifestFiles === undefined ? {} : { manifestFiles: round2.manifestFiles }), ...(round2.criteria === undefined ? {} : { criteria: round2.criteria }), ...(round2.validationIssues === undefined ? {} : { validation: { issues: round2.validationIssues } }) }))
+    const outcome = await applyFailureOutcome(options.io, options.home, row, round2.failure ?? failureOf('author', 'round2 failed'))
+    if (outcome.route === 'record' && outcome.recordedRow === undefined) {
+      // The row moved between the failure decision and the failure record; the
+      // report names that instead of claiming the original failure landed.
+      pairs.push(pairOf(row, candidate, 'failed', { decision: mergeDecision, failure: failureOf('author', 'row changed before failure record') }))
       totals.failed += 1
       continue
     }
-    if (route.kind === 'terminal') {
-      const terminalFailure = { ...failed, code: route.code, retryable: false, retryFrom: 'none' as const }
-      await pairLedger(options.io, options.home).transact(tx => {
-        const current = tx.rows().find(item => item.id === row.id)
-        if (current === undefined) return false
-        return tx.transition(row.id, { type: 'failed', failure: terminalFailure }, current.version).ok
-      })
-      await dropStage(options.io, options.home, row.id)
-      pairs.push(pairOf(row, candidate, 'failed', { decision: mergeDecision, failure: terminalFailure }))
-      totals.failed += 1
-      continue
-    }
-    if (route.kind === 'remove') {
-      const removedFailure = { ...failed, code: route.code, retryable: false, retryFrom: 'none' as const }
-      await pairLedger(options.io, options.home).transact(tx => {
-        const current = tx.rows().find(item => item.id === row.id)
-        if (current === undefined) return false
-        return tx.remove(row.id, 'superseded', undefined, current.version).ok
-      })
-      await dropStage(options.io, options.home, row.id)
-      pairs.push(pairOf(row, candidate, 'failed', { decision: mergeDecision, failure: removedFailure }))
-      totals.failed += 1
-      continue
-    }
-    const terminal = route.kind === 'report-only'
-    const projected = terminal ? null : await pairLedger(options.io, options.home).transact(tx => {
-      const current = tx.rows().find(item => item.id === row.id)
-      if (current === undefined) return null
-      const moved = tx.transition(row.id, { type: 'failed', failure: failed }, current.version)
-      return moved.ok && moved.row !== null ? v4ToLegacy(moved.row) : null
-    })
-    if (projected === null && terminal) {
-      const dropped = await pairLedger(options.io, options.home).transact(tx => {
-        const current = tx.rows().find(item => item.id === row.id)
-        return current === undefined ? false : tx.remove(row.id, 'superseded', undefined, current.version).ok
-      })
-      if (dropped) {
-        await dropStage(options.io, options.home, row.id, row.stagingRef)
-      }
-      pairs.push(pairOf(row, candidate, 'failed', { decision: mergeDecision, failure: failed, ...(round2.manifestFiles === undefined ? {} : { manifestFiles: round2.manifestFiles }), ...(round2.criteria === undefined ? {} : { criteria: round2.criteria }), ...(round2.validationIssues === undefined ? {} : { validation: { issues: round2.validationIssues } }) }))
-      totals.failed += 1
-      continue
-    }
-    if (projected === null) { pairs.push(pairOf(row, candidate, 'failed', { decision: mergeDecision, failure: failureOf('author', 'row changed before failure record') })); totals.failed += 1; continue }
-    row = projected
-    pairs.push(pairOf(row, candidate, 'failed', { decision: mergeDecision, failure: failed, ...(round2.manifestFiles === undefined ? {} : { manifestFiles: round2.manifestFiles }), ...(round2.criteria === undefined ? {} : { criteria: round2.criteria }), ...(round2.validationIssues === undefined ? {} : { validation: { issues: round2.validationIssues } }) }))
+    if (outcome.recordedRow !== undefined) row = outcome.recordedRow
+    const extras = outcome.route === 'skip-limit' || outcome.route === 'report-only'
+      ? { ...(round2.manifestFiles === undefined ? {} : { manifestFiles: round2.manifestFiles }), ...(round2.criteria === undefined ? {} : { criteria: round2.criteria }), ...(round2.validationIssues === undefined ? {} : { validation: { issues: round2.validationIssues } }) }
+      : {}
+    pairs.push(pairOf(row, candidate, 'failed', { decision: mergeDecision, failure: outcome.failure, ...extras }))
     totals.failed += 1
     } catch (error) {
       // M2-07: one pair's I/O failure must not erase the whole scan report or
