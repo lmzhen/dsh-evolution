@@ -244,7 +244,7 @@ export async function apply(ctx: Context, rawConfig: Config = {}): Promise<void>
     }
     const value: MemoryWriteArgs = Array.isArray(raw.operations)
       ? { target, operations: raw.operations as MemoryWriteArgs['operations'] }
-      : { target, action: (raw.action ?? 'add') as MemoryWriteArgs['action'], facts: payloadText(raw as { facts?: unknown; content?: unknown }), old_text: raw.old_text as string | undefined }
+      : { target, action: (raw.action ?? 'add') as MemoryWriteArgs['action'], facts: payloadText(raw), old_text: raw.old_text as string | undefined }
     if (value.operations !== undefined) {
       for (const [index, operation] of value.operations.entries()) {
         const rejection = requiredFieldRejection(operation, index + 1)
@@ -365,8 +365,8 @@ export async function apply(ctx: Context, rawConfig: Config = {}): Promise<void>
         // P1-7: conflict stays here (input disambiguation); shape/field/required
         // checks are the ONE validator shared with the replay path.
         if (Array.isArray(args.operations)) {
-          for (const op of args.operations) {
-            if (op !== null && typeof op === 'object' && conflict(op)) return { ok: false, message: '每个操作只能提供 facts 或 content 之一（同一字段）：两者给了不同的值。', entries: [], chars: 0, limit: 0 }
+          for (const op of args.operations as readonly unknown[]) {
+            if (op !== null && typeof op === 'object' && conflict(op as { facts?: unknown; content?: unknown })) return { ok: false, message: '每个操作只能提供 facts 或 content 之一（同一字段）：两者给了不同的值。', entries: [], chars: 0, limit: 0 }
           }
         } else if (conflict(args)) {
           return { ok: false, message: '只能提供 facts 或 content 之一（同一字段）：两者给了不同的值。', entries: [], chars: 0, limit: 0 }
