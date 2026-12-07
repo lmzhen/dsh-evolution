@@ -44,7 +44,7 @@ import type { HostCapabilities } from './host-capabilities.ts'
 import { fitToolText } from './presentation-budget.ts'
 import { sourceRevisionOf, targetRevisionOf, sourceRevisionRefOf, targetRevisionRefOf, supportDigestOf, revisionMismatch } from './revision.ts'
 import { inFlightPairRun, readRunMetas } from './domain/run-coordinator.ts'
-import { liveRowFactsOf } from './domain/live-facts.ts'
+import { liveInputsOf, liveRowFactsOf } from './domain/live-facts.ts'
 
 function fail(stage: string, code: string, hint: string, next: string, runId?: string): MergeCommandResult {
   return { ok: false, text: formatMergeError(commandError(stage, code, hint, next, runId)), code }
@@ -372,10 +372,7 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
       }
       if (command.verb === 'reconcile') {
         const cards = await deps.cards(new AbortController().signal).catch(() => undefined)
-        // An empty/unreadable library is NOT "every source is gone": only a non-empty live
-        // list may authorize source-gone convergence.
-        const managed = cards === undefined || cards.length === 0 ? undefined : new Set(cards.map(card => card.name))
-        const live = cards === undefined || cards.length === 0 ? undefined : liveRowFactsOf(cards)
+        const { managed, live } = liveInputsOf(cards)
         try {
           const report = await reconcileMergeState({ io: deps.io, home: deps.home, now: deps.now, ttlDays: params.mergeSkippedTtlDays, ...(managed === undefined ? {} : { managed }), ...(live === undefined ? {} : { live }) })
           if (report.state === 'blocked') return fail('reconcile', report.code ?? 'merge-state-blocked', report.message ?? '合并状态不可读', '先修复合并状态，再运行 /evolution merge doctor')

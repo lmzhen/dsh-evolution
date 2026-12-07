@@ -22,6 +22,13 @@ export interface LiveRowFacts {
   readonly supportDigest: (names: readonly string[]) => string
 }
 
+/** The ONE empty/unreadable-library guard: only a non-empty live list may
+ * authorize source-gone convergence or revision derivation. */
+export function liveInputsOf(cards: readonly SkillCard[] | undefined): { readonly managed?: ReadonlySet<string>; readonly live?: LiveRowFacts } {
+  if (cards === undefined || cards.length === 0) return {}
+  return { managed: new Set(cards.map(card => card.name)), live: liveRowFactsOf(cards) }
+}
+
 export function liveRowFactsOf(cards: readonly SkillCard[]): LiveRowFacts {
   const byName = new Map(cards.map(card => [card.name, card]))
   return {

@@ -27,7 +27,7 @@ import { resolveLimitsSnapshot } from './domain/merge-limits.ts'
 import { resolveEngineInput } from './domain/engine-input.ts'
 import { readReconcileReport, reconcileMergeState } from './domain/reconcile.ts'
 import { readRunMeta, writeRunMeta } from './domain/run-coordinator.ts'
-import { liveRowFactsOf } from './domain/live-facts.ts'
+import { liveInputsOf, liveRowFactsOf } from './domain/live-facts.ts'
 import { filterSelection } from './domain/selection-policy.ts'
 import type { BodyRef } from './domain/merge-snapshot.ts'
 import { cleanupStage } from './domain/stage-aggregate.ts'
@@ -269,7 +269,7 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
           // must never authorize source-gone removal).
           const pending = v4.state.rows.some(row => row.state === 'pending')
           const library = pending ? await cards().catch(() => []) : []
-          const live = library.length === 0 ? undefined : liveRowFactsOf(library)
+          const { live } = liveInputsOf(library)
           const reconciled = await reconcileMergeState({ io, home, now: () => Date.now(), ttlDays: getParams().mergeSkippedTtlDays, ...(live === undefined ? {} : { live }) })
           if (reconciled.actions.length > 0) ctx.logger?.info?.('merge reconcile: ' + String(reconciled.actions.length) + ' action(s)')
           await transactIo(io, reportsSweepLockTarget(), async () => {
