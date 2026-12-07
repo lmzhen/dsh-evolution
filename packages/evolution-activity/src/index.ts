@@ -203,68 +203,81 @@ export function serializeActivity(items: EvolutionActivityRecord[], reviews: Evo
   return JSON.stringify({ version: ACTIVITY_FILE_VERSION, items, ...reviews.length === 0 ? {} : { reviews } }, null, 2)
 }
 
-export function parseActivityContent(raw: string | null): EvolutionActivityRecord[] {
-  if (raw === null) return []
+/** One JSON.parse for the whole sidecar: verdict and both arrays share it. */
+interface ActivityEnvelope {
+  readonly verdict: ActivityVerdict
+  readonly items: readonly unknown[]
+  readonly reviews: readonly unknown[]
+}
+
+function readActivityEnvelope(raw: string | null): ActivityEnvelope {
+  if (raw === null) return { verdict: 'absent', items: [], reviews: [] }
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (typeof parsed !== 'object' || parsed === null || !Array.isArray((parsed as { items?: unknown }).items)) {
+      return { verdict: 'unreadable', items: [], reviews: [] }
+    }
+    const items = (parsed as { items: unknown[] }).items
+    const reviews = Array.isArray((parsed as { reviews?: unknown }).reviews) ? (parsed as { reviews: unknown[] }).reviews : []
+    const version = (parsed as { version?: unknown }).version
+    const verdict: ActivityVerdict = version === undefined
+      ? 'readable'
+      : typeof version === 'number' && version < ACTIVITY_FILE_VERSION
+        ? 'readable'
+        : version === ACTIVITY_FILE_VERSION ? 'readable' : 'foreign'
+    return { verdict, items, reviews }
+  } catch {
+    return { verdict: 'unreadable', items: [], reviews: [] }
+  }
+}
+
+function activityRecordsOf(items: readonly unknown[]): EvolutionActivityRecord[] {
   const isCount = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value)
   // `at` is epoch-ms (finite number) — a hand-edited NaN/missing timestamp
   // would render as "Invalid Date" in every report.
   const isTimestampEpochMs = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value)
   const isOptionalCount = (value: unknown): boolean => value === undefined || isCount(value)
-  try {
-    const parsed = JSON.parse(raw) as unknown
-    const items = typeof parsed === 'object' && parsed !== null && Array.isArray((parsed as { items?: unknown }).items)
-      ? (parsed as { items: unknown[] }).items
-      : []
-    return items.filter((item): item is EvolutionActivityRecord =>
-      typeof item === 'object' && item !== null
-      && typeof (item as EvolutionActivityRecord).planId === 'string'
-      && typeof (item as EvolutionActivityRecord).sessionId === 'string'
-      // P3-23 (v14): the op counters are consumed by numeric math downstream;
-      // a malformed sidecar entry must be dropped rather than propagating NaN
-      // (same finite-number discipline feedback applies to its own records).
-      && isCount((item as EvolutionActivityRecord).memoryApplied)
-      && isCount((item as EvolutionActivityRecord).skillApplied)
-      && isCount((item as EvolutionActivityRecord).rejectedOps)
-      // P3 (v15): `at` is the timestamp every report renders; the optional
-      // numeric dimensions must stay finite for the same reason as the
-      // counters. A hand-edited sidecar entry missing/NaN on any of these is
-      // dropped instead of half-parsed.
-      && isTimestampEpochMs((item as EvolutionActivityRecord).at)
-      && isOptionalCount((item as EvolutionActivityRecord).skippedUnread)
-      && isOptionalCount((item as EvolutionActivityRecord).executionFailures)
-      && isOptionalCount((item as EvolutionActivityRecord).evidenceQuotes)
-      && isOptionalCount((item as EvolutionActivityRecord).estimatedInputChars)
-      // 0.10.0: the evidence-class dimension is a count like its siblings — a hand-edited sidecar
-      // that puts a string here is dropped, not half-parsed into a report that renders it raw.
-      && isOptionalCount((item as EvolutionActivityRecord).evidenceClassReports))
-  } catch {
-    // Unparsable bytes fold to empty so every READER stays total; the single
-    // WRITE path (see apply) quarantines those bytes before it can overwrite
-    // them, which is where the loss would actually happen.
-    return []
-  }
+  return items.filter((item): item is EvolutionActivityRecord =>
+    typeof item === 'object' && item !== null
+    && typeof (item as EvolutionActivityRecord).planId === 'string'
+    && typeof (item as EvolutionActivityRecord).sessionId === 'string'
+    // P3-23 (v14): the op counters are consumed by numeric math downstream;
+    // a malformed sidecar entry must be dropped rather than propagating NaN
+    // (same finite-number discipline feedback applies to its own records).
+    && isCount((item as EvolutionActivityRecord).memoryApplied)
+    && isCount((item as EvolutionActivityRecord).skillApplied)
+    && isCount((item as EvolutionActivityRecord).rejectedOps)
+    // P3 (v15): `at` is the timestamp every report renders; the optional
+    // numeric dimensions must stay finite for the same reason as the
+    // counters. A hand-edited sidecar entry missing/NaN on any of these is
+    // dropped instead of half-parsed.
+    && isTimestampEpochMs((item as EvolutionActivityRecord).at)
+    && isOptionalCount((item as EvolutionActivityRecord).skippedUnread)
+    && isOptionalCount((item as EvolutionActivityRecord).executionFailures)
+    && isOptionalCount((item as EvolutionActivityRecord).evidenceQuotes)
+    && isOptionalCount((item as EvolutionActivityRecord).estimatedInputChars)
+    // 0.10.0: the evidence-class dimension is a count like its siblings — a hand-edited sidecar
+    // that puts a string here is dropped, not half-parsed into a report that renders it raw.
+    && isOptionalCount((item as EvolutionActivityRecord).evidenceClassReports))
 }
 
+export function parseActivityContent(raw: string | null): EvolutionActivityRecord[] {
+  return activityRecordsOf(readActivityEnvelope(raw).items)
+}
 /** Parse the review history sidecar array; malformed entries are dropped. */
-export function parseActivityReviews(raw: string | null): EvolutionReviewActivityRecord[] {
-  if (raw === null) return []
-  try {
-    const parsed = JSON.parse(raw) as unknown
-    const reviews = typeof parsed === 'object' && parsed !== null && Array.isArray((parsed as { reviews?: unknown }).reviews)
-      ? (parsed as { reviews: unknown[] }).reviews
-      : []
-    return reviews.filter((item): item is EvolutionReviewActivityRecord =>
-      typeof item === 'object' && item !== null
-      && typeof (item as EvolutionReviewActivityRecord).reviewId === 'string'
-      && typeof (item as EvolutionReviewActivityRecord).sessionId === 'string'
-      && typeof (item as EvolutionReviewActivityRecord).finalText === 'string'
-      && typeof (item as EvolutionReviewActivityRecord).at === 'number'
-      && Number.isFinite((item as EvolutionReviewActivityRecord).at))
-  } catch {
-    return []
-  }
+function reviewRecordsOf(reviews: readonly unknown[]): EvolutionReviewActivityRecord[] {
+  return reviews.filter((item): item is EvolutionReviewActivityRecord =>
+    typeof item === 'object' && item !== null
+    && typeof (item as EvolutionReviewActivityRecord).reviewId === 'string'
+    && typeof (item as EvolutionReviewActivityRecord).sessionId === 'string'
+    && typeof (item as EvolutionReviewActivityRecord).finalText === 'string'
+    && typeof (item as EvolutionReviewActivityRecord).at === 'number'
+    && Number.isFinite((item as EvolutionReviewActivityRecord).at))
 }
 
+export function parseActivityReviews(raw: string | null): EvolutionReviewActivityRecord[] {
+  return reviewRecordsOf(readActivityEnvelope(raw).reviews)
+}
 /**
  * FLOW6-6 (v43, the read side of H-3) + T4-08/A50: the sidecar's records PLUS two independent
  * verdicts, because two different things were being folded into one word.
@@ -280,6 +293,9 @@ export function parseActivityReviews(raw: string | null): EvolutionReviewActivit
  */
 export interface ActivityLoad {
   records: EvolutionActivityRecord[]
+  /** P1-10: the same envelope's review rows, so a consumer that needs both does
+   * not re-read/re-parse the file (or re-implement the row filter). */
+  reviews: EvolutionReviewActivityRecord[]
   /** Bytes exist but are not a readable CURRENT-version envelope at all:
    * unparsable JSON, or no `items` array. A MISSING file is not corruption —
    * it is a first write, and `records` is empty in both cases. */
@@ -313,24 +329,8 @@ type ActivityVerdict = 'absent' | 'readable' | 'foreign' | 'unreadable'
  * @returns the verdict.
  */
 function activityVerdict(raw: string | null): ActivityVerdict {
-  if (raw === null) return 'absent'
-  try {
-    const parsed = JSON.parse(raw) as unknown
-    if (typeof parsed !== 'object' || parsed === null || !Array.isArray((parsed as { items?: unknown }).items)) return 'unreadable'
-    const version = (parsed as { version?: unknown }).version
-    if (version === undefined) return 'readable'
-    // Older envelopes are the same shape this reader already consumes: a v2
-    // activity file must upgrade in place, not be quarantined as a future
-    // format. Only a NEWER version is foreign.
-    if (typeof version === 'number' && version < ACTIVITY_FILE_VERSION) return 'readable'
-    return version === ACTIVITY_FILE_VERSION ? 'readable' : 'foreign'
-  } catch {
-    // Unparsable bytes are the one shape that is corruption on both sides: nothing readable, and
-    // nothing worth preserving beyond the quarantine copy.
-    return 'unreadable'
-  }
+  return readActivityEnvelope(raw).verdict
 }
-
 /**
  * H-06: the read barrier over the sidecar, with the two verdicts it must not conflate.
  *
@@ -341,11 +341,12 @@ function activityVerdict(raw: string | null): ActivityVerdict {
  */
 export async function loadActivityState(root: string, io: EvolutionIoLike): Promise<ActivityLoad> {
   const raw = await io.readText(activityFile(root))
-  const verdict = activityVerdict(raw)
+  const envelope = readActivityEnvelope(raw)
   return {
-    records: parseActivityContent(raw),
-    corrupt: verdict === 'unreadable',
-    foreignVersion: verdict === 'foreign',
+    records: activityRecordsOf(envelope.items),
+    reviews: reviewRecordsOf(envelope.reviews),
+    corrupt: envelope.verdict === 'unreadable',
+    foreignVersion: envelope.verdict === 'foreign',
   }
 }
 
@@ -465,13 +466,14 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     }
     // In-process serialization: each event is one transactIo cycle, so
     // concurrent outcomes in THIS process can never overwrite each other's
-    // newest record (the backend lock covers other processes).
+    // newest record (the backend lock covers other processes). BOTH events use
+    // ONE chain/catch/flush path; only the fold callback differs.
     let chain: Promise<unknown> = Promise.resolve()
-    ioCtx.on('evolution/plan-applied', (event) => {
+    const appendActivity = (fold: (current: ActivityEnvelope) => { items: EvolutionActivityRecord[]; reviews: EvolutionReviewActivityRecord[] }): void => {
       const run = chain.then(() =>
         foldWithRetry(async (current) => {
-          const items = applyActivityEvent(parseActivityContent(current), event, maxItems)
-          return await Promise.resolve(serializeActivity(items, parseActivityReviews(current)))
+          const next = fold(readActivityEnvelope(current))
+          return await Promise.resolve(serializeActivity(next.items, next.reviews))
         }),
       )
       chain = run.then(() => undefined, () => undefined)
@@ -479,6 +481,12 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         // Persistence is best-effort: the outcome was already applied upstream.
         ioCtx.logger.warn(error instanceof Error ? error : String(error))
       })
+    }
+    ioCtx.on('evolution/plan-applied', (event) => {
+      appendActivity(envelope => ({
+        items: applyActivityEvent(activityRecordsOf(envelope.items), event, maxItems),
+        reviews: reviewRecordsOf(envelope.reviews),
+      }))
     })
     // Round 28: a headless host may dispose immediately after the review
     // summary; await the in-process write chain so the review record is not
@@ -486,16 +494,10 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     ioCtx.effect(() => () => chain, 'evolution-activity.flush')
 
     ioCtx.on('evolution/review-completed', (event) => {
-      const run = chain.then(() =>
-        foldWithRetry(async (current) => {
-          const reviews = applyReviewActivityEvent(parseActivityReviews(current), event, maxItems)
-          return await Promise.resolve(serializeActivity(parseActivityContent(current), reviews))
-        }),
-      )
-      chain = run.then(() => undefined, () => undefined)
-      run.catch((error: unknown) => {
-        ioCtx.logger.warn(error instanceof Error ? error : String(error))
-      })
+      appendActivity(envelope => ({
+        items: activityRecordsOf(envelope.items),
+        reviews: applyReviewActivityEvent(reviewRecordsOf(envelope.reviews), event, maxItems),
+      }))
     })
   })
 }

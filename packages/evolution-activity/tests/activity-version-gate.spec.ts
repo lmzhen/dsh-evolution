@@ -77,6 +77,6 @@ describe('activity sidecar version gate (H-3 / J-6)', () => {
     expect(readable.foreignVersion).toBe(false)
     expect(Array.isArray(readable.records)).toBe(true)
     // A missing file is a first write: records empty, NOT corrupt.
-    expect(await loadActivityState(join(root, 'absent'), nodeEvolutionIo())).toEqual({ records: [], corrupt: false, foreignVersion: false })
+    expect(await loadActivityState(join(root, 'absent'), nodeEvolutionIo())).toEqual({ records: [], reviews: [], corrupt: false, foreignVersion: false })
   })
 })
