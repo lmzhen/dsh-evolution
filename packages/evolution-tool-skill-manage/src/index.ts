@@ -820,6 +820,28 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         owner_covers: true,
       }
     }
+    // P1-6: ONE staged-anchor read for body and support targets. The refusal
+    // text is the same in all three call sites; only the target differs.
+    const readStageAnchor = async (): Promise<{ readonly ok: true; readonly anchor: string } | { readonly ok: false; readonly message: string }> => {
+      const readFailure = (code: string): { readonly ok: false; readonly message: string } => ({ ok: false, message: '目标当前读不到（' + code + '），无法核验暂存锚点 —— 先修好可读性再批准' })
+      const filePath = action === 'patch'
+        ? (operation.section === undefined && typeof operation.file_path === 'string' ? operation.file_path : '')
+        : (typeof operation.file_path === 'string' ? operation.file_path : '')
+      if (filePath !== '' && (action === 'patch' || action === 'write_file' || action === 'remove_file')) {
+        const probe = await library.readSupportFileProbe(name, filePath)
+        if (isUnknown(probe)) return readFailure(probe.reason)
+        const current: string | null = isPresent(probe) ? probe.value : null
+        return { ok: true, anchor: current === null ? 'absent' : contentHash(current) }
+      }
+      let current: string | null
+      try {
+        current = await library.read(name)
+      } catch (error) {
+        const rawCode = (error as { code?: unknown } | undefined)?.code
+        return readFailure(typeof rawCode === 'string' ? rawCode : 'IO 失败')
+      }
+      return { ok: true, anchor: current === null ? 'absent' : contentHash(current) }
+    }
     const name = typeof operation.name === 'string' ? operation.name : ''
     const summary = typeof operation.summary === 'string' ? operation.summary : undefined
     // The same structural rule the direct executor applies at its bytes; a record
@@ -836,40 +858,19 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       if (current !== null) return { ok: false, message: `技能「${name}」已存在，不能暂存 create；请改用 update。` }
     }
     if (action === 'update' && name !== '') {
-      let stageCurrent: string | null
-      try {
-        stageCurrent = await library.read(name)
-      } catch (error) {
-        const rawCode = (error as { code?: unknown } | undefined)?.code
-        const code = typeof rawCode === 'string' ? rawCode : 'IO 失败'
-        return { ok: false, message: '目标当前读不到（' + code + '），无法核验暂存锚点 —— 先修好可读性再批准' }
-      }
-      staged = { ...operation, staged_from_sha256: stageCurrent === null ? 'absent' : contentHash(stageCurrent) }
+      const anchor = await readStageAnchor()
+      if (!anchor.ok) return { ok: false, message: anchor.message }
+      staged = { ...operation, staged_from_sha256: anchor.anchor }
     }
     if (action === 'patch' && name !== '') {
-      const sectionPatch = operation.section !== undefined
-      const patchFile = !sectionPatch && typeof operation.file_path === 'string' ? operation.file_path : ''
-      let stageCurrent: string | null
-      try {
-        if (patchFile === '') {
-          stageCurrent = await library.read(name)
-        } else {
-          const probe = await library.readSupportFileProbe(name, patchFile)
-          if (isUnknown(probe)) return { ok: false, message: '目标当前读不到（' + probe.reason + '），无法核验暂存锚点 —— 先修好可读性再批准' }
-          stageCurrent = isPresent(probe) ? probe.value : null
-        }
-      } catch (error) {
-        const rawCode = (error as { code?: unknown } | undefined)?.code
-        const code = typeof rawCode === 'string' ? rawCode : 'IO 失败'
-        return { ok: false, message: '目标当前读不到（' + code + '），无法核验暂存锚点 —— 先修好可读性再批准' }
-      }
-      staged = { ...operation, staged_from_sha256: stageCurrent === null ? 'absent' : contentHash(stageCurrent) }
+      const anchor = await readStageAnchor()
+      if (!anchor.ok) return { ok: false, message: anchor.message }
+      staged = { ...operation, staged_from_sha256: anchor.anchor }
     }
     if ((action === 'write_file' || action === 'remove_file') && name !== '' && typeof operation.file_path === 'string' && operation.file_path !== '') {
-      const supportProbe = await library.readSupportFileProbe(name, operation.file_path)
-      if (isUnknown(supportProbe)) return { ok: false, message: '目标当前读不到（' + supportProbe.reason + '），无法核验暂存锚点 —— 先修好可读性再批准' }
-      const stageFile: string | null = isPresent(supportProbe) ? supportProbe.value : null
-      staged = { ...operation, staged_from_sha256: stageFile === null ? 'absent' : contentHash(stageFile) }
+      const anchor = await readStageAnchor()
+      if (!anchor.ok) return { ok: false, message: anchor.message }
+      staged = { ...operation, staged_from_sha256: anchor.anchor }
     }
     if ((action === 'delete' || action === 'extract') && name !== '') {
       const names = [name]
