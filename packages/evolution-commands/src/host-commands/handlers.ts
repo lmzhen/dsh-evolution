@@ -1,7 +1,6 @@
 /** Extracted command handlers; the legacy chain answers whatever is not here. */
 import type { CommandResult } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type { SettingsProviderLike } from '@deepseek-ai/dsh-evolution-core'
-import type { ParsedCommand } from '../parse.ts'
 import { runParamsCommand } from './params-command.ts'
 import { runCuratorCommand, runMutationsCommand } from './curator-command.ts'
 import { runDoctorCommand, type DoctorCommandContext } from './doctor-command.ts'
@@ -25,25 +24,14 @@ export interface CommandHandlerContext extends ApprovalCommandContext {
 
 export type CommandHandler = (context: CommandHandlerContext) => Promise<CommandResult | undefined> | CommandResult | undefined
 
-const isPendingShape = (command: ParsedCommand): boolean =>
-  command.positionals.length === 0 && [...command.flags.keys()].every(flag => flag === 'detail')
-const isParamsShape = (command: ParsedCommand): boolean =>
-  command.positionals.length === 0 && [...command.flags.keys()].every(flag => flag === 'group' || flag === 'json')
-
 export const HOST_COMMAND_HANDLERS: Readonly<Record<string, CommandHandler>> = {
-  pending: context => isPendingShape(context.command) ? runPendingCommand(context) : undefined,
-  approve: context => context.input.startsWith('approve ')
-    ? runDecisionCommand('approve', context.input.slice(8).trim(), context)
-    : undefined,
-  reject: context => context.input.startsWith('reject ')
-    ? runDecisionCommand('reject', context.input.slice(7).trim(), context)
-    : undefined,
-  release: context => context.input.startsWith('release ')
-    ? runDecisionCommand('release', context.input.slice(8).trim(), context)
-    : undefined,
-  params: context => isParamsShape(context.command)
-    ? runParamsCommand({ command: context.command, provider: context.provider, locale: context.locale })
-    : undefined,
+  pending: context => runPendingCommand(context),
+  // P1-2: the parser has already enforced one required positional and the
+  // declared flags; handlers read the parsed shape, never the raw prefix.
+  approve: context => runDecisionCommand('approve', context.command.positionals[0] ?? '', context),
+  reject: context => runDecisionCommand('reject', context.command.positionals[0] ?? '', context),
+  release: context => runDecisionCommand('release', context.command.positionals[0] ?? '', context),
+  params: context => runParamsCommand({ command: context.command, provider: context.provider, locale: context.locale }),
   curator: context => context.ctx === undefined
     ? undefined
     : runCuratorCommand({ input: context.input, ctx: context.ctx, locale: context.locale }),
@@ -63,14 +51,14 @@ export const HOST_COMMAND_HANDLERS: Readonly<Record<string, CommandHandler>> = {
       }),
   restore: context => context.ctx === undefined || context.refusal === undefined
     ? undefined
-    : runRestoreCommand({ input: context.input, ctx: context.ctx, locale: context.locale, refusal: context.refusal }),
+    : runRestoreCommand({ command: context.command, ctx: context.ctx, locale: context.locale, refusal: context.refusal }),
   'skill.restore': context => context.ctx === undefined || context.refusal === undefined
     ? undefined
-    : runSkillRestoreCommand({ input: context.input, ctx: context.ctx, locale: context.locale, refusal: context.refusal }),
+    : runSkillRestoreCommand({ command: context.command, ctx: context.ctx, locale: context.locale, refusal: context.refusal }),
   'skill.history': context => context.ctx === undefined || context.refusal === undefined
     ? undefined
-    : runSkillHistoryCommand({ input: context.input, ctx: context.ctx, locale: context.locale, refusal: context.refusal }),
+    : runSkillHistoryCommand({ command: context.command, ctx: context.ctx, locale: context.locale, refusal: context.refusal }),
   'skill.undo': context => context.ctx === undefined || context.refusal === undefined
     ? undefined
-    : runSkillUndoCommand({ input: context.input, ctx: context.ctx, locale: context.locale, refusal: context.refusal }),
+    : runSkillUndoCommand({ command: context.command, ctx: context.ctx, locale: context.locale, refusal: context.refusal }),
 }

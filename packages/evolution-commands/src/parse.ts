@@ -107,6 +107,15 @@ export function parseSubcommand(input: string): ParsedCommand | ParseFailure {
   // K1-07: a flag the resolved command does not declare is a SYNTAX failure, not
   // a silently accepted boolean. Resolution uses the same table dispatch uses.
   const def = hostCommandDefForCommand({ name, positionals })
+  // P1-2: the table now declares positional arity; the parser enforces it so
+  // handlers read `positionals` instead of slicing the raw line.
+  if (def !== undefined && def.forwards !== true) {
+    // `words` beyond the first consume positional tokens (maintain status <id>).
+    const base = def.words.length - 1
+    const required = base + def.positional.filter(item => item.required).length
+    const max = base + (def.positional.some(item => item.variadic === true) ? Number.POSITIVE_INFINITY : def.positional.length)
+    if (positionals.length < required || positionals.length > max) return { kind: 'unknown-subcommand', name }
+  }
   if (def !== undefined && def.forwards !== true) {
     const allowed = new Set(def.flags.map(flag => flag.name))
     for (const flag of flags.keys()) {

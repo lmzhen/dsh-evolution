@@ -5,8 +5,10 @@ import { hostCommandText, hostErrorText } from '../host-locale.ts'
 import { partitionVersions, type SkillVersion } from '@deepseek-ai/dsh-evolution-core/skills'
 
 /** What the two handlers need. */
+import type { ParsedCommand } from '../parse.ts'
+
 export interface SkillHistoryCommandContext {
-  readonly input: string
+  readonly command: ParsedCommand & { readonly kind?: never }
   readonly ctx: { get(name: string): unknown }
   readonly locale: HostLocale
   readonly refusal: (what: string) => CommandResult | undefined
@@ -17,9 +19,8 @@ const err = (text: string): CommandResult => ({ kind: 'error', text })
 
 /** `skill history <name>`: content versions and support-file versions, kept apart. */
 export async function runSkillHistoryCommand(context: SkillHistoryCommandContext): Promise<CommandResult | undefined> {
-  const { input, ctx, locale } = context
-  if (!input.startsWith('skill history ')) return undefined
-  const name = input.slice(14).trim()
+  const { command, ctx, locale } = context
+  const name = command.positionals[command.positionals.length - 1] ?? ''
   if (!name) return err(hostCommandText(locale, 'command.skillHistoryUsage'))
   const curator = ctx.get('evolutionCurator') as { history(name: string): Promise<SkillVersion[]> } | undefined
   if (!curator) return err(hostErrorText(locale, 'e-302-curator-service-not-mounted'))
@@ -36,23 +37,20 @@ export async function runSkillHistoryCommand(context: SkillHistoryCommandContext
 
 /** `skill undo <name> [--to vN | --unit <id>]`. */
 export async function runSkillUndoCommand(context: SkillHistoryCommandContext): Promise<CommandResult | undefined> {
-  const { input, ctx, locale, refusal } = context
-  if (!input.startsWith('skill undo ')) return undefined
-  const rest = input.slice(11).trim()
-  const toMatch = /--to\s+v?(\d+)/.exec(rest)
-  const unitMatch = /--unit\s+(\S+)/.exec(rest)
-  const marker = [toMatch?.index, unitMatch?.index].filter((index): index is number => index !== undefined).sort((a, b) => a - b)[0]
-  const name = (marker === undefined ? rest : rest.slice(0, marker)).trim()
+  const { command, ctx, locale, refusal } = context
+  const name = command.positionals[command.positionals.length - 1] ?? ''
+  const toFlag = command.flags.get('to')
+  const unitFlag = command.flags.get('unit')
   if (!name) return err(hostCommandText(locale, 'command.skillUndoUsage'))
-  if (toMatch !== null && unitMatch !== null) return err(hostCommandText(locale, 'command.skillUndoConflict'))
+  if (toFlag !== undefined && unitFlag !== undefined) return err(hostCommandText(locale, 'command.skillUndoConflict'))
   const blocked = refusal('skill undo')
   if (blocked !== undefined) return blocked
   const curator = ctx.get('evolutionCurator') as {
     undo(name: string, v?: number): Promise<{ ok: boolean; message: string }>
     undoUnit(name: string, unitId?: string): Promise<{ ok: boolean; message: string }>
   } | undefined
-  const target = toMatch?.[1] === undefined ? undefined : Number(toMatch[1])
-  const unitId = unitMatch?.[1]
+  const target = typeof toFlag === 'string' ? Number(toFlag.replace(/^v/, '')) : undefined
+  const unitId = typeof unitFlag === 'string' ? unitFlag : undefined
   const result = curator === undefined
     ? { ok: false, message: hostErrorText(locale, 'e-302-curator-service-not-mounted') }
     : unitId !== undefined

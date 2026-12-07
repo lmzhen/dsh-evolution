@@ -568,8 +568,10 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           }
           case 'skill.pin':
           case 'skill.unpin': {
-          const pinned = !input.startsWith('skill unpin')
-          const name = input.slice(pinned ? 10 : 12).trim()
+          // P1-2: the parser already resolved the words; the name is the tail.
+          const pinPositionals = (command as { readonly positionals?: readonly string[] }).positionals ?? []
+          const pinned = pinPositionals[0] !== 'unpin'
+          const name = pinPositionals.length <= 1 ? '' : (pinPositionals[pinPositionals.length - 1] ?? '')
           if (!name) return err(t('command.skillPinUsage', { action: pinned ? 'pin' : 'unpin' }))
           const ioRegistry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
           if (!ioRegistry) return err(t('command.ioUnavailable.pin'))
