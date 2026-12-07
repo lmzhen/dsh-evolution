@@ -15,7 +15,7 @@ import { authorityFrom, mutationLockFrom } from '@deepseek-ai/dsh-evolution-core
 import z from '@deepseek-ai/schemastery'
 import type { SkillCandidate, SkillDefinition, SkillInvocationPolicy, SkillLookupOptions, SkillProvider, SkillProviderControl, SkillProviderObservation } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type {} from '@deepseek-ai/dsh-evolution-core'
-import { evolutionIoAdapter, isAbsent, isUnknown, probeList, SKILL_NAME_RE } from '@deepseek-ai/dsh-evolution-core'
+import { evolutionIoAdapter, SKILL_NAME_RE } from '@deepseek-ai/dsh-evolution-core'
 import { parseFrontmatter } from '@deepseek-ai/dsh-evolution-core/skills'
 import { newSkillLibrary, type SkillSummary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { join } from 'node:path'
@@ -126,9 +126,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // Out-of-band structural changes therefore require the explicit refresh
   // (decision C keeps no filesystem watcher); see README Known Limitations.
   let summariesCache: SkillSummary[] | null = null
-  // S3-P2-10: the stamp is the root's non-dot ENTRY-NAME set (a string), not
-  // an mtime — sidecar flushes in the root no longer invalidate the cache.
-  let summariesStamp: string | null = null
   // V24-02 (v24): generation counter — `dropSummariesCache` bumps it, and a
   // scan that started BEFORE a drop discards its result instead of caching
   // it. Without this, an in-flight `library.list()` (a full tree scan that
@@ -229,25 +226,12 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // §9 I-2: the scan reports its own completeness — a degraded read must
   // reach `list()` as an explicit incomplete observation, never as the bare
   // array the platform reads as "complete" and caches.
-  // S3-P2-10: the cache stamp is the SET of non-dot root entry names, not the
-  // root's mtime. The mtime stamp was invalidated by the family's OWN sidecar
-  // flushes (`.usage.json` / `.curator-suppressed.json` live in the root, and
-  // their tmp+rename bumps the root mtime), so every usage-counter write paid
-  // a full tree rescan. A names stamp is immune to sidecar churn (their names
-  // never change), still catches external skill add/remove/rename, and works
-  // on mtime-less backends (`list` is a required seam method). A catalog
-  // description change WITHOUT a name change (a direct content edit) is caught
-  // by the event-driven invalidation, exactly as before.
-  async function libraryStamp(): Promise<string | null> {
-    // S3-P2-10: the read goes through the sanctioned three-state probe (N14
-    // discipline — no swallowed durable read here): absent root → empty names
-    // (a stale non-empty cache invalidates); a real listing failure → null
-    // (serve the cache; the scan path re-arms via CAT-01/CAT-02).
-    const probe = await probeList(io, library.root)
-    if (isUnknown(probe)) return null
-    if (isAbsent(probe)) return ''
-    return probe.value.filter(name => !name.startsWith('.')).sort().join('\n')
-  }
+  // P1-9: the summaries cache is invalidated ONLY by an in-band mutation event,
+  // the epoch guard, or a failed-scan re-arm. The old root-name stamp existed to
+  // catch OUT-OF-BAND structural changes on consult, but docs/catalog/README.md
+  // already declares those invisible until `/evolution skills refresh` (the
+  // upstream registry caches collections); keeping the stamp pursued a semantic
+  // the product documents as absent and cost one root listing per consult.
   /**
    * ONE observation: the summaries AND the invocation map derived from the SAME bytes.
    *
@@ -264,18 +248,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     invocation: ReadonlyMap<string, SkillInvocationPolicy> | null
     complete: boolean
   }> {
-    const stamp = await libraryStamp()
-    if (summariesCache !== null && (stamp === null || summariesStamp === stamp)) {
-      // A9 (audit P2 low): `stamp === null` means the root LISTING failed, not
-      // that the cache is current — serving that cache with `complete: true`
-      // let the platform registry cache a stale observation as authoritative
-      // until the next invalidation. Report it the way a scan-body failure is
-      // reported (`complete: false`), so the registry re-consults instead of
-      // caching; serving the stale names themselves keeps the catalog
-      // available through the transient failure.
-      return { summaries: summariesCache, invocation: invocationCache, complete: stamp !== null }
+    if (summariesCache !== null) {
+      return { summaries: summariesCache, invocation: invocationCache, complete: true }
     }
-    if (summariesCache !== null && stamp !== null) control?.invalidate()
     const epochAtScanStart = summariesEpoch
     // v31 CAT-01: a loud read failure on ONE SKILL.md (EACCES — the REG-01
     // posture) must not abort the whole platform collection: this provider is
@@ -290,7 +265,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       // file in the tree (the extra loop cost 2N reads per scan, so a refresh paid the tree twice).
       scanned = await library.list({ withFrontmatter: true })
     } catch (error) {
-      const message = `skill tree scan failed (${error instanceof Error ? error.message : String(error)}) — serving ${summariesCache?.length ?? 0} cached summaries`
+      const message = `skill tree scan failed (${error instanceof Error ? error.message : String(error)}) — serving ${cachedSummaryCount(summariesCache)} cached summaries`
       if (lastScanWarn !== message) {
         lastScanWarn = message
         ctx.logger.warn(`evolution-skill-catalog: ${message}`)
@@ -322,7 +297,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // policies over a newer scan's map.
     if (epochAtScanStart === summariesEpoch) {
       summariesCache = scanned
-      summariesStamp = stamp
       invocationCache = invocationMap
     }
     // A drop during the scan returns the scanned list to THIS caller (it is
@@ -331,6 +305,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // from THESE bytes (A26), whether or not the commit ran.
     return { summaries: scanned, invocation: invocationMap, complete: true }
   }
+  const cachedSummaryCount = (value: SkillSummary[] | null): number => value?.length ?? 0
   const dropSummariesCache = (): void => {
     summariesEpoch += 1
     summariesCache = null

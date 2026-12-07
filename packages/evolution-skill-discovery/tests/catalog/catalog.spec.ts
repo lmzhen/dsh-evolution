@@ -89,15 +89,15 @@ describe('evolution-skill-catalog', () => {
     const scansAfterFirst = listCalls
     const second = await ctx.skills.get('demo-skill')
     expect(second?.name).toBe('demo-skill')
-    // The provider's get() runs per call but must NOT re-scan the tree: the
-    // only extra list() is the S3-P2-10 names-stamp probe.
-    expect(listCalls).toBe(scansAfterFirst + 1)
+    // P1-9: the names-stamp probe is gone; a cached get() performs NO root
+    // listing (out-of-band structural changes require the explicit refresh).
+    expect(listCalls).toBe(scansAfterFirst)
 
     // Explicit refresh drops the cache; the next lookup re-scans.
     ctx.emit('evolution/skills-refresh')
     const afterRefresh = await ctx.skills.get('demo-skill')
     expect(afterRefresh?.name).toBe('demo-skill')
-    expect(listCalls).toBeGreaterThan(scansAfterFirst + 1)
+    expect(listCalls).toBeGreaterThan(scansAfterFirst)
   })
 
   it('E-71: an out-of-band tree edit becomes visible via /evolution skills refresh (0.3.18)', async () => {
@@ -294,18 +294,18 @@ describe('evolution-skill-catalog', () => {
     const degraded = await ctx.skills.snapshot()
     expect(degraded.complete).toBe(false)
     expect(degraded.skills).toEqual([])
-    // S3-P2-10: two listings — the names-stamp probe AND the scan itself both
-    // fail while the tree listing is broken (each consult pays one stamp probe).
-    expect(treeScans).toBe(2)
+    // P1-9: the names-stamp probe is gone; a degraded consult pays exactly the
+    // one scan that fails.
+    expect(treeScans).toBe(1)
 
     failing = false
     const scansBeforeRecovery = treeScans
     const recovered = await ctx.skills.snapshot()
     expect(recovered.complete).toBe(true)
     expect(recovered.skills.map(skill => skill.name)).toEqual(['demo-skill'])
-    // The recovery consult pays its stamp probe + scan; the platform collect
-    // may consult the provider more than once, so only a strict increase (and
-    // the complete observation above) is pinned here.
+    // The recovery consult pays its scan; the platform collect may consult the
+    // provider more than once, so only a strict increase (and the complete
+    // observation above) is pinned here.
     expect(treeScans).toBeGreaterThan(scansBeforeRecovery)
   })
 
