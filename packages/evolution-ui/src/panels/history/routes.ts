@@ -237,8 +237,9 @@ export function makeSkillHistoryRoutes(services: RouteServices, _audit: Decision
           if (text === null) return json(200, { ok: false, code: 'not-found', message: '该版本的存储内容读不出来' })
           const truncated = measureUnit(text, 'graphemes') > MAX_BODY_CHARS
           const head = truncated ? truncateGraphemes(text, MAX_BODY_CHARS, '') : text
-          const visible = displayBodyOf(head)
           const totalVisible = displayBodyOf(text)
+          // The untruncated case shows the same document twice; one parse serves both.
+          const visible = truncated ? displayBodyOf(head) : totalVisible
           // What the version SAYS, not the bytes it stores: the frontmatter block is metadata the row
           // and the left column already carry, and the platform renderer reads its closing `---` as a
           // setext underline, which made the metadata line the document's biggest heading (W19). The
