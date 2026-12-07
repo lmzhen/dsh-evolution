@@ -270,7 +270,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         lastScanWarn = message
         ctx.logger.warn(`evolution-skill-catalog: ${message}`)
       }
-      return { summaries: summariesCache ?? [], invocation: invocationCache, complete: false }
+      return { summaries: cachedSummaryList(summariesCache), invocation: invocationCache, complete: false }
     }
     if (lastScanWarn !== '') {
       // v31 CAT-02: recovery after a degraded consult — the registry cached
@@ -306,6 +306,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     return { summaries: scanned, invocation: invocationMap, complete: true }
   }
   const cachedSummaryCount = (value: SkillSummary[] | null): number => value?.length ?? 0
+  const cachedSummaryList = (value: SkillSummary[] | null): SkillSummary[] => value ?? []
   const dropSummariesCache = (): void => {
     summariesEpoch += 1
     summariesCache = null
