@@ -79,4 +79,19 @@ describe('activity sidecar version gate (H-3 / J-6)', () => {
     // A missing file is a first write: records empty, NOT corrupt.
     expect(await loadActivityState(join(root, 'absent'), nodeEvolutionIo())).toEqual({ records: [], reviews: [], corrupt: false, foreignVersion: false })
   })
+
+  it('P1-9: a reviews-only envelope keeps its reviews readable (items gate is records-only)', async () => {
+    const root = await tempRoot('dsh-activity-reviews-only-')
+    const home = join(root, 'evolution')
+    await mkdir(home, { recursive: true })
+    const review = { reviewId: 'review-1', sessionId: 'session-a', finalText: 'kept', at: 1 }
+    await writeFile(join(home, 'activity.json'), JSON.stringify({ version: ACTIVITY_FILE_VERSION, reviews: [review] }), 'utf8')
+    const loaded = await loadActivityState(home, nodeEvolutionIo())
+    // No items array: the records verdict is unreadable, but the review reader
+    // historically accepted the reviews array and an append must not drop it.
+    expect(loaded.corrupt).toBe(true)
+    expect(loaded.records).toEqual([])
+    expect(loaded.reviews).toHaveLength(1)
+    expect(loaded.reviews[0]?.reviewId).toBe('review-1')
+  })
 })

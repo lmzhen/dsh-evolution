@@ -214,11 +214,15 @@ function readActivityEnvelope(raw: string | null): ActivityEnvelope {
   if (raw === null) return { verdict: 'absent', items: [], reviews: [] }
   try {
     const parsed = JSON.parse(raw) as unknown
-    if (typeof parsed !== 'object' || parsed === null || !Array.isArray((parsed as { items?: unknown }).items)) {
-      return { verdict: 'unreadable', items: [], reviews: [] }
+    if (typeof parsed !== 'object' || parsed === null) return { verdict: 'unreadable', items: [], reviews: [] }
+    // The reviews reader historically did NOT require an items array; keep that
+    // precision for malformed/foreign envelopes (the write path quarantines the
+    // bytes, and an append must not drop reviews it can still read).
+    const reviews = Array.isArray((parsed as { reviews?: unknown }).reviews) ? (parsed as { reviews: unknown[] }).reviews : []
+    if (!Array.isArray((parsed as { items?: unknown }).items)) {
+      return { verdict: 'unreadable', items: [], reviews }
     }
     const items = (parsed as { items: unknown[] }).items
-    const reviews = Array.isArray((parsed as { reviews?: unknown }).reviews) ? (parsed as { reviews: unknown[] }).reviews : []
     const version = (parsed as { version?: unknown }).version
     const verdict: ActivityVerdict = version === undefined
       ? 'readable'
