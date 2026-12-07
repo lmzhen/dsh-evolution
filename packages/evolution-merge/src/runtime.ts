@@ -527,50 +527,43 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
             await dropRuntimeStage(deps.io, deps.home, candidate, deps.now())
             return fail('approve', 'source-gone', missingSource + ' 已不在 family-managed 技能库，已从 active 队列清除', '重新 pair 该技能对；剩余行用 /evolution merge discard ' + candidate.id, candidate.runId)
           }
-          const sourceExpected = candidate.decision?.sourceRevisionRef ?? candidate.sourceRevisionRef
-          const targetExpected = candidate.decision?.targetRevisionRef ?? candidate.targetRevisionRef
-          const targetMismatch = revisionMismatch(targetExpected, targetRevisionRefOf(cards, candidate.decision.target))
-          if (targetMismatch !== null) {
-            if (!(await expirePendingRow(deps.io, deps.home, candidate.id, 'target-taken', deps.fence))) return fail('approve', 'row-changed', '记录 target-taken 时发现并发修改：' + candidate.id, '运行 /evolution merge status ' + candidate.id + ' 后重试')
-            return fail('approve', 'target-taken', '目标 ' + candidate.decision.target + ' 在决策后已被占用', '重新 pair，或 /evolution merge discard ' + candidate.id, candidate.runId)
+          const decision = candidate.decision
+          const sourceExpected = decision?.sourceRevisionRef ?? candidate.sourceRevisionRef
+          const targetExpected = decision?.targetRevisionRef ?? candidate.targetRevisionRef
+          // P1-06: the five revision/expire blocks are ONE ordered table. Every
+          // entry keeps its original trigger, expire reason, failure code and
+          // text; the first hit still wins and the CAS is still inside
+          // expirePendingRow.
+          const revisionChecks: readonly { readonly stale: boolean; readonly expire: 'target-taken' | 'source-changed'; readonly message: string }[] = [
+            { stale: revisionMismatch(targetExpected, targetRevisionRefOf(cards, decision.target)) !== null, expire: 'target-taken', message: '目标 ' + decision.target + ' 在决策后已被占用' },
+            { stale: decision.supportDigest !== undefined && decision.supportDigest !== supportDigestOf(cards, [decision.target, candidate.a, candidate.b]), expire: 'source-changed', message: '源技能内容在决策后变化，拒绝照跑' },
+            { stale: revisionMismatch(sourceExpected, sourceRevisionRefOf(cards, candidate.a, candidate.b)) !== null, expire: 'source-changed', message: '源技能参考在决策后变化，拒绝照跑' },
+            ...(() => {
+              const currentRevision = sourceRevisionOf(cards, candidate.a, candidate.b)
+              const currentTargetRevision = targetRevisionOf(cards, decision.target)
+              return [
+                { stale: candidate.sourceRevision !== undefined && currentRevision !== undefined && currentRevision !== candidate.sourceRevision, expire: 'source-changed' as const, message: '源技能内容在决策后变化，拒绝照跑' },
+                { stale: candidate.targetRevision !== undefined && currentTargetRevision !== undefined && currentTargetRevision !== candidate.targetRevision, expire: 'target-taken' as const, message: '目标 ' + decision.target + ' 在决策后变化，拒绝照跑' },
+              ]
+            })(),
+            { stale: decision.mode === 'merge-into-existing' && !cards.some(card => card.name === decision.target), expire: 'target-taken', message: '目标 ' + decision.target + ' 已不存在，行保留 pending --expired' },
+          ]
+          for (const check of revisionChecks) {
+            if (!check.stale) continue
+            if (!(await expirePendingRow(deps.io, deps.home, candidate.id, check.expire, deps.fence))) return fail('approve', 'row-changed', '记录 ' + check.expire + ' 时发现并发修改：' + candidate.id, '运行 /evolution merge status ' + candidate.id + ' 后重试')
+            return fail('approve', check.expire, check.message, '重新 pair，或 /evolution merge discard ' + candidate.id, candidate.runId)
           }
-          if (candidate.decision.supportDigest !== undefined && candidate.decision.supportDigest !== supportDigestOf(cards, [candidate.decision.target, candidate.a, candidate.b])) {
-            if (!(await expirePendingRow(deps.io, deps.home, candidate.id, 'source-changed', deps.fence))) return fail('approve', 'row-changed', '记录 source-changed 时发现并发修改：' + candidate.id, '运行 /evolution merge status ' + candidate.id + ' 后重试')
-            return fail('approve', 'source-changed', '源技能内容在决策后变化，拒绝照跑', '重新 pair，或 /evolution merge discard ' + candidate.id, candidate.runId)
-          }
-          if (revisionMismatch(sourceExpected, sourceRevisionRefOf(cards, candidate.a, candidate.b)) !== null) {
-            if (!(await expirePendingRow(deps.io, deps.home, candidate.id, 'source-changed', deps.fence))) return fail('approve', 'row-changed', '记录 source-changed 时发现并发修改：' + candidate.id, '运行 /evolution merge status ' + candidate.id + ' 后重试')
-            return fail('approve', 'source-changed', '源技能参考在决策后变化，拒绝照跑', '重新 pair，或 /evolution merge discard ' + candidate.id, candidate.runId)
-          }
-          const currentRevision = sourceRevisionOf(cards, candidate.a, candidate.b)
-          if (candidate.sourceRevision !== undefined && currentRevision !== undefined && currentRevision !== candidate.sourceRevision) {
-            const recorded = await expirePendingRow(deps.io, deps.home, candidate.id, 'source-changed', deps.fence)
-            if (!recorded) return fail('approve', 'row-changed', '记录 source-changed 时发现并发修改：' + candidate.id, '运行 /evolution merge status ' + candidate.id + ' 后重试')
-            return fail('approve', 'source-changed', '源技能内容在决策后变化，拒绝照跑', '重新 pair，或 /evolution merge discard ' + candidate.id, candidate.runId)
-          }
-          const currentTargetRevision = targetRevisionOf(cards, candidate.decision.target)
-          if (candidate.targetRevision !== undefined && currentTargetRevision !== undefined
-            && currentTargetRevision !== candidate.targetRevision) {
-            const recorded = await expirePendingRow(deps.io, deps.home, candidate.id, 'target-taken', deps.fence)
-            if (!recorded) return fail('approve', 'row-changed', '记录 target-taken 时发现并发修改：' + candidate.id, '运行 /evolution merge status ' + candidate.id + ' 后重试')
-            return fail('approve', 'target-taken', '目标 ' + candidate.decision.target + ' 在决策后变化，拒绝照跑', '重新 pair，或 /evolution merge discard ' + candidate.id, candidate.runId)
-          }
-          if (candidate.decision.mode !== 'create-umbrella') {
-            const targetCard = cards.find(card => card.name === candidate.decision?.target)
+          if (decision.mode !== 'create-umbrella') {
+            const targetCard = cards.find(card => card.name === decision?.target)
             if (targetCard !== undefined && targetCard.managed !== true) {
-              return fail('approve', 'target-not-managed', 'target 不是 family-managed：' + candidate.decision.target, '重新 pair 并选一个 managed 目标', candidate.runId)
+              return fail('approve', 'target-not-managed', 'target 不是 family-managed：' + decision.target, '重新 pair 并选一个 managed 目标', candidate.runId)
             }
             if (targetCard !== undefined && (targetCard.protectionUnknown === true || targetCard.protectedBy != null)) {
-              return fail('approve', 'target-protected', 'target 受保护：' + candidate.decision.target, '解除保护或改选其它目标', candidate.runId)
+              return fail('approve', 'target-protected', 'target 受保护：' + decision.target, '解除保护或改选其它目标', candidate.runId)
             }
-            if (await deps.isBlocked?.(candidate.decision.target) === true) {
-              return fail('approve', 'target-blocked', 'target 被范围门拦下：' + candidate.decision.target, '运行 /evolution scope 查看范围门', candidate.runId)
+            if (await deps.isBlocked?.(decision.target) === true) {
+              return fail('approve', 'target-blocked', 'target 被范围门拦下：' + decision.target, '运行 /evolution scope 查看范围门', candidate.runId)
             }
-          }
-          if (candidate.decision.mode === 'merge-into-existing' && !cards.some(card => card.name === candidate.decision?.target)) {
-            const recorded = await expirePendingRow(deps.io, deps.home, candidate.id, 'target-taken', deps.fence)
-            if (!recorded) return fail('approve', 'row-changed', '记录 target-taken 时发现并发修改：' + candidate.id, '运行 /evolution merge status ' + candidate.id + ' 后重试')
-            return fail('approve', 'target-taken', '目标 ' + candidate.decision.target + ' 已不存在，行保留 pending --expired', '重新 pair，或 /evolution merge discard ' + candidate.id, candidate.runId)
           }
         }
         const result = await runApproveCommand({
