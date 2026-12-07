@@ -1,4 +1,5 @@
 import { probeText, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { probeStagingEntry } from '../domain/staging-index.ts'
 /** Body resolution over a snapshot ref: stage body wins; lost/expired stage returns null. */
 import { join } from 'node:path'
 import type { BodyRef } from '../domain/merge-snapshot.ts'
@@ -7,20 +8,10 @@ import type { StageEntry } from '../domain/stage-aggregate.ts'
 /** M1-02: stage-index / staged-file reads are THREE-state. `unknown` throws,
  * so the route can answer "unreadable" instead of rendering an empty body. */
 async function readStageEntryOrThrow(io: EvolutionIoLike, home: string, rowId: string): Promise<StageEntry | null> {
-  const path = join(home, 'merge', 'staging-index', encodeURIComponent(rowId) + '.json')
-  const probe = await probeText(io, path)
+  const probe = await probeStagingEntry(io, home, rowId)
   if (probe.kind === 'unknown') throw new Error('staging index is unreadable: ' + probe.reason)
-  if (probe.kind === 'absent') return null
-  let entry: Partial<StageEntry>
-  try {
-    entry = JSON.parse(probe.value) as Partial<StageEntry>
-  } catch {
-    throw new Error('staging index is corrupt')
-  }
-  if (entry.rowId !== rowId || typeof entry.ref !== 'string' || typeof entry.expiresAt !== 'number') {
-    throw new Error('staging index entry is invalid')
-  }
-  return entry as StageEntry
+  if (probe.kind === 'corrupt') throw new Error(probe.reason === 'parse' ? 'staging index is corrupt' : 'staging index entry is invalid')
+  return probe.kind === 'present' ? probe.entry as StageEntry : null
 }
 
 export async function resolveBody(io: EvolutionIoLike, home: string, ref: BodyRef, rowBody: () => Promise<string | null>): Promise<string | null> {

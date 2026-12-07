@@ -4,7 +4,7 @@ import { probeList, probeText } from '@deepseek-ai/dsh-evolution-core'
 import { isAbsolute, join } from 'node:path'
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import { readPairLedger } from './pair-ledger.ts'
-import { readStagingIndex, writeStagingIndex, type StagingEntry } from './staging-index.ts'
+import { probeStagingEntry, readStagingIndex, writeStagingIndex, type StagingEntry } from './staging-index.ts'
 import { createStaging, readStaging, setStagingTarget, type CreateStagingInput, type CreateStagingResult } from '../staging.ts'
 
 export type StageState = 'reserved' | 'present' | 'expired' | 'lost'
@@ -112,13 +112,8 @@ export async function writeExpiredStageIndex(
 export async function readStageIndex(io: EvolutionIoLike, home: string, rowId: string, now = Date.now()): Promise<StagingEntry | null> { return await readStagingIndex(io, home, rowId, now) }
 
 export async function readStageEntry(io: EvolutionIoLike, home: string, rowId: string): Promise<StageEntry | null> {
-  const raw = await readTextOrNull(io, join(home, 'merge', 'staging-index', encodeURIComponent(rowId) + '.json'))
-  if (raw === null) return null
-  try {
-    const entry = JSON.parse(raw) as Partial<StageEntry>
-    if (entry.rowId !== rowId || typeof entry.ref !== 'string' || typeof entry.expiresAt !== 'number') return null
-    return entry as StageEntry
-  } catch { return null }
+  const probe = await probeStagingEntry(io, home, rowId)
+  return probe.kind === 'present' ? probe.entry as StageEntry : null
 }
 export async function reserveStage(io: EvolutionIoLike, home: string, entry: StageEntry): Promise<void> {
   await writeStageIndex(io, home, { rowId: entry.rowId, pairKey: entry.pairKey, ref: entry.ref, expiresAt: entry.expiresAt, ...(entry.runId === undefined ? {} : { runId: entry.runId }), createdAt: entry.createdAt, state: 'reserved' })
