@@ -107,7 +107,7 @@ export function parseSubcommand(input: string): ParsedCommand | ParseFailure {
   // K1-07: a flag the resolved command does not declare is a SYNTAX failure, not
   // a silently accepted boolean. Resolution uses the same table dispatch uses.
   const def = hostCommandDefForCommand({ name, positionals })
-  if (def !== undefined) {
+  if (def !== undefined && def.forwards !== true) {
     const allowed = new Set(def.flags.map(flag => flag.name))
     for (const flag of flags.keys()) {
       if (!allowed.has(flag)) return { kind: 'unknown-flag', name, flag }

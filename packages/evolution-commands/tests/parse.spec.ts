@@ -62,4 +62,14 @@ describe('parseSubcommand (C7 single parser, F-3/F-4)', () => {
     expect(command.name).toBe('learn')
     expect(command.positionals).toEqual(['Two Words'])
   })
+
+  it('P1-1: a forwarding command keeps the owning table\'s flags', () => {
+    for (const line of ['merge pending --expired', 'merge pair --force alpha beta', 'merge skipped --restore alpha beta']) {
+      const parsed = parseSubcommand(line)
+      expect(parsed).not.toHaveProperty('kind')
+      expect((parsed as unknown as { name: string }).name).toBe('merge')
+    }
+    // The whitelist still governs non-forwarding commands.
+    expect(parseSubcommand('params --bogus')).toMatchObject({ kind: 'unknown-flag', name: 'params', flag: 'bogus' })
+  })
 })

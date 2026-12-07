@@ -3,10 +3,13 @@ import type { CommandDef } from './command-catalog.ts'
 
 export interface HostCommandDef extends CommandDef {
   readonly usageLine: string
+  /** P1-1: this command forwards its raw syntax to another owner's parser; the
+   * host flag whitelist must not judge it (the merge table owns the grammar). */
+  readonly forwards?: boolean
 }
 
 export const HOST_COMMAND_DEFS: readonly HostCommandDef[] = [
-  { id: 'merge', words: ['merge'], summaryKey: 'summary.merge', helpKey: 'help.merge', flags: [], positional: [], readOnly: false, needsRun: false, fallback: "merge <subcommand> [<args>]", usageLine: "merge <subcommand> [<args>]" },
+  { id: 'merge', words: ['merge'], summaryKey: 'summary.merge', helpKey: 'help.merge', flags: [], positional: [], readOnly: false, needsRun: false, forwards: true, fallback: "merge <subcommand> [<args>]", usageLine: "merge <subcommand> [<args>]" },
   { id: 'pending', words: ['pending'], summaryKey: 'summary.pending', helpKey: 'help.pending', flags: [{ name: 'detail', kind: 'boolean' }], positional: [], readOnly: true, needsRun: false, fallback: "pending [--detail]", usageLine: "pending [--detail]" },
   { id: 'approve', words: ['approve'], summaryKey: 'summary.approve', helpKey: 'help.approve', flags: [], positional: [], readOnly: false, needsRun: false, fallback: "approve <id>", usageLine: "approve <id>" },
   { id: 'reject', words: ['reject'], summaryKey: 'summary.reject', helpKey: 'help.reject', flags: [], positional: [], readOnly: false, needsRun: false, fallback: "reject <id>", usageLine: "reject <id>" },
