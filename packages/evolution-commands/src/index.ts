@@ -526,7 +526,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         // helper keeps the three-state wording identical across the three.
         const locateMaintainRun = async (
           sub: { readonly positionals: readonly string[] },
-          unavailableKey: 'command.ioUnavailable.maintainReport' | 'command.ioUnavailable.maintainCancel' | 'command.ioUnavailable.handoff',
+          unavailableKey: 'command.ioUnavailable.maintainStatus' | 'command.ioUnavailable.maintainReport' | 'command.ioUnavailable.maintainCancel' | 'command.ioUnavailable.handoff',
         ): Promise<{ readonly registry: RunRegistry; readonly record: RunRecord; readonly wanted: string | undefined; readonly synced: { readonly ok: boolean; readonly note?: string } } | CommandResult> => {
           const registry = runs
           if (!registry) return err(t(unavailableKey))
@@ -885,22 +885,19 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           case 'maintain.status': {
         const maintainStatus = maintainSub('status')
         if (maintainStatus !== null) {
+          // P1-9: the id form shares the six-state lookup with report/cancel/
+          // handoff. The list form keeps its own unreadable-history wording
+          // ("history unknown" ≠ "no runs"), so it reads syncRuns itself.
+          const wanted = maintainStatus.positionals[1]
+          if (wanted !== undefined) {
+            const located = await locateMaintainRun(maintainStatus, 'command.ioUnavailable.maintainStatus')
+            if ('kind' in located) return located
+            const { record, synced } = located
+            return ok(synced.ok ? renderRunRecord(record) : renderRunRecord(record) + t('command.maintainStatusIndexNote', { note: synced.note ?? t('common.reasonUnknown') }))
+          }
           const registry = runs
           if (!registry) return err(t('command.ioUnavailable.maintainStatus'))
           const synced = await syncRuns(registry)
-          const wanted = maintainStatus.positionals[1]
-          if (wanted !== undefined) {
-            // A specific run this process knows is answerable even when the shared
-            // index is unreadable — only the claim "this is the whole history" needs it.
-            const record = registry.find(wanted)
-            if (!record) {
-              if (!synced.ok) {
-                return err(unreadableForId(hostLocale, wanted, synced.note))
-              }
-              return err(t('command.runMissing', { id: wanted }))
-            }
-            return ok(synced.ok ? renderRunRecord(record) : renderRunRecord(record) + t('command.maintainStatusIndexNote', { note: synced.note ?? t('common.reasonUnknown') }))
-          }
           if (!synced.ok) {
             // P2-1: "the history is unknown" and "there is no run" must not look alike.
             return err(t('command.maintainHistoryUnreadable', { note: synced.note ?? t('common.reasonUnknown') }))
