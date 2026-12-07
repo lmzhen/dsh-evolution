@@ -195,14 +195,24 @@ export function orderVersions(versions: readonly SkillVersion[]): SkillVersion[]
   const ends = versions.filter(entry => !replaced.has(entry.hash))
   if (ends.length !== 1) return [...versions]
   const used = new Set<SkillVersion>()
+  // One hash -> entries list (oldest first). A hash may repeat (an undo restores
+  // earlier content), so the walk pops the newest unused entry instead of
+  // rescanning the whole index per step.
+  const byHash = new Map<string, SkillVersion[]>()
+  for (const entry of versions) {
+    const list = byHash.get(entry.hash)
+    if (list === undefined) byHash.set(entry.hash, [entry])
+    else list.push(entry)
+  }
   const backward: SkillVersion[] = []
   let cursor: SkillVersion | undefined = ends[0]
   while (cursor !== undefined && !used.has(cursor)) {
     used.add(cursor)
     backward.push(cursor)
     const before = cursor.beforeHash
-    // A hash may repeat (an undo restores earlier content): take the newest entry not yet emitted.
-    cursor = before === undefined ? undefined : [...versions].reverse().find(entry => !used.has(entry) && entry.hash === before)
+    const candidates = before === undefined ? undefined : byHash.get(before)
+    while (candidates !== undefined && candidates.length > 0 && used.has(candidates[candidates.length - 1]!)) candidates.pop()
+    cursor = candidates === undefined || candidates.length === 0 ? undefined : candidates[candidates.length - 1]
   }
   return backward.length === versions.length ? backward.reverse() : [...versions]
 }
@@ -260,11 +270,23 @@ export function versionTarget(action: string): VersionTarget {
  * @returns the artifact class; `other` when nothing attributes the bytes.
  */
 export function entryTarget(entry: SkillVersion, index: readonly SkillVersion[] = []): VersionTarget {
+  return entryTargetWith(entry, supportBeforeHashes(index))
+}
+
+/** The support-write predecessor hashes of one index, built once per partition. */
+function supportBeforeHashes(index: readonly SkillVersion[]): ReadonlySet<string> {
+  const out = new Set<string>()
+  for (const candidate of index) {
+    if (SUPPORT_ACTIONS.includes(candidate.action) && candidate.beforeHash !== undefined) out.add(candidate.beforeHash)
+  }
+  return out
+}
+
+/** {@link entryTarget} against a prebuilt support-beforeHash set. */
+function entryTargetWith(entry: SkillVersion, supportBefore: ReadonlySet<string>): VersionTarget {
   if (entry.path !== undefined) return 'support'
   if (entry.action !== BASELINE_ACTION) return versionTarget(entry.action)
-  const namedBySupportWrite = index.some(candidate =>
-    SUPPORT_ACTIONS.includes(candidate.action) && candidate.beforeHash === entry.hash)
-  return namedBySupportWrite ? 'support' : 'other'
+  return supportBefore.has(entry.hash) ? 'support' : 'other'
 }
 
 /** The versions of one skill, split by the artifact they hold. */
@@ -289,8 +311,9 @@ export interface VersionGroups {
 export function partitionVersions(versions: readonly SkillVersion[]): VersionGroups {
   const content: SkillVersion[] = []
   const support: SkillVersion[] = []
+  const supportBefore = supportBeforeHashes(versions)
   for (const entry of versions) {
-    if (entryTarget(entry, versions) === 'support') support.push(entry)
+    if (entryTargetWith(entry, supportBefore) === 'support') support.push(entry)
     else content.push(entry)
   }
   return { content: orderVersions(content), support: orderVersions(support) }

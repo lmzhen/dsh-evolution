@@ -10,7 +10,7 @@
  * @module @deepseek-ai/dsh-evolution-core/skill-write-service
  */
 import { contentHash } from './mutations.ts'
-import type { SkillLibrary, SkillSectionEdit, WriteAnchor, WriteOrigin } from './skill-store.ts'
+import type { SkillLibrary, SkillSectionEdit, WriteOrigin } from './skill-store.ts'
 import type { SkillObservationStore, SkillTarget } from './skill-observation.ts'
 import { skillBodyTarget, skillSupportTarget } from './skill-observation.ts'
 import type { SkillWritePlan } from './skill-write-plan.ts'
@@ -271,108 +271,6 @@ export class SkillWriteService {
     }
   }
 
-  /**
-   * Replace SKILL.md only when this owner observed its current version.
-   * @param owner - exact writer identity.
-   * @param name - skill name.
-   * @param content - full next body.
-   * @returns write outcome or a typed refusal.
-   */
-  async updateBody(owner: SkillWriteOwner, name: string, content: string, origin: WriteOrigin = 'foreground'): Promise<SkillWriteServiceResult> {
-    const target = await this.library.identify(skillBodyTarget(name))
-    const observed = this.observations.requirePresent(owner, target)
-    if (!('version' in observed)) return refusal(observed.kind)
-    const result = await this.library.update(name, content, origin, anchorOf(observed.version))
-    if (result.ok) await this.readBody(owner, name)
-    return actionResult(result)
-  }
-
-  /**
-   * Patch SKILL.md only when this owner observed its current version.
-   * @param owner - exact writer identity.
-   * @param name - skill name.
-   * @param oldString - literal to replace.
-   * @param newString - replacement.
-   * @param replaceAll - explicit all-occurrences mode.
-   * @returns write outcome or a typed refusal.
-   */
-  async patchBody(
-    owner: SkillWriteOwner,
-    name: string,
-    oldString: string,
-    newString: string,
-    replaceAll = false,
-    origin: WriteOrigin = 'foreground',
-  ): Promise<SkillWriteServiceResult> {
-    const target = await this.library.identify(skillBodyTarget(name))
-    const observed = this.observations.requirePresent(owner, target)
-    if (!('version' in observed)) return refusal(observed.kind)
-    const result = await this.library.patch(name, oldString, newString, '', replaceAll, origin, anchorOf(observed.version))
-    if (result.ok) await this.readBody(owner, name)
-    return actionResult(result)
-  }
-
-  /**
-   * Replace one support file only when this owner observed its current version.
-   * @param owner - exact writer identity.
-   * @param name - skill name.
-   * @param filePath - support path.
-   * @param content - full next bytes.
-   * @returns write outcome or a typed refusal.
-   */
-  async updateSupport(owner: SkillWriteOwner, name: string, filePath: string, content: string, origin: WriteOrigin = 'foreground'): Promise<SkillWriteServiceResult> {
-    const target = await this.library.identify(skillSupportTarget(name, filePath))
-    const observed = this.observations.requirePresent(owner, target)
-    if (!('version' in observed)) return refusal(observed.kind)
-    const result = await this.library.writeSupportFile(name, filePath, content, origin, anchorOf(observed.version))
-    if (result.ok) await this.readSupport(owner, name, filePath)
-    return actionResult(result)
-  }
-
-  /** Remove a support file only after this owner read it at the observed version. */
-  async removeSupport(owner: SkillWriteOwner, name: string, filePath: string, origin: WriteOrigin = 'foreground'): Promise<SkillWriteServiceResult> {
-    const target = await this.library.identify(skillSupportTarget(name, filePath))
-    const observed = this.observations.requirePresent(owner, target)
-    if (!('version' in observed)) return refusal(observed.kind)
-    const result = await this.library.removeSupportFile(name, filePath, origin, anchorOf(observed.version))
-    if (result.ok) this.observations.record(owner, target, { kind: 'absent' })
-    return actionResult(result)
-  }
-
-  /**
-   * Create a support file when absent, or update it only after this owner read it.
-   * A new support file is a createIfAbsent (no prior read is required); an
-   * existing unread file is refused rather than overwritten.
-   */
-  async writeSupport(owner: SkillWriteOwner, name: string, filePath: string, content: string, origin: WriteOrigin = 'foreground'): Promise<SkillWriteServiceResult> {
-    const target = await this.library.identify(skillSupportTarget(name, filePath))
-    const observed = this.observations.get(owner, target)
-    if (observed === undefined) {
-      const current = await this.library.readSupportFile(name, filePath)
-      if (current !== null) return { ok: false, code: 'SKILL_NOT_OBSERVED', message: 'read the skill target before writing it' }
-      this.observations.record(owner, target, { kind: 'absent' })
-      const created = await this.library.writeSupportFile(name, filePath, content, origin)
-      if (created.ok) await this.readSupport(owner, name, filePath)
-      return actionResult(created)
-    }
-    if (observed.kind === 'absent') {
-      const created = await this.library.writeSupportFile(name, filePath, content, origin)
-      if (created.ok) await this.readSupport(owner, name, filePath)
-      return actionResult(created)
-    }
-    return await this.updateSupport(owner, name, filePath, content, origin)
-  }
-
-  /** Record a just-committed SKILL.md write for this owner (create/fallback path). */
-  async observeBodyWrite(owner: SkillWriteOwner, name: string): Promise<void> {
-    await this.readBody(owner, name)
-  }
-
-  /** Record a just-committed support-file write for this owner (fallback path). */
-  async observeSupportWrite(owner: SkillWriteOwner, name: string, filePath: string): Promise<void> {
-    await this.readSupport(owner, name, filePath)
-  }
-
   private record(owner: SkillWriteOwner, target: ReturnType<typeof skillBodyTarget>, content: string | null): void {
     this.observations.record(owner, target, content === null
       ? { kind: 'absent' }
@@ -396,7 +294,6 @@ function notObserved(): SkillWritePlanResult {
   return planRefusal('unobserved')
 }
 
-function anchorOf(version: string): WriteAnchor { return { sha256: version } }
 
 function actionResult(result: { ok: boolean; message: string; code?: string; noop?: boolean; stale?: true; anchor?: 'match' | 'drift' | 'missing'; path?: string; normalizedFrontmatterFields?: readonly string[] }): SkillWriteServiceResult {
   if (result.ok) return { ok: true, message: result.message, ...(result.noop === true ? { noop: true } : {}), ...(result.path === undefined ? {} : { path: result.path }), ...(result.normalizedFrontmatterFields === undefined ? {} : { normalizedFrontmatterFields: result.normalizedFrontmatterFields }) }
