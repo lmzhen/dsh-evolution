@@ -527,4 +527,25 @@ describe('evolution-activity store', () => {
     const parsed = parseActivityContent(JSON.stringify({ version: ACTIVITY_FILE_VERSION, items: [good, bad] }))
     expect(parsed.map(item => item.planId)).toEqual(['p1'])
   })
+
+  it('SYS-G11-REPLAY: this reader is the SINGLE numeric validator — negative counters and non-string projection fields are dropped', () => {
+    // DCR-26 / SYS-G11-REPLAY: the replay leaderboard used to re-clamp every
+    // counter after this read (`count`/`countOr` in `toPlan`). The closure
+    // moves that domain here, once, so a reader consumes the validated record
+    // verbatim. The red case before the fix: a finite NEGATIVE counter passed
+    // `Number.isFinite` and became a leaderboard plan (then got silently
+    // re-clamped to 0 downstream — two validators, two stories).
+    const base = { planId: 'p1', sessionId: 's1', memoryApplied: 1, skillApplied: 0, rejectedOps: 0, at: Date.now() }
+    const parse = (item: Record<string, unknown>): unknown[] =>
+      parseActivityContent(JSON.stringify({ version: ACTIVITY_FILE_VERSION, items: [item] }))
+    expect(parse({ ...base, memoryApplied: -1 })).toEqual([])
+    expect(parse({ ...base, rejectedOps: -2 })).toEqual([])
+    expect(parse({ ...base, evidenceQuotes: -3 })).toEqual([])
+    // The replay projection takes policyFingerprint/executionError verbatim, so
+    // their domain is owned by the same boundary (a non-string is a malformed row).
+    expect(parse({ ...base, policyFingerprint: 7 })).toEqual([])
+    expect(parse({ ...base, executionError: { message: 'x' } })).toEqual([])
+    // Control: a well-formed row (0 is a legal counter) still parses.
+    expect(parse({ ...base, memoryApplied: 0, policyFingerprint: 'policy-a', executionError: 'staged' })).toHaveLength(1)
+  })
 })

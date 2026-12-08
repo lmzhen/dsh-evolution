@@ -4,6 +4,7 @@ import type { EvolutionIoLike, RunRecord } from '@deepseek-ai/dsh-evolution-core
 import { readV4Readiness, type V4Readiness } from './schema4.ts'
 import { readPairLedgerV4 } from './pair-ledger.ts'
 import { readAllStages, type StageEntry } from './stage-aggregate.ts'
+import { isStageExpired } from './staging-index.ts'
 import { readRunMeta, type MergeRunMeta } from './run-coordinator.ts'
 import { mergeReportPath, readMergeReport } from '../report.ts'
 import { readCommitReceipts } from '../commit-receipt.ts'
@@ -67,7 +68,7 @@ export async function readMergeSnapshot(options: ReadSnapshotOptions): Promise<M
   // Read-time derivation only: a stage past its TTL reads as expired even when the
   // index still says present. Reconcile is the writer that persists the correction.
   const stages = (await readAllStages(options.io, options.home)).map(entry =>
-    entry.state === 'present' && entry.expiresAt <= readAt ? { ...entry, state: 'expired' as const } : entry)
+    entry.state === 'present' && isStageExpired(entry.expiresAt, readAt) ? { ...entry, state: 'expired' as const } : entry)
   const rows: SnapshotRow[] = []
   const bodyRefs: BodyRef[] = []
   // FR-LIFE-14: pending rows whose sources/target moved read as expired even before the

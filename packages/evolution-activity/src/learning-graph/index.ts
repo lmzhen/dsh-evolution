@@ -568,219 +568,45 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           return resolved.ok ? ok(resolved.message) : err(resolved.message)
         }
 
-        async function nodeEdit(id: string, content: string): Promise<{ kind: 'success' | 'error'; text: string }> {
-          const parsed = parseGraphNodeId(id)
-          if (parsed === null) return err(`节点 id「${id}」不合法：应为技能名或 memory:<source>:<index>。`)
-          if (parsed.kind === 'skill') {
-            // E-26: the graph edit is a content mutation and must follow the
-            // same approval + telemetry path as skill_manage. Approval is a
-            // soft dependency (ctx.get); when absent the write executes
-            // directly, unchanged.
-            const approval = ctx.get('evolutionApproval') as ApprovalLike | undefined
-            // P3-38 (v14): the write origin is derived ONCE — the direct path
-            // used to hardcode 'foreground' while the staged path sent
-            // `origins.library` (which is 'subagent' for a subagent invocation).
-            // A4 (audit P1-4): origins resolve through the core SINGLE source
-            // (`resolveExecOrigins`), which also reads the v37 review-channel
-            // session mark — a one-arg `resolveOrigins(header)` call skipped
-            // that mark, so a graph write inside a review-marked window
-            // resolved `foreground` and bypassed staging while the same write
-            // through skill_manage/memory staged.
-            const origins = resolveExecOrigins(invocationAgent && { agent: invocationAgent })
-            if (approval) {
-              // P2-7 (v15)/P3 (v16): staging pre-check — the skill runner lives
-              // in tool-skill-manage, an AGENT-preset row, while this command is
-              // a HOST row; in a host-only + approval-enabled assembly the stage
-              // below used to create a pending record no approver could ever
-              // replay. `hasRunner` is the seam's dedicated pre-check surface.
-              // v16: the refusal only fires when staging will ACTUALLY happen
-              // (approval enabled, session policy not 'never', and foreground
-              // writes stage) — the first cut refused allow-direct combos that
-              // never needed a runner.
-              const sessionPolicyEdit = effectiveSessionPolicy(ctx, session)
-              const willStage = willStageApproval(approval, sessionPolicyEdit, origins)
-              if (willStage && !approval.hasRunner('skill')) {
-                return err('无法暂存 graph 技能写入：没有注册技能回放运行器 —— 请挂载 tool-skill-manage 行（evolution-agent 预设），或禁用 evolution-approval。')
-              }
-              // P2-34 (v11): the graph surface is marked in the summary so the
-              // audit record names where the write came from. N1 (v12): the
-              // command invocation DOES carry the agent (evolution-commands
-              // `/evolution learn` reads `invocation.agent`), so the session
-              // rides the request and the approval service derives the platform
-              // session policy — a `never`-policy session now stages nothing
-              // instead of being treated as foreground.
-              const sessionPolicy = sessionPolicyEdit
-              // v23 (AP-3): stage-time staleness hash — the replay refuses a
-              // full-content overwrite of a skill that changed between staging
-              // and approval (same contract as the tool/review stagings).
-              // P1-13 (v37): the catch answers UNDEFINED (unreadable = no anchor),
-              // so a missing target still reaches the 'absent' sentinel below.
-              // G0/0.7 (S4-01 sweep): the three-state read, not an expression-form swallow. The MEANING is unchanged
-              // and deliberate - unreadable answers `undefined` (no anchor), a missing target answers `null` so it
-              // still reaches the absent sentinel below - but the distinction is now named by the library instead of
-              // re-derived from a thrown error at this call site.
-              const stageProbe = await withSkills().readSkillProbe(parsed.name)
-              const stageCurrent: string | null | undefined = isUnknown(stageProbe)
-                ? undefined
-                : (isPresent(stageProbe) ? stageProbe.value : null)
-              const decision = await approval.request({
-                kind: 'skill',
-                summary: `graph edit ${parsed.name}`,
-                args: {
-                  operation: {
-                    action: 'update',
-                    name: parsed.name,
-                    content,
-                    // P1-13 (v37): a not-yet-existing target anchors as 'absent' —
-                    // an unanchored staging let a foreground create between staging
-                    // and approval be overwritten silently.
-                    staged_from_sha256: typeof stageCurrent === 'string' ? contentHash(stageCurrent) : 'absent',
-                  },
-                  origin: origins.approval,
-                  libraryOrigin: origins.library,
-                },
-                origin: origins.approval,
-                ...session?.id ? { sessionId: session.id } : {},
-                session,
-                ...sessionPolicy !== undefined ? { sessionPolicy } : {},
-              })
-              if (decision.action === 'staged') return ok(decision.message)
-            }
-            // G1/1.2: same admission sequence, same protected list as tool-skill-manage. Before this, the graph
-            // commands went through approval and then wrote straight to the library - the write-admission gates
-            // (protected names, caps, read-before-write) never ran on this path at all.
-            const graphRefusal = await graphWriteGate(
-              { policy: ctx.get('evolutionPolicy'), warn: warnWriteGateOnce },
-              { action: 'update', name: parsed.name, content, origin: resolveExecOrigins(invocationAgent && { agent: invocationAgent }).library },
-            )
-            if (graphRefusal !== null) return err(graphRefusal)
-            const result = await withSkills().update(parsed.name, content, origins.library)
-            // E-26: a graph edit is a content patch — bump the patch counter
-            // exactly as skill_manage does (previously graph edits never
-            // entered the mutation-maturity signal). V4-13: a no-op update
-            // (byte-equivalent content, `noop:true`) must NOT count — the
-            // skill_manage gate is `result.noop !== true` and the graph branch
-            // was only checking `result.ok`, so a redundant re-save inflated
-            // the mutation-maturity counter here but not in skill_manage.
-            if (result.ok && result.noop !== true) {
-              await (usageService as unknown as { record?(name: string, kind: 'patch'): Promise<void> }).record?.(parsed.name, 'patch')
-            }
-            return result.ok ? ok(result.message) : err(result.message)
-          }
-          // E-21 memory TOCTOU: re-read the current index and verify the
-          // snapshot token still matches before mutating, so a memory write
-          // between the last render and this edit cannot shift the target.
-          const entries = await memory.read(parsed.source)
-          const check = readMemoryIndex(parsed, entries)
-          if (!check.ok) return err(check.message ?? '记忆索引检查失败。')
-          // P2-6 (v15): the SAME approval seam the `memory` tool uses — the
-          // skill branch above stages, and an approval-enabled deployment must
-          // not have a graph path that lands the same kind of write directly.
-          // Staged args mirror the tool-memory runner's replay shape
-          // (MemoryWriteArgs), so approve replays byte-for-byte what this
-          // branch would have done.
-          const memoryApproval = ctx.get('evolutionApproval') as ApprovalLike | undefined
-          if (memoryApproval) {
-            // P3 (v16): refuse only when staging will actually happen (same
-            // refinement as the skill branch) and carry the entry INDEX in the
-            // summary — `graph edit memory:user` on index 0 and 3 used to
-            // produce identical audit lines.
-            const originsM = resolveExecOrigins(invocationAgent && { agent: invocationAgent })
-            const sessionPolicyM = effectiveSessionPolicy(ctx, session)
-            const willStage = willStageApproval(memoryApproval, sessionPolicyM, originsM)
-            if (willStage && !memoryApproval.hasRunner('memory')) {
-              // v20 (D-3): the tool-memory row lives in evolution-all and the
-              // evolution-preset overlay — the HOST bundle deliberately does
-              // not carry it (host patch: "memory seam … no model tool"), so
-              // the old "evolution-host/evolution-all" wording sent host-only
-              // operators looking for a row that is not there.
-              return err('无法暂存 graph 记忆写入：没有注册记忆回放运行器 —— 请挂载 tool-memory 行（evolution-all bundle，或 evolution-preset overlay；宿主 bundle 里不含它），或禁用 evolution-approval。')
-            }
-            const decision = await memoryApproval.request({
-              kind: 'memory',
-              summary: `graph edit memory:${parsed.source}:${parsed.index}`,
-              args: { target: parsed.source, operations: [{ action: 'replace', old_text: check.entry ?? '', facts: content }] },
-              origin: originsM.approval,
-              ...session?.id ? { sessionId: session.id } : {},
-              session,
-              ...sessionPolicyM !== undefined ? { sessionPolicy: sessionPolicyM } : {},
-            })
-            if (decision.action === 'staged') return ok(decision.message)
-          }
-          const result = await memory.applyBatch(parsed.source, [{ action: 'replace', old_text: check.entry ?? '', facts: content }])
-          return result.ok ? ok(result.message) : err(result.message)
-        }
+        type GraphOrigins = ReturnType<typeof resolveExecOrigins>
 
-        async function nodeDelete(id: string): Promise<{ kind: 'success' | 'error'; text: string }> {
-          const parsed = parseGraphNodeId(id)
-          if (parsed === null) return err(`节点 id「${id}」不合法：应为技能名或 memory:<source>:<index>。`)
-          if (parsed.kind === 'skill') {
-            // E-26: same approval gate as edit/delete via skill_manage; the
-            // archived markArchived telemetry below was already written back
-            // (the audit's noted gap was approval + the edit patch counter).
-            const approval = ctx.get('evolutionApproval') as ApprovalLike | undefined
-            if (approval) {
-              // P2-7 (v15): staging pre-check (see the edit branch — the skill
-              // runner is an agent-preset row, not guaranteed on a host-only
-              // assembly).
-              // P3 (v16): the refusal fires only when staging will actually
-              // happen (approval enabled, session policy not 'never',
-              // foreground writes stage).
-              const origins = resolveExecOrigins(invocationAgent && { agent: invocationAgent })
-              const sessionPolicy = effectiveSessionPolicy(ctx, session)
-              const willStage = willStageApproval(approval, sessionPolicy, origins)
-              if (willStage && !approval.hasRunner('skill')) {
-                return err('无法暂存 graph 技能删除：没有注册技能回放运行器 —— 请挂载 tool-skill-manage 行（evolution-agent 预设），或禁用 evolution-approval。')
-              }
-              const treeDigest = await skillTreeDigest(withSkills(), [parsed.name])
-              if (treeDigest === undefined) return err('目标当前读不到，无法绑定 graph 删除的暂存树 —— 先修好可读性再批准。')
-              const decision = await approval.request({
-                kind: 'skill',
-                summary: `graph delete ${parsed.name}`,
-                args: { operation: { action: 'delete', name: parsed.name, staged_tree_sha256: treeDigest }, origin: origins.approval, libraryOrigin: origins.library },
-                origin: origins.approval,
-                ...session?.id ? { sessionId: session.id } : {},
-                session,
-                ...sessionPolicy !== undefined ? { sessionPolicy } : {},
-              })
-              if (decision.action === 'staged') return ok(decision.message)
-            }
-            // G1/1.2: same admission sequence, same protected list as tool-skill-manage. Before this, the graph
-            // commands went through approval and then wrote straight to the library - the write-admission gates
-            // (protected names, caps, read-before-write) never ran on this path at all.
-            const graphRefusal = await graphWriteGate(
-              { policy: ctx.get('evolutionPolicy'), warn: warnWriteGateOnce },
-              { action: 'delete', name: parsed.name, origin: resolveExecOrigins(invocationAgent && { agent: invocationAgent }).library },
-            )
-            if (graphRefusal !== null) return err(graphRefusal)
-            const result = await withSkills().archive(parsed.name)
-            if (result.ok) {
-              const usageRegistry = usageService as unknown as { markArchived?(name: string): Promise<void> } | undefined
-              await usageRegistry?.markArchived?.(parsed.name)
-            }
-            return result.ok ? ok(result.message) : err(result.message)
-          }
-          // E-21 memory TOCTOU guard (same as edit).
-          const entries = await memory.read(parsed.source)
-          const check = readMemoryIndex(parsed, entries)
-          if (!check.ok) return err(check.message ?? '记忆索引检查失败。')
-          // P2-6 (v15): approval seam for deletes too (see the edit branch).
-          const memoryApproval = ctx.get('evolutionApproval') as ApprovalLike | undefined
-          if (memoryApproval) {
-            // P3 (v16): see the edit branch — stage-only refusal + index in
-            // the summary.
-            const origins = resolveExecOrigins(invocationAgent && { agent: invocationAgent })
+        /**
+         * SYS-G10-GRAPH (P1-10): the ONE write path for the four graph write
+         * branches (skill edit, skill delete, memory edit, memory delete).
+         * Each branch repeated the approval soft-probe, the stage-only runner
+         * precheck, the approval request, then the write-admission gate (skill
+         * only) and its telemetry. The order is fixed here — approval, gate,
+         * write — and the branch supplies only its staged args, gate and write.
+         */
+        async function runGraphWrite(options: {
+          readonly kind: 'skill' | 'memory'
+          readonly summary: string
+          readonly missingRunner: string
+          readonly stagedArgs: (origins: GraphOrigins) => Promise<{ readonly ok: true; readonly args: unknown } | { readonly ok: false; readonly text: string }> | { readonly ok: true; readonly args: unknown } | { readonly ok: false; readonly text: string }
+          readonly gate?: (origins: GraphOrigins) => Promise<string | null>
+          readonly execute: (origins: GraphOrigins) => Promise<{ readonly ok: boolean; readonly message: string; readonly noop?: boolean }>
+          readonly onCommitted?: (result: { readonly ok: boolean; readonly message: string; readonly noop?: boolean }) => Promise<void>
+        }): Promise<{ kind: 'success' | 'error'; text: string }> {
+          const approval = ctx.get('evolutionApproval') as ApprovalLike | undefined
+          // P3-38 (v14)/A4: origins resolve through the core SINGLE source
+          // (`resolveExecOrigins`), which also reads the v37 review-channel
+          // session mark; the direct and staged paths use this same value.
+          const origins = resolveExecOrigins(invocationAgent && { agent: invocationAgent })
+          if (approval) {
+            // P2-7 (v15)/P3 (v16): staging pre-check — the runner lives in an
+            // AGENT-preset row while this command is a HOST row; the refusal
+            // fires only when staging will ACTUALLY happen (approval enabled,
+            // session policy not 'never', foreground writes stage).
             const sessionPolicy = effectiveSessionPolicy(ctx, session)
-            const willStage = willStageApproval(memoryApproval, sessionPolicy, origins)
-            if (willStage && !memoryApproval.hasRunner('memory')) {
-              // v20 (D-3): see the edit branch — the host bundle does not
-              // carry the tool-memory row.
-              return err('无法暂存 graph 记忆删除：没有注册记忆回放运行器 —— 请挂载 tool-memory 行（evolution-all bundle，或 evolution-preset overlay；宿主 bundle 里不含它），或禁用 evolution-approval。')
-            }
-            const decision = await memoryApproval.request({
-              kind: 'memory',
-              summary: `graph delete memory:${parsed.source}:${parsed.index}`,
-              args: { target: parsed.source, operations: [{ action: 'remove', old_text: check.entry ?? '' }] },
+            if (willStageApproval(approval, sessionPolicy, origins) && !approval.hasRunner(options.kind)) return err(options.missingRunner)
+            const staged = await options.stagedArgs(origins)
+            if (!staged.ok) return err(staged.text)
+            // P2-34 (v11): the summary names the graph surface, and the request
+            // carries the session so the service derives the platform policy.
+            const decision = await approval.request({
+              kind: options.kind,
+              summary: options.summary,
+              args: staged.args,
               origin: origins.approval,
               ...session?.id ? { sessionId: session.id } : {},
               session,
@@ -788,8 +614,127 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
             })
             if (decision.action === 'staged') return ok(decision.message)
           }
-          const result = await memory.applyBatch(parsed.source, [{ action: 'remove', old_text: check.entry ?? '' }])
+          // G1/1.2: same admission sequence and protected list as tool-skill-manage.
+          if (options.gate !== undefined) {
+            const refusal = await options.gate(origins)
+            if (refusal !== null) return err(refusal)
+          }
+          const result = await options.execute(origins)
+          if (result.ok) await options.onCommitted?.(result)
           return result.ok ? ok(result.message) : err(result.message)
+        }
+
+        async function nodeEdit(id: string, content: string): Promise<{ kind: 'success' | 'error'; text: string }> {
+          const parsed = parseGraphNodeId(id)
+          if (parsed === null) return err(`节点 id「${id}」不合法：应为技能名或 memory:<source>:<index>。`)
+          if (parsed.kind === 'skill') {
+            // E-26: the graph edit is a content mutation and must follow the
+            // same approval + telemetry path as skill_manage.
+            return await runGraphWrite({
+              kind: 'skill',
+              summary: 'graph edit ' + parsed.name,
+              missingRunner: '无法暂存 graph 技能写入：没有注册技能回放运行器 —— 请挂载 tool-skill-manage 行（evolution-agent 预设），或禁用 evolution-approval。',
+              stagedArgs: async origins => {
+                // v23 (AP-3): stage-time staleness hash — the replay refuses a
+                // full-content overwrite of a skill that changed between staging
+                // and approval. P1-13 (v37): an unreadable target answers
+                // undefined (no anchor); a missing target answers null so it
+                // still reaches the 'absent' sentinel.
+                const stageProbe = await withSkills().readSkillProbe(parsed.name)
+                const stageCurrent: string | null | undefined = isUnknown(stageProbe)
+                  ? undefined
+                  : (isPresent(stageProbe) ? stageProbe.value : null)
+                return {
+                  ok: true as const,
+                  args: {
+                    operation: {
+                      action: 'update',
+                      name: parsed.name,
+                      content,
+                      staged_from_sha256: typeof stageCurrent === 'string' ? contentHash(stageCurrent) : 'absent',
+                    },
+                    origin: origins.approval,
+                    libraryOrigin: origins.library,
+                  },
+                }
+              },
+              gate: async origins => await graphWriteGate(
+                { policy: ctx.get('evolutionPolicy'), warn: warnWriteGateOnce },
+                { action: 'update', name: parsed.name, content, origin: origins.library },
+              ),
+              execute: async origins => await withSkills().update(parsed.name, content, origins.library),
+              // E-26: a graph edit is a content patch — bump the patch counter
+              // exactly as skill_manage does. V4-13: a no-op update
+              // (byte-equivalent content, `noop:true`) must NOT count.
+              onCommitted: async result => {
+                if (result.noop !== true) {
+                  await (usageService as unknown as { record?(name: string, kind: 'patch'): Promise<void> }).record?.(parsed.name, 'patch')
+                }
+              },
+            })
+          }
+          // E-21 memory TOCTOU: re-read the current index and verify the
+          // snapshot token still matches before mutating, so a memory write
+          // between the last render and this edit cannot shift the target.
+          const entries = await memory.read(parsed.source)
+          const check = readMemoryIndex(parsed, entries)
+          if (!check.ok) return err(check.message ?? '记忆索引检查失败。')
+          // P2-6 (v15): the SAME approval seam the `memory` tool uses; the
+          // staged args mirror the tool-memory runner's replay shape
+          // (MemoryWriteArgs). P3 (v16): the summary carries the entry index.
+          return await runGraphWrite({
+            kind: 'memory',
+            summary: `graph edit memory:${parsed.source}:${parsed.index}`,
+            missingRunner: '无法暂存 graph 记忆写入：没有注册记忆回放运行器 —— 请挂载 tool-memory 行（evolution-all bundle，或 evolution-preset overlay；宿主 bundle 里不含它），或禁用 evolution-approval。',
+            stagedArgs: () => ({
+              ok: true as const,
+              args: { target: parsed.source, operations: [{ action: 'replace', old_text: check.entry ?? '', facts: content }] },
+            }),
+            execute: async () => await memory.applyBatch(parsed.source, [{ action: 'replace', old_text: check.entry ?? '', facts: content }]),
+          })
+        }
+
+        async function nodeDelete(id: string): Promise<{ kind: 'success' | 'error'; text: string }> {
+          const parsed = parseGraphNodeId(id)
+          if (parsed === null) return err(`节点 id「${id}」不合法：应为技能名或 memory:<source>:<index>。`)
+          if (parsed.kind === 'skill') {
+            // E-26: same approval gate as edit, plus the archived telemetry.
+            return await runGraphWrite({
+              kind: 'skill',
+              summary: 'graph delete ' + parsed.name,
+              missingRunner: '无法暂存 graph 技能删除：没有注册技能回放运行器 —— 请挂载 tool-skill-manage 行（evolution-agent 预设），或禁用 evolution-approval。',
+              stagedArgs: async origins => {
+                const treeDigest = await skillTreeDigest(withSkills(), [parsed.name])
+                if (treeDigest === undefined) return { ok: false as const, text: '目标当前读不到，无法绑定 graph 删除的暂存树 —— 先修好可读性再批准。' }
+                return { ok: true as const, args: { operation: { action: 'delete', name: parsed.name, staged_tree_sha256: treeDigest }, origin: origins.approval, libraryOrigin: origins.library } }
+              },
+              gate: async origins => await graphWriteGate(
+                { policy: ctx.get('evolutionPolicy'), warn: warnWriteGateOnce },
+                { action: 'delete', name: parsed.name, origin: origins.library },
+              ),
+              execute: async () => await withSkills().archive(parsed.name),
+              onCommitted: async () => {
+                const usageRegistry = usageService as unknown as { markArchived?(name: string): Promise<void> } | undefined
+                await usageRegistry?.markArchived?.(parsed.name)
+              },
+            })
+          }
+          // E-21 memory TOCTOU guard (same as edit).
+          const entries = await memory.read(parsed.source)
+          const check = readMemoryIndex(parsed, entries)
+          if (!check.ok) return err(check.message ?? '记忆索引检查失败。')
+          // P2-6 (v15)/P3 (v16): the same approval seam and staged replay shape
+          // as the edit branch; the summary carries the entry index.
+          return await runGraphWrite({
+            kind: 'memory',
+            summary: `graph delete memory:${parsed.source}:${parsed.index}`,
+            missingRunner: '无法暂存 graph 记忆删除：没有注册记忆回放运行器 —— 请挂载 tool-memory 行（evolution-all bundle，或 evolution-preset overlay；宿主 bundle 里不含它），或禁用 evolution-approval。',
+            stagedArgs: () => ({
+              ok: true as const,
+              args: { target: parsed.source, operations: [{ action: 'remove', old_text: check.entry ?? '' }] },
+            }),
+            execute: async () => await memory.applyBatch(parsed.source, [{ action: 'remove', old_text: check.entry ?? '' }]),
+          })
         }
       },
       handler: (invocation: CommandInvocation): Promise<CommandResult> =>

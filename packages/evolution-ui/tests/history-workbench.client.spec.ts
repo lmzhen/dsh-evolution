@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { createElement } from 'react'
+import { createFocusTargets } from '@deepseek-ai/dsh-evolution-client-kit'
 const h = createElement as (...args: unknown[]) => never
 import { WorkbenchPage } from '../src/panels/history/client/Workbench.ts'
 import { createWorkbenchStore, resolveDefaultView } from '../src/panels/history/client/WorkbenchStore.ts'
@@ -21,7 +22,13 @@ function face(loadVersions: any = vi.fn(async () => ({ content: [], support: [] 
     loadDiff: async () => ({ v: 0, kind: 'update', added: 0, removed: 0, hunks: [] }) as never,
     loadBody: async () => ({ v: 0, chars: 0, display: '', truncated: false }),
     undo: async () => 'ok',
-    markdownWords: { copy: 'copy', copied: 'copied', footnotes: 'footnotes' },
+    markdownWords: { copy: 'copy', copied: 'copied', footnotes: 'footnotes', codeLabel: 'code', wrapLabel: 'wrap', unwrapLabel: 'unwrap' },
+    subscribeOpen: () => () => {},
+    selected: undefined,
+    onSelect: () => {},
+    query: '',
+    onQuery: () => {},
+    focus: createFocusTargets(),
   }
 }
 
@@ -184,15 +191,7 @@ describe('history workbench', () => {
       store: createWorkbenchStore(),
       history: face(),
       pending: pendingFace(),
-      stats: {
-        t: (key: string) => key,
-        loadStats,
-        view: { query: '', filter: 'all', sort: { key: 'bodyChars', dir: 'desc' }, scrollTop: 0 },
-        onView: () => {},
-        layout: 'wide',
-        openSkill: () => {},
-        onOrganize: () => {},
-      },
+      stats: { loadStats },
     }))
     fireEvent.click(document.getElementById('evo-workbench-tab-data')!)
     await waitFor(() => { expect(document.getElementById('evo-workbench-tab-data')?.getAttribute('aria-selected')).toBe('true') })
@@ -216,9 +215,57 @@ describe('history workbench', () => {
       const dataCell = document.querySelectorAll('tbody tr')[0]?.querySelectorAll('td')[column]
       expect(dataCell?.textContent).toBe('1')
     })
-    // Opening a skill invalidates the shared snapshot so its report note history is fresh; the
-    // data table itself stays mounted (one more read, not a remount).
+    // Opening a skill invalidated the shared snapshot once; the table stayed mounted and re-rendered
+    // from the same store (one more read, not a remount).
     expect(loadStats).toHaveBeenCalledTimes(2)
     view.unmount()
+  })
+
+  it('SYS-G13-STATS-STORE: the history view and the data table read ONE snapshot with one read', async () => {
+    const loadStats = vi.fn(async () => ({
+      rows: [], global: {
+        totals: { skills: 0, needsAttention: 0, bodyChars: 0, bodyTokens: null, supportFiles: 0, successes: { offload: 0, condense: 0, extract: 0 } },
+        counts: { offload: 0, condense: 0, extract: 0 }, governance: [],
+      }, generatedAt: '2026-01-01T00:00:00.000Z',
+    }))
+    render(h(WorkbenchPage, {
+      t: (key: string) => key, store: createWorkbenchStore(), history: face(), pending: pendingFace(),
+      stats: { loadStats },
+    }))
+    fireEvent.click(document.getElementById('evo-workbench-tab-data')!)
+    await waitFor(() => { expect(document.getElementById('evo-workbench-tab-data')?.getAttribute('aria-selected')).toBe('true') })
+    // Mounting the second consumer must NOT trigger a second host read: one store, one snapshot.
+    expect(loadStats).toHaveBeenCalledTimes(1)
+    fireEvent.click(document.getElementById('evo-workbench-tab-history')!)
+    fireEvent.click(document.querySelector('.evo-hist-button')!)
+    await waitFor(() => { expect(loadStats).toHaveBeenCalledTimes(2) })
+    fireEvent.click(document.getElementById('evo-workbench-tab-data')!)
+    await waitFor(() => { expect(document.querySelector('.evo-stats-title')).not.toBeNull() })
+  })
+
+  it('SYS-G13-A11Y: keyboard order and the narrow detail focus work at all three sizes', async () => {
+    const widths: Array<[number, string]> = [[1200, 'wide'], [800, 'medium'], [480, 'narrow']]
+    for (const [width, name] of widths) {
+      const rect = { width, height: 800, top: 0, left: 0, right: width, bottom: 800, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+      const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(rect)
+      try {
+        let owner: { openHistory?: (name: string) => void } = {}
+        const view = render(h(WorkbenchPage, {
+          t: (key: string) => key, store: createWorkbenchStore(), history: face(), pending: pendingFace(),
+          renderSlot: (_name: string, next: Record<string, unknown>) => { owner = next as typeof owner; return null },
+        }))
+        // roving tabs: ArrowRight still moves focus to the next rendered tab at every size.
+        fireEvent.keyDown(document.getElementById('evo-workbench-tab-history')!, { key: 'ArrowRight' })
+        await waitFor(() => { expect(document.activeElement?.id).toBe('evo-workbench-tab-pending') })
+        // the narrow route focuses the detail heading when a skill opens from the list.
+        if (name === 'narrow') {
+          await act(async () => { owner.openHistory?.('alpha') })
+          await waitFor(() => { expect(document.activeElement?.className).toContain('evo-hist-title') })
+        }
+        view.unmount()
+      } finally {
+        spy.mockRestore()
+      }
+    }
   })
 })

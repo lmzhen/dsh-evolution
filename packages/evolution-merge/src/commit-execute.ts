@@ -1,12 +1,16 @@
 /**
- * Execute one staged merge: assemble the plan, call the host commit port, then write the
- * receipt. A failed commit returns without a receipt; a landed commit with a failed receipt
- * stays successful and carries a warning.
+ * Execute one staged merge: assemble the plan, call the host commit port, then
+ * project the receipt from the committed unit's own durable facts.
+ *
+ * DCR-36 batch A: unit evidence/receipt/journal are the ONLY durable owner of
+ * "this unit committed"; this module writes no receipt of its own. The returned
+ * receipt is the same projection `readCommitReceipts` derives from disk, so a
+ * caller that keeps the in-memory result and a later reader agree by construction.
  */
 import type { EvolutionIoLike, SkillLimits } from '@deepseek-ai/dsh-evolution-core'
 import type { CommitMergePlan, CommitMergeResult } from '@deepseek-ai/dsh-evolution-core/skills'
 import { assembleStagedCommit, type CommitAssemblyPort } from './commit-assembly.ts'
-import { writeCommitReceipt, type CommitReceipt } from './commit-receipt.ts'
+import type { CommitReceipt } from './commit-receipt.ts'
 import { pairKey } from './contracts.ts'
 import { evidenceSha256 as digestEvidence } from './domain/evidence-hash.ts'
 import type { UnitErrorCode, UnitTransaction } from './unit-protocol.ts'
@@ -93,8 +97,9 @@ export async function commitStagedRun(
     const finalize = (transaction as { finalize?: (unitId: string) => Promise<{ ok: true; evidence: import('@deepseek-ai/dsh-evolution-core/write').UnitEvidenceRecord } | { ok: false; message: string }> }).finalize
     if (finalize !== undefined) {
       const finalized = await finalize.call(transaction, unitId)
-      // The tree is already committed. Finalize is post-commit bookkeeping; failing it must
-      // not turn a landed merge into a failed run. Keep the receipt path alive and warn.
+      // The tree is already committed. Finalize is post-commit bookkeeping; failing
+      // it must not turn a landed merge into a failed run — the receipt is derived
+      // from the unit facts at read time, so only a warning is owed.
       if (!finalized.ok) warning = 'commit landed but finalize failed: ' + finalized.message
     }
     evidenceSha256 = digestEvidence(committed.evidence)
@@ -103,12 +108,15 @@ export async function commitStagedRun(
   if (!result.ok) {
     return { ok: false, message: result.message, plan: assembled.plan }
   }
-  if (result.unitId === undefined) return { ok: true, plan: assembled.plan, result, warning: 'commit landed without a unitId; receipt not written' }
+  if (result.unitId === undefined) return { ok: true, plan: assembled.plan, result, warning: 'commit landed without a unitId; the receipt cannot be projected' }
+  // The same projection `readCommitReceipts` derives from the unit facts: the
+  // canonical run id (never the staging address), the unit's evidence digest and
+  // the caller clock. Nothing is written here.
+  const canonicalRunId = options.parentRunId ?? runId
   const receipt: CommitReceipt = {
-    runId,
+    runId: canonicalRunId,
     ...(evidenceSha256 === undefined ? {} : { evidenceSha256 }),
     ...(options.validationPlan === undefined ? {} : { validationPlan: options.validationPlan }),
-    ...(options.parentRunId === undefined ? {} : { parentRunId: options.parentRunId }),
     unitId: result.unitId,
     target: assembled.plan.target,
     create: !assembled.plan.targetExists,
@@ -117,17 +125,8 @@ export async function commitStagedRun(
     ...(result.degraded === true ? { degraded: true } : {}),
     archived: result.archived ?? [],
     at: options.now(),
+    parentRunId: canonicalRunId,
   }
-  try {
-    await writeCommitReceipt(io, home, receipt)
-    return { ok: true, plan: assembled.plan, result, receipt, ...(warning === undefined ? {} : { warning }) }
-  } catch (error) {
-    return {
-      ok: true,
-      plan: assembled.plan,
-      result,
-      warning: (warning === undefined ? '' : warning + '; ') + 'commit landed but receipt write failed: ' + (error instanceof Error ? error.message : String(error)),
-    }
-  }
+  return { ok: true, plan: assembled.plan, result, receipt, ...(warning === undefined ? {} : { warning }) }
 }
 

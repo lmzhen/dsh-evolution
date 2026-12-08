@@ -104,9 +104,13 @@ describe('skill-history client api', () => {
     expect(stats.global.governance).toEqual([{ runId: 'run-1', state: 'succeeded', startedAt: 1, target: 'a', mode: 'offload', resultRef: null }])
   })
 
-  it('P1-11: fails loudly when the host payload is not a stats snapshot', async () => {
-    const stub = stubFetch({ ok: true, body: { ok: true, data: { rows: [{ description: 'no name' }] } } })
-    await expect(createSkillHistoryApi(stub.fetch).stats()).rejects.toThrow(/not a SkillStatsSnapshot/)
+  it('SYS-G10-READSEAM: trusts the host snapshot instead of re-validating it in the browser', async () => {
+    // The host half builds the typed snapshot (and the activity reader already validated the review
+    // rows), so the browser re-check was a SECOND validation authority over the same facts. The new
+    // contract is pass-through: whatever the host answered is the model the panel renders.
+    const payload = { rows: [{ description: 'no name' }], global: { reviews: [] }, generatedAt: '2026-01-01T00:00:00.000Z' }
+    const stub = stubFetch({ ok: true, body: { ok: true, data: payload } })
+    await expect(createSkillHistoryApi(stub.fetch).stats()).resolves.toBe(payload)
   })
 
   it('U1-02: a version refusal rides 200 + ok:false and keeps the host sentence', async () => {

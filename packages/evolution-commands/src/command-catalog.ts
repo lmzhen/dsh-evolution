@@ -1,4 +1,5 @@
 /** Family command catalog: one source for parser/help/surface/fallback. */
+import { declarationArity, walkFlags } from './parse.ts'
 export interface CommandFlagDef { readonly name: string; readonly kind: 'boolean' | 'value'; readonly valueName?: string; readonly repeatable?: boolean; readonly values?: readonly string[]; readonly default?: string; readonly required?: boolean }
 export interface CommandPositionalDef { readonly name: string; readonly kind: 'skill' | 'target' | 'runId' | 'id' | 'json' | 'text'; readonly required: boolean; readonly variadic?: boolean }
 export interface RowActionDef { readonly id: string; readonly command: string; readonly confirm?: boolean; readonly enabledWhen?: string }
@@ -26,31 +27,21 @@ export function parseCommand(defs: readonly CommandDef[], argv: readonly string[
   })) ?? ordered[0]
   if (def === undefined) return { ok: false, code: 'usage', message: 'unknown command: ' + verb }
   const rest = restOf(def)
-  const values: Record<string, string | true> = {}
-  const positional: string[] = []
-  for (let index = 0; index < rest.length; index += 1) {
-    const token = rest[index] as string
-    if (!token.startsWith('--')) { positional.push(token); continue }
-    const eq = token.indexOf('=')
-    const name = (eq < 0 ? token : token.slice(0, eq)).slice(2)
-    const inline = eq < 0 ? undefined : token.slice(eq + 1)
-    const flag = def.flags.find(item => item.name === name)
-    if (flag === undefined) return { ok: false, code: 'usage', message: 'unknown flag: --' + name }
-    if (flag.kind === 'boolean') {
-      if (inline !== undefined) return { ok: false, code: 'usage', message: 'flag does not take a value: --' + name }
-      values[name] = true
-    }
-    else {
-      if (inline !== undefined) { values[name] = inline; continue }
-      const value = rest[index + 1]
-      if (value === undefined || value.startsWith('--')) return { ok: false, code: 'usage', message: 'missing value for --' + name }
-      values[name] = value; index += 1
-    }
+  // SYS-G12-PARSER: the token walk is the ONE parser's (parse.ts); this surface
+  // only maps its structured refusal to the catalog's usage wording.
+  const walked = walkFlags(rest, name => def.flags.find(flag => flag.name === name), { strictUnknown: true })
+  if (!walked.ok) {
+    if (walked.kind === 'unknown-flag') return { ok: false, code: 'usage', message: 'unknown flag: --' + walked.flag }
+    if (walked.kind === 'boolean-value') return { ok: false, code: 'usage', message: 'flag does not take a value: --' + walked.flag }
+    return { ok: false, code: 'usage', message: 'missing value for --' + walked.flag }
   }
+  const values: Record<string, string | true> = {}
+  for (const [name, value] of walked.flags) values[name] = value
   for (const flag of def.flags) if (flag.required === true && values[flag.name] === undefined) return { ok: false, code: 'usage', message: 'missing required flag: --' + flag.name }
-  const required = def.positional.filter(item => item.required).length
-  if (positional.length < required || positional.length > def.positional.length) return { ok: false, code: 'usage', message: 'usage: ' + def.fallback }
-  def.positional.forEach((item, index) => { const value = positional[index]; if (value !== undefined) values[item.name] = value })
+  const positionals = walked.positionals
+  const arity = declarationArity(def.positional.map(item => item.required), def.positional.some(item => item.variadic === true), def.positional.length, 0)
+  if (positionals.length < arity.required || positionals.length > arity.max) return { ok: false, code: 'usage', message: 'usage: ' + def.fallback }
+  def.positional.forEach((item, index) => { const value = positionals[index]; if (value !== undefined) values[item.name] = value })
   return { ok: true, id: def.id, values }
 }
 export function aliasRegistration(version: string, def: CommandDef): 'registered' | 'deprecated' | 'removed' {

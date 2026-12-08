@@ -1,20 +1,23 @@
 // @tier pre-tag
+// SYS-G8-PREDICATES: the legacy MergeRow count/status/queue formatters were
+// deleted; every production read face formats RowFacts (the snapshot wire) and
+// the counts are computed once by the snapshot. This spec holds the surviving
+// formatting vocabulary.
 import { expect, it } from 'vitest'
-import { countRows, formatQueue, formatStatus, type MergeRow } from '../src/index.ts'
+import { formatSnapshotQueue, formatSnapshotStatus } from '../src/status.ts'
+import type { RowFact } from '../src/wire.ts'
 
-const row = (a: string, b: string, state: MergeRow['state'], failure?: MergeRow['failure']): MergeRow => ({
-  id: 'mr_' + a, pairKey: a + '\u0000' + b, a, b, state, queue: state === 'pending' ? 'pending' : state === 'skipped' ? 'skipped' : state === 'fuse' || state === 'approved' ? 'fuse' : 'verify',
-  createdAt: 'x', updatedAt: 'x', ...(failure === undefined ? {} : { failure }),
-})
+const row = (a: string, b: string, state: RowFact['state'], queue: RowFact['queue'], reason?: string): RowFact => ({ id: 'mr_' + a, a, b, state, queue, actions: [], createdAt: 1, updatedAt: 1, ...(reason === undefined ? {} : { reason }) })
 
-it('counts and formats the four queues', () => {
-  const rows = [row('a', 'b', 'verify'), row('c', 'd', 'pending'), row('e', 'f', 'fuse'), row('g', 'h', 'skipped')]
-  expect(countRows(rows)).toEqual({ verify: 1, pending: 1, fuse: 1, skipped: 1 })
-  const text = formatStatus(rows)
-  expect(text).toContain('verify 1, pending 1, fuse 1, skipped 1')
-  expect(formatQueue(rows, 'pending')).toContain('c + d')
-  expect(formatQueue(rows, 'verify')).toContain('a + b')
-  expect(formatQueue([], 'skipped')).toBe('merge skipped: empty')
-  const decided: MergeRow = { ...row('i', 'j', 'pending'), decision: { shouldMerge: true, mode: 'merge-into-existing', target: 'umbrella', sources: ['i', 'j'], rationale: 'same' } }
-  expect(formatStatus([decided])).toContain('→ umbrella')
+it('formats the snapshot four queues without re-deriving the counts', () => {
+  const rows = [row('a', 'b', 'verify', 'verify'), row('c', 'd', 'pending', 'pending'), row('e', 'f', 'fuse', 'fuse'), row('g', 'h', 'skipped', 'skipped', 'kept')]
+  const text = formatSnapshotStatus(rows)
+  expect(text).toContain('merge: verify 1, pending 1, fuse 1, skipped 1')
+  expect(text).toContain('g + h')
+  expect(text).toContain('门禁判定保留，不合并。')
+  expect(formatSnapshotQueue(rows, 'pending')).toContain('c + d')
+  expect(formatSnapshotQueue(rows, 'verify')).toContain('a + b')
+  expect(formatSnapshotQueue([], 'skipped')).toBe('merge skipped: empty')
+  // One-row status keeps the list shape ("merge: …" header plus that row).
+  expect(formatSnapshotStatus([row('i', 'j', 'pending', 'pending')])).toContain('i + j')
 })

@@ -136,14 +136,41 @@ export interface SidecarWriter<T, C = undefined> {
 }
 
 /**
+ * SYS-G4-R7: the body of the write is carried over a medium, not a file path, so
+ * a v2 store domain can be the medium without a second `EvolutionIoLike` bridge.
+ * The file medium is one implementation; the store domain medium another (both
+ * live with their domain, not here).
+ */
+export interface SidecarMedium {
+  /** Readable identity used in messages and as the `<label>.corrupt` sibling. */
+  readonly label: string
+  /** Read the current body; a MISSING body is null (an unreadable medium must throw). */
+  read(): Promise<string | null>
+  /** Run the write inside the medium's own lock/transaction (a file transact, a store commit). */
+  transact(task: (current: string | null) => string | null | Promise<string | null>): Promise<void>
+  /** Recovery copy for `quarantine-heal`; true when the bytes were preserved. */
+  quarantine(bytes: string): Promise<boolean>
+}
+
+/** The file medium: read/transact through the family IO seam, copy the sibling file. */
+export function fileSidecarMedium(io: EvolutionIoLike, path: string, fence?: SidecarFence | undefined): SidecarMedium {
+  return {
+    label: path,
+    read: async () => await io.readText(path),
+    transact: async task => { await transactFenced(io, path, fence, task) },
+    quarantine: async bytes => await io.writeText(`${path}.corrupt`, bytes).then(() => true, () => false),
+  }
+}
+
+/**
  * One read-modify-write of a versioned JSON sidecar.
  *
  * `body` receives the state decoded from the current body (or `fresh()` when
- * the file is missing, or when an `overwrite` writer replaces an unusable one)
+ * the medium has none, or when an `overwrite` writer replaces an unusable one)
  * and returns the next state; `null` keeps the on-disk bytes (a refusal/no-op).
  * A corrupt body never throws — the declared posture decides and the report
- * carries the message. A READ failure still surfaces from the IO seam: an
- * unreadable file must never be treated as a missing one (S2-14).
+ * carries the message. A READ failure still surfaces from the medium: an
+ * unreadable body must never be treated as a missing one (S2-14).
  * @param writer - the sidecar, its decode/encode and its corrupt-body posture.
  * @param body - the domain's in-transaction mutation.
  */
@@ -151,10 +178,25 @@ export async function transactSidecar<T, C>(
   writer: SidecarWriter<T, C>,
   body: (state: T) => T | null | Promise<T | null>,
 ): Promise<void> {
+  await transactSidecarOn(fileSidecarMedium(writer.io, writer.path, writer.fence), writer, body)
+}
+
+/**
+ * The medium form of {@link transactSidecar}: one implementation for every
+ * carrier (the file writer above and the v2 store domains, SYS-G4-R7).
+ * @param medium - where the body lives.
+ * @param writer - the sidecar, its decode/encode and its corrupt-body posture.
+ * @param body - the domain's in-transaction mutation.
+ */
+export async function transactSidecarOn<T, C>(
+  medium: SidecarMedium,
+  writer: Omit<SidecarWriter<T, C>, 'io' | 'path' | 'fence'>,
+  body: (state: T) => T | null | Promise<T | null>,
+): Promise<void> {
   const report = (stage: SidecarStage, message: string | undefined): void => {
     if (message !== undefined) writer.report?.(stage, message)
   }
-  await transactFenced(writer.io, writer.path, writer.fence, async (current) => {
+  await medium.transact(async (current) => {
     let state: T
     if (current === null) {
       state = writer.fresh()
@@ -182,7 +224,7 @@ export async function transactSidecar<T, C>(
         // quarantine-heal: the rescue copy is attempted BEFORE anything is
         // written. Its failure keeps the freeze (and says so where the domain
         // has a message) because the on-disk bytes are the only recovery source.
-        const copied = await writer.io.writeText(`${writer.path}.corrupt`, current).then(() => true, () => false)
+        const copied = await medium.quarantine(current)
         if (!copied) {
           report('quarantine-failed', writer.messages?.quarantineFailed?.(decoded.cause))
           return current

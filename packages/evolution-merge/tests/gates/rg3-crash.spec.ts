@@ -5,18 +5,11 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { MergeUnitTransactions, type UnitBackend } from '../support/unit.ts'
+import { readCommitReceipts } from '../../src/commit-receipt.ts'
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { spawnTsx } from '@deepseek-ai/dsh-evolution-test-support/tsx-launcher'
 
 const POINTS = ['prepared', 'target-pending', 'target-applied', 'target-written', 'source-archiving', 'sources-archived', 'unit-written', 'committed'] as const
-
-async function waitFor(path: string, timeoutMs: number): Promise<string> {
-  const end = Date.now() + timeoutMs
-  while (Date.now() < end) {
-    try { return await readFile(path, 'utf8') } catch { await new Promise(resolve => setTimeout(resolve, 25)) }
-  }
-  throw new Error('timeout waiting for ' + path)
-}
 
 async function waitForPid(path: string, timeoutMs: number): Promise<number> {
   const end = Date.now() + timeoutMs
@@ -79,6 +72,10 @@ await tx.commit(p.prepared)
       expect(alpha, 'target after').toBe('new')
       expect(beta, 'source archived').toBeNull()
     }
+    // DCR-36: there is no merge/receipts writer any more, so even a force-kill
+    // cannot leave a half-written commit receipt; the durable unit facts project.
+    expect(await readdir(join(home, 'merge', 'receipts')).catch(() => [])).toEqual([])
+    expect(await readCommitReceipts(nodeEvolutionIo(), home)).toHaveLength(point === 'committed' ? 1 : 0)
     const treeBackend: UnitBackend = {
       async readSkill(name) { return await readFile(join(home, 'tree', name), 'utf8').catch(() => null) },
       async readSupportFile() { return null },
@@ -100,6 +97,10 @@ await tx.commit(p.prepared)
     expect(recovered.ok, recovered.ok ? '' : recovered.message).toBe(true)
     expect(await readFile(join(home, 'tree', 'alpha'), 'utf8').catch(() => null)).toBe(point === 'committed' || point === 'unit-written' || point === 'sources-archived' ? 'new' : 'old')
     expect(await readFile(join(home, 'tree', 'beta'), 'utf8').catch(() => null)).toBe(point === 'committed' || point === 'unit-written' || point === 'sources-archived' ? null : 'beta')
+    // Settlement wrote the evidence, so the receipt becomes readable; a rolled-back
+    // point has no committed unit and therefore no receipt.
+    const settled = point === 'committed' || point === 'unit-written' || point === 'sources-archived'
+    expect(await readCommitReceipts(nodeEvolutionIo(), home)).toHaveLength(settled ? 1 : 0)
 }
 for (const point of POINTS) it('force-kills at ' + point, () => crashAt(point), 60_000)
 it('force-kills at unit-written (literal)', () => crashAt('unit-written'), 60_000)

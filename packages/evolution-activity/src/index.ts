@@ -20,6 +20,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { EvolutionIoLike, EvolutionPlanAppliedEvent, EvolutionReviewCompletedEvent } from '@deepseek-ai/dsh-evolution-core'
 import { homeFenceFrom, evolutionHome, evolutionIoAdapter, transactIo, graphemeCount, truncateGraphemes, REVIEW_TEXT_PREVIEW_GRAPHEMES } from '@deepseek-ai/dsh-evolution-core'
+import { normalizeSkillStatsReviews, summarizeSkillStatsReviews, type SkillStatsReview, type SkillStatsReviewSummary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { join } from 'node:path'
 
 /** One persisted plan outcome (payload v2 of `evolution/plan-applied`). */
@@ -236,11 +237,23 @@ function readActivityEnvelope(raw: string | null): ActivityEnvelope {
 }
 
 function activityRecordsOf(items: readonly unknown[]): EvolutionActivityRecord[] {
-  const isCount = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value)
-  // `at` is epoch-ms (finite number) — a hand-edited NaN/missing timestamp
-  // would render as "Invalid Date" in every report.
+  // SYS-G11-REPLAY (DCR-26): THIS reader is the single numeric validator for
+  // activity records. The replay leaderboard is the numeric consumer that used
+  // to re-clamp every counter after this read (`count`/`countOr` in
+  // `toPlan`); the domain is enforced here instead, once: a counter is a finite,
+  // NON-NEGATIVE number. A negative value is a malformed row (a counter cannot
+  // be negative) and is dropped at the boundary like NaN/∞, so readers consume
+  // the validated record verbatim instead of normalising it a second time.
+  const isCount = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value) && value >= 0
+  // `at` is epoch-ms (finite number, any sign) — a hand-edited NaN/missing
+  // timestamp would render as "Invalid Date" in every report.
   const isTimestampEpochMs = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value)
   const isOptionalCount = (value: unknown): boolean => value === undefined || isCount(value)
+  // The replay projection takes these two string fields directly (policyId
+  // fallback and the failure text), so their domain belongs to the same
+  // boundary: a hand-edited non-string is a malformed row, not a value a reader
+  // has to defensively re-type.
+  const isOptionalString = (value: unknown): boolean => value === undefined || typeof value === 'string'
   return items.filter((item): item is EvolutionActivityRecord =>
     typeof item === 'object' && item !== null
     && typeof (item as EvolutionActivityRecord).planId === 'string'
@@ -262,7 +275,11 @@ function activityRecordsOf(items: readonly unknown[]): EvolutionActivityRecord[]
     && isOptionalCount((item as EvolutionActivityRecord).estimatedInputChars)
     // 0.10.0: the evidence-class dimension is a count like its siblings — a hand-edited sidecar
     // that puts a string here is dropped, not half-parsed into a report that renders it raw.
-    && isOptionalCount((item as EvolutionActivityRecord).evidenceClassReports))
+    && isOptionalCount((item as EvolutionActivityRecord).evidenceClassReports)
+    // SYS-G11-REPLAY: same boundary ownership for the two optional strings the
+    // replay projection consumes verbatim (see isOptionalString above).
+    && isOptionalString((item as EvolutionActivityRecord).policyFingerprint)
+    && isOptionalString((item as EvolutionActivityRecord).executionError))
 }
 
 export function parseActivityContent(raw: string | null): EvolutionActivityRecord[] {
@@ -351,6 +368,46 @@ export async function loadActivityState(root: string, io: EvolutionIoLike): Prom
     reviews: reviewRecordsOf(envelope.reviews),
     corrupt: envelope.verdict === 'unreadable',
     foreignVersion: envelope.verdict === 'foreign',
+  }
+}
+
+/**
+ * The ONE read-only query view of the sidecar for out-of-package consumers
+ * (SYS-G10-READSEAM).
+ *
+ * The host page and the stats projections used to parse the same file
+ * themselves and re-validate the same fields, so three readers could disagree
+ * about one sidecar. This is the reader they consume: the records, the review
+ * rows and the stats-model projection come from ONE parse, and the verdict says
+ * which kind of read it was (a corrupt sidecar must not look like an empty one).
+ */
+export interface ActivityQuery {
+  readonly verdict: 'absent' | 'readable' | 'foreign' | 'unreadable'
+  readonly records: EvolutionActivityRecord[]
+  readonly reviews: EvolutionReviewActivityRecord[]
+  /** The review rows in the UI/stats model (validated here, never in the browser). */
+  readonly statsReviews: SkillStatsReview[]
+  /** Summary over every retained review row; absent when none are retained. */
+  readonly statsReviewSummary?: SkillStatsReviewSummary
+}
+
+/**
+ * Read the sidecar as the one query view every consumer renders.
+ * @param root - the evolution state root (the sidecar lives under it).
+ * @param io - the IO provider to read through.
+ * @returns the parsed records/reviews, the stats projection and the read verdict.
+ */
+export async function loadActivityQuery(root: string, io: EvolutionIoLike): Promise<ActivityQuery> {
+  const raw = await io.readText(activityFile(root))
+  const envelope = readActivityEnvelope(raw)
+  const statsReviews = normalizeSkillStatsReviews(envelope.reviews)
+  const statsReviewSummary = summarizeSkillStatsReviews(statsReviews)
+  return {
+    verdict: envelope.verdict,
+    records: activityRecordsOf(envelope.items),
+    reviews: reviewRecordsOf(envelope.reviews),
+    statsReviews,
+    ...(statsReviewSummary === undefined ? {} : { statsReviewSummary }),
   }
 }
 

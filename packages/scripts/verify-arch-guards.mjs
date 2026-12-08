@@ -1486,6 +1486,12 @@ function probedServiceKeysIn(text) {
   const out = []
   for (const match of text.matchAll(/ctx\.get\(\s*'([A-Za-z][\w.]*)'\s*\)/g)) out.push(match[1])
   for (const match of text.matchAll(/ctx\.get\(\s*"([A-Za-z][\w.]*)"\s*\)/g)) out.push(match[1])
+  // SYS-G12 dispatch: a handler may reach the service through the optional context
+  // (`context.ctx?.get('evolutionReplay')`) instead of the non-optional `ctx.get`.
+  // That is still the same probe; without this form a REAL probe read as absent
+  // and N10b told the tree to drop a live declaration.
+  for (const match of text.matchAll(/\bctx\?\.get(?:\?\.)?\(\s*'([A-Za-z][\w.]*)'\s*\)/g)) out.push(match[1])
+  for (const match of text.matchAll(/\bctx\?\.get(?:\?\.)?\(\s*"([A-Za-z][\w.]*)"\s*\)/g)) out.push(match[1])
   // Client halves probe an optional platform seat through `get?.(...)` on a cast ctx
   // (e.g. `(ctx as { get?: ... }).get?.('configForms')`); without this form a
   // REAL probe looked unprobed to N10b once comments stopped counting (GAP-04).

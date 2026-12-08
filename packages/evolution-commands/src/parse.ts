@@ -1,15 +1,14 @@
 /**
- * F-4/G7.4 (C7): the ONE parser for the /evolution command surface.
+ * SYS-G12-PARSER: the ONE command-line parser for the `/evolution` surface.
  *
- * The surface used to answer each subcommand with its own regex (`^params(?: --group ([a-z-]+))?(?: --json)?$`
- * and nine siblings), so `params --json --group review` and `params --group=review` were refused as
- * "not a subcommand", while a sibling regex accepted `=` — and a mistyped group name degraded into the
- * generic error instead of the one that lists the known groups.
- *
- * This parser is order- and `=`-tolerant, matches the subcommand name case-insensitively, keeps a flag
- * VALUE's case intact (the domain layer is the one that validates it), and answers a SYNTAX failure when a
- * declared value flag is left without its value (F-3: `extract --start 3` must not read
- * `--expect 3` as the value).
+ * The surface used to own two independent parsers: this file (the host route's
+ * string form, table-driven, answering `ParseFailure` kinds) and
+ * `command-catalog.ts`'s `parseCommand` (the argv form merge uses, answering
+ * usage strings). Both re-implemented tokenising, `--flag=value` splitting,
+ * value consumption and declared-flag validation, so a rule fixed in one could
+ * silently stay broken in the other. The algorithm lives here once
+ * ({@link tokenizeCommandLine}, {@link walkFlags}, {@link countDeclaration});
+ * each surface keeps only its own declaration lookup and its own answer shape.
  *
  * @module @deepseek-ai/dsh-evolution-commands/parse
  */
@@ -57,7 +56,7 @@ export function isParseFailure(result: ParsedCommand | ParseFailure): result is 
  * @param input - the text after `/evolution`.
  * @returns the tokens, in order.
  */
-function tokenize(input: string): string[] {
+export function tokenizeCommandLine(input: string): string[] {
   const tokens: string[] = []
   let current = ''
   let quoted = false
@@ -73,6 +72,104 @@ function tokenize(input: string): string[] {
   return tokens
 }
 
+/** One flag as a declaration states it (the two def shapes agree on these fields). */
+export interface ArgvFlagDeclaration {
+  readonly name: string
+  readonly kind: 'boolean' | 'value'
+}
+
+/** The outcome of walking tokens against a flag resolver. */
+export type FlagWalk =
+  | { readonly ok: true; readonly flags: Map<string, string | true>; readonly positionals: string[] }
+  | { readonly ok: false; readonly kind: 'missing-value'; readonly flag: string }
+  | { readonly ok: false; readonly kind: 'unknown-flag' | 'boolean-value'; readonly flag: string }
+
+/**
+ * Walk argv TOKENS into flags + positionals. This is the shared parsing core:
+ * `--name value`, `--name=value`, bare boolean flags, quoted values already
+ * tokenised by {@link tokenizeCommandLine}.
+ *
+ * @param tokens - the tokens after the command's `words`.
+ * @param flagOf - the declaration's flag lookup; `undefined` means undeclared.
+ * @param strict - reject an undeclared flag DURING the walk (the catalog
+ * parser's contract). The host parser walks permissively (a value-flag union
+ * decides consumption) and validates the declaration afterwards, which keeps
+ * `params --bogus x` answering the arity/flag failure its table implies.
+ * @returns the walk result; a failure names the flag the declaration refused.
+ */
+export function walkFlags(
+  tokens: readonly string[],
+  flagOf: (name: string) => ArgvFlagDeclaration | undefined,
+  options: { readonly strictUnknown?: boolean; readonly inlineOnBoolean?: 'store' | 'reject' } = {},
+): FlagWalk {
+  const strict = options.strictUnknown === true
+  const inlineOnBoolean = options.inlineOnBoolean ?? 'reject'
+  const flags = new Map<string, string | true>()
+  const positionals: string[] = []
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index]
+    if (token === undefined) continue
+    if (!token.startsWith('--')) { positionals.push(token); continue }
+    const equals = token.indexOf('=')
+    const name = (equals < 0 ? token : token.slice(0, equals)).slice(2)
+    const inline = equals < 0 ? undefined : token.slice(equals + 1)
+    const declared = flagOf(name)
+    if (strict && declared === undefined) return { ok: false, kind: 'unknown-flag', flag: name }
+    if (declared !== undefined && declared.kind === 'boolean') {
+      // A boolean flag is presence only. `--dry-run=false` used to be stored as
+      // the string "false", which every consumer's `=== true` read as false and
+      // executed the real write. The catalog's contract rejects the token; the
+      // host parser stores it and its declaration validator reports
+      // `dry-run=false` (its long-standing message).
+      if (inline !== undefined) {
+        if (inlineOnBoolean === 'reject') return { ok: false, kind: 'boolean-value', flag: name }
+        flags.set(name, inline)
+        continue
+      }
+      flags.set(name, true)
+      continue
+    }
+    if (inline !== undefined) { flags.set(name, inline); continue }
+    if (declared !== undefined) {
+      const next = tokens[index + 1]
+      if (next === undefined || next.startsWith('--')) return { ok: false, kind: 'missing-value', flag: name }
+      flags.set(name, next)
+      index += 1
+      continue
+    }
+    flags.set(name, true)
+  }
+  return { ok: true, flags, positionals }
+}
+
+/** The arity window one declaration states, in POSITIONAL terms. */
+export interface DeclarationArity {
+  /** Positionals already covered by the command's `words` (host form) — catalog passes 0. */
+  readonly base: number
+  readonly required: number
+  readonly max: number
+}
+
+/**
+ * Count the declaration's positional window.
+ * @param flags - how many positionals are required.
+ * @param variadic - whether the tail accepts unlimited positionals.
+ * @param positionalLength - how many positional declarations exist.
+ * @param base - how many leading positionals the command's `words` already consumed.
+ * @returns the arity window the walk must fit.
+ */
+export function declarationArity(required: boolean[], variadic: boolean, positionalLength: number, base: number): DeclarationArity {
+  return {
+    base,
+    required: base + required.filter(Boolean).length,
+    max: base + (variadic ? Number.POSITIVE_INFINITY : positionalLength),
+  }
+}
+
+/** Whether one walked positional count fits the declaration window. */
+export function arityAccepting(count: number, arity: DeclarationArity): boolean {
+  return count >= arity.required && count <= arity.max
+}
 
 /**
  * Parse one command line into its name, flags and positionals.
@@ -80,30 +177,20 @@ function tokenize(input: string): string[] {
  * @returns the parsed command, or the syntax failure that refused it.
  */
 export function parseSubcommand(input: string): ParsedCommand | ParseFailure {
-  const [first, ...rest] = tokenize(input)
+  const tokens = tokenizeCommandLine(input)
+  const [first, ...rest] = tokens
   // Destructured, not indexed: `noUncheckedIndexedAccess` is on for this tree, so `tokens[0]` is
   // `string | undefined` and every read would need a guard (the CI build line proved it).
   if (first === undefined) return { kind: 'unknown-subcommand', name: '' }
   const name = first.toLowerCase()
-  const flags = new Map<string, string | true>()
-  const positionals: string[] = []
-  for (let index = 0; index < rest.length; index += 1) {
-    const token = rest[index]
-    if (token === undefined) continue
-    if (!token.startsWith('--')) { positionals.push(token); continue }
-    // Flags are stored WITHOUT their `--` (callers read `flags.get('group')`).
-    const equals = token.indexOf('=')
-    const flag = (equals < 0 ? token : token.slice(0, equals)).slice(2)
-    if (equals >= 0) {
-      flags.set(flag, token.slice(equals + 1))
-      continue
-    }
-    if (!VALUE_FLAGS.includes(flag)) { flags.set(flag, true); continue }
-    const next = rest[index + 1]
-    if (next === undefined || next.startsWith('--')) return { kind: 'missing-value', name, flag }
-    flags.set(flag, next)
-    index += 1
+  // The host walk is permissive: the def is resolved FROM the positionals, and
+  // only then can its declared flags judge an unknown one.
+  const walked = walkFlags(rest, flag => VALUE_FLAGS.includes(flag) ? { name: flag, kind: 'value' } : { name: flag, kind: 'boolean' }, { inlineOnBoolean: 'store' })
+  if (!walked.ok) {
+    return { kind: walked.kind === 'missing-value' ? 'missing-value' : 'unknown-flag', name, flag: walked.flag }
   }
+  const flags = walked.flags
+  const positionals = walked.positionals
   // K1-07: a flag the resolved command does not declare is a SYNTAX failure, not
   // a silently accepted boolean. Resolution uses the same table dispatch uses.
   const def = hostCommandDefForCommand({ name, positionals })
@@ -111,12 +198,8 @@ export function parseSubcommand(input: string): ParsedCommand | ParseFailure {
   // handlers read `positionals` instead of slicing the raw line.
   if (def !== undefined && def.forwards !== true) {
     // `words` beyond the first consume positional tokens (maintain status <id>).
-    const base = def.words.length - 1
-    const required = base + def.positional.filter(item => item.required).length
-    const max = base + (def.positional.some(item => item.variadic === true) ? Number.POSITIVE_INFINITY : def.positional.length)
-    if (positionals.length < required || positionals.length > max) return { kind: 'unknown-subcommand', name }
-  }
-  if (def !== undefined && def.forwards !== true) {
+    const arity = declarationArity(def.positional.map(item => item.required), def.positional.some(item => item.variadic === true), def.positional.length, def.words.length - 1)
+    if (!arityAccepting(positionals.length, arity)) return { kind: 'unknown-subcommand', name }
     const allowed = new Set(def.flags.map(flag => flag.name))
     for (const flag of flags.keys()) {
       if (!allowed.has(flag)) return { kind: 'unknown-flag', name, flag }

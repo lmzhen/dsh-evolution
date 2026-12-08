@@ -80,29 +80,43 @@ async function readPackageManifest(packageDir) {
   return JSON.parse(raw)
 }
 
-/** v31 INST-01: the profile manifest and the install journal are the two
- * files whose loss or truncation misleads every later install/uninstall
- * decision (the manifest carries every bundle row; the journal carries the
- * preset-ownership record) — write them through the same tmp+rename
- * discipline the yml assets already get (F-354), so a crash mid-write cannot
- * leave a truncated file for the next boot to choke on. */
-async function writeManifestAtomic(manifestPath, contents) {
-  // v32 REG-02: the parent directory may not exist yet (agent-mode installs
-  // journal into profiles/<p>/ without ever running ensureProfile) — create
-  // it before the tmp write, or the ENOENT aborts the install AFTER the
-  // preset is already on disk.
-  await mkdir(dirname(manifestPath), { recursive: true })
-  const tmp = `${manifestPath}.${process.pid}.tmp`
+/** The ONE atomic file write of the installer (SYS-G14-TRANSACTION: the two
+ * tmp+rename helpers this used to be are one mechanism).
+ *
+ * v31 INST-01: the profile manifest and the install journal are the two files
+ * whose loss or truncation misleads every later install/uninstall decision (the
+ * manifest carries every bundle row; the journal carries the preset-ownership
+ * record), and the profile seed files (cordis.patch.yml / pnpm-workspace.yaml)
+ * have the same failure shape. All of them go through this ONE tmp+rename
+ * discipline, so a crash mid-write cannot leave a truncated file for the next
+ * boot to choke on (F-354). */
+async function writeFileAtomic(file, contents) {
+  // v32 REG-02: the parent directory may not exist yet (an install journals
+  // into profiles/<p>/ before any seed file exists) — create it before the tmp
+  // write, or the ENOENT aborts the install AFTER packages are already copied.
+  await mkdir(dirname(file), { recursive: true })
+  const tmp = `${file}.${process.pid}.tmp`
   await writeFile(tmp, contents)
-  await rename(tmp, manifestPath)
+  await rename(tmp, file)
 }
 
 /**
- * Read the profile manifest for a WRITE decision. A missing manifest is the
- * fresh-home shape; a present but unparsable one is corruption and must stop
- * install/uninstall before any package is moved (P2-34).
+ * The profile state a WRITE decision needs, read ONCE (SYS-G14-MANIFEST).
+ *
+ * The install path used to read the same package.json twice: the tolerant
+ * `detectInstalledBundles` sweep (which also decided the host/all exclusion)
+ * and the strict manifest read (which decided mixed-family refusal). Two reads
+ * are two snapshots: a concurrent editor could make the decision and the write
+ * disagree. This is the one reader; every judgment below is a pure function of
+ * its result.
+ *
+ * @param profileDir - the profile directory.
+ * @returns `{ manifest, bundles, dependencies, raw }`, or `null` for the
+ *   fresh-home shape (no manifest at all).
+ * @throws when the manifest exists but cannot be read or parsed: a corrupt
+ *   profile must stop install/uninstall BEFORE any package is moved (P2-34).
  */
-function readProfileManifestStrict(profileDir) {
+export function readProfileState(profileDir) {
   const manifestPath = join(profileDir, 'package.json')
   if (!existsSync(manifestPath)) return null
   let raw
@@ -111,11 +125,17 @@ function readProfileManifestStrict(profileDir) {
   } catch (error) {
     throw new Error(`install-layered: cannot read the profile manifest ${manifestPath} (${error instanceof Error ? error.message : String(error)}); refusing to modify the profile`)
   }
+  let manifest
   try {
-    return JSON.parse(raw)
+    manifest = JSON.parse(raw)
   } catch (error) {
     throw new Error(`install-layered: the profile manifest ${manifestPath} is corrupt (${error instanceof Error ? error.message : String(error)}); refusing to modify the profile. Repair or remove the file first.`)
   }
+  const bundles = Array.isArray(manifest?.dsh?.profile?.bundles) ? manifest.dsh.profile.bundles : []
+  const dependencies = manifest?.dependencies !== null && typeof manifest?.dependencies === 'object' && !Array.isArray(manifest?.dependencies)
+    ? manifest.dependencies
+    : {}
+  return { manifest, bundles, dependencies, raw }
 }
 
 /**
@@ -224,64 +244,91 @@ function profileSeed(profile) {
     : DEFAULT_SEED_TEMPLATE
 }
 
+/** The fresh-home manifest: the platform template's bundle list plus the keys
+ * upstream `initProfile` writes. A literal on purpose — verify-platform-contract
+ * compares this object key by key with the platform's `initProfile` seed. */
+function seedProfileManifest(profile) {
+  const seed = profileSeed(profile)
+  return {
+    name: `dsh-profile-${profile}`,
+    private: true,
+    dependencies: {},
+    dsh: {
+      profile: {
+        bundles: [...seed.bundles],
+      },
+    },
+  }
+}
+
 async function ensureProfile(home, profile) {
   const dir = profileDirectory(home, profile)
   await mkdir(dir, { recursive: true })
   const manifestPath = join(dir, 'package.json')
   if (!existsSync(manifestPath)) {
-    const seed = profileSeed(profile)
-    // v31 INST-01: the seed write is atomic like every other manifest write.
-    await writeManifestAtomic(manifestPath, JSON.stringify({
-      name: `dsh-profile-${profile}`,
-      private: true,
-      dependencies: {},
-      dsh: {
-        profile: {
-          bundles: [...seed.bundles],
-        },
-      },
-    }, null, 2) + '\n')
+    // v31 INST-01: the seed write is atomic like every other profile write.
+    await writeFileAtomic(manifestPath, JSON.stringify(seedProfileManifest(profile), null, 2) + '\n')
   }
   const patchPath = join(dir, 'cordis.patch.yml')
-  if (!existsSync(patchPath)) await atomicSeedWrite(patchPath, '[]\n')
+  if (!existsSync(patchPath)) await writeFileAtomic(patchPath, '[]\n')
   const workspacePath = join(dir, 'pnpm-workspace.yaml')
   if (!existsSync(workspacePath)) {
-    await atomicSeedWrite(workspacePath, 'packages:\n  - .\n\nnodeLinker: hoisted\nautoInstallPeers: false\n')
+    await writeFileAtomic(workspacePath, 'packages:\n  - .\n\nnodeLinker: hoisted\nautoInstallPeers: false\n')
   }
   return dir
 }
 
-/** A8 (audit P2-22b): seed files are written tmp+rename ATOMIC, like every
- * other profile write. The former in-place `writeFile` meant one crash inside
- * the tiny seed window left a zero/partial-byte `cordis.patch.yml` that every
- * later run sees as present and never heals — and the platform aborts boot on
- * an unparsable patch file, permanently. */
-async function atomicSeedWrite(file, contents) {
-  const tmp = `${file}.tmp-${process.pid}-${Date.now().toString(36)}`
-  await writeFile(tmp, contents)
-  await rename(tmp, file)
+/**
+ * The install decision as a pure function of the one profile state.
+ *
+ * Replaces the tolerant `detectInstalledBundles` sweep plus the strict manifest
+ * read (two snapshots of the same file). It refuses the same mixed forms with
+ * the same messages the two reads produced.
+ * @param state - `readProfileState(profileDir)`'s result (or null).
+ * @param options.mode - the requested install mode.
+ * @param options.profile - the profile name (for the message).
+ * @returns The state it judged (null stays the fresh-home shape).
+ */
+export function assertInstallable(state, { mode, profile }) {
+  if (state === null) return null
+  const directSiblings = directFamilyDependencies(state.manifest)
+  if (directSiblings.length > 0) {
+    throw new Error(`install-layered: profile "${profile}" already pins family implementation packages directly (${directSiblings.join(', ')}). Installing another form would create a mixed family. Run --repair first.`)
+  }
+  if (mode !== 'all' && familyAllBundleRows(state.bundles).length > 0) {
+    throw new Error(`install-layered: profile "${profile}" already carries an evolution-all bundle (${familyAllBundleRows(state.bundles).join(', ')}). evolution-all is the DEFAULT full-functionality install; host would double-mount its infra rows. Uninstall all first.`)
+  }
+  if (mode === 'all' && hasBundleRow(state.bundles, 'dsh-evolution-host')) {
+    throw new Error(`install-layered: profile "${profile}" already carries the host bundle; evolution-all and host cannot co-exist. Uninstall host first.`)
+  }
+  return state
 }
 
-async function installBundlePackage(profileDir, bundleName) {
-  const manifest = JSON.parse(await readFile(join(profileDir, 'package.json'), 'utf8'))
-  manifest.dsh ??= {}
-  manifest.dsh.profile ??= { bundles: [] }
-  const bundles = Array.isArray(manifest.dsh.profile.bundles)
-    ? manifest.dsh.profile.bundles
-    : []
+/**
+ * Apply one bundle install to an in-memory manifest (SYS-G14-MANIFEST: the
+ * final write is ONE atomic write of this result, not a second read-modify-write
+ * of the file the decision was made on).
+ * @param manifest - the profile manifest to extend (mutated on a shallow copy).
+ * @param bundleName - the bundle row to mount.
+ * @returns the next manifest plus what the journal must record.
+ */
+export function withBundleRow(manifest, bundleName) {
+  const next = { ...manifest }
+  next.dsh = { ...(next.dsh ?? {}) }
+  next.dsh.profile = { ...(next.dsh.profile ?? {}) }
+  const bundles = Array.isArray(next.dsh.profile.bundles) ? [...next.dsh.profile.bundles] : []
   if (!bundles.includes(bundleName)) bundles.push(bundleName)
-  manifest.dsh.profile.bundles = bundles
+  next.dsh.profile.bundles = bundles
   // D-3 (v18): a mounted bundle row MUST also be pinned in `dependencies`
   // (the repo's own verify-profile-bundles guard treats a row without a
   // dependency as a phantom row, and a later pnpm install would prune the
   // hand-copied packages). Pin exactly: the platform updates this one bundle,
   // so a range here could resolve a different family later.
   const version = familyVersion()
-  manifest.dependencies ??= {}
-  const addedDependency = !Object.prototype.hasOwnProperty.call(manifest.dependencies, bundleName)
-  manifest.dependencies[bundleName] = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version) ? version : '*'
-  await writeManifestAtomic(join(profileDir, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
-  return { addedDependency, dependencyRange: manifest.dependencies[bundleName] }
+  next.dependencies = { ...(next.dependencies ?? {}) }
+  const addedDependency = !Object.prototype.hasOwnProperty.call(next.dependencies, bundleName)
+  next.dependencies[bundleName] = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version) ? version : '*'
+  return { manifest: next, addedDependency, dependencyRange: next.dependencies[bundleName] }
 }
 
 /** The package tail the family rules key on (`@scope/dsh-evolution-ui` -> dsh-evolution-ui). */
@@ -302,6 +349,39 @@ function isAllPackage(name) {
 /** The all/host/preset bundle rows are install units, not implementation packages. */
 function isFamilyBundle(name) {
   return EVOLUTION_BUNDLE_TAILS.some(bundle => packageTail(name) === bundle)
+}
+
+/** P1-2: the ONE bundle-row matcher (exact-segment tail, scope-agnostic). */
+function bundleTailOf(name) {
+  const trimmed = String(name).trim()
+  return trimmed.slice(trimmed.lastIndexOf('/') + 1)
+}
+
+function hasBundleRow(bundles, tail) {
+  return bundles.some(entry => typeof entry === 'string' && bundleTailOf(entry) === tail)
+}
+
+/** Every evolution bundle row a profile state carries (pure; replaces the
+ * second manifest read `detectInstalledBundles` used to do). */
+function familyBundleRows(bundles) {
+  return bundles.filter((entry) => {
+    if (typeof entry !== 'string') return false
+    return EVOLUTION_BUNDLE_TAILS.some(tail => bundleTailOf(entry) === tail)
+  })
+}
+
+/** The evolution-all rows (pure). */
+function familyAllBundleRows(bundles) {
+  return familyBundleRows(bundles).filter(name => bundleTailOf(name) === 'dsh-evolution-all')
+}
+
+/** The family implementation packages pinned directly on a manifest (pure):
+ * a mixed form the install refuses before touching the tree. */
+function directFamilyDependencies(manifest) {
+  return [...new Set([
+    ...Object.keys(manifest?.dependencies ?? {}),
+    ...Object.keys(manifest?.optionalDependencies ?? {}),
+  ])].filter(name => isFamilyPackage(name) && !isFamilyBundle(name))
 }
 
 /**
@@ -449,7 +529,7 @@ async function repairProfileUnlocked(options = {}) {
       ...bundles.filter(name => typeof name === 'string' && !isFamilyPackage(name)),
       allBundle,
     ]
-    await writeManifestAtomic(manifestPath, JSON.stringify(manifest, null, 2) + '\n')
+    await writeFileAtomic(manifestPath, JSON.stringify(manifest, null, 2) + '\n')
     await writeInstallJournal(profileDir, {
       version: 2,
       mode: 'pnpm-bundle',
@@ -539,7 +619,7 @@ async function writeInstallJournal(profileDir, journal) {
   // v31 INST-01: the journal drives INST-03/04 uninstall decisions — atomic
   // like the manifest, so a crash cannot leave a truncated journal that
   // misreports what the installer owns.
-  await writeManifestAtomic(join(profileDir, INSTALL_JOURNAL), JSON.stringify(journal, null, 2) + '\n')
+  await writeFileAtomic(join(profileDir, INSTALL_JOURNAL), JSON.stringify(journal, null, 2) + '\n')
 }
 
 async function readInstallJournal(profileDir) {
@@ -645,7 +725,9 @@ async function removeBundleFromProfile(profileDir, bundleName, options = {}) {
   const manifestPath = join(profileDir, 'package.json')
   // P1-1: the caller already read the strict manifest; re-reading it here was
   // one of the repeated reads between the claim and the write.
-  const manifest = options.manifest !== undefined ? options.manifest : (existsSync(manifestPath) ? readProfileManifestStrict(profileDir) : null)
+  // The caller already read the strict state; this fallback keeps the helper
+  // usable on its own (a single read either way).
+  const manifest = options.manifest !== undefined ? options.manifest : readProfileState(profileDir)?.manifest ?? null
   if (manifest === null) return false
   const bundles = manifest.dsh?.profile?.bundles
   if (!Array.isArray(bundles)) return false
@@ -668,7 +750,7 @@ async function removeBundleFromProfile(profileDir, bundleName, options = {}) {
       }
     }
   }
-  await writeManifestAtomic(manifestPath, JSON.stringify(manifest, null, 2) + '\n')
+  await writeFileAtomic(manifestPath, JSON.stringify(manifest, null, 2) + '\n')
   return true
 }
 
@@ -702,22 +784,25 @@ async function uninstallUnlocked(options = {}) {
   const profileDir = profileDirectory(home, profile)
   const result = { mode, home, profile, profileDir, removedBundle: null, removedPackages: 0, packagesKeptFor: [] }
   const journal = await readInstallJournal(profileDir)
-  // P1-1: ONE strict manifest read for the membership decision and the write.
-  const manifest = readProfileManifestStrict(profileDir)
-  const bundles = Array.isArray(manifest?.dsh?.profile?.bundles) ? manifest.dsh.profile.bundles : []
+  // SYS-G14-MANIFEST: ONE state read for the membership decision and the write
+  // (the old second `detectInstalledBundles` read was a second snapshot).
+  const state = readProfileState(profileDir)
+  const bundles = state?.bundles ?? []
 
   const bundleName = mode === 'all' ? BUNDLES.all : BUNDLES.host
   // D-17 (v18): report the real outcome in dry-run too.
   result.removedBundle = hasBundleRow(bundles, bundleTailOf(bundleName)) ? bundleName : null
   if (!dryRun && result.removedBundle !== null) {
-    await removeBundleFromProfile(profileDir, bundleName, { keepDependency: journal?.dependencyAdded === false, manifest })
+    await removeBundleFromProfile(profileDir, bundleName, { keepDependency: journal?.dependencyAdded === false, manifest: state?.manifest })
   }
   // D-2 (v18): delete the package set only when NO evolution bundle row remains.
   const tailOf = (name) => String(name).slice(String(name).lastIndexOf('/') + 1)
   const removedTails = new Set([tailOf(bundleName)])
-  const remaining = dryRun
-    ? detectInstalledBundles(profileDir, warnManifest).filter(name => !removedTails.has(tailOf(name)))
-    : detectInstalledBundles(profileDir, warnManifest)
+  const installedRows = familyBundleRows(bundles)
+  // SYS-G14-MANIFEST: the membership snapshot is the PRE-uninstall manifest, so
+  // the just-removed bundle must be filtered out in BOTH modes; keeping it made
+  // `remaining` non-empty forever and skipped package/journal cleanup.
+  const remaining = installedRows.filter(name => !removedTails.has(tailOf(name)))
   if (remaining.length > 0) {
     result.packagesKeptFor = remaining
   } else if (journal !== null && Array.isArray(journal.copied)) {
@@ -742,66 +827,6 @@ async function uninstallUnlocked(options = {}) {
   return result
 }
 
-/**
- * 0.3.54 (route B): is the target profile already carrying an evolution-all
- * bundle row? The full bundle and the layered Evolution preset are exclusive
- * on the model rows — returning the matched bundle names lets the installer
- * refuse up front with the choose-one guidance instead of the user reaching
- * the startup double-mount error.
- */
-
-/** D-1 (v18): every evolution bundle row in the profile, scope-agnostic
- * (exact-segment tail). Used by the three-way mutual-exclusion checks and by
- * uninstall to decide whether any bundle row would be left behind. */
-/** A8 (audit P2-21): install-path callers of `detectInstalledBundles` used the
- * silent default `warn`, so a PRESENT-but-unparsable profile manifest — the
- * corruption state this function exists to report — reached every exclusion
- * sweep as a silent empty list and the install proceeded on top of it. All
- * install-path sites pass this printer (the uninstall other-profile sweep
- * keeps its own callback). */
-function warnManifest(message) {
-  console.warn(`install-layered: warning — ${message}`)
-}
-
-/** P1-2: the ONE bundle-row matcher (exact-segment tail, scope-agnostic). */
-function bundleTailOf(name) {
-  const trimmed = String(name).trim()
-  return trimmed.slice(trimmed.lastIndexOf('/') + 1)
-}
-
-function hasBundleRow(bundles, tail) {
-  return bundles.some(entry => typeof entry === 'string' && bundleTailOf(entry) === tail)
-}
-
-export function detectInstalledBundles(profileDir, warn = () => {}) {
-  try {
-    const manifest = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8'))
-    const bundles = Array.isArray(manifest?.dsh?.profile?.bundles) ? manifest.dsh.profile.bundles : []
-    return bundles.filter((entry) => {
-      if (typeof entry !== 'string') return false
-      return EVOLUTION_BUNDLE_TAILS.some(tail => bundleTailOf(entry) === tail)
-    })
-  } catch (error) {
-    // v31 INST-01 + INST-07: a MISSING manifest is the legitimate fresh-home
-    // shape (reads as "no bundles", silently). A PRESENT but unparsable
-    // manifest is the corruption warn — a later reinstall would proceed on
-    // top of it.
-    const code = error instanceof Error && 'code' in error ? error.code : undefined
-    if (code !== undefined && code !== 'ENOENT') {
-      warn(`profile manifest at ${join(profileDir, 'package.json')} could not be parsed (${error instanceof Error ? error.message : String(error)}) — treating as no bundles installed; the profile may be corrupted`)
-    }
-    return []
-  }
-}
-
-/** Every bundle package name the profile's manifest mounts, scope-agnostic and as written — the
- * candidate list the base-patch resolver probes under that profile's `node_modules`.
- * @param profileDir - the profile directory.
- * @returns the bundle rows; empty when the manifest is missing or torn. */
-
-/** The family preset rows one profile patch carries, in table order.
- * @param patchText - the profile patch text.
- * @returns one `{ base, rowId }` per base whose row is present. */
 /**
  * Serialize install/uninstall/repair for one profile. The lock is a directory
  * next to the profile, so a crashed run can be detected and removed manually;
@@ -845,12 +870,6 @@ export async function uninstall(options = {}) {
   return await withProfileLock(home, profile, () => uninstallUnlocked(options))
 }
 
-export function detectInstalledAllBundle(profileDir) {
-  // P3 (v15/v16): exact-segment tail match — a loose substring would
-  // false-positive on `dsh-evolution-allowlist`.
-  return detectInstalledBundles(profileDir, warnManifest).filter(name => bundleTailOf(name) === 'dsh-evolution-all')
-}
-
 async function installUnlocked(options = {}) {
   const mode = options.mode ?? 'all'
   if (!MODES.has(mode)) throw new Error(`unknown mode ${mode}; expected one of ${[...MODES].join(', ')}`)
@@ -871,53 +890,46 @@ async function installUnlocked(options = {}) {
   }
 
   const bundleName = mode === 'all' ? BUNDLES.all : BUNDLES.host
-  const installedAll = detectInstalledAllBundle(profileDir)
-  if (mode !== 'all' && installedAll.length > 0) {
-    throw new Error(`install-layered: profile "${profile}" already carries an evolution-all bundle (${installedAll.join(', ')}). evolution-all is the DEFAULT full-functionality install; host would double-mount its infra rows. Uninstall all first.`)
-  }
+  // SYS-G14-MANIFEST: ONE manifest read for every install judgment. The
+  // decision itself is the pure `assertInstallable`; the write at the end is
+  // one `writeFileAtomic` of the in-memory result (no read-modify-write).
+  const state = readProfileState(profileDir)
+  assertInstallable(state, { mode, profile })
   const manifestPath = join(profileDir, 'package.json')
-  const existingManifest = readProfileManifestStrict(profileDir)
-  if (existingManifest !== null) {
-    const manifest = existingManifest
-    const existing = Array.isArray(manifest.dsh?.profile?.bundles) ? manifest.dsh.profile.bundles : []
-    const directSiblings = [...new Set([
-      ...Object.keys(manifest.dependencies ?? {}),
-      ...Object.keys(manifest.optionalDependencies ?? {}),
-    ])].filter(name => isFamilyPackage(name) && !isFamilyBundle(name))
-    if (directSiblings.length > 0) {
-      throw new Error(`install-layered: profile "${profile}" already pins family implementation packages directly (${directSiblings.join(', ')}). Installing another form would create a mixed family. Run --repair first.`)
-    }
-    if (mode === 'all' && existing.some(entry => typeof entry === 'string' && (entry === BUNDLES.host || entry.endsWith('/dsh-evolution-host')))) {
-      throw new Error(`install-layered: profile "${profile}" already carries the host bundle; evolution-all and host cannot co-exist. Uninstall host first.`)
-    }
-  }
 
   result.bundle = bundleName
   if (profileReady) await ensureProfile(home, profile)
-  const originalManifest = !dryRun && existsSync(manifestPath) ? await readFile(manifestPath, 'utf8') : undefined
+  // The pre-install manifest bytes for the rollback: the state's own bytes, or
+  // the seed `ensureProfile` just wrote byte-identically for a fresh profile.
+  const originalManifest = !dryRun
+    ? (state === null ? JSON.stringify(seedProfileManifest(profile), null, 2) + '\n' : state.raw)
+    : undefined
   const copied = await copyAllEvolutionPackages(profileDir, dryRun, { retainBackups: !dryRun })
   result.copied = copied.copies
   if (!dryRun) {
+    const committed = withBundleRow(state?.manifest ?? seedProfileManifest(profile), bundleName)
     try {
-      const dependencyInfo = await installBundlePackage(profileDir, bundleName)
+      // THE commit: one atomic manifest write (the decision's snapshot, extended
+      // in memory) followed by the journal.
+      await writeFileAtomic(manifestPath, JSON.stringify(committed.manifest, null, 2) + '\n')
       await writeInstallJournal(profileDir, {
         version: 1,
         mode: 'source-copy',
         scope: EVOLUTION_SCOPE,
         bundle: result.bundle,
-        dependencyAdded: dependencyInfo.addedDependency === true || priorJournal?.dependencyAdded === true,
-        dependencyRange: dependencyInfo.dependencyRange,
+        dependencyAdded: committed.addedDependency === true || priorJournal?.dependencyAdded === true,
+        dependencyRange: committed.dependencyRange,
         copied: [...new Set([...(Array.isArray(priorJournal?.copied) ? priorJournal.copied : []), ...result.copied.map(entry => entry.packageName)])],
         at: new Date().toISOString(),
       })
     } catch (error) {
       // The family install is one transaction: a failure after the copies
-      // restores both the previous package trees and the previous manifest, so
-      // a half-upgraded profile never loads mixed versions (SC2b-03).
+      // restores both the previous package trees and the previous manifest
+      // bytes, so a half-upgraded profile never loads mixed versions (SC2b-03).
       const restoreFailures = await restoreCopiedPackages(copied.backups, copied.backups)
       if (originalManifest !== undefined) {
         try {
-          await writeManifestAtomic(manifestPath, originalManifest)
+          await writeFileAtomic(manifestPath, originalManifest)
         } catch (manifestError) {
           restoreFailures.push('manifest: ' + (manifestError instanceof Error ? manifestError.message : String(manifestError)))
         }

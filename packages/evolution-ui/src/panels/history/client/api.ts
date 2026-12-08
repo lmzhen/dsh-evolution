@@ -10,7 +10,6 @@ import { ROUTES } from '@deepseek-ai/dsh-evolution-client-kit/generated/routes'
 import { failureMessage, requestJson } from '@deepseek-ai/dsh-evolution-client-kit/generated/route-client'
 import type { RouteFailure } from '@deepseek-ai/dsh-evolution-client-kit/generated/route-client'
 import type { SkillStatsSnapshot } from '@deepseek-ai/dsh-evolution-core/skills'
-import { parseSkillStats } from './stats-api.ts'
 
 /** Route paths: the generated mirror of the host's HOST_ROUTES (one declaration in core). */
 export const HOST_ROUTES = ROUTES['skill-history']
@@ -153,7 +152,9 @@ export function createSkillHistoryApi(fetchImpl: typeof fetch = fetch): SkillHis
   return {
     skills: async () => await request(HOST_ROUTES.skills) as readonly SkillRow[],
     versions: async (name: string) => await request(HOST_ROUTES.versions + '?name=' + encodeURIComponent(name)) as VersionsPayload,
-    stats: async () => parseSkillStats(await request(HOST_ROUTES.stats)),
+    // SYS-G10-READSEAM: the host's snapshot is the typed model (its review rows were already
+    // validated by the activity reader); the browser renders it as-is instead of re-validating it.
+    stats: async () => await request(HOST_ROUTES.stats) as SkillStatsSnapshot,
     diff: async (name: string, v: number) => await request(HOST_ROUTES.diff + '?name=' + encodeURIComponent(name) + '&v=' + String(v)) as VersionDiffRow,
     body: async (name: string, v: number) => await request(HOST_ROUTES.body + '?name=' + encodeURIComponent(name) + '&v=' + String(v)) as VersionBodyRow,
     undo: async (name: string, v?: number, unitId?: string) => {

@@ -14,6 +14,8 @@ import { FALLBACKS } from '@deepseek-ai/dsh-evolution-client-kit/generated/fallb
 import { NS, dictionaries } from './messages.ts'
 import { CSS, CSS_TAG_ID } from './styles.ts'
 import type { PanelFace } from './Panel.ts'
+/** The face this bundle registers: the workbench adds the store, the open events and the focus table. */
+type HistoryFace = Omit<PanelFace, 'subscribeOpen' | 'focus' | 'stats'>
 import { PANEL_ORDER } from './ids.ts'
 export { PANEL_ORDER }
 import { WorkbenchIcon, WorkbenchPage, WORKBENCH_CSS, WORKBENCH_ID, type WorkbenchFace } from './Workbench.ts'
@@ -75,17 +77,16 @@ export function apply(ctx: ClientContext): void {
     } catch { return () => {} }
   }
   const pendingT = bindLocale(ctx, SETTINGS_NS, settingsDictionaries, 'en', false).t
-  const historyFace = (t: Translate): PanelFace => ({
+  const historyFace = (t: Translate): HistoryFace => ({
     t,
     format: (key, values) => t(key, values),
     loadSkills: api.skills,
     loadVersions: api.versions,
-    loadStats: api.stats,
     loadDiff: api.diff,
     loadBody: api.body,
     undo: api.undo,
     // P1-12: this face is the uncontrolled default; the workbench overrides the
-    // controlled selection/search before rendering the panel.
+    // controlled selection/search and supplies the open-event subscription before rendering.
     selected: undefined,
     onSelect: () => {},
     query: '',
@@ -122,7 +123,7 @@ export function apply(ctx: ClientContext): void {
       store: workbenchStore,
       history: historyFace(t),
       pending: pendingFace(),
-      stats: { t, loadStats: api.stats },
+      stats: { loadStats: api.stats },
       hasView,
       subscribeViews,
       loadTaskCounts,

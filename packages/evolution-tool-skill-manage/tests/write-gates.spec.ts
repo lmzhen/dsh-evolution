@@ -650,12 +650,18 @@ describe('write gates: the confirmation MODE (0.12.0)', () => {
     })
   }
 
-  it('rejects a model-supplied staged_extract_plan outside approval replay (T1-02)', async () => {
+  // SYS-G9-PENDING: the old runner-only field is GONE from the model surface, so
+  // there is no "only accepted on replay" double-track guard to test. A raw
+  // `staged_extract_plan` on a model call is just an unknown argument, and the
+  // extract still refuses for the real reason: the model must provide items (and
+  // a persisted proposal id to apply one).
+  it('no longer accepts a raw staged_extract_plan; extract still requires items or a proposal id (T1-02 retired)', async () => {
     const { ctx } = await setup({ skillWriteConfirm: 'auto' })
     await createTarget(ctx, 'source')
     const refused = await callTool(ctx, { action: 'extract', name: 'source', staged_extract_plan: { source: 'source' } }, sessionOf(undefined))
     expect(valueOf(refused).ok).toBe(false)
-    expect(valueOf(refused).message).toContain('staged_extract_plan')
+    expect(valueOf(refused).message).toContain('extract 需要 extract items')
+    expect(valueOf(refused).message).not.toContain('staged_extract_plan')
   })
 })
 

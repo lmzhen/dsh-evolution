@@ -18,7 +18,7 @@ import { loadMergeState } from './state.ts'
 import { pairLedger } from './domain/pair-ledger.ts'
 import { applyFailureOutcome } from './failure-outcome.ts'
 import { presentStage, dropStage, type StageEntry } from './domain/stage-aggregate.ts'
-import { v4ToLegacy } from './domain/row-v4.ts'
+import { legacyViewOf } from './domain/row-v4.ts'
 import type { EvolutionIoLike, RunStage } from '@deepseek-ai/dsh-evolution-core'
 import { criteriaFrom } from './domain/engine-criteria.ts'
 import type { SkillCard } from './skill-card.ts'
@@ -215,7 +215,7 @@ export async function runScan(options: RunScanOptions): Promise<MergeRunReportDr
         const current = tx.rows().find(item => item.id === row.id)
         if (current === undefined) return null
         const moved = tx.transition(row.id, { type: 'failed', failure }, current.version)
-        return moved.ok && moved.row !== null ? v4ToLegacy(moved.row) : null
+        return moved.ok && moved.row !== null ? legacyViewOf(moved.row) : null
       })
       if (projected === null) { pairs.push(pairOf(row, candidate, 'failed', { failure: failureOf('decide', 'row changed before failure record') })); totals.failed += 1; continue }
       row = projected
@@ -229,7 +229,7 @@ export async function runScan(options: RunScanOptions): Promise<MergeRunReportDr
         if (current === undefined) return null
         const keepReason = round1.decision?.rationale?.trim()
         const moved = tx.transition(row.id, { type: 'skipped', ...(keepReason === undefined || keepReason === '' ? { reason: 'kept' } : { reason: keepReason }), origin: 'agent' }, current.version)
-        return moved.ok && moved.row !== null ? v4ToLegacy(moved.row) : null
+        return moved.ok && moved.row !== null ? legacyViewOf(moved.row) : null
       })
       if (projected === null) { pairs.push(pairOf(row, candidate, 'failed', { failure: failureOf('decide', 'row changed before keep record') })); totals.failed += 1; continue }
       row = projected
@@ -250,7 +250,7 @@ export async function runScan(options: RunScanOptions): Promise<MergeRunReportDr
         const current = tx.rows().find(item => item.id === row.id)
         if (current === undefined) return null
         const moved = tx.transition(row.id, event, current.version)
-        return moved.ok && moved.row !== null ? v4ToLegacy(moved.row) : null
+        return moved.ok && moved.row !== null ? legacyViewOf(moved.row) : null
       })
       if (projected === null) { pairs.push(pairOf(row, candidate, 'failed', { decision: mergeDecision, failure: failureOf('decide', 'row changed before pending record') })); totals.failed += 1; continue }
       row = projected
@@ -263,7 +263,7 @@ export async function runScan(options: RunScanOptions): Promise<MergeRunReportDr
       const current = tx.rows().find(item => item.id === row.id)
       if (current === undefined) return null
       const moved = tx.transition(row.id, { type: 'auto-approved', decision: mergeDecision!, target: mergeDecision!.target, ...(row.runId === undefined ? {} : { runId: row.runId }) }, current.version)
-      return moved.ok && moved.row !== null ? v4ToLegacy(moved.row) : null
+      return moved.ok && moved.row !== null ? legacyViewOf(moved.row) : null
     })
     if (approved === null) {
       pairs.push(pairOf(row, candidate, 'failed', { decision: mergeDecision, failure: failureOf('author', 'row changed before approve record') }))
@@ -285,7 +285,7 @@ export async function runScan(options: RunScanOptions): Promise<MergeRunReportDr
       const current = tx.rows().find(item => item.id === row.id)
       if (current === undefined) return null
       const moved = tx.transition(row.id, { type: 'staged', ...(stageEntry === undefined ? {} : { stagingRef: stageEntry.ref, stagingExpiresAt: stageEntry.expiresAt }) }, current.version)
-      return moved.ok && moved.row !== null ? v4ToLegacy(moved.row) : null
+      return moved.ok && moved.row !== null ? legacyViewOf(moved.row) : null
     })
     if (fused === null) {
       pairs.push(pairOf(row, candidate, 'failed', { decision: mergeDecision, failure: failureOf('author', 'row changed before staging record') }))

@@ -10,7 +10,7 @@ import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import type { MergeDecision, MergeRow } from './contracts.ts'
 import { pairLedger } from './domain/pair-ledger.ts'
 import { presentStage, type StageEntry } from './domain/stage-aggregate.ts'
-import { v4ToLegacy } from './domain/row-v4.ts'
+import { legacyViewOf } from './domain/row-v4.ts'
 import type { ScanRound2Outcome } from './scan-run.ts'
 import { recordRound2Outcome } from './round2-outcome.ts'
 import { attachRunToRow } from './domain/row-run.ts'
@@ -37,7 +37,7 @@ export async function stageApprovedRow(options: StageApprovedRowOptions): Promis
     const current = tx.rows().find(item => item.id === options.row.id)
     if (current === undefined) return null
     const moved = tx.transition(options.row.id, { type: 'staged', stagingRef: staged.entry.ref, stagingExpiresAt: staged.entry.expiresAt }, current.version)
-    return moved.ok && moved.row !== null ? v4ToLegacy(moved.row) : null
+    return moved.ok && moved.row !== null ? legacyViewOf(moved.row) : null
   })
   if (fused === null) return { ok: false, result: options.failure('row-changed', '行在暂存完成前被并发修改：' + options.row.id, '运行 /evolution merge status ' + options.row.id + ' 后重试', options.row.runId) }
   await presentStage(options.io, options.home, staged.entry)

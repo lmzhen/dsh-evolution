@@ -2,7 +2,7 @@
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import type { UnitEvidenceRecord } from '@deepseek-ai/dsh-evolution-core/write'
 import { readUnitReceipt } from '@deepseek-ai/dsh-evolution-core/write'
-import { readCommitReceipts, writeCommitReceipt } from './commit-receipt.ts'
+import { pairKeyOfEvidence, readCommitReceipts } from './commit-receipt.ts'
 import { mergeReportPath, readMergeReport, writeMergeReport } from './report.ts'
 import { pairLedger, readPairLedgerV4 } from './domain/pair-ledger.ts'
 import { readAllStages, readStageTree, writeStageIndex } from './domain/stage-aggregate.ts'
@@ -67,7 +67,11 @@ export async function projectRecoveredUnit(options: {
   const rowDecisionTarget = row !== undefined && 'decision' in row ? row.decision.target : undefined
   const target = rowTarget ?? rowDecisionTarget ?? unitReceipt?.target ?? receipt?.target ?? options.unitTarget
     ?? options.evidence.sources.find(source => source.absorbedInto !== '')?.absorbedInto
-  const pairKey = pairKeyHint ?? row?.pairKey ?? unitReceipt?.pairKey ?? receipt?.pairKey ?? options.unitPairKey ?? options.unitId
+  // DCR-36 batch A: the pair identity is derivable from the committed evidence
+  // itself, so a retry after the ledger row is gone (crash between row-remove and
+  // stage-drop) no longer depends on a projection-written receipt.
+  const pairKey = pairKeyHint ?? row?.pairKey ?? unitReceipt?.pairKey ?? receipt?.pairKey ?? options.unitPairKey
+    ?? (target === undefined ? undefined : pairKeyOfEvidence(options.evidence, target)) ?? options.unitId
   if (target === undefined) {
     return { ok: false, action: 'identity-unavailable', message: 'recovery has no authoritative target for unit ' + options.unitId + '; refusing to synthesize one' }
   }
@@ -83,17 +87,10 @@ export async function projectRecoveredUnit(options: {
   }
   const evidencePlan = (options.evidence as typeof options.evidence & { validationPlan?: { readonly planVersion: 1; readonly stageDigest: string; readonly revision: string } }).validationPlan
   const validationPlan = receipt?.validationPlan ?? evidencePlan
-  if (receipt === undefined) {
-    await options.onPhase?.('merge-receipt')
-    await writeCommitReceipt(options.io, options.home, {
-      runId: options.runId, unitId: options.unitId, evidenceSha256: evidenceSha,
-      target, create: options.evidence.target.created,
-      sources: options.evidence.sources.map(source => source.name),
-      archived: options.evidence.sources.filter(source => source.archived).map(source => source.name),
-      pairKey, at: options.now(),
-      ...(validationPlan === undefined ? {} : { validationPlan }),
-    })
-  }
+  // DCR-36 batch A: the commit receipt is a read-time projection of the unit
+  // facts, so recovery has nothing to write. The phase is kept as the idempotent
+  // projection boundary a crash can be retried from (rg2c matrix).
+  await options.onPhase?.('merge-receipt')
   const at = options.now()
   const recoveredPair: MergeReport['pairs'][number] = {
     id: row?.id ?? options.unitId,

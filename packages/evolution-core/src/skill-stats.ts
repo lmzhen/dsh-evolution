@@ -12,6 +12,7 @@
  */
 
 import type { SkillOperationId } from './skill-operations.ts'
+import { asRecord } from './guards.ts'
 
 /** One health dimension the aggregate view exposes for a skill. */
 export interface SkillHealthFacts {
@@ -158,6 +159,105 @@ export interface SkillStatsReviewSummary {
   readonly hitRoundLimit: number
   readonly avgRequests: number | null
   readonly avgToolCalls: number | null
+}
+
+/** One optional object boundary: a record, or null for any other value.
+ * The plain-object predicate itself is NOT re-spelled here (G7.1/A8: one home,
+ * evolution-core/src/guards.ts); only the null-shaped projection stays local. */
+function statsObjectOf(value: unknown): Record<string, unknown> | null {
+  return asRecord(value) ?? null
+}
+
+/** A finite non-negative count, or undefined (`0` is a measured zero). */
+function statsCount(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+}
+
+/** The finite number one row field carries, or null when it is not a measurement. */
+function statsNumberOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+/** The bounded report a review row carries, or undefined when it states none. */
+function statsReviewReportOf(value: unknown): SkillStatsReview['report'] | undefined {
+  const source = statsObjectOf(value)
+  if (source === null || typeof source.summary !== 'string') return undefined
+  const strings = (input: unknown): string[] => Array.isArray(input) ? input.filter((item): item is string => typeof item === 'string') : []
+  return { summary: source.summary, memoryChanged: source.memoryChanged === true, skillsChanged: strings(source.skillsChanged), unresolved: strings(source.unresolved) }
+}
+
+/**
+ * SYS-G10-READSEAM: the ONE validation of the activity sidecar's review rows,
+ * projected into the stats model.
+ *
+ * This lived in the UI host's stats projection, so every reader of the same
+ * sidecar re-implemented the kind/status/startedAt/finishedAt rules (and the
+ * browser guarded the payload one more time). A malformed row is SKIPPED — the
+ * review record is out-of-band editable, and an unparsable row must never crash
+ * the panel; the row that survives is typed.
+ * @param value - the raw `reviews` array (or anything a route carried).
+ * @returns the usable rows, in input order.
+ */
+export function normalizeSkillStatsReviews(value: unknown): SkillStatsReview[] {
+  if (!Array.isArray(value)) return []
+  const rows: SkillStatsReview[] = []
+  for (const raw of value) {
+    const source = statsObjectOf(raw)
+    if (source === null) continue
+    const reviewId = typeof source.reviewId === 'string' ? source.reviewId : ''
+    const report = statsReviewReportOf(source.report)
+    const kind = source.kind === 'memory' || source.kind === 'skill' || source.kind === 'combined' ? source.kind : undefined
+    const status = source.status === 'completed' || source.status === 'partial' || source.status === 'failed' || source.status === 'timeout' || source.status === 'aborted' ? source.status : undefined
+    const startedAt = statsNumberOrNull(source.startedAt)
+    const finishedAt = statsNumberOrNull(source.finishedAt)
+    if (reviewId === '' || kind === undefined || status === undefined || startedAt === null || finishedAt === null) continue
+    const requests = statsCount(source.requests)
+    const toolCalls = statsCount(source.toolCalls)
+    const waitCount = statsCount(source.waitCount)
+    const toolMode = source.toolMode === 'native' || source.toolMode === 'ptc' ? source.toolMode : undefined
+    const preset = typeof source.preset === 'string' && source.preset !== '' ? source.preset : undefined
+    rows.push({
+      reviewId,
+      kind,
+      status,
+      startedAt,
+      finishedAt,
+      ...(typeof source.partialReason === 'string' && source.partialReason !== '' ? { partialReason: source.partialReason } : {}),
+      ...(source.hitRoundLimit === true ? { hitRoundLimit: true } : {}),
+      ...(requests === undefined ? {} : { requests }),
+      ...(toolCalls === undefined ? {} : { toolCalls }),
+      ...(waitCount === undefined ? {} : { waitCount }),
+      ...(toolMode === undefined ? {} : { toolMode }),
+      ...(preset === undefined ? {} : { preset }),
+      ...(report === undefined ? {} : { report }),
+    })
+  }
+  return rows
+}
+
+/**
+ * Aggregate every retained review row into the snapshot's summary.
+ * @param rows - normalized review rows.
+ * @returns the summary, or undefined when no reviews are retained.
+ */
+export function summarizeSkillStatsReviews(rows: readonly SkillStatsReview[]): SkillStatsReviewSummary | undefined {
+  if (rows.length === 0) return undefined
+  const count = (status: SkillStatsReview['status']): number => rows.filter(row => row.status === status).length
+  const averages = (pick: (row: SkillStatsReview) => number | undefined): number | null => {
+    const values = rows.flatMap(row => { const value = pick(row); return value === undefined ? [] : [value] })
+    return values.length === 0 ? null : values.reduce((sum, value) => sum + value, 0) / values.length
+  }
+  return {
+    total: rows.length,
+    completed: count('completed'),
+    partial: count('partial'),
+    timeout: count('timeout'),
+    failed: count('failed'),
+    aborted: count('aborted'),
+    hitRoundLimit: rows.filter(row => row.hitRoundLimit === true).length,
+    avgRequests: averages(row => row.requests),
+    avgToolCalls: averages(row => row.toolCalls),
+  }
 }
 
 /** Library-wide facts. These never belong in a single-skill detail view. */

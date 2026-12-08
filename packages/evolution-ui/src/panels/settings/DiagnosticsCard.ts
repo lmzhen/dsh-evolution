@@ -11,10 +11,10 @@
  * @module @deepseek-ai/dsh-evolution-ui/panels/settings/client/DiagnosticsCard
  */
 import { createElement, useEffect, useRef, useState, type ReactNode } from 'react'
-import { createReadTickets } from '@deepseek-ai/dsh-evolution-client-kit'
+import { beginRead, createReadTickets, initialLoadable, readFailedKeeping, readSucceeded } from '@deepseek-ai/dsh-evolution-client-kit'
 import type { DiagnosticRow, DiagnosticsView } from '@deepseek-ai/dsh-evolution-client-kit/generated/contracts'
 import type { DiagnosticsApi, DiagnosticsState } from './diagnostics-state.ts'
-import type { RouteAnswer } from '@deepseek-ai/dsh-evolution-client-kit/generated/route-client'
+import type { RouteAnswer, RouteFailure } from '@deepseek-ai/dsh-evolution-client-kit/generated/route-client'
 import type { FallbackHint } from '@deepseek-ai/dsh-evolution-client-kit/generated/contracts'
 import type { MessageKey } from './messages.ts'
 import { FailureBlock } from '@deepseek-ai/dsh-evolution-client-kit/generated/states'
@@ -93,10 +93,8 @@ export function DiagnosticsCard(props: DiagnosticsCardFace): ReactNode {
   // states.generated's Translate is deliberately key-STRING (it renders keys the card owns); this
   // card's own copy keys stay typed, so the two meet at this one boundary.
   const translate = (key: string, values?: Readonly<Record<string, string | number>>): string => t(key as MessageKey, values)
-  const [state, setState] = useState<DiagnosticsState>({ phase: 'loading' })
-  const [refreshing, setRefreshing] = useState(false)
+  const [state, setState] = useState<DiagnosticsState>(() => initialLoadable<DiagnosticsView, RouteFailure>())
   const [copyNotice, setCopyNotice] = useState('')
-  const [refreshFailure, setRefreshFailure] = useState<import('@deepseek-ai/dsh-evolution-client-kit/generated/route-client').RouteFailure | undefined>(undefined)
   // Collapsible like every other card in the section (same head geometry, same chevron); it starts
   // closed so a diagnostic read never dominates the section before the operator asks for it.
   const [open, setOpen] = useState(false)
@@ -109,8 +107,8 @@ export function DiagnosticsCard(props: DiagnosticsCardFace): ReactNode {
   const read = (keepView: boolean): void => {
     const current = tickets.bump('view')
     if (timerRef.current !== undefined) clearTimeout(timerRef.current)
-    if (keepView) { setRefreshing(true); setRefreshFailure(undefined) }
-    else setState({ phase: 'loading' })
+    // A refresh keeps the readable view and only marks it as refreshing; a first read starts loading.
+    setState(previous => keepView ? beginRead(previous) : { phase: 'loading', refreshing: true })
     let timer: ReturnType<typeof setTimeout> | undefined
     // MEASURED, not guessed (2026-11-11, real web host): the host view takes ~37 s cold and ~19 s
     // warm on a loaded profile, so a 20 s bound reported a failure on a read that would have
@@ -126,18 +124,15 @@ export function DiagnosticsCard(props: DiagnosticsCardFace): ReactNode {
     })
     void Promise.race([api.view(), timeout]).then((answer) => {
       if (!tickets.isCurrent('view', current)) return
-      if (answer.ok) { setState({ phase: 'ready', view: answer.data }); setRefreshFailure(undefined) }
-      else if (keepView) setRefreshFailure(answer.failure)
-      else setState({ phase: 'failed', failure: answer.failure })
+      if (answer.ok) setState(readSucceeded<DiagnosticsView, RouteFailure>(answer.data))
+      else setState(previous => readFailedKeeping(previous, answer.failure))
     }).catch((error: unknown) => {
       if (!tickets.isCurrent('view', current)) return
-      const failure = { kind: 'server' as const, status: 0, detail: error instanceof Error ? error.message : String(error) }
-      if (keepView) setRefreshFailure(failure)
-      else setState({ phase: 'failed', failure })
+      const failure: RouteFailure = { kind: 'server', status: 0, detail: error instanceof Error ? error.message : String(error) }
+      setState(previous => readFailedKeeping(previous, failure))
     }).finally(() => {
       if (timer !== undefined) clearTimeout(timer)
       if (timerRef.current === timer) timerRef.current = undefined
-      if (tickets.isCurrent('view', current)) setRefreshing(false)
     })
   }
   useEffect(() => {
@@ -164,10 +159,11 @@ export function DiagnosticsCard(props: DiagnosticsCardFace): ReactNode {
       () => { setCopyNotice(t('diagCopyFailed')) },
     )
   }
-  const summary = state.phase === 'ready' ? summaryOf(state.view.runtime) : undefined
-  const focusRow = summary === undefined || summary.status === 'ok' || state.phase !== 'ready'
+  const view = state.data
+  const summary = view === undefined ? undefined : summaryOf(view.runtime)
+  const focusRow = summary === undefined || summary.status === 'ok' || view === undefined
     ? undefined
-    : state.view.runtime.find(row => row.status === summary.status)
+    : view.runtime.find(row => row.status === summary.status)
   const header = createElement('button', {
     type: 'button',
     className: 'evolution-param-head',
@@ -209,7 +205,7 @@ export function DiagnosticsCard(props: DiagnosticsCardFace): ReactNode {
             reading.topIssue.remedy?.startsWith('/') === true
               ? createElement('button', { type: 'button', className: 'evolution-param-button', 'data-action': 'diag-copy-remedy', onClick: () => { copyRemedy(reading.topIssue!.remedy!) } }, t('diagCopyRemedy'))
               : null,
-            createElement('button', { type: 'button', className: 'evolution-param-button', 'data-action': 'diag-recheck', disabled: refreshing, onClick: refresh }, t('diagRecheck')),
+            createElement('button', { type: 'button', className: 'evolution-param-button', 'data-action': 'diag-recheck', disabled: state.refreshing, onClick: refresh }, t('diagRecheck')),
           ),
           copyNotice === '' ? null : createElement('p', { className: 'evolution-param-note', role: 'status', 'data-role': 'diag-copy-status' }, copyNotice)),
       reading.otherIssues.length === 0 ? null : createElement('details', { className: 'evo-diag-group', 'data-role': 'diag-other-issues' },
@@ -221,8 +217,9 @@ export function DiagnosticsCard(props: DiagnosticsCardFace): ReactNode {
     )
   }
   const body = (): ReactNode => {
-    if (state.phase === 'loading') return createElement('p', { className: 'evolution-param-loading' }, t('stateLoading'))
-    if (state.phase === 'failed') {
+    const refreshFailure = state.lastFailure
+    if (state.phase === 'loading' && view === undefined) return createElement('p', { className: 'evolution-param-loading' }, t('stateLoading'))
+    if (state.phase === 'failed' && state.failure !== undefined) {
       // The failure sentence tells the reader they can retry, so the card must actually offer the
       // retry: a dead end costs the reader a page reload for a read that usually succeeds next time.
       return createElement('div', {},
@@ -237,12 +234,12 @@ export function DiagnosticsCard(props: DiagnosticsCardFace): ReactNode {
         ),
       )
     }
-    const view: DiagnosticsView = state.view
+    if (view === undefined) return createElement('p', { className: 'evolution-param-loading' }, t('stateLoading'))
     return createElement('div', {},
       createElement('p', { className: 'evolution-param-note' }, t('diagSubtitle')),
       refreshFailure === undefined ? null : FailureBlock({ failure: refreshFailure, t: translate, fallback: props.fallback }),
       createElement('div', { className: 'evolution-param-actions' },
-        createElement('button', { type: 'button', className: 'evolution-param-button', onClick: refresh, disabled: refreshing, 'data-action': 'diag-refresh' }, t(refreshing ? 'diagRefreshing' : 'diagRefresh')),
+        createElement('button', { type: 'button', className: 'evolution-param-button', onClick: refresh, disabled: state.refreshing, 'data-action': 'diag-refresh' }, t(state.refreshing ? 'diagRefreshing' : 'diagRefresh')),
       ),
       runtime(view),
       view.runtime.length === 0 ? createElement('p', { className: 'evolution-param-note' }, t('diagNoRows')) : null,

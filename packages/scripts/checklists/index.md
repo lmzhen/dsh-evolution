@@ -13,7 +13,6 @@ tail of a step names the guard that fails when you skip it.
 | I want to add… | Checklist | Skeleton | What fails if I skip a step |
 |---|---|---|---|
 | a package | [new-package.md](./new-package.md) | `templates/package/package.json.tmpl`, `templates/package/src-index.ts.tmpl`, `templates/package/README.tmpl.md` | `verify-dependency-closure.mjs`, `verify-arch-guards.mjs` (N1/N3/N5/N7/N8), `verify-package-discovery.mjs` (a package the release would publish but the source installer would not accept), `tsc -b`, `oxlint` |
-| a preset base (`--base`) | [new-base.md](./new-base.md) | `templates/base/bases-row.json.tmpl` | `installer-preset-base.spec.ts`, `verify-doc-facts.mjs` (N19 `preset-bases`), `installer.spec.ts` |
 | a `/evolution` subcommand | [new-command.md](./new-command.md) | `templates/command/registry-row.ts.tmpl` | `registry.spec.ts` (T-WD2 pins the rendered table), `oxlint`, `tsc -b` |
 | a family event | [new-event.md](./new-event.md) | `templates/event/producer-consumer.ts.tmpl` | `verify-event-pairing.mjs`, `verify-arch-guards.mjs` (N12/N17) |
 | a session consumer | [new-consumer.md](./new-consumer.md) | `templates/event/producer-consumer.ts.tmpl` | `verify-arch-guards.mjs` (N14/N16/N18), `verify-event-pairing.mjs` |

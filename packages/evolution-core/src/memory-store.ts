@@ -6,6 +6,7 @@
 import { basename, join } from 'node:path'
 import { nodeEvolutionIo, TransactionNotInvokedError, type EvolutionIoLike } from './io.ts'
 import { transactFenced } from './json-sidecar.ts'
+import { resolveStoreService, type StoreService, type StoreServiceSource } from './store/service.ts'
 import { evolutionRoot } from './state-store.ts'
 import { makeSerialQueue } from './serial.ts'
 import { payloadText } from './payload.ts'
@@ -133,6 +134,110 @@ export interface MemoryFence {
   run<T>(body: () => Promise<T>): Promise<T>
 }
 
+/**
+ * SYS-G4-R7: one memory document as a DOMAIN medium.
+ *
+ * The memory store used to receive an `EvolutionIoLike` wrapper that mapped
+ * `MEMORY.md`/`USER.md` into MVCC domains — a second thirteen-method IO
+ * implementation. It only needs these five operations, so it takes them
+ * explicitly: the file medium (legacy homes, the default) and the v2
+ * store-domain medium are the only two implementations.
+ */
+export interface MemoryDocumentMedium {
+  /** Path the messages and backups name (the document's canonical file path). */
+  readonly label: string
+  /** Byte size of the stored document, null when absent/unknown. */
+  size(): Promise<number | null>
+  /** Read the raw document, null when absent. */
+  read(): Promise<string | null>
+  /** Fence→transaction read-modify-write of the raw document. */
+  transact(task: (current: string | null) => string | null | Promise<string | null>): Promise<void>
+  /** Best-effort raw copy beside the document, null when no file exists (v2). */
+  backup(): Promise<string | null>
+}
+
+/** The file medium: the historical document file through the family IO seam. */
+export function fileMemoryMedium(io: EvolutionIoLike, path: string, fence?: MemoryFence | undefined): MemoryDocumentMedium {
+  return {
+    label: path,
+    size: async () => io.size === undefined ? null : await io.size(path),
+    read: async () => await io.readText(path),
+    transact: async task => { await transactFenced(io, path, fence, task) },
+    backup: async () => {
+      const backup = `${path}.bak`
+      // P3-13 (v14): stage the copy under a transient name and only then replace
+      // the fixed `.bak`, so a FAILED copy leaves the previous backup intact.
+      const staging = `${backup}.${process.pid}.${Date.now().toString(36)}.tmp`
+      try {
+        await io.remove(staging).catch(() => { /* harmless: the copy overwrites */ })
+        await io.copy(path, staging)
+        await io.rename(staging, backup)
+        return backup
+      } catch {
+        await io.remove(staging).catch(() => { /* both names are best-effort */ })
+        return null
+      }
+    },
+  }
+}
+
+/**
+ * The v2 store-domain medium (SYS-G4-R7). The value shape is the migrated
+ * `{text}` document; the oversize guard measures the VALUE bytes (there is no
+ * file to stat), and the pre-refusal backup is unavailable — a store refusal
+ * keeps the committed value recoverable through its own snapshot history, so
+ * `backup()` answers null exactly like a failed file copy does.
+ */
+export function storeMemoryMedium(service: StoreServiceSource, domain: 'memoryFile' | 'userFile', label: string): MemoryDocumentMedium {
+  const serviceOf = (): StoreService => {
+    const resolved = resolveStoreService(service)
+    if (resolved === undefined) throw new Error('memory-store: evolutionStore service is required while the v2 store is active')
+    return resolved
+  }
+  const textOf = (value: unknown): string | null => {
+    if (value === null || value === undefined) return null
+    const text = (value as { text?: unknown }).text
+    if (typeof text !== 'string') throw new Error('memory-store: the domain value is not a {text} document')
+    return text
+  }
+  return {
+    label,
+    size: async () => {
+      const text = textOf((await serviceOf().query('memory.rw', [domain])).snapshot.domains[domain])
+      return text === null ? null : Buffer.byteLength(text, 'utf8')
+    },
+    read: async () => textOf((await serviceOf().query('memory.rw', [domain])).snapshot.domains[domain]),
+    transact: async task => {
+      await serviceOf().command({
+        commandId: 'memory.rw',
+        domains: [domain],
+        source: 'command',
+        change: async current => {
+          const next = await task(textOf(current.domains[domain]))
+          return { [domain]: next === null ? null : { text: next } }
+        },
+      })
+    },
+    backup: async () => null,
+  }
+}
+
+/** The two memory documents' media (the constructor's default: both files). */
+export function fileMemoryMediums(io: EvolutionIoLike, root: string, fence?: MemoryFence | undefined): { memory: MemoryDocumentMedium; user: MemoryDocumentMedium } {
+  return {
+    memory: fileMemoryMedium(io, fileFor(root, 'memory'), fence),
+    user: fileMemoryMedium(io, fileFor(root, 'user'), fence),
+  }
+}
+
+/** The two memory documents' media under the v2 marker (one domain each). */
+export function storeMemoryMediums(root: string, service: StoreServiceSource): { memory: MemoryDocumentMedium; user: MemoryDocumentMedium } {
+  return {
+    memory: storeMemoryMedium(service, 'memoryFile', fileFor(root, 'memory')),
+    user: storeMemoryMedium(service, 'userFile', fileFor(root, 'user')),
+  }
+}
+
 export interface MemoryStoreOptions {
   /** Legacy character budgets; converted once when no token budget is supplied. */
   memoryCharLimit?: number
@@ -144,6 +249,8 @@ export interface MemoryStoreOptions {
   root?: string
   maxConsolidationFailures?: number
   io?: EvolutionIoLike
+  /** SYS-G4-R7: the two documents' media; omitted builds the file medium. */
+  mediums?: { readonly memory?: MemoryDocumentMedium | undefined; readonly user?: MemoryDocumentMedium | undefined } | undefined
   /** Optional shared family fence; all single-file RMWs run inside it. */
   fence?: MemoryFence
   /** V10-03 (P2-18): deployment-declared benign pattern labels (ScanOptions.
@@ -164,7 +271,8 @@ export class MemoryStore {
   readonly root: string
   private readonly maxFailures: number
   private readonly io: EvolutionIoLike
-  private readonly fence: MemoryFence | undefined
+  /** SYS-G4-R7: the two documents' domain media (file by default, store under v2). */
+  private readonly mediums: { readonly memory: MemoryDocumentMedium; readonly user: MemoryDocumentMedium }
   /** V10-03 (P2-18): see MemoryStoreOptions.threatExemptLabels. */
   private readonly threatExemptLabels: readonly string[]
   /** V6-16 (0.3.37): same-process RMW serialization (the SkillLibrary queue) —
@@ -178,13 +286,17 @@ export class MemoryStore {
 
   constructor(options: MemoryStoreOptions = {}) {
     this.io = options.io ?? nodeEvolutionIo()
-    this.fence = options.fence
+    this.root = options.root ?? memoryRoot()
+    const files = fileMemoryMediums(this.io, this.root, options.fence)
+    this.mediums = {
+      memory: options.mediums?.memory ?? files.memory,
+      user: options.mediums?.user ?? files.user,
+    }
     this.memoryTokenLimit = options.memoryTokenLimit
     this.userTokenLimit = options.userTokenLimit
     this.memoryLimit = options.memoryTokenLimit ?? options.memoryCharLimit ?? DEFAULT_MEMORY_CHAR_LIMIT
     this.userLimit = options.userTokenLimit ?? options.userCharLimit ?? DEFAULT_USER_CHAR_LIMIT
     this.addDatePrefix = options.addDatePrefix ?? false
-    this.root = options.root ?? memoryRoot()
     this.maxFailures = options.maxConsolidationFailures ?? DEFAULT_CONSOLIDATION_FAILURES
     this.threatExemptLabels = options.threatExemptLabels ?? []
   }
@@ -206,6 +318,11 @@ export class MemoryStore {
 
   limitFor(target: MemoryTarget): number {
     return target === 'memory' ? this.memoryLimit : this.userLimit
+  }
+
+  /** The document medium of one target (SYS-G4-R7: file or v2 store domain). */
+  private medium(target: MemoryTarget): MemoryDocumentMedium {
+    return target === 'memory' ? this.mediums.memory : this.mediums.user
   }
 
   /** Token budget when the target opted into token mode; undefined keeps legacy chars. */
@@ -260,7 +377,7 @@ export class MemoryStore {
    * token/char budget itself.
    */
   private async oversizedFile(target: MemoryTarget): Promise<{ size: number; byteLimit: number } | null> {
-    const size = await this.io.size?.(fileFor(this.root, target))
+    const size = await this.medium(target).size()
     if (size === null || size === undefined) return null
     const limit = this.limitFor(target)
     if (limit <= 0) return null
@@ -282,7 +399,7 @@ export class MemoryStore {
     // same target is refused via `oversizedRefusal` instead of overwriting.
     const oversized = await this.oversizedFile(target)
     if (oversized !== null) return { entries: [], oversized }
-    const raw = await this.io.readText(fileFor(this.root, target))
+    const raw = await this.medium(target).read()
     return { entries: raw === null ? [] : [...new Set(normalizeEntries(raw))], oversized: null }
   }
 
@@ -343,21 +460,7 @@ export class MemoryStore {
    * on-disk file are untouched either way.
    */
   private async backupFile(target: MemoryTarget): Promise<string | null> {
-    const path = fileFor(this.root, target)
-    const backup = `${path}.bak`
-    // P3-13 (v14): stage the copy under a transient name and only then replace
-    // the fixed `.bak`, so a FAILED copy leaves the previous backup intact —
-    // the old shape removed `.bak` first and lost the last good generation.
-    const staging = `${backup}.${process.pid}.${Date.now().toString(36)}.tmp`
-    try {
-      await this.io.remove(staging).catch(() => {})
-      await this.io.copy(path, staging)
-      await this.io.rename(staging, backup)
-      return backup
-    } catch {
-      await this.io.remove(staging).catch(() => {})
-      return null
-    }
+    return await this.medium(target).backup()
   }
 
   /**
@@ -418,7 +521,7 @@ export class MemoryStore {
       const refusal = await this.oversizedRefusal(target)
       if (refusal) return refusal
     } else {
-      const size = await this.io.size?.(fileFor(this.root, target))
+      const size = await this.medium(target).size()
       if (typeof size === 'number' && size > SHRINK_LOAD_CEILING) {
         return {
           ok: false,
@@ -432,7 +535,7 @@ export class MemoryStore {
       // P1-10: the fence→transact order is the shared sidecar carrier, so the
       // in-process serial chain (`this.serial`, held by the public entry
       // points) → fence → backend transact sequence has one owner.
-      await transactFenced(this.io, fileFor(this.root, target), this.fence, async (current) => {
+      await this.medium(target).transact(async (current) => {
         const step = await core(current ?? '')
         outcome = step.result
         // M-4 (v3 audit): a failure on a MISSING file must keep it missing —
@@ -770,7 +873,7 @@ export class MemoryStore {
     // Oversized files are an external-modification signal by the read guard;
     // report drift so a write followed by a read never loads them.
     if (await this.oversizedFile(target)) return true
-    return this.drifted(target, await this.io.readText(fileFor(this.root, target)))
+    return this.drifted(target, await this.medium(target).read())
   }
 }
 

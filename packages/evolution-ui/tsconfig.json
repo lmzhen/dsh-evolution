@@ -15,6 +15,9 @@
     },
     {
       "path": "../evolution-client-kit"
+    },
+    {
+      "path": "../evolution-activity"
     }
   ]
 }

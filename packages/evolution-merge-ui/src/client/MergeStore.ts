@@ -1,5 +1,6 @@
 /** Keyed read store for the merge panel. It never writes and keeps DOM state out. */
-import type { MergeBody, MergeFailure, MergeHistoryItem, MergeOutcome, MergeQueue, MergeRowView, MergeViewPayload, QueuePage } from './api.ts'
+import { beginRead, createReadTickets, hasData, initialLoadable, readBlocked, readFailed, readFailedKeeping, readSucceeded, type LoadableState } from '@deepseek-ai/dsh-evolution-client-kit'
+import type { MergeBody, MergeBlocked, MergeFailure, MergeHistoryItem, MergeOutcome, MergeQueue, MergeRowView, MergeViewPayload, QueuePage } from './api.ts'
 
 export interface MergeSource {
   view(): Promise<MergeOutcome<MergeViewPayload>>
@@ -7,28 +8,38 @@ export interface MergeSource {
   body(name: string, side: 'live' | 'archive', rowId?: string): Promise<MergeOutcome<MergeBody>>
   history(): Promise<MergeOutcome<{ items: MergeHistoryItem[] }>>
 }
-export type QueueStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error'
-export interface QueueState {
-  status: QueueStatus
-  /** A background refresh is in flight; the old rows remain visible. */
-  refreshing?: boolean | undefined
-  rows: MergeRowView[]
-  nextCursor?: string | undefined
-  failure?: MergeFailure | undefined
+/** One queue page read: the family five-state read plus the opaque next-page cursor. */
+export interface QueueState extends LoadableState<MergeRowView[], MergeFailure> {
+  readonly nextCursor?: string | undefined
 }
 export interface BodyTarget { readonly name: string; readonly side: 'live' | 'archive' }
+/** The three overlays, each one five-state read (SYS-G13-STATES). */
 export type OverlayState =
-  | { kind: 'body'; name: string; side: 'live' | 'archive'; status: 'loading' | 'ready' | 'error'; body?: MergeBody; failure?: MergeFailure }
-  | { kind: 'pair'; a: BodyTarget; b: BodyTarget; status: 'loading' | 'ready' | 'error'; aBody?: MergeBody; bBody?: MergeBody; failure?: MergeFailure }
-  | { kind: 'history'; status: 'loading' | 'ready' | 'error'; items?: MergeHistoryItem[]; failure?: MergeFailure }
+  | { kind: 'body'; name: string; side: 'live' | 'archive'; state: LoadableState<MergeBody, MergeFailure> }
+  | { kind: 'pair'; a: BodyTarget; b: BodyTarget; state: LoadableState<{ aBody: MergeBody; bBody: MergeBody }, MergeFailure> }
+  | { kind: 'history'; state: LoadableState<MergeHistoryItem[], MergeFailure> }
+
+/**
+ * SYS-G13-MERGE-STATE: the ONE discriminant the panel renders. Transition table (documented in
+ * `g13-sys-design.md`), priority preserved from the old eight-branch derivation:
+ * blocked (view or rows) > view error > view loading > rows error > rows loading > rows empty > ready.
+ */
+export type PanelState =
+  | { readonly kind: 'blocked'; readonly failure: MergeBlocked }
+  | { readonly kind: 'error'; readonly failure: MergeFailure }
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'empty' }
+  | { readonly kind: 'ready'; readonly failure?: MergeFailure | undefined; readonly refreshing: boolean }
+
 export interface StoreSnapshot {
   view: MergeViewPayload
-  viewState: 'loading' | 'ready' | 'error' | 'blocked'
-  viewFailure?: MergeFailure | undefined
+  viewState: LoadableState<MergeViewPayload, MergeFailure>
   queue: MergeQueue
   expiredOnly: boolean
   current: QueueState
   overlay?: OverlayState | undefined
+  /** The one presentation state derived inside the store (never re-derived by the panel). */
+  panel: PanelState
 }
 
 const emptyView = (): MergeViewPayload => ({
@@ -37,7 +48,24 @@ const emptyView = (): MergeViewPayload => ({
   notes: [], degraded: false, approval: { mergeApproval: false },
 })
 const keyOf = (queue: MergeQueue, expiredOnly: boolean): string => queue + ':' + (expiredOnly ? '1' : '0')
-const loadingQueue = (): QueueState => ({ status: 'loading', rows: [] })
+const loadingQueue = (): QueueState => initialLoadable<MergeRowView[], MergeFailure>()
+
+/**
+ * Derive the panel's one state. Priority is the OLD condition order, kept on purpose: a blocked
+ * readiness read outranks everything, then a first view failure, then a view read in flight, then the
+ * rows, then the current tab's own page.
+ */
+function panelOf(viewState: LoadableState<MergeViewPayload, MergeFailure>, current: QueueState): PanelState {
+  if (viewState.phase === 'blocked' && viewState.failure !== undefined && viewState.failure.kind === 'blocked') return { kind: 'blocked', failure: viewState.failure }
+  if (current.phase === 'blocked' && current.failure !== undefined && current.failure.kind === 'blocked') return { kind: 'blocked', failure: current.failure }
+  if (viewState.phase === 'failed') return { kind: 'error', failure: viewState.failure ?? { kind: 'problem', code: 'server', status: 0 } }
+  if (viewState.phase === 'loading') return { kind: 'loading' }
+  if (current.phase === 'failed') return { kind: 'error', failure: current.failure ?? { kind: 'problem', code: 'server', status: 0 } }
+  if (current.phase === 'loading') return { kind: 'loading' }
+  if (current.phase === 'empty') return { kind: 'empty' }
+  const failure = viewState.lastFailure ?? current.lastFailure
+  return { kind: 'ready', ...(failure === undefined ? {} : { failure }), refreshing: current.refreshing }
+}
 
 export interface MergeStoreInitial {
   view?: MergeViewPayload
@@ -50,12 +78,14 @@ export class MergeStore {
   private readonly source: MergeSource
   private readonly listeners = new Set<() => void>()
   private readonly cache = new Map<string, QueueState>()
-  private readonly tokens = new Map<string, number>()
-  private viewToken = 0
-  private overlayToken = 0
+  /** Keys whose rows read is actually in flight (a blank cache after a blocked reset is NOT a read). */
+  private readonly rowsInFlight = new Set<string>()
+  /** SYS-G13-TICKETS: the family's one read-ticket primitive drives view/rows/overlay. */
+  private readonly tickets = createReadTickets()
+  /** Whether a VIEW read has ever SUCCEEDED; an initial test payload is not a read. */
+  private viewReadLanded = false
   private snapshot: StoreSnapshot
   private started = false
-  private loadedView = false
   private disposed = false
 
   constructor(source: MergeSource, initial: MergeStoreInitial = {}) {
@@ -65,14 +95,18 @@ export class MergeStore {
     const initialRows = initial.rows
     const current: QueueState = initialRows === undefined
       ? loadingQueue()
-      : { status: initialRows.length === 0 ? 'empty' : 'ready', rows: initialRows }
+      : { ...readSucceeded<MergeRowView[], MergeFailure>(initialRows, initialRows.length === 0) }
     if (initialRows !== undefined) this.cache.set(keyOf(queue, expiredOnly), current)
+    const viewState: LoadableState<MergeViewPayload, MergeFailure> = initial.view === undefined
+      ? initialLoadable<MergeViewPayload, MergeFailure>()
+      : readSucceeded<MergeViewPayload, MergeFailure>(initial.view)
     this.snapshot = {
       view: initial.view ?? emptyView(),
-      viewState: initial.view === undefined ? 'loading' : 'ready',
+      viewState,
       queue,
       expiredOnly,
       current,
+      panel: panelOf(viewState, current),
     }
   }
 
@@ -86,8 +120,8 @@ export class MergeStore {
     if (this.disposed) return
     for (const listener of this.listeners) listener()
   }
-  private set(next: StoreSnapshot): void {
-    this.snapshot = next
+  private set(next: Omit<StoreSnapshot, 'panel'>): void {
+    this.snapshot = { ...next, panel: panelOf(next.viewState, next.current) }
     this.emit()
   }
   private isCurrent(queue: MergeQueue, expiredOnly: boolean): boolean {
@@ -108,65 +142,88 @@ export class MergeStore {
   }
 
   async loadView(showLoading = true): Promise<void> {
-    const token = ++this.viewToken
+    const ticket = this.tickets.bump('view')
     if (showLoading) {
-      if (this.snapshot.viewState === 'ready') this.set({ ...this.snapshot })
-      else this.set({ ...this.snapshot, viewState: 'loading', viewFailure: undefined })
+      // A readable view stays readable and is marked as refreshing; only a first read shows loading.
+      this.set({ ...this.snapshot, viewState: hasData(this.snapshot.viewState)
+        ? beginRead(this.snapshot.viewState)
+        : { phase: 'loading', refreshing: true } })
     }
     const outcome = await this.source.view()
-    if (this.disposed || token !== this.viewToken) return
+    if (this.disposed || !this.tickets.isCurrent('view', ticket)) return
+    const previous = this.snapshot
     if (!outcome.ok) {
       if (outcome.failure.kind === 'blocked') {
-        this.set({ ...this.snapshot, viewState: 'blocked', viewFailure: outcome.failure, current: { status: 'idle', rows: [] } })
-        for (const key of this.cache.keys()) this.cache.set(key, { status: 'idle', rows: [] })
+        this.resetToBlocked(outcome.failure)
         return
       }
       // A failed BACKGROUND refresh keeps the readable view and reports an inline error;
       // only a first load with nothing to read may enter the error state.
-      const keeping = this.loadedView
-      this.set({ ...this.snapshot, viewState: keeping ? 'ready' : 'error', viewFailure: outcome.failure })
+      this.set({ ...previous, viewState: this.viewReadLanded
+        ? readFailedKeeping(previous.viewState, outcome.failure)
+        : readFailed<MergeViewPayload, MergeFailure>(outcome.failure) })
       return
     }
-    this.loadedView = true
-    const wasBlocked = this.snapshot.viewState === 'blocked'
-    this.set({ ...this.snapshot, view: outcome.payload, viewState: 'ready', viewFailure: undefined })
-    if (wasBlocked && this.snapshot.current.status === 'idle') void this.loadQueue(this.snapshot.queue, this.snapshot.expiredOnly)
+    const wasBlocked = previous.viewState.phase === 'blocked'
+    this.viewReadLanded = true
+    const viewState = readSucceeded<MergeViewPayload, MergeFailure>(outcome.payload)
+    this.set({ ...previous, view: outcome.payload, viewState })
+    if (wasBlocked && !hasData(previous.current)) void this.loadQueue(previous.queue, previous.expiredOnly)
+  }
+
+  /** A blocked readiness read is global: the view, every cached tab and the current tab go blank. */
+  private resetToBlocked(failure: MergeBlocked): void {
+    for (const key of this.cache.keys()) this.cache.set(key, loadingQueue())
+    const current = loadingQueue()
+    this.set({ ...this.snapshot, viewState: readBlocked<MergeViewPayload, MergeFailure>(failure), current })
   }
 
   async loadQueue(queue: MergeQueue, expiredOnly: boolean, cursor?: string): Promise<void> {
     const key = keyOf(queue, expiredOnly)
-    const token = (this.tokens.get(key) ?? 0) + 1
-    this.tokens.set(key, token)
-    const previous = this.cache.get(key)
-    const hasRows = (previous?.rows.length ?? 0) > 0
-    const keepRows = hasRows
-    const next: QueueState = cursor === undefined
-      ? keepRows
-        ? { status: 'ready', refreshing: true, rows: previous!.rows, ...(previous!.nextCursor === undefined ? {} : { nextCursor: previous!.nextCursor }) }
-        : { status: 'loading', rows: [] }
-      : { status: 'loading', rows: previous?.rows ?? [], ...(previous?.nextCursor === undefined ? {} : { nextCursor: previous.nextCursor }) }
-    this.cache.set(key, next)
-    if (this.isCurrent(queue, expiredOnly)) this.set({ ...this.snapshot, current: next })
-    const outcome = await this.source.rows(queue, cursor, queue === 'pending' && expiredOnly)
-    if (this.disposed || token !== this.tokens.get(key)) return
-    if (!outcome.ok) {
-      if (outcome.failure.kind === 'blocked') {
-        // P2-16: a blocked rows read must not leave the cache in `loading`.
-        for (const key of this.cache.keys()) this.cache.set(key, { status: 'idle', rows: [] })
-        this.set({ ...this.snapshot, viewState: 'blocked', viewFailure: outcome.failure, current: { status: 'idle', rows: [] } })
+    const ticket = this.tickets.bump('rows:' + key)
+    this.rowsInFlight.add(key)
+    try {
+      const previous = this.cache.get(key) ?? loadingQueue()
+      const hasRows = (previous.data?.length ?? 0) > 0
+      const next: QueueState = cursor === undefined
+        ? hasRows
+          ? { ...beginRead(previous), ...(previous.nextCursor === undefined ? {} : { nextCursor: previous.nextCursor }) }
+          : loadingQueue()
+        : {
+          phase: 'loading',
+          refreshing: true,
+          ...(previous.data === undefined ? {} : { data: previous.data }),
+          ...(previous.nextCursor === undefined ? {} : { nextCursor: previous.nextCursor }),
+        }
+      this.cache.set(key, next)
+      if (this.isCurrent(queue, expiredOnly)) this.set({ ...this.snapshot, current: next })
+      const outcome = await this.source.rows(queue, cursor, queue === 'pending' && expiredOnly)
+      if (this.disposed || !this.tickets.isCurrent('rows:' + key, ticket)) return
+      if (!outcome.ok) {
+        if (outcome.failure.kind === 'blocked') {
+          this.resetToBlocked(outcome.failure)
+          return
+        }
+        const failed: QueueState = hasRows
+          ? {
+            ...readFailedKeeping<MergeRowView[], MergeFailure>(previous, outcome.failure),
+            ...(previous.nextCursor === undefined ? {} : { nextCursor: previous.nextCursor }),
+          }
+          : { ...readFailed<MergeRowView[], MergeFailure>(outcome.failure) }
+        this.cache.set(key, failed)
+        if (this.isCurrent(queue, expiredOnly)) this.set({ ...this.snapshot, current: failed })
         return
       }
-      const failed: QueueState = hasRows
-        ? { status: 'ready', refreshing: false, rows: previous!.rows, failure: outcome.failure, ...(previous!.nextCursor === undefined ? {} : { nextCursor: previous!.nextCursor }) }
-        : { status: 'error', rows: [], failure: outcome.failure }
-      this.cache.set(key, failed)
-      if (this.isCurrent(queue, expiredOnly)) this.set({ ...this.snapshot, current: failed })
-      return
+      const items = cursor === undefined ? outcome.payload.items : [...(previous.data ?? []), ...outcome.payload.items]
+      const ready: QueueState = {
+        ...readSucceeded<MergeRowView[], MergeFailure>(items, items.length === 0),
+        ...(outcome.payload.nextCursor === undefined ? {} : { nextCursor: outcome.payload.nextCursor }),
+      }
+      this.cache.set(key, ready)
+      if (this.isCurrent(queue, expiredOnly)) this.set({ ...this.snapshot, current: ready, expiredOnly, queue })
+    } finally {
+      this.rowsInFlight.delete(key)
     }
-    const items = cursor === undefined ? outcome.payload.items : [...(previous?.rows ?? []), ...outcome.payload.items]
-    const ready: QueueState = { status: items.length === 0 ? 'empty' : 'ready', refreshing: false, rows: items, ...(outcome.payload.nextCursor === undefined ? {} : { nextCursor: outcome.payload.nextCursor }) }
-    this.cache.set(key, ready)
-    if (this.isCurrent(queue, expiredOnly)) this.set({ ...this.snapshot, current: ready, expiredOnly, queue })
   }
 
   select(queue: MergeQueue): void {
@@ -176,12 +233,11 @@ export class MergeStore {
     const cached = this.cache.get(key)
     const current = cached ?? loadingQueue()
     this.set({ ...this.snapshot, queue, expiredOnly, current, overlay: undefined })
-    // M1-01: a blocked view/reset leaves every cached tab `idle`; switching back
-    // must re-read instead of showing a blank tab until a manual refresh.
-    // A ready cache is shown immediately but re-read in the background: the view
-    // counters are fresh, so a cache-only tab would show stale rows beside a new
-    // count without saying so (P2-25).
-    if (cached === undefined || cached.status !== 'loading') void this.loadQueue(queue, expiredOnly)
+    // M1-01: a blocked view/reset leaves every cached tab blank; switching back must re-read
+    // instead of showing a blank tab until a manual refresh. A ready cache is shown immediately but
+    // re-read in the background: the view counters are fresh, so a cache-only tab would show stale
+    // rows beside a new count without saying so (P2-25).
+    if (!this.rowsInFlight.has(key)) void this.loadQueue(queue, expiredOnly)
   }
 
   toggleExpired(): void {
@@ -191,7 +247,7 @@ export class MergeStore {
     const cached = this.cache.get(key)
     const current = cached ?? loadingQueue()
     this.set({ ...this.snapshot, expiredOnly, current, overlay: undefined })
-    if (cached === undefined || cached.status === 'idle') void this.loadQueue('pending', expiredOnly)
+    if (cached === undefined || (cached.phase === 'loading' && !this.rowsInFlight.has(key))) void this.loadQueue('pending', expiredOnly)
   }
 
   refresh(): void {
@@ -202,64 +258,71 @@ export class MergeStore {
 
   loadMore(): void {
     const current = this.snapshot.current
-    if (current.nextCursor === undefined || current.status === 'loading' || this.snapshot.viewState === 'blocked') return
+    if (current.nextCursor === undefined || current.phase === 'loading' || this.snapshot.viewState.phase === 'blocked') return
     void this.loadQueue(this.snapshot.queue, this.snapshot.expiredOnly, current.nextCursor)
   }
 
   async openBody(name: string, side: 'live' | 'archive', rowId?: string): Promise<void> {
-    const token = ++this.overlayToken
-    this.set({ ...this.snapshot, overlay: { kind: 'body', name, side, status: 'loading' } })
+    const ticket = this.tickets.bump('overlay')
+    this.set({ ...this.snapshot, overlay: { kind: 'body', name, side, state: { phase: 'loading', refreshing: true } } })
     const outcome = await this.source.body(name, side, rowId)
-    if (this.disposed || token !== this.overlayToken) return
+    if (this.disposed || !this.tickets.isCurrent('overlay', ticket)) return
     if (!outcome.ok) {
       if (outcome.failure.kind === 'blocked') {
-        this.set({ ...this.snapshot, viewState: 'blocked', viewFailure: outcome.failure, overlay: undefined })
+        this.resetToBlocked(outcome.failure)
         return
       }
-      this.set({ ...this.snapshot, overlay: { kind: 'body', name, side, status: 'error', failure: outcome.failure } })
+      this.set({ ...this.snapshot, overlay: { kind: 'body', name, side, state: readFailed<MergeBody, MergeFailure>(outcome.failure) } })
       return
     }
-    this.set({ ...this.snapshot, overlay: { kind: 'body', name, side, status: 'ready', body: outcome.payload } })
+    this.set({ ...this.snapshot, overlay: { kind: 'body', name, side, state: readSucceeded<MergeBody, MergeFailure>(outcome.payload) } })
   }
 
   async openPair(a: BodyTarget, b: BodyTarget, rowId?: string): Promise<void> {
-    const token = ++this.overlayToken
-    this.set({ ...this.snapshot, overlay: { kind: 'pair', a, b, status: 'loading' } })
+    const ticket = this.tickets.bump('overlay')
+    this.set({ ...this.snapshot, overlay: { kind: 'pair', a, b, state: { phase: 'loading', refreshing: true } } })
     const [left, right] = await Promise.all([
       this.source.body(a.name, a.side, rowId),
       this.source.body(b.name, b.side, rowId),
     ])
-    if (this.disposed || token !== this.overlayToken) return
+    if (this.disposed || !this.tickets.isCurrent('overlay', ticket)) return
     if (!left.ok || !right.ok) {
       const failure = !left.ok ? left.failure : !right.ok ? right.failure : undefined
       if (failure?.kind === 'blocked') {
-        this.set({ ...this.snapshot, viewState: 'blocked', viewFailure: failure, overlay: undefined })
+        this.resetToBlocked(failure)
         return
       }
-      this.set({ ...this.snapshot, overlay: { kind: 'pair', a, b, status: 'error', ...(failure === undefined ? {} : { failure }) } })
+      const failed: LoadableState<{ aBody: MergeBody; bBody: MergeBody }, MergeFailure> = readFailed(failure ?? { kind: 'problem', code: 'server', status: 0 })
+      this.set({ ...this.snapshot, overlay: { kind: 'pair', a, b, state: failed } })
       return
     }
-    this.set({ ...this.snapshot, overlay: { kind: 'pair', a, b, status: 'ready', aBody: left.payload, bBody: right.payload } })
+    this.set({
+      ...this.snapshot,
+      overlay: { kind: 'pair', a, b, state: readSucceeded<{ aBody: MergeBody; bBody: MergeBody }, MergeFailure>({ aBody: left.payload, bBody: right.payload }) },
+    })
   }
 
   async openHistory(): Promise<void> {
-    const token = ++this.overlayToken
-    this.set({ ...this.snapshot, overlay: { kind: 'history', status: 'loading' } })
+    const ticket = this.tickets.bump('overlay')
+    this.set({ ...this.snapshot, overlay: { kind: 'history', state: { phase: 'loading', refreshing: true } } })
     const outcome = await this.source.history()
-    if (this.disposed || token !== this.overlayToken) return
+    if (this.disposed || !this.tickets.isCurrent('overlay', ticket)) return
     if (!outcome.ok) {
       if (outcome.failure.kind === 'blocked') {
-        this.set({ ...this.snapshot, viewState: 'blocked', viewFailure: outcome.failure, overlay: undefined })
+        this.resetToBlocked(outcome.failure)
         return
       }
-      this.set({ ...this.snapshot, overlay: { kind: 'history', status: 'error', failure: outcome.failure } })
+      this.set({ ...this.snapshot, overlay: { kind: 'history', state: readFailed<MergeHistoryItem[], MergeFailure>(outcome.failure) } })
       return
     }
-    this.set({ ...this.snapshot, overlay: { kind: 'history', status: 'ready', items: outcome.payload.items } })
+    this.set({
+      ...this.snapshot,
+      overlay: { kind: 'history', state: readSucceeded<MergeHistoryItem[], MergeFailure>(outcome.payload.items, outcome.payload.items.length === 0) },
+    })
   }
 
   closeOverlay(): void {
-    this.overlayToken += 1
+    this.tickets.bump('overlay')
     this.set({ ...this.snapshot, overlay: undefined })
   }
 

@@ -12,8 +12,10 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { createElement, useState } from 'react'
+import { createElement, useMemo, useRef, useState } from 'react'
+import { createFocusTargets } from '@deepseek-ai/dsh-evolution-client-kit'
 import { SkillHistoryPanel, type PanelFace } from '../src/panels/history/client/Panel.ts'
+import { createSkillStatsStore } from '../src/panels/history/client/stats-store.ts'
 import { dictionaries } from '../src/panels/history/client/messages.ts'
 const zh = dictionaries.zh
 import type { SkillRow, VersionRow, VersionsPayload } from '../src/panels/history/client/api.ts'
@@ -63,23 +65,34 @@ function makeFace(overrides: Partial<PanelFace> = {}): PanelFace {
     loadBody: async () => ({ v: 1, display: '# one', chars: 5, truncated: false }),
     undo: async () => 'UNDONE',
     selected: undefined,
+    subscribeOpen: () => () => {},
     onSelect: () => {},
     query: '',
     onQuery: () => {},
+    focus: createFocusTargets(),
     ...overrides,
   }
 }
 
 /**
- * P1-12 harness: the panel no longer owns selection/search, so the spec owns
- * them here exactly as the workbench does.
+ * P1-12/G13 harness: the panel no longer owns selection/search or the open action, so the spec owns
+ * them here exactly as the workbench does. `onSelect` records the selection AND emits the open event —
+ * a repeated click emits again, which is what drives the re-read (SYS-G13-HISTORY).
  */
 function ControlledPanel(props: PanelFace): React.ReactNode {
   const [selected, setSelected] = useState<string | undefined>(undefined)
   const [query, setQuery] = useState('')
-  const [statsRevision, setStatsRevision] = useState(0)
-  const invalidateStats = (): void => { props.invalidateStats?.(); setStatsRevision(value => value + 1) }
-  return createElement(SkillHistoryPanel, { ...props, selected, onSelect: setSelected, query, onQuery: setQuery, statsRevision, invalidateStats })
+  const focus = useMemo(() => createFocusTargets(), [])
+  const listeners = useRef(new Set<(open: { readonly skill: string | undefined }) => void>()).current
+  const subscribeOpen = useMemo(() => (listener: (open: { readonly skill: string | undefined }) => void) => {
+    listeners.add(listener)
+    return () => { listeners.delete(listener) }
+  }, [listeners])
+  const onSelect = (name: string): void => {
+    setSelected(name)
+    for (const listener of [...listeners]) listener({ skill: name })
+  }
+  return createElement(SkillHistoryPanel, { ...props, selected, onSelect, query, onQuery: setQuery, subscribeOpen, focus })
 }
 
 /** Open one skill and settle its rows, so a spec starts where the interesting part begins. */
@@ -109,9 +122,8 @@ it('does not show library-wide success counts inside one skill detail', async ()
 
 it('U2-04: a failed stats read leaves a visible hint, and Refresh retries it', async () => {
   let reads = 0
-  render(createElement(ControlledPanel, makeFace({
-    loadStats: async () => { reads += 1; throw new Error('stats down') },
-  })))
+  const stats = createSkillStatsStore(async () => { reads += 1; throw new Error('stats down') })
+  render(createElement(ControlledPanel, makeFace({ stats })))
   await waitFor(() => {
     expect(document.querySelector('[data-role="stats-unavailable"]')?.textContent).toContain('stats.failed')
     expect(document.querySelector('[data-role="stats-unavailable"]')?.textContent).toContain('stats down')
@@ -122,6 +134,41 @@ it('U2-04: a failed stats read leaves a visible hint, and Refresh retries it', a
 })
 
 describe('skill-history panel: the state machine a renderer can see', () => {
+  it('G13-FEEDBACK: a list re-read success clears the read failure block, and only it', async () => {
+    let fail = true
+    render(createElement(ControlledPanel, makeFace({
+      loadSkills: async () => { if (fail) throw new Error('list down'); return skills },
+    })))
+    await waitFor(() => { expect(document.querySelector('.evo-hist-failure')?.textContent).toContain('failureServer') })
+    fail = false
+    fireEvent.click(screen.getByRole('button', { name: 'refresh' }))
+    await waitFor(() => { expect(document.querySelector('.evo-hist-failure')).toBeNull() })
+    expect(await screen.findByText('alpha')).toBeTruthy()
+  })
+
+  it('G13-FEEDBACK: a write failure and a list read failure stay in their OWN scopes', async () => {
+    let listReads = 0
+    let skillReadFails = false
+    const undo = vi.fn(async () => { throw new Error('write refused') })
+    render(createElement(ControlledPanel, makeFace({
+      loadSkills: async () => {
+        listReads += 1
+        if (skillReadFails && listReads > 1) throw new Error('list down')
+        return skills
+      },
+      undo,
+    })))
+    await openSkill('alpha')
+    fireEvent.click(screen.getByRole('button', { name: 'undo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'undo.confirm' }))
+    await screen.findByText('undo.failed')
+    // A later READ failure must not erase the WRITE sentence: one Feedback type, two scopes.
+    skillReadFails = true
+    fireEvent.click(screen.getByRole('button', { name: 'refresh' }))
+    await waitFor(() => { expect(document.querySelector('.evo-hist-failure')?.textContent).toContain('failureServer') })
+    expect(screen.getByText('undo.failed')).toBeTruthy()
+  })
+
   it('keeps the localized undo sentence while the rows are read again', async () => {
     const reads: Array<Deferred<VersionsPayload>> = []
     render(createElement(ControlledPanel, makeFace({

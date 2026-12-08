@@ -1747,11 +1747,11 @@
     {
       "id": "gate-52",
       "kind": "external",
-      "human": "`node packages/scripts/verify-release-evidence.mjs packages/evolution/dist/release-evidence.json`（W2/W3/W10/W11 发布证据：schemaVersion=2、platformLine 与 platform-line.json 逐字、manifests 范围一致；`--release` 时另要求 ciFace/gates/S1–S4 全 pass/52 项 traceability 全覆——blocked 不算 pass。缺文件/不可解析→**exit 2**）",
+      "human": "`node packages/scripts/verify-release-evidence.mjs packages/evolution/dist/release-evidence.json`（W2/W3/W10/W11 发布证据的独立复算：schemaVersion=2、platformLine 与 platform-line.json 逐字、manifests 范围一致；`--gates-artifacts <dir>` 从本次 run-gates 产物重算 gate 台账、`--traceability-root <dir>` 由 verify-traceability 重算 52 项；`--release` 时另要求 ciFace/gates/S1–S4 全 pass——blocked 不算 pass。缺文件/不可解析→**exit 2**）",
       "argv": null,
       "tree": "mirror",
       "profiles": [],
-      "reason": "Release evidence is a workflow job step (verify after assemble), not a gate: a gate must judge, not produce or re-verify a file the publish job owns. The table number stays reserved (ids are frozen).",
+      "reason": "Release evidence is a workflow job step (the validate action's staging replay and the independent gates job), not a gate: a gate must judge, not produce or re-verify a file the publish job owns. The publish job no longer runs it after assemble — assemble validates before writing and the independent replay lives here. The table number stays reserved (ids are frozen).",
       "lanes": [
         "ci-release"
       ]
@@ -1759,11 +1759,23 @@
     {
       "id": "gate-53",
       "kind": "external",
-      "human": "`node packages/scripts/assemble-release-evidence.mjs packages/evolution/dist/release-evidence.json --rehearsal packages/evolution/scripts/release-evidence-rehearsal.json --gates-from-manifest ci --ci-face ci --os ci`（W3/W10 发布证据装配：把 pack 写出的 schema-2 骨架与本仓演练快照（S1–S4 spike 证据 + W11 52 项 traceability）合并，并写入 CI face 与本次 compat-check 已执行的 gate 台账；`--release` 在 publish 前复验；缺输入/不合格→exit 1/2）",
+      "human": "`node packages/scripts/assemble-release-evidence.mjs packages/evolution/dist/release-evidence.json --rehearsal packages/evolution/scripts/release-evidence-rehearsal.json --gates-report <recompute-release-gates.json> --traceability-report <recompute-release-gates.json> --ci-face ci --os ci --generated-at <CI instant> --evidence-status measured`（W3/W10 发布证据装配：把 pack 写出的 schema-2 骨架与本仓演练快照（S1–S4 spike 证据）合并，gate 台账与 W11 traceability **由独立 job 从本次 run 产物重算**，装配瞬间/状态由 CI 环境注入；写入前校验（含 platformLine 副本）不合格→exit 1/缺注入→exit 2）",
       "argv": null,
       "tree": "mirror",
       "profiles": [],
-      "reason": "Release evidence is assembled by the publish job (assemble → verify → publish), not by a gate: the old row produced the evidence inside a gate, which is the synthesis this phase removes. The table number stays reserved (ids are frozen).",
+      "reason": "Release evidence is assembled by the publish job (assemble → audit → publish), not by a gate: the old row produced the evidence inside a gate, which is the synthesis this phase removes. The table number stays reserved (ids are frozen).",
+      "lanes": [
+        "ci-release"
+      ]
+    },
+    {
+      "id": "gate-92",
+      "kind": "external",
+      "human": "`node packages/scripts/recompute-release-gates.mjs --gates-dir \"$RUNNER_TEMP/gates\" --traceability-root packages --measured-commit \"$MEASURED_COMMIT\" --out release-gates.json`（SYS-G15-EVIDENCE：独立 job 从本次 run 的 run-gates 产物重算 gate 台账（只认 pass+criterionEvaluated），并由 verify-traceability 重算 52 项 traceability 绑定到 measured commit；任一 gate 非 pass / replay 不可判→exit 1/2）",
+      "argv": null,
+      "tree": "mirror",
+      "profiles": [],
+      "reason": "Release evidence recompute is a workflow job step (the independent release-gates job), not a gate: a gate must judge, not produce the evidence planes the publish job consumes.",
       "lanes": [
         "ci-release"
       ]

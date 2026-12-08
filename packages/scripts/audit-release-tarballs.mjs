@@ -26,6 +26,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { missingEntryTargets, scopeLiteralHits } from './lib-release-payload.mjs'
 
 // The `tar` on PATH is GNU tar from Git Bash on Windows, which reads a `D:\...` path as a remote
 // host spec; the npm module extracts in-process and takes the path verbatim. Candidates are the
@@ -101,32 +102,16 @@ for (const tarball of tarballs) {
       problems.push(short + ': missing scripts/engine-screen-worker.mjs (scan would fall back to the host engine)')
     }
 
-    const entryTargets = []
-    if (typeof manifest.main === 'string') entryTargets.push(manifest.main)
-    if (typeof manifest.types === 'string') entryTargets.push(manifest.types)
-    // Wildcard subpath exports (`./locale/*.json`) describe a FAMILY of files, not one file: requiring
-    // the literal pattern in the payload can never pass, and requiring nothing would let a package
-    // publish the export without the files. Require at least one payload file under the pattern's
-    // directory instead — that is the condition a consumer actually needs.
-    const wildcardTargets = []
-    for (const [key, value] of Object.entries(manifest.exports ?? {})) {
-      if (key === './package.json') continue
-      if (key === './src/*') { problems.push(short + ': scoped release still exports ./src/*'); continue }
-      const targets = typeof value === 'string' ? [value] : Object.values(value ?? {}).filter(sub => typeof sub === 'string')
-      for (const target of targets) {
-        if (key.includes('*') || target.includes('*')) wildcardTargets.push(target)
-        else entryTargets.push(target)
-      }
-    }
-    for (const target of entryTargets) {
-      const clean = target.replace(/^\.\//, '')
-      if (!files.includes(clean)) problems.push(short + ': declares ' + target + ' but the payload has no such file')
-    }
-    for (const target of wildcardTargets) {
-      const clean = target.replace(/^\.\//, '')
-      const prefix = clean.slice(0, clean.indexOf('*'))
-      if (!files.some(file => file.startsWith(prefix))) {
-        problems.push(short + ': declares the wildcard ' + target + ' but the payload has no file under ' + prefix)
+    // SYS-G14-RELEASE-PAYLOAD: the entry/wildcard predicates are the ONE shared
+    // implementation prepare-release uses; this side skips the two entries it
+    // judges itself: `./package.json` always ships, and `./src/*` is the
+    // scoped-release shim rejected just above with its own message.
+    if (manifest.exports?.['./src/*'] !== undefined) problems.push(short + ': scoped release still exports ./src/*')
+    for (const miss of missingEntryTargets(manifest, files, { skip: ['./package.json', './src/*'] })) {
+      if (miss.wildcard) {
+        problems.push(short + ': declares the wildcard ' + miss.target + ' but the payload has no file under ' + miss.prefix)
+      } else {
+        problems.push(short + ': declares ' + miss.target + ' but the payload has no such file')
       }
     }
 
@@ -165,7 +150,10 @@ for (const tarball of tarballs) {
     const scopedSources = files.filter((file) => /\.(?:js|mjs|cjs|json)$/.test(file))
     for (const file of scopedSources) {
       const text = readFileSync(join(root, file), 'utf8')
-      if (text.includes('@deepseek-ai/dsh-evolution-')) problems.push(short + ': ' + file + ' still carries a @deepseek-ai/dsh-evolution- literal')
+      // SYS-G14-RELEASE-PAYLOAD: the same literal scan prepare-release runs over
+      // its staging; this side checks the old family prefix as the backstop.
+      const hits = scopeLiteralHits(text, ['@deepseek-ai/dsh-evolution-'])
+      if (hits.length > 0) problems.push(short + ': ' + file + ' still carries a @deepseek-ai/dsh-evolution- literal')
     }
 
     // v46 S2.3 (finding T7-08): the tarball's OWN manifest decides whether it carries a browser

@@ -9,6 +9,7 @@ import { HOST_ROUTES, json, methodNotAllowed, type ConnectionFetchRouteLike, typ
 import type { QueueId } from './wire.ts'
 import type { MergeSnapshot, BodyRef } from './domain/merge-snapshot.ts'
 import { buildBodyView, buildFacts as buildSnapshotFacts, buildHistoryView, buildQueuePage } from './surface/merge-view.ts'
+import { httpStatusOf } from './domain/error-vocabulary.ts'
 
 const MERGE_PATHS = HOST_ROUTES.merge as { view: string; rows: string; body: string; history: string; decision: string }
 export const MERGE_ROUTES: { view: `/api/dsh-evolution/${string}`; rows: `/api/dsh-evolution/${string}`; body: `/api/dsh-evolution/${string}`; history: `/api/dsh-evolution/${string}`; decision: `/api/dsh-evolution/${string}` } = {
@@ -45,10 +46,10 @@ export function makeMergeRoutes(
   },
   _audit: DecisionAudit,
 ): ConnectionFetchRouteLike[] {
-  const absent = () => json(404, { wireVersion: 1, code: 'E-325', message: 'merge service is not mounted' })
-  const blocked = (snapshot: MergeSnapshot): Response | null => snapshot.blocked === undefined ? null : json(503, { wireVersion: 1, code: 'merge-state-blocked', readiness: snapshot.blocked.readiness })
-  const hostOnly = (snapshot: MergeSnapshot): Response | null => snapshot.hostOnly === undefined ? null : json(503, { wireVersion: 1, code: 'E-323', message: snapshot.hostOnly.detail ?? 'host data plane unavailable' })
-  const bad = (message: string) => json(400, { wireVersion: 1, code: 'merge-bad-query', message })
+  const absent = () => json(httpStatusOf('E-325'), { wireVersion: 1, code: 'E-325', message: 'merge service is not mounted' })
+  const blocked = (snapshot: MergeSnapshot): Response | null => snapshot.blocked === undefined ? null : json(httpStatusOf('merge-state-blocked'), { wireVersion: 1, code: 'merge-state-blocked', readiness: snapshot.blocked.readiness })
+  const hostOnly = (snapshot: MergeSnapshot): Response | null => snapshot.hostOnly === undefined ? null : json(httpStatusOf('E-323'), { wireVersion: 1, code: 'E-323', message: snapshot.hostOnly.detail ?? 'host data plane unavailable' })
+  const bad = (message: string) => json(httpStatusOf('merge-bad-query'), { wireVersion: 1, code: 'merge-bad-query', message })
   const get = (request: Request): Response | null => (request.method === 'GET' ? null : methodNotAllowed(['GET']))
   const url = (request: Request): URL => new URL(request.url, 'http://local')
   const snapshotOf = async (): Promise<MergeSnapshot | null> => {
@@ -103,7 +104,7 @@ export function makeMergeRoutes(
         const id = query.get('id')
         const name = query.get('name')
         const side = query.get('side')
-        if ((id === null || id === '') && (name === null || name === '')) return json(404, { wireVersion: 1, code: 'merge-body-not-found', message: 'merge body requires id or name' })
+        if ((id === null || id === '') && (name === null || name === '')) return json(httpStatusOf('merge-body-not-found'), { wireVersion: 1, code: 'merge-body-not-found', message: 'merge body requires id or name' })
         const snapshot = await source.snapshot()
         const notReady = blocked(snapshot)
         if (notReady !== null) return notReady
@@ -114,10 +115,10 @@ export function makeMergeRoutes(
           (id === null || id === '' || ref.rowId === id)
           && (name === null || name === '' || ref.name === name)
           && (sideFilter === undefined || ref.side === sideFilter))
-        if (refs.length === 0) return json(404, { wireVersion: 1, code: 'merge-body-not-found', message: 'merge body not found' })
+        if (refs.length === 0) return json(httpStatusOf('merge-body-not-found'), { wireVersion: 1, code: 'merge-body-not-found', message: 'merge body not found' })
         if (refs.length > 1) return bad('merge body is ambiguous; pass id, name and side')
         const row = snapshot.rows.find(item => item.row.id === refs[0]!.rowId)
-        if (row?.stage?.state === 'lost' || row?.stage?.state === 'expired') return json(404, { wireVersion: 1, code: 'merge-body-not-found', message: 'merge stage is lost' })
+        if (row?.stage?.state === 'lost' || row?.stage?.state === 'expired') return json(httpStatusOf('merge-body-not-found'), { wireVersion: 1, code: 'merge-body-not-found', message: 'merge stage is lost' })
         const ref = refs[0]!
         // M1-02: an unreadable stage/body must not render as a 200 empty body —
         // approval would show a forged "empty" and the operator would decide on it.
@@ -163,7 +164,7 @@ export function makeMergeRoutes(
         if (input.verb !== 'approve' && input.verb !== 'reject') return bad('verb must be approve or reject')
         if (typeof input.sessionId !== 'string' || input.sessionId === '') return bad('sessionId is required')
         const result = await deps.decide({ rowId: input.rowId, verb: input.verb, sessionId: input.sessionId }, _audit)
-        return json(result.ok ? 200 : result.code === 'E-305' ? 409 : 400, { wireVersion: 1, ...result })
+        return json(result.ok ? 200 : httpStatusOf(result.code ?? 'merge-bad-query'), { wireVersion: 1, ...result })
       },
     },
   ]

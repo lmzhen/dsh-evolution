@@ -55,11 +55,12 @@ function cellLine(cells: readonly RowCell[], copy: Copy, className: string, hove
     }, cellText(copy, cell))))
 }
 
-/** The search field above the list. */
-export function searchField(copy: Copy, query: string, onQuery: (value: string) => void): ReactNode {
+/** The search field above the list. The node is registered into the workbench's focus table. */
+export function searchField(copy: Copy, query: string, onQuery: (value: string) => void, inputRef?: (node: HTMLInputElement | null) => void): ReactNode {
   return createElement('div', { className: 'evo-hist-search' },
     createElement('input', {
       type: 'search',
+      ref: inputRef,
       value: query,
       placeholder: copy.t('search'),
       'aria-label': copy.t('search'),
@@ -75,10 +76,11 @@ export function searchField(copy: Copy, query: string, onQuery: (value: string) 
  * @param onOpen - what a click does.
  * @returns the row.
  */
-export function skillLine(copy: Copy, row: SkillRow, selected: boolean, onOpen: () => void, health?: { readonly verdict: string; readonly bodyChars: number | null; readonly findings: number }): ReactNode {
+export function skillLine(copy: Copy, row: SkillRow, selected: boolean, onOpen: () => void, health?: { readonly verdict: string; readonly bodyChars: number | null; readonly findings: number }, buttonRef?: (node: HTMLButtonElement | null) => void): ReactNode {
   const cells = skillRowCells(row)
   return createElement('button', {
     key: row.name,
+    ref: buttonRef,
     type: 'button',
     className: 'evo-hist-skill',
     title: row.description,
@@ -240,8 +242,8 @@ function CopyCommandButton(props: { copy: Copy; command: string; label: string }
   }, text)
 }
 
-/** The pane's heading and its one control. */
-export function panelHead(copy: Copy, onRefresh: () => void, title?: string, name?: string): ReactNode {
+/** The pane's heading and its one control. The heading is the focus-restore target of the detail. */
+export function panelHead(copy: Copy, onRefresh: () => void, title?: string, name?: string, titleRef?: (node: HTMLHeadingElement | null) => void): ReactNode {
   const actions: ReactNode[] = [
     createElement('button', {
       key: 'refresh',
@@ -260,7 +262,7 @@ export function panelHead(copy: Copy, onRefresh: () => void, title?: string, nam
       createElement(CopyCommandButton, { key: 'condense', copy, command: copy.format('copy.command.condense', { name }), label: copy.t('copy.condense') })))
   }
   return createElement('div', { className: 'evo-hist-head' },
-    createElement('h2', { className: 'evo-hist-title', tabIndex: -1 }, title ?? copy.t('title')),
+    createElement('h2', { className: 'evo-hist-title', tabIndex: -1, ref: titleRef }, title ?? copy.t('title')),
     ...actions)
 }
 

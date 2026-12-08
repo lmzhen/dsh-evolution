@@ -3,7 +3,7 @@ import { createElement, useEffect, useMemo, useRef, useState, useSyncExternalSto
 import { CSS_TAG_ID } from './styles.ts'
 import { platformModal } from './platform-modal.ts'
 import { PLATFORM_MENU, renderPlatformMenu, rovingIndex, rovingTabKey, trapTabKey } from '@deepseek-ai/dsh-evolution-client-kit'
-import { isBlocked, type MergeFailure, type MergeProblem, type MergeQueue } from './api.ts'
+import { isBlocked, type MergeBody, type MergeFailure, type MergeProblem, type MergeQueue } from './api.ts'
 import type { MergeStore, OverlayState, QueueState, StoreSnapshot } from './MergeStore.ts'
 import { EmptyState, TaskBanner } from '@deepseek-ai/dsh-evolution-client-kit'
 import { createRowOrderStore, moveRow, orderRows, pinRow, resolveWorkspaceId, rowOrderKey, type RowOrderEdge } from './sorting.ts'
@@ -76,6 +76,8 @@ function failureNode(t: Translate, failure: MergeFailure, fallback: readonly str
 function bodyNode(overlay: Extract<OverlayState, { kind: 'body' }>, t: Translate, onClose: () => void): ReactNode {
   const Modal = platformModal()
   const title = t('overlay.body') + ' · ' + overlay.name
+  const state = overlay.state
+  const body = state.data
   const inner = createElement('section', {
     'data-role': 'overlay', 'data-overlay': 'body', 'aria-label': title,
     ...(Modal === undefined ? { role: 'dialog', 'aria-modal': 'true', onKeyDown: (event: KeyboardEvent<HTMLElement>) => { trapTabKey(event, event.currentTarget, onClose) } } : { 'data-platform-modal': 'true' }),
@@ -84,13 +86,13 @@ function bodyNode(overlay: Extract<OverlayState, { kind: 'body' }>, t: Translate
       createElement('h3', { 'data-role': 'overlay-title' }, title),
       createElement('button', { type: 'button', 'data-role': 'overlay-close', ...(Modal === undefined ? { autoFocus: true } : { 'data-modal-autofocus': 'true' }), onClick: onClose }, t('close')),
     ),
-    createElement('p', { 'data-role': 'overlay-meta' }, t('body.' + overlay.side) + ' · ' + (overlay.status === 'ready' ? t('body.totalBytes') + ' ' + String(overlay.body?.totalBytes ?? 0) : '')),
-    overlay.status === 'loading' ? createElement('p', { 'data-role': 'overlay-loading' }, t('loading')) : null,
-    overlay.status === 'error' && overlay.failure !== undefined ? failureNode(t, overlay.failure, [], () => {}) : null,
-    overlay.status === 'ready' && overlay.body !== undefined
+    createElement('p', { 'data-role': 'overlay-meta' }, t('body.' + overlay.side) + ' · ' + (state.phase === 'ready' ? t('body.totalBytes') + ' ' + String(body?.totalBytes ?? 0) : '')),
+    state.phase === 'loading' ? createElement('p', { 'data-role': 'overlay-loading' }, t('loading')) : null,
+    state.phase !== 'loading' && state.phase !== 'ready' && state.failure !== undefined ? failureNode(t, state.failure, [], () => {}) : null,
+    state.phase === 'ready' && body !== undefined
       ? createElement('div', null,
-          overlay.body.truncated ? createElement('p', { 'data-role': 'body-truncated' }, t('body.truncated', { shown: shownBytesOf(overlay.body), total: overlay.body.totalBytes })) : null,
-          overlay.body.text === '' ? createElement('p', { 'data-role': 'body-empty' }, t('body.empty')) : createElement('pre', { 'data-role': 'body-text' }, overlay.body.text),
+          body.truncated ? createElement('p', { 'data-role': 'body-truncated' }, t('body.truncated', { shown: shownBytesOf(body), total: body.totalBytes })) : null,
+          body.text === '' ? createElement('p', { 'data-role': 'body-empty' }, t('body.empty')) : createElement('pre', { 'data-role': 'body-text' }, body.text),
         )
       : null,
   )
@@ -99,7 +101,9 @@ function bodyNode(overlay: Extract<OverlayState, { kind: 'body' }>, t: Translate
 function pairNode(overlay: Extract<OverlayState, { kind: 'pair' }>, t: Translate, onClose: () => void): ReactNode {
   const Modal = platformModal()
   const title = t('overlay.pair')
-  const block = (target: { name: string; side: 'live' | 'archive' }, body: typeof overlay.aBody): ReactNode => createElement('section', { 'data-role': target === overlay.a ? 'body-a' : 'body-b', 'data-side': target.side },
+  const state = overlay.state
+  const pair = state.data
+  const block = (target: { name: string; side: 'live' | 'archive' }, body: MergeBody | undefined): ReactNode => createElement('section', { 'data-role': target === overlay.a ? 'body-a' : 'body-b', 'data-side': target.side },
     createElement('h4', { 'data-role': 'pair-name' }, target.name + ' · ' + t('body.' + target.side)),
     body === undefined ? null : body.truncated ? createElement('p', { 'data-role': 'body-truncated' }, t('body.truncated', { shown: shownBytesOf(body), total: body.totalBytes })) : null,
     body === undefined ? null : body.text === '' ? createElement('p', { 'data-role': 'body-empty' }, t('body.empty')) : createElement('pre', { 'data-role': 'body-text' }, body.text),
@@ -112,9 +116,9 @@ function pairNode(overlay: Extract<OverlayState, { kind: 'pair' }>, t: Translate
       createElement('h3', { 'data-role': 'overlay-title' }, title),
       createElement('button', { type: 'button', 'data-role': 'overlay-close', ...(Modal === undefined ? { autoFocus: true } : { 'data-modal-autofocus': 'true' }), onClick: onClose }, t('close')),
     ),
-    overlay.status === 'loading' ? createElement('p', { 'data-role': 'overlay-loading' }, t('loading')) : null,
-    overlay.status === 'error' && overlay.failure !== undefined ? failureNode(t, overlay.failure, [], () => {}) : null,
-    overlay.status === 'ready' ? createElement('div', { 'data-role': 'pair-grid' }, block(overlay.a, overlay.aBody), block(overlay.b, overlay.bBody)) : null,
+    state.phase === 'loading' ? createElement('p', { 'data-role': 'overlay-loading' }, t('loading')) : null,
+    state.phase !== 'loading' && state.phase !== 'ready' && state.failure !== undefined ? failureNode(t, state.failure, [], () => {}) : null,
+    state.phase === 'ready' && pair !== undefined ? createElement('div', { 'data-role': 'pair-grid' }, block(overlay.a, pair.aBody), block(overlay.b, pair.bBody)) : null,
   )
   return Modal === undefined ? inner : createElement(Modal, { open: true, onClose, title, closeLabel: t('close'), headless: true, className: 'evo-merge-modal' }, inner)
 }
@@ -122,6 +126,8 @@ function pairNode(overlay: Extract<OverlayState, { kind: 'pair' }>, t: Translate
 function historyNode(overlay: Extract<OverlayState, { kind: 'history' }>, t: Translate, onClose: () => void): ReactNode {
   const Modal = platformModal()
   const title = t('history')
+  const state = overlay.state
+  const items = state.data
   const inner = createElement('section', {
     'data-role': 'overlay', 'data-overlay': 'history', 'aria-label': title,
     ...(Modal === undefined ? { role: 'dialog', 'aria-modal': 'true', onKeyDown: (event: KeyboardEvent<HTMLElement>) => { if (event.key === 'Escape') { event.preventDefault(); onClose() } } } : { 'data-platform-modal': 'true' }),
@@ -130,15 +136,15 @@ function historyNode(overlay: Extract<OverlayState, { kind: 'history' }>, t: Tra
       createElement('h3', { 'data-role': 'overlay-title' }, title),
       createElement('button', { type: 'button', 'data-role': 'overlay-close', ...(Modal === undefined ? { autoFocus: true } : { 'data-modal-autofocus': 'true' }), onClick: onClose }, t('close')),
     ),
-    overlay.status === 'loading' ? createElement('p', { 'data-role': 'overlay-loading' }, t('loading')) : null,
-    overlay.status === 'error' && overlay.failure !== undefined ? failureNode(t, overlay.failure, [], () => {}) : null,
-    overlay.status === 'ready'
-      ? overlay.items === undefined || overlay.items.length === 0
-        ? createElement(EmptyState, { title: t('history.empty'), variant: 'compact' })
-        : createElement('ul', { 'data-role': 'history-list' }, overlay.items.map(item => createElement(HistoryItemRow, {
+    state.phase === 'loading' ? createElement('p', { 'data-role': 'overlay-loading' }, t('loading')) : null,
+    state.phase !== 'loading' && state.phase !== 'ready' && state.phase !== 'empty' && state.failure !== undefined ? failureNode(t, state.failure, [], () => {}) : null,
+    state.phase === 'empty'
+      ? createElement(EmptyState, { title: t('history.empty'), variant: 'compact' })
+      : state.phase === 'ready' && items !== undefined
+        ? createElement('ul', { 'data-role': 'history-list' }, items.map(item => createElement(HistoryItemRow, {
             key: item.name + ':' + String(item.archivedAt), item, t,
           })))
-      : null,
+        : null,
   )
   return Modal === undefined ? inner : createElement(Modal, { open: true, onClose, title, closeLabel: t('close'), headless: true, className: 'evo-merge-modal' }, inner)
 }
@@ -221,13 +227,13 @@ export function MergePanel(face: MergeFace): ReactNode {
   }, [store])
   const view = snapshot.view
   const fallback = [...new Set([...view.commands, ...FALLBACK_COMMANDS])]
-  const blocked = snapshot.viewState === 'blocked' && snapshot.viewFailure !== undefined ? snapshot.viewFailure : undefined
-  const viewFailure = snapshot.viewState === 'error' ? snapshot.viewFailure : undefined
+  // SYS-G13-MERGE-STATE: the panel renders the STORE's one discriminant; it derives nothing here.
+  const panel = snapshot.panel
   const queue: QueueState = snapshot.current
-  const uiState = blocked !== undefined ? 'blocked' : viewFailure !== undefined ? 'error' : snapshot.viewState === 'loading' ? 'loading' : queue.status === 'error' ? 'error' : queue.status === 'loading' ? 'loading' : queue.status === 'empty' ? 'empty' : 'ready'
+  const activeFailure = panel.kind === 'error' || panel.kind === 'ready' ? panel.failure : undefined
   const orderKey = rowOrderKey(workspaceId, snapshot.queue, snapshot.expiredOnly)
   const visibleOrder = orders[orderKey] ?? orderStore.read(workspaceId, snapshot.queue, snapshot.expiredOnly)
-  const visibleRows = orderRows(queue.rows, visibleOrder)
+  const visibleRows = orderRows(queue.data ?? [], visibleOrder)
   const saveOrder = (ids: readonly string[]): void => {
     setOrders(previous => ({ ...previous, [orderKey]: ids }))
     orderStore.write(workspaceId, snapshot.queue, ids, snapshot.expiredOnly)
@@ -282,10 +288,8 @@ export function MergePanel(face: MergeFace): ReactNode {
   const taskBanner = view.counts.pending > 0
     ? createElement(TaskBanner, { count: view.counts.pending, text: t('task.pending') })
     : null
-  const list = uiState === 'ready' && queue.status === 'ready' ? createElement('div', { 'data-role': 'rows', id: 'merge-rows', role: 'tabpanel' }, visibleRows.map(row => createElement(MergeRow, { key: row.id, row, t, copy, sort: sortHandlers, openBoth, onDecide: face.decide === undefined ? undefined : decideRow, busy: deciding === row.id }))) : null
-  const empty = uiState === 'empty' ? createElement('div', null, createElement('p', { 'data-role': 'note' }, t('empty.' + snapshot.queue)), createElement('p', { 'data-role': 'empty-scope' }, t('empty.scope'))) : null
-  const staleViewFailure = snapshot.viewState === 'ready' ? snapshot.viewFailure : undefined
-  const activeFailure = viewFailure !== undefined ? viewFailure : staleViewFailure !== undefined ? staleViewFailure : queue.failure
+  const list = panel.kind === 'ready' ? createElement('div', { 'data-role': 'rows', id: 'merge-rows', role: 'tabpanel' }, visibleRows.map(row => createElement(MergeRow, { key: row.id, row, t, copy, sort: sortHandlers, openBoth, onDecide: face.decide === undefined ? undefined : decideRow, busy: deciding === row.id }))) : null
+  const empty = panel.kind === 'empty' ? createElement('div', null, createElement('p', { 'data-role': 'note' }, t('empty.' + snapshot.queue)), createElement('p', { 'data-role': 'empty-scope' }, t('empty.scope'))) : null
   const overlay = snapshot.overlay
   const menuStyle = menu === undefined ? undefined : {
     position: 'fixed', zIndex: 70, minWidth: '160px', maxWidth: 'min(320px, calc(100vw - 16px))',
@@ -310,14 +314,14 @@ export function MergePanel(face: MergeFace): ReactNode {
         { id: 'sort-pin-bottom', label: t('sort.pinBottom'), onSelect: () => { pinMenu('bottom') } },
         { id: 'sort-cancel', label: t('sort.cancel'), separatorBefore: true, onSelect: () => { setMenu(undefined) } },
       ], t('sort.menu'), menuStyle as Record<string, string | number>)
-  return createElement('section', { className: CSS_TAG_ID, 'data-state': uiState },
+  return createElement('section', { className: CSS_TAG_ID, 'data-state': panel.kind },
     createElement('h2', { 'data-role': 'title' }, t('title')),
     createElement('p', { 'data-role': 'hint' }, t('hint')),
-    blocked !== undefined
-      ? failureNode(t, blocked, fallback, copy)
+    panel.kind === 'blocked'
+      ? failureNode(t, panel.failure, fallback, copy)
       : createElement('div', { 'data-role': 'content' },
           taskBanner,
-          snapshot.viewState === 'loading' || queue.status === 'loading' ? createElement('p', { 'data-role': 'note' }, t('loading')) : queue.refreshing === true ? createElement('p', { 'data-role': 'note', role: 'status' }, t('refreshing')) : null,
+          panel.kind === 'loading' ? createElement('p', { 'data-role': 'note' }, t('loading')) : panel.kind === 'ready' && panel.refreshing ? createElement('p', { 'data-role': 'note', role: 'status' }, t('refreshing')) : null,
           activeFailure === undefined ? null : failureNode(t, activeFailure, fallback, copy),
           copyState.kind === 'idle' ? null : copyState.kind === 'copied'
             ? createElement('p', { 'data-role': 'copied', role: 'status' }, t('copied') + ' ' + (copyState.text ?? ''))
@@ -330,7 +334,7 @@ export function MergePanel(face: MergeFace): ReactNode {
           createElement('div', { 'data-role': 'queue-head' }, tabs, expiredToggle),
           list,
           empty,
-          queue.nextCursor === undefined || uiState !== 'ready' ? null : createElement('button', { type: 'button', 'data-role': 'load-more', disabled: queue.status === 'loading', onClick: () => { store.loadMore() } }, t('loadMore')),
+          panel.kind !== 'ready' || queue.nextCursor === undefined ? null : createElement('button', { type: 'button', 'data-role': 'load-more', disabled: queue.phase === 'loading', onClick: () => { store.loadMore() } }, t('loadMore')),
           createElement('div', { 'data-role': 'advanced', className: 'merge-advanced' },
             createElement('details', null,
               createElement('summary', null, t('advanced')),

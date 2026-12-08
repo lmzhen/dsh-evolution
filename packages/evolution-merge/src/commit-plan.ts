@@ -3,7 +3,8 @@
  *
  * The control plane has already chosen the target name and the child wrote merged/<target>/.
  * This module only turns those bytes into a CommitMergePlan; it never reads the live tree and
- * never decides whether a merge is allowed (validateStagedTree does that).
+ * never decides whether a merge is allowed (the staged-tree rule gate in
+ * domain/validation-plan.ts does that).
  */
 import type { SkillLimits } from '@deepseek-ai/dsh-evolution-core'
 import { renameFrontmatterName } from '@deepseek-ai/dsh-evolution-core/skills'

@@ -1,4 +1,5 @@
 import { makeSerialQueue, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { fileDiscoveryMedium, type DiscoveryTextMedium } from './discovery-medium.ts'
 import type { DiscoveryFence } from './domain-map-store.ts'
 
 /** Frozen view identity captured when a session is created. */
@@ -17,8 +18,8 @@ interface SnapshotFile { readonly schemaVersion: 1; readonly sessions: Readonly<
 
 /** Durable per-session view snapshot; old epochs stay frozen. */
 export class ViewSnapshotStore {
-  private readonly io: EvolutionIoLike
-  private readonly path: string
+  /** SYS-G4-R7: the document medium (file or v2 store domain). */
+  private readonly medium: DiscoveryTextMedium
   private readonly serial = makeSerialQueue()
   /** S1-03: the snapshot file is a bounded session index, not an append-only log. */
   private readonly maxSessions: number
@@ -26,9 +27,8 @@ export class ViewSnapshotStore {
   private readonly failed = new Map<string, string>()
   private readonly fence: DiscoveryFence | undefined
 
-  constructor(io: EvolutionIoLike, path: string, fence?: DiscoveryFence, maxSessions = 1024) {
-    this.io = io
-    this.path = path
+  constructor(io: EvolutionIoLike, path: string, fence?: DiscoveryFence, maxSessions = 1024, medium?: DiscoveryTextMedium) {
+    this.medium = medium ?? fileDiscoveryMedium(io, path)
     this.fence = fence
     this.maxSessions = maxSessions
   }
@@ -39,7 +39,7 @@ export class ViewSnapshotStore {
   }
 
   private async read(): Promise<SnapshotFile> {
-    return this.decode(await this.io.readText(this.path))
+    return this.decode(await this.medium.read())
   }
 
   /** Persist one session snapshot; a failed write is typed and remembered, never silent. */
@@ -63,14 +63,14 @@ export class ViewSnapshotStore {
         .slice(0, this.maxSessions)
       return JSON.stringify({ schemaVersion: 1, sessions: Object.fromEntries(capped) })
     }
-    if (this.io.transact !== undefined) {
-      await this.fenced(async () => { await this.io.transact!(this.path, current => apply(current)) })
+    if (this.medium.transact !== undefined) {
+      await this.fenced(async () => { await this.medium.transact!(current => apply(current)) })
       return
     }
     const task = async (): Promise<void> => await this.fenced(async () => {
-      const current = await this.io.readText(this.path)
+      const current = await this.medium.read()
       const next = apply(current)
-      if (next !== null && next !== current) await this.io.writeText(this.path, next)
+      if (next !== null && next !== current) await this.medium.write(next)
     })
     await this.serial(task)
   }

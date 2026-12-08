@@ -5,7 +5,7 @@
  * never persists and keeps the deterministic assessment in one module.
  */
 import { dirname } from 'node:path'
-import { eventsFile, loadUsage, readEvolutionEvents, usageObserved } from '@deepseek-ai/dsh-evolution-core'
+import { eventsFile, readEvolutionEvents, usageObserved, type SkillSidecars } from '@deepseek-ai/dsh-evolution-core'
 import { DEFAULT_HEALTH_THRESHOLDS, lintSkill, softBodyTokenBudget, type SkillHealthAssessment, type SkillHealthThresholds, type SkillHealthVerdict, type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import type { CuratorSettings } from './settings.ts'
@@ -22,11 +22,12 @@ export type CuratorHealthRow = {
 /**
  * Derive the degraded/healthy/unreadable rows for the health panel.
  * @param skills - the read side of the skill library.
- * @param io - family io for the usage sidecar and event log.
+ * @param io - family io for the event log.
  * @param settings - resolved curator settings.
+ * @param sidecars - the usage/suppressed domain port (file or v2 store).
  * @returns one row per skill, including unreadable rows.
  */
-export async function buildCuratorHealthView(skills: SkillLibrary, io: EvolutionIoLike, settings: CuratorSettings): Promise<CuratorHealthRow[]> {
+export async function buildCuratorHealthView(skills: SkillLibrary, io: EvolutionIoLike, sidecars: SkillSidecars, settings: CuratorSettings): Promise<CuratorHealthRow[]> {
   const thresholds: SkillHealthThresholds = {
     softBodyTokens: settings.healthSoftBodyTokens,
     stampDensityPerKb: settings.healthStampDensityPerKb,
@@ -39,7 +40,7 @@ export async function buildCuratorHealthView(skills: SkillLibrary, io: Evolution
     if (event.type !== 'hard-cap' || event.target === undefined) continue
     hardCapHits.set(event.target, (hardCapHits.get(event.target) ?? 0) + 1)
   }
-  const usage = await loadUsage(skills.root, io)
+  const usage = await sidecars.loadUsage()
   const observed = usageObserved(usage)
   const rows: CuratorHealthRow[] = []
   let summaries: ReadonlyArray<{ name: string; protectedBy: string | null }>

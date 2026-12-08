@@ -8,7 +8,7 @@ import type {} from '@deepseek-ai/dsh-evolution-core/io-registry'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { authorityFrom, homeFenceFrom } from '@deepseek-ai/dsh-evolution-core'
 import type { Fiber } from '@deepseek-ai/cordis'
-import { DEFAULT_QUALITY_WARN_STALE_AFTER_DAYS, validateCuratorSettings, type Config, type CuratorLiveNumberKey, type CuratorNumericKey, type CuratorPolicyFields, type CuratorSettings } from './settings.ts'
+import { DEFAULT_QUALITY_WARN_STALE_AFTER_DAYS, resolveCuratorSettings, validateCuratorSettings, type Config, type CuratorPolicyFields, type CuratorSettings } from './settings.ts'
 import { gateConsolidations, referencedSkillNames, systemAction, TreeAdvancedError, type CuratorRunResult, type CuratorStateRecordShape } from './domain-helpers.ts'
 import { buildCuratorHealthView, type CuratorHealthRow } from './health-view.ts'
 export { gateConsolidations, referencedSkillNames, type CuratorRunResult, type CuratorStateRecordShape } from './domain-helpers.ts'
@@ -26,7 +26,7 @@ declare module '@deepseek-ai/dsh-llm' {
   }
 }
 import z from '@deepseek-ai/schemastery'
-import { CuratorArchivedSkill, EvolutionGateSet, evolutionIoAdapter, SKILL_NAME_RE, DEFAULT_SKILL_LIMITS, policyStageLimits, type PolicyStageFields, DEFAULT_CURATOR_BOOT_GRACE_SECONDS, DEFAULT_CURATOR_REVIEW_MAX_TOKENS, AUTHORING_SPLIT_LINE_CHARS, usageSidecarIoIfV2, liveStoreService } from '@deepseek-ai/dsh-evolution-core'
+import { CuratorArchivedSkill, EvolutionGateSet, evolutionIoAdapter, SKILL_NAME_RE, DEFAULT_SKILL_LIMITS, policyStageLimits, type PolicyStageFields, DEFAULT_CURATOR_BOOT_GRACE_SECONDS, DEFAULT_CURATOR_REVIEW_MAX_TOKENS, fileSkillSidecars, isStoreV2Active, liveStoreService, storeSkillSidecars, type SkillSidecars } from '@deepseek-ai/dsh-evolution-core'
 import { Jobs } from '@deepseek-ai/dsh-evolution-core/jobs'
 import { JobDebtBook } from '@deepseek-ai/dsh-evolution-core/job-debts'
 import { relatedSkillNames } from '@deepseek-ai/dsh-evolution-core/skills'
@@ -38,12 +38,12 @@ type RawIndex = { versions?: unknown[] }
 import { writeProposalReport, type ProposalView } from '@deepseek-ai/dsh-evolution-core'
 import { EXTRACT_PROMPT_HASH } from '@deepseek-ai/dsh-evolution-core/extract'
 import { newSkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-import { foldCuratorFields, loadUsage, mutateUsage, type UsageMap } from '@deepseek-ai/dsh-evolution-core'
+import { foldCuratorFields, type UsageMap } from '@deepseek-ai/dsh-evolution-core'
 import { markerEntryName } from '@deepseek-ai/dsh-evolution-core/skills'
-import { emptyRecord, loadSuppressedNames, updateSuppressedNames } from '@deepseek-ai/dsh-evolution-core'
+import { emptyRecord } from '@deepseek-ai/dsh-evolution-core'
 // G2.4/C3: the review ceiling has ONE home (core's DEFAULT_REVIEW_TIMEOUT_MS) — this package used to
 // declare its own 120_000 beside it, which the bounds gate reports as a second home of the same number.
-import { DEFAULT_CURATOR_MODEL, DEFAULT_REVIEW_TIMEOUT_MS as DEFAULT_CURATOR_REVIEW_TIMEOUT_MS, MAX_TIMER_DELAY_MS, DEFAULT_SOFT_BODY_TOKENS, UPSTREAM_LIMIT_CHARS_PER_TOKEN, usageObserved } from '@deepseek-ai/dsh-evolution-core'
+import { DEFAULT_CURATOR_MODEL, DEFAULT_REVIEW_TIMEOUT_MS as DEFAULT_CURATOR_REVIEW_TIMEOUT_MS, MAX_TIMER_DELAY_MS, usageObserved } from '@deepseek-ai/dsh-evolution-core'
 import { newestUnitId } from './unit-undo-plan.ts'
 import { executeUnitUndo, type UnitUndoSink } from '@deepseek-ai/dsh-evolution-core/write'
 import { historyIndexFile, parseHistoryIndex } from '@deepseek-ai/dsh-evolution-core/skills'
@@ -51,7 +51,7 @@ import { resolveUnitMembers, staleRouteStubs } from '@deepseek-ai/dsh-evolution-
 import { computeDedupGroups, buildCuratorRunReport, computeLifecycleTransitions, computePrefixClusters, computeQualityScores, computeScopeView, parseCuratorNominations, renderCuratorReportMarkdown, type CuratorConsolidation, type CuratorNominations, type CuratorRunReport, type ScopeView } from '@deepseek-ai/dsh-evolution-core'
 import { planUnitUndoAcross, type UnitUndoMember, unitMembersAreComplete } from '@deepseek-ai/dsh-evolution-core/write'
 import { parseFrontmatter } from '@deepseek-ai/dsh-evolution-core/skills'
-import { evolutionHome, DEFAULT_CURATOR_INTERVAL_HOURS, DEFAULT_MIN_IDLE_HOURS, DEFAULT_STALE_AFTER_DAYS, DEFAULT_ARCHIVE_AFTER_DAYS, clampedNumber, clampOnce, liveBool, unwrapLive, pickWithPolicy, userSetKeys } from '@deepseek-ai/dsh-evolution-core'
+import { evolutionHome, DEFAULT_CURATOR_INTERVAL_HOURS, DEFAULT_MIN_IDLE_HOURS, DEFAULT_STALE_AFTER_DAYS, DEFAULT_ARCHIVE_AFTER_DAYS, clampOnce, userSetKeys } from '@deepseek-ai/dsh-evolution-core'
 import { DEFAULT_HEALTH_THRESHOLDS, type SkillActionResult } from '@deepseek-ai/dsh-evolution-core/skills'
 import { INSTANCE_KEYS, sharedHomeAuthority, claimInstance, contentHash, isPresent, isUnknown, paramRowId, probeList, probeText, readNumberParam, releaseInstance, reportTime, reportsSweepLockTarget, sweepReports as sweepRunReports, sessionLastEventTime, transactIo } from '@deepseek-ai/dsh-evolution-core'
 import { entryTarget } from '@deepseek-ai/dsh-evolution-core/skills'
@@ -124,11 +124,13 @@ export class EvolutionCurator extends Service {
     const gates = new EvolutionGateSet({
       exclude: this.excludeSkillNames,
       referenced: this.referencedSkillNames,
-      suppressed: await loadSuppressedNames(this.skills.root, this.io),
+      suppressed: await this.sidecars.loadSuppressed(),
     })
     return gates.isBlocked(name)
   }
   private readonly io: EvolutionIoLike
+  /** SYS-G4-R7: the usage/suppressed sidecars as a DOMAIN port (file or v2 store). */
+  private readonly sidecars: SkillSidecars
   private readonly enabled: boolean
   /** This row's live config (G1 §8.3): its volatile fields are resolved at USE time. */
   private readonly config: Config
@@ -215,11 +217,13 @@ export class EvolutionCurator extends Service {
     })
     // P1-2: the curator's own usage/suppressed RMW must see the v2 domains; the
     // library wrapper only covered the library's private reads/writes.
-    this.io = usageSidecarIoIfV2(ctx, baseIo, this.skills.root, {
-      home: evolutionHome(),
-      fence: homeFenceFrom(ctx),
-      service: liveStoreService(ctx),
-    }) ?? baseIo
+    // SYS-G4-R7: the curator's usage/suppressed RMW takes the domain port — the
+    // file pair for a legacy home, the usage/suppressed domains under v2. The
+    // base IO stays the one seam for reports/archive/events.
+    this.sidecars = isStoreV2Active(evolutionHome())
+      ? storeSkillSidecars(this.skills.root, liveStoreService(ctx), baseIo)
+      : fileSkillSidecars(this.skills.root, baseIo)
+    this.io = baseIo
     this.config = config
     this.enabled = config.enabled ?? true
     // G3.1 (0.3.23): numeric config is clamped at assembly so a 0/negative/NaN/
@@ -250,14 +254,12 @@ export class EvolutionCurator extends Service {
     this.pruneBuiltins = config.pruneBuiltins ?? false
     this.referencedSkillNames = new Set(config.referencedSkillNames ?? [])
     this.bootGraceSeconds = clampOnce(this.clampedKeys, this.clampWarn, 'bootGraceSeconds', config.bootGraceSeconds, DEFAULT_CURATOR_BOOT_GRACE_SECONDS, 0, 3600)
-    // A2-17 (v18): resolve the pair once at construction so a deployment that ships an
-    // impossible pair is visible immediately. The correction itself has ONE home —
-    // lifecycle(), which resolves the pair at USE time (G1 §8.3: no cached values).
-    const archiveAtBoot = this.rowNumber('archiveAfterDays', DEFAULT_ARCHIVE_AFTER_DAYS, 1)
-    const staleAtBoot = this.rowNumber('staleAfterDays', DEFAULT_STALE_AFTER_DAYS, 1)
-    if (archiveAtBoot < staleAtBoot) {
-      this.ctx.logger.warn(`evolution-curator: archiveAfterDays (${archiveAtBoot}) < staleAfterDays (${staleAtBoot}); using staleAfterDays as the archive threshold`)
-    }
+    // A2-17 (v18): resolve the pair once at construction so a deployment that
+    // ships an impossible pair is visible immediately. The correction itself has
+    // ONE home — resolveSettings(), which resolves the pair at USE time (G1 §8.3:
+    // no cached values).
+    this.resolveSettings()
+
     // G3/S3.3: the USER layer sits above the deployment carriers. `settings()` is
     // the one reader of this group's behaviour knobs — the user layer first (only
     // for keys the user actually set), then the policy snapshot, then this row —
@@ -274,8 +276,8 @@ export class EvolutionCurator extends Service {
       // A volatile row's schema cannot re-parse its own resolved config (the input
       // side is plain numbers, the output side wraps them), so the candidate is judged
       // as written: the shape this rule targets is a write carrying BOTH thresholds.
-      // A single-key write stays corrected at USE time by lifecycle(), which owns the
-      // one correction and warns there.
+      // A single-key write stays corrected at USE time by resolveSettings(), which
+      // owns the one correction and warns there.
       const archive = readNumberParam(value as object, 'archiveAfterDays')
       const stale = readNumberParam(value as object, 'staleAfterDays')
       if (typeof archive === 'number' && typeof stale === 'number') {
@@ -296,97 +298,6 @@ export class EvolutionCurator extends Service {
     if (config.autoStart ?? true) this.start()
   }
 
-  /**
-   * One live numeric row field at USE time (G1 §8.3): the row config carries the
-   * platform-resolved layers (schema default < bundle row < profile override) and the
-   * field stays a live reference, so a committed edit applies without a watcher.
-   * @param key - the canonical registry id of the field.
-   * @returns the current plain value, or undefined when nothing supplied one.
-   */
-  private rowValue(key: CuratorLiveNumberKey): number | undefined {
-    return unwrapLive((this.config as unknown as Record<CuratorLiveNumberKey, unknown>)[key]) as number | undefined
-  }
-
-  /**
-   * One live numeric row field, clamped and warned once (G3.1).
-   * @param key - the canonical registry id of the field.
-   * @param fallback - the package default a corrected value falls back to.
-   * @param min - the smallest value the engine can act on.
-   * @param max - the largest value the carrier can hold, when bounded.
-   * @returns the value the engine may use.
-   */
-  private rowNumber(key: CuratorLiveNumberKey, fallback: number, min: number, max?: number): number {
-    return clampOnce(this.clampedKeys, this.clampWarn, key, this.rowValue(key), fallback, min, max)
-  }
-
-  /**
-   * Resolve the health body line in tokens. The token field is primary; the old
-   * character field is converted only when no token value exists, so an existing
-   * deployment keeps its line without one more stored field.
-   * @returns the clamped token line.
-   */
-  private rowSoftBodyTokens(): number {
-    const token = this.rowValue('healthSoftBodyTokens')
-    const chars = this.rowValue('healthSoftBodyChars')
-    const converted = chars !== undefined && Number.isFinite(chars) && chars >= 1
-      ? Math.max(1, Math.round(chars / UPSTREAM_LIMIT_CHARS_PER_TOKEN))
-      : undefined
-    const target = token ?? converted ?? DEFAULT_SOFT_BODY_TOKENS
-    return clampOnce(this.clampedKeys, this.clampWarn, 'healthSoftBodyTokens', target, DEFAULT_SOFT_BODY_TOKENS, 1)
-  }
-
-  /**
-   * One DEPLOYMENT numeric row field, clamped and warned once.
-   *
-   * The sibling of {@link rowNumber} for a field with no user layer (no `.volatile()`): it reads
-   * the config directly, because unwrapping a reference that never arrives would answer undefined
-   * and quietly fall back to the default. The clamp rule is the same one — a malformed value must
-   * not reach a comparison or a timer.
-   * @param key - the registry id of the field.
-   * @param fallback - the package default a corrected value falls back to.
-   * @param min - the smallest value the engine can act on.
-   * @param max - the largest value the carrier can hold, when bounded.
-   * @returns the value the engine may use.
-   */
-  private plainNumber(key: 'qualityWarnStaleAfterDays', fallback: number, min: number, max?: number): number {
-    return clampOnce(this.clampedKeys, this.clampWarn, key, this.config[key], fallback, min, max)
-  }
-
-  /**
-   * One live boolean row field at USE time.
-   * @param key - the canonical registry id of the field.
-   * @param fallback - the value used when the deployment supplied none.
-   * @returns the current value.
-   */
-  private rowBoolean(key: 'minIdleFailOpen' | 'llmReview', fallback: boolean): boolean {
-    return liveBool(this.config[key], fallback)
-  }
-
-  /**
-   * This row's resolved values — the base layer of the precedence chain (G1 §8.3).
-   * Resolved per call so a user edit is live; every numeric field is clamped.
-   * @returns the row layer of the curator's behaviour knobs.
-   */
-  private rowSettings(): CuratorSettings {
-    const number = (key: CuratorLiveNumberKey, fallback: number, min: number, max?: number): number =>
-      this.rowNumber(key, fallback, min, max)
-    return {
-      curatorIntervalHours: number('curatorIntervalHours', DEFAULT_CURATOR_INTERVAL_HOURS, 1),
-      staleAfterDays: number('staleAfterDays', DEFAULT_STALE_AFTER_DAYS, 1),
-      archiveAfterDays: number('archiveAfterDays', DEFAULT_ARCHIVE_AFTER_DAYS, 1),
-      qualityWarnStaleAfterDays: this.plainNumber('qualityWarnStaleAfterDays', DEFAULT_QUALITY_WARN_STALE_AFTER_DAYS, 1),
-      minIdleHours: number('minIdleHours', DEFAULT_MIN_IDLE_HOURS, 0),
-      minIdleFailOpen: this.rowBoolean('minIdleFailOpen', true),
-      llmReview: this.rowBoolean('llmReview', false),
-      curatorReviewMaxTokens: number('curatorReviewMaxTokens', DEFAULT_CURATOR_REVIEW_MAX_TOKENS, 1),
-      curatorReviewTimeoutMs: number('curatorReviewTimeoutMs', DEFAULT_CURATOR_REVIEW_TIMEOUT_MS, 1, MAX_TIMER_DELAY_MS),
-      healthSoftBodyTokens: this.rowSoftBodyTokens(),
-      healthSoftBodyChars: number('healthSoftBodyChars', AUTHORING_SPLIT_LINE_CHARS, 1),
-      healthStampDensityPerKb: number('healthStampDensityPerKb', DEFAULT_HEALTH_THRESHOLDS.stampDensityPerKb, 1),
-      healthChurnMinPatches: number('healthChurnMinPatches', DEFAULT_HEALTH_THRESHOLDS.churnMinPatches, 1),
-    }
-  }
-
   /** The policy-snapshot carrier for this group (unmounted service = no policy). */
   private policyFields(): CuratorPolicyFields {
     const policy = this.ctx.get('evolutionPolicy') as { get(): CuratorPolicyFields | undefined } | undefined
@@ -394,65 +305,16 @@ export class EvolutionCurator extends Service {
   }
 
   /**
-   * G3/S3.3 + G1: the ONE reader of the curator's behaviour knobs. Precedence is
-   * user > policy snapshot > this row: the row layer already carries the user value
-   * (a live field), and {@link userSetKeys} answers whether the user set the key —
-   * so an untouched key keeps following the deployment carriers exactly as before.
-   * Read at USE time: a committed settings change is live without a restart and
-   * without a watcher.
+   * SYS-G11-SETTINGS: the ONE reader of this row's behaviour knobs. Precedence
+   * is user > policy snapshot > this row (the row already carries the user
+   * value), every numeric clamps exactly once, and the cross-field
+   * `archive >= stale` rule is corrected once inside the resolver. Read at USE
+   * time: a committed settings change is live without a restart and without a
+   * watcher.
    * @returns the resolved section, every numeric field sanitized.
    */
-  private settings(): CuratorSettings {
-    const snapshot = this.policyFields()
-    const row = this.rowSettings()
-    // S2.9 (T3-10): the user-layer key set and the precedence rule are BOTH core functions now —
-    // the same two the review side calls — so one policy key cannot resolve two ways. A key the
-    // user set wins over the deployment policy (G1 §8.4-A); its VALUE comes from the row config,
-    // which already carries the user layer.
-    const userSet = userSetKeys(this.ctx, paramRowId('evolution-curator'))
-    const pick = <K extends keyof CuratorSettings>(key: K): CuratorSettings[K] =>
-      pickWithPolicy(userSet, row, snapshot as Partial<Record<K, CuratorSettings[K]>>, key)
-    // A user value arrives as schemastery validated it, and NaN/±Infinity pass
-    // that validation (G3.1 doctrine); falling back to the row value keeps a
-    // malformed override from folding into a comparison or a timer.
-    const number = (key: CuratorNumericKey, min: number, max?: number): number => {
-      const lower = (row as unknown as Record<CuratorNumericKey, number>)[key]
-      return clampedNumber(pick(key), lower, max === undefined ? { min } : { min, max })
-    }
-    return {
-      curatorIntervalHours: number('curatorIntervalHours', 1),
-      staleAfterDays: number('staleAfterDays', 1),
-      archiveAfterDays: number('archiveAfterDays', 1),
-      qualityWarnStaleAfterDays: number('qualityWarnStaleAfterDays', 1),
-      minIdleHours: number('minIdleHours', 0),
-      minIdleFailOpen: pick('minIdleFailOpen'),
-      llmReview: pick('llmReview'),
-      curatorReviewMaxTokens: number('curatorReviewMaxTokens', 1),
-      curatorReviewTimeoutMs: number('curatorReviewTimeoutMs', 1, MAX_TIMER_DELAY_MS),
-      healthSoftBodyTokens: row.healthSoftBodyTokens,
-      healthSoftBodyChars: row.healthSoftBodyChars,
-      healthStampDensityPerKb: number('healthStampDensityPerKb', 1),
-      healthChurnMinPatches: number('healthChurnMinPatches', 1),
-    }
-  }
-
-  private lifecycle(): { intervalHours: number; staleAfterDays: number; archiveAfterDays: number } {
-    const settings = this.settings()
-    let archiveAfterDays = settings.archiveAfterDays
-    // A7 (audit P2-15): the row and the policy snapshot never pass the settings
-    // `validate` hook, and with the engine's archive-bound-first ordering
-    // `archiveAfterDays < staleAfterDays` silently skipped the stale stage and
-    // archived every idle skill at the short threshold. Same rule, same warn,
-    // on this path too.
-    if (archiveAfterDays < settings.staleAfterDays) {
-      this.ctx.logger.warn(`evolution-curator: archiveAfterDays (${archiveAfterDays}) < staleAfterDays (${settings.staleAfterDays}); using the stale threshold as the archive threshold`)
-      archiveAfterDays = settings.staleAfterDays
-    }
-    return {
-      intervalHours: settings.curatorIntervalHours,
-      staleAfterDays: settings.staleAfterDays,
-      archiveAfterDays,
-    }
+  private resolveSettings(): CuratorSettings {
+    return resolveCuratorSettings(this.config, this.policyFields(), userSetKeys(this.ctx, paramRowId('evolution-curator')), this.clampWarn, this.clampedKeys)
   }
 
   start(): void {
@@ -565,7 +427,7 @@ export class EvolutionCurator extends Service {
       const persisted = await stateService?.loadCuratorState()
       if (this.isDisposed()) return
       const last = persisted?.lastRunAt ?? this.lastRun
-      if (Date.now() - last >= this.lifecycle().intervalHours * 3_600_000) {
+      if (Date.now() - last >= this.resolveSettings().curatorIntervalHours * 3_600_000) {
         const result = await this.run()
         if (result.skipped === undefined) {
           if (result.errors.length === 0) await this.clearDebt()
@@ -671,7 +533,7 @@ export class EvolutionCurator extends Service {
       '',
       'Return a YAML summary with consolidations and prunings lists. Nominate only actions whose archival/merge is clearly safe.',
     ].join('\n')
-    const settings = this.settings()
+    const settings = this.resolveSettings()
     // B-10 (v18): a hung provider must not hold the control-plane mutex
     // forever; the abort lands in the catch below, and the
     // run/restore/consolidate chain continues.
@@ -845,7 +707,7 @@ export class EvolutionCurator extends Service {
       archiveCandidates: [],
       archived: [],
       failed: [],
-      llmReviewEnabled: this.settings().llmReview,
+      llmReviewEnabled: this.resolveSettings().llmReview,
     })
   }
 
@@ -996,8 +858,7 @@ export class EvolutionCurator extends Service {
     const startedAt = new Date().toISOString()
     const runId = randomUUID()
     const stateService = this.curatorStateService()
-    const lifecycle = this.lifecycle()
-    const settings = this.settings()
+    const settings = this.resolveSettings()
     // Normalize "no state service" onto "no persisted state" (rc.42 audit
     // P1-7): with the service missing, `persisted` used to stay undefined, the
     // first-run defer never fired (`persisted === null`) and the interval gate
@@ -1013,7 +874,7 @@ export class EvolutionCurator extends Service {
         skipped: 'paused',
       }
     }
-    if (!ignoreGates && persisted && Date.now() - persisted.lastRunAt < lifecycle.intervalHours * 3_600_000) {
+    if (!ignoreGates && persisted && Date.now() - persisted.lastRunAt < settings.curatorIntervalHours * 3_600_000) {
       return {
         stale: [], archived: [], errors: [],
         report: this.skippedReport(runId, startedAt),
@@ -1078,7 +939,7 @@ export class EvolutionCurator extends Service {
     // restore/rollback between scan and apply bumps the generation; applying
     // the old scan would reintroduce what the operator just rolled back.
     const epochAtScan = this.skills.treeEpoch()
-    const rawUsage: UsageMap = await loadUsage(root, this.io)
+    const rawUsage: UsageMap = await this.sidecars.loadUsage()
     // Dry-run computes on clones so the persisted lifecycle state is untouched.
     const usage: UsageMap = dryRun ? new Map([...rawUsage].map(([name, record]) => [name, { ...record }])) : rawUsage
     // A2-4 (v18): the lifecycle state each name had at RUN START — the
@@ -1105,7 +966,7 @@ export class EvolutionCurator extends Service {
     // between here and there needs it, and a session-blocked run no longer
     // mints an orphan `pre-curator-run` snapshot that churns the 5-slot
     // retention window.
-    const suppressedNames = new Set(await loadSuppressedNames(root, this.io))
+    const suppressedNames = new Set(await this.sidecars.loadSuppressed())
     // One GateSet instance per run (decision B) shared by the lifecycle
     // engine and the merge-nomination gate below.
     const gates = new EvolutionGateSet({
@@ -1155,8 +1016,8 @@ export class EvolutionCurator extends Service {
     // the archive candidates and produced the failed-step noise the 0.3.47
     // CHANGELOG declared gone.
     const result = computeLifecycleTransitions(usage, {
-      staleAfterDays: lifecycle.staleAfterDays,
-      archiveAfterDays: lifecycle.archiveAfterDays,
+      staleAfterDays: settings.staleAfterDays,
+      archiveAfterDays: settings.archiveAfterDays,
       qualityWarnStaleAfterDays: settings.qualityWarnStaleAfterDays,
       excludeSkillNames: this.excludeSkillNames,
       manageUnmanaged: this.manageUnmanaged,
@@ -1529,7 +1390,7 @@ export class EvolutionCurator extends Service {
     consolidated: CuratorConsolidation[]
   }> {
     if (input.dryRun) return { archivedSkills: [], errors: [], suppressedChanged: false, consolidated: [] }
-    const { archiveCandidates, nominations, treeNames, usage, bundledNames, suppressedNames, root, failedFrom } = input
+    const { archiveCandidates, nominations, treeNames, usage, bundledNames, suppressedNames, failedFrom } = input
     const runStartStates = input.runStartStates
     const errors: string[] = []
     // v28 G4.3 (CUR-03): the shared type keeps `path` optional — a
@@ -1757,7 +1618,7 @@ export class EvolutionCurator extends Service {
         // Atomic RMW (rc.50 P2-2): merge only this run's ADDITIONS into the
         // current on-disk set inside one transact — a second process's
         // additions are preserved and its deletions are not re-added.
-        await updateSuppressedNames(root, this.io, (current) => {
+        await this.sidecars.updateSuppressed((current) => {
           for (const name of suppressedAdded) current.add(name)
         })
       } catch {
@@ -1774,7 +1635,7 @@ export class EvolutionCurator extends Service {
       // A2-4 (v18): the lifecycle pair is compare-and-set against the run-start
       // state; names a concurrent process moved are reported and left alone.
       let skipped: string[] = []
-      await mutateUsage(root, this.io, (disk) => {
+      await this.sidecars.mutateUsage((disk) => {
         skipped = foldCuratorFields(disk, usage, stateOwned, runStartStates)
       }, {
         // P2-9 (v19): a quarantined sidecar keeps folding but must be visible.
@@ -1805,11 +1666,11 @@ export class EvolutionCurator extends Service {
    * lines. One method now owns both the recheck and the set-if-absent seed persist.
    * @returns true when an active session blocks this pass.
    */
-  private async blockedByActiveSession(settings: CuratorSettings, usage: UsageMap, root: string, dryRun: boolean): Promise<boolean> {
+  private async blockedByActiveSession(settings: CuratorSettings, usage: UsageMap, _root: string, dryRun: boolean): Promise<boolean> {
     if (settings.minIdleHours <= 0 || !this.recentSessionActive()) return false
     if (!dryRun) {
       try {
-        await mutateUsage(root, this.io, (map) => {
+        await this.sidecars.mutateUsage((map) => {
           for (const [name, record] of usage) {
             if (!map.has(name)) map.set(name, { ...record })
           }
@@ -1822,7 +1683,7 @@ export class EvolutionCurator extends Service {
   }
 
   private recentSessionActive(): boolean {
-    const settings = this.settings()
+    const settings = this.resolveSettings()
     const platform = this.ctx.get('evolutionPlatform') as {
       ports?: { agents?: { list(): Array<{ session: Session }> } }
     } | undefined
@@ -1966,17 +1827,17 @@ export class EvolutionCurator extends Service {
    * so the view always predicts what a curator pass may touch.
    */
   async scopeView(): Promise<ScopeView> {
-    const root = this.skills.root
-    const usage: UsageMap = await loadUsage(root, this.io)
+    const usage: UsageMap = await this.sidecars.loadUsage()
     const { bundledNames } = await this.seedBaseline(usage)
     const gates = new EvolutionGateSet({
       exclude: this.excludeSkillNames,
       referenced: this.referencedSkillNames,
-      suppressed: new Set(await loadSuppressedNames(root, this.io)),
+      suppressed: new Set(await this.sidecars.loadSuppressed()),
     })
+    const settings = this.resolveSettings()
     return computeScopeView(usage, {
-      staleAfterDays: this.lifecycle().staleAfterDays,
-      archiveAfterDays: this.lifecycle().archiveAfterDays,
+      staleAfterDays: settings.staleAfterDays,
+      archiveAfterDays: settings.archiveAfterDays,
       excludeSkillNames: this.excludeSkillNames,
       referencedSkillNames: this.referencedSkillNames,
       suppressedNames: new Set(gates.suppressed),
@@ -1986,13 +1847,14 @@ export class EvolutionCurator extends Service {
     }, await this.protectedNameMap(), gates)
   }
 
+
   async healthView(): Promise<CuratorHealthRow[]> {
-    return await buildCuratorHealthView(this.skills, this.io, this.settings())
+    return await buildCuratorHealthView(this.skills, this.io, this.sidecars, this.resolveSettings())
   }
 
   /** Whether the library has ANY observed read evidence (C observation-window gate for churn signals). */
   async usageObserved(): Promise<boolean> {
-    const usage = await loadUsage(this.skills.root, this.io)
+    const usage = await this.sidecars.loadUsage()
     return usageObserved(usage)
   }
 
@@ -2034,7 +1896,7 @@ export class EvolutionCurator extends Service {
     // only excludeSkillNames, bypassing the referenced/suppressed/protected
     // protections the automated nomination gate enforces. The same GateSet
     // answers for both directions now.
-    const suppressedNames = new Set(await loadSuppressedNames(this.skills.root, this.io))
+    const suppressedNames = new Set(await this.sidecars.loadSuppressed())
     const gates = new EvolutionGateSet({
       exclude: this.excludeSkillNames,
       referenced: this.referencedSkillNames,
@@ -2053,7 +1915,7 @@ export class EvolutionCurator extends Service {
     // B-7 (v18): the tree move already landed; a failed usage fold must not
     // turn a completed consolidate into a thrown control-plane error.
     try {
-      await mutateUsage(this.skills.root, this.io, (disk) => {
+      await this.sidecars.mutateUsage((disk) => {
         for (const source of sources) {
           const record = disk.get(source)
           if (record) {
@@ -2094,7 +1956,7 @@ export class EvolutionCurator extends Service {
     // B-7 (v18): same best-effort posture as consolidate — the archive move
     // already landed.
     try {
-      await mutateUsage(this.skills.root, this.io, (disk) => {
+      await this.sidecars.mutateUsage((disk) => {
         const record = disk.get(name)
         if (record) {
           record.state = 'active'
@@ -2104,12 +1966,12 @@ export class EvolutionCurator extends Service {
     } catch (error) {
       this.ctx.logger.warn(`evolution-curator: failed to persist restore usage state: ${error instanceof Error ? error.message : String(error)}`)
     }
-    const suppressed = new Set(await loadSuppressedNames(this.skills.root, this.io))
+    const suppressed = new Set(await this.sidecars.loadSuppressed())
     if (suppressed.has(name)) {
       try {
         // Atomic RMW (rc.50 P2-2): delete only inside the transact so a
         // concurrent process's suppression additions survive the restore.
-        await updateSuppressedNames(this.skills.root, this.io, (current) => {
+        await this.sidecars.updateSuppressed((current) => {
           current.delete(name)
         })
       } catch {

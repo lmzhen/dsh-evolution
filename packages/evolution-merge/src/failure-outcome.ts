@@ -7,7 +7,7 @@ import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import type { MergeFailure, MergeRow } from './contracts.ts'
 import { failureRouteOf } from './domain/failure-route.ts'
 import { pairLedger } from './domain/pair-ledger.ts'
-import { v4ToLegacy } from './domain/row-v4.ts'
+import { legacyViewOf } from './domain/row-v4.ts'
 import { dropStage } from './domain/stage-aggregate.ts'
 
 export interface FailureOutcome {
@@ -66,7 +66,7 @@ export async function applyFailureOutcome(
     const current = tx.rows().find(item => item.id === row.id)
     if (current === undefined) return null
     const moved = tx.transition(row.id, { type: 'failed', failure }, current.version)
-    return moved.ok && moved.row !== null ? v4ToLegacy(moved.row) : null
+    return moved.ok && moved.row !== null ? legacyViewOf(moved.row) : null
   })
   return recordedRow === null ? { route: 'record', failure } : { route: 'record', failure, recordedRow }
 }

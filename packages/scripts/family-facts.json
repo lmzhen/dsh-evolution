@@ -333,7 +333,13 @@
             },
             {
               "script": "verify-release-evidence.mjs",
-              "reason": "Release evidence is verified by the publish job immediately after assemble and before publish (W11 A3); the gate table no longer carries evidence rows."
+              "reason": "SYS-G15-EVIDENCE: the independent replay of the evidence planes (run-gates artifacts + traceability ledger); the validate action runs it on the staging evidence, and operators/release-gates run it standalone. The publish job does not re-verify after assemble because assemble validates before writing.",
+              "owner": "scripts/release-evidence"
+            },
+            {
+              "script": "recompute-release-gates.mjs",
+              "reason": "SYS-G15-EVIDENCE: recomputes the release gate ledger and the W11 traceability reading from THIS run's run-gates artifacts in an independent job (a gate judges, it does not produce the evidence file).",
+              "owner": "scripts/release-evidence"
             }
           ]
         }
@@ -599,7 +605,7 @@
       "machine": {
         "kind": "checks",
         "file": "scripts/gate-manifest.json",
-        "sha256": "7ab8a6bdf70010063d3d730f84de944f4a080f5db3af44a112123733b9d1c81a",
+        "sha256": "855e8d780fc31ff5d9d0b9ad34ea0b4b6b701460d0473a608b9e35612ffaabc5",
         "tierSource": "testing-policy",
         "rule": {
           "tier": "the earliest lane the manifest requires the check at: local => fast, pre-tag => pre-tag, ci => ci-only",
@@ -1023,8 +1029,8 @@
               },
               "expect": "red",
               "note": "the installer reintroducing the retired composer import must fail the single-source gate",
-              "provenAt": "2026-12-08T05:58:04.225Z",
-              "provenSha": "a104c4d84a926312d599f34af1ee4e6bc2de62767382a9c9c5870f5fff9170c8"
+              "provenAt": "2026-12-08T16:05:24.330Z",
+              "provenSha": "f66fd24760824dc58b3235bf5b33d6806e50a5798a80362ed959013dfc456e9f"
             },
             {
               "mutate": {
@@ -1034,7 +1040,7 @@
               },
               "expect": "red",
               "note": "a second comment stripper in the tooling: the guard bans any .mjs under scripts/ other than lib-source-text.mjs from defining one BY NAME (stripComments|withoutComments|stripBlockComments) or by the block-comment regex literal - my first attempt used a .ts file and an unlisted name, which is why it stayed green",
-              "provenAt": "2026-12-08T05:58:04.234Z",
+              "provenAt": "2026-12-08T16:05:24.349Z",
               "provenSha": "162b992fdb6b3ff45b6c4edd619c980c5d47da973ac309b6b0ca5973d959ef5b"
             },
             {
@@ -1045,7 +1051,7 @@
               },
               "expect": "red",
               "note": "renameSync co-occurring with a .tmp staging name outside the one atomic-write implementation: that co-occurrence IS the rule",
-              "provenAt": "2026-12-08T05:58:04.236Z",
+              "provenAt": "2026-12-08T16:05:24.354Z",
               "provenSha": "df2db3dc2b13366dffaa312581ee4c93ebffb68b1e61f02a668fee7fb57b39b7"
             },
             {
@@ -1056,7 +1062,7 @@
               },
               "expect": "red",
               "note": "the plain-object clause inlined into a plugin TypeScript source: rule A allows it only in the home or in a GENERATED file naming the home (the .mjs tooling files are a declared exception, so the probe goes into src)",
-              "provenAt": "2026-12-08T05:58:04.238Z",
+              "provenAt": "2026-12-08T16:05:24.359Z",
               "provenSha": "df2db3dc2b13366dffaa312581ee4c93ebffb68b1e61f02a668fee7fb57b39b7"
             },
             {
@@ -1067,7 +1073,7 @@
               },
               "expect": "red",
               "note": "the single-caller guard requires the channel owner file to exist; pointing the merged scanner's owner constant at a missing file makes the real tree red",
-              "provenAt": "2026-12-08T05:58:04.240Z",
+              "provenAt": "2026-12-08T16:05:24.366Z",
               "provenSha": "54c91de57f1ce8be15e206bde3d1f8d63769e45640143727537a7a0c50475e4a"
             }
           ],
@@ -1178,7 +1184,9 @@
                 "replace": "import type {} from '@deepseek-ai/dsh-evolution-core'\nconst IO_DISCIPLINE_PROBE = writeFileSync('/tmp/nope', 'x')"
               },
               "expect": "red",
-              "note": "a raw writeFileSync call introduced outside the write facade: the io-discipline rule bans the raw disk write in domain src"
+              "note": "a raw writeFileSync call introduced outside the write facade: the io-discipline rule bans the raw disk write in domain src",
+              "provenAt": "2026-12-08T17:18:27.566Z",
+              "provenSha": "df2db3dc2b13366dffaa312581ee4c93ebffb68b1e61f02a668fee7fb57b39b7"
             }
           ],
           "gate-38": [
@@ -1257,8 +1265,8 @@
               },
               "expect": "red",
               "note": "forensic probe (round 83)",
-              "provenAt": "2026-12-06T22:10:55.613Z",
-              "provenSha": "620ddef23509beb53167872c0694c4414f36efbc36966f05cbe22f2fc1cb4d0b"
+              "provenAt": "2026-12-08T18:33:49.087Z",
+              "provenSha": "a5c51f382253dd6987e80c453b31c1c71c778aadbce364abb07110e47cf8958d"
             }
           ],
           "gate-41": [
@@ -1320,8 +1328,8 @@
               },
               "expect": "red",
               "note": "a dangling reference to the client token scale from a client source (anchored on a unique import line): the guard collects every var(--evo-...) reference from the halves and requires each name to be declared by the generated tokens.ts",
-              "provenAt": "2026-12-08T03:45:05.382Z",
-              "provenSha": "c2cc3b5096b275ab5eb40f6c8047d449c8776d770c15e5168066724f09a2172a"
+              "provenAt": "2026-12-08T07:49:01.646Z",
+              "provenSha": "19931f02c848b300ef29ddfe26c88db9706773127d25bf44896a602bcd3de7a8"
             }
           ],
           "gate-31": [
@@ -1359,8 +1367,8 @@
               },
               "expect": "red",
               "note": "a write site whose leading root symbol is not in the table own legend: step 1 of the inventory audit requires every leading <root> to be declared, so an unknown root is its subject",
-              "provenAt": "2026-12-06T22:10:53.732Z",
-              "provenSha": "c0a369e33195d60e7974038ea94a1646e835e6ec6809090fe8d8af213c30f5d3"
+              "provenAt": "2026-12-08T18:33:46.407Z",
+              "provenSha": "fb03baf21ef2481fc2f43e764fc29b74a509ff16d2fad19ff7a9885d34721bd0"
             }
           ],
           "gate-30": [
@@ -1383,8 +1391,8 @@
               },
               "expect": "red",
               "note": "a package whose manifest name leaves the family scope: the release script would still publish it while the installer discovery rule would never accept it - exactly the silent gap this gate converts into a red",
-              "provenAt": "2026-12-05T18:10:00.704Z",
-              "provenSha": "dcb6c0bced4fcfff7ca16b4c457daafeeb1d87032de442c65b9dd0787e87c402"
+              "provenAt": "2026-12-08T16:04:21.477Z",
+              "provenSha": "6788a7434bb2257b75da7581f16bdde79bc03022fe945de38152d4131a2b3c05"
             }
           ],
           "gate-21": [
@@ -1434,8 +1442,8 @@
               },
               "expect": "red",
               "note": "a download-artifact name no producer anywhere carries: with a cross-run download the name only has to exist somewhere in the repository workflows, so a name that exists nowhere is exactly the class of the 2026-10-09 artifact-not-found incident",
-              "provenAt": "2026-12-05T22:41:34.423Z",
-              "provenSha": "17d18eafc2005b7da90625b8bad00a93d7356a0f8325d867f25e31d1e3436ba9"
+              "provenAt": "2026-12-08T07:36:33.532Z",
+              "provenSha": "4986f2a1ca65c62aacc6c270b1b9f1ebc098ce023aece30aa189b1fd0686b014"
             }
           ],
           "gate-24": [
@@ -1608,8 +1616,8 @@
               },
               "expect": "red",
               "note": "UPSTREAM.json names the vendored files; pointing one entry at a missing path must make verify-upstream red",
-              "provenAt": "2026-12-05T15:44:06.541Z",
-              "provenSha": "54be32fba60a22c1034ef0d58f45252362f05374b60cf946d1f23179363f8afc"
+              "provenAt": "2026-12-08T18:33:51.954Z",
+              "provenSha": "c847cbd00031429898904eedfa675efc8c1b3d9acc272c66c2752ece495bc167"
             }
           ],
           "gate-72": [
@@ -2167,6 +2175,15 @@
             "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
             "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline",
             "renewals": 2
+          },
+          "gate-92": {
+            "reason": "external row: the independent release-evidence recompute runs in the release workflow (its input is this run's run-gates artifacts, not family content), declares no argv here and has no family test anchor",
+            "owner": "scripts/release",
+            "expiry": "0.67.0",
+            "plan": "convert the step to a script gate with a test anchor, or keep it as a documented workflow step; the exemption stays counted until then",
+            "condition": "release gate: revisit when the step becomes a script with a test anchor",
+            "renewal": "Registered at 0.66.0 (SYS-G15-EVIDENCE): the row is the independent gates job, not a family check",
+            "renewals": 1
           }
         },
         "cannotDecideRegistered": {

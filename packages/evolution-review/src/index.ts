@@ -24,10 +24,10 @@ declare module '@deepseek-ai/dsh-llm' {
 }
 import { SessionId } from '@deepseek-ai/dsh-evolution-platform/values'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-evolution-platform/contract'
-import { advanceReview, clearReviewChannel, makeKeyedSerialQueue, markReviewChannel, sweepReviewChannelSessions, withReviewContext, emitEvolution, readPtcNestedDispatch, type EvolutionReviewScheduledEvent, type ReviewDebt, type ReviewKind, type ReviewState } from '@deepseek-ai/dsh-evolution-core'
+import { advanceReview, clearReviewChannel, makeKeyedSerialQueue, markReviewChannel, sweepReviewChannelSessions, withReviewContext, emitEvolution, readPtcNestedDispatch, type EvolutionReviewScheduledEvent, type ReviewDebt, type ReviewState } from '@deepseek-ai/dsh-evolution-core'
 import { assertSkillsRootAliasRetired } from '@deepseek-ai/dsh-evolution-core/skills'
 import type {} from '@deepseek-ai/dsh-evolution-core/state'
-import { liveBool, unwrapLive, PROMPT_BUNDLE, reviewPrompt, verifyPromptBundle, INJECT_COMPLETION_SKILL_REVIEW_PROMPT, MAX_TIMER_DELAY_MS, DEFAULT_REVIEW_MEMORY_INTERVAL, DEFAULT_REVIEW_SKILL_INTERVAL, DEFAULT_REVIEW_TIMEOUT_MS, DEFAULT_SKILL_REVIEW_TRIGGER, DEFAULT_SKILL_REVIEW_COMPLETION_MIN_TOOL_CALLS, DEFAULT_SUBSTANTIVE_MIN_AGENT_CHARS, DEFAULT_SUBSTANTIVE_MIN_TOOL_CALLS, DEFAULT_SUBSTANTIVE_MIN_USER_CHARS, clampOnce, pickWithPolicy, userSetKeys } from '@deepseek-ai/dsh-evolution-core'
+import { liveBool, unwrapLive, PROMPT_BUNDLE, reviewPrompt, verifyPromptBundle, MAX_TIMER_DELAY_MS, DEFAULT_REVIEW_MEMORY_INTERVAL, DEFAULT_REVIEW_SKILL_INTERVAL, DEFAULT_REVIEW_TIMEOUT_MS, DEFAULT_SKILL_REVIEW_TRIGGER, DEFAULT_SKILL_REVIEW_COMPLETION_MIN_TOOL_CALLS, DEFAULT_SUBSTANTIVE_MIN_AGENT_CHARS, DEFAULT_SUBSTANTIVE_MIN_TOOL_CALLS, DEFAULT_SUBSTANTIVE_MIN_USER_CHARS, clampOnce, pickWithPolicy, userSetKeys } from '@deepseek-ai/dsh-evolution-core'
 import type { LiveValue } from '@deepseek-ai/dsh-evolution-core'
 // v37 P7a: the platform dispatch vocabulary is read in ONE place —
 // evolution-core's tool-dispatch module, which owns the event types, the
@@ -35,7 +35,9 @@ import type { LiveValue } from '@deepseek-ai/dsh-evolution-core'
 // `ToolDispatchSignal` fields instead of on an event type.
 import { classifySessionEvent, paramRowId, sessionAudited, sessionTurnSignals } from '@deepseek-ai/dsh-evolution-core'
 
-import { isReviewNotice, noticeAfter, REVIEW_RESULT_SUMMARY, type NoticeEventKind, type NoticeMessage, type ReviewNotice } from './review-notice.ts'
+import { isReviewNotice, REVIEW_RESULT_SUMMARY, type NoticeEventKind, type NoticeMessage } from './review-notice.ts'
+import { DebtBookStore, kindOfDebt, orDebt } from './debt-book.ts'
+import { planDelivery, type DeliveryPlan } from './delivery.ts'
 
 /** Model requests per auxiliary review run. One skill of incremental edits may need many rounds. */
 const DEFAULT_REVIEW_MAX_ROUNDS = 12
@@ -234,19 +236,7 @@ interface PendingMessageLike {
   readonly source?: { kind?: string; plugin?: string; form?: string; summary?: string }
 }
 
-/**
- * v43 audit (P1-4 / FLOW1): the cadence summary MUST name the review kind — it
- * is what tells the three cadence deliveries apart (their prompts differ by
- * kind: memory / skill / combined), both in the queue and in the session log.
- */
-const cadenceSummary = (kind: ReviewKind): string => `auto-review:${kind}`
-
-/** Foreground delivery still combines both due domains into one prompt. */
-function injectKind(debt: ReviewDebt | null): ReviewKind | null {
-  if (debt === null) return null
-  if (debt.memory && debt.skill) return 'combined'
-  return debt.memory ? 'memory' : debt.skill ? 'skill' : null
-}
+/** Foreground delivery combines both due domains into one prompt; `kindOfDebt` in debt-book.ts owns the mapping. */
 
 /** Split one debt by which kinds actually scheduled; failed kinds are retried next boundary. */
 export function splitScheduledDebt(debt: ReviewDebt, result: { readonly memory: boolean; readonly skill: boolean }): { scheduled?: ReviewDebt; failed?: ReviewDebt } {
@@ -256,12 +246,6 @@ export function splitScheduledDebt(debt: ReviewDebt, result: { readonly memory: 
     ...scheduled.memory || scheduled.skill ? { scheduled } : {},
     ...failed.memory || failed.skill ? { failed } : {},
   }
-}
-
-function mergeDebt(a: ReviewDebt | null | undefined, b: ReviewDebt | null | undefined): ReviewDebt | undefined {
-  if (a === null || a === undefined) return b ?? undefined
-  if (b === null || b === undefined) return a
-  return { memory: a.memory || b.memory, skill: a.skill || b.skill }
 }
 
 // 0.3.19 (W1.2): ApprovalLike is imported from evolution-approval (the one
@@ -280,7 +264,7 @@ function mergeDebt(a: ReviewDebt | null | undefined, b: ReviewDebt | null | unde
  * old `as Required<Config>` lied about `reviewToolAllow` etc. being populated
  * (`[...undefined]` TypeErrors under a direct `apply(ctx, {})`).
  * G1: the seven E3 keys left this list — they are live and resolved at USE time by
- * {@link resolveReviewRowSettings}, which clamps its own numerics. */
+ * {@link resolveReviewSettings}, which clamps its own numerics. */
 type ClampedReviewConfig = Config & {
   reviewTimeoutMs: number
   reviewMaxRounds: number
@@ -291,7 +275,8 @@ type ClampedReviewConfig = Config & {
  * The DEPLOYMENT layer of this row, clamped once at assembly: the restart-only
  * numerics (registry tier E2) whose consumers read them from this snapshot. The
  * seven E3 keys are NOT resolved here — they are live (G1 §8.3), and
- * {@link resolveReviewRowSettings} reads them at every use.
+ * {@link resolveReviewSettings} resolves them (once per turn for the turn-end
+ * pipeline).
  * @param rawConfig - the row config as the platform resolved it.
  * @param ctx - the plugin context, for the clamp warning.
  * @returns the deployment layer with its numerics clamped.
@@ -336,24 +321,53 @@ export interface ReviewSettings {
 }
 
 /**
- * This row's review knobs as they stand RIGHT NOW (G1 §8.3) — the base layer of the
- * precedence chain. The seven E3 keys are live: the platform hands each one a
- * reference it updates in place, so a committed settings edit needs neither a restart
- * nor a watcher. Every numeric field is clamped (G3.1).
+ * The ONE resolution of this row's behavior knobs (SYS-G11-SETTINGS): user >
+ * policy > row, with every numeric clamped exactly once.
+ *
+ * This replaces the old pair `resolveReviewRowSettings` (row clamp) + `params()`
+ * (user/policy pick, no clamp): one turn-end used to re-read the row clamp, the
+ * user-key set and the policy snapshot on every read — up to eleven times per
+ * boundary. The turn-end handler now resolves ONCE per turn and hands the
+ * snapshot down; live edits still apply at the next boundary (the fields are
+ * live references, resolved at read time, never cached across turns).
  * @param rawConfig - the row config as the platform resolved it.
+ * @param snapshot - the mounted policy snapshot, when there is one.
+ * @param userSet - the keys the user set in this row's settings namespace.
  * @param warn - sink for the once-per-key clamp warning.
- * @returns the row layer of the review knobs.
+ * @param warned - the caller-owned once-per-key warning set.
+ * @returns the resolved review knobs.
  */
-export function resolveReviewRowSettings(rawConfig: Config, warn: (message: string) => void, warned: Set<string> = new Set<string>()): ReviewSettings {
-  return {
-    reviewSkillInterval: clampOnce(warned, warn, 'reviewSkillInterval', unwrapLive(rawConfig.reviewSkillInterval), DEFAULT_REVIEW_SKILL_INTERVAL, 1),
-    reviewMemoryInterval: clampOnce(warned, warn, 'reviewMemoryInterval', unwrapLive(rawConfig.reviewMemoryInterval), DEFAULT_REVIEW_MEMORY_INTERVAL, 1),
+export function resolveReviewSettings(
+  rawConfig: Config,
+  snapshot: PolicySnapshot | undefined,
+  userSet: ReadonlySet<string>,
+  warn: (message: string) => void,
+  warned: Set<string> = new Set<string>(),
+): ReviewSettings {
+  const number = (key: string, value: LiveValue<number>, fallback: number): number =>
+    clampOnce(warned, warn, key, value, fallback, 1)
+  const row: ReviewSettings = {
+    reviewSkillInterval: number('reviewSkillInterval', rawConfig.reviewSkillInterval, DEFAULT_REVIEW_SKILL_INTERVAL),
+    reviewMemoryInterval: number('reviewMemoryInterval', rawConfig.reviewMemoryInterval, DEFAULT_REVIEW_MEMORY_INTERVAL),
     skillReviewTrigger: unwrapLive(rawConfig.skillReviewTrigger) ?? DEFAULT_SKILL_REVIEW_TRIGGER,
-    skillReviewCompletionMinToolCalls: clampOnce(warned, warn, 'skillReviewCompletionMinToolCalls', rawConfig.skillReviewCompletionMinToolCalls, DEFAULT_SKILL_REVIEW_COMPLETION_MIN_TOOL_CALLS, 1),
+    skillReviewCompletionMinToolCalls: number('skillReviewCompletionMinToolCalls', rawConfig.skillReviewCompletionMinToolCalls, DEFAULT_SKILL_REVIEW_COMPLETION_MIN_TOOL_CALLS),
     reviewEnabled: liveBool(rawConfig.reviewEnabled, true),
     reviewMode: unwrapLive(rawConfig.reviewMode) ?? 'aux',
     reviewWakeInject: liveBool(rawConfig.reviewWakeInject, true),
     reviewNotice: liveBool(rawConfig.reviewNotice, true),
+  }
+  // The two cadence knobs have a policy carrier. The precedence itself stays the
+  // ONE core rule (`pickWithPolicy`); the picked value is clamped in the same
+  // `clampOnce` pass, so a malformed policy value cannot fold into a comparison.
+  const pickInterval = (key: 'reviewSkillInterval' | 'reviewMemoryInterval', fallback: number): number => {
+    const picked = pickWithPolicy(userSet, row, snapshot, key)
+    return number(key, picked, fallback)
+  }
+  return {
+    ...row,
+    reviewSkillInterval: pickInterval('reviewSkillInterval', DEFAULT_REVIEW_SKILL_INTERVAL),
+    reviewMemoryInterval: pickInterval('reviewMemoryInterval', DEFAULT_REVIEW_MEMORY_INTERVAL),
+    reviewMode: userSet.has('reviewMode') ? row.reviewMode : snapshot?.reviewMode ?? row.reviewMode,
   }
 }
 
@@ -397,33 +411,14 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // C 组（未结窗口）：闸门挡住一次投递时说一次就够 —— 任务期间每个边界都会被挡，逐次 warn 只会刷屏。
   // 与 channelMarkSuppressedWarned 同款：每次挂载一条，不做 per-session 记账。
   let reviewNoticeOutstandingWarned = false
-  // Completion-channel state (E-59f): these two are deliberately NOT persisted
-  // to ReviewState. A process restart resets the "session is proven-long"
-  // counter and the "completion already injected" flag — which is ACCEPTED:
-  // the completion review is a one-per-session post-task adaptation, and a
-  // restart is a fresh conversation boundary. The cadence state (turnsSince*)
-  // is persisted via ReviewState; the completion channel is a lighter, lossy
-  // signal whose cost of losing (a deferred review) is lower than the cost of
-  // widening the on-disk record contract.
+  // SYS-G11-DEBT: ONE per-session account for the review work this plugin owes.
+  // The persisted `pendingDebt` mirror, the in-memory latch, the boundary/delivery
+  // latches, the outstanding-notice window and the completion one-shot are all
+  // fields of this book now (debt-book.ts owns the transitions). The completion
+  // channel's proven-long counter stays a plain per-session counter: it measures
+  // the conversation, it is not owed review work.
+  const debtBooks = sessionState.add('debtBooks', new DebtBookStore())
   const cumulativeToolCalls = sessionState.add('cumulativeToolCalls', new Map<SessionId, number>())
-  const completionInjected = sessionState.add('completionInjected', new Set<SessionId>())
-  // V6-53 / 0.3.38 (deferred cadence inject): a threshold-deserved review whose
-  // subagent path was unavailable is HELD here (last trigger wins — the most
-  // recent relevance) and injected at conversation completion instead of
-  // interrupting the task (and invalidating the prefix cache from that point
-  // on). Same in-memory discipline as the completion channel: a restart is a
-  // fresh conversation boundary, and the deferred review is a light loss.
-  const pendingCadenceReviews = sessionState.add('pendingCadenceReviews', new Map<SessionId, ReviewDebt>())
-  const pendingCadenceWarned = sessionState.add('pendingCadenceWarned', new Set<SessionId>())
-  // C 组（未结窗口）：投递后的「抑制接下来那个回合」表（skipNextCadenceFire）与它依赖的
-  // lastTurnStart 已删除。V7-02 要挡的是「我们自己的提示词唤起的那个回合」，而 pendingReviewNotices
-  // 直接带着「取走它的回合号」——按那条消息本身识别，不必从投递顺序去猜哪个回合结束算数
-  // （S2-9 的忙期误判与 PLAN-R2 的 `turns: 2` 计数随之一起消失）。
-
-  // A 组（未结窗口）：本会话唯一一条尚未结清的复查通知，以及取走它的回合号。三条 inbox 事件
-  // 维护它（inserted／claimed／discarded）；B 组才把「结清」接到计数清零上——本组只记录，
-  // 不改变任何投递与计数行为。
-  const pendingReviewNotices = sessionState.add('pendingReviewNotices', new Map<SessionId, ReviewNotice>())
   // V7-04 (0.3.42): the post-delivery counter reset may fail to persist (state
   // store IO failure) — delivery already happened, so warn once per session
   // about the repeat-review source instead of silently re-delivering forever.
@@ -445,7 +440,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // the rollback path. Accepted + documented (plan v20 C-3①); the same
   // statement lives on evolution-curator's acquireMutex.
   /** Aux mode runs at most one plugin-side review per parent session and kind: a second boundary for
-   * the same kind is refused and its debt stays latched for a later completed boundary. The kind is
+   * the same kind is refused and its debt stays owed for a later completed boundary. The kind is
    * released only when that review's background run settles, not when its setup returns. */
   const auxRunning = sessionState.add('auxRunning', new Map<SessionId, Set<'memory' | 'skill'>>())
   /** Review ids executing in THIS process; persisted state distinguishes live from orphan. */
@@ -457,43 +452,15 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
    * per call, so a committed edit needs neither a restart nor a watcher.
    * @returns the row layer of the review settings.
    */
-  // P1-6: the warn-once set is INSTANCE state, not re-created per call — the
-  // old inner Set made a bad value warn on every params() read (11× per
-  // turn-end), contradicting the function's own "once per key" contract.
+  // SYS-G11-SETTINGS: the warn-once set is INSTANCE state. The turn-end handler
+  // resolves the settings ONCE per turn and passes the snapshot down; everything
+  // that runs outside a turn (the background result notice, the load warning)
+  // resolves at its own moment. The live fields still take effect at the next
+  // read, so a committed settings edit is live at the next boundary.
   const warnedSettings = new Set<string>()
-  const rowSettings = (): ReviewSettings =>
-    resolveReviewRowSettings(rawConfig, (message) => { ctx.logger.warn('dsh-evolution-review: ' + message) }, warnedSettings)
-  // S2.9 (T3-10): the settings user layer is read through ONE core function
-  // (`userSetKeys`), which reads KEY NAMES and never values — the platform resolves the user
-  // layer into the row's live fields, so the value comes from `rowSettings()`.
-  // G3/S3.1 + G1: the USER layer sits above the deployment carriers. `params()` is the
-  // one reader of the review group's behaviour knobs: a key the user set (its value
-  // arrived through the row's live field), then the policy snapshot, then this row —
-  // the precedence the design fixes (user > deployment > default). Consumers call it
-  // at USE time, so a committed settings change is live.
-  const params = (): ReviewSettings => {
-    const row = rowSettings()
-    const userSet = userSetKeys(ctx, paramRowId('evolution-review'))
-    const snapshot = policy()
-    // Only these three knobs have a policy carrier; the other four end at the row. The
-    // precedence itself is core's `pickWithPolicy` (ONE rule for both readers of the policy row).
-    const pick = (key: 'reviewSkillInterval' | 'reviewMemoryInterval'): number =>
-      pickWithPolicy(userSet, row, snapshot, key)
-    const mode = (): 'inject' | 'aux' => {
-      if (userSet.has('reviewMode')) return row.reviewMode
-      return snapshot?.reviewMode ?? row.reviewMode
-    }
-    return {
-      reviewSkillInterval: pick('reviewSkillInterval'),
-      reviewMemoryInterval: pick('reviewMemoryInterval'),
-      skillReviewTrigger: row.skillReviewTrigger,
-      skillReviewCompletionMinToolCalls: row.skillReviewCompletionMinToolCalls,
-      reviewEnabled: row.reviewEnabled,
-      reviewMode: mode(),
-      reviewWakeInject: row.reviewWakeInject,
-      reviewNotice: row.reviewNotice,
-    }
-  }
+  const settingsWarn = (message: string): void => { ctx.logger.warn('dsh-evolution-review: ' + message) }
+  const readSettings = (): ReviewSettings =>
+    resolveReviewSettings(rawConfig, policy(), userSetKeys(ctx, paramRowId('evolution-review')), settingsWarn, warnedSettings)
 
   // S2.2 (v37 P2-24) + G1: the policy snapshot shadows these three row knobs in every
   // shipped composition (host/all/preset). "This row set a value" is read as "the live
@@ -526,7 +493,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // S2.2 (v37 P1-1③): the 'inject' channel executes the review in the parent
   // session and emits no `evolution/plan-applied` — an empty ledger is a
   // property of the composition, so it is disclosed once at load, not per review.
-  if (params().reviewMode === 'inject') {
+  if (readSettings().reviewMode === 'inject') {
     ctx.logger.warn('dsh-evolution-review: reviewMode "inject" (debug-only) runs the review in the parent session and emits NO evolution/plan-applied ledger entry — evolution-activity and evolution-replay stay empty in this mode (see the evolution-review README, "Known Limitations and Deferred Work"). Set reviewMode: "aux" on the evolution-policy row to keep the audited plan path; aux review is the shipped path (see the README known limitations).')
   }
 
@@ -580,20 +547,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     })
   }
 
-  /** R1b-01: clear the domains a schedule actually completed, preserving debt
-   * that a newer boundary merged in (or that failed to schedule). */  async function clearPersistedDebt(id: SessionId, debt: ReviewDebt): Promise<void> {
-    await transactReviewState(id, current => {
-      const pending = current?.pendingDebt
-      if (current === null || pending === undefined) return current
-      const remaining: ReviewDebt = {
-        memory: pending.memory && !debt.memory,
-        skill: pending.skill && !debt.skill,
-      }
-      if (remaining.memory || remaining.skill) current.pendingDebt = remaining
-      else delete current.pendingDebt
-      return current
-    })
-  }
 
   /**
    * Persist the review currently owning this session. A live id in this
@@ -663,30 +616,27 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // in-process session-end hook to prune against (skill §15). Under size
     // pressure, drop entries whose agent is gone — they can never be read
     // again; live sessions keep their counters.
-    // R2 (round-2 audit): pendingCadenceWarned is swept below but was not in
-    // the trigger set — its entries lingered until another map crossed the
-    // threshold.
-    // S2.9 (T3-11): ONE condition per swept map — the trigger list repeats each of the seven
-    // maps below and nothing else (cumulativeToolCalls was listed twice, a copy-paste residue that
-    // would have hidden a missing map behind a duplicate).
+    // R2 (round-2 audit): the deferred-cadence warning latch is swept below too —
+    // an entry that missed the trigger set lingered until another collection
+    // crossed the threshold. It lives on the debt book now, so the book's own
+    // sweep below covers it.
+    // S2.9 (T3-11): ONE condition per swept collection — the trigger list repeats
+    // each collection below and nothing else.
     const sweepDue = cumulativeToolCalls.size >= COUNTER_SWEEP_THRESHOLD
-      || completionInjected.size >= COUNTER_SWEEP_THRESHOLD
-      || pendingCadenceReviews.size >= COUNTER_SWEEP_THRESHOLD
-      || pendingCadenceWarned.size >= COUNTER_SWEEP_THRESHOLD
       || cadenceResetWarned.size >= COUNTER_SWEEP_THRESHOLD
-      || pendingReviewNotices.size >= COUNTER_SWEEP_THRESHOLD
+      || auxRunning.size >= COUNTER_SWEEP_THRESHOLD
+      || debtBooks.size() >= COUNTER_SWEEP_THRESHOLD
     if (sweepDue) {
       const isAlive = (id: SessionId): boolean => agentsPort(ctx)?.get(id) !== undefined
       sweepDeadSessionEntries(cumulativeToolCalls, isAlive)
-      sweepDeadSessionEntries(completionInjected, isAlive)
-      sweepDeadSessionEntries(pendingCadenceReviews, isAlive)
-      sweepDeadSessionEntries(pendingCadenceWarned, isAlive)
       sweepDeadSessionEntries(cadenceResetWarned, isAlive)
-      sweepDeadSessionEntries(pendingReviewNotices, isAlive)
+      sweepDeadSessionEntries(auxRunning, isAlive)
+      debtBooks.sweepDeadSessions(id => agentsPort(ctx)?.get(SessionId(id)) !== undefined)
       // S2.2 (v37): the review-channel marks are keyed by session as well — a
       // session with no live agent can never execute another write.
       sweepReviewChannelSessions(id => agentsPort(ctx)?.get(SessionId(id)) !== undefined)
     }
+
     void onTurnEnd(session, event)
   })
 
@@ -704,7 +654,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     sessionId: SessionId,
     why: 'discarded' | 'turn-end' | 'delivery-no-inbox' | 'queue-lost',
   ): Promise<void> => {
-    pendingReviewNotices.delete(sessionId)
+    debtBooks.settleNotice(sessionId)
     // D 组（可观测）：每一次结清都留下归因——窗口什么时候重开、因为什么，是这条链路最难看出的
     // 一件事。正常出口记 info；queue-lost 是「事件漏了一次」的异常，记 warn。
     // warn, not info: this family logs at warn everywhere, and the default host level drops info — the
@@ -743,9 +693,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     },
   ): void => {
     const sessionId = payload.agent.session.id
-    const outcome = noticeAfter(pendingReviewNotices.get(sessionId), { kind, message: payload.message, turn: payload.turn })
-    if (outcome.notice === undefined) pendingReviewNotices.delete(sessionId)
-    else pendingReviewNotices.set(sessionId, outcome.notice)
+    const outcome = debtBooks.foldNoticeEvent(sessionId, { kind, message: payload.message, turn: payload.turn })
     // 被队列丢弃（删除／取消／被替换）＝ 立刻结清，窗口从这里重新开始。
     if (outcome.settled) void settleNotice(sessionId, 'discarded')
   }
@@ -775,8 +723,86 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     }
   }
 
+  /**
+   * Write the book's owed value through to its persisted mirror
+   * (`ReviewState.pendingDebt`), inside the same state transaction that every
+   * other review-state writer uses (SYS-G11-DEBT: the mirror is written through,
+   * never read as a second source).
+   * @param id - the session whose mirror to update.
+   */
+  async function persistDebtMirror(id: SessionId): Promise<void> {
+    await transactReviewState(id, current => {
+      if (current === null) return null
+      const owed = debtBooks.read(id).owed
+      if (owed.memory || owed.skill) current.pendingDebt = owed
+      else delete current.pendingDebt
+      return current
+    })
+  }
+
+  /**
+   * SYS-G11-DELIVERY: the ONE executor of a delivery plan. It applies the plan's
+   * prompt/summary/channel, settles the plan's one-shot and never throws — the
+   * four historical inline blocks (aux/inject × cadence/completion) each repeated
+   * these steps with their own ordering.
+   * @param plan - the row `planDelivery` selected for this boundary.
+   * @param env - the boundary's session, agent, frozen prefix, turn signals and
+   * resolved settings.
+   * @returns whether the delivery was accepted.
+   */
+  async function executeDelivery(
+    plan: DeliveryPlan,
+    env: {
+      readonly session: Session
+      readonly agent: Agent
+      readonly boundary: ReviewBoundary | undefined
+      readonly signal: { readonly toolCalls: number; readonly userChars: number; readonly assistantChars: number }
+      readonly settings: ReviewSettings
+    },
+  ): Promise<boolean> {
+    const kinds = { memory: plan.tasks.includes('memory'), skill: plan.tasks.includes('skill') }
+    if (plan.mode === 'aux') {
+      // No boundary means the Session had already advanced past the completed
+      // turn (or had no request header): never freeze a later/half-turn prefix.
+      // The debt stays owed for the next completed boundary.
+      if (env.boundary === undefined) {
+        if (plan.oneShot === 'completion') debtBooks.rollbackCompletion(env.session.id)
+        return false
+      }
+      const scheduled: Record<'memory' | 'skill', boolean> = { memory: false, skill: false }
+      const reason = plan.trigger === 'completion' ? 'completion' : 'cadence'
+      for (const task of plan.tasks) {
+        scheduled[task] = await tryAuxReview(env.session, env.agent, env.boundary, task, env.signal, reason)
+      }
+      const split = splitScheduledDebt(kinds, scheduled)
+      // Cadence debt is consumed by the background review when it SETTLES, never
+      // here: a crash between schedule and settle must retry at the next boundary
+      // (R1b-01). A refused completion delivery rolls its one-shot back.
+      if (plan.oneShot === 'completion' && split.scheduled === undefined) debtBooks.rollbackCompletion(env.session.id)
+      return split.scheduled !== undefined
+    }
+    if (!deliverMessage(env.agent, plan.prompt, plan.summary, env.settings, true)) {
+      if (plan.oneShot === 'completion') debtBooks.rollbackCompletion(env.session.id)
+      return false
+    }
+    if (plan.oneShot === 'cadence-debt') debtBooks.consume(env.session.id, kinds)
+    emitReviewScheduled(ctx, {
+      sessionId: env.session.id,
+      kind: plan.kind,
+      toolCalls: env.signal.toolCalls,
+      userChars: env.signal.userChars,
+      assistantChars: env.signal.assistantChars,
+      channel: plan.channel,
+    })
+    return true
+  }
+
   async function runOnTurnEnd(session: Session, event: SessionEvent<'turn/end'>): Promise<void> {
-    if (!params().reviewEnabled) return
+    // SYS-G11-SETTINGS: ONE settings resolution for this whole boundary. The old
+    // pipeline re-resolved the row clamp, the user-key set and the policy on every
+    // per-read settings lookup (up to eleven times per turn-end).
+    const settings = readSettings()
+    if (!settings.reviewEnabled) return
     if (session.header.origin === 'subagent') return
     if ((session.header as { visibility?: 'background' }).visibility === 'background') return
     const agent = agentsPort(ctx)?.getAgent(session.id)
@@ -786,9 +812,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // unless the Session still sits exactly here, so a half-started next turn
     // can never become the reviewed prefix.
     const boundarySeq = session.seq
-    // 0.2.x: the turn window comes from the family's `evolutionSignals` projection — the same
-    // `foldTurnEvent` fold, driven once per committed event and reset at `turn/start` — instead of
-    // re-reading the session log at every boundary.
     const signal = sessionTurnSignals(ctx, session)
     if (signal === undefined) {
       // The session view is not foldable (a structural stub, or a host without the registry):
@@ -796,27 +819,11 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       ctx.logger.warn('dsh-evolution-review: the session cannot be projected (no evolutionSignals state) — this turn is not counted')
       return
     }
-    // R7 (v35): no cast — the evolution-state module augmentation types this
-    // service, so the hand-written shape (and its drift risk) is gone.
     const stateService = ctx.get('evolutionState')
     if (!stateService && !statelessReviewStateWarned) {
       statelessReviewStateWarned = true
       ctx.logger.warn('dsh-evolution-review: evolution-state service not mounted — memory/skill review cadence is not persisted and resets every turn (see README Known Limitations).')
     }
-    // P3-5 (v14): `lastTurn: -1` is an IN-MEMORY sentinel only — it makes the
-    // first `advanceReview` always count (a PERSISTED record requires
-    // lastTurn >= 0 in both providers). The save below always runs after
-    // `advanceReview`, which overwrites it, so the sentinel never reaches disk.
-    // V24-04 (v24): the load → advance → save sequence (and the completed-
-    // flush counter reset further down) run under a per-session state lock.
-    // Two turn-end handlers of the SAME session can overlap — turn N's
-    // completed-flush pipeline awaits the subagent review (minutes) while turn
-    // N+1 ends — and the unlocked read-modify-write let the flush's STALE
-    // snapshot overwrite turn N+1's already-saved counters (lost cadence
-    // accumulation, lastTurn rolled back). The lock is the same per-key
-    // promise-chain primitive the io seam uses (core serial.ts); unlike a
-    // full pipeline serialization it only covers the state RMW, so fold
-    // windows and review timing are unchanged.
     const snapshot = policy()
     // B 组（未结窗口）：取走本插件通知的那个回合不计数——它跑的是我们自己的复查（V7-02：那种回合
     // 唯一的实质输入就是我们的提示词，interval=1 下再触发一次就是自我连锁），窗口在这个回合结束时
@@ -824,29 +831,30 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // 认的是那条消息本身（记录里的 turn 等于本回合号），不是「投递后第一个结束的回合」——忙期里
     // 晚结束的旧回合因此不会误吞抑制（S2-9）。回合号按会话递增，所以「本回合号已越过记录里那个」
     // 只可能是那次 turn/end 没被我们看到：同样结清（宁可少算一个回合，也不能让闸门永久关着）。
-    const outstanding = pendingReviewNotices.get(session.id)
+    const outstanding = debtBooks.read(session.id).notice
     const settlesHere = outstanding !== undefined && outstanding.turn !== null && event.data.turn >= outstanding.turn
+    const completed = event.data.reason.kind === 'completed'
     let state: ReviewState = { turnsSinceMemory: 0, turnsSinceSkill: 0, lastTurn: -1 }
     // V24-04 (v24): the advanceReview result lives in a holder so the
     // control-flow analysis (which cannot see the lock-callback's assignment,
     // the same reason the v22 drift flag is a holder) does not narrow it to
     // the literal `null` initializer.
     const advanced: { debt: ReviewDebt | null } = { debt: null }
-    /** Latch consumed by the boundary transaction; a newer latch must survive. */
-    let latchAtBoundary: ReviewDebt | undefined
     // ReviewBoundary single source: the prefix is frozen INSIDE the same state
     // transaction that consumed the counters (after advanceReview, before
     // saveReviewState), so a slow save or a later await cannot move the reviewed
     // prefix. The scheduler and executor receive only this boundary; nothing
     // re-reads the live Session header/messages.
     const boundaryHolder: { boundary: ReviewBoundary | undefined } = { boundary: undefined }
+    /** The debt this completed boundary persisted; merged into the book only once the save succeeded. */
+    let boundaryDebt: ReviewDebt | undefined
     if (settlesHere) {
       await settleNotice(session.id, 'turn-end')
     } else await transactReviewState(session.id, current => {
       state = current ?? { turnsSinceMemory: 0, turnsSinceSkill: 0, lastTurn: -1 }
       advanced.debt = advanceReview(state, event.data.turn, signal, {
-        memoryInterval: params().reviewMemoryInterval,
-        skillInterval: params().reviewSkillInterval,
+        memoryInterval: settings.reviewMemoryInterval,
+        skillInterval: settings.reviewSkillInterval,
         // V27 G2.4: the fallbacks are the SAME core constants the policy schema
         // defaults to — a bare 3/200/500 here silently diverged the moment the
         // policy default changed (a snapshot-less deployment kept the old bar).
@@ -859,128 +867,54 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         // thresholds fired before the task ended).
         resetOnFire: false,
       })
-      // Counter reset and the completed-turn boundary that will schedule the
-      // review are the SAME state transaction. The old post-schedule reset could
-      // run after a newer turn had already advanced the counters and wipe it.
-      // R1b-01: the consumed debt is written to the same row, so a crash or a
-      // failed schedule cannot lose the segment; the next boundary merges it.
-      let pendingAtBoundary: ReviewDebt | undefined
-      if (event.data.reason.kind === 'completed' && params().reviewMode === 'aux') {
-        latchAtBoundary = pendingCadenceReviews.get(session.id)
-        pendingAtBoundary = mergeDebt(mergeDebt(state.pendingDebt, latchAtBoundary), advanced.debt)
-        if (pendingAtBoundary !== undefined) {
-          if (pendingAtBoundary.memory) state.turnsSinceMemory = 0
-          if (pendingAtBoundary.skill) state.turnsSinceSkill = 0
-          state.pendingDebt = pendingAtBoundary
-        } else {
-          delete state.pendingDebt
-        }
-      }
-      // A Session that already advanced past this turn/end event fails the
-      // capture; the boundary stays undefined and the debt below remains
-      // latched for a later completed boundary instead of freezing half a turn.
-      if (pendingAtBoundary !== undefined) {
-        boundaryHolder.boundary = captureReviewBoundary(agent, event.data.turn, boundarySeq)
+      // SYS-G11-DEBT: the ONE merge formula. The persisted mirror, the book's
+      // in-memory owed value and this boundary's fired debt are OR-combined here
+      // (the old code had three different expressions for the same union). The
+      // counters reset in the SAME transaction that captured the boundary.
+      if (completed && settings.reviewMode === 'aux') {
+        const merged = orDebt(state.pendingDebt, debtBooks.read(session.id).owed, advanced.debt)
+        if (merged !== undefined) {
+          if (merged.memory) state.turnsSinceMemory = 0
+          if (merged.skill) state.turnsSinceSkill = 0
+          state.pendingDebt = merged
+          boundaryHolder.boundary = captureReviewBoundary(agent, event.data.turn, boundarySeq)
+          boundaryDebt = merged
+        } else delete state.pendingDebt
       }
       return state
     })
-    const debt = advanced.debt
-    const kind = injectKind(debt)
     // Cumulative tool-call counter updates on EVERY turn/end — including turns
     // that fired a cadence review — so the completion channel's long-session
     // gate reflects the whole conversation, not only cadence-free turns.
     const cumulative = (cumulativeToolCalls.get(session.id) ?? 0) + signal.toolCalls
     cumulativeToolCalls.set(session.id, cumulative)
-    // V6-53 / 0.3.39: execute a deferred cadence review at conversation END —
-    // BEFORE the cadence stash block, because the completing turn may itself be
-    // a threshold-firing turn (the flush must still run before that return).
-    // With the default trigger='cadence' the completion channel below is off
-    // and exactly ONE end-of-conversation review runs.
-    // 0.3.40 (user decision): the delivery is WAKING — `agent.followup` is the
-    // waking next-turn alias of the send() primitive (inject = same queue,
-    // non-waking), so the model starts the summary immediately instead of
-    // waiting for the next driver wake. Defensive degradation: a host without
-    // followup (stub/older neighbor typed narrowly) falls back to inject.
-    // V7-03 (0.3.42): the subagent-path result notices use the SAME waking
-    // channel — a successful review left the parent idle, and a non-waking
-    // notice would sit pending until the user's next message.
-    if (event.data.reason.kind === 'completed') {
-      // V8-04 (0.3.48): the just-fired kind takes precedence — the completing
-      // turn is LATEST-relevance (last-trigger-wins) and covers both domains
-      // when it crosses the second threshold (the old latch-first form
-      // discarded a fresh 'combined' and delivered a stale single kind).
-      // Inject keeps v0.58's latest-trigger-wins semantics; only AUX merges the
-      // two debt domains (its tasks are independent).
-      const latchAtDelivery = latchAtBoundary ?? pendingCadenceReviews.get(session.id)
-      const pendingDebt = params().reviewMode === 'inject'
-        ? (debt ?? latchAtDelivery)
-        : mergeDebt(mergeDebt(state.pendingDebt, latchAtDelivery), debt)
-      if (pendingDebt !== undefined) {
-        // A newer completed boundary may have replaced the latch while this
-        // older boundary was awaiting its schedule. Only clear the latch we
-        // actually consumed; an unconditional delete lost the newer debt (P2-18).
-        if (pendingCadenceReviews.get(session.id) === latchAtDelivery) pendingCadenceReviews.delete(session.id)
-        // Explicit 'inject' deployments also execute at the end (the user
-        // decision: BOTH modes complete after the task — the old immediate
-        // 'inject' contract is superseded, 0.3.39).
-        if (params().reviewMode === 'aux') {
-          // The counters were reset in the same state transaction as
-          // advanceReview above, at this exact completed-turn boundary. A kind
-          // that fails to schedule stays latched for retry; it must not re-arm
-          // by leaving old counters behind.
-          const scheduled = await scheduleAuxDebt(session, agent, boundaryHolder.boundary, pendingDebt, signal, 'cadence')
-          if (scheduled.failed !== undefined) pendingCadenceReviews.set(session.id, scheduled.failed)
-          return
-        }
-        const pendingKind = injectKind(pendingDebt)
-        if (pendingKind === null) return
-        if (params().reviewMode === 'inject') {
-          // 0.3.73: a refused delivery restores the latch and returns BEFORE the
-          // reset below, so the segment's review retries instead of vanishing.
-          if (!deliverMessage(agent, reviewPrompt(pendingKind), cadenceSummary(pendingKind), true)) {
-            pendingCadenceReviews.set(session.id, pendingDebt)
-            return
-          }
-          // V24-15 (v24): the inject-mode cadence delivery previously did
-          // NOT emit `review-scheduled` — on the default inject-mode
-          // deployment a consumer would have missed every cadence review.
-          // Same protection domain as the emit below.
-          emitReviewScheduled(ctx, {
-            sessionId: session.id,
-            kind: pendingKind,
-            toolCalls: signal.toolCalls,
-            userChars: signal.userChars,
-            assistantChars: signal.assistantChars,
-            channel: 'inject',
-          })
-        }
-        // B 组：这里不再清零。计数窗口由「未结通知」的生命周期驱动——被队列丢弃时立刻结清，
-        // 或被取走的那个回合结束时结清（`settleNotice`）；投递本身不再是窗口的起点。
-        // V10-13 (P2-9): same-turn mutual exclusion. With
-        // skillReviewTrigger:'both' this completed turn ALREADY delivered its
-        // review through the cadence flush above; falling through to the
-        // completion channel used to send a SECOND review for the same
-        // boundary (double tokens, two potentially conflicting change plans).
-        // The completion gate still covers every completed turn that ends
-        // WITHOUT a due cadence flush, so the long-session adaptation is not
-        // starved — a turn is served by exactly one review channel.
+    const deliverySignal = { toolCalls: signal.toolCalls, userChars: signal.userChars, assistantChars: signal.assistantChars }
+    if (completed) {
+      // The book owns the owed value; the boundary transaction above is the only
+      // writer of the persisted mirror, so the committed value is merged now that
+      // the save succeeded (a throwing save leaves the book untouched).
+      if (settings.reviewMode === 'aux') debtBooks.mergeDue(session.id, boundaryDebt)
+      else debtBooks.mergeDue(session.id, advanced.debt)
+      // V6-53 / 0.3.39: execute a deferred cadence review at conversation END —
+      // the default trigger='cadence' runs exactly ONE end-of-conversation review.
+      // V10-13 (P2-9): same-turn mutual exclusion: a completing turn served by the
+      // cadence flush never also falls through to the completion channel.
+      const plan = planDelivery({ mode: settings.reviewMode, trigger: 'cadence', debt: debtBooks.read(session.id).owed })
+      if (plan !== undefined) {
+        await executeDelivery(plan, { session, agent, boundary: boundaryHolder.boundary, signal: deliverySignal, settings })
         return
       }
     }
     // V6-53 / 0.3.39 + 0.3.40: a threshold-deserved cadence review is NEVER
-    // executed mid-task — NOT the subagent spawn either (BOTH channels run at
-    // conversation end only). The kind is LATCHED here (one per task segment —
-    // repeated threshold fires before the task ends still inject once; the
-    // segment resets at the flush). A fire that arrives ON the completing turn
-    // was already consumed by the flush (`?? kind`), so no latch is left.
-    if (debt !== null && event.data.reason.kind !== 'completed') {
-      const pending = params().reviewMode === 'inject'
-        ? debt
-        : mergeDebt(pendingCadenceReviews.get(session.id), debt)!
-      pendingCadenceReviews.set(session.id, pending)
-      if (!pendingCadenceWarned.has(session.id)) {
-        pendingCadenceWarned.add(session.id)
-        ctx.logger.warn(`dsh-evolution-review: ${kind} review threshold reached; the review runs at the end of the conversation (no mid-task execution)`)
+    // executed mid-task. The debt is latched in the book (one per task segment —
+    // repeated threshold fires before the task ends still deliver once; the
+    // segment ends at the flush). A fire that arrives ON the completing turn was
+    // already handled by the plan above.
+    if (advanced.debt !== null && !completed) {
+      const owed = debtBooks.mergeDue(session.id, advanced.debt)
+      if (!owed.dueWarned) {
+        debtBooks.markDueWarned(session.id)
+        ctx.logger.warn(`dsh-evolution-review: ${kindOfDebt(advanced.debt)} review threshold reached; the review runs at the end of the conversation (no mid-task execution)`)
       }
       return
     }
@@ -991,63 +925,17 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // Cadence waited; the completion channel fires once per session after a
     // task the conversation has proven long (cumulative tool-call threshold),
     // so short conversations are never adapted to at the cost of long ones.
-    // P2-12 (v12): the completion channel previously injected directly,
-    // bypassing deliverMessage — reviewWakeInject did not apply and the woken
-    // turn's cadence fire was not suppressed. It now shares the waking
-    // followup-first channel with every other review delivery.
-    const trigger = params().skillReviewTrigger
+    const trigger = settings.skillReviewTrigger
     if (trigger !== 'completion' && trigger !== 'both') return
-    if (completionInjected.has(session.id)) return
-    if (!shouldCompletionReview(event.data.reason, cumulative, params().skillReviewCompletionMinToolCalls)) return
-    completionInjected.add(session.id)
-    if (params().reviewMode === 'aux') {
-      // The completion channel shares the same boundary rule: freeze the prefix
-      // at this turn/end event only; a Session that moved on refuses it and the
-      // completion latch is rolled back for a later boundary.
-      const boundary = captureReviewBoundary(agent, event.data.turn, boundarySeq)
-      if (!(await tryAuxReview(session, agent, boundary, 'skill', signal, 'completion'))) {
-        completionInjected.delete(session.id)
-      }
-      return
-    }
-    // V4-21 (F-334 residual ②) / 0.3.73: the flag is set BEFORE the delivery, so a
-    // refused delivery must roll it back — otherwise this session's one
-    // completion review is permanently lost in-process (the flag is in-memory
-    // state, not durable).
-    if (!deliverMessage(agent, INJECT_COMPLETION_SKILL_REVIEW_PROMPT, 'completion review', true)) {
-      completionInjected.delete(session.id)
-      return
-    }
-    // G4.4 (F-334): emit the schedule confirmation only after the completion
-    // review inject actually dispatches (E-41 ordering: record-schedule once the
-    // review was truly sent, not before a dispatch that may fail).
-    // V8-03 (0.3.48): protection domain (same as the flush emit above) — the
-    // weaker form: the inject already happened, so a throwing listener only
-    // surfaces a spurious review-error, but the family discipline applies.
-    emitReviewScheduled(ctx, {
-      sessionId: session.id,
-      kind: 'skill',
-      toolCalls: signal.toolCalls,
-      userChars: signal.userChars,
-      assistantChars: signal.assistantChars,
-      // V24-15 (v24): the emitting delivery path, per the unified contract.
-      channel: 'completion',
-    })
+    if (debtBooks.read(session.id).completionFired) return
+    if (!shouldCompletionReview(event.data.reason, cumulative, settings.skillReviewCompletionMinToolCalls)) return
+    debtBooks.markCompletion(session.id)
+    const plan = planDelivery({ mode: settings.reviewMode, trigger: 'completion', debt: undefined })
+    if (plan === undefined) return
+    const boundary = settings.reviewMode === 'aux' ? captureReviewBoundary(agent, event.data.turn, boundarySeq) : undefined
+    await executeDelivery(plan, { session, agent, boundary, signal: deliverySignal, settings })
   }
 
-  /** V7-03 (0.3.42): shared waking delivery — review prompts AND result
-   * notices go through the same followup-first channel (skip the woken turn's
-   * cadence fire once, degrade to inject when reviewWakeInject is off or the
-   * host lacks followup).
-   *
-   * 0.3.73: returns false when the host refused the delivery, and never throws.
-   * Callers that own a one-shot latch or the cadence reset MUST honour the
-   * result: the pre-0.3.73 form read `agent.followup` into a local and called
-   * the detached reference, so EVERY real delivery threw
-   * `TypeError: … reading 'send'` inside the platform's ReactLoopAgent (a
-   * prototype method), the caller's catch demoted that to a console warning,
-   * and the cadence reset ran anyway — the segment's review was consumed with
-   * nothing queued (silent no-delivery window: 2026-09-07 → 0.3.73). */
   /**
    * S2-8 (FLOW1-3): is a HUMAN message already queued ahead of ours? The
    * review-channel mark is a session-level WINDOW, not a claim on one message:
@@ -1080,11 +968,11 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
    * @returns true while this session must not be asked for another review.
    */
   const noticeIsOutstanding = (sessionId: SessionId, inbox: InboxLike | undefined): boolean => {
-    const record = pendingReviewNotices.get(sessionId)
+    const record = debtBooks.read(sessionId).notice
     const queued = queuedNotice(inbox)
     if (record === undefined) {
       if (queued === undefined) return false
-      pendingReviewNotices.set(sessionId, { messageId: queued.id, turn: null })
+      debtBooks.adoptNotice(sessionId, { messageId: queued.id, turn: null })
       return true
     }
     // A claimed notice is outstanding until the turn that took it ends — the queue no longer holds
@@ -1093,7 +981,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     if (queued !== undefined && queued.id === record.messageId) return true
     void settleNotice(sessionId, 'queue-lost')
     if (queued === undefined) return false
-    pendingReviewNotices.set(sessionId, { messageId: queued.id, turn: null })
+    debtBooks.adoptNotice(sessionId, { messageId: queued.id, turn: null })
     return true
   }
 
@@ -1112,13 +1000,27 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     markReviewChannel(agent.session.id)
   }
 
-  const deliverMessage = (agent: import('@deepseek-ai/dsh-agent').Agent, text: string, summary: string, reviewPrompt = false): boolean => {
+  /** V7-03 (0.3.42): the ONE delivery primitive — review prompts AND result
+   * notices go through the same followup-first channel (skip the woken turn's
+   * cadence fire once, degrade to inject when reviewWakeInject is off or the
+   * host lacks followup). The turn-end executor and the background result
+   * notice both call it.
+   *
+   * 0.3.73: returns false when the host refused the delivery, and never throws.
+   * Callers that own a one-shot latch or the cadence reset MUST honour the
+   * result: the pre-0.3.73 form read `agent.followup` into a local and called
+   * the detached reference, so EVERY real delivery threw
+   * `TypeError: … reading 'send'` inside the platform's ReactLoopAgent (a
+   * prototype method), the caller's catch demoted that to a console warning,
+   * and the cadence reset ran anyway — the segment's review was consumed with
+   * nothing queued (silent no-delivery window: 2026-09-07 → 0.3.73). */
+  const deliverMessage = (agent: import('@deepseek-ai/dsh-agent').Agent, text: string, summary: string, settings: ReviewSettings, reviewPrompt = false): boolean => {
     const wake = agent as { followup?: (message: unknown) => void }
     const inbox = (agent as { inbox?: InboxLike }).inbox
     // Result notices only. A review PROMPT is the review itself in inject mode; suppressing it
     // would silently cancel the work, so `reviewNotice` never touches `reviewPrompt === true`.
     // Returning true means the notice was deliberately handled (no queue, no retry latch).
-    if (!noticeAllowed(reviewPrompt, params().reviewNotice)) {
+    if (!noticeAllowed(reviewPrompt, settings.reviewNotice)) {
       ctx.logger.info(`dsh-evolution-review: suppressed a result notice (${summary}) — reviewNotice is off`)
       return true
     }
@@ -1148,7 +1050,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // `followup` is a prototype method (`this.send(...)`), so a detached
     // reference loses its receiver. Bound arrow stubs in tests cannot show it.
     try {
-      if (params().reviewWakeInject && typeof wake.followup === 'function') {
+      if (settings.reviewWakeInject && typeof wake.followup === 'function') {
         wake.followup(message)
       } else agent.inject(message)
       // S2.2 (v37): a review PROMPT makes this session the autonomous review
@@ -1164,6 +1066,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     }
   }
 
+
   /** Tools the plugin-side review may call; every name must already be in the parent request head. */
   let inFlightControllers = new Set<AbortController>()
   // R1b-02: a non-queuing admission bound. The slot is held for the WHOLE
@@ -1174,12 +1077,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   const reviewWriteLocks = new ReviewWriteLocks()
   let ptcToolHost: PtcReviewToolHost | undefined
 
-  async function scheduleAuxDebt(session: Session, agent: Agent, boundary: ReviewBoundary | undefined, debt: ReviewDebt, signal: { toolCalls: number; userChars: number; assistantChars: number }, reason: 'cadence' | 'completion'): Promise<{ scheduled?: ReviewDebt; failed?: ReviewDebt }> {
-    if (boundary === undefined) return splitScheduledDebt(debt, { memory: false, skill: false })
-    const memory = debt.memory ? await tryAuxReview(session, agent, boundary, 'memory', signal, reason) : false
-    const skill = debt.skill ? await tryAuxReview(session, agent, boundary, 'skill', signal, reason) : false
-    return splitScheduledDebt(debt, { memory, skill })
-  }
 
   async function tryAuxReview(session: Session, agent: Agent, boundary: ReviewBoundary | undefined, kind: 'memory' | 'skill', signal: { toolCalls: number; userChars: number; assistantChars: number }, reason: 'cadence' | 'completion'): Promise<boolean> {
     // No boundary means the Session had already advanced past the completed
@@ -1424,9 +1321,12 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         // R1-08: the default aux mode delivered no result notice at all, so
         // `reviewNotice` was dead outside the debug inject mode. One quiet
         // result notice per completed review, gated by the same knob.
-        if (params().reviewNotice) {
+        // SYS-G11-SETTINGS: the background completion resolves its own snapshot
+        // (it is not inside a turn); reviewNotice alone gates the notice.
+        const noticeSettings = readSettings()
+        if (noticeSettings.reviewNotice) {
           try {
-            deliverMessage(agent, REVIEW_RESULT_SUMMARY + ' finished (' + kind + '): ' + status + '.', REVIEW_RESULT_SUMMARY)
+            deliverMessage(agent, REVIEW_RESULT_SUMMARY + ' finished (' + kind + '): ' + status + '.', REVIEW_RESULT_SUMMARY, noticeSettings)
           } catch (noticeError) {
             ctx.logger.warn('dsh-evolution-review: aux result notice failed: ' + (noticeError instanceof Error ? noticeError.message : String(noticeError)))
           }
@@ -1490,10 +1390,14 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         // ONE teardown: emits the ledger first, then releases channel/child/lease
         // and the kind+admission latch held for the whole background run.
         if (status === 'completed' || status === 'partial') {
-          await clearPersistedDebt(session.id, { memory: kind === 'memory', skill: kind === 'skill' }).catch((debtError: unknown) => {
-            ctx.logger.warn('dsh-evolution-review: could not clear the scheduled debt: ' + (debtError instanceof Error ? debtError.message : String(debtError)))
+          // SYS-G11-DEBT: the settled review consumes its kinds from the ONE book,
+          // then writes the mirror through so a crash cannot replay settled work.
+          debtBooks.consume(session.id, { memory: kind === 'memory', skill: kind === 'skill' })
+          await persistDebtMirror(session.id).catch((debtError: unknown) => {
+            ctx.logger.warn('dsh-evolution-review: could not persist the remaining review debt: ' + (debtError instanceof Error ? debtError.message : String(debtError)))
           })
         }
+
         await teardown()
       }
     })()
@@ -1567,10 +1471,10 @@ const COUNTER_SWEEP_THRESHOLD = 128
 
 /**
  * Remove every entry whose session is no longer live (rc.42 audit P1-10):
- * `cumulativeToolCalls` / `completionInjected` / `pendingCadenceReviews` are keyed by
+ * `cumulativeToolCalls` / `cadenceResetWarned` / `auxRunning` are keyed by
  * SessionId with no platform session-end hook to prune against, so they grew
- * unbounded over a long-lived host. Works for maps and sets; returns the
- * number of removed entries.
+ * unbounded over a long-lived host (the debt book has its own sweep). Works for
+ * maps and sets; returns the number of removed entries.
  */
 export function sweepDeadSessionEntries<K>(entries: Map<K, unknown> | Set<K>, isAlive: (id: K) => boolean): number {
   let removed = 0

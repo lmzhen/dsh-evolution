@@ -206,7 +206,9 @@ describe('review lifecycle limits and ledger', () => {
     await h.ctx.fiber.dispose()
   })
 
-  it('records the accumulated usage/trace ledger when the review times out', async () => {
+  // The configured review timeout is 20s; the spec must wait it out rather than
+// inheriting a shorter default that made this assertion unreachable.
+it('records the accumulated usage/trace ledger when the review times out', { timeout: 40_000 }, async () => {
     const h = await harness({ reviewTimeoutMs: 20_000 })
     registerAdapter(h.ctx, [{
       hangAfter: [{ type: 'usage', usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0 } }],

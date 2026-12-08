@@ -10,10 +10,11 @@ import { readTextOrNull } from './read-probe.ts'
  */
 import { join } from 'node:path'
 import { transactIo, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
-import { readV4Readiness } from './schema4.ts'
+import { readV4Readiness, type V4Readiness } from './schema4.ts'
 import { pairLedger } from './pair-ledger.ts'
 import { planSkippedExpiry } from './skipped-expiry.ts'
 import { presentStage, readAllStages, readStageTree, writeExpiredStageIndex, type StageEntry } from './stage-aggregate.ts'
+import { isStageExpired } from './staging-index.ts'
 import { pendingExpiry, type LiveRowFacts } from './live-facts.ts'
 import { expirePendingInTx } from './expiry-write.ts'
 import type { V4Row } from './row-v4.ts'
@@ -54,6 +55,12 @@ export interface ReconcileOptions {
   readonly managed?: ReadonlySet<string>
   /** Live revision facts; when supplied, pending rows that went stale are stamped expired. */
   readonly live?: LiveRowFacts
+  /**
+   * SYS-G8-CONVERGE: a readiness verdict the caller already holds. Startup
+   * needs it for stage cleanup, so passing it here keeps reconcile from reading
+   * the same state file a second time. Omitted -> read once, as before.
+   */
+  readonly readiness?: V4Readiness
 }
 
 export function reconcileReportPath(home: string): string {
@@ -79,7 +86,7 @@ function blockedReport(now: number, code: string, message: string): ReconcileRep
 /** One stage's tree can still serve the round-2 author. */
 async function stageUsable(io: EvolutionIoLike, home: string, entry: StageEntry, now: number): Promise<boolean> {
   if (entry.state !== 'reserved' && entry.state !== 'present') return false
-  if (entry.expiresAt <= now) return false
+  if (isStageExpired(entry.expiresAt, now)) return false
   return (await readStageTree(io, home, entry.ref).catch(() => ({ kind: 'absent' as const }))).kind === 'present'
 }
 
@@ -90,7 +97,7 @@ async function stageUsable(io: EvolutionIoLike, home: string, entry: StageEntry,
 export async function reconcileMergeState(options: ReconcileOptions): Promise<ReconcileReport> {
   const now = options.now()
   const ttlDays = options.ttlDays ?? 0
-  const ready = await readV4Readiness(options.io, options.home)
+  const ready = options.readiness ?? await readV4Readiness(options.io, options.home)
   if (!ready.ok) return blockedReport(now, ready.code, ready.message)
   const stages = await readAllStages(options.io, options.home)
   const byRow = new Map(stages.map(entry => [entry.rowId, entry] as const))
@@ -98,7 +105,7 @@ export async function reconcileMergeState(options: ReconcileOptions): Promise<Re
   const expiredStages: StageEntry[] = []
   for (const entry of stages) {
     if (entry.state !== 'reserved' && entry.state !== 'present') continue
-    if (entry.expiresAt <= now) { expiredStages.push(entry); continue }
+    if (isStageExpired(entry.expiresAt, now)) { expiredStages.push(entry); continue }
     usable.set(entry.rowId, await stageUsable(options.io, options.home, entry, now))
   }
   const actions: ReconcileAction[] = []

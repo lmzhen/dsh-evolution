@@ -1,21 +1,11 @@
 /** Pure wireVersion=1 builders over one MergeSnapshot. No IO, no writes. */
 import type { MergeSnapshot, SnapshotRow, SnapshotRun, BodyRef } from '../domain/merge-snapshot.ts'
-import type { Facts, QueuePage, RowFact, BodyView, HistoryView, RunView, RunDetail, RunsView, DoctorView, QueueId, MergeCounts, ActionRef, VerifySubState } from '../wire.ts'
+import type { Facts, QueuePage, RowFact, BodyView, HistoryView, RunView, RunDetail, RunsView, DoctorView, QueueId, ActionRef, VerifySubState } from '../wire.ts'
 import { MERGE_COMMAND_SURFACE } from '../command-surface.ts'
 import { canRetry } from '../contracts.ts'
 import { graphemeCount, truncateGraphemes, MERGE_BODY_PREVIEW_BYTES } from '@deepseek-ai/dsh-evolution-core'
 
 const base = '/evolution merge '
-function counts(rows: readonly SnapshotRow[]): MergeCounts {
-  const active = { verify: 0, pending: 0, fuse: 0, skipped: 0 }
-  let expired = 0
-  for (const item of rows) {
-    const skippedExpired = item.row.state === 'skipped' && item.row.expiredAt !== undefined
-    if (item.expired || skippedExpired) expired += 1
-    else active[item.queue] += 1
-  }
-  return { active, expired }
-}
 const rowActionTemplates = new Map(MERGE_COMMAND_SURFACE.commands.flatMap(command => command.rowActions.map(action => [action.id, action] as const)))
 function renderAction(id: ActionRef['id'], context: { id: string; a: string; b: string; runId?: string | undefined }, enabled = true, confirmOverride?: boolean, reason?: string): ActionRef {
   const template = rowActionTemplates.get(id)
@@ -101,7 +91,7 @@ export function buildFacts(snapshot: MergeSnapshot, retrieval?: { readonly embed
   const ordered = [...snapshot.runs].sort((a, b) => b.record.startedAt - a.record.startedAt)
   const active = ordered.find(run => run.record.state === 'running')
   const last = ordered.find(run => run.record.state !== 'running')
-  return { wireVersion: 1, readAt: snapshot.readAt, ...(retrieval === undefined ? {} : { retrieval }), approval: { mergeApproval: snapshot.approval.mergeApproval, ...(snapshot.approval.platformWrite === undefined ? {} : { platformWrite: snapshot.approval.platformWrite }) }, counts: counts(snapshot.rows), active: active === undefined ? null : wireRun(runView(active, snapshot.readAt)), last: last === undefined ? null : wireRun(runView(last, snapshot.readAt)), startCommands: { scan: base + 'scan', pair: base + 'pair <a> <b>' }, fallback: MERGE_COMMAND_SURFACE.fallback, notes: snapshot.notes, degraded: snapshot.degraded }
+  return { wireVersion: 1, readAt: snapshot.readAt, ...(retrieval === undefined ? {} : { retrieval }), approval: { mergeApproval: snapshot.approval.mergeApproval, ...(snapshot.approval.platformWrite === undefined ? {} : { platformWrite: snapshot.approval.platformWrite }) }, counts: snapshot.doctor.counts, active: active === undefined ? null : wireRun(runView(active, snapshot.readAt)), last: last === undefined ? null : wireRun(runView(last, snapshot.readAt)), startCommands: { scan: base + 'scan', pair: base + 'pair <a> <b>' }, fallback: MERGE_COMMAND_SURFACE.fallback, notes: snapshot.notes, degraded: snapshot.degraded }
 }
 function encodeCursor(snapshot: MergeSnapshot, offset: number): string { return Buffer.from(JSON.stringify({ revision: snapshot.queueRevision, offset }), 'utf8').toString('base64url') }
 export function parseCursor(cursor: string, snapshot: MergeSnapshot): number {
@@ -114,7 +104,9 @@ export function buildQueuePage(snapshot: MergeSnapshot, queue: QueueId, expiredO
   const offset = cursor === undefined ? 0 : parseCursor(cursor, snapshot)
   const page = selected.slice(offset, offset + Math.max(0, Math.min(200, limit)))
   const next = offset + page.length < selected.length ? encodeCursor(snapshot, offset + page.length) : undefined
-  return { wireVersion: 1, readAt: snapshot.readAt, queue, expiredOnly, counts: counts(snapshot.rows), rows: page.map(toRowFact), ...(next === undefined ? {} : { nextCursor: next }), notes: snapshot.notes }
+  // SYS-G8-PREDICATES: counts are computed ONCE by the snapshot (doctor.counts)
+  // and consumed here; the view used to re-derive them from `rows`.
+  return { wireVersion: 1, readAt: snapshot.readAt, queue, expiredOnly, counts: snapshot.doctor.counts, rows: page.map(toRowFact), ...(next === undefined ? {} : { nextCursor: next }), notes: snapshot.notes }
 }
 export function buildBodyView(snapshot: MergeSnapshot, ref: BodyRef, text: string): BodyView {
   const max = MERGE_BODY_PREVIEW_BYTES

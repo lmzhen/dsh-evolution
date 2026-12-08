@@ -6,7 +6,9 @@
 import { join } from 'node:path'
 import { isRecord } from './guards.ts'
 import { nodeEvolutionIo, type EvolutionIoLike } from './io.ts'
-import { newerThanSupported, transactSidecar, type SidecarDecode } from './json-sidecar.ts'
+import { fileSidecarMedium, newerThanSupported, transactFenced, transactSidecar, transactSidecarOn, type SidecarDecode, type SidecarMedium } from './json-sidecar.ts'
+import type { StoreService } from './store/service.ts'
+import { resolveStoreService, type StoreServiceSource } from './store/service.ts'
 
 type SkillState = 'active' | 'stale' | 'archived'
 
@@ -209,7 +211,12 @@ function parseUsage(raw: string | null): UsageMap {
 }
 
 export async function loadUsage(root: string, io: EvolutionIoLike = nodeEvolutionIo()): Promise<UsageMap> {
-  return parseUsage(await io.readText(usageFile(root)))
+  return await loadUsageFrom(fileSidecarMedium(io, usageFile(root)))
+}
+
+/** Read one usage body from its medium (SYS-G4-R7: the v2 domain or the file). */
+export async function loadUsageFrom(medium: SidecarMedium): Promise<UsageMap> {
+  return parseUsage(await medium.read())
 }
 
 /** The usage sidecar's accepted schema version. The writer still emits NO
@@ -302,13 +309,26 @@ export async function mutateUsage(
   task: (map: UsageMap) => void | Promise<void>,
   options: UsageMutateOptions = {},
 ): Promise<void> {
-  const file = usageFile(root)
+  await mutateUsageOn(fileSidecarMedium(io, usageFile(root), options.fence), task, options)
+}
+
+/**
+ * The medium form of {@link mutateUsage}: the file writer above and the v2
+ * store domain share this ONE read-modify-write implementation (SYS-G4-R7).
+ * @param medium - where the usage body lives.
+ * @param task - the in-transaction mutation of the map.
+ * @param options - the family fence is part of the medium; the rest is reporting.
+ */
+export async function mutateUsageOn(
+  medium: SidecarMedium,
+  task: (map: UsageMap) => void | Promise<void>,
+  options: UsageMutateOptions = {},
+): Promise<void> {
+  const file = medium.label
   const corruptFile = `${file}.corrupt`
-  await transactSidecar<UsageMap, UsageCorruptCause>(
+  await transactSidecarOn<UsageMap, UsageCorruptCause>(
+    medium,
     {
-      io,
-      path: file,
-      fence: options.fence,
       posture: 'quarantine-heal',
       fresh: () => new Map<string, UsageRecord>(),
       decode: decodeUsageForWrite,
@@ -542,7 +562,12 @@ export function suppressedFile(root: string): string {
 }
 
 export async function loadSuppressedNames(root: string, io: EvolutionIoLike = nodeEvolutionIo()): Promise<ReadonlySet<string>> {
-  return parseSuppressed(await io.readText(suppressedFile(root)))
+  return await loadSuppressedFrom(fileSidecarMedium(io, suppressedFile(root)))
+}
+
+/** Read one suppression body from its medium (SYS-G4-R7). */
+export async function loadSuppressedFrom(medium: SidecarMedium): Promise<ReadonlySet<string>> {
+  return parseSuppressed(await medium.read())
 }
 
 /** Read names out of an already-parsed body; anything else reads as empty.
@@ -654,11 +679,23 @@ export async function updateSuppressedNames(
   io: EvolutionIoLike,
   task: (names: Set<string>) => void | Promise<void>,
 ): Promise<void> {
-  const file = suppressedFile(root)
-  await transactSidecar<Set<string>, unknown>(
+  await updateSuppressedOn(fileSidecarMedium(io, suppressedFile(root)), task)
+}
+
+/**
+ * The medium form of {@link updateSuppressedNames} (SYS-G4-R7): the file writer
+ * and the v2 store domain share this ONE read-modify-write implementation.
+ * @param medium - where the suppression body lives.
+ * @param task - the in-transaction mutation of the name set.
+ */
+export async function updateSuppressedOn(
+  medium: SidecarMedium,
+  task: (names: Set<string>) => void | Promise<void>,
+): Promise<void> {
+  const file = medium.label
+  await transactSidecarOn<Set<string>, unknown>(
+    medium,
     {
-      io,
-      path: file,
       posture: 'preserve-freeze',
       fresh: () => new Set<string>(),
       decode: decodeSuppressedForWrite,
@@ -676,4 +713,106 @@ export async function updateSuppressedNames(
       return names
     },
   )
+}
+
+/** The usage sidecar's file name (manifest/snapshot key). */
+export const USAGE_SIDECAR_NAME = '.usage.json'
+/** The suppression sidecar's file name (manifest/snapshot key). */
+export const SUPPRESSED_SIDECAR_NAME = '.curator-suppressed.json'
+
+/**
+ * SYS-G4-R7: the two JSON sidecars as a DOMAIN port.
+ *
+ * The skill library and its consumers used to receive an `EvolutionIoLike`
+ * wrapper that mapped these two file paths into MVCC domains — a second
+ * thirteen-method IO implementation. The library only ever needed these five
+ * operations, so it takes them explicitly now: the file implementation below
+ * (legacy homes) and the v2 store-domain implementation are the only two, and a
+ * consumer never sees a path-mapping seam again.
+ */
+export interface SkillSidecars {
+  /** Read the usage map. */
+  loadUsage(): Promise<UsageMap>
+  /** Atomic read-modify-write of the usage map. */
+  mutateUsage(task: (map: UsageMap) => void | Promise<void>, options?: UsageMutateOptions): Promise<void>
+  /** Read the curator-suppressed name set. */
+  loadSuppressed(): Promise<ReadonlySet<string>>
+  /** Atomic read-modify-write of the suppressed name set. */
+  updateSuppressed(task: (names: Set<string>) => void | Promise<void>): Promise<void>
+  /** Whether `name` is one of the sidecar files (snapshot/restore routing). */
+  owns(name: string): boolean
+  /** Raw sidecar body by file name, null when absent. */
+  read(name: string): Promise<string | null>
+  /** Replace one sidecar body by file name. */
+  write(name: string, text: string): Promise<void>
+  /** Drop one sidecar body by file name. */
+  remove(name: string): Promise<void>
+}
+
+/** The file-backed sidecar pair (legacy: home with a real `skills/` directory). */
+export function fileSkillSidecars(root: string, io: EvolutionIoLike): SkillSidecars {
+  const usage = (): SidecarMedium => fileSidecarMedium(io, usageFile(root))
+  const suppressed = (): SidecarMedium => fileSidecarMedium(io, suppressedFile(root))
+  const pathOf = (name: string): string => join(root, name)
+  return {
+    loadUsage: async () => await loadUsageFrom(usage()),
+    mutateUsage: async (task, options) => { await mutateUsageOn(usage(), task, options) },
+    loadSuppressed: async () => await loadSuppressedFrom(suppressed()),
+    updateSuppressed: async task => { await updateSuppressedOn(suppressed(), task) },
+    owns: name => name === USAGE_SIDECAR_NAME || name === SUPPRESSED_SIDECAR_NAME,
+    read: async name => await io.readText(pathOf(name)),
+    write: async (name, text) => { await io.writeText(pathOf(name), text) },
+    remove: async name => { await io.remove(pathOf(name)) },
+  }
+}
+
+/** The v2 store-domain sidecar pair; the value shape stays the migrated `{text}` document. */
+export function storeSkillSidecars(root: string, service: StoreServiceSource, io: EvolutionIoLike): SkillSidecars {
+  const domainOf = (name: string): 'usage' | 'suppressed' => name === USAGE_SIDECAR_NAME ? 'usage' : 'suppressed'
+  const serviceOf = (): StoreService => {
+    const resolved = resolveStoreService(service)
+    if (resolved === undefined) throw new Error('skill-store: evolutionStore service is required while the v2 store is active')
+    return resolved
+  }
+  const textOf = (value: unknown): string | null => {
+    if (value === null || value === undefined) return null
+    const text = (value as { text?: unknown }).text
+    if (typeof text !== 'string') throw new Error('usage sidecar: the domain value is not a {text} document')
+    return text
+  }
+  const medium = (name: string): SidecarMedium => {
+    const domain = domainOf(name)
+    return {
+      label: join(root, name),
+      read: async () => textOf((await serviceOf().query('usage.rw', [domain])).snapshot.domains[domain]),
+      transact: async task => {
+        await serviceOf().command({
+          commandId: 'usage.rw',
+          domains: [domain],
+          source: 'command',
+          change: async current => {
+            const next = await task(textOf(current.domains[domain]))
+            return { [domain]: next === null ? null : { text: next } }
+          },
+        })
+      },
+      // The recovery copy stays a real file beside the home (the migration's
+      // documented one-shot export): the store has no `.corrupt` sibling.
+      quarantine: async bytes => await io.writeText(`${join(root, name)}.corrupt`, bytes).then(() => true, () => false),
+    }
+  }
+  return {
+    loadUsage: async () => await loadUsageFrom(medium(USAGE_SIDECAR_NAME)),
+    mutateUsage: async (task, options) => { await mutateUsageOn(medium(USAGE_SIDECAR_NAME), task, options) },
+    loadSuppressed: async () => await loadSuppressedFrom(medium(SUPPRESSED_SIDECAR_NAME)),
+    updateSuppressed: async task => { await updateSuppressedOn(medium(SUPPRESSED_SIDECAR_NAME), task) },
+    owns: name => name === USAGE_SIDECAR_NAME || name === SUPPRESSED_SIDECAR_NAME,
+    read: async name => await medium(name).read(),
+    write: async (name, text) => {
+      await serviceOf().command({ commandId: 'usage.rw', domains: [domainOf(name)], source: 'command', change: () => ({ [domainOf(name)]: { text } }) })
+    },
+    remove: async name => {
+      await serviceOf().command({ commandId: 'usage.rw', domains: [domainOf(name)], source: 'command', change: () => ({ [domainOf(name)]: null }) })
+    },
+  }
 }

@@ -78,7 +78,7 @@
       "path": "<skillsRoot>/.usage.json",
       "writer": "evolution-core/src/usage.ts",
       "serializedBy": "transact",
-      "marker": "transactSidecar<UsageMap, UsageCorruptCause>",
+      "marker": "transactSidecarOn<UsageMap, UsageCorruptCause>",
       "state": [],
       "note": "Skill usage counters. RMW under the IO backend's transact (node: in-process only; cross-process via HomeAuthority) through the shared sidecar carrier; posture quarantine-heal. The reader side rebuilds from the events log."
     },
@@ -114,7 +114,7 @@
       "path": "<memoryRoot>/<target>.md",
       "writer": "evolution-core/src/memory-store.ts",
       "serializedBy": "transact",
-      "marker": "transactFenced(this.io, fileFor(this.root, target), this.fence",
+      "marker": "transactFenced(io, path, fence, task)",
       "state": [],
       "note": "Durable memory documents written by the memory tool. The fence→transact half is the shared sidecar carrier; the memory-only strategy (oversized pre-read guard, canonical-drift refusal, structured result) stays in the store."
     },
@@ -139,7 +139,7 @@
     {
       "id": "maintain-reports",
       "path": "<evolutionHome>/reports/maintain-*.json",
-      "writer": "evolution-commands/src/index.ts",
+      "writer": "evolution-commands/src/host-commands/maintain-commands.ts",
       "serializedBy": "transact",
       "marker": "transactIo(io, reportsSweepLockTarget()",
       "state": [],
@@ -256,11 +256,11 @@
     {
       "id": "merge-v2-backup",
       "path": "<evolutionHome>/merge/merge-state.v2.bak.json",
-      "writer": "evolution-merge/src/domain/state-bootstrap.ts",
+      "writer": "evolution-merge/src/domain/backup.ts",
       "serializedBy": "transact",
-      "marker": "transactIo(io, backup,",
+      "marker": "transactIo(request.io, backup,",
       "state": [],
-      "note": "The v2 backup is written through the transaction once before migration."
+      "note": "The v2 backup is written through the transaction once before migration (SYS-G8-BACKUP: the facade owns the epoch; state-bootstrap only calls it)."
     },
     {
       "id": "merge-migration-journal",

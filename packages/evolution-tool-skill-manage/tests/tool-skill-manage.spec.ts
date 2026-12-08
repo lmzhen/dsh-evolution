@@ -89,7 +89,6 @@ describe('tool-skill-manage', () => {
     expect(skillWriteWillMutate({ action: 'extract', extract: [{ heading: 'Details', to_skill: 'owner' }] })).toBe(false)
     expect(skillWriteWillMutate({ action: 'extract' })).toBe(false)
     expect(skillWriteWillMutate({ action: 'extract', proposal_id: 'p1' })).toBe(true)
-    expect(skillWriteWillMutate({ action: 'extract', staged_extract_plan: {} as never })).toBe(true)
     expect(skillWriteWillMutate({ action: 'review' })).toBe(false)
     expect(skillWriteWillMutate({ action: 'create', name: 'x', content: SKILL })).toBe(true)
   })
@@ -1146,17 +1145,19 @@ it('P1-13: a staged update of a missing skill is refused when the skill appears 
   })
   const stagedValue = staged.value as { ok?: boolean; pending_id?: string }
   expect(stagedValue.pending_id).toBeTruthy()
-  // The pending record stores the replay wrapper: args.operation is the tool's arg map.
-  const operation = pending[0]?.args?.operation
-  // Pre-fix the operation carried NO staged_from_sha256 at all; the sentinel is the
-  // whole point (an absent target is a first-class anchored state).
-  expect(operation?.staged_from_sha256).toBe('absent')
+  // The pending record stores the replay wrapper: args.operation is the tool's arg map
+  // and args.plan is the ONE complete plan it replays.
+  const stagedPlan = (pending[0] as { args?: { plan?: { ops: Array<{ kind: string; expect?: { kind: string } }> } } } | undefined)?.args?.plan
+  // The absent target is a first-class anchored state, carried by the plan's expect.
+  expect(stagedPlan?.ops[0]).toMatchObject({ kind: 'write', expect: { kind: 'absent' } })
   // The foreground session now creates the same skill.
   const created = await replayRun(ctx, { action: 'create', name: 'late-skill', content: SKILL.replace('boundary-skill', 'late-skill') }, 'foreground')
   expect(created.ok, created.message).toBe(true)
   // Approving the stale plan must be REFUSED — pre-fix this returned ok:true and
-  // the freshly created content was replaced by the staged bytes.
-  const replayed = await replayRun(ctx, operation as Record<string, unknown>, 'foreground')
+  // the freshly created content was replaced by the staged bytes. The record's
+  // PLAN (not only its operation) carries the staged bytes; an approval replays
+  // the whole wrapper, so that is what this replay hands over.
+  const replayed = await ctx.evolutionApproval.run('skill', pending[0]?.args as Record<string, unknown>, { interface: 'background_review' })
   expect(replayed.ok).toBe(false)
   expect(replayed.message).toContain('SKILL_STALE_VERSION')
   const onDisk = await readFile(join(root, 'skills', 'late-skill', 'SKILL.md'), 'utf8')

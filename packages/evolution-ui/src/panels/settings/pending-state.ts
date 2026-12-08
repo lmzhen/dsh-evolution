@@ -1,12 +1,14 @@
 /**
- * The pending card's state machine, kept OUT of the component so the three states the review asked for
- * can be asserted without a browser (and so a second rendering of the same data cannot invent a fourth).
+ * The pending card's state machine, kept OUT of the component so the phases the review asked for can be
+ * asserted without a browser (and so a second rendering of the same data cannot invent a fourth).
  *
- * The one rule worth naming: LOADING and EMPTY are different states with different copy. The skill
- * history panel shipped them merged once and a reader could not tell "nothing is staged" from "the
- * answer has not arrived" (E7).
+ * G13: the list is the client-kit five-state base (`SYS-G13-STATES`), so loading/ready/empty/failed
+ * come from the same transition table as every other read. The one rule worth naming: LOADING and
+ * EMPTY are different phases with different copy. The skill history panel shipped them merged once
+ * and a reader could not tell "nothing is staged" from "the answer has not arrived" (E7).
  * @module @deepseek-ai/dsh-evolution-ui/panels/settings/client/pending-state
  */
+import { beginRead, initialLoadable, readFailed, readSucceeded, type LoadableState } from '@deepseek-ai/dsh-evolution-client-kit'
 import type { PendingRow, PreviewAnswer } from './api.ts'
 import type { RouteFailure } from '@deepseek-ai/dsh-evolution-client-kit/generated/route-client'
 
@@ -17,20 +19,14 @@ export type PreviewView =
   | { readonly kind: 'unavailable'; readonly reason: string; readonly code?: string | undefined }
   | { readonly kind: 'failed'; readonly failure: RouteFailure }
 
-/** What the card is showing right now. */
-export type PendingView =
-  | { readonly kind: 'loading' }
-  | { readonly kind: 'ready'; readonly rows: readonly PendingRow[] }
-  | { readonly kind: 'empty' }
-  | { readonly kind: 'failed'; readonly failure: RouteFailure }
+/** What the card's list is showing right now: the family's five-state read. */
+export type PendingView = LoadableState<readonly PendingRow[], RouteFailure>
 
 /** The whole card state: the view, the ids with an action in flight, and the last refusal line. */
 export interface PendingState {
   readonly view: PendingView
   readonly busy: readonly string[]
   readonly notice: string | null
-  /** A background re-read is in flight; the previous rows stay on screen. */
-  readonly refreshing: boolean
   /** The row whose preview is open, or null. One at a time: a preview is a thing being read. */
   readonly open: string | null
   readonly preview: PreviewView | null
@@ -43,7 +39,7 @@ export interface PendingState {
 }
 
 /** The state a card mounts in: still loading, nothing in flight, nothing said yet. */
-export const INITIAL_PENDING_STATE: PendingState = { view: { kind: 'loading' }, busy: [], notice: null, refreshing: false, open: null, preview: null, stale: [] }
+export const INITIAL_PENDING_STATE: PendingState = { view: initialLoadable<readonly PendingRow[], RouteFailure>(), busy: [], notice: null, open: null, preview: null, stale: [] }
 
 /** Open one row's preview: the row is now the open one and its answer is on the way. */
 export function expanded(state: PendingState, id: string): PendingState {
@@ -63,15 +59,13 @@ export function previewArrived(state: PendingState, id: string, view: PreviewVie
   return state.open === id ? { ...state, preview: view } : state
 }
 
-/** The first load, or a refresh after a decision: back to loading, keeping no stale rows. */
+/** The first load, or a refresh after a decision: the previous rows stay while a refresh is in flight. */
 export function loading(state: PendingState): PendingState {
-  // A refresh keeps the rows already read: only the FIRST read may own the loading view.
-  if (state.view.kind === 'ready' || state.view.kind === 'empty') return { ...state, refreshing: true }
-  return { ...state, view: { kind: 'loading' }, refreshing: true }
+  return { ...state, view: beginRead(state.view) }
 }
 
 /**
- * A list arrived. An empty list is its OWN state — the reader is told the window is clear rather than
+ * A list arrived. An empty list is its OWN phase — the reader is told the window is clear rather than
  * being shown the same line a slow answer shows.
  */
 export function loaded(state: PendingState, rows: readonly PendingRow[]): PendingState {
@@ -88,15 +82,14 @@ export function loaded(state: PendingState, rows: readonly PendingRow[]): Pendin
   const live = new Set(unique.map(row => row.id))
   return {
     ...state,
-    refreshing: false,
     stale: state.stale.filter(id => live.has(id)),
-    view: unique.length === 0 ? { kind: 'empty' } : { kind: 'ready', rows: unique },
+    view: readSucceeded<readonly PendingRow[], RouteFailure>(unique, unique.length === 0),
   }
 }
 
 /** The list could not be read: the classified failure stays on screen next to a retry control. */
 export function failed(state: PendingState, failure: RouteFailure): PendingState {
-  return { ...state, refreshing: false, view: { kind: 'failed', failure } }
+  return { ...state, view: readFailed<readonly PendingRow[], RouteFailure>(failure) }
 }
 
 /** Mark one record as having an action in flight (its buttons are disabled until it ends). */

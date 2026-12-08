@@ -15,7 +15,7 @@ import type { Context } from '@deepseek-ai/cordis'
 // Activates the Context merges this row reads. Type-only: the platform packages stay dev-time edges.
 import type {} from '@deepseek-ai/dsh-evolution-curator'
 import { newRunRegistry, evolutionHome, createRunStorePort, isStoreV2Active, liveStoreService, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
-import { join } from 'node:path'
+import { loadActivityQuery } from '@deepseek-ai/dsh-evolution-activity'
 import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import { makeSkillHistoryRoutes } from './routes.ts'
 
@@ -111,13 +111,12 @@ export function apply(ctx: Context): void {
       }
       return rows
     },
-    getReviews: async () => {
+    getActivity: async () => {
+      // SYS-G10-READSEAM: the activity package owns the sidecar parse, the bad-row policy and the
+      // stats projection; this host half only resolves the IO seat and the state root.
       const ioRegistry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
-      if (ioRegistry === undefined) return null
-      const raw = await ioRegistry.provider().readText(join(evolutionHome(), 'activity.json'))
-      if (raw === null) return null
-      const parsed: unknown = JSON.parse(raw)
-      return parsed !== null && typeof parsed === 'object' && Array.isArray((parsed as { reviews?: unknown }).reviews) ? (parsed as { reviews: unknown[] }).reviews : null
+      if (ioRegistry === undefined) return undefined
+      return await loadActivityQuery(evolutionHome(), ioRegistry.provider())
     },
     getCounts: async () => {
       const curator = ctx.get('evolutionCurator') as {

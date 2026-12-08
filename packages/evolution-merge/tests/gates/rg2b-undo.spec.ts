@@ -3,9 +3,9 @@ import { expect, it } from 'vitest'
 import { contentHash, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { type SkillVersion } from '@deepseek-ai/dsh-evolution-core/skills'
 import { type UnitEvidenceRecord } from '@deepseek-ai/dsh-evolution-core/write'
-import { writeUnitEvidence } from '@deepseek-ai/dsh-evolution-core/write'
+import { writeUnitEvidence, writeUnitReceipt } from '@deepseek-ai/dsh-evolution-core/write'
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
-import { writeCommitReceipt } from '../../src/commit-receipt.ts'
+import { writeCommitReceipt } from '../support/legacy-receipt.ts'
 import { runUndoOperation } from '../../src/undo-operation.ts'
 import { evidenceSha256 } from '../../src/domain/evidence-hash.ts'
 import { readRunMeta, writeRunMeta } from '../../src/domain/run-coordinator.ts'
@@ -48,8 +48,8 @@ async function setup(create = false): Promise<{ home: string; io: ReturnType<typ
   const io = nodeEvolutionIo()
   const ev = { ...evidence, ...(create ? { target: { ...evidence.target, before: null, created: true } } : {}) }
   await writeUnitEvidence(io, home, ev)
-  const receipt = { runId: 'run-1', unitId: 'u-1', evidenceSha256: evidenceSha256(ev), target: 'target', create, sources: ['source'], archived: ['source'], at: 1, pairKey: 'a\u0000b' }
-  await writeCommitReceipt(io, home, receipt)
+  // DCR-36: the unit receipt (not a merge commit receipt) is the durable pair fact.
+  await writeUnitReceipt(io, home, { schemaVersion: 1, unitId: 'u-1', runId: 'run-1', planDigest: 'd', target: 'target', pairKey: 'a\u0000b', archived: ['source'], at: 1, evidenceSha256: evidenceSha256(ev) })
   await writeRunMeta(io, home, { version: 1, runId: 'run-1', phase: 'settled', pairCount: 1, createdAt: AT, updatedAt: AT })
   return { home, io, state: { target: create ? 'body-1' : 'body-1', source: null, calls: [] } }
 }
@@ -69,7 +69,7 @@ it('refuses a body-already-restored target whose support bytes still differ (P1-
   const io = nodeEvolutionIo()
   const ev: UnitEvidenceRecord = { ...evidence, target: { ...evidence.target, supportDigest: 'unit-support' } }
   await writeUnitEvidence(io, home, ev)
-  await writeCommitReceipt(io, home, { runId: 'run-1', unitId: 'u-1', evidenceSha256: evidenceSha256(ev), target: 'target', create: false, sources: ['source'], archived: ['source'], at: 1, pairKey: 'a\u0000b' })
+  await writeUnitReceipt(io, home, { schemaVersion: 1, unitId: 'u-1', runId: 'run-1', planDigest: 'd', target: 'target', pairKey: 'a\u0000b', archived: ['source'], at: 1, evidenceSha256: evidenceSha256(ev) })
   await writeRunMeta(io, home, { version: 1, runId: 'run-1', phase: 'settled', pairCount: 1, createdAt: AT, updatedAt: AT })
   const state = { target: 'body-0', source: 'src', calls: [] as string[] }
   const supportPort: MergeUndoPort = {
@@ -91,8 +91,8 @@ it('undoes all pairs of one run and target in reverse order', async () => {
   const ev2: UnitEvidenceRecord = { ...evidence, unitId: 'u-2', runId: 'run-1', target: { before: 'body-1', after: 'body-2', supportDigest: '', created: false }, sources: [{ name: 'source-2', before: 'src-2', after: null, archived: true, absorbedInto: 'target' }] }
   await writeUnitEvidence(io, home, ev1)
   await writeUnitEvidence(io, home, ev2)
-  await writeCommitReceipt(io, home, { runId: 'run-1', unitId: 'u-1', evidenceSha256: evidenceSha256(ev1), target: 'target', create: false, sources: ['source-1'], archived: ['source-1'], at: 1, pairKey: 'p1' })
-  await writeCommitReceipt(io, home, { runId: 'run-1', unitId: 'u-2', evidenceSha256: evidenceSha256(ev2), target: 'target', create: false, sources: ['source-2'], archived: ['source-2'], at: 2, pairKey: 'p2' })
+  await writeUnitReceipt(io, home, { schemaVersion: 1, unitId: 'u-1', runId: 'run-1', planDigest: 'd', target: 'target', pairKey: 'p1', archived: ['source-1'], at: 1, evidenceSha256: evidenceSha256(ev1) })
+  await writeUnitReceipt(io, home, { schemaVersion: 1, unitId: 'u-2', runId: 'run-1', planDigest: 'd', target: 'target', pairKey: 'p2', archived: ['source-2'], at: 2, evidenceSha256: evidenceSha256(ev2) })
   await writeRunMeta(io, home, { version: 1, runId: 'run-1', phase: 'settled', pairCount: 2, createdAt: AT, updatedAt: AT })
   const live = new Map<string, string | null>([['target', 'body-2'], ['source-1', null], ['source-2', null]])
   const versions = [version(1, 'baseline', contentHash('body-0')), version(2, 'merge', contentHash('body-1'), contentHash('body-0')), { ...version(3, 'merge', contentHash('body-2'), contentHash('body-1')), unitId: 'u-2' }]

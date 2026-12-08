@@ -6,7 +6,8 @@ import { commitStagedRun, createStaging, pairKey, readCommitReceipt, writeStaged
 import { legacyUnit } from './support/legacy-unit.ts'
 
 function commitWithLegacy(io: any, home: string, runId: string, port: any, options: any) {
-  return commitStagedRun(io, home, runId, port.unit === undefined ? { ...port, unit: legacyUnit(port) } : port, options)
+  const canonicalRun = options.parentRunId ?? runId
+  return commitStagedRun(io, home, runId, port.unit === undefined ? { ...port, unit: legacyUnit(port, canonicalRun, { io, home }) } : port, options)
 }
 
 const BODY = (name: string) => ['---', 'name: ' + name, 'description: fixture', '---', '', '# ' + name, ''].join('\n')
@@ -39,8 +40,8 @@ it('commits a staged tree and writes a receipt', async () => {
   // M2-03: the ledger row for create-umbrella is pairKey(a,b); the unit receipt
   // must carry that same natural key, not pairKey(newTarget,a).
   expect(result.receipt?.pairKey).toBe(pairKey('a', 'b'))
-  // P1-12: the durable receipt is the ONE write; the legacy <run>/commit.json is
-  // no longer produced (readCommitReceipt still reads old files).
+  // P1-12/DCR-36: the unit facts are the ONE durable write; the commit receipt is
+  // derived from them at read time (no merge/receipts file is produced).
   expect(await readCommitReceipt(io, home, 'run-1')).toMatchObject({ unitId: 'u-1' })
 })
 
@@ -111,7 +112,10 @@ it('passes the abort signal to the unit and keeps a landed commit when finalize 
   expect(result.ok, result.ok ? '' : result.message).toBe(true)
   if (!result.ok) return
   expect(result.warning).toContain('finalize failed')
-  expect(await readCommitReceipt(io, home, 'run-1')).toMatchObject({ unitId: 'u-signal' })
+  // This fake unit keeps its evidence in memory only, so there is no durable fact
+  // to derive from; the commit result still carries the projected receipt.
+  expect(result.receipt).toMatchObject({ unitId: 'u-signal' })
+  expect(await readCommitReceipt(io, home, 'run-1')).toBeNull()
 })
 
 it('commit survives a failing journal write', async () => {

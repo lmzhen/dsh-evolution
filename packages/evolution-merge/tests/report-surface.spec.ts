@@ -2,9 +2,10 @@
 import { expect, it } from 'vitest'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { HomeFence, StoreKernel, createStoreService, mergeIoIfV2, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
+import { HomeFence, StoreKernel, createStoreService, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { writeMergeReport } from '../src/report.ts'
+import { mergeStoreIoIfV2 } from '../src/store-port.ts'
 
 it('writes a merge report through reports.rw on an active v2 home', async () => {
   const home = await tempRoot('dsh-merge-report-surface-')
@@ -15,7 +16,7 @@ it('writes a merge report through reports.rw on an active v2 home', async () => 
   const kernel = new StoreKernel({ io, home, fence })
   await kernel.bootstrap({ merge: { text: '' }, mergeMeta: {}, reports: {} })
   const service = createStoreService(kernel)
-  const bridge = mergeIoIfV2(undefined, io, home, fence, service)
+  const bridge = mergeStoreIoIfV2(undefined, io, home, fence, service)
   expect(bridge).not.toBeUndefined()
   const report = {
     schemaVersion: 2 as const,
@@ -25,6 +26,7 @@ it('writes a merge report through reports.rw on an active v2 home', async () => 
     startedAt: 1,
     endedAt: 2,
     stopReason: 'completed' as const,
+    approval: { platformWrite: false, mergeApproval: false },
     scope: { candidatePairs: 0, queueBefore: { verify: 0, pending: 0, fuse: 0, skipped: 0 } },
     pairs: [],
     totals: { merged: 0, kept: 0, pending: 0, failed: 0 },
@@ -35,5 +37,7 @@ it('writes a merge report through reports.rw on an active v2 home', async () => 
   expect(await bridge!.readText(path)).toContain('"runId": "run-report-surface"')
   const domains = (await service.query('reports.rw', ['reports'])).snapshot.domains.reports as Record<string, string>
   expect(domains['reports/merge-run-report-surface.json']).toContain('"runId": "run-report-surface"')
-  expect(domains['reports/merge-run-report-surface.md']).toContain('# merge run-report-surface')
+  // SYS-G8-RECEIPTS: one durable report artifact per run — the derived .md view
+  // was stopped (no production reader).
+  expect(domains['reports/merge-run-report-surface.md']).toBeUndefined()
 })

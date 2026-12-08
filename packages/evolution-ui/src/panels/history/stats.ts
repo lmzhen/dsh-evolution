@@ -12,8 +12,6 @@
 import { latestVersionAt } from '@deepseek-ai/dsh-evolution-core/skills'
 import type {
   SkillErrorNote,
-  SkillStatsReview,
-  SkillStatsReviewSummary,
   SkillHealthFacts,
   SkillStatsCounts,
   SkillStatsGovernance,
@@ -148,72 +146,6 @@ function feedbackWindowOf(value: unknown): Map<string, { positive: number; negat
 
 /** Normalize the optional recent-governance read; a malformed row is skipped, not invented. */
 
-function reviewReportOf(value: unknown): { summary: string; memoryChanged: boolean; skillsChanged: readonly string[]; unresolved: readonly string[] } | undefined {
-  const source = objectOf(value)
-  if (source === null || typeof source.summary !== 'string') return undefined
-  const strings = (input: unknown): string[] => Array.isArray(input) ? input.filter((item): item is string => typeof item === 'string') : []
-  return { summary: source.summary, memoryChanged: source.memoryChanged === true, skillsChanged: strings(source.skillsChanged), unresolved: strings(source.unresolved) }
-}
-
-function reviewsOf(value: unknown): SkillStatsReview[] {
-  if (!Array.isArray(value)) return []
-  const rows: SkillStatsReview[] = []
-  for (const raw of value) {
-    const source = objectOf(raw)
-    if (source === null) continue
-    const reviewId = typeof source.reviewId === 'string' ? source.reviewId : ''
-    const report = reviewReportOf(source.report)
-    const kind = source.kind === 'memory' || source.kind === 'skill' || source.kind === 'combined' ? source.kind : undefined
-    const status = source.status === 'completed' || source.status === 'partial' || source.status === 'failed' || source.status === 'timeout' || source.status === 'aborted' ? source.status : undefined
-    const startedAt = numberOrNull(source.startedAt)
-    const finishedAt = numberOrNull(source.finishedAt)
-    if (reviewId === '' || kind === undefined || status === undefined || startedAt === null || finishedAt === null) continue
-    const finiteCount = (input: unknown): number | undefined => typeof input === 'number' && Number.isFinite(input) && input >= 0 ? input : undefined
-    const requests = finiteCount(source.requests)
-    const toolCalls = finiteCount(source.toolCalls)
-    const waitCount = finiteCount(source.waitCount)
-    const toolMode = source.toolMode === 'native' || source.toolMode === 'ptc' ? source.toolMode : undefined
-    const preset = typeof source.preset === 'string' && source.preset !== '' ? source.preset : undefined
-    rows.push({
-      reviewId,
-      kind,
-      status,
-      startedAt,
-      finishedAt,
-      ...(typeof source.partialReason === 'string' && source.partialReason !== '' ? { partialReason: source.partialReason } : {}),
-      ...(source.hitRoundLimit === true ? { hitRoundLimit: true } : {}),
-      ...(requests === undefined ? {} : { requests }),
-      ...(toolCalls === undefined ? {} : { toolCalls }),
-      ...(waitCount === undefined ? {} : { waitCount }),
-      ...(toolMode === undefined ? {} : { toolMode }),
-      ...(preset === undefined ? {} : { preset }),
-      ...(report === undefined ? {} : { report }),
-    })
-  }
-  return rows
-}
-
-/** Aggregate all retained reviews; the snapshot still carries only the newest preview rows. */
-function reviewSummaryOf(rows: readonly SkillStatsReview[]): SkillStatsReviewSummary | undefined {
-  if (rows.length === 0) return undefined
-  const count = (status: SkillStatsReview['status']): number => rows.filter(row => row.status === status).length
-  const averages = (pick: (row: SkillStatsReview) => number | undefined): number | null => {
-    const values = rows.flatMap(row => { const value = pick(row); return value === undefined ? [] : [value] })
-    return values.length === 0 ? null : values.reduce((sum, value) => sum + value, 0) / values.length
-  }
-  return {
-    total: rows.length,
-    completed: count('completed'),
-    partial: count('partial'),
-    timeout: count('timeout'),
-    failed: count('failed'),
-    aborted: count('aborted'),
-    hitRoundLimit: rows.filter(row => row.hitRoundLimit === true).length,
-    avgRequests: averages(row => row.requests),
-    avgToolCalls: averages(row => row.toolCalls),
-  }
-}
-
 function governanceOf(value: unknown): SkillStatsGovernance[] {
   if (!Array.isArray(value)) return []
   const rows: SkillStatsGovernance[] = []
@@ -264,15 +196,18 @@ export async function buildSkillStatsSnapshot(services: RouteServices, curator: 
   const feedbackWindow = feedbackWindowOf(feedbackWindowRead)
   // U1-06: the three aggregate readers are independent — run them together, not
   // one after another; host.ts makes counts+governance share one registry load.
-  const [countsRead, governanceRead, reviewsRead] = await Promise.all([
+  const [countsRead, governanceRead, activityRead] = await Promise.all([
     services.getCounts === undefined ? null : services.getCounts().catch(() => null),
     services.getGovernance === undefined ? null : services.getGovernance().catch(() => null),
-    services.getReviews === undefined ? null : services.getReviews().catch(() => null),
+    services.getActivity === undefined ? undefined : services.getActivity().catch(() => undefined),
   ])
   const counts = countsOf(countsRead ?? null)
   const governance = governanceOf(governanceRead ?? null)
-  const allReviews = reviewsOf(reviewsRead ?? null)
-  const reviewSummary = reviewSummaryOf(allReviews)
+  // SYS-G10-READSEAM: the activity package is the ONE reader that validates the sidecar's review
+  // rows and aggregates them; this projection only bounds and orders the newest ones. Re-validating
+  // here would be a second authority over the same bytes (and a second bad-row policy).
+  const allReviews = activityRead?.statsReviews ?? []
+  const reviewSummary = activityRead?.statsReviewSummary
   const reviews = allReviews.slice(-8).reverse()
 
   const rows: SkillStatsRow[] = index.map(row => {

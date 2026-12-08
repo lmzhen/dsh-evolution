@@ -23,5 +23,12 @@ export { TOKEN_CSS, TOKENS, tokenVars } from './tokens.ts'
 export { PAGE_SURFACE_CLASS, PAGE_SURFACE_CSS } from './surface.ts'
 export { injectPluginStyles } from './styles.ts'
 export { createReadTickets, type ReadTickets } from './read-tickets.ts'
+export {
+  beginRead, hasData, initialLoadable, readBlocked, readFailed, readFailedKeeping, readSucceeded,
+  type LoadPhase, type LoadableState,
+} from './resource-state.ts'
+export { createResourceStore, type ResourceSnapshot, type ResourceStore } from './resource-store.ts'
+export { isReadFeedback, type Feedback, type FeedbackLevel, type FeedbackSource } from './feedback.ts'
+export { createFocusTargets, type FocusTargets } from './focus-targets.ts'
 export { rovingIndex, rovingTabKey, trapTabKey, type RovingKeyEvent } from './a11y.ts'
 export { fillTemplate, bindLocale } from './locale.ts'

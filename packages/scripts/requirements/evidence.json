@@ -773,8 +773,8 @@
       "kind": "test",
       "verdict": "pass",
       "grade": "A",
-      "ref": "evolution-merge/tests/ledger-v2.spec.ts#parses v2 rows and counts active only",
-      "note": "audit re-anchor (54d4bcbe)"
+      "ref": "evolution-merge/tests/ledger-v2.spec.ts#parses v2 rows and keeps the expired marker on the pending row",
+      "note": "audit re-anchor (54d4bcbe); renamed by the ledger-v2 test split (round 3 re-anchor)"
     },
     {
       "id": "FR-LIFE-04",

@@ -1,4 +1,5 @@
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { fileDiscoveryMedium, type DiscoveryTextMedium } from './discovery-medium.ts'
 import type { DiscoveryFence } from './domain-map-store.ts'
 import { makeSerialQueue } from '@deepseek-ai/dsh-evolution-core'
 import type { CatalogCapture } from './catalog-codec.ts'
@@ -26,21 +27,20 @@ function keyOf(record: Pick<ProjectionJournalRecord, 'sessionId' | 'viewKey' | '
 
 /** Durable projection journal; no base means restore must fail closed. */
 export class ProjectionJournal {
-  private readonly io: EvolutionIoLike
-  private readonly path: string
+  /** SYS-G4-R7: the document medium (file or v2 store domain). */
+  private readonly medium: DiscoveryTextMedium
   private readonly maxRecords: number
   private readonly fence: DiscoveryFence | undefined
   private readonly serial = makeSerialQueue()
 
-  constructor(io: EvolutionIoLike, path: string, options: { readonly maxRecords?: number | undefined; readonly fence?: DiscoveryFence | undefined } = {}) {
-    this.io = io
-    this.path = path
+  constructor(io: EvolutionIoLike, path: string, options: { readonly maxRecords?: number | undefined; readonly fence?: DiscoveryFence | undefined; readonly medium?: DiscoveryTextMedium | undefined } = {}) {
+    this.medium = options.medium ?? fileDiscoveryMedium(io, path)
     this.maxRecords = options.maxRecords ?? 512
     this.fence = options.fence
   }
 
   private async read(): Promise<JournalFile> {
-    const content = await this.io.readText(this.path)
+    const content = await this.medium.read()
     if (content === null) return { schemaVersion: 1, records: {} }
     try {
       const parsed = JSON.parse(content) as { schemaVersion?: unknown; records?: unknown }
@@ -58,7 +58,7 @@ export class ProjectionJournal {
   private async update(task: (current: JournalFile) => JournalFile): Promise<void> {
     const run = async (): Promise<void> => {
       const next = task(await this.read())
-      await this.io.writeText(this.path, JSON.stringify(next))
+      await this.medium.write(JSON.stringify(next))
     }
     const serialized = async (): Promise<void> => await this.serial(run)
     if (this.fence !== undefined) await this.fence.run(serialized)

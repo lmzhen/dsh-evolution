@@ -40,7 +40,13 @@ export function pre1bManifestPath(home: string, id: string): string { return joi
 const hash = (text: string): string => createHash('sha256').update(text).digest('hex')
 const statePath = (home: string): string => join(home, 'merge', 'merge-state.json')
 
-async function walk(io: EvolutionIoLike, root: string, rel = ''): Promise<string[]> {
+/**
+ * List every FILE under `root` as a path relative to it (`''` when `root` itself
+ * is a file). IO-seam only: reads are three-state and a directory/file mismatch
+ * is not an error. Shared with the ops epoch facade (domain/backup.ts) so both
+ * backup formats walk a home the same way.
+ */
+export async function walkBackupFiles(io: EvolutionIoLike, root: string, rel = ''): Promise<string[]> {
   const path = rel === '' ? root : join(root, rel)
   if (!await io.exists(path)) return []
   try {
@@ -53,11 +59,16 @@ async function walk(io: EvolutionIoLike, root: string, rel = ''): Promise<string
   }
   const names = await io.list(path)
   const found: string[] = []
-  for (const name of names.sort()) found.push(...await walk(io, root, rel === '' ? name : join(rel, name)))
+  for (const name of names.sort()) found.push(...await walkBackupFiles(io, root, rel === '' ? name : join(rel, name)))
   return found
 }
 
-async function chmodReadOnly(path: string): Promise<string> {
+/**
+ * Flip one backup copy to 0444 and prove it. This is the family's ONE chmod
+ * call site: the bytes of every backup epoch go through the IO seam, and only
+ * the read-only bit (which the seam does not model) stays a raw fs call here.
+ */
+export async function chmodReadOnly(path: string): Promise<string> {
   await chmod(path, 0o444)
   const info = await stat(path)
   const mode = (info.mode & 0o777).toString(8).padStart(4, '0')
@@ -119,7 +130,7 @@ export async function createPre1bBackup(io: EvolutionIoLike, home: string, at = 
         const mode = await chmodReadOnly(copy)
         files.push({ source: item.source, copy, sha256: hash(text), bytes: Buffer.byteLength(text, 'utf8'), mode })
       } else {
-        const rels = await walk(io, item.source)
+        const rels = await walkBackupFiles(io, item.source)
         if (rels.length === 0) continue
         let bytes = 0
         const hashes: string[] = []

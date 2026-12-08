@@ -90,10 +90,14 @@ export function probeCommand(entry, root) {
   // with the packages root it declares, not vitest (vitest would collect zero tests and exit 0).
   if (files.length === 1 && files[0].endsWith('.mjs')) return { argv: [process.execPath, files[0], root], cwd: treeRoot }
   const vitest = join(treeRoot, 'node_modules', 'vitest', 'vitest.mjs')
+  // The family config defines the workspace aliases (e.g. `@deepseek-ai/dsh-evolution-activity`)
+  // that a plain vitest run cannot resolve; probes must run under the same config as the lane.
+  const familyConfig = join(treeRoot, 'packages', 'evolution', 'scripts', 'vitest.family.config.mjs')
+  const configArgs = existsSync(familyConfig) ? ['-c', familyConfig] : []
   // W9 C2 (test-title=id) was NOT implemented in the first probe batch: the specs are ordinary spec
   // files. Run the registered file set as a whole (a `-t <id>` name filter matches nothing and a
   // zero-test run exits 0 - the exact vacuous pass the registry exists to prevent).
-  return { argv: [process.execPath, vitest, 'run', ...files, '--maxWorkers=2', '--testTimeout=120000'], cwd: treeRoot }
+  return { argv: [process.execPath, vitest, 'run', ...configArgs, ...files, '--maxWorkers=2', '--testTimeout=120000'], cwd: treeRoot }
 }
 
 /**

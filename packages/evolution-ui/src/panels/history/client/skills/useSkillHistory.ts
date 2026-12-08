@@ -2,28 +2,38 @@
  * The skill page's state machine: which skill is open, which reads are in flight, which row is
  * expanded, and the undo confirmation.
  *
- * This is a hook rather than component state so the page shell stays a thin frame around two pure
- * views. The two rules that only a state machine can hold remain here: a read takes a ticket so a
- * slow reply cannot land on another skill, and a write result is not erased by the read after it.
+ * G13: every read is one five-state `LoadableState` (client-kit's transition table), every feedback is
+ * one `Feedback`, and the open action is an EVENT on the workbench store — a repeated click on the
+ * same skill emits again, so no revision counter exists. The two rules that only a state machine can
+ * hold remain here: a read takes a ticket so a slow reply cannot land on another skill, and a write
+ * result is not erased by the read after it.
  * @module @deepseek-ai/dsh-evolution-ui/panels/history/client
  */
-import { createElement, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createElement, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import {
+  beginRead, createReadTickets, hasData, initialLoadable, isReadFeedback, readFailed, readFailedKeeping, readSucceeded,
+  type Feedback, type LoadableState,
+} from '@deepseek-ai/dsh-evolution-client-kit'
 import { type OpenKind } from '../chrome.ts'
-import { DiffBody, PreviewBody, type BodyState, type DiffState } from '../document.ts'
+import { DiffBody, PreviewBody } from '../document.ts'
 import { historyViewModel, type HistoryViewModel } from '../history-presentation.ts'
-import { SkillHistoryRefusal, type HealthRow, type SkillRow, type VersionsPayload, type VersionRow } from '../api.ts'
+import { SkillHistoryRefusal, type HealthRow, type SkillRow, type VersionsPayload, type VersionBodyRow, type VersionDiffRow, type VersionRow } from '../api.ts'
 import type { RouteFailure } from '@deepseek-ai/dsh-evolution-client-kit/generated/route-client'
 import { fillTemplate } from '@deepseek-ai/dsh-evolution-client-kit'
 import { FailureBlock, failureText } from '@deepseek-ai/dsh-evolution-client-kit/generated/states'
 import { FALLBACKS } from '@deepseek-ai/dsh-evolution-client-kit/generated/fallbacks'
 import type { PanelFace } from '../Panel.ts'
 import type { SkillErrorNote } from '@deepseek-ai/dsh-evolution-core/skills'
+import { errorNotesOf, healthByNameOf, type StatsSnapshot } from '../stats-store.ts'
 
 /** The one expanded row. */
 interface OpenRow {
   readonly v: number
   readonly kind: OpenKind
 }
+
+/** One lazy read's cached entry: the five-state read plus the ticket that wrote it. */
+type CachedRead<T> = LoadableState<T, Feedback> & { readonly ticket: number }
 
 /** Everything the two presentational halves need, plus the actions they call. */
 export interface SkillHistoryController {
@@ -36,16 +46,15 @@ export interface SkillHistoryController {
   readonly onOpen: (name: string) => void
   readonly healthByName: ReadonlyMap<string, HealthRow>
   /** U2-04: the aggregate stats read failed; the list says so and Refresh retries it. */
-  readonly statsFailed: boolean
-  /** The original stats read failure sentence; shown instead of a generic line (P2-23). */
-  readonly statsError: string | undefined
+  readonly statsFeedback: Feedback | undefined
   readonly errorNotes: ReadonlyMap<string, readonly SkillErrorNote[]>
   readonly onRefresh: () => void
-  readonly noteText: string | undefined
-  readonly noteError: boolean
+  /** The panel-scope sentence (undo result, write failure, post-restore note). */
+  readonly feedback: Feedback | undefined
   readonly failureNode: ReactNode
   readonly loaded: boolean
-  readonly versionsFailed: string | undefined
+  /** The version read's own failure block (the pane placeholder). */
+  readonly versionsFeedback: Feedback | undefined
   readonly model: HistoryViewModel | undefined
   readonly pending: number | undefined
   readonly expanded: OpenRow | undefined
@@ -64,198 +73,176 @@ function failureBlock(t: (key: string) => string, failure: RouteFailure): ReactN
   return FailureBlock({ failure, t: translate, fallback: FALLBACKS['skill-history'] })
 }
 
+const EMPTY_STATS: StatsSnapshot = { phase: 'loading', refreshing: false, revision: 0 }
+const EMPTY_HEALTH: ReadonlyMap<string, HealthRow> = new Map()
+const EMPTY_NOTES: ReadonlyMap<string, readonly SkillErrorNote[]> = new Map()
+const NO_SUBSCRIBE = (): (() => void) => () => {}
+
 /**
  * Own the skill page's reads and transient state.
  * @param face - copy plus the data callbacks.
  * @returns the state and callbacks the list/detail views render.
  */
 export function useSkillHistory(face: PanelFace): SkillHistoryController {
-  // P1-12: selection/search are CONTROLLED — the workbench store is the one
-  // owner. The former local fallback existed only for tests.
+  // P1-12: selection/search are CONTROLLED — the workbench store is the one owner.
   const selected = face.selected
   const query = face.query
-  const [skills, setSkills] = useState<readonly SkillRow[]>([])
-  // Whether the first list read has LANDED. Without it an empty list renders the empty state while the
-  // answer is still in flight, and a reader cannot tell "nothing recorded" from "not read yet" (E7).
-  const [skillsLoaded, setSkillsLoaded] = useState(false)
-  // G5/W7 S6b: the panel-level failure as the classified four-state object (rendered with the shared
-  // block + the command fallback). Row-level read failures keep their inline sentences.
-  const [failure, setFailure] = useState<RouteFailure | undefined>(undefined)
-  const [payload, setPayload] = useState<VersionsPayload | undefined>(undefined)
-  // T5-09 (S3.4): the version read needs a FAILED state of its own. `payload === undefined` covered
-  // both "still reading" and "the read failed", so a failed read left the pane saying 读取中… — the
-  // pane lied while the notice above it told the truth. The sentence is kept for the placeholder.
-  const [versionsFailed, setVersionsFailed] = useState<string | undefined>(undefined)
-  const [noteText, setNoteText] = useState<string | undefined>(undefined)
-  const [noteError, setNoteError] = useState(false)
+  /** The list read: five states, keeping the previous list when a re-read fails. */
+  const [list, setList] = useState<LoadableState<readonly SkillRow[], Feedback>>(initialLoadable())
+  const [versions, setVersions] = useState<LoadableState<VersionsPayload, Feedback>>(initialLoadable())
+  const [feedback, setFeedback] = useState<Feedback | undefined>(undefined)
   const [pending, setPending] = useState<number | undefined>(undefined)
   const [expanded, setExpanded] = useState<OpenRow | undefined>(undefined)
-  // U2-02: the aggregate stats read had no revision input, so clearing the
-  // stats cache (refresh / undo) never re-ran it; bumping this re-runs the effect.
-  const [diffs, setDiffs] = useState<ReadonlyMap<number, DiffState>>(new Map())
-  const [bodies, setBodies] = useState<ReadonlyMap<number, BodyState>>(new Map())
-  const [healthByName, setHealthByName] = useState<ReadonlyMap<string, HealthRow>>(new Map())
-  const [statsFailed, setStatsFailed] = useState(false)
-  const [statsError, setStatsError] = useState<string | undefined>(undefined)
-  const [errorNotes, setErrorNotes] = useState<ReadonlyMap<string, readonly SkillErrorNote[]>>(new Map())
-  // Every rows read takes a ticket, and only the newest one may write state. Without it a slow reply
-  // for skill A lands while B is open: B would show A's rows, and B's restore buttons would post A's
-  // version number at B's name — a write against the wrong skill.
-  const readTickets = useRef({ versions: 0, preview: 0, diff: 0 })
-  /** The list read is independent of the detail reads; a slow old list must not replace a newer one (P2-24). */
-  const listReadTicket = useRef(0)
+  const [diffs, setDiffs] = useState<ReadonlyMap<number, CachedRead<VersionDiffRow>>>(new Map())
+  const [bodies, setBodies] = useState<ReadonlyMap<number, CachedRead<VersionBodyRow>>>(new Map())
+  // One ticket per read scope; only the newest ticket for a scope may write its state.
+  const tickets = useRef(createReadTickets()).current
   const selectedRef = useRef(selected)
-
-  const failureSource = useRef<'read' | 'write' | undefined>(undefined)
   /** U2-07: one restore POST at a time; a double-confirm used to fire two writes. */
   const undoInFlight = useRef(false)
-  const failed = (error: unknown, source: 'read' | 'write' = 'read'): void => {
-    failureSource.current = source
-    // P1-5: a READ failure renders ONCE, through the classified failure block. The
-    // old notice repeated the same read as a hint sentence above it.
-    if (source === 'write') {
-      setNoteError(true)
-      setNoteText(face.t('undo.failed'))
-    } else {
-      setNoteError(false)
-      setNoteText(undefined)
-    }
-    setFailure(error instanceof SkillHistoryRefusal ? error.failure : { kind: 'server', status: 0 })
-  }
-
-  const succeeded = (message: string): void => {
-    // U2-01: a successful write is the answer to its OWN failure. Clear the
-    // write-sourced route failure; a concurrent read failure stays visible.
-    if (failureSource.current === 'write') {
-      failureSource.current = undefined
-      setFailure(undefined)
-    }
-    setNoteError(false)
-    setNoteText(message)
-  }
-
-  /** A successful read clears only the read failure; a write result is not erased by a later read. */
-  const clearReadFailure = (): void => {
-    if (failureSource.current !== 'read') return
-    failureSource.current = undefined
-    setFailure(undefined)
-    setNoteError(false)
-    setNoteText(undefined)
-  }
-
+  const statsStore = face.stats
+  const stats = useSyncExternalStore(
+    statsStore?.subscribe ?? NO_SUBSCRIBE,
+    statsStore?.getSnapshot ?? (() => EMPTY_STATS),
+    statsStore?.getSnapshot ?? (() => EMPTY_STATS),
+  )
+  useEffect(() => { statsStore?.load() }, [statsStore])
+  const healthByName = useMemo(() => stats.data === undefined ? EMPTY_HEALTH : healthByNameOf(stats.data), [stats.data])
+  const errorNotes = useMemo(() => stats.data === undefined ? EMPTY_NOTES : errorNotesOf(stats.data), [stats.data])
   /** The sentence one failed read carries, in ONE place: every reader below reports the same way. */
   const failedMessage = (error: unknown): string => {
-    // U2-03: a route refusal carries the structured failure, not a log-only
-    // sentence; render the translated reason instead of `failureMessage`'s
-    // "HTTP 404" log string.
+    // U2-03: a route refusal carries the structured failure, not a log-only sentence.
     if (error instanceof SkillHistoryRefusal) {
       return face.t('error') + ': ' + failureText(error.failure, key => face.t(key as never))
     }
     return face.t('error') + ': ' + (error instanceof Error ? error.message : String(error))
   }
 
+  /** One scoped read failure: the sentence plus the classified failure the shared block renders. */
+  const readFeedback = (source: 'list' | 'versions' | 'diff' | 'body' | 'undo', error: unknown): Feedback => ({
+    source,
+    level: 'failure',
+    text: failedMessage(error),
+    failure: error instanceof SkillHistoryRefusal ? error.failure : { kind: 'server', status: 0 },
+  })
+
   /** Load one version body under the shared read ticket; used by the current default and the toggle. */
   const loadPreview = (name: string, v: number): void => {
-    const ticket = readTickets.current.preview + 1
-    readTickets.current.preview = ticket
-    setBodies(current => new Map(current).set(v, { kind: 'loading', ticket }))
-    const stale = (): boolean => selectedRef.current !== name || readTickets.current.preview !== ticket
+    const ticket = tickets.bump('preview')
+    setBodies(current => new Map(current).set(v, { phase: 'loading', refreshing: true, ticket }))
+    const stale = (): boolean => selectedRef.current !== name || !tickets.isCurrent('preview', ticket)
     void face.loadBody(name, v).then((body) => {
       if (stale()) { setBodies(current => dropIfTicket(current, v, ticket)); return }
-      setBodies(current => new Map(current).set(v, { kind: 'ready', body, ticket }))
+      setBodies(current => new Map(current).set(v, { ...readSucceeded<VersionBodyRow, Feedback>(body), ticket }))
     }).catch((error: unknown) => {
       if (stale()) { setBodies(current => dropIfTicket(current, v, ticket)); return }
-      setBodies(current => new Map(current).set(v, { kind: 'failed', message: failedMessage(error), ticket }))
+      setBodies(current => new Map(current).set(v, { ...readFailed<VersionBodyRow, Feedback>(readFeedback('body', error)), ticket }))
     })
   }
 
-  /** Read the skills again, keeping the sentence: a re-read is not an answer to anything. */
+  /** Read the skills again, keeping the previous list when the re-read fails. */
   const reloadSkills = (): void => {
-    // `finally`, not `then`: a FAILED read is an answer too — the reader gets the empty list plus the
-    // error sentence instead of a spinner that never stops.
-    const ticket = listReadTicket.current + 1
-    listReadTicket.current = ticket
+    const ticket = tickets.bump('list')
+    setList(current => beginRead(current))
     void face.loadSkills().then((next) => {
-      if (listReadTicket.current !== ticket) return
-      setSkills(next)
-      clearReadFailure()
+      if (!tickets.isCurrent('list', ticket)) return
+      setList(readSucceeded<readonly SkillRow[], Feedback>(next, next.length === 0))
+      setFeedback(current => current !== undefined && isReadFeedback(current) ? undefined : current)
     }).catch((error: unknown) => {
-      if (listReadTicket.current === ticket) failed(error)
-    }).finally(() => {
-      if (listReadTicket.current === ticket) setSkillsLoaded(true)
+      if (!tickets.isCurrent('list', ticket)) return
+      const failure = readFeedback('list', error)
+      setList(current => readFailedKeeping(current, failure))
     })
+  }
+
+  /** What one custom (non-state) failure policy reports to the panel-scope sentence. */
+  type VersionsOptions = {
+    /** Keep the current rows while the re-read lands. */
+    readonly keepContent?: boolean
+    /** Report the failure outside the versions state (the restore's own sentence). */
+    readonly onFailure?: (failure: Feedback) => void
   }
 
   /**
-   * Show one skill's chains, keeping the sentence. A re-read that FAILS reports through the caller's
-   * own handler, so the failure of a read can never erase the write it was reading after.
+   * Show one skill's chains. A re-read that FAILS reports through the versions state (its pane owns
+   * that sentence), never through the pane of the skill it replaced.
    * @param name - the skill to open.
-   * @param onFailure - what to do with a failed read.
-   * @param keepContent - keep the current rows while the re-read lands.
+   * @param options - keep the rows, or take over the failure sentence (the restore).
    */
-  const showVersions = (name: string, onFailure: (error: unknown) => void = failed, keepContent = false): void => {
-    const ticket = readTickets.current.versions + 1
-    readTickets.current.versions = ticket
-    if (!keepContent) {
-      readTickets.current.preview += 1
-      readTickets.current.diff += 1
-      setPayload(undefined)
-      setVersionsFailed(undefined)
+  const showVersions = (name: string, options: VersionsOptions = {}): void => {
+    const ticket = tickets.bump('versions')
+    tickets.bump('preview')
+    tickets.bump('diff')
+    if (options.keepContent === true) {
+      setVersions(current => beginRead(current))
+    } else {
+      setVersions(initialLoadable())
       setPending(undefined)
       setExpanded(undefined)
       setDiffs(new Map())
       setBodies(new Map())
     }
     void face.loadVersions(name).then((next) => {
-      if (selectedRef.current !== name || readTickets.current.versions !== ticket) return
-      setPayload(next)
-      clearReadFailure()
-      if (keepContent) return
+      if (selectedRef.current !== name || !tickets.isCurrent('versions', ticket)) return
+      setVersions(readSucceeded<VersionsPayload, Feedback>(next, next.content.length === 0 && next.support.length === 0))
+      if (options.keepContent === true) return
       const current = historyViewModel(next).current[0]
       if (current !== undefined) {
         setExpanded({ v: current.v, kind: 'preview' })
         loadPreview(name, current.v)
       }
     }).catch((error: unknown) => {
-      if (selectedRef.current !== name || readTickets.current.versions !== ticket) return
-      // T5-09: the pane needs its own answer, not only the notice.
-      setVersionsFailed(failedMessage(error))
-      onFailure(error)
+      if (selectedRef.current !== name || !tickets.isCurrent('versions', ticket)) return
+      const failure = readFeedback('versions', error)
+      if (options.onFailure !== undefined) {
+        // The restore's follow-up read: the write already owns the sentence, so this read only
+        // settles the refreshing modifier and reports through the caller's policy.
+        setVersions(current => ({ ...current, refreshing: false }))
+        options.onFailure(failure)
+        return
+      }
+      setVersions(current => readFailedKeeping(current, failure))
     })
   }
 
-  /** Open a skill from the list: the owner stores the selection and this hook loads it. */
+  /** Open a skill from the list: the owner stores the selection and emits the open event. */
   const open = (name: string): void => {
-    if (name !== selected) {
-      setNoteText(undefined)
-      setNoteError(false)
-    }
+    if (name !== selected) setFeedback(undefined)
     face.onSelect(name)
   }
 
-  /** What the refresh control does: both reads again, and the sentence stays. */
+  /** What the refresh control does: the stats resource and both reads again, and the sentence stays. */
   const refresh = (): void => {
-    face.invalidateStats?.()
+    face.stats?.refresh()
     reloadSkills()
-    if (selected !== undefined) showVersions(selected, failed, true)
+    if (selected !== undefined) showVersions(selected, { keepContent: true })
   }
 
-  useEffect(() => {
-    selectedRef.current = selected
-  }, [selected])
+  /** Drop the detail state when the owner shows the list again. */
+  const clearDetail = (): void => {
+    selectedRef.current = undefined
+    setVersions(initialLoadable())
+    setPending(undefined)
+    setExpanded(undefined)
+    setDiffs(new Map())
+    setBodies(new Map())
+  }
 
+  // Mount reads once, exactly like any tab entry; later reads are the store's open EVENTS.
   useEffect(() => {
-    if (selected === undefined || selected === '') {
-      setPayload(undefined)
-      setVersionsFailed(undefined)
-      setPending(undefined)
-      setExpanded(undefined)
-      setDiffs(new Map())
-      setBodies(new Map())
+    if (selected === undefined || selected === '') return
+    selectedRef.current = selected
+    showVersions(selected)
+  }, [])
+
+  useEffect(() => face.subscribeOpen(({ skill }) => {
+    if (skill === undefined || skill === '') {
+      clearDetail()
       return
     }
-    showVersions(selected)
-  }, [selected, face.selectionRevision])
+    selectedRef.current = skill
+    showVersions(skill)
+  }), [face.subscribeOpen])
 
   const restore = (v: number, unitId?: string): void => {
     if (selected === undefined) return
@@ -267,21 +254,23 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
     if (undoInFlight.current) return
     undoInFlight.current = true
     const name = selected
-    // The write result is localized here; the host sentence is a CLI/diagnostic
-    // message and is not shown in the eight-locale UI. The rows are READ AGAIN
-    // because the restore itself recorded a new version.
+    // The write result is localized here; the rows are READ AGAIN because the restore itself
+    // recorded a new version, and the shared stats resource is stale until it re-reads (U2-02).
     void face.undo(name, unitId === undefined ? v : undefined, unitId).then(() => {
-      // The restore recorded a new version: the shared stats (version count /
-      // last change / health) are stale until this read runs again (U2-02).
-      face.invalidateStats?.()
-        showVersions(name, () => {
-        failureSource.current = 'read'
-        setFailure(undefined)
-        setNoteError(false)
-        setNoteText(face.t('undo.reloaded'))
+      face.stats?.refresh()
+      showVersions(name, {
+        keepContent: true,
+        onFailure: () => { setFeedback({ source: 'versions', level: 'info', text: face.t('undo.reloaded') }) },
       })
-      succeeded(unitId === undefined ? face.format('undo.success', { n: v }) : face.t('undo.successUnit'))
-    }).catch((error: unknown) => { failed(error, 'write') }).finally(() => { undoInFlight.current = false })
+      setFeedback({
+        source: 'undo',
+        level: 'success',
+        text: unitId === undefined ? face.format('undo.success', { n: v }) : face.t('undo.successUnit'),
+      })
+    }).catch((error: unknown) => {
+      const failure = readFeedback('undo', error)
+      setFeedback({ ...failure, source: 'undo', level: 'failure', text: face.t('undo.failed') })
+    }).finally(() => { undoInFlight.current = false })
   }
 
   /**
@@ -294,75 +283,43 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
     const cached = kind === 'diff' ? diffs.get(v) : bodies.get(v)
     if (expanded !== undefined && expanded.v === v && expanded.kind === kind) {
       // A FAILED expansion is not an answer: clicking it again retries instead of collapsing.
-      if (cached?.kind !== 'failed') {
+      if (cached?.phase !== 'failed') {
         setExpanded(undefined)
         return
       }
     }
     setExpanded({ v, kind })
     // A cached answer costs nothing and must not invalidate a read already in flight.
-    if (cached !== undefined && cached.kind !== 'failed') return
+    if (cached !== undefined && cached.phase !== 'failed') return
     const name = selected
-    // Both lazy reads take the SAME ticket as a rows read: a slow reply for a skill the operator has
-    // already left must not land in the next skill's map, where the version numbers would name a
-    // different body (or a different file).
-    const ticket = readTickets.current.diff + 1
-    readTickets.current.diff = ticket
+    const ticket = tickets.bump('diff')
     if (kind === 'diff') {
-      setDiffs(current => new Map(current).set(v, { kind: 'loading', ticket }))
-      const stale = (): boolean => selectedRef.current !== name || readTickets.current.diff !== ticket
+      setDiffs(current => new Map(current).set(v, { phase: 'loading', refreshing: true, ticket }))
+      const stale = (): boolean => selectedRef.current !== name || !tickets.isCurrent('diff', ticket)
       void face.loadDiff(name, v).then((diff) => {
         if (stale()) { setDiffs(current => dropIfTicket(current, v, ticket)); return }
-        setDiffs(current => new Map(current).set(v, { kind: 'ready', diff, ticket }))
+        setDiffs(current => new Map(current).set(v, { ...readSucceeded<VersionDiffRow, Feedback>(diff), ticket }))
       }).catch((error: unknown) => {
         if (stale()) { setDiffs(current => dropIfTicket(current, v, ticket)); return }
-        setDiffs(current => new Map(current).set(v, { kind: 'failed', message: failedMessage(error), ticket }))
+        setDiffs(current => new Map(current).set(v, { ...readFailed<VersionDiffRow, Feedback>(readFeedback('diff', error)), ticket }))
       })
       return
     }
     loadPreview(name, v)
   }
 
-  // One read on mount; every later read is a user action. There is no store and no subscription.
+  // One list read on mount; every later read is a user action.
   useEffect(reloadSkills, [])
 
-  useEffect(() => {
-    const loadStats = face.loadStats
-    if (loadStats === undefined) return
-    let live = true
-    void loadStats().then((snapshot) => {
-      if (!live) return
-      setStatsFailed(false)
-      setStatsError(undefined)
-      setHealthByName(new Map(snapshot.rows
-        .filter(row => row.health !== null)
-        .map(row => [row.name, {
-          name: row.name,
-          verdict: row.health!.verdict,
-          bodyChars: row.health!.bodyChars,
-          supportFiles: row.health!.supportFiles,
-          findings: row.health!.findings,
-        }])))
-      setErrorNotes(new Map(snapshot.rows
-        .filter(row => row.errorNotes !== null)
-        .map(row => [row.name, row.errorNotes!])))
-    }).catch((error: unknown) => {
-      // U2-04: the stats read is optional for rendering, but its failure must not
-      // read as "no badges because everything is healthy". Refresh re-runs this
-      // effect through statsRevision.
-      if (live) { setStatsFailed(true); setStatsError(failedMessage(error)) }
-    })
-    return () => { live = false }
-  }, [face.loadStats, face.statsRevision])
-
   const needle = query.trim().toLowerCase()
+  const skills = list.data ?? []
   const visible = useMemo(() => needle === ''
     ? skills
     : skills.filter(skill => skill.name.toLowerCase().includes(needle) || skill.description.toLowerCase().includes(needle)),
   [skills, needle])
 
-  const loaded = payload !== undefined
-  const model = payload === undefined ? undefined : historyViewModel(payload)
+  const loaded = hasData(versions)
+  const model = versions.data === undefined ? undefined : historyViewModel(versions.data)
   /** Drop the pending confirmation: the control that opened it must not be the only way out. */
   const cancelRestore = (): void => { setPending(undefined) }
 
@@ -377,28 +334,34 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
     return state === undefined ? null : createElement(PreviewBody, { face, body: state })
   }
 
-  const failureNode = failure === undefined
-    ? null
-    : createElement('div', { className: 'evo-hist-failure' }, failureBlock(face.t, failure))
+  const versionsFeedback = versions.failure ?? versions.lastFailure
+  const listFeedback = list.failure ?? list.lastFailure
+  const failureNode = versionsFeedback?.failure !== undefined
+    ? createElement('div', { className: 'evo-hist-failure' }, failureBlock(face.t, versionsFeedback.failure))
+    : listFeedback?.failure !== undefined
+      ? createElement('div', { className: 'evo-hist-failure' }, failureBlock(face.t, listFeedback.failure))
+      : null
+  const statsFailure = stats.lastFailure ?? (stats.phase === 'failed' ? stats.failure : undefined)
+  const statsFeedback: Feedback | undefined = statsFailure === undefined
+    ? undefined
+    : { source: 'stats', level: 'failure', text: face.t('error') + ': ' + statsFailure }
 
   return {
     query,
     onQuery: face.onQuery,
     skills,
     visible,
-    skillsLoaded,
+    skillsLoaded: list.phase !== 'loading',
     selected,
     onOpen: open,
     healthByName,
-    statsFailed,
-    statsError,
+    statsFeedback,
     errorNotes,
     onRefresh: refresh,
-    noteText,
-    noteError,
+    feedback,
     failureNode,
     loaded,
-    versionsFailed,
+    versionsFeedback,
     model,
     pending,
     expanded,
@@ -412,8 +375,8 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
 /**
  * Drop a superseded lazy read ONLY if the entry still belongs to that read.
  *
- * P2-30: deleting by version key alone let a stale reply erase a NEWER read that
- * had already reached `ready`, leaving the expanded row blank with no retry path.
+ * P2-30: deleting by version key alone let a stale reply erase a NEWER read that had already reached
+ * `ready`, leaving the expanded row blank with no retry path.
  * @param current - the cache.
  * @param key - the version whose entry is dropped.
  * @param ticket - the read that is being abandoned.

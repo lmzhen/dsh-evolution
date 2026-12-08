@@ -19,6 +19,7 @@ import { contentHash, displayBodyOf, errorText, graphemeCount, measureUnit, trun
 import { elapsedSince, latestVersionAt, partitionVersions, textDiffFacts, versionActionKind } from '@deepseek-ai/dsh-evolution-core/skills'
 import { HOST_ROUTES, json, methodNotAllowed, readJsonObject } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import type { ConnectionFetchRouteLike, DecisionAudit } from '@deepseek-ai/dsh-evolution-platform/http-routes'
+import type { ActivityQuery } from '@deepseek-ai/dsh-evolution-activity'
 
 /** Route paths: the ONE declaration lives in core (W1); the client constants are generated from it. */
 export const SKILL_HISTORY_ROUTES = HOST_ROUTES.skillHistory
@@ -53,8 +54,12 @@ export interface RouteServices {
   readonly getGovernance?: () => Promise<unknown>
   /** Successful operation counts; absent or malformed stays null. */
   readonly getCounts?: () => Promise<unknown>
-  /** Recent automatic reviews; absent or malformed stays null. */
-  readonly getReviews?: () => Promise<unknown>
+  /**
+   * SYS-G10-READSEAM: the activity sidecar as the ONE query view (records, review rows and their
+   * stats projection from one parse). Absent when this deployment has no evolution IO seat; the
+   * route then reports no reviews rather than re-reading the file with a second parser.
+   */
+  readonly getActivity?: () => Promise<ActivityQuery | undefined>
 }
 
 /**

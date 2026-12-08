@@ -15,10 +15,12 @@ import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import EvolutionCurator from '@deepseek-ai/dsh-evolution-curator'
-import { DEFAULT_SKILL_LIMITS, MAX_REQUEST_BODY_BYTES, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
+import { DEFAULT_SKILL_LIMITS, MAX_REQUEST_BODY_BYTES, evolutionHome, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
+import { ACTIVITY_FILE_VERSION, activityFile, loadActivityQuery } from '@deepseek-ai/dsh-evolution-activity'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { mountHostRoutes } from '@deepseek-ai/dsh-evolution-test-support/host-route-harness'
 import { SKILL_HISTORY_ROUTES, makeSkillHistoryRoutes } from '../src/panels/history/routes.ts'
+import { buildSkillStatsSnapshot } from '../src/panels/history/stats.ts'
 import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 describe('skill-history routes: the curator seam', () => {
@@ -149,7 +151,7 @@ describe('skill-history routes: the stats snapshot', () => {
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
     const host = await mountHostRoutes(ctx, audit => makeSkillHistoryRoutes({ getCurator: () => ctx.evolutionCurator }, audit))
-    const stats = await host.json<{ ok: boolean; data: { rows: unknown[]; totals: { bodyChars: number | null; bodyTokens: number | null } } }>(SKILL_HISTORY_ROUTES.stats)
+    const stats = await host.json<{ ok: boolean; data: { rows: unknown[]; global: { totals: { bodyChars: number | null; bodyTokens: number | null } } } }>(SKILL_HISTORY_ROUTES.stats)
     expect(stats.status).toBe(200)
     expect(stats.body.data.rows).toEqual([])
     expect(stats.body.data.global.totals.bodyChars).toBeNull()
@@ -294,5 +296,66 @@ describe('skill-history routes: the read/write surface', () => {
     // The body bound is a real limit, not a comment.
     const oversized = await host.json(SKILL_HISTORY_ROUTES.undo, { method: 'POST', body: 'x'.repeat(MAX_REQUEST_BODY_BYTES + 1) })
     expect(oversized.status).toBe(200)
+  })
+})
+
+/**
+ * SYS-G10-READSEAM: the UI read end consumes the activity query instead of parsing the sidecar again.
+ *
+ * The old path had three parsers over one file: the host read the bytes and JSON.parse'd them, the
+ * stats projection re-validated each review row (silently reshaping survivors into new objects), and
+ * the browser guarded the payload once more. The new path is one authority — `loadActivityQuery` —
+ * and this case pins both halves of that move: malformed rows are dropped THERE, and the surviving
+ * rows reach `SkillStatsSnapshot.global.reviews` without being reshaped by the UI host.
+ */
+describe('SYS-G10-READSEAM: the stats snapshot consumes the activity query', () => {
+  it('drops malformed rows in the activity reader and passes the survivors through un-reshaped', async () => {
+    await tempHome('dsh-skill-history-activity-')
+    const ctx = activationReadyContext()
+    await ctx.plugin(EvolutionIoRegistry)
+    await ctx.plugin(NodeIo)
+    await ctx.plugin(EvolutionCurator, { autoStart: false })
+    const root = evolutionHome()
+    const review = (overrides: Record<string, unknown>): Record<string, unknown> => ({
+      reviewId: 'review-1', sessionId: 'session-1', finalText: 'review text', at: 2000,
+      kind: 'combined', status: 'completed', startedAt: 1000, finishedAt: 2000, ...overrides,
+    })
+    await nodeEvolutionIo().writeText(activityFile(root), JSON.stringify({
+      version: ACTIVITY_FILE_VERSION,
+      items: [],
+      reviews: [
+        review({ reviewId: 'good', kind: 'memory', status: 'partial', requests: 2, toolCalls: 3 }),
+        // Every shape the OLD stats-side validator used to reshape/drop: they must be gone before
+        // this projection ever sees them, not filtered a second time here.
+        review({ reviewId: '' }),
+        review({ status: 'done' }),
+        review({ startedAt: 'then' }),
+        'not-an-object',
+      ],
+    }))
+    const query = await loadActivityQuery(root, nodeEvolutionIo())
+    expect(query.statsReviews.map(row => row.reviewId)).toEqual(['good'])
+
+    const snapshot = await buildSkillStatsSnapshot(
+      { getCurator: () => ctx.evolutionCurator, getActivity: async () => query },
+      ctx.evolutionCurator,
+    )
+    expect(snapshot.global.reviews?.map(row => row.reviewId)).toEqual(['good'])
+    expect(snapshot.global.reviewSummary).toMatchObject({ total: 1, partial: 1 })
+    // ONE authority: the snapshot carries the activity reader's OWN row. The old reviewsOf() built
+    // a new object per row (and applied its own bad-row rules), so this identity failed there.
+    expect(snapshot.global.reviews?.[0]).toBe(query.statsReviews[0])
+
+    // The same consumption through the route seam: `getActivity` (not a raw `getReviews`) is the
+    // host contract, and the wire snapshot carries exactly the retained row.
+    const host = await mountHostRoutes(ctx, audit => makeSkillHistoryRoutes({
+      getCurator: () => ctx.evolutionCurator,
+      getActivity: async () => query,
+    }, audit))
+    const answer = await host.json<{ ok: boolean; data: { global: { reviews: Array<{ reviewId: string }>; reviewSummary?: { total: number } } } }>(SKILL_HISTORY_ROUTES.stats)
+    expect(answer.status).toBe(200)
+    expect(answer.body.ok).toBe(true)
+    expect(answer.body.data.global.reviews.map(row => row.reviewId)).toEqual(['good'])
+    expect(answer.body.data.global.reviewSummary).toMatchObject({ total: 1 })
   })
 })

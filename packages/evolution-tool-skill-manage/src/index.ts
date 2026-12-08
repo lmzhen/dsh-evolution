@@ -28,17 +28,16 @@ import { registerEvolutionTool, skillsPort } from '@deepseek-ai/dsh-evolution-pl
 import { defineTool } from '@deepseek-ai/dsh-evolution-platform/values'
 import type {} from '@deepseek-ai/dsh-evolution-core/io-registry'
 import { clampOnce, liveBool, unwrapLive, contentHash, evolutionIoAdapter, DEFAULT_ARCHIVE_RETENTION_POLICY, DEFAULT_CITATION_POLICY, DEFAULT_REFERENCE_REWRITE_POLICY, DEFAULT_SKILL_LIMITS, DEFAULT_SKILL_VERSION_KEEP, DEFAULT_SUPPORT_FILE_CHAR_POLICY, paramRowId, policyStageLimits, userSetKeys, type PolicyStageFields, DSH_AUTHORING_STANDARDS, callingScope, isPresent, isUnknown, probePresent, probeUnknown, type Probe, SKILLS_GUIDANCE, SKILLS_GUIDANCE_SECTION_ORDER, computeDedupGroups, nearDuplicateSummaries, type SkillLimits } from '@deepseek-ai/dsh-evolution-core'
-import { DEFAULT_SKILL_WRITE_SUMMARY_CHARS, newSkillLibrary, normalizeChangeSummary, resolveExecOrigins, sessionReadSkillNames, sessionReadSupportFiles, authoringFeedback, parseFrontmatter, type ChangeSummary, type SkillActionResult, type SkillRestructureMove, type WriteOrigin } from '@deepseek-ai/dsh-evolution-core/skills'
+import { DEFAULT_SKILL_WRITE_SUMMARY_CHARS, newSkillLibrary, normalizeChangeSummary, resolveExecOrigins, sessionReadSkillNames, sessionReadSupportFiles, authoringFeedback, parseFrontmatter, archivePlanOf, extractPlanOf, type ChangeSummary, type ExtractSupportMove, type SkillActionResult, type SkillRestructureMove, type WriteOrigin } from '@deepseek-ai/dsh-evolution-core/skills'
 import { installSkillObservationListener } from './skill-observations.ts'
 import { SkillObservationStore, SkillWriteService, skillBodyTarget, skillSupportTarget, type SkillWritePlan, type SkillWritePlanResult, type SkillWriteServiceResult } from '@deepseek-ai/dsh-evolution-core/skills'
-import { isContentWriteAction, planFromRestructure, previewSkillWrite, stagedApprovalArgs, stagedPlanOf, stagedTreeDigest, stagedTreeState, type SkillWriteArgs, type StagedSkillWriteArgs } from './preview.ts'
+import { isContentWriteAction, planFromOperation, planFromRestructure, previewSkillWrite, stagedApprovalArgs, stagedPlanOf, stagedTreeDigest, type SkillWriteArgs, type StagedOperation, type StagedSkillWriteArgs } from './preview.ts'
 export type { SkillWriteArgs } from './preview.ts'
-import { buildExtractPlanFromLibrary, ownerDecisionText, proposalFromPlan, readProposalReport, writeProposalReport, type ExtractPartRequest, type SkillPlan } from '@deepseek-ai/dsh-evolution-core/extract'
+import { buildExtractPlanFromLibrary, ownerDecisionText, proposalFromPlan, projectExtractBodies, readProposalReport, writeProposalReport, type ExtractPartRequest, type SkillPlan } from '@deepseek-ai/dsh-evolution-core/extract'
 import type { CitationPolicy, EvolutionIoLike, LiveValue, SupportFileCharPolicy } from '@deepseek-ai/dsh-evolution-core'
-import type { WriteAnchor } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { SkillSummary } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type {} from '@deepseek-ai/dsh-evolution-skill-discovery/usage'
-import { DEFAULT_WRITE_CONFIRM_MODE, DEFAULT_WRITE_CONFIRM_TIMEOUT_SECONDS, runWriteGates, type WriteConfirmMode, type WriteConfirmRequest } from '@deepseek-ai/dsh-evolution-core'
+import { DEFAULT_WRITE_CONFIRM_MODE, DEFAULT_WRITE_CONFIRM_TIMEOUT_SECONDS, runWriteGates, type CrossSourceGate, type CrossSourceObservation, type WriteConfirmMode, type WriteConfirmRequest } from '@deepseek-ai/dsh-evolution-core'
 import { commitSkillAction, isReadOnlySkillAction, skillActionOf, SKILL_ACTION_IDS } from './skill-actions.ts'
 /** F-2: the read-only criterion is the action table's mutates flag. */
 /** The one authoring-strict refusal: same words for the direct tool path and the replay gate. */
@@ -63,6 +62,23 @@ export function skillWriteRoots(action: unknown, args: Record<string, unknown>):
       const toSkill = (entry as { to_skill?: unknown }).to_skill
       if (typeof toSkill === 'string' && toSkill.trim() !== '') roots.add(toSkill.trim())
     }
+  }
+  return [...roots]
+}
+
+/**
+ * Every skill directory a PLAN writes: the multi-root form of skillWriteRoots for the replay
+ * gate. Read from the plan's ops (create/archive -> skill; extract -> source+target;
+ * otherwise the op target's skill), so a plan cannot write a root the gate never saw.
+ * @param plan - the plan to inspect.
+ * @returns the distinct skill names the plan touches.
+ */
+export function planWriteRoots(plan: SkillWritePlan): string[] {
+  const roots = new Set<string>()
+  for (const op of plan.ops) {
+    if (op.kind === 'createSkill' || op.kind === 'archive') roots.add(op.skill)
+    else if (op.kind === 'extract') { roots.add(op.source); roots.add(op.target) }
+    else roots.add(op.target.skill)
   }
   return [...roots]
 }
@@ -290,7 +306,6 @@ export function skillWriteWillMutate(args: SkillWriteArgs): boolean {
   if (isReadOnlyAction(args.action)) return false
   if (args.action === 'extract') {
     if (args.proposal_id !== undefined && args.proposal_id !== '') return true
-    if (args.staged_extract_plan !== undefined) return true
     return false
   }
   return true
@@ -405,6 +420,15 @@ function confirmedBy(
   const selected = answer.answers.find(entry => entry.id === questionId)?.selected ?? []
   return selected.includes(confirmLabel)
 }
+
+/**
+ * SYS-G7-EXECUTECORE: the executor's ordered stage ids — the ONE sequence.
+ *
+ * `executeCore` used to be a 365-line straight-line body whose ORDER was the
+ * only contract. The ids below are that order, named once: the stage table in
+ * `executeCore` must define exactly these entries and runs them in this order.
+ */
+export const SKILL_EXECUTE_STAGE_IDS = ['caps', 'summary', 'action-shape', 'read-only-actions', 'execution-gates', 'protection', 'authoring', 'dispatch', 'stale', 'usage'] as const
 
 export function apply(ctx: Context, rawConfig: Config = {}): void {
 
@@ -661,76 +685,81 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // not "no winner": the caller reports it, and strict mode refuses rather than
   // pretending the check ran. A non-empty view without the name stays a pass (the
   // family skill is simply not published yet).
-  let crossSourceViewWarned = false
-  // S1-B2: the cross-source gate as ONE function both entry points read. It
-  // used to run only on the tool path, so the approval REPLAY runner
-  // (approve → run('skill', …)) executed a staged write without re-checking —
-  // a target claimed by a higher-priority source between staging and approve
-  // still landed on the family copy under strictCrossSource. Returns the
-  // refusal message, or null to proceed (warn-only latching preserved).
-  // S2-O1: the refusal tail is phase-aware — staging advice speaks to the
-  // writer (fix the view / drop the flag), replay advice speaks to the
-  // approver (reject the record; the family copy must not take the write).
-  const crossSourceRefusal = async (rawName: unknown, phase: 'stage' | 'replay' = 'stage'): Promise<{ refusal: string | null; view: readonly SkillSummary[] | null }> => {
-    const replay = phase === 'replay'
-    if (typeof rawName !== 'string' || rawName === '') return { refusal: null, view: null }
-    const probe = await catalogWinner(rawName)
-    if (isUnknown(probe)) {
-      // v39: the check could not run — say so instead of pretending it passed.
-      if (settings().strictCrossSource) {
-        return {
-          refusal: replay
-            ? `Refused: the cross-source check could not be performed — ${probe.reason}. Reject this staged write, fix the catalog view, and re-stage "${rawName}".`
-            : `Refused: the cross-source check could not be performed — ${probe.reason}. Fix the catalog view (or drop strictCrossSource) before writing "${rawName}".`,
-          // An unreadable view is NOT an empty one: no observation to reuse either.
-          view: null,
-        }
+  //
+  // SYS-G7-CROSSSOURCE: the RULE now lives in core's write-gate table
+  // (`write-gates.ts`, gate `cross-source`) and runs at the tool admission point
+  // AND at the approval replay, so the two entry points cannot drift. What stays
+  // here is the seam-specific probe: ONE memoized catalog observation per write,
+  // shared by the gate and the create-time duplicate hint (A20), no matter how
+  // many roots an extract writes.
+  let catalogViewOnce: Promise<Probe<readonly SkillSummary[]>> | undefined
+  const catalogView = async (): Promise<Probe<readonly SkillSummary[]>> => {
+    catalogViewOnce ??= (async () => {
+      const catalog = skillsPort(ctx)
+      if (catalog === undefined) return probeUnknown('the skills service is not mounted')
+      // V41 scope alignment: the family's own catalog provider is a PRESET row, so
+      // a scope-less list() reads the global layer alone (the platform documents
+      // exactly that: skill/skill/src/index.ts:113-120) and this guard would call
+      // a healthy tree "empty". `callingScope` is the single verdict on whose scope
+      // we ask in; an undefined scope stays an EXPLICIT global-layer read.
+      const scope = callingScope(ctx)
+      try {
+        return probePresent(await catalog.list(scope === undefined ? undefined : { scope }))
+      } catch (error) {
+        return probeUnknown(`the catalog lookup failed (${error instanceof Error ? error.message : String(error)})`)
       }
-      if (!crossSourceViewWarned) {
-        crossSourceViewWarned = true
-        ctx.logger.warn(`skill_manage: cross-source check skipped for this session — ${probe.reason}`)
+    })()
+    return await catalogViewOnce
+  }
+  /**
+   * The cross-source gate context for one write: every root the write touches,
+   * the deployment posture and the one shared observation.
+   * @param roots - skill names this write may write (extract: source AND owner).
+   * @param replay - true at the approval replay (refusal wording for the approver).
+   * @returns the gate context the core table consumes.
+   */
+  // The cross-source check had its own warn latch before the rule moved into
+  // core; it keeps one, so a host with no catalog cannot silence the
+  // read-before-write gate's warning by consuming the shared latch first.
+  let crossSourceGateWarned = false
+  const warnCrossSourceGate = (message: string): void => {
+    if (crossSourceGateWarned) return
+    crossSourceGateWarned = true
+    ctx.logger.warn(message)
+  }
+  const crossSourceGate = (roots: readonly string[], replay: boolean): {
+    readonly roots: readonly string[]
+    readonly strict: boolean
+    readonly replay: boolean
+    readonly warn: (message: string) => void
+    observe: () => Promise<CrossSourceObservation>
+  } => ({
+    roots,
+    strict: settings().strictCrossSource === true,
+    replay,
+    warn: warnCrossSourceGate,
+    observe: async () => {
+      const observed = await catalogView()
+      if (isUnknown(observed)) return { kind: 'unknown', reason: observed.reason }
+      if (!isPresent(observed)) return { kind: 'unknown', reason: 'the catalog returned no view' }
+      return {
+        kind: 'read',
+        winnerOf: (name: string) => {
+          const winner = observed.value.find(summary => summary.name === name)
+          // The family's own provider is the copy this write lands on.
+          return winner === undefined || winner.provider === 'dsh-evolution'
+            ? undefined
+            : { source: winner.source, provider: winner.provider }
+        },
       }
-      return { refusal: null, view: null }
-    }
-    // The gate only ever answers `present` or `unknown`; an `absent` probe carries no observation,
-    // so it takes the same branch as an unreadable view.
-    if (!isPresent(probe)) return { refusal: null, view: null }
-    const { view, winner } = probe.value
-    if (winner !== undefined && winner.provider !== 'dsh-evolution') {
-      const message = `skill "${rawName}" resolves to a higher-priority "${winner.source}" skill (provider "${winner.provider}"); this write lands on the family copy, which the catalog does NOT serve — edit the "${winner.source}" copy or rename.`
-      if (settings().strictCrossSource) return { refusal: `Refused: ${message}`, view }
-      ctx.logger.warn(`skill_manage: ${message}`)
-    }
-    // T2-05/A20: the same listing that answered the cross-source question is handed back to the caller,
-    // so an operation that needs "what exists right now" (the create-time duplicate hint) does not pay a
-    // second whole-tree pass.
-    return { refusal: null, view }
+    },
+  })
+  /** The view the create-time duplicate hint reuses; null when unreadable. */
+  const reusableCatalogView = async (): Promise<readonly SkillSummary[] | null> => {
+    const observed = await catalogView()
+    return isPresent(observed) ? observed.value : null
   }
-  // `Probe` (v41 phase-1 follow-up) replaces the { winner, unverifiable } PAIR:
-  // that shape allowed the illegal combination (a winner AND an unverifiable
-  // reason), so "the check could not run" and "there is no winner" were only
-  // told apart by convention. The union makes the third state representable
-  // and the illegal one unrepresentable.
-  const catalogWinner = async (name: string): Promise<Probe<{ winner: SkillSummary | undefined; view: readonly SkillSummary[] }>> => {
-    const catalog = skillsPort(ctx)
-    if (catalog === undefined) return probeUnknown('the skills service is not mounted')
-    // V41 scope alignment: the family's own catalog provider is a PRESET row, so
-    // a scope-less list() reads the global layer alone (the platform documents
-    // exactly that: skill/skill/src/index.ts:113-120) and this guard would call a
-    // healthy tree "empty". `callingScope` is the single verdict on whose scope
-    // we ask in; an undefined scope stays an EXPLICIT global-layer read.
-    const scope = callingScope(ctx)
-    try {
-      const summaries = await catalog.list(scope === undefined ? undefined : { scope })
-      // An EMPTY but readable view is a fact (this scope has no skills), not an
-      // unverifiable check. Treating it as unknown made strictCrossSource reject the
-      // first create forever. A failed/absent catalog still returns unknown below.
-      if (summaries.length === 0) return probePresent({ winner: undefined, view: [] })
-      return probePresent({ winner: summaries.find(summary => summary.name === name), view: summaries })
-    } catch (error) {
-      return probeUnknown(`the catalog lookup failed (${error instanceof Error ? error.message : String(error)})`)
-    }
-  }
+
 
   /** Convert a SkillWriteService result to the tool's legacy action result. */
   function toActionResult(result: SkillWriteServiceResult): SkillActionResult {
@@ -759,14 +788,29 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     return toActionResult(await skillWriteService.apply(plan, owner))
   }
 
+  /**
+   * SYS-G9-PLANLESS: the ONE no-observation plan constructor. The four content
+   * actions used to inline their own { origin, ops: [...] } object; they now
+   * share planFromOperation, the same op builder the staged plan derives from.
+   * @param operation - stored/model arguments.
+   * @param origin - the library write face.
+   * @param filePath - support target ('' for SKILL.md).
+   * @param summary - the change summary.
+   * @param owner - exact observation owner (undefined on replay).
+   * @returns the action result.
+   */
+  async function applyOperationPlan(operation: SkillWriteArgs, origin: WriteOrigin, filePath: string, summary: string | undefined, owner?: object): Promise<SkillActionResult> {
+    const target = await explicitTarget(operation.name ?? '', filePath)
+    const expect = await explainCurrent(target)
+    const plan = planFromOperation(operation, origin, expect, summary)
+    if (plan === undefined) return { ok: false, message: `动作「${operation.action ?? '?'}」缺少 name 或 file_path，无法生成可回放的暂存计划。` }
+    return await applyExplicitPlan(plan, owner)
+  }
+
   /** Current bytes of one target, for the non-observation explicit path only. */
   async function explainCurrent(target: ReturnType<typeof skillBodyTarget>): Promise<{ kind: 'absent' } | { kind: 'present'; version: string }> {
     const current = target.relPath === '' ? await library.read(target.skill) : await library.readSupportFile(target.skill, target.relPath)
     return current === null ? { kind: 'absent' } : { kind: 'present', version: contentHash(current) }
-  }
-
-  function expectFromAnchor(anchor: WriteAnchor): { kind: 'absent' } | { kind: 'present'; version: string } {
-    return 'absent' in anchor ? { kind: 'absent' } : { kind: 'present', version: anchor.sha256 }
   }
 
   /** Build an explicit target with canonical identity. */
@@ -777,17 +821,13 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   /**
    * What one staged skill write would store, resolved from the CURRENT bytes.
    *
-   * ONE builder for both the tool's staging path and the approval re-stage path
-   * (issue #29 2b): the record's args are a replayable plan, and re-staging is the
-   * same computation against the bytes as they are now. Nothing here writes; a
-   * caller that only stages gets the payload, and the plan (not a tree digest) is
-   * what the preview and the replay both consume.
-   *
-   * Restructure stages a complete `SkillWritePlan` (one write op per target with
-   * its own `expect`); update/patch/write_file/remove_file stage an anchored
-   * operation whose plan is derived by attribute (`planFromStaged`); delete and
-   * extract still bind their input tree (exit condition on
-   * `SkillWriteArgs.staged_tree_sha256`).
+   * SYS-G9-PENDING: ONE builder for the tool's staging path and the approval
+   * re-stage path, and ONE complete `SkillWritePlan` for every mutating action.
+   * A content action carries its anchor inside the plan's per-target `expect`; a
+   * delete carries an `archive` op with the staged whole-skill digest; an extract
+   * carries an `extract` op with both projections and every touched file's CAS
+   * baseline. Non-content actions (pin/unpin/feedback) carry no plan: their replay
+   * executes the action handler and has no bytes to bind. Nothing here writes.
    * @param operation - the model/human write arguments.
    * @param libraryOrigin - the library write face.
    * @param reviewOrigin - the approval origin (review channel for subagents).
@@ -797,7 +837,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     operation: SkillWriteArgs,
     libraryOrigin: WriteOrigin,
     reviewOrigin: WriteOrigin,
-  ): Promise<{ ok: true; args: { operation: SkillWriteArgs; plan?: SkillWritePlan; origin: WriteOrigin; libraryOrigin: WriteOrigin } } | { ok: false; message: string }> {
+  ): Promise<{ ok: true; args: Record<string, unknown> } | { ok: false; message: string }> {
     const action = operation.action
     // Applying a persisted proposal is a write: hydrate its report into the
     // staging arguments BEFORE any gate reads them, so the approval record is
@@ -821,7 +861,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       }
     }
     // P1-6: ONE staged-anchor read for body and support targets. The refusal
-    // text is the same in all three call sites; only the target differs.
+    // text is the same in all four call sites; only the target differs.
     const readStageAnchor = async (): Promise<{ readonly ok: true; readonly anchor: string } | { readonly ok: false; readonly message: string }> => {
       const readFailure = (code: string): { readonly ok: false; readonly message: string } => ({ ok: false, message: '目标当前读不到（' + code + '），无法核验暂存锚点 —— 先修好可读性再批准' })
       const filePath = action === 'patch'
@@ -848,7 +888,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // that is staged without its summary would fail every approval identically.
     const structuralRefusal = structuralSummaryRefusal(action, libraryOrigin, summary)
     if (structuralRefusal !== null) return { ok: false, message: structuralRefusal }
-    let staged: SkillWriteArgs = operation
+    const clean: SkillWriteArgs = { ...operation }
     if (action === 'create' && name !== '') {
       // A create has no meaningful pending window when the target already
       // exists: preview would be stale and every restage would loop. Refuse at
@@ -856,42 +896,76 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       // protected by the plan's `expect: absent` + the library's createIfAbsent.
       const current = await library.read(name)
       if (current !== null) return { ok: false, message: `技能「${name}」已存在，不能暂存 create；请改用 update。` }
+      const plan = planFromOperation(clean, libraryOrigin, { kind: 'absent' }, summary)
+      if (plan === undefined) return { ok: false, message: '动作「create」缺少 name，无法生成可回放的暂存计划。' }
+      return { ok: true, args: stagedApprovalArgs(clean, libraryOrigin, reviewOrigin, plan) }
     }
-    if (action === 'update' && name !== '') {
+    if (isContentWriteAction(action) && name !== '') {
       const anchor = await readStageAnchor()
       if (!anchor.ok) return { ok: false, message: anchor.message }
-      staged = { ...operation, staged_from_sha256: anchor.anchor }
+      const expect: { kind: 'absent' } | { kind: 'present'; version: string } = anchor.anchor === 'absent'
+        ? { kind: 'absent' }
+        : { kind: 'present', version: anchor.anchor }
+      const plan = planFromOperation(clean, libraryOrigin, expect, summary)
+      if (plan === undefined) return { ok: false, message: `动作「${action}」缺少 name 或 file_path，无法生成可回放的暂存计划。` }
+      return { ok: true, args: stagedApprovalArgs(clean, libraryOrigin, reviewOrigin, plan) }
     }
-    if (action === 'patch' && name !== '') {
-      const anchor = await readStageAnchor()
-      if (!anchor.ok) return { ok: false, message: anchor.message }
-      staged = { ...operation, staged_from_sha256: anchor.anchor }
+    if (action === 'delete' && name !== '') {
+      const probe = await library.readSkillProbe(name)
+      if (isUnknown(probe)) return { ok: false, message: '目标当前读不到（' + probe.reason + '），无法核验暂存锚点 —— 先修好可读性再批准' }
+      const current = isPresent(probe) ? probe.value : null
+      if (current === null) return { ok: false, message: `技能「${name}」没有可删除的正文。` }
+      const digest = await stagedTreeDigest(library, [name])
+      if (digest === undefined) return { ok: false, message: '目标当前读不到，无法绑定删除的暂存树 —— 先修好可读性再批准' }
+      const plan = archivePlanOf({
+        origin: libraryOrigin,
+        skill: name,
+        expect: { kind: 'present', version: contentHash(current) },
+        treeDigest: digest,
+        ...(typeof clean.absorbed_into === 'string' ? { absorbedInto: clean.absorbed_into } : {}),
+        ...(summary === undefined ? {} : { summary }),
+      })
+      return { ok: true, args: stagedApprovalArgs(clean, libraryOrigin, reviewOrigin, plan) }
     }
-    if ((action === 'write_file' || action === 'remove_file') && name !== '' && typeof operation.file_path === 'string' && operation.file_path !== '') {
-      const anchor = await readStageAnchor()
-      if (!anchor.ok) return { ok: false, message: anchor.message }
-      staged = { ...operation, staged_from_sha256: anchor.anchor }
-    }
-    if ((action === 'delete' || action === 'extract') && name !== '') {
-      const names = [name]
-      if (action === 'extract' && Array.isArray(operation.extract)) {
-        for (const item of operation.extract) if (typeof item.to_skill === 'string' && item.to_skill !== '') names.push(item.to_skill)
+    if (action === 'extract' && name !== '') {
+      const built = await buildExtractPlanFromLibrary(library, {
+        source: name,
+        items: Array.isArray(operation.extract) ? operation.extract : [],
+        ...(operation.outcome === undefined ? {} : { outcome: operation.outcome }),
+        ...(operation.owner_covers === undefined ? {} : { ownerCovers: operation.owner_covers }),
+      })
+      if (!built.ok) return { ok: false, message: built.message }
+      const plan = built.plan
+      const source = plan.source
+      const target = plan.target.name
+      const sourceBefore = await library.read(source)
+      const targetBefore = await library.read(target)
+      if (sourceBefore === null || targetBefore === null) {
+        return { ok: false, message: 'source/target 当前读不到，无法绑定提取的暂存字节 —— 先修好可读性再批准' }
       }
-      let stagedExtractPlan: SkillPlan | undefined
-      if (action === 'extract') {
-        const built = await buildExtractPlanFromLibrary(library, {
-          source: name,
-          items: Array.isArray(operation.extract) ? operation.extract : [],
-          ...(operation.outcome === undefined ? {} : { outcome: operation.outcome }),
-          ...(operation.owner_covers === undefined ? {} : { ownerCovers: operation.owner_covers }),
-        })
-        if (!built.ok) return { ok: false, message: built.message }
-        stagedExtractPlan = built.plan
-        names.push(built.plan.source, built.plan.target.name)
+      const projected = projectExtractBodies(plan, sourceBefore, targetBefore)
+      if (!projected.ok) return { ok: false, message: projected.message }
+      const support: ExtractSupportMove[] = []
+      for (const move of [...plan.support.shared, ...plan.support.exclusive]) {
+        const content = await library.readSupportFile(source, move.from)
+        if (content === null) return { ok: false, message: 'support 文件不存在 ' + move.from }
+        support.push({ from: move.from, to: move.to, content, sourceBefore: content, targetBefore: await library.readSupportFile(target, move.to) })
       }
-      const digest = await stagedTreeDigest(library, names)
-      if (digest === undefined) return { ok: false, message: '目标当前读不到，无法绑定结构写入的暂存树 —— 先修好可读性再批准' }
-      staged = { ...staged, staged_tree_sha256: digest, ...(stagedExtractPlan === undefined ? {} : { staged_extract_plan: stagedExtractPlan }) }
+      for (const file of plan.support.external) {
+        if (file.content === undefined) return { ok: false, message: 'external support 缺少已验证的内容 ' + file.from }
+        support.push({ from: null, to: file.to, content: file.content, sourceBefore: null, targetBefore: await library.readSupportFile(target, file.to) })
+      }
+      const extractPlan = extractPlanOf({
+        origin: libraryOrigin,
+        source,
+        target,
+        expect: { source: contentHash(sourceBefore), target: contentHash(targetBefore) },
+        sourceAfter: projected.projection.sourceAfter,
+        targetAfter: projected.projection.targetAfter,
+        support,
+        ...(summary === undefined ? {} : { summary }),
+      })
+      return { ok: true, args: stagedApprovalArgs(clean, libraryOrigin, reviewOrigin, extractPlan) }
     }
     if (action === 'restructure' && name !== '') {
       const mapped = restructureMovesOf(operation.restructure)
@@ -901,23 +975,55 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       // SkillWritePlan below pins them as the body's `expect`.
       const planned = await library.planRestructure(name, mapped.moves)
       if (!planned.ok) return { ok: false, message: planned.message }
-      // Structural anchors belong to the pre-plan records only; a re-staged
-      // restructure must not carry the retired tree digest forward.
-      const clean: SkillWriteArgs = { ...operation }
-      delete clean.staged_tree_sha256
-      delete clean.staged_from_sha256
-      delete clean.staged_extract_plan
       const plan = planFromRestructure(name, planned.plan, libraryOrigin, summary)
       return { ok: true, args: stagedApprovalArgs(clean, libraryOrigin, reviewOrigin, plan) }
     }
-    const record = stagedApprovalArgs(staged, libraryOrigin, reviewOrigin)
-    // A content write whose operation names no derivable plan (no name / no
-    // file_path) must not enter the window: approve could only refuse it.
-    if (isContentWriteAction(action) && record.plan === undefined) {
-      return { ok: false, message: `动作「${action}」缺少 name 或 file_path，无法生成可回放的暂存计划。` }
-    }
-    return { ok: true, args: record }
+    // Non-content surface (pin / unpin / feedback): no bytes to bind, so the
+    // record carries the operation only and the replay executes the same handler.
+    return { ok: true, args: stagedApprovalArgs(clean, libraryOrigin, reviewOrigin) }
   }
+
+
+  /**
+   * SYS-G7-EXECUTECORE: the executor's ONE stage table and its DTO.
+   *
+   * `executeCore` used to be a 365-line straight-line body: caps, summary,
+   * action shape, read-only handlers, execution gates, protection, authoring,
+   * dispatch, stale mapping, feedback/usage tail. Each step read and mutated
+   * shared locals, so ORDER was the only contract and nothing pinned it. The
+   * stages below are that order, made explicit: each receives one mutable
+   * {@link SkillExecuteFrame}, fills the fields it owns, and returns either
+   * `null` (continue) or the final action result (stop). Adding or reordering a
+   * step is editing {@link SKILL_EXECUTE_STAGE_IDS} + its entry here — there is
+   * no second place that runs a partial sequence.
+   */
+  interface SkillExecuteFrame {
+    readonly args: SkillWriteArgs
+    readonly origin: WriteOrigin
+    readonly owner: object | undefined
+    readonly crossSourceView: readonly SkillSummary[] | undefined
+    readonly crossSource: CrossSourceGate | undefined
+    /** Parsed action/name from the args (the string forms the stages compare). */
+    readonly action: string | undefined
+    readonly name: string
+    readonly summary: string | undefined
+    /** Filled by `summary`. */
+    change: ChangeSummary | undefined
+    /** Filled by `authoring`; `create` adds the duplicate hint. */
+    feedbackLines: string[]
+    candidateDescription: string
+    /** Filled by `dispatch`. */
+    result: SkillActionResult | undefined
+    /** Filled by `dispatch` for a proposal-only extract. */
+    proposalId: string | undefined
+  }
+
+  /** What a stage returns: `null` continues, any result stops the run. */
+  type SkillExecuteStop = { readonly ok: boolean; readonly message: string; readonly skills: string[]; readonly proposal_id?: string; readonly code?: string } | null
+
+  /** The stage table: an implementation for every id, no id without an implementation. */
+  type SkillExecuteStageId = typeof SKILL_EXECUTE_STAGE_IDS[number]
+  type SkillExecuteStage = (frame: SkillExecuteFrame) => Promise<SkillExecuteStop>
 
   async function executeCore(
     args: SkillWriteArgs,
@@ -927,164 +1033,253 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     crossSourceView?: readonly SkillSummary[],
     /** Exact reading session for observation-based writes; undefined on approval replay. */
     owner?: object,
-    /** True only for the approval runner replaying a stored record. Model tool calls
-     * must never supply `staged_extract_plan` / other runner-only fields themselves. */
-    replayed = false,
+    /** SYS-G7-CROSSSOURCE: the execution-point cross-source gate (replay only; the
+     * direct path already ran it at admission). */
+    crossSource?: CrossSourceGate,
   ): Promise<{ ok: boolean; message: string; skills: string[]; proposal_id?: string; code?: string }> {
-    // T2-09/A24: re-materialize the write caps HERE, not only at the tool entry. The approve path
-    // (registerRunner) calls this function directly, so a deployment that TIGHTENED skillContentChars /
-    // maxSkillFileBytes while the record sat pending used to replay the write under the old, wider caps —
-    // the same "re-judge at the bytes" rule the protected-name gate already follows at this point
-    // (write-gates re-reads the protected-name list here; the caps were the half that stayed stale). One definition
-    // (applyLimits), two timings: the tool entry needs fresh caps for its admission pre-checks, the
-    // execution point needs them for whatever actually commits.
-    applyLimits()
-    const action = args.action
-    const name = args.name ?? ''
-    const actionMeta = skillActionOf(action)
-    let change: ChangeSummary | undefined
-    if (args.summary !== undefined) {
+    const frame: SkillExecuteFrame = {
+      args,
+      origin,
+      owner,
+      crossSourceView,
+      crossSource,
+      action: args.action,
+      name: args.name ?? '',
+      summary: typeof args.summary === 'string' ? args.summary : undefined,
+      change: undefined,
+      feedbackLines: [],
+      candidateDescription: '',
+      result: undefined,
+      proposalId: undefined,
+    }
+    for (const id of SKILL_EXECUTE_STAGE_IDS) {
+      const stop = await EXECUTE_STAGE_TABLE[id](frame)
+      if (stop !== null) return stop
+    }
+    return {
+      ok: true,
+      message: '',
+      skills: [],
+      ...(frame.proposalId === undefined ? {} : { proposal_id: frame.proposalId }),
+    }
+  }
+
+  const EXECUTE_STAGE_TABLE: Record<SkillExecuteStageId, SkillExecuteStage> = {
+    // T2-09/A24: re-materialize the write caps HERE, not only at the tool entry.
+    // The approve path calls this function directly, so a deployment that
+    // TIGHTENED skillContentChars / maxSkillFileBytes while the record sat pending
+    // used to replay the write under the old, wider caps. One definition
+    // (applyLimits), two timings.
+    caps: () => {
+      applyLimits()
+      return Promise.resolve(null)
+    },
+    summary: frame => {
+      if (frame.args.summary === undefined) return Promise.resolve(null)
       const summaryChars = limit('skillWriteSummaryChars', rawConfig.skillWriteSummaryChars, DEFAULT_SKILL_WRITE_SUMMARY_CHARS)
-      const normalized = normalizeChangeSummary(args.summary, summaryChars)
+      const normalized = normalizeChangeSummary(frame.args.summary, summaryChars)
       if (!normalized.ok) {
         const reason = normalized.reason === 'length'
           ? `摘要为 ${normalized.length} 个字符，超过上限 ${summaryChars}。`
           : normalized.reason === 'multiline' ? '摘要必须是单行。' : '摘要不能为空。'
-        return { ok: false, message: reason, skills: [] }
+        return Promise.resolve({ ok: false, message: reason, skills: [] })
       }
-      change = { text: normalized.text, source: 'model' }
-    }
-    if (actionMeta?.needsName === true && name === '') {
-      return { ok: false, message: `动作「${action}」需要 name。`, skills: [] }
-    }
-    if (action === 'extract' && origin === 'background_review') {
-      return { ok: false, message: '背景审查不能执行 extract：review 只提议；提取必须由显式前台工具/命令执行。', skills: [] }
-    }
-    if (action === 'patch' && change === undefined) {
-      return { ok: false, message: '插件升级后，动作「patch」必须提供 summary（一句变更原因）。\n这是升级前的暂存记录，之后的「patch」会带有 summary。', skills: [] }
-    }
-    // Model-origin structural writes must explain themselves; foreground/human
-    // writes keep the host fallback so the CLI and UI are never blocked.
-    const structuralRefusal = skillWriteWillMutate(args) ? structuralSummaryRefusal(action, origin, args.summary) : null
-    if (structuralRefusal !== null) return { ok: false, message: structuralRefusal, skills: [] }
-    if (action === 'review') {
-      // v31 TSM-05: the tree scan fails loud on a transient read error
-      // (REG-01 posture) — the tool surface owes the model a structured
-      // refusal, not a raw errno throw.
-      try {
-        return { ok: true, message: await buildSkillReviewText(), skills: [] }
-      } catch (error) {
-        return { ok: false, message: `skill_manage review：技能目录树扫描失败（${error instanceof Error ? error.message : String(error)}）。`, skills: [] }
+      frame.change = { text: normalized.text, source: 'model' }
+      return Promise.resolve(null)
+    },
+    'action-shape': frame => {
+      const { action, name } = frame
+      const actionMeta = skillActionOf(action)
+      if (actionMeta?.needsName === true && name === '') {
+        return Promise.resolve({ ok: false, message: `动作「${action}」需要 name。`, skills: [] })
       }
-    }
-    if (action === 'list') {
-      try {
-        const list = await library.list()
-        const names = list.map(s => s.name)
-        return { ok: true, message: names.length === 0 ? '没有找到技能。' : `已列出 ${names.length} 个技能：${names.join('、')}`, skills: names }
-      } catch (error) {
-        return { ok: false, message: `skill_manage list：技能目录树扫描失败（${error instanceof Error ? error.message : String(error)}）。`, skills: [] }
+      if (action === 'extract' && frame.origin === 'background_review') {
+        return Promise.resolve({ ok: false, message: '背景审查不能执行 extract：review 只提议；提取必须由显式前台工具/命令执行。', skills: [] })
       }
-    }
-    if (action === 'feedback') {
-      const service = ctx.get('evolutionFeedback') as { record?: (target: string, rating: 'negative', note?: string, kind?: 'skill') => void } | undefined
-      if (service?.record === undefined) return { ok: false, message: '反馈服务未挂载，未记录。', skills: [] }
-      // The old `rating` field is intentionally gone. The platform parameter schema is
-      // implicit-open, so an old prompt could still pass it; refuse instead of silently recording
-      // a positive request as a negative report.
-      if ((args as { rating?: unknown }).rating !== undefined) {
-        return { ok: false, message: 'rating 已移除：feedback 只记录负向报错，不支持正反馈。', skills: [] }
+      if (action === 'patch' && frame.change === undefined) {
+        return Promise.resolve({ ok: false, message: '插件升级后，动作「patch」必须提供 summary（一句变更原因）。\n这是升级前的暂存记录，之后的「patch」会带有 summary。', skills: [] })
       }
-      const note = typeof args.note === 'string' ? args.note.trim() : ''
-      const noteLength = compareTextBudget(note, TEXT_BUDGETS.feedbackNote).value
-      if (noteLength > TEXT_BUDGETS.feedbackNote.limit) return { ok: false, message: `报错说明为 ${noteLength} 个字符，超过 ${TEXT_BUDGETS.feedbackNote.limit} 上限。`, skills: [] }
-      service.record(name, 'negative', note === '' ? args.problem : note, 'skill')
-      return { ok: true, message: `已记录对「${name}」的报错反馈。`, skills: [] }
-    }
-    // The write-admission sequence, EXECUTION point (design §3): the gates whose verdict can
-    // change between admission and execution run here, at the bytes. The replay channel enters
-    // HERE with STORED arguments and no schema in front of it, so the scalar shape and the
-    // required arguments must be decided again; the policy's protected list is re-read because a
-    // record accepted under an older policy must not land on a skill the CURRENT policy protects
-    // (v30 REV-02). The admission-only gates (read-before-write) stay at the tool path: their
-    // verdict belongs to the writing session, which a replayed record does not have.
-    const refusal = await runWriteGates(skillWriteGateContext({
-      policy: ctx.get('evolutionPolicy'),
-      confirm: undefined,
-      readNames: undefined,
-      warn: warnWriteGateOnce,
-    }, { point: 'execution', args, origin }))
-    if (refusal !== null) {
-      return { ok: false, message: refusal, skills: [] }
-    }
-    let feedbackLines: string[] = []
-    // v23 (AP-3) / v30 REV-03 → v35 C9: the stage-time anchor is no longer
-    // compared here on a lock-free read — SkillLibrary verifies it against the
-    // bytes it reads INSIDE the write's own lock, so a concurrent writer landing
-    // between staging and commit is refused instead of overwritten and the replay
-    // saves the extra read. The refusal wording stays THIS function's: the library
-    // reports { stale, anchor } and leaves the phrasing to the caller.
-    const stagedAnchor: WriteAnchor | undefined =
-      typeof args.staged_from_sha256 === 'string' && args.staged_from_sha256 !== ''
-        ? args.staged_from_sha256 === 'absent' ? { absent: true } : { sha256: args.staged_from_sha256 }
-        : undefined
-    if (typeof args.staged_tree_sha256 === 'string' && (action === 'delete' || action === 'extract') && typeof args.name === 'string' && args.name !== '') {
-      const names = [args.name]
-      if (action === 'extract' && Array.isArray(args.extract)) {
-        for (const item of args.extract) if (typeof item?.to_skill === 'string' && item.to_skill !== '') names.push(item.to_skill)
+      // Model-origin structural writes must explain themselves; foreground/human
+      // writes keep the host fallback so the CLI and UI are never blocked.
+      const structuralRefusal = skillWriteWillMutate(frame.args) ? structuralSummaryRefusal(action, frame.origin, frame.args.summary) : null
+      return Promise.resolve(structuralRefusal === null ? null : { ok: false, message: structuralRefusal, skills: [] })
+    },
+    'read-only-actions': async frame => {
+      if (frame.action === 'review') {
+        // v31 TSM-05: the tree scan fails loud on a transient read error
+        // (REG-01 posture) — the tool surface owes the model a structured
+        // refusal, not a raw errno throw.
+        try {
+          return { ok: true, message: await buildSkillReviewText(), skills: [] }
+        } catch (error) {
+          return { ok: false, message: `skill_manage review：技能目录树扫描失败（${error instanceof Error ? error.message : String(error)}）。`, skills: [] }
+        }
       }
-      if (action === 'extract' && args.staged_extract_plan !== undefined) {
-        names.push(args.staged_extract_plan.source, args.staged_extract_plan.target.name)
+      if (frame.action === 'list') {
+        try {
+          const list = await library.list()
+          const names = list.map(s => s.name)
+          return { ok: true, message: names.length === 0 ? '没有找到技能。' : `已列出 ${names.length} 个技能：${names.join('、')}`, skills: names }
+        } catch (error) {
+          return { ok: false, message: `skill_manage list：技能目录树扫描失败（${error instanceof Error ? error.message : String(error)}）。`, skills: [] }
+        }
       }
-      const treeState = await stagedTreeState(library, names, args.staged_tree_sha256)
-      if (treeState !== 'match') {
-        return { ok: false, code: 'SKILL_STALE_VERSION', message: 'SKILL_STALE_VERSION: 结构写入的输入树在这次暂存之后发生了变化，批准会执行另一份字节；可以重新暂存这条记录。', skills: [] }
+      if (frame.action === 'feedback') {
+        const service = ctx.get('evolutionFeedback') as { record?: (target: string, rating: 'negative', note?: string, kind?: 'skill') => void } | undefined
+        if (service?.record === undefined) return { ok: false, message: '反馈服务未挂载，未记录。', skills: [] }
+        // The old `rating` field is intentionally gone. The platform parameter schema is
+        // implicit-open, so an old prompt could still pass it; refuse instead of silently recording
+        // a positive request as a negative report.
+        if ((frame.args as { rating?: unknown }).rating !== undefined) {
+          return { ok: false, message: 'rating 已移除：feedback 只记录负向报错，不支持正反馈。', skills: [] }
+        }
+        const note = typeof frame.args.note === 'string' ? frame.args.note.trim() : ''
+        const noteLength = compareTextBudget(note, TEXT_BUDGETS.feedbackNote).value
+        if (noteLength > TEXT_BUDGETS.feedbackNote.limit) return { ok: false, message: `报错说明为 ${noteLength} 个字符，超过 ${TEXT_BUDGETS.feedbackNote.limit} 上限。`, skills: [] }
+        service.record(frame.name, 'negative', note === '' ? frame.args.problem : note, 'skill')
+        return { ok: true, message: `已记录对「${frame.name}」的报错反馈。`, skills: [] }
       }
-    }
-    if (owner !== undefined && stagedAnchor === undefined
-      && (action === 'update' || action === 'patch' || action === 'write_file' || action === 'remove_file')) {
-      const protection = await library.writeProtection(name, origin)
-      if (protection !== null) return { ok: false, message: `技能「${name}」受保护（${protection}）。`, skills: [] }
-    }
+      return null
+    },
+    // The write-admission sequence, EXECUTION point (design §3): the gates whose
+    // verdict can change between admission and execution run here, at the bytes.
+    // The replay channel enters HERE with STORED arguments and no schema in front
+    // of it, so the scalar shape and the required arguments must be decided again;
+    // the policy's protected list is re-read because a record accepted under an
+    // older policy must not land on a skill the CURRENT policy protects.
+    'execution-gates': async frame => {
+      const refusal = await runWriteGates(skillWriteGateContext({
+        policy: ctx.get('evolutionPolicy'),
+        confirm: undefined,
+        readNames: undefined,
+        warn: warnWriteGateOnce,
+        ...(frame.crossSource === undefined ? {} : { crossSource: frame.crossSource }),
+      }, { point: 'execution', args: frame.args, origin: frame.origin }))
+      return refusal === null ? null : { ok: false, message: refusal, skills: [] }
+    },
+    // SYS-G9-PENDING: an approved record replays its stored plan, which carries
+    // every per-target `expect`; this direct executor only handles model calls and
+    // the non-content actions, so there is no separate stage-anchor channel here.
+    protection: async frame => {
+      if (frame.owner === undefined) return null
+      const { action, name } = frame
+      if (!(action === 'update' || action === 'patch' || action === 'write_file' || action === 'remove_file')) return null
+      const protection = await library.writeProtection(name, frame.origin)
+      return protection === null ? null : { ok: false, message: `技能「${name}」受保护（${protection}）。`, skills: [] }
+    },
     // H5b: legacy `skill` tool reads are bridged into observations at READ time
     // by installSkillObservationListener's session/event listener. No write-time
     // seed remains here; an unobserved write is refused by the service.
-    // P0 authoring feedback: every create/update reports the description
-    // against the 60-char authoring bar; the strict mode refuses a violation
-    // up front (default off — advisory only, matching the platform limit).
-    let candidateDescription = ''
-    if ((action === 'create' || action === 'update') && args.content) {
+    // P0 authoring feedback: every create/update reports the description against
+    // the 60-char authoring bar; the strict mode refuses a violation up front.
+    authoring: frame => {
+      const { action, args } = frame
+      if (!(action === 'create' || action === 'update') || !args.content) return Promise.resolve(null)
       const parsed = parseFrontmatter(args.content)
-      if (parsed) {
-        const feedback = authoringFeedback(parsed.frontmatter)
-        candidateDescription = parsed.frontmatter.description ?? ''
-        feedbackLines = feedback.lines
-        const strict = descriptionStrictRefusal(settings().descriptionStrict, feedback)
-        if (strict !== null) return { ok: false, message: strict, skills: [] }
+      if (!parsed) return Promise.resolve(null)
+      const feedback = authoringFeedback(parsed.frontmatter)
+      frame.candidateDescription = parsed.frontmatter.description ?? ''
+      frame.feedbackLines = feedback.lines
+      const strict = descriptionStrictRefusal(settings().descriptionStrict, feedback)
+      return Promise.resolve(strict === null ? null : { ok: false, message: strict, skills: [] })
+    },
+    dispatch: async frame => {
+      frame.result = await dispatchSkillAction(frame)
+      if (frame.action === 'extract') {
+        const proposed = (frame.result as unknown as { proposal_id?: unknown }).proposal_id
+        if (typeof proposed === 'string') frame.proposalId = proposed
       }
-    }
-    let result
-    let proposalId: string | undefined
-    const summary = typeof args.summary === 'string' ? args.summary : undefined
-  const simpleActions: Record<string, () => Promise<SkillActionResult>> = {
+      return null
+    },
+    'stale': frame => {
+      const result = frame.result
+      if (result === undefined || result.stale !== true) return Promise.resolve(null)
+      // v35 C9: the library refused because the anchor did not hold — report it in
+      // this channel's staged wording (which kinds of drift exist is the tool's
+      // vocabulary, not the library's).
+      const supportAction = frame.action === 'write_file' || frame.action === 'remove_file'
+      return Promise.resolve({
+        ok: false,
+        message: 'SKILL_STALE_VERSION: ' + (supportAction
+          ? `技能「${frame.name}」的支撑文件「${frame.args.file_path ?? ''}」在这次写入暂存之后发生了变化（或其状态无法验证）。`
+          : `技能「${frame.name}」在这次写入暂存之后发生了变化（内容${result.anchor === 'missing' ? '已不存在' : '哈希不匹配'}）。`),
+        skills: [],
+      })
+    },
+    usage: async frame => {
+      const result = frame.result
+      if (result === undefined) return { ok: false, message: '内部错误：执行阶段没有产生结果。', skills: [] }
+      const { action, args, name } = frame
+      if (result.ok) {
+        if (name !== undefined && name !== '' && (action === 'create' || action === 'update' || action === 'patch')) {
+          const body = action === 'create' ? (args.content ?? null) : await library.read(name)
+          const bodyTokens = body === null ? null : measureUnit(body, 'tokens')
+          if (bodyTokens !== null && bodyTokens > TEXT_BUDGETS.bodySoft.limit) {
+            frame.feedbackLines.push(`正文约 ${bodyTokens} tokens，超过 ${TEXT_BUDGETS.bodySoft.limit} tokens 软线；保持不改是合法的。`)
+          }
+        }
+        // 0.3.11: the write point auto-quoted unquoted YAML-unsafe frontmatter
+        // values (catalog-loadability) — surface it so the model can learn.
+        if (result.normalizedFrontmatterFields && result.normalizedFrontmatterFields.length > 0) {
+          frame.feedbackLines.push(`frontmatter auto-quoted (YAML compatibility): ${result.normalizedFrontmatterFields.join(', ')}`)
+        }
+        // Lifecycle scope: curator only manages usage records created by the
+        // background review pipeline. Keep the native runner aligned with the
+        // legacy facade here, or review-created skills silently escape the
+        // stale/archive lifecycle. Read-only actions must never bump counters.
+        const mutating = skillWriteWillMutate(args)
+        // Any non-foreground writer (review channel OR delegated subagent) is an
+        // agent-authored skill and must enter the lifecycle as such.
+        // P2-28: the skill bytes are ALREADY durable here. Usage bookkeeping is
+        // audit metadata; a failure must not turn a landed write into a retry that
+        // reports "already exists". Warn and keep the write result authoritative.
+        try {
+          if (name && action === 'create') {
+            // Authorship, not a content patch (rc.44 M3-3.3): the record must
+            // EXIST from birth (created_at anchors now, quality surfaces read it)
+            // but patch_count stays 0. Agent-authored creations additionally mark
+            // created_by so the curator owns them. 0.3.18 (E-70): both in one
+            // atomic transact — no null window between ensure and mark.
+            await ctx.skillUsage.ensureRecordCreated(name, frame.origin !== 'foreground')
+          }
+          if (name && action === 'delete') await ctx.skillUsage.markArchived(name)
+          // Create is authorship, not a content patch (rc.44 M3-3.3): it must not
+          // inflate patch_count. 0.3.18 (E-68): a no-op patch must not count either.
+          else if (name && mutating && action !== 'create' && result.noop !== true) await ctx.skillUsage.record(name, 'patch')
+        } catch (error) {
+          ctx.logger.warn('evolution skill_manage: usage bookkeeping failed after the write landed: ' + (error instanceof Error ? error.message : String(error)))
+        }
+        // The mutation event is emitted by SkillLibrary itself (decision C):
+        // every write path — tool, curator, graph, restore — covers the catalog
+        // invalidation from a single sink.
+      }
+      return {
+        ok: result.ok,
+        message: result.ok && frame.feedbackLines.length > 0
+          ? `${result.message}\n\nAuthoring check:\n${frame.feedbackLines.map(line => `- ${line}`).join('\n')}`
+          : result.message,
+        skills: [],
+        ...(frame.proposalId === undefined ? {} : { proposal_id: frame.proposalId }),
+      }
+    },
+  }
+
+  /** The per-action dispatch `dispatch` reads: the same handlers as before, keyed by action. */
+  async function dispatchSkillAction(frame: SkillExecuteFrame): Promise<SkillActionResult> {
+    const { args, action, name, owner, origin, change, summary, crossSourceView } = frame
+    const simpleActions: Record<string, () => Promise<SkillActionResult>> = {
       create: async () => {
-        feedbackLines.push(...await duplicateHintLines(name, candidateDescription, crossSourceView))
+        frame.feedbackLines.push(...await duplicateHintLines(name, frame.candidateDescription, crossSourceView))
         const planned = await withPlanSummary(skillWriteService.planCreate(owner ?? {}, name, args.content ?? '', origin, origin !== 'foreground'), summary)
         if (!planned.ok) return { ok: false, message: planned.code + ': ' + planned.message, skills: [] }
         return toActionResult(await skillWriteService.apply(planned.plan, owner))
       },
-        update: async () => {
-          if (owner !== undefined && stagedAnchor === undefined) {
-            return await applyPlanned(withPlanSummary(skillWriteService.planUpdate(owner, name, args.content ?? '', origin), summary), owner)
-          }
-          const target = await explicitTarget(name, '')
-          const expect = stagedAnchor === undefined ? await explainCurrent(target) : expectFromAnchor(stagedAnchor)
-          return await applyExplicitPlan({
-            origin,
-            ...(summary === undefined ? {} : { summary }),
-            ops: [{ kind: 'write', target, content: args.content ?? '', expect, ...expect.kind === 'absent' ? { create: false } : {} }],
-          }, owner)
-        },
+      update: async () => {
+        if (owner !== undefined) {
+          return await applyPlanned(withPlanSummary(skillWriteService.planUpdate(owner, name, args.content ?? '', origin), summary), owner)
+        }
+        return await applyOperationPlan(args, origin, '', summary, owner)
+      },
       patch: async () => {
         const section = args.section
         let sectionEdit: { heading: string; content: string; start?: string; end?: string } | undefined
@@ -1099,7 +1294,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
             ...typeof section.end === 'string' ? { end: section.end } : {},
           }
         }
-        if (owner !== undefined && stagedAnchor === undefined) {
+        if (owner !== undefined) {
           return await applyPlanned(withPlanSummary(skillWriteService.planPatch(owner, name, {
             ...args.old_string === undefined ? {} : { oldString: args.old_string },
             ...args.new_string === undefined ? {} : { newString: args.new_string },
@@ -1108,32 +1303,20 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
             ...(sectionEdit === undefined ? {} : { section: sectionEdit }),
           }, origin), summary), owner)
         }
-        const target = await explicitTarget(name, sectionEdit === undefined ? args.file_path ?? '' : '')
-        const expect = stagedAnchor === undefined ? await explainCurrent(target) : expectFromAnchor(stagedAnchor)
-        return await applyExplicitPlan({
-          origin,
-          ...(summary === undefined ? {} : { summary }),
-          ops: [sectionEdit === undefined
-            ? { kind: 'patch', target, oldString: args.old_string ?? '', newString: args.new_string ?? '', replaceAll: args.replace_all === true, expect }
-            : { kind: 'patchSection', target, section: sectionEdit, expect }],
-        }, owner)
+        return await applyOperationPlan(args, origin, sectionEdit === undefined ? args.file_path ?? '' : '', summary, owner)
       },
       delete: () => library.archive(name, args.absorbed_into ? { absorbedInto: args.absorbed_into } : {}, undefined, change),
       write_file: async () => {
-        if (owner !== undefined && stagedAnchor === undefined) {
+        if (owner !== undefined) {
           return await applyPlanned(withPlanSummary(skillWriteService.planWriteSupport(owner, name, args.file_path ?? '', args.file_content ?? '', origin), summary), owner)
         }
-        const target = await explicitTarget(name, args.file_path ?? '')
-        const expect = stagedAnchor === undefined ? await explainCurrent(target) : expectFromAnchor(stagedAnchor)
-        return await applyExplicitPlan({ origin, ...(summary === undefined ? {} : { summary }), ops: [{ kind: 'write', target, content: args.file_content ?? '', expect }] }, owner)
+        return await applyOperationPlan(args, origin, args.file_path ?? '', summary, owner)
       },
       remove_file: async () => {
-        if (owner !== undefined && stagedAnchor === undefined) {
+        if (owner !== undefined) {
           return await applyPlanned(withPlanSummary(skillWriteService.planRemoveSupport(owner, name, args.file_path ?? '', origin), summary), owner)
         }
-        const target = await explicitTarget(name, args.file_path ?? '')
-        const expect = stagedAnchor === undefined ? await explainCurrent(target) : expectFromAnchor(stagedAnchor)
-        return await applyExplicitPlan({ origin, ...(summary === undefined ? {} : { summary }), ops: [{ kind: 'remove', target, expect }] }, owner)
+        return await applyOperationPlan(args, origin, args.file_path ?? '', summary, owner)
       },
       pin: () => library.setPinned(name, true, origin),
       unpin: () => library.setPinned(name, false, origin),
@@ -1143,9 +1326,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         return library.restructure(name, mapped.moves, origin, change)
       },
       extract: async () => {
-        if (args.staged_extract_plan !== undefined && !replayed) {
-          return { ok: false, message: 'staged_extract_plan 只接受已批准记录的回放，不能由模型直传。', skills: [] }
-        }
         const applying = args.proposal_id !== undefined && args.proposal_id !== ''
         let source = typeof args.name === 'string' ? args.name : ''
         let items: ExtractPartRequest[] = Array.isArray(args.extract) ? args.extract as ExtractPartRequest[] : []
@@ -1168,24 +1348,21 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           // into owner-gap at apply time.
           ownerCovers = true
           items = report.parts.map(part => ({ heading: part.heading, ...(part.anchor.start === undefined ? {} : { start: part.anchor.start }), ...(part.anchor.end === undefined ? {} : { end: part.anchor.end }), to_skill: report.owner.name as string }))
-        } else if (items.length === 0 && args.staged_extract_plan === undefined) {
+        } else if (items.length === 0) {
           return { ok: false, message: 'extract 需要 extract items：先提供要提取的章节，得到 proposal_id 后再按 id 应用。', skills: [] }
         }
-        const storedPlan = args.staged_extract_plan
-        const built = storedPlan !== undefined && typeof storedPlan === 'object' && typeof (storedPlan as { source?: unknown }).source === 'string'
-          ? { ok: true as const, plan: storedPlan, candidates: [] as Array<never>, warnings: storedPlan.warnings }
-          : await buildExtractPlanFromLibrary(library, {
-            source,
-            items,
-            ...(outcome === undefined ? {} : { outcome }),
-            ...(ownerCovers === undefined ? {} : { ownerCovers }),
-          })
+        const built = await buildExtractPlanFromLibrary(library, {
+          source,
+          items,
+          ...(outcome === undefined ? {} : { outcome }),
+          ...(ownerCovers === undefined ? {} : { ownerCovers }),
+        })
         if (!built.ok) return { ok: false, message: built.message, skills: [] }
         const plan: SkillPlan = built.plan
         const ownerText = ownerDecisionText(plan.owner)
         const decisionLine = `提取判定：outcome=${plan.outcome}；target=${plan.target.name}；owner=${ownerText}`
         const candidateLines = built.candidates.slice(0, 8).map(candidate => '- ' + candidate.name + '：' + candidate.description + (candidate.whenToUse === undefined ? '' : '；whenToUse: ' + candidate.whenToUse) + (candidate.headings.length === 0 ? '' : '；headings: ' + candidate.headings.join(' / ')))
-        if (!applying && storedPlan === undefined) {
+        if (!applying) {
           const proposal = proposalFromPlan(plan, { runId: 'tool-' + Date.now().toString(36) })
           const registry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
           const io = registry?.provider()
@@ -1210,80 +1387,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         return result
       },
     }
-    if (action !== undefined && Object.prototype.hasOwnProperty.call(simpleActions, action)) result = await commitSkillAction(simpleActions[action]!)
-
-    else result = { ok: false, message: `未知动作「${action}」。` }
-    if (action === 'extract') {
-      const proposed = (result as unknown as { proposal_id?: unknown }).proposal_id
-      if (typeof proposed === 'string') proposalId = proposed
-    }
-
-    // v35 C9: the library refused because the anchor did not hold — report it in
-    // this channel's staged wording (which kinds of drift exist is the tool's
-    // vocabulary, not the library's).
-    if (result.stale === true) {
-      const supportAction = action === 'write_file' || action === 'remove_file'
-      return {
-        ok: false,
-        message: 'SKILL_STALE_VERSION: ' + (supportAction
-          ? `技能「${name}」的支撑文件「${args.file_path ?? ''}」在这次写入暂存之后发生了变化（或其状态无法验证）。`
-          : `技能「${name}」在这次写入暂存之后发生了变化（内容${result.anchor === 'missing' ? '已不存在' : '哈希不匹配'}）。`),
-        skills: [],
-      }
-    }
-    if (result.ok) {
-      if (name !== undefined && name !== '' && (action === 'create' || action === 'update' || action === 'patch')) {
-        const body = action === 'create' ? (args.content ?? null) : await library.read(name)
-        const bodyTokens = body === null ? null : measureUnit(body, 'tokens')
-        if (bodyTokens !== null && bodyTokens > TEXT_BUDGETS.bodySoft.limit) {
-          feedbackLines.push(`正文约 ${bodyTokens} tokens，超过 ${TEXT_BUDGETS.bodySoft.limit} tokens 软线；保持不改是合法的。`)
-        }
-      }
-      // 0.3.11: the write point auto-quoted unquoted YAML-unsafe frontmatter
-      // values (catalog-loadability) — surface it so the model can learn.
-      if (result.normalizedFrontmatterFields && result.normalizedFrontmatterFields.length > 0) {
-        feedbackLines.push(`frontmatter auto-quoted (YAML compatibility): ${result.normalizedFrontmatterFields.join(', ')}`)
-      }
-      // Lifecycle scope: curator only manages usage records created by the
-      // background review pipeline. Keep the native runner aligned with the
-      // legacy facade here, or review-created skills silently escape the
-      // stale/archive lifecycle. Read-only actions (list/review) must
-      // never bump counters or emit mutation events.
-      const mutating = skillWriteWillMutate(args)
-      // Any non-foreground writer (review channel OR delegated subagent) is an
-      // agent-authored skill and must enter the lifecycle as such.
-      // P2-28: the skill bytes are ALREADY durable here. Usage bookkeeping is
-      // audit metadata; a failure must not turn a landed write into a retry that
-      // reports "already exists". Warn and keep the write result authoritative.
-      try {
-        if (name && action === 'create') {
-          // Authorship, not a content patch (rc.44 M3-3.3): the record must
-          // EXIST from birth (created_at anchors now, quality surfaces read it)
-          // but patch_count stays 0. Agent-authored creations additionally mark
-          // created_by so the curator owns them. 0.3.18 (E-70): both in one
-          // atomic transact — no null window between ensure and mark.
-          await ctx.skillUsage.ensureRecordCreated(name, origin !== 'foreground')
-        }
-        if (name && action === 'delete') await ctx.skillUsage.markArchived(name)
-        // Create is authorship, not a content patch (rc.44 M3-3.3): it must not
-        // inflate patch_count (and through it the mutation-maturity factor).
-        // 0.3.18 (E-68): a no-op patch (old===new) must not count either.
-        else if (name && mutating && action !== 'create' && result.noop !== true) await ctx.skillUsage.record(name, 'patch')
-      } catch (error) {
-        ctx.logger.warn('evolution skill_manage: usage bookkeeping failed after the write landed: ' + (error instanceof Error ? error.message : String(error)))
-      }
-      // The mutation event is emitted by SkillLibrary itself (decision C):
-      // every write path — tool, curator, graph, restore — now covers the
-      // catalog invalidation from a single sink.
-    }
-    return {
-      ok: result.ok,
-      message: result.ok && feedbackLines.length > 0
-        ? `${result.message}\n\nAuthoring check:\n${feedbackLines.map(line => `- ${line}`).join('\n')}`
-        : result.message,
-      skills: [],
-      ...(proposalId === undefined ? {} : { proposal_id: proposalId }),
-    }
+    if (action !== undefined && Object.prototype.hasOwnProperty.call(simpleActions, action)) return await commitSkillAction(simpleActions[action]!)
+    return { ok: false, message: `未知动作「${action}」。` }
   }
 
   /** Batch C (2026-09-27, design §3C-2): the create-time near-duplicate hint — one
@@ -1483,9 +1588,6 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // F-06: `session` is optional in the exec contract too — the
     // defensive chaining below is only honest if the type says so.
     async execute(args: SkillWriteArgs, exec: SkillToolExec) {
-      if (args.action === 'extract' && args.staged_extract_plan !== undefined) {
-        return { ok: false, message: 'staged_extract_plan 只接受已批准记录的回放，不能由模型直传。', skills: [] }
-      }
       // G1 §8.3: the resolved write settings are materialized for the LIBRARY here, at
       // the one entry every mutation goes through — a committed settings or policy
       // edit takes effect at the next call, with no restart and no watcher.
@@ -1528,15 +1630,11 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       // skill not yet published) or a discovery failure writes family-local
       // exactly as before.
       // T2-05/A20: per-CALL (never closure state — a view from an earlier call must not be reused).
-      let crossSourceView: readonly SkillSummary[] | null = null
+      // SYS-G7-CROSSSOURCE: the rule itself runs in core's gate table below (ONE
+      // catalog observation for the whole write, every root checked together); the
+      // create-time duplicate hint reuses that same observation.
       const writeRoots = isReadOnlyAction(args.action) ? [] : skillWriteRoots(args.action, args as unknown as Record<string, unknown>)
-      for (const root of writeRoots) {
-        // S1-B2: the shared gate (same body the replay runner runs); T1-04:
-        // every root the action writes, not only `name` (extract writes to_skill).
-        const gate = await crossSourceRefusal(root)
-        if (gate.refusal !== null) return { ok: false, message: gate.refusal, skills: [] }
-        crossSourceView = gate.view ?? crossSourceView
-      }
+      let crossSourceView: readonly SkillSummary[] | null = null
       // The write-admission sequence, ADMISSION point (design §3). It runs BEFORE the approval
       // seam, so a write that is refused is never staged: on an approval-enabled deployment a
       // guaranteed refusal (patch without new_string, an unread target, a protected name) used to
@@ -1599,10 +1697,17 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           }
         },
         warn: warnWriteGateOnce,
+        // SYS-G7-CROSSSOURCE: the ONE cross-source rule (core write-gate table),
+        // fed by this write's roots and the memoized catalog observation. Runs at
+        // admission AND at the approval replay.
+        ...(writeRoots.length === 0 ? {} : { crossSource: crossSourceGate(writeRoots, false) }),
       })
       if (refusal !== null) {
         return { ok: false, message: refusal, skills: [] }
       }
+      // The same observation feeds the create-time duplicate hint (A20): one
+      // catalog pass per write, no matter how many roots it checked.
+      crossSourceView = await reusableCatalogView()
       const approval = approvalSeam
       if (approval && skillWriteWillMutate(args)) {
         // ONE staging builder, shared with approval restage: it resolves the plan
@@ -1652,7 +1757,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   }))
 
   /** The execution-point gates a stored plan must still pass at approve time. */
-  async function replayExecutionRefusal(args: SkillWriteArgs, origin: WriteOrigin): Promise<string | null> {
+  async function replayExecutionRefusal(args: SkillWriteArgs, origin: WriteOrigin, crossSource?: CrossSourceGate): Promise<string | null> {
     // The same structural rule the staging builder applied: a record staged by an
     // older version without its summary must not pass the execution point now.
     const structural = structuralSummaryRefusal(args.action, origin, args.summary)
@@ -1662,6 +1767,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       confirm: undefined,
       readNames: undefined,
       warn: warnWriteGateOnce,
+      ...(crossSource === undefined ? {} : { crossSource }),
     }, { point: 'execution', args, origin }))
     if (refusal !== null) return refusal
     if ((args.action === 'create' || args.action === 'update') && args.content !== undefined) {
@@ -1694,74 +1800,58 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       const staged = await stagedSkillWrite(operation, libraryOrigin, reviewOrigin)
       return staged.ok ? { ok: true, args: staged.args } : { ok: false, message: staged.message }
     }
+    /**
+     * SYS-G9-PENDING: the record kinds whose replay MUST carry a plan — every
+     * action that reads bytes staged earlier. Everything else (pin/unpin/feedback,
+     * plus a forged unknown action) has no staged bytes to bind, so it executes
+     * the action handler as before.
+     */
+    const PLAN_REQUIRED_ACTIONS = new Set(['create', 'update', 'patch', 'write_file', 'remove_file', 'restructure', 'delete', 'extract'])
     const dispose = approval.registerRunner('skill', async (args) => {
       const wrapped = (args ?? {}) as StagedSkillWriteArgs
-      const operation = wrapped.operation ?? {}
-      // The ONE plan a record replays: the stored `plan`, or the plan a legacy
-      // anchored operation names by attribute (A1-01: the graph/learning staging
-      // path stores an anchored operation, not a serialized plan).
-      const plan = stagedPlanOf(args)
-      // Extract owns an ExtractPlan, not a SkillWritePlan. Replay THAT plan
-      // directly (after the staged tree still matches) instead of entering the
-      // generic executor, whose model-input guard correctly refuses this
-      // runner-only field. Before this, every approved extract died here.
-      if (plan === undefined && operation.action === 'extract' && operation.staged_extract_plan !== undefined) {
-        const stagedPlan = operation.staged_extract_plan
-        const names = [stagedPlan.source, stagedPlan.target.name]
-        if (typeof operation.staged_tree_sha256 === 'string') {
-          const treeState = await stagedTreeState(library, names, operation.staged_tree_sha256)
-          if (treeState !== 'match') {
-            return { ok: false, code: 'SKILL_STALE_VERSION', message: 'SKILL_STALE_VERSION: 结构写入的输入树在这次暂存之后发生了变化，批准会执行另一份字节；可以重新暂存这条记录。' }
+      const operation = (wrapped.operation ?? ((args ?? {}) as StagedOperation)) as StagedOperation
+      const libraryOrigin = wrapped.libraryOrigin ?? wrapped.origin ?? 'background_review'
+      applyLimits()
+      // SYS-G9-PENDING: ONE plan resolver. The record's complete plan wins; a
+      // pre-plan record is migrated into the same form (sunset) instead of being
+      // replayed through a second path with its own freshness fields.
+      const resolved = await stagedPlanOf(library, args)
+      const plan = resolved.ok ? resolved.plan : undefined
+      if (plan === undefined) {
+        if (resolved.ok || PLAN_REQUIRED_ACTIONS.has(operation.action ?? '')) {
+          // A stale migration keeps the typed code; a record that never named a
+          // replayable plan gets the plan-missing refusal (the old wording that
+          // tells the operator to re-stage). A record WITHOUT any plan is never
+          // re-planned from the current tree — that is the bytes nobody saw.
+          const stale = !resolved.ok && resolved.stale === true && operation.action !== 'restructure'
+          return {
+            ok: false,
+            code: stale ? 'SKILL_STALE_VERSION' : 'SKILL_PLAN_MISSING',
+            message: stale ? 'SKILL_STALE_VERSION: ' + resolved.reason : '旧的暂存技能写入没有保存可回放的计划，批准不会按当前库重算；请重新暂存这条记录。',
           }
         }
-        applyLimits()
-        const result = await library.extract(stagedPlan, wrapped.libraryOrigin ?? wrapped.origin ?? 'background_review')
-        return result.ok
-          ? { ok: true, message: result.message }
-          : { ok: false, ...(result.code === undefined ? {} : { code: result.code }), message: (result.code === undefined ? '' : result.code + ': ') + result.message }
-      }
-      // Issue #28/#29: a plan-ized write replayed without a plan would have to
-      // re-plan from the current tree — exactly the bytes the operator never saw.
-      // Refuse BEFORE any re-plan; the record stays pending and can be re-staged.
-      // `replayContext.replayed` no longer decides this: NO channel may execute a
-      // content/structural record without the bytes it staged (the legacy direct
-      // `run()` channel included).
-      if (plan === undefined && (isContentWriteAction(operation.action) || operation.action === 'restructure')) {
-        return { ok: false, code: 'SKILL_PLAN_MISSING', message: '旧的暂存技能写入没有保存可回放的计划，批准不会按当前库重算；请重新暂存这条记录。' }
-      }
-      const replay = async (gateView?: readonly SkillSummary[]) => {
-        // delete/extract still own their write-path plan shapes (archive /
-        // ExtractPlan); see `SkillWriteArgs.staged_tree_sha256` for the exit
-        // condition. They replay through the one executor as before.
-        if (plan === undefined) return await executeCore(operation, wrapped.libraryOrigin ?? wrapped.origin ?? 'background_review', gateView, undefined, true)
-        const refusal = await replayExecutionRefusal(operation, plan.origin)
+        // A non-plan action (pin/unpin/feedback or a forged action name) has no
+        // staged bytes; run the same handler the tool path runs.
+        const roots = isReadOnlyAction(operation.action) ? [] : skillWriteRoots(operation.action, operation as unknown as Record<string, unknown>)
+        const refusal = await replayExecutionRefusal(operation, libraryOrigin, roots.length === 0 ? undefined : crossSourceGate(roots, true))
         if (refusal !== null) return { ok: false, message: refusal }
-        applyLimits()
-        const result = await skillWriteService.apply(plan)
-        // A typed stale refusal keeps its code: the approval face maps it to
-        // STALE_VERSION so the card offers "re-stage" instead of a dead end.
-        return result.ok
-          ? { ok: true, message: result.message }
-          : { ok: false, code: result.code, message: result.code + ': ' + result.message }
+        const replayView = roots.length === 0 ? null : await reusableCatalogView()
+        return await executeCore(operation as SkillWriteArgs, libraryOrigin, replayView ?? undefined, undefined, roots.length === 0 ? undefined : crossSourceGate(roots, true))
       }
-      // S1-B2: the replay re-runs the cross-source gate the tool path ran at
-      // staging time — the catalog ranking may have changed while the write
-      // sat pending. Same action exemptions as the tool path.
-      const replayAction = operation.action
-      if (!isReadOnlyAction(replayAction)) {
-        let replayView: readonly SkillSummary[] | undefined
-        for (const root of skillWriteRoots(replayAction, operation as unknown as Record<string, unknown>)) {
-          const gate = await crossSourceRefusal(root, 'replay')
-          if (gate.refusal !== null) return { ok: false, message: `${gate.refusal}（在批准时重新检查：该写入暂存期间目录排名发生了变化）` }
-          replayView = gate.view ?? replayView
-        }
-        // The replay reuses the gate's own observation too (A20): the re-checked write pays one pass.
-        return await replay(replayView)
-      }
-      return await replay()
+      // S1-B2/SYS-G7-CROSSSOURCE: the replay re-runs the SAME cross-source gate the
+      // tool path ran at staging time — the catalog ranking may have changed while
+      // the write sat pending. Roots come from the PLAN (multi-root aware), so
+      // delete/extract are checked exactly as content writes are.
+      const replayRoots = isReadOnlyAction(operation.action) ? [] : planWriteRoots(plan)
+      const refusal = await replayExecutionRefusal(operation, plan.origin, replayRoots.length === 0 ? undefined : crossSourceGate(replayRoots, true))
+      if (refusal !== null) return { ok: false, message: refusal }
+      const result = await skillWriteService.apply(plan)
+      // A typed stale refusal keeps its code: the approval face maps it to
+      // STALE_VERSION so the card offers "re-stage" instead of a dead end.
+      return result.ok
+        ? { ok: true, message: result.message }
+        : { ok: false, code: result.code, message: result.code + ': ' + result.message }
     }, preview, restage)
     approvalCtx.effect(() => dispose, 'tool-skill-manage.approval-runner')
   })
 }
-
-

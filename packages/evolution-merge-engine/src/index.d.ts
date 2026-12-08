@@ -30,6 +30,9 @@ export declare function buildScanStages(): unknown[]
 export declare function makeConfig(overrides?: Record<string, unknown>): Record<string, unknown>
 export declare function runScan(input: Record<string, unknown>): Promise<unknown>
 export declare function screen(input: ScreenInput): Promise<ScreenResult>
+export declare function reportEnvelope(scan: Record<string, unknown>, corpusDir: string, outDir: string): EngineReport
+export declare function toReportPair(p: Record<string, unknown>, runId?: string): Record<string, unknown>
+export declare function toCandidateFact(p: Record<string, unknown>): Record<string, unknown>
 export declare function pairKeyOf(a: string, b: string): string
 export declare function toEngineCandidate(
   p: Record<string, unknown>,

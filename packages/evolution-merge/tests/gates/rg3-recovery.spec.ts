@@ -32,6 +32,30 @@ it('finalizes committed evidence from snapshot+journal', async () => {
 })
 
 
+it('SYS-G8-UNIT: commit evidence and a rebuilt record agree when the plan expectation differs only by trailing whitespace', async () => {
+  // DCR-26 / P1-10: the commit path used to assemble evidence from the PLAN's
+  // expected bytes while finalize/rollForward rebuilt it from the durable
+  // snapshot. A backend CAS that compares trimEnd accepts a live body the plan
+  // does not spell byte-identically, so the written record and the rebuilt one
+  // disagreed on `target.before` and the receipt's canonical hash check then
+  // refused to recover the unit it had just written. Both now derive from the
+  // snapshot, which is the pre-write truth the CAS actually validated.
+  const home = await tempRoot('dsh-rg3-rec-unit-evidence-')
+  const tree = new Map<string, string>([['alpha', 'old\n'], ['beta', 'beta']])
+  const tx = new UnitTransactions({ io: nodeEvolutionIo(), home, backend: backend(tree), claim: { async acquire() { return { async release() {} } } }, now: () => 1 })
+  const prepared = await tx.prepare({ ...plan, expectedTargetBody: 'old' })
+  if (!prepared.ok) throw new Error(prepared.message)
+  const committed = await tx.commit(prepared.prepared)
+  if (!committed.ok) throw new Error(committed.message)
+  expect(committed.evidence.target.before).toBe('old\n')
+  // Crash after the commit wrote evidence: the unit must rebuild from the
+  // snapshot+journal and pass the receipt hash check it wrote itself.
+  await unlink(unitEvidencePath(home, prepared.prepared.unitId))
+  const finalized = await tx.finalize(prepared.prepared.unitId)
+  expect(finalized.ok, finalized.ok ? '' : finalized.message).toBe(true)
+  expect(finalized.ok && finalized.evidence.target.before).toBe('old\n')
+})
+
 it('rolls forward target-written without commit', async () => {
   const home = await tempRoot('dsh-rg3-rec-forward-')
   const tree = new Map<string, string>([['alpha', 'old'], ['beta', 'beta']])

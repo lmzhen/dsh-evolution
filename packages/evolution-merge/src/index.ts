@@ -8,13 +8,13 @@ import { createEngineScreening, createProcessEngineScreen } from './adapters/eng
 import { createEngineRunner, type EvolutionLlmLike } from './adapters/model-runner.ts'
 import { resolveRetrievalCredentials } from './domain/retrieval-credentials.ts'
 import { commandsPort, settingsPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
-import { authorityFrom, createSubagentChannel, evolutionHome, evolutionIoAdapter, homeFenceFrom, liveHomeFence, liveStoreService, createRunStorePort, isStoreV2Active, mergeIoIfV2, newRunRegistry, reportsSweepLockTarget, sweepReports, transactIo, type EvolutionIoLike, type PolicyStageFields } from '@deepseek-ai/dsh-evolution-core'
+import { authorityFrom, createSubagentChannel, evolutionHome, evolutionIoAdapter, homeFenceFrom, liveHomeFence, liveStoreService, createRunStorePort, isStoreV2Active, newRunRegistry, reportsSweepLockTarget, sweepReports, transactIo, type EvolutionIoLike, type PolicyStageFields } from '@deepseek-ai/dsh-evolution-core'
 import { type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { newSkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import { loadMergeState } from './state.ts'
+import { mergeStoreIoIfV2 } from './store-port.ts'
 import { pairLedger } from './domain/pair-ledger.ts'
-import { readV4Readiness } from './domain/schema4.ts'
 import { readMergeSnapshot } from './domain/merge-snapshot.ts'
 import type { HistoryItem } from './domain/merge-snapshot.ts'
 import { readCommitReceipts } from './commit-receipt.ts'
@@ -24,12 +24,12 @@ import { skillLibraryUnitBackend } from './skill-library-unit-backend.ts'
 import { targetClaimUnitPort } from './unit-claim.ts'
 import { resolveLimitsSnapshot } from './domain/merge-limits.ts'
 import { resolveEngineInput } from './domain/engine-input.ts'
-import { readReconcileReport, reconcileMergeState } from './domain/reconcile.ts'
+import { readReconcileReport } from './domain/reconcile.ts'
+import { convergeMergeState } from './domain/converge.ts'
 import { readRunMeta, writeRunMeta } from './domain/run-coordinator.ts'
-import { liveInputsOf, liveRowFactsOf } from './domain/live-facts.ts'
+import { liveRowFactsOf } from './domain/live-facts.ts'
 import { filterSelection } from './domain/selection-policy.ts'
 import type { BodyRef } from './domain/merge-snapshot.ts'
-import { cleanupStage } from './domain/stage-aggregate.ts'
 import { buildDoctorView } from './surface/merge-view.ts'
 import { mergeDoctorFact, type MergeDoctorFact } from './doctor.ts'
 import { commandError, formatMergeError } from './domain/errors.ts'
@@ -207,7 +207,7 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
     const baseIo = evolutionIoAdapter(() => registry.provider())
     const home = evolutionHome()
     const homeFence = liveHomeFence(ctx as unknown as { get(name: string): unknown }, home)
-    const io = mergeIoIfV2(ctx, baseIo, home, homeFence, liveStoreService(ctx)) ?? baseIo
+    const io = mergeStoreIoIfV2(ctx, baseIo, home, homeFence, liveStoreService(ctx)) ?? baseIo
     const ready = (async () => {
       const migration = await migrateMergeStateToV4(io, home, homeFence)
       if (!migration.ok) return migration
@@ -258,24 +258,19 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
         }
         const reports = await recoverCommitUnits({ io, home, unit, now: () => Date.now(), isActive: (runId) => activeRuns.has(runId), runs })
         if (reports.length > 0) ctx.logger.info('merge unit recovery: ' + reports.map(report => report.runId + '/' + report.unitId + '=' + report.action).join(', '))
-        const v4 = await readV4Readiness(io, home)
-        if (v4.ok) {
-          const cleanup = await cleanupStage(io, home, Date.now(), new Map(v4.state.rows.map(row => [row.id, { state: row.state }])))
-          if (cleanup.expired.length > 0 || cleanup.removed.length > 0) ctx.logger.info('merge stage cleanup: ' + String(cleanup.expired.length) + ' expired, ' + String(cleanup.removed.length) + ' removed, ' + String(cleanup.orphans.length) + ' orphan(s)') 
-          if (cleanup.failures.length > 0) ctx.logger.warn('merge stage cleanup failed for ' + String(cleanup.failures.length) + ' path(s): ' + cleanup.failures.map(item => item.path + '=' + item.message).join('; '))
-          // Reconcile is the one row-state convergence writer; startup simply invokes it.
-          // A live library is only supplied when it is non-empty (an empty/unreadable list
-          // must never authorize source-gone removal).
-          const pending = v4.state.rows.some(row => row.state === 'pending')
-          const library = pending ? await cards().catch(() => []) : []
-          const { live } = liveInputsOf(library)
-          const reconciled = await reconcileMergeState({ io, home, now: () => Date.now(), ttlDays: getParams().mergeSkippedTtlDays, ...(live === undefined ? {} : { live }) })
-          if (reconciled.actions.length > 0) ctx.logger?.info?.('merge reconcile: ' + String(reconciled.actions.length) + ' action(s)')
-          await transactIo(io, reportsSweepLockTarget(), async () => {
-            await sweepReports({ io, dir: join(home, 'reports'), buckets: [{ prefix: 'merge-', keep: 20 }], owner: 'evolution-merge', warn: message => ctx.logger.warn(message) })
-            return null
-          })
-        }
+        // SYS-G8-CONVERGE: the state half of startup is ONE convergence body,
+        // shared with the reconcile command (domain/converge.ts). It reads the
+        // readiness snapshot once and reuses it for stage cleanup + reconcile.
+        const converged = await convergeMergeState({ io, home, now: () => Date.now(), ttlDays: getParams().mergeSkippedTtlDays, cards })
+        if (!converged.ok) return
+        const { cleanup, reconcile: reconciled } = converged
+        if (cleanup.expired.length > 0 || cleanup.removed.length > 0) ctx.logger.info('merge stage cleanup: ' + String(cleanup.expired.length) + ' expired, ' + String(cleanup.removed.length) + ' removed, ' + String(cleanup.orphans.length) + ' orphan(s)')
+        if (cleanup.failures.length > 0) ctx.logger.warn('merge stage cleanup failed for ' + String(cleanup.failures.length) + ' path(s): ' + cleanup.failures.map(item => item.path + '=' + item.message).join('; '))
+        if (reconciled.actions.length > 0) ctx.logger?.info?.('merge reconcile: ' + String(reconciled.actions.length) + ' action(s)')
+        await transactIo(io, reportsSweepLockTarget(), async () => {
+          await sweepReports({ io, dir: join(home, 'reports'), buckets: [{ prefix: 'merge-', keep: 20 }], owner: 'evolution-merge', warn: message => ctx.logger.warn(message) })
+          return null
+        })
       })().catch((error: unknown) => { ctx.logger.warn('merge recovery failed: ' + (error instanceof Error ? error.message : String(error))) })
     }).catch((error: unknown) => { ctx.logger.warn('merge state readiness failed: ' + (error instanceof Error ? error.message : String(error))) })
     const platformChannel = createSubagentChannel(ctx)

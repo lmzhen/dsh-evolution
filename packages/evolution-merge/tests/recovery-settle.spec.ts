@@ -12,7 +12,7 @@ import type { UnitTransaction } from '../src/unit-protocol.ts'
 import { recoverCommitUnits } from '../src/recovery-coordinator.ts'
 import { projectRecoveredUnit } from '../src/recovery-projection.ts'
 import { readRunMeta } from '../src/domain/run-coordinator.ts'
-import { writeCommitReceipt } from '../src/commit-receipt.ts'
+import { writeCommitReceipt } from './support/legacy-receipt.ts'
 import { writeUndoReceipt } from '../src/domain/undo-receipt.ts'
 
 const evidence: UnitEvidenceRecord = { schemaVersion: 1, unitId: 'u-1', runId: 'run-1', planDigest: 'd', state: 'complete', target: { before: 'old', after: 'new', supportDigest: '', created: false }, sources: [{ name: 'b', before: 'b', after: null, archived: true, absorbedInto: 'new' }], mutations: 1, at: 1 }

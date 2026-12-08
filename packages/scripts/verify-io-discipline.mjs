@@ -33,6 +33,15 @@ const SYNC_VERB = /(?<![.\w])(rmSync|unlinkSync|renameSync|copyFileSync|writeFil
 /** `import fs from 'node:fs'` then `fs.writeFileSync(...)` is the same raw call (SC1b-02). */
 const NAMESPACE_SYNC_VERB = /\b(?:fs|nodeFs|syncFs)\.(rmSync|unlinkSync|renameSync|copyFileSync|writeFileSync|mkdirSync|appendFileSync)\s*\(/
 const ASYNC_FREE = /(?<![.\w])(rm|unlink|rename|copyFile)\s*\(/
+/**
+ * A METHOD DECLARATION is not a call (gate-40 false positive: the io seam itself
+ * is implemented in an object literal as `async rename(path, destination) {`).
+ * Skip the declaration head and the seam's signature form
+ * (`rename(path: string): Promise<void>`); a real bare call has neither a body
+ * brace nor a return annotation at the head of the statement.
+ */
+const ASYNC_METHOD_DECLARATION = /^\s*(?:(?:public|private|protected|static|readonly|async|override)\s+)*(?:rm|unlink|rename|copyFile)\s*\([^)]*\)\s*\{\s*$/
+const ASYNC_METHOD_SIGNATURE = /^\s*(?:(?:public|private|protected|static|readonly|async|override)\s+)*(?:rm|unlink|rename|copyFile)\s*\([^)]*\)\s*:\s*[^;{]+;?\s*$/
 /** Lock/claim control files own OS-level primitives; their paths are not domain writes. */
 const ASYNC_CONTROL = [
   /evolution-core[\\/]src[\\/]authority\.ts$/,
@@ -74,7 +83,12 @@ for (const dir of readdirSync(root)) {
           problems.push(file + ': calls a raw fs mutation — go through the io seam (or, if this IS a medium, add it to MEDIUM): ' + line.trim().slice(0, 80))
           continue
         }
-        if (ASYNC_FREE.test(line) && !ASYNC_CONTROL.some((pattern) => pattern.test(file))) {
+        if (ASYNC_FREE.test(line)) {
+          // A declaration (`async rename(path, destination) {` / `rename(p): void`)
+          // is the seam itself, not a bare call; keep judging real call sites.
+          if (ASYNC_METHOD_DECLARATION.test(line) || ASYNC_METHOD_SIGNATURE.test(line)) continue
+          // Lock/claim control files own OS-level primitives; their paths are not domain writes.
+          if (ASYNC_CONTROL.some((pattern) => pattern.test(file))) continue
           problems.push(file + ': calls a bare ' + (ASYNC_FREE.exec(line)?.[1] ?? '') + '() — go through the io seam: ' + line.trim().slice(0, 80))
         }
       }

@@ -11,22 +11,24 @@ import { readFileSync } from 'node:fs'
 import { SessionScopedState } from '../src/session-state.ts'
 
 const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8')
-// One match per per-session collection: group 1 is its registry key, or
-// undefined when the collection was created outside the registry.
-const collections = [...source.matchAll(/(?:sessionState\.add\('(\w+)', )?new (?:Map|Set)<SessionId/g)]
-const registered = collections.map(match => match[1]).filter((key): key is string => key !== undefined)
-const unregistered = collections.filter(match => match[1] === undefined).length
+// One match per per-session collection: the first present group is its registry
+// key, or undefined when the collection was created outside the registry. Both
+// the plain Map/Set collections and the debt-book store are covered.
+const collections = [...source.matchAll(/(?:sessionState\.add\('(\w+)', )?new (?:Map|Set)<SessionId|(?:sessionState\.add\('(\w+)', )?new DebtBookStore\(\)/g)]
+const registered = collections.map(match => match[1] ?? match[2]).filter((key): key is string => key !== undefined)
+const unregistered = collections.filter(match => match[1] === undefined && match[2] === undefined).length
 
 it('every per-session collection in the plugin source is registered', () => {
   // The count is the tripwire: a new Map<SessionId, …> fails here until it is
   // registered (update the expectation together with the registration).
   expect(unregistered).toBe(0)
-  // A 组（未结窗口）把集合数推到十个（pendingReviewNotices 同款在声明处注册）；C 组又把
-  // skipNextCadenceFire 与 lastTurnStart 两个集合删掉——抑制改由「取走它的回合」识别，不必再
-  // 按投递顺序记账。G4 删掉 turnStarts（回合窗口改由家族会话投影 `evolutionSignals` 按
-  // `turn/start` 自行重置，那张表原本只是替它记住起点 seq）。G1 删除写而不读的 dispatchDigest，
-  // 删掉 branchRunning/branchSessions 后现在是七个。
-  expect(registered).toHaveLength(7)
+  // SYS-G11-DEBT collapsed five objects (persisted debt, in-memory latch,
+  // boundary/delivery latches, notice window, completion one-shot) into the ONE
+  // `debtBooks` account, so the collections are: debtBooks, cumulativeToolCalls,
+  // cadenceResetWarned, auxRunning — four. (Earlier eras: ten after the A 组
+  // window; seven after skipNextCadenceFire/lastTurnStart/turnStarts and the
+  // dead dispatchDigest were removed.)
+  expect(registered).toHaveLength(4)
 })
 
 it('the dispose hook delegates to the registry instead of hand-listing clears', () => {

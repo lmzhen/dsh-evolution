@@ -35,6 +35,7 @@
  * inputs always answer the same report.
  */
 import { SUPPORT_DIRS } from './constants.ts'
+import { scanFences } from './markdown-lines.ts'
 
 /** Support directories that make a path a citation of the owning skill. */
 export const CITATION_SUPPORT_DIRS: readonly string[] = SUPPORT_DIRS
@@ -107,7 +108,6 @@ const ROOT_TOKEN_RE = /(?:references|templates|scripts|assets)\/[A-Za-z0-9._/-]+
 const FILE_TOKEN_RE = /(?<![A-Za-z0-9._/-])(?:(?:\.{1,2}\/)*(?:references|templates|scripts|assets)\/[A-Za-z0-9._/-]+|(?:\.{1,2}\/)*[A-Za-z0-9_][A-Za-z0-9._-]*(?:\/[A-Za-z0-9._-]+)*\.[A-Za-z0-9]+)/g
 const SUPPORT_SHAPED_RE = /^(?:\.{1,2}\/)*(?:references|templates|scripts|assets)\//
 const TOKEN_CHAR_RE = /[A-Za-z0-9._/-]/
-const FENCE_RE = /^\s*(`{3,}|~{3,})/
 const TRAILING_PUNCT_RE = /[.,;:]+$/
 /** A citation's final segment must look like \u0060name.ext\u0060: a bare \u0060.\u0060 or a dotless
  * segment is a directory mention, not a file. */
@@ -258,19 +258,16 @@ export function resolveCitations(input: {
   const refs: CitationRef[] = []
   const seen = new Set<string>()
   let truncated = false
-  let fence: { char: string; length: number } | null = null
   let matchesScanned = 0
   const lines = input.content.split('\n')
+  // SYS-G6-FENCE: the ONE canonical (length-aware) fence scan; this walker used
+  // to carry its own state machine that the other two consumers did not share.
+  const fences = scanFences(lines)
   for (let index = 0; index < lines.length && !truncated; index += 1) {
     const rawLine = lines[index] ?? ''
     const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine
-    const fenceMark = FENCE_RE.exec(line)
-    if (fenceMark) {
-      const marker = fenceMark[1] ?? ''
-      if (fence === null) fence = { char: marker.slice(0, 1), length: marker.length }
-      else if (marker.slice(0, 1) === fence.char && marker.length >= fence.length) fence = null
-      continue
-    }
+    if (fences.marker[index] === true) continue
+    const insideFence = fences.inside[index] === true
     const tokenRe = base === 'root' ? ROOT_TOKEN_RE : FILE_TOKEN_RE
     tokenRe.lastIndex = 0
     for (const match of line.matchAll(tokenRe)) {
@@ -291,7 +288,7 @@ export function resolveCitations(input: {
       const linkDestination = isLinkDestination(line, start, matchedAt + matched.length)
       let kind: CitationKind
       let target: string | null
-      if (fence !== null) {
+      if (insideFence) {
         kind = 'fence'
         target = null
       } else if (prefix.endsWith(':') && line.slice(start, start + 2) === '//') {
@@ -401,15 +398,14 @@ export function scanBodyHooks(content: string): BodyHookScan {
   const seen = new Set<string>()
   const kept = new Map<string, string>()
   // A hook-shaped line inside a fenced block is sample text, not a pointer.
-  let fence: string | null = null
-  for (const rawLine of content.split('\n')) {
+  // SYS-G6-FENCE: the canonical (length-aware) scan, shared with
+  // `resolveCitations` and the H2 scanners — the local character-only toggle
+  // here disagreed with `resolveCitations` on a shorter run inside a longer block.
+  const lines = content.split('\n')
+  const fences = scanFences(lines)
+  for (const [index, rawLine] of lines.entries()) {
     const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine
-    const fenceMark = FENCE_RE.exec(line)
-    if (fenceMark) {
-      fence = fence === null ? (fenceMark[1] ?? '').slice(0, 1) : null
-      continue
-    }
-    if (fence !== null) continue
+    if (fences.marker[index] === true || fences.inside[index] === true) continue
     const keep = KEEP_LINE_RE.exec(line)
     if (keep?.[1] !== undefined) {
       kept.set(keep[1], (keep[2] ?? '').trim())

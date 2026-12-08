@@ -155,7 +155,16 @@ export function applyV4Write(rows: readonly V4Row[], write: V4Write, at: string)
   return { ok: true, rows: [...rows, write.row], row: write.row }
 }
 
-export function v4ToLegacy(row: V4Row): MergeRow {
+/**
+ * SYS-G8-ROWMODEL S1: the ONE legacy row projection. The internal/persisted row
+ * model is V4Row; this view exists only for the CLI/wire/command-result edge
+ * during the staged migration (`index.ts`/`state.ts` bound it at load, command
+ * results bind it at the transaction boundary). Sunset 0.67: delete together
+ * with the legacy `MergeRow` surface once every consumer reads V4Row.
+ * @param row - the V4 row to project.
+ * @returns the legacy `MergeRow` view.
+ */
+export function legacyViewOf(row: V4Row): MergeRow {
   const queue = row.state === 'verify' ? 'verify' as const : row.state === 'pending' ? 'pending' as const : row.state === 'skipped' ? 'skipped' as const : 'fuse' as const
   const target = row.state === 'pending' || row.state === 'approved' || row.state === 'fuse' ? { requested: row.target } : undefined
   return {

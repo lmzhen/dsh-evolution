@@ -4,11 +4,11 @@ import { createUserMessage, projectToolUpdates, ToolCallId } from '@deepseek-ai/
 import type { ContentBlock, GenerateOptions, Message, StreamChunk } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import type { EpochHeader } from '@deepseek-ai/dsh-session'
-import { captureReviewBoundary, ptcNestedAction, runReview, waitForReview } from '../src/review-executor.ts'
+import { captureReviewBoundary, ptcNestedAction, reviewActionOf, runReview, waitForReview } from '../src/review-executor.ts'
 import type { ReviewBoundary, ReviewBoundarySource, ReviewLlmPort, ReviewParent, ReviewToolPort } from '../src/review-executor.ts'
+import { ReviewWriteLocks } from '../src/review-write-locks.ts'
 import { nativeReviewToolChannel } from '../src/review-tool-channel.ts'
 import type { ReviewToolChannel } from '../src/review-tool-channel.ts'
-import { ReviewWriteLocks } from '../src/review-write-locks.ts'
 import { withReviewContext } from '@deepseek-ai/dsh-evolution-core'
 
 const call = { type: 'tool-call' as const, id: ToolCallId('call-1'), name: 'skill_manage', arguments: '{"name":"probe"}' }
@@ -126,10 +126,54 @@ it('aborts review_wait immediately instead of sleeping out its timeout (P2-16)',
   expect(Date.now() - started).toBeLessThan(1_000)
 })
 
+it('SYS-G11-SETTLE: a timed-out review_wait settles to lock-wait-exhausted with a round-timeout trace outcome', async () => {
+  // Fault injection: another owner holds the resource for the whole wait, so
+  // review_wait times out. The settlement table maps this trigger to
+  // (partial, lock-wait-exhausted, round-timeout). Before the table the trace
+  // outcome stayed 'ok' — the round had finished streaming, so the late
+  // settlement never reached the pushed trace entry.
+  const locks = new ReviewWriteLocks()
+  locks.tryAcquire('skill:probe', 'other-review')
+  try {
+    const result = await runReview({
+      boundary: boundary(), llm: llm([waitChunks]), tools: tools({}), instruction: 'review',
+      toolAllow: allowed(), signal: new AbortController().signal, writeLocks: locks,
+    })
+    expect(result.status).toBe('partial')
+    expect(result.partialReason).toBe('lock-wait-exhausted')
+    expect(result.trace[0]?.outcome).toBe('round-timeout')
+    expect(result.actions).toEqual([{ type: 'tool', action: 'review_wait', target: 'skill:probe', status: 'error' }])
+  } finally {
+    locks.dispose()
+  }
+})
+
 it('derives native-shaped actions for PTC nested writes (P2-12)', () => {
   expect(ptcNestedAction('skill_manage', { name: 'probe' }, false)).toEqual({ type: 'skill', action: 'skill_manage', target: 'probe', status: 'ok' })
   expect(ptcNestedAction('memory', { target: 'notes' }, true)).toEqual({ type: 'memory', action: 'memory', target: 'notes', status: 'error' })
   expect(ptcNestedAction('read', { name: 'probe' }, false)).toBeUndefined()
+})
+
+it('SYS-G11-ACTIONMAP: native and PTC classify one action through reviewActionOf', () => {
+  // DCR-25 / P1-5: the two write channels each carried their own extraction.
+  // Skill branch: the channels agree exactly (equivalence, pinned).
+  expect(reviewActionOf({ name: 'skill_manage', args: JSON.stringify({ name: 'probe' }), status: 'ok' }))
+    .toEqual(ptcNestedAction('skill_manage', { name: 'probe' }, false))
+  expect(reviewActionOf({ name: 'skill_manage', args: '{"name":"probe"}', status: 'error', errorKind: 'busy' }))
+    .toEqual({ type: 'skill', action: 'skill_manage', target: 'probe', status: 'error', errorKind: 'busy' })
+  // Memory branch: the `target` argument is the ledger target on BOTH channels.
+  // Declared normalization: the native path used to record the literal tool name
+  // (`memory`), so the same write produced a different ledger row per channel.
+  expect(reviewActionOf({ name: 'memory', args: JSON.stringify({ target: 'user' }), status: 'ok' }))
+    .toEqual({ type: 'memory', action: 'memory', target: 'user', status: 'ok' })
+  expect(ptcNestedAction('memory', { target: 'user' }, false))
+    .toEqual({ type: 'memory', action: 'memory', target: 'user', status: 'ok' })
+  // A malformed native argument string still records the tool name, never throws.
+  expect(reviewActionOf({ name: 'memory', args: '{not json', status: 'error' }))
+    .toEqual({ type: 'memory', action: 'memory', target: 'memory', status: 'error' })
+  // The native result-driven 'staged' status flows through unchanged.
+  expect(reviewActionOf({ name: 'skill', args: '{"name":"probe"}', status: 'staged' }))
+    .toEqual({ type: 'tool', action: 'skill', target: 'probe', status: 'staged' })
 })
 
 describe('captureReviewBoundary', () => {

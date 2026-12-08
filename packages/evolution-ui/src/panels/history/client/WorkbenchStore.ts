@@ -26,8 +26,6 @@ export interface WorkbenchState {
   readonly selectedSkill?: string
   /** The history list's search text; owned here so list selection and return restore it. */
   readonly historyQuery: string
-  /** Bumped on every explicit open, including a repeated same-skill navigation. */
-  readonly selectionRevision: number
   /** Data overview query/filter/sort/scroll; one source for the table. */
   readonly data: WorkbenchDataState
   /** True only after a user chose a view; refresh/default landing must not overwrite it. */
@@ -36,9 +34,22 @@ export interface WorkbenchState {
   readonly origin?: 'data' | 'list'
 }
 
+/** One explicit open request: the history view's ONLY read trigger (SYS-G13-HISTORY). */
+export interface HistoryOpen {
+  /** The skill to show, or undefined for "show the list again". */
+  readonly skill: string | undefined
+}
+
 export interface WorkbenchStore {
   getState(): WorkbenchState
   subscribe(listener: () => void): () => void
+  /**
+   * Subscribe to explicit open requests. A repeated open of the SAME skill emits again, which is what
+   * makes "click the selected skill again" re-read without a revision counter.
+   * @param listener - receives every open, in order.
+   * @returns the unsubscribe function.
+   */
+  subscribeOpen(listener: (open: HistoryOpen) => void): () => void
   /** A user choice: records explicit ownership of the view. */
   setView(view: WorkbenchView): void
   /** The default landing: only applies while the user has not chosen a view. */
@@ -68,21 +79,28 @@ export function resolveDefaultView(counts: WorkbenchTaskCounts, hasMerge: boolea
 export function createWorkbenchStore(initial: WorkbenchState = {
   view: 'history',
   historyQuery: '',
-  selectionRevision: 0,
   data: DEFAULT_DATA_STATE,
   explicitView: false,
 }): WorkbenchStore {
   let state = initial
   const listeners = new Set<() => void>()
+  const openListeners = new Set<(open: HistoryOpen) => void>()
   const emit = (next: WorkbenchState): void => {
     state = next
     for (const listener of listeners) listener()
+  }
+  const emitOpen = (skill: string | undefined): void => {
+    for (const listener of openListeners) listener({ skill })
   }
   return {
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener)
       return () => { listeners.delete(listener) }
+    },
+    subscribeOpen(listener) {
+      openListeners.add(listener)
+      return () => { openListeners.delete(listener) }
     },
     setView(view) {
       if (view === 'history' && state.view !== 'history') {
@@ -99,15 +117,16 @@ export function createWorkbenchStore(initial: WorkbenchState = {
     openHistory(skill, origin) {
       const { selectedSkill: _selected, origin: _origin, ...rest } = state
       emit(skill === undefined
-        ? { ...rest, view: 'history', selectionRevision: state.selectionRevision + 1, explicitView: true }
+        ? { ...rest, view: 'history', explicitView: true }
         : {
           ...rest,
           view: 'history',
           selectedSkill: skill,
           ...(origin === undefined ? {} : { origin }),
-          selectionRevision: state.selectionRevision + 1,
           explicitView: true,
         })
+      // The event carries the ACTION, not a counter: a repeated open is still one more read.
+      emitOpen(skill)
     },
     backToData() {
       const { origin: _origin, ...rest } = state

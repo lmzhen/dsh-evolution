@@ -245,6 +245,33 @@ describe('evolution-replay', () => {
     expect(driver2.plansSnapshot()[0]?.memoryOps).toBe(0)
   })
 
+  it('SYS-G11-REPLAY: a hand-edited negative counter is dropped by the activity reader, never re-clamped by replay', async () => {
+    // DCR-26: `toPlan` used to re-validate the counters of records that had
+    // already crossed the activity read boundary. This is the production shape
+    // of that duplication: the sidecar holds one valid and one negative-counter
+    // row; the single validation owner (the activity reader) drops the malformed
+    // one, and the replay backfill consumes the remaining row verbatim. Before
+    // the fix the negative row survived the read and the leaderboard silently
+    // clamped it to 0 — two validators with two different answers.
+    const root = await tempHome('dsh-replay-negative-')
+    const home = join(root, 'evolution')
+    await mkdir(home, { recursive: true })
+    await writeFile(join(home, 'activity.json'), JSON.stringify({
+      version: ACTIVITY_FILE_VERSION,
+      items: [
+        { sessionId: 's1', planId: 'ok', policyFingerprint: 'policy-a', memoryApplied: 2, skillApplied: 1, rejectedOps: 0, evidenceQuotes: 4, at: 1 },
+        { sessionId: 's1', planId: 'hand-edited', policyFingerprint: 'policy-b', memoryApplied: -3, skillApplied: 0, rejectedOps: 0, at: 2 },
+      ],
+    }), 'utf8')
+    const ctx = new Context()
+    await ctx.plugin(EvolutionIoRegistry)
+    await ctx.plugin(NodeIo)
+    await ctx.plugin(ReplayPlugin, {})
+    const driver = (ctx as unknown as { evolutionReplay: EvolutionReplayDriver }).evolutionReplay
+    await vi.waitFor(() => { expect(driver.plansSnapshot()).toHaveLength(1) })
+    expect(driver.plansSnapshot()[0]).toMatchObject({ policyId: 'policy-a', acceptedOps: 3, evidenceQuotes: 4 })
+  })
+
   it('V27 INS-05: the pre-backfill dedupe window is bounded (FIFO) and still dedupes the newest ids', () => {
     // `preBackfillIds` was cleared only inside backfill(), so a sidecar load that
     // never succeeded let every live plan id accumulate for the process

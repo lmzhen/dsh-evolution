@@ -4,12 +4,13 @@
  * @module @deepseek-ai/dsh-evolution-ui/panels/history/client
  */
 import { createElement, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { PAGE_SURFACE_CLASS, rovingTabKey } from '@deepseek-ai/dsh-evolution-client-kit'
+import { PAGE_SURFACE_CLASS, createFocusTargets, rovingTabKey } from '@deepseek-ai/dsh-evolution-client-kit'
 import { tokenVars } from '@deepseek-ai/dsh-evolution-client-kit/tokens'
 import type { SkillStatsSnapshot } from '@deepseek-ai/dsh-evolution-core/skills'
 import { SkillHistoryPanel, type PanelFace } from './Panel.ts'
 import { PendingCard, type PendingCardFace } from '../../settings/PendingCard.ts'
-import { StatsPage, STATS_CSS, type StatsFace } from './StatsPage.ts'
+import { StatsPage, STATS_CSS } from './StatsPage.ts'
+import { createSkillStatsStore } from './stats-store.ts'
 import { resolveDefaultView, type WorkbenchDataState, type WorkbenchStore, type WorkbenchTaskCounts, type WorkbenchView } from './WorkbenchStore.ts'
 
 /** Stable page id used by the sidebar row, the page slot key, and navigation params. */
@@ -19,10 +20,10 @@ export const WORKBENCH_ID = 'evolution.workbench'
 export interface WorkbenchFace {
   readonly t: (key: string) => string
   readonly store: WorkbenchStore
-  readonly history: PanelFace
+  readonly history: Omit<PanelFace, 'subscribeOpen' | 'focus' | 'stats'>
   readonly pending: PendingCardFace
-  /** The data overview view; absent in older test hosts that do not mount the stats page. */
-  readonly stats?: Omit<StatsFace, 'view' | 'onView' | 'layout' | 'openSkill' | 'onOrganize'>
+  /** The data overview's host read; absent when the host mounts no stats route. */
+  readonly stats?: { readonly loadStats: () => Promise<SkillStatsSnapshot> } | undefined
   /** Whether a feature view is actually mounted (merge is optional). */
   readonly hasView?: (view: 'merge' | 'health') => boolean
   /** Subscribe to the view ledger so a late merge half still supplies its tab. */
@@ -32,30 +33,6 @@ export interface WorkbenchFace {
 }
 
 export type { WorkbenchView } from './WorkbenchStore.ts'
-
-/**
- * Share one stats read across the history view (health chips/governance/counts) and the data table.
- * The promise is cached for the workbench lifetime; a failed read clears the cache so a retry is
- * possible, and an absent loader stays absent (old hosts keep the legacy health route).
- * @param loader - the stats read, when the host provides one.
- * @returns the shared loader, or undefined when the host has no stats read.
- */
-function useSharedStats(loader: (() => Promise<SkillStatsSnapshot>) | undefined): { load: () => Promise<SkillStatsSnapshot>; invalidate: () => void } | undefined {
-  const cache = useRef<{ readonly promise: Promise<SkillStatsSnapshot> } | null>(null)
-  const load = useMemo<() => Promise<SkillStatsSnapshot>>(() => () => {
-    if (loader === undefined) return Promise.reject(new Error('stats loader missing'))
-    const current = cache.current
-    if (current !== null) return current.promise
-    const promise = loader()
-    cache.current = { promise }
-    promise.catch(() => { if (cache.current?.promise === promise) cache.current = null })
-    return promise
-  }, [loader])
-  const invalidate = useMemo(() => () => { cache.current = null }, [])
-  return useMemo(() => loader === undefined ? undefined : { load, invalidate }, [loader, load, invalidate])
-}
-
-
 
 /**
  * Observe the workbench body, not the window: the platform can place this page in a narrow main
@@ -119,25 +96,20 @@ export function WorkbenchPage(props: WorkbenchFace & { readonly renderSlot?: (na
     () => props.hasView?.('health') ?? false,
   )
   const hasData = props.stats !== undefined
-  const sharedStats = useSharedStats(props.stats?.loadStats)
-  const [statsEpoch, setStatsEpoch] = useState(0)
-  const loadStats = useMemo(
-    () => sharedStats?.load ?? props.stats?.loadStats,
-    [sharedStats, props.stats?.loadStats, statsEpoch],
-  )
-  const invalidateStats = (): void => {
-    if (sharedStats === undefined) return
-    sharedStats.invalidate()
-    setStatsEpoch(version => version + 1)
+  // ONE stats resource for the workbench lifetime: the history view and the data table both read
+  // this same snapshot (SYS-G13-STATS-STORE); refresh/undo re-read it, a failed refresh keeps the table.
+  const loadStats = props.stats?.loadStats
+  const statsStore = useMemo(() => loadStats === undefined ? undefined : createSkillStatsStore(loadStats), [loadStats])
+  const focus = useMemo(() => createFocusTargets(), [])
+  const history: PanelFace = {
+    ...props.history,
+    ...(statsStore === undefined ? {} : { stats: statsStore }),
+    subscribeOpen: props.store.subscribeOpen,
+    focus,
   }
-  const history = sharedStats === undefined
-    ? props.history
-    : { ...props.history, loadStats, invalidateStats }
-  const controlledHistory = {
+  const controlledHistory: PanelFace = {
     ...history,
     selected: selectedSkill,
-    selectionRevision: state.selectionRevision,
-    statsRevision: statsEpoch,
     onSelect: (name: string): void => { props.store.openHistory(name, 'list') },
     query: state.historyQuery,
     onQuery: (value: string): void => { props.store.setHistoryQuery(value) },
@@ -164,22 +136,19 @@ export function WorkbenchPage(props: WorkbenchFace & { readonly renderSlot?: (na
   }, [props.loadTaskCounts, state.explicitView, hasMerge, props.store])
   useEffect(() => {
     if (layout !== 'narrow' || state.origin !== 'list' || selectedSkill === undefined) return
-    document.querySelector<HTMLElement>('.evo-hist-title')?.focus()
-  }, [layout, state.origin, selectedSkill])
+    focus.focus('history-title')
+  }, [layout, state.origin, selectedSkill, focus])
   useEffect(() => {
     const name = pendingListFocus.current
     if (name === undefined || selectedSkill !== undefined) return
     pendingListFocus.current = undefined
-    const item = Array.from(document.querySelectorAll<HTMLElement>('.evo-hist-skill'))
-      .find(candidate => candidate.dataset.skill === name)
-    if (item !== undefined) item.focus()
-    else document.querySelector<HTMLInputElement>('.evo-hist-search input')?.focus()
-  }, [selectedSkill])
+    if (!focus.focus('skill:' + name)) focus.focus('history-search')
+  }, [selectedSkill, focus])
   useEffect(() => {
     if (view !== 'data' || !pendingDataFocus.current) return
     pendingDataFocus.current = false
-    document.querySelector<HTMLElement>('.evo-stats-title')?.focus()
-  }, [view])
+    focus.focus('stats-title')
+  }, [view, focus])
   // Keyboard order contains only tabs that actually rendered; a hidden view has no button to land on.
   const viewOrder: readonly WorkbenchView[] = (['history', 'data', 'pending', 'merge', 'health'] as const)
     .filter(value => (value !== 'merge' || hasMerge) && (value !== 'data' || hasData) && (value !== 'health' || hasHealth))
@@ -212,12 +181,12 @@ export function WorkbenchPage(props: WorkbenchFace & { readonly renderSlot?: (na
         : view === 'pending'
           ? createElement(PendingCard, { ...props.pending, onHistory: () => { openHistory(undefined) } })
           : null,
-      hasData && dataMounted
+      hasData && dataMounted && statsStore !== undefined
         ? createElement('div', { hidden: view !== 'data', className: 'evo-workbench-feature evo-workbench-data' },
           createElement(StatsPage, {
-            ...props.stats!,
-            loadStats: loadStats ?? props.stats!.loadStats,
-            statsRevision: statsEpoch,
+            t: props.t,
+            store: statsStore,
+            focus,
             view: state.data,
             onView: (patch: Partial<WorkbenchDataState>) => { props.store.setDataView(patch) },
             layout,

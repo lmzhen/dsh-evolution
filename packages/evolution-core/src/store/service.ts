@@ -12,7 +12,6 @@
 import { requireStoreSurfaceCommand } from './surface.ts'
 import { StoreKernel } from './store-kernel.ts'
 import { readTreeManifest, type TreeManifest } from './tree-manifest.ts'
-import { StoreError } from './types.ts'
 import type { StoreCommitResult, StoreDomainId, StoreDomainValues, StoreSnapshot, StoreTreeRef } from './types.ts'
 
 export interface StoreQueryResult {
@@ -26,9 +25,10 @@ export interface StoreCommandRequest {
   readonly commandId: string
   readonly domains: readonly StoreDomainId[]
   readonly source?: Parameters<StoreKernel['mutate']>[0]['source'] | undefined
+  /** Opt-in head CAS: when the caller observed a commit, the kernel refuses a
+   * write another commit already superseded. Not implied by the surface table
+   * (SYS-G12-SURFACE: a declaration without a real caller is not a gate). */
   readonly expectedCommit?: string | undefined
-  /** Optional activation guard: a stale generation refuses the write. */
-  readonly expectedGeneration?: number | undefined
   readonly change: (current: StoreSnapshot) => StoreDomainValues | Promise<StoreDomainValues>
   readonly tree?: StoreTreeRef | null | undefined
 }
@@ -109,20 +109,17 @@ export class StoreService {
     return await readTreeManifest(this.kernel, tree)
   }
 
-  /** Publish one surface mutation; the service rejects undeclared write domains. */
+  /** Publish one surface mutation; the service rejects undeclared write domains.
+   * SYS-G12-SURFACE: the declaration is a domain-closure contract only — the
+   * former expectsCommit/expectedGeneration runtime guards were unreachable
+   * (no production caller hit either) and were deleted rather than left as dead
+   * branches. A caller that observed a commit passes `expectedCommit` and the
+   * kernel enforces the head CAS. */
   async command(request: StoreCommandRequest): Promise<StoreCommitResult> {
     const command = requireStoreSurfaceCommand(request.commandId)
-    if (command.expectsCommit && request.expectedCommit === undefined) {
-      throw new StoreError('store-expected-commit-required',
-        `store surface ${request.commandId} requires the observed commit; re-read before writing`)
-    }
     const declared = new Set<StoreDomainId>(command.writes)
     for (const domain of request.domains) {
       if (!declared.has(domain)) throw new Error(`store surface ${request.commandId} may not write domain ${domain}`)
-    }
-    if (request.expectedGeneration !== undefined && request.expectedGeneration !== this.generation) {
-      throw new StoreError('store-generation-mismatch',
-        `store activation changed: expected generation ${String(request.expectedGeneration)}, current ${String(this.generation)}`)
     }
     return await this.kernel.mutate({
       domains: request.domains,

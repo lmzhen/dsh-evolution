@@ -25,8 +25,6 @@ import { fileURLToPath } from 'node:url'
  */
 const REGISTERED_DEFAULTS: Record<string, string> = {
   'evolution-skill-discovery/src/main-entry.ts :: { config: {}, io, authority: authorityFrom({ origin: \'foreground\' }) }': 'read-only: the search face lists the tree for marker facts and never writes (domain mode does not bind the write-side library either)',
-  'evolution-commands/src/index.ts :: { authority: authorityFrom({ origin: \'foreground\' }), config: { root: skillsRootValue }, io: ioRegistry.provider(), ctx, ...(mutationLockFrom(ctx) === undefined ? {} : { mutationLock: mutationLockFrom(ctx)! }) }': 'read-only: the commands listing',
-  'evolution-commands/src/index.ts :: { authority: authorityFrom({ origin: \'foreground\' }), config: { root: skillsRootValue }, io: ioRegistry.provider(), ctx, ...(mutationLockFrom(ctx) === undefined ? {} : { mutationLock: mutationLockFrom(ctx)! }) } #2': 'read-only: as above',
   'evolution-activity/src/learning-graph/index.ts :: { authority: authorityFrom({ origin: \'foreground\' }), config: rawConfig, io: evolutionIoAdapter(() => io.provider()), ctx, threatExemptLabels: rawConfig.threatExemptLabels }': 'read-only: withSkills() serves reads and the graph read path',
   'evolution-maintenance/src/tools.ts :: { authority: authorityFrom({ origin: \'foreground\' }), config: rootConfig, io: ioRegistry.provider(), ...(mutationLockFrom(ctx) === undefined ? {} : { mutationLock: mutationLockFrom(ctx)! }) }': 'read-only: the maintenance probe walks the tree',
   'evolution-skill-discovery/src/catalog/index.ts :: { authority: authorityFrom({ origin: \'foreground\' }), config: rawConfig, io, ctx, ...(mutationLockFrom(ctx) === undefined ? {} : { mutationLock: mutationLockFrom(ctx)! }) }': 'read-only: the catalog walk',

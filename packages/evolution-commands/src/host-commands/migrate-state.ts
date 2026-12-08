@@ -16,7 +16,6 @@ import { hostCommandText } from '../host-locale.ts'
 import type { HostLocale } from '@deepseek-ai/dsh-evolution-core'
 
 export interface MigrateStateContext {
-  readonly input: string
   readonly command: { readonly flags: ReadonlyMap<string, string | boolean>; readonly positionals: readonly string[] }
   readonly ctx: { get(name: string): unknown } | undefined
   readonly locale: HostLocale

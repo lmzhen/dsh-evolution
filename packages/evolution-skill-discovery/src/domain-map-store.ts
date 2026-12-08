@@ -1,5 +1,6 @@
 import { isRecord, makeSerialQueue, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import type { DomainMapSnapshot, DomainMapStore, DomainMapWrite, DomainNode, SkillDomainEdge } from './domain-map.ts'
+import { fileDiscoveryMedium, type DiscoveryTextMedium } from './discovery-medium.ts'
 
 /** File schema version supported by this store. */
 export const DOMAIN_MAP_SCHEMA_VERSION = 1
@@ -96,13 +97,12 @@ export interface DiscoveryFence {
 
 export class DomainMapFileStore implements DomainMapStore {
   private readonly serial = makeSerialQueue()
-  private readonly io: EvolutionIoLike
-  private readonly path: string
+  /** SYS-G4-R7: the document medium (file or v2 store domain). */
+  private readonly medium: DiscoveryTextMedium
   private readonly now: () => number
   private readonly fence: DiscoveryFence | undefined
-  constructor(io: EvolutionIoLike, path: string, now: () => number = Date.now, fence?: DiscoveryFence) {
-    this.io = io
-    this.path = path
+  constructor(io: EvolutionIoLike, path: string, now: () => number = Date.now, fence?: DiscoveryFence, medium?: DiscoveryTextMedium) {
+    this.medium = medium ?? fileDiscoveryMedium(io, path)
     this.now = now
     this.fence = fence
   }
@@ -120,7 +120,7 @@ export class DomainMapFileStore implements DomainMapStore {
   }
 
   async read(): Promise<DomainMapSnapshot> {
-    return this.parse(await this.io.readText(this.path))
+    return this.parse(await this.medium.read())
   }
 
   private async commitNow(current: string | null, expected: string, next: DomainMapWrite): Promise<string> {
@@ -134,11 +134,11 @@ export class DomainMapFileStore implements DomainMapStore {
 
   async commit(expectedMapVersion: string, next: DomainMapWrite): Promise<DomainMapSnapshot> {
     const run = async (): Promise<void> => {
-      if (this.io.transact !== undefined) {
-        await this.io.transact(this.path, current => this.commitNow(current, expectedMapVersion, next))
+      if (this.medium.transact !== undefined) {
+        await this.medium.transact(current => this.commitNow(current, expectedMapVersion, next))
       } else {
-        const current = await this.io.readText(this.path)
-        await this.io.writeText(this.path, await this.commitNow(current, expectedMapVersion, next))
+        const current = await this.medium.read()
+        await this.medium.write(await this.commitNow(current, expectedMapVersion, next))
       }
     }
     const fenced = async (): Promise<void> => {

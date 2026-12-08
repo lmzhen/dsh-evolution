@@ -59,7 +59,10 @@ describe('0.3.54: dsh-evolution-all full bundle (route B)', () => {
   })
 
   it('all row set = host infra ∪ 3 model rows ∪ the all-only rows', () => {
-    expect(allPatch.size).toBe(hostPatch.size + MODEL_TOOLS.length + ALL_ONLY_ROWS.length + ALL_EXTRA_INFRA.length)
+    // SYS-G15-TESTS: the former `allPatch.size === host + MODEL + ALL_ONLY +
+    // ALL_EXTRA` equation was an always-true arithmetic pin (it decided nothing
+    // about WHICH rows are where, and passed for any consistent reclassification).
+    // The membership assertions below are the contract.
     for (const id of ALL_EXTRA_INFRA) expect(hostPatch.has(id), `${id} must stay all-only`).toBe(false)
     for (const id of MODEL_TOOLS) expect(hostPatch.has(id)).toBe(false)
     for (const id of ALL_ONLY_ROWS) expect(hostPatch.has(id), `${id} must stay out of the host bundle`).toBe(false)

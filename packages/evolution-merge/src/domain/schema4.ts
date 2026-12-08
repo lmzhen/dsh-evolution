@@ -14,7 +14,9 @@ export interface MergeStateV4 {
   /** The state is usable, but its historical backup manifest is missing/unreadable. */
   readonly backupMissing?: boolean
 }
-export type V4BlockCode = 'merge-state-normalize-required' | 'merge-state-migration-required' | 'merge-state-v4-required' | 'merge-state-forward-only' | 'merge-state-needs-repair'
+// SYS-G8-ERRORS: the block-code list is the one error vocabulary.
+export type { V4BlockCode } from './error-vocabulary.ts'
+import type { V4BlockCode } from './error-vocabulary.ts'
 export type V4Readiness =
   | { readonly ok: true; readonly schema: 4; readonly state: MergeStateV4 }
   | { readonly ok: false; readonly code: V4BlockCode; readonly message: string }

@@ -9,11 +9,11 @@ import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type Schema from '@deepseek-ai/schemastery'
 
-import { evolutionHome, evolutionIoAdapter, evolutionRoot, homeFenceFrom, liveStoreService, makeSerialQueue, usageSidecarIoIfV2 } from '@deepseek-ai/dsh-evolution-core'
+import { evolutionHome, evolutionIoAdapter, evolutionRoot, homeFenceFrom, liveStoreService, makeSerialQueue, fileSkillSidecars, isStoreV2Active, storeSkillSidecars, type SkillSidecars } from '@deepseek-ai/dsh-evolution-core'
 import { resolveSkillsRoot } from '@deepseek-ai/dsh-evolution-core/skills'
 import { appendEvolutionEvent, eventsFile, usageObserved } from '@deepseek-ai/dsh-evolution-core'
 import { DEFAULT_SUPPORT_READ_TOOL_NAMES, ToolDispatchNormalizer, classifySessionEvent, isReviewChannelSession, sessionAudited, skillReadNameOf, supportFileReadOf } from '@deepseek-ai/dsh-evolution-core'
-import { bumpPatch, bumpSupportRead, bumpUse, bumpView, getRecord, loadUsage, markAgentCreated, mutateUsage, type UsageMap } from '@deepseek-ai/dsh-evolution-core'
+import { bumpPatch, bumpSupportRead, bumpUse, bumpView, getRecord, markAgentCreated, type UsageMap } from '@deepseek-ai/dsh-evolution-core'
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 
 /** S2-P2-14 (0.3.80): bound for the live listener's dispatch ledger — it is
@@ -77,6 +77,8 @@ export class SkillUsageRegistry extends Service {
   readonly root: string
   private readonly eventsHome: string
   private readonly io: EvolutionIoLike
+  /** SYS-G4-R7: the usage/suppressed sidecars as a DOMAIN port (file or v2 store). */
+  private readonly sidecars: SkillSidecars
   private readonly supportReadToolNames: readonly string[]
   /** Process-local RMW queue (v34 B14 / v35 R6: the same factory the other sidecars use). */
   private readonly serial = makeSerialQueue()
@@ -101,11 +103,12 @@ export class SkillUsageRegistry extends Service {
     // R3/P1-2: under the explicit v2 marker this registry's own RMW must write
     // the usage/suppressed domains, not a second copy of the files. The
     // SkillLibrary wrapper alone covered only its private reads/writes.
-    this.io = usageSidecarIoIfV2(ctx, baseIo, this.root, {
-      home: evolutionHome(),
-      fence: homeFenceFrom(ctx),
-      service: liveStoreService(ctx),
-    }) ?? baseIo
+    // SYS-G4-R7: this registry's own usage/suppressed RMW goes through the
+    // domain port (file pair or v2 domains); the base IO keeps the event log.
+    this.sidecars = isStoreV2Active(evolutionHome())
+      ? storeSkillSidecars(this.root, liveStoreService(ctx), baseIo)
+      : fileSkillSidecars(this.root, baseIo)
+    this.io = baseIo
     // A2 observation: `session/event` DISPATCH records are the read-side
     // signal, on the same bus seam evolution-review already listens to. This
     // makes the sidecar's view counters live; names without a usage record are
@@ -277,7 +280,7 @@ export class SkillUsageRegistry extends Service {
   private mutate<T>(task: (map: UsageMap) => T | Promise<T>): Promise<T> {
     return this.serial(async () => {
       let outcome = undefined as T | undefined
-      await mutateUsage(this.root, this.io, async (map) => {
+      await this.sidecars.mutateUsage(async (map) => {
         outcome = await task(map)
       }, {
         // P2-9 (v19): a quarantined sidecar keeps working but must be visible.
@@ -314,7 +317,7 @@ export class SkillUsageRegistry extends Service {
    * reader observes a complete generation (old or new), never a torn file, and
    * the lock exists for the read-modify-write cycle this method does not do. */
   async report(): Promise<UsageMap> {
-    return this.serial(async () => new Map(await loadUsage(this.root, this.io)))
+    return this.serial(async () => new Map(await this.sidecars.loadUsage()))
   }
 
   async markAgentCreated(name: string): Promise<void> {

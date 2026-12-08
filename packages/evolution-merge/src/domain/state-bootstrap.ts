@@ -1,7 +1,8 @@
 import { readTextOrNull } from './read-probe.ts'
+import { backupEpoch } from './backup.ts'
 /** G3 Batch -1 state bootstrap: one readiness gate, backup/journal migration. */
 import { createHash } from 'node:crypto'
-import { chmod, mkdir } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { probeText, transactIo, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import { migrateV2ToV3, type QuarantinedRow, type V3State } from './migrate-v3.ts'
@@ -20,7 +21,9 @@ export function migrationJournalPath(home: string): string { return join(home, '
 export function migrationReportPath(home: string): string { return join(home, 'merge', 'merge-state.migration.report.json') }
 export function quarantinePath(home: string): string { return join(home, 'merge', 'merge-state.quarantine.json') }
 
-export type StateBlockCode = 'merge-state-migration-required' | 'merge-state-migration-blocked' | 'merge-state-needs-repair' | 'merge-state-forward-only'
+// SYS-G8-ERRORS: the block-code list is the one error vocabulary.
+export type { StateBlockCode } from './error-vocabulary.ts'
+import type { StateBlockCode } from './error-vocabulary.ts'
 
 export interface MigrationReport {
   readonly version: 1
@@ -206,11 +209,9 @@ export async function ensureMergeStateReady(io: EvolutionIoLike, home: string, f
       const mapped = migrateV2ToV3(body)
       if (!mapped.ok) { outcome = blocked('merge-state-migration-blocked', mapped.message); return current }
       const sourceSha256 = hash(current)
-      const backup = v2BackupPath(home)
-      const existingBackup = await readTextOrNull(io, backup)
-      if (existingBackup !== null && existingBackup !== current) { outcome = blocked('merge-state-migration-blocked', 'v2 backup exists with different bytes'); return current }
-      if (existingBackup === null) await transactIo(io, backup, () => current)
-      try { await chmod(backup, 0o444) } catch { outcome = blocked('merge-state-migration-blocked', 'v2 backup is not read-only'); return current }
+      const backupResult = await backupEpoch({ kind: 'v2', io, home, stateText: current })
+      if (!backupResult.ok) { outcome = blocked('merge-state-migration-blocked', backupResult.message); return current }
+      const backup = backupResult.ref
       const staging: StagingEntry[] = []
       for (const row of body.rows as Array<Record<string, unknown>>) {
         if (typeof row.id !== 'string' || typeof row.pairKey !== 'string' || typeof row.stagingRef !== 'string') continue

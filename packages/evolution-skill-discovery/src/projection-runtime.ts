@@ -133,6 +133,47 @@ function sessionProjectionDigests(agent: Agent, history?: ProjectionHistoryView 
   return digests
 }
 
+/**
+ * SYS-G7-PROJECTION: the restore BASE, as one explicit transition table.
+ *
+ * Restore may rebuild a projection from three sources, and their precedence
+ * depends on whether the CURRENT catalog is already projected:
+ *
+ * | current catalog | 1st          | 2nd      | 3rd      |
+ * |-----------------|--------------|----------|----------|
+ * | projected       | journal.base | session  | current  |
+ * | full            | current      | session  | journal  |
+ *
+ * Why this order (pre-existing semantics, unchanged): when the current catalog
+ * is a PROJECTED one, the journal record names the exact base that projection
+ * was built from, so it outranks an older full catalog still sitting in session
+ * history; when the current catalog is already full, it is itself the freshest
+ * unprojected base and the journal is only a fallback. A middle fallback keeps
+ * one missing source from blanking the restore. Extracting the table makes the
+ * precedence assertable instead of encoded in two nested ternaries.
+ */
+export interface RestoreBases {
+  /** Base recorded by the newest projection of this view, when any. */
+  readonly journal: CatalogCapture | undefined
+  /** Newest full catalog found in the session history (already de-projected by the caller). */
+  readonly session: CatalogCapture | undefined
+  /** The current pre-step catalog, already expanded to its full capture by the caller. */
+  readonly current: CatalogCapture | undefined
+  /** Whether the current catalog text is itself a projected one. */
+  readonly currentProjected: boolean
+}
+
+/**
+ * Pick the restore base from {@link RestoreBases}.
+ * @param bases - the three sources and the current-catalog shape.
+ * @returns the base to restore from, or undefined when none exists.
+ */
+export function resolveRestoreBase(bases: RestoreBases): CatalogCapture | undefined {
+  return bases.currentProjected
+    ? bases.journal ?? bases.session ?? bases.current
+    : bases.current ?? bases.session ?? bases.journal
+}
+
 /** Per-view projection runtime; no global readiness and no history edits. */
 export class ProjectionRuntime {
   private readonly ports: ProjectionRuntimePorts
@@ -169,11 +210,14 @@ export class ProjectionRuntime {
     const fullSession = sessionBase === undefined ? undefined : (sessionBase.text === fullCatalogText(sessionBase) ? sessionBase : fullCaptureOf(sessionBase))
     const projectedCurrent = currentCapture !== undefined && currentCapture.text !== fullCatalogText(currentCapture)
     const fullCurrent = currentCapture === undefined ? undefined : fullCaptureOf(currentCapture)
-    // A journal record is the base used by the newest projection; prefer it over an
-    // older full catalog still present in session history.
-    const durable = projectedCurrent
-      ? record?.base ?? fullSession ?? fullCurrent
-      : fullCurrent ?? fullSession ?? record?.base
+    // SYS-G7-PROJECTION: the three-source precedence is ONE table (see
+    // `resolveRestoreBase`); behavior is the pre-extraction order.
+    const durable = resolveRestoreBase({
+      journal: record?.base,
+      session: fullSession,
+      current: fullCurrent,
+      currentProjected: projectedCurrent,
+    })
     if (durable === undefined) {
       if (history === undefined && !this.hasStructuralLog(agent)) { this.warnMissingHistory(); return decision }
       this.mark(agent, 'blocked', '')

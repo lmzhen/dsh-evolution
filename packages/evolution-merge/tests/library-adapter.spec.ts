@@ -40,7 +40,24 @@ it('commits through SkillLibrary and archives the source', async () => {
   expect(result.result.unitId).toBeDefined()
   expect(await lib.read('src')).toBeNull()
   expect(await lib.read('target')).toContain('# target')
-  expect(await readCommitReceipt(io, home, 'run-1')).toMatchObject({ target: 'target', sources: ['src'], at: 2000 })
+  // DCR-36 batch A: the receipt is the unit facts' read-time projection, so `at`
+  // is the unit transaction's durable commit clock (not the caller's now()).
+  const durable = await readCommitReceipt(io, home, 'run-1')
+  expect(durable).toMatchObject({ target: 'target', sources: ['src'], at: expect.any(Number) })
+  // Single-track: the commit result's projection and the durable read agree on
+  // every field that is a durable fact (only the clock source differs).
+  expect(durable).toMatchObject({
+    runId: result.receipt?.runId,
+    parentRunId: result.receipt?.parentRunId,
+    unitId: result.receipt?.unitId,
+    evidenceSha256: result.receipt?.evidenceSha256,
+    target: result.receipt?.target,
+    create: result.receipt?.create,
+    sources: result.receipt?.sources,
+    pairKey: result.receipt?.pairKey,
+    archived: result.receipt?.archived,
+  })
+  expect(await io.exists(join(home, 'merge', 'receipts'))).toBe(false)
 })
 
 it('refuses a commit when the run is no longer active', async () => {

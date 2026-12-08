@@ -111,12 +111,12 @@ export function PendingCard(props: PendingCardFace): ReactNode {
   const [state, setState] = useState<PendingState>(INITIAL_PENDING_STATE)
   const [open, setOpen] = useState(true)
   // P2-3: both an empty window and a window that gains rows open, so the state/decision is visible.
-  const viewKind = state.view.kind
-  const rowCount = state.view.kind === 'ready' ? state.view.rows.length : 0
+  const viewPhase = state.view.phase
+  const rowCount = state.view.data?.length ?? 0
   useEffect(() => {
-    if (viewKind === 'empty') setOpen(true)
-    else if (viewKind === 'ready' && rowCount > 0) setOpen(true)
-  }, [viewKind, rowCount])
+    if (viewPhase === 'empty') setOpen(true)
+    else if (viewPhase === 'ready' && rowCount > 0) setOpen(true)
+  }, [viewPhase, rowCount])
   // The card reads the LATEST state from a holder rather than through an update function: the ambient
   // React surface this package carries has no updater form, and an action's answer arrives after an
   // await, when the render that started it is long gone.
@@ -363,8 +363,8 @@ export function PendingCard(props: PendingCardFace): ReactNode {
   }
 
   const body = (): ReactNode => {
-    if (state.view.kind === 'loading') return createElement('p', { className: 'evolution-param-note', role: 'status' }, t('approvalLoading'))
-    if (state.view.kind === 'empty') {
+    if (state.view.phase === 'loading') return createElement('p', { className: 'evolution-param-note', role: 'status' }, t('approvalLoading'))
+    if (state.view.phase === 'empty') {
       const primary = props.onHistory === undefined ? undefined : {
         id: 'approval-history', label: t('approvalHistory'), onSelect: props.onHistory,
       }
@@ -377,13 +377,13 @@ export function PendingCard(props: PendingCardFace): ReactNode {
         ...(primary === undefined ? {} : { primary }),
         secondary: {
           id: 'approval-refresh',
-          label: state.refreshing ? t('diagRefreshing') : t('approvalRefresh'),
-          busy: state.refreshing,
+          label: state.view.refreshing ? t('diagRefreshing') : t('approvalRefresh'),
+          busy: state.view.refreshing,
           onSelect: () => { void load() },
         },
       }))
     }
-    if (state.view.kind === 'failed') {
+    if (state.view.phase === 'failed' && state.view.failure !== undefined) {
       // G5/W7 S4: the shared four-state failure block (401/403/404 sentence + command fallback when the
       // data plane is absent), then the card's own retry control.
       return createElement('div', { className: 'evolution-param-actions' },
@@ -391,13 +391,13 @@ export function PendingCard(props: PendingCardFace): ReactNode {
         createElement('button', { className: 'evolution-param-button', type: 'button', onClick: () => { void load() } }, t('approvalRetry')))
     }
     return createElement('div', null,
-      ...state.view.rows.map(row),
+      ...(state.view.data ?? []).map(row),
       state.notice === null ? null : createElement('p', { className: 'evolution-param-error', role: 'status' }, state.notice))
   }
 
   // The two windows are counted apart: a running record is not "waiting", and one number over both
   // would tell the reader the wrong thing about each.
-  const rows = state.view.kind === 'ready' ? state.view.rows : []
+  const rows = state.view.data ?? []
   const waiting = rows.filter(entry => entry.status !== 'executing').length
   const running = rows.length - waiting
   return createElement('section', { className: 'evolution-param-card', 'data-confirm-mode': confirmMode },
@@ -413,13 +413,13 @@ export function PendingCard(props: PendingCardFace): ReactNode {
     createElement('span', { className: 'evolution-param-chevron' }, open ? '▲' : '▼')),
     // Empty uses the empty-state's own secondary refresh; a populated/collapsed window keeps the
     // header control so it can pick up a write staged elsewhere.
-    state.view.kind === 'empty' ? null : createElement('div', { className: 'evolution-param-actions' },
+    state.view.phase === 'empty' ? null : createElement('div', { className: 'evolution-param-actions' },
       createElement('button', {
         className: 'evolution-param-button',
         type: 'button',
-        disabled: state.refreshing,
+        disabled: state.view.refreshing,
         onClick: () => { void load() },
-      }, state.refreshing ? t('diagRefreshing') : t('approvalRefresh'))),
+      }, state.view.refreshing ? t('diagRefreshing') : t('approvalRefresh'))),
     open
       ? createElement('div', { className: 'evolution-param-body' }, body())
       : null)

@@ -35,6 +35,7 @@ import { publishableDirs } from './lib-family-packages.mjs'
 import { fileURLToPath } from 'node:url'
 import { loadSemver, readPlatformLine, resolvePlatformLineRoot } from './lib-platform-line.mjs'
 import { releaseEvidenceSkeleton } from './lib-release-evidence.mjs'
+import { missingEntryTargets, scopeLiteralHits } from './lib-release-payload.mjs'
 import { vendoredRangeFor } from './lib-vendored-ranges.mjs'
 
 /** Every .yml/.yaml under one staged package copy, tests/node_modules already
@@ -557,20 +558,21 @@ for (const item of tarballs) {
   // packed file list.
   const shipped = new Set(item.shipped)
   const inShipped = (rel) => shipped.has(rel.replace(/^\.\//, '').replace(/\\/g, '/'))
-  if (typeof manifest.main === 'string' && !inShipped(manifest.main)) {
-    failures.push(`${item.name}: packed ${manifest.main} is missing`)
-  }
-  if (typeof manifest.types === 'string' && !inShipped(manifest.types)) {
-    failures.push(`${item.name}: packed ${manifest.types} (types) is missing`)
+  // SYS-G14-RELEASE-PAYLOAD: entry targets / wildcard coverage come from the
+  // ONE shared implementation (also used by audit-release-tarballs). This side
+  // skips nothing: `./package.json` ships, and the rewrite deleted `./src/*`.
+  for (const miss of missingEntryTargets(manifest, shipped)) {
+    if (miss.declaration === 'main') failures.push(`${item.name}: packed ${manifest.main} is missing`)
+    else if (miss.declaration === 'types') failures.push(`${item.name}: packed ${manifest.types} (types) is missing`)
+    else failures.push(`${item.name}: ${miss.declaration} -> ${miss.target} is missing from the tarball`)
   }
   const libRoot = join(staged, 'lib')
   for (const rel of libBundles(libRoot)) {
     const text = readFileSync(join(libRoot, rel), 'utf8')
-    for (const originalName of names.keys()) {
-      const releasedName = scopedPackageName(originalName)
+    for (const originalName of scopeLiteralHits(text, names.keys())) {
       // The community client kit is already published under @lmzhen; its source name and
       // release name are identical, so "still contains the original" is not a drift here.
-      if (releasedName !== originalName && text.includes(originalName)) {
+      if (scopedPackageName(originalName) !== originalName) {
         failures.push(`${item.name}: lib/${rel} still imports ${originalName} (unrewritten scope)`)
       }
     }
@@ -583,32 +585,6 @@ for (const item of tarballs) {
       const local = join(libRoot, dirname(rel), match[1].slice(2))
       if (!inShipped(relative(staged, local).replace(/\\/g, '/'))) {
         failures.push(`${item.name}: lib/${rel} imports ${match[1]} which is missing from the tarball`)
-      }
-    }
-  }
-  // A wildcard subpath export (`./locale/*.json`) names a FAMILY of files, so the packed set can never
-  // contain the pattern itself: requiring the literal path would fail every wildcard export, and
-  // skipping the check would let a package publish the export with nothing behind it. Require at least
-  // one packed file under the pattern's directory, which is the condition a consumer needs.
-  const covered = (target) => {
-    if (!target.includes('*')) return inShipped(target)
-    const clean = target.replace(/^\.\//, '').replace(/\\/g, '/')
-    const prefix = clean.slice(0, clean.indexOf('*'))
-    for (const file of shipped) if (file.startsWith(prefix)) return true
-    return false
-  }
-  for (const [name, target] of Object.entries(manifest.exports ?? {})) {
-    // V8-20 (0.3.48): the guard covered ONLY string-form exports (35 of 96) —
-    // the object form ({ types, default }: 61 entries incl. every main entry
-    // and ./invariant) was never checked. Recurse one level over the object
-    // values (types/default) with the same test.
-    if (typeof target === 'string' && !covered(target)) {
-      failures.push(`${item.name}: export ${name} -> ${target} is missing from the tarball`)
-    } else if (typeof target === 'object' && target !== null) {
-      for (const [sub, value] of Object.entries(target)) {
-        if (typeof value === 'string' && !covered(value)) {
-          failures.push(`${item.name}: export ${name}.${sub} -> ${value} is missing from the tarball`)
-        }
       }
     }
   }
@@ -641,14 +617,11 @@ for (const item of tarballs) {
   for (const rel of item.shipped) {
     if (!rel.endsWith('.yml') && !rel.endsWith('.yaml')) continue
     const text = readFileSync(join(staged, ...rel.split('/')), 'utf8')
-    for (const originalName of names.keys()) {
-      const releasedName = scopedPackageName(originalName)
+    for (const originalName of scopeLiteralHits(text, names.keys())) {
       // A package already published under the release scope has identical source/release
       // names; its own composition row is not scope drift.
-      if (releasedName === originalName) continue
-      if (text.includes(originalName)) {
-        failures.push(`${item.name}: ${rel} still references ${originalName} (unrewritten scope in a shipped composition file)`)
-      }
+      if (scopedPackageName(originalName) === originalName) continue
+      failures.push(`${item.name}: ${rel} still references ${originalName} (unrewritten scope in a shipped composition file)`)
     }
   }
   // PLAN S5.6 (2026-09-16): the README rewrite above gets the same backstop
@@ -658,11 +631,9 @@ for (const item of tarballs) {
   for (const rel of item.shipped) {
     if (rel.replace(/^\.\//, '') !== 'README.md') continue
     const text = readFileSync(join(staged, ...rel.split('/')), 'utf8')
-    for (const originalName of names.keys()) {
-      const releasedName = scopedPackageName(originalName)
-      if (releasedName !== originalName && text.includes(originalName)) {
-        failures.push(`${item.name}: ${rel} still references ${originalName} (unrewritten scope in the shipped README)`)
-      }
+    for (const originalName of scopeLiteralHits(text, names.keys())) {
+      if (scopedPackageName(originalName) === originalName) continue
+      failures.push(`${item.name}: ${rel} still references ${originalName} (unrewritten scope in the shipped README)`)
     }
   }
 }

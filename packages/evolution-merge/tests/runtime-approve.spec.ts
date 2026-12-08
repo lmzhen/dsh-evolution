@@ -4,6 +4,44 @@ import { expect, it, vi } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
+import { mergeStatePath } from '../src/state.ts'
+
+it('SYS-G8-PRECHECK: approve validates against ONE ledger snapshot — the precheck does not re-read it', async () => {
+  // DCR-26 / P1-11: the runtime precheck loaded the full ledger twice (once for
+  // the candidate, once for the busy-target/revision table) and the approve body
+  // loaded it a third time. The table is now pure over ONE snapshot passed down;
+  // the CAS inside approvePending still re-reads under its own transaction.
+  // The read count is the observable: a protected target fails the precheck
+  // before any run starts, so exactly one state read may happen.
+  const home = await tempRoot('dsh-merge-approve-precheck-')
+  const io = nodeEvolutionIo()
+  const key = pairKey('alpha-skill', 'beta-skill')
+  const row: MergeRow = { id: rowIdOf(key), pairKey: key, a: 'alpha-skill', b: 'beta-skill', state: 'pending', queue: 'pending', decision, runId: 'parent-run', createdAt: 'x', updatedAt: 'x' }
+  await seedRow(io, home, row)
+  let stateReads = 0
+  const counted = {
+    ...io,
+    async readText(path: string) {
+      if (path === mergeStatePath(home)) stateReads += 1
+      return await io.readText(path)
+    },
+  }
+  const protectedCards = cards.map(card => card.name === 'umbrella' ? { ...card, protectedBy: 'curator' } : card)
+  const registry: MergeRuntimeDeps['registry'] = { async begin() { throw new Error('no run may start for a precheck refusal') }, async stage() {}, async settle() {} } as never
+  const deps: MergeRuntimeDeps = {
+    io: counted as never, home, registry, skills: {} as never, now: () => 200,
+    params: { mergeModelsRoot: '', mergeApproval: true, mergeSkippedTtlDays: 0, mergeRunTimeoutMinutes: 0, mergePairTimeoutMinutes: 15 },
+    platformWrite: false,
+    channel: { open: async () => ({ kind: 'unavailable' as const, code: 'x', reason: 'x' }), continueTurn: async () => ({ kind: 'unavailable' as const, code: 'x', reason: 'x' }), dispose: async () => {} },
+    parent: {}, allow: [], timeoutMinutes: 0, cards: async () => protectedCards, screeningForRun: async () => [],
+  }
+  const result = await createMergeRuntime(deps).execute({ verb: 'approve', id: row.id })
+  expect(result.ok).toBe(false)
+  expect(result.code).toBe('target-protected')
+  expect(result.text).toContain('受保护')
+  expect(stateReads, 'the approve precheck must consume one snapshot, not re-read the ledger').toBe(1)
+})
+
 import { createMergeRuntime, loadMergeState, pairKey, rowIdOf, stageKeyOf, writeStagedFile, type MergeRuntimeDeps, type MergeRow, type SkillCard } from '../src/index.ts'
 
 const BODY = (name: string) => ['---', 'name: ' + name, 'description: fixture', '---', '', '# ' + name, ''].join('\n')

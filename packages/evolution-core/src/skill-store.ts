@@ -37,7 +37,6 @@
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { realpathSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { AsyncLocalStorage } from 'node:async_hooks'
 import { authorityFrom, type WriteAuthority } from './write-authority.ts'
 import { resolveCitations } from './citations.ts'
 import { scanContentThreats, type ScanOptions } from './threats.ts'
@@ -61,7 +60,6 @@ import { appendMarkdownBlock, appendPointerBlocks, pointerBlockLines, projectRes
 import { UnitKernel, fileMutationLock, type MutationLockPort, type MutationResult, type TreeChangeOp, type UnitKernelHooks, type UnitKernelOptions } from './unit-kernel.ts'
 import { mutationLockFrom } from './mutation-authority.ts'
 import { withWrite } from './concurrency/index.ts'
-import { scopedTextIO } from './store/scoped-text-io.ts'
 import type { StoreService } from './store/service.ts'
 import { buildTreeManifestFiles, type TreeManifestEntry, type TreeManifestFile } from './store/tree-manifest.ts'
 import { isStoreV2Active } from './state/activation.ts'
@@ -70,13 +68,14 @@ import { pruneTreeChangeUnits, unitJournalPort, unitSnapshotPort } from './mutat
 import { projectExtractBodies, type ExtractPlanDraft } from './extract-plan.ts'
 import { diffFindings } from './skill-lint.ts'
 import { contentHash, loadMutations, recordMutation, type MutationRecord } from './mutations.ts'
-import type { SkillWriteOp, SkillWriteOutcome, SkillWritePlan, SkillWriteResult } from './skill-write-plan.ts'
-import { skillBodyTarget, skillNamespaceKey, type SkillTarget } from './skill-observation.ts'
+import { skillTreeDigest } from './skill-tree-digest.ts'
+import { expandSkillWritePlan, planTargetOf, type SkillWriteOp, type SkillWriteOutcome, type SkillWritePlan, type SkillWriteResult } from './skill-write-plan.ts'
+import { skillNamespaceKey, type SkillTarget } from './skill-observation.ts'
 import { SkillTargetLocks } from './skill-target-locks.ts'
 import { SkillRootGate } from './skill-root-gate.ts'
 import { revisionFingerprint, revisionSupportDigest, type RevisionAnchor, type RevisionFile } from './skill-revision.ts'
 import { type ChangeSummary, type UnitHead, clipChangeSummary, contentRetentionFeedback, DEFAULT_SKILL_WRITE_SUMMARY_CHARS, HISTORY_DIR, loadVersionContent, loadVersions, normalizeChangeSummary, recordVersions, type HistoryFence, type RecordedVersions, type SkillVersion } from './skill-history.ts'
-import { getRecord, loadUsage, mutateUsage, suppressedFile, usageFile } from './usage.ts'
+import { fileSkillSidecars, getRecord, storeSkillSidecars, type SkillSidecars } from './usage.ts'
 import { assessStructureHealth, DEFAULT_HEALTH_THRESHOLDS, lintBody, type SkillHealthAssessment, type SkillHealthThresholds } from './skill-health.ts'
 import { CONTENT_SPLIT_HINT, DEFAULT_SKILL_VERSION_KEEP, PROTECTED_BUILTIN_SKILLS, SKILL_NAME_RE, SUPPORT_DIRS, WIN32_RESERVED_DEVICE_NAMES } from './constants.ts'
 
@@ -722,8 +721,18 @@ function targetLocksFor(root: string): SkillTargetLocks {
   return locks
 }
 
-/** One op collected by a multi-op plan; written only after every op prepared. */
-interface PlanSinkWrite {
+/**
+ * SYS-G6-APPLYMULTI: the PREPARE phase's output.
+ *
+ * A multi-op plan prepares every op first (validation, reads, CAS anchor) and
+ * commits nothing until all of them passed. The old implementation carried this
+ * collection in an `AsyncLocalStorage` sink that each mutator's fake unit wrote
+ * into — an implicit channel with four special cases. The collection is now an
+ * explicit value: the plan passes one sink down, each prepare call appends its
+ * would-be write, and ONE commit applies them. `applyOne` and `applyMulti`
+ * share the same `PreparedWrite` shape.
+ */
+export interface PreparedWrite {
   readonly target: string
   readonly expected: string | null
   readonly content: string | null
@@ -733,15 +742,10 @@ interface PlanSinkWrite {
   readonly auditSummary: string
 }
 
-interface PlanSink {
-  readonly writes: PlanSinkWrite[]
+/** The prepare-phase collector one multi-op plan passes to every prepare call. */
+export interface PreparedWriteSink {
+  readonly writes: PreparedWrite[]
 }
-
-/** Async-local collector: a normal single-op write never sees another plan's sink. */
-const PLAN_SINK = new AsyncLocalStorage<PlanSink>()
-
-/** The model-supplied plan summary that must reach history/audit, not just command output. */
-const PLAN_SUMMARY = new AsyncLocalStorage<string>()
 
 export class SkillLibrary {
   /** R6: publish after the outer mutation lock has been released. */
@@ -756,6 +760,8 @@ export class SkillLibrary {
   readonly model: SkillModel
   readonly limits: SkillLimits
   private readonly io: EvolutionIoLike
+  /** SYS-G4-R7: the usage/suppressed sidecars as a DOMAIN port (file or v2 store). */
+  private readonly sidecars: SkillSidecars
   private readonly onMutation: ((event: EvolutionSkillMutatedEvent) => void) | undefined
   /** Monotone ROOT generation of every notifyMutation event. Curator binds a
    * scan to this generation so a whole-tree restore between scan and apply
@@ -809,12 +815,14 @@ export class SkillLibrary {
     treePublisher?: (unitId: string, files: readonly TreeManifestFile[]) => Promise<void>,
     treeManifestRecoverer?: () => Promise<void>,
     requireAuthorityLock = false,
+    sidecars?: SkillSidecars,
   ) {
     this.root = root
     this.epochKey = canonicalRootKey(root)
     this.targetLocks = targetLocksFor(root)
     this.rootGate = rootGateFor(root)
     this.io = io
+    this.sidecars = sidecars ?? fileSkillSidecars(root, io)
     this.limits = limits
     this.onMutation = onMutation
     this.threatExemptLabels = threatExemptLabels ?? []
@@ -983,31 +991,6 @@ export class SkillLibrary {
 
   /** The one UnitKernel constructor: storage ports are fixed here, callers pass the rest. */
   private commitUnit(options: Omit<UnitKernelOptions, 'io' | 'journal' | 'snapshots'>): UnitKernel {
-    const plan = PLAN_SINK.getStore()
-    if (plan !== undefined) {
-      // Multi-op plan collection: the core mutators still perform every read,
-      // validation and CAS anchor check, but their write unit only records the
-      // final op. The plan then commits the collected ops through one real unit.
-      return {
-        apply: async (request: Parameters<UnitKernel['apply']>[0]) => {
-          for (const op of request.ops) {
-            const skill = op.skill ?? request.name
-            const dir = this.dirOf(skill)
-            const rel = relative(dir, op.target).split(String.fromCharCode(92)).join('/')
-            plan.writes.push({
-              target: op.target,
-              expected: op.expected ?? null,
-              content: op.kind === 'delete' ? null : op.content,
-              skill,
-              path: rel === 'SKILL.md' ? undefined : rel,
-              auditAction: request.auditAction,
-              auditSummary: request.auditSummary,
-            })
-          }
-          return { ok: true, unitId: request.unitId ?? 'plan-item-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), dryRun: false, changed: request.ops.map(op => op.target), errors: [] }
-        },
-      } as unknown as UnitKernel
-    }
     const publisher = this.treePublisher
     const afterCommit = options.afterCommit
     const unitHome = this.root
@@ -1029,6 +1012,41 @@ export class SkillLibrary {
         }
       },
     })
+  }
+
+  /**
+   * SYS-G6-APPLYMULTI: run one mutator's unit request, or — under a multi-op plan
+   * — record its would-be writes in the plan's sink and answer the same success
+   * shape the mutator expects. This replaces the AsyncLocalStorage sink: the
+   * prepare/commit split is an explicit parameter, and the mutators stay the one
+   * owner of validation and CAS anchors.
+   * @param prepare - the plan's collector, undefined for a direct write.
+   * @param build - builds the real unit (only called when `prepare` is absent).
+   * @param request - the unit request the mutator would apply.
+   * @returns the unit outcome, or the collected-outcome stand-in.
+   */
+  private async applyOrCollect(
+    prepare: PreparedWriteSink | undefined,
+    build: () => UnitKernel,
+    request: Parameters<UnitKernel['apply']>[0],
+  ): Promise<{ ok: boolean; unitId: string; warnings?: readonly string[] | undefined; errors: readonly { readonly code?: string | undefined; readonly message: string }[] }> {
+    if (prepare !== undefined) {
+      for (const op of request.ops) {
+        const skill = op.skill ?? request.name
+        const rel = relative(this.dirOf(skill), op.target).split(String.fromCharCode(92)).join('/')
+        prepare.writes.push({
+          target: op.target,
+          expected: op.expected ?? null,
+          content: op.kind === 'delete' ? null : op.content,
+          skill,
+          path: rel === 'SKILL.md' ? undefined : rel,
+          auditAction: request.auditAction,
+          auditSummary: request.auditSummary,
+        })
+      }
+      return { ok: true, unitId: request.unitId ?? 'plan-item-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), errors: [] }
+    }
+    return await build().apply(request)
   }
 
   /** The one frontmatter pipeline for create/update/patch; patch keeps its cap checks outside. */
@@ -1819,18 +1837,12 @@ export class SkillLibrary {
     // Keep per-file transactions, but do not queue behind our own lease.
     const fence = fenceHeld ? undefined : this.currentFence()
     const at = new Date().toISOString()
-    const planSummary = PLAN_SUMMARY.getStore()
-    const finalSummary = planSummary !== undefined
-      ? (() => {
-        const normalized = normalizeChangeSummary(planSummary, DEFAULT_SKILL_WRITE_SUMMARY_CHARS)
-        return normalized.ok ? { text: normalized.text, source: 'model' as const } : this.hostChangeSummary(action, before, after, path, summary)
+    const finalSummary = change === undefined
+      ? this.hostChangeSummary(action, before, after, path, summary)
+      : (() => {
+        const normalized = normalizeChangeSummary(change.text, DEFAULT_SKILL_WRITE_SUMMARY_CHARS)
+        return normalized.ok ? { text: normalized.text, source: change.source } : this.hostChangeSummary(action, before, after, path, summary)
       })()
-      : change === undefined
-        ? this.hostChangeSummary(action, before, after, path, summary)
-        : (() => {
-          const normalized = normalizeChangeSummary(change.text, DEFAULT_SKILL_WRITE_SUMMARY_CHARS)
-          return normalized.ok ? { text: normalized.text, source: change.source } : this.hostChangeSummary(action, before, after, path, summary)
-        })()
     let versions: RecordedVersions | null = null
     let historyWarning: string | undefined
     try {
@@ -1886,7 +1898,7 @@ export class SkillLibrary {
         ...after === null ? {} : { afterHash: contentHash(after) },
         ...versions?.beforeVersion === undefined ? {} : { beforeVersion: versions.beforeVersion },
         ...versions?.afterVersion === undefined ? {} : { afterVersion: versions.afterVersion },
-        summary: summary + healthNote + danglingNote,
+        summary: finalSummary.text + healthNote + danglingNote,
         at,
         ...origin === undefined ? {} : { origin },
       }, undefined, fence)
@@ -1928,7 +1940,7 @@ export class SkillLibrary {
   async readArchivedAt(rawName: string): Promise<number | null> {
     const name = rawName.trim()
     if (this.badName(name) !== null) return null
-    const usage = await loadUsage(this.root, this.io)
+    const usage = await this.sidecars.loadUsage()
     const raw = usage.get(name)?.archived_at
     if (raw === null || raw === undefined) return null
     const at = Date.parse(raw)
@@ -2056,7 +2068,8 @@ export class SkillLibrary {
     name: string,
     content: string,
     origin: WriteOrigin = this.authority.origin,
-    options: { unitId?: string; unitHead?: UnitHead; managed?: boolean } = {},
+    options: { unitId?: string; unitHead?: UnitHead; managed?: boolean; change?: ChangeSummary } = {},
+    prepare?: PreparedWriteSink,
   ): Promise<SkillActionResult> {
     await this.ensureRecovered()
     const normalized = name.trim()
@@ -2064,15 +2077,16 @@ export class SkillLibrary {
     // serialize queue (F-208 discipline, like update/patch) — two concurrent
     // create calls for one name used to both pass exists() and double-write
     // (double audit, double mutation event).
-    return await this.rootGate.read(() => this.withTarget('skill::' + normalized, () => this.withMutationLock(() => this.createCore(normalized, content, origin, options, true), ['skill::' + normalized, skillNamespaceKey(normalized)])))
+    return await this.rootGate.read(() => this.withTarget('skill::' + normalized, () => this.withMutationLock(() => this.createCore(normalized, content, origin, options, true, prepare), ['skill::' + normalized, skillNamespaceKey(normalized)])))
   }
 
   private async createCore(
     normalized: string,
     content: string,
     origin: WriteOrigin,
-    options: { unitId?: string; unitHead?: UnitHead; managed?: boolean } = {},
+    options: { unitId?: string; unitHead?: UnitHead; managed?: boolean; change?: ChangeSummary } = {},
     fenceHeld = false,
+    prepare?: PreparedWriteSink,
   ): Promise<SkillActionResult> {
     // C-12 (v10 audit): the inline badName() copy is gone (see setPinned).
     const bad = this.badName(normalized)
@@ -2125,7 +2139,7 @@ export class SkillLibrary {
     // create on another instance/process, and the later write silently
     // overwrote the winner's bytes (double audit, double event). In-lock
     // re-check: current bytes present -> structured refusal, nothing written.
-    const unit = this.commitUnit({
+    const result = await this.applyOrCollect(prepare, () => this.commitUnit({
       limits: { maxSkillFileBytes: Number.MAX_SAFE_INTEGER, maxSkillContentChars: Number.MAX_SAFE_INTEGER },
       nested: true,
       transactGuard: false,
@@ -2134,8 +2148,7 @@ export class SkillLibrary {
           await this.io.remove(markerPath(dir, 'hermes-managed')).catch(() => {})
         },
       },
-    })
-    const result = await unit.apply({
+    }), {
       name: normalized,
       origin,
       roots: [{ name: normalized, protection: 'write' }],
@@ -2199,8 +2212,8 @@ export class SkillLibrary {
     // collected unit is a no-write recorder, so a direct audit/event here would
     // land during PREPARE: duplicated on success and phantom when a later op is
     // refused. The final unit's committed hook audits each collected write.
-    if (PLAN_SINK.getStore() === undefined) {
-      await this.audit(normalized, 'create', null, onDisk, 'created', undefined, result.unitId, options.unitHead, origin, fenceHeld)
+    if (prepare === undefined) {
+      await this.audit(normalized, 'create', null, onDisk, 'created', undefined, result.unitId, options.unitHead, origin, fenceHeld, options.change)
       this.notifyMutation({ action: 'create', name: normalized, skillDir: dir })
     }
     // Both warnings ride the normal success path (audit/event included) — a
@@ -2223,16 +2236,18 @@ export class SkillLibrary {
     content: string,
     origin: WriteOrigin = this.authority.origin,
     anchor?: WriteAnchor,
+    change?: ChangeSummary,
+    prepare?: PreparedWriteSink,
   ): Promise<SkillActionResult> {
     // One trim per entry: paths (dirOf), validation and messages all see the same name.
     const name = rawName.trim()
     await this.ensureRecovered()
     // F-208: the whole read→validate→write runs under the per-target in-process
     // lock so two concurrent updates on one skill never interleave.
-    return await this.rootGate.read(() => this.withTarget('skill::' + name, () => this.updateCore(name, content, origin, anchor)))
+    return await this.rootGate.read(() => this.withTarget('skill::' + name, () => this.updateCore(name, content, origin, anchor, undefined, change, prepare)))
   }
 
-  private async updateCore(name: string, content: string, origin: WriteOrigin, anchor?: WriteAnchor): Promise<SkillActionResult> {
+  private async updateCore(name: string, content: string, origin: WriteOrigin, anchor?: WriteAnchor, suppliedCurrent?: string | null, change?: ChangeSummary, prepare?: PreparedWriteSink): Promise<SkillActionResult> {
     // P3 (v15): guard BEFORE dirOf — same order as patchCore, so no path
     // string is ever built from an unvalidated name (dirOf does not touch IO,
     // so this is consistency hygiene, not a reachable gap).
@@ -2242,24 +2257,30 @@ export class SkillLibrary {
     const path = join(dir, 'SKILL.md')
     const protection = await this.writeProtection(name, origin)
     if (protection) return { ok: false, message: `技能「${name}」受保护（${protection}）。` }
-    // S1.2: a lock-free read feeds only the shrink exemption below; the commit
-    // still runs inside the write transaction with its own locked read.
-    // N36: three-state. "Could not read" answers `null` like "no file yet", which is the CONSERVATIVE
-    // direction here (an already-over-limit body loses the repair exemption and is refused, never
-    // accepted), and the reason is named.
-    const limitProbe = await probeText(this.io, path)
-    if (isUnknown(limitProbe)) console.warn(`skill-store: could not re-read ${path} for the shrink exemption (${limitProbe.reason}); validating without it — an over-limit repair is refused, not accepted`)
-    const currentForLimit = isPresent(limitProbe) ? limitProbe.value : null
+    // G6-WRITE-READS: ONE three-state read serves the shrink exemption AND the
+    // anchor/CAS basis — the call used to read the same file twice (a probe for
+    // the limit, then a throwing read for the body). The unit transaction still
+    // compares the supplied `expected` bytes under its own lock, so the CAS
+    // authority is unchanged; a caller that already holds the locked read
+    // (patchSection) passes it in.
+    let current: string | null
+    if (suppliedCurrent !== undefined) {
+      current = suppliedCurrent
+    } else {
+      const probe = await probeText(this.io, path)
+      if (isUnknown(probe)) {
+        // N36: three-state. "Could not read" answers the same refusal the throwing
+        // read produced (the reason names the failure), never a silent write.
+        const failure = Object.assign(new Error(probe.reason), probe.reason.startsWith('EISDIR') ? { code: 'EISDIR' } : {})
+        return anchor !== undefined ? anchorUnverifiable(name, null) : unreadableTarget(name, failure)
+      }
+      current = isPresent(probe) ? probe.value : null
+    }
+    const currentForLimit = current
     const prepared = this.prepareBody(content, name, currentForLimit, 'skill')
     if (!prepared.ok) {
       if (prepared.validation && exceedsContentLimit(content, this.limits.maxSkillContentChars)) await this.recordHardCapHit(name, content.length, 'update')
       return { ok: false, message: prepared.message }
-    }
-    let current: string | null
-    try {
-      current = await this.io.readText(path)
-    } catch (error) {
-      return anchor !== undefined ? anchorUnverifiable(name, null) : unreadableTarget(name, error)
     }
     const verdict = anchorVerdict(anchor, current)
     if (verdict !== 'match') return anchorRefusal(name, verdict)
@@ -2272,7 +2293,7 @@ export class SkillLibrary {
     }
     const onDisk = prepared.onDisk
     let historyWarning: string | undefined
-    const unit = this.commitUnit({
+    const result = await this.applyOrCollect(prepare, () => this.commitUnit({
       limits: { maxSkillFileBytes: Number.MAX_SAFE_INTEGER, maxSkillContentChars: Number.MAX_SAFE_INTEGER },
       lock: this.lockPort(),
       targetKeys: ['skill::' + name, skillNamespaceKey(name)],
@@ -2281,7 +2302,7 @@ export class SkillLibrary {
         committed: async event => {
           const op = event.ops[0]
           if (op === undefined) return
-          historyWarning = await this.audit(name, 'update', op.before, op.after, 'updated', undefined, event.unitId, { sources: [{ skill: name }] }, origin, true)
+          historyWarning = await this.audit(name, 'update', op.before, op.after, 'updated', undefined, event.unitId, { sources: [{ skill: name }] }, origin, true, change)
           this.notifyMutation({ action: 'update', name, skillDir: dir })
         },
       },
@@ -2289,8 +2310,7 @@ export class SkillLibrary {
       // C1-03: pin/archive protection is re-read while the unit lease is held;
       // the pre-check outside the lease is not the last word.
       validateLocked: async () => { const protection = await this.writeProtection(name, origin); return protection === null ? null : `技能「${name}」受保护（${protection}）。` },
-    })
-    const result = await unit.apply({
+    }), {
       name,
       origin,
       roots: [{ name, protection: 'write' }],
@@ -2310,14 +2330,14 @@ export class SkillLibrary {
     return { ok: true, message: `技能「${name}」已更新。${warning}${retention === null ? '' : '\n' + retention}`, path: dir, after: onDisk, ...(prepared.norm.changed ? { normalizedFrontmatterFields: prepared.norm.fields } : {}), ...(historyWarning === undefined ? {} : { warnings: [historyWarning] }) }
   }
 
-  async patch(rawName: string, oldString: string, newString: string, filePath = '', replaceAll = false, origin: WriteOrigin = this.authority.origin, anchor?: WriteAnchor): Promise<SkillActionResult> {
+  async patch(rawName: string, oldString: string, newString: string, filePath = '', replaceAll = false, origin: WriteOrigin = this.authority.origin, anchor?: WriteAnchor, change?: ChangeSummary, prepare?: PreparedWriteSink): Promise<SkillActionResult> {
     await this.ensureRecovered()
     // One trim per entry: paths (dirOf), validation and messages all see the same name.
     const name = rawName.trim()
     // F-208: the whole read→patch→write runs under the per-target in-process
     // lock so two concurrent patches on one skill never interleave.
     const key = 'skill::' + name + (filePath === '' ? '' : '::' + filePath.replace(/\\/g, '/'))
-    return await this.rootGate.read(() => this.withTarget(key, () => this.patchCore(name, oldString, newString, filePath, replaceAll, origin, anchor)))
+    return await this.rootGate.read(() => this.withTarget(key, () => this.patchCore(name, oldString, newString, filePath, replaceAll, origin, anchor, change, prepare)))
   }
 
   /**
@@ -2331,12 +2351,17 @@ export class SkillLibrary {
    * @param origin - write face.
    * @returns the normalized result, with before/after body sizes.
    */
-  async patchSection(rawName: string, edit: SkillSectionEdit, origin: WriteOrigin = this.authority.origin, anchor?: WriteAnchor): Promise<SkillActionResult> {
+  async patchSection(rawName: string, edit: SkillSectionEdit, origin: WriteOrigin = this.authority.origin, anchor?: WriteAnchor, change?: ChangeSummary, prepare?: PreparedWriteSink): Promise<SkillActionResult> {
     await this.ensureRecovered()
-    return await this.patchSectionCore(rawName.trim(), edit, origin, anchor)
+    const name = rawName.trim()
+    // G6-WRITE-READS: the section read and the update that commits it now share
+    // ONE locked read (the per-target lock was taken only inside `update` before,
+    // so the body was read twice). The update's unit transaction still compares
+    // the pre-read bytes under its own lock, so the CAS authority is unchanged.
+    return await this.rootGate.read(() => this.withTarget('skill::' + name, () => this.patchSectionCore(name, edit, origin, anchor, change, prepare)))
   }
 
-  private async patchSectionCore(name: string, edit: SkillSectionEdit, origin: WriteOrigin, anchor?: WriteAnchor): Promise<SkillActionResult> {
+  private async patchSectionCore(name: string, edit: SkillSectionEdit, origin: WriteOrigin, anchor?: WriteAnchor, change?: ChangeSummary, prepare?: PreparedWriteSink): Promise<SkillActionResult> {
     const badName = this.badName(name)
     if (badName) return { ok: false, message: badName }
     if (typeof edit.heading !== 'string' || edit.heading.trim() === '') return { ok: false, message: '章节改写需要非空 heading。' }
@@ -2355,7 +2380,9 @@ export class SkillLibrary {
     if (!projected.ok) return { ok: false, message: projected.message }
     const finalMd = projected.markdown
     if (projected.noop) return { ok: true, message: `技能「${name}」未变更：章节内容一致，未写入。`, noop: true, path: dir, after: md }
-    const result = await this.update(name, finalMd, origin, { sha256: contentHash(md) })
+    // The locked read above IS the update's body: pass it instead of re-reading
+    // (the update wrapper would take the same per-target lock again).
+    const result = await this.updateCore(name, finalMd, origin, { sha256: contentHash(md) }, md, change, prepare)
     if (!result.ok) return result
     return { ok: true, message: `已更新「${name}」的「${edit.heading}」章节（正文 ${md.length} → ${finalMd.length} 字符）。`, path: dir, ...(result.after === undefined ? {} : { after: result.after }), ...(result.warnings === undefined ? {} : { warnings: result.warnings }) }
   }
@@ -2368,6 +2395,8 @@ export class SkillLibrary {
     replaceAll: boolean,
     origin: WriteOrigin,
     anchor?: WriteAnchor,
+    change?: ChangeSummary,
+    prepare?: PreparedWriteSink,
   ): Promise<SkillActionResult> {
     // P1-1 (v14): patch was the ONE path-building mutator without the name
     // guard — `name = '../outside'` plus a `file_path` escaped the skills root
@@ -2485,21 +2514,20 @@ export class SkillLibrary {
     }
     const onDisk = outcome.write
     let historyWarning: string | undefined
-    const unit = this.commitUnit({
+    const result = await this.applyOrCollect(prepare, () => this.commitUnit({
       limits: { maxSkillFileBytes: Number.MAX_SAFE_INTEGER, maxSkillContentChars: Number.MAX_SAFE_INTEGER },
       lock: this.lockPort(),
       targetKeys: [filePath === '' ? 'skill::' + name : 'skill::' + name + '::' + filePath.replace(/\\/g, '/'), skillNamespaceKey(name)],
       ...(this.transact === undefined ? {} : { transact: this.transact }),
       hooks: {
         committed: async event => {
-          historyWarning = await this.audit(name, 'patch', outcome.audit?.before ?? current, event.ops[0]?.after ?? onDisk, outcome.audit?.summary ?? `patched ${patchLabel}`, filePath === '' ? undefined : filePath, event.unitId, { sources: [{ skill: name }] }, origin, true)
+          historyWarning = await this.audit(name, 'patch', outcome.audit?.before ?? current, event.ops[0]?.after ?? onDisk, outcome.audit?.summary ?? `patched ${patchLabel}`, filePath === '' ? undefined : filePath, event.unitId, { sources: [{ skill: name }] }, origin, true, change)
           this.notifyMutation({ action: 'patch', name, skillDir: dir })
         },
       },
       validateWrite: op => op.kind === 'write' ? this.contentThreatBlock(op.content) : null,
       validateLocked: async () => { const protection = await this.writeProtection(name, origin); return protection === null ? null : `技能「${name}」受保护（${protection}）。` },
-    })
-    const result = await unit.apply({
+    }), {
       name,
       origin,
       roots: [{ name, protection: 'write' }],
@@ -2606,7 +2634,7 @@ export class SkillLibrary {
   /** Mark merge-absorbed sources archived in the usage sidecar (FR-DATA-07). */
   private async foldArchivedUsage(sources: readonly string[], at: string): Promise<void> {
     try {
-      await mutateUsage(this.root, this.io, map => {
+      await this.sidecars.mutateUsage(map => {
         for (const name of sources) {
           const record = getRecord(map, name)
           record.state = 'archived'
@@ -3980,17 +4008,19 @@ export class SkillLibrary {
    * returns before/after/version in the next phase.
    */
   async apply(plan: SkillWritePlan): Promise<SkillWriteResult> {
+    // SYS-G9-PENDING: one executable form for apply and preview — an extract op is
+    // lowered into the file writes it means, with the same staged CAS baselines.
+    plan = expandSkillWritePlan(plan)
     const op = plan.ops[0]
     if (op === undefined) return { ok: false, message: 'skill write plan is empty', outcomes: [] }
-    if (plan.ops.length > 1) {
-      return plan.summary === undefined || plan.summary === ''
-        ? await this.applyMulti(plan)
-        : await PLAN_SUMMARY.run(plan.summary, () => this.applyMulti(plan))
-    }
-    const result = plan.summary === undefined || plan.summary === ''
-      ? await this.applyOne(op, plan.origin)
-      : await PLAN_SUMMARY.run(plan.summary, () => this.applyOne(op, plan.origin))
-    const target = op.kind === 'createSkill' ? skillBodyTarget(op.skill) : op.target
+    // SYS-G6-APPLYMULTI: the plan summary travels as a VALUE through the one
+    // change parameter, not through an AsyncLocalStorage side channel.
+    const change: ChangeSummary | undefined = plan.summary === undefined || plan.summary === ''
+      ? undefined
+      : { text: plan.summary, source: 'model' }
+    if (plan.ops.length > 1) return await this.applyMulti(plan, change)
+    const result = await this.applyOne(op, plan.origin, change)
+    const target = planTargetOf(op)
     const outcomes = result.ok && result.after !== undefined
       ? [{ op, target, after: result.after, version: result.after === null ? '' : contentHash(result.after) }]
       : []
@@ -4008,12 +4038,15 @@ export class SkillLibrary {
 
   /**
    * Commit a multi-op plan as one atomic unit. Each op is first prepared by the
-   * existing single-op mutator in a collector context (so its validation and
-   * anchor/CAS checks stay the source of truth), then all collected writes are
-   * handed to ONE UnitKernel. Any preparation failure or stale anchor leaves
-   * every target untouched.
+   * existing single-op mutator with an EXPLICIT collector (so its validation and
+   * anchor/CAS checks stay the source of truth and nothing is written yet), then
+   * all collected writes are handed to ONE UnitKernel. Any preparation failure or
+   * stale anchor leaves every target untouched.
+   * @param plan - the multi-op plan.
+   * @param planChange - the plan's model summary, already shaped as a change.
+   * @returns the applied plan's outcomes.
    */
-  private async applyMulti(plan: SkillWritePlan): Promise<SkillWriteResult> {
+  private async applyMulti(plan: SkillWritePlan, planChange?: ChangeSummary): Promise<SkillWriteResult> {
     const creating = plan.ops.find(op =>
       op.kind === 'createSkill'
       || (op.kind === 'write' && op.target.relPath === '' && op.expect.kind === 'absent' && op.create !== false))
@@ -4023,20 +4056,16 @@ export class SkillLibrary {
     if (creating !== undefined && (plan.origin !== 'foreground' || (creating.kind === 'createSkill' && creating.managed === true))) {
       return { ok: false, message: 'multi-op plans cannot create a managed/non-foreground skill; create it in its own plan first', outcomes: [] }
     }
-    const sink: PlanSink = { writes: [] }
+    const sink: PreparedWriteSink = { writes: [] }
     const results: SkillActionResult[] = []
     const writeCounts: number[] = []
-    const refusal = await PLAN_SINK.run(sink, async () => {
-      for (const op of plan.ops) {
-        const start = sink.writes.length
-        const result = await this.applyOne(op, plan.origin)
-        results.push(result)
-        writeCounts.push(sink.writes.length - start)
-        if (!result.ok) return result
-      }
-      return undefined
-    })
-    if (refusal !== undefined) return { ok: false, message: refusal.message, outcomes: [], ...(refusal.stale === true ? { stale: true as const } : {}) }
+    for (const op of plan.ops) {
+      const start = sink.writes.length
+      const result = await this.applyOne(op, plan.origin, undefined, sink)
+      results.push(result)
+      writeCounts.push(sink.writes.length - start)
+      if (!result.ok) return { ok: false, message: result.message, outcomes: [], ...(result.stale === true ? { stale: true as const } : {}) }
+    }
     if (new Set(sink.writes.map(write => write.target)).size !== sink.writes.length) {
       return { ok: false, message: 'multi-op plan targets the same path more than once', outcomes: [] }
     }
@@ -4046,7 +4075,7 @@ export class SkillLibrary {
         message: '没有写入变更。',
         outcomes: plan.ops.map((op, index) => ({
           op,
-          target: op.kind === 'createSkill' ? skillBodyTarget(op.skill) : op.target,
+          target: planTargetOf(op),
           ...(results[index]?.after === undefined ? {} : { after: results[index]!.after }),
           noop: true,
         })),
@@ -4073,8 +4102,9 @@ export class SkillLibrary {
             const auditAction = plan.auditAction ?? write.auditAction
             // The plan's own identity: one multi-file action (restructure) is ONE
             // history verb, and its host fallback summary must stay host-sourced.
+            // The model summary (when the plan has one) wins over it.
             const hostSummary = plan.hostSummary === undefined ? undefined : { text: plan.hostSummary, source: 'host' as const }
-            await this.audit(write.skill, auditAction, before, after, plan.hostSummary ?? write.auditSummary, write.path, event.unitId, { sources: [{ skill: write.skill }] }, plan.origin, true, hostSummary)
+            await this.audit(write.skill, auditAction, before, after, plan.hostSummary ?? write.auditSummary, write.path, event.unitId, { sources: [{ skill: write.skill }] }, plan.origin, true, planChange ?? hostSummary)
             this.notifyMutation({ action: auditAction, name: write.skill, skillDir: this.dirOf(write.skill), ...(write.path === undefined ? {} : { file: write.target }) })
           }
         },
@@ -4101,7 +4131,7 @@ export class SkillLibrary {
         const after = results[index]?.after
         return {
           op,
-          target: op.kind === 'createSkill' ? skillBodyTarget(op.skill) : op.target,
+          target: planTargetOf(op),
           ...(after === undefined ? {} : { after }),
           ...(typeof after === 'string' ? { version: contentHash(after) } : {}),
           noop: true,
@@ -4110,7 +4140,7 @@ export class SkillLibrary {
       const write = sink.writes[cursor++]!
       return {
         op,
-        target: op.kind === 'createSkill' ? skillBodyTarget(op.skill) : op.target,
+        target: planTargetOf(op),
         before: write.expected,
         after: write.content,
         version: write.content === null ? '' : contentHash(write.content),
@@ -4124,22 +4154,22 @@ export class SkillLibrary {
     }
   }
 
-  private async applyOne(op: SkillWriteOp, origin: WriteOrigin): Promise<SkillActionResult> {
+  private async applyOne(op: SkillWriteOp, origin: WriteOrigin, change?: ChangeSummary, prepare?: PreparedWriteSink): Promise<SkillActionResult> {
     switch (op.kind) {
       case 'createSkill':
-        return await this.create(op.skill, op.content, origin, op.managed === true ? { managed: true } : {})
+        return await this.create(op.skill, op.content, origin, { ...(op.managed === true ? { managed: true } : {}), ...(change === undefined ? {} : { change }) }, prepare)
       case 'write': {
         if (op.target.relPath === '') {
           if (op.expect.kind === 'absent') {
-            if (op.create !== false) return await this.create(op.target.skill, op.content, origin)
-            return await this.update(op.target.skill, op.content, origin, { absent: true })
+            if (op.create !== false) return await this.create(op.target.skill, op.content, origin, change === undefined ? {} : { change }, prepare)
+            return await this.update(op.target.skill, op.content, origin, { absent: true }, change, prepare)
           }
-          return await this.update(op.target.skill, op.content, origin, { sha256: op.expect.version })
+          return await this.update(op.target.skill, op.content, origin, { sha256: op.expect.version }, change, prepare)
         }
         const anchor: WriteAnchor = op.expect.kind === 'absent'
           ? { absent: true }
           : { sha256: op.expect.version }
-        return await this.writeSupportFile(op.target.skill, op.target.relPath, op.content, origin, anchor)
+        return await this.writeSupportFile(op.target.skill, op.target.relPath, op.content, origin, anchor, change, prepare)
       }
       case 'patch': {
         const anchor: WriteAnchor = op.expect.kind === 'absent' ? { absent: true } : { sha256: op.expect.version }
@@ -4151,6 +4181,8 @@ export class SkillLibrary {
           op.replaceAll,
           origin,
           anchor,
+          change,
+          prepare,
         )
       }
       case 'patchSection':
@@ -4159,7 +4191,29 @@ export class SkillLibrary {
           op.section,
           origin,
           op.expect.kind === 'absent' ? { absent: true } : { sha256: op.expect.version },
+          change,
+          prepare,
         )
+      case 'archive': {
+        // SYS-G9-PENDING: delete is a plan op with explicit CAS, not a separate
+        // `staged_tree_sha256` mechanism. Both checks are the same ones the old
+        // replay did: body anchor (better message) then the whole-skill tree.
+        const current = await this.read(op.skill)
+        if (op.expect !== undefined) {
+          if (current === null) return { ok: false, message: `技能「${op.skill}」不存在。` }
+          if (contentHash(current) !== op.expect.version) return { ok: false, message: `技能「${op.skill}」在暂存之后发生了变化；请重新暂存后再批准。`, stale: true }
+        }
+        if (op.treeDigest !== undefined) {
+          const digest = await skillTreeDigest(this, [op.skill])
+          if (digest === undefined) return { ok: false, message: `技能「${op.skill}」的文件读不全，无法确认暂存版本；请刷新后重新暂存。`, stale: true }
+          if (digest !== op.treeDigest) return { ok: false, message: `技能「${op.skill}」的支撑文件在暂存之后发生了变化；请重新暂存后再批准。`, stale: true }
+        }
+        return await this.archive(op.skill, {
+          ...(op.absorbedInto === undefined ? {} : { absorbedInto: op.absorbedInto }),
+          ...(op.reason === undefined ? {} : { reason: op.reason }),
+          ...(op.allowBundled === undefined ? {} : { allowBundled: op.allowBundled }),
+        }, origin, change)
+      }
       case 'remove':
         if (op.target.relPath === '') {
           return { ok: false, message: 'removing SKILL.md must use the structural archive path, not a plan remove' }
@@ -4170,7 +4224,13 @@ export class SkillLibrary {
           origin,
           op.expect.kind === 'absent' ? { absent: true } : { sha256: op.expect.version },
           op.unitId,
+          change,
+          prepare,
         )
+      case 'extract':
+        // `apply` lowers every extract op before dispatch; reaching this case
+        // means a caller hand-built a plan and bypassed that form.
+        return { ok: false, message: 'extract op must be lowered by expandSkillWritePlan before apply' }
     }
   }
 
@@ -4180,10 +4240,12 @@ export class SkillLibrary {
     content: string,
     origin: WriteOrigin = this.authority.origin,
     anchor?: WriteAnchor,
+    change?: ChangeSummary,
+    prepare?: PreparedWriteSink,
   ): Promise<SkillActionResult> {
     const name = rawName.trim()
     const key = 'skill::' + name + '::' + filePath.replace(/\\/g, '/')
-    return await this.rootGate.read(() => this.withTarget(key, () => this.writeSupportFileCore(name, filePath, content, origin, anchor)))
+    return await this.rootGate.read(() => this.withTarget(key, () => this.writeSupportFileCore(name, filePath, content, origin, anchor, change, prepare)))
   }
 
   private async writeSupportFileCore(
@@ -4192,11 +4254,13 @@ export class SkillLibrary {
     content: string,
     origin: WriteOrigin,
     anchor?: WriteAnchor,
+    change?: ChangeSummary,
+    prepare?: PreparedWriteSink,
   ): Promise<SkillActionResult> {
     const badName = this.badName(name)
     if (badName) return { ok: false, message: badName }
     const dir = this.dirOf(name)
-    const pendingCreate = PLAN_SINK.getStore()?.writes.some(write => write.skill === name && write.path === undefined && write.expected === null) === true
+    const pendingCreate = prepare?.writes.some(write => write.skill === name && write.path === undefined && write.expected === null) === true
     if (!pendingCreate && !await this.io.exists(join(dir, 'SKILL.md'))) return { ok: false, message: `技能「${name}」不存在。` }
     const protection = await this.writeProtection(name, origin)
     if (protection) return { ok: false, message: `技能「${name}」受保护（${protection}）。` }
@@ -4223,7 +4287,7 @@ export class SkillLibrary {
     if (current !== null && content.trimEnd() === current.trimEnd()) {
       return { ok: true, message: `支撑文件「${filePath}」未变更：提供的内容与当前文件一致，未写入。`, noop: true, path: target, after: current }
     }
-    const unit = this.commitUnit({
+    const result = await this.applyOrCollect(prepare, () => this.commitUnit({
       limits: { maxSkillFileBytes: Number.MAX_SAFE_INTEGER, maxSkillContentChars: Number.MAX_SAFE_INTEGER },
       serial: this.serial,
       lock: this.lockPort(),
@@ -4233,13 +4297,12 @@ export class SkillLibrary {
         committed: async event => {
           const op = event.ops[0]
           if (op === undefined) return
-          await this.audit(name, 'write_file', op.before, op.after, `wrote ${filePath}`, filePath, event.unitId, undefined, origin, true)
+          await this.audit(name, 'write_file', op.before, op.after, `wrote ${filePath}`, filePath, event.unitId, undefined, origin, true, change)
           this.notifyMutation({ action: 'write_file', name, skillDir: dir, file: target })
         },
       },
       validateWrite: op => op.kind === 'write' ? this.contentThreatBlock(op.content) : null,
-    })
-    const result = await unit.apply({
+    }), {
       name,
       origin,
       roots: [{ name, protection: 'write' }],
@@ -4260,9 +4323,11 @@ export class SkillLibrary {
     origin: WriteOrigin = this.authority.origin,
     anchor?: WriteAnchor,
     unitId?: string,
+    change?: ChangeSummary,
+    prepare?: PreparedWriteSink,
   ): Promise<SkillActionResult> {
     const key = 'skill::' + rawName.trim() + '::' + filePath.replace(/\\/g, '/')
-    return await this.rootGate.read(() => this.withTarget(key, () => this.removeSupportFileCore(rawName.trim(), filePath, origin, anchor, unitId)))
+    return await this.rootGate.read(() => this.withTarget(key, () => this.removeSupportFileCore(rawName.trim(), filePath, origin, anchor, unitId, change, prepare)))
   }
 
   private async removeSupportFileCore(
@@ -4271,6 +4336,8 @@ export class SkillLibrary {
     origin: WriteOrigin,
     anchor?: WriteAnchor,
     unitId?: string,
+    change?: ChangeSummary,
+    prepare?: PreparedWriteSink,
   ): Promise<SkillActionResult> {
     const badName = this.badName(name)
     if (badName) return { ok: false, message: badName }
@@ -4291,27 +4358,14 @@ export class SkillLibrary {
       return { ok: false, message: `"${filePath}" is not a readable regular file — remove the files inside it one by one.` }
     }
     const before = beforeProbe.value
-    let verdict = anchorVerdict(anchor, before)
-    const planSink = PLAN_SINK.getStore()
-    if (planSink !== undefined && verdict === 'match') {
-      planSink.writes.push({
-        target,
-        expected: before,
-        content: null,
-        skill: name,
-        path: filePath.replace(/\\/g, '/'),
-        auditAction: 'remove_file',
-        auditSummary: 'removed ' + filePath,
-      })
-      return { ok: true, message: '支撑文件「' + filePath + '」已从「' + name + '」移除。', path: target, after: null }
-    }
+    const verdict = anchorVerdict(anchor, before)
     if (verdict !== 'match') return anchorRefusalFile(name, filePath, verdict)
     void unitId
     // C2a-07: the single-support-file remove used to delete through the raw
     // backend — no unit journal, no rollback snapshot, a different lock shape.
     // It now rides the SAME UnitKernel commit as writeSupportFile, so the
     // remove is recoverable and audited at the one commit point.
-    const unit = this.commitUnit({
+    const result = await this.applyOrCollect(prepare, () => this.commitUnit({
       limits: { maxSkillFileBytes: Number.MAX_SAFE_INTEGER, maxSkillContentChars: Number.MAX_SAFE_INTEGER },
       serial: this.serial,
       lock: this.lockPort(),
@@ -4321,12 +4375,11 @@ export class SkillLibrary {
         committed: async event => {
           const op = event.ops[0]
           if (op === undefined) return
-          await this.audit(name, 'remove_file', op.before, null, `removed ${filePath}`, filePath, event.unitId, undefined, origin, true)
+          await this.audit(name, 'remove_file', op.before, null, `removed ${filePath}`, filePath, event.unitId, undefined, origin, true, change)
           this.notifyMutation({ action: 'remove_file', name, skillDir: dir, file: target })
         },
       },
-    })
-    const result = await unit.apply({
+    }), {
       name,
       origin,
       roots: [{ name, protection: 'write' }],
@@ -4512,11 +4565,14 @@ export class SkillLibrary {
       // Sidecar co-snapshot: a rollback that restores the tree but leaves the
       // post-archival usage/suppression state behind would immediately let the
       // curator re-decide on stale records (rollback integrity).
+      // SYS-G4-R7: the bodies come from the sidecar PORT (a v2 home keeps them
+      // in the store domains); the snapshot itself stays a real directory, so
+      // the backup remains readable by an operator and restorable by this code.
       const sidecars: string[] = []
-      for (const sidecar of [usageFile(this.root), suppressedFile(this.root)]) {
-        if (await this.io.exists(sidecar)) {
-          const name = basename(sidecar)
-          await this.io.copy(sidecar, join(dest, name))
+      for (const name of ['.usage.json', '.curator-suppressed.json']) {
+        const text = await this.sidecars.read(name)
+        if (text !== null) {
+          await this.io.writeText(join(dest, name), text)
           sidecars.push(name)
         }
       }
@@ -4965,7 +5021,10 @@ export class SkillLibrary {
       console.warn('skill-store: snapshot restore will delete ' + String(doomed.length) + ' live entr(y|ies) the snapshot does not declare: ' + doomed.join(', '))
     }
     for (const entry of doomed) {
-      await this.io.remove(join(this.root, entry))
+      // SYS-G4-R7: a sidecar body has no live file under a v2 home; the port
+      // owns dropping it (usage is derived data, suppressed follows the manifest).
+      if (this.sidecars.owns(entry)) await this.sidecars.remove(entry)
+      else await this.io.remove(join(this.root, entry))
     }
     // P2-3 (v19): `manifest` is non-null here — the refusal above precedes the
     // clear, so this branch cannot leave an emptied tree behind.
@@ -4973,7 +5032,10 @@ export class SkillLibrary {
       await this.io.copy(join(snapshotPath, name), join(this.root, name))
     }
     for (const sidecar of manifest.sidecars) {
-      await this.io.copy(join(snapshotPath, sidecar), join(this.root, sidecar))
+      // The snapshot body is a real file; the live sidecar goes through the port.
+      const text = await this.io.readText(join(snapshotPath, sidecar))
+      if (text === null) throw new Error(`snapshot restore refused: the manifest declares sidecar "${sidecar}" but the snapshot does not carry it`)
+      await this.sidecars.write(sidecar, text)
     }
     {
       // Archive is part of the whole-state rollback: a snapshot that carried
@@ -5036,21 +5098,18 @@ export interface NewSkillLibraryOptions {
 export function newSkillLibrary(options: NewSkillLibraryOptions): SkillLibrary {
   const { config, io, limits, ctx, transact, threatExemptLabels, authority } = options
   const root = resolveSkillsRoot(config ?? {})
-  let effectiveIo = io
+  let sidecars: SkillSidecars | undefined
   let library: SkillLibrary | undefined
   let treePublisher: ((unitId: string, files: readonly TreeManifestFile[]) => Promise<void>) | undefined
   let treeManifestRecoverer: (() => Promise<void>) | undefined
-  // R4: the usage and curator-suppressed sidecars live beside the skill tree.
-  // Under the explicit v2 marker they are one domain each; the wrapper delegates
-  // every real skill path to the base seam, so the library code is unchanged.
+  // R4/SYS-G4-R7: the usage and curator-suppressed sidecars live beside the skill
+  // tree under a legacy home; under the explicit v2 marker each is one domain and
+  // the library takes the domain port — no path-mapping IO wrapper sits in between.
   const home = evolutionHome()
   if (ctx !== undefined && isStoreV2Active(home)) {
     const service = ctx.get?.('evolutionStore') as StoreService | undefined
     if (service === undefined) throw new Error('skill-store: evolutionStore service is required while the v2 store is active')
-    effectiveIo = scopedTextIO(
-      scopedTextIO(io, { path: usageFile(root), domain: 'usage', service }),
-      { path: suppressedFile(root), domain: 'suppressed', service },
-    )
+    sidecars = storeSkillSidecars(root, service, io)
     treePublisher = async (unitId) => {
       // Full manifest per unit: the head's tree ref is the complete tree, not
       // just the last unit's delta. Read the tree at publish time, after the
@@ -5076,7 +5135,7 @@ export function newSkillLibrary(options: NewSkillLibraryOptions): SkillLibrary {
   }
   const created = new SkillLibrary(
     root,
-    effectiveIo,
+    io,
     limits,
     ctx ? (event) => { emitEvolution(ctx, 'evolution/skill-mutated', event) } : undefined,
     transact,
@@ -5094,6 +5153,7 @@ export function newSkillLibrary(options: NewSkillLibraryOptions): SkillLibrary {
     // fail closed at first write. A ctx-composed row resolves the authority at
     // use time; if it is still absent, the documented file fallback applies.
     ctx === undefined,
+    sidecars,
   )
   library = created
   return created

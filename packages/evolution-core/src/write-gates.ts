@@ -117,6 +117,8 @@ export interface SkillWriteGateServices {
   readonly confirmTimeoutSeconds?: number
   /** Lazily read the target's own words for the confirmation card. */
   readonly describeTarget?: (() => Promise<ConfirmContext | undefined>) | undefined
+  /** SYS-G7-CROSSSOURCE: the cross-source facts for THIS write (one observation). */
+  readonly crossSource?: CrossSourceGate | undefined
 }
 
 /**
@@ -141,6 +143,7 @@ export function skillWriteGateContext(
     ...(services.confirmMode === undefined ? {} : { confirmMode: services.confirmMode }),
     ...(services.confirmTimeoutSeconds === undefined ? {} : { confirmTimeoutSeconds: services.confirmTimeoutSeconds }),
     ...(services.describeTarget === undefined ? {} : { describeTarget: services.describeTarget }),
+    ...(services.crossSource === undefined ? {} : { crossSource: services.crossSource }),
     warn: services.warn,
   }
 }
@@ -176,6 +179,39 @@ export interface WriteGateContext {
    * shipped seam latches once per PROCESS, because the conditions it reports (no question service,
    * an unreadable session log) belong to the deployment, not to one write. */
   readonly warn: (message: string) => void
+  /**
+   * SYS-G7-CROSSSOURCE: the cross-source gate's facts. The caller supplies ONE catalog
+   * observation for the whole write (memoized there) plus the roots the write touches, so
+   * the tool path and the approval replay run the SAME rule and pay ONE catalog pass no
+   * matter how many skills an extract writes. Absent = no catalog service mounted; the gate
+   * is skipped exactly as the old soft probe did.
+   */
+  readonly crossSource?: CrossSourceGate | undefined
+}
+
+/** One catalog observation for a cross-source check, produced at most once per write. */
+export type CrossSourceObservation =
+  | { readonly kind: 'unknown'; readonly reason: string }
+  | {
+    readonly kind: 'read'
+    /** The higher-priority catalog winner for a root, when it is NOT the family copy. */
+    winnerOf(name: string): { readonly source: string; readonly provider: string } | undefined
+  }
+
+/** What the cross-source gate reads: the roots, the deployment's posture and one observation. */
+export interface CrossSourceGate {
+  /** The skills this write targets (extract: source AND owner). */
+  readonly roots: readonly string[]
+  /** `skillWriteConfirm`-style posture: refuse on a mismatch, or warn and continue. */
+  readonly strict: boolean
+  /** True on the approval replay: the refusal says the ranking may have moved. */
+  readonly replay?: boolean | undefined
+  /** One memoized catalog observation, shared with the caller's duplicate hint. */
+  observe(): Promise<CrossSourceObservation>
+  /** Report a non-strict mismatch/unreadable view WITHOUT consuming the shared
+   * gate-warning latch (the old cross-source check had its own latch; a host with
+   * no catalog must not silence the read-before-write warning). */
+  readonly warn?: ((message: string) => void) | undefined
 }
 
 /** The arguments a gate reads, with the string-valued ones narrowed once by the runner. */
@@ -453,8 +489,48 @@ const HUMAN_CONFIRM: WriteGate = {
   },
 }
 
+/**
+ * Cross-source mismatch (OPT-19): the platform catalog may resolve the SAME name to a
+ * higher-rank source (project-dsh / project-agents / custom all outrank the family tree), so a
+ * write would land on bytes the catalog never serves while both sides report success. The
+ * caller supplies ONE catalog observation and every root the write touches (an extract writes
+ * source AND owner — T1-04); under `strictCrossSource` the write is refused, otherwise the
+ * mismatch is warned and the write continues (the historical soft posture).
+ *
+ * The probe is the CALLER's (the platform catalog is its seam, not core's): an unmounted
+ * catalog answers `unknown`, which warns and proceeds — never a silent pass.
+ */
+const CROSS_SOURCE: WriteGate = {
+  id: 'cross-source',
+  appliesTo: ['admission', 'execution'],
+  run: async ({ crossSource, warn }) => {
+    if (crossSource === undefined) return null
+    const observation = await crossSource.observe()
+    if (observation.kind === 'unknown') {
+      // v39: the check could not run — under strict posture that is a REFUSAL,
+      // because "could not check" must never read as "checked and clean".
+      if (crossSource.strict) {
+        const root = crossSource.roots[0] ?? ''
+        return crossSource.replay === true
+          ? `Refused: the cross-source check could not be performed — ${observation.reason}. Reject this staged write, fix the catalog view, and re-stage "${root}".`
+          : `Refused: the cross-source check could not be performed — ${observation.reason}. Fix the catalog view (or drop strictCrossSource) before writing "${root}".`
+      }
+      ;(crossSource.warn ?? warn)(`skill_manage: the cross-source check could not run for this call (${observation.reason}); the write is allowed.`)
+      return null
+    }
+    for (const root of crossSource.roots) {
+      const winner = observation.winnerOf(root)
+      if (winner === undefined) continue
+      const message = `skill "${root}" resolves to a higher-priority "${winner.source}" skill (provider "${winner.provider}"); this write lands on the family copy, which the catalog does NOT serve — edit the "${winner.source}" copy or rename.`
+      if (crossSource.strict) return 'Refused: ' + message + (crossSource.replay === true ? '（在批准时重新检查：该写入暂存期间目录排名发生了变化）' : '')
+      ;(crossSource.warn ?? warn)('skill_manage: ' + message)
+    }
+    return null
+  },
+}
+
 /** The sequence, in order. A gate whose `appliesTo` omits the asking point is skipped. */
-const GATES: readonly WriteGate[] = [ARGUMENT_SHAPE, MISSING_ARGS, POLICY_PROTECTION, READ_BEFORE_WRITE, HUMAN_CONFIRM]
+const GATES: readonly WriteGate[] = [ARGUMENT_SHAPE, MISSING_ARGS, CROSS_SOURCE, POLICY_PROTECTION, READ_BEFORE_WRITE, HUMAN_CONFIRM]
 
 /**
  * Run the sequence for one write attempt.

@@ -1,3 +1,10 @@
+## 0.66.0 (2026-12-08) — 106 P1 全关、P2 处置、SYS 收口与真实宿主门
+
+- 0.66 架构/实现优化：106 条 P1 全部关闭（含 G1–G15 分组交付）；167 条 P2 逐条处置。
+- 核心机制收敛：单一命令分发/parser、maintain 抽出、单 store/单 ticket/单状态基座、单 a11y 实现、按域反馈、row cells 客户端计算、安装器单读/单事务入口、发布证据独立重算。
+- 安装与发布：installer 单次 manifest 读、release 载荷谓词共享、release gates 独立 job 重算；registry fresh profile 验收。
+- 行为注记：fence 判定改为 CommonMark 长度感知；read 失败只渲染分类失败块；merge 行动作单入口（DCR-28）；history wire 不再下发 cells（DCR-35）；G16 包重命名取消（DCR-34，见历史判据）。
+
 ## 0.65.0 (2026-12-06) — G1–G8 全部关闭：63/63，独立证据与门禁收口
 
 - G1 kernel contracts；G2 canonical/bounded；G3 skill write/approval；G4 merge transaction；G5 review/ledger；G6 surface/UI；G7 install transaction；G8 evidence/release。

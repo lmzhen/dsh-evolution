@@ -36,6 +36,7 @@ const validateSpikeEvidence = validateSpikeEvidenceRaw as (spike: unknown, where
 const run = promisify(execFile)
 const script = fileURLToPath(new URL('../../scripts/verify-release-evidence.mjs', import.meta.url))
 const assembleScript = fileURLToPath(new URL('../../scripts/assemble-release-evidence.mjs', import.meta.url))
+const recomputeScript = fileURLToPath(new URL('../../scripts/recompute-release-gates.mjs', import.meta.url))
 const FAMILY_VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version
 const PLATFORM_LINE = { version: '0.2.2-rc.5', floor: '0.2.2-rc.5', cohort: ['0.2.2-rc.5'], contract: 1, peersRange: '0.2.2-rc.5', enginesRange: '0.2.2-rc.5', upstreamRef: 'dsh-v0.2.2-rc.5' }
 
@@ -83,6 +84,9 @@ interface EvidenceDoc {
   ciFace?: { workflowRef: string }
   traceability?: { covered: number }
   artifacts?: { count: number; files: Array<{ name: string; sha256: string }> }
+  // SYS-G15-EVIDENCE: the CI-injected attestation fields the assembly carries.
+  evidenceStatus?: string
+  generatedAt?: string
 }
 
 interface ExecFailure { code?: number; stdout?: string; stderr?: string }
@@ -204,11 +208,20 @@ describe('release-evidence schema v2', () => {
       const dist = join(dir, 'dist')
       await mkdir(dist)
       await writeFile(join(dist, 'family.tgz'), 'inherited artifact', 'utf8')
+      // SYS-G15-EVIDENCE: the release planes are recomputed inputs now, and the
+      // instant/status are CI-injected; the spike-family mismatch must still be
+      // the refusal this case guards.
+      const gatesPath = join(dir, 'release-gates.json')
+      const traceabilityPath = join(dir, 'release-traceability.json')
+      await writeFile(gatesPath, JSON.stringify({ gates: [{ id: 'gate-01', ok: true, reading: 'run-gates ci-unit: gate-01', criterionEvaluated: true }] }), 'utf8')
+      await writeFile(traceabilityPath, JSON.stringify({ traceability: { universe: TRACEABILITY_UNIVERSE, covered: 52, total: 52, planned: false, measuredCommit: 'a'.repeat(40) } }), 'utf8')
       const result = await run(process.execPath, [assembleScript, evidencePath,
         '--rehearsal', inheritedPath, '--dist', dist,
+        '--gates-report', gatesPath, '--traceability-report', traceabilityPath,
+        '--measured-commit', 'a'.repeat(40),
         '--ci-face', 'release.yml@refs/tags/v' + FAMILY_VERSION, '--os', 'linux',
         '--commit', 'a'.repeat(40), '--tag', 'v' + FAMILY_VERSION,
-        '--version', FAMILY_VERSION, '--release'], { encoding: 'utf8' })
+        '--version', FAMILY_VERSION, '--release'], { encoding: 'utf8', env: { ...process.env, EVIDENCE_GENERATED_AT: INJECTED_GENERATED_AT, EVIDENCE_STATUS: 'measured' } })
         .then(out => ({ code: 0, stderr: out.stderr }))
         .catch((error: unknown) => { const failure = execFailure(error); return { code: failure.code ?? 1, stderr: failure.stderr ?? '' } })
       expect(result.code).toBe(1)
@@ -217,10 +230,20 @@ describe('release-evidence schema v2', () => {
   })
 })
 
+const MEASURED = 'a'.repeat(40)
+// The CI-injected instant is "now" on the runner: spikes were measured BEFORE it
+// (the validator refuses a spike started after the assembly instant).
+const INJECTED_GENERATED_AT = new Date().toISOString()
+
+/** The independent recompute report's two planes, as the release-gates job writes them. */
+const DEFAULT_GATES = { gates: [{ id: 'gate-01', ok: true, reading: 'run-gates ci-unit: gate-01', criterionEvaluated: true }] }
+const DEFAULT_TRACEABILITY = { traceability: { universe: TRACEABILITY_UNIVERSE, covered: 52, total: 52, planned: false, source: 'verify-traceability --strict (recomputed)', measuredCommit: MEASURED } }
+
 async function runAssemble(
   staging: unknown,
   inputs: unknown,
   extra: string[] = [],
+  options: { gates?: unknown; traceability?: unknown; platformLine?: unknown; env?: Record<string, string> } = {},
 ): Promise<{ code: number; stdout: string; stderr: string; doc: EvidenceDoc }> {
   const dir = await mkdtemp(join(tmpdir(), 'assemble-evidence-'))
   const evidencePath = join(dir, 'release-evidence.json')
@@ -233,8 +256,23 @@ async function runAssemble(
   const normalized = { ...(inputs as Record<string, unknown>), ...(Array.isArray((inputs as { spikes?: unknown }).spikes) ? { spikes: ((inputs as { spikes: Array<Record<string, unknown>> }).spikes).map(entry => ({ ...entry, artifactSha256 })) } : {}) }
   await writeFile(evidencePath, JSON.stringify(staging), 'utf8')
   await writeFile(inputsPath, JSON.stringify(normalized), 'utf8')
+  // SYS-G15-EVIDENCE: the gate ledger and the W11 reading are INPUTS now — this
+  // helper writes the independent recompute report the release-gates job uploads.
+  const gatesPath = join(dir, 'release-gates.json')
+  const traceabilityPath = join(dir, 'release-traceability.json')
+  await writeFile(gatesPath, JSON.stringify(options.gates ?? DEFAULT_GATES), 'utf8')
+  await writeFile(traceabilityPath, JSON.stringify(options.traceability ?? DEFAULT_TRACEABILITY), 'utf8')
+  if (options.platformLine !== undefined) await writeFile(join(dir, 'platform-line.json'), JSON.stringify(options.platformLine), 'utf8')
+  const resolved = extra.map((arg) => arg === '{{gates}}' ? gatesPath : arg === '{{trace}}' ? traceabilityPath : arg)
+  const env = {
+    ...process.env,
+    // The CI environment injects these (a release assembly does not invent them).
+    EVIDENCE_GENERATED_AT: INJECTED_GENERATED_AT,
+    EVIDENCE_STATUS: 'measured',
+    ...(options.env ?? {}),
+  }
   try {
-    const result = await run(process.execPath, [assembleScript, evidencePath, '--rehearsal', inputsPath, '--dist', dist, ...extra], { encoding: 'utf8' })
+    const result = await run(process.execPath, [assembleScript, evidencePath, '--rehearsal', inputsPath, '--dist', dist, ...resolved], { encoding: 'utf8', env })
       .then(out => ({ code: 0, stdout: out.stdout, stderr: out.stderr }))
       .catch((error: unknown) => {
         const failure = execFailure(error)
@@ -254,31 +292,49 @@ describe('release-evidence assembly (W3 injection)', () => {
     },
     traceability: { universe: TRACEABILITY_UNIVERSE, covered: 52, total: 52, planned: false, measuredCommit: 'a'.repeat(40) },
   })
-  it('merges the rehearsal planes, the CI face and the manifest gate ledger', async () => {
-    const result = await runAssemble(staging(), rehearsalInputs(), ['--gates-from-manifest', 'ci', '--ci-face', 'release.yml@refs/tags/v0.27.0', '--os', 'linux', '--commit', 'a'.repeat(40), '--tag', 'v' + FAMILY_VERSION])
+  it('merges the rehearsal planes, the CI face and THIS run\'s gate ledger', async () => {
+    const result = await runAssemble(staging(), rehearsalInputs(), ['--gates-report', '{{gates}}', '--ci-face', 'release.yml@refs/tags/v0.27.0', '--os', 'linux', '--commit', MEASURED, '--tag', 'v' + FAMILY_VERSION])
     expect(result.code).toBe(0)
     expect(result.doc.spikes).toHaveLength(4)
-    expect(result.doc.gates.length).toBeGreaterThan(0)
+    expect(result.doc.gates).toEqual(DEFAULT_GATES.gates)
     expect(result.doc.ciFace).toEqual({ os: 'linux', workflowRef: 'release.yml@refs/tags/v0.27.0' })
     expect(result.doc.traceability?.covered).toBe(52)
-    expect(validateReleaseEvidence(result.doc, { release: true }).some(problem => problem.includes('synthetic manifest reading'))).toBe(true)
+    // SYS-G15-EVIDENCE: nothing here is synthetic anymore; a manifest-constant
+    // row cannot appear because the only gates path is a run-gates report.
+    expect(validateReleaseEvidence(result.doc, { release: true }).some(problem => problem.includes('synthetic manifest reading'))).toBe(false)
   })
-  it('accepts a real run-gates ledger instead of the synthetic manifest rows', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'assemble-gates-report-'))
-    const report = join(dir, 'gates.json')
-    await writeFile(report, JSON.stringify({ gates: [{ id: 'gate-01', verdict: 'pass', reading: 'run-gates local', criterionEvaluated: true }] }), 'utf8')
-    try {
-      const result = await runAssemble(staging(), rehearsalInputs(), ['--gates-report', report, '--ci-face', 'release.yml@refs/tags/v' + FAMILY_VERSION, '--os', 'linux', '--commit', 'a'.repeat(40), '--tag', 'v' + FAMILY_VERSION])
-      expect(result.code).toBe(0)
-      expect(result.doc.gates).toEqual([{ id: 'gate-01', ok: true, reading: 'run-gates local', criterionEvaluated: true }])
-      expect(validateReleaseEvidence(result.doc, { release: true })).toEqual([])
-    } finally { await rm(dir, { recursive: true, force: true }) }
+
+  it('a release assembly consumes the independent recompute report and the CI-injected instant/status', async () => {
+    const result = await runAssemble(staging(), rehearsalInputs(), ['--gates-report', '{{gates}}', '--traceability-report', '{{trace}}', '--measured-commit', MEASURED, '--ci-face', 'release.yml@refs/tags/v' + FAMILY_VERSION, '--os', 'linux', '--commit', MEASURED, '--tag', 'v' + FAMILY_VERSION, '--version', FAMILY_VERSION, '--release'])
+    expect(result.code).toBe(0)
+    expect(result.doc.gates).toEqual(DEFAULT_GATES.gates)
+    expect(result.doc.evidenceStatus).toBe('measured')
+    expect(result.doc.generatedAt).toBe(INJECTED_GENERATED_AT)
+    expect(validateReleaseEvidence(result.doc, { release: true })).toEqual([])
+  })
+
+  it('a release assembly refuses a platformLine copy that differs from the shipped sibling', async () => {
+    const result = await runAssemble(staging(), rehearsalInputs(), ['--gates-report', '{{gates}}', '--traceability-report', '{{trace}}', '--measured-commit', MEASURED, '--ci-face', 'release.yml@refs/tags/v' + FAMILY_VERSION, '--os', 'linux', '--commit', MEASURED, '--tag', 'v' + FAMILY_VERSION, '--version', FAMILY_VERSION, '--release'], { platformLine: { ...PLATFORM_LINE, version: '9.9.9' } })
+    expect(result.code).toBe(1)
+    expect(result.stderr).toContain('platformLine.version differs from platform-line.json')
+  })
+
+  it('a release assembly cannot decide without the CI-injected instant/status', async () => {
+    const args = ['--gates-report', '{{gates}}', '--traceability-report', '{{trace}}', '--measured-commit', MEASURED, '--ci-face', 'release.yml@refs/tags/v' + FAMILY_VERSION, '--os', 'linux', '--commit', MEASURED, '--tag', 'v' + FAMILY_VERSION, '--version', FAMILY_VERSION, '--release']
+    const noInstant = await runAssemble(staging(), rehearsalInputs(), args, { env: { EVIDENCE_GENERATED_AT: '' } })
+    expect(noInstant.code).toBe(2)
+    expect(noInstant.stderr).toContain('CI-injected instant')
+    const noStatus = await runAssemble(staging(), rehearsalInputs(), args, { env: { EVIDENCE_STATUS: '' } })
+    expect(noStatus.code).toBe(2)
+    expect(noStatus.stderr).toContain('CI-injected status')
   })
 
   it('refuses release assembly when traceability was not measured at this commit', async () => {
-    const inputs = rehearsalInputs()
-    delete (inputs.traceability as Record<string, unknown>).measuredCommit
-    const result = await runAssemble(staging(), inputs, ['--release', '--gates-from-manifest', 'ci', '--ci-face', 'release.yml@refs/tags/v' + FAMILY_VERSION, '--os', 'linux', '--commit', 'a'.repeat(40), '--tag', 'v' + FAMILY_VERSION])
+    // The independent traceability report is the release input; a report that
+    // names no measured commit cannot bind the reading (old rehearsal data is
+    // not accepted at the release gate).
+    const unmeasured = { traceability: { universe: TRACEABILITY_UNIVERSE, covered: 52, total: 52, planned: false } }
+    const result = await runAssemble(staging(), rehearsalInputs(), ['--release', '--gates-report', '{{gates}}', '--traceability-report', '{{trace}}', '--ci-face', 'release.yml@refs/tags/v' + FAMILY_VERSION, '--os', 'linux', '--commit', MEASURED, '--tag', 'v' + FAMILY_VERSION, '--version', FAMILY_VERSION], { traceability: unmeasured })
     expect(result.code).toBe(1)
     expect(result.stderr).toContain('traceability.measuredCommit')
   })
@@ -300,9 +356,11 @@ describe('release-evidence assembly (W3 injection)', () => {
     const dir = await mkdtemp(join(tmpdir(), 'assemble-evidence-order-'))
     const evidencePath = join(dir, 'release-evidence.json')
     const inputsPath = join(dir, 'rehearsal.json')
+    const gatesPath = join(dir, 'release-gates.json')
     await writeFile(evidencePath, JSON.stringify(staging()), 'utf8')
     await writeFile(inputsPath, JSON.stringify(rehearsalInputs()), 'utf8')
-    const result = await run(process.execPath, [assembleScript, '--gates-from-manifest', 'ci', '--rehearsal', inputsPath, '--ci-face', 'release.yml@refs/tags/v0.27.0', '--os', 'linux', evidencePath], { encoding: 'utf8' })
+    await writeFile(gatesPath, JSON.stringify(DEFAULT_GATES), 'utf8')
+    const result = await run(process.execPath, [assembleScript, '--gates-report', gatesPath, '--rehearsal', inputsPath, '--ci-face', 'release.yml@refs/tags/v0.27.0', '--os', 'linux', evidencePath], { encoding: 'utf8' })
       .then(out => ({ code: 0, stdout: out.stdout, stderr: out.stderr }))
       .catch((error: unknown) => { const failure = execFailure(error); return { code: failure.code ?? 1, stdout: failure.stdout ?? '', stderr: failure.stderr ?? '' } })
     expect(result.code).toBe(0)
@@ -344,7 +402,7 @@ describe('release-evidence assembly (W3 injection)', () => {
   it('refuses a rehearsal snapshot that is not release-complete', async () => {
     const inputs = rehearsalInputs()
     inputs.spikes.pop()
-    const result = await runAssemble(staging(), inputs, ['--gates-from-manifest', 'ci', '--ci-face', 'release.yml@refs/tags/v0.27.0', '--os', 'linux', '--release'])
+    const result = await runAssemble(staging(), inputs, ['--gates-report', '{{gates}}', '--traceability-report', '{{trace}}', '--ci-face', 'release.yml@refs/tags/v0.27.0', '--os', 'linux', '--release', '--version', FAMILY_VERSION, '--measured-commit', MEASURED])
     expect(result.code).toBe(1)
     expect(result.stderr).toContain('missing spike S4')
   })
@@ -356,6 +414,75 @@ describe('release-evidence assembly (W3 injection)', () => {
       const result = await run(process.execPath, [assembleScript, evidencePath, '--rehearsal', join(dir, 'absent.json')], { encoding: 'utf8' })
         .then(() => ({ code: 0 })).catch((error: unknown) => ({ code: execFailure(error).code ?? 1 }))
       expect(result.code).toBe(2)
+    } finally { await rm(dir, { recursive: true, force: true }) }
+  })
+
+  // SYS-G15-EVIDENCE: verify replays the two recomputed planes. These are the
+  // "independent recompute" half — the publish job no longer re-verifies after
+  // assemble, so the guard itself must be able to catch a forged claim.
+  it('verify replays the gate ledger from this run\'s run-gates artifacts', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'verify-gate-replay-'))
+    const evidencePath = join(dir, 'release-evidence.json')
+    const gatesDir = join(dir, 'gates')
+    await mkdir(gatesDir)
+    await writeFile(join(gatesDir, 'gates-unit.json'), JSON.stringify({ schema: 1, profile: 'ci', lane: 'ci-unit', gates: [{ id: 'gate-01', verdict: 'pass', criterionEvaluated: true, check: 'node packages/evolution/scripts/check.mjs' }] }), 'utf8')
+    const args = [script, evidencePath, '--release', '--version', FAMILY_VERSION, '--commit', MEASURED, '--tag', 'v' + FAMILY_VERSION, '--gates-artifacts', gatesDir]
+    const exec = async (): Promise<{ code: number; stderr: string }> => run(process.execPath, args, { encoding: 'utf8' })
+      .then(() => ({ code: 0, stderr: '' })).catch((error: unknown) => ({ code: execFailure(error).code ?? 1, stderr: execFailure(error).stderr ?? '' }))
+    try {
+      const forged = releasable()
+      ;(forged.gates as Array<Record<string, unknown>>)[0]!.ok = false
+      await writeFile(evidencePath, JSON.stringify(forged), 'utf8')
+      const failed = await exec()
+      expect(failed.code).toBe(1)
+      expect(failed.stderr).toContain('gate gate-01 ok=false')
+      await writeFile(evidencePath, JSON.stringify(releasable()), 'utf8')
+      expect((await exec()).code).toBe(0)
+    } finally { await rm(dir, { recursive: true, force: true }) }
+  })
+
+  it('verify replays the traceability reading from the ledger', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'verify-traceability-replay-'))
+    const evidencePath = join(dir, 'release-evidence.json')
+    const packagesRoot = fileURLToPath(new URL('../..', import.meta.url))
+    const args = [script, evidencePath, '--release', '--version', FAMILY_VERSION, '--commit', MEASURED, '--tag', 'v' + FAMILY_VERSION, '--traceability-root', packagesRoot, '--measured-commit', MEASURED]
+    const exec = async (): Promise<{ code: number; stderr: string }> => run(process.execPath, args, { encoding: 'utf8' })
+      .then(() => ({ code: 0, stderr: '' })).catch((error: unknown) => ({ code: execFailure(error).code ?? 1, stderr: execFailure(error).stderr ?? '' }))
+    try {
+      const forged = releasable()
+      ;(forged.traceability as Record<string, unknown>).covered = 51
+      await writeFile(evidencePath, JSON.stringify(forged), 'utf8')
+      const failed = await exec()
+      expect(failed.code).toBe(1)
+      expect(failed.stderr).toContain('traceability.covered=51')
+      await writeFile(evidencePath, JSON.stringify(releasable()), 'utf8')
+      expect((await exec()).code).toBe(0)
+    } finally { await rm(dir, { recursive: true, force: true }) }
+  })
+
+  // The independent job's script: gates from THIS run's run-gates artifacts,
+  // traceability replayed by the checker — one report for assemble to consume.
+  it('recompute-release-gates builds the report from run-gates artifacts and the W11 ledger', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'recompute-gates-'))
+    const gatesDir = join(dir, 'gates')
+    const out = join(dir, 'release-gates.json')
+    const packagesRoot = fileURLToPath(new URL('../..', import.meta.url))
+    await mkdir(gatesDir)
+    await writeFile(join(gatesDir, 'gates-unit.json'), JSON.stringify({ schema: 1, profile: 'ci', lane: 'ci-unit', gates: [{ id: 'gate-01', verdict: 'pass', criterionEvaluated: true, check: 'node check.mjs' }] }), 'utf8')
+    const exec = async (): Promise<{ code: number; stderr: string }> => run(process.execPath, [recomputeScript, '--gates-dir', gatesDir, '--traceability-root', packagesRoot, '--measured-commit', MEASURED, '--out', out], { encoding: 'utf8' })
+      .then(() => ({ code: 0, stderr: '' })).catch((error: unknown) => ({ code: execFailure(error).code ?? 1, stderr: execFailure(error).stderr ?? '' }))
+    try {
+      const passed = await exec()
+      expect(passed.code).toBe(0)
+      const report = JSON.parse(await readFile(out, 'utf8')) as { gates: Array<Record<string, unknown>>; traceability: Record<string, unknown> }
+      expect(report.gates).toEqual([{ id: 'gate-01', ok: true, reading: 'run-gates ci-unit: node check.mjs', criterionEvaluated: true }])
+      expect(report.traceability.covered).toBe(52)
+      expect(report.traceability.measuredCommit).toBe(MEASURED)
+      // A non-pass row is a violated release claim, not a reading: exit 1.
+      await writeFile(join(gatesDir, 'gates-unit.json'), JSON.stringify({ schema: 1, profile: 'ci', lane: 'ci-unit', gates: [{ id: 'gate-01', verdict: 'fail', criterionEvaluated: true }] }), 'utf8')
+      const failed = await exec()
+      expect(failed.code).toBe(1)
+      expect(failed.stderr).toContain('is fail')
     } finally { await rm(dir, { recursive: true, force: true }) }
   })
 })

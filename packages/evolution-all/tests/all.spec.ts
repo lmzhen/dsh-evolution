@@ -53,21 +53,8 @@ it('G-C: every model row package named by the all.patch resolves in the dependen
   expect(declared.has('@deepseek-ai/dsh-evolution-host')).toBe(true)
 })
 
-// 0.3.54 (route B): all is the DEFAULT full-functionality bundle — the
-// install story inverts: `dsh plugin add @lmzhen/dsh-evolution-all` mounts the
-// infra AND the model tools at profile root ("most complete first"); package
-// selection (host) is the shrink path; layered preset stays the per-session
-// advanced channel. Both doc surfaces must state that inversion, or the old
-// "one command installs everything but mounts only infra" (H-08) promise
-// creeps back.
-it('documents the full-bundle default: all = infra + model tools, host = shrink path (0.3.54)', () => {
-  const readme = readFileSync(join(here, '..', 'README.md'), 'utf8')
-  expect(readme).toContain('DEFAULT install')
-  expect(readme).toContain('model tools')
-  expect(readme).toContain('shrink')
-  const entry = readFileSync(join(here, '..', 'src', 'index.ts'), 'utf8')
-  expect(entry).toContain('full-functionality')
-  expect(entry.toLowerCase()).toContain('profile-root')
-  expect(entry).not.toContain('hidden')
-})
+// SYS-G15-TESTS: the former third case asserted README/index.ts COPY ('DEFAULT
+// install', 'shrink', 'full-functionality', 'not hidden') — a prose pin that went
+// red on a wording edit and green on a real install regression. The install
+// promise is reviewed as documentation (README/INSTALL.md), not locked here.
 

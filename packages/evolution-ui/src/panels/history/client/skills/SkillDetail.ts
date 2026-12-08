@@ -11,19 +11,22 @@ import { emptyState, groupHeading, localTime, notice, panelHead, versionRow, typ
 import type { SkillRow, VersionRow } from '../api.ts'
 import type { SkillErrorNote } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { HistoryViewModel } from '../history-presentation.ts'
+import type { Feedback, FocusTargets } from '@deepseek-ai/dsh-evolution-client-kit'
 
 export interface SkillDetailProps {
   readonly copy: Copy
+  readonly focus: FocusTargets
   readonly onRefresh: () => void
   readonly selected: string | undefined
-  readonly noteText: string | undefined
-  readonly noteError: boolean
+  /** The panel-scope sentence (SYS-G13-FEEDBACK): undo result, write failure, post-restore note. */
+  readonly feedback: Feedback | undefined
   readonly errorNotes: readonly SkillErrorNote[]
   readonly failureNode: ReactNode
   readonly skills: readonly SkillRow[]
   readonly skillsLoaded: boolean
   readonly loaded: boolean
-  readonly versionsFailed: string | undefined
+  /** The version read's own failure block (DCR-29 keeps the pane's sentence). */
+  readonly versionsFeedback: Feedback | undefined
   readonly model: HistoryViewModel | undefined
   readonly pending: number | undefined
   readonly expanded: { readonly v: number; readonly kind: OpenKind } | undefined
@@ -56,9 +59,10 @@ export function SkillDetail(props: SkillDetailProps): ReactNode {
   }
 
   const model = props.model
+  const feedback = props.feedback
   return createElement('div', { className: 'evo-hist-main' },
-    panelHead(props.copy, props.onRefresh, props.selected ?? props.copy.t('bodyTitle'), props.selected),
-    notice(props.noteText, props.noteError),
+    panelHead(props.copy, props.onRefresh, props.selected ?? props.copy.t('bodyTitle'), props.selected, props.focus.register('history-title')),
+    notice(feedback?.text, feedback?.level === 'failure'),
     props.errorNotes.length === 0
       ? null
       : createElement('section', { className: 'evo-hist-errors' },
@@ -78,7 +82,9 @@ export function SkillDetail(props: SkillDetailProps): ReactNode {
       ]
       : props.loaded
         ? null
-        : emptyState(props.versionsFailed === undefined ? props.copy.t('loading') : `${props.copy.t('empty.versions.failed')} — ${props.versionsFailed}`),
+        : emptyState(props.versionsFeedback === undefined
+          ? props.copy.t('loading')
+          : `${props.copy.t('empty.versions.failed')} — ${props.versionsFeedback.text}`),
     props.loaded && model !== undefined
       ? createElement('div', { className: 'evo-hist-reader' },
         model.current.length === 0 ? null : createElement('section', { key: 'current', className: 'evo-hist-current' },

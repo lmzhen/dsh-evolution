@@ -1,6 +1,6 @@
 // @tier fast
 import { describe, expect, it } from 'vitest'
-import { pruneMaintainReportsDomain } from '../src/index.ts'
+import { pruneMaintainReportsDomain } from '../src/host-commands/maintain-commands.ts'
 
 describe('reports domain retention', () => {
   it('keeps the newest 20 maintain pairs and leaves other report prefixes alone', () => {

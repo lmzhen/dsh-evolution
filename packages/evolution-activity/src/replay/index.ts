@@ -236,10 +236,46 @@ export class EvolutionReplayDriver {
   }
 
   /**
-   * v29 RPL-02: the activity/event record → scored-plan mapping, extracted
-   * from `record` so `backfill` can place sidecar plans at the CHRONOLOGICAL
-   * head of the window instead of appending them after this boot's live plans
-   * (the old order made the FIFO evict the freshest live plan first).
+   * SYS-G11-REPLAY (DCR-26): the trusted projection of an ALREADY-VALIDATED
+   * activity record (`loadActivityState` dropped every malformed row — finite,
+   * non-negative counters and string policy/failure fields — at the single read
+   * boundary). `backfill` uses this instead of {@link EvolutionReplayDriver.toPlan}
+   * so the leaderboard does not re-normalise what the activity reader already
+   * validated. `record()` keeps `toPlan`'s guards: its input is a raw process
+   * event, not a record that crossed the read boundary.
+   */
+  private planFromRecord(record: import('@deepseek-ai/dsh-evolution-activity').EvolutionActivityRecord): ReplayPlan {
+    const memoryOps = record.memoryApplied
+    const skillOps = record.skillApplied
+    const acceptedOps = memoryOps + skillOps
+    return ({
+      // 0.3.17 (E-76): an EMPTY policyFingerprint counts as missing — the
+      // leaderboard used to show a nameless "" entry. The reader validated the
+      // field is a string, so no type check is repeated here.
+      policyId: record.policyFingerprint !== undefined && record.policyFingerprint.length > 0 ? record.policyFingerprint : record.planId,
+      acceptedOps,
+      rejectedOps: record.rejectedOps,
+      ...record.stagedOps === undefined ? {} : { stagedOps: record.stagedOps },
+      memoryOps,
+      skillOps,
+      // A missing evidenceQuotes keeps the E-76-era heuristic (≈ applied ops);
+      // the optional dimension is absent (not malformed) once it passed the reader.
+      evidenceQuotes: record.evidenceQuotes ?? acceptedOps,
+      estimatedInputChars: record.estimatedInputChars ?? 0,
+      // R-03: report-only like executionFailures (E4/P1-10) — the skips are a
+      // refusal cause the score does not weigh, but the text must show them.
+      skippedUnread: record.skippedUnread ?? 0,
+      executionFailures: record.executionFailures ?? 0,
+      ...record.executionError === undefined ? {} : { executionError: record.executionError },
+    })
+  }
+
+  /**
+   * v29 RPL-02: the activity/event record → scored-plan mapping for the LIVE
+   * path (`record`), where the input is a raw `evolution/plan-applied` payload
+   * that may carry malformed counters; every numeric field is guarded here.
+   * `backfill` consumes {@link EvolutionReplayDriver.planFromRecord} instead —
+   * the activity reader already validated those rows (SYS-G11-REPLAY).
    */
   private toPlan(plan: EvolutionPlanAppliedEvent): ReplayPlan {
     // P3-23 (v14): the op counters arrive from a persisted session event, so a
@@ -318,7 +354,9 @@ export class EvolutionReplayDriver {
     // evicts the oldest record instead of the freshest live plan (the old
     // append-after-live order shifted out exactly the plans a human A/B
     // review most wants).
-    const freshPlans = fresh.map(item => this.toPlan(item))
+    // SYS-G11-REPLAY: the activity reader validated every row, so this path
+    // projects them without a second numeric normalisation (see planFromRecord).
+    const freshPlans = fresh.map(item => this.planFromRecord(item))
     this.plans.unshift(...freshPlans)
     if (this.plans.length > this.maxPlans) this.plans.splice(0, this.plans.length - this.maxPlans)
   }

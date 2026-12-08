@@ -26,7 +26,6 @@
     "packages/evolution/evolution-core/tests/skill-keyed-concurrency.spec.ts(43,38): TS2379",
     "packages/evolution/evolution-core/tests/skill-write-service.spec.ts(85,45): TS2339",
     "packages/evolution/evolution-core/tests/state/store-migration.spec.ts(3,10): TS6133",
-    "packages/evolution/evolution-core/tests/store/scoped-text-io.spec.ts(54,11): TS6133",
     "packages/evolution/evolution-core/tests/store/scoped-tree-io.spec.ts(61,11): TS2722",
     "packages/evolution/evolution-core/tests/unit-kernel.spec.ts(183,15): TS2322",
     "packages/evolution/evolution-core/tests/unit-kernel.spec.ts(185,15): TS2322",

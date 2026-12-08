@@ -69,17 +69,34 @@ for (const entry of HOST_COMMAND_DEFS) {
 // C: dispatch ↔ table, both directions.
 // E-08: the DISPATCH speaks one token, so C compares the key FIRST token; the injectivity assertion
 // below is what covers the sub-level.
+// SYS-G12-DISPATCH: the dispatcher is ONE id→handler table now (`HOST_COMMAND_HANDLERS` in
+// host-commands/handlers.ts), not a `switch` over the declaration ids. The gate judges the
+// handler table's key set against the table ids in BOTH directions: a declaration with no
+// handler and a handler outliving its declaration are both red. The switch patterns are kept
+// as a BACKSTOP for a legacy branch that answers outside the table (reported as a problem).
 const tableNames = new Set(HOST_COMMAND_DEFS.map((entry) => entryName(entry).split(' ')[0]))
 const tableIds = new Set(HOST_COMMAND_DEFS.map((entry) => entry.id))
 const dispatched = new Set()
-for (const match of source.matchAll(/([A-Za-z]+Parsed)\.name [!=]== '([a-z]+)'/g)) dispatched.add(match[2])
-for (const match of source.matchAll(/subcommandOf\(input, '([a-z]+)'/g)) dispatched.add(match[1])
-for (const match of source.matchAll(/case '([a-z][a-z.-]*)':/g)) dispatched.add(match[1])
-for (const name of dispatched) {
-  if (!tableIds.has(name)) problems.push('the dispatch answers "' + name + '" but the table has no entry for it (C7)')
+const handlerTable = /export const HOST_COMMAND_HANDLERS[^=]*=\s*\{([\s\S]*?)\n\}/.exec(source)
+if (handlerTable === null) {
+  problems.push('the dispatch declares no HOST_COMMAND_HANDLERS table — the verifier cannot decide what answers the table ids (SYS-G12-DISPATCH)')
+} else {
+  for (const match of handlerTable[1].matchAll(/^\s*(?:'([^']+)'|([A-Za-z][A-Za-z0-9_]*))\s*[,:]/gm)) dispatched.add(match[1] ?? match[2])
+  for (const name of tableIds) {
+    if (!dispatched.has(name)) problems.push('the table declares "' + name + '" but the handler table answers no such id (C7 reverse)')
+  }
+  for (const name of dispatched) {
+    if (!tableIds.has(name)) problems.push('the dispatch answers "' + name + '" but the table has no entry for it (C7)')
+  }
 }
-for (const name of tableIds) {
-  if (!dispatched.has(name)) problems.push('the table declares "' + name + '" but no switch case answers it (C7 reverse)')
+// Backstop: a branch still answering by its own literal outside the handler table is the
+// remaining G7.4 migration, not a pass — the table is the ONE dispatch.
+const outsideTable = new Set()
+for (const match of source.matchAll(/([A-Za-z]+Parsed)\.name [!=]== '([a-z]+)'/g)) outsideTable.add(match[2])
+for (const match of source.matchAll(/subcommandOf\(input, '([a-z]+)'/g)) outsideTable.add(match[1])
+for (const match of source.matchAll(/case '([a-z][a-z.-]*)':/g)) outsideTable.add(match[1])
+for (const name of outsideTable) {
+  if (!dispatched.has(name)) problems.push('a branch dispatches "' + name + '" outside HOST_COMMAND_HANDLERS — every id must answer from the ONE table (C7/SYS-G12-DISPATCH)')
 }
 // D (P2/D3): the parser's value-flag list and the table's authored `flags` kinds are two
 // declarations of ONE fact — which flags take a value. Parse the table, not the prose: the

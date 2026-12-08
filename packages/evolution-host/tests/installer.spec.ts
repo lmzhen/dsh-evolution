@@ -32,18 +32,84 @@ it('P1-14: scope stripping uses the destination scope, so the community kit is n
   expect(scopedName('@deepseek-ai/dsh-evolution-host', '@deepseek-ai')).toBe('dsh-evolution-host')
 })
 
+/**
+ * SYS-G14-MANIFEST: one reader for every install/uninstall judgment.
+ * A missing manifest is the fresh-home shape; corrupt is a refusal; a present
+ * manifest is one snapshot of bundles + dependencies (+ its raw bytes for a
+ * byte-exact rollback).
+ */
+it('readProfileState: fresh -> null, corrupt -> refusal, present -> one snapshot', async () => {
+  const home = await tempRoot('dsh-profile-state-')
+  const missing = join(home, 'profiles', 'absent')
+  await mkdir(missing, { recursive: true })
+  await expect(callInstaller(`return installer.readProfileState(${JSON.stringify(missing)})`)).resolves.toBeNull()
+
+  const corrupt = join(home, 'profiles', 'corrupt')
+  await mkdir(corrupt, { recursive: true })
+  await writeFile(join(corrupt, 'package.json'), '{ not json', 'utf8')
+  await expect(callInstaller(`return installer.readProfileState(${JSON.stringify(corrupt)})`)).rejects.toThrow(/is corrupt/)
+
+  const valid = join(home, 'profiles', 'valid')
+  await mkdir(valid, { recursive: true })
+  const raw = JSON.stringify({
+    dependencies: { '@deepseek-ai/dsh-evolution-host': '0.65.0' },
+    optionalDependencies: { '@deepseek-ai/dsh-evolution-allowlist': '1.0.0' },
+    dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-evolution-host'] } },
+  }) + '\n'
+  await writeFile(join(valid, 'package.json'), raw, 'utf8')
+  const state = await callInstaller(`return installer.readProfileState(${JSON.stringify(valid)})`) as {
+    bundles?: string[]
+    dependencies?: Record<string, string>
+    raw?: string
+  }
+  expect(state.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-evolution-host'])
+  expect(state.dependencies?.['@deepseek-ai/dsh-evolution-host']).toBe('0.65.0')
+  expect(state.raw).toBe(raw)
+})
+
+it('a corrupt profile manifest refuses the install before any package is copied', async () => {
+  const home = await tempRoot('dsh-installer-corrupt-')
+  const profileDir = join(home, 'profiles', 'evo-test')
+  await mkdir(profileDir, { recursive: true })
+  const corrupt = '{ "dsh": oops'
+  await writeFile(join(profileDir, 'package.json'), corrupt, 'utf8')
+  await expect(runInstaller(home, 'host')).rejects.toThrow(/is corrupt/)
+  // The refusal happens on the single state read, before the write phase: the
+  // bytes the operator has to repair are untouched.
+  await expect(readFile(join(profileDir, 'package.json'), 'utf8')).resolves.toBe(corrupt)
+  await expect(readdir(profileDir)).resolves.not.toContain('node_modules')
+})
+
+/**
+ * SYS-G14-TRANSACTION (crash injection): every package copy succeeds, then the
+ * commit (journal write) fails. The family transaction must restore BOTH the
+ * previous package trees and the pre-install manifest bytes — the documented
+ * SC2b-03 semantics. The failure is injected portably by occupying the journal
+ * path with a directory, so the atomic rename cannot land.
+ */
+it('a failed commit rolls the family copy and the manifest back (crash injection)', async () => {
+  const home = await tempRoot('dsh-installer-crash-commit-')
+  const profileDir = join(home, 'profiles', 'evo-test')
+  await runInstaller(home, 'host')
+  const manifestPath = join(profileDir, 'package.json')
+  const before = await readFile(manifestPath, 'utf8')
+  const installedCore = join(profileDir, 'node_modules', '@deepseek-ai', 'dsh-evolution-core')
+  const marker = join(installedCore, 'CRASH-MARKER')
+  await writeFile(marker, 'previous-tree', 'utf8')
+  // Block the commit: the journal path is a directory, so rename(tmp, journal) fails.
+  await rm(join(profileDir, '.evolution-install.json'))
+  await mkdir(join(profileDir, '.evolution-install.json'), { recursive: true })
+  await expect(runInstaller(home, 'host')).rejects.toThrow(/family install failed/)
+  // Manifest bytes restored byte-for-byte, previous package tree restored.
+  await expect(readFile(manifestPath, 'utf8')).resolves.toBe(before)
+  await expect(readFile(marker, 'utf8')).resolves.toBe('previous-tree')
+}, 180_000)
+
 async function runInstaller(home: string, mode: string, profile = 'evo-test', extra: string[] = [], env: Record<string, string> = {}) {
   return run(process.execPath, [installer, '--mode', mode, '--profile', profile, '--home', home, ...extra], { env: { ...process.env, ...env } })
 }
 
-/**
- * Write one platform base preset patch fixture under an explicit preset root, in the form the
- * platform ships (`packages/bundle/web-app/presets/<base>.patch.yml`: one `- insert:` entry whose
- * row carries `config.plugins`).
- * @param rootDir - the directory `DSH_AGENT_PRESET_ROOT` names.
- * @param base - the base name (the file's stem).
- * @param rows - the plugin row lines, at column 0.
- */
+/** The family version the installer pins into the profile (read from the tracked host manifest). */
 async function familyVersion(): Promise<string> {
   const manifest = JSON.parse(await readFile(fileURLToPath(new URL('../../evolution-host/package.json', import.meta.url)), 'utf8')) as { version?: string }
   return manifest.version ?? ''
@@ -286,20 +352,34 @@ describe('layered installer', () => {
     expect(existsSync(destination + '.previous-777777')).toBe(false)
   }, 30_000)
 
-  it('INST-02 + D-11: copyPackage skips release tarballs; a bare --groups is refused', async () => {
-    // `copyPackage` is module-private and the installer exports no seam for it
-    // (its only caller is the staged-copy sweep, which needs a full
-    // .release-staging tree). Pin the filter's invariant on the source instead
-    // of asserting nothing: the `.tgz` exclusion must sit in the SAME filter
-    // expression as the node_modules/tests exclusions, or a release staging
-    // copies each package's own `npm pack` tarball into the user profile
-    // (v31 INST-02: doubled on-disk size per package).
-    const installerSource = await readFile(fileURLToPath(new URL('../../scripts/install-layered.mjs', import.meta.url)), 'utf8')
-    const filter = /filter\(sourcePath\) \{[\s\S]*?\n {6}\}/.exec(installerSource)?.[0]
-    expect(filter).toBeDefined()
-    expect(filter).toContain("base !== 'node_modules'")
-    expect(filter).toContain('base.endsWith(\'.tgz\')')
-    expect(filter).not.toContain('base.endsWith(\'.tsbuildinfo\') &&')
+  it('INST-02 + D-11: copyPackage filters release residue (behavior); a bare --groups is refused', async () => {
+    // SYS-G15-TESTS: this used to regex the installer SOURCE for the filter
+    // expression, which stayed green when the filter logic changed but its text
+    // did not. Drive the exported copyPackage over a real temp source tree
+    // instead: the residue a release staging carries (tests/, node_modules/,
+    // .tsbuildinfo, npm-pack tarballs) must not reach the user profile while the
+    // runtime files do (v31 INST-02: the tarball doubled the on-disk size).
+    const home = await tempRoot('dsh-copy-filter-')
+    const source = join(home, 'source')
+    const destination = join(home, 'pkg')
+    await mkdir(join(source, 'lib'), { recursive: true })
+    await mkdir(join(source, 'tests'), { recursive: true })
+    await mkdir(join(source, 'node_modules', 'dep'), { recursive: true })
+    await writeFile(join(source, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh-evolution-fixture', main: 'lib/index.js' }))
+    await writeFile(join(source, 'lib', 'index.js'), 'export {}\n')
+    await writeFile(join(source, 'tests', 'fixture.spec.ts'), 'it()\n')
+    await writeFile(join(source, 'node_modules', 'dep', 'index.js'), 'module.exports = 1\n')
+    await writeFile(join(source, 'tsconfig.tsbuildinfo'), '{}')
+    await writeFile(join(source, 'dsh-evolution-fixture-0.65.0.tgz'), 'tarball')
+    await callInstaller(`await installer.copyPackage(${JSON.stringify(source)}, ${JSON.stringify(destination)}); return 1`)
+    expect(JSON.parse(await readFile(join(destination, 'package.json'), 'utf8')).name).toBe('@deepseek-ai/dsh-evolution-fixture')
+    expect(await readFile(join(destination, 'lib', 'index.js'), 'utf8')).toBe('export {}\n')
+    expect(existsSync(join(destination, 'tests'))).toBe(false)
+    expect(existsSync(join(destination, 'node_modules'))).toBe(false)
+    expect(existsSync(join(destination, 'tsconfig.tsbuildinfo'))).toBe(false)
+    expect(existsSync(join(destination, 'dsh-evolution-fixture-0.65.0.tgz'))).toBe(false)
+    // The source tree is read-only for the installer: nothing was moved out of it.
+    expect(await readFile(join(source, 'lib', 'index.js'), 'utf8')).toBe('export {}\n')
     // D-11 (v18): the --groups guard is at module scope, so the real script
     // refuses a bare flag before reading dist/.
     const script = fileURLToPath(new URL('../../scripts/publish-scoped.mjs', import.meta.url))

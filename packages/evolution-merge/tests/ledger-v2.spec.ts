@@ -1,7 +1,7 @@
 // @tier pre-tag
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
-import { activeCounts, parseLedger, rowsOfQueue, upsert } from '../src/domain/ledger.ts'
+import { parseLedger, rowsOfQueue, upsert } from '../src/domain/ledger.ts'
 import type { MergeRowV2 } from '../src/domain/row.ts'
 
 const row = (pairKey: string, state: MergeRowV2['state'], extra: Partial<MergeRowV2> = {}): MergeRowV2 => ({
@@ -9,11 +9,12 @@ const row = (pairKey: string, state: MergeRowV2['state'], extra: Partial<MergeRo
   createdAt: 'x', updatedAt: 'x', ...extra,
 })
 
-it('parses v2 rows and counts active only', () => {
+it('parses v2 rows and keeps the expired marker on the pending row', () => {
   const parsed = parseLedger(JSON.stringify({ schemaVersion: 2, rows: [row('a', 'verify'), row('b', 'skipped'), row('c', 'pending', { expired: 'target-taken' })] }))
   assert.equal(parsed.ok, true)
   assert.equal(parsed.ledger.rows.length, 3)
-  assert.deepEqual(activeCounts(parsed.ledger.rows), { verify: 1, pending: 0, fuse: 0, skipped: 1 })
+  assert.equal(rowsOfQueue(parsed.ledger.rows, 'verify').length, 1)
+  assert.equal(parsed.ledger.rows.find(item => item.pairKey === 'c')?.expired, 'target-taken')
 })
 
 it('parses v1 rows through migration', () => {

@@ -228,10 +228,68 @@ jobs:
           npm_scope: ${{ env.NPM_SCOPE }}
           dist_dir: ${{ github.workspace }}/dist
 
+  # SYS-G15-EVIDENCE: the evidence planes are RECOMPUTED from this run's own
+  # products in their own job. The gate ledger comes from the run-gates
+  # artifacts compat-check wrote; the W11 reading comes from the traceability
+  # checker. The publish job consumes the report instead of copying constants
+  # out of a manifest or naming the jobs that happened to succeed.
+  release-gates:
+    name: recompute release gates
+    needs: [platform-line, compat-check]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The same tag-tree ↔ measured-family-tree binding the publish job uses:
+      # the traceability reading must name the measured commit, not the tag.
+      - name: Bind the tag tree to the measured family tree
+        shell: bash
+        run: |
+          MEASURED_COMMIT="$(node -e "const r=require('./packages/evolution/scripts/release-evidence-rehearsal.json'); const c=[...new Set((r.spikes??[]).map(s=>s.commit))]; if(c.length!==1) { console.error('rehearsal spikes must share one measured commit'); process.exit(1) } process.stdout.write(c[0])")"
+          MEASURED_COMMIT="$(git rev-parse --verify "$MEASURED_COMMIT^{commit}")"
+          if ! git diff --quiet "$MEASURED_COMMIT" "$GITHUB_SHA" -- 'packages/evolution-*' 'packages/scripts' ':!packages/scripts/release-evidence-rehearsal.json' package.json platform-line.json; then
+            echo "release: tag tree changed family sources since the measured commit $MEASURED_COMMIT" >&2
+            exit 1
+          fi
+          echo "MEASURED_COMMIT=$MEASURED_COMMIT" >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: evolution-gates-released
+          path: ${{ runner.temp }}/gates
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+
+      - name: Recompute the gate ledger and the traceability reading
+        shell: bash
+        run: |
+          # Independent of the publish job: the gate ledger is the runner's own
+          # verdicts from the artifacts the validation job wrote, and the W11
+          # reading is replayed by verify-traceability over the flat mirror
+          # checkout at the measured commit. The publish job consumes this
+          # report through assemble-release-evidence.mjs.
+          node packages/scripts/recompute-release-gates.mjs \
+            --gates-dir "$RUNNER_TEMP/gates" \
+            --traceability-root packages \
+            --measured-commit "$MEASURED_COMMIT" \
+            --out "$RUNNER_TEMP/release-gates.json"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: evolution-release-gates
+          path: ${{ runner.temp }}/release-gates.json
+          if-no-files-found: error
+          retention-days: 14
+
   publish:
     name: publish
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [platform-line, pack, compat-check, compat-check-node22, cohort-check, cohort-evidence, desktop-install]
+    needs: [platform-line, pack, compat-check, compat-check-node22, cohort-check, cohort-evidence, desktop-install, release-gates]
     runs-on: ubuntu-latest
     environment: npm-publish
     permissions:
@@ -282,6 +340,13 @@ jobs:
           name: cohort-evidence
           path: ${{ runner.temp }}/cohort-evidence
 
+      # SYS-G15-EVIDENCE: the independent release-gates report (run-gates verdicts +
+      # W11 reading recomputed by the release-gates job) is the evidence plane.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: evolution-release-gates
+          path: ${{ runner.temp }}/release-gates
+
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
@@ -307,40 +372,29 @@ jobs:
           fi
           echo "MEASURED_COMMIT=$MEASURED_COMMIT" >> "$GITHUB_ENV"
 
-      - name: Re-assemble release evidence with the real CI job ledger
+      - name: Re-assemble release evidence with the recomputed evidence planes
         shell: bash
         env:
-          PLATFORM_LINE_RESULT: ${{ needs['platform-line'].result }}
-          COMPAT_CHECK_RESULT: ${{ needs['compat-check'].result }}
-          COMPAT_CHECK_NODE22_RESULT: ${{ needs['compat-check-node22'].result }}
-          COHORT_CHECK_RESULT: ${{ needs['cohort-check'].result }}
-          COHORT_EVIDENCE_RESULT: ${{ needs['cohort-evidence'].result }}
-          DESKTOP_INSTALL_RESULT: ${{ needs['desktop-install'].result }}
+          EVIDENCE_STATUS: measured
         run: |
-          # P1-13: the staging ledger assembled in compat-check is synthetic. This jobs-level ledger
-          # is the real result of THIS run's required jobs. W10 M4c: the rows are written by
-          # release-job-ledger.mjs (the inline heredoc that used to do this is gone), and a missing
-          # result is exit 1 instead of a silently fabricated ok:false.
-          node packages/evolution/scripts/release-job-ledger.mjs --output ci-gates.json
+          # SYS-G15-EVIDENCE: the gate ledger and the W11 reading come from the
+          # INDEPENDENT release-gates job (this run's run-gates products), not
+          # from a manifest constant or the publish job's own job names. The
+          # assembly instant is injected by the CI environment; assemble validates
+          # the document (including the platform-line copy) BEFORE writing it, so
+          # there is no second verify pass below.
+          EVIDENCE_GENERATED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export EVIDENCE_GENERATED_AT
 
           node packages/evolution/scripts/assemble-release-evidence.mjs packages/evolution/dist/release-evidence.json \
             --rehearsal packages/evolution/scripts/release-evidence-rehearsal.json \
             --cohort-evidence "$RUNNER_TEMP/cohort-evidence/cohort-evidence.json" \
             --measured-commit "$MEASURED_COMMIT" \
             --dist packages/evolution/dist \
-            --gates-report ci-gates.json \
+            --gates-report "$RUNNER_TEMP/release-gates/release-gates.json" \
+            --traceability-report "$RUNNER_TEMP/release-gates/release-gates.json" \
             --ci-face "$GITHUB_WORKFLOW_REF" --os "$RUNNER_OS" \
             --commit "$GITHUB_SHA" --tag "$GITHUB_REF_NAME" --release
-
-      - name: Check the release evidence before publishing
-        shell: bash
-        run: |
-          # W3: the tag run is the only place `--release` applies — every plane must be present and
-          # S1-S4 must be PASS (blocked is an environment gap, never a pass). A failure here stops
-          # the publish before npm receives a byte.
-          node packages/evolution/scripts/verify-release-evidence.mjs packages/evolution/dist/release-evidence.json --release \
-            --dist packages/evolution/dist \
-            --commit "$GITHUB_SHA" --tag "$GITHUB_REF_NAME"
 
       - name: Audit the artifacts about to be published
         shell: bash

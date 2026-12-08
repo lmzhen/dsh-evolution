@@ -739,7 +739,11 @@ if (!existsSync(platformProfilePath) || !existsSync(platformBundlesPath) || !exi
   }
   seedSnapshotChecks += 1
   const platformSeed = literalBody(platformProfileText, 'const manifest: ProfileManifest & { private: boolean } = ')
-  const familySeed = literalBody(familyInstallerText, 'await writeManifestAtomic(manifestPath, JSON.stringify(')
+  // SYS-G14-MANIFEST: the seed manifest is one literal inside the pure
+  // `seedProfileManifest(profile)` function now, so the comparison reads THAT
+  // literal (the previous anchor pointed at the inline `writeFileAtomic(...)`
+  // expression the install path no longer re-reads).
+  const familySeed = literalBody(familyInstallerText, 'function seedProfileManifest(profile) {')
   if (platformSeed === null || familySeed === null) {
     drift.push('the profile seed write moved: initProfile (platform) or ensureProfile (installer) no longer writes a literal manifest')
   } else {

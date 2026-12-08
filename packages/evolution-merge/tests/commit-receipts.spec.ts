@@ -1,4 +1,9 @@
 // @tier pre-tag
+/**
+ * DCR-36 batch A: `merge/receipts/**` is a LEGACY read source (sunset 0.67).
+ * Production derives the receipt from the unit facts; this fixture has no unit
+ * index, so it exercises the fallback scan (malformed files are skipped).
+ */
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
 import { join, sep } from 'node:path'

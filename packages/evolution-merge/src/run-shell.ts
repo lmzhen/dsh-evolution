@@ -201,7 +201,7 @@ export async function withMergeRun(options: WithMergeRunOptions): Promise<WithMe
       processedPairs: draft.pairs,
       totals: draft.totals,
       notes: draft.notes,
-      ...(draft.remaining === undefined ? {} : { remaining: draft.remaining, remainingPairs: draft.remaining }),
+      ...(draft.remaining === undefined ? {} : { remaining: draft.remaining }),
       ...(draft.reportOnly === undefined ? {} : { reportOnly: draft.reportOnly }),
       ...(draft.validationFailures === undefined ? {} : { validationFailures: draft.validationFailures }),
       ...(draft.archived === undefined ? {} : { archived: draft.archived }),

@@ -5,6 +5,25 @@
  * out of the 2.7k-line service file; the service imports them back.
  */
 import type { Volatile } from '@deepseek-ai/cordis'
+import {
+  AUTHORING_SPLIT_LINE_CHARS,
+  DEFAULT_ARCHIVE_AFTER_DAYS,
+  DEFAULT_CURATOR_INTERVAL_HOURS,
+  DEFAULT_CURATOR_REVIEW_MAX_TOKENS,
+  DEFAULT_MIN_IDLE_HOURS,
+  DEFAULT_REVIEW_TIMEOUT_MS,
+  DEFAULT_SOFT_BODY_TOKENS,
+  DEFAULT_STALE_AFTER_DAYS,
+  MAX_TIMER_DELAY_MS,
+  UPSTREAM_LIMIT_CHARS_PER_TOKEN,
+  clampOnce,
+  clampedNumber,
+  liveBool,
+  pickWithPolicy,
+  unwrapLive,
+  type LiveValue,
+} from '@deepseek-ai/dsh-evolution-core'
+import { DEFAULT_HEALTH_THRESHOLDS } from '@deepseek-ai/dsh-evolution-core/skills'
 
 /** Quality-warned skills may turn stale after this many idle days (package-private tunable, P2-8). */
 export const DEFAULT_QUALITY_WARN_STALE_AFTER_DAYS = 7
@@ -121,3 +140,89 @@ export type CuratorNumericKey = 'curatorIntervalHours' | 'staleAfterDays' | 'arc
   | 'qualityWarnStaleAfterDays' | 'minIdleHours' | 'curatorReviewMaxTokens'
   | 'curatorReviewTimeoutMs' | 'healthSoftBodyTokens' | 'healthSoftBodyChars' | 'healthStampDensityPerKb'
   | 'healthChurnMinPatches'
+
+/** The three keys a policy row can shadow (the cross-field rule's carriers). */
+const POLICY_NUMBERED = ['curatorIntervalHours', 'staleAfterDays', 'archiveAfterDays'] as const
+
+/**
+ * SYS-G11-SETTINGS: the ONE resolution of the curator's behaviour knobs.
+ *
+ * Before this function the same values were resolved by five layers: the
+ * schema, a constructor pre-clamp, four row accessors (`rowNumber`,
+ * `rowSoftBodyTokens`, `plainNumber`, `rowBoolean`), `rowSettings()`,
+ * `settings()`, and a final `lifecycle()` correction — with the
+ * `archiveAfterDays >= staleAfterDays` rule executed in FOUR places. Here every
+ * numeric field is clamped exactly once (per key, warn-once via `warned`), the
+ * user layer outranks the policy snapshot, and the cross-field rule is corrected
+ * ONCE (the write-time `validateCuratorSettings` hook still refuses an
+ * impossible candidate). Live fields are still resolved at USE time, so a
+ * committed settings edit applies without a restart; nothing is cached.
+ * @param raw - the row config as the platform resolved it (live refs included).
+ * @param policy - the mounted policy snapshot for this group.
+ * @param userSet - the keys the user set in this row's settings namespace.
+ * @param warn - the once-per-key warning sink (the caller prefixes the package).
+ * @param warned - the caller-owned warning registry (one per instance).
+ * @returns the resolved section, every numeric field sanitized and the pair ordered.
+ */
+export function resolveCuratorSettings(
+  raw: Config,
+  policy: CuratorPolicyFields,
+  userSet: ReadonlySet<string>,
+  warn: (message: string) => void,
+  warned: Set<string> = new Set<string>(),
+): CuratorSettings {
+  /** One live numeric row field (G1 §8.3), clamped and warned once. */
+  const liveNumber = (key: CuratorLiveNumberKey, fallback: number, min: number, max?: number): number =>
+    clampOnce(warned, warn, key, (raw as unknown as Record<CuratorLiveNumberKey, LiveValue<number>>)[key], fallback, min, max)
+  // The token field is primary; the deprecated character field converts only
+  // when no token value exists (one conversion home for healthSoftBodyChars).
+  const softBodyTokens = (): number => {
+    const token = unwrapLive(raw.healthSoftBodyTokens)
+    const chars = unwrapLive(raw.healthSoftBodyChars)
+    const converted = chars !== undefined && Number.isFinite(chars) && chars >= 1
+      ? Math.max(1, Math.round(chars / UPSTREAM_LIMIT_CHARS_PER_TOKEN))
+      : undefined
+    const target = token ?? converted ?? DEFAULT_SOFT_BODY_TOKENS
+    return clampOnce(warned, warn, 'healthSoftBodyTokens', target, DEFAULT_SOFT_BODY_TOKENS, 1)
+  }
+  const row: CuratorSettings = {
+    curatorIntervalHours: liveNumber('curatorIntervalHours', DEFAULT_CURATOR_INTERVAL_HOURS, 1),
+    staleAfterDays: liveNumber('staleAfterDays', DEFAULT_STALE_AFTER_DAYS, 1),
+    archiveAfterDays: liveNumber('archiveAfterDays', DEFAULT_ARCHIVE_AFTER_DAYS, 1),
+    qualityWarnStaleAfterDays: clampOnce(warned, warn, 'qualityWarnStaleAfterDays', raw.qualityWarnStaleAfterDays, DEFAULT_QUALITY_WARN_STALE_AFTER_DAYS, 1),
+    minIdleHours: liveNumber('minIdleHours', DEFAULT_MIN_IDLE_HOURS, 0),
+    minIdleFailOpen: liveBool(raw.minIdleFailOpen, true),
+    llmReview: liveBool(raw.llmReview, false),
+    curatorReviewMaxTokens: liveNumber('curatorReviewMaxTokens', DEFAULT_CURATOR_REVIEW_MAX_TOKENS, 1),
+    curatorReviewTimeoutMs: liveNumber('curatorReviewTimeoutMs', DEFAULT_REVIEW_TIMEOUT_MS, 1, MAX_TIMER_DELAY_MS),
+    healthSoftBodyTokens: softBodyTokens(),
+    healthSoftBodyChars: liveNumber('healthSoftBodyChars', AUTHORING_SPLIT_LINE_CHARS, 1),
+    healthStampDensityPerKb: liveNumber('healthStampDensityPerKb', DEFAULT_HEALTH_THRESHOLDS.stampDensityPerKb, 1),
+    healthChurnMinPatches: liveNumber('healthChurnMinPatches', DEFAULT_HEALTH_THRESHOLDS.churnMinPatches, 1),
+  }
+  // User > policy > row for the three policy-carried numerics; a malformed policy
+  // value falls back to the row's (already clamped) value, never into a compare.
+  const pick = (key: typeof POLICY_NUMBERED[number]): number => {
+    const picked = pickWithPolicy(userSet, row, policy as Partial<Record<typeof key, number>>, key)
+    return clampedNumber(picked, row[key], { min: 1 })
+  }
+  const staleAfterDays = pick('staleAfterDays')
+  let archiveAfterDays = pick('archiveAfterDays')
+  // ONE correction for the cross-field rule; warn once per instance (the old
+  // lifecycle() correction warned on every call and re-applied an already
+  // corrected value).
+  if (archiveAfterDays < staleAfterDays) {
+    if (!warned.has('archiveAfterDays<staleAfterDays')) {
+      warned.add('archiveAfterDays<staleAfterDays')
+      warn(`archiveAfterDays (${archiveAfterDays}) < staleAfterDays (${staleAfterDays}); using staleAfterDays as the archive threshold`)
+    }
+    archiveAfterDays = staleAfterDays
+  }
+  return {
+    ...row,
+    curatorIntervalHours: pick('curatorIntervalHours'),
+    staleAfterDays,
+    archiveAfterDays,
+  }
+}
+

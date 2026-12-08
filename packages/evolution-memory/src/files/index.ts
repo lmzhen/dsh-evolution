@@ -4,7 +4,7 @@
  */
 
 import { suppressAutoSettings } from '@deepseek-ai/dsh-evolution-platform/ports'
-import { evolutionHome, liveHomeFence, liveStoreService, memoryIoIfV2, memoryRoot } from '@deepseek-ai/dsh-evolution-core'
+import { evolutionHome, fileMemoryMediums, isStoreV2Active, liveHomeFence, liveStoreService, memoryRoot, storeMemoryMediums } from '@deepseek-ai/dsh-evolution-core'
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
@@ -15,7 +15,7 @@ import type {} from '@deepseek-ai/dsh-evolution-core/io-registry'
 import type { MemoryOperation, MemoryProvider, MemorySnapshot, MemoryTarget } from '../index.ts'
 
 export const name = 'memory-files'
-// R-P1-1: `memoryIoIfV2` decides the memory/user medium at first store use; the
+// R-P1-1/SYS-G4-R7: the memory/user medium is decided at first store use; the
 // settled activation answer must exist before this row applies, or a read during
 // startup binds the legacy guard and the next write after promotion fails.
 export const inject = ['memory', 'evolutionIo', 'evolutionActivationReady']
@@ -250,13 +250,20 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     const key = JSON.stringify(options)
     if (store !== undefined && key === storeKey) return store
     const fence = liveHomeFence(ctx as unknown as { get(name: string): unknown }, evolutionHome())
-    const storeIo = memoryIoIfV2(ctx, io, evolutionHome(), resolvedRoot !== '' ? resolvedRoot : memoryRoot(), fence, liveStoreService(ctx)) ?? io
+    // SYS-G4-R7: the documents' medium is a domain port — the file pair for a
+    // legacy home, the memoryFile/userFile domains under the v2 marker.
+    const documentRoot = resolvedRoot !== '' ? resolvedRoot : memoryRoot()
+    const media = isStoreV2Active(evolutionHome())
+      ? storeMemoryMediums(documentRoot, liveStoreService(ctx))
+      : fileMemoryMediums(io, documentRoot, fence)
+    const storeIo = io
     store = new MemoryStore({
       ...options,
       // F-2 (v18): the memory store's own exemption list, now configurable.
       ...rawConfig.threatExemptLabels !== undefined ? { threatExemptLabels: rawConfig.threatExemptLabels } : {},
       ...resolvedRoot !== '' ? { root: resolvedRoot } : {},
       io: storeIo,
+      mediums: media,
       ...(fence === undefined ? {} : { fence }),
     })
     storeKey = key
@@ -321,4 +328,3 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   })
   ctx.effect(() => ctx.memory.registerProvider(provider), 'memory-files.provider')
 }
-

@@ -33,13 +33,16 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 // contract) and keep the file-wide check.
 const INVENTORY: Array<{ file: string; marker: string }> = [
   { file: 'evolution-core/src/json-sidecar.ts', marker: 'transactFenced' },
-  { file: 'evolution-core/src/usage.ts', marker: 'mutateUsage' },
-  { file: 'evolution-core/src/usage.ts', marker: 'updateSuppressedNames' },
+  { file: 'evolution-core/src/usage.ts', marker: 'mutateUsageOn' },
+  { file: 'evolution-core/src/usage.ts', marker: 'updateSuppressedOn' },
   { file: 'evolution-core/src/evolution-events.ts', marker: 'appendEvolutionEvent' },
   { file: 'evolution-core/src/mutations.ts', marker: 'recordMutation' },
   { file: 'evolution-activity/src/index.ts', marker: 'transactIo' },
   { file: 'evolution-activity/src/feedback/index.ts', marker: 'transactIo' },
-  { file: 'evolution-core/src/memory-store.ts', marker: 'transactIo' },
+  // The file medium rides transactFenced; the v2 domain medium rides StoreService.command
+  // (the kernel transaction), so the inventory names the file carrier and the R7 mediums
+  // are covered by the store-service contract tests.
+  { file: 'evolution-core/src/memory-store.ts', marker: 'fileMemoryMedium' },
 ]
 
 /** The three shapes a write can reach the backend transaction through. */

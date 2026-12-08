@@ -4,7 +4,7 @@ import { probeList, probeText } from '@deepseek-ai/dsh-evolution-core'
 import { isAbsolute, join } from 'node:path'
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import { readPairLedger } from './pair-ledger.ts'
-import { probeStagingEntry, readStagingIndex, writeStagingIndex, type StagingEntry } from './staging-index.ts'
+import { isStageExpired, probeStagingEntry, readStagingIndex, writeStagingIndex, type StagingEntry } from './staging-index.ts'
 import { createStaging, readStaging, setStagingTarget, type CreateStagingInput, type CreateStagingResult } from '../staging.ts'
 
 export type StageState = 'reserved' | 'present' | 'expired' | 'lost'
@@ -201,7 +201,7 @@ export async function cleanupStage(io: EvolutionIoLike, home: string, now: numbe
     const row = rows.get(entry.rowId)
     const terminal = row === undefined || row.state === 'skipped'
     if (terminal || row?.state === 'pending' || row?.state === 'verify') { await dropStage(io, home, entry.rowId, entry.ref, fail); removed.push(entry.rowId); continue }
-    if (entry.expiresAt <= now) {
+    if (isStageExpired(entry.expiresAt, now)) {
       if (entry.state === 'present') {
         // The index is the durable record both the read face and the resume path consult:
         // stamp it expired instead of leaving a present entry that reads as live elsewhere.

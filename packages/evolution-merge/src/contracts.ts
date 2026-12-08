@@ -162,13 +162,11 @@ export interface MergeReport {
   readonly approval: { readonly platformWrite: boolean; readonly mergeApproval: boolean }
   readonly scope: { readonly candidatePairs: number; readonly queueBefore: Record<MergeQueue, number> }
   readonly pairs: readonly MergeReportPair[]
-  /** Backward-compatible alias; same objects as pairs[]. */
+  /** Alias of pairs[] kept because the runs surface reads it (merge-view). */
   readonly processedPairs?: readonly MergeReportPair[]
   readonly totals: Record<'merged' | 'kept' | 'pending' | 'failed', number>
   readonly notes: readonly string[]
   readonly remaining?: readonly { readonly pairKey: string; readonly queue: MergeQueue }[]
-  /** Backward-compatible alias; same objects as remaining[]. */
-  readonly remainingPairs?: readonly { readonly pairKey: string; readonly queue: MergeQueue }[]
   readonly reportOnly?: readonly MergeReportPair[]
   readonly validationFailures?: readonly MergeReportPair[]
   readonly archived?: readonly string[]
@@ -220,4 +218,25 @@ export function canRetry(record: Pick<MergeRow, 'state' | 'failure' | 'attempts'
   if ((record.attempts ?? 0) >= MERGE_MAX_ATTEMPTS) return false
   if (record.failure === undefined) return record.state !== 'pending'
   return record.failure.retryable && record.failure.retryFrom !== 'none'
+}
+
+/**
+ * SYS-G8-PRECHECK: the in-flight target claim. Pair/approve move a row to
+ * approved/fuse BEFORE their run starts, so this row IS the claim a second
+ * same-target run would collide with (the pair itself is guarded by run-meta).
+ * Lives here with the other pure row predicates so the approve precheck can use
+ * it without importing the command runtime.
+ */
+export interface BusyTarget {
+  readonly id: string
+  readonly runId?: string
+}
+
+export function busyTarget(rows: readonly MergeRow[], target: string, excludeRowId: string): BusyTarget | undefined {
+  const row = rows.find(item => item.id !== excludeRowId
+    && (item.state === 'approved' || item.state === 'fuse')
+    && item.decision?.target === target
+    // P1-4: a non-retryable failure is auditable but must not hold the target forever.
+    && !(item.failure !== undefined && item.failure.retryable !== true))
+  return row === undefined ? undefined : { id: row.id, ...(row.runId === undefined ? {} : { runId: row.runId }) }
 }

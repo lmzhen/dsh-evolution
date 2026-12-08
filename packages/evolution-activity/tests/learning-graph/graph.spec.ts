@@ -594,6 +594,41 @@ describe('learning graph', () => {
     expect(result.text).toContain('tool-memory')
   })
 
+  it('SYS-G10-GRAPH: /graph delete memory:* stages the remove operation on the shared write path', async () => {
+    // DCR-25 / P1-10: the four graph write branches now share runGraphWrite
+    // (approval precheck -> approval request -> gate -> write). The audit's
+    // missing case was memory DELETE; it is pinned here in the same shape as
+    // the memory edit case above.
+    await tempHome('evo-graph-delmem-')
+    const ctx = new Context()
+    let handler: GraphHandler | undefined
+    ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
+    ctx.provide('skillUsage', { report: async () => new Map<string, unknown>() })
+    ctx.provide('memory', {
+      read: async () => ['existing entry body'],
+      // The staged path must not write directly through the command.
+      applyBatch: async () => { throw new Error('the staged path must not call applyBatch') },
+    })
+    ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
+    let captured: { kind?: unknown; summary?: unknown; args?: unknown } | undefined
+    ctx.provide('evolutionApproval', {
+      hasRunner: () => true,
+      request: async (input: unknown) => {
+        captured = input as typeof captured
+        return { action: 'staged', message: 'staged for approval' }
+      },
+    })
+    await ctx.plugin(Graph)
+    const result = await handler!.handler(invocationOf('delete memory:user:0', { id: 'sess-del', header: { origin: 'foreground' } }))
+    expect(result.kind).toBe('success')
+    expect(captured?.kind).toBe('memory')
+    expect(captured?.summary).toBe('graph delete memory:user:0')
+    const args = captured?.args as { target?: string; operations?: Array<{ action?: string; old_text?: string }> }
+    expect(args.target).toBe('user')
+    expect(args.operations?.[0]).toMatchObject({ action: 'remove', old_text: 'existing entry body' })
+    expect(result.text).toContain('staged for approval')
+  })
+
   // P1-13 (v37), graph channel: TWO findings, both pinned here.
   // (a) The graph cannot reach the pre-fix hole at all — nodeEdit refuses a skill the
   // live library does not hold (:361), so a graph edit is never staged for a

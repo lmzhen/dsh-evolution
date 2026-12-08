@@ -101,19 +101,9 @@ export interface UnitTransactionOptions {
   /** Optional run liveness gate: false means the run is terminal and must not commit. */
   readonly isActive?: (runId: string) => boolean | Promise<boolean>;
 }
-export type UnitErrorCode =
-  | "unit-plan-missing"
-  | "unit-conflict"
-  | "unit-committed"
-  | "unit-prepare-failed"
-  | "unit-commit-failed"
-  | "unit-claim-failed"
-  | "unit-fence-failed"
-  | "unit-run-inactive"
-  | "unit-rollback-blocked"
-  | "target-changed"
-  | "source-changed"
-  | "support-changed";
+// SYS-G8-ERRORS: the unit error vocabulary (one list) lives in domain/error-vocabulary.ts.
+export type { UnitErrorCode } from './domain/error-vocabulary.ts'
+import type { UnitErrorCode } from './domain/error-vocabulary.ts';
 export interface UnitFailure {
   readonly ok: false;
   readonly code: UnitErrorCode;
@@ -149,8 +139,54 @@ export function unitEvidenceDigest(evidence: UnitEvidenceRecord): string {
   return createHash("sha256").update(canonicalJson({ ...evidence, at: 0, mutations: 0 })).digest("hex")
 }
 
+/**
+ * SYS-G8-UNIT (P1-10): ONE evidence-record builder. The commit path and both
+ * settlement paths (finalize / rollForward) used to assemble the same record
+ * from two different inputs: the commit path from the PLAN's expectations
+ * (`expectedTargetBody` / `expectedSourceBodies`) and the settlement paths from
+ * the durable `snapshot`. A backend CAS that trims trailing whitespace accepts
+ * a live body the plan does not spell byte-identically, so the two assemblies
+ * disagreed on `target.before`/`sources[].before` and the receipt's canonical
+ * hash check then refused to rebuild the very evidence it wrote. Deriving both
+ * from the snapshot (the durable, pre-write truth) makes commit-written and
+ * recovery-rebuilt evidence agree by construction.
+ */
+function unitEvidenceOf(
+  snapshot: UnitSnapshot,
+  options: {
+    readonly targetAfter: string
+    readonly archived: (name: string) => boolean
+    readonly mutations: number
+    readonly at: number
+  },
+): UnitEvidenceRecord {
+  return {
+    schemaVersion: 1,
+    unitId: snapshot.unitId,
+    runId: snapshot.runId,
+    planDigest: snapshot.planDigest,
+    state: "complete",
+    target: {
+      before: snapshot.targetBefore,
+      after: options.targetAfter,
+      supportDigest: createHash("sha256").update(JSON.stringify(snapshot.supportAfter)).digest("hex"),
+      created: !snapshot.targetExists,
+    },
+    sources: snapshot.sourceBefore.map((source) => ({
+      name: source.name,
+      before: source.body,
+      after: null,
+      archived: options.archived(source.name),
+      absorbedInto: snapshot.target,
+    })),
+    mutations: options.mutations,
+    ...(snapshot.validationPlan === undefined ? {} : { validationPlan: snapshot.validationPlan }),
+    at: options.at,
+  }
+}
+
 export class MergeUnitTransactions implements UnitTransaction {
-  private readonly prepared = new Map<string, { plan: UnitPlan; digest: string; at: number; snapshotSha256: string }>();
+  private readonly prepared = new Map<string, { plan: UnitPlan; digest: string; at: number; snapshotSha256: string; snapshot: UnitSnapshot }>();
   private readonly commits = new Map<string, Promise<{ ok: true; evidence: UnitEvidenceRecord } | UnitFailure>>();
   private readonly now: () => number;
   constructor(private readonly options: UnitTransactionOptions) {
@@ -228,6 +264,10 @@ export class MergeUnitTransactions implements UnitTransaction {
       snapshotSha256: createHash("sha256")
         .update(JSON.stringify(snapshot, null, 2) + "\n")
         .digest("hex"),
+      // SYS-G8-UNIT: the commit path builds its evidence from the same durable
+      // snapshot the recovery paths read back, instead of re-deriving the
+      // pre-write bytes from the plan's expectations.
+      snapshot,
     });
     void path;
     return { ok: true as const, prepared: { unitId, planDigest } };
@@ -370,31 +410,14 @@ export class MergeUnitTransactions implements UnitTransaction {
         return { ok: false as const, code: result.code ?? "unit-commit-failed", message: result.message };
       }
       const targetAfter = (await this.options.backend.readSkill(stored.plan.target)) ?? "";
-      const evidence: UnitEvidenceRecord = {
-        schemaVersion: 1,
-        unitId: prepared.unitId,
-        runId: stored.plan.runId,
-        planDigest: stored.digest,
-        state: "complete",
-        target: {
-          before: stored.plan.expectedTargetBody,
-          after: targetAfter,
-          supportDigest: createHash("sha256").update(JSON.stringify(stored.plan.supportFiles)).digest("hex"),
-          created: !stored.plan.targetExists,
-        },
-        sources: stored.plan.sources
-          .filter((source) => source !== stored.plan.target)
-          .map((name) => ({
-            name,
-            before: stored.plan.expectedSourceBodies.find((item) => item.name === name)?.body ?? "",
-            after: null,
-            archived: (result.archived ?? []).includes(name),
-            absorbedInto: stored.plan.target,
-          })),
+      // SYS-G8-UNIT: same builder, same snapshot-derived inputs as the
+      // settlement paths (see unitEvidenceOf for the drift this closes).
+      const evidence: UnitEvidenceRecord = unitEvidenceOf(stored.snapshot, {
+        targetAfter,
+        archived: (name) => (result.archived ?? []).includes(name),
         mutations: result.mutations ?? 0,
-        ...(stored.plan.validationPlan === undefined ? {} : { validationPlan: stored.plan.validationPlan }),
         at: this.now(),
-      };
+      });
       // The backend already committed. A fence lost after commit is a degraded
       // completion, not a failed unit: write the evidence/receipt (roll-forward
       // inputs) and report success with degraded=true. Recovery/finalize can
@@ -477,38 +500,6 @@ export class MergeUnitTransactions implements UnitTransaction {
   }
 
   /** The complete evidence record both settlement paths write. */
-  private async evidenceFor(
-    unitId: string,
-    snapshot: NonNullable<Awaited<ReturnType<typeof readUnitSnapshot>>>,
-    journal: NonNullable<Awaited<ReturnType<typeof readUnitJournal>>>,
-    targetAfter: string,
-  ): Promise<UnitEvidenceRecord> {
-    const checkpoints = journal.checkpoints ?? []
-    return {
-      schemaVersion: 1,
-      unitId,
-      runId: snapshot.runId,
-      planDigest: snapshot.planDigest,
-      state: "complete",
-      target: {
-        before: snapshot.targetBefore,
-        after: targetAfter,
-        supportDigest: createHash("sha256").update(JSON.stringify(snapshot.supportAfter)).digest("hex"),
-        created: !snapshot.targetExists,
-      },
-      sources: snapshot.sourceBefore.map((source) => ({
-        name: source.name,
-        before: source.body,
-        after: null,
-        archived: checkpoints.some((item) => item.source === source.name),
-        absorbedInto: snapshot.target,
-      })),
-      mutations: 0,
-      ...(snapshot.validationPlan === undefined ? {} : { validationPlan: snapshot.validationPlan }),
-      at: this.now(),
-    }
-  }
-
   async finalize(unitId: string) {
     return await this.withRecoveryFence(async () => this.settleUnlocked(unitId, "finalize"))
   }
@@ -571,7 +562,16 @@ export class MergeUnitTransactions implements UnitTransaction {
       return { ok: false as const, code: "unit-rollback-blocked" as const, message: "source is still live: " + liveSource.name }
     const support = await this.completeSupport(snapshot, journal)
     if (!support.ok) return { ok: false as const, code: "unit-rollback-blocked" as const, message: support.message }
-    const evidence = await this.evidenceFor(unitId, snapshot, journal, targetAfter)
+    // SYS-G8-UNIT: the settlement paths write the same builder's record.
+    // `mutations` is a commit-time fact the durable journal does not carry; the
+    // receipt's canonical digest normalizes the field, so a rebuilt record's 0
+    // never blocks recovery (unchanged by the dedup).
+    const evidence = unitEvidenceOf(snapshot, {
+      targetAfter,
+      archived: (name) => checkpoints.some((item) => item.source === name),
+      mutations: 0,
+      at: this.now(),
+    })
     if (mode === "finalize" && receipt?.evidenceSha256 !== undefined && unitEvidenceDigest(evidence) !== receipt.evidenceSha256)
       return { ok: false as const, code: "unit-rollback-blocked" as const, message: "receipt evidence hash does not match rebuilt evidence" }
     await writeUnitEvidence(this.options.io, this.options.home, evidence)

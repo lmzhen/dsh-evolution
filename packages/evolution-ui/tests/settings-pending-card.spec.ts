@@ -69,19 +69,19 @@ describe('the approval api maps every answer onto one shape', () => {
 
 describe('the pending card state machine', () => {
   it('starts in loading, never in empty', () => {
-    expect(INITIAL_PENDING_STATE.view.kind).toBe('loading')
-    expect(loading(INITIAL_PENDING_STATE).view.kind).toBe('loading')
+    expect(INITIAL_PENDING_STATE.view.phase).toBe('loading')
+    expect(loading(INITIAL_PENDING_STATE).view.phase).toBe('loading')
   })
 
   it('separates an empty window from a read that has not answered', () => {
-    expect(loaded(INITIAL_PENDING_STATE, []).view).toEqual({ kind: 'empty' })
-    expect(loaded(INITIAL_PENDING_STATE, [row()]).view).toEqual({ kind: 'ready', rows: [row()] })
+    expect(loaded(INITIAL_PENDING_STATE, []).view).toMatchObject({ phase: 'empty' })
+    expect(loaded(INITIAL_PENDING_STATE, [row()]).view).toMatchObject({ phase: 'ready', data: [row()] })
     const crossed = loaded(INITIAL_PENDING_STATE, [row({ status: 'pending' }), row({ status: 'executing' })])
-    expect(crossed.view).toEqual({ kind: 'ready', rows: [row({ status: 'executing' })] })
+    expect(crossed.view).toMatchObject({ phase: 'ready', data: [row({ status: 'executing' })] })
   })
 
   it('keeps the reason of a failed read and the sentence of a refusal', () => {
-    expect(failed(INITIAL_PENDING_STATE, { kind: 'server', status: 500 }).view).toEqual({ kind: 'failed', failure: { kind: 'server', status: 500 } })
+    expect(failed(INITIAL_PENDING_STATE, { kind: 'server', status: 500 }).view).toMatchObject({ phase: 'failed', failure: { kind: 'server', status: 500 } })
     const refused = noticed(beginAction(INITIAL_PENDING_STATE, 'p-1'), 'not in the pending window')
     expect(refused.notice).toBe('not in the pending window')
     expect(endAction(refused, 'p-1').busy).toEqual([])
@@ -120,3 +120,4 @@ describe('the pending card state machine', () => {
     expect(beginAction(busy, 'p-2').busy).toEqual(['p-1', 'p-2'])
   })
 })
+

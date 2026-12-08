@@ -2,7 +2,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import { commandsPort, platformEvents, workingDirectoryPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { isAbsolute, join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { discoveryIoIfV2, evolutionRoot, liveHomeFence, liveStoreService, type EvolutionIoLike, type EvolutionProjectionHistoryState } from '@deepseek-ai/dsh-evolution-core'
+import { evolutionRoot, isStoreV2Active, liveHomeFence, liveStoreService, type EvolutionIoLike, type EvolutionProjectionHistoryState } from '@deepseek-ai/dsh-evolution-core'
+import { fileDiscoveryMedium, storeDiscoveryMedium } from './discovery-medium.ts'
 import { DomainGenerationCoordinator } from './domain-generation-coordinator.ts'
 import { DomainPolicyStore } from './domain-policy-store.ts'
 import type { DomainPolicyLayer } from './domain-policy.ts'
@@ -64,15 +65,17 @@ export function composeDiscoveryDomain(ctx: Context, input: DiscoveryDomainInput
   const domainMapPath = config.domainMapPath ?? join(root, 'evolution', 'domain-map.json')
   const projectionJournalPath = config.projectionJournalPath ?? join(root, 'evolution', 'projection-journal.json')
   const viewSnapshotPath = config.viewSnapshotPath ?? join(root, 'evolution', 'view-snapshots.json')
-  const storeIo = discoveryIoIfV2(ctx, io, join(root, 'evolution'), {
-    domainMap: domainMapPath,
-    projectionJournal: projectionJournalPath,
-    viewSnapshots: viewSnapshotPath,
-  }, fence, liveStoreService(ctx)) ?? io
-  const map = new DomainMapFileStore(storeIo, domainMapPath, undefined, fence)
+  // SYS-G4-R7: each discovery document takes its medium directly — the file pair
+  // for a legacy home, the domain map/journal/snapshot domains under v2. No
+  // path-mapping IO wrapper is built here any more.
+  const v2 = isStoreV2Active(join(root, 'evolution'))
+  const mediumFor = (domain: 'domainMap' | 'projectionJournal' | 'viewSnapshots', path: string) => v2
+    ? storeDiscoveryMedium(liveStoreService(ctx), domain)
+    : fileDiscoveryMedium(io, path)
+  const map = new DomainMapFileStore(io, domainMapPath, undefined, fence, mediumFor('domainMap', domainMapPath))
   const descriptionStaleAfterHours = config.descriptionStaleAfterHours ?? 24 * 7
-  const journal = new ProjectionJournal(storeIo, projectionJournalPath, { fence })
-  const snapshots = new ViewSnapshotStore(storeIo, viewSnapshotPath, fence)
+  const journal = new ProjectionJournal(io, projectionJournalPath, { fence, medium: mediumFor('projectionJournal', projectionJournalPath) })
+  const snapshots = new ViewSnapshotStore(io, viewSnapshotPath, fence, 1024, mediumFor('viewSnapshots', viewSnapshotPath))
   const globalPolicy: DomainPolicyLayer = { mode, pinDomains: config.pinDomains, disableDomains: config.disableDomains }
   const policy = new DomainPolicyStore({ global: globalPolicy, ...config.workspacePolicy === undefined ? {} : { workspace: config.workspacePolicy }, ...config.scopePolicy === undefined ? {} : { scope: config.scopePolicy } })
   const readLayer = async (cwd: string, path: string | undefined): Promise<DomainPolicyLayer | undefined> => {

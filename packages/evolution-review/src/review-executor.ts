@@ -288,24 +288,53 @@ export interface RunReviewInput {
   readonly maxToolCalls?: number
 }
 
-function toolTarget(name: string, raw: string): string {
-  if (raw === '') return name
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    if (parsed !== null && typeof parsed === 'object' && 'name' in parsed) {
-      const value = (parsed as { readonly name?: unknown }).name
-      if (typeof value === 'string') return value
-    }
-  } catch {
-    // Malformed model arguments are the tool's problem; the action still records the tool name.
-  }
-  return name
-}
-
 function actionType(name: string): ReviewAction['type'] {
   if (name === 'memory') return 'memory'
   if (name === 'skill_manage') return 'skill'
   return 'tool'
+}
+
+/**
+ * SYS-G11-ACTIONMAP (P1-5): the ONE tool-action classifier for the review
+ * ledger. The native path passes the model's raw JSON arguments, the PTC nested
+ * listener passes the parsed object; both become the same
+ * (type, action, target, status, errorKind) row. Before this the two paths each
+ * carried their own extraction, and they disagreed on the memory target:
+ * native recorded the literal tool name while PTC recorded the `target`
+ * argument. The `target` argument is now the ledger target on BOTH channels
+ * (declared ledger-scope normalization, not a pure equivalence): the ledger no
+ * longer depends on which channel performed the write.
+ */
+export function reviewActionOf(input: {
+  readonly name: string
+  readonly args: unknown
+  readonly status: 'ok' | 'error' | 'staged'
+  readonly errorKind?: ReviewAction['errorKind'] | undefined
+}): ReviewAction {
+  const parsed = typeof input.args === 'string' ? parseToolArguments(input.args) : input.args
+  const value = parsed as { name?: unknown; target?: unknown } | null | undefined
+  const target = typeof value?.name === 'string'
+    ? value.name
+    : typeof value?.target === 'string'
+      ? value.target
+      : input.name
+  return {
+    type: actionType(input.name),
+    action: input.name,
+    target,
+    status: input.status,
+    ...(input.errorKind === undefined ? {} : { errorKind: input.errorKind }),
+  }
+}
+
+/** Malformed model arguments are the tool's problem; the action still records the tool name. */
+function parseToolArguments(raw: string): unknown {
+  if (raw === '') return undefined
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return undefined
+  }
 }
 
 function addUsage(total: ReviewUsage, next: ReviewUsage): ReviewUsage {
@@ -409,13 +438,59 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
   let error: string | undefined
   let status: ReviewOutcomeStatus | undefined
 
+  /**
+   * SYS-G11-SETTLE (P1-4): the ONE trigger → outcome table. The five timeout/
+   * cancellation clocks and every early break used to set `status`,
+   * `partialReason`, `error` (and sometimes `hitRoundLimit`) inline, in
+   * different orders. Every trigger now names its row here; `roundOutcomeFor`
+   * stays the single status→trace-outcome mapping. The abort-before-deadline
+   * precedence is the first two rows of `settleCancellation`.
+   */
+  type SettleReason =
+    | { readonly kind: 'abort' }
+    | { readonly kind: 'deadline' }
+    | { readonly kind: 'round-deadline' }
+    | { readonly kind: 'budget-exhausted' }
+    | { readonly kind: 'stream-aborted' }
+    | { readonly kind: 'lock-wait-exhausted' }
+    | { readonly kind: 'max-tool-calls' }
+    | { readonly kind: 'max-rounds' }
+    | { readonly kind: 'wait-not-alone' }
+    | { readonly kind: 'done-not-alone' }
+    | { readonly kind: 'done-invalid' }
+    | { readonly kind: 'wait-missing' }
+    | { readonly kind: 'missing-review-done' }
+    | { readonly kind: 'tool-batch-failed'; readonly message: string }
+    | { readonly kind: 'failed'; readonly message: string | undefined }
+  const settle = (reason: SettleReason): void => {
+    switch (reason.kind) {
+      case 'abort': status = 'aborted'; error = 'review aborted'; return
+      case 'deadline': status = 'timeout'; partialReason = 'review-timeout'; error = 'review deadline exceeded'; return
+      case 'round-deadline': status = 'partial'; partialReason = 'review round deadline exceeded'; return
+      case 'budget-exhausted': status = 'partial'; partialReason = 'review budget exhausted before the next round'; return
+      case 'stream-aborted': status = 'aborted'; error = 'model stream aborted'; return
+      case 'lock-wait-exhausted': status = 'partial'; partialReason = 'lock-wait-exhausted'; return
+      case 'max-tool-calls': status = 'partial'; partialReason = 'max tool calls reached before review_done'; return
+      case 'max-rounds': hitRoundLimit = true; status = 'partial'; partialReason = 'max review rounds reached before review_done'; return
+      case 'wait-not-alone': status = 'partial'; partialReason = 'review_wait must be the only tool call in its batch'; return
+      case 'done-not-alone': status = 'partial'; partialReason = 'review_done must be the only tool call in its batch'; return
+      case 'done-invalid': status = 'partial'; partialReason = 'review_done report is invalid'; return
+      case 'wait-missing': status = 'failed'; error = 'review_wait call missing'; return
+      case 'missing-review-done': partialReason = 'missing review_done'; return
+      case 'tool-batch-failed': partialReason = 'tool batch failed after committed outcomes: ' + reason.message; return
+      case 'failed': status = 'failed'; error = reason.message; return
+      default: { const unreachable: never = reason; void unreachable; return }
+    }
+  }
+
+
   const finish = (): ReviewExecutionResult => {
     let outcome: ReviewOutcomeStatus
     if (status !== undefined) outcome = status
     else if (done) outcome = 'completed'
     else {
       outcome = 'partial'
-      if (partialReason === undefined) partialReason = 'missing review_done'
+      if (partialReason === undefined) settle({ kind: 'missing-review-done' })
     }
     if (partialReason !== undefined && outcome === 'completed') outcome = 'partial'
     const first = trace[0]
@@ -440,8 +515,7 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
   try {
     for (let round = 1; round <= maxRounds; round += 1) {
       if (signal.aborted) {
-        status = 'aborted'
-        error = 'review aborted'
+        settle({ kind: 'abort' })
         break
       }
       const roundStartedAt = Date.now()
@@ -449,16 +523,13 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
       if (input.deadlineAt !== undefined) {
         const remaining = input.deadlineAt - roundStartedAt
         if (remaining <= 0) {
-          status = 'timeout'
-          partialReason = 'review-timeout'
-          error = 'review deadline exceeded'
+          settle({ kind: 'deadline' })
           break
         }
         if (remaining < REVIEW_MIN_ROUND_BUDGET_MS) {
           // Starting a round with less than this cannot finish a model request;
           // the spent ledger stays and the run is partial, not completed.
-          status = 'partial'
-          partialReason = 'review budget exhausted before the next round'
+          settle({ kind: 'budget-exhausted' })
           break
         }
         roundBudget = Math.min(roundBudget, remaining)
@@ -483,20 +554,16 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
       const roundTimer = setTimeout(() => { roundTimedOut = true; roundController.abort() }, Math.max(1, roundBudget))
       const assembler = new BlockAssembler()
       requests += 1
-      const cancellation = (): { status: ReviewOutcomeStatus; partialReason?: string; error?: string } | undefined => {
-        if (signal.aborted) return { status: 'aborted', error: 'review aborted' }
+      const cancellation = (): SettleReason | undefined => {
+        if (signal.aborted) return { kind: 'abort' }
         if (!roundTimedOut) return undefined
-        if (input.deadlineAt !== undefined && Date.now() >= input.deadlineAt) {
-          return { status: 'timeout', partialReason: 'review-timeout', error: 'review deadline exceeded' }
-        }
-        return { status: 'partial', partialReason: 'review round deadline exceeded' }
+        if (input.deadlineAt !== undefined && Date.now() >= input.deadlineAt) return { kind: 'deadline' }
+        return { kind: 'round-deadline' }
       }
       const applyCancellation = (): boolean => {
-        const cancelled = cancellation()
-        if (cancelled === undefined) return false
-        status = cancelled.status
-        if (cancelled.partialReason !== undefined) partialReason = cancelled.partialReason
-        if (cancelled.error !== undefined) error = cancelled.error
+        const reason = cancellation()
+        if (reason === undefined) return false
+        settle(reason)
         return true
       }
       try {
@@ -525,18 +592,13 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
           roundOutcome = roundOutcomeFor(status)
         } else if (assembler.finish.kind === 'error') {
           roundOutcome = 'error'
-          status = 'failed'
-          error = finishFailureMessage({ type: 'finish', reason: assembler.finish })
+          settle({ kind: 'failed', message: finishFailureMessage({ type: 'finish', reason: assembler.finish }) })
         } else if (assembler.finish.kind === 'aborted') {
           roundOutcome = 'aborted'
-          status = 'aborted'
-          error = 'model stream aborted'
+          settle({ kind: 'stream-aborted' })
         }
       } catch (caught) {
-        if (!applyCancellation()) {
-          status = 'failed'
-          error = caught instanceof Error ? caught.message : String(caught)
-        }
+        if (!applyCancellation()) settle({ kind: 'failed', message: caught instanceof Error ? caught.message : String(caught) })
         roundOutcome = roundOutcomeFor(status)
       } finally {
         clearTimeout(roundTimer)
@@ -562,11 +624,11 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
       if (calls.length === 0) break
       const waitCalls = input.channel?.mode === 'ptc' ? [] : calls.filter(call => call.name === REVIEW_WAIT_TOOL_NAME)
       if (waitCalls.length > 0) {
-        if (calls.length !== 1) { partialReason = 'review_wait must be the only tool call in its batch'; status = 'partial'; break }
+        if (calls.length !== 1) { settle({ kind: 'wait-not-alone' }); break }
         toolCalls += 1
         waitCount += 1
         const waitCall = waitCalls[0]
-        if (waitCall === undefined) { status = 'failed'; error = 'review_wait call missing'; break }
+        if (waitCall === undefined) { settle({ kind: 'wait-missing' }); break }
         const parsed = parseWaitRequest(waitCall.arguments)
         let released = true
         const waitStartedAt = Date.now()
@@ -575,10 +637,7 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
             ? await input.writeLocks.wait(parsed.resource, parsed.timeoutMs, roundController.signal)
             : (await waitForReview(parsed.timeoutMs, roundController.signal), true)
         } catch (waitError) {
-          if (!applyCancellation()) {
-            status = 'failed'
-            error = waitError instanceof Error ? waitError.message : String(waitError)
-          }
+          if (!applyCancellation()) settle({ kind: 'failed', message: waitError instanceof Error ? waitError.message : String(waitError) })
           roundTrace.outcome = roundOutcomeFor(status)
           break
         } finally {
@@ -587,16 +646,16 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
         actions.push({ type: 'tool', action: REVIEW_WAIT_TOOL_NAME, target: parsed.resource ?? 'resource', status: released ? 'ok' : 'error' })
         messages.push(assistant)
         messages.push(createToolResultMessage({ callId: waitCall.id, content: [{ type: 'text', text: released ? 'review_wait released' : 'review_wait timed out' }], isError: !released }))
-        if (!released) { partialReason = 'lock-wait-exhausted'; status = 'partial'; break }
-        if (toolCalls >= maxToolCalls) { partialReason = 'max tool calls reached before review_done'; status = 'partial'; break }
+        if (!released) { settle({ kind: 'lock-wait-exhausted' }); roundTrace.outcome = roundOutcomeFor(status); break }
+        if (toolCalls >= maxToolCalls) { settle({ kind: 'max-tool-calls' }); break }
         continue
       }
       const doneCalls = input.channel?.mode === 'ptc' ? [] : calls.filter(call => call.name === REVIEW_DONE_TOOL_NAME)
       if (doneCalls.length > 0) {
         toolCalls += calls.length
-        if (calls.length !== 1) { partialReason = 'review_done must be the only tool call in its batch'; status = 'partial'; break }
+        if (calls.length !== 1) { settle({ kind: 'done-not-alone' }); break }
         const parsed = parseReviewReport(doneCalls[0]!.arguments)
-        if (parsed === undefined) { partialReason = 'review_done report is invalid'; status = 'partial'; break }
+        if (parsed === undefined) { settle({ kind: 'done-invalid' }); break }
         report = parsed
         done = true
         actions.push({ type: 'tool', action: REVIEW_DONE_TOOL_NAME, target: 'review', status: 'ok' })
@@ -639,15 +698,9 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
         if (partial !== undefined) {
           batch = { results: partial }
           toolBatchFailure = toolError instanceof Error ? toolError.message : String(toolError)
-          if (!applyCancellation()) {
-            status = 'failed'
-            error = toolBatchFailure
-          }
+          if (!applyCancellation()) settle({ kind: 'failed', message: toolBatchFailure })
         } else {
-          if (!applyCancellation()) {
-            status = 'failed'
-            error = toolError instanceof Error ? toolError.message : String(toolError)
-          }
+          if (!applyCancellation()) settle({ kind: 'failed', message: toolError instanceof Error ? toolError.message : String(toolError) })
           roundTrace.outcome = roundOutcomeFor(status)
           break
         }
@@ -670,7 +723,7 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
         const item = byCall.get(call.id)
         const busyResource = busy.get(call.id)
         if (busyResource !== undefined) {
-          actions.push({ type: actionType(call.name), action: call.name, target: toolTarget(call.name, call.arguments), status: 'error', errorKind: 'busy' })
+          actions.push(reviewActionOf({ name: call.name, args: call.arguments, status: 'error', errorKind: 'busy' }))
           messages.push(createToolResultMessage({
             callId: call.id,
             content: [{ type: 'text', text: 'resource-busy: ' + busyResource + '; call review_wait, then re-read the target and retry' }] as ContentBlock[],
@@ -680,12 +733,7 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
         }
         if (item === undefined) {
           if (allowedNames.has(call.name)) throw new Error('review tool result has no matching call')
-          actions.push({
-            type: actionType(call.name),
-            action: call.name,
-            target: toolTarget(call.name, call.arguments),
-            status: 'error',
-          })
+          actions.push(reviewActionOf({ name: call.name, args: call.arguments, status: 'error' }))
           messages.push(createToolResultMessage({
             callId: call.id,
             content: [{ type: 'text', text: `review tool not allowed: ${call.name}; PTC is unavailable in auxiliary review. Use these parent-visible tools directly: ${allowedLabel}` }] as ContentBlock[],
@@ -695,13 +743,12 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
         }
         const errorText = item.result.isError ? item.result.content.map(block => block.type === 'text' ? block.text : '').join('\n') : ''
         const errorKind = item.result.isError ? skillErrorKind(errorText) : undefined
-        actions.push({
-          type: actionType(call.name),
-          action: call.name,
-          target: toolTarget(call.name, call.arguments),
+        actions.push(reviewActionOf({
+          name: call.name,
+          args: call.arguments,
           status: item.result.isError ? 'error' : item.result.content.some(block => block.type === 'text' && /staged id:|已暂存|pending_id/.test(block.text)) ? 'staged' : 'ok',
           ...(errorKind === undefined ? {} : { errorKind }),
-        })
+        }))
         if (call.name === 'skill' && item.result.isError !== true) {
           try {
             const parsed: unknown = JSON.parse(call.arguments)
@@ -720,17 +767,16 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionR
       }
       toolCalls += calls.length
       if (toolBatchFailure !== undefined) {
-        partialReason = 'tool batch failed after committed outcomes: ' + toolBatchFailure
+        settle({ kind: 'tool-batch-failed', message: toolBatchFailure })
         roundTrace.outcome = roundOutcomeFor(status)
         break
       }
-      if (toolCalls >= maxToolCalls) { partialReason = 'max tool calls reached before review_done'; status = 'partial'; break }
-      if (round === maxRounds) { hitRoundLimit = true; partialReason = 'max review rounds reached before review_done'; status = 'partial'; break }
+      if (toolCalls >= maxToolCalls) { settle({ kind: 'max-tool-calls' }); break }
+      if (round === maxRounds) { settle({ kind: 'max-rounds' }); break }
     }
   } catch (caught) {
     // An unexpected executor failure still returns the accumulated ledger.
-    status = 'failed'
-    error = caught instanceof Error ? caught.message : String(caught)
+    settle({ kind: 'failed', message: caught instanceof Error ? caught.message : String(caught) })
   }
 
   return finish()
@@ -752,18 +798,7 @@ function partialToolResults(error: unknown): readonly ReviewToolOutcome[] | unde
 /** Classify a PTC nested dispatch into the same action ledger as a native call. */
 export function ptcNestedAction(name: unknown, args: unknown, isError: unknown): ReviewAction | undefined {
   if (name !== 'skill_manage' && name !== 'memory') return undefined
-  const value = args as { name?: unknown; target?: unknown } | null | undefined
-  const target = typeof value?.name === 'string'
-    ? value.name
-    : typeof value?.target === 'string'
-      ? value.target
-      : name
-  return {
-    type: name === 'memory' ? 'memory' : 'skill',
-    action: name,
-    target,
-    status: isError === true ? 'error' : 'ok',
-  }
+  return reviewActionOf({ name, args, status: isError === true ? 'error' : 'ok' })
 }
 
 /** Classify a skill-write tool error without importing the write service's enum. */

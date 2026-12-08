@@ -11,6 +11,14 @@
  *
  * One home for the schema and the validation: prepare-release writes it, the pre-publish guard
  * checks it, and the tests mutate it (a schema with no refusal is not a guard).
+ *
+ * SYS-G15-EVIDENCE additions (one implementation, two callers):
+ *   - `comparePlatformLine` — the ONE platform-line comparison; assemble runs it BEFORE writing
+ *     (its old home was the post-assembly verify step in the publish job);
+ *   - `gatesLedgerFromRunGates`, `compareGateLedger` — the gate reading is recomputed from THIS
+ *     run's `run-gates --json-out` artifacts instead of a synthetic manifest constant;
+ *   - `traceabilityReadingFromChecker`, `compareTraceability` — the W11 reading is recomputed by
+ *     the traceability checker itself, and verify replays the comparison independently.
  */
 
 export const EVIDENCE_SCHEMA_VERSION = 2
@@ -218,4 +226,134 @@ export function releaseEvidenceSkeleton(v1) {
     faces: null,
     traceability: null,
   }
+}
+
+/** The platform-line fields the evidence copies (the cohort/contract compare separately). */
+const PLATFORM_LINE_FIELDS = Object.freeze(['version', 'floor', 'peersRange', 'enginesRange', 'upstreamRef'])
+
+/**
+ * Compare an evidence document's `platformLine` with the ONE platform line
+ * (SYS-G15-EVIDENCE: this was the post-assembly verify step's unique check; it
+ * is one implementation now and assemble runs it BEFORE writing).
+ * @param evidence - the assembled/staged evidence document.
+ * @param line - the platform-line.json object.
+ * @returns problem strings; empty means the copy is exact.
+ */
+export function comparePlatformLine(evidence, line) {
+  const problems = []
+  if (!isObject(line)) return ['platform-line.json is not an object']
+  for (const key of PLATFORM_LINE_FIELDS) {
+    if (evidence?.platformLine?.[key] !== line[key]) problems.push('platformLine.' + key + ' differs from platform-line.json')
+  }
+  if (JSON.stringify(evidence?.platformLine?.cohort) !== JSON.stringify(line.cohort)) problems.push('platformLine.cohort differs from platform-line.json')
+  if (evidence?.platformLine?.contract !== line.contract) problems.push('platformLine.contract differs from platform-line.json')
+  return problems
+}
+
+/**
+ * Recompute the release gate ledger from THIS run's `run-gates --json-out`
+ * artifacts (SYS-G15-EVIDENCE: the ledger used to be a synthetic manifest
+ * constant or a list of job names; neither is a gate reading).
+ *
+ * Every recorded row is judged by the runner's own verdict: only `pass` +
+ * `criterionEvaluated=true` is a release reading. A row may appear in more than
+ * one lane artifact (a cumulative lane); the ledger keeps one row after every
+ * occurrence passed.
+ * @param docs - parsed run-gates payloads (`{ profile, lane, gates[] }`).
+ * @returns `{ gates, problems }`; gates are `{ id, ok, reading, criterionEvaluated }`.
+ */
+export function gatesLedgerFromRunGates(docs) {
+  const problems = []
+  if (!Array.isArray(docs) || docs.length === 0) return { gates: [], problems: ['no run-gates artifact was read — the gate ledger cannot be recomputed'] }
+  const byId = new Map()
+  for (const doc of docs) {
+    if (!isObject(doc) || !Array.isArray(doc.gates)) {
+      problems.push('a run-gates artifact carries no gates[]: ' + String(doc?.lane ?? doc?.profile ?? 'unknown'))
+      continue
+    }
+    const source = 'run-gates ' + String(doc.lane ?? doc.profile ?? 'unknown')
+    for (const record of doc.gates) {
+      const id = typeof record?.id === 'string' && record.id !== '' ? record.id : undefined
+      if (id === undefined) { problems.push(source + ': a gate record carries no id'); continue }
+      const ok = record.verdict === 'pass'
+      const criterionEvaluated = record.criterionEvaluated === true
+      if (!ok) problems.push(source + ': gate ' + id + ' is ' + String(record.verdict ?? 'unknown') + ' — a release gate reading must be a pass')
+      else if (!criterionEvaluated) problems.push(source + ': gate ' + id + ' passes without criterionEvaluated=true')
+      if (!byId.has(id)) byId.set(id, { id, ok, reading: source + ': ' + String(record.check ?? id).slice(0, 160), criterionEvaluated })
+    }
+  }
+  const gates = [...byId.values()].sort((left, right) => left.id.localeCompare(right.id))
+  if (gates.length === 0 && problems.length === 0) problems.push('the run-gates artifacts carry no gate row — a release gate ledger cannot be empty')
+  return { gates, problems }
+}
+
+/**
+ * Compare an evidence document's gate ledger with the recomputed one.
+ * Structure is compared (id set, ok, criterionEvaluated) — `reading` is
+ * provenance text and is not compared.
+ * @param evidence - the evidence document under test.
+ * @param recomputed - `{ gates }` from {@link gatesLedgerFromRunGates}.
+ * @returns problem strings; empty means every claim is backed by this run.
+ */
+export function compareGateLedger(evidence, recomputed) {
+  const problems = []
+  const expected = Array.isArray(recomputed?.gates) ? recomputed.gates : []
+  if (expected.length === 0) return ['run-gates artifacts carry no gate row — the gate ledger cannot be recomputed']
+  const claimed = Array.isArray(evidence?.gates) ? evidence.gates : []
+  const claimedById = new Map(claimed.map((gate) => [gate?.id, gate]))
+  for (const row of expected) {
+    const claim = claimedById.get(row.id)
+    if (claim === undefined) { problems.push('release: evidence does not carry the recomputed gate ' + row.id); continue }
+    if (claim.ok !== row.ok) problems.push('release: gate ' + row.id + ' ok=' + String(claim.ok) + ' but this run records ' + String(row.ok))
+    if (claim.criterionEvaluated !== row.criterionEvaluated) problems.push('release: gate ' + row.id + ' criterionEvaluated=' + String(claim.criterionEvaluated) + ' but this run records ' + String(row.criterionEvaluated))
+  }
+  for (const claim of claimed) {
+    if (!expected.some((row) => row.id === claim?.id)) problems.push('release: evidence carries gate ' + String(claim?.id) + ' that this run did not execute')
+  }
+  return problems
+}
+
+/**
+ * Build the W11 traceability reading from the checker's own JSON report.
+ * @param report - `verify-traceability --json` output.
+ * @param measuredCommit - the family commit this run measured (CI-injected); required at release.
+ * @returns `{ reading, problems }`.
+ */
+export function traceabilityReadingFromChecker(report, measuredCommit) {
+  if (!isObject(report) || report.ok !== true) return { reading: null, problems: ['verify-traceability did not report a pass; the traceability reading cannot be recomputed'] }
+  if (!Number.isInteger(report.items) || report.items <= 0) return { reading: null, problems: ['verify-traceability reported no item count — the traceability reading cannot be recomputed'] }
+  const reading = {
+    universe: { ...TRACEABILITY_UNIVERSE },
+    covered: report.items,
+    total: TRACEABILITY_TOTAL,
+    planned: report.planned === true,
+    source: 'verify-traceability --strict (recomputed by the independent gates job)',
+    ...(nonEmptyString(measuredCommit) ? { measuredCommit } : {}),
+  }
+  return { reading, problems: [] }
+}
+
+/**
+ * Compare an evidence document's traceability reading with the independently
+ * recomputed one.
+ * @param evidence - the evidence document.
+ * @param recomputed - `traceabilityReadingFromChecker`'s reading.
+ * @param measuredCommit - the commit the run measured (overrides the claim).
+ * @returns problem strings; empty means the claim is backed by the ledger.
+ */
+export function compareTraceability(evidence, recomputed, measuredCommit) {
+  const problems = []
+  const claim = evidence?.traceability
+  if (!isObject(claim)) return ['release: traceability reading is required']
+  if (!isObject(recomputed)) return ['recomputed traceability reading is missing']
+  for (const [group, count] of Object.entries(TRACEABILITY_UNIVERSE)) {
+    if (claim.universe?.[group] !== count) problems.push('traceability.universe.' + group + ' must be ' + String(count))
+  }
+  if (claim.covered !== recomputed.covered) problems.push('release: traceability.covered=' + String(claim.covered) + ' but the ledger covers ' + String(recomputed.covered))
+  if (claim.total !== TRACEABILITY_TOTAL) problems.push('traceability.total must be ' + String(TRACEABILITY_TOTAL))
+  if (claim.planned !== false) problems.push('release: traceability reading must be the strict (planned:false) form')
+  const expectedCommit = nonEmptyString(measuredCommit) ? measuredCommit : (nonEmptyString(claim.measuredCommit) ? claim.measuredCommit : evidence.measuredCommit)
+  if (!nonEmptyString(claim.measuredCommit)) problems.push('release: traceability.measuredCommit must name the measured commit')
+  else if (nonEmptyString(expectedCommit) && claim.measuredCommit !== expectedCommit) problems.push('release: traceability was measured on commit ' + claim.measuredCommit + ', not the measured family commit ' + expectedCommit)
+  return problems
 }

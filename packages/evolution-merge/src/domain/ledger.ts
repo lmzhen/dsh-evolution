@@ -68,12 +68,3 @@ export function remove(rows: readonly MergeRowV2[], pairKey: string): readonly M
 export function rowsOfQueue(rows: readonly MergeRowV2[], queue: MergeQueue): readonly MergeRowV2[] {
   return rows.filter(row => queueOf(row.state) === queue)
 }
-
-export function activeCounts(rows: readonly MergeRowV2[]): Record<MergeQueue, number> {
-  const counts: Record<MergeQueue, number> = { verify: 0, pending: 0, fuse: 0, skipped: 0 }
-  for (const row of rows) {
-    if (row.expired !== undefined) continue
-    counts[queueOf(row.state)] += 1
-  }
-  return counts
-}

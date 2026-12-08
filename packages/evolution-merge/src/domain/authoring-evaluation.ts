@@ -6,7 +6,7 @@
  */
 import type { SkillCard } from '../skill-card.ts'
 import type { StagedTree, RuleFinding } from '../rules.ts'
-import { hasBlockingFinding, validateStagedTree } from '../rules.ts'
+import { hasBlockingFinding } from '../rules.ts'
 import type { SkillLimits } from '@deepseek-ai/dsh-evolution-core'
 import { DEFAULT_SKILL_LIMITS } from '@deepseek-ai/dsh-evolution-core'
 import { limitsSnapshotOf } from './merge-limits.ts'
@@ -54,7 +54,9 @@ export function evaluateAuthoringTree(input: AuthoringEvaluationInput): Authorin
     ...(input.promptVersion === undefined ? {} : { promptVersion: input.promptVersion }),
     ...(input.promptHash === undefined ? {} : { promptHash: input.promptHash }),
   })
-  const findings = [...validateStagedTree(input.tree, limitsSnapshot.skillLimits), ...validationPlan.findings]
+  // SYS-G8-AUTHORING: ONE rule gate — the validation plan's findings ARE the
+  // staged-tree gate (the former validateStagedTree checks moved into it).
+  const findings = validationPlan.findings
   const bodyBytes = Buffer.byteLength(input.tree.body, 'utf8')
   const fileBytes = input.tree.files.reduce((sum, file) => sum + Buffer.byteLength(file.content, 'utf8'), 0)
   return { manifestFiles, missing, limitsSnapshot, validationPlan, findings, blocking: hasBlockingFinding(findings), lengths: { bodyBytes, fileBytes, totalBytes: bodyBytes + fileBytes } }

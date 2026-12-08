@@ -1,10 +1,10 @@
 // @tier pre-tag
+import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import {
   committedPairs,
-  mergeReportDigestPath,
   mergeReportPath,
   readMergeReport,
   writeMergeReport,
@@ -36,13 +36,32 @@ function fixture(runId: string): MergeReport {
   }
 }
 
-it('writes JSON and a digest, then reads the same report', async () => {
+it('SYS-G8-RECEIPTS: the report JSON is the ONE durable artifact — no derived .md view is written', async () => {
+  // DCR-26 / P1-12: writeMergeReport wrote the JSON report AND a Markdown
+  // digest of the same report; the .md had no production reader. The write
+  // count is the observable: one report artifact per run.
+  const home = await tempRoot('dsh-merge-report-one-artifact-')
+  const io = nodeEvolutionIo()
+  let writes = 0
+  const counted = {
+    ...io,
+    async writeText(path: string, text: string) {
+      writes += 1
+      return await io.writeText(path, text)
+    },
+  }
+  const path = await writeMergeReport(counted as never, home, fixture('run-1'))
+  expect(path).toBe(mergeReportPath(home, 'run-1'))
+  expect(writes).toBe(1)
+  expect(await io.readText(join(home, 'reports', 'merge-run-1.md'))).toBeNull()
+})
+
+it('reads back the same report it wrote', async () => {
   const home = await tempRoot('dsh-merge-report-')
   const io = nodeEvolutionIo()
   const report = fixture('run-1')
   const path = await writeMergeReport(io, home, report)
   expect(path).toBe(mergeReportPath(home, 'run-1'))
-  expect(await io.readText(mergeReportDigestPath(home, 'run-1'))).toContain('command: scan')
   const loaded = await readMergeReport(io, home, 'run-1')
   expect(loaded).toMatchObject({ kind: 'present', value: report })
 })

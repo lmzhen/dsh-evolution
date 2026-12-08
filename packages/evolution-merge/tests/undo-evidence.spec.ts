@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
-import { writeCommitReceipt } from '../src/commit-receipt.ts'
+import { writeCommitReceipt } from './support/legacy-receipt.ts'
 import { runUndoOperation } from '../src/undo-operation.ts'
 
 it('fails closed with undo-evidence-expired when the unit evidence aged out', async () => {

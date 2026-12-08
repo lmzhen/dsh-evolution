@@ -62,7 +62,7 @@ describe('the reading face is a document, not a card of controls (G4)', () => {
   it('says how much of a bounded body it is not showing (W23)', () => {
     const view = render(h(PreviewBody, {
       face,
-      body: { kind: 'ready', body: { v: 1, display: 'abc', chars: 5000, truncated: true } },
+      body: { phase: 'ready', refreshing: false, data: { v: 1, display: 'abc', chars: 5000, truncated: true } },
     }))
     const sentence = view.container.querySelector('.evo-hist-note')?.textContent ?? ''
     expect(sentence).toContain('3')
@@ -73,7 +73,7 @@ describe('the reading face is a document, not a card of controls (G4)', () => {
   it('renders the text a reader sees, not the stored bytes (W19)', () => {
     const view = render(h(PreviewBody, {
       face,
-      body: { kind: 'ready', body: { v: 1, display: '# Alpha\n\nBody text.', chars: 30, truncated: false } },
+      body: { phase: 'ready', refreshing: false, data: { v: 1, display: '# Alpha\n\nBody text.', chars: 30, truncated: false } },
     }))
     const text = view.container.textContent ?? ''
     expect(text).toContain('# Alpha')
@@ -86,14 +86,14 @@ describe('the reading face is a document, not a card of controls (G4)', () => {
   it('degrades to the exact text when the platform renderer is out', () => {
     const view = render(h(PreviewBody, {
       face,
-      body: { kind: 'ready', body: { v: 1, display: '# Alpha', chars: 7, truncated: false } },
+      body: { phase: 'ready', refreshing: false, data: { v: 1, display: '# Alpha', chars: 7, truncated: false } },
     }))
     expect(view.container.querySelector('pre.evo-doc-source')?.textContent).toBe('# Alpha')
     cleanup()
   })
 
   it('offers the source/rendered choice as a choice, not as an expansion (W14)', () => {
-    const view = render(h(DiffBody, { face, diff: { kind: 'ready', diff } }))
+    const view = render(h(DiffBody, { face, diff: { phase: 'ready', refreshing: false, data: diff } }))
     const switches = [...view.container.querySelectorAll('button[data-kind="switch"]')]
     expect(switches.map(node => node.getAttribute('aria-pressed'))).toEqual(['true', 'false'])
     // The renderer is absent in this lane, so the diff falls back to the exact bytes.
@@ -102,7 +102,7 @@ describe('the reading face is a document, not a card of controls (G4)', () => {
   })
 
   it('separates the facts of a diff header in the stylesheet, not in the component (W15)', () => {
-    const view = render(h(DiffBody, { face, diff: { kind: 'ready', diff } }))
+    const view = render(h(DiffBody, { face, diff: { phase: 'ready', refreshing: false, data: diff } }))
     const text = view.container.querySelector('.evo-hist-note')?.textContent ?? ''
     // The separator is a `::before`, so it never reaches the DOM text: a component that concatenated
     // it would leave the character here.
@@ -123,7 +123,7 @@ describe('the reading face is a document, not a card of controls (G4)', () => {
       ],
     }
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const diffState: DiffState = { kind: 'ready', diff: twoHunks }
+    const diffState: DiffState = { phase: 'ready', refreshing: false, data: twoHunks }
     const view = render(h(DiffBody, { face, diff: diffState }))
     const complaints = spy.mock.calls
       .map(args => args.map(String).join(' '))

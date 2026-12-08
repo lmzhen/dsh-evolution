@@ -101,7 +101,7 @@ export const STORE_LEDGER: readonly StoreSpec[] = [
     trigger: 'run-end',
     artifact: 'report file count per bucket',
     declare: [
-      { kind: 'inline', file: 'packages/evolution-commands/src/index.ts', contains: 'maintain-', value: '20' },
+      { kind: 'inline', file: 'packages/evolution-commands/src/host-commands/maintain-commands.ts', contains: 'maintain-', value: '20' },
       { kind: 'inline', file: 'packages/evolution-curator/src/index.ts', contains: 'errorKeep', value: '10' },
     ],
   },

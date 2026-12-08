@@ -10,8 +10,8 @@ import type { UnitTransaction } from './unit-protocol.ts'
 import { MergeUnitTransactions } from './unit-protocol.ts'
 import { skillLibraryUnitBackend } from './skill-library-unit-backend.ts'
 import { targetClaimUnitPort } from './unit-claim.ts'
-import { canRetry, pairKey, type MergeCandidate, type MergeDecision, type MergeRow } from './contracts.ts'
-import { skippedPairKeys } from './skipped.ts'
+import { canRetry, busyTarget, pairKey, type MergeCandidate, type MergeDecision } from './contracts.ts'
+import { skippedPairKeysV4 } from './skipped.ts'
 import type { MergeParams } from './params.ts'
 import type { SkillCard } from './skill-card.ts'
 import type { MergeRegistryPort } from './run-shell.ts'
@@ -23,8 +23,9 @@ import { buildRunDetail, buildRunsView } from './surface/merge-view.ts'
 import { handleReadOnlyMergeCommand } from './read-commands.ts'
 import { runScanCommand } from './scan-command.ts'
 import { runApproveCommand } from './approve-command.ts'
+import { precheckApproveRow } from './approve-precheck.ts'
 import { runResumeCommand } from './resume-command.ts'
-import { loadMergeState } from './state.ts'
+import { loadMergeState, rowsOfV4 } from './state.ts'
 import { pairLedger } from './domain/pair-ledger.ts'
 import { rejectPending } from './pending-actions.ts'
 import { expirePendingRow } from './domain/expiry-write.ts'
@@ -33,7 +34,8 @@ import { runUndoOperation } from './undo-operation.ts'
 import { dropStage, readStageIndex } from './domain/stage-aggregate.ts'
 import { skillLibraryUndoPort } from './adapters/undo.ts'
 import { mergeDoctor } from './doctor.ts'
-import { formatReconcileReport, reconcileMergeState } from './domain/reconcile.ts'
+import { formatReconcileReport } from './domain/reconcile.ts'
+import { convergeMergeState } from './domain/converge.ts'
 import { commandError, formatMergeError, type MergeError } from './domain/errors.ts'
 import type { StageToolContext } from './stage-tool.ts'
 import { createChannelScanPorts, createStageForCards } from './scan-ports.ts'
@@ -42,9 +44,8 @@ import { skillLibraryPort } from './adapters/library.ts'
 import type { ConversationChannelLike } from './channel-port.ts'
 import type { HostCapabilities } from './host-capabilities.ts'
 import { fitToolText } from './presentation-budget.ts'
-import { sourceRevisionOf, targetRevisionOf, sourceRevisionRefOf, targetRevisionRefOf, supportDigestOf, revisionMismatch } from './revision.ts'
 import { inFlightPairRun, readRunMetas } from './domain/run-coordinator.ts'
-import { liveInputsOf, liveRowFactsOf } from './domain/live-facts.ts'
+import { liveRowFactsOf } from './domain/live-facts.ts'
 
 function fail(stage: string, code: string, hint: string, next: string, runId?: string): MergeCommandResult {
   return { ok: false, text: formatMergeError(commandError(stage, code, hint, next, runId)), code }
@@ -58,20 +59,10 @@ async function hostOnlyFailure(verb: 'scan' | 'pair', capabilities: HostCapabili
   const state = await capabilities.hostOnly()
   return state === undefined ? undefined : fail(verb, 'e-323', 'host data plane unavailable: ' + state.code + (state.detail === undefined ? '' : ' (' + state.detail + ')'), 'run /evolution merge doctor')
 }
-interface BusyTarget { readonly id: string; readonly runId?: string }
-/**
- * The approved/fuse row that already holds a target. Pair/approve move a row to
- * approved/fuse BEFORE their run starts, so this row IS the in-flight claim a second
- * same-target run would collide with (the pair itself is guarded by run-meta).
- */
-export function busyTarget(rows: readonly MergeRow[], target: string, excludeRowId: string): BusyTarget | undefined {
-  const row = rows.find(item => item.id !== excludeRowId
-    && (item.state === 'approved' || item.state === 'fuse')
-    && item.decision?.target === target
-    // P1-4: a non-retryable failure is auditable but must not hold the target forever.
-    && !(item.failure !== undefined && item.failure.retryable !== true))
-  return row === undefined ? undefined : { id: row.id, ...(row.runId === undefined ? {} : { runId: row.runId }) }
-}
+// SYS-G8-PRECHECK: the one in-flight target claim lives with the pure row
+// predicates in contracts.ts; the approve precheck shares it. Re-exported here
+// because this module is the historical public import face for it.
+export { busyTarget } from './contracts.ts'
 export function forcedDecisionFor(a: string, b: string): MergeDecision {
   const sorted = [a, b].sort()
   const raw = ('merge-' + sorted.join('-')).replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '')
@@ -287,12 +278,12 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
         const managed = new Set(cards
           .filter(card => card.managed === true && card.protectedBy == null && !blocked.has(card.name))
           .map(card => card.name))
-        const loadedState = await loadMergeState(deps.io, deps.home)
-        const skipped = skippedPairKeys(loadedState.state.rows, params.mergeSkippedTtlDays, deps.now())
-        const held = new Set(loadedState.state.rows.filter(row => row.queue === 'pending' || row.queue === 'fuse'
-          || (row.queue === 'verify' && (row.runId !== undefined && deps.now() - Date.parse(row.updatedAt) < 10 * 60_000 || !canRetry(row))))
+        const internalRows = await rowsOfV4(deps.io, deps.home)
+        const skipped = skippedPairKeysV4(internalRows, params.mergeSkippedTtlDays, deps.now())
+        const held = new Set(internalRows.filter(row => row.state === 'pending' || row.state === 'approved' || row.state === 'fuse'
+          || (row.state === 'verify' && (row.runId !== undefined && deps.now() - Date.parse(row.updatedAt) < 10 * 60_000 || !canRetry(row))))
           .map(row => row.pairKey))
-        const notes = loadedState.state.rows
+        const notes = internalRows
           .filter(row => row.state === 'pending' || row.state === 'approved' || row.state === 'fuse' || row.state === 'skipped')
           .map(row => 'conflict:' + row.state + ':' + row.pairKey + ':' + row.id)
         const result = await runScanCommand({
@@ -331,8 +322,8 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
       }
       if (command.verb === 'candidates' && command.retry === true) {
         if (command.id === undefined || command.id === '') return fail('candidates', 'candidates-id-required', 'candidates --retry 需要行 id', '运行 /evolution merge candidates 查看可重试行')
-        const loaded = await loadMergeState(deps.io, deps.home)
-        const row = loaded.state.rows.find(item => item.id === command.id)
+        const internalRows = await rowsOfV4(deps.io, deps.home)
+        const row = internalRows.find(item => item.id === command.id)
         if (row === undefined) return fail('candidates', 'row-not-found', '找不到候选行：' + command.id, '运行 /evolution merge candidates 查看候选')
         if (row.state !== 'verify') return fail('candidates', 'candidates-retry-unavailable', '只有待判断行可重跑第 1 轮：' + row.state, '改用 resume --retry 或重新 pair')
         const signal = new AbortController().signal
@@ -371,12 +362,16 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
         return { ok: true, text: '已拒绝合并：' + command.id }
       }
       if (command.verb === 'reconcile') {
-        const cards = await deps.cards(new AbortController().signal).catch(() => undefined)
-        const { managed, live } = liveInputsOf(cards)
         try {
-          const report = await reconcileMergeState({ io: deps.io, home: deps.home, now: deps.now, ttlDays: params.mergeSkippedTtlDays, ...(managed === undefined ? {} : { managed }), ...(live === undefined ? {} : { live }) })
-          if (report.state === 'blocked') return fail('reconcile', report.code ?? 'merge-state-blocked', report.message ?? '合并状态不可读', '先修复合并状态，再运行 /evolution merge doctor')
-          return { ok: true, text: formatReconcileReport(report) }
+          // SYS-G8-CONVERGE: same convergence body as startup, plus the
+          // command-only managed-source sweep. The empty/unreadable-library
+          // guard lives in converge -> liveInputsOf, not at this call site.
+          const converged = await convergeMergeState({
+            io: deps.io, home: deps.home, now: deps.now, ttlDays: params.mergeSkippedTtlDays,
+            cards: () => deps.cards(new AbortController().signal), sweepSources: true,
+          })
+          if (!converged.ok) return fail('reconcile', converged.readiness.code ?? 'merge-state-blocked', converged.readiness.message ?? '合并状态不可读', '先修复合并状态，再运行 /evolution merge doctor')
+          return { ok: true, text: formatReconcileReport(converged.reconcile) }
         } catch (error) {
           return fail('reconcile', 'reconcile-failed', error instanceof Error ? error.message : String(error), '运行 /evolution merge doctor 查看状态后重试')
         }
@@ -412,8 +407,8 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
           : { ok: true, text: 'report: ' + run.resultRef + '\n' + fitToolText(report.value, 7600) }
       }
       if (command.verb === 'discard') {
-        const loaded = await loadMergeState(deps.io, deps.home)
-        const row = loaded.state.rows.find(item => item.id === command.id)
+        const internalRows = await rowsOfV4(deps.io, deps.home)
+        const row = internalRows.find(item => item.id === command.id)
         if (row === undefined) return fail('discard', 'row-not-found', '找不到合并行 ' + command.id, '运行 /evolution merge status 查看当前队列', command.id)
         if (row.state !== 'pending' && row.state !== 'approved' && row.state !== 'fuse') return fail('discard', 'row-not-discardable', '该行状态是 ' + row.state + '，不可丢弃：' + command.id, '只有 pending/approved/fuse 行可丢弃', row.runId)
         const dropped = await removeRuntimeRow(deps.io, deps.home, row.id, 'superseded', undefined, deps.fence)
@@ -432,8 +427,8 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
         return result.ok ? { ok: true, text: result.message } : fail('undo', 'undo-failed', result.message, '检查回执与暂存后重试')
       }
       if (command.verb === 'skipped' && command.restore !== undefined) {
-        const loaded = await loadMergeState(deps.io, deps.home)
-        const row = loaded.state.rows.find(item => item.id === command.restore)
+        const internalRows = await rowsOfV4(deps.io, deps.home)
+        const row = internalRows.find(item => item.id === command.restore)
         if (row === undefined || row.state !== 'skipped') return fail('skipped', 'row-not-found', '找不到可恢复的 skipped 行：' + command.restore, '运行 /evolution merge skipped 查看跳过队列', command.restore)
         const dropped = await removeRuntimeRow(deps.io, deps.home, row.id, 'restored', undefined, deps.fence)
         if (!dropped) return fail('skipped', 'row-changed', '恢复时发现并发修改：' + row.id, '运行 /evolution merge status 后重试')
@@ -442,7 +437,7 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
       }
       if (command.verb === 'resume') {
         if (command.clear !== undefined) {
-          const cleared = (await loadMergeState(deps.io, deps.home)).state.rows.find(item => item.id === command.clear)
+          const cleared = (await rowsOfV4(deps.io, deps.home)).find(item => item.id === command.clear)
           if (cleared === undefined) return fail('resume', 'row-not-found', '找不到要清除的行：' + command.clear, '运行 /evolution merge status 查看当前队列')
           const dropped = await removeRuntimeRow(deps.io, deps.home, cleared.id, 'superseded', undefined, deps.fence)
           if (!dropped) return fail('resume', 'row-changed', '清除时发现并发修改：' + cleared.id, '运行 /evolution merge status 后重试')
@@ -503,72 +498,37 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
       if (command.verb === 'approve') {
         const signal = new AbortController().signal
         const cards = await deps.cards(signal)
-        let candidate = (await loadMergeState(deps.io, deps.home)).state.rows.find(row => row.id === command.id)
+        // SYS-G8-PRECHECK: ONE full-state snapshot for the approve path. The
+        // precheck is a pure table over this snapshot + the cards; the CAS in
+        // approvePending still re-reads and version-checks inside its own
+        // transaction, so a snapshot gone stale here loses there.
+        const rows = (await loadMergeState(deps.io, deps.home)).state.rows
+        let candidate = rows.find(row => row.id === command.id)
         if (candidate !== undefined && candidate.stagingRef === undefined) {
           const entry = await readStageIndex(deps.io, deps.home, candidate.id, deps.now())
           if (entry !== null) candidate = { ...candidate, stagingRef: entry.ref, stagingExpiresAt: entry.expiresAt }
         }
         if (candidate !== undefined && candidate.state === 'pending' && candidate.decision !== undefined) {
-          const target = candidate.decision.target
-          const rowsNow = (await loadMergeState(deps.io, deps.home)).state.rows
-          // NFR-04: a second approve for the same target waits for the holder.
-          const busy = busyTarget(rowsNow, target, candidate.id)
-          if (busy !== undefined) {
-            return fail('approve', 'merge-target-busy', '目标 ' + target + ' 正被 ' + busy.id + ' 占用，串行等待', '等待占用行结算，或 /evolution merge discard ' + busy.id, busy.runId)
-          }
-          const targetCardNow = cards.find(card => card.name === target)
-          if (targetCardNow !== undefined && (targetCardNow.protectionUnknown === true || targetCardNow.protectedBy != null)) {
-            return fail('approve', 'target-protected', '目标技能「' + target + '」在决策后变为受保护，拒绝提交', '解除保护或改选其它目标', candidate.runId)
-          }
-          const missingSource = [candidate.a, candidate.b].find(name => !cards.some(card => card.name === name && card.managed === true))
-          if (missingSource !== undefined) {
-            const dropped = await removeRuntimeRow(deps.io, deps.home, candidate.id, 'superseded', undefined, deps.fence)
-            if (!dropped) return fail('approve', 'row-changed', 'source-gone，但行已被并发修改，未清理：' + candidate.id, '运行 /evolution merge status ' + candidate.id + ' 后重试')
-            await dropRuntimeStage(deps.io, deps.home, candidate, deps.now())
-            return fail('approve', 'source-gone', missingSource + ' 已不在 family-managed 技能库，已从 active 队列清除', '重新 pair 该技能对；剩余行用 /evolution merge discard ' + candidate.id, candidate.runId)
-          }
-          const decision = candidate.decision
-          const sourceExpected = decision.sourceRevisionRef
-          const targetExpected = decision.targetRevisionRef
-          // P1-06: the five revision/expire blocks are ONE ordered table. Every
-          // entry keeps its original trigger, expire reason, failure code and
-          // text; the first hit still wins and the CAS is still inside
-          // expirePendingRow.
-          const revisionChecks: readonly { readonly stale: boolean; readonly expire: 'target-taken' | 'source-changed'; readonly message: string }[] = [
-            { stale: revisionMismatch(targetExpected, targetRevisionRefOf(cards, decision.target)) !== null, expire: 'target-taken', message: '目标 ' + decision.target + ' 在决策后已被占用' },
-            { stale: decision.supportDigest !== undefined && decision.supportDigest !== supportDigestOf(cards, [decision.target, candidate.a, candidate.b]), expire: 'source-changed', message: '源技能内容在决策后变化，拒绝照跑' },
-            { stale: revisionMismatch(sourceExpected, sourceRevisionRefOf(cards, candidate.a, candidate.b)) !== null, expire: 'source-changed', message: '源技能参考在决策后变化，拒绝照跑' },
-            ...(() => {
-              const currentRevision = sourceRevisionOf(cards, candidate.a, candidate.b)
-              const currentTargetRevision = targetRevisionOf(cards, decision.target)
-              return [
-                { stale: candidate.sourceRevision !== undefined && currentRevision !== undefined && currentRevision !== candidate.sourceRevision, expire: 'source-changed' as const, message: '源技能内容在决策后变化，拒绝照跑' },
-                { stale: candidate.targetRevision !== undefined && currentTargetRevision !== undefined && currentTargetRevision !== candidate.targetRevision, expire: 'target-taken' as const, message: '目标 ' + decision.target + ' 在决策后变化，拒绝照跑' },
-              ]
-            })(),
-            { stale: decision.mode === 'merge-into-existing' && !cards.some(card => card.name === decision.target), expire: 'target-taken', message: '目标 ' + decision.target + ' 已不存在，行保留 pending --expired' },
-          ]
-          for (const check of revisionChecks) {
-            if (!check.stale) continue
-            if (!(await expirePendingRow(deps.io, deps.home, candidate.id, check.expire, deps.fence))) return fail('approve', 'row-changed', '记录 ' + check.expire + ' 时发现并发修改：' + candidate.id, '运行 /evolution merge status ' + candidate.id + ' 后重试')
-            return fail('approve', check.expire, check.message, '重新 pair，或 /evolution merge discard ' + candidate.id, candidate.runId)
-          }
-          if (decision.mode !== 'create-umbrella') {
-            const targetCard = cards.find(card => card.name === decision.target)
-            if (targetCard !== undefined && targetCard.managed !== true) {
-              return fail('approve', 'target-not-managed', 'target 不是 family-managed：' + decision.target, '重新 pair 并选一个 managed 目标', candidate.runId)
+          const precheck = precheckApproveRow({ rows, candidate, cards })
+          if (!precheck.ok) {
+            const failure = precheck.failure
+            if (failure.verdict === 'source-gone') {
+              const dropped = await removeRuntimeRow(deps.io, deps.home, candidate.id, 'superseded', undefined, deps.fence)
+              if (!dropped) return fail('approve', 'row-changed', 'source-gone，但行已被并发修改，未清理：' + candidate.id, '运行 /evolution merge status ' + candidate.id + ' 后重试')
+              await dropRuntimeStage(deps.io, deps.home, candidate, deps.now())
+            } else if (failure.verdict === 'expire' && failure.expire !== undefined) {
+              if (!(await expirePendingRow(deps.io, deps.home, candidate.id, failure.expire, deps.fence))) return fail('approve', 'row-changed', '记录 ' + failure.expire + ' 时发现并发修改：' + candidate.id, '运行 /evolution merge status ' + candidate.id + ' 后重试')
             }
-            if (targetCard !== undefined && (targetCard.protectionUnknown === true || targetCard.protectedBy != null)) {
-              return fail('approve', 'target-protected', 'target 受保护：' + decision.target, '解除保护或改选其它目标', candidate.runId)
-            }
-            if (await deps.isBlocked?.(decision.target) === true) {
-              return fail('approve', 'target-blocked', 'target 被范围门拦下：' + decision.target, '运行 /evolution scope 查看范围门', candidate.runId)
-            }
+            return fail('approve', failure.code, failure.message, failure.hint, failure.runId)
+          }
+          if (candidate.decision.mode !== 'create-umbrella' && await deps.isBlocked?.(candidate.decision.target) === true) {
+            return fail('approve', 'target-blocked', 'target 被范围门拦下：' + candidate.decision.target, '运行 /evolution scope 查看范围门', candidate.runId)
           }
         }
         const result = await runApproveCommand({
           ...common(),
           rowId: command.id,
+          stateRows: rows,
           ...(agentless ? { agentless: true } : {}),
           ...(detached ? { detached: true } : {}),
           pairTimeoutMinutes: params.mergePairTimeoutMinutes,
@@ -598,7 +558,7 @@ export function createMergeRuntime(deps: MergeRuntimeDeps): MergeCommandService 
           if (detail === null) return fail('status', 'run-not-found', '找不到 merge run ' + found.id, '运行 /evolution merge runs 查看运行列表')
           return { ok: true, text: formatRunDetail(detail) }
         }
-        const row = (await loadMergeState(deps.io, deps.home)).state.rows.find(item => item.id === command.id)
+        const row = (await rowsOfV4(deps.io, deps.home)).find(item => item.id === command.id)
         if (row === undefined) return fail('status', 'row-not-found', '找不到合并行或 run：' + command.id, '运行 /evolution merge status 查看队列，或 /evolution merge runs 查看运行')
       }
       // FR-LIFE-14: CLI reads derive the same pending expiry the snapshot route does;

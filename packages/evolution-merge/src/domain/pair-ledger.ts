@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import { ensureMergeDir, readStateReadiness, mergeStatePath, StateBlockedError } from './state-bootstrap.ts'
 import { transactIo } from '@deepseek-ai/dsh-evolution-core'
-import { createPre1bBackup } from './pre-1b-backup.ts'
+import { backupEpoch } from './backup.ts'
 import { adoptLegacyProduction } from './stage-aggregate.ts'
 import { normalizeV3State, parseV4State, readV4Readiness } from './schema4.ts'
 import type { V4Row } from './row-v4.ts'
@@ -82,8 +82,10 @@ export async function normalizePairLedger(io: EvolutionIoLike, home: string): Pr
   }
   const v3 = await readStateReadiness(io, home)
   if (!v3.ok) return { ok: false, migrated: false, message: v3.code + ': ' + v3.message }
-  const backup = await createPre1bBackup(io, home)
+  const backup = await backupEpoch({ kind: 'pre-1b', io, home })
   if (!backup.ok) return { ok: false, migrated: false, message: backup.code + ': ' + backup.message }
+  if (backup.id === undefined) return { ok: false, migrated: false, message: 'pre-1b-backup-failed: backup id missing' }
+  const backupId = backup.id
   await adoptLegacyProduction(io, home)
   let wrote = false
   await transactIo(io, mergeStatePath(home), current => {
@@ -91,11 +93,11 @@ export async function normalizePairLedger(io: EvolutionIoLike, home: string): Pr
     const header = JSON.parse(current) as { schemaVersion?: unknown; rows?: unknown; migration?: unknown }
     if (header.schemaVersion === 4) return current
     if (header.schemaVersion !== 3 || !Array.isArray(header.rows) || !header.rows.every(isV3Row)) throw new Error('merge-state-normalize-required')
-    const v4State = normalizeV3State({ schemaVersion: MERGE_LEDGER_VERSION, rows: header.rows, ...(header.migration === undefined ? {} : { migration: header.migration }) }, { backupRef: backup.id, at: new Date().toISOString() })
+    const v4State = normalizeV3State({ schemaVersion: MERGE_LEDGER_VERSION, rows: header.rows, ...(header.migration === undefined ? {} : { migration: header.migration }) }, { backupRef: backupId, at: new Date().toISOString() })
     wrote = true
     return JSON.stringify(v4State, null, 2) + '\n'
   })
-  return { ok: true, migrated: wrote, backupRef: backup.id }
+  return { ok: true, migrated: wrote, backupRef: backupId }
 }
 
 /** Read schema4 rows only; no legacy projection. */

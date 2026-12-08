@@ -33,19 +33,31 @@ export interface RunApproveCommandOptions {
   /** The invocation carried no agent at all (E-305), as opposed to an agent with no parent run. */
   readonly agentless?: boolean
   readonly isOwnerActive?: (runId: string) => boolean | Promise<boolean>
+  /**
+   * SYS-G8-PRECHECK: the caller's one full-state snapshot. The approve body uses
+   * it instead of loading the ledger a third time; the CAS in approvePending
+   * still re-reads and version-checks inside its transaction.
+   */
+  readonly stateRows?: readonly MergeRow[]
 }
 
 export async function runApproveCommand(options: RunApproveCommandOptions): Promise<WithMergeRunResult> {
-  const loaded = await loadMergeState(options.io, options.home)
-  if (!loaded.ok) return failure('approve', 'state-unavailable', '合并状态不可读，不能批准：' + (loaded.note ?? 'merge-state-needs-repair'), '先运行 /evolution merge doctor 修复状态后重试')
-  const before = loaded.state.rows.find(item => item.id === options.rowId)
+  let stateRows: readonly MergeRow[]
+  if (options.stateRows !== undefined) {
+    stateRows = options.stateRows
+  } else {
+    const loaded = await loadMergeState(options.io, options.home)
+    if (!loaded.ok) return failure('approve', 'state-unavailable', '合并状态不可读，不能批准：' + (loaded.note ?? 'merge-state-needs-repair'), '先运行 /evolution merge doctor 修复状态后重试')
+    stateRows = loaded.state.rows
+  }
+  const before = stateRows.find(item => item.id === options.rowId)
   if (before === undefined) return failure('approve', 'row-not-found', '找不到待批准行 ' + options.rowId, '运行 /evolution merge pending 查看当前待批准行')
   if (before.state !== 'pending') return failure('approve', 'row-not-pending', '该行当前状态是 ' + before.state + '，不能批准', '运行 /evolution merge status ' + before.id + ' 查看行状态', before.runId)
   // M1-04: refuse a decision-less row BEFORE the CAS to approved; the old order
   // approved it first and left it stuck there.
   if (before.decision === undefined) return failure('approve', 'row-invalid', '该待批准行没有持久化决策', '重新 pair 该技能对后再次批准', before.runId)
   const queueBefore = { verify: 0, pending: 0, fuse: 0, skipped: 0 }
-  for (const item of loaded.state.rows) queueBefore[queueOf(item.state)] += 1
+  for (const item of stateRows) queueBefore[queueOf(item.state)] += 1
   if (options.agentless === true) return failure('approve', 'e-305', errorText('e-305-this-invocation-carries-no', { a1: 'approve' }), '在 GUI 或 CLI 的会话里运行 /evolution merge approve ' + before.id)
   const parentRunId = options.parentRunId ?? before.runId
   if (parentRunId === undefined) return failure('approve', 'merge-parent-required', '缺 parent run id（E-305 提示：该行可能由无会话调用创建，或父 run 已丢失）', '在 agent 会话中执行 /evolution merge approve ' + before.id, before.runId)

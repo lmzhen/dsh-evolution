@@ -10,6 +10,7 @@ import type { ConversationChannelLike } from './channel-port.ts'
 import { buildRound2Prompt, STANDBY_PROMPT } from './prompts.ts'
 import { stageKeyOf, stagingRoot } from './staging.ts'
 import { createStageTree, readStageEntry, readStageTree, resetStageTree, setStageTreeTarget, dropStage } from './domain/stage-aggregate.ts'
+import { isStageExpired } from './domain/staging-index.ts'
 import { pairKey } from './contracts.ts'
 import { readStagedTree } from './staged-tree.ts'
 import { evaluateAuthoringTree } from './domain/authoring-evaluation.ts'
@@ -57,7 +58,7 @@ export async function runNewChildAuthoring(
   // index and author into a fresh one; the recorded decision anchors still guard the
   // sources at commit, so re-staging cannot smuggle a stale merge through.
   const stageEntry = await readStageEntry(options.io, options.home, row.id)
-  const expiredStage = stageEntry !== null && stageEntry.expiresAt <= at
+  const expiredStage = stageEntry !== null && isStageExpired(stageEntry.expiresAt, at)
   // The row's own staging ref wins; otherwise this run authors into its own stage key.
   // The index entry is consulted for TTL only — switching the authoring key to it would
   // break the approve flow, where the reserved entry and the run's tree are separate.

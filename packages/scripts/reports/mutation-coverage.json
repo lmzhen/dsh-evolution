@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedBy": "packages/scripts/verify-mutations.mjs --probes",
-  "generatedAt": "2026-12-08T06:09:39.828Z",
+  "generatedAt": "2026-12-08T18:26:23.193Z",
   "records": [
     {
       "probe": "beh-approval-owner-audit",
@@ -17,8 +17,8 @@
     },
     {
       "probe": "beh-hmr-double-apply",
-      "signature": "23cb1c9225bead615fe07fbac2d058841de57c7fd733995467cde0af9073ceae",
-      "provenAt": "2026-12-08T06:09:39.593Z",
+      "signature": "1c9901cf8b47deb7fc0f242e45e5e80094218d98f2af646a47d54b53950de257",
+      "provenAt": "2026-12-08T18:26:23.185Z",
       "tree": "overlay"
     },
     {
@@ -53,8 +53,8 @@
     },
     {
       "probe": "beh-review-inject-fallback",
-      "signature": "be1a517c8690a0e548986f3d1c40f8cd2103c731895c9c4d5c223b49dca75817",
-      "provenAt": "2026-12-08T06:09:39.540Z",
+      "signature": "d167772dac5df367dd6396f8257441095c1a9b1253eb005133e0abbcec84b063",
+      "provenAt": "2026-12-08T18:21:31.819Z",
       "tree": "overlay"
     },
     {
@@ -89,8 +89,8 @@
     },
     {
       "probe": "decl-composer-single-source",
-      "signature": "aa5960a38c933e49582a94433b4c60a5fcc28b9b0ed51625059c1359329966e1",
-      "provenAt": "2026-12-08T06:09:39.511Z",
+      "signature": "768dbef684ce14f2a00b6a587181c96ac8c883fff077a85db850b40c7f63e34c",
+      "provenAt": "2026-12-08T18:21:01.764Z",
       "tree": "overlay"
     },
     {
@@ -119,8 +119,8 @@
     },
     {
       "probe": "decl-platform-contract",
-      "signature": "dccf937f7e9a9319acc56d47d4d2915f42909cf12950e746f7648ec29c33c13e",
-      "provenAt": "2026-12-08T06:09:39.786Z",
+      "signature": "e63a9bd7002e523106135ddd32f708f2ba64ff12d47b7159e5faaf15f6c86891",
+      "provenAt": "2026-12-08T18:22:56.147Z",
       "tree": "overlay"
     },
     {

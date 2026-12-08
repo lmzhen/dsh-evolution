@@ -1,9 +1,13 @@
 /** Immutable post-stage validation plan: Q09/support/threat/revision facts. */
 import { createHash } from 'node:crypto'
 import { scanContentThreats, supportRefs } from '@deepseek-ai/dsh-evolution-core'
+import { parseFrontmatter, validateFrontmatter, validateSupportPath } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { SkillCard } from '../skill-card.ts'
 import type { MergeLimitsSnapshot } from './merge-limits.ts'
 import type { StagedTree, RuleFinding } from '../rules.ts'
+
+const PLACEHOLDER = /\bTODO\b|\bxxx\b|\{\{[^}]*\}\}/i
+const DESC_WARN_LENGTH = 60
 
 export interface StagedFile { readonly path: string; readonly content: string; readonly digest: string; readonly bytes: number }
 export interface ValidationPlan {
@@ -86,5 +90,29 @@ export function buildValidationPlan(input: {
   for (const path of threat.files) findings.push({ rule: 'threat', path, severity: 'block', message: 'support file tripped content threat scanner' })
   if (Buffer.byteLength(input.tree.body, 'utf8') > input.limits.skillLimits.maxSkillFileBytes) findings.push({ rule: 'limit', path: 'SKILL.md', severity: 'block', message: 'body exceeds maxSkillFileBytes' })
   for (const file of files) if (file.bytes > input.limits.skillLimits.maxSkillFileBytes) findings.push({ rule: 'limit', path: file.path, severity: 'block', message: 'file exceeds maxSkillFileBytes' })
+  // SYS-G8-AUTHORING (P1-05): the frontmatter/support-path/placeholder checks
+  // used to live in validateStagedTree, whose findings were concatenated with
+  // this plan's. Two producers meant the same violation could be reported
+  // twice (a body reference to unstaged support produced 'refs-pair' AND
+  // 'q09-forward'; a threat body produced two 'threat' rows) and rule names for
+  // one fact could drift. This plan is the ONE rule gate; the duplicate rules
+  // were deleted and their unique checks moved here with their names.
+  const parsed = parseFrontmatter(input.tree.body)
+  if (parsed === null) findings.push({ rule: 'frontmatter', path: 'SKILL.md', severity: 'block', message: 'SKILL.md has no valid frontmatter' })
+  else {
+    const invalid = validateFrontmatter(input.tree.body, input.target, input.limits.skillLimits)
+    if (invalid !== null) findings.push({ rule: 'frontmatter', path: 'SKILL.md', severity: 'block', message: invalid })
+    const description = parsed.frontmatter.description ?? ''
+    if (description.length > DESC_WARN_LENGTH) findings.push({ rule: 'desc-length', path: 'SKILL.md', severity: 'warn', message: 'description is longer than ' + String(DESC_WARN_LENGTH) + ' characters' })
+  }
+  if (PLACEHOLDER.test(input.tree.body)) findings.push({ rule: 'placeholder', path: 'SKILL.md', severity: 'warn', message: 'SKILL.md contains a TODO/xxx/{{...}} placeholder' })
+  for (const file of files) {
+    const badPath = validateSupportPath(file.path)
+    if (badPath !== null) {
+      findings.push({ rule: 'path', path: file.path, severity: 'block', message: badPath })
+      continue
+    }
+    if (PLACEHOLDER.test(file.content)) findings.push({ rule: 'placeholder', path: file.path, severity: 'warn', message: 'file contains a TODO/xxx/{{...}} placeholder' })
+  }
   return { planVersion: 1, stageDigest, target: input.target, body: input.tree.body, files, supportFiles, manifestFiles, q09: { forwardRefs, reverseRefs, orphanFiles, undeclaredFiles }, supportConflicts, threat, sourceRevisions, targetRevision: input.targetRevision ?? null, limitsDigest: input.limits.limitsDigest, ...(input.promptVersion === undefined ? {} : { promptVersion: input.promptVersion }), ...(input.promptHash === undefined ? {} : { promptHash: input.promptHash }), revision, findings }
 }

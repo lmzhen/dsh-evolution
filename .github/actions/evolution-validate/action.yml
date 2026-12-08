@@ -268,19 +268,25 @@ runs:
         CI_OS: ${{ runner.os }}
       run: |
         # G8: the pack wrote the schema-2 skeleton; the REHEARSAL readings (S1-S4 spikes, W11
-        # traceability) are the snapshot checked in beside the scripts; the gate ledger is the set
-        # of manifest rows this compat-check job just executed (the step runs only on success), and
-        # the face identity comes from the workflow. `--release` is applied by the publish job.
+        # traceability) are the snapshot checked in beside the scripts, and the gate ledger is
+        # RECOMPUTED from THIS job's run-gates artifacts (SYS-G15-EVIDENCE: no manifest constant
+        # and no job name fabricates a gate reading). `--release` is applied by the publish job.
         # A branch/workflow_dispatch run is a dry run: evidence is a tag-time artifact and the
         # publish job owns --release. Keep the gate real on tags; do not fake a pass on branches.
         if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          node packages/evolution/scripts/recompute-release-gates.mjs \
+            --gates-dir "$RUNNER_TEMP" \
+            --out "$RUNNER_TEMP/release-gates-staging.json"
           node packages/evolution/scripts/assemble-release-evidence.mjs packages/evolution/dist/release-evidence.json \
             --rehearsal packages/evolution/scripts/release-evidence-rehearsal.json \
-            --gates-from-manifest ci \
+            --gates-report "$RUNNER_TEMP/release-gates-staging.json" \
             --ci-face "$CI_FACE_REF" --os "$CI_OS" \
             --commit "${{ github.sha }}" --tag "${{ github.ref_name }}"
           # G8/W2: the staging release-evidence is schema v2 and agrees with the ONE platform line.
-          node packages/evolution/scripts/verify-release-evidence.mjs packages/evolution/dist/release-evidence.json
+          # The gate ledger is REPLAYED from the same run-gates artifacts (the independent half of
+          # the assembly above): assemble says "written from", this says "recomputed to".
+          node packages/evolution/scripts/verify-release-evidence.mjs packages/evolution/dist/release-evidence.json \
+            --gates-artifacts "$RUNNER_TEMP"
         else
           echo "release evidence: skipped on non-tag dry run"
         fi

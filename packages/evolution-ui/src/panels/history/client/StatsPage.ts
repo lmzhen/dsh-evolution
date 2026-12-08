@@ -6,19 +6,21 @@
  * itself mutates nothing.
  * @module @deepseek-ai/dsh-evolution-ui/panels/history/client
  */
-import { createElement, useEffect, useMemo, useRef, useState } from 'react'
-import { DataTable, DATA_TABLE_CSS, type DataTableColumn } from '@deepseek-ai/dsh-evolution-client-kit'
-import type { SkillStatsFilter, SkillStatsRow, SkillStatsSnapshot, SkillStatsSortKey } from '@deepseek-ai/dsh-evolution-core/skills'
+import { createElement, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { DataTable, DATA_TABLE_CSS, type DataTableColumn, type FocusTargets } from '@deepseek-ai/dsh-evolution-client-kit'
+import type { SkillStatsFilter, SkillStatsRow, SkillStatsSortKey } from '@deepseek-ai/dsh-evolution-core/skills'
 import { filterRows, sortRows } from './table-model.ts'
 import type { WorkbenchDataState } from './WorkbenchStore.ts'
+import type { StatsStore } from './stats-store.ts'
 import { lastAtText, numberText, rateText, statusKey, statusTone } from './stats-format.ts'
 
 /** The data and callbacks the stats page consumes; no service handle. */
 export interface StatsFace {
   readonly t: (key: string) => string
-  readonly loadStats: () => Promise<SkillStatsSnapshot>
-  /** Increments when the workbench's shared stats resource is invalidated. */
-  readonly statsRevision?: number
+  /** The workbench's ONE stats resource (SYS-G13-STATS-STORE); never a private loader. */
+  readonly store: StatsStore
+  /** The workbench's focus-target ref table (SYS-G13-A11Y). */
+  readonly focus: FocusTargets
   /** Controlled table state; the workbench store owns query/filter/sort/scroll. */
   readonly view: WorkbenchDataState
   readonly onView: (patch: Partial<WorkbenchDataState>) => void
@@ -26,11 +28,6 @@ export interface StatsFace {
   readonly openSkill: (name: string) => void
   readonly onOrganize: () => void
 }
-
-type LoadState =
-  | { readonly status: 'loading' }
-  | { readonly status: 'ready'; readonly snapshot: SkillStatsSnapshot }
-  | { readonly status: 'failed'; readonly message: string }
 
 const FILTERS: readonly { readonly id: SkillStatsFilter; readonly key: string }[] = [
   { id: 'all', key: 'stats.filter.all' },
@@ -54,9 +51,7 @@ const SORT_OPTIONS: readonly { readonly key: SkillStatsSortKey; readonly label: 
  * @returns the whole page body.
  */
 export function StatsPage(face: StatsFace): ReturnType<typeof createElement> {
-  const [load, setLoad] = useState<LoadState>({ status: 'loading' })
-  const [refreshFailure, setRefreshFailure] = useState<string | undefined>(undefined)
-  const [retryToken, setRetryToken] = useState(0)
+  const stats = useSyncExternalStore(face.store.subscribe, face.store.getSnapshot, face.store.getSnapshot)
   const layout = face.layout
   const tableRef = useRef<HTMLDivElement | null>(null)
   const hiddenInMedium = new Set(['supportFiles', 'versions', 'viewCount', 'feedbackRate30d', 'lastAt'])
@@ -64,26 +59,12 @@ export function StatsPage(face: StatsFace): ReturnType<typeof createElement> {
   const filter = face.view.filter
   const sort = face.view.sort
 
-  useEffect(() => {
-    let live = true
-    // Keep the current table (and its scroll position) while a refresh is in flight; only a first
-    // load has no data to preserve.
-    setLoad(current => current.status === 'ready' ? current : { status: 'loading' })
-    void face.loadStats().then(snapshot => {
-      if (!live) return
-      setRefreshFailure(undefined)
-      setLoad({ status: 'ready', snapshot })
-    }).catch((error: unknown) => {
-      if (!live) return
-      const message = error instanceof Error ? error.message : String(error)
-      // F3: a failed REFRESH keeps the last good table but must not pretend it is fresh.
-      setRefreshFailure(message)
-      setLoad(current => current.status === 'ready' ? current : { status: 'failed', message })
-    })
-    return () => { live = false }
-  }, [face.loadStats, face.statsRevision, retryToken])
+  // First consumer to mount triggers the one read; every later mount reads the same snapshot.
+  useEffect(() => { face.store.load() }, [face.store])
 
-  const snapshot = load.status === 'ready' ? load.snapshot : null
+  const snapshot = stats.data ?? null
+  // F3: a failed REFRESH keeps the last good table; `lastFailure` is the sentence the strip shows.
+  const refreshFailure = stats.lastFailure ?? (stats.phase === 'failed' ? stats.failure : undefined)
   const visible = useMemo(() => {
     if (snapshot === null) return []
     const needle = query.trim().toLocaleLowerCase()
@@ -255,7 +236,7 @@ export function StatsPage(face: StatsFace): ReturnType<typeof createElement> {
   return createElement('div', { className: 'evo-stats-page' },
     createElement('header', { className: 'evo-stats-hero' },
       createElement('div', null,
-        createElement('h2', { className: 'evo-stats-title', tabIndex: -1 }, face.t('stats.title')),
+        createElement('h2', { className: 'evo-stats-title', tabIndex: -1, ref: face.focus.register('stats-title') }, face.t('stats.title')),
         createElement('p', { className: 'evo-stats-lede' }, face.t('stats.lede'))),
       createElement('button', { type: 'button', className: 'evo-stats-primary', onClick: () => { face.onOrganize() } }, '+ ', face.t('stats.organize'))),
     createElement('div', { className: 'evo-stats-summary' },
@@ -284,14 +265,14 @@ export function StatsPage(face: StatsFace): ReturnType<typeof createElement> {
           onClick: () => { face.onView({ filter: entry.id }) },
         }, face.t(entry.key)))),
       sortControl),
-    load.status === 'failed'
-      ? createElement('div', { className: 'evo-stats-failure' }, face.t('stats.failed') + face.t('stats.colon') + load.message)
-      : load.status === 'loading'
-        ? createElement('div', { className: 'evo-stats-loading' }, face.t('loading'))
-        : createElement('div', { className: 'evo-stats-table-card', ref: tableRef },
+    snapshot === null
+      ? stats.phase === 'failed'
+        ? createElement('div', { className: 'evo-stats-failure' }, face.t('stats.failed') + face.t('stats.colon') + (refreshFailure ?? ''))
+        : createElement('div', { className: 'evo-stats-loading' }, face.t('loading'))
+      : createElement('div', { className: 'evo-stats-table-card', ref: tableRef },
           refreshFailure === undefined ? null : createElement('div', { className: 'evo-stats-refresh-failure', role: 'status' },
             createElement('span', null, face.t('stats.failed') + face.t('stats.colon') + refreshFailure),
-            createElement('button', { type: 'button', className: 'evo-stats-refresh-retry', onClick: () => { setRetryToken(current => current + 1) } }, face.t('refresh'))),
+            createElement('button', { type: 'button', className: 'evo-stats-refresh-retry', onClick: () => { face.store.refresh() } }, face.t('refresh'))),
           createElement('div', { className: 'evo-stats-table-head' },
             createElement('strong', null, face.t('stats.tableTitle')),
             createElement('span', null, face.t('stats.tableHint'))),

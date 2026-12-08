@@ -30,6 +30,29 @@ function envelope(corpusDir, outDir) {
   return { corpusDir, outDir, modelSha: registrySha(), engineVersion: VERSION }
 }
 
+/**
+ * SYS-G8-ENGINE: the ONE report envelope both screen paths return.
+ *
+ * The deepseek (runner) path used to return `{ ...scan, envelope }` while the
+ * local path re-listed the same four fields — the spread leaked the internal
+ * `ok: true` flag into the published report, so the two paths' report objects
+ * had different key sets. Both now go through this builder; the published
+ * fields are exactly the frozen EngineReport.
+ * @param {any} scan - the pipeline result (must carry reportDoc/sections/degradation/strictFail).
+ * @param {string} corpusDir - corpus root recorded on the envelope.
+ * @param {string} outDir - artifact root recorded on the envelope.
+ * @returns {{ reportDoc: any, sections: any, degradation: any, strictFail: boolean, envelope: any }}
+ */
+export function reportEnvelope(scan, corpusDir, outDir) {
+  return {
+    reportDoc: scan.reportDoc,
+    sections: scan.sections,
+    degradation: scan.degradation,
+    strictFail: scan.strictFail,
+    envelope: envelope(corpusDir, outDir),
+  }
+}
+
 function wrapJudgeStage(stage, runner) {
   return defineStage({
     id: stage.id,
@@ -106,11 +129,11 @@ export async function screen(input) {
       if (!runner) return { ok: false, error: { code: 'RUNNER_REQUIRED', stage: 'judge', retryable: false } }
       const scan = await runWithRunner({ corpusDir, outDir, cfg, signal, onProgress, runner, ...(credentials === undefined ? {} : { credentials }) })
       if (!scan.ok) return { ok: false, error: scanFailure(scan) }
-      return { ok: true, report: { ...scan, envelope: envelope(corpusDir, outDir) } }
+      return { ok: true, report: reportEnvelope(scan, corpusDir, outDir) }
     }
     const scan = await runScan({ corpus: [corpusDir], out: outDir, cfg, signal, onProgress, ...(credentials === undefined ? {} : { credentials }) })
     if (!scan.ok) return { ok: false, error: scanFailure(scan) }
-    return { ok: true, report: { reportDoc: scan.reportDoc, sections: scan.sections, degradation: scan.degradation, strictFail: scan.strictFail, envelope: envelope(corpusDir, outDir) } }
+    return { ok: true, report: reportEnvelope(scan, corpusDir, outDir) }
   } catch (err) {
     return { ok: false, error: { code: 'ENGINE_ERROR', detail: String(/** @type {any} */ (err) && /** @type {any} */ (err).stack || err) } }
   }

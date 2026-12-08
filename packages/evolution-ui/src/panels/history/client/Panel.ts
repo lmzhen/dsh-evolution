@@ -12,8 +12,9 @@ import { SkillList } from './skills/SkillList.ts'
 import { SkillDetail } from './skills/SkillDetail.ts'
 import { useSkillHistory } from './skills/useSkillHistory.ts'
 import type { SkillRow, VersionBodyRow, VersionDiffRow, VersionsPayload } from './api.ts'
-import type { SkillStatsSnapshot } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { MarkdownWords } from './markdown.ts'
+import type { Feedback, FocusTargets } from '@deepseek-ai/dsh-evolution-client-kit'
+import type { StatsStore } from './stats-store.ts'
 
 /** What the panel is handed: the dictionary seat, the renderer's words, and the host's callbacks. */
 export interface PanelFace extends Copy {
@@ -21,23 +22,25 @@ export interface PanelFace extends Copy {
   readonly markdownWords: MarkdownWords
   readonly loadSkills: () => Promise<readonly SkillRow[]>
   readonly loadVersions: (name: string) => Promise<VersionsPayload>
-  readonly loadStats?: () => Promise<SkillStatsSnapshot>
-  /** Drop the workbench's shared stats cache; the panel refresh calls this before re-reading. */
-  readonly invalidateStats?: () => void
+  /** The workbench's ONE stats resource; absent only when the host mounts no stats route at all. */
+  readonly stats?: StatsStore | undefined
   readonly loadDiff: (name: string, v: number) => Promise<VersionDiffRow>
   readonly loadBody: (name: string, v: number) => Promise<VersionBodyRow>
   readonly undo: (name: string, v?: number, unitId?: string) => Promise<string>
   /** Controlled selection; the workbench store is the only owner. */
   readonly selected: string | undefined
-  /** Bumped for every explicit open, including a repeated same-skill navigation. */
-  readonly selectionRevision?: number | undefined
-  /** Bumped when the shared stats resource is invalidated; the panel re-reads its projection. */
-  readonly statsRevision?: number | undefined
+  /**
+   * Subscribe to explicit open requests (SYS-G13-HISTORY): every user open, including a repeated
+   * same-skill open, emits once. The hook reads on that event instead of following `selected`.
+   */
+  readonly subscribeOpen: (listener: (open: { readonly skill: string | undefined }) => void) => () => void
   /** A list click asks the owner to select this skill. */
   readonly onSelect: (name: string) => void
   /** Controlled list search; restored when the user returns from data. */
   readonly query: string
   readonly onQuery: (value: string) => void
+  /** The workbench's focus-target ref table: restoring focus is a name lookup, not a class query. */
+  readonly focus: FocusTargets
 }
 
 /**
@@ -47,10 +50,12 @@ export interface PanelFace extends Copy {
  */
 export function SkillHistoryPanel(face: PanelFace): ReactNode {
   const history = useSkillHistory(face)
+  const feedback: Feedback | undefined = history.feedback
   return createElement('div', { className: 'evo-hist-frame' },
     createElement('div', { className: 'evo-hist-root', 'data-detail': history.selected === undefined ? 'false' : 'true' },
       createElement(SkillList, {
         copy: face,
+        focus: face.focus,
         query: history.query,
         onQuery: history.onQuery,
         skills: history.skills,
@@ -59,21 +64,20 @@ export function SkillHistoryPanel(face: PanelFace): ReactNode {
         selected: history.selected,
         onOpen: history.onOpen,
         healthByName: history.healthByName,
-        statsFailed: history.statsFailed,
-    statsError: history.statsError,
+        statsFeedback: history.statsFeedback,
       }),
       createElement(SkillDetail, {
         copy: face,
+        focus: face.focus,
         onRefresh: history.onRefresh,
         selected: history.selected,
-        noteText: history.noteText,
-        noteError: history.noteError,
+        feedback,
         errorNotes: history.errorNotes.get(history.selected ?? '') ?? [],
         failureNode: history.failureNode,
         skills: history.skills,
         skillsLoaded: history.skillsLoaded,
         loaded: history.loaded,
-        versionsFailed: history.versionsFailed,
+        versionsFeedback: history.versionsFeedback,
         model: history.model,
         pending: history.pending,
         expanded: history.expanded,

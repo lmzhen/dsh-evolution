@@ -17,17 +17,18 @@
  */
 import { createElement, useState, type ReactNode } from 'react'
 const h = createElement as (...args: unknown[]) => ReactNode
+import type { Feedback, LoadableState } from '@deepseek-ai/dsh-evolution-client-kit'
 import { button, note } from './atoms.ts'
 import { hunkRows } from '../../hunk-lines.ts'
 import type { VersionBodyRow, VersionDiffRow } from './api.ts'
 import type { Copy } from './chrome.ts'
 import { renderMarkdown, type MarkdownWords } from './markdown.ts'
 
-/** What one expanded diff holds: the change, still loading, or a refusal. */
-export type DiffState = { kind: 'loading'; ticket?: number } | { kind: 'ready'; diff: VersionDiffRow; ticket?: number } | { kind: 'failed'; message: string; ticket?: number }
+/** What one expanded diff holds: the change, still loading, or the scoped refusal. */
+export type DiffState = LoadableState<VersionDiffRow, Feedback>
 
 /** What one expanded preview holds. */
-export type BodyState = { kind: 'loading'; ticket?: number } | { kind: 'ready'; body: VersionBodyRow; ticket?: number } | { kind: 'failed'; message: string; ticket?: number }
+export type BodyState = LoadableState<VersionBodyRow, Feedback>
 
 /** What the reading face needs: the dictionary seat, plus the two words the platform renderer takes. */
 export interface DocumentFace extends Copy {
@@ -109,14 +110,15 @@ function diffView(face: DocumentFace, diff: VersionDiffRow, mode: 'source' | 're
  */
 export function PreviewBody(props: { face: DocumentFace; body: BodyState }): ReactNode {
   const { face, body } = props
-  if (body.kind === 'loading') return note({ children: face.t('preview.loading') })
-  if (body.kind === 'failed') return note({ error: true, children: body.message })
-  const rendered = renderMarkdown(body.body.display, face.markdownWords)
+  if (body.phase === 'loading') return note({ children: face.t('preview.loading') })
+  const failure = body.failure ?? body.lastFailure
+  if (body.phase !== 'ready' || body.data === undefined) return note({ error: true, children: failure?.text ?? face.t('error') })
+  const rendered = renderMarkdown(body.data.display, face.markdownWords)
   return h('div', { className: 'evo-doc-preview' },
-    body.body.truncated
-      ? note({ children: face.format('preview.truncated', { shown: body.body.shown ?? body.body.display.length, total: body.body.total ?? body.body.chars }) })
+    body.data.truncated
+      ? note({ children: face.format('preview.truncated', { shown: body.data.shown ?? body.data.display.length, total: body.data.total ?? body.data.chars }) })
       : null,
-    rendered.ok ? rendered.node : h('pre', { className: 'evo-doc-source' }, body.body.display))
+    rendered.ok ? rendered.node : h('pre', { className: 'evo-doc-source' }, body.data.display))
 }
 
 /**
@@ -130,11 +132,12 @@ export function PreviewBody(props: { face: DocumentFace; body: BodyState }): Rea
 export function DiffBody(props: { face: DocumentFace; diff: DiffState }): ReactNode {
   const { face, diff } = props
   const [mode, setMode] = useState<'source' | 'rendered'>('source')
-  if (diff.kind === 'loading') return note({ children: face.t('diff.loading') })
-  if (diff.kind === 'failed') return note({ error: true, children: diff.message })
-  const against = diff.diff.against === null
+  if (diff.phase === 'loading') return note({ children: face.t('diff.loading') })
+  const failure = diff.failure ?? diff.lastFailure
+  if (diff.phase !== 'ready' || diff.data === undefined) return note({ error: true, children: failure?.text ?? face.t('error') })
+  const against = diff.data.against === null
     ? face.t('diff.first')
-    : face.format('diff.against', { n: diff.diff.against })
+    : face.format('diff.against', { n: diff.data.against })
   const toggle = h('div', { className: 'evo-doc-toggle' },
     button({ key: 'source', kind: 'switch', pressed: mode === 'source', onClick: () => { setMode('source') }, children: face.t('diff.source') }),
     button({ key: 'rendered', kind: 'switch', pressed: mode === 'rendered', onClick: () => { setMode('rendered') }, children: face.t('diff.rendered') }))
@@ -145,14 +148,14 @@ export function DiffBody(props: { face: DocumentFace; diff: DiffState }): ReactN
         // a component concatenates (W15).
         children: [
           h('span', { key: 'against', className: 'evo-doc-fact' }, against),
-          h('span', { key: 'added', className: 'evo-doc-fact' }, face.format('diff.added', { n: diff.diff.linesAdded })),
-          h('span', { key: 'removed', className: 'evo-doc-fact' }, face.format('diff.removed', { n: diff.diff.linesRemoved })),
-          diff.diff.truncated
+          h('span', { key: 'added', className: 'evo-doc-fact' }, face.format('diff.added', { n: diff.data.linesAdded })),
+          h('span', { key: 'removed', className: 'evo-doc-fact' }, face.format('diff.removed', { n: diff.data.linesRemoved })),
+          diff.data.truncated
             ? h('span', { key: 'truncated', className: 'evo-doc-fact' }, face.t('diff.truncated'))
             : null,
         ],
       }),
       toggle),
-    diffView(face, diff.diff, mode))
+    diffView(face, diff.data, mode))
 }
 

@@ -17,6 +17,16 @@ export function stagingIndexPath(home: string, rowId: string): string {
   return join(home, 'merge', 'staging-index', encodeURIComponent(rowId) + '.json')
 }
 
+/**
+ * SYS-G8-PREDICATES: the ONE stage-TTL predicate. A stage is expired when its
+ * `expiresAt` instant is not in the future — inclusive, the semantics every
+ * call site already spelled inline (read-time derivation, staging-index read,
+ * stage cleanup, reconcile, the authoring TTL check).
+ */
+export function isStageExpired(expiresAt: number, now: number): boolean {
+  return expiresAt <= now
+}
+
 /** The ONE three-state reader of the staging index; callers map the exits. */
 export type StageEntryProbe =
   | { readonly kind: 'present'; readonly entry: StagingEntry }
@@ -37,7 +47,7 @@ export async function probeStagingEntry(io: EvolutionIoLike, home: string, rowId
 export async function readStagingIndex(io: EvolutionIoLike, home: string, rowId: string, now = Date.now()): Promise<StagingEntry | null> {
   const probe = await probeStagingEntry(io, home, rowId)
   if (probe.kind !== 'present') return null
-  return probe.entry.expiresAt <= now ? null : probe.entry
+  return isStageExpired(probe.entry.expiresAt, now) ? null : probe.entry
 }
 export async function writeStagingIndex(io: EvolutionIoLike, home: string, entry: StagingEntry): Promise<void> {
   const text = JSON.stringify(entry, null, 2) + '\n'

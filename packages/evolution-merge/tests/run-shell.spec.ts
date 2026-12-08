@@ -38,7 +38,9 @@ it('writes the report before settling a successful run', async () => {
   expect(probe.kind).toBe('present')
   if (probe.kind === 'present') {
     expect(probe.value.processedPairs).toEqual(probe.value.pairs)
-    expect(probe.value.remainingPairs).toBeUndefined()
+    // SYS-G8-RECEIPTS: the redundant remainingPairs alias was deleted (no consumer);
+    // remaining is the one field.
+    expect('remainingPairs' in probe.value).toBe(false)
   }
   expect((reg as unknown as { settled: { resultRef?: string; mergeStatus?: string } }).settled.resultRef).toContain('merge-run-1.json')
 })
