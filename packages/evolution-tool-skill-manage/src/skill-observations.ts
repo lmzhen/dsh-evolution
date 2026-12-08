@@ -42,8 +42,16 @@ function resultText(content: unknown): string {
   return parts.join('\n')
 }
 
+/**
+ * `ctx.fs` is a Cordis service accessor, not a plain property: reading a
+ * service the plugin did not declare in `inject` throws
+ * (`cannot get property "fs" without inject`) instead of returning
+ * `undefined`. The optional probe therefore has to go through `ctx.get`,
+ * which is the only spelling that answers "is fs mounted in this scope?"
+ * without throwing.
+ */
 function observationFs(ctx: Context): ObservationFs | undefined {
-  return (ctx as Context & { fs?: ObservationFs }).fs
+  return ctx.get('fs') as ObservationFs | undefined
 }
 
 /**
@@ -86,18 +94,27 @@ export function installSkillObservationListener(ctx: Context, root: string, stor
   ctx.effect(() => () => store.clear(), 'tool-skill-manage.skill-observations')
   const dispatchBySession = new WeakMap<object, ToolDispatchNormalizer>()
   platformEvents(ctx).on('session/event', (session, event) => {
-    if (!sessionAudited(ctx, String((session as { id?: unknown }).id ?? ''), false)) return
-    let dispatches = dispatchBySession.get(session)
-    if (dispatches === undefined) {
-      dispatches = new ToolDispatchNormalizer()
-      dispatchBySession.set(session, dispatches)
+    // Observation is advisory on every path: a usage metric must never be able
+    // to fail the tool batch that produced it. This handler runs inside
+    // `Session.commit`, so an exception here becomes a host-fatal error.
+    try {
+      if (!sessionAudited(ctx, String((session as { id?: unknown }).id ?? ''), false)) return
+      let dispatches = dispatchBySession.get(session)
+      if (dispatches === undefined) {
+        dispatches = new ToolDispatchNormalizer()
+        dispatchBySession.set(session, dispatches)
+      }
+      const scope = String((session as { id?: unknown }).id ?? '')
+      dispatches.advance(event, scope)
+      const signal = dispatches.settledSignalOf(event, scope)
+      if (signal === null || signal.name !== 'skill' || signal.ok !== true) return
+      const data = event.data as SkillResultEventData | undefined
+      // `recordSkillToolRead` is async: a rejection is an unhandled rejection in
+      // the host, so it is caught here as well.
+      void recordSkillToolRead(ctx, store, root, session, resultText(data?.message?.content)).catch(() => {})
+    } catch {
+      // Same advisory rule as the fs/observed path.
     }
-    const scope = String((session as { id?: unknown }).id ?? '')
-    dispatches.advance(event, scope)
-    const signal = dispatches.settledSignalOf(event, scope)
-    if (signal === null || signal.name !== 'skill' || signal.ok !== true) return
-    const data = event.data as SkillResultEventData | undefined
-    void recordSkillToolRead(ctx, store, root, session, resultText(data?.message?.content))
   })
   platformEvents(ctx).on('fs/observed', (fsTarget, observation: FsObservation, actor) => {
     // The platform requires this handler to be synchronous and non-throwing.

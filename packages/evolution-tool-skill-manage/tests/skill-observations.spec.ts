@@ -155,6 +155,39 @@ describe('skill fs observation listener', () => {
     expect(store.requirePresent(session, observedTarget(root, 'bridged-skill'))).toEqual({ version: contentHash('---\nname: bridged-skill\ndescription: bridge probe\n---\n\nBody text.\n') })
   })
 
+  it('R31-01: a context that never provided `fs` must not throw or reject', async () => {
+    // Production mount: the plugin's `inject` does not list `fs`, so the only
+    // accessor that may answer "is fs here?" is ctx.get — `ctx.fs` throws
+    // inside Session.commit and takes the host down with it.
+    const ctx = new Context()
+    const root = await makeRoot()
+    const store = installSkillObservationListener(ctx, root)
+    await writeSkillFile(root, 'unobserved-skill/SKILL.md', '---\nname: unobserved-skill\ndescription: no fs probe\n---\n\nBody text.\n')
+    const session: object = {}
+    const rejections: unknown[] = []
+    const onRejection = (reason: unknown): void => { rejections.push(reason) }
+    process.on('unhandledRejection', onRejection)
+    try {
+      ctx.emit('session/event', session, { type: 'tool/call', data: { callId: 'skill-call-1', name: 'skill', arguments: '{}' } })
+      ctx.emit('session/event', session, {
+        type: 'tool/result',
+        data: {
+          isError: false,
+          message: {
+            source: { callId: 'skill-call-1' },
+            content: [{ type: 'text', text: `<skill_content name="unobserved-skill">\n<skill_resources>\nBase directory for this skill: ${join(root, 'unobserved-skill')}\n</skill_resources>\n\n<skill_instructions>\nBody text.\n</skill_instructions>\n</skill_content>` }],
+          },
+        },
+      })
+      await flushObservations()
+      await new Promise(resolve => setTimeout(resolve, 20))
+    } finally {
+      process.off('unhandledRejection', onRejection)
+    }
+    expect(rejections).toEqual([])
+    expect(store.requirePresent(session, observedTarget(root, 'unobserved-skill'))).toEqual({ kind: 'unobserved' })
+  })
+
   it('clears every observation when the plugin context disposes (HMR)', async () => {
     const ctx = observedContext()
     const root = await makeRoot()
