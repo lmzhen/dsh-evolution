@@ -27,7 +27,7 @@ it('copies row actions and honors the confirm gate on the production panel', asy
   document.body.append(host)
   const root = createRoot(host)
   await act(async () => { root.render(createElement(MergePanel, { store, t: key => key })) })
-  const button = host.querySelector('[data-role="row-action"]') as HTMLButtonElement
+  const button = host.querySelector('[data-role="row-copy"]') as HTMLButtonElement
   await act(async () => { button.click() })
   expect(writeText).toHaveBeenCalledWith(command)
   root.unmount(); host.remove()
@@ -47,7 +47,7 @@ it('copies a confirm action immediately without native confirm', async () => {
   const host = document.createElement('div'); document.body.append(host)
   const root = createRoot(host)
   await act(async () => { root.render(createElement(MergePanel, { store, t: key => key })) })
-  const button = host.querySelector('[data-role="row-action"]') as HTMLButtonElement
+  const button = host.querySelector('[data-role="row-copy"]') as HTMLButtonElement
   await act(async () => { button.click() })
   expect(writeText).toHaveBeenCalledWith(command)
   root.unmount(); host.remove()

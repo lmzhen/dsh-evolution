@@ -74,10 +74,6 @@ export function MergeRow(props: { row: MergeRowView; t: Translate; copy: (comman
     onSelect: () => { if (approve.enabled && !busy && onDecide !== undefined) onDecide(row.id, 'approve') },
   }
   const secondary: PresentationAction[] = []
-  if (approve !== undefined && onDecide === undefined) secondary.push({
-    id: 'approve', label: t('action.approve'), disabled: !approve.enabled || busy,
-    attributes: { 'data-role': 'row-action' }, onSelect: () => { if (approve.enabled && !busy) copy(approve.command) },
-  })
   if (reject !== undefined) secondary.push({
     id: 'reject',
     label: t('decision.reject'),
@@ -89,16 +85,6 @@ export function MergeRow(props: { row: MergeRowView; t: Translate; copy: (comman
     id: 'view-both', label: t('row.viewBoth'), attributes: { 'data-role': 'view-both' },
     onSelect: () => { openBoth({ name: bodyA.name, side: bodyA.side }, { name: bodyB.name, side: bodyB.side }, bodyA.rowId) },
   })
-  for (const action of row.actions) {
-    if (action.id === 'approve' || action.id === 'reject' || action.id === 'copy' || action.id === 'discard') continue
-    secondary.push({
-      id: action.id,
-      label: t('action.' + action.id),
-      disabled: !action.enabled || busy,
-      attributes: { 'data-role': 'row-action' },
-      onSelect: () => { if (action.enabled && !busy) copy(action.command) },
-    })
-  }
   const facts = [
     ...(row.target === undefined ? [] : [{ label: t('row.target'), value: row.target }]),
     ...(row.failure === undefined ? [] : [{ label: t('row.failure'), value: row.failure.code + (row.failure.message !== row.failure.code ? ' — ' + row.failure.message : '') + (row.failure.retryable ? '' : ' · ' + t('row.noRetry')) }]),
@@ -148,7 +134,10 @@ export function MergeRow(props: { row: MergeRowView; t: Translate; copy: (comman
         }, t('sort.menu')),
         ...row.actions.map(action => createElement('button', {
           key: 'copy-' + action.id, type: 'button', 'data-role': 'row-copy', 'data-action': action.id + '-copy',
-          title: action.command, disabled: busy, onClick: () => { if (!busy) copy(action.command) },
+          title: action.disabledReason === undefined ? action.command : action.command + ' · ' + action.disabledReason,
+          disabled: busy || !action.enabled,
+          ...(action.disabledReason === undefined ? {} : { 'data-disabled-reason': action.disabledReason }),
+          onClick: () => { if (!busy && action.enabled) copy(action.command) },
         }, t('action.' + action.id))),
       ),
     ),
