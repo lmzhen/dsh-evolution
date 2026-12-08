@@ -42,6 +42,10 @@
       "types": "./lib/types/skills.d.ts",
       "default": "./lib/skills.js"
     },
+    "./skill-row-cells": {
+      "types": "./lib/types/skill-row-cells.d.ts",
+      "default": "./lib/skill-row-cells.js"
+    },
     "./table-model": {
       "types": "./lib/types/table-model.d.ts",
       "default": "./lib/table-model.js"

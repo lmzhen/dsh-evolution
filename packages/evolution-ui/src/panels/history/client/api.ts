@@ -33,35 +33,7 @@ export interface VersionDiffRow {
   readonly truncated: boolean
 }
 
-/** Where a cell sits in its row: `aside` is right-aligned and is never truncated. */
-export type CellSlot = 'lead' | 'meta' | 'aside'
-
-/** The visual register a cell speaks in; the stylesheet maps it to a scale token. */
-export type CellTone = 'primary' | 'secondary' | 'tertiary'
-
-/** One cell of a row: a locale key with the values its template needs, or a verbatim fact. */
-export type RowCell =
-  | {
-    readonly key: string
-    readonly slot: CellSlot
-    readonly tone: CellTone
-    readonly note?: string
-    readonly copy: string
-    readonly values?: Readonly<Record<string, string | number>>
-  }
-  | {
-    readonly key: string
-    readonly slot: CellSlot
-    readonly tone: CellTone
-    readonly note?: string
-    readonly literal: string
-  }
-
-/** The lines one row shows: a title line, and a meta line under it. */
-export interface RowCells {
-  readonly title: readonly RowCell[]
-  readonly meta: readonly RowCell[]
-}
+export type { CellSlot, CellTone, RowCell, RowCells } from '@deepseek-ai/dsh-evolution-core/skill-row-cells'
 
 /** One recorded version, as the host reports it. */
 export interface VersionRow {
@@ -78,8 +50,6 @@ export interface VersionRow {
   readonly actionKind: string
   /** How long ago the host recorded it, as a bucket plus a count — never a sentence. */
   readonly age: { readonly unit: string; readonly n: number }
-  /** What this row says and where each fact sits, decided in core (`skill-row-cells.ts`). */
-  readonly cells: RowCells
   /** The one line the optional summarizer wrote, when the deployment turned it on. */
   readonly summary?: string
   /** Where the summary came from; absent on legacy entries recorded before summaries existed. */
@@ -107,8 +77,6 @@ export interface SkillRow {
   readonly lastAt: string | null
   /** That moment as a bucket plus a count; null exactly when `lastAt` is. */
   readonly age: { readonly unit: string; readonly n: number } | null
-  /** What this row says and where each fact sits, decided in core (`skill-row-cells.ts`). */
-  readonly cells: RowCells
 }
 
 /** One version's whole body, as the read route hands it over. */

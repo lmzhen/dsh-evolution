@@ -1,6 +1,5 @@
 // @tier fast
 import { expect, it } from 'vitest'
-import { versionRowCells } from '@deepseek-ai/dsh-evolution-core/skills'
 import { historyViewModel } from '../src/panels/history/client/history-presentation.ts'
 import type { VersionRow } from '../src/panels/history/client/api.ts'
 
@@ -8,7 +7,6 @@ const row = (v: number, undoable: boolean): VersionRow => {
   const facts = { v, actionKind: 'update', age: { unit: 'hours', n: v } }
   return {
     ...facts, at: '2026-11-05T00:00:00Z', action: 'update', hash: 'h' + String(v), chars: 10, undoable,
-    cells: versionRowCells(facts),
   }
 }
 

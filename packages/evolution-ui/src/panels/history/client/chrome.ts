@@ -13,6 +13,8 @@
  */
 import { createElement, useEffect, useState, type ReactNode } from 'react'
 import { formatLocalDateTime } from '@deepseek-ai/dsh-evolution-client-kit'
+import { skillRowCells, versionRowCells } from '@deepseek-ai/dsh-evolution-core/skill-row-cells'
+
 import { button, chip, note } from './atoms.ts'
 import type { RowCell, SkillRow, VersionRow } from './api.ts'
 
@@ -74,6 +76,7 @@ export function searchField(copy: Copy, query: string, onQuery: (value: string) 
  * @returns the row.
  */
 export function skillLine(copy: Copy, row: SkillRow, selected: boolean, onOpen: () => void, health?: { readonly verdict: string; readonly bodyChars: number | null; readonly findings: number }): ReactNode {
+  const cells = skillRowCells(row)
   return createElement('button', {
     key: row.name,
     type: 'button',
@@ -83,9 +86,9 @@ export function skillLine(copy: Copy, row: SkillRow, selected: boolean, onOpen: 
     'aria-current': selected ? 'true' : undefined,
     onClick: onOpen,
   },
-  cellLine(row.cells.title, copy, 'evo-hist-cell-line'),
+  cellLine(cells.title, copy, 'evo-hist-cell-line'),
   (() => {
-    const facts = row.cells.meta.filter(cell => cell.key !== 'description')
+    const facts = cells.meta.filter(cell => cell.key !== 'description')
     return [
       facts.length === 0 ? null : cellLine(facts, copy, 'evo-hist-cell-line evo-hist-cell-meta', {}, 'facts'),
       health === undefined || health.verdict === 'healthy' || health.verdict === 'unknown' || (health.verdict === 'ok' && health.findings === 0)
@@ -125,6 +128,7 @@ export interface VersionRowProps {
  */
 export function versionRow(props: VersionRowProps): ReactNode {
   const { copy, row, confirming, open, expanded, onRestore, onCancel, onToggle } = props
+  const cells = versionRowCells(row)
   const current = row.undoable === false
   const actions: ReactNode[] = []
   // A unit's run is a grouping fact, not an action: show it as a quiet chip and keep
@@ -175,8 +179,8 @@ export function versionRow(props: VersionRowProps): ReactNode {
   }
   return createElement('div', { key: String(row.v), className: 'evo-hist-row' },
     createElement('div', { className: 'evo-hist-row-body' },
-      cellLine(row.cells.title, copy, 'evo-hist-row-title', { time: localTime(row.at) }),
-      row.cells.meta.length === 0 ? null : cellLine(row.cells.meta, copy, 'evo-hist-row-summary')),
+      cellLine(cells.title, copy, 'evo-hist-row-title', { time: localTime(row.at) }),
+      cells.meta.length === 0 ? null : cellLine(cells.meta, copy, 'evo-hist-row-summary')),
     createElement('div', { className: 'evo-hist-actions' }, actions),
     expanded === null || expanded === undefined ? null : createElement('div', { className: 'evo-hist-row-expanded' }, expanded))
 }

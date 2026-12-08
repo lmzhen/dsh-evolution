@@ -16,7 +16,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { undoableFor, unitUndoableFlags } from './unit-undoable.ts'
 import { buildSkillStatsSnapshot } from './stats.ts'
 import { contentHash, displayBodyOf, errorText, graphemeCount, measureUnit, truncateGraphemes, VERSION_BODY_PREVIEW_GRAPHEMES } from '@deepseek-ai/dsh-evolution-core'
-import { elapsedSince, latestVersionAt, partitionVersions, skillRowCells, textDiffFacts, versionActionKind, versionRowCells } from '@deepseek-ai/dsh-evolution-core/skills'
+import { elapsedSince, latestVersionAt, partitionVersions, textDiffFacts, versionActionKind } from '@deepseek-ai/dsh-evolution-core/skills'
 import { HOST_ROUTES, json, methodNotAllowed, readJsonObject } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import type { ConnectionFetchRouteLike, DecisionAudit } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 
@@ -97,7 +97,6 @@ export function makeSkillHistoryRoutes(services: RouteServices, _audit: Decision
             protectionUnknown: boolean
             lastAt: string | null
             age: ReturnType<typeof elapsedSince> | null
-            cells: ReturnType<typeof skillRowCells>
           }> = []
           const now = Date.now()
           for (const skill of listed) {
@@ -117,11 +116,9 @@ export function makeSkillHistoryRoutes(services: RouteServices, _audit: Decision
               lastAt,
               age: lastAt === null ? null : elapsedSince(lastAt, now),
             }
-            // The row's INFORMATION ARCHITECTURE is decided in core, not in the browser: which fact
-            // leads, which one may be clipped and which one never may are pure functions over these
-            // facts (`skill-row-cells.ts`). A browser half cannot import core at runtime — the client
-            // build keeps every `@deepseek-ai/*` specifier external — so the cells travel with the row.
-            withHistory.push({ ...row, cells: skillRowCells(row) })
+            // The row's information architecture is decided by the pure core module, which the
+            // client bundle inlines; the wire carries only the facts.
+            withHistory.push(row)
           }
           return json(200, { ok: true, data: withHistory })
         })
@@ -167,12 +164,10 @@ export function makeSkillHistoryRoutes(services: RouteServices, _audit: Decision
           const unitFlags = unitUndoableFlags([...groups.content, ...groups.support], liveHash)
           const content = groups.content.map((entry, index) => {
             const undoable = undoableFor(entry, unitFlags, liveHash)
-            const row = { ...decorate(entry, index, groups.content, true), ...undoable === undefined ? {} : { undoable } }
-            return { ...row, cells: versionRowCells(row) }
+            return { ...decorate(entry, index, groups.content, true), ...undoable === undefined ? {} : { undoable } }
           })
           const support = groups.support.map((entry, index) => {
-            const row = decorate(entry, index, groups.support, false)
-            return { ...row, cells: versionRowCells(row) }
+            return decorate(entry, index, groups.support, false)
           })
           return json(200, { ok: true, data: { content, support } })
         })

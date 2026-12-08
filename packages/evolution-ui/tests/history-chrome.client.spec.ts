@@ -14,7 +14,6 @@
 import { describe, expect, it } from 'vitest'
 import { cleanup, render } from '@testing-library/react'
 import { createElement } from 'react'
-import { skillRowCells, versionRowCells } from '@deepseek-ai/dsh-evolution-core/skills'
 import { note } from '../src/panels/history/client/atoms.ts'
 import { skillLine, versionRow, type Copy } from '../src/panels/history/client/chrome.ts'
 import { CSS } from '../src/panels/history/client/styles.ts'
@@ -33,14 +32,14 @@ const skill = (over: Partial<SkillRow> = {}): SkillRow => {
     name: 'alpha', versions: 2, description: 'a description that is long enough to be clipped by the layout',
     managed: true, protectedBy: null, protectionUnknown: false, age: { unit: 'hours', n: 4 },
   }
-  return { ...facts, lastAt: 'T2', cells: skillRowCells(facts), ...over }
+  return { ...facts, lastAt: 'T2', ...over }
 }
 
 const version = (over: Partial<VersionRow> = {}): VersionRow => {
   const facts = { v: 3, actionKind: 'update', age: { unit: 'hours', n: 4 } }
   return {
     ...facts, at: '2026-09-28T10:00:00Z', action: 'update', hash: 'h3', chars: 10, undoable: true,
-    cells: versionRowCells(facts), ...over,
+    ...over,
   }
 }
 

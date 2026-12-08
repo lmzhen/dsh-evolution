@@ -212,7 +212,6 @@ describe('skill-history routes: the read/write surface', () => {
           age: { unit: string; n: number }
           undoable: boolean
           charsDelta?: number
-          cells: { title: Array<{ key: string; slot: string }>; meta: Array<{ key: string; literal?: string }> }
         }>
         support: Array<{ action: string; actionKind: string; path?: string }>
       }
@@ -229,12 +228,10 @@ describe('skill-history routes: the read/write surface', () => {
     // What each row SAYS and where each fact sits is decided in core and travels with the row, so the
     // browser half renders cells instead of assembling a sentence (W1/W15).
     // U-5/G4.2: the recorded hash is on screen now (a short code, hover = the whole value).
-    expect(versions.body.data.content[0]?.cells.title.map(cell => cell.key)).toEqual(['v', 'action', 'time', 'hash'])
-    expect(versions.body.data.content[0]?.cells.title.map(cell => cell.slot)).toEqual(['meta', 'lead', 'meta', 'meta'])
-    // A size change is its own cell exactly when the row HAS a non-zero one, so the rule holds for
-    // every row rather than for the fixture's two versions (which happen to be the same length).
+    // P1-10: the wire carries facts only; the client derives cells from the inlined pure module.
+    expect('cells' in (versions.body.data.content[0] as object)).toBe(false)
     for (const row of versions.body.data.content) {
-      expect(row.cells.title.some(cell => cell.key === 'delta')).toBe(row.charsDelta !== undefined && row.charsDelta !== 0)
+      expect(row.charsDelta === undefined || typeof row.charsDelta === 'number').toBe(true)
     }
     // The live content is the newest body version, so exactly that row is not undoable.
     expect(versions.body.data.content.filter(entry => !entry.undoable)).toHaveLength(1)

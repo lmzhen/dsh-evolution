@@ -13,7 +13,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createElement, useState } from 'react'
-import { skillRowCells, versionRowCells } from '@deepseek-ai/dsh-evolution-core/skills'
 import { SkillHistoryPanel, type PanelFace } from '../src/panels/history/client/Panel.ts'
 import { dictionaries } from '../src/panels/history/client/messages.ts'
 const zh = dictionaries.zh
@@ -35,7 +34,7 @@ function deferred<T>(): Deferred<T> {
 
 const skill = (name: string, versions: number, description: string, lastAt: string, age: { unit: string; n: number }): SkillRow => {
   const facts = { name, versions, description, managed: true, protectedBy: null, protectionUnknown: false, age }
-  return { ...facts, lastAt, cells: skillRowCells(facts) }
+  return { ...facts, lastAt }
 }
 
 const skills: readonly SkillRow[] = [
@@ -47,7 +46,6 @@ const row = (v: number, undoable: boolean): VersionRow => {
   const facts = { v, actionKind: 'update', age: { unit: 'hours', n: v } }
   return {
     ...facts, at: '2026-09-27T10:00:00Z', action: 'update', hash: 'h' + String(v), chars: 10, undoable,
-    cells: versionRowCells(facts),
   }
 }
 
@@ -58,7 +56,7 @@ function makeFace(overrides: Partial<PanelFace> = {}): PanelFace {
   return {
     t: key => key,
     format: (key, values) => key + '(' + Object.values(values).join(',') + ')',
-    markdownWords: { copy: 'copy', copied: 'copied', footnotes: 'footnotes' },
+    markdownWords: { copy: 'copy', copied: 'copied', footnotes: 'footnotes', codeLabel: 'code', wrapLabel: 'wrap', unwrapLabel: 'unwrap' },
     loadSkills: async () => skills,
     loadVersions: async () => payload(),
     loadDiff: async () => ({ v: 1, against: null, linesAdded: 0, linesRemoved: 0, hunks: [], truncated: false }),
