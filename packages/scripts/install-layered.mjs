@@ -764,14 +764,23 @@ function warnManifest(message) {
   console.warn(`install-layered: warning — ${message}`)
 }
 
+/** P1-2: the ONE bundle-row matcher (exact-segment tail, scope-agnostic). */
+function bundleTailOf(name) {
+  const trimmed = String(name).trim()
+  return trimmed.slice(trimmed.lastIndexOf('/') + 1)
+}
+
+function hasBundleRow(bundles, tail) {
+  return bundles.some(entry => typeof entry === 'string' && bundleTailOf(entry) === tail)
+}
+
 export function detectInstalledBundles(profileDir, warn = () => {}) {
   try {
     const manifest = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8'))
     const bundles = Array.isArray(manifest?.dsh?.profile?.bundles) ? manifest.dsh.profile.bundles : []
     return bundles.filter((entry) => {
       if (typeof entry !== 'string') return false
-      const trimmed = entry.trim()
-      return EVOLUTION_BUNDLE_TAILS.some(tail => trimmed === tail || trimmed.endsWith(`/${tail}`))
+      return EVOLUTION_BUNDLE_TAILS.some(tail => bundleTailOf(entry) === tail)
     })
   } catch (error) {
     // v31 INST-01 + INST-07: a MISSING manifest is the legitimate fresh-home
@@ -840,7 +849,7 @@ export async function uninstall(options = {}) {
 export function detectInstalledAllBundle(profileDir) {
   // P3 (v15/v16): exact-segment tail match — a loose substring would
   // false-positive on `dsh-evolution-allowlist`.
-  return detectInstalledBundles(profileDir, warnManifest).filter(name => /(?:^|\/)dsh-evolution-all$/.test(String(name).trim()))
+  return detectInstalledBundles(profileDir, warnManifest).filter(name => bundleTailOf(name) === 'dsh-evolution-all')
 }
 
 /** N11 (v12): does this profile's manifest carry the given bundle row?
@@ -849,8 +858,7 @@ function manifestCarriesBundle(profileDir, bundle) {
   const manifest = readProfileManifestStrict(profileDir)
   if (manifest === null) return false
   const bundles = Array.isArray(manifest?.dsh?.profile?.bundles) ? manifest.dsh.profile.bundles : []
-  const tail = bundle.slice(bundle.lastIndexOf('/') + 1)
-  return bundles.some(entry => typeof entry === 'string' && (entry === bundle || entry.endsWith(`/${tail}`)))
+  return hasBundleRow(bundles, bundleTailOf(bundle))
 }
 
 async function installUnlocked(options = {}) {
