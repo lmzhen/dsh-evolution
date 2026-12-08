@@ -78,10 +78,15 @@ describe('skill-history client api', () => {
             feedback30d: 0,
             negativeFeedback30d: 0,
             feedbackRate30d: null,
-          }, { description: 'no name' }],
+          }],
           totals: { skills: 1, needsAttention: 1, bodyChars: 0, bodyTokens: null, supportFiles: 0, successes: { offload: 0, condense: 0, extract: 1 } },
           counts: { offload: 0, condense: 0, extract: 1 },
           governance: [{ runId: 'run-1', state: 'succeeded', startedAt: 1, target: 'a', mode: 'offload', resultRef: null }],
+          global: {
+            totals: { skills: 1, needsAttention: 1, bodyChars: 0, bodyTokens: null, supportFiles: 0, successes: { offload: 0, condense: 0, extract: 1 } },
+            counts: { offload: 0, condense: 0, extract: 1 },
+            governance: [{ runId: 'run-1', state: 'succeeded', startedAt: 1, target: 'a', mode: 'offload', resultRef: null }],
+          },
           generatedAt: '2026-01-01T00:00:00.000Z',
         },
       },
@@ -97,6 +102,11 @@ describe('skill-history client api', () => {
     expect(stats.global.totals).toMatchObject({ skills: 1, needsAttention: 1, bodyChars: 0, bodyTokens: null })
     expect(stats.global.counts).toEqual({ offload: 0, condense: 0, extract: 1 })
     expect(stats.global.governance).toEqual([{ runId: 'run-1', state: 'succeeded', startedAt: 1, target: 'a', mode: 'offload', resultRef: null }])
+  })
+
+  it('P1-11: fails loudly when the host payload is not a stats snapshot', async () => {
+    const stub = stubFetch({ ok: true, body: { ok: true, data: { rows: [{ description: 'no name' }] } } })
+    await expect(createSkillHistoryApi(stub.fetch).stats()).rejects.toThrow(/not a SkillStatsSnapshot/)
   })
 
   it('U1-02: a version refusal rides 200 + ok:false and keeps the host sentence', async () => {
