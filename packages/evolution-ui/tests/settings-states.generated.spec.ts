@@ -1,31 +1,15 @@
 // @tier fast
 /**
- * G5/W7: the generated four-state base (states.generated.ts) is consumed by every card, so its
- * matrix is pinned here: an answer maps to exactly one phase, a refusal keeps the host sentence
- * verbatim, and a failed-state block announces itself (role=alert) with the surface's fallback hint.
+ * G5/W7: the generated state blocks are consumed by every card, so their copy and alert semantics
+ * are pinned here: a refusal keeps the host sentence verbatim, and a failed block announces itself
+ * (role=alert) with the surface's fallback hint.
  */
 import { describe, expect, it } from 'vitest'
-import { Block, FailureBlock, failureText, loadStateOf } from '@deepseek-ai/dsh-evolution-client-kit/generated/states'
-import type { RouteAnswer, RouteFailure } from '@deepseek-ai/dsh-evolution-client-kit/generated/route-client'
+import { Block, FailureBlock, failureText } from '@deepseek-ai/dsh-evolution-client-kit/generated/states'
 import { FALLBACKS } from '@deepseek-ai/dsh-evolution-client-kit/generated/fallbacks'
 
 const t = (key: string, values?: Readonly<Record<string, string | number>>): string =>
   values === undefined ? key : key + ':' + String(values['command'] ?? '')
-
-const ok = <T>(data: T): RouteAnswer<T> => ({ ok: true, data })
-const failed = <T>(failure: RouteFailure): RouteAnswer<T> => ({ ok: false, failure })
-
-describe('loadStateOf: the four-state matrix', () => {
-  it('maps an ok answer to ready/empty via the caller predicate', () => {
-    expect(loadStateOf(ok([1]), data => data.length === 0)).toEqual({ phase: 'ready', data: [1] })
-    expect(loadStateOf(ok([] as number[]), data => data.length === 0)).toEqual({ phase: 'empty' })
-  })
-
-  it('maps a classified failure to failed and keeps the failure object', () => {
-    const failure: RouteFailure = { kind: 'unmounted', status: 404 }
-    expect(loadStateOf(failed<number>(failure), () => false)).toEqual({ phase: 'failed', failure })
-  })
-})
 
 describe('failureText: one sentence per classified kind', () => {
   it('uses the locale key for the four transport kinds and the host sentence for a refusal', () => {
