@@ -137,6 +137,22 @@ describe('history workbench', () => {
     await waitFor(() => { expect(document.getElementById('evo-workbench-tab-merge')).not.toBeNull() })
   })
 
+  it('P1-1: renders the registered health surface on the health tab', async () => {
+    const store = createWorkbenchStore()
+    render(h(WorkbenchPage, {
+      t: (key: string) => key, store, history: face(), pending: pendingFace(),
+      hasView: (view: string) => view === 'health',
+      renderSlot: () => h('div', { id: 'registered-view' }),
+    }))
+    expect(document.getElementById('evo-workbench-tab-health')).not.toBeNull()
+    act(() => { store.setView('health') })
+    await waitFor(() => { expect(document.getElementById('evo-workbench-tab-health')?.getAttribute('aria-selected')).toBe('true') })
+    // The feature container used to stay hidden for every non-merge view.
+    const feature = document.querySelector('.evo-workbench-feature')
+    expect(feature?.hasAttribute('hidden')).toBe(false)
+    expect(document.getElementById('registered-view')).not.toBeNull()
+  })
+
   it('opens the data overview, navigates a name into history and updates counts only on explicit refresh', async () => {
     let errorCount = 0
     const loadStats = vi.fn(async () => ({

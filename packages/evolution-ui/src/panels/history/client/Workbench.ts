@@ -231,7 +231,8 @@ export function WorkbenchPage(props: WorkbenchFace & { readonly renderSlot?: (na
           }))
         : null,
       // The feature list stays mounted while another view is active; each view hides itself.
-      createElement('div', { hidden: view !== 'merge', className: 'evo-workbench-feature' },
+      // P1-1: a registered health surface must be able to render on its own tab.
+      createElement('div', { hidden: view !== 'merge' && view !== 'health', className: 'evo-workbench-feature' },
         props.renderSlot?.('evolution.workbench.view', { activeView: view, openHistory }) ?? null),
     ),
   )
