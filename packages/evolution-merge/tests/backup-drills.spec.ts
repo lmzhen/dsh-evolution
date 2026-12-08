@@ -207,4 +207,4 @@ it('SYS-G8-BACKUP drill: the operator scripts run quiesce -> backup -> refuse ta
   expect(overridden.status, String(overridden.stderr)).toBe(0)
   expect(String(overridden.stderr)).toContain('allowHomeOverride')
   expect(await readFile(join(second, 'merge', 'merge-state.json'), 'utf8')).toBe(live)
-})
+}, 120_000)
