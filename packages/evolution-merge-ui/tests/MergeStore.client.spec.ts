@@ -5,7 +5,6 @@ import { MergeStore, type MergeSource } from '../src/client/MergeStore.ts'
 
 const view = (): MergeViewPayload => ({
   counts: { verify: 0, pending: 1, fuse: 0, skipped: 0 }, expired: 0,
-  tabs: [{ queue: 'verify', count: 0 }, { queue: 'pending', count: 1 }, { queue: 'fuse', count: 0 }, { queue: 'skipped', count: 0 }],
   commands: [], startCommands: { scan: 's', pair: 'p' }, notes: [], degraded: false, approval: { mergeApproval: false },
 })
 const row = (id: string): MergeRowView => ({
@@ -127,7 +126,7 @@ describe('MergeStore', () => {
 
   it('keeps already loaded rows and the cursor when a later page fails', async () => {
     let call = 0
-    const rows = vi.fn(async (_queue, cursor): Promise<MergeOutcome<QueuePage>> => {
+    const rows = vi.fn(async (): Promise<MergeOutcome<QueuePage>> => {
       call += 1
       if (call === 1) return { ok: true, payload: { queue: 'pending', expiredOnly: false, items: [row('p1')], counts: view().counts, nextCursor: 'cursor-2' } }
       return { ok: false, failure: problem('server') }

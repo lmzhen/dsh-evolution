@@ -9,7 +9,7 @@ import type { MergeBody, MergeHistoryItem, MergeOutcome, MergeRowView, MergeView
 import { MergePanel } from '../src/client/Panel.ts'
 import { MergeStore, type MergeSource } from '../src/client/MergeStore.ts'
 
-const view = (): MergeViewPayload => ({ counts: { verify: 0, pending: 0, fuse: 0, skipped: 0 }, expired: 0, tabs: [{ queue: 'verify', count: 0 }, { queue: 'pending', count: 0 }, { queue: 'fuse', count: 0 }, { queue: 'skipped', count: 0 }], commands: [], startCommands: { scan: 's', pair: 'p' }, notes: [], degraded: false, approval: { mergeApproval: false } })
+const view = (): MergeViewPayload => ({ counts: { verify: 0, pending: 0, fuse: 0, skipped: 0 }, expired: 0, commands: [], startCommands: { scan: 's', pair: 'p' }, notes: [], degraded: false, approval: { mergeApproval: false } })
 let root: ReturnType<typeof createRoot> | undefined
 let host: HTMLElement | undefined
 afterEach(() => { root?.unmount(); root = undefined; host?.remove(); host = undefined })
@@ -26,7 +26,7 @@ it('refreshes facts and the current tab on focus and visibilitychange', async ()
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => { root?.render(createElement(MergePanel, { store: new MergeStore(source), t: (key: string) => key })) })
+  await act(async () => { root?.render(createElement(MergePanel, { doctorCommand: '/evolution doctor', store: new MergeStore(source), t: (key: string) => key })) })
   const initialView = viewCalls
   await act(async () => { window.dispatchEvent(new Event('focus')) })
   expect(viewCalls).toBeGreaterThan(initialView)

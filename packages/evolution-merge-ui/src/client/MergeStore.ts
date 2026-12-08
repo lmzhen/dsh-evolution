@@ -24,7 +24,6 @@ export type OverlayState =
 export interface StoreSnapshot {
   view: MergeViewPayload
   viewState: 'loading' | 'ready' | 'error' | 'blocked'
-  viewRefreshing?: boolean | undefined
   viewFailure?: MergeFailure | undefined
   queue: MergeQueue
   expiredOnly: boolean
@@ -34,7 +33,6 @@ export interface StoreSnapshot {
 
 const emptyView = (): MergeViewPayload => ({
   counts: { verify: 0, pending: 0, fuse: 0, skipped: 0 }, expired: 0,
-  tabs: [{ queue: 'verify', count: 0 }, { queue: 'pending', count: 0 }, { queue: 'fuse', count: 0 }, { queue: 'skipped', count: 0 }],
   commands: [], startCommands: { scan: '/evolution merge scan', pair: '/evolution merge pair <a> <b>' },
   notes: [], degraded: false, approval: { mergeApproval: false },
 })
@@ -112,7 +110,7 @@ export class MergeStore {
   async loadView(showLoading = true): Promise<void> {
     const token = ++this.viewToken
     if (showLoading) {
-      if (this.snapshot.viewState === 'ready') this.set({ ...this.snapshot, viewRefreshing: true })
+      if (this.snapshot.viewState === 'ready') this.set({ ...this.snapshot })
       else this.set({ ...this.snapshot, viewState: 'loading', viewFailure: undefined })
     }
     const outcome = await this.source.view()
@@ -126,12 +124,12 @@ export class MergeStore {
       // A failed BACKGROUND refresh keeps the readable view and reports an inline error;
       // only a first load with nothing to read may enter the error state.
       const keeping = this.loadedView
-      this.set({ ...this.snapshot, viewState: keeping ? 'ready' : 'error', viewFailure: outcome.failure, viewRefreshing: false })
+      this.set({ ...this.snapshot, viewState: keeping ? 'ready' : 'error', viewFailure: outcome.failure })
       return
     }
     this.loadedView = true
     const wasBlocked = this.snapshot.viewState === 'blocked'
-    this.set({ ...this.snapshot, view: outcome.payload, viewState: 'ready', viewFailure: undefined, viewRefreshing: false })
+    this.set({ ...this.snapshot, view: outcome.payload, viewState: 'ready', viewFailure: undefined })
     if (wasBlocked && this.snapshot.current.status === 'idle') void this.loadQueue(this.snapshot.queue, this.snapshot.expiredOnly)
   }
 

@@ -11,7 +11,6 @@ import { MergeStore, type MergeSource } from '../src/client/MergeStore.ts'
 
 const view = (): MergeViewPayload => ({
   counts: { verify: 0, pending: 1, fuse: 0, skipped: 0 }, expired: 0,
-  tabs: [{ queue: 'verify', count: 0 }, { queue: 'pending', count: 1 }, { queue: 'fuse', count: 0 }, { queue: 'skipped', count: 0 }],
   commands: [], startCommands: { scan: 's', pair: 'p' }, notes: [], degraded: false, approval: { mergeApproval: false },
 })
 const row = (): MergeRowView => ({
@@ -34,7 +33,7 @@ it('copy failure keeps the command selectable and retries the same command', asy
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
-  await act(async () => { root.render(createElement(MergePanel, { store, t: key => key, decide: async () => ({ ok: true, message: '' }) })) })
+  await act(async () => { root.render(createElement(MergePanel, { doctorCommand: '/evolution doctor', store, t: (key: string) => key, decide: async () => ({ ok: true, message: '' }) })) })
   const copy = host.querySelector('[data-role="row-copy"][data-action="approve-copy"]') as HTMLButtonElement
   expect(copy).toBeTruthy()
   await act(async () => { copy.click() })

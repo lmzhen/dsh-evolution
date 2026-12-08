@@ -1,7 +1,7 @@
 /** Browser half: one read-only merge view inside the shared evolution workbench. */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import { createElement, type ReactNode } from 'react'
-import { panelWorkspaceId, registerSurface, type ConfigFormsSeat } from '@deepseek-ai/dsh-evolution-client-kit'
+import { panelWorkspaceId, registerSurface } from '@deepseek-ai/dsh-evolution-client-kit'
 import * as api from './api.ts'
 import { PANEL_ID, PANEL_ORDER } from './ids.ts'
 import { NS, dictionaries } from './messages.ts'
@@ -23,7 +23,6 @@ export function MergeView(props: MergeFace & { activeView?: string }): ReactNode
  */
 export function apply(ctx: ClientContext): void {
   // The platform settings shell owns the seat; the merge panel only renders the forms it serves.
-  const seat = (ctx as unknown as { get?: (name: string) => unknown }).get?.('configForms') as ConfigFormsSeat | undefined
   const source: MergeSource = { view: api.view, rows: api.rows, body: api.body, history: api.history }
   const store = new MergeStore(source)
   ctx.effect(() => () => { store.dispose() }, 'evolution-merge-ui: store')
@@ -40,8 +39,7 @@ export function apply(ctx: ClientContext): void {
         store,
         t,
         doctorCommand: '/evolution doctor',
-        settings: { ...(seat?.get('evolution-merge') === undefined ? {} : { merge: seat?.get('evolution-merge')! }), ...(seat?.get('evolution-approval') === undefined ? {} : { platform: seat?.get('evolution-approval')! }) },
-        decide: async (rowId: string, verb: 'approve' | 'reject') => {
+              decide: async (rowId: string, verb: 'approve' | 'reject') => {
           const sessionId = currentSessionId(ctx)
           if (sessionId === undefined) return { ok: false, message: t('session.missing'), code: 'session-missing' }
           const result = await api.decide(rowId, verb, sessionId)

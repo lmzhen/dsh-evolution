@@ -15,7 +15,7 @@ export interface MergeRunView {
   parentRunId?: string; currentPairKey?: string; resultRef?: string; actions: MergeRunAction[]
 }
 export interface MergeViewPayload {
-  counts: MergeCounts; expired: number; tabs: { queue: MergeQueue; count: number }[]
+  counts: MergeCounts; expired: number
   commands: string[]; startCommands: { scan: string; pair: string }
   notes: string[]; degraded: boolean; activeRun?: MergeRunView; lastRun?: MergeRunView; approval: MergeApproval; retrieval?: { embedding: boolean; ranker: boolean }
 }
@@ -192,8 +192,7 @@ export async function view(): Promise<MergeOutcome<MergeViewPayload>> {
   return { ok: true, payload: {
     counts: facts.counts.active,
     expired: facts.counts.expired,
-    tabs: (['verify', 'pending', 'fuse', 'skipped'] as const).map(queue => ({ queue, count: facts.counts.active[queue] })),
-    commands: facts.fallback.map(item => item.command),
+      commands: facts.fallback.map(item => item.command),
     startCommands: facts.startCommands,
     notes: [...facts.notes],
     degraded: facts.degraded,

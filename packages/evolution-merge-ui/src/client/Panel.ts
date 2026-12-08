@@ -5,7 +5,7 @@ import { platformModal } from './platform-modal.ts'
 import { PLATFORM_MENU, renderPlatformMenu, rovingIndex, rovingTabKey, trapTabKey } from '@deepseek-ai/dsh-evolution-client-kit'
 import { isBlocked, type MergeFailure, type MergeProblem, type MergeQueue } from './api.ts'
 import type { MergeStore, OverlayState, QueueState, StoreSnapshot } from './MergeStore.ts'
-import { EmptyState, TaskBanner, type SettingsFace } from '@deepseek-ai/dsh-evolution-client-kit'
+import { EmptyState, TaskBanner } from '@deepseek-ai/dsh-evolution-client-kit'
 import { createRowOrderStore, moveRow, orderRows, pinRow, resolveWorkspaceId, rowOrderKey, type RowOrderEdge } from './sorting.ts'
 import { MergeRunStrips } from './MergeRunStrip.ts'
 import { MergeRow, type RowSortHandlers } from './MergeRow.ts'
@@ -17,7 +17,7 @@ import { FALLBACKS } from '@deepseek-ai/dsh-evolution-client-kit/generated/fallb
 const FALLBACK_COMMANDS = FALLBACKS.merge.command.split(' / ').map((command, index) => index === 0 || command.startsWith('/evolution') ? command : '/evolution merge ' + command)
 
 export type Translate = (key: string, values?: Readonly<Record<string, string | number>>) => string
-export interface MergeFace { store: MergeStore; t: Translate; doctorCommand?: string; settings?: SettingsFace; workspaceId?: string | (() => string | undefined); decide?: (rowId: string, verb: 'approve' | 'reject') => Promise<{ ok: boolean; message: string; code?: string }> }
+export interface MergeFace { store: MergeStore; t: Translate; doctorCommand: string; workspaceId?: string | (() => string | undefined); decide?: (rowId: string, verb: 'approve' | 'reject') => Promise<{ ok: boolean; message: string; code?: string }> }
 const QUEUES: MergeQueue[] = ['verify', 'pending', 'fuse', 'skipped']
 const DOCTOR_COMMAND = '/evolution doctor'
 
@@ -206,7 +206,7 @@ export function MergePanel(face: MergeFace): ReactNode {
       }
     })()
   }
-  const doctorCommand = face.doctorCommand ?? DOCTOR_COMMAND
+  const doctorCommand = face.doctorCommand
   // The store is owned by the client apply effect; unmount must not dispose it,
   // or a later remount would keep a permanently disposed store.
   useEffect(() => { store.start() }, [store])

@@ -26,7 +26,7 @@ it('copies row actions and honors the confirm gate on the production panel', asy
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
-  await act(async () => { root.render(createElement(MergePanel, { store, t: key => key })) })
+  await act(async () => { root.render(createElement(MergePanel, { doctorCommand: '/evolution doctor', store, t: (key: string) => key })) })
   const button = host.querySelector('[data-role="row-copy"]') as HTMLButtonElement
   await act(async () => { button.click() })
   expect(writeText).toHaveBeenCalledWith(command)
@@ -46,7 +46,7 @@ it('copies a confirm action immediately without native confirm', async () => {
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
   const host = document.createElement('div'); document.body.append(host)
   const root = createRoot(host)
-  await act(async () => { root.render(createElement(MergePanel, { store, t: key => key })) })
+  await act(async () => { root.render(createElement(MergePanel, { doctorCommand: '/evolution doctor', store, t: (key: string) => key })) })
   const button = host.querySelector('[data-role="row-copy"]') as HTMLButtonElement
   await act(async () => { button.click() })
   expect(writeText).toHaveBeenCalledWith(command)
@@ -64,7 +64,6 @@ it('INSTALL states the three product axes and does not collapse them into one sw
 
 const view = (capability = true): MergeViewPayload => ({
   counts: { verify: 0, pending: 0, fuse: 0, skipped: 0 }, expired: 0,
-  tabs: [{ queue: 'verify', count: 0 }, { queue: 'pending', count: 0 }, { queue: 'fuse', count: 0 }, { queue: 'skipped', count: 0 }],
   commands: [], startCommands: { scan: 's', pair: 'p' }, notes: [], degraded: false,
   approval: { mergeApproval: false, platformWrite: { enabled: false, capability } },
 })
@@ -83,7 +82,7 @@ async function mount(capability = true): Promise<HTMLElement> {
   document.body.append(host)
   root = createRoot(host)
   const store = new MergeStore(source(capability), { view: view(capability), rows: [] })
-  await act(async () => { root?.render(createElement(MergePanel, { store, t: key => key })) })
+  await act(async () => { root?.render(createElement(MergePanel, { doctorCommand: '/evolution doctor', store, t: (key: string) => key })) })
   return host
 }
 

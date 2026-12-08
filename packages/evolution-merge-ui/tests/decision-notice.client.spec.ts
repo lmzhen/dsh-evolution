@@ -12,7 +12,6 @@ afterEach(cleanup)
 const t = (key: string): string => key
 const view = (): MergeViewPayload => ({
   counts: { verify: 0, pending: 1, fuse: 0, skipped: 0 }, expired: 0,
-  tabs: [{ queue: 'verify', count: 0 }, { queue: 'pending', count: 1 }, { queue: 'fuse', count: 0 }, { queue: 'skipped', count: 0 }],
   commands: ['/evolution merge status'], startCommands: { scan: '/evolution merge scan', pair: '/evolution merge pair <a> <b>' },
   notes: [], degraded: false, approval: { mergeApproval: true, platformWrite: { enabled: false, capability: true } },
   lastRun: { id: 'run-1', state: 'succeeded', stage: 'commit', progress: { done: 0, total: 0 }, startedAt: 1, endedAt: 2, actions: [] },
@@ -20,7 +19,7 @@ const view = (): MergeViewPayload => ({
 const row = (): MergeRowView => ({
   id: 'mr_pending', pairKey: 'mr_pending', a: 'alpha', b: 'beta', state: 'pending', queue: 'pending', stage: null, label: 'alpha + beta',
   updatedAt: '2026-01-01T00:00:00.000Z', target: 'alpha', summary: { a: 'alpha', b: 'beta', rationale: 'because' },
-  stageView: undefined, bodies: [{ name: 'alpha', side: 'live' }],
+  bodies: [{ name: 'alpha', side: 'live' }],
   actions: [{ id: 'approve', command: '/evolution merge approve mr_pending', confirm: false, enabled: true }],
   createdAt: '2026-01-01T00:00:00.000Z',
 })
@@ -33,7 +32,7 @@ const source = (): MergeSource => ({
 
 describe('merge decision notice', () => {
   it('localizes a known failure code and keeps the host message as diagnostic detail', async () => {
-    render(createElement(MergePanel, {
+    render(createElement(MergePanel, { doctorCommand: '/evolution doctor',
       store: new MergeStore(source(), { view: view(), rows: [row()] }),
       t,
       decide: async () => ({ ok: false, code: 'row-not-pending', message: 'host raw detail' }),
@@ -46,7 +45,7 @@ describe('merge decision notice', () => {
   })
 
   it('falls back to the generic failure only when the code is unknown', async () => {
-    render(createElement(MergePanel, {
+    render(createElement(MergePanel, { doctorCommand: '/evolution doctor',
       store: new MergeStore(source(), { view: view(), rows: [row()] }),
       t,
       decide: async () => ({ ok: false, code: 'unknown-code', message: 'raw' }),

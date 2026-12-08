@@ -13,7 +13,6 @@ const zh = dictionaries.zh
 const t = (key: string): string => key
 const view = (): MergeViewPayload => ({
   counts: { verify: 0, pending: 2, fuse: 1, skipped: 0 }, expired: 1,
-  tabs: [{ queue: 'verify', count: 0 }, { queue: 'pending', count: 2 }, { queue: 'fuse', count: 1 }, { queue: 'skipped', count: 0 }],
   commands: ['/evolution merge status'], startCommands: { scan: '/evolution merge scan', pair: '/evolution merge pair <a> <b>' },
   notes: [], degraded: false, approval: { mergeApproval: true, platformWrite: { enabled: false, capability: true } },
   lastRun: { id: 'run-1', state: 'succeeded', stage: 'commit', progress: { done: 2, total: 2 }, startedAt: 1, endedAt: 2, resultRef: '/home/reports/run-1.json', failure: { stage: 'settle', code: 'run-failed', retryable: false }, actions: [{ id: 'report', command: '/evolution merge report run-1', confirm: false, enabled: true }] },
@@ -32,7 +31,7 @@ const source = (overrides: Partial<MergeSource> = {}): MergeSource => ({
   history: async (): Promise<MergeOutcome<{ items: MergeHistoryItem[] }>> => ({ ok: true, payload: { items: [] } }),
   ...overrides,
 })
-const render = (store: MergeStore): string => renderToStaticMarkup(createElement(MergePanel, { store, t }))
+const render = (store: MergeStore): string => renderToStaticMarkup(createElement(MergePanel, { doctorCommand: '/evolution doctor', store, t }))
 
 it('renders four tabs, settings, run strip, pending id/three sentences and stage lost', () => {
   const expired = { ...row(), id: 'mr_expired', stageView: { state: 'expired' as const } }
@@ -106,14 +105,14 @@ it('renders verify rows with verify facts and no pending summary', () => {
 it('renders rejected and kept reasons as localized copy, never raw codes', () => {
   for (const [reason, text] of [['rejected', '人工拒绝合并'], ['kept', '无需合并']] as const) {
     const skipped = { ...row(), id: 'mr_' + reason, state: 'skipped' as const, queue: 'skipped' as const, reason, reasonCode: reason }
-    const html = renderToStaticMarkup(createElement(MergePanel, { store: new MergeStore(source(), { view: view(), rows: [skipped], queue: 'skipped' }), t: key => (zh as Record<string, string>)[key] ?? key }))
+    const html = renderToStaticMarkup(createElement(MergePanel, { doctorCommand: '/evolution doctor', store: new MergeStore(source(), { view: view(), rows: [skipped], queue: 'skipped' }), t: (key: string) => (zh as Record<string, string>)[key] ?? key }))
     expect(html).toContain(text)
     expect(html).not.toContain('>' + reason + '<')
   }
 })
 
 it('renders English labels without raw locale keys', () => {
-  const html = renderToStaticMarkup(createElement(MergePanel, { store: new MergeStore(source(), { view: view(), rows: [row()] }), t: key => (en as Record<string, string>)[key] ?? key }))
+  const html = renderToStaticMarkup(createElement(MergePanel, { doctorCommand: '/evolution doctor', store: new MergeStore(source(), { view: view(), rows: [row()] }), t: (key: string) => (en as Record<string, string>)[key] ?? key }))
   expect(html).toContain(en['title']!)
   expect(html).toContain(en['tab.pending']! + ' 2')
   expect(html).not.toContain('settings.title')
@@ -203,7 +202,7 @@ it('keeps body and history errors inside the overlay', async () => {
   expect(html).toContain('data-role="rows"')
   const historyStore = new MergeStore(source({ history: async () => ({ ok: true, payload: { items: [{ name: 'a', kind: 'merged', reason: 'host reason', reasonCode: 'target-taken', lastVersion: 2, archivedAt: '2026-01-01T00:00:00.000Z' }] } } as MergeOutcome<{ items: MergeHistoryItem[] }>) }), { view: view(), rows: [] })
   await historyStore.openHistory()
-  const historyHtml = renderToStaticMarkup(createElement(MergePanel, { store: historyStore, t: (key: string) => (zh as Record<string, string>)[key] ?? key }))
+  const historyHtml = renderToStaticMarkup(createElement(MergePanel, { doctorCommand: '/evolution doctor', store: historyStore, t: (key: string) => (zh as Record<string, string>)[key] ?? key }))
   expect(historyHtml).toContain('data-role="history-item"')
   expect(historyHtml).toContain('data-role="history-item-name"')
   expect(historyHtml).toContain('data-role="history-item-version"')

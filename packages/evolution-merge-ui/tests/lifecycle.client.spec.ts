@@ -10,7 +10,7 @@ import { MergePanel } from '../src/client/Panel.ts'
 import { MergeView } from '../src/client/index.ts'
 import { MergeStore, type MergeSource } from '../src/client/MergeStore.ts'
 
-const view = (): MergeViewPayload => ({ counts: { verify: 0, pending: 0, fuse: 0, skipped: 0 }, expired: 0, tabs: [{ queue: 'verify', count: 0 }, { queue: 'pending', count: 0 }, { queue: 'fuse', count: 0 }, { queue: 'skipped', count: 0 }], commands: [], startCommands: { scan: 's', pair: 'p' }, notes: [], degraded: false, approval: { mergeApproval: false } })
+const view = (): MergeViewPayload => ({ counts: { verify: 0, pending: 0, fuse: 0, skipped: 0 }, expired: 0, commands: [], startCommands: { scan: 's', pair: 'p' }, notes: [], degraded: false, approval: { mergeApproval: false } })
 const source: MergeSource = {
   view: async () => ({ ok: true, payload: view() }) as MergeOutcome<MergeViewPayload>,
   rows: async (queue): Promise<MergeOutcome<QueuePage>> => ({ ok: true, payload: { queue, expiredOnly: false, items: [] as MergeRowView[], counts: view().counts } }),
@@ -28,7 +28,7 @@ it('does not dispose the shared merge store when the panel unmounts', async () =
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => { root?.render(createElement(MergePanel, { store, t: (key: string) => key })) })
+  await act(async () => { root?.render(createElement(MergePanel, { doctorCommand: '/evolution doctor', store, t: (key: string) => key })) })
   await act(async () => { root?.unmount() })
   root = undefined
   expect(dispose).not.toHaveBeenCalled()

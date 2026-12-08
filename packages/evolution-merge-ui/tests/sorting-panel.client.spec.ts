@@ -11,7 +11,7 @@ import { MergeStore, type MergeSource } from '../src/client/MergeStore.ts'
 import { rowOrderKey } from '../src/client/sorting.ts'
 
 const t = (key: string): string => key
-const view = (): MergeViewPayload => ({ counts: { verify: 0, pending: 3, fuse: 0, skipped: 0 }, expired: 0, tabs: [{ queue: 'verify', count: 0 }, { queue: 'pending', count: 3 }, { queue: 'fuse', count: 0 }, { queue: 'skipped', count: 0 }], commands: [], startCommands: { scan: 's', pair: 'p' }, notes: [], degraded: false, approval: { mergeApproval: false } })
+const view = (): MergeViewPayload => ({ counts: { verify: 0, pending: 3, fuse: 0, skipped: 0 }, expired: 0, commands: [], startCommands: { scan: 's', pair: 'p' }, notes: [], degraded: false, approval: { mergeApproval: false } })
 const row = (id: string): MergeRowView => ({ id, pairKey: id, a: 'a-' + id, b: 'b-' + id, state: 'pending', queue: 'pending', stage: null, label: 'label-' + id, updatedAt: '2026-01-01T00:00:00.000Z', actions: [], createdAt: '2026-01-01T00:00:00.000Z' })
 const rows = [row('r1'), row('r2'), row('r3')]
 const source = (): MergeSource => ({
@@ -41,7 +41,7 @@ beforeEach(() => { localStorage.clear(); host = document.createElement('div'); d
 afterEach(() => { root.unmount(); host.remove(); localStorage.clear() })
 const order = (): string[] => [...host.querySelectorAll('[data-role="row"]')].map(el => el.getAttribute('data-row-id') ?? '')
 async function mount(): Promise<void> {
-  await act(async () => { root.render(createElement(MergePanel, { store: new MergeStore(source(), { view: view(), rows }), t, workspaceId: () => 'ws-A' })) })
+  await act(async () => { root.render(createElement(MergePanel, { doctorCommand: '/evolution doctor', store: new MergeStore(source(), { view: view(), rows }), t, workspaceId: () => 'ws-A' })) })
   await act(async () => {})
 }
 
