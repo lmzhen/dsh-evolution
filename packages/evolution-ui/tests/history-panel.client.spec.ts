@@ -79,7 +79,9 @@ function makeFace(overrides: Partial<PanelFace> = {}): PanelFace {
 function ControlledPanel(props: PanelFace): React.ReactNode {
   const [selected, setSelected] = useState<string | undefined>(undefined)
   const [query, setQuery] = useState('')
-  return createElement(SkillHistoryPanel, { ...props, selected, onSelect: setSelected, query, onQuery: setQuery })
+  const [statsRevision, setStatsRevision] = useState(0)
+  const invalidateStats = (): void => { props.invalidateStats?.(); setStatsRevision(value => value + 1) }
+  return createElement(SkillHistoryPanel, { ...props, selected, onSelect: setSelected, query, onQuery: setQuery, statsRevision, invalidateStats })
 }
 
 /** Open one skill and settle its rows, so a spec starts where the interesting part begins. */

@@ -31,6 +31,8 @@ export interface PanelFace extends Copy {
   readonly selected: string | undefined
   /** Bumped for every explicit open, including a repeated same-skill navigation. */
   readonly selectionRevision?: number | undefined
+  /** Bumped when the shared stats resource is invalidated; the panel re-reads its projection. */
+  readonly statsRevision?: number | undefined
   /** A list click asks the owner to select this skill. */
   readonly onSelect: (name: string) => void
   /** Controlled list search; restored when the user returns from data. */

@@ -92,7 +92,6 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
   const [expanded, setExpanded] = useState<OpenRow | undefined>(undefined)
   // U2-02: the aggregate stats read had no revision input, so clearing the
   // stats cache (refresh / undo) never re-ran it; bumping this re-runs the effect.
-  const [statsRevision, setStatsRevision] = useState(0)
   const [diffs, setDiffs] = useState<ReadonlyMap<number, DiffState>>(new Map())
   const [bodies, setBodies] = useState<ReadonlyMap<number, BodyState>>(new Map())
   const [healthByName, setHealthByName] = useState<ReadonlyMap<string, HealthRow>>(new Map())
@@ -233,7 +232,6 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
   /** What the refresh control does: both reads again, and the sentence stays. */
   const refresh = (): void => {
     face.invalidateStats?.()
-    setStatsRevision(current => current + 1)
     reloadSkills()
     if (selected !== undefined) showVersions(selected, failed, true)
   }
@@ -272,8 +270,7 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
       // The restore recorded a new version: the shared stats (version count /
       // last change / health) are stale until this read runs again (U2-02).
       face.invalidateStats?.()
-      setStatsRevision(current => current + 1)
-      showVersions(name, () => {
+        showVersions(name, () => {
         failureSource.current = 'read'
         setFailure(undefined)
         setNoteError(false)
@@ -352,7 +349,7 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
       if (live) { setStatsFailed(true); setStatsError(failedMessage(error)) }
     })
     return () => { live = false }
-  }, [face.loadStats, statsRevision])
+  }, [face.loadStats, face.statsRevision])
 
   const needle = query.trim().toLowerCase()
   const visible = useMemo(() => needle === ''

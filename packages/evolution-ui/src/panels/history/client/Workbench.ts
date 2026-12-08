@@ -137,6 +137,7 @@ export function WorkbenchPage(props: WorkbenchFace & { readonly renderSlot?: (na
     ...history,
     selected: selectedSkill,
     selectionRevision: state.selectionRevision,
+    statsRevision: statsEpoch,
     onSelect: (name: string): void => { props.store.openHistory(name, 'list') },
     query: state.historyQuery,
     onQuery: (value: string): void => { props.store.setHistoryQuery(value) },
