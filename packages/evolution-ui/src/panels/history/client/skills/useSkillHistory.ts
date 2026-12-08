@@ -111,11 +111,15 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
   const undoInFlight = useRef(false)
   const failed = (error: unknown, source: 'read' | 'write' = 'read'): void => {
     failureSource.current = source
-    setNoteError(true)
-    setNoteText(source === 'write'
-      ? face.t('undo.failed')
-      : face.t('error.hint') + '\n' + face.t('error') + ': '
-        + (error instanceof Error ? error.message : String(error)))
+    // P1-5: a READ failure renders ONCE, through the classified failure block. The
+    // old notice repeated the same read as a hint sentence above it.
+    if (source === 'write') {
+      setNoteError(true)
+      setNoteText(face.t('undo.failed'))
+    } else {
+      setNoteError(false)
+      setNoteText(undefined)
+    }
     setFailure(error instanceof SkillHistoryRefusal ? error.failure : { kind: 'server', status: 0 })
   }
 
