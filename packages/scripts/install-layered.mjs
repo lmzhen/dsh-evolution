@@ -643,17 +643,14 @@ function missingEntrypoints(copies) {
 
 async function removeBundleFromProfile(profileDir, bundleName, options = {}) {
   const manifestPath = join(profileDir, 'package.json')
-  if (!existsSync(manifestPath)) return false
-  const manifest = readProfileManifestStrict(profileDir)
+  // P1-1: the caller already read the strict manifest; re-reading it here was
+  // one of the repeated reads between the claim and the write.
+  const manifest = options.manifest !== undefined ? options.manifest : (existsSync(manifestPath) ? readProfileManifestStrict(profileDir) : null)
   if (manifest === null) return false
   const bundles = manifest.dsh?.profile?.bundles
   if (!Array.isArray(bundles)) return false
-  // V7-18 scope-agnostic match (same tail rule the mutual-exclusion check
-  // uses): the profile may carry the bundle under @lmzhen while this script
-  // defaults to the @deepseek-ai scope — an exact full-name filter misses it
-  // and leaves the row behind (P1-2 removed everything but the all row).
-  const tail = bundleName.slice(bundleName.lastIndexOf('/') + 1)
-  const matched = bundles.filter(name => typeof name === 'string' && (name === bundleName || name.endsWith(`/${tail}`)))
+  const tail = bundleTailOf(bundleName)
+  const matched = bundles.filter(name => typeof name === 'string' && bundleTailOf(name) === tail)
   if (matched.length === 0) return false
   manifest.dsh.profile.bundles = bundles.filter(name => !matched.includes(name))
   // P1-3 (v19): the D-3 dependency row must go with the bundle row. Leaving it
@@ -705,13 +702,15 @@ async function uninstallUnlocked(options = {}) {
   const profileDir = profileDirectory(home, profile)
   const result = { mode, home, profile, profileDir, removedBundle: null, removedPackages: 0, packagesKeptFor: [] }
   const journal = await readInstallJournal(profileDir)
-  readProfileManifestStrict(profileDir)
+  // P1-1: ONE strict manifest read for the membership decision and the write.
+  const manifest = readProfileManifestStrict(profileDir)
+  const bundles = Array.isArray(manifest?.dsh?.profile?.bundles) ? manifest.dsh.profile.bundles : []
 
   const bundleName = mode === 'all' ? BUNDLES.all : BUNDLES.host
   // D-17 (v18): report the real outcome in dry-run too.
-  result.removedBundle = manifestCarriesBundle(profileDir, bundleName) ? bundleName : null
+  result.removedBundle = hasBundleRow(bundles, bundleTailOf(bundleName)) ? bundleName : null
   if (!dryRun && result.removedBundle !== null) {
-    await removeBundleFromProfile(profileDir, bundleName, { keepDependency: journal?.dependencyAdded === false })
+    await removeBundleFromProfile(profileDir, bundleName, { keepDependency: journal?.dependencyAdded === false, manifest })
   }
   // D-2 (v18): delete the package set only when NO evolution bundle row remains.
   const tailOf = (name) => String(name).slice(String(name).lastIndexOf('/') + 1)
@@ -850,15 +849,6 @@ export function detectInstalledAllBundle(profileDir) {
   // P3 (v15/v16): exact-segment tail match — a loose substring would
   // false-positive on `dsh-evolution-allowlist`.
   return detectInstalledBundles(profileDir, warnManifest).filter(name => bundleTailOf(name) === 'dsh-evolution-all')
-}
-
-/** N11 (v12): does this profile's manifest carry the given bundle row?
- * Scope-agnostic tail match — same rule the install-time conflict check uses. */
-function manifestCarriesBundle(profileDir, bundle) {
-  const manifest = readProfileManifestStrict(profileDir)
-  if (manifest === null) return false
-  const bundles = Array.isArray(manifest?.dsh?.profile?.bundles) ? manifest.dsh.profile.bundles : []
-  return hasBundleRow(bundles, bundleTailOf(bundle))
 }
 
 async function installUnlocked(options = {}) {
