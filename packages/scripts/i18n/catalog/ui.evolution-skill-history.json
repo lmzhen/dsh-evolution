@@ -352,16 +352,6 @@
       "pt": "Não foi possível carregar",
       "ru": "Не удалось прочитать"
     },
-    "error.hint": {
-      "zh": "面板连不上后台服务，多半是插件和程序版本对不上。重启 DeepSeek Harness 再试；还不行就在对话里说一声。",
-      "en": "The panel can't reach the service it needs. This usually means the plugin and the app versions don't match. Restart DeepSeek Harness and try again; if that doesn't help, say so in the chat.",
-      "ja": "パネルからバックエンドサービスに接続できません。多くの場合、プラグインとアプリのバージョンが合っていないのが原因です。DeepSeek Harness を再起動してから、もう一度お試しください。直らない場合はチャットでお知らせください。",
-      "es": "El panel no puede conectar con el servicio en segundo plano: normalmente pasa porque el plugin y la app no tienen la misma versión. Reinicia DeepSeek Harness y vuelve a intentarlo; si sigue igual, coméntalo en la conversación.",
-      "fr": "Le panneau n’arrive pas à joindre le service de l’application : en général, le plugin et l’application ne sont pas sur la même version. Redémarrez DeepSeek Harness et réessayez ; si le problème persiste, signalez-le dans la conversation.",
-      "de": "Die Seite erreicht den Dienst des Plugins nicht. Meist passen die Versionen von Plugin und App nicht zusammen. Starte DeepSeek Harness neu und versuche es erneut; wenn es weiter fehlschlägt, sag es im Chat.",
-      "pt": "O painel não consegue falar com o serviço interno: quase sempre é porque o plugin e o app estão em versões diferentes. Reinicie o DeepSeek Harness e tente de novo; se continuar falhando, avise na conversa.",
-      "ru": "Панель не может достучаться до сервиса плагина: чаще всего версии плагина и приложения не совпадают. Перезапустите DeepSeek Harness и попробуйте ещё раз; если не поможет, напишите об этом в диалоге."
-    },
     "failureForbidden": {
       "zh": "平台拒绝了这个请求（当前身份没有权限）。",
       "en": "The platform rejected this request (your current identity lacks permission).",

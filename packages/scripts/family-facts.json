@@ -1320,8 +1320,8 @@
               },
               "expect": "red",
               "note": "a dangling reference to the client token scale from a client source (anchored on a unique import line): the guard collects every var(--evo-...) reference from the halves and requires each name to be declared by the generated tokens.ts",
-              "provenAt": "2026-12-05T15:43:17.618Z",
-              "provenSha": "85977a29c73def1e604bd82192caf93280b2e391484a4ce6d060448511c6dd1c"
+              "provenAt": "2026-12-08T03:45:05.382Z",
+              "provenSha": "c2cc3b5096b275ab5eb40f6c8047d449c8776d770c15e5168066724f09a2172a"
             }
           ],
           "gate-31": [
@@ -1647,8 +1647,8 @@
               },
               "expect": "red",
               "note": "the traceability universe is closed; an unknown id must make verify-traceability red",
-              "provenAt": "2026-12-06T13:42:34.191Z",
-              "provenSha": "7c248f00c5d92758a039234336c537dc5aea9c92aee5741471a7bd4d014b6345"
+              "provenAt": "2026-12-08T03:45:07.130Z",
+              "provenSha": "31149ef670d4685917bc594bbd52467b509ebb9032790c6114555460f925c8ce"
             }
           ],
           "ci-only-20": [
