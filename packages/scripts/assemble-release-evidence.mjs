@@ -11,7 +11,7 @@
  *
  * Usage:
  *   node packages/evolution/scripts/assemble-release-evidence.mjs <dist/release-evidence.json>
- *     --rehearsal <release-evidence-inputs.json> [--ci-face <ref>] [--os <os>] [--release] [--check]
+ *     --rehearsal <release-evidence-inputs.json> [--ci-face <ref>] [--os <os>] [--release]
  * Exit: 0 written/valid · 1 violation · 2 cannot decide (missing/unreadable inputs).
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -42,13 +42,12 @@ const commit = flag('--commit')
 const tag = flag('--tag')
 const version = (flag('--version') || process.env.RELEASE_VERSION || '').replace(/^v/, '')
 const release = argv.includes('--release')
-const check = argv.includes('--check')
 let artifacts
 if (distDir !== '') {
   try { artifacts = readDistArtifacts(resolve(distDir)) } catch (error) { console.error('assemble-release-evidence: cannot bind dist artifacts (' + (error instanceof Error ? error.message : String(error)) + ')'); process.exit(2) }
 }
 if (release && artifacts === undefined) { console.error('assemble-release-evidence: --dist <packed dist> is required at the release gate (cannot decide)'); process.exit(2) }
-if (file === undefined || file === '') { console.error('assemble-release-evidence: usage: <release-evidence.json> --rehearsal <inputs.json> [--ci-face <ref>] [--os <os>] [--gates-report <run-gates.json>] [--commit <sha>] [--tag <v...>] [--release] [--check]'); process.exit(2) }
+if (file === undefined || file === '') { console.error('assemble-release-evidence: usage: <release-evidence.json> --rehearsal <inputs.json> [--ci-face <ref>] [--os <os>] [--gates-report <run-gates.json>] [--commit <sha>] [--tag <v...>] [--release]'); process.exit(2) }
 const evidencePath = resolve(file)
 if (!existsSync(evidencePath)) { console.error('assemble-release-evidence: no staging evidence at ' + evidencePath + ' (cannot decide)'); process.exit(2) }
 let evidence
@@ -126,5 +125,5 @@ const expectedFamilyVersion = release ? (version !== '' ? version : familyVersio
 problems.push(...validateReleaseEvidence(assembled, { release, ...(expectedFamilyVersion === null ? {} : { expectedFamilyVersion }), ...(release ? { maxAgeMs: 7 * 24 * 60 * 60 * 1000 } : {}), ...(commit === '' ? {} : { expectedCommit: commit }), ...(tag === '' ? {} : { expectedTag: tag }) }))
 if (release && (expectedFamilyVersion === null || expectedFamilyVersion === undefined || expectedFamilyVersion === '')) problems.push('release: --version (or a readable family tree) is required')
 if (problems.length > 0) { for (const problem of problems) console.error('  - ' + problem); console.error('assemble-release-evidence: ' + problems.length + ' problem(s)'); process.exit(1) }
-if (!check) writeFileSync(evidencePath, JSON.stringify(assembled, null, 2) + '\n')
-console.log('assemble-release-evidence: ' + (check ? 'checked' : 'wrote') + ' ' + evidencePath + ' (spikes ' + assembled.spikes.length + ', gates ' + assembled.gates.length + ', traceability ' + (assembled.traceability === null ? 'none' : String(assembled.traceability.covered) + '/' + String(assembled.traceability.total)) + ')')
+writeFileSync(evidencePath, JSON.stringify(assembled, null, 2) + '\n')
+console.log('assemble-release-evidence: wrote ' + evidencePath + ' (spikes ' + assembled.spikes.length + ', gates ' + assembled.gates.length + ', traceability ' + (assembled.traceability === null ? 'none' : String(assembled.traceability.covered) + '/' + String(assembled.traceability.total)) + ')')
