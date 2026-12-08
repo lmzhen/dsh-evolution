@@ -2,7 +2,7 @@
 import { createElement, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
 import { CSS_TAG_ID } from './styles.ts'
 import { platformModal } from './platform-modal.ts'
-import { PLATFORM_MENU, renderPlatformMenu } from '@deepseek-ai/dsh-evolution-client-kit'
+import { PLATFORM_MENU, renderPlatformMenu, rovingIndex, rovingTabKey, trapTabKey } from '@deepseek-ai/dsh-evolution-client-kit'
 import { isBlocked, type MergeFailure, type MergeProblem, type MergeQueue } from './api.ts'
 import type { MergeStore, OverlayState, QueueState, StoreSnapshot } from './MergeStore.ts'
 import { EmptyState, TaskBanner, type SettingsFace } from '@deepseek-ai/dsh-evolution-client-kit'
@@ -71,23 +71,14 @@ function failureNode(t: Translate, failure: MergeFailure, fallback: readonly str
     fallback.length === 0 ? null : createElement('div', { 'data-role': 'fallback' }, fallback.map(command => createElement('button', { key: command, type: 'button', 'data-role': 'fallback-command', onClick: () => { copy(command) } }, command))),
   )
 }
-const overlayKey = (event: KeyboardEvent<HTMLElement>, onClose: () => void): void => {
-  if (event.key === 'Escape') { event.preventDefault(); onClose(); return }
-  if (event.key !== 'Tab') return
-  const nodes = [...event.currentTarget.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(node => !node.hasAttribute('disabled'))
-  if (nodes.length === 0) return
-  const first = nodes[0]!
-  const last = nodes[nodes.length - 1]!
-  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
-  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
-}
+
 
 function bodyNode(overlay: Extract<OverlayState, { kind: 'body' }>, t: Translate, onClose: () => void): ReactNode {
   const Modal = platformModal()
   const title = t('overlay.body') + ' · ' + overlay.name
   const inner = createElement('section', {
     'data-role': 'overlay', 'data-overlay': 'body', 'aria-label': title,
-    ...(Modal === undefined ? { role: 'dialog', 'aria-modal': 'true', onKeyDown: (event: KeyboardEvent<HTMLElement>) => { overlayKey(event, onClose) } } : { 'data-platform-modal': 'true' }),
+    ...(Modal === undefined ? { role: 'dialog', 'aria-modal': 'true', onKeyDown: (event: KeyboardEvent<HTMLElement>) => { trapTabKey(event, event.currentTarget, onClose) } } : { 'data-platform-modal': 'true' }),
   },
     createElement('div', { 'data-role': 'overlay-head' },
       createElement('h3', { 'data-role': 'overlay-title' }, title),
@@ -115,7 +106,7 @@ function pairNode(overlay: Extract<OverlayState, { kind: 'pair' }>, t: Translate
   )
   const inner = createElement('section', {
     'data-role': 'overlay', 'data-overlay': 'pair', 'aria-label': title,
-    ...(Modal === undefined ? { role: 'dialog', 'aria-modal': 'true', onKeyDown: (event: KeyboardEvent<HTMLElement>) => { overlayKey(event, onClose) } } : { 'data-platform-modal': 'true' }),
+    ...(Modal === undefined ? { role: 'dialog', 'aria-modal': 'true', onKeyDown: (event: KeyboardEvent<HTMLElement>) => { trapTabKey(event, event.currentTarget, onClose) } } : { 'data-platform-modal': 'true' }),
   },
     createElement('div', { 'data-role': 'overlay-head' },
       createElement('h3', { 'data-role': 'overlay-title' }, title),
@@ -270,14 +261,7 @@ export function MergePanel(face: MergeFace): ReactNode {
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', onPointer, true) }
   }, [menu])
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>, current: (typeof QUEUES)[number]): void => {
-    const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-    const isEdge = event.key === 'Home' || event.key === 'End'
-    if (delta === 0 && !isEdge) return
-    event.preventDefault()
-    const index = QUEUES.indexOf(current)
-    const next = event.key === 'Home' ? QUEUES[0]! : event.key === 'End' ? QUEUES[QUEUES.length - 1]! : QUEUES[(index + delta + QUEUES.length) % QUEUES.length]!
-    store.select(next)
-    requestAnimationFrame(() => { document.getElementById('merge-tab-' + next)?.focus() })
+    rovingTabKey(event, QUEUES, current, next => { store.select(next) }, next => { document.getElementById('merge-tab-' + next)?.focus() })
   }
   const tabs = createElement('div', { 'data-role': 'tabs', role: 'tablist' }, QUEUES.map(item => createElement('button', {
     key: item, id: 'merge-tab-' + item, type: 'button', role: 'tab', 'aria-selected': snapshot.queue === item ? 'true' : 'false', 'aria-controls': 'merge-rows', tabIndex: snapshot.queue === item ? 0 : -1, 'data-role': 'tab', 'data-active': snapshot.queue === item ? 'true' : 'false',
@@ -311,15 +295,10 @@ export function MergePanel(face: MergeFace): ReactNode {
   const menuNode = menu === undefined ? null : PLATFORM_MENU === undefined
     ? createElement('div', { 'data-role': 'sort-menu', role: 'menu', 'aria-label': t('sort.menu'), style: menuStyle,
         onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
-          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End') return
-          const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button'))
-          if (items.length === 0) return
+          const items = [...event.currentTarget.querySelectorAll<HTMLElement>('button')]
+          const next = rovingIndex(items.length, items.indexOf(document.activeElement as HTMLElement), event.key, 'vertical')
+          if (next === undefined) return
           event.preventDefault()
-          const current = items.indexOf(document.activeElement as HTMLElement)
-          const next = event.key === 'Home' ? 0
-            : event.key === 'End' ? items.length - 1
-              : event.key === 'ArrowDown' ? (current + 1 + items.length) % items.length
-                : (current - 1 + items.length) % items.length
           items[next]?.focus()
         } },
         createElement('button', { type: 'button', role: 'menuitem', 'data-role': 'sort-pin-top', ref: (node: HTMLButtonElement | null): void => { node?.focus() }, onClick: () => { pinMenu('top') } }, t('sort.pinTop')),

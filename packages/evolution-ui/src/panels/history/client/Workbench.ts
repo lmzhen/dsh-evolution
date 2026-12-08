@@ -4,7 +4,7 @@
  * @module @deepseek-ai/dsh-evolution-ui/panels/history/client
  */
 import { createElement, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { PAGE_SURFACE_CLASS } from '@deepseek-ai/dsh-evolution-client-kit'
+import { PAGE_SURFACE_CLASS, rovingTabKey } from '@deepseek-ai/dsh-evolution-client-kit'
 import { tokenVars } from '@deepseek-ai/dsh-evolution-client-kit/tokens'
 import type { SkillStatsSnapshot } from '@deepseek-ai/dsh-evolution-core/skills'
 import { SkillHistoryPanel, type PanelFace } from './Panel.ts'
@@ -183,13 +183,7 @@ export function WorkbenchPage(props: WorkbenchFace & { readonly renderSlot?: (na
   const viewOrder: readonly WorkbenchView[] = (['history', 'data', 'pending', 'merge', 'health'] as const)
     .filter(value => (value !== 'merge' || hasMerge) && (value !== 'data' || hasData) && (value !== 'health' || hasHealth))
   const onTabKey = (event: { key: string; preventDefault: () => void }, current: WorkbenchView): void => {
-    const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-    if (delta === 0 && event.key !== 'Home' && event.key !== 'End') return
-    event.preventDefault()
-    const index = viewOrder.indexOf(current)
-    const next = event.key === 'Home' ? viewOrder[0]! : event.key === 'End' ? viewOrder[viewOrder.length - 1]! : viewOrder[(index + delta + viewOrder.length) % viewOrder.length]!
-    props.store.setView(next)
-    requestAnimationFrame(() => { document.getElementById('evo-workbench-tab-' + next)?.focus() })
+    rovingTabKey(event, viewOrder, current, next => { props.store.setView(next) }, next => { document.getElementById('evo-workbench-tab-' + next)?.focus() })
   }
   return createElement('section', { className: PAGE_SURFACE_CLASS + ' evo-workbench', 'data-page': view },
     createElement('div', { className: 'evo-workbench-head' },
