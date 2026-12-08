@@ -11,6 +11,7 @@
  * @module @deepseek-ai/dsh-evolution-ui/panels/settings/client/DiagnosticsCard
  */
 import { createElement, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createReadTickets } from '@deepseek-ai/dsh-evolution-client-kit'
 import type { DiagnosticRow, DiagnosticsView } from '@deepseek-ai/dsh-evolution-client-kit/generated/contracts'
 import type { DiagnosticsApi, DiagnosticsState } from './diagnostics-state.ts'
 import type { RouteAnswer } from '@deepseek-ai/dsh-evolution-client-kit/generated/route-client'
@@ -101,13 +102,12 @@ export function DiagnosticsCard(props: DiagnosticsCardFace): ReactNode {
   const [open, setOpen] = useState(false)
   // A read ticket: a slow answer that arrives after the reader refreshed is dropped, never rendered
   // over a newer one (the same rule the pending card's preview follows).
-  const ticket = useRef(0)
+  const tickets = useRef(createReadTickets()).current
   /** U1-05: one timer per in-flight read, cleared on refresh and unmount. */
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const loaded = useRef(false)
   const read = (keepView: boolean): void => {
-    const current = ticket.current + 1
-    ticket.current = current
+    const current = tickets.bump('view')
     if (timerRef.current !== undefined) clearTimeout(timerRef.current)
     if (keepView) { setRefreshing(true); setRefreshFailure(undefined) }
     else setState({ phase: 'loading' })
@@ -125,19 +125,19 @@ export function DiagnosticsCard(props: DiagnosticsCardFace): ReactNode {
       timerRef.current = timer
     })
     void Promise.race([api.view(), timeout]).then((answer) => {
-      if (ticket.current !== current) return
+      if (!tickets.isCurrent('view', current)) return
       if (answer.ok) { setState({ phase: 'ready', view: answer.data }); setRefreshFailure(undefined) }
       else if (keepView) setRefreshFailure(answer.failure)
       else setState({ phase: 'failed', failure: answer.failure })
     }).catch((error: unknown) => {
-      if (ticket.current !== current) return
+      if (!tickets.isCurrent('view', current)) return
       const failure = { kind: 'server' as const, status: 0, detail: error instanceof Error ? error.message : String(error) }
       if (keepView) setRefreshFailure(failure)
       else setState({ phase: 'failed', failure })
     }).finally(() => {
       if (timer !== undefined) clearTimeout(timer)
       if (timerRef.current === timer) timerRef.current = undefined
-      if (ticket.current === current) setRefreshing(false)
+      if (tickets.isCurrent('view', current)) setRefreshing(false)
     })
   }
   useEffect(() => {
@@ -151,7 +151,7 @@ export function DiagnosticsCard(props: DiagnosticsCardFace): ReactNode {
   }, [open])
   useEffect(() => () => {
     // U1-05: invalidate a late answer and clear the last-resort timer on unmount.
-    ticket.current += 1
+    tickets.bump('view')
     if (timerRef.current !== undefined) clearTimeout(timerRef.current)
     timerRef.current = undefined
   }, [])

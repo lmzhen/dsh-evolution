@@ -13,6 +13,7 @@
  * @module @deepseek-ai/dsh-evolution-ui/panels/settings/client/PendingCard
  */
 import { createElement, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createReadTickets } from '@deepseek-ai/dsh-evolution-client-kit'
 import { hunkRows } from '../hunk-lines.ts'
 import type { FallbackHint } from '@deepseek-ai/dsh-evolution-client-kit/generated/contracts'
 import { FailureBlock, failureText } from '@deepseek-ai/dsh-evolution-client-kit/generated/states'
@@ -138,18 +139,15 @@ export function PendingCard(props: PendingCardFace): ReactNode {
   // G4/4.1 (second half): the read ticket skill-history/Panel.ts already uses for the same hazard.
   // Without it a slow read that lands after a newer one writes its stale window over the fresh one
   // (measured: the focused re-read resolved first, then the mount read landed and replaced the rows).
-  const readTicket = useRef(0)
-  const previewTicket = useRef(0)
-  const actionTickets = useRef(new Map<string, number>())
+  const tickets = useRef(createReadTickets()).current
 
   const load = async (): Promise<void> => {
     apply(loading)
-    const ticket = readTicket.current + 1
-    readTicket.current = ticket
+    const ticket = tickets.bump('read')
     const [waiting, running] = await Promise.all([api.pending(), api.pending('executing')])
     // Only the newest read may write state: an older answer is a fact about a window that has
     // already been replaced.
-    if (readTicket.current !== ticket) return
+    if (!tickets.isCurrent('read', ticket)) return
     if (!waiting.ok) {
       apply(current => failed(current, waiting.failure))
       return
@@ -175,12 +173,11 @@ export function PendingCard(props: PendingCardFace): ReactNode {
 
   const decide = (id: string, action: 'approve' | 'reject' | 'release'): void => {
     if (latest.current.busy.includes(id)) return
-    const ticket = (actionTickets.current.get(id) ?? 0) + 1
-    actionTickets.current.set(id, ticket)
+    const ticket = tickets.bump('action:' + id)
     apply(current => beginAction(current, id))
     void (async () => {
       const answer = action === 'approve' ? await api.approve(id) : action === 'reject' ? await api.reject(id) : await api.release(id)
-      if (actionTickets.current.get(id) !== ticket) return
+      if (!tickets.isCurrent('action:' + id, ticket)) return
       if (!answer.ok) {
         // The host's own sentence, never a generic summary: the service now
         // returns a structured code, and STALE_VERSION is the one refusal with a
@@ -207,12 +204,11 @@ export function PendingCard(props: PendingCardFace): ReactNode {
    */
   const restage = (id: string): void => {
     if (latest.current.busy.includes(id)) return
-    const ticket = (actionTickets.current.get(id) ?? 0) + 1
-    actionTickets.current.set(id, ticket)
+    const ticket = tickets.bump('action:' + id)
     apply(current => beginAction(current, id))
     void (async () => {
       const answer = await api.restage(id)
-      if (actionTickets.current.get(id) !== ticket) return
+      if (!tickets.isCurrent('action:' + id, ticket)) return
       if (!answer.ok) {
         apply(current => noticed(endAction(current, id), failureText(answer.failure, translate)))
         return
@@ -231,9 +227,9 @@ export function PendingCard(props: PendingCardFace): ReactNode {
 
   /** Ask the host what this record would store; the answer lands only if the row is still open. */
   const loadPreview = async (id: string): Promise<void> => {
-    const ticket = ++previewTicket.current
+    const ticket = tickets.bump('preview')
     const answer = await api.preview(id)
-    if (ticket !== previewTicket.current || latest.current.open !== id) return
+    if (!tickets.isCurrent('preview', ticket) || latest.current.open !== id) return
     const view: PreviewView = answer.ok
       ? answer.data.available ? { kind: 'ready', answer: answer.data } : { kind: 'unavailable', reason: answer.data.reason, ...(answer.data.code === undefined ? {} : { code: answer.data.code }) }
       : { kind: 'failed', failure: answer.failure }
