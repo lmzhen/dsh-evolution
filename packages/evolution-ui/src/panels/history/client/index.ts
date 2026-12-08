@@ -84,6 +84,12 @@ export function apply(ctx: ClientContext): void {
     loadDiff: api.diff,
     loadBody: api.body,
     undo: api.undo,
+    // P1-12: this face is the uncontrolled default; the workbench overrides the
+    // controlled selection/search before rendering the panel.
+    selected: undefined,
+    onSelect: () => {},
+    query: '',
+    onQuery: () => {},
     markdownWords: { copy: t('markdown.copy'), copied: t('markdown.copied'), footnotes: t('markdown.footnotes'), codeLabel: t('markdown.code'), wrapLabel: t('markdown.wrap'), unwrapLabel: t('markdown.unwrap') },
   })
   const approvalApi = createApprovalApi((input, init) => fetch(input, init))

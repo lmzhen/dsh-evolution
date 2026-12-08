@@ -12,7 +12,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { createElement } from 'react'
+import { createElement, useState } from 'react'
 import { skillRowCells, versionRowCells } from '@deepseek-ai/dsh-evolution-core/skills'
 import { SkillHistoryPanel, type PanelFace } from '../src/panels/history/client/Panel.ts'
 import { dictionaries } from '../src/panels/history/client/messages.ts'
@@ -64,8 +64,22 @@ function makeFace(overrides: Partial<PanelFace> = {}): PanelFace {
     loadDiff: async () => ({ v: 1, against: null, linesAdded: 0, linesRemoved: 0, hunks: [], truncated: false }),
     loadBody: async () => ({ v: 1, display: '# one', chars: 5, truncated: false }),
     undo: async () => 'UNDONE',
+    selected: undefined,
+    onSelect: () => {},
+    query: '',
+    onQuery: () => {},
     ...overrides,
   }
+}
+
+/**
+ * P1-12 harness: the panel no longer owns selection/search, so the spec owns
+ * them here exactly as the workbench does.
+ */
+function ControlledPanel(props: PanelFace): React.ReactNode {
+  const [selected, setSelected] = useState<string | undefined>(undefined)
+  const [query, setQuery] = useState('')
+  return createElement(SkillHistoryPanel, { ...props, selected, onSelect: setSelected, query, onQuery: setQuery })
 }
 
 /** Open one skill and settle its rows, so a spec starts where the interesting part begins. */
@@ -77,7 +91,7 @@ async function openSkill(name: string): Promise<void> {
 afterEach(cleanup)
 
 it('P1-12: a failed read renders the shared failure sentence and the command fallback', async () => {
-  render(createElement(SkillHistoryPanel, makeFace({
+  render(createElement(ControlledPanel, makeFace({
     t: key => (zh as Record<string,string>)[key] ?? key,
     loadSkills: async () => { throw new Error('boom') },
   })))
@@ -88,14 +102,14 @@ it('P1-12: a failed read renders the shared failure sentence and the command fal
 })
 
 it('does not show library-wide success counts inside one skill detail', async () => {
-  render(createElement(SkillHistoryPanel, makeFace()))
+  render(createElement(ControlledPanel, makeFace()))
   await openSkill('alpha')
   expect(document.body.textContent).not.toContain('stats.activity')
 })
 
 it('U2-04: a failed stats read leaves a visible hint, and Refresh retries it', async () => {
   let reads = 0
-  render(createElement(SkillHistoryPanel, makeFace({
+  render(createElement(ControlledPanel, makeFace({
     loadStats: async () => { reads += 1; throw new Error('stats down') },
   })))
   await waitFor(() => {
@@ -110,7 +124,7 @@ it('U2-04: a failed stats read leaves a visible hint, and Refresh retries it', a
 describe('skill-history panel: the state machine a renderer can see', () => {
   it('keeps the localized undo sentence while the rows are read again', async () => {
     const reads: Array<Deferred<VersionsPayload>> = []
-    render(createElement(SkillHistoryPanel, makeFace({
+    render(createElement(ControlledPanel, makeFace({
       loadVersions: () => { const next = deferred<VersionsPayload>(); reads.push(next); return next.promise },
       undo: async () => 'UNDONE',
     })))
@@ -131,7 +145,7 @@ describe('skill-history panel: the state machine a renderer can see', () => {
   it('U2-07: a confirmed restore fires one POST even when confirm is clicked twice', async () => {
     const pending = deferred<string>()
     let calls = 0
-    render(createElement(SkillHistoryPanel, makeFace({
+    render(createElement(ControlledPanel, makeFace({
       undo: () => { calls += 1; return pending.promise },
     })))
     await openSkill('alpha')
@@ -145,7 +159,7 @@ describe('skill-history panel: the state machine a renderer can see', () => {
 
   it('does not call a successful undo failed when the follow-up list read fails', async () => {
     const reads: Array<Deferred<VersionsPayload>> = []
-    render(createElement(SkillHistoryPanel, makeFace({
+    render(createElement(ControlledPanel, makeFace({
       loadVersions: () => {
         const next = deferred<VersionsPayload>()
         reads.push(next)
@@ -175,7 +189,7 @@ describe('skill-history panel: the state machine a renderer can see', () => {
       if (attempts === 1) throw new Error('offline')
       return 'UNDONE'
     })
-    render(createElement(SkillHistoryPanel, makeFace({ undo })))
+    render(createElement(ControlledPanel, makeFace({ undo })))
     await openSkill('alpha')
     fireEvent.click(screen.getByRole('button', { name: 'undo' }))
     fireEvent.click(screen.getByRole('button', { name: 'undo.confirm' }))
@@ -188,7 +202,7 @@ describe('skill-history panel: the state machine a renderer can see', () => {
 
   it('arms the undo on the first click, cancels on demand, and writes only on the confirm', async () => {
     const undo = vi.fn(async () => 'UNDONE')
-    render(createElement(SkillHistoryPanel, makeFace({ undo })))
+    render(createElement(ControlledPanel, makeFace({ undo })))
     await openSkill('alpha')
     fireEvent.click(screen.getByRole('button', { name: 'undo' }))
     expect(screen.getByRole('button', { name: 'undo.confirm' })).toBeTruthy()
@@ -202,7 +216,7 @@ describe('skill-history panel: the state machine a renderer can see', () => {
 
   it('discards a late rows reply for a skill the operator has already left', async () => {
     const slow = deferred<VersionsPayload>()
-    render(createElement(SkillHistoryPanel, makeFace({
+    render(createElement(ControlledPanel, makeFace({
       loadVersions: name => name === 'alpha' ? slow.promise : Promise.resolve({ content: [row(9, false)], support: [] }),
     })))
     fireEvent.click(await screen.findByText('alpha'))
@@ -227,7 +241,7 @@ describe('skill-history panel: the state machine a renderer can see', () => {
       firstRead = false
       return answer
     })
-    render(createElement(SkillHistoryPanel, makeFace({ loadBody })))
+    render(createElement(ControlledPanel, makeFace({ loadBody })))
     await openSkill('alpha')
     const previews = (): HTMLElement[] => screen.getAllByRole('button', { name: /^preview\./ })
     fireEvent.click(previews()[0]!)
@@ -246,7 +260,7 @@ describe('skill-history panel: the state machine a renderer can see', () => {
   it('P2-10: refresh does not invalidate an already-expanded preview', async () => {
     const loadBody = vi.fn(async (_name: string, v: number) => ({ v, display: '# one', chars: 5, truncated: false }))
     const loadVersions = vi.fn(async () => payload())
-    render(createElement(SkillHistoryPanel, makeFace({ loadBody, loadVersions })))
+    render(createElement(ControlledPanel, makeFace({ loadBody, loadVersions })))
     await openSkill('alpha')
     await screen.findByText('# one')
     fireEvent.click(screen.getByRole('button', { name: 'refresh' }))
@@ -262,7 +276,7 @@ describe('skill-history panel: the state machine a renderer can see', () => {
       if (calls === 1) throw new Error('network')
       return { v, display: '# retry', chars: 7, truncated: false }
     })
-    render(createElement(SkillHistoryPanel, makeFace({ loadBody })))
+    render(createElement(ControlledPanel, makeFace({ loadBody })))
     await openSkill('alpha')
     await waitFor(() => { expect(loadBody).toHaveBeenCalled() })
     const previews = (): HTMLElement[] => screen.getAllByRole('button', { name: /^preview\./ })
@@ -276,7 +290,7 @@ describe('skill-history panel: the state machine a renderer can see', () => {
     const loadBody = vi.fn((name: string, v: number) => name === 'alpha'
       ? slow.promise
       : Promise.resolve({ v, display: '# body-of-' + name, chars: 5, truncated: false }))
-    render(createElement(SkillHistoryPanel, makeFace({ loadBody })))
+    render(createElement(ControlledPanel, makeFace({ loadBody })))
     await openSkill('alpha')
     await waitFor(() => { expect(loadBody).toHaveBeenCalledWith('alpha', 1) })
     await openSkill('beta')
@@ -287,7 +301,7 @@ describe('skill-history panel: the state machine a renderer can see', () => {
   })
 
   it('points at the left column while nothing is selected, and reports a refusal instead of still reading (T5-09)', async () => {
-    const view = render(createElement(SkillHistoryPanel, makeFace({
+    const view = render(createElement(ControlledPanel, makeFace({
       loadVersions: async () => { throw new Error('boom') },
     })))
     // Before the listing lands there is nothing to point at; once it does, the pane says so.
@@ -306,7 +320,7 @@ describe('skill-history panel: the state machine a renderer can see', () => {
 
   it('G4-4.2 lazy cache keyed by skill: beta at v=1 is not served from alpha at v=1', async () => {
     const loadBody = vi.fn(async (name: string) => ({ v: 1, display: '# body-of-' + name, chars: 5, truncated: false }))
-    render(createElement(SkillHistoryPanel, makeFace({ loadBody })))
+    render(createElement(ControlledPanel, makeFace({ loadBody })))
     await openSkill('alpha')
     await screen.findByText('# body-of-alpha')
     await openSkill('beta')
@@ -316,7 +330,7 @@ describe('skill-history panel: the state machine a renderer can see', () => {
 
 
   it('keeps the detail column a sibling of the list, not a child of the aside', async () => {
-    render(createElement(SkillHistoryPanel, makeFace()))
+    render(createElement(ControlledPanel, makeFace()))
     await screen.findByText('alpha')
     const root = document.querySelector('.evo-hist-root')
     const aside = document.querySelector('.evo-hist-aside')
@@ -331,7 +345,7 @@ describe('skill-history panel: the state machine a renderer can see', () => {
     const errors: string[] = []
     const spy = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => { errors.push(args.map(String).join(' ')) })
     try {
-      render(createElement(SkillHistoryPanel, makeFace()))
+      render(createElement(ControlledPanel, makeFace()))
       await screen.findByText('empty.pick')
       await new Promise(resolve => setTimeout(resolve, 10))
     } finally { spy.mockRestore() }

@@ -70,12 +70,10 @@ function failureBlock(t: (key: string) => string, failure: RouteFailure): ReactN
  * @returns the state and callbacks the list/detail views render.
  */
 export function useSkillHistory(face: PanelFace): SkillHistoryController {
-  const controlledSelection = face.onSelect !== undefined
-  const controlledQuery = face.onQuery !== undefined
-  const [localSelected, setLocalSelected] = useState<string | undefined>(undefined)
-  const [localQuery, setLocalQuery] = useState('')
-  const selected = controlledSelection ? face.selected : localSelected
-  const query = controlledQuery ? face.query ?? '' : localQuery
+  // P1-12: selection/search are CONTROLLED — the workbench store is the one
+  // owner. The former local fallback existed only for tests.
+  const selected = face.selected
+  const query = face.query
   const [skills, setSkills] = useState<readonly SkillRow[]>([])
   // Whether the first list read has LANDED. Without it an empty list renders the empty state while the
   // answer is still in flight, and a reader cannot tell "nothing recorded" from "not read yet" (E7).
@@ -229,8 +227,7 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
       setNoteText(undefined)
       setNoteError(false)
     }
-    if (controlledSelection) face.onSelect?.(name)
-    else setLocalSelected(name)
+    face.onSelect(name)
   }
 
   /** What the refresh control does: both reads again, and the sentence stays. */
@@ -385,7 +382,7 @@ export function useSkillHistory(face: PanelFace): SkillHistoryController {
 
   return {
     query,
-    onQuery: controlledQuery ? face.onQuery! : setLocalQuery,
+    onQuery: face.onQuery,
     skills,
     visible,
     skillsLoaded,

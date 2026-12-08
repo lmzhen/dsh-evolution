@@ -28,14 +28,14 @@ export interface PanelFace extends Copy {
   readonly loadBody: (name: string, v: number) => Promise<VersionBodyRow>
   readonly undo: (name: string, v?: number, unitId?: string) => Promise<string>
   /** Controlled selection; the workbench store is the only owner. */
-  readonly selected?: string | undefined
+  readonly selected: string | undefined
   /** Bumped for every explicit open, including a repeated same-skill navigation. */
   readonly selectionRevision?: number | undefined
   /** A list click asks the owner to select this skill. */
-  readonly onSelect?: ((name: string) => void) | undefined
+  readonly onSelect: (name: string) => void
   /** Controlled list search; restored when the user returns from data. */
-  readonly query?: string | undefined
-  readonly onQuery?: ((value: string) => void) | undefined
+  readonly query: string
+  readonly onQuery: (value: string) => void
 }
 
 /**
