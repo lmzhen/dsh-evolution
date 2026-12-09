@@ -40,7 +40,7 @@ import {
 } from '../index.ts'
 
 export const name = 'evolution-state-domain'
-export const inject = ['evolutionStateStorage', 'storageDomain']
+export { inject } from './index.inject.generated.ts'
 
 /**
  * The domain package can be loaded twice (host + plugin copy, or a test tree

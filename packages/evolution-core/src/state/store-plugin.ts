@@ -23,7 +23,7 @@ import { readStoreActivation } from './activation.ts'
 import type { EvolutionActivationReady } from './ready.ts'
 
 export const name = 'evolution-state-store'
-export const inject = ['evolutionStateStorage', 'evolutionIo']
+export { inject } from './store-plugin.inject.generated.ts'
 
 export async function apply(ctx: Context): Promise<void> {
   await ctx.evolutionIo.whenReady()

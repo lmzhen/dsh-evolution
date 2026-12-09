@@ -19,7 +19,7 @@ const _nodeProviderIsSeam: EvolutionIo = { name: 'node', ...nodeEvolutionIo() }
 void _nodeProviderIsSeam
 
 export const name = 'evolution-io-node'
-export const inject = ['evolutionIo']
+export { inject } from './io-node.inject.generated.ts'
 
 // P2-3 (v15): the provider is a MODULE-level singleton. `nodeEvolutionIo()`'s
 // cross-call bookkeeping is module-level in core (the same-path write queue is
