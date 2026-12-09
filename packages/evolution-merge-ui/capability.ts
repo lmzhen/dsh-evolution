@@ -15,4 +15,7 @@ export default {
       clientSeats: [],
     },
   },
+  clientEntries: {
+    'src/client/index.ts': { requires: ['slots', 'sessions', 'locale'], seats: [] },
+  },
 }

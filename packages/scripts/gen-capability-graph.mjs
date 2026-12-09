@@ -214,6 +214,17 @@ function validateSpec(pkg, spec, errors) {
   if (typeof spec !== 'object' || spec === null) { errors.push(pkg + ': capability is not an object'); return }
   if (typeof spec.name !== 'string' || spec.name.length === 0) errors.push(pkg + ': name missing')
   if (typeof spec.entries !== 'object' || spec.entries === null) { errors.push(pkg + ': entries missing'); return }
+  if (spec.clientEntries !== undefined) {
+    if (typeof spec.clientEntries !== 'object' || spec.clientEntries === null) errors.push(pkg + ': clientEntries must be an object')
+    else for (const [rel, entry] of Object.entries(spec.clientEntries)) {
+      if (typeof entry !== 'object' || entry === null) { errors.push(pkg + ': client entry ' + rel + ' is not an object'); continue }
+      for (const key of Object.keys(entry)) if (!['requires', 'seats'].includes(key)) errors.push(pkg + ': client entry ' + rel + ' unknown key ' + key)
+      for (const key of ['requires', 'seats']) {
+        if (!Array.isArray(entry[key]) || entry[key].some(item => typeof item !== 'string')) errors.push(pkg + ': client entry ' + rel + ' ' + key + ' must be string[]')
+        if (new Set(entry[key]).size !== entry[key].length) errors.push(pkg + ': client entry ' + rel + ' ' + key + ' has duplicates')
+      }
+    }
+  }
   for (const [id, entry] of Object.entries(spec.entries)) {
     if (typeof entry !== 'object' || entry === null) { errors.push(pkg + ': entry ' + id + ' is not an object'); continue }
     for (const key of Object.keys(entry)) if (!ENTRY_KEYS.has(key)) errors.push(pkg + ': entry ' + id + ' unknown key ' + key)
@@ -305,6 +316,18 @@ for (const pkg of packageEntries) {
   if (JSON.stringify(declaredRows) !== JSON.stringify(expectedRows)) errors.push(pkg.dir + ': entries ' + JSON.stringify(declaredRows) + ' != rows ' + JSON.stringify(expectedRows))
 }
 const providers = new Set([...platform.services, ...providerOwners.keys()])
+for (const pkg of packageEntries) {
+  const spec = specs.get(pkg.dir)
+  if (spec?.clientEntries === undefined) continue
+  for (const [rel, entry] of Object.entries(spec.clientEntries)) {
+    const file = join(pkg.path, rel)
+    if (!existsSync(file)) { errors.push(pkg.dir + ': client entry file missing ' + rel); continue }
+    const actual = scanEntry(file)
+    if (JSON.stringify([...entry.requires].sort()) !== JSON.stringify([...actual.inject].sort())) {
+      errors.push(pkg.dir + '/' + rel + ': client inject ' + JSON.stringify(entry.requires) + ' != source ' + JSON.stringify(actual.inject))
+    }
+  }
+}
 const familyEvents = new Set()
 for (const pkg of packageEntries) {
   const spec = specs.get(pkg.dir)
@@ -350,6 +373,7 @@ const graph = {
     dir: pkg.dir,
     name: specs.get(pkg.dir)?.name ?? pkg.dir,
     entries: specs.get(pkg.dir)?.entries ?? {},
+    ...(specs.get(pkg.dir)?.clientEntries === undefined ? {} : { clientEntries: specs.get(pkg.dir).clientEntries }),
   })),
   rows,
   providers: [...providers].sort(),

@@ -838,6 +838,16 @@
           "emits": [],
           "clientSeats": []
         }
+      },
+      "clientEntries": {
+        "src/client/index.ts": {
+          "requires": [
+            "slots",
+            "sessions",
+            "locale"
+          ],
+          "seats": []
+        }
       }
     },
     {
@@ -1103,6 +1113,15 @@
           "emits": [],
           "clientSeats": []
         }
+      },
+      "clientEntries": {
+        "src/client/index.ts": {
+          "requires": [
+            "slots",
+            "locale"
+          ],
+          "seats": []
+        }
       }
     },
     {
@@ -1186,6 +1205,30 @@
           "consumes": {},
           "emits": [],
           "clientSeats": []
+        }
+      },
+      "clientEntries": {
+        "src/client/index.ts": {
+          "requires": [
+            "slots",
+            "locale",
+            "layout"
+          ],
+          "seats": []
+        },
+        "src/panels/history/client/index.ts": {
+          "requires": [
+            "slots",
+            "locale"
+          ],
+          "seats": []
+        },
+        "src/panels/settings/index.ts": {
+          "requires": [
+            "slots",
+            "locale"
+          ],
+          "seats": []
         }
       }
     }
