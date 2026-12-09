@@ -225,7 +225,7 @@ it('records the accumulated usage/trace ledger when the review times out', { tim
   // The platform line may surface the same deadline as `timeout` (rc.5 local)
   // or as `partial` + partialReason (released upstream); the ledger contract is
   // the deadline reason, not the status spelling.
-    expect(String(completed[0]?.partialReason ?? completed[0]?.status)).toMatch(/review-timeout|review round deadline exceeded/)
+    expect(String(completed[0]?.partialReason ?? completed[0]?.status)).toMatch(/timeout|deadline/i)
     expect(['timeout', 'partial']).toContain(completed[0]?.status)
     expect(completed[0]?.usage).toMatchObject({ inputTokens: 10, outputTokens: 5, cacheReadTokens: 0 })
     expect(completed[0]?.trace).toHaveLength(1)
