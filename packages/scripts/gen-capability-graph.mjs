@@ -20,7 +20,7 @@ const DEFAULT_ROOT = join(HERE, '..')
 const root = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : DEFAULT_ROOT
 const check = process.argv.includes('--check')
 const selfTest = process.argv.includes('--self-test')
-const platformRoot = process.env.CGR_PLATFORM_ROOT ?? 'D:/dsh/_lab/platform-clean'
+const platformRoot = process.env.CGR_PLATFORM_ROOT ?? process.env.EVOLUTION_OVERLAY_ROOT ?? 'D:/dsh/_lab/platform-clean'
 const graphPath = join(HERE, 'capability-graph.json')
 
 const POLICIES = new Set(['required', 'optional-degraded', 'advisory', 'domain-error'])

@@ -39,6 +39,16 @@ it('gen-checks-fact --check is fresh', async () => {
   expect(stdout + stderr).toContain('in sync')
 })
 
+// G1a: the capability graph is a generated fact. Both the schema self-test and
+// the checked-in graph must stay fresh; otherwise the contract silently drifts
+// from the row declarations (the SYS-G18 class this graph exists to prevent).
+it('gen-capability-graph --self-test and --check are green', async () => {
+  const self = await run(process.execPath, [join(scripts, 'gen-capability-graph.mjs'), '--self-test'], { cwd: psRoot })
+  expect(self.stdout + self.stderr).toContain('--self-test: OK')
+  const fresh = await run(process.execPath, [join(scripts, 'gen-capability-graph.mjs'), '--check'], { cwd: psRoot })
+  expect(fresh.stdout + fresh.stderr).toContain('--check: OK')
+})
+
 describe('guard scripts (V4-30 sentry)', () => {
   it('dependency-closure passes on the real tree and fails on a vacuum root', async () => {
     // the real-tree pass belongs to gate-06 (run-gates/CI); this case keeps the FIXTURE half,
