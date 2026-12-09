@@ -28,7 +28,7 @@ const graphPath = join(HERE, 'capability-graph.json')
 const POLICIES = new Set(['required', 'optional-degraded', 'advisory', 'domain-error'])
 const EVENT_MODES = new Set(['emit', 'waterfall', 'serial', 'parallel', 'bail'])
 const SEVERITIES = new Set(['info', 'warning', 'security'])
-const ENTRY_KEYS = new Set(['requires', 'optional', 'provides', 'consumes', 'emits', 'clientSeats'])
+const ENTRY_KEYS = new Set(['requires', 'optional', 'provides', 'consumes', 'emits', 'clientSeats', 'plugins'])
 
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out
@@ -180,6 +180,7 @@ function scanEntry(file) {
     }
   }
   const inject = []
+  const staticInject = []
   const provides = []
   const gets = []
   const subscriptions = []
@@ -188,8 +189,20 @@ function scanEntry(file) {
   for (const current of files) {
     const text = readFileSync(current, 'utf8')
     const isEntry = current === file
-    if (isEntry) for (const match of text.matchAll(/(?:export\s+const|static)\s+inject\s*=\s*\[([^\]]*)\]/g)) {
+    if (isEntry) for (const match of text.matchAll(/export\s+const\s+inject\s*=\s*\[([^\]]*)\]/g)) {
       for (const name of match[1].matchAll(/['"]([^'"]+)['"]/g)) if (!inject.includes(name[1])) inject.push(name[1])
+    }
+    if (isEntry) for (const match of text.matchAll(/static\s+inject\s*=\s*\[([^\]]*)\]/g)) {
+      for (const name of match[1].matchAll(/['"]([^'"]+)['"]/g)) { if (!staticInject.includes(name[1])) staticInject.push(name[1]); if (!inject.includes(name[1])) inject.push(name[1]) }
+    }
+    if (isEntry) for (const match of text.matchAll(/import\s*\{\s*inject\s+as\s+(\w+)\s*\}\s*from\s*['"]([^'"]+)['"]/g)) {
+      const generated = resolveRelative(current, match[2])
+      if (generated !== null && new RegExp('static\\s+inject\\s*=\\s*' + match[1]).test(text)) {
+        const generatedText = readFileSync(generated, 'utf8')
+        for (const arrayMatch of generatedText.matchAll(/export\s+const\s+inject\s*=\s*\[([^\]]*)\]/g)) {
+          for (const name of arrayMatch[1].matchAll(/['"]([^'"]+)['"]/g)) { if (!inject.includes(name[1])) inject.push(name[1]); if (!staticInject.includes(name[1])) staticInject.push(name[1]) }
+        }
+      }
     }
     if (isEntry) for (const match of text.matchAll(/export\s*\{\s*inject\s*\}\s*from\s*['"]([^'"]+)['"]/g)) {
       const generated = resolveRelative(current, match[1])
@@ -207,7 +220,7 @@ function scanEntry(file) {
     for (const match of text.matchAll(/\.emit\s*\(\s*['"]([^'"]+\/[^'"]+)['"]/g)) emissions.push(match[1])
     for (const match of text.matchAll(/emitEvolution\s*\(\s*[^,]+,\s*['"]([^'"]+\/[^'"]+)['"]/g)) emissions.push(match[1])
   }
-  return { inject, provides: [...new Set(provides)], subscriptions: [...new Set(subscriptions)], emissions: [...new Set(emissions)], scoped: [...new Set(scoped)] }
+  return { inject, staticInject, provides: [...new Set(provides)], subscriptions: [...new Set(subscriptions)], emissions: [...new Set(emissions)], scoped: [...new Set(scoped)] }
 }
 
 function validateSpec(pkg, spec, errors) {
@@ -238,6 +251,14 @@ function validateSpec(pkg, spec, errors) {
       if (!POLICIES.has(policy.policy) || policy.policy === 'required') errors.push(pkg + ': optional ' + name + ' invalid policy')
       if (typeof policy.reason !== 'string' || policy.reason.length === 0) errors.push(pkg + ': optional ' + name + ' reason missing')
       if (!SEVERITIES.has(policy.severity)) errors.push(pkg + ': optional ' + name + ' invalid severity')
+    }
+    if (entry.plugins !== undefined) {
+      if (typeof entry.plugins !== 'object' || entry.plugins === null) errors.push(pkg + ': entry ' + id + ' plugins must be an object')
+      else for (const [name, plugin] of Object.entries(entry.plugins)) {
+        if (typeof plugin !== 'object' || plugin === null) { errors.push(pkg + ': nested plugin ' + name + ' is not an object'); continue }
+        for (const key of Object.keys(plugin)) if (key !== 'requires') errors.push(pkg + ': nested plugin ' + name + ' unknown key ' + key)
+        if (!Array.isArray(plugin.requires) || plugin.requires.some(item => typeof item !== 'string')) errors.push(pkg + ': nested plugin ' + name + ' requires must be string[]')
+      }
     }
     if (typeof entry.consumes !== 'object' || entry.consumes === null) errors.push(pkg + ': entry ' + id + ' consumes missing')
     else for (const [name, policy] of Object.entries(entry.consumes)) {
@@ -301,6 +322,14 @@ for (const row of rows) {
   }
   for (const dep of actual.scoped) {
     if (!entry.requires.includes(dep) && !(dep in entry.optional)) errors.push(pkg.dir + '/' + row.id + ': ctx.inject dependency ' + dep + ' is neither requires nor optional')
+  }
+  for (const [name, plugin] of Object.entries(entry.plugins ?? {})) {
+    const at = readFileSync(source, 'utf8').indexOf("name: '" + name + "'")
+    if (at < 0) { errors.push(pkg.dir + '/' + row.id + ': nested plugin ' + name + ' not found in source'); continue }
+    const tail = readFileSync(source, 'utf8').slice(at, at + 600)
+    const deps = tail.match(/inject:\s*\[([^\]]*)\]/)
+    const actualDeps = deps === null ? [] : [...deps[1].matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1])
+    if (JSON.stringify([...plugin.requires].sort()) !== JSON.stringify([...actualDeps].sort())) errors.push(pkg.dir + '/' + row.id + ': nested plugin ' + name + ' requires ' + JSON.stringify(plugin.requires) + ' != source ' + JSON.stringify(actualDeps))
   }
   for (const name of entry.provides) {
     if (!actual.provides.includes(name)) errors.push(pkg.dir + '/' + row.id + ': declares provide ' + name + ' but source does not')
@@ -391,7 +420,10 @@ if (writeInject && !check) {
     if (!selected.has(record.pkg.dir.replace(/^evolution-/, ''))) continue
     const text = readFileSync(record.source, 'utf8')
     if (text.includes('.inject.generated.ts')) continue
-    const declaration = /export\s+const\s+inject(?:\s*:\s*[^=]+)?\s*=\s*\[[^\]]*\]/
+    const moduleDeclaration = /export\s+const\s+inject(?:\s*:\s*[^=]+)?\s*=\s*\[[^\]]*\]/
+    const staticDeclaration = /static\s+inject\s*=\s*\[[^\]]*\]/
+    const isStatic = !moduleDeclaration.test(text) && staticDeclaration.test(text)
+    const declaration = isStatic ? staticDeclaration : moduleDeclaration
     if (!declaration.test(text)) continue
     const generatedName = record.source.replace(/\.ts$/, '.inject.generated.ts')
     const generated = '// GENERATED by packages/scripts/gen-capability-graph.mjs — do not edit.\n' +
@@ -399,7 +431,12 @@ if (writeInject && !check) {
       'export const inject = [' + record.actual.inject.map(name => "'" + name.replace(/'/g, "\\'") + "'").join(', ') + ']\n'
     writeFileSync(generatedName, generated)
     const specifier = './' + generatedName.slice(generatedName.lastIndexOf('\\') + 1)
-    writeFileSync(record.source, text.replace(declaration, "export { inject } from '" + specifier + "'"))
+    if (isStatic) {
+      const withImport = "import { inject as injectGenerated } from '" + specifier + "'\n" + text
+      writeFileSync(record.source, withImport.replace(staticDeclaration, 'static inject = injectGenerated'))
+    } else {
+      writeFileSync(record.source, text.replace(moduleDeclaration, "export { inject } from '" + specifier + "'"))
+    }
     console.log('gen-capability-graph: adopted inject in ' + record.pkg.dir + '/' + record.row.id)
   }
 }

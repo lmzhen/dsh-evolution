@@ -1,3 +1,4 @@
+import { inject as injectGenerated } from './index.inject.generated.ts'
 /**
  * Stage/pending write approval for self-evolution mutations.
  *
@@ -368,7 +369,7 @@ export interface Config {
 }
 
 export class EvolutionApproval extends Service {
-  static inject = ['evolutionState']
+  static inject = injectGenerated
   // No `Schema<Config>` annotation: a row carrying a `.volatile()` field does not satisfy it under
   // exactOptionalPropertyTypes (the schema's output type is required and the interface's property is
   // optional) — every other volatile-bearing row in the family declares the schema unannotated.

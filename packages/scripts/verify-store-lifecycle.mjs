@@ -56,9 +56,27 @@ function declaredInjects(text) {
   return declarations
 }
 
+function generatedInjectNames(text, path) {
+  const patterns = [
+    /import\s*\{\s*inject\s+as\s+\w+\s*\}\s*from\s*['"]([^'"]+)['"]/,
+    /export\s*\{\s*inject\s*\}\s*from\s*['"]([^'"]+)['"]/,
+  ]
+  for (const pattern of patterns) {
+    const match = pattern.exec(text)
+    if (match === null) continue
+    try {
+      const generated = join(path, '..', match[1])
+      const body = /export\s+const\s+inject\s*=\s*\[([^\]]*)\]/.exec(readFileSync(generated, 'utf8'))
+      if (body !== null) return [...body[1].matchAll(/['"]([^'"]+)['"]/g)].map(entry => entry[1])
+    } catch { return [] }
+  }
+  return []
+}
 function audit(path, text) {
   const rel = relative(root, path)
-  const injects = declaredInjects(text)
+  let injects = declaredInjects(text)
+  const generated = generatedInjectNames(text, path)
+  if (generated.length > 0) injects = [...injects.filter(inject => inject.literal), { names: generated, literal: true }]
   if (injects.length === 0) return
   for (const inject of injects) {
     if (!inject.literal) {

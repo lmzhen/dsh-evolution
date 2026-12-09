@@ -1,3 +1,4 @@
+import { inject as injectGenerated } from './index.inject.generated.ts'
 /**
  * Skill usage telemetry service for the evolution family.
  * @module @deepseek-ai/dsh-skill-usage
@@ -66,7 +67,7 @@ export interface Config {
 export class SkillUsageRegistry extends Service {
   // R-P1-1: the usage/suppressed sidecar medium is bound in this constructor;
   // wait for the store row's settled activation answer before applying.
-  static inject = ['evolutionIo', 'evolutionActivationReady']
+  static inject = injectGenerated
   static Config: Schema<Config> = z.object({
     root: z.string().default(''),
     eventsHome: z.string().default(''),

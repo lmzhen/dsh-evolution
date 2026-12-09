@@ -550,6 +550,15 @@ function serviceReadViolationsFrom(serviceTableText, sources) {
     // with the capability-graph validator, so this adapter is deleted there.
     const sourceRel = rel.split('\\').join('/')
     const sourceDir = sourceRel.slice(0, sourceRel.lastIndexOf('/'))
+    for (const match of text.matchAll(/import\s*\{\s*inject\s+as\s+(\w+)\s*\}\s*from\s*['"]([^'"]+)['"]/g)) {
+      if (!new RegExp('static\\s+inject\\s*=\\s*' + match[1]).test(text)) continue
+      const specifier = match[2].replace(/^\.\//, '')
+      const generated = byRel.get(sourceDir + '/' + specifier)
+      if (generated === undefined) continue
+      for (const arrayMatch of generated.matchAll(/export const inject\s*=\s*\[([^\]]*)\]/g)) {
+        for (const name of arrayMatch[1].matchAll(/'([^']+)'/g)) deps.add(name[1])
+      }
+    }
     for (const match of text.matchAll(/export\s*\{\s*inject\s*\}\s*from\s*['"]([^'"]+)['"]/g)) {
       const specifier = match[1].replace(/^\.\//, '')
       const generated = byRel.get(sourceDir + '/' + specifier)

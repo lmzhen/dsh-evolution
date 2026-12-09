@@ -1,3 +1,4 @@
+import { inject as injectGenerated } from './index.inject.generated.ts'
 import { settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 /**
  * Deterministic skill lifecycle curator with interval gate and archive.
@@ -73,7 +74,7 @@ export class EvolutionCurator extends Service {
   // R-P1-1: the store medium (usage/suppressed sidecars via newSkillLibrary and
   // usageSidecarIoIfV2) is chosen in this constructor; wait for the store row's
   // settled activation answer before applying.
-  static inject = ['evolutionIo', 'evolutionActivationReady']
+  static inject = injectGenerated
   static Config = z.object({
     // N6 (v12): `root` was declared on the interface and consumed by the
     // constructor (D2) but missing from the schema — schema-driven surfaces

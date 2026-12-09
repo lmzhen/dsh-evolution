@@ -44,4 +44,16 @@ describe('G1b capability graph oracle', () => {
     const names = [...array.matchAll(/'([^']+)'/g)].map(match => match[1])
     expect(names).toEqual(entry?.requires)
   })
+
+  it('nested child plugin and static row inject are both in the graph', () => {
+    const discovery = graph.packages.find(pkg => pkg.dir === 'evolution-skill-discovery')?.entries['evolution-skill-discovery'] as { plugins?: Record<string, { requires: string[] }> } | undefined
+    expect(discovery?.plugins?.['evolution-skill-discovery/domain']?.requires).toEqual(['evolutionActivationReady'])
+    const coreState = graph.packages.find(pkg => pkg.dir === 'evolution-core')?.entries['evolution-state']
+    if (coreState === undefined) throw new Error('evolution-core/evolution-state missing from graph')
+    expect(coreState.requires).toEqual(expect.arrayContaining(['evolutionStateStorage', 'evolutionActivationReady']))
+    const generated = readFileSync(fileURLToPath(new URL('../../evolution-core/src/state/index.inject.generated.ts', import.meta.url)), 'utf8')
+    const array = /export const inject = \[([^\]]*)\]/.exec(generated)?.[1] ?? ''
+    const names = [...array.matchAll(/'([^']+)'/g)].map(match => match[1])
+    expect(names.sort()).toEqual([...coreState.requires].sort())
+  })
 })

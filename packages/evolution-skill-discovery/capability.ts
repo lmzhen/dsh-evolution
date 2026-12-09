@@ -28,6 +28,9 @@ export default {
       },
       emits: [],
       clientSeats: [],
+      plugins: {
+        'evolution-skill-discovery/domain': { requires: ['evolutionActivationReady'] },
+      },
     },
     'skill-usage': {
       requires: ['evolutionActivationReady', 'evolutionIo'],

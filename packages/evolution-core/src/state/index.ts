@@ -1,3 +1,4 @@
+import { inject as injectGenerated } from './index.inject.generated.ts'
 /**
  * Durable evolution state consumer.
  *
@@ -59,7 +60,7 @@ export class EvolutionState extends Service {
   // throws "restart the host". The gate makes the constructor run on the settled
   // medium; `evolutionActivationReady` is family-owned, not an optional platform
   // capability, so listing it here does not weaken the lifecycle rule.
-  static inject = ['evolutionStateStorage', 'evolutionActivationReady']
+  static inject = injectGenerated
   static Config: Schema<Config> = z.object({
     provider: z.string().default(''),
     })
