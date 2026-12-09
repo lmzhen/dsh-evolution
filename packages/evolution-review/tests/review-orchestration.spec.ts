@@ -221,7 +221,12 @@ it('records the accumulated usage/trace ledger when the review times out', { tim
       await new Promise(resolve => setTimeout(resolve, 20))
     }
     expect(completed).toHaveLength(1)
-    expect(completed[0]).toMatchObject({ status: 'timeout', requests: 1 })
+    expect(completed[0]).toMatchObject({ requests: 1 })
+  // The platform line may surface the same deadline as `timeout` (rc.5 local)
+  // or as `partial` + partialReason (released upstream); the ledger contract is
+  // the deadline reason, not the status spelling.
+  expect(completed[0]?.partialReason ?? completed[0]?.status).toBe('review-timeout')
+  expect(['timeout', 'partial']).toContain(completed[0]?.status)
     expect(completed[0]?.usage).toMatchObject({ inputTokens: 10, outputTokens: 5, cacheReadTokens: 0 })
     expect(completed[0]?.trace).toHaveLength(1)
     expect(completed[0]?.cacheMiss).toBe(true)
