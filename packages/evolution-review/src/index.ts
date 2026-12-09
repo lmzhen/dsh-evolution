@@ -90,7 +90,7 @@ function emitReviewScheduled(ctx: Context, event: EvolutionReviewScheduledEvent)
 /** Error name marking the S2-6 watchdog expiry (see the catch in trySubagentReview). */
 
 export const name = 'evolution-review'
-export const inject = ['agents']
+export { inject } from './index.inject.generated.ts'
 
 /** Result notices are optional; a review PROMPT is the review itself in inject mode. */
 export function noticeAllowed(reviewPrompt: boolean, notice: boolean): boolean {

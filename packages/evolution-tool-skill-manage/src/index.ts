@@ -138,7 +138,7 @@ export const name = 'tool-skill-manage'
  * usage/suppressed sidecar medium are built in apply, so this row must wait for
  * the store row to finish promoting a staged v2 migration first.
  */
-export const inject = ['tools', 'skillUsage', 'evolutionIo', 'evolutionActivationReady']
+export { inject } from './index.inject.generated.ts'
 
 /** 0.3.18 (E-70): review output lists at most this many near-duplicate groups
  * (a cap, not a per-group limit) — the one named bound for the slice below. */

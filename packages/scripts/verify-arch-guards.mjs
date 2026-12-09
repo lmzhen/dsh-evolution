@@ -536,12 +536,26 @@ function serviceReadViolationsFrom(serviceTableText, sources) {
   for (const match of serviceTableText.matchAll(/\{\s*service:\s*'([A-Za-z][\w-]*)'/g)) services.add(match[1])
   if (services.size === 0) return ['the platform-service table names no service — N32 reads its list from that table, and an empty one is not a pass (vacuity)']
   const out = []
+  const byRel = new Map(sources.map(source => [source.rel.split('\\').join('/'), source.text]))
   for (const { rel, text } of sources) {
     if (!rel.includes('/src/')) continue
     const deps = new Set()
     for (const re of [/export const inject\s*=\s*\[([^\]]*)\]/g, /static inject\s*=\s*\[([^\]]*)\]/g]) {
       for (const match of text.matchAll(re)) {
         for (const name of match[1].matchAll(/'([^']+)'/g)) deps.add(name[1])
+      }
+    }
+    // G1b interim: a source may re-export the generated per-entry inject file.
+    // Read that file's declaration before N32 judges the read; G4 replaces N32
+    // with the capability-graph validator, so this adapter is deleted there.
+    const sourceRel = rel.split('\\').join('/')
+    const sourceDir = sourceRel.slice(0, sourceRel.lastIndexOf('/'))
+    for (const match of text.matchAll(/export\s*\{\s*inject\s*\}\s*from\s*['"]([^'"]+)['"]/g)) {
+      const specifier = match[1].replace(/^\.\//, '')
+      const generated = byRel.get(sourceDir + '/' + specifier)
+      if (generated === undefined) continue
+      for (const arrayMatch of generated.matchAll(/export const inject\s*=\s*\[([^\]]*)\]/g)) {
+        for (const name of arrayMatch[1].matchAll(/'([^']+)'/g)) deps.add(name[1])
       }
     }
     for (const [index, line] of text.split(/\r?\n/).entries()) {
