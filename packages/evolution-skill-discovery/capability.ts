@@ -22,8 +22,8 @@ export default {
       },
       provides: [],
       consumes: {
-        'agent/created': { mode: 'emit', policy: 'advisory' },
-        'agent/pre-step': { mode: 'emit', policy: 'advisory' },
+        'agent/created': { mode: 'serial', policy: 'advisory' },
+        'agent/pre-step': { mode: 'waterfall', policy: 'advisory' },
         'evolution/skill-mutated': { mode: 'emit', policy: 'advisory' },
       },
       emits: [],

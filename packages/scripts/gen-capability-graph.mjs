@@ -107,14 +107,29 @@ function walkDts(dir, out = []) {
 function platformFacts() {
   const services = new Set()
   const events = new Set()
+  const eventModes = new Map()
   for (const rootDir of [join(platformRoot, 'packages'), join(platformRoot, 'vendor')]) {
     for (const file of walkDts(rootDir)) {
       const text = readFileSync(file, 'utf8')
       for (const body of interfaceBodies(text, 'Context')) for (const key of topLevelKeys(body)) services.add(key)
-      for (const body of interfaceBodies(text, 'Events')) for (const key of topLevelKeys(body)) events.add(key)
+      for (const body of interfaceBodies(text, 'Events')) {
+        for (const key of topLevelKeys(body)) events.add(key)
+        let depth = 0
+        let pending = null
+        for (const line of body.split(/\r?\n/)) {
+          const trimmed = line.trim()
+          const modeMatch = /@mode\s+(emit|waterfall|serial|parallel|bail)/.exec(trimmed)
+          if (modeMatch) pending = modeMatch[1]
+          if (depth === 0) {
+            const keyMatch = /^['"]?([A-Za-z][\w/-]*)['"]?\s*\(/.exec(trimmed) ?? /^['"]?([A-Za-z][\w/-]*)['"]?\s*:/.exec(trimmed)
+            if (keyMatch) { eventModes.set(keyMatch[1], pending ?? 'emit'); pending = null }
+          }
+          for (const char of line) { if (char === '{') depth += 1; else if (char === '}') depth -= 1 }
+        }
+      }
     }
   }
-  return { services, events }
+  return { services, events, eventModes }
 }
 
 function rowName(row) {
@@ -223,6 +238,10 @@ if (selfTest) {
   process.exit(0)
 }
 
+const serviceTablePath = join(root, 'evolution-core/src/platform-services.ts')
+const currentServiceTable = existsSync(serviceTablePath)
+  ? [...readFileSync(serviceTablePath, 'utf8').matchAll(/\{\s*service:\s*'([^']+)'/g)].map(match => match[1])
+  : []
 const packageEntries = packageDirs()
 const bundle = JSON.parse(readFileSync(join(HERE, 'bundle-rows.json'), 'utf8')).rows
 const rows = Object.values(bundle).map(row => ({ id: row.id, name: rowName(row) })).filter(row => row.name !== null)
@@ -290,7 +309,11 @@ for (const [pkg, spec] of specs) {
       if (!providers.has(name)) errors.push(pkg + '/' + id + ': optional unknown provider ' + name)
       if (policy.policy === 'required') errors.push(pkg + '/' + id + ': optional ' + name + ' uses required policy')
     }
-    for (const name of Object.keys(entry.consumes)) if (!knownEvents.has(name)) errors.push(pkg + '/' + id + ': unknown consumed event ' + name)
+    for (const name of Object.keys(entry.consumes)) {
+      if (!knownEvents.has(name)) errors.push(pkg + '/' + id + ': unknown consumed event ' + name)
+      const platformMode = platform.eventModes.get(name)
+      if (platformMode !== undefined && entry.consumes[name].mode !== platformMode) errors.push(pkg + '/' + id + ': event ' + name + ' mode ' + entry.consumes[name].mode + ' != platform ' + platformMode)
+    }
     for (const name of entry.emits) if (!knownEvents.has(name)) errors.push(pkg + '/' + id + ': unknown emitted event ' + name)
   }
 }
@@ -299,6 +322,17 @@ const graph = {
   schemaVersion: 1,
   provisional: true,
   baseline: { familyVersion: '0.66.1', familyCommit: '111eece71', platformLine: '0.2.2-rc.5', platformServices: platform.services.size, platformEvents: platform.events.size },
+  platformEventModes: Object.fromEntries([...platform.eventModes.entries()].sort()),
+  platformServiceDiff: (() => {
+    const declaredOptional = [...new Set([...specs.values()].flatMap(spec => Object.values(spec.entries).flatMap(entry => Object.keys(entry.optional))))].sort()
+    const current = [...new Set(currentServiceTable)].sort()
+    return {
+      current,
+      declaredOptional,
+      onlyInCurrentTable: current.filter(name => !declaredOptional.includes(name)),
+      onlyInCapabilities: declaredOptional.filter(name => !current.includes(name)),
+    }
+  })(),
   packages: packageEntries.map(pkg => ({
     dir: pkg.dir,
     name: specs.get(pkg.dir)?.name ?? pkg.dir,

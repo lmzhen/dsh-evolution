@@ -23,7 +23,7 @@ export default {
       provides: [],
       consumes: {
         'agent-preset/selected': { mode: 'emit', policy: 'advisory' },
-        'agent/created': { mode: 'emit', policy: 'advisory' },
+        'agent/created': { mode: 'serial', policy: 'advisory' },
         'agent/disposed': { mode: 'emit', policy: 'advisory' },
       },
       emits: [],
