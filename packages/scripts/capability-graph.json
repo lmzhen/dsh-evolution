@@ -1,0 +1,1390 @@
+{
+  "schemaVersion": 1,
+  "provisional": true,
+  "baseline": {
+    "familyVersion": "0.66.1",
+    "familyCommit": "111eece71",
+    "platformLine": "0.2.2-rc.5",
+    "platformServices": 159,
+    "platformEvents": 123
+  },
+  "packages": [
+    {
+      "dir": "evolution-activity",
+      "name": "activity",
+      "entries": {
+        "evolution-activity": {
+          "requires": [],
+          "optional": {
+            "evolutionIo": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [],
+          "consumes": {
+            "evolution/plan-applied": {
+              "mode": "emit",
+              "policy": "advisory"
+            },
+            "evolution/review-completed": {
+              "mode": "emit",
+              "policy": "advisory"
+            }
+          },
+          "emits": [],
+          "clientSeats": []
+        },
+        "evolution-feedback": {
+          "requires": [],
+          "optional": {
+            "evolutionActivationReady": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionIo": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "skillUsage": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [
+            "evolutionFeedback"
+          ],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        },
+        "evolution-learning-graph": {
+          "requires": [],
+          "optional": {
+            "commands": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionApproval": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionIo": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionPolicy": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "memory": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "skillUsage": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        },
+        "evolution-replay": {
+          "requires": [],
+          "optional": {
+            "evolutionIo": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [
+            "evolutionReplay"
+          ],
+          "consumes": {
+            "evolution/plan-applied": {
+              "mode": "emit",
+              "policy": "advisory"
+            },
+            "evolution/review-completed": {
+              "mode": "emit",
+              "policy": "advisory"
+            }
+          },
+          "emits": [],
+          "clientSeats": []
+        },
+        "evolution-threat": {
+          "requires": [],
+          "optional": {
+            "tools": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        }
+      }
+    },
+    {
+      "dir": "evolution-all",
+      "name": "all",
+      "entries": {}
+    },
+    {
+      "dir": "evolution-approval",
+      "name": "approval",
+      "entries": {
+        "evolution-approval": {
+          "requires": [
+            "evolutionState"
+          ],
+          "optional": {
+            "approval": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionIo": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionMutationAuthority": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "settings": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [
+            "evolutionApproval"
+          ],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        }
+      }
+    },
+    {
+      "dir": "evolution-client-kit",
+      "name": "client-kit",
+      "entries": {}
+    },
+    {
+      "dir": "evolution-commands",
+      "name": "commands",
+      "entries": {
+        "evolution-commands": {
+          "requires": [],
+          "optional": {
+            "commands": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionActivationReady": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionApproval": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionCurator": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionIo": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionMemoryBudget": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionPolicy": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionReplay": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionState": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionStore": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "profileContext": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "settings": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [],
+          "consumes": {},
+          "emits": [
+            "evolution/skills-refresh"
+          ],
+          "clientSeats": []
+        }
+      }
+    },
+    {
+      "dir": "evolution-core",
+      "name": "core",
+      "entries": {
+        "evolution-authority": {
+          "requires": [
+            "evolutionIo"
+          ],
+          "optional": {},
+          "provides": [
+            "evolutionMutationAuthority"
+          ],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        },
+        "evolution-core-runtime": {
+          "requires": [],
+          "optional": {
+            "agents": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "sessionProjections": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [],
+          "consumes": {
+            "agent-preset/selected": {
+              "mode": "emit",
+              "policy": "advisory"
+            },
+            "agent/created": {
+              "mode": "emit",
+              "policy": "advisory"
+            },
+            "agent/disposed": {
+              "mode": "emit",
+              "policy": "advisory"
+            }
+          },
+          "emits": [],
+          "clientSeats": []
+        },
+        "evolution-io": {
+          "requires": [],
+          "optional": {},
+          "provides": [
+            "evolutionIo"
+          ],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        },
+        "evolution-io-node": {
+          "requires": [
+            "evolutionIo"
+          ],
+          "optional": {},
+          "provides": [],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        },
+        "evolution-policy": {
+          "requires": [],
+          "optional": {
+            "tools": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [
+            "evolutionPolicy"
+          ],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        },
+        "evolution-state": {
+          "requires": [
+            "evolutionActivationReady",
+            "evolutionStateStorage"
+          ],
+          "optional": {},
+          "provides": [
+            "evolutionState"
+          ],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        },
+        "evolution-state-domain": {
+          "requires": [
+            "evolutionStateStorage",
+            "storageDomain"
+          ],
+          "optional": {},
+          "provides": [],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        },
+        "evolution-state-storage": {
+          "requires": [],
+          "optional": {},
+          "provides": [
+            "evolutionStateStorage"
+          ],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        },
+        "evolution-state-store": {
+          "requires": [
+            "evolutionIo",
+            "evolutionStateStorage"
+          ],
+          "optional": {
+            "evolutionMutationAuthority": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [
+            "evolutionActivationReady",
+            "evolutionStore"
+          ],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        }
+      }
+    },
+    {
+      "dir": "evolution-curator",
+      "name": "curator",
+      "entries": {
+        "evolution-curator": {
+          "requires": [
+            "evolutionActivationReady",
+            "evolutionIo"
+          ],
+          "optional": {
+            "evolutionMutationAuthority": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionPolicy": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionState": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "settings": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [
+            "evolutionCurator"
+          ],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        }
+      }
+    },
+    {
+      "dir": "evolution-host",
+      "name": "host",
+      "entries": {}
+    },
+    {
+      "dir": "evolution-maintenance",
+      "name": "maintenance",
+      "entries": {
+        "evolution-maintenance-tools": {
+          "requires": [],
+          "optional": {
+            "evolutionIo": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "skillUsage": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "tools": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        }
+      }
+    },
+    {
+      "dir": "evolution-memory",
+      "name": "memory",
+      "entries": {
+        "memory": {
+          "requires": [],
+          "optional": {},
+          "provides": [
+            "memory"
+          ],
+          "consumes": {},
+          "emits": [
+            "evolution/memory-applied",
+            "evolution/memory-provider-registered"
+          ],
+          "clientSeats": []
+        },
+        "memory-files": {
+          "requires": [
+            "evolutionActivationReady",
+            "evolutionIo",
+            "memory"
+          ],
+          "optional": {
+            "evolutionPolicy": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [
+            "evolutionMemoryBudget"
+          ],
+          "consumes": {},
+          "emits": [
+            "evolution/memory-applied",
+            "evolution/memory-provider-registered"
+          ],
+          "clientSeats": []
+        },
+        "tool-memory": {
+          "requires": [
+            "memory",
+            "tools"
+          ],
+          "optional": {
+            "evolutionApproval": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [],
+          "consumes": {
+            "evolution/memory-applied": {
+              "mode": "emit",
+              "policy": "advisory"
+            },
+            "evolution/memory-provider-registered": {
+              "mode": "emit",
+              "policy": "advisory"
+            }
+          },
+          "emits": [
+            "evolution/memory-applied",
+            "evolution/memory-provider-registered"
+          ],
+          "clientSeats": []
+        }
+      }
+    },
+    {
+      "dir": "evolution-merge",
+      "name": "merge",
+      "entries": {
+        "evolution-merge": {
+          "requires": [],
+          "optional": {
+            "commands": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "credentials": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionActivationReady": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionIo": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "settings": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "tools": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [],
+          "consumes": {
+            "evolution/skill-mutated": {
+              "mode": "emit",
+              "policy": "advisory"
+            }
+          },
+          "emits": [],
+          "clientSeats": []
+        }
+      }
+    },
+    {
+      "dir": "evolution-merge-engine",
+      "name": "merge-engine",
+      "entries": {}
+    },
+    {
+      "dir": "evolution-merge-ui",
+      "name": "merge-ui",
+      "entries": {
+        "evolution-merge-ui": {
+          "requires": [],
+          "optional": {},
+          "provides": [],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        }
+      }
+    },
+    {
+      "dir": "evolution-platform",
+      "name": "platform",
+      "entries": {
+        "evolution-platform": {
+          "requires": [],
+          "optional": {
+            "agentDefaultModel": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "agentPresets": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "agents": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "commands": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "configEditor": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "connection": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "llm": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "pluginManager": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "profileContext": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "sessionProjections": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "settings": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "skills": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "storageDomain": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "subagents": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "systemPrompt": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "tools": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "userQuestions": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "workingDirectory": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        }
+      }
+    },
+    {
+      "dir": "evolution-review",
+      "name": "review",
+      "entries": {
+        "evolution-review": {
+          "requires": [
+            "agents"
+          ],
+          "optional": {
+            "evolutionMutationAuthority": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionPolicy": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionState": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "sessionProjections": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "settings": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [],
+          "consumes": {
+            "agent/inbox/claimed": {
+              "mode": "emit",
+              "policy": "advisory"
+            },
+            "agent/inbox/discarded": {
+              "mode": "emit",
+              "policy": "advisory"
+            },
+            "agent/inbox/inserted": {
+              "mode": "emit",
+              "policy": "advisory"
+            },
+            "session/event": {
+              "mode": "emit",
+              "policy": "advisory"
+            }
+          },
+          "emits": [
+            "evolution/plan-applied",
+            "evolution/review-completed",
+            "evolution/review-error",
+            "evolution/review-scheduled"
+          ],
+          "clientSeats": []
+        }
+      }
+    },
+    {
+      "dir": "evolution-skill-discovery",
+      "name": "skill-discovery",
+      "entries": {
+        "evolution-skill-catalog": {
+          "requires": [
+            "evolutionActivationReady",
+            "evolutionIo",
+            "skills"
+          ],
+          "optional": {},
+          "provides": [],
+          "consumes": {
+            "evolution/skill-mutated": {
+              "mode": "emit",
+              "policy": "advisory"
+            },
+            "evolution/skills-refresh": {
+              "mode": "emit",
+              "policy": "advisory"
+            }
+          },
+          "emits": [],
+          "clientSeats": []
+        },
+        "evolution-skill-discovery": {
+          "requires": [
+            "evolutionIo",
+            "skills",
+            "tools",
+            "workingDirectory"
+          ],
+          "optional": {},
+          "provides": [],
+          "consumes": {
+            "agent/created": {
+              "mode": "emit",
+              "policy": "advisory"
+            },
+            "agent/pre-step": {
+              "mode": "emit",
+              "policy": "advisory"
+            },
+            "evolution/skill-mutated": {
+              "mode": "emit",
+              "policy": "advisory"
+            }
+          },
+          "emits": [],
+          "clientSeats": []
+        },
+        "skill-usage": {
+          "requires": [
+            "evolutionActivationReady",
+            "evolutionIo"
+          ],
+          "optional": {},
+          "provides": [
+            "skillUsage"
+          ],
+          "consumes": {
+            "session/event": {
+              "mode": "emit",
+              "policy": "advisory"
+            }
+          },
+          "emits": [],
+          "clientSeats": []
+        }
+      }
+    },
+    {
+      "dir": "evolution-skill-health",
+      "name": "skill-health",
+      "entries": {
+        "evolution-skill-health": {
+          "requires": [],
+          "optional": {
+            "evolutionCurator": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionIo": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        }
+      }
+    },
+    {
+      "dir": "evolution-tool-skill-manage",
+      "name": "tool-skill-manage",
+      "entries": {
+        "tool-skill-manage": {
+          "requires": [
+            "evolutionActivationReady",
+            "evolutionIo",
+            "skillUsage",
+            "tools"
+          ],
+          "optional": {
+            "evolutionApproval": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionFeedback": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionPolicy": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "fs": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [],
+          "consumes": {
+            "fs/observed": {
+              "mode": "emit",
+              "policy": "advisory"
+            },
+            "session/event": {
+              "mode": "emit",
+              "policy": "advisory"
+            }
+          },
+          "emits": [],
+          "clientSeats": []
+        }
+      }
+    },
+    {
+      "dir": "evolution-ui",
+      "name": "ui",
+      "entries": {
+        "evolution-ui": {
+          "requires": [],
+          "optional": {
+            "evolutionCurator": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionFeedback": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "evolutionIo": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            },
+            "skillUsage": {
+              "policy": "optional-degraded",
+              "reason": "auto-derived from an existing optional probe",
+              "severity": "info"
+            }
+          },
+          "provides": [],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        }
+      }
+    }
+  ],
+  "rows": [
+    {
+      "id": "evolution-platform",
+      "name": "@deepseek-ai/dsh-evolution-platform"
+    },
+    {
+      "id": "evolution-core-runtime",
+      "name": "@deepseek-ai/dsh-evolution-core/runtime"
+    },
+    {
+      "id": "evolution-policy",
+      "name": "@deepseek-ai/dsh-evolution-core/policy"
+    },
+    {
+      "id": "evolution-io",
+      "name": "@deepseek-ai/dsh-evolution-core/io-registry"
+    },
+    {
+      "id": "evolution-io-node",
+      "name": "@deepseek-ai/dsh-evolution-core/io-node"
+    },
+    {
+      "id": "evolution-authority",
+      "name": "@deepseek-ai/dsh-evolution-core/authority-plugin"
+    },
+    {
+      "id": "evolution-state-storage",
+      "name": "@deepseek-ai/dsh-evolution-core/state/storage"
+    },
+    {
+      "id": "evolution-state-domain",
+      "name": "@deepseek-ai/dsh-evolution-core/state/domain"
+    },
+    {
+      "id": "evolution-state-store",
+      "name": "@deepseek-ai/dsh-evolution-core/state/store-plugin"
+    },
+    {
+      "id": "evolution-state",
+      "name": "@deepseek-ai/dsh-evolution-core/state"
+    },
+    {
+      "id": "memory",
+      "name": "@deepseek-ai/dsh-evolution-memory"
+    },
+    {
+      "id": "memory-files",
+      "name": "@deepseek-ai/dsh-evolution-memory/files"
+    },
+    {
+      "id": "tool-memory",
+      "name": "@deepseek-ai/dsh-evolution-memory/tools"
+    },
+    {
+      "id": "skill-usage",
+      "name": "@deepseek-ai/dsh-evolution-skill-discovery/usage"
+    },
+    {
+      "id": "tool-skill-manage",
+      "name": "@deepseek-ai/dsh-evolution-tool-skill-manage"
+    },
+    {
+      "id": "evolution-skill-catalog",
+      "name": "@deepseek-ai/dsh-evolution-skill-discovery/catalog"
+    },
+    {
+      "id": "evolution-approval",
+      "name": "@deepseek-ai/dsh-evolution-approval"
+    },
+    {
+      "id": "evolution-threat",
+      "name": "@deepseek-ai/dsh-evolution-activity/threat"
+    },
+    {
+      "id": "evolution-review",
+      "name": "@deepseek-ai/dsh-evolution-review"
+    },
+    {
+      "id": "evolution-curator",
+      "name": "@deepseek-ai/dsh-evolution-curator"
+    },
+    {
+      "id": "evolution-commands",
+      "name": "@deepseek-ai/dsh-evolution-commands"
+    },
+    {
+      "id": "evolution-maintenance-tools",
+      "name": "@deepseek-ai/dsh-evolution-maintenance/tools"
+    },
+    {
+      "id": "evolution-activity",
+      "name": "@deepseek-ai/dsh-evolution-activity"
+    },
+    {
+      "id": "evolution-feedback",
+      "name": "@deepseek-ai/dsh-evolution-activity/feedback"
+    },
+    {
+      "id": "evolution-learning-graph",
+      "name": "@deepseek-ai/dsh-evolution-activity/learning-graph"
+    },
+    {
+      "id": "evolution-replay",
+      "name": "@deepseek-ai/dsh-evolution-activity/replay"
+    },
+    {
+      "id": "evolution-skill-health",
+      "name": "@deepseek-ai/dsh-evolution-skill-health"
+    },
+    {
+      "id": "evolution-ui",
+      "name": "@deepseek-ai/dsh-evolution-ui"
+    },
+    {
+      "id": "evolution-merge",
+      "name": "@deepseek-ai/dsh-evolution-merge"
+    },
+    {
+      "id": "evolution-merge-ui",
+      "name": "@deepseek-ai/dsh-evolution-merge-ui"
+    },
+    {
+      "id": "evolution-skill-discovery",
+      "name": "@deepseek-ai/dsh-evolution-skill-discovery"
+    }
+  ],
+  "providers": [
+    "accountUi",
+    "actionCards",
+    "agentDefaultModel",
+    "agentLoop",
+    "agentPresets",
+    "agentTeams",
+    "agents",
+    "approval",
+    "attachments",
+    "authorization",
+    "browserUse",
+    "chatFileMentions",
+    "claudeCodeMods",
+    "clientModules",
+    "commandUi",
+    "commands",
+    "compaction",
+    "computerUse",
+    "configEditor",
+    "configForms",
+    "connection",
+    "contextMenus",
+    "conversation",
+    "cordisInspect",
+    "cotTranslation",
+    "credentials",
+    "credentialsController",
+    "cuaAccess",
+    "deepseekAccount",
+    "deepseekChatImport",
+    "deepseekLlmApiExtensions",
+    "directoryPicker",
+    "directoryPickerController",
+    "documentPreviews",
+    "dynamicCordisRunner",
+    "evolutionActivationReady",
+    "evolutionApproval",
+    "evolutionCurator",
+    "evolutionFeedback",
+    "evolutionIo",
+    "evolutionMemoryBudget",
+    "evolutionMutationAuthority",
+    "evolutionPolicy",
+    "evolutionReplay",
+    "evolutionState",
+    "evolutionStateStorage",
+    "evolutionStore",
+    "feedbackUi",
+    "fileActions",
+    "fileDrag",
+    "fileReferences",
+    "fileUpload",
+    "fileUploads",
+    "forge",
+    "forgePanel",
+    "forgeSession",
+    "fs",
+    "goals",
+    "headlessStartup",
+    "hmr",
+    "inputTriggers",
+    "inspector",
+    "jobController",
+    "jobs",
+    "layout",
+    "liveshareShares",
+    "llm",
+    "loader",
+    "locale",
+    "lsp",
+    "mcpManager",
+    "mcpResources",
+    "memory",
+    "messageFeedback",
+    "modelDirectories",
+    "modules",
+    "officeKit",
+    "otel",
+    "permissionPresets",
+    "planMode",
+    "pluginChanges",
+    "pluginManager",
+    "pluginMarket",
+    "pluginNavigation",
+    "pluginPackages",
+    "pluginRecommendations",
+    "pluginRegistryProbe",
+    "productAnalytics",
+    "productTelemetry",
+    "profileContext",
+    "ptcRuntime",
+    "remote",
+    "remoteAccess",
+    "resources",
+    "sandbox",
+    "sandboxPolicy",
+    "schedule",
+    "sessionController",
+    "sessionFeedback",
+    "sessionFileReferences",
+    "sessionLogDeepSeek",
+    "sessionLogDownload",
+    "sessionPersistence",
+    "sessionProjectionCache",
+    "sessionProjections",
+    "sessionQuery",
+    "sessionReferenceResolver",
+    "sessionSkillCatalog",
+    "sessionTelemetry",
+    "sessionTitle",
+    "sessions",
+    "settings",
+    "settingsController",
+    "settingsSchema",
+    "shell",
+    "shellEnv",
+    "shortcuts",
+    "sidebarRight",
+    "sidebarRightTabs",
+    "skillUsage",
+    "skills",
+    "slots",
+    "speechController",
+    "speechToText",
+    "spillStore",
+    "ssh",
+    "storage",
+    "storageDomain",
+    "subagentModelSelection",
+    "subagents",
+    "subprocess",
+    "systemPrompt",
+    "terminalController",
+    "terminals",
+    "theme",
+    "timer",
+    "tokenMeter",
+    "toolResultPruner",
+    "tools",
+    "translator",
+    "typert",
+    "typertGateway",
+    "uiConversation",
+    "uiRenderer",
+    "uiSession",
+    "uiWorkspace",
+    "userQuestionPanels",
+    "userQuestions",
+    "web",
+    "webApp",
+    "webServer",
+    "webTerminals",
+    "webhookRuntime",
+    "workflowEngine",
+    "workingDirectory",
+    "workspaceChanges",
+    "workspaceController",
+    "workspaceFiles",
+    "workspaceRegistry",
+    "workspaces",
+    "worktrees"
+  ],
+  "events": [
+    "account-ui/change",
+    "account-ui/refresh",
+    "agent-loop/config-start-failed",
+    "agent-preset/selected",
+    "agent/assistant-stream",
+    "agent/created",
+    "agent/disposed",
+    "agent/error",
+    "agent/inbox/claimed",
+    "agent/inbox/discarded",
+    "agent/inbox/inserted",
+    "agent/pre-step",
+    "agent/request",
+    "agent/request-error",
+    "agent/status",
+    "agent/turn-stopping",
+    "api-session/activity",
+    "api-session/added",
+    "api-session/error",
+    "api-session/removed",
+    "api-session/status",
+    "app-boot/config-reload",
+    "approval/request",
+    "authorization/settled",
+    "command/executed",
+    "commands/change",
+    "compaction/summary-error",
+    "connection/request",
+    "connection/reset",
+    "cordis/dynamic-package",
+    "cordis/dynamic-retract",
+    "cordis/inspect-query",
+    "cordis/inspect-query-resolved",
+    "cordis/request-run",
+    "cordis/request-run-resolved",
+    "credentials/record-updated",
+    "credentials/reference-updated",
+    "deepseek-account/model-sign-in-required",
+    "deepseek-account/session-expired",
+    "deepseek-account/signed-out",
+    "domain/changed",
+    "evolution/memory-applied",
+    "evolution/memory-provider-registered",
+    "evolution/plan-applied",
+    "evolution/review-completed",
+    "evolution/review-error",
+    "evolution/review-scheduled",
+    "evolution/skill-mutated",
+    "evolution/skills-refresh",
+    "exit",
+    "feedback/committed",
+    "forge/providers-changed",
+    "fs/delete-intent",
+    "fs/edit-intent",
+    "fs/observed",
+    "fs/write-intent",
+    "goal/activation-changed",
+    "goal/changed",
+    "hmr/change",
+    "hmr/reload",
+    "llm-pi-ai/request-headers",
+    "llm/adapters-updated",
+    "llm/models-updated",
+    "llm/stream",
+    "loader/config-update",
+    "loader/entry-init",
+    "loader/partial-dispose",
+    "loader/patch-context",
+    "loader/volatile-update",
+    "locale/change",
+    "mcp-manager/status",
+    "permission-presets/catalog-changed",
+    "plugin-manager/changed",
+    "plugin-manager/install-log",
+    "plugin-manager/install-state",
+    "plugin-manager/operation",
+    "plugin-manager/update-state",
+    "plugin-market/changed",
+    "schedule/changed",
+    "schedule/resolve-agent",
+    "session-telemetry/record",
+    "session/created",
+    "session/disposed",
+    "session/event",
+    "session/flush",
+    "settings/document-updated",
+    "skills/change",
+    "slash/input-begin-command",
+    "slash/input-consume-token",
+    "slash/input-insert-reference",
+    "slash/input-insert-text",
+    "slots/changed",
+    "subagent/end",
+    "subagent/provider-added",
+    "subagent/provider-removed",
+    "subagent/start",
+    "system-prompt/assemble",
+    "system-prompt/change",
+    "theme/change",
+    "tools/change",
+    "tools/execute",
+    "tools/post-execute",
+    "tools/pre-execute",
+    "tools/ptc-dispatch-log",
+    "tools/result",
+    "user-questions/request",
+    "web/providers-changed",
+    "webserver/index-inject",
+    "workflow/agent-end",
+    "workflow/agent-start",
+    "workflow/end",
+    "workflow/log",
+    "workflow/phase",
+    "workflow/start",
+    "working-directory/access",
+    "workspace/archive-followup-failed",
+    "workspace/archive-followup-settled",
+    "workspace/archive-notice",
+    "workspace/session-activity",
+    "workspace/session-archived",
+    "workspace/session-stop",
+    "workspace/session-unarchiving",
+    "worktree/cleanup"
+  ]
+}

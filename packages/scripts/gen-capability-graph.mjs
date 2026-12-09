@@ -1,0 +1,324 @@
+#!/usr/bin/env node
+/**
+ * G1a capability graph generator (C1 seed).
+ *
+ * Reads one capability.ts per package (entries keyed by bundle row), the
+ * platform .d.ts service/event declarations, and bundle-rows.json, then
+ * validates the row-level graph and emits capability-graph.json.
+ *
+ * Pure Node: no TypeScript compiler, no mirror dependencies.
+ *
+ * Usage:
+ *   node packages/scripts/gen-capability-graph.mjs [packagesRoot] [--check|--self-test]
+ */
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const DEFAULT_ROOT = join(HERE, '..')
+const root = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : DEFAULT_ROOT
+const check = process.argv.includes('--check')
+const selfTest = process.argv.includes('--self-test')
+const platformRoot = process.env.CGR_PLATFORM_ROOT ?? 'D:/dsh/_lab/platform-clean'
+const graphPath = join(HERE, 'capability-graph.json')
+
+const POLICIES = new Set(['required', 'optional-degraded', 'advisory', 'domain-error'])
+const EVENT_MODES = new Set(['emit', 'waterfall', 'serial', 'parallel', 'bail'])
+const SEVERITIES = new Set(['info', 'warning', 'security'])
+const ENTRY_KEYS = new Set(['requires', 'optional', 'provides', 'consumes', 'emits', 'clientSeats'])
+
+function walk(dir, out = []) {
+  if (!existsSync(dir)) return out
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'lib' || entry.name === 'dist') continue
+    const p = join(dir, entry.name)
+    if (entry.isDirectory()) walk(p, out)
+    else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) out.push(p)
+  }
+  return out
+}
+
+function packageDirs() {
+  return readdirSync(root, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && entry.name.startsWith('evolution-'))
+    .map(entry => ({ dir: entry.name, path: join(root, entry.name) }))
+    .filter(entry => existsSync(join(entry.path, 'package.json')))
+}
+
+function readCapability(file) {
+  const text = readFileSync(file, 'utf8')
+  const match = /export\s+default\s*([\s\S]*?)\s*(?:as\s+const|satisfies[\s\S]*?)?$/.exec(text)
+  if (match === null) throw new Error(file + ': no export default')
+  let body = match[1].trim()
+  body = body.replace(/\s+as\s+const\s*$/, '').replace(/\s+satisfies[\s\S]*$/, '')
+  const value = new Function('return (' + body + ')')()
+  return value
+}
+
+function interfaceBodies(text, name) {
+  const bodies = []
+  let pos = text.indexOf("declare module '@deepseek-ai/cordis'")
+  if (pos < 0) return bodies
+  while (true) {
+    const at = text.indexOf('interface ' + name, pos)
+    if (at < 0) break
+    const open = text.indexOf('{', at)
+    if (open < 0) break
+    let depth = 0
+    let close = -1
+    for (let i = open; i < text.length; i += 1) {
+      if (text[i] === '{') depth += 1
+      else if (text[i] === '}') { depth -= 1; if (depth === 0) { close = i; break } }
+    }
+    if (close < 0) break
+    bodies.push(text.slice(open + 1, close))
+    pos = close + 1
+  }
+  return bodies
+}
+function topLevelKeys(body) {
+  const keys = []
+  let depth = 0
+  for (const line of body.split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (trimmed === '' || trimmed.startsWith('*') || trimmed.startsWith('//') || trimmed.startsWith('/*')) continue
+    if (depth === 0) {
+      const match = /^['"]?([A-Za-z_$][\w$/-]*)['"]?\s*(?::|\()/.exec(trimmed)
+      if (match) keys.push(match[1])
+    }
+    for (const char of line) {
+      if (char === '{') depth += 1
+      else if (char === '}') depth -= 1
+    }
+  }
+  return keys
+}
+function walkDts(dir, out = []) {
+  if (!existsSync(dir)) return out
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === '.git') continue
+    const p = join(dir, entry.name)
+    if (entry.isDirectory()) walkDts(p, out)
+    else if (entry.name.endsWith('.d.ts') && p.split('\\').join('/').includes('/lib/types/')) out.push(p)
+  }
+  return out
+}
+function platformFacts() {
+  const services = new Set()
+  const events = new Set()
+  for (const rootDir of [join(platformRoot, 'packages'), join(platformRoot, 'vendor')]) {
+    for (const file of walkDts(rootDir)) {
+      const text = readFileSync(file, 'utf8')
+      for (const body of interfaceBodies(text, 'Context')) for (const key of topLevelKeys(body)) services.add(key)
+      for (const body of interfaceBodies(text, 'Events')) for (const key of topLevelKeys(body)) events.add(key)
+    }
+  }
+  return { services, events }
+}
+
+function rowName(row) {
+  return (row.body || []).join('\n').match(/name:\s*'([^']+)'/)?.[1] ?? null
+}
+function splitRowName(name) {
+  const at = name.indexOf('/', '@deepseek-ai/'.length)
+  if (at < 0) return { packageName: name, subpath: '.' }
+  return { packageName: name.slice(0, at), subpath: name.slice(at + 1) }
+}
+function sourceFor(pkgDir, manifest, subpath) {
+  const key = subpath === '.' ? '.' : './' + subpath.replace(/^\.\//, '')
+  const entry = (manifest.exports ?? {})[key]
+  if (entry === undefined) return null
+  const types = typeof entry === 'string' ? entry : entry.types
+  if (typeof types !== 'string') return null
+  const normalized = types.replace(/^\.\//, '')
+  const marker = 'lib/types/'
+  if (!normalized.startsWith(marker)) return null
+  const rest = normalized.slice(marker.length).replace(/\.d\.ts$/, '.ts')
+  return [
+    join(pkgDir, 'src', rest),
+    join(pkgDir, 'src', rest.replace(/\.ts$/, '/index.ts')),
+  ].find(candidate => existsSync(candidate)) ?? null
+}
+function resolveRelative(from, specifier) {
+  if (!specifier.startsWith('.')) return null
+  const base = join(dirname(from), specifier)
+  return [base, base + '.ts', join(base, 'index.ts')].find(candidate => existsSync(candidate) && statSync(candidate).isFile()) ?? null
+}
+function scanEntry(file) {
+  const files = []
+  const queue = [file]
+  while (queue.length > 0) {
+    const current = queue.pop()
+    if (files.includes(current)) continue
+    files.push(current)
+    const text = readFileSync(current, 'utf8')
+    for (const match of text.matchAll(/from\s+['"](\.[^'"]+)['"]/g)) {
+      const next = resolveRelative(current, match[1])
+      if (next !== null) queue.push(next)
+    }
+    for (const match of text.matchAll(/import\s+['"](\.[^'"]+)['"]/g)) {
+      const next = resolveRelative(current, match[1])
+      if (next !== null) queue.push(next)
+    }
+  }
+  const inject = []
+  const provides = []
+  const gets = []
+  const subscriptions = []
+  const emissions = []
+  const scoped = []
+  for (const current of files) {
+    const text = readFileSync(current, 'utf8')
+    const isEntry = current === file
+    if (isEntry) for (const match of text.matchAll(/(?:export\s+const|static)\s+inject\s*=\s*\[([^\]]*)\]/g)) {
+      for (const name of match[1].matchAll(/['"]([^'"]+)['"]/g)) if (!inject.includes(name[1])) inject.push(name[1])
+    }
+    if (isEntry) for (const match of text.matchAll(/ctx\.provide\??\.?\s*\(\s*['"]([^'"]+)['"]/g)) provides.push(match[1])
+    if (isEntry) for (const match of text.matchAll(/super\(\s*ctx\s*,\s*['"]([^'"]+)['"]\s*\)/g)) provides.push(match[1])
+    for (const match of text.matchAll(/\b(?:ctx|host|scope|ioCtx|approvalCtx)\??\.get\??\.?\s*\(\s*['"]([^'"]+)['"]/g)) gets.push(match[1])
+    for (const match of text.matchAll(/\.(?:on|once)\s*\(\s*['"]([^'"]+\/[^'"]+)['"]/g)) subscriptions.push(match[1])
+    for (const match of text.matchAll(/\.emit\s*\(\s*['"]([^'"]+\/[^'"]+)['"]/g)) emissions.push(match[1])
+    for (const match of text.matchAll(/emitEvolution\s*\(\s*[^,]+,\s*['"]([^'"]+\/[^'"]+)['"]/g)) emissions.push(match[1])
+  }
+  return { inject, provides: [...new Set(provides)], subscriptions: [...new Set(subscriptions)], emissions: [...new Set(emissions)], scoped: [...new Set(scoped)] }
+}
+
+function validateSpec(pkg, spec, errors) {
+  if (typeof spec !== 'object' || spec === null) { errors.push(pkg + ': capability is not an object'); return }
+  if (typeof spec.name !== 'string' || spec.name.length === 0) errors.push(pkg + ': name missing')
+  if (typeof spec.entries !== 'object' || spec.entries === null) { errors.push(pkg + ': entries missing'); return }
+  for (const [id, entry] of Object.entries(spec.entries)) {
+    if (typeof entry !== 'object' || entry === null) { errors.push(pkg + ': entry ' + id + ' is not an object'); continue }
+    for (const key of Object.keys(entry)) if (!ENTRY_KEYS.has(key)) errors.push(pkg + ': entry ' + id + ' unknown key ' + key)
+    for (const key of ['requires', 'provides', 'emits', 'clientSeats']) {
+      if (!Array.isArray(entry[key]) || entry[key].some(item => typeof item !== 'string')) errors.push(pkg + ': entry ' + id + ' ' + key + ' must be string[]')
+      if (new Set(entry[key]).size !== entry[key].length) errors.push(pkg + ': entry ' + id + ' ' + key + ' has duplicates')
+    }
+    if (typeof entry.optional !== 'object' || entry.optional === null) errors.push(pkg + ': entry ' + id + ' optional missing')
+    else for (const [name, policy] of Object.entries(entry.optional)) {
+      if (typeof policy !== 'object' || policy === null) { errors.push(pkg + ': optional ' + name + ' is not an object'); continue }
+      if (!POLICIES.has(policy.policy) || policy.policy === 'required') errors.push(pkg + ': optional ' + name + ' invalid policy')
+      if (typeof policy.reason !== 'string' || policy.reason.length === 0) errors.push(pkg + ': optional ' + name + ' reason missing')
+      if (!SEVERITIES.has(policy.severity)) errors.push(pkg + ': optional ' + name + ' invalid severity')
+    }
+    if (typeof entry.consumes !== 'object' || entry.consumes === null) errors.push(pkg + ': entry ' + id + ' consumes missing')
+    else for (const [name, policy] of Object.entries(entry.consumes)) {
+      if (!EVENT_MODES.has(policy.mode) || !POLICIES.has(policy.policy)) errors.push(pkg + ': consumes ' + name + ' mode/policy invalid')
+    }
+  }
+}
+
+if (selfTest) {
+  const errors = []
+  validateSpec('fixture', { name: 'x', entries: { e: { requires: ['a'], optional: {}, provides: [], consumes: {}, emits: [], clientSeats: [] } } }, errors)
+  if (errors.length !== 0) { console.error('self-test valid fixture failed', errors); process.exit(1) }
+  const bad = []
+  validateSpec('fixture', { name: 'x', entries: { e: { requires: ['a'], optional: { fs: { policy: 'optional-degraded', reason: 'x', severity: 'info' } }, provides: [], consumes: {}, emits: [], clientSeats: [] } } }, bad)
+  if (bad.length !== 0) { console.error('self-test allowed valid optional', bad); process.exit(1) }
+  const missingPolicy = []
+  validateSpec('fixture', { name: 'x', entries: { e: { requires: [], optional: { fs: { reason: 'x', severity: 'info' } }, provides: [], consumes: {}, emits: [], clientSeats: [] } } }, missingPolicy)
+  if (missingPolicy.length === 0) { console.error('self-test missed missing policy'); process.exit(1) }
+  console.log('gen-capability-graph --self-test: OK')
+  process.exit(0)
+}
+
+const packageEntries = packageDirs()
+const bundle = JSON.parse(readFileSync(join(HERE, 'bundle-rows.json'), 'utf8')).rows
+const rows = Object.values(bundle).map(row => ({ id: row.id, name: rowName(row) })).filter(row => row.name !== null)
+const platform = platformFacts()
+const errors = []
+const specs = new Map()
+for (const pkg of packageEntries) {
+  const capPath = join(pkg.path, 'capability.ts')
+  if (!existsSync(capPath)) { errors.push(pkg.dir + ': missing capability.ts'); continue }
+  const spec = readCapability(capPath)
+  specs.set(pkg.dir, spec)
+  validateSpec(pkg.dir, spec, errors)
+}
+
+const packageByName = new Map(packageEntries.map(entry => [JSON.parse(readFileSync(join(entry.path, 'package.json'), 'utf8')).name, entry]))
+const rowByPackage = new Map()
+const providerOwners = new Map()
+for (const row of rows) {
+  const { packageName, subpath } = splitRowName(row.name)
+  const pkg = packageByName.get(packageName)
+  if (pkg === undefined) { errors.push(row.id + ': package not found ' + packageName); continue }
+  const spec = specs.get(pkg.dir)
+  if (spec === undefined) continue
+  if (!(row.id in spec.entries)) { errors.push(pkg.dir + ': row ' + row.id + ' has no capability entry'); continue }
+  rowByPackage.set(pkg.dir, [...(rowByPackage.get(pkg.dir) ?? []), row.id])
+  const entry = spec.entries[row.id]
+  const manifest = JSON.parse(readFileSync(join(pkg.path, 'package.json'), 'utf8'))
+  const source = sourceFor(pkg.path, manifest, subpath)
+  if (source === null) { errors.push(row.id + ': no source entry for ' + subpath); continue }
+  const actual = scanEntry(source)
+  if (JSON.stringify([...entry.requires].sort()) !== JSON.stringify([...actual.inject].sort())) {
+    errors.push(pkg.dir + '/' + row.id + ': declared inject ' + JSON.stringify(entry.requires) + ' != source ' + JSON.stringify(actual.inject))
+  }
+  for (const dep of actual.scoped) {
+    if (!entry.requires.includes(dep) && !(dep in entry.optional)) errors.push(pkg.dir + '/' + row.id + ': ctx.inject dependency ' + dep + ' is neither requires nor optional')
+  }
+  for (const name of entry.provides) {
+    if (!actual.provides.includes(name)) errors.push(pkg.dir + '/' + row.id + ': declares provide ' + name + ' but source does not')
+    if (providerOwners.has(name)) errors.push('duplicate provider ' + name + ': ' + providerOwners.get(name) + ' and ' + row.id)
+    providerOwners.set(name, row.id)
+  }
+}
+for (const pkg of packageEntries) {
+  const spec = specs.get(pkg.dir)
+  if (spec === undefined) continue
+  const declaredRows = Object.keys(spec.entries).sort()
+  const expectedRows = [...(rowByPackage.get(pkg.dir) ?? [])].sort()
+  if (JSON.stringify(declaredRows) !== JSON.stringify(expectedRows)) errors.push(pkg.dir + ': entries ' + JSON.stringify(declaredRows) + ' != rows ' + JSON.stringify(expectedRows))
+}
+const providers = new Set([...platform.services, ...providerOwners.keys()])
+const familyEvents = new Set()
+for (const pkg of packageEntries) {
+  const spec = specs.get(pkg.dir)
+  if (spec === undefined) continue
+  for (const entry of Object.values(spec.entries)) {
+    for (const name of entry.emits) familyEvents.add(name)
+    for (const name of Object.keys(entry.consumes)) familyEvents.add(name)
+  }
+}
+const knownEvents = new Set([...platform.events, ...familyEvents])
+for (const [pkg, spec] of specs) {
+  for (const [id, entry] of Object.entries(spec.entries)) {
+    for (const name of entry.requires) if (!providers.has(name)) errors.push(pkg + '/' + id + ': requires unknown provider ' + name)
+    for (const [name, policy] of Object.entries(entry.optional)) {
+      if (!providers.has(name)) errors.push(pkg + '/' + id + ': optional unknown provider ' + name)
+      if (policy.policy === 'required') errors.push(pkg + '/' + id + ': optional ' + name + ' uses required policy')
+    }
+    for (const name of Object.keys(entry.consumes)) if (!knownEvents.has(name)) errors.push(pkg + '/' + id + ': unknown consumed event ' + name)
+    for (const name of entry.emits) if (!knownEvents.has(name)) errors.push(pkg + '/' + id + ': unknown emitted event ' + name)
+  }
+}
+
+const graph = {
+  schemaVersion: 1,
+  provisional: true,
+  baseline: { familyVersion: '0.66.1', familyCommit: '111eece71', platformLine: '0.2.2-rc.5', platformServices: platform.services.size, platformEvents: platform.events.size },
+  packages: packageEntries.map(pkg => ({
+    dir: pkg.dir,
+    name: specs.get(pkg.dir)?.name ?? pkg.dir,
+    entries: specs.get(pkg.dir)?.entries ?? {},
+  })),
+  rows,
+  providers: [...providers].sort(),
+  events: [...knownEvents].sort(),
+}
+const rendered = JSON.stringify(graph, null, 2) + '\n'
+if (errors.length > 0) {
+  console.error('gen-capability-graph: ' + errors.length + ' problem(s)')
+  for (const error of errors.slice(0, 50)) console.error('  - ' + error)
+  process.exit(1)
+}
+if (check) {
+  if (!existsSync(graphPath)) { console.error('gen-capability-graph: missing ' + graphPath); process.exit(1) }
+  if (readFileSync(graphPath, 'utf8') !== rendered) { console.error('gen-capability-graph: capability-graph.json is stale (run without --check)'); process.exit(1) }
+  console.log('gen-capability-graph --check: OK (' + graph.packages.length + ' packages, ' + rows.length + ' rows, ' + providers.size + ' providers)')
+  process.exit(0)
+}
+writeFileSync(graphPath, rendered)
+console.log('gen-capability-graph: wrote ' + graphPath + ' (' + rows.length + ' rows, ' + providers.size + ' providers)')
