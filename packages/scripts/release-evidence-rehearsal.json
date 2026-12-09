@@ -1,13 +1,13 @@
 {
- "familyVersion": "0.66.0",
+ "familyVersion": "0.66.1",
  "spikes": [
   {
    "face": "web",
    "hostVersion": "0.2.2-rc.5",
-   "familyVersion": "0.66.0",
+   "familyVersion": "0.66.1",
    "startedAt": "2026-12-05T11:10:30.497Z",
-   "artifactSha256": "d5fa9966a2d0628d05130394ec56b3eae9a4c3c65454143da721358cdde5673e",
-   "commit": "69a6baee55e432dcb408f40eb010b8a90ee81078",
+   "artifactSha256": "aa9a04e1b05e5c56d68479172f366a13083b534ff648d68e7a1e13204ee756b6",
+   "commit": "fe9347c5be775880dff575d378591d4a7ae4496e",
    "spike": "S1",
    "verdict": "pass",
    "readings": {
@@ -15,9 +15,9 @@
     "skillHistoryBytes": 21,
     "threeReadsStable": true,
     "readMs": [
-     67,
-     3,
-     2
+     9,
+     14,
+     3
     ],
     "ownerStatus": 200
    }
@@ -25,10 +25,10 @@
   {
    "face": "web",
    "hostVersion": "0.2.2-rc.5",
-   "familyVersion": "0.66.0",
+   "familyVersion": "0.66.1",
    "startedAt": "2026-12-05T11:10:30.497Z",
-   "artifactSha256": "d5fa9966a2d0628d05130394ec56b3eae9a4c3c65454143da721358cdde5673e",
-   "commit": "69a6baee55e432dcb408f40eb010b8a90ee81078",
+   "artifactSha256": "aa9a04e1b05e5c56d68479172f366a13083b534ff648d68e7a1e13204ee756b6",
+   "commit": "fe9347c5be775880dff575d378591d4a7ae4496e",
    "spike": "S2",
    "verdict": "pass",
    "readings": {
@@ -36,9 +36,9 @@
     "anonymous": 401,
     "anonymousBody": "unauthorized",
     "diagnosticsReadMs": [
-     66,
-     11,
-     2
+     64,
+     14,
+     18
     ],
     "carrier": "connection.fetch"
    }
@@ -46,26 +46,26 @@
   {
    "face": "web",
    "hostVersion": "0.2.2-rc.5",
-   "familyVersion": "0.66.0",
+   "familyVersion": "0.66.1",
    "startedAt": "2026-12-05T11:10:30.497Z",
-   "artifactSha256": "d5fa9966a2d0628d05130394ec56b3eae9a4c3c65454143da721358cdde5673e",
-   "commit": "69a6baee55e432dcb408f40eb010b8a90ee81078",
+   "artifactSha256": "aa9a04e1b05e5c56d68479172f366a13083b534ff648d68e7a1e13204ee756b6",
+   "commit": "fe9347c5be775880dff575d378591d4a7ae4496e",
    "spike": "S3",
    "verdict": "pass",
    "readings": {
     "diagnosticsSchemaVersion": 2,
     "facts": 7,
     "runtime": 8,
-    "familyVersion": "0.66.0"
+    "familyVersion": "0.66.1"
    }
   },
   {
    "face": "headless",
    "hostVersion": "0.2.2-rc.5",
-   "familyVersion": "0.66.0",
+   "familyVersion": "0.66.1",
    "startedAt": "2026-12-05T11:10:45.000Z",
-   "artifactSha256": "d5fa9966a2d0628d05130394ec56b3eae9a4c3c65454143da721358cdde5673e",
-   "commit": "69a6baee55e432dcb408f40eb010b8a90ee81078",
+   "artifactSha256": "aa9a04e1b05e5c56d68479172f366a13083b534ff648d68e7a1e13204ee756b6",
+   "commit": "fe9347c5be775880dff575d378591d4a7ae4496e",
    "spike": "S4",
    "verdict": "pass",
    "readings": {
@@ -86,10 +86,10 @@
   "covered": 52,
   "total": 52,
   "planned": false,
-  "source": "verify-traceability --strict at a9cda8195",
-  "measuredCommit": "da564b318d2cf3a0bee08208010aac380946cf3c"
+  "source": "verify-traceability --strict at fe9347c5be775880dff575d378591d4a7ae4496e",
+  "measuredCommit": "fe9347c5be775880dff575d378591d4a7ae4496e"
  },
- "generatedAt": "2026-12-05T11:11:29.368Z",
+ "generatedAt": "2026-12-09T11:40:00.000Z",
  "cohort": {
   "versions": [
    "0.2.2-rc.5"
@@ -110,5 +110,5 @@
    }
   ]
  },
- "note": "0.65.0 final candidate: S1-S3 re-measured on lab-g8e (20 packages, diagnostics family=0.65.0); S4 lifecycle flags from the full suite specs; artifactSha256 from the v0.65.0 CI pack artifact."
+ "note": "S1-S3 measured on the 0.66.1 tarball fresh web host (D:/dsh/_lab/g20-0661); S4 host-routes/s4-hmr specs green on the same source. Dist artifact aa9a04…56b6 from the 0.66.1 pack job."
 }
