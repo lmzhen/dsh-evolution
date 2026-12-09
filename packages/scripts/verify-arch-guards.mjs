@@ -255,7 +255,9 @@
  *   N32. a `ctx.<service>` PROPERTY read must be declared — the plugin's `inject` (module export or
  *        `static inject` on a Service class) or the sanctioned optional form `ctx.get(<service>)`.
  *        `ctx.<name>` is topology-sensitive (it resolves through the declaring fiber), so an
- *        undeclared read is a dependency nobody can see (A105 / 6-6).
+ *        undeclared read is a dependency nobody can see (A105 / 6-6). A cast-property read
+ *        (`(ctx as ... { fs?: ... }).fs`) and an indexed read (`ctx['fs']`) are the same accessor
+ *        and are judged too (SYS-G18-OPTIONAL-SERVICE).
  *   N33. every `evolution/*` event DECLARES its cordis dispatch mode (`@mode emit|waterfall|serial|parallel|bail`)
  *        in the docblock above the declaration, and the declaration agrees with the dispatch site. The
  *        list is not restated: it comes from the fact's home (`evolution-core/README.md`,
@@ -545,10 +547,23 @@ function serviceReadViolationsFrom(serviceTableText, sources) {
     for (const [index, line] of text.split(/\r?\n/).entries()) {
       const trimmed = line.trim()
       if (trimmed.startsWith('*') || trimmed.startsWith('//') || trimmed.startsWith('/*')) continue
-      for (const match of line.matchAll(/\bctx\.([A-Za-z_$][\w$]*)/g)) {
-        if (!services.has(match[1])) continue
-        if (deps.has(match[1])) continue
-        out.push(`${rel}:${index + 1}: reads ctx.${match[1]} but the file declares no such dependency — declare it in \`inject\` (module export or \`static inject\`), or read it optionally with ctx.get('${match[1]}') (rule N32)`)
+      // A service read is not always spelled `ctx.<name>`: a cast
+      // (`(ctx as Context & { fs?: ... }).fs`) or an indexed read
+      // (`ctx['fs']`) reaches the same Cordis service accessor. Those forms
+      // skipped the rule entirely (SYS-G18-OPTIONAL-SERVICE).
+      const names = new Set()
+      for (const re of [
+        /\bctx\.([A-Za-z_$][\w$]*)/g,
+        /\bctx\?\.([A-Za-z_$][\w$]*)/g,
+        /\(\s*ctx\s+as\s+[^)]*\)\s*\.\s*([A-Za-z_$][\w$]*)/g,
+        /\bctx\s*\[\s*['"]([A-Za-z_$][\w$]*)['"]\s*\]/g,
+      ]) {
+        for (const match of line.matchAll(re)) names.add(match[1])
+      }
+      for (const name of names) {
+        if (!services.has(name)) continue
+        if (deps.has(name)) continue
+        out.push(`${rel}:${index + 1}: reads ctx.${name} but the file declares no such dependency — declare it in \`inject\` (module export or \`static inject\`), or read it optionally with ctx.get('${name}') (rule N32)`)
       }
     }
   }
@@ -1969,6 +1984,9 @@ const PROFILES_LITERAL_RE = /['"]profiles[\\/]/
       && serviceReadViolationsFrom("{ service: 'tools', feature: 'x', side: 'host' }", [{ rel: 'a/src/x.ts', text: "export const inject = ['tools']\nconst t = ctx.tools" }]).length === 0
       && serviceReadViolationsFrom("{ service: 'tools', feature: 'x', side: 'host' }", [{ rel: 'a/src/x.ts', text: "static inject = ['tools']\nconst t = ctx.tools" }]).length === 0
       && serviceReadViolationsFrom("{ service: 'tools', feature: 'x', side: 'host' }", [{ rel: 'a/src/x.ts', text: "const seat = ctx.get('tools')\n// ctx.tools in prose only" }]).length === 0
+      && serviceReadViolationsFrom("{ service: 'fs', feature: 'x', side: 'host' }", [{ rel: 'a/src/x.ts', text: "const seat = (ctx as Context & { fs?: Seat }).fs" }]).some(message => message.includes('ctx.fs'))
+      && serviceReadViolationsFrom("{ service: 'fs', feature: 'x', side: 'host' }", [{ rel: 'a/src/x.ts', text: "const seat = ctx['fs']" }]).some(message => message.includes('ctx.fs'))
+      && serviceReadViolationsFrom("{ service: 'fs', feature: 'x', side: 'host' }", [{ rel: 'a/src/x.ts', text: "export const inject = ['fs']\nconst seat = (ctx as Context & { fs?: Seat }).fs" }]).length === 0
       && serviceReadViolationsFrom('// no table rows', []).length === 1],
     ['N33', () => eventModeViolationsFrom('| `evolution/x` | emit (notification) | p |', [{ rel: 'a/src/x.ts', text: "'evolution/x'(event: E): void" }]).some(message => message.includes('carries no @mode'))
       && eventModeViolationsFrom('| `evolution/x` | emit (notification) | p |', [{ rel: 'a/src/x.ts', text: "/**\n * @mode emit\n */\n'evolution/x'(event: E): void" }, { rel: 'b/src/y.ts', text: "ctx.emit('evolution/x', e)" }]).length === 0

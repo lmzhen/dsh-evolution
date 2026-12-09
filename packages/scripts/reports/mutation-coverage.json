@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedBy": "packages/scripts/verify-mutations.mjs --probes",
-  "generatedAt": "2026-12-08T18:26:23.193Z",
+  "generatedAt": "2026-12-09T11:14:16.844Z",
   "records": [
     {
       "probe": "beh-approval-owner-audit",
@@ -11,8 +11,8 @@
     },
     {
       "probe": "beh-doctor-view",
-      "signature": "65ce869f551aacd6dcee80313518a1c63a6fb51c9bf64763bb478ccc19af85cb",
-      "provenAt": "2026-12-08T06:09:39.679Z",
+      "signature": "1b810f7fa6d73a52a80f72d5127fedd6e12685db7e81fdee19b3c3b0af50d9f7",
+      "provenAt": "2026-12-09T11:14:16.835Z",
       "tree": "overlay"
     },
     {

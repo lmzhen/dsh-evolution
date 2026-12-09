@@ -484,7 +484,7 @@ class PtcProbeRuntime extends PtcRuntime {
     return { ...request, cwd: request.cwd ?? process.cwd(), timeoutMs: request.timeoutMs ?? null }
   }
   async run(spec: PtcRunSpec): Promise<PtcRunResult> {
-    const namespace = spec.bindings.find(entry => entry.global === 'tools')
+    const namespace = spec.bindings.find((entry: { global?: string }) => entry.global === 'tools')
     if (namespace === undefined) return { logs: [], error: { kind: 'exception', message: 'no tools namespace' } }
     const value = await namespace.functions['skill']!({ name: 'ptc-read' })
     return { value, logs: [] }

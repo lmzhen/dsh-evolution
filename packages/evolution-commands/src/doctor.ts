@@ -262,7 +262,7 @@ export interface DoctorReport {
    * still written, and E3 rows whose owner publishes no user layer here. Empty
    * when the settings service is absent (nothing to compare). */
   paramIssues: string[]
-  /** O-2 (S3.4/A99): the family probes 26 platform services optionally — the platform has no
+  /** O-2 (S3.4/A99): the family probes platform services optionally — the platform has no
    * formalized optional dependency, so an ABSENT one is a silent downgrade and this section is the
    * only place a reader learns about it. Empty (and therefore not rendered) is the healthy answer. */
   capabilityAbsence: readonly PlatformServiceProbe[]

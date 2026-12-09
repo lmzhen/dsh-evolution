@@ -213,7 +213,7 @@ it('records the accumulated usage/trace ledger when the review times out', { tim
     registerAdapter(h.ctx, [{
       hangAfter: [{ type: 'usage', usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0 } }],
     }])
-    const completed: Array<{ status?: string; requests?: number; usage?: unknown; trace?: unknown; cacheMiss?: unknown; error?: unknown }> = []
+    const completed: Array<{ status?: string; partialReason?: string; requests?: number; usage?: unknown; trace?: unknown; cacheMiss?: unknown; error?: unknown }> = []
     h.ctx.on('evolution/review-completed' as never, ((event: { status?: string }) => { completed.push(event) }) as never)
     h.appendHeader(h.agent)
     h.emitTurn()

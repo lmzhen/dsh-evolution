@@ -1,7 +1,7 @@
 /**
  * Every platform service the family reaches for with `ctx.get`, and what degrades without it.
  *
- * O-2 (v46 audit): the family probes 25 platform services optionally — the platform has no
+ * O-2 (v46 audit): the family probes the platform's optional services — the platform has no
  * formalized "optional dependency", so an ABSENT service is a silent downgrade and the diagnostic
  * surface is the only place a reader can learn about it. `/evolution doctor` used to judge six of
  * them; this table is the single source it judges the rest from, and the arch guard cross-checks it
@@ -39,6 +39,7 @@ export const PLATFORM_SERVICE_PROBES: readonly PlatformServiceProbe[] = Object.f
   { service: 'evolutionReplay', feature: '/evolution replay', side: 'host' },
   { service: 'evolutionState', feature: 'the state facade behind activity and replay', side: 'host' },
   { service: 'evolutionStore', feature: 'the unified MVCC query/command service for v2 surfaces', side: 'host' },
+  { service: 'fs', feature: 'byte and version reads behind skill observations and platform io', side: 'host' },
   { service: 'llm', feature: 'the curator one-shot review model call', side: 'host' },
   { service: 'memory', feature: 'the cross-session memory store (review and learning-graph reads)', side: 'host' },
   { service: 'pluginInventory', feature: 'the plugin inventory view', side: 'host' },

@@ -389,6 +389,20 @@ function hostRuntimeVersion(): string | undefined {
 }
 
 /**
+ * The optional profile-context seat, read through the sanctioned optional probe.
+ *
+ * A `(ctx as ...).profileContext` property read throws on a plugin fiber when the
+ * launcher row did not inject it; `ctx.get` is the only safe absence probe.
+ * @param ctx - the host context.
+ * @returns the raw seat shape, or undefined when no profile is mounted.
+ */
+function profileContextSeat(ctx: Context): { readonly dir?: unknown; readonly installAnchor?: unknown } | undefined {
+  // platform-declaration anchor: the platform's `profileContext` service is
+  // declared in core PLATFORM_SERVICE_PROBES.
+  return ctx.get('profileContext')
+}
+
+/**
  * The family's bundle names, read from the profile's own two manifests.
  *
  * `pluginManager.listBundles()` resolves plugin metadata for EVERY bundle on every call (~10 module
@@ -400,7 +414,7 @@ function hostRuntimeVersion(): string | undefined {
  * @returns the family bundle names, or undefined when the profile context is unavailable.
  */
 function familyBundlesFromProfile(ctx: Context): readonly string[] | undefined {
-  const profile = (ctx as unknown as { profileContext?: { readonly dir?: unknown; readonly installAnchor?: unknown } }).profileContext
+  const profile = profileContextSeat(ctx)
   if (typeof profile?.dir !== 'string' || typeof profile?.installAnchor !== 'string') return undefined
   try {
     const manifest = JSON.parse(readFileSync(join(profile.dir, 'package.json'), 'utf8')) as {
@@ -424,7 +438,7 @@ function familyBundlesFromProfile(ctx: Context): readonly string[] | undefined {
 
 /** Only the SELECTED profile bundles: the runtime form, without installed-but-disabled deps. */
 function selectedFamilyBundlesFromProfile(ctx: Context): readonly string[] | undefined {
-  const profile = (ctx as unknown as { profileContext?: { readonly dir?: unknown } }).profileContext
+  const profile = profileContextSeat(ctx)
   if (typeof profile?.dir !== 'string') return undefined
   try {
     const manifest = JSON.parse(readFileSync(join(profile.dir, 'package.json'), 'utf8')) as {

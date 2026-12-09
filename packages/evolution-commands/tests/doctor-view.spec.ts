@@ -276,7 +276,7 @@ describe('assembleDoctorInputs: the live soft probes (measured on the isolated 0
     const ctx = new Context()
     ctx.provide('agentPresets', { list: async () => [] })
     ctx.provide('pluginManager', { listBundles })
-    ;(ctx as unknown as { profileContext: unknown }).profileContext = { dir, installAnchor: installation }
+    ;(ctx.provide as unknown as (name: string, value: unknown) => void).call(ctx, 'profileContext', { dir, installAnchor: installation })
     const assembled = await assembleDoctorInputs(ctx, { now: new Date('2026-10-19T00:00:00.000Z') })
     expect(listBundles).not.toHaveBeenCalled()
     expect(assembled.form).toMatchObject({ id: 'full', confidence: 'declared' })
@@ -287,10 +287,10 @@ describe('assembleDoctorInputs: the live soft probes (measured on the isolated 0
     const ctx = new Context()
     ctx.provide('agentPresets', { list: async () => [] })
     ctx.provide('pluginManager', { listBundles })
-    ;(ctx as unknown as { profileContext: unknown }).profileContext = {
+    ;(ctx.provide as unknown as (name: string, value: unknown) => void).call(ctx, 'profileContext', {
       dir: join(tmpdir(), 'no-such-profile-directory'),
       installAnchor: join(tmpdir(), 'no-such-installation.json'),
-    }
+    })
     const assembled = await assembleDoctorInputs(ctx, { now: new Date('2026-10-19T00:00:00.000Z') })
     expect(listBundles).toHaveBeenCalled()
     expect(assembled.form).toMatchObject({ id: 'full', confidence: 'declared' })

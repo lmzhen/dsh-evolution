@@ -1,3 +1,10 @@
+## 0.66.1 (2026-12-09) — issue #31 hotfix：可选平台服务读取不再注入宿主
+
+- SYS-G18-OPTIONAL-SERVICE：`skill-observations` 的 `fs` 从 `(ctx as ...).fs` 改为 `ctx.get('fs')`；`fs` 登记进 `PLATFORM_SERVICE_PROBES`，doctor 可报告其能力缺失。
+- `session/event` 观察路径补同步 `try/catch` 与异步 `.catch()`：观察失败不得让 `Session.commit` 变成宿主 fatal；`fs/observed` 保持非抛出。
+- N32 门禁扩展：`(ctx as ...).<service>`、`ctx['<service>']`、optional 链读取都按服务依赖检查；新增 plugin-fiber 兄弟 provider 回归测试（旧代码红，修复后绿）。
+- 同类修复：doctor 的 `profileContext` 读取改走 `ctx.get`；测试夹具改为真实 `provide` 语义。
+- 证据：targeted 328/328；full/local/ci-static/ci-release 见 release artifacts；tag v0.66.1 + registry fresh profile 验收。
 ## 0.66.0 (2026-12-08) — 106 P1 全关、P2 处置、SYS 收口与真实宿主门
 
 - 0.66 架构/实现优化：106 条 P1 全部关闭（含 G1–G15 分组交付）；167 条 P2 逐条处置。

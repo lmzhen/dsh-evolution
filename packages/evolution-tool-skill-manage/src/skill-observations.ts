@@ -8,7 +8,7 @@
  * no lock, and no version reinterpretation live here.
  *
  * G04: the handler itself stays synchronous (the platform rejects a throwing
- * observer), but all byte/version work goes through `ctx.fs` on a queued task.
+ * observer), but all byte/version work goes through the optional `fs` probe on a queued task.
  * The version string is the platform's `FsVersion`; this package never derives
  * one from `stat` fields.
  *
@@ -23,7 +23,7 @@ import { parseFrontmatter, SkillObservationStore, skillIdentityFromTargetKey, sk
 /** Actor shape the platform carries on `fs/observed`. */
 type ObservationActor = { agent?: { session?: object } } | undefined
 
-/** The platform filesystem surface this listener consumes (structurally `ctx.fs`). */
+/** The platform filesystem surface this listener consumes through the optional `fs` probe. */
 type ObservationFs = Pick<FileSystem, 'readText' | 'stat' | 'resolve'>
 
 interface SkillResultEventData {
@@ -43,7 +43,12 @@ function resultText(content: unknown): string {
 }
 
 function observationFs(ctx: Context): ObservationFs | undefined {
-  return (ctx as Context & { fs?: ObservationFs }).fs
+  // platform-declaration anchor: the platform's `fs` service is declared in
+  // core PLATFORM_SERVICE_PROBES. This row deliberately does not inject it: the
+  // observation is advisory and a host mounted without fs must keep loading.
+  // A property read on a plugin fiber throws instead of returning undefined,
+  // so the optional probe goes through ctx.get.
+  return ctx.get('fs')
 }
 
 /**
@@ -86,18 +91,25 @@ export function installSkillObservationListener(ctx: Context, root: string, stor
   ctx.effect(() => () => store.clear(), 'tool-skill-manage.skill-observations')
   const dispatchBySession = new WeakMap<object, ToolDispatchNormalizer>()
   platformEvents(ctx).on('session/event', (session, event) => {
-    if (!sessionAudited(ctx, String((session as { id?: unknown }).id ?? ''), false)) return
-    let dispatches = dispatchBySession.get(session)
-    if (dispatches === undefined) {
-      dispatches = new ToolDispatchNormalizer()
-      dispatchBySession.set(session, dispatches)
+    // This handler runs inside Session.commit: an exception or an unhandled
+    // rejection here becomes host-fatal. Observation is advisory on this path
+    // exactly as it is on fs/observed.
+    try {
+      if (!sessionAudited(ctx, String((session as { id?: unknown }).id ?? ''), false)) return
+      let dispatches = dispatchBySession.get(session)
+      if (dispatches === undefined) {
+        dispatches = new ToolDispatchNormalizer()
+        dispatchBySession.set(session, dispatches)
+      }
+      const scope = String((session as { id?: unknown }).id ?? '')
+      dispatches.advance(event, scope)
+      const signal = dispatches.settledSignalOf(event, scope)
+      if (signal === null || signal.name !== 'skill' || signal.ok !== true) return
+      const data = event.data as SkillResultEventData | undefined
+      void recordSkillToolRead(ctx, store, root, session, resultText(data?.message?.content)).catch(() => {})
+    } catch {
+      // A usage metric must never fail the tool batch that produced it.
     }
-    const scope = String((session as { id?: unknown }).id ?? '')
-    dispatches.advance(event, scope)
-    const signal = dispatches.settledSignalOf(event, scope)
-    if (signal === null || signal.name !== 'skill' || signal.ok !== true) return
-    const data = event.data as SkillResultEventData | undefined
-    void recordSkillToolRead(ctx, store, root, session, resultText(data?.message?.content))
   })
   platformEvents(ctx).on('fs/observed', (fsTarget, observation: FsObservation, actor) => {
     // The platform requires this handler to be synchronous and non-throwing.
