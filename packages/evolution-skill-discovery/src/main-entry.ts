@@ -55,7 +55,7 @@ export const name = 'evolution-skill-discovery'
 // `inject = ['evolutionActivationReady']` wait, so `mode: on` still waits for the
 // settled medium and `mode: off` no longer does. The old single static list required
 // every service in both modes.
-export const inject = ['skills', 'workingDirectory', 'tools', 'evolutionIo']
+export { inject } from './main-entry.inject.generated.ts'
 
 export class PlatformSource implements SkillIndexSource {
   private readonly ctx: Context
