@@ -248,7 +248,7 @@ jobs:
       - name: Bind the tag tree to the measured family tree
         shell: bash
         run: |
-          MEASURED_COMMIT="$(node -e "const r=require('./packages/evolution/scripts/release-evidence-rehearsal.json'); const c=[...new Set((r.spikes??[]).map(s=>s.commit))]; if(c.length!==1) { console.error('rehearsal spikes must share one measured commit'); process.exit(1) } process.stdout.write(c[0])")"
+          MEASURED_COMMIT="$(node -e "const r=require('./packages/scripts/release-evidence-rehearsal.json'); const c=[...new Set((r.spikes??[]).map(s=>s.commit))]; if(c.length!==1) { console.error('rehearsal spikes must share one measured commit'); process.exit(1) } process.stdout.write(c[0])")"
           MEASURED_COMMIT="$(git rev-parse --verify "$MEASURED_COMMIT^{commit}")"
           if ! git diff --quiet "$MEASURED_COMMIT" "$GITHUB_SHA" -- 'packages/evolution-*' 'packages/scripts' ':!packages/scripts/release-evidence-rehearsal.json' package.json platform-line.json; then
             echo "release: tag tree changed family sources since the measured commit $MEASURED_COMMIT" >&2
@@ -364,7 +364,7 @@ jobs:
       - name: Bind the tag tree to the measured family tree
         shell: bash
         run: |
-          MEASURED_COMMIT="$(node -e "const r=require('./packages/evolution/scripts/release-evidence-rehearsal.json'); const c=[...new Set((r.spikes??[]).map(s=>s.commit))]; if(c.length!==1) { console.error('rehearsal spikes must share one measured commit'); process.exit(1) } process.stdout.write(c[0])")"
+          MEASURED_COMMIT="$(node -e "const r=require('./packages/scripts/release-evidence-rehearsal.json'); const c=[...new Set((r.spikes??[]).map(s=>s.commit))]; if(c.length!==1) { console.error('rehearsal spikes must share one measured commit'); process.exit(1) } process.stdout.write(c[0])")"
           MEASURED_COMMIT="$(git rev-parse --verify "$MEASURED_COMMIT^{commit}")"
           if ! git diff --quiet "$MEASURED_COMMIT" "$GITHUB_SHA" -- 'packages/evolution-*' 'packages/scripts' ':!packages/scripts/release-evidence-rehearsal.json' package.json platform-line.json; then
             echo "release: tag tree changed family sources since the measured commit $MEASURED_COMMIT" >&2
@@ -387,7 +387,7 @@ jobs:
           export EVIDENCE_GENERATED_AT
 
           node packages/evolution/scripts/assemble-release-evidence.mjs packages/evolution/dist/release-evidence.json \
-            --rehearsal packages/evolution/scripts/release-evidence-rehearsal.json \
+            --rehearsal packages/scripts/release-evidence-rehearsal.json \
             --cohort-evidence "$RUNNER_TEMP/cohort-evidence/cohort-evidence.json" \
             --measured-commit "$MEASURED_COMMIT" \
             --dist packages/evolution/dist \
