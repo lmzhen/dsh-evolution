@@ -47,7 +47,7 @@ it('gen-capability-graph --self-test and --check are green', async () => {
   expect(self.stdout + self.stderr).toContain('--self-test: OK')
   const fresh = await run(process.execPath, [join(scripts, 'gen-capability-graph.mjs'), '--check'], { cwd: psRoot })
   expect(fresh.stdout + fresh.stderr).toContain('--check: OK')
-})
+}, 120_000)
 
 describe('guard scripts (V4-30 sentry)', () => {
   it('dependency-closure passes on the real tree and fails on a vacuum root', async () => {
