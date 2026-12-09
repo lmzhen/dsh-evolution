@@ -1061,6 +1061,7 @@
         "evolution-core::tests/state/domain/domain.spec.ts",
         "evolution-core::tests/state/domain/provider-consistency.spec.ts",
         "evolution-curator::tests/boundary.spec.ts",
+        "evolution-host::tests/capability-graph.spec.ts",
         "evolution-host::tests/dependency-contract.spec.ts",
         "evolution-host::tests/guard-scripts.spec.ts",
         "evolution-host::tests/host-composition.spec.ts",
@@ -2130,6 +2131,7 @@
         "evolution-curator::tests/unit-undo-e2e.spec.ts",
         "evolution-curator::tests/unit-undo-plan.spec.ts",
         "evolution-host::tests/bundle-mutual-exclusion.spec.ts",
+        "evolution-host::tests/capability-graph.spec.ts",
         "evolution-host::tests/decide-requires.spec.ts",
         "evolution-host::tests/dependency-contract.spec.ts",
         "evolution-host::tests/dial-reference.spec.ts",
@@ -2557,7 +2559,7 @@
     },
     "ci-only": {
       "gates": 11,
-      "specs": 69
+      "specs": 70
     },
     "full(ci=off)": {
       "gates": 70,
@@ -2565,12 +2567,12 @@
     },
     "full(ci=on)": {
       "gates": 81,
-      "specs": 591
+      "specs": 592
     }
   },
   "specs": {
-    "total": 591,
-    "marked": 591,
+    "total": 592,
+    "marked": 592,
     "unmarked": 0
   }
 }

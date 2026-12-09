@@ -19,7 +19,7 @@ export const name = 'tool-memory'
 const DEFAULT_ENTRY_PREVIEW_CHARS = MEMORY_ENTRY_PREVIEW_GRAPHEMES
 
 
-export const inject = ['tools', 'memory']
+export { inject } from './index.inject.generated.ts'
 
 /**
  * System-prompt memory guidance, aligned with Hermes `MEMORY_GUIDANCE`.

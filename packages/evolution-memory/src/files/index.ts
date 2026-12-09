@@ -18,7 +18,7 @@ export const name = 'memory-files'
 // R-P1-1/SYS-G4-R7: the memory/user medium is decided at first store use; the
 // settled activation answer must exist before this row applies, or a read during
 // startup binds the legacy guard and the next write after promotion fails.
-export const inject = ['memory', 'evolutionIo', 'evolutionActivationReady']
+export { inject } from './index.inject.generated.ts'
 
 export interface Config {
   providerName?: string

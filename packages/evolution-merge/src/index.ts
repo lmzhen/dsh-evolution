@@ -164,7 +164,7 @@ function formatUnreadyError(): string {
   return formatMergeError(commandError('merge', 'merge-not-ready', 'evolutionIo 尚未挂载', '等待插件加载完成后重试；运行 /evolution doctor 查看挂载状态'))
 }
 
-export const inject: string[] = []
+export { inject } from './index.inject.generated.ts'
 
 export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): void {
 
