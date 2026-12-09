@@ -344,6 +344,10 @@ describe('skill-usage', () => {
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root, eventsHome: root })
     await ctx.skillUsage.ensureRecordCreated('anchor-skill', false)
+    const eventsSince = async () => {
+      const { events } = await readEvolutionTimeline(nodeEvolutionIo(), eventsFile(root))
+      return events.filter(event => event.type === 'usage')
+    }
     const read = (step: number) => {
       ctx.emit('session/event', {} as never, {
         type: 'tool/call',
@@ -353,9 +357,13 @@ describe('skill-usage', () => {
     }
     read(1)
     read(2)
-    await new Promise(resolve => setTimeout(resolve, 25))
-    const { events } = await readEvolutionTimeline(nodeEvolutionIo(), eventsFile(root))
-    const anchors = events.filter(event => event.type === 'usage')
+    // The append is asynchronous; poll for the single anchor instead of assuming
+    // a fixed 25ms window (the CI runner can be slower than that under load).
+    let anchors = await eventsSince()
+    for (let attempt = 0; attempt < 100 && anchors.length === 0; attempt += 1) {
+      await new Promise(resolve => setTimeout(resolve, 20))
+      anchors = await eventsSince()
+    }
     expect(anchors).toHaveLength(1)
     expect(anchors[0]?.kind).toBe('skill')
     expect(anchors[0]?.source).toBe('observation')
