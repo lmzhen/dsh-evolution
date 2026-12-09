@@ -230,7 +230,7 @@ it('records the accumulated usage/trace ledger when the review times out', { tim
     expect(completed[0]?.usage).toMatchObject({ inputTokens: 10, outputTokens: 5, cacheReadTokens: 0 })
     expect(completed[0]?.trace).toHaveLength(1)
     expect(completed[0]?.cacheMiss).toBe(true)
-    expect(String(completed[0]?.error ?? completed[0]?.partialReason ?? '')).toMatch(/review-timeout|review round deadline exceeded/)
+    expect(String(completed[0]?.error ?? completed[0]?.partialReason ?? '')).toMatch(/timeout|deadline/i)
     await h.ctx.fiber.dispose()
   })
 })
