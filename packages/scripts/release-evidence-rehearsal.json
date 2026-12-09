@@ -7,7 +7,7 @@
    "familyVersion": "0.66.0",
    "startedAt": "2026-12-05T11:10:30.497Z",
    "artifactSha256": "d5fa9966a2d0628d05130394ec56b3eae9a4c3c65454143da721358cdde5673e",
-   "commit": "8bca200d9b809ef59ca10674281d158e2e4c2626",
+   "commit": "ad6c4fecf592f92b80a8cceffd71be90f6f2a73d",
    "spike": "S1",
    "verdict": "pass",
    "readings": {
@@ -28,7 +28,7 @@
    "familyVersion": "0.66.0",
    "startedAt": "2026-12-05T11:10:30.497Z",
    "artifactSha256": "d5fa9966a2d0628d05130394ec56b3eae9a4c3c65454143da721358cdde5673e",
-   "commit": "8bca200d9b809ef59ca10674281d158e2e4c2626",
+   "commit": "ad6c4fecf592f92b80a8cceffd71be90f6f2a73d",
    "spike": "S2",
    "verdict": "pass",
    "readings": {
@@ -49,7 +49,7 @@
    "familyVersion": "0.66.0",
    "startedAt": "2026-12-05T11:10:30.497Z",
    "artifactSha256": "d5fa9966a2d0628d05130394ec56b3eae9a4c3c65454143da721358cdde5673e",
-   "commit": "8bca200d9b809ef59ca10674281d158e2e4c2626",
+   "commit": "ad6c4fecf592f92b80a8cceffd71be90f6f2a73d",
    "spike": "S3",
    "verdict": "pass",
    "readings": {
@@ -65,7 +65,7 @@
    "familyVersion": "0.66.0",
    "startedAt": "2026-12-05T11:10:45.000Z",
    "artifactSha256": "d5fa9966a2d0628d05130394ec56b3eae9a4c3c65454143da721358cdde5673e",
-   "commit": "8bca200d9b809ef59ca10674281d158e2e4c2626",
+   "commit": "ad6c4fecf592f92b80a8cceffd71be90f6f2a73d",
    "spike": "S4",
    "verdict": "pass",
    "readings": {
