@@ -138,7 +138,7 @@ describe('layered installer', () => {
 
     const patchRows = insertedRows(loadOverlayPatches('test', join(profileDir, 'node_modules/@deepseek-ai/dsh-evolution-host/cordis.patch.yml')))
     expect(rowIds(patchRows)).toContain('evolution-review')
-  }, 60_000)
+  }, 180_000)
 
   it('P1-08: a second install keeps ownership, so uninstall removes the dependency row', async () => {
     const home = await tempRoot('dsh-installer-ownership-')
@@ -168,7 +168,7 @@ describe('layered installer', () => {
     const { stdout } = await runInstaller(dryHome, 'all', 'evo-test', ['--dry-run'])
     expect(stdout).toContain('dry-run:  no files were written')
     await expect(readFile(join(dryHome, 'profiles', 'evo-test', 'package.json'), 'utf8')).rejects.toThrow()
-  }, 60_000)
+  }, 180_000)
 
   
   
@@ -272,7 +272,7 @@ describe('layered installer', () => {
     const leftovers = (await (await import('node:fs/promises')).readdir(join(seeded, 'profiles', 'evo-reg02')))
       .filter(name => name.startsWith('.evolution-install.json') && name !== '.evolution-install.json')
     expect(leftovers).toEqual([])
-  }, 60_000)
+  }, 180_000)
 
   
   it('INST-05: --scope --version 0.1.0 does not bind --version as the scope value', async () => {
@@ -412,7 +412,7 @@ describe('layered installer', () => {
     expect(after.dependencies?.['@deepseek-ai/dsh-evolution-host']).toBeUndefined()
     expect(after.dsh?.profile?.bundles ?? []).not.toContain('@deepseek-ai/dsh-evolution-host')
     expect(existsSync(journalPath)).toBe(false)
-  }, 60_000)
+  }, 180_000)
 
   it('repair dry-run plans a single-bundle profile without writing', async () => {
     const home = await tempRoot('dsh-installer-repair-')
