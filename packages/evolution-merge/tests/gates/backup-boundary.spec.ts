@@ -16,13 +16,15 @@ const PKG = new URL('../../', import.meta.url)
 
 /** Files that may own a backup epoch's write/restore (facade + thin entries + script callers). */
 const BACKUP_ALLOWLIST: readonly { file: string; purpose: string }[] = [
-  { file: 'src/domain/backup.ts', purpose: 'the ONE facade (all three epoch branches + the ops restore)' },
+  { file: 'src/domain/backup.ts', purpose: 'the ONE epoch facade (v2/pre-1b branches; delegates ops to the engine)' },
+  { file: 'src/domain/ops-backup.ts', purpose: 'the cordis-free ops backup/restore engine (the single implementation the scripts load)' },
   { file: 'src/domain/state-bootstrap.ts', purpose: 'v2 epoch entry (facade call inside the v2->v3 gate)' },
   { file: 'src/domain/pre-1b-backup.ts', purpose: 'pre-1b format implementation delegated by the facade' },
   { file: 'src/domain/pair-ledger.ts', purpose: 'pre-1b epoch entry (facade call inside the v3->v4 gate)' },
   { file: 'src/domain/schema4.ts', purpose: 'readiness backupMissing fact (read-only)' },
   { file: 'src/domain/merge-snapshot.ts', purpose: 'backup-missing note derived from readiness (read-only)' },
-  { file: 'scripts/merge-backup.mjs', purpose: 'ops epoch CALLER: args/exit/output only, delegates to backupEpoch' },
+  { file: 'scripts/merge-backup.mjs', purpose: 'ops epoch CALLER: args/exit/output only, delegates to backupOpsEpoch' },
+  { file: 'scripts/node-io.mjs', purpose: 'the scripts\' only node IO adapter; carries no backup logic' },
   { file: 'scripts/merge-migrate.mjs', purpose: 'migration caller: spawns the restore script under its lock' },
   { file: 'scripts/merge-restore.mjs', purpose: 'ops restore CALLER: args/exit/output only, delegates to restoreOpsBackup' },
   { file: 'src/doctor.ts', purpose: 'read-only backup presence/sha doctor fact' },
@@ -39,7 +41,7 @@ const WRAPPER_FORBIDDEN: readonly { readonly file: string; readonly tokens: read
   {
     file: 'scripts/merge-backup.mjs',
     tokens: ['copyFileSync', 'writeFileSync', 'readdirSync', 'readFileSync', 'createHash', 'statSync', 'mkdirSync', 'function walk'],
-    reason: 'own walk/copy/hash/manifest logic — call backupEpoch instead',
+    reason: 'own walk/copy/hash/manifest logic — call backupOpsEpoch instead',
   },
   {
     file: 'scripts/merge-restore.mjs',
@@ -51,7 +53,7 @@ const WRAPPER_FORBIDDEN: readonly { readonly file: string; readonly tokens: read
 /** Files that own a backup epoch's durable paths or restore calls. */
 function backupOwners(files: ReadonlyMap<string, string>): string[] {
   return [...files.entries()]
-    .filter(([, text]) => /\bv2BackupPath\b|\bpre1bRoot\b|\bpre1bDir\b|backup-manifest\.json|\bcreatePre1bBackup\b|\brestoreOpsBackup\b|\bbookupEpoch\b|\bbackupEpoch\s*\(/.test(text))
+    .filter(([, text]) => /\bv2BackupPath\b|\bpre1bRoot\b|\bpre1bDir\b|backup-manifest\.json|\bcreatePre1bBackup\b|\brestoreOpsBackup\b|\bbookupEpoch\b|\bbookupOpsEpoch\b|\bbackupEpoch\s*\(/.test(text))
     .map(([file]) => file)
     .sort()
 }
@@ -116,7 +118,7 @@ it('SYS-G8-BACKUP: the guard rejects copy/restore primitives injected into a wra
     ['scripts/merge-restore.mjs', 'const sha = file => createHash("sha256").update(readFileSync(file)).digest("hex")'],
   ])
   expect(wrapperViolations(injected)).toEqual([
-    'scripts/merge-backup.mjs: "copyFileSync" — own walk/copy/hash/manifest logic — call backupEpoch instead',
+    'scripts/merge-backup.mjs: "copyFileSync" — own walk/copy/hash/manifest logic — call backupOpsEpoch instead',
     'scripts/merge-restore.mjs: "createHash" — own sha/containment/rename/copy logic — call restoreOpsBackup instead',
     'scripts/merge-restore.mjs: "readFileSync" — own sha/containment/rename/copy logic — call restoreOpsBackup instead',
   ])
@@ -128,7 +130,7 @@ it('SYS-G8-BACKUP: every entry point calls the facade, and the ops scripts keep 
   const restore = files.get('scripts/merge-restore.mjs') ?? ''
   expect(files.get('src/domain/state-bootstrap.ts')).toContain('backupEpoch(')
   expect(files.get('src/domain/pair-ledger.ts')).toContain('backupEpoch(')
-  expect(backup).toContain('backupEpoch')
+  expect(backup).toContain('backupOpsEpoch')
   expect(backup).toContain('--quiesce')
   expect(restore).toContain('restoreOpsBackup')
   expect(restore).toContain('--backup')

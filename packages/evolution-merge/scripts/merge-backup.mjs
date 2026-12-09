@@ -4,9 +4,9 @@
  *
  * This file is argument parsing, exit codes and output ONLY. The quiesce gate,
  * the walked copy roots, the byte/hash manifest and every write live in the ONE
- * facade: `backupEpoch({ kind: 'ops' })` in `lib/types/domain/backup.js`, with
- * the IO seam from the sibling core build. The script walks, hashes, copies and
- * writes no backup byte itself, and the boundary guard
+ * cordis-free engine: `backupOpsEpoch` in `lib/types/domain/ops-backup.js`; the
+ * script supplies the node IO adapter (`scripts/node-io.mjs`). The script walks,
+ * hashes, copies and writes no backup byte itself, and the boundary guard
  * (`tests/gates/backup-boundary.spec.ts`) fails if that ever changes.
  *
  * Usage: node scripts/merge-backup.mjs --home <home> --out <dir> --quiesce <json>
@@ -30,33 +30,19 @@ const out = resolve(outArg)
 const quiesce = resolve(quiesceArg)
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
-const facadePath = resolve(scriptDir, '../lib/types/domain/backup.js')
-if (!existsSync(facadePath)) {
-  console.error('merge-backup: ' + facadePath + ' is missing — run build-lib first (node packages/evolution/scripts/build-lib.mjs)')
+const enginePath = resolve(scriptDir, '../lib/types/domain/ops-backup.js')
+if (!existsSync(enginePath)) {
+  console.error('merge-backup: ' + enginePath + ' is missing — run build-lib first (node packages/evolution/scripts/build-lib.mjs)')
   process.exit(1)
 }
 
-/** The core IO seam: the sibling build in the release tree, the package dependency when installed. */
-const CORE_CANDIDATES = [
-  () => import('../../evolution-core/lib/index.js'),
-  () => import('@lmzhen/dsh-evolution-core'),
-  () => import('@deepseek-ai/dsh-evolution-core'),
-]
-
-async function loadCore() {
-  const failures = []
-  for (const candidate of CORE_CANDIDATES) {
-    try { return await candidate() } catch (error) { failures.push(error instanceof Error ? error.message : String(error)) }
-  }
-  console.error('merge-backup: cannot load the evolution core IO seam — run build-lib first (node packages/evolution/scripts/build-lib.mjs)')
-  for (const failure of failures) console.error('  ' + failure.split('\n')[0])
-  process.exit(1)
-}
-
-const [{ nodeEvolutionIo }, { backupEpoch }] = await Promise.all([loadCore(), import('../lib/types/domain/backup.js')])
+const [{ backupOpsEpoch }, { nodeOpsIo }] = await Promise.all([
+  import('../lib/types/domain/ops-backup.js'),
+  import('./node-io.mjs'),
+])
 let result
 try {
-  result = await backupEpoch({ kind: 'ops', io: nodeEvolutionIo(), home, outDir: out, quiesce })
+  result = await backupOpsEpoch({ io: nodeOpsIo(), home, outDir: out, quiesce })
 } catch (error) {
   console.error('backup failed: ' + (error instanceof Error ? error.message : String(error)))
   process.exit(1)
