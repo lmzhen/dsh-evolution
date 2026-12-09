@@ -1,114 +1,114 @@
 {
-  "familyVersion": "0.65.0",
-  "spikes": [
-    {
-      "face": "web",
-      "hostVersion": "0.2.2-rc.5",
-      "familyVersion": "0.65.0",
-      "startedAt": "2026-12-05T11:10:30.497Z",
-      "artifactSha256": "db8c17fe32c8ec65b465130cad063e72aa7a4a763ba93551f45063f57f6873f5",
-      "commit": "da564b318d2cf3a0bee08208010aac380946cf3c",
-      "spike": "S1",
-      "verdict": "pass",
-      "readings": {
-        "skillHistoryRows": 0,
-        "skillHistoryBytes": 21,
-        "threeReadsStable": true,
-        "readMs": [
-          67,
-          3,
-          2
-        ],
-        "ownerStatus": 200
-      }
-    },
-    {
-      "face": "web",
-      "hostVersion": "0.2.2-rc.5",
-      "familyVersion": "0.65.0",
-      "startedAt": "2026-12-05T11:10:30.497Z",
-      "artifactSha256": "db8c17fe32c8ec65b465130cad063e72aa7a4a763ba93551f45063f57f6873f5",
-      "commit": "da564b318d2cf3a0bee08208010aac380946cf3c",
-      "spike": "S2",
-      "verdict": "pass",
-      "readings": {
-        "ownerDiagnostics": 200,
-        "anonymous": 401,
-        "anonymousBody": "unauthorized",
-        "diagnosticsReadMs": [
-          66,
-          11,
-          2
-        ],
-        "carrier": "connection.fetch"
-      }
-    },
-    {
-      "face": "web",
-      "hostVersion": "0.2.2-rc.5",
-      "familyVersion": "0.65.0",
-      "startedAt": "2026-12-05T11:10:30.497Z",
-      "artifactSha256": "db8c17fe32c8ec65b465130cad063e72aa7a4a763ba93551f45063f57f6873f5",
-      "commit": "da564b318d2cf3a0bee08208010aac380946cf3c",
-      "spike": "S3",
-      "verdict": "pass",
-      "readings": {
-        "diagnosticsSchemaVersion": 2,
-        "facts": 7,
-        "runtime": 8,
-        "familyVersion": "0.65.0"
-      }
-    },
-    {
-      "face": "headless",
-      "hostVersion": "0.2.2-rc.5",
-      "familyVersion": "0.65.0",
-      "startedAt": "2026-12-05T11:10:45.000Z",
-      "artifactSha256": "db8c17fe32c8ec65b465130cad063e72aa7a4a763ba93551f45063f57f6873f5",
-      "commit": "da564b318d2cf3a0bee08208010aac380946cf3c",
-      "spike": "S4",
-      "verdict": "pass",
-      "readings": {
-        "disposeReleasesRoutes": true,
-        "reApplyNoDuplicatePath": true,
-        "repeatedPrepareIdempotent": true,
-        "hostRoutesSpec": "3 tests passed",
-        "s4HmrSpec": "2 tests passed"
-      }
-    }
-  ],
-  "traceability": {
-    "universe": {
-      "A": 22,
-      "B": 18,
-      "C": 12
-    },
-    "covered": 52,
-    "total": 52,
-    "planned": false,
-    "source": "verify-traceability --strict at a9cda8195",
-    "measuredCommit": "da564b318d2cf3a0bee08208010aac380946cf3c"
-  },
-  "generatedAt": "2026-12-05T11:11:29.368Z",
-  "cohort": {
-    "versions": [
-      "0.2.2-rc.5"
+ "familyVersion": "0.66.0",
+ "spikes": [
+  {
+   "face": "web",
+   "hostVersion": "0.2.2-rc.5",
+   "familyVersion": "0.66.0",
+   "startedAt": "2026-12-05T11:10:30.497Z",
+   "artifactSha256": "db8c17fe32c8ec65b465130cad063e72aa7a4a763ba93551f45063f57f6873f5",
+   "commit": "d9f5d1a5b40210d3fbe2dfb7b96ca1a7fdc3d419",
+   "spike": "S1",
+   "verdict": "pass",
+   "readings": {
+    "skillHistoryRows": 0,
+    "skillHistoryBytes": 21,
+    "threeReadsStable": true,
+    "readMs": [
+     67,
+     3,
+     2
     ],
-    "readings": [
-      {
-        "version": "0.2.2-rc.5",
-        "install": "clean",
-        "boot": 200,
-        "activeRows": 31,
-        "expectedActiveRows": 31,
-        "disabledRows": [
-          "evolution-skill-health"
-        ],
-        "doctor": "ok",
-        "smoke": "pass",
-        "source": "local"
-      }
-    ]
+    "ownerStatus": 200
+   }
   },
-  "note": "0.65.0 final candidate: S1-S3 re-measured on lab-g8e (20 packages, diagnostics family=0.65.0); S4 lifecycle flags from the full suite specs; artifactSha256 from the v0.65.0 CI pack artifact."
+  {
+   "face": "web",
+   "hostVersion": "0.2.2-rc.5",
+   "familyVersion": "0.66.0",
+   "startedAt": "2026-12-05T11:10:30.497Z",
+   "artifactSha256": "db8c17fe32c8ec65b465130cad063e72aa7a4a763ba93551f45063f57f6873f5",
+   "commit": "d9f5d1a5b40210d3fbe2dfb7b96ca1a7fdc3d419",
+   "spike": "S2",
+   "verdict": "pass",
+   "readings": {
+    "ownerDiagnostics": 200,
+    "anonymous": 401,
+    "anonymousBody": "unauthorized",
+    "diagnosticsReadMs": [
+     66,
+     11,
+     2
+    ],
+    "carrier": "connection.fetch"
+   }
+  },
+  {
+   "face": "web",
+   "hostVersion": "0.2.2-rc.5",
+   "familyVersion": "0.66.0",
+   "startedAt": "2026-12-05T11:10:30.497Z",
+   "artifactSha256": "db8c17fe32c8ec65b465130cad063e72aa7a4a763ba93551f45063f57f6873f5",
+   "commit": "d9f5d1a5b40210d3fbe2dfb7b96ca1a7fdc3d419",
+   "spike": "S3",
+   "verdict": "pass",
+   "readings": {
+    "diagnosticsSchemaVersion": 2,
+    "facts": 7,
+    "runtime": 8,
+    "familyVersion": "0.66.0"
+   }
+  },
+  {
+   "face": "headless",
+   "hostVersion": "0.2.2-rc.5",
+   "familyVersion": "0.66.0",
+   "startedAt": "2026-12-05T11:10:45.000Z",
+   "artifactSha256": "db8c17fe32c8ec65b465130cad063e72aa7a4a763ba93551f45063f57f6873f5",
+   "commit": "d9f5d1a5b40210d3fbe2dfb7b96ca1a7fdc3d419",
+   "spike": "S4",
+   "verdict": "pass",
+   "readings": {
+    "disposeReleasesRoutes": true,
+    "reApplyNoDuplicatePath": true,
+    "repeatedPrepareIdempotent": true,
+    "hostRoutesSpec": "3 tests passed",
+    "s4HmrSpec": "2 tests passed"
+   }
+  }
+ ],
+ "traceability": {
+  "universe": {
+   "A": 22,
+   "B": 18,
+   "C": 12
+  },
+  "covered": 52,
+  "total": 52,
+  "planned": false,
+  "source": "verify-traceability --strict at a9cda8195",
+  "measuredCommit": "da564b318d2cf3a0bee08208010aac380946cf3c"
+ },
+ "generatedAt": "2026-12-05T11:11:29.368Z",
+ "cohort": {
+  "versions": [
+   "0.2.2-rc.5"
+  ],
+  "readings": [
+   {
+    "version": "0.2.2-rc.5",
+    "install": "clean",
+    "boot": 200,
+    "activeRows": 31,
+    "expectedActiveRows": 31,
+    "disabledRows": [
+     "evolution-skill-health"
+    ],
+    "doctor": "ok",
+    "smoke": "pass",
+    "source": "local"
+   }
+  ]
+ },
+ "note": "0.65.0 final candidate: S1-S3 re-measured on lab-g8e (20 packages, diagnostics family=0.65.0); S4 lifecycle flags from the full suite specs; artifactSha256 from the v0.65.0 CI pack artifact."
 }
