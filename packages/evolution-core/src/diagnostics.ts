@@ -48,3 +48,6 @@ export interface DiagnosticsView {
   readonly facts: readonly DocFactRow[]
   readonly runtime: readonly DiagnosticRow[]
 }
+
+// C3 capability report types are diagnostics-facing; re-export through the existing barrel.
+export * from './capability-report.ts'

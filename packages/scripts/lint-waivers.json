@@ -2624,6 +2624,20 @@
         "line": 35,
         "text": "export function optionalPortFrom<T>(reader: { get(name: string): unknown }, name: string): T | undefined {"
       }
+    ],
+    "packages/evolution/evolution-client-kit/src/seam.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-parameters)",
+        "line": 18,
+        "text": "export function readClientSeat<T>(ctx: unknown, name: string): T | undefined {"
+      }
+    ],
+    "packages/evolution/evolution-client-kit/src/panel.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 44,
+        "text": "return { ...(ctx as object), slots, locale } as ClientSeam"
+      }
     ]
   },
   "renewal": "Renewed at 0.66.0: the legacy finding set is unchanged by the G1 refactor; burn-down continues before 0.67.0.",
