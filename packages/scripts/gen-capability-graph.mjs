@@ -44,6 +44,12 @@ const VALIDATION_GAPS = [
     reason: 'plugins only models discovery/domain; platform/core runtime child plugins are represented by row-level providers, not independent requires/provides nodes.',
   },
   {
+    id: 'C1-N32-PROPERTY-CHAIN',
+    owner: 'G4',
+    expiry: '0.67.0',
+    reason: 'N32 still misses agent.ctx-as property-chain reads; the attempted broad regex flagged ancestor-scoped tools and was reverted; EV-08 stays a G4 gate gap.',
+  },
+  {
     id: 'C1-CHILD-PROVIDER',
     owner: 'G4',
     expiry: '0.67.0',
@@ -284,6 +290,7 @@ function scanEntry(file) {
     }
     for (const match of text.matchAll(/\b(?:ctx|host|scope|ioCtx|approvalCtx)\??\.get\??\.?\s*\(\s*['"]([^'"]+)['"]/g)) gets.push(match[1])
     for (const match of text.matchAll(/\.(?:on|once)\s*\(\s*['"]([^'"]+\/[^'"]+)['"]/g)) subscriptions.push(match[1])
+    for (const match of text.matchAll(/\bonEvent\([^,]+,\s*['"]([^'"]+\/[^'"]+)['"]/g)) subscriptions.push(match[1])
     for (const match of text.matchAll(/\.emit\s*\(\s*['"]([^'"]+\/[^'"]+)['"]/g)) emissions.push(match[1])
     for (const match of text.matchAll(/emitEvolution\s*\(\s*[^,]+,\s*['"]([^'"]+\/[^'"]+)['"]/g)) emissions.push(match[1])
   }
