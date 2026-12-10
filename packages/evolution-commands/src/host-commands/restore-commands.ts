@@ -1,4 +1,5 @@
 /** The two whole/single-tree restore commands, both behind the same replayability refusal. */
+import { optionalPortFrom } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { HostLocale } from '@deepseek-ai/dsh-evolution-core'
 import type { CommandResult } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { hostCommandText, hostErrorText } from '../host-locale.ts'
@@ -24,7 +25,7 @@ export async function runRestoreCommand(context: RestoreCommandContext): Promise
   if (tail !== '') return err(hostCommandText(locale, 'command.restoreNoArgs', { tail }))
   const blocked = refusal('restore')
   if (blocked !== undefined) return blocked
-  const curator = ctx.get('evolutionCurator') as { restoreSnapshot(): Promise<{ ok: boolean; message: string }> } | undefined
+  const curator = optionalPortFrom(ctx, 'evolutionCurator') as { restoreSnapshot(): Promise<{ ok: boolean; message: string }> } | undefined
   if (curator === undefined) return err(hostErrorText(locale, 'e-302-curator-service-not-mounted'))
   const outcome = await curator.restoreSnapshot()
   return outcome.ok ? ok(outcome.message) : err(outcome.message)
@@ -37,7 +38,7 @@ export async function runSkillRestoreCommand(context: RestoreCommandContext): Pr
   if (!name) return err(hostCommandText(locale, 'command.skillRestoreUsage'))
   const blocked = refusal('skill restore')
   if (blocked !== undefined) return blocked
-  const curator = ctx.get('evolutionCurator') as { restore(name: string): Promise<{ ok: boolean; message: string }> } | undefined
+  const curator = optionalPortFrom(ctx, 'evolutionCurator') as { restore(name: string): Promise<{ ok: boolean; message: string }> } | undefined
   if (curator === undefined) return err(hostErrorText(locale, 'e-302-curator-service-not-mounted'))
   const result = await curator.restore(name)
   return result.ok ? ok(result.message) : err(result.message)

@@ -8,6 +8,7 @@
  * doctor that fails to answer is worse than one that names its blind spots.
  * @module @deepseek-ai/dsh-evolution-commands/doctor-view
  */
+import { optionalPortFrom } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context } from '@deepseek-ai/cordis'
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -399,7 +400,7 @@ function hostRuntimeVersion(): string | undefined {
 function profileContextSeat(ctx: Context): { readonly dir?: unknown; readonly installAnchor?: unknown } | undefined {
   // platform-declaration anchor: the platform's `profileContext` service is
   // declared in core PLATFORM_SERVICE_PROBES.
-  return ctx.get('profileContext')
+  return optionalPortFrom(ctx, 'profileContext')
 }
 
 /**

@@ -1,4 +1,5 @@
 /** The read-only skill history and its undo (the undo write stays behind the refusal seam). */
+import { optionalPortFrom } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { HostLocale } from '@deepseek-ai/dsh-evolution-core'
 import type { CommandResult } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { hostCommandText, hostErrorText } from '../host-locale.ts'
@@ -22,7 +23,7 @@ export async function runSkillHistoryCommand(context: SkillHistoryCommandContext
   const { command, ctx, locale } = context
   const name = command.positionals[command.positionals.length - 1] ?? ''
   if (!name) return err(hostCommandText(locale, 'command.skillHistoryUsage'))
-  const curator = ctx.get('evolutionCurator') as { history(name: string): Promise<SkillVersion[]> } | undefined
+  const curator = optionalPortFrom(ctx, 'evolutionCurator') as { history(name: string): Promise<SkillVersion[]> } | undefined
   if (!curator) return err(hostErrorText(locale, 'e-302-curator-service-not-mounted'))
   const versions = await curator.history(name)
   if (versions.length === 0) return ok(hostCommandText(locale, 'command.skillHistoryEmpty', { name }))
@@ -45,7 +46,7 @@ export async function runSkillUndoCommand(context: SkillHistoryCommandContext): 
   if (toFlag !== undefined && unitFlag !== undefined) return err(hostCommandText(locale, 'command.skillUndoConflict'))
   const blocked = refusal('skill undo')
   if (blocked !== undefined) return blocked
-  const curator = ctx.get('evolutionCurator') as {
+  const curator = optionalPortFrom(ctx, 'evolutionCurator') as {
     undo(name: string, v?: number): Promise<{ ok: boolean; message: string }>
     undoUnit(name: string, unitId?: string): Promise<{ ok: boolean; message: string }>
   } | undefined

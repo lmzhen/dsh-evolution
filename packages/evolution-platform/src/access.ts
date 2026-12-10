@@ -27,3 +27,11 @@ export async function domainCall<T>(label: string, operation: () => Promise<T>):
     throw new Error('domain operation "' + label + '" failed: ' + (error instanceof Error ? error.message : String(error)))
   }
 }
+
+/**
+ * Optional read from a structural reader (a CommandContext seam). This is the
+ * one adapter for callers that expose only get(name), never a Cordis Context.
+ */
+export function optionalPortFrom<T>(reader: { get(name: string): unknown }, name: string): T | undefined {
+  return reader.get(name) as T | undefined
+}

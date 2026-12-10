@@ -8,7 +8,7 @@
  */
 import { hostCommandText } from './host-locale.ts'
 import type { Context } from '@deepseek-ai/cordis'
-import { settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { optionalPortFrom, settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { HostLocale } from '@deepseek-ai/dsh-evolution-core'
 import { readFileSync } from 'node:fs'
 import { asRecord } from '@deepseek-ai/dsh-evolution-core'
@@ -365,7 +365,7 @@ async function legacyMigrationRow(ctx: { get(name: string): unknown }, home: str
 // platform-declaration anchor: the platform’s `settings` service
 //(optional; undefined ⇒ the corresponding check is skipped)
   const settings = settingsPort(ctx as Context)
-  const io = (ctx.get('evolutionIo') as { provider?(): EvolutionIoLike } | undefined)?.provider?.()
+  const io = (optionalPortFrom(ctx, 'evolutionIo') as { provider?(): EvolutionIoLike } | undefined)?.provider?.()
   if (settings?.describe === undefined || io === undefined) return { state: 'unavailable', source: undefined, pending: [] }
   try {
     const state = await readLegacyDocumentState({ home, io, settings })
@@ -399,7 +399,7 @@ export async function diagnose(
       ? hostCommandText(locale, 'doctor.conflict.profilesDirDegraded', { detail })
       : hostCommandText(locale, 'doctor.conflict.profileManifestDegraded', { detail }))
   })
-  const has = (name: string) => ctx.get(name) !== undefined
+  const has = (name: string) => optionalPortFrom(ctx, name) !== undefined
   // O-2 (S3.4/A99): capability absence — the HOST-side platform probes this runtime does not
   // resolve. Only the ones that are actually missing reach the report (an all-present deployment
   // renders no section at all), and the table lives in evolution-core so the set is declared once
@@ -446,7 +446,7 @@ export async function diagnose(
   // as such rather than implied by an absence. Doctor reads the window WITHOUT convergence
   // (listReadonly): a record whose TTL passed is still counted until /evolution pending converges it.
   let pendingTtlMs: number | null = null
-  const approvalService = ctx.get('evolutionApproval') as {
+  const approvalService = optionalPortFrom(ctx, 'evolutionApproval') as {
     list?: (status: string) => Promise<unknown[]>
     listReadonly?: (status: string) => Promise<unknown[]>
     ttlMs?: unknown
@@ -475,7 +475,7 @@ export async function diagnose(
     }
   }
 
-  const approval = ctx.get('evolutionApproval') as { readonly isEnabled?: boolean } | undefined
+  const approval = optionalPortFrom(ctx, 'evolutionApproval') as { readonly isEnabled?: boolean } | undefined
   const humanGated = approval?.isEnabled === true
   const installForm: DoctorReport['installForm'] = classifyInstallForm({ full, preset: false, host, humanGated, layeredPreset: false, presetDirInstalled: false })
   // OPT-22 (2026-09): only real double-mount rows drive the action ladder's
@@ -597,7 +597,7 @@ export async function diagnose(
  * @returns the one-line merge fact; unknown on absence or failure (doctor must answer).
  */
 async function mergeDoctorLine(ctx: { get(name: string): unknown }, locale: HostLocale): Promise<MergeDoctorLine> {
-  const service = ctx.get('evolutionMerge') as { doctorFact?: () => Promise<unknown> } | undefined
+  const service = optionalPortFrom(ctx, 'evolutionMerge') as { doctorFact?: () => Promise<unknown> } | undefined
   if (service?.doctorFact === undefined) {
     return { status: 'unknown', detail: hostCommandText(locale, 'doctor.merge.notMountedDetail'), remedy: hostCommandText(locale, 'doctor.merge.notMountedRemedy') }
   }
@@ -663,7 +663,7 @@ async function probeBounded<T>(work: () => Promise<T>, label: string, locale: Ho
 }
 
 function memoryBudgetIssues(ctx: { get(name: string): unknown }): string[] {
-  const budget = ctx.get('evolutionMemoryBudget') as {
+  const budget = optionalPortFrom(ctx, 'evolutionMemoryBudget') as {
     memoryChars?: number
     userChars?: number
     memoryTokens?: number
@@ -673,7 +673,7 @@ function memoryBudgetIssues(ctx: { get(name: string): unknown }): string[] {
     policyMemoryTokens?: number
     policyUserTokens?: number
   } | undefined
-  const policy = (ctx.get('evolutionPolicy') as { get?: () => { memoryChars?: number; userChars?: number; memoryTokens?: number; userTokens?: number } } | undefined)?.get?.()
+  const policy = (optionalPortFrom(ctx, 'evolutionPolicy') as { get?: () => { memoryChars?: number; userChars?: number; memoryTokens?: number; userTokens?: number } } | undefined)?.get?.()
   if (budget === undefined || policy === undefined) return []
   const issues: string[] = []
   if (budget.memoryChars !== undefined && policy.memoryChars !== undefined && budget.memoryChars !== policy.memoryChars) {

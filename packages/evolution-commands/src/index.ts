@@ -1,4 +1,4 @@
-import { settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { optionalPortFrom, settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 /**
  * Human commands for the evolution family: /evolution learn|pending|curator|restore|consolidate|skills refresh.
  * @module @deepseek-ai/dsh-evolution-commands
@@ -223,7 +223,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         // update / patch / delete / write_file / remove_file / restructure /
         // pin / unpin), so there is nothing to stage: the honest answer is to
         // refuse and name the two ways out, never to bypass silently.
-        const approval = (ctx.get('evolutionApproval') as ApprovalLike | undefined)
+        const approval = (optionalPortFrom(ctx, 'evolutionApproval') as ApprovalLike | undefined)
         const unreplayableWriteRefusal = (what: string): CommandResult | undefined => {
           if (approval === undefined) return undefined
           const session = invocationAgent?.session

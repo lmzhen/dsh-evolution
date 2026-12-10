@@ -8,7 +8,7 @@
 export { commandsPort } from './commands.ts'
 export { emitEvent, onEvent, platformEvents } from './events.ts'
 export type { EventMode, PlatformEvents } from './events.ts'
-export { domainCall, optionalPort, requiredPort } from './access.ts'
+export { domainCall, optionalPort, optionalPortFrom, requiredPort } from './access.ts'
 export type { FailurePolicy } from './access.ts'
 export { advisoryFailures, spawnAdvisory } from './advisory.ts'
 export type { CommandsPort } from './commands.ts'

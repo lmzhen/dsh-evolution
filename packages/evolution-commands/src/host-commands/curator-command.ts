@@ -10,6 +10,7 @@
  *
  * @module evolution-commands/src/host-commands/curator-command
  */
+import { optionalPortFrom } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { HostLocale } from '@deepseek-ai/dsh-evolution-core'
 import type { CommandResult } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { hostCommandText, hostErrorText } from '../host-locale.ts'
@@ -50,7 +51,7 @@ export async function runCuratorCommand(context: CuratorCommandContext): Promise
   const { command, ctx, locale } = context
   const sub = curatorSubcommand(command)
   if (sub === 'run') {
-    const curator = ctx.get('evolutionCurator') as { run(options?: { ignoreGates?: boolean }): Promise<{ stale: string[]; archived: string[]; errors: string[]; skipped?: string; report: { runId: string; snapshotPath?: string } }> } | undefined
+    const curator = optionalPortFrom(ctx, 'evolutionCurator') as { run(options?: { ignoreGates?: boolean }): Promise<{ stale: string[]; archived: string[]; errors: string[]; skipped?: string; report: { runId: string; snapshotPath?: string } }> } | undefined
     if (!curator) return missingCurator(locale)
     const result = await curator.run({ ignoreGates: true })
     // D-12 (v18): a reentrant run that was skipped must not be reported
@@ -61,7 +62,7 @@ export async function runCuratorCommand(context: CuratorCommandContext): Promise
     return ok(hostCommandText(locale, 'command.curator.done', { stale: result.stale.length, archived: result.archived.length, errors: result.errors.length, runId: result.report.runId, snapshot: result.report.snapshotPath ? `\nsnapshot=${result.report.snapshotPath}` : '' }))
   }
   if (sub === 'pause' || sub === 'resume') {
-    const curator = ctx.get('evolutionCurator') as { setPaused(paused: boolean): Promise<void> } | undefined
+    const curator = optionalPortFrom(ctx, 'evolutionCurator') as { setPaused(paused: boolean): Promise<void> } | undefined
     if (!curator) return missingCurator(locale)
     const paused = sub === 'pause'
     await curator.setPaused(paused)
@@ -69,14 +70,14 @@ export async function runCuratorCommand(context: CuratorCommandContext): Promise
     // DROPS the write (setPaused is `Promise<void>`, so the loss cannot
     // travel through the return). Surface it on the command result so
     // the operator can tell a persisted pause from an ephemeral one.
-    const stateMounted = ctx.get('evolutionState') !== undefined
+    const stateMounted = optionalPortFrom(ctx, 'evolutionState') !== undefined
     const notPersisted = stateMounted ? '' : hostCommandText(locale, 'command.curator.notPersisted')
     return ok((paused
       ? hostCommandText(locale, 'command.curator.paused')
       : hostCommandText(locale, 'command.curator.resumed')) + notPersisted)
   }
   if (sub === 'status') {
-    const curator = ctx.get('evolutionCurator') as { status(): Promise<{ lastRunAt: number; runCount: number; lastSummary: string; paused: boolean } | null> } | undefined
+    const curator = optionalPortFrom(ctx, 'evolutionCurator') as { status(): Promise<{ lastRunAt: number; runCount: number; lastSummary: string; paused: boolean } | null> } | undefined
     if (!curator) return missingCurator(locale)
     const state = await curator.status()
     if (!state) return ok(hostCommandText(locale, 'command.curator.noState'))
@@ -93,7 +94,7 @@ export async function runCuratorCommand(context: CuratorCommandContext): Promise
     ].join('\n'))
   }
   if (sub === 'scope') {
-    const curator = ctx.get('evolutionCurator') as { scopeView(): Promise<{ managed: string[]; watched: string[]; qualityWarned: string[]; exempted: string[]; protected: string[] }> } | undefined
+    const curator = optionalPortFrom(ctx, 'evolutionCurator') as { scopeView(): Promise<{ managed: string[]; watched: string[]; qualityWarned: string[]; exempted: string[]; protected: string[] }> } | undefined
     if (!curator) return missingCurator(locale)
     const view = await curator.scopeView()
     const line = (label: string, names: string[]): string => `${label}: ${names.length}${names.length === 0 ? '' : `\n  ${names.join(', ')}`}`
@@ -107,7 +108,7 @@ export async function runCuratorCommand(context: CuratorCommandContext): Promise
     ].join('\n'))
   }
   if (sub === 'report') {
-    const curator = ctx.get('evolutionCurator') as { latestReport(): Promise<{ runId: string; startedAt: string; archived: Array<{ name: string }>; failed: Array<{ name: string; reason: string }>; aborted?: string; unattributed?: string[] } | null> } | undefined
+    const curator = optionalPortFrom(ctx, 'evolutionCurator') as { latestReport(): Promise<{ runId: string; startedAt: string; archived: Array<{ name: string }>; failed: Array<{ name: string; reason: string }>; aborted?: string; unattributed?: string[] } | null> } | undefined
     if (!curator) return missingCurator(locale)
     const report: unknown = await curator.latestReport()
     if (!report) return ok(hostCommandText(locale, 'command.curator.noReport'))
@@ -160,7 +161,7 @@ export async function runCuratorCommand(context: CuratorCommandContext): Promise
 export async function runMutationsCommand(context: CuratorCommandContext): Promise<CommandResult | undefined> {
   const { command, ctx, locale } = context
   if (command.name !== 'mutations' || command.positionals.length !== 0) return undefined
-  const curator = ctx.get('evolutionCurator') as { skills: { listMutations(): Promise<Array<{ at: string; skillName: string; action: string; summary: string }>> } } | undefined
+  const curator = optionalPortFrom(ctx, 'evolutionCurator') as { skills: { listMutations(): Promise<Array<{ at: string; skillName: string; action: string; summary: string }>> } } | undefined
   if (!curator) return missingCurator(locale)
   const records: unknown = await curator.skills.listMutations()
   // V6-41 (0.3.36): the mutations file is out-of-band editable — a
