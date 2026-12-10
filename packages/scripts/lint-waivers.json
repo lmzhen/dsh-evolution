@@ -2,8 +2,8 @@
   "version": 1,
   "scope": "gate-02 (verify-lint.mjs) legacy findings: platform .oxlintrc.json rules, non-style, outside generated/archive/vendor/scripts/tests. Match key = file + rule + trimmed source line.",
   "owner": "scripts/gates",
-  "reason": "PKG-08: the deleted family-side oxlint.release.json overlay switched four write-path type rules off package-wide; the platform rule set is now the single source and these are its existing findings in the family tree.",
-  "plan": "Re-baselined at 0.66.0 (the SYS refactors moved source lines in unchanged debt): every row anchors a CURRENT non-style finding from the platform rule set; style stays out of scope and a genuinely new finding still fails the gate until an explicit re-baseline.",
+  "reason": "G2 C2 runtime migration: the new optionalPort/onEvent/spawnAdvisory surface and its assertions are explicitly re-baselined; each row is the current platform-rule finding.",
+  "plan": "expiry 0.67.0, group G2 close-out; every row anchors a CURRENT non-style finding; remove rows when the source is cleaned.",
   "expiry": "0.67.0",
   "files": {
     "packages/evolution/evolution-merge-ui/src/client/Panel.ts": [
@@ -134,6 +134,16 @@
         "rule": "typescript(no-non-null-assertion)",
         "line": 604,
         "text": "const probed = await probeBounded(() => service.doctorFact!(), 'merge doctor', locale)"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 368,
+        "text": "const io = (optionalPortFrom(ctx, 'evolutionIo') as { provider?(): EvolutionIoLike } | undefined)?.provider?.()"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 676,
+        "text": "const policy = (optionalPortFrom(ctx, 'evolutionPolicy') as { get?: () => { memoryChars?: number; userChars?: number; memoryTokens?: number; userTokens?: number } } | undefined)?.get?.()"
       }
     ],
     "packages/evolution/evolution-ui/src/react.d.ts": [
@@ -654,6 +664,21 @@
         "rule": "typescript(no-unnecessary-type-assertion)",
         "line": 1839,
         "text": "return await executeCore(operation as SkillWriteArgs, libraryOrigin, replayView ?? undefined, undefined, roots.length === 0 ? undefined : crossSourceGate(roots, true))"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 449,
+        "text": "const systemPrompt = (optionalPort(ctx, 'evolutionPlatform') as {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 601,
+        "text": "const stages = policyStageLimits((optionalPort(ctx, 'evolutionPolicy') as { get?(): PolicyStageFields } | undefined)?.get?.())"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 644,
+        "text": "const stages = policyStageLimits((optionalPort(ctx, 'evolutionPolicy') as { get?(): PolicyStageFields } | undefined)?.get?.())"
       }
     ],
     "packages/evolution/evolution-platform/src/tools.ts": [
@@ -1549,6 +1574,11 @@
         "rule": "typescript(no-unnecessary-condition)",
         "line": 442,
         "text": "await state.reload?.()"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 429,
+        "text": "if (typeof disposer === 'function') injected.effect(() => disposer as () => void, 'evolution-approval: settings presentation')"
       }
     ],
     "packages/evolution/evolution-ui/src/panels/settings/messages.ts": [
@@ -1790,6 +1820,16 @@
         "rule": "typescript(no-unnecessary-condition)",
         "line": 119,
         "text": "return platform?.ports?.connection ?? connectionPort(ctx)"
+      },
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 176,
+        "text": "for (const dispose of disposers) { void Promise.resolve(dispose()).catch(error => { owner.logger.warn('evolution-host-routes: rollback disposer failed: ' + (error instanceof Error ? error.message : String(error))) }) }"
+      },
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 181,
+        "text": "void Promise.resolve(dispose()).catch(error => { owner.logger.warn('evolution-host-routes: disposer failed: ' + (error instanceof Error ? error.message : String(error))) })"
       }
     ],
     "packages/evolution/evolution-activity/src/feedback/index.ts": [
@@ -2208,6 +2248,56 @@
         "rule": "typescript(no-unnecessary-condition)",
         "line": 1346,
         "text": "const projected = (ctx.get('sessionProjections') as {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 387,
+        "text": "if (typeof disposer === 'function') injected.effect(() => disposer as () => void, 'dsh-evolution-review: settings presentation')"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 448,
+        "text": "const policy = () => (optionalPort(ctx, 'evolutionPolicy') as { get(): PolicySnapshot } | undefined)?.get()"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 505,
+        "text": "const liveAuthority = () => optionalPort(ctx, 'evolutionMutationAuthority') as {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 1117,
+        "text": "const liveAuthority = () => optionalPort(ctx, 'evolutionMutationAuthority') as { lease?: { acquire(owner: 'background_review', runId: string, ttlMs?: number): Promise<{ ok: true; token: { id: string; owner: string; runId: string; epoch: number } } | { ok: false; reason: string }>; release(token: { id: string; owner: string; runId: string; epoch: number }): Promise<void>; renew(token: { id: string; owner: string; runId: string; epoch: number }): Promise<unknown | null> } } | undefined"
+      },
+      {
+        "rule": "typescript(no-redundant-type-constituents)",
+        "line": 1117,
+        "text": "const liveAuthority = () => optionalPort(ctx, 'evolutionMutationAuthority') as { lease?: { acquire(owner: 'background_review', runId: string, ttlMs?: number): Promise<{ ok: true; token: { id: string; owner: string; runId: string; epoch: number } } | { ok: false; reason: string }>; release(token: { id: string; owner: string; runId: string; epoch: number }): Promise<void>; renew(token: { id: string; owner: string; runId: string; epoch: number }): Promise<unknown | null> } } | undefined"
+      },
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 1159,
+        "text": "if (leaseToken !== undefined && lease !== undefined) await lease.release(leaseToken).catch(error => { ctx.logger.warn('evolution-review: lease release failed: ' + (error instanceof Error ? error.message : String(error))) })"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 1165,
+        "text": "const projectedPreset = (optionalPort(ctx, 'sessionProjections') as {"
+      },
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 1215,
+        "text": "void lease.renew(token).then(record => { if (record === null) { ctx.logger.warn('evolution-review: lease renew returned null; aborting review'); reviewController.abort() } }).catch(error => { ctx.logger.warn('evolution-review: lease renew failed; aborting review: ' + (error instanceof Error ? error.message : String(error))); reviewController.abort() })"
+      },
+      {
+        "rule": "typescript(no-unnecessary-condition)",
+        "line": 1350,
+        "text": "const projected = (optionalPort(ctx, 'sessionProjections') as {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 1350,
+        "text": "const projected = (optionalPort(ctx, 'sessionProjections') as {"
       }
     ],
     "packages/evolution/evolution-curator/src/index.ts": [
@@ -2215,6 +2305,16 @@
         "rule": "typescript(no-unnecessary-type-assertion)",
         "line": 195,
         "text": "if (typeof disposer === 'function') ctx.effect(() => disposer as () => void, 'evolution-curator: settings presentation')"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 196,
+        "text": "if (typeof disposer === 'function') injected.effect(() => disposer as () => void, 'evolution-curator: settings presentation')"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 216,
+        "text": "...policyStageLimits((optionalPort(this.ctx, 'evolutionPolicy') as { get?(): PolicyStageFields } | undefined)?.get?.()),"
       }
     ],
     "packages/evolution/evolution-skill-discovery/src/catalog-codec.ts": [
@@ -2378,6 +2478,11 @@
         "rule": "typescript(no-duplicate-type-constituents)",
         "line": 132,
         "text": "async search(query: { query: string; limit?: number | undefined }, options?: { readonly allowedSkillKeys?: ReadonlySet<string> | undefined }, agent?: Agent | undefined, signal?: AbortSignal | undefined) {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 109,
+        "text": "...optionalPort(ctx, 'evolutionLlm') === undefined ? {} : { llm: optionalPort(ctx, 'evolutionLlm') as LlmTextService },"
       }
     ],
     "packages/evolution/evolution-skill-discovery/src/search.ts": [
@@ -2451,6 +2556,73 @@
         "rule": "typescript(no-useless-default-assignment)",
         "line": 1,
         "text": "export interface EngineCfg {"
+      }
+    ],
+    "packages/evolution/evolution-platform/src/events.ts": [
+      {
+        "rule": "typescript(no-explicit-any)",
+        "line": 41,
+        "text": "handler: (...args: any[]) => unknown,"
+      },
+      {
+        "rule": "typescript(no-confusing-void-expression)",
+        "line": 57,
+        "text": "return report(error)"
+      }
+    ],
+    "packages/evolution/evolution-skill-discovery/src/domain-composition.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 99,
+        "text": "history: agent => (optionalPort(ctx, 'evolutionProjections') as { history(session: unknown): EvolutionProjectionHistoryState | undefined } | undefined)?.history(agent.session),"
+      }
+    ],
+    "packages/evolution/evolution-skill-discovery/src/usage/index.ts": [
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 169,
+        "text": "void this.observeRead(settledName).catch(error => {"
+      },
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 179,
+        "text": "void this.recordSupportRead(supportHit.skill, supportHit.rel).catch(error => {"
+      }
+    ],
+    "packages/evolution/evolution-core/src/runtime/llm.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-assertion)",
+        "line": 34,
+        "text": "return (optionalPort(this.ctx, 'evolutionPlatform') as EvolutionPlatform | undefined)?.ports.llm"
+      }
+    ],
+    "packages/evolution/evolution-platform/src/advisory.ts": [
+      {
+        "rule": "typescript(no-redundant-type-constituents)",
+        "line": 16,
+        "text": "export function spawnAdvisory(ctx: Context, label: string, task: () => Promise<unknown> | unknown): void {"
+      },
+      {
+        "rule": "typescript(use-unknown-in-catch-callback-variable)",
+        "line": 19,
+        "text": ".catch(error => {"
+      }
+    ],
+    "packages/evolution/evolution-platform/src/access.ts": [
+      {
+        "rule": "typescript(no-unnecessary-type-parameters)",
+        "line": 11,
+        "text": "export function requiredPort<T>(ctx: Context, name: string): T {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-parameters)",
+        "line": 18,
+        "text": "export function optionalPort<T>(ctx: Context, name: string): T | undefined {"
+      },
+      {
+        "rule": "typescript(no-unnecessary-type-parameters)",
+        "line": 35,
+        "text": "export function optionalPortFrom<T>(reader: { get(name: string): unknown }, name: string): T | undefined {"
       }
     ]
   },

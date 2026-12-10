@@ -69,6 +69,8 @@ const EMIT_RE = /(?:\w*[Cc]tx\.emit\(\s*|emitEvolution\(\s*[^,]+,\s*)['"](evolut
 // G05/API-3-01: production subscriptions go through the family adapter
 // `platformEvents(ctx).on(...)`; accept that receiver in addition to a raw ctx.
 const ON_RE = /(?:\w*[Cc]tx|platformEvents\([^)]*\))\.on\(\s*['"](evolution\/[A-Za-z0-9/-]+)['"]/g
+/** G2: onEvent(ctx, 'evolution/...', ...) is the runtime-owned subscription face. */
+const ONEVENT_RE = /\bonEvent\(\s*[^,]+,\s*['"](evolution\/[A-Za-z0-9/-]+)['"]/g // onevent-listener
 
 /** File declaring the persisted event log's record type. */
 const PERSISTED_EVENT_FILE = 'evolution-core/src/evolution-events.ts'
@@ -126,6 +128,11 @@ function walk(dir) {
         emitted.get(name).push(rel)
       }
       for (const match of text.matchAll(ON_RE)) {
+        const name = match[1]
+        if (!listened.has(name)) listened.set(name, [])
+        listened.get(name).push(rel)
+      }
+      for (const match of text.matchAll(ONEVENT_RE)) {
         const name = match[1]
         if (!listened.has(name)) listened.set(name, [])
         listened.get(name).push(rel)

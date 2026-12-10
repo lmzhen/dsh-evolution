@@ -1535,6 +1535,8 @@ function probedServiceKeysIn(text) {
   // (e.g. `(ctx as { get?: ... }).get?.('configForms')`); without this form a
   // REAL probe looked unprobed to N10b once comments stopped counting (GAP-04).
   for (const match of text.matchAll(/\bget\?\.\(\s*['"]([A-Za-z][\w.]*)['"]\s*\)/g)) out.push(match[1])
+  // G2: optionalPort/optionalPortFrom are the runtime-owned optional readers.
+  for (const match of text.matchAll(/\boptionalPort(?:From)?\([^,]+,\s*['"]([A-Za-z][\w.]*)['"]/g)) out.push(match[1]) // optionalPort-probe
   return out
 }
 

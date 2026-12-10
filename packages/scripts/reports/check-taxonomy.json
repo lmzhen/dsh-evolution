@@ -1077,6 +1077,7 @@
         "evolution-memory::tests/tools/boundary.spec.ts",
         "evolution-memory::tests/tools/memory-interpolation.spec.ts",
         "evolution-memory::tests/tools/tool-memory.spec.ts",
+        "evolution-platform::tests/runtime.spec.ts",
         "evolution-review::tests/review-orchestration.spec.ts",
         "evolution-review::tests/review.spec.ts",
         "evolution-skill-discovery::tests/awareness.spec.ts",
@@ -2363,6 +2364,7 @@
         "evolution-platform::tests/ports-contract.spec.ts",
         "evolution-platform::tests/presets.spec.ts",
         "evolution-platform::tests/review-child.spec.ts",
+        "evolution-platform::tests/runtime.spec.ts",
         "evolution-platform::tests/tools.spec.ts",
         "evolution-review::tests/debt-book.spec.ts",
         "evolution-review::tests/delivery.spec.ts",
@@ -2559,7 +2561,7 @@
     },
     "ci-only": {
       "gates": 11,
-      "specs": 70
+      "specs": 71
     },
     "full(ci=off)": {
       "gates": 70,
@@ -2567,12 +2569,12 @@
     },
     "full(ci=on)": {
       "gates": 81,
-      "specs": 592
+      "specs": 593
     }
   },
   "specs": {
-    "total": 592,
-    "marked": 592,
+    "total": 593,
+    "marked": 593,
     "unmarked": 0
   }
 }
