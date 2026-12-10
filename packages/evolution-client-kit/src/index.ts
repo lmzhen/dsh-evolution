@@ -1,4 +1,5 @@
 /** Shared browser seams and panel lifecycle for the evolution family. */
+export { readClientSeat } from './seam.ts'
 export type { ClientSeam, ConfigFormLike, ConfigFormSnapshotLike, ConfigFormsSeat, ConfigPathOpLike, LocaleSeat, PanelBodyOptions, PanelRowOptions, SettingsFace, SlotsSeat, ViewRegistrationOptions, ViewSlotsSeat, WorkbenchSeat } from './seam.ts'
 export { registerSidebarPanel, requireClientSeats, type SidebarPanelSpec, type Translate } from './panel.ts'
 export { registerSurface, type SurfaceSpec } from './register-surface.ts'

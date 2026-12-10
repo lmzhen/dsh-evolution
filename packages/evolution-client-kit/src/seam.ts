@@ -9,6 +9,20 @@
 import type { ReactNode } from 'react'
 import type { SupportedLocale } from './generated/i18n.generated.ts'
 
+/** A client Context exposes get(); a structural test double may not. */
+export interface ClientSeatReader {
+  get?(name: string): unknown
+}
+
+/** Safe optional seat read: never a property read (Cordis throws before undefined). */
+export function readClientSeat<T>(ctx: unknown, name: string): T | undefined {
+  const reader = ctx as ClientSeatReader
+  if (typeof reader.get === 'function') return reader.get(name) as T | undefined
+  // Test doubles may expose the seat as a plain property; production Context always has get().
+  return (reader as unknown as Record<string, unknown>)[name] as T | undefined
+}
+
+
 /** The dictionaries a family panel registers; English is always present. */
 export type LocaleDictionaries = Partial<Record<SupportedLocale, Record<string, string>>> & { en: Record<string, string> }
 

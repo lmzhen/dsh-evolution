@@ -1,5 +1,5 @@
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import type { LocaleDictionaries } from './seam.ts'
+import { readClientSeat, type LocaleDictionaries } from './seam.ts'
 import type { SupportedLocale } from './generated/i18n.generated.ts'
 
 export const FALLBACK_LOCALE = 'en' as const
@@ -27,12 +27,12 @@ export function bindLocale(
   fallback: SupportedLocale = FALLBACK_LOCALE,
   register = true,
 ): { readonly t: Translate; readonly label: () => string } {
-  const seam = ctx as unknown as { readonly locale: { register(namespace: string, dictionaries: LocaleDictionaries): () => void; bind(namespace: string): (key: string) => string } }
+  const seam = readClientSeat<{ register(namespace: string, dictionaries: LocaleDictionaries): () => void; bind(namespace: string): (key: string) => string }>(ctx, 'locale')
   let registered = !register
-  if (register) {
+  if (register && seam !== undefined) {
     ctx.effect(() => {
       try {
-        const dispose = seam.locale.register(namespace, dictionaries)
+        const dispose = seam.register(namespace, dictionaries)
         registered = true
         return dispose
       } catch (error) {
@@ -44,8 +44,8 @@ export function bindLocale(
   const own = dictionaries[fallback] ?? dictionaries.en
   const lookup = (key: string): string => {
     const fallbackText = own[key] ?? key
-    if (!registered) return fallbackText
-    try { return seam.locale.bind(namespace)(key) } catch { return fallbackText }
+    if (!registered || seam === undefined) return fallbackText
+    try { return seam.bind(namespace)(key) } catch { return fallbackText }
   }
   return {
     t: (key, values) => {

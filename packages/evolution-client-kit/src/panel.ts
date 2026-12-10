@@ -4,7 +4,7 @@
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ReactNode } from 'react'
-import type { ClientSeam, LocaleDictionaries } from './seam.ts'
+import { readClientSeat, type ClientSeam, type LocaleDictionaries } from './seam.ts'
 import type { SupportedLocale } from './generated/i18n.generated.ts'
 import { bindLocale, FALLBACK_LOCALE, type Translate } from './locale.ts'
 import { injectPluginStyles } from './styles.ts'
@@ -36,11 +36,12 @@ export interface SidebarPanelSpec<Face> {
 
 /** Fail loud when a client bundle is mounted without the shell seats it consumes. */
 export function requireClientSeats(ctx: unknown, owner: string): ClientSeam {
-  const candidate = ctx as Partial<ClientSeam>
-  if (candidate.slots === undefined || candidate.locale === undefined) {
+  const slots = readClientSeat<ClientSeam['slots']>(ctx, 'slots')
+  const locale = readClientSeat<ClientSeam['locale']>(ctx, 'locale')
+  if (slots === undefined || locale === undefined) {
     throw new Error(owner + ': the client slots/locale seats are not mounted')
   }
-  return candidate as ClientSeam
+  return { ...(ctx as object), slots, locale } as ClientSeam
 }
 
 /**
