@@ -1716,7 +1716,7 @@
   "knownGaps": [
     {
       "id": "DCR-37",
-      "owner": "G3",
+      "owner": "G4",
       "expiry": "0.67.0",
       "scope": "platform-services presentation table",
       "items": [
@@ -1738,12 +1738,12 @@
         {
           "service": "evolutionMerge",
           "classification": "C1 optional declaration gap (dynamic adapter)",
-          "owner": "G3"
+          "owner": "G4"
         },
         {
           "service": "evolutionProjections",
           "classification": "C1 child provider now declared; presentation gap",
-          "owner": "G3"
+          "owner": "G4"
         },
         {
           "service": "pluginInventory",
@@ -1753,7 +1753,7 @@
         {
           "service": "remote.credentials",
           "classification": "C3 presentation / client seam",
-          "owner": "G3"
+          "owner": "G4"
         }
       ]
     }
@@ -1761,7 +1761,7 @@
   "validationGaps": [
     {
       "id": "C1-NESTED-PLUGIN",
-      "owner": "G2/G4",
+      "owner": "G4",
       "expiry": "0.67.0",
       "reason": "plugins only models discovery/domain; platform/core runtime child plugins are represented by row-level providers, not independent requires/provides nodes."
     },

@@ -39,7 +39,7 @@ const INTERNAL_EVENTS = new Set(['internal/config'])
 const VALIDATION_GAPS = [
   {
     id: 'C1-NESTED-PLUGIN',
-    owner: 'G2/G4',
+    owner: 'G4',
     expiry: '0.67.0',
     reason: 'plugins only models discovery/domain; platform/core runtime child plugins are represented by row-level providers, not independent requires/provides nodes.',
   },
@@ -76,10 +76,10 @@ const VALIDATION_GAPS = [
 ]
 const GAP_META = {
   configForms: { classification: 'C3 presentation / client seam', owner: 'G4' },
-  'remote.credentials': { classification: 'C3 presentation / client seam', owner: 'G3' },
-  evolutionLlm: { classification: 'C1 optional declaration gap (lazy child)', owner: 'G3' },
-  evolutionMerge: { classification: 'C1 optional declaration gap (dynamic adapter)', owner: 'G3' },
-  evolutionProjections: { classification: 'C1 child provider now declared; presentation gap', owner: 'G3' },
+  'remote.credentials': { classification: 'C3 presentation / client seam', owner: 'G4' },
+  evolutionLlm: { classification: 'C1 optional declaration gap (lazy child)', owner: 'G4' },
+  evolutionMerge: { classification: 'C1 optional declaration gap (dynamic adapter)', owner: 'G4' },
+  evolutionProjections: { classification: 'C1 child provider now declared; presentation gap', owner: 'G4' },
   pluginInventory: { classification: 'C3 presentation / platform port', owner: 'G4' },
   credentials: { classification: 'only-in-capabilities; C3 report decides inclusion', owner: 'G4' },
   evolutionActivationReady: { classification: 'only-in-capabilities; C3 report decides inclusion', owner: 'G4' },
@@ -534,7 +534,7 @@ graph.knownGaps = (() => {
   const services = [...graph.platformServiceDiff.onlyInCurrentTable, ...graph.platformServiceDiff.onlyInCapabilities].sort()
   const items = services.map(service => ({ service, ...(GAP_META[service] ?? { classification: 'UNCLASSIFIED', owner: 'G1' }) }))
   if (items.some(item => item.classification === 'UNCLASSIFIED')) errors.push('knownGaps has an unclassified platform-service diff item')
-  return [{ id: 'DCR-37', owner: 'G3', expiry: '0.67.0', scope: 'platform-services presentation table', items }]
+  return [{ id: 'DCR-37', owner: 'G4', expiry: '0.67.0', scope: 'platform-services presentation table', items }]
 })()
 graph.validationGaps = VALIDATION_GAPS
 const rendered = JSON.stringify(graph, null, 2) + '\n'
