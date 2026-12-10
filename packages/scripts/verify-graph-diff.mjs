@@ -1,0 +1,71 @@
+#!/usr/bin/env node
+/**
+ * C4 graph diff + ADR-lite trigger.
+ *
+ * Compares the current C1 capability graph with a base git revision. Any
+ * capability/event/policy edge change must be accompanied by a decisions/*.md
+ * entry (one page: context, choice, boundary, rollback). This replaces the
+ * "remember to re-audit" process with a mechanical diff.
+ *
+ * usage: verify-graph-diff.mjs <base-rev> [--json]
+ */
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const root = join(HERE, '..', '..')
+const base = process.argv[2]
+if (base === undefined) {
+  console.error('verify-graph-diff: usage: <base-rev> [--json]')
+  process.exit(2)
+}
+const relGraph = 'packages/scripts/capability-graph.json'
+const currentPath = join(root, relGraph)
+if (!existsSync(currentPath)) { console.error('verify-graph-diff: missing ' + currentPath); process.exit(2) }
+let baseGraph
+try {
+  baseGraph = JSON.parse(execFileSync('git', ['show', base + ':' + relGraph], { cwd: root, encoding: 'utf8' }))
+} catch (error) {
+  console.error('verify-graph-diff: cannot read graph at ' + base + ' (' + (error instanceof Error ? error.message : String(error)) + ')')
+  process.exit(2)
+}
+const current = JSON.parse(readFileSync(currentPath, 'utf8'))
+const edgeSet = (graph) => {
+  const set = new Set()
+  for (const pkg of graph.packages ?? []) {
+    for (const [rowId, entry] of Object.entries(pkg.entries ?? {})) {
+      const row = pkg.dir + '/' + rowId
+      for (const service of entry.requires ?? []) set.add('requires:' + row + ':' + service)
+      for (const [service, policy] of Object.entries(entry.optional ?? {})) set.add('optional:' + row + ':' + service + ':' + policy.policy)
+      for (const service of entry.provides ?? []) set.add('provides:' + row + ':' + service)
+      for (const [event, contract] of Object.entries(entry.consumes ?? {})) set.add('consumes:' + row + ':' + event + ':' + contract.mode + ':' + contract.policy)
+      for (const event of entry.emits ?? []) set.add('emits:' + row + ':' + event)
+    }
+    for (const [entryId, entry] of Object.entries(pkg.clientEntries ?? {})) {
+      for (const seat of entry.requires ?? []) set.add('seat:' + pkg.dir + '/' + entryId + ':' + seat)
+      for (const seat of Object.keys(entry.optional ?? {})) set.add('seat-optional:' + pkg.dir + '/' + entryId + ':' + seat)
+    }
+  }
+  return set
+}
+const before = edgeSet(baseGraph)
+const after = edgeSet(current)
+const added = [...after].filter(edge => !before.has(edge)).sort()
+const removed = [...before].filter(edge => !after.has(edge)).sort()
+const decisionsDir = join(root, 'decisions')
+const decisions = existsSync(decisionsDir) ? readdirSync(decisionsDir).filter(name => name.endsWith('.md')).sort() : []
+const changed = added.length + removed.length > 0
+const json = process.argv.includes('--json')
+if (json) console.log(JSON.stringify({ base, added, removed, decisions, changed }, null, 2))
+else {
+  console.log('verify-graph-diff: base ' + base + ' → HEAD, ' + added.length + ' added / ' + removed.length + ' removed edge(s)')
+  for (const edge of added) console.log('  + ' + edge)
+  for (const edge of removed) console.log('  - ' + edge)
+  console.log('  decisions: ' + (decisions.length === 0 ? 'none' : decisions.join(', ')))
+}
+if (changed && decisions.length === 0) {
+  console.error('verify-graph-diff: capability edges changed without a decisions/*.md ADR-lite entry')
+  process.exit(1)
+}
