@@ -83,8 +83,13 @@ export function installMinimalPresetGuard(ctx: Context): void {
       agents?: { get(id: unknown): RuntimeAgent | undefined }
     }
     const created = events.on('agent/created', payload => {
-      const agent = (payload as { agent?: RuntimeAgent } | undefined)?.agent
-      if (agent !== undefined) sync(agent)
+      try {
+        const agent = (payload as { agent?: RuntimeAgent } | undefined)?.agent
+        if (agent !== undefined) sync(agent)
+      } catch (error) {
+        // agent/created is serial: a guard failure must not veto agent creation.
+        ctx.logger.warn('dsh-evolution-core: minimal preset agent/created guard failed: ' + (error instanceof Error ? error.message : String(error)))
+      }
     })
     const selected = events.on('agent-preset/selected', (sessionId) => {
       const agent = events.agents?.get(sessionId)

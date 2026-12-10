@@ -592,6 +592,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   }
 
   platformEvents(ctx).on('session/event', (session, event) => {
+    try {
     // C axis (v41): only the sessions that actually carry the family's model
     // rows are reviewed. Without this gate a user who installed a variant was
     // still injected with review prompts in a session running the platform's
@@ -638,6 +639,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     }
 
     void onTurnEnd(session, event)
+    } catch (error) {
+      ctx.logger.warn('evolution-review: session/event handler failed: ' + (error instanceof Error ? error.message : String(error)))
+    }
   })
 
   /**

@@ -13,6 +13,41 @@ export interface PlatformEvents {
   readonly on: Context['on']
 }
 
+/** The platform event dispatch modes declared in the authored event contract. */
+export type EventMode = 'emit' | 'waterfall' | 'serial' | 'parallel' | 'bail'
+
+/**
+ * Subscribe with a local boundary. The wrapper is the C2 owner for handler
+ * failures: advisory and degraded policies log and return; required rethrows.
+ */
+export function onEvent(
+  ctx: Context,
+  name: string,
+  mode: EventMode,
+  handler: (...args: unknown[]) => unknown,
+  policy: 'required' | 'advisory' | 'optional-degraded' | 'domain-error' = 'advisory',
+): () => void {
+  const guarded = (...args: unknown[]) => {
+    try {
+      return handler(...args)
+    } catch (error) {
+      ctx.logger.warn('event "' + name + '" (' + mode + ') handler failed: ' + (error instanceof Error ? error.message : String(error)))
+      if (policy === 'required') throw error
+      return undefined
+    }
+  }
+  return (ctx.on as unknown as (event: string, listener: (...args: unknown[]) => unknown) => () => void)(name, guarded)
+}
+
+/** Emit a family event; listener failures are logged and never roll back the producer. */
+export function emitEvent(ctx: Context, name: string, ...args: unknown[]): void {
+  try {
+    ;(ctx.emit as unknown as (event: string, ...payload: unknown[]) => void)(name, ...args)
+  } catch (error) {
+    ctx.logger.warn('event "' + name + '" producer was isolated from a listener failure: ' + (error instanceof Error ? error.message : String(error)))
+  }
+}
+
 /**
  * @param ctx - composition context.
  * @returns the family's single platform event subscription face.
