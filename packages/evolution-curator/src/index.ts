@@ -1,5 +1,5 @@
 import { inject as injectGenerated } from './index.inject.generated.ts'
-import { onEvent, settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { optionalPort, onEvent, settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 /**
  * Deterministic skill lifecycle curator with interval gate and archive.
  * @module @deepseek-ai/dsh-evolution-curator
@@ -213,7 +213,7 @@ export class EvolutionCurator extends Service {
       ctx: this.ctx,
       limits: {
         ...DEFAULT_SKILL_LIMITS,
-        ...policyStageLimits((this.ctx.get('evolutionPolicy') as { get?(): PolicyStageFields } | undefined)?.get?.()),
+        ...policyStageLimits((optionalPort(this.ctx, 'evolutionPolicy') as { get?(): PolicyStageFields } | undefined)?.get?.()),
       },
     })
     // P1-2: the curator's own usage/suppressed RMW must see the v2 domains; the
@@ -301,7 +301,7 @@ export class EvolutionCurator extends Service {
 
   /** The policy-snapshot carrier for this group (unmounted service = no policy). */
   private policyFields(): CuratorPolicyFields {
-    const policy = this.ctx.get('evolutionPolicy') as { get(): CuratorPolicyFields | undefined } | undefined
+    const policy = optionalPort(this.ctx, 'evolutionPolicy') as { get(): CuratorPolicyFields | undefined } | undefined
     return policy?.get() ?? {}
   }
 
@@ -501,7 +501,7 @@ export class EvolutionCurator extends Service {
     // `tsc` at the mirror instead of breaking at runtime after an upgrade.
     // The hand-written shape was: { stream(options: { provider; model;
     // messages: unknown[]; maxTokens }) }.
-    const llm = this.ctx.get('evolutionLlm') as EvolutionLlm | undefined
+    const llm = optionalPort(this.ctx, 'evolutionLlm') as EvolutionLlm | undefined
     // S1-C3: an absent llm service is an observability event, not a silent
     // empty set — the E-52 discipline ("a silent catch once hid a whole-channel
     // failure behind an empty nomination set") applies equally to the channel
@@ -514,7 +514,7 @@ export class EvolutionCurator extends Service {
       }
       return { ...empty, warnings: [...empty.warnings, 'llm channel absent: no llm service is mounted, the LLM nomination pass did not run'] }
     }
-    const policy = this.ctx.get('evolutionPolicy') as { get(): { curatorModel: string } | undefined } | undefined
+    const policy = optionalPort(this.ctx, 'evolutionPolicy') as { get(): { curatorModel: string } | undefined } | undefined
     const model = policy?.get()?.curatorModel ?? DEFAULT_CURATOR_MODEL
     const clusters = computePrefixClusters(candidates)
     const clusterLines = clusters.length === 0
@@ -588,7 +588,7 @@ export class EvolutionCurator extends Service {
   /** Optional curator-state service (evolution-state-json / storage-domain). */
   /** A2: refresh the medium and hold the cross-process curator-state lease for one RMW. */
   private async withCuratorState<T>(task: () => Promise<T>): Promise<T> {
-    const authority = this.ctx.get('evolutionMutationAuthority') as {
+    const authority = optionalPort(this.ctx, 'evolutionMutationAuthority') as {
       lease: {
         acquire(owner: 'foreground', runId: string): Promise<{ ok: true; token: unknown } | { ok: false }>
         release(token: unknown): Promise<void>
@@ -604,7 +604,7 @@ export class EvolutionCurator extends Service {
       if (token === undefined) this.ctx.logger.warn('evolution-curator: curator-state lease busy; a concurrent process may still be writing the record')
     }
     try {
-      const state = this.ctx.get('evolutionState') as { reload?: () => Promise<void> } | undefined
+      const state = optionalPort(this.ctx, 'evolutionState') as { reload?: () => Promise<void> } | undefined
       await state?.reload?.()
       return await task()
     } finally {
@@ -617,7 +617,7 @@ export class EvolutionCurator extends Service {
     saveCuratorState(record: CuratorStateRecordShape): Promise<void>
     transactCuratorState(task: (current: CuratorStateRecordShape | null) => CuratorStateRecordShape | null): Promise<void>
   } | undefined {
-    const service = this.ctx.get('evolutionState') as {
+    const service = optionalPort(this.ctx, 'evolutionState') as {
       loadCuratorState(): Promise<CuratorStateRecordShape | null>
       saveCuratorState(record: CuratorStateRecordShape): Promise<void>
       transactCuratorState(task: (current: CuratorStateRecordShape | null) => CuratorStateRecordShape | null): Promise<void>
@@ -1685,7 +1685,7 @@ export class EvolutionCurator extends Service {
 
   private recentSessionActive(): boolean {
     const settings = this.resolveSettings()
-    const platform = this.ctx.get('evolutionPlatform') as {
+    const platform = optionalPort(this.ctx, 'evolutionPlatform') as {
       ports?: { agents?: { list(): Array<{ session: Session }> } }
     } | undefined
     const agents = platform?.ports?.agents
@@ -2095,7 +2095,7 @@ export class EvolutionCurator extends Service {
    */
   /** E12: curator proposer — oversized skills get a keep proposal, never an automatic split. */
   async proposeKeeps(): Promise<{ ok: true; count: number; message: string }> {
-    const policy = this.ctx.get('evolutionPolicy') as { get?(): { curatorModel: string } | undefined } | undefined
+    const policy = optionalPort(this.ctx, 'evolutionPolicy') as { get?(): { curatorModel: string } | undefined } | undefined
     const model = policy?.get?.()?.curatorModel ?? DEFAULT_CURATOR_MODEL
     const rows = await this.healthView()
     let count = 0

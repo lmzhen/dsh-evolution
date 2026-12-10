@@ -19,7 +19,7 @@ import { inject as injectGenerated } from './index.inject.generated.ts'
  */
 
 import { type MutationAuthority } from '@deepseek-ai/dsh-evolution-core'
-import { settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { optionalPort, settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { Context, Service } from '@deepseek-ai/cordis'
 import type { Volatile } from '@deepseek-ai/cordis'
 import { randomUUID } from 'node:crypto'
@@ -323,7 +323,7 @@ interface ApprovalPolicyLike {
  * available — callers keep their previous behavior. Single source (G4.8,
  * F-341): the model tools each copied this helper; it lives here now. */
 export function effectiveSessionPolicy(ctx: Context, session: unknown): 'ask' | 'never' | undefined {
-  const approval = ctx.get('approval') as ApprovalPolicyLike | undefined
+  const approval = optionalPort(ctx, 'approval') as ApprovalPolicyLike | undefined
   if (!approval || session === undefined) return undefined
   // v20 (B-1): same optional-shape read as `deriveSessionPolicy` below — the
   // config field is optional at runtime (a bare platform stub), and the
@@ -445,7 +445,7 @@ export class EvolutionApproval extends Service {
 
   /** A2: a durable executed marker is the cross-process idempotency barrier for one pending id. */
   private approvalIo(): EvolutionIoLike | undefined {
-    const registry = this.ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+    const registry = optionalPort(this.ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
     if (registry === undefined) return undefined
     try { return registry.provider() } catch { return undefined }
   }
@@ -469,7 +469,7 @@ export class EvolutionApproval extends Service {
 
   /** Serialize one approval's claim with the family run lease when the authority service is mounted. */
   private async withApprovalLease<T>(id: string, task: () => Promise<T>): Promise<T | undefined> {
-    const authority = this.ctx.get('evolutionMutationAuthority') as MutationAuthority | undefined
+    const authority = optionalPort(this.ctx, 'evolutionMutationAuthority') as MutationAuthority | undefined
     if (authority === undefined) return await task()
     const acquired = await authority.lease.acquire('foreground', 'approval:' + id)
     if (!acquired.ok) return undefined
@@ -549,7 +549,7 @@ export class EvolutionApproval extends Service {
     // overrideOf resolves the policy from the session's log view
     // (`snapshotEvents()` from 0.1.5 on), so the SESSION object rides the request.
     const derived = this.deriveSessionPolicy(input.sessionId, input.session)
-    const policy = derived ?? (this.ctx.get('approval') ? undefined : input.sessionPolicy)
+    const policy = derived ?? (optionalPort(this.ctx, 'approval') ? undefined : input.sessionPolicy)
     if (policy === 'never') {
       return { action: 'allow', message: '会话批准策略是「never」：写入无需暂存，直接放行。' }
     }
@@ -923,7 +923,7 @@ export class EvolutionApproval extends Service {
     // available; only the no-session config fallback stays local.
     const viaSession = effectiveSessionPolicy(this.ctx, session)
     if (viaSession !== undefined) return viaSession
-    const platformApproval = this.ctx.get('approval') as ApprovalPolicyLike | undefined
+    const platformApproval = optionalPort(this.ctx, 'approval') as ApprovalPolicyLike | undefined
     if (!platformApproval) return undefined
     return (platformApproval as Partial<ApprovalPolicyLike>).config?.policy ?? 'ask'
   }
