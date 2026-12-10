@@ -3,7 +3,7 @@
  * @module @deepseek-ai/dsh-evolution-review
  */
 
-import { agentsPort, llmPort, onEvent, platformEvents, settingsPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { agentsPort, llmPort, onEvent, optionalPort, platformEvents, settingsPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { randomUUID } from 'node:crypto'
@@ -445,7 +445,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   const auxRunning = sessionState.add('auxRunning', new Map<SessionId, Set<'memory' | 'skill'>>())
   /** Review ids executing in THIS process; persisted state distinguishes live from orphan. */
   const inFlightReviewIds = new Set<string>()
-  const policy = () => (ctx.get('evolutionPolicy') as { get(): PolicySnapshot } | undefined)?.get()
+  const policy = () => (optionalPort(ctx, 'evolutionPolicy') as { get(): PolicySnapshot } | undefined)?.get()
 
   /**
    * This row's knobs as they stand right now (G1 §8.3): the live fields are resolved
@@ -502,7 +502,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   const reviewStateSerial = makeKeyedSerialQueue()
   async function withReviewStateLock<T>(id: SessionId, task: () => Promise<T>): Promise<T> {
     return await reviewStateSerial(id, async () => {
-      const liveAuthority = () => ctx.get('evolutionMutationAuthority') as {
+      const liveAuthority = () => optionalPort(ctx, 'evolutionMutationAuthority') as {
         lease: {
           acquire(owner: 'foreground', runId: string): Promise<{ ok: true; token: unknown } | { ok: false }>
           release(token: unknown): Promise<void>
@@ -519,7 +519,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         if (token === undefined) ctx.logger.warn('dsh-evolution-review: review-state lease busy for ' + id + '; counters may be refreshed under contention')
       }
       try {
-        const state = ctx.get('evolutionState') as { reload?: () => Promise<void> } | undefined
+        const state = optionalPort(ctx, 'evolutionState') as { reload?: () => Promise<void> } | undefined
         await state?.reload?.()
         return await task()
       } finally {
@@ -530,7 +530,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
 
   /** One atomic review-state RMW when the provider supports it; legacy providers fall back under the same lock. */
   async function transactReviewState(id: SessionId, task: (current: ReviewState | null) => ReviewState | null): Promise<void> {
-    const service = ctx.get('evolutionState') as {
+    const service = optionalPort(ctx, 'evolutionState') as {
       transactReviewState?(sessionId: string, task: (current: ReviewState | null) => ReviewState | null): Promise<void>
       loadReviewState(sessionId: string): Promise<ReviewState | null>
       saveReviewState(sessionId: string, state: ReviewState): Promise<void>
@@ -554,7 +554,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
    * process (its debt stays latched) and the stale marker is cleared.
    */
   async function setInFlightReview(sessionId: SessionId, record: { reviewId: string; kind: 'memory' | 'skill'; startedAt: number; boundarySeq: number }): Promise<'ok' | 'conflict' | 'unavailable'> {
-    const service = ctx.get('evolutionState') as {
+    const service = optionalPort(ctx, 'evolutionState') as {
       loadReviewState(id: string): Promise<ReviewState | null>
       saveReviewState(id: string, state: ReviewState): Promise<void>
     } | undefined
@@ -575,7 +575,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   }
 
   async function clearInFlightReview(sessionId: SessionId, reviewId: string): Promise<void> {
-    const service = ctx.get('evolutionState') as {
+    const service = optionalPort(ctx, 'evolutionState') as {
       loadReviewState(id: string): Promise<ReviewState | null>
       saveReviewState(id: string, state: ReviewState): Promise<void>
     } | undefined
@@ -823,7 +823,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       ctx.logger.warn('dsh-evolution-review: the session cannot be projected (no evolutionSignals state) — this turn is not counted')
       return
     }
-    const stateService = ctx.get('evolutionState')
+    const stateService = optionalPort(ctx, 'evolutionState')
     if (!stateService && !statelessReviewStateWarned) {
       statelessReviewStateWarned = true
       ctx.logger.warn('dsh-evolution-review: evolution-state service not mounted — memory/skill review cadence is not persisted and resets every turn (see README Known Limitations).')
@@ -1114,7 +1114,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     slotTaken = true
     inflightAuxReviews += 1
     const header = boundary.header
-    const liveAuthority = () => ctx.get('evolutionMutationAuthority') as { lease?: { acquire(owner: 'background_review', runId: string, ttlMs?: number): Promise<{ ok: true; token: { id: string; owner: string; runId: string; epoch: number } } | { ok: false; reason: string }>; release(token: { id: string; owner: string; runId: string; epoch: number }): Promise<void>; renew(token: { id: string; owner: string; runId: string; epoch: number }): Promise<unknown | null> } } | undefined
+    const liveAuthority = () => optionalPort(ctx, 'evolutionMutationAuthority') as { lease?: { acquire(owner: 'background_review', runId: string, ttlMs?: number): Promise<{ ok: true; token: { id: string; owner: string; runId: string; epoch: number } } | { ok: false; reason: string }>; release(token: { id: string; owner: string; runId: string; epoch: number }): Promise<void>; renew(token: { id: string; owner: string; runId: string; epoch: number }): Promise<unknown | null> } } | undefined
     const authority = liveAuthority()
     const lease = authority?.lease
     let controller: AbortController | undefined
@@ -1162,7 +1162,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     try {
     // The minimal preset deliberately has no skill loader/catalog; the runtime
     // guard hides the family tools, and no auxiliary review should be scheduled.
-    const projectedPreset = (ctx.get('sessionProjections') as {
+    const projectedPreset = (optionalPort(ctx, 'sessionProjections') as {
       snapshot?(target: unknown, keys?: readonly string[]): { values?: Record<string, unknown> } | undefined
     } | undefined)?.snapshot?.(session, ['agentPreset'])?.values?.agentPreset
     const headerPreset = (session as { header?: { agentPreset?: unknown } }).header?.agentPreset
@@ -1347,7 +1347,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
             ...(() => {
               // The creation header is only the starting preset; a blank-session
               // mode switch is recorded as `agent-preset/selected` and projected.
-              const projected = (ctx.get('sessionProjections') as {
+              const projected = (optionalPort(ctx, 'sessionProjections') as {
                 snapshot?(target: unknown, keys?: readonly string[]): { values?: Record<string, unknown> }
               } | undefined)?.snapshot?.(session, ['agentPreset'])?.values?.agentPreset
               const preset = typeof projected === 'string'
