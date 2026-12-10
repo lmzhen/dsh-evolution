@@ -39,7 +39,7 @@ export function onEvent(
   name: string,
   mode: EventMode,
   handler: (...args: any[]) => unknown,
-  policy: 'required' | 'advisory' | 'optional-degraded' | 'domain-error' = 'advisory',
+  policy: 'required' | 'advisory' | 'optional-degraded' | 'domain-error' = mode === 'waterfall' ? 'required' : 'advisory',
 ): () => void {
   const guarded = (...args: unknown[]) => {
     const report = (error: unknown) => {

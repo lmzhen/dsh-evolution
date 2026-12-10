@@ -1,5 +1,5 @@
 import { inject as injectGenerated } from './index.inject.generated.ts'
-import { settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { onEvent, settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 /**
  * Deterministic skill lifecycle curator with interval gate and archive.
  * @module @deepseek-ai/dsh-evolution-curator
@@ -271,7 +271,7 @@ export class EvolutionCurator extends Service {
     // BEFORE the write instead of being stored (precedent:
     // packages/llm/llm-pi-ai/src/index.ts:172-181 — the fiber guard keeps a child
     // fiber's candidate out of this row's decision).
-    ctx.on('internal/config', (fiber: Fiber, next: () => unknown) => {
+    onEvent(ctx, 'internal/config', 'waterfall', (fiber: Fiber, next: () => unknown) => {
       const value = next()
       if (fiber !== ctx.fiber) return value
       // A volatile row's schema cannot re-parse its own resolved config (the input

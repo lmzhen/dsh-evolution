@@ -15,7 +15,7 @@
  * @module @deepseek-ai/dsh-evolution-tool-skill-manage/skill-observations
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { platformEvents } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { onEvent } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { FileSystem, FsObservation, FsTarget } from '@deepseek-ai/dsh-fs'
 import { contentHash, sessionAudited, ToolDispatchNormalizer } from '@deepseek-ai/dsh-evolution-core'
 import { parseFrontmatter, SkillObservationStore, skillIdentityFromTargetKey, skillTargetFromHostPath, type SkillTarget } from '@deepseek-ai/dsh-evolution-core/skills'
@@ -90,7 +90,7 @@ async function recordSkillToolRead(ctx: Context, store: SkillObservationStore, r
 export function installSkillObservationListener(ctx: Context, root: string, store: SkillObservationStore = new SkillObservationStore()): SkillObservationStore {
   ctx.effect(() => () => store.clear(), 'tool-skill-manage.skill-observations')
   const dispatchBySession = new WeakMap<object, ToolDispatchNormalizer>()
-  platformEvents(ctx).on('session/event', (session, event) => {
+  onEvent(ctx, 'session/event', 'emit', (session, event) => {
     // This handler runs inside Session.commit: an exception or an unhandled
     // rejection here becomes host-fatal. Observation is advisory on this path
     // exactly as it is on fs/observed.
@@ -111,7 +111,7 @@ export function installSkillObservationListener(ctx: Context, root: string, stor
       // A usage metric must never fail the tool batch that produced it.
     }
   })
-  platformEvents(ctx).on('fs/observed', (fsTarget, observation: FsObservation, actor) => {
+  onEvent(ctx, 'fs/observed', 'emit', (fsTarget, observation: FsObservation, actor) => {
     // The platform requires this handler to be synchronous and non-throwing.
     // Ownership uses displayPath (the host spelling the root is configured in);
     // identity uses targetKey (the backend's realpath identity).

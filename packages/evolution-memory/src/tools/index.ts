@@ -3,7 +3,7 @@
  * @module @deepseek-ai/dsh-evolution-memory/tools
  */
 
-import { suppressAutoSettings, systemPromptPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { onEvent, spawnAdvisory, suppressAutoSettings, systemPromptPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import { effectiveSessionPolicy, type ApprovalLike } from '@deepseek-ai/dsh-evolution-approval'
 import z from '@deepseek-ai/schemastery'
@@ -192,13 +192,13 @@ export async function apply(ctx: Context, rawConfig: Config = {}): Promise<void>
         // next successful refresh (the write itself already landed).
       }
     }
-    ctx.effect(() => ctx.on('evolution/memory-applied', () => { void refreshSnapshot() }), 'tool-memory.snapshot-refresh')
+    ctx.effect(() => onEvent(ctx, 'evolution/memory-applied', 'emit', () => { spawnAdvisory(ctx, 'tool-memory.snapshot-refresh', refreshSnapshot) }, 'advisory'), 'tool-memory.snapshot-refresh')
     // P2-07 (audit): cordis `inject` does not order sibling fibers — if the
     // memory PROVIDER row applies after this row, the mount-time render throws
     // (`memory: no provider registered`). The registry now announces the
     // registration, so the snapshot refreshes on that event instead of a 500 ms
     // retry that held a timer for up to 60 s.
-    ctx.effect(() => ctx.on('evolution/memory-provider-registered', () => { void refreshSnapshot() }), 'tool-memory.snapshot-ready')
+    ctx.effect(() => onEvent(ctx, 'evolution/memory-provider-registered', 'emit', () => { spawnAdvisory(ctx, 'tool-memory.snapshot-ready', refreshSnapshot) }, 'advisory'), 'tool-memory.snapshot-ready')
   } else if (!memoryDisabled) {
     ctx.logger.warn('tool-memory: systemPrompt service not mounted; memory guidance and snapshot are not injected (the write tool still works)')
   }
