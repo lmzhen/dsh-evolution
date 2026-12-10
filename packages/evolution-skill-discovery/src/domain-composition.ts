@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { commandsPort, platformEvents, workingDirectoryPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { optionalPort, commandsPort, platformEvents, workingDirectoryPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { isAbsolute, join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { evolutionRoot, isStoreV2Active, liveHomeFence, liveStoreService, type EvolutionIoLike, type EvolutionProjectionHistoryState } from '@deepseek-ai/dsh-evolution-core'
@@ -96,7 +96,7 @@ export function composeDiscoveryDomain(ctx: Context, input: DiscoveryDomainInput
   const runtime = new ProjectionRuntime({
     skillIndexSource: source, map, policy, policyFor, journal, workingDirectory,
     // Read at call time: the projections service may mount after this row (S1-08).
-    history: agent => (ctx.get('evolutionProjections') as { history(session: unknown): EvolutionProjectionHistoryState | undefined } | undefined)?.history(agent.session),
+    history: agent => (optionalPort(ctx, 'evolutionProjections') as { history(session: unknown): EvolutionProjectionHistoryState | undefined } | undefined)?.history(agent.session),
     warn: message => { ctx.logger.warn(message) },
     featureEpoch: config.featureEpoch, codecVersion: '1', adapterVersion: '1', projectionSchemaVersion: '1', mode,
     ...config.maxCards === undefined ? {} : { maxCards: config.maxCards },

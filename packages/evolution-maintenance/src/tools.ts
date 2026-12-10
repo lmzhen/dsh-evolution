@@ -13,7 +13,7 @@ import type { Context as CordisContext } from '@deepseek-ai/cordis'
 type Context = CordisContext
 import { authorityFrom, mutationLockFrom } from '@deepseek-ai/dsh-evolution-core'
 import z from '@deepseek-ai/schemastery'
-import { toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { optionalPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { defineTool } from '@deepseek-ai/dsh-evolution-platform/values'
 import { clampedNumber, DEFAULT_PROBE_TIMEOUT_MS, MAX_TIMER_DELAY_MS, redactSecrets, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import { assertSkillsRootAliasRetired, newSkillLibrary, resolveRootConfig } from '@deepseek-ai/dsh-evolution-core/skills'
@@ -92,7 +92,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         async execute(args: { signal?: string; target?: string }): Promise<ProbeResult> {
           const signal = args.signal ?? ''
           const target = args.target
-          const ioRegistry = ctx.get('evolutionIo') as { provider(): EvolutionIoLike } | undefined
+          const ioRegistry = optionalPort(ctx, 'evolutionIo') as { provider(): EvolutionIoLike } | undefined
           if (!ioRegistry) return { signal, detail: ['evolution-io registry not mounted'], ...(target ? { target } : {}) }
           const library = newSkillLibrary({ authority: authorityFrom({ origin: 'foreground' }), config: rootConfig, io: ioRegistry.provider(), ...(mutationLockFrom(ctx) === undefined ? {} : { mutationLock: mutationLockFrom(ctx)! }) })
           // 0.3.9: build snapshots through the SAME enrichment the scan uses

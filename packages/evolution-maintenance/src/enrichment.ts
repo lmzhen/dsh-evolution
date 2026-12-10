@@ -7,6 +7,7 @@
  * enrichment at all).
  */
 
+import { optionalPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context as CordisContext } from '@deepseek-ai/cordis'
 type Context = CordisContext
 import type { SnapshotOptions, SupportContentScan } from './drift-scan.ts'
@@ -69,7 +70,7 @@ export async function buildEnrichment(ctx: Context, library: SkillLibrary): Prom
   // Enrichment hooks (011 §7, v11 P1-1 + 0.3.11 meta): all use existing APIs
   // (parseFrontmatter / listSupportFiles / usage report / list().protectedBy);
   // a missing service degrades to unknown (never a fabricated pass).
-  const skillUsage = ctx.get('skillUsage') as { report?(): Promise<UsageMap> } | undefined
+  const skillUsage = optionalPort(ctx, 'skillUsage') as { report?(): Promise<UsageMap> } | undefined
   const usageMap = skillUsage?.report ? await skillUsage.report() : undefined
   const usageObservedValue = usageMap ? usageObserved(usageMap) : undefined
   const descriptions = new Map<string, string>()

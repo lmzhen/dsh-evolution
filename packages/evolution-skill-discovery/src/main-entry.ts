@@ -2,7 +2,7 @@ import type { Context as CordisContext } from '@deepseek-ai/cordis'
 import type { Context as HostContext } from '@deepseek-ai/cordis/src/context.ts'
 
 type Context = CordisContext & HostContext
-import { onEvent, skillsPort, workingDirectoryPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { optionalPort, onEvent, skillsPort, workingDirectoryPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Agent } from '@deepseek-ai/dsh-evolution-platform/contract'
 
 // platform-declaration anchor: this composition probes skills/workingDirectory/tools/evolutionIo; all are declared in core PLATFORM_SERVICE_PROBES.
@@ -106,7 +106,7 @@ export function apply(ctx: Context, config: Config): void {
   // inside the deferred activation wait.
   const generation: DomainGenerationPort | undefined = mode === 'off' ? undefined : resolveGenerationPort({
     mode,
-    ...ctx.get('evolutionLlm') === undefined ? {} : { llm: ctx.get('evolutionLlm') as LlmTextService },
+    ...optionalPort(ctx, 'evolutionLlm') === undefined ? {} : { llm: optionalPort(ctx, 'evolutionLlm') as LlmTextService },
     provider: config.generationProvider ?? 'deepseek-official',
     model: config.generationModel ?? 'deepseek-flash',
     ...config.generationTimeoutMs === undefined ? {} : { timeoutMs: config.generationTimeoutMs },
