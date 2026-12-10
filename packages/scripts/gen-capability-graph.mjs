@@ -127,7 +127,7 @@ function walkSources(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === '.release-staging' || entry.name === 'evolution' || entry.name === 'lib' || entry.name === 'dist' || entry.name === 'tests') continue
     const p = join(dir, entry.name)
-    if (entry.isDirectory()) walkSources(p, out)
+    if (entry.isDirectory() || entry.isSymbolicLink()) walkSources(p, out)
     else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts') && p.split('\\').join('/').includes('/src/')) out.push(p)
   }
   return out
@@ -147,7 +147,10 @@ function platformFacts() {
   const events = new Set()
   const eventModes = new Map()
   for (const rootDir of [join(platformRoot, 'packages'), join(platformRoot, 'vendor')]) {
-    const files = [...walkDts(rootDir), ...walkSources(rootDir)]
+    // Source-only facts: a fresh CI checkout has no platform lib/types, and the
+    // source declaration is the same authored contract. Built d.ts would make the
+    // graph differ between local and CI for the same platform line.
+    const files = walkSources(rootDir)
     for (const file of files) {
       const text = readFileSync(file, 'utf8')
       for (const body of interfaceBodies(text, 'Context')) for (const key of topLevelKeys(body)) services.add(key)

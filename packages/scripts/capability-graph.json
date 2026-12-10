@@ -5,7 +5,7 @@
     "familyVersion": "0.66.1",
     "familyCommit": "111eece71",
     "platformLine": "0.2.2-rc.5",
-    "platformServices": 147,
+    "platformServices": 145,
     "platformEvents": 119
   },
   "platformEventModes": {
@@ -1458,7 +1458,6 @@
     "configEditor",
     "configForms",
     "connection",
-    "contextMenus",
     "conversation",
     "cordisInspect",
     "cotTranslation",
@@ -1488,7 +1487,6 @@
     "evolutionStateStorage",
     "evolutionStore",
     "feedbackUi",
-    "fileActions",
     "fileDrag",
     "fileReferences",
     "fileUpload",
