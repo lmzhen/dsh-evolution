@@ -1053,6 +1053,7 @@
         "evolution-commands::tests/doctor-merge.spec.ts",
         "evolution-commands::tests/doctor.spec.ts",
         "evolution-commands::tests/platform-view.spec.ts",
+        "evolution-core::tests/capability-report.spec.ts",
         "evolution-core::tests/frontmatter-repair.spec.ts",
         "evolution-core::tests/opt-in.spec.ts",
         "evolution-core::tests/preset-composition.spec.ts",
@@ -1066,6 +1067,7 @@
         "evolution-host::tests/guard-scripts.spec.ts",
         "evolution-host::tests/host-composition.spec.ts",
         "evolution-host::tests/inject-paths.spec.ts",
+        "evolution-host::tests/installer-capability.spec.ts",
         "evolution-host::tests/package-map-shape.spec.ts",
         "evolution-host::tests/platform-range.spec.ts",
         "evolution-host::tests/profile-override.spec.ts",
@@ -1932,6 +1934,7 @@
         "evolution-core::tests/authority-target-locks.spec.ts",
         "evolution-core::tests/authority.spec.ts",
         "evolution-core::tests/canonical-citations.spec.ts",
+        "evolution-core::tests/capability-report.spec.ts",
         "evolution-core::tests/citations.spec.ts",
         "evolution-core::tests/commit-merge-fence-lease.spec.ts",
         "evolution-core::tests/commit-merge-read-failure.spec.ts",
@@ -2142,6 +2145,7 @@
         "evolution-host::tests/host-composition.spec.ts",
         "evolution-host::tests/inject-paths.spec.ts",
         "evolution-host::tests/installation-matrix.spec.ts",
+        "evolution-host::tests/installer-capability.spec.ts",
         "evolution-host::tests/installer-source-tree.spec.ts",
         "evolution-host::tests/installer.spec.ts",
         "evolution-host::tests/layout-sync.spec.ts",
@@ -2561,7 +2565,7 @@
     },
     "ci-only": {
       "gates": 11,
-      "specs": 71
+      "specs": 73
     },
     "full(ci=off)": {
       "gates": 70,
@@ -2569,12 +2573,12 @@
     },
     "full(ci=on)": {
       "gates": 81,
-      "specs": 593
+      "specs": 595
     }
   },
   "specs": {
-    "total": 593,
-    "marked": 593,
+    "total": 595,
+    "marked": 595,
     "unmarked": 0
   }
 }
