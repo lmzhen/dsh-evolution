@@ -36,6 +36,26 @@ const EVENT_MODES = new Set(['emit', 'waterfall', 'serial', 'parallel', 'bail'])
 const SEVERITIES = new Set(['info', 'warning', 'security'])
 const ENTRY_KEYS = new Set(['requires', 'optional', 'provides', 'consumes', 'emits', 'clientSeats', 'plugins'])
 const INTERNAL_EVENTS = new Set(['internal/config'])
+const VALIDATION_GAPS = [
+  {
+    id: 'C1-NESTED-PLUGIN',
+    owner: 'G2/G4',
+    expiry: '0.67.0',
+    reason: 'plugins only models discovery/domain; platform/core runtime child plugins are represented by row-level providers, not independent requires/provides nodes.',
+  },
+  {
+    id: 'C1-CHILD-PROVIDER',
+    owner: 'G4',
+    expiry: '0.67.0',
+    reason: 'reverse provides check covers the entry file only; imported child classes that call super(ctx, name) are not reverse-checked.',
+  },
+  {
+    id: 'C1-NEGATIVE-FIXTURES',
+    owner: 'G4',
+    expiry: '0.67.0',
+    reason: 'self-test pins the parser regressions; fake event/provider/typed/scoped negative fixtures are still external probes, not checked-in tests.',
+  },
+]
 const GAP_META = {
   configForms: { classification: 'C3 presentation / client seam', owner: 'G3' },
   'remote.credentials': { classification: 'C3 presentation / client seam', owner: 'G3' },
@@ -491,6 +511,7 @@ graph.knownGaps = (() => {
   if (items.some(item => item.classification === 'UNCLASSIFIED')) errors.push('knownGaps has an unclassified platform-service diff item')
   return [{ id: 'DCR-37', owner: 'G3', expiry: '0.67.0', scope: 'platform-services presentation table', items }]
 })()
+graph.validationGaps = VALIDATION_GAPS
 const rendered = JSON.stringify(graph, null, 2) + '\n'
 if (errors.length > 0) {
   console.error('gen-capability-graph: ' + errors.length + ' problem(s)')

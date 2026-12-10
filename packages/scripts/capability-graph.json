@@ -1732,5 +1732,25 @@
         }
       ]
     }
+  ],
+  "validationGaps": [
+    {
+      "id": "C1-NESTED-PLUGIN",
+      "owner": "G2/G4",
+      "expiry": "0.67.0",
+      "reason": "plugins only models discovery/domain; platform/core runtime child plugins are represented by row-level providers, not independent requires/provides nodes."
+    },
+    {
+      "id": "C1-CHILD-PROVIDER",
+      "owner": "G4",
+      "expiry": "0.67.0",
+      "reason": "reverse provides check covers the entry file only; imported child classes that call super(ctx, name) are not reverse-checked."
+    },
+    {
+      "id": "C1-NEGATIVE-FIXTURES",
+      "owner": "G4",
+      "expiry": "0.67.0",
+      "reason": "self-test pins the parser regressions; fake event/provider/typed/scoped negative fixtures are still external probes, not checked-in tests."
+    }
   ]
 }
