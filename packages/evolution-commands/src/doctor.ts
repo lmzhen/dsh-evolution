@@ -402,7 +402,7 @@ export async function diagnose(
   const has = (name: string) => optionalPortFrom(ctx, name) !== undefined
   // C3: capability absence and the service booleans both come from the ONE CapabilityReport.
   const capability = buildCapabilityReport({ has })
-  const capabilityAbsence = capability.missing.filter(edge => edge.kind === 'platform' && edge.side === 'host')
+  const capabilityAbsence = [...capability.missing, ...capability.degraded].filter(edge => edge.side === 'host')
   const capabilityPresent = new Set(capability.observed.available)
   const presetFreshness: PresetFreshnessRow[] = []
 
