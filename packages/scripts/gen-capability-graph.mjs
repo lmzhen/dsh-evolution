@@ -36,25 +36,16 @@ const EVENT_MODES = new Set(['emit', 'waterfall', 'serial', 'parallel', 'bail'])
 const SEVERITIES = new Set(['info', 'warning', 'security'])
 const ENTRY_KEYS = new Set(['requires', 'optional', 'provides', 'consumes', 'emits', 'clientSeats', 'plugins'])
 const INTERNAL_EVENTS = new Set(['internal/config'])
-const KNOWN_GAPS = [
-  {
-    id: 'DCR-37',
-    owner: 'G3',
-    expiry: '0.67.0',
-    scope: 'platform-services presentation table',
-    items: [
-      { service: 'configForms', classification: 'C3 presentation / client seam', owner: 'G3' },
-      { service: 'remote.credentials', classification: 'C3 presentation / client seam', owner: 'G3' },
-      { service: 'evolutionLlm', classification: 'C1 optional declaration missing (lazy child)', owner: 'G1/G2' },
-      { service: 'evolutionMerge', classification: 'C1 optional declaration missing (dynamic adapter)', owner: 'G1' },
-      { service: 'evolutionPlatform', classification: 'C1 provider/child edge now declared; remaining presentation', owner: 'G1/G3' },
-      { service: 'evolutionProjections', classification: 'C1 child provider now declared; remaining presentation', owner: 'G1/G3' },
-      { service: 'pluginInventory', classification: 'C3 presentation / platform port', owner: 'G3' },
-      { service: 'credentials', classification: 'only-in-capabilities; C3 report decides inclusion', owner: 'G3' },
-      { service: 'evolutionActivationReady', classification: 'only-in-capabilities; C3 report decides inclusion', owner: 'G3' },
-    ],
-  },
-]
+const GAP_META = {
+  configForms: { classification: 'C3 presentation / client seam', owner: 'G3' },
+  'remote.credentials': { classification: 'C3 presentation / client seam', owner: 'G3' },
+  evolutionLlm: { classification: 'C1 optional declaration gap (lazy child)', owner: 'G1/G2' },
+  evolutionMerge: { classification: 'C1 optional declaration gap (dynamic adapter)', owner: 'G1' },
+  evolutionProjections: { classification: 'C1 child provider now declared; presentation gap', owner: 'G1/G3' },
+  pluginInventory: { classification: 'C3 presentation / platform port', owner: 'G3' },
+  credentials: { classification: 'only-in-capabilities; C3 report decides inclusion', owner: 'G3' },
+  evolutionActivationReady: { classification: 'only-in-capabilities; C3 report decides inclusion', owner: 'G3' },
+}
 
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out
@@ -179,6 +170,7 @@ function platformFacts() {
       }
     }
   }
+  for (const key of [...eventModes.keys()]) if (!events.has(key)) eventModes.delete(key)
   return { services, events, eventModes }
 }
 
@@ -446,12 +438,15 @@ for (const [pkg, spec] of specs) {
   }
 }
 
+if ([...platform.eventModes.keys()].some(name => !platform.events.has(name))) {
+  console.error('gen-capability-graph: platformEventModes contains names outside the platform Events set')
+  process.exit(2)
+}
 const graph = {
   schemaVersion: 1,
   provisional: true,
   baseline: { familyVersion: '0.66.1', familyCommit: '111eece71', platformLine: '0.2.2-rc.5', platformServices: platform.services.size, platformEvents: platform.events.size },
   platformEventModes: Object.fromEntries([...platform.eventModes.entries()].sort()),
-  knownGaps: KNOWN_GAPS,
   platformServiceDiff: (() => {
     const declaredOptional = [...new Set([...specs.values()].flatMap(spec => Object.values(spec.entries).flatMap(entry => Object.keys(entry.optional))))].sort()
     const current = [...new Set(currentServiceTable)].sort()
@@ -472,6 +467,12 @@ const graph = {
   providers: [...providers].sort(),
   events: [...knownEvents].sort(),
 }
+graph.knownGaps = (() => {
+  const services = [...graph.platformServiceDiff.onlyInCurrentTable, ...graph.platformServiceDiff.onlyInCapabilities].sort()
+  const items = services.map(service => ({ service, ...(GAP_META[service] ?? { classification: 'UNCLASSIFIED', owner: 'G1' }) }))
+  if (items.some(item => item.classification === 'UNCLASSIFIED')) errors.push('knownGaps has an unclassified platform-service diff item')
+  return [{ id: 'DCR-37', owner: 'G3', expiry: '0.67.0', scope: 'platform-services presentation table', items }]
+})()
 const rendered = JSON.stringify(graph, null, 2) + '\n'
 if (errors.length > 0) {
   console.error('gen-capability-graph: ' + errors.length + ' problem(s)')
