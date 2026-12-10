@@ -227,8 +227,8 @@
           "optional": {
             "evolutionIo": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
-              "severity": "info"
+              "reason": "evolutionIo is an optional probe in this row",
+              "severity": "warning"
             }
           },
           "provides": [],
@@ -250,17 +250,17 @@
           "optional": {
             "evolutionActivationReady": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionActivationReady is an optional probe in this row",
               "severity": "info"
             },
             "evolutionIo": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
-              "severity": "info"
+              "reason": "evolutionIo is an optional probe in this row",
+              "severity": "warning"
             },
             "skillUsage": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "skillUsage is an optional probe in this row",
               "severity": "info"
             }
           },
@@ -276,32 +276,32 @@
           "optional": {
             "commands": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "commands is an optional probe in this row",
               "severity": "info"
             },
             "evolutionApproval": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionApproval is an optional probe in this row",
               "severity": "info"
             },
             "evolutionIo": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
-              "severity": "info"
+              "reason": "evolutionIo is an optional probe in this row",
+              "severity": "warning"
             },
             "evolutionPolicy": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionPolicy is an optional probe in this row",
               "severity": "info"
             },
             "memory": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "memory is an optional probe in this row",
               "severity": "info"
             },
             "skillUsage": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "skillUsage is an optional probe in this row",
               "severity": "info"
             }
           },
@@ -315,8 +315,8 @@
           "optional": {
             "evolutionIo": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
-              "severity": "info"
+              "reason": "evolutionIo is an optional probe in this row",
+              "severity": "warning"
             }
           },
           "provides": [
@@ -340,7 +340,7 @@
           "optional": {
             "tools": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "tools is an optional probe in this row",
               "severity": "info"
             }
           },
@@ -367,22 +367,22 @@
           "optional": {
             "approval": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "approval is an optional probe in this row",
               "severity": "info"
             },
             "evolutionIo": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
-              "severity": "info"
+              "reason": "evolutionIo is an optional probe in this row",
+              "severity": "warning"
             },
             "evolutionMutationAuthority": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionMutationAuthority is an optional probe in this row",
               "severity": "info"
             },
             "settings": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "settings is an optional probe in this row",
               "severity": "info"
             }
           },
@@ -409,62 +409,62 @@
           "optional": {
             "commands": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "commands is an optional probe in this row",
               "severity": "info"
             },
             "evolutionActivationReady": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionActivationReady is an optional probe in this row",
               "severity": "info"
             },
             "evolutionApproval": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionApproval is an optional probe in this row",
               "severity": "info"
             },
             "evolutionCurator": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionCurator is an optional probe in this row",
               "severity": "info"
             },
             "evolutionIo": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
-              "severity": "info"
+              "reason": "evolutionIo is an optional probe in this row",
+              "severity": "warning"
             },
             "evolutionMemoryBudget": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionMemoryBudget is an optional probe in this row",
               "severity": "info"
             },
             "evolutionPolicy": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionPolicy is an optional probe in this row",
               "severity": "info"
             },
             "evolutionReplay": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionReplay is an optional probe in this row",
               "severity": "info"
             },
             "evolutionState": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionState is an optional probe in this row",
               "severity": "info"
             },
             "evolutionStore": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionStore is an optional probe in this row",
               "severity": "info"
             },
             "profileContext": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "profileContext is an optional probe in this row",
               "severity": "info"
             },
             "settings": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "settings is an optional probe in this row",
               "severity": "info"
             }
           },
@@ -498,7 +498,7 @@
           "optional": {
             "agents": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "agents is an optional probe in this row",
               "severity": "info"
             },
             "evolutionPlatform": {
@@ -508,7 +508,7 @@
             },
             "sessionProjections": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "sessionProjections is an optional probe in this row",
               "severity": "info"
             }
           },
@@ -558,7 +558,7 @@
           "optional": {
             "tools": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "tools is an optional probe in this row",
               "severity": "info"
             }
           },
@@ -611,7 +611,7 @@
           "optional": {
             "evolutionMutationAuthority": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionMutationAuthority is an optional probe in this row",
               "severity": "info"
             }
           },
@@ -637,22 +637,22 @@
           "optional": {
             "evolutionMutationAuthority": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionMutationAuthority is an optional probe in this row",
               "severity": "info"
             },
             "evolutionPolicy": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionPolicy is an optional probe in this row",
               "severity": "info"
             },
             "evolutionState": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionState is an optional probe in this row",
               "severity": "info"
             },
             "settings": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "settings is an optional probe in this row",
               "severity": "info"
             }
           },
@@ -684,17 +684,17 @@
           "optional": {
             "evolutionIo": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
-              "severity": "info"
+              "reason": "evolutionIo is an optional probe in this row",
+              "severity": "warning"
             },
             "skillUsage": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "skillUsage is an optional probe in this row",
               "severity": "info"
             },
             "tools": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "tools is an optional probe in this row",
               "severity": "info"
             }
           },
@@ -731,7 +731,7 @@
           "optional": {
             "evolutionPolicy": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionPolicy is an optional probe in this row",
               "severity": "info"
             }
           },
@@ -753,7 +753,7 @@
           "optional": {
             "evolutionApproval": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionApproval is an optional probe in this row",
               "severity": "info"
             }
           },
@@ -785,32 +785,32 @@
           "optional": {
             "commands": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "commands is an optional probe in this row",
               "severity": "info"
             },
             "credentials": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "credentials is an optional probe in this row",
               "severity": "info"
             },
             "evolutionActivationReady": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionActivationReady is an optional probe in this row",
               "severity": "info"
             },
             "evolutionIo": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
-              "severity": "info"
+              "reason": "evolutionIo is an optional probe in this row",
+              "severity": "warning"
             },
             "settings": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "settings is an optional probe in this row",
               "severity": "info"
             },
             "tools": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "tools is an optional probe in this row",
               "severity": "info"
             }
           },
@@ -864,92 +864,92 @@
           "optional": {
             "agentDefaultModel": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "agentDefaultModel is an optional probe in this row",
               "severity": "info"
             },
             "agentPresets": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "agentPresets is an optional probe in this row",
               "severity": "info"
             },
             "agents": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "agents is an optional probe in this row",
               "severity": "info"
             },
             "commands": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "commands is an optional probe in this row",
               "severity": "info"
             },
             "configEditor": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "configEditor is an optional probe in this row",
               "severity": "info"
             },
             "connection": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "connection is an optional probe in this row",
               "severity": "info"
             },
             "llm": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "llm is an optional probe in this row",
               "severity": "info"
             },
             "pluginManager": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "pluginManager is an optional probe in this row",
               "severity": "info"
             },
             "profileContext": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "profileContext is an optional probe in this row",
               "severity": "info"
             },
             "sessionProjections": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "sessionProjections is an optional probe in this row",
               "severity": "info"
             },
             "settings": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "settings is an optional probe in this row",
               "severity": "info"
             },
             "skills": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "skills is an optional probe in this row",
               "severity": "info"
             },
             "storageDomain": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "storageDomain is an optional probe in this row",
               "severity": "info"
             },
             "subagents": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "subagents is an optional probe in this row",
               "severity": "info"
             },
             "systemPrompt": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "systemPrompt is an optional probe in this row",
               "severity": "info"
             },
             "tools": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "tools is an optional probe in this row",
               "severity": "info"
             },
             "userQuestions": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "userQuestions is an optional probe in this row",
               "severity": "info"
             },
             "workingDirectory": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "workingDirectory is an optional probe in this row",
               "severity": "info"
             }
           },
@@ -973,27 +973,27 @@
           "optional": {
             "evolutionMutationAuthority": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionMutationAuthority is an optional probe in this row",
               "severity": "info"
             },
             "evolutionPolicy": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionPolicy is an optional probe in this row",
               "severity": "info"
             },
             "evolutionState": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionState is an optional probe in this row",
               "severity": "info"
             },
             "sessionProjections": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "sessionProjections is an optional probe in this row",
               "severity": "info"
             },
             "settings": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "settings is an optional probe in this row",
               "severity": "info"
             }
           },
@@ -1113,13 +1113,13 @@
           "optional": {
             "evolutionCurator": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionCurator is an optional probe in this row",
               "severity": "info"
             },
             "evolutionIo": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
-              "severity": "info"
+              "reason": "evolutionIo is an optional probe in this row",
+              "severity": "warning"
             }
           },
           "provides": [],
@@ -1152,23 +1152,23 @@
           "optional": {
             "evolutionApproval": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionApproval is an optional probe in this row",
               "severity": "info"
             },
             "evolutionFeedback": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionFeedback is an optional probe in this row",
               "severity": "info"
             },
             "evolutionPolicy": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionPolicy is an optional probe in this row",
               "severity": "info"
             },
             "fs": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
-              "severity": "info"
+              "reason": "fs is an optional probe in this row",
+              "severity": "warning"
             }
           },
           "provides": [],
@@ -1200,22 +1200,22 @@
           "optional": {
             "evolutionCurator": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionCurator is an optional probe in this row",
               "severity": "info"
             },
             "evolutionFeedback": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "evolutionFeedback is an optional probe in this row",
               "severity": "info"
             },
             "evolutionIo": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
-              "severity": "info"
+              "reason": "evolutionIo is an optional probe in this row",
+              "severity": "warning"
             },
             "skillUsage": {
               "policy": "optional-degraded",
-              "reason": "auto-derived from an existing optional probe",
+              "reason": "skillUsage is an optional probe in this row",
               "severity": "info"
             }
           },

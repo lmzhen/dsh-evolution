@@ -332,6 +332,10 @@ if (selfTest) {
   const missingPolicy = []
   validateSpec('fixture', { name: 'x', entries: { e: { requires: [], optional: { fs: { reason: 'x', severity: 'info' } }, provides: [], consumes: {}, emits: [], clientSeats: [] } } }, missingPolicy)
   if (missingPolicy.length === 0) { console.error('self-test missed missing policy'); process.exit(1) }
+  const eventKeys = topLevelKeys("'approval/request'(this: void, req: unknown, next: () => void): void\n'x': string")
+  if (eventKeys.includes('req') || eventKeys.includes('next') || eventKeys.includes('this')) { console.error('self-test: event params leaked into keys', eventKeys); process.exit(1) }
+  const inlineKeys = topLevelKeys('/** doc */ contextMenus: MenuService')
+  if (!inlineKeys.includes('contextMenus')) { console.error('self-test: inline block comment dropped key', inlineKeys); process.exit(1) }
   console.log('gen-capability-graph --self-test: OK')
   process.exit(0)
 }
