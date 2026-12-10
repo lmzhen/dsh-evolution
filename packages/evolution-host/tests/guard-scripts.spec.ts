@@ -32,6 +32,12 @@ const eventPairing = join(scripts, 'verify-event-pairing.mjs')
 // one deliberate-violation run (0.3.26 V4-30).
 const psRoot = fileURLToPath(new URL('../../', import.meta.url))
 
+it('gen-doctor-capabilities --check is fresh against the C1 graph', async () => {
+  const result = await run(process.execPath, [join(scripts, 'gen-doctor-capabilities.mjs'), psRoot, '--check'], { encoding: 'utf8' })
+  expect(result.stdout).toContain('OK')
+  expect(result.stdout).toContain('39')
+})
+
 // D6: the checks-fact generator ships --check; until this call point existed the
 // derived declarations could go stale without any gate or test noticing.
 it('gen-checks-fact --check is fresh', async () => {

@@ -44,6 +44,18 @@ const VALIDATION_GAPS = [
     reason: 'plugins only models discovery/domain; platform/core runtime child plugins are represented by row-level providers, not independent requires/provides nodes.',
   },
   {
+    id: 'C3-REPORT-EVENTS',
+    owner: 'G4',
+    expiry: '0.67.0',
+    reason: 'CapabilityReport covers service edges; event edges/dead emits join the C4 graph report.',
+  },
+  {
+    id: 'C3-REPORT-SEATS',
+    owner: 'G4',
+    expiry: '0.67.0',
+    reason: 'CapabilityReport deadSeats is empty; the generated client-seat table has no runtime consumer yet. C4 owns the graph validator/report bridge.',
+  },
+  {
     id: 'C1-N32-PROPERTY-CHAIN',
     owner: 'G4',
     expiry: '0.67.0',
@@ -63,14 +75,14 @@ const VALIDATION_GAPS = [
   },
 ]
 const GAP_META = {
-  configForms: { classification: 'C3 presentation / client seam', owner: 'G3' },
+  configForms: { classification: 'C3 presentation / client seam', owner: 'G4' },
   'remote.credentials': { classification: 'C3 presentation / client seam', owner: 'G3' },
-  evolutionLlm: { classification: 'C1 optional declaration gap (lazy child)', owner: 'G2' },
-  evolutionMerge: { classification: 'C1 optional declaration gap (dynamic adapter)', owner: 'G2' },
+  evolutionLlm: { classification: 'C1 optional declaration gap (lazy child)', owner: 'G3' },
+  evolutionMerge: { classification: 'C1 optional declaration gap (dynamic adapter)', owner: 'G3' },
   evolutionProjections: { classification: 'C1 child provider now declared; presentation gap', owner: 'G3' },
-  pluginInventory: { classification: 'C3 presentation / platform port', owner: 'G3' },
-  credentials: { classification: 'only-in-capabilities; C3 report decides inclusion', owner: 'G3' },
-  evolutionActivationReady: { classification: 'only-in-capabilities; C3 report decides inclusion', owner: 'G3' },
+  pluginInventory: { classification: 'C3 presentation / platform port', owner: 'G4' },
+  credentials: { classification: 'only-in-capabilities; C3 report decides inclusion', owner: 'G4' },
+  evolutionActivationReady: { classification: 'only-in-capabilities; C3 report decides inclusion', owner: 'G4' },
 }
 
 function walk(dir, out = []) {

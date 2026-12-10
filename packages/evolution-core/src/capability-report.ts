@@ -7,6 +7,7 @@
  * consume this object; they do not keep a second service list.
  */
 import { CAPABILITY_GRAPH_VERSION, CAPABILITY_SERVICES, type CapabilityServiceRow } from './capability-services.generated.ts'
+export { CAPABILITY_GRAPH_VERSION, CAPABILITY_SERVICES } from './capability-services.generated.ts'
 
 export type CapabilityStatus = 'present' | 'missing' | 'degraded'
 
