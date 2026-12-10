@@ -28,12 +28,19 @@ export function onEvent(
   policy: 'required' | 'advisory' | 'optional-degraded' | 'domain-error' = 'advisory',
 ): () => void {
   const guarded = (...args: unknown[]) => {
-    try {
-      return handler(...args)
-    } catch (error) {
+    const report = (error: unknown) => {
       ctx.logger.warn('event "' + name + '" (' + mode + ') handler failed: ' + (error instanceof Error ? error.message : String(error)))
       if (policy === 'required') throw error
       return undefined
+    }
+    try {
+      const value = handler(...args)
+      if (value !== undefined && typeof (value as Promise<unknown>).then === 'function') {
+        return (value as Promise<unknown>).catch(report)
+      }
+      return value
+    } catch (error) {
+      return report(error)
     }
   }
   return (ctx.on as unknown as (event: string, listener: (...args: unknown[]) => unknown) => () => void)(name, guarded)
