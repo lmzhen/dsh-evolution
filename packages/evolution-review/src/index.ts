@@ -3,7 +3,7 @@
  * @module @deepseek-ai/dsh-evolution-review
  */
 
-import { agentsPort, llmPort, onEvent, optionalPort, platformEvents, settingsPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { agentsPort, llmPort, onEvent, optionalPort, settingsPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { randomUUID } from 'node:crypto'
@@ -1239,7 +1239,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       }
       const childSessionForActions = reviewChildSessionId(reviewChild)
       if (childSessionForActions !== undefined) {
-        disposePtcNested = platformEvents(ctx).on('session/event', (eventSession, event) => {
+        disposePtcNested = onEvent(ctx, 'session/event', 'emit', (eventSession, event) => {
           if (String(eventSession.id) !== childSessionForActions) return
           const nested = readPtcNestedDispatch(event)
           if (nested === null) return
