@@ -20,8 +20,8 @@ export default {
     },
   },
   clientEntries: {
-    'src/client/index.ts': { requires: ['slots', 'locale', 'layout'], seats: [] },
-    'src/panels/history/client/index.ts': { requires: ['slots', 'locale'], seats: [] },
+    'src/client/index.ts': { requires: ['slots', 'locale', 'layout'], seats: [], optional: { configForms: { policy: 'optional-degraded', reason: 'history panel cast-form inject is late-bound', severity: 'warning' } } },
+    'src/panels/history/client/index.ts': { requires: ['slots', 'locale'], seats: [], optional: { configForms: { policy: 'optional-degraded', reason: 'history filter UI is optional', severity: 'info' } } },
     'src/panels/settings/index.ts': { requires: ['slots', 'locale'], seats: [] },
   },
 }

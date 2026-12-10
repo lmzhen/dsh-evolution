@@ -256,6 +256,9 @@ function scanEntry(file) {
     }
     for (const match of text.matchAll(/ctx\.provide\??\.?\s*\(\s*['"]([^'"]+)['"]/g)) { provides.push(match[1]); if (isEntry) entryProvides.push(match[1]) }
     for (const match of text.matchAll(/super\(\s*ctx\s*,\s*['"]([^'"]+)['"]\s*\)/g)) { provides.push(match[1]); if (isEntry) entryProvides.push(match[1]) }
+    for (const match of text.matchAll(/(?:\.inject\?\.\()\s*\[([^\]]*)\]/g)) {
+      for (const dep of match[1].matchAll(/['"]([^'"]+)['"]/g)) scoped.push(dep[1])
+    }
     for (const match of text.matchAll(/ctx\.inject\(\s*\[([^\]]*)\]/g)) {
       for (const dep of match[1].matchAll(/['"]([^'"]+)['"]/g)) scoped.push(dep[1])
     }
@@ -275,10 +278,18 @@ function validateSpec(pkg, spec, errors) {
     if (typeof spec.clientEntries !== 'object' || spec.clientEntries === null) errors.push(pkg + ': clientEntries must be an object')
     else for (const [rel, entry] of Object.entries(spec.clientEntries)) {
       if (typeof entry !== 'object' || entry === null) { errors.push(pkg + ': client entry ' + rel + ' is not an object'); continue }
-      for (const key of Object.keys(entry)) if (!['requires', 'seats'].includes(key)) errors.push(pkg + ': client entry ' + rel + ' unknown key ' + key)
+      for (const key of Object.keys(entry)) if (!['requires', 'seats', 'optional'].includes(key)) errors.push(pkg + ': client entry ' + rel + ' unknown key ' + key)
       for (const key of ['requires', 'seats']) {
         if (!Array.isArray(entry[key]) || entry[key].some(item => typeof item !== 'string')) errors.push(pkg + ': client entry ' + rel + ' ' + key + ' must be string[]')
         if (new Set(entry[key]).size !== entry[key].length) errors.push(pkg + ': client entry ' + rel + ' ' + key + ' has duplicates')
+      }
+      if (entry.optional !== undefined) {
+        if (typeof entry.optional !== 'object' || entry.optional === null) errors.push(pkg + ': client entry ' + rel + ' optional must be an object')
+        else for (const [name, policy] of Object.entries(entry.optional)) {
+          if (typeof policy !== 'object' || policy === null || !POLICIES.has(policy.policy) || policy.policy === 'required') errors.push(pkg + ': client optional ' + name + ' invalid policy')
+          if (typeof policy.reason !== 'string' || policy.reason === '') errors.push(pkg + ': client optional ' + name + ' reason missing')
+          if (!SEVERITIES.has(policy.severity)) errors.push(pkg + ': client optional ' + name + ' invalid severity')
+        }
       }
     }
   }
@@ -409,6 +420,9 @@ for (const pkg of packageEntries) {
     const actual = scanEntry(file)
     if (JSON.stringify([...entry.requires].sort()) !== JSON.stringify([...actual.inject].sort())) {
       errors.push(pkg.dir + '/' + rel + ': client inject ' + JSON.stringify(entry.requires) + ' != source ' + JSON.stringify(actual.inject))
+    }
+    for (const dep of actual.scoped) {
+      if (!entry.requires.includes(dep) && !(dep in (entry.optional ?? {}))) errors.push(pkg.dir + '/' + rel + ': client ctx.inject dependency ' + dep + ' is neither requires nor optional')
     }
   }
 }
