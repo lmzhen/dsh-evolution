@@ -28,7 +28,7 @@ import { CSS, CSS_TAG_ID } from './styles.ts'
 import { createRetrievalOperations } from './retrieval-operations.ts'
 
 /** The client services this half consumes. */
-export const inject = ['slots', 'locale'] as const
+export { inject } from './index.inject.generated.ts'
 
 /** Section id and nav order (the platform's own sections sit at 0/10/15/20). */
 export const SECTION_ID = 'evolution'

@@ -18,9 +18,10 @@ export default {
       requires: [],
       optional: {
         'agents': { policy: 'optional-degraded', reason: 'auto-derived from an existing optional probe', severity: 'info' },
+        'evolutionPlatform': { policy: 'optional-degraded', reason: 'ctx.inject child fiber resolves the host edge at use time', severity: 'warning' },
         'sessionProjections': { policy: 'optional-degraded', reason: 'auto-derived from an existing optional probe', severity: 'info' },
       },
-      provides: [],
+      provides: ['evolutionProjections', 'evolutionLlm'],
       consumes: {
         'agent-preset/selected': { mode: 'emit', policy: 'advisory' },
         'agent/created': { mode: 'serial', policy: 'advisory' },

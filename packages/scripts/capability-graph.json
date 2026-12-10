@@ -5,8 +5,8 @@
     "familyVersion": "0.66.1",
     "familyCommit": "111eece71",
     "platformLine": "0.2.2-rc.5",
-    "platformServices": 159,
-    "platformEvents": 123
+    "platformServices": 147,
+    "platformEvents": 115
   },
   "platformEventModes": {
     "account-ui/change": "parallel",
@@ -50,14 +50,6 @@
     "deepseek-account/session-expired": "emit",
     "deepseek-account/signed-out": "emit",
     "domain/changed": "emit",
-    "evolution/memory-applied": "emit",
-    "evolution/memory-provider-registered": "emit",
-    "evolution/plan-applied": "emit",
-    "evolution/review-completed": "emit",
-    "evolution/review-error": "emit",
-    "evolution/review-scheduled": "emit",
-    "evolution/skill-mutated": "emit",
-    "evolution/skills-refresh": "emit",
     "exit": "emit",
     "feedback/committed": "parallel",
     "forge/providers-changed": "parallel",
@@ -191,6 +183,7 @@
       "evolutionIo",
       "evolutionMemoryBudget",
       "evolutionMutationAuthority",
+      "evolutionPlatform",
       "evolutionPolicy",
       "evolutionReplay",
       "evolutionState",
@@ -215,7 +208,6 @@
       "configForms",
       "evolutionLlm",
       "evolutionMerge",
-      "evolutionPlatform",
       "evolutionProjections",
       "pluginInventory",
       "remote.credentials"
@@ -509,13 +501,21 @@
               "reason": "auto-derived from an existing optional probe",
               "severity": "info"
             },
+            "evolutionPlatform": {
+              "policy": "optional-degraded",
+              "reason": "ctx.inject child fiber resolves the host edge at use time",
+              "severity": "warning"
+            },
             "sessionProjections": {
               "policy": "optional-degraded",
               "reason": "auto-derived from an existing optional probe",
               "severity": "info"
             }
           },
-          "provides": [],
+          "provides": [
+            "evolutionProjections",
+            "evolutionLlm"
+          ],
           "consumes": {
             "agent-preset/selected": {
               "mode": "emit",
@@ -659,7 +659,12 @@
           "provides": [
             "evolutionCurator"
           ],
-          "consumes": {},
+          "consumes": {
+            "internal/config": {
+              "mode": "waterfall",
+              "policy": "advisory"
+            }
+          },
           "emits": [],
           "clientSeats": []
         }
@@ -948,7 +953,9 @@
               "severity": "info"
             }
           },
-          "provides": [],
+          "provides": [
+            "evolutionPlatform"
+          ],
           "consumes": {},
           "emits": [],
           "clientSeats": []
@@ -1166,6 +1173,10 @@
           },
           "provides": [],
           "consumes": {
+            "internal/config": {
+              "mode": "waterfall",
+              "policy": "advisory"
+            },
             "fs/observed": {
               "mode": "emit",
               "policy": "advisory"
@@ -1407,9 +1418,12 @@
     "evolutionCurator",
     "evolutionFeedback",
     "evolutionIo",
+    "evolutionLlm",
     "evolutionMemoryBudget",
     "evolutionMutationAuthority",
+    "evolutionPlatform",
     "evolutionPolicy",
+    "evolutionProjections",
     "evolutionReplay",
     "evolutionState",
     "evolutionStateStorage",
@@ -1590,6 +1604,7 @@
     "goal/changed",
     "hmr/change",
     "hmr/reload",
+    "internal/config",
     "llm-pi-ai/request-headers",
     "llm/adapters-updated",
     "llm/models-updated",

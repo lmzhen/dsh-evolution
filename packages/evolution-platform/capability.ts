@@ -26,7 +26,7 @@ export default {
         'userQuestions': { policy: 'optional-degraded', reason: 'auto-derived from an existing optional probe', severity: 'info' },
         'workingDirectory': { policy: 'optional-degraded', reason: 'auto-derived from an existing optional probe', severity: 'info' },
       },
-      provides: [],
+      provides: ['evolutionPlatform'],
       consumes: {
       },
       emits: [],

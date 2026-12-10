@@ -1,0 +1,191 @@
+{
+  "schemaVersion": 1,
+  "rows": [
+    {
+      "row": "evolution-platform",
+      "name": "@deepseek-ai/dsh-evolution-platform",
+      "package": "evolution-platform",
+      "subpath": "."
+    },
+    {
+      "row": "evolution-core-runtime",
+      "name": "@deepseek-ai/dsh-evolution-core/runtime",
+      "package": "evolution-core",
+      "subpath": "runtime"
+    },
+    {
+      "row": "evolution-policy",
+      "name": "@deepseek-ai/dsh-evolution-core/policy",
+      "package": "evolution-core",
+      "subpath": "policy"
+    },
+    {
+      "row": "evolution-io",
+      "name": "@deepseek-ai/dsh-evolution-core/io-registry",
+      "package": "evolution-core",
+      "subpath": "io-registry"
+    },
+    {
+      "row": "evolution-io-node",
+      "name": "@deepseek-ai/dsh-evolution-core/io-node",
+      "package": "evolution-core",
+      "subpath": "io-node"
+    },
+    {
+      "row": "evolution-authority",
+      "name": "@deepseek-ai/dsh-evolution-core/authority-plugin",
+      "package": "evolution-core",
+      "subpath": "authority-plugin"
+    },
+    {
+      "row": "evolution-state-storage",
+      "name": "@deepseek-ai/dsh-evolution-core/state/storage",
+      "package": "evolution-core",
+      "subpath": "state/storage"
+    },
+    {
+      "row": "evolution-state-domain",
+      "name": "@deepseek-ai/dsh-evolution-core/state/domain",
+      "package": "evolution-core",
+      "subpath": "state/domain"
+    },
+    {
+      "row": "evolution-state-store",
+      "name": "@deepseek-ai/dsh-evolution-core/state/store-plugin",
+      "package": "evolution-core",
+      "subpath": "state/store-plugin"
+    },
+    {
+      "row": "evolution-state",
+      "name": "@deepseek-ai/dsh-evolution-core/state",
+      "package": "evolution-core",
+      "subpath": "state"
+    },
+    {
+      "row": "memory",
+      "name": "@deepseek-ai/dsh-evolution-memory",
+      "package": "evolution-memory",
+      "subpath": "."
+    },
+    {
+      "row": "memory-files",
+      "name": "@deepseek-ai/dsh-evolution-memory/files",
+      "package": "evolution-memory",
+      "subpath": "files"
+    },
+    {
+      "row": "tool-memory",
+      "name": "@deepseek-ai/dsh-evolution-memory/tools",
+      "package": "evolution-memory",
+      "subpath": "tools"
+    },
+    {
+      "row": "skill-usage",
+      "name": "@deepseek-ai/dsh-evolution-skill-discovery/usage",
+      "package": "evolution-skill-discovery",
+      "subpath": "usage"
+    },
+    {
+      "row": "tool-skill-manage",
+      "name": "@deepseek-ai/dsh-evolution-tool-skill-manage",
+      "package": "evolution-tool-skill-manage",
+      "subpath": "."
+    },
+    {
+      "row": "evolution-skill-catalog",
+      "name": "@deepseek-ai/dsh-evolution-skill-discovery/catalog",
+      "package": "evolution-skill-discovery",
+      "subpath": "catalog"
+    },
+    {
+      "row": "evolution-approval",
+      "name": "@deepseek-ai/dsh-evolution-approval",
+      "package": "evolution-approval",
+      "subpath": "."
+    },
+    {
+      "row": "evolution-threat",
+      "name": "@deepseek-ai/dsh-evolution-activity/threat",
+      "package": "evolution-activity",
+      "subpath": "threat"
+    },
+    {
+      "row": "evolution-review",
+      "name": "@deepseek-ai/dsh-evolution-review",
+      "package": "evolution-review",
+      "subpath": "."
+    },
+    {
+      "row": "evolution-curator",
+      "name": "@deepseek-ai/dsh-evolution-curator",
+      "package": "evolution-curator",
+      "subpath": "."
+    },
+    {
+      "row": "evolution-commands",
+      "name": "@deepseek-ai/dsh-evolution-commands",
+      "package": "evolution-commands",
+      "subpath": "."
+    },
+    {
+      "row": "evolution-maintenance-tools",
+      "name": "@deepseek-ai/dsh-evolution-maintenance/tools",
+      "package": "evolution-maintenance",
+      "subpath": "tools"
+    },
+    {
+      "row": "evolution-activity",
+      "name": "@deepseek-ai/dsh-evolution-activity",
+      "package": "evolution-activity",
+      "subpath": "."
+    },
+    {
+      "row": "evolution-feedback",
+      "name": "@deepseek-ai/dsh-evolution-activity/feedback",
+      "package": "evolution-activity",
+      "subpath": "feedback"
+    },
+    {
+      "row": "evolution-learning-graph",
+      "name": "@deepseek-ai/dsh-evolution-activity/learning-graph",
+      "package": "evolution-activity",
+      "subpath": "learning-graph"
+    },
+    {
+      "row": "evolution-replay",
+      "name": "@deepseek-ai/dsh-evolution-activity/replay",
+      "package": "evolution-activity",
+      "subpath": "replay"
+    },
+    {
+      "row": "evolution-skill-health",
+      "name": "@deepseek-ai/dsh-evolution-skill-health",
+      "package": "evolution-skill-health",
+      "subpath": "."
+    },
+    {
+      "row": "evolution-ui",
+      "name": "@deepseek-ai/dsh-evolution-ui",
+      "package": "evolution-ui",
+      "subpath": "."
+    },
+    {
+      "row": "evolution-merge",
+      "name": "@deepseek-ai/dsh-evolution-merge",
+      "package": "evolution-merge",
+      "subpath": "."
+    },
+    {
+      "row": "evolution-merge-ui",
+      "name": "@deepseek-ai/dsh-evolution-merge-ui",
+      "package": "evolution-merge-ui",
+      "subpath": "."
+    },
+    {
+      "row": "evolution-skill-discovery",
+      "name": "@deepseek-ai/dsh-evolution-skill-discovery",
+      "package": "evolution-skill-discovery",
+      "subpath": "."
+    }
+  ]
+}

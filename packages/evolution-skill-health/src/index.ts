@@ -14,7 +14,7 @@ import { readProposalReports, type EvolutionIoLike } from '@deepseek-ai/dsh-evol
 import { makeSkillHealthRoutes } from './routes.ts'
 
 /** No required services: `connection` is waited on inside registerHostRoutes, not demanded here. */
-export const inject: string[] = []
+export { inject } from './index.inject.generated.ts'
 
 /**
  * Mount the route as ONE owner effect (disposers run on unload and on HMR).

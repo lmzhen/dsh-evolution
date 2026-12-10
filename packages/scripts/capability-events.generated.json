@@ -1,0 +1,440 @@
+{
+  "schemaVersion": 1,
+  "rows": [
+    {
+      "package": "evolution-activity",
+      "row": "evolution-activity",
+      "consumes": {
+        "evolution/plan-applied": {
+          "mode": "emit",
+          "policy": "advisory"
+        },
+        "evolution/review-completed": {
+          "mode": "emit",
+          "policy": "advisory"
+        }
+      },
+      "emits": []
+    },
+    {
+      "package": "evolution-activity",
+      "row": "evolution-feedback",
+      "consumes": {},
+      "emits": []
+    },
+    {
+      "package": "evolution-activity",
+      "row": "evolution-learning-graph",
+      "consumes": {},
+      "emits": []
+    },
+    {
+      "package": "evolution-activity",
+      "row": "evolution-replay",
+      "consumes": {
+        "evolution/plan-applied": {
+          "mode": "emit",
+          "policy": "advisory"
+        },
+        "evolution/review-completed": {
+          "mode": "emit",
+          "policy": "advisory"
+        }
+      },
+      "emits": []
+    },
+    {
+      "package": "evolution-activity",
+      "row": "evolution-threat",
+      "consumes": {},
+      "emits": []
+    },
+    {
+      "package": "evolution-approval",
+      "row": "evolution-approval",
+      "consumes": {},
+      "emits": []
+    },
+    {
+      "package": "evolution-commands",
+      "row": "evolution-commands",
+      "consumes": {},
+      "emits": [
+        "evolution/skills-refresh"
+      ]
+    },
+    {
+      "package": "evolution-core",
+      "row": "evolution-authority",
+      "consumes": {},
+      "emits": []
+    },
+    {
+      "package": "evolution-core",
+      "row": "evolution-core-runtime",
+      "consumes": {
+        "agent-preset/selected": {
+          "mode": "emit",
+          "policy": "advisory"
+        },
+        "agent/created": {
+          "mode": "serial",
+          "policy": "advisory"
+        },
+        "agent/disposed": {
+          "mode": "emit",
+          "policy": "advisory"
+        }
+      },
+      "emits": []
+    },
+    {
+      "package": "evolution-core",
+      "row": "evolution-io",
+      "consumes": {},
+      "emits": []
+    },
+    {
+      "package": "evolution-core",
+      "row": "evolution-io-node",
+      "consumes": {},
+      "emits": []
+    },
+    {
+      "package": "evolution-core",
+      "row": "evolution-policy",
+      "consumes": {},
+      "emits": []
+    },
+    {
+      "package": "evolution-core",
+      "row": "evolution-state",
+      "consumes": {},
+      "emits": []
+    },
+    {
+      "package": "evolution-core",
+      "row": "evolution-state-domain",
+      "consumes": {},
+      "emits": []
+    },
+    {
+      "package": "evolution-core",
+      "row": "evolution-state-storage",
+      "consumes": {},
+      "emits": []
+    },
+    {
+      "package": "evolution-core",
+      "row": "evolution-state-store",
+      "consumes": {},
+      "emits": []
+    },
+    {
+      "package": "evolution-curator",
+      "row": "evolution-curator",
+      "consumes": {
+        "internal/config": {
+          "mode": "waterfall",
+          "policy": "advisory"
+        }
+      },
+      "emits": []
+    },
+    {
+      "package": "evolution-maintenance",
+      "row": "evolution-maintenance-tools",
+      "consumes": {},
+      "emits": []
+    },
+    {
+      "package": "evolution-memory",
+      "row": "memory",
+      "consumes": {},
+      "emits": [
+        "evolution/memory-applied",
+        "evolution/memory-provider-registered"
+      ]
+    },
+    {
+      "package": "evolution-memory",
+      "row": "memory-files",
+      "consumes": {},
+      "emits": [
+        "evolution/memory-applied",
+        "evolution/memory-provider-registered"
+      ]
+    },
+    {
+      "package": "evolution-memory",
+      "row": "tool-memory",
+      "consumes": {
+        "evolution/memory-applied": {
+          "mode": "emit",
+          "policy": "advisory"
+        },
+        "evolution/memory-provider-registered": {
+          "mode": "emit",
+          "policy": "advisory"
+        }
+      },
+      "emits": [
+        "evolution/memory-applied",
+        "evolution/memory-provider-registered"
+      ]
+    },
+    {
+      "package": "evolution-merge",
+      "row": "evolution-merge",
+      "consumes": {
+        "evolution/skill-mutated": {
+          "mode": "emit",
+          "policy": "advisory"
+        }
+      },
+      "emits": []
+    },
+    {
+      "package": "evolution-merge-ui",
+      "row": "evolution-merge-ui",
+      "consumes": {},
+      "emits": []
+    },
+    {
+      "package": "evolution-platform",
+      "row": "evolution-platform",
+      "consumes": {},
+      "emits": []
+    },
+    {
+      "package": "evolution-review",
+      "row": "evolution-review",
+      "consumes": {
+        "agent/inbox/claimed": {
+          "mode": "emit",
+          "policy": "advisory"
+        },
+        "agent/inbox/discarded": {
+          "mode": "emit",
+          "policy": "advisory"
+        },
+        "agent/inbox/inserted": {
+          "mode": "emit",
+          "policy": "advisory"
+        },
+        "session/event": {
+          "mode": "emit",
+          "policy": "advisory"
+        }
+      },
+      "emits": [
+        "evolution/plan-applied",
+        "evolution/review-completed",
+        "evolution/review-error",
+        "evolution/review-scheduled"
+      ]
+    },
+    {
+      "package": "evolution-skill-discovery",
+      "row": "evolution-skill-catalog",
+      "consumes": {
+        "evolution/skill-mutated": {
+          "mode": "emit",
+          "policy": "advisory"
+        },
+        "evolution/skills-refresh": {
+          "mode": "emit",
+          "policy": "advisory"
+        }
+      },
+      "emits": []
+    },
+    {
+      "package": "evolution-skill-discovery",
+      "row": "evolution-skill-discovery",
+      "consumes": {
+        "agent/created": {
+          "mode": "serial",
+          "policy": "advisory"
+        },
+        "agent/pre-step": {
+          "mode": "waterfall",
+          "policy": "advisory"
+        },
+        "evolution/skill-mutated": {
+          "mode": "emit",
+          "policy": "advisory"
+        }
+      },
+      "emits": []
+    },
+    {
+      "package": "evolution-skill-discovery",
+      "row": "skill-usage",
+      "consumes": {
+        "session/event": {
+          "mode": "emit",
+          "policy": "advisory"
+        }
+      },
+      "emits": []
+    },
+    {
+      "package": "evolution-skill-health",
+      "row": "evolution-skill-health",
+      "consumes": {},
+      "emits": []
+    },
+    {
+      "package": "evolution-tool-skill-manage",
+      "row": "tool-skill-manage",
+      "consumes": {
+        "internal/config": {
+          "mode": "waterfall",
+          "policy": "advisory"
+        },
+        "fs/observed": {
+          "mode": "emit",
+          "policy": "advisory"
+        },
+        "session/event": {
+          "mode": "emit",
+          "policy": "advisory"
+        }
+      },
+      "emits": []
+    },
+    {
+      "package": "evolution-ui",
+      "row": "evolution-ui",
+      "consumes": {},
+      "emits": []
+    }
+  ],
+  "events": [
+    "account-ui/change",
+    "account-ui/refresh",
+    "agent-loop/config-start-failed",
+    "agent-preset/selected",
+    "agent/assistant-stream",
+    "agent/created",
+    "agent/disposed",
+    "agent/error",
+    "agent/inbox/claimed",
+    "agent/inbox/discarded",
+    "agent/inbox/inserted",
+    "agent/pre-step",
+    "agent/request",
+    "agent/request-error",
+    "agent/status",
+    "agent/turn-stopping",
+    "api-session/activity",
+    "api-session/added",
+    "api-session/error",
+    "api-session/removed",
+    "api-session/status",
+    "app-boot/config-reload",
+    "approval/request",
+    "authorization/settled",
+    "command/executed",
+    "commands/change",
+    "compaction/summary-error",
+    "connection/request",
+    "connection/reset",
+    "cordis/dynamic-package",
+    "cordis/dynamic-retract",
+    "cordis/inspect-query",
+    "cordis/inspect-query-resolved",
+    "cordis/request-run",
+    "cordis/request-run-resolved",
+    "credentials/record-updated",
+    "credentials/reference-updated",
+    "deepseek-account/model-sign-in-required",
+    "deepseek-account/session-expired",
+    "deepseek-account/signed-out",
+    "domain/changed",
+    "evolution/memory-applied",
+    "evolution/memory-provider-registered",
+    "evolution/plan-applied",
+    "evolution/review-completed",
+    "evolution/review-error",
+    "evolution/review-scheduled",
+    "evolution/skill-mutated",
+    "evolution/skills-refresh",
+    "exit",
+    "feedback/committed",
+    "forge/providers-changed",
+    "fs/delete-intent",
+    "fs/edit-intent",
+    "fs/observed",
+    "fs/write-intent",
+    "goal/activation-changed",
+    "goal/changed",
+    "hmr/change",
+    "hmr/reload",
+    "internal/config",
+    "llm-pi-ai/request-headers",
+    "llm/adapters-updated",
+    "llm/models-updated",
+    "llm/stream",
+    "loader/config-update",
+    "loader/entry-init",
+    "loader/partial-dispose",
+    "loader/patch-context",
+    "loader/volatile-update",
+    "locale/change",
+    "mcp-manager/status",
+    "permission-presets/catalog-changed",
+    "plugin-manager/changed",
+    "plugin-manager/install-log",
+    "plugin-manager/install-state",
+    "plugin-manager/operation",
+    "plugin-manager/update-state",
+    "plugin-market/changed",
+    "schedule/changed",
+    "schedule/resolve-agent",
+    "session-telemetry/record",
+    "session/created",
+    "session/disposed",
+    "session/event",
+    "session/flush",
+    "settings/document-updated",
+    "skills/change",
+    "slash/input-begin-command",
+    "slash/input-consume-token",
+    "slash/input-insert-reference",
+    "slash/input-insert-text",
+    "slots/changed",
+    "subagent/end",
+    "subagent/provider-added",
+    "subagent/provider-removed",
+    "subagent/start",
+    "system-prompt/assemble",
+    "system-prompt/change",
+    "theme/change",
+    "tools/change",
+    "tools/execute",
+    "tools/post-execute",
+    "tools/pre-execute",
+    "tools/ptc-dispatch-log",
+    "tools/result",
+    "user-questions/request",
+    "web/providers-changed",
+    "webserver/index-inject",
+    "workflow/agent-end",
+    "workflow/agent-start",
+    "workflow/end",
+    "workflow/log",
+    "workflow/phase",
+    "workflow/start",
+    "working-directory/access",
+    "workspace/archive-followup-failed",
+    "workspace/archive-followup-settled",
+    "workspace/archive-notice",
+    "workspace/session-activity",
+    "workspace/session-archived",
+    "workspace/session-stop",
+    "workspace/session-unarchiving",
+    "worktree/cleanup"
+  ]
+}

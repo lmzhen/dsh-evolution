@@ -14,6 +14,7 @@ export default {
       },
       provides: ['evolutionCurator'],
       consumes: {
+        'internal/config': { mode: 'waterfall', policy: 'advisory' },
       },
       emits: [],
       clientSeats: [],

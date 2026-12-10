@@ -95,7 +95,17 @@ for (const pkg of packages) {
     continue
   }
   const text = readFileSync(entry, 'utf8')
-  const declared = CLIENT_INJECT.exec(text)
+  let declared = CLIENT_INJECT.exec(text)
+  if (declared === null) {
+    // G1f interim: a client half may re-export its generated per-entry inject.
+    const reExport = /export\s*\{\s*inject\s*\}\s*from\s*['"]([^'"]+)['"]/.exec(text)
+    if (reExport !== null) {
+      try {
+        const generated = readFileSync(join(entry, '..', reExport[1]), 'utf8')
+        declared = CLIENT_INJECT.exec(generated)
+      } catch { /* keep the named failure below */ }
+    }
+  }
   if (declared === null) {
     problems.push(pkg.dir + ': the client entry declares no `export const inject` — the row would activate before its services exist')
     continue

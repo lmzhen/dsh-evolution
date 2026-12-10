@@ -12,8 +12,9 @@
  *   node packages/scripts/gen-capability-graph.mjs [packagesRoot] [--check|--self-test]
  */
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { MIRROR_LAYOUT, PACKAGES_ROOT, resolveOverlay } from './lib-env.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const DEFAULT_ROOT = join(HERE, '..')
@@ -22,13 +23,19 @@ const check = process.argv.includes('--check')
 const selfTest = process.argv.includes('--self-test')
 const writeInject = process.argv.includes('--write-inject')
 const injectPackages = (process.argv.find(arg => arg.startsWith('--inject-packages='))?.slice('--inject-packages='.length) ?? '').split(',').map(value => value.trim()).filter(Boolean)
-const platformRoot = process.env.CGR_PLATFORM_ROOT ?? process.env.EVOLUTION_OVERLAY_ROOT ?? 'D:/dsh/_lab/platform-clean'
+const localOverlay = MIRROR_LAYOUT ? null : resolve(PACKAGES_ROOT, '..')
+const platformRoot = process.env.CGR_PLATFORM_ROOT ?? localOverlay ?? resolveOverlay()
+if (platformRoot === null || !existsSync(join(platformRoot, 'packages', 'core', 'tools'))) {
+  console.error('gen-capability-graph: cannot resolve a platform overlay (need <root>/packages/core/tools); set CGR_PLATFORM_ROOT or EVOLUTION_OVERLAY_ROOT')
+  process.exit(2)
+}
 const graphPath = join(HERE, 'capability-graph.json')
 
 const POLICIES = new Set(['required', 'optional-degraded', 'advisory', 'domain-error'])
 const EVENT_MODES = new Set(['emit', 'waterfall', 'serial', 'parallel', 'bail'])
 const SEVERITIES = new Set(['info', 'warning', 'security'])
 const ENTRY_KEYS = new Set(['requires', 'optional', 'provides', 'consumes', 'emits', 'clientSeats', 'plugins'])
+const INTERNAL_EVENTS = new Set(['internal/config'])
 
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out
@@ -99,7 +106,7 @@ function topLevelKeys(body) {
 function walkDts(dir, out = []) {
   if (!existsSync(dir)) return out
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === '.git') continue
+    if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === '.release-staging' || entry.name === 'evolution') continue
     const p = join(dir, entry.name)
     if (entry.isDirectory()) walkDts(p, out)
     else if (entry.name.endsWith('.d.ts') && p.split('\\').join('/').includes('/lib/types/')) out.push(p)
@@ -182,6 +189,7 @@ function scanEntry(file) {
   const inject = []
   const staticInject = []
   const provides = []
+  const entryProvides = []
   const gets = []
   const subscriptions = []
   const emissions = []
@@ -189,10 +197,10 @@ function scanEntry(file) {
   for (const current of files) {
     const text = readFileSync(current, 'utf8')
     const isEntry = current === file
-    if (isEntry) for (const match of text.matchAll(/export\s+const\s+inject\s*=\s*\[([^\]]*)\]/g)) {
+    if (isEntry) for (const match of text.matchAll(/export\s+const\s+inject(?:\s*:\s*[^=]+)?\s*=\s*\[([^\]]*)\]/g)) {
       for (const name of match[1].matchAll(/['"]([^'"]+)['"]/g)) if (!inject.includes(name[1])) inject.push(name[1])
     }
-    if (isEntry) for (const match of text.matchAll(/static\s+inject\s*=\s*\[([^\]]*)\]/g)) {
+    if (isEntry) for (const match of text.matchAll(/static\s+inject(?:\s*:\s*[^=]+)?\s*=\s*\[([^\]]*)\]/g)) {
       for (const name of match[1].matchAll(/['"]([^'"]+)['"]/g)) { if (!staticInject.includes(name[1])) staticInject.push(name[1]); if (!inject.includes(name[1])) inject.push(name[1]) }
     }
     if (isEntry) for (const match of text.matchAll(/import\s*\{\s*inject\s+as\s+(\w+)\s*\}\s*from\s*['"]([^'"]+)['"]/g)) {
@@ -213,14 +221,17 @@ function scanEntry(file) {
         }
       }
     }
-    if (isEntry) for (const match of text.matchAll(/ctx\.provide\??\.?\s*\(\s*['"]([^'"]+)['"]/g)) provides.push(match[1])
-    if (isEntry) for (const match of text.matchAll(/super\(\s*ctx\s*,\s*['"]([^'"]+)['"]\s*\)/g)) provides.push(match[1])
+    for (const match of text.matchAll(/ctx\.provide\??\.?\s*\(\s*['"]([^'"]+)['"]/g)) { provides.push(match[1]); if (isEntry) entryProvides.push(match[1]) }
+    for (const match of text.matchAll(/super\(\s*ctx\s*,\s*['"]([^'"]+)['"]\s*\)/g)) { provides.push(match[1]); if (isEntry) entryProvides.push(match[1]) }
+    for (const match of text.matchAll(/ctx\.inject\(\s*\[([^\]]*)\]/g)) {
+      for (const dep of match[1].matchAll(/['"]([^'"]+)['"]/g)) scoped.push(dep[1])
+    }
     for (const match of text.matchAll(/\b(?:ctx|host|scope|ioCtx|approvalCtx)\??\.get\??\.?\s*\(\s*['"]([^'"]+)['"]/g)) gets.push(match[1])
     for (const match of text.matchAll(/\.(?:on|once)\s*\(\s*['"]([^'"]+\/[^'"]+)['"]/g)) subscriptions.push(match[1])
     for (const match of text.matchAll(/\.emit\s*\(\s*['"]([^'"]+\/[^'"]+)['"]/g)) emissions.push(match[1])
     for (const match of text.matchAll(/emitEvolution\s*\(\s*[^,]+,\s*['"]([^'"]+\/[^'"]+)['"]/g)) emissions.push(match[1])
   }
-  return { inject, staticInject, provides: [...new Set(provides)], subscriptions: [...new Set(subscriptions)], emissions: [...new Set(emissions)], scoped: [...new Set(scoped)] }
+  return { inject, staticInject, provides: [...new Set(provides)], entryProvides: [...new Set(entryProvides)], subscriptions: [...new Set(subscriptions)], emissions: [...new Set(emissions)], scoped: [...new Set(scoped)] }
 }
 
 function validateSpec(pkg, spec, errors) {
@@ -331,6 +342,11 @@ for (const row of rows) {
     const actualDeps = deps === null ? [] : [...deps[1].matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1])
     if (JSON.stringify([...plugin.requires].sort()) !== JSON.stringify([...actualDeps].sort())) errors.push(pkg.dir + '/' + row.id + ': nested plugin ' + name + ' requires ' + JSON.stringify(plugin.requires) + ' != source ' + JSON.stringify(actualDeps))
   }
+  for (const name of Object.keys(entry.consumes)) if (!actual.subscriptions.includes(name)) errors.push(pkg.dir + '/' + row.id + ': declared consume ' + name + ' has no subscription in source')
+  for (const name of entry.emits) if (!actual.emissions.includes(name)) errors.push(pkg.dir + '/' + row.id + ': declared emit ' + name + ' has no emission in source')
+  for (const name of actual.subscriptions) if (!(name in entry.consumes)) errors.push(pkg.dir + '/' + row.id + ': source subscribes ' + name + ' but capability does not declare it')
+  for (const name of actual.emissions) if (!entry.emits.includes(name)) errors.push(pkg.dir + '/' + row.id + ': source emits ' + name + ' but capability does not declare it')
+  for (const name of actual.entryProvides) if (!entry.provides.includes(name)) errors.push(pkg.dir + '/' + row.id + ': source entry provides ' + name + ' but capability does not declare it')
   for (const name of entry.provides) {
     if (!actual.provides.includes(name)) errors.push(pkg.dir + '/' + row.id + ': declares provide ' + name + ' but source does not')
     if (providerOwners.has(name)) errors.push('duplicate provider ' + name + ': ' + providerOwners.get(name) + ' and ' + row.id)
@@ -366,7 +382,7 @@ for (const pkg of packageEntries) {
     for (const name of Object.keys(entry.consumes)) familyEvents.add(name)
   }
 }
-const knownEvents = new Set([...platform.events, ...familyEvents])
+const knownEvents = new Set([...platform.events, ...familyEvents, ...INTERNAL_EVENTS])
 for (const [pkg, spec] of specs) {
   for (const [id, entry] of Object.entries(spec.entries)) {
     for (const name of entry.requires) if (!providers.has(name)) errors.push(pkg + '/' + id + ': requires unknown provider ' + name)
@@ -416,12 +432,31 @@ if (errors.length > 0) {
 }
 if (writeInject && !check) {
   const selected = new Set(injectPackages)
+  for (const pkg of packageEntries) {
+    if (!selected.has(pkg.dir.replace(/^evolution-/, ''))) continue
+    for (const [rel, entry] of Object.entries(specs.get(pkg.dir)?.clientEntries ?? {})) {
+      const source = join(pkg.path, rel)
+      if (!existsSync(source)) continue
+      const text = readFileSync(source, 'utf8')
+      if (text.includes('.inject.generated.ts')) continue
+      const declaration = /export\s+const\s+inject(?:\s*:\s*[^=]+)?\s*=\s*\[[^\]]*\]/
+      if (!declaration.test(text)) continue
+      const generatedName = source.replace(/\.ts$/, '.inject.generated.ts')
+      const generated = '// GENERATED by packages/scripts/gen-capability-graph.mjs — do not edit.\n' +
+        '// Source: capability.ts client entry ' + rel + ' requires.\n' +
+        'export const inject = [' + entry.requires.map(name => "'" + name.replace(/'/g, "\\'") + "'").join(', ') + ']\n'
+      writeFileSync(generatedName, generated)
+      const specifier = './' + generatedName.slice(generatedName.lastIndexOf('\\') + 1)
+      writeFileSync(source, text.replace(declaration, "export { inject } from '" + specifier + "'"))
+      console.log('gen-capability-graph: adopted client inject in ' + pkg.dir + '/' + rel)
+    }
+  }
   for (const record of rowRecords) {
     if (!selected.has(record.pkg.dir.replace(/^evolution-/, ''))) continue
     const text = readFileSync(record.source, 'utf8')
     if (text.includes('.inject.generated.ts')) continue
-    const moduleDeclaration = /export\s+const\s+inject(?:\s*:\s*[^=]+)?\s*=\s*\[[^\]]*\]/
-    const staticDeclaration = /static\s+inject\s*=\s*\[[^\]]*\]/
+    const moduleDeclaration = /export\s+const\s+inject(?:\s*:\s*[^=]+)?\s*=\s*\[[^\]]*\](?:\s+as\s+const)?/
+    const staticDeclaration = /static\s+inject(?:\s*:\s*[^=]+)?\s*=\s*\[[^\]]*\]/
     const isStatic = !moduleDeclaration.test(text) && staticDeclaration.test(text)
     const declaration = isStatic ? staticDeclaration : moduleDeclaration
     if (!declaration.test(text)) continue
@@ -440,11 +475,41 @@ if (writeInject && !check) {
     console.log('gen-capability-graph: adopted inject in ' + record.pkg.dir + '/' + record.row.id)
   }
 }
+const generatedOutputs = (() => {
+  const eventRows = []
+  const seatRows = []
+  for (const pkg of graph.packages) {
+    for (const [id, entry] of Object.entries(pkg.entries)) {
+      eventRows.push({ package: pkg.dir, row: id, consumes: entry.consumes, emits: entry.emits })
+      if (entry.clientSeats.length > 0) seatRows.push({ package: pkg.dir, entry: id, seats: entry.clientSeats })
+    }
+    for (const [rel, entry] of Object.entries(pkg.clientEntries ?? {})) {
+      if (entry.seats.length > 0) seatRows.push({ package: pkg.dir, entry: rel, seats: entry.seats })
+    }
+  }
+  const bundleMap = rows.map(row => {
+    const pkg = packageByName.get(splitRowName(row.name).packageName)
+    return { row: row.id, name: row.name, package: pkg?.dir ?? null, subpath: splitRowName(row.name).subpath }
+  })
+  return {
+    'capability-events.generated.json': { schemaVersion: 1, rows: eventRows, events: [...knownEvents].sort() },
+    'capability-client-seats.generated.json': { schemaVersion: 1, rows: seatRows },
+    'capability-bundle-map.generated.json': { schemaVersion: 1, rows: bundleMap },
+  }
+})()
 if (check) {
   if (!existsSync(graphPath)) { console.error('gen-capability-graph: missing ' + graphPath); process.exit(1) }
   if (readFileSync(graphPath, 'utf8') !== rendered) { console.error('gen-capability-graph: capability-graph.json is stale (run without --check)'); process.exit(1) }
+  for (const [name, value] of Object.entries(generatedOutputs)) {
+    const path = join(HERE, name)
+    if (!existsSync(path) || readFileSync(path, 'utf8') !== JSON.stringify(value, null, 2) + '\n') {
+      console.error('gen-capability-graph: ' + name + ' is stale (run without --check)')
+      process.exit(1)
+    }
+  }
   console.log('gen-capability-graph --check: OK (' + graph.packages.length + ' packages, ' + rows.length + ' rows, ' + providers.size + ' providers)')
   process.exit(0)
 }
 writeFileSync(graphPath, rendered)
+for (const [name, value] of Object.entries(generatedOutputs)) writeFileSync(join(HERE, name), JSON.stringify(value, null, 2) + '\n')
 console.log('gen-capability-graph: wrote ' + graphPath + ' (' + rows.length + ' rows, ' + providers.size + ' providers)')

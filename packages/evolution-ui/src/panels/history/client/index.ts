@@ -22,7 +22,7 @@ import { WorkbenchIcon, WorkbenchPage, WORKBENCH_CSS, WORKBENCH_ID, type Workben
 import { createWorkbenchStore, type WorkbenchTaskCounts } from './WorkbenchStore.ts'
 
 /** Required client services: the slot registry and the locale seat. */
-export const inject = ['slots', 'locale']
+export { inject } from './index.inject.generated.ts'
 
 /**
  * Register the locale namespace, the workbench main occupant and its sidebar row.

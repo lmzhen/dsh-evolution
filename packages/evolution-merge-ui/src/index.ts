@@ -4,5 +4,5 @@
  * is a valid plugin.
  */
 export const name = 'evolution-merge-ui'
-export const inject: string[] = []
+export { inject } from './index.inject.generated.ts'
 export function apply(): void {}

@@ -14,6 +14,7 @@ export default {
       },
       provides: [],
       consumes: {
+        'internal/config': { mode: 'waterfall', policy: 'advisory' },
         'fs/observed': { mode: 'emit', policy: 'advisory' },
         'session/event': { mode: 'emit', policy: 'advisory' },
       },

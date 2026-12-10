@@ -10,7 +10,7 @@ import { MergeStore, type MergeSource } from './MergeStore.ts'
 import { CSS, CSS_TAG_ID } from './styles.ts'
 import { currentSessionId } from './session.ts'
 
-export const inject = ['slots', 'sessions', 'locale']
+export { inject } from './index.inject.generated.ts'
 
 /** The active tab mounts the panel; an inactive tab must not run its host reads or focus listeners. */
 export function MergeView(props: MergeFace & { activeView?: string }): ReactNode {
