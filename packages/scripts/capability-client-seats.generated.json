@@ -1,4 +1,56 @@
 {
   "schemaVersion": 1,
-  "rows": []
+  "rows": [
+    {
+      "package": "evolution-merge-ui",
+      "entry": "src/client/index.ts",
+      "seats": [
+        "slots",
+        "sessions",
+        "locale"
+      ],
+      "optionalSeats": []
+    },
+    {
+      "package": "evolution-skill-health",
+      "entry": "src/client/index.ts",
+      "seats": [
+        "slots",
+        "locale"
+      ],
+      "optionalSeats": []
+    },
+    {
+      "package": "evolution-ui",
+      "entry": "src/client/index.ts",
+      "seats": [
+        "slots",
+        "locale",
+        "layout"
+      ],
+      "optionalSeats": [
+        "configForms"
+      ]
+    },
+    {
+      "package": "evolution-ui",
+      "entry": "src/panels/history/client/index.ts",
+      "seats": [
+        "slots",
+        "locale"
+      ],
+      "optionalSeats": [
+        "configForms"
+      ]
+    },
+    {
+      "package": "evolution-ui",
+      "entry": "src/panels/settings/index.ts",
+      "seats": [
+        "slots",
+        "locale"
+      ],
+      "optionalSeats": []
+    }
+  ]
 }

@@ -585,7 +585,11 @@ const generatedOutputs = (() => {
       if (entry.clientSeats.length > 0) seatRows.push({ package: pkg.dir, entry: id, seats: entry.clientSeats })
     }
     for (const [rel, entry] of Object.entries(pkg.clientEntries ?? {})) {
-      if (entry.seats.length > 0) seatRows.push({ package: pkg.dir, entry: rel, seats: entry.seats })
+      // A client entry's requires ARE the platform seats the loader injects; explicit
+      // seats remain the override. optional keys are the late-bound seats.
+      const seats = entry.seats.length > 0 ? entry.seats : entry.requires
+      const optionalSeats = Object.keys(entry.optional ?? {})
+      if (seats.length > 0 || optionalSeats.length > 0) seatRows.push({ package: pkg.dir, entry: rel, seats, optionalSeats })
     }
   }
   const bundleMap = rows.map(row => {
