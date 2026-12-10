@@ -108,16 +108,24 @@ function interfaceBodies(text, name) {
 function topLevelKeys(body) {
   const keys = []
   let depth = 0
-  for (const line of body.split(/\r?\n/)) {
+  let paren = 0
+  let bracket = 0
+  for (const rawLine of body.split(/\r?\n/)) {
+    // Inline block comments before a key (single-line Context augmentations).
+    const line = rawLine.replace(/\/\*[\s\S]*?\*\//g, ' ')
     const trimmed = line.trim()
-    if (trimmed === '' || trimmed.startsWith('*') || trimmed.startsWith('//') || trimmed.startsWith('/*')) continue
-    if (depth === 0) {
+    if (trimmed === '' || trimmed.startsWith('*') || trimmed.startsWith('//')) continue
+    if (depth === 0 && paren === 0 && bracket === 0) {
       const match = /^['"]?([A-Za-z_$][\w$/-]*)['"]?\s*(?::|\()/.exec(trimmed)
       if (match) keys.push(match[1])
     }
     for (const char of line) {
       if (char === '{') depth += 1
       else if (char === '}') depth -= 1
+      else if (char === '(') paren += 1
+      else if (char === ')') paren -= 1
+      else if (char === '[') bracket += 1
+      else if (char === ']') bracket -= 1
     }
   }
   return keys
