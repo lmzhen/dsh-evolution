@@ -1708,17 +1708,17 @@
         {
           "service": "evolutionLlm",
           "classification": "C1 optional declaration gap (lazy child)",
-          "owner": "G1/G2"
+          "owner": "G2"
         },
         {
           "service": "evolutionMerge",
           "classification": "C1 optional declaration gap (dynamic adapter)",
-          "owner": "G1"
+          "owner": "G2"
         },
         {
           "service": "evolutionProjections",
           "classification": "C1 child provider now declared; presentation gap",
-          "owner": "G1/G3"
+          "owner": "G3"
         },
         {
           "service": "pluginInventory",

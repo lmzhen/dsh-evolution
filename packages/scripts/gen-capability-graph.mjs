@@ -59,9 +59,9 @@ const VALIDATION_GAPS = [
 const GAP_META = {
   configForms: { classification: 'C3 presentation / client seam', owner: 'G3' },
   'remote.credentials': { classification: 'C3 presentation / client seam', owner: 'G3' },
-  evolutionLlm: { classification: 'C1 optional declaration gap (lazy child)', owner: 'G1/G2' },
-  evolutionMerge: { classification: 'C1 optional declaration gap (dynamic adapter)', owner: 'G1' },
-  evolutionProjections: { classification: 'C1 child provider now declared; presentation gap', owner: 'G1/G3' },
+  evolutionLlm: { classification: 'C1 optional declaration gap (lazy child)', owner: 'G2' },
+  evolutionMerge: { classification: 'C1 optional declaration gap (dynamic adapter)', owner: 'G2' },
+  evolutionProjections: { classification: 'C1 child provider now declared; presentation gap', owner: 'G3' },
   pluginInventory: { classification: 'C3 presentation / platform port', owner: 'G3' },
   credentials: { classification: 'only-in-capabilities; C3 report decides inclusion', owner: 'G3' },
   evolutionActivationReady: { classification: 'only-in-capabilities; C3 report decides inclusion', owner: 'G3' },
