@@ -56,6 +56,12 @@ const VALIDATION_GAPS = [
     reason: 'fault matrix covers optional/consumes; effect dispose/replace cases join the G5 host/lifecycle evidence.',
   },
   {
+    id: 'G5-EVIDENCE-GATES',
+    owner: 'G6',
+    expiry: '0.67.0',
+    reason: 'DCR-43: evidence.mjs/review receipt/graph diff tag-job wiring, readings enrichment and negative tests land in G6.',
+  },
+  {
     id: 'C4-PROBE-TABLE-RETIRE',
     owner: 'G6',
     expiry: '0.67.0',
