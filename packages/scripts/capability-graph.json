@@ -125,6 +125,61 @@
     "workspace/session-unarchiving": "parallel",
     "worktree/cleanup": "emit"
   },
+  "knownGaps": [
+    {
+      "id": "DCR-37",
+      "owner": "G3",
+      "expiry": "0.67.0",
+      "scope": "platform-services presentation table",
+      "items": [
+        {
+          "service": "configForms",
+          "classification": "C3 presentation / client seam",
+          "owner": "G3"
+        },
+        {
+          "service": "remote.credentials",
+          "classification": "C3 presentation / client seam",
+          "owner": "G3"
+        },
+        {
+          "service": "evolutionLlm",
+          "classification": "C1 optional declaration missing (lazy child)",
+          "owner": "G1/G2"
+        },
+        {
+          "service": "evolutionMerge",
+          "classification": "C1 optional declaration missing (dynamic adapter)",
+          "owner": "G1"
+        },
+        {
+          "service": "evolutionPlatform",
+          "classification": "C1 provider/child edge now declared; remaining presentation",
+          "owner": "G1/G3"
+        },
+        {
+          "service": "evolutionProjections",
+          "classification": "C1 child provider now declared; remaining presentation",
+          "owner": "G1/G3"
+        },
+        {
+          "service": "pluginInventory",
+          "classification": "C3 presentation / platform port",
+          "owner": "G3"
+        },
+        {
+          "service": "credentials",
+          "classification": "only-in-capabilities; C3 report decides inclusion",
+          "owner": "G3"
+        },
+        {
+          "service": "evolutionActivationReady",
+          "classification": "only-in-capabilities; C3 report decides inclusion",
+          "owner": "G3"
+        }
+      ]
+    }
+  ],
   "platformServiceDiff": {
     "current": [
       "agentDefaultModel",
