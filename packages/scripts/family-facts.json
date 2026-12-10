@@ -1265,8 +1265,8 @@
               },
               "expect": "red",
               "note": "forensic probe (round 83)",
-              "provenAt": "2026-12-10T05:46:31.934Z",
-              "provenSha": "019a52a4302bab064cd0af7a7aad34f90c61446c03d6c1bf6981c901c479018e"
+              "provenAt": "2026-12-10T06:17:20.715Z",
+              "provenSha": "00427044b079b548e09c41c7aa4693f593dac301c28ffe99aeb5fb1e3fb88082"
             }
           ],
           "gate-41": [
