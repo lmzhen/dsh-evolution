@@ -653,6 +653,24 @@ async function discardCopiedBackups(backups) {
   for (const copy of backups) await rm(copy.backup, { recursive: true, force: true })
 }
 
+async function assertCapabilityClosure(copies, sourceRoot) {
+  // Only a source-tree install carries the sibling scripts/capability-graph.json; a
+  // dist/fixture source root has no C3 graph and is judged by its own pack gates.
+  if (!existsSync(join(sourceRoot, 'scripts', 'capability-graph.json'))) return
+  const here = dirname(fileURLToPath(import.meta.url))
+  const graphPath = join(here, 'capability-graph.json')
+  if (!existsSync(graphPath)) return
+  const graph = JSON.parse(readFileSync(graphPath, 'utf8'))
+  const installed = new Set(copies.map(copy => packageTail(copy.packageName).replace(/^dsh-/, '')))
+  const missing = graph.packages.map(pkg => pkg.dir).filter(dir => !installed.has(dir))
+  if (missing.length > 0) throw new Error('install-layered: the C1 capability graph names packages this install omits: ' + missing.join(', '))
+  const mapPath = join(here, 'capability-bundle-map.generated.json')
+  if (!existsSync(mapPath)) return
+  const bundleMap = JSON.parse(readFileSync(mapPath, 'utf8'))
+  const badRows = bundleMap.rows.filter(row => row.package !== null && !installed.has(row.package)).map(row => row.name)
+  if (badRows.length > 0) throw new Error('install-layered: bundle rows point at packages this install omits: ' + badRows.join(', '))
+}
+
 async function copyAllEvolutionPackages(profileDir, dryRun, options = {}) {
   const retainBackups = options.retainBackups === true
   const copies = []
@@ -680,6 +698,7 @@ async function copyAllEvolutionPackages(profileDir, dryRun, options = {}) {
     const destination = join(profileDir, 'node_modules', destinationScope, scopedName(packageName, destinationScope))
     copies.push({ packageName, source, destination })
   }
+  assertCapabilityClosure(copies, sourceRoot)
   let backups = []
   if (!dryRun) {
     const previous = copies.map((copy) => ({ ...copy, backup: copy.destination + '.previous-' + process.pid }))
