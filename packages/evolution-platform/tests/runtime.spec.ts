@@ -1,7 +1,7 @@
 // @tier ci-only
 import { describe, expect, it, vi } from 'vitest'
 import { onEvent, emitEvent } from '../src/events.ts'
-import { spawnAdvisory } from '../src/advisory.ts'
+import { advisoryFailures, spawnAdvisory } from '../src/advisory.ts'
 import type { Context } from '@deepseek-ai/cordis'
 
 function fakeCtx() {
@@ -39,6 +39,19 @@ describe('C2 event runtime boundaries', () => {
     listeners.set('demo/producer', () => { throw new Error('listener boom') })
     expect(() => emitEvent(ctx, 'demo/producer')).not.toThrow()
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('listener boom'))
+  })
+
+  it('waterfall required policy rethrows the handler failure', () => {
+    const { ctx, listeners } = fakeCtx()
+    onEvent(ctx, 'demo/waterfall', 'waterfall', () => { throw new Error('waterfall boom') }, 'required')
+    expect(() => listeners.get('demo/waterfall')?.()).toThrow('waterfall boom')
+  })
+
+  it('spawnAdvisory counts failures for diagnostics', async () => {
+    const { ctx } = fakeCtx()
+    spawnAdvisory(ctx, 'demo/count', async () => { throw new Error('count boom') })
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(advisoryFailures(ctx, 'demo/count')).toBe(1)
   })
 
   it('spawnAdvisory never leaks an unhandled rejection and logs it', async () => {
