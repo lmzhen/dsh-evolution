@@ -12,7 +12,7 @@ export default {
       },
       provides: ['evolutionCurator'],
       consumes: {
-        'internal/config': { mode: 'waterfall', policy: 'advisory' },
+        'internal/config': { mode: 'waterfall', policy: 'required' },
       },
       emits: [],
       clientSeats: [],

@@ -181,6 +181,7 @@
       "evolutionCurator",
       "evolutionFeedback",
       "evolutionIo",
+      "evolutionLlm",
       "evolutionMemoryBudget",
       "evolutionMutationAuthority",
       "evolutionPlatform",
@@ -206,7 +207,6 @@
     ],
     "onlyInCurrentTable": [
       "configForms",
-      "evolutionLlm",
       "evolutionMerge",
       "evolutionProjections",
       "pluginInventory",
@@ -662,7 +662,7 @@
           "consumes": {
             "internal/config": {
               "mode": "waterfall",
-              "policy": "advisory"
+              "policy": "required"
             }
           },
           "emits": [],
@@ -811,6 +811,36 @@
             "tools": {
               "policy": "optional-degraded",
               "reason": "tools is an optional probe in this row",
+              "severity": "info"
+            },
+            "evolutionPolicy": {
+              "policy": "optional-degraded",
+              "reason": "policy stage limits are advisory",
+              "severity": "info"
+            },
+            "evolutionApproval": {
+              "policy": "optional-degraded",
+              "reason": "platform write approval is optional",
+              "severity": "info"
+            },
+            "evolutionLlm": {
+              "policy": "optional-degraded",
+              "reason": "merge screening uses llm when mounted",
+              "severity": "info"
+            },
+            "evolutionPlatform": {
+              "policy": "optional-degraded",
+              "reason": "platform port table is optional in this row",
+              "severity": "info"
+            },
+            "evolutionCurator": {
+              "policy": "optional-degraded",
+              "reason": "curator block check is optional",
+              "severity": "info"
+            },
+            "agents": {
+              "policy": "optional-degraded",
+              "reason": "session agent lookup is optional",
               "severity": "info"
             }
           },
@@ -1175,7 +1205,7 @@
           "consumes": {
             "internal/config": {
               "mode": "waterfall",
-              "policy": "advisory"
+              "policy": "required"
             },
             "fs/observed": {
               "mode": "emit",
@@ -1704,11 +1734,6 @@
           "service": "evolutionActivationReady",
           "classification": "only-in-capabilities; C3 report decides inclusion",
           "owner": "G3"
-        },
-        {
-          "service": "evolutionLlm",
-          "classification": "C1 optional declaration gap (lazy child)",
-          "owner": "G2"
         },
         {
           "service": "evolutionMerge",

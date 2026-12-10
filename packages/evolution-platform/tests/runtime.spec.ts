@@ -47,6 +47,12 @@ describe('C2 event runtime boundaries', () => {
     expect(() => listeners.get('demo/waterfall')?.()).toThrow('waterfall boom')
   })
 
+  it('waterfall default policy is required and rethrows', () => {
+    const { ctx, listeners } = fakeCtx()
+    onEvent(ctx, 'demo/waterfall-default', 'waterfall', () => { throw new Error('default boom') })
+    expect(() => listeners.get('demo/waterfall-default')?.()).toThrow('default boom')
+  })
+
   it('spawnAdvisory counts failures for diagnostics', async () => {
     const { ctx } = fakeCtx()
     spawnAdvisory(ctx, 'demo/count', async () => { throw new Error('count boom') })

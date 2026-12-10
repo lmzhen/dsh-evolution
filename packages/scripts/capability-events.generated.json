@@ -136,7 +136,7 @@
       "consumes": {
         "internal/config": {
           "mode": "waterfall",
-          "policy": "advisory"
+          "policy": "required"
         }
       },
       "emits": []
@@ -291,7 +291,7 @@
       "consumes": {
         "internal/config": {
           "mode": "waterfall",
-          "policy": "advisory"
+          "policy": "required"
         },
         "fs/observed": {
           "mode": "emit",

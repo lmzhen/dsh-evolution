@@ -251,6 +251,7 @@ function scanEntry(file) {
   const entryProvides = []
   const gets = []
   const subscriptions = []
+  const subscriptionModes = new Map()
   const emissions = []
   const scoped = []
   for (const current of files) {
@@ -291,10 +292,11 @@ function scanEntry(file) {
     for (const match of text.matchAll(/\b(?:ctx|host|scope|ioCtx|approvalCtx)\??\.get\??\.?\s*\(\s*['"]([^'"]+)['"]/g)) gets.push(match[1])
     for (const match of text.matchAll(/\.(?:on|once)\s*\(\s*['"]([^'"]+\/[^'"]+)['"]/g)) subscriptions.push(match[1])
     for (const match of text.matchAll(/\bonEvent\([^,]+,\s*['"]([^'"]+\/[^'"]+)['"]/g)) subscriptions.push(match[1])
+    for (const match of text.matchAll(/\bonEvent\([^,]+,\s*['"]([^'"]+\/[^'"]+)['"]\s*,\s*['"]([^'"]+)['"]/g)) subscriptionModes.set(match[1], match[2])
     for (const match of text.matchAll(/\.emit\s*\(\s*['"]([^'"]+\/[^'"]+)['"]/g)) emissions.push(match[1])
     for (const match of text.matchAll(/emitEvolution\s*\(\s*[^,]+,\s*['"]([^'"]+\/[^'"]+)['"]/g)) emissions.push(match[1])
   }
-  return { inject, staticInject, provides: [...new Set(provides)], entryProvides: [...new Set(entryProvides)], subscriptions: [...new Set(subscriptions)], emissions: [...new Set(emissions)], scoped: [...new Set(scoped)] }
+  return { inject, staticInject, provides: [...new Set(provides)], entryProvides: [...new Set(entryProvides)], subscriptions: [...new Set(subscriptions)], subscriptionModes: [...subscriptionModes], emissions: [...new Set(emissions)], scoped: [...new Set(scoped)] }
 }
 
 function validateSpec(pkg, spec, errors) {
@@ -426,6 +428,10 @@ for (const row of rows) {
   for (const name of Object.keys(entry.consumes)) if (!actual.subscriptions.includes(name)) errors.push(pkg.dir + '/' + row.id + ': declared consume ' + name + ' has no subscription in source')
   for (const name of entry.emits) if (!actual.emissions.includes(name)) errors.push(pkg.dir + '/' + row.id + ': declared emit ' + name + ' has no emission in source')
   for (const name of actual.subscriptions) if (!(name in entry.consumes)) errors.push(pkg.dir + '/' + row.id + ': source subscribes ' + name + ' but capability does not declare it')
+  for (const [name, mode] of actual.subscriptionModes) {
+    const declared = entry.consumes[name]
+    if (declared !== undefined && declared.mode !== mode) errors.push(pkg.dir + '/' + row.id + ': onEvent mode ' + mode + ' for ' + name + ' disagrees with capability mode ' + declared.mode)
+  }
   for (const name of actual.emissions) if (!entry.emits.includes(name)) errors.push(pkg.dir + '/' + row.id + ': source emits ' + name + ' but capability does not declare it')
   for (const name of actual.entryProvides) if (!entry.provides.includes(name)) errors.push(pkg.dir + '/' + row.id + ': source entry provides ' + name + ' but capability does not declare it')
   for (const name of entry.provides) {

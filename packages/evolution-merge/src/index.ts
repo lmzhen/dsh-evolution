@@ -7,7 +7,7 @@ type Context = Omit<CordisContext, 'logger'> & HostContext
 import { createEngineScreening, createProcessEngineScreen } from './adapters/engine-screen.ts'
 import { createEngineRunner, type EvolutionLlmLike } from './adapters/model-runner.ts'
 import { resolveRetrievalCredentials } from './domain/retrieval-credentials.ts'
-import { commandsPort, settingsPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { commandsPort, optionalPort, settingsPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { authorityFrom, createSubagentChannel, evolutionHome, evolutionIoAdapter, homeFenceFrom, liveHomeFence, liveStoreService, createRunStorePort, isStoreV2Active, newRunRegistry, reportsSweepLockTarget, sweepReports, transactIo, type EvolutionIoLike, type PolicyStageFields } from '@deepseek-ai/dsh-evolution-core'
 import { type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { newSkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
@@ -230,10 +230,10 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
         }
       })
     }, 'evolution-merge: restore supersede')
-    const policySnapshot = (ctx as unknown as { get(name: string): unknown }).get('evolutionPolicy') as { get?(): PolicyStageFields } | undefined
+    const policySnapshot = optionalPort(ctx, 'evolutionPolicy') as { get?(): PolicyStageFields } | undefined
     const limitsSnapshot = resolveLimitsSnapshot(policySnapshot?.get?.())
     const getPlatformWrite = (): boolean => {
-      const hostApproval = (ctx as unknown as { get(name: string): unknown }).get('evolutionApproval') as { readonly platformWrite?: boolean } | undefined
+      const hostApproval = optionalPort(ctx, 'evolutionApproval') as { readonly platformWrite?: boolean } | undefined
       return typeof hostApproval?.platformWrite === 'boolean' ? hostApproval.platformWrite : (resolveMergeParams(rawConfig).platformWrite ?? false)
     }
     const getParams = () => ({ ...resolveMergeParams(rawConfig), limitsSnapshot, platformWrite: getPlatformWrite() })
@@ -286,10 +286,10 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
       if (engineConfig === undefined) return undefined
       return { ...engineConfig, judge: runner === undefined ? 'stub' : 'deepseek', ...(engineInput.maxTokens === 0 ? {} : { maxTokens: engineInput.maxTokens }), ...(engineInput.timeoutMs === 0 ? {} : { timeoutMs: engineInput.timeoutMs }) }
     }
-    const llm = (ctx as unknown as { get(name: string): unknown }).get('evolutionLlm') as EvolutionLlmLike | undefined
+    const llm = optionalPort(ctx, 'evolutionLlm') as EvolutionLlmLike | undefined
     // Through the one port table: no second, hand-written `agentDefaultModel`
     // shape in this package (API-4-01).
-    const platform = (ctx as unknown as { get(name: string): unknown }).get('evolutionPlatform') as
+    const platform = optionalPort(ctx, 'evolutionPlatform') as
       | { ports?: { agentDefaultModel?: { currentSelection(): { provider: string; model: string } | undefined } } }
       | undefined
     const defaultModel = platform?.ports?.agentDefaultModel
@@ -393,7 +393,7 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
       channel, parent: undefined, allow: ['merge_stage'],
       hostCapabilities,
       isBlocked: async (name) => {
-        const curator = (ctx as unknown as { get(key: string): unknown }).get('evolutionCurator') as { isBlocked?: (name: string) => Promise<boolean> } | undefined
+        const curator = optionalPort(ctx, 'evolutionCurator') as { isBlocked?: (name: string) => Promise<boolean> } | undefined
         return (await curator?.isBlocked?.(name)) === true
       },
       // C3: cross-face owner truth is the shared runs index + pid liveness, not this
@@ -416,7 +416,7 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
       if (!state.ok && !allowedWhenBlocked) return { ok: false, text: formatMergeError(commandError('merge', state.code, state.message, '先修复合并状态（/evolution merge doctor），再重试')) }
       return runMergeCommand(runtime, rawInput, invocation)
     }
-    const agents = (ctx as unknown as { get(name: string): unknown }).get('agents') as { get(id: string): unknown } | undefined
+    const agents = optionalPort(ctx, 'agents') as { get(id: string): unknown } | undefined
     decide = async ({ rowId, verb, sessionId }) => {
       const agent = agents?.get(sessionId)
       if (agent === undefined || agent === null) {

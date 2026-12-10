@@ -12,7 +12,7 @@ export default {
       },
       provides: [],
       consumes: {
-        'internal/config': { mode: 'waterfall', policy: 'advisory' },
+        'internal/config': { mode: 'waterfall', policy: 'required' },
         'fs/observed': { mode: 'emit', policy: 'advisory' },
         'session/event': { mode: 'emit', policy: 'advisory' },
       },
