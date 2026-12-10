@@ -1054,7 +1054,9 @@
         "evolution-commands::tests/doctor.spec.ts",
         "evolution-commands::tests/platform-view.spec.ts",
         "evolution-core::tests/capability-report.spec.ts",
+        "evolution-core::tests/capability-tests.spec.ts",
         "evolution-core::tests/frontmatter-repair.spec.ts",
+        "evolution-core::tests/mount-graph-oracle.spec.ts",
         "evolution-core::tests/opt-in.spec.ts",
         "evolution-core::tests/preset-composition.spec.ts",
         "evolution-core::tests/session-projection.spec.ts",
@@ -1935,6 +1937,7 @@
         "evolution-core::tests/authority.spec.ts",
         "evolution-core::tests/canonical-citations.spec.ts",
         "evolution-core::tests/capability-report.spec.ts",
+        "evolution-core::tests/capability-tests.spec.ts",
         "evolution-core::tests/citations.spec.ts",
         "evolution-core::tests/commit-merge-fence-lease.spec.ts",
         "evolution-core::tests/commit-merge-read-failure.spec.ts",
@@ -1981,6 +1984,7 @@
         "evolution-core::tests/memory-store.spec.ts",
         "evolution-core::tests/memory-validation.spec.ts",
         "evolution-core::tests/model-surface-ledger.spec.ts",
+        "evolution-core::tests/mount-graph-oracle.spec.ts",
         "evolution-core::tests/mutation-authority-keyed.spec.ts",
         "evolution-core::tests/mutation-authority-target-lock.spec.ts",
         "evolution-core::tests/mutation-authority.spec.ts",
@@ -2565,7 +2569,7 @@
     },
     "ci-only": {
       "gates": 11,
-      "specs": 73
+      "specs": 75
     },
     "full(ci=off)": {
       "gates": 70,
@@ -2573,12 +2577,12 @@
     },
     "full(ci=on)": {
       "gates": 81,
-      "specs": 595
+      "specs": 597
     }
   },
   "specs": {
-    "total": 595,
-    "marked": 595,
+    "total": 597,
+    "marked": 597,
     "unmarked": 0
   }
 }
