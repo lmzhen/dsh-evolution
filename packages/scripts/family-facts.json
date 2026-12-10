@@ -1029,7 +1029,7 @@
               },
               "expect": "red",
               "note": "the installer reintroducing the retired composer import must fail the single-source gate",
-              "provenAt": "2026-12-10T02:17:45.411Z",
+              "provenAt": "2026-12-10T03:42:27.487Z",
               "provenSha": "f66fd24760824dc58b3235bf5b33d6806e50a5798a80362ed959013dfc456e9f"
             },
             {
@@ -1040,7 +1040,7 @@
               },
               "expect": "red",
               "note": "a second comment stripper in the tooling: the guard bans any .mjs under scripts/ other than lib-source-text.mjs from defining one BY NAME (stripComments|withoutComments|stripBlockComments) or by the block-comment regex literal - my first attempt used a .ts file and an unlisted name, which is why it stayed green",
-              "provenAt": "2026-12-10T02:17:45.413Z",
+              "provenAt": "2026-12-10T03:42:27.490Z",
               "provenSha": "162b992fdb6b3ff45b6c4edd619c980c5d47da973ac309b6b0ca5973d959ef5b"
             },
             {
@@ -1051,8 +1051,8 @@
               },
               "expect": "red",
               "note": "renameSync co-occurring with a .tmp staging name outside the one atomic-write implementation: that co-occurrence IS the rule",
-              "provenAt": "2026-12-10T02:17:45.414Z",
-              "provenSha": "5a1dc3252fee9c5eeadcd6297baf0848b8c4774f8c91436d2bf979fbfbb56b1a"
+              "provenAt": "2026-12-10T03:42:27.491Z",
+              "provenSha": "c628d7d86ba5b31597456bc24be3b627284301449b3af9fe48766b98f8709b47"
             },
             {
               "mutate": {
@@ -1062,8 +1062,8 @@
               },
               "expect": "red",
               "note": "the plain-object clause inlined into a plugin TypeScript source: rule A allows it only in the home or in a GENERATED file naming the home (the .mjs tooling files are a declared exception, so the probe goes into src)",
-              "provenAt": "2026-12-10T02:17:45.414Z",
-              "provenSha": "5a1dc3252fee9c5eeadcd6297baf0848b8c4774f8c91436d2bf979fbfbb56b1a"
+              "provenAt": "2026-12-10T03:42:27.491Z",
+              "provenSha": "c628d7d86ba5b31597456bc24be3b627284301449b3af9fe48766b98f8709b47"
             },
             {
               "mutate": {
@@ -1073,7 +1073,7 @@
               },
               "expect": "red",
               "note": "the single-caller guard requires the channel owner file to exist; pointing the merged scanner's owner constant at a missing file makes the real tree red",
-              "provenAt": "2026-12-10T02:17:45.415Z",
+              "provenAt": "2026-12-10T03:42:27.492Z",
               "provenSha": "54c91de57f1ce8be15e206bde3d1f8d63769e45640143727537a7a0c50475e4a"
             }
           ],
@@ -1106,13 +1106,13 @@
             {
               "mutate": {
                 "file": "packages/evolution-skill-discovery/src/catalog/index.ts",
-                "find": "platformEvents(ctx).on('evolution/skill-mutated', () => {",
-                "replace": "platformEvents(ctx).on('evolution/skill-mutated-typo', () => {"
+                "find": "onEvent(ctx, 'evolution/skill-mutated', 'emit', () => {",
+                "replace": "onEvent(ctx, 'evolution/skill-mutated-typo', 'emit', () => {"
               },
               "expect": "red",
               "note": "renaming a listener leaves the emit unlistened, so the pairing guard must red (the listener goes through the platformEvents port since the platform seam converged); this is the replacement evidence for the real-tree pass retired from guard-scripts.spec.ts (G5 step 3)",
-              "provenAt": "2026-12-10T02:17:31.783Z",
-              "provenSha": "5a1dc3252fee9c5eeadcd6297baf0848b8c4774f8c91436d2bf979fbfbb56b1a"
+              "provenAt": "2026-12-10T03:42:50.436Z",
+              "provenSha": "c628d7d86ba5b31597456bc24be3b627284301449b3af9fe48766b98f8709b47"
             }
           ],
           "gate-12": [
@@ -1161,8 +1161,8 @@
               },
               "expect": "red",
               "note": "one source import renamed to a package the manifest does not declare (the whole line is the anchor: the bare specifier occurs twice in this file and twice in the manifest)",
-              "provenAt": "2026-12-10T02:17:25.360Z",
-              "provenSha": "5a1dc3252fee9c5eeadcd6297baf0848b8c4774f8c91436d2bf979fbfbb56b1a"
+              "provenAt": "2026-12-10T03:42:13.568Z",
+              "provenSha": "c628d7d86ba5b31597456bc24be3b627284301449b3af9fe48766b98f8709b47"
             }
           ],
           "gate-07": [
@@ -1185,8 +1185,8 @@
               },
               "expect": "red",
               "note": "a raw writeFileSync call introduced outside the write facade: the io-discipline rule bans the raw disk write in domain src",
-              "provenAt": "2026-12-10T02:17:49.118Z",
-              "provenSha": "5a1dc3252fee9c5eeadcd6297baf0848b8c4774f8c91436d2bf979fbfbb56b1a"
+              "provenAt": "2026-12-10T03:42:31.202Z",
+              "provenSha": "c628d7d86ba5b31597456bc24be3b627284301449b3af9fe48766b98f8709b47"
             }
           ],
           "gate-38": [
@@ -1239,8 +1239,8 @@
               },
               "expect": "red",
               "note": "an inline enumeration of the read-only actions (!== list && !== unpin) instead of consulting the single criterion - the mutation satisfies the guard detector constant INLINE exactly",
-              "provenAt": "2026-12-10T02:17:46.505Z",
-              "provenSha": "5a1dc3252fee9c5eeadcd6297baf0848b8c4774f8c91436d2bf979fbfbb56b1a"
+              "provenAt": "2026-12-10T03:42:28.650Z",
+              "provenSha": "c628d7d86ba5b31597456bc24be3b627284301449b3af9fe48766b98f8709b47"
             }
           ],
           "gate-39": [
@@ -1252,8 +1252,8 @@
               },
               "expect": "red",
               "note": "rule B of the one-lock-one-bound gate: a timer call carrying a BARE millisecond literal - the guard detector TIMER_CALL matches setTimeout(... 5000) exactly",
-              "provenAt": "2026-12-10T02:17:47.799Z",
-              "provenSha": "5a1dc3252fee9c5eeadcd6297baf0848b8c4774f8c91436d2bf979fbfbb56b1a"
+              "provenAt": "2026-12-10T03:42:30.041Z",
+              "provenSha": "c628d7d86ba5b31597456bc24be3b627284301449b3af9fe48766b98f8709b47"
             }
           ],
           "gate-43": [
@@ -1265,8 +1265,8 @@
               },
               "expect": "red",
               "note": "forensic probe (round 83)",
-              "provenAt": "2026-12-10T02:17:50.418Z",
-              "provenSha": "3f8d57898c89f8eeea88bb2662014b550d97cbbc630241e1948cbbe0a0d9a53f"
+              "provenAt": "2026-12-10T03:42:32.196Z",
+              "provenSha": "b3ae54a803bbbc90a3049c12b189c884553368bd70bf616e1c31fdcf43a07ca2"
             }
           ],
           "gate-41": [
@@ -1315,8 +1315,8 @@
               },
               "expect": "red",
               "note": "a name in the hardcoded family-session tool list that no package produces: the gate links that list to the tool packages, and the whole point is that a rename turns the probe blind",
-              "provenAt": "2026-12-05T15:42:53.334Z",
-              "provenSha": "81cec47b7be063d4e57d3d155692662114725e03112d7a397ba08015d230c2ef"
+              "provenAt": "2026-12-10T03:42:15.268Z",
+              "provenSha": "3f351c3d747e5d037407777409cb78e81c2812678c4e93b26f544102f1e1ee56"
             }
           ],
           "gate-26": [
