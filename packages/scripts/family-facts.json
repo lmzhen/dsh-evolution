@@ -1029,8 +1029,8 @@
               },
               "expect": "red",
               "note": "the installer reintroducing the retired composer import must fail the single-source gate",
-              "provenAt": "2026-12-10T04:57:44.075Z",
-              "provenSha": "75b0a424a914ebb3f45e7afbd55683450d0d63063f51f840b22a7d58a8f2e233"
+              "provenAt": "2026-12-10T05:18:07.972Z",
+              "provenSha": "1b6cd687f5a25c16bba458fc4910d80c96a7c7d8720b96bfd17d764abcb30449"
             },
             {
               "mutate": {
@@ -1040,7 +1040,7 @@
               },
               "expect": "red",
               "note": "a second comment stripper in the tooling: the guard bans any .mjs under scripts/ other than lib-source-text.mjs from defining one BY NAME (stripComments|withoutComments|stripBlockComments) or by the block-comment regex literal - my first attempt used a .ts file and an unlisted name, which is why it stayed green",
-              "provenAt": "2026-12-10T04:57:44.077Z",
+              "provenAt": "2026-12-10T05:18:07.974Z",
               "provenSha": "162b992fdb6b3ff45b6c4edd619c980c5d47da973ac309b6b0ca5973d959ef5b"
             },
             {
@@ -1051,7 +1051,7 @@
               },
               "expect": "red",
               "note": "renameSync co-occurring with a .tmp staging name outside the one atomic-write implementation: that co-occurrence IS the rule",
-              "provenAt": "2026-12-10T04:57:44.077Z",
+              "provenAt": "2026-12-10T05:18:07.975Z",
               "provenSha": "c628d7d86ba5b31597456bc24be3b627284301449b3af9fe48766b98f8709b47"
             },
             {
@@ -1062,7 +1062,7 @@
               },
               "expect": "red",
               "note": "the plain-object clause inlined into a plugin TypeScript source: rule A allows it only in the home or in a GENERATED file naming the home (the .mjs tooling files are a declared exception, so the probe goes into src)",
-              "provenAt": "2026-12-10T04:57:44.078Z",
+              "provenAt": "2026-12-10T05:18:07.975Z",
               "provenSha": "c628d7d86ba5b31597456bc24be3b627284301449b3af9fe48766b98f8709b47"
             },
             {
@@ -1073,7 +1073,7 @@
               },
               "expect": "red",
               "note": "the single-caller guard requires the channel owner file to exist; pointing the merged scanner's owner constant at a missing file makes the real tree red",
-              "provenAt": "2026-12-10T04:57:44.078Z",
+              "provenAt": "2026-12-10T05:18:07.976Z",
               "provenSha": "54c91de57f1ce8be15e206bde3d1f8d63769e45640143727537a7a0c50475e4a"
             }
           ],
@@ -1265,8 +1265,8 @@
               },
               "expect": "red",
               "note": "forensic probe (round 83)",
-              "provenAt": "2026-12-10T03:42:32.196Z",
-              "provenSha": "b3ae54a803bbbc90a3049c12b189c884553368bd70bf616e1c31fdcf43a07ca2"
+              "provenAt": "2026-12-10T05:18:09.020Z",
+              "provenSha": "730262dbc1c860dba2a3fa39533c851f0bcd799fe9b9880571279b3bc28203ea"
             }
           ],
           "gate-41": [
