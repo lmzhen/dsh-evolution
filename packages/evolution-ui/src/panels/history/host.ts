@@ -11,6 +11,7 @@
  * of its own: unloading it removes the routes and leaves the feature's data untouched.
  * @module @deepseek-ai/dsh-evolution-ui/panels/history
  */
+import { optionalPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context } from '@deepseek-ai/cordis'
 // Activates the Context merges this row reads. Type-only: the platform packages stay dev-time edges.
 import type {} from '@deepseek-ai/dsh-evolution-curator'
@@ -39,7 +40,7 @@ export function apply(ctx: Context): void {
   // two readers run concurrently (stats.ts), share this promise, and the memo drops
   // as soon as it settles so a later request sees fresh runs.
   const readGovernanceRuns = async () => {
-    const ioRegistry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+    const ioRegistry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
     if (ioRegistry === undefined) return null
     const io = ioRegistry.provider()
     const home = evolutionHome()
@@ -60,29 +61,29 @@ export function apply(ctx: Context): void {
     return runsInFlight
   }
   registerHostRoutes(ctx, audit => makeSkillHistoryRoutes({
-    getCurator: () => ctx.get('evolutionCurator'),
+    getCurator: () => optionalPort(ctx, 'evolutionCurator'),
     getHealthView: async () => {
-      const curator = ctx.get('evolutionCurator') as { healthView?: () => Promise<unknown> } | undefined
+      const curator = optionalPort(ctx, 'evolutionCurator') as { healthView?: () => Promise<unknown> } | undefined
       return curator?.healthView?.()
     },
     getUsage: async () => {
-      const usage = ctx.get('skillUsage') as { report?: () => Promise<unknown> } | undefined
+      const usage = optionalPort(ctx, 'skillUsage') as { report?: () => Promise<unknown> } | undefined
       return usage?.report?.()
     },
     getFeedback: (names) => {
-      const feedback = ctx.get('evolutionFeedback') as { score?: (name: string, kind?: 'skill' | 'session') => number } | undefined
+      const feedback = optionalPort(ctx, 'evolutionFeedback') as { score?: (name: string, kind?: 'skill' | 'session') => number } | undefined
       if (typeof feedback?.score !== 'function') return undefined
       const scores: Record<string, number> = {}
       for (const name of names) scores[name] = feedback.score(name, 'skill')
       return scores
     },
     getFeedbackWindow: async (days) => {
-      const feedback = ctx.get('evolutionFeedback') as { recent?: (days: number) => Promise<unknown> } | undefined
+      const feedback = optionalPort(ctx, 'evolutionFeedback') as { recent?: (days: number) => Promise<unknown> } | undefined
       if (typeof feedback?.recent !== 'function') return null
       return await feedback.recent(days)
     },
     getGovernance: async () => {
-      const ioRegistry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+      const ioRegistry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
       if (ioRegistry === undefined) return null
       const io = ioRegistry.provider()
       const runs = await loadedRuns()
@@ -114,17 +115,17 @@ export function apply(ctx: Context): void {
     getActivity: async () => {
       // SYS-G10-READSEAM: the activity package owns the sidecar parse, the bad-row policy and the
       // stats projection; this host half only resolves the IO seat and the state root.
-      const ioRegistry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+      const ioRegistry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
       if (ioRegistry === undefined) return undefined
       return await loadActivityQuery(evolutionHome(), ioRegistry.provider())
     },
     getCounts: async () => {
-      const curator = ctx.get('evolutionCurator') as {
+      const curator = optionalPort(ctx, 'evolutionCurator') as {
         skills?: { list?: () => Promise<ReadonlyArray<{ name: string }>> }
         history?: (name: string) => Promise<ReadonlyArray<{ action?: unknown; unitId?: unknown }>>
       } | undefined
       if (curator?.skills?.list === undefined || curator.history === undefined) return null
-      const ioRegistry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+      const ioRegistry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
       if (ioRegistry === undefined) return null
       const io = ioRegistry.provider()
       const runs = await loadedRuns()
