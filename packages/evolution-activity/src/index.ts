@@ -17,6 +17,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+import { onEvent } from '@deepseek-ai/dsh-evolution-platform/ports'
 import z from '@deepseek-ai/schemastery'
 import type { EvolutionIoLike, EvolutionPlanAppliedEvent, EvolutionReviewCompletedEvent } from '@deepseek-ai/dsh-evolution-core'
 import { homeFenceFrom, evolutionHome, evolutionIoAdapter, transactIo, graphemeCount, truncateGraphemes, REVIEW_TEXT_PREVIEW_GRAPHEMES } from '@deepseek-ai/dsh-evolution-core'
@@ -543,7 +544,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         ioCtx.logger.warn(error instanceof Error ? error : String(error))
       })
     }
-    ioCtx.on('evolution/plan-applied', (event) => {
+    onEvent(ioCtx, 'evolution/plan-applied', 'emit', (event) => {
       appendActivity(envelope => ({
         items: applyActivityEvent(activityRecordsOf(envelope.items), event, maxItems),
         reviews: reviewRecordsOf(envelope.reviews),
@@ -554,7 +555,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // lost between event emission and host teardown.
     ioCtx.effect(() => () => chain, 'evolution-activity.flush')
 
-    ioCtx.on('evolution/review-completed', (event) => {
+    onEvent(ioCtx, 'evolution/review-completed', 'emit', (event) => {
       appendActivity(envelope => ({
         items: activityRecordsOf(envelope.items),
         reviews: applyReviewActivityEvent(reviewRecordsOf(envelope.reviews), event, maxItems),

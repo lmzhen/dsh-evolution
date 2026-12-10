@@ -2,7 +2,7 @@ import type { Context as CordisContext } from '@deepseek-ai/cordis'
 import type { Context as HostContext } from '@deepseek-ai/cordis/src/context.ts'
 
 type Context = CordisContext & HostContext
-import { platformEvents, skillsPort, workingDirectoryPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { onEvent, skillsPort, workingDirectoryPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Agent } from '@deepseek-ai/dsh-evolution-platform/contract'
 
 // platform-declaration anchor: this composition probes skills/workingDirectory/tools/evolutionIo; all are declared in core PLATFORM_SERVICE_PROBES.
@@ -159,7 +159,7 @@ export function apply(ctx: Context, config: Config): void {
     },
   }
   if (config.searchEnabled !== false) ctx.effect(() => registerSkillSearchTool(ctx, search))
-  platformEvents(ctx).on('evolution/skill-mutated', () => { searchCache.clear() })
+  onEvent(ctx, 'evolution/skill-mutated', 'emit', () => { searchCache.clear() })
   if (mode === 'off') return
   // GENERATION/ACTIVATION face: its own plugin with its own required-service wait. The
   // search face applies immediately; this child stays PENDING until the store row

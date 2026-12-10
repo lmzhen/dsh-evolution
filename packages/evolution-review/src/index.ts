@@ -702,9 +702,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     if (outcome.settled) void settleNotice(sessionId, 'discarded')
   }
 
-  platformEvents(ctx).on('agent/inbox/inserted', (payload) => { foldNoticeEvent('inserted', payload) })
-  platformEvents(ctx).on('agent/inbox/claimed', (payload) => { foldNoticeEvent('claimed', payload) })
-  platformEvents(ctx).on('agent/inbox/discarded', (payload) => { foldNoticeEvent('discarded', payload) })
+  onEvent(ctx, 'agent/inbox/inserted', 'emit', (payload) => { foldNoticeEvent('inserted', payload) })
+  onEvent(ctx, 'agent/inbox/claimed', 'emit', (payload) => { foldNoticeEvent('claimed', payload) })
+  onEvent(ctx, 'agent/inbox/discarded', 'emit', (payload) => { foldNoticeEvent('discarded', payload) })
 
   async function onTurnEnd(session: Session, event: SessionEvent<'turn/end'>): Promise<void> {
     // 0.3.18 (E-6): the listener is fire-and-forget (`void`), so EVERYTHING
