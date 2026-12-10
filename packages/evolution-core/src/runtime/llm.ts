@@ -5,7 +5,7 @@
 import { Service } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import type { EvolutionLlmFailureKind, EvolutionLlmRequest, LlmPort, ModelRoute, StreamChunk } from '@deepseek-ai/dsh-evolution-platform/contract'
-import { EvolutionLlmError, modelRoute } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { optionalPort, EvolutionLlmError, modelRoute } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { MAX_TIMER_DELAY_MS } from '../constants.ts'
 import type { EvolutionPlatform } from './platform.ts'
 
@@ -31,7 +31,7 @@ export class EvolutionLlm extends Service {
 
   /** Resolve the port per call so a late-mounted llm service is usable. */
   private port(): LlmPort | undefined {
-    return (this.ctx.get('evolutionPlatform') as EvolutionPlatform | undefined)?.ports.llm
+    return (optionalPort(this.ctx, 'evolutionPlatform') as EvolutionPlatform | undefined)?.ports.llm
   }
 
   /** Whether the platform llm service is mounted. */

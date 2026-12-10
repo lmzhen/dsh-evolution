@@ -1,4 +1,5 @@
 // Capability probe for the subagent channel: one place decides available vs unavailable.
+import { optionalPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context } from '@deepseek-ai/cordis'
 import type { EvolutionPlatform } from '../runtime/platform.ts'
 import { restrictedPresetState } from '../composition/ensure.ts'
@@ -13,7 +14,7 @@ interface ProviderLike {
 
 /** Pure derivation (no side effects): the doctor reads this, the channel re-probes on every run. */
 export function probeChannelState(ctx: Context, kind: ChannelKind): ChannelState {
-  const platform = ctx.get('evolutionPlatform') as EvolutionPlatform | undefined
+  const platform = optionalPort(ctx, 'evolutionPlatform') as EvolutionPlatform | undefined
   const subagents = platform?.ports.subagents
   if (subagents === undefined) {
     return { kind: 'unavailable', code: 'E-323', reason: 'subagents service unavailable' }

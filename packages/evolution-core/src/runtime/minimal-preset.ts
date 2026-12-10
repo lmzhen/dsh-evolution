@@ -9,6 +9,7 @@
  *
  * @module @deepseek-ai/dsh-evolution-core/runtime/minimal-preset
  */
+import { optionalPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context } from '@deepseek-ai/cordis'
 import { scopeOf } from '@deepseek-ai/dsh-evolution-platform/values/scope'
 
@@ -40,7 +41,7 @@ interface ProjectionRegistry {
 }
 
 function activePreset(ctx: Context, agent: RuntimeAgent): string | undefined {
-  const registry = ctx.get('sessionProjections') as ProjectionRegistry | undefined
+  const registry = optionalPort(ctx, 'sessionProjections') as ProjectionRegistry | undefined
   const projected = registry?.snapshot?.(agent.session, ['agentPreset'])?.values?.agentPreset
   if (typeof projected === 'string') return projected
   const headerPreset = (agent.session as { header?: { agentPreset?: unknown } } | undefined)?.header?.agentPreset

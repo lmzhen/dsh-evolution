@@ -4,6 +4,7 @@
  * lifecycle: if `sessionProjections` mounts later (or is replaced), the units
  * attach then; a missing registry is not a permanent capability loss.
  */
+import { optionalPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { Service } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ProjectionHandleLike, Session } from '@deepseek-ai/dsh-evolution-platform/contract'
@@ -46,7 +47,7 @@ export class EvolutionProjections extends Service {
     // the first reader observes registered units, exactly like the previous
     // awaited init. Only a missing registry takes the lifecycle path.
     // platform-declaration anchor: sessionProjections is declared in core PLATFORM_SERVICE_PROBES.
-    if (this.ctx.get('sessionProjections') !== undefined) {
+    if (optionalPort(this.ctx, 'sessionProjections') !== undefined) {
       await this.attach(this.ctx)
       return
     }

@@ -1,4 +1,5 @@
 // The ONE subagent execution path: capability probe -> restricted preset -> activation -> settle.
+import { optionalPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type { EvolutionPlatform } from '../runtime/platform.ts'
@@ -17,7 +18,7 @@ import type {
 } from './types.ts'
 
 function platformOf(ctx: Context): EvolutionPlatform | undefined {
-  return ctx.get('evolutionPlatform') as EvolutionPlatform | undefined
+  return optionalPort(ctx, 'evolutionPlatform') as EvolutionPlatform | undefined
 }
 
 function messageOf(error: unknown): string {

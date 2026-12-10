@@ -23,6 +23,7 @@
  * was dropped — and nothing reported the loss.
  * @module @deepseek-ai/dsh-evolution-core
  */
+import { optionalPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { collectReadSkillNames, collectReadSupportFiles, DEFAULT_SUPPORT_READ_TOOL_NAMES, foldSupportReadEntries } from './tool-dispatch.ts'
@@ -91,7 +92,7 @@ export function sessionReadSupportFiles(
 ): ReadonlyMap<string, ReadonlySet<string>> | undefined {
   if (session === undefined) return undefined
   if (isProjectableSession(session as Session)) {
-    const projections = ctx.get('evolutionProjections') as { reads(session: Session): EvolutionReadsState | undefined } | undefined
+    const projections = optionalPort(ctx, 'evolutionProjections') as { reads(session: Session): EvolutionReadsState | undefined } | undefined
     const state = projections?.reads(session as Session)
     if (state !== undefined) {
       // Same fold as the raw-log reader: the projection path must not carry a

@@ -39,7 +39,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { EvolutionPlatform } from './runtime/platform.ts'
-import { toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { optionalPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { scopeOf } from '@deepseek-ai/dsh-evolution-platform/values/scope'
 import type { OpaqueScopeKey } from './scope.ts'
 
@@ -104,7 +104,7 @@ export function scopedProbeReport(): ScopedProbeReport {
  * @returns true when at least one family model tool is visible to that session.
  */
 export function sessionSeesFamilyTools(ctx: Context, sessionId: string): boolean {
-  const platform = ctx.get('evolutionPlatform') as EvolutionPlatform | undefined
+  const platform = optionalPort(ctx, 'evolutionPlatform') as EvolutionPlatform | undefined
   const tools = platform?.ports.tools ?? toolsPort(ctx)
   if (tools === undefined) return false
   const agent = platform?.ports.agents?.get(sessionId)

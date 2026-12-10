@@ -3,6 +3,7 @@
  * multi-turn conversations. The kernel owns policy/preset resolution; this
  * handle owns the continuation lifecycle and the end-event wait.
  */
+import { optionalPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, ContentBlock, SessionId, SubagentStopReason } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type { EvolutionPlatform } from '../runtime/platform.ts'
@@ -152,7 +153,7 @@ export function createSubagentRun(
     result: activation.result.then(map),
     async send(prompt, options) {
       if (disposed) throw new Error('subagent run is disposed')
-      const platform = ctx.get('evolutionPlatform') as EvolutionPlatform | undefined
+      const platform = optionalPort(ctx, 'evolutionPlatform') as EvolutionPlatform | undefined
       const send = platform?.ports.subagents?.sendMessage
       if (send === undefined) throw new Error('subagents.sendMessage unavailable')
       pending?.cleanup()

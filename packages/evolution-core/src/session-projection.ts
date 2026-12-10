@@ -19,6 +19,7 @@
  * document for a log with no seq.
  * @module @deepseek-ai/dsh-evolution-core
  */
+import { optionalPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { z } from 'zod'
 import type { Context } from '@deepseek-ai/cordis'
 import type { EvolutionProjectionDefinition, Session } from '@deepseek-ai/dsh-evolution-platform/contract'
@@ -303,7 +304,7 @@ export interface EvolutionProjectionReader {
 }
 
 function projectionService(ctx: Context): EvolutionProjectionReader | undefined {
-  return ctx.get('evolutionProjections') as EvolutionProjectionReader | undefined
+  return optionalPort(ctx, 'evolutionProjections') as EvolutionProjectionReader | undefined
 }
 
 /**
