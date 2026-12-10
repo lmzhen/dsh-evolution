@@ -173,12 +173,12 @@ export function registerHostRoutes(
       try {
         for (const route of routes) disposers.push(register(route))
       } catch (error) {
-        for (const dispose of disposers) { try { void dispose() } catch { /* best-effort rollback */ } }
+        for (const dispose of disposers) { void Promise.resolve(dispose()).catch(error => { owner.logger.warn('evolution-host-routes: rollback disposer failed: ' + (error instanceof Error ? error.message : String(error))) }) }
         throw error
       }
       return () => {
         for (const dispose of disposers) {
-          try { void dispose() } catch { /* a failed disposer must not mask the others */ }
+          void Promise.resolve(dispose()).catch(error => { owner.logger.warn('evolution-host-routes: disposer failed: ' + (error instanceof Error ? error.message : String(error))) })
         }
       }
     }, 'evolution-host-routes')

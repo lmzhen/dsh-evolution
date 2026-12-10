@@ -7,6 +7,7 @@
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type Schema from '@deepseek-ai/schemastery'
+import { emitEvolution } from '@deepseek-ai/dsh-evolution-core'
 import type { MemoryOperation, MemoryApplyResult } from '@deepseek-ai/dsh-evolution-core'
 
 // T1-08: the provider contract's two record types live in evolution-core's
@@ -116,7 +117,7 @@ export class MemoryRegistry extends Service {
       if (existing !== undefined) return existing
     }
     this.providers.set(provider.name, provider)
-    this.ctx.emit('evolution/memory-provider-registered', { name: provider.name })
+    emitEvolution(this.ctx, 'evolution/memory-provider-registered', { name: provider.name })
     if (this.providerName && provider.name !== this.providerName && !this.providers.has(this.providerName) && !this.pinWarned) {
       this.pinWarned = true
       this.ctx.logger.warn(`memory: config.provider="${this.providerName}" is not registered (mounted: "${provider.name}"); memory reads and writes fail until that provider mounts`)
@@ -163,7 +164,7 @@ export class MemoryRegistry extends Service {
     // P2 fix: every successful write refreshes whatever listens — the snapshot
     // subscriber (tool-memory) re-renders the model-visible context. This is
     // the single write sink, so bypass paths are covered without per-path fixes.
-    if (result.ok) this.ctx.emit('evolution/memory-applied', {
+    if (result.ok) emitEvolution(this.ctx, 'evolution/memory-applied', {
       target,
       chars: result.chars,
       entries: result.entries.length,

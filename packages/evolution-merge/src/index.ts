@@ -217,8 +217,8 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
     if (isStoreV2Active(home) && storeService === undefined) throw new Error('run-registry: evolutionStore service is required while the v2 store is active')
     const runStore = storeService === undefined ? undefined : createRunStorePort(storeService)
     const runs = newRunRegistry({ io, home, ...(runStore === undefined ? {} : { store: runStore }), warn: (message) => { ctx.logger.warn(message) }, ...(homeFence === undefined ? {} : { fence: homeFence }) })
-    ctx.effect(() => {
-      const host = ctx as unknown as { on(name: string, listener: (event: { action?: string }) => void): () => void }
+    scope.effect(() => {
+      const host = scope as unknown as { on(name: string, listener: (event: { action?: string }) => void): () => void }
       if (typeof host.on !== 'function') return () => {}
       return host.on('evolution/skill-mutated', (event) => {
         if (event.action === 'restore') {

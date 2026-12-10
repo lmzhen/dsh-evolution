@@ -384,7 +384,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // re-mounts keeps a dead key and the auto form can return (platform precedent:
     // settings.configure({ auto: false }, plugin.fiber) — settings/src/index.ts:266).
     const disposer = settings.configure({ auto: false }, ctx.fiber)
-    if (typeof disposer === 'function') ctx.effect(() => disposer as () => void, 'dsh-evolution-review: settings presentation')
+    if (typeof disposer === 'function') injected.effect(() => disposer as () => void, 'dsh-evolution-review: settings presentation')
   })
   if (!verifyPromptBundle(PROMPT_BUNDLE)) {
     throw new Error('dsh-evolution prompt bundle integrity check failed; refusing to schedule review work')
@@ -1152,7 +1152,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           ctx.logger.warn('dsh-evolution-review: PTC review child dispose failed: ' + (disposeError instanceof Error ? disposeError.message : String(disposeError)))
         }
       }
-      if (leaseToken !== undefined && lease !== undefined) await lease.release(leaseToken).catch(() => {})
+      if (leaseToken !== undefined && lease !== undefined) await lease.release(leaseToken).catch(error => { ctx.logger.warn('evolution-review: lease release failed: ' + (error instanceof Error ? error.message : String(error))) })
       releaseLatch()
     }
     try {
@@ -1208,7 +1208,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     if (leaseToken !== undefined && lease !== undefined) {
       const token = leaseToken
       leaseRenewTimer = setInterval(() => {
-        void lease.renew(token).then(record => { if (record === null) reviewController.abort() }).catch(() => { reviewController.abort() })
+        void lease.renew(token).then(record => { if (record === null) { ctx.logger.warn('evolution-review: lease renew returned null; aborting review'); reviewController.abort() } }).catch(error => { ctx.logger.warn('evolution-review: lease renew failed; aborting review: ' + (error instanceof Error ? error.message : String(error))); reviewController.abort() })
       }, Math.max(5_000, Math.min(30_000, Math.floor(config.reviewTimeoutMs / 2))))
     }
     const AUX_TOOL_ALLOW = new Set(['skill_manage', 'memory', 'skill', 'skill_search', 'read', 'glob', 'grep'])

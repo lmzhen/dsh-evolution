@@ -193,7 +193,7 @@ export class EvolutionCurator extends Service {
       // re-mounts keeps a dead key and the auto form can return (platform precedent:
       // settings.configure({ auto: false }, plugin.fiber) — settings/src/index.ts:266).
       const disposer = settings.configure({ auto: false }, ctx.fiber)
-      if (typeof disposer === 'function') ctx.effect(() => disposer as () => void, 'evolution-curator: settings presentation')
+      if (typeof disposer === 'function') injected.effect(() => disposer as () => void, 'evolution-curator: settings presentation')
     })
     // v46 S1.12b (finding T3-07): the curator ships model-visible text (its prompt + the dry-run
     // banner). The bundle was only verified by the review package, so a curator-only deployment

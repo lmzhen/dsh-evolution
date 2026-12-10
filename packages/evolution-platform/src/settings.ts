@@ -36,6 +36,6 @@ export function suppressAutoSettings(ctx: Context, owner: string): void {
     const settings = settingsPort(injected)
     if (settings?.configure === undefined) return
     const disposer = settings.configure({ auto: false }, ctx.fiber)
-    if (typeof disposer === 'function') ctx.effect(() => disposer, owner + ': settings presentation')
+    if (typeof disposer === 'function') injected.effect(() => disposer, owner + ': settings presentation')
   })
 }

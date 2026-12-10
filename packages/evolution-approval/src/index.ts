@@ -426,7 +426,7 @@ export class EvolutionApproval extends Service {
       // the suppression on the settings service's own fiber and the auto form returns after a
       // re-mount (v46 S1.12b; platform precedent: settings.configure({ auto: false }, plugin.fiber)).
       const disposer = settings.configure({ auto: false }, this.ctx.fiber)
-      if (typeof disposer === 'function') this.ctx.effect(() => disposer as () => void, 'evolution-approval: settings presentation')
+      if (typeof disposer === 'function') injected.effect(() => disposer as () => void, 'evolution-approval: settings presentation')
     })
     // W6/G4: the platform's Host connection data plane is the ONLY admission path (trust, browser
     // auth, owner-only). registerHostRoutes waits on `connection` via inject and owns the route

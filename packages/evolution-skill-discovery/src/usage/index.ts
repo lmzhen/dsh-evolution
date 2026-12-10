@@ -166,8 +166,8 @@ export class SkillUsageRegistry extends Service {
         // use the same rule or review traffic inflates view_count and distorts the
         // write-ghost/stale signals.
         if (settledName !== undefined && !isReviewChannelSession(session.id)) {
-          void this.observeRead(settledName).catch(() => {
-            // Best-effort, as above.
+          void this.observeRead(settledName).catch(error => {
+            ctx.logger.warn('skill-usage: view telemetry write failed: ' + (error instanceof Error ? error.message : String(error)))
           })
         }
         // Design §5.5: a read of one support FILE is demand evidence for that
@@ -176,8 +176,8 @@ export class SkillUsageRegistry extends Service {
         // not a user's demand.
         const supportHit = supportFileReadOf(settled, { toolNames: this.supportReadToolNames, root: this.root })
         if (supportHit !== null && !isReviewChannelSession(session.id)) {
-          void this.recordSupportRead(supportHit.skill, supportHit.rel).catch(() => {
-            // Best-effort, as above.
+          void this.recordSupportRead(supportHit.skill, supportHit.rel).catch(error => {
+            ctx.logger.warn('skill-usage: support telemetry write failed: ' + (error instanceof Error ? error.message : String(error)))
           })
         }
       })
