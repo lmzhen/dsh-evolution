@@ -116,6 +116,7 @@ export type {
   RestrictedPresetState,
 } from './composition/index.ts'
 export * from './diagnostics.ts'
+export * from './capability-report.ts'
 export * from './platform-line.generated.ts'
 export * from './session-fold.ts'
 // The real auxiliary-LLM service contract: features cast `ctx.get('evolutionLlm')`

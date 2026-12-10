@@ -13,7 +13,7 @@ import type { HostLocale } from '@deepseek-ai/dsh-evolution-core'
 import { readFileSync } from 'node:fs'
 import { asRecord } from '@deepseek-ai/dsh-evolution-core'
 import { join } from 'node:path'
-import { evolutionRoot, isDeprecatedParamId, PARAM_EXPOSURE, paramSettingsId, resolveParamId, scopedProbeReport, absentHostServices, type EvolutionIoLike, type PlatformServiceProbe, type ScopedProbeReport } from '@deepseek-ai/dsh-evolution-core'
+import { buildCapabilityReport, evolutionRoot, isDeprecatedParamId, PARAM_EXPOSURE, paramSettingsId, resolveParamId, scopedProbeReport, type CapabilityEdge, type EvolutionIoLike, type ScopedProbeReport } from '@deepseek-ai/dsh-evolution-core'
 import type { DiagnosticsView } from '@deepseek-ai/dsh-evolution-core'
 import { assembleDoctorInputs, buildDoctorView, classifyInstallForm, type InstallFormId } from './doctor-view.ts'
 import { readLegacyDocumentState } from './migration.ts'
@@ -265,7 +265,7 @@ export interface DoctorReport {
   /** O-2 (S3.4/A99): the family probes platform services optionally — the platform has no
    * formalized optional dependency, so an ABSENT one is a silent downgrade and this section is the
    * only place a reader learns about it. Empty (and therefore not rendered) is the healthy answer. */
-  capabilityAbsence: readonly PlatformServiceProbe[]
+  capabilityAbsence: readonly CapabilityEdge[]
   services: { review: boolean; curator: boolean; approval: boolean; skillUsage: boolean; io: boolean }
   pendingCount: number | null
   /** v23 (AP-2): claimed-but-crashed records — the only state that needs an
@@ -400,11 +400,8 @@ export async function diagnose(
       : hostCommandText(locale, 'doctor.conflict.profileManifestDegraded', { detail }))
   })
   const has = (name: string) => optionalPortFrom(ctx, name) !== undefined
-  // O-2 (S3.4/A99): capability absence — the HOST-side platform probes this runtime does not
-  // resolve. Only the ones that are actually missing reach the report (an all-present deployment
-  // renders no section at all), and the table lives in evolution-core so the set is declared once
-  // and cross-checked by the arch guard.
-  const capabilityAbsence = absentHostServices(has)
+  // C3: capability absence comes from the ONE CapabilityReport; the old second probe table is gone.
+  const capabilityAbsence = buildCapabilityReport({ has }).missing.filter(edge => edge.kind === 'platform' && edge.side === 'host')
   const presetFreshness: PresetFreshnessRow[] = []
 
   // G5: the RUNNING profile's form comes from the platform's own bundle surface when it is

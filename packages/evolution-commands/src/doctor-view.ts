@@ -18,6 +18,7 @@ import {
   DIAGNOSTICS_FACT_KEYS,
   DIAGNOSTICS_RUNTIME_KEYS,
   DIAGNOSTICS_VIEW_SCHEMA_VERSION,
+  buildCapabilityReport,
   EVOLUTION_PRESET_IDS,
   MAINTAINER_PRESET_ID,
   PLATFORM_LINE,
@@ -373,9 +374,6 @@ export function familyVersion(): string {
   return 'unknown'
 }
 
-/** The soft service probe list for the platform-services row. */
-const SERVICES_PROBED: readonly string[] = ['connection', 'agentPresets', 'subagents', 'commands', 'settings']
-
 /** The host's own version, read from the installed platform manifest (soft: absent = unknown). */
 function hostRuntimeVersion(): string | undefined {
   for (const packageName of ['@deepseek-ai/dsh-app-boot', '@deepseek-ai/dsh']) {
@@ -564,10 +562,15 @@ export async function assembleDoctorInputs(ctx: Context, extras: {
         ? { id: 'host', evidence: ['bundle dsh-evolution-host installed'], confidence: 'declared' }
         : { id: 'none', evidence: ['no family bundle was reported by the platform manager'], confidence: 'inferred' }
   const platformVersion = hostRuntimeVersion()
-  const missingServices = [
-    ...SERVICES_PROBED.filter(name => get(name) === undefined),
-    ...degradedServiceNotes((name) => get(name)),
-  ]
+  // C3: the ONE capability report drives the platform-services row; no second 5-entry list.
+  const degradedNotes = degradedServiceNotes((name) => get(name))
+  const capabilityReport = buildCapabilityReport({
+    has: name => get(name) !== undefined,
+    degraded: name => degradedNotes.find(note => note === name || note.startsWith(name + ' ')),
+  })
+  const missingServices = [...capabilityReport.missing, ...capabilityReport.degraded]
+    .filter(edge => edge.side === 'host')
+    .map(edge => edge.status === 'degraded' && edge.reason !== undefined ? edge.service + ' (' + edge.reason + ')' : edge.service)
   const host = hostSurface(ctx)
   const hostMounted = host.available
   return {
