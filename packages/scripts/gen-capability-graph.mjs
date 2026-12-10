@@ -44,6 +44,24 @@ const VALIDATION_GAPS = [
     reason: 'plugins only models discovery/domain; platform/core runtime child plugins are represented by row-level providers, not independent requires/provides nodes.',
   },
   {
+    id: 'C4-DEAD-PROVIDES',
+    owner: 'G5',
+    expiry: '0.67.0',
+    reason: 'deadProvides/deadSeats are report fields; no consumer yet; G5 host evidence owns the report bridge.',
+  },
+  {
+    id: 'C4-EFFECT-MATRIX',
+    owner: 'G5',
+    expiry: '0.67.0',
+    reason: 'fault matrix covers optional/consumes; effect dispose/replace cases join the G5 host/lifecycle evidence.',
+  },
+  {
+    id: 'C4-PROBE-TABLE-RETIRE',
+    owner: 'G6',
+    expiry: '0.67.0',
+    reason: 'DCR-41: generate the probe table from platform d.ts + C1 capability, switch C3/N10/N10b, delete the hand-written table in G6.',
+  },
+  {
     id: 'C4-TOPOLOGY-COVERAGE',
     owner: 'G5',
     expiry: '0.67.0',
