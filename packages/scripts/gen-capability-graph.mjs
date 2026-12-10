@@ -122,6 +122,16 @@ function topLevelKeys(body) {
   }
   return keys
 }
+function walkSources(dir, out = []) {
+  if (!existsSync(dir)) return out
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === '.release-staging' || entry.name === 'evolution' || entry.name === 'lib' || entry.name === 'dist' || entry.name === 'tests') continue
+    const p = join(dir, entry.name)
+    if (entry.isDirectory()) walkSources(p, out)
+    else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts') && p.split('\\').join('/').includes('/src/')) out.push(p)
+  }
+  return out
+}
 function walkDts(dir, out = []) {
   if (!existsSync(dir)) return out
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -137,7 +147,8 @@ function platformFacts() {
   const events = new Set()
   const eventModes = new Map()
   for (const rootDir of [join(platformRoot, 'packages'), join(platformRoot, 'vendor')]) {
-    for (const file of walkDts(rootDir)) {
+    const files = [...walkDts(rootDir), ...walkSources(rootDir)]
+    for (const file of files) {
       const text = readFileSync(file, 'utf8')
       for (const body of interfaceBodies(text, 'Context')) for (const key of topLevelKeys(body)) services.add(key)
       for (const body of interfaceBodies(text, 'Events')) {
@@ -319,6 +330,12 @@ const packageEntries = packageDirs()
 const bundle = JSON.parse(readFileSync(join(HERE, 'bundle-rows.json'), 'utf8')).rows
 const rows = Object.values(bundle).map(row => ({ id: row.id, name: rowName(row) })).filter(row => row.name !== null)
 const platform = platformFacts()
+const REQUIRED_PLATFORM_SERVICES = ['tools', 'agents', 'commands', 'skills', 'settings']
+const missingPlatform = REQUIRED_PLATFORM_SERVICES.filter(name => !platform.services.has(name))
+if (platform.services.size < 50 || missingPlatform.length > 0) {
+  console.error('gen-capability-graph: platform facts resolved only ' + platform.services.size + ' services; the checkout has neither built .d.ts nor readable source declarations — refusing to judge; missing ' + missingPlatform.join(', '))
+  process.exit(2)
+}
 const errors = []
 const specs = new Map()
 for (const pkg of packageEntries) {
