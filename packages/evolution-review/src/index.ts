@@ -3,7 +3,7 @@
  * @module @deepseek-ai/dsh-evolution-review
  */
 
-import { agentsPort, llmPort, platformEvents, settingsPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { agentsPort, llmPort, onEvent, platformEvents, settingsPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { randomUUID } from 'node:crypto'
@@ -591,7 +591,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     })
   }
 
-  platformEvents(ctx).on('session/event', (session, event) => {
+  onEvent(ctx, 'session/event', 'emit', (session, event) => {
     try {
     // C axis (v41): only the sessions that actually carry the family's model
     // rows are reviewed. Without this gate a user who installed a variant was

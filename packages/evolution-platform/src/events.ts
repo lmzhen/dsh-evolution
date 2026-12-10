@@ -6,7 +6,7 @@
  * the family's platform contact points enumerable (G05/API-3-01) and leaves
  * payload interpretation at the owning domain boundary.
  */
-import type { Context } from '@deepseek-ai/cordis'
+import type { Context, Events } from '@deepseek-ai/cordis'
 
 /** The event subscription face; identical to the platform's own generic `on`. */
 export interface PlatformEvents {
@@ -20,11 +20,25 @@ export type EventMode = 'emit' | 'waterfall' | 'serial' | 'parallel' | 'bail'
  * Subscribe with a local boundary. The wrapper is the C2 owner for handler
  * failures: advisory and degraded policies log and return; required rethrows.
  */
+export function onEvent<K extends keyof Events>(
+  ctx: Context,
+  name: K,
+  mode: EventMode,
+  handler: Events[K],
+  policy?: 'required' | 'advisory' | 'optional-degraded' | 'domain-error',
+): () => void
 export function onEvent(
   ctx: Context,
   name: string,
   mode: EventMode,
-  handler: (...args: unknown[]) => unknown,
+  handler: (...args: never[]) => unknown,
+  policy?: 'required' | 'advisory' | 'optional-degraded' | 'domain-error',
+): () => void
+export function onEvent(
+  ctx: Context,
+  name: string,
+  mode: EventMode,
+  handler: (...args: any[]) => unknown,
   policy: 'required' | 'advisory' | 'optional-degraded' | 'domain-error' = 'advisory',
 ): () => void {
   const guarded = (...args: unknown[]) => {
