@@ -400,8 +400,10 @@ export async function diagnose(
       : hostCommandText(locale, 'doctor.conflict.profileManifestDegraded', { detail }))
   })
   const has = (name: string) => optionalPortFrom(ctx, name) !== undefined
-  // C3: capability absence comes from the ONE CapabilityReport; the old second probe table is gone.
-  const capabilityAbsence = buildCapabilityReport({ has }).missing.filter(edge => edge.kind === 'platform' && edge.side === 'host')
+  // C3: capability absence and the service booleans both come from the ONE CapabilityReport.
+  const capability = buildCapabilityReport({ has })
+  const capabilityAbsence = capability.missing.filter(edge => edge.kind === 'platform' && edge.side === 'host')
+  const capabilityPresent = new Set(capability.observed.available)
   const presetFreshness: PresetFreshnessRow[] = []
 
   // G5: the RUNNING profile's form comes from the platform's own bundle surface when it is
@@ -430,10 +432,10 @@ export async function diagnose(
   const reviewMounted = reviewRow?.enabled ?? (full || host)
   const services = {
     review: reviewMounted,
-    curator: has('evolutionCurator'),
-    approval: has('evolutionApproval'),
-    skillUsage: has('skillUsage'),
-    io: has('evolutionIo'),
+    curator: capabilityPresent.has('evolutionCurator'),
+    approval: capabilityPresent.has('evolutionApproval'),
+    skillUsage: capabilityPresent.has('skillUsage'),
+    io: capabilityPresent.has('evolutionIo'),
   }
 
   let pendingCount: number | null = null
@@ -505,6 +507,9 @@ export async function diagnose(
   // step ship together, like every other row of this report.
   if (capabilityAbsence.length > 0) {
     actions.push(`The family probes ${capabilityAbsence.length} platform capability/ies this deployment does not mount (${capabilityAbsence.map(entry => entry.service).join(', ')}) — mount the rows that carry the ones you need; the features they gate are listed above.`)
+  }
+  for (const warning of capability.warnings.filter(entry => entry.code === 'security-fail-open')) {
+    actions.push('Security capability ' + warning.service + ' is degraded: protection / serialization / staging may be unavailable. ' + warning.detail + ' Mount the row that provides it before relying on human-gated writes.')
   }
   if (services.review && !services.curator) actions.push('Curator service is not mounted — automatic curation is off; verify the host/all bundle row set is complete.')
   if (pendingCount === null && services.approval) actions.push('Approval service is mounted but pending listing failed — check the evolution state service.')
