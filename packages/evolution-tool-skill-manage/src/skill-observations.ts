@@ -15,7 +15,7 @@
  * @module @deepseek-ai/dsh-evolution-tool-skill-manage/skill-observations
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { onEvent } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { optionalPort, onEvent } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { FileSystem, FsObservation, FsTarget } from '@deepseek-ai/dsh-fs'
 import { contentHash, sessionAudited, ToolDispatchNormalizer } from '@deepseek-ai/dsh-evolution-core'
 import { parseFrontmatter, SkillObservationStore, skillIdentityFromTargetKey, skillTargetFromHostPath, type SkillTarget } from '@deepseek-ai/dsh-evolution-core/skills'
@@ -48,7 +48,7 @@ function observationFs(ctx: Context): ObservationFs | undefined {
   // observation is advisory and a host mounted without fs must keep loading.
   // A property read on a plugin fiber throws instead of returning undefined,
   // so the optional probe goes through ctx.get.
-  return ctx.get('fs')
+  return optionalPort(ctx, 'fs')
 }
 
 /**

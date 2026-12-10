@@ -18,7 +18,7 @@
  * @module @deepseek-ai/dsh-evolution-tool-skill-manage
  */
 
-import { onEvent, suppressAutoSettings } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { optionalPort, onEvent, suppressAutoSettings } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context, Fiber, Volatile } from '@deepseek-ai/cordis'
 import { currentReviewContext, skillWriteGateContext, protectedSkillNamesOf, authorityFrom, compareTextBudget, measureUnit, TEXT_BUDGETS } from '@deepseek-ai/dsh-evolution-core'
 import { effectiveSessionPolicy, type ApprovalLike, type WritePreview, type WriteRestager } from '@deepseek-ai/dsh-evolution-approval'
@@ -446,7 +446,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // dependency strength (M-7).
   // P2-13 (v16): the REAL upstream type (family-completes the v15 batch —
   // tool-memory was migrated, this call site was missed).
-  const systemPrompt = (ctx.get('evolutionPlatform') as {
+  const systemPrompt = (optionalPort(ctx, 'evolutionPlatform') as {
     ports?: { systemPrompt?: SystemPromptPort }
   } | undefined)?.ports?.systemPrompt
   if (systemPrompt) {
@@ -483,7 +483,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
    */
   const protectedSkillsLine = (): string => {
     try {
-      const names = protectedSkillNamesOf(ctx.get('evolutionPolicy')) ?? []
+      const names = protectedSkillNamesOf(optionalPort(ctx, 'evolutionPolicy')) ?? []
       if (names.length === 0) return ''
       const shown = names.slice(0, PROTECTED_SKILLS_INLINE_MAX)
       const rest = names.length - shown.length
@@ -598,7 +598,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
    */
   const settings = (): SkillSettings => {
     const row = rowSettings()
-    const stages = policyStageLimits((ctx.get('evolutionPolicy') as { get?(): PolicyStageFields } | undefined)?.get?.())
+    const stages = policyStageLimits((optionalPort(ctx, 'evolutionPolicy') as { get?(): PolicyStageFields } | undefined)?.get?.())
     const userSet = userSetKeys(ctx, paramRowId('tool-skill-manage'))
     // Only these two knobs have a policy stage; the rest end at the row.
     return {
@@ -641,7 +641,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     const resolved = settings()
     // Read the deployment carriers at apply time too: a policy edit lands on the
     // next write without a restart, exactly like a user-layer edit does.
-    const stages = policyStageLimits((ctx.get('evolutionPolicy') as { get?(): PolicyStageFields } | undefined)?.get?.())
+    const stages = policyStageLimits((optionalPort(ctx, 'evolutionPolicy') as { get?(): PolicyStageFields } | undefined)?.get?.())
     Object.assign(libraryLimits, {
       maxNameLength: resolved.maxSkillNameLength,
       maxDescriptionLength: resolved.maxDescriptionLength,
@@ -843,7 +843,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // staging arguments BEFORE any gate reads them, so the approval record is
     // built from the same parts the handler will apply.
     if (action === 'extract' && operation.proposal_id !== undefined && operation.proposal_id !== '') {
-      const registry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+      const registry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
       const io = registry?.provider()
       if (io === undefined) return { ok: false, message: 'proposal_id 需要 evolutionIo 提供者。' }
       const report = await readProposalReport(io, operation.proposal_id)
@@ -1125,7 +1125,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         }
       }
       if (frame.action === 'feedback') {
-        const service = ctx.get('evolutionFeedback') as { record?: (target: string, rating: 'negative', note?: string, kind?: 'skill') => void } | undefined
+        const service = optionalPort(ctx, 'evolutionFeedback') as { record?: (target: string, rating: 'negative', note?: string, kind?: 'skill') => void } | undefined
         if (service?.record === undefined) return { ok: false, message: '反馈服务未挂载，未记录。', skills: [] }
         // The old `rating` field is intentionally gone. The platform parameter schema is
         // implicit-open, so an old prompt could still pass it; refuse instead of silently recording
@@ -1149,7 +1149,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // older policy must not land on a skill the CURRENT policy protects.
     'execution-gates': async frame => {
       const refusal = await runWriteGates(skillWriteGateContext({
-        policy: ctx.get('evolutionPolicy'),
+        policy: optionalPort(ctx, 'evolutionPolicy'),
         confirm: undefined,
         readNames: undefined,
         warn: warnWriteGateOnce,
@@ -1332,7 +1332,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         let outcome = args.outcome
         let ownerCovers = args.owner_covers
         if (applying) {
-          const registry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+          const registry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
           const io = registry?.provider()
           if (io === undefined) return { ok: false, message: 'proposal_id 需要 evolutionIo 提供者。', skills: [] }
           const report = await readProposalReport(io, args.proposal_id as string)
@@ -1364,7 +1364,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         const candidateLines = built.candidates.slice(0, 8).map(candidate => '- ' + candidate.name + '：' + candidate.description + (candidate.whenToUse === undefined ? '' : '；whenToUse: ' + candidate.whenToUse) + (candidate.headings.length === 0 ? '' : '；headings: ' + candidate.headings.join(' / ')))
         if (!applying) {
           const proposal = proposalFromPlan(plan, { runId: 'tool-' + Date.now().toString(36) })
-          const registry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+          const registry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
           const io = registry?.provider()
           if (io === undefined) return { ok: false, message: 'extract 提议需要 evolutionIo 提供者。', skills: [] }
           try {
@@ -1619,7 +1619,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       const libraryOrigin: WriteOrigin = origins.library
       const sessionPolicy = effectiveSessionPolicy(ctx, exec.agent?.session)
       /** The approval seam this write would go through (T2-10/A25: the gate decision below reads it). */
-      const approvalSeam = ctx.get('evolutionApproval') as ApprovalLike | undefined
+      const approvalSeam = optionalPort(ctx, 'evolutionApproval') as ApprovalLike | undefined
       // OPT-19 (2026-09, plan D3): the library is pinned to the family root,
       // but the platform catalog may resolve the SAME name to a higher-rank
       // source (project-dsh / project-agents / custom all outrank the family
@@ -1655,7 +1655,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         point: 'admission',
         args,
         origin: libraryOrigin,
-        protectedNames: protectedSkillNamesOf(ctx.get('evolutionPolicy')),
+        protectedNames: protectedSkillNamesOf(optionalPort(ctx, 'evolutionPolicy')),
         readNames: writeReadNames,
         readSupportFiles: writeReadSupportFiles,
         confirm: async request => confirmSkillWrite(request, exec),
@@ -1763,7 +1763,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     const structural = structuralSummaryRefusal(args.action, origin, args.summary)
     if (structural !== null) return structural
     const refusal = await runWriteGates(skillWriteGateContext({
-      policy: ctx.get('evolutionPolicy'),
+      policy: optionalPort(ctx, 'evolutionPolicy'),
       confirm: undefined,
       readNames: undefined,
       warn: warnWriteGateOnce,
