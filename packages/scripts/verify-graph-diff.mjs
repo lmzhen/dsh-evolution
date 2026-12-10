@@ -25,11 +25,15 @@ const relGraph = 'packages/scripts/capability-graph.json'
 const currentPath = join(root, relGraph)
 if (!existsSync(currentPath)) { console.error('verify-graph-diff: missing ' + currentPath); process.exit(2) }
 let baseGraph
+let baseHasGraph = true
 try {
   baseGraph = JSON.parse(execFileSync('git', ['show', base + ':' + relGraph], { cwd: root, encoding: 'utf8' }))
 } catch (error) {
-  console.error('verify-graph-diff: cannot read graph at ' + base + ' (' + (error instanceof Error ? error.message : String(error)) + ')')
-  process.exit(2)
+  // A base before C1 has no graph; treat it as an empty edge set and let the
+  // decisions requirement prove the introduction was recorded.
+  baseHasGraph = false
+  baseGraph = { packages: [] }
+  console.error('verify-graph-diff: no capability graph at ' + base + '; comparing against an empty graph')
 }
 const current = JSON.parse(readFileSync(currentPath, 'utf8'))
 const edgeSet = (graph) => {
