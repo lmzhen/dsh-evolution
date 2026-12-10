@@ -13,7 +13,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { isPresent, isUnknown, authorityFrom, runWriteGates, skillWriteGateContext } from '@deepseek-ai/dsh-evolution-core'
 import { type WriteOrigin } from '@deepseek-ai/dsh-evolution-core/skills'
-import { commandsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { commandsPort, optionalPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { CommandInvocation, CommandResult } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { effectiveSessionPolicy, type ApprovalLike } from '@deepseek-ai/dsh-evolution-approval'
 import z from '@deepseek-ai/schemastery'
@@ -399,9 +399,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           writeGateWarned = true
           ctx.logger.warn(message)
         }
-        const usageService = ctx.get('skillUsage') as { report(): Promise<ReadonlyMap<string, { use_count?: number; pinned?: boolean }>> } | undefined
-        const memoryService = ctx.get('memory') as MemoryLike | undefined
-        const ioService = ctx.get('evolutionIo') as { provider(): EvolutionIoLike } | undefined
+        const usageService = optionalPort(ctx, 'skillUsage') as { report(): Promise<ReadonlyMap<string, { use_count?: number; pinned?: boolean }>> } | undefined
+        const memoryService = optionalPort(ctx, 'memory') as MemoryLike | undefined
+        const ioService = optionalPort(ctx, 'evolutionIo') as { provider(): EvolutionIoLike } | undefined
         if (!usageService || !memoryService || !ioService) return err('skill-usage、memory 或 evolution-io 服务未挂载。')
         const usage = usageService
         const memory = memoryService
@@ -587,7 +587,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           readonly execute: (origins: GraphOrigins) => Promise<{ readonly ok: boolean; readonly message: string; readonly noop?: boolean }>
           readonly onCommitted?: (result: { readonly ok: boolean; readonly message: string; readonly noop?: boolean }) => Promise<void>
         }): Promise<{ kind: 'success' | 'error'; text: string }> {
-          const approval = ctx.get('evolutionApproval') as ApprovalLike | undefined
+          const approval = optionalPort(ctx, 'evolutionApproval') as ApprovalLike | undefined
           // P3-38 (v14)/A4: origins resolve through the core SINGLE source
           // (`resolveExecOrigins`), which also reads the v37 review-channel
           // session mark; the direct and staged paths use this same value.
@@ -659,7 +659,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
                 }
               },
               gate: async origins => await graphWriteGate(
-                { policy: ctx.get('evolutionPolicy'), warn: warnWriteGateOnce },
+                { policy: optionalPort(ctx, 'evolutionPolicy'), warn: warnWriteGateOnce },
                 { action: 'update', name: parsed.name, content, origin: origins.library },
               ),
               execute: async origins => await withSkills().update(parsed.name, content, origins.library),
@@ -709,7 +709,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
                 return { ok: true as const, args: { operation: { action: 'delete', name: parsed.name, staged_tree_sha256: treeDigest }, origin: origins.approval, libraryOrigin: origins.library } }
               },
               gate: async origins => await graphWriteGate(
-                { policy: ctx.get('evolutionPolicy'), warn: warnWriteGateOnce },
+                { policy: optionalPort(ctx, 'evolutionPolicy'), warn: warnWriteGateOnce },
                 { action: 'delete', name: parsed.name, origin: origins.library },
               ),
               execute: async () => await withSkills().archive(parsed.name),

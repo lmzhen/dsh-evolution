@@ -3,7 +3,7 @@
  * @module @deepseek-ai/dsh-evolution-memory/tools
  */
 
-import { onEvent, spawnAdvisory, suppressAutoSettings, systemPromptPort } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { onEvent, optionalPort, spawnAdvisory, suppressAutoSettings, systemPromptPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import { effectiveSessionPolicy, type ApprovalLike } from '@deepseek-ai/dsh-evolution-approval'
 import z from '@deepseek-ai/schemastery'
@@ -390,7 +390,7 @@ export async function apply(ctx: Context, rawConfig: Config = {}): Promise<void>
         // `stageForeground: false`, executing without staging at all.
         const origin = resolveExecOrigins(exec).approval
         const sessionPolicy = effectiveSessionPolicy(ctx, exec.agent?.session)
-        const approval = ctx.get('evolutionApproval') as ApprovalLike | undefined
+        const approval = optionalPort(ctx, 'evolutionApproval') as ApprovalLike | undefined
         if (approval) {
           const decision = await approval.request({
             kind: 'memory',

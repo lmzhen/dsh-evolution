@@ -9,6 +9,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 // Activates the Context merges this row reads. Type-only: the platform packages stay dev-time edges.
 import type {} from '@deepseek-ai/dsh-evolution-curator'
+import { optionalPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import { readProposalReports, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
 import { makeSkillHealthRoutes } from './routes.ts'
@@ -22,9 +23,9 @@ export { inject } from './index.inject.generated.ts'
  */
 export function apply(ctx: Context): void {
   registerHostRoutes(ctx, audit => makeSkillHealthRoutes({
-    getCurator: () => ctx.get('evolutionCurator'),
+    getCurator: () => optionalPort(ctx, 'evolutionCurator'),
     getProposals: async () => {
-      const registry = ctx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+      const registry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
       const io = registry?.provider()
       return io === undefined ? undefined : readProposalReports(io)
     },

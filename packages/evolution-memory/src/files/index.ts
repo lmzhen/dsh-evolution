@@ -3,7 +3,7 @@
  * @module @deepseek-ai/dsh-evolution-memory-files
  */
 
-import { suppressAutoSettings } from '@deepseek-ai/dsh-evolution-platform/ports'
+import { optionalPort, suppressAutoSettings } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { evolutionHome, fileMemoryMediums, isStoreV2Active, liveHomeFence, liveStoreService, memoryRoot, storeMemoryMediums } from '@deepseek-ai/dsh-evolution-core'
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import { createHash } from 'node:crypto'
@@ -107,7 +107,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // surfaces again at run time and flags a disagreement, including the
   // order-induced one).
   const policySnapshot = (): { memoryChars?: number; userChars?: number; memoryTokens?: number; userTokens?: number } | undefined => {
-    const policy = ctx.get('evolutionPolicy') as { get?: () => { memoryChars?: number; userChars?: number; memoryTokens?: number; userTokens?: number } } | undefined
+    const policy = optionalPort(ctx, 'evolutionPolicy') as { get?: () => { memoryChars?: number; userChars?: number; memoryTokens?: number; userTokens?: number } } | undefined
     return policy?.get?.()
   }
   /** Policy token value for one key: explicit token first, then the char conversion. */
