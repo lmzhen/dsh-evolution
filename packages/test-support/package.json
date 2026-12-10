@@ -13,7 +13,9 @@
     "./fake-io": "./fake-io.ts",
     "./host-route-harness": "./host-route-harness.ts",
     "./lock-fixtures": "./lock-fixtures.ts",
+    "./mount-graph": "./mount-graph.ts",
     "./mutation-fixture": "./mutation-fixture.ts",
+    "./package.json": "./package.json",
     "./projection-session": "./projection-session.ts",
     "./row-contract": "./row-contract.ts",
     "./state-stack": "./state-stack.ts",
@@ -21,8 +23,7 @@
     "./tool-executor": "./tool-executor.ts",
     "./tool-host": "./tool-host.ts",
     "./tsx-launcher": "./tsx-launcher.ts",
-    "./volatile-config": "./volatile-config.ts",
-    "./package.json": "./package.json"
+    "./volatile-config": "./volatile-config.ts"
   },
   "license": "MIT",
   "dependencies": {
