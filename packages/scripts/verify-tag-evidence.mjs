@@ -47,6 +47,7 @@ const measured = typeof receipt.tree === 'string' ? git(['rev-parse', '--verify'
 const problems = []
 if (measured === '') problems.push('receipt.tree is not a resolvable commit')
 if (receipt.verdict !== 'pass') problems.push('review verdict is ' + String(receipt.verdict) + ', not pass')
+if (typeof receipt.tag === 'string' && receipt.tag !== tag) problems.push('receipt.tag (' + receipt.tag + ') != ' + tag)
 const open = (Array.isArray(receipt.findings) ? receipt.findings : []).filter(item => item?.severity === 'P0' || item?.severity === 'P1')
 if (!Array.isArray(receipt.findings)) problems.push('receipt.findings must be an array')
 if (open.length > 0) problems.push('pass receipt carries open P0/P1: ' + open.map(item => item.id ?? item.severity).join(', '))
@@ -54,7 +55,7 @@ if (measured !== '' && tagCommit !== '') {
   try { git(['merge-base', '--is-ancestor', measured, tagCommit]) } catch { problems.push('measured commit ' + measured.slice(0, 12) + ' is not an ancestor of the tag commit') }
   // Evidence files may differ only in themselves; family sources must be identical.
   const changed = git(['diff', '--name-only', measured, tagCommit, '--', 'packages/evolution-*', 'packages/scripts', 'package.json', 'platform-line.json']).split(/\r?\n/).filter(Boolean)
-  const allowed = new Set(['packages/scripts/review-receipt.json', 'packages/scripts/host-readings.json'])
+  const allowed = new Set(['packages/scripts/review-receipt.json', 'packages/scripts/host-readings.json', 'packages/scripts/release-evidence-rehearsal.json'])
   for (const file of changed) if (!allowed.has(file)) problems.push('family source changed between the measured commit and the tag: ' + file)
 }
 const distDir = resolve(dist)
@@ -74,6 +75,7 @@ for (const spike of spikes) {
   if (spike?.commit !== measured) problems.push(spike?.spike + ': commit does not equal the measured commit')
   if (!distShas.has(spike?.artifactSha256)) problems.push(spike?.spike + ': artifactSha256 is not one of the packed dist tarballs')
   if (typeof spike?.familyVersion !== 'string' || spike.familyVersion === '') problems.push(spike?.spike + ': familyVersion missing')
+  else if (spike.familyVersion !== tag.replace(/^v/, '')) problems.push(spike?.spike + ': familyVersion ' + spike.familyVersion + ' != release ' + tag.replace(/^v/, ''))
 }
 for (const missing of wanted) problems.push('missing spike ' + missing)
 if (problems.length > 0) {
