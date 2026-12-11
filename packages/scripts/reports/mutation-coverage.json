@@ -1,144 +1,144 @@
 {
   "schemaVersion": 1,
   "generatedBy": "packages/scripts/verify-mutations.mjs --probes",
-  "generatedAt": "2026-12-11T04:03:10.008Z",
+  "generatedAt": "2026-12-11T05:45:10.995Z",
   "records": [
     {
       "probe": "beh-approval-owner-audit",
       "signature": "0b3b6de1139944cd9efa77993681074580bf3de8b6036c32d24c04d834765b2d",
-      "provenAt": "2026-12-11T04:03:09.995Z",
+      "provenAt": "2026-12-11T05:45:10.982Z",
       "tree": "overlay"
     },
     {
       "probe": "beh-doctor-view",
       "signature": "dcc4a0ad3167f794f6cf1f4608d7496577835484333f02484cfbdea36d990bcb",
-      "provenAt": "2026-12-11T04:03:09.987Z",
+      "provenAt": "2026-12-11T05:45:10.973Z",
       "tree": "overlay"
     },
     {
       "probe": "beh-hmr-double-apply",
       "signature": "879ce6202a610f7bf82f468ab1a6ada6422042cf1e03c638a3ec373e801912b3",
-      "provenAt": "2026-12-11T04:03:09.983Z",
+      "provenAt": "2026-12-11T05:45:10.969Z",
       "tree": "overlay"
     },
     {
       "probe": "beh-host-route-registration",
       "signature": "2f48af743974f1c343aea7c7c7e346a2f04fc210a6606c1cd36e5ad16ecb7434",
-      "provenAt": "2026-12-11T04:03:09.977Z",
+      "provenAt": "2026-12-11T05:45:10.964Z",
       "tree": "overlay"
     },
     {
       "probe": "beh-memory-interpolation",
       "signature": "ef2dd143cce3291f525e38bf00a3ef44ff1057a987479a938b00e61cabe22461",
-      "provenAt": "2026-12-11T04:03:09.984Z",
+      "provenAt": "2026-12-11T05:45:10.971Z",
       "tree": "overlay"
     },
     {
       "probe": "beh-plugin-record-not-dispatch",
       "signature": "b6b21f94ac55c60669289034094def205630b07d54a5e6a85d1458101a68633c",
-      "provenAt": "2026-12-11T04:03:09.998Z",
+      "provenAt": "2026-12-11T05:45:10.985Z",
       "tree": "overlay"
     },
     {
       "probe": "beh-restricted-preset-lifecycle",
       "signature": "861c2fe7fcbcab8878cb20abdbb377871a1427d8610632d606a8ff17bdd7b882",
-      "provenAt": "2026-12-11T04:03:09.976Z",
+      "provenAt": "2026-12-11T05:45:10.962Z",
       "tree": "overlay"
     },
     {
       "probe": "beh-restrictor-allowset",
       "signature": "135338b46f1ae2c0c21f69f062557562c5e3cd855bd49cc4ff5dd76bf5763476",
-      "provenAt": "2026-12-11T04:03:09.981Z",
+      "provenAt": "2026-12-11T05:45:10.968Z",
       "tree": "overlay"
     },
     {
       "probe": "beh-review-inject-fallback",
       "signature": "e40511db09dc59b39efac852b18512ad96b8332e951f2c0b93ae914e15f64de1",
-      "provenAt": "2026-12-11T04:03:09.980Z",
+      "provenAt": "2026-12-11T05:45:10.966Z",
       "tree": "overlay"
     },
     {
       "probe": "beh-review-notice",
       "signature": "6f8f4b47ef01cba88349d983392a863be9ebc6d468a351543b4a4ed278f4fabb",
-      "provenAt": "2026-12-11T04:03:09.991Z",
+      "provenAt": "2026-12-11T05:45:10.977Z",
       "tree": "overlay"
     },
     {
       "probe": "beh-run-registry",
       "signature": "1b42c531893910c6c60bd8a9d4fc4ba2102145082c4216400140d2ec9ecabe4e",
-      "provenAt": "2026-12-11T04:03:09.986Z",
+      "provenAt": "2026-12-11T05:45:10.972Z",
       "tree": "overlay"
     },
     {
       "probe": "beh-session-fold",
       "signature": "f435bbd6d817d7d077fe1db75cb6daaa0566724a86fd248356c8d40320f95d96",
-      "provenAt": "2026-12-11T04:03:09.979Z",
+      "provenAt": "2026-12-11T05:45:10.965Z",
       "tree": "overlay"
     },
     {
       "probe": "beh-subagent-channel-outcomes",
       "signature": "1f96a1674815c1ba4d3b93794f6b4fd92801ce769e926d5ae9c98d06ffd5c8a9",
-      "provenAt": "2026-12-11T04:03:09.975Z",
+      "provenAt": "2026-12-11T05:45:10.961Z",
       "tree": "overlay"
     },
     {
       "probe": "decl-client-seats",
       "signature": "5641c8ee7aacb7f98556fb278ed18c65bf9221a945857015c0d784ddecde9181",
-      "provenAt": "2026-12-11T04:03:09.990Z",
+      "provenAt": "2026-12-11T05:45:10.976Z",
       "tree": "overlay"
     },
     {
       "probe": "decl-composer-single-source",
       "signature": "46e33f2d5f84bb19ba79947e97f71b68a56db963883be680b44290acb6f97f42",
-      "provenAt": "2026-12-11T04:03:09.973Z",
+      "provenAt": "2026-12-11T05:45:10.959Z",
       "tree": "overlay"
     },
     {
       "probe": "decl-configforms-seat",
       "signature": "ccb5d6b7cca502f6fd6be3bd9722c7679dc8876a59fffd5d404d0ef2f49f8cdd",
-      "provenAt": "2026-12-11T04:03:09.997Z",
+      "provenAt": "2026-12-11T05:45:10.983Z",
       "tree": "overlay"
     },
     {
       "probe": "decl-contracts-surface",
       "signature": "9fc02dfaca76ab102a490a27f13234e4a9399feb4cd993cb1942d2b76cf67f97",
-      "provenAt": "2026-12-11T04:03:09.972Z",
+      "provenAt": "2026-12-11T05:45:10.958Z",
       "tree": "overlay"
     },
     {
       "probe": "decl-dependency-closure",
       "signature": "925c658924f43384df4aa159fe589b2720687ef1c002b9cbb1e9a838931eb156",
-      "provenAt": "2026-12-11T04:03:09.992Z",
+      "provenAt": "2026-12-11T05:45:10.979Z",
       "tree": "overlay"
     },
     {
       "probe": "decl-doc-facts",
       "signature": "402f79e870cf22b291e6acdf15ef4b62c4de35233966e607d8a36d24555ac136",
-      "provenAt": "2026-12-11T04:03:10.001Z",
+      "provenAt": "2026-12-11T05:45:10.988Z",
       "tree": "overlay"
     },
     {
       "probe": "decl-platform-contract",
       "signature": "46a69b50b26c32a4994230f899d8a2b645ad0043541064da9fe42552767fdc7f",
-      "provenAt": "2026-12-11T04:03:09.994Z",
+      "provenAt": "2026-12-11T05:45:10.980Z",
       "tree": "overlay"
     },
     {
       "probe": "decl-platform-line-grid",
       "signature": "586da7341afefa06e721d7b4f942ebc96c75c2f6886857eb7a68bdb58490a912",
-      "provenAt": "2026-12-11T04:03:09.970Z",
+      "provenAt": "2026-12-11T05:45:10.956Z",
       "tree": "overlay"
     },
     {
       "probe": "decl-platform-ranges",
       "signature": "5cd834c4a474c69d9906b5def6d4450fba01984204821c428e92d81343cdbbcb",
-      "provenAt": "2026-12-11T04:03:10.000Z",
+      "provenAt": "2026-12-11T05:45:10.987Z",
       "tree": "overlay"
     },
     {
       "probe": "decl-platform-view",
       "signature": "b86ba97f9aa972a956cfc4f3cc13e621fd079ecff5bd930c3b62ab6c3ee77730",
-      "provenAt": "2026-12-11T04:03:09.988Z",
+      "provenAt": "2026-12-11T05:45:10.975Z",
       "tree": "overlay"
     }
   ]
