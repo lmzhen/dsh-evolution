@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Generate the C3 capability service projection from the probe table + C1 graph.
+ * Generate the C3 capability service projection from the generated service table + C1 graph.
  *
- * The input is the same table the arch guard cross-checks against real probe sites,
+ * The input is the generated table N10/N10b and the arch guard also consume,
  * plus the generated capability graph for required/optional policy. The output is
  * the ONLY list doctor/installer consume; the old 5-entry doctor list is deleted.
  */
@@ -19,13 +19,13 @@ const checkOnly = process.argv.includes('--check')
 // overlay root (evolution-core) used by guard-scripts.spec.ts.
 const familyRoot = existsSync(join(root, 'evolution-core')) ? root : join(root, 'packages')
 const scriptsRoot = existsSync(join(root, 'scripts/capability-graph.json')) ? join(root, 'scripts') : join(root, 'packages/scripts')
-const tablePath = join(familyRoot, 'evolution-core/src/platform-services.ts')
+const tablePath = join(familyRoot, 'evolution-core/src/platform-services.generated.ts')
 const graphPath = join(scriptsRoot, 'capability-graph.json')
 const outPath = join(familyRoot, 'evolution-core/src/capability-services.generated.ts')
 const table = readFileSync(tablePath, 'utf8')
 const graph = JSON.parse(readFileSync(graphPath, 'utf8'))
-const probes = [...table.matchAll(/\{\s*service:\s*'([^']+)',\s*feature:\s*'([^']*)',\s*side:\s*'(host|client)'\s*\}/g)]
-  .map(match => ({ service: match[1], feature: match[2], side: match[3] }))
+const probes = [...table.matchAll(/\{\s*service:\s*'([^']+)',\s*feature:\s*("(?:[^"\\]|\\.)*"|'[^']*'),\s*side:\s*'(host|client)'\s*\}/g)]
+  .map(match => ({ service: match[1], feature: match[2].startsWith('"') ? JSON.parse(match[2]) : match[2].slice(1, -1), side: match[3] }))
 if (probes.length === 0) {
   console.error('gen-doctor-capabilities: parsed zero probes')
   process.exit(1)

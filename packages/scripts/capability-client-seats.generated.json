@@ -50,7 +50,9 @@
         "slots",
         "locale"
       ],
-      "optionalSeats": []
+      "optionalSeats": [
+        "remote.credentials"
+      ]
     }
   ]
 }

@@ -527,7 +527,7 @@ const SWALLOWED_READ_BASELINE = new Map()
  * judges capability absence from) — never restated here. Both declaration forms count: the module
  * export (`export const inject = [...]`) and a Service class's `static inject`. A read on a
  * comment-only line is prose, not a read.
- * @param serviceTableText - the text of core's `platform-services.ts`.
+ * @param serviceTableText - the text of core's `platform-services.generated.ts`.
  * @param sources - production sources as `{ rel, text }`.
  * @returns violation messages, one per undeclared read.
  */
@@ -595,7 +595,7 @@ function serviceReadViolationsFrom(serviceTableText, sources) {
 
 /** N32's tree-walking half: core's service table plus every production source under `root`. */
 function serviceReadViolations(root) {
-  const table = join(root, 'evolution-core', 'src', 'platform-services.ts')
+  const table = join(root, 'evolution-core', 'src', 'platform-services.generated.ts')
   // A SUB-SCOPE (the guard's synthetic trees, a package-local run) has no service table: judge
   // nothing there. The empty-TABLE case below stays a violation for the real tree.
   if (!existsSync(table)) return []
@@ -1541,7 +1541,7 @@ function probedServiceKeysIn(text) {
 }
 
 /** N10b: the service keys core's probe table declares (`{ service: ... }` entries).
- * @param text - `platform-services.ts`.
+ * @param text - `platform-services.generated.ts`.
  * @returns the declared keys, in file order.
  */
 function declaredServiceKeysIn(text) {
@@ -2368,20 +2368,20 @@ const orphanKeys = ghostServiceKeys(probedEvolutionKeys, providedEvolutionKeys)
   // declared there and every declared entry must still be probed; without this cross-check a new
   // `ctx.get` would be invisible to the doctor section (the "6 of 26" gap, one release later).
   {
-    const tablePath = join(root, CORE_SRC, 'platform-services.ts')
+    const tablePath = join(root, CORE_SRC, 'platform-services.generated.ts')
     if (!existsSync(tablePath)) {
       // NOT ARMED, never a violation: a tree without the shipped table is not the family tree
       // (the guard runs against fixture trees in its own sentry spec), exactly like N20 when the
       // write inventory is absent. The real tree carries both sides, and there the check bites.
-      console.log(`verify-arch-guards: N10b not armed: no ${CORE_SRC}/platform-services.ts under ${root}`)
+      console.log(`verify-arch-guards: N10b not armed: no ${CORE_SRC}/platform-services.generated.ts under ${root}`)
     } else {
       const declared = declaredServiceKeysIn(readFileSync(tablePath, 'utf8'))
       const declaredSet = new Set(declared)
       for (const key of [...probedServiceKeys].sort()) {
-        if (!declaredSet.has(key)) violations.push(`${CORE_SRC}: ctx.get('${key}') is probed in the tree but not declared in platform-services.ts — declare it (service, feature, side) so capability absence stays reportable (rule N10b)`)
+        if (!declaredSet.has(key)) violations.push(`${CORE_SRC}: ctx.get('${key}') is probed in the tree but not declared in platform-services.generated.ts — declare it (service, feature, side) so capability absence stays reportable (rule N10b)`)
       }
       for (const key of declared) {
-        if (!probedServiceKeys.has(key)) violations.push(`${CORE_SRC}/platform-services.ts: declares '${key}' but no source probes it — drop the entry (rule N10b)`)
+        if (!probedServiceKeys.has(key)) violations.push(`${CORE_SRC}/platform-services.generated.ts: declares '${key}' but no source probes it — drop the entry (rule N10b)`)
       }
     }
   }

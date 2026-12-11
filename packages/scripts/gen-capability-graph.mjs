@@ -227,6 +227,9 @@ function platformFacts() {
     for (const file of files) {
       const text = readFileSync(file, 'utf8')
       for (const body of interfaceBodies(text, 'Context')) for (const key of topLevelKeys(body)) services.add(key)
+      // Dynamic Service registrations (e.g. host plugin-inventory) are reachable
+      // through ctx.get but never appear on the Context interface.
+      for (const match of text.matchAll(/super\(\s*ctx\s*,\s*'([^']+)'/g)) services.add(match[1])
       for (const body of interfaceBodies(text, 'Events')) {
         for (const key of topLevelKeys(body)) events.add(key)
         let depth = 0
@@ -417,10 +420,25 @@ if (selfTest) {
   process.exit(0)
 }
 
-const serviceTablePath = join(root, 'evolution-core/src/platform-services.ts')
-const currentServiceTable = existsSync(serviceTablePath)
-  ? [...readFileSync(serviceTablePath, 'utf8').matchAll(/\{\s*service:\s*'([^']+)'/g)].map(match => match[1])
-  : []
+// Services that never cross a package boundary; the doctor report omits them.
+const INTERNAL_ONLY_SERVICES = new Set(['credentials', 'evolutionActivationReady', 'evolutionStateStorage'])
+function derivedServiceTable() {
+  const host = new Set()
+  const client = new Set()
+  for (const pkg of packageEntries) {
+    const spec = specs.get(pkg.dir)
+    if (spec === undefined) continue
+    for (const entry of Object.values(spec.entries)) {
+      for (const name of [...entry.requires, ...Object.keys(entry.optional), ...entry.provides]) {
+        if (!INTERNAL_ONLY_SERVICES.has(name)) host.add(name)
+      }
+    }
+    for (const entry of Object.values(spec.clientEntries ?? {})) {
+      for (const name of Object.keys(entry.optional ?? {})) client.add(name)
+    }
+  }
+  return { host: [...host].sort(), client: [...client].sort() }
+}
 const packageEntries = packageDirs()
 const bundle = JSON.parse(readFileSync(join(HERE, 'bundle-rows.json'), 'utf8')).rows
 const rows = Object.values(bundle).map(row => ({ id: row.id, name: rowName(row) })).filter(row => row.name !== null)
@@ -547,13 +565,15 @@ const graph = {
   baseline: { familyVersion: '0.66.1', familyCommit: '111eece71', platformLine: '0.2.2-rc.5', platformServices: platform.services.size, platformEvents: platform.events.size },
   platformEventModes: Object.fromEntries([...platform.eventModes.entries()].sort()),
   platformServiceDiff: (() => {
-    const declaredOptional = [...new Set([...specs.values()].flatMap(spec => Object.values(spec.entries).flatMap(entry => Object.keys(entry.optional))))].sort()
-    const current = [...new Set(currentServiceTable)].sort()
+    const derived = derivedServiceTable()
+    const declaredOptional = [...new Set([...specs.values()].flatMap(spec => Object.values(spec.entries).flatMap(entry => [...Object.keys(entry.optional), ...entry.provides])))]
+      .filter(name => !INTERNAL_ONLY_SERVICES.has(name))
+      .sort()
     return {
-      current,
+      current: [...derived.host, ...derived.client],
       declaredOptional,
-      onlyInCurrentTable: current.filter(name => !declaredOptional.includes(name)),
-      onlyInCapabilities: declaredOptional.filter(name => !current.includes(name)),
+      onlyInCurrentTable: derived.host.filter(name => !declaredOptional.includes(name)),
+      onlyInCapabilities: declaredOptional.filter(name => !derived.host.includes(name)),
     }
   })(),
   packages: packageEntries.map(pkg => ({
@@ -567,10 +587,11 @@ const graph = {
   events: [...knownEvents].sort(),
 }
 graph.knownGaps = (() => {
+  // DCR-37 is closed in G6: the table is derived from C1, so there is no hand list to drift.
   const services = [...graph.platformServiceDiff.onlyInCurrentTable, ...graph.platformServiceDiff.onlyInCapabilities].sort()
   const items = services.map(service => ({ service, ...(GAP_META[service] ?? { classification: 'UNCLASSIFIED', owner: 'G1' }) }))
   if (items.some(item => item.classification === 'UNCLASSIFIED')) errors.push('knownGaps has an unclassified platform-service diff item')
-  return [{ id: 'DCR-37', owner: 'G4', expiry: '0.67.0', scope: 'platform-services presentation table', items }]
+  return []
 })()
 graph.validationGaps = VALIDATION_GAPS
 const rendered = JSON.stringify(graph, null, 2) + '\n'

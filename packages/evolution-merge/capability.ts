@@ -18,7 +18,7 @@ export default {
         'evolutionCurator': { policy: 'optional-degraded', reason: 'curator block check is optional', severity: 'info' },
         'agents': { policy: 'optional-degraded', reason: 'session agent lookup is optional', severity: 'info' },
       },
-      provides: [],
+      provides: ['evolutionMerge'],
       consumes: {
         'evolution/skill-mutated': { mode: 'emit', policy: 'advisory' },
       },

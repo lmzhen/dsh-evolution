@@ -5,7 +5,7 @@
     "familyVersion": "0.66.1",
     "familyCommit": "111eece71",
     "platformLine": "0.2.2-rc.5",
-    "platformServices": 147,
+    "platformServices": 149,
     "platformEvents": 115
   },
   "platformEventModes": {
@@ -133,7 +133,6 @@
       "approval",
       "commands",
       "configEditor",
-      "configForms",
       "connection",
       "evolutionApproval",
       "evolutionCurator",
@@ -155,7 +154,6 @@
       "pluginInventory",
       "pluginManager",
       "profileContext",
-      "remote.credentials",
       "sessionProjections",
       "settings",
       "skillUsage",
@@ -165,7 +163,9 @@
       "systemPrompt",
       "tools",
       "userQuestions",
-      "workingDirectory"
+      "workingDirectory",
+      "configForms",
+      "remote.credentials"
     ],
     "declaredOptional": [
       "agentDefaultModel",
@@ -175,23 +175,24 @@
       "commands",
       "configEditor",
       "connection",
-      "credentials",
-      "evolutionActivationReady",
       "evolutionApproval",
       "evolutionCurator",
       "evolutionFeedback",
       "evolutionIo",
       "evolutionLlm",
       "evolutionMemoryBudget",
+      "evolutionMerge",
       "evolutionMutationAuthority",
       "evolutionPlatform",
       "evolutionPolicy",
+      "evolutionProjections",
       "evolutionReplay",
       "evolutionState",
       "evolutionStore",
       "fs",
       "llm",
       "memory",
+      "pluginInventory",
       "pluginManager",
       "profileContext",
       "sessionProjections",
@@ -205,17 +206,8 @@
       "userQuestions",
       "workingDirectory"
     ],
-    "onlyInCurrentTable": [
-      "configForms",
-      "evolutionMerge",
-      "evolutionProjections",
-      "pluginInventory",
-      "remote.credentials"
-    ],
-    "onlyInCapabilities": [
-      "credentials",
-      "evolutionActivationReady"
-    ]
+    "onlyInCurrentTable": [],
+    "onlyInCapabilities": []
   },
   "packages": [
     {
@@ -432,6 +424,11 @@
               "reason": "evolutionIo is an optional probe in this row",
               "severity": "warning"
             },
+            "evolutionMerge": {
+              "policy": "optional-degraded",
+              "reason": "merge command delegation and the merge doctor fact",
+              "severity": "info"
+            },
             "evolutionMemoryBudget": {
               "policy": "optional-degraded",
               "reason": "evolutionMemoryBudget is an optional probe in this row",
@@ -455,6 +452,11 @@
             "evolutionStore": {
               "policy": "optional-degraded",
               "reason": "evolutionStore is an optional probe in this row",
+              "severity": "info"
+            },
+            "pluginInventory": {
+              "policy": "optional-degraded",
+              "reason": "the plugin inventory view behind doctor and presets",
               "severity": "info"
             },
             "profileContext": {
@@ -844,7 +846,9 @@
               "severity": "info"
             }
           },
-          "provides": [],
+          "provides": [
+            "evolutionMerge"
+          ],
           "consumes": {
             "evolution/skill-mutated": {
               "mode": "emit",
@@ -1290,7 +1294,14 @@
             "slots",
             "locale"
           ],
-          "seats": []
+          "seats": [],
+          "optional": {
+            "remote.credentials": {
+              "policy": "optional-degraded",
+              "reason": "the settings page credential-remote section (optional client seat)",
+              "severity": "info"
+            }
+          }
         }
       }
     }
@@ -1464,6 +1475,7 @@
     "evolutionIo",
     "evolutionLlm",
     "evolutionMemoryBudget",
+    "evolutionMerge",
     "evolutionMutationAuthority",
     "evolutionPlatform",
     "evolutionPolicy",
@@ -1506,6 +1518,7 @@
     "permissionPresets",
     "planMode",
     "pluginChanges",
+    "pluginInventory",
     "pluginManager",
     "pluginMarket",
     "pluginNavigation",
@@ -1535,6 +1548,7 @@
     "sessionSkillCatalog",
     "sessionTelemetry",
     "sessionTitle",
+    "sessionToolResults",
     "sessions",
     "settings",
     "settingsController",
@@ -1713,51 +1727,7 @@
     "workspace/session-unarchiving",
     "worktree/cleanup"
   ],
-  "knownGaps": [
-    {
-      "id": "DCR-37",
-      "owner": "G4",
-      "expiry": "0.67.0",
-      "scope": "platform-services presentation table",
-      "items": [
-        {
-          "service": "configForms",
-          "classification": "C3 presentation / client seam",
-          "owner": "G4"
-        },
-        {
-          "service": "credentials",
-          "classification": "only-in-capabilities; C3 report decides inclusion",
-          "owner": "G4"
-        },
-        {
-          "service": "evolutionActivationReady",
-          "classification": "only-in-capabilities; C3 report decides inclusion",
-          "owner": "G4"
-        },
-        {
-          "service": "evolutionMerge",
-          "classification": "C1 optional declaration gap (dynamic adapter)",
-          "owner": "G4"
-        },
-        {
-          "service": "evolutionProjections",
-          "classification": "C1 child provider now declared; presentation gap",
-          "owner": "G4"
-        },
-        {
-          "service": "pluginInventory",
-          "classification": "C3 presentation / platform port",
-          "owner": "G4"
-        },
-        {
-          "service": "remote.credentials",
-          "classification": "C3 presentation / client seam",
-          "owner": "G4"
-        }
-      ]
-    }
-  ],
+  "knownGaps": [],
   "validationGaps": [
     {
       "id": "C1-NESTED-PLUGIN",

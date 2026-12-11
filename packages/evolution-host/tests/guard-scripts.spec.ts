@@ -34,13 +34,19 @@ const psRoot = fileURLToPath(new URL('../../', import.meta.url))
 
 it('gen-capability-tests --check is fresh against the C1 graph', async () => {
   const result = await run(process.execPath, [join(scripts, 'gen-capability-tests.mjs'), psRoot, '--check'], { encoding: 'utf8' })
-  expect(result.stdout).toContain('309 cases')
+  expect(result.stdout).toContain('315 cases')
 })
 
 it('verify-capability-graph validates the C1 graph closure and required DAG', async () => {
   const result = await run(process.execPath, [join(scripts, 'verify-capability-graph.mjs'), psRoot], { encoding: 'utf8' })
   expect(result.stdout).toContain('acyclic')
   expect(result.stdout).toContain('19 packages')
+})
+
+it('gen-platform-services --check is fresh against the C1 graph', async () => {
+  const result = await run(process.execPath, [join(scripts, 'gen-platform-services.mjs'), psRoot, '--check'], { encoding: 'utf8' })
+  expect(result.stdout).toContain('OK')
+  expect(result.stdout).toContain('39')
 })
 
 it('gen-doctor-capabilities --check is fresh against the C1 graph', async () => {
