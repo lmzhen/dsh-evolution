@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "provisional": true,
   "baseline": {
-    "familyVersion": "0.66.1",
-    "familyCommit": "111eece71",
+    "familyVersion": "0.67.0",
+    "familyCommit": "0.67.0-candidate",
     "platformLine": "0.2.2-rc.5",
     "platformServices": 149,
     "platformEvents": 115
@@ -1768,7 +1768,7 @@
     {
       "id": "G5-EVIDENCE-GATES",
       "owner": "G6",
-      "expiry": "0.67.0",
+      "expiry": "0.68.0",
       "reason": "tag job now binds measured receipt/readings via verify-tag-evidence; the final tag commit host readings and receipt artifacts are not produced yet."
     }
   ]

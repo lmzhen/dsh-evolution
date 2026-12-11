@@ -1,3 +1,12 @@
+## 0.67.0 (2026-12-11) — CGR cutover：能力图运行时、单一诊断报告与可执行发布证据
+
+- C1：19 包 capability.ts 单一契约；生成 inject / 服务表 / 事件 / client seats / bundle map。
+- C2：evolution-platform 是唯一平台接触点；optional-degraded/advisory/domain-error 统一失败策略。
+- C3：单一 CapabilityReport 驱动 doctor CLI/GUI/installer；手写 probe 表退役，生成 39 行。
+- C4：graph validator + sibling-fiber mountGraph oracle；生成 336 例故障矩阵、332 例逐边挂载；graph diff + decisions/ADR-lite；tag job 绑定 measured commit + host readings。
+- 清理：N32/N10b 拼写表路径、SERVICES_PROBED、手写 S1–S4；单点 S-01/S-02/S-03/S-05 关闭，U4 核实。
+- 证据：full 599/3883、local 68/0/2、ci-static 66/0/0、ci-release 4/0/0；tag v0.67.0 的 host readings/receipt 见 release artifacts；registry fresh profile 验收。
+
 ## 0.66.1 (2026-12-09) — issue #31 hotfix：可选平台服务读取不再注入宿主
 
 - SYS-G18-OPTIONAL-SERVICE：`skill-observations` 的 `fs` 从 `(ctx as ...).fs` 改为 `ctx.get('fs')`；`fs` 登记进 `PLATFORM_SERVICE_PROBES`，doctor 可报告其能力缺失。

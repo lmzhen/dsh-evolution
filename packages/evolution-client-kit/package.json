@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-evolution-client-kit",
   "description": "Shared browser seams and lifecycle for the evolution family sidebar panels",
-  "version": "0.66.1",
+  "version": "0.67.0",
   "private": false,
   "publishConfig": {
     "access": "public"

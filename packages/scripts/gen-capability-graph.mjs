@@ -41,7 +41,7 @@ const VALIDATION_GAPS = [
   {
     id: 'G5-EVIDENCE-GATES',
     owner: 'G6',
-    expiry: '0.67.0',
+    expiry: '0.68.0',
     reason: 'tag job now binds measured receipt/readings via verify-tag-evidence; the final tag commit host readings and receipt artifacts are not produced yet.',
   },
 ]
@@ -528,7 +528,7 @@ if ([...platform.eventModes.keys()].some(name => !platform.events.has(name))) {
 const graph = {
   schemaVersion: 1,
   provisional: true,
-  baseline: { familyVersion: '0.66.1', familyCommit: '111eece71', platformLine: '0.2.2-rc.5', platformServices: platform.services.size, platformEvents: platform.events.size },
+  baseline: { familyVersion: '0.67.0', familyCommit: '0.67.0-candidate', platformLine: '0.2.2-rc.5', platformServices: platform.services.size, platformEvents: platform.events.size },
   platformEventModes: Object.fromEntries([...platform.eventModes.entries()].sort()),
   platformServiceDiff: (() => {
     const derived = derivedServiceTable()
@@ -558,7 +558,7 @@ graph.knownGaps = (() => {
   const services = [...graph.platformServiceDiff.onlyInCurrentTable, ...graph.platformServiceDiff.onlyInCapabilities].sort()
   const items = services.map(service => ({ service, ...(GAP_META[service] ?? { classification: 'UNCLASSIFIED', owner: 'G1' }) }))
   if (items.some(item => item.classification === 'UNCLASSIFIED')) errors.push('knownGaps has an unclassified platform-service diff item')
-  return items.length === 0 ? [] : [{ id: 'DCR-37', owner: 'G6', expiry: '0.67.0', scope: 'platform-services presentation table', items }]
+  return items.length === 0 ? [] : [{ id: 'DCR-37', owner: 'G6', expiry: '0.68.0', scope: 'platform-services presentation table', items }]
 })()
 graph.validationGaps = VALIDATION_GAPS
 const rendered = JSON.stringify(graph, null, 2) + '\n'

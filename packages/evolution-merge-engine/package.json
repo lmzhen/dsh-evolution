@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-evolution-merge-engine",
   "description": "Vendored skill-merge Node pipeline engine (upstream plus declared type patches) for DSH evolution-merge",
-  "version": "0.66.1",
+  "version": "0.67.0",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
