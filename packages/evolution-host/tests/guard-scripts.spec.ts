@@ -49,6 +49,23 @@ it('gen-platform-services --check is fresh against the C1 graph', async () => {
   expect(result.stdout).toContain('39')
 })
 
+it('gen-platform-services derives membership and rejects copy drift', async () => {
+  const root = await tempRoot('guard-probe-')
+  await mkdir(join(root, 'scripts'), { recursive: true })
+  await mkdir(join(root, 'evolution-core/src'), { recursive: true })
+  await writeFile(join(root, 'scripts/capability-graph.json'), JSON.stringify({
+    packages: [{ dir: 'pkg', entries: { row: { requires: ['tools'], optional: {}, provides: [] } }, clientEntries: {} }],
+  }))
+  await writeFile(join(root, 'scripts/platform-service-copy.json'), JSON.stringify({ tools: { feature: 'tool registration', side: 'host' } }))
+  const good = await run(process.execPath, [join(scripts, 'gen-platform-services.mjs'), root], { encoding: 'utf8' })
+  expect(good.stdout).toContain('1 services')
+  expect(readFileSync(join(root, 'evolution-core/src/platform-services.generated.ts'), 'utf8')).toContain("service: 'tools'")
+  await writeFile(join(root, 'scripts/platform-service-copy.json'), JSON.stringify({}))
+  await expect(run(process.execPath, [join(scripts, 'gen-platform-services.mjs'), root], { encoding: 'utf8' })).rejects.toMatchObject({ stderr: expect.stringContaining('no feature copy') })
+  await writeFile(join(root, 'scripts/platform-service-copy.json'), JSON.stringify({ tools: { feature: 'x', side: 'host' }, ghost: { feature: 'y', side: 'host' } }))
+  await expect(run(process.execPath, [join(scripts, 'gen-platform-services.mjs'), root], { encoding: 'utf8' })).rejects.toMatchObject({ stderr: expect.stringContaining('not in the graph') })
+})
+
 it('gen-doctor-capabilities --check is fresh against the C1 graph', async () => {
   const result = await run(process.execPath, [join(scripts, 'gen-doctor-capabilities.mjs'), psRoot, '--check'], { encoding: 'utf8' })
   expect(result.stdout).toContain('OK')
