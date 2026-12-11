@@ -11,7 +11,6 @@
  *
  * Outputs:
  *   - packages/evolution-core/src/platform-services.generated.ts
- *   - packages/scripts/platform-service-membership.json (C3/arch-guard current set)
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -27,7 +26,6 @@ const scriptsRoot = existsSync(join(root, 'scripts/capability-graph.json')) ? jo
 const graphPath = join(scriptsRoot, 'capability-graph.json')
 const copyPath = join(scriptsRoot, 'platform-service-copy.json')
 const outPath = join(familyRoot, 'evolution-core/src/platform-services.generated.ts')
-const membershipPath = join(scriptsRoot, 'platform-service-membership.json')
 
 const graph = JSON.parse(readFileSync(graphPath, 'utf8'))
 const copy = JSON.parse(readFileSync(copyPath, 'utf8'))
@@ -90,14 +88,10 @@ export function absentHostServices(has: (name: string) => boolean): PlatformServ
   return PLATFORM_SERVICE_PROBES.filter(entry => entry.side === 'host' && !has(entry.service))
 }
 `
-const membership = `${JSON.stringify({ schemaVersion: 1, services: sorted }, null, 2)}\n`
-
 if (checkOnly) {
   let current = ''
   try { current = readFileSync(outPath, 'utf8') } catch { /* missing is stale */ }
-  let currentMembership = ''
-  try { currentMembership = readFileSync(membershipPath, 'utf8') } catch { /* missing is stale */ }
-  if (current !== body || currentMembership !== membership) {
+  if (current !== body) {
     console.error('gen-platform-services: generated table is stale (run without --check)')
     process.exit(1)
   }
@@ -105,5 +99,4 @@ if (checkOnly) {
   process.exit(0)
 }
 writeFileSync(outPath, body)
-writeFileSync(membershipPath, membership)
 console.log('gen-platform-services: wrote ' + rows.length + ' services')
