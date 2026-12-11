@@ -7,7 +7,17 @@
  * consume this object; they do not keep a second service list.
  */
 import { CAPABILITY_GRAPH_VERSION, CAPABILITY_SERVICES, type CapabilityServiceRow } from './capability-services.generated.ts'
+import {
+  CAPABILITY_DEAD_EVENTS,
+  CAPABILITY_DEAD_PROVIDES,
+  CAPABILITY_DEAD_SEATS,
+  CAPABILITY_EVENT_EDGES,
+  type CapabilityDeadProvide,
+  type CapabilityDeadSeat,
+  type CapabilityEventEdge,
+} from './capability-report.generated.ts'
 export { CAPABILITY_GRAPH_VERSION, CAPABILITY_SERVICES } from './capability-services.generated.ts'
+export type { CapabilityDeadProvide, CapabilityDeadSeat, CapabilityEventEdge } from './capability-report.generated.ts'
 
 export type CapabilityStatus = 'present' | 'missing' | 'degraded'
 
@@ -33,8 +43,10 @@ export interface CapabilityReport {
   readonly family: readonly CapabilityEdge[]
   readonly missing: readonly CapabilityEdge[]
   readonly degraded: readonly CapabilityEdge[]
-  readonly deadProvides: readonly CapabilityEdge[]
-  readonly deadSeats: readonly CapabilityEdge[]
+  readonly deadProvides: readonly CapabilityDeadProvide[]
+  readonly deadSeats: readonly CapabilityDeadSeat[]
+  readonly eventEdges: readonly CapabilityEventEdge[]
+  readonly deadEvents: readonly CapabilityEventEdge[]
   readonly warnings: readonly CapabilityWarning[]
 }
 
@@ -74,8 +86,10 @@ export function buildCapabilityReport(input: {
     family,
     missing,
     degraded,
-    deadProvides: [],
-    deadSeats: [],
+    deadProvides: CAPABILITY_DEAD_PROVIDES,
+    deadSeats: CAPABILITY_DEAD_SEATS,
+    eventEdges: CAPABILITY_EVENT_EDGES,
+    deadEvents: CAPABILITY_DEAD_EVENTS,
     warnings,
   }
 }

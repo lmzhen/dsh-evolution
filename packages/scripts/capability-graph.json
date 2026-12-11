@@ -1736,12 +1736,6 @@
       "reason": "plugins only models discovery/domain; platform/core runtime child plugins are represented by row-level providers, not independent requires/provides nodes."
     },
     {
-      "id": "C4-DEAD-PROVIDES",
-      "owner": "G5",
-      "expiry": "0.67.0",
-      "reason": "deadProvides/deadSeats are report fields; no consumer yet; G5 host evidence owns the report bridge."
-    },
-    {
       "id": "C4-EFFECT-MATRIX",
       "owner": "G5",
       "expiry": "0.67.0",
@@ -1758,18 +1752,6 @@
       "owner": "G5",
       "expiry": "0.67.0",
       "reason": "per-edge mounted coverage requires 309 real boundary cases; G5 host/evidence matrix owns it; no generated empty tests."
-    },
-    {
-      "id": "C3-REPORT-EVENTS",
-      "owner": "G5",
-      "expiry": "0.67.0",
-      "reason": "CapabilityReport covers service edges; event edges/dead emits join the C4 graph report."
-    },
-    {
-      "id": "C3-REPORT-SEATS",
-      "owner": "G5",
-      "expiry": "0.67.0",
-      "reason": "CapabilityReport deadSeats is empty; the generated client-seat table has no runtime consumer yet. C4 owns the graph validator/report bridge."
     },
     {
       "id": "C1-N32-PROPERTY-CHAIN",

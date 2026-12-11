@@ -66,6 +66,11 @@ it('gen-platform-services derives membership and rejects copy drift', async () =
   await expect(run(process.execPath, [join(scripts, 'gen-platform-services.mjs'), root], { encoding: 'utf8' })).rejects.toMatchObject({ stderr: expect.stringContaining('not in the graph') })
 })
 
+it('gen-capability-report-facts --check is fresh against the C1 graph', async () => {
+  const result = await run(process.execPath, [join(scripts, 'gen-capability-report-facts.mjs'), psRoot, '--check'], { encoding: 'utf8' })
+  expect(result.stdout).toContain('OK')
+})
+
 it('gen-doctor-capabilities --check is fresh against the C1 graph', async () => {
   const result = await run(process.execPath, [join(scripts, 'gen-doctor-capabilities.mjs'), psRoot, '--check'], { encoding: 'utf8' })
   expect(result.stdout).toContain('OK')

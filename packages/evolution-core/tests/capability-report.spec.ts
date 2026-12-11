@@ -24,6 +24,16 @@ describe('C3 capability report', () => {
     expect(report.warnings.some(warning => warning.code === 'security-fail-open' && warning.service === 'approval')).toBe(true)
   })
 
+  it('carries event edges and graph-derived dead facts', () => {
+    const report = buildCapabilityReport({ has: () => true })
+    expect(report.eventEdges.length).toBeGreaterThan(0)
+    expect(report.eventEdges.some(edge => edge.direction === 'consume' && edge.mode === 'waterfall')).toBe(true)
+    expect(report.eventEdges.some(edge => edge.direction === 'emit' && edge.event === 'evolution/review-completed')).toBe(true)
+    expect(report.deadEvents).toEqual([])
+    expect(report.deadProvides.map(row => row.service)).toContain('evolutionProjections')
+    expect(report.deadSeats).toEqual([])
+  })
+
   it('keeps present providers with a degraded reason', () => {
     const report = buildCapabilityReport({ has: () => true, degraded: name => name === 'evolutionProjections' ? 'registry unreadable' : undefined })
     const edge = report.degraded.find(entry => entry.service === 'evolutionProjections')
