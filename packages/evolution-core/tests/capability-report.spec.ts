@@ -30,7 +30,7 @@ describe('C3 capability report', () => {
     expect(report.eventEdges.some(edge => edge.direction === 'consume' && edge.mode === 'waterfall')).toBe(true)
     expect(report.eventEdges.some(edge => edge.direction === 'emit' && edge.event === 'evolution/review-completed')).toBe(true)
     expect(report.deadEvents).toEqual([])
-    expect(report.deadProvides.map(row => row.service)).toContain('evolutionProjections')
+    expect(report.deadProvides).toEqual([])
     expect(report.deadSeats).toEqual([])
   })
 

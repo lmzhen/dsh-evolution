@@ -17,6 +17,7 @@ export default {
       optional: {
         'agents': { policy: 'optional-degraded', reason: 'agents is an optional probe in this row', severity: 'info' },
         'evolutionPlatform': { policy: 'optional-degraded', reason: 'ctx.inject child fiber resolves the host edge at use time', severity: 'warning' },
+        'evolutionProjections': { policy: 'optional-degraded', reason: 'pure readers fall back when the projection runtime is absent', severity: 'info' },
         'sessionProjections': { policy: 'optional-degraded', reason: 'sessionProjections is an optional probe in this row', severity: 'info' },
       },
       provides: ['evolutionProjections', 'evolutionLlm'],

@@ -59,7 +59,7 @@ export const CAPABILITY_DEAD_EVENTS: readonly CapabilityEventEdge[] = Object.fre
 
 ])
 export const CAPABILITY_DEAD_PROVIDES: readonly CapabilityDeadProvide[] = Object.freeze([
-  {"service":"evolutionProjections","package":"evolution-core","row":"evolution-core-runtime"},
+
 ])
 export const CAPABILITY_DEAD_SEATS: readonly CapabilityDeadSeat[] = Object.freeze([
 

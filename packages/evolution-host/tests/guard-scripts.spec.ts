@@ -38,7 +38,7 @@ const releaseGit = (() => { try { execFileSync('git', ['rev-parse', '--verify', 
 
 it('gen-capability-tests --check is fresh against the C1 graph', async () => {
   const result = await run(process.execPath, [join(scripts, 'gen-capability-tests.mjs'), psRoot, '--check'], { encoding: 'utf8' })
-  expect(result.stdout).toContain('315 cases')
+  expect(result.stdout).toContain('336 cases')
 })
 
 it('verify-capability-graph validates the C1 graph closure and required DAG', async () => {
@@ -101,6 +101,38 @@ it.skipIf(!releaseGit)('evidence binds a dist + tag + readings and refuses missi
   const missing = await run(process.execPath, [join(scripts, 'evidence.mjs'), '--dist', dist, '--version', '0.66.1', '--commit', tree, '--tag', tag, '--out', out], { encoding: 'utf8' }).catch(error => error)
   expect(missing.code).toBe(2)
   expect(String(missing.stderr)).toContain('--host-readings is required')
+})
+
+it('verify-tag-evidence binds an ancestor measured commit to the tag', async () => {
+  const dir = await tempRoot('tag-evidence-')
+  const git = (...args: string[]) => run('git', args, { cwd: dir, encoding: 'utf8' })
+  await git('init')
+  await git('config', 'user.email', 'test@example.invalid')
+  await git('config', 'user.name', 'test')
+  await writeFile(join(dir, 'family.txt'), 'measured family\n')
+  await git('add', '.')
+  await git('commit', '-m', 'measured')
+  const measured = (await git('rev-parse', 'HEAD')).stdout.trim()
+  await git('tag', '-a', 'v9.9.9', '-m', 'test tag')
+  const dist = join(dir, 'dist')
+  await mkdir(dist, { recursive: true })
+  const tarball = Buffer.from('packed dist')
+  await writeFile(join(dist, 'fixture-9.9.9.tgz'), tarball)
+  const artifactSha256 = createHash('sha256').update(tarball).digest('hex')
+  const receipt = join(dir, 'review.json')
+  const readings = join(dir, 'readings.json')
+  const out = join(dir, 'evidence.json')
+  await writeFile(receipt, JSON.stringify({ tree: measured, verdict: 'pass', findings: [] }))
+  await writeFile(readings, JSON.stringify({
+    spikes: ['S1', 'S2', 'S3', 'S4'].map(spike => ({ spike, verdict: 'pass', commit: measured, familyVersion: '9.9.9', artifactSha256 })),
+  }))
+  const ok = await run(process.execPath, [join(scripts, 'verify-tag-evidence.mjs'), '--tag', 'v9.9.9', '--receipt', receipt, '--readings', readings, '--dist', dist, '--out', out, '--repo-root', dir], { encoding: 'utf8' })
+  expect(ok.stdout).toContain('OK')
+  expect(existsSync(out)).toBe(true)
+  await writeFile(receipt, JSON.stringify({ tree: measured, verdict: 'conditional', findings: [] }))
+  await expect(run(process.execPath, [join(scripts, 'verify-tag-evidence.mjs'), '--tag', 'v9.9.9', '--receipt', receipt, '--readings', readings, '--dist', dist, '--out', out, '--repo-root', dir], { encoding: 'utf8' })).rejects.toMatchObject({ code: 1 })
+  await writeFile(receipt, JSON.stringify({ tree: measured, verdict: 'pass', findings: [{ severity: 'P1', id: 'X' }] }))
+  await expect(run(process.execPath, [join(scripts, 'verify-tag-evidence.mjs'), '--tag', 'v9.9.9', '--receipt', receipt, '--readings', readings, '--dist', dist, '--out', out, '--repo-root', dir], { encoding: 'utf8' })).rejects.toMatchObject({ code: 1 })
 })
 
 it('gen-capability-report-facts --check is fresh against the C1 graph', async () => {

@@ -43,8 +43,10 @@ const findings = Array.isArray(receipt.findings) ? receipt.findings : null
 if (findings === null) problems.push('receipt.findings must be an array')
 else {
   const open = findings.filter(finding => finding?.severity === 'P0' || finding?.severity === 'P1')
-  if (receipt.verdict === 'pass' && open.length > 0) problems.push('pass receipt carries open P0/P1 finding(s): ' + open.map(f => f.id ?? f.severity).join(', '))
-  if (receipt.verdict === 'fail' && open.length === 0) problems.push('fail receipt carries no P0/P1 finding')
+  // The release gate only accepts a clean pass: conditional/fail are records, not
+  // permission to publish, and no verdict may carry open P0/P1.
+  if (receipt.verdict !== 'pass') problems.push('receipt verdict is ' + String(receipt.verdict) + ', not pass')
+  if (open.length > 0) problems.push('receipt carries open P0/P1 finding(s): ' + open.map(f => f.id ?? f.severity).join(', '))
 }
 if (problems.length > 0) {
   console.error('verify-review-receipt: ' + problems.length + ' problem(s)')

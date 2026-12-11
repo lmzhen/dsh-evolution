@@ -8,6 +8,7 @@ export default {
         'evolutionApproval': { policy: 'optional-degraded', reason: 'evolutionApproval is an optional probe in this row', severity: 'info' },
         'evolutionFeedback': { policy: 'optional-degraded', reason: 'evolutionFeedback is an optional probe in this row', severity: 'info' },
         'evolutionPolicy': { policy: 'optional-degraded', reason: 'evolutionPolicy is an optional probe in this row', severity: 'info' },
+                'evolutionPlatform': { policy: 'optional-degraded', reason: 'the host platform edge is optional for this tool row', severity: 'info' },
         'fs': { policy: 'optional-degraded', reason: 'fs is an optional probe in this row', severity: 'warning' },
       },
       provides: [],

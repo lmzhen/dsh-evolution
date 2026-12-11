@@ -508,6 +508,11 @@
               "reason": "ctx.inject child fiber resolves the host edge at use time",
               "severity": "warning"
             },
+            "evolutionProjections": {
+              "policy": "optional-degraded",
+              "reason": "pure readers fall back when the projection runtime is absent",
+              "severity": "info"
+            },
             "sessionProjections": {
               "policy": "optional-degraded",
               "reason": "sessionProjections is an optional probe in this row",
@@ -655,6 +660,16 @@
             "settings": {
               "policy": "optional-degraded",
               "reason": "settings is an optional probe in this row",
+              "severity": "info"
+            },
+            "evolutionLlm": {
+              "policy": "optional-degraded",
+              "reason": "one-shot curator review uses the family LLM runtime when mounted",
+              "severity": "info"
+            },
+            "evolutionPlatform": {
+              "policy": "optional-degraded",
+              "reason": "the host platform edge is optional for the curator row",
               "severity": "info"
             }
           },
@@ -976,6 +991,11 @@
               "reason": "tools is an optional probe in this row",
               "severity": "info"
             },
+            "pluginInventory": {
+              "policy": "optional-degraded",
+              "reason": "the live plugin inventory view is read through the platform port",
+              "severity": "info"
+            },
             "userQuestions": {
               "policy": "optional-degraded",
               "reason": "userQuestions is an optional probe in this row",
@@ -1092,7 +1112,18 @@
             "tools",
             "workingDirectory"
           ],
-          "optional": {},
+          "optional": {
+            "evolutionLlm": {
+              "policy": "optional-degraded",
+              "reason": "discovery summarization uses the family LLM runtime when mounted",
+              "severity": "info"
+            },
+            "evolutionProjections": {
+              "policy": "optional-degraded",
+              "reason": "the pure readers fall back when the projection runtime is absent",
+              "severity": "info"
+            }
+          },
           "provides": [],
           "consumes": {
             "agent/created": {
@@ -1197,6 +1228,11 @@
             "evolutionPolicy": {
               "policy": "optional-degraded",
               "reason": "evolutionPolicy is an optional probe in this row",
+              "severity": "info"
+            },
+            "evolutionPlatform": {
+              "policy": "optional-degraded",
+              "reason": "the host platform edge is optional for this tool row",
               "severity": "info"
             },
             "fs": {
@@ -1728,5 +1764,24 @@
     "worktree/cleanup"
   ],
   "knownGaps": [],
-  "validationGaps": []
+  "validationGaps": [
+    {
+      "id": "C4-N32-N10B-RETIRE",
+      "owner": "G6",
+      "expiry": "0.67.0",
+      "reason": "N32/N10/N10b bodies still exist and read the generated table; the graph validator does not replace their source-level read/probe checks, so the rule retirement is still open."
+    },
+    {
+      "id": "C4-TOPOLOGY-COVERAGE",
+      "owner": "G6",
+      "expiry": "0.67.0",
+      "reason": "336 matrix cases are mounted through the synthetic sibling-fiber oracle (332 executed); production row apply with real dependencies is not mounted per edge."
+    },
+    {
+      "id": "G5-EVIDENCE-GATES",
+      "owner": "G6",
+      "expiry": "0.67.0",
+      "reason": "tag job now binds measured receipt/readings via verify-tag-evidence; the final tag commit host readings and receipt artifacts are not produced yet."
+    }
+  ]
 }

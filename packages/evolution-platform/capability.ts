@@ -21,6 +21,7 @@ export default {
         'subagents': { policy: 'optional-degraded', reason: 'subagents is an optional probe in this row', severity: 'info' },
         'systemPrompt': { policy: 'optional-degraded', reason: 'systemPrompt is an optional probe in this row', severity: 'info' },
         'tools': { policy: 'optional-degraded', reason: 'tools is an optional probe in this row', severity: 'info' },
+                'pluginInventory': { policy: 'optional-degraded', reason: 'the live plugin inventory view is read through the platform port', severity: 'info' },
         'userQuestions': { policy: 'optional-degraded', reason: 'userQuestions is an optional probe in this row', severity: 'info' },
         'workingDirectory': { policy: 'optional-degraded', reason: 'workingDirectory is an optional probe in this row', severity: 'info' },
       },

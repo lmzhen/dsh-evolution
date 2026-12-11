@@ -17,6 +17,8 @@ export default {
     'evolution-skill-discovery': {
       requires: ['evolutionIo', 'skills', 'tools', 'workingDirectory'],
       optional: {
+        'evolutionLlm': { policy: 'optional-degraded', reason: 'discovery summarization uses the family LLM runtime when mounted', severity: 'info' },
+        'evolutionProjections': { policy: 'optional-degraded', reason: 'the pure readers fall back when the projection runtime is absent', severity: 'info' },
       },
       provides: [],
       consumes: {

@@ -38,6 +38,24 @@ const SEVERITIES = new Set(['info', 'warning', 'security'])
 const ENTRY_KEYS = new Set(['requires', 'optional', 'provides', 'consumes', 'emits', 'clientSeats', 'plugins'])
 const INTERNAL_EVENTS = new Set(['internal/config'])
 const VALIDATION_GAPS = [
+  {
+    id: 'C4-N32-N10B-RETIRE',
+    owner: 'G6',
+    expiry: '0.67.0',
+    reason: 'N32/N10/N10b bodies still exist and read the generated table; the graph validator does not replace their source-level read/probe checks, so the rule retirement is still open.',
+  },
+  {
+    id: 'C4-TOPOLOGY-COVERAGE',
+    owner: 'G6',
+    expiry: '0.67.0',
+    reason: '336 matrix cases are mounted through the synthetic sibling-fiber oracle (332 executed); production row apply with real dependencies is not mounted per edge.',
+  },
+  {
+    id: 'G5-EVIDENCE-GATES',
+    owner: 'G6',
+    expiry: '0.67.0',
+    reason: 'tag job now binds measured receipt/readings via verify-tag-evidence; the final tag commit host readings and receipt artifacts are not produced yet.',
+  },
 ]
 const GAP_META = {
   configForms: { classification: 'C3 presentation / client seam', owner: 'G4' },
@@ -270,13 +288,15 @@ function scanEntry(file) {
       for (const dep of match[1].matchAll(/['"]([^'"]+)['"]/g)) scoped.push(dep[1])
     }
     for (const match of text.matchAll(/\b(?:ctx|host|scope|ioCtx|approvalCtx)\??\.get\??\.?\s*\(\s*['"]([^'"]+)['"]/g)) gets.push(match[1])
+    // The platform access helper is the C2 spelling of the same optional probe.
+    for (const match of text.matchAll(/optionalPort\([^,]+,\s*['"]([^'"]+)['"]/g)) gets.push(match[1])
     for (const match of text.matchAll(/\.(?:on|once)\s*\(\s*['"]([^'"]+\/[^'"]+)['"]/g)) subscriptions.push(match[1])
     for (const match of text.matchAll(/\bonEvent\([^,]+,\s*['"]([^'"]+\/[^'"]+)['"]/g)) subscriptions.push(match[1])
     for (const match of text.matchAll(/\bonEvent\([^,]+,\s*['"]([^'"]+\/[^'"]+)['"]\s*,\s*['"]([^'"]+)['"]/g)) subscriptionModes.set(match[1], match[2])
     for (const match of text.matchAll(/\.emit\s*\(\s*['"]([^'"]+\/[^'"]+)['"]/g)) emissions.push(match[1])
     for (const match of text.matchAll(/emitEvolution\s*\(\s*[^,]+,\s*['"]([^'"]+\/[^'"]+)['"]/g)) emissions.push(match[1])
   }
-  return { inject, staticInject, provides: [...new Set(provides)], entryProvides: [...new Set(entryProvides)], subscriptions: [...new Set(subscriptions)], subscriptionModes: [...subscriptionModes], emissions: [...new Set(emissions)], scoped: [...new Set(scoped)] }
+  return { inject, staticInject, provides: [...new Set(provides)], entryProvides: [...new Set(entryProvides)], subscriptions: [...new Set(subscriptions)], subscriptionModes: [...subscriptionModes], emissions: [...new Set(emissions)], scoped: [...new Set(scoped)], gets: [...new Set(gets)] }
 }
 
 function validateSpec(pkg, spec, errors) {
@@ -425,6 +445,10 @@ for (const row of rows) {
   if (JSON.stringify([...entry.requires].sort()) !== JSON.stringify([...actual.inject].sort())) {
     errors.push(pkg.dir + '/' + row.id + ': declared inject ' + JSON.stringify(entry.requires) + ' != source ' + JSON.stringify(actual.inject))
   }
+  for (const dep of actual.gets) {
+    if (entry.provides.includes(dep)) continue
+    if (!entry.requires.includes(dep) && !(dep in entry.optional)) errors.push(pkg.dir + '/' + row.id + ': source probes ' + dep + ' but capability does not declare it')
+  }
   for (const dep of actual.scoped) {
     if (!entry.requires.includes(dep) && !(dep in entry.optional)) errors.push(pkg.dir + '/' + row.id + ': ctx.inject dependency ' + dep + ' is neither requires nor optional')
   }
@@ -541,11 +565,12 @@ const graph = {
   events: [...knownEvents].sort(),
 }
 graph.knownGaps = (() => {
-  // DCR-37 is closed in G6: the table is derived from C1, so there is no hand list to drift.
+  // The table is derived from C1, so a non-empty diff is a real gap to classify,
+  // never something to swallow. Empty is the healthy case.
   const services = [...graph.platformServiceDiff.onlyInCurrentTable, ...graph.platformServiceDiff.onlyInCapabilities].sort()
   const items = services.map(service => ({ service, ...(GAP_META[service] ?? { classification: 'UNCLASSIFIED', owner: 'G1' }) }))
   if (items.some(item => item.classification === 'UNCLASSIFIED')) errors.push('knownGaps has an unclassified platform-service diff item')
-  return []
+  return items.length === 0 ? [] : [{ id: 'DCR-37', owner: 'G6', expiry: '0.67.0', scope: 'platform-services presentation table', items }]
 })()
 graph.validationGaps = VALIDATION_GAPS
 const rendered = JSON.stringify(graph, null, 2) + '\n'

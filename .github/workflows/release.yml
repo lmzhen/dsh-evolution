@@ -314,32 +314,23 @@ jobs:
             node packages/scripts/verify-graph-diff.mjs "$BASE"
           fi
 
-      - name: Review receipt binds this tag
+      - name: Bind the tag to measured receipt + host readings + packed dist
         shell: bash
         run: |
           set -euo pipefail
           RECEIPT=packages/scripts/review-receipt.json
-          if [ ! -f "$RECEIPT" ]; then
-            echo "capability-evidence: missing $RECEIPT (independent review artifact); release blocked" >&2
-            exit 1
-          fi
-          node packages/scripts/verify-review-receipt.mjs "$RECEIPT" --tag "$GITHUB_REF_NAME"
-
-      - name: Bind dist + tag + host readings
-        shell: bash
-        run: |
-          set -euo pipefail
           HOST_READINGS=packages/scripts/host-readings.json
-          if [ ! -f "$HOST_READINGS" ]; then
-            echo "capability-evidence: missing $HOST_READINGS (real-host S1-S4); release blocked" >&2
-            exit 1
-          fi
-          node packages/scripts/evidence.mjs \
-            --dist "$RUNNER_TEMP/dist" \
-            --version "${RELEASE_VERSION#v}" \
-            --commit "$GITHUB_SHA" \
+          for f in "$RECEIPT" "$HOST_READINGS"; do
+            if [ ! -f "$f" ]; then
+              echo "capability-evidence: missing $f (measured evidence artifact); release blocked" >&2
+              exit 1
+            fi
+          done
+          node packages/scripts/verify-tag-evidence.mjs \
             --tag "$GITHUB_REF_NAME" \
-            --host-readings "$HOST_READINGS" \
+            --receipt "$RECEIPT" \
+            --readings "$HOST_READINGS" \
+            --dist "$RUNNER_TEMP/dist" \
             --out "$RUNNER_TEMP/capability-evidence.json"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
