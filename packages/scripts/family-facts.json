@@ -1442,8 +1442,8 @@
               },
               "expect": "red",
               "note": "a download-artifact name no producer anywhere carries: with a cross-run download the name only has to exist somewhere in the repository workflows, so a name that exists nowhere is exactly the class of the 2026-10-09 artifact-not-found incident",
-              "provenAt": "2026-12-09T06:13:27.126Z",
-              "provenSha": "b4e744118b5e27126ab2ecd2d0f100d1190647dc550fa1a65dc124b25d7e8ebc"
+              "provenAt": "2026-12-11T01:26:09.490Z",
+              "provenSha": "6cfa7c25418ede604b5a7dc8f880f71b409b606f109a5af801ff8bbde47f88d7"
             }
           ],
           "gate-24": [
