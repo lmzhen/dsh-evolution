@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 // Child-process spawns slow down under full-suite parallel load; the vitest
 // default 5s per test is too tight for multiple node spawns (audit v10 fix).
 vi.setConfig({ testTimeout: 30_000 })
-import { execFile } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { promisify } from 'node:util'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
@@ -31,6 +32,9 @@ const eventPairing = join(scripts, 'verify-event-pairing.mjs')
 // on a violation — the "sentry" discipline: each guard gets one positive and
 // one deliberate-violation run (0.3.26 V4-30).
 const psRoot = fileURLToPath(new URL('../../', import.meta.url))
+// The release-audit scripts resolve a git root; the build overlay is not a git
+// checkout, so their cases only run where git can answer.
+const releaseGit = (() => { try { execFileSync('git', ['rev-parse', '--verify', 'v0.66.1^{commit}'], { cwd: psRoot, encoding: 'utf8' }); return true } catch { return false } })()
 
 it('gen-capability-tests --check is fresh against the C1 graph', async () => {
   const result = await run(process.execPath, [join(scripts, 'gen-capability-tests.mjs'), psRoot, '--check'], { encoding: 'utf8' })
@@ -64,6 +68,39 @@ it('gen-platform-services derives membership and rejects copy drift', async () =
   await expect(run(process.execPath, [join(scripts, 'gen-platform-services.mjs'), root], { encoding: 'utf8' })).rejects.toMatchObject({ stderr: expect.stringContaining('no feature copy') })
   await writeFile(join(root, 'scripts/platform-service-copy.json'), JSON.stringify({ tools: { feature: 'x', side: 'host' }, ghost: { feature: 'y', side: 'host' } }))
   await expect(run(process.execPath, [join(scripts, 'gen-platform-services.mjs'), root], { encoding: 'utf8' })).rejects.toMatchObject({ stderr: expect.stringContaining('not in the graph') })
+})
+
+it.skipIf(!releaseGit)('verify-review-receipt accepts a tag-bound pass and rejects a tree mismatch', async () => {
+  const tag = 'v0.66.1'
+  const tree = (await run('git', ['rev-parse', '--verify', tag + '^{commit}'], { cwd: psRoot, encoding: 'utf8' })).stdout.trim()
+  const dir = await tempRoot('review-receipt-')
+  const receipt = join(dir, 'review.json')
+  await writeFile(receipt, JSON.stringify({ tree, tag, verdict: 'pass', findings: [] }))
+  const ok = await run(process.execPath, [join(scripts, 'verify-review-receipt.mjs'), receipt, '--tag', tag], { encoding: 'utf8' })
+  expect(ok.stdout).toContain('OK')
+  await writeFile(receipt, JSON.stringify({ tree: '0'.repeat(40), tag, verdict: 'pass', findings: [] }))
+  await expect(run(process.execPath, [join(scripts, 'verify-review-receipt.mjs'), receipt, '--tag', tag], { encoding: 'utf8' })).rejects.toMatchObject({ code: 1 })
+})
+
+it.skipIf(!releaseGit)('evidence binds a dist + tag + readings and refuses missing readings', async () => {
+  const tag = 'v0.66.1'
+  const tree = (await run('git', ['rev-parse', '--verify', tag + '^{commit}'], { cwd: psRoot, encoding: 'utf8' })).stdout.trim()
+  const dir = await tempRoot('evidence-')
+  const dist = join(dir, 'dist')
+  await mkdir(dist, { recursive: true })
+  const tarball = Buffer.from('fixture tarball')
+  await writeFile(join(dist, 'fixture-0.66.1.tgz'), tarball)
+  const artifactSha256 = createHash('sha256').update(tarball).digest('hex')
+  const readings = join(dir, 'host-readings.json')
+  await writeFile(readings, JSON.stringify({
+    spikes: ['S1', 'S2', 'S3', 'S4'].map(spike => ({ spike, verdict: 'pass', commit: tree, familyVersion: '0.66.1', artifactSha256 })),
+  }))
+  const out = join(dir, 'evidence.json')
+  const ok = await run(process.execPath, [join(scripts, 'evidence.mjs'), '--dist', dist, '--version', '0.66.1', '--commit', tree, '--tag', tag, '--host-readings', readings, '--out', out], { encoding: 'utf8' })
+  expect(ok.stdout).toContain('4 spikes')
+  const missing = await run(process.execPath, [join(scripts, 'evidence.mjs'), '--dist', dist, '--version', '0.66.1', '--commit', tree, '--tag', tag, '--out', out], { encoding: 'utf8' }).catch(error => error)
+  expect(missing.code).toBe(2)
+  expect(String(missing.stderr)).toContain('--host-readings is required')
 })
 
 it('gen-capability-report-facts --check is fresh against the C1 graph', async () => {

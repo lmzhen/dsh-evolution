@@ -1728,12 +1728,5 @@
     "worktree/cleanup"
   ],
   "knownGaps": [],
-  "validationGaps": [
-    {
-      "id": "G5-EVIDENCE-GATES",
-      "owner": "G6",
-      "expiry": "0.67.0",
-      "reason": "DCR-43: evidence.mjs/review receipt/graph diff tag-job wiring, readings enrichment and negative tests land in G6."
-    }
-  ]
+  "validationGaps": []
 }

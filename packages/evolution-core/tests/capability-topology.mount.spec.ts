@@ -17,9 +17,11 @@ describe('C4 per-edge topology (mounted)', () => {
     it(testCase.row + ' / ' + testCase.target + ' / ' + testCase.mode, async () => {
       const value = { owner: testCase.row, target: testCase.target }
       let seen: unknown = 'unset'
+      const providers: Array<{ capability: string; value: unknown }> = testCase.mode === 'absent' ? [] : [{ capability: testCase.target, value }]
+      const optional: Record<string, 'present' | 'absent' | 'late'> | undefined = testCase.mode === 'late' ? { [testCase.target]: 'late' } : undefined
       const graph = await mountGraph({
-        providers: testCase.mode === 'absent' ? [] : [{ capability: testCase.target, value }],
-        optional: testCase.mode === 'late' ? { [testCase.target]: 'late' } : undefined,
+        providers,
+        ...(optional === undefined ? {} : { optional }),
         consumer: {
           apply: (ctx: Context) => { seen = ctx.get(testCase.target) },
         },
@@ -48,7 +50,8 @@ describe('C4 per-edge topology (mounted)', () => {
         providers: [],
         consumer: {
           apply: (ctx: Context) => {
-            ctx.on(testCase.target, () => {
+            const on = ctx.on as unknown as (name: string, handler: () => unknown) => void
+            on(testCase.target, () => {
               called = true
               if (fault === 'throw') throw new Error('topology fault')
               // The rejection is the case under test; mark it observed so the
@@ -61,7 +64,8 @@ describe('C4 per-edge topology (mounted)', () => {
             // case is that the edge is delivered and the mount survives, not that
             // an arbitrary event has a policy wrapper.
             try {
-              const result = ctx.emit(testCase.target, {})
+              const emit = ctx.emit as unknown as (name: string, payload: unknown) => unknown
+              const result = emit(testCase.target, {})
               if (result !== undefined && typeof (result as Promise<unknown>).catch === 'function') void (result as Promise<unknown>).catch(() => {})
             } catch { /* the listener fault is the case under test */ }
           },

@@ -38,12 +38,6 @@ const SEVERITIES = new Set(['info', 'warning', 'security'])
 const ENTRY_KEYS = new Set(['requires', 'optional', 'provides', 'consumes', 'emits', 'clientSeats', 'plugins'])
 const INTERNAL_EVENTS = new Set(['internal/config'])
 const VALIDATION_GAPS = [
-  {
-    id: 'G5-EVIDENCE-GATES',
-    owner: 'G6',
-    expiry: '0.67.0',
-    reason: 'DCR-43: evidence.mjs/review receipt/graph diff tag-job wiring, readings enrichment and negative tests land in G6.',
-  },
 ]
 const GAP_META = {
   configForms: { classification: 'C3 presentation / client seam', owner: 'G4' },

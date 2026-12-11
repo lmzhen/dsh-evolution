@@ -1055,6 +1055,7 @@
         "evolution-commands::tests/platform-view.spec.ts",
         "evolution-core::tests/capability-report.spec.ts",
         "evolution-core::tests/capability-tests.spec.ts",
+        "evolution-core::tests/capability-topology.mount.spec.ts",
         "evolution-core::tests/frontmatter-repair.spec.ts",
         "evolution-core::tests/mount-graph-oracle.spec.ts",
         "evolution-core::tests/opt-in.spec.ts",
@@ -1939,6 +1940,7 @@
         "evolution-core::tests/canonical-citations.spec.ts",
         "evolution-core::tests/capability-report.spec.ts",
         "evolution-core::tests/capability-tests.spec.ts",
+        "evolution-core::tests/capability-topology.mount.spec.ts",
         "evolution-core::tests/citations.spec.ts",
         "evolution-core::tests/commit-merge-fence-lease.spec.ts",
         "evolution-core::tests/commit-merge-read-failure.spec.ts",
@@ -2571,7 +2573,7 @@
     },
     "ci-only": {
       "gates": 11,
-      "specs": 76
+      "specs": 77
     },
     "full(ci=off)": {
       "gates": 70,
@@ -2579,12 +2581,12 @@
     },
     "full(ci=on)": {
       "gates": 81,
-      "specs": 598
+      "specs": 599
     }
   },
   "specs": {
-    "total": 598,
-    "marked": 598,
+    "total": 599,
+    "marked": 599,
     "unmarked": 0
   }
 }
