@@ -1,114 +1,98 @@
 {
- "familyVersion": "0.66.1",
- "spikes": [
-  {
-   "face": "web",
-   "hostVersion": "0.2.2-rc.5",
-   "familyVersion": "0.66.1",
-   "startedAt": "2026-12-05T11:10:30.497Z",
-   "artifactSha256": "aa9a04e1b05e5c56d68479172f366a13083b534ff648d68e7a1e13204ee756b6",
-   "commit": "fe9347c5be775880dff575d378591d4a7ae4496e",
-   "spike": "S1",
-   "verdict": "pass",
-   "readings": {
-    "skillHistoryRows": 0,
-    "skillHistoryBytes": 21,
-    "threeReadsStable": true,
-    "readMs": [
-     9,
-     14,
-     3
-    ],
-    "ownerStatus": 200
-   }
-  },
-  {
-   "face": "web",
-   "hostVersion": "0.2.2-rc.5",
-   "familyVersion": "0.66.1",
-   "startedAt": "2026-12-05T11:10:30.497Z",
-   "artifactSha256": "aa9a04e1b05e5c56d68479172f366a13083b534ff648d68e7a1e13204ee756b6",
-   "commit": "fe9347c5be775880dff575d378591d4a7ae4496e",
-   "spike": "S2",
-   "verdict": "pass",
-   "readings": {
-    "ownerDiagnostics": 200,
-    "anonymous": 401,
-    "anonymousBody": "unauthorized",
-    "diagnosticsReadMs": [
-     64,
-     14,
-     18
-    ],
-    "carrier": "connection.fetch"
-   }
-  },
-  {
-   "face": "web",
-   "hostVersion": "0.2.2-rc.5",
-   "familyVersion": "0.66.1",
-   "startedAt": "2026-12-05T11:10:30.497Z",
-   "artifactSha256": "aa9a04e1b05e5c56d68479172f366a13083b534ff648d68e7a1e13204ee756b6",
-   "commit": "fe9347c5be775880dff575d378591d4a7ae4496e",
-   "spike": "S3",
-   "verdict": "pass",
-   "readings": {
-    "diagnosticsSchemaVersion": 2,
-    "facts": 7,
-    "runtime": 8,
-    "familyVersion": "0.66.1"
-   }
-  },
-  {
-   "face": "headless",
-   "hostVersion": "0.2.2-rc.5",
-   "familyVersion": "0.66.1",
-   "startedAt": "2026-12-05T11:10:45.000Z",
-   "artifactSha256": "aa9a04e1b05e5c56d68479172f366a13083b534ff648d68e7a1e13204ee756b6",
-   "commit": "fe9347c5be775880dff575d378591d4a7ae4496e",
-   "spike": "S4",
-   "verdict": "pass",
-   "readings": {
-    "disposeReleasesRoutes": true,
-    "reApplyNoDuplicatePath": true,
-    "repeatedPrepareIdempotent": true,
-    "hostRoutesSpec": "3 tests passed",
-    "s4HmrSpec": "2 tests passed"
-   }
-  }
- ],
- "traceability": {
-  "universe": {
-   "A": 22,
-   "B": 18,
-   "C": 12
-  },
-  "covered": 52,
-  "total": 52,
-  "planned": false,
-  "source": "verify-traceability --strict at fe9347c5be775880dff575d378591d4a7ae4496e",
-  "measuredCommit": "fe9347c5be775880dff575d378591d4a7ae4496e"
- },
- "generatedAt": "2026-12-09T11:40:00.000Z",
- "cohort": {
-  "versions": [
-   "0.2.2-rc.5"
+  "familyVersion": "0.67.0",
+  "spikes": [
+    {
+      "face": "web",
+      "hostVersion": "0.2.2-rc.5",
+      "familyVersion": "0.67.0",
+      "startedAt": "2026-12-11T15:19:00.000Z",
+      "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
+      "commit": "d424c0244a40317ebb7a6fa48a91b7a0889bdcb4",
+      "spike": "S1",
+      "verdict": "pass",
+      "readings": {
+        "skillHistoryRows": 0,
+        "skillHistoryBytes": 21,
+        "threeReadsStable": true,
+        "readMs": [6, 3, 15],
+        "ownerStatus": 200
+      }
+    },
+    {
+      "face": "web",
+      "hostVersion": "0.2.2-rc.5",
+      "familyVersion": "0.67.0",
+      "startedAt": "2026-12-11T15:19:00.000Z",
+      "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
+      "commit": "d424c0244a40317ebb7a6fa48a91b7a0889bdcb4",
+      "spike": "S2",
+      "verdict": "pass",
+      "readings": {
+        "ownerDiagnostics": 200,
+        "anonymous": 401,
+        "anonymousBody": "unauthorized",
+        "diagnosticsReadMs": [73, 2, 1],
+        "carrier": "connection.fetch"
+      }
+    },
+    {
+      "face": "web",
+      "hostVersion": "0.2.2-rc.5",
+      "familyVersion": "0.67.0",
+      "startedAt": "2026-12-11T15:19:00.000Z",
+      "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
+      "commit": "d424c0244a40317ebb7a6fa48a91b7a0889bdcb4",
+      "spike": "S3",
+      "verdict": "pass",
+      "readings": {
+        "diagnosticsSchemaVersion": 2,
+        "facts": 7,
+        "runtime": 8,
+        "familyVersion": "0.67.0"
+      }
+    },
+    {
+      "face": "headless",
+      "hostVersion": "0.2.2-rc.5",
+      "familyVersion": "0.67.0",
+      "startedAt": "2026-12-11T15:19:00.000Z",
+      "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
+      "commit": "d424c0244a40317ebb7a6fa48a91b7a0889bdcb4",
+      "spike": "S4",
+      "verdict": "pass",
+      "readings": {
+        "disposeReleasesRoutes": true,
+        "reApplyNoDuplicatePath": true,
+        "repeatedPrepareIdempotent": true,
+        "hostRoutesSpec": "3 tests passed",
+        "s4HmrSpec": "2 tests passed"
+      }
+    }
   ],
-  "readings": [
-   {
-    "version": "0.2.2-rc.5",
-    "install": "clean",
-    "boot": 200,
-    "activeRows": 31,
-    "expectedActiveRows": 31,
-    "disabledRows": [
-     "evolution-skill-health"
-    ],
-    "doctor": "ok",
-    "smoke": "pass",
-    "source": "local"
-   }
-  ]
- },
- "note": "S1-S3 measured on the 0.66.1 tarball fresh web host (D:/dsh/_lab/g20-0661); S4 host-routes/s4-hmr specs green on the same source. Dist artifact aa9a04…56b6 from the 0.66.1 pack job."
+  "traceability": {
+    "universe": { "A": 22, "B": 18, "C": 12 },
+    "covered": 52,
+    "total": 52,
+    "planned": false,
+    "source": "verify-traceability --strict at d424c0244a40317ebb7a6fa48a91b7a0889bdcb4",
+    "measuredCommit": "d424c0244a40317ebb7a6fa48a91b7a0889bdcb4"
+  },
+  "generatedAt": "2026-12-11T15:19:00.000Z",
+  "cohort": {
+    "versions": ["0.2.2-rc.5"],
+    "readings": [
+      {
+        "version": "0.2.2-rc.5",
+        "install": "clean",
+        "boot": 200,
+        "activeRows": 31,
+        "expectedActiveRows": 31,
+        "disabledRows": ["evolution-skill-health"],
+        "doctor": "ok",
+        "smoke": "pass",
+        "source": "ci"
+      }
+    ]
+  },
+  "note": "0.67.0 C5 evidence: S1-S4 measured on the fresh lab-067c 0.67.0 host (dist built at measured commit d424c0244, activity tarball fe538c); S4 host-routes/s4-hmr specs green in the full suite. The evidence commit carries only receipt/readings/rehearsal."
 }

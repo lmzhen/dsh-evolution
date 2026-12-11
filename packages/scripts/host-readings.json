@@ -1,23 +1,23 @@
 {
   "face": "web",
   "hostVersion": "0.2.2-rc.5",
-  "commit": "be89c96ab3b4e5828ead524f1d1a3b567abb6a90",
+  "commit": "d424c0244a40317ebb7a6fa48a91b7a0889bdcb4",
   "familyVersion": "0.67.0",
   "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
   "spikes": [
     {
       "spike": "S1",
       "verdict": "pass",
-      "commit": "be89c96ab3b4e5828ead524f1d1a3b567abb6a90",
+      "commit": "d424c0244a40317ebb7a6fa48a91b7a0889bdcb4",
       "familyVersion": "0.67.0",
       "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
       "readings": {
         "skillHistoryBytes": 21,
         "skillHistoryRows": 0,
         "readMs": [
-          7,
-          2,
-          9
+          6,
+          3,
+          15
         ],
         "threeReadsStable": true,
         "ownerStatus": 200
@@ -26,20 +26,20 @@
     {
       "spike": "S2",
       "verdict": "pass",
-      "commit": "be89c96ab3b4e5828ead524f1d1a3b567abb6a90",
+      "commit": "d424c0244a40317ebb7a6fa48a91b7a0889bdcb4",
       "familyVersion": "0.67.0",
       "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
       "readings": {
         "anonymous": 401,
         "anonymousBody": "unauthorized",
         "ownerDiagnostics": 200,
-        "diagnosticsReadMs": 39
+        "diagnosticsReadMs": 73
       }
     },
     {
       "spike": "S3",
       "verdict": "pass",
-      "commit": "be89c96ab3b4e5828ead524f1d1a3b567abb6a90",
+      "commit": "d424c0244a40317ebb7a6fa48a91b7a0889bdcb4",
       "familyVersion": "0.67.0",
       "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
       "readings": {
@@ -52,7 +52,7 @@
     {
       "spike": "S4",
       "verdict": "pass",
-      "commit": "be89c96ab3b4e5828ead524f1d1a3b567abb6a90",
+      "commit": "d424c0244a40317ebb7a6fa48a91b7a0889bdcb4",
       "familyVersion": "0.67.0",
       "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
       "readings": {
@@ -73,6 +73,7 @@
     "diagnosticsAfterFaults": 200,
     "log": [
       "apply",
+      "apply",
       "sync-throw",
       "async-reject"
     ]
@@ -80,6 +81,7 @@
   "c3ThreeFace": {
     "textHasEvolutionStore": true,
     "jsonAbsence": "evolutionStore:degraded",
-    "diagnosticsDetail": "缺少：evolutionStore (optional provider is not mounted)"
+    "platformServicesRow": "ok",
+    "diagnosticsDetail": "需要的服务都已就绪"
   }
 }

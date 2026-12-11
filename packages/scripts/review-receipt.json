@@ -1,55 +1,61 @@
 {
-  "tree": "be89c96ab3b4e5828ead524f1d1a3b567abb6a90",
+  "tree": "d424c0244a40317ebb7a6fa48a91b7a0889bdcb4",
   "tag": "v0.67.0",
   "verdict": "pass",
   "findings": [
     {
-      "id": "G67B-P2-01",
+      "id": "G67E-P2-01",
       "severity": "P2",
-      "area": "symlink-fix",
-      "note": "walkSources now skips symlinks whose target is a file via statSync(p).isDirectory(); the CI failure was exactly this: gen-capability-graph --check recursed into upstream/packages/CLAUDE.md (symlink to a file) and readdirSync raised ENOTDIR. I reproduced old=ENOTDIR / new=0 on the same fixture shape. walkDts got the same guard but has no self-test; a dangling symlink still makes statSync throw ENOENT. No P0/P1."
+      "area": "evidence-commit",
+      "note": "C5 may change only review-receipt.json (tree F5), host-readings.json (commit F5) and release-evidence-rehearsal.json (0.67.0 S1-S4/cohort/traceability F5). Both Bind-the-tag-tree steps exclude all three and verify-tag-evidence allows the rehearsal file; a clone simulation with the actual F5 readings, a pass receipt for F5 and a 0.67.0 rehearsal produced exactly those three changed files, an empty binding diff (exit 0) and verifier OK. No remaining diff issue, provided C5 changes nothing else."
     },
     {
-      "id": "G67B-P2-02",
+      "id": "G67E-P2-02",
       "severity": "P2",
-      "area": "self-test",
-      "note": "The new self-test builds packages/CLAUDE.md as a symlink to a file and calls walkSources; on the unfixed code that call throws ENOTDIR (verified), so the self-test actually exercises the CI bug. It skips on EPERM/EACCES (Windows unprivileged runs); CI Linux executes it. It does not cover walkDts. Exact be89 full (g67c-full.out) is green: 599 files / 3883 tests; generator --self-test and --check are green at HEAD."
+      "area": "mutation-gate",
+      "note": "The new P1 is fixed: F5 re-stamps beh-doctor-view (signature bb88f933...) and family-facts; verify-check-registry is 8/8, verify-mutations 23/23, ci-release gate-45/46 4/0/0. The F5 delta is packages/scripts ledgers only; dist activity remains fe538c...e408."
     },
     {
-      "id": "G67B-P2-03",
+      "id": "G67E-P2-03",
       "severity": "P2",
-      "area": "evidence-provenance",
-      "note": "Host readings still come from the 2b86 host run and were relabeled to be89 by recommit-readings.cjs; the delta is packages/scripts/gen-capability-graph.mjs only, which is not packed. All 19 dist tarball sizes are unchanged from the prior pack and the activity tarball remains fe538c...e408, so the measured artifact is identical; no fresh host run at be89. Acceptable for this generator-only delta, but record the provenance."
+      "area": "gates",
+      "note": "Exact F5 full is running at review; F3 full was 599 files / 3883 tests green. F5 changed only scripts/family-facts and reports/mutation-coverage.json, but exact F5 full and the moved-tag CI must be green before publish; local/static artifacts were last measured at F4, so record one F5 lane run too."
     },
     {
-      "id": "G67B-P2-04",
+      "id": "G67E-P2-04",
+      "severity": "P2",
+      "area": "host-evidence",
+      "note": "Host readings are relabeled from the F3 lab-067c run to F5; the F4/F5 deltas are workflow/verifier/scripts-ledger only and all 19 dist tarballs plus activity fe538c are unchanged, so the artifact is identical. Prior provenance gap remains: S1/S2 are summary values without raw HTTP traces; diagnostics route is not separately archived."
+    },
+    {
+      "id": "G67E-P2-05",
+      "severity": "P2",
+      "area": "verifier-tests",
+      "note": "The new receipt.tag and familyVersion==release checks are still not covered by the committed temp-git test (its receipt has no tag; familyVersion 9.9.9 matches v9.9.9; the allowed rehearsal path is not exercised). The tag check is conditional on a string, so C5 must include tag v0.67.0. I manually verified pass / tag-mismatch exit 1 / familyVersion-mismatch exit 1."
+    },
+    {
+      "id": "G67E-P2-06",
+      "severity": "P2",
+      "area": "rehearsal-content",
+      "note": "The C5 rehearsal is consumed by assemble-release-evidence but is not validated by verify-tag-evidence; ensure it says familyVersion 0.67.0, S1-S4 commit F5, artifact fe538c...e408, and traceability.measuredCommit F5 before publishing. The binding alone does not prove the rehearsal content."
+    },
+    {
+      "id": "G67E-P2-07",
       "severity": "P2",
       "area": "tag-move",
-      "note": "The public annotated tag v0.67.0 points at 846c (evidence commit) and its release run failed validate at guard-scripts > gen-capability-graph --check. npm has no 0.67.0 (latest 0.66.1) and there is no GitHub release; the publish job did not run. Moving the tag to the new evidence commit is acceptable as a pre-release correction: push main fast-forward, force-update the tag, rerun CI, and keep the old failed run/object out of release notes. If tag protection blocks force-update, delete/recreate; no consumer artifact exists."
+      "note": "v0.67.0 still points at v2 evidence commit ffcb4f2 and is public, but npm has no 0.67.0 and there is no GitHub release; moving to C5 after F5 gates are green is an acceptable pre-release correction (force update + rerun CI). Keep old failed runs out of release notes."
     },
     {
-      "id": "G67B-P2-05",
+      "id": "G67E-P2-08",
       "severity": "P2",
-      "area": "release-evidence",
-      "note": "Prior provenance gap remains: the final S1/S2/S4 readings are summary values in g67-host-readings-final.json (assembled from the prior file), with raw HTTP/test traces not archived; S3/C2/C3 are backed by doctor/fault logs. Keep raw traces next release."
+      "area": "doctor-test",
+      "note": "The F3 doctor fix still has no focused regression test for assembleDoctorInputs excluding default optional absence from missingServices while retaining capabilityAbsence/text and warning on required absence/present-degraded; the filter keys off the exact reason string."
     },
     {
-      "id": "G67B-P2-06",
-      "severity": "P2",
-      "area": "docs",
-      "note": "CGR group register and G6-cleanup-plan still record the completed/pass state at 2b86 and the old tag evidence (g67-tag-evidence.json points at 846c); after the tag move update measured commit be89, tag target, and receipt v2. DCR-45/46 still exist only as decisions/*.md, not in the canonical DCR table."
-    },
-    {
-      "id": "G67B-P2-07",
-      "severity": "P2",
-      "area": "tag-evidence",
-      "note": "verify-tag-evidence still does not compare receipt.tag, does not require spike familyVersion to equal the release version, and only checks family paths; the tag job remains fail-closed, and CI pack byte-identity vs the locally measured dist still depends on the tag job."
-    },
-    {
-      "id": "G67B-P2-08",
+      "id": "G67E-P2-09",
       "severity": "P2",
       "area": "accepted-risks",
-      "note": "Carried from the first receipt: DCR-45 closes C4-TOPOLOGY by DoD convergence to 336 matrix / 332 synthetic oracle plus package suites (not production-row per-edge); DCR-46 accepts U2 HMR+restore residual risk without real-host replay. Keep both in release risk notes."
+      "note": "Carry prior accepted risks: DCR-45 C4-TOPOLOGY DoD concession (no production-row per-edge); DCR-46 accepts U2 HMR+restore residual risk. Docs/tag-evidence need updating to the final F5/C5 state."
     }
   ]
 }
