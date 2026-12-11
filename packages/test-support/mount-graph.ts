@@ -32,6 +32,7 @@ export interface MountedGraph {
   readonly root: Context
   readonly values: Readonly<Record<string, unknown>>
   readonly consumerError: unknown
+  replace(capability: string, value: unknown): Promise<void>
   dispose(): Promise<void>
 }
 
@@ -44,12 +45,15 @@ export async function mountGraph(options: MountGraphOptions): Promise<MountedGra
   const root = new Context()
   const fibers: Array<{ dispose?: () => Promise<void> }> = []
   const values: Record<string, unknown> = {}
+  const providerFibers = new Map<string, { dispose?: () => Promise<void> }>()
   const mountProvider = async (provider: MountGraphProvider): Promise<void> => {
     const fiber = root.plugin({
       name: 'mount-graph-provider:' + provider.capability,
       apply: (ctx: Context) => { ctx.provide(provider.capability, provider.value) },
     })
-    fibers.push(fiber as unknown as { dispose?: () => Promise<void> })
+    const record = fiber as unknown as { dispose?: () => Promise<void> }
+    fibers.push(record)
+    providerFibers.set(provider.capability, record)
     await fiber
     values[provider.capability] = provider.value
   }
@@ -90,6 +94,11 @@ export async function mountGraph(options: MountGraphOptions): Promise<MountedGra
     root,
     values,
     consumerError,
+    replace: async (capability: string, value: unknown) => {
+      const previous = providerFibers.get(capability)
+      if (previous !== undefined) await previous.dispose?.()
+      await mountProvider({ capability, value })
+    },
     dispose: async () => {
       for (const fiber of fibers.reverse()) {
         try { await fiber.dispose?.() } catch { /* test teardown is best-effort */ }

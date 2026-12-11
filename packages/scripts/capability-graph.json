@@ -1730,18 +1730,6 @@
   "knownGaps": [],
   "validationGaps": [
     {
-      "id": "C1-NESTED-PLUGIN",
-      "owner": "G5",
-      "expiry": "0.67.0",
-      "reason": "plugins only models discovery/domain; platform/core runtime child plugins are represented by row-level providers, not independent requires/provides nodes."
-    },
-    {
-      "id": "C4-EFFECT-MATRIX",
-      "owner": "G5",
-      "expiry": "0.67.0",
-      "reason": "fault matrix covers optional/consumes; effect dispose/replace cases join the G5 host/lifecycle evidence."
-    },
-    {
       "id": "G5-EVIDENCE-GATES",
       "owner": "G6",
       "expiry": "0.67.0",
@@ -1752,18 +1740,6 @@
       "owner": "G5",
       "expiry": "0.67.0",
       "reason": "per-edge mounted coverage requires 309 real boundary cases; G5 host/evidence matrix owns it; no generated empty tests."
-    },
-    {
-      "id": "C1-CHILD-PROVIDER",
-      "owner": "G5",
-      "expiry": "0.67.0",
-      "reason": "reverse provides check covers the entry file only; imported child classes that call super(ctx, name) are not reverse-checked."
-    },
-    {
-      "id": "C1-NEGATIVE-FIXTURES",
-      "owner": "G5",
-      "expiry": "0.67.0",
-      "reason": "self-test pins the parser regressions; fake event/provider/typed/scoped negative fixtures are still external probes, not checked-in tests."
     }
   ]
 }

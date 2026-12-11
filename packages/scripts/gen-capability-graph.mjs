@@ -11,7 +11,8 @@
  * Usage:
  *   node packages/scripts/gen-capability-graph.mjs [packagesRoot] [--check|--self-test]
  */
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MIRROR_LAYOUT, PACKAGES_ROOT, resolveOverlay } from './lib-env.mjs'
@@ -38,18 +39,6 @@ const ENTRY_KEYS = new Set(['requires', 'optional', 'provides', 'consumes', 'emi
 const INTERNAL_EVENTS = new Set(['internal/config'])
 const VALIDATION_GAPS = [
   {
-    id: 'C1-NESTED-PLUGIN',
-    owner: 'G5',
-    expiry: '0.67.0',
-    reason: 'plugins only models discovery/domain; platform/core runtime child plugins are represented by row-level providers, not independent requires/provides nodes.',
-  },
-  {
-    id: 'C4-EFFECT-MATRIX',
-    owner: 'G5',
-    expiry: '0.67.0',
-    reason: 'fault matrix covers optional/consumes; effect dispose/replace cases join the G5 host/lifecycle evidence.',
-  },
-  {
     id: 'G5-EVIDENCE-GATES',
     owner: 'G6',
     expiry: '0.67.0',
@@ -60,18 +49,6 @@ const VALIDATION_GAPS = [
     owner: 'G5',
     expiry: '0.67.0',
     reason: 'per-edge mounted coverage requires 309 real boundary cases; G5 host/evidence matrix owns it; no generated empty tests.',
-  },
-  {
-    id: 'C1-CHILD-PROVIDER',
-    owner: 'G5',
-    expiry: '0.67.0',
-    reason: 'reverse provides check covers the entry file only; imported child classes that call super(ctx, name) are not reverse-checked.',
-  },
-  {
-    id: 'C1-NEGATIVE-FIXTURES',
-    owner: 'G5',
-    expiry: '0.67.0',
-    reason: 'self-test pins the parser regressions; fake event/provider/typed/scoped negative fixtures are still external probes, not checked-in tests.',
   },
 ]
 const GAP_META = {
@@ -380,6 +357,20 @@ if (selfTest) {
   if (eventKeys.includes('req') || eventKeys.includes('next') || eventKeys.includes('this')) { console.error('self-test: event params leaked into keys', eventKeys); process.exit(1) }
   const inlineKeys = topLevelKeys('/** doc */ contextMenus: MenuService')
   if (!inlineKeys.includes('contextMenus')) { console.error('self-test: inline block comment dropped key', inlineKeys); process.exit(1) }
+  // Checked-in negative fixtures: a fake event/provider/scoped injection in source
+  // must be visible to scanEntry, so a capability that omits it cannot pass by silence.
+  const fixtureDir = mkdtempSync(join(tmpdir(), 'cgr-negative-'))
+  try {
+    const fixture = join(fixtureDir, 'x.ts')
+    writeFileSync(fixture, "export const inject = ['tools']\nctx.on('fake/event', () => {})\nctx.provide('ghost', {})\nctx.inject(['scoped'], () => {})")
+    const actual = scanEntry(fixture)
+    if (!actual.inject.includes('tools')) { console.error('self-test: missed declared inject'); process.exit(1) }
+    if (!actual.subscriptions.includes('fake/event')) { console.error('self-test: missed fake event'); process.exit(1) }
+    if (!actual.provides.includes('ghost')) { console.error('self-test: missed fake provider'); process.exit(1) }
+    if (!actual.scoped.includes('scoped')) { console.error('self-test: missed scoped inject'); process.exit(1) }
+  } finally {
+    rmSync(fixtureDir, { recursive: true, force: true })
+  }
   console.log('gen-capability-graph --self-test: OK')
   process.exit(0)
 }
@@ -424,6 +415,8 @@ for (const pkg of packageEntries) {
 }
 
 const packageByName = new Map(packageEntries.map(entry => [JSON.parse(readFileSync(join(entry.path, 'package.json'), 'utf8')).name, entry]))
+const declaredProviders = new Set()
+for (const spec of specs.values()) for (const entry of Object.values(spec.entries)) for (const name of entry.provides) declaredProviders.add(name)
 const rowByPackage = new Map()
 const providerOwners = new Map()
 const rowRecords = []
@@ -463,7 +456,16 @@ for (const row of rows) {
     if (declared !== undefined && declared.mode !== mode) errors.push(pkg.dir + '/' + row.id + ': onEvent mode ' + mode + ' for ' + name + ' disagrees with capability mode ' + declared.mode)
   }
   for (const name of actual.emissions) if (!entry.emits.includes(name)) errors.push(pkg.dir + '/' + row.id + ': source emits ' + name + ' but capability does not declare it')
-  for (const name of actual.entryProvides) if (!entry.provides.includes(name)) errors.push(pkg.dir + '/' + row.id + ': source entry provides ' + name + ' but capability does not declare it')
+  // Child classes reached through relative imports are real providers too: the
+  // row-level `provides` must declare them, else a new super(ctx,'name') child
+  // silently misses the generated service table and doctor.
+  for (const name of actual.provides) {
+    if (entry.provides.includes(name)) continue
+    // A companion/child implementation of a service another row already declares is allowed;
+    // a CHILD provider that no capability declares anywhere is the ghost this check exists for.
+    if (declaredProviders.has(name)) continue
+    errors.push(pkg.dir + '/' + row.id + ': source provides ' + name + ' but no capability declares it')
+  }
   for (const name of entry.provides) {
     if (!actual.provides.includes(name)) errors.push(pkg.dir + '/' + row.id + ': declares provide ' + name + ' but source does not')
     if (providerOwners.has(name)) errors.push('duplicate provider ' + name + ': ' + providerOwners.get(name) + ' and ' + row.id)

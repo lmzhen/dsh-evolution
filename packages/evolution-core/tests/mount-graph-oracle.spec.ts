@@ -38,6 +38,33 @@ describe('C4 mountGraph sibling-fiber oracle', () => {
     await graph.dispose()
   })
 
+  it('re-runs an effect scope when its required provider is replaced', async () => {
+    let applies = 0
+    let disposals = 0
+    const graph = await mountGraph({
+      providers: [{ capability: 'replaceableService', value: { id: 1 } }],
+      consumer: {
+        inject: ['replaceableService'],
+        apply: (ctx: Context) => {
+          applies += 1
+          ctx.effect(() => {
+            void ctx.get('replaceableService')
+            return () => { disposals += 1 }
+          })
+        },
+      },
+    })
+    expect(applies).toBe(1)
+    await graph.replace('replaceableService', { id: 2 })
+    expect(applies).toBe(2)
+    expect(disposals).toBe(1)
+    await graph.replace('replaceableService', { id: 3 })
+    expect(applies).toBe(3)
+    expect(disposals).toBe(2)
+    await graph.dispose()
+    expect(disposals).toBe(3)
+  })
+
   it('surfaces a consumer property-read error instead of hiding it', async () => {
     const graph = await mountGraph({
       providers: [],
