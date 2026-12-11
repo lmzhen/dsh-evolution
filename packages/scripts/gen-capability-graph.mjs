@@ -39,18 +39,6 @@ const ENTRY_KEYS = new Set(['requires', 'optional', 'provides', 'consumes', 'emi
 const INTERNAL_EVENTS = new Set(['internal/config'])
 const VALIDATION_GAPS = [
   {
-    id: 'C4-N32-N10B-RETIRE',
-    owner: 'G6',
-    expiry: '0.67.0',
-    reason: 'N32/N10/N10b bodies still exist and read the generated table; the graph validator does not replace their source-level read/probe checks, so the rule retirement is still open.',
-  },
-  {
-    id: 'C4-TOPOLOGY-COVERAGE',
-    owner: 'G6',
-    expiry: '0.67.0',
-    reason: '336 matrix cases are mounted through the synthetic sibling-fiber oracle (332 executed); production row apply with real dependencies is not mounted per edge.',
-  },
-  {
     id: 'G5-EVIDENCE-GATES',
     owner: 'G6',
     expiry: '0.67.0',
@@ -289,7 +277,7 @@ function scanEntry(file) {
     }
     for (const match of text.matchAll(/\b(?:ctx|host|scope|ioCtx|approvalCtx)\??\.get\??\.?\s*\(\s*['"]([^'"]+)['"]/g)) gets.push(match[1])
     // The platform access helper is the C2 spelling of the same optional probe.
-    for (const match of text.matchAll(/optionalPort\([^,]+,\s*['"]([^'"]+)['"]/g)) gets.push(match[1])
+    for (const match of text.matchAll(/optionalPort(?:From)?\([^,]+,\s*['"]([^'"]+)['"]/g)) gets.push(match[1])
     for (const match of text.matchAll(/\.(?:on|once)\s*\(\s*['"]([^'"]+\/[^'"]+)['"]/g)) subscriptions.push(match[1])
     for (const match of text.matchAll(/\bonEvent\([^,]+,\s*['"]([^'"]+\/[^'"]+)['"]/g)) subscriptions.push(match[1])
     for (const match of text.matchAll(/\bonEvent\([^,]+,\s*['"]([^'"]+\/[^'"]+)['"]\s*,\s*['"]([^'"]+)['"]/g)) subscriptionModes.set(match[1], match[2])
