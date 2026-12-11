@@ -568,8 +568,13 @@ export async function assembleDoctorInputs(ctx: Context, extras: {
     has: name => get(name) !== undefined,
     degraded: name => degradedNotes.find(note => note === name || note.startsWith(name + ' ')),
   })
+  // An OPTIONAL service that is simply not mounted is not a degraded platform;
+  // it stays visible in capability absence/notes. Only required absence and
+  // present-but-degraded services warn this row (cohort acceptance expects ok
+  // for a healthy install where an optional row is intentionally absent).
   const missingServices = [...capabilityReport.missing, ...capabilityReport.degraded]
     .filter(edge => edge.side === 'host')
+    .filter(edge => edge.status === 'missing' || edge.reason !== 'optional provider is not mounted')
     .map(edge => edge.status === 'degraded' && edge.reason !== undefined ? edge.service + ' (' + edge.reason + ')' : edge.service)
   const host = hostSurface(ctx)
   const hostMounted = host.available
