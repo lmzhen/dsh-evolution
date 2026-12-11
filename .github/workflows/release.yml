@@ -286,10 +286,73 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  capability-evidence:
+    name: capability evidence (tag)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [platform-line, pack, compat-check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: evolution-dist-pack
+          path: ${{ runner.temp }}/dist
+
+      - name: Capability graph diff vs previous tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^" 2>/dev/null || true)"
+          if [ -z "$BASE" ]; then
+            echo "capability-evidence: no previous tag; skipping graph diff"
+          else
+            node packages/scripts/verify-graph-diff.mjs "$BASE"
+          fi
+
+      - name: Review receipt binds this tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          RECEIPT=packages/scripts/review-receipt.json
+          if [ ! -f "$RECEIPT" ]; then
+            echo "capability-evidence: missing $RECEIPT (independent review artifact); release blocked" >&2
+            exit 1
+          fi
+          node packages/scripts/verify-review-receipt.mjs "$RECEIPT" --tag "$GITHUB_REF_NAME"
+
+      - name: Bind dist + tag + host readings
+        shell: bash
+        run: |
+          set -euo pipefail
+          HOST_READINGS=packages/scripts/host-readings.json
+          if [ ! -f "$HOST_READINGS" ]; then
+            echo "capability-evidence: missing $HOST_READINGS (real-host S1-S4); release blocked" >&2
+            exit 1
+          fi
+          node packages/scripts/evidence.mjs \
+            --dist "$RUNNER_TEMP/dist" \
+            --version "${RELEASE_VERSION#v}" \
+            --commit "$GITHUB_SHA" \
+            --tag "$GITHUB_REF_NAME" \
+            --host-readings "$HOST_READINGS" \
+            --out "$RUNNER_TEMP/capability-evidence.json"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: capability-evidence
+          path: ${{ runner.temp }}/capability-evidence.json
+          if-no-files-found: error
+          retention-days: 14
+
   publish:
     name: publish
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [platform-line, pack, compat-check, compat-check-node22, cohort-check, cohort-evidence, desktop-install, release-gates]
+    needs: [platform-line, pack, compat-check, compat-check-node22, cohort-check, cohort-evidence, capability-evidence, desktop-install, release-gates]
     runs-on: ubuntu-latest
     environment: npm-publish
     permissions:

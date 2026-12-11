@@ -60,16 +60,26 @@ const added = [...after].filter(edge => !before.has(edge)).sort()
 const removed = [...before].filter(edge => !after.has(edge)).sort()
 const decisionsDir = join(root, 'decisions')
 const decisions = existsSync(decisionsDir) ? readdirSync(decisionsDir).filter(name => name.endsWith('.md')).sort() : []
+// A pre-existing ADR file does not cover a NEW edge change: require a decision
+// file added or modified between the base revision and HEAD, with real content.
+let changedDecisions = []
+try {
+  changedDecisions = execFileSync('git', ['diff', '--name-only', base, '--', 'decisions'], { cwd: root, encoding: 'utf8' })
+    .split(/\r?\n/).filter(name => name.endsWith('.md'))
+} catch { changedDecisions = [] }
+const substantial = changedDecisions.filter(name => {
+  try { return readFileSync(join(root, name), 'utf8').trim().length >= 200 } catch { return false }
+})
 const changed = added.length + removed.length > 0
 const json = process.argv.includes('--json')
-if (json) console.log(JSON.stringify({ base, added, removed, decisions, changed }, null, 2))
+if (json) console.log(JSON.stringify({ base, added, removed, decisions, changedDecisions, substantial, changed }, null, 2))
 else {
   console.log('verify-graph-diff: base ' + base + ' → HEAD, ' + added.length + ' added / ' + removed.length + ' removed edge(s)')
   for (const edge of added) console.log('  + ' + edge)
   for (const edge of removed) console.log('  - ' + edge)
   console.log('  decisions: ' + (decisions.length === 0 ? 'none' : decisions.join(', ')))
 }
-if (changed && decisions.length === 0) {
-  console.error('verify-graph-diff: capability edges changed without a decisions/*.md ADR-lite entry')
+if (changed && substantial.length === 0) {
+  console.error('verify-graph-diff: capability edges changed but no decisions/*.md was added or modified since ' + base + ' (a pre-existing ADR does not cover a new change)')
   process.exit(1)
 }
