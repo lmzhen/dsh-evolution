@@ -44,12 +44,6 @@ const VALIDATION_GAPS = [
     expiry: '0.67.0',
     reason: 'DCR-43: evidence.mjs/review receipt/graph diff tag-job wiring, readings enrichment and negative tests land in G6.',
   },
-  {
-    id: 'C4-TOPOLOGY-COVERAGE',
-    owner: 'G5',
-    expiry: '0.67.0',
-    reason: 'per-edge mounted coverage requires 309 real boundary cases; G5 host/evidence matrix owns it; no generated empty tests.',
-  },
 ]
 const GAP_META = {
   configForms: { classification: 'C3 presentation / client seam', owner: 'G4' },
