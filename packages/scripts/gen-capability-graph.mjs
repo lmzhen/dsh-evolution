@@ -62,22 +62,10 @@ const VALIDATION_GAPS = [
     reason: 'DCR-43: evidence.mjs/review receipt/graph diff tag-job wiring, readings enrichment and negative tests land in G6.',
   },
   {
-    id: 'C4-PROBE-TABLE-RETIRE',
-    owner: 'G6',
-    expiry: '0.67.0',
-    reason: 'DCR-41: generate the probe table from platform d.ts + C1 capability, switch C3/N10/N10b, delete the hand-written table in G6.',
-  },
-  {
     id: 'C4-TOPOLOGY-COVERAGE',
     owner: 'G5',
     expiry: '0.67.0',
     reason: 'per-edge mounted coverage requires 309 real boundary cases; G5 host/evidence matrix owns it; no generated empty tests.',
-  },
-  {
-    id: 'C4-N32-N10B-RETIRE',
-    owner: 'G6',
-    expiry: '0.67.0',
-    reason: 'C4 validator runs alongside N32/N10b; deleting the old spelling rules and their fixtures belongs to the G6 old-path deletion.',
   },
   {
     id: 'C3-REPORT-EVENTS',
