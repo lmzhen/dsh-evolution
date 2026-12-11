@@ -1,0 +1,85 @@
+{
+  "face": "web",
+  "hostVersion": "0.2.2-rc.5",
+  "commit": "2b86f496677f031ddfe3c8eca05aaf4479d26c4c",
+  "familyVersion": "0.67.0",
+  "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
+  "spikes": [
+    {
+      "spike": "S1",
+      "verdict": "pass",
+      "commit": "2b86f496677f031ddfe3c8eca05aaf4479d26c4c",
+      "familyVersion": "0.67.0",
+      "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
+      "readings": {
+        "skillHistoryBytes": 21,
+        "skillHistoryRows": 0,
+        "readMs": [
+          7,
+          2,
+          9
+        ],
+        "threeReadsStable": true,
+        "ownerStatus": 200
+      }
+    },
+    {
+      "spike": "S2",
+      "verdict": "pass",
+      "commit": "2b86f496677f031ddfe3c8eca05aaf4479d26c4c",
+      "familyVersion": "0.67.0",
+      "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
+      "readings": {
+        "anonymous": 401,
+        "anonymousBody": "unauthorized",
+        "ownerDiagnostics": 200,
+        "diagnosticsReadMs": 39
+      }
+    },
+    {
+      "spike": "S3",
+      "verdict": "pass",
+      "commit": "2b86f496677f031ddfe3c8eca05aaf4479d26c4c",
+      "familyVersion": "0.67.0",
+      "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
+      "readings": {
+        "diagnosticsSchemaVersion": 2,
+        "facts": 7,
+        "runtime": 8,
+        "familyVersion": "0.67.0"
+      }
+    },
+    {
+      "spike": "S4",
+      "verdict": "pass",
+      "commit": "2b86f496677f031ddfe3c8eca05aaf4479d26c4c",
+      "familyVersion": "0.67.0",
+      "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
+      "readings": {
+        "hostRoutesSpec": "3 tests passed",
+        "s4HmrSpec": "2 tests passed",
+        "disposeReleasesRoutes": true,
+        "reApplyNoDuplicatePath": true,
+        "repeatedPrepareIdempotent": true
+      }
+    }
+  ],
+  "c2FaultInjection": {
+    "handlers": [
+      "sync-throw",
+      "async-reject"
+    ],
+    "hostAliveAfterFaults": true,
+    "diagnosticsAfterFaults": 200,
+    "log": [
+      "apply",
+      "sync-throw",
+      "async-reject"
+    ]
+  },
+  "c3ThreeFace": {
+    "textHasEvolutionStore": true,
+    "jsonAbsence": "evolutionStore:degraded",
+    "diagnosticsDetail": "缺少：evolutionStore (optional provider is not mounted)"
+  }
+}

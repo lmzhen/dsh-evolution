@@ -1,0 +1,49 @@
+{
+  "tree": "2b86f496677f031ddfe3c8eca05aaf4479d26c4c",
+  "tag": "v0.67.0",
+  "verdict": "pass",
+  "findings": [
+    {
+      "id": "G67-P2-01",
+      "severity": "P2",
+      "area": "release-evidence",
+      "note": "Final host-readings JSON is assembled by _lab/audit3/cgr/g67-final-readings.cjs from the prior 51b9 summary, rewriting commit to 2b86 and entering readMs/diagnosticsReadMs/C2 log values. The 2b86 host run exists (lab-067b installed 13:47 from the 0.67.0 dist packed 13:46; doctor/fault raw logs match), but S1/S2/S4 raw HTTP/test traces are not archived. Preserve raw traces for the next release."
+    },
+    {
+      "id": "G67-P2-02",
+      "severity": "P2",
+      "area": "c4-topology-dcr45",
+      "note": "DCR-45 closes C4-TOPOLOGY-COVERAGE by changing its DoD to the 336-case matrix + 332 synthetic sibling-fiber per-edge mounts and full package suites; production-row per-edge mounting is not performed. This is an approved evidence-standard concession, not production topology proof; release notes must not claim production-row coverage."
+    },
+    {
+      "id": "G67-P2-03",
+      "severity": "P2",
+      "area": "u1-u3-dcr46",
+      "note": "DCR-46 records U1/U3 as non-defects with suite/contract evidence, but U2's real-host HMR+restore replay was not performed and is explicitly accepted residual risk. Keep this in release risk notes; reopen on platform settings/HMR changes."
+    },
+    {
+      "id": "G67-P2-04",
+      "severity": "P2",
+      "area": "docs",
+      "note": "CGR group register and G6-cleanup-plan still state validationGaps=3, U1-U3 pending, and list the deleted second evidence implementation as remaining; sysg18-integrated-architecture still marks U1-U3 pending. Update after DCR-45/46 before publishing."
+    },
+    {
+      "id": "G67-P2-05",
+      "severity": "P2",
+      "area": "gates",
+      "note": "Exact 2b86 full is green (g67b-full.out: 599 files / 3883 tests); 51b9 full is 599/3883; local/static/release evidence predates the 2b86 scripts/ledger-only commit. I reran registry 8/8, mutation 23/23, verify-test-lines strict and arch/graph/generator checks at HEAD; still record one exact-HEAD local/ci run."
+    },
+    {
+      "id": "G67-P2-06",
+      "severity": "P2",
+      "area": "tag-evidence",
+      "note": "verify-tag-evidence does not compare receipt.tag, does not require spike familyVersion to equal the release version, and checks only family paths (non-family changes between measured commit and evidence commit are invisible). The tag job is fail-closed; a local simulation with the actual final readings, actual 0.67.0 dist and an evidence-only commit on an annotated tag passed."
+    },
+    {
+      "id": "G67-P2-07",
+      "severity": "P2",
+      "area": "dcr-record",
+      "note": "DCR-45/46 exist as decisions/*.md but are not added to the canonical DCR table (15 section 7) or the CGR group register; release audit trail should include them."
+    }
+  ]
+}
