@@ -1,49 +1,55 @@
 {
-  "tree": "2b86f496677f031ddfe3c8eca05aaf4479d26c4c",
+  "tree": "be89c96ab3b4e5828ead524f1d1a3b567abb6a90",
   "tag": "v0.67.0",
   "verdict": "pass",
   "findings": [
     {
-      "id": "G67-P2-01",
+      "id": "G67B-P2-01",
+      "severity": "P2",
+      "area": "symlink-fix",
+      "note": "walkSources now skips symlinks whose target is a file via statSync(p).isDirectory(); the CI failure was exactly this: gen-capability-graph --check recursed into upstream/packages/CLAUDE.md (symlink to a file) and readdirSync raised ENOTDIR. I reproduced old=ENOTDIR / new=0 on the same fixture shape. walkDts got the same guard but has no self-test; a dangling symlink still makes statSync throw ENOENT. No P0/P1."
+    },
+    {
+      "id": "G67B-P2-02",
+      "severity": "P2",
+      "area": "self-test",
+      "note": "The new self-test builds packages/CLAUDE.md as a symlink to a file and calls walkSources; on the unfixed code that call throws ENOTDIR (verified), so the self-test actually exercises the CI bug. It skips on EPERM/EACCES (Windows unprivileged runs); CI Linux executes it. It does not cover walkDts. Exact be89 full (g67c-full.out) is green: 599 files / 3883 tests; generator --self-test and --check are green at HEAD."
+    },
+    {
+      "id": "G67B-P2-03",
+      "severity": "P2",
+      "area": "evidence-provenance",
+      "note": "Host readings still come from the 2b86 host run and were relabeled to be89 by recommit-readings.cjs; the delta is packages/scripts/gen-capability-graph.mjs only, which is not packed. All 19 dist tarball sizes are unchanged from the prior pack and the activity tarball remains fe538c...e408, so the measured artifact is identical; no fresh host run at be89. Acceptable for this generator-only delta, but record the provenance."
+    },
+    {
+      "id": "G67B-P2-04",
+      "severity": "P2",
+      "area": "tag-move",
+      "note": "The public annotated tag v0.67.0 points at 846c (evidence commit) and its release run failed validate at guard-scripts > gen-capability-graph --check. npm has no 0.67.0 (latest 0.66.1) and there is no GitHub release; the publish job did not run. Moving the tag to the new evidence commit is acceptable as a pre-release correction: push main fast-forward, force-update the tag, rerun CI, and keep the old failed run/object out of release notes. If tag protection blocks force-update, delete/recreate; no consumer artifact exists."
+    },
+    {
+      "id": "G67B-P2-05",
       "severity": "P2",
       "area": "release-evidence",
-      "note": "Final host-readings JSON is assembled by _lab/audit3/cgr/g67-final-readings.cjs from the prior 51b9 summary, rewriting commit to 2b86 and entering readMs/diagnosticsReadMs/C2 log values. The 2b86 host run exists (lab-067b installed 13:47 from the 0.67.0 dist packed 13:46; doctor/fault raw logs match), but S1/S2/S4 raw HTTP/test traces are not archived. Preserve raw traces for the next release."
+      "note": "Prior provenance gap remains: the final S1/S2/S4 readings are summary values in g67-host-readings-final.json (assembled from the prior file), with raw HTTP/test traces not archived; S3/C2/C3 are backed by doctor/fault logs. Keep raw traces next release."
     },
     {
-      "id": "G67-P2-02",
-      "severity": "P2",
-      "area": "c4-topology-dcr45",
-      "note": "DCR-45 closes C4-TOPOLOGY-COVERAGE by changing its DoD to the 336-case matrix + 332 synthetic sibling-fiber per-edge mounts and full package suites; production-row per-edge mounting is not performed. This is an approved evidence-standard concession, not production topology proof; release notes must not claim production-row coverage."
-    },
-    {
-      "id": "G67-P2-03",
-      "severity": "P2",
-      "area": "u1-u3-dcr46",
-      "note": "DCR-46 records U1/U3 as non-defects with suite/contract evidence, but U2's real-host HMR+restore replay was not performed and is explicitly accepted residual risk. Keep this in release risk notes; reopen on platform settings/HMR changes."
-    },
-    {
-      "id": "G67-P2-04",
+      "id": "G67B-P2-06",
       "severity": "P2",
       "area": "docs",
-      "note": "CGR group register and G6-cleanup-plan still state validationGaps=3, U1-U3 pending, and list the deleted second evidence implementation as remaining; sysg18-integrated-architecture still marks U1-U3 pending. Update after DCR-45/46 before publishing."
+      "note": "CGR group register and G6-cleanup-plan still record the completed/pass state at 2b86 and the old tag evidence (g67-tag-evidence.json points at 846c); after the tag move update measured commit be89, tag target, and receipt v2. DCR-45/46 still exist only as decisions/*.md, not in the canonical DCR table."
     },
     {
-      "id": "G67-P2-05",
-      "severity": "P2",
-      "area": "gates",
-      "note": "Exact 2b86 full is green (g67b-full.out: 599 files / 3883 tests); 51b9 full is 599/3883; local/static/release evidence predates the 2b86 scripts/ledger-only commit. I reran registry 8/8, mutation 23/23, verify-test-lines strict and arch/graph/generator checks at HEAD; still record one exact-HEAD local/ci run."
-    },
-    {
-      "id": "G67-P2-06",
+      "id": "G67B-P2-07",
       "severity": "P2",
       "area": "tag-evidence",
-      "note": "verify-tag-evidence does not compare receipt.tag, does not require spike familyVersion to equal the release version, and checks only family paths (non-family changes between measured commit and evidence commit are invisible). The tag job is fail-closed; a local simulation with the actual final readings, actual 0.67.0 dist and an evidence-only commit on an annotated tag passed."
+      "note": "verify-tag-evidence still does not compare receipt.tag, does not require spike familyVersion to equal the release version, and only checks family paths; the tag job remains fail-closed, and CI pack byte-identity vs the locally measured dist still depends on the tag job."
     },
     {
-      "id": "G67-P2-07",
+      "id": "G67B-P2-08",
       "severity": "P2",
-      "area": "dcr-record",
-      "note": "DCR-45/46 exist as decisions/*.md but are not added to the canonical DCR table (15 section 7) or the CGR group register; release audit trail should include them."
+      "area": "accepted-risks",
+      "note": "Carried from the first receipt: DCR-45 closes C4-TOPOLOGY by DoD convergence to 336 matrix / 332 synthetic oracle plus package suites (not production-row per-edge); DCR-46 accepts U2 HMR+restore residual risk without real-host replay. Keep both in release risk notes."
     }
   ]
 }
