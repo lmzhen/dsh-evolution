@@ -11,7 +11,7 @@
  * Usage:
  *   node packages/scripts/gen-capability-graph.mjs [packagesRoot] [--check|--self-test]
  */
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -355,6 +355,24 @@ if (selfTest) {
   if (eventKeys.includes('req') || eventKeys.includes('next') || eventKeys.includes('this')) { console.error('self-test: event params leaked into keys', eventKeys); process.exit(1) }
   const inlineKeys = topLevelKeys('/** doc */ contextMenus: MenuService')
   if (!inlineKeys.includes('contextMenus')) { console.error('self-test: inline block comment dropped key', inlineKeys); process.exit(1) }
+  // A file symlink (the CI overlay links packages/CLAUDE.md) must not be walked
+  // as a directory; walkSources skips it instead of an ENOTDIR scandir.
+  const symlinkDir = mkdtempSync(join(tmpdir(), 'cgr-symlink-'))
+  try {
+    const target = join(symlinkDir, 'README.md')
+    const link = join(symlinkDir, 'packages')
+    writeFileSync(target, 'x')
+    mkdirSync(link)
+    try {
+      symlinkSync(target, join(link, 'CLAUDE.md'))
+      const found = walkSources(link)
+      if (found.length !== 0) { console.error('self-test: file symlink was walked as a source'); process.exit(1) }
+    } catch (error) {
+      if (error?.code !== 'EPERM' && error?.code !== 'EACCES') throw error
+    }
+  } finally {
+    rmSync(symlinkDir, { recursive: true, force: true })
+  }
   // Checked-in negative fixtures: a fake event/provider/scoped injection in source
   // must be visible to scanEntry, so a capability that omits it cannot pass by silence.
   const fixtureDir = mkdtempSync(join(tmpdir(), 'cgr-negative-'))
