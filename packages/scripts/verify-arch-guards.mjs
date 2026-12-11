@@ -580,6 +580,8 @@ function serviceReadViolationsFrom(serviceTableText, sources) {
         /\bctx\?\.([A-Za-z_$][\w$]*)/g,
         /\(\s*ctx\s+as\s+[^)]*\)\s*\.\s*([A-Za-z_$][\w$]*)/g,
         /\bctx\s*\[\s*['"]([A-Za-z_$][\w$]*)['"]\s*\]/g,
+        /\b[A-Za-z_$][\w$]*\s*\.\s*ctx\s*\.\s*([A-Za-z_$][\w$]*)/g,
+        /\(\s*[A-Za-z_$][\w$]*\.ctx\s+as\s+[^)]*\)\s*\.\s*([A-Za-z_$][\w$]*)/g,
       ]) {
         for (const match of line.matchAll(re)) names.add(match[1])
       }
@@ -2011,6 +2013,9 @@ const PROFILES_LITERAL_RE = /['"]profiles[\\/]/
       && serviceReadViolationsFrom("{ service: 'tools', feature: 'x', side: 'host' }", [{ rel: 'a/src/x.ts', text: "static inject = ['tools']\nconst t = ctx.tools" }]).length === 0
       && serviceReadViolationsFrom("{ service: 'tools', feature: 'x', side: 'host' }", [{ rel: 'a/src/x.ts', text: "const seat = ctx.get('tools')\n// ctx.tools in prose only" }]).length === 0
       && serviceReadViolationsFrom("{ service: 'fs', feature: 'x', side: 'host' }", [{ rel: 'a/src/x.ts', text: "const seat = (ctx as Context & { fs?: Seat }).fs" }]).some(message => message.includes('ctx.fs'))
+  && serviceReadViolationsFrom("{ service: 'tools', feature: 'x', side: 'host' }", [{ rel: 'a/src/x.ts', text: "const t = agent.ctx.tools" }]).some(message => message.includes('ctx.tools'))
+  && serviceReadViolationsFrom("{ service: 'tools', feature: 'x', side: 'host' }", [{ rel: 'a/src/x.ts', text: "const t = (agent.ctx as Context).tools" }]).some(message => message.includes('ctx.tools'))
+  && serviceReadViolationsFrom("{ service: 'tools', feature: 'x', side: 'host' }", [{ rel: 'a/src/x.ts', text: "export const inject = ['tools']\nconst t = agent.ctx.tools" }]).length === 0
       && serviceReadViolationsFrom("{ service: 'fs', feature: 'x', side: 'host' }", [{ rel: 'a/src/x.ts', text: "const seat = ctx['fs']" }]).some(message => message.includes('ctx.fs'))
       && serviceReadViolationsFrom("{ service: 'fs', feature: 'x', side: 'host' }", [{ rel: 'a/src/x.ts', text: "export const inject = ['fs']\nconst seat = (ctx as Context & { fs?: Seat }).fs" }]).length === 0
       && serviceReadViolationsFrom('// no table rows', []).length === 1],
