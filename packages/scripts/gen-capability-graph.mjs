@@ -135,7 +135,9 @@ function walkSources(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === '.release-staging' || entry.name === 'evolution' || entry.name === 'lib' || entry.name === 'dist' || entry.name === 'tests') continue
     const p = join(dir, entry.name)
-    if (entry.isDirectory() || entry.isSymbolicLink()) walkSources(p, out)
+    // A symlink may point at a FILE (the CI overlay links packages/CLAUDE.md);
+    // recursing into every symlink turned that file into an ENOTDIR scandir.
+    if (entry.isDirectory() || (entry.isSymbolicLink() && statSync(p).isDirectory())) walkSources(p, out)
     else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts') && p.split('\\').join('/').includes('/src/')) out.push(p)
   }
   return out
@@ -145,7 +147,7 @@ function walkDts(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === '.release-staging' || entry.name === 'evolution') continue
     const p = join(dir, entry.name)
-    if (entry.isDirectory()) walkDts(p, out)
+    if (entry.isDirectory() || (entry.isSymbolicLink() && statSync(p).isDirectory())) walkDts(p, out)
     else if (entry.name.endsWith('.d.ts') && p.split('\\').join('/').includes('/lib/types/')) out.push(p)
   }
   return out
