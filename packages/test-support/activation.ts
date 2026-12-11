@@ -6,9 +6,8 @@
  * finished and both state providers are registered. A suite that mounts a
  * medium consumer on a bare context (no store row) provides the same settled
  * answer here, so the consumer is not left PENDING and keeps the suite's existing
- * semantics. The first-start regression (`staged-promotion-first-start.spec.ts`)
- * deliberately does NOT use this helper: it mounts the real store row so the
- * promotion itself is exercised.
+ * semantics. The first-start regression suite mounts the real store row instead,
+ * so the promotion itself is exercised.
  *
  * This is not a mock of the activation oracle: `isStoreV2Active` still reads the
  * real marker. Only the "the store row has finished deciding" signal is supplied.

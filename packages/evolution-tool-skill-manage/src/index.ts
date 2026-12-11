@@ -441,9 +441,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // when `skill_manage` is actually available to the model — the DSH analogue
   // of Hermes' `if "skill_manage" in agent.valid_tool_names` condition).
   // systemPrompt is an OPTIONAL service (a host without it must still boot),
-  // so it is read via the soft `ctx.get` probe — unlike `approval`, a hard
-  // dependency declared in `inject`. The two styles are deliberate per
-  // dependency strength (M-7).
+  // read through the platform port. `evolutionApproval` is also optional-degraded
+  // in this row's capability contract (read via optionalPort), not a hard inject.
   // P2-13 (v16): the REAL upstream type (family-completes the v15 batch —
   // tool-memory was migrated, this call site was missed).
   const systemPrompt = (optionalPort(ctx, 'evolutionPlatform') as {

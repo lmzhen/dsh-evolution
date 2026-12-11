@@ -183,10 +183,7 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
       return await doctorFact()
     },
   }
-  const mergeContext = ctx as unknown as { provide?: (name: string, value: unknown) => void }
-  if (typeof mergeContext.provide === 'function') {
-    ;(mergeContext as unknown as { provide(name: string, value: unknown): void }).provide('evolutionMerge', mergeService)
-  }
+  ctx.provide('evolutionMerge', mergeService)
   registerHostRoutes(ctx, audit => makeMergeRoutes({
     getSource: () => source,
     retrievalStatus: async () => {
