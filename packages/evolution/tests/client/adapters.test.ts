@@ -319,3 +319,10 @@ test('adapters: merge.view normalizes the flat four counts, active rows, expired
   assert.deepEqual(bare.expired, [])
   assert.equal(bare.degraded.length, 0)
 })
+
+test('adapters: empty suppressed names object yields no ghost row (G5 real-host P2)', () => {
+  const list = normalizeCurator({ status: { paused: false }, suppressed: { names: [], version: null, future: false } })
+  assert.deepEqual(list.suppressed, [])
+  const map = normalizeCurator({ suppressed: { version: null, future: false, alpha: { reason: 'dup' } } })
+  assert.deepEqual(map.suppressed.map(item => item.name), ['alpha'])
+})

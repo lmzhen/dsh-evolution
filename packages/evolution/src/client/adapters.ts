@@ -295,7 +295,7 @@ function suppressedFrom(raw: unknown): CuratorSuppressedView[] {
   const record = asRecord(raw)
   if (record === undefined) return []
   const entries = asArray(record.names)
-  if (entries.length > 0) {
+  if (Array.isArray(record.names)) {
     return entries.map((item): CuratorSuppressedView => {
       if (typeof item === 'string') return { name: item }
       const entry = asRecord(item)
@@ -305,7 +305,7 @@ function suppressedFrom(raw: unknown): CuratorSuppressedView[] {
       return { name, ...(reason === undefined ? {} : { reason }), ...(at === undefined ? {} : { at }) }
     })
   }
-  return Object.entries(record).filter(([name]) => name !== 'version' && name !== 'future').map(([name, value]): CuratorSuppressedView => {
+  return Object.entries(record).filter(([name]) => name !== 'version' && name !== 'future' && name !== 'names').map(([name, value]): CuratorSuppressedView => {
     const detail = asRecord(value)
     const reason = detail === undefined ? (typeof value === 'string' ? value : undefined) : firstString(detail, ['reason', 'why'])
     const at = detail === undefined ? undefined : firstNumber(detail, ['at', 'since', 'suppressedAt'])
