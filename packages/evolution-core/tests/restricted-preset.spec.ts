@@ -2,13 +2,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   composeRestrictedPresetDefinition,
-  type PresetDocumentLike,
-  type PresetRegistryLike,
+  type PresetDocument,
+  type PresetRegistryPort,
 } from '../src/composition/restricted-preset.ts'
 import { disposeRestrictedPreset, ensureRestrictedPreset, restrictedPresetState } from '../src/composition/ensure.ts'
 import { MAINTAINER_PRESET_ID, REVIEWER_PRESET_ID, RESTRICTED_TOOLS_ROW_ID } from '../src/composition/preset-ids.ts'
 
-const PARENT: PresetDocumentLike = {
+const PARENT: PresetDocument = {
   agentPreset: 'standard',
   content: [
     '- id: persona',
@@ -26,7 +26,7 @@ function fakeRegistry() {
   let releases = 0
   let failRead = false
   let failRegister = false
-  const registry: PresetRegistryLike = {
+  const registry: PresetRegistryPort = {
     async readDocument(id: string) {
       if (failRead) throw new Error('read-boom')
       if (id !== 'standard') throw new Error('not-found')
@@ -46,7 +46,7 @@ function fakeRegistry() {
   }
 }
 
-function fakeCtx(registry: PresetRegistryLike | undefined) {
+function fakeCtx(registry: PresetRegistryPort | undefined) {
   const cleanups: Array<() => void> = []
   return {
     ctx: {
@@ -97,7 +97,7 @@ describe('ensureRestrictedPreset lifecycle (G2-S5 skeleton)', () => {
     const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve })
     const registered: Array<{ readonly plugins?: readonly { readonly id?: string; readonly config?: { readonly allow?: readonly string[] } }[] }> = []
     let registers = 0
-    const registry: PresetRegistryLike = {
+    const registry: PresetRegistryPort = {
       async readDocument() { return PARENT },
       async register(definition) {
         registers += 1

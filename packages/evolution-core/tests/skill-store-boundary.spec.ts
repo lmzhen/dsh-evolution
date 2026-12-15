@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadMutations } from '@deepseek-ai/dsh-evolution-core'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { fakeIo } from '@deepseek-ai/dsh-evolution-test-support/fake-io'
 import { deadLockBody } from '@deepseek-ai/dsh-evolution-test-support/lock-fixtures'
 const SKILL = '---\nname: boundary-skill\ndescription: Boundary test skill.\n---\n\n# Boundary\n\nKeep me.\n'
@@ -180,7 +180,7 @@ describe('V14 name-guard unification and archive metadata', () => {
 
   it('P2-9: a failed .archive-reason write does not abort the archive or skip its audit', async () => {
     const base = fakeIo()
-    const io: EvolutionIoLike & { files: Map<string, string> } = {
+    const io: EvolutionIo & { files: Map<string, string> } = {
       ...base,
       files: base.files,
       async writeText(path, content) {
@@ -245,7 +245,7 @@ describe('V15 write-boundary closures', () => {
     // fakeIo has NO transact; layer one on top with the transact contract
     // (read -> task -> write, null deletes) so the P2-9 lock path runs.
     const base = fakeIo()
-    const io: EvolutionIoLike & { files: Map<string, string> } = {
+    const io: EvolutionIo & { files: Map<string, string> } = {
       ...base,
       files: base.files,
       async transact(path, task) {
@@ -351,7 +351,7 @@ describe('V17 lock-probe and lock-sweep precision', () => {
     // v17 fix refuses there instead of overwriting the winner.
     const base = fakeIo()
     let concurrentCreated = false
-    const io: EvolutionIoLike & { files: Map<string, string> } = {
+    const io: EvolutionIo & { files: Map<string, string> } = {
       ...base,
       files: base.files,
       async exists(path) {

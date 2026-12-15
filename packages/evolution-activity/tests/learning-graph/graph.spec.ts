@@ -45,7 +45,7 @@ describe('learning graph', () => {
 
   it('V27 INS-04: one unreadable skill file drops its edges instead of the whole graph', async () => {
     const root = await tempHome('dsh-graph-ins04-')
-    const skillsRoot = join(root, 'skills')
+    const skillsRoot = join(root, 'evolution', 'skills')
     const healthy = '---\nname: healthy-skill\ndescription: healthy\n---\n\nBody.\n'
     const broken = '---\nname: broken-skill\ndescription: broken\n---\n\nBody.\n'
     await mkdir(join(skillsRoot, 'healthy-skill'), { recursive: true })
@@ -53,6 +53,8 @@ describe('learning graph', () => {
     await writeFile(join(skillsRoot, 'healthy-skill', 'SKILL.md'), healthy, 'utf8')
     await writeFile(join(skillsRoot, 'broken-skill', 'SKILL.md'), broken, 'utf8')
     const ctx = new Context()
+
+    ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
     let handler: GraphHandler | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
     ctx.provide('skillUsage', {
@@ -88,12 +90,14 @@ describe('learning graph', () => {
 
   it('T2-V2/A27: `/graph` and `graph delete` see the SAME set — the tree decides membership', async () => {
     const root = await tempHome('dsh-graph-a27-')
-    const skillsRoot = join(root, 'skills')
+    const skillsRoot = join(root, 'evolution', 'skills')
     // A skill directory created BY HAND (no family API call): the usage sidecar has never heard of it.
     const handMade = '---\nname: hand-made\ndescription: written by hand\n---\n\nBody.\n'
     await mkdir(join(skillsRoot, 'hand-made'), { recursive: true })
     await writeFile(join(skillsRoot, 'hand-made', 'SKILL.md'), handMade, 'utf8')
     const ctx = new Context()
+
+    ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
     let handler: GraphHandler | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
     // ...and the reverse: a sidecar record whose skill is NOT in the tree.
@@ -303,8 +307,10 @@ describe('learning graph', () => {
 
   it('F-10: the /graph directory caps its node block on a large usage set', async () => {
     const root = await tempHome('evo-graph-cap-')
-    const skillsRoot = join(root, 'skills')
+    const skillsRoot = join(root, 'evolution', 'skills')
     const ctx = new Context()
+
+    ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
     const names = Array.from({ length: 250 }, (_, i) => `cap-skill-${String(i).padStart(3, '0')}`)
     // T2-V2/A27: the node set comes from the TREE, so a large-set fixture has to put the skills on disk.
     for (const name of names) {
@@ -344,6 +350,9 @@ describe('learning graph', () => {
       await writeFile(join(configuredRoot, 'demo-skill', 'SKILL.md'), '---\nname: demo-skill\ndescription: Configured root demo.\n---\n\nConfigured-root body.\n', 'utf8')
 
       const ctx = new Context()
+
+
+      ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
       let handler: GraphHandler | undefined
       ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
       ctx.provide('skillUsage', {
@@ -362,6 +371,7 @@ describe('learning graph', () => {
       expect(found.text).not.toContain('不存在')
 
       const ctxDefault = new Context()
+      ctxDefault.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
       let defaultHandler: typeof handler
       ctxDefault.provide('commands', captureCommands((definition) => { defaultHandler = definition as typeof handler }))
       ctxDefault.provide('skillUsage', {
@@ -386,11 +396,13 @@ describe('learning graph', () => {
 
   it('V4-13: a no-op graph edit (byte-equivalent content) does not bump the patch counter, a real edit does', async () => {
     const root = await tempHome('evo-graph-noop-')
-    const skillDir = join(root, 'skills', 'demo-skill')
+    const skillDir = join(root, 'evolution', 'skills', 'demo-skill')
     await mkdir(skillDir, { recursive: true })
     const content = '---\nname: demo-skill\ndescription: Demo skill.\n---\n\n# Demo\n\nbody\n'
     await writeFile(join(skillDir, 'SKILL.md'), content, 'utf8')
     const ctx = new Context()
+
+    ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
     let handler: GraphHandler | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
     let recordCalls = 0
@@ -422,10 +434,12 @@ describe('learning graph', () => {
     const root = await tempHome('evo-graph-n1-')
     // v30 GRAPH-03: the staging pre-check requires the target to EXIST —
     // stage the skill the tests edit/delete.
-    const skillsDir = join(root, 'skills', 'demo-skill')
+    const skillsDir = join(root, 'evolution', 'skills', 'demo-skill')
     await mkdir(skillsDir, { recursive: true })
     await writeFile(join(skillsDir, 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill.\n---\n\nbody\n', 'utf8')
     const ctx = new Context()
+
+    ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
     let handler: GraphHandler | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
     ctx.provide('skillUsage', {
@@ -461,13 +475,15 @@ describe('learning graph', () => {
   it('E-3 (v18): /graph edit forwards the platform session policy to the approval request', async () => {
     const root = await tempHome('evo-graph-e3-')
     const ctx = new Context()
+
+    ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
     let handler: GraphHandler | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
     ctx.provide('skillUsage', { report: async () => new Map<string, unknown>() })
     ctx.provide('memory', { read: async () => [], applyBatch: async () => ({ ok: true, message: 'ok' }) })
     ctx.provide('evolutionIo', { provider: () => nodeEvolutionIo() })
     // v30 GRAPH-03: the staging pre-check requires the target to exist.
-    const skillsDir = join(root, 'skills', 'demo-skill')
+    const skillsDir = join(root, 'evolution', 'skills', 'demo-skill')
     await mkdir(skillsDir, { recursive: true })
     await writeFile(join(skillsDir, 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill.\n---\n\nbody\n', 'utf8')
     // The PLATFORM approval service is the single source of the session
@@ -489,10 +505,12 @@ describe('learning graph', () => {
     const root = await tempHome('evo-graph-n1d-')
     // v30 GRAPH-03: the staging pre-check requires the target to EXIST —
     // stage the skill the tests edit/delete.
-    const skillsDir = join(root, 'skills', 'demo-skill')
+    const skillsDir = join(root, 'evolution', 'skills', 'demo-skill')
     await mkdir(skillsDir, { recursive: true })
     await writeFile(join(skillsDir, 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill.\n---\n\nbody\n', 'utf8')
     const ctx = new Context()
+
+    ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
     let handler: GraphHandler | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
     ctx.provide('skillUsage', {
@@ -523,10 +541,12 @@ describe('learning graph', () => {
     const root = await tempHome('evo-graph-n1m-')
     // v30 GRAPH-03: the staging pre-check requires the target to EXIST —
     // stage the skill the tests edit/delete.
-    const skillsDir = join(root, 'skills', 'demo-skill')
+    const skillsDir = join(root, 'evolution', 'skills', 'demo-skill')
     await mkdir(skillsDir, { recursive: true })
     await writeFile(join(skillsDir, 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill.\n---\n\nbody\n', 'utf8')
     const ctx = new Context()
+
+    ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
     let handler: GraphHandler | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
     ctx.provide('skillUsage', {
@@ -567,10 +587,12 @@ describe('learning graph', () => {
     const root = await tempHome('evo-graph-n1mr-')
     // v30 GRAPH-03: the staging pre-check requires the target to EXIST —
     // stage the skill the tests edit/delete.
-    const skillsDir = join(root, 'skills', 'demo-skill')
+    const skillsDir = join(root, 'evolution', 'skills', 'demo-skill')
     await mkdir(skillsDir, { recursive: true })
     await writeFile(join(skillsDir, 'SKILL.md'), '---\nname: demo-skill\ndescription: Demo skill.\n---\n\nbody\n', 'utf8')
     const ctx = new Context()
+
+    ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
     let handler: GraphHandler | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
     ctx.provide('skillUsage', {
@@ -601,6 +623,8 @@ describe('learning graph', () => {
     // the memory edit case above.
     await tempHome('evo-graph-delmem-')
     const ctx = new Context()
+
+    ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
     let handler: GraphHandler | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
     ctx.provide('skillUsage', { report: async () => new Map<string, unknown>() })
@@ -636,6 +660,8 @@ describe('learning graph', () => {
   it('P1-13: a graph edit of a NOT-YET-EXISTING skill is refused before staging', async () => {
     await tempHome('evo-graph-absent-')
     const ctx = new Context()
+
+    ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
     let handler: GraphHandler | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
     ctx.provide('skillUsage', { report: async () => new Map<string, unknown>() })
@@ -662,11 +688,13 @@ describe('learning graph', () => {
   // still be pinned, or the widened sentinel would have traded one hole for another).
   it('P1-13: a graph edit of an EXISTING skill stages its content hash', async () => {
     const root = await tempHome('evo-graph-anchored-')
-    const skillsDir = join(root, 'skills', 'live-skill')
+    const skillsDir = join(root, 'evolution', 'skills', 'live-skill')
     await mkdir(skillsDir, { recursive: true })
     const body = '---\nname: live-skill\ndescription: Live skill.\n---\n\nbody\n'
     await writeFile(join(skillsDir, 'SKILL.md'), body, 'utf8')
     const ctx = new Context()
+
+    ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
     let handler: GraphHandler | undefined
     ctx.provide('commands', captureCommands((definition) => { handler = definition as typeof handler }))
     ctx.provide('skillUsage', { report: async () => new Map<string, unknown>() })

@@ -41,6 +41,7 @@ export const CAPABILITY_SERVICES: readonly CapabilityServiceRow[] = Object.freez
   { service: 'pluginInventory', feature: "the plugin inventory view", side: 'host', kind: 'platform', required: false },
   { service: 'pluginManager', feature: "the platform plugin and preset surfaces this report reads", side: 'host', kind: 'platform', required: false },
   { service: 'profileContext', feature: "writing the agent-preset row into a profile patch", side: 'host', kind: 'platform', required: false },
+  { service: 'ptcRuntime', feature: "PTC review program execution through the platform runtime", side: 'host', kind: 'platform', required: false },
   { service: 'remote.credentials', feature: "the settings page credential-remote section (optional client seat)", side: 'client', kind: 'platform', required: false },
   { service: 'sessionProjections', feature: "the domain-owned session units", side: 'host', kind: 'platform', required: false },
   { service: 'settings', feature: "the settings user layer and the params view", side: 'host', kind: 'platform', required: false },

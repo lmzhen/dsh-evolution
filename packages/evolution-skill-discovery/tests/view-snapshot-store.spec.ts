@@ -1,9 +1,9 @@
 // @tier ci-only
 import { expect, it } from 'vitest'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { ViewSnapshotStore } from '../src/index.ts'
 
-function io(): EvolutionIoLike {
+function io(): EvolutionIo {
   const files = new Map<string, string>()
   return {
     readText: async path => files.get(path) ?? null,
@@ -55,7 +55,7 @@ it('S1-03: the session snapshot index is capped, keeping the newest sessions', a
 it('B4: a failed put is not a frozen legacy session and can be retried', async () => {
   const base = io()
   let fail = true
-  const flaky: EvolutionIoLike = {
+  const flaky: EvolutionIo = {
     ...base,
     writeText: async (path, content) => {
       if (fail) throw new Error('disk full')

@@ -10,13 +10,13 @@ import { optionalPortFrom, settingsPort } from '@deepseek-ai/dsh-evolution-platf
 // by `vendor/hmr/src/index.ts`. The probes are capability checks — absence degrades a feature and
 // `/evolution doctor` reports it.
 import type { Context, Volatile } from '@deepseek-ai/cordis'
-import { homeFenceFrom, isProcessAlive, isStoreV2Active, liveStoreService, newRunRegistry, createRunStorePort, evolutionHome, type EvolutionIoLike, type EvolutionErrorId, type RunRegistry } from '@deepseek-ai/dsh-evolution-core'
+import { homeFenceFrom, isProcessAlive, isStoreV2Active, liveStoreService, newRunRegistry, createRunStorePort, evolutionHome, type EvolutionIo, type EvolutionErrorId, type RunRegistry } from '@deepseek-ai/dsh-evolution-core'
 import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import { assembleDoctorInputs } from './doctor-view.ts'
 import { makeDiagnosticsRoutes } from './diagnostics-route.ts'
 import z from '@deepseek-ai/schemastery'
 import type { CommandInvocation, CommandResult, ContextFormed } from '@deepseek-ai/dsh-evolution-platform/contract'
-import { effectiveSessionPolicy, type ApprovalLike } from '@deepseek-ai/dsh-evolution-approval'
+import { effectiveSessionPolicy, type ApprovalContract } from '@deepseek-ai/dsh-evolution-approval'
 import { commandsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 // 0.2.x replaced the shared `{ kind: 'plugin', plugin }` source with a merge-extensible
 // map: each producer declares its own kind in its own module, and there is no shared
@@ -121,7 +121,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // R-P1-1: the run index medium (MVCC port vs. guarded legacy runs.json) is
   // decided here; wait for the store row's settled activation answer first.
   ctx.inject(['evolutionIo', 'evolutionActivationReady'], (ioCtx) => {
-    const ioRegistry = ioCtx.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+    const ioRegistry = ioCtx.get('evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
     if (!ioRegistry) return
     const home = evolutionHome()
     const io = ioRegistry.provider()
@@ -169,7 +169,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   ctx.inject(['commands'], (commandCtx) => {
     // V27 G5.2: the platform's own `Context.commands` augmentation + its
     // `CommandDefinition` type are the contract here (previously a local
-    // `CommandRuntimeLike { register(definition: unknown) }` and a hand-written
+    // a `CommandRuntime`-shaped `{ register(definition: unknown) }` and a hand-written
     // `CommandInvocation`, which silenced every upstream shape change: adding a
     // required member to the definition or the invocation failed to compile
     // nowhere in this family). `@deepseek-ai/dsh-commands` is a declared peer,
@@ -223,7 +223,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         // update / patch / delete / write_file / remove_file / restructure /
         // pin / unpin), so there is nothing to stage: the honest answer is to
         // refuse and name the two ways out, never to bypass silently.
-        const approval = (optionalPortFrom(ctx, 'evolutionApproval') as ApprovalLike | undefined)
+        const approval = (optionalPortFrom(ctx, 'evolutionApproval') as ApprovalContract | undefined)
         const unreplayableWriteRefusal = (what: string): CommandResult | undefined => {
           if (approval === undefined) return undefined
           const session = invocationAgent?.session
@@ -390,7 +390,12 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     }), { locale: () => resolveHostLocale(ctx) }),
   ])
   void (async () => {
-    const loader = (ctx.root as { loader?: { await?(): Promise<unknown> } }).loader
+    // Cordis 4.2 moved the root off `ctx.root` onto the `cordis.root` symbol;
+    // reading the property directly throws before this plugin can activate.
+    const root = (ctx as unknown as Record<symbol, unknown>)[Symbol.for('cordis.root')] as
+      | { loader?: { await?(): Promise<unknown> } }
+      | undefined
+    const loader = root?.loader
     try { await loader?.await?.() } catch { /* the loader reports its own failure; ours only needs a moment to try */ }
     runMigrationOnce()
   })()

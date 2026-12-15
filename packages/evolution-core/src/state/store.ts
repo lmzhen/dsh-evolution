@@ -9,7 +9,7 @@
  * @module @deepseek-ai/dsh-evolution-core/state/store
  */
 
-import type { EvolutionIoLike } from '../io.ts'
+import type { EvolutionIo } from '../io.ts'
 import {
   emptyStateDocument,
   parseStateDocument,
@@ -22,7 +22,7 @@ import {
 export type { StoredReviewState } from './document.ts'
 
 export interface StateStoreOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   /** Evolution home (the parent of `state/`); defaults to `evolutionHome()`. */
   readonly home?: string
   /** Override the store file path; used by migration/fixture tests. */
@@ -34,7 +34,7 @@ export type StateStoreSnapshot = StateDocumentSnapshot
 
 /** Validate and publish a complete store image. The write is create-if-absent:
  * an existing store is never overwritten by a migration. */
-export async function writeStateStoreSnapshot(io: EvolutionIoLike, path: string, snapshot: StateStoreSnapshot): Promise<void> {
+export async function writeStateStoreSnapshot(io: EvolutionIo, path: string, snapshot: StateStoreSnapshot): Promise<void> {
   const document: StateDocument = { ...emptyStateDocument(), ...snapshot }
   const text = serializeStateDocument(document)
   // Parsing our own image catches a migration source that produced a bad record
@@ -55,7 +55,7 @@ export function parseStateStoreImage(text: string): StateStoreSnapshot {
 }
 
 /** Read a validated store image; a corrupt store fails loud. */
-export async function readStateStoreSnapshot(io: EvolutionIoLike, path: string): Promise<StateStoreSnapshot> {
+export async function readStateStoreSnapshot(io: EvolutionIo, path: string): Promise<StateStoreSnapshot> {
   return snapshotStateDocument(await readStateDocument(io, path))
 }
 

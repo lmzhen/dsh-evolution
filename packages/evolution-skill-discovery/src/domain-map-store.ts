@@ -1,4 +1,4 @@
-import { isRecord, makeSerialQueue, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { isRecord, makeSerialQueue, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { DomainMapSnapshot, DomainMapStore, DomainMapWrite, DomainNode, SkillDomainEdge } from './domain-map.ts'
 import { fileDiscoveryMedium, type DiscoveryTextMedium } from './discovery-medium.ts'
 
@@ -101,7 +101,7 @@ export class DomainMapFileStore implements DomainMapStore {
   private readonly medium: DiscoveryTextMedium
   private readonly now: () => number
   private readonly fence: DiscoveryFence | undefined
-  constructor(io: EvolutionIoLike, path: string, now: () => number = Date.now, fence?: DiscoveryFence, medium?: DiscoveryTextMedium) {
+  constructor(io: EvolutionIo, path: string, now: () => number = Date.now, fence?: DiscoveryFence, medium?: DiscoveryTextMedium) {
     this.medium = medium ?? fileDiscoveryMedium(io, path)
     this.now = now
     this.fence = fence

@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-evolution-platform",
   "description": "The platform adapter and hand-written family contract surface for the dsh-evolution family",
-  "version": "0.67.0",
+  "version": "0.68.0",
   "publishConfig": {
     "access": "public"
   },
@@ -33,10 +33,6 @@
     "./values": {
       "types": "./lib/types/values.d.ts",
       "default": "./lib/values.js"
-    },
-    "./review-child": {
-      "types": "./lib/types/review-child.d.ts",
-      "default": "./lib/review-child.js"
     },
     "./package.json": "./package.json",
     "./contract": {
@@ -73,11 +69,13 @@
     "@deepseek-ai/dsh-llm": "workspace:^",
     "@deepseek-ai/dsh-scope": "workspace:^",
     "@deepseek-ai/dsh-session": "workspace:^",
+    "@deepseek-ai/dsh-settings": "workspace:^",
     "@deepseek-ai/dsh-skill": "workspace:^",
     "@deepseek-ai/dsh-storage-domain": "workspace:^",
     "@deepseek-ai/dsh-subagent": "workspace:^",
     "@deepseek-ai/dsh-system-prompt": "workspace:^",
     "@deepseek-ai/dsh-tools": "workspace:^",
+    "@deepseek-ai/dsh-user-questions": "workspace:^",
     "@deepseek-ai/dsh-working-directory": "workspace:^"
   }
 }

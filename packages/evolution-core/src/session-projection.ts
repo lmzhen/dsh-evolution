@@ -3,7 +3,7 @@
  *
  * 0.2.x deprecates the synchronous log reads (`Session.snapshotEvents` — "existing logic may
  * remain unmigrated for now, but new calls are prohibited",
- * `core/session/src/index.ts:639-658`) and drives DOMAIN-OWNED units instead: a registered unit
+ * `packages/core/session-store/src/index.ts:321`) and drives DOMAIN-OWNED units instead: a registered unit
  * folds every committed event once, the runtime service owns the handle and the registry, and a
  * reader asks that service for the current state. Each unit here carries exactly what one pure
  * family reader derives from a log, so that reader keeps its pure form and gains a

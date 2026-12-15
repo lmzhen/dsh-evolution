@@ -6,7 +6,7 @@
  * A body failure still produces a failed report (unless the report itself cannot be written).
  */
 import type {
-  EvolutionIoLike,
+  EvolutionIo,
   RunHandle,
   RunKind,
   RunStage,
@@ -51,7 +51,7 @@ export interface MergeRunReportDraft {
 }
 
 export interface WithMergeRunOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly registry: MergeRegistryPort
   readonly command: MergeRunCommand
@@ -88,7 +88,7 @@ function emptyDraft(reason: string): MergeRunReportDraft {
   }
 }
 
-export async function retryMergeReport(io: EvolutionIoLike, home: string, report: MergeReport): Promise<string> {
+export async function retryMergeReport(io: EvolutionIo, home: string, report: MergeReport): Promise<string> {
   return await writeMergeReport(io, home, report)
 }
 

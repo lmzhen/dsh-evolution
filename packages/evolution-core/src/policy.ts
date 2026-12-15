@@ -7,7 +7,7 @@
 import { asRecord } from './guards.ts'
 import { Service } from '@deepseek-ai/cordis'
 import type { Context as CordisContext } from '@deepseek-ai/cordis'
-import type { Context as HostContext } from '@deepseek-ai/cordis/src/context.ts'
+import type { Context as HostContext } from '@deepseek-ai/cordis'
 
 type Context = CordisContext & HostContext
 import { toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'

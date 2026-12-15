@@ -1,4 +1,4 @@
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { writeUnitEvidence, writeUnitReceipt } from '@deepseek-ai/dsh-evolution-core/write'
 import type { UnitTransaction } from '../../src/unit-protocol.ts'
 import type { CommitPort } from '../../src/commit-execute.ts'
@@ -12,7 +12,7 @@ type CommitMergeResult = Awaited<ReturnType<NonNullable<CommitPort['commitMerge'
  * back as a durable commit.
  */
 export interface LegacyUnitStore {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
 }
 

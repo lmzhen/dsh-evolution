@@ -3,7 +3,7 @@ export default {
   name: 'curator',
   entries: {
     'evolution-curator': {
-      requires: ['evolutionActivationReady', 'evolutionIo'],
+      requires: ['evolutionActivationReady', 'evolutionIo', 'evolutionSkillRootReady'],
       optional: {
         'evolutionMutationAuthority': { policy: 'optional-degraded', reason: 'evolutionMutationAuthority is an optional probe in this row', severity: 'info' },
         'evolutionPolicy': { policy: 'optional-degraded', reason: 'evolutionPolicy is an optional probe in this row', severity: 'info' },

@@ -24,6 +24,7 @@ export const CAPABILITY_EVENT_EDGES: readonly CapabilityEventEdge[] = Object.fre
   {"package":"evolution-activity","row":"evolution-replay","event":"evolution/plan-applied","direction":"consume","mode":"emit","policy":"advisory"},
   {"package":"evolution-activity","row":"evolution-replay","event":"evolution/review-completed","direction":"consume","mode":"emit","policy":"advisory"},
   {"package":"evolution-commands","row":"evolution-commands","event":"evolution/skills-refresh","direction":"emit"},
+  {"package":"evolution-core","row":"evolution-core-runtime","event":"agent/pre-step","direction":"consume","mode":"waterfall","policy":"advisory"},
   {"package":"evolution-core","row":"evolution-core-runtime","event":"agent-preset/selected","direction":"consume","mode":"emit","policy":"advisory"},
   {"package":"evolution-core","row":"evolution-core-runtime","event":"agent/created","direction":"consume","mode":"serial","policy":"advisory"},
   {"package":"evolution-core","row":"evolution-core-runtime","event":"agent/disposed","direction":"consume","mode":"emit","policy":"advisory"},

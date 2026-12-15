@@ -17,7 +17,7 @@ import { withPlatformFileLock } from '../concurrency/index.ts'
 import { evolutionHome, evolutionRoot } from '../state-store.ts'
 import { memoryRoot } from '../memory-store.ts'
 import { suppressedFile, usageFile } from '../usage.ts'
-import type { EvolutionIoLike } from '../io.ts'
+import type { EvolutionIo } from '../io.ts'
 import { readStateStoreSnapshot, type StateStoreSnapshot, type StoredReviewState } from './store.ts'
 import { emptyStateDocument } from './document.ts'
 import { StoreKernel } from '../store/store-kernel.ts'
@@ -40,7 +40,7 @@ import {
 } from './index.ts'
 
 export interface StateMigrationOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   /** Evolution home; defaults to `evolutionHome()`. */
   readonly home?: string
   /** Count and validate only; write neither store nor marker. */
@@ -138,7 +138,7 @@ export async function migrateStateToV2(ctx: Context, options: StateMigrationOpti
 }
 
 /** Discard a v2 head that was published without an active marker; it was never authoritative. */
-async function discardUnactivatedStateV2(io: EvolutionIoLike, home: string): Promise<void> {
+async function discardUnactivatedStateV2(io: EvolutionIo, home: string): Promise<void> {
   const headPath = join(home, 'store-v2', 'head.json')
   if (await io.exists(headPath)) await io.remove(headPath)
   for (const dir of ['commits', 'objects']) {
@@ -393,7 +393,7 @@ export interface StateV2RevertResult {
  * operator can inspect them; they are simply not selected. Writes made while v2
  * was active are not backfilled into legacy files by this function.
  */
-export async function revertStateToLegacy(ctx: Context, options: { readonly io: EvolutionIoLike; readonly home?: string; readonly now?: () => number }): Promise<StateV2RevertResult> {
+export async function revertStateToLegacy(ctx: Context, options: { readonly io: EvolutionIo; readonly home?: string; readonly now?: () => number }): Promise<StateV2RevertResult> {
   const home = options.home ?? evolutionHome()
   const current = readStoreActivation(home)
   if (current === null) throw new Error('evolution-state-migrate-v2: there is no v2 activation to revert')

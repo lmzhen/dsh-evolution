@@ -2,7 +2,7 @@ import { readTextOrNull } from './read-probe.ts'
 /** 1b-1 additive read view; the production row writer stays in state.ts until 1b-2. */
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { ensureMergeDir, readStateReadiness, mergeStatePath, StateBlockedError } from './state-bootstrap.ts'
 import { transactIo } from '@deepseek-ai/dsh-evolution-core'
 import { backupEpoch } from './backup.ts'
@@ -32,7 +32,7 @@ export interface NormalizeResult {
 }
 
 /** Read-only 1b-1 bypass. It does not normalize, back up, or write state. */
-export async function readPairLedger(io: EvolutionIoLike, home: string): Promise<PairLedgerRead> {
+export async function readPairLedger(io: EvolutionIo, home: string): Promise<PairLedgerRead> {
   const ready = await readStateReadiness(io, home)
   if (!ready.ok) throw new StateBlockedError(ready)
   let header: { ledgerVersion?: unknown; migration?: unknown } = {}
@@ -52,7 +52,7 @@ export async function readPairLedger(io: EvolutionIoLike, home: string): Promise
 }
 
 /** 1b-2a write skeleton. Production stays on the v3 gate until 1b-2b. */
-export function pairLedger(io: EvolutionIoLike, home: string, fence?: { run<T>(body: () => Promise<T>): Promise<T> }): PairLedger {
+export function pairLedger(io: EvolutionIo, home: string, fence?: { run<T>(body: () => Promise<T>): Promise<T> }): PairLedger {
   return {
     read: () => readPairLedger(io, home),
     transact: async fn => {
@@ -68,7 +68,7 @@ export function pairLedger(io: EvolutionIoLike, home: string, fence?: { run<T>(b
 }
 
 /** v3-to-v4 normalize: backup -> production stage adopt -> v4 state. Not called in 1b-2a. */
-export async function normalizePairLedger(io: EvolutionIoLike, home: string): Promise<NormalizeResult> {
+export async function normalizePairLedger(io: EvolutionIo, home: string): Promise<NormalizeResult> {
   // A fresh profile has no merge/ directory; the state lock and the state file
   // both need it. This is bootstrap protocol, not a second state medium.
   await ensureMergeDir(home)
@@ -101,7 +101,7 @@ export async function normalizePairLedger(io: EvolutionIoLike, home: string): Pr
 }
 
 /** Read schema4 rows only; no legacy projection. */
-export async function readPairLedgerV4(io: EvolutionIoLike, home: string): Promise<{ readonly rows: readonly V4Row[]; readonly revision: string } | null> {
+export async function readPairLedgerV4(io: EvolutionIo, home: string): Promise<{ readonly rows: readonly V4Row[]; readonly revision: string } | null> {
   const raw = await readTextOrNull(io, mergeStatePath(home))
   if (raw === null) return null
   const state = parseV4State(raw)

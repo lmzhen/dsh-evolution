@@ -9,7 +9,7 @@
  *
  * @module @deepseek-ai/dsh-evolution-core/store/activation-guard
  */
-import type { EvolutionIoLike } from '../io.ts'
+import type { EvolutionIo } from '../io.ts'
 import { transactIo } from '../io.ts'
 import { isStoreV2Active } from '../state/activation.ts'
 
@@ -27,7 +27,7 @@ export interface ActivationGuardOptions {
   readonly path?: (path: string) => boolean
 }
 
-export function guardLegacyActivation(base: EvolutionIoLike, home: string, options: ActivationGuardOptions = {}): EvolutionIoLike {
+export function guardLegacyActivation(base: EvolutionIo, home: string, options: ActivationGuardOptions = {}): EvolutionIo {
   const activeAtBind = isStoreV2Active(home)
   const guarded = (path: string): boolean => options.path?.(path) ?? true
   const assert = (path: string): void => {

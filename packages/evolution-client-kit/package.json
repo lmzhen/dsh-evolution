@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-evolution-client-kit",
   "description": "Shared browser seams and lifecycle for the evolution family sidebar panels",
-  "version": "0.67.0",
+  "version": "0.68.0",
   "private": false,
   "publishConfig": {
     "access": "public"
@@ -79,11 +79,11 @@
   "license": "MIT",
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:^",
-    "react": "^18.2.0"
+    "react": "^19.0.0"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:^",
-    "@types/react": "~18.3.1",
-    "react": "^18.2.0"
+    "@types/react": "^19.0.0",
+    "react": "^19.0.0"
   }
 }

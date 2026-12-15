@@ -20,7 +20,7 @@ describe('registerEvolutionTool', () => {
     const register = vi.fn(() => () => {})
     ctx.provide('tools', { register, guard: vi.fn(), restrict: vi.fn(), get: vi.fn() } as never)
     const dispose = registerEvolutionTool(ctx, definition)
-    expect(register).toHaveBeenCalledWith(definition, undefined)
+    expect(register).toHaveBeenCalledWith(definition)
     expect(dispose).toBeTypeOf('function')
   })
 })

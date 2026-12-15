@@ -29,7 +29,7 @@
 
 import { withWrite } from './concurrency/index.ts'
 import { join } from 'node:path'
-import { transactIo, type EvolutionIoLike } from './io.ts'
+import { transactIo, type EvolutionIo } from './io.ts'
 import { isPresent, isUnknown, probeText } from './probe.ts'
 import { contentHash } from './mutations.ts'
 import { graphemeCount, truncateGraphemes } from './text-metrics.ts'
@@ -646,7 +646,7 @@ export function contentRetentionFeedback(input: RetentionFeedbackInput): string 
  * @param name - the skill name.
  * @returns the versions; an absent or unreadable index reads as empty (never a throw).
  */
-export async function loadVersions(root: string, io: EvolutionIoLike, name: string): Promise<SkillVersion[]> {
+export async function loadVersions(root: string, io: EvolutionIo, name: string): Promise<SkillVersion[]> {
   const file = historyIndexFile(root, name)
   // N36 (group-5 sweep): three-state. A failed read is not "this skill has no history" — the bytes may
   // be there and unreadable, and serving that as empty is what made a broken store look empty. This read
@@ -668,7 +668,7 @@ export async function loadVersions(root: string, io: EvolutionIoLike, name: stri
  * @param v - the version number.
  * @returns the content, or null when the version or its blob cannot be read (never '').
  */
-export async function loadVersionContent(root: string, io: EvolutionIoLike, name: string, v: number): Promise<string | null> {
+export async function loadVersionContent(root: string, io: EvolutionIo, name: string, v: number): Promise<string | null> {
   const versions = await loadVersions(root, io, name)
   const entry = versions.find(candidate => candidate.v === v)
   if (entry === undefined) return null
@@ -699,7 +699,7 @@ export interface HistoryFence {
 
 export async function recordVersions(
   root: string,
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   input: VersionRecordInput,
   keep: number,
   fence?: HistoryFence,

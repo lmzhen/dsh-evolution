@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import type { EvolutionIoLike } from './io.ts'
+import type { EvolutionIo } from './io.ts'
 import { isPresent, isUnknown, probeList, probeText } from './probe.ts'
 import type { ProposalView } from './proposal-view.ts'
 import { evolutionHome } from './state-store.ts'
@@ -22,7 +22,7 @@ export function proposalReportName(proposal: ProposalView): string {
  * @param dir - reports directory (tests pass a temp dir).
  * @returns the written path.
  */
-export async function writeProposalReport(io: EvolutionIoLike, proposal: ProposalView, dir = proposalReportDir()): Promise<string> {
+export async function writeProposalReport(io: EvolutionIo, proposal: ProposalView, dir = proposalReportDir()): Promise<string> {
   const path = join(dir, proposalReportName(proposal))
   await io.writeText(path, JSON.stringify(proposal))
   return path
@@ -86,7 +86,7 @@ function isProposal(value: unknown): value is ProposalView {
  * @param limit - newest rows to return.
  * @returns valid proposals, newest filename first.
  */
-export async function readProposalReport(io: EvolutionIoLike, id: string, dir = proposalReportDir()): Promise<ProposalView | null> {
+export async function readProposalReport(io: EvolutionIo, id: string, dir = proposalReportDir()): Promise<ProposalView | null> {
   const raw = await probeText(io, join(dir, proposalReportName({ id } as ProposalView)))
   if (!isPresent(raw)) return null
   try {
@@ -95,7 +95,7 @@ export async function readProposalReport(io: EvolutionIoLike, id: string, dir = 
   } catch { return null }
 }
 
-export async function readProposalReports(io: EvolutionIoLike, dir = proposalReportDir(), limit = 10): Promise<ProposalView[]> {
+export async function readProposalReports(io: EvolutionIo, dir = proposalReportDir(), limit = 10): Promise<ProposalView[]> {
   const listed = await probeList(io, dir)
   if (isUnknown(listed) || !isPresent(listed)) return []
   const names = listed.value.filter(name => name.startsWith('extract-proposal-') && name.endsWith('.json'))

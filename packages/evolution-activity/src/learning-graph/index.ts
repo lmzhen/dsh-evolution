@@ -15,9 +15,9 @@ import { isPresent, isUnknown, authorityFrom, runWriteGates, skillWriteGateConte
 import { type WriteOrigin } from '@deepseek-ai/dsh-evolution-core/skills'
 import { commandsPort, optionalPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { CommandInvocation, CommandResult } from '@deepseek-ai/dsh-evolution-platform/contract'
-import { effectiveSessionPolicy, type ApprovalLike } from '@deepseek-ai/dsh-evolution-approval'
+import { effectiveSessionPolicy, type ApprovalContract } from '@deepseek-ai/dsh-evolution-approval'
 import z from '@deepseek-ai/schemastery'
-import { errorText, SKILL_NAME_RE, contentHash, evolutionIoAdapter, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { errorText, SKILL_NAME_RE, contentHash, evolutionIoAdapter, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { relatedSkillNames } from '@deepseek-ai/dsh-evolution-core/skills'
 import { resolveExecOrigins, newSkillLibrary, skillTreeDigest, type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 
@@ -27,7 +27,7 @@ import { resolveExecOrigins, newSkillLibrary, skillTreeDigest, type SkillLibrary
  * origin or foreground staging. The caller still checks the runner.
  */
 function willStageApproval(
-  approval: ApprovalLike,
+  approval: ApprovalContract,
   sessionPolicy: string | undefined,
   origins: { readonly approval?: string },
 ): boolean {
@@ -274,7 +274,7 @@ export async function resolveGraphNode(
     : { ok: false, message: check.message ?? `Memory ${parsed.source}[${parsed.index}] 不可用。` }
 }
 
-interface MemoryLike {
+interface MemoryBatchWriter {
   read(target: 'memory' | 'user'): Promise<string[]>
   applyBatch(target: 'memory' | 'user', operations: Array<{ action: 'replace' | 'remove'; old_text: string; facts?: string }>): Promise<{ ok: boolean; message: string }>
 }
@@ -285,10 +285,11 @@ interface MemoryLike {
  * staged `args` use the skill_manage runner's shape so the runner tool-skill-
  * manage registers for `kind: 'skill'` replays them on approve.
  */
-// 0.3.19 (W1.2): ApprovalLike is imported from evolution-approval (the one
+// 0.3.19 (W1.2): ApprovalContract is imported from evolution-approval (the one
 // authoritative consumer shape) instead of this local view.
 
 export const name = 'evolution-learning-graph'
+export const inject = ['evolutionSkillRootReady']
 
 export interface Config {
   /** V10-11 (P2-7): skill tree root for graph reads/edits; empty (default)
@@ -400,8 +401,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           ctx.logger.warn(message)
         }
         const usageService = optionalPort(ctx, 'skillUsage') as { report(): Promise<ReadonlyMap<string, { use_count?: number; pinned?: boolean }>> } | undefined
-        const memoryService = optionalPort(ctx, 'memory') as MemoryLike | undefined
-        const ioService = optionalPort(ctx, 'evolutionIo') as { provider(): EvolutionIoLike } | undefined
+        const memoryService = optionalPort(ctx, 'memory') as MemoryBatchWriter | undefined
+        const ioService = optionalPort(ctx, 'evolutionIo') as { provider(): EvolutionIo } | undefined
         if (!usageService || !memoryService || !ioService) return err('skill-usage、memory 或 evolution-io 服务未挂载。')
         const usage = usageService
         const memory = memoryService
@@ -587,7 +588,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           readonly execute: (origins: GraphOrigins) => Promise<{ readonly ok: boolean; readonly message: string; readonly noop?: boolean }>
           readonly onCommitted?: (result: { readonly ok: boolean; readonly message: string; readonly noop?: boolean }) => Promise<void>
         }): Promise<{ kind: 'success' | 'error'; text: string }> {
-          const approval = optionalPort(ctx, 'evolutionApproval') as ApprovalLike | undefined
+          const approval = optionalPort(ctx, 'evolutionApproval') as ApprovalContract | undefined
           // P3-38 (v14)/A4: origins resolve through the core SINGLE source
           // (`resolveExecOrigins`), which also reads the v37 review-channel
           // session mark; the direct and staged paths use this same value.

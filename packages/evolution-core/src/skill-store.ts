@@ -1,37 +1,19 @@
 /**
  * Skill library management for the self-evolution plugin.
  *
- * Skills live under `$DSH_HOME/skills` (`~/.dsh/skills` by default), matching
- * the default dsh skill-filesystem user root. The plugin only manages skills
+ * Family-managed skills live under `$DSH_HOME/evolution/skills` (DCR-01);
+ * the platform skill-filesystem user root `$DSH_HOME/skills` is left to native
+ * skills. The plugin only manages skills
  * it created unless a `.hermes-managed` marker opts a skill in. Archival is a
  * move to `.archive/` — never a hard delete.
  *
- * ## Concurrency discipline (OPT-09, 2026-09) — read before adding a mutator
+ * ## Concurrency discipline — read before adding a mutator
  *
- * Three primitives, three distinct jobs (they compose, they do not replace
- * each other):
- *
- * 1. **In-process serial queue** (`this.serial`, makeSerialQueue) — orders
- *    whole-tree mutations and legacy `runSerial` callers. Per-skill
- *    create/update/patch/setPinned are ordered by `withTarget(name)` plus
- *    `withMutationLock` and the per-directory write lock, NOT by this queue;
- *    the old header listed them and taught a locking model the code does not use.
- *    NON-reentrant: a callback must never call a public method that wraps
- *    itself in `this.serial` (archive/restoreFromArchive deliberately do not).
- * 2. **Per-directory write lock** (io.ts LOCK_*) — cross-process mutual
- *    exclusion plus in-process crash ownership (tickets, takeover). Checked
- *    with `supportDirsUnlistable` before any destructive move (archive/restore/
- *    snapshot); held inside transactIo by byte writers.
- * 3. **CAS baseline (`expected:`)** — any read whose bytes feed a later write
- *    must either live inside the serial section that commits the write, or
- *    carry its plan-time bytes as `expected` so the commit fails closed on
- *    drift (V8-11 / V24-01). A read outside the serial section WITHOUT a
- *    baseline is a lost-update bug; this file's history is the test suite.
- *
- * Known residuals (deliberate, documented at their sites): the archive commit
- * re-check narrows but does not close the pin race (OPT-06); snapshotAll
- * re-probes after its copies so a mid-copy writer demotes to `skipped`
- * (OPT-07); the movers' probe→rename window is owned by the io.ts protocol.
+ * Three primitives, three jobs: (1) in-process serial queue (`this.serial`),
+ * non-reentrant, orders whole-tree mutations; (2) per-directory write lock
+ * (io.ts LOCK_*) for cross-process exclusion; (3) CAS `expected:` baseline for
+ * reads whose bytes feed a later write (V8-11 / V24-01). Snapshots re-probe
+ * after copy (OPT-07); the movers' probe→rename window belongs to io.ts.
  */
 
 import { basename, dirname, join, relative, resolve } from 'node:path'
@@ -40,13 +22,12 @@ import { createHash } from 'node:crypto'
 import { authorityFrom, type WriteAuthority } from './write-authority.ts'
 import { resolveCitations } from './citations.ts'
 import { scanContentThreats, type ScanOptions } from './threats.ts'
-import { isReviewChannelSession } from './review-channel.ts'
 import { currentReviewContext } from './review-context.ts'
-import { isCommittedWarning, nodeEvolutionIo, transactIo, type EvolutionIoLike } from './io.ts'
+import { nodeEvolutionIo, transactIo, type EvolutionIo } from './io.ts'
 import { appendEvolutionEvent, eventsFile } from './evolution-events.ts'
-import { isAbsent, isPresent, isUnknown, probeAbsent, probeList, probeMtime, probePresent, probeReason, probeText, probeUnknown, type Probe } from './probe.ts'
-import { evolutionHome, evolutionRoot } from './state-store.ts'
-import { DEFAULT_ARCHIVE_RETENTION_POLICY, DEFAULT_CITATION_POLICY, DEFAULT_REFERENCE_REWRITE_POLICY, DEFAULT_SKILL_LIMITS, DEFAULT_SUPPORT_FILE_CHAR_POLICY } from './limits.ts'
+import { isPresent, isUnknown, probeAbsent, probeList, probePresent, probeReason, probeText, probeUnknown, type Probe } from './probe.ts'
+import { evolutionHome } from './state-store.ts'
+import { DEFAULT_CITATION_POLICY, DEFAULT_REFERENCE_REWRITE_POLICY, DEFAULT_SKILL_LIMITS } from './limits.ts'
 import type { SkillLimits } from './limits.ts'
 import { applyReferenceRewrite, describeReferenceRewrite, planReferenceRewrite, planRehoming } from './reference-rewrite.ts'
 import { exceedsContentLimit, joinFrontmatter, normalizeFrontmatter, parseFrontmatter, shrinksOverLimit, splitFrontmatter, validateFrontmatter } from './frontmatter.ts'
@@ -55,7 +36,6 @@ import { isContainedRelativePath, resolveUnder } from './path-guard.ts'
 import { FUZZY_MAX_PATTERN_CHARS, FUZZY_MAX_WORK, trimPatternBoundaries, fuzzyPatch } from './fuzzy-match.ts'
 import { makeSerialQueue } from './serial.ts'
 import { supportRefs } from './support-refs.ts'
-import { selectSections } from './section-selection.ts'
 import { appendMarkdownBlock, appendPointerBlocks, pointerBlockLines, projectRestructure, rewriteCitationsToFile, validateRestructureTarget, type RestructurePlan, type SkillRestructureMove } from './restructure-plan.ts'
 import { UnitKernel, fileMutationLock, type MutationLockPort, type MutationResult, type TreeChangeOp, type UnitKernelHooks, type UnitKernelOptions } from './unit-kernel.ts'
 import { mutationLockFrom } from './mutation-authority.ts'
@@ -74,7 +54,7 @@ import { skillNamespaceKey, type SkillTarget } from './skill-observation.ts'
 import { SkillTargetLocks } from './skill-target-locks.ts'
 import { SkillRootGate } from './skill-root-gate.ts'
 import { revisionFingerprint, revisionSupportDigest, type RevisionAnchor, type RevisionFile } from './skill-revision.ts'
-import { type ChangeSummary, type UnitHead, clipChangeSummary, contentRetentionFeedback, DEFAULT_SKILL_WRITE_SUMMARY_CHARS, HISTORY_DIR, loadVersionContent, loadVersions, normalizeChangeSummary, recordVersions, type HistoryFence, type RecordedVersions, type SkillVersion } from './skill-history.ts'
+import { type ChangeSummary, type UnitHead, clipChangeSummary, contentRetentionFeedback, DEFAULT_SKILL_WRITE_SUMMARY_CHARS, loadVersionContent, loadVersions, normalizeChangeSummary, recordVersions, type HistoryFence, type RecordedVersions, type SkillVersion } from './skill-history.ts'
 import { fileSkillSidecars, getRecord, storeSkillSidecars, type SkillSidecars } from './usage.ts'
 import { assessStructureHealth, DEFAULT_HEALTH_THRESHOLDS, lintBody, type SkillHealthAssessment, type SkillHealthThresholds } from './skill-health.ts'
 import { CONTENT_SPLIT_HINT, DEFAULT_SKILL_VERSION_KEEP, PROTECTED_BUILTIN_SKILLS, SKILL_NAME_RE, SUPPORT_DIRS, WIN32_RESERVED_DEVICE_NAMES } from './constants.ts'
@@ -103,555 +83,36 @@ import { emitEvolution, type EvolutionSkillMutatedEvent } from './events.ts'
 // G3a: process-local sequence so two tree changes in one millisecond still get distinct unit ids.
 let nextUnitSeq = 0
 
-export interface SkillSummary {
-  name: string
-  description: string
-  path: string
-  protectedBy: string | null
-  /** A1-17 (v18): the marker probe itself failed (EACCES/EIO), so "no marker"
-   * cannot be told apart from "directory unreadable". Consumers must treat this
-   * as protected, never as unprotected.
-   * v41: this flag and `protectedBy` ARE the read three-state —
-   * (null, false) = no marker, (X, false) = present, (_, true) = unreadable.
-   * Read them together, never this flag alone; it is a published field, so the
-   * encoding stays (core's `Probe<T>` is for internal decisions, not for this
-   * contract). */
-  protectionUnknown: boolean
-  managed: boolean
-  /** E-11 (v18): the frontmatter `whenToUse` routing hint, published so the
-   * platform catalog keeps it while this provider shadows the upstream
-   * filesystem provider. Absent when the frontmatter has none. */
-  whenToUse?: string
-  /** v35 C11: the whole SKILL.md body, present only for
-   * {@link SkillLibrary.list} calls that pass `{ withContent: true }`. A consumer
-   * that needs both the summary fields and the body (tree hashing, enrichment,
-   * drift scans) saves the second per-skill read; the default stays body-free so
-   * the common listing does not hold a whole tree in memory. */
-  content?: string
-  /** T2-07/A22: the parsed frontmatter record, present only for
-   * {@link SkillLibrary.list} calls that pass `{ withFrontmatter: true }`. The
-   * listing parses the file it already read, so a consumer that derives a policy
-   * from frontmatter (the catalog’s invocation map) shares that ONE read instead
-   * of paying a second per-skill read. Absent when the file carries no parseable
-   * frontmatter — the same posture as its description. */
-  frontmatter?: Record<string, unknown>
-}
-
-/**
- * Stage-time anchor for a full-content write (v35 C9): the sha256 the caller read
- * when it staged the plan, or `absent` when the target did not exist then. The
- * library compares it against the bytes it reads INSIDE the write's own lock — the
- * same read the write commits — so a concurrent writer landing between staging and
- * commit is refused instead of silently overwritten.
- */
-export type WriteAnchor = { readonly sha256: string } | { readonly absent: true }
-
-/**
- * What the write lock observed about an anchor target.
- * - `match`: the anchor holds; the write proceeds.
- * - `drift`: the target exists with different bytes.
- * - `missing`: the target does not exist (an `absent` anchor `match`es this).
- */
-export type AnchorVerdict = 'match' | 'drift' | 'missing'
-
-/**
- * Evaluate a stage-time anchor against the bytes a locked read observed.
- * @param anchor - the caller's anchor, or `undefined` for an unanchored write.
- * @param current - the bytes the write lock read (`null` = the target is absent).
- * @returns `match` when the write may proceed, otherwise the refusal verdict.
- */
-export function anchorVerdict(anchor: WriteAnchor | undefined, current: string | null): AnchorVerdict {
-  if (anchor === undefined) return 'match'
-  if ('absent' in anchor) return current === null ? 'match' : 'drift'
-  if (current === null) return 'missing'
-  return contentHash(current) === anchor.sha256 ? 'match' : 'drift'
-}
-
-/**
- * Build the refusal for a skill write whose anchor did not hold. The wording is
- * the library's own; a caller with staged-replay wording (the skill tool, the
- * review plan) re-words it from {@link SkillActionResult.anchor}.
- * @param name - the skill name the refusal names.
- * @param verdict - the non-matching verdict.
- * @returns the refusal result (nothing was written).
- */
-function anchorRefusal(name: string, verdict: Exclude<AnchorVerdict, 'match'>): SkillActionResult {
-  return {
-    ok: false,
-    stale: true,
-    anchor: verdict,
-    message: verdict === 'missing'
-      ? `技能「${name}」不存在。`
-      : `技能 "${name}" 在读取之后被改动过；为避免覆盖更新的内容，本次写入被拒绝。`,
-  }
-}
-
-/**
- * Build the refusal for a support-file write/remove whose anchor did not hold.
- * @param name - the owning skill name.
- * @param filePath - the support-file path inside the skill.
- * @param verdict - the non-matching verdict.
- * @returns the refusal result (nothing was written or removed).
- */
-/**
- * Refusal for a target the locked read could not verify at all (EISDIR, an
- * unreadable file). A staged replay reports "could not be verified" instead of
- * propagating an exception: nothing was read, so nothing can have been written.
- * @param name - the owning skill name.
- * @param filePath - the support-file path, or `null` for the skill body.
- * @returns the refusal result.
- */
-function anchorUnverifiable(name: string, filePath: string | null): SkillActionResult {
-  return {
-    ok: false,
-    stale: true,
-    anchor: 'drift',
-    message: filePath === null
-      ? `无法读取技能 "${name}" 以校验暂存内容。`
-      : `无法读取技能 "${name}" 的支撑文件 "${filePath}" 以校验暂存内容。`,
-  }
-}
-
-function anchorRefusalFile(name: string, filePath: string, verdict: Exclude<AnchorVerdict, 'match'>): SkillActionResult {
-  return {
-    ok: false,
-    stale: true,
-    anchor: verdict,
-    message: verdict === 'missing'
-      ? `文件「${filePath}」不在技能「${name}」里。`
-      : `技能 "${name}" 的支撑文件 "${filePath}" 在读取之后被改动过；为避免覆盖更新的内容，本次写入被拒绝。`,
-  }
-}
-
-/**
- * v43 S2-14 (FLOW2-1/flow-3): the target could not be READ at all — EISDIR, an
- * unreadable file, a failing backend. `io.readText` returns null only for a
- * genuinely missing path and throws for everything else, so a raw errno used to
- * escape `update` / `patch` / `write_file` to the model while the remove path had
- * classified the same condition since A-5 (v15). Structured refusal, nothing
- * written.
- *
- * @param label - `name` or `name/filePath`, as the caller's surface names it.
- * @param error - the read failure.
- * @returns the refusal result.
- */
-function unreadableTarget(label: string, error: unknown): SkillActionResult {
-  const code = (error as NodeJS.ErrnoException | undefined)?.code
-    ?? (typeof error === 'string' && error.startsWith('EISDIR') ? 'EISDIR' : undefined)
-  const detail = code === 'EISDIR'
-    ? 'the path is a DIRECTORY, not a file'
-    : error instanceof Error ? error.message : String(error)
-  return { ok: false, message: `读不出「${label}」：${detail}。没有写入任何内容。` }
-}
-
-export interface SkillActionResult {
-  ok: boolean
-  message: string
-  /**
-   * Machine refusal code, when the mutator knows one. The approval replay maps
-   * `SKILL_STALE_VERSION` to a re-stageable refusal; everything else stays a
-   * generic replay failure. Only refusals that a caller can act on differently
-   * carry one; absent means "no typed reason".
-   */
-  code?: string
-  path?: string
-  /** Frontmatter keys auto-quoted for catalog-loadable YAML (0.3.11) — set
-   * only when the write path modified the block. */
-  normalizedFrontmatterFields?: string[]
-  /** 0.3.18 (E-68): patch produced byte-identical content (old===new) — no
-   * write, no audit, no mutation event; callers must not count a patch. */
-  noop?: boolean
-  /** Set when the caller passed a {@link WriteAnchor} that the locked read did
-   * not satisfy: nothing was written. Carries {@link SkillActionResult.anchor}
-   * so a caller with staged-replay wording can translate it (v35 C9). */
-  stale?: true
-  /** The locked read's verdict for the caller's anchor. */
-  anchor?: AnchorVerdict
-  /** Committed bytes of this write; null for a removal. */
-  after?: string | null
-  /** Non-fatal degradations the caller must surface (C1-05: content history not recorded). */
-  warnings?: readonly string[]
-}
-
-/**
- * One incremental section edit: replace a whole H2 content area or an exact sub-block.
- */
-export interface SkillSectionEdit {
-  /** Exact `##` heading title (without the leading `## `). */
-  heading: string
-  /** Optional inclusive content anchors; both must be provided together. */
-  start?: string
-  end?: string
-  /** Replacement content (without the `##` heading line for a whole-section edit). */
-  content: string
-}
-
-/** F-20 (v18): the character rule shared by support-file names and snapshot
- * `extras/` entry names. The two exported names used to carry the same literal
- * independently; both now derive from this one. */
-const SUPPORT_ENTRY_NAME_RE = /^[a-z0-9][a-z0-9._-]*$/
-
-/** Extra file name carried inside a snapshot's `extras/` directory. */
-export const SNAPSHOT_EXTRA_NAME_RE = SUPPORT_ENTRY_NAME_RE
-
-/** An opaque side file stored under a snapshot's `extras/` (curator state etc.). */
-export interface SnapshotExtra {
-  name: string
-  content: string
-}
-
-/** Normalized manifest of a skills snapshot. */
-export interface SnapshotManifest {
-  reason: string
-  createdAt: string
-  /** Active skill names at snapshot time. */
-  skills: string[]
-  /** V25-05 (v25): skills that were SKIPPED by the write-lock probe at
-   * snapshot time (a live byte-writer held them) — they are NOT in the
-   * snapshot directory and are NOT restored by a whole-tree restore, which
-   * clears the live tree and copies back only `skills`. Consumers must
-   * surface this list; restore reports it in its result message. Absent
-   * (empty) on pre-0.3.67 manifests. */
-  skipped: string[]
-  /** Co-copied sidecar file names (usage/suppression). */
-  sidecars: string[]
-  /** Whether `.archive/` was co-copied; absent on legacy manifests (do not touch archive on restore). */
-  hasArchive?: boolean
-  /** Extras declared under `extras/`; only these names are ever read back. */
-  extras: string[]
-}
-
-/** Who is writing: a foreground user-directed tool call, or the autonomous review/curator pipeline. */
-export type WriteOrigin = 'foreground' | 'subagent' | 'background_review'
-
-/** Options for `SkillLibrary.archive`. The absorbed-into name and the archival reason are distinct fields. */
-export interface ArchiveOptions {
-  /** Umbrella skill this one was consolidated into; when set it must exist (consolidate semantics). */
-  absorbedInto?: string
-  /** Human-readable reason written to `.archive-reason`; default derives from `absorbedInto`. */
-  reason?: string
-  /** Permit archiving a bundled skill (curator prune-builtins only; hub-installed and pinned stay protected). */
-  allowBundled?: boolean
-  /** Unit shared with the rest of a multi-skill transaction (merge). */
-  unitId?: string
-  /** Cross-skill landmark for the unit; a merge source names the target. */
-  unitHead?: UnitHead
-}
-
-/** One multi-skill merge commit: target body + support files, with the source names it absorbs. */
-export interface CommitMergePlan {
-  /** The merge UnitTransaction already holds the home fence; nested tree writes must not re-acquire it. */
-  readonly nested?: boolean
-  readonly runId?: string
-  /** The unit transaction id; history must record this exact id for undo. */
-  readonly unitId?: string
-  readonly target: string
-  /** Whether the target already exists. The caller planned this; commit re-checks it. */
-  readonly targetExists: boolean
-  readonly sources: readonly string[]
-  readonly body: string
-  readonly supportFiles: readonly { readonly path: string; readonly content: string }[]
-  /** Plan-time target body; null for a create. */
-  readonly expectedTargetBody: string | null
-  readonly expectedSourceBodies: readonly { readonly name: string; readonly body: string }[]
-  /** Stage limits snapshot; absent uses the deployed store limits. */
-  readonly limits?: import('./limits.ts').SkillLimits
-  readonly targetRevision?: RevisionAnchor
-  readonly sourceRevisions?: Readonly<Record<string, RevisionAnchor>>
-  readonly supportDigest?: string
-  readonly origin: WriteOrigin
-  readonly summary: string
-  /** Real write-phase callback used by UnitTransaction; not persisted. */
-  readonly onPhase?: (phase: 'target-pending' | 'target-applied' | 'target-written' | 'source-archiving' | 'sources-archived' | 'support-pending' | 'unit-written', detail?: { source?: string }) => void | Promise<void>
-  /** Phase-boundary cancellation; checked before target/source writes. */
-  readonly signal?: AbortSignal
-  /** Tree-fence guard; checked before every tree/source write. */
-  readonly assertFence?: () => Promise<boolean>
-}
-
-export interface CommitMergeResult {
-  readonly ok: boolean
-  readonly message: string
-  /** Typed refusal kind for the revision CAS (target/source/support changed after the plan). */
-  readonly code?: 'target-changed' | 'source-changed' | 'support-changed'
-  readonly unitId?: string
-  readonly targetPath?: string
-  readonly archived?: readonly string[]
-  /** One per skill written: target + each source. */
-  readonly mutations?: number
-  /** The commit landed, but a post-commit fence step failed (M3-04). */
-  readonly degraded?: boolean
-}
-
-export function skillsRoot(env: NodeJS.ProcessEnv = process.env): string {
-  // V9-05 (0.3.51): single resolver — evolutionRoot() holds the ONLY
-  // DSH_HOME empty/whitespace fallback; the old bare `||` here resolved
-  // `DSH_HOME=" "` to a CWD-relative " /skills" sidecar.
-  return join(evolutionRoot(env), 'skills')
-}
-
-/** 0.3.18 (S4.1, E-30): the ONE root resolution for every member that reads
- * the skills tree — tool-skill-manage / evolution-skill-catalog / skill-usage
- * / evolution-learning-graph used to each resolve `config.root || skillsRoot()`
- * (and the graph ignored config entirely). Empty/whitespace config falls
- * through to the default; callers pass their raw Config. The optional field is
- * declared `| undefined` so a config object whose root field is explicitly
- * `string | undefined` still assignable under exactOptionalPropertyTypes.
- * P2-31 core half (S2.2 batch, PLAN 2026-09-16): an explicit non-empty root
- * is `resolve()`d — the same normalization `evolutionRoot` applies and the
- * same one upstream skill-filesystem applies to `customSkillDirs`
- * (`(config.customSkillDirs ?? []).map(root => resolve(root))`). The former
- * verbatim return left a RELATIVE config root CWD-relative, so the family's
- * skill tree moved with the host process's launch directory while every
- * absolute consumer (watchers, the platform catalog) resolved it — a
- * split-brain tree; a trailing slash or `..` segment likewise landed
- * unnormalized. A clean absolute root is byte-identical (resolve is a no-op). */
-export function resolveSkillsRoot(config: { root?: string | undefined } = {}): string {
-  const explicit = (config.root ?? '').trim()
-  return explicit ? resolve(explicit) : skillsRoot()
-}
-
-/** E-7 (v18) → V27 G2.4 (M-08): every family row reads ONE root key. `root` is
- * canonical; the `skillsRoot` alias was honoured for one minor version and its
- * window closed at 0.3.65 — it is now two releases past expiry, so this
- * resolver no longer reads it at all. A deployment that still sets the alias
- * must fail LOUDLY at load (see {@link assertSkillsRootAliasRetired}): silently
- * ignoring a config key leaves the deployment pointing at a root nobody reads,
- * which is the worst form of compatibility.
- * @param config - the raw plugin config.
- * @returns the effective root (empty when the key is unset or blank).
- */
-export function resolveRootConfig(config: { root?: string | undefined } = {}): { root: string } {
-  return { root: (config.root ?? '').trim() }
-}
-
-/** V27 G2.4 (M-08): the retirement gate for the expired `skillsRoot` alias.
- * Called at each plugin's load boundary (before the root is resolved), it turns
- * a stale key into an explicit load error naming the replacement — the
- * fail-loud form the plan requires instead of a silent no-op.
- * @param config - the raw plugin config (the alias field stays DECLARED in each
- * schema so the loader can hand it here instead of dropping it).
- */
-export function assertSkillsRootAliasRetired(config: { skillsRoot?: string | undefined } = {}): void {
-  if ((config.skillsRoot ?? '').trim() !== '') {
-    throw new Error('evolution: config "skillsRoot" was removed after 0.3.65 — rename the key to "root" (the alias is no longer honoured)')
-  }
-}
-
-/**
- * Map a requesting session onto the two origin surfaces (rc.44 plan M2-2.3):
- * the APPROVAL surface treats every delegated subagent as the autonomous
- * review channel, while the LIBRARY surface keeps the Hermes distinction -
- * the review fork is 'background_review' (the pinned guard blocks its
- * writes) and any other subagent is 'subagent' (agent-authored, not
- * review-channel). `isReview` marks the caller as the background review
- * pipeline itself. Single source: the two tools and the review executor all
- * read this table instead of re-deriving it.
- */
-export function resolveOrigins(
-  headerOrigin: string | undefined,
-  isReview = false,
-): { approval: 'foreground' | 'background_review'; library: WriteOrigin } {
-  if (isReview) return { approval: 'background_review', library: 'background_review' }
-  if (headerOrigin === 'subagent') return { approval: 'background_review', library: 'subagent' }
-  return { approval: 'foreground', library: 'foreground' }
-}
-
-/** Minimal structural view of a tool execution context, so the helper below
- * stays decoupled from the platform's exec type (extra fields are ignored). */
-export interface EvolutionExecOriginView {
-  agent?: {
-    session?: {
-      id?: unknown
-      header?: { origin?: string }
-    }
-  }
-}
-
-/**
- * S1-E8 (0.3.80): ONE exec→origins resolution for the two write tools — reads
- * the session header origin AND the v37 S2.2 review-channel session mark, so a
- * tool cannot forget the mark half (tool-memory shipped without it, which
- * mislabeled every inject-mode review memory write as `foreground` and let it
- * bypass staging under `stageForeground: false`).
- * Single source: both tools call this instead of re-deriving the pair.
- */
-export function resolveExecOrigins(
-  exec: EvolutionExecOriginView | undefined,
-): { approval: 'foreground' | 'background_review'; library: WriteOrigin } {
-  if (currentReviewContext() !== undefined) return { approval: 'background_review', library: 'background_review' }
-  const session = exec?.agent?.session
-  return resolveOrigins(
-    session?.header?.origin,
-    isReviewChannelSession(typeof session?.id === 'string' ? session.id : undefined),
-  )
-}
-
-function skillDir(root: string, name: string): string {
-  return join(root, name)
-}
-
-/** Dot-prefixed on-disk marker name. SINGLE source: `list()` matches directory
- * entries against this name, and path builders must never hardcode a marker
- * literal (N-1: the rc.49 exists()-probe convergence dropped the dot,
- * poisoning every protectedBy/managed report). Exported for cross-package
- * consumers that must probe markers without re-deriving the name (curator's
- * archive-copy bundled probe, 0.3.26 V4-02). */
-export function markerEntryName(marker: 'bundled' | 'hub-installed' | 'pinned' | 'hermes-managed'): string {
-  return `.${marker}`
-}
-
-/** v23 (ML-1): `.archive` retention window (see pruneExpiredArchives). */
-const ARCHIVE_RETENTION_DAYS = 365
-
-function markerPath(dir: string, marker: 'bundled' | 'hub-installed' | 'pinned' | 'hermes-managed'): string {
-  return join(dir, markerEntryName(marker))
-}
-
-function isCommittedOnly(error: unknown): boolean {
-  return isCommittedWarning(error)
-}
-
-/** v28 G2.5 (CORE-SK-03): every pre-clear refusal in restoreSnapshotIntoRoot
- * says "refus…" (manifest / traversal / live-writer gates) or "is incomplete"
- * (completeness gate). Anything else thrown from that method means the
- * destructive clear already happened and a rollback is load-bearing. */
-function isPreClearRefusal(message: string): boolean {
-  return message.includes('refus') || message.includes('is incomplete')
-}
-
-async function listNames(root: string, io: EvolutionIoLike): Promise<string[]> {
-  const entries = await io.list(root)
-  const names: string[] = []
-  for (const entry of entries) {
-    if (entry.startsWith('.')) continue
-    if (await io.exists(join(root, entry, 'SKILL.md'))) names.push(entry)
-  }
-  return names.sort()
-}
-
-/** C-18: support file names are restricted to the
- * RESTRUCTURE_TARGET_RE character class (leading `[a-z0-9]`, then
- * `[a-z0-9._-]`) — drive-colon / odd-character / uppercase names can no
- * longer reach the filesystem through writeSupportFile / patch /
- * removeSupportFile. */
-const SUPPORT_FILE_NAME_RE = SUPPORT_ENTRY_NAME_RE
-
-export function validateSupportPath(filePath: string): string | null {
-  const normalized = filePath.replace(/\\/g, '/')
-  if (normalized.includes('..')) return '不允许路径穿越。'
-  const parts = normalized.split('/').filter(Boolean)
-  if (parts.length === 0 || !SUPPORT_DIRS.includes(parts[0] as typeof SUPPORT_DIRS[number])) {
-    return `file_path must be under one of: ${SUPPORT_DIRS.join(', ')}.`
-  }
-  if (parts.length < 2) return '请给出文件名，不能只给目录。'
-  for (const part of parts.slice(1)) {
-    if (!SUPPORT_FILE_NAME_RE.test(part)) {
-      return `不支持的文件名「${part}」：请只用小写字母、数字、点、连字符和下划线（首字符须为字母或数字）。`
-    }
-    // G2 S4: the `.lock` suffix is no longer reserved. It was reserved because a user file named
-    // `*.lock` was indistinguishable from the io writer lock; that protocol is retired (writes go
-    // through the provider's versioned writes), so the name is a user file name like any other.
-    // A1-1 (v18): `.corrupt` and `.tmp` are the io layer's protocol artifacts
-    // (quarantine copy / durable-write tmp). A user support file with either
-    // suffix was eligible for sweepStaleTmps deletion; reserve them too.
-    if (part.toLowerCase().endsWith('.corrupt') || part.toLowerCase().endsWith('.tmp')) {
-      return `不支持的文件名「${part}」：.corrupt/.tmp 后缀由状态与 IO 协议保留。`
-    }
-    const stem = part.split('.')[0]?.toLowerCase() ?? ''
-    if (WIN32_RESERVED_DEVICE_NAMES.has(stem)) {
-      return `不支持的文件名「${part}」：这是 Windows 保留设备名。`
-    }
-  }
-  return null
-}
-
-/**
- * One content write of a tree-change plan; `target` is an absolute path.
- * `expected` (v24 V24-01) is the PLAN-TIME bytes the caller built `content`
- * from — the same read `content` was composed over. When present, the commit
- * CAS compares the disk against `expected` instead of the kernel's own
- * just-before-commit pre-read: a concurrent writer landing between planning
- * and commit must abort the plan (drift), not silently win a silent-overwrite
- * baseline. Omit it only for writes whose content does not derive from a
- * plan-time read.
- */
-interface TreeChangeWrite {
-  target: string
-  content: string
-  expected?: string | null
-  /** Skill this path belongs to; omitted on the legacy single-root plan. */
-  skill?: string
-}
-
-/**
- * Deterministic tree-change plan: one skill root, a batch of content writes, and
- * one commit point. The caller composes writes; the kernel owns validation
- * order, pre-read versions, rollback bytes, audit and the mutation event.
- */
-interface TreeChangePlan {
-  /** The caller already holds the home fence (e.g. merge's outer UnitTransaction). */
-  readonly nested?: boolean
-  /** The one skill this plan writes under. */
-  name: string
-  origin: WriteOrigin
-  protection: 'write' | 'delete' | 'none'
-  writes: TreeChangeWrite[]
-  auditAction: string
-  auditSummary: string
-  eventAction: string
-  // G3a: the unit this plan belongs to. A user-level operation that fans out into SEVERAL tree
-  // writes (restructure writes a support file and then the body) mints ONE id and hands it to every
-  // plan it composes, so the entries they record are pruned and undone as one unit. Absent ⇒ the
-  // tree change mints its own (a single-write operation is a unit of one).
-  unitId?: string
-  /** Override the kernel-computed head (a merge names both the target and every archived source). */
-  unitHead?: UnitHead
-}
-/**
- * R2/T1-05: project one section edit to the exact SKILL.md the write path stores.
- *
- * The write path (`patchSectionCore`) and the approval preview both call this
- * function, so the diff an operator approves and the bytes that land cannot be
- * computed by two different implementations.
- * @param markdown - the current SKILL.md.
- * @param edit - heading plus replacement content (optionally a start/end sub-block).
- * @returns the projected markdown (or a refusal), and whether nothing would change.
- */
-export function projectSectionEdit(markdown: string, edit: SkillSectionEdit): { ok: true; markdown: string; noop: boolean } | { ok: false; message: string } {
-  if (typeof edit.heading !== 'string' || edit.heading.trim() === '') return { ok: false, message: '章节改写需要非空 heading。' }
-  const parts = splitFrontmatter(markdown)
-  if (!parts) return { ok: false, message: 'SKILL.md 没有有效的 frontmatter；拒绝章节改写。' }
-  const body = parts.body
-  const selection = selectSections(body, [{
-    heading: edit.heading,
-    ...edit.start === undefined ? {} : { start: edit.start },
-    ...edit.end === undefined ? {} : { end: edit.end },
-  }])
-  if (!selection.ok) return { ok: false, message: `章节改写被拒绝：${selection.message}` }
-  const section = selection.sections[0]
-  if (section === undefined) return { ok: false, message: '章节改写被拒绝：没有匹配的章节。' }
-  const lines = body.split('\n')
-  const start = section.anchorStart === undefined ? section.start + 1 : section.start
-  const end = section.end
-  const replacement = edit.content === '' ? [] : edit.content.replace(/\r\n/g, '\n').split('\n')
-  const nextBody = [...lines.slice(0, start), ...replacement, ...lines.slice(end)].join('\n')
-  const finalMd = joinFrontmatter(parts, nextBody)
-  return { ok: true, markdown: finalMd, noop: finalMd.trimEnd() === markdown.trimEnd() }
-}
-
-/**
- * One single-file read-modify-write outcome: the caller-facing result, the
- * next bytes to write (`write: null` = leave the file untouched), the audit
- * record and the mutation event. Audit/notify fire only when `write` landed.
- */
-interface SingleWriteOutcome {
-  result: SkillActionResult
-  write: string | null
-  audit?: { skillName: string; action: string; before: string | null; after: string | null; summary: string; path?: string }
-  event?: EvolutionSkillMutatedEvent
-  hardCapHit?: { bodyChars: number; supportFiles: number | null }
-}
+import {
+  SkillSummary,
+  WriteAnchor,
+  anchorVerdict,
+  anchorRefusal,
+  anchorUnverifiable,
+  anchorRefusalFile,
+  unreadableTarget,
+  SkillActionResult,
+  SkillSectionEdit,
+  WriteOrigin,
+  ArchiveOptions,
+  CommitMergePlan,
+  CommitMergeResult,
+  skillsRoot,
+  resolveSkillsRoot,
+  skillDir,
+  markerEntryName,
+  markerPath,
+  isCommittedOnly,
+  validateSupportPath,
+  TreeChangeWrite,
+  TreeChangePlan,
+  projectSectionEdit,
+  SingleWriteOutcome,
+  PreparedWriteSink,
+  listNames,
+} from './skill-store-contract.ts'
+export * from './skill-store-contract.ts'
+import { skillSnapshotMethods, type SkillSnapshotPublic } from './skill-snapshot.ts'
 
 /**
  * WHY MODULE SCOPE (S4.4): the serial queue must be shared ACROSS SkillLibrary instances. Six services
@@ -662,18 +123,18 @@ interface SingleWriteOutcome {
  * order IN-PROCESS phases before the io transact layer sees them. Keyed by root: two roots are
  * independent trees and must not wait on each other.
  */
-const ROOT_SERIAL = new Map<string, ReturnType<typeof makeSerialQueue>>()
+export const ROOT_SERIAL = new Map<string, ReturnType<typeof makeSerialQueue>>()
 /** Per-root mutation generation shared by every library over that root (R2-02).
  * The epoch cannot live on an instance: the agent tool face, curator, review and
  * commands each build their own library, and a restore through one must be seen
  * by a curator scan running on another. */
-const ROOT_TREE_EPOCHS = new Map<string, number>()
+export const ROOT_TREE_EPOCHS = new Map<string, number>()
 
 /** The ONE queue for a skill root, created on first use (module scope, see above).
  * @param root - the resolved skill root; the key, so two spellings of one directory share a queue.
  * @returns the queue every instance over this root serializes through.
  */
-function canonicalRootKey(root: string): string {
+export function canonicalRootKey(root: string): string {
   try {
     return realpathSync.native(resolve(root))
   } catch {
@@ -681,7 +142,7 @@ function canonicalRootKey(root: string): string {
   }
 }
 
-function serialForRoot(root: string): ReturnType<typeof makeSerialQueue> {
+export function serialForRoot(root: string): ReturnType<typeof makeSerialQueue> {
   const key = canonicalRootKey(root)
   const existing = ROOT_SERIAL.get(key)
   if (existing !== undefined) return existing
@@ -690,18 +151,18 @@ function serialForRoot(root: string): ReturnType<typeof makeSerialQueue> {
   return created
 }
 /** Same-content test for two revision anchors (absent only equals absent). */
-function sameRevisionAnchor(expected: RevisionAnchor, live: RevisionAnchor): boolean {
+export function sameRevisionAnchor(expected: RevisionAnchor, live: RevisionAnchor): boolean {
   if (expected.kind !== live.kind) return false
   return expected.kind === 'absent' || expected.sha256 === (live as { readonly sha256: string }).sha256
 }
 
 /** One target-lock registry per skill ROOT, shared by every library instance in this process. */
-const TARGET_LOCKS_BY_ROOT = new Map<string, SkillTargetLocks>()
+export const TARGET_LOCKS_BY_ROOT = new Map<string, SkillTargetLocks>()
 
 /** One structural gate per canonical root, shared by every library instance. */
-const ROOT_GATES = new Map<string, SkillRootGate>()
+export const ROOT_GATES = new Map<string, SkillRootGate>()
 
-function rootGateFor(root: string): SkillRootGate {
+export function rootGateFor(root: string): SkillRootGate {
   const key = canonicalRootKey(root)
   let gate = ROOT_GATES.get(key)
   if (gate === undefined) {
@@ -711,7 +172,7 @@ function rootGateFor(root: string): SkillRootGate {
   return gate
 }
 
-function targetLocksFor(root: string): SkillTargetLocks {
+export function targetLocksFor(root: string): SkillTargetLocks {
   const key = canonicalRootKey(root)
   let locks = TARGET_LOCKS_BY_ROOT.get(key)
   if (locks === undefined) {
@@ -721,33 +182,17 @@ function targetLocksFor(root: string): SkillTargetLocks {
   return locks
 }
 
-/**
- * SYS-G6-APPLYMULTI: the PREPARE phase's output.
- *
- * A multi-op plan prepares every op first (validation, reads, CAS anchor) and
- * commits nothing until all of them passed. The old implementation carried this
- * collection in an `AsyncLocalStorage` sink that each mutator's fake unit wrote
- * into — an implicit channel with four special cases. The collection is now an
- * explicit value: the plan passes one sink down, each prepare call appends its
- * would-be write, and ONE commit applies them. `applyOne` and `applyMulti`
- * share the same `PreparedWrite` shape.
- */
-export interface PreparedWrite {
-  readonly target: string
-  readonly expected: string | null
-  readonly content: string | null
-  readonly skill: string
-  readonly path: string | undefined
-  readonly auditAction: string
-  readonly auditSummary: string
-}
-
-/** The prepare-phase collector one multi-op plan passes to every prepare call. */
-export interface PreparedWriteSink {
-  readonly writes: PreparedWrite[]
-}
-
 export class SkillLibrary {
+  declare archivedNames: SkillSnapshotPublic['archivedNames']
+  declare expiredArchives: SkillSnapshotPublic['expiredArchives']
+  declare supportFileCharPolicy: SkillSnapshotPublic['supportFileCharPolicy']
+  declare archiveRetentionPolicy: SkillSnapshotPublic['archiveRetentionPolicy']
+  declare snapshotAll: SkillSnapshotPublic['snapshotAll']
+  declare readSnapshotManifest: SkillSnapshotPublic['readSnapshotManifest']
+  declare listSnapshots: SkillSnapshotPublic['listSnapshots']
+  declare readSnapshotExtras: SkillSnapshotPublic['readSnapshotExtras']
+  declare restoreLatestSnapshot: SkillSnapshotPublic['restoreLatestSnapshot']
+  declare snapshotRecoveryAvailability: SkillSnapshotPublic['snapshotRecoveryAvailability']
   /** R6: publish after the outer mutation lock has been released. */
   private readonly treePublisher: ((unitId: string, files: readonly TreeManifestFile[]) => Promise<void>) | undefined
   /** Boot reconciliation for a missing head manifest (full-manifest writer follow-up). */
@@ -759,7 +204,7 @@ export class SkillLibrary {
   /** The ONE read face owner/health/panel consume; a thin adapter, not a store. */
   readonly model: SkillModel
   readonly limits: SkillLimits
-  private readonly io: EvolutionIoLike
+  private readonly io: EvolutionIo
   /** SYS-G4-R7: the usage/suppressed sidecars as a DOMAIN port (file or v2 store). */
   private readonly sidecars: SkillSidecars
   private readonly onMutation: ((event: EvolutionSkillMutatedEvent) => void) | undefined
@@ -802,7 +247,7 @@ export class SkillLibrary {
 
   constructor(
     root = skillsRoot(),
-    io: EvolutionIoLike = nodeEvolutionIo(),
+    io: EvolutionIo = nodeEvolutionIo(),
     limits: SkillLimits = DEFAULT_SKILL_LIMITS,
     onMutation?: (event: EvolutionSkillMutatedEvent) => void,
     transact?: typeof transactIo,
@@ -2624,7 +2069,7 @@ export class SkillLibrary {
    * (`.usage.json`) stay allowed — sidecars are legitimately dot-prefixed.
    * P2-4 (v19): a non-string entry (`skills: [123]`) is refused structurally
    * instead of throwing `name.includes is not a function`. */
-  private safeSnapshotEntryName(name: unknown): boolean {
+  safeSnapshotEntryName(name: unknown): boolean {
     if (typeof name !== 'string') return false
     return name !== '' && name !== '.' && name !== '..'
       && !name.includes('/') && !name.includes('\\')
@@ -4392,677 +3837,10 @@ export class SkillLibrary {
     if (!result.ok) return { ok: false, message: result.errors.map(error => error.message).join('；') }
     return { ok: true, message: `支撑文件「${filePath}」已从「${name}」移除。`, path: target, after: null }
   }
-
-  /**
-   * v23 (ML-1): `.archive` retention. Archived skills are recoverable history,
-   * but nothing bounded their growth — the curator auto-archives idle skills,
-   * consolidation and manual deletes take the same path, and every snapshot
-   * copies the whole `.archive` (keep-5 retention amplifies it ×6). Entries
-   * older than this many days are pruned at snapshot time. Generous by
-   * design: a year-old auto-archive is effectively dead recoverability.
-   * Backends without the mtime probe skip pruning (no false deletes on
-   * unknown age).
-   */
-  /**
-   * 0.5.0 V1 (design §16.6-④): the retention window's READ half. Names every
-   * archived entry past the window without touching it — the report path the
-   * default policy uses, and the input the curator's run report carries.
-   * @returns the expired entry names ([] when the backend has no mtime probe,
-   *   because an unknown age must never read as expired).
-   */
-  /** Names currently in .archive, for target occupancy; unknown listing is null. */
-  async archivedNames(): Promise<string[] | null> {
-    const listed = await probeList(this.io, join(this.root, '.archive'))
-    if (isUnknown(listed)) return null
-    return isPresent(listed) ? listed.value.slice() : []
-  }
-
-  async expiredArchives(): Promise<string[] | null> {
-    const archiveRoot = join(this.root, '.archive')
-    // Three-state read (N14), the same helper every other listing uses: a
-    // version-control-free listing failure is UNKNOWN, and the report must say so
-    // rather than claim nothing expired.
-    const listed = await probeList(this.io, archiveRoot)
-    if (isUnknown(listed)) return null
-    if (!isPresent(listed)) return []
-    if (!this.io.mtime) return null
-    const cutoff = Date.now() - ARCHIVE_RETENTION_DAYS * 86_400_000
-    const expired: string[] = []
-    let undated = 0
-    for (const entry of listed.value) {
-      // N36: a failed mtime probe is not "not expired" — the entry is RETAINED (the safe direction)
-      // and the count is reported, so a broken archive cannot look like a fully swept one.
-      const probe = await probeMtime(this.io, join(archiveRoot, entry))
-      if (isUnknown(probe)) {
-        undated += 1
-        continue
-      }
-      if (isAbsent(probe) || probe.value > cutoff) continue
-      expired.push(entry)
-    }
-    if (undated > 0) console.warn(`skill-store: ${undated} archived entr(ies) could not be dated (mtime probe failed); they are retained — a failed probe never expires an entry`)
-    return expired
-  }
-
-  /** V4 (design §16.6): support-file char policy, resolved at the call site. */
-  supportFileCharPolicy(): 'report' | 'enforce' {
-    return this.limits.supportFileCharPolicy ?? DEFAULT_SUPPORT_FILE_CHAR_POLICY
-  }
-
-  /** Retention policy resolved at the call site (absent limits object = report).
-   * Public so a run report can say WHICH policy produced its numbers. */
-  archiveRetentionPolicy(): 'report' | 'prune' {
-    return this.limits.archiveRetention ?? DEFAULT_ARCHIVE_RETENTION_POLICY
-  }
-
-  private async pruneExpiredArchives(): Promise<void> {
-    // ONE listing site for both halves of retention (expiredArchives decides what
-    // is expired; this only deletes what it named).
-    const expired = await this.expiredArchives()
-    if (expired === null) return
-    for (const entry of expired) {
-      const entryPath = join(this.root, '.archive', entry)
-      await this.io.remove(entryPath).catch(() => {})
-      console.warn(`skill-store: pruned archived skill "${entry}" (older than ${ARCHIVE_RETENTION_DAYS} days; recoverable from snapshots until they rotate)`)
-    }
-  }
-
-  /**
-   * Snapshot the recoverable skills state: active tree, usage/suppression
-   * sidecars, `.archive/` and caller-supplied extras. `extras` are opaque
-   * side files the Snapshot owner cares about (curator state); they are
-   * listed in the manifest and only those names are ever read back.
-   */
-  async snapshotAll(reason = 'pre-mutation', extras: SnapshotExtra[] = []): Promise<string> {
-    // C2a-01: a snapshot copies the whole tree, so it must exclude ordinary
-    // single-file writers just like archive/restore. The core body is separate
-    // because restoreLatestSnapshot takes the same gate and calls it inside.
-    return await this.rootGate.write(() => this.snapshotAllCore(reason, extras))
-  }
-
-  private async snapshotAllCore(reason = 'pre-mutation', extras: SnapshotExtra[] = []): Promise<string> {
-    // v23 (ML-1): retention runs BEFORE the copy, so the snapshot does not
-    // enshrine entries that are about to be pruned.
-    // 0.5.0 V1: only the `prune` policy deletes; the default `report` names the
-    // expired entries and leaves them alone (upstream's never-delete invariant,
-    // and §14's "no automatic deletion"). The report reaches the operator through
-    // the curator run report, not only through a warn line here.
-    if (this.archiveRetentionPolicy() === 'prune') {
-      await this.pruneExpiredArchives()
-    } else {
-      const expired = await this.expiredArchives()
-      if (expired === null) {
-        console.warn('skill-store: archive retention state UNKNOWN — the .archive listing could not be read (archiveRetention=report, nothing deleted)')
-      } else if (expired.length > 0) {
-        console.warn(`skill-store: ${expired.length} archived skill(s) past the ${ARCHIVE_RETENTION_DAYS}-day window kept (archiveRetention=report): ${expired.slice(0, 5).join(', ')}`)
-      }
-    }
-    const backupRoot = join(this.root, '.backups')
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-    let dest = join(backupRoot, `skills-${stamp}`)
-    // Same-millisecond collision guard: two snapshots in one ms (e.g.
-    // restoreLatestSnapshot's pre-rollback snapshot racing the snapshot it is
-    // about to restore from) used to share one directory, and the later copy
-    // overwrote the earlier manifest — a restore then read the WRONG tree
-    // (rc.42-audit-adjacent, flaked the boundary snapshot/restore test).
-    while (await this.io.exists(dest)) {
-      dest = join(backupRoot, `skills-${stamp}-${Math.random().toString(36).slice(2, 8)}`)
-    }
-    try {
-      const names = await listNames(this.root, this.io)
-      // Parallel copies: snapshot backups touch disjoint directories, and the
-      // per-path write locks never contend (P2-6). A1-18 (v18): allSettled
-      // (not all) so the cleanup below cannot race a still-running copy and
-      // leave a manifest-less orphan directory behind.
-      // V24-20b (v24): the copy joins the destructive-movers' probe discipline
-      // (archive / restore / whole-tree restore all probe `hasWriteLock`
-      // before touching a skill directory). A byte-writer mid-flight used to
-      // surface either as an ENOENT copy failure (rename between the list and
-      // the copy) or — worse — as a TEARSORED snapshot: the copy passed
-      // SKILL.md before the rename and picked up support files after it, and
-      // that mixed generation was exactly what restoreLatestSnapshot would
-      // roll back to. A locked skill is now SKIPPED (recorded in the
-      // manifest as `skipped`, not silently absent) — a partial-but-honest
-      // snapshot beats a torn one.
-      const skipped: string[] = []
-      const copyable: string[] = []
-      for (const name of names) {
-        if (await this.supportDirsUnlistable(this.dirOf(name))) {
-          console.warn(`skill-store: snapshot skipped "${name}" — its support directory could not be listed; the skill is recorded as skipped in the manifest`)
-          skipped.push(name)
-        } else {
-          copyable.push(name)
-        }
-      }
-      const copyResults = await Promise.allSettled(copyable.map(async (name) => {
-        await this.io.copy(this.dirOf(name), join(dest, name))
-      }))
-      const copyFailure = copyResults.find((result): result is PromiseRejectedResult => result.status === 'rejected')
-      if (copyFailure) throw copyFailure.reason
-      // OPT-07 (2026-09): post-copy lock RE-PROBE. The probe above runs
-      // before the copies; a byte-writer that started AFTER its skill was
-      // probed but BEFORE its copy landed used to produce a torn snapshot
-      // whose manifest still said `skipped: []` — restoreLatestSnapshot
-      // would then roll the live tree back over that writer's landed bytes.
-      // Re-probing keeps the manifest honest: any skill whose lock appeared
-      // mid-copy is demoted to `skipped` (its copied bytes are suspect and
-      // never referenced by a restore — restoreLatestSnapshot refuses an
-      // incomplete snapshot outright, V27 G0.1). The stale directory copy
-      // stays on disk but is unreachable through the manifest.
-      const suspect: string[] = []
-      for (const name of copyable) {
-        if (await this.supportDirsUnlistable(this.dirOf(name))) suspect.push(name)
-      }
-      if (suspect.length > 0) {
-        for (const name of suspect) {
-          console.warn(`skill-store: snapshot demoted "${name}" to skipped — a write lock appeared while its copy ran; the copied bytes are suspect`)
-        }
-        for (const name of suspect) {
-          copyable.splice(copyable.indexOf(name), 1)
-        }
-        skipped.push(...suspect)
-      }
-      // Sidecar co-snapshot: a rollback that restores the tree but leaves the
-      // post-archival usage/suppression state behind would immediately let the
-      // curator re-decide on stale records (rollback integrity).
-      // SYS-G4-R7: the bodies come from the sidecar PORT (a v2 home keeps them
-      // in the store domains); the snapshot itself stays a real directory, so
-      // the backup remains readable by an operator and restorable by this code.
-      const sidecars: string[] = []
-      for (const name of ['.usage.json', '.curator-suppressed.json']) {
-        const text = await this.sidecars.read(name)
-        if (text !== null) {
-          await this.io.writeText(join(dest, name), text)
-          sidecars.push(name)
-        }
-      }
-      // Archive co-snapshot: rollback must restore what was archived at snapshot
-      // time too — archived skills are the recoverable history, and a restore
-      // that leaves a post-run `.archive/` behind breaks the archive invariant
-      // (Hermes curator_backup backs up `.archive/` as well).
-      const archiveRoot = join(this.root, '.archive')
-      let hasArchive = false
-      if (await this.io.exists(archiveRoot)) {
-        await this.io.copy(archiveRoot, join(dest, '.archive'))
-        hasArchive = true
-      }
-      // v29 SK-08: invalid extras fail LOUD instead of two silent wrongs — an
-      // out-of-grammar name used to be dropped with no result surface (the
-      // data silently skipped every rollback), and a non-string name coerced
-      // through RegExp.test then threw a bare TypeError inside path.join.
-      // The manifest READER already sanitizes this shape (V27 G0.4); the
-      // writer now refuses it at the same boundary.
-      // The scan runs through the `unknown` element boundary on purpose: the
-      // runtime payload may violate the declared SnapshotExtra shape (the
-      // exact defect this guard refuses).
-      const extrasAsUnknown = extras as unknown as Array<{ name?: unknown } | undefined>
-      const rejectedExtras = extrasAsUnknown
-        .filter(extra => typeof extra?.name !== 'string' || !SNAPSHOT_EXTRA_NAME_RE.test(extra.name))
-        .map(extra => JSON.stringify(extra?.name ?? extra))
-      if (rejectedExtras.length > 0) {
-        throw new Error(`snapshotAll: refusing invalid snapshot extras (name must match ${SNAPSHOT_EXTRA_NAME_RE.source}): ${rejectedExtras.join(', ')}`)
-      }
-      const validExtras = extras
-      const extraNames = validExtras.map(extra => extra.name)
-      const extraResults = await Promise.allSettled(validExtras.map(async (extra) => {
-        await this.io.writeText(join(dest, 'extras', extra.name), extra.content)
-      }))
-      const extraFailure = extraResults.find((result): result is PromiseRejectedResult => result.status === 'rejected')
-      if (extraFailure) throw extraFailure.reason
-      await this.io.writeText(join(dest, 'manifest.json'), JSON.stringify({
-        reason,
-        createdAt: new Date().toISOString(),
-        skills: copyable,
-        skipped,
-        sidecars,
-        hasArchive,
-        extras: extraNames,
-      }, null, 2))
-      await this.retainSnapshots(5)
-    } catch (error) {
-      // P2-5 (v11): a mid-snapshot failure used to leave a manifest-less
-      // orphan directory behind — retainSnapshots only counts listed
-      // snapshots, so it was never reaped (unbounded growth on repeated
-      // failures). Best-effort removal of the half-written snapshot.
-      await this.io.remove(dest).catch(() => {})
-      throw error
-    }
-    return dest
-  }
-
-  /** Read and normalize a snapshot manifest; null when the file is missing or unparsable. */
-  /**
-   * V26-03 (v25/v26): sanitize the manifest's `skipped` list before it can
-   * reach a user-visible restore message. Entries must pass the same name
-   * gate as snapshot entries (a corrupted or hand-edited manifest cannot
-   * inject arbitrary text into the result), bounded to 50 entries of at most
-   * 64 chars each (the name-rule maximum — real skill names always fit).
-   */
-  private sanitizeSkippedNames(raw: unknown): string[] {
-    if (!Array.isArray(raw)) return []
-    const out: string[] = []
-    for (const entry of raw) {
-      if (typeof entry !== 'string') continue
-      if (!this.safeSnapshotEntryName(entry)) continue
-      out.push(entry.length > 64 ? entry.slice(0, 64) : entry)
-      if (out.length >= 50) break
-    }
-    return out
-  }
-
-  /**
-   * V27 G0.4 (core-a-01): the per-entry gate `skipped` already has. A corrupted
-   * or hand-edited manifest could carry `extras: [123]`: the array check passed,
-   * `SNAPSHOT_EXTRA_NAME_RE.test(123)` coerced the number to the string "123"
-   * and matched, and the value then threw `TypeError` inside `path.join` — which
-   * `readSnapshotExtras` reached only AFTER a whole-tree restore had committed.
-   * Extras are path components under `extras/`, so they take the entry gate too;
-   * bounded like `skipped` so a hostile manifest cannot grow the read set.
-   */
-  private sanitizeExtraNames(raw: unknown): string[] {
-    if (!Array.isArray(raw)) return []
-    const out: string[] = []
-    for (const entry of raw) {
-      if (typeof entry !== 'string') continue
-      if (!SNAPSHOT_EXTRA_NAME_RE.test(entry)) continue
-      if (!this.safeSnapshotEntryName(entry)) continue
-      out.push(entry)
-      if (out.length >= 50) break
-    }
-    return out
-  }
-
-  async readSnapshotManifest(path: string): Promise<SnapshotManifest | null> {
-    const raw = await this.io.readText(join(path, 'manifest.json'))
-    if (raw === null) return null
-    try {
-      const manifest = JSON.parse(raw) as Partial<SnapshotManifest>
-      // A1-3 (v18): `skills` is the authoritative list that drives the
-      // destructive clear. A manifest without it (or with a non-array value)
-      // is invalid — returning `[]` here made restore clear the whole tree and
-      // report success. The caller refuses an existing-but-invalid manifest
-      // before touching the live tree.
-      if (!Array.isArray(manifest.skills)) return null
-      return {
-        reason: typeof manifest.reason === 'string' ? manifest.reason : '',
-        createdAt: typeof manifest.createdAt === 'string' ? manifest.createdAt : '',
-        skills: manifest.skills,
-        // V25-05 (v25): preserve the skipped list so the restore path can
-        // surface the skills a whole-tree restore will NOT bring back.
-        // V26-03 (v26): the list is SANITIZED before it can reach a
-        // user-visible message — entries must pass the same name gate as
-        // snapshot entries (a corrupted/hand-edited manifest cannot inject
-        // arbitrary text), bounded to 50 entries × 64 chars (the name-rule
-        // maximum).
-        skipped: this.sanitizeSkippedNames(manifest.skipped),
-        sidecars: Array.isArray(manifest.sidecars) ? manifest.sidecars : [],
-        ...typeof manifest.hasArchive === 'boolean' ? { hasArchive: manifest.hasArchive } : {},
-        extras: this.sanitizeExtraNames(manifest.extras),
-      }
-    } catch {
-      return null
-    }
-  }
-
-  /** Keep only the newest N snapshots (Hermes keep=5 parity); older ones are removed outright. */
-  /**
-   * G3/3.4: can a snapshot actually be used right now?
-   *
-   * The recovery messages used to promise "restore it from a snapshot" without asking whether a usable
-   * snapshot exists (audit S1-01: the message promised recoverability from a chain that is five deep and
-   * whose newest member held 9 of 35 skills). Three states, like every other reading here: a fragment
-   * naming the usable snapshot, a fragment saying there is none, or a fragment saying the directory could
-   * not be read - the caller embeds whichever it gets, so the sentence is generated by the capability.
-   */
-  private async snapshotRecoveryAvailability(): Promise<string> {
-    const listed = await this.listSnapshots()
-    if (isUnknown(listed)) {
-      return '快照目录读不出来（' + listed.reason + '）'
-    }
-    const latest = isPresent(listed) ? listed.value[0] : undefined
-    if (!latest) return '当前没有可用快照'
-    return '最新快照 ' + latest.path
-  }
-
-  private async retainSnapshots(keep: number): Promise<void> {
-    const listed = await this.listSnapshots()
-    // N14: an UNREADABLE .backups is not "no snapshots". Pruning nothing is the
-    // only safe answer there (never delete what we cannot enumerate).
-    if (isUnknown(listed)) {
-      console.warn(`skill-store: snapshot retention skipped — the snapshot directory could not be listed (${listed.reason})`)
-      return
-    }
-    const snapshots = isPresent(listed) ? listed.value : []
-    for (const snapshot of snapshots.slice(keep)) {
-      try {
-        await this.io.remove(snapshot.path)
-      } catch {
-        // Best-effort pruning: a failed removal must not fail the snapshot itself.
-      }
-    }
-  }
-
-  /** Snapshots as a THREE-state read (N14): absent = no .backups directory,
-   * unknown = it exists but could not be listed (a caller must not read a
-   * failed listing as "no snapshots to restore"). */
-  async listSnapshots(): Promise<Probe<Array<{ path: string; createdAt: string; reason: string; manifest?: SnapshotManifest | null }>>> {
-    const backupRoot = join(this.root, '.backups')
-    const listed = await probeList(this.io, backupRoot)
-    if (!isPresent(listed)) return listed
-    const out: Array<{ path: string; createdAt: string; reason: string; manifest?: SnapshotManifest | null }> = []
-    for (const name of listed.value.sort().reverse()) {
-      if (!name.startsWith('skills-')) continue
-      let manifest: SnapshotManifest | null
-      try {
-        manifest = await this.readSnapshotManifest(join(backupRoot, name))
-      } catch (error) {
-        // One unreadable manifest must not poison snapshot creation: retention
-        // used to reject here, and snapshotAllCore's catch then deleted the
-        // snapshot it had just written (C2a-03). Surface it as an unreadable
-        // orphan (oldest) so retention reaps it first and restore can skip it.
-        out.push({ path: join(backupRoot, name), createdAt: '', reason: '清单读不出来或缺失（孤儿快照）', manifest: null })
-        console.warn(`skill-store: snapshot manifest ${name} could not be read (${error instanceof Error ? error.message : String(error)}); treating it as an orphan`)
-        continue
-      }
-      if (manifest === null) {
-        // v23 (ML-2): a manifest-less/corrupt snapshot used to ESCAPE the
-        // retention window entirely (list → skip → never reaped), and each
-        // orphan is a full tree+.archive copy. Surface it with an empty
-        // createdAt — the sort treats '' as oldest, so retainSnapshots evicts
-        // orphans FIRST while a genuinely recent valid snapshot stays ahead.
-        out.push({ path: join(backupRoot, name), createdAt: '', reason: '清单读不出来或缺失（孤儿快照）' })
-        continue
-      }
-      out.push({ path: join(backupRoot, name), createdAt: manifest.createdAt, reason: manifest.reason, manifest })
-    }
-    // A1-21 (v18): the manifest's createdAt is the authoritative recency
-    // (same-millisecond random-suffix names can sort wrongly by name).
-    out.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '') || b.path.localeCompare(a.path))
-    return probePresent(out)
-  }
-
-  /**
-   * Read the extras of a snapshot, restricted to the names declared in the
-   * manifest — an `extras/` directory is never listed directly, so unknown
-   * files cannot leak back as state on the next restore.
-   */
-  async readSnapshotExtras(path: string, known?: SnapshotManifest | null): Promise<SnapshotExtra[]> {
-    const manifest = known === undefined ? await this.readSnapshotManifest(path) : known
-    if (manifest === null) return []
-    const extras: SnapshotExtra[] = []
-    // manifest.extras was already sanitized by readSnapshotManifest (shape + name gate).
-    for (const name of manifest.extras) {
-      const content = await this.io.readText(join(path, 'extras', name))
-      if (content !== null) extras.push({ name, content })
-    }
-    return extras
-  }
-
-  /**
-   * Manifest-driven restore of the latest snapshot: active tree, sidecars,
-   * `.archive/` and (for full-state snapshots) the extras read back by the
-   * caller. `extras` are additionally written into the pre-rollback safety
-   * snapshot so the rollback itself is undoable with the same state.
-   */
-  async restoreLatestSnapshot(extras: SnapshotExtra[] = []): Promise<SkillActionResult & { extras?: SnapshotExtra[] }> {
-    // C2a-01: whole-tree restore holds the same exclusive root gate as any
-    // structural mutation. The core body calls snapshotAllCore so the gate is
-    // not re-entered.
-    return await this.rootGate.write(() => this.restoreLatestSnapshotCore(extras))
-  }
-
-  private async restoreLatestSnapshotCore(extras: SnapshotExtra[] = []): Promise<SkillActionResult & { extras?: SnapshotExtra[] }> {
-    const listed = await this.listSnapshots()
-    // N14: a failed listing is NOT "no snapshot" — say which one happened, and
-    // refuse before the pre-rollback snapshot (nothing has changed yet).
-    if (isUnknown(listed)) {
-      return { ok: false, message: `拒绝快照恢复：快照目录读不出来（${listed.reason}）—— 未做任何改动。` }
-    }
-    const latest = isPresent(listed) ? listed.value[0] : undefined
-    if (!latest) return { ok: false, message: '没有可用的技能快照。' }
-    // v29 SK-07: the pre-rollback snapshot is the rollback INSURANCE, not part
-    // of the restore — a failure taking it (win32 AV/indexer hold on the copy,
-    // ENOSPC) used to reject raw out of this method before the E-13 rollback
-    // machinery could speak. Nothing has been cleared at this point, so the
-    // refusal is structured and says the tree is untouched.
-    let preRollbackPath: string
-    try {
-      preRollbackPath = await this.snapshotAllCore('pre-rollback', extras)
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error)
-      return { ok: false, message: `在任何清理之前就拒绝了快照恢复：生成回滚前快照失败（${reason}）—— 活动目录树未改变。请解决快照写入失败后重试。` }
-    }
-    // V27 G0.4 (core-a-01): the extras read happens BEFORE the destructive
-    // replace. It used to run after the commit point and outside the rollback
-    // try, so a corrupt manifest (`extras: [123]`) or one real read failure
-    // (EACCES/EBUSY — the seam maps only "missing" to null) threw once the tree
-    // had already been replaced: the mutation event never fired (the catalog
-    // kept serving the pre-restore view) and the caller was told the restore
-    // failed even though it had succeeded — and retrying cleared the tree again.
-    // Reading here means a bad manifest aborts before anything is cleared.
-    // S1-E2: a real READ failure on the manifest/extras (transient win32 AV or
-    // indexer hold) used to escape this method as a raw rejection BETWEEN the
-    // two protected tries — the caller's structured SkillActionResult contract
-    // broke exactly on the path the comment above claims is covered. Nothing
-    // has been cleared, so the refusal is structured and retryable, matching
-    // the pre-rollback posture above.
-    const latestManifest = latest.manifest === undefined ? await this.readSnapshotManifest(latest.path) : latest.manifest
-    let snapshotExtras: SnapshotExtra[]
-    try {
-      snapshotExtras = await this.readSnapshotExtras(latest.path, latestManifest)
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error)
-      return { ok: false, message: `在任何清理之前就拒绝了快照恢复：读取快照清单或附属文件失败（${reason}）—— 活动目录树未改变。请解决读取失败后重试。` }
-    }
-    try {
-      await this.restoreSnapshotIntoRoot(latest.path, latestManifest)
-    } catch (error) {
-      // 0.3.16 (E-13): the old shape cleared the active root and then restored
-      // with NO protection — a damaged/incomplete snapshot left the tree
-      // empty and the caller received a raw rejection. Roll back to the
-      // pre-rollback snapshot just taken; if that fails too, name both paths
-      // so the operator can rescue by hand.
-      const reason = error instanceof Error ? error.message : String(error)
-      try {
-        await this.restoreSnapshotIntoRoot(preRollbackPath)
-        return { ok: false, message: `快照恢复失败（${reason}）；活动目录树已回滚到回滚前的快照。` }
-      } catch (rollbackError) {
-        const rb = rollbackError instanceof Error ? rollbackError.message : String(rollbackError)
-        // v28 G2.5 (CORE-SK-03): both failures were PRE-CLEAR refusals
-        // (manifest / completeness / live-writer gates) — the active tree is
-        // byte-identical to before the attempt, so the old "Rescue manually"
-        // sent operators hand-rescuing an intact library (and repeated on
-        // every retry while the writer held the lock).
-        if (isPreClearRefusal(reason) && isPreClearRefusal(rb)) {
-          return {
-            ok: false,
-            message: `在任何清理之前就拒绝了快照恢复； 活动目录树未改变。\n- 目标：${reason}\n- 回滚前快照：${rb}\n请解决原因（有存活的技能写入，或快照不完整）后重试 —— 无需手动抢救。`,
-          }
-        }
-        return { ok: false, message: `快照恢复失败（${reason}），且回滚前快照的恢复也失败（${rb}）。请手动抢救：${preRollbackPath}（回滚前）、${latest.path}（目标）。` }
-      }
-    }
-    // Whole-tree replacement: a single synthetic event invalidates the catalog
-    // regardless of how many skills the restore touched (decision C).
-    this.notifyMutation({ action: 'restore', name: 'snapshot' })
-    // V27 G0.1 (core-a-10): a successful restore is always COMPLETE — an
-    // incomplete snapshot is refused before the clear (see
-    // `restoreSnapshotIntoRoot`), so there is no "skipped but restored" message
-    // to render any more: the refusal names the skills instead.
-    return {
-      ok: true,
-      message: `已从 ${latest.path} 恢复技能目录树`,
-      path: latest.path,
-      ...snapshotExtras.length === 0 ? {} : { extras: snapshotExtras },
-    }
-  }
-
-  /**
-   * Whole-tree replacement from one snapshot path (rc.50 P2-14): every
-   * NON-system entry in the active root is cleared first, then the manifest
-   * drives the repopulation (skills, sidecars, `.archive`). Extracted from
-   * restoreLatestSnapshot so a failed restore can roll itself back (E-13).
-   */
-  private async restoreSnapshotIntoRoot(snapshotPath: string, known?: SnapshotManifest | null): Promise<void> {
-    // A1-3 (v18): read and validate the manifest BEFORE clearing anything.
-    // The old order cleared the active tree first, then treated an
-    // unreadable/skills-less manifest as "restore nothing" and still reported
-    // ok:true. A manifest.json that exists but cannot be parsed is corruption,
-    // not a legacy snapshot, and must refuse before the destructive clear.
-    const manifest = known === undefined ? await this.readSnapshotManifest(snapshotPath) : known
-    if (manifest === null) {
-      // A1-16 + P2-3 (v19): the refusal must precede EVERY destructive step.
-      // The v18 shape cleared the active tree first and only then rejected a
-      // manifest-less snapshot, so a manifest lost between listSnapshots and
-      // this restore emptied the live library before failing.
-      throw new Error(await this.io.exists(join(snapshotPath, 'manifest.json'))
-        ? `snapshot ${snapshotPath} has an unreadable manifest.json; refusing to clear the active tree`
-        : `snapshot ${snapshotPath} has no readable manifest.json; refusing to restore`)
-    }
-    {
-      // A1-4 (v18): every manifest-declared name is a path component copied
-      // into the skills root — reject traversal/absolute shapes up front.
-      for (const name of [...manifest.skills, ...manifest.sidecars]) {
-        if (!this.safeSnapshotEntryName(name)) {
-          throw new Error(`snapshot ${snapshotPath} declares an unsafe entry name ${JSON.stringify(name)}; refusing to restore`)
-        }
-      }
-      // V27 G0.1 (core-a-10): a snapshot that skipped skills is INCOMPLETE and
-      // must never authorize the destructive clear. `snapshotAll` records every
-      // skill it could not copy (a live byte-writer held its write lock) in
-      // `manifest.skipped`, so such a snapshot holds everything EXCEPT those
-      // skills; restoring it clears the live root and copies back only
-      // `manifest.skills`, which DELETES the skipped skills from the live
-      // library while reporting ok:true (v25 only added a message note). With
-      // every skill locked the snapshot is empty and the whole library is wiped.
-      // v24-20b (skip instead of tear) and v19 P1-2 (allow a genuinely empty
-      // tree) are both right on their own; `skipped` was simply never consulted
-      // for completeness. Restoring is therefore limited to COMPLETE snapshots:
-      // the pre-rollback snapshot keeps the current tree, and the refusal names
-      // the skills so the operator can retry once the writer has finished.
-      if (manifest.skipped.length > 0) {
-        throw new Error(
-          `snapshot ${snapshotPath} is incomplete: ${manifest.skipped.length} skill(s) were skipped when it was taken `
-          + `(a live writer held their write lock: ${manifest.skipped.join(', ')}); restoring it would clear the active tree `
-          + 'without bringing them back — let the writer finish and take a fresh snapshot, then restore that one',
-        )
-      }
-      // A1-3 (v18): a manifest that declares no skills while the snapshot
-      // directory contains UNDECLARED entries is inconsistent (a corrupted/
-      // truncated manifest); clearing to an empty tree would lose the live
-      // library. P1-2 (v19): the allowed set is derived from the manifest's own
-      // declaration — `snapshotAll` co-copies the usage/suppression sidecars
-      // into the snapshot root and lists them in `manifest.sidecars`, so the
-      // v18 hardcoded three-name list rejected every healthy empty-tree
-      // snapshot and killed the rollback channel.
-      if (manifest.skills.length === 0) {
-        const snapshotEntries = await this.io.list(snapshotPath)
-        const declared = new Set<string>(['manifest.json', 'extras', '.archive', ...manifest.skills, ...manifest.sidecars])
-        const undeclared = snapshotEntries.filter(entry => !declared.has(entry))
-        if (undeclared.length > 0) {
-          throw new Error(`snapshot ${snapshotPath} declares no skills but contains undeclared entries (${undeclared.join(', ')}); refusing to clear the active tree`)
-        }
-      }
-    }
-    let rootEntries: string[]
-    try {
-      rootEntries = await this.io.list(this.root)
-    } catch (error) {
-      // S1.4 (v37 P1-5): a failed root listing must NOT read as "no entries".
-      // The clear loop below would silently degrade into a merge (post-snapshot
-      // skills survive), the live-writer refusal right after it would never run,
-      // and the caller was still told ok:true.
-      throw new Error(`snapshot restore refused: the skill root could not be listed (${error instanceof Error ? error.message : String(error)}) — nothing was changed`)
-    }
-    // A1-7 (v18): the snapshot channel has no writer probe in v17. Refuse while
-    // a skill writer is active; dead lock residue is swept first so a crashed
-    // writer does not block recovery. Root-level sidecar locks are checked the
-    // same way (a live `.usage.json.lock` must not be deleted by the clear).
-    for (const entry of rootEntries) {
-      if (entry === '.archive' || entry === '.backups' || entry === '.mutations.json' || entry === '.curator-suppressed.json' || entry === HISTORY_DIR) continue
-      if (entry.startsWith('.unit-')) continue
-      const dir = join(this.root, entry)
-      if (await this.io.exists(join(dir, 'SKILL.md'))) {
-        if (await this.supportDirsUnlistable(dir)) {
-          throw new Error(`snapshot restore refused: skill "${entry}" is being written (write lock present); retry once the write completes`)
-        }
-      }
-    }
-    // A1-19 (v18): a snapshot that does not carry `.curator-suppressed.json`
-    // must roll the live one away too (otherwise a post-snapshot suppression
-    // survives as a ghost). The manifest branch copies it back when present.
-    const restoresSuppressed = manifest.sidecars.includes('.curator-suppressed.json')
-    // F-316 (0.3.25): only the system directories and the durable sidecars are
-    // survived by a snapshot restore. A dot-entry that appeared AFTER the
-    // snapshot (e.g. a fresh `.usage.json`) used to be kept by the blanket
-    // `startsWith('.')` skip, leaving a ghost record that disagrees with the
-    // restored tree (E-15 self-heal could converge, but the intermediate state
-    // is observable). Usage is derived data — the next curator run seeds
-    // empty records — so it is dropped with the tree; the mutation audit is
-    // real history and stays. `.curator-suppressed.json` is a co-snapshotted
-    // sidecar and comes back with the snapshot (a later suppression made after
-    // the snapshot is rolled back with it — the correct rollback semantics).
-    // A1-7 (v18): lock files are protocol state, never snapshot content; the
-    // clear skips them (a live one was refused above, a dead one swept).
-    // G3/3.1 (audit 3.1 + 1.6): the clear set is DERIVED and it is REPORTED before anything is removed.
-    // Until this guard the loop walked the LIVE root and removed whatever the snapshot did not declare,
-    // so "what will this restore delete" was stated nowhere; the only protection was the completeness
-    // gate above. `doomed` is the derived difference: live entries minus the survival set minus every
-    // name the manifest declares. It is warned about here and then used as the loop itself.
-    const declared = new Set<string>([...manifest.skills, ...manifest.sidecars])
-    const doomed = rootEntries.filter((entry) => {
-      if (entry === '.archive' || entry === '.backups' || entry === '.mutations.json') return false
-      if (entry === HISTORY_DIR) return false
-      if (entry.startsWith('.unit-')) return false
-      if (entry === '.curator-suppressed.json' && restoresSuppressed) return false
-      return !declared.has(entry)
-    })
-    if (doomed.length > 0) {
-      console.warn('skill-store: snapshot restore will delete ' + String(doomed.length) + ' live entr(y|ies) the snapshot does not declare: ' + doomed.join(', '))
-    }
-    for (const entry of doomed) {
-      // SYS-G4-R7: a sidecar body has no live file under a v2 home; the port
-      // owns dropping it (usage is derived data, suppressed follows the manifest).
-      if (this.sidecars.owns(entry)) await this.sidecars.remove(entry)
-      else await this.io.remove(join(this.root, entry))
-    }
-    // P2-3 (v19): `manifest` is non-null here — the refusal above precedes the
-    // clear, so this branch cannot leave an emptied tree behind.
-    for (const name of manifest.skills) {
-      await this.io.copy(join(snapshotPath, name), join(this.root, name))
-    }
-    for (const sidecar of manifest.sidecars) {
-      // The snapshot body is a real file; the live sidecar goes through the port.
-      const text = await this.io.readText(join(snapshotPath, sidecar))
-      if (text === null) throw new Error(`snapshot restore refused: the manifest declares sidecar "${sidecar}" but the snapshot does not carry it`)
-      await this.sidecars.write(sidecar, text)
-    }
-    {
-      // Archive is part of the whole-state rollback: a snapshot that carried
-      // `.archive/` replaces the current one; a snapshot with no archive
-      // means the archive content post-dates it, so it is rolled away too
-      // (the pre-rollback snapshot above preserved it). Legacy manifests
-      // without the field leave `.archive` untouched.
-      const archiveRoot = join(this.root, '.archive')
-      if (manifest.hasArchive === true) {
-        await this.io.remove(archiveRoot)
-        await this.io.copy(join(snapshotPath, '.archive'), archiveRoot)
-      } else if (manifest.hasArchive === false) {
-        await this.io.remove(archiveRoot)
-      }
-    }
-    // P3 (v17): the snapshot channel has the same stranded-lock hazard as
-    // restoreFromArchive (v16 fixed only that entry point) — a writer lock
-    // that rode into the snapshot rides back into the live root here, where
-    // its live-pid body structurally closes the writers' self-heal. Sweep it
-    // through the lock port (best effort) — the old empty `io.list` loop did
-    // no sweep AND a failed listing after a COMMITTED restore made the caller
-    // report "restore failed" and run the rollback a second time (C2a-02).
-    try { await this.lockPort().repair?.() } catch (error) {
-      console.warn('evolution-skill-store: restore succeeded but stale lock repair failed: ' + (error instanceof Error ? error.message : String(error)))
-    }
-  }
 }
+
+/** Snapshot/archive methods live in skill-snapshot.ts and are merged onto the prototype. */
+Object.assign(SkillLibrary.prototype, skillSnapshotMethods)
 
 /** The emit surface the helper needs — structurally the platform context's
  * `emit`, so core states the contract without importing the platform type. */
@@ -5082,7 +3860,7 @@ export interface SkillMutationSink {
 export interface NewSkillLibraryOptions {
   /** Raw family config; only `root` is read, through resolveSkillsRoot. */
   config?: { root?: string | undefined } | undefined
-  io: EvolutionIoLike
+  io: EvolutionIo
   limits?: SkillLimits | undefined
   /** Supplying it wires the mutation event HERE — never at the call site. */
   ctx?: SkillMutationSink | undefined

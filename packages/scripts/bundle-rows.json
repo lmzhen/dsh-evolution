@@ -237,6 +237,20 @@
       "leads": {}
     },
     {
+      "id": "evolution-skill-root-migration",
+      "group": "evolution-io",
+      "forms": [
+        "all",
+        "host"
+      ],
+      "lead": [],
+      "body": [
+        "      name: '@deepseek-ai/dsh-evolution-skill-discovery/migration'"
+      ],
+      "bodies": {},
+      "leads": {}
+    },
+    {
       "id": "evolution-state-storage",
       "group": "evolution-state-storage",
       "forms": [

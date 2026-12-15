@@ -9,7 +9,7 @@ import { readTextOrNull } from './read-probe.ts'
  * persist it; only this module and the command lifecycle write rows.
  */
 import { join } from 'node:path'
-import { transactIo, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { transactIo, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { readV4Readiness, type V4Readiness } from './schema4.ts'
 import { pairLedger } from './pair-ledger.ts'
 import { planSkippedExpiry } from './skipped-expiry.ts'
@@ -46,7 +46,7 @@ export interface ReconcileReport {
 }
 
 export interface ReconcileOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly now: () => number
   /** Skipped rows past this TTL get their durable expiredAt stamp. */
@@ -68,7 +68,7 @@ export function reconcileReportPath(home: string): string {
 }
 
 /** Read the last reconcile report; a malformed report is absent, never a throw. */
-export async function readReconcileReport(io: EvolutionIoLike, home: string): Promise<ReconcileReport | null> {
+export async function readReconcileReport(io: EvolutionIo, home: string): Promise<ReconcileReport | null> {
   const raw = await readTextOrNull(io, reconcileReportPath(home))
   if (raw === null) return null
   try {
@@ -84,7 +84,7 @@ function blockedReport(now: number, code: string, message: string): ReconcileRep
 }
 
 /** One stage's tree can still serve the round-2 author. */
-async function stageUsable(io: EvolutionIoLike, home: string, entry: StageEntry, now: number): Promise<boolean> {
+async function stageUsable(io: EvolutionIo, home: string, entry: StageEntry, now: number): Promise<boolean> {
   if (entry.state !== 'reserved' && entry.state !== 'present') return false
   if (isStageExpired(entry.expiresAt, now)) return false
   return (await readStageTree(io, home, entry.ref).catch(() => ({ kind: 'absent' as const }))).kind === 'present'

@@ -6,7 +6,7 @@
  * differ. Keeping the body here means a change to the stage transition or the
  * outcome record cannot drift between the two entry points.
  */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { MergeDecision, MergeRow } from './contracts.ts'
 import { pairLedger } from './domain/pair-ledger.ts'
 import { presentStage, type StageEntry } from './domain/stage-aggregate.ts'
@@ -19,7 +19,7 @@ import { withMergeRun, type MergeRegistryPort, type WithMergeRunResult } from '.
 type Fence = { run<T>(body: () => Promise<T>): Promise<T> }
 
 export interface StageApprovedRowOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly fence?: Fence
   readonly row: MergeRow
@@ -45,7 +45,7 @@ export async function stageApprovedRow(options: StageApprovedRowOptions): Promis
 }
 
 export interface ExecuteRound2Options {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly fence?: Fence
   readonly registry: MergeRegistryPort

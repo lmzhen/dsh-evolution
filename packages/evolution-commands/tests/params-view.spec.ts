@@ -18,6 +18,8 @@ function provideSettings(ctx: Context, descriptors: unknown[] | (() => unknown[]
 
 async function mount(rawInput: string, descriptors?: unknown[] | (() => unknown[])): Promise<{ kind: string; text: string }> {
   const ctx = new Context()
+
+  ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
   let captured: Handler | undefined
   ctx.provide('commands', captureCommands((definition) => { captured = (definition as { handler: Handler }).handler }))
   if (descriptors !== undefined) provideSettings(ctx, descriptors)

@@ -28,7 +28,7 @@
  *   reads it from disk; the commit result still carries it in memory).
  */
 import { join } from 'node:path'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import {
   readUnitEvidence,
   readUnitIndex,
@@ -105,7 +105,7 @@ export function pairKeyOfEvidence(evidence: UnitEvidenceRecord, target: string):
  * Returns null for a unit that is not a durable commit (no evidence yet, evidence
  * not `complete`, or a journal that says the unit failed/rolled back).
  */
-async function projectUnit(io: EvolutionIoLike, home: string, entry: UnitIndexEntry): Promise<CommitReceipt | null> {
+async function projectUnit(io: EvolutionIo, home: string, entry: UnitIndexEntry): Promise<CommitReceipt | null> {
   const evidence = await readUnitEvidence(io, home, entry.unitId)
   if (evidence === null || evidence.state !== 'complete') return null
   const [receipt, journal] = await Promise.all([
@@ -138,7 +138,7 @@ async function projectUnit(io: EvolutionIoLike, home: string, entry: UnitIndexEn
 }
 
 /** Scan the legacy `merge/receipts/**` directory (read-only). SUNSET 0.67. */
-async function readLegacyReceipts(io: EvolutionIoLike, home: string): Promise<CommitReceipt[]> {
+async function readLegacyReceipts(io: EvolutionIo, home: string): Promise<CommitReceipt[]> {
   const root = legacyReceiptRoot(home)
   const out: CommitReceipt[] = []
   let runs: string[]
@@ -168,7 +168,7 @@ async function readLegacyReceipts(io: EvolutionIoLike, home: string): Promise<Co
  * (`parent dir`, then the old file-name formula), so a fixture reads identically
  * from either source.
  */
-export async function readCommitReceipts(io: EvolutionIoLike, home: string): Promise<readonly CommitReceipt[]> {
+export async function readCommitReceipts(io: EvolutionIo, home: string): Promise<readonly CommitReceipt[]> {
   let entries: UnitIndexEntry[] = []
   // An unreadable index is not an empty one, but it must not take the legacy
   // fallback down with it: the next commit rebuilds the index (upsert).
@@ -189,7 +189,7 @@ export async function readCommitReceipts(io: EvolutionIoLike, home: string): Pro
  * One receipt for a run (canonical run id or, for legacy files, the per-run
  * directory/stage address), optionally narrowed to a target.
  */
-export async function readCommitReceipt(io: EvolutionIoLike, home: string, runId: string, target?: string): Promise<CommitReceipt | null> {
+export async function readCommitReceipt(io: EvolutionIo, home: string, runId: string, target?: string): Promise<CommitReceipt | null> {
   let entries: UnitIndexEntry[] = []
   try { entries = await readUnitIndex(io, home) } catch { entries = [] }
   for (const entry of entries) {

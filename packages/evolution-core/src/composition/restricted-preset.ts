@@ -1,23 +1,21 @@
 // Build one restricted preset DEFINITION by cloning the live parent preset rows and appending the
 // single restrictor row. The parent rows are read through agentPresets.readDocument (the Loader's
 // own YAML dialect), so the child keeps every base row the parent had.
-import * as yaml from 'js-yaml'
+import { parse as parseYaml, type ScalarTag } from 'yaml'
+import type { PresetDocument, PresetsPort } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { errorText } from '../errors.ts'
 
-// The Loader's entry-list YAML dialect: `JSON_SCHEMA` plus one `!!js` scalar tag whose node keeps
-// the source text for activation-time evaluation. It is DEFINED here rather than imported from the
-// platform's include package: the family library has to load in a tree where only the family libs
-// are built (the CI overlay runs the family tests against platform sources without building the
-// platform), and the two definitions must round-trip the same documents. The shape (JSON_SCHEMA
-// extended with the js tag, node `{ __jsExpr }`) is pinned by the parent document the registry
-// hands back and by its golden tests.
-const JsExpr = new yaml.Type('tag:yaml.org,2002:js', {
-  kind: 'scalar',
-  resolve: (data: string) => typeof data === 'string',
-  construct: (data: string) => ({ __jsExpr: data }),
-  represent: data => (data as { __jsExpr: string }).__jsExpr,
-})
-export const entryListSchema = yaml.JSON_SCHEMA.extend(JsExpr)
+// The Loader's entry-list YAML dialect: YAML 1.2 core schema plus one `!!js`
+// scalar tag whose node keeps the source text for activation-time evaluation.
+// It is DEFINED here rather than imported from the platform's include package:
+// the family library has to load in a tree where only the family libs are built
+// (the CI overlay runs family tests against platform sources), and the two
+// definitions must round-trip the same documents.
+const JsExpr: ScalarTag = {
+  tag: 'tag:yaml.org,2002:js',
+  resolve: (value: string) => ({ __jsExpr: value }),
+}
+export const entryListTags: ScalarTag[] = [JsExpr]
 import {
   RESTRICTED_PRESET_DISPLAY,
   RESTRICTED_TOOLS_ROW_ID,
@@ -27,15 +25,10 @@ import {
   type RestrictedPresetKind,
 } from './preset-ids.ts'
 
-export interface PresetDocumentLike {
-  readonly agentPreset: string
-  readonly content: string
-}
+export type { PresetDocument } from '@deepseek-ai/dsh-evolution-platform/contract'
 
-export interface PresetRegistryLike {
-  readDocument(agentPreset: string): Promise<PresetDocumentLike>
-  register(definition: RestrictedPresetDefinition): Promise<() => Promise<void>>
-}
+/** The preset-registry surface restricted composition needs (platform port, no shadow). */
+export type PresetRegistryPort = Pick<PresetsPort, 'readDocument' | 'register'>
 
 export interface RestrictedPresetDefinition {
   readonly id: string
@@ -59,13 +52,18 @@ export type RestrictedPresetState =
 
 
 export function parsePresetRows(content: string): readonly unknown[] {
-  const parsed = yaml.load(content, { schema: entryListSchema })
+  let parsed: unknown
+  try {
+    parsed = parseYaml(content, { schema: 'core', customTags: entryListTags })
+  } catch (error) {
+    throw new Error(errorText('e-324-restricted-preset-unavailable', { a1: 'parent preset composition is not valid YAML: ' + (error instanceof Error ? error.message : String(error)) }))
+  }
   if (!Array.isArray(parsed)) throw new Error(errorText('e-324-restricted-preset-unavailable', { a1: 'parent preset composition is not a top-level list' }))
   return parsed as readonly unknown[]
 }
 
 export function composeRestrictedPresetDefinition(
-  source: PresetDocumentLike,
+  source: PresetDocument,
   req: RestrictedPresetRequest,
 ): RestrictedPresetDefinition {
   const allow = normalizeAllow(req.allow)

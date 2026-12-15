@@ -4,11 +4,11 @@
  */
 
 import { Context, Service } from '@deepseek-ai/cordis'
-import type { EvolutionIoLike } from './io.ts'
+import type { EvolutionIo as EvolutionIoCore } from './io.ts'
 
 /**
  * The family's IO seam. Everything except `transact` is single-sourced from
- * core `EvolutionIoLike` (0.3.23 G1.3, F-340): the seam no longer redeclares
+ * core `EvolutionIoProvider` (0.3.23 G1.3, F-340): the seam no longer redeclares
  * `size`/`isSymlink`/`mtime` or their `this: void` and null-vs-undefined
  * contracts, so a drift between seam and core in those fields is impossible by
  * construction. `name` stays seam-only and is added here.
@@ -19,15 +19,15 @@ import type { EvolutionIoLike } from './io.ts'
  * bidirectional-await-compatible consumers live in `transactIo` and the
  * evolution IO adapter.
  */
-export type EvolutionIo = Omit<EvolutionIoLike, 'transact'> & {
+export type EvolutionIoProvider = Omit<EvolutionIoCore, 'transact'> & {
   readonly name: string
   transact?(this: void, path: string, task: (current: string | null) => Promise<string | null>): Promise<void>
 }
 
 // Compile-time satisfiability (G1.3, F-340): the narrow seam must remain a
-// valid core `EvolutionIoLike` so consumers typed against the wide core accept
+// valid core `EvolutionIoProvider` so consumers typed against the wide core accept
 // it. A drift that widens the seam or re-narrows a core field fails `tsc`.
-const _seamSatisfiesCore: EvolutionIoLike = null as unknown as EvolutionIo
+const _seamSatisfiesCore: EvolutionIoCore = null as unknown as EvolutionIoProvider
 void _seamSatisfiesCore
 
 declare module '@deepseek-ai/cordis' {
@@ -37,7 +37,7 @@ declare module '@deepseek-ai/cordis' {
 }
 
 export class EvolutionIoRegistry extends Service {
-  private readonly providers = new Map<string, EvolutionIo>()
+  private readonly providers = new Map<string, EvolutionIoProvider>()
   /** Name of the provider that declared itself the default (P2-7, v14). */
   private defaultName: string | undefined
   /** P2-3 (v15): per-name dispose — the idempotent re-registration returns
@@ -61,7 +61,7 @@ export class EvolutionIoRegistry extends Service {
    * fail-loud-below unreachable for a FOREIGN provider under the same name.
    * A different object under a registered name still throws.
    */
-  registerProvider(provider: EvolutionIo, options: { default?: boolean } = {}): () => void {
+  registerProvider(provider: EvolutionIoProvider, options: { default?: boolean } = {}): () => void {
     const idempotent = this.providers.get(provider.name) === provider
     if (!idempotent && this.providers.has(provider.name)) throw new Error(`evolution IO provider "${provider.name}" already registered`)
     // P3 (v16): the default declaration is handled BEFORE the idempotent
@@ -109,7 +109,7 @@ export class EvolutionIoRegistry extends Service {
     return new Promise<void>(resolve => { this.readyResolvers.push(resolve) })
   }
 
-  provider(name?: string): EvolutionIo {
+  provider(name?: string): EvolutionIoProvider {
     if (name) {
       const provider = this.providers.get(name)
       if (provider) return provider

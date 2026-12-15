@@ -28,7 +28,7 @@ import { CSS, CSS_TAG_ID } from './styles.ts'
 import { createRetrievalOperations } from './retrieval-operations.ts'
 
 /** The client services this half consumes. */
-export { inject } from './index.inject.generated.ts'
+export const inject = ['slots', 'locale']
 
 /** Section id and nav order (the platform's own sections sit at 0/10/15/20). */
 export const SECTION_ID = 'evolution'
@@ -89,7 +89,12 @@ export function apply(ctx: ClientContext): void {
       diagnostics,
       retrieval: { t, operations: retrievalOperations },
     })) as unknown as (props: never) => unknown)
-    // The nav glyph is addressed by the SAME id: an icon whose id names no section never renders.
+  })
+
+  // The icon slot is declared by the General entry's children (platform 0.3), so it
+  // exists only while that entry is mounted: wait on it separately, never as a sibling
+  // registration inside the section generator.
+  seam.slots.inject('settings.section.icon', function* () {
     yield seam.slots.register({
       name: 'settings.section.icon',
       id: SECTION_ID,

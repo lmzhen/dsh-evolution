@@ -6,6 +6,7 @@
 // Function plugin (no default export): inject waits for the registry that identifies which child
 // belongs to this restricted preset; the restriction effect is owned by the child scope.
 import type { Context } from '@deepseek-ai/cordis'
+import type { Agent } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { presetsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { errorText } from './errors.ts'
@@ -20,17 +21,11 @@ export interface Config {
   readonly presetId?: string
 }
 
-interface ToolRestrictionLike {
-  readonly allow?: readonly string[]
-  readonly deny?: readonly string[]
-}
-
-interface ScopedAgentLike {
-  readonly ctx: Context
-}
+/** Platform restriction shape, derived from the tools port (no local shadow). */
+type ToolRestriction = Parameters<NonNullable<ReturnType<typeof toolsPort>>['restrict']>[0]
 
 interface AgentCreatedPayload {
-  readonly agent?: ScopedAgentLike
+  readonly agent?: Pick<Agent, 'ctx'>
 }
 
 function normalize(names: readonly string[] | undefined): readonly string[] {
@@ -45,7 +40,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   const allow = normalize(config.allow)
   const deny = normalize(config.deny)
   if (allow.length === 0 && deny.length === 0) throw failure('needs a non-empty allow or deny set')
-  const filter: ToolRestrictionLike = {
+  const filter: ToolRestriction = {
     ...(allow.length > 0 ? { allow } : {}),
     ...(deny.length > 0 ? { deny } : {}),
   }

@@ -36,11 +36,11 @@ describe('G1b capability graph oracle', () => {
     expect(entry?.requires).not.toContain('fs')
   })
 
-  it('the adopted generated inject equals the capability entry that produced it', () => {
+  it('the inline entry inject equals the capability entry that requires it', () => {
     const entry = graph.packages.find(pkg => pkg.dir === 'evolution-review')?.entries['evolution-review']
     expect(entry).toBeDefined()
-    const generated = readFileSync(fileURLToPath(new URL('../../evolution-review/src/index.inject.generated.ts', import.meta.url)), 'utf8')
-    const array = /export const inject = \[([^\]]*)\]/.exec(generated)?.[1] ?? ''
+    const source = readFileSync(fileURLToPath(new URL('../../evolution-review/src/index.ts', import.meta.url)), 'utf8')
+    const array = /(?:export const|static) inject = \[([^\]]*)\]/.exec(source)?.[1] ?? ''
     const names = [...array.matchAll(/'([^']+)'/g)].map(match => match[1])
     expect(names).toEqual(entry?.requires)
   })
@@ -51,8 +51,8 @@ describe('G1b capability graph oracle', () => {
     const coreState = graph.packages.find(pkg => pkg.dir === 'evolution-core')?.entries['evolution-state']
     if (coreState === undefined) throw new Error('evolution-core/evolution-state missing from graph')
     expect(coreState.requires).toEqual(expect.arrayContaining(['evolutionStateStorage', 'evolutionActivationReady']))
-    const generated = readFileSync(fileURLToPath(new URL('../../evolution-core/src/state/index.inject.generated.ts', import.meta.url)), 'utf8')
-    const array = /export const inject = \[([^\]]*)\]/.exec(generated)?.[1] ?? ''
+    const source = readFileSync(fileURLToPath(new URL('../../evolution-core/src/state/index.ts', import.meta.url)), 'utf8')
+    const array = /(?:export const|static) inject = \[([^\]]*)\]/.exec(source)?.[1] ?? ''
     const names = [...array.matchAll(/'([^']+)'/g)].map(match => match[1])
     expect(names.sort()).toEqual([...coreState.requires].sort())
   })

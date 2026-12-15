@@ -10,7 +10,7 @@
  * @module @deepseek-ai/dsh-evolution-ui/panels/settings/client
  */
 
-import type { ConfigFormSnapshotLike as KitConfigFormSnapshotLike, ConfigFormsSeat as KitConfigFormsSeat, ConfigPathOpLike, LocaleSeat as KitLocaleSeat } from '@deepseek-ai/dsh-evolution-client-kit'
+import type { ConfigFormSnapshot as KitConfigFormSnapshot, ConfigFormsSeat as KitConfigFormsSeat, ConfigPathOp, LocaleSeat as KitLocaleSeat } from '@deepseek-ai/dsh-evolution-client-kit'
 
 /** Snapshot of one settings row, as the client seat reports it. */
 export interface ParamSectionSnapshot {
@@ -24,10 +24,10 @@ export interface ParamSectionSnapshot {
 }
 
 /** One ordered field operation; client-kit owns the shape. */
-export type SettingsPathOpLike = ConfigPathOpLike
+export type SettingsPathOp = ConfigPathOp
 
 /** One row's client form state; client-kit owns the shape. */
-export type ConfigFormSnapshotLike<T = Record<string, unknown>> = KitConfigFormSnapshotLike<T>
+export type SettingsFormSnapshot<T = Record<string, unknown>> = KitConfigFormSnapshot<T>
 
 /**
  * The client settings seat, probed rather than injected: a deployment may compose the

@@ -1,12 +1,12 @@
 import type { Context as CordisContext } from '@deepseek-ai/cordis'
-import type { Context as HostContext } from '@deepseek-ai/cordis/src/context.ts'
+import type { Context as HostContext } from '@deepseek-ai/cordis'
 
 type Context = CordisContext & HostContext
 import { optionalPort, onEvent, skillsPort, workingDirectoryPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Agent } from '@deepseek-ai/dsh-evolution-platform/contract'
 
 // platform-declaration anchor: this composition probes skills/workingDirectory/tools/evolutionIo; all are declared in core PLATFORM_SERVICE_PROBES.
-import { authorityFrom, evolutionIoAdapter, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { authorityFrom, evolutionIoAdapter, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { newSkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { LlmTextService } from './domain-generation-llm.ts'
@@ -55,7 +55,7 @@ export const name = 'evolution-skill-discovery'
 // `inject = ['evolutionActivationReady']` wait, so `mode: on` still waits for the
 // settled medium and `mode: off` no longer does. The old single static list required
 // every service in both modes.
-export { inject } from './main-entry.inject.generated.ts'
+export const inject = ['evolutionIo', 'evolutionSkillRootReady', 'skills', 'tools', 'workingDirectory']
 
 export class PlatformSource implements SkillIndexSource {
   private readonly ctx: Context
@@ -113,7 +113,7 @@ export function apply(ctx: Context, config: Config): void {
     ...config.generationMaxTokens === undefined ? {} : { maxTokens: config.generationMaxTokens },
     ...config.generationAttempts === undefined ? {} : { attempts: config.generationAttempts },
   })
-  const evolutionIo = (ctx as Context & { evolutionIo: { provider(): EvolutionIoLike } }).evolutionIo
+  const evolutionIo = (ctx as Context & { evolutionIo: { provider(): EvolutionIo } }).evolutionIo
   const io = evolutionIoAdapter(() => evolutionIo.provider())
   // Read-only construction: the search face lists the tree and reads marker files; it
   // never writes, so it does not bind the usage/suppressed sidecars (the store row owns

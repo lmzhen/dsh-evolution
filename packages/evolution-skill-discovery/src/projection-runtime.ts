@@ -83,7 +83,7 @@ function captureOfFrame(frame: ProjectionHistoryView['catalogs'][number]): Catal
   return { text: frame.text, source: { kind: 'skill-catalog', form: 'catalog', ...(frame.update ? { update: true as const } : {}), entries: frame.entries }, entries: frame.entries, update: frame.update }
 }
 
-function sessionCatalogCapture(agent: Agent, history?: ProjectionHistoryView | undefined): CatalogCapture | undefined {
+async function sessionCatalogCapture(agent: Agent, history?: ProjectionHistoryView): Promise<CatalogCapture | undefined> {
   if (history !== undefined && history.catalogs.length > 0) {
     let full: CatalogCapture | undefined
     let projected: CatalogCapture | undefined
@@ -94,11 +94,11 @@ function sessionCatalogCapture(agent: Agent, history?: ProjectionHistoryView | u
     }
     return full ?? projected
   }
-  const readEvents = (agent.session as { readEvents?: () => Iterable<{ type: string; data?: unknown }> }).readEvents
+  const readEvents = (agent.session as { readEvents?: () => Promise<readonly { type: string; data?: unknown }[]> }).readEvents
   if (readEvents === undefined) return undefined
   let full: CatalogCapture | undefined
   let projected: CatalogCapture | undefined
-  for (const event of readEvents()) {
+  for (const event of await readEvents()) {
     if (event.type !== 'user/message' || typeof event.data !== 'object' || event.data === null) continue
     const message = event.data as UserMessage
     if (message.source.kind !== 'skill-catalog') continue
@@ -119,11 +119,11 @@ function fullCaptureOf(capture: CatalogCapture): CatalogCapture | undefined {
 }
 
 /** Digest of every projection context already present in session history. */
-function sessionProjectionDigests(agent: Agent, history?: ProjectionHistoryView | undefined): ReadonlySet<string> {
+async function sessionProjectionDigests(agent: Agent, history?: ProjectionHistoryView): Promise<ReadonlySet<string>> {
   const digests = new Set<string>(history?.digests ?? [])
-  const readEvents = (agent.session as { readEvents?: () => Iterable<{ type: string; data?: unknown }> }).readEvents
+  const readEvents = (agent.session as { readEvents?: () => Promise<readonly { type: string; data?: unknown }[]> }).readEvents
   if (readEvents === undefined) return digests
-  for (const event of readEvents()) {
+  for (const event of await readEvents()) {
     if (event.type !== 'user/message' || typeof event.data !== 'object' || event.data === null) continue
     const message = event.data as UserMessage
     if (message.source.kind !== 'evolution-skill-projection') continue
@@ -206,7 +206,7 @@ export class ProjectionRuntime {
   private async restore(agent: Agent, viewKey: string, decision: PreStepDecision, currentCapture?: CatalogCapture): Promise<PreStepDecision> {
     const record = await this.ports.journal.latest(String(agent.id), viewKey, this.ports.codecVersion)
     const history = this.ports.history?.(agent)
-    const sessionBase = sessionCatalogCapture(agent, history)
+    const sessionBase = await sessionCatalogCapture(agent, history)
     const fullSession = sessionBase === undefined ? undefined : (sessionBase.text === fullCatalogText(sessionBase) ? sessionBase : fullCaptureOf(sessionBase))
     const projectedCurrent = currentCapture !== undefined && currentCapture.text !== fullCatalogText(currentCapture)
     const fullCurrent = currentCapture === undefined ? undefined : fullCaptureOf(currentCapture)
@@ -282,7 +282,7 @@ export class ProjectionRuntime {
     const currentCapture = captureDecisionCatalog(decision)
     const history = this.ports.history?.(agent)
     if (history === undefined && !this.hasStructuralLog(agent)) this.warnMissingHistory()
-    const seen = new Set(sessionProjectionDigests(agent, history))
+    const seen = new Set(await sessionProjectionDigests(agent, history))
     if (decision.kind === 'enter') {
       for (const message of decision.messages) {
         if (message.source.kind !== 'evolution-skill-projection') continue
@@ -294,7 +294,7 @@ export class ProjectionRuntime {
     if (previous.action === 'applied' && previous.digest !== '') seen.add(previous.digest)
     let capture = currentCapture
     if (capture === undefined) capture = (await this.ports.journal.latest(String(agent.id), view.viewKey, this.ports.codecVersion))?.base
-    if (capture === undefined) capture = sessionCatalogCapture(agent, history)
+    if (capture === undefined) capture = await sessionCatalogCapture(agent, history)
     if (!canProject(state) || snapshot === undefined) return this.restore(agent, view.viewKey, decision, currentCapture)
     if (capture === undefined) {
       if (history === undefined && !this.hasStructuralLog(agent)) return decision

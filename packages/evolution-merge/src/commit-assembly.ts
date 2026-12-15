@@ -15,7 +15,7 @@ import { type RevisionFile } from '@deepseek-ai/dsh-evolution-core/skills'
 import { readStaging } from './staging.ts'
 import { readStagedTree } from './staged-tree.ts'
 import { buildCommitPlan } from './commit-plan.ts'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { revisionAnchorOf, revisionFingerprint, revisionSupportDigest, type RevisionAnchor } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { RevisionRef } from './contracts.ts'
 
@@ -98,7 +98,7 @@ async function decisionRevisionFailure(
 }
 
 export async function assembleStagedCommit(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   home: string,
   runId: string,
   port: CommitAssemblyPort,

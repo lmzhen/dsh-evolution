@@ -13,7 +13,7 @@
  * @module @deepseek-ai/dsh-evolution-commands/diagnostics-route
  */
 import { HOST_ROUTES, json, methodNotAllowed } from '@deepseek-ai/dsh-evolution-platform/http-routes'
-import type { ConnectionFetchRouteLike } from '@deepseek-ai/dsh-evolution-platform/http-routes'
+import type { ConnectionFetchRoute } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import type { HostLocale } from '@deepseek-ai/dsh-evolution-core'
 import { buildDoctorView, unavailableDoctorView, type DoctorInputs } from './doctor-view.ts'
 
@@ -46,7 +46,7 @@ const DEFAULT_TIMEOUT_MS = 60_000
  * @param options - TTL, budget and clock (defaults: 5 s each, wall clock).
  * @returns the exact Fetch route for `HOST_ROUTES.diagnostics.view`.
  */
-export function makeDiagnosticsRoutes(getInputs: () => Promise<DoctorInputs>, options: DiagnosticsRouteOptions = {}): ConnectionFetchRouteLike[] {
+export function makeDiagnosticsRoutes(getInputs: () => Promise<DoctorInputs>, options: DiagnosticsRouteOptions = {}): ConnectionFetchRoute[] {
   const ttlMs = options.ttlMs ?? DEFAULT_TTL_MS
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
   const now = options.now ?? (() => Date.now())

@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { join } from 'node:path'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
-import { pairKey, readStagedTree, runNewChildAuthoring, stageKeyOf, writeStagedFile, type CommitPort, type ConversationChannelLike, type MergeDecision, type MergeRow, type SkillCard } from '../src/index.ts'
+import { pairKey, readStagedTree, runNewChildAuthoring, stageKeyOf, writeStagedFile, type CommitPort, type ConversationChannelPort, type MergeDecision, type MergeRow, type SkillCard } from '../src/index.ts'
 import { createStaging } from '../src/staging.ts'
 import { legacyUnit } from './support/legacy-unit.ts'
 
@@ -24,7 +24,7 @@ it('opens a new child, authors staging and commits', async () => {
   const home = await tempRoot('dsh-merge-new-child-')
   const io = nodeEvolutionIo()
   let disposed = 0
-  const channel: ConversationChannelLike = {
+  const channel: ConversationChannelPort = {
     async open() { return { kind: 'ok', childId: 'child-2', turn: { text: 'standby', stopReason: 'completed' } } },
     async continueTurn() {
       expect((await writeStagedFile(io, home, stageKeyOf('run-1', pairKey('alpha-skill', 'beta-skill')), 'SKILL.md', BODY('umbrella'))).ok).toBe(true)
@@ -46,7 +46,7 @@ it('C2: a reused stage starts from an empty merged tree', async () => {
   await io.writeText(join(home, 'merge', 'runs', stageKey, 'merged', 'umbrella', 'references', 'old.md'), 'old bytes')
   let sawCleanTree = false
   let sawCleanAfterWrite = false
-  const channel: ConversationChannelLike = {
+  const channel: ConversationChannelPort = {
     async open() { return { kind: 'ok', childId: 'child-6', turn: { text: 'standby', stopReason: 'completed' } } },
     async continueTurn() {
       const before = await readStagedTree(io, home, stageKey)
@@ -67,7 +67,7 @@ it('C2: a reused stage starts from an empty merged tree', async () => {
 it('fails when the child writes no staging', async () => {
   const home = await tempRoot('dsh-merge-new-child-empty-')
   const io = nodeEvolutionIo()
-  const channel: ConversationChannelLike = {
+  const channel: ConversationChannelPort = {
     async open() { return { kind: 'ok', childId: 'child-2', turn: { text: 'standby', stopReason: 'completed' } } },
     async continueTurn() { return { kind: 'ok', childId: 'child-2', turn: { text: 'nothing', stopReason: 'completed' } } },
     async dispose() {},
@@ -75,15 +75,15 @@ it('fails when the child writes no staging', async () => {
   const result = await runNewChildAuthoring({ io, home, runId: 'run-2', cards, channel, parent: {}, allow: [], timeoutMs: 1000, commitPort: commitPort(), now: () => 200 }, row, decision, new AbortController().signal)
   expect(result).toMatchObject({ kind: 'failed', failure: { stage: 'author' } })
 })
-it('allows round 2 to update a target support file (staged is not a conflict)', async () => { const home = await tempRoot('dsh-merge-new-child-support-conflict-'); const io = nodeEvolutionIo(); const targetCards: SkillCard[] = [...cards, { name: 'umbrella', description: 'u', body: BODY('umbrella'), managed: true, files: [{ path: 'references/x.md', content: 'target content' }] }]; const stageKey = stageKeyOf('run-4', pairKey('alpha-skill', 'beta-skill')); const channel: ConversationChannelLike = { async open() { return { kind: 'ok', childId: 'child-4', turn: { text: 'standby', stopReason: 'completed' } } }, async continueTurn() { await writeStagedFile(io, home, stageKey, 'SKILL.md', BODY('umbrella')); await writeStagedFile(io, home, stageKey, 'references/x.md', 'staged content'); return { kind: 'ok', childId: 'child-4', turn: { text: JSON.stringify({ target: 'umbrella', files: ['SKILL.md'] }), stopReason: 'completed' } } }, async dispose() {} }; let commits = 0; const port: CommitPort = { async readSkill(name) { return targetCards.find(card => card.name === name)?.body ?? null }, async commitMerge(plan) { commits += 1; return { ok: true, message: 'merged', unitId: 'u-1', archived: plan.sources, mutations: 3 } } }; const portWithUnit = { ...port, unit: legacyUnit(port) }; const existing = { ...decision, mode: 'merge-into-existing' as const, target: 'umbrella' }; const result = await runNewChildAuthoring({ io, home, runId: 'run-4', cards: targetCards, channel, parent: {}, allow: [], timeoutMs: 1000, commitPort: portWithUnit, now: () => 400 }, row, existing, new AbortController().signal); expect(result).toMatchObject({ kind: 'merged' }); expect(commits).toBe(1) })
+it('allows round 2 to update a target support file (staged is not a conflict)', async () => { const home = await tempRoot('dsh-merge-new-child-support-conflict-'); const io = nodeEvolutionIo(); const targetCards: SkillCard[] = [...cards, { name: 'umbrella', description: 'u', body: BODY('umbrella'), managed: true, files: [{ path: 'references/x.md', content: 'target content' }] }]; const stageKey = stageKeyOf('run-4', pairKey('alpha-skill', 'beta-skill')); const channel: ConversationChannelPort = { async open() { return { kind: 'ok', childId: 'child-4', turn: { text: 'standby', stopReason: 'completed' } } }, async continueTurn() { await writeStagedFile(io, home, stageKey, 'SKILL.md', BODY('umbrella')); await writeStagedFile(io, home, stageKey, 'references/x.md', 'staged content'); return { kind: 'ok', childId: 'child-4', turn: { text: JSON.stringify({ target: 'umbrella', files: ['SKILL.md'] }), stopReason: 'completed' } } }, async dispose() {} }; let commits = 0; const port: CommitPort = { async readSkill(name) { return targetCards.find(card => card.name === name)?.body ?? null }, async commitMerge(plan) { commits += 1; return { ok: true, message: 'merged', unitId: 'u-1', archived: plan.sources, mutations: 3 } } }; const portWithUnit = { ...port, unit: legacyUnit(port) }; const existing = { ...decision, mode: 'merge-into-existing' as const, target: 'umbrella' }; const result = await runNewChildAuthoring({ io, home, runId: 'run-4', cards: targetCards, channel, parent: {}, allow: [], timeoutMs: 1000, commitPort: portWithUnit, now: () => 400 }, row, existing, new AbortController().signal); expect(result).toMatchObject({ kind: 'merged' }); expect(commits).toBe(1) })
 
-it('still rejects two source skills contributing different bytes at one support path', async () => { const home = await tempRoot('dsh-merge-new-child-source-conflict-'); const io = nodeEvolutionIo(); const conflicted: SkillCard[] = [{ ...cards[0]!, files: [{ path: 'references/x.md', content: 'alpha' }] }, { ...cards[1]!, files: [{ path: 'references/x.md', content: 'beta' }] }, { name: 'umbrella', description: 'u', body: BODY('umbrella'), managed: true }]; const stageKey = stageKeyOf('run-5', pairKey('alpha-skill', 'beta-skill')); const channel: ConversationChannelLike = { async open() { return { kind: 'ok', childId: 'child-5', turn: { text: 'standby', stopReason: 'completed' } } }, async continueTurn() { await writeStagedFile(io, home, stageKey, 'SKILL.md', BODY('umbrella')); return { kind: 'ok', childId: 'child-5', turn: { text: JSON.stringify({ target: 'umbrella', files: ['SKILL.md'] }), stopReason: 'completed' } } }, async dispose() {} }; let commits = 0; const port: CommitPort = { async readSkill(name) { return conflicted.find(card => card.name === name)?.body ?? null }, async commitMerge(plan) { commits += 1; return { ok: true, message: 'merged', unitId: 'u-1', archived: plan.sources, mutations: 1 } } }; const result = await runNewChildAuthoring({ io, home, runId: 'run-5', cards: conflicted, channel, parent: {}, allow: [], timeoutMs: 1000, commitPort: port, now: () => 500 }, row, { ...decision, mode: 'merge-into-existing' as const, target: 'umbrella' }, new AbortController().signal); expect(result).toMatchObject({ kind: 'failed', failure: { code: 'merge-validation' } }); expect(commits).toBe(0) })
+it('still rejects two source skills contributing different bytes at one support path', async () => { const home = await tempRoot('dsh-merge-new-child-source-conflict-'); const io = nodeEvolutionIo(); const conflicted: SkillCard[] = [{ ...cards[0]!, files: [{ path: 'references/x.md', content: 'alpha' }] }, { ...cards[1]!, files: [{ path: 'references/x.md', content: 'beta' }] }, { name: 'umbrella', description: 'u', body: BODY('umbrella'), managed: true }]; const stageKey = stageKeyOf('run-5', pairKey('alpha-skill', 'beta-skill')); const channel: ConversationChannelPort = { async open() { return { kind: 'ok', childId: 'child-5', turn: { text: 'standby', stopReason: 'completed' } } }, async continueTurn() { await writeStagedFile(io, home, stageKey, 'SKILL.md', BODY('umbrella')); return { kind: 'ok', childId: 'child-5', turn: { text: JSON.stringify({ target: 'umbrella', files: ['SKILL.md'] }), stopReason: 'completed' } } }, async dispose() {} }; let commits = 0; const port: CommitPort = { async readSkill(name) { return conflicted.find(card => card.name === name)?.body ?? null }, async commitMerge(plan) { commits += 1; return { ok: true, message: 'merged', unitId: 'u-1', archived: plan.sources, mutations: 1 } } }; const result = await runNewChildAuthoring({ io, home, runId: 'run-5', cards: conflicted, channel, parent: {}, allow: [], timeoutMs: 1000, commitPort: port, now: () => 500 }, row, { ...decision, mode: 'merge-into-existing' as const, target: 'umbrella' }, new AbortController().signal); expect(result).toMatchObject({ kind: 'failed', failure: { code: 'merge-validation' } }); expect(commits).toBe(0) })
 
 it('resolves a free actual target for create-umbrella', async () => {
   const home = await tempRoot('dsh-merge-new-child-v2-')
   const io = nodeEvolutionIo()
   const stageKey = stageKeyOf('run-3', pairKey('alpha-skill', 'beta-skill'))
-  const channel: ConversationChannelLike = {
+  const channel: ConversationChannelPort = {
     async open() { return { kind: 'ok', childId: 'child-3', turn: { text: 'standby', stopReason: 'completed' } } },
     async continueTurn() {
       expect((await writeStagedFile(io, home, stageKey, 'SKILL.md', BODY('alpha-skill'))).ok).toBe(true)

@@ -13,7 +13,7 @@ import {
   probePresent,
   probeText,
   probeUnknown,
-  type EvolutionIoLike,
+  type EvolutionIo,
   type Probe,
 } from '@deepseek-ai/dsh-evolution-core'
 import { isSafePathComponent, isSafeRelativePath } from '@deepseek-ai/dsh-evolution-core/path-guard'
@@ -63,7 +63,7 @@ function manifestText(manifest: StagingManifest): string {
   return JSON.stringify(manifest, null, 2) + '\n'
 }
 
-export async function createStaging(io: EvolutionIoLike, home: string, input: CreateStagingInput): Promise<CreateStagingResult> {
+export async function createStaging(io: EvolutionIo, home: string, input: CreateStagingInput): Promise<CreateStagingResult> {
   if (!isSafePathComponent(input.target)) return { ok: false, message: 'unsafe staging target: ' + input.target }
   const final = stagingRoot(home, input.runId)
   if (await io.exists(final)) return { ok: false, message: 'staging already exists for run ' + input.runId }
@@ -113,7 +113,7 @@ export interface StagedView {
   readonly manifest: StagingManifest
 }
 
-export async function readStaging(io: EvolutionIoLike, home: string, runId: string): Promise<Probe<StagedView>> {
+export async function readStaging(io: EvolutionIo, home: string, runId: string): Promise<Probe<StagedView>> {
   const path = stagingRoot(home, runId)
   if (!await io.exists(path)) return probeAbsent()
   if (!await io.exists(join(path, '.stage'))) return probeUnknown('staging ' + runId + ' has no .stage marker (half-created)')
@@ -130,7 +130,7 @@ export async function readStaging(io: EvolutionIoLike, home: string, runId: stri
   }
 }
 
-export async function setStagingTarget(io: EvolutionIoLike, home: string, stageKey: string, target: string, mode?: 'merge-into-existing' | 'create-umbrella' | 'keep'): Promise<boolean> {
+export async function setStagingTarget(io: EvolutionIo, home: string, stageKey: string, target: string, mode?: 'merge-into-existing' | 'create-umbrella' | 'keep'): Promise<boolean> {
   if (!isSafePathComponent(target)) return false
   const view = await readStaging(io, home, stageKey)
   if (view.kind !== 'present') return false
@@ -147,7 +147,7 @@ export interface StagingCleanupResult {
 
 /** Remove expired run-level staging trees; `keep` names runs a live row still points at. */
 export async function cleanupExpiredStaging(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   home: string,
   now: number,
   keep: ReadonlySet<string> = new Set<string>(),

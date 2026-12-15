@@ -37,7 +37,7 @@ import {
   sweepReports,
   transactIo,
   type DomainCodec,
-  type EvolutionIoLike,
+  type EvolutionIo,
   type PolicyStageFields,
   type RunRecord,
   type RunRegistry,
@@ -145,7 +145,7 @@ function handoffPrompt(input: {
  * @returns the report path, or `undefined` when nothing could be written.
  */
 async function writeMaintainReport(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   record: MaintainReportRecord,
   warn: (message: string) => void,
   evolutionHomePath: string,
@@ -212,7 +212,7 @@ interface StoreReportsQuery {
 }
 
 /** Three-state read of a run's result: present, missing, or unreadable (never collapsed). */
-async function readRunReport(io: EvolutionIoLike, record: RunRecord, store: StoreReportsQuery | undefined, t: MaintainCommandContext['t']): Promise<{ kind: 'present'; text: string; report: Partial<MaintainReportRecord> } | { kind: 'missing' } | { kind: 'unknown'; reason: string }> {
+async function readRunReport(io: EvolutionIo, record: RunRecord, store: StoreReportsQuery | undefined, t: MaintainCommandContext['t']): Promise<{ kind: 'present'; text: string; report: Partial<MaintainReportRecord> } | { kind: 'missing' } | { kind: 'unknown'; reason: string }> {
   // A report is read from the home it was WRITTEN in (the registry record was created
   // in this process's home); the fallback path exists for a record without resultRef.
   const path = record.resultRef ?? join(evolutionHome(), 'reports', `maintain-${record.id}.json`)
@@ -364,7 +364,7 @@ async function runReport(context: MaintainCommandContext): Promise<CommandResult
   if (wanted === undefined && record.state === 'running') {
     return context.err(context.t('command.maintainLatestRunning', { id: record.id }))
   }
-  const ioRegistry = context.ctx?.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+  const ioRegistry = context.ctx?.get('evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
   if (!ioRegistry) return context.err(context.t('command.ioUnavailable.maintainReport'))
   const probed = await readRunReport(ioRegistry.provider(), record, context.ctx?.get('evolutionStore') as StoreReportsQuery | undefined, context.t)
   // "no result" and "an unreadable result" must not look alike (the
@@ -408,7 +408,7 @@ async function runHandoff(context: MaintainCommandContext): Promise<CommandResul
   if (wanted === undefined && record.state === 'running') {
     return context.err(context.t('command.maintainLatestRunning', { id: record.id }))
   }
-  const ioRegistry = context.ctx?.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+  const ioRegistry = context.ctx?.get('evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
   if (!ioRegistry) return context.err(context.t('command.ioUnavailable.handoff'))
   const probed = await readRunReport(ioRegistry.provider(), record, context.ctx?.get('evolutionStore') as StoreReportsQuery | undefined, context.t)
   if (probed.kind === 'missing') {
@@ -454,7 +454,7 @@ async function runFacts(context: MaintainCommandContext): Promise<CommandResult>
   // runtime's, including the v30 LIST-02 empty-root rule), and give
   // orchestrate's three-cause conclusion — the preview must never
   // disagree with the scan it previews.
-  const ioRegistry = context.ctx?.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+  const ioRegistry = context.ctx?.get('evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
   if (!ioRegistry) return context.err(context.t('command.ioUnavailable.facts'))
   const policy = (context.ctx?.get('evolutionPolicy') as { get?(): PolicyStageFields } | undefined)?.get?.()
   const mutationLock = mutationLockFrom(context.host)
@@ -512,7 +512,7 @@ async function runScan(context: MaintainCommandContext): Promise<CommandResult> 
   const synced = await syncRuns(registry)
   if (!synced.ok) context.host.logger.warn(`evolution-commands: ${synced.note ?? 'run index unreadable'} — the in-flight guard cannot see other processes' runs`)
   else if (synced.note !== undefined) context.host.logger.warn(`evolution-commands: ${synced.note}`)
-  const ioRegistry = context.ctx?.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+  const ioRegistry = context.ctx?.get('evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
   if (!ioRegistry) return context.err(context.t('command.ioUnavailable.maintain'))
   // W5 G3-S4: the channel owns the capability probe/restricted preset/timeout-dispose; a
   // missing capability surfaces as an explicit unavailable outcome (settled failed with the

@@ -18,7 +18,7 @@ import { buildSkillStatsSnapshot } from './stats.ts'
 import { contentHash, displayBodyOf, errorText, graphemeCount, measureUnit, truncateGraphemes, VERSION_BODY_PREVIEW_GRAPHEMES } from '@deepseek-ai/dsh-evolution-core'
 import { elapsedSince, latestVersionAt, partitionVersions, textDiffFacts, versionActionKind } from '@deepseek-ai/dsh-evolution-core/skills'
 import { HOST_ROUTES, json, methodNotAllowed, readJsonObject } from '@deepseek-ai/dsh-evolution-platform/http-routes'
-import type { ConnectionFetchRouteLike, DecisionAudit } from '@deepseek-ai/dsh-evolution-platform/http-routes'
+import type { ConnectionFetchRoute, DecisionAudit } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import type { ActivityQuery } from '@deepseek-ai/dsh-evolution-activity'
 
 /** Route paths: the ONE declaration lives in core (W1); the client constants are generated from it. */
@@ -69,7 +69,7 @@ export interface RouteServices {
  *   curator's own — W6 keeps the ledger to the approval surface).
  * @returns the route list for `registerHostRoutes`.
  */
-export function makeSkillHistoryRoutes(services: RouteServices, _audit: DecisionAudit): ConnectionFetchRouteLike[] {
+export function makeSkillHistoryRoutes(services: RouteServices, _audit: DecisionAudit): ConnectionFetchRoute[] {
   /** Run one handler body with the curator, or answer the family's E-302 sentence when it is absent. */
   const withCurator = async (run: (curator: CuratorFace) => Promise<Response>): Promise<Response> => {
     const curator = services.getCurator()

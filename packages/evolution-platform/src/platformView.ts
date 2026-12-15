@@ -14,43 +14,34 @@ export type {
   PluginManagerPort,
 } from './contract/index.ts'
 
-interface PluginManagerServiceLike {
-  listBundles?(): Promise<unknown>
-  listPlugins?(): Promise<unknown>
-}
-
-interface PluginInventoryServiceLike {
-  list?(): Promise<unknown>
-}
-
-interface ConfigEditorServiceLike {
-  configuration?(): unknown
-}
-
 export function pluginManagerPort(ctx: Context): PluginManagerPort | undefined {
   // platform-declaration anchor: pluginManager is declared in core PLATFORM_SERVICE_PROBES.
-  const service = ctx.get('pluginManager') as PluginManagerServiceLike | undefined
+  const service = ctx.get('pluginManager') as PluginManagerPort | undefined
   if (service === undefined) return undefined
+  const listBundles = service.listBundles?.bind(service)
+  const listPlugins = service.listPlugins?.bind(service)
   return {
-    ...(typeof service.listBundles === 'function' ? { listBundles: () => service.listBundles!() } : {}),
-    ...(typeof service.listPlugins === 'function' ? { listPlugins: () => service.listPlugins!() } : {}),
+    ...(listBundles === undefined ? {} : { listBundles: () => listBundles() }),
+    ...(listPlugins === undefined ? {} : { listPlugins: () => listPlugins() }),
   }
 }
 
 export function pluginInventoryPort(ctx: Context): PluginInventoryPort | undefined {
   // platform-declaration anchor: pluginInventory is declared in core PLATFORM_SERVICE_PROBES.
-  const service = ctx.get('pluginInventory') as PluginInventoryServiceLike | undefined
+  const service = ctx.get('pluginInventory') as PluginInventoryPort | undefined
   if (service === undefined) return undefined
+  const list = service.list?.bind(service)
   return {
-    ...(typeof service.list === 'function' ? { list: () => service.list!() } : {}),
+    ...(list === undefined ? {} : { list: () => list() }),
   }
 }
 
 export function configEditorPort(ctx: Context): ConfigEditorPort | undefined {
   // platform-declaration anchor: configEditor is declared in core PLATFORM_SERVICE_PROBES.
-  const service = ctx.get('configEditor') as ConfigEditorServiceLike | undefined
+  const service = ctx.get('configEditor') as ConfigEditorPort | undefined
   if (service === undefined) return undefined
+  const configuration = service.configuration?.bind(service)
   return {
-    ...(typeof service.configuration === 'function' ? { configuration: () => service.configuration!() } : {}),
+    ...(configuration === undefined ? {} : { configuration: () => configuration() }),
   }
 }

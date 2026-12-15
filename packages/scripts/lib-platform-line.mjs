@@ -19,7 +19,7 @@ export const OUTPUT_KEYS = Object.freeze({
   enginesRange: 'engines_range',
 })
 
-const PLATFORM_FIELDS = new Set(['$comment', 'version', 'floor', 'cohort', 'contract'])
+const PLATFORM_FIELDS = new Set(['$comment', 'version', 'floor', 'cohort', 'contract', 'previousAnchor'])
 
 function die(message) { throw new Error('platform-line: ' + message) }
 
@@ -52,9 +52,9 @@ function sameTuple(semver, a, b) {
   return pa.major === pb.major && pa.minor === pb.minor && pa.patch === pb.patch
 }
 
-function previousAnchorOf(semver, version, floor) {
+function previousAnchorOf(semver, version) {
   const parsed = semver.parse(version)
-  if (parsed.patch === 0) die('previousAnchor cannot be derived from ' + version + ' (patch 0 has no same-tuple patch-1 line)')
+  if (parsed.patch === 0) die('previousAnchor is required when version has patch 0: ' + version + ' (declare it in platform-line.json)')
   const candidate = parsed.major + '.' + parsed.minor + '.' + (parsed.patch - 1) + '-rc.2'
   if (!semver.valid(candidate)) die('derived previousAnchor is not a valid semver: ' + candidate)
   return candidate
@@ -65,10 +65,13 @@ export function parsePlatformLine(raw, sourcePath = '<inline>') {
   try { parsed = JSON.parse(raw) } catch (error) { die(sourcePath + ' is not JSON: ' + error.message) }
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) die(sourcePath + ' must be a JSON object')
   for (const key of Object.keys(parsed)) {
-    if (!PLATFORM_FIELDS.has(key)) die(sourcePath + ' carries unknown field ' + JSON.stringify(key) + ' (one home only: version/floor/cohort/contract)')
+    if (!PLATFORM_FIELDS.has(key)) die(sourcePath + ' carries unknown field ' + JSON.stringify(key) + ' (one home only: version/floor/cohort/contract/previousAnchor)')
   }
   for (const field of ['version', 'floor']) {
     if (typeof parsed[field] !== 'string' || parsed[field].trim() === '') die(sourcePath + ' is missing the ' + field + ' string')
+  }
+  if (parsed.previousAnchor !== undefined && (typeof parsed.previousAnchor !== 'string' || parsed.previousAnchor.trim() === '')) {
+    die(sourcePath + ' previousAnchor must be a nonempty semver string when present')
   }
   if (!Array.isArray(parsed.cohort) || parsed.cohort.length === 0) die(sourcePath + ' is missing a nonempty cohort list')
   if (!parsed.cohort.every((version) => typeof version === 'string' && version.trim() !== '')) die(sourcePath + ' cohort entries must be nonempty strings')
@@ -89,13 +92,21 @@ export function parsePlatformLine(raw, sourcePath = '<inline>') {
   if (cohort[cohort.length - 1] !== parsed.version) die('version must be the newest cohort entry; got version=' + parsed.version + ' newest=' + cohort[cohort.length - 1])
   if (parsed.floor !== cohort[0]) die('floor must equal the oldest cohort entry; got floor=' + parsed.floor + ' oldest=' + cohort[0])
   if (semver.compare(parsed.floor, parsed.version) > 0) die('floor must sort below or equal version; got floor=' + parsed.floor + ' version=' + parsed.version)
+  let previousAnchor
+  if (parsed.previousAnchor === undefined) {
+    previousAnchor = previousAnchorOf(semver, parsed.version)
+  } else {
+    if (semver.valid(parsed.previousAnchor) === null) die('previousAnchor is not a valid semver: ' + parsed.previousAnchor)
+    if (semver.compare(parsed.previousAnchor, parsed.version) >= 0) die('previousAnchor must sort below version; got previousAnchor=' + parsed.previousAnchor + ' version=' + parsed.version)
+    previousAnchor = parsed.previousAnchor
+  }
   const peersRange = cohort.join(' || ')
   return Object.freeze({
     version: parsed.version,
     floor: parsed.floor,
     cohort: Object.freeze([...cohort]),
     contract: parsed.contract,
-    previousAnchor: previousAnchorOf(semver, parsed.version, parsed.floor),
+    previousAnchor,
     peersRange,
     enginesRange: peersRange,
     upstreamRef: 'dsh-v' + parsed.version,

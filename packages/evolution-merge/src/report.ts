@@ -13,7 +13,7 @@ import {
   probePresent,
   probeText,
   probeUnknown,
-  type EvolutionIoLike,
+  type EvolutionIo,
   type Probe,
 } from '@deepseek-ai/dsh-evolution-core'
 import type { MergeReport, MergeReportPair } from './contracts.ts'
@@ -37,13 +37,13 @@ function isReport(value: unknown): value is MergeReport {
 }
 
 /** Write the ONE durable report artifact and return its path (the registry resultRef). */
-export async function writeMergeReport(io: EvolutionIoLike, home: string, report: MergeReport): Promise<string> {
+export async function writeMergeReport(io: EvolutionIo, home: string, report: MergeReport): Promise<string> {
   const path = mergeReportPath(home, report.runId)
   await io.writeText(path, JSON.stringify(report, null, 2) + '\n')
   return path
 }
 
-export async function readMergeReport(io: EvolutionIoLike, home: string, runId: string): Promise<Probe<MergeReport>> {
+export async function readMergeReport(io: EvolutionIo, home: string, runId: string): Promise<Probe<MergeReport>> {
   const probe = await probeText(io, mergeReportPath(home, runId))
   if (!isPresent(probe)) return probe
   try {
@@ -55,7 +55,7 @@ export async function readMergeReport(io: EvolutionIoLike, home: string, runId: 
 }
 
 /** Pairs this run actually merged (for merge undo / reports). */
-export async function committedPairs(io: EvolutionIoLike, home: string, runId: string): Promise<readonly MergeReportPair[]> {
+export async function committedPairs(io: EvolutionIo, home: string, runId: string): Promise<readonly MergeReportPair[]> {
   const probe = await readMergeReport(io, home, runId)
   return isPresent(probe) ? probe.value.pairs.filter(pair => pair.outcome === 'merged') : []
 }

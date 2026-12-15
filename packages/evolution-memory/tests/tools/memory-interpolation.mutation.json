@@ -3,8 +3,8 @@
   "edits": [
     {
       "file": "packages/evolution-memory/src/tools/index.ts",
-      "find": "text: () => snapshotText,\n        interpolate: false,",
-      "replace": "text: () => snapshotText,\n      interpolate: true,"
+      "find": "text: (context) => isInactivePresetSession(context.session) ? '' : snapshotText,\n        interpolate: false,",
+      "replace": "text: (context) => isInactivePresetSession(context.session) ? '' : snapshotText,\n      interpolate: true,"
     }
   ],
   "expect": "red",

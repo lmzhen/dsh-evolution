@@ -17,7 +17,7 @@
  * declared way: the command path also sweeps rows whose sources left the live
  * library (`sweepSources`), while startup stays conservative.
  */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { SkillCard } from '../skill-card.ts'
 import { liveInputsOf } from './live-facts.ts'
 import { cleanupStage, type StageCleanupResult } from './stage-aggregate.ts'
@@ -25,7 +25,7 @@ import { readV4Readiness, type V4Readiness } from './schema4.ts'
 import { reconcileMergeState, type ReconcileReport } from './reconcile.ts'
 
 export interface ConvergeMergeStateOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly now: () => number
   /** Skipped-row TTL for reconcile (`mergeSkippedTtlDays`). */

@@ -33,6 +33,7 @@ export const PLATFORM_SERVICE_PROBES: readonly PlatformServiceProbe[] = Object.f
   { service: 'pluginInventory', feature: "the plugin inventory view", side: 'host' },
   { service: 'pluginManager', feature: "the platform plugin and preset surfaces this report reads", side: 'host' },
   { service: 'profileContext', feature: "writing the agent-preset row into a profile patch", side: 'host' },
+  { service: 'ptcRuntime', feature: "PTC review program execution through the platform runtime", side: 'host' },
   { service: 'remote.credentials', feature: "the settings page credential-remote section (optional client seat)", side: 'client' },
   { service: 'sessionProjections', feature: "the domain-owned session units", side: 'host' },
   { service: 'settings', feature: "the settings user layer and the params view", side: 'host' },

@@ -33,6 +33,7 @@ async function harness(options: HarnessOptions = {}): Promise<Harness> {
   const loop = await mountAgentLoopTestHarness(ctx)
   await ctx.plugin(EvolutionPlatform)
   await ctx.plugin(mountRuntime)
+  ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
   await ctx.plugin(Review, {
     reviewEnabled: true,
     reviewMode: 'aux',

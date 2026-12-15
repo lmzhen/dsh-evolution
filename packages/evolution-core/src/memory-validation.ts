@@ -12,7 +12,7 @@
 import { payloadText } from './payload.ts'
 
 /** Anything the replay channel may hand us in place of a typed operation. */
-export interface MemoryOperationLike {
+export interface MemoryOperationInput {
   readonly action?: unknown
   readonly facts?: unknown
   readonly content?: unknown
@@ -25,7 +25,7 @@ export interface MemoryOperationLike {
  * @param position - 1-based position used in the message.
  * @returns the refusal message, or null when the operation's fields are valid.
  */
-export function checkMemoryOperation(op: MemoryOperationLike, position: number): string | null {
+export function checkMemoryOperation(op: MemoryOperationInput, position: number): string | null {
   const action: unknown = op.action
   if (action === 'add') {
     return payloadText(op) === '' ? `第 ${position} 个操作（add）：必须提供 facts。未应用任何操作。` : null

@@ -2,11 +2,11 @@
  * Round2 with a NEW child (approval after the pending window). The child gets the round2
  * prompt and writes the staging tree; the plugin then runs the same gate/commit path.
  */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { UnitTransaction } from './unit-protocol.ts'
 import type { MergeDecision, MergeRow } from './contracts.ts'
 import type { SkillCard } from './skill-card.ts'
-import type { ConversationChannelLike } from './channel-port.ts'
+import type { ConversationChannelPort } from './channel-port.ts'
 import { buildRound2Prompt, STANDBY_PROMPT } from './prompts.ts'
 import { stageKeyOf, stagingRoot } from './staging.ts'
 import { createStageTree, readStageEntry, readStageTree, resetStageTree, setStageTreeTarget, dropStage } from './domain/stage-aggregate.ts'
@@ -21,11 +21,11 @@ import { MERGE_PROMPT_VERSION, promptHashOf } from './prompts.ts'
 import { targetAdmission } from './authoring-flow.ts'
 
 export interface NewChildAuthoringOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly runId: string
   readonly cards: readonly SkillCard[]
-  readonly channel: ConversationChannelLike
+  readonly channel: ConversationChannelPort
   readonly parent: unknown
   readonly allow: readonly string[]
   readonly cwd?: string

@@ -1,4 +1,4 @@
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { fileDiscoveryMedium, type DiscoveryTextMedium } from './discovery-medium.ts'
 import type { DiscoveryFence } from './domain-map-store.ts'
 import { makeSerialQueue } from '@deepseek-ai/dsh-evolution-core'
@@ -33,7 +33,7 @@ export class ProjectionJournal {
   private readonly fence: DiscoveryFence | undefined
   private readonly serial = makeSerialQueue()
 
-  constructor(io: EvolutionIoLike, path: string, options: { readonly maxRecords?: number | undefined; readonly fence?: DiscoveryFence | undefined; readonly medium?: DiscoveryTextMedium | undefined } = {}) {
+  constructor(io: EvolutionIo, path: string, options: { readonly maxRecords?: number | undefined; readonly fence?: DiscoveryFence | undefined; readonly medium?: DiscoveryTextMedium | undefined } = {}) {
     this.medium = options.medium ?? fileDiscoveryMedium(io, path)
     this.maxRecords = options.maxRecords ?? 512
     this.fence = options.fence

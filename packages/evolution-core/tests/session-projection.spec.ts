@@ -10,7 +10,9 @@
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { createToolResultMessage, createUserMessage, ToolCallId } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { MemorySessionDataService, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { evidenceKindIndex } from '../src/evidence.ts'
 import { collectReadSkillNames } from '../src/tool-dispatch.ts'
@@ -20,13 +22,14 @@ import { EvolutionProjections } from '../src/runtime/projections.ts'
 import { EvolutionPlatform } from '../src/runtime/platform.ts'
 
 /** A context with the store and the projection registry the family's units register into. */
-async function mounted(): Promise<{ ctx: Context; session: ReturnType<Context['sessions']['create']> }> {
+async function mounted(): Promise<{ ctx: Context; session: Awaited<ReturnType<typeof createLiveSession>> }> {
   const ctx = new Context()
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(EvolutionPlatform)
   await ctx.plugin(EvolutionProjections)
-  const session = ctx.sessions.create(SessionId('projection-spec'))
+  const session = await createLiveSession(ctx, { id: SessionId('projection-spec') })
   session.append('turn/start', { turn: 1 })
   session.append('step/start', { turn: 1, step: 1 })
   session.append('user/message', createUserMessage({
@@ -62,8 +65,9 @@ describe('evolution session projections (G4)', () => {
     // The registry is part of the platform's base bundle; a composition without it has no
     // projection state to read, and neither has a session-shaped stub the registry cannot fold.
     const bare = new Context()
+    await bare.plugin(MemorySessionDataService)
     await bare.plugin(SessionStore)
-    const plain = bare.sessions.create(SessionId('projection-noreg'))
+    const plain = await createLiveSession(bare, { id: SessionId('projection-noreg') })
     plain.append('turn/start', { turn: 1 })
     expect(sessionEvidenceIndex(bare, plain)).toBeUndefined()
     expect(sessionLastEventTime(bare, plain)).toBeUndefined()
@@ -75,11 +79,12 @@ describe('evolution session projections (G4)', () => {
 
   it('renders a log with no sequenced frame as cannot-classify, not as an empty index', async () => {
     const ctx = new Context()
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(EvolutionPlatform)
     await ctx.plugin(EvolutionProjections)
-    const session = ctx.sessions.create(SessionId('projection-empty'))
+    const session = await createLiveSession(ctx, { id: SessionId('projection-empty') })
     // The pure reader's three-state answer: an empty LOG is "cannot classify", while a log whose
     // frames are all boundaries is the EMPTY set (a different fact).
     expect(evidenceKindIndex(session.snapshotEvents())).toBeUndefined()

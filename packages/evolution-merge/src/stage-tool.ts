@@ -4,7 +4,7 @@
  * Registration/session binding lives in the plugin shell; this function owns the rules a
  * caller cannot bypass: only the bound merge child, and only the author phase may write.
  */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import {
   copyStagedFile,
   listStagedFiles,
@@ -31,7 +31,7 @@ export type StageToolResult =
   | { readonly ok: true; readonly value?: unknown }
   | { readonly ok: false; readonly code: 'not-merge-child' | 'phase' | 'not-found' | 'io' | 'bad-path'; readonly message: string }
 
-export async function applyStageTool(io: EvolutionIoLike, home: string, ctx: StageToolContext, op: StageToolOp): Promise<StageToolResult> {
+export async function applyStageTool(io: EvolutionIo, home: string, ctx: StageToolContext, op: StageToolOp): Promise<StageToolResult> {
   if (op.op === 'write' || op.op === 'copy') {
     if (ctx.phase !== 'author') return { ok: false, code: 'phase', message: 'merge_stage write/copy is only allowed in the author phase' }
   }

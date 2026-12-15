@@ -11,8 +11,7 @@ import { createUserMessage } from '@deepseek-ai/dsh-evolution-platform/values'
 import type { Agent, ContextFormed } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { AUX_COMPLETION_INSTRUCTION, captureReviewBoundary, ptcNestedAction, runReview, type ReviewAction, type ReviewBoundary, type ReviewReport, type ReviewRoundTrace } from './review-executor.ts'
 import { nativeReviewToolChannel, type ReviewToolChannel } from './review-tool-channel.ts'
-import { PtcReviewToolHost } from './review-ptc-channel.ts'
-import { createReviewChildAgent } from '@deepseek-ai/dsh-evolution-platform/review-child'
+import { PtcReviewChannelHost } from './review-ptc-channel.ts'
 import { ReviewWriteLocks } from './review-write-locks.ts'
 // 0.2.x replaced the shared `{ kind: 'plugin', plugin }` source with a merge-extensible
 // map: each producer declares its own kind in its own module, and there is no shared
@@ -24,8 +23,9 @@ declare module '@deepseek-ai/dsh-llm' {
 }
 import { SessionId } from '@deepseek-ai/dsh-evolution-platform/values'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-evolution-platform/contract'
-import { advanceReview, clearReviewChannel, makeKeyedSerialQueue, markReviewChannel, sweepReviewChannelSessions, withReviewContext, emitEvolution, readPtcNestedDispatch, type EvolutionReviewScheduledEvent, type ReviewDebt, type ReviewState } from '@deepseek-ai/dsh-evolution-core'
+import { advanceReview, clearReviewChannel, makeKeyedSerialQueue, markReviewChannel, sweepReviewChannelSessions, withReviewContext, emitEvolution, type EvolutionReviewScheduledEvent, type ReviewDebt, type ReviewState } from '@deepseek-ai/dsh-evolution-core'
 import { assertSkillsRootAliasRetired } from '@deepseek-ai/dsh-evolution-core/skills'
+import { isFamilyInactivePreset } from '@deepseek-ai/dsh-evolution-core/runtime'
 import type {} from '@deepseek-ai/dsh-evolution-core/state'
 import { liveBool, unwrapLive, PROMPT_BUNDLE, reviewPrompt, verifyPromptBundle, MAX_TIMER_DELAY_MS, DEFAULT_REVIEW_MEMORY_INTERVAL, DEFAULT_REVIEW_SKILL_INTERVAL, DEFAULT_REVIEW_TIMEOUT_MS, DEFAULT_SKILL_REVIEW_TRIGGER, DEFAULT_SKILL_REVIEW_COMPLETION_MIN_TOOL_CALLS, DEFAULT_SUBSTANTIVE_MIN_AGENT_CHARS, DEFAULT_SUBSTANTIVE_MIN_TOOL_CALLS, DEFAULT_SUBSTANTIVE_MIN_USER_CHARS, clampOnce, pickWithPolicy, userSetKeys } from '@deepseek-ai/dsh-evolution-core'
 import type { LiveValue } from '@deepseek-ai/dsh-evolution-core'
@@ -90,7 +90,7 @@ function emitReviewScheduled(ctx: Context, event: EvolutionReviewScheduledEvent)
 /** Error name marking the S2-6 watchdog expiry (see the catch in trySubagentReview). */
 
 export const name = 'evolution-review'
-export { inject } from './index.inject.generated.ts'
+export const inject = ['agents', 'evolutionSkillRootReady']
 
 /** Result notices are optional; a review PROMPT is the review itself in inject mode. */
 export function noticeAllowed(reviewPrompt: boolean, notice: boolean): boolean {
@@ -225,13 +225,13 @@ export const Config = z.object({
  * kept honest by a contract anchor (`agent-inbox-surface` in verify-platform-contract.mjs), so a
  * rename of `Inbox`/`nextTurn`/`nextStep` turns the gate red instead of silently degrading.
  */
-interface InboxLike {
-  readonly nextTurn?: readonly PendingMessageLike[]
-  readonly nextStep?: readonly PendingMessageLike[]
+interface InboxSurface {
+  readonly nextTurn?: readonly PendingMessageSurface[]
+  readonly nextStep?: readonly PendingMessageSurface[]
 }
 
 /** The parts of a pending `UserMessage` the delivery path reads: its identity and its source. */
-interface PendingMessageLike {
+interface PendingMessageSurface {
   readonly id: string
   readonly source?: { kind?: string; plugin?: string; form?: string; summary?: string }
 }
@@ -248,7 +248,7 @@ export function splitScheduledDebt(debt: ReviewDebt, result: { readonly memory: 
   }
 }
 
-// 0.3.19 (W1.2): ApprovalLike is imported from evolution-approval (the one
+// 0.3.19 (W1.2): ApprovalContract is imported from evolution-approval (the one
 // authoritative consumer shape) instead of this local view.
 
 // G4.5 (F-209): the evolution-state service is optional. When it is absent the
@@ -951,11 +951,11 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
    * readable; this is the plan's documented fallback, and it only ever WITHHOLDS
    * the mark (a host without `inbox` behaves exactly as before).
    */
-  const humanQueuedAhead = (inbox: InboxLike | undefined): boolean =>
+  const humanQueuedAhead = (inbox: InboxSurface | undefined): boolean =>
     [...(inbox?.nextTurn ?? []), ...(inbox?.nextStep ?? [])].some(row => row.source?.kind === 'user')
 
   /** The one pending row that is a notice of ours, if the host's queue holds one. */
-  const queuedNotice = (inbox: InboxLike | undefined): PendingMessageLike | undefined =>
+  const queuedNotice = (inbox: InboxSurface | undefined): PendingMessageSurface | undefined =>
     [...(inbox?.nextTurn ?? []), ...(inbox?.nextStep ?? [])].find(row => isReviewNotice(row))
 
   /**
@@ -971,7 +971,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
    * @param inbox - the agent's pending-message view; without one the record is all there is.
    * @returns true while this session must not be asked for another review.
    */
-  const noticeIsOutstanding = (sessionId: SessionId, inbox: InboxLike | undefined): boolean => {
+  const noticeIsOutstanding = (sessionId: SessionId, inbox: InboxSurface | undefined): boolean => {
     const record = debtBooks.read(sessionId).notice
     const queued = queuedNotice(inbox)
     if (record === undefined) {
@@ -992,7 +992,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   /** Mark the delivered review prompt's session — unless human input is queued
    * ahead of it (see humanQueuedAhead). Says so once per mount: an unmarked
    * window silently downgrades that review's writes to foreground attribution. */
-  const markReviewChannelForDelivery = (agent: import('@deepseek-ai/dsh-agent').Agent, inbox: InboxLike | undefined): void => {
+  const markReviewChannelForDelivery = (agent: import('@deepseek-ai/dsh-agent').Agent, inbox: InboxSurface | undefined): void => {
     if (humanQueuedAhead(inbox)) {
 
       if (!channelMarkSuppressedWarned) {
@@ -1020,7 +1020,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
    * nothing queued (silent no-delivery window: 2026-09-07 → 0.3.73). */
   const deliverMessage = (agent: import('@deepseek-ai/dsh-agent').Agent, text: string, summary: string, settings: ReviewSettings, reviewPrompt = false): boolean => {
     const wake = agent as { followup?: (message: unknown) => void }
-    const inbox = (agent as { inbox?: InboxLike }).inbox
+    const inbox = (agent as { inbox?: InboxSurface }).inbox
     // Result notices only. A review PROMPT is the review itself in inject mode; suppressing it
     // would silently cancel the work, so `reviewNotice` never touches `reviewPrompt === true`.
     // Returning true means the notice was deliberately handled (no queue, no retry latch).
@@ -1079,7 +1079,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // refused and its debt stays latched for the next completed boundary.
   let inflightAuxReviews = 0
   const reviewWriteLocks = new ReviewWriteLocks()
-  let ptcToolHost: PtcReviewToolHost | undefined
+  let ptcChannelHost: PtcReviewChannelHost | undefined
 
 
   async function tryAuxReview(session: Session, agent: Agent, boundary: ReviewBoundary | undefined, kind: 'memory' | 'skill', signal: { toolCalls: number; userChars: number; assistantChars: number }, reason: 'cadence' | 'completion'): Promise<boolean> {
@@ -1120,18 +1120,12 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     let controller: AbortController | undefined
     let leaseToken: { id: string; owner: string; runId: string; epoch: number } | undefined
     let leaseRenewTimer: ReturnType<typeof setInterval> | undefined
-    let reviewChild: Awaited<ReturnType<typeof createReviewChildAgent>> | undefined
     /** Persisted in-flight marker this attempt owns (cleared by teardown). */
     let persistedReviewId: string | undefined
     /** PTC nested writes are log-only session events; collect them for the action ledger. */
     const ptcNestedActions = new Map<string, ReviewAction>()
-    let disposePtcNested: (() => void) | undefined
     let channel: (ReviewToolChannel & { dispose?(): void }) | undefined
-    const reviewChildSessionId = (child: unknown): string | undefined => {
-      const session = (child as { agent?: { session?: { id?: unknown } } } | undefined)?.agent?.session
-      return typeof session?.id === 'string' ? session.id : undefined
-    }
-    // The single lifecycle teardown: timers, abort registration, review-child
+    // The single lifecycle teardown: timers, abort registration, PTC channel
     // scope, channel registration, mutation lease, then the kind+slot latch.
     const teardown = async (): Promise<void> => {
       if (persistedReviewId !== undefined) {
@@ -1142,19 +1136,10 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
           ctx.logger.warn('dsh-evolution-review: could not clear in-flight review ' + id + ': ' + (stateError instanceof Error ? stateError.message : String(stateError)))
         }
       }
-      disposePtcNested?.()
-      disposePtcNested = undefined
       if (leaseRenewTimer !== undefined) { clearInterval(leaseRenewTimer); leaseRenewTimer = undefined }
       if (controller !== undefined) inFlightControllers.delete(controller)
-      const childSessionId = reviewChildSessionId(reviewChild)
-      if (childSessionId !== undefined) clearReviewChannel(childSessionId)
-      try { channel?.dispose?.() } catch (disposeError) {
+      try { await channel?.dispose?.() } catch (disposeError) {
         ctx.logger.warn('dsh-evolution-review: review channel dispose failed: ' + (disposeError instanceof Error ? disposeError.message : String(disposeError)))
-      }
-      if (reviewChild !== undefined) {
-        try { await reviewChild.dispose() } catch (disposeError) {
-          ctx.logger.warn('dsh-evolution-review: PTC review child dispose failed: ' + (disposeError instanceof Error ? disposeError.message : String(disposeError)))
-        }
       }
       if (leaseToken !== undefined && lease !== undefined) await lease.release(leaseToken).catch(error => { ctx.logger.warn('evolution-review: lease release failed: ' + (error instanceof Error ? error.message : String(error))) })
       releaseLatch()
@@ -1167,8 +1152,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     } | undefined)?.snapshot?.(session, ['agentPreset'])?.values?.agentPreset
     const headerPreset = (session as { header?: { agentPreset?: unknown } }).header?.agentPreset
     const activePreset = typeof projectedPreset === 'string' ? projectedPreset : typeof headerPreset === 'string' ? headerPreset : undefined
-    if (activePreset === 'minimal') {
-      ctx.logger.info('dsh-evolution-review: minimal preset has no family review surface')
+    if (isFamilyInactivePreset(activePreset)) {
+      ctx.logger.info('dsh-evolution-review: ' + String(activePreset) + ' preset has no family review surface')
       await teardown()
       return true
     }
@@ -1221,31 +1206,12 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     const ptcOnly = toolAllow.size === 0 && (header.tools ?? []).some(tool => tool.name === 'run_code')
     channel = nativeChannel
     try {
-      reviewChild = ptcOnly && toolsService !== undefined ? await createReviewChildAgent(agent, reviewId, { ptc: true }) : undefined
-      if (reviewChild !== undefined) {
-        // R1-03: the PTC child executes in its own Cordis scope, so the review
-        // AsyncLocalStorage context is not visible to its tool calls. Marking the
-        // child session keeps `resolveExecOrigins` on background_review (pinned /
-        // staging semantics) instead of foreground/subagent.
-        const childSessionId = reviewChildSessionId(reviewChild)
-        if (childSessionId !== undefined) markReviewChannel(childSessionId)
-      }
-      if (reviewChild !== undefined && toolsService !== undefined && ptcToolHost === undefined) {
-        ptcToolHost = new PtcReviewToolHost(toolsService, reviewWriteLocks)
-        ptcToolHost.register()
-      }
-      if (reviewChild !== undefined && ptcToolHost !== undefined) {
-        channel = await ptcToolHost.channel(reviewId, header.tools ?? [], reviewChild.agent, { provider: header.config.provider, model: header.config.model }, new Set([...AUX_TOOL_ALLOW, 'run_code', 'review_done', 'review_wait']), reviewChild.agent)
-      }
-      const childSessionForActions = reviewChildSessionId(reviewChild)
-      if (childSessionForActions !== undefined) {
-        disposePtcNested = onEvent(ctx, 'session/event', 'emit', (eventSession, event) => {
-          if (String(eventSession.id) !== childSessionForActions) return
-          const nested = readPtcNestedDispatch(event)
-          if (nested === null) return
-          const action = ptcNestedAction(nested.name, nested.arguments, nested.isError)
-          if (action === undefined) return
-          ptcNestedActions.set(nested.subCallId, action)
+      if (ptcOnly && toolsService !== undefined) {
+        ptcChannelHost ??= new PtcReviewChannelHost(ctx, { execute: tools }, reviewWriteLocks)
+        let nestedSeq = 0
+        channel = await ptcChannelHost.channel(reviewId, agent, header.tools ?? [], new Set(AUX_TOOL_ALLOW), (name, args, isError) => {
+          const action = ptcNestedAction(name, JSON.stringify(args ?? {}), isError)
+          if (action !== undefined) ptcNestedActions.set(`ptc-${nestedSeq++}`, action)
         })
       }
     } catch (error) {
@@ -1430,7 +1396,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     for (const controller of inFlightControllers) controller.abort()
     inFlightControllers = new Set<AbortController>()
     reviewWriteLocks.dispose()
-    ptcToolHost?.dispose()
+    ptcChannelHost?.dispose()
     sessionState.dispose()
   }, 'dsh-evolution-review.cleanup')
 }

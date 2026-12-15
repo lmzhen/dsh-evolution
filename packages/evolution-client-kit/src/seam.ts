@@ -84,14 +84,14 @@ export interface ClientSeam {
 }
 
 /** One atomic path operation on a config form (the platform's mutate vocabulary). */
-export interface ConfigPathOpLike {
+export interface ConfigPathOp {
   readonly op: 'set' | 'unset'
   readonly path: readonly string[]
   readonly value?: unknown
 }
 
 /** One client settings row's readable/writable face (platform configForms). */
-export interface ConfigFormSnapshotLike<T = Record<string, unknown>> {
+export interface ConfigFormSnapshot<T = Record<string, unknown>> {
   status: 'loading' | 'ready' | 'unavailable'
   value: T | undefined
   /** Composition layer the Host resolved `value` over; what a cleared field reverts to. */
@@ -101,18 +101,18 @@ export interface ConfigFormSnapshotLike<T = Record<string, unknown>> {
   writable: boolean
   revision: number | undefined
 }
-export interface ConfigFormLike<T = Record<string, unknown>> {
-  getSnapshot(): ConfigFormSnapshotLike<T>
+export interface ConfigForm<T = Record<string, unknown>> {
+  getSnapshot(): ConfigFormSnapshot<T>
   subscribe(listener: () => void): () => void
   set(field: string, value: unknown): Promise<boolean>
   unset(field: string): Promise<boolean>
   /** Atomic multi-field save; `expectedRevision` is the read the caller is replacing. */
-  mutate(ops: readonly ConfigPathOpLike[], expectedRevision?: number): Promise<boolean>
+  mutate(ops: readonly ConfigPathOp[], expectedRevision?: number): Promise<boolean>
 }
 export interface ConfigFormsSeat {
-  get<T = Record<string, unknown>>(entryId: string): ConfigFormLike<T> | undefined
+  get<T = Record<string, unknown>>(entryId: string): ConfigForm<T> | undefined
 }
 export interface SettingsFace {
-  merge?: ConfigFormLike
-  platform?: ConfigFormLike
+  merge?: ConfigForm
+  platform?: ConfigForm
 }

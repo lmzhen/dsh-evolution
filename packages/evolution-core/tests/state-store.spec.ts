@@ -71,11 +71,11 @@ describe('evolutionRoot / evolutionHome (0.3.22 G3.2, F-207)', () => {
     // (truthy) to a CWD-relative " /memories" sidecar; the adoption test
     // must now prove all three roots agree with evolutionRoot.
     expect(memoryRoot({ DSH_HOME: '' })).toBe(join(homedir(), '.dsh', 'memories'))
-    expect(skillsRoot({ DSH_HOME: '' })).toBe(join(homedir(), '.dsh', 'skills'))
+    expect(skillsRoot({ DSH_HOME: '' })).toBe(join(homedir(), '.dsh', 'evolution', 'skills'))
     expect(memoryRoot({ DSH_HOME: '   ' })).toBe(join(homedir(), '.dsh', 'memories'))
-    expect(skillsRoot({ DSH_HOME: '   ' })).toBe(join(homedir(), '.dsh', 'skills'))
+    expect(skillsRoot({ DSH_HOME: '   ' })).toBe(join(homedir(), '.dsh', 'evolution', 'skills'))
     // A real DSH_HOME still flows to every root — resolved like upstream.
     expect(memoryRoot({ DSH_HOME: 'custom-home' })).toBe(join(resolve('custom-home'), 'memories'))
-    expect(skillsRoot({ DSH_HOME: 'custom-home' })).toBe(join(resolve('custom-home'), 'skills'))
+    expect(skillsRoot({ DSH_HOME: 'custom-home' })).toBe(join(resolve('custom-home'), 'evolution', 'skills'))
   })
 })

@@ -2,7 +2,7 @@
  * resume command: verify rows re-enter round1; fuse rows re-enter round2 with the persisted
  * decision. pending/skipped rows are not resumable.
  */
-import { errorText, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { errorText, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { loadMergeState } from './state.ts'
 import { runScanCommand } from './scan-command.ts'
 import type { MergeRegistryPort, WithMergeRunResult } from './run-shell.ts'
@@ -15,7 +15,7 @@ import { failure } from './domain/errors.ts'
 import { executeRound2Run, stageApprovedRow } from './round2-execute.ts'
 
 export interface RunResumeCommandOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly fence?: { run<T>(body: () => Promise<T>): Promise<T> }
   readonly home: string
   readonly registry: MergeRegistryPort

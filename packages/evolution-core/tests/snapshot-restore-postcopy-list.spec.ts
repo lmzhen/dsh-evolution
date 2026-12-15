@@ -1,7 +1,7 @@
 // @tier pre-tag
 import { expect, it } from 'vitest'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { fakeIo } from '@deepseek-ai/dsh-evolution-test-support/fake-io'
 
 const SKILL = (name: string) => `---\nname: ${name}\ndescription: D.\n---\n\n# ${name}\n\nBody.\n`
@@ -26,7 +26,7 @@ it('C2a-02: a root listing failure after the committed copy does not fail the re
       if (copied && path.replaceAll('\\', '/') === '/skills') throw new Error('EIO: injected post-copy listing failure')
       return await originalList(path)
     },
-  } as unknown as EvolutionIoLike
+  } as unknown as EvolutionIo
   const restore = await new SkillLibrary('/skills', io).restoreLatestSnapshot()
   expect(restore.ok, restore.message).toBe(true)
   expect(await base.exists('/skills/gamma/SKILL.md')).toBe(false)

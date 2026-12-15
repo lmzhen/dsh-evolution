@@ -10,8 +10,8 @@
 
 import { resolveCitations, type DriftSkillSnapshot, type SkillLiveness } from '@deepseek-ai/dsh-evolution-core'
 
-/** Minimal SkillLibrary surface needed for snapshot assembly. */
-export interface SkillLibraryLike {
+/** The SkillLibrary reader surface needed for snapshot assembly (platform type, no shadow). */
+export type SkillLibraryReader = {
   list(): Promise<ReadonlyArray<{ name: string }>>
   read(name: string): Promise<string | null | undefined>
 }
@@ -64,7 +64,7 @@ export interface SnapshotOptions {
  *   support listing (and, for support files, their contents) were measured.
  */
 export async function snapshotFromLibrary(
-  library: SkillLibraryLike,
+  library: SkillLibraryReader,
   options: SnapshotOptions = {},
 ): Promise<DriftSkillSnapshot[]> {
   const entries = await library.list()

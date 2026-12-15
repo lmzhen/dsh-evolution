@@ -22,12 +22,12 @@
 
 import { liveHomeFence, guardLegacyActivation, isRecord, liveStoreService, isStoreV2Active, resolveStoreService, type DomainCodec, type StoreServiceSource } from '@deepseek-ai/dsh-evolution-core'
 import type { Context as CordisContext } from '@deepseek-ai/cordis'
-import type { Context as HostContext } from '@deepseek-ai/cordis/src/context.ts'
+import type { Context as HostContext } from '@deepseek-ai/cordis'
 
 type Context = CordisContext & HostContext
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-evolution-skill-discovery/usage'
-import { appendEvolutionEvent, evolutionEventPayloadIssue, evolutionHome, evolutionIoAdapter, evolutionRoot, isPresent, isUnknown, listEventArchives, parseEvolutionEvents, probeText, readEvolutionTimeline, transactIo, clampedNumber, EVENT_LOG_VERSION, type EvolutionEvent, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { appendEvolutionEvent, evolutionEventPayloadIssue, evolutionHome, evolutionIoAdapter, evolutionRoot, isPresent, isUnknown, listEventArchives, parseEvolutionEvents, probeText, readEvolutionTimeline, transactIo, clampedNumber, EVENT_LOG_VERSION, type EvolutionEvent, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { join } from 'node:path'
 
 declare module '@deepseek-ai/cordis' {
@@ -62,8 +62,6 @@ export interface FeedbackState {
   skills: Record<string, FeedbackRecord>
   sessions: Record<string, FeedbackRecord>
 }
-
-type IoLike = EvolutionIoLike
 
 const CACHE_VERSION = 2
 
@@ -103,7 +101,7 @@ export class EvolutionFeedback {
   private chain: Promise<unknown> = Promise.resolve()
   private readonly path?: string
   private readonly eventsPath?: string
-  private io: IoLike | undefined
+  private io: EvolutionIo | undefined
   private warn: (message: string) => void
   /** V4-41 (F-324): the last note per target CONFIRMED on the event log. The
    * in-memory `lastNote` is optimistic; a failed append must roll back to this,
@@ -149,7 +147,7 @@ export class EvolutionFeedback {
   private readonly evolutionBase: string
   private service: StoreServiceSource
 
-  constructor(io?: IoLike, home = evolutionRoot(), pathOverride?: string, warn: (message: string) => void = () => {}, fence?: { run<T>(body: () => Promise<T>): Promise<T> } | undefined, service?: StoreServiceSource) {
+  constructor(io?: EvolutionIo, home = evolutionRoot(), pathOverride?: string, warn: (message: string) => void = () => {}, fence?: { run<T>(body: () => Promise<T>): Promise<T> }, service?: StoreServiceSource) {
     // rc.68 + K-6: BOTH paths derive from the constructor surface only —
     // record() takes no backend io, so path and io backend can never disagree.
     // They derive unconditionally so a late `attachIo` (S6.4) does not need to
@@ -167,7 +165,7 @@ export class EvolutionFeedback {
 
   /** R4: under the explicit v2 marker the rebuild cache is a domain, while the
    * events log stays append-only on the base IO. */
-  private bindIo(io: IoLike | undefined): IoLike | undefined {
+  private bindIo(io: EvolutionIo | undefined): EvolutionIo | undefined {
     if (io === undefined) return undefined
     const home = this.evolutionBase
     // R7: the cache is a StoreService domain under v2; only the events log
@@ -206,7 +204,7 @@ export class EvolutionFeedback {
   }
 
   /** Bind the evolution IO backend after construction (S6.4 deferred binding). */
-  attachIo(io: IoLike, service?: StoreServiceSource): void {
+  attachIo(io: EvolutionIo, service?: StoreServiceSource): void {
     if (service !== undefined) this.service = service
     this.io = this.bindIo(io)
   }
@@ -252,7 +250,7 @@ export class EvolutionFeedback {
     return run
   }
 
-  async restore(io: IoLike): Promise<void> {
+  async restore(io: EvolutionIo): Promise<void> {
     const path = this.path
     const eventsPath = this.eventsPath
     if (!path || !eventsPath) return
@@ -694,7 +692,7 @@ function isReadableEventBody(current: string | null): boolean {
  * migration-race regression test.
  */
 export async function migrateFeedbackEvents(
-  io: IoLike,
+  io: EvolutionIo,
   eventsPath: string,
   aggregate: FeedbackState,
   warn: (message: string) => void = () => {},
@@ -952,7 +950,7 @@ export function resolveQualityWarnThreshold(config: Config): number {
   return clampedNumber(config.qualityWarnThreshold ?? -0.25, -0.25, { min: -1, max: 1 })
 }
 
-interface SkillUsageLike {
+interface FeedbackQualityWriter {
   /** P1-1 (v15): renamed from `setQuality` — writes the feedback-owned
    * `feedback_score`/`feedback_warn` pair, not the curator-owned
    * `quality_score`/`quality_warn` (which scoreTree overwrote before the
@@ -995,7 +993,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   ctx.inject(['evolutionIo', 'evolutionActivationReady'], (ioCtx) => {
     // G2 S3 migration: prefer the platform backend when the deployment mounts one (this consumer both
     // reads on restore and writes through transact), else the default backend.
-    const ioRegistry = (ioCtx as unknown as { evolutionIo: { provider(name?: string): EvolutionIoLike } }).evolutionIo
+    const ioRegistry = (ioCtx as unknown as { evolutionIo: { provider(name?: string): EvolutionIo } }).evolutionIo
     const io = evolutionIoAdapter(() => ioRegistry.provider())
     feedback.attachIo(io, liveStoreService(ioCtx))
     ioCtx.effect(() => () => { feedback.detachIo() }, 'evolution-feedback.io')
@@ -1012,7 +1010,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // `feedback.record` over `baseRecord` (and reassigning `onRollback`) is
   // idempotent — assignments replace, never stack.
   ctx.inject(['skillUsage'], (skillCtx) => {
-    const skillUsage = (skillCtx as unknown as { skillUsage: SkillUsageLike }).skillUsage
+    const skillUsage = (skillCtx as unknown as { skillUsage: FeedbackQualityWriter }).skillUsage
     const previousRecord = feedback.record
     const previousRollback = feedback.onRollback
     const pushQuality = (target: string, kind: 'skill' | 'session'): void => {

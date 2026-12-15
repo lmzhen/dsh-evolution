@@ -57,9 +57,17 @@
 
 准确路径和恢复步骤见 [operations.md](operations.md#数据路径)。
 
+## 6.1 技能根迁移失败或 pending
+
+- collision / IO 失败：技能行保持 pending，`/evolution doctor` 仍可运行（commands 不依赖 ready）；先修权限/冲突。
+- 预检：在 profile patch 的 `evolution-skill-root-migration` 行加 `config: { dryRun: true }`，重启看日志里的 move/leave/collision；之后去掉配置重启。
+- 回滚：加 `config: { rollback: true }` 重启，按 manifest 回退并删除 manifest；之后去掉配置重启再迁移。
+- done manifest 拒绝新条目：旧根又出现家族技能时，确认后删除 `$DSH_HOME/evolution/skills/.root-migration.json` 再重启。
+- 回滚拒绝：新根已有迁移后的新写入时先备份/移走这些条目，再回滚。
+
 ## 7. 版本与平台线
 
-- 当前验证 cohort 为 **DSH `0.2.2-rc.5`**；发布依赖窗口为同一精确并集 `0.2.2-rc.5`，0.2.2 正式版未发布/未验证，不声明。
+- 当前验证 cohort 为 **DSH `0.3.0-rc.1`**；发布依赖窗口为同一精确并集 `0.3.0-rc.1`。仍在 0.2.2 平台请继续使用 0.67.x。
 - 升级先平台、后家族；不要跨未验证平台线混装。
 - `/evolution doctor` 的家族版本应与安装包一致。不一致时检查是否混用了多个 bundle 或残留预设行。
 

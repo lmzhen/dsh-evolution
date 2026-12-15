@@ -38,10 +38,10 @@ const script = fileURLToPath(new URL('../../scripts/verify-release-evidence.mjs'
 const assembleScript = fileURLToPath(new URL('../../scripts/assemble-release-evidence.mjs', import.meta.url))
 const recomputeScript = fileURLToPath(new URL('../../scripts/recompute-release-gates.mjs', import.meta.url))
 const FAMILY_VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version
-const PLATFORM_LINE = { version: '0.2.2-rc.5', floor: '0.2.2-rc.5', cohort: ['0.2.2-rc.5'], contract: 1, peersRange: '0.2.2-rc.5', enginesRange: '0.2.2-rc.5', upstreamRef: 'dsh-v0.2.2-rc.5' }
+const PLATFORM_LINE = { version: '0.3.0-rc.1', floor: '0.3.0-rc.1', cohort: ['0.3.0-rc.1'], contract: 1, peersRange: '0.3.0-rc.1', enginesRange: '0.3.0-rc.1', upstreamRef: 'dsh-v0.3.0-rc.1' }
 
 function spike(id: string, overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return { spike: id, verdict: 'pass', face: 'headless', hostVersion: '0.2.2-rc.5', familyVersion: FAMILY_VERSION, startedAt: new Date(Date.now() - 3_600_000).toISOString(), readings: { route: 200 }, artifactSha256: 'b'.repeat(64), commit: 'a'.repeat(40), ...overrides }
+  return { spike: id, verdict: 'pass', face: 'headless', hostVersion: '0.3.0-rc.1', familyVersion: FAMILY_VERSION, startedAt: new Date(Date.now() - 3_600_000).toISOString(), readings: { route: 200 }, artifactSha256: 'b'.repeat(64), commit: 'a'.repeat(40), ...overrides }
 }
 
 function staging(): Record<string, unknown> {

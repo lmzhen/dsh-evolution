@@ -1,12 +1,12 @@
 /**
- * In-memory `EvolutionIoLike` fixture shared by the skill-store suites.
+ * In-memory `EvolutionIo` fixture shared by the skill-store suites.
  *
  * `isSymlink` answers per entry through a `<path>.symlink` marker, so a suite
  * that needs a link writes the marker instead of touching the real filesystem.
  */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 
-export function fakeIo(): EvolutionIoLike & { files: Map<string, string> } {
+export function fakeIo(): EvolutionIo & { files: Map<string, string> } {
   const files = new Map<string, string>()
   const normalize = (path: string) => path.replaceAll('\\', '/')
   const children = (path: string) => {

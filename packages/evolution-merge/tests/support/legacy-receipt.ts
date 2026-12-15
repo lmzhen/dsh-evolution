@@ -10,7 +10,7 @@
  * kept verbatim (including the `parentRunId` stamp the old writer always added).
  */
 import { join } from 'node:path'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { CommitReceipt } from '../../src/commit-receipt.ts'
 
 export function durableReceiptDir(home: string, parentRunId: string): string {
@@ -23,7 +23,7 @@ export function durableReceiptPath(home: string, parentRunId: string, stageKey: 
 }
 
 /** The old durable receipt write. Fixtures/legacy homes only — never production. */
-export async function writeCommitReceipt(io: EvolutionIoLike, home: string, receipt: CommitReceipt): Promise<string> {
+export async function writeCommitReceipt(io: EvolutionIo, home: string, receipt: CommitReceipt): Promise<string> {
   const parent = receipt.parentRunId ?? receipt.runId.split('/pairs/')[0] ?? receipt.runId
   // One durable file per unit: two pairs of the same run/target must not overwrite each other.
   const leaf = (receipt.runId + '-' + receipt.unitId).replace(/[^A-Za-z0-9._-]+/g, '-')

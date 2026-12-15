@@ -2,14 +2,14 @@
  * SYS-G4-R7: the discovery JSON documents' DOMAIN medium.
  *
  * The three discovery stores (domain map, projection journal, view snapshots)
- * used to receive an `EvolutionIoLike` wrapper that mapped their file paths into
+ * used to receive an `EvolutionIo` wrapper that mapped their file paths into
  * MVCC domains — a second thirteen-method IO implementation. They only need
  * read/write/transact, so they take this explicit medium: the file medium
  * (legacy homes) and the v2 store-domain medium are the only implementations.
  *
  * @module evolution-skill-discovery/src/discovery-medium
  */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { resolveStoreService, type StoreService, type StoreServiceSource } from '@deepseek-ai/dsh-evolution-core'
 
 /** One discovery document body as a medium. */
@@ -23,7 +23,7 @@ export interface DiscoveryTextMedium {
 }
 
 /** The file medium (legacy: real `domain-map.json` / journal / snapshots files). */
-export function fileDiscoveryMedium(io: EvolutionIoLike, path: string): DiscoveryTextMedium {
+export function fileDiscoveryMedium(io: EvolutionIo, path: string): DiscoveryTextMedium {
   return {
     read: async () => await io.readText(path),
     write: async text => { await io.writeText(path, text) },

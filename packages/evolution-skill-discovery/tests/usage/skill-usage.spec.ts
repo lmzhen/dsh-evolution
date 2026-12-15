@@ -1,13 +1,15 @@
 import { executeOne } from '@deepseek-ai/dsh-evolution-test-support/tool-executor'
-import * as PtcToolExecutor from '@deepseek-ai/dsh-tool-executor-ptc'
+import * as PtcToolRegistry from '@deepseek-ai/dsh-tool-registry-ptc'
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
 import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import { ToolRuntime, defineTool } from '@deepseek-ai/dsh-tools'
 import { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 // 0.2.1: an agent-owned run_code resolves the child working directory before dispatch.
-import { provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { MemorySessionDataService, createLiveSession, provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
+import SessionProjections from '@deepseek-ai/dsh-session-projection'
 import { PtcRuntime } from '@deepseek-ai/dsh-ptc-runtime'
 import type { PtcRunRequest, PtcRunResult, PtcRunSpec } from '@deepseek-ai/dsh-ptc-runtime'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
@@ -315,6 +317,8 @@ describe('skill-usage', () => {
     // never opened.
     const ctx = activationReadyContext()
     provideWorkingDirectoryFixture(ctx)
+    await ctx.plugin(MemorySessionDataService)
+    await ctx.plugin(SessionProjections)
     await ctx.plugin(SessionStore)
     await ctx.plugin(SystemPrompt, {})
     await ctx.plugin(PtcProbeRuntime)
@@ -322,10 +326,10 @@ describe('skill-usage', () => {
     await ctx.plugin(NodeIo)
     await ctx.plugin(SkillUsageRegistry, { root, eventsHome: root })
     await ctx.plugin(ToolRuntime)
-    await ctx.plugin(PtcToolExecutor)
+    await ctx.plugin(PtcToolRegistry, {})
     ctx.tools.register(PtcSkillTool)
     await ctx.skillUsage.ensureRecordCreated('ptc-read', false)
-    const session = ctx.sessions.create(SessionId('usage-ptc'))
+    const session = await createLiveSession(ctx, { id: SessionId('usage-ptc') })
     const agent = { id: SessionId('usage-ptc'), session, ctx } as never
     await executeOne(ctx, {
       callId: 'c1', name: 'run_code',
@@ -485,9 +489,9 @@ class PtcProbeRuntime extends PtcRuntime {
   }
   async run(spec: PtcRunSpec): Promise<PtcRunResult> {
     const namespace = spec.bindings.find((entry: { global?: string }) => entry.global === 'tools')
-    if (namespace === undefined) return { logs: [], error: { kind: 'exception', message: 'no tools namespace' } }
+    if (namespace === undefined) return { logs: [], error: { kind: 'exception', message: 'no tools namespace' } } as unknown as PtcRunResult
     const value = await namespace.functions['skill']!({ name: 'ptc-read' })
-    return { value, logs: [] }
+    return { value, logs: [] } as unknown as PtcRunResult
   }
 }
 

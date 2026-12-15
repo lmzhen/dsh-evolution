@@ -1,12 +1,12 @@
 // @tier pre-tag
 import { expect, it } from 'vitest'
-import { subagentChannelAdapter, type SubagentChannelLike } from '../src/index.ts'
+import { subagentChannelAdapter, type SubagentChannelAdapter } from '../src/index.ts'
 
 const signal = new AbortController().signal
 
 it('maps child ids and turns; missing optional methods degrade', async () => {
   let disposed = ''
-  const channel: SubagentChannelLike = {
+  const channel: SubagentChannelAdapter = {
     async open() { return { kind: 'ok', childId: 42, turn: { childId: 42, stopReason: 'completed', text: 'decision' } } },
     async continueTurn() { return { kind: 'ok', childId: 42, turn: { childId: 42, stopReason: 'completed', text: 'written' } } },
     async dispose(id) { disposed = id },

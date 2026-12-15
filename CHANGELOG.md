@@ -1,3 +1,14 @@
+## 0.68.0 (planned) — DSH 0.3.0-rc.1 原生迁移：技能根独立、PTC 直连、React 19（未发布候选）
+
+- 平台线：只声明 DSH `0.3.0-rc.1` 精确 cohort；peer/engine 均为 `0.3.0-rc.1`；Node 要求 `^24.22.3 || >=26.13.1`。仍在使用 0.2.2 的平台请留在 0.67.x。
+- 技能根：家族技能从 `$DSH_HOME/skills` 迁到 `$DSH_HOME/evolution/skills`，旧根留给平台原生技能。新增 `evolution-skill-root-migration` bootstrap 行：在 skill provider 前按 `.hermes-managed`、history/archive/usage 证明归属，冲突失败、pending manifest 可恢复、原生技能保留。
+- 审查 PTC：删除 detached child session 与旧 executor 探测；`PtcReviewChannelHost` 直接使用 `ctx.ptcRuntime.resolve/run`，`tools` bindings 由 review 构造，写入归属走 review context；父前缀冻结、无 parent append、aux 行为保持（真机会话/prefix cache 读数仍待发布前验证）。
+- 客户端：4 个 client 包 React 依赖统一到 19；React 19 移除的 DOM 事件 re-export 改为本地泛型 alias。
+- 平台适配：`Session` type-only、async `readEvents`、单参 tool register、`SessionStore`/`MemorySessionDataService` 测试夹具；C1 生成物更新为 339 cases / 40 services，host 行契约加入迁移行。
+- 文档：README/README.zh/INSTALL 更新平台线、Node、React 19、技能根迁移与升级说明。
+- 验证：core 196/1718、review 16/86、skill-discovery 33/142、merge+approval 172/622、G5 组 42/425、commands 23/179、tool-skill-manage 13/149、host 26/201、platform 7/29、UI 19/78 + 46/229；干净 pnpm install 后 0.3 host 启动成功，`/evolution doctor` success，`skills/list` 同时列出新根 `legacy-fam` 与旧根 `native-skill`。
+- 未完成：registry fresh install、真实 PTC/浏览器验证、独立复核 P0=P1=0；npm 发布仍需用户批准。本条目是候选记录，不是已发布版本。
+
 ## 0.67.0 (2026-12-11) — CGR cutover：能力图运行时、单一诊断报告与可执行发布证据
 
 - C1：19 包 capability.ts 单一契约；生成 inject / 服务表 / 事件 / client seats / bundle map。

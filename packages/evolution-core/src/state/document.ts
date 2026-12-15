@@ -31,7 +31,7 @@ import {
   selectPendingOverflow,
   selectSessionOverflow,
 } from './storage.ts'
-import type { EvolutionIoLike } from '../io.ts'
+import type { EvolutionIo } from '../io.ts'
 
 /** The on-disk version of the review/pending/curator document. */
 export const STATE_DOCUMENT_VERSION = 1
@@ -155,7 +155,7 @@ export function serializeStateDocument(document: StateDocument): string {
 }
 
 /** Read and validate a document from an IO path; missing text is an empty document. */
-export async function readStateDocument(io: EvolutionIoLike, path: string): Promise<StateDocument> {
+export async function readStateDocument(io: EvolutionIo, path: string): Promise<StateDocument> {
   return parseStateDocument(await io.readText(path))
 }
 

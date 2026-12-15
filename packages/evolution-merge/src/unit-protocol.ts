@@ -1,6 +1,6 @@
 /** G2 opaque UnitTransaction. Core owns prepare/commit/verify/rollback lifecycle. */
 import { createHash } from "node:crypto";
-import type { EvolutionIoLike, SkillLimits } from '@deepseek-ai/dsh-evolution-core';
+import type { EvolutionIo, SkillLimits } from '@deepseek-ai/dsh-evolution-core';
 import { sharedHomeAuthority, leaseAsTreeLock, type AuthorityLease, type TreeLock } from '@deepseek-ai/dsh-evolution-core';
 import type { HomeFence, HomeFenceLease } from '@deepseek-ai/dsh-evolution-core';
 import {
@@ -82,7 +82,7 @@ export interface UnitBackend {
 }
 import type { UnitClaim, UnitClaimPort } from '@deepseek-ai/dsh-evolution-core/write'
 export interface UnitTransactionOptions {
-  readonly io: EvolutionIoLike;
+  readonly io: EvolutionIo;
   readonly home: string;
   readonly backend: UnitBackend;
   readonly claim: UnitClaimPort;

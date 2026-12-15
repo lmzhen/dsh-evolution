@@ -24,7 +24,7 @@ import type { SupportedLocale } from '@deepseek-ai/dsh-evolution-client-kit/gene
  * needs to render: whether it was accepted, and whether it was a reset (which reads differently).
  */
 type PendingWrite = { readonly accepted: boolean; readonly resets: boolean; readonly field?: string }
-import type { ParamSectionSnapshot, SettingsPathOpLike } from './seam.ts'
+import type { ParamSectionSnapshot, SettingsPathOp } from './seam.ts'
 
 /** Generated-copy language. */
 export type ParamLanguage = SupportedLocale
@@ -61,7 +61,7 @@ function groupOf(field: ClientParamField, lang: ParamLanguage): string {
 }
 
 /** The op list a save hands to the seat — the seam's own shape, never a second vocabulary. */
-export type SettingsParamOp = SettingsPathOpLike
+export type SettingsParamOp = SettingsPathOp
 
 /**
  * The NAMESPACE-RELATIVE key of one registry field.

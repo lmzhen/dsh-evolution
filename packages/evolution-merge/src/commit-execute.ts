@@ -7,7 +7,7 @@
  * receipt is the same projection `readCommitReceipts` derives from disk, so a
  * caller that keeps the in-memory result and a later reader agree by construction.
  */
-import type { EvolutionIoLike, SkillLimits } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo, SkillLimits } from '@deepseek-ai/dsh-evolution-core'
 import type { CommitMergePlan, CommitMergeResult } from '@deepseek-ai/dsh-evolution-core/skills'
 import { assembleStagedCommit, type CommitAssemblyPort } from './commit-assembly.ts'
 import type { CommitReceipt } from './commit-receipt.ts'
@@ -60,7 +60,7 @@ function pairKeyOfPlan(plan: CommitMergePlan): string {
 }
 
 export async function commitStagedRun(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   home: string,
   runId: string,
   port: CommitPort,

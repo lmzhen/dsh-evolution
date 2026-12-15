@@ -14,6 +14,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+import type { SettingsDescriptor, SettingsForms } from '@deepseek-ai/dsh-settings'
 import { settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 
 /** Deprecated alias (plugin-row name) -> canonical id (policy/snapshot name).
@@ -385,21 +386,9 @@ export function paramRowId(owner: string): string {
  * NAMES the user set. A value is never read from here. Declared locally so this module
  * keeps its zero-import, zero-dependency shape.
  */
-export interface SettingsProviderLike {
-  /** Merge a patch into one namespace's user layer. A stale `expectedRevision`
-   * rejects with the platform's SETTINGS_CONFLICT error. */
-  update?(namespace: string, patch: object, expectedRevision?: number): Promise<void>
-  describe?(options?: { redactSecrets?: boolean }): {
-    ns: string
-    /** Current resolved section (schema defaults < base < user). */
-    value?: unknown
-    /** Raw user section: a key's PRESENCE marks a user override. */
-    user?: Record<string, unknown>
-    /** Monotonic revision of that raw section; a write sends it back. */
-    revision?: number
-    /** Owner's declared effect timing. */
-    applies?: 'live' | 'restart'
-  }[]
+/** The platform settings write face (update + describe); describe is derived from the real descriptor (only the read fields consumers use). */
+export type SettingsProvider = Partial<Pick<SettingsForms, 'update'>> & {
+  describe?(options?: { redactSecrets?: boolean }): ReadonlyArray<{ readonly ns: string } & Partial<Pick<SettingsDescriptor, 'value' | 'user'>>>
 }
 
 /**

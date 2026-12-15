@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-evolution-test-support",
-  "version": "0.67.0",
+  "version": "0.68.0",
   "private": true,
   "description": "Shared test fixtures for the dsh-evolution family (workspace-only, never published)",
   "type": "module",
@@ -33,7 +33,6 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:^",
-    "@deepseek-ai/dsh-session": "workspace:^",
     "@deepseek-ai/dsh-storage": "workspace:^",
     "@deepseek-ai/dsh-storage-domain": "workspace:^",
     "@deepseek-ai/dsh-storage-json": "workspace:^",

@@ -1,15 +1,15 @@
 // GENERATED FILE — do not edit. Source: platform-line.json (repository root) (generator: packages/scripts/gen-platform-line.mjs).
 // Regenerate with: node packages/scripts/gen-platform-line.mjs
-/** The frozen platform line this release targets (peers/engines/anchors derived from version+floor). */
+/** The frozen platform line this release targets (previousAnchor declared; peers/engines derived from cohort). */
 export const PLATFORM_LINE = {
-  version: '0.2.2-rc.5',
-  floor: '0.2.2-rc.5',
+  version: '0.3.0-rc.1',
+  floor: '0.3.0-rc.1',
   cohort: [
-    '0.2.2-rc.5',
+    '0.3.0-rc.1',
   ],
   contract: 1,
-  previousAnchor: '0.2.1-rc.2',
-  peersRange: '0.2.2-rc.5',
-  enginesRange: '0.2.2-rc.5',
-  upstreamRef: 'dsh-v0.2.2-rc.5',
+  previousAnchor: '0.2.2-rc.5',
+  peersRange: '0.3.0-rc.1',
+  enginesRange: '0.3.0-rc.1',
+  upstreamRef: 'dsh-v0.3.0-rc.1',
 } as const

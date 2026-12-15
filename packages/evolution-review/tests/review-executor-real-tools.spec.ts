@@ -32,7 +32,7 @@ describe('review executor over a real ToolsService', () => {
     const ctx = new Context()
     try {
       await mountAgentLoopTestDependencies(ctx)
-      await ctx.plugin(AgentLoop, { agents: [] })
+      await ctx.plugin(AgentLoop, {})
       let seenAgent: unknown
       let toolRuns = 0
       ctx.tools.register(defineTool({
@@ -90,4 +90,3 @@ describe('review executor over a real ToolsService', () => {
     }
   })
 })
-

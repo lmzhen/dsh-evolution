@@ -74,7 +74,7 @@ describe('tool observed writes', () => {
       const afterCreate = await call(ctx, owner, { action: 'update', name: 'obs-skill', content: skill('obs-skill', 'after-create') }, 'obs-after-create')
       expect((afterCreate.value as { ok?: boolean }).ok).toBe(true)
 
-      const path = join(root, 'skills', 'obs-skill', 'SKILL.md')
+      const path = join(root, 'evolution', 'skills', 'obs-skill', 'SKILL.md')
       await emitRead(ctx, owner, path)
       const observed = await call(ctx, owner, { action: 'update', name: 'obs-skill', content: skill('obs-skill', 'observed') }, 'obs-observed')
       expect((observed.value as { ok?: boolean }).ok).toBe(true)
@@ -91,7 +91,7 @@ describe('tool observed writes', () => {
     const ownerB = agent()
     try {
       await call(ctx, ownerA, { action: 'create', name: 'stale-skill', content: skill('stale-skill', 'one') }, 'stale-create')
-      const path = join(root, 'skills', 'stale-skill', 'SKILL.md')
+      const path = join(root, 'evolution', 'skills', 'stale-skill', 'SKILL.md')
       await emitRead(ctx, ownerA, path)
       await emitRead(ctx, ownerB, path)
 
@@ -127,7 +127,7 @@ describe('tool observed writes', () => {
     const child = agent()
     try {
       await call(ctx, parent, { action: 'create', name: 'owner-skill', content: skill('owner-skill', 'one') }, 'owner-create')
-      const path = join(root, 'skills', 'owner-skill', 'SKILL.md')
+      const path = join(root, 'evolution', 'skills', 'owner-skill', 'SKILL.md')
       await emitRead(ctx, parent, path)
 
       const childUnread = await call(ctx, child, { action: 'update', name: 'owner-skill', content: skill('owner-skill', 'child') }, 'owner-child-unread')
@@ -185,11 +185,11 @@ describe('tool observed writes', () => {
       expect((unreadSection.value as { ok?: boolean }).ok).toBe(false)
       expect((unreadSection.value as { message?: string }).message ?? '').toContain('read the skill target before writing it')
 
-      await emitRead(ctx, ownerB, join(root, 'skills', 'patch-gate', 'references', 'a.md'))
+      await emitRead(ctx, ownerB, join(root, 'evolution', 'skills', 'patch-gate', 'references', 'a.md'))
       const support = await call(ctx, ownerB, { action: 'patch', summary: 'test patch', name: 'patch-gate', file_path: 'references/a.md', old_string: 'support', new_string: 'changed' }, 'patch-support-observed')
       expect((support.value as { ok?: boolean; message?: string }).ok, (support.value as { message?: string }).message).toBe(true)
 
-      await emitRead(ctx, ownerB, join(root, 'skills', 'patch-gate', 'SKILL.md'))
+      await emitRead(ctx, ownerB, join(root, 'evolution', 'skills', 'patch-gate', 'SKILL.md'))
       const section = await call(ctx, ownerB, { action: 'patch', summary: 'test patch', name: 'patch-gate', section: { heading: 'Details', content: 'new section' } }, 'patch-section-observed')
       expect((section.value as { ok?: boolean }).ok).toBe(true)
     } finally {
@@ -205,7 +205,7 @@ describe('tool observed writes', () => {
     try {
       await call(ctx, ownerA, { action: 'create', name: 'patch-race', content: skill('patch-race', 'body') }, 'patch-race-create')
       await call(ctx, ownerA, { action: 'write_file', name: 'patch-race', file_path: 'references/race.md', file_content: 'alpha\nbeta\n' }, 'patch-race-write')
-      const path = join(root, 'skills', 'patch-race', 'references', 'race.md')
+      const path = join(root, 'evolution', 'skills', 'patch-race', 'references', 'race.md')
       await emitRead(ctx, ownerA, path)
       await emitRead(ctx, ownerB, path)
       const [a, b] = await Promise.all([
@@ -232,9 +232,9 @@ describe('tool observed writes', () => {
     try {
       await call(ctx, ownerA, { action: 'create', name: 'alias-race', content: skill('alias-race', 'body') }, 'alias-race-create')
       await call(ctx, ownerA, { action: 'write_file', name: 'alias-race', file_path: 'references/real.md', file_content: 'alpha\nbeta\n' }, 'alias-race-write')
-      await symlink(join(root, 'skills', 'alias-race', 'references'), join(root, 'skills', 'alias-race', 'alias-dir'), process.platform === 'win32' ? 'junction' : 'dir')
-      await emitRead(ctx, ownerA, join(root, 'skills', 'alias-race', 'references', 'real.md'))
-      await emitRead(ctx, ownerB, join(root, 'skills', 'alias-race', 'alias-dir', 'real.md'))
+      await symlink(join(root, 'evolution', 'skills', 'alias-race', 'references'), join(root, 'evolution', 'skills', 'alias-race', 'alias-dir'), process.platform === 'win32' ? 'junction' : 'dir')
+      await emitRead(ctx, ownerA, join(root, 'evolution', 'skills', 'alias-race', 'references', 'real.md'))
+      await emitRead(ctx, ownerB, join(root, 'evolution', 'skills', 'alias-race', 'alias-dir', 'real.md'))
       const [a, b] = await Promise.all([
         call(ctx, ownerA, { action: 'patch', summary: 'alias A', name: 'alias-race', file_path: 'references/real.md', old_string: 'alpha', new_string: 'ALPHA' }, 'alias-race-a'),
         call(ctx, ownerB, { action: 'patch', summary: 'alias B', name: 'alias-race', file_path: 'alias-dir/real.md', old_string: 'beta', new_string: 'BETA' }, 'alias-race-b'),
@@ -242,7 +242,7 @@ describe('tool observed writes', () => {
       const okA = (a.value as { ok?: boolean }).ok === true
       const okB = (b.value as { ok?: boolean }).ok === true
       expect([okA, okB].filter(Boolean)).toHaveLength(1)
-      const content = await (await import('node:fs/promises')).readFile(join(root, 'skills', 'alias-race', 'references', 'real.md'), 'utf8')
+      const content = await (await import('node:fs/promises')).readFile(join(root, 'evolution', 'skills', 'alias-race', 'references', 'real.md'), 'utf8')
       expect(content).toBe(okA ? 'ALPHA\nbeta\n' : 'alpha\nBETA\n')
     } finally {
       await ctx.fiber.dispose()
@@ -264,7 +264,7 @@ describe('tool observed writes', () => {
       expect([okA, okB].filter(Boolean)).toHaveLength(1)
       const loser = okA ? b : a
       expect((loser.value as { message?: string }).message ?? '').toContain('SKILL_ALREADY_EXISTS')
-      const content = await (await import('node:fs/promises')).readFile(join(root, 'skills', 'create-skill-race', 'SKILL.md'), 'utf8')
+      const content = await (await import('node:fs/promises')).readFile(join(root, 'evolution', 'skills', 'create-skill-race', 'SKILL.md'), 'utf8')
       expect(content).toContain(okA ? 'from A' : 'from B')
     } finally {
       await ctx.fiber.dispose()
@@ -286,7 +286,7 @@ describe('tool observed writes', () => {
       const okA = (a.value as { ok?: boolean }).ok === true
       const okB = (b.value as { ok?: boolean }).ok === true
       expect([okA, okB].filter(Boolean)).toHaveLength(1)
-      const content = await (await import('node:fs/promises')).readFile(join(root, 'skills', 'create-race', 'references', 'a.md'), 'utf8')
+      const content = await (await import('node:fs/promises')).readFile(join(root, 'evolution', 'skills', 'create-race', 'references', 'a.md'), 'utf8')
       expect(content).toBe(okA ? 'from A' : 'from B')
     } finally {
       await ctx.fiber.dispose()

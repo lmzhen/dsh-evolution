@@ -79,7 +79,7 @@ const CONTRACT_ANCHORS = [
   },
   {
     id: 'session-events-accessor',
-    file: 'packages/core/session/src/index.ts',
+    file: 'packages/core/session/src/session.ts',
     anchor: 'snapshotEvents(',
     consumer: 'evolution-core/signals.ts, evolution-review, evolution-curator (session log reads; migrated in v33 G0.1)',
     finding: 'P0-1',
@@ -118,8 +118,8 @@ const CONTRACT_ANCHORS = [
   },
   {
     id: 'session-header-seed-length',
-    file: 'packages/core/session/src/types.ts',
-    anchor: 'readonly inheritedEventCount?: SessionLogOffset',
+    file: 'packages/core/session/src/session.ts',
+    anchor: 'readonly inheritedEventCount: SessionLogOffset',
     consumer: 'none — the header seed field became inheritedEventCount (SessionLogOffset)',
     finding: 'P2-B1',
   },
@@ -263,7 +263,7 @@ const CONTRACT_ANCHORS = [
   {
     id: 'plugin-inventory-read',
     file: 'packages/host/plugin-inventory/src/index.ts',
-    anchor: 'export async function readPluginInventory(ctx: Context): Promise<PluginInventorySnapshot> {',
+    anchor: 'export async function readPluginInventory(',
     consumer: 'the G5 diagnostics read surface: per-entry enabled/fiberPhase and the agentPresets roster with its own `broken` verdict',
     finding: 'G5',
   },

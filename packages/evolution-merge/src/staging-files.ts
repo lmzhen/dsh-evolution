@@ -9,7 +9,7 @@
 import {
   isPresent,
   probeUnknown,
-  type EvolutionIoLike,
+  type EvolutionIo,
   type Probe,
 } from '@deepseek-ai/dsh-evolution-core'
 import { isSafePathComponent, isSafeRelativePath, resolveUnder, type PathDecision } from '@deepseek-ai/dsh-evolution-core/path-guard'
@@ -34,7 +34,7 @@ function sourceInManifest(manifestSources: readonly string[], source: string | u
 }
 
 export async function writeStagedFile(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   home: string,
   runId: string,
   path: string,
@@ -57,7 +57,7 @@ export async function writeStagedFile(
 }
 
 export async function readStagedFile(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   home: string,
   runId: string,
   path: string,
@@ -83,7 +83,7 @@ export async function readStagedFile(
 }
 
 export async function listStagedFiles(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   home: string,
   runId: string,
   area: StageArea,
@@ -110,7 +110,7 @@ export async function listStagedFiles(
 
 /** Copy one source file into the merged target; the only cross-area operation allowed. */
 export async function copyStagedFile(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   home: string,
   runId: string,
   source: string,

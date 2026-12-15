@@ -1,4 +1,4 @@
-import { makeSerialQueue, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { makeSerialQueue, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { fileDiscoveryMedium, type DiscoveryTextMedium } from './discovery-medium.ts'
 import type { DiscoveryFence } from './domain-map-store.ts'
 
@@ -27,7 +27,7 @@ export class ViewSnapshotStore {
   private readonly failed = new Map<string, string>()
   private readonly fence: DiscoveryFence | undefined
 
-  constructor(io: EvolutionIoLike, path: string, fence?: DiscoveryFence, maxSessions = 1024, medium?: DiscoveryTextMedium) {
+  constructor(io: EvolutionIo, path: string, fence?: DiscoveryFence, maxSessions = 1024, medium?: DiscoveryTextMedium) {
     this.medium = medium ?? fileDiscoveryMedium(io, path)
     this.fence = fence
     this.maxSessions = maxSessions

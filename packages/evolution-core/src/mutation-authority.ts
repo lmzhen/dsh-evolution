@@ -1,12 +1,12 @@
 import { HomeFence, type HomeFenceLease } from './home-fence.ts'
 import type { TreeLock } from './authority.ts'
 import { LeaseStore } from './lease-store.ts'
-import type { EvolutionIoLike } from './io.ts'
+import type { EvolutionIo } from './io.ts'
 import type { MutationLockLease, MutationLockPort } from './unit-kernel.ts'
 import { TargetLockSet } from './authority.ts'
 
 export interface MutationAuthorityOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly leases?: LeaseStore
   readonly fence?: HomeFence

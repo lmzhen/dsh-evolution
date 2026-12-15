@@ -1,85 +1,106 @@
 // @tier fast
 import { expect, it } from 'vitest'
-import { withReviewContext } from '@deepseek-ai/dsh-evolution-core'
-import type { ToolDefinition } from '@deepseek-ai/dsh-evolution-platform/contract'
-import { PtcReviewToolHost, toolsSdkText } from '../src/review-ptc-channel.ts'
+import { Context } from '@deepseek-ai/cordis'
+import SessionProjections from '@deepseek-ai/dsh-session-projection'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
+import ToolRuntime, { defineTool } from '@deepseek-ai/dsh-tools'
+import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
+import * as PtcToolRegistry from '@deepseek-ai/dsh-tool-registry-ptc'
+import { createScope } from '@deepseek-ai/dsh-scope'
+import type { ToolCallBlock } from '@deepseek-ai/dsh-evolution-platform/contract'
+import type { PtcRunRequest, PtcRunResult, PtcRunSpec, PtcRuntime } from '@deepseek-ai/dsh-ptc-runtime'
+import { PtcReviewChannelHost } from '../src/review-ptc-channel.ts'
 import { ReviewWriteLocks } from '../src/review-write-locks.ts'
 
-it('exposes review_done only while the PTC channel executes and reports completion', async () => {
-  const registered: ToolDefinition[] = []
-  const host = new PtcReviewToolHost({
-    register(definition) { registered.push(definition); return () => { registered.splice(registered.indexOf(definition), 1) } },
-    resolve: async () => ({ view: () => new Map([['run_code', {}], ['skill_manage', {}], ['review_done', {}], ['bash', {}]]) }),
-    async execute(input: unknown) {
-      const toolSet = (input as { toolSet?: { view(scope?: unknown): ReadonlyMap<string, unknown> } }).toolSet
-      expect(toolSet === undefined ? [] : [...toolSet.view(undefined).keys()]).toEqual(['run_code', 'skill_manage', 'review_done'])
-      const done = registered.find(definition => definition.name === 'review_done')
-      expect(done).toBeDefined()
-      await done!.execute({ summary: 'done', memoryChanged: false, skillsChanged: ['probe'], unresolved: [] }, { signal: new AbortController().signal } as never)
-      return { results: [] }
-    },
-  }, new ReviewWriteLocks())
-  const channel = await host.channel('review-1', [{ name: 'run_code' }], {}, undefined, new Set(['run_code', 'skill_manage', 'review_done', 'review_wait']))
+function runtimeOf(run: (spec: PtcRunSpec) => Promise<PtcRunResult>): PtcRuntime {
+  return {
+    language: 'typescript',
+    programFormat: 'function-body',
+    resolve: (request: PtcRunRequest) => ({ ...request, cwd: '/tmp', timeoutMs: null }) as PtcRunSpec,
+    run,
+  } as unknown as PtcRuntime
+}
+
+function runCode(id: string, code: string): ToolCallBlock {
+  return { type: 'tool-call', id: id as never, name: 'run_code', arguments: JSON.stringify({ code, description: 'probe' }) }
+}
+
+it('runs one PTC program through ctx.ptcRuntime and reports review_done', async () => {
+  const ctx = new Context()
+  const runtime = runtimeOf(async spec => {
+    await spec.bindings[0]!.functions.review_done!({ summary: 'done', memoryChanged: false, skillsChanged: ['probe'], unresolved: [] }, undefined)
+    return { output: [{ type: 'text', text: 'program ok' }] }
+  })
+  ctx.provide('ptcRuntime', runtime as never)
+  const host = new PtcReviewChannelHost(ctx, { execute: async () => ({ results: [] }) }, new ReviewWriteLocks())
+  const channel = await host.channel('review-1', { session: { id: 'parent', header: { cwd: '/workspace' } } }, [{ name: 'run_code' } as never], new Set(['read']), () => {})
   expect(channel.mode).toBe('ptc')
-  expect(channel.visibleTools.map(tool => tool.name)).toEqual(['run_code'])
-  expect(registered.map(definition => definition.name)).toEqual(['review_done', 'review_wait'])
-  await withReviewContext({ reviewId: 'review-1', runId: 'review-1', reads: new Set<string>() }, () => channel.execute([], new AbortController().signal))
-  expect(registered).toHaveLength(2)
+  expect(channel.instruction).toContain('tools.review_done')
+  const result = await channel.execute([runCode('call-1', 'return 1')], new AbortController().signal)
+  expect(result.results[0]!.result).toMatchObject({ isError: false, content: [{ type: 'text', text: 'program ok' }] })
+  expect(channel.completion!()).toMatchObject({ done: true, report: { summary: 'done' } })
   channel.dispose()
-  expect(registered).toHaveLength(2)
-  expect(channel.completion()).toMatchObject({ done: true, report: { summary: 'done' } })
   host.dispose()
-  expect(registered).toHaveLength(0)
 })
 
-it('resolves review_done from the child session when the ALS context is gone', async () => {
-  const registered: ToolDefinition[] = []
-  const childAgent = { session: { id: 'review-child:aux-review-2:0' } }
-  const host = new PtcReviewToolHost({
-    register(definition) { registered.push(definition); return () => {} },
-    resolve: async () => ({ view: () => new Map([['run_code', {}], ['review_done', {}]]) }),
-    async execute() {
-      const done = registered.find(definition => definition.name === 'review_done')!
-      await done.execute({ summary: 'done', memoryChanged: false, skillsChanged: [], unresolved: [] }, { signal: new AbortController().signal, agent: childAgent } as never)
-      return { results: [] }
+it('routes PTC tool bindings through the review tool port and reports nested actions', async () => {
+  const calls: string[] = []
+  const ctx = new Context()
+  const runtime = runtimeOf(async spec => {
+    await spec.bindings[0]!.functions.read!({ path: 'SKILL.md' }, undefined)
+    return { output: [] }
+  })
+  ctx.provide('ptcRuntime', runtime as never)
+  const host = new PtcReviewChannelHost(ctx, {
+    execute: async input => {
+      calls.push(input.calls[0]!.name)
+      return { results: [{ callId: input.calls[0]!.id, result: { content: [{ type: 'text', text: 'read ok' }], isError: false } }] }
     },
   }, new ReviewWriteLocks())
-  const channel = await host.channel('aux-review-2', [{ name: 'run_code' }], childAgent, undefined, new Set(['run_code', 'review_done', 'review_wait']))
-  await channel.execute([], new AbortController().signal)
-  expect(channel.completion()).toMatchObject({ done: true, report: { summary: 'done' } })
-  channel.dispose(); host.dispose()
+  const nested: string[] = []
+  const channel = await host.channel('review-2', { session: { id: 'parent' } }, [], new Set(['read']), (name, _args, isError) => nested.push(name + ':' + String(isError)))
+  await channel.execute([runCode('call-2', 'return 1')], new AbortController().signal)
+  expect(calls).toEqual(['read'])
+  expect(nested).toEqual(['read:false'])
+  channel.dispose()
+  host.dispose()
 })
 
-it('resolves and executes the nested PTC SDK with the same child agent', async () => {
-  let resolvedAgent: unknown
-  let executedAgent: unknown
-  const host = new PtcReviewToolHost({
-    register() { return () => {} },
-    resolve: async context => {
-      resolvedAgent = (context as { agent?: unknown }).agent
-      return { view: () => new Map([['skill_manage', {}], ['read', {}], ['bash', {}]]) }
-    },
-    async execute(input: unknown) {
-      executedAgent = (input as { agent?: unknown }).agent
-      return { results: [] }
-    },
-  }, new ReviewWriteLocks())
-  const child = { session: { id: 'review-child:aux-review-3:0' } }
-  const parent = { session: { id: 'parent-review-3' } }
-  const channel = await host.channel('aux-review-3', [{ name: 'run_code' }], child, undefined, new Set(['skill_manage', 'read']))
-  await channel.execute([], new AbortController().signal)
-  expect(resolvedAgent).toBe(child)
-  expect(executedAgent).toBe(child)
-  channel.dispose(); host.dispose()
+it('fails the channel when no PTC runtime is mounted', async () => {
+  const host = new PtcReviewChannelHost({ get: () => undefined } as never, { execute: async () => ({ results: [] }) }, new ReviewWriteLocks())
+  await expect(host.channel('review-3', {}, [], new Set(), () => {})).rejects.toThrow(/PTC_UNAVAILABLE/)
 })
 
-it('API-3-07: the SDK text comes from the tools:* vocabulary and reports an empty match', () => {
-  expect(toolsSdkText([
-    { name: 'base', text: 'base' },
-    { name: 'tools:sdk', text: 'sdk text' },
-    { name: 'tools:ptc-only', text: 'ptc text' },
-    { name: 'tools:transport', text: 'transport text' },
-  ])).toBe('sdk text\n\nptc text')
-  expect(toolsSdkText([{ name: 'base', text: 'base' }])).toBeUndefined()
-  expect(toolsSdkText([{ name: 'tools:transport', text: 'transport text' }])).toBeUndefined()
+
+it('executes review native tools through a native root under a PTC parent', async () => {
+  const ctx = new Context()
+  await ctx.plugin(MemorySessionDataService)
+  await ctx.plugin(SessionProjections)
+  await ctx.plugin(ToolRuntime)
+  await ctx.plugin(SystemPrompt, {})
+  const parentAgent = { id: 'parent-ptc', session: { id: 'parent-ptc', header: { cwd: process.cwd() } } }
+  const parentScope = createScope(ctx, parentAgent as never, {})
+  ctx.tools.register(defineTool({
+    name: 'read',
+    description: 'review read probe',
+    parameters: {},
+    output: { schema: { type: 'null' }, render: () => [] },
+    async execute() { return null },
+  }))
+  const runtime = runtimeOf(async spec => {
+    const value = await spec.bindings[0]!.functions.read!({ path: 'x' }, undefined)
+    return { output: [{ type: 'text', text: JSON.stringify(value) }] }
+  })
+  ctx.provide('ptcRuntime', runtime as never)
+  await parentScope.ctx.plugin(PtcToolRegistry, {})
+  const host = new PtcReviewChannelHost(ctx, { execute: async input => await ctx.tools.execute(input as never) as never }, new ReviewWriteLocks())
+  const channel = await host.channel('review-native-root', parentAgent, [{ name: 'run_code' } as never], new Set(['read', 'memory']), () => {})
+  // A name the native scope does not offer is not bound or advertised (host-bundle shape).
+  expect(channel.instruction).toContain('Bound for this review: read')
+  expect(channel.instruction).not.toContain('Bound for this review: read, memory')
+  const result = await channel.execute([runCode('call-root', 'return 1')], new AbortController().signal)
+  expect(result.results[0]!.result.isError).toBe(false)
+  await channel.dispose()
+  await parentScope.dispose()
+  host.dispose()
 })

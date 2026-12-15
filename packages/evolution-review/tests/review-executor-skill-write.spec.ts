@@ -99,7 +99,7 @@ describe('real skill_manage write', () => {
         signal: new AbortController().signal,
       }))
       expect(result.actions).toEqual([{ type: 'skill', action: 'skill_manage', target: 'aux-skill', status: 'ok' }])
-      const dir = join(root, 'skills', 'aux-skill')
+      const dir = join(root, 'evolution', 'skills', 'aux-skill')
       expect(await readFile(join(dir, 'SKILL.md'), 'utf8')).toContain('Body.')
       expect(await readFile(join(dir, '.hermes-managed'), 'utf8').then(() => true)).toBe(true)
       expect((await ctx.skillUsage.report()).get('aux-skill')?.created_by).toBe('agent')
@@ -115,4 +115,3 @@ describe('real skill_manage write', () => {
     }
   })
 })
-

@@ -1,7 +1,7 @@
 /**
  * Read-only command handlers: all served from one MergeSnapshot; never writes.
  */
-import type { EvolutionIoLike, RunRecord } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo, RunRecord } from '@deepseek-ai/dsh-evolution-core'
 import type { MergeCliCommand } from './commands.ts'
 import { readMergeSnapshot } from './domain/merge-snapshot.ts'
 import type { LiveRowFacts } from './domain/live-facts.ts'
@@ -10,7 +10,7 @@ import { formatFacts, formatSnapshotQueue, formatSnapshotStatus } from './status
 
 export async function handleReadOnlyMergeCommand(
   command: MergeCliCommand,
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   home: string,
   cards?: readonly { readonly name: string }[],
   runs?: readonly RunRecord[],

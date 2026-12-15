@@ -21,17 +21,17 @@ it('G0 fixture seeds a managed pending pair that the v3 reader accepts', async (
     target: { requested: 'g0-merge-a' },
   })
   expect(row?.decision?.shouldMerge).toBe(true)
-  expect(await readFile(join(home, 'skills', 'g0-merge-a', '.hermes-managed'), 'utf8')).toBe('')
-  expect(JSON.parse(await readFile(join(home, 'skills', '.history', 'skills', 'g0-merge-a', 'index.json'), 'utf8')).versions).toHaveLength(1)
+  expect(await readFile(join(home, 'evolution', 'skills', 'g0-merge-a', '.hermes-managed'), 'utf8')).toBe('')
+  expect(JSON.parse(await readFile(join(home, 'evolution', 'skills', '.history', 'skills', 'g0-merge-a', 'index.json'), 'utf8')).versions).toHaveLength(1)
 })
 
 it('G0 fixture writes a real archived_at and archive reason', async () => {
   const home = await tempRoot('dsh-g0-archive-')
   const at = '2026-10-01T12:00:00.000Z'
   await seedArchivedUsage(home, 'g0-archived', at, 'G0 archive fixture')
-  const usage = await loadUsage(join(home, 'skills'))
+  const usage = await loadUsage(join(home, 'evolution', 'skills'))
   expect(usage.get('g0-archived')).toMatchObject({ state: 'archived', archived_at: at })
-  expect(await readFile(join(home, 'skills', '.archive', 'g0-archived', '.archive-reason'), 'utf8')).toBe('G0 archive fixture\n')
+  expect(await readFile(join(home, 'evolution', 'skills', '.archive', 'g0-archived', '.archive-reason'), 'utf8')).toBe('G0 archive fixture\n')
 })
 
 

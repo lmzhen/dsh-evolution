@@ -2,22 +2,14 @@
  * The agent-preset implementation half of the family's platform boundary.
  */
 import type { Context } from '@deepseek-ai/cordis'
-import type { PresetDefinitionLike, PresetDocument, PresetsPort } from './contract/index.ts'
+import type { PresetsPort } from './contract/index.ts'
 
-export type { PresetDefinitionLike, PresetDocument, PresetsPort } from './contract/index.ts'
-
-interface RegistryLike {
-  readDocument?(agentPreset: string): Promise<PresetDocument>
-  register?(definition: PresetDefinitionLike): Promise<() => Promise<void>>
-  resolve?(id?: string): Promise<{ readonly id: string }>
-  mount?(target: Context, id?: string): Promise<unknown>
-  composedPreset?(target: Context): string | undefined
-}
+export type { PresetDefinition, PresetDocument, PresetsPort } from './contract/index.ts'
 
 /** Resolve the preset registry facade; undefined when the host has no agentPresets service. */
 export function presetsPort(ctx: Context): PresetsPort | undefined {
   // platform-declaration anchor: agentPresets is declared in core PLATFORM_SERVICE_PROBES.
-  const registry = ctx.get('agentPresets') as RegistryLike | undefined
+  const registry = ctx.get('agentPresets') as Partial<PresetsPort> | undefined
   if (registry === undefined) return undefined
   return {
     readDocument: (id) => {

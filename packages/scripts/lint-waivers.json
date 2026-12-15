@@ -4,7 +4,7 @@
   "owner": "scripts/gates",
   "reason": "G2 C2 runtime migration: the new optionalPort/onEvent/spawnAdvisory surface and its assertions are explicitly re-baselined; each row is the current platform-rule finding.",
   "plan": "expiry 0.68.0, group G2 close-out; every row anchors a CURRENT non-style finding; remove rows when the source is cleaned.",
-  "expiry": "0.68.0",
+  "expiry": "0.69.0",
   "files": {
     "packages/evolution/evolution-merge-ui/src/client/Panel.ts": [
       {

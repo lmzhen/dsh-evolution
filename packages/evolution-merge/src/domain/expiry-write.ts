@@ -6,7 +6,7 @@
  * transaction, so it calls {@link expirePendingInTx}; the command path calls
  * {@link expirePendingRow}, which opens one.
  */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { pairLedger } from './pair-ledger.ts'
 import type { V4RowTx } from './schema4.ts'
 
@@ -21,7 +21,7 @@ export function expirePendingInTx(tx: V4RowTx, rowId: string, kind: 'target-take
 
 /** Mark one pending row expired in its own ledger transaction. */
 export async function expirePendingRow(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   home: string,
   rowId: string,
   kind: 'target-taken' | 'source-changed',

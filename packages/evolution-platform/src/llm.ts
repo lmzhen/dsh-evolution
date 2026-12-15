@@ -2,7 +2,7 @@
  * The LLM implementation half of the family's platform boundary.
  */
 import type { Context } from '@deepseek-ai/cordis'
-import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
+import type { GenerateOptions, LlmRuntime } from '@deepseek-ai/dsh-llm'
 import { EvolutionLlmError } from './contract/index.ts'
 import type { EvolutionLlmRequest, LlmPort, ModelRoute } from './contract/index.ts'
 
@@ -15,10 +15,6 @@ export type {
   LlmPort,
   ModelRoute,
 } from './contract/index.ts'
-
-interface LlmRuntimeLike {
-  stream?(options: GenerateOptions): AsyncIterable<StreamChunk>
-}
 
 function toOptions(request: EvolutionLlmRequest): GenerateOptions {
   return {
@@ -35,15 +31,15 @@ function toOptions(request: EvolutionLlmRequest): GenerateOptions {
 /** Resolve the LLM port; undefined means the host has no llm service. */
 export function llmPort(ctx: Context): LlmPort | undefined {
   // platform-declaration anchor: llm is declared in core PLATFORM_SERVICE_PROBES.
-  const llm = ctx.get('llm') as LlmRuntimeLike | undefined
+  const llm: LlmRuntime | undefined = ctx.get('llm')
   if (llm === undefined) return undefined
   const port: LlmPort = {
     async *stream(request) {
       const options = toOptions(request)
-      if (llm.stream === undefined) throw new EvolutionLlmError('transport', 'llm service has no stream()')
+      if (typeof llm.stream !== 'function') throw new EvolutionLlmError('transport', 'llm service has no stream()')
       yield* llm.stream(options)
     },
-    ...(llm.stream === undefined ? {} : { streamRaw: (options: GenerateOptions) => llm.stream!(options) }),
+    ...(typeof llm.stream !== 'function' ? {} : { streamRaw: (options: GenerateOptions) => llm.stream(options) }),
     async completeText(request) {
       let text = ''
       let finished = false

@@ -3,7 +3,7 @@ import { readTextOrNull } from './read-probe.ts'
 import { createHash } from 'node:crypto'
 import { chmod, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 
 export interface Pre1bFileEntry {
   readonly source: string
@@ -46,7 +46,7 @@ const statePath = (home: string): string => join(home, 'merge', 'merge-state.jso
  * is not an error. Shared with the ops epoch facade (domain/backup.ts) so both
  * backup formats walk a home the same way.
  */
-export async function walkBackupFiles(io: EvolutionIoLike, root: string, rel = ''): Promise<string[]> {
+export async function walkBackupFiles(io: EvolutionIo, root: string, rel = ''): Promise<string[]> {
   const path = rel === '' ? root : join(root, rel)
   if (!await io.exists(path)) return []
   try {
@@ -76,7 +76,7 @@ export async function chmodReadOnly(path: string): Promise<string> {
   return mode
 }
 
-export async function readPre1bManifest(io: EvolutionIoLike, home: string, id: string): Promise<Pre1bBackupManifest | null> {
+export async function readPre1bManifest(io: EvolutionIo, home: string, id: string): Promise<Pre1bBackupManifest | null> {
   const raw = await readTextOrNull(io, pre1bManifestPath(home, id))
   if (raw === null) return null
   try {
@@ -87,7 +87,7 @@ export async function readPre1bManifest(io: EvolutionIoLike, home: string, id: s
 }
 
 /** Create or reuse the single pre-1b backup. Never writes merge-state. */
-export async function createPre1bBackup(io: EvolutionIoLike, home: string, at = new Date().toISOString()): Promise<Pre1bBackupResult> {
+export async function createPre1bBackup(io: EvolutionIo, home: string, at = new Date().toISOString()): Promise<Pre1bBackupResult> {
   const raw = await readTextOrNull(io, statePath(home))
   if (raw === null) return { ok: false, code: 'pre-1b-backup-invalid', message: 'merge state is missing' }
   let state: { schemaVersion?: unknown }

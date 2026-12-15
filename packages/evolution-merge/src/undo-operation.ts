@@ -1,5 +1,5 @@
 /** Batch 2b undo operation: per-pair preflight, journal, restore, receipt and settlement. */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { UnitEvidenceRecord } from '@deepseek-ai/dsh-evolution-core/write'
 import { contentHash } from '@deepseek-ai/dsh-evolution-core'
 import type { CommitReceipt } from './commit-receipt.ts'
@@ -31,7 +31,7 @@ function sortReceipts(receipts: readonly CommitReceipt[]): readonly CommitReceip
   }
   return out
 }
-async function preflight(io: EvolutionIoLike, home: string, port: MergeUndoPort, receipt: CommitReceipt): Promise<PlanPair | UndoResult> {
+async function preflight(io: EvolutionIo, home: string, port: MergeUndoPort, receipt: CommitReceipt): Promise<PlanPair | UndoResult> {
   const evidence = await readUnitEvidence(io, home, receipt.unitId)
   if (evidence === null) {
     // A legacy receipt never had evidence to hash. A receipt WITH evidenceSha256 whose unit is
@@ -69,7 +69,7 @@ async function preflight(io: EvolutionIoLike, home: string, port: MergeUndoPort,
   const sourcesDone = evidence.sources.every(source => sourcesNow[source.name] === source.before)
   return { receipt, evidence, targetNow, sourcesNow, done: targetDone && sourcesDone, targetDone, sourcesDone }
 }
-async function settleRun(io: EvolutionIoLike, home: string, runId: string, pairKey: string, allPairs: readonly string[], at: number): Promise<void> {
+async function settleRun(io: EvolutionIo, home: string, runId: string, pairKey: string, allPairs: readonly string[], at: number): Promise<void> {
   const current = await readRunMeta(io, home, runId)
   const previous = current?.undonePairs ?? []
   const undone = [...new Set([...previous, pairKey])]
@@ -85,7 +85,7 @@ async function settleRun(io: EvolutionIoLike, home: string, runId: string, pairK
     createdAt: current?.createdAt ?? new Date(at).toISOString(), updatedAt: new Date(at).toISOString(),
   })
 }
-type UndoOperationOptions = { readonly io: EvolutionIoLike; readonly home: string; readonly runId: string; readonly port: MergeUndoPort; readonly now: () => number; readonly pairKey?: string; readonly target?: string; readonly finalizeUnit?: (unitId: string) => Promise<{ readonly ok: boolean; readonly message?: string }>; readonly onPhase?: (phase: string, pairKey: string) => void | Promise<void>; readonly fence?: { run<T>(body: () => Promise<T>): Promise<T> } }
+type UndoOperationOptions = { readonly io: EvolutionIo; readonly home: string; readonly runId: string; readonly port: MergeUndoPort; readonly now: () => number; readonly pairKey?: string; readonly target?: string; readonly finalizeUnit?: (unitId: string) => Promise<{ readonly ok: boolean; readonly message?: string }>; readonly onPhase?: (phase: string, pairKey: string) => void | Promise<void>; readonly fence?: { run<T>(body: () => Promise<T>): Promise<T> } }
 
 /**
  * Run one merge-undo pass.

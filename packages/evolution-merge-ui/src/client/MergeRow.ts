@@ -1,8 +1,14 @@
 /** One merge row: summary, stage, facts, one primary decision and the copy/sort drawer. */
-import { createElement, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { createElement, type ReactNode } from 'react'
 import { DecisionFrame, type PresentationAction } from '@deepseek-ai/dsh-evolution-client-kit'
 import type { MergeRowView } from './api.ts'
 import { summarizePair } from './merge-presentation.ts'
+
+// React 19 removed its DOM event re-exports. These aliases keep the generic
+// `currentTarget`/`target` narrowing while using the platform DOM event shape.
+type DragEvent<T = Element> = globalThis.DragEvent & { readonly currentTarget: EventTarget & T }
+type KeyboardEvent<T = Element> = globalThis.KeyboardEvent & { readonly currentTarget: EventTarget & T }
+type MouseEvent<T = Element> = globalThis.MouseEvent & { readonly currentTarget: EventTarget & T }
 
 type Translate = (key: string, values?: Readonly<Record<string, string | number>>) => string
 

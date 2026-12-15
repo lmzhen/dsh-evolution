@@ -15,7 +15,7 @@ import { optionalPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context } from '@deepseek-ai/cordis'
 // Activates the Context merges this row reads. Type-only: the platform packages stay dev-time edges.
 import type {} from '@deepseek-ai/dsh-evolution-curator'
-import { newRunRegistry, evolutionHome, createRunStorePort, isStoreV2Active, liveStoreService, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { newRunRegistry, evolutionHome, createRunStorePort, isStoreV2Active, liveStoreService, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { loadActivityQuery } from '@deepseek-ai/dsh-evolution-activity'
 import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import { makeSkillHistoryRoutes } from './routes.ts'
@@ -40,7 +40,7 @@ export function apply(ctx: Context): void {
   // two readers run concurrently (stats.ts), share this promise, and the memo drops
   // as soon as it settles so a later request sees fresh runs.
   const readGovernanceRuns = async () => {
-    const ioRegistry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+    const ioRegistry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
     if (ioRegistry === undefined) return null
     const io = ioRegistry.provider()
     const home = evolutionHome()
@@ -83,7 +83,7 @@ export function apply(ctx: Context): void {
       return await feedback.recent(days)
     },
     getGovernance: async () => {
-      const ioRegistry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+      const ioRegistry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
       if (ioRegistry === undefined) return null
       const io = ioRegistry.provider()
       const runs = await loadedRuns()
@@ -115,7 +115,7 @@ export function apply(ctx: Context): void {
     getActivity: async () => {
       // SYS-G10-READSEAM: the activity package owns the sidecar parse, the bad-row policy and the
       // stats projection; this host half only resolves the IO seat and the state root.
-      const ioRegistry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+      const ioRegistry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
       if (ioRegistry === undefined) return undefined
       return await loadActivityQuery(evolutionHome(), ioRegistry.provider())
     },
@@ -125,7 +125,7 @@ export function apply(ctx: Context): void {
         history?: (name: string) => Promise<ReadonlyArray<{ action?: unknown; unitId?: unknown }>>
       } | undefined
       if (curator?.skills?.list === undefined || curator.history === undefined) return null
-      const ioRegistry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+      const ioRegistry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
       if (ioRegistry === undefined) return null
       const io = ioRegistry.provider()
       const runs = await loadedRuns()

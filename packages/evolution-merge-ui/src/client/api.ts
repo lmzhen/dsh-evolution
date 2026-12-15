@@ -1,5 +1,6 @@
 /** Read-only merge wire client. Classifies every failure and never writes. */
 import { ROUTES } from '@deepseek-ai/dsh-evolution-client-kit/generated/routes'
+import { requestRaw } from '@deepseek-ai/dsh-evolution-client-kit/generated/route-client'
 
 export const HOST_ROUTES = ROUTES.merge
 export type MergeQueue = 'verify' | 'pending' | 'fuse' | 'skipped'
@@ -111,32 +112,34 @@ const problem = (code: MergeProblemKind, status: number, wireCode?: string, mess
   ({ kind: 'problem', code, status, ...(wireCode === undefined ? {} : { wireCode }), ...(message === undefined ? {} : { message }) })
 
 async function requestWire<T>(path: string): Promise<MergeOutcome<T>> {
-  let response: Response
-  try { response = await fetch(path, { headers: { accept: 'application/json' } }) } catch { return { ok: false, failure: problem('server', 0) } }
-  if (response.status === 401) return { ok: false, failure: problem('unauthenticated', 401) }
-  if (response.status === 403) return { ok: false, failure: problem('forbidden', 403) }
-  let body: unknown
-  try { body = await response.json() } catch { return { ok: false, failure: problem('server', response.status) } }
+  const answer = await requestRaw(fetch, path, { headers: { accept: 'application/json' } })
+  if (!answer.ok) {
+    const failure = answer.failure
+    if (failure.kind === 'unauthenticated') return { ok: false, failure: problem('unauthenticated', 401) }
+    if (failure.kind === 'forbidden') return { ok: false, failure: problem('forbidden', 403) }
+    return { ok: false, failure: problem('server', failure.kind === 'refused' ? 0 : failure.status) }
+  }
+  const status = answer.status
+  const body: unknown = answer.body
   const record = body as WireFailureBody
   const code = typeof record.code === 'string' ? record.code : undefined
   const message = typeof record.message === 'string' ? record.message : undefined
-  if (code === 'E-323' || message?.startsWith('E-323') === true) return { ok: false, failure: problem('capability', response.status, code, message) }
-  if (response.status === 503 && code === 'merge-state-blocked' && typeof record.readiness === 'object' && record.readiness !== null) {
+  if (code === 'E-323' || message?.startsWith('E-323') === true) return { ok: false, failure: problem('capability', status, code, message) }
+  if (status === 503 && code === 'merge-state-blocked' && typeof record.readiness === 'object' && record.readiness !== null) {
     return { ok: false, failure: { kind: 'blocked', code, readiness: asReadiness(record.readiness) } }
   }
-  if (response.status === 404) {
+  if (status === 404) {
     if (code === 'E-325') return { ok: false, failure: problem('unmounted', 404, code, message) }
     if (code === 'merge-body-missing' || code === 'merge-body-not-found') return { ok: false, failure: problem('body-missing', 404, code, message) }
     return { ok: false, failure: problem('unmounted', 404, code, message) }
   }
-  if (response.status === 400 && code === 'merge-bad-query') return { ok: false, failure: problem('bad-query', 400, code, message) }
-  if (!response.ok) return { ok: false, failure: problem('server', response.status, code, message) }
-  if (record.wireVersion !== 1) return { ok: false, failure: problem('wire-version', response.status, code, message) }
-  if (code === 'merge-body-missing' || code === 'merge-body-not-found') return { ok: false, failure: problem('body-missing', response.status, code, message) }
-  if (code !== undefined) return { ok: false, failure: problem('refused', response.status, code, message) }
+  if (status === 400 && code === 'merge-bad-query') return { ok: false, failure: problem('bad-query', 400, code, message) }
+  if (status < 200 || status >= 300) return { ok: false, failure: problem('server', status, code, message) }
+  if (record.wireVersion !== 1) return { ok: false, failure: problem('wire-version', status, code, message) }
+  if (code === 'merge-body-missing' || code === 'merge-body-not-found') return { ok: false, failure: problem('body-missing', status, code, message) }
+  if (code !== undefined) return { ok: false, failure: problem('refused', status, code, message) }
   return { ok: true, payload: body as T }
 }
-
 const toPlatformWrite = (facts: WireFacts): PlatformWrite | undefined => asPlatformWrite(facts.approval.platformWrite ?? facts.platformWrite)
 const toRun = (run: WireRun): MergeRunView => ({
   id: run.id, state: run.state, ...(run.command === undefined ? {} : { command: run.command }),
@@ -229,32 +232,31 @@ export interface MergeDecisionOutcome { readonly ok: boolean; readonly message: 
 
 export async function decide(rowId: string, verb: 'approve' | 'reject', sessionId: string): Promise<MergeOutcome<MergeDecisionOutcome>> {
   const path = HOST_ROUTES.decision
-  let response: Response
-  try {
-    response = await fetch(path, { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify({ rowId, verb, sessionId }) })
-  } catch { return { ok: false, failure: problem('server', 0) } }
-  // M1-09: the decide call must classify its failure like every other wire call.
-  if (response.status === 401) return { ok: false, failure: problem('unauthenticated', 401) }
-  if (response.status === 403) return { ok: false, failure: problem('forbidden', 403) }
-  let body: unknown
-  try { body = await response.json() } catch { return { ok: false, failure: problem('server', response.status) } }
+  const answer = await requestRaw(fetch, path, { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify({ rowId, verb, sessionId }) })
+  if (!answer.ok) {
+    const failure = answer.failure
+    if (failure.kind === 'unauthenticated') return { ok: false, failure: problem('unauthenticated', 401) }
+    if (failure.kind === 'forbidden') return { ok: false, failure: problem('forbidden', 403) }
+    return { ok: false, failure: problem('server', failure.kind === 'refused' ? 0 : failure.status) }
+  }
+  const status = answer.status
+  const body: unknown = answer.body
   const envelope = typeof body === 'object' && body !== null
     ? body as { wireVersion?: unknown; ok?: unknown; message?: unknown; code?: unknown; runId?: unknown }
     : undefined
   const familyCode = typeof envelope?.code === 'string' && envelope.code !== '' ? envelope.code : undefined
   const familyMessage = typeof envelope?.message === 'string' && envelope.message !== '' ? envelope.message : undefined
-  if (response.status === 404) {
+  if (status === 404) {
     return { ok: false, failure: familyCode === undefined ? problem('unmounted', 404) : problem('refused', 404, familyCode, familyMessage) }
   }
-  if (!response.ok) {
-    return { ok: false, failure: familyCode === undefined ? problem('server', response.status) : problem('refused', response.status, familyCode, familyMessage) }
+  if (status < 200 || status >= 300) {
+    return { ok: false, failure: familyCode === undefined ? problem('server', status) : problem('refused', status, familyCode, familyMessage) }
   }
-  if (envelope === undefined) return { ok: false, failure: problem('server', response.status) }
+  if (envelope === undefined) return { ok: false, failure: problem('server', status) }
   const record = envelope
-  if (record.wireVersion !== 1 || typeof record.ok !== 'boolean' || typeof record.message !== 'string') return { ok: false, failure: problem('wire-version', response.status) }
+  if (record.wireVersion !== 1 || typeof record.ok !== 'boolean' || typeof record.message !== 'string') return { ok: false, failure: problem('wire-version', status) }
   return { ok: true, payload: { ok: record.ok, message: record.message, ...(typeof record.code === 'string' ? { code: record.code } : {}), ...(typeof record.runId === 'string' ? { runId: record.runId } : {}) } }
 }
-
 export async function history(): Promise<MergeOutcome<{ items: MergeHistoryItem[] }>> {
   const answer = await requestWire<WireHistory>(HOST_ROUTES.history)
   return answer.ok

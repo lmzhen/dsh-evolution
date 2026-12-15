@@ -5,7 +5,7 @@
 
 import { join } from 'node:path'
 import { isRecord } from './guards.ts'
-import { nodeEvolutionIo, type EvolutionIoLike } from './io.ts'
+import { nodeEvolutionIo, type EvolutionIo } from './io.ts'
 import { fileSidecarMedium, newerThanSupported, transactFenced, transactSidecar, transactSidecarOn, type SidecarDecode, type SidecarMedium } from './json-sidecar.ts'
 import type { StoreService } from './store/service.ts'
 import { resolveStoreService, type StoreServiceSource } from './store/service.ts'
@@ -210,7 +210,7 @@ function parseUsage(raw: string | null): UsageMap {
   return map
 }
 
-export async function loadUsage(root: string, io: EvolutionIoLike = nodeEvolutionIo()): Promise<UsageMap> {
+export async function loadUsage(root: string, io: EvolutionIo = nodeEvolutionIo()): Promise<UsageMap> {
   return await loadUsageFrom(fileSidecarMedium(io, usageFile(root)))
 }
 
@@ -305,7 +305,7 @@ export interface UsageMutateOptions {
 
 export async function mutateUsage(
   root: string,
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   task: (map: UsageMap) => void | Promise<void>,
   options: UsageMutateOptions = {},
 ): Promise<void> {
@@ -441,7 +441,7 @@ export function foldCuratorFields(
  * malformed sidecar stays recoverable. Kept for fixture/test seeding.
  * @internal P3-16 (v14): no production caller (verified by grep); exported for
  * the family's tests only. Do not use it to write the sidecar in new code. */
-export async function saveUsage(root: string, map: UsageMap, io: EvolutionIoLike = nodeEvolutionIo()): Promise<void> {
+export async function saveUsage(root: string, map: UsageMap, io: EvolutionIo = nodeEvolutionIo()): Promise<void> {
   await io.writeText(usageFile(root), encodeUsage(map))
 }
 
@@ -561,7 +561,7 @@ export function suppressedFile(root: string): string {
   return join(root, '.curator-suppressed.json')
 }
 
-export async function loadSuppressedNames(root: string, io: EvolutionIoLike = nodeEvolutionIo()): Promise<ReadonlySet<string>> {
+export async function loadSuppressedNames(root: string, io: EvolutionIo = nodeEvolutionIo()): Promise<ReadonlySet<string>> {
   return await loadSuppressedFrom(fileSidecarMedium(io, suppressedFile(root)))
 }
 
@@ -642,7 +642,7 @@ function futureSuppressedMessage(file: string, version: number): string {
 export async function saveSuppressedNames(
   root: string,
   names: ReadonlySet<string>,
-  io: EvolutionIoLike = nodeEvolutionIo(),
+  io: EvolutionIo = nodeEvolutionIo(),
 ): Promise<void> {
   const file = suppressedFile(root)
   await transactSidecar<Set<string>, unknown>(
@@ -676,7 +676,7 @@ export async function saveSuppressedNames(
  */
 export async function updateSuppressedNames(
   root: string,
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   task: (names: Set<string>) => void | Promise<void>,
 ): Promise<void> {
   await updateSuppressedOn(fileSidecarMedium(io, suppressedFile(root)), task)
@@ -723,7 +723,7 @@ export const SUPPRESSED_SIDECAR_NAME = '.curator-suppressed.json'
 /**
  * SYS-G4-R7: the two JSON sidecars as a DOMAIN port.
  *
- * The skill library and its consumers used to receive an `EvolutionIoLike`
+ * The skill library and its consumers used to receive an `EvolutionIo`
  * wrapper that mapped these two file paths into MVCC domains — a second
  * thirteen-method IO implementation. The library only ever needed these five
  * operations, so it takes them explicitly now: the file implementation below
@@ -750,7 +750,7 @@ export interface SkillSidecars {
 }
 
 /** The file-backed sidecar pair (legacy: home with a real `skills/` directory). */
-export function fileSkillSidecars(root: string, io: EvolutionIoLike): SkillSidecars {
+export function fileSkillSidecars(root: string, io: EvolutionIo): SkillSidecars {
   const usage = (): SidecarMedium => fileSidecarMedium(io, usageFile(root))
   const suppressed = (): SidecarMedium => fileSidecarMedium(io, suppressedFile(root))
   const pathOf = (name: string): string => join(root, name)
@@ -767,7 +767,7 @@ export function fileSkillSidecars(root: string, io: EvolutionIoLike): SkillSidec
 }
 
 /** The v2 store-domain sidecar pair; the value shape stays the migrated `{text}` document. */
-export function storeSkillSidecars(root: string, service: StoreServiceSource, io: EvolutionIoLike): SkillSidecars {
+export function storeSkillSidecars(root: string, service: StoreServiceSource, io: EvolutionIo): SkillSidecars {
   const domainOf = (name: string): 'usage' | 'suppressed' => name === USAGE_SIDECAR_NAME ? 'usage' : 'suppressed'
   const serviceOf = (): StoreService => {
     const resolved = resolveStoreService(service)

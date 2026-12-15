@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { optionalPort, commandsPort, platformEvents, workingDirectoryPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { isAbsolute, join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { evolutionRoot, isStoreV2Active, liveHomeFence, liveStoreService, type EvolutionIoLike, type EvolutionProjectionHistoryState } from '@deepseek-ai/dsh-evolution-core'
+import { evolutionRoot, isStoreV2Active, liveHomeFence, liveStoreService, type EvolutionIo, type EvolutionProjectionHistoryState } from '@deepseek-ai/dsh-evolution-core'
 import { fileDiscoveryMedium, storeDiscoveryMedium } from './discovery-medium.ts'
 import { DomainGenerationCoordinator } from './domain-generation-coordinator.ts'
 import { DomainPolicyStore } from './domain-policy-store.ts'
@@ -39,7 +39,7 @@ export interface DiscoveryDomainInput {
   readonly generation: DomainGenerationPort | undefined
   readonly source: SkillIndexSource
   readonly index: SkillIndex
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly searchHealthy: () => boolean
 }
 
@@ -107,7 +107,7 @@ export function composeDiscoveryDomain(ctx: Context, input: DiscoveryDomainInput
     isFrozen: async agent => snapshots.isFrozen(String(agent.session.id), config.featureEpoch),
   })
   platformEvents(ctx).on('agent/created', async ({ agent, source: start }) => {
-    try { installDiscoveryAwareness(agent.ctx) } catch (error) { ctx.logger.warn('evolution-skill-discovery: awareness install failed: ' + (error instanceof Error ? error.message : String(error))) }
+    try { installDiscoveryAwareness(agent.ctx, agent.session) } catch (error) { ctx.logger.warn('evolution-skill-discovery: awareness install failed: ' + (error instanceof Error ? error.message : String(error))) }
     if (start !== 'startup') return
     try {
       const cwd = await workingDirectory.ensure(agent)

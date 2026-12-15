@@ -3,6 +3,7 @@
  * runner(prompt, cfg) and expects raw model text; the runtime owns provider
  * selection, purpose, transport and timeout.
  */
+import type { EvolutionLlm } from '@deepseek-ai/dsh-evolution-core'
 import { createUserMessage } from '@deepseek-ai/dsh-evolution-platform/values'
 import { normalizeProviderKey } from '../domain/provider-key.ts'
 
@@ -11,21 +12,11 @@ export interface ModelRoute {
   readonly model: string
 }
 
-/** The runtime service surface the merge engine consumes. */
-export interface EvolutionLlmLike {
-  available(): boolean
-  text(input: {
-    readonly purpose: 'evolution-merge-engine'
-    readonly route: ModelRoute
-    readonly messages: ReturnType<typeof createUserMessage>[]
-    readonly temperature: number
-    readonly signal?: AbortSignal | undefined
-    readonly timeoutMs?: number | undefined
-  }): Promise<string>
-}
+/** The runtime service surface the merge engine consumes (the family service type, no shadow). */
+export type MergeLlm = Pick<EvolutionLlm, 'available' | 'text'>
 
-export function createEngineRunner(llm: EvolutionLlmLike, route: () => ModelRoute): (prompt: string, cfg?: Record<string, unknown>, signal?: AbortSignal | undefined) => Promise<string> {
-  return async (prompt: string, cfg?: Record<string, unknown>, runSignal?: AbortSignal | undefined): Promise<string> => {
+export function createEngineRunner(llm: MergeLlm, route: () => ModelRoute): (prompt: string, cfg?: Record<string, unknown>, signal?: AbortSignal) => Promise<string> {
+  return async (prompt: string, cfg?: Record<string, unknown>, runSignal?: AbortSignal): Promise<string> => {
     if (!llm.available()) throw new Error('llm service unavailable: evolutionLlm is degraded')
     const selection = route()
     const timeout = Number(cfg?.timeoutMs)

@@ -7,7 +7,7 @@
 import { optionalPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { Service } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
-import type { ProjectionHandleLike, Session } from '@deepseek-ai/dsh-evolution-platform/contract'
+import type { ProjectionReadFace, Session } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type { EvolutionPlatform } from './platform.ts'
 import {
   evolutionActivityProjection,
@@ -23,11 +23,11 @@ import {
 } from '../session-projection.ts'
 
 interface Handles {
-  activity: ProjectionHandleLike<EvolutionActivityState>
-  evidence: ProjectionHandleLike<EvolutionEvidenceState>
-  reads: ProjectionHandleLike<EvolutionReadsState>
-  history: ProjectionHandleLike<EvolutionProjectionHistoryState>
-  signals: ProjectionHandleLike<EvolutionSignalsState>
+  activity: ProjectionReadFace<EvolutionActivityState>
+  evidence: ProjectionReadFace<EvolutionEvidenceState>
+  reads: ProjectionReadFace<EvolutionReadsState>
+  history: ProjectionReadFace<EvolutionProjectionHistoryState>
+  signals: ProjectionReadFace<EvolutionSignalsState>
 }
 
 /** Domain service owning the family's projection registrations. */

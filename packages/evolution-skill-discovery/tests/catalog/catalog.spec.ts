@@ -58,7 +58,7 @@ describe('evolution-skill-catalog', () => {
     const definition = await ctx.skills.get('body-skill')
     // The frontmatter block is the catalog's routing metadata, not model-visible
     // skill content: the upstream filesystem provider publishes
-    // `parsed.body.trim()`, and this provider shadows it for the same skills.
+    // `parsed.body.trim()`, and this family provider owns its own root.
     expect(definition?.content).toBe('# Body\n\nDo body work.')
     expect(definition?.content ?? '').not.toContain('---')
     expect(definition?.description).toBe('Body contract test.')
@@ -181,8 +181,8 @@ describe('evolution-skill-catalog', () => {
   it('OPT-10: per-skill `disable-model-invocation` / `user-invocable` frontmatter overrides the row default', async () => {
     // Before, the row-level policy was stamped onto EVERY candidate — a
     // user's `disable-model-invocation: true` in the shared tree was
-    // silently re-advertised as model-invocable by the shadow (the upstream
-    // provider it shadows parses this frontmatter per skill).
+    // silently re-advertised as model-invocable by the family provider (the
+    // platform provider parses this frontmatter per skill).
     const root = await tempRoot('dsh-skill-catalog-invocation-')
     const ctx = activationReadyContext()
     await ctx.plugin(SkillRegistry)
@@ -203,7 +203,7 @@ describe('evolution-skill-catalog', () => {
     // No frontmatter → the ROW default (modelInvocable:false here) applies.
     expect(plain?.invocation).toEqual({ modelInvocable: false, userInvocable: true })
     // A malformed boolean falls back to the row default with a warn, not a
-    // broken scan (upstream would throw; the shadow degrades).
+    // broken scan (the platform provider would throw; the family provider degrades).
     await io.writeText(join(root, 'bad-flag', 'SKILL.md'), '---\nname: bad-flag\ndescription: Bad boolean.\ndisable-model-invocation: maybe\n---\n\n# Bad\n')
     ctx.emit('evolution/skills-refresh')
     const bad = (await ctx.skills.snapshot()).skills.find(skill => skill.name === 'bad-flag')
@@ -212,8 +212,8 @@ describe('evolution-skill-catalog', () => {
 
   it('P2-30/P2-9: legacy disableModelInvocation forces false; legacy modelInvocable/userInvocable honor a parseable value, else conservative false', async () => {
     // Upstream THROWS on any legacy invocation key and drops the whole file
-    // from directory discovery (both invocation surfaces); this rank-390
-    // shadow of the same `user-dsh` source makes its publish decision final.
+    // from directory discovery (both invocation surfaces); the family provider
+    // owns its own root, so its publish decision is final.
     // P2-30: the old row-default fallback for `disableModelInvocation`
     // (`modelInvocable: true`) inverted the author's "disable" intent, so that
     // fallback is now conservative false — whether or not the value parses.

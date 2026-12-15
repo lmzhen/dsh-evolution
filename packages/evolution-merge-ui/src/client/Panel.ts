@@ -1,7 +1,10 @@
 /** Batch 4 merge panel: keyed read store, four tabs, local overlays, localized errors. */
-import { createElement, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
+import { createElement, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { CSS_TAG_ID } from './styles.ts'
 import { platformModal } from './platform-modal.ts'
+
+// React 19 removed its DOM event re-exports; keep the generic target typing.
+type KeyboardEvent<T = Element> = globalThis.KeyboardEvent & { readonly currentTarget: EventTarget & T }
 import { PLATFORM_MENU, renderPlatformMenu, rovingIndex, rovingTabKey, trapTabKey } from '@deepseek-ai/dsh-evolution-client-kit'
 import { isBlocked, type MergeBody, type MergeFailure, type MergeProblem, type MergeQueue } from './api.ts'
 import type { MergeStore, OverlayState, QueueState, StoreSnapshot } from './MergeStore.ts'

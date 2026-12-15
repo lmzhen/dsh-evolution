@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
-import { createChannelScanPorts, pairKey, runScan, stageKeyOf, writeStagedFile, type CommitPort, type ConversationChannelLike, type SkillCard } from '../src/index.ts'
+import { createChannelScanPorts, pairKey, runScan, stageKeyOf, writeStagedFile, type CommitPort, type ConversationChannelPort, type SkillCard } from '../src/index.ts'
 import { legacyUnit } from './support/legacy-unit.ts'
 
 const BODY = (name: string) => ['---', 'name: ' + name, 'description: fixture', '---', '', '# ' + name, ''].join('\n')
@@ -24,7 +24,7 @@ it('runs scan through channel authoring and commit', async () => {
   let disposed = 0
   let first = true
   const phases: string[] = []
-  const channel: ConversationChannelLike = {
+  const channel: ConversationChannelPort = {
     async open() { return { kind: 'ok', childId: 'child-1', turn: { text: 'standby', stopReason: 'completed' } } },
     async continueTurn() {
       if (first) {
@@ -54,7 +54,7 @@ it('M2-08: dispose releases a round1 child parked for a round2 that will not run
   const home = await tempRoot('dsh-merge-scan-dispose-')
   const io = nodeEvolutionIo()
   let disposed = 0
-  const channel: ConversationChannelLike = {
+  const channel: ConversationChannelPort = {
     async open() { return { kind: 'ok', childId: 'child-1', turn: { text: 'standby', stopReason: 'completed' } } },
     async continueTurn() { return { kind: 'ok', childId: 'child-1', turn: { text: JSON.stringify(decision), stopReason: 'completed' } } },
     async dispose() { disposed += 1 },

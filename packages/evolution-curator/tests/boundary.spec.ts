@@ -9,7 +9,9 @@ import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { apply as mountRuntime } from '@deepseek-ai/dsh-evolution-core/runtime'
 import { EvolutionPlatform } from '@deepseek-ai/dsh-evolution-platform/service'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { MemorySessionDataService, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import EvolutionCurator from '../src/index.ts'
 import { evolutionHome } from '@deepseek-ai/dsh-evolution-core'
 import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
@@ -39,6 +41,7 @@ interface SpecConfig {
 async function mount(_home: string, config: SpecConfig = {}) {
   const ctx = activationReadyContext()
   await ctx.plugin(EvolutionIoRegistry)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(EvolutionPlatform)
@@ -54,9 +57,9 @@ describe('evolution-curator boundaries', () => {
     const customRoot = join(home, 'custom-skills')
     const ctx = await mount(home, { root: customRoot })
     expect(ctx.evolutionCurator.skills.root).toBe(customRoot)
-    // Default (root omitted): resolveSkillsRoot falls back to $DSH_HOME/skills.
+    // Default (root omitted): resolveSkillsRoot falls back to $DSH_HOME/evolution/skills.
     const defaultCtx = await mount(home)
-    expect(defaultCtx.evolutionCurator.skills.root).toBe(join(home, 'skills'))
+    expect(defaultCtx.evolutionCurator.skills.root).toBe(join(home, 'evolution', 'skills'))
   })
 
   it('skips an automatic run while a session is recently active', async () => {
@@ -85,7 +88,7 @@ describe('evolution-curator boundaries', () => {
     // G4: the idleness gate reads the family's evolutionActivity projection, which folds the
     // session's own log — so the presented session is a REAL one (the projection is the
     // post-0.1.5 read of exactly the log the loop appends).
-    const recent = ctx.sessions.create(SessionId('curator-recent-session'))
+    const recent = await createLiveSession(ctx, { id: SessionId('curator-recent-session') })
     recent.append('turn/start', { turn: 1 })
     const agents = {
       list: () => {
@@ -99,7 +102,7 @@ describe('evolution-curator boundaries', () => {
     // baseline PERSISTED even when the run is skipped — otherwise a busy host
     // re-seeds a fresh created_at on every blocked run and the skill can never
     // reach staleAfterDays.
-    const skillsDir = join(home, 'skills', 'seeded-skill')
+    const skillsDir = join(home, 'evolution', 'skills', 'seeded-skill')
     const { mkdir, writeFile } = await import('node:fs/promises')
     await mkdir(skillsDir, { recursive: true })
     await writeFile(join(skillsDir, 'SKILL.md'), '---\nname: seeded-skill\ndescription: Seed.\n---\n\nbody\n', 'utf8')
@@ -109,7 +112,7 @@ describe('evolution-curator boundaries', () => {
     // CUR-04: the baseline landed in the sidecar despite the skip.
     const { loadUsage } = await import('@deepseek-ai/dsh-evolution-core')
     const { nodeEvolutionIo } = await import('@deepseek-ai/dsh-evolution-core')
-    const usage = await loadUsage(join(home, 'skills'), nodeEvolutionIo())
+    const usage = await loadUsage(join(home, 'evolution', 'skills'), nodeEvolutionIo())
     const record = usage.get('seeded-skill')
     expect(record?.state).toBe('active')
     expect(typeof record?.created_at).toBe('string')

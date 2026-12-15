@@ -467,7 +467,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // The activity record is payload v2 of `evolution/plan-applied` plus an
   // `at` timestamp — structurally the event the leaderboard consumes.
   ctx.inject(['evolutionIo'], (ioCtx) => {
-    const ioRegistry = (ioCtx as unknown as { evolutionIo: { provider(): import('@deepseek-ai/dsh-evolution-core').EvolutionIoLike } }).evolutionIo
+    const ioRegistry = (ioCtx as unknown as { evolutionIo: { provider(): import('@deepseek-ai/dsh-evolution-core').EvolutionIo } }).evolutionIo
     const io = evolutionIoAdapter(() => ioRegistry.provider())
     const root = evolutionHome()
     void loadActivityState(root, io)

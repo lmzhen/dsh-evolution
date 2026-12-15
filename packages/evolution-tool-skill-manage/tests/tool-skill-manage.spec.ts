@@ -102,7 +102,7 @@ describe('tool-skill-manage', () => {
         agent: fakeAgent(undefined), signal: new AbortController().signal,
       })
       expect((created.value as { ok?: boolean } | undefined)?.ok).toBe(true)
-      const live = await readFile(join(root, 'skills', 'a1-anchor-skill', 'SKILL.md'), 'utf8')
+      const live = await readFile(join(root, 'evolution', 'skills', 'a1-anchor-skill', 'SKILL.md'), 'utf8')
       const pending: Array<unknown> = []
       ctx.provide('evolutionState', {
         listPending: async () => pending,
@@ -120,7 +120,7 @@ describe('tool-skill-manage', () => {
         staged_from_sha256: contentHash(live),
       }, 'foreground')
       expect(replayed.ok, replayed.message).toBe(true)
-      expect(await readFile(join(root, 'skills', 'a1-anchor-skill', 'SKILL.md'), 'utf8')).toContain('Body changed.')
+      expect(await readFile(join(root, 'evolution', 'skills', 'a1-anchor-skill', 'SKILL.md'), 'utf8')).toContain('Body changed.')
     } finally {
       await ctx.fiber.dispose()
     }
@@ -340,7 +340,7 @@ describe('tool-skill-manage', () => {
       // The staged anchor is the OLD body; the live target still has it, so this
       // call proves the anchor travels through the replay path. A second replay
       // with the same anchor after the first write must then be refused.
-      const live = await readFile(join(root, 'skills', 'patch-anchor-skill', 'SKILL.md'), 'utf8')
+      const live = await readFile(join(root, 'evolution', 'skills', 'patch-anchor-skill', 'SKILL.md'), 'utf8')
       const stale = await replayRun(ctx, {
         action: 'patch', summary: 'stale replay', name: 'patch-anchor-skill',
         old_string: 'Body.', new_string: 'Body changed.', staged_from_sha256: contentHash(live + '\nchanged'),
@@ -662,7 +662,7 @@ Use it.
       signal: new AbortController().signal,
     })
     expect((moved.value as { ok?: boolean } | undefined)?.ok).toBe(true)
-    const md = await readFile(join(root, 'skills', 'fat-body', 'SKILL.md'), 'utf8')
+    const md = await readFile(join(root, 'evolution', 'skills', 'fat-body', 'SKILL.md'), 'utf8')
     expect(md).toContain('> 详见 references/log.md')
     expect(md).not.toContain('rc.99')
     const sidecar = await ctx.skillUsage.report()
@@ -713,18 +713,18 @@ Existing.
     })
     expect((await execute({ action: 'create', name: 'extract-source', content: source })).value?.ok).toBe(true)
     expect((await execute({ action: 'create', name: 'extract-target', content: target })).value?.ok).toBe(true)
-    await writeFile(join(root, 'skills', 'extract-target', '.hermes-managed'), '')
+    await writeFile(join(root, 'evolution', 'skills', 'extract-target', '.hermes-managed'), '')
     const planned = await execute({ action: 'extract', name: 'extract-source', owner_covers: true, extract: [{ heading: 'Details', to_skill: 'extract-target' }] })
     expect(planned.value?.ok).toBe(true)
     const proposalId = (planned.value as { proposal_id?: string }).proposal_id
     expect(proposalId).toBeTruthy()
     expect((planned.value as { message?: string }).message ?? '').toContain('outcome=extract')
     // Proposal generation never writes the skill.
-    expect(await readFile(join(root, 'skills', 'extract-source', 'SKILL.md'), 'utf8')).toContain('reusable detail')
+    expect(await readFile(join(root, 'evolution', 'skills', 'extract-source', 'SKILL.md'), 'utf8')).toContain('reusable detail')
     const extracted = await execute({ action: 'extract', name: 'extract-source', proposal_id: proposalId, summary: 'extract details into target' })
     expect(extracted.value?.ok).toBe(true)
-    const sourceMd = await readFile(join(root, 'skills', 'extract-source', 'SKILL.md'), 'utf8')
-    const targetMd = await readFile(join(root, 'skills', 'extract-target', 'SKILL.md'), 'utf8')
+    const sourceMd = await readFile(join(root, 'evolution', 'skills', 'extract-source', 'SKILL.md'), 'utf8')
+    const targetMd = await readFile(join(root, 'evolution', 'skills', 'extract-target', 'SKILL.md'), 'utf8')
     expect(sourceMd).toContain('This capability now lives in extract-target')
     expect(sourceMd).not.toContain('reusable detail')
     expect(targetMd).toContain('## Details')
@@ -791,7 +791,7 @@ Existing.
     expect((await ctx.skillUsage.report()).get('noop-skill')?.patch_count).toBe(0)
     // An update with byte-equivalent content returns core noop:true; the tool
     // gate `result.noop !== true` must NOT bump the mutation counter.
-    const onDisk = await readFile(join(root, 'skills', 'noop-skill', 'SKILL.md'), 'utf8')
+    const onDisk = await readFile(join(root, 'evolution', 'skills', 'noop-skill', 'SKILL.md'), 'utf8')
     const updated = await execute({ action: 'update', name: 'noop-skill', content: onDisk })
     expect((updated.value as { ok?: boolean } | undefined)?.ok).toBe(true)
     expect((updated.value as { message?: string } | undefined)?.message ?? '').toContain('未变更')
@@ -966,7 +966,7 @@ it('v30 REV-02: a replayed write onto a policy-protected skill is refused (backg
   // CURRENT policy, even though the tool channel itself would allow it. The
   // record carries a plan (here derived from the anchored operation) so the
   // replay reaches the execution-point gates instead of the no-plan refusal.
-  const current = await readFile(join(root, 'skills', 'guarded-skill', 'SKILL.md'), 'utf8')
+  const current = await readFile(join(root, 'evolution', 'skills', 'guarded-skill', 'SKILL.md'), 'utf8')
   const replayed = await replayRun(ctx, { action: 'update', name: 'guarded-skill', content: SKILL.replace('boundary-skill', 'guarded-skill').replace('lifecycle boundary test', 'updated body'), staged_from_sha256: contentHash(current) }, 'background_review')
   expect(replayed.ok).toBe(false)
   expect(replayed.message).toContain('protectedSkillNames')
@@ -991,9 +991,9 @@ it('P1-2: a plan replay re-checks policy-protection at approve time', async () =
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(SkillUsageRegistry, { root })
   await ctx.plugin(ToolSkillManage)
-  await mkdir(join(root, 'skills', 'guarded-plan'), { recursive: true })
+  await mkdir(join(root, 'evolution', 'skills', 'guarded-plan'), { recursive: true })
   const initial = SKILL.replace('boundary-skill', 'guarded-plan')
-  await writeFile(join(root, 'skills', 'guarded-plan', 'SKILL.md'), initial)
+  await writeFile(join(root, 'evolution', 'skills', 'guarded-plan', 'SKILL.md'), initial)
   const session = {
     id: 'p12-approve',
     header: { origin: 'subagent' },
@@ -1016,7 +1016,7 @@ it('P1-2: a plan replay re-checks policy-protection at approve time', async () =
   const approved = await ctx.evolutionApproval.approve(pending[0]!.id, { channel: 'command', principal: 'owner', deploymentAllowsRemote: false } as never)
   expect(approved.ok).toBe(false)
   expect(approved.message).toContain('protectedSkillNames')
-  expect(await readFile(join(root, 'skills', 'guarded-plan', 'SKILL.md'), 'utf8')).toBe(initial)
+  expect(await readFile(join(root, 'evolution', 'skills', 'guarded-plan', 'SKILL.md'), 'utf8')).toBe(initial)
   if (previousHome === undefined) delete process.env.DSH_HOME
   else process.env.DSH_HOME = previousHome
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
@@ -1030,8 +1030,8 @@ it('P2-APPROVE: real approve() replays create/update/patch/write_file/remove_fil
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(SkillUsageRegistry, { root })
   await ctx.plugin(ToolSkillManage)
-  const skillPath = (): string => join(root, 'skills', 'approve-flow', 'SKILL.md')
-  const supportPath = (): string => join(root, 'skills', 'approve-flow', 'references', 'a.md')
+  const skillPath = (): string => join(root, 'evolution', 'skills', 'approve-flow', 'SKILL.md')
+  const supportPath = (): string => join(root, 'evolution', 'skills', 'approve-flow', 'references', 'a.md')
   const skillRead = (name: string): readonly unknown[] => [
     { type: 'tool/call', data: { callId: 'r-' + name, name: 'skill', arguments: JSON.stringify({ name }) } },
     { type: 'tool/result', data: { isError: false, message: { source: { callId: 'r-' + name }, content: [] } } },
@@ -1067,10 +1067,10 @@ it('P2-APPROVE: real approve() replays create/update/patch/write_file/remove_fil
   await stage({ action: 'patch', summary: 'approve patch', name: 'approve-flow', old_string: 'two', new_string: 'three' }, skillRead('approve-flow'))
   await approveOne()
   expect(await readFile(skillPath(), 'utf8')).toContain('three')
-  await stage({ action: 'write_file', name: 'approve-flow', file_path: 'references/a.md', file_content: 'support' }, fileRead(join(root, 'skills', 'approve-flow', 'references', 'a.md')))
+  await stage({ action: 'write_file', name: 'approve-flow', file_path: 'references/a.md', file_content: 'support' }, fileRead(join(root, 'evolution', 'skills', 'approve-flow', 'references', 'a.md')))
   await approveOne()
   expect(await readFile(supportPath(), 'utf8')).toBe('support')
-  await stage({ action: 'remove_file', name: 'approve-flow', file_path: 'references/a.md' }, fileRead(join(root, 'skills', 'approve-flow', 'references', 'a.md')))
+  await stage({ action: 'remove_file', name: 'approve-flow', file_path: 'references/a.md' }, fileRead(join(root, 'evolution', 'skills', 'approve-flow', 'references', 'a.md')))
   await approveOne()
   await expect(readFile(supportPath(), 'utf8')).rejects.toThrow()
   if (previousHome === undefined) delete process.env.DSH_HOME
@@ -1160,7 +1160,7 @@ it('P1-13: a staged update of a missing skill is refused when the skill appears 
   const replayed = await ctx.evolutionApproval.run('skill', pending[0]?.args as Record<string, unknown>, { interface: 'background_review' })
   expect(replayed.ok).toBe(false)
   expect(replayed.message).toContain('SKILL_STALE_VERSION')
-  const onDisk = await readFile(join(root, 'skills', 'late-skill', 'SKILL.md'), 'utf8')
+  const onDisk = await readFile(join(root, 'evolution', 'skills', 'late-skill', 'SKILL.md'), 'utf8')
   expect(onDisk).toContain('lifecycle boundary test')
   if (previousHome === undefined) delete process.env.DSH_HOME
   else process.env.DSH_HOME = previousHome
@@ -1202,7 +1202,7 @@ it('P1-13: approving the staged update is refused once the skill exists', async 
   // Pre-fix this returned ok:true and the created content was replaced.
   expect(approved.ok).toBe(false)
   expect(approved.message).toContain('SKILL_STALE_VERSION')
-  const onDisk = await readFile(join(root, 'skills', 'no-anchor-skill', 'SKILL.md'), 'utf8')
+  const onDisk = await readFile(join(root, 'evolution', 'skills', 'no-anchor-skill', 'SKILL.md'), 'utf8')
   expect(onDisk).toContain('lifecycle boundary test')
   if (previousHome === undefined) delete process.env.DSH_HOME
   else process.env.DSH_HOME = previousHome
@@ -1358,8 +1358,8 @@ it('P2-5: skills whose body cannot be read are excluded from review dedup groupi
   // A real exact-duplicate pair pins the normal path: genuine groups survive.
   const shared = '---\nname: shared-body\ndescription: real near-duplicate pair.\n---\n\nShared body for the dedup pin.\n'
   for (const name of ['same-a', 'same-b']) {
-    await mkdir(join(root, 'skills', name), { recursive: true })
-    await writeFile(join(root, 'skills', name, 'SKILL.md'), shared)
+    await mkdir(join(root, 'evolution', 'skills', name), { recursive: true })
+    await writeFile(join(root, 'evolution', 'skills', name, 'SKILL.md'), shared)
   }
   // Two tree-visible skills the library yields NO body for. The mechanism is the NAME: `Ghost_C`/`Ghost_D`
   // carry uppercase, core rejects them at the read boundary (skill-store read → badName → null), so this is
@@ -1367,8 +1367,8 @@ it('P2-5: skills whose body cannot be read are excluded from review dedup groupi
   // truthful assertion for it (before G0/0.7 the message said "unreadable/empty" over one counter, which is
   // exactly the conflation that let an unreadable body read as an empty one).
   for (const name of ['Ghost_C', 'Ghost_D']) {
-    await mkdir(join(root, 'skills', name), { recursive: true })
-    await writeFile(join(root, 'skills', name, 'SKILL.md'), `---\nname: ${name}\ndescription: unreadable body probe.\n---\n\nBody.\n`)
+    await mkdir(join(root, 'evolution', 'skills', name), { recursive: true })
+    await writeFile(join(root, 'evolution', 'skills', name, 'SKILL.md'), `---\nname: ${name}\ndescription: unreadable body probe.\n---\n\nBody.\n`)
   }
   const review = await executeOne(ctx, {
     callId: ToolCallId(`p25-${Math.random()}`),
@@ -1423,7 +1423,7 @@ it('C: create reports a near-duplicate hint, writes anyway, and cannot see bodie
   expect(message(clone)).toContain('Near-duplicate of existing skill(s): amp-ranker')
   expect(message(clone)).toContain('prefer patch/update')
   // HINT ONLY (G4): the hint changed no verdict — the write landed.
-  expect(await readFile(join(root, 'skills', 'amp-ranker-clone', 'SKILL.md'), 'utf8')).toContain('Body B.')
+  expect(await readFile(join(root, 'evolution', 'skills', 'amp-ranker-clone', 'SKILL.md'), 'utf8')).toContain('Body B.')
 
   // (2) An unrelated create: not one extra line.
   const unrelated = await execute({ action: 'create', name: 'kitchen-remodel', content: md('kitchen-remodel', 'Plan a kitchen remodel around a load-bearing wall.', 'Body K.') })
@@ -1434,9 +1434,9 @@ it('C: create reports a near-duplicate hint, writes anyway, and cannot see bodie
   // projection cannot see the shared body, so the hint stays silent; review's
   // body projection groups exactly those two.
   const sharedProse = Array.from({ length: 400 }, (_, index) => `tt${index}`).join(' ')
-  await mkdir(join(root, 'skills', 'zucchini-tides'), { recursive: true })
+  await mkdir(join(root, 'evolution', 'skills', 'zucchini-tides'), { recursive: true })
   await writeFile(
-    join(root, 'skills', 'zucchini-tides', 'SKILL.md'),
+    join(root, 'evolution', 'skills', 'zucchini-tides', 'SKILL.md'),
     md('zucchini-tides', 'Notes about tides and turbines.', sharedProse),
   )
   const bodyTwin = await execute({
@@ -1572,7 +1572,7 @@ it('patches one section in place without resending the old text', async () => {
     expect(ok(created), message(created)).toBe(true)
     const patched = await run({ action: 'patch', summary: 'test patch', name: 'section-skill', section: { heading: 'One', content: 'X' } })
     expect(ok(patched), message(patched)).toBe(true)
-    const md = await readFile(join(root, 'skills', 'section-skill', 'SKILL.md'), 'utf8')
+    const md = await readFile(join(root, 'evolution', 'skills', 'section-skill', 'SKILL.md'), 'utf8')
     expect(md).toContain('## One')
     expect(md).toContain('X')
     expect(md).not.toContain('\nA\n')
@@ -1611,8 +1611,8 @@ async function setupRestructureStaging(): Promise<{ ctx: Context; root: string; 
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(SkillUsageRegistry, { root })
   await ctx.plugin(ToolSkillManage)
-  await mkdir(join(root, 'skills', 'stage-skill'), { recursive: true })
-  await writeFile(join(root, 'skills', 'stage-skill', 'SKILL.md'), STAGE_BODY)
+  await mkdir(join(root, 'evolution', 'skills', 'stage-skill'), { recursive: true })
+  await writeFile(join(root, 'evolution', 'skills', 'stage-skill', 'SKILL.md'), STAGE_BODY)
   return { ctx, root, previousHome }
 }
 
@@ -1632,7 +1632,7 @@ it('R65/#28 1a: an un-replayable restructure is refused at STAGE — no pending 
   expect((typo.value as { ok?: boolean } | undefined)?.ok).toBe(false)
   expect((typo.value as { message?: string } | undefined)?.message ?? '').toContain('heading in the body')
   expect(await ctx.evolutionApproval.list('pending')).toHaveLength(0)
-  expect(await readFile(join(root, 'skills', 'stage-skill', 'SKILL.md'), 'utf8')).toBe(STAGE_BODY)
+  expect(await readFile(join(root, 'evolution', 'skills', 'stage-skill', 'SKILL.md'), 'utf8')).toBe(STAGE_BODY)
   if (previousHome === undefined) delete process.env.DSH_HOME
   else process.env.DSH_HOME = previousHome
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
@@ -1652,9 +1652,9 @@ it('R65/#28 1a: a "## "-prefixed heading stages and replays through real approva
   expect(pending).toHaveLength(1)
   const approved = await ctx.evolutionApproval.approve(pending[0]!.id, { channel: 'command', principal: 'owner', deploymentAllowsRemote: false } as never)
   expect(approved.ok, approved.message).toBe(true)
-  const md = await readFile(join(root, 'skills', 'stage-skill', 'SKILL.md'), 'utf8')
+  const md = await readFile(join(root, 'evolution', 'skills', 'stage-skill', 'SKILL.md'), 'utf8')
   expect(md).toContain('> 详见 references/log.md')
-  expect(await readFile(join(root, 'skills', 'stage-skill', 'references', 'log.md'), 'utf8')).toContain('## Details log')
+  expect(await readFile(join(root, 'evolution', 'skills', 'stage-skill', 'references', 'log.md'), 'utf8')).toContain('## Details log')
   if (previousHome === undefined) delete process.env.DSH_HOME
   else process.env.DSH_HOME = previousHome
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
@@ -1676,8 +1676,8 @@ it('issue #29: stage → sibling approval → STALE_VERSION → restage (same id
     agent: fakeAgent(undefined),
     signal: new AbortController().signal,
   })
-  const bodyPath = join(root, 'skills', 'stage-skill', 'SKILL.md')
-  const logPath = join(root, 'skills', 'stage-skill', 'references', 'log.md')
+  const bodyPath = join(root, 'evolution', 'skills', 'stage-skill', 'SKILL.md')
+  const logPath = join(root, 'evolution', 'skills', 'stage-skill', 'references', 'log.md')
   try {
     // 1. Stage the restructure. The record carries a PLAN, not only an operation.
     const staged = await stage({ action: 'restructure', name: 'stage-skill', summary: 'move the log', restructure: [{ heading: 'Details log', to_file: 'references/log.md' }] })
@@ -1759,11 +1759,11 @@ it('P0-G3: stage → approve applies the saved extract plan', async () => {
     await ctx.plugin(ToolSkillManage)
     const sourceBody = ['---', 'name: extract-source', 'description: Source fixture for extract.', '---', '', '# Source', '', 'Intro.', '', '## Details', '', 'A reusable detail line.', '', '## Usage', '', 'Use it.'].join('\n')
     const targetBody = ['---', 'name: extract-target', 'description: Target covers reusable details.', '---', '', '# Target', '', 'Existing.'].join('\n')
-    await mkdir(join(root, 'skills', 'extract-source'), { recursive: true })
-    await mkdir(join(root, 'skills', 'extract-target'), { recursive: true })
-    await writeFile(join(root, 'skills', 'extract-source', 'SKILL.md'), sourceBody)
-    await writeFile(join(root, 'skills', 'extract-target', 'SKILL.md'), targetBody)
-    await writeFile(join(root, 'skills', 'extract-target', '.hermes-managed'), '')
+    await mkdir(join(root, 'evolution', 'skills', 'extract-source'), { recursive: true })
+    await mkdir(join(root, 'evolution', 'skills', 'extract-target'), { recursive: true })
+    await writeFile(join(root, 'evolution', 'skills', 'extract-source', 'SKILL.md'), sourceBody)
+    await writeFile(join(root, 'evolution', 'skills', 'extract-target', 'SKILL.md'), targetBody)
+    await writeFile(join(root, 'evolution', 'skills', 'extract-target', '.hermes-managed'), '')
     const reads = [sourceBody, targetBody].flatMap((_body, index) => {
       const name = index === 0 ? 'extract-source' : 'extract-target'
       return [
@@ -1793,8 +1793,8 @@ it('P0-G3: stage → approve applies the saved extract plan', async () => {
     expect(pending.length).toBe(1)
     const approved = await ctx.evolutionApproval.approve(pending[0]!.id, { channel: 'command', principal: 'owner', deploymentAllowsRemote: false } as never)
     expect(approved.ok, approved.message).toBe(true)
-    expect(await readFile(join(root, 'skills', 'extract-source', 'SKILL.md'), 'utf8')).toContain('Use it.')
-    expect(await readFile(join(root, 'skills', 'extract-target', 'SKILL.md'), 'utf8')).toContain('A reusable detail line.')
+    expect(await readFile(join(root, 'evolution', 'skills', 'extract-source', 'SKILL.md'), 'utf8')).toContain('Use it.')
+    expect(await readFile(join(root, 'evolution', 'skills', 'extract-target', 'SKILL.md'), 'utf8')).toContain('A reusable detail line.')
   } finally {
     if (previousHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = previousHome

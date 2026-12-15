@@ -5,14 +5,14 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type {
   EvolutionProjectionDefinition,
-  ProjectionHandleLike,
+  ProjectionReadFace,
   ProjectionPort,
   ProjectionPortShape,
 } from './contract/index.ts'
 
 export type {
   EvolutionProjectionDefinition,
-  ProjectionHandleLike,
+  ProjectionReadFace,
   ProjectionPort,
   ProjectionPortShape,
 } from './contract/index.ts'
@@ -36,7 +36,7 @@ export function projectionPort(ctx: Context): ProjectionPort | undefined {
   return {
     get shape() { return shape },
     get reason() { return shape === 'unrecognised' ? reason : undefined },
-    async register<K extends string, S>(definition: EvolutionProjectionDefinition<K, S>): Promise<ProjectionHandleLike<S>> {
+    async register<K extends string, S>(definition: EvolutionProjectionDefinition<K, S>): Promise<ProjectionReadFace<S>> {
       const resolved = await registry.register(definition)
       if (isHandle(resolved)) {
         shape = 'handle'

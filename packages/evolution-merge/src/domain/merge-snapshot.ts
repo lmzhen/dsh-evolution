@@ -1,6 +1,6 @@
 /** 1b-3 one read aggregate over schema4 and its sidecars. No writes. */
 import { createHash } from 'node:crypto'
-import type { EvolutionIoLike, RunRecord } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo, RunRecord } from '@deepseek-ai/dsh-evolution-core'
 import { readV4Readiness, type V4Readiness } from './schema4.ts'
 import { readPairLedgerV4 } from './pair-ledger.ts'
 import { readAllStages, type StageEntry } from './stage-aggregate.ts'
@@ -41,7 +41,7 @@ export interface MergeSnapshot {
   readonly degraded: boolean
 }
 export interface ReadSnapshotOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly runs: readonly RunRecord[]
   readonly approval: boolean
@@ -119,7 +119,7 @@ export async function readMergeSnapshot(options: ReadSnapshotOptions): Promise<M
   if (ledgerConflicts.length > 0) notes.push('ledger-conflict: a run says completed but the ledger still has it active (' + String(ledgerConflicts.length) + ')')
   return { wireVersion: 1, schemaVersion: MERGE_SNAPSHOT_VERSION, readAt, queueRevision, consistency: 'eventual', ...(hostOnly === undefined ? {} : { hostOnly }), rows, stages, runs, reports, report: reports.at(-1)?.report ?? null, history, bodyRefs, doctor, approval: { mergeApproval: options.approval, ...(options.platformWrite === undefined ? {} : { platformWrite: options.platformWrite }) }, notes, degraded: notes.length > 0 }
 }
-async function readHistory(io: EvolutionIoLike, home: string): Promise<readonly HistoryItem[]> {
+async function readHistory(io: EvolutionIo, home: string): Promise<readonly HistoryItem[]> {
   const receipts = await readCommitReceipts(io, home)
   const out: HistoryItem[] = []
   for (const receipt of receipts) for (const source of receipt.sources) out.push({ name: source, kind: 'merged', reason: 'Merged into ' + receipt.target, reasonCode: 'merged', lastVersion: 1, archivedAt: receipt.at, sourceRunId: receipt.runId })

@@ -3,7 +3,7 @@
  * rule gate, then commit through the injected CommitPort. The channel adapter and the
  * author tool live outside; this is the seam they share.
  */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { UnitTransaction } from './unit-protocol.ts'
 import { createStaging, setStagingTarget } from './staging.ts'
 import { readStagedTree } from './staged-tree.ts'
@@ -24,7 +24,7 @@ export interface CommitRevisionRefs {
 }
 
 export interface RunAuthoringOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly runId: string
   readonly stageKey?: string

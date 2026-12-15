@@ -8,11 +8,11 @@ interface CredentialRemote {
   unset(ref: string): Promise<{ ok: true } | { ok: false; error: { message: string } }>
 }
 
-interface SeamLike {
+interface RetrievalSeam {
   get?(name: string): unknown
 }
 
-const remoteOf = (seam: SeamLike): CredentialRemote | undefined =>
+const remoteOf = (seam: RetrievalSeam): CredentialRemote | undefined =>
   seam.get?.('remote.credentials') as CredentialRemote | undefined
 
 /**
@@ -25,7 +25,7 @@ const remoteOf = (seam: SeamLike): CredentialRemote | undefined =>
  * @param t - translator for the unavailable message.
  * @returns the operations object.
  */
-export function createRetrievalOperations(seam: SeamLike, t: (key: 'retrievalUnavailable') => string): RetrievalOperations {
+export function createRetrievalOperations(seam: RetrievalSeam, t: (key: 'retrievalUnavailable') => string): RetrievalOperations {
   const unavailable = async (): Promise<{ ok: false; message: string }> => ({ ok: false, message: t('retrievalUnavailable') })
   return {
     get available() { return remoteOf(seam) !== undefined },

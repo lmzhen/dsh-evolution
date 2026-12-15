@@ -2,7 +2,7 @@
  * The one v2/v3→v4 migration seam. The startup gate and the operator CLI both call this,
  * so a backup/journal fix in one path cannot drift from the other.
  */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { normalizePairLedger } from './pair-ledger.ts'
 import { ensureMergeStateReady } from './state-bootstrap.ts'
 import { readV4Readiness } from './schema4.ts'
@@ -21,7 +21,7 @@ export type MigrateToV4Result =
  * @returns the migration outcome.
  */
 export async function migrateMergeStateToV4(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   home: string,
   fence?: { run<T>(body: () => Promise<T>): Promise<T> },
 ): Promise<MigrateToV4Result> {

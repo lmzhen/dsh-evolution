@@ -5,7 +5,7 @@
 
 import { asRecord } from '@deepseek-ai/dsh-evolution-core'
 import type { Context as CordisContext } from '@deepseek-ai/cordis'
-import type { Context as HostContext } from '@deepseek-ai/cordis/src/context.ts'
+import type { Context as HostContext } from '@deepseek-ai/cordis'
 
 type Context = CordisContext & HostContext
 import z from '@deepseek-ai/schemastery'

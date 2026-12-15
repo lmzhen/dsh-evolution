@@ -9,7 +9,7 @@ import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { makeV4Home, v3Row } from './support/schema4-home.ts'
 import {
   commitStagedRun, createStaging, pairKey, recordRound2Outcome, runAuthoring, runNewChildAuthoring, stageKeyOf,
-  writeStagedFile, type CommitPort, type ConversationChannelLike, type MergeDecision, type MergeRow, type SkillCard,
+  writeStagedFile, type CommitPort, type ConversationChannelPort, type MergeDecision, type MergeRow, type SkillCard,
 } from '../src/index.ts'
 import { withDecisionRevisions } from '../src/revision.ts'
 import { readPairLedgerV4 } from '../src/domain/pair-ledger.ts'
@@ -135,7 +135,7 @@ it('the scan authoring path accepts a satisfied manifest and commits with the de
   expect(port.plans[0]?.supportDigest).toBe(decision.supportDigest)
 })
 
-function channel(writeBody: string | null): ConversationChannelLike {
+function channel(writeBody: string | null): ConversationChannelPort {
   return {
     async open() { return { kind: 'ok', childId: 'child-2', turn: { text: 'standby', stopReason: 'completed' } } },
     async continueTurn() {

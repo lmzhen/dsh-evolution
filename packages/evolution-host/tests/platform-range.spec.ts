@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url'
 
 const run = promisify(execFile)
 const guard = fileURLToPath(new URL('../../scripts/verify-platform-ranges.mjs', import.meta.url))
-const PEERS = '0.2.2-rc.5'
-const ENGINES = '0.2.2-rc.5'
+const PEERS = '0.3.0-rc.1'
+const ENGINES = '0.3.0-rc.1'
 
 async function stagedDir(packages: Array<Record<string, unknown>>) {
   const root = await mkdtemp(join(tmpdir(), 'dsh-platform-range-'))
@@ -118,4 +118,3 @@ describe('verify-platform-ranges (G1-S6 range guard)', () => {
     await cleanup(root)
   })
 })
-

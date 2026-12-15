@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { nodeEvolutionIo, sweepReports } from '../src/index.ts'
-import type { EvolutionIoLike } from '../src/index.ts'
+import type { EvolutionIo } from '../src/index.ts'
 
 const roots: string[] = []
 async function dir(): Promise<string> {
@@ -75,7 +75,7 @@ describe('core report retention sweep (S2: one sweep for every kind)', () => {
 
   it('an UNLISTABLE directory deletes nothing and says so', async () => {
     const messages: string[] = []
-    const io: EvolutionIoLike = {
+    const io: EvolutionIo = {
       readText: async () => null,
       writeText: async () => {},
       remove: async () => { throw new Error('must not be called') },
@@ -93,7 +93,7 @@ describe('core report retention sweep (S2: one sweep for every kind)', () => {
     const messages: string[] = []
     const removed: string[] = []
     const files = ['curator-old.json', 'curator-new.json']
-    const io: EvolutionIoLike = {
+    const io: EvolutionIo = {
       readText: async (path: string) => (files.includes(path.split(/[\\/]/).pop() ?? '') ? '{}' : null),
       writeText: async () => {},
       remove: async (path: string) => { removed.push(path) },

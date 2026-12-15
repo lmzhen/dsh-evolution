@@ -2,8 +2,18 @@
 export default {
   name: 'skill-discovery',
   entries: {
+    'evolution-skill-root-migration': {
+      requires: ['evolutionIo'],
+      optional: {
+      },
+      provides: ['evolutionSkillRootReady'],
+      consumes: {
+      },
+      emits: [],
+      clientSeats: [],
+    },
     'evolution-skill-catalog': {
-      requires: ['evolutionActivationReady', 'evolutionIo', 'skills'],
+      requires: ['evolutionActivationReady', 'evolutionIo', 'evolutionSkillRootReady', 'skills'],
       optional: {
       },
       provides: [],
@@ -15,7 +25,7 @@ export default {
       clientSeats: [],
     },
     'evolution-skill-discovery': {
-      requires: ['evolutionIo', 'skills', 'tools', 'workingDirectory'],
+      requires: ['evolutionIo', 'evolutionSkillRootReady', 'skills', 'tools', 'workingDirectory'],
       optional: {
         'evolutionLlm': { policy: 'optional-degraded', reason: 'discovery summarization uses the family LLM runtime when mounted', severity: 'info' },
         'evolutionProjections': { policy: 'optional-degraded', reason: 'the pure readers fall back when the projection runtime is absent', severity: 'info' },
@@ -33,7 +43,7 @@ export default {
       },
     },
     'skill-usage': {
-      requires: ['evolutionActivationReady', 'evolutionIo'],
+      requires: ['evolutionActivationReady', 'evolutionIo', 'evolutionSkillRootReady'],
       optional: {
       },
       provides: ['skillUsage'],

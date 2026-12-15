@@ -19,7 +19,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { onEvent } from '@deepseek-ai/dsh-evolution-platform/ports'
 import z from '@deepseek-ai/schemastery'
-import type { EvolutionIoLike, EvolutionPlanAppliedEvent, EvolutionReviewCompletedEvent } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo, EvolutionPlanAppliedEvent, EvolutionReviewCompletedEvent } from '@deepseek-ai/dsh-evolution-core'
 import { homeFenceFrom, evolutionHome, evolutionIoAdapter, transactIo, graphemeCount, truncateGraphemes, REVIEW_TEXT_PREVIEW_GRAPHEMES } from '@deepseek-ai/dsh-evolution-core'
 import { normalizeSkillStatsReviews, summarizeSkillStatsReviews, type SkillStatsReview, type SkillStatsReviewSummary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { join } from 'node:path'
@@ -361,7 +361,7 @@ function activityVerdict(raw: string | null): ActivityVerdict {
  * @returns the parsed records, plus whether they are MISSING (`corrupt`) and whether a newer
  * writer wrote the envelope (`foreignVersion`).
  */
-export async function loadActivityState(root: string, io: EvolutionIoLike): Promise<ActivityLoad> {
+export async function loadActivityState(root: string, io: EvolutionIo): Promise<ActivityLoad> {
   const raw = await io.readText(activityFile(root))
   const envelope = readActivityEnvelope(raw)
   return {
@@ -398,7 +398,7 @@ export interface ActivityQuery {
  * @param io - the IO provider to read through.
  * @returns the parsed records/reviews, the stats projection and the read verdict.
  */
-export async function loadActivityQuery(root: string, io: EvolutionIoLike): Promise<ActivityQuery> {
+export async function loadActivityQuery(root: string, io: EvolutionIo): Promise<ActivityQuery> {
   const raw = await io.readText(activityFile(root))
   const envelope = readActivityEnvelope(raw)
   const statsReviews = normalizeSkillStatsReviews(envelope.reviews)
@@ -470,7 +470,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // persistence instead of being skipped by an apply-time probe. Without the
   // provider the listener never registers, matching the previous no-op.
   ctx.inject(['evolutionIo'], (ioCtx) => {
-    const ioRegistry = (ioCtx as unknown as { evolutionIo: { provider(): EvolutionIoLike } }).evolutionIo
+    const ioRegistry = (ioCtx as unknown as { evolutionIo: { provider(): EvolutionIo } }).evolutionIo
     // Lazy adapter: forwards transact (N-4) when the backend provides it — the
     // fold then runs inside one cross-process lock, so a second process sharing
     // DSH_HOME cannot interleave between our read and write.

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { mountGraph } from '@deepseek-ai/dsh-evolution-test-support/mount-graph'
 import type { Context } from '@deepseek-ai/cordis'
-import { CAPABILITY_TEST_CASES } from '../src/capability-tests.generated.ts'
+import { CAPABILITY_TEST_CASES } from './capability-tests.generated.ts'
 
 /**
  * C4 topology coverage: every optional edge and every advisory event edge in

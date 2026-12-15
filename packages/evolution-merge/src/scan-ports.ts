@@ -5,13 +5,13 @@
  * Approval on: round1 disposes the child immediately; the row waits in pending and the later
  * approve run must open a new child (not handled by this factory).
  */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { UnitTransaction } from './unit-protocol.ts'
 import type { MergeCandidate, MergeDecision, MergeRow } from './contracts.ts'
 import { pairKey } from './contracts.ts'
 
 import type { SkillCard } from './skill-card.ts'
-import { runRound1OverChannel, type ChannelRound1Result, type ConversationChannelLike } from './channel-port.ts'
+import { runRound1OverChannel, type ChannelRound1Result, type ConversationChannelPort } from './channel-port.ts'
 import type { CommitPort } from './commit-execute.ts'
 import type { StageToolContext } from './stage-tool.ts'
 import { runAuthoring } from './authoring-flow.ts'
@@ -22,13 +22,13 @@ import type { ScanPorts, ScanRound2Outcome } from './scan-run.ts'
 import { sourceRevisionOf, targetRevisionOf } from './revision.ts'
 
 export interface CreateScanPortsOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly runId: string
   readonly cards: readonly SkillCard[]
   readonly screening: ScanPorts['screening']
   readonly resolve?: ScanPorts['resolve']
-  readonly channel: ConversationChannelLike
+  readonly channel: ConversationChannelPort
   readonly parent: unknown
   readonly allow: readonly string[]
   readonly cwd?: string
@@ -44,7 +44,7 @@ export interface CreateScanPortsOptions {
 }
 
 export interface StageForCardsOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly runId: string
   readonly cards: readonly SkillCard[]

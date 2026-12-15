@@ -1,14 +1,8 @@
 /**
  * Variant-form opt-in: WHICH sessions the family's cross-session consumers act on.
  *
- * The family ships in two install forms. Mounted onto the original presets (the
- * profile-level bundle), EVERY session is a family session and the consumers
- * below keep acting on all of them. In the VARIANT form the family's model tools
- * exist only inside a variant preset, so a session that did not select one never
- * opted in — yet the cross-session consumers (review cadence and injection,
- * skill-usage telemetry) live at profile root and used to act on every session
- * anyway, including the platform's original presets: a user who installed a
- * variant was still injected with review prompts and still counted in usage.
+ * Mounted at profile root every session is a family session; in the variant form
+ * only sessions whose preset mounts the family's model tools opt in.
  *
  * The two forms are told apart WITHOUT a list of preset ids and WITHOUT a second
  * source of truth: a session is a family session exactly when the family's own
@@ -35,13 +29,11 @@
  * witness below records what the gate saw, the first scoped miss with no match
  * ever leaves ONE warn per process, and `scopedProbeReport()` is the read side
  * `/evolution doctor` renders as `scoped rows × probe`.
- * @module
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { EvolutionPlatform } from './runtime/platform.ts'
 import { optionalPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { scopeOf } from '@deepseek-ai/dsh-evolution-platform/values/scope'
-import type { OpaqueScopeKey } from './scope.ts'
 
 /**
  * Tool names only a session that mounted the family's MODEL rows can see.
@@ -90,7 +82,6 @@ export function scopedProbeReport(): ScopedProbeReport {
   const verdict: ScopedProbeReport['verdict'] = scopedProbeHits > 0 ? 'hit' : scopedProbeMisses > 0 ? 'never-hit' : 'idle'
   return { verdict, hits: scopedProbeHits, misses: scopedProbeMisses }
 }
-
 /**
  * Does this session's scope see the family's model tools?
  *
@@ -108,8 +99,16 @@ export function sessionSeesFamilyTools(ctx: Context, sessionId: string): boolean
   const tools = platform?.ports.tools ?? toolsPort(ctx)
   if (tools === undefined) return false
   const agent = platform?.ports.agents?.get(sessionId)
-  const scope = agent?.ctx === undefined ? undefined : scopeOf(agent.ctx as Context)
-  return FAMILY_SESSION_TOOL_NAMES.some(name => tools.get(name, scope as OpaqueScopeKey | undefined) !== undefined)
+  const scope = agent?.ctx === undefined ? undefined : scopeOf(agent.ctx)
+  if (FAMILY_SESSION_TOOL_NAMES.some(name => tools.get(name, scope) !== undefined)) return true
+  // PTC root.get() answers only run_code; the runtime's native registrations still hold the family rows.
+  const runtimeTools = agent?.ctx?.get('tools') as unknown as { registrations?: { get?: (name: string, scope?: unknown) => unknown } } | undefined
+  const registrations = runtimeTools?.registrations
+  const getRegistered = registrations?.get
+  if (registrations === undefined || typeof getRegistered !== 'function') return false
+  return FAMILY_SESSION_TOOL_NAMES.some(name => {
+    try { return getRegistered.call(registrations, name, scope) !== undefined } catch { return false }
+  })
 }
 
 /**
@@ -155,4 +154,3 @@ export function sessionAudited(ctx: Context, sessionId: string, sessionScoped: b
   noteScopedProbeMiss(ctx)
   return false
 }
-

@@ -10,7 +10,7 @@
  */
 
 import { join } from 'node:path'
-import type { EvolutionIoLike } from '../io.ts'
+import type { EvolutionIo } from '../io.ts'
 import { StoreKernel } from '../store/store-kernel.ts'
 import { resolveStoreService, type DomainCodec, type StoreServiceSource } from '../store/service.ts'
 import type { StoreWriterFence } from '../store/types.ts'
@@ -34,7 +34,7 @@ import { bindDocumentProvider } from './bind-document-provider.ts'
 /** Registered provider name for the MVCC-backed state is single-sourced in constants.ts. */
 
 export interface StateV2ProviderOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly fence: StoreWriterFence
   readonly storeDir?: string | undefined

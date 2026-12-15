@@ -1,6 +1,6 @@
 /** Batch 1b-2a schema4 state codec, readiness, and atomic row transaction. */
 import { join } from 'node:path'
-import { transactIo, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { transactIo, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { isV4Row, applyV4Write, v3ToV4, type CommitUnitRef, type V4Event, type V4Row, type V4Write, type V4WriteResult } from './row-v4.ts'
 import type { V3Row } from './row-v3.ts'
 import { readPre1bManifest } from './pre-1b-backup.ts'
@@ -43,7 +43,7 @@ function parse(raw: string): { readonly body: Record<string, unknown>; readonly 
   } catch { return null }
 }
 
-async function inspect(io: EvolutionIoLike, home: string, body: Record<string, unknown>, rows: readonly V4Row[]): Promise<V4Readiness> {
+async function inspect(io: EvolutionIo, home: string, body: Record<string, unknown>, rows: readonly V4Row[]): Promise<V4Readiness> {
   const pre1b = body.pre1b
   if (!object(pre1b) || !string(pre1b.backupRef)) return blocked('merge-state-needs-repair', 'schema4 state is missing pre1b backup reference')
   const manifest = await readPre1bManifest(io, home, pre1b.backupRef).catch(() => null)
@@ -67,7 +67,7 @@ async function inspect(io: EvolutionIoLike, home: string, body: Record<string, u
 }
 
 /** Pure read-only v4 readiness. Does not normalize, repair, or write. */
-export async function readV4Readiness(io: EvolutionIoLike, home: string): Promise<V4Readiness> {
+export async function readV4Readiness(io: EvolutionIo, home: string): Promise<V4Readiness> {
   const probe = await probeText(io, schema4StatePath(home))
   if (probe.kind === 'unknown') return blocked('merge-state-needs-repair', 'merge state is unreadable: ' + probe.reason)
   const raw = probe.kind === 'present' ? probe.value : null
@@ -93,7 +93,7 @@ export interface V4RowTx {
 }
 
 /** Atomic readiness + V4 row write under one state-file lock. No production caller in 1b-2a. */
-export async function transactMergeState<T>(io: EvolutionIoLike, home: string, fn: (tx: V4RowTx) => T | Promise<T>, fence?: { run<T>(body: () => Promise<T>): Promise<T> }): Promise<T> {
+export async function transactMergeState<T>(io: EvolutionIo, home: string, fn: (tx: V4RowTx) => T | Promise<T>, fence?: { run<T>(body: () => Promise<T>): Promise<T> }): Promise<T> {
   let result: T | undefined
   const run = async (): Promise<void> => {
     await transactIo(io, schema4StatePath(home), async current => {

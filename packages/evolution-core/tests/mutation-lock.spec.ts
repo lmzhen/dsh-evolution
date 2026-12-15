@@ -1,10 +1,10 @@
 // @tier fast
 import { basename, dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { fileMutationLock } from '@deepseek-ai/dsh-evolution-core/write'
 
-class MemoryIo implements EvolutionIoLike {
+class MemoryIo implements EvolutionIo {
   readonly files = new Map<string, string>()
   async readText(path: string): Promise<string | null> { return this.files.get(path) ?? null }
   async writeText(path: string, content: string): Promise<void> { this.files.set(path, content) }

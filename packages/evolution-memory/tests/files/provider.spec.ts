@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { activationReadyContext } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import MemoryRegistry from '@deepseek-ai/dsh-evolution-memory'
-import EvolutionIoRegistry, { type EvolutionIo } from '@deepseek-ai/dsh-evolution-core/io-registry'
+import EvolutionIoRegistry, { type EvolutionIoProvider } from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
 import * as MemoryFiles from '../../src/files/index.ts'
 import { memoryRoot, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
@@ -72,7 +72,7 @@ describe('memory-files', () => {
     const started = new Promise<void>((res) => { signalStarted = res })
     let releaseGate!: () => void
     const gate = new Promise<void>((res) => { releaseGate = res })
-    const provider: EvolutionIo = {
+    const provider: EvolutionIoProvider = {
       ...base,
       name: 'v4-12-gated',
       readText: async (path: string) => {
@@ -117,7 +117,7 @@ describe('memory-files', () => {
     const started = new Promise<void>((res) => { signalStarted = res })
     let releaseGate!: () => void
     const gate = new Promise<void>((res) => { releaseGate = res })
-    const provider: EvolutionIo = {
+    const provider: EvolutionIoProvider = {
       ...base,
       name: 'p2-3-gated',
       readText: async (path: string) => {

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import {
   DomainPolicyStore,
   ProjectionJournal,
@@ -98,7 +98,7 @@ describe('CatalogCodec', () => {
 describe('ProjectionJournal and adapter', () => {
   it('persists a base and restores the exact catalog', async () => {
     const files = new Map<string, string>()
-    const io: EvolutionIoLike = {
+    const io: EvolutionIo = {
       readText: async path => files.get(path) ?? null,
       writeText: async (path, content) => { files.set(path, content) },
       remove: async path => { files.delete(path) },

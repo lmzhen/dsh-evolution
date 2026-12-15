@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-evolution-ui",
   "description": "Web UI umbrella for the evolution family: settings and skill-history panels",
-  "version": "0.67.0",
+  "version": "0.68.0",
   "publishConfig": {
     "access": "public"
   },
@@ -43,7 +43,7 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:^",
-    "react": "^18.2.0",
+    "react": "^19.0.0",
     "@deepseek-ai/dsh-evolution-platform": "workspace:^"
   },
   "dependencies": {
@@ -53,8 +53,8 @@
     "@deepseek-ai/dsh-evolution-curator": "workspace:^"
   },
   "devDependencies": {
-    "@types/react": "~18.3.1",
-    "react": "^18.2.0",
+    "@types/react": "^19.0.0",
+    "react": "^19.0.0",
     "@deepseek-ai/dsh-evolution-platform": "workspace:^"
   }
 }

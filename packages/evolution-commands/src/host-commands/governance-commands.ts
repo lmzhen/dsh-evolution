@@ -18,7 +18,7 @@ import {
   mutationLockFrom,
   policyStageLimits,
   withReviewContext,
-  type EvolutionIoLike,
+  type EvolutionIo,
   type PolicyStageFields,
   type RunRegistry,
 } from '@deepseek-ai/dsh-evolution-core'
@@ -121,7 +121,7 @@ export async function runCondenseCommand(context: GovernanceCommandContext): Pro
   // The child is a write-capable subagent; its origin is not the review
   // channel, so the store's pinned guard cannot see it. Refuse the
   // explicitly pinned target before spending a child session on it.
-  const ioRegistry = context.ctx?.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+  const ioRegistry = context.ctx?.get('evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
   if (ioRegistry !== undefined) {
     const policy = (context.ctx?.get('evolutionPolicy') as { get?(): PolicyStageFields } | undefined)?.get?.()
     const mutationLock = mutationLockFrom(context.host)

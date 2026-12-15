@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { isUnknown, nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { fakeIo } from '@deepseek-ai/dsh-evolution-test-support/fake-io'
 
@@ -10,7 +10,7 @@ const SKILL = '---\nname: three-state\ndescription: Three state reads.\n---\n\n#
 const norm = (path: string) => path.replaceAll('\\', '/')
 
 /** Make one directory listing fail the way a real unreadable directory does. */
-function lockListing(io: EvolutionIoLike, path: string, code = 'EACCES'): void {
+function lockListing(io: EvolutionIo, path: string, code = 'EACCES'): void {
   const original = io.list.bind(io)
   io.list = async (candidate: string) => {
     if (norm(candidate) === norm(path)) throw Object.assign(new Error(`${code}: permission denied, scandir '${candidate}'`), { code })
@@ -67,7 +67,7 @@ describe('skill-store read three-state (B3 / N14)', () => {
   it('listSupportFiles / listSnapshots: a backend that throws ENOENT reads as absent', async () => {
     const root = await tempRoot('dsh-evo-three-state-')
     const base = nodeEvolutionIo()
-    const strict: EvolutionIoLike = {
+    const strict: EvolutionIo = {
       ...base,
       async list(path: string) {
         if (!(await base.exists(path))) {

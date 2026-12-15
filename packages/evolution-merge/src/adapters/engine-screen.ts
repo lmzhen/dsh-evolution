@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fork } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { MergeCandidate } from '../contracts.ts'
 import type { SkillCard } from '../skill-card.ts'
 import type { RetrievalCredentials } from '../domain/retrieval-credentials.ts'
@@ -40,7 +40,7 @@ export interface CandidateSelection {
 
 
 export interface EngineScreeningDeps {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly engine: EngineScreenPort
   /** Static config or a live getter; the getter keeps `mergeModelsRoot` hot-reloadable. */
@@ -56,7 +56,7 @@ function safeName(name: string, index: number): string {
 }
 
 /** Write the exact card bodies as a support-free corpus snapshot and return its root. */
-export async function snapshotCards(io: EvolutionIoLike, home: string, runId: string, cards: readonly SkillCard[]): Promise<string> {
+export async function snapshotCards(io: EvolutionIo, home: string, runId: string, cards: readonly SkillCard[]): Promise<string> {
   const root = join(home, 'merge', 'runs', runId, 'corpus')
   for (let index = 0; index < cards.length; index += 1) {
     const card = cards[index]

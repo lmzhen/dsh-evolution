@@ -1,7 +1,7 @@
 /** G2 unit storage: opaque unitId -> Windows-safe storage key. */
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
-import { transactIo, type EvolutionIoLike } from './io.ts'
+import { transactIo, type EvolutionIo } from './io.ts'
 
 export const UNIT_STORAGE_SCHEMA_VERSION = 1
 
@@ -79,14 +79,14 @@ export function treeChangeFromRecord(value: unknown): TreeChangeUnitSnapshot | n
   }
 }
 
-export async function writeTreeChangeSnapshot(io: EvolutionIoLike, home: string, snapshot: TreeChangeUnitSnapshot): Promise<string> {
+export async function writeTreeChangeSnapshot(io: EvolutionIo, home: string, snapshot: TreeChangeUnitSnapshot): Promise<string> {
   const path = unitSnapshotPath(home, snapshot.unitId, 'skill')
   const content = JSON.stringify(snapshot, null, 2) + '\n'
   await transactIo(io, path, () => content)
   return path
 }
 
-export async function readTreeChangeSnapshot(io: EvolutionIoLike, home: string, unitId: string): Promise<TreeChangeUnitSnapshot | null> {
+export async function readTreeChangeSnapshot(io: EvolutionIo, home: string, unitId: string): Promise<TreeChangeUnitSnapshot | null> {
   const path = unitSnapshotPath(home, unitId, 'skill')
   const raw = await io.readText(path)
   if (raw === null) return null
@@ -141,7 +141,7 @@ export function unitIndexPath(home: string): string {
   return join(home, 'merge', 'unit-index.json')
 }
 
-export async function writeUnitSnapshot(io: EvolutionIoLike, home: string, snapshot: UnitSnapshot, scope: UnitStoreScope = 'merge'): Promise<string> {
+export async function writeUnitSnapshot(io: EvolutionIo, home: string, snapshot: UnitSnapshot, scope: UnitStoreScope = 'merge'): Promise<string> {
   const path = unitSnapshotPath(home, snapshot.unitId, scope)
   const content = JSON.stringify(snapshot, null, 2) + '\n'
   await transactIo(io, path, () => content)
@@ -165,14 +165,14 @@ function parseUnitRecord<T>(raw: string, path: string): T {
   }
 }
 
-export async function readUnitSnapshot(io: EvolutionIoLike, home: string, unitId: string, scope: UnitStoreScope = 'merge'): Promise<UnitSnapshot | null> {
+export async function readUnitSnapshot(io: EvolutionIo, home: string, unitId: string, scope: UnitStoreScope = 'merge'): Promise<UnitSnapshot | null> {
   const path = unitSnapshotPath(home, unitId, scope)
   const raw = await io.readText(path)
   if (raw === null) return null
   return parseUnitRecord<UnitSnapshot>(raw, path)
 }
 
-export async function writeUnitEvidence(io: EvolutionIoLike, home: string, evidence: UnitEvidenceRecord): Promise<string> {
+export async function writeUnitEvidence(io: EvolutionIo, home: string, evidence: UnitEvidenceRecord): Promise<string> {
   const path = unitEvidencePath(home, evidence.unitId)
   const content = JSON.stringify(evidence, null, 2) + '\n'
   await transactIo(io, path, () => content)
@@ -187,14 +187,14 @@ export async function writeUnitEvidence(io: EvolutionIoLike, home: string, evide
   return path
 }
 
-export async function readUnitEvidence(io: EvolutionIoLike, home: string, unitId: string): Promise<UnitEvidenceRecord | null> {
+export async function readUnitEvidence(io: EvolutionIo, home: string, unitId: string): Promise<UnitEvidenceRecord | null> {
   const path = unitEvidencePath(home, unitId)
   const raw = await io.readText(path)
   if (raw === null) return null
   return parseUnitRecord<UnitEvidenceRecord>(raw, path)
 }
 
-export async function readUnitIndex(io: EvolutionIoLike, home: string): Promise<UnitIndexEntry[]> {
+export async function readUnitIndex(io: EvolutionIo, home: string): Promise<UnitIndexEntry[]> {
   const path = unitIndexPath(home)
   const raw = await io.readText(path)
   if (raw === null) return []
@@ -203,7 +203,7 @@ export async function readUnitIndex(io: EvolutionIoLike, home: string): Promise<
   return parsed.entries
 }
 
-export async function upsertUnitIndex(io: EvolutionIoLike, home: string, entry: UnitIndexEntry): Promise<void> {
+export async function upsertUnitIndex(io: EvolutionIo, home: string, entry: UnitIndexEntry): Promise<void> {
   const path = unitIndexPath(home)
   const content = (current: string | null): string => {
     let entries: UnitIndexEntry[] = []
@@ -238,14 +238,14 @@ export function unitReceiptPath(home: string, unitId: string): string {
   return join(home, 'merge', 'unit-receipts', unitStorageKey(unitId) + '.json')
 }
 
-export async function writeUnitReceipt(io: EvolutionIoLike, home: string, receipt: UnitReceiptRecord): Promise<string> {
+export async function writeUnitReceipt(io: EvolutionIo, home: string, receipt: UnitReceiptRecord): Promise<string> {
   const path = unitReceiptPath(home, receipt.unitId)
   const text = JSON.stringify(receipt, null, 2) + '\n'
   await transactIo(io, path, () => text)
   return path
 }
 
-export async function readUnitReceipt(io: EvolutionIoLike, home: string, unitId: string): Promise<UnitReceiptRecord | null> {
+export async function readUnitReceipt(io: EvolutionIo, home: string, unitId: string): Promise<UnitReceiptRecord | null> {
   const raw = await io.readText(unitReceiptPath(home, unitId))
   if (raw === null) return null
   try { return JSON.parse(raw) as UnitReceiptRecord } catch { return null }

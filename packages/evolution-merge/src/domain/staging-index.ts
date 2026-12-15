@@ -1,6 +1,6 @@
 /** Durable staging index for v3 pending/approved rows (rowId-keyed). */
 import { join } from 'node:path'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { probeText } from '@deepseek-ai/dsh-evolution-core'
 
 export interface StagingEntry {
@@ -34,7 +34,7 @@ export type StageEntryProbe =
   | { readonly kind: 'unknown'; readonly reason: string }
   | { readonly kind: 'corrupt'; readonly reason: 'parse' | 'shape' }
 
-export async function probeStagingEntry(io: EvolutionIoLike, home: string, rowId: string): Promise<StageEntryProbe> {
+export async function probeStagingEntry(io: EvolutionIo, home: string, rowId: string): Promise<StageEntryProbe> {
   const probe = await probeText(io, stagingIndexPath(home, rowId))
   if (probe.kind === 'unknown') return { kind: 'unknown', reason: probe.reason }
   if (probe.kind === 'absent') return { kind: 'absent' }
@@ -44,17 +44,17 @@ export async function probeStagingEntry(io: EvolutionIoLike, home: string, rowId
   return { kind: 'present', entry: entry as StagingEntry }
 }
 
-export async function readStagingIndex(io: EvolutionIoLike, home: string, rowId: string, now = Date.now()): Promise<StagingEntry | null> {
+export async function readStagingIndex(io: EvolutionIo, home: string, rowId: string, now = Date.now()): Promise<StagingEntry | null> {
   const probe = await probeStagingEntry(io, home, rowId)
   if (probe.kind !== 'present') return null
   return isStageExpired(probe.entry.expiresAt, now) ? null : probe.entry
 }
-export async function writeStagingIndex(io: EvolutionIoLike, home: string, entry: StagingEntry): Promise<void> {
+export async function writeStagingIndex(io: EvolutionIo, home: string, entry: StagingEntry): Promise<void> {
   const text = JSON.stringify(entry, null, 2) + '\n'
   if (io.transact !== undefined) await io.transact(stagingIndexPath(home, entry.rowId), () => text)
   else await io.writeText(stagingIndexPath(home, entry.rowId), text)
 }
 
-export async function deleteStagingIndex(io: EvolutionIoLike, home: string, rowId: string): Promise<void> {
+export async function deleteStagingIndex(io: EvolutionIo, home: string, rowId: string): Promise<void> {
   try { await io.remove(stagingIndexPath(home, rowId)) } catch { /* missing/already removed */ }
 }

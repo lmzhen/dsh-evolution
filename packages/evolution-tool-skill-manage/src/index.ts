@@ -19,22 +19,24 @@
  */
 
 import { optionalPort, onEvent, suppressAutoSettings } from '@deepseek-ai/dsh-evolution-platform/ports'
+import type { AgentRegistry } from '@deepseek-ai/dsh-agent'
 import type { Context, Fiber, Volatile } from '@deepseek-ai/cordis'
 import { currentReviewContext, skillWriteGateContext, protectedSkillNamesOf, authorityFrom, compareTextBudget, measureUnit, TEXT_BUDGETS } from '@deepseek-ai/dsh-evolution-core'
-import { effectiveSessionPolicy, type ApprovalLike, type WritePreview, type WriteRestager } from '@deepseek-ai/dsh-evolution-approval'
+import { effectiveSessionPolicy, type ApprovalContract, type WritePreview, type WriteRestager } from '@deepseek-ai/dsh-evolution-approval'
 import z from '@deepseek-ai/schemastery'
 import type { SystemPromptPort } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { registerEvolutionTool, skillsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { defineTool } from '@deepseek-ai/dsh-evolution-platform/values'
 import type {} from '@deepseek-ai/dsh-evolution-core/io-registry'
 import { clampOnce, liveBool, unwrapLive, contentHash, evolutionIoAdapter, DEFAULT_ARCHIVE_RETENTION_POLICY, DEFAULT_CITATION_POLICY, DEFAULT_REFERENCE_REWRITE_POLICY, DEFAULT_SKILL_LIMITS, DEFAULT_SKILL_VERSION_KEEP, DEFAULT_SUPPORT_FILE_CHAR_POLICY, paramRowId, policyStageLimits, userSetKeys, type PolicyStageFields, DSH_AUTHORING_STANDARDS, callingScope, isPresent, isUnknown, probePresent, probeUnknown, type Probe, SKILLS_GUIDANCE, SKILLS_GUIDANCE_SECTION_ORDER, computeDedupGroups, nearDuplicateSummaries, type SkillLimits } from '@deepseek-ai/dsh-evolution-core'
+import { isInactivePresetSession } from '@deepseek-ai/dsh-evolution-core/runtime'
 import { DEFAULT_SKILL_WRITE_SUMMARY_CHARS, newSkillLibrary, normalizeChangeSummary, resolveExecOrigins, sessionReadSkillNames, sessionReadSupportFiles, authoringFeedback, parseFrontmatter, archivePlanOf, extractPlanOf, type ChangeSummary, type ExtractSupportMove, type SkillActionResult, type SkillRestructureMove, type WriteOrigin } from '@deepseek-ai/dsh-evolution-core/skills'
 import { installSkillObservationListener } from './skill-observations.ts'
 import { SkillObservationStore, SkillWriteService, skillBodyTarget, skillSupportTarget, type SkillWritePlan, type SkillWritePlanResult, type SkillWriteServiceResult } from '@deepseek-ai/dsh-evolution-core/skills'
 import { isContentWriteAction, planFromOperation, planFromRestructure, previewSkillWrite, stagedApprovalArgs, stagedPlanOf, stagedTreeDigest, type SkillWriteArgs, type StagedOperation, type StagedSkillWriteArgs } from './preview.ts'
 export type { SkillWriteArgs } from './preview.ts'
 import { buildExtractPlanFromLibrary, ownerDecisionText, proposalFromPlan, projectExtractBodies, readProposalReport, writeProposalReport, type ExtractPartRequest, type SkillPlan } from '@deepseek-ai/dsh-evolution-core/extract'
-import type { CitationPolicy, EvolutionIoLike, LiveValue, SupportFileCharPolicy } from '@deepseek-ai/dsh-evolution-core'
+import type { CitationPolicy, EvolutionIo, LiveValue, SupportFileCharPolicy } from '@deepseek-ai/dsh-evolution-core'
 import type { SkillSummary } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type {} from '@deepseek-ai/dsh-evolution-skill-discovery/usage'
 import { DEFAULT_WRITE_CONFIRM_MODE, DEFAULT_WRITE_CONFIRM_TIMEOUT_SECONDS, runWriteGates, type CrossSourceGate, type CrossSourceObservation, type WriteConfirmMode, type WriteConfirmRequest } from '@deepseek-ai/dsh-evolution-core'
@@ -138,7 +140,7 @@ export const name = 'tool-skill-manage'
  * usage/suppressed sidecar medium are built in apply, so this row must wait for
  * the store row to finish promoting a staged v2 migration first.
  */
-export { inject } from './index.inject.generated.ts'
+export const inject = ['evolutionActivationReady', 'evolutionIo', 'evolutionSkillRootReady', 'skillUsage', 'tools']
 
 /** 0.3.18 (E-70): review output lists at most this many near-duplicate groups
  * (a cap, not a per-group limit) — the one named bound for the slice below. */
@@ -288,7 +290,7 @@ export function validateSkillSettings(
   }
 }
 
-// 0.3.19 (W1.2): ApprovalLike is imported from evolution-approval (the one
+// 0.3.19 (W1.2): ApprovalContract is imported from evolution-approval (the one
 // authoritative consumer shape) instead of this local view. 0.3.23 (G4.8,
 // F-341): effectiveSessionPolicy is imported there too — the local copy is gone.
 
@@ -325,7 +327,7 @@ interface SkillToolExec {
     session?: {
       id: string
       header: { origin?: string }
-      readEvents?: () => Iterable<{ type: string; data?: unknown }>
+      readEvents?: () => Iterable<{ type: string; data?: unknown }> | Promise<readonly { type: string; data?: unknown }[]>
     }
   }
   /** The call's cancellation, forwarded to the confirmation prompt so a cancelled call cannot leave
@@ -348,8 +350,8 @@ function combinedSignal(call: AbortSignal | undefined, deadline: AbortSignal | u
 
 /** The ports the confirm gate reads; both are OPTIONAL seams on evolutionPlatform. */
 interface ConfirmPorts {
-  readonly agents?: AgentsLike
-  readonly userQuestions?: UserQuestionsLike
+  readonly agents?: Pick<AgentRegistry, 'get'>
+  readonly userQuestions?: UserQuestionsAsk
 }
 
 interface ConfirmPlatform {
@@ -360,14 +362,8 @@ interface ConfirmProbeContext {
   get(name: 'evolutionPlatform'): ConfirmPlatform | undefined
 }
 
-/** The platform's agent registry, as far as this tool reads it. */
-interface AgentsLike {
-  /** @returns the live agent whose shared agent/session id this is, if any. */
-  get(id: string): unknown
-}
-
 /** The platform's question service, as far as this tool reads it. */
-interface UserQuestionsLike {
+interface UserQuestionsAsk {
   /** @returns the operator's answers, one per question. */
   ask(request: ConfirmAskRequest): Promise<{ answers: readonly { id: string; selected: readonly string[] }[] }>
 }
@@ -407,7 +403,7 @@ function liveRootAgentOf(probe: ConfirmProbeContext, exec: SkillToolExec): unkno
   const agents = probe.get('evolutionPlatform')?.ports?.agents
   const sessionId = exec.agent?.session?.id
   if (agents === undefined || typeof sessionId !== 'string') return undefined
-  const candidate = agents.get(sessionId) as { session?: { header?: { origin?: string } } } | undefined
+  const candidate = agents.get(sessionId as Parameters<AgentRegistry['get']>[0]) as { session?: { header?: { origin?: string } } } | undefined
   return candidate !== undefined && candidate.session?.header?.origin !== 'subagent' ? candidate : undefined
 }
 
@@ -460,7 +456,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       const disposeSection = systemPrompt.section({
         name: 'evolution-skills-guidance',
         order: SKILLS_GUIDANCE_SECTION_ORDER,
-        text: GUIDANCE_WITH_GUARD,
+        text: (context) => isInactivePresetSession(context.session) ? '' : GUIDANCE_WITH_GUARD,
       })
       return () => {
         disposeSection()
@@ -842,7 +838,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // staging arguments BEFORE any gate reads them, so the approval record is
     // built from the same parts the handler will apply.
     if (action === 'extract' && operation.proposal_id !== undefined && operation.proposal_id !== '') {
-      const registry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+      const registry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
       const io = registry?.provider()
       if (io === undefined) return { ok: false, message: 'proposal_id 需要 evolutionIo 提供者。' }
       const report = await readProposalReport(io, operation.proposal_id)
@@ -1331,7 +1327,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         let outcome = args.outcome
         let ownerCovers = args.owner_covers
         if (applying) {
-          const registry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+          const registry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
           const io = registry?.provider()
           if (io === undefined) return { ok: false, message: 'proposal_id 需要 evolutionIo 提供者。', skills: [] }
           const report = await readProposalReport(io, args.proposal_id as string)
@@ -1363,7 +1359,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         const candidateLines = built.candidates.slice(0, 8).map(candidate => '- ' + candidate.name + '：' + candidate.description + (candidate.whenToUse === undefined ? '' : '；whenToUse: ' + candidate.whenToUse) + (candidate.headings.length === 0 ? '' : '；headings: ' + candidate.headings.join(' / ')))
         if (!applying) {
           const proposal = proposalFromPlan(plan, { runId: 'tool-' + Date.now().toString(36) })
-          const registry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+          const registry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
           const io = registry?.provider()
           if (io === undefined) return { ok: false, message: 'extract 提议需要 evolutionIo 提供者。', skills: [] }
           try {
@@ -1618,7 +1614,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       const libraryOrigin: WriteOrigin = origins.library
       const sessionPolicy = effectiveSessionPolicy(ctx, exec.agent?.session)
       /** The approval seam this write would go through (T2-10/A25: the gate decision below reads it). */
-      const approvalSeam = optionalPort(ctx, 'evolutionApproval') as ApprovalLike | undefined
+      const approvalSeam = optionalPort(ctx, 'evolutionApproval') as ApprovalContract | undefined
       // OPT-19 (2026-09, plan D3): the library is pinned to the family root,
       // but the platform catalog may resolve the SAME name to a higher-rank
       // source (project-dsh / project-agents / custom all outrank the family
@@ -1641,15 +1637,15 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       // attention for a refusal the tool already knew (PLAN-R2 P2-7 closed the missing-argument
       // half of that class; the shared table now carries the rest). The execution point re-runs
       // the gates a replay can still fail, with the SAME table, so the two cannot diverge.
-      const writeReadNames = (() => {
+      const writeReadNames = await (async () => {
         const run = currentReviewContext()?.reads
-        if (run === undefined) return sessionReadSkillNames(ctx, exec.agent?.session)
+        if (run === undefined) return await sessionReadSkillNames(ctx, exec.agent?.session)
         const merged = new Set<string>()
-        sessionReadSkillNames(ctx, exec.agent?.session)?.forEach(name => merged.add(name))
+        ;(await sessionReadSkillNames(ctx, exec.agent?.session))?.forEach(name => merged.add(name))
         run.forEach(name => merged.add(name))
         return merged
       })()
-      const writeReadSupportFiles = sessionReadSupportFiles(ctx, exec.agent?.session, { root: library.root })
+      const writeReadSupportFiles = await sessionReadSupportFiles(ctx, exec.agent?.session, { root: library.root })
       const refusal = await runWriteGates({
         point: 'admission',
         args,
@@ -1781,7 +1777,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   }
 
   ctx.inject(['evolutionApproval'], (approvalCtx) => {
-    const approval = (approvalCtx as unknown as { evolutionApproval: ApprovalLike }).evolutionApproval
+    const approval = (approvalCtx as unknown as { evolutionApproval: ApprovalContract }).evolutionApproval
     const preview: WritePreview = async args => await previewSkillWrite(library, args)
     /**
      * Re-stage one record from the CURRENT bytes: the same builder the tool used

@@ -40,7 +40,7 @@ import { isProjectableSession, sessionReadNames, type EvolutionReadsState } from
  */
 export interface EvolutionSessionLogView {
   /** @returns the events this view can see, oldest first; absent when the caller has no log. */
-  readEvents?: () => Iterable<{ type: string; data?: unknown }>
+  readEvents?: () => Iterable<{ type: string; data?: unknown }> | Promise<readonly { type: string; data?: unknown }[]>
 }
 
 /**
@@ -58,11 +58,11 @@ export interface EvolutionSessionLogView {
  * @param session - the session whose reads are wanted; `undefined` when the call carries none.
  * @returns the names read through a non-failed `skill` dispatch, or `undefined` when unreadable.
  */
-export function sessionReadSkillNames(ctx: Context, session: EvolutionSessionLogView | undefined): ReadonlySet<string> | undefined {
+export async function sessionReadSkillNames(ctx: Context, session: EvolutionSessionLogView | undefined): Promise<ReadonlySet<string> | undefined> {
   if (session === undefined) return undefined
-  const projected = sessionReadNames(ctx, session as Session)
+  const projected = sessionReadNames(ctx, session as unknown as Session)
   if (projected !== undefined) return projected
-  const events = session.readEvents?.()
+  const events = await session.readEvents?.()
   return events === undefined ? undefined : collectReadSkillNames(events)
 }
 
@@ -85,22 +85,22 @@ export interface SupportReadOptions {
  * @param options - the skills root and the configured file-tool names.
  * @returns skill -> set of skill-root-relative support paths.
  */
-export function sessionReadSupportFiles(
+export async function sessionReadSupportFiles(
   ctx: Context,
   session: EvolutionSessionLogView | undefined,
   options: SupportReadOptions,
-): ReadonlyMap<string, ReadonlySet<string>> | undefined {
+): Promise<ReadonlyMap<string, ReadonlySet<string>> | undefined> {
   if (session === undefined) return undefined
-  if (isProjectableSession(session as Session)) {
+  if (isProjectableSession(session)) {
     const projections = optionalPort(ctx, 'evolutionProjections') as { reads(session: Session): EvolutionReadsState | undefined } | undefined
-    const state = projections?.reads(session as Session)
+    const state = projections?.reads(session)
     if (state !== undefined) {
       // Same fold as the raw-log reader: the projection path must not carry a
       // second, subtly different filter (C2b-06).
       return foldSupportReadEntries(state.reads, { toolNames: options.toolNames ?? DEFAULT_SUPPORT_READ_TOOL_NAMES, root: options.root })
     }
   }
-  const events = session.readEvents?.()
+  const events = await session.readEvents?.()
   return events === undefined ? undefined : collectReadSupportFiles(events, { toolNames: options.toolNames ?? DEFAULT_SUPPORT_READ_TOOL_NAMES, root: options.root })
 }
 

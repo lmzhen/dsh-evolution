@@ -1,6 +1,6 @@
 // @tier pre-tag
 import { expect, it } from 'vitest'
-import { runRound1OverChannel, type ConversationChannelLike, type MergeRow, type SkillCard } from '../src/index.ts'
+import { runRound1OverChannel, type ConversationChannelPort, type MergeRow, type SkillCard } from '../src/index.ts'
 
 const cards: SkillCard[] = [
   { name: 'alpha-skill', description: 'a', body: 'a' },
@@ -11,7 +11,7 @@ const row: MergeRow = { id: '', pairKey: 'a\u0000b', a: 'alpha-skill', b: 'beta-
 const signal = new AbortController().signal
 const mergeText = JSON.stringify({ should_merge: true, mode: 'merge-into-existing', target: 'alpha-skill', sources: ['alpha-skill', 'beta-skill'], rationale: 'same' })
 
-function channel(text: string, cacheRead?: number): ConversationChannelLike & { disposed: number; continued: number; first: boolean } {
+function channel(text: string, cacheRead?: number): ConversationChannelPort & { disposed: number; continued: number; first: boolean } {
   const state = { disposed: 0, continued: 0, first: true }
   return {
     ...state,

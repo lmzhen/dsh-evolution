@@ -2,7 +2,7 @@
  * Model/CLI-facing /merge command definition. The host shell registers it; this module owns
  * parsing, read-only verb dispatch and the uniform error/success envelope.
  */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { parseMergeCommand, mergeUsage, type MergeCliCommand } from './commands.ts'
 import { aliasRegistration } from '@deepseek-ai/dsh-evolution-commands'
 import { MERGE_ALIAS_DEF, MERGE_PACKAGE_VERSION } from './command-defs.ts'
@@ -27,24 +27,24 @@ export interface MergeCommandService {
   execute(command: MergeCliCommand, context?: MergeCommandContext): Promise<MergeCommandResult>
 }
 
-export interface CommandInvocationLike {
+export interface MergeCommandInvocation {
   readonly rawInput: string
   readonly agent?: unknown
 }
 
-export interface CommandResultLike {
+export interface MergeCommandOutcome {
   readonly kind: 'success' | 'error'
   readonly text: string
 }
 
-export interface MergeCommandDefinitionLike {
+export interface MergeCommandDefinition {
   readonly name: string
   readonly description: string
   readonly input: { readonly hint: string }
-  readonly handler: (invocation: CommandInvocationLike) => Promise<CommandResultLike>
+  readonly handler: (invocation: MergeCommandInvocation) => Promise<MergeCommandOutcome>
 }
 
-export function createReadOnlyMergeService(io: EvolutionIoLike, home: string): MergeCommandService {
+export function createReadOnlyMergeService(io: EvolutionIo, home: string): MergeCommandService {
   return {
     async execute(command) {
       const text = await handleReadOnlyMergeCommand(command, io, home)
@@ -73,7 +73,7 @@ export async function runMergeCommand(
   }
 }
 
-export function createMergeCommand(service: MergeCommandService, version: string = MERGE_PACKAGE_VERSION): MergeCommandDefinitionLike | null {
+export function createMergeCommand(service: MergeCommandService, version: string = MERGE_PACKAGE_VERSION): MergeCommandDefinition | null {
   if (aliasRegistration(version, MERGE_ALIAS_DEF) === 'removed') return null
   return {
     name: 'merge',

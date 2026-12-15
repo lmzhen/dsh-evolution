@@ -7,13 +7,12 @@
  * runtime. Always ends with suggested actions so any finding carries its next step.
  */
 import { hostCommandText } from './host-locale.ts'
-import type { Context } from '@deepseek-ai/cordis'
-import { optionalPortFrom, settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
-import type { HostLocale } from '@deepseek-ai/dsh-evolution-core'
+import { optionalPortFrom } from '@deepseek-ai/dsh-evolution-platform/ports'
+import type { HostLocale, SettingsProvider } from '@deepseek-ai/dsh-evolution-core'
 import { readFileSync } from 'node:fs'
 import { asRecord } from '@deepseek-ai/dsh-evolution-core'
 import { join } from 'node:path'
-import { buildCapabilityReport, evolutionRoot, isDeprecatedParamId, PARAM_EXPOSURE, paramSettingsId, resolveParamId, scopedProbeReport, type CapabilityEdge, type EvolutionIoLike, type ScopedProbeReport } from '@deepseek-ai/dsh-evolution-core'
+import { buildCapabilityReport, evolutionRoot, isDeprecatedParamId, PARAM_EXPOSURE, paramSettingsId, resolveParamId, scopedProbeReport, type CapabilityEdge, type EvolutionIo, type ScopedProbeReport } from '@deepseek-ai/dsh-evolution-core'
 import type { DiagnosticsView } from '@deepseek-ai/dsh-evolution-core'
 import { assembleDoctorInputs, buildDoctorView, classifyInstallForm, type InstallFormId } from './doctor-view.ts'
 import { readLegacyDocumentState } from './migration.ts'
@@ -364,8 +363,8 @@ export function collectEvolutionBundles(home: string, onReadError?: (error: unkn
 async function legacyMigrationRow(ctx: { get(name: string): unknown }, home: string): Promise<LegacyMigrationRow> {
 // platform-declaration anchor: the platform’s `settings` service
 //(optional; undefined ⇒ the corresponding check is skipped)
-  const settings = settingsPort(ctx as Context)
-  const io = (optionalPortFrom(ctx, 'evolutionIo') as { provider?(): EvolutionIoLike } | undefined)?.provider?.()
+  const settings = optionalPortFrom<SettingsProvider>(ctx, 'settings')
+  const io = optionalPortFrom<{ provider?(): EvolutionIo }>(ctx, 'evolutionIo')?.provider?.()
   if (settings?.describe === undefined || io === undefined) return { state: 'unavailable', source: undefined, pending: [] }
   try {
     const state = await readLegacyDocumentState({ home, io, settings })

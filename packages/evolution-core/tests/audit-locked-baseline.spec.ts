@@ -11,7 +11,7 @@
 import { expect, it } from 'vitest'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { contentHash, nodeEvolutionIo, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { contentHash, nodeEvolutionIo, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
@@ -39,7 +39,7 @@ it('A7: a remove_file audit names the bytes the LOCKED read saw, not the caller-
   let landed = false
   // The concurrent write lands the instant AFTER the pre-read returned: the two reads then see
   // different bytes, which is the window the audit record used to describe with the wrong one.
-  const gated: EvolutionIoLike = {
+  const gated: EvolutionIo = {
     ...io,
     readText: async (path: string) => {
       const text = await io.readText(path)

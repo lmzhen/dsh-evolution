@@ -64,7 +64,7 @@ async function setup() {
   // reason in `message` (`isError` stays false — only a schema reject sets it).
   const okOf = (result: { value?: unknown }): boolean => (result.value as { ok?: boolean } | undefined)?.ok === true
   const observe = async (sessionId: string, name: string): Promise<void> => {
-    const path = join(root, 'skills', name, 'SKILL.md')
+    const path = join(root, 'evolution', 'skills', name, 'SKILL.md')
     const version = observationVersion(path)
     expect(version).toBeDefined()
     ctx.emit('fs/observed', { targetKey: realpathSync.native(path), displayPath: path } as never, { kind: 'present', version: version! }, { agent: { session: sessionFor(sessionId) } })
@@ -107,7 +107,7 @@ describe('review-channel origin (S2.2, v37 P1-2)', () => {
       const review = await run(MARKED_SESSION, { action: 'update', name: 'pinned-skill', content: skill('pinned-skill', 'Body v3.') })
       expect(okOf(review)).toBe(false)
       expect(messageOf(review)).toContain('受保护（pinned）')
-      expect(await readFile(join(root, 'skills', 'pinned-skill', 'SKILL.md'), 'utf8')).toContain('Body v2.')
+      expect(await readFile(join(root, 'evolution', 'skills', 'pinned-skill', 'SKILL.md'), 'utf8')).toContain('Body v2.')
       // A different, unmarked session is unaffected by the mark.
       const other = await run(PLAIN_SESSION, { action: 'update', name: 'pinned-skill', content: skill('pinned-skill', 'Body v4.') })
       expect(okOf(other), messageOf(other)).toBe(true)
@@ -165,8 +165,8 @@ describe('review-channel origin (S2.2, v37 P1-2)', () => {
       const refused = await run(MARKED_SESSION, { action: 'extract', name: 'extract-source', extract: [{ heading: 'Details', to_skill: 'extract-target' }] })
       expect(okOf(refused)).toBe(false)
       expect(messageOf(refused)).toContain('背景审查不能执行 extract')
-      expect(await readFile(join(root, 'skills', 'extract-source', 'SKILL.md'), 'utf8')).toContain('reusable detail')
-      expect(await readFile(join(root, 'skills', 'extract-target', 'SKILL.md'), 'utf8')).not.toContain('reusable detail')
+      expect(await readFile(join(root, 'evolution', 'skills', 'extract-source', 'SKILL.md'), 'utf8')).toContain('reusable detail')
+      expect(await readFile(join(root, 'evolution', 'skills', 'extract-target', 'SKILL.md'), 'utf8')).not.toContain('reusable detail')
     } finally {
       await cleanup()
     }
@@ -198,10 +198,10 @@ describe('review-channel origin (S2.2, v37 P1-2)', () => {
       markReviewChannel(MARKED_SESSION)
       const reviewCreated = await run(MARKED_SESSION, { action: 'create', name: 'review-made', content: skill('review-made', 'Body.') })
       expect(okOf(reviewCreated)).toBe(true)
-      expect(await readFile(join(root, 'skills', 'review-made', '.hermes-managed'), 'utf8')).toBe('')
+      expect(await readFile(join(root, 'evolution', 'skills', 'review-made', '.hermes-managed'), 'utf8')).toBe('')
       const userCreated = await run(PLAIN_SESSION, { action: 'create', name: 'user-made', content: skill('user-made', 'Body.') })
       expect(okOf(userCreated)).toBe(true)
-      await expect(readFile(join(root, 'skills', 'user-made', '.hermes-managed'), 'utf8')).rejects.toThrow()
+      await expect(readFile(join(root, 'evolution', 'skills', 'user-made', '.hermes-managed'), 'utf8')).rejects.toThrow()
     } finally {
       await cleanup()
     }

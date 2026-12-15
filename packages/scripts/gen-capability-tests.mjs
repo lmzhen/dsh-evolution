@@ -47,7 +47,7 @@ export const CAPABILITY_TEST_CASES: readonly CapabilityTestCase[] = Object.freez
 ${cases.map(entry => '  ' + JSON.stringify(entry) + ',').join('\n')}
 ])
 `
-const outPath = join(familyRoot, 'evolution-core/src/capability-tests.generated.ts')
+const outPath = join(familyRoot, 'evolution-core/tests/capability-tests.generated.ts')
 if (checkOnly) {
   let current = ''
   try { current = readFileSync(outPath, 'utf8') } catch { /* stale */ }

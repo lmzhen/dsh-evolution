@@ -4,7 +4,7 @@
  * out of apply() and makes the mutating verbs testable with fakes.
  */
 import { createHash } from 'node:crypto'
-import { errorText, isProcessAlive, probeText, type EvolutionIoLike, type RunRegistry } from '@deepseek-ai/dsh-evolution-core'
+import { errorText, isProcessAlive, probeText, type EvolutionIo, type RunRegistry } from '@deepseek-ai/dsh-evolution-core'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { UnitTransaction } from './unit-protocol.ts'
 import { MergeUnitTransactions } from './unit-protocol.ts'
@@ -41,7 +41,7 @@ import type { StageToolContext } from './stage-tool.ts'
 import { createChannelScanPorts, createStageForCards } from './scan-ports.ts'
 import { createNewChildRound2 } from './new-child-authoring.ts'
 import { skillLibraryPort } from './adapters/library.ts'
-import type { ConversationChannelLike } from './channel-port.ts'
+import type { ConversationChannelPort } from './channel-port.ts'
 import type { HostCapabilities } from './host-capabilities.ts'
 import { fitToolText } from './presentation-budget.ts'
 import { inFlightPairRun, readRunMetas } from './domain/run-coordinator.ts'
@@ -76,7 +76,7 @@ export interface MergeStageBindingPort {
 }
 
 export interface MergeRuntimeDeps {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly registry: MergeRegistryPort
   readonly skills: SkillLibrary
@@ -88,7 +88,7 @@ export interface MergeRuntimeDeps {
   readonly getPlatformWrite?: () => boolean
   /** Legacy fixture shape; used only when getPlatformWrite is absent. */
   readonly platformWrite?: boolean
-  readonly channel: ConversationChannelLike
+  readonly channel: ConversationChannelPort
   readonly hostCapabilities?: HostCapabilities
   readonly parent: unknown
   readonly allow: readonly string[]
@@ -111,13 +111,13 @@ export interface MergeRuntimeDeps {
   readonly fence?: { run<T>(body: () => Promise<T>): Promise<T> }
 }
 
-async function dropRuntimeStage(io: EvolutionIoLike, home: string, row: { readonly id: string; readonly stagingRef?: string }, now: number): Promise<void> {
+async function dropRuntimeStage(io: EvolutionIo, home: string, row: { readonly id: string; readonly stagingRef?: string }, now: number): Promise<void> {
   let ref = row.stagingRef
   if (ref === undefined) ref = (await readStageIndex(io, home, row.id, now))?.ref
   await dropStage(io, home, row.id, ref)
 }
 
-async function removeRuntimeRow(io: EvolutionIoLike, home: string, id: string, event: 'superseded' | 'restored' | 'committed', unitId?: string, fence?: { run<T>(body: () => Promise<T>): Promise<T> }): Promise<boolean> {
+async function removeRuntimeRow(io: EvolutionIo, home: string, id: string, event: 'superseded' | 'restored' | 'committed', unitId?: string, fence?: { run<T>(body: () => Promise<T>): Promise<T> }): Promise<boolean> {
   return await pairLedger(io, home, fence).transact(tx => {
     const current = tx.rows().find(item => item.id === id)
     if (current === undefined) return false

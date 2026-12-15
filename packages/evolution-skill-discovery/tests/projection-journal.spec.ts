@@ -1,10 +1,10 @@
 // @tier fast
 import { expect, it } from 'vitest'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { CatalogCapture } from '../src/catalog-codec.ts'
 import { ProjectionJournal, type ProjectionJournalRecord } from '../src/projection-journal.ts'
 
-class Io implements EvolutionIoLike {
+class Io implements EvolutionIo {
   files = new Map<string, string>()
   reads = 0
   mtimes = new Map<string, number>()
@@ -35,7 +35,7 @@ it('keeps concurrent writes with a fenced read-modify-write', async () => {
 
 it('B4: no-mtime backend re-reads the journal instead of losing another host write', async () => {
   const io = new Io()
-  const withoutMtime = (): EvolutionIoLike => ({
+  const withoutMtime = (): EvolutionIo => ({
     readText: async path => await io.readText(path),
     writeText: async (path, content) => await io.writeText(path, content),
     remove: async path => await io.remove(path),

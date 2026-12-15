@@ -52,8 +52,8 @@ async function setup(): Promise<{ ctx: Context; root: string; home: string | und
   for (let attempt = 0; attempt < 20 && ctx.evolutionApproval.previewOf('skill') === undefined; attempt += 1) {
     await new Promise(resolve => setTimeout(resolve, 5))
   }
-  await mkdir(join(root, 'skills', 'preview-skill'), { recursive: true })
-  await writeFile(join(root, 'skills', 'preview-skill', 'SKILL.md'), BODY)
+  await mkdir(join(root, 'evolution', 'skills', 'preview-skill'), { recursive: true })
+  await writeFile(join(root, 'evolution', 'skills', 'preview-skill', 'SKILL.md'), BODY)
   const preview = ctx.evolutionApproval.previewOf('skill')
   if (preview === undefined) throw new Error('the skill preview was not registered')
   return { ctx, root, home, preview: async (args: unknown) => await preview(args) }
@@ -115,7 +115,7 @@ describe('the staged skill write preview', () => {
   it('T1-05: a section patch preview projects the same SKILL.md the write path stores', async () => {
     const { root, preview } = await mount()
     const body = BODY.replace('Body.\n', 'Body.\n\n## Extra\n\nDetail text.\n')
-    await writeFile(join(root, 'skills', 'preview-skill', 'SKILL.md'), body)
+    await writeFile(join(root, 'evolution', 'skills', 'preview-skill', 'SKILL.md'), body)
     const answer = await preview({
       operation: {
         action: 'patch',
@@ -142,7 +142,7 @@ describe('the staged skill write preview', () => {
   it('issue #29 2a/2b: a restructure with NO stored plan is refused, never re-planned from the current body', async () => {
     const { preview, root } = await mount()
     const body = BODY.replace('Body.\n', 'Body.\n\n## Extra\n\nDetail text.\n')
-    await writeFile(join(root, 'skills', 'preview-skill', 'SKILL.md'), body)
+    await writeFile(join(root, 'evolution', 'skills', 'preview-skill', 'SKILL.md'), body)
     // Pre-fix the preview re-ran the projection and showed a plausible diff for a
     // record approval would refuse. The store now carries the plan (the staging
     // builder writes it); without one the only honest answer is STALE_VERSION,
@@ -156,7 +156,7 @@ describe('the staged skill write preview', () => {
   it('a staged restructure PLAN is previewed from its own bytes, and a moved target turns it stale', async () => {
     const { preview, root } = await mount()
     const body = BODY.replace('Body.\n', 'Body.\n\n## Extra\n\nDetail text.\n')
-    await writeFile(join(root, 'skills', 'preview-skill', 'SKILL.md'), body)
+    await writeFile(join(root, 'evolution', 'skills', 'preview-skill', 'SKILL.md'), body)
     // The plan shape the staging builder produces: the projected body as a write
     // op with its stage-time `expect`, plus one write op per destination.
     const planned = await preview({
@@ -173,7 +173,7 @@ describe('the staged skill write preview', () => {
     expect(planned.after).toContain('> 详见 references/extra.md')
     expect(planned.files).toContainEqual({ path: 'preview-skill/references/extra.md', before: null, after: '## Extra\n\nDetail text.\n' })
     // Any target drifting from its own `expect` makes the WHOLE plan stale.
-    await writeFile(join(root, 'skills', 'preview-skill', 'SKILL.md'), body + '\nsibling edit\n')
+    await writeFile(join(root, 'evolution', 'skills', 'preview-skill', 'SKILL.md'), body + '\nsibling edit\n')
     const stale = await preview({
       operation: { action: 'restructure', name: 'preview-skill' },
       plan: {
@@ -193,13 +193,13 @@ describe('the staged skill write preview', () => {
 
   it('previews both roots of an extract without writing either', async () => {
     const { root, preview } = await mount()
-    await mkdir(join(root, 'skills', 'preview-source'), { recursive: true })
-    await mkdir(join(root, 'skills', 'preview-target'), { recursive: true })
+    await mkdir(join(root, 'evolution', 'skills', 'preview-source'), { recursive: true })
+    await mkdir(join(root, 'evolution', 'skills', 'preview-target'), { recursive: true })
     const source = '---\nname: preview-source\ndescription: source\n---\n\n# Source\n\nIntro.\n\n## Details\n\nreusable detail\n\n## Usage\n\nUse it.\n'
     const target = '---\nname: preview-target\ndescription: target\n---\n\n# Target\n\nExisting.\n'
-    await writeFile(join(root, 'skills', 'preview-source', 'SKILL.md'), source)
-    await writeFile(join(root, 'skills', 'preview-target', 'SKILL.md'), target)
-    await writeFile(join(root, 'skills', 'preview-target', '.hermes-managed'), '')
+    await writeFile(join(root, 'evolution', 'skills', 'preview-source', 'SKILL.md'), source)
+    await writeFile(join(root, 'evolution', 'skills', 'preview-target', 'SKILL.md'), target)
+    await writeFile(join(root, 'evolution', 'skills', 'preview-target', '.hermes-managed'), '')
     const answer = await preview({
       operation: { action: 'extract', name: 'preview-source', extract: [{ heading: 'Details', to_skill: 'preview-target' }] },
     }) as { available: boolean; path: string; before: string; after: string; files?: Array<{ path: string; before: string | null; after: string | null }> }
@@ -207,16 +207,16 @@ describe('the staged skill write preview', () => {
     expect(answer.path).toBe('preview-source/SKILL.md')
     expect(answer.after).toContain('This capability now lives in preview-target')
     expect(answer.files?.some(file => file.path === 'preview-target/SKILL.md' && file.after?.includes('reusable detail'))).toBe(true)
-    expect(await readFile(join(root, 'skills', 'preview-source', 'SKILL.md'), 'utf8')).toBe(source)
+    expect(await readFile(join(root, 'evolution', 'skills', 'preview-source', 'SKILL.md'), 'utf8')).toBe(source)
   })
 
   it('T2-04/A19: a SUPPORT-file patch is previewed byte-for-byte, with no SKILL.md frontmatter pass', async () => {
     const { root, preview } = await mount()
-    await mkdir(join(root, 'skills', 'preview-skill', 'references'), { recursive: true })
+    await mkdir(join(root, 'evolution', 'skills', 'preview-skill', 'references'), { recursive: true })
     // A reference doc that OPENS with a `---` fence and carries an unquoted YAML-ish value: the SKILL.md
     // pass would quote it (or refuse outright), while the write path stores the bytes untouched.
     const support = '---\ntitle: a: b\n---\n\nold body\n'
-    await writeFile(join(root, 'skills', 'preview-skill', 'references', 'note.md'), support)
+    await writeFile(join(root, 'evolution', 'skills', 'preview-skill', 'references', 'note.md'), support)
     const patched = await preview({
       operation: { action: 'patch', summary: 'test patch', name: 'preview-skill', file_path: 'references/note.md', old_string: 'old body', new_string: 'new body', staged_from_sha256: contentHash(support) },
     }) as { available: boolean; after: string }
@@ -233,8 +233,8 @@ describe('the staged skill write preview', () => {
 
   it('shows a support file byte for byte, and a removal as an empty after', async () => {
     const { root, preview } = await mount()
-    await mkdir(join(root, 'skills', 'preview-skill', 'references'), { recursive: true })
-    await writeFile(join(root, 'skills', 'preview-skill', 'references', 'note.md'), 'old note\n')
+    await mkdir(join(root, 'evolution', 'skills', 'preview-skill', 'references'), { recursive: true })
+    await writeFile(join(root, 'evolution', 'skills', 'preview-skill', 'references', 'note.md'), 'old note\n')
     const written = await preview({
       operation: { action: 'write_file', name: 'preview-skill', file_path: 'references/note.md', file_content: 'new note', staged_from_sha256: contentHash('old note\n') },
     }) as { available: boolean; path: string; before: string; after: string }

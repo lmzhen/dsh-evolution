@@ -3,7 +3,7 @@ export default {
   name: 'maintenance',
   entries: {
     'evolution-maintenance-tools': {
-      requires: [],
+      requires: ['evolutionSkillRootReady'],
       optional: {
         'evolutionIo': { policy: 'optional-degraded', reason: 'evolutionIo is an optional probe in this row', severity: 'warning' },
         'skillUsage': { policy: 'optional-degraded', reason: 'skillUsage is an optional probe in this row', severity: 'info' },

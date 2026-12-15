@@ -13,7 +13,7 @@ import { randomBytes } from 'node:crypto'
 // copy of the same two codes.
 import { isMissingPath } from './probe.ts'
 
-export interface EvolutionIoLike {
+export interface EvolutionIo {
   /**
    * The process scope this backend actually guarantees. `transact` is NOT proof:
    * nodeEvolutionIo's transact serializes in-process only (G2 S4). Required for
@@ -100,7 +100,7 @@ export class TransactionNotInvokedError extends Error {
  * node backend's V5-03 short-circuit).
  */
 export async function transactIo(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   path: string,
   task: (current: string | null) => string | null | Promise<string | null>,
 ): Promise<readonly string[] | undefined> {
@@ -154,7 +154,7 @@ export async function transactIo(
 }
 
 /** Lazy adapter over an IO provider registry, shared by every evolution consumer. */
-export function evolutionIoAdapter(provider: () => EvolutionIoLike): EvolutionIoLike {
+export function evolutionIoAdapter(provider: () => EvolutionIo): EvolutionIo {
   return {
     get processScope() { return provider().processScope },
     readText: path => provider().readText(path),
@@ -397,7 +397,7 @@ export function isCommittedWarning(error: unknown): boolean {
  */
 const PROCESS_WRITE_QUEUES = new Map<string, Promise<unknown>>()
 
-export function nodeEvolutionIo(): EvolutionIoLike {
+export function nodeEvolutionIo(): EvolutionIo {
   /**
    * v43 S1-4: delegates to the canonical `isMissingPath` (probe.ts) — one
    * definition for the whole family instead of a second copy of the same two

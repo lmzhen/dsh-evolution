@@ -1,5 +1,5 @@
 // Test-only v4 row seeder: tests no longer write through the legacy v3 writer.
-import { probeText, transactIo, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { probeText, transactIo, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { MergeRow } from '../../src/contracts.ts'
 import { legacyToV3 } from '../../src/domain/row-v3-bridge.ts'
 import { v3ToV4 } from '../../src/domain/row-v4.ts'
@@ -8,7 +8,7 @@ import { createPre1bBackup } from '../../src/domain/pre-1b-backup.ts'
 import { ensureMergeStateReady, mergeStatePath } from '../../src/domain/state-bootstrap.ts'
 
 /** Seed/replace one v2-shaped fixture row in a v4 state with a pre-1b manifest. */
-export async function seedRow(io: EvolutionIoLike, home: string, row: MergeRow): Promise<void> {
+export async function seedRow(io: EvolutionIo, home: string, row: MergeRow): Promise<void> {
   const target = legacyToV3(row)
   if (target === null) throw new Error('invalid fixture row')
   const initial = await probeText(io, mergeStatePath(home))

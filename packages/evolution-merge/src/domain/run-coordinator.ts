@@ -1,7 +1,7 @@
 import { readTextOrNull, listOrEmpty } from './read-probe.ts'
 /** 1b-1 additive types for the merge run lifecycle; no writer is active in this phase. */
 import { join } from 'node:path'
-import { transactIo, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { transactIo, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 
 export type MergeRunPhase = 'begin' | 'running' | 'awaiting-approval' | 'settled' | 'cancelled' | 'undone'
 export interface MergeRunMeta {
@@ -30,7 +30,7 @@ export interface MergeRunMeta {
   readonly updatedAt: string
 }
 export function runMetaPath(home: string, runId: string): string { return join(home, 'merge', 'run-meta', encodeURIComponent(runId) + '.json') }
-export async function writeRunMeta(io: EvolutionIoLike, home: string, meta: MergeRunMeta, fence?: { run<T>(body: () => Promise<T>): Promise<T> }): Promise<void> {
+export async function writeRunMeta(io: EvolutionIo, home: string, meta: MergeRunMeta, fence?: { run<T>(body: () => Promise<T>): Promise<T> }): Promise<void> {
   if (meta.revision !== undefined) {
     const current = await readRunMeta(io, home, meta.runId)
     const currentRevision = current?.revision ?? 0
@@ -68,14 +68,14 @@ export async function writeRunMeta(io: EvolutionIoLike, home: string, meta: Merg
   if (fence !== undefined) await fence.run(write)
   else await write()
 }
-export async function readRunMeta(io: EvolutionIoLike, home: string, runId: string): Promise<MergeRunMeta | null> {
+export async function readRunMeta(io: EvolutionIo, home: string, runId: string): Promise<MergeRunMeta | null> {
   const raw = await readTextOrNull(io, runMetaPath(home, runId))
   if (raw === null) return null
   try { return JSON.parse(raw) as MergeRunMeta } catch { return null }
 }
 
 /** Every run-meta record on disk (the in-flight index for pair/target serialisation). */
-export async function readRunMetas(io: EvolutionIoLike, home: string): Promise<readonly MergeRunMeta[]> {
+export async function readRunMetas(io: EvolutionIo, home: string): Promise<readonly MergeRunMeta[]> {
   const root = join(home, 'merge', 'run-meta')
   const names = await io.exists(root) ? await listOrEmpty(io, root) : []
   const metas: MergeRunMeta[] = []

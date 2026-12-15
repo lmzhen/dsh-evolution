@@ -76,6 +76,21 @@ describe('sessionSeesFamilyTools', () => {
     sessionSeesFamilyTools(ctx, 's1')
     expect(asked).toEqual([...FAMILY_SESSION_TOOL_NAMES])
   })
+
+  it('falls back to the runtime native registrations when the PTC root get() only answers run_code', () => {
+    const asked: Array<[string, unknown]> = []
+    const runtimeTools = {
+      get: (name: string) => name === 'run_code' ? { name } : undefined,
+      registrations: { get: (name: string, scope?: unknown) => { asked.push([name, scope]); return name === 'memory' ? { name } : undefined } },
+    }
+    const agentCtx = { get: (name: string) => name === 'tools' ? runtimeTools : undefined }
+    const ctx = probeContext({
+      tools: { get: (name: string) => name === 'run_code' ? { name } : undefined },
+      agents: { get: id => (id === 'ptc-session' ? { ctx: agentCtx as unknown as Context } : undefined) },
+    })
+    expect(sessionSeesFamilyTools(ctx, 'ptc-session')).toBe(true)
+    expect(asked.some(([name]) => name === 'skill_manage')).toBe(true)
+  })
 })
 
 describe('sessionAudited', () => {

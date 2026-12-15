@@ -23,6 +23,10 @@ const root = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv
 const check = process.argv.includes('--check')
 const selfTest = process.argv.includes('--self-test')
 const writeInject = process.argv.includes('--write-inject')
+if (writeInject && !check) {
+  console.error('gen-capability-graph: --write-inject is retired; inject stays inline in the entry source and --check validates it')
+  process.exit(2)
+}
 const injectPackages = (process.argv.find(arg => arg.startsWith('--inject-packages='))?.slice('--inject-packages='.length) ?? '').split(',').map(value => value.trim()).filter(Boolean)
 const localOverlay = MIRROR_LAYOUT ? null : resolve(PACKAGES_ROOT, '..')
 const platformRoot = process.env.CGR_PLATFORM_ROOT ?? localOverlay ?? resolveOverlay()
@@ -548,7 +552,7 @@ if ([...platform.eventModes.keys()].some(name => !platform.events.has(name))) {
 const graph = {
   schemaVersion: 1,
   provisional: true,
-  baseline: { familyVersion: '0.67.0', familyCommit: '0.67.0-candidate', platformLine: '0.2.2-rc.5', platformServices: platform.services.size, platformEvents: platform.events.size },
+  baseline: { familyVersion: '0.68.0', familyCommit: '0.68.0-candidate', platformLine: '0.3.0-rc.1', platformServices: platform.services.size, platformEvents: platform.events.size },
   platformEventModes: Object.fromEntries([...platform.eventModes.entries()].sort()),
   platformServiceDiff: (() => {
     const derived = derivedServiceTable()

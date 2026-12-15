@@ -5,11 +5,11 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as NodeIo from '@deepseek-ai/dsh-evolution-core/io-node'
-import { nodeEvolutionIo, transactIo, type EvolutionIoLike, type EvolutionPlanAppliedEvent } from '@deepseek-ai/dsh-evolution-core'
+import { nodeEvolutionIo, transactIo, type EvolutionIo, type EvolutionPlanAppliedEvent } from '@deepseek-ai/dsh-evolution-core'
 import { ACTIVITY_FILE_VERSION, DEFAULT_MAX_ITEMS, REVIEW_TEXT_PREVIEW_CHARS, activityFile, apply, applyActivityEvent, applyReviewActivityEvent, loadActivityState, parseActivityContent, parseActivityReviews, serializeActivity, type EvolutionActivityRecord } from '../src/index.ts'
 import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
-const loadActivity = async (root: string, io: EvolutionIoLike): Promise<EvolutionActivityRecord[]> => (await loadActivityState(root, io)).records
+const loadActivity = async (root: string, io: EvolutionIo): Promise<EvolutionActivityRecord[]> => (await loadActivityState(root, io)).records
 
 function payload(overrides: Partial<EvolutionPlanAppliedEvent> = {}): EvolutionPlanAppliedEvent {
   return {
@@ -39,10 +39,10 @@ async function pollUntil(root: string, lastPlanId: string, timeoutMs = 8_000): P
 /** In-memory backend. With `withTransact` it serializes RMW like the node file
  * lock — each task delays inside the lock, so interleaving would be certain
  * without it. */
-function fakeIo(withTransact: boolean): EvolutionIoLike {
+function fakeIo(withTransact: boolean): EvolutionIo {
   let content: string | null = null
   let tail: Promise<unknown> = Promise.resolve()
-  const io: EvolutionIoLike = {
+  const io: EvolutionIo = {
     readText: async () => {
       await new Promise(resolve => setTimeout(resolve, 5))
       return content

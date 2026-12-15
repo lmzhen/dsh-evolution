@@ -35,7 +35,7 @@ const psRoot = fileURLToPath(new URL('../../', import.meta.url))
 
 it('gen-capability-tests --check is fresh against the C1 graph', async () => {
   const result = await run(process.execPath, [join(scripts, 'gen-capability-tests.mjs'), psRoot, '--check'], { encoding: 'utf8' })
-  expect(result.stdout).toContain('336 cases')
+  expect(result.stdout).toContain('347 cases')
 })
 
 it('verify-capability-graph validates the C1 graph closure and required DAG', async () => {
@@ -47,7 +47,7 @@ it('verify-capability-graph validates the C1 graph closure and required DAG', as
 it('gen-platform-services --check is fresh against the C1 graph', async () => {
   const result = await run(process.execPath, [join(scripts, 'gen-platform-services.mjs'), psRoot, '--check'], { encoding: 'utf8' })
   expect(result.stdout).toContain('OK')
-  expect(result.stdout).toContain('39')
+  expect(result.stdout).toContain('40')
 })
 
 it('gen-platform-services derives membership and rejects copy drift', async () => {
@@ -107,7 +107,7 @@ it('gen-capability-report-facts --check is fresh against the C1 graph', async ()
 it('gen-doctor-capabilities --check is fresh against the C1 graph', async () => {
   const result = await run(process.execPath, [join(scripts, 'gen-doctor-capabilities.mjs'), psRoot, '--check'], { encoding: 'utf8' })
   expect(result.stdout).toContain('OK')
-  expect(result.stdout).toContain('39')
+  expect(result.stdout).toContain('40')
 })
 
 // D6: the checks-fact generator ships --check; until this call point existed the

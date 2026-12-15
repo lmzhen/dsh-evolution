@@ -19,14 +19,30 @@ import type { EvolutionActivationReady } from '@deepseek-ai/dsh-evolution-core'
 /** The answer a bare test context reports when no store row will promote. */
 const LEGACY_SETTLED: EvolutionActivationReady = Object.freeze({ mode: 'legacy', generation: 0 })
 
+/** Contexts this helper already provided the migration marker for (idempotent without a service probe). */
+const READY_PROVIDED = new WeakSet<object>()
+
 /**
  * Provide the settled activation answer on a test context.
  * @param ctx - the context the consumer rows are mounted on.
  * @param ready - activation answer; defaults to the no-promotion (legacy) one.
  * @returns nothing; the service lives until the context/fiber is disposed.
  */
+/**
+ * Provide the completed skill-root migration marker on a test context. The
+ * production bootstrap row provides this before any skill consumer row.
+ * @param ctx - the context the consumer rows are mounted on.
+ * @returns nothing; the marker lives until the context/fiber is disposed.
+ */
+export function provideSkillRootReady(ctx: Context): void {
+  if (READY_PROVIDED.has(ctx)) return
+  ctx.provide('evolutionSkillRootReady', { oldRoot: '', newRoot: '', moved: 0, skipped: true })
+  READY_PROVIDED.add(ctx)
+}
+
 export function provideActivationReady(ctx: Context, ready: EvolutionActivationReady = LEGACY_SETTLED): void {
   ctx.provide('evolutionActivationReady', ready)
+  provideSkillRootReady(ctx)
 }
 
 /**

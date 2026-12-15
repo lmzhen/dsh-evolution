@@ -1,4 +1,3 @@
-import { inject as injectGenerated } from './index.inject.generated.ts'
 /**
  * Stage/pending write approval for self-evolution mutations.
  *
@@ -27,7 +26,7 @@ import { join } from 'node:path'
 // v43 FLOW2-1: the orphan criterion needs ONE liveness rule. G2 S4 retired the io write-lock
 // protocol this grammar was borrowed from, so the claim-id grammar and its pid probe live HERE —
 // the only remaining user — instead of keeping a lock parser alive in core for a non-lock caller.
-import { clampOnce, evolutionHome, unwrapLive, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { clampOnce, evolutionHome, unwrapLive, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import z from '@deepseek-ai/schemastery'
 import type { PendingKind, PendingRecord, PendingStatus } from '@deepseek-ai/dsh-evolution-core/state'
 import type { EvolutionState } from '@deepseek-ai/dsh-evolution-core/state'
@@ -273,7 +272,7 @@ export interface ApprovalDecision {
  * drifted — the learning-graph one omitted isEnabled, commands' used a wider
  * status union). Optional members stay optional: capabilities that need the
  * fail-closed distinction read `isEnabled`, others may ignore it. */
-export type ApprovalLike = {
+export type ApprovalContract = {
   request(input: ApprovalRequest): Promise<ApprovalDecision>
   run(kind: PendingKind, args: unknown, intent?: { interface: 'background_review' }): Promise<{ ok: boolean; message: string }>
   hasRunner(kind: PendingKind): boolean
@@ -313,7 +312,7 @@ export type ApprovalLike = {
  * `effectiveSessionPolicy` only), so the former "ONE shared shape" docblock
  * overstated its reach. `config` stays optional-typed at the READ sites
  * because the runtime platform service can be a bare stub without it. */
-interface ApprovalPolicyLike {
+interface ApprovalPolicyProbe {
   overrideOf(session: unknown): 'ask' | 'never' | undefined
   config: { policy?: 'ask' | 'never' }
 }
@@ -323,13 +322,13 @@ interface ApprovalPolicyLike {
  * available — callers keep their previous behavior. Single source (G4.8,
  * F-341): the model tools each copied this helper; it lives here now. */
 export function effectiveSessionPolicy(ctx: Context, session: unknown): 'ask' | 'never' | undefined {
-  const approval = optionalPort(ctx, 'approval') as ApprovalPolicyLike | undefined
+  const approval = optionalPort(ctx, 'approval') as ApprovalPolicyProbe | undefined
   if (!approval || session === undefined) return undefined
   // v20 (B-1): same optional-shape read as `deriveSessionPolicy` below — the
   // config field is optional at runtime (a bare platform stub), and the
   // former direct `approval.config.policy` deref turned a stub into a
   // TypeError on every caller (each /graph write probes this helper).
-  return approval.overrideOf(session) ?? (approval as Partial<ApprovalPolicyLike>).config?.policy ?? 'ask'
+  return approval.overrideOf(session) ?? (approval as Partial<ApprovalPolicyProbe>).config?.policy ?? 'ask'
 }
 
 declare module '@deepseek-ai/cordis' {
@@ -369,7 +368,7 @@ export interface Config {
 }
 
 export class EvolutionApproval extends Service {
-  static inject = injectGenerated
+  static inject = ['evolutionState']
   // No `Schema<Config>` annotation: a row carrying a `.volatile()` field does not satisfy it under
   // exactOptionalPropertyTypes (the schema's output type is required and the interface's property is
   // optional) — every other volatile-bearing row in the family declares the schema unannotated.
@@ -444,8 +443,8 @@ export class EvolutionApproval extends Service {
   }
 
   /** A2: a durable executed marker is the cross-process idempotency barrier for one pending id. */
-  private approvalIo(): EvolutionIoLike | undefined {
-    const registry = optionalPort(this.ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+  private approvalIo(): EvolutionIo | undefined {
+    const registry = optionalPort(this.ctx, 'evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
     if (registry === undefined) return undefined
     try { return registry.provider() } catch { return undefined }
   }
@@ -923,9 +922,9 @@ export class EvolutionApproval extends Service {
     // available; only the no-session config fallback stays local.
     const viaSession = effectiveSessionPolicy(this.ctx, session)
     if (viaSession !== undefined) return viaSession
-    const platformApproval = optionalPort(this.ctx, 'approval') as ApprovalPolicyLike | undefined
+    const platformApproval = optionalPort(this.ctx, 'approval') as ApprovalPolicyProbe | undefined
     if (!platformApproval) return undefined
-    return (platformApproval as Partial<ApprovalPolicyLike>).config?.policy ?? 'ask'
+    return (platformApproval as Partial<ApprovalPolicyProbe>).config?.policy ?? 'ask'
   }
 
   /** v43 FLOW2-1: a claim id that CARRIES its holder pid — `claimHolderPid` reads

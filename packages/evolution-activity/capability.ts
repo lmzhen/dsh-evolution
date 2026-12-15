@@ -29,7 +29,7 @@ export default {
       clientSeats: [],
     },
     'evolution-learning-graph': {
-      requires: [],
+      requires: ['evolutionSkillRootReady'],
       optional: {
         'commands': { policy: 'optional-degraded', reason: 'commands is an optional probe in this row', severity: 'info' },
         'evolutionApproval': { policy: 'optional-degraded', reason: 'evolutionApproval is an optional probe in this row', severity: 'info' },

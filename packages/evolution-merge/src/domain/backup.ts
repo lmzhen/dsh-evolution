@@ -19,7 +19,7 @@
  * fs call left is the read-only bit of a backup copy, owned by
  * `chmodReadOnly` in `pre-1b-backup.ts`.
  */
-import { transactIo, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { transactIo, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { v2BackupPath } from './state-bootstrap.ts'
 import { chmodReadOnly, createPre1bBackup } from './pre-1b-backup.ts'
 import { backupOpsEpoch, restoreOpsBackup } from './ops-backup.ts'
@@ -34,11 +34,11 @@ export type BackupEpochResult =
   | { readonly ok: false; readonly kind: BackupEpochKind; readonly code: string; readonly message: string }
 
 export type BackupEpochRequest =
-  | { readonly kind: 'v2'; readonly io: EvolutionIoLike; readonly home: string; readonly stateText: string }
-  | { readonly kind: 'pre-1b'; readonly io: EvolutionIoLike; readonly home: string; readonly at?: string }
+  | { readonly kind: 'v2'; readonly io: EvolutionIo; readonly home: string; readonly stateText: string }
+  | { readonly kind: 'pre-1b'; readonly io: EvolutionIo; readonly home: string; readonly at?: string }
   | {
     readonly kind: 'ops'
-    readonly io: EvolutionIoLike
+    readonly io: EvolutionIo
     readonly home: string
     readonly outDir: string
     readonly quiesce: string

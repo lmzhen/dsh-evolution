@@ -28,7 +28,7 @@ export interface StubSessionEvent {
 }
 
 /** The stub shape this decorator accepts (any object literal a spec already builds). */
-interface StubLike {
+interface ProjectableSession {
   snapshotEvents?: () => readonly Record<string, unknown>[]
 }
 
@@ -50,7 +50,7 @@ export function stubLog(session: object): readonly StubSessionEvent[] {
  * @param stub - the spec's session literal.
  * @returns the same object, now projectable.
  */
-export function projectable<T extends StubLike>(stub: T): T {
+export function projectable<T extends ProjectableSession>(stub: T): T {
   const log: StubSessionEvent[] = (stub.snapshotEvents?.() ?? []).map((event, index) => ({
     // A frame without a string `type` folds as "nothing this family reads", which is what an
     // unknown platform type does too — the decorator never invents a type for it.

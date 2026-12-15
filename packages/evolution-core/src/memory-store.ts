@@ -4,7 +4,7 @@
  */
 
 import { basename, join } from 'node:path'
-import { nodeEvolutionIo, TransactionNotInvokedError, type EvolutionIoLike } from './io.ts'
+import { nodeEvolutionIo, TransactionNotInvokedError, type EvolutionIo } from './io.ts'
 import { transactFenced } from './json-sidecar.ts'
 import { resolveStoreService, type StoreService, type StoreServiceSource } from './store/service.ts'
 import { evolutionRoot } from './state-store.ts'
@@ -137,7 +137,7 @@ export interface MemoryFence {
 /**
  * SYS-G4-R7: one memory document as a DOMAIN medium.
  *
- * The memory store used to receive an `EvolutionIoLike` wrapper that mapped
+ * The memory store used to receive an `EvolutionIo` wrapper that mapped
  * `MEMORY.md`/`USER.md` into MVCC domains — a second thirteen-method IO
  * implementation. It only needs these five operations, so it takes them
  * explicitly: the file medium (legacy homes, the default) and the v2
@@ -157,7 +157,7 @@ export interface MemoryDocumentMedium {
 }
 
 /** The file medium: the historical document file through the family IO seam. */
-export function fileMemoryMedium(io: EvolutionIoLike, path: string, fence?: MemoryFence | undefined): MemoryDocumentMedium {
+export function fileMemoryMedium(io: EvolutionIo, path: string, fence?: MemoryFence): MemoryDocumentMedium {
   return {
     label: path,
     size: async () => io.size === undefined ? null : await io.size(path),
@@ -223,7 +223,7 @@ export function storeMemoryMedium(service: StoreServiceSource, domain: 'memoryFi
 }
 
 /** The two memory documents' media (the constructor's default: both files). */
-export function fileMemoryMediums(io: EvolutionIoLike, root: string, fence?: MemoryFence | undefined): { memory: MemoryDocumentMedium; user: MemoryDocumentMedium } {
+export function fileMemoryMediums(io: EvolutionIo, root: string, fence?: MemoryFence): { memory: MemoryDocumentMedium; user: MemoryDocumentMedium } {
   return {
     memory: fileMemoryMedium(io, fileFor(root, 'memory'), fence),
     user: fileMemoryMedium(io, fileFor(root, 'user'), fence),
@@ -248,7 +248,7 @@ export interface MemoryStoreOptions {
   addDatePrefix?: boolean
   root?: string
   maxConsolidationFailures?: number
-  io?: EvolutionIoLike
+  io?: EvolutionIo
   /** SYS-G4-R7: the two documents' media; omitted builds the file medium. */
   mediums?: { readonly memory?: MemoryDocumentMedium | undefined; readonly user?: MemoryDocumentMedium | undefined } | undefined
   /** Optional shared family fence; all single-file RMWs run inside it. */
@@ -260,7 +260,7 @@ export interface MemoryStoreOptions {
   threatExemptLabels?: readonly string[]
 }
 
-export type { EvolutionIoLike }
+export type { EvolutionIo }
 
 export class MemoryStore {
   readonly memoryLimit: number
@@ -270,7 +270,7 @@ export class MemoryStore {
   readonly addDatePrefix: boolean
   readonly root: string
   private readonly maxFailures: number
-  private readonly io: EvolutionIoLike
+  private readonly io: EvolutionIo
   /** SYS-G4-R7: the two documents' domain media (file by default, store under v2). */
   private readonly mediums: { readonly memory: MemoryDocumentMedium; readonly user: MemoryDocumentMedium }
   /** V10-03 (P2-18): see MemoryStoreOptions.threatExemptLabels. */
@@ -877,4 +877,4 @@ export class MemoryStore {
   }
 }
 
-export { checkMemoryOperation, type MemoryOperationLike } from './memory-validation.ts'
+export { checkMemoryOperation, type MemoryOperationInput } from './memory-validation.ts'

@@ -1,9 +1,9 @@
 // @tier fast
 import { describe, expect, it } from 'vitest'
 import { UnitKernel, type MutationSnapshotPort } from '../src/unit-kernel.ts'
-import type { EvolutionIoLike } from '../src/io.ts'
+import type { EvolutionIo } from '../src/io.ts'
 
-class MemoryIo implements EvolutionIoLike {
+class MemoryIo implements EvolutionIo {
   readonly files = new Map<string, string>()
   async readText(path: string): Promise<string | null> { return this.files.get(path) ?? null }
   async writeText(path: string, content: string): Promise<void> { this.files.set(path, content) }

@@ -91,7 +91,7 @@ memory 工具 / /graph memory edit
 模型能写：
 
 - `MEMORY.md` / `USER.md`（经 memory 工具）。
-- `skills/`（经 skill_manage / graph / merge 的受控路径）。
+- `evolution/skills/`（经 skill_manage / graph / merge 的受控路径；旧 `skills/` 留给平台 native）。
 
 模型不能写：
 
@@ -106,7 +106,7 @@ policy 的 `tools.guard` 只拦 6 个控制键；threat 只扫描 memory/skill �
 | 文件 | 作用 |
 |---|---|
 | `memories/MEMORY.md` / `USER.md` | 记忆/画像 |
-| `skills/` + `.history/` + `.usage.json` | 技能树、版本、用量 |
+| `evolution/skills/` + `.history/` + `.usage.json` | 家族技能树、版本、用量；旧 `skills/` 为平台 native |
 | `evolution/events.json` | 自进化时间线 |
 | `evolution/review-state.json` | 审查计数 |
 | `evolution/activity.json` | 计划执行结果 |

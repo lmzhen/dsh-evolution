@@ -42,7 +42,7 @@ import { randomUUID } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { clampedNumber } from './numeric.ts'
 import { isProcessAlive, transactIo } from './io.ts'
-import type { EvolutionIoLike } from './io.ts'
+import type { EvolutionIo } from './io.ts'
 import type { RunOutcome } from './contract.ts'
 import { guardLegacyActivation } from './store/activation-guard.ts'
 import { type DomainCodec, type StoreService } from './store/service.ts'
@@ -216,7 +216,7 @@ export function parseRunIndexDocument(text: string | null): RunIndexDocument {
 
 /** Options for {@link newRunRegistry}. */
 export interface RunRegistryOptions {
-  io: EvolutionIoLike
+  io: EvolutionIo
   /** Evolution home (`evolutionHome()`); the index lives at `<home>/runs.json`. */
   home: string
   /** Warn channel for a failed index write (the run itself is unaffected). */

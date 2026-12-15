@@ -13,7 +13,7 @@
  *   expect(await res.json()).toMatchObject({ ok: true })
  */
 import type { Context } from '@deepseek-ai/cordis'
-import type { ConnectionFetchRouteLike } from '@deepseek-ai/dsh-evolution-platform/http-routes'
+import type { ConnectionFetchRoute } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 
 export interface HostConnectionOptions {
@@ -31,7 +31,7 @@ export interface HostCallInit {
 
 /** The fake carrier: register() collects routes; dispatch() reproduces the platform's selection. */
 export class HostConnectionHarness {
-  readonly routes: ConnectionFetchRouteLike[] = []
+  readonly routes: ConnectionFetchRoute[] = []
   readonly paths: string[] = []
   readonly released: string[] = []
   readonly allowsRemoteAuthorities: boolean
@@ -46,13 +46,13 @@ export class HostConnectionHarness {
   install(ctx: Context): this {
     const service = {
       allowsRemoteAuthorities: this.allowsRemoteAuthorities,
-      fetch: { register: (route: ConnectionFetchRouteLike) => this.register(route) },
+      fetch: { register: (route: ConnectionFetchRoute) => this.register(route) },
     }
     ;(ctx as unknown as { provide(name: string, value: unknown): void }).provide('connection', service)
     return this
   }
 
-  private register(route: ConnectionFetchRouteLike): () => Promise<void> {
+  private register(route: ConnectionFetchRoute): () => Promise<void> {
     if (this.routes.some(candidate => candidate.path === route.path)) {
       throw new Error('duplicate exact route: ' + route.path)
     }
@@ -129,7 +129,7 @@ export class HostConnectionHarness {
  */
 export async function mountHostRoutes(
   ctx: Context,
-  build: (audit: import('@deepseek-ai/dsh-evolution-platform/http-routes').DecisionAudit) => readonly ConnectionFetchRouteLike[],
+  build: (audit: import('@deepseek-ai/dsh-evolution-platform/http-routes').DecisionAudit) => readonly ConnectionFetchRoute[],
   options: HostConnectionOptions = {},
 ): Promise<HostConnectionHarness> {
   const harness = new HostConnectionHarness(options)

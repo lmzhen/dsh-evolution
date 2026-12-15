@@ -2,12 +2,12 @@
  * scan command wiring: the registry/report shell around runScan.
  * Pair/approve/resume commands get their own thin wrappers on the same shell.
  */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { runScan, type ScanPorts } from './scan-run.ts'
 import { withMergeRun, type MergeRegistryPort, type WithMergeRunResult } from './run-shell.ts'
 
 export interface RunScanCommandOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly fence?: { run<T>(body: () => Promise<T>): Promise<T> }
   readonly home: string
   readonly registry: MergeRegistryPort

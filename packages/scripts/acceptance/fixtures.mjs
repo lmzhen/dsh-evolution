@@ -41,13 +41,13 @@ export function rowIdOf(a, b) {
 
 /** Write one managed skill with a stable, non-trivial body. */
 export async function writeManagedSkill(home, name, body) {
-  const dir = join(home, 'skills', name)
+  const dir = join(home, 'evolution', 'skills', name)
   await mkdir(dir, { recursive: true })
   const text = body ?? '---\nname: ' + name + '\ndescription: G0 acceptance fixture for merge pending/approve/reject.\nwhenToUse: Use only in the G0 acceptance profile.\nversion: 0.1.0\nauthor: Hermes\n---\n\n# ' + name + '\n\nAcceptance fixture for merge pending/approve/reject.\n'
   await writeFile(join(dir, 'SKILL.md'), text)
   await writeFile(join(dir, MANAGED_MARKER), '')
   const hash = createHash('sha256').update(text).digest('hex')
-  const historyRoot = join(home, 'skills', '.history')
+  const historyRoot = join(home, 'evolution', 'skills', '.history')
   await mkdir(join(historyRoot, 'blobs'), { recursive: true })
   await writeFile(join(historyRoot, 'blobs', hash), text)
   const versionDir = join(historyRoot, 'skills', name)
@@ -65,7 +65,7 @@ export async function writeManagedSkill(home, name, body) {
       chars: text.length,
     }],
   }, null, 2) + '\n')
-  const usagePath = join(home, 'skills', '.usage.json')
+  const usagePath = join(home, 'evolution', 'skills', '.usage.json')
   const map = await readJson(usagePath, {})
   if (map[name] === undefined) {
     map[name] = {
@@ -126,11 +126,11 @@ export async function seedPendingMerge(home, { a, b, target = a, now = new Date(
 
 /** Write an archived skill marker plus a real usage archived_at. */
 export async function seedArchivedUsage(home, name, archivedAt, reason = 'G0 acceptance fixture archive') {
-  const archiveDir = join(home, 'skills', '.archive', name)
+  const archiveDir = join(home, 'evolution', 'skills', '.archive', name)
   await mkdir(archiveDir, { recursive: true })
   await writeFile(join(archiveDir, '.archive-name'), name + '\n')
   await writeFile(join(archiveDir, '.archive-reason'), reason + '\n')
-  const usagePath = join(home, 'skills', '.usage.json')
+  const usagePath = join(home, 'evolution', 'skills', '.usage.json')
   const map = await readJson(usagePath, {})
   map[name] = {
     created_by: null, use_count: 0, view_count: 0, patch_count: 0,

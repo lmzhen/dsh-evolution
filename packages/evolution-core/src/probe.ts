@@ -9,14 +9,14 @@
  * unverifiable): constructors are prefixed so the type can never be confused
  * with a value, and only `present` yields a value.
  */
-import type { EvolutionIoLike } from './io.ts'
+import type { EvolutionIo } from './io.ts'
 
 /**
  * The io surface the three-state probes actually use: three READS. Narrowing it here is deliberate -
- * a probe cannot write, and typing these parameters as the full `EvolutionIoLike` made every read-only
+ * a probe cannot write, and typing these parameters as the full `EvolutionIo` made every read-only
  * caller (e.g. reachability.ts) fail to compile for a capability it must not have.
  */
-export type ProbeIo = Pick<EvolutionIoLike, 'list' | 'readText' | 'mtime'>
+export type ProbeIo = Pick<EvolutionIo, 'list' | 'readText' | 'mtime'>
 
 export type Probe<T> =
   | { kind: 'present'; value: T }
@@ -136,7 +136,7 @@ export function declaredReportStamp(parsed: unknown): number | null {
  * @param parsed - the already-parsed report.
  * @returns epoch milliseconds, or null.
  */
-export async function reportTime(io: EvolutionIoLike, path: string, parsed: unknown): Promise<number | null> {
+export async function reportTime(io: EvolutionIo, path: string, parsed: unknown): Promise<number | null> {
   const declared = declaredReportStamp(parsed)
   if (declared !== null) return declared
   const probe = await probeMtime(io, path)

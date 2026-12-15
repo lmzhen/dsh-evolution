@@ -5,12 +5,13 @@
 
 import { onEvent, optionalPort, spawnAdvisory, suppressAutoSettings, systemPromptPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import type { Context, Volatile } from '@deepseek-ai/cordis'
-import { effectiveSessionPolicy, type ApprovalLike } from '@deepseek-ai/dsh-evolution-approval'
+import { effectiveSessionPolicy, type ApprovalContract } from '@deepseek-ai/dsh-evolution-approval'
 import z from '@deepseek-ai/schemastery'
 import { registerEvolutionTool } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { defineTool } from '@deepseek-ai/dsh-evolution-platform/values'
 import type {} from '../index.ts'
 import { checkMemoryOperation, clampedNumber, unwrapLive, MEMORY_GUIDANCE_SECTION_ORDER, payloadText, truncateGraphemes, MEMORY_ENTRY_PREVIEW_GRAPHEMES } from '@deepseek-ai/dsh-evolution-core'
+import { isInactivePresetSession } from '@deepseek-ai/dsh-evolution-core/runtime'
 import { resolveExecOrigins } from '@deepseek-ai/dsh-evolution-core/skills'
 
 export const name = 'tool-memory'
@@ -19,7 +20,7 @@ export const name = 'tool-memory'
 const DEFAULT_ENTRY_PREVIEW_CHARS = MEMORY_ENTRY_PREVIEW_GRAPHEMES
 
 
-export { inject } from './index.inject.generated.ts'
+export const inject = ['tools', 'memory']
 
 /**
  * System-prompt memory guidance, aligned with Hermes `MEMORY_GUIDANCE`.
@@ -68,13 +69,13 @@ export const MEMORY_TOOL_DESCRIPTION =
   + 'completed-work logs, temporary TODO state. Those belong to the session '
   + 'log, not memory. Reusable procedures belong in a skill, not memory.'
 
-// 0.3.19 (W1.2): ApprovalLike is imported from evolution-approval (the one
+// 0.3.19 (W1.2): ApprovalContract is imported from evolution-approval (the one
 // authoritative consumer shape) instead of this local view. 0.3.23 (G4.8,
 // F-341): effectiveSessionPolicy is imported there too — the local copy is gone.
 
 type MemoryAction = 'add' | 'replace' | 'remove'
 
-interface MemoryOperationLike {
+interface MemoryWriteOperation {
   action: MemoryAction
   facts?: string | undefined
   content?: string | undefined
@@ -86,7 +87,7 @@ interface MemoryWriteArgs {
   action?: MemoryAction | undefined
   facts?: string | undefined
   old_text?: string | undefined
-  operations?: MemoryOperationLike[] | undefined
+  operations?: MemoryWriteOperation[] | undefined
 }
 
 /** G3/S3.2: `memoryEnabled` stays a deployment switch on purpose — it decides whether the
@@ -169,14 +170,14 @@ export async function apply(ctx: Context, rawConfig: Config = {}): Promise<void>
     ctx.effect(() => systemPrompt.section({
       name: 'evolution:memory-guidance',
       order: MEMORY_GUIDANCE_SECTION_ORDER,
-      text: MEMORY_GUIDANCE,
+      text: (context) => isInactivePresetSession(context.session) ? '' : MEMORY_GUIDANCE,
       interpolate: false,
     }), 'tool-memory.memory-guidance')
     if (systemPrompt.context !== undefined) {
       ctx.effect(() => systemPrompt.context!({
         name: 'evolution:memory-snapshot',
         order: 150,
-        text: () => snapshotText,
+        text: (context) => isInactivePresetSession(context.session) ? '' : snapshotText,
         interpolate: false,
       }), 'tool-memory.memory-snapshot')
     }
@@ -390,7 +391,7 @@ export async function apply(ctx: Context, rawConfig: Config = {}): Promise<void>
         // `stageForeground: false`, executing without staging at all.
         const origin = resolveExecOrigins(exec).approval
         const sessionPolicy = effectiveSessionPolicy(ctx, exec.agent?.session)
-        const approval = optionalPort(ctx, 'evolutionApproval') as ApprovalLike | undefined
+        const approval = optionalPort(ctx, 'evolutionApproval') as ApprovalContract | undefined
         if (approval) {
           const decision = await approval.request({
             kind: 'memory',
@@ -429,7 +430,7 @@ export async function apply(ctx: Context, rawConfig: Config = {}): Promise<void>
   }
 
   ctx.inject(['evolutionApproval'], (approvalCtx) => {
-    const approval = (approvalCtx as unknown as { evolutionApproval: ApprovalLike }).evolutionApproval
+    const approval = (approvalCtx as unknown as { evolutionApproval: ApprovalContract }).evolutionApproval
     // S1-B3: the runner exists in BOTH modes — replay when enabled, an explicit
     // refusal when disabled — so a staged write can never become an unresolvable
     // pending record ("No replay runner registered" bounce).

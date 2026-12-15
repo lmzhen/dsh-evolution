@@ -13,7 +13,7 @@
  * Sunset 0.67: delete the compatibility view with the legacy surface.
  */
 import { join } from 'node:path'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import {
   MERGE_STATE_VERSION,
   type MergeQueue,
@@ -63,7 +63,7 @@ const emptyV4 = { schemaVersion: 4 as const, rows: [] as readonly V4Row[] }
  * @param home - evolution home root.
  * @returns the V4 rows, or the legacy marker when the file is pre-v4.
  */
-export async function loadMergeStateV4(io: EvolutionIoLike, home: string): Promise<LoadMergeStateV4Result> {
+export async function loadMergeStateV4(io: EvolutionIo, home: string): Promise<LoadMergeStateV4Result> {
   let raw: string | null = null
   try {
     raw = await io.readText(mergeStatePath(home))
@@ -89,7 +89,7 @@ export async function loadMergeStateV4(io: EvolutionIoLike, home: string): Promi
 }
 
 /** Pre-v4 read-only bridge (sunset 0.67). Byte-identical to the pre-S1 read. */
-async function loadMergeLegacyState(io: EvolutionIoLike, home: string): Promise<LoadMergeStateResult> {
+async function loadMergeLegacyState(io: EvolutionIo, home: string): Promise<LoadMergeStateResult> {
   let raw: string | null = null
   try {
     raw = await io.readText(mergeStatePath(home))
@@ -118,7 +118,7 @@ export interface LoadMergeStateResult {
  * @param home - evolution home root.
  * @returns the legacy `MergeState` view plus the same notes as before.
  */
-export async function loadMergeState(io: EvolutionIoLike, home: string): Promise<LoadMergeStateResult> {
+export async function loadMergeState(io: EvolutionIo, home: string): Promise<LoadMergeStateResult> {
   const internal = await loadMergeStateV4(io, home)
   if (internal.kind === 'v4') {
     return {
@@ -139,12 +139,12 @@ export async function loadMergeState(io: EvolutionIoLike, home: string): Promise
  * @param queue - optional queue filter derived from the V4 state.
  * @returns the V4 rows.
  */
-export async function rowsOfV4(io: EvolutionIoLike, home: string, queue?: MergeQueue): Promise<readonly V4Row[]> {
+export async function rowsOfV4(io: EvolutionIo, home: string, queue?: MergeQueue): Promise<readonly V4Row[]> {
   const internal = await loadMergeStateV4(io, home)
   const rows = internal.ok ? internal.state.rows : []
   return queue === undefined ? rows : rows.filter(row => queueOf(row.state) === queue)
 }
-export async function rowsOf(io: EvolutionIoLike, home: string, queue?: MergeQueue): Promise<readonly MergeRow[]> {
+export async function rowsOf(io: EvolutionIo, home: string, queue?: MergeQueue): Promise<readonly MergeRow[]> {
   const loaded = await loadMergeState(io, home)
   return queue === undefined ? loaded.state.rows : loaded.state.rows.filter(row => row.queue === queue)
 }

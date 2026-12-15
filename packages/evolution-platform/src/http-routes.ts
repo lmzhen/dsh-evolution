@@ -14,7 +14,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { EvolutionPlatform } from './service.ts'
 import { connectionPort } from './connection.ts'
-import type { ConnectionPort } from './contract/index.ts'
+import type { ConnectionPort, ConnectionRoute } from './contract/index.ts'
 
 /** Local record guard: the transport layer imports nothing from the kernel. */
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -63,9 +63,8 @@ export interface HostRouteSpec {
   readonly requestBody: 'buffered' | 'streaming'
 }
 
-export interface ConnectionFetchRouteLike extends HostRouteSpec {
-  fetch(request: Request): Promise<Response>
-}
+/** One host route as the connection fetch registry sees it (fetch is the contract shape). */
+export type ConnectionFetchRoute = HostRouteSpec & Pick<ConnectionRoute, 'fetch'>
 
 export interface DecisionAudit {
   readonly channel: 'connection.fetch' | 'command'
@@ -141,7 +140,7 @@ interface InjectingContext {
  */
 export function registerHostRoutes(
   owner: Context,
-  build: (audit: DecisionAudit) => readonly ConnectionFetchRouteLike[],
+  build: (audit: DecisionAudit) => readonly ConnectionFetchRoute[],
 ): void {
   const injecting = owner as unknown as Partial<InjectingContext>
   if (typeof injecting.inject !== 'function') throw new Error('host routes require a context that owns inject()')

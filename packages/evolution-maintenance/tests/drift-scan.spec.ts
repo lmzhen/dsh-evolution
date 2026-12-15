@@ -1,10 +1,10 @@
 // @tier fast
 import { describe, expect, it } from 'vitest'
 import { computeDriftSignals } from '@deepseek-ai/dsh-evolution-core'
-import { snapshotFromLibrary, type SkillLibraryLike } from '../src/index.ts'
+import { snapshotFromLibrary, type SkillLibraryReader } from '../src/index.ts'
 
 describe('snapshotFromLibrary', () => {
-  const library: SkillLibraryLike = {
+  const library: SkillLibraryReader = {
     async list() {
       return [{ name: 'align-test-ops' }, { name: 'solo' }]
     },
@@ -40,7 +40,7 @@ describe('snapshotFromLibrary', () => {
   })
 
   it('scans support files from their own base and carries the completeness verdict', async () => {
-    const pointed: SkillLibraryLike = {
+    const pointed: SkillLibraryReader = {
       async list() {
         return [{ name: 's' }]
       },

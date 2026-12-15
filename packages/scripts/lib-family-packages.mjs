@@ -64,7 +64,7 @@ export const NON_PACKAGE_DIRS = new Set([
  * `node_modules/` are the only directories it carries. Everything else (a platform grouping
  * directory, a scratch tree) is scaffolding or residue, and a release must not be cut from a tree
  * that carries it. Dot-directories are exempt by the caller (`.git`, `.github`). */
-export const ROOT_NON_PACKAGE_DIRS = new Set(['packages', 'docs', 'node_modules', 'upstream'])
+export const ROOT_NON_PACKAGE_DIRS = new Set(['packages', 'docs', 'decisions', 'node_modules', 'upstream'])
 
 /**
  * Is this directory excluded from publication by its NAME alone?

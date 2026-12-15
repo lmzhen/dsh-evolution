@@ -7,6 +7,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { EvolutionLlm } from '../src/runtime/llm.ts'
 import { EvolutionPlatform } from '../src/runtime/platform.ts'
 import { EvolutionProjections } from '../src/runtime/projections.ts'
@@ -58,6 +59,7 @@ describe('platform port lifecycle', () => {
 
   it('attaches projections when the registry mounts after the service', async () => {
     const ctx = new Context()
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(EvolutionPlatform)
     await ctx.plugin(EvolutionProjections)
     const projections = ctx.get('evolutionProjections') as EvolutionProjections

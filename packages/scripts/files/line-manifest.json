@@ -1,5 +1,5 @@
 {
-  "pin": "b87702c81",
+  "pin": "dbc6f3f4f",
   "bed": {
     "mono": "overlay"
   },
@@ -320,11 +320,6 @@
       "relPath": "packages/evolution/evolution-platform/src/values.ts"
     },
     {
-      "id": "@deepseek-ai/dsh-evolution-platform/review-child",
-      "kind": "evo-src-subpath",
-      "relPath": "packages/evolution/evolution-platform/src/review-child.ts"
-    },
-    {
       "id": "@deepseek-ai/dsh-evolution-platform/contract",
       "kind": "evo-src-subpath",
       "relPath": "packages/evolution/evolution-platform/src/contract/index.ts"
@@ -353,6 +348,11 @@
       "id": "@deepseek-ai/dsh-evolution-skill-discovery",
       "kind": "evo-src",
       "relPath": "packages/evolution/evolution-skill-discovery"
+    },
+    {
+      "id": "@deepseek-ai/dsh-evolution-skill-discovery/migration",
+      "kind": "evo-src-subpath",
+      "relPath": "packages/evolution/evolution-skill-discovery/src/migration-entry.ts"
     },
     {
       "id": "@deepseek-ai/dsh-evolution-skill-discovery/catalog",

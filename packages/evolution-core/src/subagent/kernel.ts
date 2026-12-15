@@ -5,7 +5,7 @@ import type { SessionId } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type { EvolutionPlatform } from '../runtime/platform.ts'
 import { ensureRestrictedPreset } from '../composition/ensure.ts'
 import { probeChannelState } from './readiness.ts'
-import { abortLink, createSubagentRun, textOfValue, type ActivationLike, type SubagentRun } from './run.ts'
+import { abortLink, createSubagentRun, textOfValue, type SubagentActivation, type SubagentRun } from './run.ts'
 import type {
   ChannelKind,
   ChannelOutcome,
@@ -115,7 +115,7 @@ export function createSubagentKernel(ctx: Context): SubagentChannel {
         ...(spec.maxDepth !== undefined ? { maxDepth: spec.maxDepth } : {}),
         ...(spec.agentOptions !== undefined ? { agentOptions: spec.agentOptions } : {}),
         signal: link.controller.signal,
-      }) as ActivationLike
+      }) as SubagentActivation
       return { ok: true, run: createSubagentRun(ctx, spec.parent, spec.label, activation), link, platform: prepared.platform }
     } catch (error) {
       link.cleanup()

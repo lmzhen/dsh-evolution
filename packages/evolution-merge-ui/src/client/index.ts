@@ -1,16 +1,15 @@
 /** Browser half: one read-only merge view inside the shared evolution workbench. */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import { createElement, type ReactNode } from 'react'
-import { panelWorkspaceId, registerSurface } from '@deepseek-ai/dsh-evolution-client-kit'
+import { panelSessionId, panelWorkspaceId, registerSurface } from '@deepseek-ai/dsh-evolution-client-kit'
 import * as api from './api.ts'
 import { PANEL_ID, PANEL_ORDER } from './ids.ts'
 import { NS, dictionaries } from './messages.ts'
 import { MergePanel, type MergeFace } from './Panel.ts'
 import { MergeStore, type MergeSource } from './MergeStore.ts'
 import { CSS, CSS_TAG_ID } from './styles.ts'
-import { currentSessionId } from './session.ts'
 
-export { inject } from './index.inject.generated.ts'
+export const inject = ['slots', 'sessions', 'locale']
 
 /** The active tab mounts the panel; an inactive tab must not run its host reads or focus listeners. */
 export function MergeView(props: MergeFace & { activeView?: string }): ReactNode {
@@ -40,7 +39,7 @@ export function apply(ctx: ClientContext): void {
         t,
         doctorCommand: '/evolution doctor',
               decide: async (rowId: string, verb: 'approve' | 'reject') => {
-          const sessionId = currentSessionId(ctx)
+          const sessionId = panelSessionId(ctx)
           if (sessionId === undefined) return { ok: false, message: t('session.missing'), code: 'session-missing' }
           const result = await api.decide(rowId, verb, sessionId)
           if (result.ok) return result.payload

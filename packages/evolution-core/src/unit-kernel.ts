@@ -221,7 +221,7 @@ export interface UnitKernelHooks {
 }
 
 export interface UnitKernelOptions {
-  io: import('./io.ts').EvolutionIoLike
+  io: import('./io.ts').EvolutionIo
   limits: MutationLimits
   serial?: <T>(task: () => Promise<T>) => Promise<T>
   lock?: MutationLockPort
@@ -298,7 +298,7 @@ const noLock: MutationLockPort = {
 const identitySerial = async <T>(task: () => Promise<T>): Promise<T> => await task()
 
 export class UnitKernel {
-  private readonly io: import('./io.ts').EvolutionIoLike
+  private readonly io: import('./io.ts').EvolutionIo
   private readonly limits: MutationLimits
   private readonly serial: <T>(task: () => Promise<T>) => Promise<T>
   private readonly lock: MutationLockPort
@@ -756,7 +756,7 @@ const defaultSleep = async (ms: number): Promise<void> => await new Promise(reso
  * tree lock so an ordinary skill write cannot deadlock a merge run.
  */
 export function fileMutationLock(
-  io: import('./io.ts').EvolutionIoLike,
+  io: import('./io.ts').EvolutionIo,
   root: string,
   options: FileMutationLockOptions = {},
 ): MutationLockPort {

@@ -8,16 +8,16 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, ContentBlock, SessionId, SubagentStopReason } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type { EvolutionPlatform } from '../runtime/platform.ts'
 
-export interface ActivationResultLike {
+export interface SubagentActivationResult {
   readonly output?: unknown
   readonly structured?: unknown
   readonly diagnostic?: string
   readonly stopReason: SubagentStopReason
 }
 
-export interface ActivationLike {
+export interface SubagentActivation {
   readonly childId: SessionId
-  readonly result: Promise<ActivationResultLike>
+  readonly result: Promise<SubagentActivationResult>
   dispose(): Promise<void>
 }
 
@@ -50,9 +50,8 @@ interface SubagentEndInfo {
   readonly diagnostic?: string
 }
 
-interface EventContextLike {
-  on(event: 'subagent/end', listener: (info: SubagentEndInfo) => void): () => void
-}
+/** The one optional event hook this module reads; Context owns the real signature. */
+type EventContext = Partial<Pick<Context, 'on'>>
 
 export function textOfValue(value: unknown): string {
   if (typeof value === 'string') return value
@@ -100,9 +99,9 @@ export function waitForSubagentEnd(
       cleanup()
       fn()
     }
-    const eventCtx = ctx as unknown as EventContextLike
+    const eventCtx = ctx as unknown as EventContext
     const off = typeof eventCtx.on === 'function'
-      ? eventCtx.on('subagent/end', (info) => {
+      ? eventCtx.on('subagent/end', (info: SubagentEndInfo) => {
         if (info.id !== childId) return
         finish(() => { resolve(info) })
       })
@@ -128,11 +127,11 @@ export function createSubagentRun(
   ctx: Context,
   parent: Agent,
   name: string,
-  activation: ActivationLike,
+  activation: SubagentActivation,
 ): SubagentRun {
   let disposed = false
   let pending: { readonly promise: Promise<SubagentEndInfo>; readonly cleanup: () => void; readonly controller: AbortController } | undefined
-  const map = (value: ActivationResultLike & { readonly lastAssistantMessage?: unknown }): SubagentResult => {
+  const map = (value: SubagentActivationResult & { readonly lastAssistantMessage?: unknown }): SubagentResult => {
     const output = value.output ?? value.lastAssistantMessage
     return {
       childId: activation.childId,

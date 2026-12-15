@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { nodeEvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 import { assertUnitJournalTransition, readUnitJournal, unitJournalPath, writeUnitJournal, type UnitJournal } from '../src/unit-journal.ts'
-import type { EvolutionIoLike } from '../src/io.ts'
+import type { EvolutionIo } from '../src/io.ts'
 
 it('journals monotonic phases and rejects terminal/backwards transitions', () => {
   expect(() => { assertUnitJournalTransition('prepared', 'target-pending') }).not.toThrow()
@@ -49,7 +49,7 @@ it('keeps unitId stable while the nested journal key is separate', async () => {
 it('checks the current journal phase inside transact instead of trusting a stale pre-read', async () => {
   const committed: UnitJournal = { schemaVersion: 1, unitId: 'run-race', runId: 'run-race', planDigest: 'd', target: 'alpha', sources: [], phase: 'committed', storageKey: 'k', snapshotSha256: 'c'.repeat(64), updatedAt: 1 }
   let stored = JSON.stringify(committed)
-  const io: EvolutionIoLike = {
+  const io: EvolutionIo = {
     processScope: 'single-process',
     // A deliberately stale external read: the old implementation used this value and would
     // overwrite the committed journal; the fix must only trust the value transact hands it.

@@ -38,6 +38,12 @@
       "subpath": "authority-plugin"
     },
     {
+      "row": "evolution-skill-root-migration",
+      "name": "@deepseek-ai/dsh-evolution-skill-discovery/migration",
+      "package": "evolution-skill-discovery",
+      "subpath": "migration"
+    },
+    {
       "row": "evolution-state-storage",
       "name": "@deepseek-ai/dsh-evolution-core/state/storage",
       "package": "evolution-core",

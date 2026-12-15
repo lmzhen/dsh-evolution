@@ -22,6 +22,7 @@ export default {
       },
       provides: ['evolutionProjections', 'evolutionLlm'],
       consumes: {
+        'agent/pre-step': { mode: 'waterfall', policy: 'advisory' },
         'agent-preset/selected': { mode: 'emit', policy: 'advisory' },
         'agent/created': { mode: 'serial', policy: 'advisory' },
         'agent/disposed': { mode: 'emit', policy: 'advisory' },

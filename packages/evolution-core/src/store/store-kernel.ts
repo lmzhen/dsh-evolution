@@ -12,7 +12,7 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { isRecord } from '../guards.ts'
-import type { EvolutionIoLike } from '../io.ts'
+import type { EvolutionIo } from '../io.ts'
 import {
   STORE_COMMIT_SOURCES,
   STORE_DOMAIN_IDS,
@@ -186,7 +186,7 @@ function commitPayload(commit: StoreCommit): Record<string, unknown> {
 
 /** The one read/write kernel. One instance per evolution home; all methods are stateless. */
 export class StoreKernel {
-  private readonly io: EvolutionIoLike
+  private readonly io: EvolutionIo
   private readonly fence: StoreKernelOptions['fence']
   private readonly root: string
   private readonly now: () => number

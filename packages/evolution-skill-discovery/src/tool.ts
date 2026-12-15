@@ -1,7 +1,7 @@
 import { toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { defineTool } from '@deepseek-ai/dsh-evolution-platform/values'
 import type { Context as CordisContext } from '@deepseek-ai/cordis'
-import type { Context as HostContext } from '@deepseek-ai/cordis/src/context.ts'
+import type { Context as HostContext } from '@deepseek-ai/cordis'
 
 type Context = CordisContext & HostContext
 import type { Agent } from '@deepseek-ai/dsh-evolution-platform/contract'

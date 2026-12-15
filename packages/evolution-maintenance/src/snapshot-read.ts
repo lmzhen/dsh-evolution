@@ -4,7 +4,7 @@
  * wording/localization, but can no longer disagree about WHICH cause it is.
  */
 import type { DriftSkillSnapshot } from '@deepseek-ai/dsh-evolution-core'
-import { snapshotFromLibrary, type SkillLibraryLike } from './drift-scan.ts'
+import { snapshotFromLibrary, type SkillLibraryReader } from './drift-scan.ts'
 
 export type SnapshotReadResult =
   | { readonly ok: true; readonly snapshots: readonly DriftSkillSnapshot[] }
@@ -21,7 +21,7 @@ export interface SnapshotReadOptions {
   readonly skillRoot?: string | undefined
 }
 
-export async function readSnapshotsOrExplain(library: SkillLibraryLike, options: SnapshotReadOptions = {}): Promise<SnapshotReadResult> {
+export async function readSnapshotsOrExplain(library: SkillLibraryReader, options: SnapshotReadOptions = {}): Promise<SnapshotReadResult> {
   const readFailures: string[] = []
   const snapshots = await snapshotFromLibrary(library, {
     ...(options.snapshotOptions ?? {}),

@@ -48,7 +48,7 @@ export const STORE_LEDGER: readonly StoreSpec[] = [
       // The window and the policy are two declarations on purpose: the bound is the window, and the
       // policy decides whether crossing it deletes or only reports (audit S1-01: the message promised
       // recoverability from a snapshot chain that is five deep).
-      { kind: 'inline', file: 'packages/evolution-core/src/skill-store.ts', contains: 'ARCHIVE_RETENTION_DAYS = 365', value: '365 days' },
+      { kind: 'inline', file: 'packages/evolution-core/src/skill-store-contract.ts', contains: 'archiveRetentionDays', value: '365 days' },
       { kind: 'named', module: 'evolution-core/src/limits.ts', name: 'DEFAULT_ARCHIVE_RETENTION_POLICY', value: 'report' },
     ],
   },
@@ -60,7 +60,7 @@ export const STORE_LEDGER: readonly StoreSpec[] = [
     cutoff: 'oldest snapshot beyond the keep window',
     trigger: 'run-end',
     artifact: 'snapshot count and total bytes',
-    declare: [{ kind: 'inline', file: 'packages/evolution-core/src/skill-store.ts', contains: 'retainSnapshots(5)', value: '5' }],
+    declare: [{ kind: 'inline', file: 'packages/evolution-core/src/skill-snapshot.ts', contains: 'retainSnapshots(5)', value: '5' }],
   },
   {
     id: 'skill-versions',

@@ -67,7 +67,7 @@ function shell(options: { seat?: ReturnType<typeof seat> | undefined } = {}): {
     slots: {
       inject: (name: string, callback: () => Generator<unknown, void, unknown>) => {
         injected.push(name)
-        if (name !== 'settings.section' && name !== 'plugins.detail.section') throw new Error('unexpected slot injection: ' + name)
+        if (name !== 'settings.section' && name !== 'settings.section.icon' && name !== 'plugins.detail.section') throw new Error('unexpected slot injection: ' + name)
         for (const _entry of callback()) { /* registrations are recorded by register() */ }
       },
       register: (options: Record<string, unknown>, component: unknown) => {

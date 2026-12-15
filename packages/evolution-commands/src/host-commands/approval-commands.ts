@@ -3,7 +3,7 @@
  * They share one context; the parser and the handler table stay in index.ts until D3 moves them.
  * @module evolution-commands/src/host-commands/approval-commands
  */
-import type { ApprovalLike } from '@deepseek-ai/dsh-evolution-approval'
+import type { ApprovalContract } from '@deepseek-ai/dsh-evolution-approval'
 import type { CommandResult } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type { HostLocale } from '@deepseek-ai/dsh-evolution-core'
 import { elapsedSince } from '@deepseek-ai/dsh-evolution-core/skills'
@@ -13,7 +13,7 @@ import type { ParsedCommand } from '../parse.ts'
 /** What the approval handlers need from the command body. */
 export interface ApprovalCommandContext {
   readonly command: ParsedCommand
-  readonly approval: ApprovalLike | undefined
+  readonly approval: ApprovalContract | undefined
   readonly locale: HostLocale
 }
 

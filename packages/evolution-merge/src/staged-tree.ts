@@ -7,14 +7,14 @@
 import {
   probeList,
   probeUnknown,
-  type EvolutionIoLike,
+  type EvolutionIo,
   type Probe,
 } from '@deepseek-ai/dsh-evolution-core'
 import { isSafeRelativePath, resolveUnder } from '@deepseek-ai/dsh-evolution-core/path-guard'
 import type { StagedTree } from './rules.ts'
 import { readStaging, stagingRoot } from './staging.ts'
 
-async function walkFiles(io: EvolutionIoLike, root: string, rel = ''): Promise<string[]> {
+async function walkFiles(io: EvolutionIo, root: string, rel = ''): Promise<string[]> {
   const decision = rel === '' ? { ok: true as const, path: root } : resolveUnder(root, rel)
   if (!decision.ok) throw new Error(decision.message)
   const path = decision.path
@@ -35,7 +35,7 @@ async function walkFiles(io: EvolutionIoLike, root: string, rel = ''): Promise<s
   return out
 }
 
-export async function readStagedTree(io: EvolutionIoLike, home: string, runId: string): Promise<Probe<StagedTree>> {
+export async function readStagedTree(io: EvolutionIo, home: string, runId: string): Promise<Probe<StagedTree>> {
   const staging = await readStaging(io, home, runId)
   if (staging.kind === 'absent') return { kind: 'absent' }
   if (staging.kind === 'unknown') return probeUnknown(staging.reason)

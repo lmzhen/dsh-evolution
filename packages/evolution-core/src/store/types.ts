@@ -125,7 +125,7 @@ export interface StoreGarbageCollectionResult {
 
 /** Options for {@link StoreKernel}. */
 export interface StoreKernelOptions {
-  readonly io: import('../io.ts').EvolutionIoLike
+  readonly io: import('../io.ts').EvolutionIo
   /** Evolution home; the store lives at `<home>/store-v2`. */
   readonly home: string
   /** The one home writer fence. Reads never touch it. */

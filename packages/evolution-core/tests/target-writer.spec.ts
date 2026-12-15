@@ -1,13 +1,13 @@
 // @tier fast
 import { describe, expect, it } from 'vitest'
-import type { EvolutionIoLike } from '../src/io.ts'
+import type { EvolutionIo } from '../src/io.ts'
 import { TargetWriter, type UnitTarget } from '../src/target-writer.ts'
 
-function fakeIo(initial: Record<string, string> = {}): { io: EvolutionIoLike; files: Map<string, string>; writes: string[]; failOn: Set<string> } {
+function fakeIo(initial: Record<string, string> = {}): { io: EvolutionIo; files: Map<string, string>; writes: string[]; failOn: Set<string> } {
   const files = new Map(Object.entries(initial))
   const writes: string[] = []
   const failOn = new Set<string>()
-  const io: EvolutionIoLike = {
+  const io: EvolutionIo = {
     processScope: 'single-process',
     async readText(path) { return files.get(path) ?? null },
     async writeText(path, content) {

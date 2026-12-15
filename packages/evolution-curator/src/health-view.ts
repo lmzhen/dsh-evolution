@@ -7,7 +7,7 @@
 import { dirname } from 'node:path'
 import { eventsFile, readEvolutionEvents, usageObserved, type SkillSidecars } from '@deepseek-ai/dsh-evolution-core'
 import { DEFAULT_HEALTH_THRESHOLDS, lintSkill, softBodyTokenBudget, type SkillHealthAssessment, type SkillHealthThresholds, type SkillHealthVerdict, type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { CuratorSettings } from './settings.ts'
 
 export type CuratorHealthRow = {
@@ -27,7 +27,7 @@ export type CuratorHealthRow = {
  * @param sidecars - the usage/suppressed domain port (file or v2 store).
  * @returns one row per skill, including unreadable rows.
  */
-export async function buildCuratorHealthView(skills: SkillLibrary, io: EvolutionIoLike, sidecars: SkillSidecars, settings: CuratorSettings): Promise<CuratorHealthRow[]> {
+export async function buildCuratorHealthView(skills: SkillLibrary, io: EvolutionIo, sidecars: SkillSidecars, settings: CuratorSettings): Promise<CuratorHealthRow[]> {
   const thresholds: SkillHealthThresholds = {
     softBodyTokens: settings.healthSoftBodyTokens,
     stampDensityPerKb: settings.healthStampDensityPerKb,

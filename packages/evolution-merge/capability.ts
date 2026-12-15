@@ -3,7 +3,7 @@ export default {
   name: 'merge',
   entries: {
     'evolution-merge': {
-      requires: [],
+      requires: ['evolutionSkillRootReady'],
       optional: {
         'commands': { policy: 'optional-degraded', reason: 'commands is an optional probe in this row', severity: 'info' },
         'credentials': { policy: 'optional-degraded', reason: 'credentials is an optional probe in this row', severity: 'info' },

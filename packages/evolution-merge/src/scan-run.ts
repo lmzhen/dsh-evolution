@@ -19,7 +19,7 @@ import { pairLedger } from './domain/pair-ledger.ts'
 import { applyFailureOutcome } from './failure-outcome.ts'
 import { presentStage, dropStage, type StageEntry } from './domain/stage-aggregate.ts'
 import { legacyViewOf } from './domain/row-v4.ts'
-import type { EvolutionIoLike, RunStage } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo, RunStage } from '@deepseek-ai/dsh-evolution-core'
 import { criteriaFrom } from './domain/engine-criteria.ts'
 import type { SkillCard } from './skill-card.ts'
 import { withDecisionRevisions } from './revision.ts'
@@ -65,7 +65,7 @@ export interface ScanPorts {
 }
 
 export interface RunScanOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly now: () => number
   readonly signal: AbortSignal

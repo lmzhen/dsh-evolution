@@ -1,6 +1,6 @@
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
-import { CAPABILITY_TEST_CASES } from '../src/capability-tests.generated.ts'
+import { CAPABILITY_TEST_CASES } from './capability-tests.generated.ts'
 
 describe('C4 generated failure matrix', () => {
   it('covers every optional edge with present/absent/late', () => {

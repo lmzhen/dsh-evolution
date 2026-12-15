@@ -12,7 +12,7 @@ import type { Agent } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type { SubagentChannel } from '@deepseek-ai/dsh-evolution-core'
 import { DEFAULT_HEALTH_THRESHOLDS } from '@deepseek-ai/dsh-evolution-core/skills'
 import { readSnapshotsOrExplain } from './snapshot-read.ts'
-import type { SkillLibraryLike } from './drift-scan.ts'
+import type { SkillLibraryReader } from './drift-scan.ts'
 import { enrichmentSnapshotOptions, type Enrichment } from './enrichment.ts'
 import { renderFacts, type StoreFootprint } from './render-facts.ts'
 import { reachabilityFootprint, reclamationFootprint, type FootprintIo } from './footprint.ts'
@@ -26,7 +26,7 @@ import { validateAndNormalizeMaintainPlan, type MaintainPlanItem, type Validatio
 
 export interface MaintainRuntime {
   /** SkillLibrary-like reader for snapshot assembly. */
-  library: SkillLibraryLike
+  library: SkillLibraryReader
   /** W5 G3-S4: the ONE execution path (capability probe, restricted preset, timeout/abort and
    * exactly-one dispose live in the channel; this orchestrator only maps the outcome). */
   channel: SubagentChannel

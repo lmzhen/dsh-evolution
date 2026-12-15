@@ -6,7 +6,7 @@ import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ReactNode } from 'react'
 import { createSkillHistoryApi } from './api.ts'
 import { createApprovalApi } from '../../settings/api.ts'
-import { fetchMergePendingCount, registerSurface, PAGE_SURFACE_CSS, type ConfigFormLike, type ConfigFormsSeat, type Translate } from '@deepseek-ai/dsh-evolution-client-kit'
+import { fetchMergePendingCount, registerSurface, PAGE_SURFACE_CSS, type ConfigForm, type ConfigFormsSeat, type Translate } from '@deepseek-ai/dsh-evolution-client-kit'
 import { confirmModeFrom, type PendingCardFace } from '../../settings/PendingCard.ts'
 import { dictionaries as settingsDictionaries, NS as SETTINGS_NS } from '../../settings/messages.ts'
 import { bindLocale } from '@deepseek-ai/dsh-evolution-client-kit'
@@ -22,7 +22,7 @@ import { WorkbenchIcon, WorkbenchPage, WORKBENCH_CSS, WORKBENCH_ID, type Workben
 import { createWorkbenchStore, type WorkbenchTaskCounts } from './WorkbenchStore.ts'
 
 /** Required client services: the slot registry and the locale seat. */
-export { inject } from './index.inject.generated.ts'
+export const inject = ['slots', 'locale']
 
 /**
  * Register the locale namespace, the workbench main occupant and its sidebar row.
@@ -37,7 +37,7 @@ export function apply(ctx: ClientContext): void {
   // only says whether the operator overrode it. Read the effective value so the display
   // and the click behavior cannot disagree, and keep a subscription so a settings write
   // re-renders the pending card instead of changing a bare variable.
-  let approvalForm: ConfigFormLike | undefined
+  let approvalForm: ConfigForm | undefined
   let stopApprovalWatch: (() => void) | undefined
   const approvalListeners = new Set<() => void>()
   const notifyApproval = (): void => { for (const listener of approvalListeners) listener() }
@@ -93,7 +93,7 @@ export function apply(ctx: ClientContext): void {
     onQuery: () => {},
     markdownWords: { copy: t('markdown.copy'), copied: t('markdown.copied'), footnotes: t('markdown.footnotes'), codeLabel: t('markdown.code'), wrapLabel: t('markdown.wrap'), unwrapLabel: t('markdown.unwrap') },
   })
-  const approvalApi = createApprovalApi((input, init) => fetch(input, init))
+  const approvalApi = createApprovalApi(fetch)
   const pendingFace = (): PendingCardFace => ({ t: pendingT, api: approvalApi, confirmMode, subscribeConfirmMode, fallback: FALLBACKS.approval })
 
   const loadTaskCounts = async (): Promise<WorkbenchTaskCounts> => {

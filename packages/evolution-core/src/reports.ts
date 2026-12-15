@@ -24,7 +24,7 @@ import { isPresent, isUnknown, probeList, probeMtime, reportTime } from './probe
 // `evolutionHome` is owned by state-store.ts (its ONLY definition) — importing it
 // from env.ts yields an undefined binding that only throws at call time.
 import { evolutionHome } from './state-store.ts'
-import type { EvolutionIoLike } from './io.ts'
+import type { EvolutionIo } from './io.ts'
 
 /**
  * The target a reports sweep transacts on for one home.
@@ -51,7 +51,7 @@ export interface ReportBucket {
 
 /** Inputs for {@link sweepReports}. */
 export interface SweepReportsOptions {
-  io: EvolutionIoLike
+  io: EvolutionIo
   /** Reports directory (`<evolutionHome()>/reports`). */
   dir: string
   /** Buckets. The FIRST prefix that matches classifies a file — pass specific ones first. */

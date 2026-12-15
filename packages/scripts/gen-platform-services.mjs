@@ -31,7 +31,7 @@ const graph = JSON.parse(readFileSync(graphPath, 'utf8'))
 const copy = JSON.parse(readFileSync(copyPath, 'utf8'))
 
 /** Services that are internal handshakes between family rows, never a doctor capability. */
-const INTERNAL_ONLY = new Set(['credentials', 'evolutionActivationReady', 'evolutionStateStorage'])
+const INTERNAL_ONLY = new Set(['credentials', 'evolutionActivationReady', 'evolutionSkillRootReady', 'evolutionStateStorage'])
 
 const host = new Set()
 const client = new Set()

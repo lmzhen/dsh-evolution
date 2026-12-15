@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { contentHash } from './mutations.ts'
 import { readTreeChangeSnapshot, treeChangeFromRecord, unitSnapshotsDir, unitStorageKey, writeTreeChangeSnapshot, type TreeChangeUnitSnapshot } from './unit-storage.ts'
 import { unitJournalPath, writeUnitJournal, type UnitJournal, type UnitJournalPhase } from './unit-journal.ts'
-import type { EvolutionIoLike } from './io.ts'
+import type { EvolutionIo } from './io.ts'
 import type { MutationJournalPort, MutationJournalRecord, MutationSnapshot, MutationSnapshotPort } from './unit-kernel.ts'
 
 /**
@@ -10,7 +10,7 @@ import type { MutationJournalPort, MutationJournalRecord, MutationSnapshot, Muta
  * snapshot is encoded as a UnitSnapshot with kind='tree-change'; merge
  * snapshots do not carry that kind and are ignored by the reader.
  */
-export function unitSnapshotPort(io: EvolutionIoLike, home: string): MutationSnapshotPort {
+export function unitSnapshotPort(io: EvolutionIo, home: string): MutationSnapshotPort {
   return {
     async write(snapshot: MutationSnapshot): Promise<void> {
       const body: TreeChangeUnitSnapshot = {
@@ -79,7 +79,7 @@ export function unitSnapshotPort(io: EvolutionIoLike, home: string): MutationSna
 }
 
 /** Keep a bounded number of terminal tree-change snapshots; prepared units are never pruned. */
-export async function pruneTreeChangeUnits(io: EvolutionIoLike, home: string, keep = 500): Promise<number> {
+export async function pruneTreeChangeUnits(io: EvolutionIo, home: string, keep = 500): Promise<number> {
   if (!Number.isInteger(keep) || keep < 1) return 0
   const dir = unitSnapshotsDir(home, 'skill')
   const names = (await io.list(dir)).filter(name => name.endsWith('.json') && name.startsWith('.unit-snapshot-'))
@@ -118,7 +118,7 @@ const PHASE: Record<MutationJournalRecord['phase'], UnitJournalPhase> = {
  * reads merge/unit-journals only; legacy tree-change journals carry kind and
  * are skipped by the recovery coordinator.
  */
-export function unitJournalPort(io: EvolutionIoLike, home: string): MutationJournalPort {
+export function unitJournalPort(io: EvolutionIo, home: string): MutationJournalPort {
   return {
     async write(record: MutationJournalRecord): Promise<void> {
       const journal: UnitJournal = {

@@ -1,9 +1,9 @@
 // @tier fast
 import { describe, expect, it } from 'vitest'
-import { type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { UnitKernel, type MutationRequest, type MutationLockPort, type MutationJournalRecord, type MutationSnapshotPort, type UnitKernelHooks, type PreparedMutation } from '@deepseek-ai/dsh-evolution-core/write'
 
-class MemoryIo implements EvolutionIoLike {
+class MemoryIo implements EvolutionIo {
   readonly files = new Map<string, string>()
   failWrite: string | undefined
   failedOnce = false
@@ -280,7 +280,7 @@ describe('UnitKernel executor', () => {
   it('P1-1: re-checks the baseline inside the bound transact', async () => {
     const io = new MemoryIo(); io.files.set('source/SKILL.md', 'old')
     let mutated = false
-    const transact = (async (backend: EvolutionIoLike, path: string, task: (current: string | null) => string | null | Promise<string | null>) => {
+    const transact = (async (backend: EvolutionIo, path: string, task: (current: string | null) => string | null | Promise<string | null>) => {
       const memory = backend as MemoryIo
       if (!mutated) { mutated = true; memory.files.set(path, 'CONCURRENT') }
       const next = await task(await memory.readText(path))

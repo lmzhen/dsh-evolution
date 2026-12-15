@@ -40,6 +40,8 @@
       name: '@deepseek-ai/dsh-evolution-core/io-node'
     - id: evolution-authority
       name: '@deepseek-ai/dsh-evolution-core/authority-plugin'
+    - id: evolution-skill-root-migration
+      name: '@deepseek-ai/dsh-evolution-skill-discovery/migration'
 
     # ── durable state: registry + platform storage-domain provider ───────────
     - id: evolution-state-storage

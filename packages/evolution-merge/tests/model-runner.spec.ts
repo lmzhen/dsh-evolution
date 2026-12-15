@@ -7,7 +7,7 @@ it('collects platform text chunks and passes provider/model', async () => {
   const runner = createEngineRunner({
     available: () => true,
     async text(input) {
-      calls.push(input)
+      calls.push(input as unknown as Record<string, unknown>)
       return '{"verdict":-1}'
     },
   }, () => ({ provider: 'deepseek', model: 'deepseek-flash' }))
@@ -20,7 +20,7 @@ it('P2-19: forwards the run signal and cfg timeout to the provider', async () =>
   const runner = createEngineRunner({
     available: () => true,
     async text(input) {
-      calls.push(input)
+      calls.push(input as unknown as Record<string, unknown>)
       return 'ok'
     },
   }, () => ({ provider: 'deepseek', model: 'deepseek-flash' }))

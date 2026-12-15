@@ -11,15 +11,15 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { nodeEvolutionIo } from './io.ts'
-import type { EvolutionIo } from './io-registry.ts'
+import type { EvolutionIoProvider } from './io-registry.ts'
 
 // Compile-time satisfiability (G1.3, F-340): the node backend (with its
 // `name`) must satisfy the narrowed seam. A backend/seam drift fails `tsc`.
-const _nodeProviderIsSeam: EvolutionIo = { name: 'node', ...nodeEvolutionIo() }
+const _nodeProviderIsSeam: EvolutionIoProvider = { name: 'node', ...nodeEvolutionIo() }
 void _nodeProviderIsSeam
 
 export const name = 'evolution-io-node'
-export { inject } from './io-node.inject.generated.ts'
+export const inject = ['evolutionIo']
 
 // P2-3 (v15): the provider is a MODULE-level singleton. `nodeEvolutionIo()`'s
 // cross-call bookkeeping is module-level in core (the same-path write queue is
@@ -28,7 +28,7 @@ export { inject } from './io-node.inject.generated.ts'
 // identical-object idempotency work: a second apply (HMR / re-mounted row)
 // re-registers the SAME object and gets the original dispose instead of
 // "already registered".
-const provider: EvolutionIo = { name: 'node', ...nodeEvolutionIo() }
+const provider: EvolutionIoProvider = { name: 'node', ...nodeEvolutionIo() }
 
 export function apply(ctx: Context): void {
   // P2-7 (v14): declare the node backend as the nameless `provider()` default

@@ -1,5 +1,6 @@
 /** The read-only `params` surface: provider rows filtered by group, text or JSON. */
-import type { HostLocale, SettingsProviderLike } from '@deepseek-ai/dsh-evolution-core'
+import { asRecord } from '@deepseek-ai/dsh-evolution-core'
+import type { HostLocale, SettingsProvider } from '@deepseek-ai/dsh-evolution-core'
 import { PARAM_EXPOSURE } from '@deepseek-ai/dsh-evolution-core'
 import type { CommandResult } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { hostErrorText } from '../host-locale.ts'
@@ -15,7 +16,7 @@ import type { ParsedCommand } from '../parse.ts'
 /** What the params handler needs. */
 export interface ParamsCommandContext {
   readonly command: ParsedCommand
-  readonly provider: SettingsProviderLike | undefined
+  readonly provider: SettingsProvider | undefined
   readonly locale: HostLocale
 }
 
@@ -34,9 +35,10 @@ export function runParamsCommand(context: ParamsCommandContext): CommandResult {
     try {
       for (const descriptor of provider.describe({ redactSecrets: false })) {
         const section: ParamSectionView = {}
-        if (descriptor.user !== undefined) section.user = descriptor.user
-        const resolved = descriptor.value
-        if (typeof resolved === 'object' && resolved !== null) section.value = resolved as Record<string, unknown>
+        const user = asRecord(descriptor.user)
+        if (user !== undefined) section.user = user
+        const resolved = asRecord(descriptor.value)
+        if (resolved !== undefined) section.value = resolved
         sections.set(descriptor.ns, section)
       }
     } catch (error) {

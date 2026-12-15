@@ -25,16 +25,17 @@ The two remaining bundles share infrastructure rows; mounting two double-registe
 
 ## Validation status
 
-Validated cohort: **DSH 0.2.2-rc.5** (exact union; the 0.2.2 final is not admitted until separately verified; 0.2.1 lines use 0.55.x).
+Target cohort: **DSH 0.3.0-rc.1** (0.68.0 candidate; 0.67.0 verified on 0.2.2-rc.5).
 
 | Surface | Status | Basis |
 |---|---|---|
-| all | verified | packed install + web host + desktop smoke in the release gate |
-| host | verified | source installer/lab and packed smoke |
+| all | candidate | packed fresh install + web host + real Chromium + mock-provider chat/PTC reads; final registry/gates pending |
+| host | candidate | source installer/lab and packed smoke; final fresh install pending |
 
 ## Known differences
 
 - `/evolution` commands remain visible globally; automatic behavior is session-gated.
+- Chat mode (`chat`) and minimal (`minimal`) do not load a skill tool/filesystem. The family hides its model tools, memory/skills guidance, memory snapshot and discovery awareness for those sessions, strips the platform skill-catalog message, and skips background review. Profile-level settings UI, `/evolution` commands and home-level background data remain available.
 - `skill-health` is disabled in the `all` bundle by default.
 - `reviewProvider`, `reviewContextMessages`, `reviewMessageChars`, `reviewMaxDepth`, and `reviewToolAllow` were removed from the registry and the bundles: no code ever read them. The review subagent takes its provider/model from the parent session header, and its tool allowlist is the parent's tools intersected with the family allowlist (a derived guarantee, not a knob).
 - The local `evolution-io-node` backend guarantees same-path serialization only within one process. Cross-process read-modify-write over a shared home requires the platform `ctx.fs` provider; the Node backend alone is not a cross-process lock.

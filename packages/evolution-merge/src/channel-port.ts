@@ -9,7 +9,7 @@ import { parseDecision } from './decision.ts'
 import { buildRound1Prompt, buildRound2Prompt, MERGE_PROMPT_VERSION, promptHashOf, STANDBY_PROMPT } from './prompts.ts'
 import type { ScanRound1Outcome } from './scan-run.ts'
 
-export interface ChannelTurnLike {
+export interface ChannelTurnView {
   readonly text: string
   readonly stopReason: string
   readonly cacheRead?: number
@@ -17,11 +17,11 @@ export interface ChannelTurnLike {
 }
 
 export type ChannelTurnOutcome =
-  | { readonly kind: 'ok'; readonly childId: string; readonly turn: ChannelTurnLike }
+  | { readonly kind: 'ok'; readonly childId: string; readonly turn: ChannelTurnView }
   | { readonly kind: 'unavailable'; readonly code: string; readonly reason: string }
   | { readonly kind: 'aborted' }
 
-export interface ConversationChannelLike {
+export interface ConversationChannelPort {
   open(spec: {
     readonly parent: unknown
     readonly label: string
@@ -41,7 +41,7 @@ export interface ConversationChannelLike {
 }
 
 export interface ChannelRound1Options {
-  readonly channel: ConversationChannelLike
+  readonly channel: ConversationChannelPort
   readonly parent: unknown
   readonly cards: readonly SkillCard[]
   readonly allow: readonly string[]

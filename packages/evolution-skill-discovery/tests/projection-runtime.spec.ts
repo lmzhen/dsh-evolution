@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
 import type { SkillSummary } from '@deepseek-ai/dsh-skill'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import {
   DomainPolicyStore,
   ProjectionJournal,
@@ -36,7 +36,7 @@ const text = ['<system-reminder>', 'REUSABLE', '<available_skills>', '- alpha: a
 function decision(): PreStepDecision {
   return { kind: 'enter', messages: [createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'skill-catalog', form: 'catalog', entries: [{ name: 'alpha', description: 'alpha description' }, { name: 'beta', description: 'beta description' }] } })] }
 }
-function memoryIo(): EvolutionIoLike {
+function memoryIo(): EvolutionIo {
   const files = new Map<string, string>()
   return {
     readText: async path => files.get(path) ?? null,

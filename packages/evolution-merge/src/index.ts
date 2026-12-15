@@ -1,14 +1,14 @@
 import { join } from 'node:path'
 import z from '@deepseek-ai/schemastery'
 import type { Context as CordisContext, Fiber } from '@deepseek-ai/cordis'
-import type { Context as HostContext } from '@deepseek-ai/cordis/src/context.ts'
+import type { Context as HostContext } from '@deepseek-ai/cordis'
 
 type Context = Omit<CordisContext, 'logger'> & HostContext
 import { createEngineScreening, createProcessEngineScreen } from './adapters/engine-screen.ts'
-import { createEngineRunner, type EvolutionLlmLike } from './adapters/model-runner.ts'
+import { createEngineRunner, type MergeLlm } from './adapters/model-runner.ts'
 import { resolveRetrievalCredentials } from './domain/retrieval-credentials.ts'
 import { commandsPort, optionalPort, settingsPort, toolsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
-import { authorityFrom, createSubagentChannel, evolutionHome, evolutionIoAdapter, homeFenceFrom, liveHomeFence, liveStoreService, createRunStorePort, isStoreV2Active, newRunRegistry, reportsSweepLockTarget, sweepReports, transactIo, type EvolutionIoLike, type PolicyStageFields } from '@deepseek-ai/dsh-evolution-core'
+import { authorityFrom, createSubagentChannel, evolutionHome, evolutionIoAdapter, homeFenceFrom, liveHomeFence, liveStoreService, createRunStorePort, isStoreV2Active, newRunRegistry, reportsSweepLockTarget, sweepReports, transactIo, type EvolutionIo, type PolicyStageFields } from '@deepseek-ai/dsh-evolution-core'
 import { type SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { newSkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
 import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-platform/http-routes'
@@ -164,7 +164,7 @@ function formatUnreadyError(): string {
   return formatMergeError(commandError('merge', 'merge-not-ready', 'evolutionIo 尚未挂载', '等待插件加载完成后重试；运行 /evolution doctor 查看挂载状态'))
 }
 
-export { inject } from './index.inject.generated.ts'
+export const inject = ['evolutionSkillRootReady']
 
 export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): void {
 
@@ -199,7 +199,7 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
   // settled activation answer must exist first or the legacy guard fails the
   // first merge write after a staged promotion.
   ctx.inject(['commands', 'evolutionIo', 'evolutionActivationReady'], (scope) => {
-    const registry = scope.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+    const registry = scope.get('evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
     if (registry === undefined) return
     const baseIo = evolutionIoAdapter(() => registry.provider())
     const home = evolutionHome()
@@ -283,7 +283,7 @@ export function apply(ctx: Context, rawConfig: Record<string, unknown> = {}): vo
       if (engineConfig === undefined) return undefined
       return { ...engineConfig, judge: runner === undefined ? 'stub' : 'deepseek', ...(engineInput.maxTokens === 0 ? {} : { maxTokens: engineInput.maxTokens }), ...(engineInput.timeoutMs === 0 ? {} : { timeoutMs: engineInput.timeoutMs }) }
     }
-    const llm = optionalPort(ctx, 'evolutionLlm') as EvolutionLlmLike | undefined
+    const llm = optionalPort(ctx, 'evolutionLlm') as MergeLlm | undefined
     // Through the one port table: no second, hand-written `agentDefaultModel`
     // shape in this package (API-4-01).
     const platform = optionalPort(ctx, 'evolutionPlatform') as

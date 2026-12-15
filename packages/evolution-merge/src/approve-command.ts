@@ -2,7 +2,7 @@
  * approve command: one pending row is atomically taken to fuse, then a new run executes
  * round2 with the persisted decision. A second approve loses at approvePending (not-pending).
  */
-import { errorText, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { errorText, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { MergeDecision, MergeRow } from './contracts.ts'
 import { approvePending } from './pending-actions.ts'
 import type { StageEntry } from './domain/stage-aggregate.ts'
@@ -19,7 +19,7 @@ export interface ApprovePorts {
 }
 
 export interface RunApproveCommandOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly fence?: { run<T>(body: () => Promise<T>): Promise<T> }
   readonly home: string
   readonly registry: MergeRegistryPort

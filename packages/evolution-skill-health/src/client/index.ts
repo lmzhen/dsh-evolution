@@ -13,7 +13,7 @@ import { CSS, CSS_TAG_ID } from './styles.ts'
 import { requireClientSeats } from '@deepseek-ai/dsh-evolution-client-kit'
 
 /** Required client services: the slot registry, locale seat and page navigation. */
-export { inject } from './index.inject.generated.ts'
+export const inject = ['slots', 'locale']
 
 /** The host half hands the panel a way to read its rows (a read-only route on the host side). */
 

@@ -7,13 +7,13 @@
  * entry point answers before delegating to the same pass.
  * @module @deepseek-ai/dsh-evolution-merge/undo-resume
  */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { readUndoJournal } from './domain/undo-journal.ts'
 import { runUndoOperation, type UndoResult } from './undo-operation.ts'
 import type { MergeUndoPort } from './undo-merge.ts'
 
 export interface ResumeUndoOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly runId: string
   readonly port: MergeUndoPort

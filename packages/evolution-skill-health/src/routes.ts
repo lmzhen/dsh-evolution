@@ -9,7 +9,7 @@
  * @module @deepseek-ai/dsh-evolution-skill-health
  */
 import { HOST_ROUTES, json } from '@deepseek-ai/dsh-evolution-platform/http-routes'
-import type { ConnectionFetchRouteLike, DecisionAudit } from '@deepseek-ai/dsh-evolution-platform/http-routes'
+import type { ConnectionFetchRoute, DecisionAudit } from '@deepseek-ai/dsh-evolution-platform/http-routes'
 import type { ProposalView } from '@deepseek-ai/dsh-evolution-core'
 import type { SkillHealthWireDims, SkillHealthWireFinding, SkillHealthWireRow } from '@deepseek-ai/dsh-evolution-core/skills'
 
@@ -85,7 +85,7 @@ export function makeSkillHealthRoutes(
     getProposals?: () => readonly ProposalView[] | undefined | Promise<readonly ProposalView[] | undefined>
   },
   _audit: DecisionAudit,
-): ConnectionFetchRouteLike[] {
+): ConnectionFetchRoute[] {
   return [{
     path: ROUTES.rows,
     methods: ['GET'],

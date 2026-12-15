@@ -8,7 +8,7 @@ export interface PresetDocument {
   readonly content: string
 }
 
-export interface PresetDefinitionLike {
+export interface PresetDefinition {
   readonly id: string
   readonly name: string
   readonly description: string
@@ -18,7 +18,7 @@ export interface PresetDefinitionLike {
 
 export interface PresetsPort {
   readDocument(agentPreset: string): Promise<PresetDocument>
-  register(definition: PresetDefinitionLike): Promise<() => Promise<void>>
+  register(definition: PresetDefinition): Promise<() => Promise<void>>
   resolve(id?: string): Promise<{ readonly id: string }>
   mount(target: Context, id?: string): Promise<unknown>
   composedPreset(target: Context): string | undefined

@@ -13,11 +13,11 @@
  */
 import type { CommandInvocation, CommandResult } from '@deepseek-ai/dsh-evolution-platform/contract'
 import type { Context, Volatile } from '@deepseek-ai/cordis'
-import type { HostLocale, PolicyStageFields, SettingsProviderLike, EvolutionErrorId } from '@deepseek-ai/dsh-evolution-core'
+import type { HostLocale, PolicyStageFields, SettingsProvider, EvolutionErrorId } from '@deepseek-ai/dsh-evolution-core'
 import { DEFAULT_SKILL_LIMITS, appendEvolutionEvent, authorityFrom, buildLearnPrompt, emitEvolution, eventsFile, evolutionRoot, markReviewChannel, mutationLockFrom, policyStageLimits, reviewPrompt } from '@deepseek-ai/dsh-evolution-core'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { newSkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-import type { ApprovalLike } from '@deepseek-ai/dsh-evolution-approval'
+import type { ApprovalContract } from '@deepseek-ai/dsh-evolution-approval'
 import { createUserMessage } from '@deepseek-ai/dsh-evolution-platform/values'
 import type { HostCommandKey } from '../generated/host-commands.ts'
 import type { ParsedCommand } from '../parse.ts'
@@ -52,9 +52,9 @@ export interface CommandHandlerContext extends ApprovalCommandContext {
   readonly command: ParsedCommand
   /** The positionals AFTER the resolved declaration's `words` (curator → run). */
   readonly args: readonly string[]
-  readonly approval: ApprovalLike | undefined
+  readonly approval: ApprovalContract | undefined
   readonly locale: HostLocale
-  readonly provider?: SettingsProviderLike | undefined
+  readonly provider?: SettingsProvider | undefined
   readonly ctx?: { get(name: string): unknown } | undefined
   readonly runs?: (() => { running: number; orphaned: number }) | undefined
   readonly refusal?: ((what: string) => CommandResult | undefined) | undefined
@@ -83,7 +83,7 @@ const agentMissing = (context: CommandHandlerContext, need: string): CommandResu
 
 /** The write-side skill library, built exactly like every other write branch. */
 function skillLibraryOf(context: CommandHandlerContext, exemptLabels?: string[]): ReturnType<typeof newSkillLibrary> | undefined {
-  const ioRegistry = context.ctx?.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+  const ioRegistry = context.ctx?.get('evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
   if (ioRegistry === undefined) return undefined
   const policy = (context.ctx?.get('evolutionPolicy') as { get?(): PolicyStageFields } | undefined)?.get?.()
   const mutationLock = mutationLockFrom(context.host)
@@ -262,7 +262,7 @@ const learn: CommandHandler = context => {
   // rc.68: the learn action joins the event timeline (the loop
   // substrate). Soft probe: without the io registry the log is
   // skipped and the inject is never blocked.
-  const registry = context.ctx?.get('evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+  const registry = context.ctx?.get('evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
   const eventIo = registry?.provider()
   if (eventIo) {
     const home = evolutionRoot()

@@ -11,11 +11,11 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-evolution-curator'
 import { optionalPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 import { registerHostRoutes } from '@deepseek-ai/dsh-evolution-platform/http-routes'
-import { readProposalReports, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { readProposalReports, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { makeSkillHealthRoutes } from './routes.ts'
 
 /** No required services: `connection` is waited on inside registerHostRoutes, not demanded here. */
-export { inject } from './index.inject.generated.ts'
+export const inject = ['evolutionSkillRootReady']
 
 /**
  * Mount the route as ONE owner effect (disposers run on unload and on HMR).
@@ -25,7 +25,7 @@ export function apply(ctx: Context): void {
   registerHostRoutes(ctx, audit => makeSkillHealthRoutes({
     getCurator: () => optionalPort(ctx, 'evolutionCurator'),
     getProposals: async () => {
-      const registry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIoLike } | undefined
+      const registry = optionalPort(ctx, 'evolutionIo') as { provider(name?: string): EvolutionIo } | undefined
       const io = registry?.provider()
       return io === undefined ? undefined : readProposalReports(io)
     },

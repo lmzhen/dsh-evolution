@@ -1,7 +1,7 @@
 import { readTextOrNull } from './read-probe.ts'
 /** Per-run undo journal: one pair at a time, durable phase before each write. */
 import { join } from 'node:path'
-import { transactIo, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { transactIo, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { JournalProtocol, JournalRecovery } from '@deepseek-ai/dsh-evolution-core'
 export type UndoPairPhase = 'pending' | 'restore-target' | 'restore-source' | 'receipt' | 'run-meta' | 'done'
 export interface UndoPairState { readonly pairKey: string; readonly unitId: string; readonly phase: UndoPairPhase; readonly message?: string }
@@ -36,11 +36,11 @@ export const UNDO_PAIR_PROTOCOL: JournalProtocol<UndoPairPhase> = {
 }
 
 export function undoJournalPath(home: string, runId: string): string { return join(home, 'merge', 'undo-journal', encodeURIComponent(runId) + '.json') }
-export async function readUndoJournal(io: EvolutionIoLike, home: string, runId: string): Promise<UndoJournal | null> {
+export async function readUndoJournal(io: EvolutionIo, home: string, runId: string): Promise<UndoJournal | null> {
   const raw = await readTextOrNull(io, undoJournalPath(home, runId))
   if (raw === null) return null
   try { return JSON.parse(raw) as UndoJournal } catch { return null }
 }
-export async function writeUndoJournal(io: EvolutionIoLike, home: string, journal: UndoJournal): Promise<void> {
+export async function writeUndoJournal(io: EvolutionIo, home: string, journal: UndoJournal): Promise<void> {
   await transactIo(io, undoJournalPath(home, journal.runId), () => JSON.stringify(journal, null, 2) + '\n')
 }

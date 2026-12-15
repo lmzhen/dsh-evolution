@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { MemoryStore, nodeEvolutionIo, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { MemoryStore, nodeEvolutionIo, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 it('memory add and batch (replace/remove semantics via applyBatch)', async () => {
@@ -347,10 +347,10 @@ it('memory recoverable errors carry a bounded current-entries preview (G5)', asy
 })
 
 /** In-memory backend; with `withTransact` it serializes RMW like the node lock. */
-function memoryFakeIo(withTransact: boolean): EvolutionIoLike {
+function memoryFakeIo(withTransact: boolean): EvolutionIo {
   const files = new Map<string, string>()
   let tail: Promise<unknown> = Promise.resolve()
-  const io: EvolutionIoLike = {
+  const io: EvolutionIo = {
     readText: async path => files.get(path) ?? null,
     writeText: async (path, content) => { files.set(path, content) },
     remove: async (path) => { files.delete(path) },
@@ -480,7 +480,7 @@ it('V9-08: repeated drift refusals keep ONE fixed-name .bak holding the LATEST d
 
 it('V9-08: a failing backup copy does not change the refusal — no backup suffix, semantics intact', async () => {
   const root = await tempRoot('dsh-evo-memory-bakfail-')
-  const io: EvolutionIoLike = {
+  const io: EvolutionIo = {
     ...nodeEvolutionIo(),
     copy: async (from, to) => {
       void from
@@ -554,7 +554,7 @@ it('P3-13 (v14): a failed backup copy leaves the previous .bak intact', async ()
   const base = nodeEvolutionIo()
   // The staging copy fails: the old shape deleted `.bak` FIRST, losing the last
   // good generation; the staged shape leaves it untouched.
-  const io: EvolutionIoLike = { ...base, copy: async () => { throw new Error('disk full') } }
+  const io: EvolutionIo = { ...base, copy: async () => { throw new Error('disk full') } }
   const store = new MemoryStore({ root, memoryCharLimit: 400, io })
   const refused = await store.applyBatch('memory', [{ action: 'add', facts: 'gamma' }])
   expect(refused.ok).toBe(false)

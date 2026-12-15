@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, open, readFile, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { contentHash, isProcessAlive, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { contentHash, isProcessAlive, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { acquireClaim, releaseClaim, type Claim } from './domain/claim.ts'
 
 const PROCESS_STARTED_AT = Date.now() - process.uptime() * 1000
@@ -59,7 +59,7 @@ async function withGuard<T>(path: string, fn: () => Promise<T>): Promise<T> {
   throw new Error('target-claim-guard-timeout')
 }
 
-async function compareAndSwap(io: EvolutionIoLike, path: string, task: (current: string | null) => string | null): Promise<void> {
+async function compareAndSwap(io: EvolutionIo, path: string, task: (current: string | null) => string | null): Promise<void> {
   await withGuard(path, async () => {
     if (io.transact !== undefined) {
       await io.transact(path, current => task(current))
@@ -85,7 +85,7 @@ export async function releaseTargetClaimQuietly(claim: TargetClaim | null | unde
   try { await claim.release() } catch { /* best effort; dead-holder reclaim or TTL handles it */ }
 }
 
-export async function acquireTargetClaim(io: EvolutionIoLike, home: string, target: string, now: number): Promise<TargetClaim | null> {
+export async function acquireTargetClaim(io: EvolutionIo, home: string, target: string, now: number): Promise<TargetClaim | null> {
   const path = claimPath(home, target)
   const token = randomUUID()
   let granted: Claim | undefined

@@ -3,10 +3,8 @@ import type { MergeQueue } from './api.ts'
 
 const PREFIX = 'dsh-evolution-merge.row-order.v1'
 
-export interface StorageLike {
-  getItem(key: string): string | null
-  setItem(key: string, value: string): void
-}
+/** The browser storage surface this display-only module uses (DOM type, no shadow). */
+export type RowOrderStorage = Pick<Storage, 'getItem' | 'setItem'>
 
 export type RowOrderEdge = 'top' | 'bottom'
 
@@ -21,7 +19,7 @@ export function rowOrderKey(workspaceId: string | null | undefined, queue: Merge
   return PREFIX + ':' + encodeURIComponent(resolveWorkspaceId(workspaceId)) + ':' + queue + (expiredOnly ? ':expired' : ':live')
 }
 
-function defaultStorage(): StorageLike | undefined {
+function defaultStorage(): RowOrderStorage | undefined {
   try {
     return globalThis.localStorage
   } catch {
@@ -48,7 +46,7 @@ function normalize(raw: string | null): readonly string[] {
 }
 
 /** One tab's persisted order; failures degrade to an empty (wire) order. */
-export function createRowOrderStore(storage: StorageLike | undefined = defaultStorage()): {
+export function createRowOrderStore(storage: RowOrderStorage | undefined = defaultStorage()): {
   read(workspaceId: string | null | undefined, queue: MergeQueue, expiredOnly?: boolean): readonly string[]
   write(workspaceId: string | null | undefined, queue: MergeQueue, ids: readonly string[], expiredOnly?: boolean): void
 } {

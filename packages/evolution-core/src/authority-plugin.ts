@@ -21,7 +21,7 @@ export const Config: Schema<Config> = z.object({
 })
 
 export const name = 'evolution-authority'
-export { inject } from './authority-plugin.inject.generated.ts'
+export const inject = ['evolutionIo']
 
 /** Expose the single home/run-fenced mutation authority to domain packages. */
 export async function apply(ctx: Context, config: Config = { keyedSkillLocks: false }): Promise<void> {

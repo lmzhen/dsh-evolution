@@ -18,7 +18,7 @@ import { convergeMergeState } from '../src/domain/converge.ts'
 import { readV4Readiness } from '../src/domain/schema4.ts'
 import { createStageTree, readStageEntry, reserveStage, writeStageIndex } from '../src/domain/stage-aggregate.ts'
 import { stageKeyOf } from '../src/staging.ts'
-import { runNewChildAuthoring, pairKey, type ConversationChannelLike, type MergeDecision, type MergeRow, type SkillCard } from '../src/index.ts'
+import { runNewChildAuthoring, pairKey, type ConversationChannelPort, type MergeDecision, type MergeRow, type SkillCard } from '../src/index.ts'
 import { withDecisionRevisions } from '../src/revision.ts'
 import { mergeStatePath } from '../src/state.ts'
 import { writeStagedFile as writeStaged } from '../src/index.ts'
@@ -169,7 +169,7 @@ it('an expired stage tree is never reused by the resume/approve author', async (
   await createStageTree(io, home, { runId: ref, target: 'umbrella', mode: 'create-umbrella', sources: [{ name: 'a', body: BODY('a'), files: [] }, { name: 'b', body: BODY('b'), files: [] }], promptVersion: 'v', ttlDays: 7, now: () => 1 })
   await writeStaged(io, home, ref, 'SKILL.md', BODY('umbrella') + 'stale\n')
   await writeStageIndex(io, home, { rowId: 'f1', pairKey: pairKey('a', 'b'), ref, expiresAt: 1_000, createdAt: 1, state: 'present' })
-  const channel: ConversationChannelLike = {
+  const channel: ConversationChannelPort = {
     async open() { return { kind: 'ok', childId: 'child-2', turn: { text: 'standby', stopReason: 'completed' } } },
     async continueTurn() { return { kind: 'ok', childId: 'child-2', turn: { text: '{}', stopReason: 'completed' } } },
     async dispose() {},

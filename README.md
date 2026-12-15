@@ -10,9 +10,9 @@ It does not modify or train the model, and it does not provide a hosted model se
 
 ## Platform line
 
-**Validated platform line: DSH `0.2.2-rc.5`.**
+**Target platform line: DSH `0.3.0-rc.1` (0.68.0 candidate).**
 
-The family targets DeepSeek Harness `0.2.2-rc.5` and admits the exact cohort `0.2.2-rc.5`. Published packages declare the same peer and engine union, `0.2.2-rc.5`; the 0.2.2 final is not claimed until it is separately validated. The 0.2.1 line is not admitted; install 0.55.x if your host is still on that line. The single host edge is the `evolutionPlatform` service; features reach it through the family's platform ports, never by importing host internals. The family's own write authority is `evolutionMutationAuthority`: one lease/fence service above the IO seam, shared by merge, review, curator and the knowledge stores.
+The family targets DeepSeek Harness `0.3.0-rc.1` and admits the exact cohort `0.3.0-rc.1`. The 0.2.2 line is not admitted by 0.68.0; install 0.67.x if your host is still on that line. The 0.68.0 candidate has passed group tests, local tarball install, and a real-host doctor/catalog check; registry fresh install, real PTC/browser checks, and independent review are not yet complete, so 0.68.0 is not published. The single host edge is the `evolutionPlatform` service; features reach it through the family's platform ports, never by importing host internals. The skill-root migration row provides `evolutionSkillRootReady`; catalog, usage, tool, review, merge, curator and maintenance rows wait for it before serving the new root. The family's own write authority is `evolutionMutationAuthority`: one lease/fence service above the IO seam, shared by merge, review, curator and the knowledge stores.
 
 ## What is a skill?
 
@@ -82,20 +82,21 @@ See [docs/commands.md](docs/commands.md) for the command reference and [docs/con
 
 ## Data and safety
 
-- In the default assembly, plugin data is stored under `$DSH_HOME` and does not depend on a family-hosted service. See [Operations](docs/operations.md) for backup and restore scope.
+- In the default assembly, plugin data is stored under `$DSH_HOME` and does not depend on a family-hosted service. See [Operations](docs/operations.md) for backup and restore scope. Family-owned skills live under `$DSH_HOME/evolution/skills`; native platform skills remain under `$DSH_HOME/skills`. On first 0.68.0 startup, proven family skills are migrated once to the new root and native skills are left in place.
 - Controlled memory/skill model tools scan call arguments, and the corresponding write paths apply structural checks and policy protection. Approval is an optional additional control; it neither replaces those checks nor covers curator or merge internal writes.
 - Skill deletion archives the skill. Body history is recorded best-effort; verify an available version before undo, and note that body undo does not restore support files. Pre-curation snapshots can be restored, and merge runs retain records used for undo.
-- Local storage does not mean that content never leaves the machine. Review, LLM curation and discovery domain generation send the relevant task or skill content to the configured model provider; branch review also copies session events into a child session.
+- Local storage does not mean that content never leaves the machine. Review, LLM curation and discovery domain generation send the relevant task or skill content to the configured model provider; background review runs against the frozen parent prefix and does not copy session events into a child session.
 - API keys are managed by DSH model and credential configuration. Do not place them in skills, memories or plugin configuration. See [Models and API keys](docs/api-keys.md).
 
 ## Compatibility
 
 | Item | Current requirement |
 |---|---|
-| Validated platform line | **`0.2.2-rc.5`** |
-| Published dependency window | `0.2.2-rc.5` |
-| Family version | `0.67.0` |
-| Node | `^22.19.0` or `>=24.0.0` |
+| Target platform line | **`0.3.0-rc.1`** |
+| Published dependency window | `0.3.0-rc.1` |
+| Family version | `0.68.0` |
+| Node | `^24.22.3` or `>=26.13.1` |
+| Web/desktop client | React 19 (`^19.0.0`) |
 
 Published packages do not cross older prerelease platform lines. See [INSTALL.md](INSTALL.md) for installation and upgrade order.
 

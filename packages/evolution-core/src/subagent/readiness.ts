@@ -6,7 +6,7 @@ import { restrictedPresetState } from '../composition/ensure.ts'
 import { restrictedPresetId } from '../composition/preset-ids.ts'
 import type { ChannelKind, ChannelState } from './types.ts'
 
-interface ProviderLike {
+interface SpawnProviderView {
   readonly name: string
   readonly capabilities?: { readonly agentPreset?: boolean }
   readonly inheritsParentContext?: boolean
@@ -19,7 +19,7 @@ export function probeChannelState(ctx: Context, kind: ChannelKind): ChannelState
   if (subagents === undefined) {
     return { kind: 'unavailable', code: 'E-323', reason: 'subagents service unavailable' }
   }
-  const provider = subagents.getProvider('spawn') as ProviderLike | undefined
+  const provider = subagents.getProvider('spawn') as SpawnProviderView | undefined
   if (provider === undefined) return { kind: 'unavailable', code: 'E-323', reason: 'spawn provider unavailable' }
   if (provider.capabilities?.agentPreset !== true) {
     return { kind: 'unavailable', code: 'E-323', reason: 'spawn provider lacks the agentPreset capability' }

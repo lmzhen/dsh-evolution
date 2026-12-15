@@ -6,17 +6,10 @@ import type { ProfileContextPort } from './contract/index.ts'
 
 export type { ProfileContextPort } from './contract/index.ts'
 
-interface ProfileContextServiceLike {
-  readonly name?: string
-  readonly dir?: string
-  readonly patchPath?: string
-  readonly startedBundles?: readonly string[]
-}
-
 /** Resolve the profile-context port; undefined means no profile is mounted. */
 export function profileContextPort(ctx: Context): ProfileContextPort | undefined {
   // platform-declaration anchor: profileContext is declared in core PLATFORM_SERVICE_PROBES.
-  const service = ctx.get('profileContext') as ProfileContextServiceLike | undefined
+  const service = ctx.get('profileContext') as Partial<ProfileContextPort> | undefined
   if (service === undefined || typeof service.dir !== 'string' || service.dir === '') return undefined
   return {
     name: typeof service.name === 'string' ? service.name : '',

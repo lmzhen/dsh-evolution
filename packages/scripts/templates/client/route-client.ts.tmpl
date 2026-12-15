@@ -83,6 +83,36 @@ export async function requestJson<T>(doFetch: typeof fetch, path: string, init?:
   return { ok: false, failure: { kind: 'server', status: response.status } }
 }
 
+/** Raw exact-fetch answer for clients with their own wire envelope (merge wireVersion): status + parsed body, or an admission/network failure. */
+export type RawAnswer =
+  | { readonly ok: true; readonly status: number; readonly body: unknown }
+  | { readonly ok: false; readonly failure: RouteFailure }
+
+/**
+ * One raw request through the same exact-fetch admission classification: 401/403 are the platform's
+ * answers and never carry a family body; every other status returns its parsed body to the caller.
+ * @param doFetch - the fetch in use.
+ * @param path - the exact route path from the generated ROUTES table.
+ * @param init - standard RequestInit.
+ */
+export async function requestRaw(doFetch: typeof fetch, path: string, init?: RequestInit): Promise<RawAnswer> {
+  let response: Response
+  try {
+    response = await doFetch(path, init)
+  } catch (error) {
+    return { ok: false, failure: { kind: 'server', status: 0, detail: error instanceof Error ? error.message : String(error) } }
+  }
+  if (response.status === 401) return { ok: false, failure: { kind: 'unauthenticated', status: 401 } }
+  if (response.status === 403) return { ok: false, failure: { kind: 'forbidden', status: 403 } }
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    return { ok: false, failure: { kind: 'server', status: response.status } }
+  }
+  return { ok: true, status: response.status, body }
+}
+
 /** Log-only rendering of a classified failure. User-facing copy belongs to the panel dictionary: the panels render the structured `RouteFailure`, never this string (W9-g9 A6). */
 export function failureMessage(failure: RouteFailure): string {
   switch (failure.kind) {

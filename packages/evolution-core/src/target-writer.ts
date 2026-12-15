@@ -1,4 +1,4 @@
-import { isCommittedWarning, TransactionNotInvokedError, transactIo, type EvolutionIoLike } from './io.ts'
+import { isCommittedWarning, TransactionNotInvokedError, transactIo, type EvolutionIo } from './io.ts'
 
 /** The four persistent writer kinds the family permits. */
 
@@ -31,7 +31,7 @@ export interface TargetWriterResult {
 }
 
 export interface TargetWriterOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly transact?: typeof transactIo | undefined
   readonly now?: (() => number) | undefined
 }
@@ -47,7 +47,7 @@ export interface UnitWriteOneOptions {
  * unit's own writes. Business state machines stay in their domain owners.
  */
 export class TargetWriter {
-  private readonly io: EvolutionIoLike
+  private readonly io: EvolutionIo
   private readonly transact: TargetWriterOptions['transact']
   private readonly now: () => number
 

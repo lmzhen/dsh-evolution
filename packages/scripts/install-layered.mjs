@@ -228,6 +228,7 @@ const PROFILE_SEED_TEMPLATES = {
   web: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'] },
   headless: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-headless'] },
   sdk: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app'] },
+  'sdk-preset': { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app', '@deepseek-ai/dsh-sdk-preset'] },
   // The platform's `sdk-minimal` template carries the sdk package alone.
   'sdk-minimal': { bundles: ['@deepseek-ai/dsh-sdk-minimal'] },
 }

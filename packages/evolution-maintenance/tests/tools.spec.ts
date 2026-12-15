@@ -10,6 +10,8 @@ import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 describe('evolution-maintenance tools registration', () => {
   it('binds the register disposer to the plugin fiber (G4.2)', async () => {
     const ctx = new Context()
+
+    ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
     const registered: Array<{ name?: string }> = []
     let removed = 0
     ctx.provide('tools', {
@@ -30,7 +32,7 @@ describe('evolution-maintenance tools registration', () => {
 
   it('V4-16: an empty/whitespace/undefined config skillsRoot resolves to the default, not a CWD-relative root', async () => {
     const root = await tempHome('evo-probe-root-')
-    const skillDir = join(root, 'skills', 'demo-skill')
+    const skillDir = join(root, 'evolution', 'skills', 'demo-skill')
     await mkdir(skillDir, { recursive: true })
     await writeFile(join(skillDir, 'SKILL.md'), '---\nname: demo-skill\ndescription: Probe root test.\n---\n\n# Demo\n\nbody\n', 'utf8')
     const probePath = join(skillDir, 'SKILL.md')
@@ -42,6 +44,7 @@ describe('evolution-maintenance tools registration', () => {
     // `assertSkillsRootAliasRetired` both normalize through `?? ''`, so the
     // absent key is exactly the retired-undefined case under test.
     for (const cfg of [{ skillsRoot: '' }, { skillsRoot: '   ' }, {}] satisfies MaintenanceTools.Config[]) {        const ctx = new Context()
+        ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
       const registered: Array<{ name?: string; execute: (args: unknown, exec: unknown) => Promise<unknown> }> = []
       ctx.provide('tools', {
         register: (definition: unknown) => {
@@ -65,7 +68,7 @@ describe('evolution-maintenance tools registration', () => {
       const tool = registered.find(t => t.name === 'maintenance_probe')
       expect(tool).toBeDefined()
       // The probe reads through launch-enrichment → SkillLibrary.root; a
-      // correctly resolved default root reads the skill under DSH_HOME/skills.
+      // correctly resolved default root reads the skill under DSH_HOME/evolution/skills.
       await tool!.execute({ signal: 'description_chars', target: 'demo-skill' }, {})
       expect(readPaths).toContain(probePath)
       await ctx.fiber.dispose()
@@ -73,11 +76,13 @@ describe('evolution-maintenance tools registration', () => {
   })
   it('T3-02/A30: the probe ages a skill through the SAME enrichment the facts block uses — an idle one still yields retirement candidates', async () => {
     const root = await tempHome('evo-probe-liveness-')
-    const skillDir = join(root, 'skills', 'demo-skill')
+    const skillDir = join(root, 'evolution', 'skills', 'demo-skill')
     await mkdir(join(skillDir, 'references'), { recursive: true })
     await writeFile(join(skillDir, 'SKILL.md'), '---\nname: demo-skill\ndescription: Probe liveness test.\n---\n\n# Demo\n\nbody without a support-file mention\n', 'utf8')
     await writeFile(join(skillDir, 'references', 'dead.md'), 'never read\n', 'utf8')
     const ctx = new Context()
+
+    ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
     const registered: Array<{ name?: string; execute: (args: unknown, exec: unknown) => Promise<{ detail: string[] }> }> = []
     ctx.provide('tools', {
       register: (definition: unknown) => {
@@ -108,6 +113,8 @@ describe('evolution-maintenance tools registration', () => {
   it('S1 (0.18.1): the tool carries a hang-guard budget wired from config (what the platform reads)', async () => {
     const mount = async (config: MaintenanceTools.Config): Promise<{ name?: string; timeoutMs?: number }> => {
       const ctx = new Context()
+
+      ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
       const registered: Array<{ name?: string; timeoutMs?: number }> = []
       ctx.provide('tools', {
         register: (definition: unknown) => {
@@ -134,6 +141,8 @@ describe('evolution-maintenance tools registration', () => {
     expect((await mount({ probeTimeoutMs: 5_000 })).timeoutMs).toBe(5_000)
     // A direct construction bypasses the schema; the N3 clamp still holds.
     const ctx = new Context()
+
+    ctx.provide('evolutionSkillRootReady' as never, { oldRoot: '', newRoot: '', moved: 0, skipped: false } as never)
     const registered: Array<{ name?: string; timeoutMs?: number }> = []
     ctx.provide('tools', {
       register: (definition: unknown) => {

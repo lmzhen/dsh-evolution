@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import type { MutationOwner } from './contract.ts'
-import { isProcessAlive, transactIo, type EvolutionIoLike } from './io.ts'
+import { isProcessAlive, transactIo, type EvolutionIo } from './io.ts'
 
 /** One persisted run/claim lease. Epoch increments on every re-acquire. */
 export interface LeaseRecord {
@@ -31,7 +31,7 @@ export type LeaseAcquireResult =
   | { readonly ok: false; readonly reason: 'busy'; readonly holder: LeaseRecord }
 
 export interface LeaseStoreOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly ttlMs?: number
   readonly now?: () => number
@@ -61,7 +61,7 @@ function tokenOf(record: LeaseRecord, ttlMs: number): LeaseToken {
 
 /** Durable single-host lease store. One active lease per runId; expired leases are reclaimable. */
 export class LeaseStore {
-  private readonly io: EvolutionIoLike
+  private readonly io: EvolutionIo
   private readonly home: string
   private readonly ttlMs: number
   private readonly now: () => number

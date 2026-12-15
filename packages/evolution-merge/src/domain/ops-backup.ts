@@ -12,7 +12,7 @@
 import { createHash } from 'node:crypto'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
-/** The IO seam the ops engine needs (structurally compatible with `EvolutionIoLike`). */
+/** The IO seam the ops engine needs (structurally compatible with `EvolutionIo`). */
 export interface OpsIo {
   readText(path: string): Promise<string | null>
   writeText(path: string, content: string): Promise<void>

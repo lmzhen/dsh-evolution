@@ -1,4 +1,3 @@
-import { inject as injectGenerated } from './index.inject.generated.ts'
 import { optionalPort, onEvent, settingsPort } from '@deepseek-ai/dsh-evolution-platform/ports'
 /**
  * Deterministic skill lifecycle curator with interval gate and archive.
@@ -59,7 +58,7 @@ import { entryTarget } from '@deepseek-ai/dsh-evolution-core/skills'
 import type { SkillVersion } from '@deepseek-ai/dsh-evolution-core/skills'
 import { CURATOR_PROMPT, CURATOR_DRY_RUN_BANNER, PROMPT_BUNDLE, verifyPromptBundle } from '@deepseek-ai/dsh-evolution-core'
 import { blobPath } from '@deepseek-ai/dsh-evolution-core/skills'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { EvolutionLlm } from '@deepseek-ai/dsh-evolution-core'
 import type { Session } from '@deepseek-ai/dsh-evolution-platform/contract'
 
@@ -74,7 +73,7 @@ export class EvolutionCurator extends Service {
   // R-P1-1: the store medium (usage/suppressed sidecars via newSkillLibrary and
   // usageSidecarIoIfV2) is chosen in this constructor; wait for the store row's
   // settled activation answer before applying.
-  static inject = injectGenerated
+  static inject = ['evolutionActivationReady', 'evolutionIo', 'evolutionSkillRootReady']
   static Config = z.object({
     // N6 (v12): `root` was declared on the interface and consumed by the
     // constructor (D2) but missing from the schema — schema-driven surfaces
@@ -129,7 +128,7 @@ export class EvolutionCurator extends Service {
     })
     return gates.isBlocked(name)
   }
-  private readonly io: EvolutionIoLike
+  private readonly io: EvolutionIo
   /** SYS-G4-R7: the usage/suppressed sidecars as a DOMAIN port (file or v2 store). */
   private readonly sidecars: SkillSidecars
   private readonly enabled: boolean
@@ -2149,14 +2148,14 @@ export class EvolutionCurator extends Service {
     // The unit head lives on the version record; read it STRUCTURALLY so this call site does not
     // depend on which declaration of `SkillVersion` a local checkout resolves (a stale dist type
     // silently lacks the field). The shape is the frozen one: { moves?, sources?, skill? }.
-    type UnitHeadLike = {
+    type UnitHeadView = {
       readonly moves?: readonly unknown[]
       readonly sources?: readonly { readonly skill: string }[]
       readonly skill?: string
     }
     // The unit head is written on the extract/update entry, not on the oldest baseline entry.
     // Reading only members[0] silently downgraded a cross-skill undo to a single-skill undo.
-    const head = (members.find(entry => (entry as { unitHead?: UnitHeadLike }).unitHead?.sources !== undefined) ?? members[0]) as { unitHead?: UnitHeadLike } | undefined
+    const head = (members.find(entry => (entry as { unitHead?: UnitHeadView }).unitHead?.sources !== undefined) ?? members[0]) as { unitHead?: UnitHeadView } | undefined
     const headLike = head !== undefined && head.unitHead !== undefined ? head.unitHead : undefined
     const sources = headLike?.sources
     if (sources !== undefined && sources.length > 0) {

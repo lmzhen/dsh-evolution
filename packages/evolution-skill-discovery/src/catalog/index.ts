@@ -21,7 +21,7 @@ import { newSkillLibrary, type SkillSummary } from '@deepseek-ai/dsh-evolution-c
 import { join } from 'node:path'
 
 export const name = 'evolution-skill-catalog'
-export { inject } from './index.inject.generated.ts'
+export const inject = ['evolutionActivationReady', 'evolutionIo', 'evolutionSkillRootReady', 'skills']
 
 export interface Config {
   root?: string
@@ -49,22 +49,10 @@ export const Config: z<Config> = z.object({
 })
 
 /**
- * Below filesystem's user rank so the evolution-owned tree wins duplicates.
- *
- * P2-10 rank contract — this is a deliberate SHADOW of the upstream
- * `skill-filesystem` provider, not an arbitrary number:
- * - upstream `USER_DSH_RANK = 400` (skill-filesystem/src/index.ts) registers
- *   the SAME `user-dsh` source over the same `$DSH_HOME/skills` tree; the
- *   registry resolves duplicate names by "lower rank wins within a layer", so
- *   this provider must stay BELOW 400 to win.
- * - The shadow exists to remove the filesystem-watcher latency/window from the
- *   write → visible loop (this provider invalidates synchronously on
- *   `evolution/skill-mutated`).
- * - UPSTREAM UPGRADE CHECK: re-verify `USER_DSH_RANK` (and the duplicate-name
- *   comparison semantics) on every upstream bump — both constants are private
- *   to their packages, so a silent upstream change would flip the shadow
- *   without an error. The rank-contract test in tests/rank-contract.spec.ts
- *   pins the "lower rank wins" resolution on the registry side.
+ * Same-layer provider priority. The family tree is its own root
+ * (`<DSH_HOME>/evolution/skills`, DCR-01), so this rank never competes with
+ * the platform `skill-filesystem` user root; it only orders providers that
+ * share one registry layer. Keep it stable for diagnostics.
  */
 const EVOLUTION_SKILL_RANK = 390
 
@@ -130,9 +118,9 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
   // v31 CAT-01: warn-once per DISTINCT scan failure (consults repeat per turn).
   let lastScanWarn = ''
   // OPT-10 (2026-09): per-skill invocation policy parsed from the SAME
-  // frontmatter keys the shadowed upstream provider reads
+  // frontmatter keys the platform provider reads
   // (`disable-model-invocation` / `user-invocable`). Upstream THROWS on the
-  // legacy/misspelled keys and on non-boolean values; the shadow WARNS ONCE
+  // legacy/misspelled keys and on non-boolean values; the family provider WARNS ONCE
   // and falls back to the row default instead — a malformed frontmatter file
   // must not break the whole catalog scan (same posture as CAT-01).
   let invocationCache: Map<string, SkillInvocationPolicy> | null = null
@@ -167,8 +155,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
     // PLAN S2.1-adjacent P2-30 (2026-09-16): a legacy `disableModelInvocation`
     // key means the author asked for DISABLE — upstream (skill-filesystem)
     // throws on the key and drops the whole file from directory discovery,
-    // while this provider's rank-390 shadow of the same `user-dsh` source
-    // makes its publish decision final. The old row-default fallback
+    // while the family provider owns its own root, so its publish decision is final. The old row-default fallback
     // (`modelInvocable: true`) therefore INVERTED the author's intent
     // ("disable" became "advertise to the model"), so the fallback for a file
     // carrying the legacy disable key is `false` — regardless of whether
@@ -331,8 +318,8 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
         name: summary.name,
         description: summary.description,
         // E-11 (v18): the upstream provider publishes `whenToUse` from the
-        // frontmatter; this shadowing provider must too, or the host/UI routing
-        // hint disappears while it shadows `skill-filesystem`.
+        // frontmatter; the family provider must too, or the host/UI routing
+        // hint disappears.
         ...summary.whenToUse !== undefined ? { whenToUse: summary.whenToUse } : {},
         invocation: invocationFor(summary.name, scan.invocation),
         source: 'user-dsh' as const,
@@ -365,7 +352,7 @@ export function apply(ctx: Context, rawConfig: Config = {}): void {
       if (raw === null) return undefined
       // V27 G5.3: the upstream filesystem provider publishes the BODY
       // (`skill-filesystem`: `content: parsed.body.trim()`). This provider
-      // shadows it for the same skills, so publishing the whole file made the
+      // publishes the same shape for its own root, so publishing the whole file made the
       // model see a different skill depending on which provider served it — the
       // frontmatter block leaked into the content the model loads. A file whose
       // frontmatter cannot be read keeps its raw text: this provider's job is to

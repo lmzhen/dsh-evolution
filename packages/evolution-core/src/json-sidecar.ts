@@ -39,7 +39,7 @@
 
 import { withWrite } from './concurrency/index.ts'
 import { isRecord } from './guards.ts'
-import { transactIo, type EvolutionIoLike } from './io.ts'
+import { transactIo, type EvolutionIo } from './io.ts'
 
 /** Structural fence port: the family HomeFence (and every test double) satisfies it. */
 export interface SidecarFence {
@@ -58,7 +58,7 @@ export interface SidecarFence {
  * @returns the backend's committed-with-warning list, when it reports one.
  */
 export async function transactFenced(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   path: string,
   fence: SidecarFence | undefined,
   task: (current: string | null) => string | null | Promise<string | null>,
@@ -123,9 +123,9 @@ export type SidecarDecode<T, C> =
 
 /** One sidecar writer and the policy it declares. */
 export interface SidecarWriter<T, C = undefined> {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly path: string
-  readonly fence?: SidecarFence | undefined
+  readonly fence?: SidecarFence
   readonly posture: SidecarCorruptPosture
   /** The state a MISSING — or, under `overwrite`, an unusable — body starts from. */
   readonly fresh: () => T
@@ -137,7 +137,7 @@ export interface SidecarWriter<T, C = undefined> {
 
 /**
  * SYS-G4-R7: the body of the write is carried over a medium, not a file path, so
- * a v2 store domain can be the medium without a second `EvolutionIoLike` bridge.
+ * a v2 store domain can be the medium without a second `EvolutionIo` bridge.
  * The file medium is one implementation; the store domain medium another (both
  * live with their domain, not here).
  */
@@ -153,7 +153,7 @@ export interface SidecarMedium {
 }
 
 /** The file medium: read/transact through the family IO seam, copy the sibling file. */
-export function fileSidecarMedium(io: EvolutionIoLike, path: string, fence?: SidecarFence | undefined): SidecarMedium {
+export function fileSidecarMedium(io: EvolutionIo, path: string, fence?: SidecarFence): SidecarMedium {
   return {
     label: path,
     read: async () => await io.readText(path),

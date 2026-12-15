@@ -9,8 +9,8 @@
  * @module @deepseek-ai/dsh-evolution-commands/migration
  */
 import { join } from 'node:path'
-import { applyNamespaceMigration, classifyNamespaceMigration, planNamespaceMigration } from '@deepseek-ai/dsh-evolution-core'
-import type { EvolutionIoLike, NamespaceMigrationPlan, NamespaceMigrationReport, SettingsProviderLike } from '@deepseek-ai/dsh-evolution-core'
+import { applyNamespaceMigration, asRecord, classifyNamespaceMigration, planNamespaceMigration } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo, NamespaceMigrationPlan, NamespaceMigrationReport, SettingsProvider } from '@deepseek-ai/dsh-evolution-core'
 
 /**
  * The legacy document names the platform leaves behind, in read order.
@@ -36,9 +36,9 @@ export interface NamespaceMigrationRun {
   /** The profile home the legacy document sits in. */
   readonly home: string
   /** The family IO seam, for the read. */
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   /** The platform settings seat; undefined when the deployment has none. */
-  readonly settings: SettingsProviderLike | undefined
+  readonly settings: SettingsProvider | undefined
   /** Where a kept value is reported (the run always reports, never silently drops). */
   readonly warn: (message: string) => void
 }
@@ -63,8 +63,12 @@ export async function runNamespaceMigration(run: NamespaceMigrationRun): Promise
   // The receiver matters (the platform's describe and write read `this`), so every call goes
   // through the object. The wrappers exist for the applier's dependency shape; the guard below
   // is what decides whether there is a seat to write through at all.
-  const read = (rowId: string): { readonly user?: Record<string, unknown> | undefined } | undefined =>
-    settings.describe?.({ redactSecrets: false }).find(entry => entry.ns === rowId)
+  const read = (rowId: string): { readonly user?: Record<string, unknown> | undefined } | undefined => {
+    const found = settings.describe?.({ redactSecrets: false }).find(entry => entry.ns === rowId)
+    if (found === undefined) return undefined
+    const user = asRecord(found.user)
+    return user === undefined ? {} : { user }
+  }
   const update = async (rowId: string, patch: Readonly<Record<string, unknown>>): Promise<void> => {
     if (settings.update === undefined) return
     await settings.update(rowId, patch)
@@ -112,9 +116,9 @@ export interface LegacyDocumentRead {
   /** The profile home the legacy document sits in. */
   readonly home: string
   /** The family IO seam, for the read. */
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   /** The platform settings seat; undefined when the deployment has none. */
-  readonly settings: SettingsProviderLike | undefined
+  readonly settings: SettingsProvider | undefined
 }
 
 /**
@@ -149,8 +153,12 @@ export async function readLegacyDocumentState(run: LegacyDocumentRead): Promise<
 
   /** The doctor-facing state of ONE document, judged against the seat. */
   function stateOf(source: string, plan: ReturnType<typeof planNamespaceMigration>): LegacyDocumentState {
-    const read = (rowId: string): { readonly user?: Record<string, unknown> | undefined } | undefined =>
-      settings?.describe?.({ redactSecrets: false }).find(entry => entry.ns === rowId)
+    const read = (rowId: string): { readonly user?: Record<string, unknown> | undefined } | undefined => {
+      const found = settings?.describe?.({ redactSecrets: false }).find(entry => entry.ns === rowId)
+      if (found === undefined) return undefined
+      const user = asRecord(found.user)
+      return user === undefined ? {} : { user }
+    }
     const decided = classifyNamespaceMigration(plan, read)
     return {
       source,
@@ -189,12 +197,12 @@ export type NamespaceMigrationAttempt =
  * @returns the outcome, or the prerequisite that is absent.
  */
 export async function migrateFromContext(host: MigrationHost): Promise<NamespaceMigrationAttempt> {
-  const settings = host.get('settings') as SettingsProviderLike | undefined
+  const settings = host.get('settings') as SettingsProvider | undefined
   if (settings?.update === undefined || settings.describe === undefined) return { ok: false, problem: 'settings' }
   const profile = host.get('profileContext') as { home?: unknown } | undefined
   const home = typeof profile?.home === 'string' ? profile.home : ''
   if (home === '') return { ok: false, problem: 'home' }
-  const io = (host.get('evolutionIo') as { provider?(): EvolutionIoLike } | undefined)?.provider?.()
+  const io = (host.get('evolutionIo') as { provider?(): EvolutionIo } | undefined)?.provider?.()
   if (io === undefined) return { ok: false, problem: 'io' }
   const outcome = await runNamespaceMigration({
     home,

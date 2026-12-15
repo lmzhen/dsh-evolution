@@ -33,7 +33,8 @@
 |---|---|
 | `$DSH_HOME/memories/MEMORY.md` | 项目记忆 |
 | `$DSH_HOME/memories/USER.md` | 用户画像 |
-| `$DSH_HOME/skills/` | 技能树、归档及 `.history/` 版本数据 |
+| `$DSH_HOME/evolution/skills/` | 家族技能树、归档及 `.history/` 版本数据（0.68.0 起从旧根迁入） |
+| `$DSH_HOME/skills/` | 平台原生技能根；0.68.0 迁移只移走可证明归属家族的技能 |
 | `$DSH_HOME/evolution/` | 复盘、整理、运行记录，以及 `evolution/merge/` 合并状态与回执 |
 | `$DSH_HOME/units/skill/` | 当前技能单元的 `journals/` 与 `snapshots/`，用于 `--unit` 撤销和 prepared-unit 恢复 |
 | `$DSH_HOME/merge/` | 旧版树改动快照的兼容回退，不是当前单元存储主目录 |
@@ -41,6 +42,20 @@
 | `$DSH_HOME/profiles/<profile>/cordis.patch.yml` | 部署配置、行级覆盖及分层 Evolution 预设行 |
 
 `settings.yaml` 与 profile patch 不是同一份配置，不能只备份其中一个。
+
+## 技能根迁移（0.68.0）
+
+0.68.0 首次启动会把可证明归属家族的技能从 `$DSH_HOME/skills` 迁到 `$DSH_HOME/evolution/skills`；旧根未归属项留给平台 native provider。
+
+迁移行支持三种启动配置（写在 profile patch 的 `evolution-skill-root-migration` 行 `config` 下），都不提供 ready，避免半迁移树被读取：
+
+| 配置 | 行为 | 后续 |
+|---|---|---|
+| `dryRun: true` | 只计算并记录 plan（move/leave/collision 名称），不写 manifest、不移动 | 看日志；去掉配置重启执行正式迁移 |
+| `rollback: true` | 按 pending manifest 把已完成 move 逆序回滚到旧根并删除 manifest | 去掉配置重启再迁移 |
+| 默认/无 | 正式迁移；collision/IO 失败时技能行保持 pending | 解决冲突或回滚后重启 |
+
+迁移完成后 manifest 为 `evolution/skills/.root-migration.json`（状态 done）。**降级后再升级**：若旧根又出现家族技能，done manifest 会拒绝并列出新条目；确认后删除该 manifest 再重启迁移。回滚前若新根已有迁移后的新写入，回滚会拒绝并列名，避免把两个根静默拆开。
 
 ## 备份
 

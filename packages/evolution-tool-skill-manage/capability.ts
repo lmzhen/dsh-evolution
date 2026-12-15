@@ -3,7 +3,7 @@ export default {
   name: 'tool-skill-manage',
   entries: {
     'tool-skill-manage': {
-      requires: ['evolutionActivationReady', 'evolutionIo', 'skillUsage', 'tools'],
+      requires: ['evolutionActivationReady', 'evolutionIo', 'evolutionSkillRootReady', 'skillUsage', 'tools'],
       optional: {
         'evolutionApproval': { policy: 'optional-degraded', reason: 'evolutionApproval is an optional probe in this row', severity: 'info' },
         'evolutionFeedback': { policy: 'optional-degraded', reason: 'evolutionFeedback is an optional probe in this row', severity: 'info' },

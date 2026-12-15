@@ -3,7 +3,7 @@ export default {
   name: 'skill-health',
   entries: {
     'evolution-skill-health': {
-      requires: [],
+      requires: ['evolutionSkillRootReady'],
       optional: {
         'evolutionCurator': { policy: 'optional-degraded', reason: 'evolutionCurator is an optional probe in this row', severity: 'info' },
         'evolutionIo': { policy: 'optional-degraded', reason: 'evolutionIo is an optional probe in this row', severity: 'warning' },

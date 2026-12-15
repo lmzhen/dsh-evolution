@@ -2,16 +2,15 @@
   "schemaVersion": 1,
   "provisional": true,
   "baseline": {
-    "familyVersion": "0.67.0",
-    "familyCommit": "0.67.0-candidate",
-    "platformLine": "0.2.2-rc.5",
-    "platformServices": 149,
-    "platformEvents": 115
+    "familyVersion": "0.68.0",
+    "familyCommit": "0.68.0-candidate",
+    "platformLine": "0.3.0-rc.1",
+    "platformServices": 199,
+    "platformEvents": 153
   },
   "platformEventModes": {
     "account-ui/change": "parallel",
     "account-ui/refresh": "parallel",
-    "agent-loop/config-start-failed": "emit",
     "agent-preset/selected": "emit",
     "agent/assistant-stream": "emit",
     "agent/created": "serial",
@@ -33,6 +32,8 @@
     "app-boot/config-reload": "emit",
     "approval/request": "waterfall",
     "authorization/settled": "emit",
+    "bot-connect": "emit",
+    "bot-disconnect": "emit",
     "command/executed": "emit",
     "commands/change": "emit",
     "compaction/summary-error": "waterfall",
@@ -46,13 +47,16 @@
     "cordis/request-run-resolved": "emit",
     "credentials/record-updated": "emit",
     "credentials/reference-updated": "emit",
+    "cua/operation-prepare": "parallel",
+    "cua/operation-submit": "emit",
     "deepseek-account/model-sign-in-required": "emit",
     "deepseek-account/session-expired": "emit",
     "deepseek-account/signed-out": "emit",
     "domain/changed": "emit",
+    "exec-hosts/change": "emit",
     "exit": "emit",
-    "feedback/committed": "parallel",
     "forge/providers-changed": "parallel",
+    "forge/review-changed": "parallel",
     "fs/delete-intent": "waterfall",
     "fs/edit-intent": "waterfall",
     "fs/observed": "emit",
@@ -61,6 +65,22 @@
     "goal/changed": "emit",
     "hmr/change": "emit",
     "hmr/reload": "emit",
+    "http/fetch": "emit",
+    "http/websocket": "emit",
+    "im/activity": "emit",
+    "im/before-send": "waterfall",
+    "im/button": "emit",
+    "im/check": "emit",
+    "im/message": "waterfall",
+    "im/reaction": "emit",
+    "im/select": "emit",
+    "im/session/created": "emit",
+    "im/session/reset": "emit",
+    "im/stored": "emit",
+    "interaction/button": "emit",
+    "interaction/check": "emit",
+    "interaction/select": "emit",
+    "internal/session": "emit",
     "llm-pi-ai/request-headers": "waterfall",
     "llm/adapters-updated": "emit",
     "llm/models-updated": "emit",
@@ -71,7 +91,12 @@
     "loader/patch-context": "waterfall",
     "loader/volatile-update": "emit",
     "locale/change": "emit",
+    "login-added": "emit",
+    "login-removed": "emit",
+    "login-updated": "emit",
     "mcp-manager/status": "parallel",
+    "message": "emit",
+    "message-deleted": "emit",
     "permission-presets/catalog-changed": "emit",
     "plugin-manager/changed": "emit",
     "plugin-manager/install-log": "emit",
@@ -79,8 +104,14 @@
     "plugin-manager/operation": "parallel",
     "plugin-manager/update-state": "emit",
     "plugin-market/changed": "emit",
+    "ptc-runtime/state-lost": "emit",
+    "reaction-added": "emit",
+    "reaction-removed": "emit",
+    "satori/meta": "emit",
+    "satori/receive": "parallel",
     "schedule/changed": "emit",
     "schedule/resolve-agent": "waterfall",
+    "send": "emit",
     "session-telemetry/record": "waterfall",
     "session/created": "emit",
     "session/disposed": "emit",
@@ -100,6 +131,8 @@
     "system-prompt/assemble": "waterfall",
     "system-prompt/change": "emit",
     "theme/change": "emit",
+    "timeline/installation": "emit",
+    "timeline/priority": "emit",
     "tools/change": "emit",
     "tools/execute": "waterfall",
     "tools/post-execute": "waterfall",
@@ -108,7 +141,11 @@
     "tools/result": "emit",
     "user-questions/request": "waterfall",
     "web/providers-changed": "emit",
+    "webserver/authorize": "bail",
+    "webserver/entry-url": "emit",
     "webserver/index-inject": "emit",
+    "webserver/request": "waterfall",
+    "webserver/upgrade": "waterfall",
     "workflow/agent-end": "emit",
     "workflow/agent-start": "emit",
     "workflow/end": "emit",
@@ -123,6 +160,7 @@
     "workspace/session-archived": "parallel",
     "workspace/session-stop": "parallel",
     "workspace/session-unarchiving": "parallel",
+    "workspace/sessions-archived": "emit",
     "worktree/cleanup": "emit"
   },
   "platformServiceDiff": {
@@ -146,6 +184,7 @@
       "evolutionPolicy",
       "evolutionProjections",
       "evolutionReplay",
+      "evolutionSkillRootReady",
       "evolutionState",
       "evolutionStore",
       "fs",
@@ -154,6 +193,7 @@
       "pluginInventory",
       "pluginManager",
       "profileContext",
+      "ptcRuntime",
       "sessionProjections",
       "settings",
       "skillUsage",
@@ -187,6 +227,7 @@
       "evolutionPolicy",
       "evolutionProjections",
       "evolutionReplay",
+      "evolutionSkillRootReady",
       "evolutionState",
       "evolutionStore",
       "fs",
@@ -195,6 +236,7 @@
       "pluginInventory",
       "pluginManager",
       "profileContext",
+      "ptcRuntime",
       "sessionProjections",
       "settings",
       "skillUsage",
@@ -264,7 +306,9 @@
           "clientSeats": []
         },
         "evolution-learning-graph": {
-          "requires": [],
+          "requires": [
+            "evolutionSkillRootReady"
+          ],
           "optional": {
             "commands": {
               "policy": "optional-degraded",
@@ -524,6 +568,10 @@
             "evolutionLlm"
           ],
           "consumes": {
+            "agent/pre-step": {
+              "mode": "waterfall",
+              "policy": "advisory"
+            },
             "agent-preset/selected": {
               "mode": "emit",
               "policy": "advisory"
@@ -639,7 +687,8 @@
         "evolution-curator": {
           "requires": [
             "evolutionActivationReady",
-            "evolutionIo"
+            "evolutionIo",
+            "evolutionSkillRootReady"
           ],
           "optional": {
             "evolutionMutationAuthority": {
@@ -697,7 +746,9 @@
       "name": "maintenance",
       "entries": {
         "evolution-maintenance-tools": {
-          "requires": [],
+          "requires": [
+            "evolutionSkillRootReady"
+          ],
           "optional": {
             "evolutionIo": {
               "policy": "optional-degraded",
@@ -798,7 +849,9 @@
       "name": "merge",
       "entries": {
         "evolution-merge": {
-          "requires": [],
+          "requires": [
+            "evolutionSkillRootReady"
+          ],
           "optional": {
             "commands": {
               "policy": "optional-degraded",
@@ -1022,7 +1075,8 @@
       "entries": {
         "evolution-review": {
           "requires": [
-            "agents"
+            "agents",
+            "evolutionSkillRootReady"
           ],
           "optional": {
             "evolutionMutationAuthority": {
@@ -1048,6 +1102,21 @@
             "settings": {
               "policy": "optional-degraded",
               "reason": "settings is an optional probe in this row",
+              "severity": "info"
+            },
+            "ptcRuntime": {
+              "policy": "optional-degraded",
+              "reason": "PTC review routes need the platform PTC runtime; native reviews do not",
+              "severity": "warning"
+            },
+            "tools": {
+              "policy": "optional-degraded",
+              "reason": "PTC review reads the native tool catalog to bind only available review tools",
+              "severity": "info"
+            },
+            "workingDirectory": {
+              "policy": "optional-degraded",
+              "reason": "PTC review asks the platform working directory for the current review cwd",
               "severity": "info"
             }
           },
@@ -1084,10 +1153,23 @@
       "dir": "evolution-skill-discovery",
       "name": "skill-discovery",
       "entries": {
+        "evolution-skill-root-migration": {
+          "requires": [
+            "evolutionIo"
+          ],
+          "optional": {},
+          "provides": [
+            "evolutionSkillRootReady"
+          ],
+          "consumes": {},
+          "emits": [],
+          "clientSeats": []
+        },
         "evolution-skill-catalog": {
           "requires": [
             "evolutionActivationReady",
             "evolutionIo",
+            "evolutionSkillRootReady",
             "skills"
           ],
           "optional": {},
@@ -1108,6 +1190,7 @@
         "evolution-skill-discovery": {
           "requires": [
             "evolutionIo",
+            "evolutionSkillRootReady",
             "skills",
             "tools",
             "workingDirectory"
@@ -1152,7 +1235,8 @@
         "skill-usage": {
           "requires": [
             "evolutionActivationReady",
-            "evolutionIo"
+            "evolutionIo",
+            "evolutionSkillRootReady"
           ],
           "optional": {},
           "provides": [
@@ -1174,7 +1258,9 @@
       "name": "skill-health",
       "entries": {
         "evolution-skill-health": {
-          "requires": [],
+          "requires": [
+            "evolutionSkillRootReady"
+          ],
           "optional": {
             "evolutionCurator": {
               "policy": "optional-degraded",
@@ -1211,6 +1297,7 @@
           "requires": [
             "evolutionActivationReady",
             "evolutionIo",
+            "evolutionSkillRootReady",
             "skillUsage",
             "tools"
           ],
@@ -1368,6 +1455,10 @@
       "name": "@deepseek-ai/dsh-evolution-core/authority-plugin"
     },
     {
+      "id": "evolution-skill-root-migration",
+      "name": "@deepseek-ai/dsh-evolution-skill-discovery/migration"
+    },
+    {
       "id": "evolution-state-storage",
       "name": "@deepseek-ai/dsh-evolution-core/state/storage"
     },
@@ -1469,6 +1560,7 @@
     }
   ],
   "providers": [
+    "accountSignIn",
     "accountUi",
     "actionCards",
     "agentDefaultModel",
@@ -1476,20 +1568,27 @@
     "agentPresets",
     "agentTeams",
     "agents",
+    "appCast",
     "approval",
     "attachments",
     "authorization",
+    "bots",
     "browserUse",
     "chatFileMentions",
     "claudeCodeMods",
+    "cliAccounts",
     "clientModules",
     "commandUi",
     "commands",
     "compaction",
     "computerUse",
+    "config",
     "configEditor",
     "configForms",
     "connection",
+    "connection.authentication",
+    "connectorAccounts",
+    "connectors",
     "contextMenus",
     "conversation",
     "cordisInspect",
@@ -1497,9 +1596,20 @@
     "credentials",
     "credentialsController",
     "cuaAccess",
+    "cuaAnimationPreference",
+    "cuaCompanionLauncher",
+    "cuaInputPreference",
+    "cuaPreviewPreference",
+    "cuaPrograms",
     "deepseekAccount",
+    "deepseekAuth",
     "deepseekChatImport",
     "deepseekLlmApiExtensions",
+    "desktopFiles",
+    "desktopFrameReceiver",
+    "deviceHub",
+    "deviceInfo",
+    "deviceRecognition",
     "directoryPicker",
     "directoryPickerController",
     "documentPreviews",
@@ -1517,9 +1627,12 @@
     "evolutionPolicy",
     "evolutionProjections",
     "evolutionReplay",
+    "evolutionSkillRootReady",
     "evolutionState",
     "evolutionStateStorage",
     "evolutionStore",
+    "execHostOption",
+    "execHosts",
     "feedbackUi",
     "fileActions",
     "fileDrag",
@@ -1527,12 +1640,18 @@
     "fileUpload",
     "fileUploads",
     "forge",
+    "forgeChanges",
     "forgePanel",
     "forgeSession",
+    "frameForwarding",
     "fs",
     "goals",
     "headlessStartup",
     "hmr",
+    "http",
+    "im",
+    "imConnector",
+    "imConnectorController",
     "inputTriggers",
     "inspector",
     "jobController",
@@ -1543,17 +1662,23 @@
     "loader",
     "locale",
     "lsp",
+    "mcpAccounts",
+    "mcpClientHost",
     "mcpManager",
     "mcpResources",
     "memory",
     "messageFeedback",
+    "modelController",
     "modelDirectories",
     "modules",
     "officeKit",
+    "officePreview",
     "otel",
     "permissionPresets",
+    "piAiProviders",
     "planMode",
     "pluginChanges",
+    "pluginEvents",
     "pluginInventory",
     "pluginManager",
     "pluginMarket",
@@ -1565,23 +1690,31 @@
     "productTelemetry",
     "profileContext",
     "ptcRuntime",
+    "readAloud",
     "remote",
     "remoteAccess",
+    "remoteConfig",
+    "remoteConnection",
     "resources",
     "sandbox",
     "sandboxPolicy",
+    "satori",
     "schedule",
+    "scriptRealms",
+    "sessionAutoResume",
     "sessionController",
+    "sessionData",
     "sessionFeedback",
-    "sessionFileReferences",
     "sessionLogDeepSeek",
     "sessionLogDownload",
+    "sessionPanelActivities",
     "sessionPersistence",
     "sessionProjectionCache",
     "sessionProjections",
     "sessionQuery",
     "sessionReferenceResolver",
     "sessionSkillCatalog",
+    "sessionStatus",
     "sessionTelemetry",
     "sessionTitle",
     "sessionToolResults",
@@ -1589,11 +1722,13 @@
     "settings",
     "settingsController",
     "settingsSchema",
+    "sharedTexture",
     "shell",
     "shellEnv",
     "shortcuts",
     "sidebarRight",
     "sidebarRightTabs",
+    "sidechat",
     "skillUsage",
     "skills",
     "slots",
@@ -1607,11 +1742,15 @@
     "subagents",
     "subprocess",
     "systemPrompt",
+    "telegram-store",
     "terminalController",
     "terminals",
+    "textToSpeech",
     "theme",
+    "timeline",
     "timer",
     "tokenMeter",
+    "toolExecHosts",
     "toolResultPruner",
     "tools",
     "translator",
@@ -1619,8 +1758,11 @@
     "typertGateway",
     "uiConversation",
     "uiRenderer",
+    "uiResponsive",
     "uiSession",
+    "uiSession.sessionStatus",
     "uiWorkspace",
+    "upstreamSkills",
     "userQuestionPanels",
     "userQuestions",
     "web",
@@ -1640,7 +1782,6 @@
   "events": [
     "account-ui/change",
     "account-ui/refresh",
-    "agent-loop/config-start-failed",
     "agent-preset/selected",
     "agent/assistant-stream",
     "agent/created",
@@ -1662,6 +1803,8 @@
     "app-boot/config-reload",
     "approval/request",
     "authorization/settled",
+    "bot-connect",
+    "bot-disconnect",
     "command/executed",
     "commands/change",
     "compaction/summary-error",
@@ -1675,6 +1818,8 @@
     "cordis/request-run-resolved",
     "credentials/record-updated",
     "credentials/reference-updated",
+    "cua/operation-prepare",
+    "cua/operation-submit",
     "deepseek-account/model-sign-in-required",
     "deepseek-account/session-expired",
     "deepseek-account/signed-out",
@@ -1687,9 +1832,10 @@
     "evolution/review-scheduled",
     "evolution/skill-mutated",
     "evolution/skills-refresh",
+    "exec-hosts/change",
     "exit",
-    "feedback/committed",
     "forge/providers-changed",
+    "forge/review-changed",
     "fs/delete-intent",
     "fs/edit-intent",
     "fs/observed",
@@ -1698,7 +1844,23 @@
     "goal/changed",
     "hmr/change",
     "hmr/reload",
+    "http/fetch",
+    "http/websocket",
+    "im/activity",
+    "im/before-send",
+    "im/button",
+    "im/check",
+    "im/message",
+    "im/reaction",
+    "im/select",
+    "im/session/created",
+    "im/session/reset",
+    "im/stored",
+    "interaction/button",
+    "interaction/check",
+    "interaction/select",
     "internal/config",
+    "internal/session",
     "llm-pi-ai/request-headers",
     "llm/adapters-updated",
     "llm/models-updated",
@@ -1709,7 +1871,12 @@
     "loader/patch-context",
     "loader/volatile-update",
     "locale/change",
+    "login-added",
+    "login-removed",
+    "login-updated",
     "mcp-manager/status",
+    "message",
+    "message-deleted",
     "permission-presets/catalog-changed",
     "plugin-manager/changed",
     "plugin-manager/install-log",
@@ -1717,8 +1884,14 @@
     "plugin-manager/operation",
     "plugin-manager/update-state",
     "plugin-market/changed",
+    "ptc-runtime/state-lost",
+    "reaction-added",
+    "reaction-removed",
+    "satori/meta",
+    "satori/receive",
     "schedule/changed",
     "schedule/resolve-agent",
+    "send",
     "session-telemetry/record",
     "session/created",
     "session/disposed",
@@ -1738,6 +1911,8 @@
     "system-prompt/assemble",
     "system-prompt/change",
     "theme/change",
+    "timeline/installation",
+    "timeline/priority",
     "tools/change",
     "tools/execute",
     "tools/post-execute",
@@ -1746,7 +1921,11 @@
     "tools/result",
     "user-questions/request",
     "web/providers-changed",
+    "webserver/authorize",
+    "webserver/entry-url",
     "webserver/index-inject",
+    "webserver/request",
+    "webserver/upgrade",
     "workflow/agent-end",
     "workflow/agent-start",
     "workflow/end",
@@ -1761,6 +1940,7 @@
     "workspace/session-archived",
     "workspace/session-stop",
     "workspace/session-unarchiving",
+    "workspace/sessions-archived",
     "worktree/cleanup"
   ],
   "knownGaps": [],

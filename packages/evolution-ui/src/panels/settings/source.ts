@@ -8,7 +8,7 @@
  * worse than no code, so it is gone; what production actually uses stays here.
  * @module @deepseek-ai/dsh-evolution-ui/panels/settings/client
  */
-import type { ConfigFormSnapshotLike, ParamSectionSnapshot } from './seam.ts'
+import type { ParamSectionSnapshot, SettingsFormSnapshot } from './seam.ts'
 
 // G7.1/A8: the predicate is generated from core (guards.ts). Import for this module's own calls AND
 // re-export, so the card and the predicate cannot drift.
@@ -20,7 +20,7 @@ export { isSection }
  * @param snapshot - the seat's snapshot.
  * @returns the card's snapshot, with the reason an unavailable one is unavailable.
  */
-export function sectionSnapshotOf(snapshot: ConfigFormSnapshotLike): ParamSectionSnapshot {
+export function sectionSnapshotOf(snapshot: SettingsFormSnapshot): ParamSectionSnapshot {
   return {
     status: snapshot.status,
     value: isSection(snapshot.value) ? snapshot.value : undefined,

@@ -1,13 +1,13 @@
 /**
  * pair command: one explicit candidate through the same scan shell.
  */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { runScanCommand, type RunScanCommandOptions } from './scan-command.ts'
 import type { ScanPorts } from './scan-run.ts'
 import type { MergeRegistryPort, WithMergeRunResult } from './run-shell.ts'
 
 export interface RunPairCommandOptions {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly fence?: { run<T>(body: () => Promise<T>): Promise<T> }
   readonly home: string
   readonly registry: MergeRegistryPort

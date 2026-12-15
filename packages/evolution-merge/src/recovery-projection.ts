@@ -1,5 +1,5 @@
 /** Post-recovery projection: evidence -> report -> row remove -> stage drop -> settle/meta. */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { UnitEvidenceRecord } from '@deepseek-ai/dsh-evolution-core/write'
 import { readUnitReceipt } from '@deepseek-ai/dsh-evolution-core/write'
 import { pairKeyOfEvidence, readCommitReceipts } from './commit-receipt.ts'
@@ -13,7 +13,7 @@ import type { MergeReport } from './contracts.ts'
 
 export interface ProjectionResult { readonly ok: boolean; readonly action: string; readonly message?: string; readonly reportPath?: string }
 export async function projectRecoveredUnit(options: {
-  readonly io: EvolutionIoLike
+  readonly io: EvolutionIo
   readonly home: string
   readonly runId: string
   readonly unitId: string

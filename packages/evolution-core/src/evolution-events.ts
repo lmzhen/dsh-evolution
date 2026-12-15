@@ -28,7 +28,7 @@
  */
 
 import { dirname, join } from 'node:path'
-import { type EvolutionIoLike } from './io.ts'
+import { type EvolutionIo } from './io.ts'
 import { transactFenced } from './json-sidecar.ts'
 
 export const EVENT_LOG_VERSION = 1
@@ -186,7 +186,7 @@ export function parseEvolutionEvents(raw: string | null): EvolutionEvent[] {
  * their last-archived seq. Single glob predicate for the timeline, the
  * retention pass and the feedback migration check (rc.72 H-3).
  */
-export async function listEventArchives(io: EvolutionIoLike, path: string): Promise<string[]> {
+export async function listEventArchives(io: EvolutionIo, path: string): Promise<string[]> {
   const dir = dirname(path)
   const names = await io.list(dir)
   return names
@@ -219,7 +219,7 @@ export async function listEventArchives(io: EvolutionIoLike, path: string): Prom
  * event can never shadow an archived one in the seq-deduped timeline.
  */
 export async function appendEvolutionEvent(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   path: string,
   event: EvolutionEventInput,
   rotateAt = EVENT_LOG_ROTATE_AT,
@@ -323,7 +323,7 @@ function mergeableCollisionEvents(parsed: { version?: unknown; events?: unknown 
  * under the threshold; `rotateAt < 2` is a guarded no-op (rc.72 G-1: a
  * one-event rotate would archive everything and restart seqs at 1).
  */
-async function rotateIfDue(io: EvolutionIoLike, path: string, events: EvolutionEvent[], rotateAt: number): Promise<RotateOutcome> {
+async function rotateIfDue(io: EvolutionIo, path: string, events: EvolutionEvent[], rotateAt: number): Promise<RotateOutcome> {
   // A2-10 (v18): a NaN rotateAt made both comparisons false, so the log
   // rotated on EVERY append. Treat non-finite as "no rotation".
   if (!Number.isFinite(rotateAt) || rotateAt < 2 || events.length < rotateAt) return { ok: true, events }
@@ -398,7 +398,7 @@ async function rotateIfDue(io: EvolutionIoLike, path: string, events: EvolutionE
  * numeric names participate (rc.72 G-2: user files are never deleted).
  * Best-effort per removal; exported for the retention test.
  */
-export async function retainEventArchives(io: EvolutionIoLike, path: string): Promise<void> {
+export async function retainEventArchives(io: EvolutionIo, path: string): Promise<void> {
   const dir = dirname(path)
   const names = await listEventArchives(io, path)
   const excess = names.slice(0, Math.max(0, names.length - EVENT_LOG_RETAIN_ARCHIVES))
@@ -413,7 +413,7 @@ export async function retainEventArchives(io: EvolutionIoLike, path: string): Pr
  * without bound across rollback episodes. No mtime probe → keep (fail-safe). */
 const COLLIDE_AGE_MS = 7 * 24 * 60 * 60 * 1000
 
-async function pruneCollideArchives(io: EvolutionIoLike, path: string): Promise<void> {
+async function pruneCollideArchives(io: EvolutionIo, path: string): Promise<void> {
   const dir = dirname(path)
   let names: string[]
   try {
@@ -472,7 +472,7 @@ interface EventLogRead {
  * never mis-shapes a newer format and the append path refuses it up front, so
  * the original bytes survive — while the flag reports what the old reader hid:
  * every record that body holds is dropped from this read. */
-export async function readEvolutionEvents(io: EvolutionIoLike, path: string): Promise<EventLogRead> {
+export async function readEvolutionEvents(io: EvolutionIo, path: string): Promise<EventLogRead> {
   let raw: string | null
   try {
     raw = await io.readText(path)
@@ -512,7 +512,7 @@ export async function readEvolutionEvents(io: EvolutionIoLike, path: string): Pr
  * timeline must never be folded back as if it were complete).
  */
 export async function readEvolutionTimeline(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   path: string,
   archives?: readonly string[],
   options?: { readonly afterSeq?: number | undefined; readonly limit?: number | undefined },

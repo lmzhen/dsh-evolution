@@ -8,7 +8,7 @@ import SkillRegistry from '@deepseek-ai/dsh-skill'
 import { provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 import EvolutionIoRegistry from '@deepseek-ai/dsh-evolution-core/io-registry'
 import * as mainEntry from '../src/main-entry.ts'
-import { activationReadyContext, provideActivationReady } from '@deepseek-ai/dsh-evolution-test-support/activation'
+import { activationReadyContext, provideActivationReady, provideSkillRootReady } from '@deepseek-ai/dsh-evolution-test-support/activation'
 import { tempHome } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const SEARCH_AGENT = { id: 'search-agent', session: { id: 'search-session', header: { cwd: process.cwd() } } } as unknown as Agent
@@ -16,6 +16,7 @@ const SEARCH_AGENT = { id: 'search-agent', session: { id: 'search-session', head
 /** The search face's platform seats: everything except the store's activation answer. */
 async function base(withActivationReady: boolean): Promise<Context> {
   const ctx = withActivationReady ? activationReadyContext() : new Context()
+  if (!withActivationReady) provideSkillRootReady(ctx)
   provideWorkingDirectoryFixture(ctx)
   await ctx.plugin(EvolutionIoRegistry)
   ctx.evolutionIo.registerProvider({ name: 'fake', readText: async () => null, writeText: async () => {}, remove: async () => {}, list: async () => [], exists: async () => false, rename: async () => {}, copy: async () => {} })
@@ -60,7 +61,7 @@ it('executes skill_search in mode:off without policy TDZ', async () => {
 // 21-07: the static dependency list is the SEARCH face; the store's activation answer
 // (and generation) belongs to the domain face, which `mode: off` never mounts.
 it('declares only the search face as its static dependencies', () => {
-  expect(mainEntry.inject).toEqual(['skills', 'workingDirectory', 'tools', 'evolutionIo'])
+  expect(mainEntry.inject).toEqual(['evolutionIo', 'evolutionSkillRootReady', 'skills', 'tools', 'workingDirectory'])
 })
 
 it('mounts mode:off and serves skill_search without evolutionActivationReady', async () => {

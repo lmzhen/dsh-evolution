@@ -1,13 +1,13 @@
 // @tier fast
 import { describe, expect, it } from 'vitest'
 import { HybridMutationLock, TargetLockSet, TargetMutationLock } from '@deepseek-ai/dsh-evolution-core'
-import { authorityFrom, nodeEvolutionIo, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { authorityFrom, nodeEvolutionIo, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { SkillLibrary, skillNamespaceKey } from '@deepseek-ai/dsh-evolution-core/skills'
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 const skill = (name: string, body: string) => `---\nname: ${name}\ndescription: A sufficiently long description for the keyed concurrency test.\n---\n\n${body}\n`
 
-class SlowIo implements EvolutionIoLike {
+class SlowIo implements EvolutionIo {
   active = 0
   max = 0
   private readonly base = nodeEvolutionIo()

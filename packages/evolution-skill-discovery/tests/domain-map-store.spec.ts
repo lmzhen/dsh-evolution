@@ -1,9 +1,9 @@
 // @tier ci-only
 import { describe, expect, it } from 'vitest'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { DomainMapCorruptError, DomainMapFileStore, DomainMapValidationError, DomainMapVersionConflict, type DomainNode, type SkillDomainEdge } from '../src/index.ts'
 
-class MemoryIo implements EvolutionIoLike {
+class MemoryIo implements EvolutionIo {
   readonly files = new Map<string, string>()
   async readText(path: string): Promise<string | null> { return this.files.get(path) ?? null }
   async writeText(path: string, content: string): Promise<void> { this.files.set(path, content) }

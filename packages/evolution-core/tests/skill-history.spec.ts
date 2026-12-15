@@ -10,7 +10,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULT_SKILL_LIMITS } from '../src/limits.ts'
-import { nodeEvolutionIo, type EvolutionIoLike } from '../src/io.ts'
+import { nodeEvolutionIo, type EvolutionIo } from '../src/io.ts'
 import { SkillLibrary } from '../src/skill-store.ts'
 import { contentHash } from '../src/mutations.ts'
 import { BASELINE_ACTION, clipChangeSummary, contentRetentionFeedback, DEFAULT_SKILL_WRITE_SUMMARY_CHARS, entryTarget, HISTORY_INDEX_VERSION, historyIndexFile, loadVersions, nextHistoryIndex, normalizeChangeSummary, orderVersions, partitionVersions, parseHistoryIndex, readHistoryIndex, latestVersionAt, loadVersionContent, recordVersions, RETENTION_FEEDBACK_MIN_CHARS, type SkillVersion, textDiffFacts, TEXT_DIFF_MAX_LINES, versionActionKind, versionTarget } from '../src/skill-history.ts'
@@ -571,7 +571,7 @@ describe('skill-history: which artifact a version holds (0.10.1)', () => {
     // The bytes on disk are an index a NEWER reader wrote: unreadable here, and irreplaceable if lost.
     const unreadable = JSON.stringify({ version: HISTORY_INDEX_VERSION + 9, versions: [{ v: 1, at: '2026-01-01T00:00:00.000Z', action: 'update', hash: 'deadbeef', chars: 3 }] })
     const copies: string[] = []
-    const io: EvolutionIoLike = {
+    const io: EvolutionIo = {
       ...real,
       readText: async (path: string) => {
         // A read FAILURE (EIO), not a missing file: the distinction the old `.catch(() => null)` erased.

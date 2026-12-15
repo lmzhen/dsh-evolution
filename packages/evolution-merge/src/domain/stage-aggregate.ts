@@ -2,7 +2,7 @@ import { readTextOrNull, listOrEmpty } from './read-probe.ts'
 import { probeList, probeText } from '@deepseek-ai/dsh-evolution-core'
 /** 1b-1 shadow staging adoption. Production staging is still owned by the old staged writers. */
 import { isAbsolute, join } from 'node:path'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { readPairLedger } from './pair-ledger.ts'
 import { isStageExpired, probeStagingEntry, readStagingIndex, writeStagingIndex, type StagingEntry } from './staging-index.ts'
 import { createStaging, readStaging, setStagingTarget, type CreateStagingInput, type CreateStagingResult } from '../staging.ts'
@@ -60,7 +60,7 @@ function markerStaging(migration: unknown): readonly MarkerStagingFact[] {
 }
 
 /** Production adoption for 1b-2b normalize; writes the existing staging-index, not shadow. */
-export async function adoptLegacyProduction(io: EvolutionIoLike, home: string): Promise<ShadowAdoptResult> {
+export async function adoptLegacyProduction(io: EvolutionIo, home: string): Promise<ShadowAdoptResult> {
   const ledger = await readPairLedger(io, home)
   const entries = new Map<string, StageEntry>()
   const anomalies: string[] = []
@@ -93,13 +93,13 @@ export async function adoptLegacyProduction(io: EvolutionIoLike, home: string): 
 }
 
 /** Production stage-tree facade. These wrappers keep the low-level tree module private to StageAggregate. */
-export async function createStageTree(io: EvolutionIoLike, home: string, input: CreateStagingInput): Promise<CreateStagingResult> { return await createStaging(io, home, input) }
-export async function readStageTree(io: EvolutionIoLike, home: string, runId: string): Promise<Awaited<ReturnType<typeof readStaging>>> { return await readStaging(io, home, runId) }
-export async function setStageTreeTarget(io: EvolutionIoLike, home: string, stageKey: string, target: string, mode?: 'merge-into-existing' | 'create-umbrella' | 'keep'): Promise<boolean> { return await setStagingTarget(io, home, stageKey, target, mode) }
-export async function writeStageIndex(io: EvolutionIoLike, home: string, entry: StagingEntry): Promise<void> { await writeStagingIndex(io, home, entry) }
+export async function createStageTree(io: EvolutionIo, home: string, input: CreateStagingInput): Promise<CreateStagingResult> { return await createStaging(io, home, input) }
+export async function readStageTree(io: EvolutionIo, home: string, runId: string): Promise<Awaited<ReturnType<typeof readStaging>>> { return await readStaging(io, home, runId) }
+export async function setStageTreeTarget(io: EvolutionIo, home: string, stageKey: string, target: string, mode?: 'merge-into-existing' | 'create-umbrella' | 'keep'): Promise<boolean> { return await setStagingTarget(io, home, stageKey, target, mode) }
+export async function writeStageIndex(io: EvolutionIo, home: string, entry: StagingEntry): Promise<void> { await writeStagingIndex(io, home, entry) }
 /** M3-05: the ONE expired-index shape, shared by reconcile and the cleanup sweep. */
 export async function writeExpiredStageIndex(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   home: string,
   entry: Pick<StageEntry, 'rowId' | 'pairKey' | 'ref' | 'expiresAt' | 'createdAt' | 'runId'>,
 ): Promise<void> {
@@ -109,16 +109,16 @@ export async function writeExpiredStageIndex(
     ...(entry.runId === undefined ? {} : { runId: entry.runId }),
   })
 }
-export async function readStageIndex(io: EvolutionIoLike, home: string, rowId: string, now = Date.now()): Promise<StagingEntry | null> { return await readStagingIndex(io, home, rowId, now) }
+export async function readStageIndex(io: EvolutionIo, home: string, rowId: string, now = Date.now()): Promise<StagingEntry | null> { return await readStagingIndex(io, home, rowId, now) }
 
-export async function readStageEntry(io: EvolutionIoLike, home: string, rowId: string): Promise<StageEntry | null> {
+export async function readStageEntry(io: EvolutionIo, home: string, rowId: string): Promise<StageEntry | null> {
   const probe = await probeStagingEntry(io, home, rowId)
   return probe.kind === 'present' ? probe.entry as StageEntry : null
 }
-export async function reserveStage(io: EvolutionIoLike, home: string, entry: StageEntry): Promise<void> {
+export async function reserveStage(io: EvolutionIo, home: string, entry: StageEntry): Promise<void> {
   await writeStageIndex(io, home, { rowId: entry.rowId, pairKey: entry.pairKey, ref: entry.ref, expiresAt: entry.expiresAt, ...(entry.runId === undefined ? {} : { runId: entry.runId }), createdAt: entry.createdAt, state: 'reserved' })
 }
-export async function presentStage(io: EvolutionIoLike, home: string, entry: StageEntry): Promise<void> {
+export async function presentStage(io: EvolutionIo, home: string, entry: StageEntry): Promise<void> {
   await writeStageIndex(io, home, { rowId: entry.rowId, pairKey: entry.pairKey, ref: entry.ref, expiresAt: entry.expiresAt, ...(entry.runId === undefined ? {} : { runId: entry.runId }), createdAt: entry.createdAt, state: 'present' })
 }
 function safeRunTree(home: string, ref: string): string | null {
@@ -129,7 +129,7 @@ function safeRunTree(home: string, ref: string): string | null {
   return join(home, 'merge', 'runs', ...parts)
 }
 
-export async function dropStage(io: EvolutionIoLike, home: string, rowId: string, ref?: string, onError?: (path: string, error: unknown) => void): Promise<void> {
+export async function dropStage(io: EvolutionIo, home: string, rowId: string, ref?: string, onError?: (path: string, error: unknown) => void): Promise<void> {
   const index = join(home, 'merge', 'staging-index', encodeURIComponent(rowId) + '.json')
   await io.remove(index).catch(error => onError?.(index, error))
   if (ref !== undefined && ref !== '') {
@@ -141,7 +141,7 @@ export async function dropStage(io: EvolutionIoLike, home: string, rowId: string
     await io.remove(tree).catch(error => onError?.(tree, error))
   }
 }
-export async function resetStageTree(io: EvolutionIoLike, home: string, ref: string): Promise<void> {
+export async function resetStageTree(io: EvolutionIo, home: string, ref: string): Promise<void> {
   const tree = safeRunTree(home, ref)
   if (tree === null) throw new Error('invalid staging ref: ' + JSON.stringify(ref))
   await io.remove(join(tree, 'merged'))
@@ -150,7 +150,7 @@ export async function resetStageTree(io: EvolutionIoLike, home: string, ref: str
 export interface StageCleanupFailure { readonly path: string; readonly message: string }
 export interface StageCleanupResult { readonly removed: readonly string[]; readonly expired: readonly string[]; readonly kept: readonly string[]; readonly orphans: readonly string[]; readonly failures: readonly StageCleanupFailure[] }
 /** Bounded cleanup: reserved/present TTL, pending/verify stale index removal, terminal/absent rows, orphan trees. */
-export async function cleanupStage(io: EvolutionIoLike, home: string, now: number, rows: ReadonlyMap<string, { readonly state: string }>, limit = 100): Promise<StageCleanupResult> {
+export async function cleanupStage(io: EvolutionIo, home: string, now: number, rows: ReadonlyMap<string, { readonly state: string }>, limit = 100): Promise<StageCleanupResult> {
   const removed: string[] = []
   const expired: string[] = []
   const kept: string[] = []
@@ -234,7 +234,7 @@ export async function cleanupStage(io: EvolutionIoLike, home: string, now: numbe
 }
 
 /** Read all production v2 stage entries. */
-export async function readAllStages(io: EvolutionIoLike, home: string): Promise<readonly StageEntry[]> {
+export async function readAllStages(io: EvolutionIo, home: string): Promise<readonly StageEntry[]> {
   const root = join(home, 'merge', 'staging-index')
   const names = await io.exists(root) ? await listOrEmpty(io, root) : []
   const entries: StageEntry[] = []

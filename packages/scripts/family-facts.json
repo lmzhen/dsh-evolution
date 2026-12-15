@@ -155,42 +155,42 @@
             {
               "script": "gen-install-counts.mjs",
               "reason": "the counts come from the mirror tree and README, which the overlay does not carry",
-              "expiry": "0.68.0",
+              "expiry": "0.69.0",
               "owner": "scripts/gate-manifest",
               "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             },
             {
               "script": "smoke-built-entries.mjs",
               "reason": "needs an installed platform scope; the local runner executes it, the publish job does not",
-              "expiry": "0.68.0",
+              "expiry": "0.69.0",
               "owner": "scripts/gate-manifest",
               "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             },
             {
               "script": "gen-health-baseline.mjs",
               "reason": "the health-baseline corpus is produced from the TARGET machine's user skills (the family maintains it per machine); the CI overlay carries no user skills, so a CI run would produce an empty corpus rather than the real one",
-              "expiry": "0.68.0",
+              "expiry": "0.69.0",
               "owner": "scripts/gate-manifest",
               "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             },
             {
               "script": "gen-line-manifest.mjs",
               "reason": "the bed manifest is generated from the MIRROR and ships from there; the validate job checks out the platform repo and copies only packages/evolution/**, so the committed artifact never reaches that tree (tried in CI on 2026-10-15: the generator derives ROOT from its own location, scanned packages/packages and died MODULE_NOT_FOUND; porcelain then saw the regenerated file as untracked)",
-              "expiry": "0.68.0",
+              "expiry": "0.69.0",
               "owner": "scripts/gate-manifest",
               "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             },
             {
               "script": "verify-health-admission.mjs",
               "reason": "needs both local health corpora; on a machine without them it must report CANNOT DECIDE rather than pass",
-              "expiry": "0.68.0",
+              "expiry": "0.69.0",
               "owner": "scripts/gate-manifest",
               "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             },
             {
               "script": "verify-family-types.mjs",
               "reason": "judges the family sources against the overlay platform project graph; when every diagnostic is outside packages/evolution the row is CANNOT DECIDE on this machine (the build line owns the platform graph), which needs the installed overlay",
-              "expiry": "0.68.0",
+              "expiry": "0.69.0",
               "owner": "scripts/gate-manifest",
               "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             },
@@ -199,26 +199,26 @@
               "reason": "the dev↔mirror script-sync identity check needs both trees; a CI checkout carries only the mirror",
               "owner": "scripts/gate-manifest",
               "plan": "move the identity check into the release job once the mirror tree ships beside the overlay",
-              "expiry": "0.68.0"
+              "expiry": "0.69.0"
             },
             {
               "script": "verify-cross-process-read.mjs",
               "reason": "needs the build overlay's installed platform lib graph; the CI static checkout has no evolution-platform/node_modules, so the child process cannot resolve @deepseek-ai/dsh-atomic-write",
-              "expiry": "0.68.0",
+              "expiry": "0.69.0",
               "owner": "scripts/gate-manifest",
               "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             },
             {
               "script": "verify-store-head.mjs",
               "reason": "needs the build overlay's installed platform lib graph; CI static cannot import the store's platform dependencies",
-              "expiry": "0.68.0",
+              "expiry": "0.69.0",
               "owner": "scripts/gate-manifest",
               "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             },
             {
               "script": "verify-evolution-types.mjs",
               "reason": "the ratchet runs tsc over the overlay tree; the validate action does not carry the TypeScript toolchain plus the committed baseline in this checkout",
-              "expiry": "0.68.0",
+              "expiry": "0.69.0",
               "owner": "scripts/gate-manifest",
               "plan": "move the row into the composite action or delete it once the required tree/corpus is available in CI"
             }
@@ -366,10 +366,10 @@
       },
       "must": [
         {
-          "text": "**Validated platform line: DSH `0.2.2-rc.5`.**"
+          "text": "**Target platform line: DSH `0.3.0-rc.1` (0.68.0 candidate).**"
         },
         {
-          "text": "`0.2.2-rc.5`"
+          "text": "`0.3.0-rc.1`"
         }
       ],
       "forbid": [
@@ -504,7 +504,7 @@
         "adapter": {
           "script": "lib-line.mjs",
           "sha256": "1931db3d233c642d15bb2994408e917a70819800fa876cbe03446566bf12dbcb",
-          "expectedLine": "0.2.2-rc.5",
+          "expectedLine": "0.3.0-rc.1",
           "extendsExternal": {
             "path": "D:/dsh/_tools/lib-line.mjs",
             "sha256": "1931db3d233c642d15bb2994408e917a70819800fa876cbe03446566bf12dbcb"
@@ -605,7 +605,7 @@
       "machine": {
         "kind": "checks",
         "file": "scripts/gate-manifest.json",
-        "sha256": "da5a36dee2728e7db967bd2fa8f99a6bad6d03b6fc596ba3a2d47b767d52f05f",
+        "sha256": "586f789509d71c2ca557b56e4bf5dbc911d4412f71603765b173f7dd7dd41ba6",
         "tierSource": "testing-policy",
         "rule": {
           "tier": "the earliest lane the manifest requires the check at: local => fast, pre-tag => pre-tag, ci => ci-only",
@@ -1029,8 +1029,8 @@
               },
               "expect": "red",
               "note": "the installer reintroducing the retired composer import must fail the single-source gate",
-              "provenAt": "2026-12-10T05:18:07.972Z",
-              "provenSha": "1b6cd687f5a25c16bba458fc4910d80c96a7c7d8720b96bfd17d764abcb30449"
+              "provenAt": "2026-12-15T00:56:59.432Z",
+              "provenSha": "479aebd2acd06d02045cb89cb8fb804bb5344ad3f9acff9b02a715c7fef6fe07"
             },
             {
               "mutate": {
@@ -1040,7 +1040,7 @@
               },
               "expect": "red",
               "note": "a second comment stripper in the tooling: the guard bans any .mjs under scripts/ other than lib-source-text.mjs from defining one BY NAME (stripComments|withoutComments|stripBlockComments) or by the block-comment regex literal - my first attempt used a .ts file and an unlisted name, which is why it stayed green",
-              "provenAt": "2026-12-10T05:18:07.974Z",
+              "provenAt": "2026-12-15T00:56:59.437Z",
               "provenSha": "162b992fdb6b3ff45b6c4edd619c980c5d47da973ac309b6b0ca5973d959ef5b"
             },
             {
@@ -1051,8 +1051,8 @@
               },
               "expect": "red",
               "note": "renameSync co-occurring with a .tmp staging name outside the one atomic-write implementation: that co-occurrence IS the rule",
-              "provenAt": "2026-12-10T05:18:07.975Z",
-              "provenSha": "c628d7d86ba5b31597456bc24be3b627284301449b3af9fe48766b98f8709b47"
+              "provenAt": "2026-12-15T00:56:59.438Z",
+              "provenSha": "9be6f2e64b805325353a31423ee195220a6cff42a38b1b63388a8e444f5e6ac3"
             },
             {
               "mutate": {
@@ -1062,8 +1062,8 @@
               },
               "expect": "red",
               "note": "the plain-object clause inlined into a plugin TypeScript source: rule A allows it only in the home or in a GENERATED file naming the home (the .mjs tooling files are a declared exception, so the probe goes into src)",
-              "provenAt": "2026-12-10T05:18:07.975Z",
-              "provenSha": "c628d7d86ba5b31597456bc24be3b627284301449b3af9fe48766b98f8709b47"
+              "provenAt": "2026-12-15T00:56:59.438Z",
+              "provenSha": "9be6f2e64b805325353a31423ee195220a6cff42a38b1b63388a8e444f5e6ac3"
             },
             {
               "mutate": {
@@ -1073,7 +1073,7 @@
               },
               "expect": "red",
               "note": "the single-caller guard requires the channel owner file to exist; pointing the merged scanner's owner constant at a missing file makes the real tree red",
-              "provenAt": "2026-12-10T05:18:07.976Z",
+              "provenAt": "2026-12-15T00:56:59.439Z",
               "provenSha": "54c91de57f1ce8be15e206bde3d1f8d63769e45640143727537a7a0c50475e4a"
             }
           ],
@@ -1111,8 +1111,8 @@
               },
               "expect": "red",
               "note": "renaming a listener leaves the emit unlistened, so the pairing guard must red (the listener goes through the platformEvents port since the platform seam converged); this is the replacement evidence for the real-tree pass retired from guard-scripts.spec.ts (G5 step 3)",
-              "provenAt": "2026-12-10T03:42:50.436Z",
-              "provenSha": "c628d7d86ba5b31597456bc24be3b627284301449b3af9fe48766b98f8709b47"
+              "provenAt": "2026-12-15T00:56:31.247Z",
+              "provenSha": "9be6f2e64b805325353a31423ee195220a6cff42a38b1b63388a8e444f5e6ac3"
             }
           ],
           "gate-12": [
@@ -1161,8 +1161,8 @@
               },
               "expect": "red",
               "note": "one source import renamed to a package the manifest does not declare (the whole line is the anchor: the bare specifier occurs twice in this file and twice in the manifest)",
-              "provenAt": "2026-12-10T03:42:13.568Z",
-              "provenSha": "c628d7d86ba5b31597456bc24be3b627284301449b3af9fe48766b98f8709b47"
+              "provenAt": "2026-12-15T00:56:29.046Z",
+              "provenSha": "9be6f2e64b805325353a31423ee195220a6cff42a38b1b63388a8e444f5e6ac3"
             }
           ],
           "gate-07": [
@@ -1185,8 +1185,8 @@
               },
               "expect": "red",
               "note": "a raw writeFileSync call introduced outside the write facade: the io-discipline rule bans the raw disk write in domain src",
-              "provenAt": "2026-12-10T03:42:31.202Z",
-              "provenSha": "c628d7d86ba5b31597456bc24be3b627284301449b3af9fe48766b98f8709b47"
+              "provenAt": "2026-12-15T00:57:04.772Z",
+              "provenSha": "9be6f2e64b805325353a31423ee195220a6cff42a38b1b63388a8e444f5e6ac3"
             }
           ],
           "gate-38": [
@@ -1212,8 +1212,8 @@
               },
               "expect": "red",
               "note": "two registry rows sharing one id: the param-registry guard requires unique canonical ids",
-              "provenAt": "2026-12-05T15:42:42.333Z",
-              "provenSha": "a43aafbdd817ec3a96571107bbf8db97ce4c4cf436aa0e0798e2fdd2d35d0ed3"
+              "provenAt": "2026-12-15T00:56:32.550Z",
+              "provenSha": "9349136c38255f10eeeace0dd829c7bde886eed7216e60bdabbda7dc513345c9"
             }
           ],
           "gate-11": [
@@ -1225,8 +1225,8 @@
               },
               "expect": "red",
               "note": "a hand edit to one of the three GENERATED patches: by the guard its own header states, a hand edit of any patch is drift by definition, because bundle-rows.json is the single source and the generator --check proves currency",
-              "provenAt": "2026-12-06T13:42:30.179Z",
-              "provenSha": "a06f7d57e8190f547c1d45e71d6508face9c4d68abbb6c109d94adad449f12d4",
+              "provenAt": "2026-12-15T00:56:34.221Z",
+              "provenSha": "6bd773923e184563fef1d14c78b5271d1116a782e1752f6b1351eb1f2da6618f",
               "mode": "freshness"
             }
           ],
@@ -1239,8 +1239,8 @@
               },
               "expect": "red",
               "note": "an inline enumeration of the read-only actions (!== list && !== unpin) instead of consulting the single criterion - the mutation satisfies the guard detector constant INLINE exactly",
-              "provenAt": "2026-12-10T03:42:28.650Z",
-              "provenSha": "c628d7d86ba5b31597456bc24be3b627284301449b3af9fe48766b98f8709b47"
+              "provenAt": "2026-12-15T00:57:01.181Z",
+              "provenSha": "9be6f2e64b805325353a31423ee195220a6cff42a38b1b63388a8e444f5e6ac3"
             }
           ],
           "gate-39": [
@@ -1252,8 +1252,8 @@
               },
               "expect": "red",
               "note": "rule B of the one-lock-one-bound gate: a timer call carrying a BARE millisecond literal - the guard detector TIMER_CALL matches setTimeout(... 5000) exactly",
-              "provenAt": "2026-12-10T03:42:30.041Z",
-              "provenSha": "c628d7d86ba5b31597456bc24be3b627284301449b3af9fe48766b98f8709b47"
+              "provenAt": "2026-12-15T00:57:02.892Z",
+              "provenSha": "9be6f2e64b805325353a31423ee195220a6cff42a38b1b63388a8e444f5e6ac3"
             }
           ],
           "gate-43": [
@@ -1265,8 +1265,8 @@
               },
               "expect": "red",
               "note": "forensic probe (round 83)",
-              "provenAt": "2026-12-11T02:01:11.174Z",
-              "provenSha": "239d34360e82c5704182b57d7f230772da4cb44d85a02b0ba8fc6029c0d44f8e"
+              "provenAt": "2026-12-15T00:57:06.363Z",
+              "provenSha": "64ac5ce4bd65a20fe7eb3c41b31cc1c00257cc696bb7a6f51341932ec06e4a58"
             }
           ],
           "gate-41": [
@@ -1315,8 +1315,8 @@
               },
               "expect": "red",
               "note": "a name in the hardcoded family-session tool list that no package produces: the gate links that list to the tool packages, and the whole point is that a rename turns the probe blind",
-              "provenAt": "2026-12-10T03:42:15.268Z",
-              "provenSha": "3f351c3d747e5d037407777409cb78e81c2812678c4e93b26f544102f1e1ee56"
+              "provenAt": "2026-12-15T00:56:36.903Z",
+              "provenSha": "37c55647947538f60f0d891a134be4015c92186d5fda7e2bcefea26bc962687b"
             }
           ],
           "gate-26": [
@@ -1354,8 +1354,8 @@
               },
               "expect": "red",
               "note": "one published package dropped from the Package map: the roster must list exactly the publishable packages in the tree, so a missing row is its subject (the README table is real content, not a comment)",
-              "provenAt": "2026-12-06T13:42:31.172Z",
-              "provenSha": "e5028dfa136a7246cf572e4c09a7b4444c7bbc7d4e1579674de9d5466410a99a"
+              "provenAt": "2026-12-15T00:56:38.082Z",
+              "provenSha": "e11436d0151e1d291bdc6a71db0cbf66fbeec2d4b42a3fe3b82afae5c7136992"
             }
           ],
           "gate-29": [
@@ -1391,8 +1391,8 @@
               },
               "expect": "red",
               "note": "a package whose manifest name leaves the family scope: the release script would still publish it while the installer discovery rule would never accept it - exactly the silent gap this gate converts into a red",
-              "provenAt": "2026-12-11T05:45:26.387Z",
-              "provenSha": "213bef54601984d0ab948d2a7b422cebac7fbe5bf5e7a8365e6909e71263e557"
+              "provenAt": "2026-12-15T00:56:35.242Z",
+              "provenSha": "f670b6dc7debdc28b22677a230c409b8a9a8d3037074afc2ce9b38e725c75690"
             }
           ],
           "gate-21": [
@@ -1792,7 +1792,7 @@
           "gate-33": {
             "reason": "this row declares no single command (composite cell: several commands in one table row), so there is no argv a mutation could run - it cannot be mutation-proven",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "when the stated condition holds, delete this exemption and prove the row by mutation; the row stays counted until then",
             "condition": "release gate: either split the row into real argv rows or keep the exemption; the executability axis already counts it",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): this row declares no single command (composite cell: several commands in one table row), so there is no argv a mutation could run - it cannot be mutation-proven",
@@ -1801,7 +1801,7 @@
           "gate-16": {
             "reason": "self-test form: the declared argv runs the guard over SYNTHETIC fixtures (--self-test), not over repo content, so no mutation inside this repo can red it; its falsifiability is carried by the fixture directions the self-test asserts",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "when the stated condition holds, delete this exemption and prove the row by mutation; the row stays counted until then",
             "condition": "release gate: if the row moves to a repo-content form (arguments naming the tree it judges), delete this exemption and prove it by mutation",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): self-test form: the declared argv runs the guard over SYNTHETIC fixtures (--self-test), not over repo content, so no mutation inside this repo can red it; its falsifiability is carried by the fixture directions the self-test asserts",
@@ -1810,7 +1810,7 @@
           "gate-42": {
             "reason": "self-test form: the declared argv runs the guard over SYNTHETIC fixtures (--self-test), not over repo content, so no mutation inside this repo can red it; its falsifiability is carried by the fixture directions the self-test asserts",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "when the stated condition holds, delete this exemption and prove the row by mutation; the row stays counted until then",
             "condition": "release gate: if the row moves to a repo-content form (arguments naming the tree it judges), delete this exemption and prove it by mutation",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): self-test form: the declared argv runs the guard over SYNTHETIC fixtures (--self-test), not over repo content, so no mutation inside this repo can red it; its falsifiability is carried by the fixture directions the self-test asserts",
@@ -1819,7 +1819,7 @@
           "ci-only-08": {
             "reason": "its TARGET path (upstream/tsconfig.base.json) exists only in the CI overlay job, never in this repo: the row injects alias lines into the upstream tree that the compat job checks out, so no mutation inside this repo can change what it judges",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "when the stated condition holds, delete this exemption and prove the row by mutation; the row stays counted until then",
             "condition": "release gate: if the row ever names an in-repo target, delete this exemption and prove it by mutation",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): its TARGET path (upstream/tsconfig.base.json) exists only in the CI overlay job, never in this repo: the row injects alias lines into the upstream tree that the compat job checks out, so no mutation inside this repo can change what it judges",
@@ -1828,7 +1828,7 @@
           "gate-18": {
             "reason": "its subject is the PLATFORM tree outside this repo: the receipts name packages/core/... files and the argv points at an out-of-repo upstream checkout, so the reviewed repo carries neither the files it judges nor a way to change them",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "when the stated condition holds, delete this exemption and prove the row by mutation; the row stays counted until then",
             "condition": "release gate: if the row ever judges in-repo files, delete this exemption and prove it by mutation",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): its subject is the PLATFORM tree outside this repo: the receipts name packages/core/... files and the argv points at an out-of-repo upstream checkout, so the reviewed repo carries neither the files it judges nor a way to change them",
@@ -1837,7 +1837,7 @@
           "gate-01": {
             "reason": "toolchain/aggregate row: it runs a compiler, linter, full suite or build over the whole tree; a single source mutation is judged by that tool own output, so mutating it would be a tautology",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "keep as an aggregate exemption, or replace it with targeted per-rule gates; the overlay mutation mode now exists but does not make this aggregate row mutation-provable",
             "condition": "the aggregate row is replaced by targeted per-rule gates; remove the exemption then",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): toolchain/aggregate row: it runs a compiler, linter, full suite or build over the whole tree; a single source mutation is judged by that tool own output, so mutating it would be a tautology",
@@ -1846,7 +1846,7 @@
           "gate-02": {
             "reason": "toolchain/aggregate row: it runs a compiler, linter, full suite or build over the whole tree; a single source mutation is judged by that tool own output, so mutating it would be a tautology",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "keep as an aggregate exemption, or replace it with targeted per-rule gates; the overlay mutation mode now exists but does not make this aggregate row mutation-provable",
             "condition": "the aggregate row is replaced by targeted per-rule gates; remove the exemption then",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): toolchain/aggregate row: it runs a compiler, linter, full suite or build over the whole tree; a single source mutation is judged by that tool own output, so mutating it would be a tautology",
@@ -1855,7 +1855,7 @@
           "gate-03": {
             "reason": "toolchain/aggregate row: it runs a compiler, linter, full suite or build over the whole tree; a single source mutation is judged by that tool own output, so mutating it would be a tautology",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "keep as an aggregate exemption, or replace it with targeted per-rule gates; the overlay mutation mode now exists but does not make this aggregate row mutation-provable",
             "condition": "the aggregate row is replaced by targeted per-rule gates; remove the exemption then",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): toolchain/aggregate row: it runs a compiler, linter, full suite or build over the whole tree; a single source mutation is judged by that tool own output, so mutating it would be a tautology",
@@ -1864,7 +1864,7 @@
           "gate-04": {
             "reason": "toolchain/aggregate row: it runs a compiler, linter, full suite or build over the whole tree; a single source mutation is judged by that tool own output, so mutating it would be a tautology",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "keep as an aggregate exemption, or replace it with targeted per-rule gates; the overlay mutation mode now exists but does not make this aggregate row mutation-provable",
             "condition": "the aggregate row is replaced by targeted per-rule gates; remove the exemption then",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): toolchain/aggregate row: it runs a compiler, linter, full suite or build over the whole tree; a single source mutation is judged by that tool own output, so mutating it would be a tautology",
@@ -1873,7 +1873,7 @@
           "gate-05": {
             "reason": "toolchain/aggregate row: it runs a compiler, linter, full suite or build over the whole tree; a single source mutation is judged by that tool own output, so mutating it would be a tautology",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "keep as an aggregate exemption, or replace it with targeted per-rule gates; the overlay mutation mode now exists but does not make this aggregate row mutation-provable",
             "condition": "the aggregate row is replaced by targeted per-rule gates; remove the exemption then",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): toolchain/aggregate row: it runs a compiler, linter, full suite or build over the whole tree; a single source mutation is judged by that tool own output, so mutating it would be a tautology",
@@ -1882,7 +1882,7 @@
           "ci-only-13": {
             "reason": "toolchain/aggregate row: it runs a compiler, linter, full suite or build over the whole tree; a single source mutation is judged by that tool own output, so mutating it would be a tautology",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "keep as an aggregate exemption, or replace it with targeted per-rule gates; the overlay mutation mode now exists but does not make this aggregate row mutation-provable",
             "condition": "the aggregate row is replaced by targeted per-rule gates; remove the exemption then",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): toolchain/aggregate row: it runs a compiler, linter, full suite or build over the whole tree; a single source mutation is judged by that tool own output, so mutating it would be a tautology",
@@ -1891,7 +1891,7 @@
           "gate-27": {
             "reason": "BUILD-OUTPUT SUBJECT: its argv names packages/evolution/dist (a build artifact absent from the working tree) and a <platform version> placeholder the CI fills, so it judges a BUILT tree - no source mutation in this repo can red it without first building",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "when the stated condition holds, delete this exemption and prove the row by mutation; the row stays counted until then",
             "condition": "release gate: if the row gains a source-level subject or dist becomes part of the reviewed tree, delete this exemption and prove it by mutation",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): BUILD-OUTPUT SUBJECT: its argv names packages/evolution/dist (a build artifact absent from the working tree) and a <platform version> placeholder the CI fills, so it judges a BUILT tree - no source mutation in this repo can red it without first building",
@@ -1900,7 +1900,7 @@
           "gate-47": {
             "reason": "PRODUCER ROW, NOT A CHECK: its registered argv carries no --check, and the script only READS the machine skill corpora and WRITES scripts/reports/health-baseline.json through the engine - it has no verdict to turn red, and its corpus is machine state (the reader that judges the artifact is health-admission, registered separately and cannot-decide without a platform corpus)",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "when the stated condition holds, delete this exemption and prove the row by mutation; the row stays counted until then",
             "condition": "release gate: if this row ever gains a --check form (the drift check the other generators carry), delete this exemption and prove it by hand-editing the artifact",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): PRODUCER ROW, NOT A CHECK: its registered argv carries no --check, and the script only READS the machine skill corpora and WRITES scripts/reports/health-baseline.json through the engine - it has no verdict to turn red, and its corpus is machine state (the reader that judges the artifact is health-admission, registered separately and cannot-decide without a platform corpus)",
@@ -1909,7 +1909,7 @@
           "gate-76": {
             "reason": "the health-admission gate is a registered local cannot: a bare overlay has no health-baseline corpora, so it exits cannot-decide before any mutation; a mutation cannot flip a missing input",
             "owner": "scripts/gates",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "run the row on a build line that carries the health baseline and replace this exemption with a proven record; the row stays counted until then",
             "condition": "release gate: revisit when the CI lane supplies the baseline",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): the health-admission gate is a registered local cannot: a bare overlay has no health-baseline corpora, so it exits cannot-decide before any mutation; a mutation cannot flip a missing input",
@@ -1918,7 +1918,7 @@
           "gate-55": {
             "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
             "owner": "scripts/release",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
             "condition": "release gate: revisit when the step becomes a script with a test anchor",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
@@ -1927,7 +1927,7 @@
           "gate-70": {
             "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
             "owner": "scripts/release",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
             "condition": "release gate: revisit when the step becomes a script with a test anchor",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
@@ -1936,7 +1936,7 @@
           "gate-63": {
             "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
             "owner": "scripts/release",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
             "condition": "release gate: revisit when the step becomes a script with a test anchor",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
@@ -1945,7 +1945,7 @@
           "gate-64": {
             "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
             "owner": "scripts/release",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
             "condition": "release gate: revisit when the step becomes a script with a test anchor",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
@@ -1954,7 +1954,7 @@
           "gate-65": {
             "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
             "owner": "scripts/release",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
             "condition": "release gate: revisit when the step becomes a script with a test anchor",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
@@ -1963,7 +1963,7 @@
           "gate-66": {
             "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
             "owner": "scripts/release",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
             "condition": "release gate: revisit when the step becomes a script with a test anchor",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
@@ -1972,7 +1972,7 @@
           "gate-67": {
             "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
             "owner": "scripts/release",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
             "condition": "release gate: revisit when the step becomes a script with a test anchor",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
@@ -1981,7 +1981,7 @@
           "gate-69": {
             "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
             "owner": "scripts/release",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
             "condition": "release gate: revisit when the step becomes a script with a test anchor",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
@@ -1990,7 +1990,7 @@
           "ci-only-18": {
             "reason": "step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
             "owner": "scripts/release",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
             "condition": "release gate: revisit when the step becomes a script with a test anchor",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): step row: the command is a release/CI shell invocation with env/array expansion and no family test anchor; a source mutation cannot flip it red",
@@ -1999,7 +1999,7 @@
           "gate-52": {
             "reason": "external row: the command lives outside this family tree (release evidence/platform toolchain), declares no argv here and has no family test anchor",
             "owner": "scripts/release",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
             "condition": "release gate: revisit when the step becomes a script with a test anchor",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): external row: the command lives outside this family tree (release evidence/platform toolchain), declares no argv here and has no family test anchor",
@@ -2008,7 +2008,7 @@
           "gate-53": {
             "reason": "external row: the command lives outside this family tree (release evidence/platform toolchain), declares no argv here and has no family test anchor",
             "owner": "scripts/release",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "convert the step to a script gate with a test anchor, or keep it as a documented manual step; the exemption stays counted until then",
             "condition": "release gate: revisit when the step becomes a script with a test anchor",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): external row: the command lives outside this family tree (release evidence/platform toolchain), declares no argv here and has no family test anchor",
@@ -2017,7 +2017,7 @@
           "gate-78": {
             "reason": "action step: the envelope check has no single in-repo command row a mutation could execute; the range guard gate-27 owns the mutation proof",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "delete this exemption if the envelope step gains a runnable gate row",
             "condition": "the action step stays an action step",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): action step: the envelope check has no single in-repo command row a mutation could execute; the range guard gate-27 owns the mutation proof",
@@ -2026,7 +2026,7 @@
           "gate-79": {
             "reason": "action step: the host acceptance launches an external platform process and has no single in-repo command row a mutation could execute",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "delete this exemption if host acceptance becomes a runnable gate row",
             "condition": "the action step stays an action step",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): action step: the host acceptance launches an external platform process and has no single in-repo command row a mutation could execute",
@@ -2035,7 +2035,7 @@
           "gate-32": {
             "reason": "the mutation fixture lives in the mirror README while verify-mutations runs the gate from the overlay tree, where that README does not exist; the local lane still executes gate-32 normally",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "move the marker region to a file present in both trees or make verify-mutations run mirror-tree gates from the mirror root",
             "condition": "gate-32 remains a mirror-only local row",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): the mutation fixture lives in the mirror README while verify-mutations runs the gate from the overlay tree, where that README does not exist; the local lane still executes gate-32 normally",
@@ -2044,7 +2044,7 @@
           "gate-13": {
             "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
             "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
             "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline",
@@ -2053,7 +2053,7 @@
           "gate-14": {
             "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
             "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
             "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline",
@@ -2062,7 +2062,7 @@
           "gate-15": {
             "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
             "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
             "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline",
@@ -2071,7 +2071,7 @@
           "gate-36": {
             "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
             "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
             "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline",
@@ -2080,7 +2080,7 @@
           "gate-71": {
             "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
             "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
             "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline",
@@ -2089,7 +2089,7 @@
           "gate-80": {
             "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
             "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
             "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline",
@@ -2098,7 +2098,7 @@
           "gate-81": {
             "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
             "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
             "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline",
@@ -2107,7 +2107,7 @@
           "gate-82": {
             "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
             "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
             "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline",
@@ -2116,7 +2116,7 @@
           "gate-83": {
             "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
             "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
             "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline",
@@ -2125,7 +2125,7 @@
           "gate-84": {
             "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
             "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
             "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline",
@@ -2134,7 +2134,7 @@
           "gate-85": {
             "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
             "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
             "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline",
@@ -2143,7 +2143,7 @@
           "gate-86": {
             "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
             "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
             "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline",
@@ -2152,7 +2152,7 @@
           "gate-87": {
             "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
             "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
             "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline",
@@ -2161,7 +2161,7 @@
           "gate-88": {
             "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
             "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
             "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline",
@@ -2170,7 +2170,7 @@
           "gate-89": {
             "reason": "this gate was added after the mutation baseline and has no single argv fixture yet; it is a script gate whose red proof still needs recording",
             "owner": "scripts/verify-mutations",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "record a real mutation fixture for this gate in the next batch; until then it stays counted as an exemption",
             "condition": "release gate: either record a proven red fixture or keep the exemption; the coverage ledger prints this row",
             "renewal": "Added at 0.62.0 (expiry 0.63.0): gate introduced after the mutation baseline",
@@ -2179,7 +2179,7 @@
           "gate-92": {
             "reason": "external row: the independent release-evidence recompute runs in the release workflow (its input is this run's run-gates artifacts, not family content), declares no argv here and has no family test anchor",
             "owner": "scripts/release",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "convert the step to a script gate with a test anchor, or keep it as a documented workflow step; the exemption stays counted until then",
             "condition": "release gate: revisit when the step becomes a script with a test anchor",
             "renewal": "Registered at 0.66.0 (SYS-G15-EVIDENCE): the row is the independent gates job, not a family check",
@@ -2190,7 +2190,7 @@
           "gate-29": {
             "reason": "the gate table cell states the step in prose or carries a placeholder the runner cannot resolve",
             "owner": "scripts/gate-manifest",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "split each prose cell into a real argv row (or give the row an args source); rows that stay unresolvable keep the registration",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): the gate table cell states the step in prose or carries a placeholder the runner cannot resolve",
             "renewals": 2
@@ -2198,7 +2198,7 @@
           "gate-76": {
             "reason": "the health corpora baseline is produced by the build line; a bare local overlay has no baseline to judge",
             "owner": "scripts/gates",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "the CI lane supplies the corpora; local runs keep the row registered until the baseline ships with the overlay",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): the health corpora baseline is produced by the build line; a bare local overlay has no baseline to judge",
             "renewals": 2
@@ -2206,7 +2206,7 @@
           "gate-05": {
             "reason": "smoke-built-entries needs built lib artifacts that a source checkout does not carry",
             "owner": "scripts/gates",
-            "expiry": "0.68.0",
+            "expiry": "0.69.0",
             "plan": "run after build-lib on the build line",
             "renewal": "Renewed at 0.64.0 (expiry 0.65.0): smoke-built-entries needs built lib artifacts that a source checkout does not carry",
             "renewals": 2

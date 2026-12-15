@@ -1,9 +1,9 @@
 /**
- * Adapt the platform SubagentChannel to the merge ConversationChannelLike. The optional
+ * Adapt the platform SubagentChannel to the merge ConversationChannelPort. The optional
  * two-turn methods are checked at call time so an older channel degrades to E-323 instead
  * of throwing a TypeError.
  */
-import type { ConversationChannelLike, ChannelTurnOutcome } from '../channel-port.ts'
+import type { ConversationChannelPort, ChannelTurnOutcome } from '../channel-port.ts'
 import type { MergeUsage } from '../contracts.ts'
 
 interface PlatformTurn {
@@ -30,7 +30,7 @@ type PlatformOutcome =
   | { readonly kind: 'unavailable'; readonly code: string; readonly reason: string }
   | { readonly kind: 'aborted' }
 
-export interface SubagentChannelLike {
+export interface SubagentChannelAdapter {
   open?(spec: {
     parent: unknown
     label: string
@@ -55,7 +55,7 @@ function convert(outcome: PlatformOutcome): ChannelTurnOutcome {
   }
 }
 
-export function subagentChannelAdapter(channel: SubagentChannelLike): ConversationChannelLike {
+export function subagentChannelAdapter(channel: SubagentChannelAdapter): ConversationChannelPort {
   return {
     async open(spec) {
       if (channel.open === undefined) return { kind: 'unavailable', code: 'E-323', reason: 'subagent channel has no open()' }

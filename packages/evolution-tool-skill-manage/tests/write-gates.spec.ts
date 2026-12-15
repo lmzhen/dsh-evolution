@@ -69,7 +69,7 @@ function skillBody(name: string, body = 'Body.'): string {
 }
 
 function skillPath(root: string, name: string): string {
-  return join(root, 'skills', name, 'SKILL.md')
+  return join(root, 'evolution', 'skills', name, 'SKILL.md')
 }
 
 /**
@@ -216,7 +216,7 @@ describe('write gates: support-file read (P2-27)', () => {
     await createTarget(ctx, 'support-gate')
     const created = await callTool(ctx, { action: 'write_file', name: 'support-gate', file_path: 'references/x.md', file_content: 'original' }, sessionOf(undefined))
     expect(valueOf(created).ok, valueOf(created).message).toBe(true)
-    const path = join(root, 'skills', 'support-gate', 'references', 'x.md')
+    const path = join(root, 'evolution', 'skills', 'support-gate', 'references', 'x.md')
     const refused = await callTool(ctx, { action: 'write_file', name: 'support-gate', file_path: 'references/x.md', file_content: 'blind' }, sessionOf('subagent', readFrames('support-gate')))
     expect(valueOf(refused).ok).toBe(false)
     expect(valueOf(refused).message).toContain('E-326')

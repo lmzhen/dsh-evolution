@@ -24,7 +24,7 @@ const setup = async () => {
   const curator = new EvolutionCurator(ctx, { autoStart: false })
   const lib = curator.skills
   await lib.create('u-skill', bodyWithExtra, 'foreground')
-  return { home, curator, lib, file: join(home, 'skills', 'u-skill', 'references', 'x.md') }
+  return { home, curator, lib, file: join(home, 'evolution', 'skills', 'u-skill', 'references', 'x.md') }
 }
 
 it('R-G3a-2：一次 undoUnit 把整单元回滚 —— 本单元创建的文件消失、正文回到搬移前', async () => {
@@ -38,7 +38,7 @@ it('R-G3a-2：一次 undoUnit 把整单元回滚 —— 本单元创建的文件
     const undone = await curator.undoUnit('u-skill', unit)
     expect(undone.ok, undone.message).toBe(true)
     expect(await lib.read('u-skill')).toBe(before)
-    expect(existsSync(join(home, 'skills', 'u-skill', 'references', 'extra.md'))).toBe(false)
+    expect(existsSync(join(home, 'evolution', 'skills', 'u-skill', 'references', 'extra.md'))).toBe(false)
   } finally { await rm(home, { recursive: true, force: true }) }
 })
 
@@ -53,14 +53,14 @@ it('R2-04: a single-skill undo is one unit and can itself be undone', async () =
     const undone = await curator.undoUnit('u-skill', unit)
     expect(undone.ok, undone.message).toBe(true)
     expect(await lib.read('u-skill')).toBe(before)
-    expect(existsSync(join(home, 'skills', 'u-skill', 'references', 'extra.md'))).toBe(false)
+    expect(existsSync(join(home, 'evolution', 'skills', 'u-skill', 'references', 'extra.md'))).toBe(false)
     const undoUnit = newestUnitId(await lib.listVersions('u-skill'))
     expect(undoUnit).toBeDefined()
     expect(undoUnit).not.toBe(unit)
     const redone = await curator.undoUnit('u-skill', undoUnit)
     expect(redone.ok, redone.message).toBe(true)
     expect(await lib.read('u-skill')).not.toContain('## Extra')
-    expect(existsSync(join(home, 'skills', 'u-skill', 'references', 'extra.md'))).toBe(true)
+    expect(existsSync(join(home, 'evolution', 'skills', 'u-skill', 'references', 'extra.md'))).toBe(true)
   } finally { await rm(home, { recursive: true, force: true }) }
 })
 
@@ -88,8 +88,8 @@ it('R-G3a-5：merge 已有目标的 unit 整体撤销，源从归档恢复', asy
   try {
     await lib.create('target-skill', USABLE('target-skill'), 'foreground')
     await lib.create('src-a', USABLE('src-a'), 'foreground')
-    writeFileSync(join(home, 'skills', 'target-skill', '.hermes-managed'), '')
-    writeFileSync(join(home, 'skills', 'src-a', '.hermes-managed'), '')
+    writeFileSync(join(home, 'evolution', 'skills', 'target-skill', '.hermes-managed'), '')
+    writeFileSync(join(home, 'evolution', 'skills', 'src-a', '.hermes-managed'), '')
     const targetBody = (await lib.read('target-skill')) ?? ''
     const sourceBody = (await lib.read('src-a')) ?? ''
     const commit = await lib.commitMerge({
@@ -139,7 +139,7 @@ it('R-G3a-6：merge 新建目标的 unit 撤销时归档目标并恢复源', asy
 it('R-G3a-3：支撑文件被手改过 ⇒ 零写拒绝，文件原样保留', async () => {
   const { home, curator, lib } = await setup()
   try {
-    const target = join(home, 'skills', 'u-skill', 'references', 'extra.md')
+    const target = join(home, 'evolution', 'skills', 'u-skill', 'references', 'extra.md')
     const moved = await lib.restructure('u-skill', [{ heading: 'Extra', toFile: 'references/extra.md' }], 'foreground')
     expect(moved.ok, moved.message).toBe(true)
     expect(existsSync(target)).toBe(true)
@@ -158,7 +158,7 @@ it('R-G3a-3：支撑文件被手改过 ⇒ 零写拒绝，文件原样保留', a
 it('R2-03: a MISSING support file refuses the whole unit before any write', async () => {
   const { home, curator, lib } = await setup()
   try {
-    const target = join(home, 'skills', 'u-skill', 'references', 'extra.md')
+    const target = join(home, 'evolution', 'skills', 'u-skill', 'references', 'extra.md')
     const moved = await lib.restructure('u-skill', [{ heading: 'Extra', toFile: 'references/extra.md' }], 'foreground')
     expect(moved.ok, moved.message).toBe(true)
     const liveBody = await lib.read('u-skill')
@@ -174,7 +174,7 @@ it('R2-03: a MISSING support file refuses the whole unit before any write', asyn
 it('R2-03: an UNREADABLE support path refuses the whole unit before any write', async () => {
   const { home, curator, lib } = await setup()
   try {
-    const target = join(home, 'skills', 'u-skill', 'references', 'extra.md')
+    const target = join(home, 'evolution', 'skills', 'u-skill', 'references', 'extra.md')
     const moved = await lib.restructure('u-skill', [{ heading: 'Extra', toFile: 'references/extra.md' }], 'foreground')
     expect(moved.ok, moved.message).toBe(true)
     const liveBody = await lib.read('u-skill')
@@ -195,7 +195,7 @@ it('R-G3a-2b：extract 的 source/target/support 由一次 undoUnit 全字节还
     const targetBody = ['---', 'name: ex-target', 'description: extract target', '---', '', '# Target', '', 'Existing.', ''].join(stamp)
     await lib.create('ex-source', sourceBody, 'foreground')
     await lib.create('ex-target', targetBody, 'foreground')
-    writeFileSync(join(home, 'skills', 'ex-target', '.hermes-managed'), '')
+    writeFileSync(join(home, 'evolution', 'skills', 'ex-target', '.hermes-managed'), '')
     await lib.writeSupportFile('ex-source', 'references/shared.md', 'shared bytes' + stamp, 'foreground')
     const plan = planExtract({
       body: sourceBody.replace(/^---[\s\S]*?---\n\n/, ''),
@@ -207,15 +207,15 @@ it('R-G3a-2b：extract 的 source/target/support 由一次 undoUnit 全字节还
     if (!plan.ok) return
     const moved = await lib.extract(plan.plan, 'foreground')
     expect(moved.ok, moved.message).toBe(true)
-    expect(readFileSync(join(home, 'skills', 'ex-target', 'references', 'shared.md'), 'utf8')).toBe('shared bytes' + stamp)
+    expect(readFileSync(join(home, 'evolution', 'skills', 'ex-target', 'references', 'shared.md'), 'utf8')).toBe('shared bytes' + stamp)
     const unit = newestUnitId(await lib.listVersions('ex-target'))
     expect(unit).toBeDefined()
     const undone = await curator.undoUnit('ex-target', unit)
     expect(undone.ok, undone.message).toBe(true)
     expect(await lib.read('ex-source')).toBe(sourceBody)
     expect(await lib.read('ex-target')).toBe(targetBody)
-    expect(readFileSync(join(home, 'skills', 'ex-source', 'references', 'shared.md'), 'utf8')).toBe('shared bytes' + stamp)
-    expect(existsSync(join(home, 'skills', 'ex-target', 'references', 'shared.md'))).toBe(false)
+    expect(readFileSync(join(home, 'evolution', 'skills', 'ex-source', 'references', 'shared.md'), 'utf8')).toBe('shared bytes' + stamp)
+    expect(existsSync(join(home, 'evolution', 'skills', 'ex-target', 'references', 'shared.md'))).toBe(false)
   } finally { await rm(home, { recursive: true, force: true }) }
 })
 

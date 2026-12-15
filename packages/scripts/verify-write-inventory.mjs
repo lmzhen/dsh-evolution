@@ -80,7 +80,7 @@ if (symbols !== null && sites !== null) {
 const RESOLVER_FILES = {
   evolutionRoot: 'evolution-core/src/state-store.ts',
   evolutionHome: 'evolution-core/src/state-store.ts',
-  skillsRoot: 'evolution-core/src/skill-store.ts',
+  skillsRoot: 'evolution-core/src/skill-store-contract.ts',
   memoryRoot: 'evolution-core/src/memory-store.ts',
   historyRoot: 'evolution-core/src/skill-history.ts',
 }

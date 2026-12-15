@@ -63,7 +63,7 @@ describe('skill-history routes: the stats snapshot', () => {
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
-    const root = join(process.env.DSH_HOME ?? '', 'skills')
+    const root = join(process.env.DSH_HOME ?? '', 'evolution', 'skills')
     const library = new SkillLibrary(root, nodeEvolutionIo(), { ...DEFAULT_SKILL_LIMITS, versionKeep: 20 })
     const body = (text: string): string => '---\nname: panel-skill\ndescription: stats fixture\n---\n' + text + '\n'
     await library.create('panel-skill', body('One.'))
@@ -166,7 +166,7 @@ describe('skill-history routes: the read/write surface', () => {
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
-    const root = join(process.env.DSH_HOME ?? '', 'skills')
+    const root = join(process.env.DSH_HOME ?? '', 'evolution', 'skills')
     const library = new SkillLibrary(root, nodeEvolutionIo(), { ...DEFAULT_SKILL_LIMITS, versionKeep: 20 })
     const body = (text: string): string => '---\nname: panel-skill\ndescription: routes fixture\n---\n' + text + '\n'
     await library.create('panel-skill', body('One.'))

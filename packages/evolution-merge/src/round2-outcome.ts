@@ -2,7 +2,7 @@
  * Shared round2 outcome recorder for approve and resume: one place decides whether the
  * row is dropped (commit landed) or kept in fuse with a failure. No report/registry logic.
  */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { MergeFailure, MergeReportPair, MergeRow } from './contracts.ts'
 import { pairLedger } from './domain/pair-ledger.ts'
 import { dropStage } from './domain/stage-aggregate.ts'
@@ -16,7 +16,7 @@ export interface Round2Record {
 }
 
 export async function recordRound2Outcome(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   home: string,
   now: () => number,
   row: MergeRow,

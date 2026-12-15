@@ -10,7 +10,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { CommandResult } from '@deepseek-ai/dsh-evolution-platform/contract'
 import { evolutionHome } from '@deepseek-ai/dsh-evolution-core'
 import { migrateStateToV2, revertStateToLegacy } from '@deepseek-ai/dsh-evolution-core/state/migrate'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { join } from 'node:path'
 import { hostCommandText } from '../host-locale.ts'
 import type { HostLocale } from '@deepseek-ai/dsh-evolution-core'
@@ -62,7 +62,7 @@ export function runMigrateStateCommand(context: MigrateStateContext): CommandRes
         clearTimeout(timer)
         void (async (): Promise<void> => {
           try {
-          const io = (scoped as unknown as { evolutionIo: { provider(): EvolutionIoLike } }).evolutionIo.provider()
+          const io = (scoped as unknown as { evolutionIo: { provider(): EvolutionIo } }).evolutionIo.provider()
           const valueFlag = (name: string): string | undefined => {
             const value = context.command.flags.get(name)
             return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined

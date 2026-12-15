@@ -14,7 +14,7 @@ export interface EvolutionProjectionDefinition<K extends string, S> {
 }
 
 /** One registered unit's read face, independent of the platform's handle class. */
-export interface ProjectionHandleLike<S> {
+export interface ProjectionReadFace<S> {
   stateOf(session: Session): S | undefined
   dispose(): Promise<void>
 }
@@ -27,5 +27,5 @@ export interface ProjectionPort {
   readonly shape: ProjectionPortShape
   /** Why the port is `unrecognised`; absent while a usable shape was found. */
   readonly reason?: string | undefined
-  register<K extends string, S>(definition: EvolutionProjectionDefinition<K, S>): Promise<ProjectionHandleLike<S>>
+  register<K extends string, S>(definition: EvolutionProjectionDefinition<K, S>): Promise<ProjectionReadFace<S>>
 }

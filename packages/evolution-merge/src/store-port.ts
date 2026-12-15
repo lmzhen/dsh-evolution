@@ -16,7 +16,7 @@ import {
   guardLegacyActivation,
   isStoreV2Active,
   liveHomeFence,
-  type EvolutionIoLike,
+  type EvolutionIo,
   type StoreDomainId,
   type StoreServiceSource,
   type StoreWriterFence,
@@ -65,11 +65,11 @@ const MERGE_COMMAND = 'merge.rw'
  */
 export function mergeStoreIoIfV2(
   ctx: { get?(name: string): unknown } | undefined,
-  base: EvolutionIoLike,
+  base: EvolutionIo,
   home: string,
   fence?: StoreWriterFence | undefined,
   service?: StoreServiceSource,
-): EvolutionIoLike | undefined {
+): EvolutionIo | undefined {
   if (!isStoreV2Active(home)) {
     const statePath = resolve(join(home, 'merge', 'merge-state.json'))
     const runMeta = resolve(join(home, 'merge', 'run-meta'))

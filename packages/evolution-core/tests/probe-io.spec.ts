@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isMissingPath, isUnknown, nodeEvolutionIo, probeList, probeMtime, probeReason } from '@deepseek-ai/dsh-evolution-core'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { tempRoot } from '@deepseek-ai/dsh-evolution-test-support/temp-home'
 
 /** An IO seam whose list/mtime throw the given error for one path. */
-function failingIo(base: EvolutionIoLike, failures: Map<string, unknown>): EvolutionIoLike {
+function failingIo(base: EvolutionIo, failures: Map<string, unknown>): EvolutionIo {
   const key = (path: string) => path.replaceAll('\\', '/')
   return {
     ...base,
@@ -35,7 +35,7 @@ describe('three-state IO reads (B3 / N14)', () => {
   it('probeList: a backend that THROWS ENOENT reads as absent, not as empty', async () => {
     const root = await tempRoot('dsh-evo-probe-')
     const io = nodeEvolutionIo()
-    const strict: EvolutionIoLike = {
+    const strict: EvolutionIo = {
       ...io,
       async list(path) {
         if (!(await io.exists(path))) {

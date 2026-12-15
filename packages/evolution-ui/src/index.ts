@@ -8,7 +8,7 @@ import { apply as applyHistory } from './panels/history/host.ts'
 
 export const name = 'evolution-ui'
 /** No required service: every nested row resolves its own optional seats. */
-export { inject } from './index.inject.generated.ts'
+export const inject = []
 
 /** Mount the skill-history host half through its existing owner. */
 export function apply(ctx: Context): void {

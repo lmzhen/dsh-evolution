@@ -4,7 +4,7 @@
  * The review runner owns completion/limits; a channel owns the concrete tool
  * protocol. Native declares the parent catalog and lets the runner append the
  * review tools as a tool-history addition after the parent prefix; PTC supplies
- * the same port from a detached review child whose review tools live in the
+ * the same port from a review-owned native scope whose review tools live in the
  * program SDK. The runner never branches on the platform tool mode.
  *
  * @module @deepseek-ai/dsh-evolution-review/review-tool-channel
@@ -24,7 +24,7 @@ export interface ReviewToolChannel {
   /** Execute the model's calls; implementations must not append to the parent Session. */
   execute(calls: Parameters<ReviewToolPort['execute']>[0]['calls'], signal: AbortSignal): Promise<{ readonly results: readonly ReviewToolOutcome[] }>
   /** Release channel-owned registrations for this task (PTC tool windows). */
-  dispose?(): void
+  dispose?(): void | Promise<void>
 }
 
 /** Native transport: the frozen boundary's parent catalog plus the live tools service. */

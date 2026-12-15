@@ -20,7 +20,7 @@ const relativeJson = 'platform-line.json (repository root)'
 const generated = [
   '// GENERATED FILE — do not edit. Source: ' + relativeJson + ' (generator: packages/scripts/gen-platform-line.mjs).',
   '// Regenerate with: node packages/scripts/gen-platform-line.mjs',
-  '/** The frozen platform line this release targets (peers/engines/anchors derived from version+floor). */',
+  '/** The frozen platform line this release targets (previousAnchor declared; peers/engines derived from cohort). */',
   'export const PLATFORM_LINE = ' + tsLiteral(platformLine) + ' as const',
   '',
 ].join('\n')

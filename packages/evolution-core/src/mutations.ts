@@ -7,7 +7,7 @@
 
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
-import { nodeEvolutionIo, type EvolutionIoLike } from './io.ts'
+import { nodeEvolutionIo, type EvolutionIo } from './io.ts'
 import { newerThanSupported, transactSidecar, type SidecarDecode } from './json-sidecar.ts'
 
 export interface MutationRecord {
@@ -71,7 +71,7 @@ function recordsFromParsed(parsed: unknown): MutationRecord[] {
     && typeof (entry as MutationRecord).at === 'string')
 }
 
-export async function loadMutations(root: string, io: EvolutionIoLike = nodeEvolutionIo()): Promise<MutationRecord[]> {
+export async function loadMutations(root: string, io: EvolutionIo = nodeEvolutionIo()): Promise<MutationRecord[]> {
   return parseMutationRecords(await io.readText(mutationsFile(root)))
 }
 
@@ -102,7 +102,7 @@ function decodeMutationRecordList(current: string): SidecarDecode<MutationRecord
  */
 export async function recordMutation(
   root: string,
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   record: MutationRecord,
   cap = DEFAULT_MUTATION_CAP,
   fence?: { run<T>(body: () => Promise<T>): Promise<T> },
@@ -115,7 +115,7 @@ export async function recordMutation(
     {
       io,
       path: file,
-      fence,
+      ...(fence === undefined ? {} : { fence }),
       posture: 'drop-append',
       fresh: () => [],
       decode: decodeMutationRecordList,

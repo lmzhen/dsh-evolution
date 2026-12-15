@@ -1,7 +1,7 @@
 /** G2 unit journal: intent/phase/checkpoint only, never evidence bodies. */
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
-import { transactIo, type EvolutionIoLike } from './io.ts'
+import { transactIo, type EvolutionIo } from './io.ts'
 
 export const UNIT_JOURNAL_SCHEMA_VERSION = 1
 
@@ -71,7 +71,7 @@ function parseUnitJournal(raw: string | null): UnitJournal | null {
   try { return JSON.parse(raw) as UnitJournal } catch { return null }
 }
 
-export async function writeUnitJournal(io: EvolutionIoLike, home: string, journal: UnitJournal, scope: UnitJournalScope = 'merge'): Promise<string> {
+export async function writeUnitJournal(io: EvolutionIo, home: string, journal: UnitJournal, scope: UnitJournalScope = 'merge'): Promise<string> {
   const key = journal.journalId ?? journal.unitId
   const path = unitJournalPath(home, key, scope)
   const content = JSON.stringify(journal, null, 2) + '\n'
@@ -86,6 +86,6 @@ export async function writeUnitJournal(io: EvolutionIoLike, home: string, journa
   return path
 }
 
-export async function readUnitJournal(io: EvolutionIoLike, home: string, unitId: string, scope: UnitJournalScope = 'merge'): Promise<UnitJournal | null> {
+export async function readUnitJournal(io: EvolutionIo, home: string, unitId: string, scope: UnitJournalScope = 'merge'): Promise<UnitJournal | null> {
   return parseUnitJournal(await io.readText(unitJournalPath(home, unitId, scope)))
 }

@@ -69,7 +69,7 @@ describe('evolution-curator', () => {
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
-    const root = join(process.env.DSH_HOME ?? '', 'skills')
+    const root = join(process.env.DSH_HOME ?? '', 'evolution', 'skills')
     const library = new SkillLibrary(root, nodeEvolutionIo(), { ...DEFAULT_SKILL_LIMITS, versionKeep: 20 })
     const body = (text: string): string => `---\nname: undo-skill\ndescription: undo fixture\n---\n${text}\n`
     await library.create('undo-skill', body('One.'))
@@ -94,7 +94,7 @@ describe('evolution-curator', () => {
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
-    const root = join(process.env.DSH_HOME ?? '', 'skills')
+    const root = join(process.env.DSH_HOME ?? '', 'evolution', 'skills')
     const library = new SkillLibrary(root, nodeEvolutionIo(), { ...DEFAULT_SKILL_LIMITS, versionKeep: 20 })
     const body = (text: string): string => `---\nname: undo-refuse\ndescription: undo fixture\n---\n${text}\n`
     // No history at all.
@@ -125,7 +125,7 @@ describe('evolution-curator', () => {
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
-    const root = join(process.env.DSH_HOME ?? '', 'skills')
+    const root = join(process.env.DSH_HOME ?? '', 'evolution', 'skills')
     const library = new SkillLibrary(root, nodeEvolutionIo(), { ...DEFAULT_SKILL_LIMITS, versionKeep: 20 })
     const body = (text: string): string => `---\nname: support-skill\ndescription: support fixture\n---\n${text}\n`
     await library.create('support-skill', body('One.'))
@@ -149,7 +149,7 @@ describe('evolution-curator', () => {
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
-    const root = join(process.env.DSH_HOME ?? '', 'skills')
+    const root = join(process.env.DSH_HOME ?? '', 'evolution', 'skills')
     const io = nodeEvolutionIo()
     const library = new SkillLibrary(root, io, { ...DEFAULT_SKILL_LIMITS, versionKeep: 20 })
     const body = (text: string): string => `---\nname: baseline-skill\ndescription: support baseline fixture\n---\n${text}\n`
@@ -178,7 +178,7 @@ describe('evolution-curator', () => {
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
-    const root = join(process.env.DSH_HOME ?? '', 'skills')
+    const root = join(process.env.DSH_HOME ?? '', 'evolution', 'skills')
     const library = new SkillLibrary(root, nodeEvolutionIo(), { ...DEFAULT_SKILL_LIMITS, versionKeep: 20 })
     const body = (text: string): string => `---\nname: skip-skill\ndescription: skip fixture\n---\n${text}\n`
     await library.create('skip-skill', body('One.'))
@@ -197,7 +197,7 @@ describe('evolution-curator', () => {
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
-    const root = join(process.env.DSH_HOME ?? '', 'skills')
+    const root = join(process.env.DSH_HOME ?? '', 'evolution', 'skills')
     const library = new SkillLibrary(root, nodeEvolutionIo(), { ...DEFAULT_SKILL_LIMITS, versionKeep: 20 })
     const body = (text: string): string => `---\nname: chain-skill\ndescription: chain fixture\n---\n${text}\n`
     await library.create('chain-skill', body('One.'))
@@ -225,7 +225,7 @@ describe('evolution-curator', () => {
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
-    const root = join(process.env.DSH_HOME ?? '', 'skills')
+    const root = join(process.env.DSH_HOME ?? '', 'evolution', 'skills')
     const library = new SkillLibrary(root, nodeEvolutionIo(), { ...DEFAULT_SKILL_LIMITS, versionKeep: 20 })
     const body = (text: string): string => `---\nname: noop-skill\ndescription: noop fixture\n---\n${text}\n`
     await library.create('noop-skill', body('One.'))
@@ -245,7 +245,7 @@ describe('evolution-curator', () => {
     await ctx.plugin(EvolutionIoRegistry)
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
-    const root = join(process.env.DSH_HOME ?? '', 'skills')
+    const root = join(process.env.DSH_HOME ?? '', 'evolution', 'skills')
     const library = new SkillLibrary(root, nodeEvolutionIo(), { ...DEFAULT_SKILL_LIMITS, versionKeep: 1 })
     const body = (text: string): string => `---\nname: range-skill\ndescription: range fixture\n---\n${text}\n`
     await library.create('range-skill', body('One.'))
@@ -293,7 +293,7 @@ describe('evolution-curator', () => {
     ctx.evolutionIo.registerProvider(racing, { default: true })
     await ctx.plugin(NodeIo)
     await ctx.plugin(EvolutionCurator, { autoStart: false })
-    const root = join(process.env.DSH_HOME ?? '', 'skills')
+    const root = join(process.env.DSH_HOME ?? '', 'evolution', 'skills')
     const library = new SkillLibrary(root, nodeEvolutionIo(), { ...DEFAULT_SKILL_LIMITS, versionKeep: 20 })
     const body = (text: string): string => `---\nname: anchor-skill\ndescription: anchor fixture\n---\n${text}\n`
     await library.create('anchor-skill', body('One.'))
@@ -577,7 +577,7 @@ describe('evolution-curator', () => {
     await ctx.plugin(EvolutionCurator)
     const skills = ctx.evolutionCurator.skills
     await skills.create('broken-skill', '---\nname: broken-skill\ndescription: b\n---\n\nBody.\n', 'foreground')
-    await writeFile(join(home, 'skills', 'broken-skill', '.pinned'), '')
+    await writeFile(join(home, 'evolution', 'skills', 'broken-skill', '.pinned'), '')
     const original = skills.assessHealth.bind(skills)
     ;(skills as unknown as { assessHealth: () => Promise<null> }).assessHealth = async () => null
     try {

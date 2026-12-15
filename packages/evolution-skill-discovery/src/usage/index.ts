@@ -1,4 +1,3 @@
-import { inject as injectGenerated } from './index.inject.generated.ts'
 /**
  * Skill usage telemetry service for the evolution family.
  * @module @deepseek-ai/dsh-skill-usage
@@ -15,7 +14,7 @@ import { resolveSkillsRoot } from '@deepseek-ai/dsh-evolution-core/skills'
 import { appendEvolutionEvent, eventsFile, usageObserved } from '@deepseek-ai/dsh-evolution-core'
 import { DEFAULT_SUPPORT_READ_TOOL_NAMES, ToolDispatchNormalizer, classifySessionEvent, isReviewChannelSession, sessionAudited, skillReadNameOf, supportFileReadOf } from '@deepseek-ai/dsh-evolution-core'
 import { bumpPatch, bumpSupportRead, bumpUse, bumpView, getRecord, markAgentCreated, type UsageMap } from '@deepseek-ai/dsh-evolution-core'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 
 /** S2-P2-14 (0.3.80): bound for the live listener's dispatch ledger — it is
  * dedup state (a call/result pair spans one tool call), so 4096 tracked
@@ -67,7 +66,7 @@ export interface Config {
 export class SkillUsageRegistry extends Service {
   // R-P1-1: the usage/suppressed sidecar medium is bound in this constructor;
   // wait for the store row's settled activation answer before applying.
-  static inject = injectGenerated
+  static inject = ['evolutionActivationReady', 'evolutionIo', 'evolutionSkillRootReady']
   static Config: Schema<Config> = z.object({
     root: z.string().default(''),
     eventsHome: z.string().default(''),
@@ -77,7 +76,7 @@ export class SkillUsageRegistry extends Service {
 
   readonly root: string
   private readonly eventsHome: string
-  private readonly io: EvolutionIoLike
+  private readonly io: EvolutionIo
   /** SYS-G4-R7: the usage/suppressed sidecars as a DOMAIN port (file or v2 store). */
   private readonly sidecars: SkillSidecars
   private readonly supportReadToolNames: readonly string[]

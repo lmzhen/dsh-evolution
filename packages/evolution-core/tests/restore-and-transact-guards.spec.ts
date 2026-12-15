@@ -11,7 +11,7 @@
  */
 import { expect, it, vi } from 'vitest'
 import { SkillLibrary } from '@deepseek-ai/dsh-evolution-core/skills'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { fakeIo } from '@deepseek-ai/dsh-evolution-test-support/fake-io'
 
 const SKILL = (name: string) => `---\nname: ${name}\ndescription: D.\n---\n\n# ${name}\n\nBody.\n`
@@ -33,7 +33,7 @@ it('S1.4 (a): a failed root listing refuses the restore instead of merging', asy
     list: {
       value: (path: string) => (path === '/skills' ? Promise.reject(new Error('EACCES: permission denied')) : io.list(path)),
     },
-  }) as unknown as EvolutionIoLike
+  }) as unknown as EvolutionIo
   const restore = await new SkillLibrary('/skills', failing).restoreLatestSnapshot()
   expect(restore.ok).toBe(false)
   expect(restore.message).toContain('拒绝')

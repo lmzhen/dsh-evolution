@@ -7,7 +7,7 @@ import { readTextOrNull } from './domain/read-probe.ts'
 import { createHash } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { authorityHolder, probeList, runsFile, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { authorityHolder, probeList, runsFile, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { readUnitJournal } from '@deepseek-ai/dsh-evolution-core/write'
 import { migrationJournalPath, migrationReportPath, v2BackupPath } from './domain/state-bootstrap.ts'
 import { readMergeSnapshot } from './domain/merge-snapshot.ts'
@@ -66,7 +66,7 @@ export function mergeDoctorAvailability(mounted: boolean): { readonly ok: true }
   return mounted ? { ok: true } : { ok: false, code: 'E-325' }
 }
 
-export async function mergeDoctor(io: EvolutionIoLike, home: string, configuredRoot?: string): Promise<readonly MergeDoctorRow[]> {
+export async function mergeDoctor(io: EvolutionIo, home: string, configuredRoot?: string): Promise<readonly MergeDoctorRow[]> {
   const rows: MergeDoctorRow[] = []
   const snapshot = await readMergeSnapshot({ io, home, runs: [], approval: false })
   const hasState = await io.exists(join(home, 'merge', 'merge-state.json'))

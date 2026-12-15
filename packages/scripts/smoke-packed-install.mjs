@@ -47,7 +47,14 @@ await writeFile(join(consumer, 'package.json'), JSON.stringify({ name: 'packed-c
 const link = async (target, path) => {
   if (existsSync(path)) return
   await mkdir(dirname(path), { recursive: true })
-  await symlink(target, path, process.platform === 'win32' ? 'junction' : 'dir')
+  try {
+    await symlink(target, path, process.platform === 'win32' ? 'junction' : 'dir')
+  } catch (error) {
+    // A dangling Windows junction can make existsSync() false while the entry
+    // still exists; EEXIST means the link slot is already occupied.
+    if (error?.code === 'EEXIST') return
+    throw error
+  }
 }
 // pnpm layouts differ: CI sometimes hoists only to .pnpm/node_modules, and
 // Windows does not put yaml/@scope at node_modules' top level. Merge per

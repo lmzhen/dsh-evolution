@@ -1,8 +1,8 @@
 // @tier fast
 import { describe, expect, it } from 'vitest'
-import { createRowOrderStore, moveRow, orderRows, pinRow, resolveWorkspaceId, rowOrderKey, type StorageLike } from '../src/client/sorting.ts'
+import { createRowOrderStore, moveRow, orderRows, pinRow, resolveWorkspaceId, rowOrderKey, type RowOrderStorage } from '../src/client/sorting.ts'
 
-function memoryStorage(): StorageLike & { values: Map<string, string> } {
+function memoryStorage(): RowOrderStorage & { values: Map<string, string> } {
   const values = new Map<string, string>()
   return { values, getItem: key => values.get(key) ?? null, setItem: (key, value) => { values.set(key, value) } }
 }
@@ -43,5 +43,3 @@ describe('orderRows', () => {
     expect(pinRow(['a', 'b', 'c'], 'a', 'bottom')).toEqual(['b', 'c', 'a'])
   })
 })
-
-

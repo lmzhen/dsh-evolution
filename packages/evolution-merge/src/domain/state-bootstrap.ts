@@ -4,7 +4,7 @@ import { backupEpoch } from './backup.ts'
 import { createHash } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { probeText, transactIo, type EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import { probeText, transactIo, type EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { migrateV2ToV3, type QuarantinedRow, type V3State } from './migrate-v3.ts'
 import { isV3Row, type V3Row } from './row-v3.ts'
 import { stagingIndexPath, writeStagingIndex } from './staging-index.ts'
@@ -97,7 +97,7 @@ function rowsSha(rows: readonly V3Row[]): string {
   return hash(json({ schemaVersion: 3, rows }))
 }
 
-async function missingIndex(io: EvolutionIoLike, home: string, staging: readonly StagingEntry[]): Promise<string | null> {
+async function missingIndex(io: EvolutionIo, home: string, staging: readonly StagingEntry[]): Promise<string | null> {
   for (const entry of staging) if (!(await io.exists(stagingIndexPath(home, entry.rowId)))) return entry.rowId
   return null
 }
@@ -108,7 +108,7 @@ function v3State(body: Record<string, unknown>): V3State | null {
   return { schemaVersion: 3, rows: rows as readonly V3Row[] }
 }
 
-async function readJournal(io: EvolutionIoLike, home: string): Promise<MigrationJournal | null> {
+async function readJournal(io: EvolutionIo, home: string): Promise<MigrationJournal | null> {
   const raw = await readTextOrNull(io, migrationJournalPath(home))
   if (raw === null) return null
   try {
@@ -118,7 +118,7 @@ async function readJournal(io: EvolutionIoLike, home: string): Promise<Migration
   } catch { return null }
 }
 
-async function readReport(io: EvolutionIoLike, home: string): Promise<MigrationReport | null> {
+async function readReport(io: EvolutionIo, home: string): Promise<MigrationReport | null> {
   const raw = await readTextOrNull(io, migrationReportPath(home))
   if (raw === null) return null
   try {
@@ -127,11 +127,11 @@ async function readReport(io: EvolutionIoLike, home: string): Promise<MigrationR
   } catch { return null }
 }
 
-async function writeReport(io: EvolutionIoLike, home: string, report: MigrationReport): Promise<void> {
+async function writeReport(io: EvolutionIo, home: string, report: MigrationReport): Promise<void> {
   await transactIo(io, migrationReportPath(home), () => json(report))
 }
 
-async function completeJournal(io: EvolutionIoLike, home: string, journal: MigrationJournal, current: string): Promise<StateReadiness> {
+async function completeJournal(io: EvolutionIo, home: string, journal: MigrationJournal, current: string): Promise<StateReadiness> {
   if (hash(current) !== journal.targetSha256) return blocked('merge-state-needs-repair', 'migration journal does not match the v3 state')
   for (const entry of journal.staging) await writeStagingIndex(io, home, entry)
   const report: MigrationReport = { version: 1, ready: true, migrated: false, sourceSha256: journal.sourceSha256, targetSha256: journal.targetSha256, rows: journal.rows, quarantined: journal.quarantine.length, at: now(), steps: ['journal:index', 'journal:ready'] }
@@ -143,7 +143,7 @@ async function completeJournal(io: EvolutionIoLike, home: string, journal: Migra
 }
 
 /** Read-only readiness probe. Never migrates, never writes. */
-export async function readStateReadiness(io: EvolutionIoLike, home: string): Promise<StateReadiness> {
+export async function readStateReadiness(io: EvolutionIo, home: string): Promise<StateReadiness> {
   const probe = await probeText(io, mergeStatePath(home))
   if (probe.kind === 'unknown') return blocked('merge-state-needs-repair', 'state file is unreadable: ' + probe.reason)
   const raw = probe.kind === 'present' ? probe.value : null
@@ -175,7 +175,7 @@ export async function readStateReadiness(io: EvolutionIoLike, home: string): Pro
 export const ensureV3Ready = ensureMergeStateReady
 
 /** One readiness/migration gate; used by startup and every write entry. */
-export async function ensureMergeStateReady(io: EvolutionIoLike, home: string, fence?: { run<T>(body: () => Promise<T>): Promise<T> }): Promise<StateReadiness> {
+export async function ensureMergeStateReady(io: EvolutionIo, home: string, fence?: { run<T>(body: () => Promise<T>): Promise<T> }): Promise<StateReadiness> {
   await ensureMergeDir(home)
   let outcome: StateReadiness | undefined
   let migrated = false

@@ -2,7 +2,7 @@
  * Model-facing merge_stage tool definition. The plugin shell supplies the context factory;
  * this module owns the argument schema and the JSON result. All policy remains in applyStageTool.
  */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { defineTool } from '@deepseek-ai/dsh-evolution-platform/values'
 import { applyStageTool, type StageToolContext, type StageToolOp, type StageToolResult } from './stage-tool.ts'
 
@@ -38,7 +38,7 @@ function operation(args: Record<string, unknown>): StageToolOp | StageToolResult
 }
 
 export function createMergeStageTool(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   home: string,
   context: (exec: unknown) => StageToolContext | undefined,
   diagnose?: (exec: unknown) => unknown,

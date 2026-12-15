@@ -1,9 +1,9 @@
 // @tier fast
 import { describe, expect, it } from 'vitest'
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import { UnitKernel, type MutationRequest, type MutationSnapshot, type MutationSnapshotPort } from '@deepseek-ai/dsh-evolution-core/write'
 
-class MemoryIo implements EvolutionIoLike {
+class MemoryIo implements EvolutionIo {
   readonly files = new Map<string, string>()
   readonly writes: string[] = []
   async readText(path: string): Promise<string | null> { return this.files.get(path) ?? null }

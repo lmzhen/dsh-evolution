@@ -3,7 +3,7 @@
  * round2-outcome spelled the same transition/remove/dropStage sequence twice;
  * only the report-pair assembly differs and stays at each caller.
  */
-import type { EvolutionIoLike } from '@deepseek-ai/dsh-evolution-core'
+import type { EvolutionIo } from '@deepseek-ai/dsh-evolution-core'
 import type { MergeFailure, MergeRow } from './contracts.ts'
 import { failureRouteOf } from './domain/failure-route.ts'
 import { pairLedger } from './domain/pair-ledger.ts'
@@ -20,7 +20,7 @@ export interface FailureOutcome {
 }
 
 export async function applyFailureOutcome(
-  io: EvolutionIoLike,
+  io: EvolutionIo,
   home: string,
   row: { readonly id: string; readonly stagingRef?: string | undefined },
   failure: MergeFailure,
