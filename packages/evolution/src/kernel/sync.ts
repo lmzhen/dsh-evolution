@@ -348,6 +348,29 @@ function flushIssues(env: SyncEnv, issues: Array<{ path: string; issue: string }
 }
 
 /** External sync; caller holds HomeLock and has already healed dirty rows. Never overwrites external files. */
+function discoveryIssue(logical: string, knownSkills: ReadonlySet<string>, fromPlan: boolean | undefined): string | null {
+  if (fromPlan) return null
+  const supportM = /^skills\/([^/]+)\/(.+)$/.exec(logical)
+  if (supportM && supportM[2] !== 'SKILL.md' && !knownSkills.has(supportM[1]!)) return 'unknown:no-skill'
+  const markerM = /^markers\/([^/]+)\//.exec(logical)
+  if (markerM && !knownSkills.has(markerM[1]!)) return 'unknown:orphan-marker'
+  return null
+}
+
+function collectKnownSkills(allRows: PathRecord[], byLogical: ReadonlyMap<string, Candidate>): Set<string> {
+  const known = new Set<string>()
+  for (const r of allRows) {
+    if (r.deleted) continue
+    const m = /^skills\/([^/]+)\//.exec(r.path)
+    if (m) known.add(m[1]!)
+  }
+  for (const logical of byLogical.keys()) {
+    const m = /^skills\/([^/]+)\/SKILL\.md$/.exec(logical)
+    if (m) known.add(m[1]!)
+  }
+  return known
+}
+
 export function runSync(env: SyncEnv, opts: SyncOptions = {}): SyncReport {
   const scope = opts.scope ?? (opts.paths ? 'paths' : 'all')
   const mode = opts.mode ?? 'fast'
@@ -370,16 +393,7 @@ export function runSync(env: SyncEnv, opts: SyncOptions = {}): SyncReport {
       if (!byLogical.has(row.path)) byLogical.set(row.path, { logical: row.path, diskPath: materializeTarget(env.paths, row.path) })
     }
   }
-  const knownSkills = new Set<string>()
-  for (const r of allRows) {
-    if (r.deleted) continue
-    const m = /^skills\/([^/]+)\//.exec(r.path)
-    if (m) knownSkills.add(m[1]!)
-  }
-  for (const logical of byLogical.keys()) {
-    const m = /^skills\/([^/]+)\/SKILL\.md$/.exec(logical)
-    if (m) knownSkills.add(m[1]!)
-  }
+  const knownSkills = collectKnownSkills(allRows, byLogical)
 
   let processed = 0
   for (const cand of byLogical.values()) {
@@ -392,16 +406,8 @@ export function runSync(env: SyncEnv, opts: SyncOptions = {}): SyncReport {
       continue
     }
     // R4 (external discovery only): never import support/markers for an unknown skill directory.
-    const supportM = /^skills\/([^/]+)\/(.+)$/.exec(cand.logical)
-    if (!opts.fromPlan && supportM && supportM[2] !== 'SKILL.md' && !knownSkills.has(supportM[1]!)) {
-      report.issues.push({ path: cand.logical, issue: 'unknown:no-skill' })
-      continue
-    }
-    const markerM = /^markers\/([^/]+)\//.exec(cand.logical)
-    if (!opts.fromPlan && markerM && !knownSkills.has(markerM[1]!)) {
-      report.issues.push({ path: cand.logical, issue: 'unknown:orphan-marker' })
-      continue
-    }
+    const disc = discoveryIssue(cand.logical, knownSkills, opts.fromPlan)
+    if (disc !== null) { report.issues.push({ path: cand.logical, issue: disc }); continue }
     processed++
     const row = rowByPath.get(cand.logical) ?? null
     const diskPath = cand.diskPath

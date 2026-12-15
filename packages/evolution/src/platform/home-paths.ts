@@ -191,24 +191,7 @@ export interface ResolvedHomeRoots {
   }
 }
 
-/** Resolve deployment roots once at startup; fail closed with HOME_ROOT_UNRESOLVED. */
-export async function resolveHomeRoots(input: { configEditor?: ConfigEditorLike; profileContext?: ProfileContextLike }): Promise<ResolvedHomeRoots> {
-  const { configEditor, profileContext } = input ?? {}
-  if (!profileContext || typeof profileContext.home !== 'string' || profileContext.home.length === 0) {
-    fail('dsh-home-unavailable', 'profileContext.home is unavailable; cannot resolve home roots')
-  }
-  if (!configEditor || typeof configEditor.entries !== 'function') {
-    fail('config-source-unavailable', 'configEditor.entries() is unavailable; cannot resolve home roots')
-  }
-  let entriesRaw: unknown
-  try {
-    entriesRaw = configEditor.entries()
-  } catch (error) {
-    fail('config-source-failed', `configEditor.entries() threw: ${(error as Error)?.message ?? error}`, { cause: error })
-  }
-  if (!Array.isArray(entriesRaw)) fail('config-source-failed', 'configEditor.entries() did not return an array')
-  const entries = entriesRaw as EntryLike[]
-
+function observeEntries(configEditor: ConfigEditorLike, entries: EntryLike[]): { writtenLayers: unknown; observed: Array<Record<string, unknown>> } {
   let writtenLayers: unknown
   try {
     const configuration = typeof configEditor.configuration === 'function' ? configEditor.configuration() : undefined
@@ -230,7 +213,6 @@ export async function resolveHomeRoots(input: { configEditor?: ConfigEditorLike;
   } catch (error) {
     writtenLayers = { error: String((error as Error)?.message ?? error) }
   }
-
   const observed = entries.map((entry) => {
     let disabled: unknown = null
     try {
@@ -247,6 +229,52 @@ export async function resolveHomeRoots(input: { configEditor?: ConfigEditorLike;
       fiberState: entry.fiber?.state ?? null,
     }
   })
+  return { writtenLayers, observed }
+}
+
+type ProtectedPaths = Record<'homeDir' | 'stageRoot' | 'legacyRoot' | 'migrationRoot' | 'backupRoot', string>
+
+function assertRootProtections(protectedPaths: ProtectedPaths, skillsRoot: string, memoryRoot: string): void {
+  const roots = [{ label: 'skills.root', path: skillsRoot }, { label: 'memory.root', path: memoryRoot }]
+  const protections = [
+    { name: 'homeDir', path: protectedPaths.homeDir, allowDescendant: true },
+    { name: 'stageRoot', path: protectedPaths.stageRoot, allowDescendant: false },
+    { name: 'legacyRoot', path: protectedPaths.legacyRoot, allowDescendant: false },
+    { name: 'migrationRoot', path: protectedPaths.migrationRoot, allowDescendant: false },
+    { name: 'backupRoot', path: protectedPaths.backupRoot, allowDescendant: false },
+  ]
+  for (const root of roots) {
+    for (const protection of protections) {
+      if (samePath(root.path, protection.path)) fail('protected-root', `${root.label} resolves to kernel-owned ${protection.name}`, { detail: { label: root.label, protected: protection.name } })
+      if (isAncestor(root.path, protection.path)) fail('protected-ancestor', `${root.label} contains kernel-owned ${protection.name}`, { detail: { label: root.label, protected: protection.name } })
+      // 24 E2 / 10 §13.4-7: memory root must never equal or live inside <EH> (kernel resolveHomePaths rule).
+      if (root.label === 'memory.root' && protection.name === 'homeDir' && isAncestor(protection.path, root.path)) fail('inside-protected', 'memory.root lies inside kernel-owned homeDir', { detail: { label: root.label, protected: protection.name } })
+      if (!protection.allowDescendant && isAncestor(protection.path, root.path)) fail('inside-protected', `${root.label} lies inside kernel-owned ${protection.name}`, { detail: { label: root.label, protected: protection.name } })
+    }
+  }
+  if (samePath(skillsRoot, memoryRoot)) fail('root-overlap', 'skills.root and memory.root resolve to the same directory', { detail: { skills: skillsRoot, memory: memoryRoot } })
+  if (isAncestor(skillsRoot, memoryRoot) || isAncestor(memoryRoot, skillsRoot)) fail('root-overlap', 'skills.root and memory.root are ancestor/descendant', { detail: { skills: skillsRoot, memory: memoryRoot } })
+}
+
+/** Resolve deployment roots once at startup; fail closed with HOME_ROOT_UNRESOLVED. */
+export async function resolveHomeRoots(input: { configEditor?: ConfigEditorLike; profileContext?: ProfileContextLike }): Promise<ResolvedHomeRoots> {
+  const { configEditor, profileContext } = input ?? {}
+  if (!profileContext || typeof profileContext.home !== 'string' || profileContext.home.length === 0) {
+    fail('dsh-home-unavailable', 'profileContext.home is unavailable; cannot resolve home roots')
+  }
+  if (!configEditor || typeof configEditor.entries !== 'function') {
+    fail('config-source-unavailable', 'configEditor.entries() is unavailable; cannot resolve home roots')
+  }
+  let entriesRaw: unknown
+  try {
+    entriesRaw = configEditor.entries()
+  } catch (error) {
+    fail('config-source-failed', `configEditor.entries() threw: ${(error as Error)?.message ?? error}`, { cause: error })
+  }
+  if (!Array.isArray(entriesRaw)) fail('config-source-failed', 'configEditor.entries() did not return an array')
+  const entries = entriesRaw as EntryLike[]
+
+  const { writtenLayers, observed } = observeEntries(configEditor, entries)
 
   const home = profileContext.home as string
   if (!isAbsolute(home)) fail('dsh-home-unavailable', 'profileContext.home is not absolute', { detail: { home } })
@@ -286,25 +314,7 @@ export async function resolveHomeRoots(input: { configEditor?: ConfigEditorLike;
   const skills = await resolveOne('skills.root', skillsSetting, defaults.skills)
   const memory = await resolveOne('memory.root', memorySetting, defaults.memory)
 
-  const roots = [{ label: 'skills.root', path: skills.root }, { label: 'memory.root', path: memory.root }]
-  const protections = [
-    { name: 'homeDir', path: protectedPaths.homeDir, allowDescendant: true },
-    { name: 'stageRoot', path: protectedPaths.stageRoot, allowDescendant: false },
-    { name: 'legacyRoot', path: protectedPaths.legacyRoot, allowDescendant: false },
-    { name: 'migrationRoot', path: protectedPaths.migrationRoot, allowDescendant: false },
-    { name: 'backupRoot', path: protectedPaths.backupRoot, allowDescendant: false },
-  ]
-  for (const root of roots) {
-    for (const protection of protections) {
-      if (samePath(root.path, protection.path)) fail('protected-root', `${root.label} resolves to kernel-owned ${protection.name}`, { detail: { label: root.label, protected: protection.name } })
-      if (isAncestor(root.path, protection.path)) fail('protected-ancestor', `${root.label} contains kernel-owned ${protection.name}`, { detail: { label: root.label, protected: protection.name } })
-      // 24 E2 / 10 §13.4-7: memory root must never equal or live inside <EH> (kernel resolveHomePaths rule).
-      if (root.label === 'memory.root' && protection.name === 'homeDir' && isAncestor(protection.path, root.path)) fail('inside-protected', 'memory.root lies inside kernel-owned homeDir', { detail: { label: root.label, protected: protection.name } })
-      if (!protection.allowDescendant && isAncestor(protection.path, root.path)) fail('inside-protected', `${root.label} lies inside kernel-owned ${protection.name}`, { detail: { label: root.label, protected: protection.name } })
-    }
-  }
-  if (samePath(skills.root, memory.root)) fail('root-overlap', 'skills.root and memory.root resolve to the same directory', { detail: { skills: skills.root, memory: memory.root } })
-  if (isAncestor(skills.root, memory.root) || isAncestor(memory.root, skills.root)) fail('root-overlap', 'skills.root and memory.root are ancestor/descendant', { detail: { skills: skills.root, memory: memory.root } })
+  assertRootProtections(protectedPaths, skills.root, memory.root)
 
   const paths: HomePaths = {
     dshHome,

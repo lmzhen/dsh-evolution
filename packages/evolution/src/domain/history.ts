@@ -61,7 +61,7 @@ function charsOf(reader: HomeReader, hash: string | null): number {
   if (!hash) return 0
   const c = reader.getContent(hash)
   if (!c) return 0
-  return c.size
+  return c.text !== null ? c.text.length : c.size
 }
 
 function skillIdOfPath(path: string): string | null {
@@ -396,7 +396,7 @@ export function buildRestorePlan(
   const plan: TxPlan = {
     kind: 'restore',
     actor: input.actor,
-    title: `restore ${skillId} to v${target.hash ? versionLabel(target) : targetVersion}`,
+    title: `restore ${skillId} to ${versionLabel(target)}`,
     rationale: input.reason ?? `Restore ${skillPath} to content version ${targetVersion}`,
     baseRevision: ctx.reader.revision(),
     inputs: [],

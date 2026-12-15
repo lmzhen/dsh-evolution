@@ -27,6 +27,38 @@ export interface BackupReport {
 }
 
 /** Rebuild materialized tree from DB (caller holds lock). mode=missing repairs missing/mismatched DB files; force overwrites. */
+function pruneUnknownFiles(rt: KernelRuntime, unknown: string[]): void {
+  const norm = (s: string): string => (process.platform === 'win32' ? s.toLowerCase() : s)
+  const tracked = new Set(rt.reader.listPaths({ includeDeleted: true }).map((p) => norm(diskPathFor(rt.paths, p.path))))
+  const walk = (root: string): void => {
+    let entries
+    try {
+      entries = readdirSync(root, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const ent of entries) {
+      const full = join(root, ent.name)
+      if (ent.isSymbolicLink()) continue
+      if (ent.isDirectory()) {
+        walk(full)
+        continue
+      }
+      if (!ent.isFile() || isInternalName(ent.name) || isLegacySidecarName(ent.name)) continue
+      if (tracked.has(norm(full))) continue
+      try {
+        unlinkSync(full)
+        const cls = classifyDiskPath(rt.paths, full)
+        unknown.push(cls.type === 'logical' ? cls.logical : full)
+      } catch {
+        // leave unremovable unknown files for the operator
+      }
+    }
+  }
+  walk(rt.paths.skillsRoot)
+  walk(rt.paths.memoryRoot)
+}
+
 export function rebuildMaterialized(rt: KernelRuntime, opts: { mode?: 'missing' | 'force'; paths?: string[]; pruneUnknown?: boolean } = {}): RebuildReport {
   healDirty(rt)
   const { db, reader } = rt
@@ -91,37 +123,7 @@ export function rebuildMaterialized(rt: KernelRuntime, opts: { mode?: 'missing' 
       failed.push(p.path)
     }
   }
-  if (opts.pruneUnknown) {
-    const norm = (s: string): string => (process.platform === 'win32' ? s.toLowerCase() : s)
-    const tracked = new Set(rt.reader.listPaths({ includeDeleted: true }).map((p) => norm(diskPathFor(rt.paths, p.path))))
-    const walk = (root: string): void => {
-      let entries
-      try {
-        entries = readdirSync(root, { withFileTypes: true })
-      } catch {
-        return
-      }
-      for (const ent of entries) {
-        const full = join(root, ent.name)
-        if (ent.isSymbolicLink()) continue
-        if (ent.isDirectory()) {
-          walk(full)
-          continue
-        }
-        if (!ent.isFile() || isInternalName(ent.name) || isLegacySidecarName(ent.name)) continue
-        if (tracked.has(norm(full))) continue
-        try {
-          unlinkSync(full)
-          const cls = classifyDiskPath(rt.paths, full)
-          unknown.push(cls.type === 'logical' ? cls.logical : full)
-        } catch {
-          // leave unremovable unknown files for the operator
-        }
-      }
-    }
-    walk(rt.paths.skillsRoot)
-    walk(rt.paths.memoryRoot)
-  }
+  if (opts.pruneUnknown) pruneUnknownFiles(rt, unknown)
   let rev = currentRevision(db)
   if (repaired.length > 0 || written.length > 0) {
     db.exec('BEGIN IMMEDIATE')

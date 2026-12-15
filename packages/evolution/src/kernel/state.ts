@@ -76,23 +76,9 @@ interface PreparedState {
   runId: string | null
 }
 
-function normalizeState(input: unknown): PreparedState {
-  if (!isPlainObject(input)) throw inval('state-shape')
-  const kind = input.kind
-  if (typeof kind !== 'string' || !STATE_KIND_SET.has(kind)) throw new EvolutionError('STATE_KIND_UNKNOWN', { kind })
-  const actor = validateActor(input.actor)
-  const events = validateEventDrafts(input.events ?? [])
-  if (!Array.isArray(input.meta ?? [])) throw inval('meta-array')
-  if (!Array.isArray(input.usage ?? [])) throw inval('usage-array')
-  if (!Array.isArray(input.artifacts ?? [])) throw inval('artifacts-array')
-  const metaRaw = (input.meta ?? []) as unknown[]
-  const usageRaw = (input.usage ?? []) as unknown[]
-  const artifactRaw = (input.artifacts ?? []) as unknown[]
-  if (metaRaw.length + usageRaw.length + artifactRaw.length + events.length === 0) throw inval('empty-state')
-  if (metaRaw.length > 256 || usageRaw.length > 256 || artifactRaw.length > 256) throw new EvolutionError('PLAN_TOO_LARGE', { field: 'state-ops' })
-
+function normalizeMetaOps(metaRaw: unknown[]): MetaOp[] {
   const metaSeen = new Set<string>()
-  const meta: MetaOp[] = metaRaw.map((m, i) => {
+  return metaRaw.map((m, i) => {
     if (!isPlainObject(m)) throw inval('meta-op', { index: i })
     const key = assertKey(m.key, `meta[${i}].key`)
     if (RESERVED_META_KEYS.has(key) || key.startsWith(DEDUPE_PREFIX)) throw inval('reserved-meta-key', { key })
@@ -108,9 +94,11 @@ function normalizeState(input: unknown): PreparedState {
     if (Object.hasOwn(m, 'expect') && m.expect !== null && typeof m.expect !== 'string') throw inval('meta-expect', { key })
     return { key, value, ...(Object.hasOwn(m, 'expect') ? { expect: (m.expect as string | null) ?? null } : {}) }
   })
+}
 
+function normalizeUsageOps(usageRaw: unknown[]): UsageOp[] {
   const usageSeen = new Set<string>()
-  const usage: UsageOp[] = usageRaw.map((u, i) => {
+  return usageRaw.map((u, i) => {
     if (!isPlainObject(u)) throw inval('usage-op', { index: i })
     const key = assertKey(u.key, `usage[${i}].key`, 'usage')
     if (u.window !== undefined && (typeof u.window !== 'string' || u.window.length === 0 || u.window.length > 64)) throw inval('usage-window', { key })
@@ -130,9 +118,11 @@ function normalizeState(input: unknown): PreparedState {
       ...(metaJson !== undefined ? { meta: metaJson === null ? null : JSON.parse(metaJson) } : {}),
     }
   })
+}
 
+function normalizeArtifactOps(artifactRaw: unknown[]): PreparedState['artifacts'] {
   const artifactIdSeen = new Set<string>()
-  const artifacts = artifactRaw.map((a, i) => {
+  return artifactRaw.map((a, i) => {
     if (!isPlainObject(a)) throw inval('artifact-op', { index: i })
     const kind = a.kind
     if (typeof kind !== 'string' || kind.length === 0 || kind.length > 64) throw inval('artifact-kind', { index: i })
@@ -156,7 +146,25 @@ function normalizeState(input: unknown): PreparedState {
     const metaJson = Object.hasOwn(a, 'meta') ? jsonSize(a.meta, `artifacts[${i}].meta`) : null
     return { id, kind, hash: prepared.hash, text: prepared.text, bytes: prepared.bytes, size: prepared.size, metaJson }
   })
+}
 
+function normalizeState(input: unknown): PreparedState {
+  if (!isPlainObject(input)) throw inval('state-shape')
+  const kind = input.kind
+  if (typeof kind !== 'string' || !STATE_KIND_SET.has(kind)) throw new EvolutionError('STATE_KIND_UNKNOWN', { kind })
+  const actor = validateActor(input.actor)
+  const events = validateEventDrafts(input.events ?? [])
+  if (!Array.isArray(input.meta ?? [])) throw inval('meta-array')
+  if (!Array.isArray(input.usage ?? [])) throw inval('usage-array')
+  if (!Array.isArray(input.artifacts ?? [])) throw inval('artifacts-array')
+  const metaRaw = (input.meta ?? []) as unknown[]
+  const usageRaw = (input.usage ?? []) as unknown[]
+  const artifactRaw = (input.artifacts ?? []) as unknown[]
+  if (metaRaw.length + usageRaw.length + artifactRaw.length + events.length === 0) throw inval('empty-state')
+  if (metaRaw.length > 256 || usageRaw.length > 256 || artifactRaw.length > 256) throw new EvolutionError('PLAN_TOO_LARGE', { field: 'state-ops' })
+  const meta = normalizeMetaOps(metaRaw)
+  const usage = normalizeUsageOps(usageRaw)
+  const artifacts = normalizeArtifactOps(artifactRaw)
   let dedupeKey: string | null = null
   if (input.dedupeKey !== undefined) {
     if (typeof input.dedupeKey !== 'string' || input.dedupeKey.length === 0 || input.dedupeKey.length > 256) throw inval('dedupe-key')
