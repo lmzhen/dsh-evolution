@@ -53,6 +53,8 @@ test('read-ledger: resource names, actor classes and foreground classification',
   assert.equal(isForeground({ type: 'user' }), true)
   assert.equal(isForeground({ type: 'system' }), false)
   assert.equal(isForeground({ type: 'agent', id: 'sub' }), false)
+  assert.equal(isForeground({ type: 'session', id: 's' }, 'command'), false)
+  assert.equal(isForeground({ type: 'session', id: 's' }), false)
 })
 
 test('read-ledger: evidence gate READ_REQUIRED / STALE / PLAN_INVALID and write-observed only for models', () => {

@@ -157,6 +157,8 @@ export function evaluateApprovalGate(config: ConfigPort | undefined, input: { or
 /**
  * Extract is two-step: when approval is on, the stored plan must be approved by the
  * operator (DCR-G1b-04: resume never auto-approves a plan that requires approval).
+ * `sessionPolicy:'never'` is an explicit user/host opt-out (28 §5.5; DCR-G1b-15);
+ * it is never model-controlled, so it may auto-approve a staged extract.
  */
 export function requiresApprovalForExtract(config: ConfigPort | undefined, input: { sessionPolicy?: 'never' | 'ask' | undefined }): boolean {
   const settings = readApprovalSettings(config)

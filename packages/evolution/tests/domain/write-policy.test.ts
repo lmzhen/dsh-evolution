@@ -5,7 +5,8 @@ import { EvolutionError } from '../../src/shared/errors.ts'
 import { validatePlanShape } from '../../src/kernel/plan.ts'
 import { SkillService } from '../../src/domain/skills/skill-service.ts'
 import { registerWriteHandlers } from '../../src/domain/skills/write-policy.ts'
-import type { DomainHost } from '../../src/domain/policy/ports.ts'
+import { createConfigPort, type DomainHost } from '../../src/domain/policy/ports.ts'
+import { evaluateApprovalGate, requiresApprovalForExtract } from '../../src/domain/skills/write-shared.ts'
 import type { Actor } from '../../src/kernel/plan.ts'
 import type { WriteOrigin } from '../../src/domain/skills/plan-common.ts'
 import type { SkillManageRequest } from '../../src/domain/skills/skill-write-service.ts'
@@ -597,4 +598,16 @@ test('registration: registerWriteHandlers refuses a second registration and keep
   } finally {
     await f.close()
   }
+})
+
+test('approval truth table (DCR-G1b-15): sessionPolicy never is an explicit user opt-out; extract resume honors it', () => {
+  const on = createConfigPort({ 'approval.enabled': true })
+  assert.equal(requiresApprovalForExtract(on, {}), true)
+  assert.equal(requiresApprovalForExtract(on, { sessionPolicy: 'ask' }), true)
+  assert.equal(requiresApprovalForExtract(on, { sessionPolicy: 'never' }), false)
+  assert.equal(evaluateApprovalGate(on, { origin: 'foreground' }), true)
+  assert.equal(evaluateApprovalGate(on, { origin: 'foreground', sessionPolicy: 'never' }), false)
+  const off = createConfigPort({})
+  assert.equal(requiresApprovalForExtract(off, { sessionPolicy: 'ask' }), false)
+  assert.equal(evaluateApprovalGate(off, { origin: 'background_review' }), false)
 })

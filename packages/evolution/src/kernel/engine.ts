@@ -34,10 +34,7 @@ export function contentReaderFor(rt: KernelRuntime): (hash: string) => { text: s
 export function healDirty(rt: KernelRuntime): HealReport {
   const db = rt.db
   const dirty = listDirtyInTx(db)
-  if (dirty.length === 0) {
-    for (const p of rt.reader.listPaths({ includeDeleted: true })) cleanupInternalInDir(dirname(materializeTarget(rt.paths, p.path)))
-    return { resolved: 0, conflicts: [], failed: [], pendingPaths: [], rev: currentRevision(db) }
-  }
+  if (dirty.length === 0) return { resolved: 0, conflicts: [], failed: [], pendingPaths: [], rev: currentRevision(db) }
   const ctx = { paths: rt.paths, readContent: contentReaderFor(rt) }
   const outcomes = dirty.map((row) => materializeDirtyRow(ctx, row))
   for (const o of outcomes) cleanupInternalInDir(dirname(materializeTarget(rt.paths, o.path)))

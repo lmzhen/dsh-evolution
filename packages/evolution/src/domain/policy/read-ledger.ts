@@ -33,12 +33,14 @@ export function isModelActor(actor: Actor): boolean {
   return actorClass(actor) === 'model'
 }
 
-/** Foreground = operator/primary session; background_review/subagent/system are not foreground. */
+/**
+ * Foreground = operator/primary session; background_review/subagent/system are not foreground.
+ * Aligned with WritePolicy's origin rules (DCR-G1b-15): a model actor can only be foreground
+ * through `origin:'foreground'`; user actors may use foreground/command/user.
+ */
 export function isForeground(actor: Actor, origin?: string): boolean {
-  if (origin === 'foreground' || origin === 'command' || origin === 'user') return true
-  if (origin === 'background_review' || origin === 'system' || origin === 'migration' || origin === 'external') return false
-  if (actor.type === 'user') return true
-  if (actor.type === 'session') return true
+  if (actor.type === 'user') return origin === undefined || origin === 'foreground' || origin === 'command' || origin === 'user'
+  if (actor.type === 'session' || actor.type === 'agent') return origin === 'foreground'
   return false
 }
 

@@ -89,7 +89,7 @@ test('R17 backup path safety; R18 pruneUnknown; R19 stale temp/trash cleanup', a
     const staleTmp = join(paths.skillsRoot, 'demo', 'x.evolution-tmp-dead')
     writeFileSync(staleTrash, 't')
     writeFileSync(staleTmp, 't')
-    await home.heal()
+    await home.rebuildMaterialized({ mode: 'missing' })
     assert.equal(existsSync(staleTrash), false)
     assert.equal(existsSync(staleTmp), false)
     // R18: pruneUnknown removes untracked files and reports them; tracked files stay.
