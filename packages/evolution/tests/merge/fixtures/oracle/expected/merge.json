@@ -1,0 +1,1091 @@
+{
+  "schemaVersion": 1,
+  "category": "merge",
+  "oracle": {
+    "oldRepo": "D:/dsh/dsh-evolution-mirror",
+    "commit": "9801ee2de",
+    "oldVersion": "0.69.1",
+    "sources": [
+      "packages/evolution-merge/src/contracts.ts",
+      "packages/evolution-merge/src/decision.ts",
+      "packages/evolution-merge/src/prompts.ts",
+      "packages/evolution-merge/src/commit-plan.ts",
+      "packages/evolution-merge/src/commit-assembly.ts",
+      "packages/evolution-merge/src/approve-precheck.ts",
+      "packages/evolution-merge/src/authoring-flow.ts",
+      "packages/evolution-merge/src/scan-ports.ts"
+    ]
+  },
+  "cases": {
+    "pair-identity": {
+      "input": "fixtures/merge/golden.json",
+      "old": {
+        "positives": [
+          {
+            "a": "deploy-service",
+            "b": "deploy-alpha",
+            "pairKey": "deploy-alpha\u0000deploy-service",
+            "rowId": "mr_1qyd9o0",
+            "pairKeyReversedEqual": true,
+            "reportPairId": "run-golden:781ef71dd7723389"
+          },
+          {
+            "a": "deploy-service",
+            "b": "deploy-beta",
+            "pairKey": "deploy-beta\u0000deploy-service",
+            "rowId": "mr_163ehz8",
+            "pairKeyReversedEqual": true,
+            "reportPairId": "run-golden:cf1ede7875a141bc"
+          },
+          {
+            "a": "pdf-export",
+            "b": "pdf-export-tool",
+            "pairKey": "pdf-export\u0000pdf-export-tool",
+            "rowId": "mr_01z6ph6",
+            "pairKeyReversedEqual": true,
+            "reportPairId": "run-golden:155c73178b798d9e"
+          },
+          {
+            "a": "image-resize",
+            "b": "image-thumbnail",
+            "pairKey": "image-resize\u0000image-thumbnail",
+            "rowId": "mr_01y8ntx",
+            "pairKeyReversedEqual": true,
+            "reportPairId": "run-golden:7a7341b7d606f7bc"
+          },
+          {
+            "a": "release-notes",
+            "b": "changelog-writer",
+            "pairKey": "changelog-writer\u0000release-notes",
+            "rowId": "mr_0joeexe",
+            "pairKeyReversedEqual": true,
+            "reportPairId": "run-golden:2716f84725a1b05b"
+          },
+          {
+            "a": "api-testing",
+            "b": "api-contract-test",
+            "pairKey": "api-contract-test\u0000api-testing",
+            "rowId": "mr_1xkztga",
+            "pairKeyReversedEqual": true,
+            "reportPairId": "run-golden:299eb39b164c55c0"
+          },
+          {
+            "a": "sql-migration",
+            "b": "db-schema-migrate",
+            "pairKey": "db-schema-migrate\u0000sql-migration",
+            "rowId": "mr_0rm45kw",
+            "pairKeyReversedEqual": true,
+            "reportPairId": "run-golden:ac9ef0dfcfeb757e"
+          },
+          {
+            "a": "browser-session",
+            "b": "browser-login",
+            "pairKey": "browser-login\u0000browser-session",
+            "rowId": "mr_1sk18ou",
+            "pairKeyReversedEqual": true,
+            "reportPairId": "run-golden:5a79d780584314be"
+          },
+          {
+            "a": "memory-curation",
+            "b": "memory-dedupe",
+            "pairKey": "memory-curation\u0000memory-dedupe",
+            "rowId": "mr_0lnnd43",
+            "pairKeyReversedEqual": true,
+            "reportPairId": "run-golden:69bd29f2d9702b44"
+          }
+        ],
+        "extraPair": {
+          "a": "deploy-alpha",
+          "b": "deploy-beta",
+          "pairKey": "deploy-alpha\u0000deploy-beta",
+          "rowId": "mr_0dhfr03"
+        },
+        "stateMap": {
+          "verify": {
+            "queue": "verify",
+            "stage": "verify"
+          },
+          "pending": {
+            "queue": "pending",
+            "stage": "decide"
+          },
+          "approved": {
+            "queue": "fuse",
+            "stage": "author"
+          },
+          "fuse": {
+            "queue": "fuse",
+            "stage": "author"
+          },
+          "skipped": {
+            "queue": "skipped",
+            "stage": null
+          }
+        },
+        "rowIdPrefix": "mr_",
+        "rowIdLength": 10
+      },
+      "target": {
+        "sameAsOld": true,
+        "note": "pairKey (sorted names joined by NUL), rowId (FNV-1a 32, mr_ + base36 padded to 7) and report-pair id (runId:sha256(pairKey)[:16]) are identity goldens: preserved for stable UI/audit/migration correlation. 4 queues and stage chips are preserved."
+      }
+    },
+    "decision-parse": {
+      "input": "inline decision texts (see expected)",
+      "old": {
+        "plain-merge": {
+          "text": "{\"should_merge\":true,\"mode\":\"create-umbrella\",\"target\":\"deploy-family\",\"sources\":[\"deploy-alpha\",\"deploy-beta\"],\"rationale\":\"same deploy workflow\",\"confidence\":0.8,\"a_summary\":\"alpha deploy\",\"b_summary\":\"beta deploy\"}",
+          "old": {
+            "ok": true,
+            "decision": {
+              "shouldMerge": true,
+              "mode": "create-umbrella",
+              "target": "deploy-family",
+              "sources": [
+                "deploy-alpha",
+                "deploy-beta"
+              ],
+              "rationale": "same deploy workflow",
+              "aSummary": "alpha deploy",
+              "bSummary": "beta deploy",
+              "confidence": 0.8
+            }
+          }
+        },
+        "fenced-json": {
+          "text": "Here is my decision:\n```json\n{\"shouldMerge\":true,\"mode\":\"merge-into-existing\",\"target\":\"deploy-service\",\"sources\":[\"deploy-alpha\",\"deploy-beta\"],\"rationale\":\"children of the umbrella\"}\n```\nDone.",
+          "old": {
+            "ok": true,
+            "decision": {
+              "shouldMerge": true,
+              "mode": "merge-into-existing",
+              "target": "deploy-service",
+              "sources": [
+                "deploy-alpha",
+                "deploy-beta"
+              ],
+              "rationale": "children of the umbrella"
+            }
+          }
+        },
+        "keep-merge-false": {
+          "text": "{\"should_merge\":false,\"mode\":\"merge-into-existing\",\"target\":\"deploy-service\",\"sources\":[\"deploy-alpha\",\"deploy-beta\"],\"rationale\":\"different services\"}",
+          "old": {
+            "ok": true,
+            "decision": {
+              "shouldMerge": false,
+              "mode": "keep",
+              "target": "deploy-service",
+              "sources": [
+                "deploy-alpha",
+                "deploy-beta"
+              ],
+              "rationale": "different services"
+            }
+          }
+        },
+        "missing-target": {
+          "text": "{\"should_merge\":true,\"mode\":\"create-umbrella\",\"target\":\"   \",\"sources\":[\"deploy-alpha\",\"deploy-beta\"],\"rationale\":\"x\"}",
+          "old": {
+            "ok": false,
+            "code": "decision-invalid",
+            "message": "merge decision needs target"
+          }
+        },
+        "sources-missing-pair": {
+          "text": "{\"should_merge\":true,\"mode\":\"create-umbrella\",\"target\":\"x\",\"sources\":[\"deploy-alpha\"],\"rationale\":\"x\"}",
+          "old": {
+            "ok": false,
+            "code": "decision-invalid",
+            "message": "sources must include both pair skills"
+          }
+        },
+        "bad-mode": {
+          "text": "{\"should_merge\":true,\"mode\":\"merge\",\"target\":\"x\",\"sources\":[\"deploy-alpha\",\"deploy-beta\"]}",
+          "old": {
+            "ok": false,
+            "code": "decision-invalid",
+            "message": "mode must be merge-into-existing, create-umbrella or keep"
+          }
+        },
+        "empty-text": {
+          "text": "   ",
+          "old": {
+            "ok": false,
+            "code": "decision-invalid",
+            "message": "empty decision text"
+          }
+        },
+        "mg08-brace-in-string": {
+          "text": "{\"should_merge\":true,\"mode\":\"create-umbrella\",\"target\":\"deploy-family\",\"sources\":[\"deploy-alpha\",\"deploy-beta\"],\"rationale\":\"combine the {alpha and beta deploy steps\"}",
+          "old": {
+            "ok": false,
+            "code": "decision-invalid",
+            "message": "decision is not a JSON object"
+          }
+        },
+        "mg08-close-brace-in-string": {
+          "text": "{\"should_merge\":true,\"mode\":\"create-umbrella\",\"target\":\"deploy-family\",\"sources\":[\"deploy-alpha\",\"deploy-beta\"],\"rationale\":\"keep } both steps\"}",
+          "old": {
+            "ok": false,
+            "code": "decision-invalid",
+            "message": "decision is not a JSON object"
+          }
+        },
+        "json-with-unescaped-braces-in-summary": {
+          "text": "{\"should_merge\":true,\"mode\":\"create-umbrella\",\"target\":\"deploy-family\",\"sources\":[\"deploy-alpha\",\"deploy-beta\"],\"rationale\":\"ok\",\"a_summary\":\"alpha {deploy}\",\"b_summary\":\"beta }deploy{\"}",
+          "old": {
+            "ok": false,
+            "code": "decision-invalid",
+            "message": "decision is not a JSON object"
+          }
+        }
+      },
+      "target": {
+        "sameAsOld": false,
+        "findings": [
+          "MG-08"
+        ],
+        "expected": {
+          "mg08-brace-in-string": {
+            "ok": true,
+            "decision": {
+              "shouldMerge": true,
+              "mode": "create-umbrella",
+              "target": "deploy-family",
+              "sources": [
+                "deploy-alpha",
+                "deploy-beta"
+              ],
+              "rationale": "combine the {alpha and beta deploy steps"
+            }
+          },
+          "mg08-close-brace-in-string": {
+            "ok": true,
+            "decision": {
+              "shouldMerge": true,
+              "mode": "create-umbrella",
+              "target": "deploy-family",
+              "sources": [
+                "deploy-alpha",
+                "deploy-beta"
+              ],
+              "rationale": "keep } both steps"
+            }
+          },
+          "json-with-unescaped-braces-in-summary": {
+            "ok": true
+          }
+        },
+        "assertions": [
+          "All other cases keep old semantics: plain/fenced JSON accepted; keep normalized to {shouldMerge:false, mode:\"keep\"}; missing target / sources not covering the pair / bad mode / empty text are decision-invalid.",
+          "MG-08: JSON strings containing unbalanced braces are valid JSON and must parse (string-aware extraction or JSON.parse; no brace counting / regex)."
+        ]
+      }
+    },
+    "target-policy": {
+      "input": "inline tables (see expected)",
+      "old": {
+        "resolveTargetName": {
+          "free": {
+            "ok": true,
+            "name": "deploy-family",
+            "suffix": 1
+          },
+          "taken-v2": {
+            "ok": true,
+            "name": "deploy-service-v2",
+            "suffix": 2
+          },
+          "taken-v2-v3": {
+            "ok": true,
+            "name": "deploy-service-v3",
+            "suffix": 3
+          },
+          "long-name": {
+            "ok": false,
+            "message": "target name must be 1..64 characters"
+          },
+          "all-taken": {
+            "ok": false,
+            "message": "no free target name for deploy-service (tried up to -v99)"
+          }
+        },
+        "buildCommitPlan": {
+          "created": {
+            "target": "deploy-family",
+            "targetExists": false,
+            "sources": [
+              "a",
+              "b"
+            ]
+          },
+          "existing": {
+            "target": "deploy-service",
+            "targetExists": true,
+            "sources": [
+              "a"
+            ]
+          }
+        },
+        "targetAdmission": {
+          "create-missing-ok": null,
+          "existing-not-managed": {
+            "code": "target-not-managed",
+            "message": "target is not family-managed: deploy-service"
+          },
+          "existing-protected": {
+            "code": "target-protected",
+            "message": "target is protected (pinned): deploy-service"
+          },
+          "existing-unknown-protection": {
+            "code": "target-protected",
+            "message": "target is protected (unknown): deploy-service"
+          },
+          "merge-missing-no-refusal": null
+        },
+        "approvePrecheck": {
+          "ok-existing": {
+            "ok": true
+          },
+          "target-gone-merge-into-existing": {
+            "ok": false,
+            "failure": {
+              "verdict": "expire",
+              "code": "target-taken",
+              "message": "目标 t 已不存在，行保留 pending --expired",
+              "hint": "重新 pair，或 /evolution merge discard mr_pending",
+              "expire": "target-taken"
+            }
+          },
+          "target-protected": {
+            "ok": false,
+            "failure": {
+              "verdict": "refuse",
+              "code": "target-protected",
+              "message": "目标技能「t」在决策后变为受保护，拒绝提交",
+              "hint": "解除保护或改选其它目标"
+            }
+          },
+          "target-not-managed": {
+            "ok": false,
+            "failure": {
+              "verdict": "refuse",
+              "code": "target-not-managed",
+              "message": "target 不是 family-managed：t",
+              "hint": "重新 pair 并选一个 managed 目标"
+            }
+          },
+          "source-gone": {
+            "ok": false,
+            "failure": {
+              "verdict": "source-gone",
+              "code": "source-gone",
+              "message": "b 已不在 family-managed 技能库，已从 active 队列清除",
+              "hint": "重新 pair 该技能对；剩余行用 /evolution merge discard mr_pending",
+              "missingSource": "b"
+            }
+          },
+          "target-busy": {
+            "ok": false,
+            "failure": {
+              "verdict": "refuse",
+              "code": "merge-target-busy",
+              "message": "目标 t 正被 mr_other 占用，串行等待",
+              "hint": "等待占用行结算，或 /evolution merge discard mr_other"
+            }
+          },
+          "create-umbrella-target-exists": {
+            "ok": true
+          },
+          "create-umbrella-target-taken": {
+            "ok": true
+          }
+        },
+        "sourceRules": {
+          "authoring-flow.ts:78-79": "mode merge-into-existing + target card absent is silently normalized to create-umbrella (same-child runAuthoring)",
+          "new-child-authoring.ts:53": "createMode = mode === \"create-umbrella\"; merge-into-existing + missing target passes targetAdmission and only fails later at commit",
+          "commit-assembly.ts:115-117": "mode !== create-umbrella + target missing -> {ok:false, message:\"target is gone; refusing to re-create it\"}",
+          "commit-assembly.ts:128-140": "create-umbrella + target exists/archived/occupied -> silently picks target-v2..-v99",
+          "approve-precheck.ts:92": "merge-into-existing + target missing -> expire target-taken (pending --expired)",
+          "approve-precheck.ts:106-114": "create-umbrella skips target managed/protected checks; target-taken handled later at commit",
+          "contracts.ts:235-242 busyTarget": "an approved/fuse row claims the target",
+          "target-claim.ts": "file-based claim remains for old unit protocol; 1.0 replaces with DB single-flight"
+        }
+      },
+      "target": {
+        "sameAsOld": false,
+        "findings": [
+          "MG-07",
+          "MG-03"
+        ],
+        "policy": {
+          "name": "MergeTargetPolicy (one pure decision used by scan/auto, approve/precheck, authoring and commit)",
+          "rules": [
+            {
+              "mode": "merge-into-existing",
+              "target": "absent",
+              "result": "refuse TARGET_MISSING"
+            },
+            {
+              "mode": "merge-into-existing",
+              "target": "present",
+              "result": "allow; authoring inputs MUST include target read-only body/support; merged result must preserve target-only content"
+            },
+            {
+              "mode": "create-umbrella",
+              "target": "absent",
+              "result": "allow create"
+            },
+            {
+              "mode": "create-umbrella",
+              "target": "present|archived|occupied",
+              "result": "refuse TARGET_TAKEN (no silent -v2 rename; choose an explicit new name)"
+            },
+            {
+              "mode": "keep",
+              "result": "no commit"
+            },
+            {
+              "target": "not managed",
+              "result": "refuse TARGET_NOT_MANAGED"
+            },
+            {
+              "target": "protected or protectionUnknown",
+              "result": "refuse TARGET_PROTECTED / TARGET_PROTECTION_UNKNOWN (fail closed at every entry)"
+            }
+          ],
+          "expectedTable": {
+            "free": {
+              "ok": true,
+              "name": "deploy-family",
+              "created": true
+            },
+            "taken-v2": {
+              "ok": false,
+              "code": "TARGET_TAKEN"
+            },
+            "taken-v2-v3": {
+              "ok": false,
+              "code": "TARGET_TAKEN"
+            },
+            "existing-protected": {
+              "ok": false,
+              "code": "TARGET_PROTECTED"
+            },
+            "existing-unknown-protection": {
+              "ok": false,
+              "code": "TARGET_PROTECTION_UNKNOWN"
+            },
+            "target-gone-merge-into-existing": {
+              "ok": false,
+              "code": "TARGET_MISSING"
+            },
+            "create-umbrella-target-exists": {
+              "ok": false,
+              "code": "TARGET_TAKEN"
+            },
+            "ok-existing": {
+              "ok": true
+            }
+          }
+        }
+      }
+    },
+    "target-only-protection": {
+      "input": "fixtures/merge/skills/{deploy-service,deploy-alpha,deploy-beta}",
+      "old": {
+        "promptRound1ContainsTargetOnly": false,
+        "promptRound2ContainsTargetOnly": false,
+        "promptRound2Header": [
+          "现在执行第 2 轮：把两个技能融合成一个完整、可用的技能。",
+          "不要修改 sources/deploy-alpha 或 sources/deploy-beta（只读源副本）；不要访问工作目录以外的路径。",
+          "",
+          "决策结果：{\"shouldMerge\":true,\"mode\":\"merge-into-existing\",\"target\":\"deploy-service\",\"sources\":[\"deploy-alpha\",\"deploy-beta\"],\"rationale\":\"merge children into umbrella\"}"
+        ],
+        "decisionTarget": "deploy-service",
+        "decisionMode": "merge-into-existing",
+        "commitPlan": {
+          "target": "deploy-service",
+          "targetExists": true,
+          "bodyContainsTargetOnly": false,
+          "expectedTargetBodyContainsTargetOnly": true
+        },
+        "sourceFact": "staging sources are cards.filter(name === row.a || row.b) (scan-ports.ts:58-62, new-child-authoring.ts:74-85), so the target card is not part of authoring inputs; expectedTargetBody is only a CAS baseline, never merged content."
+      },
+      "target": {
+        "sameAsOld": false,
+        "finding": "MG-03",
+        "expected": {
+          "authoringInputsContainTargetBody": true,
+          "promptContainsTargetOnly": true,
+          "mergedPreviewRetainsTargetOnly": true,
+          "refusalWhenDraftDropsTargetOnly": {
+            "ok": false,
+            "code": "TARGET_CONTENT_LOST"
+          },
+          "postCommitTargetContainsTargetOnly": true,
+          "previewShowsTargetOldToNewDiff": true
+        },
+        "assertion": "Authoring inputs include A, B and the existing target (read-only); the merge TxPlan validation refuses a merged body that drops target-only headings/paragraphs; preview shows the target old->new diff; commit preserves target-only content and archives sources."
+      }
+    },
+    "candidate-golden": {
+      "input": "fixtures/merge/{golden.json,skills/**}",
+      "old": {
+        "engine": {
+          "available": true,
+          "mode": {
+            "embedder": "local:int8-256",
+            "rank": "vec",
+            "judge": "stub",
+            "degraded": true,
+            "reasons": [
+              {
+                "code": "no-key",
+                "stage": "semantic",
+                "detail": "embedder 链降级"
+              },
+              {
+                "code": "unknown",
+                "stage": "rerank",
+                "detail": "本地精排链全部不可用 ⇒ 向量口径: 探活失败: TypeError: fetch failed"
+              },
+              {
+                "code": "rank-vec",
+                "stage": "rerank",
+                "detail": "④.5 使用向量口径（非真实精排）"
+              },
+              {
+                "code": "judge-stub",
+                "stage": "judge",
+                "detail": "⑤ 使用启发式判决"
+              },
+              {
+                "code": "stage-degraded",
+                "stage": "semantic",
+                "detail": "stage 降级"
+              },
+              {
+                "code": "stage-degraded",
+                "stage": "rerank",
+                "detail": "stage 降级"
+              }
+            ]
+          },
+          "degraded": true,
+          "degradationReasons": [
+            "no-key",
+            "unknown",
+            "rank-vec",
+            "judge-stub",
+            "stage-degraded",
+            "stage-degraded"
+          ],
+          "candidateCount": 12,
+          "candidates": [
+            {
+              "a": "pdf-export-tool",
+              "b": "pdf-export",
+              "level": "L1",
+              "verdict": 1,
+              "score": 0.9688,
+              "rank_score": 0.9951,
+              "arms": [
+                "body_core_floor",
+                "summary_floor"
+              ]
+            },
+            {
+              "a": "changelog-writer",
+              "b": "release-notes",
+              "level": "L1",
+              "verdict": 1,
+              "score": 0.9767,
+              "rank_score": 0.9907,
+              "arms": [
+                "body_core_floor",
+                "summary_floor"
+              ]
+            },
+            {
+              "a": "db-schema-migrate",
+              "b": "sql-migration",
+              "level": "L2",
+              "verdict": -1,
+              "score": 0.3571,
+              "rank_score": 0.9105,
+              "arms": [
+                "body_core_top",
+                "summary_floor"
+              ]
+            },
+            {
+              "a": "browser-login",
+              "b": "browser-session",
+              "level": "L1",
+              "verdict": -1,
+              "score": 0.34,
+              "rank_score": 0.8515,
+              "arms": [
+                "body_core_top",
+                "summary_floor"
+              ]
+            },
+            {
+              "a": "memory-curation",
+              "b": "memory-dedupe",
+              "level": "L0",
+              "verdict": -1,
+              "score": 0.44,
+              "rank_score": 0.7938,
+              "arms": [
+                "body_core_top"
+              ]
+            },
+            {
+              "a": "deploy-alpha",
+              "b": "deploy-service",
+              "level": "L1",
+              "verdict": -1,
+              "score": 0.3889,
+              "rank_score": 0.779,
+              "arms": [
+                "body_core_top",
+                "summary_floor"
+              ]
+            },
+            {
+              "a": "api-contract-test",
+              "b": "api-testing",
+              "level": "L1",
+              "verdict": -1,
+              "score": 0.2787,
+              "rank_score": 0.7484,
+              "arms": [
+                "body_core_top",
+                "summary_floor"
+              ]
+            },
+            {
+              "a": "image-resize",
+              "b": "image-thumbnail",
+              "level": "L1",
+              "verdict": -1,
+              "score": 0.4043,
+              "rank_score": 0.7302,
+              "arms": [
+                "body_core_top",
+                "summary_top"
+              ]
+            },
+            {
+              "a": "deploy-beta",
+              "b": "deploy-service",
+              "level": "L1",
+              "verdict": -1,
+              "score": 0.3889,
+              "rank_score": 0.6975,
+              "arms": [
+                "body_core_top",
+                "summary_floor"
+              ]
+            },
+            {
+              "a": "memory-curation",
+              "b": "release-notes",
+              "level": "L0",
+              "verdict": -1,
+              "score": 0.1912,
+              "rank_score": 0.6935,
+              "arms": [
+                "body_core_top"
+              ]
+            },
+            {
+              "a": "deploy-alpha",
+              "b": "deploy-beta",
+              "level": "L1",
+              "verdict": -1,
+              "score": 0.8857,
+              "rank_score": 0.6417,
+              "arms": [
+                "summary_floor"
+              ]
+            },
+            {
+              "a": "sql-migration",
+              "b": "sql-query-optimize",
+              "level": "L1",
+              "verdict": -1,
+              "score": 0.2203,
+              "rank_score": 0.5354,
+              "arms": [
+                "summary_top"
+              ]
+            }
+          ],
+          "allScoredCount": 67,
+          "allScored": [
+            [
+              "pdf-export-tool",
+              "pdf-export"
+            ],
+            [
+              "changelog-writer",
+              "release-notes"
+            ],
+            [
+              "deploy-alpha",
+              "deploy-beta"
+            ],
+            [
+              "deploy-alpha",
+              "deploy-service"
+            ],
+            [
+              "deploy-beta",
+              "deploy-service"
+            ],
+            [
+              "api-contract-test",
+              "api-testing"
+            ],
+            [
+              "api-contract-test",
+              "deploy-alpha"
+            ],
+            [
+              "api-contract-test",
+              "browser-login"
+            ],
+            [
+              "api-testing",
+              "sql-migration"
+            ],
+            [
+              "api-testing",
+              "deploy-alpha"
+            ],
+            [
+              "api-testing",
+              "pdf-export"
+            ],
+            [
+              "api-testing",
+              "pdf-export-tool"
+            ],
+            [
+              "browser-login",
+              "browser-session"
+            ],
+            [
+              "browser-login",
+              "image-resize"
+            ],
+            [
+              "browser-login",
+              "image-thumbnail"
+            ],
+            [
+              "browser-session",
+              "pdf-export"
+            ],
+            [
+              "db-schema-migrate",
+              "sql-migration"
+            ],
+            [
+              "image-resize",
+              "image-thumbnail"
+            ],
+            [
+              "changelog-writer",
+              "memory-curation"
+            ],
+            [
+              "changelog-writer",
+              "memory-dedupe"
+            ],
+            [
+              "memory-curation",
+              "release-notes"
+            ],
+            [
+              "memory-dedupe",
+              "release-notes"
+            ],
+            [
+              "memory-curation",
+              "memory-dedupe"
+            ],
+            [
+              "api-testing",
+              "browser-session"
+            ],
+            [
+              "api-testing",
+              "browser-login"
+            ],
+            [
+              "api-testing",
+              "db-schema-migrate"
+            ],
+            [
+              "browser-session",
+              "sql-migration"
+            ],
+            [
+              "sql-migration",
+              "sql-query-optimize"
+            ],
+            [
+              "memory-curation",
+              "sql-migration"
+            ],
+            [
+              "browser-session",
+              "image-resize"
+            ],
+            [
+              "browser-session",
+              "image-thumbnail"
+            ],
+            [
+              "browser-session",
+              "deploy-alpha"
+            ],
+            [
+              "browser-login",
+              "deploy-alpha"
+            ],
+            [
+              "browser-login",
+              "deploy-beta"
+            ],
+            [
+              "browser-login",
+              "memory-dedupe"
+            ],
+            [
+              "browser-login",
+              "db-schema-migrate"
+            ],
+            [
+              "changelog-writer",
+              "image-thumbnail"
+            ],
+            [
+              "changelog-writer",
+              "sql-migration"
+            ],
+            [
+              "db-schema-migrate",
+              "sql-query-optimize"
+            ],
+            [
+              "db-schema-migrate",
+              "memory-curation"
+            ],
+            [
+              "browser-session",
+              "db-schema-migrate"
+            ],
+            [
+              "db-schema-migrate",
+              "memory-dedupe"
+            ],
+            [
+              "image-thumbnail",
+              "sql-migration"
+            ],
+            [
+              "deploy-alpha",
+              "image-thumbnail"
+            ],
+            [
+              "deploy-beta",
+              "image-thumbnail"
+            ],
+            [
+              "image-thumbnail",
+              "release-notes"
+            ],
+            [
+              "release-notes",
+              "sql-migration"
+            ],
+            [
+              "deploy-alpha",
+              "image-resize"
+            ],
+            [
+              "deploy-beta",
+              "image-resize"
+            ],
+            [
+              "browser-session",
+              "deploy-beta"
+            ],
+            [
+              "image-resize",
+              "sql-migration"
+            ],
+            [
+              "memory-curation",
+              "sql-query-optimize"
+            ],
+            [
+              "memory-dedupe",
+              "sql-migration"
+            ],
+            [
+              "image-resize",
+              "pdf-export"
+            ],
+            [
+              "memory-dedupe",
+              "pdf-export"
+            ],
+            [
+              "browser-login",
+              "pdf-export"
+            ],
+            [
+              "image-resize",
+              "sql-query-optimize"
+            ],
+            [
+              "browser-session",
+              "sql-query-optimize"
+            ],
+            [
+              "memory-dedupe",
+              "pdf-export-tool"
+            ],
+            [
+              "pdf-export-tool",
+              "release-checklist"
+            ],
+            [
+              "db-schema-migrate",
+              "pdf-export-tool"
+            ],
+            [
+              "pdf-export-tool",
+              "release-notes"
+            ],
+            [
+              "deploy-service",
+              "release-checklist"
+            ],
+            [
+              "db-schema-migrate",
+              "deploy-service"
+            ],
+            [
+              "deploy-service",
+              "pdf-export"
+            ],
+            [
+              "db-schema-migrate",
+              "release-checklist"
+            ],
+            [
+              "pdf-export",
+              "release-checklist"
+            ]
+          ],
+          "note": "0.69.1 vendor engine run in lab with the locally available pca64-int8 embedder and judge=stub (no API key), seed_mode=fixed + floor_jitter=0 for reproducibility: candidate pool = pairs_final (pairs reaching judge); judge verdicts are heuristic/degraded and NOT treated as production decisions.",
+          "fixedSeedConfig": {
+            "seed_mode": "fixed",
+            "floor_jitter": 0
+          },
+          "productionDefaultVariability": "With production defaults (seed_mode=run, floor_jitter=0.02) the candidate pool varies run-to-run: observed 11-12 candidates, recall 1.0 always, precision 0.75-0.82, hardFP 2, candidate_pairs 67 both runs. The target deterministic prescreen must at least match old recall (1.0) and beat the best observed old precision (0.82)."
+        },
+        "productionNote": "Real 0.69.1 home merge scans failed before candidate generation: engine tried @lmzhen/models/registry.json under the profile node_modules and got ENOENT (see home-samples/merge-report.sample.json notes + 15 NF-12).",
+        "metrics": {
+          "predictions": 12,
+          "positives": 9,
+          "tp": 9,
+          "fn": [],
+          "fp": 3,
+          "hardFp": 2,
+          "recall": 1,
+          "precision": 0.75,
+          "f1": 0.8571,
+          "missed": [],
+          "falsePositives": [
+            "memory-curation + release-notes",
+            "deploy-alpha + deploy-beta",
+            "sql-migration + sql-query-optimize"
+          ]
+        }
+      },
+      "target": {
+        "sameAsOld": false,
+        "thresholds": {
+          "goldSet": {
+            "skillCount": 19,
+            "pairCount": 171,
+            "positives": 9,
+            "negatives": 162,
+            "hardNegatives": 9
+          },
+          "candidateRecall": {
+            "min": 1,
+            "minCount": "9/9",
+            "rationale": "0.69.1 candidate pool (12 pairs) recalled all 9 positives; the target must not drop any."
+          },
+          "candidatePrecision": {
+            "min": 0.85,
+            "rationale": "0.69.1 candidate pool precision on the same gold is 0.75 (fixed-seed run, 9 TP / 12) and 0.82 in the best run-seed run (9 TP / 11); the target must beat the best observed old run (>= 0.85)."
+          },
+          "hardNegativeFalsePositives": {
+            "max": 2,
+            "rationale": "0.69.1 flags 2 hard negatives (deploy-alpha+deploy-beta, sql-migration+sql-query-optimize; run-seed best also adds release-checklist+release-notes as a plain FP); target must not exceed 2."
+          },
+          "candidateCount": {
+            "max": 20,
+            "rationale": "old candidate pool is 11-12 pairs; cap keeps the judge/AuxModel budget bounded."
+          },
+          "oldComparison": "Must not be worse than the recorded 0.69.1 candidate-pool recall (1.0, stable across run seeds) and must beat the best observed old precision (0.82) at >= 0.85; if either threshold is missed, record the gap and fall back to evaluating an isolated legacy-adapter package (10 §6.5 D12) instead of shipping the default engine.",
+          "noRegressionRule": "No gold positive may be dropped from the candidate pool relative to old 0.69.1 (recall 1.0); any drop must be covered by named deterministic features or an explicit AuxModel second-pass gate with its own precision/recall measurement.",
+          "manualGold": "Gold labels are hand-assigned by construction (9 positives incl. 2 umbrella-child, 3 duplicate/rename, 4 complementary; 162 negatives incl. 9 hard negatives). No LLM judge in the gate; changes to golden.json require human review + manifest update.",
+          "sampleSizeNote": "19 skills / 171 pairs (9 P, 162 N). With 9 positives one miss costs 11.1pp recall, so the gate keeps per-pair must-hit rules for the three duplicate/rename positives in addition to the aggregate threshold. Expand with real-home candidates in G3 and re-baseline.",
+          "baseline": "Lab reference baseline (target-prescreen-baseline.mjs) reports 9/9 recall, precision 1.0, 0 hard FP, 9 candidates — evidence the thresholds are achievable with explainable features; it is NOT product code and was calibrated on this gold set (generalization is established only by the G3 implementation + expanded tests)."
+        },
+        "evaluator": "scripts/eval-merge-golden.mjs --predictions <json> [--json]",
+        "baselineReference": "scripts/target-prescreen-baseline.mjs is a lab-only deterministic prescreen used to show the thresholds are achievable; not product code."
+      }
+    },
+    "selection-policy": {
+      "input": "inline (see expected)",
+      "old": {
+        "candidates": [
+          {
+            "a": "a",
+            "b": "b"
+          }
+        ],
+        "skipped": [
+          {
+            "pairKey": "a\u0000d",
+            "a": "a",
+            "b": "d"
+          }
+        ],
+        "reportOnly": [
+          {
+            "a": "a",
+            "b": "e"
+          }
+        ]
+      },
+      "target": {
+        "sameAsOld": true,
+        "note": "Managed/protected filtering before skipped/queue write is preserved; protectionUnknown must be excluded fail-closed (MG-23) in scan, pair and selection alike."
+      }
+    }
+  }
+}

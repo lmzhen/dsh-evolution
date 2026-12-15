@@ -17,8 +17,10 @@
  *   rows exist with no positive `view_count` → `unobserved`; any positive
  *   `view_count` → `observed` (window open, library-wide like the old sidecar).
  * - quality/feedback: read from usage meta (`quality_score`, `quality_warn`,
- *   `feedback_warn`, `feedback_score`) plus `feedback.recorded` events; empty →
- *   `quality_low` unknown and the union warn is derived only from recorded flags.
+ *   `feedback_warn`, `feedback_score`) plus `feedback.recorded` events and migrated
+ *   `legacy.record` events (`legacyType:'feedback'`, `kind:'skill'`; same fold as
+ *   `FeedbackService`: counts + last note, session-kind skipped); empty → `quality_low`
+ *   unknown and the union warn is derived only from recorded flags.
  * - hard-cap: usage meta `hard_cap_hits` when present, else `legacy.record`
  *   events with `legacyType:'hard-cap'` (old events.json import); a truncated or
  *   unreadable event window makes the fallback unknown (null), never 0.
@@ -26,7 +28,7 @@
  * `read` never writes the DB: hard-cap counters are written by the rejecting write
  * path, not here.
  */
-import type { HomeReader } from '../../../kernel/read.ts'
+import type { EventRecord, HomeReader } from '../../../kernel/read.ts'
 import type { DomainHost } from '../../policy/ports.ts'
 import { readProtection } from '../../policy/protection.ts'
 import { indexReferences, type CitationReport } from '../reference-index.ts'
@@ -92,6 +94,13 @@ interface FeedbackStats {
   lastNote?: string | undefined
 }
 
+/** One bounded `legacy.record` read: old feedback events and hard-cap counters share the same window. */
+interface LegacyEventsRead {
+  events: EventRecord[]
+  hardCap: Map<string, number>
+  truncated: boolean
+}
+
 interface ReadContext {
   now: number
   usageEnabled: boolean
@@ -99,6 +108,7 @@ interface ReadContext {
   usageBySkill: Map<string, Record<string, unknown>>
   feedback: Map<string, FeedbackStats>
   feedbackTruncated: boolean
+  feedbackRecordedTruncated: boolean
   legacyHardCap: Map<string, number>
   hardCapLegacyUsable: boolean
   hardCapTruncated: boolean
@@ -151,38 +161,56 @@ function foldFeedback(stats: Map<string, FeedbackStats>, payload: Record<string,
   stats.set(skillId, record)
 }
 
-/** Read + fold `feedback.recorded` events; a read failure or the event cap marks the window possibly truncated. */
-function readFeedbackEvents(reader: HomeReader): { stats: Map<string, FeedbackStats>; truncated: boolean } {
-  let events
+/** Fold one migrated legacy feedback event (`legacy.record` + `legacyType:'feedback'` + `kind:'skill'`); same rule as FeedbackService. */
+function foldLegacyFeedback(stats: Map<string, FeedbackStats>, event: EventRecord): void {
+  const payload = event.payload
+  if (event.type !== 'legacy.record' || payload.legacyType !== 'feedback' || payload.kind !== 'skill') return
+  if (typeof payload.target !== 'string' || payload.target.length === 0) return
+  if (payload.rating !== 'positive' && payload.rating !== 'negative') return
+  const record = stats.get(payload.target) ?? { positive: 0, negative: 0 }
+  if (payload.rating === 'positive') record.positive += 1
+  else record.negative += 1
+  if (typeof payload.note === 'string' && payload.note.length > 0) record.lastNote = payload.note
+  stats.set(payload.target, record)
+}
+
+/** Read + fold `feedback.recorded` plus migrated legacy feedback in seq order (FeedbackService's last-note precedence); any full/failed window is possibly truncated. */
+function readFeedbackEvents(reader: HomeReader, legacy: LegacyEventsRead): { stats: Map<string, FeedbackStats>; truncated: boolean; recordedTruncated: boolean } {
+  let events: EventRecord[]
+  let failed = false
   try {
     events = reader.listEvents({ types: ['feedback.recorded'], limit: EVENT_READ_LIMIT })
   } catch {
-    return { stats: new Map(), truncated: true }
+    events = []
+    failed = true
   }
   const stats = new Map<string, FeedbackStats>()
-  for (const event of events) foldFeedback(stats, event.payload)
-  return { stats, truncated: events.length >= EVENT_READ_LIMIT }
+  for (const event of [...events, ...legacy.events].sort((a, b) => a.seq - b.seq)) {
+    if (event.type === 'feedback.recorded') foldFeedback(stats, event.payload)
+    else foldLegacyFeedback(stats, event)
+  }
+  const recordedTruncated = failed || events.length >= EVENT_READ_LIMIT
+  return { stats, truncated: recordedTruncated || legacy.truncated, recordedTruncated }
 }
 
-/** Count legacy hard-cap events (`legacy.record` with `legacyType:'hard-cap'`; old events.json import). */
-function readLegacyHardCap(reader: HomeReader): { counts: Map<string, number>; usable: boolean; truncated: boolean } {
-  let events
+/** Read `legacy.record` once: count hard-cap events (`legacyType:'hard-cap'`; old events.json import) and keep the window for legacy feedback folding. */
+function readLegacyEvents(reader: HomeReader): LegacyEventsRead {
+  let events: EventRecord[]
   try {
     events = reader.listEvents({ types: ['legacy.record'], limit: EVENT_READ_LIMIT })
   } catch {
-    return { counts: new Map(), usable: false, truncated: true }
+    return { events: [], hardCap: new Map(), truncated: true }
   }
-  const counts = new Map<string, number>()
+  const hardCap = new Map<string, number>()
   for (const event of events) {
     const payload = event.payload
     const legacyType = typeof payload.legacyType === 'string' ? payload.legacyType : typeof payload.type === 'string' ? payload.type : ''
     if (legacyType !== 'hard-cap') continue
     const target = typeof payload.target === 'string' ? payload.target : typeof payload.skillId === 'string' ? payload.skillId : null
     if (target === null || target.length === 0) continue
-    counts.set(target, (counts.get(target) ?? 0) + 1)
+    hardCap.set(target, (hardCap.get(target) ?? 0) + 1)
   }
-  const truncated = events.length >= EVENT_READ_LIMIT
-  return { counts, usable: !truncated, truncated }
+  return { events, hardCap, truncated: events.length >= EVENT_READ_LIMIT }
 }
 
 /** Idle days since `last activity ?? created_at` (Date.parse comparison, old E-46; invalid/missing anchor → 0). */
@@ -302,7 +330,7 @@ export class HealthService {
     if (snapshot.supportUnknown.length > 0) reasons.push(`${snapshot.supportUnknown.length} skill(s) have an unknown support listing: ${snapshot.supportUnknown.join(', ')}`)
     if (supportIncomplete.length > 0) reasons.push(`${supportIncomplete.length} skill(s) have unreadable support content: ${supportIncomplete.join(', ')}`)
     if (snapshot.truncated.feedback) reasons.push('feedback.recorded events hit the read limit; feedback warnings are unknown for skills without a recorded flag')
-    if (snapshot.truncated.hardCap) reasons.push('legacy hard-cap events hit the read limit or could not be read; hard-cap hits are unknown for skills without usage meta')
+    if (snapshot.truncated.hardCap) reasons.push('legacy hard-cap events hit the read limit or could not be read; hard-cap hits are unknown for skills without usage meta; legacy feedback may be unknown too')
     if (drift.dedupTruncated) reasons.push('dedup pair-comparison budget exhausted; duplicate groups may be incomplete')
     if (citationTruncated) reasons.push('a citation scan hit its ref budget; citation resolution may be incomplete')
     const truncated = snapshot.truncated.feedback || snapshot.truncated.hardCap || drift.dedupTruncated || citationTruncated
@@ -348,7 +376,9 @@ export class HealthService {
       usageObserved: ctx.usageObserved,
       unreadable,
       supportUnknown,
-      truncated: { feedback: ctx.feedbackTruncated, hardCap: ctx.hardCapTruncated },
+      // `feedback` is the `feedback.recorded` window; a truncated `legacy.record` window is reported by `hardCap`
+      // (both hard-cap and migrated legacy feedback share it) while feedback.warn still degrades to unknown.
+      truncated: { feedback: ctx.feedbackRecordedTruncated, hardCap: ctx.hardCapTruncated },
       rev: reader.revision(),
     }
   }
@@ -374,8 +404,8 @@ export class HealthService {
     const usageObserved: UsageObservedState = !usageEnabled || usageRows.length === 0
       ? 'unknown'
       : observedRead ? 'observed' : 'unobserved'
-    const feedbackRead = readFeedbackEvents(reader)
-    const hardCapRead = readLegacyHardCap(reader)
+    const legacyRead = readLegacyEvents(reader)
+    const feedbackRead = readFeedbackEvents(reader, legacyRead)
     return {
       now,
       usageEnabled,
@@ -383,9 +413,10 @@ export class HealthService {
       usageBySkill: usageEnabled ? allUsage : new Map(),
       feedback: feedbackRead.stats,
       feedbackTruncated: feedbackRead.truncated,
-      legacyHardCap: hardCapRead.counts,
-      hardCapLegacyUsable: hardCapRead.usable,
-      hardCapTruncated: hardCapRead.truncated,
+      feedbackRecordedTruncated: feedbackRead.recordedTruncated,
+      legacyHardCap: legacyRead.hardCap,
+      hardCapLegacyUsable: !legacyRead.truncated,
+      hardCapTruncated: legacyRead.truncated,
     }
   }
 

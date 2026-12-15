@@ -1,0 +1,198 @@
+/**
+ * Memory: long-term memory and the user profile — current entries, length/token budgets, state,
+ * how to write, and (when the endpoint reports it) the write history. Read-only here: writes go
+ * through the model's `memory` tool in chat, and the page says so rather than faking an editor.
+ */
+import { createElement, useState, type ReactNode } from 'react'
+import type { MemoryViewData } from '../../shared/contract.ts'
+import type { ViewFace } from '../context.ts'
+import { translate, type MessageKey } from '../i18n/index.ts'
+import { Tabs, FailureBlock, Spinner, ViewHead, Card, Badge, FactList, tryKey, type Tone } from '../ui/primitives.ts'
+import { useResource } from '../ui/hooks.ts'
+import { formatDateTime } from '../format.ts'
+
+type MemoryKind = 'memory' | 'user'
+
+/** Optional history row some endpoints attach; absent = the endpoint does not provide history. */
+interface HistoryRow {
+  readonly at?: number
+  readonly action?: string
+  readonly chars?: number
+  readonly note?: string
+}
+
+function historyOf(data: MemoryViewData): HistoryRow[] | undefined {
+  const raw = (data as { history?: unknown }).history
+  if (!Array.isArray(raw)) return undefined
+  return raw.map((item): HistoryRow => {
+    const record = typeof item === 'object' && item !== null ? (item as Record<string, unknown>) : {}
+    return {
+      ...(typeof record.at === 'number' ? { at: record.at } : {}),
+      ...(typeof record.action === 'string' ? { action: record.action } : {}),
+      ...(typeof record.chars === 'number' ? { chars: record.chars } : {}),
+      ...(typeof record.note === 'string' ? { note: record.note } : {}),
+    }
+  })
+}
+
+function stateTone(state: string): Tone {
+  if (state === 'ok') return 'ok'
+  if (state === 'warn') return 'warn'
+  if (state === 'over') return 'error'
+  if (state === 'unavailable') return 'error'
+  return 'unknown'
+}
+
+function stateLabel(lang: ViewFace['lang'], state: string): string {
+  if (state === 'ok' || state === 'warn' || state === 'over' || state === 'unavailable' || state === 'unknown') {
+    return translate(lang, 'memory.state.' + state)
+  }
+  return state
+}
+
+const HISTORY_ACTIONS: Readonly<Record<string, MessageKey>> = {
+  added: 'memory.history.added',
+  replaced: 'memory.history.replaced',
+  removed: 'memory.history.removed',
+  consolidated: 'memory.history.consolidated',
+}
+
+function actionWord(lang: ViewFace['lang'], action: string | undefined): string {
+  if (action === undefined) return translate(lang, 'memory.history.other')
+  const key = HISTORY_ACTIONS[action]
+  return key === undefined ? translate(lang, 'memory.history.other') : translate(lang, key)
+}
+
+function BudgetBar(props: { readonly used: number; readonly limit: number | undefined; readonly label: string }): ReactNode {
+  if (props.limit === undefined || props.limit <= 0) return null
+  const pct = Math.max(0, Math.min(100, Math.round((props.used / props.limit) * 100)))
+  return createElement('div', { className: 'evo-budget' },
+    createElement('div', { className: 'evo-budget-head' },
+      createElement('span', { className: 'evo-muted evo-small' }, props.label),
+      createElement('span', { className: 'evo-muted evo-small' }, String(pct) + '%'),
+    ),
+    createElement('div', { className: 'evo-budget-track', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': pct },
+      createElement('div', { className: pct >= 100 ? 'evo-budget-fill evo-budget-over' : 'evo-budget-fill', style: { width: String(pct) + '%' } }),
+    ),
+  )
+}
+
+function EntriesCard(props: { readonly face: ViewFace; readonly data: MemoryViewData }): ReactNode {
+  const { face, data } = props
+  const { t } = face
+  const count = data.entries.length
+  return createElement(Card, {
+    title: t('memory.entries.title'),
+    hint: t('memory.entries.count', { n: count }),
+  },
+    count === 0
+      ? createElement('div', { className: 'evo-empty' },
+        createElement('p', { className: 'evo-empty-title' }, t('memory.entries.empty')),
+        createElement('p', { className: 'evo-muted' }, t('memory.entries.emptyHint')),
+      )
+      : createElement('ol', { className: 'evo-memory-list' },
+        data.entries.map(entry => createElement('li', { key: String(entry.index), className: 'evo-memory-entry' },
+          createElement('div', { className: 'evo-memory-entry-head' },
+            createElement('span', { className: 'evo-muted evo-small' }, t('memory.entry.index', { n: entry.index + 1 })),
+            createElement('span', { className: 'evo-muted evo-small' }, t('memory.entry.chars', { n: entry.chars })),
+          ),
+          createElement('p', { className: 'evo-memory-text' }, entry.text),
+        )),
+      ),
+  )
+}
+
+function HistoryCard(props: { readonly face: ViewFace; readonly rows: readonly HistoryRow[] | undefined }): ReactNode {
+  const { face, rows } = props
+  const { t } = face
+  let body: ReactNode
+  if (rows === undefined) {
+    body = createElement('p', { className: 'evo-muted' }, t('memory.history.unavailable'))
+  } else if (rows.length === 0) {
+    body = createElement('p', { className: 'evo-muted' }, t('memory.history.empty'))
+  } else {
+    body = createElement('ul', { className: 'evo-plain-list' },
+      rows.map((row, index) => createElement('li', { key: String(index), className: 'evo-history-row' },
+        createElement('span', null, row.action === undefined || row.chars === undefined
+          ? actionWord(face.lang, row.action)
+          : t('memory.history.entry', { action: actionWord(face.lang, row.action), chars: row.chars })),
+        row.at === undefined ? null : createElement('span', { className: 'evo-muted evo-small' }, t('memory.history.at', { at: formatDateTime(row.at) })),
+        row.note === undefined ? null : createElement('span', { className: 'evo-muted evo-small' }, t('memory.history.note', { note: row.note })),
+      )),
+    )
+  }
+  return createElement(Card, { title: t('memory.history.title') }, body)
+}
+
+function MemoryPane(props: { readonly face: ViewFace; readonly kind: MemoryKind }): ReactNode {
+  const { face, kind } = props
+  const { t } = face
+  const { resource, retry, refresh } = useResource(face.store, 'memory.view:' + kind, () => face.api.query('memory.view', { kind }))
+  const data = resource?.data
+  const busy = resource?.refreshing === true
+  const actions = createElement('button', { type: 'button', className: 'evo-btn', disabled: busy, onClick: refresh }, busy ? t('common.loading') : t('common.refresh'))
+  if (data === undefined && resource?.phase === 'failed' && resource.failure !== undefined) {
+    return createElement('div', { className: 'evo-view-body' },
+      createElement(FailureBlock, { t, lang: face.lang, failure: resource.failure, onRetry: retry, hint: t('memory.unavailable') }),
+    )
+  }
+  if (data === undefined) return createElement(Spinner, { t })
+  const limit = data.limit > 0 ? data.limit : undefined
+  const tokenLimit = data.tokenLimit !== undefined && data.tokenLimit > 0 ? data.tokenLimit : undefined
+  const over = limit !== undefined && data.chars > limit
+  const facts = [
+    { label: t('memory.file'), value: createElement('code', { className: 'evo-code' }, data.path) },
+    {
+      label: t('memory.state.label'),
+      value: createElement('span', { className: 'evo-inline' },
+        createElement(Badge, { tone: stateTone(data.state) }, stateLabel(face.lang, data.state)),
+        data.state === 'over' && limit !== undefined ? createElement('span', { className: 'evo-muted evo-small' }, t('memory.budget.over', { n: data.chars - limit })) : null,
+      ),
+    },
+    { label: t('memory.budget'), value: limit === undefined ? t('memory.budget.none') : t('memory.budget.chars', { used: data.chars, limit }) },
+    { label: t('memory.tokens.label'), value: tokenLimit === undefined ? t('memory.budget.used', { used: data.tokens }) : t('memory.budget.tokens', { used: data.tokens, limit: tokenLimit }) },
+  ]
+  return createElement('div', { className: 'evo-view-body' },
+    createElement('div', { className: 'evo-toolbar' }, actions),
+    resource?.lastFailure === undefined ? null : createElement(FailureBlock, { t, lang: face.lang, failure: resource.lastFailure, onRetry: refresh }),
+    createElement(Card, { title: t(('memory.kind.' + kind) as MessageKey), hint: t(('memory.kind.' + kind + '.hint') as MessageKey) },
+      createElement(FactList, { items: facts }),
+      createElement(BudgetBar, { used: data.chars, limit, label: t('memory.budget') }),
+      over ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('memory.budget.over', { n: data.chars - (limit ?? 0) })) : null,
+    ),
+    createElement(EntriesCard, { face, data }),
+    createElement(HistoryCard, { face, rows: historyOf(data) }),
+    createElement(Card, { title: t('memory.write.title') },
+      createElement('p', { className: 'evo-muted' }, t('memory.write.hint')),
+      createElement('p', { className: 'evo-muted evo-small' }, t('memory.readonly')),
+    ),
+  )
+}
+
+/** The memory view: long-term memory / user profile tabs, both cached by the store. */
+export function MemoryView(props: { readonly face: ViewFace }): ReactNode {
+  const { face } = props
+  const { t } = face
+  const [kind, setKind] = useState<MemoryKind>('memory')
+  return createElement('div', { className: 'evo-view' },
+    createElement(ViewHead, { title: t('memory.title'), lede: t('memory.lede') }),
+    createElement(Tabs, {
+      label: t('memory.title'),
+      active: kind,
+      tabs: [
+        { id: 'memory', label: t('memory.kind.memory') },
+        { id: 'user', label: t('memory.kind.user') },
+      ],
+      onSelect: id => { setKind(id === 'user' ? 'user' : 'memory') },
+    }),
+    createElement(MemoryPane, { key: kind, face, kind }),
+  )
+}
+
+/** Re-exported for tests of the action word mapping. */
+export function memoryHistoryActionLabel(lang: ViewFace['lang'], action: string | undefined): string {
+  return actionWord(lang, action)
+}
+
+/** Keep `tryKey` referenced for callers that localize dynamic memory states. */
+export const memoryStateKey = (state: string): string => tryKey('en', 'memory.state.' + state, state)

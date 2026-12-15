@@ -1,18 +1,18 @@
 /**
- * `approval` capability row (all + host, `approval.enabled=false` by default = auto): the pending-proposal
- * queue, workbench card and `/evolution approve|reject|pending` surface are G3. The row reads the live
- * `approval.enabled` flag and registers a typed unavailable record; with approval off, writes already apply
- * directly through WritePolicy (no queue involved), which is the shipped default behavior.
+ * `approval` capability row (all + host; `approval.enabled=false` by default = auto): the real
+ * ApprovalService over the kernel Proposal table (10 §6.3/§6.9). There is NO second queue/lease/
+ * executing state: the pending list is `home.read.listProposals`, every decision is `home.decide`,
+ * TTL expiry is `home.expireProposals`, and an operator approve records write-observed evidence
+ * for the plan's own actor (`observeTxWrites`). `evolutionApproval` exposes the service directly:
+ * `list/pending/views/view/approve/reject/cancel/decide/expire/counts/release/restage/settings`.
  */
-import { runtimeOf, unavailable, type RowContext } from './row-kit.ts'
+import { ApprovalService } from '../domain/ops/approval.ts'
+import { domainHost, runtimeOf, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-approval'
 export const inject = ['evolution']
 
 export function apply(ctx: RowContext): void {
   const host = runtimeOf(ctx)
-  const enabled = host.config.get<unknown>('approval.enabled') !== false
-  ctx.provide('evolutionApproval', unavailable('approval', enabled
-    ? 'approval is enabled in config, but the pending-proposal queue is not implemented in this scaffold (G3)'
-    : 'approval is off (approval.enabled=false): writes apply directly through WritePolicy; the pending-proposal queue is not implemented in this scaffold (G3)'))
+  ctx.provide('evolutionApproval', new ApprovalService(domainHost(host)))
 }

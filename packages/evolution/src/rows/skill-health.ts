@@ -1,14 +1,22 @@
 /**
- * `skill-health` capability row (all-only, shipped `disabled: true` in the all bundle): read-only health
- * checks + workbench tab. The health read model is still in progress, so when an operator enables the row
- * it registers a typed unavailable record (never a fake healthy report).
+ * `skill-health` capability row (all-only; the bundle patch ships the row `disabled: true`; host
+ * never mounts it): the real HealthService read model (snapshot / drift facts / rows / probe /
+ * assessHealth over the shared home — same calculators as `maintenance_probe` and the curator
+ * health view). `evolutionSkillHealth` is the HealthService itself:
+ * `snapshot()/drift()/rows()/probe()/assessHealth()`; `assessHealth().scan` carries the real scan
+ * completeness (`complete`/`partial`, unreadable/supportUnknown/supportIncomplete/reasons).
+ *
+ * A disabled row registers nothing at all: the host only calls `apply` when the row is enabled by
+ * the profile patch, and when enabled it never fakes a healthy report (unreadable rows stay
+ * `unreadable`; absent inputs stay `null`/`unknown`).
  */
-import { runtimeOf, unavailable, type RowContext } from './row-kit.ts'
+import { HealthService } from '../domain/skills/health/health.ts'
+import { domainHost, runtimeOf, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-skill-health'
 export const inject = ['evolution']
 
 export function apply(ctx: RowContext): void {
-  runtimeOf(ctx)
-  ctx.provide('evolutionSkillHealth', unavailable('skill-health', 'health read model and workbench tab are not implemented in this scaffold (G3; HealthService pending); the row ships disabled in the all bundle'))
+  const host = runtimeOf(ctx)
+  ctx.provide('evolutionSkillHealth', new HealthService(domainHost(host)))
 }

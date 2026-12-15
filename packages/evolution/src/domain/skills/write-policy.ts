@@ -62,6 +62,7 @@ import {
   type WriteValidation,
 } from './write-shared.ts'
 import { validateArchivePlan, validateExtractPlan, validateRestorePlan } from './write-rules.ts'
+import { validateConsolidatePlan } from './consolidate-policy.ts'
 
 export interface WritePolicyEnv {
   config?: ConfigPort | undefined
@@ -81,11 +82,12 @@ export const WRITE_PLAN_KINDS = [
   'skill.restoreFromArchive',
   'skill.restructure',
   'skill.extract',
+  'skill.consolidate',
   'memory.write',
 ] as const
 export type WritePlanKind = (typeof WRITE_PLAN_KINDS)[number]
 
-const SUMMARY_KINDS: ReadonlySet<string> = new Set(['skill.create', 'skill.update', 'skill.patch', 'skill.writeFile', 'skill.removeFile', 'skill.archive', 'skill.restructure', 'skill.extract'])
+const SUMMARY_KINDS: ReadonlySet<string> = new Set(['skill.create', 'skill.update', 'skill.patch', 'skill.writeFile', 'skill.removeFile', 'skill.archive', 'skill.restructure', 'skill.extract', 'skill.consolidate'])
 const NO_APPROVAL_KINDS: ReadonlySet<string> = new Set(['skill.pin', 'skill.unpin', 'skill.restoreFromArchive'])
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -392,6 +394,7 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
   'skill.restoreFromArchive': validateRestorePlan,
   'skill.restructure': validateRestructure,
   'skill.extract': validateExtractPlan,
+  'skill.consolidate': validateConsolidatePlan,
   'memory.write': validateMemoryWrite,
 }
 

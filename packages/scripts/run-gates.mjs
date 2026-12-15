@@ -22,6 +22,13 @@
  *   - F2/33 review: G01 requires TypeScript AST; run-gates forwards `--typescript <path>` to every
  *     runner and inherits `DSH_EVOLUTION_TYPESCRIPT` via env. Without TS G01 exits 2 (CANNOT-DECIDE),
  *     so G01/G02/overall can never PASS; `--allow-pending` never relaxes CANNOT-DECIDE/FAIL.
+ *   - G05 (platform-contract): inherits DSH_EVOLUTION_PLATFORM for live rc.2 anchor verification
+ *     (frozen anchors otherwise; absent is printed as DEFERRED and never claimed green).
+ *   - G06 (parity): a PENDING requirement makes the row CANNOT-DECIDE (exit 2; never PASS); a partial
+ *     implementation surface or a broken registry entry makes it FAIL (exit 1). --allow-pending does
+ *     not relax either: parity stays incomplete until every C1/C2 registry item is implemented.
+ *   - G07 (mutations): runs <=30 anchors on a throw-away copy in the OS temp dir (or --work <dir>;
+ *     row timeout 360s); a non-killing anchor fails the row.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -90,6 +97,38 @@ function parseSummary(gateName, stdout) {
         pending: parsed.pending ?? [],
         cannotDecide: parsed.cannotDecide ?? [],
         violations: v.map((x) => ({ rule: x.rule, code: x.code, message: x.message, file: x.file, line: x.line })),
+      }
+    }
+    if (gateName === 'verify-platform-contract') {
+      return {
+        verdict: parsed.exit === 0 ? 'PASS' : parsed.exit === 1 ? 'FAIL' : parsed.exit === 2 ? 'CANNOT-DECIDE' : 'CONTRACT',
+        anchors: parsed.anchors ? { source: parsed.anchors.source, verifiedAgainstSource: parsed.anchors.verifiedAgainstSource, checks: parsed.anchors.checks, expectedVersion: parsed.anchors.expectedVersion } : null,
+        manifests: parsed.manifests ? { familyVersion: parsed.manifests.familyVersion, packages: Object.keys(parsed.manifests.packages ?? {}).length } : null,
+        rows: parsed.rows?.rows ?? null,
+        client: parsed.client ? { envelope: parsed.client.envelope, inject: parsed.client.inject?.length ?? 0, files: parsed.client.files } : null,
+        deferred: (parsed.static?.deferred ?? []).map((d) => d.surface),
+        pending: parsed.pending ?? [],
+        cannotDecide: parsed.cannotDecide ?? [],
+        violations: parsed.violations ?? [],
+      }
+    }
+    if (gateName === 'verify-parity') {
+      return {
+        verdict: parsed.exit === 0 ? 'PASS' : parsed.exit === 1 ? 'FAIL' : parsed.exit === 2 ? 'CANNOT-DECIDE' : 'CONTRACT',
+        parity: parsed.summary ?? null,
+        pending: parsed.pending ?? [],
+        pendingItems: (parsed.pendingItems ?? []).slice(0, 80).map((p) => `${p.id} [${p.phase ?? '?'}]: ${p.reason}`),
+        cannotDecide: parsed.cannotDecide ?? [],
+        violations: (parsed.violations ?? []).map((v) => ({ code: v.code, message: `${v.id}: ${v.message}` })),
+      }
+    }
+    if (gateName === 'verify-mutations') {
+      return {
+        verdict: parsed.exit === 0 ? 'PASS' : parsed.exit === 1 ? 'FAIL' : parsed.exit === 2 ? 'CANNOT-DECIDE' : 'CONTRACT',
+        mutations: parsed.summary ?? null,
+        anchors: (parsed.anchors ?? []).map((a) => ({ id: a.id, kind: a.kind, gate: a.gate ?? null, status: a.status, ms: a.ms, ...(a.reason ? { reason: a.reason } : {}), ...(a.deltas ? { deltas: a.deltas } : {}) })),
+        cannotDecide: parsed.cannotDecide ?? [],
+        violations: (parsed.violations ?? []).map((v) => ({ code: v.code, message: `${v.id}: ${v.message}` })),
       }
     }
     return { verdict: parsed.exit === 0 ? 'PASS' : parsed.exit === 1 ? 'FAIL' : parsed.exit === 2 ? 'CANNOT-DECIDE' : 'CONTRACT', violations: parsed.violations ?? [], pending: parsed.pending ?? [] }
@@ -193,23 +232,45 @@ function scanDocLinks(root, layout) {
 
 function fmtMs(ms) { return ms === null || ms === undefined ? '-' : `${(ms / 1000).toFixed(1)}s` }
 
+function rowDetail(r) {
+  const s = r.summary
+  if (r.status === 'PENDING') return `— ${r.reason}`
+  if (r.status === 'CANNOT-DECIDE') {
+    if (s?.cannotDecide?.length) return `— ${s.cannotDecide[0]}`
+    if (s?.pendingItems?.length) return `— ${s.parity?.pending ?? s.pendingItems.length} PENDING requirement(s); first: ${s.pendingItems[0]}`
+    if (s?.parity) return `— ${s.parity.implemented} implemented, ${s.parity.deleted} deleted, ${s.parity.pending} pending, ${s.parity.violations} violation(s)`
+    if (s?.pending?.length) return `— ${s.pending.length} pending item(s)`
+    return `— ${r.reason ?? 'cannot decide'}`
+  }
+  if (r.status === 'PASS') {
+    if (s?.mutations) return `— ${s.mutations.killed}/${s.mutations.anchors} anchors killed in ${(s.mutations.totalMs / 1000).toFixed(1)}s`
+    if (s?.parity) return `— ${s.parity.implemented} implemented, ${s.parity.deleted} deleted, ${s.parity.pending} pending, ${s.parity.violations} violation(s)`
+    if (s?.anchors) return `— rc.2 anchors ${s.anchors.source} (${s.anchors.checks} live checks); rows ${s.rows?.all ?? '?'}/${s.rows?.host ?? '?'}; client envelope=${s.client?.envelope}`
+    return `— ${s?.violations?.length ?? 0} violation(s), ${s?.pending?.length ?? 0} pending section(s)`
+  }
+  const base = `— ${s?.violations?.length ?? 0} violation(s)`
+  if (s?.parity) return `${base}; ${s.parity.implemented} implemented, ${s.parity.deleted} deleted, ${s.parity.pending} pending`
+  if (s?.mutations) return `${base}; ${s.mutations.killed}/${s.mutations.anchors} anchors killed`
+  return `${base}${r.reason ? `; ${r.reason}` : ''}`
+}
+
 function printReport(report) {
   console.log(`\nrun-gates root=${report.root} layout=${report.layout} registry=${report.registry} lanes=${report.filter.lanes.join(',') || 'all'} rows=${report.filter.only.join(',') || 'all'}`)
   for (const r of report.rows) {
-    const detail = r.status === 'PENDING'
-      ? `— ${r.reason}`
-      : r.status === 'CANNOT-DECIDE'
-        ? `— ${(r.summary?.cannotDecide ?? [])[0] ?? r.reason ?? 'cannot decide'}`
-        : r.status === 'PASS'
-          ? `— ${r.summary?.violations?.length ?? 0} violation(s), ${r.summary?.pending?.length ?? 0} pending section(s)`
-          : `— ${r.summary?.violations?.length ?? 0} violation(s)${r.reason ? `; ${r.reason}` : ''}`
-    console.log(`  [${r.status.padEnd(13)}] ${r.id} ${r.name.padEnd(24)} exit=${String(r.exit ?? '-').padStart(2)} ${fmtMs(r.ms).padStart(6)} ${detail}`)
+    console.log(`  [${r.status.padEnd(13)}] ${r.id} ${r.name.padEnd(24)} exit=${String(r.exit ?? '-').padStart(2)} ${fmtMs(r.ms).padStart(6)} ${rowDetail(r)}`)
     if (r.status === 'CANNOT-DECIDE' && r.summary?.cannotDecide?.length) {
       for (const c of r.summary.cannotDecide) console.log(`      - cannot-decide: ${c}`)
     }
     if (r.summary?.violations?.length) {
       for (const v of r.summary.violations.slice(0, 12)) console.log(`      - [${v.code}] ${v.file ? `${v.file}${v.line ? `:${v.line}` : ''}: ` : ''}${v.message}`)
       if (r.summary.violations.length > 12) console.log(`      ... ${r.summary.violations.length - 12} more`)
+    }
+    if (r.summary?.pendingItems?.length) {
+      for (const p of r.summary.pendingItems.slice(0, 8)) console.log(`      - pending: ${p}`)
+      if (r.summary.pendingItems.length > 8) console.log(`      ... ${r.summary.pendingItems.length - 8} more pending requirement(s)`)
+    }
+    if (r.summary?.anchors?.length && r.status !== 'PASS') {
+      for (const a of r.summary.anchors.filter((x) => x.status !== 'killed').slice(0, 8)) console.log(`      - anchor ${a.id}: ${a.reason ?? a.status}`)
     }
   }
   console.log('  steps:')
@@ -237,6 +298,9 @@ function main() {
     console.log('Usage: node packages/scripts/run-gates.mjs [--root <tree>] [--typescript <path>] [--json] [--json-out <path>] [--lane <name>] [--only G01,G02] [--allow-pending] [--skip-tests] [--skip-doc-links] [--list]')
     console.log('G01–G12 registry: packages/scripts/gates.json. PENDING rows are never treated as PASS; default exit 2 when incomplete.')
     console.log('G01 requires TypeScript AST: --typescript <path> is forwarded to runners; DSH_EVOLUTION_TYPESCRIPT is inherited from env. No TS => G01 CANNOT-DECIDE exit 2 (never PASS; --allow-pending does not relax it).')
+    console.log('G05: set DSH_EVOLUTION_PLATFORM=<rc2 packages dir> to re-verify the frozen rc.2 anchors against a live rc.2 tree (default: frozen anchors; absent G3/G4-UI surfaces are printed as DEFERRED).')
+    console.log('G06: PENDING parity requirements => CANNOT-DECIDE exit 2; partial surfaces / broken registry entries => FAIL exit 1; --allow-pending relaxes neither.')
+    console.log('G07: 29 mutation anchors run on a temp copy under the OS temp dir (row timeout 360s; no repo writes).')
     return 0
   }
   const root = values.root ? resolve(values.root) : findRepoRoot(resolve(SCRIPTS_DIR, '..'))

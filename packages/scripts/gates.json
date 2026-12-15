@@ -7,7 +7,7 @@
     "fail": 1,
     "cannotDecide": 2,
     "contract": 3,
-    "note": "0 = evaluated and invariant holds; 1 = evaluated and violated; 2 = cannot-decide/incomplete (PENDING rows; never green); 3 = registry/runner/harness contract error. run-gates --allow-pending only relaxes exit 2 for local development; FAIL is never relaxed."
+    "note": "0 = evaluated and invariant holds; 1 = evaluated and violated; 2 = cannot-decide/incomplete (PENDING rows or PENDING requirements inside a runner such as G06; never green); 3 = registry/runner/harness contract error. run-gates --allow-pending only relaxes exit 2 for PENDING rows/steps in local development; FAIL and CANNOT-DECIDE (including G06 PENDING requirements) are never relaxed."
   },
   "rows": [
     {
@@ -55,27 +55,31 @@
       "name": "verify-platform-contract",
       "runner": "verify-platform-contract.mjs",
       "lanes": ["ci-static", "ci-unit"],
-      "status": "pending",
-      "purpose": "only public platform APIs: private fields/ctx cache/module-scope registration/raw events/approval/userQuestions/subagent/provider/settings/configForms/client raw fetch/host no client; stage-0 probe results; next-rc anchors",
-      "pendingReason": "platform adapters/rows/client do not exist yet (G4); the @deepseek-ai import boundary and platform->kernel lock whitelist are enforced now by G02 import-matrix/platform rules"
+      "status": "implemented",
+      "maturity": "implemented (G5): 3-package manifest/rows/client/public-API contract vs rc.2; frozen rc.2 anchors + optional `--platform <rc2 packages>` live re-verification; G3/G4-UI surfaces absent today are reported as DEFERRED, never claimed green",
+      "purpose": "3-package manifest/dsh.bundle/dsh.client/exports/files/engines/dependency cohort, 12-row capabilities + row modules + both bundle patches (names/disabled guard/config), single client entry + __ModuleLoader__ envelope, public-API-only discipline (private fields/ctx cache/module-scope/raw events/approval/userQuestions/subagent/provider/configForms/second param table/client raw fetch/host no client), rc.2 contract anchors vs platform-line",
+      "pendingReason": null
     },
     {
       "id": "G06",
       "name": "verify-parity",
       "runner": "verify-parity.mjs",
       "lanes": ["ci-static", "ci-release"],
-      "status": "pending",
-      "purpose": "C1/C2/C3 macro-function parity assertions (commands/actions/routes/rows/settings/locale), target manifest checks, evidence+deletion gate",
-      "pendingReason": "1.0 target manifest (capabilities/rows/settings/commands) is not built yet (G2/G4); evidence entries cannot be attached before implementations exist"
+      "status": "implemented",
+      "maturity": "implemented (G5): auditable C1/C2 requirement registry (360 items) evaluated against the live tree; 337 implemented + 7 equivalent (incl. DCR-G3-4 old D12 stats→overview, DCR-G3-5 migrate.state NOT_SUPPORTED shim→migrate home, 5 workbench-tab→view equivalents) + 16 deleted + 0 pending + 0 violations → PASS on the G5 snapshot; PENDING requirements still force exit 2 (never fake PASS), partial surfaces FAIL (exit 1)",
+      "purpose": "C1/C2 parity: 29 /evolution commands, /graph + /skill-domain, 5 model tools, 13 skill_manage actions, 2 exact v1 routes + 20 old→v1 op map, 32 old loader rows + 12 old namespaces → target maps, 41 old row/config switches → target config keys/defaults, 99 params + 36 extras, 26 legacy E-3xx error codes + single ERROR_CODES authority, 3x8 locale meta + 8-language UI copy + 44 E3 copy, 8→7 settings cards, 5 workbench tabs, 12 target rows/install/config",
+      "pendingReason": null
     },
     {
       "id": "G07",
       "name": "verify-mutations",
       "runner": "verify-mutations.mjs",
       "lanes": ["ci-unit"],
-      "status": "pending",
-      "purpose": "<=30 kernel/core invariant mutation anchors on stable interfaces/pure functions (idempotency/CAS/rollback/dirty-heal/external edit/path escape/single-flight); no volatile data anchors",
-      "pendingReason": "mutation anchors and their runner are not built yet (G3+); kernel tests and the verified budget/structure gates exist"
+      "status": "implemented",
+      "maturity": "implemented (G5): 29 anchors (19 behaviour/invariant + 10 gate) on lab copies; each mutation must turn the anchored test/gate red; no-op/bad anchor fails; `--self-test` proves the engine flags non-killing anchors",
+      "purpose": "<=30 invariant mutation anchors replacing the old 60 anchors/44 exemptions: kernel CAS/STALE, dirty-block/heal, external-edit import, symlink escape, run single-flight, own-PID lock, evidence READ_REQUIRED/STALE, protection, threat, extract approval/CS-11, archive markers, provider publish filter, search default limit, SkillDoc BOM, memory noop, migrate backup/ACTIVATE allowlists + G01/G02/G03/G04/G05 gate mutations (F1/F2/F3/F4, freshness, expiry single registry, platform client declaration)",
+      "pendingReason": null,
+      "timeoutMs": 360000
     },
     {
       "id": "G08",
@@ -84,7 +88,7 @@
       "lanes": ["ci-release"],
       "status": "pending",
       "purpose": "release artifacts closure: tag CI producer = download consumer; 3 tarballs; platform line/cohort/engines consistent",
-      "pendingReason": "release workflow/scripts for the 3-package 1.0 layout are not built yet (G4/G5)"
+      "pendingReason": "release phase (G6) not reached: no 1.0.0 release CI run/tarballs/cohort artifacts exist yet; runner not built"
     },
     {
       "id": "G09",
@@ -93,7 +97,7 @@
       "lanes": ["ci-release"],
       "status": "pending",
       "purpose": "registry bytes = packed bytes; fresh registry profile installs all 12 rows / host 8 rows; host does not load client",
-      "pendingReason": "requires publish + fresh-profile harness (G5); not runnable pre-release"
+      "pendingReason": "release phase (G6) not reached: needs the 3 packages published to the registry + a fresh-profile install (post-publish job); runner not built"
     },
     {
       "id": "G10",
@@ -102,7 +106,7 @@
       "lanes": ["ci-release"],
       "status": "pending",
       "purpose": "tag binds to the measured commit; tag->commit peel; measured commit is an ancestor; evidence-only diff",
-      "pendingReason": "tag CI / evidence chain is not built yet (G5)"
+      "pendingReason": "release phase (G6) not reached: needs the v1.0.0 tag + measured-commit evidence chain produced at release; runner not built"
     },
     {
       "id": "G11",
@@ -111,7 +115,7 @@
       "lanes": ["ci-release"],
       "status": "pending",
       "purpose": "release-evidence schema v2: 12-row ledger all green, parity 0 blocked, migration dry-run/rollback/hash, fresh profile, desktop+web real machine, engines, tag, independent review",
-      "pendingReason": "evidence schema/assemble/recompute scripts are not built yet (G5)"
+      "pendingReason": "release phase (G6) not reached: release-evidence schema v2 is assembled from the release CI run (12-row ledger, migration report, fresh profile, desktop+Web real-machine logs, independent review); runner not built"
     },
     {
       "id": "G12",
@@ -120,7 +124,7 @@
       "lanes": ["ci-release"],
       "status": "pending",
       "purpose": "independent review record: reviewer != authors, 7 axes (budget/structure/parity/platform-contract/migration/real-machine/release), per-item pass + evidence",
-      "pendingReason": "release review record is produced before 1.0.0 release (G5)"
+      "pendingReason": "release phase (G6) not reached: the independent (non-author) 7-axis review record is produced before the 1.0.0 release; runner not built"
     }
   ],
   "steps": [

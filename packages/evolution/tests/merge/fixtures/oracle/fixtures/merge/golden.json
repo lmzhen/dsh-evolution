@@ -1,0 +1,1048 @@
+{
+  "version": 1,
+  "corpus": "fixtures/merge/skills",
+  "skillCount": 19,
+  "pairCount": 171,
+  "positive": [
+    {
+      "a": "deploy-service",
+      "b": "deploy-alpha",
+      "pairKey": "deploy-alpha\u0000deploy-service",
+      "rationale": "Umbrella and its child: shared deploy-common reference and explicit \"Part of the deploy-service umbrella\" body mention."
+    },
+    {
+      "a": "deploy-service",
+      "b": "deploy-beta",
+      "pairKey": "deploy-beta\u0000deploy-service",
+      "rationale": "Umbrella and its child: shared deploy-common reference and explicit \"Part of the deploy-service umbrella\" body mention."
+    },
+    {
+      "a": "pdf-export",
+      "b": "pdf-export-tool",
+      "pairKey": "pdf-export\u0000pdf-export-tool",
+      "rationale": "Alias duplicate: identical description, body and options; only the name differs."
+    },
+    {
+      "a": "image-resize",
+      "b": "image-thumbnail",
+      "pairKey": "image-resize\u0000image-thumbnail",
+      "rationale": "Complementary image pipeline skills: upload -> resize -> thumbnail, overlapping vocabulary."
+    },
+    {
+      "a": "release-notes",
+      "b": "changelog-writer",
+      "pairKey": "changelog-writer\u0000release-notes",
+      "rationale": "Renamed duplicate: identical body and shared release-process reference; name differs."
+    },
+    {
+      "a": "api-testing",
+      "b": "api-contract-test",
+      "pairKey": "api-contract-test\u0000api-testing",
+      "rationale": "Complementary API test skills: behaviour tests vs contract validation; explicit cross mention."
+    },
+    {
+      "a": "sql-migration",
+      "b": "db-schema-migrate",
+      "pairKey": "db-schema-migrate\u0000sql-migration",
+      "rationale": "Same migration workflow: shared sql-migrations reference and schema-version vocabulary."
+    },
+    {
+      "a": "browser-session",
+      "b": "browser-login",
+      "pairKey": "browser-login\u0000browser-session",
+      "rationale": "Parent/child browser automation: session state and login flow share session-state reference."
+    },
+    {
+      "a": "memory-curation",
+      "b": "memory-dedupe",
+      "pairKey": "memory-curation\u0000memory-dedupe",
+      "rationale": "Curate vs dedupe memory: shared memory-rules reference and overlapping memory vocabulary."
+    }
+  ],
+  "negative": [
+    {
+      "a": "api-contract-test",
+      "b": "browser-login",
+      "pairKey": "api-contract-test\u0000browser-login",
+      "hard": false
+    },
+    {
+      "a": "api-contract-test",
+      "b": "browser-session",
+      "pairKey": "api-contract-test\u0000browser-session",
+      "hard": true
+    },
+    {
+      "a": "api-contract-test",
+      "b": "changelog-writer",
+      "pairKey": "api-contract-test\u0000changelog-writer",
+      "hard": false
+    },
+    {
+      "a": "api-contract-test",
+      "b": "db-schema-migrate",
+      "pairKey": "api-contract-test\u0000db-schema-migrate",
+      "hard": false
+    },
+    {
+      "a": "api-contract-test",
+      "b": "deploy-alpha",
+      "pairKey": "api-contract-test\u0000deploy-alpha",
+      "hard": false
+    },
+    {
+      "a": "api-contract-test",
+      "b": "deploy-beta",
+      "pairKey": "api-contract-test\u0000deploy-beta",
+      "hard": false
+    },
+    {
+      "a": "api-contract-test",
+      "b": "deploy-service",
+      "pairKey": "api-contract-test\u0000deploy-service",
+      "hard": false
+    },
+    {
+      "a": "api-contract-test",
+      "b": "image-resize",
+      "pairKey": "api-contract-test\u0000image-resize",
+      "hard": false
+    },
+    {
+      "a": "api-contract-test",
+      "b": "image-thumbnail",
+      "pairKey": "api-contract-test\u0000image-thumbnail",
+      "hard": false
+    },
+    {
+      "a": "api-contract-test",
+      "b": "memory-curation",
+      "pairKey": "api-contract-test\u0000memory-curation",
+      "hard": false
+    },
+    {
+      "a": "api-contract-test",
+      "b": "memory-dedupe",
+      "pairKey": "api-contract-test\u0000memory-dedupe",
+      "hard": false
+    },
+    {
+      "a": "api-contract-test",
+      "b": "pdf-export",
+      "pairKey": "api-contract-test\u0000pdf-export",
+      "hard": false
+    },
+    {
+      "a": "api-contract-test",
+      "b": "pdf-export-tool",
+      "pairKey": "api-contract-test\u0000pdf-export-tool",
+      "hard": false
+    },
+    {
+      "a": "api-contract-test",
+      "b": "release-checklist",
+      "pairKey": "api-contract-test\u0000release-checklist",
+      "hard": false
+    },
+    {
+      "a": "api-contract-test",
+      "b": "release-notes",
+      "pairKey": "api-contract-test\u0000release-notes",
+      "hard": false
+    },
+    {
+      "a": "api-contract-test",
+      "b": "sql-migration",
+      "pairKey": "api-contract-test\u0000sql-migration",
+      "hard": false
+    },
+    {
+      "a": "api-contract-test",
+      "b": "sql-query-optimize",
+      "pairKey": "api-contract-test\u0000sql-query-optimize",
+      "hard": false
+    },
+    {
+      "a": "api-testing",
+      "b": "browser-login",
+      "pairKey": "api-testing\u0000browser-login",
+      "hard": true
+    },
+    {
+      "a": "api-testing",
+      "b": "browser-session",
+      "pairKey": "api-testing\u0000browser-session",
+      "hard": false
+    },
+    {
+      "a": "api-testing",
+      "b": "changelog-writer",
+      "pairKey": "api-testing\u0000changelog-writer",
+      "hard": false
+    },
+    {
+      "a": "api-testing",
+      "b": "db-schema-migrate",
+      "pairKey": "api-testing\u0000db-schema-migrate",
+      "hard": false
+    },
+    {
+      "a": "api-testing",
+      "b": "deploy-alpha",
+      "pairKey": "api-testing\u0000deploy-alpha",
+      "hard": false
+    },
+    {
+      "a": "api-testing",
+      "b": "deploy-beta",
+      "pairKey": "api-testing\u0000deploy-beta",
+      "hard": false
+    },
+    {
+      "a": "api-testing",
+      "b": "deploy-service",
+      "pairKey": "api-testing\u0000deploy-service",
+      "hard": false
+    },
+    {
+      "a": "api-testing",
+      "b": "image-resize",
+      "pairKey": "api-testing\u0000image-resize",
+      "hard": false
+    },
+    {
+      "a": "api-testing",
+      "b": "image-thumbnail",
+      "pairKey": "api-testing\u0000image-thumbnail",
+      "hard": false
+    },
+    {
+      "a": "api-testing",
+      "b": "memory-curation",
+      "pairKey": "api-testing\u0000memory-curation",
+      "hard": false
+    },
+    {
+      "a": "api-testing",
+      "b": "memory-dedupe",
+      "pairKey": "api-testing\u0000memory-dedupe",
+      "hard": false
+    },
+    {
+      "a": "api-testing",
+      "b": "pdf-export",
+      "pairKey": "api-testing\u0000pdf-export",
+      "hard": false
+    },
+    {
+      "a": "api-testing",
+      "b": "pdf-export-tool",
+      "pairKey": "api-testing\u0000pdf-export-tool",
+      "hard": false
+    },
+    {
+      "a": "api-testing",
+      "b": "release-checklist",
+      "pairKey": "api-testing\u0000release-checklist",
+      "hard": false
+    },
+    {
+      "a": "api-testing",
+      "b": "release-notes",
+      "pairKey": "api-testing\u0000release-notes",
+      "hard": false
+    },
+    {
+      "a": "api-testing",
+      "b": "sql-migration",
+      "pairKey": "api-testing\u0000sql-migration",
+      "hard": false
+    },
+    {
+      "a": "api-testing",
+      "b": "sql-query-optimize",
+      "pairKey": "api-testing\u0000sql-query-optimize",
+      "hard": false
+    },
+    {
+      "a": "browser-login",
+      "b": "changelog-writer",
+      "pairKey": "browser-login\u0000changelog-writer",
+      "hard": false
+    },
+    {
+      "a": "browser-login",
+      "b": "db-schema-migrate",
+      "pairKey": "browser-login\u0000db-schema-migrate",
+      "hard": false
+    },
+    {
+      "a": "browser-login",
+      "b": "deploy-alpha",
+      "pairKey": "browser-login\u0000deploy-alpha",
+      "hard": false
+    },
+    {
+      "a": "browser-login",
+      "b": "deploy-beta",
+      "pairKey": "browser-login\u0000deploy-beta",
+      "hard": false
+    },
+    {
+      "a": "browser-login",
+      "b": "deploy-service",
+      "pairKey": "browser-login\u0000deploy-service",
+      "hard": false
+    },
+    {
+      "a": "browser-login",
+      "b": "image-resize",
+      "pairKey": "browser-login\u0000image-resize",
+      "hard": false
+    },
+    {
+      "a": "browser-login",
+      "b": "image-thumbnail",
+      "pairKey": "browser-login\u0000image-thumbnail",
+      "hard": false
+    },
+    {
+      "a": "browser-login",
+      "b": "memory-curation",
+      "pairKey": "browser-login\u0000memory-curation",
+      "hard": false
+    },
+    {
+      "a": "browser-login",
+      "b": "memory-dedupe",
+      "pairKey": "browser-login\u0000memory-dedupe",
+      "hard": false
+    },
+    {
+      "a": "browser-login",
+      "b": "pdf-export",
+      "pairKey": "browser-login\u0000pdf-export",
+      "hard": false
+    },
+    {
+      "a": "browser-login",
+      "b": "pdf-export-tool",
+      "pairKey": "browser-login\u0000pdf-export-tool",
+      "hard": false
+    },
+    {
+      "a": "browser-login",
+      "b": "release-checklist",
+      "pairKey": "browser-login\u0000release-checklist",
+      "hard": false
+    },
+    {
+      "a": "browser-login",
+      "b": "release-notes",
+      "pairKey": "browser-login\u0000release-notes",
+      "hard": false
+    },
+    {
+      "a": "browser-login",
+      "b": "sql-migration",
+      "pairKey": "browser-login\u0000sql-migration",
+      "hard": false
+    },
+    {
+      "a": "browser-login",
+      "b": "sql-query-optimize",
+      "pairKey": "browser-login\u0000sql-query-optimize",
+      "hard": false
+    },
+    {
+      "a": "browser-session",
+      "b": "changelog-writer",
+      "pairKey": "browser-session\u0000changelog-writer",
+      "hard": false
+    },
+    {
+      "a": "browser-session",
+      "b": "db-schema-migrate",
+      "pairKey": "browser-session\u0000db-schema-migrate",
+      "hard": false
+    },
+    {
+      "a": "browser-session",
+      "b": "deploy-alpha",
+      "pairKey": "browser-session\u0000deploy-alpha",
+      "hard": false
+    },
+    {
+      "a": "browser-session",
+      "b": "deploy-beta",
+      "pairKey": "browser-session\u0000deploy-beta",
+      "hard": false
+    },
+    {
+      "a": "browser-session",
+      "b": "deploy-service",
+      "pairKey": "browser-session\u0000deploy-service",
+      "hard": false
+    },
+    {
+      "a": "browser-session",
+      "b": "image-resize",
+      "pairKey": "browser-session\u0000image-resize",
+      "hard": false
+    },
+    {
+      "a": "browser-session",
+      "b": "image-thumbnail",
+      "pairKey": "browser-session\u0000image-thumbnail",
+      "hard": false
+    },
+    {
+      "a": "browser-session",
+      "b": "memory-curation",
+      "pairKey": "browser-session\u0000memory-curation",
+      "hard": false
+    },
+    {
+      "a": "browser-session",
+      "b": "memory-dedupe",
+      "pairKey": "browser-session\u0000memory-dedupe",
+      "hard": false
+    },
+    {
+      "a": "browser-session",
+      "b": "pdf-export",
+      "pairKey": "browser-session\u0000pdf-export",
+      "hard": false
+    },
+    {
+      "a": "browser-session",
+      "b": "pdf-export-tool",
+      "pairKey": "browser-session\u0000pdf-export-tool",
+      "hard": false
+    },
+    {
+      "a": "browser-session",
+      "b": "release-checklist",
+      "pairKey": "browser-session\u0000release-checklist",
+      "hard": false
+    },
+    {
+      "a": "browser-session",
+      "b": "release-notes",
+      "pairKey": "browser-session\u0000release-notes",
+      "hard": false
+    },
+    {
+      "a": "browser-session",
+      "b": "sql-migration",
+      "pairKey": "browser-session\u0000sql-migration",
+      "hard": false
+    },
+    {
+      "a": "browser-session",
+      "b": "sql-query-optimize",
+      "pairKey": "browser-session\u0000sql-query-optimize",
+      "hard": false
+    },
+    {
+      "a": "changelog-writer",
+      "b": "db-schema-migrate",
+      "pairKey": "changelog-writer\u0000db-schema-migrate",
+      "hard": false
+    },
+    {
+      "a": "changelog-writer",
+      "b": "deploy-alpha",
+      "pairKey": "changelog-writer\u0000deploy-alpha",
+      "hard": false
+    },
+    {
+      "a": "changelog-writer",
+      "b": "deploy-beta",
+      "pairKey": "changelog-writer\u0000deploy-beta",
+      "hard": false
+    },
+    {
+      "a": "changelog-writer",
+      "b": "deploy-service",
+      "pairKey": "changelog-writer\u0000deploy-service",
+      "hard": false
+    },
+    {
+      "a": "changelog-writer",
+      "b": "image-resize",
+      "pairKey": "changelog-writer\u0000image-resize",
+      "hard": false
+    },
+    {
+      "a": "changelog-writer",
+      "b": "image-thumbnail",
+      "pairKey": "changelog-writer\u0000image-thumbnail",
+      "hard": false
+    },
+    {
+      "a": "changelog-writer",
+      "b": "memory-curation",
+      "pairKey": "changelog-writer\u0000memory-curation",
+      "hard": false
+    },
+    {
+      "a": "changelog-writer",
+      "b": "memory-dedupe",
+      "pairKey": "changelog-writer\u0000memory-dedupe",
+      "hard": false
+    },
+    {
+      "a": "changelog-writer",
+      "b": "pdf-export",
+      "pairKey": "changelog-writer\u0000pdf-export",
+      "hard": false
+    },
+    {
+      "a": "changelog-writer",
+      "b": "pdf-export-tool",
+      "pairKey": "changelog-writer\u0000pdf-export-tool",
+      "hard": false
+    },
+    {
+      "a": "changelog-writer",
+      "b": "release-checklist",
+      "pairKey": "changelog-writer\u0000release-checklist",
+      "hard": true
+    },
+    {
+      "a": "changelog-writer",
+      "b": "sql-migration",
+      "pairKey": "changelog-writer\u0000sql-migration",
+      "hard": false
+    },
+    {
+      "a": "changelog-writer",
+      "b": "sql-query-optimize",
+      "pairKey": "changelog-writer\u0000sql-query-optimize",
+      "hard": false
+    },
+    {
+      "a": "db-schema-migrate",
+      "b": "deploy-alpha",
+      "pairKey": "db-schema-migrate\u0000deploy-alpha",
+      "hard": false
+    },
+    {
+      "a": "db-schema-migrate",
+      "b": "deploy-beta",
+      "pairKey": "db-schema-migrate\u0000deploy-beta",
+      "hard": false
+    },
+    {
+      "a": "db-schema-migrate",
+      "b": "deploy-service",
+      "pairKey": "db-schema-migrate\u0000deploy-service",
+      "hard": false
+    },
+    {
+      "a": "db-schema-migrate",
+      "b": "image-resize",
+      "pairKey": "db-schema-migrate\u0000image-resize",
+      "hard": false
+    },
+    {
+      "a": "db-schema-migrate",
+      "b": "image-thumbnail",
+      "pairKey": "db-schema-migrate\u0000image-thumbnail",
+      "hard": false
+    },
+    {
+      "a": "db-schema-migrate",
+      "b": "memory-curation",
+      "pairKey": "db-schema-migrate\u0000memory-curation",
+      "hard": false
+    },
+    {
+      "a": "db-schema-migrate",
+      "b": "memory-dedupe",
+      "pairKey": "db-schema-migrate\u0000memory-dedupe",
+      "hard": false
+    },
+    {
+      "a": "db-schema-migrate",
+      "b": "pdf-export",
+      "pairKey": "db-schema-migrate\u0000pdf-export",
+      "hard": false
+    },
+    {
+      "a": "db-schema-migrate",
+      "b": "pdf-export-tool",
+      "pairKey": "db-schema-migrate\u0000pdf-export-tool",
+      "hard": false
+    },
+    {
+      "a": "db-schema-migrate",
+      "b": "release-checklist",
+      "pairKey": "db-schema-migrate\u0000release-checklist",
+      "hard": false
+    },
+    {
+      "a": "db-schema-migrate",
+      "b": "release-notes",
+      "pairKey": "db-schema-migrate\u0000release-notes",
+      "hard": false
+    },
+    {
+      "a": "db-schema-migrate",
+      "b": "sql-query-optimize",
+      "pairKey": "db-schema-migrate\u0000sql-query-optimize",
+      "hard": true
+    },
+    {
+      "a": "deploy-alpha",
+      "b": "deploy-beta",
+      "pairKey": "deploy-alpha\u0000deploy-beta",
+      "hard": true
+    },
+    {
+      "a": "deploy-alpha",
+      "b": "image-resize",
+      "pairKey": "deploy-alpha\u0000image-resize",
+      "hard": false
+    },
+    {
+      "a": "deploy-alpha",
+      "b": "image-thumbnail",
+      "pairKey": "deploy-alpha\u0000image-thumbnail",
+      "hard": false
+    },
+    {
+      "a": "deploy-alpha",
+      "b": "memory-curation",
+      "pairKey": "deploy-alpha\u0000memory-curation",
+      "hard": false
+    },
+    {
+      "a": "deploy-alpha",
+      "b": "memory-dedupe",
+      "pairKey": "deploy-alpha\u0000memory-dedupe",
+      "hard": false
+    },
+    {
+      "a": "deploy-alpha",
+      "b": "pdf-export",
+      "pairKey": "deploy-alpha\u0000pdf-export",
+      "hard": false
+    },
+    {
+      "a": "deploy-alpha",
+      "b": "pdf-export-tool",
+      "pairKey": "deploy-alpha\u0000pdf-export-tool",
+      "hard": false
+    },
+    {
+      "a": "deploy-alpha",
+      "b": "release-checklist",
+      "pairKey": "deploy-alpha\u0000release-checklist",
+      "hard": false
+    },
+    {
+      "a": "deploy-alpha",
+      "b": "release-notes",
+      "pairKey": "deploy-alpha\u0000release-notes",
+      "hard": false
+    },
+    {
+      "a": "deploy-alpha",
+      "b": "sql-migration",
+      "pairKey": "deploy-alpha\u0000sql-migration",
+      "hard": false
+    },
+    {
+      "a": "deploy-alpha",
+      "b": "sql-query-optimize",
+      "pairKey": "deploy-alpha\u0000sql-query-optimize",
+      "hard": false
+    },
+    {
+      "a": "deploy-beta",
+      "b": "image-resize",
+      "pairKey": "deploy-beta\u0000image-resize",
+      "hard": false
+    },
+    {
+      "a": "deploy-beta",
+      "b": "image-thumbnail",
+      "pairKey": "deploy-beta\u0000image-thumbnail",
+      "hard": false
+    },
+    {
+      "a": "deploy-beta",
+      "b": "memory-curation",
+      "pairKey": "deploy-beta\u0000memory-curation",
+      "hard": false
+    },
+    {
+      "a": "deploy-beta",
+      "b": "memory-dedupe",
+      "pairKey": "deploy-beta\u0000memory-dedupe",
+      "hard": false
+    },
+    {
+      "a": "deploy-beta",
+      "b": "pdf-export",
+      "pairKey": "deploy-beta\u0000pdf-export",
+      "hard": false
+    },
+    {
+      "a": "deploy-beta",
+      "b": "pdf-export-tool",
+      "pairKey": "deploy-beta\u0000pdf-export-tool",
+      "hard": false
+    },
+    {
+      "a": "deploy-beta",
+      "b": "release-checklist",
+      "pairKey": "deploy-beta\u0000release-checklist",
+      "hard": false
+    },
+    {
+      "a": "deploy-beta",
+      "b": "release-notes",
+      "pairKey": "deploy-beta\u0000release-notes",
+      "hard": false
+    },
+    {
+      "a": "deploy-beta",
+      "b": "sql-migration",
+      "pairKey": "deploy-beta\u0000sql-migration",
+      "hard": false
+    },
+    {
+      "a": "deploy-beta",
+      "b": "sql-query-optimize",
+      "pairKey": "deploy-beta\u0000sql-query-optimize",
+      "hard": false
+    },
+    {
+      "a": "deploy-service",
+      "b": "image-resize",
+      "pairKey": "deploy-service\u0000image-resize",
+      "hard": false
+    },
+    {
+      "a": "deploy-service",
+      "b": "image-thumbnail",
+      "pairKey": "deploy-service\u0000image-thumbnail",
+      "hard": false
+    },
+    {
+      "a": "deploy-service",
+      "b": "memory-curation",
+      "pairKey": "deploy-service\u0000memory-curation",
+      "hard": false
+    },
+    {
+      "a": "deploy-service",
+      "b": "memory-dedupe",
+      "pairKey": "deploy-service\u0000memory-dedupe",
+      "hard": false
+    },
+    {
+      "a": "deploy-service",
+      "b": "pdf-export",
+      "pairKey": "deploy-service\u0000pdf-export",
+      "hard": false
+    },
+    {
+      "a": "deploy-service",
+      "b": "pdf-export-tool",
+      "pairKey": "deploy-service\u0000pdf-export-tool",
+      "hard": false
+    },
+    {
+      "a": "deploy-service",
+      "b": "release-checklist",
+      "pairKey": "deploy-service\u0000release-checklist",
+      "hard": false
+    },
+    {
+      "a": "deploy-service",
+      "b": "release-notes",
+      "pairKey": "deploy-service\u0000release-notes",
+      "hard": false
+    },
+    {
+      "a": "deploy-service",
+      "b": "sql-migration",
+      "pairKey": "deploy-service\u0000sql-migration",
+      "hard": false
+    },
+    {
+      "a": "deploy-service",
+      "b": "sql-query-optimize",
+      "pairKey": "deploy-service\u0000sql-query-optimize",
+      "hard": false
+    },
+    {
+      "a": "image-resize",
+      "b": "memory-curation",
+      "pairKey": "image-resize\u0000memory-curation",
+      "hard": false
+    },
+    {
+      "a": "image-resize",
+      "b": "memory-dedupe",
+      "pairKey": "image-resize\u0000memory-dedupe",
+      "hard": false
+    },
+    {
+      "a": "image-resize",
+      "b": "pdf-export",
+      "pairKey": "image-resize\u0000pdf-export",
+      "hard": true
+    },
+    {
+      "a": "image-resize",
+      "b": "pdf-export-tool",
+      "pairKey": "image-resize\u0000pdf-export-tool",
+      "hard": false
+    },
+    {
+      "a": "image-resize",
+      "b": "release-checklist",
+      "pairKey": "image-resize\u0000release-checklist",
+      "hard": false
+    },
+    {
+      "a": "image-resize",
+      "b": "release-notes",
+      "pairKey": "image-resize\u0000release-notes",
+      "hard": false
+    },
+    {
+      "a": "image-resize",
+      "b": "sql-migration",
+      "pairKey": "image-resize\u0000sql-migration",
+      "hard": false
+    },
+    {
+      "a": "image-resize",
+      "b": "sql-query-optimize",
+      "pairKey": "image-resize\u0000sql-query-optimize",
+      "hard": false
+    },
+    {
+      "a": "image-thumbnail",
+      "b": "memory-curation",
+      "pairKey": "image-thumbnail\u0000memory-curation",
+      "hard": false
+    },
+    {
+      "a": "image-thumbnail",
+      "b": "memory-dedupe",
+      "pairKey": "image-thumbnail\u0000memory-dedupe",
+      "hard": false
+    },
+    {
+      "a": "image-thumbnail",
+      "b": "pdf-export",
+      "pairKey": "image-thumbnail\u0000pdf-export",
+      "hard": false
+    },
+    {
+      "a": "image-thumbnail",
+      "b": "pdf-export-tool",
+      "pairKey": "image-thumbnail\u0000pdf-export-tool",
+      "hard": true
+    },
+    {
+      "a": "image-thumbnail",
+      "b": "release-checklist",
+      "pairKey": "image-thumbnail\u0000release-checklist",
+      "hard": false
+    },
+    {
+      "a": "image-thumbnail",
+      "b": "release-notes",
+      "pairKey": "image-thumbnail\u0000release-notes",
+      "hard": false
+    },
+    {
+      "a": "image-thumbnail",
+      "b": "sql-migration",
+      "pairKey": "image-thumbnail\u0000sql-migration",
+      "hard": false
+    },
+    {
+      "a": "image-thumbnail",
+      "b": "sql-query-optimize",
+      "pairKey": "image-thumbnail\u0000sql-query-optimize",
+      "hard": false
+    },
+    {
+      "a": "memory-curation",
+      "b": "pdf-export",
+      "pairKey": "memory-curation\u0000pdf-export",
+      "hard": false
+    },
+    {
+      "a": "memory-curation",
+      "b": "pdf-export-tool",
+      "pairKey": "memory-curation\u0000pdf-export-tool",
+      "hard": false
+    },
+    {
+      "a": "memory-curation",
+      "b": "release-checklist",
+      "pairKey": "memory-curation\u0000release-checklist",
+      "hard": false
+    },
+    {
+      "a": "memory-curation",
+      "b": "release-notes",
+      "pairKey": "memory-curation\u0000release-notes",
+      "hard": false
+    },
+    {
+      "a": "memory-curation",
+      "b": "sql-migration",
+      "pairKey": "memory-curation\u0000sql-migration",
+      "hard": false
+    },
+    {
+      "a": "memory-curation",
+      "b": "sql-query-optimize",
+      "pairKey": "memory-curation\u0000sql-query-optimize",
+      "hard": false
+    },
+    {
+      "a": "memory-dedupe",
+      "b": "pdf-export",
+      "pairKey": "memory-dedupe\u0000pdf-export",
+      "hard": false
+    },
+    {
+      "a": "memory-dedupe",
+      "b": "pdf-export-tool",
+      "pairKey": "memory-dedupe\u0000pdf-export-tool",
+      "hard": false
+    },
+    {
+      "a": "memory-dedupe",
+      "b": "release-checklist",
+      "pairKey": "memory-dedupe\u0000release-checklist",
+      "hard": false
+    },
+    {
+      "a": "memory-dedupe",
+      "b": "release-notes",
+      "pairKey": "memory-dedupe\u0000release-notes",
+      "hard": false
+    },
+    {
+      "a": "memory-dedupe",
+      "b": "sql-migration",
+      "pairKey": "memory-dedupe\u0000sql-migration",
+      "hard": false
+    },
+    {
+      "a": "memory-dedupe",
+      "b": "sql-query-optimize",
+      "pairKey": "memory-dedupe\u0000sql-query-optimize",
+      "hard": false
+    },
+    {
+      "a": "pdf-export",
+      "b": "release-checklist",
+      "pairKey": "pdf-export\u0000release-checklist",
+      "hard": false
+    },
+    {
+      "a": "pdf-export",
+      "b": "release-notes",
+      "pairKey": "pdf-export\u0000release-notes",
+      "hard": false
+    },
+    {
+      "a": "pdf-export",
+      "b": "sql-migration",
+      "pairKey": "pdf-export\u0000sql-migration",
+      "hard": false
+    },
+    {
+      "a": "pdf-export",
+      "b": "sql-query-optimize",
+      "pairKey": "pdf-export\u0000sql-query-optimize",
+      "hard": false
+    },
+    {
+      "a": "pdf-export-tool",
+      "b": "release-checklist",
+      "pairKey": "pdf-export-tool\u0000release-checklist",
+      "hard": false
+    },
+    {
+      "a": "pdf-export-tool",
+      "b": "release-notes",
+      "pairKey": "pdf-export-tool\u0000release-notes",
+      "hard": false
+    },
+    {
+      "a": "pdf-export-tool",
+      "b": "sql-migration",
+      "pairKey": "pdf-export-tool\u0000sql-migration",
+      "hard": false
+    },
+    {
+      "a": "pdf-export-tool",
+      "b": "sql-query-optimize",
+      "pairKey": "pdf-export-tool\u0000sql-query-optimize",
+      "hard": false
+    },
+    {
+      "a": "release-checklist",
+      "b": "release-notes",
+      "pairKey": "release-checklist\u0000release-notes",
+      "hard": true
+    },
+    {
+      "a": "release-checklist",
+      "b": "sql-migration",
+      "pairKey": "release-checklist\u0000sql-migration",
+      "hard": false
+    },
+    {
+      "a": "release-checklist",
+      "b": "sql-query-optimize",
+      "pairKey": "release-checklist\u0000sql-query-optimize",
+      "hard": false
+    },
+    {
+      "a": "release-notes",
+      "b": "sql-migration",
+      "pairKey": "release-notes\u0000sql-migration",
+      "hard": false
+    },
+    {
+      "a": "release-notes",
+      "b": "sql-query-optimize",
+      "pairKey": "release-notes\u0000sql-query-optimize",
+      "hard": false
+    },
+    {
+      "a": "sql-migration",
+      "b": "sql-query-optimize",
+      "pairKey": "sql-migration\u0000sql-query-optimize",
+      "hard": true
+    }
+  ],
+  "hardNegativeRationale": {
+    "deploy-alpha\u0000deploy-beta": "Siblings already covered by the deploy-service umbrella; child-child is redundant noise, prefer umbrella<->child.",
+    "release-checklist\u0000release-notes": "Shares the release prefix and references/release-process.md, but notes and QA checklist are distinct purposes.",
+    "changelog-writer\u0000release-checklist": "Shares references/release-process.md only; distinct purpose.",
+    "sql-migration\u0000sql-query-optimize": "Shares the SQL prefix; schema migration vs query tuning are distinct workflows.",
+    "db-schema-migrate\u0000sql-query-optimize": "Same database domain; distinct workflows (schema versioning vs query performance).",
+    "image-resize\u0000pdf-export": "Both are document/media transforms but disjoint formats and workflows.",
+    "image-thumbnail\u0000pdf-export-tool": "Disjoint formats: PDF export vs gallery thumbnails.",
+    "api-testing\u0000browser-login": "Both touch test automation, but API tests vs browser login flows are distinct.",
+    "api-contract-test\u0000browser-session": "Both mention sessions/test infrastructure, but distinct purposes."
+  },
+  "notes": "Labels are hand-assigned by construction (9 must-candidate pairs; every other pair is negative, 9 of them hard negatives). No LLM judge is used in the gate."
+}

@@ -1,0 +1,529 @@
+/**
+ * G3 exact routes: `POST /api/evolution/v1/query` and `POST /api/evolution/v1/command` through the real
+ * runtime row (HomeKernel + G1b services), calling the registered route `fetch` directly (no host server).
+ * Covers exact path/method, the 64 KiB bounded body, validation, envelope errors, real approval
+ * flow (home.decide + preview + observeWrites), G1b writes, and typed G3 service paths. OS temp only.
+ */
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { MemoryService } from '../../src/domain/memory/memory-service.ts'
+import { SkillService } from '../../src/domain/skills/skill-service.ts'
+import { SkillWriteService } from '../../src/domain/skills/skill-write-service.ts'
+import { domainHost } from '../../src/rows/row-kit.ts'
+import { apply, type RuntimeHostWithServices } from '../../src/rows/runtime.ts'
+import { API_LIMITS, API_ROUTES } from '../../src/shared/contract.ts'
+import { EvolutionError } from '../../src/shared/errors.ts'
+import type { RouteContextLike } from '../../src/platform/routes.ts'
+
+const ROOT = join(tmpdir(), 'evolution-g3-routes')
+interface Entry { options: { id: string; config?: Record<string, unknown> } }
+interface RouteDef { path: string; methods: readonly string[]; requestBody: string; fetch: (request: Request) => Promise<Response> }
+
+class FakeCtx {
+  readonly provided = new Map<string, unknown>()
+  readonly services = new Map<string, unknown>()
+  readonly routes = new Map<string, RouteDef>()
+  readonly disposers: Array<() => void | Promise<void>> = []
+  readonly entries: Entry[]
+  readonly dshHome: string
+  constructor(entries: Entry[], dshHome: string) { this.entries = entries; this.dshHome = dshHome }
+  get(name: string): unknown {
+    if (name === 'configEditor') return { entries: () => this.entries }
+    if (name === 'profileContext') return { home: this.dshHome }
+    if (name === 'connection') return { fetch: { register: (route: RouteDef) => { this.routes.set(route.path, route); return () => { this.routes.delete(route.path) } } } }
+    if (this.provided.has(name)) return this.provided.get(name)
+    return this.services.get(name)
+  }
+  provide(name: string, value: unknown): void { this.provided.set(name, value) }
+  inject(deps: string[], callback: (scope: FakeCtx) => void): void { if (deps.every((name) => this.get(name) !== undefined)) callback(this) }
+  effect(execute: () => (() => void) | void): void { const disposer = execute(); if (typeof disposer === 'function') this.disposers.push(disposer) }
+  async dispose(): Promise<void> { for (const dispose of this.disposers.reverse()) await dispose(); this.disposers.length = 0 }
+}
+
+const baseEntries = (): Entry[] => [{ options: { id: 'skills', config: {} } }, { options: { id: 'memory', config: {} } }, { options: { id: 'review', config: {} } }, { options: { id: 'approval', config: { enabled: false, stageForeground: true } } }]
+
+async function boot(entries: Entry[] = baseEntries()): Promise<{ ctx: FakeCtx; host: RuntimeHostWithServices; dir: string }> {
+  mkdirSync(ROOT, { recursive: true })
+  const dir = mkdtempSync(join(ROOT, 'route-'))
+  const dshHome = join(dir, 'dsh')
+  mkdirSync(dshHome, { recursive: true })
+  const ctx = new FakeCtx(entries, dshHome)
+  await apply(ctx as unknown as Parameters<typeof apply>[0])
+  return { ctx, host: ctx.provided.get('evolution') as RuntimeHostWithServices, dir }
+}
+async function teardown(ctx: FakeCtx, dir: string): Promise<void> {
+  await ctx.dispose()
+  try { rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 }) } catch { /* Windows handle lag */ }
+}
+const ROUTE_PATH = 'http://localhost/api/evolution/v1'
+function route(ctx: FakeCtx, kind: 'query' | 'command'): RouteDef {
+  const def = ctx.routes.get(API_ROUTES[kind])
+  assert.ok(def !== undefined, `route ${kind} must be registered`)
+  return def
+}
+async function post(ctx: FakeCtx, kind: 'query' | 'command', body: unknown, raw?: string): Promise<{ status: number; body: Record<string, unknown>; headers: Headers }> {
+  const request = new Request(`${ROUTE_PATH}/${kind}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: raw ?? JSON.stringify(body) })
+  const response = await route(ctx, kind).fetch(request)
+  return { status: response.status, body: await response.json() as Record<string, unknown>, headers: response.headers }
+}
+async function query(ctx: FakeCtx, op: string, params?: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const result = await post(ctx, 'query', { op, ...(params === undefined ? {} : { params }) })
+  return result.body
+}
+async function command(ctx: FakeCtx, op: string, params?: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const result = await post(ctx, 'command', { op, ...(params === undefined ? {} : { params }) })
+  return result.body
+}
+function errorOf(envelope: Record<string, unknown>): { code: string; params?: Record<string, unknown> } {
+  assert.equal(envelope.ok, false, `expected failure envelope, got ${JSON.stringify(envelope).slice(0, 200)}`)
+  return envelope.error as { code: string; params?: Record<string, unknown> }
+}
+function dataOf<T = Record<string, unknown>>(envelope: Record<string, unknown>): T {
+  assert.equal(envelope.ok, true, `expected success envelope, got ${JSON.stringify(envelope).slice(0, 300)}`)
+  assert.equal(typeof envelope.rev, 'number')
+  return envelope.data as T
+}
+const skillV1 = '---\nname: demo\ndescription: A demo skill\n---\n\n# Demo\n\nBody one.\n'
+const skillV2 = '---\nname: demo\ndescription: A demo skill\n---\n\n# Demo\n\nBody two.\n'
+async function seed(host: RuntimeHostWithServices, action: 'create' | 'update', content: string): Promise<void> {
+  const result = await new SkillWriteService(domainHost(host)).execute({ args: { action, name: 'demo', content }, actor: { type: 'user' }, origin: 'command' })
+  assert.equal(result.ok, true, JSON.stringify(result))
+}
+const skillsOf = (host: RuntimeHostWithServices): SkillService => new SkillService(domainHost(host))
+function versions(host: RuntimeHostWithServices): Array<{ version: number; action: string }> {
+  const write = new SkillWriteService(domainHost(host))
+  return write.skills.versions('demo') as unknown as Array<{ version: number; action: string }>
+}
+
+test('exact routes: registration shape, method/path, bounded body, malformed input, unknown op', async () => {
+  const { ctx, dir } = await boot()
+  try {
+    assert.deepEqual([...ctx.routes.keys()].sort(), [API_ROUTES.command, API_ROUTES.query].sort())
+    assert.deepEqual([...ctx.routes.keys()], ['/api/evolution/v1/query', '/api/evolution/v1/command'])
+    for (const def of ctx.routes.values()) {
+      assert.deepEqual(def.methods, ['POST'])
+      assert.equal(def.requestBody, 'streaming')
+      assert.equal(typeof def.fetch, 'function')
+    }
+    // wrong method on a registered path → 405 + allow: POST (platform answers 404 only for unowned methods)
+    const get = await route(ctx, 'query').fetch(new Request(`${ROUTE_PATH}/query`, { method: 'GET' }))
+    assert.equal(get.status, 405)
+    assert.equal(get.headers.get('allow'), 'POST')
+    assert.equal(((await get.json()) as { error: { code: string } }).error.code, 'METHOD_NOT_ALLOWED')
+    // unknown path → 404
+    const unknownPath = await route(ctx, 'query').fetch(new Request('http://localhost/api/evolution/v1/other', { method: 'POST', body: '{}' }))
+    assert.equal(unknownPath.status, 404)
+    assert.equal(((await unknownPath.json()) as { error: { code: string } }).error.code, 'NOT_FOUND')
+    // malformed JSON → 400
+    const badJson = await post(ctx, 'query', undefined, '{not json')
+    assert.equal(badJson.status, 400)
+    assert.equal(errorOf(badJson.body).code, 'BAD_REQUEST')
+    assert.equal(errorOf(badJson.body).params?.reason, 'json-invalid')
+    // body shape: missing op, non-string op, params array
+    assert.equal((await post(ctx, 'query', {})).status, 400)
+    assert.equal(errorOf((await post(ctx, 'query', {})).body).params?.field, 'op')
+    assert.equal((await post(ctx, 'query', { op: 7 })).status, 400)
+    const arrayParams = await post(ctx, 'query', { op: 'params.view', params: [] })
+    assert.equal(arrayParams.status, 400)
+    assert.equal(errorOf(arrayParams.body).params?.field, 'params')
+    // over 64 KiB → 413 (streaming cap; content-length precheck or chunk accumulation)
+    const big = JSON.stringify({ op: 'params.view', params: { pad: 'x'.repeat(API_LIMITS.maxBodyBytes + 1024) } })
+    const tooBig = await post(ctx, 'query', undefined, big)
+    assert.equal(tooBig.status, 413)
+    assert.equal(errorOf(tooBig.body).code, 'PAYLOAD_TOO_LARGE')
+    assert.equal(errorOf(tooBig.body).params?.limit, API_LIMITS.maxBodyBytes)
+    // well-formed unknown op → 200 + error envelope (client parses body.ok uniformly)
+    const unknownOp = await post(ctx, 'query', { op: 'bogus.op' })
+    assert.equal(unknownOp.status, 200)
+    assert.equal(errorOf(unknownOp.body).code, 'UNKNOWN_OP')
+    assert.equal(errorOf(unknownOp.body).params?.op, 'bogus.op')
+    const unknownCommand = await post(ctx, 'command', { op: 'bogus.write' })
+    assert.equal(unknownCommand.status, 200)
+    assert.equal(errorOf(unknownCommand.body).code, 'UNKNOWN_OP')
+  } finally { await teardown(ctx, dir) }
+})
+
+test('query ops over real G1b read models: params/doctor/diagnostics/overview/memory/skills/history/approval/skillHealth', async () => {
+  const { ctx, host, dir } = await boot()
+  try {
+    await seed(host, 'create', skillV1)
+    await seed(host, 'update', skillV2)
+    const memory = new MemoryService(host.home, { config: host.config, now: host.now })
+    const wrote = await memory.write({ target: 'memory', operations: [{ action: 'add', facts: 'alpha memory entry' }], actor: { type: 'user' }, origin: 'command' })
+    assert.equal(wrote.ok, true)
+
+    // params.view: 99 rows from PARAM_CATALOG + live values; group filter; unknown group typed
+    const paramsData = dataOf<{ params: Array<{ id: string; group: string; tier: string; source: string; value?: unknown }>; groups: string[] }>(await query(ctx, 'params.view'))
+    assert.equal(paramsData.params.length, 99)
+    assert.ok(paramsData.groups.includes('review') && paramsData.groups.includes('deployment'))
+    const reviewOnly = dataOf<{ params: Array<{ group: string }> }>(await query(ctx, 'params.view', { group: 'review' }))
+    assert.ok(reviewOnly.params.length > 0 && reviewOnly.params.every((row) => row.group === 'review'))
+    assert.equal(errorOf(await query(ctx, 'params.view', { group: 'nope' })).code, 'UNKNOWN_GROUP')
+
+    // doctor.view / diagnostics.view: same DiagnosticsView, version 2, fixed fact/runtime keys
+    const doctor = dataOf<{ view: { schemaVersion: number; facts: Array<{ key: string }>; runtime: Array<{ key: string; detail?: string }> }; home: { homeDir: string; skills: number; revision: number }; services: Record<string, string> }>(await query(ctx, 'doctor.view'))
+    assert.equal(doctor.view.schemaVersion, 2)
+    assert.deepEqual(doctor.view.facts.map((fact) => fact.key), ['home', 'dirty', 'migration', 'lock', 'capabilities', 'services'])
+    assert.deepEqual(doctor.view.runtime.map((fact) => fact.key), ['rows', 'commands', 'routes', 'services', 'diagnostics', 'host'])
+    assert.ok(doctor.view.runtime.find((fact) => fact.key === 'routes')?.detail?.includes('query'))
+    assert.equal(doctor.home.homeDir, host.paths.homeDir)
+    assert.equal(doctor.home.skills, 1)
+    assert.equal(doctor.services.evolution, 'available')
+    const diagnostics = dataOf<{ schemaVersion: number; generatedAt: number; facts: unknown[]; runtime: unknown[] }>(await query(ctx, 'diagnostics.view'))
+    assert.equal(diagnostics.schemaVersion, 2)
+    assert.equal(diagnostics.facts.length, 6)
+    assert.equal(diagnostics.runtime.length, 6)
+
+    // overview: counts from live state; G3-backed counts stay null when their services are absent
+    const overview = dataOf<{ skills: number; memoryEntries: number; pendingApprovals: number; mergePending: number | null; healthWarn: number | null; reviewFindings: number | null }>(await query(ctx, 'overview'))
+    assert.equal(overview.skills, 1)
+    assert.equal(overview.memoryEntries, 1)
+    assert.equal(overview.pendingApprovals, 0)
+    assert.equal(overview.mergePending, null)
+    assert.equal(overview.reviewFindings, null)
+    assert.equal(typeof overview.healthWarn, 'number')
+
+    // memory.view
+    const memoryView = dataOf<{ kind: string; entries: Array<{ index: number; text: string; chars: number }>; chars: number; limit: number; state: string }>(await query(ctx, 'memory.view', { kind: 'memory' }))
+    assert.equal(memoryView.kind, 'memory')
+    assert.deepEqual(memoryView.entries.map((entry) => entry.text), ['alpha memory entry'])
+    assert.equal(memoryView.entries[0]?.index, 0)
+    assert.equal(memoryView.entries[0]?.chars, 'alpha memory entry'.length)
+    assert.ok(memoryView.limit > 0)
+    assert.equal(errorOf(await query(ctx, 'memory.view', { kind: 'nope' })).code, 'BAD_REQUEST')
+
+    // history.skills / skills.detail
+    const historySkills = dataOf<{ skills: Array<{ name: string; versions: number; description: string; managed: boolean; lastAt: number | null }> }>(await query(ctx, 'history.skills'))
+    assert.equal(historySkills.skills.length, 1)
+    assert.equal(historySkills.skills[0]?.name, 'demo')
+    assert.equal(historySkills.skills[0]?.description, 'A demo skill')
+    assert.ok((historySkills.skills[0]?.versions ?? 0) >= 2)
+    assert.equal(typeof historySkills.skills[0]?.lastAt, 'number')
+    const detail = dataOf<{ name: string; description: string; body: { display: string; chars: number; shown: number; total: number; truncated: boolean }; support: unknown[]; versions: Array<{ v: number }>; state: string }>(await query(ctx, 'skills.detail', { name: 'demo' }))
+    assert.equal(detail.name, 'demo')
+    assert.ok(detail.body.display.includes('# Demo'))
+    assert.ok(!detail.body.display.includes('description: A demo skill'), 'display body drops the frontmatter')
+    assert.equal(detail.body.truncated, false)
+    assert.equal(detail.body.shown, detail.body.total)
+    assert.ok(detail.body.chars > 0)
+    assert.ok(detail.versions.length >= 2)
+    assert.equal(errorOf(await query(ctx, 'skills.detail', { name: 'missing' })).code, 'NOT_FOUND')
+    assert.equal(errorOf(await query(ctx, 'skills.detail', { name: 'Bad Name' })).code, 'BAD_REQUEST')
+
+    // history.versions: two chains; actionKind mapping; version numbers are tx revs
+    const all = versions(host)
+    const createVersion = all.find((entry) => entry.action === 'create')?.version
+    const updateVersion = all.find((entry) => entry.action === 'update')?.version
+    assert.ok(createVersion !== undefined && updateVersion !== undefined)
+    const history = dataOf<{ name: string; content: Array<{ v: number; action: string; actionKind: string; chars: number; undoable: boolean; charsDelta?: number }>; support: unknown[] }>(await query(ctx, 'history.versions', { name: 'demo' }))
+    assert.equal(history.name, 'demo')
+    assert.equal(history.support.length, 0)
+    const createRow = history.content.find((row) => row.v === createVersion)
+    const updateRow = history.content.find((row) => row.v === updateVersion)
+    assert.equal(createRow?.actionKind, 'create')
+    assert.equal(updateRow?.actionKind, 'update')
+    assert.ok(updateRow !== undefined && updateRow.chars > 0)
+    assert.ok(updateRow?.charsDelta !== undefined)
+    assert.equal(errorOf(await query(ctx, 'history.versions', { name: 'missing' })).code, 'NOT_FOUND')
+    assert.equal(errorOf(await query(ctx, 'history.versions', { name: '' })).code, 'BAD_REQUEST')
+
+    // history.body: v defaults to the latest content version; display drops frontmatter
+    const latest = dataOf<{ v: number; display: string; chars: number; shown: number; total: number; truncated: boolean }>(await query(ctx, 'history.body', { name: 'demo' }))
+    assert.equal(latest.v, updateVersion)
+    assert.ok(latest.display.includes('Body two.'))
+    assert.ok(!latest.display.includes('description: A demo skill'))
+    assert.equal(latest.truncated, false)
+    const oldBody = dataOf<{ v: number; display: string }>(await query(ctx, 'history.body', { name: 'demo', v: createVersion }))
+    assert.equal(oldBody.v, createVersion)
+    assert.ok(oldBody.display.includes('Body one.'))
+    assert.equal(errorOf(await query(ctx, 'history.body', { name: 'demo', v: 9999 })).code, 'NOT_FOUND')
+    assert.equal(errorOf(await query(ctx, 'history.diff', { name: 'demo' })).code, 'BAD_REQUEST')
+
+    // history.diff: old D9 shape (one windowed hunk, path, added/removed); previous version by default
+    const diff = dataOf<{ v: number; against: number | null; linesAdded: number; linesRemoved: number; hunks: Array<{ path: string; oldText: string; newText: string }>; truncated: boolean }>(await query(ctx, 'history.diff', { name: 'demo', v: updateVersion }))
+    assert.equal(diff.v, updateVersion)
+    assert.equal(diff.against, createVersion)
+    assert.equal(diff.hunks.length, 1)
+    assert.equal(diff.hunks[0]?.path, 'skills/demo/SKILL.md')
+    assert.ok(diff.hunks[0]?.oldText.includes('Body one.'))
+    assert.ok(diff.hunks[0]?.newText.includes('Body two.'))
+    assert.equal(diff.linesAdded, 1)
+    assert.equal(diff.linesRemoved, 1)
+    assert.equal(diff.truncated, false)
+    const explicit = dataOf<{ against: number | null }>(await query(ctx, 'history.diff', { name: 'demo', v: updateVersion, against: createVersion }))
+    assert.equal(explicit.against, createVersion)
+    assert.equal(errorOf(await query(ctx, 'history.diff', { name: 'demo', v: updateVersion, against: 9999 })).code, 'NOT_FOUND')
+    assert.equal(errorOf(await query(ctx, 'history.diff', { name: 'demo', v: 9999 })).code, 'NOT_FOUND')
+
+    // approval.pending: empty queue; executing is an explicit empty window; bad status is BAD_REQUEST
+    assert.deepEqual(dataOf<{ rows: unknown[] }>(await query(ctx, 'approval.pending')), { rows: [] })
+    assert.deepEqual(dataOf<{ rows: unknown[] }>(await query(ctx, 'approval.pending', { status: 'executing' })), { rows: [] })
+    assert.equal(errorOf(await query(ctx, 'approval.pending', { status: 'bogus' })).code, 'BAD_REQUEST')
+    assert.equal(errorOf(await query(ctx, 'approval.preview', { id: 'missing' })).code, 'NOT_FOUND')
+
+    // skillHealth.rows: real HealthService rows via the fallback (no evolutionSkillHealth row in this fixture)
+    const health = dataOf<{ rows: Array<{ name: string; verdict: string }>; truncated: boolean; readAt: number; scan: { status: string } }>(await query(ctx, 'skillHealth.rows'))
+    assert.equal(health.rows.length, 1)
+    assert.equal(health.rows[0]?.name, 'demo')
+    assert.equal(health.truncated, false)
+    assert.equal(health.scan.status, 'complete')
+    assert.equal(typeof health.readAt, 'number')
+    const limited = dataOf<{ rows: unknown[]; truncated: boolean }>(await query(ctx, 'skillHealth.rows', { limit: 1 }))
+    assert.equal(limited.rows.length, 1)
+  } finally { await teardown(ctx, dir) }
+})
+
+test('approval flow over routes: staged undo → pending → preview → approve/reject/cancel → typed release/restage', async () => {
+  const entries = baseEntries()
+  const approval = entries.find((entry) => entry.options.id === 'approval')!
+  const { ctx, host, dir } = await boot(entries)
+  try {
+    await seed(host, 'create', skillV1)
+    await seed(host, 'update', skillV2)
+    const all = versions(host)
+    const createVersion = all.find((entry) => entry.action === 'create')!.version
+    approval.options.config = { enabled: true, stageForeground: true }
+
+    // staged restore: nothing applied before approval
+    const staged = dataOf<{ name: string; action: string; pending: boolean; proposalId?: string }>(await command(ctx, 'history.undo', { name: 'demo', v: createVersion }))
+    assert.equal(staged.pending, true)
+    assert.equal(staged.action, 'restore')
+    assert.ok(typeof staged.proposalId === 'string' && staged.proposalId.length > 0)
+    assert.ok(skillsOf(host).read('demo')?.includes('Body two.'))
+    const id = staged.proposalId as string
+
+    // pending row: stable fields + actions for a non-expired applicable proposal
+    const pending = dataOf<{ rows: Array<{ id: string; kind: string; title: string; summary: string; status: string; createdAt: number; applicable: boolean; operationCount: number; actions: string[]; expired?: boolean }> }>(await query(ctx, 'approval.pending'))
+    assert.equal(pending.rows.length, 1)
+    const row = pending.rows[0]!
+    assert.equal(row.id, id)
+    assert.equal(row.status, 'pending')
+    assert.equal(row.kind, 'restore')
+    assert.equal(row.applicable, true)
+    assert.equal(row.operationCount, 1)
+    assert.deepEqual(row.actions, ['approve', 'reject', 'cancel'])
+    assert.equal(row.expired, false)
+    assert.equal(typeof row.createdAt, 'number')
+    assert.ok(row.title.length > 0 && row.summary.length > 0)
+
+    // preview: unified FileDiff[] from the stored plan, bounded; not found for unknown ids
+    const preview = dataOf<{ available: true; id: string; kind: string; files: Array<{ path: string; kind: string; beforeText?: string; afterText?: string }>; truncated: boolean; totalFiles: number }>(await query(ctx, 'approval.preview', { id }))
+    assert.equal(preview.available, true)
+    assert.equal(preview.id, id)
+    assert.equal(preview.kind, 'restore')
+    assert.equal(preview.totalFiles, 1)
+    assert.equal(preview.truncated, false)
+    assert.equal(preview.files[0]?.path, 'skills/demo/SKILL.md')
+    assert.equal(preview.files[0]?.kind, 'modified')
+    assert.ok(preview.files[0]?.beforeText?.includes('Body two.'))
+    assert.ok(preview.files[0]?.afterText?.includes('Body one.'))
+    assert.equal(errorOf(await query(ctx, 'approval.preview', { id: 'prop_missing' })).code, 'NOT_FOUND')
+
+    // approve: home.decide applies the plan; pending empties; preview of a non-pending proposal is unavailable
+    const approved = dataOf<{ id: string; status: string; message: string; txId?: string; proposalId?: string }>(await command(ctx, 'approval.approve', { id }))
+    assert.equal(approved.id, id)
+    assert.equal(approved.status, 'applied')
+    assert.ok(typeof approved.txId === 'string' && approved.txId.length > 0)
+    assert.ok(skillsOf(host).read('demo')?.includes('Body one.'))
+    assert.equal(dataOf<{ rows: unknown[] }>(await query(ctx, 'approval.pending')).rows.length, 0)
+    const afterPreview = dataOf<{ available: false; id: string; reason: string; code?: string }>(await query(ctx, 'approval.preview', { id }))
+    assert.equal(afterPreview.available, false)
+    assert.equal(afterPreview.code, 'PROPOSAL_NOT_PENDING')
+    // reject/cancel on a terminal proposal: typed error (not a silent success)
+    assert.equal(errorOf(await command(ctx, 'approval.reject', { id })).code, 'PROPOSAL_NOT_PENDING')
+
+    // reject path: stage the reverse restore, reject it, content unchanged
+    const staged2 = dataOf<{ proposalId?: string }>(await command(ctx, 'history.undo', { name: 'demo', v: all.find((entry) => entry.action === 'update')!.version }))
+    const rejected = dataOf<{ status: string; message: string }>(await command(ctx, 'approval.reject', { id: staged2.proposalId }))
+    assert.equal(rejected.status, 'rejected')
+    assert.ok(skillsOf(host).read('demo')?.includes('Body one.'))
+    assert.equal(errorOf(await command(ctx, 'approval.approve', { id: staged2.proposalId })).code, 'PROPOSAL_NOT_PENDING')
+
+    // cancel path
+    const staged3 = dataOf<{ proposalId?: string }>(await command(ctx, 'history.undo', { name: 'demo', v: all.find((entry) => entry.action === 'update')!.version }))
+    const cancelled = dataOf<{ status: string; message: string }>(await command(ctx, 'approval.cancel', { id: staged3.proposalId }))
+    assert.equal(cancelled.status, 'cancelled')
+
+    // D5/D6: no executing claim / no restage in 1.0 → typed NOT_SUPPORTED / NOT_RESTAGEABLE (DCR-G3-3)
+    const release = errorOf(await command(ctx, 'approval.release', { id: 'any' }))
+    assert.equal(release.code, 'NOT_SUPPORTED')
+    assert.equal(release.params?.alternative, 'approval.reject')
+    assert.equal(errorOf(await command(ctx, 'approval.restage', { id: 'any' })).code, 'NOT_RESTAGEABLE')
+    assert.equal(errorOf(await command(ctx, 'approval.approve', {})).code, 'BAD_REQUEST')
+
+    // TTL: a staged proposal past approval.pendingTtlMs is flagged expired without the query writing,
+    // and approve answers PROPOSAL_EXPIRED (kernel marks it rejected/ttl_expired)
+    approval.options.config = { enabled: true, stageForeground: true, pendingTtlMs: 1 }
+    const staged4 = dataOf<{ proposalId?: string }>(await command(ctx, 'history.undo', { name: 'demo', v: all.find((entry) => entry.action === 'update')!.version }))
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    const expiredRows = dataOf<{ rows: Array<{ id: string; expired?: boolean; actions: string[] }> }>(await query(ctx, 'approval.pending'))
+    const expiredRow = expiredRows.rows.find((entry) => entry.id === staged4.proposalId)
+    assert.ok(expiredRow !== undefined)
+    assert.equal(expiredRow.expired, true)
+    assert.deepEqual(expiredRow.actions, [])
+    assert.equal(errorOf(await command(ctx, 'approval.approve', { id: staged4.proposalId })).code, 'PROPOSAL_EXPIRED')
+    assert.equal(dataOf<{ rows: unknown[] }>(await query(ctx, 'approval.pending')).rows.length, 0)
+  } finally { await teardown(ctx, dir) }
+})
+
+test('G1b write ops over routes: pin/unpin/archive/restore, undo input validation, typed errors', async () => {
+  const { ctx, host, dir } = await boot()
+  try {
+    await seed(host, 'create', skillV1)
+    await seed(host, 'update', skillV2)
+    const all = versions(host)
+    const createVersion = all.find((entry) => entry.action === 'create')!.version
+
+    const pin = dataOf<{ message: string; pending?: boolean }>(await command(ctx, 'skills.pin', { name: 'demo' }))
+    assert.equal(typeof pin.message, 'string')
+    assert.equal(skillsOf(host).listSummaries().find((row) => row.name === 'demo')?.pinned, true)
+    await command(ctx, 'skills.unpin', { name: 'demo' })
+    assert.equal(skillsOf(host).listSummaries().find((row) => row.name === 'demo')?.pinned, false)
+    assert.equal(errorOf(await command(ctx, 'skills.pin', {})).code, 'BAD_REQUEST')
+    assert.equal(errorOf(await command(ctx, 'skills.pin', { name: 'Bad Name' })).code, 'BAD_REQUEST')
+    assert.equal(errorOf(await command(ctx, 'skills.unpin', { name: 'missing' })).code, 'SKILL_NOT_FOUND')
+
+    // archive → archived read model null; restore → live again; restore without archive → ARCHIVE_MISSING
+    const archived = dataOf<{ message: string; txId?: string }>(await command(ctx, 'skills.archive', { name: 'demo' }))
+    assert.ok(typeof archived.message === 'string')
+    assert.equal(skillsOf(host).read('demo'), null)
+    assert.equal(errorOf(await command(ctx, 'skills.restore', { name: 'missing' })).code, 'ARCHIVE_MISSING')
+    const restored = dataOf<{ message: string; txId?: string }>(await command(ctx, 'skills.restore', { name: 'demo' }))
+    assert.ok(typeof restored.txId === 'string')
+    assert.ok(skillsOf(host).read('demo')?.includes('Body two.'))
+
+    // undo: v=0 / non-integer / mutex / unknown version / missing skill
+    assert.equal(errorOf(await command(ctx, 'history.undo', { name: 'demo', v: 0 })).code, 'BAD_REQUEST')
+    assert.equal(errorOf(await command(ctx, 'history.undo', { name: 'demo', v: 1.5 })).code, 'BAD_REQUEST')
+    assert.equal(errorOf(await command(ctx, 'history.undo', { name: 'demo', v: 1, unitId: 'u1' })).code, 'BAD_REQUEST')
+    assert.equal(errorOf(await command(ctx, 'history.undo', { name: 'demo', v: 9999 })).code, 'UNDO_UNAVAILABLE')
+    assert.equal(errorOf(await command(ctx, 'history.undo', { name: 'missing', v: 1 })).code, 'UNDO_UNAVAILABLE')
+    const noop = dataOf<{ pending: boolean; message: string }>(await command(ctx, 'history.undo', { name: 'missing' }))
+    assert.equal(noop.pending, false)
+    const undo = dataOf<{ pending: boolean; txId?: string; action: string; targetVersion?: number }>(await command(ctx, 'history.undo', { name: 'demo', v: createVersion }))
+    assert.equal(undo.pending, false)
+    assert.equal(undo.action, 'restore')
+    assert.equal(undo.targetVersion, createVersion)
+    assert.ok(typeof undo.txId === 'string')
+    assert.ok(skillsOf(host).read('demo')?.includes('Body one.'))
+  } finally { await teardown(ctx, dir) }
+})
+
+test('G3-backed ops: SERVICE_UNAVAILABLE without services; fake services exercise merge/curator/review/maintenance routes', async () => {
+  const { ctx, dir } = await boot()
+  try {
+    for (const [op, params, service] of [
+      ['merge.view', undefined, 'evolutionMerge'], ['merge.rows', undefined, 'evolutionMerge'], ['merge.body', { id: 'p1', name: 'demo', side: 'live' }, 'evolutionMerge'],
+      ['merge.history', undefined, 'evolutionMerge'], ['curator.view', undefined, 'evolutionCurator'], ['review.view', undefined, 'evolutionReview'], ['maintenance.view', undefined, 'evolutionMaintenance'],
+    ] as const) {
+      const envelope = await query(ctx, op, params as Record<string, unknown> | undefined)
+      const error = errorOf(envelope)
+      assert.equal(error.code, 'SERVICE_UNAVAILABLE', `${op}: ${JSON.stringify(error)}`)
+      assert.equal(error.params?.service, service)
+    }
+    for (const [op, params, service] of [
+      ['merge.decision', { rowId: 'p1', verb: 'approve', sessionId: 's1' }, 'evolutionMerge'], ['curator.run', {}, 'evolutionCurator'], ['curator.pause', { paused: true }, 'evolutionCurator'],
+      ['curator.suppress', { name: 'demo' }, 'evolutionCurator'], ['curator.unsuppress', { name: 'demo' }, 'evolutionCurator'], ['maintenance.run', {}, 'evolutionMaintenance'],
+      ['maintenance.cancel', {}, 'evolutionMaintenance'], ['maintenance.handoff', {}, 'evolutionMaintenance'],
+    ] as const) {
+      const error = errorOf(await command(ctx, op, params as Record<string, unknown>))
+      assert.equal(error.code, 'SERVICE_UNAVAILABLE', `${op}: ${JSON.stringify(error)}`)
+      assert.equal(error.params?.service, service)
+    }
+
+    // merge: thin delegation + platform validation + typed service refusals
+    const decisionCalls: unknown[] = []
+    ctx.services.set('evolutionMerge', {
+      view: () => ({ counts: { verify: 0, pending: 1, fuse: 0, skipped: 0 }, readAt: 1 }),
+      rows: (q: unknown) => ({ queue: 'pending', expiredOnly: false, counts: { pending: 1 }, rows: [{ id: 'p1', queue: 'pending', summary: 'merge demo' }], nextCursor: null, q }),
+      body: (q: unknown) => ({ name: 'demo', side: 'live', text: 'HELLO', truncated: false, totalBytes: 5, q }),
+      history: () => ({ items: [{ name: 'demo', kind: 'merged', reason: 'done', lastVersion: 3 }] }),
+      decision: (q: { verb: string; sessionId?: string }) => { decisionCalls.push(q); if (q.verb === 'reject') return { ok: false, code: 'PROPOSAL_NOT_PENDING', message: 'not pending' }; if (q.sessionId === undefined) return { ok: false, code: 'SESSION_REQUIRED', message: 'needs session' }; return { ok: true, message: 'approved', txId: 'tx_1' } },
+    })
+    assert.equal(dataOf<{ counts: { pending: number } }>(await query(ctx, 'merge.view')).counts.pending, 1)
+    const rows = dataOf<{ rows: Array<{ id: string }> }>(await query(ctx, 'merge.rows', { queue: 'pending', limit: 10 }))
+    assert.equal(rows.rows[0]?.id, 'p1')
+    assert.equal(errorOf(await query(ctx, 'merge.rows', { queue: 'bogus' })).code, 'BAD_REQUEST')
+    assert.equal(errorOf(await query(ctx, 'merge.rows', { limit: 0 })).code, 'BAD_REQUEST')
+    const body = dataOf<{ text: string; name: string }>(await query(ctx, 'merge.body', { id: 'p1', name: 'demo', side: 'live' }))
+    assert.equal(body.text, 'HELLO')
+    assert.equal(errorOf(await query(ctx, 'merge.body', { id: 'p1', name: 'demo', side: 'bogus' })).code, 'BAD_REQUEST')
+    assert.equal(errorOf(await query(ctx, 'merge.body', { id: 'p1', name: 'demo' })).code, 'BAD_REQUEST')
+    // g3-merge errors: body missing/unreadable (SKILL_NOT_FOUND) → NOT_FOUND; bad query field → BAD_REQUEST
+    ctx.services.set('evolutionMerge', { body: () => { throw new EvolutionError('SKILL_NOT_FOUND', { skillId: 'missing', side: 'live' }) }, rows: () => { throw new EvolutionError('PLAN_INVALID', { reason: 'merge-bad-query', field: 'cursor' }) } })
+    const missingBody = errorOf(await query(ctx, 'merge.body', { id: 'p1', name: 'missing', side: 'live' }))
+    assert.equal(missingBody.code, 'NOT_FOUND')
+    assert.equal(missingBody.params?.skillId, 'missing')
+    assert.equal(missingBody.params?.reason, 'merge-body-not-found')
+    const badQuery = errorOf(await query(ctx, 'merge.rows', { cursor: 'bad!' }))
+    assert.equal(badQuery.code, 'BAD_REQUEST')
+    assert.equal(badQuery.params?.field, 'cursor')
+    ctx.services.set('evolutionMerge', { view: () => ({ counts: { verify: 0, pending: 1, fuse: 0, skipped: 0 }, readAt: 1 }), rows: (q: unknown) => ({ queue: 'pending', expiredOnly: false, counts: { pending: 1 }, rows: [{ id: 'p1', queue: 'pending', summary: 'merge demo' }], nextCursor: null, q }), body: (q: unknown) => ({ name: 'demo', side: 'live', text: 'HELLO', truncated: false, totalBytes: 5, q }), history: () => ({ items: [{ name: 'demo', kind: 'merged', reason: 'done', lastVersion: 3 }] }), decision: (q: { verb: string; sessionId?: string }) => { decisionCalls.push(q); if (q.verb === 'reject') return { ok: false, code: 'PROPOSAL_NOT_PENDING', message: 'not pending' }; if (q.sessionId === undefined) return { ok: false, code: 'SESSION_REQUIRED', message: 'needs session' }; return { ok: true, message: 'approved', txId: 'tx_1' } } })
+    assert.equal(dataOf<{ items: unknown[] }>(await query(ctx, 'merge.history')).items.length, 1)
+    const decided = dataOf<{ ok: boolean; message: string; txId?: string }>(await command(ctx, 'merge.decision', { rowId: 'p1', verb: 'approve', sessionId: 's1' }))
+    assert.equal(decided.ok, true)
+    assert.equal(decided.txId, 'tx_1')
+    assert.deepEqual(decisionCalls[0], { rowId: 'p1', verb: 'approve', sessionId: 's1' })
+    assert.equal(errorOf(await command(ctx, 'merge.decision', { rowId: 'p1', verb: 'approve' })).code, 'SESSION_REQUIRED')
+    const notPending = errorOf(await command(ctx, 'merge.decision', { rowId: 'p1', verb: 'reject' }))
+    assert.equal(notPending.code, 'PROPOSAL_NOT_PENDING')
+    assert.equal(errorOf(await command(ctx, 'merge.decision', { rowId: 'p1', verb: 'bogus' })).code, 'BAD_REQUEST')
+    assert.equal(errorOf(await command(ctx, 'merge.decision', { verb: 'approve' })).code, 'BAD_REQUEST')
+
+    // curator: view + run/pause/suppress/unsuppress delegations and typed refusals
+    const curatorCalls: unknown[] = []
+    ctx.services.set('evolutionCurator', {
+      status: () => ({ paused: false, runs: 2 }),
+      suppressed: () => ({ names: ['x'], version: 1 }),
+      run: (input: unknown) => { curatorCalls.push(input); return { ok: true, message: 'ran' } },
+      pause: (paused: boolean) => { curatorCalls.push({ paused }); return { ok: true, message: paused ? 'paused' : 'resumed' } },
+      suppress: (name: string, reason?: string) => { curatorCalls.push({ suppress: name, reason }); return name === 'bad' ? { ok: false, message: 'refused' } : { ok: true, message: 'suppressed', names: [name] } },
+      unsuppress: (name: string) => ({ ok: true, message: 'unsuppressed', names: [name] }),
+    })
+    const curatorView = dataOf<{ status: { runs: number }; suppressed: { names: string[] } }>(await query(ctx, 'curator.view'))
+    assert.equal(curatorView.status.runs, 2)
+    assert.deepEqual(curatorView.suppressed.names, ['x'])
+    assert.deepEqual(dataOf<{ message: string }>(await command(ctx, 'curator.run', {})), { ok: true, message: 'ran' })
+    assert.deepEqual(curatorCalls[0], { ignoreGates: true })
+    assert.equal(dataOf<{ message: string }>(await command(ctx, 'curator.pause', { paused: true })).message, 'paused')
+    assert.equal(errorOf(await command(ctx, 'curator.pause', {})).code, 'BAD_REQUEST')
+    assert.equal(dataOf<{ message: string }>(await command(ctx, 'curator.suppress', { name: 'demo', reason: 'r' })).message, 'suppressed')
+    const refused = errorOf(await command(ctx, 'curator.suppress', { name: 'bad' }))
+    assert.equal(refused.code, 'BAD_REQUEST')
+    assert.equal(refused.params?.message, 'refused')
+    assert.equal(dataOf<{ message: string }>(await command(ctx, 'curator.unsuppress', { name: 'demo' })).message, 'unsuppressed')
+    assert.equal(errorOf(await command(ctx, 'curator.suppress', {})).code, 'BAD_REQUEST')
+
+    // review.view: feedback from the real FeedbackService + review service passthrough
+    ctx.services.set('evolutionReview', { view: () => ({ findings: [{ code: 'f1' }], warnings: [] }) })
+    const review = dataOf<{ feedback: unknown[]; view: { findings: unknown[] } }>(await query(ctx, 'review.view'))
+    assert.deepEqual(review.feedback, [])
+    assert.equal(review.view.findings.length, 1)
+
+    // maintenance: view + run/cancel/handoff (typed NO_LIVE_SESSION / NOT_FOUND)
+    const maintCalls: unknown[] = []
+    let handoffMode: 'ok' | 'no-live' = 'ok'
+    ctx.services.set('evolutionMaintenance', {
+      status: () => ({ runId: 'r1', status: 'succeeded' }),
+      report: () => ({ runId: 'r1', report: '# body' }),
+      facts: () => ({ ok: true, detail: [] }),
+      reachability: () => ({ ok: true }),
+      run: (input: unknown) => { maintCalls.push(input); return { ok: true, message: 'done' } },
+      cancel: () => ({ ok: true, message: 'cancelled' }),
+      handoff: () => handoffMode === 'ok' ? { ok: true, message: 'handoff ready', prompt: 'PROMPT', runId: 'r1' } : { ok: false, code: 'NO_LIVE_SESSION', message: 'no live session' },
+    })
+    const maintView = dataOf<{ status: { status: string }; report: { report: string }; facts: unknown; reachability: unknown }>(await query(ctx, 'maintenance.view'))
+    assert.equal(maintView.status.status, 'succeeded')
+    assert.equal(maintView.report.report, '# body')
+    assert.equal(dataOf<{ message: string }>(await command(ctx, 'maintenance.run', { mode: 'facts', timeoutMs: 500 })).message, 'done')
+    assert.deepEqual(maintCalls[0], { factsOnly: true, timeoutMs: 500 })
+    assert.equal(dataOf<{ message: string }>(await command(ctx, 'maintenance.cancel', { runId: 'r1' })).message, 'cancelled')
+    assert.equal(dataOf<{ prompt: string }>(await command(ctx, 'maintenance.handoff', { runId: 'r1' })).prompt, 'PROMPT')
+    handoffMode = 'no-live'
+    assert.equal(errorOf(await command(ctx, 'maintenance.handoff', { runId: 'r1' })).code, 'NO_LIVE_SESSION')
+    assert.equal(errorOf(await command(ctx, 'maintenance.run', { mode: 'bogus' })).code, 'BAD_REQUEST')
+  } finally { await teardown(ctx, dir) }
+})

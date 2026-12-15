@@ -1,11 +1,14 @@
-# Evolution 1.0 scripts: gates G01–G04 + build/gen scaffolding
+# Evolution 1.0 scripts: gates G01–G07 + build/gen scaffolding
 
-Gate implementation for `10 §5.5/§11`, `12 §6`, `18 §3.1`, the G1a exit prerequisites in
-`32 §7.3/§7.4` (R23), the 33 independent review findings **F1–F4**, and the G4 build/gen/overlay
+Gate implementation for `10 §5.5/§11/§6.12`, `12 §6`, `18 §3.1`, the G1a exit prerequisites in
+`32 §7.3/§7.4` (R23), the 33 independent review findings **F1–F4**, the G4 build/gen/overlay
 scaffolding: `gen` (24 locale + 2 bundle patches + registry), `build-lib`, `build-client`,
-`ci-overlay`, `inject-evolution-paths`, `prepare-release`, plus gates **G03** `verify-generated` and
-**G04** `verify-expiry`. The verify/gate scripts are read-only over the measured tree; the build/gen
-scripts write only generated artifacts, the overlay copy and `dist/` (never git/home).
+`ci-overlay`, `inject-evolution-paths`, `prepare-release`, and gates **G01** `verify-budget`,
+**G02** `verify-structure`, **G03** `verify-generated`, **G04** `verify-expiry`,
+**G05** `verify-platform-contract`, **G06** `verify-parity`, **G07** `verify-mutations`.
+The verify/gate scripts are read-only over the measured tree; the build/gen scripts write only
+generated artifacts, the overlay copy and `dist/` (never git/home); G07 mutates only a throw-away
+copy under the OS temp dir (`--work`) and never the repo tree.
 
 - Zero third-party **runtime** dependencies for the scripts themselves; Node >= 24.
 - `verify-budget` **requires** `typescript` for the function-budget AST scan (F2); no resolvable
@@ -13,16 +16,20 @@ scripts write only generated artifacts, the overlay copy and `dist/` (never git/
   arrows, class-field arrows and regex `/}`). `verify-structure` uses its own strict lexical
   import parser and does not require TS.
 - Implemented gate rows: **G01** `verify-budget`, **G02** `verify-structure`, **G03** `verify-generated`,
-  **G04** `verify-expiry`; G05–G12 stay PENDING until their runners exist.
+  **G04** `verify-expiry`, **G05** `verify-platform-contract`, **G06** `verify-parity`,
+  **G07** `verify-mutations`; **G08–G12** stay PENDING (release phase not reached; see `pendingReason`).
 
 ## Commands
 
 ```powershell
-# gates (read-only)
+# gates (read-only over the tree; G07 writes only its temp work copy)
 node packages/scripts/verify-budget.mjs [--root <flat|overlay|snapshot>] [--typescript <path>] [--json] [--json-out <path>]
 node packages/scripts/verify-structure.mjs [--root <...>] [--json] [--json-out <path>] [--list]
 node packages/scripts/verify-generated.mjs [--root <...>] [--json] [--json-out <path>]
 node packages/scripts/verify-expiry.mjs [--root <...>] [--version <x.y.z>] [--json] [--json-out <path>]
+node packages/scripts/verify-platform-contract.mjs [--root <...>] [--platform <rc2-packages-dir>] [--json] [--json-out <path>]
+node packages/scripts/verify-parity.mjs [--root <...>] [--json] [--json-out <path>]
+node packages/scripts/verify-mutations.mjs [--root <...>] [--work <dir>] [--typescript <path>] [--anchors <json>] [--self-test] [--keep] [--list] [--json] [--json-out <path>]
 node packages/scripts/run-gates.mjs [--root <...>] [--typescript <path>] [--json] [--json-out <path>]
      [--lane local] [--only G01,G02,G03,G04] [--allow-pending] [--skip-tests] [--skip-doc-links]
 pnpm gates            # = node packages/scripts/run-gates.mjs (from the repo root)
@@ -109,8 +116,14 @@ prints the verdict as `INCOMPLETE`, never `PASS`.
   registry, 24 locale + 2 patches, freshness), **G04** `verify-expiry` (G4: single expiry registry,
   5 kinds, migrator sunset 1.2.0, legacy window 1.1.0 reminder, PTC review exception 1.2.0,
   zero waivers).
-- PENDING (runner not built yet; see `pendingReason`): G05 platform contract, G06 parity,
-  G07 mutations, G08–G11 release artifacts/published/tag/evidence, G12 review.
+- Implemented with the G5 gate work: **G05** `verify-platform-contract` (public platform contract +
+  frozen rc.2 anchors, optional live `--platform` re-verification, G3/G4-UI surfaces reported
+  DEFERRED), **G06** `verify-parity` (auditable C1/C2 requirement registry against the live tree;
+  PENDING requirements keep it exit 2, partial surfaces / registry mismatches FAIL exit 1 — never a
+  fake PASS), **G07** `verify-mutations` (29 invariant anchors on a temp copy, each must kill its
+  anchored test/gate; no-op/bad anchors fail).
+- PENDING (release phase not reached; see `pendingReason`): G08 release artifacts, G09 published,
+  G10 tag evidence, G11 release evidence, G12 independent review.
 - Lane steps (not gate rows): `tests` (`node --test` over `tests/**/*.test.ts`, reports real pass/fail)
   and `doc-links` (active docs relative Markdown links; PENDING while no docs exist). A failing
   step fails `run-gates`; PENDING steps keep the overall verdict incomplete.
@@ -210,6 +223,124 @@ migrator sunset must be 1.2.0 and `expires >= sunset` else `MIGRATOR_SUNSET`; le
 `packages/evolution/src/`, comments stripped) => `EXPIRY_SECOND_REGISTRY`; duplicate id. `--version`
 is a preview/test override only. Absent registry => CANNOT-DECIDE exit 2.
 
+## G05 verify-platform-contract
+
+Read-only contract gate for the 3-package 1.0 tree (18 §9, 10 §6.9/§6.10, 07-platform-interface,
+DCR-7 / DCR-G1b-16 / DCR-BUILD-08). `--json` report: `anchors`, `platformLine`, `manifests`, `rows`,
+`client`, `static`, `deferred`, `violations`, `cannotDecide`, `exit`.
+
+- **manifests**: 3 packages (`@deepseek-ai/dsh-evolution`/`-all`/`-host`): name, family version
+  (1.0.0 on all 3, root `package.json` when it is the family root), `private`/`publishConfig`/`type`/
+  `license`/`main`, `engines.node` = `^24.22.3 || >=26.13.1` (DCR-8), `engines.dsh` =
+  `platform-line.json#version`, platform-line `version`/`floor` ∈ `cohort` and `contract = 1`,
+  `dsh.bundle.patch = ./cordis.patch.yml` on -all/-host only, `dsh.client` on the runtime package only
+  (`platform: web`, non-empty unique `inject` from the 5 rc.2 client packages), exports whitelist
+  (16 keys runtime / 4 keys bundles) + target shapes, `files[]` covering every shipped target,
+  dependency cohort (`@deepseek-ai/dsh-evolution*` family refs `workspace:^`; platform deps
+  `workspace:^` or pinned rc.2; no old `@lmzhen/*`/old family; bundles depend on the runtime).
+- **rows**: `shared/capabilities.ts` imported as erasable TS: 12 rows in order, install forms,
+  per-install config, the 5 tool↔row mappings; row modules (`rows/*.ts`, root `index.ts`) export
+  `name`/`inject`/`apply` (`evolution-<id>`; capability rows inject `evolution`, runtime injects
+  `configEditor`, UI root injects `[]`); both bundle patches: row set/order, row names (bare family
+  root only for `ui` in all, exactly once; `runtime` + `rows/<id>` subpaths; export-backed),
+  disabled guard (`!ctx.get('profileContext')`, except shipped-disabled `skill-health: true`), and
+  effective config == capabilities `config` + `allConfig`/`hostConfig` overrides.
+- **client**: `src/client/index.ts` module shape, `dsh.client` only on the runtime package,
+  `build-client.mjs` wraps `lib/client.js` in `window.__ModuleLoader__.load({ id, factory })`, client
+  imports only client-local/`shared/`/rc.2 client packages, no raw `fetch`/`XMLHttpRequest`.
+- **static** (G05's own lens, deliberately overlapping G02): only `platform/` value-imports
+  `@deepseek-ai/*`; only rc.2 packages from the contract registry; no deep/old-family imports; no
+  private fields (`registrations`, `importLegacyDocument`, `snapshotEvents`/`eventAt`/`ownEvents`,
+  `afterResult`, `agents.get(`, `autoGenerate`); no ctx cache; no module-scope registration; no
+  `approval.ask`/`approval.request`; `userQuestions.ask`/`startActivation` only in `platform/`;
+  `Object.create(parentAgent)` only `platform/ptc-review.ts`; provider registration only through the
+  public `ctx.inject(['skills'])` scope in `rows/skills.ts`/`platform/`; no `connection.fetch.register`
+  outside `platform/`; raw dispatch vocabulary only in the single file exporting the normalizer
+  (`normalizeToolEvent` or `ToolDispatchNormalizer`); `configForms` only in `platform/` or the client
+  seat; `settings.yaml` + `PARAM_EXPOSURE/NAMESPACES/ALIASES` only in `migrate/`; host bundle never
+  leaks a client.
+- **anchors**: the rc.2 public contract is frozen as anchors (`dsh-atomic-write.withFileLock`,
+  `dsh-app-boot` `dsh.bundle.patch`, `dsh-client-modules` `parseDshClient`/`exactPackageSpecifier`/
+  `__ModuleLoader__.load`, `dsh-skill.registerProvider`, the 5 client packages). Frozen mode is the
+  default (PASS means "the tree conforms to the rc.2 contract registry"); with
+  `--platform <rc2 packages dir>` or `DSH_EVOLUTION_PLATFORM` the anchors are re-verified against the
+  live rc.2 source tree (missing package/version drift/path drift/marker drift = red; next-rc
+  rehearsal behavior).
+- **deferred**: G3/G4-UI surfaces are never claimed green by G05. The report lists each surface as
+  `absent — G3/G4-UI pending; NOT verified here` (e.g. approval/userQuestions/subagent platform
+  ports, HTTP route registration) or `present (…; checked)`; static rules apply automatically as soon
+  as the file exists. A missing tool-event normalizer is not a violation until one appears; a second
+  normalizer is `NORMALIZER_MULTIPLE`.
+
+## G06 verify-parity
+
+The requirement registry is frozen in `verify-parity.mjs` (360 checkable items) with its authority
+per item: C1 `13 §A` 29 `/evolution` commands (`migrate.state`: DCR-G3-5 keeps the 29 declarations
+with a NOT_SUPPORTED shim → `migrate home` CLI as the accepted equivalent; a table without the
+declaration is `deleted`; a revived implementation is still red), `13 §B` `/graph` + `/skill-domain`,
+`13 §C.1` 5 model tools, `13 §C.2` 13 `skill_manage` actions; `13 §D` 2 exact v1 routes
+(`/api/evolution/v1/query` + `/command`) and the 20 old `/api/dsh-evolution/*` routes → v1 op map
+(D13 probe-only route explicitly dropped as `null`; DCR-G3-4 accepts old D12
+`skill-history/stats` → `overview` as an explicit equivalent — see `ROUTE_EQUIV`, the old full
+usage/feedback aggregate gap is recorded for G4/G5, not silently dropped); `13 §G`/`15 §6.2` 32 old
+loader rows → target row map and 12 old settings namespaces (+3 migration aliases); `13 §G.1` 41 old
+row/config switches → target config keys + shipped defaults; `14 §4` 99 registry params (legacy id +
+tier) → `PARAM_CATALOG`; `14 §6.2` 36 extra row Config fields → `EXTRA_CONFIG_META`/`RETIRED_CONFIG`;
+`13 §E` 26 legacy E-3xx error codes → `LEGACY_ERROR_MAP` + the single `ERROR_CODES` authority;
+`13 §F15`/`14 §5` 3×8 locale meta, 8-language UI copy (every row × all 8 languages non-empty), 44 E3
+label/hint copy (`PARAM_COPY.fields`), 8→7 settings cards (`PARAM_CARDS[].oldNamespaces` or
+`OLD_CARDS`+`CARDS[7]`), the 5 old workbench tabs → 1.0 view equivalents; `10 §5.2` 12 target rows /
+install forms / shipped defaults; `gen-registry.json` 24 locale + 2 patches.
+
+Surface extraction is live: the capability manifest (`ROWS`/`COMMANDS`/`TOP_LEVEL_COMMANDS`/`TOOLS`/
+`ACTIONS`/`CARDS`) or the equivalent implementation table (`EVOLUTION_COMMANDS`+`def('<id>')`,
+`SKILL_ACTIONS`), `shared/contract.ts` (`API_ROUTES`/`QUERY_OPS`/`COMMAND_OPS`/`LEGACY_ROUTE_MAP`/
+`PARAM_CATALOG`/`EXTRA_CONFIG_META`/`RETIRED_CONFIG`/`LEGACY_ERROR_MAP`), `shared/errors.ts`,
+`migrate/profile.ts` (or `migrate/row-map.ts`) `ROW_TARGETS`/`NAMESPACE_TARGETS`, the generated
+locale/patch files, `client/i18n/catalog.*.ts`, `client/settings/params.ts`+`param-copy.ts`, the
+client view surface and the tool/route/action/runtime surfaces.
+
+Verdicts: `implemented` | `equivalent` (explicit mapping/DCR recorded, e.g. old workbench tabs → 1.0
+views, 8 skill roots → `skills.root`, 5 threatExemptLabels → one, DCR-G3-4 D12 stats → `overview`,
+DCR-G3-5 `migrate.state` shim) | `deleted` (replacement evidence required, e.g. `evolution-state.provider`,
+D13, retired params/extras) | `pending`. Rules: a target surface that **exists but is incomplete** is
+a violation (`PARITY_*`, exit 1); a declared-later item whose surface is absent is PENDING (exit 2).
+A PENDING requirement alone keeps the runner at exit 2 (CANNOT-DECIDE); `--allow-pending` does not
+apply inside the runner. A C1→1.0 mapping deviation is only accepted through a recorded
+`ROUTE_EQUIV`/equivalent entry whose target exists; anything else is `PARITY_ROUTE`. UI layout
+restructure is recorded as `equivalent` with the mapping and must still be confirmed by UI/behaviour
+evidence. On the G5 snapshot: **PASS exit 0 — 337 implemented + 7 equivalent + 16 deleted + 0
+pending + 0 violations**.
+
+## G07 verify-mutations
+
+≤30 anchors (29 today: 19 behaviour/invariant + 10 gate). Each anchor copies the family tree to
+`--work` (default `<os.tmpdir()>/dsh-evolution-mutations-<pid>`, `node_modules` linked read-only),
+applies one targeted mutation, runs the anchored `node --test` spec (`--test-name-pattern`) or the
+real gate script, then restores the file and hash-checks it. The repository tree is never modified.
+
+- **behaviour anchors** (19): kernel CAS/STALE, dirty-blocks-apply, reopen-heal (dirty cleared),
+  external-edit import, symlink escape, run claim single-flight; platform own-PID lock repair;
+  read-evidence READ_REQUIRED/STALE; protection (bundled/hub-installed); threat block; extract
+  approval; extract CS-11 support baseline; archive markers round-trip; provider publish filter;
+  search default limit; SkillDoc BOM repair; memory noop; migrate backup-manifest allowlist;
+  migrate ACTIVATE allowlist. Baseline must pass (`pass >= 1`, `fail = 0`); mutation must fail the
+  anchored test.
+- **gate anchors** (10): F1 generated-code (`GENERATED_CODE`), F3 dynamic eval
+  (`DYNAMIC_CODE_EXEC`), F4 policy leaf (`POLICY_LEAF_IMPORT`), import matrix (`IMPORT_EDGE`),
+  F2 AST function budget (`FN_OVER_100`), file budget (`FILE_OVER_600`), generated stale artifact
+  (`GENERATED_STALE`), stale source (`GENERATED_SOURCE_STALE`), expiry second registry
+  (`EXPIRY_SECOND_REGISTRY`), platform client declaration (`DSH_CLIENT_MISSING`). A gate anchor is
+  killed when the expected violation-code count **increases** and the gate exits 1, so unrelated
+  baseline violations (e.g. an unrelated over-budget file) never mask or fake a kill.
+- `--self-test`: synthetic fixture proves the engine flags a no-op mutation, a mutation whose `find`
+  text is absent and an unmatched test pattern as anchor failures, while a real mutated line is
+  killed. `--anchors <json>` overrides the behaviour anchors for the lab's bad-anchor / no-op
+  negatives (`_lab/evolution-1.0/g5-gates/run-negatives.mjs`).
+- Timeout: `run-gates` row timeout is 360 s (observed ≈55–61 s on the G5 snapshot; up to ~115 s
+  under heavy concurrent load); 19 behaviour anchors are targeted with `--test-name-pattern`
+  (a full-spec run would be ~90 s for the test suite alone).
+
 ## 33-review fixes (F1–F4) and evidence
 
 - **F1** generated-hidden code: `structure-generated-hidden-ts` / `budget-generated-hidden-ts` exit 1
@@ -235,15 +366,43 @@ is a preview/test override only. Absent registry => CANNOT-DECIDE exit 2.
   export count (exports are enforced by G02). It adds docs/package/generated caps and a strict
   `meta-gate tests = 0` check. `fn > 100` is a hard violation (no warning mode): commit `95d313904`
   split the five over-100 functions; if one reappears the gate must go red. `node:module`/dynamic
-  access checks live in G02 R08 (all src layers), not a separate G05 row yet.
+  access checks live in G02 R08 (all src layers); G05's own static lens covers private fields/ctx
+  cache/registration/approval/raw-event/provider/configForms/client-fetch discipline.
 - G02 implements 9 rules, not 18's 10: single-writer "only kernel writes" is not enforced because
   `shared/materialize.ts` legitimately uses node fs after DCR-G1a-18 (`shared -> node` is allowed);
-  private fields/ctx cache/second-state/old-residue/dead-export checks belong to pending G05 / later
-  G02 extensions; declared cross-domain edges are enforced as an acyclic DAG (fixed one-way allowlist
-  not frozen yet); policy leaf is enforced per DCR-G1b-12.
+  private fields/ctx cache/second-state/old-residue/dead-export checks: private fields, ctx cache,
+  module-scope registration and the platform API surface are enforced in **G05** (with its own lens);
+  second-state/old-residue/dead-export remain later G02 extensions; declared cross-domain edges are
+  enforced as an acyclic DAG (fixed one-way allowlist not frozen yet); policy leaf is enforced per
+  DCR-G1b-12.
+- G05 replaces 18's stage-0 `--mode probe` (16a/16b prototype logs) with the live family tree +
+  frozen rc.2 anchors (+ optional `--platform` live verification); G3/G4-UI surfaces not yet present
+  are listed as DEFERRED instead of being required today. The provider rule follows the 1.0 design
+  (DCR-G1b-16): registration through the public `ctx.inject(['skills'])` scope in `rows/skills.ts`
+  (or a `platform/` port), not a `platform/skills.ts`-only rule; the single normalizer is identified
+  by its export (`normalizeToolEvent` or `ToolDispatchNormalizer`) rather than a fixed filename.
+- G06 uses a 360-item C1/C2 requirement registry (commands/tools/actions/routes/rows/namespaces/
+  switches/params/extras/errors/locale/cards/UI) instead of 18's 58 inventory + 19 target assertions;
+  the stage-0 inventory/evidence/deletion manifests (`assertionsSha`, `blocked`, deletion gate) are
+  release-evidence work (G11/G12) and are not duplicated here. On the G5 snapshot (see
+  `g5-gates/notes.md`) the registry is **337 implemented + 7 equivalent + 16 deleted + 0 PENDING +
+  0 violations → PASS exit 0**: two deviations were closed by Lead decision as explicit equivalents
+  (DCR-G3-4 old D12 `skill-history/stats` → `overview`; DCR-G3-5 `migrate.state` kept among the 29
+  declarations as a NOT_SUPPORTED shim → `migrate home`), and the earlier gaps were fixed in source
+  (`ROW_TARGETS` + `evolution-activity`, `NAMESPACE_TARGETS` + `memory`, `EXTRA_CONFIG_META`,
+  `RETIRED_CONFIG`, `LEGACY_ERROR_MAP`). With 0 violations and only PENDING requirements left the
+  runner still exits 2 (CANNOT-DECIDE; `--allow-pending` does not relax it) — proven by the lab
+  case `g06-pending-only-cannot-decide`. Old workbench tabs are recorded as `equivalent` to the 1.0
+  views (10-view layout restructure), not as literal tab names; `C2.locale.e3` is verified against
+  `PARAM_COPY.fields` (44 ids × 8 languages).
+- G07 has 29 anchors, not the old 60 anchors + 44 exemptions; anchors target `node --test` specs and
+  the real G01–G05 gates on a temp copy (no gate is its own anchor; G06 parity is not used as an
+  anchor — its evidence is the registry evaluation + lab fixtures).
 - `verify-structure.mjs` is 710 non-empty lines (<=800 rule+runner); shared lexer/common live in
   `_lib/` (18 counts a shared lexer outside the runner, as with its `lib/count.mjs`). The directory is
   named `_lib` (not `lib`) because the repo root `.gitignore` ignores any `lib/` directory; keeping
   the helpers under `_lib/` makes them trackable without touching `.gitignore`.
 - Full 1.0 evidence and negative fixtures live in `D:\dsh\_lab\evolution-1.0\gates2\` (`notes.md`,
-  `run-negatives.mjs`, `fixtures/`, `out-*.txt`).
+  `run-negatives.mjs`, `fixtures/`, `out-*.txt`); G05–G07 evidence (positive + negative fixtures,
+  self-test, no-op/bad-anchor negatives, `--platform` anchor run, outputs) lives in
+  `D:\dsh\_lab\evolution-1.0\g5-gates\` (`notes.md`, `run-negatives.mjs`, `out-*.txt/.json`).

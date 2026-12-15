@@ -1,0 +1,192 @@
+{
+  "api-contract-test": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 2,
+      "view_count": 5,
+      "patch_count": 1
+    }
+  },
+  "api-testing": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 8,
+      "view_count": 22,
+      "patch_count": 3
+    }
+  },
+  "browser-login": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 3,
+      "view_count": 8,
+      "patch_count": 1
+    }
+  },
+  "browser-session": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 5,
+      "view_count": 14,
+      "patch_count": 2
+    }
+  },
+  "changelog-writer": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 0,
+      "view_count": 0,
+      "patch_count": 0
+    }
+  },
+  "db-schema-migrate": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 1,
+      "view_count": 3,
+      "patch_count": 0
+    }
+  },
+  "deploy-alpha": {
+    "managed": true,
+    "protected": "pinned",
+    "archived": false,
+    "usage": {
+      "use_count": 4,
+      "view_count": 15,
+      "patch_count": 2
+    }
+  },
+  "deploy-beta": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 3,
+      "view_count": 9,
+      "patch_count": 1
+    }
+  },
+  "deploy-service": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 12,
+      "view_count": 40,
+      "patch_count": 6
+    }
+  },
+  "image-resize": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 5,
+      "view_count": 12,
+      "patch_count": 2
+    }
+  },
+  "image-thumbnail": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 2,
+      "view_count": 6,
+      "patch_count": 1
+    }
+  },
+  "memory-curation": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 7,
+      "view_count": 20,
+      "patch_count": 4
+    }
+  },
+  "memory-dedupe": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 1,
+      "view_count": 2,
+      "patch_count": 0
+    }
+  },
+  "pdf-export": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 7,
+      "view_count": 21,
+      "patch_count": 3
+    }
+  },
+  "pdf-export-tool": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 0,
+      "view_count": 1,
+      "patch_count": 0
+    }
+  },
+  "release-checklist": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 4,
+      "view_count": 10,
+      "patch_count": 2
+    }
+  },
+  "release-notes": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 6,
+      "view_count": 18,
+      "patch_count": 4
+    }
+  },
+  "sql-migration": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 9,
+      "view_count": 25,
+      "patch_count": 5
+    }
+  },
+  "sql-query-optimize": {
+    "managed": true,
+    "protected": null,
+    "archived": false,
+    "usage": {
+      "use_count": 6,
+      "view_count": 16,
+      "patch_count": 3
+    }
+  }
+}
