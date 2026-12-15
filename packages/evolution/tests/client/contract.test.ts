@@ -107,12 +107,27 @@ function codeOnly(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
 }
 
-test('G8-3: the client never calls globalThis.fetch; the transport comes from an injected public seat', () => {
-  const code = codeOnly(clientText())
-  for (const banned of ['globalThis.fetch', 'window.fetch', 'self.fetch', 'evolutionClientFetch']) assert.ok(!code.includes(banned), 'client must not use ' + banned)
-  assert.ok(!/(^|[^.\w])fetch\s*\(/.test(code), 'no bare fetch(...) call may appear in the client sources')
-  assert.ok(!/new\s+Function|\beval\s*\(/.test(code), 'no eval/Function')
+test('G8-3/DCR-G4-5: only transport-browser.ts reads the page fetch; the client plugin provides the transport seat', () => {
+  const browserRel = 'transport-browser.ts'
+  const browser = codeOnly(readRel(browserRel))
+  const others = codeOnly(clientFiles.filter(file => file !== join(CLIENT, browserRel)).map(file => readFileSync(file, 'utf8')).join('\n'))
+  // The browser adapter is the single explicit exception: it reads `globalThis.fetch` and the
+  // platform's documented `__DSH_TRANSPORT__` page global; no other client source touches them.
+  assert.ok(browser.includes('globalThis.fetch'), 'transport-browser.ts is the explicit browser adapter')
+  assert.ok(browser.includes('__DSH_TRANSPORT__'), 'the platform page-hook carrier is honored first')
+  for (const banned of ['globalThis.fetch', 'window.fetch', 'self.fetch', 'evolutionClientFetch', '__DSH_TRANSPORT__']) {
+    assert.ok(!others.includes(banned), 'only transport-browser.ts may use ' + banned)
+  }
+  assert.ok(!/(^|[^.\w])fetch\s*\(/.test(others), 'no bare fetch(...) call outside the browser adapter')
+  const rels = clientFiles.map(file => relative(CLIENT, file).replace(/\\/g, '/'))
+  const codeOf = (rel: string): string => codeOnly(readFileSync(join(CLIENT, rel), 'utf8'))
+  assert.deepEqual(rels.filter(rel => codeOf(rel).includes('globalThis.fetch')), [browserRel], 'exactly one file reads the global fetch')
+  assert.deepEqual(rels.filter(rel => codeOf(rel).includes('__DSH_TRANSPORT__')), [browserRel], 'no other private page global is read')
+  assert.ok(!/new\s+Function|\beval\s*\(/.test(browser + others), 'no eval/Function')
   const index = readRel('index.ts')
+  assert.ok(index.includes("from './transport-browser.ts'") && index.includes('createBrowserTransport'), 'apply builds the default browser adapter')
+  assert.ok(index.includes("ctx.provide('evolutionClientTransport', browserTransport)"), 'the seat is provided through Cordis ctx.provide (same API as connection/locale)')
+  assert.ok(index.includes("typeof ctx.provide === 'function'"), 'a ctx without provide is tolerated (no fake seat)')
   assert.ok(index.includes('normalizeTransport') && index.includes('TRANSPORT_SEATS'), 'index reads the transport seat through the shared seat names')
   assert.ok(index.includes('createClientApi({ transport: readTransport })'), 'api is built over the lazy transport resolver')
   assert.ok(index.includes('ctx.inject?.([seatName]'), 'late-provided transport seats are awaited through ctx.inject')
@@ -121,13 +136,13 @@ test('G8-3: the client never calls globalThis.fetch; the transport comes from an
   assert.ok(transport.includes("'evolutionClientTransport'") && transport.includes("'evolutionTransport'"), 'canonical + alias public seats')
   assert.ok(transport.includes('requestRaw') && transport.includes('requestJson') && transport.includes('fetch?: FetchLike'), 'three carrier shapes')
   assert.ok(transport.includes("'TRANSPORT_UNAVAILABLE'"), 'typed unavailable failure')
+  const adapter = codeOnly(readRel(browserRel))
+  assert.ok(/import type \{[^}]*\} from '\.\/transport\.ts'/.test(adapter), 'the browser adapter imports only transport types')
+  assert.ok(!/from ['"]/.test(adapter.replace(/import type \{[^}]*\} from '\.\/transport\.ts'/, '')), 'the browser adapter has no other imports')
   const api = codeOnly(readRel('api.ts'))
   assert.ok(api.includes("from './transport.ts'") && api.includes('callRoute'), 'api.ts delegates every call to the transport port')
   assert.ok(!api.includes('globalThis'), 'api.ts touches no global transport')
-  // The browser half depends only on react at the package level; the platform rc.2 exposes no
-  // public exact-route/route-client package to import (dsh-client-connection is RPC-only and not in
-  // our dsh.client.inject), so the seat is the seam a G5 adapter plugs into.
-  assert.ok(!/from ['"]@deepseek-ai\//.test(code))
+  assert.ok(!/from ['"]@deepseek-ai\//.test(browser + others), 'no platform package import needed (seat is structural)')
 })
 
 test('contract: the root row is the bare UI mount row and the client registers real slot surfaces', () => {

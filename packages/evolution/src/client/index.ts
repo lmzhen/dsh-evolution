@@ -17,6 +17,7 @@
 import { createElement, type ReactNode } from 'react'
 import type { ConfigFormsSeat, ClientContext, LocaleSeat, SlotsSeat, ViewFace } from './context.ts'
 import { createClientApi, normalizeTransport, TRANSPORT_SEATS, type Transport } from './api.ts'
+import { createBrowserTransport } from './transport-browser.ts'
 import { createResourceStore } from './store.ts'
 import { dictionariesByLocale, makeT, normalizeLang, type Lang } from './i18n/index.ts'
 import { CSS, CSS_TAG_ID, injectStyles, type StyleDocument } from './styles.ts'
@@ -129,14 +130,29 @@ export function apply(ctx: ClientContext): void {
     return () => { setSeat(undefined) }
   })
 
-  // Browser data plane (G8-3): the client never reads the global fetch. A platform / route-client
-  // adapter injects the transport through the public client seat `evolutionClientTransport` (alias
-  // `evolutionTransport`); with no seat every call fails typed, localized TRANSPORT_UNAVAILABLE.
-  // Follow the seat lazily through `ctx.get` and await late appearance via `ctx.inject` (same
-  // pattern as configForms above), so an adapter may be composed after the workbench mounts.
+  // Browser data plane (G8-3 + DCR-G4-5). The UI itself never reads the global fetch: every call
+  // goes through the injected transport seat `evolutionClientTransport` (alias
+  // `evolutionTransport`), resolved lazily via `ctx.get` and awaited via `ctx.inject` (same
+  // pattern as configForms above). This plugin is the DEFAULT PROVIDER of that seat: the single
+  // browser adapter (`transport-browser.ts`, the only file allowed to read the page fetch) is
+  // registered through Cordis `ctx.provide` — the same API the platform's connection/locale
+  // plugins use for `ctx.provide('connection', ...)` / `ctx.provide('locale', ...)`.
+  // A seat provided by the platform/G5 wins (it is read first; our provide is skipped when the
+  // name is already owned). With no fetch carrier (bare shell / non-browser test) no seat is
+  // provided and every call keeps the typed, localized TRANSPORT_UNAVAILABLE failure.
   let injectedTransport: Transport | undefined
+  let providedSeat: string | undefined
+  const browserTransport = createBrowserTransport()
+  if (browserTransport !== undefined && typeof ctx.provide === 'function') {
+    try {
+      ctx.provide('evolutionClientTransport', browserTransport)
+      providedSeat = 'evolutionClientTransport'
+      injectedTransport = browserTransport
+    } catch {
+      /* another provider already owns the canonical seat; `ctx.get` below resolves it */
+    }
+  }
   const readTransport = (): Transport | undefined => {
-    if (injectedTransport !== undefined) return injectedTransport
     for (const seatName of TRANSPORT_SEATS) {
       try {
         const transport = normalizeTransport(ctx.get?.(seatName))
@@ -145,9 +161,10 @@ export function apply(ctx: ClientContext): void {
         /* a refusing seat counts as absent; the call then fails typed TRANSPORT_UNAVAILABLE */
       }
     }
-    return undefined
+    return injectedTransport
   }
   for (const seatName of TRANSPORT_SEATS) {
+    if (seatName === providedSeat) continue
     ctx.inject?.([seatName], (scoped) => {
       const value = (scoped as Record<string, unknown>)[seatName] ?? (ctx.get?.(seatName) as unknown)
       const transport = normalizeTransport(value)

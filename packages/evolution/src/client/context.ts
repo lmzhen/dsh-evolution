@@ -63,6 +63,8 @@ export interface ClientContext {
   slots?: SlotsSeat
   locale?: LocaleSeat
   effect?(execute: () => (() => void) | void, label?: string): unknown
+  /** Register a Cordis service owned by this plugin fiber (rc.2 client plugins use `ctx.provide`). */
+  provide?(name: string, value: unknown): unknown
   get?(name: string): unknown
   inject?(deps: readonly string[], callback: (scope: unknown) => unknown): unknown
   logger?: { warn?(message: string): void }

@@ -9,8 +9,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { API_ROUTES } from '../../src/shared/contract.ts'
-import { createClientApi, type FetchLike, type FetchResponseLike, type RawRouteAnswer, type RouteInit, type Transport, type TransportFailure } from '../../src/client/api.ts'
+import { createClientApi, type FetchInitLike, type FetchLike, type FetchResponseLike, type RawRouteAnswer, type RouteInit, type Transport, type TransportFailure } from '../../src/client/api.ts'
 import { normalizeTransport, TRANSPORT_SEATS } from '../../src/client/transport.ts'
+import { createBrowserTransport, resolveBrowserFetch } from '../../src/client/transport-browser.ts'
 import { describeFailure, errorCodeText, failureLine, isUnavailable } from '../../src/client/errors.ts'
 import { translate } from '../../src/client/i18n/index.ts'
 
@@ -239,4 +240,110 @@ test('transport: normalizeTransport accepts the three carrier shapes (and nested
   const cyclic: Record<string, unknown> = {}
   cyclic.transport = cyclic
   assert.equal(normalizeTransport(cyclic), undefined)
+})
+
+// ---------------------------------------------------------------------------
+// DCR-G4-5: the explicit browser adapter (the only file allowed to read the page fetch)
+// ---------------------------------------------------------------------------
+
+interface PageGlobals {
+  fetch?: unknown
+  window?: { __DSH_TRANSPORT__?: { fetch?: unknown } }
+}
+const page = globalThis as PageGlobals
+
+function withPageGlobals(run: (set: { fetch?: unknown; window?: { __DSH_TRANSPORT__?: { fetch?: unknown } } }) => Promise<void> | void): Promise<void> {
+  const savedFetch = page.fetch
+  const savedWindow = page.window
+  const set = {
+    set fetch(value: unknown) { page.fetch = value },
+    set window(value: { __DSH_TRANSPORT__?: { fetch?: unknown } } | undefined) { if (value === undefined) delete page.window; else page.window = value },
+  }
+  return Promise.resolve().then(() => run(set)).finally(() => {
+    page.fetch = savedFetch
+    if (savedWindow === undefined) delete page.window
+    else page.window = savedWindow
+  })
+}
+
+test('browser adapter (DCR-G4-5): falls back to the page fetch when the platform hook is absent; JSON POST + same-origin cookies', async () => {
+  await withPageGlobals(async set => {
+    const calls: { url: string; init: FetchInitLike }[] = []
+    set.window = undefined
+    set.fetch = async (url: string, init: FetchInitLike) => {
+      calls.push({ url, init })
+      return response(200, { ok: true, rev: 4, data: { entries: [], mode: 'memory' } })
+    }
+    assert.equal(typeof resolveBrowserFetch(), 'function')
+    const transport = createBrowserTransport()
+    assert.ok(transport !== undefined, 'a page with fetch yields the default browser transport')
+    assert.equal(typeof normalizeTransport(transport)?.fetch, 'function', 'normalizeTransport accepts the browser adapter shape')
+    const api = createClientApi({ transport })
+    const result = await api.query('memory.view', { kind: 'memory' })
+    assert.deepEqual(result, { ok: true, data: { entries: [], mode: 'memory' }, rev: 4 })
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0]!.url, API_ROUTES.query)
+    assert.equal(calls[0]!.init.method, 'POST')
+    assert.equal(calls[0]!.init.credentials, 'same-origin')
+    assert.equal(calls[0]!.init.headers['content-type'], 'application/json')
+    assert.deepEqual(JSON.parse(calls[0]!.init.body), { op: 'memory.view', params: { kind: 'memory' } })
+    // A command goes to the command route the same way.
+    set.fetch = async (url: string, init: FetchInitLike) => {
+      calls.push({ url, init })
+      return response(200, { ok: true, rev: 5, data: { ok: true } })
+    }
+    await createClientApi({ transport: createBrowserTransport() }).command('skills.pin', { name: 'demo' })
+    assert.equal(calls[1]!.url, API_ROUTES.command)
+    assert.deepEqual(JSON.parse(calls[1]!.init.body), { op: 'skills.pin', params: { name: 'demo' } })
+  })
+})
+
+test('browser adapter: window.__DSH_TRANSPORT__.fetch wins when it is a function, else the page fetch is used', async () => {
+  await withPageGlobals(async set => {
+    let globalCalls = 0
+    let hookCalls = 0
+    set.fetch = async () => {
+      globalCalls += 1
+      return response(200, { ok: true, rev: 1, data: 'global' })
+    }
+    set.window = {
+      __DSH_TRANSPORT__: {
+        fetch: async (_url: string, init: FetchInitLike) => {
+          hookCalls += 1
+          assert.equal(init.credentials, 'same-origin')
+          assert.equal(init.headers['content-type'], 'application/json')
+          return response(200, { ok: true, rev: 9, data: 'hook' })
+        },
+      },
+    }
+    const hooked = await createClientApi({ transport: createBrowserTransport() }).query('overview')
+    assert.deepEqual(hooked, { ok: true, data: 'hook', rev: 9 })
+    assert.equal(hookCalls, 1)
+    assert.equal(globalCalls, 0, 'the platform hook carrier must win over the page fetch')
+    // A hooks object whose fetch is not a function (or an empty hooks object) falls back to the page fetch.
+    set.window = { __DSH_TRANSPORT__: { fetch: 'not-a-function' } }
+    const fallback = await createClientApi({ transport: createBrowserTransport() }).query('overview')
+    assert.deepEqual(fallback, { ok: true, data: 'global', rev: 1 })
+    assert.equal(globalCalls, 1)
+    set.window = { __DSH_TRANSPORT__: {} }
+    const fallback2 = await createClientApi({ transport: createBrowserTransport() }).query('overview')
+    assert.deepEqual(fallback2, { ok: true, data: 'global', rev: 1 })
+    assert.equal(globalCalls, 2)
+  })
+})
+
+test('browser adapter: with no fetch carrier at all createBrowserTransport() is undefined → typed TRANSPORT_UNAVAILABLE', async () => {
+  await withPageGlobals(async set => {
+    set.window = undefined
+    set.fetch = undefined
+    assert.equal(resolveBrowserFetch(), undefined)
+    assert.equal(createBrowserTransport(), undefined, 'no carrier → no browser transport, so apply provides no seat')
+    const api = createClientApi({ transport: createBrowserTransport() })
+    const result = await api.query('overview')
+    assert.equal(result.ok, false)
+    if (!result.ok) {
+      assert.equal(result.failure.kind, 'refused')
+      assert.equal(result.failure.code, 'TRANSPORT_UNAVAILABLE')
+    }
+  })
 })

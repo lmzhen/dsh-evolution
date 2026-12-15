@@ -123,9 +123,11 @@ export class MemoryService {
 
   #threatSettings(): { enabled: boolean; maxScanChars: number; exempt: string[] } {
     const raw = (key: string): unknown => this.#config?.get<unknown>(key)
-    const enabled = raw('review.analyzers.threat.enabled') !== false
+    const enabledRaw = raw('review.analyzers.threat.enabled')
+    const enabled = typeof enabledRaw === 'boolean' ? enabledRaw : raw('review.threat.enabled') !== false
     const maxRaw = raw('review.analyzers.threat.maxScanChars')
-    const maxScanChars = typeof maxRaw === 'number' && Number.isFinite(maxRaw) && maxRaw > 0 ? Math.floor(maxRaw) : 65_536
+    const maxAlias = raw('review.threat.maxScanChars')
+    const maxScanChars = typeof maxRaw === 'number' && Number.isFinite(maxRaw) && maxRaw > 0 ? Math.floor(maxRaw) : typeof maxAlias === 'number' && Number.isFinite(maxAlias) && maxAlias > 0 ? Math.floor(maxAlias) : 65_536
     const ex1 = raw('review.analyzers.threat.threatExemptLabels')
     const ex2 = raw('review.threat.threatExemptLabels')
     const exempt = (Array.isArray(ex1) ? ex1 : Array.isArray(ex2) ? ex2 : []).filter((v): v is string => typeof v === 'string')
