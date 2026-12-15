@@ -1,0 +1,9 @@
+[
+  [
+    "> 详见 references/a.md"
+  ],
+  [
+    "> 详见 references/b.md",
+    "> 本节引用：references/c.md"
+  ]
+]

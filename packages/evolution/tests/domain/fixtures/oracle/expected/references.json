@@ -1,0 +1,462 @@
+{
+  "schemaVersion": 1,
+  "category": "references",
+  "oracle": {
+    "oldRepo": "D:/dsh/dsh-evolution-mirror",
+    "commit": "9801ee2de",
+    "oldVersion": "0.69.1",
+    "sources": [
+      "packages/evolution-core/src/citations.ts",
+      "packages/evolution-core/src/reference-rewrite.ts",
+      "packages/evolution-core/src/extract-plan.ts",
+      "packages/evolution-core/src/extract-request.ts",
+      "packages/evolution-core/src/external-support.ts",
+      "packages/evolution-core/src/restructure-plan.ts",
+      "packages/evolution-core/src/skill-store.ts"
+    ]
+  },
+  "cases": {
+    "cs02-unselected-external": {
+      "input": "fixtures/references/cs02-external/root",
+      "old": {
+        "external": {
+          "ok": true,
+          "files": [
+            {
+              "ref": "../shared/doc.md",
+              "targetPath": "references/doc.md"
+            }
+          ]
+        },
+        "plan": {
+          "ok": false,
+          "code": "external-ref-not-selected",
+          "message": "external-ref-not-selected: ../shared/doc.md"
+        }
+      },
+      "target": {
+        "sameAsOld": false,
+        "finding": "CS-02",
+        "assertion": "Unselected section external refs are not read or validated: external support is computed from the selected closure only; plan succeeds with external=[] and no external-ref-not-selected.",
+        "expected": {
+          "externalOk": true,
+          "externalRefs": [],
+          "planOk": true
+        }
+      }
+    },
+    "cs03-same-line-duplicate": {
+      "input": "fixtures/references/cs03-duplicate/root",
+      "old": {
+        "plan": {
+          "moves": [
+            {
+              "from": "references/shared.md",
+              "to": "references/source-shared.md"
+            }
+          ],
+          "movedText": "## Details\n\nSee references/source-shared.md and again references/shared.md for details.",
+          "bytes": 80,
+          "sha256": "f9ac6b39a9a72fd59d89f9cded818b04a5724501cd763af452f0aca6b1ca51cd",
+          "shaMatchesMovedText": false,
+          "oldTokenOccurrences": 1,
+          "newTokenOccurrences": 1
+        }
+      },
+      "target": {
+        "sameAsOld": false,
+        "findings": [
+          "CS-03",
+          "CS-04"
+        ],
+        "expected": {
+          "movedText": "## Details\n\nSee references/source-shared.md and again references/source-shared.md for details.\n",
+          "oldTokenOccurrences": 0,
+          "newTokenOccurrences": 2,
+          "bytes": 95,
+          "shaMatchesMovedText": true
+        },
+        "assertion": "Every occurrence on the line is rewritten (same semantics as restructure); bytes/sha256 are computed after rewriting (CS-04)."
+      }
+    },
+    "extract-basic": {
+      "input": "fixtures/references/extract-basic/root",
+      "old": {
+        "external": [
+          {
+            "ref": "../shared/ext.md",
+            "originalPath": "shared/ext.md",
+            "targetPath": "references/ext.md",
+            "content": "<!-- external source: shared/ext.md -->\n\n# Ext\n\nExternal help.\n",
+            "sha256": "665f151f4d858d87ba52b41f682a5b0239eebee7e0308932d355d46628235949",
+            "provenance": "external:shared/ext.md"
+          }
+        ],
+        "plan": {
+          "source": "source",
+          "target": {
+            "name": "target",
+            "exists": true
+          },
+          "outcome": "extract",
+          "residual": "# Source\n\nIntro paragraph.\n\nThis capability now lives in target; project-specific facts stay here.\n## Notes\n\nKeep references/shared.md here.",
+          "pointer": "This capability now lives in target; project-specific facts stay here.",
+          "parts": [
+            {
+              "heading": "Details",
+              "anchor": {
+                "heading": "Details"
+              },
+              "sourceText": "## Details\n\nA reusable detail. See references/guide.md, templates/t.tmpl, references/shared.md and ../shared/ext.md for details.\n",
+              "movedText": "## Details\n\nA reusable detail. See references/guide.md, templates/t.tmpl, references/source-shared.md and references/ext.md for details.\n",
+              "bytes": 130,
+              "sha256": "1d3427543329983abe683e1757dbd0903b5ed91b275babb173c21ed13aeadac6",
+              "shaMatchesMovedText": false
+            }
+          ],
+          "support": {
+            "exclusive": [
+              {
+                "from": "references/guide.md",
+                "to": "references/guide.md"
+              },
+              {
+                "from": "templates/t.tmpl",
+                "to": "templates/t.tmpl"
+              }
+            ],
+            "shared": [
+              {
+                "from": "references/shared.md",
+                "to": "references/source-shared.md",
+                "provenance": "source:references/shared.md"
+              }
+            ],
+            "external": [
+              {
+                "from": "../shared/ext.md",
+                "to": "references/ext.md",
+                "provenance": "external:shared/ext.md",
+                "originalPath": "shared/ext.md",
+                "content": "<!-- external source: shared/ext.md -->\n\n# Ext\n\nExternal help.\n",
+                "sha256": "665f151f4d858d87ba52b41f682a5b0239eebee7e0308932d355d46628235949"
+              }
+            ],
+            "unresolved": [],
+            "dangling": []
+          },
+          "warnings": []
+        }
+      },
+      "target": {
+        "sameAsOld": false,
+        "findings": [
+          "CS-04"
+        ],
+        "assertions": [
+          "Support closure: exclusive=guide.md,t.tmpl; shared=shared.md (referenced by residual); external=../shared/ext.md -> references/ext.md; no dangling.",
+          "movedText target is the same as old (single occurrence each), but bytes/sha256 must match movedText after rewriting.",
+          "Plan anchors carry source/target SKILL.md hashes; target support move baselines must come from the plan inputs (CS-11)."
+        ],
+        "expectedMoveCollision": "references/shared.md -> references/source-shared.md"
+      }
+    },
+    "cs11-target-support-cas": {
+      "input": "fixtures/references/cs11-target-cas/input.json",
+      "old": {
+        "planOk": true,
+        "planMoves": [
+          {
+            "from": "references/shared.md",
+            "to": "references/source-shared.md"
+          }
+        ],
+        "planMovedText": "## Details\n\nA reusable detail. See references/source-shared.md for detail.\n",
+        "extract": {
+          "ok": true,
+          "message": "extract Details from source to target succeeded."
+        },
+        "targetIntruderPathAfter": "# from source\n",
+        "targetMdAfter": "---\nname: target\ndescription: target body\n---\n\n# target\n\nBody of target.\n\n## Details\n\nA reusable detail. See references/source-shared.md for detail.\n\n"
+      },
+      "target": {
+        "sameAsOld": false,
+        "finding": "CS-11",
+        "expected": {
+          "extractOk": false,
+          "typedCode": "support-changed",
+          "targetIntruderPathAfter": "# intruder\n",
+          "targetMdUnchanged": "---\nname: target\ndescription: target body\n---\n\n# target\n\nBody of target.\n"
+        },
+        "assertion": "The plan-time target support baseline (absent) is part of the plan/apply CAS: a file appearing at the destination after plan time must refuse the extract, not be overwritten."
+      }
+    },
+    "restructure-projection": {
+      "input": "fixtures/references/restructure/{body.md,input.json,current.json}",
+      "old": {
+        "ok": true,
+        "body": "# Restructure Demo\n\nIntro paragraph.\n\n> 详见 references/details.md\n\n> 详见 references/existing.md\n",
+        "files": [
+          {
+            "rel": "references/details.md",
+            "content": "## Details\n\nUse proxy.md and ../templates/t.tmpl. Also proxy.md again.\n",
+            "current": null
+          },
+          {
+            "rel": "references/existing.md",
+            "content": "# Existing\n\nExisting body.\n\n## Notes\n\nKeep me.\n",
+            "current": "# Existing\n\nExisting body.\n"
+          }
+        ],
+        "sections": [
+          {
+            "heading": "Details",
+            "rel": "references/details.md"
+          },
+          {
+            "heading": "Notes",
+            "rel": "references/existing.md"
+          }
+        ],
+        "warnings": []
+      },
+      "target": {
+        "sameAsOld": true,
+        "note": "Moved text rewrites ALL occurrences on a line (contrast CS-03); pointer block and appended destination keep the base EOL."
+      }
+    },
+    "rewrite-citations-to-file": {
+      "input": "inline (see expected)",
+      "old": {
+        "input": "See references/proxy.md and again references/proxy.md for details.\n",
+        "file": "references/details.md",
+        "output": "See proxy.md and again proxy.md for details.\n"
+      },
+      "target": {
+        "sameAsOld": true,
+        "note": "This is the target semantics CS-03 must adopt for extract/consolidate."
+      }
+    },
+    "citation-resolution": {
+      "input": "inline (see expected)",
+      "old": {
+        "content": "# Body\n\nSee references/guide.md and references/guide.md and references/missing.md.\nLink [g](references/guide.md) and [d](references/dir/unknown.md).\nURL https://example.com/references/guide.md is not a citation.\n```\nreferences/guide.md inside a fence\n```\nProse mentions references/not-a-file.md but no link.\n",
+        "files": [
+          "references/guide.md",
+          "references/dir/existing.md"
+        ],
+        "report": {
+          "refs": [
+            {
+              "raw": "references/guide.md",
+              "line": 3,
+              "target": "references/guide.md",
+              "base": "root",
+              "kind": "citation",
+              "exists": true
+            },
+            {
+              "raw": "references/missing.md",
+              "line": 3,
+              "target": "references/missing.md",
+              "base": "root",
+              "kind": "citation",
+              "exists": false
+            },
+            {
+              "raw": "references/guide.md",
+              "line": 4,
+              "target": "references/guide.md",
+              "base": "root",
+              "kind": "citation",
+              "exists": true
+            },
+            {
+              "raw": "references/dir/unknown.md",
+              "line": 4,
+              "target": "references/dir/unknown.md",
+              "base": "root",
+              "kind": "citation",
+              "exists": false
+            },
+            {
+              "raw": "references/guide.md",
+              "line": 5,
+              "target": null,
+              "base": "root",
+              "kind": "url",
+              "exists": false
+            },
+            {
+              "raw": "references/guide.md",
+              "line": 7,
+              "target": null,
+              "base": "root",
+              "kind": "fence",
+              "exists": false
+            },
+            {
+              "raw": "references/not-a-file.md",
+              "line": 9,
+              "target": "references/not-a-file.md",
+              "base": "root",
+              "kind": "citation",
+              "exists": false
+            }
+          ],
+          "dangling": [
+            {
+              "raw": "references/missing.md",
+              "line": 3,
+              "target": "references/missing.md",
+              "base": "root",
+              "kind": "citation",
+              "exists": false
+            },
+            {
+              "raw": "references/dir/unknown.md",
+              "line": 4,
+              "target": "references/dir/unknown.md",
+              "base": "root",
+              "kind": "citation",
+              "exists": false
+            },
+            {
+              "raw": "references/not-a-file.md",
+              "line": 9,
+              "target": "references/not-a-file.md",
+              "base": "root",
+              "kind": "citation",
+              "exists": false
+            }
+          ],
+          "unverified": [],
+          "foreign": [
+            {
+              "raw": "references/guide.md",
+              "line": 5,
+              "target": null,
+              "base": "root",
+              "kind": "url",
+              "exists": false
+            },
+            {
+              "raw": "references/guide.md",
+              "line": 7,
+              "target": null,
+              "base": "root",
+              "kind": "fence",
+              "exists": false
+            }
+          ],
+          "truncated": false
+        }
+      },
+      "target": {
+        "sameAsOld": true,
+        "note": "Resolution set (citation/dangling/unverified/foreign) is preserved. Same-line duplicate emits ONE ref (dedupe line|kind|target) but the rewrite stage must still rewrite every occurrence (CS-03)."
+      }
+    },
+    "cs06-support-directory": {
+      "input": "fixtures/references/cs06-support/root",
+      "old": {
+        "listSupportFiles": {
+          "kind": "present",
+          "value": [
+            "references/a.md",
+            "references/archive"
+          ]
+        },
+        "supportDirs": 1,
+        "health": {
+          "supportFiles": 2,
+          "findings": []
+        }
+      },
+      "target": {
+        "sameAsOld": false,
+        "finding": "CS-06",
+        "expected": {
+          "listSupportFilesValue": [
+            "references/a.md"
+          ],
+          "supportDirs": 1,
+          "healthSupportFiles": 1
+        },
+        "assertion": "Directory entries under support dirs are not support files; unreadable listings must not collapse to zero (fail-closed/unknown)."
+      }
+    },
+    "consolidate-apply-duplicate-ref": {
+      "input": "inline seeded tree (umbrella + narrow-a; both have references/guide.md; same-line duplicate citation)",
+      "old": {
+        "result": {
+          "ok": true
+        },
+        "umbrella": "---\nname: umbrella\ndescription: umbrella body\n---\n\n# umbrella\n\nBody of umbrella.\n<!-- consolidated from narrow-a at <TS> -->\n# narrow-a\n\nBody of narrow-a.\nSee references/narrow-a-guide.md and again references/guide.md for detail.\n",
+        "files": [
+          "guide.md",
+          "narrow-a-guide.md"
+        ],
+        "umbrellaGuide": "# umbrella guide\n",
+        "renamedGuide": "# narrow guide\n",
+        "sourceStillLive": false,
+        "archiveEntries": [
+          "narrow-a"
+        ]
+      },
+      "target": {
+        "sameAsOld": false,
+        "finding": "CS-03",
+        "assertion": "In the consolidated umbrella body every occurrence on the line is rewritten to references/narrow-a-guide.md; umbrella references/guide.md stays untouched and narrow-a-guide.md holds the source copy; source is archived.",
+        "expected": {
+          "bothOccurrencesRewritten": true,
+          "oldTokenRemaining": 0
+        }
+      }
+    },
+    "consolidate-reference-crlf": {
+      "input": "inline seeded tree (CRLF umbrella + LF narrow-a; reference mode)",
+      "old": {
+        "result": {
+          "ok": true
+        },
+        "umbrella": "---\r\nname: umbrella\r\ndescription: U.\r\n---\r\n\r\n# Umbrella\r\n\r\nKeep.\n\n> 详见 references/narrow-a.md\n",
+        "demoted": "<!-- demoted from narrow-a at <TS> -->\n# narrow-a\n\nBody of narrow-a.\n",
+        "archived": [
+          "narrow-a"
+        ]
+      },
+      "target": {
+        "sameAsOld": false,
+        "finding": "CS-15",
+        "assertion": "The CRLF umbrella keeps CRLF for the appended pointer block (no mixed line endings); the demoted references/narrow-a.md is created with LF; source is archived.",
+        "expected": {
+          "umbrellaNoMixedEol": true,
+          "pointerLine": "> 详见 references/narrow-a.md"
+        }
+      }
+    },
+    "cs09-pointer-basename": {
+      "input": "fixtures/references/cs09-input.json",
+      "old": {
+        "missingSupportPointers": [],
+        "unhookedSupportPointers": [
+          "references/a.md"
+        ]
+      },
+      "target": {
+        "sameAsOld": false,
+        "finding": "CS-09",
+        "expected": {
+          "missingSupportPointers": [
+            "references/a.md"
+          ],
+          "unhookedSupportPointers": [
+            "references/a.md"
+          ]
+        },
+        "assertion": "Basename matching uses lexical boundaries / resolved citation targets; \"data.md\" must not count as a pointer to \"references/a.md\"."
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "sourceBody": "\n\n# source\n\nBody of source.\n\n## Details\n\nA reusable detail. See references/shared.md for detail.\n",
+  "targetMd": "---\nname: target\ndescription: target body\n---\n\n# target\n\nBody of target.\n",
+  "sourceSupport": {
+    "references/shared.md": "# from source\n"
+  },
+  "targetSupport": {
+    "references/shared.md": "# target own\n"
+  },
+  "intruder": {
+    "path": "references/source-shared.md",
+    "content": "# intruder\n"
+  }
+}

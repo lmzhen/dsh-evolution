@@ -1,0 +1,449 @@
+{
+  "schemaVersion": 1,
+  "category": "codec",
+  "oracle": {
+    "oldRepo": "D:/dsh/dsh-evolution-mirror",
+    "commit": "9801ee2de",
+    "oldVersion": "0.69.1",
+    "sources": [
+      "packages/evolution-core/src/frontmatter.ts",
+      "packages/evolution-core/src/skill-store-contract.ts",
+      "packages/evolution-core/src/restructure-plan.ts"
+    ]
+  },
+  "cases": {
+    "lf-fields": {
+      "input": "fixtures/codec/lf-basic.md",
+      "old": {
+        "catalogInvalid": false,
+        "parse": {
+          "name": "demo-skill",
+          "description": "A small demo skill for codec roundtrip.",
+          "whenToUse": "Use when testing codec roundtrip behaviour.",
+          "metadata": null,
+          "body": "# Demo Skill\n\nIntro line.\n\n## Details\n\nDetail body.",
+          "unsafeValues": [],
+          "platformStringSplit": []
+        },
+        "split": {
+          "header": "---\nname: demo-skill\ndescription: A small demo skill for codec roundtrip.\nwhenToUse: Use when testing codec roundtrip behaviour.\n---",
+          "body": "\n\n# Demo Skill\n\nIntro line.\n\n## Details\n\nDetail body.\n",
+          "nl": "\n"
+        },
+        "joinRoundtrip": "---\nname: demo-skill\ndescription: A small demo skill for codec roundtrip.\nwhenToUse: Use when testing codec roundtrip behaviour.\n---\n\n# Demo Skill\n\nIntro line.\n\n## Details\n\nDetail body.\n",
+        "rename": "---\nname: demo-renamed\ndescription: A small demo skill for codec roundtrip.\nwhenToUse: Use when testing codec roundtrip behaviour.\n---\n\n# Demo Skill\n\nIntro line.\n\n## Details\n\nDetail body.\n",
+        "validate": null
+      },
+      "target": {
+        "sameAsOld": true,
+        "note": "Parsed fields, rename bytes and catalog verdict are preserved; split.body is an internal convention and is asserted by roundtrip + no-dash in tests, not by byte equality."
+      }
+    },
+    "crlf-bytes": {
+      "input": "fixtures/codec/crlf.md",
+      "old": {
+        "catalogInvalid": false,
+        "parse": {
+          "name": "demo-skill",
+          "description": "A small demo skill for codec roundtrip.",
+          "whenToUse": "Use when testing codec roundtrip behaviour.",
+          "metadata": null,
+          "body": "# Demo Skill\r\n\r\nIntro line.\r\n\r\n## Details\r\n\r\nDetail body.",
+          "unsafeValues": [],
+          "platformStringSplit": []
+        },
+        "split": {
+          "header": "---\r\nname: demo-skill\r\ndescription: A small demo skill for codec roundtrip.\r\nwhenToUse: Use when testing codec roundtrip behaviour.\r\n---\r",
+          "body": "\n\n# Demo Skill\n\nIntro line.\n\n## Details\n\nDetail body.\n",
+          "nl": "\r\n"
+        },
+        "joinRoundtrip": "---\r\nname: demo-skill\r\ndescription: A small demo skill for codec roundtrip.\r\nwhenToUse: Use when testing codec roundtrip behaviour.\r\n---\r\n\r\n# Demo Skill\r\n\r\nIntro line.\r\n\r\n## Details\r\n\r\nDetail body.\r\n",
+        "rename": "---\r\nname: demo-renamed\r\ndescription: A small demo skill for codec roundtrip.\r\nwhenToUse: Use when testing codec roundtrip behaviour.\r\n---\r\n\r\n# Demo Skill\r\n\r\nIntro line.\r\n\r\n## Details\r\n\r\nDetail body.\r\n",
+        "validate": null
+      },
+      "target": {
+        "sameAsOld": true,
+        "note": "File bytes stay CRLF through rename/patch/update; split.body is LF-normalized. parse.body keeps CRLF in the old code — target tests compare bodies EOL-normalized, not by internal representation."
+      }
+    },
+    "mixed-eol-parse": {
+      "input": "fixtures/codec/mixed-eol.md",
+      "old": {
+        "catalogInvalid": false,
+        "parse": {
+          "name": "demo-skill",
+          "description": "A small demo skill for codec roundtrip.",
+          "whenToUse": "Use when testing codec roundtrip behaviour.",
+          "metadata": null,
+          "body": "# Demo Skill\r\n\r\nIntro line.\r\n\n## Details\n\nDetail body.",
+          "unsafeValues": [],
+          "platformStringSplit": []
+        },
+        "split": {
+          "header": "---\nname: demo-skill\ndescription: A small demo skill for codec roundtrip.\nwhenToUse: Use when testing codec roundtrip behaviour.\n---",
+          "body": "\n\n# Demo Skill\n\nIntro line.\n\n## Details\n\nDetail body.\n",
+          "nl": "\n"
+        },
+        "joinRoundtrip": "---\nname: demo-skill\ndescription: A small demo skill for codec roundtrip.\nwhenToUse: Use when testing codec roundtrip behaviour.\n---\n\n# Demo Skill\n\nIntro line.\n\n## Details\n\nDetail body.\n",
+        "rename": "---\nname: mixed-renamed\ndescription: A small demo skill for codec roundtrip.\nwhenToUse: Use when testing codec roundtrip behaviour.\n---\n\n# Demo Skill\n\nIntro line.\n\n## Details\n\nDetail body.\n",
+        "validate": null
+      },
+      "target": {
+        "sameAsOld": true,
+        "note": "Mixed endings stay readable and writable; frontmatterCatalogInvalid is false for a clean mixed block."
+      }
+    },
+    "bom-lf-cs01": {
+      "input": "fixtures/codec/bom-lf.md",
+      "old": {
+        "split": {
+          "header": "---\nname: demo-skill\ndescription: A small demo skill for codec roundtrip.\nwhenToUse: Use when testing codec roundtrip behaviour.\n---",
+          "body": "-\n\n# Demo Skill\n\nIntro line.\n\n## Details\n\nDetail body.\n",
+          "nl": "\n"
+        },
+        "joinRoundtrip": "---\nname: demo-skill\ndescription: A small demo skill for codec roundtrip.\nwhenToUse: Use when testing codec roundtrip behaviour.\n---\n-\n\n# Demo Skill\n\nIntro line.\n\n## Details\n\nDetail body.\n",
+        "rename": "---\nname: demo-renamed\ndescription: A small demo skill for codec roundtrip.\nwhenToUse: Use when testing codec roundtrip behaviour.\n---\n-\n\n# Demo Skill\n\nIntro line.\n\n## Details\n\nDetail body.\n",
+        "section": {
+          "ok": true,
+          "markdown": "---\nname: demo-skill\ndescription: A small demo skill for codec roundtrip.\nwhenToUse: Use when testing codec roundtrip behaviour.\n---\n-\n\n# Demo Skill\n\nIntro line.\n\n## Details\nnew detail",
+          "noop": false
+        },
+        "parse": {
+          "frontmatter": {
+            "name": "demo-skill",
+            "description": "A small demo skill for codec roundtrip.",
+            "whenToUse": "Use when testing codec roundtrip behaviour."
+          },
+          "body": "# Demo Skill\n\nIntro line.\n\n## Details\n\nDetail body.",
+          "unsafeValues": [],
+          "catalogInvalid": false,
+          "platformStringSplit": []
+        }
+      },
+      "target": {
+        "sameAsOld": false,
+        "finding": "CS-01",
+        "expectedRename": "---\nname: demo-renamed\ndescription: A small demo skill for codec roundtrip.\nwhenToUse: Use when testing codec roundtrip behaviour.\n---\n\n# Demo Skill\n\nIntro line.\n\n## Details\n\nDetail body.\n",
+        "expectedSection": {
+          "ok": true,
+          "markdown": "---\nname: demo-skill\ndescription: A small demo skill for codec roundtrip.\nwhenToUse: Use when testing codec roundtrip behaviour.\n---\n\n# Demo Skill\n\nIntro line.\n\n## Details\nnew detail",
+          "noop": false
+        },
+        "assertions": [
+          "split.body must not contain a line equal to \"-\" and must contain the \"# Demo Skill\" heading",
+          "join(parts, parts.body) === input without BOM (BOM repair)",
+          "rename output has no \"-\" line and equals expectedRename",
+          "projectSectionEdit output has no \"-\" line and equals expectedSection"
+        ]
+      }
+    },
+    "bom-crlf-cs01": {
+      "input": "fixtures/codec/bom-crlf.md",
+      "old": {
+        "split": {
+          "header": "---\r\nname: demo-skill\r\ndescription: A small demo skill for codec roundtrip.\r\nwhenToUse: Use when testing codec roundtrip behaviour.\r\n---\r",
+          "body": "\n\n# Demo Skill\n\nIntro line.\n\n## Details\n\nDetail body.\n",
+          "nl": "\r\n"
+        },
+        "joinRoundtrip": "---\r\nname: demo-skill\r\ndescription: A small demo skill for codec roundtrip.\r\nwhenToUse: Use when testing codec roundtrip behaviour.\r\n---\r\n\r\n# Demo Skill\r\n\r\nIntro line.\r\n\r\n## Details\r\n\r\nDetail body.\r\n",
+        "rename": "---\r\nname: demo-renamed\r\ndescription: A small demo skill for codec roundtrip.\r\nwhenToUse: Use when testing codec roundtrip behaviour.\r\n---\r\n\r\n# Demo Skill\r\n\r\nIntro line.\r\n\r\n## Details\r\n\r\nDetail body.\r\n",
+        "section": {
+          "ok": true,
+          "markdown": "---\r\nname: demo-skill\r\ndescription: A small demo skill for codec roundtrip.\r\nwhenToUse: Use when testing codec roundtrip behaviour.\r\n---\r\n\r\n# Demo Skill\r\n\r\nIntro line.\r\n\r\n## Details\r\nnew detail",
+          "noop": false
+        }
+      },
+      "target": {
+        "sameAsOld": false,
+        "finding": "CS-01 (CRLF variant: old output happens to repair without a dash, but split.body is shifted; target must satisfy the same invariants as LF)",
+        "expectedRename": "---\r\nname: demo-renamed\r\ndescription: A small demo skill for codec roundtrip.\r\nwhenToUse: Use when testing codec roundtrip behaviour.\r\n---\r\n\r\n# Demo Skill\r\n\r\nIntro line.\r\n\r\n## Details\r\n\r\nDetail body.\r\n",
+        "expectedSection": {
+          "ok": true,
+          "markdown": "---\r\nname: demo-skill\r\ndescription: A small demo skill for codec roundtrip.\r\nwhenToUse: Use when testing codec roundtrip behaviour.\r\n---\r\n\r\n# Demo Skill\r\n\r\nIntro line.\r\n\r\n## Details\r\nnew detail",
+          "noop": false
+        },
+        "assertions": [
+          "split.nl === \"\\r\\n\"; split.body has no \"-\" line and is LF-normalized",
+          "join(parts, parts.body) === input without BOM",
+          "rename and projectSectionEdit equal the expected CRLF outputs (BOM removed, no dash line)"
+        ]
+      }
+    },
+    "quoted-name-rename": {
+      "input": "fixtures/codec/quoted-name.md",
+      "old": {
+        "catalogInvalid": false,
+        "parse": {
+          "name": "old-name",
+          "description": "quoted name demo",
+          "metadata": null,
+          "body": "# Old\n\nBody.",
+          "unsafeValues": [],
+          "platformStringSplit": []
+        },
+        "split": {
+          "header": "---\n\"name\": old-name\ndescription: quoted name demo\n---",
+          "body": "\n\n# Old\n\nBody.\n",
+          "nl": "\n"
+        },
+        "joinRoundtrip": "---\n\"name\": old-name\ndescription: quoted name demo\n---\n\n# Old\n\nBody.\n",
+        "rename": "---\nname: new-name\ndescription: quoted name demo\n---\n\n# Old\n\nBody.\n",
+        "validate": null
+      },
+      "target": {
+        "sameAsOld": true
+      }
+    },
+    "spaced-name-rename": {
+      "input": "fixtures/codec/spaced-name.md",
+      "old": {
+        "catalogInvalid": false,
+        "parse": {
+          "name": "old-name",
+          "description": "spaced name demo",
+          "metadata": null,
+          "body": "# Old\n\nBody.",
+          "unsafeValues": [],
+          "platformStringSplit": []
+        },
+        "split": {
+          "header": "---\nname : old-name\ndescription: spaced name demo\n---",
+          "body": "\n\n# Old\n\nBody.\n",
+          "nl": "\n"
+        },
+        "joinRoundtrip": "---\nname : old-name\ndescription: spaced name demo\n---\n\n# Old\n\nBody.\n",
+        "rename": "---\nname: new-name\ndescription: spaced name demo\n---\n\n# Old\n\nBody.\n",
+        "validate": null
+      },
+      "target": {
+        "sameAsOld": true
+      }
+    },
+    "order-metadata-rename": {
+      "input": "fixtures/codec/order-metadata.md",
+      "old": {
+        "catalogInvalid": false,
+        "parse": {
+          "name": "order-demo",
+          "description": "Key order and metadata demo.",
+          "whenToUse": "Use when checking header preservation.",
+          "metadata": {
+            "hermes": {
+              "tags": [
+                "Codec",
+                "Demo"
+              ],
+              "related_skills": [
+                "alpha",
+                "beta"
+              ]
+            }
+          },
+          "body": "# Order Demo\n\nBody.",
+          "unsafeValues": [],
+          "platformStringSplit": []
+        },
+        "split": {
+          "header": "---\nname: order-demo\ndescription: Key order and metadata demo.\nwhenToUse: Use when checking header preservation.\nversion: 0.1.0\nauthor: Hermes\nmetadata:\n  hermes:\n    tags: [Codec, Demo]\n    related_skills: [alpha, beta]\n---",
+          "body": "\n\n# Order Demo\n\nBody.\n",
+          "nl": "\n"
+        },
+        "joinRoundtrip": "---\nname: order-demo\ndescription: Key order and metadata demo.\nwhenToUse: Use when checking header preservation.\nversion: 0.1.0\nauthor: Hermes\nmetadata:\n  hermes:\n    tags: [Codec, Demo]\n    related_skills: [alpha, beta]\n---\n\n# Order Demo\n\nBody.\n",
+        "rename": "---\nname: order-renamed\ndescription: Key order and metadata demo.\nwhenToUse: Use when checking header preservation.\nversion: 0.1.0\nauthor: Hermes\nmetadata:\n  hermes:\n    tags: [Codec, Demo]\n    related_skills: [alpha, beta]\n---\n\n# Order Demo\n\nBody.\n",
+        "validate": null
+      },
+      "target": {
+        "sameAsOld": true,
+        "note": "Key order, extra keys and nested metadata survive a name rename byte-for-byte outside the name line."
+      }
+    },
+    "empty-values": {
+      "input": "fixtures/codec/empty-values.md",
+      "old": {
+        "catalogInvalid": true,
+        "parse": {
+          "name": "empty-demo",
+          "description": "",
+          "metadata": null,
+          "body": "# Empty\n\nBody.",
+          "unsafeValues": [],
+          "platformStringSplit": [
+            {
+              "key": "whenToUse",
+              "kind": "null"
+            }
+          ]
+        },
+        "split": {
+          "header": "---\nname: empty-demo\ndescription: \"\"\nwhenToUse:\n---",
+          "body": "\n\n# Empty\n\nBody.\n",
+          "nl": "\n"
+        },
+        "joinRoundtrip": "---\nname: empty-demo\ndescription: \"\"\nwhenToUse:\n---\n\n# Empty\n\nBody.\n",
+        "validate": "Frontmatter 必须包含 description 字段。",
+        "normalize": {
+          "content": "---\nname: empty-demo\ndescription: \"\"\nwhenToUse:\n---\n\n# Empty\n\nBody.\n",
+          "changed": false,
+          "fields": [],
+          "issues": []
+        }
+      },
+      "target": {
+        "sameAsOld": true,
+        "note": "description \"\" is a missing required description (validate error); whenToUse null is catalog-invalid because the platform reads a null string field as absent. The target write path must repair/reject explicitly, never publish a value the platform drops."
+      }
+    },
+    "yaml-core-strings": {
+      "input": "fixtures/codec/yaml-core-strings.md",
+      "old": {
+        "catalogInvalid": false,
+        "parse": {
+          "name": "yaml-demo",
+          "description": "2026-12-15",
+          "whenToUse": "true",
+          "metadata": null,
+          "body": "# YAML\n\nBody.",
+          "unsafeValues": [],
+          "platformStringSplit": []
+        },
+        "split": {
+          "header": "---\nname: yaml-demo\ndescription: 2026-12-15\nwhenToUse: \"true\"\nversion: 0.2.0\n---",
+          "body": "\n\n# YAML\n\nBody.\n",
+          "nl": "\n"
+        },
+        "joinRoundtrip": "---\nname: yaml-demo\ndescription: 2026-12-15\nwhenToUse: \"true\"\nversion: 0.2.0\n---\n\n# YAML\n\nBody.\n",
+        "validate": null,
+        "normalize": {
+          "content": "---\nname: yaml-demo\ndescription: 2026-12-15\nwhenToUse: \"true\"\nversion: 0.2.0\n---\n\n# YAML\n\nBody.\n",
+          "changed": false,
+          "fields": [],
+          "issues": []
+        }
+      },
+      "target": {
+        "sameAsOld": true,
+        "note": "YAML 1.2 core: description 2026-12-15 stays a string; \"true\" stays a string; version 0.2.0 is not a platform string field."
+      }
+    },
+    "unsafe-colon": {
+      "input": "fixtures/codec/unsafe-colon.md",
+      "old": {
+        "catalogInvalid": true,
+        "parse": {
+          "name": "unsafe-demo",
+          "description": "has: a colon",
+          "whenToUse": "Use when the description contains a colon.",
+          "metadata": null,
+          "body": "# Unsafe\n\nBody.",
+          "unsafeValues": [
+            {
+              "key": "description",
+              "value": "has: a colon"
+            }
+          ],
+          "platformStringSplit": []
+        },
+        "split": {
+          "header": "---\nname: unsafe-demo\ndescription: has: a colon\nwhenToUse: Use when the description contains a colon.\n---",
+          "body": "\n\n# Unsafe\n\nBody.\n",
+          "nl": "\n"
+        },
+        "joinRoundtrip": "---\nname: unsafe-demo\ndescription: has: a colon\nwhenToUse: Use when the description contains a colon.\n---\n\n# Unsafe\n\nBody.\n",
+        "validate": null,
+        "normalize": {
+          "content": "---\nname: unsafe-demo\ndescription: \"has: a colon\"\nwhenToUse: Use when the description contains a colon.\n---\n\n# Unsafe\n\nBody.\n",
+          "changed": true,
+          "fields": [
+            "description"
+          ],
+          "issues": []
+        }
+      },
+      "target": {
+        "sameAsOld": true,
+        "note": "Unquoted colon value is catalog-invalid and the write path normalizes it by quoting."
+      }
+    },
+    "unicode-astral": {
+      "input": "fixtures/codec/unicode-astral.md",
+      "old": {
+        "catalogInvalid": false,
+        "parse": {
+          "name": "unicode-demo",
+          "description": "处理中文与 emoji 🚀 的技能（码点/字素边界）",
+          "whenToUse": "当需要验证 Unicode 与 astral 字符时使用。",
+          "metadata": {
+            "hermes": {
+              "tags": [
+                "Unicode",
+                "中文"
+              ]
+            }
+          },
+          "body": "# Unicode 演示\n\n正文包含中文、🚀 与组合字符 é。",
+          "unsafeValues": [],
+          "platformStringSplit": []
+        },
+        "split": {
+          "header": "---\nname: unicode-demo\ndescription: 处理中文与 emoji 🚀 的技能（码点/字素边界）\nwhenToUse: \"当需要验证 Unicode 与 astral 字符时使用。\"\nmetadata:\n  hermes:\n    tags: [Unicode, 中文]\n---",
+          "body": "\n\n# Unicode 演示\n\n正文包含中文、🚀 与组合字符 é。\n",
+          "nl": "\n"
+        },
+        "joinRoundtrip": "---\nname: unicode-demo\ndescription: 处理中文与 emoji 🚀 的技能（码点/字素边界）\nwhenToUse: \"当需要验证 Unicode 与 astral 字符时使用。\"\nmetadata:\n  hermes:\n    tags: [Unicode, 中文]\n---\n\n# Unicode 演示\n\n正文包含中文、🚀 与组合字符 é。\n",
+        "rename": "---\nname: unicode-renamed\ndescription: 处理中文与 emoji 🚀 的技能（码点/字素边界）\nwhenToUse: \"当需要验证 Unicode 与 astral 字符时使用。\"\nmetadata:\n  hermes:\n    tags: [Unicode, 中文]\n---\n\n# Unicode 演示\n\n正文包含中文、🚀 与组合字符 é。\n",
+        "validate": null
+      },
+      "target": {
+        "sameAsOld": true,
+        "note": "Unicode/astral text survives rename; counts use one documented metric (codePoints/graphemes in text-metrics)."
+      }
+    },
+    "no-frontmatter": {
+      "input": "fixtures/codec/no-frontmatter.md",
+      "old": {
+        "block": null,
+        "split": null,
+        "parse": null,
+        "validate": "SKILL.md 必须以 `---` 行开头，用另一个完全相同的 `---` 行结束 frontmatter（只容忍结尾的 `\\r`），并在其下包含正文。"
+      },
+      "target": {
+        "sameAsOld": true,
+        "note": "Error presence is preserved; the old Chinese message text is recorded for oracle only — target tests assert a typed error/code, not the text (CM-23)."
+      }
+    },
+    "cs15-pointer-blocks": {
+      "input": "fixtures/codec/cs15-umbrella-crlf.md",
+      "old": {
+        "appendPointerBlocks": "---\r\nname: umbrella\r\ndescription: U.\r\n---\r\n\r\n# Umbrella\r\n\r\nKeep.\n\n> 详见 references/a.md\n\n> 详见 references/b.md\n> 本节引用：references/c.md\n",
+        "appendMarkdownBlock": "---\r\nname: umbrella\r\ndescription: U.\r\n---\r\n\r\n# Umbrella\r\n\r\nKeep.\r\n\r\n\r\n> 详见 references/a.md"
+      },
+      "target": {
+        "sameAsOld": false,
+        "finding": "CS-15",
+        "expected": "---\r\nname: umbrella\r\ndescription: U.\r\n---\r\n\r\n# Umbrella\r\n\r\nKeep.\r\n\r\n> 详见 references/a.md\r\n\r\n> 详见 references/b.md\r\n> 本节引用：references/c.md\r\n",
+        "assertions": [
+          "CRLF body must keep CRLF-only output (no mixed line endings); same block layout as old."
+        ]
+      }
+    },
+    "mixed-eol-write": {
+      "input": "fixtures/codec/mixed-eol.md",
+      "old": {
+        "update": {
+          "ok": true,
+          "message": "技能「demo-skill」已更新。"
+        },
+        "afterUpdate": "---\nname: demo-skill\ndescription: A small demo skill for codec roundtrip.\nwhenToUse: Use when testing codec roundtrip behaviour.\n---\n\n# Demo Skill\n\nIntro line.\n\n## Details\n\nUpdated detail.\n",
+        "patch": {
+          "ok": true,
+          "message": "技能「demo-skill」已修补（SKILL.md）。"
+        },
+        "afterPatch": "---\nname: demo-skill\ndescription: A small demo skill for codec roundtrip.\nwhenToUse: Use when testing codec roundtrip behaviour.\n---\n\n# Demo Skill\n\nPatched intro.\n\n## Details\n\nUpdated detail.\n"
+      },
+      "target": {
+        "sameAsOld": true,
+        "note": "Mixed-ending file remains readable and writable; write output normalizes to the file first-line EOL (LF)."
+      }
+    }
+  }
+}

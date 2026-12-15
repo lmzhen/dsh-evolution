@@ -1,0 +1,18 @@
+{
+  "moves": [
+    {
+      "heading": "Details",
+      "toFile": "references/details.md"
+    },
+    {
+      "heading": "Notes",
+      "toFile": "references/existing.md"
+    }
+  ],
+  "files": [
+    "references/proxy.md",
+    "references/existing.md",
+    "templates/t.tmpl"
+  ],
+  "citationPolicy": "verify"
+}
