@@ -14,6 +14,11 @@
  *   evidence comes from the committed tx; the operator's approval is not the author's read).
  * - The row read model (`views()`) is the approval UI contract: summary, full `FileDiff[]`,
  *   risk, expiry, and which actions are currently valid.
+ * - Operator guard (review 35 G8-2): approve/reject/cancel (and the `decide` helper) are operator
+ *   actions — only `user` and `system` actors are accepted; model actors (`session`/`agent`) and
+ *   other non-operator classes are refused with typed `PLAN_INVALID {reason:'approval-actor-not-operator'}`
+ *   BEFORE any TTL sweep, decide, or evidence observation. Read-only views/list and the system TTL
+ *   sweep (`expire`) are not gated; the platform routes/commands always pass the operator (`user`).
  */
 import { isEvolutionError } from '../../shared/errors.ts'
 import type { Actor, FileDiff, ProposalStatus, ProposalView } from '../../kernel/plan.ts'
@@ -88,6 +93,27 @@ export interface ApprovalExpireResult {
 }
 
 export const APPROVAL_DEFAULTS = { enabled: false, stageForeground: true, pendingTtlMs: 0, approvalConfirm: 'auto' as const }
+
+/** Actor classes allowed to decide a pending proposal (the operator surface). */
+const OPERATOR_ACTOR_TYPES: ReadonlySet<string> = new Set(['user', 'system'])
+
+/**
+ * Operator guard for proposal decisions: model actors (session/agent) and non-operator classes may
+ * never approve/reject/cancel; typed `PLAN_INVALID` with `reason:'approval-actor-not-operator'`
+ * (no new error code). Read-only views and the system TTL sweep are not decisions.
+ */
+function operatorRefusal(actor: Actor | null | undefined, action: 'approve' | 'reject' | 'cancel', proposalId: string): ApprovalDecisionResult | null {
+  const type = actor !== null && typeof actor === 'object' ? (actor as { type?: unknown }).type : undefined
+  if (typeof type === 'string' && OPERATOR_ACTOR_TYPES.has(type)) return null
+  const actorType = typeof type === 'string' ? type : null
+  return {
+    ok: false,
+    code: 'PLAN_INVALID',
+    proposalId,
+    message: `操作员守卫：${action} 只能由操作员（user/system）发起；模型或其他 actor（${actorType ?? 'missing'}）不能批准、拒绝或取消待批写入。`,
+    params: { reason: 'approval-actor-not-operator', action, actorType },
+  }
+}
 
 function skillIdsFromPreview(files: readonly FileDiff[]): string[] {
   const ids = new Set<string>()
@@ -246,7 +272,7 @@ export class ApprovalService {
     return proposal === null ? null : this.rowOf(proposal, this.#now())
   }
 
-  /** Decision result builder for one proposal id; all transitions go through `home.decide`. */
+  /** Decision result builder for one proposal id; operator-guarded, all transitions go through `home.decide`. */
   async decide(id: string, action: 'approve' | 'reject' | 'cancel', actor: Actor): Promise<ApprovalDecisionResult> {
     if (action === 'approve') return this.approve(id, actor)
     if (action === 'reject') return this.reject(id, actor)
@@ -254,6 +280,8 @@ export class ApprovalService {
   }
 
   async approve(id: string, actor: Actor): Promise<ApprovalDecisionResult> {
+    const guarded = operatorRefusal(actor, 'approve', id)
+    if (guarded !== null) return guarded
     if (typeof id !== 'string' || id.length === 0) return { ok: false, code: 'PLAN_INVALID', message: '缺少 proposal id。', proposalId: String(id) }
     await this.expire()
     const before = this.#host.home.read((reader) => reader.getProposal(id))
@@ -309,6 +337,8 @@ export class ApprovalService {
   }
 
   async reject(id: string, actor: Actor): Promise<ApprovalDecisionResult> {
+    const guarded = operatorRefusal(actor, 'reject', id)
+    if (guarded !== null) return guarded
     if (typeof id !== 'string' || id.length === 0) return { ok: false, code: 'PLAN_INVALID', message: '缺少 proposal id。', proposalId: String(id) }
     const before = this.#host.home.read((reader) => reader.getProposal(id))
     if (before === null) return { ok: false, code: 'PROPOSAL_NOT_FOUND', message: `待批写入「${id}」不存在。`, proposalId: id }
@@ -328,6 +358,8 @@ export class ApprovalService {
   }
 
   async cancel(id: string, actor: Actor): Promise<ApprovalDecisionResult> {
+    const guarded = operatorRefusal(actor, 'cancel', id)
+    if (guarded !== null) return guarded
     if (typeof id !== 'string' || id.length === 0) return { ok: false, code: 'PLAN_INVALID', message: '缺少 proposal id。', proposalId: String(id) }
     const before = this.#host.home.read((reader) => reader.getProposal(id))
     if (before === null) return { ok: false, code: 'PROPOSAL_NOT_FOUND', message: `待批写入「${id}」不存在。`, proposalId: id }

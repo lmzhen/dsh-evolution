@@ -26,11 +26,12 @@
  * Usage: node packages/scripts/verify-parity.mjs [--root <tree>] [--json] [--json-out <path>]
  * Exit: 0 all requirements covered · 1 parity violation · 2 incomplete/PENDING (cannot decide) · 3 harness error.
  */
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseModuleReferences } from './_lib/import-lexer.mjs'
-import { ALL_ROWS, HOST_ROWS, ROW_NAMES, SCRIPTS_DIR, exitCodeFor, findRepoRoot, parseCli, relPosix, walk, writeJsonOut } from './_lib/gate-common.mjs'
+import { ALL_ROWS, HOST_ROWS, ROW_NAMES, SCRIPTS_DIR, exitCodeFor, findRepoRoot, locateLayout, parseCli, relPosix, walk, writeJsonOut } from './_lib/gate-common.mjs'
 
 /* ---------------------------- frozen C1/C2 registries ---------------------------- */
 
@@ -110,6 +111,41 @@ const WORKBENCH_EQUIV = [
 const EXPECTED_INSTALL = { runtime: ['all', 'host'], memory: ['all', 'host'], skills: ['all', 'host'], 'skill-authoring': ['all'], 'skill-search': ['all'], 'skill-health': ['all'], review: ['all', 'host'], approval: ['all', 'host'], curator: ['all', 'host'], merge: ['all', 'host'], maintenance: ['all', 'host'], ui: ['all'] }
 const CORE_DEFAULTS = { 'runtime.commands.enabled': true, 'memory.files.enabled': true, 'memory.modelTool': { all: true, host: false }, 'skills.usage.enabled': true, 'skills.usage.sessionScoped': true, 'skills.catalog.enabled': { all: true, host: false }, 'skill-search.searchEnabled': true, 'skill-search.mode': 'off', 'review.sessionScoped': true, 'review.reviewMode': 'aux', 'review.reviewEnabled': true, 'review.analyzers.threat.enabled': true, 'review.analyzers.feedback.enabled': true, 'review.analyzers.learningGraph.enabled': true, 'review.analyzers.replay.enabled': true, 'review.activity.enabled': true, 'approval.enabled': false, 'approval.stageForeground': true, 'curator.enabled': true, 'ui.mergePanel.enabled': true }
 
+/* ------------------------- 35 / G8-1: frozen registry identity ------------------------- */
+/**
+ * 35/G8-1: the requirement registry must be frozen — deleting/adding/renaming any requirement
+ * without deliberately updating these two constants is `PARITY_REGISTRY_DRIFT` (FAIL exit 1), never
+ * a silent 359-item PASS. `registryIdentity()` derives the id list from the same frozen tables the
+ * evaluation uses; the digest is sha256(sorted ids joined by '\n'). Update BOTH constants in the
+ * same change as any registry edit (new C1/C2 requirement, renames, retirement).
+ */
+const EXPECTED_REQUIREMENTS = 360
+const EXPECTED_IDS_SHA256 = '7cbcd7cac4998782752f5268cc2763fc6fc78678fcacf2cfd5194bcdee29d60d'
+function registryIdentity() {
+  const ids = []
+  for (const id of C1_COMMANDS) ids.push(`C1.commands.${id}`)
+  for (const id of C1_TOP_LEVEL) ids.push(`C1.topLevel.${id}`)
+  for (const id of C1_TOOLS) ids.push(`C1.tools.${id}`)
+  for (const id of C1_ACTIONS) ids.push(`C1.actions.${id}`)
+  for (const p of C1_EXACT_ROUTES) ids.push(`C1.routes.exact.${p}`)
+  ids.push('C1.routes.old-not-live')
+  for (const [, path] of C1_OLD_ROUTES) ids.push(`C1.routes.old.${path.replace('/api/dsh-evolution/', '')}`)
+  for (const id of C1_OLD_ROWS) ids.push(`C1.rows.old.${id}`)
+  for (const ns of OLD_NAMESPACES) ids.push(`C2.namespaces.${ns}`)
+  ids.push('C1.rows.target.set', 'C1.generated.set')
+  for (const id of ALL_ROWS) ids.push(`C1.rows.target.${id}`)
+  for (const [old] of SWITCHES) ids.push(`C2.switch.${old}`)
+  for (const key of Object.keys(CORE_DEFAULTS)) ids.push(`C2.default.${key}`)
+  for (const s of C2_PARAMS.split(',')) ids.push(`C2.params.${s.split(':')[0]}`)
+  for (const [old] of EXTRAS) ids.push(`C2.extras.${old}`)
+  ids.push('C1.errors.model', 'C1.errors.legacy')
+  for (const pkg of ['evolution', 'evolution-all', 'evolution-host']) for (const lang of ['zh', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt']) ids.push(`C1.locale.meta.${pkg}.${lang}`)
+  ids.push('C2.locale.ui', 'C2.locale.e3', 'C2.cards.old8to7')
+  for (const [tab] of WORKBENCH_EQUIV) ids.push(`C1.ui.workbench.${tab}`)
+  const sorted = [...ids].sort()
+  return { ids, count: ids.length, unique: new Set(ids).size, sha256: createHash('sha256').update(sorted.join('\n')).digest('hex') }
+}
+
 /* --------------------------------- utilities --------------------------------- */
 
 function stripComments(text) {
@@ -165,11 +201,25 @@ async function main() {
   const item = (base, status, evidence, extra = {}) => covered.push({ ...base, status, evidence, ...extra })
   const baseReport = { schemaVersion: 1, gate: 'verify-parity', root }
 
-  const pkgRoot = join(root, 'packages', 'evolution')
-  if (!existsSync(join(pkgRoot, 'package.json')) || !existsSync(join(pkgRoot, 'src'))) {
-    cannotDecide.push(`not a 1.0 tree under ${root}: packages/evolution/{package.json,src} not found`)
+  // 35/G8-1: frozen registry identity — deleting/adding/renaming a requirement without updating the
+  // frozen count+digest is PARITY_REGISTRY_DRIFT (FAIL exit 1), never a silent 359-item PASS.
+  const frozenRegistry = registryIdentity()
+  const registryDrift = frozenRegistry.count !== EXPECTED_REQUIREMENTS || frozenRegistry.unique !== frozenRegistry.count || frozenRegistry.sha256 !== EXPECTED_IDS_SHA256
+  if (registryDrift) {
+    add('PARITY_REGISTRY_DRIFT', 'registry', `requirement registry drifted: ${frozenRegistry.count} items (unique ${frozenRegistry.unique}) sha256=${frozenRegistry.sha256}; frozen EXPECTED_REQUIREMENTS=${EXPECTED_REQUIREMENTS} EXPECTED_IDS_SHA256=${EXPECTED_IDS_SHA256} — update the frozen constants deliberately when the C1/C2 registry changes`)
+  }
+
+  // Layout-aware (flat: <root>/packages/evolution; overlay: <root>/packages/evolution/evolution).
+  // Everything below reads through layout.packageRoot / srcRoot; sibling bundles + scripts + locale
+  // live under familyRoot (= dirname(packageRoot): <root>/packages or <root>/packages/evolution).
+  const layout = locateLayout(root)
+  const pkgRoot = layout.packageRoot
+  if (pkgRoot === null || layout.srcRoot === null || !existsSync(join(pkgRoot, 'package.json')) || !existsSync(layout.srcRoot)) {
+    cannotDecide.push(`not a 1.0 tree under ${root}: neither flat packages/evolution/{package.json,src} nor overlay packages/evolution/evolution/{package.json,src} found`)
   } else {
-    const srcRoot = join(pkgRoot, 'src')
+    const srcRoot = layout.srcRoot
+    const familyRoot = dirname(pkgRoot)
+    const scriptsRoot = layout.scriptsRoot ?? SCRIPTS_DIR
     const capsPath = join(srcRoot, 'shared', 'capabilities.ts')
     const contractPath = join(srcRoot, 'shared', 'contract.ts')
     const errorsPath = join(srcRoot, 'shared', 'errors.ts')
@@ -470,7 +520,7 @@ async function main() {
       let metaOk = true
       for (const pkg of ['evolution', 'evolution-all', 'evolution-host']) {
         for (const lang of wantLocales) {
-          const p = join(root, 'packages', pkg, 'locale', `${lang}.json`)
+          const p = join(familyRoot, pkg, 'locale', `${lang}.json`)
           const base = { id: `C1.locale.meta.${pkg}.${lang}`, group: 'C1.locale', source: '13 §F15 / 10 §6.8', phase: 'G4', target: 'locale meta title+description (8 languages)' }
           if (!existsSync(p)) { metaOk = false; add('PARITY_LOCALE_KEY', base.id, `locale file packages/${pkg}/locale/${lang}.json is missing`); continue }
           try {
@@ -495,14 +545,14 @@ async function main() {
           if (!existsSync(join(i18nDir, file))) continue
           catalogsPresent += 1
           const loaded = await loadTs(join(i18nDir, file))
-          if (loaded.error || !loaded.mod) { uiOk = false; add('PARITY_LOCALE_INVALID', `C2.locale.ui.${file}`, `cannot load copy catalog: ${loaded.error ?? 'no exports'}`); continue }
+          if (loaded.error || !loaded.mod) { uiOk = false; add('PARITY_LOCALE_INVALID', 'C2.locale.ui', `${file}: cannot load copy catalog: ${loaded.error ?? 'no exports'}`); continue }
           for (const name of exportNames) {
             const table = loaded.mod[name]
-            if (!table || typeof table !== 'object') { uiOk = false; add('PARITY_LOCALE_INVALID', `C2.locale.ui.${file}`, `missing export ${name}`); continue }
+            if (!table || typeof table !== 'object') { uiOk = false; add('PARITY_LOCALE_INVALID', 'C2.locale.ui', `${file}: missing export ${name}`); continue }
             for (const [key, row] of Object.entries(table)) {
               uiRows += 1
               const missing = wantLocales.filter((l) => typeof row?.[l] !== 'string' || row[l].trim() === '')
-              if (missing.length > 0) { uiOk = false; add('PARITY_LOCALE_KEY', `C2.locale.ui.${file}:${key}`, `message is missing language(s): ${missing.join(', ')}`) }
+              if (missing.length > 0) { uiOk = false; add('PARITY_LOCALE_KEY', 'C2.locale.ui', `${file}:${key}: message is missing language(s): ${missing.join(', ')}`) }
             }
           }
         }
@@ -565,7 +615,8 @@ async function main() {
         item(base, 'equivalent', `C1 old tab "${tab}" → 1.0 view ${targets.map((t) => `${t}${viewIds.has(t) ? '' : '(file)'}`).join('+')} (layout restructure; function coverage to be confirmed by UI/behaviour evidence)`)
       }
       // generated artifact count (G4): gen-registry 24 locale + 2 patches
-      const genReg = existsSync(join(root, 'packages', 'scripts', 'gen-registry.json')) ? JSON.parse(readFileSync(join(root, 'packages', 'scripts', 'gen-registry.json'), 'utf8')) : null
+      const genRegPath = join(scriptsRoot, 'gen-registry.json')
+      const genReg = existsSync(genRegPath) ? JSON.parse(readFileSync(genRegPath, 'utf8')) : null
       const genBase = { id: 'C1.generated.set', group: 'C1.rows.target', source: '10 §6.8 / DCR-BUILD-04', phase: 'G4', target: '24 locale + 2 bundle patches registered' }
       if (genReg === null) add('PARITY_GENERATED', genBase.id, 'scripts/gen-registry.json is missing; generated 8-language meta/patches cannot be verified')
       else {
@@ -576,6 +627,14 @@ async function main() {
         else item(genBase, 'implemented', 'gen-registry: 24 locale + 2 patches')
       }
     }
+  }
+
+  // 35/G8-1 completeness: every frozen registry id must be evaluated (covered / pending / violation).
+  if (!registryDrift && covered.length + pending.length > 0) {
+    const idSet = new Set(frozenRegistry.ids)
+    const seen = new Set([...covered.map((c) => c.id), ...pending.map((p) => p.id), ...violations.map((v) => v.id)].filter((id) => idSet.has(id)))
+    const missingIds = frozenRegistry.ids.filter((id) => !seen.has(id))
+    if (missingIds.length > 0) add('PARITY_REGISTRY_DRIFT', 'registry', `requirement registry incomplete: ${missingIds.length} frozen id(s) never evaluated (${missingIds.slice(0, 8).join(', ')}${missingIds.length > 8 ? ', …' : ''})`)
   }
 
   // ---- summary + exit ----
@@ -601,6 +660,7 @@ async function main() {
   const exit = violations.length > 0 ? 1 : (cannotDecide.length > 0 || pending.length > 0) ? 2 : exitCodeFor({ violations, cannotDecide })
   const report = {
     ...baseReport,
+    registry: { expected: EXPECTED_REQUIREMENTS, expectedSha256: EXPECTED_IDS_SHA256, actual: frozenRegistry.count, actualSha256: frozenRegistry.sha256, drift: registryDrift },
     summary,
     coverage: covered,
     pendingItems: pending,

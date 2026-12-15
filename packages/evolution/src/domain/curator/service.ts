@@ -2,8 +2,8 @@
  * CuratorService — deterministic curation over the shared home (old `evolution-curator` service
  * semantics, 10 §6.5/§6.6). Public surface: `scan/run/pause/status/report/scope/suppressed/
  * suppress/unsuppress/consolidate/restore/healthView/mutations`. The pass body lives in
- * `curator/run.ts`; models/report in `curator/report.ts`; lifecycle rules in `curator/lifecycle.ts`;
- * quality scoring/write-back in `domain/review/quality.ts`.
+ * `curator/run.ts`; the read-only scan in `curator/scan.ts`; models/report in `curator/report.ts`;
+ * lifecycle rules in `curator/lifecycle.ts`; quality scoring/write-back in `domain/review/quality.ts`.
  *
  * Single source of truth: every content change is a `TxPlan` through the kernel (`skill.archive` /
  * `skill.consolidate` / `skill.restoreFromArchive`) validated by the shared WritePolicy (approval
@@ -14,21 +14,19 @@
 import { isEvolutionError } from '../../shared/errors.ts'
 import type { Actor } from '../../kernel/plan.ts'
 import type { DomainHost } from '../policy/ports.ts'
-import { readProtection } from '../policy/protection.ts'
 import { ArchiveService } from '../skills/archive-service.ts'
 import { HealthService } from '../skills/health/health.ts'
 import { isSkillName } from '../skills/skill-identity.ts'
 import { SkillService } from '../skills/skill-service.ts'
-import { emptyRecord, parseSuppressed, SUPPRESSED_META_KEY, usageObserved, type UsageMap, type UsageRecord } from '../skills/usage-model.ts'
+import { parseSuppressed, SUPPRESSED_META_KEY } from '../skills/usage-model.ts'
 import { UsageService } from '../skills/usage-service.ts'
-import { FeedbackService } from '../skills/feedback-service.ts'
 import type { WriteOrigin } from '../skills/plan-common.ts'
 import { buildConsolidateTxPlan, normalizeConsolidateNames } from './consolidate.ts'
-import { computeLifecycleTransitions, computeScopeView, type CuratorLifecycleConfig, type CuratorTransitionResult, type ScopeView } from './lifecycle.ts'
-import { buildCuratorPrompt, curatorArtifactId, emptyCuratorState, normalizeCuratorState, parseCuratorNominations, reconcileFeedbackWarn, type CuratorArchivedEntry, type CuratorConsolidatedEntry, type CuratorFailedEntry, type CuratorNominations, type CuratorReport, type CuratorReportEnvelope, type CuratorStateRecord } from './report.ts'
-import { computeQualityScores, referenceCounts, type QualityScore } from '../review/quality.ts'
+import { buildCuratorPrompt, curatorArtifactId, emptyCuratorState, normalizeCuratorState, parseCuratorNominations, type CuratorArchivedEntry, type CuratorConsolidatedEntry, type CuratorFailedEntry, type CuratorNominations, type CuratorReport, type CuratorReportEnvelope, type CuratorStateRecord } from './report.ts'
 import { runCuratorPass } from './run.ts'
+import { scanCurator, type CuratorScan } from './scan.ts'
 import { PROTECTED_BUILTIN_SKILLS, readCuratorSettings, type CuratorSettings } from './settings.ts'
+export type { CuratorScan } from './scan.ts'
 
 /** Optional model port for the LLM nomination pass (old `curator.llmReview`). No port → typed unavailable. */
 export interface CuratorModelPort {
@@ -51,25 +49,6 @@ export interface CuratorServiceDeps {
   now?: () => number
   owner?: { instanceId: string; pid: number }
   warn?: (message: string) => void
-}
-
-export interface CuratorScan {
-  at: number
-  settings: CuratorSettings
-  tree: string[]
-  unreadable: string[]
-  usageObserved: boolean
-  suppressed: string[]
-  protectedNames: Record<string, string>
-  bundledNames: string[]
-  scope: ScopeView
-  transitions: CuratorTransitionResult
-  staleCandidates: string[]
-  archiveCandidates: string[]
-  wouldReactivate: string[]
-  quality: Array<{ skillId: string; score: number; warn: boolean; factors: QualityScore['factors'] }>
-  qualityWarned: string[]
-  feedbackWarned: string[]
 }
 
 export interface CuratorRunOptions {
@@ -198,102 +177,7 @@ export class CuratorService {
 
   /** Read-only scan: quality scores, lifecycle transitions, scope view; no writes. */
   scan(): CuratorScan {
-    const settings = this.#settings()
-    const now = this.#now()
-    const tree = this.#skill.list()
-    const usage: UsageMap = this.#usage.allUsage()
-    const suppressedRead = this.#usage.suppressed()
-    const suppressed = [...suppressedRead.names]
-    const markers = this.#host.home.read((reader) => {
-      const out: Record<string, { bundled: boolean; hubInstalled: boolean; pinned: boolean; known: boolean }> = {}
-      for (const name of tree) {
-        const state = readProtection(reader, name)
-        out[name] = state.known ? { bundled: state.bundled, hubInstalled: state.hubInstalled, pinned: state.pinned, known: true } : { bundled: false, hubInstalled: false, pinned: false, known: false }
-      }
-      return out
-    })
-    const protectedNames: Record<string, string> = {}
-    const bundledNames: string[] = []
-    for (const name of tree) {
-      const marker = markers[name]
-      if (marker?.bundled === true) { protectedNames[name] = 'bundled'; bundledNames.push(name) }
-      else if (marker?.hubInstalled === true) protectedNames[name] = 'hub-installed'
-      else if (marker?.pinned === true) protectedNames[name] = 'pinned'
-    }
-    for (const name of settings.protectedSkillNames) {
-      if (tree.includes(name) && protectedNames[name] === undefined) protectedNames[name] = 'protected-name'
-    }
-    // Seed the in-memory map: a live skill always gets a record (created_at=now → not idle), a
-    // stale `archived` record whose directory is live heals to active, pinned mirrors the marker.
-    const unreadable: string[] = []
-    const contents = new Map<string, string>()
-    const supportDirs = new Map<string, number>()
-    for (const name of tree) {
-      if (!usage.has(name)) usage.set(name, emptyRecord(now))
-      const record = usage.get(name) as UsageRecord
-      if (record.state === 'archived') {
-        record.state = 'active'
-        record.archived_at = null
-      }
-      record.pinned = markers[name]?.pinned === true
-      const text = this.#skill.read(name)
-      if (text === null) unreadable.push(name)
-      else contents.set(name, text)
-      supportDirs.set(name, this.#skill.countSupportDirs(name) ?? 0)
-    }
-    // Reconcile the usage mirror with the live tree: a record whose skill is no longer live is
-    // archived (1.0 archive plans do not rewrite usage; old curators set `state:'archived'` on the
-    // sidecar). Scoring/lifecycle/scope run over the live set only, so a non-live record can never
-    // be re-nominated and quality write-back never touches an archived skill's row.
-    const treeSet = new Set(tree)
-    for (const [name, record] of usage) if (!treeSet.has(name)) record.state = 'archived'
-    const liveUsage: UsageMap = new Map([...usage].filter(([name]) => treeSet.has(name)))
-    const scores = computeQualityScores({ usage: liveUsage, referenceCounts: referenceCounts(contents), supportDirs, nowMs: now })
-    for (const [name, score] of scores) {
-      const record = liveUsage.get(name)
-      if (record === undefined) continue
-      record.quality_score = Math.round(score.score * 1e6) / 1e6
-      record.quality_warn = score.warn
-    }
-    const qualityWarned = [...scores.entries()].filter(([, score]) => score.warn).map(([name]) => name).sort()
-    const feedbackWarned = reconcileFeedbackWarn(liveUsage, tree, new FeedbackService(this.#host.home, { config: this.#host.config, now: () => this.#now() }))
-    const config: CuratorLifecycleConfig = {
-      staleAfterDays: settings.staleAfterDays,
-      archiveAfterDays: settings.archiveAfterDays,
-      qualityWarnStaleAfterDays: settings.qualityWarnStaleAfterDays,
-      excludeSkillNames: settings.excludeSkillNames,
-      referencedSkillNames: settings.referencedSkillNames,
-      suppressedNames: suppressed,
-      manageUnmanaged: settings.manageUnmanaged,
-      pruneBuiltins: settings.pruneBuiltins,
-      bundledNames: new Set(bundledNames),
-      // Bundled markers are gated by `pruneBuiltins` in `lifecycleCandidate` (still in scope `protected`).
-      protectedNames: new Set([
-        ...Object.keys(protectedNames).filter((name) => protectedNames[name] !== 'bundled'),
-        ...PROTECTED_BUILTIN_SKILLS,
-      ]),
-    }
-    // Scope predicts the pass against the pre-transition states; transitions mutate the map after.
-    const scope = computeScopeView(new Map([...liveUsage].map(([name, record]) => [name, { ...record }])), config)
-    const transitions = computeLifecycleTransitions(liveUsage, config, now)
-    return {
-      at: now,
-      settings,
-      tree,
-      unreadable,
-      usageObserved: usageObserved(usage),
-      suppressed,
-      protectedNames,
-      bundledNames,
-      scope,
-      transitions,
-      staleCandidates: [...transitions.markStale],
-      archiveCandidates: [...transitions.archive],
-      wouldReactivate: [...transitions.reactivate],
-      quality: [...scores.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([skillId, score]) => ({ skillId, score: score.score, warn: score.warn, factors: score.factors })),
-      qualityWarned,
-      feedbackWarned,
-    }
+    return scanCurator({ host: this.#host, skill: this.#skill, usage: this.#usage, now: this.#now, settings: this.#settings() })
   }
 
   /** Curator health view: the shared health rows + usage observation window + scan completeness. */

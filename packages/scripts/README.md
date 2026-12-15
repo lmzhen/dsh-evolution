@@ -36,6 +36,12 @@ pnpm gates            # = node packages/scripts/run-gates.mjs (from the repo roo
 pnpm verify:budget
 pnpm verify:structure
 
+# overlay root (gates-scripts layout: packages/evolution/{evolution,evolution-all,evolution-host,scripts}):
+# the same runners work with --root <overlay> (G05–G07 are layout-aware; overlay needs platform-line.json)
+node packages/scripts/run-gates.mjs --root <overlay> --only G05,G06,G07
+node packages/scripts/verify-parity.mjs --root <overlay> --json
+node packages/scripts/verify-mutations.mjs --root <overlay> --work <lab>\work
+
 # build / generate (gen works in the flat repo and the overlay; build-* + prepare-release run in the overlay)
 node packages/scripts/gen.mjs [--family <dir>] [--root <tree>] [--check] [--json]
 node packages/scripts/ci-overlay.mjs --upstream <rc2-checkout> [--family packages] [--no-clean]
@@ -312,12 +318,37 @@ restructure is recorded as `equivalent` with the mapping and must still be confi
 evidence. On the G5 snapshot: **PASS exit 0 — 337 implemented + 7 equivalent + 16 deleted + 0
 pending + 0 violations**.
 
+**Frozen registry identity (35/G8-1)** — the registry is pinned by `EXPECTED_REQUIREMENTS = 360` and
+`EXPECTED_IDS_SHA256` (sha256 of the sorted requirement ids; `registryIdentity()` derives them from
+the frozen tables and the report carries `registry:{expected,expectedSha256,actual,actualSha256,drift}`).
+Deleting, adding, renaming or duplicating a requirement without updating both constants is
+`PARITY_REGISTRY_DRIFT` (FAIL exit 1), never a silent 359-item PASS; a frozen id that is never
+evaluated is also `PARITY_REGISTRY_DRIFT`. Lab negatives: `g06-registry-delete-requirement` (drop
+`merge` → 359, drift, exit 1) and `g06-registry-rename-requirement` (rename an id → digest drift,
+exit 1) run a lab copy of the runner so the repo script stays untouched.
+
+**Layouts**: G06 is layout-aware through `gate-common.locateLayout` — flat
+(`<root>/packages/evolution`) and overlay (`<root>/packages/evolution/evolution`; siblings under
+`<root>/packages/evolution/{evolution-all,evolution-host,scripts}`; locale under family root;
+`scriptsRoot` for `gen-registry.json`). `--root <overlay>` works unchanged.
+
 ## G07 verify-mutations
 
-≤30 anchors (29 today: 19 behaviour/invariant + 10 gate). Each anchor copies the family tree to
+≤30 anchors (29 today: 19 behaviour/invariant + 10 gate; frozen by `EXPECTED_ANCHORS = 29` — a
+deleted/added/duplicate anchor without updating the constant is `ANCHOR_REGISTRY_DRIFT`, exit 1;
+`--anchors <json>` override mode is exempt). Each anchor copies the family tree to
 `--work` (default `<os.tmpdir()>/dsh-evolution-mutations-<pid>`, `node_modules` linked read-only),
 applies one targeted mutation, runs the anchored `node --test` spec (`--test-name-pattern`) or the
 real gate script, then restores the file and hash-checks it. The repository tree is never modified.
+
+**Layouts + early JSON**: G07 locates the tree via `locateLayout` (flat or overlay: copies
+`packageRoot` + family siblings + scripts + `platform-line.json`/`package.json` into a flat
+`<work>/gate` copy; `node_modules` linked from the root/family/package root; behaviour tests run in
+that copy; the overlay source tree is never written). Any early cannot-decide/contract result
+(not a 1.0 tree, unreadable `--anchors`, anchor budget, work-copy failure) is emitted as JSON on
+stdout (+ `--json-out`) with `{verdict:'cannot-decide'|'contract', exit:2|3, reason, cannotDecide,
+summary, violations}` so `run-gates` can parse it; `--root <overlay>` runs the 29 anchors like
+flat.
 
 - **behaviour anchors** (19): kernel CAS/STALE, dirty-blocks-apply, reopen-heal (dirty cleared),
   external-edit import, symlink escape, run claim single-flight; platform own-PID lock repair;
@@ -397,7 +428,15 @@ real gate script, then restores the file and hash-checks it. The repository tree
   `PARAM_COPY.fields` (44 ids × 8 languages).
 - G07 has 29 anchors, not the old 60 anchors + 44 exemptions; anchors target `node --test` specs and
   the real G01–G05 gates on a temp copy (no gate is its own anchor; G06 parity is not used as an
-  anchor — its evidence is the registry evaluation + lab fixtures).
+  anchor — its evidence is the registry evaluation + lab fixtures). The anchor table is frozen by
+  `EXPECTED_ANCHORS = 29`.
+- 35/G8-1 (P2 from the independent review): G06's registry is frozen by count+digest
+  (`EXPECTED_REQUIREMENTS`/`EXPECTED_IDS_SHA256`) and G07's anchor table by `EXPECTED_ANCHORS`;
+  drift is a FAIL, not a smaller PASS.
+- Overlay compatibility (G5 gate scripts): G05/G06/G07 accept the gates-scripts overlay root
+  (`<root>/packages/evolution/{evolution,evolution-all,evolution-host,scripts}` + root
+  `platform-line.json`); G06/G07 use `locateLayout` for `packageRoot`/`srcRoot`/`testsRoot`/
+  `scriptsRoot`/family siblings, and G07 builds its flat gate copy under `--work`.
 - `verify-structure.mjs` is 710 non-empty lines (<=800 rule+runner); shared lexer/common live in
   `_lib/` (18 counts a shared lexer outside the runner, as with its `lib/count.mjs`). The directory is
   named `_lib` (not `lib`) because the repo root `.gitignore` ignores any `lib/` directory; keeping

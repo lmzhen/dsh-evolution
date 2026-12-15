@@ -1,0 +1,93 @@
+# dsh-evolution 1.0 文档
+
+dsh-evolution 是 DeepSeek Harness（DSH）的能力进化插件：把项目事实和用户偏好写入记忆，把可复用流程保存为技能，并提供技能检索、复核分析、技能合并、生命周期整理、维护扫描、写入审批和工作台界面。
+
+1.0 是重写版，不是 0.69.1 的增量升级：
+
+- 安装面从 19 个包收敛为 3 个包，装载行从 32/25 收敛为 all 12 行 / host 8 行。
+- 持久状态从多代 sidecar、store 域和单元日志收敛为一个 `home.db`（SQLite）+ 物化内容树；写路径只有一条 `TxPlan → apply`，需要人审时才落 `Proposal`。
+- 旧数据由一次性迁移器 `migrate home` 导入：先备份、再 staging、校验通过后才激活；旧 home 在激活前不被修改，迁移后旧文件进 `legacy-0.69/` 只读归档。
+- 命令、工具、路由、设置项和旧错误码保留等价面；已删除或降级的项见 [migration.md](migration.md) 与 [features.md](features.md)。
+
+### 0.69.1 → 1.0 变化一览
+
+| 面 | 0.69.1 | 1.0 |
+|---|---|---|
+| 包 | 19 个 | 3 个（runtime、all、host） |
+| 装载行 | all 32 / host 25 | all 12 / host 8 |
+| 持久状态 | store-v2 域 + sidecar + merge-state + unit journal + reports/events/activity 文件 | `home.db`（11 表）+ 物化 `skills/`/`memory/` + `stage/` + `legacy-0.69/` |
+| 写路径 | approval 队列/lease、tool 直接写、curator 直接写、merge 专用提交 | 一条 `TxPlan → apply`；需要人审才落 `Proposal`（`proposal` 表） |
+| 读证据 | 多套（review reads/SkillObservationStore/session projection） | 内存 `ReadLedger` + 计划 `inputs`；工具事件 hash 匹配才记 |
+| 合并 | vendor 引擎 + 本地 potion 模型目录 + pair 账本 | 确定性预筛 + golden；作者端口待接；无 pair 账本/磁盘暂存 |
+| 路由 | 20 条 `/api/dsh-evolution/*` | 2 条 exact：`POST /api/evolution/v1/query`、`POST /api/evolution/v1/command` |
+| 错误 | 文案 + E-3xx | `{code, params}`；`ERROR_CODES` 78 + `API_ERROR_CODES` 14；旧 E-3xx 仅映射表 |
+| 设置 | 8 张 namespace 卡 + 独立 policy 层 | 7 张行卡（44 E3）+ 行配置；policy 字段分配到行；`/evolution params` 只读 99 项 |
+| 数据 | 旧 home 原地演进 | 一次性 `migrate home`（备份/staging/ACTIVATE/回滚；sunset 1.2） |
+
+本文档描述的是当前源码树的真实状态。1.0 尚未发布：npm registry 安装、真实宿主加载、真实浏览器界面和桌面端行为尚未验证；能从源码、测试或本地构建确认的结论，文中会与“未验证”的项分开写。发布前请以 [developer/verification.md](developer/verification.md) 的台账为准。
+
+## 三个包
+
+| 包（发布名） | 源码名 | 内容 |
+|---|---|---|
+| `@lmzhen/dsh-evolution` | `@deepseek-ai/dsh-evolution` | 唯一运行时与唯一客户端：kernel、domain、platform、rows、client、shared、migrate；根导出是仅 all 挂载的 UI 根行 |
+| `@lmzhen/dsh-evolution-all` | `@deepseek-ai/dsh-evolution-all` | 完整安装：12 行（runtime + 10 能力行 + UI 根行） |
+| `@lmzhen/dsh-evolution-host` | `@deepseek-ai/dsh-evolution-host` | 自动化安装：8 行（runtime + memory、skills、review、approval、curator、merge、maintenance） |
+
+发布前源码包名以 `@deepseek-ai/` 开头，`prepare-release` 按 `--scope @lmzhen` 改写包名、依赖与 patch 行名。源码包名与发布名的差异只存在于构建阶段。
+
+## 12 个装载行
+
+| 行 id | all | host | 作用 |
+|---|---|---|---|
+| `runtime` | ✓ | ✓ | 根解析、打开 home、注册命令与两条 exact 路由、装配共享 op 层 |
+| `memory` | ✓ | ✓ | 记忆读写（`MEMORY.md` / `USER.md`）、预算、`memory` 工具（仅 all） |
+| `skills` | ✓ | ✓ | 技能库读取、平台 `SkillProvider` 与 `RevisionWatcher`（host 关闭 catalog） |
+| `skill-authoring` | ✓ | — | `skill_manage` 工具（13 actions） |
+| `skill-search` | ✓ | — | `skill_search` 工具与本地检索 |
+| `skill-health` | 出厂禁用 | — | 独立健康行；默认关闭，健康查询由运行时 `HealthService` 兜底 |
+| `review` | ✓ | ✓ | 复核计划/执行器、反馈、质量、威胁、学习图、回放、活动分析 |
+| `approval` | ✓ | ✓ | 基于 `proposal` 表的待批队列与人审开关 |
+| `curator` | ✓ | ✓ | 生命周期扫描、归档、consolidate、抑制与报告 |
+| `merge` | ✓ | ✓ | 确定性候选预筛、merge 计划/提交/撤销、`merge_stage` 工具 |
+| `maintenance` | ✓ | ✓ | 维护扫描/facts、报告、handoff、`maintenance_probe` 工具 |
+| `ui` | ✓ | — | 包根 UI 挂载行；触发 `lib/client.js` 加载，仅 all 存在 |
+
+host 形态没有 UI 根行，因此不加载客户端；`memory.modelTool=false`、`skills.catalog.enabled=false`，模型侧没有 `memory`/`skill_manage`/`skill_search` 与平台 `skill` 的家族技能。`merge_stage` 与 `maintenance_probe` 随 merge/maintenance 行在两种形态都注册（`merge_stage` 只对绑定的合并子代理有效）。
+
+## 安装与升级入口
+
+- 新装：见 [getting-started.md](getting-started.md)。发布后按仓库常规方式安装 `@lmzhen/dsh-evolution-all` 或 `@lmzhen/dsh-evolution-host`；当前仓库尚未发布，已验证的是本地 tarball 在隔离 profile 中安装并 `--dump-config` 出 all 12 行 / host 8 行。
+- 从 0.69.1 升级：先停旧宿主，运行 `migrate home --dry-run` 检查报告，再 `--commit`；步骤、数据映射与回滚见 [migration.md](migration.md)。
+- 1.0 运行时不读取旧目录；旧 home 请只通过迁移器处理。
+
+## 文档索引
+
+| 需要 | 文档 |
+|---|---|
+| 第一次安装、写一条记忆、验证技能 | [getting-started.md](getting-started.md) |
+| 功能全景、每项功能的入口与边界 | [features.md](features.md) |
+| 行配置、99 参数、44 个 E3 设置、旧 key 去向 | [configuration.md](configuration.md) |
+| 29 个 `/evolution` 子命令、`/graph`、`/skill-domain`、两条 HTTP 路由 | [commands.md](commands.md) |
+| 5 个模型工具、`skill_manage` 13 actions、读证据规则 | [tools.md](tools.md) |
+| 错误模型、错误码分组、旧 E-3xx 映射 | [errors.md](errors.md) |
+| 0.69.1 → 1.0 数据迁移、备份、回滚、未迁移项 | [migration.md](migration.md) |
+| 锁、路径、审批、保护、备份/恢复/GC、诊断、迁移安全 | [security-and-operations.md](security-and-operations.md) |
+| 分层、写链、数据库、读证据、事件、保留、DCR 与代码地图 | [developer/architecture.md](developer/architecture.md) |
+| 环境、构建、测试、门禁、发布流程 | [developer/development.md](developer/development.md) |
+| 当前验收台账：测试、预算、门禁、复核、未验真机项 | [developer/verification.md](developer/verification.md) |
+
+## 当前边界
+
+- **尚未发布**：没有 registry 上的 1.0.0 产物，未在真实宿主、真实桌面端或真实浏览器里加载 1.0；工作台与设置页只完成了严格 TypeScript、纯逻辑测试和构建产物冒烟。G08–G12 发布门禁为 PENDING。
+- **迁移器有日落期**：`migrate` 与 `legacy-0.69` 只读窗口在 `verify-expiry` 登记；迁移器 sunset 1.2.0，`legacy-0.69` 至少保留到 1.1.0，当前零 waiver。
+- **部分能力只到服务层**：自动复盘触发、curator 自动定时器、merge 作者（live-parent 子代理）、AuxModel 复核/提名、`/evolution learn|review|offload|condense`、`/skill-domain generate`、记忆自动注入、maintenance handoff 注入会话都还没有接到平台端口；调用会得到 typed 错误或明确说明，不会伪造结果。逐项见 [features.md](features.md#尚未接通的功能)。
+- **旧数据默认不复制**：`legacy-0.69` 只读保留；`domain-map.json`、`projection-journal.json`、`view-snapshots.json`、`.root-migration.json` 只归档不导入（DCR-MIG-10）。
+- **旧 19 包**：1.0 主树不保留源码；它们的 npm 版本与 0.69.x 分支在发布时冻结/deprecated。
+
+## 文档约定
+
+- 语言：中文（与 0.69.1 用户文档一致）；命令、参数、配置键、错误码、路径保持源码原文。
+- 口径：命令/参数/默认值/错误码以 `packages/evolution/src` 为准；数字以 `node packages/scripts/verify-budget.mjs --json` 与门禁输出为准；`/evolution params --json` 是 99 参数对照的机器可读来源。
+- 链接：文档间使用相对 Markdown 链接；`run-gates` 的 `doc-links` 步骤检查 `docs/**/*.md` 的相对链接是否存在（锚点不校验存在性）。
+- 活跃文档只放手册与当前验收；过程记录、审计长表、旧 `UPGRADE-*` 不进主树。本目录当前 12 个文件，预算上限 80 文件 / 10,000 非空行。

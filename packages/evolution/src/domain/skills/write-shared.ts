@@ -109,9 +109,11 @@ export interface ThreatSettings {
 }
 
 export function readThreatSettings(config: ConfigPort | undefined): ThreatSettings {
+  const enabledRaw = cfgRaw(config, 'review.analyzers.threat.enabled')
+  const maxRaw = cfgRaw(config, 'review.analyzers.threat.maxScanChars')
   return {
-    enabled: cfgBool(config, 'review.analyzers.threat.enabled', WRITE_CONFIG_DEFAULTS['review.analyzers.threat.enabled']),
-    maxScanChars: cfgNumber(config, 'review.analyzers.threat.maxScanChars', WRITE_CONFIG_DEFAULTS['review.analyzers.threat.maxScanChars']),
+    enabled: typeof enabledRaw === 'boolean' ? enabledRaw : cfgBool(config, 'review.threat.enabled', WRITE_CONFIG_DEFAULTS['review.analyzers.threat.enabled']),
+    maxScanChars: typeof maxRaw === 'number' && Number.isFinite(maxRaw) ? maxRaw : cfgNumber(config, 'review.threat.maxScanChars', WRITE_CONFIG_DEFAULTS['review.analyzers.threat.maxScanChars']),
     exemptLabels: cfgStrings(config, 'review.analyzers.threat.threatExemptLabels') ?? cfgStrings(config, 'review.threat.threatExemptLabels') ?? [],
   }
 }

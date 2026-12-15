@@ -1,21 +1,16 @@
 /**
- * Client data plane: one same-origin transport over the two exact routes in `shared/contract.ts`
- * (`POST /api/evolution/v1/query` and `/command`) and one typed facade over the contract's op
- * names and DTOs. The client never touches a database or a node API; every read and write goes
- * through these envelopes, so an unavailable route/op or a failed network read is an explicit
- * failure with a retry, never an empty page (10 §6.10, E7).
- *
- * `fetch` is injectable (the client context may supply one; tests pass a fake) and defaults to the
- * browser's same-origin `fetch`.
+ * Typed client facade over the contract's op names and DTOs. Every read and write goes through the
+ * two exact routes in `shared/contract.ts` (`POST /api/evolution/v1/query` and `/command`) via the
+ * **injected transport port** in `transport.ts`: this file never reads the global fetch. The
+ * transport comes from a public client seat (`evolutionClientTransport` / `evolutionTransport`,
+ * see `transport.ts`) and a missing seat is the typed, localized, retryable `TRANSPORT_UNAVAILABLE`
+ * failure — never a fake network error or an empty page (10 §6.10, E7; G8-3).
  */
 import {
-  API_ROUTES,
-  type ApiEnvelope,
   type ApprovalDecisionData,
   type ApprovalPendingData,
   type ApprovalPreviewData,
   type CommandOp,
-  type ContractErrorCode,
   type CuratorViewData,
   type DiagnosticsView,
   type DoctorReport,
@@ -40,23 +35,34 @@ import {
   type UndoData,
   type WriteAck,
 } from '../shared/contract.ts'
-import type { Failure, Result } from './errors.ts'
+import type { Result } from './errors.ts'
+import {
+  API_ROUTES,
+  callRoute,
+  DEFAULT_TIMEOUT_MS,
+  normalizeTransport,
+  SLOW_TIMEOUT_MS,
+  TRANSPORT_SEATS,
+  transportUnavailable,
+  type EvolutionApiDeps,
+  type FetchInitLike,
+  type FetchLike,
+  type FetchResponseLike,
+  type RawRouteAnswer,
+  type RouteInit,
+  type Transport,
+  type TransportFailure,
+  type TransportSource,
+} from './transport.ts'
 
-/** Minimal structural fetch surface; the real `fetch` and a test fake both satisfy it. */
-export interface FetchResponseLike {
-  readonly ok: boolean
-  readonly status: number
-  json(): Promise<unknown>
+export {
+  DEFAULT_TIMEOUT_MS,
+  normalizeTransport,
+  SLOW_TIMEOUT_MS,
+  TRANSPORT_SEATS,
+  transportUnavailable,
 }
-
-export interface FetchInitLike {
-  readonly method: 'POST'
-  readonly headers: Readonly<Record<string, string>>
-  readonly body: string
-  readonly credentials: 'same-origin'
-}
-
-export type FetchLike = (url: string, init: FetchInitLike) => Promise<FetchResponseLike>
+export type { EvolutionApiDeps, FetchInitLike, FetchLike, FetchResponseLike, RawRouteAnswer, RouteInit, Transport, TransportFailure, TransportSource }
 
 /** Query operation parameters, as accepted by the routes. */
 export interface QueryParams {
@@ -150,130 +156,35 @@ export interface CommandData {
   'maintenance.handoff': MutationAck
 }
 
-/** Request timeout: generous enough for the host's diagnostic budget (60 s), bounded so a hung read ends. */
-export const DEFAULT_TIMEOUT_MS = 45_000
-const SLOW_OPS: ReadonlySet<string> = new Set(['diagnostics.view', 'doctor.view'])
-export const SLOW_TIMEOUT_MS = 75_000
-
-const fail = (failure: Failure): Result<never> => ({ ok: false, failure })
-
-/** Structural envelope check; anything that is not `{ok:boolean, ...}` is a protocol failure. */
-function asEnvelope(body: unknown): ApiEnvelope | undefined {
-  if (typeof body !== 'object' || body === null) return undefined
-  const value = body as Record<string, unknown>
-  if (typeof value.ok !== 'boolean') return undefined
-  if (value.ok === true) {
-    return { ok: true, rev: typeof value.rev === 'number' ? value.rev : 0, data: value.data }
-  }
-  const rawError = value.error
-  if (typeof rawError !== 'object' || rawError === null || typeof (rawError as { code?: unknown }).code !== 'string') return undefined
-  const error = rawError as { code: string; params?: Record<string, unknown>; message?: string }
-  return {
-    ok: false,
-    error: {
-      code: error.code as ContractErrorCode,
-      ...(error.params === undefined ? {} : { params: error.params }),
-      ...(error.message === undefined ? {} : { message: error.message }),
-    },
-  }
-}
-
-function statusFailure(status: number): Failure {
-  if (status === 401) return { kind: 'unauthorized', status }
-  if (status === 403) return { kind: 'forbidden', status }
-  if (status === 404) return { kind: 'notFound', status }
-  if (status === 405) return { kind: 'refused', code: 'METHOD_NOT_ALLOWED', status }
-  if (status === 413) return { kind: 'refused', code: 'PAYLOAD_TOO_LARGE', status }
-  return { kind: 'server', status }
-}
-
-function isAbortError(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError'
-}
-
-/** Default fetch wrapper: globalThis.fetch with a same-origin POST; absent fetch reads as a network failure. */
-export function defaultFetch(): FetchLike | undefined {
-  const candidate = (globalThis as { fetch?: unknown }).fetch
-  if (typeof candidate !== 'function') return undefined
-  return (url, init) => (candidate as (url: string, init: FetchInitLike) => Promise<FetchResponseLike>)(url, init)
-}
-
-/** HTTP transport over the shared contract; injectable fetch + timeout for tests and host seams. */
-export function createHttpTransport(options: { readonly fetch?: FetchLike | undefined; readonly timeoutMs?: number } = {}): {
-  query<T = unknown>(op: QueryOp, params?: Record<string, unknown>): Promise<Result<T>>
-  command<T = unknown>(op: CommandOp, params?: Record<string, unknown>): Promise<Result<T>>
-} {
-  const fetchImpl = options.fetch ?? defaultFetch()
-  const post = async <T>(route: string, op: string, params: Record<string, unknown> | undefined): Promise<Result<T>> => {
-    if (fetchImpl === undefined) return fail({ kind: 'network', status: 0 })
-    const timeoutMs = options.timeoutMs ?? (SLOW_OPS.has(op) ? SLOW_TIMEOUT_MS : DEFAULT_TIMEOUT_MS)
-    const body = params === undefined ? { op } : { op, params }
-    const controller = typeof AbortController === 'function' ? new AbortController() : undefined
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const call = fetchImpl(route, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      credentials: 'same-origin',
-      ...(controller === undefined ? {} : { signal: controller.signal }),
-    } as FetchInitLike)
-    const timeout = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => {
-        controller?.abort()
-        reject(Object.assign(new Error('request timed out'), { name: 'AbortError' }))
-      }, timeoutMs)
-    })
-    let response: FetchResponseLike
-    try {
-      response = await Promise.race([call, timeout])
-    } catch (error) {
-      if (isAbortError(error)) return fail({ kind: 'timeout', status: 0 })
-      return fail({ kind: 'network', status: 0, ...(error instanceof Error ? { message: error.message } : {}) })
-    } finally {
-      if (timer !== undefined) clearTimeout(timer)
-    }
-    let parsed: unknown
-    let parseFailed = false
-    try {
-      parsed = await response.json()
-    } catch {
-      parseFailed = true
-    }
-    const envelope = parseFailed ? undefined : asEnvelope(parsed)
-    if (envelope !== undefined) {
-      if (envelope.ok === true) return { ok: true, data: envelope.data as T, rev: envelope.rev }
-      const error = envelope.error
-      return fail({
-        kind: 'refused',
-        code: error.code,
-        ...(error.params === undefined ? {} : { params: error.params }),
-        ...(error.message === undefined ? {} : { message: error.message }),
-        status: response.status,
-      })
-    }
-    if (response.status >= 200 && response.status < 300) return fail({ kind: 'protocol', status: response.status })
-    return fail(statusFailure(response.status))
-  }
-  return {
-    query: <T = unknown>(op: QueryOp, params?: Record<string, unknown>) => post<T>(API_ROUTES.query, op, params),
-    command: <T = unknown>(op: CommandOp, params?: Record<string, unknown>) => post<T>(API_ROUTES.command, op, params),
-  }
-}
-
 /** Typed client facade used by the views and the store. */
 export interface ClientApi {
   query<K extends QueryOp>(op: K, params?: QueryParams[K]): Promise<Result<QueryData[K]>>
   command<K extends CommandOp>(op: K, params: CommandParams[K]): Promise<Result<CommandData[K]>>
 }
 
-export function createClientApi(options: { readonly fetch?: FetchLike | undefined; readonly timeoutMs?: number } = {}): ClientApi {
-  const transport = createHttpTransport(options)
+/**
+ * Build the typed client over an injected transport (a `Transport`, or a lazy resolver so a
+ * late-provided seat works without rebuilding the api). With no transport every call fails
+ * `TRANSPORT_UNAVAILABLE`; this function performs no I/O of its own and reads no global fetch.
+ */
+export function createClientApi(deps: EvolutionApiDeps = {}): ClientApi {
+  const resolve = (): Transport | undefined => (typeof deps.transport === 'function' ? deps.transport() : deps.transport ?? undefined)
+  const call = <T,>(route: string, op: string, params: Record<string, unknown> | undefined): Promise<Result<T>> => {
+    const body = params === undefined ? JSON.stringify({ op }) : JSON.stringify({ op, params })
+    return callRoute({
+      transport: resolve(),
+      op,
+      route,
+      body,
+      ...(deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs }),
+    }) as Promise<Result<T>>
+  }
   return {
     query<K extends QueryOp>(op: K, params?: QueryParams[K]): Promise<Result<QueryData[K]>> {
-      return transport.query<QueryData[K]>(op, params as Record<string, unknown> | undefined)
+      return call<QueryData[K]>(API_ROUTES.query, op, params as Record<string, unknown> | undefined)
     },
     command<K extends CommandOp>(op: K, params: CommandParams[K]): Promise<Result<CommandData[K]>> {
-      return transport.command<CommandData[K]>(op, params as Record<string, unknown>)
+      return call<CommandData[K]>(API_ROUTES.command, op, params as Record<string, unknown>)
     },
   }
 }

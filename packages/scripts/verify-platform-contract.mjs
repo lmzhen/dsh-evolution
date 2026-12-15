@@ -49,7 +49,7 @@ import {
 } from './_lib/gate-common.mjs'
 
 const RC2 = '0.3.0-rc.2'
-const NODE_RANGE = '^24.22.3 || >=26.13.1'
+const NODE_RANGE = '^24.22.3 || >=26.4.0'
 const FAMILY = { evolution: '@deepseek-ai/dsh-evolution', 'evolution-all': '@deepseek-ai/dsh-evolution-all', 'evolution-host': '@deepseek-ai/dsh-evolution-host' }
 const PACKAGES = ['evolution', 'evolution-all', 'evolution-host']
 const CLIENT_INJECT = ['@deepseek-ai/dsh-client-ui-sidebar', '@deepseek-ai/dsh-client-ui-layout', '@deepseek-ai/dsh-client-locale', '@deepseek-ai/dsh-client-ui-renderer', '@deepseek-ai/dsh-api-session-controller']

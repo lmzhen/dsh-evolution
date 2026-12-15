@@ -1,0 +1,364 @@
+# 功能指南
+
+dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，并提供复核分析、技能合并、生命周期整理、维护扫描、写入审批和诊断。1.0 正在从“服务已实现”过渡到“平台端口已接线”，两类状态要分开看：
+
+- **运行时可用的路径**：由 row 装配并由命令/工具/路由/查询直接触发的行为。本文标为“可用”。
+- **仅服务/测试层可用**：领域逻辑与测试已存在，但宿主事件、模型或子代理端口尚未接线。调用时返回明确的 typed 错误或空结果，不会伪造成功。汇总见[尚未接通的功能](#尚未接通的功能)。
+
+写操作都经过同一条 `TxPlan → apply` 写链；需要人审或延迟决策的写入落 `proposal` 表，等待 `/evolution approve` 或工作台。审批默认关闭，所以下文“默认直接写”指 `approval.enabled=false`。
+
+### 能力状态总表
+
+| 能力 | 当前可用的入口 | 仅服务/测试层或未接 |
+|---|---|---|
+| 记忆 | `memory` 工具、`memory.view`、预算/威胁/审批门、`skills refresh` 同步外部记忆 | 新会话 systemPrompt 自动注入 |
+| 技能读写 | `skill_manage` 13 actions、平台 `skill` 工具/provider、`skill history/undo/restore/pin/unpin` | 自动触发复核写入 |
+| 搜索 | `skill_search`、`/evolution skills refresh` | discovery 域卡片/裁剪投影、`/skill-domain generate` |
+| 健康 | `/evolution skills health`、`skillHealth.rows`、`review.view` findings/quality | 独立 `skill-health` 行（出厂禁用） |
+| 维护 | `/evolution maintain`、`status/report/handoff/cancel`、`maintenance_probe` | handoff 注入会话、自动 GC/备份 |
+| 复核/反馈 | `skill_manage feedback`、`review.view` 分析器、`/evolution replay` | 自动 `turnEnd` 触发、`review.run()`、`/evolution review|learn` 注入、Aux/PTC 适配 |
+| 合并 | 确定性 `merge scan/candidates` 读模型、`merge undo`（已有合并事务）、`merge_stage` 工具 | `merge pair`/作者（live-parent）、AuxModel 复核、待批合并生成 |
+| 整理 | `/evolution curator run|pause|resume|status|report|scope`、`curator.*` ops、`mutations` | 自动定时器、LLM 提名 |
+| 审批 | `approval.enabled`、`pending/approve/reject`、`pending/view/preview`、工作台待批 | `release`/`restage`（typed 拒绝，旧 lease 已删） |
+| 学习图 | `/graph`、`detail`、`edit`、`delete` | 图数据无持久化（每次读 DB） |
+| 诊断 | `/evolution doctor`、`params`、`diagnostics.view` | `lock`/`host` 事实为 `unknown` |
+| 工作台/设置 | 客户端代码、构建产物、纯逻辑测试 | 真实浏览器/宿主渲染、`configForms` 实写、locale 注册 |
+
+## 记忆
+
+**何时用**：保存跨会话稳定的项目事实、环境约定和用户偏好；不要把任务进度、临时 TODO、已完成工作日志写进记忆。
+
+**入口**：
+
+- 模型工具 `memory`（仅 all；host 不注册）：参数见 [tools.md](tools.md#memory)。
+- 读模型：`memory.view` 查询（工作台记忆视图），`/evolution doctor` 的 home 计数；`/evolution params` 查看预算。
+- 注入：设计上每轮把预算内的 `MEMORY.md`/`USER.md` 快照加入系统提示；**当前运行时尚未接 systemPrompt 注入**（`memory.renderContext` 服务层已实现并有测试），因此新会话自动带入记忆在 1.0 当前树上不生效。
+
+**文件与根**：项目记忆 `MEMORY.md`、用户画像 `USER.md`，默认物化在 `<DSH_HOME>/memories/`（`memory.root` 可改；DB 是权威，文件是物化视图）。`memory.provider` 只支持内置 `files`；设成其他值会在启动时记 `memory.provider-unavailable`，工具调用返回 `MEMORY_PROVIDER_UNAVAILABLE`。`memory.files.enabled=false` 时工具返回 `MEMORY_UNAVAILABLE`。
+
+**预算**：默认 `memoryTokens=800`、`userTokens=500`，按估算 token 计（UTF-8 字节 ÷ 3 与码点 ÷ 4 取大值，不按语言调阈值，也不等于 provider 精确 usage）。显式设置 `memoryChars` / `userChars` 后该行走字符口径（默认上限 2200/1375）。写入前检查整批结果，超出返回 `BUDGET_EXCEEDED`，不静默截断；可在同一批里先删/改旧条目。调低预算后若已有单条超限，替换会被超限保护拒绝，删除是恢复通道。用量约 80% 后有存储提示。
+
+**批与冲突**：一次调用可带 `operations[]`（1–64 项）原子执行；`add` 去重后为空时返回 `NOOP`（不写事务）；`replace`/`remove` 用 `old_text` 匹配唯一条目，找不到或不唯一是 `PLAN_INVALID`；`facts`/`content` 两者非空且不同直接拒绝。外部直接改 `MEMORY.md` 会在同步时导入为 external 版本或报冲突（`MEMORY_DRIFT`/`MEMORY_OVERSIZE` 等见 [errors.md](errors.md)）。
+
+**审批**：`approval.enabled=true` 且 `stageForeground` 未关时，前台 memory 写入落待批，返回 `pending_id`；批准时才应用存储的计划。
+
+## 技能与技能库
+
+**何时用**：把可复用的流程、约束或检查清单做成技能，供模型通过平台 `skill` 工具按名称加载；把过长的 `SKILL.md` 拆到 `references/`。
+
+**入口**：
+
+- 写：`skill_manage` 工具 13 actions（all；见 [tools.md](tools.md#skill_manage)）；`/graph edit|delete` 的技能节点写入；`/evolution skill undo|restore|pin|unpin`。
+- 读：平台 `skill` 工具（由 `skills` 行注册 `SkillProvider` 提供候选与正文）；`/evolution skill history`；`/evolution skills health`；查询 `skills.detail`、`history.*`。
+- 同步：`/evolution skills refresh` 显式做 `scope:all` 的外部同步（hash 模式，15s 等待），刷新缓存并返回 imported/deleted/issues/rev；平台 `skill` 工具的 `list`/`get` 内部做短同步（list：fast/50ms；get：hash/150ms，`skipIfBusy`）。
+
+**发布规则**：技能目录名即身份（`skillId`），必须匹配 `^[a-z0-9]+(?:-[a-z0-9]+)*$`；`SKILL.md` 的 frontmatter `name` 必须与目录名一致（`SKILL_NAME_MISMATCH`）。发布比旧版保守：名称合法、描述非空、frontmatter 可解析、正文非空才进入 provider 候选；不可发布项记 `provider.unpublishable`。`skills.catalog.enabled=false`（host 与显式关闭）时不注册 provider，平台 `skill` 看不到家族技能。
+
+**provider 语义与限制**：`list` 返回 `{candidates, complete}`；同步忙、读失败、存在 issue/skipped、不可读行或同步 >200 项（`maxItemsPerSync=200`）时 `complete:false`，平台不会缓存该观察；`get` 只对通过过滤的技能返回正文，缺失/不可发布/不可读返回 `undefined`。provider 是全局注册，不能按会话裁剪；`includeSkillNames`/`excludeSkillNames`/`modelInvocable`/`userInvocable` 是行级配置，`skill_search` 另有家族侧筛选。平台缓存由 `contentRevision` 变化触发 `invalidate`，跨进程另有 `RevisionWatcher` 轮询（约 1s）。
+
+**历史与恢复**：每次提交的 `create/update/patch/restructure/extract/delete/merge/consolidate/undo...` 在 `tx`/`tx_op` 与内容版本中留痕；版本号是 `tx.rev`。`skill undo` 默认恢复上一版本正文；`--to v<N>` 指定版本；`--unit <id>` 按事务单元恢复正文与支撑文件；`--to` 与 `--unit` 互斥。`skill restore` 从归档恢复且不要求审批（`skill.restoreFromArchive` 是免审批 kind）；归档技能由 `skill_manage delete`（带 `absorbed_into` 时豁免裸删确认）或 curator 归档产生。普通 undo 只回退正文；历史记录是 best-effort 吗——1.0 通过事务内 `tx_op`/`content` 记录，写入失败不会留下“已写但无历史”的成功回执；但版本保留受 `skillVersionKeep` 裁剪，超出窗口的版本不可恢复（`UNDO_UNAVAILABLE`）。
+
+**错误**：`SKILL_NOT_FOUND`、`SKILL_ALREADY_EXISTS`、`SKILL_NAME_MISMATCH`、`SKILL_EDIT_NOT_FOUND`、`SKILL_AMBIGUOUS_EDIT`、`SKILL_INVALID`、`BUDGET_EXCEEDED`、`READ_REQUIRED`、`STALE`、`PROTECTED`、`THREAT_BLOCKED`、`SKILL_CONFIRM_DECLINED` / `SKILL_CONFIRM_TIMED_OUT`、`SUPPORT_CHANGED`、`TARGET_*`（合并目标策略）。
+
+## 搜索与发现域
+
+**何时用**：技能数量多、不确定哪个技能覆盖当前任务时，先用 `skill_search` 找候选，再用平台 `skill` 按名称加载正文；搜索结果只是摘要，不是正文。
+
+**入口**：`skill_search` 工具（all；`skill-search.searchEnabled=false` 不注册）。参数 `query`（必填）、`limit`（默认 3，钳到 1–20）。检索用 MiniSearch 索引名称/描述/`whenToUse`；CJK 与 ASCII 都支持。返回 `{results, truncated, fallback?, stale?, degraded?, hint?}`。
+
+**约束**：没有会话/工作目录时返回 `degraded:true` 与提示（搜索需要 `workingDirectory.ensure` 解析 cwd）；服务异常降级为提示，不抛给模型。空结果不代表技能不存在，完整目录仍可用。`allowedSkillKeys` 是调用方服务选项，模型不可控。
+
+**发现域（discovery）**：默认 `skill-search.mode=off`。`mode=on` 时注册 `/skill-domain`；`status` 读取 `domain-map` artifact（`schemaVersion:1`、`meta('domain.map.current')`），坏 map 记 `search.map-unreadable` 并降级，不阻塞搜索；`generate` 当前恒返回 `SERVICE_UNAVAILABLE`（`no-generation-port`：缺地图生成端口；缺 `mapReferenceCwd` 时返回 `mapReferenceCwd-missing`）。见 [commands.md](commands.md#skill-domain)。
+
+**错误**：`SEARCH_QUERY_TOO_LONG`、`PLAN_INVALID`（参数类型）；搜索失败以 `degraded` 结果呈现。
+
+## 健康与维护
+
+### 技能健康
+
+**何时用**：观察技能库的结构问题（重复标题、超长行、缺失指针、引用不可解析、描述过长、使用证据不足等），决定是否需要整理或合并。
+
+**入口**：`/evolution skills health`；查询 `skillHealth.rows`（`limit` 默认 200、最大 200）；`review.view` 的 findings/quality；工作台健康视图。`skill-health` 行出厂 `disabled:true`；查询在独立行缺席时回退到运行时 `HealthService`。
+
+**判定**：健康结论是派生的，不持久化；正确性口径见 `health-model.ts`。verdict 分为 `healthy` / `warn` / `needs-restructure` / `error` / `unreadable`；`scan.status` 只报 `complete`。`usageObserved=false` 时不要用 `view_count=0` 推断“没人用”；健康的三态是 `unknown`（无行/禁用）、`unobserved`（有行无 view）、`observed`。阈值来自 `curator.healthSoftBodyTokens`（默认约 7273）、`healthSoftBodyChars`、`healthStampDensityPerKb`、`healthChurnMinPatches`；`skill-authoring.skillContentChars` 是硬上限（默认 100,000 字符），`skillContentChars` 只能调低。
+
+| verdict | 含义 |
+|---|---|
+| `healthy` | 规则全部通过 |
+| `warn` | 有软性/结构告警（如正文超软上限、stamp 密集、描述过长） |
+| `needs-restructure` | 建议拆小 SKILL.md、把内容移到 references/（正文超软上限且结构指标触发） |
+| `error` | 技能不可发布/解析失败/引用/文件错误 |
+| `unreadable` | 读不到正文/文件（不伪造 healthy） |
+
+**13 个 probe 信号**（`maintenance_probe` 与 facts 共用同一组计算器，只读，不产生新证据 id）：
+
+| 信号 | 说明 | 级别 |
+|---|---|---|
+| `dedup_group` | 近重复技能组 | 库级 |
+| `prefix_cluster` | 同前缀技能聚类（可疑的伞化/拆分候选） | 库级 |
+| `usage_observed` | 使用观察三态；`view_count=0` 不是健康证据 | 库级 |
+| `stamp_density` | 正文中版本/日期/commit 戳密度（<2000 字符正文跳过） | 技能级 |
+| `body_size` | 正文体量（对照软/硬上限） | 技能级 |
+| `dup_heading` | 重复标题 | 技能级 |
+| `overlong_line` | 物理行 ≥1500 字符 | 技能级 |
+| `pointer_missing` | 正文引用的支撑路径缺失 | 技能级 |
+| `citation_resolution` | 引用不可解析/悬空 | 技能级 |
+| `demand` | 需求证据（使用/反馈） | 技能级 |
+| `narrow_name` | 名称过窄（碎片化技能） | 技能级 |
+| `description_chars` | 描述长度 | 技能级 |
+| `quality_low` | 质量分低于规则阈值（`LOW_QUALITY_THRESHOLD=0.3`） | 技能级 |
+
+健康/维护报告只观察与提示，不自动修复；修复靠 `skill_manage patch/restructure`、curator 或 merge 的显式计划。
+
+### 维护扫描
+
+**何时用**：需要一份技能库体检报告、drift 漂移信号或 handoff 提示时；维护不自动修复任何东西。
+
+**入口**：
+
+```text
+/evolution maintain [--facts] [--timeout=<ms>]
+/evolution maintain status [<id>]
+/evolution maintain report [<id>]
+/evolution maintain handoff [<id>]
+/evolution maintain cancel [<id>]
+```
+
+`maintain` 不带参数走 `maintenance.run`（mode=`probe`）；`--facts` 只做零模型的事实预览（mode=`facts`）。默认冷却 30s（`maintenance.maintainCooldownMs`）、超时 600s（`maintainTimeoutMs`）、probe 超时 120s（`probeTimeoutMs`）。单飞由 `run` 唯一约束保证；重复触发返回明确状态而不是并发跑两份。报告存为 `artifact` + `maintenance.report` 事件 + `run` 记录；handoff 返回一段提示文本（**尚未注入会话**），并记录 `maintenance.handoff`。
+
+**reachability**：只做 DB 内三读——历史内容、报告 artifact、归档包；不读文件系统备份树（旧备份树读取在 1.0 无对应物）。不可读技能显式列入 failure；只有审计完整时才给 `no_issues`，否则不伪造“无问题”。
+
+**错误**：运行中/冷却期内会被拒绝或返回 skipped 状态；超时可取消；`service unavailable` 表示 maintenance 行未挂载。
+
+## 复核与反馈
+
+**何时用**：需要汇总技能质量、负反馈、威胁命中、引用/健康/学习图/回放发现时，读 `review.view`、健康结果和反馈聚合；要调整自动复核间隔时改 `review.*` 设置。
+
+**当前接线**：`ReviewService` 已实现 cadence/completion 计划（`turnEnd`）、债务账本、通知窗口、in-process aux 执行器、运行记录与报告；`/evolution review` 与 `/evolution learn` 注入保留为 `NOT_IMPLEMENTED`；`review.run()` 需要平台提供的模型/工具端口，当前未接，返回 `NEEDS_LIVE_SESSION`；没有平台会话事件适配器调用 `turnEnd`，因此**自动复盘与 `/evolution review` 当前都不运行**。已可用的是只读分析与反馈写入：
+
+- `review.view` 返回 `{feedback, view}`：`feedback` 是按技能聚合的正/负计数、score、warn、lastNote；`view` 含 enabled/mode/settings/state/lastRun/findings/quality/warnings/generatedAt。
+- `review.analyze()`（经 `evolutionReview.analyze`，服务层）汇总 threat、feedback、quality、citations、health、learningGraph、replay、activity 分析器报告；分析器开关来自 `review.analyzers.*.enabled` 与 `review.activity.enabled`（默认全开）。
+- 反馈写入：`skill_manage action=feedback`（只记录负反馈，`problem` 枚举 `wrong|outdated|incomplete|unsafe`，`note` ≤20 字符）。写为单条 B 状态事务（`feedback.recorded` 事件 + usage meta），不改变技能内容；`skill` 字节与 `contentRevision` 不变。关闭 `review.analyzers.feedback.enabled` 时返回 `FEEDBACK_UNAVAILABLE`。评分公式当前只累计负向：`score = -negative/(positive+negative)`，纯负反馈时 score 恒 -1；`qualityWarnThreshold` 默认 -0.25，`warn` 在 score 严格小于阈值时为真。旧 `feedback.json` 中 `kind=skill` 的历史反馈在迁移后以 `legacy.record` 折叠进 aggregate/quality/health；`FeedbackService.list()` 只列新事件。
+- 威胁扫描：`threat` 分析器与 `WritePolicy` 共用同一扫描器；默认开启，`maxScanChars=65536`，`threatExemptLabels` 唯一落在 `review.threat.threatExemptLabels`；写入命中返回 `THREAT_BLOCKED`，注入/读模型命中会过滤并形成 withheld，不记注入证据。
+- 质量：六因子评分供 `quality_low`、`review.view.quality` 与 curator 写回使用；阈值 `LOW_QUALITY_THRESHOLD=0.3` 只用于健康标记，不代自动删除。
+
+**复核触发规则（服务层已实现，待平台适配器调用 `turnEnd`）**：
+
+| 规则 | 默认 | 说明 |
+|---|---|---|
+| 实质回合 | 工具调用 ≥3、用户文本 ≥200 字符或助手文本 ≥500 字符，满足其一 | 只有实质回合才计入 cadence；阈值来自 `review.substantiveMinToolCalls`/`MinUserChars`/`MinAgentChars` |
+| 记忆/技能间隔 | 10 / 10（`reviewMemoryInterval`/`reviewSkillInterval`） | 回合带对应领域信号时该领域 +1；无信号时加 `max(1, 工具调用数)`；达到间隔记待复核债务，在完成边界投递 |
+| 完成通道 | `skillReviewTrigger=completion` 或 `both`；阈值 20 次累计原生工具调用（`skillReviewCompletionMinToolCalls`） | 累计所有完成回合的工具调用；同一完成边界不重复投递；`cadence` 默认不启用完成通道 |
+| 并发与债务 | 最多 8 个复盘在飞；超出保留债务到下一个完成边界 | 债务/计数持久化在 `review.state:<sessionId>` meta；重启可续 |
+| 执行预算 | 超时 300s、最多 12 轮、50 次工具调用（`review.reviewTimeoutMs`/`reviewMaxRounds`/`reviewMaxToolCalls`） | `aux` 执行器 in-process、冻结父前缀、不追加父会话；失败/超时回滚 completion one-shot，下一边界重试 |
+| 通知窗口 | `reviewNotice`、`reviewWakeInject` | 在服务层实现；注入/唤醒需要平台消息端口，当前未接 |
+
+**分析器（只读）**：threat（写入与内容扫描）、feedback（负反馈聚合与质量阈值）、quality（六因子）、citations（引用解析）、health（结构健康）、learningGraph（`/graph` 数据源）、replay（计划比较）、activity（`review.activity.enabled`，记录/回填）。`review.view` 聚合 findings/quality/warnings；`review.analyze()` 返回完整报告。
+
+**入口**：`/evolution replay`（见下）、`/evolution skills health`、`/evolution curator status|report`（质量写回）、`review.view`、`curator.view`、`skill_manage feedback`。
+
+**限制**：自动 `review` 的 delivery（native/PTC/inject 投递、`reviewWakeInject`、notice）属平台适配器工作，当前未接；`reviewMode=inject` 与 `aux` 的差别只在服务层实现，宿主当前都不会自动触发。
+
+## 合并
+
+**何时用**：两个技能内容重叠、需要合成一个伞技能或把窄技能并入已有目标时。合并是显式动作，不做后台默认扫描。
+
+**入口**：`/evolution merge <verb>` 转发给 `MergeService`；子命令集合：`scan|candidates|pair|pending|approve|reject|cancel|discard|undo|status|report|doctor|runs|skipped|resume|reconcile`；合并视图走 `merge.view|rows|body|history` 查询与 `merge.decision` 写 op；合并目标由 `merge_stage` 工具的 authoring 子代理写入暂存。
+
+| 子命令 | 当前行为 |
+|---|---|
+| `scan` / `candidates` | 确定性预筛；输出候选对、评分、理由、准入/排除计数 |
+| `pair <a> <b>` | 需会话；作者端口未接 → `NEEDS_LIVE_SESSION`，不建暂存/行 |
+| `approve <rowId>` / `reject <rowId>` | 需会话；对 pending merge Proposal 做 `home.decide` |
+| `cancel [<rowId>]` | 取消指定或全部 pending merge 计划 |
+| `discard <rowId>` | 取消指定待批行（必须给 id） |
+| `undo --run <runId\|txId>` | 按事务撤销合并（恢复目标/来源/归档） |
+| `status [<rowId>]` | 队列计数与 pending 行；无 id 时汇总 |
+| `report [<rowId>]` | 说明合并结果记在 tx/`merge.applied`/history；有 id 时列待批行摘要 |
+| `doctor` | 队列、screening、authoring、配置与恢复账本状态 |
+| `runs` | 1.0 无 run 账本，说明文本 |
+| `skipped` / `skipped --restore` | 1.0 无 skipped 账本，说明文本 |
+| `resume` / `resume --clear <rowId>` | 无暂存树可恢复；`--clear` 等价取消该待批行 |
+| `reconcile` | 无 pair 账本/暂存索引，说明文本 |
+
+**当前行为（诚实口径）**：
+
+- `merge scan` / `merge candidates`：运行确定性预筛（名称/描述/引用/usage/归档等可解释特征），输出候选对、评分与理由、准入/排除计数。不依赖本地模型目录；旧 `mergeModelsRoot` 与 vendor 引擎已退役（`RETIRED_CONFIG`）。
+- `merge pair <a> <b>`：要求会话上下文；当前 row 未接 live-parent 作者端口，返回 `NEEDS_LIVE_SESSION`，不创建暂存/行，不伪造合并。`merge_stage` 工具已注册并只对绑定作者可用（未绑定调用返回 `not-merge-child`），但当前无法从命令启动作者子代理。
+- `merge approve|reject <rowId>`：需要会话上下文；对 `pending` 的 merge Proposal 做 `home.decide`。`mergeApproval=false`（默认）时正常路径不经待批；没有作者端口时不会产生新的待批行。
+- `merge undo --run <runId|txId>`：按 `tx.undo_of` 撤销整次合并事务（恢复目标与来源、回滚归档），输出 undo tx 与 rev；没有可撤销内容时返回失败原因。
+- `merge cancel [<rowId>]` / `discard <rowId>`：取消（或丢弃）待批 merge 计划；无 id 的 `cancel` 取消全部待批计划。
+- `runs`/`skipped`/`reconcile`/`resume`：1.0 无 pair 账本、无 unit journal、无 skipped 队列；这些子命令返回说明性文本（不报错），`resume --clear <rowId>` 等价取消该待批行。
+- `merge doctor`：报告队列计数、screening=deterministic（AuxModel 复核未接）、authoring 可用性、merge 配置、无恢复账本。
+
+**策略与质量**：合并计划由 `MergeTargetPolicy` 决定目标（新建伞/并入已有目标/拒绝），保留目标独有内容由作者输入、计划构建与 `TARGET_*` 校验共同保证；`TARGET_CONTENT_LOST` 等 6 个码见 [errors.md](errors.md)。golden 集覆盖 19 个技能 / 171 对，阈值 recall 1.0、precision ≥0.85、hard-FP ≤2、候选 ≤20、4/4 must-hit；当前测试报告候选 9、TP9/FN0/FP0、recall 1.0、precision 1.0、4/4。golden 是内部门禁证据，不是自动预筛对任意库的承诺。
+
+**错误**：`TARGET_MISSING`、`TARGET_TAKEN`、`TARGET_NOT_MANAGED`、`TARGET_PROTECTED`、`TARGET_PROTECTION_UNKNOWN`、`TARGET_CONTENT_LOST`、`SESSION_REQUIRED`、`NEEDS_LIVE_SESSION`（文本/typed）、`PLAN_INVALID`、`STALE`。
+
+## 整理器（curator）
+
+**何时用**：定期把长期未用的技能标 stale/归档、按质量写回、生成 consolidation 计划、抑制某些技能不参与生命周期；或在整理前查看范围。
+
+**入口**：
+
+```text
+/evolution curator run|pause|resume|status|report|scope
+```
+
+查询 `curator.view`（`{status, suppressed}`）；写 op `curator.run|pause|suppress|unsuppress`；`/evolution mutations` 列出最近 5 条技能变更记录。抑制不删除技能，只是让整理器跳过该名称；`unsuppress` 恢复。
+
+**行为（当前接线）**：`/evolution curator run` 带 `ignoreGates:true` 立即跑一次确定性生命周期；`/evolution curator pause|resume|status|report|scope` 读写暂停状态、报告与范围。默认配置：间隔 168 小时、stale 30 天、archive 90 天、`qualityWarnStaleAfterDays=7`、`minIdleHours=2`、`minIdleFailOpen=true`、`llmReview=false`。`archiveAfterDays < staleAfterDays` 时读设置会纠正为 `staleAfterDays` 并告警一次。候选受创建时间、使用记录、pin、保护名单、`manageUnmanaged`、`pruneBuiltins`、`referencedSkillNames` 与引用关系约束；`plan` 是归档/整理计划，删除一律走归档（`.archive`），可用 `/evolution skill restore` 恢复。
+
+- 每次归档/consolidate 都是经过 `WritePolicy` 校验的 `TxPlan`；consolidate 是单事务的多源归档+目标写入（`skill.consolidate`），失败不做半树回滚以外的补偿；`pin`/保护在提交事务内重新校验。
+- `suppressed` 列表与 `curator.state` 存于 `meta`；报告以 `artifact`/`report` 返回；`curator scope` 给出 managed/watched/exempted/protected 等集合。
+- `llmReview=true` 时，若没有模型端口，返回 `NEEDS_LIVE_SESSION` 说明，确定性规则照常执行；LLM 提名通道未接。
+- **自动定时器未接**：row 只提供 `CuratorService`，没有启动调度器；`curatorIntervalHours`、`minIdleHours` 等门在手动 `run` 之外的自动触发当前不生效（`run` 命令本身是忽略门的手动运行）。
+
+**已退役的入口**：`/evolution propose`（keep 提议轮次）与 `/evolution restore`（整树快照恢复）返回 `NOT_IMPLEMENTED`；恢复改用逐事务 undo/restore 与 `/evolution skill restore`。
+
+**错误**：`SERVICE_UNAVAILABLE`（curator 行未挂载）、`PLAN_INVALID`、`STALE`、`PROTECTED`、`PROTECTION_UNKNOWN`、`NOOP`、`NEEDS_LIVE_SESSION`（LLM 提名）。
+
+## 审批与确认
+
+**何时用**：希望把可暂存的 memory/skill 写入交给人工决定时；或者需要一个可审计的待批窗口（带过期）时。
+
+**开关与通道**：
+
+| 通道 | 配置 | 作用范围 |
+|---|---|---|
+| 普通写入审批 | `approval.enabled`（默认 false）、`approval.stageForeground`（默认 true）、`approval.pendingTtlMs`（默认 0） | 可暂存的 memory/skill 写入与 `/graph` 写入；`stageForeground=false` 时只拦后台写入 |
+| 技能写入确认 | `skill-authoring.skillWriteConfirm`（`auto|ask|timeout`，默认 auto）、`skillWriteConfirmTimeoutSeconds`（默认 120） | 前台 create 与裸 delete 的即时确认；与待批队列独立 |
+| 合并审批 | `merge.mergeApproval`（默认 false） | 合并记录是否进入待批 |
+| 工作台二次确认 | `approval.approvalConfirm`（`auto|ask`，默认 auto） | UI 批准前是否再确认一次；命令与路由直接决定 |
+
+**Proposal 模型**：待批不是独立队列，就是 kernel `proposal` 表（`home.propose`）。`approve` 只应用已经存储的计划并重新校验输入/策略，不接受调用方另传计划；过期（`pendingTtlMs>0` 且 `createdAt+ttl < now`）的待批按拒绝关闭、不执行；`applicable=false`（只读/owner-gap）只能 reject/cancel。状态为 `pending|applied|stale|rejected|cancelled`，没有持久 `approved`/`executing`。
+
+| 当前状态 | 允许动作 | 结果 |
+|---|---|---|
+| `pending` 且 `applicable=true` 且未过期 | `approve`/`reject`/`cancel` | `approve` → 重校验 → 应用 → `applied`（失败则 `stale` 或返回 typed 错误）；`reject`/`cancel` → 清 plan 并关闭 |
+| `pending` 且 `applicable=false` | `reject`/`cancel` | `approve` → `PLAN_NOT_APPLICABLE` |
+| `pending` 且已过期（TTL>0） | 不可 `approve` | 视为 `rejected`（`ttl_expired`）；`approval.preview` 返回 `PROPOSAL_EXPIRED`/`available:false` |
+| `stale` | 不可 `approve` | 需重新生成计划；`approval.preview` 返回 `PROPOSAL_STALE` |
+| `applied`/`rejected`/`cancelled` | 无 | 终态；再次决定返回 `PROPOSAL_NOT_PENDING` |
+
+**入口**：`/evolution pending [--detail]`、`/evolution approve <id>`、`/evolution reject <id>`；`approval.pending|preview|approve|reject|cancel` ops；工作台“待我确认”。`/evolution release <id>` 返回 `NOT_SUPPORTED`（1.0 无 executing 认领，替代是 reject/cancel）；`approval.restage` 返回 `NOT_RESTAGEABLE`（可对 stale 待批重新提交新计划，没有原地重放）。
+
+**操作员守卫**：`ApprovalService` 的 `approve/reject/cancel`（含 `decide`）只接受 `user` 或 `system` actor；模型 actor（`session`/`agent`）或其他非操作员会被拒绝为 `PLAN_INVALID{reason:'approval-actor-not-operator'}`，且发生在 TTL 扫描/决定/证据记录之前。路由与命令固定以 `{type:'user'}` 操作，因此模型工具面没有批准入口；批准后写入证据仍记计划原 actor（模型或用户），不是“操作员的读”。
+
+**合并与整理不走普通审批**：curator 的归档/consolidate 直接用计划与保护校验；merge 的待批由 `mergeApproval` 控制。`/evolution pending` 只列 proposal 表里的待批行。
+
+**确认（工具内）**：`skillWriteConfirm=ask` 走 `userQuestions.ask` 真实端口；`timeout` 超时取消；无人值守/无 prompt 可显示时按保留语义放行并记 `CONFIRM_UNAVAILABLE` 警告（不伪造确认）；被拒绝返回 `SKILL_CONFIRM_DECLINED`。`absorbed_into` 的归档豁免裸删确认。
+
+**错误**：`PROPOSAL_NOT_FOUND`、`PROPOSAL_NOT_PENDING`、`PROPOSAL_STALE`、`PROPOSAL_EXPIRED`、`PLAN_NOT_APPLICABLE`、`PLAN_INVALID`、`APPROVAL_REQUIRED`、`NOT_SUPPORTED`、`NOT_RESTAGEABLE`。
+
+## 学习图（`/graph`）
+
+**何时用**：查看技能与记忆节点之间的关系，或直接修改/删除某个节点对应内容。
+
+**入口**：`/graph`（目录）、`/graph detail <nodeId>`（只读）、`/graph edit <nodeId> <text>`、`/graph delete <nodeId>`。`/graph` 只在 `review.analyzers.learningGraph.enabled` 为真且图服务可用时注册（默认开）；禁用时命令不存在，写操作返回 `SERVICE_UNAVAILABLE`。
+
+**节点 id**：技能节点用技能名；记忆节点使用目录给出的完整 `memory:<source>:<index>:<snapshot>`，快照片段用于发现索引漂移（对不上返回 `STALE`）。`edit/delete` 需要会话上下文（`SESSION_REQUIRED`），并走真实写链：技能 edit 是 `update` 计划、delete 是归档；记忆 edit/delete 是 memory replace/remove（受预算、威胁与审批门）。技能删除后可 `/evolution skill restore <name>`；记忆删除是直接移除条目，不是归档。图本身不持久化，读自 DB；`/graph` 命令输出由领域视图渲染，`detail` 对不可读节点返回 `SERVICE_UNAVAILABLE`。
+
+## 回放
+
+**何时用**：比较不同会话/重启之间的计划应用结果（policy、margin、winner），不重新执行计划。
+
+**入口**：`/evolution replay`。数据来自 `review.analyzers.replay.enabled`（默认 true）对应的活动/计划记录与 `plan-applied` 事件；`replay` 关闭时返回 `SERVICE_UNAVAILABLE`；没有可比较计划时输出“没有可比较的计划。”；只有 1 个计划时 winner 为该计划、margin 为 null（沿用旧语义）；≥2 个时按 `replay.weights` 比较。`replay.maxPlans` 限制参与比较的计划数。
+
+**当前限制**：自动复盘/计划执行事件尚未由平台适配器写入，因此当前运行态通常没有可比较计划；命令可用，但不要据此推断“回放已完成”。服务层测试覆盖 0/1/多计划与关闭语义。
+
+## 诊断、参数与 doctor
+
+**doctor**：`/evolution doctor [--json]`，与 `doctor.view` 查询同源。输出：`view`（`schemaVersion:2`，`facts` 键为 `home/dirty/migration/lock/capabilities/services`，`runtime` 键为 `rows/commands/routes/services/diagnostics/host`）、`home`（homeDir/skillsRoot/memoryRoot/revision/contentRevision/skills/pendingProposals/runningRuns/dirty/events）、`services`（11 个服务名 → available/unavailable/absent）、`diagnostics`（最近诊断条目）。`lock` 与 `host` 诚实为 `unknown`（公开 API 不暴露）。`--json` 输出完整 `DoctorReport`。
+
+**参数**：`/evolution params [--group <name>] [--json]`，读 `params.view`。输出 99 条 `PARAM_CATALOG` 行：`id`（1.0 目标 key 或已移除旧 id）、`group`、`tier`（E1–E4）、`applies`（live/restart/none）、`owner`、`source`（row/default/unregistered）、`value`（存在时）、`alias`（与旧 id 不同时）。分组：`review`、`write-caps`、`memory`、`curator`、`library`、`deployment`、`merge`；未知分组返回 `UNKNOWN_GROUP`。字段含义与 36 个 extras 见 [configuration.md](configuration.md)。
+
+**诊断**：`diagnostics.view` 返回同一份 facts/runtime；诊断条目由各服务在内存中记录（provider.busy、search.*、watcher.*、usage.*、memory.provider-unavailable 等），重启即清。
+
+## 工作台与设置（all）
+
+- 工作台为“技能整理”入口，视图覆盖技能、数据/记忆、待我确认、合并、整理、维护、复核、健康、诊断与设置；旧 5 个 tab → 1.0 10 个视图按“等价”记录，不逐字对齐旧 tab 名。
+- 客户端只通过两条 exact 路由取数/写入；单 store 按 `rev` 缓存；列表失败有重试，不显示为空态；预览按 `FileDiff` 统一形状并分页/截断（最多 50 文件、单段 20,000 字素、diff 最多 40 行/20,000 字符）。
+- 传输：客户端不直接调用 `globalThis.fetch`，而是从公开 seat（`evolutionClientTransport`/`evolutionTransport`）取注入的 transport；宿主没有注入时返回 typed `TRANSPORT_UNAVAILABLE`（已本地化、可重试），不显示空态。当前 rc.2 平台没有公开的 exact-fetch helper，这个 transport 适配器（G5）尚未接；所以 1.0 的客户端代码在真实宿主里会先遇到 `TRANSPORT_UNAVAILABLE`，直到宿主/平台适配器提供 seat。**这不是数据为空，也不是路由返回的 HTTP 错误。**
+- 设置页 7 张行卡 + 诊断；写走平台 `configForms` 的 `mutate/set/unset`。**当前未在真实浏览器/宿主中验证**：DOM 布局、交互、`configForms` 实写与 8 语注册仍需 G5 真机证据。
+
+## 写入门禁与确认矩阵
+
+所有技能/记忆写入按固定顺序过门，任一失败都不落 DB、不写文件：
+
+| 门禁 | 何时检查 | 失败码/表现 | 涉及入口 |
+|---|---|---|---|
+| 参数与形状 | 工具/命令入口 | `PLAN_INVALID`/`UNKNOWN_ACTION` | `skill_manage`、`memory`、`/graph`、路由 |
+| 路径与大小 | 计划构建/校验 | `PATH_*`、`PLAN_TOO_LARGE`、`BUDGET_EXCEEDED` | 全部写入 |
+| 读证据 | `WritePolicy`（覆盖/patch/删除/支撑文件写；新建除外） | `READ_REQUIRED` | 模型来源的 `skill_manage`、`/graph edit/delete` |
+| 基线 CAS | 校验与提交事务内 | `STALE`；待批则标 stale | 全部写入；待批批准时重校验 |
+| 保护/pin | 事务内按当前标记重读 | `PROTECTED`/`TARGET_*` | `skill_manage`、curator、merge、`/graph delete` |
+| 威胁扫描 | 参数预扫 + 最终内容 | `THREAT_BLOCKED` | 技能/记忆/图写入 |
+| 预算与限长 | 内容/描述/名称/支撑/记忆 | `BUDGET_EXCEEDED`/`MEMORY_LIMIT`/`MEMORY_OVERSIZE` | 技能与记忆写入 |
+| 引用/闭包 | `restructure`/`extract`/merge/consolidate、支撑文件 | `SUPPORT_CHANGED`/`EXTRACT_*`/`TARGET_CONTENT_LOST` | 结构变更类写入 |
+| 目标策略 | merge 计划 | `TARGET_MISSING`/`TARGET_TAKEN`/`TARGET_*` | merge |
+| 工具确认 | 前台 `create` 与裸 `delete` | `SKILL_CONFIRM_DECLINED`/`TIMED_OUT`；不可用则放行 + 警告 | `skill_manage` |
+| 审批 | `approval.enabled` 且来源/`stageForeground` 命中 | 落待批（`pending`/`pending_id`），非错误 | memory/skill/图写入；`extract` 两步 |
+| 提交与物化 | `apply` 事务 + 物化 | 物化失败为警告 + dirty/heal；不推翻 DB | 全部写入 |
+
+补充规则：
+
+- 技能名称即目录名（`^[a-z0-9]+(?:-[a-z0-9]+)*$`），`SKILL.md` frontmatter `name` 必须一致；正文超硬上限直接拒绝并提示拆到 `references/`；软上限只是健康告警。
+- 支撑文件只允许受管相对路径（如 `references/...`、`scripts/...`）；`restructure` 只能把章节移到 `references/<file>`，正文用指针块替换并改写引用；`merge`/`consolidate` 重写引用后重算 hash。
+- no-op 不写事务（如重复 add 去重后为空、patch 前后相同）；部分入口以成功文本返回“无需/无变化”，`NOOP` 码用于需要明确信号的服务路径。
+- 待批只存计划；批准时重跑同一门禁。因此“批准的是旧计划”会被 `STALE`/保护/预算变化挡住，不会应用计划外的差异。
+
+## 恢复与回滚入口对照
+
+| 想恢复什么 | 入口 | 边界 |
+|---|---|---|
+| 单个归档技能 | `/evolution skill restore <name>` | 直接应用、免审批；归档不存在 `ARCHIVE_MISSING` |
+| 技能正文上一版/指定版本 | `/evolution skill undo <name> [--to v<N>]` | 只回退正文，不动支撑文件；版本超窗口 `UNDO_UNAVAILABLE` |
+| 技能正文 + 支撑文件的一次事务单元 | `/evolution skill undo <name> --unit <id>` | 与 `--to` 互斥；预检拒绝零写；执行期失败不做补偿回滚，可能部分路径已恢复 |
+| 一次合并 | `/evolution merge undo --run <txId\|runId>` | 按合并事务整体撤销（目标/来源/归档）；无回执 `TX_NOT_FOUND` |
+| 最近一次技能变更 | `/evolution mutations` | 只读列最近 5 条；不是恢复动作 |
+| 旧技能版本/历史 | `/evolution skill history <name>`（`history.diff`/`body`） | 旧 0.69.1 `.history` 只归档进 artifact，不能按 1.0 undo 恢复 |
+| 整棵树/任意时间点 | 备份（停宿主后复制 `evolution/` 或迁移备份） | 1.0 **没有**快照恢复入口（`/evolution restore` 为 `NOT_IMPLEMENTED`）；不要用删文件回滚 DB |
+| 待批误操作 | `/evolution approve/reject` 之后不可逆；已被拒/过期的不会执行 | 需要重做时让模型重新生成计划 |
+
+## 常见场景：该走哪个入口
+
+| 场景 | 入口 | 注意 |
+|---|---|---|
+| “把这条项目约定记住” | `memory` 工具（模型自动调用）或直接对 Agent 说 | 写前看 budget；超限先删/压缩旧条目；不要把临时进度写进去 |
+| “把这个流程做成技能” | `skill_manage create`（模型经 `skill` 读后写） | 先查是否已有伞技能（`skill_search`/`skill_manage review`），优先 patch 已有技能 |
+| “技能太长，帮着拆一下” | `skill_manage restructure`（移到 `references/`） | 章节/子块精确匹配；摘要必填；正文超硬上限直接拒写（`BUDGET_EXCEEDED`） |
+| “这个技能写错了/过时了” | 让 Agent `patch`/`update`；或 `/evolution skill undo` | 未读就改会 `READ_REQUIRED`；外部改动后 `STALE` |
+| “这个技能我一直在用、别动它” | `skill_manage pin` 或 `/evolution skill pin` | 固定后拒绝删除/后台复核/生命周期；保护名单 `curator.protectedSkillNames` |
+| “这个技能误删了” | `/evolution skill restore <name>` | 仅归档可恢复；先 `skill history`/`skills health` 确认名称 |
+| “这两个技能该合了” | `/evolution merge scan` 看候选；作者流程待接 | 当前只能看确定性候选与撤销已提交合并；`pair` 返回 `NEEDS_LIVE_SESSION` |
+| “库该体检了” | `/evolution maintain`、`/evolution skills health`、`/evolution curator run` | 报告不修复；修复走 patch/restructure/curator/merge 的显式计划 |
+| “帮我看看为什么模型变差/技能没用” | `skill_manage feedback`、`review.view`、健康 `quality_low` | 反馈只记负向；score 阈值 `< -0.25`；自动复核未接 |
+| “查一下这个参数现在是多少” | `/evolution params [--group g] [--json]` | 只读；`source=row/default/unregistered`；`applies` 判断能否在线改 |
+| “安装是不是坏了” | `/evolution doctor [--json]` | `lock`/`host` 为 `unknown` 属正常；服务状态看 `services` |
+
+## 尚未接通的功能
+
+以下项目有声明或服务层实现，但当前运行时调用会得到明确结果；文档不把它们写成可用：
+
+| 入口/能力 | 当前结果 | 缺什么 |
+|---|---|---|
+| `/evolution learn`、`/evolution review [target]` | `NOT_IMPLEMENTED`（review prompt port 未挂载） | 复核提示注入端口与父会话投递 |
+| `/evolution offload`、`/evolution condense` | `NOT_IMPLEMENTED`（subagent port 未挂载） | 治理子代理执行与取消 |
+| `/evolution propose`、`/evolution restore` | `NOT_IMPLEMENTED` | 已被逐事务 undo/restore 取代，不恢复旧机制 |
+| `/evolution migrate state` | `NOT_SUPPORTED`，指向 `migrate home` | 已由独立 CLI 取代 |
+| `/evolution release`、`approval.restage` | `NOT_SUPPORTED`、`NOT_RESTAGEABLE` | 旧 lease 状态机已删除 |
+| 自动复盘（turnEnd 投递、inject 写入父会话、reviewWakeInject/notice） | 不触发；`review.run()` 返回 `NEEDS_LIVE_SESSION` | 平台 native/PTC 会话与模型/工具端口（Aux/PTC 适配） |
+| curator 自动定时器与 LLM 提名 | 不触发；`llmReview=true` 时提名报 `NEEDS_LIVE_SESSION`，确定性规则照常 | 调度器与 AuxModel 端口 |
+| merge 作者（`merge pair`、`merge_stage` 使用） | `NEEDS_LIVE_SESSION`（未接 live-parent 作者）；`scan`/`candidates` 可用 | live-parent 子代理与 `merge_stage` 绑定；AuxModel 二次复核 |
+| `maintenance_probe` / handoff | probe 可用；handoff 只返回提示文本，未注入会话 | 平台会话注入端口 |
+| `/skill-domain generate` | `SERVICE_UNAVAILABLE`（`no-generation-port` / 缺 `mapReferenceCwd`） | 地图生成 LLM 端口 |
+| 记忆自动注入（systemPrompt） | 不注入；写与读模型可用 | runtime 注入接线与 preset 隔离判定 |
+| 技能搜索发现域卡片/目录裁剪 | 搜索基础可用；域裁剪与卡片投影未启用 | 域生成与 projection 接线 |
+| 工作台/设置页真实渲染 | 仅构建冒烟与逻辑测试 | 真实浏览器/宿主 UI、`configForms`、locale 真机（G5） |
+
+其余已确认的边界：host 无 UI/模型写工具；`skill-health` 行出厂禁用；`history.stats` 的旧 usage/feedback 全量聚合未含（旧路由映射到 `overview`，见 [commands.md](commands.md#旧路由映射)）。
+
+## 错误速查
+
+所有命令错误渲染为 `[CODE] {json params}`；路由错误为 `{ok:false,error:{code,params}}`；工具失败抛 typed 错误对象并带 `code`。完整分组、旧码映射与 Stale/Confirm 语义见 [errors.md](errors.md)。

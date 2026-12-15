@@ -11,12 +11,12 @@
  *
  * The client owns its copy (`i18n`), so a refused locale registration falls back to English and
  * never to a bare key. Every data read/write goes through the contract's two exact routes with a
- * browser `fetch`; settings go through the platform `configForms` seat. No platform internals,
+ * injected transport seat (never a direct global `fetch`); settings go through the platform `configForms` seat. No platform internals,
  * no node APIs, no storage access.
  */
 import { createElement, type ReactNode } from 'react'
 import type { ConfigFormsSeat, ClientContext, LocaleSeat, SlotsSeat, ViewFace } from './context.ts'
-import { createClientApi, type FetchLike } from './api.ts'
+import { createClientApi, normalizeTransport, TRANSPORT_SEATS, type Transport } from './api.ts'
 import { createResourceStore } from './store.ts'
 import { dictionariesByLocale, makeT, normalizeLang, type Lang } from './i18n/index.ts'
 import { CSS, CSS_TAG_ID, injectStyles, type StyleDocument } from './styles.ts'
@@ -129,15 +129,33 @@ export function apply(ctx: ClientContext): void {
     return () => { setSeat(undefined) }
   })
 
-  // Browser data plane: the platform may inject a fetch (tests / embedded shells); otherwise the
-  // same-origin global fetch. The transport validates the contract envelope and classifies failures.
-  let injectedFetch: FetchLike | undefined
-  try {
-    injectedFetch = ctx.get?.('evolutionClientFetch') as FetchLike | undefined
-  } catch {
-    injectedFetch = undefined
+  // Browser data plane (G8-3): the client never reads the global fetch. A platform / route-client
+  // adapter injects the transport through the public client seat `evolutionClientTransport` (alias
+  // `evolutionTransport`); with no seat every call fails typed, localized TRANSPORT_UNAVAILABLE.
+  // Follow the seat lazily through `ctx.get` and await late appearance via `ctx.inject` (same
+  // pattern as configForms above), so an adapter may be composed after the workbench mounts.
+  let injectedTransport: Transport | undefined
+  const readTransport = (): Transport | undefined => {
+    if (injectedTransport !== undefined) return injectedTransport
+    for (const seatName of TRANSPORT_SEATS) {
+      try {
+        const transport = normalizeTransport(ctx.get?.(seatName))
+        if (transport !== undefined) return transport
+      } catch {
+        /* a refusing seat counts as absent; the call then fails typed TRANSPORT_UNAVAILABLE */
+      }
+    }
+    return undefined
   }
-  const api = createClientApi(injectedFetch === undefined ? {} : { fetch: injectedFetch })
+  for (const seatName of TRANSPORT_SEATS) {
+    ctx.inject?.([seatName], (scoped) => {
+      const value = (scoped as Record<string, unknown>)[seatName] ?? (ctx.get?.(seatName) as unknown)
+      const transport = normalizeTransport(value)
+      if (transport !== undefined) injectedTransport = transport
+      return () => { injectedTransport = undefined }
+    })
+  }
+  const api = createClientApi({ transport: readTransport })
   const store = createResourceStore()
   const base: WorkbenchBase = {
     api,

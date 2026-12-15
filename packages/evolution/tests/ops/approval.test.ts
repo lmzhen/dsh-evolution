@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { makeFixture, rawWrite, skillMd, MODEL, USER, type Fixture } from '../domain/write-fixture.ts'
+import { makeFixture, rawWrite, skillMd, AGENT, MODEL, USER, type Fixture } from '../domain/write-fixture.ts'
 import { ApprovalService } from '../../src/domain/ops/approval.ts'
 import { ArchiveService } from '../../src/domain/skills/archive-service.ts'
 import { sha256Hex } from '../../src/shared/content.ts'
@@ -293,6 +293,69 @@ test('approval off by default: auto writes apply directly (no pending row); an e
     const svc = new ApprovalService(f.host, { now: f.host.now })
     assert.equal(svc.settings().enabled, false)
     assert.equal((await svc.pending()).length, 0)
+  } finally {
+    await f.close()
+  }
+})
+
+test('operator guard (G8-2): model/non-operator actors can never approve/reject/cancel, the proposal stays pending with no side effect; USER/SYSTEM are allowed and idempotent approve is preserved', async () => {
+  const f = await makeFixture({ config: { approval: { enabled: true, stageForeground: true } } })
+  try {
+    f.setNow(NOW)
+    await pendingCreate(f, 'guarded-skill')
+    const id = f.home.read((reader) => reader.listProposals({ status: 'pending' }))[0]!.proposalId
+    const svc = new ApprovalService(f.host, { now: f.host.now })
+    const txBefore = f.home.read((reader) => reader.listTx({ limit: 100 }).length)
+    const attempts = [
+      [MODEL, 'approve'],
+      [AGENT, 'approve'],
+      [{ type: 'migration' }, 'reject'],
+      [{ type: 'external', id: 'ext-1' }, 'cancel'],
+    ] as const
+    for (const [actor, action] of attempts) {
+      const result = action === 'approve' ? await svc.approve(id, actor) : action === 'reject' ? await svc.reject(id, actor) : await svc.cancel(id, actor)
+      assert.equal(result.ok, false)
+      assert.equal(result.code, 'PLAN_INVALID')
+      assert.equal(result.proposalId, id)
+      assert.deepEqual(result.params, { reason: 'approval-actor-not-operator', action, actorType: actor.type })
+      // No side effect whatsoever: still pending, no content, no tx, no observed evidence, no expiry sweep.
+      assert.equal(f.home.read((reader) => reader.getProposal(id))?.status, 'pending')
+      assert.equal(f.skill.read('guarded-skill'), null)
+      assert.equal(f.home.read((reader) => reader.listTx({ limit: 100 }).length), txBefore)
+      assert.equal(f.home.evidence.get(actor, 'skill:guarded-skill'), null)
+    }
+    // decide() dispatches through the same guard.
+    const viaDecide = await svc.decide(id, 'approve', MODEL)
+    assert.equal(viaDecide.ok, false)
+    assert.equal(viaDecide.code, 'PLAN_INVALID')
+    assert.equal(viaDecide.params?.reason, 'approval-actor-not-operator')
+    assert.equal(f.home.read((reader) => reader.getProposal(id))?.status, 'pending')
+    // Read-only views/lists and the system TTL sweep are not decisions and stay ungated.
+    assert.equal(svc.view(id)?.status, 'pending')
+    assert.equal((await svc.pending()).length, 1)
+    // A user operator applies the plan; idempotent approve still works for the operator...
+    const applied = await svc.approve(id, USER)
+    assert.equal(applied.ok, true)
+    assert.equal(applied.status, 'applied')
+    assert.match(applied.txId ?? '', /^tx_/)
+    assert.equal(f.skill.read('guarded-skill'), skillMd('guarded-skill', 'Created under approval.'))
+    const again = await svc.approve(id, USER)
+    assert.equal(again.ok, true)
+    assert.equal(again.alreadyApplied, true)
+    assert.equal(again.txId, applied.txId)
+    // ...and a model actor is refused even against an already-applied proposal (no information shortcut).
+    const modelOnApplied = await svc.approve(id, MODEL)
+    assert.equal(modelOnApplied.ok, false)
+    assert.equal(modelOnApplied.code, 'PLAN_INVALID')
+    assert.equal(modelOnApplied.params?.reason, 'approval-actor-not-operator')
+    // A system actor is an allowed operator class (unattended host policy / TTL paths).
+    await pendingCreate(f, 'system-skill')
+    const second = f.home.read((reader) => reader.listProposals({ status: 'pending' })).find((p) => p.plan?.title === 'create system-skill')
+    assert.ok(second !== undefined)
+    const bySystem = await svc.approve(second!.proposalId, { type: 'system' })
+    assert.equal(bySystem.ok, true)
+    assert.equal(bySystem.status, 'applied')
+    assert.equal(f.skill.read('system-skill'), skillMd('system-skill', 'Created under approval.'))
   } finally {
     await f.close()
   }

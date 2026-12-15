@@ -3,12 +3,10 @@
  * backup→restore→rebuild, schema CHECK/FK negatives, R12 undo --run. The open/ACTIVATE boot matrix is
  * in tests/platform/matrix-r26.test.ts. Only OS temp dirs; no real home; no network; source untouched.
  *
- * Schema gaps found while writing the CHECK/FK matrix (reported to Lead; NOT asserted as passing):
- *  - rowid TEXT PRIMARY KEY lacks NOT NULL: content.hash/meta.key/tx.tx_id/path.path/artifact.id/
- *    proposal.proposal_id/dirty.path accept NULL; `CHECK (length(hash)=64)` passes for NULL hash;
- *    meta.key allows multiple NULL rows.
- *  - content.hash checks length only (64 non-hex chars accepted); content.kind/artifact.kind/run.kind/
- *    tx.kind/proposal.kind are open sets; tx.rev/base_rev/usage.count/run.owner_pid have no sign CHECK.
+ * This file asserts the SQLite CHECK/FK constraints that existed when the matrix was written.
+ * The gaps it originally reported (NULL TEXT PKs, length-only hash, no sign CHECKs) were hardened in
+ * Round 8 (kernel/schema.ts); the new constraints are asserted in tests/kernel/schema-hardening.test.ts.
+ * Open kind sets remain intentionally open (content/artifact/run/tx/proposal); path.kind stays fixed.
  */
 import assert from 'node:assert/strict'
 import {

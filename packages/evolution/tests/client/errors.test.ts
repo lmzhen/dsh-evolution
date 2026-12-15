@@ -12,13 +12,12 @@ import {
   type Failure, type FailureKind,
 } from '../../src/client/errors.ts'
 import { hasMessage, translate } from '../../src/client/i18n/index.ts'
-import { createHttpTransport, type FetchLike, type FetchResponseLike } from '../../src/client/api.ts'
 
-const ALL_API_CODES = [...ERROR_CODES, ...API_ERROR_CODES, 'STALE_VERSION', 'SESSION_MISSING', 'NEEDS_LIVE_SESSION', 'UNKNOWN']
+const ALL_API_CODES = [...ERROR_CODES, ...API_ERROR_CODES, 'STALE_VERSION', 'SESSION_MISSING', 'NEEDS_LIVE_SESSION', 'TRANSPORT_UNAVAILABLE', 'UNKNOWN']
 
 test('errors: every domain error code has a category and every API code too', () => {
   for (const code of ERROR_CODES) assert.ok(Object.hasOwn(ERROR_CATEGORY, code), 'missing category for ' + code)
-  for (const code of [...API_ERROR_CODES, 'STALE_VERSION', 'SESSION_MISSING', 'NEEDS_LIVE_SESSION', 'UNKNOWN']) {
+  for (const code of [...API_ERROR_CODES, 'STALE_VERSION', 'SESSION_MISSING', 'NEEDS_LIVE_SESSION', 'TRANSPORT_UNAVAILABLE', 'UNKNOWN']) {
     assert.ok(categoryOf(code) !== 'unknown' || hasMessage('error.code.' + code), 'API code fell through to unknown: ' + code)
   }
   assert.equal(categoryOf('TOTALLY_MADE_UP'), 'unknown')
@@ -43,6 +42,8 @@ test('errors: every code renders a localized sentence in all eight languages, ne
   assert.equal(errorCodeText('en', undefined), translate('en', 'error.cat.unknown'))
   assert.equal(errorCodeText('en', 'SERVICE_UNAVAILABLE'), translate('en', 'error.code.SERVICE_UNAVAILABLE'))
   assert.equal(errorCodeText('zh', 'SESSION_REQUIRED'), translate('zh', 'error.code.SESSION_REQUIRED'))
+  assert.equal(errorCodeText('zh', 'TRANSPORT_UNAVAILABLE'), translate('zh', 'error.code.TRANSPORT_UNAVAILABLE'))
+  assert.notEqual(errorCodeText('en', 'TRANSPORT_UNAVAILABLE'), translate('en', 'error.cat.unavailable'))
   for (const code of ALL_API_CODES) {
     // Unknown-category codes intentionally share the generic sentence (their specific text may equal it).
     if (categoryOf(code) !== 'unknown') assert.notEqual(errorCodeText('en', code), errorCodeText('en', 'SOME_UNKNOWN_CODE'), 'code ' + code + ' has no distinct sentence')
@@ -86,88 +87,12 @@ test('errors: unavailable/gone classification matches the contract codes', () =>
   assert.equal(isUnavailable({ kind: 'refused', code: 'SERVICE_UNAVAILABLE' }), true)
   assert.equal(isUnavailable({ kind: 'refused', code: 'NOT_IMPLEMENTED' }), true)
   assert.equal(isUnavailable({ kind: 'refused', code: 'NOOP' }), false)
+  assert.equal(isUnavailable({ kind: 'refused', code: 'TRANSPORT_UNAVAILABLE' }), true)
   assert.equal(isUnavailable({ kind: 'network' }), false)
   assert.equal(isGone({ kind: 'notFound' }), true)
   assert.equal(isGone({ kind: 'refused', code: 'PROPOSAL_NOT_FOUND' }), true)
   assert.equal(isGone({ kind: 'refused', code: 'PROPOSAL_NOT_PENDING' }), true)
   assert.equal(isGone({ kind: 'refused', code: 'HOME_BUSY' }), false)
-})
-
-function response(status: number, body: unknown): FetchResponseLike {
-  return { ok: status >= 200 && status < 300, status, json: async () => body }
-}
-
-test('transport: posts {op, params} to the contract routes and unwraps the success envelope', async () => {
-  const calls: { url: string; body: unknown }[] = []
-  const fetch: FetchLike = async (url, init) => {
-    calls.push({ url, body: JSON.parse(init.body) as unknown })
-    return response(200, { ok: true, rev: 7, data: { skills: [] } })
-  }
-  const transport = createHttpTransport({ fetch })
-  const result = await transport.query<{ skills: number[] }>('history.skills')
-  assert.equal(calls.length, 1)
-  assert.equal(calls[0]!.url, API_ROUTES.query)
-  assert.deepEqual(calls[0]!.body, { op: 'history.skills' })
-  assert.deepEqual(result, { ok: true, data: { skills: [] }, rev: 7 })
-  await transport.command('skills.pin', { name: 'demo' })
-  assert.equal(calls[1]!.url, API_ROUTES.command)
-  assert.deepEqual(calls[1]!.body, { op: 'skills.pin', params: { name: 'demo' } })
-})
-
-test('transport: a 200 error envelope is a refused failure with code/params/message preserved', async () => {
-  const fetch: FetchLike = async () => response(200, { ok: false, error: { code: 'SERVICE_UNAVAILABLE', params: { service: 'evolutionMerge' }, message: 'merge not mounted' } })
-  const result = await createHttpTransport({ fetch }).query('merge.view')
-  assert.equal(result.ok, false)
-  if (result.ok) return
-  assert.equal(result.failure.kind, 'refused')
-  assert.equal(result.failure.code, 'SERVICE_UNAVAILABLE')
-  assert.deepEqual(result.failure.params, { service: 'evolutionMerge' })
-  assert.equal(result.failure.message, 'merge not mounted')
-  assert.equal(result.failure.status, 200)
-})
-
-test('transport: HTTP statuses without an envelope classify as auth/notFound/method/payload/server/protocol', async () => {
-  const expectKind = async (status: number, body: unknown, kind: string, code?: string): Promise<void> => {
-    const result = await createHttpTransport({ fetch: async () => response(status, body) }).query('overview')
-    assert.equal(result.ok, false)
-    if (!result.ok) {
-      assert.equal(result.failure.kind, kind, 'status ' + String(status))
-      if (code !== undefined) assert.equal(result.failure.code, code)
-    }
-  }
-  await expectKind(401, {}, 'unauthorized')
-  await expectKind(403, {}, 'forbidden')
-  await expectKind(404, 'not found', 'notFound')
-  await expectKind(405, 'method', 'refused', 'METHOD_NOT_ALLOWED')
-  await expectKind(413, 'big', 'refused', 'PAYLOAD_TOO_LARGE')
-  await expectKind(500, 'oops', 'server')
-  await expectKind(200, 'not json at all', 'protocol')
-  await expectKind(200, { hello: 'world' }, 'protocol')
-})
-
-test('transport: network throws, timeouts and a missing global fetch are explicit failures', async () => {
-  const failing: FetchLike = async () => { throw new TypeError('connection refused') }
-  const network = await createHttpTransport({ fetch: failing }).query('overview')
-  assert.equal(network.ok, false)
-  if (!network.ok) {
-    assert.equal(network.failure.kind, 'network')
-    assert.equal(network.failure.message, 'connection refused')
-  }
-  const hanging: FetchLike = () => new Promise<FetchResponseLike>(() => {})
-  const timedOut = await createHttpTransport({ fetch: hanging, timeoutMs: 25 }).query('overview')
-  assert.equal(timedOut.ok, false)
-  if (!timedOut.ok) assert.equal(timedOut.failure.kind, 'timeout')
-  // A transport built without a fetch (and without a global one) fails explicitly, never silently.
-  const bare = createHttpTransport({ fetch: undefined })
-  const realFetch = globalThis.fetch
-  try {
-    ;(globalThis as { fetch?: unknown }).fetch = undefined
-    const noFetch = await bare.query('overview')
-    assert.equal(noFetch.ok, false)
-    if (!noFetch.ok) assert.equal(noFetch.failure.kind, 'network')
-  } finally {
-    ;(globalThis as { fetch?: unknown }).fetch = realFetch
-  }
 })
 
 test('contract: every query/command op the API layer maps is a real contract op, and the routes are the shared ones', () => {

@@ -125,6 +125,7 @@ const EXTRA_CATEGORY: Readonly<Record<string, ErrorCategory>> = {
   INTERNAL_ERROR: 'unknown',
   STALE_VERSION: 'stale',
   SESSION_REQUIRED: 'unavailable',
+  TRANSPORT_UNAVAILABLE: 'unavailable',
   SESSION_MISSING: 'unavailable',
   NEEDS_LIVE_SESSION: 'unavailable',
   NOT_FOUND: 'notFound',
@@ -192,7 +193,7 @@ export function describeFailure(lang: Lang, failure: Failure, mode: 'load' | 'ac
 /** True when the failure says the feature/service is not composed or not enabled (not a transient error). */
 export function isUnavailable(failure: Failure): boolean {
   if (failure.kind === 'notFound' || failure.kind === 'unavailable') return true
-  return failure.code === 'SERVICE_UNAVAILABLE' || failure.code === 'ROW_UNAVAILABLE' || failure.code === 'NOT_IMPLEMENTED' || failure.code === 'UNSUPPORTED' || failure.code === 'NOT_SUPPORTED'
+  return failure.code === 'SERVICE_UNAVAILABLE' || failure.code === 'ROW_UNAVAILABLE' || failure.code === 'NOT_IMPLEMENTED' || failure.code === 'UNSUPPORTED' || failure.code === 'NOT_SUPPORTED' || failure.code === 'TRANSPORT_UNAVAILABLE'
 }
 
 /** True when the failure means "this item is gone / already handled" (a re-read is the useful action). */

@@ -102,6 +102,34 @@ test('contract: client imports only react + its own modules + shared (no platfor
   assert.ok(!/export\s+(interface|type)\s+ContractErrorCode/.test(text))
 })
 
+/** Strip comments so source guards judge code, not prose ("never read globalThis.fetch" in a comment is fine). */
+function codeOnly(text: string): string {
+  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
+}
+
+test('G8-3: the client never calls globalThis.fetch; the transport comes from an injected public seat', () => {
+  const code = codeOnly(clientText())
+  for (const banned of ['globalThis.fetch', 'window.fetch', 'self.fetch', 'evolutionClientFetch']) assert.ok(!code.includes(banned), 'client must not use ' + banned)
+  assert.ok(!/(^|[^.\w])fetch\s*\(/.test(code), 'no bare fetch(...) call may appear in the client sources')
+  assert.ok(!/new\s+Function|\beval\s*\(/.test(code), 'no eval/Function')
+  const index = readRel('index.ts')
+  assert.ok(index.includes('normalizeTransport') && index.includes('TRANSPORT_SEATS'), 'index reads the transport seat through the shared seat names')
+  assert.ok(index.includes('createClientApi({ transport: readTransport })'), 'api is built over the lazy transport resolver')
+  assert.ok(index.includes('ctx.inject?.([seatName]'), 'late-provided transport seats are awaited through ctx.inject')
+  assert.ok(index.includes('ctx.get?.(seatName)'), 'the transport seat is read through ctx.get')
+  const transport = readRel('transport.ts')
+  assert.ok(transport.includes("'evolutionClientTransport'") && transport.includes("'evolutionTransport'"), 'canonical + alias public seats')
+  assert.ok(transport.includes('requestRaw') && transport.includes('requestJson') && transport.includes('fetch?: FetchLike'), 'three carrier shapes')
+  assert.ok(transport.includes("'TRANSPORT_UNAVAILABLE'"), 'typed unavailable failure')
+  const api = codeOnly(readRel('api.ts'))
+  assert.ok(api.includes("from './transport.ts'") && api.includes('callRoute'), 'api.ts delegates every call to the transport port')
+  assert.ok(!api.includes('globalThis'), 'api.ts touches no global transport')
+  // The browser half depends only on react at the package level; the platform rc.2 exposes no
+  // public exact-route/route-client package to import (dsh-client-connection is RPC-only and not in
+  // our dsh.client.inject), so the seat is the seam a G5 adapter plugs into.
+  assert.ok(!/from ['"]@deepseek-ai\//.test(code))
+})
+
 test('contract: the root row is the bare UI mount row and the client registers real slot surfaces', () => {
   const root = readFileSync(join(SRC, 'index.ts'), 'utf8')
   const entryText = readRel('index.ts')

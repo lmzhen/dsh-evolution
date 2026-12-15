@@ -28,11 +28,15 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, write
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { SCRIPTS_DIR, findRepoRoot, parseCli, writeJsonOut } from './_lib/gate-common.mjs'
+import { SCRIPTS_DIR, findRepoRoot, locateLayout, parseCli, writeJsonOut } from './_lib/gate-common.mjs'
 
 const sha = (text) => createHash('sha256').update(text).digest('hex')
 const GATE_RUNNER = { structure: 'verify-structure.mjs', budget: 'verify-budget.mjs', generated: 'verify-generated.mjs', 'expiry-registry': 'verify-expiry.mjs', 'platform-contract': 'verify-platform-contract.mjs' }
 const MAX_ANCHORS = 30
+/** 35/G8-1 analogue: the anchor table is frozen — 19 behaviour + 10 gate = 29. Any change to the
+ * anchor tables must update this constant deliberately; otherwise the row fails with
+ * ANCHOR_REGISTRY_DRIFT (lab `--anchors` override mode is exempt: it runs the given list). */
+const EXPECTED_ANCHORS = 29
 
 /* ----------------------- 20 behaviour/invariant anchors ----------------------- */
 /** Each: mutate `file` (under packages/evolution/), run `spec` with `pattern`; the test must turn red. */
@@ -181,23 +185,64 @@ function applyMutation(gateRoot, mut) {
   return () => writeFileSync(abs, original)
 }
 
-function linkNodeModules(root, work) {
-  const nm = join(root, 'node_modules')
-  if (!existsSync(nm)) return false
+function firstExisting(paths) {
+  for (const p of paths) if (p !== null && p !== undefined && existsSync(p)) return p
+  return null
+}
+
+/** node_modules candidates for the flat repo or the overlay (`<root>/node_modules`, family root, package root). */
+function nodeModulesCandidates(layout) {
+  const familyRoot = dirname(layout.packageRoot)
+  return [join(layout.root, 'node_modules'), join(familyRoot, 'node_modules'), join(layout.packageRoot, 'node_modules')]
+}
+
+function linkNodeModules(layout, work) {
+  const nm = firstExisting(nodeModulesCandidates(layout))
+  if (nm === null) return false
   try { symlinkSync(nm, join(work, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir'); return true } catch { return false }
 }
 
-function prepareGateTree(root, work) {
+/**
+ * Build a flat, self-contained gate tree in `<work>/gate` from either layout (flat or overlay):
+ *   gate/packages/evolution        <- layout.packageRoot (src + tests + manifest + locale)
+ *   gate/packages/evolution-all|host <- familyRoot siblings
+ *   gate/packages/scripts          <- layout.scriptsRoot (or familyRoot/scripts)
+ *   gate/platform-line.json, gate/package.json <- layout root (or family root)
+ * The source tree is never modified; gate scripts + behaviour tests run against this flat copy.
+ */
+function prepareGateTree(layout, work) {
+  const root = layout.root
+  const familyRoot = dirname(layout.packageRoot)
   const gateRoot = join(work, 'gate')
   mkdirSync(join(gateRoot, 'packages'), { recursive: true })
-  for (const pkg of ['evolution', 'evolution-all', 'evolution-host']) {
-    const from = join(root, 'packages', pkg)
+  cpSync(layout.packageRoot, join(gateRoot, 'packages', 'evolution'), { recursive: true })
+  for (const pkg of ['evolution-all', 'evolution-host']) {
+    const from = join(familyRoot, pkg)
     if (existsSync(from)) cpSync(from, join(gateRoot, 'packages', pkg), { recursive: true })
   }
-  for (const f of ['platform-line.json', 'package.json']) if (existsSync(join(root, f))) cpSync(join(root, f), join(gateRoot, f))
-  if (existsSync(join(root, 'packages', 'scripts'))) cpSync(join(root, 'packages', 'scripts'), join(gateRoot, 'packages', 'scripts'), { recursive: true })
-  linkNodeModules(root, work)
+  const scriptsFrom = firstExisting([join(familyRoot, 'scripts'), layout.scriptsRoot])
+  if (scriptsFrom !== null) cpSync(scriptsFrom, join(gateRoot, 'packages', 'scripts'), { recursive: true })
+  for (const f of ['platform-line.json', 'package.json']) {
+    const from = firstExisting([join(root, f), join(familyRoot, f)])
+    if (from !== null) cpSync(from, join(gateRoot, f))
+  }
+  linkNodeModules(layout, work)
   return gateRoot
+}
+
+/** Emit an early cannot-decide / contract result as JSON on stdout (+ --json-out) so run-gates can parse it. */
+function earlyReport(values, flags, root, { exit, verdict, reason, code = null }) {
+  const report = {
+    schemaVersion: 1, gate: 'verify-mutations', root, verdict, exit, reason,
+    anchors: [],
+    summary: { anchors: 0, killed: 0, failed: 0, behaviour: 0, gate: 0, budget: MAX_ANCHORS, expected: EXPECTED_ANCHORS, totalMs: 0, tsArg: null },
+    violations: code === null ? [] : [{ code, id: 'harness', message: reason }],
+    cannotDecide: exit === 2 ? [reason] : [],
+  }
+  if (values['json-out']) writeJsonOut(values['json-out'], report)
+  if (flags.has('json')) console.log(JSON.stringify(report, null, 2))
+  else console.error(`verify-mutations: ${verdict === 'cannot-decide' ? 'CANNOT-DECIDE' : 'CONTRACT ERROR'}: ${reason}`)
+  return exit
 }
 
 function runBehaviorAnchors(anchors, gateRoot, log) {
@@ -301,7 +346,11 @@ function main() {
   const work = values.work ? resolve(values.work) : join(tmpdir(), `dsh-evolution-mutations-${process.pid}`)
   const keep = flags.has('keep')
   const list = flags.has('list')
-  const wantAnchors = values.anchors ? JSON.parse(readFileSync(resolve(values.anchors), 'utf8')) : null
+  let wantAnchors = null
+  try { wantAnchors = values.anchors ? JSON.parse(readFileSync(resolve(values.anchors), 'utf8')) : null } catch (e) {
+    if (list) throw e
+    return earlyReport(values, flags, root, { exit: 3, verdict: 'contract', reason: `--anchors file is not valid JSON: ${e.message}`, code: 'CONTRACT' })
+  }
   if (list) {
     for (const a of BEHAVIOR_ANCHORS) console.log(`${a.id} [behaviour] ${a.file} :: ${a.pattern}`)
     for (const a of GATE_ANCHORS) console.log(`${a.id} [gate:${a.gate}] ${a.codes.join(',')}`)
@@ -320,29 +369,32 @@ function main() {
     }
     return report.ok ? 0 : 1
   }
-  const tsExplicit = values.typescript ?? process.env.DSH_EVOLUTION_TYPESCRIPT ?? null
-  const tsDefault = join(root, 'node_modules', 'typescript')
-  const tsArg = tsExplicit !== null ? String(tsExplicit) : (existsSync(tsDefault) ? tsDefault : null)
-  if (!existsSync(join(root, 'packages', 'evolution', 'src')) || !existsSync(join(root, 'packages', 'evolution', 'tests'))) {
-    console.error(`verify-mutations: CANNOT-DECIDE: not a 1.0 tree under ${root} (packages/evolution/{src,tests} missing)`)
-    return 2
+  // Layout-aware: flat (<root>/packages/evolution) or overlay (<root>/packages/evolution/evolution).
+  const layout = locateLayout(root)
+  if (layout.packageRoot === null || layout.srcRoot === null || layout.testsRoot === null || !existsSync(layout.srcRoot) || !existsSync(layout.testsRoot)) {
+    return earlyReport(values, flags, root, { exit: 2, verdict: 'cannot-decide', reason: `not a 1.0 tree under ${root}: neither flat packages/evolution/{src,tests} nor overlay packages/evolution/evolution/{src,tests} found` })
   }
+  const tsExplicit = values.typescript ?? process.env.DSH_EVOLUTION_TYPESCRIPT ?? null
+  const tsDefault = firstExisting(nodeModulesCandidates(layout).map((nm) => join(nm, 'typescript')))
+  const tsArg = tsExplicit !== null ? String(tsExplicit) : tsDefault
   if (wantAnchors !== null && (!Array.isArray(wantAnchors) || wantAnchors.length === 0 || wantAnchors.length > MAX_ANCHORS)) {
-    console.error(`verify-mutations: CONTRACT ERROR: --anchors must be a non-empty JSON array of <=${MAX_ANCHORS} behaviour anchors`)
-    return 3
+    return earlyReport(values, flags, root, { exit: 3, verdict: 'contract', reason: `--anchors must be a non-empty JSON array of <=${MAX_ANCHORS} behaviour anchors`, code: 'CONTRACT' })
   }
   const behaviorAnchors = wantAnchors ?? BEHAVIOR_ANCHORS
   const gateAnchors = wantAnchors !== null ? [] : GATE_ANCHORS
-  if (behaviorAnchors.length + gateAnchors.length > MAX_ANCHORS) {
-    console.error(`verify-mutations: CONTRACT ERROR: ${behaviorAnchors.length + gateAnchors.length} anchors > ${MAX_ANCHORS} (the G07 anchor budget is <=30)`)
-    return 3
+  const anchorIds = [...behaviorAnchors, ...gateAnchors].map((a) => a.id)
+  if (wantAnchors === null && (anchorIds.length !== EXPECTED_ANCHORS || new Set(anchorIds).size !== anchorIds.length)) {
+    // 35/G8-1 analogue: a deleted/added/duplicated anchor must not shrink the gate silently.
+    return earlyReport(values, flags, root, { exit: 1, verdict: 'fail', reason: `anchor registry drifted: ${anchorIds.length} anchors (unique ${new Set(anchorIds).size}); frozen EXPECTED_ANCHORS=${EXPECTED_ANCHORS} — update the constant deliberately when the anchor tables change`, code: 'ANCHOR_REGISTRY_DRIFT' })
+  }
+  if (anchorIds.length > MAX_ANCHORS) {
+    return earlyReport(values, flags, root, { exit: 3, verdict: 'contract', reason: `${anchorIds.length} anchors > ${MAX_ANCHORS} (the G07 anchor budget is <=30)`, code: 'CONTRACT' })
   }
   rmSync(work, { recursive: true, force: true })
   mkdirSync(work, { recursive: true })
   let gateRoot
-  try { gateRoot = prepareGateTree(root, work) } catch (e) {
-    console.error(`verify-mutations: CANNOT-DECIDE: cannot prepare the work copy under ${work}: ${e.message}`)
-    return 2
+  try { gateRoot = prepareGateTree(layout, work) } catch (e) {
+    return earlyReport(values, flags, root, { exit: 2, verdict: 'cannot-decide', reason: `cannot prepare the work copy under ${work}: ${e.message}` })
   }
   const started = Date.now()
   const behavior = runBehaviorAnchors(behaviorAnchors, gateRoot, () => {})
@@ -351,9 +403,9 @@ function main() {
   if (!keep) rmSync(work, { recursive: true, force: true })
   const results = [...behavior, ...gates]
   const failed = results.filter((r) => r.status !== 'killed')
-  const summary = { anchors: results.length, killed: results.length - failed.length, failed: failed.length, behaviour: behavior.length, gate: gates.length, budget: MAX_ANCHORS, totalMs, tsArg: tsArg === null ? null : tsArg }
+  const summary = { anchors: results.length, killed: results.length - failed.length, failed: failed.length, behaviour: behavior.length, gate: gates.length, budget: MAX_ANCHORS, expected: EXPECTED_ANCHORS, totalMs, tsArg: tsArg === null ? null : tsArg }
   const exit = failed.length > 0 ? 1 : 0
-  const report = { schemaVersion: 1, gate: 'verify-mutations', root, work: keep ? work : null, anchors: results, summary, violations: failed.map((f) => ({ code: f.reason?.startsWith('MUTATION_NOT_APPLIED') ? 'MUTATION_NOT_APPLIED' : 'ANCHOR_NOT_KILLED', id: f.id, message: f.reason ?? 'anchor failed' })), exit }
+  const report = { schemaVersion: 1, gate: 'verify-mutations', root, layout: layout.layout, verdict: exit === 0 ? 'pass' : 'fail', exit, reason: exit === 0 ? null : `${failed.length} anchor(s) failed`, work: keep ? work : null, anchors: results, summary, violations: failed.map((f) => ({ code: f.reason?.startsWith('MUTATION_NOT_APPLIED') ? 'MUTATION_NOT_APPLIED' : 'ANCHOR_NOT_KILLED', id: f.id, message: f.reason ?? 'anchor failed' })), cannotDecide: [] }
   if (values['json-out']) writeJsonOut(values['json-out'], report)
   if (flags.has('json')) { console.log(JSON.stringify(report, null, 2)); return exit }
   console.log(`\nverify-mutations root=${root} work=${keep ? work : '(temp, removed)'} anchors=${results.length}/${MAX_ANCHORS} elapsed=${(totalMs / 1000).toFixed(1)}s`)
