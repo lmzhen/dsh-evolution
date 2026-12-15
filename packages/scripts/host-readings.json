@@ -1,9 +1,9 @@
 {
   "face": "web",
   "hostVersion": "0.3.0-rc.2",
-  "commit": "1064b845119091f1ce9afb91951347d9109d64a7",
-  "familyVersion": "0.69.0",
-  "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e",
+  "commit": "b565c4fcf55f17e63a9cc6a373435fe5cec30e6a",
+  "familyVersion": "0.69.1",
+  "artifactSha256": "98e4ff5556783dbba0dd26eec6d1a7e520bd53ce279f38a7597c383455e087e2",
   "spikes": [
     {
       "spike": "S1",
@@ -12,16 +12,16 @@
         "skillHistoryBytes": 21,
         "skillHistoryRows": 0,
         "readMs": [
-          53,
-          20,
-          21
+          60,
+          21,
+          19
         ],
         "threeReadsStable": true,
         "ownerStatus": 200
       },
-      "commit": "1064b845119091f1ce9afb91951347d9109d64a7",
-      "familyVersion": "0.69.0",
-      "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e"
+      "commit": "b565c4fcf55f17e63a9cc6a373435fe5cec30e6a",
+      "familyVersion": "0.69.1",
+      "artifactSha256": "98e4ff5556783dbba0dd26eec6d1a7e520bd53ce279f38a7597c383455e087e2"
     },
     {
       "spike": "S2",
@@ -31,15 +31,15 @@
         "anonymous": 401,
         "anonymousBody": "unauthorized",
         "diagnosticsReadMs": [
-          203,
-          5,
-          5
+          181,
+          4,
+          22
         ],
         "carrier": "connection.fetch"
       },
-      "commit": "1064b845119091f1ce9afb91951347d9109d64a7",
-      "familyVersion": "0.69.0",
-      "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e"
+      "commit": "b565c4fcf55f17e63a9cc6a373435fe5cec30e6a",
+      "familyVersion": "0.69.1",
+      "artifactSha256": "98e4ff5556783dbba0dd26eec6d1a7e520bd53ce279f38a7597c383455e087e2"
     },
     {
       "spike": "S3",
@@ -48,11 +48,11 @@
         "diagnosticsSchemaVersion": 2,
         "facts": 7,
         "runtime": 8,
-        "familyVersion": "0.69.0"
+        "familyVersion": "0.69.1"
       },
-      "commit": "1064b845119091f1ce9afb91951347d9109d64a7",
-      "familyVersion": "0.69.0",
-      "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e"
+      "commit": "b565c4fcf55f17e63a9cc6a373435fe5cec30e6a",
+      "familyVersion": "0.69.1",
+      "artifactSha256": "98e4ff5556783dbba0dd26eec6d1a7e520bd53ce279f38a7597c383455e087e2"
     },
     {
       "spike": "S4",
@@ -64,9 +64,9 @@
         "hostRoutesSpec": "3 tests passed",
         "s4HmrSpec": "2 tests passed"
       },
-      "commit": "1064b845119091f1ce9afb91951347d9109d64a7",
-      "familyVersion": "0.69.0",
-      "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e"
+      "commit": "b565c4fcf55f17e63a9cc6a373435fe5cec30e6a",
+      "familyVersion": "0.69.1",
+      "artifactSha256": "98e4ff5556783dbba0dd26eec6d1a7e520bd53ce279f38a7597c383455e087e2"
     }
   ]
 }
