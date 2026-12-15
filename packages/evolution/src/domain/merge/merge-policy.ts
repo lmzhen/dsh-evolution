@@ -174,7 +174,7 @@ interface SupportWriteResult {
   expected: ExpectedOp[]
 }
 
-function validateSupportWrites(v: WriteValidation, meta: MergePlanMeta, targetSnap: MergeSkillSnapshot | null): SupportWriteResult {
+function validateSupportWrites(v: WriteValidation, meta: MergePlanMeta): SupportWriteResult {
   const targetPath = skillPath(meta.target)
   const targetPrefix = `skills/${meta.target}/`
   const targetSupportOps = v.plan.ops.filter((op) => op.path.startsWith(targetPrefix) && op.path !== targetPath)
@@ -291,7 +291,7 @@ export function validateMergePlan(plan: TxPlan, ctx: ValidationContext, phase: P
   const readOnlyIds = [...new Set([pair.a, pair.b, ...(meta.targetExisted ? [meta.target] : [])])].sort()
   verifyMergeInputs(v, readOnlyIds, snaps)
   const targetResult = validateTargetWrite(v, meta, targetSnap)
-  const supportResult = validateSupportWrites(v, meta, targetSnap)
+  const supportResult = validateSupportWrites(v, meta)
   checkCitedSupport(meta, targetSnap, targetResult.finalText)
   if (targetSnap !== null) {
     const partnerContents = meta.sources.map((source) => snaps.get(source)!.content)

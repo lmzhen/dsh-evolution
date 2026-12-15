@@ -10,7 +10,7 @@
  * Construction registers the `merge` plan handler on the kernel (DCR-G3-2); the service never
  * writes SQL/fs and never keeps a second journal.
  */
-import { EvolutionError, isEvolutionError } from '../../shared/errors.ts'
+import { isEvolutionError } from '../../shared/errors.ts'
 import type { Actor, TxReceipt, TxPlan } from '../../kernel/plan.ts'
 import type { HomeReader } from '../../kernel/read.ts'
 import type { DomainHost } from '../policy/ports.ts'

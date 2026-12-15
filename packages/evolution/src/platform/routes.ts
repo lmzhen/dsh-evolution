@@ -9,7 +9,7 @@ import {
   type HistoryBodyData, type HistoryDiffData, type HistorySkillRow, type HistorySkillsData,
   type HistoryVersionsData, type MaintenanceViewData, type MemoryViewData, type MutationAck, type OverviewData, type ParamApplies,
   type ParamRow, type ParamTier, type ParamsViewData, type QueryOp, type ReviewViewData, type SkillDetailData, type TextDiffHunk,
-  type UndoData, type VersionActionKind, type VersionRow, type WriteAck,
+  type UndoData, type VersionActionKind, type VersionRow, type WriteAck, type JsonValue,
 } from '../shared/contract.ts'
 import { ROWS } from '../shared/capabilities.ts'
 import { ERROR_CODES, isEvolutionError } from '../shared/errors.ts'
@@ -28,8 +28,8 @@ export interface HomePort {
   contentRevision(): number
 }
 export interface VersionLike { version: number; txId: string; unit: string; runId: string | null; at: number; action: string; path: string; hash: string | null; chars: number; summary?: string; undoable: boolean; reason?: string }
-export interface SkillRowLike { name: string; description: string; whenToUse?: string; managed: boolean; pinned: boolean; protectedBy: string | null; protectionUnknown: boolean; unreadable: boolean; bodyChars?: number; supportFiles: number | null }
-export interface SkillPort { listSummaries(): SkillRowLike[]; readDoc(skillId: string): { content: string; hash: string; doc: { frontmatter: Readonly<Record<string, unknown>>; body: string } | null } | null; listSupportFiles(skillId: string): { kind: 'present'; files: string[]; dirs: number } | { kind: 'unknown'; reason?: string } }
+export interface SkillRowLike { name: string; description: string; whenToUse?: string | undefined; managed: boolean; pinned: boolean; protectedBy: string | null; protectionUnknown: boolean; unreadable: boolean; bodyChars?: number | undefined; supportFiles: number | null }
+export interface SkillPort { listSummaries(): SkillRowLike[]; readDoc(skillId: string): { content: string; hash: string; doc: { frontmatter: Readonly<Record<string, unknown>>; body: string } | null } | null; listSupportFiles(skillId: string): { kind: 'present'; files: readonly string[]; dirs: number } | { kind: 'unknown'; reason: string } }
 export interface HistoryPort { versions(input: { skillId: string; chain?: 'content' | 'support'; limit?: number }): VersionLike[]; buildRestorePlan(input: { skillId: string; to?: number | string; unit?: string; actor: ActorRef; reason?: string }): { kind: 'noop' | 'plan'; reason?: string; plan?: PlanLike } }
 export interface MemoryReadLike { file: string; path: string; entries: string[]; chars: number; tokens: number; limit: number; tokenLimit?: number; state: string }
 export interface MemoryPort {
@@ -44,7 +44,7 @@ export interface HealthPort { rows(): Array<{ name: string; verdict: string }> }
 export type GraphParsedLike = { kind: 'skill'; name: string } | { kind: 'memory'; source: 'memory' | 'user'; index: number; snapshot?: string }
 export interface GraphNodeReadLike { ok: boolean; code?: string; message: string; content?: string }
 export interface GraphPort { readGraph(): { graph: unknown }; renderDirectory(graph: unknown): string; node(id: string): GraphNodeReadLike; parseNodeId(id: string): GraphParsedLike | null; memoryCheck(parsed: GraphParsedLike, entries: readonly string[]): { ok: boolean; entry?: string; message?: string } }
-export interface PlanBuildLike { plan?: PlanLike; message: string; noop?: boolean }
+export interface PlanBuildLike { plan?: PlanLike | undefined; message: string; noop?: boolean | undefined }
 export interface WritePort {
   execute(request: { action: string; args: Record<string, unknown>; actor: ActorRef; origin: string }): Promise<{ ok: boolean; message: string; pending?: boolean; proposalId?: string; proposal_id?: string; txId?: string; rev?: number }>
   archive: { planRestore(input: { skillId: string; actor: ActorRef; origin: string }): PlanBuildLike }
@@ -159,6 +159,11 @@ async function applyOrPropose(deps: ApiDeps, plan: PlanLike): Promise<{ pending:
   return { pending: false, txId: receipt.txId, rev: receipt.rev }
 }
 
+/** Boundary conversion for G3 passthrough payloads: a JSON round-trip yields a real `JsonValue` (throws on non-JSON input). */
+function toJsonValue(value: unknown): JsonValue {
+  if (value === null || value === undefined) return null
+  return JSON.parse(JSON.stringify(value)) as JsonValue
+}
 const ACTION_KIND: Readonly<Record<string, VersionActionKind>> = { create: 'create', patch: 'patch', edit: 'patch', update: 'update', restore: 'restore', delete: 'delete', archive: 'archive', consolidate: 'consolidate', restructure: 'restructure', extract: 'extract', merge: 'merge', write_file: 'support-write', remove_file: 'support-remove', undo: 'undo' }
 const contentVersions = (deps: ApiDeps, name: string, limit = 200): VersionLike[] => deps.history.versions({ skillId: name, chain: 'content', limit })
 function versionRows(entries: readonly VersionLike[], chain: 'content' | 'support'): VersionRow[] {
@@ -337,30 +342,6 @@ function queryHistoryBody(deps: ApiDeps, params: Record<string, unknown>): Histo
   if (text === null) throw new OpError('NOT_FOUND', { skillId: name, v: entry.version, reason: 'content-missing' })
   return { v: entry.version, ...bodyViewOf(deps, text) }
 }
-function queryHistoryStats(deps: ApiDeps): HistoryStatsData {
-  const summaries = deps.skills.listSummaries()
-  let withHistory = 0
-  for (const summary of summaries) if (contentVersions(deps, summary.name, 1).length > 0) withHistory += 1
-  let totalViews = 0
-  for (const record of deps.usage.allUsage().values()) totalViews += Number.isFinite(record.view_count) ? record.view_count : 0
-  let positive = 0
-  let negative = 0
-  let warn = 0
-  for (const row of deps.feedback.aggregate()) {
-    positive += row.positive
-    negative += row.negative
-    if (row.positive + row.negative > 0 && deps.feedback.quality(row.skillId).warn) warn += 1
-  }
-  let health: HistoryStatsData['health'] = null
-  if (deps.health !== null) {
-    try {
-      const counts: Record<string, number> = { healthy: 0, warn: 0, 'needs-restructure': 0, error: 0, unreadable: 0 }
-      for (const row of deps.health.rows()) if (row.verdict in counts) counts[row.verdict] = (counts[row.verdict] ?? 0) + 1
-      health = counts as NonNullable<HistoryStatsData['health']>
-    } catch { health = null }
-  }
-  return { skills: summaries.length, withHistory, usageObserved: deps.usage.usageObserved(), totalViews, feedback: { records: positive + negative, negative, warn }, health, revision: deps.home.read((reader) => reader.revision()) }
-}
 function querySkillsDetail(deps: ApiDeps, params: Record<string, unknown>): SkillDetailData {
   const name = reqName(params)
   const summary = deps.skills.listSummaries().find((row) => row.name === name)
@@ -395,7 +376,8 @@ function querySkillHealthRows(deps: ApiDeps, params: Record<string, unknown>): H
   const limit = optInt(params, 'limit', { min: 1, max: API_LIMITS.maxListLimit }) ?? API_LIMITS.maxListLimit
   let rows: ReadonlyArray<unknown>
   try { rows = serviceOf<HealthPort>(deps, 'evolutionSkillHealth').rows() } catch (error) { if (!(error instanceof OpError) || deps.health === null) throw error; rows = deps.health.rows() }
-  return { rows: rows.slice(0, limit) as unknown as HealthRowsData['rows'], truncated: rows.length > limit, readAt: deps.now(), scan: { status: 'complete' } }
+  const jsonRows = toJsonValue(rows.slice(0, limit))
+  return { rows: Array.isArray(jsonRows) ? jsonRows : [], truncated: rows.length > limit, readAt: deps.now(), scan: { status: 'complete' } }
 }
 function feedbackViewOf(deps: ApiDeps): ReviewViewData['feedback'] {
   return deps.feedback.aggregate().map((row) => {
@@ -431,14 +413,14 @@ export function runQueryOp(op: string, params: Record<string, unknown>, deps: Ap
         }
       }
       case 'merge.history': return await serviceOf<{ history(): unknown }>(deps, 'evolutionMerge').history()
-      case 'review.view': return { feedback: feedbackViewOf(deps), view: serviceOf<{ view(): unknown }>(deps, 'evolutionReview').view() } satisfies ReviewViewData
+      case 'review.view': return { feedback: feedbackViewOf(deps), view: toJsonValue(serviceOf<{ view(): unknown }>(deps, 'evolutionReview').view()) } satisfies ReviewViewData
       case 'curator.view': {
         const svc = serviceOf<{ status(): unknown; suppressed(): unknown }>(deps, 'evolutionCurator')
-        return { status: svc.status(), suppressed: svc.suppressed() } satisfies CuratorViewData
+        return { status: toJsonValue(svc.status()), suppressed: toJsonValue(svc.suppressed()) } satisfies CuratorViewData
       }
       case 'maintenance.view': {
         const svc = serviceOf<{ status(runId?: string): unknown; report(runId?: string): unknown; latestReport?(): unknown; facts(): unknown; reachability?(): unknown }>(deps, 'evolutionMaintenance')
-        return { status: svc.status(), report: svc.report() ?? svc.latestReport?.() ?? null, facts: svc.facts(), reachability: svc.reachability?.() ?? null } satisfies MaintenanceViewData
+        return { status: toJsonValue(svc.status()), report: toJsonValue(svc.report() ?? svc.latestReport?.() ?? null), facts: toJsonValue(svc.facts()), reachability: toJsonValue(svc.reachability?.() ?? null) } satisfies MaintenanceViewData
       }
       default: throw new OpError('UNKNOWN_OP', { op })
     }

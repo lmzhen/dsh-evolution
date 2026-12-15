@@ -181,7 +181,7 @@ interface OpsAssembly {
   events: EventDraft[]
 }
 
-function assembleOps(snap: SnapshotData, draft: BuiltDraft, input: MergePlanInput, target: string, now: number, key: string, targetRowId: string): OpsAssembly {
+function assembleOps(snap: SnapshotData, draft: BuiltDraft, target: string, now: number, key: string, targetRowId: string): OpsAssembly {
   const policy = snap.policy
   if (!policy.ok) throw new EvolutionError('PLAN_INVALID', { reason: 'merge-policy' })
   const sources = [...policy.sources].sort()
@@ -250,7 +250,7 @@ export function buildMergePlan(host: MergePlanHost, input: MergePlanInput): Merg
   const key = pairKey(pair.a, pair.b)
   const rowId = rowIdOf(key)
   const sources = [...snap.policy.sources].sort()
-  const assembled = assembleOps(snap, draft, input, target, now, key, rowId)
+  const assembled = assembleOps(snap, draft, target, now, key, rowId)
   const targetExisted = (snap.snapshots.get(target) ?? null) !== null
   const meta: MergePlanMeta = {
     pairKey: key,

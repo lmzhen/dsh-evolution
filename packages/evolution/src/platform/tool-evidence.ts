@@ -392,7 +392,7 @@ function handleToolEvent(
 export function createToolEvents(deps: ToolEventsDeps): ToolEventsRecorder {
   const normalizer = new ToolDispatchNormalizer()
   const ops = createOps(deps)
-  const actorOf = (sessionId: string | undefined, actor: ToolActor | undefined): ToolActor => actor ?? { type: 'session', id: sessionId }
+  const actorOf = (sessionId: string | undefined, actor: ToolActor | undefined): ToolActor => actor ?? { type: 'session', ...(sessionId === undefined ? {} : { id: sessionId }) }
   return {
     handleEvent: (session, event, context) => { handleToolEvent(normalizer, ops, session, event, context) },
     recordSkillRead: (input) => recordSkillReadImpl(ops, input),

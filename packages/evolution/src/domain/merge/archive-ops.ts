@@ -86,7 +86,7 @@ export function archiveOpsFor(source: MergeSkillSnapshot, target: string, archiv
   const preview: FileDiff[] = []
   const expected: ExpectedOp[] = []
   const archivePaths: string[] = []
-  const addWrite = (path: string, content: { kind: string; hash: string; text?: string; bytesBase64?: string }, rest: string, mode?: number): void => {
+  const addWrite = (path: string, content: { kind: string; hash: string; text?: string; bytesBase64?: string }, mode?: number): void => {
     ops.push({
       op: 'write',
       path,
@@ -100,14 +100,14 @@ export function archiveOpsFor(source: MergeSkillSnapshot, target: string, archiv
     expected.push({ op: 'write', path, content, skillId: source.name, ...(mode === undefined ? {} : { mode }) })
     archivePaths.push(path)
   }
-  for (const write of archiveWrites(source)) addWrite(`${prefix}${write.rest}`, write.content, write.rest, write.mode)
+  for (const write of archiveWrites(source)) addWrite(`${prefix}${write.rest}`, write.content, write.mode)
   const nameText = `${source.name}\n`
-  addWrite(`${prefix}.archive-name`, { kind: 'archive', hash: sha256Hex(nameText), text: nameText }, '.archive-name')
+  addWrite(`${prefix}.archive-name`, { kind: 'archive', hash: sha256Hex(nameText), text: nameText })
   const reasonText = `${new Date(archivedAt).toISOString()}: ${mergeArchiveReason(target)}\n`
-  addWrite(`${prefix}.archive-reason`, { kind: 'archive', hash: sha256Hex(reasonText), text: reasonText }, '.archive-reason')
+  addWrite(`${prefix}.archive-reason`, { kind: 'archive', hash: sha256Hex(reasonText), text: reasonText })
   if (source.markers.length > 0) {
     const markersText = archiveMarkersContent(source.markers.map((marker) => marker.name))
-    addWrite(`${prefix}${ARCHIVE_MARKERS_FILE}`, { kind: 'archive', hash: sha256Hex(markersText), text: markersText }, ARCHIVE_MARKERS_FILE)
+    addWrite(`${prefix}${ARCHIVE_MARKERS_FILE}`, { kind: 'archive', hash: sha256Hex(markersText), text: markersText })
   }
   const addDelete = (path: string, pathKind: 'skill' | 'support' | 'marker', hash: string, before: DiffSide): void => {
     ops.push({ op: 'delete', path, pathKind, skillId: source.name, expectedBefore: hash })
@@ -136,13 +136,14 @@ export function archiveOpsFor(source: MergeSkillSnapshot, target: string, archiv
 export function expectedOpsFromContents(ops: readonly ContentOp[]): ExpectedOp[] {
   return ops.map((op): ExpectedOp => {
     if (op.op === 'write') {
+      // exactOptionalPropertyTypes: branch so `bytesBase64` is never attached as `undefined`.
+      const content: { kind: string; text?: string; bytesBase64?: string } = op.content.text !== undefined
+        ? { kind: op.content.kind, text: op.content.text }
+        : { kind: op.content.kind, ...(op.content.bytesBase64 === undefined ? {} : { bytesBase64: op.content.bytesBase64 }) }
       return {
         op: 'write',
         path: op.path,
-        content: {
-          kind: op.content.kind,
-          ...(op.content.text !== undefined ? { text: op.content.text } : { bytesBase64: op.content.bytesBase64 }),
-        },
+        content,
         ...(op.skillId === undefined ? {} : { skillId: op.skillId }),
         ...(op.mode === undefined ? {} : { mode: op.mode }),
       }

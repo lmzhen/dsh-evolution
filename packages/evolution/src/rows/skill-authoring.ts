@@ -25,7 +25,7 @@ import type { ConfigPort } from '../domain/policy/ports.ts'
 import { EvolutionError } from '../shared/errors.ts'
 import {
   attachToolEvents, createSessionAuditedProbe, DEFAULT_SUPPORT_READ_TOOL_NAMES,
-  type ToolActor, type ToolEventContextLike,
+  type ToolEventContextLike,
 } from '../platform/tool-events.ts'
 import { createToolEvents } from '../platform/tool-evidence.ts'
 import { createPlatformConfirmPort, runWithConfirmCall, type UserQuestionsPort } from '../platform/confirm.ts'
@@ -216,7 +216,7 @@ export function createSkillManageTool(options: SkillManageToolOptions): Register
       }
       const call = { ...(agent === undefined ? {} : { agent }), ...(sessionId === undefined ? {} : { sessionId }), ...(exec?.signal === undefined ? {} : { signal: exec.signal }) }
       const result = await runWithConfirmCall(call, () => service.execute(request))
-      await recordWriteUsage({ usage, diagnostics }, {
+      await recordWriteUsage({ ...(usage === undefined ? {} : { usage }), ...(diagnostics === undefined ? {} : { diagnostics }) }, {
         action: typeof args.action === 'string' ? args.action : '',
         name: typeof args.name === 'string' ? args.name.trim() : '',
         actor, origin, ...(sessionId === undefined ? {} : { sessionId }), result,
