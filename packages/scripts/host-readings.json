@@ -1,7 +1,7 @@
 {
   "face": "web",
   "hostVersion": "0.3.0-rc.2",
-  "commit": "4bebf46019a47ad39a74cc6c2cc77c1c0d027b10",
+  "commit": "54b15012767892c211fe951afed93b5f19d9fe23",
   "familyVersion": "0.69.0",
   "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e",
   "spikes": [
@@ -19,7 +19,7 @@
         "threeReadsStable": true,
         "ownerStatus": 200
       },
-      "commit": "4bebf46019a47ad39a74cc6c2cc77c1c0d027b10",
+      "commit": "54b15012767892c211fe951afed93b5f19d9fe23",
       "familyVersion": "0.69.0",
       "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e"
     },
@@ -37,7 +37,7 @@
         ],
         "carrier": "connection.fetch"
       },
-      "commit": "4bebf46019a47ad39a74cc6c2cc77c1c0d027b10",
+      "commit": "54b15012767892c211fe951afed93b5f19d9fe23",
       "familyVersion": "0.69.0",
       "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e"
     },
@@ -50,7 +50,7 @@
         "runtime": 8,
         "familyVersion": "0.69.0"
       },
-      "commit": "4bebf46019a47ad39a74cc6c2cc77c1c0d027b10",
+      "commit": "54b15012767892c211fe951afed93b5f19d9fe23",
       "familyVersion": "0.69.0",
       "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e"
     },
@@ -64,7 +64,7 @@
         "hostRoutesSpec": "3 tests passed",
         "s4HmrSpec": "2 tests passed"
       },
-      "commit": "4bebf46019a47ad39a74cc6c2cc77c1c0d027b10",
+      "commit": "54b15012767892c211fe951afed93b5f19d9fe23",
       "familyVersion": "0.69.0",
       "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e"
     }

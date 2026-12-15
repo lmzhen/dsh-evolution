@@ -1,55 +1,49 @@
 {
-  "tree": "89b425917f28f56ff6c264538163fa53b0f49793",
-  "tag": "v0.68.0",
+  "tree": "54b15012767892c211fe951afed93b5f19d9fe23",
+  "tag": "v0.69.0",
   "verdict": "pass",
   "findings": [
     {
-      "id": "R4-C5-P2-01",
+      "id": "R4-069-P2-01",
       "severity": "P2",
-      "area": "clean-install-ptc",
-      "note": "PTC real-model evidence (memory+skill reviews completed, toolMode=ptc, review_done, cacheMiss=false) was obtained on host20 over final dist with host03 using the same-version .ignored_dsh-tool-registry-ptc copy to remove the lab symlink duplicate-class issue. Clean platform install PTC is not verified; treated as a release-environment boundary, not a family code defect. Owner: release operator; verify or explicitly accept boundary before publish."
+      "area": "rc2-contract-local-synthetic",
+      "note": "Local verify-platform-contract against the synthetic rc.2 tree (rc.1 tree + changed npm rc.2 sources, no vendor/ or apps/) passes cua-mcp seed and all anchors/citations/symbols/services; remaining recorded differences are synthetic-tree artifacts only. Real rc.2 checkout strict gate-18 is enforced by tag CI."
     },
     {
-      "id": "R4-C5-P2-02",
+      "id": "R4-069-P2-02",
       "severity": "P2",
       "area": "write-back-origin",
-      "note": "All three real-model PTC reviews reported memoryChanged=false / skillsChanged=[]; no write-back occurred, so write origin was not exercised end-to-end. PTC binding/nested-action coverage exists in review-ptc-channel.spec.ts. Boundary, not verified."
+      "note": "0.69.0 real PTC run on the clean web home called 12 run_code with inspect() only; memory+skill reviews completed (toolMode=ptc, review_done, cacheMiss=false), but reports had no durable change, so write-back/write-origin remains unexercised end-to-end (boundary, not a defect)."
     },
     {
-      "id": "R4-C5-P2-03",
+      "id": "R4-069-P2-03",
       "severity": "P2",
-      "area": "gates",
-      "note": "Local pre-tag is 76 pass / 0 fail / 2 registered cannot (gate-05 smoke environment, gate-76 health corpora); gate-05 registration is valid and local-only, three smoke-harness issues are 0.69 debt; gate-76 also 0.69 debt. Tag CI lanes remain required before publish."
+      "area": "ci-full-green",
+      "note": "Local overlay is still rc.1 platform; gen-capability-graph --check needs CGR_PLATFORM_ROOT=rc.2 tree; full/ci-unit and guard-scripts run on the rc.2 tag CI checkout. Local targeted platform-line/platform-range/release-evidence/doctor-view = 55 passed, S4 host-routes(3)+s4-hmr(2) = 5 passed, registry 8/8 (23/23 probes), mutations 47 redProven / cannotDecide=0, traceability 52/52, docfacts 0."
     },
     {
-      "id": "R4-C5-P2-04",
-      "severity": "P2",
-      "area": "final-tree-full-green",
-      "note": "Local pre-tag 76/0/2 ran before the final one-line P2-A change (createApprovalApi(fetch)); final tree full green is enforced by tag CI ci-unit gate-03 (full family vitest) and release lanes. Local compile/lint/gate-90 and targeted 266/75 tests were rerun after the change."
-    },
-    {
-      "id": "R4-C5-P2-05",
+      "id": "R4-069-P2-04",
       "severity": "P2",
       "area": "evidence-labels",
-      "note": "S2 carrier is a label; spike startedAt is C5 generation time; rehearsal cohort source is local and must be overridden by CI cohort evidence (source=ci) in assemble-release-evidence --release; boot=200 is script semantics. Recorded as evidence labels/CI handoff."
+      "note": "S2 carrier is a label; spike startedAt is C5 generation time; rehearsal cohort source is local (host-run24 fresh from-dist 0.69.0) and is overridden by CI cohort evidence (source=ci) in assemble-release-evidence --release; boot=200 is script semantics."
     },
     {
-      "id": "R4-C5-P2-06",
+      "id": "R4-069-P2-05",
       "severity": "P2",
-      "area": "docs-residual",
-      "note": "Residual docs/metadata/cleanup items: 05:107 still describes P0-3 as blocking; 08:87/178 old notes; gate-50 metadata 15/3 UI packages; contract-script 0.1.5 comment; settings cast/params comment/migration revision fence; absentHostServices unused; gen-client-seam fallbacks lib-vs-source parity; route-client.spec does not directly test requestRaw; prepare-release non-git fatal message. Not release blockers."
+      "area": "docs-comments-residual",
+      "note": "Residual comments: verify-declared-config.mjs still says 0.3.0-rc.1 snapshot (data verified 0 drift on rc.2); verify-platform-contract.mjs keeps historical 0.1.5/v33 notes; capability-graph baseline familyCommit is '0.69.0-candidate' not a sha. gate-05/gate-76 remain registered cannot (0.69 debt). Not release blockers."
     },
     {
-      "id": "R4-C5-P2-07",
+      "id": "R4-069-P2-06",
       "severity": "P2",
-      "area": "host-evidence-provenance",
-      "note": "PTC real-model evidence was measured on host20; S1-S3 readings on host22 (fresh from-dist final dist); 04 §106 previously called host18 'final dist' inaccurately. Evidence provenance is recorded in 04 §110/§113/§114/§116 and cgr/real-ptc-review."
+      "area": "shared-home-oom-boundary",
+      "note": "The 3080 npm web with shared DSH_HOME=desktop OOM'ed (V8 4GB) while sending a PTC message because the active desktop session file had grown to ~338MB; isolated clean web home (web-clean-069) passed all checks including real PTC. This is a shared-home/large-session host memory boundary, not 0.69.0 plugin logic; desktop restart/archival is recommended."
     },
     {
-      "id": "R4-C5-P2-08",
+      "id": "R4-069-P2-07",
       "severity": "P2",
-      "area": "release-tooling-post-review",
-      "note": "After reviewer4 C5 pass on ad0629f21, tag CI exposed a stale hardcoded platform_version=0.2.2-rc.5 default in .github/actions/evolution-validate used by the validate lanes; fixed in 52858d2d5 by passing platform-line version and requiring the input. That release.yml edit invalidated gate-28 provenSha; re-proved gate-28 (PROVEN RED, provenSha b0f5b3132a) and committed as 89b425917 (M2, family-facts + docs only). Product/family source and final dist bytes are unchanged; M2 is the measured commit, receipt tree=M2; M2..tag differs only in the three evidence files under family/scripts."
+      "area": "review-gate-history",
+      "note": "Reviewer4 0.69.0 review: PASS on code/adaptation/real-host evidence; raised P1-DOC (CHANGELOG/root INSTALL/troubleshooting half-updated) fixed in d7bf1aa6, and P1-GATE (beh-doctor-view probe signature stale after the host-relative pairing test change) fixed by re-proving the probe and committing the ledger in 54b15012; no code P0/P1. C5 readings/rehearsal/receipt bind to measured commit 54b15012; tag CI then verifies the rc.2 checkout."
     }
   ]
 }
