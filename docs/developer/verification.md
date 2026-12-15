@@ -46,7 +46,7 @@
 | generated | 26 文件 / 290 行 / 最大 82 行 | 30 / 3,000 / 1,000 | — | ok |
 | scripts | 26 文件 / 7,260 行 | 30 / 8,000 | — | ok |
 | gates | 12 行 | 12 | 0 | ok |
-| docs | 12 文件 / 2,062 行 | 80 / 10,000 | 7,955 | `docs.status=present`，无 violation（以本次输出为准） |
+| docs | 13 文件 / 2,144 行 | 80 / 10,000 | 7,955 | `docs.status=present`，无 violation（以本次输出为准） |
 | packages | 3 | 3 | 0 | ok |
 | violations / cannotDecide / pending | 0 / 0 / 无 | — | — | exit 0 |
 

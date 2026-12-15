@@ -2,7 +2,7 @@
 
 本页是 **G6 发布阶段**的作业单：把已经通过 G01–G07 与 G5 真机验收的 1.0 树，按顺序推进到 tag、npm 发布、fresh registry 安装与 G08–G12 全绿。**当前尚未执行**：1.0.0 未打 tag、未发布、未改 registry；`G09–G11` 在 pre-release 为 `CANNOT-DECIDE`（exit 2）。发布必须拿到用户明确批准，并按既有 npm 批准流程（`npm-publish` 环境/2FA）在最后一步执行。
 
-当前基线（Round 10）：代码 `bdc58406d`（`ec262235a` + 本页与 G11/文档收口）；测试 518/518（Node 24.22.3 与 26.4.0）；G01–G07 PASS；G08 对 post-DCR dist PASS；独立复核 `36`（P0=0/P1=0）；G5 真机验收 PASS（`g5-realhost/REPORT.md`）；旧 0.69.1 线冻结在 `9801ee2de`（只读，未改）。
+当前基线（Round 10）：代码 `ec262235a`（+ G11 DCR-G6-1 / 本页 / docs 收口；**measured commit 以 `review-receipt.json` 的 `tree` 与 tag 测量记录为准**）；测试 518/518（Node 24.22.3 与 26.4.0）；G01–G07 PASS；G08 对 post-DCR dist PASS；独立复核 `36`（P0=0/P1=0）；G5 真机验收 PASS（`g5-realhost/REPORT.md`）；旧 0.69.1 线冻结在 `9801ee2de`（只读，未改）。
 
 ## 0. 先决条件
 
@@ -11,7 +11,7 @@
 | 用户批准 | **待** | tag / npm publish / 发布证据冻结前必须得到明确同意；`npm-publish` 按环境审批 + 2FA |
 | 最终树 | 待冻结 | 干净 worktree；记录 `measuredCommit`（40-hex）与 `tagCommit`（tag 指向，只能多出 evidence 文件） |
 | 测试/门禁 | 绿 | `node --test "packages/evolution/tests/**/*.test.ts"` 518/518 双 Node；overlay `tsc -b --force` exit 0；`run-gates --only G01..G07` 7/7 |
-| 独立复核 | 已签（pre-release） | `36-round9-g5-realhost-release-readiness-review.md`；`review-receipt.json`（7 轴 11 items，reviewer≠authors；发布前若树有改动需复核增补） |
+| 独立复核 | 已签（pre-release） | `36-round9-g5-realhost-release-readiness-review.md`；`review-receipt.json`（7 轴 **12 items**，reviewer≠authors；发布前若树有改动需复核增补） |
 | 平台线 | 0.3.0-rc.2 | `platform-line.json`；`engines.node ^24.22.3 || >=26.4.0`（DCR-BUILD-10）、`engines.dsh 0.3.0-rc.2` |
 | 旧 0.69.1 | 冻结只读 | `D:\dsh\dsh-evolution-mirror` @ `9801ee2de`；不 commit/push；1.0 主树仅 3 包（`evolution`/`-all`/`-host`）+ `scripts` |
 
@@ -77,7 +77,7 @@ node packages/scripts/verify-release-evidence.mjs --root <tree> --evidence <rele
 
 ## 5. G12 独立复核（`verify-review`）
 
-Receipt 形状：`{reviewer, authors[], independent:true, date, verdict:"pass", covers:[budget,structure,parity,platform-contract,migration,real-machine,release], items:[{axis,criterion,verdict:"pass",evidence}]}`；reviewer 不得在 authors 中；7 轴各至少一项；`date` 合法。现有 pre-release receipt（`g1a-review`；7 轴 11 items；`verify-review --receipt` exit 0）可作为发布记录基础；若 G6 前代码/证据变化，由独立复核人更新并重新签名。`verify-review` 对 md 报告/缺轴/作者复核/无证据一律 FAIL，不自动把报告当 PASS。
+Receipt 形状：`{reviewer, authors[], independent:true, date, verdict:"pass", covers:[budget,structure,parity,platform-contract,migration,real-machine,release], items:[{axis,criterion,verdict:"pass",evidence}]}`；reviewer 不得在 authors 中；7 轴各至少一项；`date` 合法。现有 pre-release receipt（`g1a-review`；7 轴 **12 items**；`verify-review --receipt` exit 0）可作为发布记录基础；若 G6 前代码/证据变化，由独立复核人更新并重新签名。`verify-review` 对 md 报告/缺轴/作者复核/无证据一律 FAIL，不自动把报告当 PASS。
 
 ## 6. 全量门禁收口与发布后验收
 
