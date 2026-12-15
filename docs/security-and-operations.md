@@ -23,10 +23,10 @@
 
 ## 审批、保护、pin 与内置技能
 
-- **审批**：`approval.enabled=false` 默认直接写；开启后，可暂存写入（memory/skill，含 `/graph` 写入）在 `approval.stageForeground=true` 时进入 `proposal` 待批（后台来源始终受拦），`stageForeground=false` 时只拦后台来源。待批就是 kernel `proposal` 表，没有第二队列/lease/executing；批准只应用存储计划并重新校验 CAS/读证据/保护/预算/威胁；过期关闭为拒绝且不执行；`applicable=false` 只可 reject/cancel。
+- **审批**：`evolution-approval.enabled=false` 默认直接写；开启后，可暂存写入（memory/skill，含 `/graph` 写入）在 `evolution-approval.stageForeground=true` 时进入 `proposal` 待批（后台来源始终受拦），`stageForeground=false` 时只拦后台来源。待批就是 kernel `proposal` 表，没有第二队列/lease/executing；批准只应用存储计划并重新校验 CAS/读证据/保护/预算/威胁；过期关闭为拒绝且不执行；`applicable=false` 只可 reject/cancel。
 - **操作员守卫**：`ApprovalService` 的 `approve/reject/cancel/decide` 只接受 `user`/`system` actor；模型 actor（`session`/`agent`）或其他非操作员返回 `PLAN_INVALID{reason:'approval-actor-not-operator'}`，且在任何 TTL/决定/证据动作之前拒绝（G8-2）；只读视图/列表与系统 TTL `expire` 不受限。路由/命令固定以 `user` 操作；`observeTxWrites` 记计划原 actor（模型/用户）。
 - **工具内确认**：`skillWriteConfirm` 只影响前台 create 与裸 delete；`ask`/`timeout` 走真实 `userQuestions.ask`；无 prompt/无人值守按保留语义放行并记录 `CONFIRM_UNAVAILABLE`，不伪造确认；拒绝/超时分别 `SKILL_CONFIRM_DECLINED`/`SKILL_CONFIRM_TIMED_OUT`。
-- **独立开关**：`merge.mergeApproval`（合并待批）与 `approval.approvalConfirm`（工作台二次确认）不替代普通审批；curator 的归档/consolidate 不走普通审批，但每次都经过 `WritePolicy` 与保护校验。
+- **独立开关**：`merge.mergeApproval`（合并待批）与 `evolution-approval.approvalConfirm`（工作台二次确认）不替代普通审批；curator 的归档/consolidate 不走普通审批，但每次都经过 `WritePolicy` 与保护校验。
 - **保护矩阵**：内置 `plan` 永远受保护；`bundled`/`hub-installed` 标记的技能按旧语义拒绝写入/删除/后台复核；`pin` 拒绝删除与后台复核写入（`pin/unpin` 本身不允许来自后台复核）；`curator.protectedSkillNames` 是生效保护名单（`skills.protectedSkillNames` 为迁移别名）；`curator.referencedSkillNames` 阻止被引用技能被生命周期处理。保护状态读不到或未知时 fail-closed：`TARGET_PROTECTION_UNKNOWN`/`PROTECTED`，不跳过。
 - **权限边界**：写只经 `skill_manage` 工具、`memory` 工具、`/evolution` 命令、`/graph` 写入、两条 exact 路由与迁移器；客户端不直接调用 `globalThis.fetch`，经注入 transport seat（`evolutionClientTransport`/`evolutionTransport`）打两条 exact 路由；无 seat 时返回 typed `TRANSPORT_UNAVAILABLE`（不伪造空态）；工具/路由不读平台私有字段，不合成 Agent/scope（PTC 复核例外由 `verify-expiry` 登记的 platform-exception 管理）。host 无 UI 与客户端加载。
 

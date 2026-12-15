@@ -345,7 +345,7 @@ test('extract: CS-11 target-support baseline change surfaces as SUPPORT_CHANGED,
 /* ================================================================== */
 
 test('extract (approval on): proposal stays pending on resume; forged actor/kind/policy are refused; operator approval applies it', async () => {
-  const f = await makeFixture({ config: { 'approval.enabled': true } })
+  const f = await makeFixture({ config: { 'evolution-approval.enabled': true } })
   try {
     // creates stage too: approve them as the operator.
     const created = []
@@ -418,7 +418,7 @@ test('extract: enabling approval after staging blocks auto-resume; if approval i
     assert.equal(stored.policy.requiresApproval, false)
 
     // approval is switched on after staging: resume must not auto-approve a pending extract.
-    f.config['approval.enabled'] = true
+    f.config['evolution-approval.enabled'] = true
     const pending = await f.writer.execute(call(MODEL, 'extract', { proposal_id: staged.proposal_id }))
     assert.equal(pending.pending, true)
     assert.equal(f.home.read((r) => r.getProposal(staged.proposal_id as string))?.status, 'pending')

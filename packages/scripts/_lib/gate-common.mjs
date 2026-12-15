@@ -25,12 +25,12 @@ export const SKIP_DIRS = new Set([
 /** 10 capability rows (explicit `./rows/<name>` exports; order is the canonical row order). */
 export const ROW_NAMES = [
   'memory', 'skills', 'skill-authoring', 'skill-search', 'skill-health',
-  'review', 'approval', 'curator', 'merge', 'maintenance',
+  'review', 'evolution-approval', 'curator', 'merge', 'maintenance',
 ]
 
 /** all = runtime row + 10 capability rows + bare root UI row (12); host = runtime + 7 rows (8). */
 export const ALL_ROWS = ['runtime', ...ROW_NAMES, 'ui']
-export const HOST_ROWS = ['runtime', 'memory', 'skills', 'review', 'approval', 'curator', 'merge', 'maintenance']
+export const HOST_ROWS = ['runtime', 'memory', 'skills', 'review', 'evolution-approval', 'curator', 'merge', 'maintenance']
 
 /** DCR-BUILD-08: 16 keys = root `.` + `./runtime` + 10 explicit rows + `./client` + `./migrate` + `./locale/*.json` + `./package.json`. */
 export const EXPORTS_WHITELIST = [

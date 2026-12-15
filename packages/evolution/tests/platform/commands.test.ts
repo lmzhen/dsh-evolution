@@ -57,7 +57,7 @@ class FakeCtx {
   }
 }
 
-const baseEntries = (): Entry[] => [{ options: { id: 'skills', config: {} } }, { options: { id: 'memory', config: {} } }, { options: { id: 'review', config: { reviewEnabled: false } } }, { options: { id: 'approval', config: { enabled: false, stageForeground: true } } }]
+const baseEntries = (): Entry[] => [{ options: { id: 'skills', config: {} } }, { options: { id: 'memory', config: {} } }, { options: { id: 'review', config: { reviewEnabled: false } } }, { options: { id: 'evolution-approval', config: { enabled: false, stageForeground: true } } }]
 
 async function boot(entries: Entry[] = baseEntries()): Promise<{ ctx: FakeCtx; host: RuntimeHostWithServices; dir: string }> {
   mkdirSync(ROOT, { recursive: true })
@@ -184,7 +184,7 @@ test('params: 99 catalog rows, live ConfigPort values, --group/--json/unknown gr
     assert.equal(params.length, 99, 'PARAM_CATALOG covers the 99 registry rows')
     const aliases = params.map((row) => row.alias).filter((alias): alias is string => typeof alias === 'string')
     assert.equal(new Set(aliases).size, aliases.length, 'legacy alias ids are unique')
-    const approvalRow = params.find((row) => row.id === 'approval.enabled')
+    const approvalRow = params.find((row) => row.id === 'evolution-approval.enabled')
     assert.equal(approvalRow?.tier, 'E3')
     assert.equal(approvalRow?.applies, 'live')
     assert.equal(approvalRow?.source, 'row')
@@ -330,7 +330,7 @@ test('real G1b paths: skill history/undo/pin/unpin/restore, skills refresh, repl
 
 test('approval commands: pending/approve/reject/release + staged undo/restore + TTL expiry', async () => {
   const entries = baseEntries()
-  const approval = entries.find((entry) => entry.options.id === 'approval')!
+  const approval = entries.find((entry) => entry.options.id === 'evolution-approval')!
   const { ctx, host, dir } = await boot(entries)
   try {
     // stage a write with approval OFF, then flip approval on live (ConfigPort is live)

@@ -141,11 +141,11 @@ function reqEnum<T extends string>(params: Record<string, unknown>, field: strin
 
 /* Shared helpers for commands + routes. */
 export function approvalTtlOf(deps: ApiDeps): number {
-  const raw = deps.config.get<unknown>('approval.pendingTtlMs')
+  const raw = deps.config.get<unknown>('evolution-approval.pendingTtlMs')
   return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0
 }
 export function approvalGateOn(deps: ApiDeps): boolean {
-  return deps.config.get<unknown>('approval.enabled') === true && deps.config.get<unknown>('approval.stageForeground') !== false
+  return deps.config.get<unknown>('evolution-approval.enabled') === true && deps.config.get<unknown>('evolution-approval.stageForeground') !== false
 }
 export function serviceOf<T>(deps: ApiDeps, name: string): T {
   const value = deps.services.get(name)

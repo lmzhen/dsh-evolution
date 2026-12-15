@@ -225,7 +225,7 @@ test('restructure: moves sections into new/existing references files, rewrites c
 /* ================================================================== */
 
 test('approval: enabled stages writes as pending proposals; stageForeground/never/background review shape the gate; stale decide is refused', async () => {
-  const f = await makeFixture({ config: { 'approval.enabled': true } })
+  const f = await makeFixture({ config: { 'evolution-approval.enabled': true } })
   try {
     const createRes = await f.writer.execute(call(MODEL, 'create', { name: 'demo', content: skillMd('demo', 'v1') }))
     assert.equal(createRes.pending, true)
@@ -250,7 +250,7 @@ test('approval: enabled stages writes as pending proposals; stageForeground/neve
     await rejectsWith(f.home.decide(patchRes.proposalId as string, 'approve', USER), 'PROPOSAL_NOT_PENDING')
 
     // stageForeground=false: foreground writes apply immediately; background review still stages.
-    f.config['approval.stageForeground'] = false
+    f.config['evolution-approval.stageForeground'] = false
     const fast = await f.writer.execute(call(MODEL, 'create', { name: 'fast', content: skillMd('fast', 'x') }))
     assert.ok(fast.txId)
     assert.equal(fast.pending, undefined)
@@ -262,8 +262,8 @@ test('approval: enabled stages writes as pending proposals; stageForeground/neve
     assert.equal((await f.home.decide(bg.proposalId as string, 'approve', USER)).status, 'applied')
     assert.equal(f.skill.read('demo'), skillMd('demo', 'bg'))
 
-    // session policy never skips staging (explicit allow), while approval.enabled stays true.
-    f.config['approval.stageForeground'] = true
+    // session policy never skips staging (explicit allow), while evolution-approval.enabled stays true.
+    f.config['evolution-approval.stageForeground'] = true
     const never = await f.writer.execute(call(MODEL, 'create', { name: 'never1', content: skillMd('never1', 'x') }, 'foreground', { sessionPolicy: 'never' }))
     assert.ok(never.txId)
     assert.equal(f.skill.read('never1'), skillMd('never1', 'x'))

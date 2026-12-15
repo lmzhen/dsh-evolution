@@ -232,7 +232,7 @@ test('gates: pause/resume, activity probe + fail-open/fail-closed, and single-fl
 })
 
 test('approval same source: a staged archive is a pending proposal (no content change), ApproveService applies it and the report records the pending entry', async () => {
-  const f = await makeFixture({ config: { ...structuredClone(LIFECYCLE_SCOPE), approval: { enabled: true, stageForeground: true } } })
+  const f = await makeFixture({ config: { ...structuredClone(LIFECYCLE_SCOPE), 'evolution-approval': { enabled: true, stageForeground: true } } })
   try {
     f.setNow(BASE)
     await seedLifecycleSet(f)
@@ -386,7 +386,7 @@ test('restore + consolidate: archived skills come back through a plan; consolida
 })
 
 test('consolidate under approval: staged as a pending proposal, applied on operator approve', async () => {
-  const f = await makeFixture({ config: { approval: { enabled: true, stageForeground: true } } })
+  const f = await makeFixture({ config: { 'evolution-approval': { enabled: true, stageForeground: true } } })
   try {
     f.setNow(BASE)
     await seedSkill(f, 'umbrella', 'Umbrella body.')

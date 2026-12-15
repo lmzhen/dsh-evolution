@@ -58,9 +58,9 @@
       "types": "./lib/types/rows/review.d.ts",
       "default": "./lib/rows/review.js"
     },
-    "./rows/approval": {
-      "types": "./lib/types/rows/approval.d.ts",
-      "default": "./lib/rows/approval.js"
+    "./rows/evolution-approval": {
+      "types": "./lib/types/rows/evolution-approval.d.ts",
+      "default": "./lib/rows/evolution-approval.js"
     },
     "./rows/curator": {
       "types": "./lib/types/rows/curator.d.ts",

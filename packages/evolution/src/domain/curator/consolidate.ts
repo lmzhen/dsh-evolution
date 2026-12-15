@@ -3,7 +3,7 @@
  * shared `buildConsolidate` (same recompute the WritePolicy `skill.consolidate` rule uses), and
  * assembles one TxPlan: target support writes + target SKILL.md + every source archived in the
  * SAME transaction (atomic; undo is the tx inverse; no archive-then-rollback dance, no direct
- * file/DB writes here). Approval is the same gate WritePolicy uses (`approval.enabled` +
+ * file/DB writes here). Approval is the same gate WritePolicy uses (`evolution-approval.enabled` +
  * `stageForeground`/`background_review`); pin/protection are re-validated at apply/decide time.
  */
 import type { Actor, TxPlan } from '../../kernel/plan.ts'

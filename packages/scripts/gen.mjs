@@ -172,7 +172,7 @@ function validateManifest(mod, version) {
   if (!Array.isArray(ROWS) || ROWS.length !== 12) fail('capabilities.ROWS must define exactly 12 rows (runtime + 10 capability + ui)')
   const ids = ROWS.map((row) => row.id)
   if (new Set(ids).size !== ids.length) fail('capabilities.ROWS has duplicate row ids')
-  const required = ['runtime', 'memory', 'skills', 'skill-authoring', 'skill-search', 'skill-health', 'review', 'approval', 'curator', 'merge', 'maintenance', 'ui']
+  const required = ['runtime', 'memory', 'skills', 'skill-authoring', 'skill-search', 'skill-health', 'review', 'evolution-approval', 'curator', 'merge', 'maintenance', 'ui']
   for (const id of required) if (!ids.includes(id)) fail(`capabilities.ROWS is missing row "${id}"`)
   for (const row of ROWS) {
     if (!Array.isArray(row.install) || row.install.length === 0 || row.install.some((f) => f !== 'all' && f !== 'host')) fail(`row ${row.id} has invalid install forms`)

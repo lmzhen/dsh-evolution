@@ -45,8 +45,8 @@
         activity:
           enabled: true
       disabled: !!js "!ctx.get('profileContext')"
-    - id: approval
-      name: '@deepseek-ai/dsh-evolution/rows/approval'
+    - id: evolution-approval
+      name: '@deepseek-ai/dsh-evolution/rows/evolution-approval'
       config:
         enabled: false
         stageForeground: true

@@ -43,7 +43,7 @@ class FakeCtx {
   async dispose(): Promise<void> { for (const dispose of this.disposers.reverse()) await dispose(); this.disposers.length = 0 }
 }
 
-const baseEntries = (): Entry[] => [{ options: { id: 'skills', config: {} } }, { options: { id: 'memory', config: {} } }, { options: { id: 'review', config: {} } }, { options: { id: 'approval', config: { enabled: false, stageForeground: true } } }]
+const baseEntries = (): Entry[] => [{ options: { id: 'skills', config: {} } }, { options: { id: 'memory', config: {} } }, { options: { id: 'review', config: {} } }, { options: { id: 'evolution-approval', config: { enabled: false, stageForeground: true } } }]
 
 async function boot(entries: Entry[] = baseEntries()): Promise<{ ctx: FakeCtx; host: RuntimeHostWithServices; dir: string }> {
   mkdirSync(ROOT, { recursive: true })
@@ -278,7 +278,7 @@ test('query ops over real G1b read models: params/doctor/diagnostics/overview/me
 
 test('approval flow over routes: staged undo → pending → preview → approve/reject/cancel → typed release/restage', async () => {
   const entries = baseEntries()
-  const approval = entries.find((entry) => entry.options.id === 'approval')!
+  const approval = entries.find((entry) => entry.options.id === 'evolution-approval')!
   const { ctx, host, dir } = await boot(entries)
   try {
     await seed(host, 'create', skillV1)
@@ -354,7 +354,7 @@ test('approval flow over routes: staged undo → pending → preview → approve
     assert.equal(errorOf(await command(ctx, 'approval.restage', { id: 'any' })).code, 'NOT_RESTAGEABLE')
     assert.equal(errorOf(await command(ctx, 'approval.approve', {})).code, 'BAD_REQUEST')
 
-    // TTL: a staged proposal past approval.pendingTtlMs is flagged expired without the query writing,
+    // TTL: a staged proposal past evolution-approval.pendingTtlMs is flagged expired without the query writing,
     // and approve answers PROPOSAL_EXPIRED (kernel marks it rejected/ttl_expired)
     approval.options.config = { enabled: true, stageForeground: true, pendingTtlMs: 1 }
     const staged4 = dataOf<{ proposalId?: string }>(await command(ctx, 'history.undo', { name: 'demo', v: all.find((entry) => entry.action === 'update')!.version }))

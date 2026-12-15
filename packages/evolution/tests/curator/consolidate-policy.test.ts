@@ -223,11 +223,11 @@ test('state drift: target changed after planning -> STALE; a stored proposal who
   }
   // Proposed path (approval on): source changes after propose -> decide replay reports
   // PROPOSAL_STALE and marks the proposal stale; nothing is half-applied.
-  const f2 = await makeFixture({ config: { approval: { enabled: true, stageForeground: true } } })
+  const f2 = await makeFixture({ config: { 'evolution-approval': { enabled: true, stageForeground: true } } })
   try {
     await seed(f2)
     const proposed = build(f2, { sources: ['src-a'], actor: USER, origin: 'command' })
-    assert.equal(proposed.policy.requiresApproval, true, 'approval.enabled + stageForeground stages the plan')
+    assert.equal(proposed.policy.requiresApproval, true, 'evolution-approval.enabled + stageForeground stages the plan')
     const view = await f2.home.propose(proposed)
     assert.equal(view.status, 'pending')
     await rawWrite(f2, 'skills/src-a/SKILL.md', skillMd('src-a', 'Lesson A changed after staging.'))
@@ -293,7 +293,7 @@ test('protection is the same WritePolicy matrix: a pinned source cannot be archi
 })
 
 test('approval: a staged consolidate plan applies on operator approve and its writes are recorded via the tx (same plan, same tx)', async () => {
-  const f = await makeFixture({ config: { approval: { enabled: true, stageForeground: true } } })
+  const f = await makeFixture({ config: { 'evolution-approval': { enabled: true, stageForeground: true } } })
   try {
     await seed(f)
     const plan = build(f, { sources: ['src-a'], actor: USER, origin: 'command' })

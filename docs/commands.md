@@ -233,7 +233,7 @@
 **开审批后处理一条记忆写入**
 
 ```text
-# 设置页打开 approval.enabled，或 profile 行配置里写 approval.enabled: true 并重启
+# 设置页打开 evolution-approval.enabled，或 profile 行配置里写 evolution-approval.enabled: true 并重启
 /evolution pending
 /evolution approve <id>        # 或 /evolution reject <id>
 ```

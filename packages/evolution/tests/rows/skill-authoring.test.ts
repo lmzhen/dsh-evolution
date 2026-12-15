@@ -260,7 +260,7 @@ test('confirm semantics: declined refuses, unavailable proceeds + CONFIRM_UNAVAI
   }
 
   // sessionPolicy 'never' (platform approval service override) skips both the tool confirm and staging
-  const g = await makeFixture({ config: { 'approval.enabled': true, 'approval.stageForeground': true, 'skill-authoring.skillWriteConfirm': 'ask' } })
+  const g = await makeFixture({ config: { 'evolution-approval.enabled': true, 'evolution-approval.stageForeground': true, 'skill-authoring.skillWriteConfirm': 'ask' } })
   const q2 = fakeQuestions()
   q2.selected = ['创建']
   try {
@@ -278,7 +278,7 @@ test('confirm semantics: declined refuses, unavailable proceeds + CONFIRM_UNAVAI
 })
 
 test('approval pending passthrough + origin derivation (subagent/review markers, staged writes)', async () => {
-  const f = await makeFixture({ config: { 'approval.enabled': true, 'approval.stageForeground': true } })
+  const f = await makeFixture({ config: { 'evolution-approval.enabled': true, 'evolution-approval.stageForeground': true } })
   try {
     await withRow(f, { approval: { overrideOf: () => 'ask', config: { policy: 'ask' } } }, async (fc) => {
       const tool = fc.tools[0]!

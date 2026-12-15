@@ -140,9 +140,9 @@ export class ApprovalService {
   /** Live approval settings (`approval.*`; `approvalConfirm` legacy `timeout` maps to `ask`). */
   settings(): ApprovalSettingsView {
     const base = readApprovalSettings(this.#host.config)
-    const ttlRaw = this.#host.config.get<unknown>('approval.pendingTtlMs')
+    const ttlRaw = this.#host.config.get<unknown>('evolution-approval.pendingTtlMs')
     const pendingTtlMs = typeof ttlRaw === 'number' && Number.isFinite(ttlRaw) && ttlRaw > 0 ? Math.floor(ttlRaw) : 0
-    const confirmRaw = this.#host.config.get<unknown>('approval.approvalConfirm')
+    const confirmRaw = this.#host.config.get<unknown>('evolution-approval.approvalConfirm')
     const approvalConfirm: 'auto' | 'ask' = confirmRaw === 'ask' || confirmRaw === 'timeout' ? 'ask' : 'auto'
     return { enabled: base.enabled, stageForeground: base.stageForeground, pendingTtlMs, approvalConfirm }
   }

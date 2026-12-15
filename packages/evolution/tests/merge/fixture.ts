@@ -88,7 +88,7 @@ export interface MergeFixture extends Fixture {
 
 /** Real write fixture + real MergeService (merge plan handler registered on the same home). */
 export async function makeMergeFixture(opts: { config?: Record<string, unknown>; author?: MergeAuthorPort } = {}): Promise<MergeFixture> {
-  const f = await makeFixture({ config: { 'approval.enabled': false, ...(opts.config ?? {}) } })
+  const f = await makeFixture({ config: { 'evolution-approval.enabled': false, ...(opts.config ?? {}) } })
   const merge = new MergeService(f.host, { ...(opts.author === undefined ? {} : { author: opts.author }) })
   return { ...f, merge }
 }

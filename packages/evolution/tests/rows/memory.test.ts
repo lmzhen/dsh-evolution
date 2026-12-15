@@ -196,7 +196,7 @@ test('memory tool: files.enabled=false and unsupported provider are typed errors
 })
 
 test('memory tool: ApprovalGate stages foreground writes (pending_id), honours stageForeground/origin/sessionPolicy', async () => {
-  const f = await makeFixture({ config: { 'approval.enabled': true, 'approval.stageForeground': true } })
+  const f = await makeFixture({ config: { 'evolution-approval.enabled': true, 'evolution-approval.stageForeground': true } })
   try {
     const svc = serviceOf(f)
     const approvalAsk = { overrideOf: () => 'ask', config: { policy: 'ask' } }
@@ -221,7 +221,7 @@ test('memory tool: ApprovalGate stages foreground writes (pending_id), honours s
   }
 
   // stageForeground=false: foreground and subagent auto-apply; review-channel writes stage (background_review)
-  const g = await makeFixture({ config: { 'approval.enabled': true, 'approval.stageForeground': false } })
+  const g = await makeFixture({ config: { 'evolution-approval.enabled': true, 'evolution-approval.stageForeground': false } })
   try {
     const svc = serviceOf(g)
     const review = { isReviewSession: (id: string) => id === 'review-1' }

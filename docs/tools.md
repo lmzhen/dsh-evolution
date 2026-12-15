@@ -43,7 +43,7 @@
 - `timeout`：等待 `skillWriteConfirmTimeoutSeconds`（默认 120）后未答，取消并返回 `SKILL_CONFIRM_TIMED_OUT`。
 - `sessionPolicy='never'` 或 `approvalConfirm`/`skillWriteConfirm:auto` 明确放行时跳过；`absorbed_into` 的归档豁免裸删确认。提示服务缺失只会降级为放行 + 警告，不会阻塞后台任务。
 
-**审批**：`approval.enabled=true` 且（来源是后台复核，或 `approval.stageForeground` 未关）时，写计划落 `proposal`（`pending:true`，内容内联在计划里）。批准后只应用存储的计划并重新校验 CAS/读证据/保护；`approval.stageForeground=false` 时前台写不进入待批。`extract` 的两步在审批开启时受 `requiresApprovalForExtract` 约束。
+**审批**：`evolution-approval.enabled=true` 且（来源是后台复核，或 `evolution-approval.stageForeground` 未关）时，写计划落 `proposal`（`pending:true`，内容内联在计划里）。批准后只应用存储的计划并重新校验 CAS/读证据/保护；`evolution-approval.stageForeground=false` 时前台写不进入待批。`extract` 的两步在审批开启时受 `requiresApprovalForExtract` 约束。
 
 **读证据（模型来源）**：覆盖、局部 patch、删除与改支撑文件前，模型 actor 必须持有该资源当前版本的精确读证据（`skill:<id>` / `support:<id>:<rel>`），由 `skill`/`/name` 或受支持的文件读工具把结果 hash 对齐后写入内存账本；否则 `READ_REQUIRED`，版本已变 `STALE`。写入成功后会记录 write-observed 证据，供后续写与审计使用。新建不需要读证据。模型 actor 不能读私有的 `registrations` 或伪造证据；证据只存在内存账本与计划 `inputs`，不落独立表。
 

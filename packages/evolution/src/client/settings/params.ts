@@ -56,11 +56,11 @@ const f = (id: string, copyKey: string, key: string, group: string, control: Par
 /** All 7 row cards in display order (grouped by task on the page). */
 export const PARAM_CARDS: readonly ParamCard[] = [
   {
-    row: 'approval', oldNamespaces: ['evolution-approval'], titleKey: 'settings.card.approval', hintKey: 'settings.hint.approval', group: 'write',
+    row: 'evolution-approval', oldNamespaces: ['evolution-approval'], titleKey: 'settings.card.approval', hintKey: 'settings.hint.approval', group: 'write',
     fields: [
-      f('approval.enabled', 'evolution-approval.enabled', 'enabled', 'deployment', 'switch'),
-      f('approval.pendingTtlMs', 'evolution-approval.pendingTtlMs', 'pendingTtlMs', 'deployment', 'number', { unit: '毫秒' }),
-      f('approval.approvalConfirm', 'approvalConfirm', 'approvalConfirm', 'write-caps', 'select', { values: ['auto', 'ask'], valueCopyKey: 'approvalConfirm' }),
+      f('evolution-approval.enabled', 'evolution-approval.enabled', 'enabled', 'deployment', 'switch'),
+      f('evolution-approval.pendingTtlMs', 'evolution-approval.pendingTtlMs', 'pendingTtlMs', 'deployment', 'number', { unit: '毫秒' }),
+      f('evolution-approval.approvalConfirm', 'approvalConfirm', 'approvalConfirm', 'write-caps', 'select', { values: ['auto', 'ask'], valueCopyKey: 'approvalConfirm' }),
     ],
   },
   {

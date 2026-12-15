@@ -68,8 +68,8 @@ export const WRITE_CONFIG_DEFAULTS = {
   'skill-authoring.skillWriteConfirm': 'auto',
   'skill-authoring.skillWriteConfirmTimeoutSeconds': 120,
   'curator.protectedSkillNames': [] as string[],
-  'approval.enabled': false,
-  'approval.stageForeground': true,
+  'evolution-approval.enabled': false,
+  'evolution-approval.stageForeground': true,
   'review.analyzers.threat.enabled': true,
   'review.analyzers.threat.maxScanChars': 65_536,
   'review.analyzers.threat.threatExemptLabels': [] as string[],
@@ -137,14 +137,14 @@ export interface ApprovalSettings {
 
 export function readApprovalSettings(config: ConfigPort | undefined): ApprovalSettings {
   return {
-    enabled: cfgBool(config, 'approval.enabled', WRITE_CONFIG_DEFAULTS['approval.enabled']),
-    stageForeground: cfgBool(config, 'approval.stageForeground', WRITE_CONFIG_DEFAULTS['approval.stageForeground']),
+    enabled: cfgBool(config, 'evolution-approval.enabled', WRITE_CONFIG_DEFAULTS['evolution-approval.enabled']),
+    stageForeground: cfgBool(config, 'evolution-approval.stageForeground', WRITE_CONFIG_DEFAULTS['evolution-approval.stageForeground']),
   }
 }
 
 /**
  * ApprovalGate truth table (28 §5.5): `!enabled` → auto; session policy `never` → auto;
- * `background_review` or `approval.stageForeground` → stage (propose); otherwise auto.
+ * `background_review` or `evolution-approval.stageForeground` → stage (propose); otherwise auto.
  * @param config - live config port.
  * @param input - request origin and optional session policy.
  * @returns true when the plan must be staged with `home.propose`.

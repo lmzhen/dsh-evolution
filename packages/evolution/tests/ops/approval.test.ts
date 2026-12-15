@@ -36,11 +36,11 @@ test('settings: live approval.* config; legacy approvalConfirm=timeout maps to a
       const svc = new ApprovalService(fixture.host, { now: fixture.host.now })
       assert.deepEqual(svc.settings(), { enabled: false, stageForeground: true, pendingTtlMs: 0, approvalConfirm: 'auto' })
       assert.equal(svc.enabled, false)
-      fixture.config.approval = { enabled: true, stageForeground: false, pendingTtlMs: 1500, approvalConfirm: 'timeout' }
+      fixture.config['evolution-approval'] = { enabled: true, stageForeground: false, pendingTtlMs: 1500, approvalConfirm: 'timeout' }
       assert.deepEqual(svc.settings(), { enabled: true, stageForeground: false, pendingTtlMs: 1500, approvalConfirm: 'ask' })
       assert.equal(svc.ttlMs, 1500)
       assert.equal(svc.stageForeground, false)
-      fixture.config.approval = { pendingTtlMs: -5 }
+      fixture.config['evolution-approval'] = { pendingTtlMs: -5 }
       assert.equal(svc.ttlMs, 0)
     } finally {
       await fixture.close()
@@ -49,7 +49,7 @@ test('settings: live approval.* config; legacy approvalConfirm=timeout maps to a
 })
 
 test('pending list + UI row: summary, full FileDiff preview, risk (approval/background), expiry, valid actions; read-only list never sweeps', async () => {
-  const f = await makeFixture({ config: { approval: { enabled: true, stageForeground: true } } })
+  const f = await makeFixture({ config: { 'evolution-approval': { enabled: true, stageForeground: true } } })
   try {
     f.setNow(NOW)
     await pendingCreate(f, 'new-skill')
@@ -89,7 +89,7 @@ test('pending list + UI row: summary, full FileDiff preview, risk (approval/back
 })
 
 test('approve: home.decide applies the plan, observeTxWrites records evidence for the PLAN actor, second approve is idempotent (no second tx)', async () => {
-  const f = await makeFixture({ config: { approval: { enabled: true, stageForeground: true } } })
+  const f = await makeFixture({ config: { 'evolution-approval': { enabled: true, stageForeground: true } } })
   try {
     f.setNow(NOW)
     const plan = await pendingCreate(f, 'new-skill')
@@ -129,7 +129,7 @@ test('approve: home.decide applies the plan, observeTxWrites records evidence fo
 })
 
 test('TTL: pendingTtlMs closes overdue proposals as rejected WITHOUT executing; approve/expire report PROPOSAL_EXPIRED', async () => {
-  const f = await makeFixture({ config: { approval: { enabled: true, stageForeground: true, pendingTtlMs: 1000 } } })
+  const f = await makeFixture({ config: { 'evolution-approval': { enabled: true, stageForeground: true, pendingTtlMs: 1000 } } })
   try {
     f.setNow(NOW)
     const plan = await pendingCreate(f, 'expired-skill')
@@ -151,7 +151,7 @@ test('TTL: pendingTtlMs closes overdue proposals as rejected WITHOUT executing; 
     assert.equal(proposal?.status, 'rejected')
     assert.equal(proposal?.reason, 'ttl_expired')
     // An explicit sweep closes the rest; repeat sweeps are empty.
-    const f2 = await makeFixture({ config: { approval: { enabled: true, stageForeground: true, pendingTtlMs: 1000 } } })
+    const f2 = await makeFixture({ config: { 'evolution-approval': { enabled: true, stageForeground: true, pendingTtlMs: 1000 } } })
     try {
       f2.setNow(NOW)
       await pendingCreate(f2, 'sweep-a')
@@ -164,7 +164,7 @@ test('TTL: pendingTtlMs closes overdue proposals as rejected WITHOUT executing; 
       assert.equal(f2.skill.read('sweep-a'), null)
       assert.equal(f2.skill.read('sweep-b'), null)
       // TTL=0 disables expiry entirely.
-      f2.config.approval = { enabled: true, stageForeground: true, pendingTtlMs: 0 }
+      f2.config['evolution-approval'] = { enabled: true, stageForeground: true, pendingTtlMs: 0 }
       assert.deepEqual((await svc2.expire()).expired, [])
     } finally {
       await f2.close()
@@ -175,7 +175,7 @@ test('TTL: pendingTtlMs closes overdue proposals as rejected WITHOUT executing; 
 })
 
 test('reject/cancel: home.decide transitions, idempotent repeats, never execute; unknown ids are typed', async () => {
-  const f = await makeFixture({ config: { approval: { enabled: true, stageForeground: true } } })
+  const f = await makeFixture({ config: { 'evolution-approval': { enabled: true, stageForeground: true } } })
   try {
     f.setNow(NOW)
     await pendingCreate(f, 'reject-me')
@@ -214,7 +214,7 @@ test('reject/cancel: home.decide transitions, idempotent repeats, never execute;
 })
 
 test('stale: a plan whose target changed after staging reports PROPOSAL_STALE (staleCode from the validator), marks the proposal stale and applies nothing', async () => {
-  const f = await makeFixture({ config: { approval: { enabled: true, stageForeground: true } } })
+  const f = await makeFixture({ config: { 'evolution-approval': { enabled: true, stageForeground: true } } })
   try {
     f.setNow(NOW)
     await rawWrite(f, 'skills/alpha/SKILL.md', skillMd('alpha', 'Original body.'))
@@ -253,7 +253,7 @@ test('stale: a plan whose target changed after staging reports PROPOSAL_STALE (s
 })
 
 test('risk model reads current protection: a pin marker added after staging raises the risk and the approve is refused as PROTECTED', async () => {
-  const f = await makeFixture({ config: { approval: { enabled: true, stageForeground: true } } })
+  const f = await makeFixture({ config: { 'evolution-approval': { enabled: true, stageForeground: true } } })
   try {
     f.setNow(NOW)
     await rawWrite(f, 'skills/alpha/SKILL.md', skillMd('alpha', 'Original body.'))
@@ -299,7 +299,7 @@ test('approval off by default: auto writes apply directly (no pending row); an e
 })
 
 test('operator guard (G8-2): model/non-operator actors can never approve/reject/cancel, the proposal stays pending with no side effect; USER/SYSTEM are allowed and idempotent approve is preserved', async () => {
-  const f = await makeFixture({ config: { approval: { enabled: true, stageForeground: true } } })
+  const f = await makeFixture({ config: { 'evolution-approval': { enabled: true, stageForeground: true } } })
   try {
     f.setNow(NOW)
     await pendingCreate(f, 'guarded-skill')

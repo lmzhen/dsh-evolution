@@ -55,7 +55,7 @@ const PACKAGES = ['evolution', 'evolution-all', 'evolution-host']
 const CLIENT_INJECT = ['@deepseek-ai/dsh-client-ui-sidebar', '@deepseek-ai/dsh-client-ui-layout', '@deepseek-ai/dsh-client-locale', '@deepseek-ai/dsh-client-ui-renderer', '@deepseek-ai/dsh-api-session-controller']
 /** rc.2 packages the family may depend on / value-import: 8 host/neutral packages + client inject list above. */
 const PLATFORM_PACKAGES = ['@deepseek-ai/dsh-atomic-write', '@deepseek-ai/dsh-home-paths', '@deepseek-ai/dsh-config-editor', '@deepseek-ai/dsh-settings', '@deepseek-ai/dsh-error', '@deepseek-ai/dsh-app-boot', '@deepseek-ai/dsh-skill', '@deepseek-ai/cordis', '@deepseek-ai/schemastery']
-const EXPECTED_INSTALL = { runtime: ['all', 'host'], memory: ['all', 'host'], skills: ['all', 'host'], 'skill-authoring': ['all'], 'skill-search': ['all'], 'skill-health': ['all'], review: ['all', 'host'], approval: ['all', 'host'], curator: ['all', 'host'], merge: ['all', 'host'], maintenance: ['all', 'host'], ui: ['all'] }
+const EXPECTED_INSTALL = { runtime: ['all', 'host'], memory: ['all', 'host'], skills: ['all', 'host'], 'skill-authoring': ['all'], 'skill-search': ['all'], 'skill-health': ['all'], review: ['all', 'host'], 'evolution-approval': ['all', 'host'], curator: ['all', 'host'], merge: ['all', 'host'], maintenance: ['all', 'host'], ui: ['all'] }
 const EXPECTED_TOOLS = { memory: 'memory', 'skill-authoring': 'skill_manage', 'skill-search': 'skill_search', merge: 'merge_stage', maintenance: 'maintenance_probe' }
 const TOOL_NAMES = ['memory', 'skill_manage', 'skill_search', 'maintenance_probe', 'merge_stage']
 const ROW_MODULE = { ui: FAMILY.evolution, runtime: `${FAMILY.evolution}/runtime` }

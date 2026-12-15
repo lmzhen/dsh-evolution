@@ -5,7 +5,7 @@ dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，
 - **运行时可用的路径**：由 row 装配并由命令/工具/路由/查询直接触发的行为。本文标为“可用”。
 - **仅服务/测试层可用**：领域逻辑与测试已存在，但宿主事件、模型或子代理端口尚未接线。调用时返回明确的 typed 错误或空结果，不会伪造成功。汇总见[尚未接通的功能](#尚未接通的功能)。
 
-写操作都经过同一条 `TxPlan → apply` 写链；需要人审或延迟决策的写入落 `proposal` 表，等待 `/evolution approve` 或工作台。审批默认关闭，所以下文“默认直接写”指 `approval.enabled=false`。
+写操作都经过同一条 `TxPlan → apply` 写链；需要人审或延迟决策的写入落 `proposal` 表，等待 `/evolution approve` 或工作台。审批默认关闭，所以下文“默认直接写”指 `evolution-approval.enabled=false`。
 
 ### 能力状态总表
 
@@ -19,7 +19,7 @@ dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，
 | 复核/反馈 | `skill_manage feedback`、`review.view` 分析器、`/evolution replay` | 自动 `turnEnd` 触发、`review.run()`、`/evolution review|learn` 注入、Aux/PTC 适配 |
 | 合并 | 确定性 `merge scan/candidates` 读模型、`merge undo`（已有合并事务）、`merge_stage` 工具 | `merge pair`/作者（live-parent）、AuxModel 复核、待批合并生成 |
 | 整理 | `/evolution curator run|pause|resume|status|report|scope`、`curator.*` ops、`mutations` | 自动定时器、LLM 提名 |
-| 审批 | `approval.enabled`、`pending/approve/reject`、`pending/view/preview`、工作台待批 | `release`/`restage`（typed 拒绝，旧 lease 已删） |
+| 审批 | `evolution-approval.enabled`、`pending/approve/reject`、`pending/view/preview`、工作台待批 | `release`/`restage`（typed 拒绝，旧 lease 已删） |
 | 学习图 | `/graph`、`detail`、`edit`、`delete` | 图数据无持久化（每次读 DB） |
 | 诊断 | `/evolution doctor`、`params`、`diagnostics.view` | `lock`/`host` 事实为 `unknown` |
 | 工作台/设置 | 客户端代码、构建产物、纯逻辑测试 | 真实浏览器/宿主渲染、`configForms` 实写、locale 注册 |
@@ -40,7 +40,7 @@ dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，
 
 **批与冲突**：一次调用可带 `operations[]`（1–64 项）原子执行；`add` 去重后为空时返回 `NOOP`（不写事务）；`replace`/`remove` 用 `old_text` 匹配唯一条目，找不到或不唯一是 `PLAN_INVALID`；`facts`/`content` 两者非空且不同直接拒绝。外部直接改 `MEMORY.md` 会在同步时导入为 external 版本或报冲突（`MEMORY_DRIFT`/`MEMORY_OVERSIZE` 等见 [errors.md](errors.md)）。
 
-**审批**：`approval.enabled=true` 且 `stageForeground` 未关时，前台 memory 写入落待批，返回 `pending_id`；批准时才应用存储的计划。
+**审批**：`evolution-approval.enabled=true` 且 `stageForeground` 未关时，前台 memory 写入落待批，返回 `pending_id`；批准时才应用存储的计划。
 
 ## 技能与技能库
 
@@ -226,10 +226,10 @@ dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，
 
 | 通道 | 配置 | 作用范围 |
 |---|---|---|
-| 普通写入审批 | `approval.enabled`（默认 false）、`approval.stageForeground`（默认 true）、`approval.pendingTtlMs`（默认 0） | 可暂存的 memory/skill 写入与 `/graph` 写入；`stageForeground=false` 时只拦后台写入 |
+| 普通写入审批 | `evolution-approval.enabled`（默认 false）、`evolution-approval.stageForeground`（默认 true）、`evolution-approval.pendingTtlMs`（默认 0） | 可暂存的 memory/skill 写入与 `/graph` 写入；`stageForeground=false` 时只拦后台写入 |
 | 技能写入确认 | `skill-authoring.skillWriteConfirm`（`auto|ask|timeout`，默认 auto）、`skillWriteConfirmTimeoutSeconds`（默认 120） | 前台 create 与裸 delete 的即时确认；与待批队列独立 |
 | 合并审批 | `merge.mergeApproval`（默认 false） | 合并记录是否进入待批 |
-| 工作台二次确认 | `approval.approvalConfirm`（`auto|ask`，默认 auto） | UI 批准前是否再确认一次；命令与路由直接决定 |
+| 工作台二次确认 | `evolution-approval.approvalConfirm`（`auto|ask`，默认 auto） | UI 批准前是否再确认一次；命令与路由直接决定 |
 
 **Proposal 模型**：待批不是独立队列，就是 kernel `proposal` 表（`home.propose`）。`approve` 只应用已经存储的计划并重新校验输入/策略，不接受调用方另传计划；过期（`pendingTtlMs>0` 且 `createdAt+ttl < now`）的待批按拒绝关闭、不执行；`applicable=false`（只读/owner-gap）只能 reject/cancel。状态为 `pending|applied|stale|rejected|cancelled`，没有持久 `approved`/`executing`。
 
@@ -298,7 +298,7 @@ dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，
 | 引用/闭包 | `restructure`/`extract`/merge/consolidate、支撑文件 | `SUPPORT_CHANGED`/`EXTRACT_*`/`TARGET_CONTENT_LOST` | 结构变更类写入 |
 | 目标策略 | merge 计划 | `TARGET_MISSING`/`TARGET_TAKEN`/`TARGET_*` | merge |
 | 工具确认 | 前台 `create` 与裸 `delete` | `SKILL_CONFIRM_DECLINED`/`TIMED_OUT`；不可用则放行 + 警告 | `skill_manage` |
-| 审批 | `approval.enabled` 且来源/`stageForeground` 命中 | 落待批（`pending`/`pending_id`），非错误 | memory/skill/图写入；`extract` 两步 |
+| 审批 | `evolution-approval.enabled` 且来源/`stageForeground` 命中 | 落待批（`pending`/`pending_id`），非错误 | memory/skill/图写入；`extract` 两步 |
 | 提交与物化 | `apply` 事务 + 物化 | 物化失败为警告 + dirty/heal；不推翻 DB | 全部写入 |
 
 补充规则：

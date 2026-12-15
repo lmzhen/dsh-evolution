@@ -601,7 +601,7 @@ test('registration: registerWriteHandlers refuses a second registration and keep
 })
 
 test('approval truth table (DCR-G1b-15): sessionPolicy never is an explicit user opt-out; extract resume honors it', () => {
-  const on = createConfigPort({ 'approval.enabled': true })
+  const on = createConfigPort({ 'evolution-approval.enabled': true })
   assert.equal(requiresApprovalForExtract(on, {}), true)
   assert.equal(requiresApprovalForExtract(on, { sessionPolicy: 'ask' }), true)
   assert.equal(requiresApprovalForExtract(on, { sessionPolicy: 'never' }), false)

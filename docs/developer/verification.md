@@ -136,7 +136,7 @@
 | 威胁配置 key 不一致 | 运行时读 `review.analyzers.threat.enabled`/`.maxScanChars`/`.threatExemptLabels`（exemptLabels 有别名回退）；`PARAM_CATALOG` 里旧 `evolution-threat.enabled`/`maxScanChars` 的目标写作 `review.threat.*`，这两个 key 运行时未读取 | 部署写 `review.analyzers.threat.*`（生成 patch 即此形）；是否统一 key 或补别名待 G5/DCR；文档已注明 |
 | `memory.maxConsolidationFailures` | 在 `PARAM_CATALOG` 与 E3 设置卡声明，1.0 运行时无读取点 | 设置不改变行为；旧“合并失败重试”语义未实现；G5 前决定接线或标退役 |
 | `curator.protectedSkillNames` vs `skills.protectedSkillNames` | 生效源是 `curator.protectedSkillNames`；目录目标为 `skills.protectedSkillNames`（迁移别名，兜底读取） | 用户写 `curator.protectedSkillNames`；统一键名待 DCR |
-| `approval.approvalConfirm` | 由 `ApprovalService.settings()` 读取并供工作台二次确认；命令/路由批准不二次确认；服务层另有操作员守卫（G8-2） | 文档已写明；如需命令也确认，新增通道需 DCR |
+| `evolution-approval.approvalConfirm` | 由 `ApprovalService.settings()` 读取并供工作台二次确认；命令/路由批准不二次确认；服务层另有操作员守卫（G8-2） | 文档已写明；如需命令也确认，新增通道需 DCR |
 | 36 extras | 26 个目标 key 已声明（覆盖 36 个旧 extra 字段），但无完整 row Config schema 与消费者清单；discovery 生成/卡片/裁剪字段大多未接线 | G4/G5 待补；不伪造行为（G8-13 技术债） |
 | `history.stats` | 旧 D12 映射到 `overview`；旧 usage/feedback 全量聚合字段未含 | DCR-G3-4/`35` G8-13 记录；G4/G5 评估是否补 op |
 | `skill-health` 行 | 出厂 `disabled:true`；`/evolution skills health`/`skillHealth.rows` 走运行时 `HealthService` 兜底 | 不把该行当必需；启用行才会挂独立服务/workbench health 入口 |

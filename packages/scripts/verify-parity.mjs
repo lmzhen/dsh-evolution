@@ -69,8 +69,8 @@ const PARAM_RETIRED = new Set(['evolution-state.provider', 'evolution-review.ski
 const MERGED_TARGETS = new Set(['skills.root', 'review.threat.threatExemptLabels'])
 /** 41 old row/config switches → 1.0 target config key (+ shipped default). Deleted: null target + replacement probe. */
 const SWITCHES = [
-  ['evolution-approval.enabled', 'approval.enabled', false, 'G4'], ['evolution-approval.stageForeground', 'approval.stageForeground', true, 'G4'],
-  ['evolution-approval.pendingTtlMs', 'approval.pendingTtlMs', null, 'G3'], ['evolution-approval.approvalConfirm', 'approval.approvalConfirm', null, 'G3'],
+  ['evolution-approval.enabled', 'evolution-approval.enabled', false, 'G4'], ['evolution-approval.stageForeground', 'evolution-approval.stageForeground', true, 'G4'],
+  ['evolution-approval.pendingTtlMs', 'evolution-approval.pendingTtlMs', null, 'G3'], ['evolution-approval.approvalConfirm', 'evolution-approval.approvalConfirm', null, 'G3'],
   ['evolution-threat.enabled', 'review.analyzers.threat.enabled', true, 'G4'], ['evolution-threat.maxScanChars', 'review.threat.maxScanChars', null, 'G3'], ['evolution-threat.threatExemptLabels', 'review.threat.threatExemptLabels', null, 'G3'],
   ['evolution-curator.enabled', 'curator.enabled', true, 'G4'], ['evolution-curator.autoStart', 'curator.autoStart', null, 'G3'],
   ['evolution-review.reviewEnabled', 'review.reviewEnabled', true, 'G4'], ['evolution-review.reviewMode', 'review.reviewMode', 'aux', 'G4'], ['evolution-review.sessionScoped', 'review.sessionScoped', true, 'G4'], ['evolution-review.reviewWakeInject', 'review.reviewWakeInject', null, 'G3'], ['evolution-review.reviewNotice', 'review.reviewNotice', null, 'G3'],
@@ -97,7 +97,7 @@ const EXTRAS = [
   ['evolution-merge.mergeModelsRoot', null, { marker: 'mergeModelsRoot' }],
 ]
 const LEGACY_ERROR_CODES = Array.from({ length: 26 }, (_, i) => `E-${301 + i}`)
-const OLD_CARDS = { 'evolution-approval': 'approval', 'evolution-commands': 'maintenance', 'evolution-curator': 'curator', 'evolution-merge': 'merge', 'evolution-review': 'review', 'memory-files': 'memory', 'tool-memory': 'memory', 'tool-skill-manage': 'skill-authoring' }
+const OLD_CARDS = { 'evolution-approval': 'evolution-approval', 'evolution-commands': 'maintenance', 'evolution-curator': 'curator', 'evolution-merge': 'merge', 'evolution-review': 'review', 'memory-files': 'memory', 'tool-memory': 'memory', 'tool-skill-manage': 'skill-authoring' }
 /**
  * C1 §F7–F12 workbench functions → 1.0 view ids. The 1.0 client restructures the old 5-tab
  * workbench into a 10-view left nav (overview, skills, memory, review, approval, merge, curator,
@@ -108,8 +108,8 @@ const OLD_CARDS = { 'evolution-approval': 'approval', 'evolution-commands': 'mai
 const WORKBENCH_EQUIV = [
   ['history', ['skills', 'skill-detail']], ['data', ['overview']], ['pending', ['approval']], ['merge', ['merge']], ['health', ['health']],
 ]
-const EXPECTED_INSTALL = { runtime: ['all', 'host'], memory: ['all', 'host'], skills: ['all', 'host'], 'skill-authoring': ['all'], 'skill-search': ['all'], 'skill-health': ['all'], review: ['all', 'host'], approval: ['all', 'host'], curator: ['all', 'host'], merge: ['all', 'host'], maintenance: ['all', 'host'], ui: ['all'] }
-const CORE_DEFAULTS = { 'runtime.commands.enabled': true, 'memory.files.enabled': true, 'memory.modelTool': { all: true, host: false }, 'skills.usage.enabled': true, 'skills.usage.sessionScoped': true, 'skills.catalog.enabled': { all: true, host: false }, 'skill-search.searchEnabled': true, 'skill-search.mode': 'off', 'review.sessionScoped': true, 'review.reviewMode': 'aux', 'review.reviewEnabled': true, 'review.analyzers.threat.enabled': true, 'review.analyzers.feedback.enabled': true, 'review.analyzers.learningGraph.enabled': true, 'review.analyzers.replay.enabled': true, 'review.activity.enabled': true, 'approval.enabled': false, 'approval.stageForeground': true, 'curator.enabled': true, 'ui.mergePanel.enabled': true }
+const EXPECTED_INSTALL = { runtime: ['all', 'host'], memory: ['all', 'host'], skills: ['all', 'host'], 'skill-authoring': ['all'], 'skill-search': ['all'], 'skill-health': ['all'], review: ['all', 'host'], 'evolution-approval': ['all', 'host'], curator: ['all', 'host'], merge: ['all', 'host'], maintenance: ['all', 'host'], ui: ['all'] }
+const CORE_DEFAULTS = { 'runtime.commands.enabled': true, 'memory.files.enabled': true, 'memory.modelTool': { all: true, host: false }, 'skills.usage.enabled': true, 'skills.usage.sessionScoped': true, 'skills.catalog.enabled': { all: true, host: false }, 'skill-search.searchEnabled': true, 'skill-search.mode': 'off', 'review.sessionScoped': true, 'review.reviewMode': 'aux', 'review.reviewEnabled': true, 'review.analyzers.threat.enabled': true, 'review.analyzers.feedback.enabled': true, 'review.analyzers.learningGraph.enabled': true, 'review.analyzers.replay.enabled': true, 'review.activity.enabled': true, 'evolution-approval.enabled': false, 'evolution-approval.stageForeground': true, 'curator.enabled': true, 'ui.mergePanel.enabled': true }
 
 /* ------------------------- 35 / G8-1: frozen registry identity ------------------------- */
 /**
@@ -120,7 +120,7 @@ const CORE_DEFAULTS = { 'runtime.commands.enabled': true, 'memory.files.enabled'
  * same change as any registry edit (new C1/C2 requirement, renames, retirement).
  */
 const EXPECTED_REQUIREMENTS = 360
-const EXPECTED_IDS_SHA256 = '7cbcd7cac4998782752f5268cc2763fc6fc78678fcacf2cfd5194bcdee29d60d'
+const EXPECTED_IDS_SHA256 = '0020dbce1216a0e21eb5ec6a003f69a22d255b86f6105160994876dc9ef0d287'
 function registryIdentity() {
   const ids = []
   for (const id of C1_COMMANDS) ids.push(`C1.commands.${id}`)
@@ -586,7 +586,7 @@ async function main() {
       const cardList = caps.CARDS ?? contract?.CARDS
       const paramsText = texts.get('client/settings/params.ts') ?? ''
       const cardPairs = [...paramsText.matchAll(/row:\s*'([^']+)',\s*oldNamespaces:\s*\[([^\]]*)\]/g)].map((m) => ({ row: m[1], old: [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]) }))
-      const WANT_CARD_OLD = { approval: ['evolution-approval'], merge: ['evolution-merge'], 'skill-authoring': ['tool-skill-manage', 'evolution-skills'], curator: ['evolution-curator'], maintenance: ['evolution-commands'], review: ['evolution-review'], memory: ['memory-files', 'tool-memory'] }
+      const WANT_CARD_OLD = { 'evolution-approval': ['evolution-approval'], merge: ['evolution-merge'], 'skill-authoring': ['tool-skill-manage', 'evolution-skills'], curator: ['evolution-curator'], maintenance: ['evolution-commands'], review: ['evolution-review'], memory: ['memory-files', 'tool-memory'] }
       if (oldCards !== null && oldCards !== undefined) {
         const bad = Object.entries(OLD_CARDS).filter(([old, want]) => oldCards[old] !== want)
         const distinct = new Set(Object.values(oldCards))

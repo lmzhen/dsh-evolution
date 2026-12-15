@@ -57,7 +57,7 @@
 | `review.analyzers.feedback.enabled` / `.path` / `.qualityWarnThreshold` | `review` 行 config 的 `analyzers.feedback.*` |
 | `review.analyzers.learningGraph.enabled` / `review.analyzers.replay.enabled` / `.maxPlans` / `.weights` | `review` 行 config 的 `analyzers.learningGraph.*` / `analyzers.replay.*` |
 | `review.activity.enabled` / `.maxItems` | `review` 行 config 的 `activity.*` |
-| `approval.enabled` / `approval.stageForeground` / `approval.pendingTtlMs` / `approval.approvalConfirm` | `approval` 行 config 下的同名扁平字段 |
+| `evolution-approval.enabled` / `evolution-approval.stageForeground` / `evolution-approval.pendingTtlMs` / `evolution-approval.approvalConfirm` | `approval` 行 config 下的同名扁平字段 |
 | `curator.curatorIntervalHours` / `curator.staleAfterDays` / `curator.archiveAfterDays` / `curator.qualityWarnStaleAfterDays` / `curator.minIdleHours` / `curator.minIdleFailOpen` / `curator.llmReview` / `curator.curatorReviewMaxTokens` / `curator.curatorReviewTimeoutMs` / `curator.health*` / `curator.protectedSkillNames` / `curator.manageUnmanaged` / `curator.pruneBuiltins` / `curator.referencedSkillNames` / `curator.excludeSkillNames` / `curator.autoStart` / `curator.bootGraceSeconds` / `curator.curatorProvider` / `curator.curatorModel` / `curator.enabled` | `curator` 行 config 下的同名扁平字段（`enabled` 为行开关） |
 | `skill-authoring.skillContentChars` / `maxSkillFileBytes` / `maxSkillNameLength` / `maxDescriptionLength` / `descriptionStrict` / `citationPolicy` / `supportFileCharPolicy` / `skillWriteConfirm` / `skillWriteConfirmTimeoutSeconds` / `skillWriteSummaryChars` / `skillVersionKeep` / `archiveRetention` / `referenceRewrite` / `strictCrossSource` | `skill-authoring` 行 config 下的同名扁平字段 |
 | `skill-search.searchEnabled` / `mode` / `maxCards` / `tokenBudget` / `pinDomains` / `disableDomains` / `mapReferenceCwd` 等 | `skill-search` 行 config 下的同名扁平字段（多数 discovery 字段当前未接消费者） |
@@ -112,7 +112,7 @@
 | `supportFileCharPolicy` | `skill-authoring.supportFileCharPolicy` | E3 | live |
 | `skillWriteConfirm` | `skill-authoring.skillWriteConfirm` | E3 | live |
 | `skillWriteConfirmTimeoutSeconds` | `skill-authoring.skillWriteConfirmTimeoutSeconds` | E3 | live |
-| `approvalConfirm` | `approval.approvalConfirm` | E3 | live |
+| `approvalConfirm` | `evolution-approval.approvalConfirm` | E3 | live |
 
 #### memory
 
@@ -192,9 +192,9 @@
 | `threatExemptLabels` | `review.threat.threatExemptLabels` | E1 | none |
 | `evolution-threat.enabled` | `review.threat.enabled` | E2 | none |
 | `evolution-threat.maxScanChars` | `review.threat.maxScanChars` | E2 | none |
-| `evolution-approval.enabled` | `approval.enabled` | E3 | live |
-| `evolution-approval.stageForeground` | `approval.stageForeground` | E2 | none |
-| `evolution-approval.pendingTtlMs` | `approval.pendingTtlMs` | E3 | live |
+| `evolution-approval.enabled` | `evolution-approval.enabled` | E3 | live |
+| `evolution-approval.stageForeground` | `evolution-approval.stageForeground` | E2 | none |
+| `evolution-approval.pendingTtlMs` | `evolution-approval.pendingTtlMs` | E3 | live |
 | `qualityWarnThreshold` | `review.analyzers.feedback.qualityWarnThreshold` | E2 | none |
 | `replay.maxPlans` | `review.analyzers.replay.maxPlans` | E2 | none |
 | `replay.weights` | `review.analyzers.replay.weights` | E2 | none |
@@ -247,10 +247,10 @@
 
 | 组 | 设置（1.0 key） | 默认 | 说明 |
 |---|---|---|---|
-| 审批 | `approval.enabled` | false | 开启后可暂存写入进入待批 |
-| 审批 | `approval.stageForeground` | true | false 时只拦后台来源写入 |
-| 审批 | `approval.pendingTtlMs` | 0 | 0=永不过期；超时按拒绝关闭且不执行 |
-| 审批 | `approval.approvalConfirm` | auto | 工作台批准前是否二次确认；`ask` 才确认 |
+| 审批 | `evolution-approval.enabled` | false | 开启后可暂存写入进入待批 |
+| 审批 | `evolution-approval.stageForeground` | true | false 时只拦后台来源写入 |
+| 审批 | `evolution-approval.pendingTtlMs` | 0 | 0=永不过期；超时按拒绝关闭且不执行 |
+| 审批 | `evolution-approval.approvalConfirm` | auto | 工作台批准前是否二次确认；`ask` 才确认 |
 | 写入确认 | `skill-authoring.skillWriteConfirm` | auto | `auto` 直接写；`ask` 等待；`timeout` 超时取消 |
 | 写入确认 | `skill-authoring.skillWriteConfirmTimeoutSeconds` | 120 | 仅 timeout 模式 |
 | 写入上限 | `skill-authoring.skillContentChars` | 100000 | 正文硬上限；只能调低 |
@@ -300,7 +300,7 @@
 
 | 面 | 设置 | 说明 |
 |---|---|---|
-| 审批 | `approval.enabled`、`stageForeground`、`pendingTtlMs`、`approvalConfirm` | 见上；待批与计划审批只走 `proposal` 表，不建立第二套队列 |
+| 审批 | `evolution-approval.enabled`、`stageForeground`、`pendingTtlMs`、`approvalConfirm` | 见上；待批与计划审批只走 `proposal` 表，不建立第二套队列 |
 | 工具确认 | `skill-authoring.skillWriteConfirm`、`skillWriteConfirmTimeoutSeconds` | 仅前台 create 与裸 delete；无 prompt 可显示时放行 + `CONFIRM_UNAVAILABLE` 警告，不伪造确认 |
 | 合并审批 | `merge.mergeApproval` | 独立于普通审批 |
 | 威胁扫描 | `review.analyzers.threat.enabled`、`review.analyzers.threat.maxScanChars`、`review.analyzers.threat.threatExemptLabels`（别名 `review.threat.threatExemptLabels`） | 扫描写入参数/最终内容；命中 `THREAT_BLOCKED`。部署时这三项写 `review.analyzers.threat.*`；`/evolution params` 的 `evolution-threat.enabled`/`maxScanChars` 目标 key 写作 `review.threat.*`，当前运行时未读取，仅 exemptLabels 有别名回退 |
@@ -322,7 +322,7 @@
 | `memory-files.root` | `memory.root` |
 | `memory-files.providerName`、`memory.provider` | `memory.providerName`、`memory.provider`（仅内置 `files`） |
 | `memory-files.path` | 旧仅 `providerName=files`，无独立 key |
-| `evolution-approval.enabled` / `.pendingTtlMs` / `.stageForeground`、`approvalConfirm` | `approval.enabled` / `approval.pendingTtlMs` / `approval.stageForeground` / `approval.approvalConfirm` |
+| `evolution-approval.enabled` / `.pendingTtlMs` / `.stageForeground`、`approvalConfirm` | `evolution-approval.enabled` / `evolution-approval.pendingTtlMs` / `evolution-approval.stageForeground` / `evolution-approval.approvalConfirm` |
 | `skillContentChars`、`maxSkillFileBytes`、`maxSkillNameLength`、`maxDescriptionLength`、`descriptionStrict`、`strictCrossSource`、`citationPolicy`、`supportFileCharPolicy`、`skillWriteConfirm`、`skillWriteConfirmTimeoutSeconds` | `skill-authoring.*` 同名 |
 | `referenceRewrite`、`archiveRetention`、`skillVersionKeep` | `skill-authoring.*`（E2） |
 | `curatorIntervalHours`、`staleAfterDays`、`archiveAfterDays`、`qualityWarnStaleAfterDays`、`minIdleHours`、`minIdleFailOpen`、`llmReview`、`curatorReviewMaxTokens`、`curatorReviewTimeoutMs`、`healthSoftBodyTokens`、`healthSoftBodyChars`、`healthStampDensityPerKb`、`healthChurnMinPatches` | `curator.*`/`curator.*`；`qualityWarnStaleAfterDays` 归 `curator` |

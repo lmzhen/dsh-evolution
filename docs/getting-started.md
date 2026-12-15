@@ -116,7 +116,7 @@ Agent 通过 `memory` 工具写入；默认审批关闭，写入立即生效。�
 
 ### 3.4 打开审批
 
-默认 `approval.enabled=false`（直接写）。打开后，可暂存的 memory/skill 写入（含 `/graph` 写入）进入待批队列，`curator` 的归档/整理和 `merge` 的 `mergeApproval` 不走这道审批：
+默认 `evolution-approval.enabled=false`（直接写）。打开后，可暂存的 memory/skill 写入（含 `/graph` 写入）进入待批队列，`curator` 的归档/整理和 `merge` 的 `mergeApproval` 不走这道审批：
 
 ```text
 /evolution pending
@@ -124,7 +124,7 @@ Agent 通过 `memory` 工具写入；默认审批关闭，写入立即生效。�
 /evolution reject <id>
 ```
 
-`approval.pendingTtlMs` 默认为 0（永不过期）；配置非零后超时按拒绝关闭且不执行。
+`evolution-approval.pendingTtlMs` 默认为 0（永不过期）；配置非零后超时按拒绝关闭且不执行。
 
 ### 3.5 工作台与设置
 
@@ -153,7 +153,7 @@ host 中 `/evolution` 命令仍注册 29 项；但依赖模型工具或 UI 的�
 3. `/evolution params`：99 条；`/evolution params --group review` 能按组过滤；`source` 能区分 `default` 与 `row`；改一个 E3 字段（如 `reviewSkillInterval`）后来源变为 `row`（当前需在工作台/设置页实写，待真机验证；也可用部署配置写入后重启核对）。
 4. 记忆：让 Agent 记住一条事实 → 返回 `OK` 且 `entries` 包含该条（按 200 字符预览）→ `memory.view` 读到同一条；再写一条会超预算的内容，确认返回 `BUDGET_EXCEEDED` 而不是静默截断。
 5. 技能：让 Agent 创建 `release-gate` → `/evolution skill history release-gate` 出现 `create` 版本 → 让 Agent 通过平台 `skill` 工具加载 `release-gate`（加载后 `/evolution skills health`/`skills.detail` 可见 usage）→ 修改后 `/evolution skill undo release-gate` 回到上一版。
-6. 审批：打开 `approval.enabled`（部署配置/设置页）→ 再让 Agent 写一条记忆 → 返回 `pending`/`pending_id` → `/evolution pending --detail` 可见 → `/evolution approve <id>` 后写入生效；再试 `/evolution reject <id>` 不生效。
+6. 审批：打开 `evolution-approval.enabled`（部署配置/设置页）→ 再让 Agent 写一条记忆 → 返回 `pending`/`pending_id` → `/evolution pending --detail` 可见 → `/evolution approve <id>` 后写入生效；再试 `/evolution reject <id>` 不生效。
 7. 维护与整理：`/evolution maintain --facts` 有报告；`/evolution curator status` 返回暂停/计数状态；`/evolution curator run` 返回一次整理结果，`/evolution curator report` 可读。
 8. 工作台与设置页（待真机验证）：打开技能整理入口，确认 10 个视图可加载、待批/预览/重试/空态正常；在设置页改一个字段并保存，`/evolution params` 的 `source`/`value` 随之变化。
 9. 重启宿主后再查：数据仍在（`home.db` 权威）、`/evolution doctor` 计数不减；关掉宿主后 `home.lock` 可被下次启动正常获取。
@@ -162,7 +162,7 @@ host 中 `/evolution` 命令仍注册 29 项；但依赖模型工具或 UI 的�
 
 ### 部署字段与 E3 字段怎么改
 
-- **部署字段**（`skills.root`、`memory.root`、`memory.modelTool`、`skills.catalog.enabled`、`review.analyzers.*.enabled`、`approval.enabled` 等 `applies=none` 的项）：写在 profile 的 Cordis 行配置/`cordis.patch.yml`（键路径规则见 [configuration.md](configuration.md#键路径规则)），重启后生效。例如把 `skills.root` 指到 `<DSH_HOME>/evolution/skills`、把 `review.analyzers.threat.enabled` 设为 `false`、或在 `approval` 行把 `enabled: true`。改前确认键确实在运行时被读取（`review.threat.*` 两条目录名不是运行时读取名）。
+- **部署字段**（`skills.root`、`memory.root`、`memory.modelTool`、`skills.catalog.enabled`、`review.analyzers.*.enabled`、`evolution-approval.enabled` 等 `applies=none` 的项）：写在 profile 的 Cordis 行配置/`cordis.patch.yml`（键路径规则见 [configuration.md](configuration.md#键路径规则)），重启后生效。例如把 `skills.root` 指到 `<DSH_HOME>/evolution/skills`、把 `review.analyzers.threat.enabled` 设为 `false`、或在 `approval` 行把 `enabled: true`。改前确认键确实在运行时被读取（`review.threat.*` 两条目录名不是运行时读取名）。
 - **E3 字段**（44 个，`applies=live`）：在设置页/`configForms` 的用户层写入，在线生效；不写行配置默认值。`/evolution params` 可核对当前 `value` 与 `source`。
 - **安装形态字段**（`memory.modelTool`、`skills.catalog.enabled`）：由 bundle 的 per-install 默认生成（all=true，host=false）；用户显式覆盖会改变形态语义，host 上把 `catalog.enabled` 打开会让平台 `skill` 看到家族技能，通常不要这么做。
 - 改完重启后，用 `/evolution doctor` 与 `/evolution params` 确认实际读取值；配置文件与 `home.db` 不要同时手改。
@@ -181,7 +181,7 @@ host 中 `/evolution` 命令仍注册 29 项；但依赖模型工具或 UI 的�
 
 **为什么自动复盘和 curator 自动整理没有运行？** 当前运行时没有平台会话/定时器适配器，只有手动入口（`/evolution curator run`）和分析器读模型；见 [features.md](features.md#复核与反馈)。
 
-**`/evolution pending` 为空但模型说“已提交待审批”？** 检查是否开了 `approval.enabled`，或写入来自 curator/merge 的独立通道；`approval.stageForeground=true` 时前台写入才进入普通待批。
+**`/evolution pending` 为空但模型说“已提交待审批”？** 检查是否开了 `evolution-approval.enabled`，或写入来自 curator/merge 的独立通道；`evolution-approval.stageForeground=true` 时前台写入才进入普通待批。
 
 **数据在哪？** 权威是 `<DSH_HOME>/evolution/home.db`；技能物化在 `<DSH_HOME>/evolution/skills/`，记忆物化默认在 `<DSH_HOME>/memories/`。不要在宿主运行时直接改 `home.db`；外部改技能/记忆文件会被导入为 external 版本或报告冲突。备份与恢复见 [security-and-operations.md](security-and-operations.md)。
 

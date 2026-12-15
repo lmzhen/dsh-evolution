@@ -1,5 +1,5 @@
 /**
- * `approval` capability row (all + host; `approval.enabled=false` by default = auto): the real
+ * `approval` capability row (all + host; `evolution-approval.enabled=false` by default = auto): the real
  * ApprovalService over the kernel Proposal table (10 §6.3/§6.9). There is NO second queue/lease/
  * executing state: the pending list is `home.read.listProposals`, every decision is `home.decide`,
  * TTL expiry is `home.expireProposals`, and an operator approve records write-observed evidence

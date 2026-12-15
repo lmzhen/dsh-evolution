@@ -19,9 +19,9 @@ import { makeT } from '../../src/client/i18n/index.ts'
 const t = makeT('en')
 
 test('settings: seven row cards cover the 44 E3 fields with the C2 distribution', () => {
-  assert.deepEqual(PARAM_CARDS.map(card => card.row), ['approval', 'merge', 'skill-authoring', 'curator', 'maintenance', 'review', 'memory'])
+  assert.deepEqual(PARAM_CARDS.map(card => card.row), ['evolution-approval', 'merge', 'skill-authoring', 'curator', 'maintenance', 'review', 'memory'])
   const counts = Object.fromEntries(PARAM_CARDS.map(card => [card.row, card.fields.length]))
-  assert.deepEqual(counts, { approval: 3, merge: 3, 'skill-authoring': 10, curator: 12, maintenance: 1, review: 8, memory: 7 })
+  assert.deepEqual(counts, { 'evolution-approval': 3, merge: 3, 'skill-authoring': 10, curator: 12, maintenance: 1, review: 8, memory: 7 })
   assert.equal(E3_FIELDS.length, 44)
   const controls = { number: 0, switch: 0, select: 0, text: 0 }
   for (const field of E3_FIELDS) controls[field.control] += 1
@@ -29,7 +29,7 @@ test('settings: seven row cards cover the 44 E3 fields with the C2 distribution'
   assert.equal(new Set(E3_FIELDS.map(field => field.id)).size, 44, 'canonical field ids are unique')
   assert.equal(new Set(E3_FIELDS.map(field => field.copyKey)).size, 44, 'copy keys are unique')
   // Old settings namespaces per card (for the legacy note and the migration mapping).
-  assert.deepEqual(cardOf('approval')?.oldNamespaces, ['evolution-approval'])
+  assert.deepEqual(cardOf('evolution-approval')?.oldNamespaces, ['evolution-approval'])
   assert.deepEqual(cardOf('review')?.oldNamespaces, ['evolution-review'])
   assert.deepEqual(cardOf('memory')?.oldNamespaces, ['memory-files', 'tool-memory'])
   assert.deepEqual(cardOf('skill-authoring')?.oldNamespaces, ['tool-skill-manage', 'evolution-skills'])
@@ -118,16 +118,16 @@ test('settings: validation refuses empty/non-numeric numbers, out-of-set selects
   assert.equal(invalidReason('en', t, archive, '45', '45', stale), null)
   assert.equal(invalidReason('en', t, archive, '60', '45', stale), null)
   assert.equal(invalidReason('en', t, stale, '45', undefined, undefined), null)
-  const confirm = E3_FIELDS.find(entry => entry.id === 'approval.approvalConfirm')!
+  const confirm = E3_FIELDS.find(entry => entry.id === 'evolution-approval.approvalConfirm')!
   assert.equal(invalidReason('en', t, confirm, 'auto', undefined, undefined), null)
   assert.equal(invalidReason('en', t, confirm, 'timeout', undefined, undefined), t('settings.invalidSelect'))
-  const flag = E3_FIELDS.find(entry => entry.id === 'approval.enabled')!
+  const flag = E3_FIELDS.find(entry => entry.id === 'evolution-approval.enabled')!
   assert.equal(invalidReason('en', t, flag, 'true', undefined, undefined), null)
   assert.equal(invalidReason('en', t, flag, 'false', undefined, undefined), null)
 })
 
 test('settings: parseFor / effectiveValue / isOverridden / ops speak the relative configForms vocabulary', () => {
-  const ttl = E3_FIELDS.find(entry => entry.id === 'approval.pendingTtlMs')!
+  const ttl = E3_FIELDS.find(entry => entry.id === 'evolution-approval.pendingTtlMs')!
   assert.equal(fieldKeyOf(ttl), 'pendingTtlMs')
   assert.equal(parseFor('switch', 'true'), true)
   assert.equal(parseFor('switch', 'false'), false)
@@ -151,7 +151,7 @@ test('settings: cards group by task in the old order and every card title/hint h
   assert.deepEqual([...SETTINGS_GROUP_ORDER], ['write', 'organize', 'memory'])
   const groups = groupCards()
   assert.deepEqual(groups.map(group => group.group), ['write', 'organize', 'memory'])
-  assert.deepEqual(groups[0]!.cards.map(card => card.row), ['approval', 'merge', 'skill-authoring'])
+  assert.deepEqual(groups[0]!.cards.map(card => card.row), ['evolution-approval', 'merge', 'skill-authoring'])
   assert.deepEqual(groups[1]!.cards.map(card => card.row), ['curator', 'maintenance'])
   assert.deepEqual(groups[2]!.cards.map(card => card.row), ['review', 'memory'])
   for (const card of PARAM_CARDS) {
