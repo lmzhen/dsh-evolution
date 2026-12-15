@@ -264,7 +264,7 @@ function main() {
         const client = readFileSync(join(pkgDir, 'lib', 'client.js'), 'utf8')
         if (!client.includes('window.__ModuleLoader__.load(') || !client.includes(`id: ${JSON.stringify(`${args.scope}/dsh-evolution`)}`)) add('AUDIT_CLIENT', `${item.tarball}: lib/client.js is not wrapped for ${args.scope}/dsh-evolution`)
       }
-      for (const target of ['.', './runtime', './client', './migrate', ...['memory', 'skills', 'skill-authoring', 'skill-search', 'skill-health', 'review', 'approval', 'curator', 'merge', 'maintenance'].map((row) => `./rows/${row}`)]) {
+      for (const target of ['.', './runtime', './client', './migrate', ...['memory', 'skills', 'skill-authoring', 'skill-search', 'skill-health', 'review', 'evolution-approval', 'curator', 'merge', 'maintenance'].map((row) => `./rows/${row}`)]) {
         const exp = manifest.exports?.[target]
         const file = typeof exp === 'string' ? exp : exp?.default
         if (typeof file !== 'string' || !existsSync(join(pkgDir, file.slice(2)))) add('AUDIT_EXPORT', `${item.tarball}: export ${target} target missing (${String(file)})`)
