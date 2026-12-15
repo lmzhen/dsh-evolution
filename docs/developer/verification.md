@@ -14,10 +14,10 @@
 | 项 | 结果 | 来源 |
 |---|---|---|
 | 全量测试（Node 26.4.0，当前 Web 宿主版本，含 `35` 修复的当前树） | **518/518 pass**，0 fail；约 181s（与门禁并行时） | 本轮实测（`node --test "packages/evolution/tests/**/*.test.ts"`） |
-| 全量测试（Node 24.22.3，`636e04f3d`） | 497/497（73 specs 之前的 69 specs） | `35` 独立复核（双 Node 各 165.8s）；**当前含修复的树未重跑 Node 24.22.3** |
-| 测试规模 | 73 specs、506 声明的测试、22,032 非空行、最大 spec 986 行 | `verify-budget --json`（当前树） |
+| 全量测试（Node 24.22.3，当前树） | **518/518 pass**，0 fail；约 170.7s | `37` 独立复核（Node24 170.7s；`35` 基线 497/497） |
+| 测试规模 | 73 specs、518 声明的测试、22,032 非空行、最大 spec 986 行 | `verify-budget --json`（当前树） |
 | 测试目录 | `tests/{client,curator,domain,kernel,merge,migrate,ops,platform,review,rows}` | 目录清单 |
-| overlay 严格 `tsc -b --force` | exit 0、0 错误、53.1s（`636e04f3d`，`35` 独立确认） | `35` §0；**含 `35` 修复的当前树未重跑 overlay tsc**（client/domain/scripts 有改动；提交前必须重跑） |
+| overlay 严格 `tsc -b --force` | exit 0、0 错误、约 48–54s（当前树，`37` 独立 54.3s） | `37` §1；Round 9/10 已重跑 |
 | 构建 | `build-lib`（gen → tsc 3 项目 → tsdown → client）、`lib/client.js` 包络冒烟通过（Round 7/8 记录） | lab `g4-build`；`35` 未独立重跑 `prepare-release`/tarball |
 | 发布 tarball | `prepare-release --scope @lmzhen --version 1.0.0` 审计 0 违例；隔离 profile 安装后 `--dump-config` 合成 all 12 行 / host 8 行（Round 7/8 记录） | lab `g4-build`；**非**真实宿主/registry；`35` 列为覆盖缺口 |
 
@@ -50,7 +50,7 @@
 | packages | 3 | 3 | 0 | ok |
 | violations / cannotDecide / pending | 0 / 0 / 无 | — | — | exit 0 |
 
-相对 `35` 复核的 `636e04f3d` 数字：domain 21,727→21,800、client 6,639→6,911、maxFile 599→580、tests 497→506 声明、tests 行 21,034→22,032、scripts 5,754→7,222、total 40,368→40,947；kernel/shared/platform/rows/migrate 不变。`35` 的 G8-5 余量告警部分缓解：maxFile 从 1 行余量到 20 行（`curator` 拆 `scan.ts` + client 拆 `transport.ts`），maxSpec 986/1,000（余 14）；**仍紧**：migrate 2,492/2,500（余 8）、maxSpec（余 14）、shared（余 52）。
+相对 `35` 复核的 `636e04f3d` 数字：domain 21,727→21,800、client 6,639→6,911、maxFile 599→580、tests 497→518 声明、tests 行 21,034→22,032、scripts 5,754→7,260、total 40,368→40,947；kernel/shared/platform/rows/migrate 不变。`35` 的 G8-5 余量告警部分缓解：maxFile 从 1 行余量到 20 行（`curator` 拆 `scan.ts` + client 拆 `transport.ts`），maxSpec 986/1,000（余 14）；**仍紧**：migrate 2,492/2,500（余 8）、maxSpec（余 14）、shared（余 52）。
 
 预算裁决：`DCR-G4-1`（shared 1,000→1,250）、`DCR-G4-3`（platform 2,500→4,000）、`DCR-G4-4`（rows 1,200→1,500）由 `35` 接受（条件：余量告警）；总预算 50,000 不变、1.0 零 waiver。`35` 复核后没有新增预算 DCR；`verify-budget` 常量仍是唯一权威。
 
@@ -169,7 +169,7 @@
 
 ## 9. 结论（当前口径）
 
-- 当前树：**518/518 测试通过（本轮 Node 26.4.0，73 specs）**；预算 G01 PASS（0 violation、0 pending；docs 12 文件/2,062 行）；`run-gates --skip-tests`：G01–G07 PASS + doc-links PASS，G08–G12 PENDING → verdict `incomplete`、exit 2；1.0 未发布。
+- 当前树：**518/518 测试通过（本轮 Node 26.4.0，73 specs）**；预算 G01 PASS（0 violation、0 pending；docs 13 文件/2,144 行）；`run-gates --skip-tests`：G01–G07 PASS + doc-links PASS，G08–G12 CANNOT-DECIDE → verdict `incomplete`、exit 2；1.0 未发布。
 - 复核：`34`（Round 7）P0=0/P1=0；`35`（Round 8）P0=0/P1=0、P2=5、P3=8，可继续 G5；G8-1/G8-2/G8-3/G8-5/G8-7 在工作树有修复（未提交、未独立复验），G8-4 由本轮 docs 补齐解除，G8-6/G8-8/G8-9/G8-10 未关闭，G8-11/G8-12/G8-13 接受/记录。
 - 可对外说“已实现/已测”的：写链与内核不变量、领域规则、迁移器、工具/命令/路由契约与 parity、门禁 G01–G07、回归测试、构建与本地 tarball 行合成。
 - 不可说“已发布/全绿/真机通过”的：registry 安装、真实宿主与界面、真机迁移演练、自动后台流程、Aux/PTC/live-parent、双平面并发、`--platform` 平台契约重验。发布前必须补齐 §5 与 §6，并完成 `35` 的提交与独立复验。
@@ -188,7 +188,7 @@
 - **host 形态（3098）**：8 行/29 声明/doctor 8 服务（skill-authoring/search/health absent）；无工作台 UI（`hasWorkbench=false`）；settings 6 ns/34 字段（无 skill-authoring）。
 - **维护**：`maintain --timeout`、status/report/handoff/--facts 全过（report 含 13 信号/3 可达性/健康行）；`maintenance_probe` 工具直调 NOT-RUN。
 - **本轮修复的真实缺陷**：P1 `approval` 行 id 与平台 base 冲突 → **DCR-G5-1**（`ff0239776`：行/键/模块 `evolution-approval`；12/8/99/44 不变；parity 冻结 ids sha 更新）；P1 configForms 无家族行 → **DCR-G5-2**（`2e69e9ceb`+`fe7468b5d`：7 行 `Config` schema，44 E3 volatile，`platform/config-schema.ts`，`@deepseek-ai/schemastery` 依赖）；P0 整理 React #310（`e094ecf8d` hooks 提前）；P2 空 suppressed 幽灵 `names` 行（`afb91e868`）；G4-5 client 注入 seat（`82ee3f108`）；G8-14 memory threat alias；G05 行名/transport 白名单（`d95cf67fb`）。
-- **G08–G12**：5 个 runner 实现（`_lib/release-common` 181 + release-artifacts 314 / published 250 / tag-evidence 163 / release-evidence 242 / review 112；scripts 26/7,222（Round 10 G11 waiver 后 26/7,260））；`gates.json` G08–G12 `implemented`；统一 0 pass/1 violation/2 cannot-decide/3 contract；`run-gates` 增加 `--dist/--evidence/--receipt/--tag-receipt/--readings/--tag/--repo/--registry-url|--registry-dir/--fresh-evidence/--version/--authors` 与 env；lab **52/52** fixtures 通过（rehearsal 标注；pre-release 永不 PASS；G12 传 md → exit 3）；pre-release 无参 → exit 2；对 d648 旧 dist（pre-DCR）G08 正确 FAIL 3；真实 post-DCR dist/tag/registry/fresh/receipt/evidence 待 G6。
+- **G08–G12**：5 个 runner 实现（`_lib/release-common` 181 + release-artifacts 314 / published 250 / tag-evidence 163 / release-evidence 280（Round 10 DCR-G6-1）/ review 112；scripts 26/7,260）；`gates.json` G08–G12 `implemented`；统一 0 pass/1 violation/2 cannot-decide/3 contract；`run-gates` 增加 `--dist/--evidence/--receipt/--tag-receipt/--readings/--tag/--repo/--registry-url|--registry-dir/--fresh-evidence/--version/--authors` 与 env；lab **52/52** fixtures 通过（rehearsal 标注；pre-release 永不 PASS；G12 传 md → exit 3）；pre-release 无参 → exit 2；对 d648 旧 dist（pre-DCR）G08 正确 FAIL 3；真实 post-DCR dist/tag/registry/fresh/receipt/evidence 待 G6。
 - **测试/门禁**：双 Node **518/518**（73 specs；Node26 约 108–170s/Node24 114–178s；22,032 行；maxSpec 986）；overlay 严格 `tsc -b --force` **exit 0**；G01–G07 **7/7 PASS**（G07 29/29）；`verify-budget` exit 0：kernel 3,889/shared 1,198/domain 21,800/platform 3,424/rows 1,211/client 6,911/migrate 2,492/root 22/total **40,947/190**；maxFile 580；tests 22,032；generated 26/290；scripts 26/7,222；docs 12/2,062；`verify-structure`/`generated`/`platform-contract`/`parity`（337/7/16/0/0）0 违规。
 - **仍待/G5 前**：独立复核（G5 终树 + 35 §Round 9；`36`）；G11 release-evidence 组装、G09 registry 发布、G10 tag、G12 review receipt（均 G6，用户批准后）；`maintenance_probe`/模型工具直调真机、`curator.run`/`merge scan|pair|decision`（需模型 key/合并模型根/会话）；设置卡片 8 语仅 zh 断言；8 语仅 entry/title/subtitle/10 导航；真实桌面宿主（desktop）未验（用户口径 Web 为主，桌面不要求迁移/重启验收）；G5 全量验收/删旧归档/最终文档同步；G6 发布（最后一步，需批准）。
 
