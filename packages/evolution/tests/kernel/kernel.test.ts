@@ -681,3 +681,102 @@ test('home path boundary validation is fail-closed', () => {
     cleanup(dir)
   }
 })
+
+test('state(): B tx writes meta/usage/artifact/events with CAS, dedupe, limits; contentRevision unchanged', async () => {
+  const f = await makeHome('state')
+  try {
+    await f.home.apply(writePlan('v1', null))
+    const beforeContentRev = f.home.contentRevision()
+    const beforeRev = f.home.revision()
+    const r = await f.home.state({
+      kind: 'meta.set',
+      actor: { type: 'user', id: 'admin' },
+      meta: [{ key: 'review_state:s1', value: JSON.stringify({ debt: 1 }) }],
+      usage: [{ key: 'skill:demo', window: 'all', count: 3, meta: { used: true } }],
+      artifacts: [{ id: 'art_report_1', kind: 'report', content: { text: 'report body' }, meta: { n: 1 } }],
+      events: [{ type: 'maintenance.report', payload: { artifactId: 'art_report_1', n: 1 } }],
+      dedupeKey: 'state-test-1',
+    })
+    assert.equal(r.class, 'B')
+    assert.equal(r.deduped, false)
+    assert.deepEqual(r.artifactIds, ['art_report_1'])
+    assert.ok(r.rev > beforeRev)
+    assert.equal(f.home.contentRevision(), beforeContentRev)
+    assert.equal(f.home.read((rd) => rd.getMeta('review_state:s1')), JSON.stringify({ debt: 1 }))
+    const usage = f.home.read((rd) => rd.getUsage({ prefix: 'skill:' }))
+    assert.equal(usage.length, 1)
+    assert.equal(usage[0]!.count, 3)
+    assert.deepEqual(usage[0]!.meta, { used: true })
+    const art = f.home.read((rd) => rd.getArtifact('art_report_1'))!
+    assert.equal(art.kind, 'report')
+    assert.equal(art.meta && (art.meta as Record<string, unknown>).n, 1)
+    assert.equal(f.home.read((rd) => rd.getContent(art.contentHash))?.text, 'report body')
+    const events = f.home.read((rd) => rd.listEvents({ types: ['maintenance.report'] }))
+    assert.equal(events.length, 1)
+    assert.equal(events[0]!.txId, r.txId)
+    // Dedupe replay: same txId/rev, no extra writes.
+    const replay = await f.home.state({
+      kind: 'meta.set', actor: { type: 'user' }, dedupeKey: 'state-test-1',
+      artifacts: [{ id: 'art_should_not_exist', kind: 'report', content: { text: 'other' } }],
+    })
+    assert.equal(replay.deduped, true)
+    assert.equal(replay.txId, r.txId)
+    assert.equal(replay.rev, r.rev)
+    assert.equal(f.home.read((rd) => rd.getArtifact('art_should_not_exist')), null)
+    // meta CAS + usage CAS
+    await assert.rejects(() => f.home.state({ kind: 'meta.set', actor: { type: 'user' }, meta: [{ key: 'review_state:s1', value: 'x', expect: 'wrong' }] }), (e: { code?: string }) => e.code === 'STALE')
+    const m2 = await f.home.state({ kind: 'meta.set', actor: { type: 'user' }, meta: [{ key: 'review_state:s1', value: 'next', expect: JSON.stringify({ debt: 1 }) }, { key: 'curator.state', value: null }] })
+    assert.equal(f.home.read((rd) => rd.getMeta('review_state:s1')), 'next')
+    assert.equal(f.home.read((rd) => rd.getMeta('curator.state')), null)
+    await assert.rejects(() => f.home.state({ kind: 'usage.bump', actor: { type: 'user' }, usage: [{ key: 'skill:demo', window: 'all', count: 4, expectRev: 999 }] }), (e: { code?: string }) => e.code === 'STALE')
+    const u2 = await f.home.state({ kind: 'usage.bump', actor: { type: 'user' }, usage: [{ key: 'skill:demo', window: 'all', count: 4, expectRev: r.rev }] })
+    assert.equal(u2.rev > m2.rev, true)
+    assert.equal(f.home.read((rd) => rd.getUsage({ prefix: 'skill:' }))[0]!.count, 4)
+    // artifact conflict + unknown kind + size + reserved
+    await assert.rejects(() => f.home.state({ kind: 'artifact.put', actor: { type: 'user' }, artifacts: [{ id: 'art_report_1', kind: 'report', content: { text: 'different' } }] }), (e: { code?: string }) => e.code === 'PLAN_INVALID')
+    await assert.rejects(() => f.home.state({ kind: 'nope', actor: { type: 'user' }, meta: [{ key: 'a', value: 'b' }] }), (e: { code?: string }) => e.code === 'STATE_KIND_UNKNOWN')
+    await assert.rejects(() => f.home.state({ kind: 'meta.set', actor: { type: 'user' }, meta: [{ key: 'revision', value: '1' }] }), (e: { code?: string }) => e.code === 'PLAN_INVALID')
+    await assert.rejects(() => f.home.state({ kind: 'meta.set', actor: { type: 'user' }, meta: [{ key: 'big', value: 'x'.repeat(256 * 1024 + 1) }] }), (e: { code?: string }) => e.code === 'META_TOO_LARGE')
+    await assert.rejects(() => f.home.state({ kind: 'meta.set', actor: { type: 'user' } }), (e: { code?: string }) => e.code === 'PLAN_INVALID')
+  } finally {
+    await f.close()
+  }
+})
+
+test('gc: markers do not consume skillVersionKeep units; archive retention report/prune (365d) removes path+file', async () => {
+  const f = await makeHome('gc-markers-archive')
+  try {
+    await f.home.apply(writePlan('v1', null))
+    await f.home.apply(customPlan([{ op: 'write', path: 'markers/demo/.pinned', pathKind: 'marker', content: { hash: sha256Hex('1'), kind: 'marker', text: '1' }, expectedBefore: null }]))
+    await f.home.apply(writePlan('v2', sha256Hex('v1')))
+    await f.home.apply(customPlan([{ op: 'delete', path: 'markers/demo/.pinned', pathKind: 'marker', expectedBefore: sha256Hex('1') }]))
+    await f.home.apply(writePlan('v3', sha256Hex('v2')))
+    const gc = await f.home.gc({ skillVersionKeep: 1 })
+    assert.equal(gc.prunedSkillUnits, 2) // v1 + v2 are older units; keep=1 keeps only v3
+    const markerOps = f.home.read((rd) => rd.listTx({ class: 'A' })).flatMap((t) => f.home.read((rd) => rd.listTxOps(t.txId))).filter((o) => o.path.startsWith('markers/'))
+    assert.ok(markerOps.length >= 1, 'marker tx_ops use txOpRetentionDays and are not counted as version units')
+    const skillOps = f.home.read((rd) => rd.listTx({ class: 'A' })).flatMap((t) => f.home.read((rd) => rd.listTxOps(t.txId))).filter((o) => o.path === 'skills/demo/SKILL.md')
+    assert.equal(skillOps.length, 1)
+
+    // archive retention: report counts, prune removes DB row + materialized file (no orphan re-import)
+    const archive = 'archive/demo-2026/SKILL.md'
+    const a = await f.home.apply(customPlan([{ op: 'write', path: archive, pathKind: 'archive', skillId: 'demo', content: { hash: sha256Hex('archived'), kind: 'archive', text: 'archived' }, expectedBefore: null }]))
+    const target = join(f.paths.skillsRoot, '.archive', 'demo-2026', 'SKILL.md')
+    assert.equal(readFileSync(target, 'utf8'), 'archived')
+    f.setNow(f.now() + 400 * 24 * 60 * 60 * 1000)
+    const rep = await f.home.gc({ archiveRetention: 'report', archiveRetentionDays: 365, skillVersionKeep: 20 })
+    assert.equal(rep.archiveExpired, 1)
+    assert.equal(rep.wouldDeleteArchive, 1)
+    assert.equal(rep.deletedArchivePaths, 0)
+    assert.equal(f.home.read((rd) => rd.getPath(archive))?.deleted, false)
+    assert.equal(existsSync(target), true)
+    const pr = await f.home.gc({ archiveRetention: 'prune', archiveRetentionDays: 365, skillVersionKeep: 20 })
+    assert.equal(pr.archiveExpired, 1)
+    assert.equal(pr.deletedArchivePaths, 1)
+    assert.equal(f.home.read((rd) => rd.getPath(archive)), null)
+    assert.equal(existsSync(target), false)
+    void a
+  } finally {
+    await f.close()
+  }
+})

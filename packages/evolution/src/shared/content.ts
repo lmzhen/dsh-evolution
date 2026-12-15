@@ -8,6 +8,7 @@ export type ContentKind =
   | 'memory'
   | 'archive'
   | 'marker'
+  | 'artifact'
   | 'report'
   | 'llm'
   | 'backup'
@@ -119,6 +120,6 @@ export function contentRowText(row: Pick<ContentRow, 'text' | 'bytes'>): string 
   return null
 }
 
-export function contentRowBytesBase64(row: ContentRow): string {
+export function contentRowBytesBase64(row: Pick<ContentRow, 'text' | 'bytes'>): string {
   return Buffer.from(contentRowBytes(row)).toString('base64')
 }

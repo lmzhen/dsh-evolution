@@ -6,13 +6,14 @@ import { EvolutionError, isEvolutionError, type Warning, warning } from '../shar
 import { newInstanceId } from './ids.ts'
 import { HomeLock, LockContentionError, LockReleaseError, isInsideHomeLock, type LockPort } from './lock.ts'
 import { claimHomeSlot, releaseHomeSlot } from './registry.ts'
-import { HomeReader, type ProposalView } from './read.ts'
-import { isReservedPlanKind, validatePlanShape, type Actor, type TxPlan, type TxReceipt } from './plan.ts'
+import { HomeReader } from './read.ts'
+import { isReservedPlanKind, validatePlanShape, type Actor, type ProposalView, type TxPlan, type TxReceipt } from './plan.ts'
 import { RunService } from './runs.ts'
 import { runSync, type SyncOptions, type SyncReport } from './sync.ts'
 import { applyCore, assertNoTouchedDirty, healDirty } from './engine.ts'
 import { decideProposal, expireProposalsTx, proposeTx, type DecideOptions } from './proposals.ts'
 import { backupTo, gcHome, rebuildMaterialized, type BackupReport, type RebuildReport } from './maintenance.ts'
+import { applyState, type StatePlan, type StateReceipt } from './state.ts'
 import type { GcReport, RetentionPolicy } from './retention.ts'
 import { currentRevision, setRevision, touchedPaths, type KernelRuntime } from './store.ts'
 
@@ -108,7 +109,7 @@ export class HomeKernel {
   readonly run: RunService
   readonly #lock: HomeLock
   readonly #now: () => number
-  readonly #fault?: (point: string, info?: Record<string, unknown>) => void
+  readonly #fault: ((point: string, info?: Record<string, unknown>) => void) | undefined
   readonly #handlers = new Map<string, PlanHandler>()
   readonly #listeners = new Set<(e: { rev: number; txId: string; class: 'A' | 'B'; kind: string }) => void>()
   #db: HomeDb | null = null
@@ -451,5 +452,16 @@ export class HomeKernel {
   async gc(policy: RetentionPolicy = {}): Promise<GcReport> {
     await this.#requireOpen()
     return this.#lock.run(async () => gcHome(this.#rt(), policy))
+  }
+
+  /** Public B-tx state write (meta/usage/artifact/events; no ops/dirty); DCR-G1b-02. */
+  async state(plan: StatePlan): Promise<StateReceipt> {
+    await this.#requireOpen()
+    return this.#lock.run(async () => applyState(this.#rt(), plan))
+  }
+
+  /** Latest content A rev (provider/search cache key; B writes do not advance it). */
+  contentRevision(): number {
+    return this.#requireReader().contentRevision()
   }
 }

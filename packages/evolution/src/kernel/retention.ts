@@ -1,8 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { unlinkSync } from 'node:fs'
 import { EvolutionError } from '../shared/errors.ts'
 import { newTxId } from './ids.ts'
-import { parseLogicalPath } from '../shared/paths.ts'
+import { parseLogicalPath, type HomePaths } from '../shared/paths.ts'
 import type { HomeReader } from './read.ts'
+import { diskPathFor } from './materialize.ts'
 
 export interface RetentionPolicy {
   /** Per-skill version units (a tx touching any path of the skill counts once; body+support share the cap). */
@@ -16,6 +18,8 @@ export interface RetentionPolicy {
   txRetentionDays?: number
   tombstoneRetentionDays?: number
   archiveRetention?: 'report' | 'prune'
+  /** Archive retention window (old ARCHIVE_RETENTION_DAYS=365); report counts candidates, prune deletes them. */
+  archiveRetentionDays?: number
 }
 
 export interface GcReport {
@@ -30,12 +34,15 @@ export interface GcReport {
   deletedTx: number
   deletedTombstones: number
   deletedArchivePaths: number
+  archiveExpired: number
+  wouldDeleteArchive: number
   deletedContent: number
 }
 
 export interface GcEnv {
   db: DatabaseSync
   reader: HomeReader
+  paths: HomePaths
   now: () => number
   notify: (rev: number, txId: string, cls: 'A' | 'B', kind: string) => void
 }
@@ -53,6 +60,7 @@ export const DEFAULT_RETENTION: Required<RetentionPolicy> = {
   txRetentionDays: 90,
   tombstoneRetentionDays: 30,
   archiveRetention: 'report',
+  archiveRetentionDays: 365,
 }
 
 function currentRev(db: DatabaseSync): number {
@@ -81,7 +89,8 @@ function artifactReferenced(db: DatabaseSync, id: string): boolean {
 function skillOfPath(path: string): string | null {
   try {
     const parsed = parseLogicalPath(path)
-    if (parsed.kind === 'skill' || parsed.kind === 'support' || parsed.kind === 'marker') return parsed.skillId ?? null
+    // Markers do not consume skillVersionKeep units (DCR-G1b-06); their tx_ops use txOpRetentionDays.
+    if (parsed.kind === 'skill' || parsed.kind === 'support') return parsed.skillId ?? null
     return null
   } catch {
     return null
@@ -111,10 +120,11 @@ export function runGc(env: GcEnv, input: RetentionPolicy = {}): GcReport {
   const runCutoff = now - p.runRetentionDays * DAY
   const txCutoff = now - Math.max(p.txRetentionDays, p.txOpRetentionDays, p.eventRetentionDays, p.runRetentionDays) * DAY
   const tombstoneCutoff = now - p.tombstoneRetentionDays * DAY
+  const archiveCutoff = now - p.archiveRetentionDays * DAY
 
   const report: GcReport = {
     rev: currentRev(db), txId: null, prunedSkillUnits: 0, deletedTxOp: 0, deletedEvents: 0, deletedArtifacts: 0,
-    deletedProposals: 0, deletedRuns: 0, deletedTx: 0, deletedTombstones: 0, deletedArchivePaths: 0, deletedContent: 0,
+    deletedProposals: 0, deletedRuns: 0, deletedTx: 0, deletedTombstones: 0, deletedArchivePaths: 0, archiveExpired: 0, wouldDeleteArchive: 0, deletedContent: 0,
   }
 
   db.exec('BEGIN IMMEDIATE')
@@ -151,6 +161,13 @@ export function runGc(env: GcEnv, input: RetentionPolicy = {}): GcReport {
     }
 
     // 5. tx_op retention: per-skill version units (skillVersionKeep) + old non-skill ops; archive prune.
+    const archiveCandidates = db.prepare(
+      "SELECT p.path FROM path p WHERE p.kind='archive' AND (p.updated_tx IS NULL OR p.updated_tx IN (SELECT tx_id FROM tx WHERE at < ?))",
+    ).all(archiveCutoff) as Array<{ path: string }>
+    report.archiveExpired = archiveCandidates.length
+    report.wouldDeleteArchive = Number((db.prepare(
+      "SELECT COUNT(*) AS n FROM path p WHERE p.kind='archive' AND (p.updated_tx IS NULL OR p.updated_tx IN (SELECT tx_id FROM tx WHERE at < ?)) AND NOT EXISTS (SELECT 1 FROM dirty d WHERE d.path=p.path)",
+    ).get(archiveCutoff) as { n?: number } | undefined)?.n ?? 0)
     const allA = db.prepare('SELECT tx_id, rev, at FROM tx WHERE "class"=\'A\' ORDER BY rev DESC').all() as Array<{ tx_id: string; rev: number; at: number }>
     const atByTx = new Map<string, number>()
     for (const t of allA) atByTx.set(t.tx_id, t.at)
@@ -177,7 +194,7 @@ export function runGc(env: GcEnv, input: RetentionPolicy = {}): GcReport {
         list.push(op)
         perTx.set(op.tx_id, list)
       } else if (kind === 'archive') {
-        if (p.archiveRetention === 'prune' && at !== undefined && at < txOpCutoff) archiveOld.push({ tx_id: op.tx_id, seq: op.seq })
+        if (p.archiveRetention === 'prune' && at !== undefined && at < archiveCutoff) archiveOld.push({ tx_id: op.tx_id, seq: op.seq })
       } else if (at !== undefined && at < txOpCutoff) {
         nonSkillOld.push({ tx_id: op.tx_id, seq: op.seq })
       }
@@ -190,7 +207,7 @@ export function runGc(env: GcEnv, input: RetentionPolicy = {}): GcReport {
         return rb - ra
       })
       const oldUnits = units.slice(p.skillVersionKeep)
-      for (const [tx_id, list] of oldUnits) {
+      for (const [, list] of oldUnits) {
         report.prunedSkillUnits++
         for (const op of list) {
           const r = delOp.run(op.tx_id, op.seq) as { changes?: number | bigint }
@@ -212,10 +229,21 @@ export function runGc(env: GcEnv, input: RetentionPolicy = {}): GcReport {
 
     // 7. archive prune (archiveRetention=prune): remove old archive path rows with no dirty/tx_op references
     if (p.archiveRetention === 'prune') {
-      const delArchive = db.prepare(
-        "DELETE FROM path WHERE kind='archive' AND NOT EXISTS (SELECT 1 FROM dirty d WHERE d.path=path.path) AND NOT EXISTS (SELECT 1 FROM tx_op o WHERE o.path=path.path) AND (updated_tx IS NULL OR updated_tx IN (SELECT tx_id FROM tx WHERE at < ?))",
-      ).run(txOpCutoff) as { changes?: number | bigint }
-      report.deletedArchivePaths = Number(delArchive.changes ?? 0)
+      const candidates = db.prepare(
+        "SELECT p.path FROM path p WHERE p.kind='archive' AND NOT EXISTS (SELECT 1 FROM dirty d WHERE d.path=p.path) AND NOT EXISTS (SELECT 1 FROM tx_op o WHERE o.path=p.path) AND (p.updated_tx IS NULL OR p.updated_tx IN (SELECT tx_id FROM tx WHERE at < ?))",
+      ).all(archiveCutoff) as Array<{ path: string }>
+      const removable: string[] = []
+      for (const c of candidates) {
+        try {
+          unlinkSync(diskPathFor(env.paths, c.path))
+          removable.push(c.path)
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') removable.push(c.path)
+          // unlink failure: keep the DB row so materialized archive and DB stay consistent (retry next GC).
+        }
+      }
+      const delArchive = db.prepare('DELETE FROM path WHERE path = ?')
+      for (const logical of removable) report.deletedArchivePaths += Number((delArchive.run(logical) as { changes?: number | bigint }).changes ?? 0)
     }
 
     // 8. old tx rows with no remaining child rows (tx_op/event/dirty are RESTRICT; optional refs SET NULL)

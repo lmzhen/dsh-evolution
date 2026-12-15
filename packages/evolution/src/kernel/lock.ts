@@ -82,7 +82,6 @@ export class HomeLock {
     let result!: T
     let hasResult = false
     let opError: unknown
-    let releaseError: LockReleaseError | undefined
     try {
       result = await this.#port.withLock(
         this.#anchor,
@@ -103,7 +102,6 @@ export class HomeLock {
     } catch (e) {
       if (e instanceof LockReleaseError) {
         // Release failed after fn returned: callers with a committed result must treat it as a warning.
-        releaseError = e
         if (opError !== undefined) throw opError
         if (hasResult) {
           const wrapped = new LockReleaseError(e.params, e)
@@ -197,7 +195,7 @@ export class HomeLock {
 export function createInMemoryLockPort(): LockPort {
   let held = false
   return {
-    async withLock<T>(_anchor, opts, fn): Promise<T> {
+    async withLock<T>(_anchor: string, _opts: LockWaitOptions, fn: () => Promise<T>): Promise<T> {
       if (held) throw new LockContentionError({ reason: 'in-memory-held' })
       held = true
       try {

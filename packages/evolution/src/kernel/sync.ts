@@ -156,12 +156,9 @@ function scanDisk(env: SyncEnv, scope: 'paths' | 'all', requested?: string[]): {
         }
         filesSeen++
         const cls = classifyDiskPath(env.paths, full)
-        if (cls.type === 'internal' || cls.type === 'legacy' || cls.type === 'ignored') {
-          skipped.push(logicalGuess)
-          continue
-        }
-        if (cls.type === 'unknown') {
-          issues.push({ path: logicalGuess, issue: `unknown:${cls.reason}` })
+        if (cls.type !== 'logical') {
+          if (cls.type === 'unknown') issues.push({ path: logicalGuess, issue: `unknown:${cls.reason}` })
+          else skipped.push(logicalGuess)
           continue
         }
         addFile(cls.logical, full, cls.kind, cls.skillId ?? null)
@@ -212,7 +209,7 @@ function insertTxA(db: DatabaseSync, kind: string, actor: Actor, at: number, rev
   return txId
 }
 
-function importFile(env: SyncEnv, logical: string, diskPath: string, disk: DiskState, identity: { kind: PathKind; skillId: string | null }, before: PathRecord | null, actor: Actor): { ok: true; hash: string } | { ok: false; issue: string } {
+function importFile(env: SyncEnv, logical: string, diskPath: string, _disk: DiskState, identity: { kind: PathKind; skillId: string | null }, before: PathRecord | null, actor: Actor): { ok: true; hash: string } | { ok: false; issue: string } {
   const db = env.db
   const now = env.now()
   let bytes: Uint8Array

@@ -28,7 +28,6 @@ export class HomeRootError extends EvolutionError {
 
   constructor(reason: string, message: string, options: { cause?: unknown; detail?: Record<string, unknown> } = {}) {
     super('HOME_ROOT_UNRESOLVED', { reason, ...(options.detail ?? {}) }, message)
-    this.name = 'HomeRootError'
     this.reason = reason
     this.detail = options.detail ?? {}
   }

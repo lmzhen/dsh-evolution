@@ -12,10 +12,12 @@ import type {
   VersionEntry,
   WriteOp,
 } from '../kernel/plan.ts'
-import type { ContentRecord, HomeReader, PathRecord, TxOpRecord, TxRecord } from '../kernel/read.ts'
+import type { HomeReader, PathRecord, TxOpRecord, TxRecord } from '../kernel/read.ts'
 import type { PlanHandler, PlanPhase, ValidationContext } from '../kernel/home.ts'
 
 const MAX_HISTORY = 500
+/** Un-archive/audit-only transactions are visible in tx audit but not in skill version lists (DCR-G1b-06). */
+const AUDIT_ONLY_TX_KINDS = new Set(['skill.unarchive', 'skill.restoreFromArchive'])
 
 interface UndoCtx {
   reader: HomeReader
@@ -47,6 +49,7 @@ function contentPayload(reader: HomeReader, hash: string): { hash: string; kind:
 function actionFor(tx: TxRecord, op: TxOpRecord): VersionEntry['action'] {
   if (tx.kind === 'undo') return 'undo'
   if (tx.kind === 'restore') return 'restore'
+  if (tx.kind === 'skill.archive' || tx.kind === 'archive') return 'archive'
   if (tx.kind === 'external.import' || tx.kind === 'external.delete') return 'external'
   if (tx.kind.startsWith('migration')) return 'migration'
   if (op.op === 'delete') return 'delete'
@@ -115,6 +118,7 @@ export function versionsFor(ctx: UndoCtx, input: { skillId: string; chain?: 'con
   const limit = Math.max(1, Math.min(MAX_HISTORY, input.limit ?? 50))
   const out: VersionEntry[] = []
   for (const tx of allATx(ctx.reader)) {
+    if (AUDIT_ONLY_TX_KINDS.has(tx.kind)) continue
     const ops = ctx.reader.listTxOps(tx.txId)
     for (const op of ops) {
       if (chain === 'content') {
@@ -160,6 +164,7 @@ export function historyFor(
   const entries: VersionEntry[] = []
   const txs = allATx(ctx.reader)
   for (const tx of txs) {
+    if (AUDIT_ONLY_TX_KINDS.has(tx.kind)) continue
     if (runSet && !runSet.has(tx.txId)) continue
     if (cursorRev !== null && tx.rev >= cursorRev) continue
     const ops = ctx.reader.listTxOps(tx.txId)
@@ -226,15 +231,17 @@ function deriveUndoOps(ctx: UndoCtx, tx: TxRecord, ops: TxOpRecord[]): { ops: De
     const pathKind = currentRow?.kind ?? info.kind
     if (cur.hash === op.afterHash) {
       if (op.op === 'write') {
+        const after = op.afterHash
+        if (after === null) throw new EvolutionError('UNDO_UNAVAILABLE', { reason: 'write-without-after', path: op.path })
         if (op.beforeHash === null) {
-          derived.push({ op: { op: 'delete', path: op.path, pathKind, ...(skillId ? { skillId } : {}), expectedBefore: op.afterHash }, pathKind, ...(skillId ? { skillId } : {}), beforeMode: op.beforeMode })
+          derived.push({ op: { op: 'delete', path: op.path, pathKind, ...(skillId ? { skillId } : {}), expectedBefore: after }, pathKind, ...(skillId ? { skillId } : {}), beforeMode: op.beforeMode })
         } else {
           const payload = contentPayload(ctx.reader, op.beforeHash)
           derived.push({
             op: {
               op: 'write', path: op.path, pathKind, ...(skillId ? { skillId } : {}),
               content: { ...payload, ...(op.beforeMode !== null ? { mode: op.beforeMode } : {}) },
-              expectedBefore: op.afterHash,
+              expectedBefore: after,
               ...(op.beforeMode !== null ? { mode: op.beforeMode } : {}),
             },
             pathKind, ...(skillId ? { skillId } : {}), beforeMode: op.beforeMode,

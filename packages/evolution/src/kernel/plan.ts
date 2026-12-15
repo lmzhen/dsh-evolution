@@ -151,7 +151,7 @@ export interface VersionEntry {
   runId: string | null
   skillId?: string
   at: number
-  action: 'create' | 'update' | 'delete' | 'restore' | 'undo' | 'external' | 'migration' | 'other'
+  action: 'create' | 'update' | 'delete' | 'archive' | 'restore' | 'undo' | 'external' | 'migration' | 'other'
   path: string
   hash: string | null
   chars: number
@@ -295,7 +295,7 @@ function validateOp(raw: unknown, index: number): ContentOp {
   } satisfies DeleteOp
 }
 
-function validateEvents(raw: unknown): EventDraft[] {
+export function validateEventDrafts(raw: unknown): EventDraft[] {
   if (!Array.isArray(raw)) throw invalid('events')
   if (raw.length > LIMITS.maxEventsPerTx) throw new EvolutionError('PLAN_TOO_LARGE', { field: 'events', count: raw.length, max: LIMITS.maxEventsPerTx })
   return raw.map((e, i) => {
@@ -355,7 +355,7 @@ export function validatePlanShape(input: unknown): TxPlan {
     if (seen.has(op.path)) throw invalid('duplicate-path', { path: op.path })
     seen.add(op.path)
   }
-  const events = validateEvents(input.events ?? [])
+  const events = validateEventDrafts(input.events ?? [])
   const preview = validatePreview(input.preview)
   if (!isPlainObject(input.policy)) throw invalid('policy')
   if (typeof input.policy.requiresApproval !== 'boolean') throw invalid('policy-requires-approval')

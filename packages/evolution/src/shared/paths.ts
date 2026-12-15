@@ -60,7 +60,7 @@ export interface ParsedLogicalPath {
 }
 
 export type DiskClass =
-  | { type: 'logical'; logical: string; kind: PathKind; skillId?: string; archiveDir?: string }
+  | { type: 'logical'; logical: string; kind: PathKind; skillId?: string | undefined; archiveDir?: string | undefined }
   | { type: 'internal' | 'legacy' | 'ignored' | 'unknown'; reason: string }
 
 function normCompare(p: string): string {
@@ -250,7 +250,7 @@ export function parseLogicalPath(input: string): ParsedLogicalPath {
   const prefix = parts[0]
   if (prefix === 'skills') {
     if (parts.length < 3) throw invalid('skills-shape', { path: input })
-    const skillId = validateSkillId(parts[1])
+    const skillId = validateSkillId(parts[1]!)
     const rest = parts.slice(2)
     for (const seg of rest) checkCommonSegment(seg, false, false)
     if (rest.length === 1 && rest[0] === 'SKILL.md') {
@@ -259,15 +259,15 @@ export function parseLogicalPath(input: string): ParsedLogicalPath {
     return { path: input, kind: 'support', skillId, parts }
   }
   if (prefix === 'markers') {
-    if (parts.length !== 3 || !isMarkerName(parts[2])) throw invalid('markers-shape', { path: input })
-    const skillId = validateSkillId(parts[1])
+    if (parts.length !== 3 || !isMarkerName(parts[2]!)) throw invalid('markers-shape', { path: input })
+    const skillId = validateSkillId(parts[1]!)
     return { path: input, kind: 'marker', skillId, parts }
   }
   if (prefix === 'archive') {
     if (parts.length < 3) throw invalid('archive-shape', { path: input })
-    const dir = parts[1]
+    const dir = parts[1]!
     if (dir.length === 0 || dir === '.' || dir === '..' || dir.startsWith('.evolution-')) throw invalid('archive-dir', { path: input })
-    if (isLegacySidecarName(parts[2]) && !isArchiveMarkerName(parts[2])) throw invalid('legacy-sidecar', { segment: parts[2] })
+    if (isLegacySidecarName(parts[2]!) && !isArchiveMarkerName(parts[2]!)) throw invalid('legacy-sidecar', { segment: parts[2] })
     for (const seg of parts.slice(1)) {
       // archive marker files are allowed anywhere inside archive; other marker names are not.
       checkCommonSegment(seg, false, true)

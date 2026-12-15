@@ -181,7 +181,6 @@ export class RunService {
     assertOwner(owner)
     if (!['succeeded', 'failed', 'cancelled', 'interrupted'].includes(status)) throw new EvolutionError('PLAN_INVALID', { reason: 'run-status', status })
     const db = this.#ports.getDb()
-    const reader = this.#ports.getReader()
     const resultJson = validateResult(result)
     return this.#ports.lock.run(async () => {
       const now = this.#ports.now()

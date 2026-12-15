@@ -309,6 +309,12 @@ export class HomeReader {
     return Number(max?.rev ?? 0)
   }
 
+  /** Latest content A tx rev (used by provider/search caches; B state writes do not bump it). */
+  contentRevision(): number {
+    const row = this.#stmt('SELECT COALESCE(MAX(rev), 0) AS rev FROM tx WHERE "class"=\'A\'').get() as { rev?: number } | undefined
+    return Number(row?.rev ?? 0)
+  }
+
   getPath(path: string): PathRecord | null {
     const row = this.#stmt('SELECT * FROM path WHERE path = ?').get(path) as Record<string, unknown> | undefined
     return row ? mapPathRow(row) : null
