@@ -324,14 +324,7 @@ export class HomeReader {
     const where: string[] = []
     const params: Array<string | number> = []
     if (q.prefix !== undefined) {
-      where.push('substr(path, 1, ?) = ?')
-      params.push(q.prefix.length, q.prefix)
-      // SQLite substr length is in characters; logical paths are validated ASCII-ish; use range alternative instead.
-    }
-    // The above is replaced below by a LIKE-free prefix range using >= prefix AND < prefix + '\uffff'.
-    if (q.prefix !== undefined) {
-      where.pop()
-      params.pop()
+      // LIKE-free prefix range (>= prefix AND < prefix + '\uffff').
       where.push('path >= ? AND path < ?')
       params.push(q.prefix, `${q.prefix}\uffff`)
     }

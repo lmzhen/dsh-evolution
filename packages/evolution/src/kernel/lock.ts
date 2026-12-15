@@ -138,7 +138,8 @@ export class HomeLock {
   }
 
   async #tryRepair(): Promise<'repaired' | 'absent' | 'unsafe'> {
-    if (this.#busy || this.#queue.length > 0) return 'unsafe'
+    // This call holds the in-process writer turn; only a queued waiter makes own-PID repair unsafe.
+    if (this.#queue.length > 0) return 'unsafe'
     try {
       return await this.#port.tryRepairOwnStaleLock(this.#anchor)
     } catch {

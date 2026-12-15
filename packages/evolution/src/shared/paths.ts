@@ -1,5 +1,5 @@
-import { existsSync, realpathSync } from 'node:fs'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { existsSync, lstatSync, realpathSync } from 'node:fs'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { EvolutionError } from './errors.ts'
 
 export type PathKind = 'skill' | 'support' | 'memory' | 'archive' | 'marker'
@@ -433,4 +433,61 @@ export function classifyDiskPath(paths: HomePaths, diskPath: string): DiskClass 
 
 export function displayPathForError(diskPath: string): string {
   return diskPath.length > 240 ? `…${diskPath.slice(-237)}` : diskPath
+}
+
+/**
+ * Symlink/junction escape guard for materialization/sync (P0 security): walk every component from
+ * the logical root and refuse if any existing component (including the root) is a symlink, or if the
+ * deepest existing path's realpath leaves the real root. Returns null when safe.
+ */
+export function symlinkEscapeReason(paths: Pick<HomePaths, 'skillsRoot' | 'memoryRoot'>, logical: string, target?: string): string | null {
+  let diskTarget: string
+  try {
+    diskTarget = target ?? materializeTarget(paths, logical)
+  } catch {
+    return 'invalid-target'
+  }
+  const parsed = parseLogicalPath(logical)
+  const root = parsed.kind === 'memory' ? paths.memoryRoot : paths.skillsRoot
+  const rootAbs = resolve(root)
+  const targetAbs = resolve(diskTarget)
+  if (!isWithin(rootAbs, targetAbs)) return 'outside-root'
+  const isLink = (p: string): 'link' | 'absent' | 'error' | 'ok' => {
+    try {
+      return lstatSync(p).isSymbolicLink() ? 'link' : 'ok'
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException)?.code
+      return code === 'ENOENT' || code === 'ENOTDIR' ? 'absent' : 'error'
+    }
+  }
+  const rootState = isLink(rootAbs)
+  if (rootState === 'link') return 'root-symlink'
+  if (rootState === 'error') return 'root-stat-failed'
+  const rel = relative(rootAbs, targetAbs)
+  let cur = rootAbs
+  for (const seg of rel.split(sep).filter(Boolean)) {
+    cur = join(cur, seg)
+    const state = isLink(cur)
+    if (state === 'link') return 'symlink-component'
+    if (state === 'error') return 'stat-failed'
+    if (state === 'absent') break
+  }
+  try {
+    const rootReal = realpathSync(rootAbs)
+    let probe = targetAbs
+    for (;;) {
+      try {
+        const real = realpathSync(probe)
+        return isWithin(rootReal, real) ? null : 'realpath-escape'
+      } catch (e) {
+        const code = (e as NodeJS.ErrnoException)?.code
+        if (code !== 'ENOENT' && code !== 'ENOTDIR') return 'realpath-failed'
+        const parent = dirname(probe)
+        if (parent === probe) return null
+        probe = parent
+      }
+    }
+  } catch (e) {
+    return (e as NodeJS.ErrnoException)?.code === 'ENOENT' ? null : 'root-realpath-failed'
+  }
 }

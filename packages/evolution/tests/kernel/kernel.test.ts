@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -686,6 +686,87 @@ test('home path boundary validation is fail-closed', () => {
     assert.equal(ok.skillsRoot, join(ok.homeDir, 'skills'))
     assert.equal(ok.memoryRoot, join(ok.dshHome, 'memories'))
   } finally {
+    cleanup(dir)
+  }
+})
+
+function symlinkDir(target: string, link: string): void {
+  symlinkSync(realpathSync.native(target), link, process.platform === 'win32' ? 'junction' : 'dir')
+}
+
+test('symlink escape: materialize/sync/rebuild refuse symlinked parent or target (no outside write/read)', async () => {
+  const dir = tempDir('symlink')
+  const dshHome = join(dir, 'dsh')
+  mkdirSync(dshHome, { recursive: true })
+  const paths = resolveHomePaths({ dshHome })
+  const outside = join(dir, 'outside')
+  mkdirSync(outside, { recursive: true })
+  const home = new HomeKernel({ paths, lock: createInMemoryLockPort(), now: (() => { let c = 1_700_000_000_000; return () => ++c })() })
+  home.registerPlanHandler({ kind: 'test', validate() {} })
+  try {
+    await home.open()
+    mkdirSync(paths.skillsRoot, { recursive: true })
+    symlinkDir(outside, join(paths.skillsRoot, 'evil'))
+    // 1) write through symlinked parent: pre-apply sync rejects the unsafe touched path; nothing outside changes.
+    await assert.rejects(
+      () => home.apply(customPlan([{ op: 'write', path: 'skills/evil/SKILL.md', pathKind: 'skill', content: { hash: sha256Hex('escaped'), kind: 'skill', text: 'escaped' }, expectedBefore: null }])),
+      (e: { code?: string }) => e.code === 'EXTERNAL_UNRESOLVED',
+    )
+    assert.equal(existsSync(join(outside, 'SKILL.md')), false)
+    assert.equal(home.read((rd) => rd.quickStats()).dirty, 0)
+    assert.equal(home.read((rd) => rd.getPath('skills/evil/SKILL.md')), null)
+    // 2) external sync must not import an outside file through the symlinked parent.
+    writeFileSync(join(outside, 'SKILL.md'), 'outside-data')
+    const sync = await home.syncExternal({ scope: 'paths', paths: ['skills/evil/SKILL.md'], mode: 'hash' })
+    assert.deepEqual(sync.imported, [])
+    assert.ok(sync.issues.some((i) => i.path === 'skills/evil/SKILL.md' && i.issue.startsWith('unsafe-symlink:')))
+    assert.equal(readFileSync(join(outside, 'SKILL.md'), 'utf8'), 'outside-data')
+    // 3) target itself symlinked: refuse too (apply precheck).
+    mkdirSync(join(paths.skillsRoot, 'demo'), { recursive: true })
+    writeFileSync(join(outside, 'target.md'), 'outside-target')
+    symlinkSync(join(outside, 'target.md'), join(paths.skillsRoot, 'demo', 'SKILL.md'))
+    await assert.rejects(
+      () => home.apply(customPlan([{ op: 'write', path: 'skills/demo/SKILL.md', pathKind: 'skill', content: { hash: sha256Hex('new'), kind: 'skill', text: 'new' }, expectedBefore: null }])),
+      (e: { code?: string }) => e.code === 'EXTERNAL_UNRESOLVED',
+    )
+    assert.equal(readFileSync(join(outside, 'target.md'), 'utf8'), 'outside-target')
+  } finally {
+    await home.close().catch(() => {})
+    cleanup(dir)
+  }
+})
+
+test('symlink escape guard also applies to heal/materialize of a row committed before the parent became a symlink', async () => {
+  const dir = tempDir('symlink-heal')
+  const dshHome = join(dir, 'dsh')
+  mkdirSync(dshHome, { recursive: true })
+  const paths = resolveHomePaths({ dshHome })
+  const outside = join(dir, 'outside')
+  mkdirSync(outside, { recursive: true })
+  let crash = false
+  const home = new HomeKernel({
+    paths, lock: createInMemoryLockPort(), now: (() => { let c = 1_700_000_000_000; return () => ++c })(),
+    fault: (point) => { if (point === 'apply.after-commit' && !crash) { crash = true; throw new Error('crash-after-commit') } },
+  })
+  home.registerPlanHandler({ kind: 'test', validate() {} })
+  try {
+    await home.open()
+    await assert.rejects(() => home.apply(writePlan('durable', null)), /crash-after-commit/)
+    assert.equal(home.read((rd) => rd.quickStats()).dirty, 1)
+    // Swap the committed parent dir for a junction after commit, before heal.
+    rmSync(join(paths.skillsRoot, 'demo'), { recursive: true, force: true })
+    mkdirSync(paths.skillsRoot, { recursive: true })
+    symlinkDir(outside, join(paths.skillsRoot, 'demo'))
+    const healed = await home.heal()
+    assert.ok(healed.failed.includes('skills/demo/SKILL.md'))
+    assert.ok(healed.pendingPaths.includes('skills/demo/SKILL.md'))
+    assert.equal(existsSync(join(outside, 'SKILL.md')), false)
+    assert.equal(home.read((rd) => rd.quickStats()).dirty, 1)
+    const rebuild = await home.rebuildMaterialized({ mode: 'force' })
+    assert.ok(rebuild.failed.includes('skills/demo/SKILL.md'))
+    assert.equal(existsSync(join(outside, 'SKILL.md')), false)
+  } finally {
+    await home.close().catch(() => {})
     cleanup(dir)
   }
 })

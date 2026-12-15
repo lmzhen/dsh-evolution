@@ -12,6 +12,7 @@ import {
   isLegacySidecarName,
   materializeTarget,
   parseLogicalPath,
+  symlinkEscapeReason,
   type HomePaths,
   type PathKind,
 } from '../shared/paths.ts'
@@ -378,6 +379,8 @@ export function runSync(env: SyncEnv, opts: SyncOptions = {}): SyncReport {
     processed++
     const row = rowByPath.get(cand.logical) ?? null
     const diskPath = cand.diskPath
+    const escape = symlinkEscapeReason(env.paths, cand.logical, diskPath)
+    if (escape !== null) { issues.push({ path: cand.logical, issue: `unsafe-symlink:${escape}` }); continue }
     let disk: DiskState
     if (mode === 'fast' && row) {
       const fast = statFastMatch(row, diskPath)

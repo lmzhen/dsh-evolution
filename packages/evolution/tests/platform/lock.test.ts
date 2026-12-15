@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { createPlatformLockPort, lockPathFor } from '../../src/platform/lock.ts'
 import { LockContentionError, LockReleaseError } from '../../src/kernel/lock.ts'
+import { HomeKernel } from '../../src/kernel/home.ts'
+import { resolveHomePaths } from '../../src/shared/paths.ts'
 
 function tempAnchor(prefix: string): { base: string; anchor: string } {
   const root = join(tmpdir(), 'evolution-lock-tests')
@@ -32,7 +34,7 @@ test('platform lock: real withFileLock serializes, maps timeout to HOME_BUSY and
     assert.equal(await first, 'first')
     assert.equal(existsSync(lockPathFor(anchor)), false)
   } finally {
-    rmSync(base, { recursive: true, force: true })
+    try { rmSync(base, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 }) } catch { /* Windows may briefly hold the dir handle */ }
   }
 })
 
@@ -85,5 +87,34 @@ test('platform lock: release failure after fn returns is LockReleaseError; opera
     )
   } finally {
     rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('platform lock: HomeKernel.open repairs own-PID stale lock once; other-PID residual stays HOME_BUSY', async () => {
+  const root = join(tmpdir(), 'evolution-lock-tests')
+  mkdirSync(root, { recursive: true })
+  const base = mkdtempSync(join(root, 'home-repair-'))
+  try {
+    const dshHome = join(base, 'dsh')
+    mkdirSync(dshHome, { recursive: true })
+    const paths = resolveHomePaths({ dshHome })
+    mkdirSync(paths.homeDir, { recursive: true })
+    const lockFile = lockPathFor(paths.lockAnchor)
+    writeFileSync(lockFile, `${process.pid}\n`)
+    const home = new HomeKernel({ paths, lock: createPlatformLockPort(), defaultLockWaitMs: 500 })
+    await home.open()
+    assert.equal(home.isOpen, true)
+    assert.equal(existsSync(lockFile), false)
+    await home.close()
+    // A live other PID's lock is never repaired by this process (dead-PID takeover is withFileLock's own job).
+    const otherPid = process.ppid
+    writeFileSync(lockFile, `${otherPid}\n`)
+    const home2 = new HomeKernel({ paths, lock: createPlatformLockPort(), defaultLockWaitMs: 300 })
+    await assert.rejects(() => home2.open(), (e: { code?: string; params?: Record<string, unknown> }) => e.code === 'HOME_BUSY' && e.params?.repair === 'unsafe')
+    assert.equal(existsSync(lockFile), true)
+    assert.equal(readFileSync(lockFile, 'utf8'), `${otherPid}\n`)
+  } finally {
+    try { rmSync(lockFile, { force: true }) } catch { /* ignore */ }
+    try { rmSync(base, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 }) } catch { /* Windows may briefly hold the dir handle */ }
   }
 })

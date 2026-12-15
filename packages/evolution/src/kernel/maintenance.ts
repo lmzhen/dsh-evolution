@@ -8,6 +8,7 @@ import { healDirty } from './engine.ts'
 import { runGc, type GcReport, type RetentionPolicy } from './retention.ts'
 import { currentRevision, listDirtyInTx, parseLogicalPathOrThrow, setRevision } from './store.ts'
 import type { KernelRuntime } from './store.ts'
+import { symlinkEscapeReason } from '../shared/paths.ts'
 
 export interface RebuildReport {
   written: number
@@ -50,6 +51,8 @@ export function rebuildMaterialized(rt: KernelRuntime, opts: { mode?: 'missing' 
       continue
     }
     const target = diskPathFor(rt.paths, p.path)
+    const escape = symlinkEscapeReason(rt.paths, p.path, target)
+    if (escape !== null) { failed.push(p.path); continue }
     const disk = readDiskState(target)
     if (disk.type === 'dir' || disk.type === 'symlink' || disk.type === 'unreadable') {
       conflicts.push(p.path)

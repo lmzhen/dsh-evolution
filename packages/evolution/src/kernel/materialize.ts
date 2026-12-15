@@ -14,7 +14,7 @@ import {
 import { dirname, join } from 'node:path'
 import { sha256Hex } from '../shared/content.ts'
 import { EvolutionError, type Warning } from '../shared/errors.ts'
-import { INTERNAL_TMP_PREFIX, INTERNAL_TRASH_PREFIX, materializeTarget, type HomePaths, type PathKind } from '../shared/paths.ts'
+import { INTERNAL_TMP_PREFIX, INTERNAL_TRASH_PREFIX, materializeTarget, symlinkEscapeReason, type HomePaths, type PathKind } from '../shared/paths.ts'
 
 export interface DirtyRow {
   path: string
@@ -172,9 +172,10 @@ export function materializeDirtyRow(ctx: DirtyContext, row: DirtyRow): Materiali
   } catch (e) {
     return { ...base, result: 'failed', diskHash: null, stat: null, error: e instanceof Error ? e.message : String(e), retainDirty: true }
   }
+  const escape = symlinkEscapeReason(ctx.paths, row.path, target)
+  if (escape !== null) return { ...base, result: 'failed', diskHash: null, stat: null, error: `unsafe-symlink:${escape}`, retainDirty: true }
   const disk = readDiskState(target)
   if (disk.type === 'symlink' || disk.type === 'dir' || disk.type === 'unreadable') {
-    // Never follow/replace a symlink or directory; preserve and keep dirty for operator resolution.
     return { ...base, result: 'failed', diskHash: disk.hash, stat: null, error: `target-${disk.type}`, retainDirty: true }
   }
 
