@@ -1,63 +1,71 @@
 {
-  "familyVersion": "0.67.0",
+  "familyVersion": "0.68.0",
   "spikes": [
     {
       "face": "web",
-      "hostVersion": "0.2.2-rc.5",
-      "familyVersion": "0.67.0",
-      "startedAt": "2026-12-11T06:00:00.000Z",
-      "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
-      "commit": "d424c0244a40317ebb7a6fa48a91b7a0889bdcb4",
+      "hostVersion": "0.3.0-rc.1",
+      "familyVersion": "0.68.0",
+      "startedAt": "2026-12-15T02:43:58.965Z",
+      "artifactSha256": "8440efa7e6bc7f4f2bf141aea9b1ce3003a93c60fbd84f52e7a975f26197b91b",
+      "commit": "ad0629f2122e325827e4142f8eef9819f731a5e3",
       "spike": "S1",
       "verdict": "pass",
       "readings": {
-        "skillHistoryRows": 0,
         "skillHistoryBytes": 21,
+        "skillHistoryRows": 0,
+        "readMs": [
+          43,
+          23,
+          22
+        ],
         "threeReadsStable": true,
-        "readMs": [6, 3, 15],
         "ownerStatus": 200
       }
     },
     {
       "face": "web",
-      "hostVersion": "0.2.2-rc.5",
-      "familyVersion": "0.67.0",
-      "startedAt": "2026-12-11T06:00:00.000Z",
-      "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
-      "commit": "d424c0244a40317ebb7a6fa48a91b7a0889bdcb4",
+      "hostVersion": "0.3.0-rc.1",
+      "familyVersion": "0.68.0",
+      "startedAt": "2026-12-15T02:43:58.965Z",
+      "artifactSha256": "8440efa7e6bc7f4f2bf141aea9b1ce3003a93c60fbd84f52e7a975f26197b91b",
+      "commit": "ad0629f2122e325827e4142f8eef9819f731a5e3",
       "spike": "S2",
       "verdict": "pass",
       "readings": {
         "ownerDiagnostics": 200,
         "anonymous": 401,
         "anonymousBody": "unauthorized",
-        "diagnosticsReadMs": [73, 2, 1],
+        "diagnosticsReadMs": [
+          181,
+          22,
+          21
+        ],
         "carrier": "connection.fetch"
       }
     },
     {
       "face": "web",
-      "hostVersion": "0.2.2-rc.5",
-      "familyVersion": "0.67.0",
-      "startedAt": "2026-12-11T06:00:00.000Z",
-      "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
-      "commit": "d424c0244a40317ebb7a6fa48a91b7a0889bdcb4",
+      "hostVersion": "0.3.0-rc.1",
+      "familyVersion": "0.68.0",
+      "startedAt": "2026-12-15T02:43:58.965Z",
+      "artifactSha256": "8440efa7e6bc7f4f2bf141aea9b1ce3003a93c60fbd84f52e7a975f26197b91b",
+      "commit": "ad0629f2122e325827e4142f8eef9819f731a5e3",
       "spike": "S3",
       "verdict": "pass",
       "readings": {
         "diagnosticsSchemaVersion": 2,
         "facts": 7,
         "runtime": 8,
-        "familyVersion": "0.67.0"
+        "familyVersion": "0.68.0"
       }
     },
     {
       "face": "headless",
-      "hostVersion": "0.2.2-rc.5",
-      "familyVersion": "0.67.0",
-      "startedAt": "2026-12-11T06:00:00.000Z",
-      "artifactSha256": "fe538c1f51374394d0107d52c1618b8a0de0357da718866cce4ae31e94b9e408",
-      "commit": "d424c0244a40317ebb7a6fa48a91b7a0889bdcb4",
+      "hostVersion": "0.3.0-rc.1",
+      "familyVersion": "0.68.0",
+      "startedAt": "2026-12-15T02:43:58.965Z",
+      "artifactSha256": "8440efa7e6bc7f4f2bf141aea9b1ce3003a93c60fbd84f52e7a975f26197b91b",
+      "commit": "ad0629f2122e325827e4142f8eef9819f731a5e3",
       "spike": "S4",
       "verdict": "pass",
       "readings": {
@@ -70,29 +78,37 @@
     }
   ],
   "traceability": {
-    "universe": { "A": 22, "B": 18, "C": 12 },
+    "universe": {
+      "A": 22,
+      "B": 18,
+      "C": 12
+    },
     "covered": 52,
     "total": 52,
     "planned": false,
-    "source": "verify-traceability --strict at d424c0244a40317ebb7a6fa48a91b7a0889bdcb4",
-    "measuredCommit": "d424c0244a40317ebb7a6fa48a91b7a0889bdcb4"
+    "source": "verify-traceability --strict at ad0629f2122e325827e4142f8eef9819f731a5e3",
+    "measuredCommit": "ad0629f2122e325827e4142f8eef9819f731a5e3"
   },
-  "generatedAt": "2026-12-11T06:00:00.000Z",
+  "generatedAt": "2026-12-15T02:43:58.965Z",
   "cohort": {
-    "versions": ["0.2.2-rc.5"],
+    "versions": [
+      "0.3.0-rc.1"
+    ],
     "readings": [
       {
-        "version": "0.2.2-rc.5",
+        "version": "0.3.0-rc.1",
         "install": "clean",
         "boot": 200,
         "activeRows": 31,
         "expectedActiveRows": 31,
-        "disabledRows": ["evolution-skill-health"],
+        "disabledRows": [
+          "evolution-skill-health"
+        ],
         "doctor": "ok",
         "smoke": "pass",
-        "source": "ci"
+        "source": "local"
       }
     ]
   },
-  "note": "0.67.0 C5 evidence: S1-S4 measured on the fresh lab-067c 0.67.0 host (dist built at measured commit d424c0244, activity tarball fe538c); S4 host-routes/s4-hmr specs green in the full suite. The evidence commit carries only receipt/readings/rehearsal."
+  "note": "0.68.0 C5 evidence: S1-S3 measured on fresh host-run22 (from-dist final 0.68.0 dist, DSH 0.3.0-rc.1, activity tarball 8440efa7e6bc); cohort reading from verify-cohort-host on host-run22; S4 host-routes (3)/s4-hmr-double-apply (2) green at measured commit ad0629f2122e. The evidence commit carries only receipt/readings/rehearsal."
 }
