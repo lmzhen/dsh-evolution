@@ -4,7 +4,7 @@ import { isInternalName, type HomePaths } from '../shared/paths.ts'
 import { openHomeDb, type HomeDb } from './db.ts'
 import { EvolutionError, isEvolutionError, type Warning, warning } from '../shared/errors.ts'
 import { newInstanceId } from './ids.ts'
-import { HomeLock, LockContentionError, LockReleaseError, isInsideHomeLock, type LockPort } from './lock.ts'
+import { HomeLock, LockContentionError, LockReleaseError, isInsideHomeLock, type LockPort, type LockWaitOptions } from './lock.ts'
 import { claimHomeSlot, releaseHomeSlot } from './registry.ts'
 import { HomeReader } from './read.ts'
 import { isReservedPlanKind, validatePlanShape, type Actor, type ProposalView, type TxPlan, type TxReceipt } from './plan.ts'
@@ -410,20 +410,36 @@ export class HomeKernel {
     }
   }
 
+  /** Commit-aware wrapper for non-apply lock users (R22): committed result survives a release failure with a warning. */
+  async #locked<T>(fn: () => Promise<T>, opts: LockWaitOptions = {}): Promise<T> {
+    try {
+      return await this.#lock.run(fn, opts)
+    } catch (e) {
+      if (e instanceof LockReleaseError) {
+        const result = (e as LockReleaseError & { result?: T }).result
+        if (result !== undefined) {
+          this.#warnings.push(warning('LOCK_RELEASE_FAILED', e.params))
+          return result
+        }
+      }
+      throw e
+    }
+  }
+
   async expireProposals(cutoffMs: number, actor: Actor = { type: 'system' }): Promise<{ expired: string[] }> {
     await this.#requireOpen()
-    return this.#lock.run(async () => expireProposalsTx(this.#rt(), cutoffMs, actor))
+    return this.#locked(async () => expireProposalsTx(this.#rt(), cutoffMs, actor))
   }
 
   async heal(): Promise<HealReport> {
     await this.#requireOpen()
-    return this.#lock.run(async () => healDirty(this.#rt()))
+    return this.#locked(async () => healDirty(this.#rt()))
   }
 
   async syncExternal(opts: SyncOptions = {}): Promise<SyncReport> {
     await this.#requireOpen()
     const waitMs = opts.waitMs ?? 15000
-    const exec = () => this.#lock.run(async () => {
+    const exec = () => this.#locked(async () => {
       const rt = this.#rt()
       healDirty(rt)
       return runSync(rt, opts)
@@ -441,23 +457,23 @@ export class HomeKernel {
 
   async rebuildMaterialized(opts: { mode?: 'missing' | 'force'; paths?: string[]; pruneUnknown?: boolean } = {}): Promise<RebuildReport> {
     await this.#requireOpen()
-    return this.#lock.run(async () => rebuildMaterialized(this.#rt(), opts))
+    return this.#locked(async () => rebuildMaterialized(this.#rt(), opts))
   }
 
   async backupTo(file: string): Promise<BackupReport> {
     await this.#requireOpen()
-    return this.#lock.run(async () => backupTo(this.#rt(), file))
+    return this.#locked(async () => backupTo(this.#rt(), file))
   }
 
   async gc(policy: RetentionPolicy = {}): Promise<GcReport> {
     await this.#requireOpen()
-    return this.#lock.run(async () => gcHome(this.#rt(), policy))
+    return this.#locked(async () => gcHome(this.#rt(), policy))
   }
 
   /** Public B-tx state write (meta/usage/artifact/events; no ops/dirty); DCR-G1b-02. */
   async state(plan: StatePlan): Promise<StateReceipt> {
     await this.#requireOpen()
-    return this.#lock.run(async () => applyState(this.#rt(), plan))
+    return this.#locked(async () => applyState(this.#rt(), plan))
   }
 
   /** Latest content A rev (provider/search cache key; B writes do not advance it). */

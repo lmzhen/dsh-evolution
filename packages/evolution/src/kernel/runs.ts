@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { EvolutionError } from '../shared/errors.ts'
 import { newRunId, newTxId } from './ids.ts'
 import { LIMITS } from '../shared/limits.ts'
-import type { HomeLock } from './lock.ts'
+import { LockReleaseError, type HomeLock } from './lock.ts'
 import { isWithin } from '../shared/paths.ts'
 import type { Actor, EventDraft } from './plan.ts'
 import { mapRunRow, type HomeReader, type RunRecord } from './read.ts'
@@ -87,6 +87,19 @@ export class RunService {
     this.#ports = ports
   }
 
+  /** R22: a committed run result survives a lock-release failure (DB commit is authoritative). */
+  async #locked<T>(fn: () => Promise<T>): Promise<T> {
+    try {
+      return await this.#ports.lock.run(fn)
+    } catch (e) {
+      if (e instanceof LockReleaseError) {
+        const result = (e as LockReleaseError & { result?: T }).result
+        if (result !== undefined) return result
+      }
+      throw e
+    }
+  }
+
   stageDir(runId: string): string {
     if (typeof runId !== 'string' || !/^run_[a-z0-9_]+$/.test(runId)) {
       throw new EvolutionError('PATH_INVALID', { reason: 'run-id', runId })
@@ -103,7 +116,7 @@ export class RunService {
     assertOwner(input.owner)
     const db = this.#ports.getDb()
     const reader = this.#ports.getReader()
-    return this.#ports.lock.run(async () => {
+    return this.#locked(async () => {
       const now = this.#ports.now()
       db.exec('BEGIN IMMEDIATE')
       try {
@@ -158,7 +171,7 @@ export class RunService {
     assertOwner(owner)
     const db = this.#ports.getDb()
     try {
-      return await this.#ports.lock.run(async () => {
+    return await this.#locked(async () => {
         const now = this.#ports.now()
         // Class C: no tx/event/rev; a single UPDATE under the writer lock. Only running + matching owner.
         const result = db.prepare("UPDATE run SET lease_expires_at=?, updated_at=? WHERE run_id=? AND status='running' AND owner_instance=? AND owner_pid=?").run(
@@ -182,7 +195,7 @@ export class RunService {
     if (!['succeeded', 'failed', 'cancelled', 'interrupted'].includes(status)) throw new EvolutionError('PLAN_INVALID', { reason: 'run-status', status })
     const db = this.#ports.getDb()
     const resultJson = validateResult(result)
-    return this.#ports.lock.run(async () => {
+    return this.#locked(async () => {
       const now = this.#ports.now()
       db.exec('BEGIN IMMEDIATE')
       try {
@@ -230,7 +243,7 @@ export class RunService {
 
   async takeoverExpired(now?: number): Promise<RunRecord[]> {
     const db = this.#ports.getDb()
-    return this.#ports.lock.run(async () => {
+    return this.#locked(async () => {
       const at = now ?? this.#ports.now()
       db.exec('BEGIN IMMEDIATE')
       try {
