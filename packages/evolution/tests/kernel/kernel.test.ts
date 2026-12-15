@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { HomeKernel } from '../../src/kernel/home.ts'
 import { sha256Hex } from '../../src/shared/content.ts'
 import { createInMemoryLockPort, LockReleaseError, type LockPort } from '../../src/kernel/lock.ts'
@@ -358,22 +358,30 @@ test('limits: oversized content is rejected; oversized plan is rejected', async 
 })
 
 test('module isolation: kernel imports only node builtins and kernel/shared', () => {
-  const kernelDir = join(process.cwd(), 'packages', 'evolution', 'src', 'kernel')
-  const files = execFileSync(process.execPath, ['-e', `const fs=require('fs'); console.log(JSON.stringify(fs.readdirSync(${JSON.stringify(kernelDir)})))`], { encoding: 'utf8' })
-  void files
-  for (const name of ['ids.ts', 'schema.ts', 'db.ts', 'lock.ts', 'registry.ts', 'materialize.ts', 'plan.ts', 'read.ts', 'home.ts', 'runs.ts', 'sync.ts', 'retention.ts']) {
+  const srcRoot = resolve(fileURLToPath(new URL('../../src', import.meta.url)))
+  const kernelDir = join(srcRoot, 'kernel')
+  for (const name of readdirSync(kernelDir).filter((f) => f.endsWith('.ts'))) {
     const src = readFileSync(join(kernelDir, name), 'utf8')
     assert.ok(!src.includes("@deepseek-ai/"), `${name} must not import platform values`)
     assert.ok(!src.includes("from '../rows"), `${name} must not import rows`)
     assert.ok(!src.includes("from '../domain"), `${name} must not import domain`)
   }
-  for (const name of ['errors.ts', 'limits.ts', 'content.ts', 'paths.ts', 'events.ts']) {
-    const src = readFileSync(join(process.cwd(), 'packages', 'evolution', 'src', 'shared', name), 'utf8')
+  for (const name of readdirSync(join(srcRoot, 'shared')).filter((f) => f.endsWith('.ts'))) {
+    const src = readFileSync(join(srcRoot, 'shared', name), 'utf8')
     assert.ok(!src.includes('@deepseek-ai/'), `shared/${name} must stay platform-free`)
     assert.ok(!src.includes("from '../domain"), `shared/${name} must not import domain`)
+    assert.ok(!src.includes("from '../kernel"), `shared/${name} must not import kernel`)
   }
-  const domain = readFileSync(join(process.cwd(), 'packages', 'evolution', 'src', 'domain', 'history.ts'), 'utf8')
-  assert.ok(!domain.includes('@deepseek-ai/'), 'domain must not import platform values')
+  for (const name of readdirSync(join(srcRoot, 'domain')).filter((f) => f.endsWith('.ts'))) {
+    const domain = readFileSync(join(srcRoot, 'domain', name), 'utf8')
+    assert.ok(!domain.includes('@deepseek-ai/'), `${name} must not import platform values`)
+    assert.ok(!domain.includes("from '../platform"), `${name} must not import platform`)
+    assert.ok(!domain.includes("from '../rows"), `${name} must not import rows`)
+  }
+  for (const name of readdirSync(join(srcRoot, 'platform')).filter((f) => f.endsWith('.ts'))) {
+    const src = readFileSync(join(srcRoot, 'platform', name), 'utf8')
+    assert.ok(!src.includes("from '../kernel/home") || src.includes("import type"), `${name} platform must not import kernel values except error classes`)
+  }
 })
 
 test('gc keeps current content, prunes old skill versions/events/content, and stays FK-clean', async () => {

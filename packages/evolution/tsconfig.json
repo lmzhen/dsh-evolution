@@ -1,10 +1,21 @@
 {
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "rootDir": "src",
-    "outDir": "lib/types",
-    "types": ["node"],
-    "lib": ["ES2024"]
-  },
-  "include": ["src"]
+  "extends": "../tsconfig.pkg.json",
+  "references": [
+    { "path": "../../../vendor/cordis" },
+    { "path": "../../../vendor/schemastery" },
+    { "path": "../../core/agent" },
+    { "path": "../../core/scope" },
+    { "path": "../../core/session" },
+    { "path": "../../core/system-prompt" },
+    { "path": "../../core/tools" },
+    { "path": "../../interaction/commands" },
+    { "path": "../../interaction/user-questions" },
+    { "path": "../../llm/llm" },
+    { "path": "../../settings/settings" },
+    { "path": "../../skill/skill" },
+    { "path": "../../storage/storage-domain" },
+    { "path": "../../subagent/subagent" },
+    { "path": "../../util/atomic-write" },
+    { "path": "../../session/working-directory" }
+  ]
 }

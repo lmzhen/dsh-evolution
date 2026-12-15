@@ -74,10 +74,6 @@
       "types": "./lib/types/rows/maintenance.d.ts",
       "default": "./lib/rows/maintenance.js"
     },
-    "./rows/ui": {
-      "types": "./lib/types/rows/ui.d.ts",
-      "default": "./lib/rows/ui.js"
-    },
     "./client": {
       "types": "./lib/types/client/index.d.ts",
       "default": "./lib/client.js"
