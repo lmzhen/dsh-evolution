@@ -29,7 +29,7 @@ const STATE_KIND_SET: ReadonlySet<string> = new Set(STATE_KINDS)
 const META_KEY_RE = /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$/
 const USAGE_KEY_RE = /^[^\u0000-\u001f]{1,128}$/u
 const ARTIFACT_ID_RE = /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$/
-const RESERVED_META_KEYS = new Set(['revision', 'instance', 'schema_version', 'migration.state'])
+const RESERVED_META_KEYS = new Set(['revision', 'instance', 'schema_version', 'migration.state', 'created_at', 'migration.info', 'migration.legacy_map', 'approval.executed'])
 const DEDUPE_PREFIX = 'state.dedupe.'
 
 export interface MetaOp { key: string; value: string | null; expect?: string | null }
@@ -113,7 +113,8 @@ function normalizeState(input: unknown): PreparedState {
   const usage: UsageOp[] = usageRaw.map((u, i) => {
     if (!isPlainObject(u)) throw inval('usage-op', { index: i })
     const key = assertKey(u.key, `usage[${i}].key`, 'usage')
-    const window = typeof u.window === 'string' && u.window.length > 0 && u.window.length <= 64 ? u.window : 'all'
+    if (u.window !== undefined && (typeof u.window !== 'string' || u.window.length === 0 || u.window.length > 64)) throw inval('usage-window', { key })
+    const window = (u.window as string | undefined) ?? 'all'
     const pair = `${key}\u0000${window}`
     if (usageSeen.has(pair)) throw inval('duplicate-usage', { key, window })
     usageSeen.add(pair)

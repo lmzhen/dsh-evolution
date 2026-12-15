@@ -77,6 +77,20 @@ function allATx(reader: HomeReader): TxRecord[] {
   return reader.listTx({ class: 'A', limit: 100_000 })
 }
 
+interface HistoryCursor { rev: number; path: string }
+function decodeHistoryCursor(raw: string): HistoryCursor {
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as { rev?: unknown; path?: unknown }
+    if (typeof parsed.rev !== 'number' || !Number.isInteger(parsed.rev) || typeof parsed.path !== 'string') throw new Error('shape')
+    return { rev: parsed.rev, path: parsed.path }
+  } catch {
+    throw new EvolutionError('PLAN_INVALID', { reason: 'history-cursor' })
+  }
+}
+function encodeHistoryCursor(rev: number, path: string): string {
+  return Buffer.from(JSON.stringify({ rev, path }), 'utf8').toString('base64url')
+}
+
 function versionEntry(reader: HomeReader, tx: TxRecord, op: TxOpRecord, chain: 'content' | 'support'): VersionEntry {
   const isSkillPath = op.path.startsWith('skills/') && op.path.endsWith('/SKILL.md') && op.path.split('/').length === 3
   const skillId = skillIdOfPath(op.path)
@@ -156,8 +170,7 @@ export function historyFor(
   q: { skillId?: string; path?: string; runId?: string; limit?: number; cursor?: string } = {},
 ): HistoryPage {
   const limit = Math.max(1, Math.min(MAX_HISTORY, q.limit ?? 100))
-  const cursorRev = q.cursor ? Number(q.cursor) : null
-  if (q.cursor !== undefined && (!Number.isFinite(cursorRev) || cursorRev === null)) throw new EvolutionError('PLAN_INVALID', { reason: 'history-cursor' })
+  const cursor = q.cursor !== undefined ? decodeHistoryCursor(q.cursor) : null
   if (q.skillId !== undefined) assertSkillId(q.skillId)
   if (q.path !== undefined) parseLogicalPath(q.path)
   const runSet = q.runId !== undefined ? runTxReach(ctx.reader, q.runId) : null
@@ -166,7 +179,6 @@ export function historyFor(
   for (const tx of txs) {
     if (AUDIT_ONLY_TX_KINDS.has(tx.kind)) continue
     if (runSet && !runSet.has(tx.txId)) continue
-    if (cursorRev !== null && tx.rev >= cursorRev) continue
     const ops = ctx.reader.listTxOps(tx.txId)
     for (const op of ops) {
       if (q.path !== undefined && op.path !== q.path) continue
@@ -174,13 +186,15 @@ export function historyFor(
         const id = skillIdOfPath(op.path)
         if (id !== q.skillId) continue
       }
+      if (cursor !== null && (tx.rev > cursor.rev || (tx.rev === cursor.rev && op.path <= cursor.path))) continue
       const chain: 'content' | 'support' = op.path === `skills/${skillIdOfPath(op.path) ?? ''}/SKILL.md` ? 'content' : 'support'
       entries.push(versionEntry(ctx.reader, tx, op, chain))
     }
   }
-  entries.sort((a, b) => b.version - a.version)
+  entries.sort((a, b) => b.version - a.version || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   const page = entries.slice(0, limit)
-  const nextCursor = entries.length > limit && page.length > 0 ? String(page[page.length - 1]!.version) : null
+  const last = page[page.length - 1]
+  const nextCursor = entries.length > limit && last !== undefined ? encodeHistoryCursor(last.version, last.path) : null
   return { items: page, nextCursor }
 }
 
@@ -411,9 +425,16 @@ function comparePlanOps(plan: TxPlan, expected: DerivedOp[]): void {
     if (got.op === 'write' && exp.op === 'write' && got.content.hash !== exp.content.hash) {
       throw new EvolutionError('PLAN_INVALID', { reason: 'builtin-content-mismatch', index: i })
     }
+    if (got.mode !== exp.mode) throw new EvolutionError('PLAN_INVALID', { reason: 'builtin-mode-mismatch', index: i })
     if (got.op === 'delete' && exp.op === 'delete' && got.expectedBefore !== exp.expectedBefore) {
       throw new EvolutionError('PLAN_INVALID', { reason: 'builtin-delete-mismatch', index: i })
     }
+  }
+}
+
+function comparePlanEvents(plan: TxPlan, expected: TxPlan['events']): void {
+  if (JSON.stringify(plan.events) !== JSON.stringify(expected)) {
+    throw new EvolutionError('PLAN_INVALID', { reason: 'builtin-events-mismatch' })
   }
 }
 
@@ -428,6 +449,11 @@ export function validateBuiltinUndoPlan(plan: TxPlan, ctx: ValidationContext, _p
   const derived = deriveUndoOps({ reader, paths: {} as HomePaths }, tx, ops)
   if (derived.allAlready) throw new EvolutionError('STALE', { reason: 'undo-already-applied', undoOf })
   comparePlanOps(plan, derived.ops)
+  const expectedEvents = skillEventsFor(derived.ops.map((d) => d.op), 'undo', reader)
+  if (tx.kind.startsWith('merge') && expectedEvents.length < 64) {
+    expectedEvents.push({ type: 'merge.undone', payload: { targetTxId: tx.txId, targetRunId: tx.runId } })
+  }
+  comparePlanEvents(plan, expectedEvents)
   if (plan.meta?.undoOf !== undoOf) throw new EvolutionError('PLAN_INVALID', { reason: 'undoOf-mismatch' })
 }
 
@@ -464,6 +490,7 @@ export function validateBuiltinRestorePlan(plan: TxPlan, ctx: ValidationContext,
     beforeMode: current.row.mode,
   }
   comparePlanOps(plan, [expected])
+  comparePlanEvents(plan, skillEventsFor([expected.op], 'restore', reader))
 }
 
 export function noopUndo(reason: string): UndoBuild {

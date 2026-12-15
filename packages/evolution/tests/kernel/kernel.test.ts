@@ -209,12 +209,14 @@ test('external edit import, deletion, internal temp skip and unknown issue', asy
     // new support file discovered in scope=all; internal temp/trash skipped; unknown top-level issue
     mkdirSync(join(f.paths.skillsRoot, 'demo', 'references'), { recursive: true })
     writeFileSync(join(f.paths.skillsRoot, 'demo', 'references', 'a.md'), 'ref')
-    writeFileSync(join(f.paths.skillsRoot, 'demo', 'SKILL.md.evolution-tmp-deadbeef'), 'half')
+    const staleTmp = join(f.paths.skillsRoot, 'demo', 'SKILL.md.evolution-tmp-deadbeef')
+    writeFileSync(staleTmp, 'half')
     writeFileSync(join(f.paths.skillsRoot, 'unknown.txt'), 'x')
     const s2 = await f.home.syncExternal({ scope: 'all', mode: 'hash' })
     assert.ok(s2.imported.includes('skills/demo/references/a.md'))
     assert.ok(!s2.imported.some((p) => p.includes('.evolution-tmp-')))
-    assert.ok(s2.skipped.some((p) => p.includes('.evolution-tmp-')))
+    // R19: sync heals first, and heal removes stale internal temp files (never imported, never left behind).
+    assert.equal(existsSync(staleTmp), false)
     assert.ok(s2.issues.some((i) => i.path.includes('unknown.txt')))
     // external delete
     unlinkSync(target)
@@ -909,12 +911,16 @@ test('sync discovery: listPaths prefix + archive import, unknown dirs refused, h
     mkdirSync(join(f.paths.skillsRoot, '.archive', 'old'), { recursive: true })
     writeFileSync(join(f.paths.skillsRoot, '.archive', 'old', 'SKILL.md'), 'archived')
     writeFileSync(join(f.paths.skillsRoot, '.archive', 'old', '.archive-name'), 'old\n')
+    // Astral skillId: prefix queries/imports must handle non-BMP characters (R32).
+    mkdirSync(join(f.paths.skillsRoot, '😀'), { recursive: true })
+    writeFileSync(join(f.paths.skillsRoot, '😀', 'SKILL.md'), '---\nname: 😀\ndescription: astral\n---\n\n# astral\n')
 
     const r = await f.home.syncExternal({ scope: 'all', mode: 'hash', maxItems: 5000 })
     assert.equal(r.skipped.length, 0, 'scope=all must process the whole discovery, not stop at 200')
-    assert.ok(r.imported.length >= 252, `imported ${r.imported.length}`)
+    assert.ok(r.imported.length >= 253, `imported ${r.imported.length}`)
     assert.ok(r.imported.includes('skills/s000/SKILL.md'))
     assert.ok(r.imported.includes('skills/s249/SKILL.md'))
+    assert.ok(r.imported.includes('skills/😀/SKILL.md'))
     assert.ok(r.imported.includes('archive/old/SKILL.md'))
     assert.equal(f.home.read((rd) => rd.getPath('skills/orphan/notes.txt')), null)
     assert.equal(f.home.read((rd) => rd.getPath('markers/orphan2/.pinned')), null)
@@ -927,7 +933,8 @@ test('sync discovery: listPaths prefix + archive import, unknown dirs refused, h
     assert.equal(archiveRow?.skillId, 'old')
     // R01 regression: prefix query works for normal, nested and unicode prefixes.
     assert.equal(f.home.read((rd) => rd.listPaths({ prefix: 'skills/s000/' })).length, 1)
-    assert.equal(f.home.read((rd) => rd.listPaths({ prefix: 'skills/' })).length, 250)
+    assert.equal(f.home.read((rd) => rd.listPaths({ prefix: 'skills/😀/' })).length, 1)
+    assert.equal(f.home.read((rd) => rd.listPaths({ prefix: 'skills/' })).length, 251)
     // A second full sync is clean (no re-import/re-issues beyond unknown/huge).
     const r2 = await f.home.syncExternal({ scope: 'all', mode: 'fast', maxItems: 5000 })
     assert.deepEqual(r2.imported, [])

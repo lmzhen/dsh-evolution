@@ -324,9 +324,9 @@ export class HomeReader {
     const where: string[] = []
     const params: Array<string | number> = []
     if (q.prefix !== undefined) {
-      // LIKE-free prefix range (>= prefix AND < prefix + '\uffff').
-      where.push('path >= ? AND path < ?')
-      params.push(q.prefix, `${q.prefix}\uffff`)
+      // SQLite length()/substr() count code points, so astral prefix characters work (R32).
+      where.push('substr(path, 1, length(?)) = ?')
+      params.push(q.prefix, q.prefix)
     }
     if (q.kind !== undefined) {
       where.push('kind = ?')

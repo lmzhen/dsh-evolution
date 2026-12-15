@@ -103,6 +103,8 @@ test('home-paths fails closed with HOME_ROOT_UNRESOLVED on every invalid/unavail
       ['root-overlap', editor(rows(rootA, join(rootA, 'nested'))), { home: dshHome }],
       ['backup-protected', editor(rows(join(dshHome, 'evolution-migration-backup'))), { home: dshHome }],
       ['memory-inside-home', editor(rows(undefined, join(dshHome, 'evolution', 'memory'))), { home: dshHome }],
+      ['environment-internal', editor(rows(undefined, join(base, 'x', '.environment-cache'))), { home: dshHome }],
+      ...(process.platform === 'win32' ? [['trailing-dot', editor(rows(undefined, join(base, 'memory.'))), { home: dshHome }] as [string, unknown, unknown]] : []),
       ['stage-protected', editor(rows(join(dshHome, 'evolution', 'stage'))), { home: dshHome }],
       ['inside-home-not-protected-ok?', editor(rows(join(dshHome, 'evolution', 'skills', 'nested'), join(dshHome, 'evolution', 'skills'))), { home: dshHome }],
     ]

@@ -1,14 +1,14 @@
-import { existsSync, mkdirSync, renameSync, statSync, unlinkSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { openHomeDb, quickCheck } from './db.ts'
 import { EvolutionError, isEvolutionError } from '../shared/errors.ts'
 import { newTxId } from './ids.ts'
-import { atomicWriteFile, diskPathFor, readDiskState } from '../shared/materialize.ts'
+import { atomicWriteFile, cleanupInternalInDir, diskPathFor, readDiskState } from '../shared/materialize.ts'
 import { healDirty } from './engine.ts'
 import { runGc, type GcReport, type RetentionPolicy } from './retention.ts'
 import { currentRevision, listDirtyInTx, parseLogicalPathOrThrow, setRevision } from './store.ts'
 import type { KernelRuntime } from './store.ts'
-import { symlinkEscapeReason } from '../shared/paths.ts'
+import { classifyDiskPath, isInternalName, isLegacySidecarName, isWithin, symlinkEscapeReason } from '../shared/paths.ts'
 
 export interface RebuildReport {
   written: number
@@ -51,6 +51,7 @@ export function rebuildMaterialized(rt: KernelRuntime, opts: { mode?: 'missing' 
       continue
     }
     const target = diskPathFor(rt.paths, p.path)
+    cleanupInternalInDir(dirname(target))
     const escape = symlinkEscapeReason(rt.paths, p.path, target)
     if (escape !== null) { failed.push(p.path); continue }
     const disk = readDiskState(target)
@@ -90,6 +91,37 @@ export function rebuildMaterialized(rt: KernelRuntime, opts: { mode?: 'missing' 
       failed.push(p.path)
     }
   }
+  if (opts.pruneUnknown) {
+    const norm = (s: string): string => (process.platform === 'win32' ? s.toLowerCase() : s)
+    const tracked = new Set(rt.reader.listPaths({ includeDeleted: true }).map((p) => norm(diskPathFor(rt.paths, p.path))))
+    const walk = (root: string): void => {
+      let entries
+      try {
+        entries = readdirSync(root, { withFileTypes: true })
+      } catch {
+        return
+      }
+      for (const ent of entries) {
+        const full = join(root, ent.name)
+        if (ent.isSymbolicLink()) continue
+        if (ent.isDirectory()) {
+          walk(full)
+          continue
+        }
+        if (!ent.isFile() || isInternalName(ent.name) || isLegacySidecarName(ent.name)) continue
+        if (tracked.has(norm(full))) continue
+        try {
+          unlinkSync(full)
+          const cls = classifyDiskPath(rt.paths, full)
+          unknown.push(cls.type === 'logical' ? cls.logical : full)
+        } catch {
+          // leave unremovable unknown files for the operator
+        }
+      }
+    }
+    walk(rt.paths.skillsRoot)
+    walk(rt.paths.memoryRoot)
+  }
   let rev = currentRevision(db)
   if (repaired.length > 0 || written.length > 0) {
     db.exec('BEGIN IMMEDIATE')
@@ -118,11 +150,15 @@ export function rebuildMaterialized(rt: KernelRuntime, opts: { mode?: 'missing' 
 /** VACUUM INTO a verified backup; refuses while dirty remains (caller holds lock). */
 export function backupTo(rt: KernelRuntime, file: string): BackupReport {
   if (typeof file !== 'string' || file.length === 0) throw new EvolutionError('PLAN_INVALID', { reason: 'backup-path' })
+  const abs = resolve(file)
+  for (const [name, root] of [['home', rt.paths.homeDir], ['skills', rt.paths.skillsRoot], ['memory', rt.paths.memoryRoot]] as const) {
+    if (isWithin(root, abs)) throw new EvolutionError('PLAN_INVALID', { reason: 'backup-inside-managed', root: name })
+  }
   healDirty(rt)
   if (listDirtyInTx(rt.db).length > 0) throw new EvolutionError('BACKUP_DIRTY', { })
   const db = rt.db
-  const target = join(dirname(file), `.${file.split(/[\\/]/).pop()}.evolution-tmp-${newTxId(rt.now())}`)
-  mkdirSync(dirname(file), { recursive: true })
+  const target = join(dirname(abs), `.${abs.split(/[\\/]/).pop()}.evolution-tmp-${newTxId(rt.now())}`)
+  mkdirSync(dirname(abs), { recursive: true })
   try {
     try {
       db.prepare('VACUUM INTO ?').run(target)
@@ -133,8 +169,8 @@ export function backupTo(rt: KernelRuntime, file: string): BackupReport {
     const qc = quickCheck(checkDb.db)
     checkDb.close()
     const size = statSync(target).size
-    renameSync(target, file)
-    return { file, bytes: size, rev: currentRevision(db), quickCheck: qc.ok }
+    renameSync(target, abs)
+    return { file: abs, bytes: size, rev: currentRevision(db), quickCheck: qc.ok }
   } catch (e) {
     try {
       unlinkSync(target)

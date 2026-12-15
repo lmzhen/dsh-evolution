@@ -1,8 +1,10 @@
 import { prepareContent } from '../shared/content.ts'
+import { dirname } from 'node:path'
 import { LIMITS } from '../shared/limits.ts'
 import { EvolutionError, warning, type Warning } from '../shared/errors.ts'
 import { newTxId } from './ids.ts'
-import { materializeDirtyRow, type MaterializeOutcome } from '../shared/materialize.ts'
+import { cleanupInternalInDir, materializeDirtyRow, type MaterializeOutcome } from '../shared/materialize.ts'
+import { materializeTarget } from '../shared/paths.ts'
 import type { Actor, EventDraft, FileChange, TxPlan, TxReceipt } from './plan.ts'
 import { HomeReader } from './read.ts'
 import {
@@ -32,9 +34,13 @@ export function contentReaderFor(rt: KernelRuntime): (hash: string) => { text: s
 export function healDirty(rt: KernelRuntime): HealReport {
   const db = rt.db
   const dirty = listDirtyInTx(db)
-  if (dirty.length === 0) return { resolved: 0, conflicts: [], failed: [], pendingPaths: [], rev: currentRevision(db) }
+  if (dirty.length === 0) {
+    for (const p of rt.reader.listPaths({ includeDeleted: true })) cleanupInternalInDir(dirname(materializeTarget(rt.paths, p.path)))
+    return { resolved: 0, conflicts: [], failed: [], pendingPaths: [], rev: currentRevision(db) }
+  }
   const ctx = { paths: rt.paths, readContent: contentReaderFor(rt) }
   const outcomes = dirty.map((row) => materializeDirtyRow(ctx, row))
+  for (const o of outcomes) cleanupInternalInDir(dirname(materializeTarget(rt.paths, o.path)))
   const now = rt.now()
   let rev = currentRevision(db)
   const conflicts: string[] = []
@@ -99,6 +105,7 @@ function finalizeDirty(rt: KernelRuntime, txId: string, actor: Actor): { finaliz
     if (w) warnings.push(w)
     rt.fault?.('materialize.after-row', { path: row.path, result: o.result })
   }
+  for (const o of outcomes) cleanupInternalInDir(dirname(materializeTarget(rt.paths, o.path)))
   const now = rt.now()
   let finalizeTxId: string | undefined
   let rev = currentRevision(db)
@@ -145,7 +152,7 @@ function finalizeDirty(rt: KernelRuntime, txId: string, actor: Actor): { finaliz
     warnings.push(warning('MATERIALIZE_PENDING', { reason: 'finalize-failed', txId }))
     return { rev: currentRevision(db), warnings, materialized: 'partial' }
   }
-  return { finalizeTxId, rev, warnings, materialized: outcomes.some((o) => o.result === 'failed') ? 'partial' : 'done' }
+  return { finalizeTxId, rev, warnings, materialized: outcomes.some((o) => o.result !== 'success') ? 'partial' : 'done' }
 }
 
 export interface ApplyCoreOptions {
@@ -195,7 +202,7 @@ export function applyCore(rt: KernelRuntime, plan: TxPlan, opts: ApplyCoreOption
       'INSERT INTO tx(tx_id, "class", kind, actor_type, actor_id, at, base_rev, rev, result_json, proposal_id, run_id, undo_of) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
     ).run(
       txId, 'A', plan.kind, actor.type, actor.id ?? null, now, plan.baseRevision, rev, null,
-      opts.proposalId, opts.runId, typeof plan.meta?.undoOf === 'string' ? plan.meta.undoOf : null,
+      opts.proposalId, opts.runId, plan.kind === 'undo' && typeof plan.meta?.undoOf === 'string' ? plan.meta.undoOf : null,
     )
 
     for (const op of plan.ops) {
@@ -211,7 +218,7 @@ export function applyCore(rt: KernelRuntime, plan: TxPlan, opts: ApplyCoreOption
           hash: op.content.hash,
         })
         insertContentInTx(db, prepared.hash, prepared.kind, prepared.text, prepared.bytes, prepared.size, now)
-        const mode = op.mode ?? current?.mode ?? 0o644
+        const mode = op.mode ?? (op.content as { mode?: number }).mode ?? current?.mode ?? 0o644
         if (current) {
           if (current.deleted) {
             db.prepare('UPDATE path SET kind=?, skill_id=?, content_hash=?, materialized_hash=NULL, disk_size=NULL, disk_mtime_ms=NULL, mode=?, deleted=0, updated_tx=?, updated_rev=? WHERE path=?').run(

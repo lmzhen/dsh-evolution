@@ -101,7 +101,10 @@ function validateNameShape(raw: string, label: string): void {
   }
   if (WIN && WINDOWS_DEVICE_NAME.test(leaf)) fail('reserved-name', `${label}: root basename is a Windows device name`, { detail: { label, leaf } })
   for (const segment of normalized.split(/[\\/]+/)) {
-    if (INTERNAL_PREFIXES.some((prefix) => segment.includes(prefix))) {
+    if (WIN && (segment.endsWith('.') || segment.endsWith(' '))) {
+      fail('reserved-name', `${label}: root path segment has a trailing dot or space`, { detail: { label, segment } })
+    }
+    if (INTERNAL_PREFIXES.some((prefix) => segment.includes(prefix)) || segment.startsWith('.environment-')) {
       fail('reserved-name', `${label}: root path contains an internal temp prefix`, { detail: { label, segment } })
     }
   }

@@ -69,13 +69,16 @@ export function openHomeDb(file: string): HomeDb {
     throw new EvolutionError('HOME_DB_CORRUPT', { file, cause: e instanceof Error ? e.message : String(e) })
   }
   try {
-    applyPragmas(db)
+    db.exec('PRAGMA busy_timeout = 5000')
     let header = readHeader(db)
     let state = classifyDb(header)
     if (state === 'fresh') {
+      applyPragmas(db)
       initSchema(db)
       header = readHeader(db)
       state = classifyDb(header)
+    } else if (state === 'ours') {
+      applyPragmas(db)
     }
     if (state === 'foreign') {
       const platformLike = header.applicationId === 0 && header.userVersion === 1 && header.tables.length > 0

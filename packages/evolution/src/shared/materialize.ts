@@ -4,8 +4,10 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
+  statSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -223,4 +225,27 @@ export function materializeDirtyRow(ctx: DirtyContext, row: DirtyRow): Materiali
 
 export function diskPathFor(paths: HomePaths, logical: string): string {
   return materializeTarget(paths, logical)
+}
+
+/** Remove stale kernel temp/trash files in one directory (caller holds HomeLock; no active writer). */
+export function cleanupInternalInDir(dir: string): string[] {
+  const removed: string[] = []
+  let names: string[]
+  try {
+    names = readdirSync(dir)
+  } catch {
+    return removed
+  }
+  for (const name of names) {
+    if (!name.includes(INTERNAL_TMP_PREFIX) && !name.includes(INTERNAL_TRASH_PREFIX)) continue
+    const full = join(dir, name)
+    try {
+      if (!statSync(full).isFile()) continue
+      unlinkSync(full)
+      removed.push(full)
+    } catch {
+      // best-effort cleanup; never fail the transaction
+    }
+  }
+  return removed
 }
