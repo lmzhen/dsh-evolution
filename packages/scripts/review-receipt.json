@@ -1,61 +1,49 @@
 {
-  "tree": "d424c0244a40317ebb7a6fa48a91b7a0889bdcb4",
-  "tag": "v0.67.0",
+  "tree": "ad0629f2122e325827e4142f8eef9819f731a5e3",
+  "tag": "v0.68.0",
   "verdict": "pass",
   "findings": [
     {
-      "id": "G67E-P2-01",
+      "id": "R4-C5-P2-01",
       "severity": "P2",
-      "area": "evidence-commit",
-      "note": "C5 may change only review-receipt.json (tree F5), host-readings.json (commit F5) and release-evidence-rehearsal.json (0.67.0 S1-S4/cohort/traceability F5). Both Bind-the-tag-tree steps exclude all three and verify-tag-evidence allows the rehearsal file; a clone simulation with the actual F5 readings, a pass receipt for F5 and a 0.67.0 rehearsal produced exactly those three changed files, an empty binding diff (exit 0) and verifier OK. No remaining diff issue, provided C5 changes nothing else."
+      "area": "clean-install-ptc",
+      "note": "PTC real-model evidence (memory+skill reviews completed, toolMode=ptc, review_done, cacheMiss=false) was obtained on host20 over final dist with host03 using the same-version .ignored_dsh-tool-registry-ptc copy to remove the lab symlink duplicate-class issue. Clean platform install PTC is not verified; treated as a release-environment boundary, not a family code defect. Owner: release operator; verify or explicitly accept boundary before publish."
     },
     {
-      "id": "G67E-P2-02",
+      "id": "R4-C5-P2-02",
       "severity": "P2",
-      "area": "mutation-gate",
-      "note": "The new P1 is fixed: F5 re-stamps beh-doctor-view (signature bb88f933...) and family-facts; verify-check-registry is 8/8, verify-mutations 23/23, ci-release gate-45/46 4/0/0. The F5 delta is packages/scripts ledgers only; dist activity remains fe538c...e408."
+      "area": "write-back-origin",
+      "note": "All three real-model PTC reviews reported memoryChanged=false / skillsChanged=[]; no write-back occurred, so write origin was not exercised end-to-end. PTC binding/nested-action coverage exists in review-ptc-channel.spec.ts. Boundary, not verified."
     },
     {
-      "id": "G67E-P2-03",
+      "id": "R4-C5-P2-03",
       "severity": "P2",
       "area": "gates",
-      "note": "Exact F5 full is running at review; F3 full was 599 files / 3883 tests green. F5 changed only scripts/family-facts and reports/mutation-coverage.json, but exact F5 full and the moved-tag CI must be green before publish; local/static artifacts were last measured at F4, so record one F5 lane run too."
+      "note": "Local pre-tag is 76 pass / 0 fail / 2 registered cannot (gate-05 smoke environment, gate-76 health corpora); gate-05 registration is valid and local-only, three smoke-harness issues are 0.69 debt; gate-76 also 0.69 debt. Tag CI lanes remain required before publish."
     },
     {
-      "id": "G67E-P2-04",
+      "id": "R4-C5-P2-04",
       "severity": "P2",
-      "area": "host-evidence",
-      "note": "Host readings are relabeled from the F3 lab-067c run to F5; the F4/F5 deltas are workflow/verifier/scripts-ledger only and all 19 dist tarballs plus activity fe538c are unchanged, so the artifact is identical. Prior provenance gap remains: S1/S2 are summary values without raw HTTP traces; diagnostics route is not separately archived."
+      "area": "final-tree-full-green",
+      "note": "Local pre-tag 76/0/2 ran before the final one-line P2-A change (createApprovalApi(fetch)); final tree full green is enforced by tag CI ci-unit gate-03 (full family vitest) and release lanes. Local compile/lint/gate-90 and targeted 266/75 tests were rerun after the change."
     },
     {
-      "id": "G67E-P2-05",
+      "id": "R4-C5-P2-05",
       "severity": "P2",
-      "area": "verifier-tests",
-      "note": "The new receipt.tag and familyVersion==release checks are still not covered by the committed temp-git test (its receipt has no tag; familyVersion 9.9.9 matches v9.9.9; the allowed rehearsal path is not exercised). The tag check is conditional on a string, so C5 must include tag v0.67.0. I manually verified pass / tag-mismatch exit 1 / familyVersion-mismatch exit 1."
+      "area": "evidence-labels",
+      "note": "S2 carrier is a label; spike startedAt is C5 generation time; rehearsal cohort source is local and must be overridden by CI cohort evidence (source=ci) in assemble-release-evidence --release; boot=200 is script semantics. Recorded as evidence labels/CI handoff."
     },
     {
-      "id": "G67E-P2-06",
+      "id": "R4-C5-P2-06",
       "severity": "P2",
-      "area": "rehearsal-content",
-      "note": "The C5 rehearsal is consumed by assemble-release-evidence but is not validated by verify-tag-evidence; ensure it says familyVersion 0.67.0, S1-S4 commit F5, artifact fe538c...e408, and traceability.measuredCommit F5 before publishing. The binding alone does not prove the rehearsal content."
+      "area": "docs-residual",
+      "note": "Residual docs/metadata/cleanup items: 05:107 still describes P0-3 as blocking; 08:87/178 old notes; gate-50 metadata 15/3 UI packages; contract-script 0.1.5 comment; settings cast/params comment/migration revision fence; absentHostServices unused; gen-client-seam fallbacks lib-vs-source parity; route-client.spec does not directly test requestRaw; prepare-release non-git fatal message. Not release blockers."
     },
     {
-      "id": "G67E-P2-07",
+      "id": "R4-C5-P2-07",
       "severity": "P2",
-      "area": "tag-move",
-      "note": "v0.67.0 still points at v2 evidence commit ffcb4f2 and is public, but npm has no 0.67.0 and there is no GitHub release; moving to C5 after F5 gates are green is an acceptable pre-release correction (force update + rerun CI). Keep old failed runs out of release notes."
-    },
-    {
-      "id": "G67E-P2-08",
-      "severity": "P2",
-      "area": "doctor-test",
-      "note": "The F3 doctor fix still has no focused regression test for assembleDoctorInputs excluding default optional absence from missingServices while retaining capabilityAbsence/text and warning on required absence/present-degraded; the filter keys off the exact reason string."
-    },
-    {
-      "id": "G67E-P2-09",
-      "severity": "P2",
-      "area": "accepted-risks",
-      "note": "Carry prior accepted risks: DCR-45 C4-TOPOLOGY DoD concession (no production-row per-edge); DCR-46 accepts U2 HMR+restore residual risk. Docs/tag-evidence need updating to the final F5/C5 state."
+      "area": "host-evidence-provenance",
+      "note": "PTC real-model evidence was measured on host20; S1-S3 readings on host22 (fresh from-dist final dist); 04 §106 previously called host18 'final dist' inaccurately. Evidence provenance is recorded in 04 §110/§113/§114/§116 and cgr/real-ptc-review."
     }
   ]
 }
