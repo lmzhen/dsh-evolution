@@ -216,3 +216,39 @@ test('R22 commit-aware non-apply operations: claim/state/heal/gc return committe
     cleanup(dir)
   }
 })
+
+test('fault at finalize.before-commit keeps dirty; reopen heal finalizes without re-running the A tx', async () => {
+  const dir = tempDir('fault-finalize')
+  const dshHome = join(dir, 'dsh')
+  mkdirSync(dshHome, { recursive: true })
+  const paths = resolveHomePaths({ dshHome })
+  let clock = 1_700_000_000_000
+  let crashed = false
+  const home = new HomeKernel({
+    paths, lock: createInMemoryLockPort(), now: () => ++clock,
+    fault: (point) => { if (point === 'finalize.before-commit' && !crashed) { crashed = true; throw new Error('fault-finalize') } },
+  })
+  home.registerPlanHandler({ kind: 'test', validate() {} })
+  try {
+    await home.open()
+    const r = await home.apply(writePlan('v1', null))
+    assert.equal(r.materialized, 'partial')
+    assert.ok(r.warnings.some((w) => w.code === 'MATERIALIZE_PENDING'))
+    assert.equal(home.read((rd) => rd.quickStats()).dirty, 1)
+    const revBefore = home.read((rd) => rd.revision())
+    await home.close()
+    const home2 = new HomeKernel({ paths, lock: createInMemoryLockPort(), now: () => ++clock })
+    home2.registerPlanHandler({ kind: 'test', validate() {} })
+    await home2.open()
+    assert.equal(home2.read((rd) => rd.quickStats()).dirty, 0)
+    const row = home2.read((rd) => rd.getPath('skills/demo/SKILL.md'))!
+    assert.equal(row.materializedHash, sha256Hex('v1'))
+    assert.ok(home2.read((rd) => rd.revision()) >= revBefore)
+    assert.equal(readFileSync(join(paths.skillsRoot, 'demo', 'SKILL.md'), 'utf8'), 'v1')
+    // Only one content A tx exists (A tx not re-run; heal only finalized).
+    assert.equal(home2.read((rd) => rd.listTx({ class: 'A' })).length, 1)
+    await home2.close()
+  } finally {
+    cleanup(dir)
+  }
+})
