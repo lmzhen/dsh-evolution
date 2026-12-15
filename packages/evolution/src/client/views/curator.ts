@@ -153,6 +153,8 @@ export function CuratorView(props: { readonly face: ViewFace }): ReactNode {
   const action = useAction(face.lang)
   const [runResult, setRunResult] = useState<CuratorRunResult | null>(null)
   const [suppressBusy, setSuppressBusy] = useState<string | null>(null)
+  const [suppressTarget, setSuppressTarget] = useState<string | null>(null)
+  const [reason, setReason] = useState('')
   const busyRefresh = resource?.refreshing === true
   const run = (): void => {
     void action.run('run', () => face.api.command('curator.run', {}), data => {
@@ -190,8 +192,6 @@ export function CuratorView(props: { readonly face: ViewFace }): ReactNode {
   }
   const view = normalizeCurator(resource.data)
   const paused = view.paused === true
-  const [suppressTarget, setSuppressTarget] = useState<string | null>(null)
-  const [reason, setReason] = useState('')
   const suppress = async (name: string): Promise<void> => {
     setSuppressBusy('suppress:' + name)
     const trimmed = reason.trim()
