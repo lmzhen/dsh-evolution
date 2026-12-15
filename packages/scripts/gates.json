@@ -16,7 +16,8 @@
       "runner": "verify-budget.mjs",
       "lanes": ["local", "ci-static"],
       "status": "implemented",
-      "purpose": "single counting authority: src buckets/files/single-file/functions (<=100, apply-row<=200, >=200=0, >=80<=30), tests, generated, scripts, gates<=12, docs, packages; PENDING sections reported explicitly",
+      "maturity": "initial-green (G1a); mandatory gate after F1/F2 fixes (33 review)",
+      "purpose": "single counting authority: src buckets/files/single-file/functions (TS AST required; <=100, apply-row<=200, >=200=0, >=80<=30; no TS => cannot-decide exit 2), tests, generated (non-code only), scripts, gates<=12, docs, packages; PENDING sections reported explicitly; initial green (G1a) — becomes a mandatory gate after F1/F2 fixes (33 review)",
       "pendingReason": null
     },
     {
@@ -25,7 +26,8 @@
       "runner": "verify-structure.mjs",
       "lanes": ["local", "ci-static"],
       "status": "implemented",
-      "purpose": "recursive dependency matrix with import type/value distinction (incl. domain skills|memory|policy), platform/client boundary, exports whitelist (16 keys, DCR-BUILD-08), no barrel, row plan (12 all / 8 host) and patch checks when generated",
+      "maturity": "initial-green (G1a); mandatory gate after F1/F2 fixes (33 review)",
+      "purpose": "recursive dependency matrix with import type/value distinction (incl. domain skills|memory|policy), platform/client boundary, domain/policy pure leaf (DCR-G1b-12), generated non-code boundary, dynamic builtin/eval bans, exports whitelist (16 keys, DCR-BUILD-08), no barrel, row plan (12 all / 8 host) and patch checks when generated; initial green (G1a) — becomes a mandatory gate after F1/F2 fixes (33 review)",
       "pendingReason": null
     },
     {

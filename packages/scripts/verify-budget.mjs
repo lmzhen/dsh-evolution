@@ -3,7 +3,7 @@
  * G01 verify-budget — the ONE counting authority for Evolution 1.0 (10 §5.5 / 18 §4).
  *
  * Usage:
- *   node packages/scripts/verify-budget.mjs [--root <tree>] [--json] [--json-out <path>]
+ *   node packages/scripts/verify-budget.mjs [--root <tree>] [--typescript <path>] [--json] [--json-out <path>]
  *   node packages/scripts/verify-budget.mjs --help
  *
  * Counters (non-empty physical lines; CRLF/LF split; at least one non-whitespace char):
@@ -12,11 +12,17 @@
  *     client<=7,500 · migrate<=2,500 · runtime=kernel+platform+domain+rows+shared+root<=43,000 ·
  *     total<=50,000 lines / <=380 files · single handwritten file<=600
  *   - functions: <=100 lines; apply* / rows files <=200; >=200 lines = 0; >=80 lines <=30
- *     TS AST when `typescript` is resolvable (overlay); otherwise a documented lexical brace scanner.
+ *     F2/33 review: TS AST is REQUIRED. Resolution: --typescript <path> / DSH_EVOLUTION_TYPESCRIPT /
+ *     packages/evolution/node_modules/typescript / root node_modules/typescript (/ overlay upstream).
+ *     No resolvable typescript => CANNOT-DECIDE exit 2 (lexical fallback removed: it missed
+ *     object-property arrows, class-field arrows and regex `/}`); this gate can never PASS without TS.
  *   - tests: all .ts under tests <=55,000 lines / <=450 spec files / single spec <=1,000 / meta-gate tests 0.
  *     "current 108/12" style numbers are never hardcoded: actual is measured every run.
- *   - generated: 3 packages x 8 locale + 2 bundle patches (+ optional schema const) <=30 files,
- *     <=3,000 lines, single file <=1,000. Not generated yet => PENDING (not silently green).
+ *   - generated: 3 packages x 8 locale + 2 bundle patches <=30 files, <=3,000 lines, single file <=1,000.
+ *     F1/33 review: generated is NON-CODE only — src/generated allows `locale/<lang>.json` and
+ *     `*.patch.yml|yaml`; package locale allows `locale/<lang>.json`; patches allow `cordis.patch.yml`.
+ *     Any code (.ts/.tsx/.js/.mjs/.cjs) or unknown extension under generated => GENERATED_CODE
+ *     (counted in generated files/lines, never hidden behind PENDING). Not generated yet => PENDING.
  *   - scripts: <=30 files / <=8,000 non-empty lines (code + JSON; README counted in files only).
  *   - gates: scripts/gates.json rows <=12.
  *   - docs: active docs tree (markdown, archive excluded) <=80 files / <=10,000 lines; none yet => PENDING.
@@ -29,8 +35,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {
-  SCRIPTS_DIR, countLines, exitCodeFor, fileLines, findRepoRoot, fmt, loadTypeScript, locateLayout,
-  packageDirs, parseCli, readJson, relPosix, walk, writeJsonOut,
+  SCRIPTS_DIR, countLines, exitCodeFor, fileLines, findRepoRoot, fmt, isAllowedGeneratedLocale,
+  isAllowedGeneratedPatch, isAllowedGeneratedSrc, locateLayout, packageDirs, parseCli, readJson,
+  relPosix, resolveTypeScript, typescriptUnavailableMessage, walk, writeJsonOut,
 } from './_lib/gate-common.mjs'
 
 /** For the scripts tree, `_lib/` is source (not a build directory; root .gitignore ignores `lib/`) — only skip vendored/build caches. */
@@ -146,7 +153,7 @@ function measureSource(layout, violations, items, pending) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Function scanners: TS AST (preferred) or lexical brace scanner.     */
+/* Function scanner: TS AST ONLY (F2: no lexical fallback to PASS).    */
 /* ------------------------------------------------------------------ */
 
 function functionNameAst(ts, node, sf) {
@@ -186,133 +193,13 @@ function scanFunctionsAst(ts, entries) {
   return fns
 }
 
-/* --- lexical fallback (no TypeScript): comments/strings stripped, braces matched --- */
-const CONTROL = new Set(['if', 'for', 'while', 'switch', 'catch', 'with', 'else', 'do', 'try', 'function'])
-const DECL_RE = /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)?\s*\(/
-const ARROW_RE = /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*(?::[^=]+)?=>\s*\{?\s*$/
-const METHOD_RE = /^\s*(?:(?:public|private|protected|static|readonly|override|async|get|set)\s+)*([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*(?::[^{;]+)?\{\s*$/
-const CONTROL_RE = /^\s*(?:\}\s*)?(?:else\s+)?(?:if|for|while|switch|catch|with|do|try)\b/
-
-function stripCode(text) {
-  const out = text.split('')
-  let i = 0
-  let state = 'code'
-  const n = text.length
-  while (i < n) {
-    const c = text[i]
-    const d = text[i + 1]
-    if (state === 'code') {
-      if (c === '/' && d === '/') { state = 'line'; out[i] = ' '; out[i + 1] = ' '; i += 2; continue }
-      if (c === '/' && d === '*') { state = 'block'; out[i] = ' '; out[i + 1] = ' '; i += 2; continue }
-      if (c === "'" || c === '"' || c === '`') { state = c; out[i] = ' '; i += 1; continue }
-      i += 1
-      continue
-    }
-    if (state === 'line') { if (c === '\n') state = 'code'; else out[i] = ' '; i += 1; continue }
-    if (state === 'block') {
-      if (c === '*' && d === '/') { out[i] = ' '; out[i + 1] = ' '; i += 2; state = 'code'; continue }
-      if (c !== '\n') out[i] = ' '
-      i += 1
-      continue
-    }
-    if (c === '\\') { out[i] = ' '; if (i + 1 < n) out[i + 1] = text[i + 1] === '\n' ? '\n' : ' '; i += 2; continue }
-    if (c === state) { state = 'code'; out[i] = ' '; i += 1; continue }
-    if (c !== '\n') out[i] = ' '
-    i += 1
-  }
-  return out.join('')
-}
-
-function lineStarts(text) {
-  const s = [0]
-  for (let i = 0; i < text.length; i += 1) if (text[i] === '\n') s.push(i + 1)
-  return s
-}
-
-function lineOf(starts, idx) {
-  let lo = 0
-  let hi = starts.length - 1
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1
-    if (starts[mid] <= idx) lo = mid
-    else hi = mid - 1
-  }
-  return lo + 1
-}
-
-function bodyOpen(clean, from, limit = 1400) {
-  let depth = 0
-  for (let i = from; i < clean.length && i < from + limit; i += 1) {
-    const c = clean[i]
-    if (c === '(') depth += 1
-    else if (c === ')') depth -= 1
-    else if (c === '{' && depth <= 0) return i
-    else if ((c === ';' || c === '}') && depth <= 0) return -1
-  }
-  return -1
-}
-
-function bodyClose(clean, open) {
-  let d = 0
-  for (let i = open; i < clean.length; i += 1) {
-    const c = clean[i]
-    if (c === '{') d += 1
-    else if (c === '}') { d -= 1; if (d === 0) return i }
-  }
-  return -1
-}
-
-function scanFunctionsLexical(entries) {
-  const found = []
-  for (const e of entries) {
-    const text = readFileSync(e.abs, 'utf8')
-    const clean = stripCode(text)
-    const starts = lineStarts(text)
-    const rawLines = text.split(/\r?\n/)
-    const seen = new Set()
-    for (let ln = 0; ln < rawLines.length; ln += 1) {
-      const line = rawLines[ln]
-      if (line.trim() === '') continue
-      let name = null
-      let kind = null
-      let m = line.match(DECL_RE)
-      if (m && !CONTROL_RE.test(line)) { name = m[1] ?? '(anonymous)'; kind = 'decl' }
-      if (name === null) {
-        m = line.match(ARROW_RE)
-        if (m) { name = m[1]; kind = 'arrow' }
-      }
-      if (name === null) {
-        m = line.match(METHOD_RE)
-        if (m && !CONTROL_RE.test(line) && !CONTROL.has(m[1])) { name = m[1]; kind = 'method' }
-      }
-      if (name === null) continue
-      const lineStartIdx = starts[ln]
-      const open = bodyOpen(clean, lineStartIdx)
-      if (open < 0) continue
-      const between = clean.slice(lineStartIdx, open)
-      if (kind === 'arrow' && !/=>/.test(between) && !/\)\s*(?::[^{]+)?\{/.test(between)) continue
-      if (kind === 'method' && /=\s*$/.test(between.replace(/\s+/g, ' '))) continue
-      const close = bodyClose(clean, open)
-      if (close < 0) continue
-      const startLine = ln + 1
-      const endLine = lineOf(starts, close)
-      const key = `${startLine}:${endLine}:${name}`
-      if (seen.has(key)) continue
-      seen.add(key)
-      found.push({ file: e.rel, name, kind, startLine, endLine, lines: endLine - startLine + 1 })
-    }
-  }
-  return found
-}
-
 function isApplyOrRow(fn) {
   return fn.file.startsWith('rows/') || /^apply/.test(fn.name)
 }
 
-function measureFunctions(entries, ts, violations, items, pending) {
-  const scanner = ts ? 'typescript-ast' : 'lexical-brace-fallback'
-  const fns = ts ? scanFunctionsAst(ts, entries) : scanFunctionsLexical(entries)
-  if (!ts) pending.push('function scanner is the lexical fallback (no resolvable `typescript`); AST is used in the overlay/CI where typescript is installed')
+function measureFunctions(entries, ts, violations, items) {
+  const scanner = 'typescript-ast'
+  const fns = scanFunctionsAst(ts, entries)
   const sorted = [...fns].sort((a, b) => b.lines - a.lines)
   const ge80 = sorted.filter((f) => f.lines >= 80)
   const ge200 = sorted.filter((f) => f.lines >= 200)
@@ -402,23 +289,31 @@ function measureTests(layout, violations, items, pending, cannotDecide) {
 }
 
 function generatedFiles(layout) {
-  const files = []
-  const add = (abs) => { if (existsSync(abs) && !files.includes(abs)) files.push(abs) }
-  if (layout.srcRoot) {
-    for (const abs of walk(join(layout.srcRoot, 'generated'))) add(abs)
+  const out = []
+  const seen = new Set()
+  const add = (abs, kind) => {
+    if (!existsSync(abs) || seen.has(abs)) return
+    seen.add(abs)
+    const rel = relPosix(layout.root, abs)
+    let allowed = false
+    if (kind === 'src') allowed = isAllowedGeneratedSrc(relPosix(layout.srcRoot, abs))
+    else if (kind === 'locale') allowed = isAllowedGeneratedLocale(rel)
+    else if (kind === 'patch') allowed = isAllowedGeneratedPatch(rel)
+    out.push({ abs, rel, kind, allowed })
   }
+  if (layout.srcRoot) for (const abs of walk(join(layout.srcRoot, 'generated'))) add(abs, 'src')
   for (const pkg of packageDirs(layout)) {
     const base = layout.layout === 'overlay'
       ? join(layout.root, 'packages', 'evolution', pkg, 'locale')
       : join(layout.root, 'packages', pkg, 'locale')
-    for (const abs of walk(base)) add(abs)
+    for (const abs of walk(base)) add(abs, 'locale')
   }
-  if (layout.patches.all) add(layout.patches.all)
-  if (layout.patches.host) add(layout.patches.host)
-  return files
+  if (layout.patches.all) add(layout.patches.all, 'patch')
+  if (layout.patches.host) add(layout.patches.host, 'patch')
+  return out
 }
 
-function measureGenerated(layout, generatedTsCount, violations, items, pending) {
+function measureGenerated(layout, violations, items, pending) {
   const files = generatedFiles(layout)
   const cfg = LIMITS.generated
   if (files.length === 0) {
@@ -427,11 +322,18 @@ function measureGenerated(layout, generatedTsCount, violations, items, pending) 
     items.push(item('generated.lines', 'generated lines', 0, cfg.lines, 'pending', 'not generated yet'))
     return { status: 'pending', files: 0, lines: 0, locales: 0, patches: 0, maxFile: { file: null, lines: 0 }, expected: cfg.expectedTotal, note: 'not generated yet' }
   }
-  const rows = files.map((abs) => ({ file: relPosix(layout.root, abs), lines: fileLines(abs) }))
+  const rows = files.map((f) => ({ file: f.rel, kind: f.kind, allowed: f.allowed, lines: fileLines(f.abs) }))
+  const forbidden = rows.filter((r) => !r.allowed)
+  for (const r of forbidden) {
+    violations.push({
+      code: 'GENERATED_CODE', file: r.file, actual: r.lines,
+      message: `generated paths are non-code only (DCR-BUILD-04/F1): src/generated allows locale/<lang>.json and *.patch.yml|yaml; package locale allows locale/<lang>.json; bundle patches allow cordis.patch.yml; forbidden file ${r.file} (${r.kind}) — code/unknown extensions must never be hidden in generated/`,
+    })
+  }
   const lines = rows.reduce((a, r) => a + r.lines, 0)
   const max = [...rows].sort((a, b) => b.lines - a.lines)[0]
-  const locales = rows.filter((r) => /\/locale\/[^/]+\.json$/.test(r.file)).length
-  const patches = rows.filter((r) => /cordis\.patch\.yml$/.test(r.file)).length
+  const locales = rows.filter((r) => r.allowed && r.kind === 'locale').length
+  const patches = rows.filter((r) => r.allowed && r.kind === 'patch').length
   if (rows.length > cfg.files) violations.push({ code: 'GENERATED_FILES_OVER', actual: rows.length, limit: cfg.files, message: `generated files ${rows.length} > ${cfg.files}` })
   if (lines > cfg.lines) violations.push({ code: 'GENERATED_LINES_OVER', actual: lines, limit: cfg.lines, message: `generated lines ${lines} > ${cfg.lines}` })
   for (const r of rows.filter((x) => x.lines > cfg.maxFile)) {
@@ -439,10 +341,15 @@ function measureGenerated(layout, generatedTsCount, violations, items, pending) 
   }
   const complete = locales === cfg.expectedLocales && patches === cfg.expectedPatches
   if (!complete) pending.push(`generated artifacts present but incomplete (${locales}/${cfg.expectedLocales} locale, ${patches}/${cfg.expectedPatches} patches); completeness is owned by pending G03 (registry not generated yet)`)
-  items.push(item('generated.files', 'generated files', rows.length, cfg.files))
-  items.push(item('generated.lines', 'generated lines', lines, cfg.lines))
+  const fileStatus = rows.length > cfg.files || forbidden.length > 0 ? 'over' : complete ? 'ok' : 'pending'
+  items.push(item('generated.files', 'generated files', rows.length, cfg.files, fileStatus, forbidden.length ? `${forbidden.length} forbidden non-generated file(s): ${forbidden.map((r) => r.file).join(', ')}` : undefined))
+  items.push(item('generated.lines', 'generated lines', lines, cfg.lines, lines > cfg.lines || forbidden.length > 0 ? 'over' : complete ? 'ok' : 'pending'))
   items.push(item('generated.maxFile', `largest generated file (${max.file})`, max.lines, cfg.maxFile, max.lines > cfg.maxFile ? 'over' : 'ok'))
-  return { status: complete ? 'complete' : 'partial', files: rows.length, lines, locales, patches, maxFile: max, expected: cfg.expectedTotal }
+  return {
+    status: forbidden.length > 0 ? 'invalid' : complete ? 'complete' : 'partial',
+    files: rows.length, lines, allowed: rows.length - forbidden.length, forbidden: forbidden.map((r) => r.file),
+    locales, patches, maxFile: max, expected: cfg.expectedTotal,
+  }
 }
 
 function measureScripts(layout, violations, items, cannotDecide, pending) {
@@ -551,8 +458,10 @@ async function main() {
   const argv = process.argv.slice(2)
   const { values, flags } = parseCli(argv)
   if (flags.has('help') || flags.has('h')) {
-    console.log('Usage: node packages/scripts/verify-budget.mjs [--root <tree>] [--json] [--json-out <path>]')
+    console.log('Usage: node packages/scripts/verify-budget.mjs [--root <tree>] [--typescript <path>] [--json] [--json-out <path>]')
     console.log('G01: counts non-empty physical lines; see header of this file for the full limit table.')
+    console.log('Function budget requires TypeScript AST: --typescript <path> | DSH_EVOLUTION_TYPESCRIPT | packages/evolution/node_modules/typescript | root node_modules/typescript.')
+    console.log('No resolvable typescript => CANNOT-DECIDE exit 2 (lexical fallback removed; this gate cannot PASS without TS).')
     return 0
   }
   const root = values.root ? resolve(values.root) : findRepoRoot(resolve(SCRIPTS_DIR, '..'))
@@ -570,6 +479,7 @@ async function main() {
   let docs = null
   let packages = null
   let scanner = null
+  let tsInfo = null
   let contract = false
 
   try {
@@ -577,8 +487,9 @@ async function main() {
       cannotDecide.push(`not a 1.0 tree: missing packages/evolution/package.json + src/ (flat) or packages/evolution/evolution/... (overlay) under ${root}`)
     } else {
       source = measureSource(layout, violations, items, pending)
-      const ts = await loadTypeScript(root)
-      scanner = ts ? 'typescript' : 'lexical'
+      const explicitTs = values.typescript !== undefined ? values.typescript : (flags.has('typescript') ? '' : undefined)
+      tsInfo = await resolveTypeScript(root, layout, explicitTs)
+      scanner = tsInfo.ts ? 'typescript-ast' : 'unavailable'
       const fnEntries = []
       for (const abs of walk(layout.srcRoot)) {
         if (!/\.(ts|tsx)$/.test(abs)) continue
@@ -586,9 +497,15 @@ async function main() {
         if (rel.startsWith('generated/')) continue
         fnEntries.push({ abs, rel })
       }
-      functions = measureFunctions(fnEntries, ts, violations, items, pending)
+      if (tsInfo.ts) {
+        functions = measureFunctions(fnEntries, tsInfo.ts, violations, items)
+      } else {
+        cannotDecide.push(typescriptUnavailableMessage(tsInfo))
+        functions = { scanner: 'unavailable', total: null, ge80: null, ge100: null, over100Count: null, ge200: null, max: null, applyRowMax: null, over100: [], ge200List: [], ge80List: [], top: [] }
+        items.push(item('fn.scanner', 'function scanner (TS AST required)', null, null, 'cannot-decide', 'typescript not resolved; lexical fallback removed (F2)'))
+      }
       tests = measureTests(layout, violations, items, pending, cannotDecide)
-      generated = measureGenerated(layout, source.generatedTs, violations, items, pending)
+      generated = measureGenerated(layout, violations, items, pending)
       scripts = measureScripts(layout, violations, items, cannotDecide, pending)
       gates = measureGates(layout, violations, items, cannotDecide)
       docs = measureDocs(layout, violations, items, pending)
@@ -608,6 +525,7 @@ async function main() {
     packageRoot: layout.packageRoot,
     scriptsRoot: scripts?.root ?? layout.scriptsRoot,
     scanner,
+    typescript: tsInfo ? { source: tsInfo.source, path: tsInfo.path, explicit: tsInfo.explicit, searched: tsInfo.searched, errors: tsInfo.errors } : null,
     limits: LIMITS,
     items,
     source,

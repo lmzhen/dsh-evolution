@@ -10,7 +10,6 @@
  * (overlay = clean rc.2 upstream tree with the 1.0 family copied under packages/evolution)
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -42,6 +41,26 @@ export const EXPORTS_WHITELIST = [
 export const ALLOWED_EXPORT_WILDCARDS = new Set(['./locale/*.json'])
 /** Explicitly forbidden legacy row export (10 §5.5). */
 export const FORBIDDEN_EXPORTS = new Set(['./rows/ui', './rows/*'])
+
+/**
+ * F1 / DCR-BUILD-04: the generated directory is NON-CODE only.
+ * Allowed under `src/generated/`: `locale/<lang>.json` and `*.patch.yml|yaml` (bundle patches).
+ * Any `.ts/.tsx/.js/.mjs/.cjs` or unknown extension is a `GENERATED_CODE` violation — it must
+ * never be hidden behind PENDING, skipped as "generated", or imported by handwritten src.
+ */
+const GENERATED_SRC_LOCALE_RE = /^generated\/locale\/[^/]+\.json$/
+const GENERATED_SRC_PATCH_RE = /^generated\/(?:.+\/)?[^/]+\.patch\.ya?ml$/
+export function isAllowedGeneratedSrc(rel) {
+  return GENERATED_SRC_LOCALE_RE.test(rel) || GENERATED_SRC_PATCH_RE.test(rel)
+}
+/** Package `locale/<lang>.json` (generated plugin meta; 3 packages x 8 locales). */
+export function isAllowedGeneratedLocale(relToRoot) {
+  return /\/locale\/[^/]+\.json$/.test(relToRoot)
+}
+/** Generated bundle patch: `cordis.patch.yml` (or .yaml). */
+export function isAllowedGeneratedPatch(relToRoot) {
+  return /\/cordis\.patch\.ya?ml$/.test(relToRoot)
+}
 
 export function toPosix(p) {
   return p.split(sep).join('/')
@@ -208,37 +227,98 @@ export function packageDirs(layout) {
     .sort()
 }
 
+function tsEntryCandidates(p) {
+  const abs = resolve(String(p))
+  const out = []
+  if (existsSync(abs) && isDir(abs)) {
+    out.push(join(abs, 'lib', 'typescript.js'), join(abs, 'lib', 'typescript.cjs'))
+    try {
+      const pj = readJson(join(abs, 'package.json'))
+      if (typeof pj.main === 'string') out.push(resolve(abs, pj.main))
+    } catch {
+      /* not a package dir; try lib/* only */
+    }
+  } else {
+    out.push(abs)
+  }
+  return [...new Set(out)]
+}
+
+async function tryLoadTypeScript(label, p) {
+  const tried = tsEntryCandidates(p)
+  const errors = []
+  for (const file of tried) {
+    if (!existsSync(file)) continue
+    try {
+      const mod = await import(pathToFileURL(file).href)
+      const ts = mod.default ?? mod
+      if (ts && typeof ts.createSourceFile === 'function' && typeof ts.forEachChild === 'function') {
+        return { ts, path: file, source: label, tried, errors }
+      }
+      errors.push(`${file}: loaded module does not expose createSourceFile/forEachChild (not the TypeScript API)`)
+    } catch (err) {
+      errors.push(`${file}: ${err.message}`)
+    }
+  }
+  return { ts: null, tried, errors }
+}
+
 /**
- * Load TypeScript from known locations (overlay root, package node_modules, script dir, cwd)
- * without adding a dependency to the flat worktree. Returns the TS namespace or null.
+ * F2: TypeScript is REQUIRED for the function-budget AST scan (the lexical fallback was removed:
+ * it missed object-property arrows, class-field arrows and regex `/}`). Resolution order:
+ *   1. `--typescript <path>`  (explicit; missing/broken => cannot-decide, NO fallback)
+ *   2. `DSH_EVOLUTION_TYPESCRIPT=<path>` (same fail-closed semantics)
+ *   3. `<packageRoot>/node_modules/typescript` (`packages/evolution/node_modules/typescript`)
+ *   4. `<root>/node_modules/typescript`
+ *   5. `<root>/packages/evolution/node_modules/typescript` (overlay upstream layout)
+ * `<path>` may be a typescript package dir, `lib/typescript.js`, or the JS entry itself.
+ * Returns `{ ts, path, source, searched, errors, explicit }`; `ts:null` => verify-budget exits 2.
  */
-export async function loadTypeScript(root) {
-  const candidates = [
-    join(SCRIPTS_DIR, 'node_modules', 'typescript', 'lib', 'typescript.js'),
-    join(root, 'node_modules', 'typescript', 'lib', 'typescript.js'),
-    join(root, 'packages', 'evolution', 'evolution', 'node_modules', 'typescript', 'lib', 'typescript.js'),
-    join(root, 'packages', 'evolution', 'node_modules', 'typescript', 'lib', 'typescript.js'),
+export async function resolveTypeScript(root, layout, explicitPath) {
+  const searched = []
+  const env = process.env.DSH_EVOLUTION_TYPESCRIPT
+  if (explicitPath !== undefined && explicitPath !== null) {
+    const raw = String(explicitPath).trim()
+    if (raw === '') {
+      return { ts: null, explicit: '--typescript', searched, errors: ['--typescript requires a path value (package dir or lib/typescript.js)'] }
+    }
+    const abs = resolve(raw)
+    searched.push(abs)
+    if (!existsSync(abs)) return { ts: null, explicit: '--typescript', searched, errors: [`--typescript path does not exist: ${abs}`] }
+    const r = await tryLoadTypeScript('--typescript', abs)
+    return { ts: r.ts, path: r.path ?? null, source: r.ts ? `--typescript:${abs}` : null, explicit: '--typescript', searched: [...searched, ...r.tried], errors: r.errors }
+  }
+  if (env !== undefined && String(env).trim() !== '') {
+    const abs = resolve(String(env).trim())
+    searched.push(abs)
+    if (!existsSync(abs)) return { ts: null, explicit: 'DSH_EVOLUTION_TYPESCRIPT', searched, errors: [`DSH_EVOLUTION_TYPESCRIPT path does not exist: ${abs}`] }
+    const r = await tryLoadTypeScript('DSH_EVOLUTION_TYPESCRIPT', abs)
+    return { ts: r.ts, path: r.path ?? null, source: r.ts ? `env:${abs}` : null, explicit: 'DSH_EVOLUTION_TYPESCRIPT', searched: [...searched, ...r.tried], errors: r.errors }
+  }
+  const candidates = []
+  if (layout?.packageRoot) candidates.push(['packages/evolution/node_modules/typescript', join(layout.packageRoot, 'node_modules', 'typescript')])
+  candidates.push(['root node_modules/typescript', join(root, 'node_modules', 'typescript')])
+  candidates.push(['packages/evolution/node_modules/typescript (upstream)', join(root, 'packages', 'evolution', 'node_modules', 'typescript')])
+  const errors = []
+  for (const [label, dir] of candidates) {
+    searched.push(dir)
+    if (!existsSync(dir)) continue
+    const r = await tryLoadTypeScript(label, dir)
+    if (r.ts) return { ts: r.ts, path: r.path, source: `${label}:${dir}`, explicit: null, searched, errors: [...errors, ...r.errors] }
+    errors.push(...r.errors)
+  }
+  return { ts: null, path: null, source: null, explicit: null, searched, errors }
+}
+
+/** Human guidance when TypeScript cannot be resolved (verify-budget => exit 2, never PASS). */
+export function typescriptUnavailableMessage(info) {
+  const parts = [
+    'typescript is required for the function-budget AST scan; lexical fallback is disabled (it misses object-property arrows, class-field arrows and regex `/}`)',
+    'install `typescript` (packages/evolution devDependency `typescript ^6.0.3`) or pass `--typescript <path-to-typescript-package-or-lib/typescript.js>` / set DSH_EVOLUTION_TYPESCRIPT=<path>',
+    `searched: ${(info?.searched ?? []).join('; ') || '(none)'}`,
   ]
-  for (const p of candidates) {
-    if (!existsSync(p)) continue
-    try {
-      const mod = await import(pathToFileURL(p).href)
-      return mod.default ?? mod
-    } catch {
-      /* try next */
-    }
-  }
-  for (const base of [join(root, 'package.json'), join(SCRIPTS_DIR, 'package.json'), join(process.cwd(), 'package.json')]) {
-    try {
-      const req = createRequire(base)
-      const p = req.resolve('typescript')
-      const mod = await import(pathToFileURL(p).href)
-      return mod.default ?? mod
-    } catch {
-      /* try next */
-    }
-  }
-  return null
+  if (info?.errors?.length) parts.push(`errors: ${info.errors.join('; ')}`)
+  return parts.join('; ')
 }
 
 export function writeJsonOut(file, report) {

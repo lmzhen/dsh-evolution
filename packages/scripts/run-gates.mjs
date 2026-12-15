@@ -4,7 +4,7 @@
  * informational lane steps. G01–G12 mapping per 18 §3.1 / 12 §6.
  *
  * Usage:
- *   node packages/scripts/run-gates.mjs [--root <tree>] [--json] [--json-out <path>]
+ *   node packages/scripts/run-gates.mjs [--root <tree>] [--typescript <path>] [--json] [--json-out <path>]
  *        [--lane <name>] [--only G01,G02] [--allow-pending] [--skip-tests] [--skip-doc-links] [--list]
  *
  * Semantics (DCR-GATE-02 / 18 §3.3, confirmed by Lead):
@@ -19,6 +19,9 @@
  *     `doc-links` (active docs relative Markdown links). A failing step fails the run; a PENDING
  *     step (no tests / no active docs yet) is reported PENDING and is not counted as passing.
  *   - `--only` / `--lane` select a subset of rows; steps are skipped in a filtered run.
+ *   - F2/33 review: G01 requires TypeScript AST; run-gates forwards `--typescript <path>` to every
+ *     runner and inherits `DSH_EVOLUTION_TYPESCRIPT` via env. Without TS G01 exits 2 (CANNOT-DECIDE),
+ *     so G01/G02/overall can never PASS; `--allow-pending` never relaxes CANNOT-DECIDE/FAIL.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -67,7 +70,9 @@ function parseSummary(gateName, stdout) {
         tests: parsed.tests ? { specs: parsed.tests.specs, lines: parsed.tests.lines, declared: parsed.tests.declaredTests, maxSpec: parsed.tests.maxSpec?.lines } : null,
         scripts: parsed.scripts ? { files: parsed.scripts.files, lines: parsed.scripts.lines, root: parsed.scripts.root, fallback: parsed.scripts.fallback } : null,
         generated: parsed.generated ?? null,
+        typescript: parsed.typescript ?? null,
         pending: parsed.pending ?? [],
+        cannotDecide: parsed.cannotDecide ?? [],
         violations: v.map((x) => ({ code: x.code, message: x.message, file: x.file, line: x.line })),
       }
     }
@@ -79,7 +84,11 @@ function parseSummary(gateName, stdout) {
         exports: parsed.exports ? { keys: parsed.exports.keys?.length, expected: parsed.exports.expected?.length, missing: parsed.exports.missing, extra: parsed.exports.extra, forbidden: parsed.exports.forbidden, entries: parsed.exports.entries?.map((e) => ({ key: e.key, built: Boolean(e.source) })) } : null,
         rows: parsed.rows ? { plan: parsed.rows.plan?.counts, all: parsed.rows.all?.count ?? null, allPresent: Boolean(parsed.rows.all?.present), host: parsed.rows.host?.count ?? null, hostPresent: Boolean(parsed.rows.host?.present) } : null,
         imports: parsed.imports ? { files: parsed.imports.files, edges: parsed.imports.edges, value: parsed.imports.value, typeOnly: parsed.imports.typeOnly, platformPackages: parsed.imports.platformPackages?.map((x) => `${x.file}:${x.line} ${x.specifier}`), domainKernelType: parsed.imports.domainKernelType?.length, crossDomain: parsed.imports.domainCrossEdges?.length } : null,
+        generated: parsed.generated ?? null,
+        dynamic: parsed.dynamic ?? [],
+        policy: parsed.policy ?? null,
         pending: parsed.pending ?? [],
+        cannotDecide: parsed.cannotDecide ?? [],
         violations: v.map((x) => ({ rule: x.rule, code: x.code, message: x.message, file: x.file, line: x.line })),
       }
     }
@@ -89,14 +98,16 @@ function parseSummary(gateName, stdout) {
   }
 }
 
-function runGate(row, root, scriptsDir) {
+function runGate(row, root, scriptsDir, tsArg) {
   const runnerPath = resolve(scriptsDir, row.runner)
   const started = Date.now()
   if (!existsSync(runnerPath)) {
     return { id: row.id, name: row.name, status: 'CANNOT-DECIDE', exit: null, ms: Date.now() - started, reason: `implemented row ${row.id} is missing runner ${runnerPath}`, summary: null }
   }
   const timeout = row.timeoutMs ?? 180000
-  const res = spawnSync(process.execPath, [runnerPath, '--root', root, '--json'], { cwd: root, encoding: 'utf8', timeout, maxBuffer: 64 * 1024 * 1024 })
+  const args = [runnerPath, '--root', root, '--json']
+  if (tsArg !== undefined) args.push('--typescript', tsArg)
+  const res = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', timeout, maxBuffer: 64 * 1024 * 1024 })
   const ms = Date.now() - started
   const exit = res.status
   let status
@@ -187,10 +198,15 @@ function printReport(report) {
   for (const r of report.rows) {
     const detail = r.status === 'PENDING'
       ? `— ${r.reason}`
-      : r.status === 'PASS'
-        ? `— ${r.summary?.violations?.length ?? 0} violation(s), ${r.summary?.pending?.length ?? 0} pending section(s)`
-        : `— ${r.summary?.violations?.length ?? 0} violation(s)${r.reason ? `; ${r.reason}` : ''}`
+      : r.status === 'CANNOT-DECIDE'
+        ? `— ${(r.summary?.cannotDecide ?? [])[0] ?? r.reason ?? 'cannot decide'}`
+        : r.status === 'PASS'
+          ? `— ${r.summary?.violations?.length ?? 0} violation(s), ${r.summary?.pending?.length ?? 0} pending section(s)`
+          : `— ${r.summary?.violations?.length ?? 0} violation(s)${r.reason ? `; ${r.reason}` : ''}`
     console.log(`  [${r.status.padEnd(13)}] ${r.id} ${r.name.padEnd(24)} exit=${String(r.exit ?? '-').padStart(2)} ${fmtMs(r.ms).padStart(6)} ${detail}`)
+    if (r.status === 'CANNOT-DECIDE' && r.summary?.cannotDecide?.length) {
+      for (const c of r.summary.cannotDecide) console.log(`      - cannot-decide: ${c}`)
+    }
     if (r.summary?.violations?.length) {
       for (const v of r.summary.violations.slice(0, 12)) console.log(`      - [${v.code}] ${v.file ? `${v.file}${v.line ? `:${v.line}` : ''}: ` : ''}${v.message}`)
       if (r.summary.violations.length > 12) console.log(`      ... ${r.summary.violations.length - 12} more`)
@@ -211,14 +227,16 @@ function printReport(report) {
   else if (report.verdict === 'pass') console.log('overall: PASS; exit 0')
   else if (report.verdict === 'fail') console.log(`overall: FAIL; exit ${report.exit}`)
   else if (report.verdict === 'contract') console.log(`overall: CONTRACT ERROR; exit ${report.exit}`)
+  else if (s.cannotDecide > 0) console.log(`overall: INCOMPLETE (cannot-decide; ${s.pending} pending, ${s.cannotDecide} cannot-decide); exit ${report.exit} — CANNOT-DECIDE (e.g. missing typescript) is never relaxed by --allow-pending`)
   else console.log(`overall: INCOMPLETE (cannot-decide; ${s.pending} pending, ${s.cannotDecide} cannot-decide); exit ${report.exit} — use --allow-pending for local dev exit 0`)
 }
 
 function main() {
   const { values, flags } = parseCli(process.argv.slice(2))
   if (flags.has('help') || flags.has('h')) {
-    console.log('Usage: node packages/scripts/run-gates.mjs [--root <tree>] [--json] [--json-out <path>] [--lane <name>] [--only G01,G02] [--allow-pending] [--skip-tests] [--skip-doc-links] [--list]')
+    console.log('Usage: node packages/scripts/run-gates.mjs [--root <tree>] [--typescript <path>] [--json] [--json-out <path>] [--lane <name>] [--only G01,G02] [--allow-pending] [--skip-tests] [--skip-doc-links] [--list]')
     console.log('G01–G12 registry: packages/scripts/gates.json. PENDING rows are never treated as PASS; default exit 2 when incomplete.')
+    console.log('G01 requires TypeScript AST: --typescript <path> is forwarded to runners; DSH_EVOLUTION_TYPESCRIPT is inherited from env. No TS => G01 CANNOT-DECIDE exit 2 (never PASS; --allow-pending does not relax it).')
     return 0
   }
   const root = values.root ? resolve(values.root) : findRepoRoot(resolve(SCRIPTS_DIR, '..'))
@@ -229,6 +247,7 @@ function main() {
     return 3
   }
   const regDir = dirname(reg.path)
+  const tsArg = values.typescript !== undefined ? values.typescript : (flags.has('typescript') ? '' : undefined)
   if (flags.has('list')) {
     for (const r of reg.reg.rows) console.log(`${r.id} ${r.name} [${r.status}] lanes=${r.lanes.join(',')} ${r.purpose ?? ''}`)
     return 0
@@ -253,7 +272,7 @@ function main() {
       rows.push({ id: row.id, name: row.name, status: 'PENDING', exit: null, ms: null, reason: row.pendingReason ?? 'not implemented yet', summary: null })
       continue
     }
-    rows.push(runGate(row, root, regDir))
+    rows.push(runGate(row, root, regDir, tsArg))
   }
 
   const skipSteps = filtered
@@ -294,7 +313,7 @@ function main() {
     root,
     layout: layout.layout,
     registry: relPosix(root, reg.path),
-    filter: { only, lanes, allowPending, skipTests: flags.has('skip-tests'), skipDocLinks: flags.has('skip-doc-links') },
+    filter: { only, lanes, allowPending, skipTests: flags.has('skip-tests'), skipDocLinks: flags.has('skip-doc-links'), typescript: tsArg ?? null, typescriptEnvSet: Boolean(process.env.DSH_EVOLUTION_TYPESCRIPT) },
     rows,
     steps,
     summary: { rowsSelected: selected.length, implementedTotal: implementedRows, implementedPass, pending, fail, cannotDecide, contract: contractRows, skipped, stepsPass, stepsPending, stepsFail, stepsSkipped },

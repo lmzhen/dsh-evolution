@@ -4,6 +4,8 @@
  *
  * Usage:
  *   node packages/scripts/verify-structure.mjs [--root <tree>] [--json] [--json-out <path>] [--list]
+ *   (an optional --typescript <path> passed through by run-gates is accepted and ignored here: G02
+ *    uses its own strict lexical import parser, not the TS function scanner)
  *
  * Rules (each violation carries a stable code; all violations are printed with file:line):
  *   R01 import-matrix   recursive dependency matrix over every src file (incl. nested
@@ -31,6 +33,16 @@
  *   R06 row-plan        plan constants all=12 (runtime + 10 rows + bare root UI), host=8 (runtime +
  *                       memory/skills/review/approval/curator/merge/maintenance); patch rows are parsed
  *                       and checked when cordis.patch.yml exists; absent => PENDING, never green.
+ *   R07 generated-artifacts  F1/33 review: `src/generated/**` is NON-CODE only — allowed:
+ *                       `generated/locale/<lang>.json` and `generated/**\/*.patch.yml|yaml`; any code
+ *                       (.ts/.tsx/.js/.mjs/.cjs) or unknown extension => GENERATED_CODE (never hidden
+ *                       behind PENDING); handwritten src must not import generated paths (GENERATED_IMPORT).
+ *   R08 dynamic-access  F3/33 review: `node:module`/`createRequire` (product code only; gate scripts may
+ *                       use it), `process.getBuiltinModule` (incl. bracket/string form), `eval`, and
+ *                       `Function(`/`new Function` are forbidden in ALL src layers.
+ *   R09 policy-leaf     F4/33 review (DCR-G1b-12): `domain/policy/**` is a pure leaf — only policy self,
+ *                       shared (values/types), and kernel public types via `import type` (plan/read/
+ *                       home/lock/retention/state); no skills/memory/other domain, no node/bare/platform.
  *
  * Exit: 0 pass · 1 violation · 2 cannot-decide (not a 1.0 tree / not armed) · 3 contract error.
  * Parser: strict lexical import parser (_lib/import-lexer.mjs) — strings/comments can never fake or
@@ -38,10 +50,10 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
-import { parseModuleReferences } from './_lib/import-lexer.mjs'
+import { parseModuleReferences, tokenize } from './_lib/import-lexer.mjs'
 import {
   ALL_ROWS, EXPORTS_WHITELIST, FORBIDDEN_EXPORTS, HOST_ROWS, ROW_NAMES, exitCodeFor,
-  findRepoRoot, isFile, locateLayout, parseCli, readJson, relPosix, walk, writeJsonOut,
+  findRepoRoot, isAllowedGeneratedSrc, isFile, locateLayout, parseCli, readJson, relPosix, walk, writeJsonOut,
 } from './_lib/gate-common.mjs'
 
 const RULES = [
@@ -51,6 +63,9 @@ const RULES = [
   ['R04', 'export-whitelist'],
   ['R05', 'no-barrel'],
   ['R06', 'row-plan'],
+  ['R07', 'generated-artifacts'],
+  ['R08', 'dynamic-access'],
+  ['R09', 'policy-leaf'],
 ]
 
 const ALLOWED_EDGES = {
@@ -202,7 +217,8 @@ async function main() {
   const state = {
     files: [], edges: [], barrels: [], issues: [], nodeImports: [], bareImports: [], platformPkgImports: [],
     domainKernelType: [], domainKernelValue: 0, domainKernelValueAllowed: [], domainEdges: [], crossDomainEdges: [], clientPlatform: [],
-    platformKernel: [], exports: null, rows: {}, rowPlan: null, layers: {},
+    platformKernel: [], policyKernelType: [], policyFiles: 0, dynamic: [], generated: { files: 0, allowed: [], forbidden: [] },
+    exports: null, rows: {}, rowPlan: null, layers: {},
   }
 
   try {
@@ -210,16 +226,30 @@ async function main() {
       cannotDecide.push(`not a 1.0 tree: missing packages/evolution/package.json + src/ (flat) or packages/evolution/evolution/... (overlay) under ${root}`)
     } else {
       // ---- read + classify all src files (recursive; includes domain/skills|memory|policy) ----
+      // F1/R07: the generated directory is non-code only. Every file under src/generated is checked
+      // by extension/location; code or unknown extensions are GENERATED_CODE violations (never skipped).
       for (const abs of walk(layout.srcRoot)) {
-        if (!/\.(ts|tsx|mts|cts|js|mjs|cjs)$/.test(abs)) continue
         const rel = relPosix(layout.srcRoot, abs)
+        if (rel.startsWith('generated/')) {
+          state.generated.files += 1
+          if (isAllowedGeneratedSrc(rel)) state.generated.allowed.push(rel)
+          else {
+            state.generated.forbidden.push(rel)
+            add('R07', 'GENERATED_CODE', rel, null, `generated paths are non-code only (DCR-BUILD-04/F1): src/generated allows locale/<lang>.json and *.patch.yml|yaml; forbidden file ${rel} (code or unknown extension)`)
+          }
+          continue
+        }
+        if (!/\.(ts|tsx|mts|cts|js|mjs|cjs)$/.test(abs)) continue
         const layer = classifyRel(rel)
-        state.files.push({ abs, rel, layer, text: layer === 'generated' ? '' : readFileSync(abs, 'utf8') })
+        state.files.push({ abs, rel, layer, text: readFileSync(abs, 'utf8') })
       }
-      const scanned = state.files.filter((f) => f.layer !== 'generated')
-      const generatedFiles = state.files.length - scanned.length
-      for (const f of scanned) state.layers[f.layer] = (state.layers[f.layer] ?? 0) + 1
-      if (generatedFiles > 0) pending.push(`${generatedFiles} generated src file(s) under src/generated are excluded from structure rules (owned by pending G03/G01)`)
+      const scanned = state.files
+      rules.R07.checked = state.generated.files
+      for (const f of scanned) {
+        state.layers[f.layer] = (state.layers[f.layer] ?? 0) + 1
+        if (f.rel.startsWith('domain/policy/')) state.policyFiles += 1
+      }
+      if (state.generated.allowed.length > 0) pending.push(`${state.generated.allowed.length} generated artifact(s) under src/generated (locale/patch) are non-code and not scanned as code; owned by pending G01/G03`)
       for (const f of scanned) {
         if (f.layer === 'unknown') {
           add('R01', 'UNKNOWN_SOURCE_LAYER', f.rel, null, `unknown src location (${f.rel}); allowed layers: shared|kernel|domain|platform|rows|client|migrate|generated + root index.ts/runtime.ts/migrate.ts`)
@@ -228,6 +258,33 @@ async function main() {
         const parsed = parseModuleReferences(f.text, f.rel)
         state.barrels.push(...parsed.barrels)
         for (const issue of parsed.issues) add('R01', issue.code, issue.file, issue.line, issue.message)
+        // ---- R08 dynamic access: node:module/createRequire, getBuiltinModule, eval / Function(...) ----
+        const toks = tokenize(f.text)
+        for (let ti = 0; ti < toks.length; ti += 1) {
+          const t = toks[ti]
+          const nxt = toks[ti + 1]
+          if (t.type === 'ident' && t.value === 'getBuiltinModule') {
+            rules.R08.checked += 1
+            state.dynamic.push({ file: f.rel, line: t.line, code: 'DYNAMIC_BUILTIN_ACCESS' })
+            add('R08', 'DYNAMIC_BUILTIN_ACCESS', f.rel, t.line, 'process.getBuiltinModule is forbidden in product src (dynamic builtin access); use explicit static imports')
+          } else if (t.type === 'string' && t.value === 'getBuiltinModule') {
+            rules.R08.checked += 1
+            state.dynamic.push({ file: f.rel, line: t.line, code: 'DYNAMIC_BUILTIN_ACCESS' })
+            add('R08', 'DYNAMIC_BUILTIN_ACCESS', f.rel, t.line, "string 'getBuiltinModule' is forbidden in product src (bracket dynamic builtin access)")
+          } else if (t.type === 'ident' && t.value === 'eval') {
+            rules.R08.checked += 1
+            state.dynamic.push({ file: f.rel, line: t.line, code: 'DYNAMIC_CODE_EXEC' })
+            add('R08', 'DYNAMIC_CODE_EXEC', f.rel, t.line, 'eval is forbidden in product src (dynamic code execution)')
+          } else if (t.type === 'ident' && t.value === 'Function' && nxt?.type === 'punct' && nxt.value === '(') {
+            rules.R08.checked += 1
+            state.dynamic.push({ file: f.rel, line: t.line, code: 'DYNAMIC_CODE_EXEC' })
+            add('R08', 'DYNAMIC_CODE_EXEC', f.rel, t.line, 'new Function(...) / Function(...) is forbidden in product src (dynamic code execution)')
+          } else if (t.type === 'ident' && t.value === 'createRequire' && nxt?.type === 'punct' && nxt.value === '(') {
+            rules.R08.checked += 1
+            state.dynamic.push({ file: f.rel, line: t.line, code: 'NODE_MODULE_FORBIDDEN' })
+            add('R08', 'NODE_MODULE_FORBIDDEN', f.rel, t.line, 'createRequire(...) is forbidden in product src (node:module is gate-script/tooling only)')
+          }
+        }
         for (const edge of parsed.edges) {
           const srcLayer = f.layer
           const spec = edge.specifier
@@ -236,6 +293,17 @@ async function main() {
           if (spec.startsWith('node:')) {
             rules.R01.checked += 1
             state.nodeImports.push({ file: f.rel, line: edge.line, specifier: spec, typeOnly: edge.typeOnly })
+            if (spec === 'node:module' || spec.startsWith('node:module/')) {
+              rules.R08.checked += 1
+              state.dynamic.push({ file: f.rel, line: edge.line, code: 'NODE_MODULE_FORBIDDEN' })
+              add('R08', 'NODE_MODULE_FORBIDDEN', f.rel, edge.line, `node:module is forbidden in product src (createRequire etc. are gate-script/tooling only); got "${spec}"`)
+              continue
+            }
+            if (srcLayer === 'domain' && f.rel.startsWith('domain/policy/')) {
+              rules.R09.checked += 1
+              add('R09', 'POLICY_LEAF_IMPORT', f.rel, edge.line, `policy is a pure leaf (DCR-G1b-12): Node builtins are forbidden; got "${spec}"`)
+              continue
+            }
             if (srcLayer === 'domain') {
               rules.R03.checked += 1
               if (isNodeFs(spec) || DOMAIN_NODE_DENY.has(spec)) {
@@ -270,10 +338,35 @@ async function main() {
               add('R01', 'IMPORT_UNKNOWN_TARGET', f.rel, edge.line, `import "${spec}" resolves to unknown layer ${targetRel}`)
               continue
             }
+            if (targetLayer === 'generated') {
+              rules.R07.checked += 1
+              add('R07', 'GENERATED_IMPORT', f.rel, edge.line, `handwritten src must not import generated paths (${spec} -> ${targetRel}); generated/ is non-code artifacts only`)
+              continue
+            }
             state.edges.push({ ...relInfo, target: targetRel, targetLayer })
             state.byLayer = state.byLayer ?? {}
             state.byLayer[srcLayer] = (state.byLayer[srcLayer] ?? 0) + 1
-            if (!ALLOWED_EDGES[srcLayer]?.includes(targetLayer) && targetLayer !== 'generated') {
+            // F4/R09: policy is a pure leaf (DCR-G1b-12) — checked before the generic domain matrix.
+            if (srcLayer === 'domain' && f.rel.startsWith('domain/policy/')) {
+              rules.R09.checked += 1
+              const selfPolicy = targetLayer === 'domain' && targetRel.startsWith('domain/policy/')
+              if (selfPolicy || targetLayer === 'shared') continue
+              if (targetLayer === 'kernel') {
+                const isValue = edge.typeOnly === false || edge.valueSymbols.length > 0
+                if (isValue) {
+                  add('R09', 'POLICY_LEAF_IMPORT', f.rel, edge.line, `policy is a pure leaf (DCR-G1b-12): only import type from public kernel modules; value import "${spec}" (${edge.kind}) is forbidden`)
+                } else if (!DOMAIN_KERNEL_PUBLIC_TYPES.has(targetRel)) {
+                  add('R09', 'POLICY_LEAF_IMPORT', f.rel, edge.line, `policy may import type only from public kernel modules (${[...DOMAIN_KERNEL_PUBLIC_TYPES].join(', ')}); got ${targetRel}`)
+                } else {
+                  state.policyKernelType.push({ file: f.rel, line: edge.line, target: targetRel, symbols: edge.typeSymbols })
+                  state.domainKernelType.push({ file: f.rel, line: edge.line, target: targetRel, symbols: edge.typeSymbols })
+                }
+                continue
+              }
+              add('R09', 'POLICY_LEAF_IMPORT', f.rel, edge.line, `policy is a pure leaf (DCR-G1b-12): only policy self, shared, and kernel public types via import type; got ${targetLayer} (${spec} -> ${targetRel})`)
+              continue
+            }
+            if (!ALLOWED_EDGES[srcLayer]?.includes(targetLayer)) {
               let code = 'IMPORT_EDGE'
               if (targetLayer === 'migrate' && ['root', 'rows', 'client'].includes(srcLayer)) code = 'MIGRATE_IMPORTED_BY_ENTRY'
               else if (srcLayer === 'migrate' && ['rows', 'client'].includes(targetLayer)) code = 'MIGRATE_IMPORTS_FORBIDDEN'
@@ -367,6 +460,11 @@ async function main() {
           // non-@ bare packages
           if (srcLayer === 'domain') {
             rules.R03.checked += 1
+            if (f.rel.startsWith('domain/policy/')) {
+              rules.R09.checked += 1
+              add('R09', 'POLICY_LEAF_IMPORT', f.rel, edge.line, `policy is a pure leaf (DCR-G1b-12): bare package "${spec}" is forbidden`)
+              continue
+            }
             if (!DOMAIN_BARE.has(spec)) {
               add('R03', 'BARE_IMPORT_FORBIDDEN', f.rel, edge.line, `domain may import only yaml/minisearch as bare packages; got "${spec}"`)
             } else if (edge.typeOnly === false) {
@@ -543,7 +641,7 @@ async function main() {
   const exit = exitCodeFor({ violations, cannotDecide, contract })
   // items
   const total = state.files.length
-  const scanned = state.files.filter((f) => f.layer !== 'generated').length
+  const scanned = state.files.length
   items.push({ id: 'imports.files', label: 'src files scanned (recursive)', actual: scanned, limit: null, status: scanned > 0 ? 'info' : 'pending' })
   items.push({ id: 'imports.edges', label: 'relative module edges', actual: state.edges.length, limit: null, status: 'info' })
   items.push({ id: 'imports.bare', label: 'bare/@scope imports', actual: state.bareImports.length, limit: null, status: 'info' })
@@ -553,6 +651,10 @@ async function main() {
   items.push({ id: 'imports.domainKernelType', label: 'domain->kernel type-only imports', actual: state.domainKernelType.length, limit: null, status: 'info' })
   items.push({ id: 'imports.domainKernelValueAllowed', label: 'domain->kernel allowlisted value imports', actual: state.domainKernelValueAllowed.length, limit: null, status: 'info' })
   items.push({ id: 'imports.crossDomain', label: 'domain cross-subdir edges', actual: state.crossDomainEdges.length, limit: null, status: 'info' })
+  items.push({ id: 'imports.policyFiles', label: 'policy files (pure leaf)', actual: state.policyFiles, limit: null, status: 'info' })
+  items.push({ id: 'imports.policyKernelType', label: 'policy->kernel type-only imports', actual: state.policyKernelType.length, limit: null, status: 'info' })
+  items.push({ id: 'imports.dynamic', label: 'dynamic access/eval violations', actual: state.dynamic.length, limit: null, status: state.dynamic.length > 0 ? 'over' : 'info' })
+  items.push({ id: 'generated.files', label: 'src/generated files (non-code only)', actual: state.generated.files, limit: null, status: state.generated.forbidden.length > 0 ? 'over' : 'info', note: `${state.generated.allowed.length} allowed (locale/patch), ${state.generated.forbidden.length} forbidden` })
   items.push({ id: 'exports.keys', label: 'package.json exports keys', actual: state.exports?.keys.length ?? 0, limit: EXPORTS_WHITELIST.length, status: state.exports && state.exports.keys.length === EXPORTS_WHITELIST.length && state.exports.missing.length === 0 && state.exports.extra.length === 0 && state.exports.forbidden.length === 0 ? 'ok' : 'over' })
   items.push({ id: 'exports.entries', label: 'export entry sources built', actual: state.exports?.entries.filter((e) => e.source).length ?? 0, limit: state.exports?.entries.length ?? 0, status: 'pending', note: `${state.exports?.entries.filter((e) => !e.source).length ?? 0} entry source(s) not built yet (G4)` })
   items.push({ id: 'rows.all', label: 'all rows (patch)', actual: state.rows.all?.count ?? 0, limit: 12, status: state.rows.all?.present ? (state.rows.all.count === 12 ? 'ok' : 'over') : 'pending', note: state.rows.all?.present ? undefined : 'patch not generated yet' })
@@ -586,6 +688,9 @@ async function main() {
       bareImports: state.bareImports,
       edgeList: state.edges,
     },
+    generated: state.generated,
+    dynamic: state.dynamic,
+    policy: { files: state.policyFiles, kernelType: state.policyKernelType },
     barrels: state.barrels,
     pending,
     cannotDecide,
@@ -605,6 +710,7 @@ async function main() {
     }
     console.log(`  exports: ${(state.exports?.keys ?? []).length} keys (expected ${EXPORTS_WHITELIST.length}); entries built ${state.exports?.entries.filter((e) => e.source).length ?? 0}/${state.exports?.entries.length ?? 0}`)
     console.log(`  rows: plan all=${ALL_ROWS.length} host=${HOST_ROWS.length}; patch all=${state.rows.all?.present ? state.rows.all.count : 'PENDING'} host=${state.rows.host?.present ? state.rows.host.count : 'PENDING'}`)
+    console.log(`  generated: ${state.generated.files} file(s) under src/generated (${state.generated.allowed.length} allowed, ${state.generated.forbidden.length} forbidden); dynamic: ${state.dynamic.length}; policy: ${state.policyFiles} files / ${state.policyKernelType.length} kernel type imports`)
     if (state.domainKernelValue > 0) console.log(`  domain->kernel value imports: ${state.domainKernelValue}`)
     if (pending.length > 0) {
       console.log(`\nPENDING (${pending.length}; not counted as passing):`)
