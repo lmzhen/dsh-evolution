@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Almacén de archivos de estado",
+    "description": "Almacén de archivos del formato actual de estado; migra y activa formatos antiguos y no toma el control hasta que existe la marca de migración."
+  }
+}

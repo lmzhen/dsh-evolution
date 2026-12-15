@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Stockage de fichiers d’état",
+    "description": "Stockage de fichiers du format d’état actuel ; migre et active les anciens formats et ne prend pas la main tant qu’il n’y a pas de marqueur de migration."
+  }
+}

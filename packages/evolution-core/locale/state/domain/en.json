@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "State domain store",
+    "description": "Stores review, cleanup and pending state in the platform’s storage domain (KV); nothing to configure."
+  }
+}

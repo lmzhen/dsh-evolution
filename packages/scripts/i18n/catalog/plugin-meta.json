@@ -63,14 +63,14 @@
       "pt": "Fila de aprovação"
     },
     "evolution-authority.description": {
-      "zh": "内部机制，无需设置。",
-      "en": "Internal component. Nothing to configure.",
-      "ja": "内部用で、設定する項目はありません。",
-      "es": "Es de uso interno y no hay nada que configurar.",
-      "fr": "Élément interne : rien à régler.",
-      "de": "Nur intern; hier gibt es nichts einzustellen.",
-      "ru": "Внутренняя часть, настраивать нечего.",
-      "pt": "De uso interno; não há nada para configurar."
+      "zh": "合并、审查、整理和知识库共用的一把写入锁：同一时间只允许一个写入者，避免互相覆盖。",
+      "en": "One write lock shared by merge, review, cleanup and the knowledge stores: one writer at a time, so they cannot overwrite each other.",
+      "ja": "マージ、レビュー、整理、ナレッジベースで共有する書き込みロックです。同時に書き込めるのは 1 つだけで、上書きを防ぎます。",
+      "es": "Un único bloqueo de escritura compartido por fusión, revisión, limpieza y los almacenes de conocimiento: solo un escritor a la vez para que no se pisen.",
+      "fr": "Un seul verrou d’écriture partagé par la fusion, la revue, le rangement et les bases de connaissances : un seul rédacteur à la fois pour éviter les écrasements.",
+      "de": "Eine gemeinsame Schreibsperre für Zusammenführen, Prüfung, Aufräumen und die Wissensspeicher: immer nur ein Schreiber, damit sich nichts überschreibt.",
+      "ru": "Одна блокировка записи для слияния, проверки, наведения порядка и баз знаний: писать может только один процесс, чтобы данные не перезаписывали друг друга.",
+      "pt": "Um único bloqueio de escrita compartilhado por fusão, revisão, limpeza e os armazenamentos de conhecimento: só um escritor por vez para evitar sobrescritas."
     },
     "evolution-authority.title": {
       "zh": "写入把关",
@@ -143,14 +143,14 @@
       "pt": "Definições compartilhadas"
     },
     "evolution-core.description": {
-      "zh": "内部机制，无需设置。",
-      "en": "Internal component. Nothing to configure.",
-      "ja": "内部用で、設定する項目はありません。",
-      "es": "Es de uso interno y no hay nada que configurar.",
-      "fr": "Élément interne : rien à régler.",
-      "de": "Nur intern; hier gibt es nichts einzustellen.",
-      "ru": "Внутренняя часть, настраивать нечего.",
-      "pt": "De uso interno; não há nada para configurar."
+      "zh": "家族共用的运行时：服务注册、会话投影与共享状态；无需单独设置。",
+      "en": "Shared runtime for the family: service registration, session projections and shared state; nothing to configure.",
+      "ja": "ファミリー共通の実行基盤：サービスの登録、セッション投影、共有状態を扱います。個別の設定はありません。",
+      "es": "Entorno de ejecución compartido de la familia: registro de servicios, proyecciones de sesión y estado compartido; no hay nada que configurar.",
+      "fr": "Base d’exécution commune à la famille : enregistrement des services, projections de session et état partagé ; rien à régler.",
+      "de": "Gemeinsame Laufzeit der Familie: Dienstregistrierung, Sitzungsprojektionen und gemeinsamer Zustand; nichts einzustellen.",
+      "ru": "Общая среда выполнения семейства: регистрация сервисов, проекции сессий и общее состояние; настраивать нечего.",
+      "pt": "Base de execução compartilhada da família: registro de serviços, projeções de sessão e estado compartilhado; não há nada para configurar."
     },
     "evolution-core.title": {
       "zh": "共用核心",
@@ -363,24 +363,24 @@
       "pt": "Merge de skills"
     },
     "evolution-policy.description": {
-      "zh": "有人想改智能体的安装方式，会被它拦下来。",
-      "en": "Blocks a change that tries to alter how the assistant is set up.",
-      "ja": "アシスタントの構成を変えようとする変更を止める。",
-      "es": "Bloquea los cambios que afectan a los ajustes del asistente.",
-      "fr": "Bloque un changement qui cherche à modifier la façon dont l’assistant est installé.",
-      "de": "Blockiert Änderungen, die die Einrichtung des Assistenten umbauen wollen.",
-      "ru": "Не даёт изменить то, как устроен помощник.",
-      "pt": "Bloqueia mudanças que tentem alterar como o assistente está configurado."
+      "zh": "审查节奏、写入上限、受保护技能等策略集中在这里；模型改不了，按设置里的值生效。",
+      "en": "Review cadence, write limits, protected skills and other policy live here; the model cannot change them, and settings choose the values.",
+      "ja": "レビューの間隔、書き込みの上限、保護するスキルなどの方針をここでまとめて扱います。モデルは変更できず、設定の値が使われます。",
+      "es": "Aquí se reúnen la cadencia de revisión, los límites de escritura, las skills protegidas y otras políticas; el modelo no puede cambiarlas y rigen los valores de los ajustes.",
+      "fr": "Rythme des revues, limites d’écriture, skills protégées et autres règles sont réunis ici ; le modèle ne peut pas les modifier et ce sont les valeurs des réglages qui s’appliquent.",
+      "de": "Prüfrhythmus, Schreibgrenzen, geschützte Skills und weitere Richtlinien liegen hier zusammen; das Modell kann sie nicht ändern, es gelten die Werte aus den Einstellungen.",
+      "ru": "Здесь собраны правила: частота проверок, лимиты записи, защищённые навыки и другое; модель не может их менять, действуют значения из настроек.",
+      "pt": "Ritmo de revisão, limites de escrita, skills protegidas e outras políticas ficam aqui; o modelo não pode alterá-las e valem os valores das configurações."
     },
     "evolution-policy.title": {
-      "zh": "设置把关",
-      "en": "Setup guard",
-      "ja": "構成の保護",
-      "es": "Protección de ajustes",
-      "fr": "Garde-fou des réglages",
-      "de": "Einrichtungsschutz",
-      "ru": "Защита настроек",
-      "pt": "Proteção da configuração"
+      "zh": "策略与上限",
+      "en": "Policy & limits",
+      "ja": "ポリシーと上限",
+      "es": "Política y límites",
+      "fr": "Politique et limites",
+      "de": "Richtlinien und Grenzen",
+      "ru": "Политика и ограничения",
+      "pt": "Política e limites"
     },
     "evolution-replay.description": {
       "zh": "把过去的计划放在一起比，给它们的结果打分；不会重跑。",
@@ -503,14 +503,14 @@
       "pt": "Verificação de segurança"
     },
     "evolution-ui.description": {
-      "zh": "加上技能历史页、主要功能的设置，还有诊断。",
-      "en": "Adds the skill-history workbench, settings for the main features and diagnostics.",
-      "ja": "スキル履歴の作業画面、主な機能の設定、診断を加える。",
-      "es": "Añade el historial de skills, los ajustes de las funciones principales y el diagnóstico.",
-      "fr": "Ajoute l’historique des skills, les réglages des fonctions principales et le diagnostic.",
-      "de": "Ergänzt den Skill-Verlauf, Einstellungen für die wichtigsten Funktionen und die Diagnose.",
-      "ru": "Добавляет страницу истории навыков, настройки основных функций и диагностику.",
-      "pt": "Adiciona o histórico de skills, as configurações dos recursos principais e o diagnóstico."
+      "zh": "加上技能历史页、能力进化设置和诊断。",
+      "en": "Adds the skill-history page, the evolution settings and diagnostics.",
+      "ja": "スキル履歴ページ、進化設定、診断を追加します。",
+      "es": "Añade la página de historial de skills, los ajustes de evolución y el diagnóstico.",
+      "fr": "Ajoute la page d’historique des skills, les réglages d’évolution et le diagnostic.",
+      "de": "Ergänzt die Skill-Verlaufsseite, die Evolutions-Einstellungen und die Diagnose.",
+      "ru": "Добавляет страницу истории навыков, настройки эволюции и диагностику.",
+      "pt": "Adiciona a página de histórico de skills, as configurações de evolução e o diagnóstico."
     },
     "evolution-ui.title": {
       "zh": "技能工作台",
@@ -543,14 +543,14 @@
       "pt": "Memória local"
     },
     "evolution-memory.description": {
-      "zh": "内部机制，无需设置。",
-      "en": "Internal component. Nothing to configure.",
-      "ja": "内部用で、設定する項目はありません。",
-      "es": "Es de uso interno y no hay nada que configurar.",
-      "fr": "Élément interne : rien à régler.",
-      "de": "Nur intern; hier gibt es nichts einzustellen.",
-      "ru": "Внутренняя часть, настраивать нечего.",
-      "pt": "De uso interno; não há nada para configurar."
+      "zh": "记忆的存储与读取底座；日常使用见下方「本地记忆」和「智能体记忆」，这里无需设置。",
+      "en": "The storage and read layer for memory; use the two memory components below day to day — nothing to configure here.",
+      "ja": "記憶の保存と読み出しの土台です。ふだんは下の 2 つのメモリ項目を使います。ここでの設定はありません。",
+      "es": "Base de almacenamiento y lectura de la memoria; en el día a día usa los dos componentes de memoria de abajo; aquí no hay nada que configurar.",
+      "fr": "Socle de stockage et de lecture de la mémoire ; au quotidien, utilisez les deux composants de mémoire ci-dessous ; rien à régler ici.",
+      "de": "Speicher- und Leseschicht für das Gedächtnis; im Alltag nutzt du die beiden Speicher-Komponenten unten; hier gibt es nichts einzustellen.",
+      "ru": "Основа хранения и чтения памяти; в повседневной работе используйте два компонента памяти ниже; здесь настраивать нечего.",
+      "pt": "Base de armazenamento e leitura da memória; no dia a dia use os dois componentes de memória abaixo; aqui não há nada para configurar."
     },
     "evolution-memory.title": {
       "zh": "记忆支持",
@@ -633,14 +633,14 @@
       "pt": "Adaptador da plataforma host"
     },
     "evolution-platform.description": {
-      "zh": "把家族插件接到宿主平台；唯一导入宿主内部实现的包。",
-      "en": "Connects family plugins to the host platform; the only package that imports host internals.",
-      "ja": "ファミリープラグインをホストプラットフォームに接続する。ホスト内部をインポートする唯一のパッケージ。",
-      "es": "Conecta los plugins de la familia con la plataforma host; el único paquete que importa las tripas del host.",
-      "fr": "Relie les plugins de la famille à la plateforme hôte ; le seul paquet qui importe les entrailles de l’hôte.",
-      "de": "Verbindet die Familien-Plugins mit der Host-Plattform; das einzige Paket, das Host-Interna importiert.",
-      "ru": "Связывает плагины семейства с хост-платформой; единственный пакет, импортирующий внутренности хоста.",
-      "pt": "Conecta os plugins da família à plataforma host; o único pacote que importa os internos do host."
+      "zh": "把宿主平台的服务、路由、权限和设置接到家族；与宿主打交道的事集中在这里。",
+      "en": "Connects the family to host services, routes, permissions and settings; host-facing adapters live here.",
+      "ja": "ホストプラットフォームのサービス、ルート、権限、設定をファミリーにつなぎます。ホストとのやり取りはここに集約されています。",
+      "es": "Conecta la familia con los servicios, rutas, permisos y ajustes de la plataforma host; aquí se concentra el trato con el host.",
+      "fr": "Relie la famille aux services, routes, permissions et réglages de la plateforme hôte ; les échanges avec l’hôte sont regroupés ici.",
+      "de": "Verbindet die Familie mit Diensten, Routen, Berechtigungen und Einstellungen der Host-Plattform; der Umgang mit dem Host liegt hier gebündelt.",
+      "ru": "Связывает семейство с сервисами, маршрутами, разрешениями и настройками хост-платформы; всё общение с хостом собрано здесь.",
+      "pt": "Conecta a família aos serviços, rotas, permissões e configurações da plataforma host; o contato com o host fica concentrado aqui."
     }
   }
 }

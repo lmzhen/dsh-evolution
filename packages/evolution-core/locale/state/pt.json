@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Entrada de estado",
+    "description": "É aqui que se leem e gravam os estados de revisão, limpeza e pendentes; a implementação de armazenamento é escolhida automaticamente."
+  }
+}

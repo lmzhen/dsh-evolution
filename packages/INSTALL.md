@@ -25,12 +25,12 @@ The two remaining bundles share infrastructure rows; mounting two double-registe
 
 ## Validation status
 
-Target cohort: **DSH 0.3.0-rc.2** (0.69.0; 0.68.0 verified on 0.3.0-rc.1; 0.67.0 verified on 0.2.2-rc.5).
+Target cohort: **DSH 0.3.0-rc.2** (0.69.1; 0.68.0 verified on 0.3.0-rc.1; 0.67.0 verified on 0.2.2-rc.5).
 
 | Surface | Status | Basis |
 |---|---|---|
-| all | released (0.69.0) | tag CI `49480344565` green on the rc.2 checkout; registry-fresh web profile smoke/doctor; real PTC memory+skill reviews; rc.2 plugin detail UI |
-| host | released (packed smoke) | source installer/lab and packed smoke; 0.69.0 web cohort covers `all`; `host` is not part of the web cohort |
+| all | released (0.69.1) | 0.69.0 tag CI `49480344565` green on the rc.2 checkout + registry-fresh web smoke/doctor/PTC/UI; 0.69.1 component-meta test + i18n gate; release evidence in the 0.69.1 record |
+| host | released (packed smoke) | source installer/lab and packed smoke; the web cohort covers `all`; `host` is not part of the web cohort |
 
 Install targets are `web`, `headless`, and `desktop` profiles. Platform 0.3.0-rc.2 adds the standalone `cua-mcp` profile template (an MCP-only profile with no web/base or model turns); the installer mirrors the platform seed table, but `cua-mcp` is not a family install target.
 

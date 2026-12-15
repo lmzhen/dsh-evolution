@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Adaptateur de la plateforme hôte",
-    "description": "Relie les plugins de la famille à la plateforme hôte ; le seul paquet qui importe les entrailles de l’hôte."
+    "description": "Relie la famille aux services, routes, permissions et réglages de la plateforme hôte ; les échanges avec l’hôte sont regroupés ici."
   }
 }

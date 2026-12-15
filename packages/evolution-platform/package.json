@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-evolution-platform",
   "description": "The platform adapter and hand-written family contract surface for the dsh-evolution family",
-  "version": "0.69.0",
+  "version": "0.69.1",
   "publishConfig": {
     "access": "public"
   },
@@ -50,7 +50,8 @@
     "./values/scope": {
       "types": "./lib/types/values-scope.d.ts",
       "default": "./lib/values-scope.js"
-    }
+    },
+    "./locale/*.json": "./locale/*.json"
   },
   "files": [
     "lib/**/*.js",

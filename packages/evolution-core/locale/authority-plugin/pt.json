@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Proteção de escrita",
+    "description": "Um único bloqueio de escrita compartilhado por fusão, revisão, limpeza e os armazenamentos de conhecimento: só um escritor por vez para evitar sobrescritas."
+  }
+}

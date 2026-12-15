@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Punto de entrada del estado",
+    "description": "Desde aquí se leen y escriben los estados de revisión, limpieza y pendientes; la implementación de almacenamiento se elige automáticamente."
+  }
+}

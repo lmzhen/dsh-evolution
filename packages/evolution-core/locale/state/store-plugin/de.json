@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Zustandsdatei-Speicher",
+    "description": "Dateispeicher für das aktuelle Zustandsformat; migriert und aktiviert ältere Formate und übernimmt erst mit der Migrationsmarke."
+  }
+}

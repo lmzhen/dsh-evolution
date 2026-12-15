@@ -366,7 +366,7 @@
       },
       "must": [
         {
-          "text": "**Target platform line: DSH `0.3.0-rc.2` (0.69.0).**"
+          "text": "**Target platform line: DSH `0.3.0-rc.2` (0.69.1).**"
         },
         {
           "text": "`0.3.0-rc.2`"
@@ -1265,8 +1265,8 @@
               },
               "expect": "red",
               "note": "forensic probe (round 83)",
-              "provenAt": "2026-12-15T00:57:06.363Z",
-              "provenSha": "64ac5ce4bd65a20fe7eb3c41b31cc1c00257cc696bb7a6f51341932ec06e4a58"
+              "provenAt": "2026-12-15T08:01:40.739Z",
+              "provenSha": "6551d82795c46f5be9961e17f2bdfa6b6a0e3498d55edb281d893430e31e612c"
             }
           ],
           "gate-41": [
@@ -1354,8 +1354,8 @@
               },
               "expect": "red",
               "note": "one published package dropped from the Package map: the roster must list exactly the publishable packages in the tree, so a missing row is its subject (the README table is real content, not a comment)",
-              "provenAt": "2026-12-15T05:39:15.827Z",
-              "provenSha": "ee7b366e0de59d5064a6a1d4c85dabb5eb31bebc552725af783338951878e231"
+              "provenAt": "2026-12-15T08:01:39.190Z",
+              "provenSha": "d5ab91010f4ed513912327105202a2045a2d2edc24e5630f45af898269e48cd7"
             }
           ],
           "gate-29": [
@@ -1391,8 +1391,8 @@
               },
               "expect": "red",
               "note": "a package whose manifest name leaves the family scope: the release script would still publish it while the installer discovery rule would never accept it - exactly the silent gap this gate converts into a red",
-              "provenAt": "2026-12-15T05:39:14.643Z",
-              "provenSha": "5a2de20903f4c59c50d3a336c17ef3a87fa6a3929f407c7f143dfa0915fe4f2d"
+              "provenAt": "2026-12-15T08:01:38.219Z",
+              "provenSha": "916e8aa1e6c1af666bcc9d3bb6601f4c1194dddfbfc4aa53630f08113c6c4eb4"
             }
           ],
           "gate-21": [
@@ -1655,8 +1655,8 @@
               },
               "expect": "red",
               "note": "the traceability universe is closed; an unknown id must make verify-traceability red",
-              "provenAt": "2026-12-08T03:45:07.130Z",
-              "provenSha": "31149ef670d4685917bc594bbd52467b509ebb9032790c6114555460f925c8ce"
+              "provenAt": "2026-12-15T08:01:41.646Z",
+              "provenSha": "3372c966b3a9f338cb56edf6865925ff6fd21a9ef415890c5f9b4cfc278e18a6"
             }
           ],
           "ci-only-20": [

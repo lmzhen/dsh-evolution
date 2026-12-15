@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Cœur partagé",
-    "description": "Élément interne : rien à régler."
+    "description": "Base d’exécution commune à la famille : enregistrement des services, projections de session et état partagé ; rien à régler."
   }
 }

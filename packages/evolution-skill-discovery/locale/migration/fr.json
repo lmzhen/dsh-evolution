@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Migration du répertoire des skills",
+    "description": "Déplace les skills de la famille de l’ancien répertoire vers le nouveau ; si de nouvelles skills de la famille réapparaissent dans l’ancien après la migration, elles sont signalées pour une migration explicite."
+  }
+}

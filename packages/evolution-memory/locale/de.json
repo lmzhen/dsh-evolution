@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Gedächtnis-Anbindung",
-    "description": "Nur intern; hier gibt es nichts einzustellen."
+    "description": "Speicher- und Leseschicht für das Gedächtnis; im Alltag nutzt du die beiden Speicher-Komponenten unten; hier gibt es nichts einzustellen."
   }
 }

@@ -1,3 +1,11 @@
+## 0.69.1 (2026-12-15) — 组件介绍与合并行元数据修复
+
+- 组件列表：插件详情的 `包含的组件` 共 32 行全部具备 8 种语言的标题与介绍。补齐合并后才出现的 9 个 row 的 locale：`evolution-policy`、`evolution-io`（`io-registry`）、`evolution-io-node`、`evolution-authority`、`evolution-skill-root-migration`、`evolution-state`、`evolution-state-storage`、`evolution-state-domain`、`evolution-state-store`；为 `evolution-core` / `evolution-skill-discovery` 增加对应的 `exports` 与打包 `files`。
+- `evolution-platform`：补上 `./locale/*.json` 导出（此前根 locale 虽存在但不可解析，组件行回退为包名+英文 package.json 描述）。
+- 旧介绍校正：`evolution-platform` 去掉不准确的“唯一导入宿主内部实现的包”；`evolution-core/runtime` 与 `memory` 从泛泛的“内部机制，无需设置”改为具体职责；`evolution-policy` 从旧的“设置把关/安装方式”改为现在的“策略与上限”；`evolution-authority` 明确写入锁；`evolution-ui` 描述改为“技能历史页、能力进化设置和诊断”。其余旧行逐条核对后保留。
+- 防回归：新增 `evolution-host/tests/component-meta.spec.ts`，逐行检查 all/host 两个 bundle 的每个家族模块在 8 种语言下都有 title/description，且 package exports/files 可被平台 `readPluginMeta` 解析；`plugin-meta` 目录同步 8 语言；`gen-i18n` / `verify-i18n` 通过。
+- 验证与发布：见 `docs/developer/architecture-optimization/platform-upgrade-0.3.0-rc.2/04-0.69.1-component-copy.md` 与 `02-发布记录.md`。
+
 ## 0.69.0 (2026-12-15) — DSH 0.3.0-rc.2 兼容发布
 
 - 平台线：只声明 DSH `0.3.0-rc.2` 精确 cohort（`platform-line.json` version/floor/cohort；previousAnchor 0.3.0-rc.1）；peer/engine 仍由 `platform-line.json` 统一派生。0.68.0 继续服务 `0.3.0-rc.1`；0.2.2 仍用 0.67.x。

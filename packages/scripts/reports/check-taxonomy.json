@@ -666,6 +666,7 @@
         "evolution-curator::tests/unit-undo-e2e.spec.ts",
         "evolution-curator::tests/unit-undo-plan.spec.ts",
         "evolution-host::tests/bundle-mutual-exclusion.spec.ts",
+        "evolution-host::tests/component-meta.spec.ts",
         "evolution-host::tests/decide-requires.spec.ts",
         "evolution-host::tests/dial-reference.spec.ts",
         "evolution-host::tests/gate-scheduler.spec.ts",
@@ -1437,6 +1438,7 @@
         "evolution-curator::tests/unit-undo-e2e.spec.ts",
         "evolution-curator::tests/unit-undo-plan.spec.ts",
         "evolution-host::tests/bundle-mutual-exclusion.spec.ts",
+        "evolution-host::tests/component-meta.spec.ts",
         "evolution-host::tests/decide-requires.spec.ts",
         "evolution-host::tests/dial-reference.spec.ts",
         "evolution-host::tests/gate-scheduler.spec.ts",
@@ -2146,6 +2148,7 @@
         "evolution-host::tests/bundle-mutual-exclusion.spec.ts",
         "evolution-host::tests/capability-graph.spec.ts",
         "evolution-host::tests/capability-validator.spec.ts",
+        "evolution-host::tests/component-meta.spec.ts",
         "evolution-host::tests/decide-requires.spec.ts",
         "evolution-host::tests/dependency-contract.spec.ts",
         "evolution-host::tests/dial-reference.spec.ts",
@@ -2568,7 +2571,7 @@
     },
     "pre-tag": {
       "gates": 70,
-      "specs": 522
+      "specs": 523
     },
     "ci-only": {
       "gates": 11,
@@ -2576,16 +2579,16 @@
     },
     "full(ci=off)": {
       "gates": 70,
-      "specs": 522
+      "specs": 523
     },
     "full(ci=on)": {
       "gates": 81,
-      "specs": 598
+      "specs": 599
     }
   },
   "specs": {
-    "total": 598,
-    "marked": 598,
+    "total": 599,
+    "marked": 599,
     "unmarked": 0
   }
 }

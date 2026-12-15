@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-evolution-core",
   "description": "Shared stores, prompts, signals and lifecycle logic for the dsh-evolution plugin family",
-  "version": "0.69.0",
+  "version": "0.69.1",
   "publishConfig": {
     "access": "public"
   },
@@ -122,9 +122,18 @@
     "./state/store-plugin": {
       "types": "./lib/types/state/store-plugin.d.ts",
       "default": "./lib/state/store-plugin.js"
-    }
+    },
+    "./policy/locale/*.json": "./locale/policy/*.json",
+    "./io-registry/locale/*.json": "./locale/io-registry/*.json",
+    "./io-node/locale/*.json": "./locale/io-node/*.json",
+    "./authority-plugin/locale/*.json": "./locale/authority-plugin/*.json",
+    "./state/locale/*.json": "./locale/state/*.json",
+    "./state/storage/locale/*.json": "./locale/state/storage/*.json",
+    "./state/domain/locale/*.json": "./locale/state/domain/*.json",
+    "./state/store-plugin/locale/*.json": "./locale/state/store-plugin/*.json"
   },
   "files": [
+    "locale/**/*.json",
     "locale/runtime/*.json",
     "locale/*.json",
     "lib/**/*.js",

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Skill-Verzeichnis migrieren",
+    "description": "Verschiebt Familien-Skills vom alten ins neue Verzeichnis; tauchen nach der Migration neue Familien-Skills im alten Verzeichnis auf, wird eine ausdrückliche Migration gemeldet."
+  }
+}

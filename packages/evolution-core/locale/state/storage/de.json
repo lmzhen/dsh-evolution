@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Schnittstelle für Zustandsspeicher",
+    "description": "Bietet eine gemeinsame Speicherschnittstelle für Prüfung, Aufräumen und offene Zustände; umgesetzt vom Zustandsbereich oder dem Zustandsdatei-Speicher."
+  }
+}

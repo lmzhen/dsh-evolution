@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Soporte de memoria",
-    "description": "Es de uso interno y no hay nada que configurar."
+    "description": "Base de almacenamiento y lectura de la memoria; en el día a día usa los dos componentes de memoria de abajo; aquí no hay nada que configurar."
   }
 }

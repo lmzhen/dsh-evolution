@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "provisional": true,
   "baseline": {
-    "familyVersion": "0.69.0",
+    "familyVersion": "0.69.1",
     "familyCommit": "0.69.0-candidate",
     "platformLine": "0.3.0-rc.2",
     "platformServices": 200,

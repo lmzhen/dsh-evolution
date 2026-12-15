@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Armazenamento de domínio de estado",
+    "description": "Guarda estados de revisão, limpeza e pendentes no domínio de armazenamento (KV) da plataforma; não há nada para configurar."
+  }
+}

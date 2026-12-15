@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-evolution-skill-discovery",
   "description": "Read model and view identity for evolution skill discovery",
-  "version": "0.69.0",
+  "version": "0.69.1",
   "publishConfig": {
     "access": "public"
   },
@@ -33,7 +33,8 @@
       "types": "./lib/types/usage/index.d.ts",
       "default": "./lib/usage/index.js"
     },
-    "./usage/locale/*.json": "./locale/usage/*.json"
+    "./usage/locale/*.json": "./locale/usage/*.json",
+    "./migration/locale/*.json": "./locale/migration/*.json"
   },
   "files": [
     "lib/**/*.js",

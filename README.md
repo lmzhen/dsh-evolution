@@ -10,9 +10,9 @@ It does not modify or train the model, and it does not provide a hosted model se
 
 ## Platform line
 
-**Target platform line: DSH `0.3.0-rc.2` (0.69.0).**
+**Target platform line: DSH `0.3.0-rc.2` (0.69.1).**
 
-The family targets DeepSeek Harness `0.3.0-rc.2` and admits the exact cohort `0.3.0-rc.2`. The 0.2.2 line is not admitted by 0.69.0; install 0.67.x if your host is still on that line (0.68.0 remains available for `0.3.0-rc.1`). 0.69.0 is the `0.3.0-rc.2` compatibility release: it upgrades the platform line and the `cua-mcp` profile seed, with the 0.68.0 implementation validated on the real 0.3.0-rc.2 web host. 0.3.0-rc.2 also promotes Computer Use from optional bundles to built-in rows (`web-app/cua.patch.yml`, profile migration) and adds the standalone `cua-mcp` profile template; the family declares none of those CUA rows and only mirrors the new seed and the rebuilt capability graph (see `docs/developer/architecture-optimization/platform-upgrade-0.3.0-rc.2/03-rc2-平台变化核查.md`). The single host edge is the `evolutionPlatform` service; features reach it through the family's platform ports, never by importing host internals. The skill-root migration row provides `evolutionSkillRootReady`; catalog, usage, tool, review, merge, curator and maintenance rows wait for it before serving the new root. The family's own write authority is `evolutionMutationAuthority`: one lease/fence service above the IO seam, shared by merge, review, curator and the knowledge stores.
+The family targets DeepSeek Harness `0.3.0-rc.2` and admits the exact cohort `0.3.0-rc.2`. The 0.2.2 line is not admitted by 0.69.x; install 0.67.x if your host is still on that line (0.68.0 remains available for `0.3.0-rc.1`). 0.69.1 refreshes the component introductions in the plugin detail list and fixes the locale exports for merged rows, keeping 0.69.0's platform line, seed and validation unchanged. 0.69.0 is the `0.3.0-rc.2` compatibility release: it upgrades the platform line and the `cua-mcp` profile seed, with the implementation validated on the real 0.3.0-rc.2 web host. 0.3.0-rc.2 also promotes Computer Use from optional bundles to built-in rows (`web-app/cua.patch.yml`, profile migration) and adds the standalone `cua-mcp` profile template; the family declares none of those CUA rows and only mirrors the new seed and the rebuilt capability graph (see `docs/developer/architecture-optimization/platform-upgrade-0.3.0-rc.2/03-rc2-平台变化核查.md`). The single host edge is the `evolutionPlatform` service; features reach it through the family's platform ports, never by importing host internals. The skill-root migration row provides `evolutionSkillRootReady`; catalog, usage, tool, review, merge, curator and maintenance rows wait for it before serving the new root. The family's own write authority is `evolutionMutationAuthority`: one lease/fence service above the IO seam, shared by merge, review, curator and the knowledge stores.
 
 ## What is a skill?
 
@@ -94,7 +94,7 @@ See [docs/commands.md](docs/commands.md) for the command reference and [docs/con
 |---|---|
 | Target platform line | **`0.3.0-rc.2`** |
 | Published dependency window | `0.3.0-rc.2` |
-| Family version | `0.69.0` |
+| Family version | `0.69.1` |
 | Node | `^24.22.3` or `>=26.13.1` |
 | Web/desktop client | React 19 (`^19.0.0`) |
 

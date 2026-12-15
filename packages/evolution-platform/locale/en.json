@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Host platform adapter",
-    "description": "Connects family plugins to the host platform; the only package that imports host internals."
+    "description": "Connects the family to host services, routes, permissions and settings; host-facing adapters live here."
   }
 }

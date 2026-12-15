@@ -1,8 +1,8 @@
 {
   "generatedBy": "gen-test-lines.mjs",
-  "measuredAt": "2026-12-15T06:04:30.051Z",
-  "tree": "4bebf4601",
-  "specDigest": "f5086a364856842bb06ef2f85ea799e28bb0fd5a2892f3ca59a8ecf1c012a081",
+  "measuredAt": "2026-12-15T07:41:53.097Z",
+  "tree": "ff0539cae",
+  "specDigest": "354145df1730ce3906aea654cb5a1f93cdf636e2d69e791b7c1432b9c9d47eca",
   "testLines": [
     {
       "spec": "packages/evolution-activity/tests/learning-graph/graph.spec.ts",
@@ -431,6 +431,16 @@
       "expectLine": "both",
       "status": "expected",
       "reasonRef": "packages/evolution-host/tests/bundle-mutual-exclusion.spec.ts:1",
+      "expiry": "0.71.0",
+      "owner": "evolution-host"
+    },
+    {
+      "spec": "packages/evolution-host/tests/component-meta.spec.ts",
+      "id": "@deepseek-ai/dsh-app-boot",
+      "kind": "platform",
+      "expectLine": "both",
+      "status": "expected",
+      "reasonRef": "packages/evolution-host/tests/component-meta.spec.ts:1",
       "expiry": "0.71.0",
       "owner": "evolution-host"
     },

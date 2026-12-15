@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Migración del directorio de skills",
+    "description": "Mueve las skills de la familia del directorio antiguo al nuevo; si tras migrar aparecen nuevas skills de la familia en el antiguo, avisa de que hay que migrarlas de forma explícita."
+  }
+}
