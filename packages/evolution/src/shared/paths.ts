@@ -440,7 +440,7 @@ export function displayPathForError(diskPath: string): string {
  * the logical root and refuse if any existing component (including the root) is a symlink, or if the
  * deepest existing path's realpath leaves the real root. Returns null when safe.
  */
-export function symlinkEscapeReason(paths: Pick<HomePaths, 'skillsRoot' | 'memoryRoot'>, logical: string, target?: string): string | null {
+export function symlinkEscapeReason(paths: HomePaths, logical: string, target?: string): string | null {
   let diskTarget: string
   try {
     diskTarget = target ?? materializeTarget(paths, logical)
