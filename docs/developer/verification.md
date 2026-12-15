@@ -44,7 +44,7 @@
 | 最长函数 / apply 类 | 131（apply 行） | ≤100 一般 / ≤200 apply、rows | — | ok |
 | 测试行/文件/最大 spec | 22,032 / 73 specs / 986 | 55,000 / 450 / 1,000 | — | ok |
 | generated | 26 文件 / 290 行 / 最大 82 行 | 30 / 3,000 / 1,000 | — | ok |
-| scripts | 20 文件 / 7,222 行 | 30 / 8,000 | — | ok |
+| scripts | 26 文件 / 7,260 行 | 30 / 8,000 | — | ok |
 | gates | 12 行 | 12 | 0 | ok |
 | docs | 12 文件 / 2,062 行 | 80 / 10,000 | 7,955 | `docs.status=present`，无 violation（以本次输出为准） |
 | packages | 3 | 3 | 0 | ok |
@@ -188,6 +188,17 @@
 - **host 形态（3098）**：8 行/29 声明/doctor 8 服务（skill-authoring/search/health absent）；无工作台 UI（`hasWorkbench=false`）；settings 6 ns/34 字段（无 skill-authoring）。
 - **维护**：`maintain --timeout`、status/report/handoff/--facts 全过（report 含 13 信号/3 可达性/健康行）；`maintenance_probe` 工具直调 NOT-RUN。
 - **本轮修复的真实缺陷**：P1 `approval` 行 id 与平台 base 冲突 → **DCR-G5-1**（`ff0239776`：行/键/模块 `evolution-approval`；12/8/99/44 不变；parity 冻结 ids sha 更新）；P1 configForms 无家族行 → **DCR-G5-2**（`2e69e9ceb`+`fe7468b5d`：7 行 `Config` schema，44 E3 volatile，`platform/config-schema.ts`，`@deepseek-ai/schemastery` 依赖）；P0 整理 React #310（`e094ecf8d` hooks 提前）；P2 空 suppressed 幽灵 `names` 行（`afb91e868`）；G4-5 client 注入 seat（`82ee3f108`）；G8-14 memory threat alias；G05 行名/transport 白名单（`d95cf67fb`）。
-- **G08–G12**：5 个 runner 实现（`_lib/release-common` 181 + release-artifacts 314 / published 250 / tag-evidence 163 / release-evidence 242 / review 112；scripts 26/7,222）；`gates.json` G08–G12 `implemented`；统一 0 pass/1 violation/2 cannot-decide/3 contract；`run-gates` 增加 `--dist/--evidence/--receipt/--tag-receipt/--readings/--tag/--repo/--registry-url|--registry-dir/--fresh-evidence/--version/--authors` 与 env；lab **52/52** fixtures 通过（rehearsal 标注；pre-release 永不 PASS；G12 传 md → exit 3）；pre-release 无参 → exit 2；对 d648 旧 dist（pre-DCR）G08 正确 FAIL 3；真实 post-DCR dist/tag/registry/fresh/receipt/evidence 待 G6。
+- **G08–G12**：5 个 runner 实现（`_lib/release-common` 181 + release-artifacts 314 / published 250 / tag-evidence 163 / release-evidence 242 / review 112；scripts 26/7,222（Round 10 G11 waiver 后 26/7,260））；`gates.json` G08–G12 `implemented`；统一 0 pass/1 violation/2 cannot-decide/3 contract；`run-gates` 增加 `--dist/--evidence/--receipt/--tag-receipt/--readings/--tag/--repo/--registry-url|--registry-dir/--fresh-evidence/--version/--authors` 与 env；lab **52/52** fixtures 通过（rehearsal 标注；pre-release 永不 PASS；G12 传 md → exit 3）；pre-release 无参 → exit 2；对 d648 旧 dist（pre-DCR）G08 正确 FAIL 3；真实 post-DCR dist/tag/registry/fresh/receipt/evidence 待 G6。
 - **测试/门禁**：双 Node **518/518**（73 specs；Node26 约 108–170s/Node24 114–178s；22,032 行；maxSpec 986）；overlay 严格 `tsc -b --force` **exit 0**；G01–G07 **7/7 PASS**（G07 29/29）；`verify-budget` exit 0：kernel 3,889/shared 1,198/domain 21,800/platform 3,424/rows 1,211/client 6,911/migrate 2,492/root 22/total **40,947/190**；maxFile 580；tests 22,032；generated 26/290；scripts 26/7,222；docs 12/2,062；`verify-structure`/`generated`/`platform-contract`/`parity`（337/7/16/0/0）0 违规。
 - **仍待/G5 前**：独立复核（G5 终树 + 35 §Round 9；`36`）；G11 release-evidence 组装、G09 registry 发布、G10 tag、G12 review receipt（均 G6，用户批准后）；`maintenance_probe`/模型工具直调真机、`curator.run`/`merge scan|pair|decision`（需模型 key/合并模型根/会话）；设置卡片 8 语仅 zh 断言；8 语仅 entry/title/subtitle/10 导航；真实桌面宿主（desktop）未验（用户口径 Web 为主，桌面不要求迁移/重启验收）；G5 全量验收/删旧归档/最终文档同步；G6 发布（最后一步，需批准）。
+
+## 10. Round 10（G5 收尾 / R9-1 修复 / G6 准备；`ec262235a`+docs）
+
+**未发布；G6 发布步骤待用户批准。**
+
+- **R9-1 [P2] 已关闭**：`@lmzhen/dsh-evolution` dependencies 增 `@deepseek-ai/dsh-error: workspace:^`（打包 `0.3.0-rc.2`）；`@deepseek-ai/dsh-atomic-write` 运行时导入的 `dsh-error` 在 fresh npm profile 自动安装（`autoInstallPeers:false` 下不再缺 peer）。实测（`D:\dsh\_lab\evolution-1.0\r10`）：新 dist（runtime **930,484 B**，+4 B；all 2,745/host 2,686）fresh all/host 安装 0/0/0（12/8 行）；`node_modules/@deepseek-ai/` 自动含 `dsh-error`、`schemastery`、`cosmokit`、`dsh-atomic-write`；**installed `lib/migrate.js` 直接运行无需 junction**：`--help`、最小旧 home `home --dsh-home … --dry-run`（skills=1/paths=3）→ `--commit`（skills=1/events=1/home.db）→ `verify`（materialized/legacy PASS）均 exit 0。docs/migration 已改为已解决口径。
+- **G05 live 留档**：`verify-platform-contract --platform D:\dsh\_lab\audit3\platform-upgrade-0.3.0-rc.2\new\exact-rc2\packages` → exit 0，`verifiedAgainstSource:true`，`checks:9`（atomic-write/app-boot/client-modules/skill/4 client pkgs/api-session-controller 均 0.3.0-rc.2）；默认冻结契约不变。
+- **旧 0.69.1 冻结核对**：`D:\dsh\dsh-evolution-mirror` HEAD `9801ee2de`（`docs(0.69.1): release record, tag CI, registry-fresh and desktop acceptance`）；`git status` 仅未跟踪审计目录（无 tracked 改动）；1.0 主树 `packages/` 仅 `evolution`、`evolution-all`、`evolution-host`、`scripts`（旧 19 包/旧名 0 个）。
+- **DCR-G6-1**：G11 `realMachine.desktop` 按用户 2026-11-18 验收口径接受显式 `{result:'waived', reason, scope:'user-2026-11-18-web-only'}`（`reason` 非空且 `scope`/`reason` 指向 Web-only；缺/不符 → `REAL_MACHINE_WAIVER` FAIL）；Web 仍强制 `pass`+Node 版本+artifacts+engines；desktop `fail`/缺失仍 FAIL（不伪造 pass）；g8-gates 已改 runner（280 行）+ README + 5 个新 G11 fixtures；lab **57/57**（G11 11/11）；`release-runbook.md` 记录。
+- **G6 准备**：scripts 26/7,260（+38）；docs 13/2,144；total 40,947/190 不变；新增 [release-runbook.md](release-runbook.md)（测量 commit→dist→G08→tag/G10→publish/G09→G11 schema v2 字段→G12 receipt→全量 run-gates→发布后验收；含 R9-2 waiver 与已知限制）；G12 pre-release receipt 保留（`g5-realhost/review-receipt.json`）。
+- **仍待**：G09 registry 发布、G10 真实 tag/receipt/readings、G11 真实 evidence、G12 发布后复核更新、全量 12/12 绿灯、用户批准；**未发布/未打 tag**。

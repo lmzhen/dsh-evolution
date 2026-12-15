@@ -24,7 +24,7 @@ dsh-evolution 是 DeepSeek Harness（DSH）的能力进化插件：把项目事�
 | 设置 | 8 张 namespace 卡 + 独立 policy 层 | 7 张行卡（44 E3）+ 行配置；policy 字段分配到行；`/evolution params` 只读 99 项 |
 | 数据 | 旧 home 原地演进 | 一次性 `migrate home`（备份/staging/ACTIVATE/回滚；sunset 1.2） |
 
-本文档描述的是当前源码树的真实状态。1.0 尚未发布：npm registry 安装、真实宿主加载、真实浏览器界面和桌面端行为尚未验证；能从源码、测试或本地构建确认的结论，文中会与“未验证”的项分开写。发布前请以 [developer/verification.md](developer/verification.md) 的台账为准。
+本文档描述的是当前源码树的真实状态。1.0 尚未发布：npm registry 安装、真实宿主加载、真实浏览器界面和桌面端行为尚未验证；能从源码、测试或本地构建确认的结论，文中会与“未验证”的项分开写。发布前请以 [developer/verification.md](developer/verification.md)、[developer/release-runbook.md](developer/release-runbook.md)（G6 发布 runbook） 的台账为准。
 
 ## 三个包
 
@@ -75,7 +75,7 @@ host 形态没有 UI 根行，因此不加载客户端；`memory.modelTool=false
 | 锁、路径、审批、保护、备份/恢复/GC、诊断、迁移安全 | [security-and-operations.md](security-and-operations.md) |
 | 分层、写链、数据库、读证据、事件、保留、DCR 与代码地图 | [developer/architecture.md](developer/architecture.md) |
 | 环境、构建、测试、门禁、发布流程 | [developer/development.md](developer/development.md) |
-| 当前验收台账：测试、预算、门禁、复核、未验真机项 | [developer/verification.md](developer/verification.md) |
+| 当前验收台账：测试、预算、门禁、复核、未验真机项 | [developer/verification.md](developer/verification.md)、[developer/release-runbook.md](developer/release-runbook.md)（G6 发布 runbook） |
 
 ## 当前边界
 

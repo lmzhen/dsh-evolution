@@ -5,10 +5,19 @@
  *
  * The evidence document is never its own witness: it must carry the 12-row gate ledger (each
  * {verdict:'pass', exit:0, evidence:<ref>}), parity 0 blocked/0 unmapped, migration dry-run/commit/
- * rollback/counts/hash, fresh registry profile, desktop+Web real-machine records whose Node
- * versions satisfy engines, tag/measured-commit binding, and an independent 7-axis review. With
+ * rollback/counts/hash, fresh registry profile, Web (mandatory) + desktop real-machine records,
+ * tag/measured-commit binding, and an independent 7-axis review. With
  * `--dist` its 3 package sha256/bytes are recomputed from the actual tarballs and compared to both
  * manifest.json and the evidence; no dist => package binding cannot be verified => PENDING.
+ *
+ * DCR-G6-1 (user 2026-11-18 acceptance): only the Web (npm) real upgrade/verification is required;
+ * desktop upgrade/migration/restart verification is NOT required. `realMachine.web` must be
+ * `result:'pass'` + nodeVersion + non-empty artifacts[] + engines satisfied. `realMachine.desktop`
+ * is accepted as: (a) `result:'pass'` — validated exactly like Web; or (b) an explicit
+ * `result:'waived'` entry with a non-empty `reason` and `scope` (or the reason) pointing at the
+ * user Web-only criterion — reported as `desktop: waived` (no desktop pass is invented/cleared);
+ * `result:'fail'` or any other value is FAIL; a missing desktop entry is FAIL — a waiver must be
+ * registered explicitly, never silently omitted.
  *
  * `rehearsal: true` marks a lab fixture: shape is validated and the report echoes [REHEARSAL
  * FIXTURE]; it is never a real release record. Missing evidence => exit 2 (CANNOT-DECIDE).
@@ -28,6 +37,8 @@ const USAGE = 'Usage: node packages/scripts/verify-release-evidence.mjs [--root 
 const GATE_NAMES = GATE_ROWS.map(([, n]) => n)
 const MIGRATION_BOOLS = ['dryRun', 'commit', 'rollback', 'countsMatch', 'hashMatch', 'unresolvedExplicit']
 const MIGRATION_FIELDS = [...MIGRATION_BOOLS, 'reportPath']
+/** DCR-G6-1: a desktop waiver must point at the user's Web-only acceptance scope. */
+const DESKTOP_WAIVER_SCOPE_RE = /web[- ]?only|仅\s*web|仅.*web\s*端|只要求.*web|web\s*端.*(?:真实|升级|验证)|DCR-G6-1/i
 
 function resolveGateKey(key) {
   const hit = GATE_ROWS.find(([id, name]) => id === key || name === key)
@@ -137,17 +148,40 @@ function checkEvidence(ev, ctx, add, report) {
     if (fresh.hostBareRoots !== undefined && fresh.hostBareRoots !== 0) add('FRESH_PROFILE_EVIDENCE', 'freshProfile', `hostBareRoots ${String(fresh.hostBareRoots)} != 0`)
   }
   report.freshProfile = isPlainObject(fresh) ? { source: fresh.source ?? null, freshHome: fresh.freshHome ?? null, packages: fresh.packages ?? null, allBoot: fresh.allBoot ?? null, hostBoot: fresh.hostBoot ?? null, hostLoadsClient: fresh.hostLoadsClient ?? null } : null
-  // desktop + Web real-machine records.
+  // realMachine (DCR-G6-1): web is mandatory; desktop is pass OR an explicit registered waiver.
   const real = ev.realMachine ?? {}
-  for (const host of ['desktop', 'web']) {
-    const r = real[host]
-    if (!isPlainObject(r)) { add('REAL_MACHINE_EVIDENCE', host, `${host} real-machine evidence missing`); continue }
-    if (r.result !== 'pass') add('REAL_MACHINE_EVIDENCE', host, `${host} real-machine result ${String(r.result)}`)
-    if (typeof r.nodeVersion !== 'string' || r.nodeVersion.trim() === '') add('REAL_MACHINE_EVIDENCE', host, `${host} needs nodeVersion`)
-    if (!Array.isArray(r.artifacts) || r.artifacts.length === 0 || r.artifacts.some((a) => typeof a !== 'string' || !a.trim())) add('REAL_MACHINE_EVIDENCE', host, `${host} needs non-empty artifacts[] (boot log / screenshots / API round-trips)`)
-    if (typeof r.nodeVersion === 'string' && typeof ev.engines === 'string' && ev.engines.trim() !== '' && !satisfiesEngines(r.nodeVersion, ev.engines)) add('ENGINES_EVIDENCE', host, `${host} node ${r.nodeVersion} does not satisfy engines ${ev.engines}`)
+  const desktop = real.desktop
+  const desktopReport = { result: null, waived: false, reason: null, scope: null, nodeVersion: null, artifacts: null }
+  if (!isPlainObject(desktop)) add('REAL_MACHINE_EVIDENCE', 'desktop', 'desktop real-machine evidence missing (DCR-G6-1: register an explicit {result:"waived", reason, scope} entry instead of omitting it)')
+  else if (desktop.result === 'waived') {
+    const reason = typeof desktop.reason === 'string' ? desktop.reason.trim() : ''
+    const scope = typeof desktop.scope === 'string' ? desktop.scope.trim() : ''
+    if (reason === '') add('REAL_MACHINE_WAIVER', 'desktop', 'desktop waiver needs a non-empty reason (DCR-G6-1: user Web-only acceptance criterion)')
+    if (!DESKTOP_WAIVER_SCOPE_RE.test(scope) && !DESKTOP_WAIVER_SCOPE_RE.test(reason)) add('REAL_MACHINE_WAIVER', 'desktop', 'desktop waiver must point at the user Web-only scope: set scope to a Web-only value (e.g. "user-2026-11-18-web-only") or state it in reason (DCR-G6-1)')
+    desktopReport.result = 'waived'
+    desktopReport.waived = true
+    desktopReport.reason = reason || null
+    desktopReport.scope = scope || null
+  } else if (desktop.result === 'pass') {
+    desktopReport.result = 'pass'
+    desktopReport.nodeVersion = desktop.nodeVersion ?? null
+    desktopReport.artifacts = Array.isArray(desktop.artifacts) ? desktop.artifacts.length : null
+    if (typeof desktop.nodeVersion !== 'string' || desktop.nodeVersion.trim() === '') add('REAL_MACHINE_EVIDENCE', 'desktop', 'desktop needs nodeVersion')
+    if (!Array.isArray(desktop.artifacts) || desktop.artifacts.length === 0 || desktop.artifacts.some((a) => typeof a !== 'string' || !a.trim())) add('REAL_MACHINE_EVIDENCE', 'desktop', 'desktop needs non-empty artifacts[] (boot log / screenshots / API round-trips)')
+    if (typeof desktop.nodeVersion === 'string' && typeof ev.engines === 'string' && ev.engines.trim() !== '' && !satisfiesEngines(desktop.nodeVersion, ev.engines)) add('ENGINES_EVIDENCE', 'desktop', `desktop node ${desktop.nodeVersion} does not satisfy engines ${ev.engines}`)
+  } else add('REAL_MACHINE_EVIDENCE', 'desktop', `desktop real-machine result ${String(desktop.result)} (only "pass" or a registered "waived" with reason+scope is accepted; DCR-G6-1)`)
+  const web = real.web
+  if (!isPlainObject(web)) add('REAL_MACHINE_EVIDENCE', 'web', 'web real-machine evidence missing (web is mandatory under DCR-G6-1)')
+  else {
+    if (web.result !== 'pass') add('REAL_MACHINE_EVIDENCE', 'web', `web real-machine result ${String(web.result)} (web is mandatory under DCR-G6-1)`)
+    if (typeof web.nodeVersion !== 'string' || web.nodeVersion.trim() === '') add('REAL_MACHINE_EVIDENCE', 'web', 'web needs nodeVersion')
+    if (!Array.isArray(web.artifacts) || web.artifacts.length === 0 || web.artifacts.some((a) => typeof a !== 'string' || !a.trim())) add('REAL_MACHINE_EVIDENCE', 'web', 'web needs non-empty artifacts[] (boot log / screenshots / API round-trips)')
+    if (typeof web.nodeVersion === 'string' && typeof ev.engines === 'string' && ev.engines.trim() !== '' && !satisfiesEngines(web.nodeVersion, ev.engines)) add('ENGINES_EVIDENCE', 'web', `web node ${web.nodeVersion} does not satisfy engines ${ev.engines}`)
   }
-  report.realMachine = { desktop: real.desktop ?? null, web: real.web ?? null }
+  report.realMachine = {
+    desktop: desktopReport,
+    web: isPlainObject(web) ? { result: web.result ?? null, nodeVersion: web.nodeVersion ?? null, artifacts: Array.isArray(web.artifacts) ? web.artifacts.length : null } : null,
+  }
   // independent review record (separate record shape is G12's job).
   const rv = ev.review ?? {}
   if (!isPlainObject(rv)) add('EVIDENCE_FIELDS', 'review', 'review section missing or not an object')
@@ -233,7 +267,11 @@ function main() {
   }
   if (report.parity) lines.push(`  parity: ${report.parity.passed}/${report.parity.total}, blocked=${report.parity.blocked}, deletionsUnmapped=${report.parity.deletionsUnmapped}`)
   if (report.freshProfile) lines.push(`  freshProfile: source=${report.freshProfile.source} freshHome=${report.freshProfile.freshHome} all=${report.freshProfile.allBoot} host=${report.freshProfile.hostBoot} hostLoadsClient=${report.freshProfile.hostLoadsClient}`)
-  if (report.realMachine) lines.push(`  realMachine: desktop=${report.realMachine.desktop?.nodeVersion ?? '?'}/${report.realMachine.desktop?.result ?? '?'} web=${report.realMachine.web?.nodeVersion ?? '?'}/${report.realMachine.web?.result ?? '?'}`)
+  if (report.realMachine) {
+    const d = report.realMachine.desktop
+    const desktopText = d?.result === 'waived' ? `waived${d.scope ? `(${d.scope})` : ''}` : `${d?.nodeVersion ?? '?'}/${d?.result ?? '?'}`
+    lines.push(`  realMachine: desktop=${desktopText} web=${report.realMachine.web?.nodeVersion ?? '?'}/${report.realMachine.web?.result ?? '?'}`)
+  }
   if (report.review) lines.push(`  review: reviewer=${report.review.reviewer ?? '?'} independent=${report.review.independent ?? '?'} verdict=${report.review.verdict ?? '?'}`)
   if (report.packages.length > 0) lines.push(`  packages: ${report.packages.map((p) => `${p.name} bound=${p.bound ?? 'n/a'}`).join('; ')}`)
   if (report.contract) lines.push(`  contract: ${report.contract}`)

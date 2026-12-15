@@ -444,9 +444,14 @@ that 1.0 is released. Row plan/names come from `gate-common.ROW_NAMES`/`ALL_ROWS
   when present), migration `{dryRun,commit,rollback,reportPath,countsMatch,hashMatch,
   unresolvedExplicit}` all true, freshProfile `{source:'registry', freshHome:true, packages[3],
   allBoot:'pass', hostBoot:'pass', hostLoadsClient:false}` (+ optional rows 12/8, bare roots 1/0),
-  realMachine `{desktop,web}` each `{nodeVersion, result:'pass', artifacts[]}` with nodeVersion
-  satisfying engines, review `{reviewer, independent:true, verdict:'pass', covers[7 axes]}` with
-  reviewer ∉ authors. `rehearsal:true` fixtures are labelled in the report.
+  realMachine: `web` is mandatory `{nodeVersion, result:'pass', artifacts[]}` with nodeVersion
+  satisfying engines; `desktop` is accepted as `result:'pass'` (same checks) OR an explicit
+  `result:'waived'` entry with non-empty `reason` and `scope`/reason pointing at the user Web-only
+  criterion (DCR-G6-1, user 2026-11-18 acceptance; e.g. `scope:"web-only"`) — reported as
+  `desktop: waived`; `result:'fail'`/other or a missing desktop entry is FAIL (a waiver must be
+  registered explicitly, never silently omitted, and no desktop pass is invented), review
+  `{reviewer, independent:true, verdict:'pass', covers[7 axes]}` with reviewer ∉ authors.
+  `rehearsal:true` fixtures are labelled in the report.
 - **G12 `verify-review`** — inputs `--receipt <json>` (default discovery `<dist>/review-record.json`,
   `<root>/dist|evidence|<root>/`), optional `--authors a,b`. The existing Round 8 report is **not**
   accepted (markdown => contract exit 3; no default receipt => exit 2). Receipt: `{reviewer,

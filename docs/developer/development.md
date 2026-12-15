@@ -167,3 +167,7 @@ node packages/scripts/run-gates.mjs --list                 # 查看 12 行与判
 | `gen --check` 不一致 | 生成物被手改或注册表未更新；重跑 `build-lib`/`gen`，不要手改 locale/patch |
 | 测试卡住或超时 | 测试使用隔离 home；检查是否指向真实 `DSH_HOME`；`run-gates` tests 步骤默认 300s，全量约 150–180s；G07 约 60–170s，负载高时接近行超时 360s |
 | 文档链接 FAIL | `doc-links` 报告 `{file,line,target}`；相对链接必须指向存在的文件；锚点（`#...`）不检查存在性 |
+
+### 发布（G6）
+
+发布步骤、G08–G12 输入、证据 schema v2、tag/publish/fresh registry 顺序与已知 waiver 见 [release-runbook.md](release-runbook.md)。当前未打 tag、未发布：G09–G11 在 pre-release 为 `CANNOT-DECIDE`；G12 已有 pre-release 独立复核 receipt；`realMachine.desktop` 按用户 2026-11-18 口径支持显式 `waived`（DCR-G6-1，Web 必验），不允许缺失或伪造 pass。
