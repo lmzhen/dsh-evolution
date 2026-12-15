@@ -218,7 +218,7 @@ describe('assembleDoctorInputs: the live soft probes (measured on the isolated 0
     expect(assembled.host.mounted).toBe(true)
     // The host version is a soft probe: when the platform manifest resolves it must agree with the line.
     if (assembled.hostVersion !== undefined) {
-      expect(assembled.platformPairing).toBe(assembled.hostVersion === PLATFORM_LINE.version ? 'in-window' : 'host-newer')
+      expect(assembled.platformPairing).toBe(pairingOf(assembled.hostVersion, PLATFORM_LINE))
     } else {
       expect(assembled.platformPairing).toBe('unknown')
     }

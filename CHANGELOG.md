@@ -1,4 +1,11 @@
-## 0.68.0 (planned) — DSH 0.3.0-rc.1 原生迁移：技能根独立、PTC 直连、React 19（未发布候选）
+## 0.69.0 (2026-12-15) — DSH 0.3.0-rc.2 兼容发布
+
+- 平台线：只声明 DSH `0.3.0-rc.2` 精确 cohort（`platform-line.json` version/floor/cohort；previousAnchor 0.3.0-rc.1）；peer/engine 仍由 `platform-line.json` 统一派生。0.68.0 继续服务 `0.3.0-rc.1`；0.2.2 仍用 0.67.x。
+- 平台适配：0.3.0-rc.2 新增 `cua-mcp` profile 模板 → `install-layered.mjs` 的 `PROFILE_SEED_TEMPLATES` 增加 `@deepseek-ai/dsh-cua-mcp`；`windowRows` 增补 0.3.0-rc.2 判定行；能力图按 rc.2 平台源码重生成（服务 199→194、事件 153→129；家族边 0 增 0 减）；`dsh-tools` 仅注释变化、`dsh-user-questions`/`dsh-tool-registry-ptc` 源码一致，家族使用的平台 API 无破坏；bundle rows 未变（`verify-declared-config` 0 drift）。
+- 真机（web，0.3.0-rc.2，0.69.0 干净安装、无豁免）：`verify-cohort-smoke` exit 0（31 active / 1 inactive / failures []）；`/evolution doctor` success 且版本兼容=正常；浏览器真实加载 0 error / 0 warning；skill-history / merge view / approval pending / diagnostics 200；clean web home 真实 PTC 模式 12 次 run_code 触发 memory+skill 两条 review（completed、toolMode=ptc、review_done、cacheMiss=false）。0.68.0 在 rc.2 上仅能靠 19 项 exact-version 豁免运行且 doctor 报平台不匹配，故不把豁免当作正式支持。
+- 验证：`verify-platform-contract` 对 rc.2 树（cua-mcp seed、锚点/引用/符号/服务）通过（本地合成树仅缺 vendor/apps）；`verify-declared-config --strict` 0 drift；`gen-capability-graph --check` rc.2 OK；`verify-graph-diff v0.68.0` 0 边变化；`verify-check-registry` 8/8；`verify-traceability` 52/52；`verify-doc-facts` 0；mutation 47/0；targeted 55 passed；tag CI 与 registry 复验见 0.69 发布记录。
+
+## 0.68.0 (2026-12-15) — DSH 0.3.0-rc.1 原生迁移：技能根独立、PTC 直连、React 19
 
 - 平台线：只声明 DSH `0.3.0-rc.1` 精确 cohort；peer/engine 均为 `0.3.0-rc.1`；Node 要求 `^24.22.3 || >=26.13.1`。仍在使用 0.2.2 的平台请留在 0.67.x。
 - 技能根：家族技能从 `$DSH_HOME/skills` 迁到 `$DSH_HOME/evolution/skills`，旧根留给平台原生技能。新增 `evolution-skill-root-migration` bootstrap 行：在 skill provider 前按 `.hermes-managed`、history/archive/usage 证明归属，冲突失败、pending manifest 可恢复、原生技能保留。
@@ -7,7 +14,7 @@
 - 平台适配：`Session` type-only、async `readEvents`、单参 tool register、`SessionStore`/`MemorySessionDataService` 测试夹具；C1 生成物更新为 339 cases / 40 services，host 行契约加入迁移行。
 - 文档：README/README.zh/INSTALL 更新平台线、Node、React 19、技能根迁移与升级说明。
 - 验证：core 196/1718、review 16/86、skill-discovery 33/142、merge+approval 172/622、G5 组 42/425、commands 23/179、tool-skill-manage 13/149、host 26/201、platform 7/29、UI 19/78 + 46/229；干净 pnpm install 后 0.3 host 启动成功，`/evolution doctor` success，`skills/list` 同时列出新根 `legacy-fam` 与旧根 `native-skill`。
-- 未完成：registry fresh install、真实 PTC/浏览器验证、独立复核 P0=P1=0；npm 发布仍需用户批准。本条目是候选记录，不是已发布版本。
+- 发布：2026-12-15 完成；tag CI run 49455051623 成功，19 个 `@lmzhen` 包以 0.68.0 发布；registry fresh profile 验收通过；真实 PTC/浏览器验证与独立复核（P0=P1=0）完成。
 
 ## 0.67.0 (2026-12-11) — CGR cutover：能力图运行时、单一诊断报告与可执行发布证据
 

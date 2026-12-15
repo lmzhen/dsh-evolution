@@ -1,72 +1,72 @@
 {
   "face": "web",
-  "hostVersion": "0.3.0-rc.1",
-  "commit": "89b425917f28f56ff6c264538163fa53b0f49793",
-  "familyVersion": "0.68.0",
-  "artifactSha256": "8440efa7e6bc7f4f2bf141aea9b1ce3003a93c60fbd84f52e7a975f26197b91b",
+  "hostVersion": "0.3.0-rc.2",
+  "commit": "4bebf46019a47ad39a74cc6c2cc77c1c0d027b10",
+  "familyVersion": "0.69.0",
+  "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e",
   "spikes": [
     {
       "spike": "S1",
       "verdict": "pass",
-      "commit": "89b425917f28f56ff6c264538163fa53b0f49793",
-      "familyVersion": "0.68.0",
-      "artifactSha256": "8440efa7e6bc7f4f2bf141aea9b1ce3003a93c60fbd84f52e7a975f26197b91b",
       "readings": {
         "skillHistoryBytes": 21,
         "skillHistoryRows": 0,
         "readMs": [
-          43,
-          23,
-          22
+          53,
+          20,
+          21
         ],
         "threeReadsStable": true,
         "ownerStatus": 200
-      }
+      },
+      "commit": "4bebf46019a47ad39a74cc6c2cc77c1c0d027b10",
+      "familyVersion": "0.69.0",
+      "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e"
     },
     {
       "spike": "S2",
       "verdict": "pass",
-      "commit": "89b425917f28f56ff6c264538163fa53b0f49793",
-      "familyVersion": "0.68.0",
-      "artifactSha256": "8440efa7e6bc7f4f2bf141aea9b1ce3003a93c60fbd84f52e7a975f26197b91b",
       "readings": {
         "ownerDiagnostics": 200,
         "anonymous": 401,
         "anonymousBody": "unauthorized",
         "diagnosticsReadMs": [
-          181,
-          22,
-          21
+          203,
+          5,
+          5
         ],
         "carrier": "connection.fetch"
-      }
+      },
+      "commit": "4bebf46019a47ad39a74cc6c2cc77c1c0d027b10",
+      "familyVersion": "0.69.0",
+      "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e"
     },
     {
       "spike": "S3",
       "verdict": "pass",
-      "commit": "89b425917f28f56ff6c264538163fa53b0f49793",
-      "familyVersion": "0.68.0",
-      "artifactSha256": "8440efa7e6bc7f4f2bf141aea9b1ce3003a93c60fbd84f52e7a975f26197b91b",
       "readings": {
         "diagnosticsSchemaVersion": 2,
         "facts": 7,
         "runtime": 8,
-        "familyVersion": "0.68.0"
-      }
+        "familyVersion": "0.69.0"
+      },
+      "commit": "4bebf46019a47ad39a74cc6c2cc77c1c0d027b10",
+      "familyVersion": "0.69.0",
+      "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e"
     },
     {
       "spike": "S4",
       "verdict": "pass",
-      "commit": "89b425917f28f56ff6c264538163fa53b0f49793",
-      "familyVersion": "0.68.0",
-      "artifactSha256": "8440efa7e6bc7f4f2bf141aea9b1ce3003a93c60fbd84f52e7a975f26197b91b",
       "readings": {
         "disposeReleasesRoutes": true,
         "reApplyNoDuplicatePath": true,
         "repeatedPrepareIdempotent": true,
         "hostRoutesSpec": "3 tests passed",
         "s4HmrSpec": "2 tests passed"
-      }
+      },
+      "commit": "4bebf46019a47ad39a74cc6c2cc77c1c0d027b10",
+      "familyVersion": "0.69.0",
+      "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e"
     }
   ]
 }

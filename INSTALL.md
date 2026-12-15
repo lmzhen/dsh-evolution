@@ -4,13 +4,13 @@
 
 ## 先决条件
 
-- DeepSeek Harness 官方 **0.3.0-rc.1**。0.68.0 只声明精确 cohort：`0.3.0-rc.1`；0.2.2 旧平台请继续用 0.67.x。
-- Node.js `^22.19.0` 或 `>=24.0.0`。
+- DeepSeek Harness 官方 **0.3.0-rc.2**。0.69.0 只声明精确 cohort：`0.3.0-rc.2`；`0.3.0-rc.1` 请用 0.68.0，0.2.2 旧平台请继续用 0.67.x。
+- Node.js `^24.22.3` 或 `>=26.13.1`。
 - 可用的 `pnpm`：`dsh plugin` 会把 add/remove 转发给 pnpm。
-- Web/桌面客户端使用 React 19；家族 0.68.0 的客户端包 peer 为 `react ^19.0.0`。
+- Web/桌面客户端使用 React 19；家族 0.69.0 的客户端包 peer 为 `react ^19.0.0`。
 - 一个能正常启动的 `dsh` profile。桌面 GUI 使用 `desktop`，Web/headless 通常使用 `web`。
 
-## 升级到 0.68.0 前的数据变化
+## 升级到 0.68.0 及以后版本前的数据变化
 
 - 家族技能根从 `$DSH_HOME/skills` 迁到 `$DSH_HOME/evolution/skills`，旧根留给平台原生技能。
 - 首次启动由 `evolution-skill-root-migration` 行在 skill provider 之前执行；只迁移 `.hermes-managed`、history/archive/usage 可证明归属家族的技能，冲突则失败并保留原数据。
