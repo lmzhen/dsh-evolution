@@ -90,7 +90,7 @@ profile 只直接依赖 `@lmzhen/dsh-evolution-all`，不要把家族子包逐�
 | Node | `^24.22.3` 或 `>=26.13.1` |
 | Web/桌面客户端 | React 19（`^19.0.0`） |
 
-0.69.0 只声明 DSH `0.3.0-rc.2` 的精确 cohort；仍在 0.2.2 平台的用户请继续使用 0.67.x，`0.3.0-rc.1` 用户使用 0.68.0。0.69.0 是 `0.3.0-rc.2` 兼容发布：升级平台线并补齐 `cua-mcp` profile 种子，在真实 `0.3.0-rc.2` web 宿主上复验。安装与升级顺序见 [INSTALL.md](INSTALL.md)。
+0.69.0 只声明 DSH `0.3.0-rc.2` 的精确 cohort；仍在 0.2.2 平台的用户请继续使用 0.67.x，`0.3.0-rc.1` 用户使用 0.68.0。0.69.0 是 `0.3.0-rc.2` 兼容发布：升级平台线并补齐 `cua-mcp` profile 种子，在真实 `0.3.0-rc.2` web 宿主上复验。`0.3.0-rc.2` 还把 Computer Use 从可选 bundle 提升为内置行（`web-app/cua.patch.yml`、旧 profile 迁移）并新增独立的 `cua-mcp` profile 模板；家族不声明这些 CUA 行，只镜像新种子与重建后的能力图（见 `docs/developer/architecture-optimization/platform-upgrade-0.3.0-rc.2/03-rc2-平台变化核查.md`）。安装与升级顺序见 [INSTALL.md](INSTALL.md)。
 
 ## 文档
 

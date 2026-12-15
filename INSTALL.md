@@ -8,7 +8,7 @@
 - Node.js `^24.22.3` 或 `>=26.13.1`。
 - 可用的 `pnpm`：`dsh plugin` 会把 add/remove 转发给 pnpm。
 - Web/桌面客户端使用 React 19；家族 0.69.0 的客户端包 peer 为 `react ^19.0.0`。
-- 一个能正常启动的 `dsh` profile。桌面 GUI 使用 `desktop`，Web/headless 通常使用 `web`。
+- 一个能正常启动的 `dsh` profile。桌面 GUI 使用 `desktop`，Web/headless 通常使用 `web`。平台 0.3.0-rc.2 的 `cua-mcp` 是独立的 Computer Use MCP profile（无 web/base、无模型回合），不是家族安装目标；`install-layered` 仅为种子表一致性镜像该模板。
 
 ## 升级到 0.68.0 及以后版本前的数据变化
 
