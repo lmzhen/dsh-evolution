@@ -1,22 +1,22 @@
 {
-  "familyVersion": "0.69.0",
+  "familyVersion": "0.69.1",
   "spikes": [
     {
       "face": "web",
       "hostVersion": "0.3.0-rc.2",
-      "familyVersion": "0.69.0",
-      "startedAt": "2026-12-15T06:29:19.382Z",
-      "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e",
-      "commit": "1064b845119091f1ce9afb91951347d9109d64a7",
+      "familyVersion": "0.69.1",
+      "startedAt": "2026-12-15T08:06:31.495Z",
+      "artifactSha256": "98e4ff5556783dbba0dd26eec6d1a7e520bd53ce279f38a7597c383455e087e2",
+      "commit": "b565c4fcf55f17e63a9cc6a373435fe5cec30e6a",
       "spike": "S1",
       "verdict": "pass",
       "readings": {
         "skillHistoryBytes": 21,
         "skillHistoryRows": 0,
         "readMs": [
-          53,
-          20,
-          21
+          60,
+          21,
+          19
         ],
         "threeReadsStable": true,
         "ownerStatus": 200
@@ -25,10 +25,10 @@
     {
       "face": "web",
       "hostVersion": "0.3.0-rc.2",
-      "familyVersion": "0.69.0",
-      "startedAt": "2026-12-15T06:29:19.382Z",
-      "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e",
-      "commit": "1064b845119091f1ce9afb91951347d9109d64a7",
+      "familyVersion": "0.69.1",
+      "startedAt": "2026-12-15T08:06:31.495Z",
+      "artifactSha256": "98e4ff5556783dbba0dd26eec6d1a7e520bd53ce279f38a7597c383455e087e2",
+      "commit": "b565c4fcf55f17e63a9cc6a373435fe5cec30e6a",
       "spike": "S2",
       "verdict": "pass",
       "readings": {
@@ -36,9 +36,9 @@
         "anonymous": 401,
         "anonymousBody": "unauthorized",
         "diagnosticsReadMs": [
-          203,
-          5,
-          5
+          181,
+          4,
+          22
         ],
         "carrier": "connection.fetch"
       }
@@ -46,26 +46,26 @@
     {
       "face": "web",
       "hostVersion": "0.3.0-rc.2",
-      "familyVersion": "0.69.0",
-      "startedAt": "2026-12-15T06:29:19.382Z",
-      "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e",
-      "commit": "1064b845119091f1ce9afb91951347d9109d64a7",
+      "familyVersion": "0.69.1",
+      "startedAt": "2026-12-15T08:06:31.495Z",
+      "artifactSha256": "98e4ff5556783dbba0dd26eec6d1a7e520bd53ce279f38a7597c383455e087e2",
+      "commit": "b565c4fcf55f17e63a9cc6a373435fe5cec30e6a",
       "spike": "S3",
       "verdict": "pass",
       "readings": {
         "diagnosticsSchemaVersion": 2,
         "facts": 7,
         "runtime": 8,
-        "familyVersion": "0.69.0"
+        "familyVersion": "0.69.1"
       }
     },
     {
       "face": "headless",
       "hostVersion": "0.3.0-rc.2",
-      "familyVersion": "0.69.0",
-      "startedAt": "2026-12-15T06:29:19.382Z",
-      "artifactSha256": "49adeaed14d622ca7d5856eec5f2b7f886d0d3edaddc3f17d617af02d560425e",
-      "commit": "1064b845119091f1ce9afb91951347d9109d64a7",
+      "familyVersion": "0.69.1",
+      "startedAt": "2026-12-15T08:06:31.495Z",
+      "artifactSha256": "98e4ff5556783dbba0dd26eec6d1a7e520bd53ce279f38a7597c383455e087e2",
+      "commit": "b565c4fcf55f17e63a9cc6a373435fe5cec30e6a",
       "spike": "S4",
       "verdict": "pass",
       "readings": {
@@ -86,29 +86,61 @@
     "covered": 52,
     "total": 52,
     "planned": false,
-    "source": "verify-traceability --strict at 1064b845119091f1ce9afb91951347d9109d64a7",
-    "measuredCommit": "1064b845119091f1ce9afb91951347d9109d64a7"
+    "source": "verify-traceability --strict at b565c4fcf55f17e63a9cc6a373435fe5cec30e6a",
+    "measuredCommit": "b565c4fcf55f17e63a9cc6a373435fe5cec30e6a"
   },
-  "generatedAt": "2026-12-15T06:29:19.382Z",
+  "generatedAt": "2026-12-15T08:06:31.495Z",
   "cohort": {
     "versions": [
       "0.3.0-rc.2"
     ],
     "readings": [
       {
-        "version": "0.3.0-rc.2",
-        "install": "clean",
-        "boot": 200,
-        "activeRows": 31,
-        "expectedActiveRows": 31,
-        "disabledRows": [
+        "ok": true,
+        "url": "http://127.0.0.1:3098",
+        "family": "0.69.1",
+        "platform": "0.3.0-rc.2（cohort 0.3.0-rc.2；最低兼容 0.3.0-rc.2）",
+        "services": "ok",
+        "expected": 32,
+        "active": [
+          "evolution-platform",
+          "evolution-core-runtime",
+          "evolution-policy",
+          "evolution-io",
+          "evolution-io-node",
+          "evolution-authority",
+          "evolution-skill-root-migration",
+          "evolution-state-storage",
+          "evolution-state-domain",
+          "evolution-state-store",
+          "evolution-state",
+          "memory",
+          "memory-files",
+          "tool-memory",
+          "skill-usage",
+          "tool-skill-manage",
+          "evolution-skill-catalog",
+          "evolution-approval",
+          "evolution-threat",
+          "evolution-review",
+          "evolution-curator",
+          "evolution-commands",
+          "evolution-maintenance-tools",
+          "evolution-activity",
+          "evolution-feedback",
+          "evolution-learning-graph",
+          "evolution-replay",
+          "evolution-ui",
+          "evolution-merge",
+          "evolution-merge-ui",
+          "evolution-skill-discovery"
+        ],
+        "inactive": [
           "evolution-skill-health"
         ],
-        "doctor": "ok",
-        "smoke": "pass",
-        "source": "local"
+        "failures": []
       }
     ]
   },
-  "note": "0.69.0 C5 evidence at measured commit 1064b845119091f1ce9afb91951347d9109d64a7 (DSH 0.3.0-rc.2 compatibility): S1-S3 measured on clean isolated web host web-clean-069 from 0.69.0 dist (DSH 0.3.0-rc.2, activity tarball 49adeaed14d6); S4 host-routes (3)/s4-hmr-double-apply (2) green in the 0.69.0 overlay; cohort reading from verify-cohort-host on fresh host-run24 (clean install, 31/31 active, doctor ok, smoke pass). The evidence commit carries only receipt/readings/rehearsal."
+  "note": "0.69.1 C5 evidence at measured commit b565c4fcf55f17e63a9cc6a373435fe5cec30e6a (component introductions + merged-row locale exports; runtime unchanged from 0.69.0): S1-S3 measured on clean isolated web host web-copy-0691 from the 0.69.1 dist (DSH 0.3.0-rc.2; activity tarball 98e4ff55); S4 host-routes (3) + s4-hmr (2) specs passed on the 0.69.1 overlay; local cohort smoke ok=true (32 expected, 31 active, evolution-skill-health inactive by design, failures []). CI replaces the cohort reading with its own."
 }

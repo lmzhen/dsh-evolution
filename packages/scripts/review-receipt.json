@@ -1,55 +1,31 @@
 {
-  "tree": "1064b845119091f1ce9afb91951347d9109d64a7",
-  "tag": "v0.69.0",
+  "tree": "b565c4fcf55f17e63a9cc6a373435fe5cec30e6a",
+  "tag": "v0.69.1",
   "verdict": "pass",
   "findings": [
     {
-      "id": "R4-069-P2-01",
+      "id": "R4-0691-P2-01",
       "severity": "P2",
-      "area": "rc2-contract-local-synthetic",
-      "note": "Local verify-platform-contract uses a synthetic rc.2 tree (rc.1 tree + npm rc.2 sources; no apps/); it passes cua-mcp seed and anchors/citations/symbols/services, with only apps/vendor synthetic-tree artifacts remaining. The capability graph was regenerated from the real rc.2 tag file tree (452 packages + vendor + cua-macos): platform services 199->200, events 153 unchanged, family edges 0 add/0 remove. Real rc.2 checkout strict gate-18 and generated-artifact checks are enforced by tag CI."
+      "area": "component-meta-test-resolver-strength",
+      "note": "component-meta.spec.ts checks exports keys, files patterns and locale files by path, but does not call the platform readPluginMeta/Node resolver itself; an export with a wrong target or an extra unexported locale json would slip past. Reviewer independently resolved all 32 rows x 8 locales with createRequire from the installed @lmzhen package layout and got rows=32/failures=0; real UI on the 0.69.1 web host (3098) rendered the new titles/descriptions. Future hardening: call readPluginMeta or resolvePluginResource directly in the spec."
     },
     {
-      "id": "R4-069-P2-02",
+      "id": "R4-0691-P2-02",
       "severity": "P2",
-      "area": "write-back-origin",
-      "note": "0.69.0 real PTC run on the clean web home called 12 run_code with inspect() only; memory+skill reviews completed (toolMode=ptc, review_done, cacheMiss=false), but reports had no durable change, so write-back/write-origin remains unexercised end-to-end (boundary, not a defect)."
+      "area": "merged-row-locale-source-of-truth",
+      "note": "The nine merged-row locale trees (72 new files) remain outside the plugin-meta/gen-i18n catalog source: SUBPATH_MOUNTS still lists only runtime/tools and MERGED_AWAY skips evolution-policy/io/io-node/authority; evolution-state* and evolution-skill-root-migration have no catalog row. This follows the existing convention (memory/files, activity/*, maintenance/tools are static too), and doc 04 records the W9 metadata-migration debt, but catalog edits for those rows would not propagate automatically. No drift exists in this release except a typographic apostrophe in io-node en locale vs catalog."
     },
     {
-      "id": "R4-069-P2-03",
+      "id": "R4-0691-P2-03",
       "severity": "P2",
-      "area": "ci-full-green",
-      "note": "Local overlay is still rc.1 platform; gen-capability-graph --check needs CGR_PLATFORM_ROOT=rc.2 tree; full/ci-unit and guard-scripts run on the rc.2 tag CI checkout. Local targeted platform-line/platform-range/release-evidence/doctor-view = 55 passed, S4 host-routes(3)+s4-hmr(2) = 5 passed, registry 8/8 (23/23 probes), mutations 47 redProven / cannotDecide=0, traceability 52/52, docfacts 0."
+      "area": "post-tag-release-evidence",
+      "note": "At review time the 0.69.1 tag CI and registry-fresh/desktop acceptance were not yet run; packages/INSTALL.md and the new doc point to the 0.69.1 release record before it exists. C5 evidence (host-readings/rehearsal/review-receipt) is being committed at measured commit b565c4 before moving the tag; 02/04 release results and any residual 0.69.0-candidate graph label are closed in the post-release docs commit. 0.69.1 must not be reported as released unless tag CI + registry fresh + desktop UI pass."
     },
     {
-      "id": "R4-069-P2-04",
+      "id": "R4-0691-P2-04",
       "severity": "P2",
-      "area": "evidence-labels",
-      "note": "S2 carrier is a label; spike startedAt is C5 generation time; rehearsal cohort source is local (host-run24 fresh from-dist 0.69.0) and is overridden by CI cohort evidence (source=ci) in assemble-release-evidence --release; boot=200 is script semantics."
-    },
-    {
-      "id": "R4-069-P2-05",
-      "severity": "P2",
-      "area": "docs-comments-residual",
-      "note": "Residual comments: verify-declared-config.mjs still says 0.3.0-rc.1 snapshot (data verified 0 drift on rc.2); verify-platform-contract.mjs keeps historical 0.1.5/v33 notes; capability-graph baseline familyCommit is '0.69.0-candidate' not a sha. gate-05/gate-76 remain registered cannot (0.69 debt). Not release blockers."
-    },
-    {
-      "id": "R4-069-P2-06",
-      "severity": "P2",
-      "area": "shared-home-oom-boundary",
-      "note": "The 3080 npm web with shared DSH_HOME=desktop OOM'ed (V8 4GB) while sending a PTC message because the active desktop session file had grown to ~338MB; isolated clean web home (web-clean-069) passed all checks including real PTC. This is a shared-home/large-session host memory boundary, not 0.69.0 plugin logic; desktop restart/archival is recommended."
-    },
-    {
-      "id": "R4-069-P2-07",
-      "severity": "P2",
-      "area": "review-gate-history",
-      "note": "Reviewer4 0.69.0 review: PASS on code/adaptation/real-host evidence; raised P1-DOC (CHANGELOG/root INSTALL/troubleshooting half-updated) fixed in d7bf1aa6, and P1-GATE (beh-doctor-view probe signature stale after the host-relative pairing test change) fixed by re-proving the probe and committing the ledger in 54b15012; no code P0/P1. C5 readings/rehearsal/receipt bind to measured commit 1064b845; tag CI then verifies the rc.2 checkout."
-    },
-    {
-      "id": "R4-069-P2-08",
-      "severity": "P2",
-      "area": "rc2-capability-graph-exact",
-      "note": "First tag CI run 49476606333 failed guard-scripts.spec.ts (gen-capability-graph --check stale) because the initial rc.2 graph was built from a synthetic tree (194 services/129 events, missing new packages/vendor). Fixed by rebuilding the graph from the real rc.2 tag file tree (452 package dirs + vendor + cua-macos; 200 services/153 events, 0 added/0 removed family edges); graph-derived generated artifacts remain fresh; tag v0.69.0 was moved to the new C5 commit and CI re-run. Product source/dist bytes unchanged (artifact 49adeaed...)."
+      "area": "wording-nuance",
+      "note": "Two copy nuances are acceptable but imprecise: evolution-policy says '写入上限 / write limits' for what is implemented as character/token budgets (memoryChars/userChars/skillContentChars) plus write-stage policy, not a write-count cap; evolution-state-store says it does not take over without a migration marker (true for auto selection) while the row still performs staged-migration/domain-marker promotion at startup. Both were kept to avoid churn in this release; refine in a later copy batch."
     }
   ]
 }
