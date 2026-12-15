@@ -99,7 +99,10 @@ export interface FileChange {
 
 export interface TxReceipt {
   txId: string
+  /** Final revision after materialize finalize (current DB rev). */
   rev: number
+  /** Revision of the content A transaction itself (history version for its ops). */
+  contentRev?: number
   baseRevision: number
   class: 'A' | 'B'
   kind: string
@@ -146,6 +149,7 @@ export interface VersionEntry {
   txId: string
   unit: string
   runId: string | null
+  skillId?: string
   at: number
   action: 'create' | 'update' | 'delete' | 'restore' | 'undo' | 'external' | 'migration' | 'other'
   path: string

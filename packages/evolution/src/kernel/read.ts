@@ -244,9 +244,6 @@ export function mapProposalRow(r: Record<string, unknown>): ProposalView {
     plan = deserializePlan(r.plan_json)
   }
   const applicable = Number(r.applicable) === 1
-  if (applicable && Number(r.status) === 0) {
-    // unreachable; status is text
-  }
   return {
     proposalId: String(r.proposal_id),
     kind: String(r.kind),

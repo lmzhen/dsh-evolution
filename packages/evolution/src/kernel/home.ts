@@ -1,15 +1,18 @@
-import { existsSync, mkdirSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { isInternalName, type HomePaths as HomePathsType } from './paths.ts'
-import { openHomeDb, type HomeDb } from './db.ts'
+import { isInternalName, parseLogicalPath, type HomePaths as HomePathsType } from './paths.ts'
+import { openHomeDb, quickCheck, type HomeDb } from './db.ts'
 import { EvolutionError, isEvolutionError, type Warning, warning } from './errors.ts'
 import { newInstanceId, newProposalId, newTxId } from './ids.ts'
 import { LIMITS } from './limits.ts'
 import { HomeLock, LockContentionError, LockReleaseError, isInsideHomeLock, type LockPort } from './lock.ts'
 import { claimHomeSlot, releaseHomeSlot } from './registry.ts'
 import {
+  atomicWriteFile,
+  diskPathFor,
   materializeDirtyRow,
+  readDiskState,
   type DirtyRow,
   type MaterializeOutcome,
 } from './materialize.ts'
@@ -33,6 +36,16 @@ import {
   type TxReceipt,
 } from './plan.ts'
 import { prepareContent, isValidHash } from './content.ts'
+import { RunService } from './runs.ts'
+import { runSync, type SyncOptions, type SyncReport } from './sync.ts'
+import {
+  buildRestorePlan as buildRestorePlanPure,
+  buildUndoPlan as buildUndoPlanPure,
+  historyFor,
+  validateBuiltinRestorePlan,
+  validateBuiltinUndoPlan,
+  versionsFor,
+} from './undo.ts'
 
 export type PlanPhase = 'plan' | 'apply'
 export interface ValidationContext {
@@ -105,15 +118,6 @@ export interface HomeOptions {
   fault?: (point: string, info?: Record<string, unknown>) => void
 }
 
-export interface SyncReport {
-  imported: string[]
-  deleted: string[]
-  repaired: string[]
-  issues: Array<{ path: string; issue: string }>
-  skipped: string[]
-  busy?: boolean
-  rev: number
-}
 export interface HealReport {
   resolved: number
   conflicts: string[]
@@ -135,14 +139,7 @@ export interface BackupReport {
   rev: number
   quickCheck: boolean
 }
-export interface SyncOptions {
-  paths?: string[]
-  scope?: 'paths' | 'all'
-  mode?: 'fast' | 'hash'
-  waitMs?: number
-  skipIfBusy?: boolean
-  maxItems?: number
-}
+export type { SyncOptions, SyncReport } from './sync.ts'
 
 export interface UndoBuildResult {
   kind: 'noop' | 'plan'
@@ -248,6 +245,7 @@ export class HomeKernel {
   readonly paths: HomePathsType
   readonly evidence: ReadLedger
   readonly instanceId: string
+  readonly run: RunService
   readonly #lock: HomeLock
   readonly #now: () => number
   readonly #fault?: (point: string, info?: Record<string, unknown>) => void
@@ -267,6 +265,14 @@ export class HomeKernel {
     this.#fault = opts.fault
     this.evidence = new InMemoryReadLedger()
     this.#token = newInstanceId()
+    this.run = new RunService({
+      lock: this.#lock,
+      now: () => this.#now(),
+      notify: (rev, txId, cls, kind) => this.#notify(rev, txId, cls, kind),
+      paths: { stageRoot: this.paths.stageRoot },
+      getDb: () => this.#requireDb().db,
+      getReader: () => this.#requireReader(),
+    })
     this.registerBuiltinHandlers()
   }
 
@@ -927,6 +933,7 @@ export class HomeKernel {
     const fin = this.#finalizeDirtyLocked(txId, actor)
     const result: TxReceipt = {
       txId,
+      contentRev: rev,
       rev: fin.rev,
       baseRevision: plan.baseRevision,
       class: 'A',
@@ -1102,7 +1109,7 @@ export class HomeKernel {
   }
 
   #syncLocked(opts: SyncOptions): SyncReport {
-    return new ExternalSync(this, opts).run()
+    return runSync(this._internal(), opts)
   }
 
   /** internal accessors used by ExternalSync / undo helpers in the same module graph */
@@ -1119,33 +1126,152 @@ export class HomeKernel {
     return { paths: this.paths, db, reader: this.#requireReader(), now: this.#now, lock: this.#lock, notify: (r, t, c, k) => this.#notify(r, t, c, k), heal: () => this.#healLocked() }
   }
 
-  // Placeholders keep the facade signature stable; implemented in G1a chunk 2.
-  async rebuildMaterialized(_opts: { mode?: 'missing' | 'force'; paths?: string[]; pruneUnknown?: boolean } = {}): Promise<RebuildReport> {
-    throw new EvolutionError('HOME_LOCK_FAILED', { reason: 'not-implemented-rebuild' })
+  async rebuildMaterialized(opts: { mode?: 'missing' | 'force'; paths?: string[]; pruneUnknown?: boolean } = {}): Promise<RebuildReport> {
+    await this.#requireOpen()
+    return this.#lock.run(async () => {
+      await this.#healLocked()
+      const db = this.#requireDb().db
+      const reader = this.#requireReader()
+      const mode = opts.mode ?? 'missing'
+      const only = opts.paths ? new Set(opts.paths.map((p) => parseLogicalPathOrThrow(p))) : null
+      const dirtyPaths = new Set(listDirtyInTx(db).map((d) => d.path))
+      const live = reader.listPaths({ includeDeleted: true }).filter((p) => (only ? only.has(p.path) : true))
+      const now = this.#now()
+      const written: string[] = []
+      const unchanged: string[] = []
+      const conflicts: string[] = []
+      const failed: string[] = []
+      const unknown: string[] = []
+      const repaired: Array<{ path: string; size: number | null; mtimeMs: number | null; hash: string }> = []
+      for (const p of live) {
+        if (dirtyPaths.has(p.path)) {
+          failed.push(p.path)
+          continue
+        }
+        if (p.deleted) {
+          const target = diskPathFor(this.paths, p.path)
+          if (existsSync(target)) conflicts.push(p.path)
+          continue
+        }
+        const target = diskPathFor(this.paths, p.path)
+        const disk = readDiskState(target)
+        if (disk.type === 'dir' || disk.type === 'symlink' || disk.type === 'unreadable') {
+          conflicts.push(p.path)
+          continue
+        }
+        const content = reader.getContent(p.contentHash!)
+        if (!content) {
+          failed.push(p.path)
+          continue
+        }
+        if (disk.type === 'file' && disk.hash === p.contentHash) {
+          unchanged.push(p.path)
+          if (p.materializedHash !== p.contentHash || p.diskSize !== disk.size || p.diskMtimeMs !== disk.mtimeMs) {
+            repaired.push({ path: p.path, size: disk.size, mtimeMs: disk.mtimeMs, hash: p.contentHash! })
+          }
+          continue
+        }
+        if (mode === 'missing' && disk.type === 'file' && disk.hash !== p.contentHash) {
+          if (p.materializedHash === disk.hash) {
+            // Disk matches last known materialized state; rebuild missing only should not overwrite an un-synced external edit.
+            conflicts.push(p.path)
+            continue
+          }
+        }
+        try {
+          const bytes = content.text !== null ? new Uint8Array(Buffer.from(content.text, 'utf8')) : (content.bytes ?? new Uint8Array(0))
+          atomicWriteFile(target, bytes, p.mode)
+          const post = readDiskState(target)
+          if (post.type === 'file' && post.hash === p.contentHash) {
+            written.push(p.path)
+            repaired.push({ path: p.path, size: post.size, mtimeMs: post.mtimeMs, hash: p.contentHash! })
+          } else {
+            failed.push(p.path)
+          }
+        } catch {
+          failed.push(p.path)
+        }
+      }
+      let rev = currentRevision(db)
+      if (repaired.length > 0 || written.length > 0) {
+        db.exec('BEGIN IMMEDIATE')
+        try {
+          rev = currentRevision(db) + 1
+          const txId = newTxId(now)
+          db.prepare('INSERT INTO tx(tx_id, "class", kind, actor_type, actor_id, at, base_rev, rev, result_json) VALUES(?,?,?,?,?,?,?,?,?)').run(
+            txId, 'B', 'materialize.rebuild', 'system', null, now, rev - 1, rev, JSON.stringify({ written: written.length, unchanged: unchanged.length, conflicts, failed }),
+          )
+          for (const r of repaired) {
+            db.prepare('UPDATE path SET materialized_hash=?, disk_size=?, disk_mtime_ms=? WHERE path=?').run(r.hash, r.size, r.mtimeMs, r.path)
+          }
+          setRevision(db, rev)
+          db.exec('COMMIT')
+          this.#notify(rev, txId, 'B', 'materialize.rebuild')
+        } catch (e) {
+          try {
+            db.exec('ROLLBACK')
+          } catch {
+            // ignore
+          }
+          throw e
+        }
+      }
+      return { written: written.length, unchanged: unchanged.length, conflicts, unknown, failed, rev }
+    })
   }
 
-  async backupTo(_file: string): Promise<BackupReport> {
-    throw new EvolutionError('HOME_LOCK_FAILED', { reason: 'not-implemented-backup' })
+  async backupTo(file: string): Promise<BackupReport> {
+    if (typeof file !== 'string' || file.length === 0) throw new EvolutionError('PLAN_INVALID', { reason: 'backup-path' })
+    await this.#requireOpen()
+    return this.#lock.run(async () => {
+      const healed = await this.#healLocked()
+      if (listDirtyInTx(this.#requireDb().db).length > 0) throw new EvolutionError('BACKUP_DIRTY', { pending: healed.pendingPaths })
+      const db = this.#requireDb().db
+      const target = join(dirname(file), `.${file.split(/[\\/]/).pop()}.evolution-tmp-${newTxId(this.#now())}`)
+      mkdirSync(dirname(file), { recursive: true })
+      try {
+        try {
+          db.prepare('VACUUM INTO ?').run(target)
+        } catch {
+          db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`)
+        }
+        const checkDb = openHomeDb(target)
+        const qc = quickCheck(checkDb.db)
+        checkDb.close()
+        const size = statSync(target).size
+        renameSync(target, file)
+        return { file, bytes: size, rev: currentRevision(db), quickCheck: qc.ok }
+      } catch (e) {
+        try {
+          unlinkSync(target)
+        } catch {
+          // ignore
+        }
+        if (isEvolutionError(e)) throw e
+        throw new EvolutionError('HOME_DB_CORRUPT', { reason: 'backup-failed', cause: e instanceof Error ? e.message : String(e) })
+      }
+    })
   }
 
-  buildUndoPlan(_input: { txId?: string; runId?: string; actor: Actor; reason?: string }): UndoBuildResult {
-    throw new EvolutionError('HOME_LOCK_FAILED', { reason: 'not-implemented-undo' })
+  buildUndoPlan(input: { txId?: string; runId?: string; actor: Actor; reason?: string }): UndoBuildResult {
+    return this.read((reader) => buildUndoPlanPure({ reader, paths: this.paths }, input))
   }
 
-  buildRestorePlan(_input: { skillId: string; to?: number | string; unit?: string; actor: Actor; reason?: string }): UndoBuildResult {
-    throw new EvolutionError('HOME_LOCK_FAILED', { reason: 'not-implemented-restore' })
+  buildRestorePlan(input: { skillId: string; to?: number | string; unit?: string; actor: Actor; reason?: string }): UndoBuildResult {
+    return this.read((reader) => buildRestorePlanPure({ reader, paths: this.paths }, input))
   }
 
-  versions(_input: { skillId: string; chain?: 'content' | 'support'; limit?: number }): Array<Record<string, unknown>> {
-    throw new EvolutionError('HOME_LOCK_FAILED', { reason: 'not-implemented-versions' })
+  versions(input: { skillId: string; chain?: 'content' | 'support'; limit?: number }): Array<Record<string, unknown>> {
+    return this.read((reader) => versionsFor({ reader, paths: this.paths }, input)) as unknown as Array<Record<string, unknown>>
   }
 
-  history(_q?: { skillId?: string; path?: string; runId?: string; limit?: number; cursor?: string }): { items: Array<Record<string, unknown>>; nextCursor: string | null } {
-    throw new EvolutionError('HOME_LOCK_FAILED', { reason: 'not-implemented-history' })
+  history(q: { skillId?: string; path?: string; runId?: string; limit?: number; cursor?: string } = {}): { items: Array<Record<string, unknown>>; nextCursor: string | null } {
+    return this.read((reader) => historyFor({ reader, paths: this.paths }, q)) as unknown as { items: Array<Record<string, unknown>>; nextCursor: string | null }
   }
 
   registerBuiltinHandlers(): void {
-    // Filled by chunk 2 (undo/restore); nothing else is builtin.
+    this.#handlers.set('undo', { kind: 'undo', validate: validateBuiltinUndoPlan })
+    this.#handlers.set('restore', { kind: 'restore', validate: validateBuiltinRestorePlan })
   }
 }
 
@@ -1155,16 +1281,12 @@ function opaqueHomePaths(paths: HomePathsType): HomePathsType {
   return paths
 }
 
+function parseLogicalPathOrThrow(path: string): string {
+  return parseLogicalPath(path).path
+}
+
 function warningForOutcome(o: MaterializeOutcome): Warning | null {
   if (o.result === 'conflict') return warning('MATERIALIZE_CONFLICT', { path: o.path, op: o.op, diskHash: o.diskHash })
   if (o.result === 'failed') return warning('MATERIALIZE_PENDING', { path: o.path, op: o.op, error: o.error })
   return null
-}
-
-/** External discovery/sync (filled in chunk 2; exported type keeps home.ts surface stable). */
-export class ExternalSync {
-  constructor(_home: unknown, _opts: SyncOptions) {}
-  run(): SyncReport {
-    return { imported: [], deleted: [], repaired: [], issues: [], skipped: [], rev: 0 }
-  }
 }

@@ -178,7 +178,11 @@ export function resolveHomePaths(input: HomePathsInput): HomePaths {
 }
 
 export function isInternalName(name: string): boolean {
-  return INTERNAL_PREFIXES.some((prefix) => name.startsWith(prefix))
+  return (
+    INTERNAL_PREFIXES.some((prefix) => name.startsWith(prefix)) ||
+    name.includes(INTERNAL_TMP_PREFIX) ||
+    name.includes(INTERNAL_TRASH_PREFIX)
+  )
 }
 
 export function isLegacySidecarName(name: string): boolean {
