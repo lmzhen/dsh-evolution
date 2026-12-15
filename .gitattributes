@@ -6,3 +6,6 @@
 # runner gets CRLF, splitting on LF leaves a trailing CR, and a spec that passes on Linux fails
 # there — exactly what the windows-latest job caught. eol=lf makes the checkout identical.
 * text=auto eol=lf
+
+# Oracle fixtures include byte-exact BOM/CRLF/mixed-EOL samples; never normalize them in the index.
+packages/evolution/tests/domain/fixtures/** -text
