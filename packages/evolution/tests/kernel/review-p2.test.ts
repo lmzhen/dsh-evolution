@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { HomeKernel } from '../../src/kernel/home.ts'
-import { createInMemoryLockPort } from '../../src/kernel/lock.ts'
+import { createInMemoryLockPort, LockReleaseError, type LockPort } from '../../src/kernel/lock.ts'
 import { validatePlanShape, type TxPlan } from '../../src/kernel/plan.ts'
 import { openHomeDb } from '../../src/kernel/db.ts'
 import { sha256Hex } from '../../src/shared/content.ts'
@@ -171,6 +171,47 @@ test('R13 external import stores the real file mtime/size (stat fast path matche
     assert.equal(row.diskSize, st.size)
     assert.ok(row.diskMtimeMs !== null && Math.abs(row.diskMtimeMs - st.mtimeMs) <= 1.5)
   } finally {
+    await home.close()
+    cleanup(dir)
+  }
+})
+
+test('R22 commit-aware non-apply operations: claim/state/heal/gc return committed results when release fails', async () => {
+  const dir = tempDir('r22')
+  const dshHome = join(dir, 'dsh')
+  mkdirSync(dshHome, { recursive: true })
+  const paths = resolveHomePaths({ dshHome })
+  const inner = createInMemoryLockPort()
+  let failRelease = false
+  const port: LockPort = {
+    async withLock<T>(anchor, opts, fn): Promise<T> {
+      const r = await inner.withLock(anchor, opts, fn)
+      if (failRelease) throw new LockReleaseError({ simulated: true })
+      return r
+    },
+    async tryRepairOwnStaleLock() { return 'absent' },
+  }
+  let clock = 1_700_000_000_000
+  const home = new HomeKernel({ paths, lock: port, now: () => ++clock })
+  home.registerPlanHandler({ kind: 'test', validate() {} })
+  try {
+    await home.open()
+    failRelease = true
+    const owner = { instanceId: home.instanceId, pid: process.pid }
+    const claim = await home.run.claim({ kind: 'maintain', key: 'k', owner, ttlMs: 60_000 })
+    assert.equal(claim.claimed, true)
+    assert.ok(claim.runId)
+    const st = await home.state({ kind: 'usage.bump', actor: { type: 'user' }, usage: [{ key: 'skill:demo', count: 2 }] })
+    assert.ok(st.rev > 0)
+    const heal = await home.heal()
+    assert.equal(heal.rev > 0, true)
+    const gc = await home.gc()
+    assert.equal(gc.rev > 0, true)
+    failRelease = false
+    assert.equal(home.read((rd) => rd.getRun(claim.runId!))?.status, 'running')
+    assert.equal(home.read((rd) => rd.getUsage({ prefix: 'skill:' }))[0]!.count, 2)
+  } finally {
+    failRelease = false
     await home.close()
     cleanup(dir)
   }
