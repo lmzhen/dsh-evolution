@@ -9,8 +9,10 @@ import type { Actor, FileDiff, ProposalView, TxPlan, TxReceipt } from '../../ker
 import type { HomeKernel } from '../../kernel/home.ts'
 import { isModelActor, memoryResource } from '../policy/read-ledger.ts'
 import type { ConfigPort } from '../policy/ports.ts'
+import { scanMemoryThreats } from '../policy/threat.ts'
 import {
-  applyMemoryBatch, isOversized, lockedState, memoryFileFor, memoryLogicalPath, normalizeEntries, readMemoryLimits, usageOf,
+  applyMemoryBatch, byteGuardFor, isOversized, judgedValue, limitFor, lockedState, memoryFileFor, memoryLogicalPath, normalizeEntries,
+  readMemoryLimits, tokenLimitFor, usageOf, ENTRY_DELIMITER,
   type MemoryLimits, type MemoryOperation, type MemoryTarget, type LockedState,
 } from './memory-model.ts'
 
@@ -62,6 +64,13 @@ export interface MemoryServiceOptions {
   readLimits?: ((config: ConfigPort | undefined) => MemoryLimits) | undefined
 }
 
+export interface RenderContextOptions {
+  /** Actor session receiving the injected text; evidence is recorded only for non-filtered canonical content. */
+  actor?: Actor | undefined
+  /** Inactive/minimal presets receive no memory injection (old gate). */
+  inactivePreset?: boolean | undefined
+}
+
 function memoryErr(code: string, params: Record<string, unknown>): EvolutionError {
   const known = (ERROR_CODES as readonly string[]).includes(code) ? (code as ErrorCode) : 'PLAN_INVALID'
   return new EvolutionError(known, params)
@@ -110,6 +119,55 @@ export class MemoryService {
 
   snapshot(): { memory: MemoryReadView; user: MemoryReadView } {
     return { memory: this.read('memory'), user: this.read('user') }
+  }
+
+  #threatSettings(): { enabled: boolean; maxScanChars: number; exempt: string[] } {
+    const raw = (key: string): unknown => this.#config?.get<unknown>(key)
+    const enabled = raw('review.analyzers.threat.enabled') !== false
+    const maxRaw = raw('review.analyzers.threat.maxScanChars')
+    const maxScanChars = typeof maxRaw === 'number' && Number.isFinite(maxRaw) && maxRaw > 0 ? Math.floor(maxRaw) : 65_536
+    const ex1 = raw('review.analyzers.threat.threatExemptLabels')
+    const ex2 = raw('review.threat.threatExemptLabels')
+    const exempt = (Array.isArray(ex1) ? ex1 : Array.isArray(ex2) ? ex2 : []).filter((v): v is string => typeof v === 'string')
+    return { enabled, maxScanChars, exempt }
+  }
+
+  /**
+   * Memory/User context injection (28 §6.5): two sections, old formatting, per-entry threat
+   * filtering, explicit skipped/withheld lines. Records `memory.inject` evidence only when the
+   * rendered body equals the canonical DB content (no filtering/oversize/external drift).
+   */
+  async renderContext(opts: RenderContextOptions = {}): Promise<string> {
+    if (opts.inactivePreset === true) return ''
+    const limits = this.#limits()
+    const threat = this.#threatSettings()
+    const parts: string[] = []
+    for (const [target, label] of [['memory', 'Memory'], ['user', 'User Profile']] as const) {
+      const view = this.read(target)
+      if (view.state === 'oversized') {
+        parts.push(`## ${label} — file skipped: ${view.size ?? 0} bytes (limit ${byteGuardFor(target, limits)}); not read`)
+        continue
+      }
+      const entries = view.entries
+      const safe = threat.enabled ? entries.filter((e) => scanMemoryThreats(e, threat.maxScanChars, { excludeLabels: threat.exempt }) === null) : entries
+      if (safe.length > 0) {
+        const body = safe.join(ENTRY_DELIMITER)
+        const limit = limitFor(target, limits)
+        const usage = usageOf(safe)
+        const judged = judgedValue(target, usage, limits)
+        const filtered = entries.length - safe.length
+        const note = filtered === 0 ? '' : ` (${filtered} threat-matched entries filtered)`
+        const unit = tokenLimitFor(target, limits) !== undefined ? 'tokens' : 'chars'
+        const usageText = limit > 0 ? ` [${Math.min(100, Math.floor((judged * 100) / limit))}% — ${judged}/${limit} ${unit}]` : ''
+        parts.push(`## ${label} (${safe.length} entries)${usageText}${note}\n${body}`)
+        if (opts.actor !== undefined && view.state === 'canonical' && view.hash !== null && filtered === 0) {
+          this.#home.evidence.record(opts.actor, memoryResource(view.file), view.hash, [view.path], 'memory.inject', this.#now())
+        }
+      } else if (entries.length > 0) {
+        parts.push(`## ${label} — ${entries.length} entries withheld by the security scan; none injected`)
+      }
+    }
+    return parts.join('\n\n')
   }
 
   /** Build the memory.write plan without executing it (pure read; used by tests/rows/previews). */

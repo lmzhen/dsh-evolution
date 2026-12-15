@@ -15,7 +15,6 @@
  * write_file, remove_file, pin, unpin, delete (archive), restructure, extract,
  * feedback (B state write through `home.state`).
  */
-import { randomUUID } from 'node:crypto'
 import { EvolutionError, type ErrorCode } from '../../shared/errors.ts'
 import type { Actor, TxPlan } from '../../kernel/plan.ts'
 import type { DomainHost } from '../policy/ports.ts'
@@ -27,6 +26,7 @@ import { assertWriteOrigin, clipSummary, type PlanBuild, type WriteOrigin } from
 import { SkillService } from './skill-service.ts'
 import { ArchiveService } from './archive-service.ts'
 import { ExtractService } from './extract-service.ts'
+import { FeedbackService, FEEDBACK_PROBLEMS, type FeedbackProblem } from './feedback-service.ts'
 import {
   SkillPlanBuilders,
   type CreateInput,
@@ -44,10 +44,8 @@ import {
   assertGraphemeBudget,
   planInvalid,
   readConfirmSettings,
-  readFeedbackEnabled,
   readSummaryLimit,
 } from './write-shared.ts'
-import { graphemeCount } from '../text-metrics.ts'
 
 export type {
   BuildCtx,
@@ -88,8 +86,7 @@ export const SKILL_ACTION_REQUIRED_FIELDS: Readonly<Record<SkillAction, readonly
   unpin: ['name'],
 }
 
-export const FEEDBACK_PROBLEMS = ['wrong', 'outdated', 'incomplete', 'unsafe'] as const
-export type FeedbackProblem = (typeof FEEDBACK_PROBLEMS)[number]
+export { FEEDBACK_PROBLEMS, type FeedbackProblem }
 
 export interface SkillWriteContext {
   actor: Actor
@@ -123,10 +120,6 @@ export interface SkillManageResult {
 /* ------------------------------------------------------------------ */
 /* Argument helpers (raw tool args → typed values)                     */
 /* ------------------------------------------------------------------ */
-
-function plainObject(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
-}
 
 function requireNameValue(raw: unknown): string {
   if (typeof raw !== 'string' || raw.trim() === '') throw planInvalid('args-name', { name: typeof raw === 'string' ? raw : null })
@@ -454,36 +447,9 @@ export class SkillWriteService {
 
   async #feedback(args: Record<string, unknown>, ctx: BuildCtx): Promise<SkillManageResult> {
     const name = requireNameValue(args.name)
-    if (args.rating !== undefined) throw planInvalid('args-rating-removed')
-    const problem = args.problem
-    if (typeof problem !== 'string' || !(FEEDBACK_PROBLEMS as readonly string[]).includes(problem)) throw planInvalid('args-problem', { problem: typeof problem === 'string' ? problem : null })
-    const noteRaw = optString(args, 'note')
-    const note = noteRaw?.trim() ?? ''
-    if (note !== '' && graphemeCount(note) > 20) throw new EvolutionError('MEMORY_NOTE_TOO_LONG', { limit: 20, value: graphemeCount(note), unit: 'graphemes' })
-    if (!readFeedbackEnabled(this.#host.config)) throw new EvolutionError('FEEDBACK_UNAVAILABLE', {})
-    const now = this.#host.now()
-    const feedbackId = `fb-${randomUUID()}`
-    const existing = this.#host.home.read((reader) => {
-      const row = reader.getUsage({ prefix: `skill:${name}` }).find((entry) => entry.key === `skill:${name}` && entry.window === 'all')
-      return row === undefined ? null : { rev: row.updatedRev, meta: plainObject(row.meta) }
-    })
-    const prior = existing?.meta ?? {}
-    const meta = {
-      ...prior,
-      feedback_warn: true,
-      feedback_count: (typeof prior.feedback_count === 'number' && Number.isFinite(prior.feedback_count) ? prior.feedback_count : 0) + 1,
-      feedback_last_at: now,
-      feedback_last_problem: problem,
-    }
-    const receipt = await this.#host.home.state({
-      kind: 'feedback.record',
-      actor: ctx.actor,
-      events: [{
-        type: 'feedback.recorded',
-        payload: { skillId: name, problem, ...(note === '' ? {} : { note }), source: 'skill', at: now, feedbackId },
-      }],
-      usage: [{ key: `skill:${name}`, window: 'all', expectRev: existing === null ? null : existing.rev, meta }],
-    })
-    return { ok: true, action: 'feedback', message: `已记录对「${name}」的报错反馈。`, skills: [], txId: receipt.txId, rev: receipt.rev, feedbackId }
+    const note = optString(args, 'note')
+    const svc = new FeedbackService(this.#host.home, { config: this.#host.config, now: this.#host.now })
+    const result = await svc.record({ skillId: name, problem: args.problem, ...(note === undefined ? {} : { note }), source: 'skill', actor: ctx.actor, rating: args.rating })
+    return { ok: true, action: 'feedback', message: `已记录对「${name}」的报错反馈。`, skills: [], txId: result.txId, rev: result.rev, feedbackId: result.feedbackId }
   }
 }
