@@ -21,7 +21,7 @@ import { renderSkillDoc, skillMdOnDisk, validateSkillFrontmatter, exceedsContent
 import { validateSupportPath } from './skill-identity.ts'
 import { isForegroundOrigin, isBackgroundReviewOrigin, type WriteOrigin } from './plan-common.ts'
 import { graphemeCount, measureUnit } from '../text-metrics.ts'
-import type { MemoryLimits } from '../memory/memory-model.ts'
+import { MEMORY_CONFIG_DEFAULTS } from '../memory/memory-model.ts'
 
 /* ------------------------------------------------------------------ */
 /* Live config readers (typed fallbacks; never cached across calls)    */
@@ -74,9 +74,7 @@ export const WRITE_CONFIG_DEFAULTS = {
   'review.analyzers.threat.maxScanChars': 65_536,
   'review.analyzers.threat.threatExemptLabels': [] as string[],
   'review.analyzers.feedback.enabled': true,
-  'memory.memoryChars': 2200,
-  'memory.userChars': 1375,
-  'memory.addDatePrefix': false,
+  ...MEMORY_CONFIG_DEFAULTS,
 } as const
 
 export function readSkillLimits(config: ConfigPort | undefined): SkillLimits {
@@ -127,22 +125,8 @@ export function readFeedbackEnabled(config: ConfigPort | undefined): boolean {
   return cfgBool(config, 'review.analyzers.feedback.enabled', WRITE_CONFIG_DEFAULTS['review.analyzers.feedback.enabled'])
 }
 
-/** Memory budgets (28 §6.5): token limits only apply when configured; chars remain the fallback. */
-export function readMemoryLimits(config: ConfigPort | undefined): MemoryLimits {
-  const token = (key: string): number | undefined => {
-    const raw = cfgRaw(config, key)
-    return typeof raw === 'number' && Number.isFinite(raw) ? raw : undefined
-  }
-  const memoryTokenLimit = token('memory.memoryTokens')
-  const userTokenLimit = token('memory.userTokens')
-  return {
-    memoryCharLimit: cfgNumber(config, 'memory.memoryChars', WRITE_CONFIG_DEFAULTS['memory.memoryChars']),
-    userCharLimit: cfgNumber(config, 'memory.userChars', WRITE_CONFIG_DEFAULTS['memory.userChars']),
-    ...(memoryTokenLimit === undefined ? {} : { memoryTokenLimit }),
-    ...(userTokenLimit === undefined ? {} : { userTokenLimit }),
-    addDatePrefix: cfgBool(config, 'memory.addDatePrefix', WRITE_CONFIG_DEFAULTS['memory.addDatePrefix']),
-  }
-}
+/** Memory budgets live in memory-model (single source); re-exported for write-policy. */
+export { readMemoryLimits } from '../memory/memory-model.ts'
 
 export interface ApprovalSettings {
   enabled: boolean

@@ -3,6 +3,7 @@
  * File I/O / DB / threats / evidence live in MemoryService/WritePolicy; this module only computes.
  */
 import { measureText } from '../text-metrics.ts'
+import type { ConfigPort } from '../policy/ports.ts'
 
 export const ENTRY_DELIMITER = '\n§\n'
 export const DEFAULT_MEMORY_CHAR_LIMIT = 2200
@@ -220,4 +221,31 @@ export function memoryFileFor(target: MemoryTarget): string {
 }
 export function memoryLogicalPath(target: MemoryTarget): string {
   return `memory/${memoryFileFor(target)}`
+}
+
+export const MEMORY_CONFIG_DEFAULTS = {
+  'memory.memoryChars': DEFAULT_MEMORY_CHAR_LIMIT,
+  'memory.userChars': DEFAULT_USER_CHAR_LIMIT,
+  'memory.addDatePrefix': false,
+} as const
+
+export function readMemoryLimits(config: ConfigPort | undefined): MemoryLimits {
+  const raw = (key: string): unknown => config?.get<unknown>(key)
+  const num = (key: string, fallback: number): number => {
+    const v = raw(key)
+    return typeof v === 'number' && Number.isFinite(v) ? v : fallback
+  }
+  const flag = (key: string, fallback: boolean): boolean => {
+    const v = raw(key)
+    return typeof v === 'boolean' ? v : fallback
+  }
+  const memoryTokenLimit = typeof raw('memory.memoryTokens') === 'number' ? raw('memory.memoryTokens') as number : undefined
+  const userTokenLimit = typeof raw('memory.userTokens') === 'number' ? raw('memory.userTokens') as number : undefined
+  return {
+    memoryCharLimit: num('memory.memoryChars', DEFAULT_MEMORY_CHAR_LIMIT),
+    userCharLimit: num('memory.userChars', DEFAULT_USER_CHAR_LIMIT),
+    ...(memoryTokenLimit === undefined ? {} : { memoryTokenLimit }),
+    ...(userTokenLimit === undefined ? {} : { userTokenLimit }),
+    addDatePrefix: flag('memory.addDatePrefix', false),
+  }
 }
