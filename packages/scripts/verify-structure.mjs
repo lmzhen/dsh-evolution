@@ -33,16 +33,16 @@
  *                       and checked when cordis.patch.yml exists; absent => PENDING, never green.
  *
  * Exit: 0 pass · 1 violation · 2 cannot-decide (not a 1.0 tree / not armed) · 3 contract error.
- * Parser: strict lexical import parser (lib/import-lexer.mjs) — strings/comments can never fake or
+ * Parser: strict lexical import parser (_lib/import-lexer.mjs) — strings/comments can never fake or
  * hide an edge; `import type` vs value is distinguished at symbol level.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
-import { parseModuleReferences } from './lib/import-lexer.mjs'
+import { parseModuleReferences } from './_lib/import-lexer.mjs'
 import {
   ALL_ROWS, EXPORTS_WHITELIST, FORBIDDEN_EXPORTS, HOST_ROWS, ROW_NAMES, exitCodeFor,
   findRepoRoot, isFile, locateLayout, parseCli, readJson, relPosix, walk, writeJsonOut,
-} from './lib/gate-common.mjs'
+} from './_lib/gate-common.mjs'
 
 const RULES = [
   ['R01', 'import-matrix'],
@@ -565,7 +565,7 @@ async function main() {
     root,
     layout: layout.layout,
     packageRoot: layout.packageRoot,
-    parser: 'lexical-tokenizer (lib/import-lexer.mjs)',
+    parser: 'lexical-tokenizer (_lib/import-lexer.mjs)',
     rules: Object.values(rules).map((r) => ({ id: r.id, title: r.title, checked: r.checked, violations: r.violations.length })),
     items,
     exports: state.exports,

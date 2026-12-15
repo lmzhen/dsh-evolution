@@ -25,7 +25,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import {
   SCRIPTS_DIR, findRepoRoot, locateLayout, parseCli, relPosix, walk, writeJsonOut,
-} from './lib/gate-common.mjs'
+} from './_lib/gate-common.mjs'
 
 const EXPECTED_IDS = ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07', 'G08', 'G09', 'G10', 'G11', 'G12']
 

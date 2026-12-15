@@ -64,7 +64,7 @@ Definition: **non-empty physical lines** (CRLF/LF split, at least one non-whites
 
 Recursive over every `src` file, including nested `domain/skills|memory|policy` (and future
 `rows/`, `client/`, `migrate/`). Imports come from a strict lexical parser
-(`lib/import-lexer.mjs`): comments/strings/templates are not edges; double quotes, multi-line
+(`_lib/import-lexer.mjs`): comments/strings/templates are not edges; double quotes, multi-line
 clauses and arbitrary whitespace cannot hide an edge; non-literal `import()`/`require()` are red;
 `import type`, `export type ... from` and inline `type X` are type-only, mixed clauses are value
 edges with per-symbol `valueSymbols`/`typeSymbols`.
@@ -106,7 +106,9 @@ and any new kernel public type modules to `DOMAIN_KERNEL_PUBLIC_TYPES` in `verif
   private fields/ctx cache/second-state/old-residue/dead-export checks belong to pending G05 / later
   G02 extensions; declared cross-domain edges are enforced as an acyclic DAG (the fixed one-way
   allowlist from 18/28 is not frozen yet while G1b services are being built).
-- `verify-structure.mjs` is 582 non-empty lines (<=800 rule+runner); shared lexer/common live in
-  `lib/` (18 counts a shared lexer outside the runner, as with its `lib/count.mjs`).
+- `verify-structure.mjs` is 604 non-empty lines (<=800 rule+runner); shared lexer/common live in
+`_lib/` (18 counts a shared lexer outside the runner, as with its `lib/count.mjs`). The directory is
+named `_lib` (not `lib`) because the repo root `.gitignore` ignores any `lib/` directory; keeping
+the helpers under `_lib/` makes them trackable without touching `.gitignore`.
 - Full 1.0 evidence and negative fixtures live in `D:\dsh\_lab\evolution-1.0\gates2\` (`notes.md`,
   `run-negatives.mjs`, `fixtures/`, `out-*.txt`).

@@ -31,9 +31,9 @@ import { join, resolve } from 'node:path'
 import {
   SCRIPTS_DIR, countLines, exitCodeFor, fileLines, findRepoRoot, fmt, loadTypeScript, locateLayout,
   packageDirs, parseCli, readJson, relPosix, walk, writeJsonOut,
-} from './lib/gate-common.mjs'
+} from './_lib/gate-common.mjs'
 
-/** For the scripts tree, `lib/` is source (not a build directory) — only skip vendored/build caches. */
+/** For the scripts tree, `_lib/` is source (not a build directory; root .gitignore ignores `lib/`) — only skip vendored/build caches. */
 const SCRIPTS_SKIP = new Set(['node_modules', '.git', 'dist', '.cache', 'out', 'tmp'])
 
 const LIMITS = {
