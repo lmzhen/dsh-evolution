@@ -46,7 +46,7 @@
 | generated | 26 文件 / 290 行 / 最大 82 行 | 30 / 3,000 / 1,000 | — | ok |
 | scripts | 20 文件 / 7,222 行 | 30 / 8,000 | — | ok |
 | gates | 12 行 | 12 | 0 | ok |
-| docs | 12 文件 / 2,060 行 | 80 / 10,000 | 7,955 | `docs.status=present`，无 violation（以本次输出为准） |
+| docs | 12 文件 / 2,062 行 | 80 / 10,000 | 7,955 | `docs.status=present`，无 violation（以本次输出为准） |
 | packages | 3 | 3 | 0 | ok |
 | violations / cannotDecide / pending | 0 / 0 / 无 | — | — | exit 0 |
 
@@ -161,7 +161,7 @@
 | 命令 | 结果 |
 |---|---|
 | `node --test "packages/evolution/tests/**/*.test.ts"` | exit 0；`tests 506 / pass 506 / fail 0`；73 specs；约 181s（与门禁并行） |
-| `node packages/scripts/verify-budget.mjs --json` | exit 0；docs 12 文件 / 2,060 行（present）；0 violations、0 pending、0 cannotDecide |
+| `node packages/scripts/verify-budget.mjs --json` | exit 0；docs 12 文件 / 2,062 行（present）；0 violations、0 pending、0 cannotDecide |
 | `node packages/scripts/run-gates.mjs --only G01` | G01 PASS（2.4s）；steps SKIPPED；overall PASS；exit 0（在树稳定前一次运行；最终 `--skip-tests` 中 G01 亦 PASS 5.1s） |
 | `node packages/scripts/run-gates.mjs --skip-tests --json --json-out <lab>/gates-final.json` | G01–G07 PASS（G07 173.2s，与测试并行）、G08–G12 PENDING；tests SKIPPED、doc-links PASS（12 文档/68 链接；随后等价复核 72 链接/0 断链）；implemented 7/7；verdict `incomplete`；exit 2 |
 
@@ -169,7 +169,7 @@
 
 ## 9. 结论（当前口径）
 
-- 当前树：**518/518 测试通过（本轮 Node 26.4.0，73 specs）**；预算 G01 PASS（0 violation、0 pending；docs 12 文件/2,060 行）；`run-gates --skip-tests`：G01–G07 PASS + doc-links PASS，G08–G12 PENDING → verdict `incomplete`、exit 2；1.0 未发布。
+- 当前树：**518/518 测试通过（本轮 Node 26.4.0，73 specs）**；预算 G01 PASS（0 violation、0 pending；docs 12 文件/2,062 行）；`run-gates --skip-tests`：G01–G07 PASS + doc-links PASS，G08–G12 PENDING → verdict `incomplete`、exit 2；1.0 未发布。
 - 复核：`34`（Round 7）P0=0/P1=0；`35`（Round 8）P0=0/P1=0、P2=5、P3=8，可继续 G5；G8-1/G8-2/G8-3/G8-5/G8-7 在工作树有修复（未提交、未独立复验），G8-4 由本轮 docs 补齐解除，G8-6/G8-8/G8-9/G8-10 未关闭，G8-11/G8-12/G8-13 接受/记录。
 - 可对外说“已实现/已测”的：写链与内核不变量、领域规则、迁移器、工具/命令/路由契约与 parity、门禁 G01–G07、回归测试、构建与本地 tarball 行合成。
 - 不可说“已发布/全绿/真机通过”的：registry 安装、真实宿主与界面、真机迁移演练、自动后台流程、Aux/PTC/live-parent、双平面并发、`--platform` 平台契约重验。发布前必须补齐 §5 与 §6，并完成 `35` 的提交与独立复验。
@@ -189,5 +189,5 @@
 - **维护**：`maintain --timeout`、status/report/handoff/--facts 全过（report 含 13 信号/3 可达性/健康行）；`maintenance_probe` 工具直调 NOT-RUN。
 - **本轮修复的真实缺陷**：P1 `approval` 行 id 与平台 base 冲突 → **DCR-G5-1**（`ff0239776`：行/键/模块 `evolution-approval`；12/8/99/44 不变；parity 冻结 ids sha 更新）；P1 configForms 无家族行 → **DCR-G5-2**（`2e69e9ceb`+`fe7468b5d`：7 行 `Config` schema，44 E3 volatile，`platform/config-schema.ts`，`@deepseek-ai/schemastery` 依赖）；P0 整理 React #310（`e094ecf8d` hooks 提前）；P2 空 suppressed 幽灵 `names` 行（`afb91e868`）；G4-5 client 注入 seat（`82ee3f108`）；G8-14 memory threat alias；G05 行名/transport 白名单（`d95cf67fb`）。
 - **G08–G12**：5 个 runner 实现（`_lib/release-common` 181 + release-artifacts 314 / published 250 / tag-evidence 163 / release-evidence 242 / review 112；scripts 26/7,222）；`gates.json` G08–G12 `implemented`；统一 0 pass/1 violation/2 cannot-decide/3 contract；`run-gates` 增加 `--dist/--evidence/--receipt/--tag-receipt/--readings/--tag/--repo/--registry-url|--registry-dir/--fresh-evidence/--version/--authors` 与 env；lab **52/52** fixtures 通过（rehearsal 标注；pre-release 永不 PASS；G12 传 md → exit 3）；pre-release 无参 → exit 2；对 d648 旧 dist（pre-DCR）G08 正确 FAIL 3；真实 post-DCR dist/tag/registry/fresh/receipt/evidence 待 G6。
-- **测试/门禁**：双 Node **518/518**（73 specs；Node26 约 108–170s/Node24 114–178s；22,032 行；maxSpec 986）；overlay 严格 `tsc -b --force` **exit 0**；G01–G07 **7/7 PASS**（G07 29/29）；`verify-budget` exit 0：kernel 3,889/shared 1,198/domain 21,800/platform 3,424/rows 1,211/client 6,911/migrate 2,492/root 22/total **40,947/190**；maxFile 580；tests 22,032；generated 26/290；scripts 26/7,222；docs 12/2,060；`verify-structure`/`generated`/`platform-contract`/`parity`（337/7/16/0/0）0 违规。
+- **测试/门禁**：双 Node **518/518**（73 specs；Node26 约 108–170s/Node24 114–178s；22,032 行；maxSpec 986）；overlay 严格 `tsc -b --force` **exit 0**；G01–G07 **7/7 PASS**（G07 29/29）；`verify-budget` exit 0：kernel 3,889/shared 1,198/domain 21,800/platform 3,424/rows 1,211/client 6,911/migrate 2,492/root 22/total **40,947/190**；maxFile 580；tests 22,032；generated 26/290；scripts 26/7,222；docs 12/2,062；`verify-structure`/`generated`/`platform-contract`/`parity`（337/7/16/0/0）0 违规。
 - **仍待/G5 前**：独立复核（G5 终树 + 35 §Round 9；`36`）；G11 release-evidence 组装、G09 registry 发布、G10 tag、G12 review receipt（均 G6，用户批准后）；`maintenance_probe`/模型工具直调真机、`curator.run`/`merge scan|pair|decision`（需模型 key/合并模型根/会话）；设置卡片 8 语仅 zh 断言；8 语仅 entry/title/subtitle/10 导航；真实桌面宿主（desktop）未验（用户口径 Web 为主，桌面不要求迁移/重启验收）；G5 全量验收/删旧归档/最终文档同步；G6 发布（最后一步，需批准）。
