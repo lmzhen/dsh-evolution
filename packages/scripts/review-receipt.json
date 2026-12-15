@@ -1,5 +1,5 @@
 {
-  "tree": "ad0629f2122e325827e4142f8eef9819f731a5e3",
+  "tree": "89b425917f28f56ff6c264538163fa53b0f49793",
   "tag": "v0.68.0",
   "verdict": "pass",
   "findings": [
@@ -44,6 +44,12 @@
       "severity": "P2",
       "area": "host-evidence-provenance",
       "note": "PTC real-model evidence was measured on host20; S1-S3 readings on host22 (fresh from-dist final dist); 04 §106 previously called host18 'final dist' inaccurately. Evidence provenance is recorded in 04 §110/§113/§114/§116 and cgr/real-ptc-review."
+    },
+    {
+      "id": "R4-C5-P2-08",
+      "severity": "P2",
+      "area": "release-tooling-post-review",
+      "note": "After reviewer4 C5 pass on ad0629f21, tag CI exposed a stale hardcoded platform_version=0.2.2-rc.5 default in .github/actions/evolution-validate used by the validate lanes; fixed in 52858d2d5 by passing platform-line version and requiring the input. That release.yml edit invalidated gate-28 provenSha; re-proved gate-28 (PROVEN RED, provenSha b0f5b3132a) and committed as 89b425917 (M2, family-facts + docs only). Product/family source and final dist bytes are unchanged; M2 is the measured commit, receipt tree=M2; M2..tag differs only in the three evidence files under family/scripts."
     }
   ]
 }

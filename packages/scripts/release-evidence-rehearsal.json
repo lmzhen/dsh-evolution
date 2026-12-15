@@ -7,7 +7,7 @@
       "familyVersion": "0.68.0",
       "startedAt": "2026-12-15T02:43:58.965Z",
       "artifactSha256": "8440efa7e6bc7f4f2bf141aea9b1ce3003a93c60fbd84f52e7a975f26197b91b",
-      "commit": "ad0629f2122e325827e4142f8eef9819f731a5e3",
+      "commit": "89b425917f28f56ff6c264538163fa53b0f49793",
       "spike": "S1",
       "verdict": "pass",
       "readings": {
@@ -28,7 +28,7 @@
       "familyVersion": "0.68.0",
       "startedAt": "2026-12-15T02:43:58.965Z",
       "artifactSha256": "8440efa7e6bc7f4f2bf141aea9b1ce3003a93c60fbd84f52e7a975f26197b91b",
-      "commit": "ad0629f2122e325827e4142f8eef9819f731a5e3",
+      "commit": "89b425917f28f56ff6c264538163fa53b0f49793",
       "spike": "S2",
       "verdict": "pass",
       "readings": {
@@ -49,7 +49,7 @@
       "familyVersion": "0.68.0",
       "startedAt": "2026-12-15T02:43:58.965Z",
       "artifactSha256": "8440efa7e6bc7f4f2bf141aea9b1ce3003a93c60fbd84f52e7a975f26197b91b",
-      "commit": "ad0629f2122e325827e4142f8eef9819f731a5e3",
+      "commit": "89b425917f28f56ff6c264538163fa53b0f49793",
       "spike": "S3",
       "verdict": "pass",
       "readings": {
@@ -65,7 +65,7 @@
       "familyVersion": "0.68.0",
       "startedAt": "2026-12-15T02:43:58.965Z",
       "artifactSha256": "8440efa7e6bc7f4f2bf141aea9b1ce3003a93c60fbd84f52e7a975f26197b91b",
-      "commit": "ad0629f2122e325827e4142f8eef9819f731a5e3",
+      "commit": "89b425917f28f56ff6c264538163fa53b0f49793",
       "spike": "S4",
       "verdict": "pass",
       "readings": {
@@ -86,8 +86,8 @@
     "covered": 52,
     "total": 52,
     "planned": false,
-    "source": "verify-traceability --strict at ad0629f2122e325827e4142f8eef9819f731a5e3",
-    "measuredCommit": "ad0629f2122e325827e4142f8eef9819f731a5e3"
+    "source": "verify-traceability --strict at 89b425917f28f56ff6c264538163fa53b0f49793",
+    "measuredCommit": "89b425917f28f56ff6c264538163fa53b0f49793"
   },
   "generatedAt": "2026-12-15T02:43:58.965Z",
   "cohort": {
@@ -110,5 +110,5 @@
       }
     ]
   },
-  "note": "0.68.0 C5 evidence: S1-S3 measured on fresh host-run22 (from-dist final 0.68.0 dist, DSH 0.3.0-rc.1, activity tarball 8440efa7e6bc); cohort reading from verify-cohort-host on host-run22; S4 host-routes (3)/s4-hmr-double-apply (2) green at measured commit ad0629f2122e. The evidence commit carries only receipt/readings/rehearsal."
+  "note": "0.68.0 C5 evidence at measured commit 89b425917f28 (product tree unchanged from ad0629f21; workflow platform-line fix + gate-28 re-stamp): S1-S3 measured on fresh host-run22 (from-dist final 0.68.0 dist, DSH 0.3.0-rc.1, activity tarball 8440efa7e6bc); cohort reading from verify-cohort-host on host-run22; S4 host-routes (3)/s4-hmr-double-apply (2) green at measured commit ad0629f2122e. The evidence commit carries only receipt/readings/rehearsal."
 }
