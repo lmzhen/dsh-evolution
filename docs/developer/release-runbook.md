@@ -1,6 +1,6 @@
 # 1.0.0 发布 Runbook（G6 门槛与操作顺序）
 
-本页是 **G6 发布阶段**的作业单：把已经通过 G01–G07 与 G5 真机验收的 1.0 树，按顺序推进到 tag、npm 发布、fresh registry 安装与 G08–G12 全绿。**当前尚未执行**：1.0.0 未打 tag、未发布、未改 registry；`G09–G11` 在 pre-release 为 `CANNOT-DECIDE`（exit 2）。发布必须拿到用户明确批准，并按既有 npm 批准流程（`npm-publish` 环境/2FA）在最后一步执行。
+本页是 **G6 发布阶段**的作业单：把已经通过 G01–G07 与 G5 真机验收的 1.0 树，按顺序推进到 tag、npm 发布、fresh registry 安装与 G08–G12 全绿。**当前状态（Round 10 末，用户决定“只打 tag 不 publish”）**：本地 annotated tag `v1.0.0` 已创建于 evidence commit `d0d5916fe`（measured `e1e4c254e`；tag diff 仅 `evidence/review-receipt.json` + `evidence/host-readings.json`；**未 push、未 npm publish、未改 registry**）；G08 PASS、G10 PASS、G12 PASS；`G09`/`G11` 仍 `CANNOT-DECIDE`（exit 2）。下一轮若用户批准发布，再 push tag/执行 npm 批准流程（`npm-publish` 环境/2FA）并补齐 G09/G11。仍须遵守：发布必须拿到用户明确批准，并按既有 npm 批准流程在最后一步执行。
 
 当前基线（Round 10）：代码 `ec262235a`（+ G11 DCR-G6-1 / 本页 / docs 收口；**measured commit 以 `review-receipt.json` 的 `tree` 与 tag 测量记录为准**）；测试 518/518（Node 24.22.3 与 26.4.0）；G01–G07 PASS；G08 对 post-DCR dist PASS；独立复核 `36`（P0=0/P1=0）；G5 真机验收 PASS（`g5-realhost/REPORT.md`）；旧 0.69.1 线冻结在 `9801ee2de`（只读，未改）。
 
@@ -8,8 +8,8 @@
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| 用户批准 | **待** | tag / npm publish / 发布证据冻结前必须得到明确同意；`npm-publish` 按环境审批 + 2FA |
-| 最终树 | 待冻结 | 干净 worktree；记录 `measuredCommit`（40-hex）与 `tagCommit`（tag 指向，只能多出 evidence 文件） |
+| 用户批准 | **仅 tag 已批；publish 待批** | 用户已选择“只打 tag 不 publish”；tag 本地已建；npm publish 需下一轮明确批准（`npm-publish` 环境审批 + 2FA） |
+| 最终树 | **measured 冻结 `e1e4c254e`；tag `v1.0.0` → `d0d5916fe`** | `measuredCommit=e1e4c254ef7f7c2ab0b514231359d98f1c86684f`；tag commit 仅多出 `evidence/review-receipt.json` + `evidence/host-readings.json`（本地 tag，未 push）；后续非 evidence 提交不得进入 tag |
 | 测试/门禁 | 绿 | `node --test "packages/evolution/tests/**/*.test.ts"` 518/518 双 Node；overlay `tsc -b --force` exit 0；`run-gates --only G01..G07` 7/7 |
 | 独立复核 | 已签（pre-release） | `36-round9-g5-realhost-release-readiness-review.md`；`review-receipt.json`（7 轴 **12 items**，reviewer≠authors；发布前若树有改动需复核增补） |
 | 平台线 | 0.3.0-rc.2 | `platform-line.json`；`engines.node ^24.22.3 || >=26.4.0`（DCR-BUILD-10）、`engines.dsh 0.3.0-rc.2` |

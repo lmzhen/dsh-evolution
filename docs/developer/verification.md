@@ -202,3 +202,12 @@
 - **DCR-G6-1**：G11 `realMachine.desktop` 按用户 2026-11-18 验收口径接受显式 `{result:'waived', reason, scope:'user-2026-11-18-web-only'}`（`reason` 非空且 `scope`/`reason` 指向 Web-only；缺/不符 → `REAL_MACHINE_WAIVER` FAIL）；Web 仍强制 `pass`+Node 版本+artifacts+engines；desktop `fail`/缺失仍 FAIL（不伪造 pass）；g8-gates 已改 runner（280 行）+ README + 5 个新 G11 fixtures；lab **57/57**（G11 11/11）；`release-runbook.md` 记录。
 - **G6 准备**：scripts 26/7,260（+38）；docs 13/2,144；total 40,947/190 不变；新增 [release-runbook.md](release-runbook.md)（测量 commit→dist→G08→tag/G10→publish/G09→G11 schema v2 字段→G12 receipt→全量 run-gates→发布后验收；含 R9-2 waiver 与已知限制）；G12 pre-release receipt 保留（`g5-realhost/review-receipt.json`）。
 - **仍待**：G09 registry 发布、G10 真实 tag/receipt/readings、G11 真实 evidence、G12 发布后复核更新、全量 12/12 绿灯、用户批准；**未发布/未打 tag**。
+
+## 11. Round 10 收尾：本地 tag `v1.0.0`（只打 tag，不发布）
+
+- 用户决定：**只打 tag、不 publish**（发布留待下一轮明确批准）。已执行：
+  - `measuredCommit` = `e1e4c254ef7f7c2ab0b514231359d98f1c86684f`；measured tree = `f5e1183d7af5d3bf0a8720271873e589e79a0688`。
+  - evidence commit `d0d5916fe48faa51eed2484496de1df34eda65a6`：仅新增 `evidence/review-receipt.json`（独立复核 g1a-review、12 items、7 轴、tree=f5e1183d、commit=e1e4c254e、tag=v1.0.0、pre-release）与 `evidence/host-readings.json`（G5 afb 读数 + r10 fresh install/installed-migrate；明确 R10-6/R9-2 限制）。
+  - annotated tag `v1.0.0` → `d0d5916fe`（local only，**未 push、未发布、未改 registry**）；`git diff --name-only e1e4c254e..v1.0.0^{commit}` 仅上述 2 个 evidence 文件。
+  - 门禁（`run-gates --root . --typescript rc2-ts --skip-tests --dist <e1e4 dist> --tag v1.0.0 --repo . --tag-receipt evidence/review-receipt.json --receipt evidence/review-receipt.json --readings evidence/host-readings.json --version 1.0.0`）：**G01–G08 PASS、G10 PASS、G12 PASS、doc-links PASS（13 docs/77 links/0 broken）**；**G09/G11 CANNOT-DECIDE**（未 publish，无 registry/fresh-release evidence）→ verdict `INCOMPLETE`、exit 2；`--allow-pending` 不放宽 cannot-decide。G08 用最终 dist（runtime 930,484 B `649c8aee…`/all 2,745/host 2,686）PASS；G10 PASS（tag→`d0d5916fe`、measured `e1e4c254e`、evidence-only diff 2 files）；G12 PASS（reviewer=g1a-review、axes 7/7、items 12）。
+  - 发布前仍待（下一轮，需用户批准）：push tag / npm publish 3 包（publish-order）→ fresh registry all/host 安装 + boot/Web 真机读数（R10-6 必做）+ installed migrate + fresh-evidence → G09 → `release-evidence.json`（schema v2；web pass；desktop waived `{result:'waived',reason,scope:'user-2026-11-18-web-only'}`；review=g1a-review）→ G11 → G12 release 轴更新 → 全量 `run-gates` 12/12 PASS → 发布后验收。**1.0.0 未发布**。
