@@ -3,39 +3,6 @@
  * calculations, suppression parsing (28 §6.6A). Split from usage-service.ts to respect the
  * 600-line file budget; no IO/kernel imports.
  */
-/**
- * UsageService — the usage read model and the `usage.bump` write helper over home.db (28 §6.6A).
- *
- * Storage (DCR-G1b-02; 20 §usage): one `usage` row per `(key, window)`; key `skill:<id>`;
- * `meta_json` is the old `.usage.json` record shape (known keys sanitized, unknown keys passed
- * through untouched), `count` mirrors `view_count` (integer aggregate; readers never depend on it).
- * `archived_at`: usage record first, else the latest `skill.archive` tx `at` (ISO) while live archive
- * rows exist; `state` stays usage-owned. New writes go to `window='all'`; a row imported from the old
- * sidecar may exist as `window='legacy'` and is the fallback when no `all` row exists. A bump on a
- * legacy-only record writes the merged record to `all`, so the old row stays untouched and `all` wins.
- *
- * Writes are read-modify-write + CAS: every mutation reads the current row, applies the old pure
- * bump semantics, then calls `home.state({kind:'usage.bump', actor, usage:[...]})` with
- * `expectRev`; a concurrent writer makes the state call throw STALE and the batch is rebuilt
- * (bounded retries). There is no second state store and no sidecar file. Reads never write.
- *
- * Switches:
- * - `skills.usage.enabled` (default true): false → reads present the empty baseline, writes are no-ops
- *   (`{written:false, reason:'disabled'}`); the caller/rows also avoid registering telemetry.
- * - `skills.usage.sessionScoped` (default false): the old row-level switch (old `usage/index.ts:139`
- *   + `opt-in.ts:148`) is a SESSION-ELIGIBILITY gate, not per-session count folding: with it on, a
- *   read observation (`view`/`support`) is recorded only for a session carrying the family's model
- *   tools. That probe is platform state, so the platform/tool-events caller passes
- *   `sessionAudited(sessionId)`; without a session id or a probe the observation is skipped
- *   (fail-closed, as the old probe answered false without tools).
- * - `skills.usage.supportReadToolNames` (default `['read']`): for the caller classifying support reads.
- */
-import { EvolutionError, isEvolutionError } from '../../shared/errors.ts'
-import type { Actor } from '../../kernel/plan.ts'
-import type { HomeReader, UsageRecord as UsageRow } from '../../kernel/read.ts'
-import type { UsageOp } from '../../kernel/state.ts'
-import type { DomainHost } from '../policy/ports.ts'
-
 export type SkillState = 'active' | 'stale' | 'archived'
 
 /** One normalized skill usage record — the old `.usage.json` per-skill shape, field for field. */

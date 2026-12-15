@@ -3,8 +3,8 @@
  * Pure normalization/calculations live in usage-model.ts (re-exported here for existing callers).
  */
 import {
-  DEFAULT_SUPPORT_READ_TOOL_NAMES, MAX_SUPPORT_READ_PATHS, SUPPRESSED_META_KEY, USAGE_CONFIG, VIEW_WINDOW_DAYS,
-  dayKeyOf, emptyRecord, latestActivityAt, normalizeUsageRecord, parseSuppressed, pruneViewDays, recentViewCount, safeAt, usageObserved,
+  DEFAULT_SUPPORT_READ_TOOL_NAMES, SUPPRESSED_META_KEY, USAGE_CONFIG,
+  dayKeyOf, emptyRecord, idleDays, latestActivityAt, normalizeUsageRecord, parseSuppressed, pruneViewDays, recentViewCount, safeAt, usageObserved,
 } from './usage-model.ts'
 export {
   DEFAULT_SUPPORT_READ_TOOL_NAMES, MAX_SUPPORT_READ_PATHS, SUPPRESSED_META_KEY, SUPPRESSED_VERSION, USAGE_CONFIG, VIEW_WINDOW_DAYS,
@@ -12,11 +12,11 @@ export {
 } from './usage-model.ts'
 export type { SkillState, SuppressedRead, UsageMap, UsageRecord } from './usage-model.ts'
 import { EvolutionError, isEvolutionError } from '../../shared/errors.ts'
+import type { SuppressedRead, UsageMap, UsageRecord } from './usage-model.ts'
 import type { Actor } from '../../kernel/plan.ts'
 import type { HomeReader, UsageRecord as UsageRow } from '../../kernel/read.ts'
 import type { UsageOp } from '../../kernel/state.ts'
 import type { DomainHost } from '../policy/ports.ts'
-import type { SkillState, SuppressedRead, UsageMap, UsageRecord } from './usage-model.ts'
 /** Batch mutation input for `UsageService.apply` (one read-modify-write cycle, one B tx). */
 export type UsageMutationKind = 'view' | 'support' | 'use' | 'patch' | 'created' | 'archived' | 'restored'
 export interface UsageMutation {
