@@ -284,9 +284,19 @@ export function mapRunRow(r: Record<string, unknown>): RunRecord {
 /** Synchronous typed read facade over one DatabaseSync connection. Never writes. */
 export class HomeReader {
   readonly #db: DatabaseSync
+  readonly #stmts = new Map<string, ReturnType<DatabaseSync['prepare']>>()
 
   constructor(db: DatabaseSync) {
     this.#db = db
+  }
+
+  #stmt(sql: string): ReturnType<DatabaseSync['prepare']> {
+    let s = this.#stmts.get(sql)
+    if (!s) {
+      s = this.#db.prepare(sql)
+      this.#stmts.set(sql, s)
+    }
+    return s
   }
 
   revision(): number {
@@ -300,7 +310,7 @@ export class HomeReader {
   }
 
   getPath(path: string): PathRecord | null {
-    const row = this.#db.prepare('SELECT * FROM path WHERE path = ?').get(path) as Record<string, unknown> | undefined
+    const row = this.#stmt('SELECT * FROM path WHERE path = ?').get(path) as Record<string, unknown> | undefined
     return row ? mapPathRow(row) : null
   }
 
@@ -333,12 +343,12 @@ export class HomeReader {
   }
 
   getContent(hash: string): ContentRecord | null {
-    const row = this.#db.prepare('SELECT * FROM content WHERE hash = ?').get(hash) as Record<string, unknown> | undefined
+    const row = this.#stmt('SELECT * FROM content WHERE hash = ?').get(hash) as Record<string, unknown> | undefined
     return row ? mapContentRow(row) : null
   }
 
   getTx(txId: string): TxRecord | null {
-    const row = this.#db.prepare('SELECT * FROM tx WHERE tx_id = ?').get(txId) as Record<string, unknown> | undefined
+    const row = this.#stmt('SELECT * FROM tx WHERE tx_id = ?').get(txId) as Record<string, unknown> | undefined
     return row ? mapTxRow(row) : null
   }
 
@@ -367,9 +377,7 @@ export class HomeReader {
   }
 
   listTxOps(txId: string): TxOpRecord[] {
-    return (
-      this.#db.prepare('SELECT * FROM tx_op WHERE tx_id = ? ORDER BY seq').all(txId) as Array<Record<string, unknown>>
-    ).map(mapTxOpRow)
+    return (this.#stmt('SELECT * FROM tx_op WHERE tx_id = ? ORDER BY seq').all(txId) as Array<Record<string, unknown>>).map(mapTxOpRow)
   }
 
   listEvents(q: ListEventsQuery = {}): EventRecord[] {
@@ -389,7 +397,7 @@ export class HomeReader {
   }
 
   getProposal(proposalId: string): ProposalView | null {
-    const row = this.#db.prepare('SELECT * FROM proposal WHERE proposal_id = ?').get(proposalId) as Record<string, unknown> | undefined
+    const row = this.#stmt('SELECT * FROM proposal WHERE proposal_id = ?').get(proposalId) as Record<string, unknown> | undefined
     return row ? mapProposalRow(row) : null
   }
 
@@ -410,7 +418,7 @@ export class HomeReader {
   }
 
   getRun(runId: string): RunRecord | null {
-    const row = this.#db.prepare('SELECT * FROM run WHERE run_id = ?').get(runId) as Record<string, unknown> | undefined
+    const row = this.#stmt('SELECT * FROM run WHERE run_id = ?').get(runId) as Record<string, unknown> | undefined
     return row ? mapRunRow(row) : null
   }
 
@@ -449,7 +457,7 @@ export class HomeReader {
   }
 
   getArtifact(id: string): ArtifactView | null {
-    const r = this.#db.prepare('SELECT * FROM artifact WHERE id = ?').get(id) as Record<string, unknown> | undefined
+    const r = this.#stmt('SELECT * FROM artifact WHERE id = ?').get(id) as Record<string, unknown> | undefined
     return r ? mapArtifactRow(r) : null
   }
 

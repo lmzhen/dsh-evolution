@@ -354,12 +354,16 @@ export function runSync(env: SyncEnv, opts: SyncOptions = {}): SyncReport {
   const { candidates, issues, skipped } = scanDisk(env, scope, opts.paths)
   const dirty = new Set((env.db.prepare('SELECT path FROM dirty').all() as Array<{ path: string }>).map((r) => r.path))
   const report: SyncReport = { imported: [], deleted: [], repaired: [], issues, skipped, rev: env.reader.revision() }
+  // One read of the DB path map for the whole sync (avoids 1k+ per-path SQL lookups during scope=all).
+  const allRows = env.reader.listPaths({ includeDeleted: true })
+  const rowByPath = new Map(allRows.map((r) => [r.path, r]))
 
   // scope=all must also notice DB-live paths whose disk file disappeared. Add them as candidates (deduped).
   const byLogical = new Map<string, Candidate>()
   for (const c of candidates) byLogical.set(c.logical, c)
   if (scope === 'all') {
-    for (const row of env.reader.listPaths({ includeDeleted: false })) {
+    for (const row of allRows) {
+      if (row.deleted) continue
       if (!byLogical.has(row.path)) byLogical.set(row.path, { logical: row.path, diskPath: materializeTarget(env.paths, row.path) })
     }
   }
@@ -375,7 +379,7 @@ export function runSync(env: SyncEnv, opts: SyncOptions = {}): SyncReport {
       continue
     }
     processed++
-    const row = env.reader.getPath(cand.logical)
+    const row = rowByPath.get(cand.logical) ?? null
     const diskPath = cand.diskPath
     let disk: DiskState
     if (mode === 'fast' && row) {
