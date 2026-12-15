@@ -370,7 +370,7 @@ export class HomeReader {
       where.push('rev < ?')
       params.push(q.beforeRev)
     }
-    const limit = Math.max(1, Math.min(500, q.limit ?? 100))
+    const limit = Math.max(1, Math.min(100_000, q.limit ?? 100))
     const sql = `SELECT * FROM tx ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY rev DESC LIMIT ?`
     return (this.#db.prepare(sql).all(...params, limit) as Array<Record<string, unknown>>).map(mapTxRow)
   }

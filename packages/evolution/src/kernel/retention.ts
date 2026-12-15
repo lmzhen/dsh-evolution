@@ -2,9 +2,9 @@ import type { DatabaseSync } from 'node:sqlite'
 import { unlinkSync } from 'node:fs'
 import { EvolutionError } from '../shared/errors.ts'
 import { newTxId } from './ids.ts'
-import { parseLogicalPath, type HomePaths } from '../shared/paths.ts'
+import { parseLogicalPath, symlinkEscapeReason, type HomePaths } from '../shared/paths.ts'
 import type { HomeReader } from './read.ts'
-import { diskPathFor } from './materialize.ts'
+import { diskPathFor, readDiskState } from '../shared/materialize.ts'
 
 export interface RetentionPolicy {
   /** Per-skill version units (a tx touching any path of the skill counts once; body+support share the cap). */
@@ -36,6 +36,7 @@ export interface GcReport {
   deletedArchivePaths: number
   archiveExpired: number
   wouldDeleteArchive: number
+  archiveKept: number
   deletedContent: number
 }
 
@@ -124,7 +125,7 @@ export function runGc(env: GcEnv, input: RetentionPolicy = {}): GcReport {
 
   const report: GcReport = {
     rev: currentRev(db), txId: null, prunedSkillUnits: 0, deletedTxOp: 0, deletedEvents: 0, deletedArtifacts: 0,
-    deletedProposals: 0, deletedRuns: 0, deletedTx: 0, deletedTombstones: 0, deletedArchivePaths: 0, archiveExpired: 0, wouldDeleteArchive: 0, deletedContent: 0,
+    deletedProposals: 0, deletedRuns: 0, deletedTx: 0, deletedTombstones: 0, deletedArchivePaths: 0, archiveExpired: 0, wouldDeleteArchive: 0, archiveKept: 0, deletedContent: 0,
   }
 
   db.exec('BEGIN IMMEDIATE')
@@ -230,15 +231,22 @@ export function runGc(env: GcEnv, input: RetentionPolicy = {}): GcReport {
     // 7. archive prune (archiveRetention=prune): remove old archive path rows with no dirty/tx_op references
     if (p.archiveRetention === 'prune') {
       const candidates = db.prepare(
-        "SELECT p.path FROM path p WHERE p.kind='archive' AND NOT EXISTS (SELECT 1 FROM dirty d WHERE d.path=p.path) AND NOT EXISTS (SELECT 1 FROM tx_op o WHERE o.path=p.path) AND (p.updated_tx IS NULL OR p.updated_tx IN (SELECT tx_id FROM tx WHERE at < ?))",
-      ).all(archiveCutoff) as Array<{ path: string }>
+        "SELECT p.path, p.content_hash, p.materialized_hash FROM path p WHERE p.kind='archive' AND NOT EXISTS (SELECT 1 FROM dirty d WHERE d.path=p.path) AND NOT EXISTS (SELECT 1 FROM tx_op o WHERE o.path=p.path) AND (p.updated_tx IS NULL OR p.updated_tx IN (SELECT tx_id FROM tx WHERE at < ?))",
+      ).all(archiveCutoff) as Array<{ path: string; content_hash: string | null; materialized_hash: string | null }>
       const removable: string[] = []
       for (const c of candidates) {
+        // Never follow a symlinked archive directory out of home, even when disk content matches DB.
+        if (symlinkEscapeReason(env.paths, c.path) !== null) { report.archiveKept++; continue }
+        const disk = readDiskState(diskPathFor(env.paths, c.path))
+        // Never delete externally edited archive bytes: only missing or known DB/materialized content is prunable.
+        if (disk.tooLarge || disk.type === 'dir' || disk.type === 'symlink' || disk.type === 'unreadable') { report.archiveKept++; continue }
+        if (disk.type === 'file' && disk.hash !== null && disk.hash !== c.content_hash && disk.hash !== c.materialized_hash) { report.archiveKept++; continue }
         try {
           unlinkSync(diskPathFor(env.paths, c.path))
           removable.push(c.path)
         } catch (e) {
           if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') removable.push(c.path)
+          else report.archiveKept++
           // unlink failure: keep the DB row so materialized archive and DB stay consistent (retry next GC).
         }
       }
@@ -248,7 +256,7 @@ export function runGc(env: GcEnv, input: RetentionPolicy = {}): GcReport {
 
     // 8. old tx rows with no remaining child rows (tx_op/event/dirty are RESTRICT; optional refs SET NULL)
     const delTx = db.prepare(
-      'DELETE FROM tx WHERE at < ? AND NOT EXISTS (SELECT 1 FROM tx_op o WHERE o.tx_id=tx.tx_id) AND NOT EXISTS (SELECT 1 FROM event e WHERE e.tx_id=tx.tx_id) AND NOT EXISTS (SELECT 1 FROM dirty d WHERE d.tx_id=tx.tx_id)',
+      'DELETE FROM tx WHERE at < ? AND NOT EXISTS (SELECT 1 FROM tx_op o WHERE o.tx_id=tx.tx_id) AND NOT EXISTS (SELECT 1 FROM event e WHERE e.tx_id=tx.tx_id) AND NOT EXISTS (SELECT 1 FROM dirty d WHERE d.tx_id=tx.tx_id) AND NOT EXISTS (SELECT 1 FROM tx u WHERE u.undo_of=tx.tx_id)',
     ).run(txCutoff) as { changes?: number | bigint }
     report.deletedTx = Number(delTx.changes ?? 0)
 

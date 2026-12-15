@@ -18,7 +18,7 @@ import {
 } from '../shared/paths.ts'
 import type { Actor, EventDraft } from './plan.ts'
 import type { HomeReader, PathRecord } from './read.ts'
-import { readDiskState, type DiskState } from './materialize.ts'
+import { readDiskState, type DiskState } from '../shared/materialize.ts'
 
 export interface SyncEnv {
   paths: HomePaths
@@ -35,6 +35,8 @@ export interface SyncOptions {
   waitMs?: number
   skipIfBusy?: boolean
   maxItems?: number
+  /** Internal: plan pre-sync probe (apply/propose/decide); skips external-discovery unknown-dir rules. */
+  fromPlan?: boolean
 }
 
 export interface SyncReport {
@@ -210,14 +212,14 @@ function insertTxA(db: DatabaseSync, kind: string, actor: Actor, at: number, rev
   return txId
 }
 
-function importFile(env: SyncEnv, logical: string, diskPath: string, _disk: DiskState, identity: { kind: PathKind; skillId: string | null }, before: PathRecord | null, actor: Actor): { ok: true; hash: string } | { ok: false; issue: string } {
+function importFile(env: SyncEnv, logical: string, diskPath: string, disk: DiskState, identity: { kind: PathKind; skillId: string | null }, before: PathRecord | null, actor: Actor): { ok: true; hash: string } | { ok: false; issue: string } {
   const db = env.db
   const now = env.now()
   let bytes: Uint8Array
   let mode = 0o644
   try {
     const st = statSync(diskPath)
-    bytes = new Uint8Array(readFileSync(diskPath))
+    bytes = disk.bytes ? new Uint8Array(disk.bytes) : new Uint8Array(readFileSync(diskPath))
     mode = st.mode & 0o777
   } catch (e) {
     return { ok: false, issue: `unreadable:${(e as NodeJS.ErrnoException)?.code ?? 'error'}` }
@@ -230,6 +232,8 @@ function importFile(env: SyncEnv, logical: string, diskPath: string, _disk: Disk
   const textValue = identity.kind === 'support' && text === null ? null : text
   const bytesValue = textValue === null ? bytes : null
   const beforeHash = before && !before.deleted ? before.contentHash : null
+  const diskSize = disk.size ?? bytes.byteLength
+  const diskMtime = disk.mtimeMs ?? now
   db.exec('BEGIN IMMEDIATE')
   try {
     const rev = currentRev(db) + 1
@@ -238,11 +242,11 @@ function importFile(env: SyncEnv, logical: string, diskPath: string, _disk: Disk
     const existing = db.prepare('SELECT * FROM path WHERE path=?').get(logical) as Record<string, unknown> | undefined
     if (existing) {
       db.prepare('UPDATE path SET kind=?, skill_id=?, content_hash=?, materialized_hash=?, disk_size=?, disk_mtime_ms=?, mode=?, deleted=0, updated_tx=?, updated_rev=? WHERE path=?').run(
-        identity.kind, identity.skillId, hash, hash, bytes.byteLength, now, mode, txId, rev, logical,
+        identity.kind, identity.skillId, hash, hash, diskSize, diskMtime, mode, txId, rev, logical,
       )
     } else {
       db.prepare('INSERT INTO path(path, kind, skill_id, content_hash, materialized_hash, disk_size, disk_mtime_ms, mode, deleted, updated_tx, updated_rev) VALUES(?,?,?,?,?,?,?,?,0,?,?)').run(
-        logical, identity.kind, identity.skillId, hash, hash, bytes.byteLength, now, mode, txId, rev,
+        logical, identity.kind, identity.skillId, hash, hash, diskSize, diskMtime, mode, txId, rev,
       )
     }
     db.prepare('INSERT INTO tx_op(tx_id, seq, op, path, before_hash, after_hash, before_mode, after_mode) VALUES(?,?,?,?,?,?,?,?)').run(
@@ -347,7 +351,8 @@ function flushIssues(env: SyncEnv, issues: Array<{ path: string; issue: string }
 export function runSync(env: SyncEnv, opts: SyncOptions = {}): SyncReport {
   const scope = opts.scope ?? (opts.paths ? 'paths' : 'all')
   const mode = opts.mode ?? 'fast'
-  const maxItems = Math.max(0, Math.min(LIMITS.maxItemsPerSync, opts.maxItems ?? LIMITS.maxItemsPerSync))
+  // scope=all processes the whole discovery (bounded by walk limits); maxItems only bounds explicit path lists.
+  const maxItems = scope === 'all' ? Math.max(0, opts.maxItems ?? Number.MAX_SAFE_INTEGER) : Math.max(0, Math.min(LIMITS.maxItemsPerSync, opts.maxItems ?? LIMITS.maxItemsPerSync))
   const actor: Actor = { type: 'external', id: 'sync' }
   const { candidates, issues, skipped } = scanDisk(env, scope, opts.paths)
   const dirty = new Set((env.db.prepare('SELECT path FROM dirty').all() as Array<{ path: string }>).map((r) => r.path))
@@ -365,6 +370,16 @@ export function runSync(env: SyncEnv, opts: SyncOptions = {}): SyncReport {
       if (!byLogical.has(row.path)) byLogical.set(row.path, { logical: row.path, diskPath: materializeTarget(env.paths, row.path) })
     }
   }
+  const knownSkills = new Set<string>()
+  for (const r of allRows) {
+    if (r.deleted) continue
+    const m = /^skills\/([^/]+)\//.exec(r.path)
+    if (m) knownSkills.add(m[1]!)
+  }
+  for (const logical of byLogical.keys()) {
+    const m = /^skills\/([^/]+)\/SKILL\.md$/.exec(logical)
+    if (m) knownSkills.add(m[1]!)
+  }
 
   let processed = 0
   for (const cand of byLogical.values()) {
@@ -374,6 +389,17 @@ export function runSync(env: SyncEnv, opts: SyncOptions = {}): SyncReport {
     }
     if (dirty.has(cand.logical)) {
       report.skipped.push(cand.logical)
+      continue
+    }
+    // R4 (external discovery only): never import support/markers for an unknown skill directory.
+    const supportM = /^skills\/([^/]+)\/(.+)$/.exec(cand.logical)
+    if (!opts.fromPlan && supportM && supportM[2] !== 'SKILL.md' && !knownSkills.has(supportM[1]!)) {
+      report.issues.push({ path: cand.logical, issue: 'unknown:no-skill' })
+      continue
+    }
+    const markerM = /^markers\/([^/]+)\//.exec(cand.logical)
+    if (!opts.fromPlan && markerM && !knownSkills.has(markerM[1]!)) {
+      report.issues.push({ path: cand.logical, issue: 'unknown:orphan-marker' })
       continue
     }
     processed++
@@ -387,6 +413,10 @@ export function runSync(env: SyncEnv, opts: SyncOptions = {}): SyncReport {
       disk = fast ?? readDiskState(diskPath)
     } else {
       disk = readDiskState(diskPath)
+    }
+    if (disk.tooLarge) {
+      report.issues.push({ path: cand.logical, issue: 'too-large' })
+      continue
     }
     if (disk.type === 'missing') {
       if (row && !row.deleted) {

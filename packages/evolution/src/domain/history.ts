@@ -74,7 +74,7 @@ function skillIdOfPath(path: string): string | null {
 }
 
 function allATx(reader: HomeReader): TxRecord[] {
-  return reader.listTx({ class: 'A', limit: MAX_HISTORY })
+  return reader.listTx({ class: 'A', limit: 100_000 })
 }
 
 function versionEntry(reader: HomeReader, tx: TxRecord, op: TxOpRecord, chain: 'content' | 'support'): VersionEntry {
@@ -192,7 +192,7 @@ function resolveUndoTx(ctx: UndoCtx, input: { txId?: string; runId?: string }): 
     return tx
   }
   if (typeof input.runId === 'string') {
-    const txs = ctx.reader.listTx({ runId: input.runId, class: 'A', limit: 100 })
+    const txs = ctx.reader.listTx({ runId: input.runId, class: 'A', limit: 100_000 })
     if (txs.length === 0) throw new EvolutionError('UNDO_UNAVAILABLE', { reason: 'run-has-no-content-tx', runId: input.runId })
     return txs[0]!
   }

@@ -4,7 +4,7 @@ import type { HomeReader, PathRecord, ContentRecord } from './read.ts'
 import type { Warning } from '../shared/errors.ts'
 import { warning } from '../shared/errors.ts'
 import { parseLogicalPath, type HomePaths } from '../shared/paths.ts'
-import type { MaterializeOutcome, DirtyRow } from './materialize.ts'
+import type { MaterializeOutcome, DirtyRow } from '../shared/materialize.ts'
 import type { PlanHandler, ReadLedger } from './home.ts'
 
 /** Shared runtime context passed to kernel engine/proposal/maintenance functions (db/reader valid while open). */

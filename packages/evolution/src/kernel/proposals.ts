@@ -157,7 +157,7 @@ export function decideProposal(
   if (existing.runId && !rt.reader.getRun(existing.runId)) throw new EvolutionError('RUN_NOT_FOUND', { runId: existing.runId })
   const touched = touchedPaths(plan)
   assertNoTouchedDirty(rt, touched)
-  const sync = runSync(rt, { paths: touched, mode: 'hash' })
+  const sync = runSync(rt, { paths: touched, mode: 'hash', fromPlan: true })
   for (const p of touched) if (sync.issues.some((i) => i.path === p)) throw new EvolutionError('EXTERNAL_UNRESOLVED', { path: p })
   try {
     applyCore(rt, plan, { phase: 'apply', proposalId, runId: existing.runId, decideActor: actor, decideNow: now })

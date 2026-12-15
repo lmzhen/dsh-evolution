@@ -4,17 +4,15 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
   renameSync,
-  statSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { sha256Hex } from '../shared/content.ts'
-import { EvolutionError, type Warning } from '../shared/errors.ts'
-import { INTERNAL_TMP_PREFIX, INTERNAL_TRASH_PREFIX, materializeTarget, symlinkEscapeReason, type HomePaths, type PathKind } from '../shared/paths.ts'
+import { sha256Hex } from './content.ts'
+import { LIMITS } from './limits.ts'
+import { INTERNAL_TMP_PREFIX, INTERNAL_TRASH_PREFIX, materializeTarget, symlinkEscapeReason, type HomePaths } from './paths.ts'
 
 export interface DirtyRow {
   path: string
@@ -33,6 +31,10 @@ export interface DiskState {
   size: number | null
   mtimeMs: number | null
   error?: string
+  /** True when the file exceeds the content limit; it was inspected by size only and never read. */
+  tooLarge?: boolean
+  /** Bytes read for a normal file (avoids a second read in sync import); absent for tooLarge/other types. */
+  bytes?: Uint8Array
 }
 
 export type MaterializeResult = 'success' | 'conflict' | 'failed'
@@ -58,7 +60,8 @@ function sleepMs(ms: number): void {
   Atomics.wait(sleepArray, 0, 0, ms)
 }
 
-export function readDiskState(diskPath: string): DiskState {
+export function readDiskState(diskPath: string, opts: { maxBytes?: number } = {}): DiskState {
+  const maxBytes = opts.maxBytes ?? LIMITS.maxContentBytes
   let st
   try {
     st = lstatSync(diskPath)
@@ -70,9 +73,10 @@ export function readDiskState(diskPath: string): DiskState {
   if (st.isSymbolicLink()) return { exists: true, type: 'symlink', hash: null, size: null, mtimeMs: st.mtimeMs }
   if (st.isDirectory()) return { exists: true, type: 'dir', hash: null, size: null, mtimeMs: st.mtimeMs }
   if (!st.isFile()) return { exists: true, type: 'unreadable', hash: null, size: null, mtimeMs: st.mtimeMs }
+  if (st.size > maxBytes) return { exists: true, type: 'file', hash: null, size: st.size, mtimeMs: st.mtimeMs, tooLarge: true }
   try {
     const bytes = readFileSync(diskPath)
-    return { exists: true, type: 'file', hash: sha256Hex(bytes), size: bytes.byteLength, mtimeMs: st.mtimeMs }
+    return { exists: true, type: 'file', hash: sha256Hex(bytes), size: bytes.byteLength, mtimeMs: st.mtimeMs, bytes }
   } catch (e) {
     const code = (e as NodeJS.ErrnoException)?.code
     return { exists: true, type: 'unreadable', hash: null, size: st.size, mtimeMs: st.mtimeMs, error: code ?? String(e) }
@@ -175,6 +179,7 @@ export function materializeDirtyRow(ctx: DirtyContext, row: DirtyRow): Materiali
   const escape = symlinkEscapeReason(ctx.paths, row.path, target)
   if (escape !== null) return { ...base, result: 'failed', diskHash: null, stat: null, error: `unsafe-symlink:${escape}`, retainDirty: true }
   const disk = readDiskState(target)
+  if (disk.tooLarge) return { ...base, result: 'failed', diskHash: null, stat: { size: disk.size ?? 0, mtimeMs: disk.mtimeMs ?? 0 }, error: 'target-too-large', retainDirty: true }
   if (disk.type === 'symlink' || disk.type === 'dir' || disk.type === 'unreadable') {
     return { ...base, result: 'failed', diskHash: disk.hash, stat: null, error: `target-${disk.type}`, retainDirty: true }
   }
@@ -216,62 +221,6 @@ export function materializeDirtyRow(ctx: DirtyContext, row: DirtyRow): Materiali
   return { ...base, result: 'failed', diskHash: disk.hash, stat: null, error: del.error ?? 'delete-failed', retainDirty: true }
 }
 
-/** Remove stale internal temp/trash files in a directory. Conservative: only names with our prefixes. */
-export function cleanupInternalInDir(dir: string, opts: { maxAgeMs?: number; now?: number } = {}): { removed: string[]; kept: string[] } {
-  const removed: string[] = []
-  const kept: string[] = []
-  const now = opts.now ?? Date.now()
-  const maxAgeMs = opts.maxAgeMs ?? 60 * 60 * 1000
-  let entries: string[]
-  try {
-    entries = readdirSync(dir)
-  } catch {
-    return { removed, kept }
-  }
-  for (const name of entries) {
-    const isTmp = name.includes(INTERNAL_TMP_PREFIX)
-    const isTrash = name.includes(INTERNAL_TRASH_PREFIX)
-    if (!isTmp && !isTrash) continue
-    const full = join(dir, name)
-    try {
-      const st = statSync(full)
-      if (!st.isFile()) {
-        kept.push(full)
-        continue
-      }
-      if (now - st.mtimeMs < maxAgeMs) {
-        kept.push(full)
-        continue
-      }
-      unlinkSync(full)
-      removed.push(full)
-    } catch {
-      kept.push(full)
-    }
-  }
-  return { removed, kept }
-}
-
 export function diskPathFor(paths: HomePaths, logical: string): string {
   return materializeTarget(paths, logical)
-}
-
-export function modeOfStat(st: { mode: number }): number {
-  return st.mode & 0o777
-}
-
-export function warningForOutcome(o: MaterializeOutcome): Warning | null {
-  if (o.result === 'conflict') return { code: 'MATERIALIZE_CONFLICT', params: { path: o.path, op: o.op, diskHash: o.diskHash } }
-  if (o.result === 'failed') return { code: 'MATERIALIZE_PENDING', params: { path: o.path, op: o.op, error: o.error } }
-  return null
-}
-
-export function classifyError(e: unknown): EvolutionError {
-  return e instanceof EvolutionError ? e : new EvolutionError('HOME_LOCK_FAILED', { cause: e instanceof Error ? e.message : String(e) })
-}
-
-export type ContentKindOfPath = PathKind
-
-export function unusedSafety(_x: never): void {
-  // placeholder to keep import type usage explicit when tree-shaken; no runtime effect
 }

@@ -583,6 +583,11 @@ test('materialize conflict preserves external file, records conflict event, then
     const events = home.read((rd) => rd.listEvents({ types: ['conflict'] }))
     assert.equal(events.length, 1)
     assert.equal((events[0]!.payload as Record<string, unknown>).diskHash, sha256Hex('external-wins'))
+    // R03: rebuild in missing mode must not overwrite a preserved external file after a conflict.
+    const rb = await home.rebuildMaterialized({ mode: 'missing' })
+    assert.ok(rb.conflicts.includes('skills/demo/SKILL.md'))
+    assert.equal(readFileSync(target, 'utf8'), 'external-wins')
+    assert.equal(home.read((rd) => rd.getPath('skills/demo/SKILL.md'))?.materializedHash, null)
     const sync = await home.syncExternal({ scope: 'paths', paths: ['skills/demo/SKILL.md'], mode: 'hash' })
     assert.deepEqual(sync.imported, ['skills/demo/SKILL.md'])
     const after = home.read((rd) => rd.getPath('skills/demo/SKILL.md'))!
@@ -821,6 +826,10 @@ test('state(): B tx writes meta/usage/artifact/events with CAS, dedupe, limits; 
     const u2 = await f.home.state({ kind: 'usage.bump', actor: { type: 'user' }, usage: [{ key: 'skill:demo', window: 'all', count: 4, expectRev: r.rev }] })
     assert.equal(u2.rev > m2.rev, true)
     assert.equal(f.home.read((rd) => rd.getUsage({ prefix: 'skill:' }))[0]!.count, 4)
+    // R09: unicode usage keys are valid (meta keys stay ASCII; usage keys allow non-control unicode).
+    const uni = await f.home.state({ kind: 'usage.bump', actor: { type: 'user' }, usage: [{ key: 'skill:测试技能', window: 'all', count: 1 }] })
+    assert.equal(uni.rev > u2.rev, true)
+    assert.equal(f.home.read((rd) => rd.getUsage({ prefix: 'skill:测试' }))[0]!.count, 1)
     // artifact conflict + unknown kind + size + reserved
     await assert.rejects(() => f.home.state({ kind: 'artifact.put', actor: { type: 'user' }, artifacts: [{ id: 'art_report_1', kind: 'report', content: { text: 'different' } }] }), (e: { code?: string }) => e.code === 'PLAN_INVALID')
     await assert.rejects(() => f.home.state({ kind: 'nope', actor: { type: 'user' }, meta: [{ key: 'a', value: 'b' }] }), (e: { code?: string }) => e.code === 'STATE_KIND_UNKNOWN')
@@ -859,12 +868,94 @@ test('gc: markers do not consume skillVersionKeep units; archive retention repor
     assert.equal(rep.deletedArchivePaths, 0)
     assert.equal(f.home.read((rd) => rd.getPath(archive))?.deleted, false)
     assert.equal(existsSync(target), true)
+    // R11: externally edited archive bytes must never be deleted by prune (kept + reported).
+    writeFileSync(target, 'user-edited-archive')
+    const keepPr = await f.home.gc({ archiveRetention: 'prune', archiveRetentionDays: 365, skillVersionKeep: 20 })
+    assert.equal(keepPr.deletedArchivePaths, 0)
+    assert.equal(keepPr.archiveKept, 1)
+    assert.equal(f.home.read((rd) => rd.getPath(archive))?.deleted, false)
+    assert.equal(readFileSync(target, 'utf8'), 'user-edited-archive')
+    writeFileSync(target, 'archived')
     const pr = await f.home.gc({ archiveRetention: 'prune', archiveRetentionDays: 365, skillVersionKeep: 20 })
     assert.equal(pr.archiveExpired, 1)
     assert.equal(pr.deletedArchivePaths, 1)
     assert.equal(f.home.read((rd) => rd.getPath(archive)), null)
     assert.equal(existsSync(target), false)
     void a
+  } finally {
+    await f.close()
+  }
+})
+
+test('sync discovery: listPaths prefix + archive import, unknown dirs refused, huge file not read, scope=all exceeds 200', async () => {
+  const f = await makeHome('sync-rules')
+  try {
+    await f.home.open()
+    // 250 real skills (more than the old 200 maxItems clamp / 500 history cap).
+    for (let i = 0; i < 250; i++) {
+      const id = `s${String(i).padStart(3, '0')}`
+      mkdirSync(join(f.paths.skillsRoot, id), { recursive: true })
+      writeFileSync(join(f.paths.skillsRoot, id, 'SKILL.md'), `---\nname: ${id}\ndescription: skill ${i}\n---\n\n# ${id}\n`)
+    }
+    // Unknown dirs: support/marker without SKILL.md and without DB rows must not be imported.
+    mkdirSync(join(f.paths.skillsRoot, 'orphan'), { recursive: true })
+    writeFileSync(join(f.paths.skillsRoot, 'orphan', 'notes.txt'), 'stray')
+    mkdirSync(join(f.paths.skillsRoot, 'orphan2'), { recursive: true })
+    writeFileSync(join(f.paths.skillsRoot, 'orphan2', '.pinned'), '1')
+    // Huge file: size > maxContentBytes (8 MiB) => size-only guard, issue too-large, no import.
+    mkdirSync(join(f.paths.skillsRoot, 'huge'), { recursive: true })
+    writeFileSync(join(f.paths.skillsRoot, 'huge', 'SKILL.md'), Buffer.alloc(8 * 1024 * 1024 + 1, 0x61))
+    // Archive dir with .archive-name: archive identity uses listPaths({prefix}) (R01 regression).
+    mkdirSync(join(f.paths.skillsRoot, '.archive', 'old'), { recursive: true })
+    writeFileSync(join(f.paths.skillsRoot, '.archive', 'old', 'SKILL.md'), 'archived')
+    writeFileSync(join(f.paths.skillsRoot, '.archive', 'old', '.archive-name'), 'old\n')
+
+    const r = await f.home.syncExternal({ scope: 'all', mode: 'hash', maxItems: 5000 })
+    assert.equal(r.skipped.length, 0, 'scope=all must process the whole discovery, not stop at 200')
+    assert.ok(r.imported.length >= 252, `imported ${r.imported.length}`)
+    assert.ok(r.imported.includes('skills/s000/SKILL.md'))
+    assert.ok(r.imported.includes('skills/s249/SKILL.md'))
+    assert.ok(r.imported.includes('archive/old/SKILL.md'))
+    assert.equal(f.home.read((rd) => rd.getPath('skills/orphan/notes.txt')), null)
+    assert.equal(f.home.read((rd) => rd.getPath('markers/orphan2/.pinned')), null)
+    assert.equal(f.home.read((rd) => rd.getPath('skills/huge/SKILL.md')), null)
+    assert.ok(r.issues.some((i) => i.path === 'skills/orphan/notes.txt' && i.issue === 'unknown:no-skill'))
+    assert.ok(r.issues.some((i) => i.path === 'markers/orphan2/.pinned' && i.issue === 'unknown:orphan-marker'))
+    assert.ok(r.issues.some((i) => i.path === 'skills/huge/SKILL.md' && i.issue === 'too-large'))
+    const archiveRow = f.home.read((rd) => rd.getPath('archive/old/SKILL.md'))
+    assert.equal(archiveRow?.kind, 'archive')
+    assert.equal(archiveRow?.skillId, 'old')
+    // R01 regression: prefix query works for normal, nested and unicode prefixes.
+    assert.equal(f.home.read((rd) => rd.listPaths({ prefix: 'skills/s000/' })).length, 1)
+    assert.equal(f.home.read((rd) => rd.listPaths({ prefix: 'skills/' })).length, 250)
+    // A second full sync is clean (no re-import/re-issues beyond unknown/huge).
+    const r2 = await f.home.syncExternal({ scope: 'all', mode: 'fast', maxItems: 5000 })
+    assert.deepEqual(r2.imported, [])
+    assert.deepEqual(r2.skipped, [])
+  } finally {
+    await f.close()
+    cleanup(f.dir)
+  }
+})
+
+test('gc archive prune refuses a symlinked archive dir (never unlinks outside home)', async () => {
+  const f = await makeHome('gc-archive-symlink')
+  try {
+    await f.home.open()
+    const archive = 'archive/evil/SKILL.md'
+    await f.home.apply(customPlan([{ op: 'write', path: archive, pathKind: 'archive', skillId: 'evil', content: { hash: sha256Hex('archived'), kind: 'archive', text: 'archived' }, expectedBefore: null }]))
+    const outside = join(f.dir, 'outside')
+    mkdirSync(outside, { recursive: true })
+    writeFileSync(join(outside, 'SKILL.md'), 'outside-data')
+    const archiveDir = join(f.paths.skillsRoot, '.archive', 'evil')
+    rmSync(archiveDir, { recursive: true, force: true })
+    symlinkDir(outside, archiveDir)
+    f.setNow(f.now() + 400 * 24 * 60 * 60 * 1000)
+    const gc = await f.home.gc({ archiveRetention: 'prune', archiveRetentionDays: 365, skillVersionKeep: 20 })
+    assert.equal(gc.deletedArchivePaths, 0)
+    assert.equal(gc.archiveKept, 1)
+    assert.equal(readFileSync(join(outside, 'SKILL.md'), 'utf8'), 'outside-data')
+    assert.equal(f.home.read((rd) => rd.getPath(archive))?.deleted, false)
   } finally {
     await f.close()
   }

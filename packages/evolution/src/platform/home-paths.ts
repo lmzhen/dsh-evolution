@@ -295,6 +295,8 @@ export async function resolveHomeRoots(input: { configEditor?: ConfigEditorLike;
     for (const protection of protections) {
       if (samePath(root.path, protection.path)) fail('protected-root', `${root.label} resolves to kernel-owned ${protection.name}`, { detail: { label: root.label, protected: protection.name } })
       if (isAncestor(root.path, protection.path)) fail('protected-ancestor', `${root.label} contains kernel-owned ${protection.name}`, { detail: { label: root.label, protected: protection.name } })
+      // 24 E2 / 10 §13.4-7: memory root must never equal or live inside <EH> (kernel resolveHomePaths rule).
+      if (root.label === 'memory.root' && protection.name === 'homeDir' && isAncestor(protection.path, root.path)) fail('inside-protected', 'memory.root lies inside kernel-owned homeDir', { detail: { label: root.label, protected: protection.name } })
       if (!protection.allowDescendant && isAncestor(protection.path, root.path)) fail('inside-protected', `${root.label} lies inside kernel-owned ${protection.name}`, { detail: { label: root.label, protected: protection.name } })
     }
   }

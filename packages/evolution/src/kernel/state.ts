@@ -27,6 +27,7 @@ export type StateKind = (typeof STATE_KINDS)[number]
 
 const STATE_KIND_SET: ReadonlySet<string> = new Set(STATE_KINDS)
 const META_KEY_RE = /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$/
+const USAGE_KEY_RE = /^[^\u0000-\u001f]{1,128}$/u
 const ARTIFACT_ID_RE = /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$/
 const RESERVED_META_KEYS = new Set(['revision', 'instance', 'schema_version', 'migration.state'])
 const DEDUPE_PREFIX = 'state.dedupe.'
@@ -41,7 +42,7 @@ export interface StateReceipt { txId: string; rev: number; class: 'B'; kind: str
 
 function inval(reason: string, detail: Record<string, unknown> = {}): EvolutionError { return new EvolutionError('PLAN_INVALID', { reason, ...detail }) }
 function isPlainObject(v: unknown): v is Record<string, unknown> { return typeof v === 'object' && v !== null && !Array.isArray(v) }
-function assertKey(key: unknown, field: string): string { if (typeof key !== 'string' || !META_KEY_RE.test(key)) throw inval('state-key', { field, key }); return key }
+function assertKey(key: unknown, field: string, kind: 'meta' | 'usage' = 'meta'): string { if (typeof key !== 'string' || !(kind === 'usage' ? USAGE_KEY_RE : META_KEY_RE).test(key)) throw inval('state-key', { field, key }); return key }
 
 function jsonSize(value: unknown, field: string): string {
   let json: string
@@ -111,7 +112,7 @@ function normalizeState(input: unknown): PreparedState {
   const usageSeen = new Set<string>()
   const usage: UsageOp[] = usageRaw.map((u, i) => {
     if (!isPlainObject(u)) throw inval('usage-op', { index: i })
-    const key = assertKey(u.key, `usage[${i}].key`)
+    const key = assertKey(u.key, `usage[${i}].key`, 'usage')
     const window = typeof u.window === 'string' && u.window.length > 0 && u.window.length <= 64 ? u.window : 'all'
     const pair = `${key}\u0000${window}`
     if (usageSeen.has(pair)) throw inval('duplicate-usage', { key, window })

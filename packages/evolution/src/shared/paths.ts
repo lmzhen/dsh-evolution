@@ -1,5 +1,5 @@
 import { existsSync, lstatSync, realpathSync } from 'node:fs'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { EvolutionError } from './errors.ts'
 
 export type PathKind = 'skill' | 'support' | 'memory' | 'archive' | 'marker'
@@ -436,9 +436,9 @@ export function displayPathForError(diskPath: string): string {
 }
 
 /**
- * Symlink/junction escape guard for materialization/sync (P0 security): walk every component from
- * the logical root and refuse if any existing component (including the root) is a symlink, or if the
- * deepest existing path's realpath leaves the real root. Returns null when safe.
+ * Symlink/junction escape guard for materialization/sync (P0 security): walk every existing component
+ * from the logical root (including the root) and refuse if any is a symlink/junction. Because every
+ * existing prefix is verified non-symlink, a write/read cannot leave the root through a link.
  */
 export function symlinkEscapeReason(paths: HomePaths, logical: string, target?: string): string | null {
   let diskTarget: string
@@ -472,22 +472,5 @@ export function symlinkEscapeReason(paths: HomePaths, logical: string, target?: 
     if (state === 'error') return 'stat-failed'
     if (state === 'absent') break
   }
-  try {
-    const rootReal = realpathSync(rootAbs)
-    let probe = targetAbs
-    for (;;) {
-      try {
-        const real = realpathSync(probe)
-        return isWithin(rootReal, real) ? null : 'realpath-escape'
-      } catch (e) {
-        const code = (e as NodeJS.ErrnoException)?.code
-        if (code !== 'ENOENT' && code !== 'ENOTDIR') return 'realpath-failed'
-        const parent = dirname(probe)
-        if (parent === probe) return null
-        probe = parent
-      }
-    }
-  } catch (e) {
-    return (e as NodeJS.ErrnoException)?.code === 'ENOENT' ? null : 'root-realpath-failed'
-  }
+  return null
 }

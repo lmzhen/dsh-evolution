@@ -102,6 +102,7 @@ test('home-paths fails closed with HOME_ROOT_UNRESOLVED on every invalid/unavail
       ['internal-prefix', editor(rows(join(base, 'x.evolution-tmp-1'))), { home: dshHome }],
       ['root-overlap', editor(rows(rootA, join(rootA, 'nested'))), { home: dshHome }],
       ['backup-protected', editor(rows(join(dshHome, 'evolution-migration-backup'))), { home: dshHome }],
+      ['memory-inside-home', editor(rows(undefined, join(dshHome, 'evolution', 'memory'))), { home: dshHome }],
       ['stage-protected', editor(rows(join(dshHome, 'evolution', 'stage'))), { home: dshHome }],
       ['inside-home-not-protected-ok?', editor(rows(join(dshHome, 'evolution', 'skills', 'nested'), join(dshHome, 'evolution', 'skills'))), { home: dshHome }],
     ]

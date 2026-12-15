@@ -2,7 +2,7 @@ import { prepareContent } from '../shared/content.ts'
 import { LIMITS } from '../shared/limits.ts'
 import { EvolutionError, warning, type Warning } from '../shared/errors.ts'
 import { newTxId } from './ids.ts'
-import { materializeDirtyRow, type MaterializeOutcome } from './materialize.ts'
+import { materializeDirtyRow, type MaterializeOutcome } from '../shared/materialize.ts'
 import type { Actor, EventDraft, FileChange, TxPlan, TxReceipt } from './plan.ts'
 import { HomeReader } from './read.ts'
 import {

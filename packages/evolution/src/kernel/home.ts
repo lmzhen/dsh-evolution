@@ -348,7 +348,7 @@ export class HomeKernel {
         healDirty(rt)
         const touched = touchedPaths(normalized)
         assertNoTouchedDirty(rt, touched)
-        const sync = runSync(rt, { paths: touched, mode: 'hash' })
+        const sync = runSync(rt, { paths: touched, mode: 'hash', fromPlan: true })
         for (const p of touched) if (sync.issues.some((i) => i.path === p)) throw new EvolutionError('EXTERNAL_UNRESOLVED', { path: p })
         const r = applyCore(rt, normalized, { phase: 'plan', proposalId: null, runId: opts.runId ?? null })
         captured = r
@@ -375,7 +375,7 @@ export class HomeKernel {
         healDirty(rt)
         const touched = touchedPaths(normalized)
         assertNoTouchedDirty(rt, touched)
-        const sync = runSync(rt, { paths: touched, mode: 'hash' })
+        const sync = runSync(rt, { paths: touched, mode: 'hash', fromPlan: true })
         for (const p of touched) if (sync.issues.some((i) => i.path === p)) throw new EvolutionError('EXTERNAL_UNRESOLVED', { path: p })
         const v = proposeTx(rt, normalized)
         captured = v

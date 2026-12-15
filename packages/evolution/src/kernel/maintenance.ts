@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { openHomeDb, quickCheck } from './db.ts'
 import { EvolutionError, isEvolutionError } from '../shared/errors.ts'
 import { newTxId } from './ids.ts'
-import { atomicWriteFile, diskPathFor, readDiskState } from './materialize.ts'
+import { atomicWriteFile, diskPathFor, readDiskState } from '../shared/materialize.ts'
 import { healDirty } from './engine.ts'
 import { runGc, type GcReport, type RetentionPolicy } from './retention.ts'
 import { currentRevision, listDirtyInTx, parseLogicalPathOrThrow, setRevision } from './store.ts'
@@ -54,7 +54,7 @@ export function rebuildMaterialized(rt: KernelRuntime, opts: { mode?: 'missing' 
     const escape = symlinkEscapeReason(rt.paths, p.path, target)
     if (escape !== null) { failed.push(p.path); continue }
     const disk = readDiskState(target)
-    if (disk.type === 'dir' || disk.type === 'symlink' || disk.type === 'unreadable') {
+    if (disk.type === 'dir' || disk.type === 'symlink' || disk.type === 'unreadable' || disk.tooLarge) {
       conflicts.push(p.path)
       continue
     }
@@ -70,8 +70,9 @@ export function rebuildMaterialized(rt: KernelRuntime, opts: { mode?: 'missing' 
       }
       continue
     }
-    if (mode === 'missing' && disk.type === 'file' && disk.hash !== p.contentHash && p.materializedHash === disk.hash) {
-      // Disk matches the last known materialized state; do not overwrite an un-synced external edit.
+    if (mode === 'missing' && disk.type === 'file') {
+      // Existing file differs from DB (including after a conflict where materialized_hash is NULL):
+      // never overwrite an external edit in missing mode; only `force` may replace it.
       conflicts.push(p.path)
       continue
     }
