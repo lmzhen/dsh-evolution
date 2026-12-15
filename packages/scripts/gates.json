@@ -35,18 +35,20 @@
       "name": "verify-generated",
       "runner": "verify-generated.mjs",
       "lanes": ["local", "ci-static"],
-      "status": "pending",
+      "status": "implemented",
+      "maturity": "implemented (G4): single generator gen.mjs + gen-registry.json; 24 locale + 2 bundle patches; freshness via registry hashes + gen.mjs --check",
       "purpose": "generated artifacts = registry locale 8x3 + 2 patches (+ optional schema const); freshness; <=30 files/<=3,000 lines; single generator <=1,000 lines",
-      "pendingReason": "gen.mjs + gen-registry.json not implemented yet (G4: 3 packages/rows/client/locale); verify-budget currently only caps whatever generated files exist and reports PENDING when absent"
+      "pendingReason": null
     },
     {
       "id": "G04",
       "name": "verify-expiry",
       "runner": "verify-expiry.mjs",
       "lanes": ["local", "ci-static", "ci-release"],
-      "status": "pending",
+      "status": "implemented",
+      "maturity": "implemented (G4): scripts/expiry-registry.json (migrator 1.2.0, legacy-0.69 window 1.1.0 reminder, PTC review platform-exception 1.2.0; zero waivers) + verify-expiry.mjs single evaluator",
       "purpose": "single expiry registry: waivers=0 at 1.0.0, migrator sunset 1.2.0, legacy-data-window, compat-package evidence, platform-exception; no second expiry registry",
-      "pendingReason": "expiry-registry.json/migrator/legacy window not implemented yet (G2/G4); a dev-stage waiver mechanism is not needed while function budgets are hard-enforced"
+      "pendingReason": null
     },
     {
       "id": "G05",

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "targetVersion": "1.0.0",
+  "note": "Single expiry registry (G04 / DCR-GATE-09). Kinds: waiver, compat-package, migrator, legacy-data-window, platform-exception. 1.0.0 ships zero waivers; the migrator sunsets at 1.2.0; the legacy-0.69 read-only window sunsets at 1.1.0 (next-minor reminder); compat packages are only allowed with named external evidence; platform exceptions name owner/reason/expiry. No other file under packages/ may declare expiry/expires/sunset keys.",
+  "entries": [
+    {
+      "id": "migrate-home",
+      "kind": "migrator",
+      "owner": "evolution runtime (G2)",
+      "reason": "One-way 0.69.x -> 1.0 home migration (lazy-loaded CLI, never imported by rows/runtime); removed at 1.2.0.",
+      "expires": "1.2.0",
+      "sunset": "1.2.0",
+      "note": "Entry point evolution/src/migrate.ts or evolution/src/migrate/index.ts; CLI surface is the lazy ./migrate export."
+    },
+    {
+      "id": "legacy-0.69-readonly",
+      "kind": "legacy-data-window",
+      "owner": "evolution runtime (G2)",
+      "reason": "Migrated old files stay under legacy-0.69/ read-only for at least one minor; explicit cleanup via migrate --purge-legacy.",
+      "expires": "1.1.0",
+      "sunset": "1.1.0",
+      "note": "Read-only zero runtime readers; the runtime never reads legacy-0.69/."
+    },
+    {
+      "id": "ptc-review-sanctioned-view",
+      "kind": "platform-exception",
+      "owner": "review row (G3)",
+      "reason": "PTC review uses the platform sanctioned review view (DCR-16b-1) until a public PTC review hook exists; no private platform internals.",
+      "expires": "1.2.0",
+      "note": "Not yet implemented (G3); registered here so the exception has one owner and one expiry before it ships."
+    }
+  ]
+}

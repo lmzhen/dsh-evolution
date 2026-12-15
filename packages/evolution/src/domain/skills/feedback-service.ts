@@ -193,7 +193,7 @@ export class FeedbackService {
     return {
       skillId,
       score,
-      warn: score !== null && score <= this.#threshold,
+      warn: score !== null && score < this.#threshold,
       positive: rec.positive,
       negative: rec.negative,
       ...(rec.lastNote === undefined ? {} : { lastNote: rec.lastNote }),
@@ -218,7 +218,7 @@ export class FeedbackService {
     const payload: FeedbackPayload = { skillId: input.skillId, problem, ...(note === undefined ? {} : { note }), source, at: now, feedbackId }
     const meta = {
       ...prior,
-      feedback_warn: score <= this.#threshold,
+      feedback_warn: score < this.#threshold,
       feedback_score: score,
       feedback_count: nextCount,
       feedback_last_at: now,

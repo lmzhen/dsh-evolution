@@ -1,0 +1,249 @@
+{
+  "version": 1,
+  "note": "Single generated-artifact registry (G03): 3 packages x 8 locale plugin-meta JSON + all/host bundle patches. Paths are family-relative (evolution/..., evolution-all/..., evolution-host/...). Freshness = gen.mjs --check re-renders and compares bytes; source = evolution/src/shared/capabilities.ts; family version = evolution/package.json.",
+  "familyVersion": "1.0.0",
+  "generators": [
+    {
+      "id": "gen",
+      "path": "scripts/gen.mjs",
+      "lines": 267,
+      "maxLines": 1000
+    }
+  ],
+  "entries": [
+    {
+      "path": "evolution/locale/zh.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "653c8414ee5bbbee7cf0d1db501250777f182b9f3d2b96183b4cf2d5d4c3589d",
+      "locCap": 200
+    },
+    {
+      "path": "evolution/locale/en.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "6dd2ffe9563ff7800bc86aca870f18c74c2e3ab8ac95b019139612b8da0dc764",
+      "locCap": 200
+    },
+    {
+      "path": "evolution/locale/ja.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "e24f70ccddcb06e29d1b5ecdd962496d84c1ff109ba8635a1f5d74b8611b5399",
+      "locCap": 200
+    },
+    {
+      "path": "evolution/locale/es.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "2e98597b6f7f09f10c8546b797d30428b35b46b6efa46ac2b6631136d1414ee6",
+      "locCap": 200
+    },
+    {
+      "path": "evolution/locale/fr.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "3c5ea51c1582327e0887c5b5728f75ec423b2c6023fb903cb12ee678fab69745",
+      "locCap": 200
+    },
+    {
+      "path": "evolution/locale/de.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "e476645cafce5cb26391679782c0230fba688b83af115cfcb3a2549b5632b61f",
+      "locCap": 200
+    },
+    {
+      "path": "evolution/locale/ru.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "3f5432f9aa9758d04847e368921e4adfaa9639900eedbf06da4895907aa09571",
+      "locCap": 200
+    },
+    {
+      "path": "evolution/locale/pt.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "21beeea7993b088d9ac7dbe635964e4a22f08a0cd0dc06ea55d56eaabc53bb79",
+      "locCap": 200
+    },
+    {
+      "path": "evolution-all/locale/zh.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "7912ddbba6921fa47702f88090efd7b74cba743654e1c79655a43d2219f01a03",
+      "locCap": 200
+    },
+    {
+      "path": "evolution-all/locale/en.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "34b54b728292fb926df79d83ddff5a68811c1b27f0efa90a2a938b0cad91c46e",
+      "locCap": 200
+    },
+    {
+      "path": "evolution-all/locale/ja.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "490b9424e951d0cd8e4f2088ff6ee62dc91aec50af02e5ed249ff9198de3049e",
+      "locCap": 200
+    },
+    {
+      "path": "evolution-all/locale/es.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "b6c82400d0bd26c6d679edd93e710fb6a99b1d4392c8fec03c0cb62fd774fad0",
+      "locCap": 200
+    },
+    {
+      "path": "evolution-all/locale/fr.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "e0f21dd89c31c57ad420807811ac4f696cbf072b56efc49b936d68cf4fcb962f",
+      "locCap": 200
+    },
+    {
+      "path": "evolution-all/locale/de.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "82aa5ce7bf504567cf206bb1252c4cea49c10d6772b30b0ed7c80332aa9bcf83",
+      "locCap": 200
+    },
+    {
+      "path": "evolution-all/locale/ru.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "abd0bdc58d2da4f144115666c9f244e8d4cf5771805ff891a2c635e06a7a0f0b",
+      "locCap": 200
+    },
+    {
+      "path": "evolution-all/locale/pt.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "72fbab0a06da43e0261c7f964ead1fab31d5c25ba530235bbac56b5db3e06858",
+      "locCap": 200
+    },
+    {
+      "path": "evolution-host/locale/zh.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "e0b0b8a1e877793a2de44c04f575ec281bd793ab6104cb55b0edc73c38f3e031",
+      "locCap": 200
+    },
+    {
+      "path": "evolution-host/locale/en.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "b3313ed55b3965d69d465a2625576a5b8ac1f356cc356d91e97c2a55796431e9",
+      "locCap": 200
+    },
+    {
+      "path": "evolution-host/locale/ja.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "2f340e33576f29045e12d7a776f65c37bb5cdbc9ce70fd823c98dd36f8d54e42",
+      "locCap": 200
+    },
+    {
+      "path": "evolution-host/locale/es.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "3459cb10887d841ad9e5958084225f4b195841c74185a03dc33b7e48027cd8bc",
+      "locCap": 200
+    },
+    {
+      "path": "evolution-host/locale/fr.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "6658df25ae16595a5cdad81438d20271a199ff3da49790818baa5583a14d1bad",
+      "locCap": 200
+    },
+    {
+      "path": "evolution-host/locale/de.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "9cff512bb9b0e0c66a29b25f7937ee322dbb28b6c5c018722d8840413bfda22e",
+      "locCap": 200
+    },
+    {
+      "path": "evolution-host/locale/ru.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "0fa6712bab2e35c3d3ef432a673a7c92f787b91275ecf3a1c1284f6c72c3463e",
+      "locCap": 200
+    },
+    {
+      "path": "evolution-host/locale/pt.json",
+      "kind": "locale",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "3ae7c7476bb698103d600432f8aabc655d8da41d12565823ae85eee8bfccfb3c",
+      "locCap": 200
+    },
+    {
+      "path": "evolution-all/cordis.patch.yml",
+      "kind": "bundle-patch",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "4bebbfa6a096afbae5d88c4a8a447fd68b2e7a7685ee7be0f60b33fb9c7747ef",
+      "locCap": 1000
+    },
+    {
+      "path": "evolution-host/cordis.patch.yml",
+      "kind": "bundle-patch",
+      "generator": "scripts/gen.mjs",
+      "source": "evolution/src/shared/capabilities.ts",
+      "sourceSha": "48ec8a69d2eddd9e92eaa4dbbba07736cfc6bbabb0d7574c40bd40b16719eb82",
+      "sha256": "37cc42d6c5108b9e53888728e63b89005efcc86e05d216ceded75868c85d7a56",
+      "locCap": 1000
+    }
+  ]
+}

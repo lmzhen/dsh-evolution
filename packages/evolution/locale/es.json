@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Entorno de ejecución de evolución de capacidades",
+    "description": "Base de ejecución para memoria, skills, revisión, aprobación, curación, merge y mantenimiento; los bundles all y host montan sus filas."
+  }
+}

@@ -1,28 +1,72 @@
-# Evolution 1.0 gate scripts (G1a minimal set)
+# Evolution 1.0 scripts: gates G01–G04 + build/gen scaffolding
 
 Gate implementation for `10 §5.5/§11`, `12 §6`, `18 §3.1`, the G1a exit prerequisites in
-`32 §7.3/§7.4` (R23), and the fixes for the 33 independent review findings **F1–F4**.
-Read-only over the measured tree: these scripts never edit source, home or git.
+`32 §7.3/§7.4` (R23), the 33 independent review findings **F1–F4**, and the G4 build/gen/overlay
+scaffolding: `gen` (24 locale + 2 bundle patches + registry), `build-lib`, `build-client`,
+`ci-overlay`, `inject-evolution-paths`, `prepare-release`, plus gates **G03** `verify-generated` and
+**G04** `verify-expiry`. The verify/gate scripts are read-only over the measured tree; the build/gen
+scripts write only generated artifacts, the overlay copy and `dist/` (never git/home).
 
 - Zero third-party **runtime** dependencies for the scripts themselves; Node >= 24.
 - `verify-budget` **requires** `typescript` for the function-budget AST scan (F2); no resolvable
   TS => `CANNOT-DECIDE` exit 2 (the former lexical fallback was removed; it missed object-property
   arrows, class-field arrows and regex `/}`). `verify-structure` uses its own strict lexical
   import parser and does not require TS.
-- G01/G02 are **initial-green (G1a)**; they become mandatory gates after the F1/F2 fixes land
-  (see `gates.json` `maturity` / purpose).
+- Implemented gate rows: **G01** `verify-budget`, **G02** `verify-structure`, **G03** `verify-generated`,
+  **G04** `verify-expiry`; G05–G12 stay PENDING until their runners exist.
 
 ## Commands
 
 ```powershell
+# gates (read-only)
 node packages/scripts/verify-budget.mjs [--root <flat|overlay|snapshot>] [--typescript <path>] [--json] [--json-out <path>]
 node packages/scripts/verify-structure.mjs [--root <...>] [--json] [--json-out <path>] [--list]
+node packages/scripts/verify-generated.mjs [--root <...>] [--json] [--json-out <path>]
+node packages/scripts/verify-expiry.mjs [--root <...>] [--version <x.y.z>] [--json] [--json-out <path>]
 node packages/scripts/run-gates.mjs [--root <...>] [--typescript <path>] [--json] [--json-out <path>]
-     [--lane local] [--only G01,G02] [--allow-pending] [--skip-tests] [--skip-doc-links]
+     [--lane local] [--only G01,G02,G03,G04] [--allow-pending] [--skip-tests] [--skip-doc-links]
 pnpm gates            # = node packages/scripts/run-gates.mjs (from the repo root)
 pnpm verify:budget
 pnpm verify:structure
+
+# build / generate (gen works in the flat repo and the overlay; build-* + prepare-release run in the overlay)
+node packages/scripts/gen.mjs [--family <dir>] [--root <tree>] [--check] [--json]
+node packages/scripts/ci-overlay.mjs --upstream <rc2-checkout> [--family packages] [--no-clean]
+node packages/scripts/inject-evolution-paths.mjs <upstream-tsconfig.base.json> [mirror-tsconfig]
+# in the overlay root (below): build-lib = gen -> tsc -b (3 projects) -> tsdown -> build-client
+node <overlay>/packages/evolution/scripts/build-lib.mjs [--root <overlay>] [--force]
+node <overlay>/packages/evolution/scripts/build-client.mjs [--root <overlay>] [package ...]
+node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 1.0.0 [--root <overlay>]
 ```
+
+### G4 build/gen (overlay)
+
+- `gen.mjs` reads `packages/evolution/src/shared/capabilities.ts` (runtime data, erasable TS; no
+  package-scope literal in `shared/`), derives the module names (`ui` → bare family root, `runtime` →
+  `/runtime`, else `/rows/<id>`), and writes 24 locale (`3 packages × 8 locales`), 2 bundle patches
+  (`evolution-all/cordis.patch.yml` 12 rows, `evolution-host/cordis.patch.yml` 8 rows) and the
+  registry `scripts/gen-registry.json` (family-relative paths, source/artifact sha256, `locCap`,
+  generator lines). `gen --check` re-renders artifacts + registry and compares bytes (exit 1 stale).
+  No TS/commands/tools/routes/DTO/docs code is generated.
+- `build-lib.mjs` runs in the overlay only (flat trees are refused with the overlay commands):
+  fresh `lib/`, `gen`, `tsc -b` on the 3 package projects, `tsdown` per package with entries derived
+  from `package.json#exports` (skips non-code + `./client`; missing not-yet-built sources are skipped
+  with a warning), then `build-client.mjs` wrapping `src/client/index.ts` into
+  `window.__ModuleLoader__.load({ id, factory })` at `lib/client.js` (loader externalizes react,
+  `@deepseek-ai/*`, zod, tanstack). `--force`/`EVOLUTION_BUILD_FORCE=1` forces tsc.
+- `ci-overlay.mjs` copies `packages/**` → `<upstream>/packages/evolution/{evolution,evolution-all,
+  evolution-host,scripts}`, injects the family alias block derived from package exports into the
+  upstream `tsconfig.base.json` (16 aliases with migrate; bare + runtime + 10 rows + client + migrate
+  + all + host), and ships `platform-line.json` to the upstream root.
+- `prepare-release.mjs` stages exactly the manifest `files` payload, rewrites the family scope
+  (`@deepseek-ai/dsh-evolution*` → `@lmzhen/dsh-evolution*`) and version (names, exact family pins,
+  `engines.dsh`, platform cohort range, `repository.directory`, patches, client wrapper id, lib text),
+  `npm pack`s 3 tarballs into `<family>/dist/` with `manifest.json` + `publish-order.json`, and audits
+  payload/exports/client/rows/locales/scope literals.
+- Local 1.0 evidence: overlay in `D:\dsh\_lab\evolution-1.0\g4-build\overlay`; build-lib exit 0
+  (`evolution/lib/{index,runtime,migrate,client,rows/*}.js` + chunks, all/host `lib/index.js`),
+  prepare-release audit 0 violations, and fresh isolated profiles install the real tarballs:
+  `--dump-config` composes all = 12 rows (incl. 1 bare root UI row), host = 8 rows (0 bare roots).
 
 `--root` accepts a flat worktree (`<root>/packages/evolution/{package.json,src,tests}`,
 `<root>/packages/scripts`) or an overlay (`<root>/packages/evolution/evolution/...`,
@@ -61,9 +105,12 @@ prints the verdict as `INCOMPLETE`, never `PASS`.
 
 `packages/scripts/gates.json` is the single registry: 12 rows `G01`–`G12` (fixed ids, `<=12`).
 - Implemented now: **G01** `verify-budget`, **G02** `verify-structure` (both `initial-green (G1a)`;
-  mandatory after F1/F2 fixes — 33 review).
-- PENDING (runner not built yet; see `pendingReason`): G03 generated, G04 expiry, G05 platform
-  contract, G06 parity, G07 mutations, G08–G11 release artifacts/published/tag/evidence, G12 review.
+  mandatory after F1/F2 fixes — 33 review), **G03** `verify-generated` (G4: single generator,
+  registry, 24 locale + 2 patches, freshness), **G04** `verify-expiry` (G4: single expiry registry,
+  5 kinds, migrator sunset 1.2.0, legacy window 1.1.0 reminder, PTC review exception 1.2.0,
+  zero waivers).
+- PENDING (runner not built yet; see `pendingReason`): G05 platform contract, G06 parity,
+  G07 mutations, G08–G11 release artifacts/published/tag/evidence, G12 review.
 - Lane steps (not gate rows): `tests` (`node --test` over `tests/**/*.test.ts`, reports real pass/fail)
   and `doc-links` (active docs relative Markdown links; PENDING while no docs exist). A failing
   step fails `run-gates`; PENDING steps keep the overall verdict incomplete.
@@ -80,7 +127,7 @@ Definition: **non-empty physical lines** (CRLF/LF split, at least one non-whites
 | single handwritten file | 600 | generated file / spec limits are 1,000 each |
 | functions | <=100; `apply*`/`rows/**` <=200; >=200 = 0; >=80 count <=30 | **TS AST only**; no TS => cannot-decide exit 2. Counts FunctionDeclaration, Method, Constructor, get/set, ArrowFunction, FunctionExpression (incl. object-property/class-field arrows). Name-based `apply*`/`rows/**` bucket. |
 | tests | 55,000 lines / 450 specs / spec <=1,000 / meta-gate tests 0 | `tests/**/*.ts`; actual spec/line/declared-test counts are always measured, never hardcoded; runtime pass/fail comes from `run-gates` |
-| generated | 30 files / 3,000 lines / file <=1,000 | **non-code only (F1)**: `src/generated/locale/<lang>.json`, `src/generated/**/*.patch.yml|yaml`, package `locale/<lang>.json`, `cordis.patch.yml`; any code/unknown extension => `GENERATED_CODE` (still counted in files/lines, never hidden by PENDING); absent => PENDING; completeness owned by pending G03 |
+| generated | 30 files / 3,000 lines / file <=1,000 | **non-code only (F1)**: `src/generated/locale/<lang>.json`, `src/generated/**/*.patch.yml|yaml`, package `locale/<lang>.json`, `cordis.patch.yml`; any code/unknown extension => `GENERATED_CODE` (still counted in files/lines, never hidden by PENDING); absent => PENDING; completeness owned by G03 |
 | scripts | 30 files / 8,000 lines | files = all regular files under scripts root; lines = code + JSON non-empty lines |
 | gates | 12 rows | `gates.json`; >12 is red; missing => cannot-decide |
 | docs | 80 md / 10,000 lines | active `docs/**/*.md` (archive excluded); absent => PENDING |
@@ -135,6 +182,33 @@ Rules (9):
 Extending for G4: add platform adapters' allowed `@deepseek-ai/*` packages to `PLATFORM_PACKAGES`
 and any new kernel public type modules to `DOMAIN_KERNEL_PUBLIC_TYPES` in `verify-structure.mjs`
 (deliberate, reviewable one-line changes); do not loosen the layer matrix.
+
+## G03 verify-generated
+
+Single generator `scripts/gen.mjs` (<=1,000 lines) + registry `scripts/gen-registry.json`. The
+generated set is exactly 24 locale (`evolution`, `evolution-all`, `evolution-host` × 8 locales
+`zh/en/ja/es/fr/de/ru/pt`) + 2 bundle patches (`evolution-all/cordis.patch.yml`,
+`evolution-host/cordis.patch.yml`); optional `schema-const` <=1. Registry paths are family-relative
+(layout-independent: `evolution/locale/<lang>.json`, `evolution-all/cordis.patch.yml`, ...); allowed
+kinds are `locale`, `bundle-patch`, `schema-const` (commands/tools/routes/docs/capability/tests are
+`GENERATED_KIND_FORBIDDEN`). Checks: single generator + line cap, registry field/shape validation,
+exactly 24 locale + 2 patches, artifact/source sha256 freshness, `gen.mjs --check` byte comparison
+(registry included), caps (<=30 files / <=3,000 lines / file <=1,000 / `locCap`), unregistered files
+on disk (`GENERATED_UNREGISTERED`), old `gen-*` gate rows/scripts (`OLD_GEN_GATE`/`GENERATOR_MULTIPLE`).
+Absent registry => CANNOT-DECIDE exit 2 (never PASS).
+
+## G04 verify-expiry
+
+Single registry `scripts/expiry-registry.json` (5 kinds: `waiver`, `compat-package`, `migrator`,
+`legacy-data-window`, `platform-exception`). Current entries: `migrate-home` (migrator, sunset/expires
+1.2.0), `legacy-0.69-readonly` (legacy-data-window, expires/sunset 1.1.0 → next-minor REMINDER, not a
+failure), `ptc-review-sanctioned-view` (platform-exception, expires 1.2.0; G3 pending, registered so
+the exception has one owner/expiry); zero waivers, zero compat packages. Rules: required
+id/kind/owner/reason/expires; `expires <= current` => `EXPIRED`; waiver at >=1.0.0 => `WAIVER_AT_1_0`;
+migrator sunset must be 1.2.0 and `expires >= sunset` else `MIGRATOR_SUNSET`; legacy window needs
+`sunset`; compat needs evidence; an `expiry`/`expires`/`sunset` key outside the registry (scripts/ or
+`packages/evolution/src/`, comments stripped) => `EXPIRY_SECOND_REGISTRY`; duplicate id. `--version`
+is a preview/test override only. Absent registry => CANNOT-DECIDE exit 2.
 
 ## 33-review fixes (F1–F4) and evidence
 

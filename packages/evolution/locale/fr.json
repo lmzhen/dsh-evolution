@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Runtime d’évolution des capacités",
+    "description": "Base d’exécution pour la mémoire, les skills, la revue, l’approbation, le curateur, la fusion et la maintenance ; les bundles all et host montent ses lignes."
+  }
+}

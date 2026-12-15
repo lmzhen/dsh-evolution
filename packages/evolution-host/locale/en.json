@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Automation only",
+    "description": "A lighter install: memory, skill library and background automation without model-facing tools or the workbench UI; use it on its own."
+  }
+}
