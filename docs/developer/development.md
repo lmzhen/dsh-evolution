@@ -15,7 +15,7 @@
 ## 测试
 
 ```powershell
-# 全量（当前树下 71 specs / 506 tests；Node 26.4.0 实测约 181s，Node 24.22.3 见验收台账）
+# 全量（当前树下 73 specs / 506 tests；Node 26.4.0 实测约 181s，Node 24.22.3 见验收台账）
 node --test "packages/evolution/tests/**/*.test.ts"
 # 只跑内核
 node --test packages/evolution/tests/kernel/*.test.ts
@@ -26,7 +26,7 @@ pnpm test
 - 测试目录：`tests/{kernel,platform,domain,review,merge,curator,ops,rows,client,migrate}`。测试只使用隔离临时 `DSH_HOME`/home，不读真实 home；fixture 在 `tests/**/fixtures` 或 `tests/fixtures`，不依赖 `process.cwd()` 的平铺假设（overlay 下也跑）。
 - 分类：不变量/内核（CAS、dirty/heal、外部编辑、symlink、单飞、锁残留、GC、备份/恢复/重建、崩溃点）、迁移（数据映射、备份/ACTIVATE/rollback、安全）、领域（codec、引用/改写、extract/restructure/consolidate、写策略、威胁、保护、记忆、反馈、健康、回放、学习图、搜索）、G3（review 执行器、merge golden/目标策略/撤销、curator 生命周期/consolidate、approval、maintenance）、行/工具（`skill_manage` 13 actions、`memory`、`skill_search`、`merge_stage`、`maintenance_probe`、确认、审批、事件/证据）、客户端（纯逻辑：store/落点/分页/错误本地化/文案）。
 - **测试不锁文案**：断言 `code`/`params`/退出码/结构/性质；不锁中文/英文文案，不锁易变数据行数。
-- 双 Node：改动后至少在当前 Node 跑全量；发布前需 Node 24.22.3 与 26.4.0 双绿并留日志（验收台账记录了两端结果；`35` 复核在 `636e04f3d` 上 497/497 双 Node；含 G8 修复的当前树 `6cb67a869` 已双 Node 506/506（Node26 ~104s，Node24 ~154s））。
+- 双 Node：改动后至少在当前 Node 跑全量；发布前需 Node 24.22.3 与 26.4.0 双绿并留日志（验收台账记录了两端结果；`35` 复核在 `636e04f3d` 上 497/497 双 Node；含 G8 修复的当前树 `6cb67a869` 已双 Node 517/517（Node26 ~104s，Node24 ~154s））。
 - 已知耗时：全量约 150–180s（Node 26.4.0，本机；与门禁并行时 181s）；G07 mutation 单跑约 60–96s、与测试并行时 173s、`35` 独立复核 164s；`run-gates` 的 tests 步骤超时默认 300s。
 
 ## 构建（overlay）
@@ -83,11 +83,11 @@ node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --
 | G05 | `verify-platform-contract` | implemented | 3 包 manifest/行/patch/client/exports/engines/cohort、公开 API 纪律、rc.2 冻结 anchors（默认 `verifiedAgainstSource:false`，只验冻结契约；G5 前用 `--platform <rc2 packages>` 对 live rc.2 重验并留档）、未接面报 DEFERRED |
 | G06 | `verify-parity` | implemented | 360 项 C1/C2 需求：29 命令、`/graph`、`/skill-domain`、5 工具、13 actions、2 路由 + 20 旧路由、32 旧行、12 namespace、41 开关、99 参数、extras、26 旧错误、3×8 locale、8 语 UI、44 E3、7 卡、5 tab、12 行。registry 冻结：`EXPECTED_REQUIREMENTS=360` + 需求 id 排序 sha256 固定；删/改需求而不同步常量即 `PARITY_REGISTRY_DRIFT`（exit 1，G8-1） |
 | G07 | `verify-mutations` | implemented | 29 个不变量变异锚（19 行为 + 10 门禁），在 OS 临时副本上运行、不改仓库；`--self-test` 验证坏锚/空操作会被判失败 |
-| G08 | `verify-release-artifacts` | PENDING | 发布阶段未到：无 1.0.0 tag CI/三 tarball/cohort 证据；runner 未建 |
-| G09 | `verify-published` | PENDING | 需 registry 发布 + fresh profile 安装；runner 未建 |
-| G10 | `verify-tag-evidence` | PENDING | 需 v1.0.0 tag + measured-commit 证据链；runner 未建 |
-| G11 | `verify-release-evidence` | PENDING | release-evidence schema v2（12 行台账、parity、迁移、fresh profile、真机、engines、tag、独立复核）；runner 未建 |
-| G12 | `verify-review` | PENDING | 非作者 7 轴独立复核记录；runner 未建 |
+| G08 | `verify-release-artifacts` | implemented（发布阶段） | 发布产物闭环：3 tarball + manifest/publish-order + scope/version/文件清单/exports/rows 12·8/bare 1·0/`lib/client.js`/locale/audit 0/sha；缺 dist → exit 2；旧 dist（pre-DCR）→ FAIL；lab rehearsal 正/负例 14 项 |
+| G09 | `verify-published` | implemented（发布阶段） | registry 字节=打包字节；fresh profile 3 包 all 12/host 8、host 不加载 client；未发布/缺 fresh → exit 2；本地 npm-layout registry 正/负例 10 项 |
+| G10 | `verify-tag-evidence` | implemented（发布阶段） | tag peel→commit、measured 是 tag 祖先、family diff 仅 evidence 白名单、receipt/readings 绑定；缺 tag/receipt → exit 2；git fixture 12 项；run-gates `--tag-receipt` 与 G12 区分 |
+| G11 | `verify-release-evidence` | implemented（发布阶段） | release-evidence schema v2（12 行 ledger、parity 0 blocked、迁移/真机记录、engines `^24.22.3 || >=26.4.0`、tag、复核、dist 绑定）；缺 → exit 2；fixture 6 项 |
+| G12 | `verify-review` | implemented（发布阶段） | 独立复核记录（reviewer∉authors、7 轴、逐项 criterion/verdict/evidence、非 md 报告）；缺 → exit 2；md 输入 → exit 3；fixture 7 项 |
 
 ```powershell
 node packages/scripts/run-gates.mjs [--root <tree>] [--typescript <path>] [--json] [--json-out <file>]

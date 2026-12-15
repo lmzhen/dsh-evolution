@@ -7,7 +7,7 @@
 12 个装载行 = 2 个装载行 + 10 个能力行：
 
 - 装载行：`runtime`（始终挂载，内部配置 `commands.enabled` 默认 true）、`ui`（仅 all；`mergePanel.enabled` 默认 true，仅隐藏合并视图，不关合并能力）。
-- 能力行：`memory`、`skills`、`review`、`approval`、`curator`、`merge`、`maintenance`（两种形态都挂）+ `skill-authoring`、`skill-search`、`skill-health`（仅 all；`skill-health` 出厂 `disabled:true`）。
+- 能力行：`memory`、`skills`、`review`、`evolution-approval`、`curator`、`merge`、`maintenance`（两种形态都挂；`evolution-approval` 是家族审批行，平台 base 另有 `approval` 行（`@deepseek-ai/dsh-user-approval`），两者不冲突，见 [migration.md](migration.md)）+ `skill-authoring`、`skill-search`、`skill-health`（仅 all；`skill-health` 出厂 `disabled:true`）。
 - all = 12 行（runtime + 10 能力 + ui）；host = 8 行（runtime + memory、skills、review、approval、curator、merge、maintenance）。
 - host 的 per-install 默认：`memory.modelTool=false`、`skills.catalog.enabled=false`，没有 UI 根行，因此不加载客户端；`skill-authoring`/`skill-search`/`skill-health`/`ui` 未挂载。
 - 每个行的 patch 都带 `disabled: !!js "!ctx.get('profileContext')"` 守卫（`skill-health` 是 `disabled: true`），非 profile 启动时行不会悬挂。
@@ -43,7 +43,7 @@
 
 ### 键路径规则
 
-运行时配置读取（`rows/row-kit.ts` 的 `liveConfigPort`）把带点的 key 拆成“行 id + 行内路径”：第一个 `.` 前是行 id（`runtime`、`memory`、`skills`、`skill-authoring`、`skill-search`、`review`、`approval`、`curator`、`merge`、`maintenance`、`ui`），其余段按嵌套对象读该行 live config。因此同一套 key 在 `/evolution params`、领域服务和 profile 行配置之间是一致的；平台 `configForms` 的 entry 是 `<bundle 包名>#<rowId>`，行内相对 key 就是去掉行 id 后的部分。
+运行时配置读取（`rows/row-kit.ts` 的 `liveConfigPort`）把带点的 key 拆成“行 id + 行内路径”：第一个 `.` 前是行 id（`runtime`、`memory`、`skills`、`skill-authoring`、`skill-search`、`review`、`evolution-approval`、`curator`、`merge`、`maintenance`、`ui`），其余段按嵌套对象读该行 live config。因此同一套 key 在 `/evolution params`、领域服务和 profile 行配置之间是一致的；平台 `configForms` 的 entry 是 `<bundle 包名>#<rowId>`，行内相对 key 就是去掉行 id 后的部分。
 
 | key | 行配置里对应位置 |
 |---|---|
@@ -57,7 +57,7 @@
 | `review.analyzers.feedback.enabled` / `.path` / `.qualityWarnThreshold` | `review` 行 config 的 `analyzers.feedback.*` |
 | `review.analyzers.learningGraph.enabled` / `review.analyzers.replay.enabled` / `.maxPlans` / `.weights` | `review` 行 config 的 `analyzers.learningGraph.*` / `analyzers.replay.*` |
 | `review.activity.enabled` / `.maxItems` | `review` 行 config 的 `activity.*` |
-| `evolution-approval.enabled` / `evolution-approval.stageForeground` / `evolution-approval.pendingTtlMs` / `evolution-approval.approvalConfirm` | `approval` 行 config 下的同名扁平字段 |
+| `evolution-approval.enabled` / `evolution-approval.stageForeground` / `evolution-approval.pendingTtlMs` / `evolution-approval.approvalConfirm` | `evolution-approval` 行 config 下的同名扁平字段 |
 | `curator.curatorIntervalHours` / `curator.staleAfterDays` / `curator.archiveAfterDays` / `curator.qualityWarnStaleAfterDays` / `curator.minIdleHours` / `curator.minIdleFailOpen` / `curator.llmReview` / `curator.curatorReviewMaxTokens` / `curator.curatorReviewTimeoutMs` / `curator.health*` / `curator.protectedSkillNames` / `curator.manageUnmanaged` / `curator.pruneBuiltins` / `curator.referencedSkillNames` / `curator.excludeSkillNames` / `curator.autoStart` / `curator.bootGraceSeconds` / `curator.curatorProvider` / `curator.curatorModel` / `curator.enabled` | `curator` 行 config 下的同名扁平字段（`enabled` 为行开关） |
 | `skill-authoring.skillContentChars` / `maxSkillFileBytes` / `maxSkillNameLength` / `maxDescriptionLength` / `descriptionStrict` / `citationPolicy` / `supportFileCharPolicy` / `skillWriteConfirm` / `skillWriteConfirmTimeoutSeconds` / `skillWriteSummaryChars` / `skillVersionKeep` / `archiveRetention` / `referenceRewrite` / `strictCrossSource` | `skill-authoring` 行 config 下的同名扁平字段 |
 | `skill-search.searchEnabled` / `mode` / `maxCards` / `tokenBudget` / `pinDomains` / `disableDomains` / `mapReferenceCwd` 等 | `skill-search` 行 config 下的同名扁平字段（多数 discovery 字段当前未接消费者） |
@@ -221,7 +221,7 @@
 
 - `EXTRA_CONFIG_META` 当前声明 26 个 1.0 目标 key，覆盖 C2 的 36 个 extra 字段（多对一或改名）：`review.threat.threatExemptLabels`、`skills.root`、`skill-authoring.skillWriteSummaryChars`、`review.reviewMaxRounds`、`review.reviewMaxToolCalls`、`curator.excludeSkillNames`，以及 20 个 `skill-search.*` 键（`featureEpoch`、`mode`、`searchEnabled`、`mapReferenceCwd`、`mapReferenceScope`、`generationProvider`、`generationModel`、`generationTimeoutMs`、`generationMaxTokens`、`generationAttempts`、`maxCards`、`tokenBudget`、`pinDomains`、`disableDomains`、`staleAfterHours`、`descriptionStaleAfterHours`、`workspacePolicy`、`scopePolicy`、`workspacePolicyPath`、`scopePolicyPath`）。
 - `RETIRED_CONFIG` 记录已退役键：`evolution-merge.mergeModelsRoot`（vendor 合并引擎移除，由确定性预筛 + golden 取代；迁移报告把旧目录留在 `legacy-0.69`）。
-- 现状口径：extras 目前是元数据声明 + 部分领域的 `ConfigPort` 读取（如 `skill-search.mode`、`searchEnabled`、`mapReferenceCwd`、`threatExemptLabels`）；**没有完整的 row Config schema 与消费者清单**，未接线的 discovery 生成/卡片/裁剪字段按默认值不产生行为（G4/G5 待补）。不把“声明存在”写成“功能已生效”。
+- 现状口径（DCR-G5-2）：7 个 E3 行（`evolution-approval`、`merge`、`skill-authoring`、`curator`、`maintenance`、`review`、`memory`）在 `src/platform/config-schema.ts` 导出 Cordis `Config` schema：44 个 E3 字段 `.volatile()`（与设置页 7 卡逐项一致）+ 35 个顶层非 E3 键（含嵌套 `analyzers.*`/`activity.*`/`files.*`/`threat.*` 旧别名）；7 行前缀内代码读取键 100% 覆盖，未知键保留；其余 5 行（`runtime`/`skills`/`skill-search`/`skill-health`/`ui`）无 `Config` schema（不出现于 `settings/describe`，经 profile 行配置/`--patch` 设置）。extras 仍是元数据声明 + 部分领域的 `ConfigPort` 读取（如 `skill-search.mode`、`searchEnabled`、`mapReferenceCwd`、`threatExemptLabels`）；36 extras 未全部有消费者，未接线的 discovery 生成/卡片/裁剪字段按默认值不产生行为（G4/G5 待补）。不把“声明存在”写成“功能已生效”。
 
 ## 44 个 E3 字段与 7 张设置卡
 
