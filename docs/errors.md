@@ -20,7 +20,7 @@ class EvolutionError extends Error {
 | 入口 | 失败形态 |
 |---|---|
 | `/evolution` 命令 | 成功/失败文本；失败为 `[CODE] {json params}`（如 `[NOT_IMPLEMENTED] {"command":"learn","reason":"..."}`），可附帮助提示 |
-| HTTP 路由 | 传输层错误用 404/405/413/400 + `{ok:false,error:{code,params}}`；op 级错误 HTTP 200 + `{ok:false,error}`；`error.code` 是 `ERROR_CODES ∪ API_ERROR_CODES` |
+| HTTP 路由 | 传输层错误用 404/405/413/400 + `{ok:false,error:{code,params}}`（真实宿主非 POST exact route 由平台层返回 404 plain，见 §HTTP 状态）；op 级错误 HTTP 200 + `{ok:false,error}`；`error.code` 是 `ERROR_CODES ∪ API_ERROR_CODES` |
 | 模型工具 | 抛 typed 错误对象（`code`/`params`）；`error.message` 仅供阅读；没有伪造的“成功但说明失败”结果（`search` 降级与 `memory` noop 是用成功形状明确标 `degraded`/`noop` 的例外） |
 | 迁移器 | `migration-report.json` 的 `error:{code,message,params?}` + 进程退出码；`status` 为 `failed`/`partial`/`dry-run`/`empty`/`already-migrated`/`success` |
 | `/evolution params --json`、`doctor --json` | 结构化报告，不含中文协议字段；错误仍走 `[CODE]` 文本 |
@@ -180,7 +180,7 @@ class EvolutionError extends Error {
 | 200 | op 失败（业务/参数/权限/NotFound 等） | `ERROR_CODES` 或 `API_ERROR_CODES`；如 `NOT_FOUND`、`BAD_REQUEST`、`SERVICE_UNAVAILABLE`、`NOT_IMPLEMENTED`、`PROPOSAL_*` |
 | 400 | body 缺失/读取失败/JSON 非法/形状错/`op` 缺失/`params` 非对象 | `BAD_REQUEST`（`params.reason`/`params.field`） |
 | 404 | 路径不是两条 exact 路由之一 | `NOT_FOUND{path}` |
-| 405 | 方法不是 POST | `METHOD_NOT_ALLOWED{method}`（响应头 `allow: POST`） |
+| 405 | 方法不是 POST（`routes.ts` 内分支；真实宿主平台 exact-fetch 只挂 POST，非 POST 先被平台返回 404 plain `not found`） | `METHOD_NOT_ALLOWED{method}`（响应头 `allow: POST`） |
 | 413 | 请求体超过 64 KiB（`content-length` 预检或流式累计） | `PAYLOAD_TOO_LARGE{limit}` |
 
 平台层（Host/Origin/凭据/owner）在 handler 前拒绝的 403/404 不经过家族错误 envelope。客户端对 `ok:false` 按 `error.code` 做 8 语本地化；未知码回退通用文案。

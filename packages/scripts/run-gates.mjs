@@ -6,6 +6,9 @@
  * Usage:
  *   node packages/scripts/run-gates.mjs [--root <tree>] [--typescript <path>] [--json] [--json-out <path>]
  *        [--lane <name>] [--only G01,G02] [--allow-pending] [--skip-tests] [--skip-doc-links] [--list]
+ *        [--dist <dir>] [--evidence <json>] [--receipt <json>] [--tag-receipt <json>] [--readings <json>]
+ *        [--tag <tag>] [--repo <dir>] [--registry-url <url> | --registry-dir <dir>]
+ *        [--fresh-evidence <json>] [--version <ver>] [--authors a,b]
  *
  * Semantics (DCR-GATE-02 / 18 §3.3, confirmed by Lead):
  *   - implemented rows are executed for real; exit 0 = PASS, 1 = FAIL, 2 = CANNOT-DECIDE,
@@ -29,6 +32,16 @@
  *     not relax either: parity stays incomplete until every C1/C2 registry item is implemented.
  *   - G07 (mutations): runs <=30 anchors on a throw-away copy in the OS temp dir (or --work <dir>;
  *     row timeout 360s); a non-killing anchor fails the row.
+ *   - G08–G12 (release gates, 18 §10): implemented runners; they NEVER fake a PASS. Release inputs are
+ *     forwarded per row (also via env: DSH_EVOLUTION_DIST, DSH_EVOLUTION_RELEASE_EVIDENCE,
+ *     DSH_EVOLUTION_REVIEW_RECEIPT, DSH_EVOLUTION_TAG_RECEIPT, DSH_EVOLUTION_HOST_READINGS,
+ *     DSH_EVOLUTION_RELEASE_TAG, DSH_EVOLUTION_REGISTRY_URL, DSH_EVOLUTION_FRESH_EVIDENCE):
+ *       G08: --dist, --evidence          G09: --dist, --version, --registry-url|--registry-dir, --fresh-evidence
+ *       G10: --tag, --repo, --dist, --tag-receipt (as --receipt), --readings
+ *       G11: --dist, --evidence, --tag   G12: --receipt (independent review record), --authors, --dist
+ *     With no release inputs G08–G12 exit 2 (CANNOT-DECIDE => row CANNOT-DECIDE, overall exit 2);
+ *     `--allow-pending` never relaxes CANNOT-DECIDE. `--receipt` is G12's review record;
+ *     G10's review-receipt.json is `--tag-receipt` (or the <dist>/review-receipt.json default).
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -131,13 +144,42 @@ function parseSummary(gateName, stdout) {
         violations: (parsed.violations ?? []).map((v) => ({ code: v.code, message: `${v.id}: ${v.message}` })),
       }
     }
+    if (['verify-release-artifacts', 'verify-published', 'verify-tag-evidence', 'verify-release-evidence', 'verify-review'].includes(gateName)) {
+      return {
+        verdict: parsed.exit === 0 ? 'PASS' : parsed.exit === 1 ? 'FAIL' : parsed.exit === 2 ? 'CANNOT-DECIDE' : 'CONTRACT',
+        release: releaseSummary(gateName, parsed),
+        rehearsal: parsed.rehearsal === true,
+        cannotDecide: parsed.cannotDecide ?? [],
+        violations: (parsed.violations ?? []).map((v) => ({ code: v.code, message: `${v.where ? `${v.where}: ` : ''}${v.message}` })),
+      }
+    }
     return { verdict: parsed.exit === 0 ? 'PASS' : parsed.exit === 1 ? 'FAIL' : parsed.exit === 2 ? 'CANNOT-DECIDE' : 'CONTRACT', violations: parsed.violations ?? [], pending: parsed.pending ?? [] }
   } catch {
     return null
   }
 }
 
-function runGate(row, root, scriptsDir, tsArg) {
+function releaseSummary(gateName, p) {
+  if (gateName === 'verify-release-artifacts') {
+    const pkgs = p.packages ?? []
+    return `dist=${p.dist ?? '?'}; ${pkgs.length}/3 tarballs; files ${pkgs.map((x) => x.fileCount ?? '?').join('/')}; rows all=${pkgs.find((x) => x.bareRoots === 1)?.rows ?? '?'}/host=${pkgs.find((x) => x.rows === 8)?.rows ?? '?'}`
+  }
+  if (gateName === 'verify-published') {
+    const reg = p.registry ?? {}
+    const published = (reg.packages ?? []).filter((x) => x.status === 'published').length
+    return `registry=${reg.mode}${reg.source ? `:${reg.source}` : ''}; ${published}/3 published bytes match=${(reg.packages ?? []).every((x) => x.matches === true)}; fresh=${p.fresh?.found === true ? `all=${p.fresh?.all?.rows ?? '?'}/host=${p.fresh?.host?.rows ?? '?'}` : 'missing'}`
+  }
+  if (gateName === 'verify-tag-evidence') {
+    return `tag=${p.tag} -> ${String(p.tagCommit ?? '?').slice(0, 9)}; measured=${String(p.measuredCommit ?? '?').slice(0, 9)}; evidence-only diff=${(p.diff?.changed ?? []).length} file(s)`
+  }
+  if (gateName === 'verify-release-evidence') {
+    const green = (p.ledger ?? []).filter((r) => r.verdict === 'pass' && r.exit === 0 && r.evidence).length
+    return `ledger ${green}/12; parity ${p.parity?.passed ?? '?'}/${p.parity?.total ?? '?'} blocked=${p.parity?.blocked ?? '?'}; dist=${p.dist ?? '?'}; review=${p.review?.reviewer ?? '?'}${p.rehearsal ? ' [REHEARSAL]' : ''}`
+  }
+  return `reviewer=${p.reviewer ?? '?'}; axes=${(p.axesCovered ?? []).length}/7; items=${(p.items ?? []).length}; verdict=${p.verdict ?? '?'}${p.rehearsal ? ' [REHEARSAL]' : ''}`
+}
+
+function runGate(row, root, scriptsDir, tsArg, extras) {
   const runnerPath = resolve(scriptsDir, row.runner)
   const started = Date.now()
   if (!existsSync(runnerPath)) {
@@ -146,6 +188,7 @@ function runGate(row, root, scriptsDir, tsArg) {
   const timeout = row.timeoutMs ?? 180000
   const args = [runnerPath, '--root', root, '--json']
   if (tsArg !== undefined) args.push('--typescript', tsArg)
+  if (Array.isArray(extras) && extras.length > 0) args.push(...extras)
   const res = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', timeout, maxBuffer: 64 * 1024 * 1024 })
   const ms = Date.now() - started
   const exit = res.status
@@ -243,6 +286,7 @@ function rowDetail(r) {
     return `— ${r.reason ?? 'cannot decide'}`
   }
   if (r.status === 'PASS') {
+    if (s?.release) return `— ${s.release}`
     if (s?.mutations) return `— ${s.mutations.killed}/${s.mutations.anchors} anchors killed in ${(s.mutations.totalMs / 1000).toFixed(1)}s`
     if (s?.parity) return `— ${s.parity.implemented} implemented, ${s.parity.deleted} deleted, ${s.parity.pending} pending, ${s.parity.violations} violation(s)`
     if (s?.anchors) return `— rc.2 anchors ${s.anchors.source} (${s.anchors.checks} live checks); rows ${s.rows?.all ?? '?'}/${s.rows?.host ?? '?'}; client envelope=${s.client?.envelope}`
@@ -292,6 +336,51 @@ function printReport(report) {
   else console.log(`overall: INCOMPLETE (cannot-decide; ${s.pending} pending, ${s.cannotDecide} cannot-decide); exit ${report.exit} — use --allow-pending for local dev exit 0`)
 }
 
+function releaseArgs(values, env) {
+  const envMap = {
+    dist: 'DSH_EVOLUTION_DIST', evidence: 'DSH_EVOLUTION_RELEASE_EVIDENCE', receipt: 'DSH_EVOLUTION_REVIEW_RECEIPT',
+    'tag-receipt': 'DSH_EVOLUTION_TAG_RECEIPT', readings: 'DSH_EVOLUTION_HOST_READINGS', tag: 'DSH_EVOLUTION_RELEASE_TAG',
+    'registry-url': 'DSH_EVOLUTION_REGISTRY_URL', 'fresh-evidence': 'DSH_EVOLUTION_FRESH_EVIDENCE',
+  }
+  const get = (k) => {
+    const v = values[k] ?? (envMap[k] ? env[envMap[k]] : undefined)
+    return typeof v === 'string' && v.trim() !== '' ? v : undefined
+  }
+  const add = (arr, key, val) => { if (val !== undefined) arr.push(`--${key}`, String(val)) }
+  const dist = get('dist')
+  const evidence = get('evidence')
+  const out = {}
+  const g08 = []
+  add(g08, 'dist', dist)
+  add(g08, 'evidence', evidence)
+  out.G08 = g08
+  const g09 = []
+  add(g09, 'dist', dist)
+  add(g09, 'version', values.version)
+  add(g09, 'registry-url', get('registry-url'))
+  add(g09, 'registry-dir', values['registry-dir'])
+  add(g09, 'fresh-evidence', get('fresh-evidence'))
+  out.G09 = g09
+  const g10 = []
+  add(g10, 'tag', get('tag'))
+  add(g10, 'repo', values.repo)
+  add(g10, 'dist', dist)
+  add(g10, 'receipt', get('tag-receipt'))
+  add(g10, 'readings', get('readings'))
+  out.G10 = g10
+  const g11 = []
+  add(g11, 'dist', dist)
+  add(g11, 'evidence', evidence)
+  add(g11, 'tag', get('tag'))
+  out.G11 = g11
+  const g12 = []
+  add(g12, 'receipt', get('receipt'))
+  add(g12, 'authors', values.authors)
+  add(g12, 'dist', dist)
+  out.G12 = g12
+  return out
+}
+
 function main() {
   const { values, flags } = parseCli(process.argv.slice(2))
   if (flags.has('help') || flags.has('h')) {
@@ -301,6 +390,7 @@ function main() {
     console.log('G05: set DSH_EVOLUTION_PLATFORM=<rc2 packages dir> to re-verify the frozen rc.2 anchors against a live rc.2 tree (default: frozen anchors; absent G3/G4-UI surfaces are printed as DEFERRED).')
     console.log('G06: PENDING parity requirements => CANNOT-DECIDE exit 2; partial surfaces / broken registry entries => FAIL exit 1; --allow-pending relaxes neither.')
     console.log('G07: 29 mutation anchors run on a temp copy under the OS temp dir (row timeout 360s; no repo writes).')
+    console.log('G08–G12 release gates: implemented runners, never fake PASS. Release inputs: --dist <dir>, --evidence <json> (G08/G11), --receipt <json> (G12 review record), --tag-receipt <json> (G10 review-receipt.json), --readings <json> (G10), --tag <tag> (G10/G11), --repo <dir> (G10), --registry-url <url> | --registry-dir <dir> (G09), --fresh-evidence <json> (G09), --version <ver> (G09), --authors a,b (G12). Env: DSH_EVOLUTION_DIST, DSH_EVOLUTION_RELEASE_EVIDENCE, DSH_EVOLUTION_REVIEW_RECEIPT, DSH_EVOLUTION_TAG_RECEIPT, DSH_EVOLUTION_HOST_READINGS, DSH_EVOLUTION_RELEASE_TAG, DSH_EVOLUTION_REGISTRY_URL, DSH_EVOLUTION_FRESH_EVIDENCE. No inputs => G08–G12 CANNOT-DECIDE exit 2 (--allow-pending never relaxes it).')
     return 0
   }
   const root = values.root ? resolve(values.root) : findRepoRoot(resolve(SCRIPTS_DIR, '..'))
@@ -331,12 +421,13 @@ function main() {
 
   const rows = []
   const steps = []
+  const relArgs = releaseArgs(values, process.env)
   for (const row of selected) {
     if (row.status !== 'implemented') {
       rows.push({ id: row.id, name: row.name, status: 'PENDING', exit: null, ms: null, reason: row.pendingReason ?? 'not implemented yet', summary: null })
       continue
     }
-    rows.push(runGate(row, root, regDir, tsArg))
+    rows.push(runGate(row, root, regDir, tsArg, relArgs[row.id]))
   }
 
   const skipSteps = filtered
@@ -378,6 +469,7 @@ function main() {
     layout: layout.layout,
     registry: relPosix(root, reg.path),
     filter: { only, lanes, allowPending, skipTests: flags.has('skip-tests'), skipDocLinks: flags.has('skip-doc-links'), typescript: tsArg ?? null, typescriptEnvSet: Boolean(process.env.DSH_EVOLUTION_TYPESCRIPT) },
+    releaseArgs: Object.fromEntries(Object.entries(relArgs).filter(([, v]) => v.length > 0)),
     rows,
     steps,
     summary: { rowsSelected: selected.length, implementedTotal: implementedRows, implementedPass, pending, fail, cannotDecide, contract: contractRows, skipped, stepsPass, stepsPending, stepsFail, stepsSkipped },

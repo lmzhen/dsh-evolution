@@ -1,11 +1,13 @@
-# Evolution 1.0 scripts: gates G01–G07 + build/gen scaffolding
+# Evolution 1.0 scripts: gates G01–G12 + build/gen scaffolding
 
 Gate implementation for `10 §5.5/§11/§6.12`, `12 §6`, `18 §3.1`, the G1a exit prerequisites in
 `32 §7.3/§7.4` (R23), the 33 independent review findings **F1–F4**, the G4 build/gen/overlay
 scaffolding: `gen` (24 locale + 2 bundle patches + registry), `build-lib`, `build-client`,
 `ci-overlay`, `inject-evolution-paths`, `prepare-release`, and gates **G01** `verify-budget`,
 **G02** `verify-structure`, **G03** `verify-generated`, **G04** `verify-expiry`,
-**G05** `verify-platform-contract`, **G06** `verify-parity`, **G07** `verify-mutations`.
+  **G05** `verify-platform-contract`, **G06** `verify-parity`, **G07** `verify-mutations`,
+  **G08** `verify-release-artifacts`, **G09** `verify-published`, **G10** `verify-tag-evidence`,
+  **G11** `verify-release-evidence`, **G12** `verify-review`.
 The verify/gate scripts are read-only over the measured tree; the build/gen scripts write only
 generated artifacts, the overlay copy and `dist/` (never git/home); G07 mutates only a throw-away
 copy under the OS temp dir (`--work`) and never the repo tree.
@@ -17,7 +19,10 @@ copy under the OS temp dir (`--work`) and never the repo tree.
   import parser and does not require TS.
 - Implemented gate rows: **G01** `verify-budget`, **G02** `verify-structure`, **G03** `verify-generated`,
   **G04** `verify-expiry`, **G05** `verify-platform-contract`, **G06** `verify-parity`,
-  **G07** `verify-mutations`; **G08–G12** stay PENDING (release phase not reached; see `pendingReason`).
+  **G07** `verify-mutations`, **G08** `verify-release-artifacts`, **G09** `verify-published`,
+  **G10** `verify-tag-evidence`, **G11** `verify-release-evidence`, **G12** `verify-review`
+  (the release rows are implemented runners but pre-release have no inputs => exit 2 CANNOT-DECIDE,
+  never PASS; see "G08–G12 release gates").
 
 ## Commands
 
@@ -30,8 +35,16 @@ node packages/scripts/verify-expiry.mjs [--root <...>] [--version <x.y.z>] [--js
 node packages/scripts/verify-platform-contract.mjs [--root <...>] [--platform <rc2-packages-dir>] [--json] [--json-out <path>]
 node packages/scripts/verify-parity.mjs [--root <...>] [--json] [--json-out <path>]
 node packages/scripts/verify-mutations.mjs [--root <...>] [--work <dir>] [--typescript <path>] [--anchors <json>] [--self-test] [--keep] [--list] [--json] [--json-out <path>]
+node packages/scripts/verify-release-artifacts.mjs [--root <...>] [--dist <dir>] [--evidence <json>] [--json] [--json-out <path>]
+node packages/scripts/verify-published.mjs [--root <...>] [--dist <dir>] [--version 1.0.0] [--registry-url <url> | --registry-dir <dir>] [--fresh-evidence <json>] [--json] [--json-out <path>]
+node packages/scripts/verify-tag-evidence.mjs [--root <...>] [--repo <dir>] [--tag v1.0.0] [--receipt <json>] [--readings <json>] [--dist <dir>] [--json] [--json-out <path>]
+node packages/scripts/verify-release-evidence.mjs [--root <...>] [--evidence <json>] [--dist <dir>] [--tag v1.0.0] [--json] [--json-out <path>]
+node packages/scripts/verify-review.mjs [--root <...>] [--receipt <json>] [--authors a,b] [--dist <dir>] [--json] [--json-out <path>]
 node packages/scripts/run-gates.mjs [--root <...>] [--typescript <path>] [--json] [--json-out <path>]
      [--lane local] [--only G01,G02,G03,G04] [--allow-pending] [--skip-tests] [--skip-doc-links]
+     [--dist <dir>] [--evidence <json>] [--receipt <json>] [--tag-receipt <json>] [--readings <json>]
+     [--tag <tag>] [--repo <dir>] [--registry-url <url> | --registry-dir <dir>]
+     [--fresh-evidence <json>] [--version <ver>] [--authors a,b]
 pnpm gates            # = node packages/scripts/run-gates.mjs (from the repo root)
 pnpm verify:budget
 pnpm verify:structure
@@ -128,8 +141,14 @@ prints the verdict as `INCOMPLETE`, never `PASS`.
   PENDING requirements keep it exit 2, partial surfaces / registry mismatches FAIL exit 1 — never a
   fake PASS), **G07** `verify-mutations` (29 invariant anchors on a temp copy, each must kill its
   anchored test/gate; no-op/bad anchors fail).
-- PENDING (release phase not reached; see `pendingReason`): G08 release artifacts, G09 published,
-  G10 tag evidence, G11 release evidence, G12 independent review.
+- Implemented with the G08–G12 release-gate work (18 §10; pre-release runtime state is
+  `CANNOT-DECIDE`/PENDING by input, **not** a fake PASS): **G08** `verify-release-artifacts`
+  (3-tarball artifact closure), **G09** `verify-published` (registry bytes + fresh registry
+  profile), **G10** `verify-tag-evidence` (tag↔measured commit↔evidence-only diff), **G11**
+  `verify-release-evidence` (schema v2 evidence, 12-row ledger, bound to dist), **G12**
+  `verify-review` (independent 7-axis review receipt). `pendingReason` documents what G6 must
+  supply. `run-gates --only G08..G12` with no inputs => 5×CANNOT-DECIDE, exit 2 (also with
+  `--allow-pending`).
 - Lane steps (not gate rows): `tests` (`node --test` over `tests/**/*.test.ts`, reports real pass/fail)
   and `doc-links` (active docs relative Markdown links; PENDING while no docs exist). A failing
   step fails `run-gates`; PENDING steps keep the overall verdict incomplete.
@@ -371,6 +390,91 @@ flat.
 - Timeout: `run-gates` row timeout is 360 s (observed ≈55–61 s on the G5 snapshot; up to ~115 s
   under heavy concurrent load); 19 behaviour anchors are targeted with `--test-name-pattern`
   (a full-spec run would be ~90 s for the test suite alone).
+
+## G08–G12 release gates (18 §10; schema v2; never a fake PASS)
+
+Common contract (`_lib/release-common.mjs` + the 5 runners): **no input => exit 2** (tag/registry/
+receipt/evidence/dist absent = pre-release PENDING); **present but wrong => exit 1**; unreadable
+JSON / bad harness invocation => exit 3. With no release inputs `run-gates --only G08..G12` reports
+5×`CANNOT-DECIDE`, exit 2; `--allow-pending` never relaxes it. Lab fixtures marked `rehearsal: true`
+are echoed as `[REHEARSAL FIXTURE — not a release record]`; they prove the validators are armed, not
+that 1.0 is released. Row plan/names come from `gate-common.ROW_NAMES`/`ALL_ROWS`/`HOST_ROWS` and
+`EXPORTS_WHITELIST` (DCR-G5-1: family approval row = `evolution-approval`; all 12 / host 8 unchanged).
+
+- **G08 `verify-release-artifacts`** — inputs `--dist <dir>` (default discovery `<root>/packages/
+  evolution/dist`, `<root>/packages/dist`, `<root>/dist`) + optional `--evidence <json>`. Verifies
+  exactly 3 tarballs (`@lmzhen/dsh-evolution`, `-all`, `-host` 1.0.0; no extra/old 19-package
+  tarballs), `manifest.json` (schema/scope/version/platformLine vs `platform-line.json`/audit.
+  violations===0/publishOrder), `publish-order.json`, per-tarball sha256+size, tar listing (no dirs/
+  dupes/forbidden payload; all/host exactly 12 files), extracted `package.json` (name/version/
+  `engines.dsh`/`engines.node`/`repository.directory`/16-key exports/`files` patterns/8 locales valid
+  JSON/no `workspace:`/no old `@deepseek-ai` or `@lmzhen/dsh-evolution-*` family names), base
+  `dsh.client` + `lib/client.js` `window.__ModuleLoader__.load(` envelope + export targets, all=12
+  rows (1 bare root) vs host=8 rows (0 bare root) from `cordis.patch.yml`; `--evidence` binds the
+  release-evidence package sha/bytes to the manifest. No dist/manifest => exit 2.
+- **G09 `verify-published`** — inputs `--dist`, `--version 1.0.0`, `--registry-dir <dir>` (local
+  npm-layout fixture: `<dir>/<@scope/name>/<version>.json` + `dist.tarball`) **or** `--registry-url
+  <url>` (live: `<url>/<encoded-name>/<version>` + `dist.tarball`, 10 s timeout), `--fresh-evidence
+  <json>` (default `<dist>/fresh-profile.json`). Neither registry input => exit 2 (no publish is
+  attempted by this gate). All 3 absent => exit 2 (unpublished); some published + some absent =>
+  FAIL; registry tarball sha256/bytes != packed dist tarball or `dist.integrity`/`dist.shasum`
+  mismatch => FAIL. Fresh profile shape: `{source:'registry', freshHome:true, version, packages:[3],
+  all:{boot:'pass',rows:12,bareRoots:1,loadsClient:true,rowIds?}, host:{boot:'pass',rows:8,
+  bareRoots:0,loadsClient:false,rowIds?}}`; missing evidence => exit 2; old home/source, missing
+  rows, wrong rowIds or host `loadsClient:true` => FAIL. `--registry-url http://127.0.0.1:9` is the
+  unreachable => exit 2 control.
+- **G10 `verify-tag-evidence`** — inputs `--repo` (default root), `--tag v1.0.0`, `--receipt <json>`
+  (default `<dist>/review-receipt.json`, `<root>/dist|evidence|<root>/`), `--readings <json>` (same
+  lookup for `host-readings.json`), `--dist`. Missing tag/receipt/readings or non-git tree => exit 2.
+  Peel tag → commit (annotated/lightweight recorded); `readings.commit` = measured commit (40-hex,
+  in repo); `receipt.tree` = `measured^{tree}`; measured is an ancestor of the tag commit and the
+  tag commit is not the measured commit (tag = measured + evidence commit); `git diff --name-only
+  measured..tag` may touch only `review-receipt.json`/`host-readings.json`/
+  `release-evidence-rehearsal.json` at repo root or under `dist/`, `evidence/`, `.release-evidence/`,
+  `release-evidence/`; receipt/readings `tag` fields (when present) must equal `--tag`.
+- **G11 `verify-release-evidence`** — inputs `--evidence <json>` + `--dist <dir>` + `--tag v1.0.0`.
+  The evidence is not its own witness: the 3 package `tarballSha256`/`tarballBytes` are compared to
+  the **recomputed** sha/bytes of the actual `--dist` tarballs and to `manifest.json`; missing
+  evidence or missing dist binding => exit 2 (never PASS). Schema v2: `schemaVersion:2, version:
+  '1.0.0', tag, measuredCommit, tagCommit(!= measured), evidenceOnlyDiff:true, engines (must equal
+  source `engines.node`, DCR-BUILD-10 `^24.22.3 || >=26.4.0`), authors[], packages[3],
+  gateLedger (12 rows: array of `{id:'G01'..'G12'|name, verdict:'pass', exit:0, evidence}` or an
+  object keyed by gate id/name; missing/extra/duplicate/failed => FAIL), parity `{assertionsSha,
+  total, passed==total, blocked:0, deletionsUnmapped:0}` (+ `implemented+equivalent+deleted==total`
+  when present), migration `{dryRun,commit,rollback,reportPath,countsMatch,hashMatch,
+  unresolvedExplicit}` all true, freshProfile `{source:'registry', freshHome:true, packages[3],
+  allBoot:'pass', hostBoot:'pass', hostLoadsClient:false}` (+ optional rows 12/8, bare roots 1/0),
+  realMachine `{desktop,web}` each `{nodeVersion, result:'pass', artifacts[]}` with nodeVersion
+  satisfying engines, review `{reviewer, independent:true, verdict:'pass', covers[7 axes]}` with
+  reviewer ∉ authors. `rehearsal:true` fixtures are labelled in the report.
+- **G12 `verify-review`** — inputs `--receipt <json>` (default discovery `<dist>/review-record.json`,
+  `<root>/dist|evidence|<root>/`), optional `--authors a,b`. The existing Round 8 report is **not**
+  accepted (markdown => contract exit 3; no default receipt => exit 2). Receipt: `{reviewer,
+  authors[], independent:true, date, verdict:'pass', covers[7], items[{axis, criterion,
+  verdict:'pass', evidence}]}`; reviewer ∉ authors/`--authors`, all 7 axes (budget/structure/parity/
+  platform-contract/migration/real-machine/release) in `covers` and each with ≥1 item; every item
+  has criterion + pass + non-empty evidence ref. Missing/author/failed/evidence-less => FAIL.
+
+**run-gates forwarding** (also env): `--dist`→G08/G09/G10/G11 (env `DSH_EVOLUTION_DIST`);
+`--evidence`→G08/G11 (`DSH_EVOLUTION_RELEASE_EVIDENCE`); `--receipt`→**G12** review record
+(`DSH_EVOLUTION_REVIEW_RECEIPT`); `--tag-receipt`→**G10** `review-receipt.json`
+(`DSH_EVOLUTION_TAG_RECEIPT`); `--readings`→G10 (`DSH_EVOLUTION_HOST_READINGS`); `--tag`→G10/G11
+(`DSH_EVOLUTION_RELEASE_TAG`); `--repo`→G10; `--registry-url`/`--registry-dir` + `--fresh-evidence`
+(`DSH_EVOLUTION_REGISTRY_URL`/`DSH_EVOLUTION_FRESH_EVIDENCE`) + `--version`→G09; `--authors`→G12.
+The report echoes the forwarded `releaseArgs`; the per-row `summary.release` is a short line.
+
+**Pre-release state & how G6 flips it green**: with no inputs G08–G12 are CANNOT-DECIDE (exit 2);
+`gates.json` `pendingReason` lists the missing release inputs. G6 sequence: rebuild overlay + run
+`prepare-release` (post-DCR-G5-1 dist) → G08 PASS; tag `v1.0.0` on the evidence commit with
+`review-receipt.json`+`host-readings.json` → G10 PASS; publish 3 packages (user approval) + fresh
+registry profile install → G09 PASS; assemble schema-v2 `release-evidence.json` from the 12-row
+`run-gates` output + migration/fresh/desktop+Web logs + independent review → G11 PASS; write the
+real independent `review-record.json` → G12 PASS. **DCR-G5-1 note**: the existing d648 dist is
+pre-rename (`approval` row) and G08 now rejects it (`TARBALL_EXPORTS`/`TARBALL_PATCH_ROWS`); lab
+positive fixtures use a row-renamed rehearsal dist (`dist-dcr`, manifest sha recomputed) and a
+rehearsal evidence/review set; see `D:\dsh\_lab\evolution-1.0\g8-gates\notes.md` and
+`out-fixtures.txt` (52/52 cases), `out-g08-*`, `out-g09-*`, `out-g10-*`, `out-g11-*`, `out-g12-*`,
+`out-rg-g08-g12-*`.
 
 ## 33-review fixes (F1–F4) and evidence
 

@@ -420,7 +420,8 @@ function checkRowsAndBundles(familyRoot, caps, add) {
       if (name !== 'evolution-ui') add('ROW_NAME', rel, `UI root row name must be "evolution-ui"; got ${String(name)}`)
       if (inject === null || inject.length !== 0) add('ROW_INJECT', rel, 'UI root row exports inject = [] (host half has no dependencies)')
     } else {
-      if (name !== `evolution-${id}`) add('ROW_NAME', rel, `row name must be "evolution-${id}"; got ${String(name)}`)
+      const wantName = id.startsWith('evolution-') ? id : `evolution-${id}`
+      if (name !== wantName) add('ROW_NAME', rel, `row name must be "${wantName}"; got ${String(name)}`)
       const wantInject = id === 'runtime' ? ['configEditor'] : ['evolution']
       if (inject === null || !sameJson(inject, wantInject)) add('ROW_INJECT', rel, `inject must be ${JSON.stringify(wantInject)}; got ${JSON.stringify(inject)}`)
     }
@@ -490,7 +491,7 @@ function checkClient(root, familyRoot, layout, add) {
     const rel = `evolution/src/client/${relPosix(clientDir, abs)}`
     const ctext = stripComments(readFileSync(abs, 'utf8'))
     const ccode = stripStrings(ctext)
-    if (!/(^|\/)i18n\/catalog\.[^/]+\.ts$/.test(rel) && /\bfetch\s*\(|XMLHttpRequest/.test(ccode)) add('CLIENT_RAW_FETCH', rel, 'client must use the shared request helper, not raw fetch/XMLHttpRequest')
+    if (rel !== 'evolution/src/client/transport-browser.ts' && !/(^|\/)i18n\/catalog\.[^/]+\.ts$/.test(rel) && /\bfetch\s*\(|XMLHttpRequest/.test(ccode)) add('CLIENT_RAW_FETCH', rel, 'client must use the shared request helper, not raw fetch/XMLHttpRequest (sole exception: transport-browser.ts, DCR-G4-5)')
     for (const edge of parseModuleReferences(readFileSync(abs, 'utf8'), rel).edges) {
       const { specifier } = edge
       if (specifier.startsWith('@deepseek-ai/')) {
@@ -558,7 +559,7 @@ function checkStatic(root, familyRoot, layout, add) {
     if (/\bconfigForms\b/.test(code) && !inPlatform && !inClient) add('CONFIGFORMS_OUTSIDE_PLATFORM', rel, 'configForms is read through the platform/ port or the public client seat only')
     if (/settings\.yaml/.test(text) && mod !== 'migrate') add('SETTINGS_LEGACY_READ', rel, 'settings.yaml is migration input only (migrate/)')
     if (/\b(?:PARAM_EXPOSURE|PARAM_NAMESPACES|PARAM_ALIASES)\b/.test(text) && mod !== 'migrate') add('SECOND_PARAM_REGISTRY', rel, 'second hand-written parameter table outside migrate/')
-    if (inClient && /\bfetch\s*\(|XMLHttpRequest/.test(code)) add('CLIENT_RAW_FETCH', rel, 'client must use the shared request helper (requestJson/requestRaw), not raw fetch')
+    if (inClient && rel !== 'client/transport-browser.ts' && /\bfetch\s*\(|XMLHttpRequest/.test(code)) add('CLIENT_RAW_FETCH', rel, 'client must use the shared request helper (requestJson/requestRaw), not raw fetch; sole exception: client/transport-browser.ts (DCR-G4-5)')
   }
   // platform seams: required now vs conditional on presence (G3/G4-UI surfaces are deferred, not claimed)
   const platDir = join(srcRoot, 'platform')

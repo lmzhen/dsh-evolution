@@ -43,7 +43,7 @@
 - 命令名小写化；位置参数与 `--flag` 可混排；值型 flag 支持 `--to=v3`、`--to v3`；未知 flag、布尔 flag 带 `=` 值、缺值分别得到 `BAD_REQUEST`（`reason` 为 `unknown-flag`/`missing-value`）或缺失位置参数时的 `unknown-subcommand`。
 - 双引号可把一段文本合成一个 token（旧 `restructure` 标题形式保留）；路径/文本中的引号不保留。
 - 声明中 `skill pin`/`skill unpin` 的 `<name>` 在表里标可选，但实现要求非空：缺 name 返回 `[BAD_REQUEST] {command:'skill pin', field:'name', reason:'required'}`。
-- `approve`/`reject`/`release` 的 `<id>` 缺省传空串，由 op 层返回 `BAD_REQUEST{field:'id',reason:'required'}`。
+- `approve`/`reject`/`release` 的 `<id>` 在解析层是位置参数：`/evolution approve`（缺 id）实测返回 `BAD_REQUEST {command:'/evolution', reason:'unknown-subcommand', name:'approve'}`（不是 op 层缺字段错误）；带 id 的 `/evolution approve <id>`/`/evolution release <id>` 正常进入 op 层。
 
 ### `merge` 子命令
 
@@ -97,7 +97,7 @@
 { "ok": false, "error": { "code": "NOT_FOUND", "params": { "skillId": "release-gate" } } }
 ```
 
-- 路径错误 `404 NOT_FOUND{path}`；方法非 POST `405 METHOD_NOT_ALLOWED{method}`（带 `allow: POST`）；响应 `content-type: application/json; charset=utf-8`、`cache-control: no-store`。
+- 路径错误 `404 NOT_FOUND{path}`；方法非 POST：平台 exact-fetch 只注册 POST，真实宿主上非 POST 请求由平台层返回 `404` plain `not found`（`routes.ts` 自身保留 `405 METHOD_NOT_ALLOWED{method}`+`allow: POST` 分支，但真实宿主未到达；见 [errors.md](errors.md)）；响应 `content-type: application/json; charset=utf-8`、`cache-control: no-store`。
 - 请求体上限 **64 KiB**（`API_LIMITS.maxBodyBytes`）：`content-length` 预检 + 流式累计，超限 `413 PAYLOAD_TOO_LARGE{limit}`；非 JSON/形状错 `400 BAD_REQUEST`（`reason: body-missing|body-read-failed|json-invalid|body-shape`；`op` 缺失 `field: op, reason: required`；`params` 非对象 `field: params, reason: object-required`）。
 - 请求 `Content-Type` 不作强制校验（同源信任；`text/plain` + JSON body 仍进入 op 分发，G8-9 记录）；响应固定 `application/json; charset=utf-8`。
 - `op` 未知：查询 `UNKNOWN_OP`、命令 `UNKNOWN_OP`（`params:{op}`）；HTTP 状态仍为 200。

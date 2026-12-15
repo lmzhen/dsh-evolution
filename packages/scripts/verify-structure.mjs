@@ -102,7 +102,7 @@ const PLATFORM_KERNEL_ALLOW = {
 }
 
 /** @deepseek-ai/* packages allowed as platform value imports (extend explicitly when G4 adapters land). */
-const PLATFORM_PACKAGES = new Set(['@deepseek-ai/dsh-atomic-write'])
+const PLATFORM_PACKAGES = new Set(['@deepseek-ai/dsh-atomic-write', '@deepseek-ai/schemastery']) // DCR-G5-2: row Config schemas are a platform seam (platform/config-schema.ts)
 const DOMAIN_BARE = new Set(['yaml', 'minisearch'])
 const CLIENT_BARE = new Set(['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom/client'])
 const DOMAIN_NODE_DENY = new Set([
