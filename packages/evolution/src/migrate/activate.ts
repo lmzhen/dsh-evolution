@@ -1,7 +1,7 @@
 /** ACTIVATE handshake + crash-safe activation/resume/pre-active rollback/verify (22 §9, 24 R3, 26 §2.4). Order: checkpoint staging → write ACTIVATE(manifest) → move legacy → rename → rebuild(+stat) → B tx active → cleanup; open() rejects half-done states; --resume finishes idempotently and never recomputes legacy moves after rename. */
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, renameSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { foreignKeyCheck, openHomeDb, quickCheck, type HomeDb } from '../kernel/db.ts'
 import { newTxId } from '../kernel/ids.ts'
 import { HomeReader } from '../kernel/read.ts'
@@ -12,8 +12,8 @@ import { EvolutionError } from '../shared/errors.ts'
 import { INTERNAL_TMP_PREFIX, INTERNAL_TRASH_PREFIX, type HomePaths } from '../shared/paths.ts'
 import { atomicWriteFile, diskPathFor, readDiskState } from '../shared/materialize.ts'
 import { copyTree, dirNames, moveTree, readJsonOrNull, readTextOrNull, removePath, sha256File, statKind, walkFiles, writeTextAtomic } from './fsutil.ts'
-import type { LegacyMove } from './legacy.ts'
-import { stagingPaths } from './paths.ts'
+import { buildLegacyPlan, isLegalMove, type LegacyMove } from './legacy.ts'
+import { stagingPaths, type MigrateRoots } from './paths.ts'
 import type { CheckEntry, MigrateCrashPoint } from './model.ts'
 
 export class MigrationCrashError extends Error {
@@ -29,6 +29,11 @@ export interface ActivateResult extends FinishResult { steps: string[]; legacy: 
 export interface RollbackResult { ok: boolean; rolledBack: boolean; reason?: string; actions: string[]; restored: string[]; conflicts: string[] }
 export interface VerifyResult { ok: boolean; checks: CheckEntry[]; counts: Record<string, number>; legacyExists: boolean; residue: boolean; state: string | null; fingerprint: string | null }
 
+const normPath = (p: string): string => { const r = resolve(p); return process.platform === 'win32' ? r.toLowerCase() : r }
+function symlinkFree(path: string): boolean {
+  let cur = resolve(path)
+  for (;;) { if (statKind(cur) === 'symlink') return false; const parent = dirname(cur); if (parent === cur) return true; cur = parent }
+}
 const step = (o: ActivateOptions, name: string): void => { o.onStep?.(name) }
 function crash(o: ActivateOptions, point: MigrateCrashPoint): void { if (o.crashAt === point) throw new MigrationCrashError(point) }
 const objOf = (text: string | null): Record<string, unknown> | null => { if (text === null) return null; try { const v = JSON.parse(text) as unknown; return typeof v === 'object' && v !== null && !Array.isArray(v) ? v as Record<string, unknown> : null } catch { return null } }
@@ -57,25 +62,40 @@ function removeZeroWal(dbFile: string): void {
   }
 }
 
-export function validateActivate(paths: HomePaths): { ok: boolean; marker: ActivateMarker | null; reason?: string } {
-  const sp = stagingPaths(paths), parsed = readJsonOrNull(sp.activate)
-  if (readTextOrNull(sp.activate) === null) return { ok: false, marker: null, reason: 'activate-missing' }
-  if (parsed === null || !parsed.ok || typeof parsed.value !== 'object' || parsed.value === null) return { ok: false, marker: null, reason: 'activate-unreadable' }
+/** Validate ACTIVATE: fields, staging sha/state/rev, and the manifest against the legacy-move allowlist + pending moves (fail-closed). */
+export function validateActivate(paths: HomePaths, roots: MigrateRoots): { ok: boolean; marker: ActivateMarker | null; reason?: string } {
+  const sp = stagingPaths(paths), parsed = readJsonOrNull(sp.activate), bad = (reason: string) => ({ ok: false, marker: null, reason })
+  if (readTextOrNull(sp.activate) === null) return bad('activate-missing')
+  if (parsed === null || !parsed.ok || typeof parsed.value !== 'object' || parsed.value === null) return bad('activate-unreadable')
   const m = parsed.value as Partial<ActivateMarker>
-  if (typeof m.migrationId !== 'string' || m.migrationId === '') return { ok: false, marker: null, reason: 'activate-fields:migrationId' }
-  if (typeof m.stagingSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(m.stagingSha256)) return { ok: false, marker: null, reason: 'activate-fields:stagingSha256' }
-  if (typeof m.rev !== 'number' || !Number.isInteger(m.rev) || m.rev < 0 || m.schema !== 1 || typeof m.timestamp !== 'string' || m.timestamp === '') return { ok: false, marker: null, reason: 'activate-fields:rev-or-schema' }
-  if (!Array.isArray(m.manifest) || m.manifest.some((x) => typeof x !== 'object' || x === null || typeof (x as LegacyMove).from !== 'string' || typeof (x as LegacyMove).to !== 'string' || !['move', 'copy'].includes((x as LegacyMove).mode))) return { ok: false, marker: null, reason: 'activate-fields:manifest' }
-  if (statKind(sp.stagingDb) !== 'file') return { ok: false, marker: null, reason: 'staging-missing' }
-  if (sha256File(sp.stagingDb) !== m.stagingSha256) return { ok: false, marker: null, reason: 'staging-sha-mismatch' }
+  if (typeof m.migrationId !== 'string' || m.migrationId === '') return bad('activate-fields:migrationId')
+  if (typeof m.stagingSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(m.stagingSha256)) return bad('activate-fields:stagingSha256')
+  if (typeof m.rev !== 'number' || !Number.isInteger(m.rev) || m.rev < 0 || m.schema !== 1 || typeof m.timestamp !== 'string' || m.timestamp === '') return bad('activate-fields:rev-or-schema')
+  if (!Array.isArray(m.manifest)) return bad('activate-fields:manifest')
+  const current = buildLegacyPlan(roots), key = (x: LegacyMove): string => `${normPath(x.from)}|${normPath(x.to)}|${x.mode}`, pending = new Set(current.map(key)), seen = new Set<string>()
+  for (const raw of m.manifest) {
+    if (typeof raw !== 'object' || raw === null) return bad('activate-fields:manifest')
+    const item = raw as Partial<LegacyMove>
+    if (typeof item.from !== 'string' || typeof item.to !== 'string' || (item.mode !== 'move' && item.mode !== 'copy') || typeof item.kind !== 'string' || typeof item.reason !== 'string') return bad('activate-fields:manifest')
+    const move = item as LegacyMove, k = key(move)
+    if (seen.has(k)) return bad('activate-manifest-duplicate')
+    if (!isLegalMove(roots, move)) return bad('activate-manifest-illegal')
+    if (!symlinkFree(move.from) || !symlinkFree(move.to)) return bad('activate-manifest-symlink')
+    if (!pending.has(k) && statKind(move.to) === 'absent') return bad('activate-manifest-unexpected')
+    seen.add(k)
+  }
+  for (const c of current) if (!seen.has(key(c))) return bad('activate-manifest-missing')
+  if (m.legacyRoot !== undefined && normPath(String(m.legacyRoot)) !== normPath(paths.legacyRoot)) return bad('activate-fields:legacyRoot')
+  if (statKind(sp.stagingDb) !== 'file') return bad('staging-missing')
+  if (sha256File(sp.stagingDb) !== m.stagingSha256) return bad('staging-sha-mismatch')
   let db: HomeDb | null = null
   try {
     db = openHomeDb(sp.stagingDb)
     const r = new HomeReader(db.db)
-    if (r.getMeta('migration.state') !== 'ready') return { ok: false, marker: null, reason: `staging-state:${String(r.getMeta('migration.state'))}` }
-    if (r.revision() !== m.rev) return { ok: false, marker: null, reason: 'activate-fields:rev-mismatch' }
-    if (!quickCheck(db.db).ok) return { ok: false, marker: null, reason: 'staging-quick-check' }
-  } catch (e) { return { ok: false, marker: null, reason: `staging-unreadable:${e instanceof Error ? e.message : String(e)}` } } finally { try { db?.close() } catch { /* ignore */ } }
+    if (r.getMeta('migration.state') !== 'ready') return bad(`staging-state:${String(r.getMeta('migration.state'))}`)
+    if (r.revision() !== m.rev) return bad('activate-fields:rev-mismatch')
+    if (!quickCheck(db.db).ok) return bad('staging-quick-check')
+  } catch (e) { return bad(`staging-unreadable:${e instanceof Error ? e.message : String(e)}`) } finally { try { db?.close() } catch { /* ignore */ } }
   return { ok: true, marker: m as ActivateMarker }
 }
 
@@ -206,9 +226,9 @@ export function activateStaged(paths: HomePaths, legacyPlan: LegacyMove[], opts:
   return { ...finishActivation(paths, opts, { migrationId: marker.migrationId, fingerprint: marker.sourceFingerprint }), steps: ['checkpoint-staging', 'write-ACTIVATE', 'move-legacy', 'rename-home-db', 'rebuild-materialized', 'write-active', 'cleanup'], legacy }
 }
 
-/** Resume any half-done state; `{needsFull:true}` when staging is unusable and a fresh migration should restart. */
-export function resumeActivation(paths: HomePaths, legacyPlan: LegacyMove[] | null, opts: ActivateOptions = {}): { needsFull?: boolean; phase: string; result?: ActivateResult } {
-  const sp = stagingPaths(paths), st = inspectMigration(paths)
+/** Resume any half-done state; `{needsFull:true}` when staging is unusable and a fresh migration should restart. A tampered/invalid ACTIVATE fails closed (`MIGRATION_STAGING_INVALID` + `failClosed`) without moving anything. */
+export function resumeActivation(roots: MigrateRoots, legacyPlan: LegacyMove[] | null, opts: ActivateOptions = {}): { needsFull?: boolean; phase: string; result?: ActivateResult } {
+  const paths = roots.paths, sp = stagingPaths(paths), st = inspectMigration(paths)
   if (st.homeDbExists) {
     if (st.homeDbError !== null) throw new EvolutionError('HOME_DB_CORRUPT', st.homeDbError)
     if (st.homeDbState === 'active') {
@@ -221,8 +241,8 @@ export function resumeActivation(paths: HomePaths, legacyPlan: LegacyMove[] | nu
   if (!st.stagingExists) return { needsFull: true, phase: 'nothing' }
   let marker: ActivateMarker
   if (st.activateExists) {
-    const v = validateActivate(paths)
-    if (!v.ok || v.marker === null) return { needsFull: true, phase: `invalid-activate:${v.reason ?? 'unknown'}` }
+    const v = validateActivate(paths, roots)
+    if (!v.ok || v.marker === null) throw new EvolutionError('MIGRATION_STAGING_INVALID', { reason: `activate-invalid:${v.reason ?? 'unknown'}`, failClosed: true })
     marker = v.marker
     checkpointStaging(sp.stagingDb); removeZeroWal(sp.stagingDb)
   } else {

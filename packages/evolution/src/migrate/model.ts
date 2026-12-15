@@ -3,8 +3,15 @@ import { prepareContent, sha256Hex } from '../shared/content.ts'
 import { isEventType, type EventType } from '../shared/events.ts'
 import { EvolutionError } from '../shared/errors.ts'
 import { LIMITS } from '../shared/limits.ts'
-import { parseLogicalPath, type PathKind } from '../shared/paths.ts'
+import { isWithin, parseLogicalPath, type PathKind } from '../shared/paths.ts'
 import type { Actor, ProposalStatus, RunStatus } from '../kernel/plan.ts'
+import { posixRel } from './fsutil.ts'
+import type { MigrateRoots } from './paths.ts'
+import type { OldGeneration, StoreV2Read } from './store-v2.ts'
+
+/** Shared import context for the per-domain importers; `labelFor` = `<DSH_HOME>`-relative when inside. */
+export interface ImportContext { roots: MigrateRoots; store: StoreV2Read; generation: OldGeneration; b: PlanBuilder; now: number; data: any[] }
+export function labelFor(ctx: ImportContext, abs: string): string { return isWithin(ctx.roots.dshHome, abs) ? posixRel(ctx.roots.dshHome, abs) : abs }
 
 export type MigrationMode = 'dry-run' | 'commit' | 'resume'
 export type MigrationStatus = 'success' | 'partial' | 'failed' | 'dry-run' | 'already-migrated' | 'empty'
@@ -15,14 +22,10 @@ export type MigrationReport = Record<string, any> & { status: MigrationStatus; d
 export interface CheckEntry { name: string; ok: boolean; expected?: unknown; actual?: unknown; detail?: string }
 export interface NoteEntry { code: string; subject: string; detail?: string; legacyPath?: string; action?: string }
 
-export interface PlanContent { hash: string; kind: string; text: string | null; bytes: Uint8Array | null; size: number }
-export interface PlanPath { path: string; kind: PathKind; skillId: string | null; hash: string; mode: number; source: string }
-export interface PlanEvent { type: EventType; at: number; payload: Record<string, unknown>; preferredSeq?: number }
-export interface PlanArtifact { id: string; kind: string; hash: string; createdAt: number; meta: Record<string, unknown> }
-export interface PlanProposal { proposalId: string; kind: string; planJson: string | null; applicable: boolean; reportArtifactId: string | null; status: ProposalStatus; createdAt: number; reason: string | null }
-export interface PlanRun { runId: string; kind: string; key: string; ownerInstance: string; ownerPid: number; status: RunStatus; leaseExpiresAt: number; stageDir: string | null; result: Record<string, unknown> | null; createdAt: number; updatedAt: number }
-export interface PlanUsage { key: string; window: string; count: number; meta: unknown }
-export interface PlanMeta { key: string; value: string }
+export interface PlanContent { hash: string; kind: string; text: string | null; bytes: Uint8Array | null; size: number }; export interface PlanPath { path: string; kind: PathKind; skillId: string | null; hash: string; mode: number; source: string }
+export interface PlanEvent { type: EventType; at: number; payload: Record<string, unknown>; preferredSeq?: number }; export interface PlanArtifact { id: string; kind: string; hash: string; createdAt: number; meta: Record<string, unknown> }
+export interface PlanProposal { proposalId: string; kind: string; planJson: string | null; applicable: boolean; reportArtifactId: string | null; status: ProposalStatus; createdAt: number; reason: string | null }; export interface PlanRun { runId: string; kind: string; key: string; ownerInstance: string; ownerPid: number; status: RunStatus; leaseExpiresAt: number; stageDir: string | null; result: Record<string, unknown> | null; createdAt: number; updatedAt: number }
+export interface PlanUsage { key: string; window: string; count: number; meta: unknown }; export interface PlanMeta { key: string; value: string }
 export interface MigrationPlan {
   contents: PlanContent[]; paths: PlanPath[]; events: PlanEvent[]; artifacts: PlanArtifact[]; proposals: PlanProposal[]; runs: PlanRun[]; usages: PlanUsage[]; metas: PlanMeta[]
   counts: Record<string, any>; checks: CheckEntry[]; rows: any[]; settings: any[]; data: any[]; divergences: any[]; unresolved: any[]; conflicts: any[]; unmapped: any[]; notes: NoteEntry[]; hashes: Record<string, string>; legacyMap: Record<string, any>; profile: Record<string, any>; source: Record<string, any>
@@ -131,5 +134,6 @@ export class PlanBuilder {
 }
 
 export function emptyCounts(): Record<string, any> {
-  return { skills: 0, skillFiles: 0, skillMarkers: 0, archivedSkills: 0, historyBlobs: 0, historyIndexes: 0, mutations: 0, usageRecords: 0, memoryFiles: 0, events: 0, eventsArchived: 0, shadowEvents: 0, activityItems: 0, activityReviews: 0, reports: 0, extractProposals: 0, curatorReports: 0, mergeReports: 0, runs: 0, runMeta: 0, mergeRows: 0, approvalPending: 0, approvalExecuted: 0, unitJournals: { skills: 0, unitsSkill: 0, merge: 0 }, unitSnapshots: {}, leases: 0, droppedLocks: 0, legacyMoved: 0, legacyBytes: 0, contentRows: 0, pathRows: 0, eventsStored: 0, artifacts: 0, proposals: 0, usageRows: 0, metaRows: 0, legacyMapEntries: 0 }
+  const z = ['skills', 'skillFiles', 'skillMarkers', 'archivedSkills', 'historyBlobs', 'historyIndexes', 'mutations', 'usageRecords', 'memoryFiles', 'events', 'eventsArchived', 'shadowEvents', 'activityItems', 'activityReviews', 'reports', 'extractProposals', 'curatorReports', 'mergeReports', 'runs', 'runMeta', 'mergeRows', 'approvalPending', 'approvalExecuted', 'leases', 'droppedLocks', 'legacyMoved', 'legacyBytes', 'contentRows', 'pathRows', 'eventsStored', 'artifacts', 'proposals', 'usageRows', 'metaRows', 'legacyMapEntries']
+  return { ...Object.fromEntries(z.map((k) => [k, 0])), unitJournals: { skills: 0, unitsSkill: 0, merge: 0 }, unitSnapshots: {} }
 }

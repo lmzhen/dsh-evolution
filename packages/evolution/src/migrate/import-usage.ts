@@ -1,7 +1,7 @@
 /** Usage + curator-suppressed import (C3 A10/A11; 28 §6.6A; DCR-C3-01): store-v2 domain wins, old file fills gaps; `count` = use_count; `meta_json` = old record verbatim. */
 import { sha256Hex } from '../shared/content.ts'
 import { domainText } from './store-v2.ts'
-import type { ImportContext } from './ctx.ts'
+import type { ImportContext } from './model.ts'
 import { readTextOrNull } from './fsutil.ts'
 
 const isRec = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)

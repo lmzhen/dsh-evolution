@@ -135,7 +135,7 @@ test('backup-only crash: resume reuses the complete backup instead of creating a
     assert.equal(res.report.status, 'success')
     assert.equal(readdirSync(backupRoot).length, 1)
     assert.equal(readFileSync(join(backupRoot, readdirSync(backupRoot)[0]!, 'BACKUP_COMPLETE'), 'utf8'), first)
-    assert.equal(verifyBackup(join(backupRoot, readdirSync(backupRoot)[0]!)).ok, true)
+    assert.equal(verifyBackup(join(backupRoot, readdirSync(backupRoot)[0]!), resolveMigrateRoots({ dshHome: f.dshHome })).ok, true)
   } finally {
     f.cleanup()
   }
@@ -182,8 +182,8 @@ test('rollback from backup restores the old home; tampered backup is refused', a
     const res = await migrateHome({ dshHome: f.dshHome, mode: 'commit' })
     assert.equal(res.report.status, 'success')
     const backupDir = String(res.report.backup.dir)
-    assert.equal(verifyBackup(backupDir).ok, true)
     const roots = resolveMigrateRoots({ dshHome: f.dshHome })
+    assert.equal(verifyBackup(backupDir, roots).ok, true)
     const rb = rollbackFromBackup(roots, backupDir, Date.now())
     assert.equal(rb.ok, true, rb.error)
     assert.ok(rb.reportPath !== null && existsSync(rb.reportPath))
@@ -201,7 +201,7 @@ test('rollback from backup restores the old home; tampered backup is refused', a
     assert.equal(st.code, 'HOME_NOT_MIGRATED')
     // tamper a backup file → verification refuses and rollback leaves the home alone
     writeFileSync(join(backupDir, 'evolution', 'events.json'), '{"tampered":true}')
-    assert.equal(verifyBackup(backupDir).ok, false)
+    assert.equal(verifyBackup(backupDir, roots).ok, false)
     const refused = rollbackFromBackup(roots, backupDir, Date.now())
     assert.equal(refused.ok, false)
     assert.ok((refused.error ?? '').includes('backup verification failed'))

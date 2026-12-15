@@ -2,7 +2,7 @@
 import { join } from 'node:path'
 import { sha256Hex } from '../shared/content.ts'
 import { domainText } from './store-v2.ts'
-import { labelFor, type ImportContext } from './ctx.ts'
+import { labelFor, type ImportContext } from './model.ts'
 import { decodeUtf8, dirNames, fileMode, readBytesOrNull, statKind } from './fsutil.ts'
 
 const FILES = [

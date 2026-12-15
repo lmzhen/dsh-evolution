@@ -122,7 +122,7 @@ export async function migrateHome(opts: MigrateOptions = {}): Promise<MigrationR
       if (state.homeDbState === 'ready') {
         if (!resume) return failReport(roots, startedAt, Object.assign(new Error('migration activation is unfinished; run `migrate home --resume`'), { code: 'MIGRATION_REQUIRED', params: { state: 'ready' } }), dryRun, resume, opts.reportPath, null)
         return await locked(roots, opts, async () => {
-          const r = resumeActivation(paths, null, { ...(opts.crashAt === undefined ? {} : { crashAt: opts.crashAt }), ...(opts.onStep === undefined ? {} : { onStep: opts.onStep }) })
+          const r = resumeActivation(roots, null, { ...(opts.crashAt === undefined ? {} : { crashAt: opts.crashAt }), ...(opts.onStep === undefined ? {} : { onStep: opts.onStep }) })
           if (r.result === undefined) return failReport(roots, startedAt, Object.assign(new Error('nothing to resume'), { code: 'MIGRATION_STAGING_INVALID' }), dryRun, resume, opts.reportPath, null)
           return dbResult(roots, startedAt, { dryRun: false, resume: true, status: 'success', ...(opts.reportPath === undefined ? {} : { reportPath: opts.reportPath }) })
         })
@@ -157,11 +157,12 @@ async function runMigration(roots: MigrateRoots, opts: MigrateOptions, built: Re
     const st = inspectMigration(paths)
     if (st.stagingExists || st.activateExists) {
       try {
-        const r = resumeActivation(paths, buildLegacyPlan(roots), { ...(opts.crashAt === undefined ? {} : { crashAt: opts.crashAt }), ...(opts.onStep === undefined ? {} : { onStep: opts.onStep }) })
+        const r = resumeActivation(roots, buildLegacyPlan(roots), { ...(opts.crashAt === undefined ? {} : { crashAt: opts.crashAt }), ...(opts.onStep === undefined ? {} : { onStep: opts.onStep }) })
         if (r.result !== undefined) return dbResult(roots, startedAt, { dryRun: false, resume: true, status: 'success', ...(opts.reportPath === undefined ? {} : { reportPath: opts.reportPath }) })
         cleanupMigrationResidue(paths)
       } catch (e) {
         if (e instanceof MigrationCrashError) throw e
+        if ((e as { params?: { failClosed?: boolean } }).params?.failClosed === true) throw e // tampered ACTIVATE: refuse, zero moves
         if (inspectMigration(paths).homeDbExists) throw e
         cleanupMigrationResidue(paths)
       }

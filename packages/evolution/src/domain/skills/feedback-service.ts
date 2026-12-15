@@ -108,17 +108,36 @@ function payloadOf(ev: EventRecord): FeedbackPayload | null {
 function foldEvents(events: readonly EventRecord[]): Map<string, FeedbackRecordView> {
   const bySkill = new Map<string, FeedbackRecordView>()
   for (const ev of events) {
+    let skillId: string
+    let positive: boolean
+    let note: string | undefined
+    let at: number
     const p = payloadOf(ev)
-    if (!p) continue
-    const rec = bySkill.get(p.skillId) ?? { skillId: p.skillId, positive: 0, negative: 0, notes: [] }
-    rec.negative++
-    if (typeof p.note === 'string' && p.note.length > 0) {
-      rec.lastNote = p.note
-      rec.notes.push({ at: p.at, note: p.note })
+    if (p) {
+      skillId = p.skillId
+      positive = false
+      note = p.note
+      at = p.at
+    } else {
+      // G2 legacy `feedback` events (migrated as `legacy.record`): old payload `{target, kind, rating, note?}`.
+      const lp = ev.payload
+      if (ev.type !== 'legacy.record' || lp.legacyType !== 'feedback' || lp.kind !== 'skill' || typeof lp.target !== 'string') continue
+      if (lp.rating !== 'positive' && lp.rating !== 'negative') continue
+      skillId = lp.target
+      positive = lp.rating === 'positive'
+      note = typeof lp.note === 'string' ? lp.note : undefined
+      at = typeof lp.at === 'number' ? lp.at : ev.at
+    }
+    const rec = bySkill.get(skillId) ?? { skillId, positive: 0, negative: 0, notes: [] }
+    if (positive) rec.positive++
+    else rec.negative++
+    if (typeof note === 'string' && note.length > 0) {
+      rec.lastNote = note
+      rec.notes.push({ at, note })
       if (rec.notes.length > MAX_FEEDBACK_NOTES) rec.notes.shift()
     }
-    if (rec.lastAt === undefined || p.at >= rec.lastAt) rec.lastAt = p.at
-    bySkill.set(p.skillId, rec)
+    if (rec.lastAt === undefined || at >= rec.lastAt) rec.lastAt = at
+    bySkill.set(skillId, rec)
   }
   return bySkill
 }
@@ -141,7 +160,7 @@ export class FeedbackService {
   }
 
   #events(): EventRecord[] {
-    return this.#home.read((rd) => rd.listEvents({ types: ['feedback.recorded'], limit: 5000 }))
+    return this.#home.read((rd) => rd.listEvents({ types: ['feedback.recorded', 'legacy.record'], limit: 5000 }))
   }
 
   #usageRecord(skillId: string): { rev: number | null; meta: Record<string, unknown> } | null {
@@ -213,7 +232,7 @@ export class FeedbackService {
     const existing = this.#usageRecord(input.skillId)
     const prior = existing?.meta ?? {}
     const total = this.aggregate(input.skillId)[0]!
-    const nextCount = (typeof prior.feedback_count === 'number' && Number.isFinite(prior.feedback_count) ? prior.feedback_count : total.negative) + 1
+    const nextCount = Math.max(typeof prior.feedback_count === 'number' && Number.isFinite(prior.feedback_count) ? prior.feedback_count : 0, total.negative) + 1
     const score = (total.positive - nextCount) / (total.positive + nextCount)
     const payload: FeedbackPayload = { skillId: input.skillId, problem, ...(note === undefined ? {} : { note }), source, at: now, feedbackId }
     const meta = {

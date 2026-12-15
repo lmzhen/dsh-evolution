@@ -86,3 +86,40 @@ test('feedback-service: review.analyzers.feedback.enabled=false -> FEEDBACK_UNAV
     await f.close()
   }
 })
+
+test('feedback-service: migrated legacy feedback events fold into quality; reviewText prefers all over legacy usage (G2-4)', async () => {
+  const f = await makeFixture()
+  try {
+    await seedWrite(f, 'skills/demo/SKILL.md', skillMd('demo', 'body'))
+    await f.home.state({ kind: 'usage.bump', actor: USER, usage: [{ key: 'skill:demo', window: 'legacy', meta: { view_count: 7, feedback_warn: false } }] })
+    await f.home.state({ kind: 'usage.bump', actor: USER, usage: [{ key: 'skill:demo', window: 'all', meta: { view_count: 3 } }] })
+    const text = f.skill.reviewText()
+    assert.ok(text.includes('view:3'), text)
+    assert.ok(!text.includes('view:7'), text)
+    await f.home.state({
+      kind: 'feedback.record', actor: USER,
+      events: [{ type: 'legacy.record', payload: { legacyType: 'feedback', legacySeq: 1, at: 1_700_000_000_000, target: 'demo', kind: 'skill', rating: 'negative', note: 'old note' } }],
+    })
+    const svc = new FeedbackService(f.home, { config: f.host.config, now: f.host.now })
+    const q = svc.quality('demo')
+    assert.equal(q.negative, 1)
+    assert.equal(q.score, -1)
+    assert.equal(q.warn, true)
+    assert.equal(q.lastNote, 'old note')
+    assert.equal(svc.aggregate('demo')[0]!.notes[0]!.note, 'old note')
+    // a session-kind legacy feedback event is not folded into a skill's quality
+    await f.home.state({
+      kind: 'feedback.record', actor: USER,
+      events: [{ type: 'legacy.record', payload: { legacyType: 'feedback', legacySeq: 2, at: 1_700_000_000_001, target: 'demo', kind: 'session', rating: 'negative' } }],
+    })
+    assert.equal(svc.quality('demo').negative, 1)
+    // New record continues the legacy count in usage meta.
+    const r = await svc.record({ skillId: 'demo', problem: 'wrong', actor: USER })
+    assert.equal(r.quality.negative, 2)
+    const meta = f.home.read((rd) => rd.getUsage({ prefix: 'skill:demo' }).find((u) => u.window === 'all')!.meta as Record<string, unknown>)
+    assert.equal(meta.feedback_count, 2)
+    assert.equal(meta.feedback_warn, true)
+  } finally {
+    await f.close()
+  }
+})

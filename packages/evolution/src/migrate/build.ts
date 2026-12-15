@@ -3,9 +3,9 @@ import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { newMigrationId } from '../kernel/ids.ts'
 import { sha256Hex } from '../shared/content.ts'
-import { buildLegacyPlan, type LegacyMove } from './legacy.ts'
-import { labelFor, type ImportContext } from './ctx.ts'
-import { dirNames, fileNames, isProcessAlive, readJsonOrNull, walkFiles } from './fsutil.ts'
+import { buildLegacyPlan, isPlatformForeign, type LegacyMove } from './legacy.ts'
+import { labelFor, type ImportContext } from './model.ts'
+import { dirNames, fileNames, isProcessAlive, readJsonOrNull, statKind, walkFiles } from './fsutil.ts'
 import { importAudit } from './import-audit.ts'
 import { importMemory } from './import-memory.ts'
 import { importMerge } from './import-merge.ts'
@@ -88,15 +88,19 @@ function importAll(ctx: ImportContext, roots: MigrateRoots): void {
   importState(ctx)
   importMerge(ctx)
   importAudit(ctx)
-  for (const name of dirNames(roots.evolutionHome)) if (name === 'session-query.db' || name.startsWith('session-query.db-')) {
-    b.p.counts.platformForeignSkipped = Number(b.p.counts.platformForeignSkipped ?? 0) + 1
-    ctx.data.push({ legacyPath: labelFor(ctx, join(roots.evolutionHome, name)), target: 'dropped(foreign:platform)', action: 'dropped', count: 1 })
+  for (const [p, why] of [[roots.oldRoots.domainMapPath, 'domain-map'], [roots.oldRoots.projectionJournalPath, 'projection-journal'], [roots.oldRoots.viewSnapshotsPath, 'view-snapshots'], [join(roots.evolutionHome, '.root-migration.json'), 'root-migration'], [join(roots.skillsRoot, '.root-migration.json'), 'root-migration']] as const) if (statKind(p) === 'file') { b.p.hashes[labelFor(ctx, p)] = sha256Hex(readFileSync(p)); ctx.data.push({ legacyPath: labelFor(ctx, p), target: 'legacy-0.69(archived; not imported)', action: 'archived', count: 1 }); b.note('legacy-file-archived', why, 'derived cache/marker archived in legacy-0.69 only; not imported into 1.0 state (DCR-MIG-10)', labelFor(ctx, p)) }
+  for (const name of dirNames(roots.evolutionHome)) if (isPlatformForeign(name)) {
+    const p = join(roots.evolutionHome, name)
+    b.p.counts.platformForeignKept = Number(b.p.counts.platformForeignKept ?? 0) + 1
+    ctx.data.push({ legacyPath: labelFor(ctx, p), target: 'kept(platform-native)', action: 'kept', count: 1 })
+    b.note('platform-foreign-skipped', name, 'platform-native file stays in place: not migrated, not moved to legacy-0.69, not backed up (C3 F01)', labelFor(ctx, p))
   }
   for (const name of dirNames(join(roots.dshHome, 'storages'))) if (name !== 'evolution.json') ctx.data.push({ legacyPath: `storages/${name}`, target: 'dropped(foreign:platform)', action: 'dropped', count: 1 })
 }
 
 function finalize(ctx: ImportContext, fp: string, legacyPlan: LegacyMove[]): void {
   const b = ctx.b, p = b.p
+  p.data = ctx.data
   p.counts.legacyPlanItems = legacyPlan.length
   const legacyMap = {
     schemaVersion: 1, sourceFingerprint: fp, legacyPaths: ctx.data, historyBlobs: p.legacyMap.historyBlobs ?? {},

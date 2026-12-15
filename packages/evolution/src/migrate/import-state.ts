@@ -4,7 +4,7 @@ import { sha256Hex } from '../shared/content.ts'
 import { serializePlan, validatePlanShape } from '../kernel/plan.ts'
 import { applyMemoryBatch, memoryFileFor, memoryLogicalPath, type MemoryOperation, type MemoryTarget } from '../domain/memory/memory-model.ts'
 import { domainText } from './store-v2.ts'
-import { labelFor, type ImportContext } from './ctx.ts'
+import { labelFor, type ImportContext } from './model.ts'
 import { decodeUtf8, readBytesOrNull, readJsonOrNull, readTextOrNull, statKind } from './fsutil.ts'
 import { clip, toMs } from './model.ts'
 
@@ -183,22 +183,6 @@ function importJobDebts(ctx: ImportContext): void {
   if (n > 0) { b.p.counts.jobDebts = n; ctx.data.push({ legacyPath: 'store-v2:jobDebts', target: 'meta(job.debt:*)+event', action: 'imported', count: n }) }
 }
 
-function importDiscovery(ctx: ImportContext): void {
-  const b = ctx.b, r = ctx.roots.oldRoots
-  const defs = [{ domain: 'domainMap', path: r.domainMapPath, label: 'domain-map.json', kind: 'discovery-domain-map', cache: false }, { domain: 'projectionJournal', path: r.projectionJournalPath, label: 'projection-journal.json', kind: 'discovery-projection-journal', cache: false }, { domain: 'viewSnapshots', path: r.viewSnapshotsPath, label: 'view-snapshots.json', kind: 'discovery-view-snapshots', cache: true }] as const
-  for (const d of defs) {
-    const diskText = readTextOrNull(d.path), diskLabel = labelFor(ctx, d.path)
-    if (diskText !== null) b.p.hashes[diskLabel] = sha256Hex(diskText)
-    const domainValue = ctx.store.active ? domainText(ctx.store.domains, d.domain) : null, text = domainValue ?? diskText
-    if (text === null) continue
-    if (domainValue !== null && diskText !== null && diskText !== domainValue) b.divergence(d.label, `domain=${domainValue.length} chars`, `disk=${diskText.length} chars`, 'domain-wins; stale file archived')
-    if (d.cache) { b.artifact(d.kind, text, ctx.now, { rebuildable: true, legacyPath: diskLabel }); b.note('view-snapshots-dropped', d.label, 'view snapshots are a rebuildable cache (C3 D16); archived as artifact, not state', diskLabel); ctx.data.push({ legacyPath: diskLabel, target: 'artifact(cache)/legacy-0.69', action: 'dropped', count: 1 }); continue }
-    const artifactId = b.artifact(d.kind, text, ctx.now, { legacyPath: diskLabel })
-    b.record(d.label === 'domain-map.json' ? 'discovery.domain-map' : 'discovery.projection-journal', { artifactId, chars: text.length }, ctx.now)
-    ctx.data.push({ legacyPath: diskLabel, target: 'artifact+event', action: 'imported', count: 1 })
-  }
-}
-
 export function importState(ctx: ImportContext): void {
   const b = ctx.b, docs = collectState(ctx), authority = Object.keys(docs.review).length
   b.p.counts.stateSource = docs.source; b.p.counts.reviewSessions = authority
@@ -213,7 +197,7 @@ export function importState(ctx: ImportContext): void {
   }
   if (ctx.store.activation?.mode === 'legacy') b.note('state-v2-staged-not-promoted', 'state activation mode=legacy', 'old runtime rolled back from store-v2; store-v2 treated as inactive, legacy medium is the authority', 'state/.migrated-to-store-v2.json')
   else if (ctx.store.activation?.mode === 'store-v2' && !ctx.store.active) b.note('corrupt-legacy-file', 'store-v2', `activation present but unusable (${ctx.store.errors[0] ?? 'unknown'}); fell back to the older medium`, 'store-v2')
-  importReview(ctx, docs.review); importCurator(ctx, docs.curator); importApprovals(ctx, docs.pending); importRuns(ctx); importJobDebts(ctx); importDiscovery(ctx)
+  importReview(ctx, docs.review); importCurator(ctx, docs.curator); importApprovals(ctx, docs.pending); importRuns(ctx); importJobDebts(ctx)
 }
 
 export { statKind }

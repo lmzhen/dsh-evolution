@@ -6,7 +6,7 @@ import { archiveIdentity, type MarkerName } from '../domain/skills/skill-identit
 import { archiveMarkersContent } from '../domain/skills/plan-common.ts'
 import { LIMITS } from '../shared/limits.ts'
 import { MARKER_NAMES, assertSkillId, parseLogicalPath, type PathKind } from '../shared/paths.ts'
-import { labelFor, type ImportContext } from './ctx.ts'
+import { labelFor, type ImportContext } from './model.ts'
 import { decodeUtf8, dirNames, fileMode, posixRel, readTextOrNull, statKind, walkFiles } from './fsutil.ts'
 
 const SKIP = new Set(['.git'])

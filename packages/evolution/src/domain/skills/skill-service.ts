@@ -104,7 +104,12 @@ export class SkillService {
   reviewText(): string {
     return this.#host.home.read((reader) => {
       const summaries = this.#summaries(reader)
-      const usage = new Map(reader.getUsage({ prefix: 'skill:' }).map((row) => [row.key.slice('skill:'.length), plainObject(row.meta)]))
+      // `all` wins over migrated `legacy` rows (order-independent; matches UsageService.read).
+      const usage = new Map<string, Record<string, unknown>>()
+      for (const row of reader.getUsage({ prefix: 'skill:' })) {
+        const id = row.key.slice('skill:'.length)
+        if (row.window === 'all' || !usage.has(id)) usage.set(id, plainObject(row.meta))
+      }
       const lines: string[] = []
       const warned: string[] = []
       const unreadable: string[] = []
