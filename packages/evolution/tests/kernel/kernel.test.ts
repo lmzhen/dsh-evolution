@@ -6,10 +6,11 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { HomeKernel } from '../../src/kernel/home.ts'
-import { sha256Hex } from '../../src/kernel/content.ts'
-import { createInMemoryLockPort, type LockPort } from '../../src/kernel/lock.ts'
-import { resolveHomePaths } from '../../src/kernel/paths.ts'
+import { sha256Hex } from '../../src/shared/content.ts'
+import { createInMemoryLockPort, LockReleaseError, type LockPort } from '../../src/kernel/lock.ts'
+import { resolveHomePaths } from '../../src/shared/paths.ts'
 import { validatePlanShape, type TxPlan } from '../../src/kernel/plan.ts'
+import { HistoryService } from '../../src/domain/history.ts'
 
 const ROOT = join(tmpdir(), 'evolution-g1a-tests')
 
@@ -29,6 +30,7 @@ function cleanup(dir: string): void {
 interface Fixture {
   dir: string
   home: HomeKernel
+  history: HistoryService
   paths: ReturnType<typeof resolveHomePaths>
   now: () => number
   setNow: (n: number) => void
@@ -45,7 +47,8 @@ async function makeHome(prefix = 'home', lock: LockPort = createInMemoryLockPort
   const home = new HomeKernel({ paths, lock, now })
   home.registerPlanHandler({ kind: 'test', validate() {} })
   await home.open()
-  return { dir, home, paths, now, setNow: (n) => (clock = n), close: async () => { await home.close(); cleanup(dir) } }
+  const history = new HistoryService(home)
+  return { dir, home, history, paths, now, setNow: (n) => (clock = n), close: async () => { await home.close(); cleanup(dir) } }
 }
 
 function writePlan(text: string, expectedBefore: string | null, extra: Partial<TxPlan> = {}): TxPlan {
@@ -57,7 +60,7 @@ function writePlan(text: string, expectedBefore: string | null, extra: Partial<T
     baseRevision: 0,
     inputs: [],
     ops: [{ op: 'write', path: 'skills/demo/SKILL.md', pathKind: 'skill', content: { hash: sha256Hex(text), kind: 'skill', text }, expectedBefore }],
-    events: [],
+    events: [{ type: 'skill.changed', payload: { action: 'updated', skillId: 'demo' } }],
     preview: { files: [] },
     policy: { requiresApproval: false },
     ...extra,
@@ -167,23 +170,23 @@ test('restore to a historical content version and undo the restore', async () =>
     const r1 = await f.home.apply(writePlan('v1', null))
     const r2 = await f.home.apply(writePlan('v2', sha256Hex('v1')))
     assert.ok(r1.contentRev && r2.contentRev && r2.contentRev > r1.contentRev)
-    const versions = f.home.versions({ skillId: 'demo' })
+    const versions = f.history.versions({ skillId: 'demo' })
     assert.equal(versions[0]!.version, r2.contentRev)
     assert.equal(versions[0]!.undoable, false)
     assert.equal(versions[1]!.undoable, true)
-    const rp = f.home.buildRestorePlan({ skillId: 'demo', to: r1.contentRev, actor: { type: 'user' } })
+    const rp = f.history.buildRestorePlan({ skillId: 'demo', to: r1.contentRev, actor: { type: 'user' } })
     assert.equal(rp.kind, 'plan')
     assert.equal(rp.plan!.kind, 'restore')
     const r3 = await f.home.apply(rp.plan!)
     assert.notEqual(r3.txId, r2.txId)
     assert.equal(readFileSync(join(f.paths.skillsRoot, 'demo', 'SKILL.md'), 'utf8'), 'v1')
-    const up = f.home.buildUndoPlan({ txId: r3.txId, actor: { type: 'user' } })
+    const up = f.history.buildUndoPlan({ txId: r3.txId, actor: { type: 'user' } })
     assert.equal(up.kind, 'plan')
     assert.equal(up.plan!.kind, 'undo')
     await f.home.apply(up.plan!)
     assert.equal(readFileSync(join(f.paths.skillsRoot, 'demo', 'SKILL.md'), 'utf8'), 'v2')
     // already current -> noop
-    const again = f.home.buildRestorePlan({ skillId: 'demo', to: r2.contentRev, actor: { type: 'user' } })
+    const again = f.history.buildRestorePlan({ skillId: 'demo', to: r2.contentRev, actor: { type: 'user' } })
     assert.equal(again.kind, 'noop')
     // forged undo rejected
     const forged = { ...up.plan!, ops: [{ ...up.plan!.ops[0]!, expectedBefore: sha256Hex('nope') }] }
@@ -358,10 +361,114 @@ test('module isolation: kernel imports only node builtins and kernel/shared', ()
   const kernelDir = join(process.cwd(), 'packages', 'evolution', 'src', 'kernel')
   const files = execFileSync(process.execPath, ['-e', `const fs=require('fs'); console.log(JSON.stringify(fs.readdirSync(${JSON.stringify(kernelDir)})))`], { encoding: 'utf8' })
   void files
-  for (const name of ['errors.ts', 'limits.ts', 'ids.ts', 'content.ts', 'paths.ts', 'schema.ts', 'db.ts', 'lock.ts', 'registry.ts', 'materialize.ts', 'plan.ts', 'read.ts', 'home.ts', 'runs.ts', 'sync.ts', 'undo.ts']) {
+  for (const name of ['ids.ts', 'schema.ts', 'db.ts', 'lock.ts', 'registry.ts', 'materialize.ts', 'plan.ts', 'read.ts', 'home.ts', 'runs.ts', 'sync.ts', 'retention.ts']) {
     const src = readFileSync(join(kernelDir, name), 'utf8')
     assert.ok(!src.includes("@deepseek-ai/"), `${name} must not import platform values`)
-    assert.ok(!src.includes("from '../../rows"), `${name} must not import rows`)
-    assert.ok(!src.includes("from '../../domain"), `${name} must not import domain`)
+    assert.ok(!src.includes("from '../rows"), `${name} must not import rows`)
+    assert.ok(!src.includes("from '../domain"), `${name} must not import domain`)
+  }
+  for (const name of ['errors.ts', 'limits.ts', 'content.ts', 'paths.ts', 'events.ts']) {
+    const src = readFileSync(join(process.cwd(), 'packages', 'evolution', 'src', 'shared', name), 'utf8')
+    assert.ok(!src.includes('@deepseek-ai/'), `shared/${name} must stay platform-free`)
+    assert.ok(!src.includes("from '../domain"), `shared/${name} must not import domain`)
+  }
+  const domain = readFileSync(join(process.cwd(), 'packages', 'evolution', 'src', 'domain', 'history.ts'), 'utf8')
+  assert.ok(!domain.includes('@deepseek-ai/'), 'domain must not import platform values')
+})
+
+test('gc keeps current content, prunes old skill versions/events/content, and stays FK-clean', async () => {
+  const f = await makeHome('gc')
+  try {
+    const r1 = await f.home.apply(writePlan('v1', null))
+    const r2 = await f.home.apply(writePlan('v2', sha256Hex('v1')))
+    const r3 = await f.home.apply(writePlan('v3', sha256Hex('v2')))
+    f.setNow(1_700_000_000_000 + 100 * 24 * 60 * 60 * 1000)
+    const report = await f.home.gc({
+      skillVersionKeep: 1,
+      txOpRetentionDays: 1,
+      eventRetentionDays: 1,
+      artifactRetentionDays: 2,
+      contentGraceDays: 1,
+      proposalRetentionDays: 1,
+      runRetentionDays: 1,
+      txRetentionDays: 1,
+      tombstoneRetentionDays: 1,
+    })
+    assert.ok(report.prunedSkillUnits >= 2)
+    assert.ok(report.deletedEvents >= 1)
+    assert.ok(report.deletedContent >= 1)
+    const versionsAfter = f.history.versions({ skillId: 'demo' })
+    assert.deepEqual(versionsAfter.map((v) => v.hash), [r3.files[0]!.afterHash])
+    assert.equal(f.home.read((rd) => rd.getContent(r1.files[0]!.afterHash!)), null)
+    // r3's before_hash still references v2 for undo; v1 has no remaining reference and is collected.
+    assert.ok(f.home.read((rd) => rd.getContent(r2.files[0]!.afterHash!)))
+    assert.ok(f.home.read((rd) => rd.getContent(r3.files[0]!.afterHash!)))
+    const raw = new DatabaseSync(f.paths.dbFile)
+    assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), [])
+    raw.close()
+    assert.equal(readFileSync(join(f.paths.skillsRoot, 'demo', 'SKILL.md'), 'utf8'), 'v3')
+  } finally {
+    await f.close()
+  }
+})
+
+test('touched dirty blocks apply with HOME_DIRTY_UNRESOLVED until the target is repaired', async () => {
+  const dir = tempDir('dirty')
+  const dshHome = join(dir, 'dsh')
+  mkdirSync(dshHome, { recursive: true })
+  const paths = resolveHomePaths({ dshHome })
+  let clock = 1_700_000_000_000
+  let crashCount = 0
+  const home = new HomeKernel({
+    paths,
+    lock: createInMemoryLockPort(),
+    now: () => ++clock,
+    fault: (point) => {
+      if (point === 'apply.after-commit' && crashCount++ === 0) throw new Error('crash')
+    },
+  })
+  home.registerPlanHandler({ kind: 'test', validate() {} })
+  try {
+    await home.open()
+    await assert.rejects(() => home.apply(writePlan('durable', null)), /crash/)
+    const target = join(paths.skillsRoot, 'demo', 'SKILL.md')
+    mkdirSync(target, { recursive: true })
+    await assert.rejects(() => home.apply(writePlan('next', sha256Hex('durable'))), (e: { code?: string }) => e.code === 'HOME_DIRTY_UNRESOLVED')
+    assert.equal(home.read((rd) => rd.quickStats()).dirty, 1)
+    rmSync(target, { recursive: true, force: true })
+    const healed = await home.heal()
+    assert.equal(healed.failed.length, 0)
+    assert.equal(home.read((rd) => rd.quickStats()).dirty, 0)
+    assert.equal(readFileSync(target, 'utf8'), 'durable')
+    await home.apply(writePlan('next', sha256Hex('durable')))
+    assert.equal(readFileSync(target, 'utf8'), 'next')
+  } finally {
+    await home.close()
+    cleanup(dir)
+  }
+})
+
+test('lock release failure after commit returns committed receipt with LOCK_RELEASE_FAILED warning', async () => {
+  const inner = createInMemoryLockPort()
+  let failRelease = false
+  const port: LockPort = {
+    async withLock<T>(anchor, opts, fn): Promise<T> {
+      const r = await inner.withLock(anchor, opts, fn)
+      if (failRelease) throw new LockReleaseError({ simulated: true })
+      return r
+    },
+    async tryRepairOwnStaleLock() {
+      return 'absent'
+    },
+  }
+  const f = await makeHome('lock-release', port)
+  try {
+    failRelease = true
+    const r = await f.home.apply(writePlan('v1', null))
+    assert.ok(r.warnings.some((w) => w.code === 'LOCK_RELEASE_FAILED'))
+    assert.equal(readFileSync(join(f.paths.skillsRoot, 'demo', 'SKILL.md'), 'utf8'), 'v1')
+    assert.equal(f.home.read((rd) => rd.getPath('skills/demo/SKILL.md'))?.contentHash, sha256Hex('v1'))
+  } finally {
+    await f.close()
   }
 })

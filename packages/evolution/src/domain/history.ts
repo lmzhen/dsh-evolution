@@ -1,6 +1,6 @@
-import { contentRowBytesBase64 } from './content.ts'
-import { EvolutionError } from './errors.ts'
-import { assertSkillId, parseLogicalPath, type HomePaths, type PathKind } from './paths.ts'
+import { contentRowBytesBase64 } from '../shared/content.ts'
+import { EvolutionError } from '../shared/errors.ts'
+import { assertSkillId, parseLogicalPath, type HomePaths, type PathKind } from '../shared/paths.ts'
 import type {
   Actor,
   ContentOp,
@@ -11,9 +11,9 @@ import type {
   UndoBuild,
   VersionEntry,
   WriteOp,
-} from './plan.ts'
-import type { ContentRecord, HomeReader, PathRecord, TxOpRecord, TxRecord } from './read.ts'
-import type { PlanPhase, ValidationContext } from './home.ts'
+} from '../kernel/plan.ts'
+import type { ContentRecord, HomeReader, PathRecord, TxOpRecord, TxRecord } from '../kernel/read.ts'
+import type { PlanHandler, PlanPhase, ValidationContext } from '../kernel/home.ts'
 
 const MAX_HISTORY = 500
 
@@ -465,4 +465,42 @@ export function noopUndo(reason: string): UndoBuild {
 
 export function inputRefsForPlan(plan: TxPlan): InputRef[] {
   return plan.inputs
+}
+
+export interface HistoryHost {
+  paths: HomePaths
+  read<T>(fn: (reader: HomeReader) => T): T
+  registerPlanHandler(handler: PlanHandler): void
+}
+
+/** Domain wiring: register the builtin `undo` / `restore` plan validators on a kernel instance. */
+export function registerHistoryHandlers(host: Pick<HistoryHost, 'registerPlanHandler'>): void {
+  host.registerPlanHandler({ kind: 'undo', validate: validateBuiltinUndoPlan })
+  host.registerPlanHandler({ kind: 'restore', validate: validateBuiltinRestorePlan })
+}
+
+/** Skill-content history/undo/restore service over the kernel's read facade (G1b domain module). */
+export class HistoryService {
+  readonly #host: HistoryHost
+
+  constructor(host: HistoryHost) {
+    this.#host = host
+    registerHistoryHandlers(host)
+  }
+
+  versions(input: { skillId: string; chain?: 'content' | 'support'; limit?: number }): VersionEntry[] {
+    return this.#host.read((reader) => versionsFor({ reader, paths: this.#host.paths }, input))
+  }
+
+  history(q: { skillId?: string; path?: string; runId?: string; limit?: number; cursor?: string } = {}): HistoryPage {
+    return this.#host.read((reader) => historyFor({ reader, paths: this.#host.paths }, q))
+  }
+
+  buildUndoPlan(input: { txId?: string; runId?: string; actor: Actor; reason?: string }): UndoBuild {
+    return this.#host.read((reader) => buildUndoPlan({ reader, paths: this.#host.paths }, input))
+  }
+
+  buildRestorePlan(input: { skillId: string; to?: number | string; unit?: string; actor: Actor; reason?: string }): UndoBuild {
+    return this.#host.read((reader) => buildRestorePlan({ reader, paths: this.#host.paths }, input))
+  }
 }

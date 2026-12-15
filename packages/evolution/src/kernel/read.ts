@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { EvolutionError } from './errors.ts'
+import { EvolutionError } from '../shared/errors.ts'
 import { deserializePlan, type Actor, type ProposalStatus, type ProposalView, type RunStatus, type TxPlan } from './plan.ts'
-import type { PathKind } from './paths.ts'
+import type { PathKind } from '../shared/paths.ts'
 
 export interface PathRecord {
   path: string

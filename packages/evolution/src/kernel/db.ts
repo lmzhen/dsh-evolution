@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { EvolutionError, isEvolutionError } from './errors.ts'
+import { EvolutionError, isEvolutionError } from '../shared/errors.ts'
 import { APPLICATION_ID, SCHEMA_SQL, SCHEMA_VERSION, TABLE_NAMES } from './schema.ts'
 
 export type DbState = 'fresh' | 'ours' | 'foreign' | 'newer' | 'corrupt'

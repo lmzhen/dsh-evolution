@@ -1,9 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { EvolutionError } from './errors.ts'
+import { EvolutionError } from '../shared/errors.ts'
 import { newRunId, newTxId } from './ids.ts'
-import { LIMITS } from './limits.ts'
+import { LIMITS } from '../shared/limits.ts'
 import type { HomeLock } from './lock.ts'
-import { isWithin } from './paths.ts'
+import { isWithin } from '../shared/paths.ts'
 import type { Actor, EventDraft } from './plan.ts'
 import { mapRunRow, type HomeReader, type RunRecord } from './read.ts'
 

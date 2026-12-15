@@ -1,4 +1,4 @@
-import { EvolutionError } from './errors.ts'
+import { EvolutionError } from '../shared/errors.ts'
 
 /** Process-level single open kernel per canonical home directory (22 §1 / 24 B12). */
 const openHomes = new Map<string, string>()

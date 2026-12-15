@@ -1,8 +1,8 @@
 import { isEventType, type EventType } from '../shared/events.ts'
-import { prepareContent, isValidHash, type ContentKind } from './content.ts'
-import { EvolutionError } from './errors.ts'
-import { LIMITS } from './limits.ts'
-import { assertSkillId, parseLogicalPath, type PathKind } from './paths.ts'
+import { prepareContent, isValidHash, type ContentKind } from '../shared/content.ts'
+import { EvolutionError } from '../shared/errors.ts'
+import { LIMITS } from '../shared/limits.ts'
+import { assertSkillId, parseLogicalPath, type PathKind } from '../shared/paths.ts'
 
 export type ActorType = 'session' | 'agent' | 'user' | 'system' | 'migration' | 'external'
 
@@ -108,7 +108,7 @@ export interface TxReceipt {
   kind: string
   files: FileChange[]
   events: EventDraft[]
-  warnings: import('./errors.ts').Warning[]
+  warnings: import('../shared/errors.ts').Warning[]
   materialized: 'done' | 'partial'
   finalizeTxId?: string
 }

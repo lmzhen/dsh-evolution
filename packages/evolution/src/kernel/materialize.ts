@@ -12,9 +12,9 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { sha256Hex } from './content.ts'
-import { EvolutionError, type Warning } from './errors.ts'
-import { INTERNAL_TMP_PREFIX, INTERNAL_TRASH_PREFIX, materializeTarget, type HomePaths, type PathKind } from './paths.ts'
+import { sha256Hex } from '../shared/content.ts'
+import { EvolutionError, type Warning } from '../shared/errors.ts'
+import { INTERNAL_TMP_PREFIX, INTERNAL_TRASH_PREFIX, materializeTarget, type HomePaths, type PathKind } from '../shared/paths.ts'
 
 export interface DirtyRow {
   path: string

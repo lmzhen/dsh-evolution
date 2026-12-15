@@ -1,10 +1,10 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { sha256Hex } from './content.ts'
-import { EvolutionError } from './errors.ts'
+import { sha256Hex } from '../shared/content.ts'
+import { EvolutionError } from '../shared/errors.ts'
 import { newTxId } from './ids.ts'
-import { LIMITS } from './limits.ts'
+import { LIMITS } from '../shared/limits.ts'
 import {
   archiveSkillIdFromNameFile,
   classifyDiskPath,
@@ -14,7 +14,7 @@ import {
   parseLogicalPath,
   type HomePaths,
   type PathKind,
-} from './paths.ts'
+} from '../shared/paths.ts'
 import type { Actor, EventDraft } from './plan.ts'
 import type { HomeReader, PathRecord } from './read.ts'
 import { readDiskState, type DiskState } from './materialize.ts'

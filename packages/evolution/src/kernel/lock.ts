@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { EvolutionError } from './errors.ts'
+import { EvolutionError } from '../shared/errors.ts'
 
 export interface LockWaitOptions {
   waitMs?: number
