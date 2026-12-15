@@ -13,9 +13,8 @@ inputs:
     description: Upstream commit or tag to validate against
     required: true
   platform_version:
-    description: Platform package version used to assemble the full packed-import consumer.
-    required: false
-    default: '0.2.2-rc.5'
+    description: Platform package version used to assemble the full packed-import consumer (required; pass the platform-line version, never a hardcoded default).
+    required: true
   install_smoke:
     description: >-
       'true' additionally installs the PACKED dist tarballs into a throwaway

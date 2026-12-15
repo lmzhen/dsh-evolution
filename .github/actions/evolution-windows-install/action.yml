@@ -14,9 +14,8 @@ inputs:
     description: Upstream ref (tag/commit) this lane installs against
     required: true
   platform_version:
-    description: Platform package version the packed consumer installs against
-    required: false
-    default: '0.2.2-rc.5'
+    description: Platform package version the packed consumer installs against (required; pass the platform-line version, never a hardcoded default).
+    required: true
   version:
     description: The release version the workflow packs with (RELEASE_VERSION); 'v' prefix is stripped
     required: true
