@@ -1,0 +1,164 @@
+{
+  "reviewer": "g1a-review",
+  "authors": [
+    "lead",
+    "g5-realhost",
+    "g5-config-schema",
+    "g8-gates",
+    "g3",
+    "g4",
+    "g2-migrate"
+  ],
+  "independent": true,
+  "date": "2026-12-16",
+  "verdict": "pass",
+  "tree": "f5e1183d7af5d3bf0a8720271873e589e79a0688",
+  "code": "ec262235ae0a41db3ba6ea455b00aca1687e6860",
+  "covers": [
+    "budget",
+    "structure",
+    "parity",
+    "platform-contract",
+    "migration",
+    "real-machine",
+    "release"
+  ],
+  "note": "Round 10 incremental independent review (supersedes the Round 9 receipt content): final measured tree e1e4c254e = 0f8b89dd1 + R10-7 docs-only fixes (runbook 12 items/baseline wording; verification docs 13/2,144; 37 reference); source and scripts logic identical to bdc; code ec262235a for the @deepseek-ai/dsh-error dependency R9-1 + G6-1 scripts/docs). Pre-release scope: G08 PASS on the post-R9 dist (runtime 930,484 B sha256 649c8aee..., all 2,745 B, host 2,686 B); G09 (registry), G10 (git tag), G11 (release evidence) remain CANNOT-DECIDE until the G6 release steps; nothing has been published or tagged. Independent measurements on the final tree: overlay tsc -b --force exit 0; node --test 518/518 on Node 26.4.0 and Node 24.22.3 (73 specs, 22,032 lines); verify-budget exit 0 pending=0 (kernel 3,889, shared 1,198/1,250, domain 21,800, platform 3,424/4,000, rows 1,211/1,500, client 6,911/7,500, migrate 2,492/2,500, total 40,947/50,000, maxFile 580/600, scripts 26/7,260, docs 13/2,144, tests 22,032/73); verify-structure and verify-parity exit 0 (360=337+7+16+0+0); G05 PASS both frozen and live (--platform exact-rc2/packages: verifiedAgainstSource=true, checks=9); run-gates --only G01..G07 exit 0 (7/7, G07 29/29); G08 current dist exit 0 / d648 old dist exit 1; run-gates --only G08..G12 with no release args => CANNOT-DECIDE exit 2; G11 lab fixtures 57/57 plus 10 independent realMachine tamper cases (desktop waived valid => exit 0 with report desktop.waived=true; no-reason / bad-scope / empty => REAL_MACHINE_WAIVER exit 1; desktop fail/missing => REAL_MACHINE_EVIDENCE exit 1; web waived/missing/fail => exit 1); R9-1 verified closed: installed lib/migrate.js runs in the fresh r10/home-all profile with no manual junction (auto @deepseek-ai/dsh-error 0.3.0-rc.2 + @deepseek-ai/schemastery ^3.20.0), independent fresh old-home dry-run/commit/verify exit 0. DCR-G6-1 matches the user 2026-11-18 Web-only acceptance criterion (npm Web real upgrade/verification required; desktop migration/restart not required) with an explicit registered waiver (reason+scope), never a silent omission or fake desktop pass. R9-2 model-dependent real-host NOT-RUN items remain a G5 waiver recorded in docs/developer/release-runbook.md §7 and must be carried in release evidence with first-model-run follow-up. Not published; tag/registry/fresh/evidence/user approval are the remaining G6 steps. R10-1..5 docs/gates fixes and R10-7 docs residuals re-verified and closed (runbook 12 items/baseline, verification docs 13/2,144; diff 0f8b89dd1..e1e4c254e only 2 docs files 4+/4−); R10-6 (new-dist boot/UI not re-run on ec262/bdc; G6 fresh registry boot must cover) recorded in runbook §7. No residual docs items in this receipt scope; measured tree frozen at e1e4c254ef7f7c2ab0b514231359d98f1c86684f (any later non-evidence commit requires receipt.tree update and G12 re-run). Tag v1.0.0 created locally on the evidence-only commit after measured e1e4c254e; not pushed/published at signing time. Tree corrected to measured tree f5e1183d7af5d3bf0a8720271873e589e79a0688 (G10 requires the tree hash; measured commit e1e4c254e); tag v1.0.0 local-only.",
+  "items": [
+    {
+      "axis": "budget",
+      "criterion": "Final tree passes verify-budget with zero violations and zero pending items; measured buckets match the G5/G6 budget actually claimed in docs (total 40,947/50,000, maxFile 580/600, scripts 26/7,260, docs 13/2,144, tests 22,032/73/518; kernel 3,889, shared 1,198/1,250, domain 21,800, platform 3,424/4,000, rows 1,211/1,500, client 6,911/7,500, migrate 2,492/2,500).",
+      "verdict": "pass",
+      "evidence": [
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-verify-budget.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-gates-g01-g07.json",
+        "D:\\dsh\\dsh-evolution-1.0\\packages\\scripts\\gates.json"
+      ]
+    },
+    {
+      "axis": "budget",
+      "criterion": "Round 10 changes stay budget-neutral: dependency-only package.json (+@deepseek-ai/dsh-error), verify-release-evidence +62 lines, runbook/docs only; total 40,947 unchanged, scripts 26/7,260, docs 13/2,144; residual margins (migrate 8 lines, maxSpec 14, shared 52, maxFile 20) documented as G6 caution.",
+      "verdict": "pass",
+      "evidence": [
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-verify-budget.json",
+        "D:\\dsh\\dsh-evolution-1.0\\docs\\developer\\release-runbook.md"
+      ]
+    },
+    {
+      "axis": "structure",
+      "criterion": "verify-structure R01-R09 pass with zero violations on the final tree after the @deepseek-ai/dsh-error dependency and DCR-G6-1 script changes; no new source files; 1.0 packages remain exactly evolution/evolution-all/evolution-host (+scripts) and no old 19-package residue.",
+      "verdict": "pass",
+      "evidence": [
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-verify-structure.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-gates-g01-g07.json",
+        "D:\\dsh\\dsh-evolution-1.0\\packages\\evolution\\package.json"
+      ]
+    },
+    {
+      "axis": "structure",
+      "criterion": "DCR-G5-1/G5-2/G4-5 from Round 9 remain intact on the final tree: rows/evolution-approval + exports/patch rows/config keys evolution-approval.*, 7 row Config schemas with 44 volatile fields and @deepseek-ai/schemastery, single globalThis.fetch adapter transport-browser.ts + evolutionClientTransport seat; no rows/approval references; client 6,911/7,500 and 40 files; G05/G06/parity unaffected by the R9-1 dependency.",
+      "verdict": "pass",
+      "evidence": [
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-verify-parity.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-gates-g01-g07.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-g05-live.json"
+      ]
+    },
+    {
+      "axis": "parity",
+      "criterion": "G06 parity on the final tree: 360 requirements = 337 implemented + 7 equivalent + 16 deleted + 0 pending + 0 violations with frozen EXPECTED_REQUIREMENTS/EXPECTED_IDS_SHA256; G05 rows/names/PARAM_CATALOG(99)/E3(44) targets consistent with evolution-approval and schemastery.",
+      "verdict": "pass",
+      "evidence": [
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-verify-parity.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-gates-g01-g07.json"
+      ]
+    },
+    {
+      "axis": "platform-contract",
+      "criterion": "G05 platform contract PASS on the final tree both frozen (anchors frozen-rc2-contract) and live: --platform exact-rc2/packages => exit 0, verifiedAgainstSource=true, checks=9 over 9 platform packages; new @deepseek-ai/dsh-error dependency is in the platform allowlist and packed as 0.3.0-rc.2; schemastery remains ^3.20.0; no cordis import in family src; G05 3 manifests/rows 12+8+10/client envelope/inject 5/files 40 pass.",
+      "verdict": "pass",
+      "evidence": [
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-verify-platform-contract.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-g05-live.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-gates-g01-g07.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\r10\\g05-live.json"
+      ]
+    },
+    {
+      "axis": "migration",
+      "criterion": "R9-1 (fresh-profile installed lib/migrate.js peer failure) is closed: @lmzhen/dsh-evolution declares @deepseek-ai/dsh-error (packed 0.3.0-rc.2) alongside atomic-write and schemastery; the fresh r10/home-all profile auto-installs cosmokit/dsh-atomic-write/dsh-error/schemastery with no manual junction; installed migrate.js --help exit 0; independent fresh minimal old-home dry-run/commit/verify exit 0 (status dry-run -> success -> success, verify ok=true); r10/oldhome (already migrated) dry-run/commit idempotent exit 0 and verify success; G2 8-step real CLI evidence remains valid.",
+      "verdict": "pass",
+      "evidence": [
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-fresh-dryrun.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-fresh-commit.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-fresh-verify.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-migrate-help.txt",
+        "D:\\dsh\\_lab\\evolution-1.0\\r10\\notes.md",
+        "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\REPORT.md"
+      ]
+    },
+    {
+      "axis": "real-machine",
+      "criterion": "G5 real-host evidence remains self-consistent on the afb91e868/ec262 line: fresh all (12 rows/1 bare) and host (8 rows/0 bare) installs boot with no entry warnings; settings/describe 7 family namespaces/44 volatile fields match the 7-card 44-field UI and real settings/mutate behavior; approval/writes/maintenance/8-step migration/host-form 6ns/34 fields evidenced; UI 10/10 views, failures=[], 8 locales mismatches='', 1440/1024/390 layouts; screenshots visually checked (settings, curator empty state without ghost names, workbench zh, 390 overview); ui-final.json consoleErrors 2x platform gateway 401 from 3098 are recorded in runbook §7 (not family crashes).",
+      "verdict": "pass",
+      "evidence": [
+        "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\REPORT.md",
+        "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\shots\\final\\ui-final.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\api\\afb-settings-describe.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\api\\afb-approval.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\api\\afb-writes.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\api\\afb-maintain.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\logs\\host-all-final-afb.log",
+        "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\logs\\host-hostform-final-afb.log",
+        "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\shots\\final\\1440-settings-evolution.png",
+        "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\shots\\final\\1440-view-07-curator.png",
+        "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\shots\\final\\390-workbench-overview.png"
+      ]
+    },
+    {
+      "axis": "real-machine",
+      "criterion": "DCR-G6-1 (user 2026-11-18 Web-only acceptance) is implemented without fake pass or silent scope reduction: realMachine.web must be result:'pass' with nodeVersion + non-empty artifacts satisfying engines; realMachine.desktop is accepted as pass or an explicit {result:'waived', reason non-empty, scope/reason pointing at Web-only (user-2026-11-18-web-only / DCR-G6-1)} and is reported as desktop.waived=true, never as pass; desktop fail/missing, waiver without reason, waiver with non-Web-only scope, and web waived/missing/fail all FAIL. Independent 10-case tamper: waived-valid exit 0 (desktop.waived=true), no-reason/bad-scope/empty => REAL_MACHINE_WAIVER exit 1, desktop fail/missing => REAL_MACHINE_EVIDENCE exit 1, web waived/missing/fail => exit 1; lab fixtures 57/57.",
+      "verdict": "pass",
+      "evidence": [
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-g11-tamper.log",
+        "D:\\dsh\\_lab\\evolution-1.0\\g8-gates\\out-fixtures.json",
+        "D:\\dsh\\dsh-evolution-1.0\\docs\\developer\\release-runbook.md",
+        "D:\\dsh\\_lab\\evolution-1.0\\r10\\notes.md"
+      ]
+    },
+    {
+      "axis": "real-machine",
+      "criterion": "R9-2 NOT-RUN items remain honestly recorded as G5 waivers: maintenance_probe direct model/PTC call, skill_manage/memory model tools, curator.run, merge write paths (no model key/merge root); indirect evidence and first-model-run follow-up are stated in runbook §7 and 36 §3; host form has no UI/writes by design; these are acceptable as release-evidence waivers but must be carried in G11 real-machine/review evidence.",
+      "verdict": "pass",
+      "evidence": [
+        "D:\\dsh\\dsh-evolution-1.0\\docs\\developer\\release-runbook.md",
+        "D:\\dsh\\dsh-evolution-mirror\\docs\\developer\\architecture-optimization\\full-code-audit-2026-12-15\\36-round9-g5-realhost-release-readiness-review.md",
+        "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\REPORT.md"
+      ]
+    },
+    {
+      "axis": "release",
+      "criterion": "G08 real-dist closure on the post-R9 dist: verify-release-artifacts on dist-current (runtime 930,484 B sha256 649c8aee..., all 2,745 B, host 2,686 B; manifest+publish-order) exits 0; on the pre-DCR d648 dist exits 1 with TARBALL_EXPORTS + TARBALL_PATCH_ROWS (all/host); no dist => CANNOT-DECIDE exit 2; run-gates --only G08..G12 with no release args => all CANNOT-DECIDE exit 2; G12 on REPORT.md => exit 3.",
+      "verdict": "pass",
+      "evidence": [
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-g08-current.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-g08-d648.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r9-gates-g08-g12-noargs.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-g12-md.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\gates2\\g4-1\\overlay\\packages\\evolution\\dist\\manifest.json"
+      ]
+    },
+    {
+      "axis": "release",
+      "criterion": "G12 independent review receipt shape/independence: this receipt names reviewer g1a-review (not in authors), independent=true, verdict=pass, valid date, covers all 7 axes with at least one per-criterion item and real evidence refs; verify-review --receipt exits 0 (7/7 axes, 12 items, isReleaseRecord=true, not rehearsal) and run-gates --only G12 --receipt passes; release axis is pre-release (G09-G11 pending G6 tag/registry/fresh/evidence; not published/tagged).",
+      "verdict": "pass",
+      "evidence": [
+        "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\review-receipt.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-g12-receipt.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r10-gates-g12-receipt.json"
+      ]
+    }
+  ],
+  "tag": "v1.0.0",
+  "commit": "e1e4c254ef7f7c2ab0b514231359d98f1c86684f"
+}
