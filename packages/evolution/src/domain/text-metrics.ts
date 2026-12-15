@@ -11,7 +11,7 @@
  * `codePoints / 4`); a caller may inject a provider/model estimator later
  * without changing any budget.
  *
- * @module @deepseek-ai/dsh-evolution-core
+ * @module domain/text-metrics
  */
 
 /** Units a text budget may use. */

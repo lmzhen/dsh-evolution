@@ -1,0 +1,315 @@
+#!/usr/bin/env node
+/**
+ * run-gates — execute the 12-row gate registry (packages/scripts/gates.json) and the
+ * informational lane steps. G01–G12 mapping per 18 §3.1 / 12 §6.
+ *
+ * Usage:
+ *   node packages/scripts/run-gates.mjs [--root <tree>] [--json] [--json-out <path>]
+ *        [--lane <name>] [--only G01,G02] [--allow-pending] [--skip-tests] [--skip-doc-links] [--list]
+ *
+ * Semantics (DCR-GATE-02 / 18 §3.3, confirmed by Lead):
+ *   - implemented rows are executed for real; exit 0 = PASS, 1 = FAIL, 2 = CANNOT-DECIDE,
+ *     3 = contract error; PENDING rows (not implemented yet) are never executed and never pass.
+ *   - overall exit: 1 if any implemented row/step FAILs; 3 on registry/contract error;
+ *     2 if any implemented row is CANNOT-DECIDE or (unless --allow-pending) any row/step is PENDING;
+ *     0 only when all selected rows PASS and no step is PENDING/FAIL.
+ *   - `--allow-pending` is for local development only: it relaxes exit 2 for PENDING rows/steps,
+ *     never for FAIL or CANNOT-DECIDE; the verdict stays "incomplete", pending rows stay PENDING.
+ *   - steps: `tests` (node --test over tests/**\/*.test.ts; lane step, not a gate row) and
+ *     `doc-links` (active docs relative Markdown links). A failing step fails the run; a PENDING
+ *     step (no tests / no active docs yet) is reported PENDING and is not counted as passing.
+ *   - `--only` / `--lane` select a subset of rows; steps are skipped in a filtered run.
+ */
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import {
+  SCRIPTS_DIR, findRepoRoot, locateLayout, parseCli, relPosix, walk, writeJsonOut,
+} from './lib/gate-common.mjs'
+
+const EXPECTED_IDS = ['G01', 'G02', 'G03', 'G04', 'G05', 'G06', 'G07', 'G08', 'G09', 'G10', 'G11', 'G12']
+
+function readRegistry(root, layout) {
+  const candidates = [layout.scriptsRoot && join(layout.scriptsRoot, 'gates.json'), join(SCRIPTS_DIR, 'gates.json')].filter(Boolean)
+  const path = candidates.find((p) => existsSync(p))
+  if (!path) return { path: null, error: `gates.json not found (looked in ${candidates.join(', ')})` }
+  let reg
+  try {
+    reg = JSON.parse(readFileSync(path, 'utf8'))
+  } catch (err) {
+    return { path, error: `gates.json is not valid JSON: ${err.message}` }
+  }
+  if (!reg || !Array.isArray(reg.rows)) return { path, error: 'gates.json has no rows[]' }
+  const ids = reg.rows.map((r) => r?.id)
+  if (reg.rows.length !== EXPECTED_IDS.length) return { path, error: `gates.json must contain exactly ${EXPECTED_IDS.length} rows G01–G12; found ${reg.rows.length} (${ids.join(',')})` }
+  if (ids.join(',') !== EXPECTED_IDS.join(',')) return { path, error: `gates.json row ids must be exactly G01..G12 in order; found ${ids.join(',')}` }
+  for (const r of reg.rows) {
+    if (!r.name || !r.runner || !Array.isArray(r.lanes) || !['implemented', 'pending'].includes(r.status)) {
+      return { path, error: `row ${r.id} is malformed (needs name/runner/lanes/status implemented|pending)` }
+    }
+    if (r.status === 'implemented' && typeof r.runner !== 'string') return { path, error: `row ${r.id} is implemented but has no runner` }
+  }
+  return { path, reg, error: null }
+}
+
+function parseSummary(gateName, stdout) {
+  let text = stdout.trim()
+  if (!text) return null
+  try {
+    const parsed = JSON.parse(text)
+    if (gateName === 'verify-budget') {
+      const v = parsed.violations ?? []
+      return {
+        verdict: parsed.exit === 0 ? 'PASS' : parsed.exit === 1 ? 'FAIL' : parsed.exit === 2 ? 'CANNOT-DECIDE' : 'CONTRACT',
+        scanner: parsed.scanner ?? null,
+        buckets: parsed.source?.buckets ?? null,
+        functions: parsed.functions ? { scanner: parsed.functions.scanner, total: parsed.functions.total, ge80: parsed.functions.ge80, over100: parsed.functions.over100Count, ge200: parsed.functions.ge200, applyRowMax: parsed.functions.applyRowMax?.lines, max: parsed.functions.max?.lines } : null,
+        tests: parsed.tests ? { specs: parsed.tests.specs, lines: parsed.tests.lines, declared: parsed.tests.declaredTests, maxSpec: parsed.tests.maxSpec?.lines } : null,
+        scripts: parsed.scripts ? { files: parsed.scripts.files, lines: parsed.scripts.lines, root: parsed.scripts.root, fallback: parsed.scripts.fallback } : null,
+        generated: parsed.generated ?? null,
+        pending: parsed.pending ?? [],
+        violations: v.map((x) => ({ code: x.code, message: x.message, file: x.file, line: x.line })),
+      }
+    }
+    if (gateName === 'verify-structure') {
+      const v = parsed.violations ?? []
+      return {
+        verdict: parsed.exit === 0 ? 'PASS' : parsed.exit === 1 ? 'FAIL' : parsed.exit === 2 ? 'CANNOT-DECIDE' : 'CONTRACT',
+        rules: parsed.rules ?? [],
+        exports: parsed.exports ? { keys: parsed.exports.keys?.length, expected: parsed.exports.expected?.length, missing: parsed.exports.missing, extra: parsed.exports.extra, forbidden: parsed.exports.forbidden, entries: parsed.exports.entries?.map((e) => ({ key: e.key, built: Boolean(e.source) })) } : null,
+        rows: parsed.rows ? { plan: parsed.rows.plan?.counts, all: parsed.rows.all?.count ?? null, allPresent: Boolean(parsed.rows.all?.present), host: parsed.rows.host?.count ?? null, hostPresent: Boolean(parsed.rows.host?.present) } : null,
+        imports: parsed.imports ? { files: parsed.imports.files, edges: parsed.imports.edges, value: parsed.imports.value, typeOnly: parsed.imports.typeOnly, platformPackages: parsed.imports.platformPackages?.map((x) => `${x.file}:${x.line} ${x.specifier}`), domainKernelType: parsed.imports.domainKernelType?.length, crossDomain: parsed.imports.domainCrossEdges?.length } : null,
+        pending: parsed.pending ?? [],
+        violations: v.map((x) => ({ rule: x.rule, code: x.code, message: x.message, file: x.file, line: x.line })),
+      }
+    }
+    return { verdict: parsed.exit === 0 ? 'PASS' : parsed.exit === 1 ? 'FAIL' : parsed.exit === 2 ? 'CANNOT-DECIDE' : 'CONTRACT', violations: parsed.violations ?? [], pending: parsed.pending ?? [] }
+  } catch {
+    return null
+  }
+}
+
+function runGate(row, root, scriptsDir) {
+  const runnerPath = resolve(scriptsDir, row.runner)
+  const started = Date.now()
+  if (!existsSync(runnerPath)) {
+    return { id: row.id, name: row.name, status: 'CANNOT-DECIDE', exit: null, ms: Date.now() - started, reason: `implemented row ${row.id} is missing runner ${runnerPath}`, summary: null }
+  }
+  const timeout = row.timeoutMs ?? 180000
+  const res = spawnSync(process.execPath, [runnerPath, '--root', root, '--json'], { cwd: root, encoding: 'utf8', timeout, maxBuffer: 64 * 1024 * 1024 })
+  const ms = Date.now() - started
+  const exit = res.status
+  let status
+  if (res.error && res.error.code === 'ETIMEDOUT') status = 'FAIL'
+  else if (exit === 0) status = 'PASS'
+  else if (exit === 1) status = 'FAIL'
+  else if (exit === 2) status = 'CANNOT-DECIDE'
+  else if (exit === 3) status = 'CONTRACT'
+  else status = 'FAIL'
+  const summary = parseSummary(row.name, res.stdout ?? '')
+  const stderr = (res.stderr ?? '').trim()
+  return {
+    id: row.id, name: row.name, status, exit: exit ?? null, ms,
+    ...(res.error ? { reason: `spawn error: ${res.error.message}` } : {}),
+    ...(stderr ? { stderr: stderr.slice(-2000) } : {}),
+    ...(summary ? { summary } : { reason: 'runner produced no parseable --json report' }),
+  }
+}
+
+function collectSpecs(packageRoot) {
+  const testsRoot = packageRoot ? join(packageRoot, 'tests') : null
+  if (!testsRoot || !existsSync(testsRoot)) return []
+  return walk(testsRoot).filter((f) => /\.(test|spec)\.tsx?$/.test(f)).sort()
+}
+
+function runTestsStep(root, layout, timeoutMs) {
+  const specs = collectSpecs(layout.packageRoot)
+  if (specs.length === 0) return { id: 'tests', title: 'existing test suite (node --test)', status: 'PENDING', exit: null, reason: 'no tests/**/*.test.ts specs found', summary: { specs: 0 } }
+  const started = Date.now()
+  // Absolute paths so the step works for --root snapshots/overlays; cwd = root keeps relative test fixtures stable.
+  const res = spawnSync(process.execPath, ['--test', ...specs], { cwd: root, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 })
+  const ms = Date.now() - started
+  const out = `${res.stdout ?? ''}\n${res.stderr ?? ''}`
+  const num = (re) => { const m = out.match(re); return m ? Number(m[1]) : null }
+  const tests = num(/^ℹ tests (\d+)\s*$/m)
+  const pass = num(/^ℹ pass (\d+)\s*$/m)
+  const fail = num(/^ℹ fail (\d+)\s*$/m)
+  const cancelled = num(/^ℹ cancelled (\d+)\s*$/m)
+  const durationMs = num(/^ℹ duration_ms ([\d.]+)\s*$/m)
+  const ok = res.status === 0 && (fail === null || fail === 0)
+  return {
+    id: 'tests', title: 'existing test suite (node --test)', status: ok ? 'PASS' : 'FAIL', exit: res.status ?? null, ms,
+    summary: { specs: specs.length, tests, pass, fail, cancelled, durationMs, reporter: 'node --test' },
+    ...(res.error ? { reason: res.error.message } : {}),
+    ...(ok ? {} : { outputTail: out.trim().split(/\r?\n/).slice(-25).join('\n') }),
+  }
+}
+
+function scanDocLinks(root, layout) {
+  const docsDirs = (layout.docsRoots ?? []).filter((d) => existsSync(d))
+  const files = []
+  for (const d of docsDirs) for (const abs of walk(d)) if (/\.md$/i.test(abs)) files.push(abs)
+  const readme = layout.layout === 'flat' ? join(root, 'README.md') : join(root, 'packages', 'evolution', 'README.md')
+  if (existsSync(readme)) files.push(readme)
+  if (files.length === 0) return { id: 'doc-links', title: 'active docs relative Markdown links', status: 'PENDING', exit: null, reason: 'no active docs yet (docs/**/*.md / README.md)', summary: { docs: 0, links: 0, broken: [] } }
+  const broken = []
+  let links = 0
+  for (const abs of files) {
+    const text = readFileSync(abs, 'utf8')
+    const lines = text.split(/\r?\n/)
+    for (let i = 0; i < lines.length; i += 1) {
+      const re = /!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
+      let m
+      while ((m = re.exec(lines[i])) !== null) {
+        let target = m[1].trim()
+        if (target.startsWith('<') && target.endsWith('>')) target = target.slice(1, -1)
+        if (!target || target.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(target)) continue // anchor / external
+        links += 1
+        const clean = target.split('#')[0].split('?')[0]
+        if (!clean) continue
+        const base = clean.startsWith('/') ? root : dirname(abs)
+        const dest = clean.startsWith('/') ? join(root, clean.slice(1)) : resolve(base, clean)
+        if (!existsSync(dest)) broken.push({ file: relPosix(root, abs), line: i + 1, target })
+      }
+    }
+  }
+  return {
+    id: 'doc-links', title: 'active docs relative Markdown links', status: broken.length === 0 ? 'PASS' : 'FAIL', exit: broken.length === 0 ? 0 : 1, ms: 0,
+    summary: { docs: files.length, links, broken },
+    ...(broken.length ? { reason: `${broken.length} broken relative link(s)` } : {}),
+  }
+}
+
+function fmtMs(ms) { return ms === null || ms === undefined ? '-' : `${(ms / 1000).toFixed(1)}s` }
+
+function printReport(report) {
+  console.log(`\nrun-gates root=${report.root} layout=${report.layout} registry=${report.registry} lanes=${report.filter.lanes.join(',') || 'all'} rows=${report.filter.only.join(',') || 'all'}`)
+  for (const r of report.rows) {
+    const detail = r.status === 'PENDING'
+      ? `— ${r.reason}`
+      : r.status === 'PASS'
+        ? `— ${r.summary?.violations?.length ?? 0} violation(s), ${r.summary?.pending?.length ?? 0} pending section(s)`
+        : `— ${r.summary?.violations?.length ?? 0} violation(s)${r.reason ? `; ${r.reason}` : ''}`
+    console.log(`  [${r.status.padEnd(13)}] ${r.id} ${r.name.padEnd(24)} exit=${String(r.exit ?? '-').padStart(2)} ${fmtMs(r.ms).padStart(6)} ${detail}`)
+    if (r.summary?.violations?.length) {
+      for (const v of r.summary.violations.slice(0, 12)) console.log(`      - [${v.code}] ${v.file ? `${v.file}${v.line ? `:${v.line}` : ''}: ` : ''}${v.message}`)
+      if (r.summary.violations.length > 12) console.log(`      ... ${r.summary.violations.length - 12} more`)
+    }
+  }
+  console.log('  steps:')
+  for (const s of report.steps) {
+    let detail = ''
+    if (s.id === 'tests' && s.summary?.tests != null) detail = `— ${s.summary.pass}/${s.summary.tests} pass, ${s.summary.fail} fail, ${s.summary.specs} specs`
+    else if (s.status === 'PENDING' || s.status === 'SKIPPED') detail = `— ${s.reason}`
+    else if (s.id === 'doc-links') detail = `— ${s.summary?.docs ?? 0} docs, ${s.summary?.links ?? 0} links, ${s.summary?.broken?.length ?? 0} broken`
+    console.log(`  [${s.status.padEnd(13)}] ${s.id.padEnd(24)} exit=${String(s.exit ?? '-').padStart(2)} ${fmtMs(s.ms).padStart(6)} ${detail}`)
+    if (s.id === 'tests' && s.outputTail) console.log(s.outputTail.split('\n').map((l) => `      ${l}`).join('\n'))
+  }
+  const s = report.summary
+  console.log(`\nsummary: rows selected ${s.rowsSelected}; implemented ${s.implementedPass}/${s.implementedTotal} PASS; pending ${s.pending}; fail ${s.fail}; cannot-decide ${s.cannotDecide}; contract ${s.contract ?? 0}; steps: ${s.stepsPass} PASS / ${s.stepsPending} PENDING / ${s.stepsFail} FAIL / ${s.stepsSkipped} SKIPPED`)
+  if (report.exit === 0 && report.verdict === 'incomplete') console.log(`overall: INCOMPLETE (${s.pending} pending allowed by --allow-pending; pending rows stay PENDING, not PASS); exit 0 (dev only)`)
+  else if (report.verdict === 'pass') console.log('overall: PASS; exit 0')
+  else if (report.verdict === 'fail') console.log(`overall: FAIL; exit ${report.exit}`)
+  else if (report.verdict === 'contract') console.log(`overall: CONTRACT ERROR; exit ${report.exit}`)
+  else console.log(`overall: INCOMPLETE (cannot-decide; ${s.pending} pending, ${s.cannotDecide} cannot-decide); exit ${report.exit} — use --allow-pending for local dev exit 0`)
+}
+
+function main() {
+  const { values, flags } = parseCli(process.argv.slice(2))
+  if (flags.has('help') || flags.has('h')) {
+    console.log('Usage: node packages/scripts/run-gates.mjs [--root <tree>] [--json] [--json-out <path>] [--lane <name>] [--only G01,G02] [--allow-pending] [--skip-tests] [--skip-doc-links] [--list]')
+    console.log('G01–G12 registry: packages/scripts/gates.json. PENDING rows are never treated as PASS; default exit 2 when incomplete.')
+    return 0
+  }
+  const root = values.root ? resolve(values.root) : findRepoRoot(resolve(SCRIPTS_DIR, '..'))
+  const layout = locateLayout(root)
+  const reg = readRegistry(root, layout)
+  if (reg.error) {
+    console.error(`run-gates: CONTRACT ERROR: ${reg.error}`)
+    return 3
+  }
+  const regDir = dirname(reg.path)
+  if (flags.has('list')) {
+    for (const r of reg.reg.rows) console.log(`${r.id} ${r.name} [${r.status}] lanes=${r.lanes.join(',')} ${r.purpose ?? ''}`)
+    return 0
+  }
+  const only = values.only ? values.only.split(',').map((s) => s.trim()).filter(Boolean) : []
+  const lanes = values.lane ? values.lane.split(',').map((s) => s.trim()).filter(Boolean) : []
+  for (const id of only) if (!EXPECTED_IDS.includes(id)) { console.error(`run-gates: CONTRACT ERROR: unknown --only row ${id}`); return 3 }
+  for (const lane of lanes) if (!['local', 'ci-static', 'ci-unit', 'ci-release', 'ci-windows', 'ci-setup'].includes(lane)) { console.error(`run-gates: CONTRACT ERROR: unknown --lane ${lane}`); return 3 }
+  let selected = reg.reg.rows
+  if (only.length > 0) selected = selected.filter((r) => only.includes(r.id))
+  if (lanes.length > 0) selected = selected.filter((r) => r.lanes.some((l) => lanes.includes(l)))
+  const filtered = only.length > 0 || lanes.length > 0
+  if (selected.length === 0) {
+    console.error('run-gates: CONTRACT ERROR: empty selection (no rows matched --only/--lane)')
+    return 3
+  }
+
+  const rows = []
+  const steps = []
+  for (const row of selected) {
+    if (row.status !== 'implemented') {
+      rows.push({ id: row.id, name: row.name, status: 'PENDING', exit: null, ms: null, reason: row.pendingReason ?? 'not implemented yet', summary: null })
+      continue
+    }
+    rows.push(runGate(row, root, regDir))
+  }
+
+  const skipSteps = filtered
+  if (skipSteps) {
+    steps.push({ id: 'tests', title: 'existing test suite (node --test)', status: 'SKIPPED', exit: null, reason: 'filtered run (--only/--lane)' })
+    steps.push({ id: 'doc-links', title: 'active docs relative Markdown links', status: 'SKIPPED', exit: null, reason: 'filtered run (--only/--lane)' })
+  } else {
+    if (flags.has('skip-tests')) steps.push({ id: 'tests', title: 'existing test suite (node --test)', status: 'SKIPPED', exit: null, reason: '--skip-tests' })
+    else steps.push(runTestsStep(root, layout, Number(values['tests-timeout'] ?? 300000)))
+    if (flags.has('skip-doc-links')) steps.push({ id: 'doc-links', title: 'active docs relative Markdown links', status: 'SKIPPED', exit: null, reason: '--skip-doc-links' })
+    else steps.push(scanDocLinks(root, layout))
+  }
+
+  const fail = rows.filter((r) => r.status === 'FAIL').length + steps.filter((s) => s.status === 'FAIL').length
+  const contractRows = rows.filter((r) => r.status === 'CONTRACT').length
+  const cannotDecide = rows.filter((r) => r.status === 'CANNOT-DECIDE').length
+  const pending = rows.filter((r) => r.status === 'PENDING').length
+  const skipped = rows.filter((r) => r.status === 'SKIPPED').length
+  const stepsFail = steps.filter((s) => s.status === 'FAIL').length
+  const stepsPass = steps.filter((s) => s.status === 'PASS').length
+  const stepsPending = steps.filter((s) => s.status === 'PENDING').length
+  const stepsSkipped = steps.filter((s) => s.status === 'SKIPPED').length
+  const implementedRows = rows.filter((r) => r.status === 'PASS' || r.status === 'FAIL' || r.status === 'CANNOT-DECIDE' || r.status === 'CONTRACT').length
+  const implementedPass = rows.filter((r) => r.status === 'PASS').length
+  const allowPending = flags.has('allow-pending')
+  let verdict
+  let exit
+  if (contractRows > 0) { verdict = 'contract'; exit = 3 }
+  else if (fail > 0) { verdict = 'fail'; exit = 1 }
+  else if (cannotDecide > 0) { verdict = 'incomplete'; exit = 2 }
+  else if ((pending > 0 || stepsPending > 0) && !allowPending) { verdict = 'incomplete'; exit = 2 }
+  else if (pending > 0 || stepsPending > 0) { verdict = 'incomplete'; exit = 0 }
+  else { verdict = 'pass'; exit = 0 }
+
+  const report = {
+    schemaVersion: 1,
+    gate: 'run-gates',
+    root,
+    layout: layout.layout,
+    registry: relPosix(root, reg.path),
+    filter: { only, lanes, allowPending, skipTests: flags.has('skip-tests'), skipDocLinks: flags.has('skip-doc-links') },
+    rows,
+    steps,
+    summary: { rowsSelected: selected.length, implementedTotal: implementedRows, implementedPass, pending, fail, cannotDecide, contract: contractRows, skipped, stepsPass, stepsPending, stepsFail, stepsSkipped },
+    verdict,
+    exit,
+  }
+  if (values['json-out']) writeJsonOut(values['json-out'], report)
+  if (flags.has('json')) console.log(JSON.stringify(report, null, 2))
+  else printReport(report)
+  return exit
+}
+
+try {
+  process.exit(main())
+} catch (err) {
+  console.error(`run-gates: harness error: ${err?.stack ?? err}`)
+  process.exit(3)
+}

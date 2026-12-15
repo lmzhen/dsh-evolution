@@ -88,9 +88,9 @@ export class RunService {
   }
 
   /** R22: a committed run result survives a lock-release failure (DB commit is authoritative). */
-  async #locked<T>(fn: () => Promise<T>): Promise<T> {
+  async #locked<T>(fn: () => Promise<T>, opts: { waitMs?: number } = {}): Promise<T> {
     try {
-      return await this.#ports.lock.run(fn)
+      return await this.#ports.lock.run(fn, opts)
     } catch (e) {
       if (e instanceof LockReleaseError) {
         const result = (e as LockReleaseError & { result?: T }).result

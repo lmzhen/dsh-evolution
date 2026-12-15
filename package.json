@@ -9,7 +9,10 @@
     "node": "^24.22.3 || >=26.13.1"
   },
   "scripts": {
-    "test:kernel": "vitest run packages/evolution/tests/kernel --maxWorkers=1",
-    "test": "vitest run packages/evolution/tests --maxWorkers=1"
+    "test:kernel": "node --test packages/evolution/tests/kernel/*.test.ts",
+    "test": "node --test \"packages/evolution/tests/**/*.test.ts\"",
+    "gates": "node packages/scripts/run-gates.mjs",
+    "verify:budget": "node packages/scripts/verify-budget.mjs",
+    "verify:structure": "node packages/scripts/verify-structure.mjs"
   }
 }

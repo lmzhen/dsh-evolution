@@ -19,7 +19,7 @@ import {
 } from './skill-doc-yaml.ts'
 import { SKILL_NAME_RE } from './skill-identity.ts'
 import { selectSections } from './section-selection.ts'
-import { graphemeCount, measureUnit } from './text-metrics.ts'
+import { graphemeCount, measureUnit } from '../text-metrics.ts'
 
 export type { Eol } from './frontmatter-block.ts'
 export type { PlatformStringSplit } from './skill-doc-yaml.ts'

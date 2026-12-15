@@ -2,7 +2,7 @@
  * Pure MEMORY.md / USER.md content model (28 §6.5; semantics preserved from old memory-store).
  * File I/O / DB / threats / evidence live in MemoryService/WritePolicy; this module only computes.
  */
-import { measureText } from '../skills/text-metrics.ts'
+import { measureText } from '../text-metrics.ts'
 
 export const ENTRY_DELIMITER = '\n§\n'
 export const DEFAULT_MEMORY_CHAR_LIMIT = 2200

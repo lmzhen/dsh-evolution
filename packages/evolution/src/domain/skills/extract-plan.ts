@@ -16,7 +16,7 @@ import { applyReferenceRewrite, planReferenceRewrite, planRehoming, type Referen
 import { selectSections, type SectionSelectionRequest } from './section-selection.ts'
 import { readSkillDoc, renderSkillDoc, withBody } from './skill-doc.ts'
 import { validateSupportPath } from './skill-identity.ts'
-import { utf8ByteLength } from './text-metrics.ts'
+import { utf8ByteLength } from '../text-metrics.ts'
 
 const LF = '\n'
 

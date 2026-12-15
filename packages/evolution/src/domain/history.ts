@@ -94,9 +94,13 @@ function encodeHistoryCursor(rev: number, path: string): string {
 function versionEntry(reader: HomeReader, tx: TxRecord, op: TxOpRecord, chain: 'content' | 'support'): VersionEntry {
   const isSkillPath = op.path.startsWith('skills/') && op.path.endsWith('/SKILL.md') && op.path.split('/').length === 3
   const skillId = skillIdOfPath(op.path)
+  const action = actionFor(tx, op)
+  const displayHash = action === 'archive' ? (op.beforeHash ?? op.afterHash) : op.afterHash
   let undoable = false
   let reason: string | undefined
-  if (chain === 'content' && isSkillPath && op.afterHash) {
+  if (action === 'archive') {
+    reason = 'archived'
+  } else if (chain === 'content' && isSkillPath && op.afterHash) {
     const current = currentHash(reader, op.path)
     if (!current.row || current.row.deleted) reason = 'skill-missing'
     else if (current.hash === op.afterHash) reason = 'already-current'
@@ -115,10 +119,10 @@ function versionEntry(reader: HomeReader, tx: TxRecord, op: TxOpRecord, chain: '
     unit: tx.txId,
     runId: tx.runId,
     at: tx.at,
-    action: actionFor(tx, op),
+    action,
     path: op.path,
-    hash: op.afterHash,
-    chars: charsOf(reader, op.afterHash),
+    hash: displayHash,
+    chars: charsOf(reader, displayHash),
     ...(typeof tx.result?.summary === 'string' && (tx.result.summary as string).length > 0 ? { summary: tx.result.summary as string } : {}),
     undoable,
     ...(reason ? { reason } : {}),

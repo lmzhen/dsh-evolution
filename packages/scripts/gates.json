@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "target": "evolution-1.0",
+  "doc": "10 §5.5/§11, 12 §6, 18 §3.1; row names G01–G12 are fixed (<=12 rows); scripts are the single registry (no generated gate-manifest).",
+  "exitContract": {
+    "pass": 0,
+    "fail": 1,
+    "cannotDecide": 2,
+    "contract": 3,
+    "note": "0 = evaluated and invariant holds; 1 = evaluated and violated; 2 = cannot-decide/incomplete (PENDING rows; never green); 3 = registry/runner/harness contract error. run-gates --allow-pending only relaxes exit 2 for local development; FAIL is never relaxed."
+  },
+  "rows": [
+    {
+      "id": "G01",
+      "name": "verify-budget",
+      "runner": "verify-budget.mjs",
+      "lanes": ["local", "ci-static"],
+      "status": "implemented",
+      "purpose": "single counting authority: src buckets/files/single-file/functions (<=100, apply-row<=200, >=200=0, >=80<=30), tests, generated, scripts, gates<=12, docs, packages; PENDING sections reported explicitly",
+      "pendingReason": null
+    },
+    {
+      "id": "G02",
+      "name": "verify-structure",
+      "runner": "verify-structure.mjs",
+      "lanes": ["local", "ci-static"],
+      "status": "implemented",
+      "purpose": "recursive dependency matrix with import type/value distinction (incl. domain skills|memory|policy), platform/client boundary, exports whitelist (16 keys, DCR-BUILD-08), no barrel, row plan (12 all / 8 host) and patch checks when generated",
+      "pendingReason": null
+    },
+    {
+      "id": "G03",
+      "name": "verify-generated",
+      "runner": "verify-generated.mjs",
+      "lanes": ["local", "ci-static"],
+      "status": "pending",
+      "purpose": "generated artifacts = registry locale 8x3 + 2 patches (+ optional schema const); freshness; <=30 files/<=3,000 lines; single generator <=1,000 lines",
+      "pendingReason": "gen.mjs + gen-registry.json not implemented yet (G4: 3 packages/rows/client/locale); verify-budget currently only caps whatever generated files exist and reports PENDING when absent"
+    },
+    {
+      "id": "G04",
+      "name": "verify-expiry",
+      "runner": "verify-expiry.mjs",
+      "lanes": ["local", "ci-static", "ci-release"],
+      "status": "pending",
+      "purpose": "single expiry registry: waivers=0 at 1.0.0, migrator sunset 1.2.0, legacy-data-window, compat-package evidence, platform-exception; no second expiry registry",
+      "pendingReason": "expiry-registry.json/migrator/legacy window not implemented yet (G2/G4); a dev-stage waiver mechanism is not needed while function budgets are hard-enforced"
+    },
+    {
+      "id": "G05",
+      "name": "verify-platform-contract",
+      "runner": "verify-platform-contract.mjs",
+      "lanes": ["ci-static", "ci-unit"],
+      "status": "pending",
+      "purpose": "only public platform APIs: private fields/ctx cache/module-scope registration/raw events/approval/userQuestions/subagent/provider/settings/configForms/client raw fetch/host no client; stage-0 probe results; next-rc anchors",
+      "pendingReason": "platform adapters/rows/client do not exist yet (G4); the @deepseek-ai import boundary and platform->kernel lock whitelist are enforced now by G02 import-matrix/platform rules"
+    },
+    {
+      "id": "G06",
+      "name": "verify-parity",
+      "runner": "verify-parity.mjs",
+      "lanes": ["ci-static", "ci-release"],
+      "status": "pending",
+      "purpose": "C1/C2/C3 macro-function parity assertions (commands/actions/routes/rows/settings/locale), target manifest checks, evidence+deletion gate",
+      "pendingReason": "1.0 target manifest (capabilities/rows/settings/commands) is not built yet (G2/G4); evidence entries cannot be attached before implementations exist"
+    },
+    {
+      "id": "G07",
+      "name": "verify-mutations",
+      "runner": "verify-mutations.mjs",
+      "lanes": ["ci-unit"],
+      "status": "pending",
+      "purpose": "<=30 kernel/core invariant mutation anchors on stable interfaces/pure functions (idempotency/CAS/rollback/dirty-heal/external edit/path escape/single-flight); no volatile data anchors",
+      "pendingReason": "mutation anchors and their runner are not built yet (G3+); kernel tests and the verified budget/structure gates exist"
+    },
+    {
+      "id": "G08",
+      "name": "verify-release-artifacts",
+      "runner": "verify-release-artifacts.mjs",
+      "lanes": ["ci-release"],
+      "status": "pending",
+      "purpose": "release artifacts closure: tag CI producer = download consumer; 3 tarballs; platform line/cohort/engines consistent",
+      "pendingReason": "release workflow/scripts for the 3-package 1.0 layout are not built yet (G4/G5)"
+    },
+    {
+      "id": "G09",
+      "name": "verify-published",
+      "runner": "verify-published.mjs",
+      "lanes": ["ci-release"],
+      "status": "pending",
+      "purpose": "registry bytes = packed bytes; fresh registry profile installs all 12 rows / host 8 rows; host does not load client",
+      "pendingReason": "requires publish + fresh-profile harness (G5); not runnable pre-release"
+    },
+    {
+      "id": "G10",
+      "name": "verify-tag-evidence",
+      "runner": "verify-tag-evidence.mjs",
+      "lanes": ["ci-release"],
+      "status": "pending",
+      "purpose": "tag binds to the measured commit; tag->commit peel; measured commit is an ancestor; evidence-only diff",
+      "pendingReason": "tag CI / evidence chain is not built yet (G5)"
+    },
+    {
+      "id": "G11",
+      "name": "verify-release-evidence",
+      "runner": "verify-release-evidence.mjs",
+      "lanes": ["ci-release"],
+      "status": "pending",
+      "purpose": "release-evidence schema v2: 12-row ledger all green, parity 0 blocked, migration dry-run/rollback/hash, fresh profile, desktop+web real machine, engines, tag, independent review",
+      "pendingReason": "evidence schema/assemble/recompute scripts are not built yet (G5)"
+    },
+    {
+      "id": "G12",
+      "name": "verify-review",
+      "runner": "verify-review.mjs",
+      "lanes": ["ci-release"],
+      "status": "pending",
+      "purpose": "independent review record: reviewer != authors, 7 axes (budget/structure/parity/platform-contract/migration/real-machine/release), per-item pass + evidence",
+      "pendingReason": "release review record is produced before 1.0.0 release (G5)"
+    }
+  ],
+  "steps": [
+    {
+      "id": "tests",
+      "title": "existing test suite (node --test, informational lane step; not a gate row)",
+      "kind": "lane-step"
+    },
+    {
+      "id": "doc-links",
+      "title": "active docs relative Markdown links (informational lane step; not a gate row)",
+      "kind": "lane-step"
+    }
+  ]
+}
