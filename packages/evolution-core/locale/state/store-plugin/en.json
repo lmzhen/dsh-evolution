@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "State file store",
-    "description": "The file store for the current state format; migrates and activates older formats and stays out of the way without a migration marker."
-  }
-}

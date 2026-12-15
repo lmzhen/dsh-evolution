@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Núcleo compartilhado",
-    "description": "Base de execução compartilhada da família: registro de serviços, projeções de sessão e estado compartilhado; não há nada para configurar."
-  }
-}

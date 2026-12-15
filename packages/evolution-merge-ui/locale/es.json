@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Página de merges",
-    "description": "Muestra merges pendientes, omitidos o para reintentar; cada botón copia el comando."
-  }
-}

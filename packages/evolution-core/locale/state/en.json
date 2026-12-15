@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "State entry",
-    "description": "One entry point for reading and writing review, cleanup and pending state; the storage implementation is chosen automatically."
-  }
-}

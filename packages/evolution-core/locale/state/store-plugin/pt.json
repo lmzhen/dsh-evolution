@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Armazenamento em arquivos de estado",
-    "description": "Armazenamento em arquivos do formato atual de estado; migra e ativa formatos antigos e só assume quando existe a marca de migração."
-  }
-}

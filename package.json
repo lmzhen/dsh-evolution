@@ -1,18 +1,15 @@
 {
   "name": "dsh-evolution",
-  "version": "0.69.1",
+  "version": "1.0.0",
   "private": true,
-  "description": "Hermes-inspired self-evolution plugin family, purpose-built for DeepSeek Harness",
+  "description": "Evolution 1.0 — SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance for DeepSeek Harness",
   "license": "MIT",
+  "type": "module",
   "engines": {
     "node": "^24.22.3 || >=26.13.1"
   },
   "scripts": {
-    "test": "echo 'Tests run inside the DeepSeek Harness monorepo: vitest run packages/evolution/*/tests'",
-    "test:vendor": "node packages/scripts/vendor-engine-test.mjs packages"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/lmzhen/dsh-evolution.git"
+    "test:kernel": "vitest run packages/evolution/tests/kernel --maxWorkers=1",
+    "test": "vitest run packages/evolution/tests --maxWorkers=1"
   }
 }

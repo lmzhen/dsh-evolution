@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Skill usage",
-    "description": "Tracks which skills actually get used, so cleanup knows what to keep."
-  }
-}

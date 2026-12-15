@@ -1,0 +1,103 @@
+{
+  "name": "@deepseek-ai/dsh-evolution",
+  "description": "Evolution 1.0 runtime and workbench: SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance",
+  "version": "1.0.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/deepseek-ai/deepseek-harness.git",
+    "directory": "packages/evolution/evolution"
+  },
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/types/index.d.ts",
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-api-session-controller"
+      ]
+    }
+  },
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./runtime": {
+      "types": "./lib/types/runtime.d.ts",
+      "default": "./lib/runtime.js"
+    },
+    "./rows/memory": {
+      "types": "./lib/types/rows/memory.d.ts",
+      "default": "./lib/rows/memory.js"
+    },
+    "./rows/skills": {
+      "types": "./lib/types/rows/skills.d.ts",
+      "default": "./lib/rows/skills.js"
+    },
+    "./rows/skill-authoring": {
+      "types": "./lib/types/rows/skill-authoring.d.ts",
+      "default": "./lib/rows/skill-authoring.js"
+    },
+    "./rows/skill-search": {
+      "types": "./lib/types/rows/skill-search.d.ts",
+      "default": "./lib/rows/skill-search.js"
+    },
+    "./rows/skill-health": {
+      "types": "./lib/types/rows/skill-health.d.ts",
+      "default": "./lib/rows/skill-health.js"
+    },
+    "./rows/review": {
+      "types": "./lib/types/rows/review.d.ts",
+      "default": "./lib/rows/review.js"
+    },
+    "./rows/approval": {
+      "types": "./lib/types/rows/approval.d.ts",
+      "default": "./lib/rows/approval.js"
+    },
+    "./rows/curator": {
+      "types": "./lib/types/rows/curator.d.ts",
+      "default": "./lib/rows/curator.js"
+    },
+    "./rows/merge": {
+      "types": "./lib/types/rows/merge.d.ts",
+      "default": "./lib/rows/merge.js"
+    },
+    "./rows/maintenance": {
+      "types": "./lib/types/rows/maintenance.d.ts",
+      "default": "./lib/rows/maintenance.js"
+    },
+    "./rows/ui": {
+      "types": "./lib/types/rows/ui.d.ts",
+      "default": "./lib/rows/ui.js"
+    },
+    "./client": {
+      "types": "./lib/types/client/index.d.ts",
+      "default": "./lib/client.js"
+    },
+    "./migrate": {
+      "types": "./lib/types/migrate.d.ts",
+      "default": "./lib/migrate.js"
+    },
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/*.js",
+    "lib/rows/*.js",
+    "lib/types/**/*.d.ts",
+    "locale/*.json"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": "0.3.0-rc.2"
+  }
+}

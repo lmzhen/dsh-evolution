@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Safety scan",
-    "description": "Checks the agent's memory and skill changes for unsafe content."
-  }
-}

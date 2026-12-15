@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Memory support",
-    "description": "The storage and read layer for memory; use the two memory components below day to day — nothing to configure here."
-  }
-}

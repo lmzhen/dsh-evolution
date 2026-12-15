@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Host platform adapter",
-    "description": "Connects the family to host services, routes, permissions and settings; host-facing adapters live here."
-  }
-}

@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Write guard",
-    "description": "One write lock shared by merge, review, cleanup and the knowledge stores: one writer at a time, so they cannot overwrite each other."
-  }
-}

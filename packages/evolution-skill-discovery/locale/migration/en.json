@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Skill directory migration",
-    "description": "Moves family skills from the old directory to the new one; after migration, new family skills found in the old directory are flagged for an explicit migration."
-  }
-}

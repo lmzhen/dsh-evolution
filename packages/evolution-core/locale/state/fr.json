@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Point d’entrée de l’état",
-    "description": "C’est ici que l’on lit et écrit les états de revue, de rangement et en attente ; la mise en œuvre du stockage est choisie automatiquement."
-  }
-}

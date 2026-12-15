@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Control de escrituras",
-    "description": "Un único bloqueo de escritura compartido por fusión, revisión, limpieza y los almacenes de conocimiento: solo un escritor a la vez para que no se pisen."
-  }
-}

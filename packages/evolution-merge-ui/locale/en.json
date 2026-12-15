@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Merge page",
-    "description": "Shows merges waiting, skipped or to retry; each action copies the command to run."
-  }
-}

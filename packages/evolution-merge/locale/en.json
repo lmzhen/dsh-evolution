@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Skill merge",
-    "description": "Finds and merges duplicate skills when you ask, and keeps a receipt so you can undo the merge."
-  }
-}

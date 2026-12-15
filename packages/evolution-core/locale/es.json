@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Núcleo compartido",
-    "description": "Entorno de ejecución compartido de la familia: registro de servicios, proyecciones de sesión y estado compartido; no hay nada que configurar."
-  }
-}

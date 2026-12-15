@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Stockage par domaine d’état",
-    "description": "Stocke les états de revue, de rangement et en attente dans le domaine de stockage (KV) de la plateforme ; rien à régler."
-  }
-}

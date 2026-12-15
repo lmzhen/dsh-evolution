@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Zustandseinstieg",
-    "description": "Von hier werden Prüf-, Aufräum- und offene Zustände gelesen und geschrieben; der Speicher wird automatisch gewählt."
-  }
-}

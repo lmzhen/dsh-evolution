@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Interface de stockage d’état",
-    "description": "Fournit une interface de stockage commune pour la revue, le rangement et l’état en attente ; elle est mise en œuvre par le domaine d’état ou le stockage de fichiers d’état."
-  }
-}

@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Almacén de dominio de estado",
-    "description": "Guarda los estados de revisión, limpieza y pendientes en el dominio de almacenamiento (KV) de la plataforma; no hay nada que configurar."
-  }
-}

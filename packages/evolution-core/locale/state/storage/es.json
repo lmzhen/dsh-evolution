@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Interfaz de almacenamiento de estado",
-    "description": "Ofrece una interfaz de almacenamiento común para revisión, limpieza y estado pendiente; la implementan el dominio de estado o el almacén de archivos de estado."
-  }
-}

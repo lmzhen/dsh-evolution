@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Shared core",
-    "description": "Shared runtime for the family: service registration, session projections and shared state; nothing to configure."
-  }
-}

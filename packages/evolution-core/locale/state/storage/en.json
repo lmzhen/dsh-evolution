@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "State storage interface",
-    "description": "One storage interface for review, cleanup and pending state; implemented by the state domain or the state file store."
-  }
-}
