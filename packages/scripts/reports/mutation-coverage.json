@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedBy": "packages/scripts/verify-mutations.mjs --probes",
-  "generatedAt": "2026-12-15T01:41:21.160Z",
+  "generatedAt": "2026-12-15T05:48:17.909Z",
   "records": [
     {
       "probe": "beh-approval-owner-audit",
@@ -89,8 +89,8 @@
     },
     {
       "probe": "decl-composer-single-source",
-      "signature": "db78324b73fc300041ea39d65fee2890cf1c93fc64f959bfcc56b2499148c8b1",
-      "provenAt": "2026-12-14T15:28:20.354Z",
+      "signature": "efd4bbc6832da15239cc9b8f67ac52a42ec18206c53df1716e0cc433e8c71dc5",
+      "provenAt": "2026-12-15T05:40:41.647Z",
       "tree": "overlay"
     },
     {
@@ -125,14 +125,14 @@
     },
     {
       "probe": "decl-platform-line-grid",
-      "signature": "383dacc436c45c1be1be387d08b18366f3d518fa7f0fb7027e4b70140322d801",
-      "provenAt": "2026-12-14T15:28:20.349Z",
+      "signature": "22117a8bd64fe7c21d85571849f33f839cd03a6774d430f009e2feba6c3cfc91",
+      "provenAt": "2026-12-15T05:40:35.775Z",
       "tree": "overlay"
     },
     {
       "probe": "decl-platform-ranges",
-      "signature": "5f1cb1b4bb6cd8b3bf48ac7f2edf90d5be74d03c51b0c81d0a0647476b64c01f",
-      "provenAt": "2026-12-14T15:30:27.860Z",
+      "signature": "b5f6323184805da4ecc981fe043c2b15886adcfa2fb9229b5620c36c0a8d8e13",
+      "provenAt": "2026-12-15T05:48:17.891Z",
       "tree": "overlay"
     },
     {

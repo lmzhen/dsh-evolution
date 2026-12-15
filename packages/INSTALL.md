@@ -25,7 +25,7 @@ The two remaining bundles share infrastructure rows; mounting two double-registe
 
 ## Validation status
 
-Target cohort: **DSH 0.3.0-rc.1** (0.68.0 candidate; 0.67.0 verified on 0.2.2-rc.5).
+Target cohort: **DSH 0.3.0-rc.2** (0.69.0; 0.68.0 verified on 0.3.0-rc.1; 0.67.0 verified on 0.2.2-rc.5).
 
 | Surface | Status | Basis |
 |---|---|---|

@@ -10,9 +10,9 @@ It does not modify or train the model, and it does not provide a hosted model se
 
 ## Platform line
 
-**Target platform line: DSH `0.3.0-rc.1` (0.68.0 candidate).**
+**Target platform line: DSH `0.3.0-rc.2` (0.69.0).**
 
-The family targets DeepSeek Harness `0.3.0-rc.1` and admits the exact cohort `0.3.0-rc.1`. The 0.2.2 line is not admitted by 0.68.0; install 0.67.x if your host is still on that line. The 0.68.0 candidate has passed group tests, local tarball install, and a real-host doctor/catalog check; registry fresh install, real PTC/browser checks, and independent review are not yet complete, so 0.68.0 is not published. The single host edge is the `evolutionPlatform` service; features reach it through the family's platform ports, never by importing host internals. The skill-root migration row provides `evolutionSkillRootReady`; catalog, usage, tool, review, merge, curator and maintenance rows wait for it before serving the new root. The family's own write authority is `evolutionMutationAuthority`: one lease/fence service above the IO seam, shared by merge, review, curator and the knowledge stores.
+The family targets DeepSeek Harness `0.3.0-rc.2` and admits the exact cohort `0.3.0-rc.2`. The 0.2.2 line is not admitted by 0.69.0; install 0.67.x if your host is still on that line (0.68.0 remains available for `0.3.0-rc.1`). 0.69.0 is the `0.3.0-rc.2` compatibility release: it upgrades the platform line and the `cua-mcp` profile seed, with the 0.68.0 implementation validated on the real 0.3.0-rc.2 web host. The single host edge is the `evolutionPlatform` service; features reach it through the family's platform ports, never by importing host internals. The skill-root migration row provides `evolutionSkillRootReady`; catalog, usage, tool, review, merge, curator and maintenance rows wait for it before serving the new root. The family's own write authority is `evolutionMutationAuthority`: one lease/fence service above the IO seam, shared by merge, review, curator and the knowledge stores.
 
 ## What is a skill?
 
@@ -92,9 +92,9 @@ See [docs/commands.md](docs/commands.md) for the command reference and [docs/con
 
 | Item | Current requirement |
 |---|---|
-| Target platform line | **`0.3.0-rc.1`** |
-| Published dependency window | `0.3.0-rc.1` |
-| Family version | `0.68.0` |
+| Target platform line | **`0.3.0-rc.2`** |
+| Published dependency window | `0.3.0-rc.2` |
+| Family version | `0.69.0` |
 | Node | `^24.22.3` or `>=26.13.1` |
 | Web/desktop client | React 19 (`^19.0.0`) |
 

@@ -231,6 +231,7 @@ const PROFILE_SEED_TEMPLATES = {
   'sdk-preset': { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app', '@deepseek-ai/dsh-sdk-preset'] },
   // The platform's `sdk-minimal` template carries the sdk package alone.
   'sdk-minimal': { bundles: ['@deepseek-ai/dsh-sdk-minimal'] },
+  'cua-mcp': { bundles: ['@deepseek-ai/dsh-cua-mcp'] },
 }
 /** Upstream `DEFAULT_PROFILE_BUNDLES`: a profile name with no shipped template
  * gets the base row. */
