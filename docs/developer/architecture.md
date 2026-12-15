@@ -170,7 +170,7 @@ packages/
 | `src/rows/` | runtime + 9 行模块 + index（行装配） | 1,211 |
 | `src/client/` | 10 视图、设置页 7 卡、i18n 8 语、store/api/transport/format/errors | 6,911 |
 | `src/migrate/` | CLI + 导入器 + 备份/ACTIVATE/legacy/profile | 2,492 |
-| `tests/` | 73 specs，506 声明的测试 | 22,026 |
+| `tests/` | 73 specs，506 声明的测试 | 22,032 |
 
 （数字来自 `verify-budget --json`；预算与余量见 [verification.md](verification.md)。）
 

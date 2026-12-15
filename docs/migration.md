@@ -224,3 +224,7 @@ node packages/evolution/src/migrate.ts rollback --backup <backupDir>
 6. 保留备份与 `legacy-0.69` 直到确认无需回滚；`legacy-0.69` 到期前由 `verify-expiry` 提醒，1.2.0 删除迁移器。
 
 排查：`--dry-run --json` 看 `conflicts`/`unresolved`/`unmapped`/`migrationNotes`；`MIGRATION_REQUIRED (state=ready)` → `--resume`；`MIGRATION_STAGING_INVALID` → 不要手删 staging，检查 ACTIVATE/备份后按错误原因处理；`HOME_BUSY` → 确认旧进程退出。
+
+### 已安装 CLI 的运行前提（R9-1）
+
+`@lmzhen/dsh-evolution` 的 `lib/migrate.js` 是独立 CLI，运行需要平台 peer（至少 `@deepseek-ai/cordis`、`@deepseek-ai/dsh-error`）。DSH profile 的 `autoInstallPeers: false` 不会自动装这些 peer：在 fresh npm profile 直接 `node .../dsh-evolution/lib/migrate.js` 可能报 `ERR_MODULE_NOT_FOUND @deepseek-ai/dsh-error`。可任选其一：①在 profile 的 `node_modules/@deepseek-ai/` 补齐平台 peer（`cordis`/`dsh-error` 等）后运行；②在宿主的 overlay/源码树（平台依赖已在）运行 `migrate.js`；③发布后的 fresh profile 由平台安装流程/文档给出的 wrapper 解析。G09 fresh profile 证据应包含一次真实 installed-CLI 迁移（当前以 lab 补 junction 后实测 8 步 exit 0 记录；未声称 fresh profile 开箱可直接运行）。

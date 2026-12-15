@@ -67,7 +67,7 @@
 | `/graph edit <nodeId> <text...>` | 技能：生成 `update` 计划；记忆：按快照校验索引后 `replace`。需会话上下文，否则 `SESSION_REQUIRED` |
 | `/graph delete <nodeId>` | 技能：归档（可用 `skill restore` 恢复）；记忆：移除条目。需会话上下文 |
 
-技能节点 id 是技能名；记忆节点 id 是 `memory:<source>:<index>:<snapshot>`，快照与当前索引不一致返回 `STALE{reason:'memory-index'}`。写操作经过威胁/预算/保护与审批门（审批开启时待批，否则直接应用并返回 rev）。
+技能节点 id 是技能名；记忆节点 id 是 `memory:<source>:<index>:<snapshot>`，快照与当前索引不一致返回 `STALE{reason:'memory-index'}`。写操作经过威胁/预算/保护与审批门（审批开启时待批，否则直接应用并返回 rev）。技能 `edit` 的文本必须是**完整 SKILL.md**（含 frontmatter；仅正文片段会被 `SKILL_INVALID` 拒绝）；记忆 edit/delete 需先 `detail` 拿快照。
 
 ## `/skill-domain`
 
