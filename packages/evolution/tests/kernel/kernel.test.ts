@@ -472,3 +472,212 @@ test('lock release failure after commit returns committed receipt with LOCK_RELE
     await f.close()
   }
 })
+
+function customPlan(ops: TxPlan['ops'], policy: TxPlan['policy'] = { requiresApproval: false }, extra: Partial<TxPlan> = {}): TxPlan {
+  return validatePlanShape({
+    kind: 'test',
+    actor: { type: 'user', id: 'u1' },
+    title: 'custom',
+    rationale: 'test',
+    baseRevision: 0,
+    inputs: [],
+    ops,
+    events: [],
+    preview: { files: [] },
+    policy,
+    ...extra,
+  })
+}
+
+test('archive and marker namespaces materialize under .archive and skill root; deletion/undo preserve skill identity', async () => {
+  const f = await makeHome('archive')
+  try {
+    const archiveLogical = 'archive/demo-2026/SKILL.md'
+    const a = await f.home.apply(customPlan([{
+      op: 'write', path: archiveLogical, pathKind: 'archive', skillId: 'demo',
+      content: { hash: sha256Hex('archived'), kind: 'archive', text: 'archived' }, expectedBefore: null,
+    }]))
+    assert.equal(readFileSync(join(f.paths.skillsRoot, '.archive', 'demo-2026', 'SKILL.md'), 'utf8'), 'archived')
+    assert.equal(f.home.read((rd) => rd.getPath(archiveLogical))?.skillId, 'demo')
+    const m = await f.home.apply(customPlan([{
+      op: 'write', path: 'markers/demo/.pinned', pathKind: 'marker',
+      content: { hash: sha256Hex('pinned'), kind: 'marker', text: 'pinned' }, expectedBefore: null,
+    }]))
+    assert.equal(readFileSync(join(f.paths.skillsRoot, 'demo', '.pinned'), 'utf8'), 'pinned')
+    const archiveHash = sha256Hex('archived')
+    const del = await f.home.apply(customPlan([{ op: 'delete', path: archiveLogical, pathKind: 'archive', skillId: 'demo', expectedBefore: archiveHash }]))
+    assert.equal(existsSync(join(f.paths.skillsRoot, '.archive', 'demo-2026', 'SKILL.md')), false)
+    const undo = f.history.buildUndoPlan({ txId: del.txId, actor: { type: 'user' } })
+    assert.equal(undo.kind, 'plan')
+    await f.home.apply(undo.plan!)
+    assert.equal(readFileSync(join(f.paths.skillsRoot, '.archive', 'demo-2026', 'SKILL.md'), 'utf8'), 'archived')
+    void a
+    void m
+  } finally {
+    await f.close()
+  }
+})
+
+test('binary support content and executable mode survive write, reopen and external sync', async () => {
+  const f = await makeHome('binary')
+  try {
+    const bytes = Buffer.from([0, 1, 2, 127, 128, 254, 255])
+    const hash = sha256Hex(bytes)
+    const plan = customPlan([{
+      op: 'write', path: 'skills/demo/scripts/run.bin', pathKind: 'support',
+      content: { hash, kind: 'support', bytesBase64: bytes.toString('base64'), mode: 0o755 }, expectedBefore: null, mode: 0o755,
+    }])
+    await f.home.apply(plan)
+    const target = join(f.paths.skillsRoot, 'demo', 'scripts', 'run.bin')
+    assert.deepEqual(readFileSync(target), bytes)
+    const row = f.home.read((rd) => rd.getPath('skills/demo/scripts/run.bin'))!
+    assert.equal(row.contentHash, hash)
+    assert.equal(row.mode, 0o755)
+    assert.equal(f.home.read((rd) => rd.getContent(hash))?.text, null)
+    assert.equal(f.home.read((rd) => rd.getContent(hash))?.size, bytes.length)
+  } finally {
+    await f.close()
+  }
+})
+
+test('materialize conflict preserves external file, records conflict event, then external sync imports it', async () => {
+  const dir = tempDir('conflict')
+  const dshHome = join(dir, 'dsh')
+  mkdirSync(dshHome, { recursive: true })
+  const paths = resolveHomePaths({ dshHome })
+  let clock = 1_700_000_000_000
+  let crashed = false
+  const home = new HomeKernel({
+    paths,
+    lock: createInMemoryLockPort(),
+    now: () => ++clock,
+    fault: (point) => {
+      if (point === 'apply.after-commit' && !crashed) {
+        crashed = true
+        throw new Error('crash')
+      }
+    },
+  })
+  home.registerPlanHandler({ kind: 'test', validate() {} })
+  try {
+    await home.open()
+    await assert.rejects(() => home.apply(writePlan('durable', null)), /crash/)
+    const target = join(paths.skillsRoot, 'demo', 'SKILL.md')
+    mkdirSync(join(paths.skillsRoot, 'demo'), { recursive: true })
+    writeFileSync(target, 'external-wins')
+    const healed = await home.heal()
+    assert.deepEqual(healed.conflicts, ['skills/demo/SKILL.md'])
+    assert.equal(readFileSync(target, 'utf8'), 'external-wins')
+    const row = home.read((rd) => rd.getPath('skills/demo/SKILL.md'))!
+    assert.equal(row.contentHash, sha256Hex('durable'))
+    assert.equal(row.materializedHash, null)
+    assert.equal(home.read((rd) => rd.quickStats()).dirty, 0)
+    const events = home.read((rd) => rd.listEvents({ types: ['conflict'] }))
+    assert.equal(events.length, 1)
+    assert.equal((events[0]!.payload as Record<string, unknown>).diskHash, sha256Hex('external-wins'))
+    const sync = await home.syncExternal({ scope: 'paths', paths: ['skills/demo/SKILL.md'], mode: 'hash' })
+    assert.deepEqual(sync.imported, ['skills/demo/SKILL.md'])
+    const after = home.read((rd) => rd.getPath('skills/demo/SKILL.md'))!
+    assert.equal(after.contentHash, sha256Hex('external-wins'))
+    assert.equal(after.materializedHash, sha256Hex('external-wins'))
+  } finally {
+    await home.close()
+    cleanup(dir)
+  }
+})
+
+test('runId apply/history includes recursive undo chain; apply rejects non-running or missing run', async () => {
+  const f = await makeHome('runid')
+  try {
+    const owner = { instanceId: f.home.instanceId, pid: process.pid }
+    const claim = await f.home.run.claim({ kind: 'merge.author', key: 'r1', owner, ttlMs: 60_000 })
+    assert.equal(claim.claimed, true)
+    const r1 = await f.home.apply(writePlan('run-v1', null), { runId: claim.runId })
+    assert.equal(r1.txId.length > 0, true)
+    let h = f.history.history({ runId: claim.runId })
+    assert.equal(h.items.length, 1)
+    assert.equal(h.items[0]!.runId, claim.runId)
+    const undo1 = f.history.buildUndoPlan({ runId: claim.runId, actor: { type: 'user' } })
+    assert.equal(undo1.kind, 'plan')
+    const r2 = await f.home.apply(undo1.plan!)
+    h = f.history.history({ runId: claim.runId })
+    assert.equal(h.items.length, 2)
+    assert.ok(h.items.some((i) => i.action === 'undo'))
+    const undo2 = f.history.buildUndoPlan({ txId: r2.txId, actor: { type: 'user' } })
+    await f.home.apply(undo2.plan!)
+    h = f.history.history({ runId: claim.runId })
+    assert.equal(h.items.length, 3)
+    const fin = await f.home.run.finish(claim.runId!, owner, 'succeeded', { txId: r1.txId })
+    assert.equal(fin.status, 'succeeded')
+    await assert.rejects(() => f.home.apply(writePlan('late', sha256Hex('run-v1')), { runId: claim.runId }), (e: { code?: string }) => e.code === 'RUN_NOT_ACTIVE')
+    await assert.rejects(() => f.home.apply(writePlan('late2', sha256Hex('run-v1')), { runId: 'run_missing' }), (e: { code?: string }) => e.code === 'RUN_NOT_FOUND')
+  } finally {
+    await f.close()
+  }
+})
+
+test('decide reject/cancel/approve idempotency, expireProposals and TTL=0 never expiry', async () => {
+  const f = await makeHome('decide')
+  try {
+    const p1 = await f.home.propose(writePlan('a', null))
+    const rej = await f.home.decide(p1.proposalId, 'reject', { type: 'user', id: 'admin' })
+    assert.equal(rej.status, 'rejected')
+    assert.equal((await f.home.decide(p1.proposalId, 'reject', { type: 'user' })).status, 'rejected')
+    await assert.rejects(() => f.home.decide(p1.proposalId, 'approve', { type: 'user' }), (e: { code?: string }) => e.code === 'PROPOSAL_NOT_PENDING')
+    const p2 = await f.home.propose(writePlan('b', null))
+    assert.equal((await f.home.decide(p2.proposalId, 'cancel', { type: 'user' })).status, 'cancelled')
+    assert.equal((await f.home.decide(p2.proposalId, 'cancel', { type: 'user' })).status, 'cancelled')
+    const p3 = await f.home.propose(writePlan('c', null))
+    const p4 = await f.home.propose(writePlan('d', null))
+    const res = await f.home.expireProposals(p4.createdAt + 1_000_000)
+    assert.deepEqual(res.expired.sort(), [p3.proposalId, p4.proposalId].sort())
+    for (const id of [p3.proposalId, p4.proposalId]) {
+      const v = f.home.read((rd) => rd.getProposal(id))!
+      assert.equal(v.status, 'rejected')
+      assert.equal(v.reason, 'ttl_expired')
+    }
+    const p5 = await f.home.propose(writePlan('e', null))
+    const applied = await f.home.decide(p5.proposalId, 'approve', { type: 'user' }, { ttlMs: 0, now: p5.createdAt + 10_000_000 })
+    assert.equal(applied.status, 'applied')
+    assert.equal(readFileSync(join(f.paths.skillsRoot, 'demo', 'SKILL.md'), 'utf8'), 'e')
+    assert.equal((await f.home.decide(p5.proposalId, 'approve', { type: 'user' })).status, 'applied')
+  } finally {
+    await f.close()
+  }
+})
+
+test('run claim takes over an expired lease on the next claim', async () => {
+  const f = await makeHome('takeover')
+  try {
+    const owner = { instanceId: f.home.instanceId, pid: process.pid }
+    const c1 = await f.home.run.claim({ kind: 'maintain', key: 'due', owner, ttlMs: 1000 })
+    assert.equal(c1.claimed, true)
+    f.setNow(f.now() + 10_000)
+    const c2 = await f.home.run.claim({ kind: 'maintain', key: 'due', owner: { instanceId: 'other', pid: 4242 }, ttlMs: 5000 })
+    assert.equal(c2.claimed, true)
+    assert.notEqual(c2.runId, c1.runId)
+    assert.equal(f.home.run.get(c1.runId!)!.status, 'interrupted')
+    const events = f.home.read((rd) => rd.listEvents({ types: ['run.finished'] }))
+    assert.ok(events.some((e) => e.payload.runId === c1.runId && e.payload.status === 'interrupted'))
+  } finally {
+    await f.close()
+  }
+})
+
+test('home path boundary validation is fail-closed', () => {
+  const dir = tempDir('paths')
+  const dshHome = join(dir, 'dsh')
+  mkdirSync(dshHome, { recursive: true })
+  try {
+    assert.throws(() => resolveHomePaths({ dshHome: 'relative\\home' }), (e: { code?: string }) => e.code === 'HOME_ROOT_UNRESOLVED')
+    assert.throws(() => resolveHomePaths({ dshHome, skillsRoot: join(dshHome, 'evolution') }), (e: { code?: string }) => e.code === 'HOME_ROOT_UNRESOLVED')
+    assert.throws(() => resolveHomePaths({ dshHome, memoryRoot: join(dshHome, 'evolution', 'skills', 'm') }), (e: { code?: string }) => e.code === 'HOME_ROOT_UNRESOLVED')
+    assert.throws(() => resolveHomePaths({ dshHome, memoryRoot: join(dshHome, 'evolution', 'stage', 'm') }), (e: { code?: string }) => e.code === 'HOME_ROOT_UNRESOLVED')
+    assert.throws(() => resolveHomePaths({ dshHome, skillsRoot: join(dshHome, 'evolution', 'skills'), memoryRoot: join(dshHome, 'evolution', 'skills', 'nested') }), (e: { code?: string }) => e.code === 'HOME_ROOT_UNRESOLVED')
+    const ok = resolveHomePaths({ dshHome })
+    assert.equal(ok.skillsRoot, join(ok.homeDir, 'skills'))
+    assert.equal(ok.memoryRoot, join(ok.dshHome, 'memories'))
+  } finally {
+    cleanup(dir)
+  }
+})
