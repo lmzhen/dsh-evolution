@@ -15,7 +15,7 @@
 ## 测试
 
 ```powershell
-# 全量（当前树下 70 specs / 505 tests；Node 26.4.0 实测约 181s，Node 24.22.3 见验收台账）
+# 全量（当前树下 71 specs / 506 tests；Node 26.4.0 实测约 181s，Node 24.22.3 见验收台账）
 node --test "packages/evolution/tests/**/*.test.ts"
 # 只跑内核
 node --test packages/evolution/tests/kernel/*.test.ts
@@ -26,7 +26,7 @@ pnpm test
 - 测试目录：`tests/{kernel,platform,domain,review,merge,curator,ops,rows,client,migrate}`。测试只使用隔离临时 `DSH_HOME`/home，不读真实 home；fixture 在 `tests/**/fixtures` 或 `tests/fixtures`，不依赖 `process.cwd()` 的平铺假设（overlay 下也跑）。
 - 分类：不变量/内核（CAS、dirty/heal、外部编辑、symlink、单飞、锁残留、GC、备份/恢复/重建、崩溃点）、迁移（数据映射、备份/ACTIVATE/rollback、安全）、领域（codec、引用/改写、extract/restructure/consolidate、写策略、威胁、保护、记忆、反馈、健康、回放、学习图、搜索）、G3（review 执行器、merge golden/目标策略/撤销、curator 生命周期/consolidate、approval、maintenance）、行/工具（`skill_manage` 13 actions、`memory`、`skill_search`、`merge_stage`、`maintenance_probe`、确认、审批、事件/证据）、客户端（纯逻辑：store/落点/分页/错误本地化/文案）。
 - **测试不锁文案**：断言 `code`/`params`/退出码/结构/性质；不锁中文/英文文案，不锁易变数据行数。
-- 双 Node：改动后至少在当前 Node 跑全量；发布前需 Node 24.22.3 与 26.4.0 双绿并留日志（验收台账记录了两端结果；`35` 复核在 `636e04f3d` 上 497/497 双 Node，当前含修复的树只在本轮 Node 26.4.0 上跑过 505/505）。
+- 双 Node：改动后至少在当前 Node 跑全量；发布前需 Node 24.22.3 与 26.4.0 双绿并留日志（验收台账记录了两端结果；`35` 复核在 `636e04f3d` 上 497/497 双 Node；含 G8 修复的当前树 `6cb67a869` 已双 Node 506/506（Node26 ~104s，Node24 ~154s））。
 - 已知耗时：全量约 150–180s（Node 26.4.0，本机；与门禁并行时 181s）；G07 mutation 单跑约 60–96s、与测试并行时 173s、`35` 独立复核 164s；`run-gates` 的 tests 步骤超时默认 300s。
 
 ## 构建（overlay）

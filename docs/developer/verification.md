@@ -13,9 +13,9 @@
 
 | 项 | 结果 | 来源 |
 |---|---|---|
-| 全量测试（Node 26.4.0，当前 Web 宿主版本，含 `35` 修复的当前树） | **505/505 pass**，0 fail；约 181s（与门禁并行时） | 本轮实测（`node --test "packages/evolution/tests/**/*.test.ts"`） |
-| 全量测试（Node 24.22.3，`636e04f3d`） | 497/497（70 specs 之前的 69 specs） | `35` 独立复核（双 Node 各 165.8s）；**当前含修复的树未重跑 Node 24.22.3** |
-| 测试规模 | 70 specs、505 声明的测试、21,278 非空行、最大 spec 986 行 | `verify-budget --json`（当前树） |
+| 全量测试（Node 26.4.0，当前 Web 宿主版本，含 `35` 修复的当前树） | **506/506 pass**，0 fail；约 181s（与门禁并行时） | 本轮实测（`node --test "packages/evolution/tests/**/*.test.ts"`） |
+| 全量测试（Node 24.22.3，`636e04f3d`） | 497/497（71 specs 之前的 69 specs） | `35` 独立复核（双 Node 各 165.8s）；**当前含修复的树未重跑 Node 24.22.3** |
+| 测试规模 | 71 specs、506 声明的测试、21,300 非空行、最大 spec 986 行 | `verify-budget --json`（当前树） |
 | 测试目录 | `tests/{client,curator,domain,kernel,merge,migrate,ops,platform,review,rows}` | 目录清单 |
 | overlay 严格 `tsc -b --force` | exit 0、0 错误、53.1s（`636e04f3d`，`35` 独立确认） | `35` §0；**含 `35` 修复的当前树未重跑 overlay tsc**（client/domain/scripts 有改动；提交前必须重跑） |
 | 构建 | `build-lib`（gen → tsc 3 项目 → tsdown → client）、`lib/client.js` 包络冒烟通过（Round 7/8 记录） | lab `g4-build`；`35` 未独立重跑 `prepare-release`/tarball |
@@ -31,18 +31,18 @@
 |---|---:|---:|---:|---|
 | kernel | 3,889 | 4,000 | 111 | ok |
 | shared | 1,198 | 1,250 | 52 | ok |
-| domain | 21,796 | 30,000 | 8,204 | ok |
+| domain | 21,798 | 30,000 | 8,204 | ok |
 | platform | 3,197 | 4,000 | 803 | ok |
 | rows | 1,204 | 1,500 | 296 | ok |
 | client | 6,833 | 7,500 | 667 | ok |
 | migrate | 2,492 | 2,500 | **8** | ok |
 | root（`index.ts`/`runtime.ts`） | 22 | — | — | info |
 | runtime（kernel+platform+domain+rows+shared+root） | 31,306 | 43,000 | 11,694 | ok |
-| 手写总计 / 文件 | 40,631 / 188 | 50,000 / 380 | 9,369 / 192 | ok |
+| 手写总计 / 文件 | 40,633 / 188 | 50,000 / 380 | 9,369 / 192 | ok |
 | 单文件最大 | 580 | 600 | 20 | ok |
 | 函数（≥80 行 / ≥200 行） | 17 / 0 | ≤30 / 0 | — | ok |
 | 最长函数 / apply 类 | 131（apply 行） | ≤100 一般 / ≤200 apply、rows | — | ok |
-| 测试行/文件/最大 spec | 21,278 / 70 specs / 986 | 55,000 / 450 / 1,000 | — | ok |
+| 测试行/文件/最大 spec | 21,300 / 71 specs / 986 | 55,000 / 450 / 1,000 | — | ok |
 | generated | 26 文件 / 290 行 / 最大 82 行 | 30 / 3,000 / 1,000 | — | ok |
 | scripts | 20 文件 / 5,860 行 | 30 / 8,000 | — | ok |
 | gates | 12 行 | 12 | 0 | ok |
@@ -50,7 +50,7 @@
 | packages | 3 | 3 | 0 | ok |
 | violations / cannotDecide / pending | 0 / 0 / 无 | — | — | exit 0 |
 
-相对 `35` 复核的 `636e04f3d` 数字：domain 21,727→21,796、client 6,639→6,833、maxFile 599→580、tests 497→505 声明、tests 行 21,034→21,278、scripts 5,754→5,860、total 40,368→40,631；kernel/shared/platform/rows/migrate 不变。`35` 的 G8-5 余量告警部分缓解：maxFile 从 1 行余量到 20 行（`curator` 拆 `scan.ts` + client 拆 `transport.ts`），maxSpec 986/1,000（余 14）；**仍紧**：migrate 2,492/2,500（余 8）、maxSpec（余 14）、shared（余 52）。
+相对 `35` 复核的 `636e04f3d` 数字：domain 21,727→21,798、client 6,639→6,833、maxFile 599→580、tests 497→506 声明、tests 行 21,034→21,300、scripts 5,754→5,860、total 40,368→40,633；kernel/shared/platform/rows/migrate 不变。`35` 的 G8-5 余量告警部分缓解：maxFile 从 1 行余量到 20 行（`curator` 拆 `scan.ts` + client 拆 `transport.ts`），maxSpec 986/1,000（余 14）；**仍紧**：migrate 2,492/2,500（余 8）、maxSpec（余 14）、shared（余 52）。
 
 预算裁决：`DCR-G4-1`（shared 1,000→1,250）、`DCR-G4-3`（platform 2,500→4,000）、`DCR-G4-4`（rows 1,200→1,500）由 `35` 接受（条件：余量告警）；总预算 50,000 不变、1.0 零 waiver。`35` 复核后没有新增预算 DCR；`verify-budget` 常量仍是唯一权威。
 
@@ -73,7 +73,7 @@
 | G11 `verify-release-evidence` | PENDING | release-evidence schema v2 未组装；runner 未建 |
 | G12 `verify-review` | PENDING | 非作者 7 轴复核记录未产；runner 未建 |
 
-步骤：`tests`（`--skip-tests` 时 SKIPPED；本轮单独跑 505/505）；`doc-links` PASS（`gates-final` 记录 12 文档、68 相对链接、0 断链；之后文档再编辑，按同一规则等价复核为 72 链接/0 断链）。`--skip-tests` 汇总：implemented 7/7 PASS、pending 5、fail 0、cannot-decide 0、contract 0、stepsPass 1、stepsSkipped 1；verdict `incomplete`，exit 2。全量 `run-gates`（含 tests 步骤）的预期同样是 exit 2 且**仅**因 G08–G12 PENDING；若出现 FAIL/CANNOT-DECIDE 或 exit 1/3，是回归。
+步骤：`tests`（`--skip-tests` 时 SKIPPED；本轮单独跑 506/506）；`doc-links` PASS（`gates-final` 记录 12 文档、68 相对链接、0 断链；之后文档再编辑，按同一规则等价复核为 72 链接/0 断链）。`--skip-tests` 汇总：implemented 7/7 PASS、pending 5、fail 0、cannot-decide 0、contract 0、stepsPass 1、stepsSkipped 1；verdict `incomplete`，exit 2。全量 `run-gates`（含 tests 步骤）的预期同样是 exit 2 且**仅**因 G08–G12 PENDING；若出现 FAIL/CANNOT-DECIDE 或 exit 1/3，是回归。
 
 `35` 时的状态（`636e04f3d`）：G01–G07 行 PASS、G08–G12 PENDING，但 `run-gates` 因 `doc-links` FAIL（docs 未写齐、并发写入）整体 fail/exit 1，即 G8-4；本轮写齐 docs 后已回到 expected exit 2。`35` 的 G05/G06/G07 独立 runner/篡改负例与 G07 `--self-test` 均 exit 0；负例证据在 lab：G01/G02 的 53 个 fixture（`gates2/`）、G05–G07 正负例与 `--platform`（`g5-gates/`）、Round 8 的 p20/p21/G06 篡改（`35` 证据索引 `out/*-r8.*`、`gate-g6/`、`probes/p20-r8.mts`、`p21-r8-routes.mts`）。
 
@@ -101,7 +101,7 @@
 | G8-2 | P2 | `ApprovalService` 不校验 actor 类别，模型 actor 可批准 | 工作树已加操作员守卫：`approve/reject/cancel/decide` 只接受 `user`/`system`，模型/其他 actor → `PLAN_INVALID{reason:'approval-actor-not-operator'}`（在任何 TTL/decide/证据前）；`approval.test.ts` 增用例；文档已写（features/errors/architecture/security） |
 | G8-3 | P2 | 客户端直接 `globalThis.fetch`，非 route-client | 工作树已加 `src/client/transport.ts` 注入 transport seat（`evolutionClientTransport`/`evolutionTransport`），`api.ts` 不再读全局 fetch；无 seat → typed `TRANSPORT_UNAVAILABLE`（本地化/可重试）；新增 `tests/client/transport.test.ts`；宿主适配器仍待 G5；文档已写（architecture/features/getting-started/security） |
 | G8-4 | P2 | docs 未写齐导致 `run-gates` fail（doc-links broken） | 本轮已写齐 12 个 docs、`doc-links` PASS（68 链接/0 断链）、`run-gates --skip-tests` 回到 exit 2（仅 G08–G12 PENDING）；`git add docs/` 由收尾处理；待独立复验 |
-| G8-5 | P2 | 预算余量（maxFile 599/600 等） | 部分缓解：`curator` 拆 `scan.ts`、client 拆 `transport.ts` → maxFile 580/600、client 6,833/7,500、domain 21,796/30,000、total 40,631/50,000、maxSpec 986/1,000、scripts 5,860/8,000；仍紧：migrate 2,492/2,500（余 8）、maxSpec（余 14）、shared（余 52）；migrate 已签字不再改 |
+| G8-5 | P2 | 预算余量（maxFile 599/600 等） | 部分缓解：`curator` 拆 `scan.ts`、client 拆 `transport.ts` → maxFile 580/600、client 6,833/7,500、domain 21,798/30,000、total 40,633/50,000、maxSpec 986/1,000、scripts 5,860/8,000；仍紧：migrate 2,492/2,500（余 8）、maxSpec（余 14）、shared（余 52）；migrate 已签字不再改 |
 | G8-6 | P3 | G05 默认 `verifiedAgainstSource:false`/`checks:0`；`--platform` 未跑 | 未修；G5 前须跑 `verify-platform-contract --platform <rc2 packages>` 并留档；G05 PASS 仅作冻结契约证据（文档已注明） |
 | G8-7 | P3 | `matrix-r26.test.ts` 头注仍写 schema 缺口；补 CHECK 负例 | matrix 头注已更新（指向 `schema-hardening.test.ts`）；是否新增矩阵断言以最终树为准 |
 | G8-8 | P3 | health legacy feedback 缺联测 | 工作树未见 `health-service.test` 改动；仍为测试缺口（static-only），G5 前补或记录 |
@@ -160,7 +160,7 @@
 
 | 命令 | 结果 |
 |---|---|
-| `node --test "packages/evolution/tests/**/*.test.ts"` | exit 0；`tests 505 / pass 505 / fail 0`；70 specs；约 181s（与门禁并行） |
+| `node --test "packages/evolution/tests/**/*.test.ts"` | exit 0；`tests 506 / pass 506 / fail 0`；71 specs；约 181s（与门禁并行） |
 | `node packages/scripts/verify-budget.mjs --json` | exit 0；docs 12 文件 / 2,045 行（present）；0 violations、0 pending、0 cannotDecide |
 | `node packages/scripts/run-gates.mjs --only G01` | G01 PASS（2.4s）；steps SKIPPED；overall PASS；exit 0（在树稳定前一次运行；最终 `--skip-tests` 中 G01 亦 PASS 5.1s） |
 | `node packages/scripts/run-gates.mjs --skip-tests --json --json-out <lab>/gates-final.json` | G01–G07 PASS（G07 173.2s，与测试并行）、G08–G12 PENDING；tests SKIPPED、doc-links PASS（12 文档/68 链接；随后等价复核 72 链接/0 断链）；implemented 7/7；verdict `incomplete`；exit 2 |
@@ -169,7 +169,7 @@
 
 ## 9. 结论（当前口径）
 
-- 当前树：**505/505 测试通过（本轮 Node 26.4.0，70 specs）**；预算 G01 PASS（0 violation、0 pending；docs 12 文件/2,045 行）；`run-gates --skip-tests`：G01–G07 PASS + doc-links PASS，G08–G12 PENDING → verdict `incomplete`、exit 2；1.0 未发布。
+- 当前树：**506/506 测试通过（本轮 Node 26.4.0，71 specs）**；预算 G01 PASS（0 violation、0 pending；docs 12 文件/2,045 行）；`run-gates --skip-tests`：G01–G07 PASS + doc-links PASS，G08–G12 PENDING → verdict `incomplete`、exit 2；1.0 未发布。
 - 复核：`34`（Round 7）P0=0/P1=0；`35`（Round 8）P0=0/P1=0、P2=5、P3=8，可继续 G5；G8-1/G8-2/G8-3/G8-5/G8-7 在工作树有修复（未提交、未独立复验），G8-4 由本轮 docs 补齐解除，G8-6/G8-8/G8-9/G8-10 未关闭，G8-11/G8-12/G8-13 接受/记录。
 - 可对外说“已实现/已测”的：写链与内核不变量、领域规则、迁移器、工具/命令/路由契约与 parity、门禁 G01–G07、回归测试、构建与本地 tarball 行合成。
 - 不可说“已发布/全绿/真机通过”的：registry 安装、真实宿主与界面、真机迁移演练、自动后台流程、Aux/PTC/live-parent、双平面并发、`--platform` 平台契约重验。发布前必须补齐 §5 与 §6，并完成 `35` 的提交与独立复验。

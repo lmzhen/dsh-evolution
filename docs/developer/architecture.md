@@ -165,12 +165,12 @@ packages/
 |---|---|---|
 | `src/kernel/` | db/schema/home/engine/plan/read/proposals/runs/state/sync/retention/maintenance/store/registry/lock/ids | 3,889 |
 | `src/shared/` | capabilities/contract/errors/events/limits/paths/content/materialize | 1,198 |
-| `src/domain/skills/`（含 health/）、`domain/memory/`、`domain/review/`、`domain/merge/`、`domain/curator/`（含 `scan.ts`）、`domain/ops/`、`domain/policy/`、`domain/history.ts`、`text-metrics.ts` | 业务规则与策略 | 21,796 |
+| `src/domain/skills/`（含 health/）、`domain/memory/`、`domain/review/`、`domain/merge/`、`domain/curator/`（含 `scan.ts`）、`domain/ops/`、`domain/policy/`、`domain/history.ts`、`text-metrics.ts` | 业务规则与策略 | 21,798 |
 | `src/platform/` | home-paths/lock/commands/routes/tool-events/tool-evidence/confirm/skill-provider/revision-watcher | 3,197 |
 | `src/rows/` | runtime + 9 行模块 + index（行装配） | 1,204 |
 | `src/client/` | 10 视图、设置页 7 卡、i18n 8 语、store/api/transport/format/errors | 6,833 |
 | `src/migrate/` | CLI + 导入器 + 备份/ACTIVATE/legacy/profile | 2,492 |
-| `tests/` | 70 specs，505 声明的测试 | 21,278 |
+| `tests/` | 71 specs，506 声明的测试 | 21,300 |
 
 （数字来自 `verify-budget --json`；预算与余量见 [verification.md](verification.md)。）
 
