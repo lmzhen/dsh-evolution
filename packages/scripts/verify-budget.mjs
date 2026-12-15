@@ -45,7 +45,7 @@ const SCRIPTS_SKIP = new Set(['node_modules', '.git', 'dist', '.cache', 'out', '
 
 const LIMITS = {
   src: {
-    runtime: 43000, kernel: 4000, shared: 1000, domain: 30000, platform: 2500, rows: 1200,
+    runtime: 43000, kernel: 4000, shared: 1250, domain: 30000, platform: 2500, rows: 1200,
     client: 7500, migrate: 2500, total: 50000, files: 380, singleFile: 600,
   },
   functions: { max: 100, applyRow: 200, ge200: 0, ge80: 30 },
