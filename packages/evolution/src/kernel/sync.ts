@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { sha256Hex } from '../shared/content.ts'
@@ -142,6 +142,10 @@ function scanDisk(env: SyncEnv, scope: 'paths' | 'all', requested?: string[]): {
         const rel = full.slice(root.length).replace(/^[\\/]+/, '')
         const logicalGuess = `${logicalRoot}/${rel.split(/[\\/]/).join('/')}`
         if (isInternalName(ent.name) || isLegacySidecarName(ent.name) || ent.name === '.git' || ent.name === 'node_modules') {
+          // R19/R36: sync's full discovery is already walking the tree; remove stale kernel temp/trash files it sees.
+          if (ent.isFile() && isInternalName(ent.name)) {
+            try { unlinkSync(full) } catch { /* best-effort; the next rebuild/prune retries */ }
+          }
           skipped.push(logicalGuess)
           continue
         }
