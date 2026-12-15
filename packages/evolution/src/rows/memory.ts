@@ -21,6 +21,7 @@ import { runtimeOf, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-memory'
 export const inject = ['evolution']
+export { memoryConfig as Config } from '../platform/config-schema.ts'
 /** Old `MEMORY_ENTRY_PREVIEW_GRAPHEMES` default for tool-result entry previews. */
 export const DEFAULT_ENTRY_PREVIEW_CHARS = 200
 /** Default memory provider name (1.0 ships the built-in DB/file provider only). */

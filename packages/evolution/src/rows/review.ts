@@ -24,6 +24,7 @@ import { domainHost, runtimeOf, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-review'
 export const inject = ['evolution']
+export { reviewConfig as Config } from '../platform/config-schema.ts'
 
 export function apply(ctx: RowContext): void {
   const host = runtimeOf(ctx)

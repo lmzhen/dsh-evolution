@@ -17,6 +17,7 @@ import { domainHost, runtimeOf, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-merge'
 export const inject = ['evolution']
+export { mergeConfig as Config } from '../platform/config-schema.ts'
 
 interface ToolsLike {
   register(tool: unknown): (() => void) | void

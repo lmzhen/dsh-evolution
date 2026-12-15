@@ -33,6 +33,7 @@ import { domainHost, runtimeOf, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-skill-authoring'
 export const inject = ['evolution']
+export { skillAuthoringConfig as Config } from '../platform/config-schema.ts'
 
 /* ---------------- structural platform call/tool shapes ---------------- */
 

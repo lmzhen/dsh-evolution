@@ -19,6 +19,7 @@ import { domainHost, runtimeOf, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-maintenance'
 export const inject = ['evolution']
+export { maintenanceConfig as Config } from '../platform/config-schema.ts'
 
 interface ToolRegistryLike {
   register(tool: unknown): (() => void) | void
