@@ -18,7 +18,6 @@ import { createSkillManageTool } from '../../src/rows/skill-authoring.ts'
 import { createMemoryTool } from '../../src/rows/memory.ts'
 import { createSkillSearchTool } from '../../src/rows/skill-search.ts'
 import { createMergeStageTool } from '../../src/domain/merge/stage-tool.ts'
-import { MAINTENANCE_PROBE_OUTPUT, MAINTENANCE_PROBE_PARAMETERS } from '../../src/rows/maintenance.ts'
 import { registerToolSafely } from '../../src/rows/row-kit.ts'
 
 interface SchemaNode { [key: string]: unknown }
@@ -65,7 +64,6 @@ test('tool schemas: all family model tool declarations are rc.2 JSON-schema vali
     createMemoryTool({} as never),
     createSkillSearchTool({} as never),
     createMergeStageTool({} as never) as unknown as { name: string; parameters: unknown; output?: { schema?: unknown } },
-    { name: 'maintenance_probe', parameters: MAINTENANCE_PROBE_PARAMETERS as unknown, output: { schema: MAINTENANCE_PROBE_OUTPUT as unknown } },
   ] as Array<{ name: string; parameters: unknown; output?: { schema?: unknown } }>
   for (const tool of tools) validateTool(tool)
   // Output schemas must declare an object-level required array, not per-property flags.

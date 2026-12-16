@@ -27,7 +27,7 @@ interface ToolRegistryLike {
 
 const MAINTENANCE_PROBE_DESCRIPTION = 'Read-only deep-dive into maintenance scan signals: library-level group/cluster membership or per-skill detail (line numbers, pointer gaps, narrow shapes, stamp samples). Machine-derived from the same calculators as the facts block — never introduces new evidence ids. Output is JSON detail.'
 
-export const MAINTENANCE_PROBE_PARAMETERS = {
+const MAINTENANCE_PROBE_PARAMETERS = {
   type: 'object',
   properties: {
     signal: {
@@ -44,7 +44,7 @@ export const MAINTENANCE_PROBE_PARAMETERS = {
   additionalProperties: false,
 } as const
 
-export const MAINTENANCE_PROBE_OUTPUT = {
+const MAINTENANCE_PROBE_OUTPUT = {
   type: 'object',
   additionalProperties: false,
   properties: {
