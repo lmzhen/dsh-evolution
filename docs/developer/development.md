@@ -68,7 +68,7 @@ node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --
 5. 发布后：fresh registry profile 安装（旧 home/state 不参与，G09）；tag 与 measured-commit 证据链（G10）；release-evidence schema v2 汇总（G11）；非作者独立复核 7 轴（G12）；旧 19 包 deprecated/冻结，0.69.x 分支冻结。
 6. 发布 0.70.0 同时更新活跃文档与验收台账。
 
-**当前状态（2026-12-16）**：npm 发布版 **0.70.1**（0.70.0 首发 + 0.70.1 补丁；三包 live；0.70.1 经 GitHub Actions `release.yml` + `npm-publish` environment OIDC/provenance 发布，0.70.0 为 CLI 直发）；0.70.1 修复 D1/P1、D2/D3、QA-01..05/07/08/09、npm 元数据/README；tests 527/527、G01–G08 PASS（本地/CI）、r15 UI 与 r14 模型侧回归 PASS；fresh registry/真机验收与 G09–G12 见 verification §14–§16；桌面端按 DCR-G6-1 waived；安装时 `@deepseek-ai/cordis` peer 警告为平台 profile `autoInstallPeers:false` 既有现象（不阻断，见 §15）。
+**当前状态（2026-12-16）**：npm 发布版 **0.70.1**（0.70.0 首发 + 0.70.1 补丁；三包 live；0.70.1 经 GitHub Actions `release.yml` + `npm-publish` environment OIDC/provenance 发布，0.70.0 为 CLI 直发）；0.70.1 修复 D1/P1、D2/D3、QA-01..05/07/08/09、npm 元数据/README；经 CI run 49729886929 发布（provenance；三包 latest=0.70.1）；tests 527/527、G01–G08 PASS（本地/CI）、r15 UI 与 r14 模型侧回归 PASS；**r17 fresh registry 发布包验收 PASS（all 12/1、host 8/0、10/10 视图、QA 回归、D1 restore、migrate、host 3098）**；G09–G12 与全量 12/12 见 verification §14–§16；桌面端按 DCR-G6-1 waived；安装时 `@deepseek-ai/cordis` peer 警告为平台 profile `autoInstallPeers:false` 既有现象（不阻断，见 §15）。
 
 ## 门禁
 

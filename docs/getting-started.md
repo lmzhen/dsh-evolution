@@ -50,7 +50,7 @@ dsh plugin --profile <profile> --dump-config
 
 ### 2.2 发布之后
 
-npm 当前发布版为 **0.70.1**：在目标 profile 安装 `@lmzhen/dsh-evolution-all` 或 `@lmzhen/dsh-evolution-host`（最新版 0.70.1），重启宿主。fresh registry profile 的安装验证（G09）在 0.70.0 已通过；0.70.1 经 GitHub CI 发布后重验（§16）。
+npm 当前发布版为 **0.70.1**：在目标 profile 安装 `@lmzhen/dsh-evolution-all` 或 `@lmzhen/dsh-evolution-host`（最新版 0.70.1），重启宿主。fresh registry profile 的安装验证（G09）在 0.70.0 已通过；0.70.1 发布后已由 r17 全新 registry home 真机重验 PASS（all 12/1、host 8/0、10/10 视图、QA 回归；§16）。
 
 ### 2.3 从 0.69.1 升级
 
