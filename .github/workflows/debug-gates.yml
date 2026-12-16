@@ -11,7 +11,7 @@ permissions:
 jobs:
   debug:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -46,46 +46,37 @@ jobs:
           pnpm install --frozen-lockfile
           node packages/evolution/scripts/build-lib.mjs
 
-      - name: Reproduce G07 structure baseline under /tmp
+      - name: Run G07 with --keep and inspect its gateRoot
         working-directory: upstream
         run: |
           set -u
-          echo "tmpdir=$(node -p "require('node:os').tmpdir()")"
-          ls -ld /tmp; df -h /tmp | tail -1
-          WORK=/tmp/dbg
-          rm -rf "$WORK"; mkdir -p "$WORK/gate/packages"
-          cp -r packages/evolution/evolution "$WORK/gate/packages/evolution"
-          cp -r packages/evolution/evolution-all "$WORK/gate/packages/evolution-all"
-          cp -r packages/evolution/evolution-host "$WORK/gate/packages/evolution-host"
-          cp -r packages/evolution/scripts "$WORK/gate/packages/scripts"
-          cp package.json "$WORK/gate/package.json"
-          cp platform-line.json "$WORK/gate/platform-line.json"
-          run_one() {
-            name="$1"; shift
-            echo "=== manual $name ==="
-            set +e
-            node "$@" > "/tmp/$name.out" 2> "/tmp/$name.err"
-            code=$?
-            set -e
-            echo "exit=$code stdout_bytes=$(wc -c < "/tmp/$name.out") stderr_bytes=$(wc -c < "/tmp/$name.err")"
-            echo "--- head"; head -c 200 "/tmp/$name.out" | tr '\n' ' '; echo
-            echo "--- err"; head -c 300 "/tmp/$name.err" | tr '\n' ' '; echo
-          }
-          run_one structure packages/evolution/scripts/verify-structure.mjs --root "$WORK/gate" --json
-          echo "=== verify-mutations with /tmp workdir (gate anchors only matter) ==="
+          rm -rf /tmp/g07work
           set +e
-          node packages/evolution/scripts/verify-mutations.mjs --root . --work /tmp/g07work \
+          node packages/evolution/scripts/verify-mutations.mjs --root . --work /tmp/g07work --keep \
             --typescript "$PWD/node_modules/typescript" --json-out /tmp/g07.json > /tmp/g07.out 2> /tmp/g07.err
           echo "g07 exit=$?"
           set -e
+          echo "=== workdir"; ls -la /tmp/g07work; echo "=== gate"; ls -la /tmp/g07work/gate; echo "=== gate/packages"; ls -la /tmp/g07work/gate/packages
+          echo "=== structure manual on preserved gateRoot (abs script, cwd upstream)"
+          set +e
+          node "$PWD/packages/evolution/scripts/verify-structure.mjs" --root /tmp/g07work/gate --json > /tmp/struct-preserved.out 2> /tmp/struct-preserved.err
+          echo "exit=$? stdout_bytes=$(wc -c < /tmp/struct-preserved.out) stderr_bytes=$(wc -c < /tmp/struct-preserved.err)"
+          set -e
+          head -c 200 /tmp/struct-preserved.out | tr '\n' ' '; echo
+          head -c 300 /tmp/struct-preserved.err | tr '\n' ' '; echo
+          echo "=== runGate-style spawn from node with same args"
           node -e '
-            const fs = require("node:fs");
-            const r = JSON.parse(fs.readFileSync("/tmp/g07.json", "utf8"));
+            const { spawnSync } = require("node:child_process");
+            const path = "/home/runner/work/dsh-evolution/dsh-evolution/upstream/packages/evolution/scripts/verify-structure.mjs";
+            const res = spawnSync(process.execPath, [path, "--root", "/tmp/g07work/gate", "--json"], { cwd: process.cwd(), encoding: "utf8", timeout: 120000, maxBuffer: 64 * 1024 * 1024 });
+            console.log("status=" + res.status + " error=" + String(res.error) + " stdout_len=" + (res.stdout || "").length + " stderr_len=" + (res.stderr || "").length);
+            console.log("stdout head: " + JSON.stringify((res.stdout || "").slice(0, 120)));
+            console.log("stderr head: " + JSON.stringify((res.stderr || "").slice(0, 300)));
+            try { JSON.parse(res.stdout); console.log("json parse OK"); } catch (e) { console.log("json parse FAIL: " + e.message); }
+          '
+          echo "=== anchors from g07.json"
+          node -e '
+            const fs = require("node:fs"); const r = JSON.parse(fs.readFileSync("/tmp/g07.json", "utf8"));
             console.log("summary", JSON.stringify(r.summary));
-            for (const a of r.anchors) {
-              if (String(a.id).startsWith("gate.")) console.log(a.id, a.status, (a.reason || "").slice(0, 400));
-            }
-          ' 2>&1 | head -20
-          echo "=== manual structure on verify-mutations gateRoot ==="
-          run_one structure-after packages/evolution/scripts/verify-structure.mjs --root /tmp/g07work/gate --json
-          echo "=== stderr tail of g07 ==="; tail -c 400 /tmp/g07.err | tr '\n' ' '; echo
+            for (const a of r.anchors) if (String(a.id).startsWith("gate.")) console.log(a.id, a.status, (a.reason || "").slice(0, 300));
+          ' | head -14
