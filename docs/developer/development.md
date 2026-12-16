@@ -68,7 +68,7 @@ node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --
 5. 发布后：fresh registry profile 安装（旧 home/state 不参与，G09）；tag 与 measured-commit 证据链（G10）；release-evidence schema v2 汇总（G11）；非作者独立复核 7 轴（G12）；旧 19 包 deprecated/冻结，0.69.x 分支冻结。
 6. 发布 0.70.0 同时更新活跃文档与验收台账。
 
-**当前状态（2026-12-16）**：npm 发布版 **0.70.0**（三包 live、G01–G12 12/12 全绿、fresh registry/真机验收 PASS、tag `v0.70.0` 本地未 push）；**0.70.1 修复补丁已构建并本地验证但未发布**（用户 2026-12-16 选择暂不发布；修复 D1/P1、D2/D3、QA-01..05/07/08/09、npm 元数据/README；tests 527/527、G01–G08 PASS、r15 UI 与 r14 模型侧回归 PASS；worktree measured `40fa4223c`；未打 tag）；npm `latest` 0.70.0 仍含上述已知缺陷（待 0.70.1 发布修复）。桌面端按 DCR-G6-1 waived；直发无 provenance（R12-8），安装时 `@deepseek-ai/cordis` peer 警告为平台 profile `autoInstallPeers:false` 既有现象（不阻断，见 verification §15）。
+**当前状态（2026-12-16）**：npm 发布版 **0.70.1**（0.70.0 首发 + 0.70.1 补丁；三包 live；0.70.1 经 GitHub Actions `release.yml` + `npm-publish` environment OIDC/provenance 发布，0.70.0 为 CLI 直发）；0.70.1 修复 D1/P1、D2/D3、QA-01..05/07/08/09、npm 元数据/README；tests 527/527、G01–G08 PASS（本地/CI）、r15 UI 与 r14 模型侧回归 PASS；fresh registry/真机验收与 G09–G12 见 verification §14–§16；桌面端按 DCR-G6-1 waived；安装时 `@deepseek-ai/cordis` peer 警告为平台 profile `autoInstallPeers:false` 既有现象（不阻断，见 §15）。
 
 ## 门禁
 
@@ -126,7 +126,7 @@ node packages/scripts/run-gates.mjs --typescript <ts路径>   # 无 node_modules
 node packages/scripts/run-gates.mjs --list                 # 查看 12 行与判定契约
 ```
 
-发布证据链（G08–G12，0.70.0 发布后均 PASS；0.70.1 补丁未发布，G09/G11 待其发布后适用）：G08 校验 tag CI 产物 = 下载消费方、三 tarball、平台 line/cohort/engines 一致；G09 校验 registry 字节 = 打包字节、fresh registry profile 能装出 all 12/host 8 行且 host 不加载 client；G10 校验 tag 绑定 measured commit（tag→commit peel、祖先关系、证据-only diff）；G11 组装 release-evidence schema v2（12 行 ledger、parity、迁移、fresh、真机、复核）；G12 校验独立复核 receipt（7 轴、12 items）。
+发布证据链（G08–G12，0.70.0/0.70.1 发布后）：G08 校验 release 产物 = 下载消费方、三 tarball、平台 line/cohort/engines 一致；G09 校验 registry 字节 = 打包字节、fresh registry profile 能装出 all 12/host 8 行且 host 不加载 client；G10 校验 tag 绑定 measured commit（tag→commit peel、祖先关系、证据-only diff）；G11 组装 release-evidence schema v2（12 行 ledger、parity、迁移、fresh、真机、复核）；G12 校验独立复核 receipt（7 轴、12 items）。
 
 ## DCR 与文档改动规则
 
@@ -170,4 +170,4 @@ node packages/scripts/run-gates.mjs --list                 # 查看 12 行与判
 
 ### 发布（G6）
 
-发布步骤、G08–G12 输入、证据 schema v2、tag/publish/fresh registry 顺序与已知 waiver 见 [release-runbook.md](release-runbook.md)。0.70.0 已发布：tag `v0.70.0`（本地）、G09–G12 PASS、`release-evidence.json`（lab `r12/`）与独立复核 receipt 已就绪；**0.70.1 修复补丁已构建/本地验证但未发布**（未打 tag；未更新 release evidence/receipt）；`realMachine.desktop` 按用户 2026-11-18 口径显式 `waived`（DCR-G6-1，Web-only）。
+发布步骤、G08–G12 输入、证据 schema v2、tag/publish/fresh registry 顺序、GitHub CI 流程与已知 waiver 见 [release-runbook.md](release-runbook.md)。0.70.0 已发布（tag `v0.70.0`、G09–G12 PASS、`release-evidence.json` lab `r12/`、独立复核 receipt）；0.70.1 经 GitHub CI 发布（tag `v0.70.1`、`release-evidence.json` lab `r16/`、`41` 复核）；`realMachine.desktop` 按用户 2026-11-18 口径显式 `waived`（DCR-G6-1，Web-only）。

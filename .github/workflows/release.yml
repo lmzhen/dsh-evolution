@@ -1,0 +1,189 @@
+name: release
+
+# Evolution 1.0 release (flat family tree): build + test against the pinned upstream platform
+# release, pack the 3 scoped tarballs, and publish them through npm trusted publishing (OIDC).
+# The npm trusted publisher for all three @lmzhen packages is bound to this repository, workflow
+# file `release.yml`, environment `npm-publish` (required reviewers) — no long-lived npm token.
+#
+# A `v*` tag push runs `build`; the `publish` job then waits for approval of the `npm-publish`
+# environment and publishes the exact tarballs built above (no rebuild in the publish job).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NPM_SCOPE: '@lmzhen'
+  UPSTREAM_REPO: deepseek-ai/deepseek-harness
+
+jobs:
+  build:
+    name: build + verify release
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - id: meta
+        name: Read release version and platform line
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          PLATFORM="$(node -p "require('./platform-line.json').version")"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "platform=$PLATFORM" >> "$GITHUB_OUTPUT"
+          echo "release v$VERSION against platform $PLATFORM"
+
+      - name: Checkout upstream platform release
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ env.UPSTREAM_REPO }}
+          ref: dsh-v${{ steps.meta.outputs.platform }}
+          path: upstream
+          persist-credentials: false
+
+      - name: Overlay family into upstream
+        run: node packages/scripts/ci-overlay.mjs --upstream upstream
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: '11.28.5'
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '26.4.0'
+          cache: pnpm
+          cache-dependency-path: upstream/pnpm-lock.yaml
+
+      - name: Pin npm for deterministic packing and OIDC publish
+        run: npm install -g npm@12.0.2
+
+      - name: Pre-register overlay workspace packages in the lockfile
+        working-directory: upstream
+        run: pnpm install --lockfile-only --no-frozen-lockfile
+
+      - name: Install upstream dependencies from the frozen lockfile
+        working-directory: upstream
+        run: pnpm install --frozen-lockfile
+
+      - name: Build upstream host libraries (vendor/util/platform JS required by the family runtime)
+        working-directory: upstream
+        run: pnpm exec tsx scripts/compile-referenced-projects.ts host-libraries
+
+      - name: Build family libraries
+        working-directory: upstream
+        run: node packages/evolution/scripts/build-lib.mjs
+
+      - name: Pack scoped release tarballs
+        working-directory: upstream
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: node packages/evolution/scripts/prepare-release.mjs --scope "$NPM_SCOPE" --version "$VERSION"
+
+      - name: Run family unit tests
+        working-directory: upstream
+        run: node --test "packages/evolution/evolution/tests/**/*.test.ts"
+
+      - name: Run static and contract gates G01-G08
+        working-directory: upstream
+        run: |
+          node packages/evolution/scripts/run-gates.mjs --root . --typescript node_modules/typescript \
+            --dist packages/evolution/dist --only G01,G02,G03,G04,G05,G06,G07,G08 \
+            --json-out "$RUNNER_TEMP/gates.json"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: evolution-dist
+          path: upstream/packages/evolution/dist
+          retention-days: 14
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: evolution-gates
+          path: ${{ runner.temp }}/gates.json
+          retention-days: 14
+
+  publish:
+    name: publish to npm (OIDC trusted publishing)
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: evolution-dist
+          path: dist
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '26.4.0'
+
+      - name: Install npm >= 11.5.1 (trusted publishing / provenance)
+        run: npm install -g npm@12.0.2
+
+      - name: Publish the 3 tarballs in release order (runtime -> all -> host)
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          echo "node $(node --version), npm $(npm --version), publishing $VERSION"
+          DIST="dist"
+          mapfile -t TARBALLS < <(node -e '
+            const fs = require("node:fs");
+            const dir = process.argv[1];
+            const manifest = JSON.parse(fs.readFileSync(dir + "/manifest.json", "utf8"));
+            const order = JSON.parse(fs.readFileSync(dir + "/publish-order.json", "utf8")).order;
+            for (const name of order) {
+              const pkg = manifest.packages.find((p) => p.name === name);
+              if (!pkg) { console.error("missing package in manifest: " + name); process.exit(1); }
+              console.log(pkg.tarball);
+            }
+          ' "$DIST")
+          printf 'publish order: %s\n' "${TARBALLS[*]}"
+          for tarball in "${TARBALLS[@]}"; do
+            echo "::group::npm publish $tarball"
+            npm publish "$DIST/$tarball" --provenance --access public --registry https://registry.npmjs.org/
+            echo "::endgroup::"
+          done
+
+      - name: Wait until all three versions are visible on the registry
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          packages=("@lmzhen/dsh-evolution" "@lmzhen/dsh-evolution-all" "@lmzhen/dsh-evolution-host")
+          deadline=$((SECONDS + 1500))
+          while true; do
+            missing=0
+            for pkg in "${packages[@]}"; do
+              found="$(npm view "$pkg@$VERSION" version --prefer-online 2>/dev/null | tr -d '\r' | tail -n 1 || true)"
+              if [ "$found" != "$VERSION" ]; then
+                echo "waiting: $pkg@$VERSION not visible yet"
+                missing=1
+              fi
+            done
+            if [ "$missing" -eq 0 ]; then
+              echo "all three versions visible: $VERSION"
+              break
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "registry did not expose $VERSION within 25 minutes"
+              exit 1
+            fi
+            sleep 20
+          done

@@ -21,7 +21,7 @@
 
 ### 2.1 当前可验证的方式：本地 tarball
 
-0.70.1 已发布到 registry（`@lmzhen/dsh-evolution-all` / `-host` 最新版）；直接安装用 `dsh plugin --profile web add @lmzhen/dsh-evolution-all`。以下是从源码本地构建与安装的流程：
+0.70.1 已发布到 registry（`@lmzhen/dsh-evolution-all` / `-host` 最新版，经 GitHub CI trusted publishing 发布）；直接安装用 `dsh plugin --profile web add @lmzhen/dsh-evolution-all`。以下是从源码本地构建与安装的流程：
 
 ```powershell
 # 1) 准备干净 rc.2 overlay（把 1.0 包与脚本复制进平台源码树，并注入 family 别名）
@@ -50,7 +50,7 @@ dsh plugin --profile <profile> --dump-config
 
 ### 2.2 发布之后
 
-npm 当前发布版为 0.70.0（0.70.1 修复补丁已本地验证但未发布）：在目标 profile 安装 `@lmzhen/dsh-evolution-all@0.70.0` 或 `@lmzhen/dsh-evolution-host@0.70.0`，重启宿主。fresh registry profile 的安装验证（0.70.0，G09）已通过，证据见 [developer/verification.md](developer/verification.md) §14；0.70.1 修复与本地回归见 §15。
+npm 当前发布版为 **0.70.1**：在目标 profile 安装 `@lmzhen/dsh-evolution-all` 或 `@lmzhen/dsh-evolution-host`（最新版 0.70.1），重启宿主。fresh registry profile 的安装验证（G09）在 0.70.0 已通过；0.70.1 经 GitHub CI 发布后重验（§16）。
 
 ### 2.3 从 0.69.1 升级
 

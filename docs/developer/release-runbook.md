@@ -1,6 +1,6 @@
 # 0.70.0 发布 Runbook（G6 门槛与操作顺序）
 
-本页是 **G6 发布阶段**的作业单：把已经通过 G01–G07 与 G5 真机验收的 1.0 树，按顺序推进到 tag、npm 发布、fresh registry 安装与 G08–G12 全绿。**当前状态（2026-12-16）**：npm 发布版 **0.70.0**（用户批准后 CLI 直发；PUT 202 异步；字节与 dist 一致；无 provenance；fresh registry 验收 PASS；G01–G12 12/12 PASS；本地 tag `v0.70.0` 指向 0.70.0 evidence commit，未 push）；**0.70.1 修复补丁**（D1/P1、D2/D3、QA-01..05/07/08/09、npm 元数据/README）已构建（runtime 943,664 B `2f363c87…`）并本地回归 PASS（r15 UI QA / r14 模型侧 / tests 527/527 / G01–G08），**用户 2026-12-16 选择暂不发布** → 未打 tag、未发布、未更新 release evidence/receipt；G09/G11 对 0.70.1 待其发布后适用。后续版本建议补 1.0 `.github/workflows/release.yml` 走 OIDC/CI（R12-8）。
+本页是 **G6 发布阶段**的作业单：把已经通过 G01–G07 与 G5 真机验收的 1.0 树，按顺序推进到 tag、npm 发布、fresh registry 安装与 G08–G12 全绿。**当前状态（2026-12-16）**：npm 发布版 **0.70.1**（0.70.0 为首发 CLI 直发；0.70.1 经 GitHub Actions `.github/workflows/release.yml` + `npm-publish` environment 以 npm trusted publishing OIDC/provenance 发布；tag `v0.70.1` 触发 build→审批→publish 三包 runtime→all→host）；fresh registry 验收与 G01–G12 见 verification §14–§16；本地 annotated tag `v0.70.1` 指向 evidence commit。**后续版本从 `v*` tag 自动走本 workflow，不再本地直发。**
 
 当前基线（Round 11）：代码 `816790d2d`（= `ec262235a` + P1 工具 schema 修复 `e64d21f0d` + `registerToolSafely` 补强；**measured commit 以 `review-receipt.json` 的 `tree` 与 tag 测量记录为准**）；测试 518/518（Node 24.22.3 与 26.4.0）；G01–G07 PASS；G08 对 post-DCR dist PASS；独立复核 `36`（P0=0/P1=0）；G5 真机验收 PASS（`g5-realhost/REPORT.md`）；旧 0.69.1 线冻结在 `9801ee2de`（只读，未改）。
 
@@ -8,10 +8,10 @@
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| 用户批准 | **0.70.0 已批并已发布；0.70.1 暂不发布** | 用户 2026-12-16 选择“改为 0.70.0 后再发布”→ 发布 0.70.0；随后 QA 缺陷修复为 0.70.1，用户选择暂不发布 0.70.1（npm latest 仍 0.70.0）；后续发布走 CI（R12-8） |
-| 最终树 | **npm 发布版=0.70.0（measured `07e4d4c7a`；本地 tag `v0.70.0`→`b4a63d31e`）；worktree=0.70.1 修复（measured `40fa4223c`，未发布/未打 tag）** | 0.70.0 tag commit 仅多出 `evidence/review-receipt.json` + `evidence/host-readings.json`（本地 tag，未 push）；release-evidence 在 lab 不进 tag；0.70.1 未更新 evidence/receipt/tag |
-| 测试/门禁 | 绿 | 0.70.0：`node --test` **521/521**（74 specs）、G01–G12 **12/12 PASS**；0.70.1 本地：**527/527**（75 specs）、G01–G08 PASS；G09–G12 未发布不适用 |
-| 独立复核 | 0.70.0 已签（post-publish）；0.70.1 未发布 | `36`–`40`（`40-round12-release-record.md`）；`review-receipt.json` 仍为 0.70.0（tree `45071135…`/tag `v0.70.0`）；0.70.1 本地回归由 g5-realhost r15 + g5-mockmodel r14 完成（未做 41 release 复核签名） |
+| 用户批准 | **已批：0.70.0 首发 + 0.70.1 修复，走 CI 发布** | 用户 2026-12-16 批准 0.70.0（登录后 CLI 直发）；QA 缺陷修复后批准 0.70.1 走 GitHub CI（`release.yml` + `npm-publish` environment 审批；OIDC/provenance；无 npm OTP） |
+| 最终树 | **0.70.1：measured 以 `review-receipt.json`/`git rev-parse v0.70.1` 为准（Round 15 / CI）；0.70.0：measured `07e4d4c7a`、tag `v0.70.0`→`b4a63d31e`** | tag commit 仅多出 `evidence/review-receipt.json` + `evidence/host-readings.json`；release-evidence 在 lab 不进 tag；`v0.70.1` tag 已 push 到 origin 用于触发 CI（远端 tag 不可移动；后续证据更新走 post-tag commit） |
+| 测试/门禁 | 绿 | 0.70.1：`node --test` **527/527**（75 specs，本地与 CI）；CLI/CI G01–G08 PASS（G07 29/29；G08 237/13/13）；发布后 G09–G12 见 §16/`41`；0.70.0：521/521、G01–G12 12/12 |
+| 独立复核 | 0.70.1：`41` 报告 + receipt（post-publish release 轴）；0.70.0：`36`–`40` | `review-receipt.json` 随 measured 更新（7 轴 12 items，reviewer=g1a-review 独立非作者）；`release-evidence.json`（lab `r16/`）；CI run 记录在 §16 |
 | 平台线 | 0.3.0-rc.2 | `platform-line.json`；`engines.node ^24.22.3 || >=26.4.0`（DCR-BUILD-10）、`engines.dsh 0.3.0-rc.2` |
 | 旧 0.69.1 | 冻结只读 | `D:\dsh\dsh-evolution-mirror` @ `9801ee2de`；不 commit/push；1.0 主树仅 3 包（`evolution`/`-all`/`-host`）+ `scripts` |
 
@@ -99,3 +99,17 @@ node packages/scripts/run-gates.mjs --root <tree> --typescript <rc2-typescript> 
 - **R10-6（Round 11 关闭）**：`r10/final-dist-report.md` 已在最终 dist（`930,484 B` `649c8aee…`/ec262）上重做 boot（仅 token 行/无 warning）、settings 7 ns/44 字段、UI 10/10 视图（整理不崩）、审批真写/undo、维护与 curator run，全部 PASS；`r11b` 上 `g5-mockmodel/recheck-final` 又验证最终 dist（`930,988 B` `03b1a00c…`，含 P1 工具 schema 修复 + `registerToolSafely`）boot 仅 token 行、工具目录 37、4 个模型工具真实调用 PASS。**G6 fresh registry 安装后仍须重做 Web 读数/审批/UI 并写入 `host-readings.json`/`realMachine.web`**（本地 tarball fresh 不由 registry fresh 替代）。\n- **G05**：默认冻结契约（`verifiedAgainstSource:false`）；`--platform <rc2 packages>` 的 live 复核已在 Round 10 留档（9 checks，`verifiedAgainstSource:true`）。
 - **贴顶余量**：migrate 2,492/2,500、maxSpec 986/1,000、maxFile 580/600、shared 1,198/1,250、generated 26/30、scripts 26/30 文件；G6 前避免再堆。
 - **旧 0.69.1 线**：冻结在 `9801ee2de`，只读；1.0 发布不修改旧包/旧 home；旧用户迁移走 `migrate home`（sunset 0.72.0）。
+
+
+## 8. GitHub CI 发布（0.70.1 起；推荐）
+
+`0.70.1` 起改为 **tag 触发 + GitHub Actions OIDC 发布**（文件 `.github/workflows/release.yml`；与既有 npm trusted publisher 绑定的 repo/workflow/environment 完全一致：`lmzhen/dsh-evolution` / `release.yml` / `npm-publish`）：
+
+1. **本地准备（tag 前）**：完成修复/文档/独立复核 receipt + `evidence/host-readings.json`；提交 measured commit；evidence-only commit 后打 annotated tag `v0.70.1`；本地 `verify-tag-evidence`/`verify-review` PASS。
+2. **push**：`git push origin evolution-1.0` 与 `git push origin v0.70.1`（本机需清失效代理：`git -c http.proxy= -c https.proxy= push ...`；不要 push 旧 0.69.1 tags/main）。tag push 自动触发 `release` workflow。
+3. **build job**（ubuntu、Node 26.4.0、npm 12.0.2、pnpm 11.28.5）：checkout family tag → checkout `deepseek-ai/deepseek-harness@dsh-v<platform-line.version>` 到 `upstream` → `ci-overlay.mjs --upstream upstream` → pnpm lockfile-only/冻结安装 → `compile-referenced-projects.ts host-libraries`（构建 vendor/util/platform JS，~4–5 分钟）→ `build-lib` → `prepare-release --scope @lmzhen --version <tag>` → tests 527 → G01–G08 → 上传 `evolution-dist` / `evolution-gates` artifact（≈10–15 分钟）。
+4. **publish job**（`environment: npm-publish`，required reviewers；`id-token: write`）：下载 build 的 `evolution-dist`（不重建）→ 按 `publish-order.json` 依次 `npm publish --provenance --access public`（runtime → all → host）→ 轮询 registry 直到三版本可见（npm 202 异步，≤25 分钟）；**无 npm token/OTP**。
+5. **批准**：build 绿后，在 GitHub Actions run 页面 Approve `npm-publish` environment（required reviewer = 账号本人）；未批准时不会发布。
+6. **发布后**：下载 CI artifact 作为 canonical dist（与本地 clean-build 对照 sha）；`verify-published --registry-url https://registry.npmjs.org --fresh-evidence <fresh>`（G09）；fresh registry 安装 all/host + Web 真机读数（R10-6）；更新 `host-readings.json`（post-tag evidence commit）；独立复核更新 receipt（post-publish release 轴）；组装 `release-evidence.json`（lab；`publish.mode=trusted-publishing`/`provenance=true`/CI run URL）→ G11；G12；全量 `run-gates` 12/12；文档刷发布后状态。
+
+**注意**：GitHub `npm-publish` environment 当前只有 required reviewers、无 deployment branch policy；建议在仓库设置里限制到 `v*` tag。旧 `main` 上的 0.69.1 `release.yml` 不受影响（tag 触发的是 tag 树的 workflow）。

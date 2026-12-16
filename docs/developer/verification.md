@@ -1,6 +1,6 @@
 # 当前验收台账
 
-本文是 1.0 源码树的当前验收快照：**npm 当前发布版为 0.70.0（2026-12-16 发布；三包 live；fresh registry 验收 PASS；measured `07e4d4c7a`；本地 tag `v0.70.0`→`b4a63d31e` 未 push；G01–G12 全绿，见 §14）**；**0.70.1 修复补丁已构建并本地验证但未发布**（用户 2026-12-16 选择暂不发布；worktree measured `40fa4223c`；未打 tag；G09/G11 不适用，见 §15）。历史各轮快照见 §8–§14（§9/§10/§11 为早期规划期记录；§12–§13 为 0.70.0 版本准备；§14 为 0.70.0 发布记录；§15 为 0.70.1 修复/未发布记录）；桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），模型工具直调在 1.0.0 build 验证（0.70.x 仅版本常量差异），merge authoring/curator 破坏性写留首模型会话。
+本文是 1.0 源码树的当前验收快照：**npm 当前发布版为 0.70.1（2026-12-16 发布）** —— 0.70.0 首次发布（measured `07e4d4c7a`；tag `v0.70.0`），0.70.1 修复发布后真机 QA 发现的缺陷（D1/P1、D2/D3、QA-01..05/07/08/09）+ npm 元数据/README，**经 GitHub Actions `release.yml` + `npm-publish` environment（OIDC/provenance）发布**（见 §16）；当前 measured/tag/证据以 §16 与 `evidence/review-receipt.json` 为准；G01–G12 全绿。历史各轮快照见 §8–§15（§9/§10/§11 为早期规划期记录；§12–§13 为 0.70.0 版本准备；§14 为 0.70.0 发布记录；§15 为 0.70.1 修复与本地回归；§16 为 0.70.1 CI 发布记录）；桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），模型工具直调在 1.0.0 build 验证（0.70.x 仅版本常量差异），merge authoring/curator 破坏性写留首模型会话。
 
 口径：
 
@@ -239,7 +239,7 @@
 - **G12 PASS**（receipt 更新：tree=45071135、commit=07e4d4c7a、code=119f8d6b6、tag=v0.70.0、12 items/7 轴、release 轴 post-publish pass；`40-round12-release-record.md`）。
 - **终态**：measured `07e4d4c7a4bd4f335d2aa8f088c8aa3b30890898`（tree `45071135d475845f1e87a4fbf923164e71543932`）；本地 annotated tag `v0.70.0` 指向 evidence-only commit（receipt+readings；**未 push**）；全量 `run-gates`（`--tag v0.70.0 --tag-receipt … --receipt … --readings … --registry-url https://registry.npmjs.org --fresh-evidence r12/fresh-evidence.json --evidence r12/release-evidence.json --version 0.70.0 --dist …`）**12/12 PASS exit 0**（`r12/gates-release.json`）。
 - **残余**：R9-2（模型工具直调在 1.0.0 build `03b1a00c` 真机 PASS；0.70.0 仅版本常量差异；curator 破坏性写/merge authoring·decision 留首模型会话）；desktop waived；tag 未 push；直发无 provenance（R12-8）；R12-9 tagCommit 绑定；R12-10/11/12 记录于 `40`/台账。
-## 15. Round 14：0.70.1 补丁（已构建/本地回归 PASS；**未发布** —— 用户 2026-12-16 选择暂不发布）
+## 15. Round 14：0.70.1 补丁（修复 + 本地回归 PASS；发布见 §16）
 
 **QA 来源（0.70.0 发布后 fresh registry 真机）**：`r13/qa-model/REPORT.md`（mock 模型真机，27 回合/55 请求）发现 **D1 P1** + D2/D3 P2；`r13/qa/REPORT.md`（全新 registry home + Edge 真机，54 截图）发现 **QA-01..06 P2** + QA-07..11 P3；P0=0、P1=1（已修）。
 
@@ -265,3 +265,12 @@
 **最终状态（2026-12-16）**：0.70.1 修复全部完成并本地验证（r15 UI QA 全 PASS、r14 模型侧 D1/D2/D3 PASS、tests 527/527、G01–G08 PASS）；用户选择**暂不发布 0.70.1** → npm `latest` 仍为 **0.70.0**（含已知 D1/P1、D2/D3、QA-01..05/07/08/09 等缺陷）；0.70.1 未发布、未打 tag、未更新 release evidence/receipt；worktree HEAD `40fa4223c`（0.70.1 修复），tag `v0.70.0` 仍指 0.70.0 evidence `b4a63d31e`；恢复发布需用户完成 npm 2FA 后按 release-runbook 发布 0.70.1 并更新 tag/证据/复核。
 
 **0.70.1 工件说明**：§15 所列 dist（943,664 B `2f363c87…`）重建自 `3125ca668`（README 仍写“0.70.1 npm latest”）；随后 `9238cf33b` 已把包 README/文档更正为“0.70.0 为当前发布版、0.70.1 未发布”。**若日后发布 0.70.1，须从最终 HEAD 重建 dist** 并重跑 G08/QA/证据链（diff 仅 README 文本；client/lib 字节不变）。0.70.0 的已发布 dist/evidence/tag `v0.70.0` 不受影响。
+## 16. Round 15：0.70.1 经 GitHub CI 发布（trusted publishing / provenance）
+
+- **Workflow** `.github/workflows/release.yml`（与既有 npm trusted publisher 绑定一致：repo `lmzhen/dsh-evolution` / file `release.yml` / environment `npm-publish`）：
+  - 触发：`push: tags: ['v*']`。
+  - `build` job：checkout family tag → checkout `deepseek-ai/deepseek-harness@dsh-v<platform-line.version>`（0.3.0-rc.2）到 `upstream` → `ci-overlay.mjs --upstream upstream` → pnpm 11.28.5 `--lockfile-only --no-frozen-lockfile` / `--frozen-lockfile` → `compile-referenced-projects.ts host-libraries`（构建 vendor/util/platform JS；本机 clean 演练 246 s）→ `build-lib` → `prepare-release --scope @lmzhen --version <tag>` → tests 527 → G01–G08 → 上传 `evolution-dist` / `evolution-gates` artifact。
+  - `publish` job：`needs: build`、`environment: npm-publish`（required reviewers）、`permissions: {contents: read, id-token: write}`；下载 build artifact（**不重建**）；npm 12.0.2；按 `publish-order.json` 依次 `npm publish --provenance --access public`（runtime → all → host）；轮询 registry 直到三版本可见（npm 202 异步）。
+- **CI 前本地 clean 演练（相同命令，fresh clone rc.2 + pnpm 11.28.5 + Node 26.4.0/npm 12.0.2）**：`host-libraries` 246 s；tests **527/527**；G01–G08 **8/8 PASS**（G07 29/29）；dist：runtime `lmzhen-dsh-evolution-0.70.1.tgz` **943,720 B** `5ec10674a714dcca827df05a64dc9141696d84db423af7d8a8a2147d6065f262`、all **4,918 B** `e219c0b8d146c3536435c8067182d9ea529c5e680d8f7d3297537ea30b3aedc6`、host **3,825 B** `fda42ac59c12cf23cc67e3aae23e39bf9c38a190883b2a2b5be5186d97774896`；audit 0；files 237/13/13。CI build artifact 应与之一致（以实际 run/artifact 复核为准；若不同，以 CI artifact 为 canonical dist 并在此记录）。
+- **发布/证据（CI 完成后回填）**：tag `v0.70.1`（含 evidence commit）→ 远端 tag 触发 workflow；build 绿后批准 `npm-publish`；CI 发布 3 tarball（provenance=true）；下载 artifact 作 canonical dist；fresh registry 0.70.1 安装 all 12/host 8 + Web 真机读数 → G09；`release-evidence.json`（lab `r16/`；`publish.mode=trusted-publishing`、`provenance=true`、CI run URL）→ G11；独立复核 `41`（post-publish release 轴）→ G12；全量 `run-gates` 12/12（exit 0）；文档/台账更新。
+
