@@ -1,6 +1,6 @@
 # 当前验收台账
 
-本文是 1.0 源码树的当前验收快照：代码 `afb91e868`（+文档提交；Round 9），记录**已实测**的结论、证据位置、复核结论与明确未验证的项；不是发布声明：0.70.0 尚未发布，G08–G12 已实现但 pre-release 为 CANNOT-DECIDE（exit 2），待 G6 发布步骤（tag/registry/fresh/真机/receipt）翻绿。Round 9 详情见 §9（G5 真机验收）与 §3。
+本文是 1.0 源码树的当前验收快照：代码 **`119f8d6b6`（Round 12，版本 0.70.0；架构代称 1.0）**，记录**已实测**的结论、证据位置、复核结论与明确未验证的项；不是发布声明：0.70.0 尚未发布（npm 认证待刷新），G01–G08/G10/G12 PASS、G09/G11 pre-release 为 CANNOT-DECIDE，待 G6 发布后翻绿。历史各轮快照见 §8–§13（§9/§10/§11 为早期规划期记录；当前口径以 §12/§13 为准）。
 
 口径：
 
@@ -203,7 +203,7 @@
 - **G6 准备**：scripts 26/7,260（+38）；docs 13/2,144；total 40,947/190 不变；新增 [release-runbook.md](release-runbook.md)（测量 commit→dist→G08→tag/G10→publish/G09→G11 schema v2 字段→G12 receipt→全量 run-gates→发布后验收；含 R9-2 waiver 与已知限制）；G12 pre-release receipt 保留（`g5-realhost/review-receipt.json`）。
 - **仍待**：G09 registry 发布、G10 真实 tag/receipt/readings、G11 真实 evidence、G12 发布后复核更新、全量 12/12 绿灯、用户批准；**未发布/未打 tag**。
 
-## 11. Round 10 收尾：本地 tag `v0.70.0`（只打 tag，不发布）
+## 11. 历史快照（Round 10–11，版本 1.0.0 规划期）：本地 tag 旧证据（已由 Round 12 `v0.70.0` 取代，勿作当前 tag 证据）
 
 - 用户决定：**只打 tag、不 publish**（发布留待下一轮明确批准）。已执行：
   - `measuredCommit` = `e1e4c254ef7f7c2ab0b514231359d98f1c86684f`；measured tree = `f5e1183d7af5d3bf0a8720271873e589e79a0688`。

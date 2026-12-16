@@ -79,7 +79,7 @@ host 形态没有 UI 根行，因此不加载客户端；`memory.modelTool=false
 
 ## 当前边界
 
-- **尚未发布**：没有 registry 上的 0.70.0 产物，未在真实宿主、真实桌面端或真实浏览器里加载 1.0；工作台与设置页只完成了严格 TypeScript、纯逻辑测试和构建产物冒烟。G08–G12 发布门禁为 PENDING。
+- **尚未发布（待 npm 登录/2FA 后执行 G6）**：registry 上尚无 0.70.0 产物；本地已通过 G5 隔离真机（10/10 视图、设置 7 卡 44 字段、8 语、审批真写、模型工具 37/4 个真调、迁移 8 步）、G01–G08/G10/G12 PASS；`G09`/`G11` 待 publish 后翻绿；桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），真实桌面/真实浏览器未验。
 - **迁移器有日落期**：`migrate` 与 `legacy-0.69` 只读窗口在 `verify-expiry` 登记；迁移器 sunset 0.72.0，`legacy-0.69` 至少保留到 0.71.0，当前零 waiver。
 - **部分能力只到服务层**：自动复盘触发、curator 自动定时器、merge 作者（live-parent 子代理）、AuxModel 复核/提名、`/evolution learn|review|offload|condense`、`/skill-domain generate`、记忆自动注入、maintenance handoff 注入会话都还没有接到平台端口；调用会得到 typed 错误或明确说明，不会伪造结果。逐项见 [features.md](features.md#尚未接通的功能)。
 - **旧数据默认不复制**：`legacy-0.69` 只读保留；`domain-map.json`、`projection-journal.json`、`view-snapshots.json`、`.root-migration.json` 只归档不导入（DCR-MIG-10）。

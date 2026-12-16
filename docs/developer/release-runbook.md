@@ -8,10 +8,10 @@
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| 用户批准 | **仅 tag 已批；publish 待批** | 用户已选择“只打 tag 不 publish”；tag 本地已建；npm publish 需下一轮明确批准（`npm-publish` 环境审批 + 2FA） |
-| 最终树 | **measured 冻结 `e1e4c254e`；tag `v0.70.0` → `d0d5916fe`** | `measuredCommit=e1e4c254ef7f7c2ab0b514231359d98f1c86684f`；tag commit 仅多出 `evidence/review-receipt.json` + `evidence/host-readings.json`（本地 tag，未 push）；后续非 evidence 提交不得进入 tag |
-| 测试/门禁 | 绿 | `node --test "packages/evolution/tests/**/*.test.ts"` 518/518 双 Node；overlay `tsc -b --force` exit 0；`run-gates --only G01..G07` 7/7 |
-| 独立复核 | 已签（pre-release） | `36-round9-g5-realhost-release-readiness-review.md`；`review-receipt.json`（7 轴 **12 items**，reviewer≠authors；发布前若树有改动需复核增补） |
+| 用户批准 | **已批：版本 0.70.0 + 发布** | 用户 2026-12-16 选择“改为 0.70.0 后再发布”（DCR-BUILD-11）；待 npm 登录/2FA（当前 npm whoami 401）后按 publish-order 发布 |
+| 最终树 | **measured `119f8d6b6`；tag `v0.70.0` → Round 12 evidence commit** | `measuredCommit=119f8d6b630e14ad392d577577aa39ebc921b827`（tree `119d518442e617be50183b978deed823589ea790`）；tag commit 仅多出 `evidence/review-receipt.json` + `evidence/host-readings.json`（本地 tag，未 push；`git rev-parse v0.70.0` 为准）；后续非 evidence 提交不得进入 tag |
+| 测试/门禁 | 绿 | `node --test "packages/evolution/tests/**/*.test.ts"` **521/521** 双 Node（74 specs）；overlay `tsc -b --force` exit 0；G01–G08/G10/G12 PASS；G09/G11 待 publish |
+| 独立复核 | 已签（pre-release） | `36`/`37`/`38`/`39`（Round 12 版本复核）；`review-receipt.json`（7 轴 **12 items**，reviewer≠authors；tree 随 measured 更新；发布后更新 release 轴） |
 | 平台线 | 0.3.0-rc.2 | `platform-line.json`；`engines.node ^24.22.3 || >=26.4.0`（DCR-BUILD-10）、`engines.dsh 0.3.0-rc.2` |
 | 旧 0.69.1 | 冻结只读 | `D:\dsh\dsh-evolution-mirror` @ `9801ee2de`；不 commit/push；1.0 主树仅 3 包（`evolution`/`-all`/`-host`）+ `scripts` |
 
