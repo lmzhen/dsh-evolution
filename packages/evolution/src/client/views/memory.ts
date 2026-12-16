@@ -43,10 +43,12 @@ function stateTone(state: string): Tone {
   return 'unknown'
 }
 
+const MEMORY_STATES: ReadonlySet<string> = new Set(['ok', 'warn', 'over', 'unavailable', 'unknown', 'empty', 'canonical'])
+
 function stateLabel(lang: ViewFace['lang'], state: string): string {
-  if (state === 'ok' || state === 'warn' || state === 'over' || state === 'unavailable' || state === 'unknown') {
-    return translate(lang, 'memory.state.' + state)
-  }
+  // QA-05: server states include `empty` (no entries) and `canonical` (materialized); map every known
+  // state through the catalog instead of falling back to the raw English token.
+  if (MEMORY_STATES.has(state)) return translate(lang, 'memory.state.' + state)
   return state
 }
 

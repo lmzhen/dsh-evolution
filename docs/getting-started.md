@@ -21,7 +21,7 @@
 
 ### 2.1 当前可验证的方式：本地 tarball
 
-仓库尚未向 registry 发布 0.70.0，**不要**按发布名直接 `add` 远程包。本地构建与安装流程：
+0.70.1 已发布到 registry（`@lmzhen/dsh-evolution-all` / `-host` 最新版）；直接安装用 `dsh plugin --profile web add @lmzhen/dsh-evolution-all`。以下是从源码本地构建与安装的流程：
 
 ```powershell
 # 1) 准备干净 rc.2 overlay（把 1.0 包与脚本复制进平台源码树，并注入 family 别名）

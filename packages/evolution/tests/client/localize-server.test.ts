@@ -5,7 +5,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { translate } from '../../src/client/i18n/index.ts'
-import { localizeCuratorSummary, localizeDiagnosticDetail, localizeHealthDetail } from '../../src/client/localize-server.ts'
+import { normalizeReview } from '../../src/client/adapters.ts'
+import { localizeCuratorRunMessage, localizeCuratorSummary, localizeDiagnosticDetail, localizeHealthDetail } from '../../src/client/localize-server.ts'
 
 test('localize-server: diagnostic facts/runtime details are localized, unknown text passes through', () => {
   assert.equal(localizeDiagnosticDetail('zh', 'runtime', 'diagnostics', '0 diagnostic entry(ies)'), '0 条诊断记录')
@@ -34,6 +35,22 @@ test('localize-server: health notes and curator summary are localized', () => {
     'Run: stale 0, archived 0, pending 0, consolidated 0, failed 0',
   )
   assert.equal(localizeCuratorSummary('zh', 'custom summary'), 'custom summary')
+  assert.equal(
+    localizeCuratorRunMessage('zh', '完成：stale 0，归档 1，待批 0，合并 0，失败 0。'),
+    '完成：过期 0，归档 1，待批 0，合并 0，失败 0。',
+  )
+  assert.equal(
+    localizeCuratorRunMessage('en', '完成：stale 0，归档 0，待批 0，合并 0，失败 0。'),
+    'Done: stale 0, archived 0, pending 0, consolidated 0, failed 0.',
+  )
+  assert.equal(localizeCuratorRunMessage('zh', 'custom ack'), 'custom ack')
+})
+
+test('QA-02: review adapter never turns generatedAt (read time) into lastAt', () => {
+  const empty = normalizeReview({ feedback: [], view: { generatedAt: 1_700_000_000_000, lastRun: null, enabled: false, findings: [] } } as never)
+  assert.equal(empty.state?.lastAt, undefined)
+  const ran = normalizeReview({ feedback: [], view: { generatedAt: 1_700_000_000_000, lastRun: { status: 'succeeded', at: 1_700_000_001_000 }, enabled: true, findings: [] } } as never)
+  assert.equal(ran.state?.lastAt, 1_700_000_001_000)
 })
 
 test('copy regressions: skills empty hint, curator notice and memory states are fixed', () => {

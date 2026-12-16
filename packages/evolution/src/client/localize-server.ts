@@ -34,6 +34,15 @@ export function localizeHealthDetail(lang: Lang, detail: string): string {
   return detail
 }
 
+/** Curator run ack message (`完成：stale 0，归档 0，待批 0，合并 0，失败 0。`) -> localized sentence. */
+export function localizeCuratorRunMessage(lang: Lang, text: string): string {
+  const m = /^完成：stale (\d+)，归档 (\d+)，待批 (\d+)，合并 (\d+)，失败 (\d+)。$/.exec(text.trim())
+  if (m === null) return text
+  return translate(lang, 'curator.run.resultSummary', {
+    stale: Number(m[1]), archived: Number(m[2]), pending: Number(m[3]), consolidated: Number(m[4]), failed: Number(m[5]),
+  })
+}
+
 /** Curator `lastSummary` (`run: stale:0 archived:0 pending:0 consolidated:0 failed:0`) -> localized sentence. */
 export function localizeCuratorSummary(lang: Lang, text: string): string {
   const m = /^run: stale:(\d+) archived:(\d+) pending:(\d+) consolidated:(\d+) failed:(\d+)$/.exec(text.trim())

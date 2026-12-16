@@ -39,7 +39,7 @@ node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evoluti
 `G10 verify-tag-evidence` 校验：`tag` peel 到 `tagCommit`；`measuredCommit` 是 tag 祖先；`measuredCommit..tagCommit` 的 family 路径 diff **只允许** evidence 文件（`review-receipt.json`、`host-readings.json`、`release-evidence-rehearsal.json`）；receipt `.tree`/readings `.commit` 绑定 measured；`--dist` 绑定产物。当前 `review-receipt.json` 位于 `D:\dsh\_lab\evolution-1.0\g5-realhost\review-receipt.json`。**tag 的 measured..tag 允许的文件**仅 `review-receipt.json`、`host-readings.json`、`release-evidence-rehearsal.json`（放仓库根或 `dist/`、`evidence/`、`release-evidence/` 等允许目录；见 `release-common.mjs EVIDENCE_ONLY_FILES`）；`release-evidence.json` **不在**白名单内，不要放进 tag diff（放 `dist/`/`evidence/`/lab，通过 `--evidence` 传入）。`host-readings.json` 至少要有 `commit`（或 `measuredCommit`）= 40-hex measured commit，可选 `tree`/`tag` 须与 receipt/tag 一致，并附真实 Web 读数（nodeVersion、all/host 行、设置 7 ns/44、视图、8 语、审批/维护等）。打 annotated tag（例 `v0.70.0`）：
 
 ```powershell
-node packages/scripts/verify-tag-evidence.mjs --root <tree> --tag v0.70.0 --repo <tree> `
+node packages/scripts/verify-tag-evidence.mjs --root <tree> --tag v0.70.1 --repo <tree> `
   --receipt <tree>/review-receipt.json --readings <tree>/host-readings.json --dist <dist>
 ```
 
@@ -47,7 +47,7 @@ node packages/scripts/verify-tag-evidence.mjs --root <tree> --tag v0.70.0 --repo
 
 ## 3. 发布 3 包（G09 输入；需用户批准 + npm 审批）
 
-按 `publish-order.json`：`@lmzhen/dsh-evolution` → `@lmzhen/dsh-evolution-all` → `@lmzhen/dsh-evolution-host`，version `0.70.0`。发布使用 npm 批准流程（Trusted Publisher/`npm-publish` 环境 + 2FA）；不要手改 registry。发布后：
+按 `publish-order.json`：`@lmzhen/dsh-evolution` → `@lmzhen/dsh-evolution-all` → `@lmzhen/dsh-evolution-host`，version `0.70.1`（0.70.0 首发 + 0.70.1 补丁）。发布使用 npm 批准流程（Trusted Publisher/`npm-publish` 环境 + 2FA）；不要手改 registry。发布后：
 
 ```powershell
 # 逐包 npm view / npm pack 与本地 dist 字节比对；G09 同时核对 fresh profile 记录
@@ -72,7 +72,7 @@ node packages/scripts/verify-published.mjs --root <tree> --version 0.70.1 --dist
 
 ```powershell
 node packages/scripts/verify-release-evidence.mjs --root <tree> --evidence <release-evidence.json> `
-  --dist <dist> --tag v0.70.0 --json
+  --dist <dist> --tag v0.70.1 --json
 ```
 
 ## 5. G12 独立复核（`verify-review`）
@@ -83,7 +83,7 @@ Receipt 形状：`{reviewer, authors[], independent:true, date, verdict:"pass", 
 
 ```powershell
 node packages/scripts/run-gates.mjs --root <tree> --typescript <rc2-typescript> `
-  --dist <dist> --evidence <release-evidence.json> --tag v0.70.0 --receipt <review-receipt.json> `
+  --dist <dist> --evidence <release-evidence.json> --tag v0.70.1 --receipt <review-receipt.json> `
   --tag-receipt <review-receipt.json> --readings <host-readings.json> --repo <tree> `
   --registry-url <registry> --fresh-evidence <fresh-evidence.json> --version 0.70.1 --json
 # 期望：12/12 implemented PASS，exit 0；tests 518/518；doc-links PASS；G08–G12 全部真实输入（非 rehearsal）

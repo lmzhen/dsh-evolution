@@ -61,7 +61,7 @@ node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --
 
 发布是最后一步，按以下顺序，任何一步失败/未做都不得发布：
 
-1. 全部门禁与独立复核通过：G01–G07 PASS（当前状态），G08–G12 在发布阶段实现并 PASS；`verify-expiry` 在 0.70.0 下零 waiver。
+1. 全部门禁与独立复核通过：G01–G07 PASS（当前状态），G08–G12 在发布阶段实现并 PASS；`verify-expiry` 在 0.70.1 下零 waiver。
 2. 预算/结构/parity/平台契约/迁移演练（dry-run/commit/rollback/verify）/双 Node 全量测试留档。
 3. `prepare-release` 产出三 tarball 与审计；隔离 fresh profile 安装 all 12/host 8；真实宿主（桌面 + Web）启动、行加载、命令/工具/路由、工作台/设置页真机验证；旧 0.69.1 home 迁移演练。
 4. 按 `publish-order.json` 发布三包到 registry：`@lmzhen/dsh-evolution` → `@lmzhen/dsh-evolution-all` → `@lmzhen/dsh-evolution-host`。**npm 发布需要明确人工批准**（2FA/approval），不能在自动化里默认执行。
@@ -126,7 +126,7 @@ node packages/scripts/run-gates.mjs --typescript <ts路径>   # 无 node_modules
 node packages/scripts/run-gates.mjs --list                 # 查看 12 行与判定契约
 ```
 
-发布证据链（G08–G12，0.70.0 发布后均 PASS）：G08 校验 tag CI 产物 = 下载消费方、三 tarball、平台 line/cohort/engines 一致；G09 校验 registry 字节 = 打包字节、fresh registry profile 能装出 all 12/host 8 行且 host 不加载 client；G10 校验 tag 绑定 measured commit（tag→commit peel、祖先关系、证据-only diff）；G11 组装 release-evidence schema v2（12 行台账全绿、parity 0 blocked、迁移 dry-run/rollback/hash、fresh profile、桌面+Web 真机、engines、tag、独立复核）；G12 记录非作者 7 轴独立复核（budget/structure/parity/platform-contract/migration/real-machine/release）。runner 尚未编写；发布前实现并真实运行。
+发布证据链（G08–G12，0.70.x 发布后均 PASS）：G08 校验 tag CI 产物 = 下载消费方、三 tarball、平台 line/cohort/engines 一致；G09 校验 registry 字节 = 打包字节、fresh registry profile 能装出 all 12/host 8 行且 host 不加载 client；G10 校验 tag 绑定 measured commit（tag→commit peel、祖先关系、证据-only diff）；G11 组装 release-evidence schema v2（12 行台账全绿、parity 0 blocked、迁移 dry-run/rollback/hash、fresh profile、桌面+Web 真机、engines、tag、独立复核）；G12 记录非作者 7 轴独立复核（budget/structure/parity/platform-contract/migration/real-machine/release）。runner 尚未编写；发布前实现并真实运行。
 
 ## DCR 与文档改动规则
 

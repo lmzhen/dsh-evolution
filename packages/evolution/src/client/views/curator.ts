@@ -9,7 +9,7 @@ import { createElement, useState, type ReactNode } from 'react'
 import { normalizeCurator, normalizeCuratorRun, type CuratorLifecycleView, type CuratorRunResult, type CuratorRunSummaryView, type CuratorSuppressedView, type CuratorView as CuratorModel } from '../adapters.ts'
 import type { ViewFace } from '../context.ts'
 import { formatDateTime } from '../format.ts'
-import { localizeCuratorSummary } from '../localize-server.ts'
+import { localizeCuratorRunMessage, localizeCuratorSummary } from '../localize-server.ts'
 import { translate } from '../i18n/index.ts'
 import { useAction, useResource } from '../ui/hooks.ts'
 import { Badge, Card, FailureBlock, FactList, NoticeLine, Spinner, ViewHead, humanizeKey, statusTone, statusWord, tryKey } from '../ui/primitives.ts'
@@ -69,7 +69,7 @@ function RunResultCard(props: { readonly face: ViewFace; readonly result: Curato
     group('stale', t('curator.runResult.stale'), result.stale),
     group('failed', t('curator.runResult.failed'), result.failed),
   )
-  if (result.message !== undefined) rows.push(createElement('p', { key: 'message', className: 'evo-muted evo-small' }, result.message))
+  if (result.message !== undefined) rows.push(createElement('p', { key: 'message', className: 'evo-muted evo-small' }, localizeCuratorRunMessage(face.lang, result.message)))
   return createElement(Card, { title: t('curator.runResult.title') }, createElement('ul', { className: 'evo-plain-list' }, rows))
 }
 

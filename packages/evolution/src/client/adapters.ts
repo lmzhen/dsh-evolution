@@ -143,7 +143,8 @@ export function normalizeReview(data: ReviewViewData): ReviewView {
   const report = asRecord(view.report)
   const enabled = firstBoolean(view, ['enabled', 'reviewEnabled', 'autoReview'])
   const running = lastRun?.status === 'running' ? true : firstBoolean(view, ['running', 'inFlight', 'active'])
-  const lastAt = firstNumber(lastRun, ['at']) ?? firstNumber(view, ['generatedAt', 'lastAt'])
+  // QA-02: generatedAt is the read time, never a review run; only a real lastRun.at/lastAt counts.
+  const lastAt = firstNumber(lastRun, ['at']) ?? firstNumber(view, ['lastAt'])
   const state: ReviewStateView = {
     ...(enabled === undefined ? {} : { enabled }),
     ...(running === undefined ? {} : { running }),
