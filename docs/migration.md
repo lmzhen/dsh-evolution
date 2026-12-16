@@ -2,7 +2,7 @@
 
 `migrate home` 把 0.69.1 的旧 home 一次性导入 1.0 的 `home.db` + 物化树。迁移器是独立 CLI（`src/migrate.ts` → `lib/migrate.js`，不被 rows/runtime 入口导入），不依赖宿主启动顺序，也不修改旧 home 的原始数据：所有写入先落到 `migration/` 的 staging 与备份，校验通过后才在 ACTIVATE 阶段移动旧目录。旧文件迁入 `<DSH_HOME>/evolution/legacy-0.69/` 后只读归档，运行时没有任何读取者。
 
-**日落期**：迁移器在 `scripts/expiry-registry.json` 登记 sunset **1.2.0**；`legacy-0.69` 只读窗口在 1.1.0 给下一 minor 提醒；当前零 waiver。到期由 `verify-expiry` 判红（`EXPIRED`/`MIGRATOR_SUNSET`）。
+**日落期**：迁移器在 `scripts/expiry-registry.json` 登记 sunset **0.72.0**；`legacy-0.69` 只读窗口在 0.71.0 给下一 minor 提醒；当前零 waiver。到期由 `verify-expiry` 判红（`EXPIRED`/`MIGRATOR_SUNSET`）。
 
 ## 1. 前置条件与旧 home 冻结
 
@@ -221,7 +221,7 @@ node packages/evolution/src/migrate.ts rollback --backup <backupDir>
 3. 启动 1.0 宿主后 `/evolution doctor`：`migration.state=active`、`dirty=0`、skills 计数与报告一致；`/evolution skills health` 与 `/evolution skill history <name>` 抽查；`/evolution pending` 与旧未决对照。
 4. 重新安装 1.0 bundle（`@lmzhen/dsh-evolution-all` 或 `-host`）；按报告重新配置 profile/行配置与 E3 设置。
 5. 抽查旧归档技能 `skill restore`、旧反馈在 `review.view`/健康中的呈现、旧记忆在 `memory.view` 的内容。
-6. 保留备份与 `legacy-0.69` 直到确认无需回滚；`legacy-0.69` 到期前由 `verify-expiry` 提醒，1.2.0 删除迁移器。
+6. 保留备份与 `legacy-0.69` 直到确认无需回滚；`legacy-0.69` 到期前由 `verify-expiry` 提醒，0.72.0 删除迁移器。
 
 排查：`--dry-run --json` 看 `conflicts`/`unresolved`/`unmapped`/`migrationNotes`；`MIGRATION_REQUIRED (state=ready)` → `--resume`；`MIGRATION_STAGING_INVALID` → 不要手删 staging，检查 ACTIVATE/备份后按错误原因处理；`HOME_BUSY` → 确认旧进程退出。
 

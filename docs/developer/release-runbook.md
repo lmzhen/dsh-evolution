@@ -1,6 +1,6 @@
-# 1.0.0 发布 Runbook（G6 门槛与操作顺序）
+# 0.70.0 发布 Runbook（G6 门槛与操作顺序）
 
-本页是 **G6 发布阶段**的作业单：把已经通过 G01–G07 与 G5 真机验收的 1.0 树，按顺序推进到 tag、npm 发布、fresh registry 安装与 G08–G12 全绿。**当前状态（Round 10 末，用户决定“只打 tag 不 publish”）**：本地 annotated tag `v1.0.0` 已创建于 evidence commit `d0d5916fe`（measured `e1e4c254e`；tag diff 仅 `evidence/review-receipt.json` + `evidence/host-readings.json`；**未 push、未 npm publish、未改 registry**）；G08 PASS、G10 PASS、G12 PASS；`G09`/`G11` 仍 `CANNOT-DECIDE`（exit 2）。下一轮若用户批准发布，再 push tag/执行 npm 批准流程（`npm-publish` 环境/2FA）并补齐 G09/G11。仍须遵守：发布必须拿到用户明确批准，并按既有 npm 批准流程在最后一步执行。
+本页是 **G6 发布阶段**的作业单：把已经通过 G01–G07 与 G5 真机验收的 1.0 树，按顺序推进到 tag、npm 发布、fresh registry 安装与 G08–G12 全绿。**当前状态（Round 12）**：用户决定版本为 **0.70.0**（DCR-BUILD-11；架构代称仍 1.0），并选择“改为 0.70.0 后再发布”；本地 tag `v0.70.0` 将指向 Round 12 的 evidence commit（measured/代码见 `evidence/review-receipt.json` 的 `tree`/`commit`）；最终 dist `lmzhen-dsh-evolution-0.70.0.tgz`（runtime 见 manifest）；P1 模型工具修复后 tests 521/521、G01–G08/G10/G12 PASS；**未 push、未 npm publish**（npm 认证当前 401，需用户刷新登录/2FA）；`G09`/`G11` 待发布。发布必须拿到用户明确批准，并按既有 npm 批准流程（`npm-publish` 环境/2FA）在最后一步执行。
 
 当前基线（Round 11）：代码 `816790d2d`（= `ec262235a` + P1 工具 schema 修复 `e64d21f0d` + `registerToolSafely` 补强；**measured commit 以 `review-receipt.json` 的 `tree` 与 tag 测量记录为准**）；测试 518/518（Node 24.22.3 与 26.4.0）；G01–G07 PASS；G08 对 post-DCR dist PASS；独立复核 `36`（P0=0/P1=0）；G5 真机验收 PASS（`g5-realhost/REPORT.md`）；旧 0.69.1 线冻结在 `9801ee2de`（只读，未改）。
 
@@ -9,7 +9,7 @@
 | 项 | 状态 | 说明 |
 |---|---|---|
 | 用户批准 | **仅 tag 已批；publish 待批** | 用户已选择“只打 tag 不 publish”；tag 本地已建；npm publish 需下一轮明确批准（`npm-publish` 环境审批 + 2FA） |
-| 最终树 | **measured 冻结 `e1e4c254e`；tag `v1.0.0` → `d0d5916fe`** | `measuredCommit=e1e4c254ef7f7c2ab0b514231359d98f1c86684f`；tag commit 仅多出 `evidence/review-receipt.json` + `evidence/host-readings.json`（本地 tag，未 push）；后续非 evidence 提交不得进入 tag |
+| 最终树 | **measured 冻结 `e1e4c254e`；tag `v0.70.0` → `d0d5916fe`** | `measuredCommit=e1e4c254ef7f7c2ab0b514231359d98f1c86684f`；tag commit 仅多出 `evidence/review-receipt.json` + `evidence/host-readings.json`（本地 tag，未 push）；后续非 evidence 提交不得进入 tag |
 | 测试/门禁 | 绿 | `node --test "packages/evolution/tests/**/*.test.ts"` 518/518 双 Node；overlay `tsc -b --force` exit 0；`run-gates --only G01..G07` 7/7 |
 | 独立复核 | 已签（pre-release） | `36-round9-g5-realhost-release-readiness-review.md`；`review-receipt.json`（7 轴 **12 items**，reviewer≠authors；发布前若树有改动需复核增补） |
 | 平台线 | 0.3.0-rc.2 | `platform-line.json`；`engines.node ^24.22.3 || >=26.4.0`（DCR-BUILD-10）、`engines.dsh 0.3.0-rc.2` |
@@ -22,7 +22,7 @@
 ```powershell
 # 例：D:\dsh\_lab\evolution-1.0\gates2\g4-1\refresh-overlay.mjs <measuredCommit>
 node packages/evolution/scripts/build-lib.mjs --root <overlay> --force
-node packages/evolution/scripts/prepare-release.mjs --scope '@lmzhen' --version 1.0.0 --root <overlay>
+node packages/evolution/scripts/prepare-release.mjs --scope '@lmzhen' --version 0.70.0 --root <overlay>
 ```
 
 产物在 `<overlay>/packages/evolution/dist/`：3 个 tarball + `manifest.json` + `publish-order.json`；`audit.violations` 必须为 0。当前 Round 11 参考产物（`816790d2d`）：runtime **930,988 B**（sha `03b1a00c28905aa81e7325e04d73b4fce97c0faa730f3ca2f24fbe37299fa421`）、all **2,745 B**、host **2,686 B**；`@deepseek-ai/dsh-error 0.3.0-rc.2` 与 `@deepseek-ai/schemastery ^3.20.0` 已写入依赖，`@lmzhen/dsh-evolution` 的 `lib/client.js` 约 663 KB，patch 行数 all 12（1 bare）/host 8（0 bare）。发布前以最终 `measuredCommit` 重新构建并记录实际 sha256/bytes。
@@ -36,10 +36,10 @@ node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evoluti
 
 ## 2. 证据文件与 tag（G10）
 
-`G10 verify-tag-evidence` 校验：`tag` peel 到 `tagCommit`；`measuredCommit` 是 tag 祖先；`measuredCommit..tagCommit` 的 family 路径 diff **只允许** evidence 文件（`review-receipt.json`、`host-readings.json`、`release-evidence-rehearsal.json`）；receipt `.tree`/readings `.commit` 绑定 measured；`--dist` 绑定产物。当前 `review-receipt.json` 位于 `D:\dsh\_lab\evolution-1.0\g5-realhost\review-receipt.json`。**tag 的 measured..tag 允许的文件**仅 `review-receipt.json`、`host-readings.json`、`release-evidence-rehearsal.json`（放仓库根或 `dist/`、`evidence/`、`release-evidence/` 等允许目录；见 `release-common.mjs EVIDENCE_ONLY_FILES`）；`release-evidence.json` **不在**白名单内，不要放进 tag diff（放 `dist/`/`evidence/`/lab，通过 `--evidence` 传入）。`host-readings.json` 至少要有 `commit`（或 `measuredCommit`）= 40-hex measured commit，可选 `tree`/`tag` 须与 receipt/tag 一致，并附真实 Web 读数（nodeVersion、all/host 行、设置 7 ns/44、视图、8 语、审批/维护等）。打 annotated tag（例 `v1.0.0`）：
+`G10 verify-tag-evidence` 校验：`tag` peel 到 `tagCommit`；`measuredCommit` 是 tag 祖先；`measuredCommit..tagCommit` 的 family 路径 diff **只允许** evidence 文件（`review-receipt.json`、`host-readings.json`、`release-evidence-rehearsal.json`）；receipt `.tree`/readings `.commit` 绑定 measured；`--dist` 绑定产物。当前 `review-receipt.json` 位于 `D:\dsh\_lab\evolution-1.0\g5-realhost\review-receipt.json`。**tag 的 measured..tag 允许的文件**仅 `review-receipt.json`、`host-readings.json`、`release-evidence-rehearsal.json`（放仓库根或 `dist/`、`evidence/`、`release-evidence/` 等允许目录；见 `release-common.mjs EVIDENCE_ONLY_FILES`）；`release-evidence.json` **不在**白名单内，不要放进 tag diff（放 `dist/`/`evidence/`/lab，通过 `--evidence` 传入）。`host-readings.json` 至少要有 `commit`（或 `measuredCommit`）= 40-hex measured commit，可选 `tree`/`tag` 须与 receipt/tag 一致，并附真实 Web 读数（nodeVersion、all/host 行、设置 7 ns/44、视图、8 语、审批/维护等）。打 annotated tag（例 `v0.70.0`）：
 
 ```powershell
-node packages/scripts/verify-tag-evidence.mjs --root <tree> --tag v1.0.0 --repo <tree> `
+node packages/scripts/verify-tag-evidence.mjs --root <tree> --tag v0.70.0 --repo <tree> `
   --receipt <tree>/review-receipt.json --readings <tree>/host-readings.json --dist <dist>
 ```
 
@@ -47,11 +47,11 @@ node packages/scripts/verify-tag-evidence.mjs --root <tree> --tag v1.0.0 --repo 
 
 ## 3. 发布 3 包（G09 输入；需用户批准 + npm 审批）
 
-按 `publish-order.json`：`@lmzhen/dsh-evolution` → `@lmzhen/dsh-evolution-all` → `@lmzhen/dsh-evolution-host`，version `1.0.0`。发布使用 npm 批准流程（Trusted Publisher/`npm-publish` 环境 + 2FA）；不要手改 registry。发布后：
+按 `publish-order.json`：`@lmzhen/dsh-evolution` → `@lmzhen/dsh-evolution-all` → `@lmzhen/dsh-evolution-host`，version `0.70.0`。发布使用 npm 批准流程（Trusted Publisher/`npm-publish` 环境 + 2FA）；不要手改 registry。发布后：
 
 ```powershell
 # 逐包 npm view / npm pack 与本地 dist 字节比对；G09 同时核对 fresh profile 记录
-node packages/scripts/verify-published.mjs --root <tree> --version 1.0.0 --dist <dist> `
+node packages/scripts/verify-published.mjs --root <tree> --version 0.70.0 --dist <dist> `
   --registry-url <registry> --fresh-evidence <fresh-profile-evidence.json>
 ```
 
@@ -61,7 +61,7 @@ node packages/scripts/verify-published.mjs --root <tree> --version 1.0.0 --dist 
 
 `verify-release-evidence` 要求一个 JSON（放 `dist/`/`evidence/`/lab，用 `--evidence` 传入；不要放进 tag diff，见 §2）：
 
-- `schemaVersion:2`、`version:"1.0.0"`、`tag:"v1.0.0"`、`measuredCommit`/`tagCommit`（40-hex，tag 在 measured 之后）、`evidenceOnlyDiff:true`、`engines:"^24.22.3 || >=26.4.0"`、`authors:[…]`；
+- `schemaVersion:2`、`version:"0.70.0"`、`tag:"v0.70.0"`、`measuredCommit`/`tagCommit`（40-hex，tag 在 measured 之后）、`evidenceOnlyDiff:true`、`engines:"^24.22.3 || >=26.4.0"`、`authors:[…]`；
 - `packages`: 3 个 `{name, version, tarballSha256, tarballBytes}`，必须与 dist tarball 实测、`manifest.json` 逐一相符（`--dist` 重算；缺 dist → `CANNOT-DECIDE`）；
 - `gateLedger`: **12 行**（G01–G12），每行 `{verdict:"pass", exit:0, evidence:"<非空引用>"}`；`cannot-decide` 永不绿；回填顺序：先组装 G01–G10 行与 G11/G12 的引用（G11 行 evidence 可指向最终 `release-evidence.json` 自身、G12 指向 `review-receipt.json`），运行 G11 校验（runner 只判形状/绑定，不递归自证），最后 G12 receipt 与全量 `run-gates`；
 - `parity`: `{assertionsSha, total, passed:total, blocked:0, deletionsUnmapped:0, implemented, equivalent, deleted}`（当前 360 = 337+7+16）；
@@ -72,7 +72,7 @@ node packages/scripts/verify-published.mjs --root <tree> --version 1.0.0 --dist 
 
 ```powershell
 node packages/scripts/verify-release-evidence.mjs --root <tree> --evidence <release-evidence.json> `
-  --dist <dist> --tag v1.0.0 --json
+  --dist <dist> --tag v0.70.0 --json
 ```
 
 ## 5. G12 独立复核（`verify-review`）
@@ -83,13 +83,13 @@ Receipt 形状：`{reviewer, authors[], independent:true, date, verdict:"pass", 
 
 ```powershell
 node packages/scripts/run-gates.mjs --root <tree> --typescript <rc2-typescript> `
-  --dist <dist> --evidence <release-evidence.json> --tag v1.0.0 --receipt <review-receipt.json> `
+  --dist <dist> --evidence <release-evidence.json> --tag v0.70.0 --receipt <review-receipt.json> `
   --tag-receipt <review-receipt.json> --readings <host-readings.json> --repo <tree> `
-  --registry-url <registry> --fresh-evidence <fresh-evidence.json> --version 1.0.0 --json
+  --registry-url <registry> --fresh-evidence <fresh-evidence.json> --version 0.70.0 --json
 # 期望：12/12 implemented PASS，exit 0；tests 518/518；doc-links PASS；G08–G12 全部真实输入（非 rehearsal）
 ```
 
-发布后验收（对用户负责的最后一步）：fresh registry profile 安装 `@lmzhen/dsh-evolution-all@1.0.0`（或 host）→ 真实宿主启动 → 记录 `host-readings.json`（all 12/host 8 行、设置 7 ns/44 字段、10 视图、8 语、审批/维护/工作区写与 undo、迁移/回滚）→ 把 Web 真机读数写入 `realMachine.web` 与 G11；更新 `review-receipt.json` 的 release 轴为发布后实测（或由独立复核人另签）；重新跑 G08–G12 与全量 `run-gates`；归档 ledger/证据；npm 包保持 1.0.0 不改写（若需修，bump patch，不复用/移动已发布版本/tag）。
+发布后验收（对用户负责的最后一步）：fresh registry profile 安装 `@lmzhen/dsh-evolution-all@0.70.0`（或 host）→ 真实宿主启动 → 记录 `host-readings.json`（all 12/host 8 行、设置 7 ns/44 字段、10 视图、8 语、审批/维护/工作区写与 undo、迁移/回滚）→ 把 Web 真机读数写入 `realMachine.web` 与 G11；更新 `review-receipt.json` 的 release 轴为发布后实测（或由独立复核人另签）；重新跑 G08–G12 与全量 `run-gates`；归档 ledger/证据；npm 包保持 0.70.0 不改写（若需修，bump patch，不复用/移动已发布版本/tag）。
 
 ## 7. 已知限制 / waiver（发布证据必须如实携带）
 
@@ -98,4 +98,4 @@ node packages/scripts/run-gates.mjs --root <tree> --typescript <rc2-typescript> 
 - **G5 覆盖边界**：迁移 fixture 是最小旧 home（store-v2/merge/approval 旧态由 G2 单测覆盖）；8 语断言为入口/标题/副标题/10 导航（设置卡文案仅 zh 断言）；host 形态无 UI/写路径；`/graph edit` 需完整 SKILL.md（frontmatter）；`history.skills` 不列已归档技能；`ui-final.json.consoleErrors` 含 2 条 3098 平台 gateway 401（视图 `crashed:false`/`failures:[]` 为真）。
 - **R10-6（Round 11 关闭）**：`r10/final-dist-report.md` 已在最终 dist（`930,484 B` `649c8aee…`/ec262）上重做 boot（仅 token 行/无 warning）、settings 7 ns/44 字段、UI 10/10 视图（整理不崩）、审批真写/undo、维护与 curator run，全部 PASS；`r11b` 上 `g5-mockmodel/recheck-final` 又验证最终 dist（`930,988 B` `03b1a00c…`，含 P1 工具 schema 修复 + `registerToolSafely`）boot 仅 token 行、工具目录 37、4 个模型工具真实调用 PASS。**G6 fresh registry 安装后仍须重做 Web 读数/审批/UI 并写入 `host-readings.json`/`realMachine.web`**（本地 tarball fresh 不由 registry fresh 替代）。\n- **G05**：默认冻结契约（`verifiedAgainstSource:false`）；`--platform <rc2 packages>` 的 live 复核已在 Round 10 留档（9 checks，`verifiedAgainstSource:true`）。
 - **贴顶余量**：migrate 2,492/2,500、maxSpec 986/1,000、maxFile 580/600、shared 1,198/1,250、generated 26/30、scripts 26/30 文件；G6 前避免再堆。
-- **旧 0.69.1 线**：冻结在 `9801ee2de`，只读；1.0 发布不修改旧包/旧 home；旧用户迁移走 `migrate home`（sunset 1.2.0）。
+- **旧 0.69.1 线**：冻结在 `9801ee2de`，只读；1.0 发布不修改旧包/旧 home；旧用户迁移走 `migrate home`（sunset 0.72.0）。

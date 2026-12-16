@@ -50,7 +50,7 @@ node <overlay>/packages/evolution/scripts/build-client.mjs --root <overlay>
 ## 发布准备
 
 ```powershell
-node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 1.0.0 --root <overlay>
+node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.70.0 --root <overlay>
 ```
 
 `prepare-release` 按各包 manifest `files` 暂存 payload（不打包 tests/src/node_modules/累赘），把 `@deepseek-ai/dsh-evolution*` 改写为 `@lmzhen/dsh-evolution*`、版本与 `workspace:^` 家族依赖改为精确版本、`engines.dsh` 对齐 `platform-line.json`、`repository.directory` 改为 `packages/<dir>`、patch 行名与 client wrapper id 同步改写；执行 payload/exports/client/rows/locale/scope 审计；对 3 个包 `npm pack` 到 `<family>/dist/`，写 `manifest.json` 与 `publish-order.json`（runtime 必须先于 all/host）。
@@ -61,14 +61,14 @@ node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --
 
 发布是最后一步，按以下顺序，任何一步失败/未做都不得发布：
 
-1. 全部门禁与独立复核通过：G01–G07 PASS（当前状态），G08–G12 在发布阶段实现并 PASS；`verify-expiry` 在 1.0.0 下零 waiver。
+1. 全部门禁与独立复核通过：G01–G07 PASS（当前状态），G08–G12 在发布阶段实现并 PASS；`verify-expiry` 在 0.70.0 下零 waiver。
 2. 预算/结构/parity/平台契约/迁移演练（dry-run/commit/rollback/verify）/双 Node 全量测试留档。
 3. `prepare-release` 产出三 tarball 与审计；隔离 fresh profile 安装 all 12/host 8；真实宿主（桌面 + Web）启动、行加载、命令/工具/路由、工作台/设置页真机验证；旧 0.69.1 home 迁移演练。
 4. 按 `publish-order.json` 发布三包到 registry：`@lmzhen/dsh-evolution` → `@lmzhen/dsh-evolution-all` → `@lmzhen/dsh-evolution-host`。**npm 发布需要明确人工批准**（2FA/approval），不能在自动化里默认执行。
 5. 发布后：fresh registry profile 安装（旧 home/state 不参与，G09）；tag 与 measured-commit 证据链（G10）；release-evidence schema v2 汇总（G11）；非作者独立复核 7 轴（G12）；旧 19 包 deprecated/冻结，0.69.x 分支冻结。
-6. 发布 1.0.0 同时更新活跃文档与验收台账。
+6. 发布 0.70.0 同时更新活跃文档与验收台账。
 
-**当前状态**：1.0.0 尚未发布，没有 registry 产物、没有 v1.0.0 tag、没有 tag CI、没有 fresh registry 安装、没有真实宿主/桌面/浏览器/真机证据。G08–G12 仍为 PENDING；不要写“已发布/全绿”。
+**当前状态**：0.70.0 尚未发布，没有 registry 产物、没有 v0.70.0 tag、没有 tag CI、没有 fresh registry 安装、没有真实宿主/桌面/浏览器/真机证据。G08–G12 仍为 PENDING；不要写“已发布/全绿”。
 
 ## 门禁
 
@@ -79,7 +79,7 @@ node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --
 | G01 | `verify-budget` | implemented（需 TS AST） | 唯一计数权威：源码分桶/单文件/函数、测试、生成物、脚本、门禁行数、docs、包数 |
 | G02 | `verify-structure` | implemented | 递归依赖矩阵/导入类型区分、平台与客户端边界、policy 纯叶子、生成物边界、动态访问禁令、exports 白名单、无 barrel、行计划（12/8） |
 | G03 | `verify-generated` | implemented | 生成物登记、freshness、24 locale + 2 patch、上限、单生成器 |
-| G04 | `verify-expiry` | implemented | 单一过期登记：1.0 零 waiver、迁移器 sunset 1.2.0、legacy 窗口 1.1.0、PTC 例外 1.2.0 |
+| G04 | `verify-expiry` | implemented | 单一过期登记：1.0 零 waiver、迁移器 sunset 0.72.0、legacy 窗口 0.71.0、PTC 例外 0.72.0 |
 | G05 | `verify-platform-contract` | implemented | 3 包 manifest/行/patch/client/exports/engines/cohort、公开 API 纪律、rc.2 冻结 anchors（默认 `verifiedAgainstSource:false`，只验冻结契约；G5 前用 `--platform <rc2 packages>` 对 live rc.2 重验并留档）、未接面报 DEFERRED |
 | G06 | `verify-parity` | implemented | 360 项 C1/C2 需求：29 命令、`/graph`、`/skill-domain`、5 工具、13 actions、2 路由 + 20 旧路由、32 旧行、12 namespace、41 开关、99 参数、extras、26 旧错误、3×8 locale、8 语 UI、44 E3、7 卡、5 tab、12 行。registry 冻结：`EXPECTED_REQUIREMENTS=360` + 需求 id 排序 sha256 固定；删/改需求而不同步常量即 `PARITY_REGISTRY_DRIFT`（exit 1，G8-1） |
 | G07 | `verify-mutations` | implemented | 29 个不变量变异锚（19 行为 + 10 门禁），在 OS 临时副本上运行、不改仓库；`--self-test` 验证坏锚/空操作会被判失败 |

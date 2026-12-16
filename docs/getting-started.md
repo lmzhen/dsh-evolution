@@ -21,7 +21,7 @@
 
 ### 2.1 当前可验证的方式：本地 tarball
 
-仓库尚未向 registry 发布 1.0.0，**不要**按发布名直接 `add` 远程包。本地构建与安装流程：
+仓库尚未向 registry 发布 0.70.0，**不要**按发布名直接 `add` 远程包。本地构建与安装流程：
 
 ```powershell
 # 1) 准备干净 rc.2 overlay（把 1.0 包与脚本复制进平台源码树，并注入 family 别名）
@@ -31,7 +31,7 @@ pnpm install
 # 3) 构建三包：gen → tsc -b → tsdown → 客户端 bundle
 node <overlay>/packages/evolution/scripts/build-lib.mjs --root <overlay>
 # 4) 生成三份 tarball（审计 payload/exports/行数/scope）
-node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 1.0.0 --root <overlay>
+node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.70.0 --root <overlay>
 ```
 
 `prepare-release` 在 `packages/evolution/dist/` 下产出 `evolution`、`evolution-all`、`evolution-host` 三份 `.tgz` 与 `manifest.json`、`publish-order.json`，同时把包名、依赖、patch 行名、`engines.dsh` 改写成发布形态。
@@ -41,8 +41,8 @@ node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --
 ```powershell
 # 隔离环境；不要指向真实 home
 $env:DSH_HOME = "<fresh-home>"
-dsh plugin --profile <profile> add file:<path>/evolution-1.0.0.tgz
-dsh plugin --profile <profile> add file:<path>/dsh-evolution-all-1.0.0.tgz
+dsh plugin --profile <profile> add file:<path>/evolution-0.70.0.tgz
+dsh plugin --profile <profile> add file:<path>/dsh-evolution-all-0.70.0.tgz
 dsh plugin --profile <profile> --dump-config
 ```
 
@@ -50,7 +50,7 @@ dsh plugin --profile <profile> --dump-config
 
 ### 2.2 发布之后
 
-1.0.0 发布到 registry 后，按仓库常规方式在目标 profile 安装 `@lmzhen/dsh-evolution-all` 或 `@lmzhen/dsh-evolution-host`，重启宿主。fresh registry profile 的安装验证是发布门禁 G09 的一部分，目前未执行。
+0.70.0 发布到 registry 后，按仓库常规方式在目标 profile 安装 `@lmzhen/dsh-evolution-all` 或 `@lmzhen/dsh-evolution-host`，重启宿主。fresh registry profile 的安装验证是发布门禁 G09 的一部分，目前未执行。
 
 ### 2.3 从 0.69.1 升级
 

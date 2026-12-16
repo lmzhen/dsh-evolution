@@ -22,7 +22,7 @@
  * Rows missing / host loads client / old home (source != registry or freshHome false) => FAIL.
  *
  * Exit: 0 pass · 1 violation · 2 cannot-decide (unpublished/unreachable/no fresh evidence) · 3 harness.
- * Usage: node packages/scripts/verify-published.mjs [--root <tree>] [--dist <dir>] [--version 1.0.0]
+ * Usage: node packages/scripts/verify-published.mjs [--root <tree>] [--dist <dir>] [--version 0.70.0]
  *        [--registry-url <url> | --registry-dir <dir>] [--fresh-evidence <json>] [--json] [--json-out <path>]
  */
 import { createHash } from 'node:crypto'
@@ -33,7 +33,7 @@ import {
   readJsonFile, resolveDist, sha256File,
 } from './_lib/release-common.mjs'
 
-const USAGE = 'Usage: node packages/scripts/verify-published.mjs [--root <tree>] [--dist <dir>] [--version 1.0.0] [--registry-url <url> | --registry-dir <dir>] [--fresh-evidence <json>] [--json] [--json-out <path>]'
+const USAGE = 'Usage: node packages/scripts/verify-published.mjs [--root <tree>] [--dist <dir>] [--version 0.70.0] [--registry-url <url> | --registry-dir <dir>] [--fresh-evidence <json>] [--json] [--json-out <path>]'
 const FRESH_DEFAULT = ['fresh-profile.json', 'dist/fresh-profile.json', 'evidence/fresh-profile.json']
 
 function rowsOf(part) {
@@ -154,7 +154,7 @@ async function main() {
   // 2) registry: never query by default; a missing registry input is PENDING, not PASS.
   const regDir = values['registry-dir'] ? resolve(values['registry-dir']) : null
   const regUrl = values['registry-url'] ? String(values['registry-url']) : null
-  if (!regDir && !regUrl) cannotDecide.push('registry not queried: pass --registry-dir <fixture> (lab) or --registry-url <url> after publish; pre-release: 1.0.0 is not published yet')
+  if (!regDir && !regUrl) cannotDecide.push('registry not queried: pass --registry-dir <fixture> (lab) or --registry-url <url> after publish; pre-release: 0.70.0 is not published yet')
   else if (regDir && !existsSync(regDir)) cannotDecide.push(`--registry-dir does not exist: ${regDir}`)
   else {
     report.registry.mode = regDir ? 'fixture-dir' : 'http'

@@ -7,12 +7,12 @@
  * publish-order.json. Optional `--evidence <release-evidence.json>` binds the manifest to the
  * release evidence packages. Optional `--json-out <path>`.
  *
- * Checks: exactly 3 tarballs (`@lmzhen/dsh-evolution`, `-all`, `-host` 1.0.0) + no old family
+ * Checks: exactly 3 tarballs (`@lmzhen/dsh-evolution`, `-all`, `-host` 0.70.0) + no old family
  * tarballs; manifest scope/version/platformLine/audit.violations===0/publishOrder; publish-order.json
  * order; per tarball: sha256 + size match manifest, tar listing (no dirs/dupes/forbidden payload,
  * file count, all/host exactly 12 files), extracted package.json (name/version/engines.dsh/
  * engines.node/repository.directory/exports/files/deps: no `workspace:`, no old 19 packages/old
- * names, all/host depend on `@lmzhen/dsh-evolution` 1.0.0), 8 locales valid JSON, base dsh.client +
+ * names, all/host depend on `@lmzhen/dsh-evolution` 0.70.0), 8 locales valid JSON, base dsh.client +
  * `lib/client.js` `window.__ModuleLoader__.load(` envelope + 14 export targets, all=12/host=8 patch
  * rows in canonical order with bare-root count 1/0 and the separate `cordis.patch.yml`.
  *

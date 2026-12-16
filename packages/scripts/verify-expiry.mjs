@@ -2,8 +2,8 @@
 /**
  * G04 verify-expiry — the single expiry registry and its single evaluator (10 §5.5/§6.11, 18 §7, DCR-GATE-09).
  *
- * One registry: `scripts/expiry-registry.json` with 5 kinds — waiver (0 at 1.0.0), compat-package (only with
- * external evidence; not counted in the 3 packages), migrator (sunset 1.2.0, expires >= sunset),
+ * One registry: `scripts/expiry-registry.json` with 5 kinds — waiver (0 at 0.70.0), compat-package (only with
+ * external evidence; not counted in the 3 packages), migrator (sunset 0.72.0, expires >= sunset),
  * legacy-data-window (read-only window with a sunset), platform-exception (named owner/reason/expiry).
  * Every entry needs id/kind/owner/reason/expires; `expires <= current` is red; an expiry in the next minor
  * is a reminder (warning, not failure); expiry/expires/sunset keys outside the registry are a second
@@ -19,8 +19,8 @@ import {
 } from './_lib/gate-common.mjs'
 
 const KINDS = new Set(['waiver', 'compat-package', 'migrator', 'legacy-data-window', 'platform-exception'])
-const MIGRATOR_SUNSET = '1.2.0'
-const WAIVER_FLOOR = '1.0.0'
+const MIGRATOR_SUNSET = '0.72.0'
+const WAIVER_FLOOR = '0.70.0'
 const KEY_RE = /\b(expiry|expires|sunset)\s*:|["'](expiry|expires|sunset)["']\s*:/
 const SELF_EXCLUDE = /^verify-expiry\./
 
@@ -105,9 +105,9 @@ function main() {
     }
     if (registry !== null) {
       const registryRel = relPosix(root, registryPath)
-      const target = parseVersion(registry.targetVersion ?? '1.0.0')
+      const target = parseVersion(registry.targetVersion ?? '0.70.0')
       if (target === null) add('EXPIRY_REGISTRY_INVALID', `${registryRel}: targetVersion must be x.y.z`)
-      const current = parseVersion(values.version ?? registry.targetVersion ?? '1.0.0')
+      const current = parseVersion(values.version ?? registry.targetVersion ?? '0.70.0')
       if (current === null) add('EXPIRY_VERSION_INVALID', `--version must be x.y.z; got "${String(values.version)}"`)
       if (registry.version !== 1) add('EXPIRY_REGISTRY_INVALID', `${registryRel}: version must be 1`)
       const entries = Array.isArray(registry.entries) ? registry.entries : null
@@ -133,7 +133,7 @@ function main() {
             reminders.push(`${id}: ${entry.kind} expires ${expires.text} (next minor)`)
           }
           if (entry.kind === 'waiver' && cmp(current, parseVersion(WAIVER_FLOOR)) >= 0) {
-            add('WAIVER_AT_1_0', `${id}: waiver entries are not allowed at ${current.text} (1.0.0 ships zero waivers)`, registryRel, id)
+            add('WAIVER_AT_1_0', `${id}: waiver entries are not allowed at ${current.text} (0.70.0 ships zero waivers)`, registryRel, id)
           }
           if (entry.kind === 'migrator') {
             const sunset = parseVersion(entry.sunset)

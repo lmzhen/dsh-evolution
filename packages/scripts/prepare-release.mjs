@@ -3,7 +3,7 @@
  * prepare-release — stage, rewrite, pack and audit the three Evolution 1.0 packages.
  *
  * Runs in the overlay after `build-lib` (needs lib/ + generated locale/patch + gen-registry):
- *   node packages/scripts/prepare-release.mjs --scope @lmzhen --version 1.0.0 [--root <overlay>]
+ *   node packages/scripts/prepare-release.mjs --scope @lmzhen --version 0.70.0 [--root <overlay>]
  *
  * What it does (19 §4.2 / §5.2):
  *   1. stage each package into `.release-staging/<dir>` with exactly its manifest `files` payload

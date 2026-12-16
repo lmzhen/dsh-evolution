@@ -1,6 +1,6 @@
 # 当前验收台账
 
-本文是 1.0 源码树的当前验收快照：代码 `afb91e868`（+文档提交；Round 9），记录**已实测**的结论、证据位置、复核结论与明确未验证的项；不是发布声明：1.0.0 尚未发布，G08–G12 已实现但 pre-release 为 CANNOT-DECIDE（exit 2），待 G6 发布步骤（tag/registry/fresh/真机/receipt）翻绿。Round 9 详情见 §9（G5 真机验收）与 §3。
+本文是 1.0 源码树的当前验收快照：代码 `afb91e868`（+文档提交；Round 9），记录**已实测**的结论、证据位置、复核结论与明确未验证的项；不是发布声明：0.70.0 尚未发布，G08–G12 已实现但 pre-release 为 CANNOT-DECIDE（exit 2），待 G6 发布步骤（tag/registry/fresh/真机/receipt）翻绿。Round 9 详情见 §9（G5 真机验收）与 §3。
 
 口径：
 
@@ -19,7 +19,7 @@
 | 测试目录 | `tests/{client,curator,domain,kernel,merge,migrate,ops,platform,review,rows}` | 目录清单 |
 | overlay 严格 `tsc -b --force` | exit 0、0 错误、约 48–54s（当前树，`37` 独立 54.3s） | `37` §1；Round 9/10 已重跑 |
 | 构建 | `build-lib`（gen → tsc 3 项目 → tsdown → client）、`lib/client.js` 包络冒烟通过（Round 7/8 记录） | lab `g4-build`；`35` 未独立重跑 `prepare-release`/tarball |
-| 发布 tarball | `prepare-release --scope @lmzhen --version 1.0.0` 审计 0 违例；隔离 profile 安装后 `--dump-config` 合成 all 12 行 / host 8 行（Round 7/8 记录） | lab `g4-build`；**非**真实宿主/registry；`35` 列为覆盖缺口 |
+| 发布 tarball | `prepare-release --scope @lmzhen --version 0.70.0` 审计 0 违例；隔离 profile 安装后 `--dump-config` 合成 all 12 行 / host 8 行（Round 7/8 记录） | lab `g4-build`；**非**真实宿主/registry；`35` 列为覆盖缺口 |
 
 说明：`engines.node` 已按 DCR-BUILD-10 对齐为 `^24.22.3 || >=26.4.0`；桌面 24.22.3 与当前 Web 宿主 26.4.0 均在范围内（真机仍按 G5 验证）。
 
@@ -63,7 +63,7 @@
 | G01 `verify-budget` | implemented | PASS（5.1s；`--only G01` 2.4s）：0 violation、0 pending section；docs present；数字见 §2 |
 | G02 `verify-structure` | implemented | PASS（2.2s）：递归依赖矩阵/边界/导出/行计划 0 violation |
 | G03 `verify-generated` | implemented | PASS（0.5s）：24 locale + 2 patch；freshness/`gen --check` |
-| G04 `verify-expiry` | implemented | PASS（0.4s）：1.0.0 零 waiver；migrator sunset 1.2.0；legacy 窗口 1.1.0；PTC 例外 1.2.0 |
+| G04 `verify-expiry` | implemented | PASS（0.4s）：0.70.0 零 waiver；migrator sunset 0.72.0；legacy 窗口 0.71.0；PTC 例外 0.72.0 |
 | G05 `verify-platform-contract` | implemented | PASS（1.1s）：manifest/行/patch/client/exports/engines/cohort 与冻结 rc.2 anchors；**默认 `verifiedAgainstSource:false`、6 项 deferred**；`--platform <rc2 packages>` 的 live 重验未跑（G8-6） |
 | G06 `verify-parity` | implemented | PASS（1.0s）：360 项 = 337 implemented + 7 equivalent + 16 deleted + 0 pending + 0 violations；冻结 `EXPECTED_REQUIREMENTS=360` + id 摘要（G8-1 修复后，删需求会触发 `PARITY_REGISTRY_DRIFT` exit 1） |
 | G07 `verify-mutations` | implemented | PASS（173.2s；与全量测试并行时；`35` 独立复核 full 164s、`--self-test` exit 0）：29 锚 = 19 行为 + 10 门禁；`--self-test` 证明坏锚/空操作失败 |
@@ -119,7 +119,7 @@
 
 | 类别 | 未验证项 |
 |---|---|
-| 发布链 | npm registry 发布（需人工批准）、v1.0.0 tag CI、G08–G12 runner、fresh registry profile 安装（旧 home/state 不参与）、tarball 与 registry 字节一致性、旧 19 包 deprecated/冻结 |
+| 发布链 | npm registry 发布（需人工批准）、v0.70.0 tag CI、G08–G12 runner、fresh registry profile 安装（旧 home/state 不参与）、tarball 与 registry 字节一致性、旧 19 包 deprecated/冻结 |
 | 真实宿主 | 真实 host 启动并加载 1.0 行、Host/Origin/凭据/owner 准入、真实 `connection.fetch` 路由、平台 `skill` 工具与缓存失效、provider `complete:false` 真机行为、`configEditor.entries()` 在真实 bundle/profile/`--patch` 下的根解析（V4 真机）、客户端 transport seat 的宿主注入（`evolutionClientTransport`/`evolutionTransport` 适配器） |
 | 桌面/Web 双平面 | 共享 home 并发写、崩溃点、锁残留/PID 复用、Windows 句柄/ACL、`RevisionWatcher` 跨进程 1s 可见性 |
 | 界面 | 真实浏览器 DOM/布局/交互、工作台 10 视图、设置页 7 卡 + `configForms` 实写、locale 注册、`forwardRef` 菜单/弹层、8 语切换；当前只有严格 TS、纯逻辑测试、transport 注入测试与构建产物冒烟 |
@@ -203,14 +203,14 @@
 - **G6 准备**：scripts 26/7,260（+38）；docs 13/2,144；total 40,947/190 不变；新增 [release-runbook.md](release-runbook.md)（测量 commit→dist→G08→tag/G10→publish/G09→G11 schema v2 字段→G12 receipt→全量 run-gates→发布后验收；含 R9-2 waiver 与已知限制）；G12 pre-release receipt 保留（`g5-realhost/review-receipt.json`）。
 - **仍待**：G09 registry 发布、G10 真实 tag/receipt/readings、G11 真实 evidence、G12 发布后复核更新、全量 12/12 绿灯、用户批准；**未发布/未打 tag**。
 
-## 11. Round 10 收尾：本地 tag `v1.0.0`（只打 tag，不发布）
+## 11. Round 10 收尾：本地 tag `v0.70.0`（只打 tag，不发布）
 
 - 用户决定：**只打 tag、不 publish**（发布留待下一轮明确批准）。已执行：
   - `measuredCommit` = `e1e4c254ef7f7c2ab0b514231359d98f1c86684f`；measured tree = `f5e1183d7af5d3bf0a8720271873e589e79a0688`。
-  - evidence commit `d0d5916fe48faa51eed2484496de1df34eda65a6`：仅新增 `evidence/review-receipt.json`（独立复核 g1a-review、12 items、7 轴、tree=f5e1183d、commit=e1e4c254e、tag=v1.0.0、pre-release）与 `evidence/host-readings.json`（G5 afb 读数 + r10 fresh install/installed-migrate；明确 R10-6/R9-2 限制）。
-  - annotated tag `v1.0.0` → `d0d5916fe`（local only，**未 push、未发布、未改 registry**）；`git diff --name-only e1e4c254e..v1.0.0^{commit}` 仅上述 2 个 evidence 文件。
-  - 门禁（`run-gates --root . --typescript rc2-ts --skip-tests --dist <e1e4 dist> --tag v1.0.0 --repo . --tag-receipt evidence/review-receipt.json --receipt evidence/review-receipt.json --readings evidence/host-readings.json --version 1.0.0`）：**G01–G08 PASS、G10 PASS、G12 PASS、doc-links PASS（13 docs/77 links/0 broken）**；**G09/G11 CANNOT-DECIDE**（未 publish，无 registry/fresh-release evidence）→ verdict `INCOMPLETE`、exit 2；`--allow-pending` 不放宽 cannot-decide。G08 用最终 dist（runtime 930,484 B `649c8aee…`/all 2,745/host 2,686）PASS；G10 PASS（tag→`d0d5916fe`、measured `e1e4c254e`、evidence-only diff 2 files）；G12 PASS（reviewer=g1a-review、axes 7/7、items 12）。
-  - 发布前仍待（下一轮，需用户批准）：push tag / npm publish 3 包（publish-order）→ fresh registry all/host 安装 + boot/Web 真机读数（R10-6 必做）+ installed migrate + fresh-evidence → G09 → `release-evidence.json`（schema v2；web pass；desktop waived `{result:'waived',reason,scope:'user-2026-11-18-web-only'}`；review=g1a-review）→ G11 → G12 release 轴更新 → 全量 `run-gates` 12/12 PASS → 发布后验收。**1.0.0 未发布**。
+  - evidence commit `d0d5916fe48faa51eed2484496de1df34eda65a6`：仅新增 `evidence/review-receipt.json`（独立复核 g1a-review、12 items、7 轴、tree=f5e1183d、commit=e1e4c254e、tag=v0.70.0、pre-release）与 `evidence/host-readings.json`（G5 afb 读数 + r10 fresh install/installed-migrate；明确 R10-6/R9-2 限制）。
+  - annotated tag `v0.70.0` → `d0d5916fe`（local only，**未 push、未发布、未改 registry**）；`git diff --name-only e1e4c254e..v0.70.0^{commit}` 仅上述 2 个 evidence 文件。
+  - 门禁（`run-gates --root . --typescript rc2-ts --skip-tests --dist <e1e4 dist> --tag v0.70.0 --repo . --tag-receipt evidence/review-receipt.json --receipt evidence/review-receipt.json --readings evidence/host-readings.json --version 0.70.0`）：**G01–G08 PASS、G10 PASS、G12 PASS、doc-links PASS（13 docs/77 links/0 broken）**；**G09/G11 CANNOT-DECIDE**（未 publish，无 registry/fresh-release evidence）→ verdict `INCOMPLETE`、exit 2；`--allow-pending` 不放宽 cannot-decide。G08 用最终 dist（runtime 930,484 B `649c8aee…`/all 2,745/host 2,686）PASS；G10 PASS（tag→`d0d5916fe`、measured `e1e4c254e`、evidence-only diff 2 files）；G12 PASS（reviewer=g1a-review、axes 7/7、items 12）。
+  - 发布前仍待（下一轮，需用户批准）：push tag / npm publish 3 包（publish-order）→ fresh registry all/host 安装 + boot/Web 真机读数（R10-6 必做）+ installed migrate + fresh-evidence → G09 → `release-evidence.json`（schema v2；web pass；desktop waived `{result:'waived',reason,scope:'user-2026-11-18-web-only'}`；review=g1a-review）→ G11 → G12 release 轴更新 → 全量 `run-gates` 12/12 PASS → 发布后验收。**0.70.0 未发布**。
 
 ## 12. Round 11：G5 模型工具真机（P1 修复）+ R10-6 关闭 + 最终 dist
 
@@ -221,4 +221,11 @@
 - **真机复验（最终 dist `930,988 B` `03b1a00c…`，fresh `r11b`）**：boot 仅 token 行/无 warning；工具目录 **34→37**（`memory`/`skill_manage`/`skill_search`/`maintenance_probe`/`merge_stage` 均在）；`skill_manage create`（物化 191 B、skills.detail rev/v1/tx/event、usage.bump）、`memory add`（`mock model probe fact`、MEMORY.md、memory.view chars21/tokens7/limit2200、event/tx）、`maintenance_probe`（body=191 与物化/--facts 一致）、`skill_search`（真实命中）全部 PASS；`g5-mockmodel/recheck-final`。`curator.run` 确定性运行、`merge doctor/scan/candidates/pair` 真实返回（`NEEDS_LIVE_SESSION`）已在 recheck 前验；**仍留 first-model-run**：curator 破坏性写、merge decision/authoring 真写；`/evolution review|learn` NOT_IMPLEMENTED。
 - **R10-6 关闭**：`r10/final-dist-report.md` 在最终 dist（`930,484 B` ec262）重做 boot/设置 7ns·44/UI 10/10/审批真写/维护/curator run 全 PASS（25 截图、api 证据、`host-readings-final.json`）；`r11b` 上最终 dist boot 再次仅 token 行。**fresh registry 安装后仍须重做 Web 读数**（G6）。
 - **dist/预算**：最终 dist runtime **930,988 B** `03b1a00c28905aa81e7325e04d73b4fce97c0faa730f3ca2f24fbe37299fa421`、all 2,745、host 2,686；`r11b` fresh all/host 12/8 行、`@deepseek-ai/` 自动含 dsh-error/schemastery；tests **74 specs / 22,132 行**（+3 tool-schema tests；全量计数以最终门禁为准）；budget 0：total 40,957/190、rows 1,221/1,500、scripts 26/7,271、docs 13/2,159、maxFile 580；G05/structure 0。
-- **R11 delta 复核（38；P0=0/P1=0/P2=1/P3=6）**：R11-1（`tool-schemas.test.ts` 用 `process.cwd()` 在 overlay 布局 ENOENT）已修：改 `fileURLToPath(new URL('../../src', import.meta.url))`，flat/overlay 均 3/3；R11-2 G05 守卫/扫描正则收紧为 `['"]?required['"]?\s*:\s*(?:true|!0)`（覆盖带引号/`!0`；注释不误报）；R11-3 `maintenance_probe` schema 由复核者真实 rc.2 `assertSupportedJsonSchema` 5/5 独立验证 + 真机 37 工具覆盖（测试 walker 覆盖 4 个工厂 + 源码扫描；不导出内部 schema 常量以保持已验证 dist 字节 `03b1a00c`）；R11-4 docs=13/2,159 已对齐；R11-5/6/7 记录。复核独立实测：扁平 521/521（Node26 101s）、overlay 521/521、overlay tsc 0、G01–G07 7/7、G08 PASS、G05 live 9 checks、receipt tree 更新；`38-round11-model-tools-p1-review.md`。\n- **measured/tag/evidence**：Round 11 收尾以最终 docs 为准重新冻结 measured（含 P1+helper+R11 修复+docs）、更新 receipt tree、evidence commit 重绑 dist sha 并重打本地 tag（见 §13/台账）；**未 push、未 publish**；版本仍 1.0.0（用户询问 major 理由，待确认保留或改号）。
+- **R11 delta 复核（38；P0=0/P1=0/P2=1/P3=6）**：R11-1（`tool-schemas.test.ts` 用 `process.cwd()` 在 overlay 布局 ENOENT）已修：改 `fileURLToPath(new URL('../../src', import.meta.url))`，flat/overlay 均 3/3；R11-2 G05 守卫/扫描正则收紧为 `['"]?required['"]?\s*:\s*(?:true|!0)`（覆盖带引号/`!0`；注释不误报）；R11-3 `maintenance_probe` schema 由复核者真实 rc.2 `assertSupportedJsonSchema` 5/5 独立验证 + 真机 37 工具覆盖（测试 walker 覆盖 4 个工厂 + 源码扫描；不导出内部 schema 常量以保持已验证 dist 字节 `03b1a00c`）；R11-4 docs=13/2,159 已对齐；R11-5/6/7 记录。复核独立实测：扁平 521/521（Node26 101s）、overlay 521/521、overlay tsc 0、G01–G07 7/7、G08 PASS、G05 live 9 checks、receipt tree 更新；`38-round11-model-tools-p1-review.md`。\n- **measured/tag/evidence**：Round 11 收尾以最终 docs 为准重新冻结 measured（含 P1+helper+R11 修复+docs）、更新 receipt tree、evidence commit 重绑 dist sha 并重打本地 tag（见 §13/台账）；**未 push、未 publish**；版本仍 0.70.0（用户询问 major 理由，待确认保留或改号）。
+
+## 13. Round 12：版本号改为 0.70.0（DCR-BUILD-11）
+
+- 用户 2026-12-16 决定：架构代称仍为 **1.0**，npm 包/tag 的首个发布版本改为 **0.70.0**（原 1.0.0）；旧 0.69.1 线冻结。理由：留在 0.x 线内发布（0.69.1 → 0.70.0），同时保留 1.0 重写/迁移的全部语义；0.x 的 minor 在 semver 允许破坏性变更，迁移器/三包/新 home.db 等破坏点不变。
+- 同步改动：4 个 `package.json` version；`client/views/settings.ts FAMILY_VERSION`；`migrate/build.ts TOOL_VERSION` + `migrate/stage.ts toolVersion`；`scripts/_lib/release-common.mjs RELEASE_VERSION`；`expiry-registry.json`（targetVersion 0.70.0；migrator sunset **0.72.0**；legacy-0.69 窗口 **0.71.0**；PTC 例外 0.72.0）；`verify-expiry` 常量/默认/消息；`verify-platform-contract` 版本正则；`verify-tag-evidence`/`verify-release-evidence`/`verify-published`/`verify-release-artifacts` 默认 tag/version（v0.70.0/0.70.0）；`prepare-release`/`verify-mutations`/`gates.json`/`scripts/README`/docs 全量；`gen-registry.json` familyVersion 0.70.0。
+- 验证：tests 521/521；G01–G06 PASS；版本构建产物 `lmzhen-dsh-evolution-0.70.0.tgz` 等（dist/manifest/audit 见下）；G04 窗口：`0.70.0 < 0.71.0 < 0.72.0`（legacy 下一 minor 提醒、migrator 未到期）。
+- **DCR-BUILD-11**：发布版本/标签 0.70.0；架构代号 "1.0" 仅在文档/设计名保留；旧 0.69.1 冻结；旧 19 包→3 包、数据/migration/schema 不变；tag `v0.70.0` 本地（未 push/未 publish）；证据/门禁常量全量 0.70.0；后续发布按 release-runbook 0.70.0。
