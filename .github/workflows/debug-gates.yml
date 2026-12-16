@@ -11,7 +11,7 @@ permissions:
 jobs:
   debug:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -25,23 +25,43 @@ jobs:
           path: upstream
           persist-credentials: false
 
+      - name: Overlay
+        run: node packages/scripts/ci-overlay.mjs --upstream upstream
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: '11.28.5'
+
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '26.4.0'
+          cache: pnpm
+          cache-dependency-path: upstream/pnpm-lock.yaml
 
-      - name: Overlay and build overlay-style gate copy; run generated/structure with --json
+      - name: Install overlay and build family lib (to reproduce the real G07 gateRoot)
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          pnpm install --lockfile-only --no-frozen-lockfile
+          pnpm install --frozen-lockfile
+          node packages/evolution/scripts/build-lib.mjs
+
+      - name: Reproduce gateRoot with node_modules + lib and run generated/structure
+        working-directory: upstream
         run: |
           set -u
-          node packages/scripts/ci-overlay.mjs --upstream upstream
           WORK="$RUNNER_TEMP/dbg"
           rm -rf "$WORK"; mkdir -p "$WORK/gate/packages"
-          cp -r upstream/packages/evolution/evolution "$WORK/gate/packages/evolution"
-          cp -r upstream/packages/evolution/evolution-all "$WORK/gate/packages/evolution-all"
-          cp -r upstream/packages/evolution/evolution-host "$WORK/gate/packages/evolution-host"
-          cp -r upstream/packages/evolution/scripts "$WORK/gate/packages/scripts"
-          cp upstream/package.json "$WORK/gate/package.json"
-          cp upstream/platform-line.json "$WORK/gate/platform-line.json"
-          echo "node=$(node --version) tmp=$RUNNER_TEMP"
+          cp -r packages/evolution/evolution "$WORK/gate/packages/evolution"
+          cp -r packages/evolution/evolution-all "$WORK/gate/packages/evolution-all"
+          cp -r packages/evolution/evolution-host "$WORK/gate/packages/evolution-host"
+          cp -r packages/evolution/scripts "$WORK/gate/packages/scripts"
+          cp package.json "$WORK/gate/package.json"
+          cp platform-line.json "$WORK/gate/platform-line.json"
+          mkdir -p "$WORK/real"
+          cp -r "$WORK/gate" "$WORK/real/gate"
+          ln -s "$PWD/node_modules" "$WORK/real/node_modules"
+          echo "node=$(node --version) cwd=$PWD"
           run_one() {
             name="$1"; shift
             echo "=== $name ==="
@@ -54,5 +74,5 @@ jobs:
             echo "--- stdout(tail 300)"; tail -c 300 "$RUNNER_TEMP/$name.out" | tr '\n' ' '; echo
             echo "--- stderr(head 500)"; head -c 500 "$RUNNER_TEMP/$name.err" | tr '\n' ' '; echo
           }
-          run_one generated packages/scripts/verify-generated.mjs --root "$WORK/gate" --json
-          run_one structure packages/scripts/verify-structure.mjs --root "$WORK/gate" --json
+          run_one generated packages/evolution/scripts/verify-generated.mjs --root "$WORK/gate" --json
+          run_one structure packages/evolution/scripts/verify-structure.mjs --root "$WORK/gate" --json
