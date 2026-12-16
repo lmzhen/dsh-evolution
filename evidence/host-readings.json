@@ -1,25 +1,25 @@
 {
   "schemaVersion": 1,
-  "commit": "263e4fa598de4795a2bd2c3dc7712199688f98c9",
-  "tree": "f79d4b32627bef9624cfc5fda805ae6ab6cc5a76",
+  "commit": "8da7bba4358dcac3c5847a6c5a75b021719511ea",
+  "tree": "7ab490f1a73a81fefc7ec91ad7af832b15b0bee0",
   "tag": "v0.70.1",
   "version": "0.70.1",
   "measuredAt": "2026-12-16",
   "code": "3125ca6689dbb341ffa1928ddfe51a831a0fa1e8",
   "dist": {
     "runtimeTarball": "lmzhen-dsh-evolution-0.70.1.tgz",
-    "runtimeBytes": 943720,
-    "runtimeSha256": "5ec10674a714dcca827df05a64dc9141696d84db423af7d8a8a2147d6065f262",
+    "runtimeBytes": 943725,
+    "runtimeSha256": "f452de3432cfc84a2e9d381df5d97f514837eca48dde00ea2691cae8d7d1859e",
     "allTarball": "lmzhen-dsh-evolution-all-0.70.1.tgz",
-    "allBytes": 4918,
-    "allSha256": "e219c0b8d146c3536435c8067182d9ea529c5e680d8f7d3297537ea30b3aedc6",
+    "allBytes": 4922,
+    "allSha256": "20f7bff70d8f221bcd365935d26b09f6307cf7e145ba6b0957b45910f785c181",
     "hostTarball": "lmzhen-dsh-evolution-host-0.70.1.tgz",
-    "hostBytes": 3825,
-    "hostSha256": "fda42ac59c12cf23cc67e3aae23e39bf9c38a190883b2a2b5be5186d97774896",
-    "builtFrom": "263e4fa598de4795a2bd2c3dc7712199688f98c9 (0.70.1; clean CI-sim: fresh clone deepseek-harness dsh-v0.3.0-rc.2 + pnpm 11.28.5 + Node 26.4.0/npm 12.0.2; packages identical to tag source)"
+    "hostBytes": 3821,
+    "hostSha256": "5e82f9138b7256eedb2a84e0ea3886420e8d0e54f02e0d0bc4392e2c57537318",
+    "builtFrom": "8da7bba4358dcac3c5847a6c5a75b021719511ea (0.70.1; clean CI-order build: upstream install + host-libraries BEFORE overlay, pnpm 11.28.5, Node 26.4.0/npm 12.0.2; packages identical to tag source)"
   },
   "nodeVersion": "26.4.0",
-  "source": "r16 clean CI-sim build + r15 QA regression (fresh local 0.70.1 install, UI/QA-01..05/07/08/09 PASS) + r14 model-side regression (D1/D2/D3 PASS) + r12/r13 0.70.0 registry baseline; CI release/publish pending at this evidence commit",
+  "source": "r16/r16-ci2 clean CI-order builds + r15 QA regression (fresh local 0.70.1 install, UI/QA-01..05/07/08/09 PASS) + r14 model-side regression (D1/D2/D3 PASS) + r12/r13 0.70.0 registry baseline; CI release/publish pending at this evidence commit; canonical dist = CI build artifact (downloaded after build; hashes may differ by a few bytes from clean local build)",
   "readings": {
     "build": {
       "clean": "fresh clone deepseek-ai/deepseek-harness@dsh-v0.3.0-rc.2 (~186 MB), ci-overlay, pnpm 11.28.5 lockfile/frozen, compile-referenced-projects.ts host-libraries (246 s), build-lib, prepare-release --scope @lmzhen --version 0.70.1",
