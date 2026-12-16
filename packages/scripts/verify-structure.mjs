@@ -729,7 +729,11 @@ async function main() {
   return exit
 }
 
-main().then((code) => process.exit(code)).catch((err) => {
+// Never call process.exit() here: the --json report is hundreds of KB and goes through a pipe
+// when spawned by verify-mutations (G07). On Linux a pipe write larger than the pipe buffer is
+// asynchronous, so process.exit() truncated the report mid-JSON and G07's structure anchors
+// failed as ANCHOR_BASELINE_UNREADABLE. Setting process.exitCode lets Node drain stdout first.
+main().then((code) => { process.exitCode = code }).catch((err) => {
   console.error(`verify-structure: harness error: ${err?.stack ?? err}`)
-  process.exit(3)
+  process.exitCode = 3
 })

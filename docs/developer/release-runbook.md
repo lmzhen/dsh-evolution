@@ -112,4 +112,6 @@ node packages/scripts/run-gates.mjs --root <tree> --typescript <rc2-typescript> 
 5. **批准**：build 绿后，在 GitHub Actions run 页面 Approve `npm-publish` environment（required reviewer = 账号本人）；未批准时不会发布。
 6. **发布后**：下载 CI artifact 作为 canonical dist（与本地 clean-build 对照 sha）；`verify-published --registry-url https://registry.npmjs.org --fresh-evidence <fresh>`（G09）；fresh registry 安装 all/host + Web 真机读数（R10-6）；更新 `host-readings.json`（post-tag evidence commit）；独立复核更新 receipt（post-publish release 轴）；组装 `release-evidence.json`（lab；`publish.mode=trusted-publishing`/`provenance=true`/CI run URL）→ G11；G12；全量 `run-gates` 12/12；文档刷发布后状态。
 
+**已踩过的坑**：①overlay 必须在 upstream `host-libraries` 之后（否则 upstream host bundle 尝试打包家族包而失败）；②`verify-structure.mjs --json` 约 461 KB，不能 `process.exit()`（Linux 管道写截断会让 G07 structure 锚点报 `ANCHOR_BASELINE_UNREADABLE`）——已改 `process.exitCode`。
+
 **注意**：GitHub `npm-publish` environment 当前只有 required reviewers、无 deployment branch policy；建议在仓库设置里限制到 `v*` tag。旧 `main` 上的 0.69.1 `release.yml` 不受影响（tag 触发的是 tag 树的 workflow）。
