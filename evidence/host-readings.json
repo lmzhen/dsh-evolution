@@ -1,31 +1,36 @@
 {
   "schemaVersion": 1,
-  "commit": "4d797565cc4bf630972353aaf6d6df4a11f9544b",
-  "tree": "fd82d03f0039d39e21f2734f6990e47292abcff5",
-  "tag": "v1.0.0",
+  "commit": "07e4d4c7a4bd4f335d2aa8f088c8aa3b30890898",
+  "tree": "45071135d475845f1e87a4fbf923164e71543932",
+  "tag": "v0.70.0",
+  "version": "0.70.0",
   "measuredAt": "2026-12-16",
-  "code": "816790d2d12e39c7ba4d8f904e64025f70b6e6ce",
+  "code": "07e4d4c7a4bd4f335d2aa8f088c8aa3b30890898",
   "dist": {
-    "runtimeTarball": "lmzhen-dsh-evolution-1.0.0.tgz",
-    "runtimeBytes": 930988,
-    "runtimeSha256": "03b1a00c28905aa81e7325e04d73b4fce97c0faa730f3ca2f24fbe37299fa421",
-    "allBytes": 2745,
-    "allSha256": "18c4a5aa97d288704921fef2096b8c6426505eefbf883cb23008578e3d765b78",
-    "hostBytes": 2686,
-    "hostSha256": "00b2ca4c9d255966e4723bf59015355b57ffd049abb8ef55d460aa8f2fb0b063",
-    "builtFrom": "4d797565cc4bf630972353aaf6d6df4a11f9544b (code 816790d2d: P1 tool-schema fix e64d21f0d + registerToolSafely; tests/G05/docs only)"
+    "runtimeTarball": "lmzhen-dsh-evolution-0.70.0.tgz",
+    "runtimeBytes": 930997,
+    "runtimeSha256": "f109b20dd8c2fe598b0022fcd454626a040b22ae60570861af2fde513429ad70",
+    "allTarball": "lmzhen-dsh-evolution-all-0.70.0.tgz",
+    "allBytes": 2746,
+    "allSha256": "8853102d837920ad2c3da33aee05934e48f11c398520f0279577388f1bdb5eea",
+    "hostTarball": "lmzhen-dsh-evolution-host-0.70.0.tgz",
+    "hostBytes": 2688,
+    "hostSha256": "3a930eec0f27a075993f9460a6c94957f87840b2e5b889a8f774e9b4ea754938",
+    "builtFrom": "07e4d4c7a4bd4f335d2aa8f088c8aa3b30890898 (version 0.70.0, DCR-BUILD-11; code = 119f8d6b6 + R12-1 docs)"
   },
   "nodeVersion": "26.4.0",
-  "source": "g5-realhost final-dist (r10/home-all, ec262 dist 930,484 B) + g5-mockmodel recheck-final (r11b, final dist 930,988 B 03b1a00c) + r10 fresh install/installed-migrate (ec262 dist)",
+  "source": "r12 fresh install/installed-migrate on 0.70.0 dist; g5-realhost final-dist (ec262 1.0.0 build) for UI/settings/approval; g5-mockmodel recheck-final (03b1a00c 1.0.0 build) for model tools; 0.70.0 rebuild changes only version constants (package/tag/FAMILY_VERSION/TOOL_VERSION/expiry)",
   "readings": {
     "install": {
-      "form": "fresh DSH_HOME all/host via rc.2 CLI plugin add file: tarballs",
+      "form": "fresh DSH_HOME all/host via rc.2 CLI plugin add file: 0.70.0 tarballs",
       "allRows": 12,
       "allBareRoots": 1,
       "hostRows": 8,
       "hostBareRoots": 0,
       "initAddDump": "0/0/0",
-      "r11bModules": [
+      "version": "0.70.0",
+      "clientFamilyVersion": "0.70.0",
+      "installedModules": [
         "dsh-atomic-write",
         "dsh-error",
         "schemastery",
@@ -37,8 +42,9 @@
       "permissionPending": 0,
       "tokenLineOnly": true,
       "measuredOn": [
-        "r10/home-all ec262 dist (final-dist-report)",
-        "r11b final dist 03b1a00c (recheck-final)"
+        "r10/home-all ec262 1.0.0 final-dist (final-dist-report)",
+        "r11b 03b1a00c final dist (recheck-final)",
+        "r12 0.70.0 fresh install: boot log 82 B token-only; overview 200; params 200; FAMILY_VERSION 0.70.0; installed migrate --help OK"
       ],
       "bootSeconds": "~22s"
     },
@@ -57,7 +63,7 @@
       "presentValues": 43,
       "mutateMemoryChars": "2200→1800, params source=row, memory.view.limit 1800, reset 2200",
       "approvalEnabled": "settings.mutate evolution-approval.enabled=true; /graph edit pending; approve tx applied; undo under approval PROPOSAL_STALE{restore-already-current}; off → direct write+undo",
-      "measuredOn": "r10/home-all ec262 dist (client/config identical in final dist)"
+      "measuredOn": "r10/home-all ec262 1.0.0 final-dist; client/config identical in 0.70.0"
     },
     "ui": {
       "views": "10/10",
@@ -67,7 +73,7 @@
       "locales": "zh/en/ja/es/fr/de/ru/pt mismatches=none",
       "screenshots": "25 at 1440/1024/390 (r10/final-dist-shots)",
       "settingsCards": "7 E3 + diagnostics, 44 fields, unavailable=false",
-      "measuredOn": "r10/home-all ec262 dist (client identical in final dist)"
+      "measuredOn": "r10/home-all ec262 1.0.0 final-dist; client identical in 0.70.0 except FAMILY_VERSION 0.70.0"
     },
     "modelTools": {
       "catalog": 37,
@@ -78,7 +84,7 @@
         "maintenance_probe",
         "merge_stage"
       ],
-      "measuredOn": "r11b final dist 03b1a00c",
+      "measuredOn": "r11b 03b1a00c 1.0.0 build; 0.70.0 changes only version strings",
       "skillManage": "create mock-tool-probe OK; 191 B materialized; skills.detail rev5/v1/tx; event skill.changed(actor=session); usage.bump",
       "memory": "add mock model probe fact OK; memory.view chars21/tokens7/limit2200/canonical; MEMORY.md; event memory.changed(actor=session); tx memory.write+materialize",
       "maintenanceProbe": "body_size target mock-tool-probe → body=191 chars; matches --facts",
@@ -88,8 +94,8 @@
     "migration": {
       "fixture": "minimal 0.69.1 old home (skills+archive+usage+memories+profile)",
       "steps": "dry-run/commit(16 checks, backup 12 files/533B)/verify/rollback(restored 3/removed 6)/re-commit/verify/already-migrated/purge-legacy",
-      "exit": "0/8 steps (r10/migrate-afb on ec262; full matrix on afb)",
-      "installedCli": "fresh r10 profile: installed lib/migrate.js --help/dry-run/commit/verify exit 0 without junction (R9-1 fixed)"
+      "exit": "0/8 steps (r10/migrate-afb); installed migrate 0.70.0 --help OK on r12",
+      "installedCli": "fresh r10 profile: installed lib/migrate.js --help/dry-run/commit/verify exit 0 without junction (R9-1 fixed); r12 0.70.0 installed migrate --help OK"
     },
     "maintenance": {
       "run": "maintain --timeout/status/report/handoff/--facts exit 0 (r10 final-dist); curator run deterministic success",
@@ -105,10 +111,11 @@
     }
   },
   "limitations": [
-    "fresh registry install is NOT done: all readings above are local tarball fresh installs (r10/r11b); G09/G11 remain CANNOT-DECIDE until npm publish (user approval required)",
-    "R9-2 narrowed: maintenance_probe/skill_manage/memory/skill_search real model-tool calls PASS via mock provider on final dist; NOT-RUN first-model-run: curator destructive writes (archive/consolidate), merge decision/authoring real writes (NEEDS_LIVE_SESSION design boundary); /evolution review|learn NOT_IMPLEMENTED",
-    "UI/settings/approval/migration readings measured on ec262 dist (930,484 B); final dist 930,988 B adds only P1 tool-schema fix + registerToolSafely (rows registration/diagnostics; client/config/patch unchanged); final dist boot + model tools verified on r11b",
+    "NOT PUBLISHED yet: npm auth is currently 401 (token invalid); fresh registry install + G09/G11 remain CANNOT-DECIDE until publish (user approved version 0.70.0 and publishing once auth is refreshed)",
+    "Version 0.70.0 (DCR-BUILD-11; user decision): architecture generation remains 1.0; package/tag/evidence version is 0.70.0; expiry migrator sunset 0.72.0, legacy-0.69 window 0.71.0, PTC exception 0.72.0",
+    "R9-2 narrowed: maintenance_probe/skill_manage/memory/skill_search real model-tool calls PASS via mock provider; NOT-RUN first-model-run: curator destructive writes (archive/consolidate), merge decision/authoring real writes (NEEDS_LIVE_SESSION design boundary); /evolution review|learn NOT_IMPLEMENTED",
+    "UI/settings/approval/migration readings measured on 1.0.0 builds (ec262 930,484 B; 03b1a00c 930,988 B); 0.70.0 dist differs only in version constants (package/tag/FAMILY_VERSION/TOOL_VERSION/expiry); post-publish fresh registry readings on 0.70.0 must redo Web/settings/approval (R10-6)",
     "desktop real-machine: WAIVED per user 2026-11-18 Web-only acceptance scope (DCR-G6-1); not tested on desktop",
-    "tag v1.0.0 is local-only (re-pointed to the Round 11 evidence commit); not pushed; not published; version remains 1.0.0 pending user confirmation of major vs 0.70.0"
+    "tag v0.70.0 is local-only at the Round 12 evidence commit; not pushed; not published"
   ]
 }
