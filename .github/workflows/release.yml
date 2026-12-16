@@ -151,7 +151,10 @@ jobs:
         run: |
           set -euo pipefail
           echo "node $(node --version), npm $(npm --version), publishing $VERSION"
-          DIST="dist"
+          # Absolute path: npm 12 parses a bare relative `dist/foo.tgz` as the `github:dist/foo`
+          # shorthand (EALLOWGIT: "Refusing to fetch github:dist/..."). An absolute path is always
+          # treated as the local tarball to publish.
+          DIST="$PWD/dist"
           mapfile -t TARBALLS < <(node -e '
             const fs = require("node:fs");
             const dir = process.argv[1];
