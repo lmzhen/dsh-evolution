@@ -68,7 +68,7 @@ node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --
 5. 发布后：fresh registry profile 安装（旧 home/state 不参与，G09）；tag 与 measured-commit 证据链（G10）；release-evidence schema v2 汇总（G11）；非作者独立复核 7 轴（G12）；旧 19 包 deprecated/冻结，0.69.x 分支冻结。
 6. 发布 0.70.0 同时更新活跃文档与验收台账。
 
-**当前状态**：0.70.0 尚未发布，没有 registry 产物、没有 v0.70.0 tag、没有 tag CI、没有 fresh registry 安装、没有真实宿主/桌面/浏览器/真机证据。G08–G12 仍为 PENDING；不要写“已发布/全绿”。
+**当前状态（2026-12-16）**：0.70.0 已发布（npm 三包 live）；本地 annotated tag `v0.70.0`（未 push）；fresh registry 安装+真实宿主/浏览器验收 PASS；G01–G12 全绿（`run-gates` 12/12 PASS）；桌面端按 DCR-G6-1 waived；本次直发无 provenance，1.0 release workflow/CI 待补（R12-8）。
 
 ## 门禁
 
@@ -126,14 +126,14 @@ node packages/scripts/run-gates.mjs --typescript <ts路径>   # 无 node_modules
 node packages/scripts/run-gates.mjs --list                 # 查看 12 行与判定契约
 ```
 
-发布证据链（G08–G12，当前均 PENDING）：G08 校验 tag CI 产物 = 下载消费方、三 tarball、平台 line/cohort/engines 一致；G09 校验 registry 字节 = 打包字节、fresh registry profile 能装出 all 12/host 8 行且 host 不加载 client；G10 校验 tag 绑定 measured commit（tag→commit peel、祖先关系、证据-only diff）；G11 组装 release-evidence schema v2（12 行台账全绿、parity 0 blocked、迁移 dry-run/rollback/hash、fresh profile、桌面+Web 真机、engines、tag、独立复核）；G12 记录非作者 7 轴独立复核（budget/structure/parity/platform-contract/migration/real-machine/release）。runner 尚未编写；发布前实现并真实运行。
+发布证据链（G08–G12，0.70.0 发布后均 PASS）：G08 校验 tag CI 产物 = 下载消费方、三 tarball、平台 line/cohort/engines 一致；G09 校验 registry 字节 = 打包字节、fresh registry profile 能装出 all 12/host 8 行且 host 不加载 client；G10 校验 tag 绑定 measured commit（tag→commit peel、祖先关系、证据-only diff）；G11 组装 release-evidence schema v2（12 行台账全绿、parity 0 blocked、迁移 dry-run/rollback/hash、fresh profile、桌面+Web 真机、engines、tag、独立复核）；G12 记录非作者 7 轴独立复核（budget/structure/parity/platform-contract/migration/real-machine/release）。runner 尚未编写；发布前实现并真实运行。
 
 ## DCR 与文档改动规则
 
 - 接口、错误码、事件类型、路由/命令表、参数/设置分组、表结构、预算常量等契约变化必须先记 DCR（决策、依据、影响、替代方案），再改源码、门禁与文档；`shared/errors.ts`、`shared/events.ts`、`shared/contract.ts`、`shared/capabilities.ts` 是单一声明源，改动会牵动 G02/G05/G06 与测试。
 - 审计/设计文档是历史与依据，不是活跃手册；活跃文档只有 `docs/**/*.md`（用户手册 + 开发者文档 + 当前验收）。旧 19 包文档、旧 `UPGRADE-*`、审计长表不复制进 1.0 主树。
 - 文档数字以 `verify-budget --json` 与门禁输出为准；不手写会漂移的计数，不在文档里贴完整命令/参数长表之外的第二份实现表。
-- 文档改动后跑 `run-gates.mjs --only G01`（docs 预算）与 `run-gates.mjs --skip-tests`（doc-links）；完整 `run-gates` 应只有 G08–G12 PENDING 导致 exit 2，不应出现 FAIL/CANNOT-DECIDE。
+- 文档改动后跑 `run-gates.mjs --only G01`（docs 预算）与 `run-gates.mjs --skip-tests`（doc-links）；完整 `run-gates`（带 tag/registry/fresh/evidence 参数）应为 12/12 PASS exit 0；缺少发布输入时 G09/G11 为 `CANNOT-DECIDE`，不应出现 FAIL。
 
 ## 兼容性改动检查单
 
@@ -170,4 +170,4 @@ node packages/scripts/run-gates.mjs --list                 # 查看 12 行与判
 
 ### 发布（G6）
 
-发布步骤、G08–G12 输入、证据 schema v2、tag/publish/fresh registry 顺序与已知 waiver 见 [release-runbook.md](release-runbook.md)。当前未打 tag、未发布：G09–G11 在 pre-release 为 `CANNOT-DECIDE`；G12 已有 pre-release 独立复核 receipt；`realMachine.desktop` 按用户 2026-11-18 口径支持显式 `waived`（DCR-G6-1，Web 必验），不允许缺失或伪造 pass。
+发布步骤、G08–G12 输入、证据 schema v2、tag/publish/fresh registry 顺序与已知 waiver 见 [release-runbook.md](release-runbook.md)。0.70.0 已发布：tag `v0.70.0`（本地）、G09–G12 PASS、`release-evidence.json`（lab `r12/`）与独立复核 receipt 已就绪；`realMachine.desktop` 按用户 2026-11-18 口径显式 `waived`（DCR-G6-1，Web 必验），不允许缺失或伪造 pass。

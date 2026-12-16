@@ -1,6 +1,6 @@
 # 当前验收台账
 
-本文是 1.0 源码树的当前验收快照：代码 **`119f8d6b6`（Round 12，版本 0.70.0；架构代称 1.0）**，记录**已实测**的结论、证据位置、复核结论与明确未验证的项；不是发布声明：0.70.0 尚未发布（npm 认证待刷新），G01–G08/G10/G12 PASS、G09/G11 pre-release 为 CANNOT-DECIDE，待 G6 发布后翻绿。历史各轮快照见 §8–§13（§9/§10/§11 为早期规划期记录；当前口径以 §12/§13 为准）。
+本文是 1.0 源码树的当前验收快照：**0.70.0 已于 2026-12-16 发布到 npm**（三包 live；字节与 dist 一致；fresh registry 验收 PASS）；当前 measured `07e4d4c7a`（tree `45071135…`；架构代称 1.0；DCR-BUILD-11），**G01–G12 全绿**（`run-gates` 12/12 PASS；G09/G11/G12 真实 registry/fresh/release-evidence/receipt 输入）。历史各轮快照见 §8–§14（§9/§10/§11 为早期规划期记录；当前口径以 §13/§14 为准）；桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），模型工具直调在 1.0.0 build 验证（0.70.0 仅版本常量差异），merge authoring/curator 破坏性写留首模型会话。
 
 口径：
 
@@ -229,3 +229,13 @@
 - 同步改动：4 个 `package.json` version；`client/views/settings.ts FAMILY_VERSION`；`migrate/build.ts TOOL_VERSION` + `migrate/stage.ts toolVersion`；`scripts/_lib/release-common.mjs RELEASE_VERSION`；`expiry-registry.json`（targetVersion 0.70.0；migrator sunset **0.72.0**；legacy-0.69 窗口 **0.71.0**；PTC 例外 0.72.0）；`verify-expiry` 常量/默认/消息；`verify-platform-contract` 版本正则；`verify-tag-evidence`/`verify-release-evidence`/`verify-published`/`verify-release-artifacts` 默认 tag/version（v0.70.0/0.70.0）；`prepare-release`/`verify-mutations`/`gates.json`/`scripts/README`/docs 全量；`gen-registry.json` familyVersion 0.70.0。
 - 验证：tests 521/521；G01–G06 PASS；版本构建产物 `lmzhen-dsh-evolution-0.70.0.tgz` 等（dist/manifest/audit 见下）；G04 窗口：`0.70.0 < 0.71.0 < 0.72.0`（legacy 下一 minor 提醒、migrator 未到期）。
 - **DCR-BUILD-11**：发布版本/标签 0.70.0；架构代号 "1.0" 仅在文档/设计名保留；旧 0.69.1 冻结；旧 19 包→3 包、数据/migration/schema 不变；tag `v0.70.0` 本地（未 push/未 publish）；证据/门禁常量全量 0.70.0；后续发布按 release-runbook 0.70.0。
+
+## 14. Round 13：0.70.0 发布与发布后验收
+
+- **发布**：2026-12-16 用户 `npm login`（web/2FA）后 CLI 直发三包 `@lmzhen/dsh-evolution@0.70.0` → `-all@0.70.0` → `-host@0.70.0`（PUT 202 异步；09:40–09:44 全部可见；无 provenance）。registry 字节与 dist 一致：runtime 930,997 B `f109b20d…`、all 2,746 B `8853102d…`、host 2,688 B `3a930eec…`。`npm trust list`：三包已绑 GitHub `lmzhen/dsh-evolution` `release.yml` + `npm-publish` env（旧 CI）；1.0 平铺树无 `.github/workflows` 且分支未 push → 本次未走 CI；无占位需求（三包已存在：all/host 0.69.1、core 0.1.0-rc.*）。**R12-8**：后续补 1.0 release workflow 走 OIDC/provenance。
+- **G09 PASS**（`r12/g09.json`）：`verify-published --registry-url https://registry.npmjs.org --fresh-evidence r12/fresh-evidence.json` exit 0；三包 published、bytes/sha 匹配；fresh registry all 12 行 / host 8 行、`hostLoadsClient=false`。
+- **发布后 fresh registry 真机验收 PASS**（`r12/registry/REPORT.md`、`host-readings-registry.json`、`fresh-evidence.json`；22 截图）：registry fresh 安装 all/host → boot 各 83 B token-only/无 warning；settings 7 ns/44 字段（UI 显示版本 0.70.0）、E3 写/重置；UI 10/10（整理不崩）、8 语、console 干净；审批真写/stale/undo 21/21；维护/curator run/merge doctor·candidates 真实返回；host 3098；installed migrate 无 junction（dry-run/commit 16 checks/verify）；rollback（restored 2 targets）/re-commit（16/16）/verify 在 registry 构建上补跑 exit 0。**R10-6 在发布包上关闭**。
+- **G11 PASS**（`r12/g11.json`；evidence `r12/release-evidence.json`）：12 行 ledger 全 pass、parity 360=337+7+16、migration 6 布尔真、freshProfile registry、realMachine web pass（26.4.0/18 artifacts）+ desktop waived `{result:'waived',reason,scope:'user-2026-11-18-web-only'}`、review=g1a-review/independent/7 轴、packages 与 dist 绑定、`publish.provenance=false`。
+- **G12 PASS**（receipt 更新：tree=45071135、commit=07e4d4c7a、code=119f8d6b6、tag=v0.70.0、12 items/7 轴、release 轴 post-publish pass；`40-round12-release-record.md`）。
+- **终态**：measured `07e4d4c7a4bd4f335d2aa8f088c8aa3b30890898`（tree `45071135d475845f1e87a4fbf923164e71543932`）；本地 annotated tag `v0.70.0` 指向 evidence-only commit（receipt+readings；**未 push**）；全量 `run-gates`（`--tag v0.70.0 --tag-receipt … --receipt … --readings … --registry-url https://registry.npmjs.org --fresh-evidence r12/fresh-evidence.json --evidence r12/release-evidence.json --version 0.70.0 --dist …`）**12/12 PASS exit 0**（`r12/gates-release.json`）。
+- **残余**：R9-2（模型工具直调在 1.0.0 build `03b1a00c` 真机 PASS；0.70.0 仅版本常量差异；curator 破坏性写/merge authoring·decision 留首模型会话）；desktop waived；tag 未 push；直发无 provenance（R12-8）；R12-9 tagCommit 绑定；R12-10/11/12 记录于 `40`/台账。

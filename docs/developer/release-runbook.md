@@ -1,6 +1,6 @@
 # 0.70.0 发布 Runbook（G6 门槛与操作顺序）
 
-本页是 **G6 发布阶段**的作业单：把已经通过 G01–G07 与 G5 真机验收的 1.0 树，按顺序推进到 tag、npm 发布、fresh registry 安装与 G08–G12 全绿。**当前状态（Round 12）**：用户决定版本为 **0.70.0**（DCR-BUILD-11；架构代称仍 1.0），并选择“改为 0.70.0 后再发布”；本地 tag `v0.70.0` 将指向 Round 12 的 evidence commit（measured/代码见 `evidence/review-receipt.json` 的 `tree`/`commit`）；最终 dist `lmzhen-dsh-evolution-0.70.0.tgz`（runtime 见 manifest）；P1 模型工具修复后 tests 521/521、G01–G08/G10/G12 PASS；**未 push、未 npm publish**（npm 认证当前 401，需用户刷新登录/2FA）；`G09`/`G11` 待发布。发布必须拿到用户明确批准，并按既有 npm 批准流程（`npm-publish` 环境/2FA）在最后一步执行。
+本页是 **G6 发布阶段**的作业单：把已经通过 G01–G07 与 G5 真机验收的 1.0 树，按顺序推进到 tag、npm 发布、fresh registry 安装与 G08–G12 全绿。**当前状态（2026-12-16 发布后）**：用户决定版本 **0.70.0**（DCR-BUILD-11；架构代称仍 1.0）并批准发布；0.70.0 三包已发布到 npm（用户 `npm login` 后 CLI 直发；PUT 202 异步；字节与 dist 一致；无 provenance）；fresh registry 验收 PASS（`r12/registry/REPORT.md`）；`G01–G12 全绿`（`run-gates` 12/12 PASS）；本地 annotated tag `v0.70.0` 指向 Round 12 evidence commit（**未 push**）；`release-evidence.json` 在 lab `r12/release-evidence.json`（不进 tag）；后续版本建议补 1.0 `.github/workflows/release.yml` 走 OIDC/CI（R12-8）。
 
 当前基线（Round 11）：代码 `816790d2d`（= `ec262235a` + P1 工具 schema 修复 `e64d21f0d` + `registerToolSafely` 补强；**measured commit 以 `review-receipt.json` 的 `tree` 与 tag 测量记录为准**）；测试 518/518（Node 24.22.3 与 26.4.0）；G01–G07 PASS；G08 对 post-DCR dist PASS；独立复核 `36`（P0=0/P1=0）；G5 真机验收 PASS（`g5-realhost/REPORT.md`）；旧 0.69.1 线冻结在 `9801ee2de`（只读，未改）。
 
@@ -8,10 +8,10 @@
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| 用户批准 | **已批：版本 0.70.0 + 发布** | 用户 2026-12-16 选择“改为 0.70.0 后再发布”（DCR-BUILD-11）；待 npm 登录/2FA（当前 npm whoami 401）后按 publish-order 发布 |
-| 最终树 | **measured `119f8d6b6`；tag `v0.70.0` → Round 12 evidence commit** | `measuredCommit=119f8d6b630e14ad392d577577aa39ebc921b827`（tree `119d518442e617be50183b978deed823589ea790`）；tag commit 仅多出 `evidence/review-receipt.json` + `evidence/host-readings.json`（本地 tag，未 push；`git rev-parse v0.70.0` 为准）；后续非 evidence 提交不得进入 tag |
-| 测试/门禁 | 绿 | `node --test "packages/evolution/tests/**/*.test.ts"` **521/521** 双 Node（74 specs）；overlay `tsc -b --force` exit 0；G01–G08/G10/G12 PASS；G09/G11 待 publish |
-| 独立复核 | 已签（pre-release） | `36`/`37`/`38`/`39`（Round 12 版本复核）；`review-receipt.json`（7 轴 **12 items**，reviewer≠authors；tree 随 measured 更新；发布后更新 release 轴） |
+| 用户批准 | **已批并已发布** | 用户 2026-12-16 选择“改为 0.70.0 后再发布”；经用户 `npm login`（web/2FA）后已发布 0.70.0 三包（runtime→all→host）；最新 CLI 直发无 provenance，后续走 CI（R12-8） |
+| 最终树 | **measured `07e4d4c7a`；tag `v0.70.0` → Round 12 final evidence commit** | `measuredCommit=07e4d4c7a4bd4f335d2aa8f088c8aa3b30890898`（tree `45071135d475845f1e87a4fbf923164e71543932`；= `119f8d6b6` + R12 发布后文档）；tag commit 仅多出 `evidence/review-receipt.json` + `evidence/host-readings.json`（本地 tag，未 push；`git rev-parse v0.70.0` 为准）；release-evidence 在 lab 不进 tag |
+| 测试/门禁 | 绿 | `node --test "packages/evolution/tests/**/*.test.ts"` **521/521** 双 Node（74 specs）；overlay `tsc -b --force` exit 0；**G01–G12 全 PASS（12/12）** |
+| 独立复核 | 已签（post-publish） | `36`–`40`（`40-round12-release-record.md`）；`review-receipt.json`（7 轴 **12 items**，reviewer≠authors；release 轴 post-publish pass；tree=measured） |
 | 平台线 | 0.3.0-rc.2 | `platform-line.json`；`engines.node ^24.22.3 || >=26.4.0`（DCR-BUILD-10）、`engines.dsh 0.3.0-rc.2` |
 | 旧 0.69.1 | 冻结只读 | `D:\dsh\dsh-evolution-mirror` @ `9801ee2de`；不 commit/push；1.0 主树仅 3 包（`evolution`/`-all`/`-host`）+ `scripts` |
 

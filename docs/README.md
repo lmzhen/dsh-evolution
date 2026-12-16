@@ -22,9 +22,9 @@ dsh-evolution 是 DeepSeek Harness（DSH）的能力进化插件：把项目事�
 | 路由 | 20 条 `/api/dsh-evolution/*` | 2 条 exact：`POST /api/evolution/v1/query`、`POST /api/evolution/v1/command` |
 | 错误 | 文案 + E-3xx | `{code, params}`；`ERROR_CODES` 78 + `API_ERROR_CODES` 14；旧 E-3xx 仅映射表 |
 | 设置 | 8 张 namespace 卡 + 独立 policy 层 | 7 张行卡（44 E3）+ 行配置；policy 字段分配到行；`/evolution params` 只读 99 项 |
-| 数据 | 旧 home 原地演进 | 一次性 `migrate home`（备份/staging/ACTIVATE/回滚；sunset 1.2） |
+| 数据 | 旧 home 原地演进 | 一次性 `migrate home`（备份/staging/ACTIVATE/回滚；sunset 0.72） |
 
-本文档描述的是当前源码树的真实状态。1.0 尚未发布：npm registry 安装、真实宿主加载、真实浏览器界面和桌面端行为尚未验证；能从源码、测试或本地构建确认的结论，文中会与“未验证”的项分开写。发布前请以 [developer/verification.md](developer/verification.md)、[developer/release-runbook.md](developer/release-runbook.md)（G6 发布 runbook） 的台账为准。
+本文档描述的是当前源码树的真实状态。**0.70.0 已于 2026-12-16 发布到 npm**；G6 发布后 fresh registry 真机验收（真实宿主加载、真实浏览器界面、设置/审批/迁移/维护）已通过，桌面端按用户 2026-11-18 口径 waived（DCR-G6-1）；仍属“未验证/未接平台端口”的项在文中单列。证据与口径以 [developer/verification.md](developer/verification.md)、[developer/release-runbook.md](developer/release-runbook.md)（G6 发布 runbook）为准。 的台账为准。
 
 ## 三个包
 
@@ -57,7 +57,7 @@ host 形态没有 UI 根行，因此不加载客户端；`memory.modelTool=false
 
 ## 安装与升级入口
 
-- 新装：见 [getting-started.md](getting-started.md)。发布后按仓库常规方式安装 `@lmzhen/dsh-evolution-all` 或 `@lmzhen/dsh-evolution-host`；当前仓库尚未发布，已验证的是本地 tarball 在隔离 profile 中安装并 `--dump-config` 出 all 12 行 / host 8 行。
+- 新装：见 [getting-started.md](getting-started.md)。0.70.0 已发布，按仓库常规方式安装 `@lmzhen/dsh-evolution-all@0.70.0` 或 `@lmzhen/dsh-evolution-host@0.70.0`；fresh registry profile 安装验证 all 12 行 / host 8 行已通过（G09）。
 - 从 0.69.1 升级：先停旧宿主，运行 `migrate home --dry-run` 检查报告，再 `--commit`；步骤、数据映射与回滚见 [migration.md](migration.md)。
 - 1.0 运行时不读取旧目录；旧 home 请只通过迁移器处理。
 
@@ -79,7 +79,7 @@ host 形态没有 UI 根行，因此不加载客户端；`memory.modelTool=false
 
 ## 当前边界
 
-- **尚未发布（待 npm 登录/2FA 后执行 G6）**：registry 上尚无 0.70.0 产物；本地已通过 G5 隔离真机（10/10 视图、设置 7 卡 44 字段、8 语、审批真写、模型工具 37/4 个真调、迁移 8 步）、G01–G08/G10/G12 PASS；`G09`/`G11` 待 publish 后翻绿；桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），真实桌面/真实浏览器未验。
+- **已发布 0.70.0（2026-12-16）**：npm registry 三包 live（字节与 dist 一致）；G6 发布后 fresh registry 验收 PASS（all 12/host 8 行、boot 无 warning、设置 7 卡 44 字段、UI 10/10、8 语、审批真写、维护、installed migrate 矩阵）；G01–G12 全绿（`docs/developer/verification.md` §14）；桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），真实桌面未验；本次为登录后 CLI 直发（无 provenance），后续版本走 1.0 release workflow/CI（R12-8）；模型工具直调在 1.0.0 build 验证、0.70.0 仅版本常量差异，merge authoring/curator 破坏性写留首模型会话。
 - **迁移器有日落期**：`migrate` 与 `legacy-0.69` 只读窗口在 `verify-expiry` 登记；迁移器 sunset 0.72.0，`legacy-0.69` 至少保留到 0.71.0，当前零 waiver。
 - **部分能力只到服务层**：自动复盘触发、curator 自动定时器、merge 作者（live-parent 子代理）、AuxModel 复核/提名、`/evolution learn|review|offload|condense`、`/skill-domain generate`、记忆自动注入、maintenance handoff 注入会话都还没有接到平台端口；调用会得到 typed 错误或明确说明，不会伪造结果。逐项见 [features.md](features.md#尚未接通的功能)。
 - **旧数据默认不复制**：`legacy-0.69` 只读保留；`domain-map.json`、`projection-journal.json`、`view-snapshots.json`、`.root-migration.json` 只归档不导入（DCR-MIG-10）。
