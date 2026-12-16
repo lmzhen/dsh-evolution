@@ -14,8 +14,8 @@
   "independent": true,
   "date": "2026-12-16",
   "verdict": "pass",
-  "tree": "cdb2b7ab97642a13f0befca63f2ffb203bb15223",
-  "code": "119f8d6b630e14ad392d577577aa39ebc921b827",
+  "tree": "f79d4b32627bef9624cfc5fda805ae6ab6cc5a76",
+  "code": "3125ca6689dbb341ffa1928ddfe51a831a0fa1e8",
   "covers": [
     "budget",
     "structure",
@@ -25,7 +25,7 @@
     "real-machine",
     "release"
   ],
-  "note": "Round 12 final post-publish independent release record (supersedes the pre-publish Round 12 receipt content): measured 07e4d4c7a4bd4f335d2aa8f088c8aa3b30890898 / tree 45071135d475845f1e87a4fbf923164e71543932 (version 0.70.0, DCR-BUILD-11; architecture designation 1.0 retained; code 119f8d6b6 + R12-1 docs; old 0.69.1 frozen). 0.70.0 HAS BEEN PUBLISHED to npm: @lmzhen/dsh-evolution{,-all,-host}@0.70.0 are live on https://registry.npmjs.org (npm view 0.70.0 x3 independently confirmed; registry bytes match dist: runtime 930,997 B sha256 f109b20dd8c2fe598b0022fcd454626a040b22ae60570861af2fde513429ad70, all 2,746 B 8853102d837920ad2c3da33aee05934e48f11c398520f0279577388f1bdb5eea, host 2,688 B 3a930eec0f27a075993f9460a6c94957f87840b2e5b889a8f774e9b4ea754938; audit 0). Publish method: user npm login (web/2FA) followed by direct CLI publish (PUT 202 async; visible ~01:40-01:44Z on 2026-12-16); NO provenance attestation; npm trust already binds the three packages to the old release.yml + npm-publish env; the 1.0 flat tree has no .github workflow and the branch is not pushed, so no GitHub CI ran for this release (recorded as R12-8 follow-up: add the 1.0 release workflow/CI provenance); no placeholder publishes were needed (packages already existed at 0.69.1 / core 0.1.0-rc.*). G09 PASS: verify-published --root . --version 0.70.0 --dist <0.70 dist> --registry-url https://registry.npmjs.org --fresh-evidence r12/fresh-evidence.json => exit 0, violations 0 (3 packages published, bytes+sha match, fresh registry all 12 rows / bareRoots 1, host 8 rows / bareRoots 0, hostLoadsClient=false). Fresh-registry real-host acceptance PASS in r12/registry/REPORT.md: registry fresh installs home-all/home-host; boot logs 83 B token-only each, no warnings / entry did not activate / permission pending; settings 7 family ns / 44 fields + E3 real writes; UI 10/10 views (curator does not crash), 7 cards/44 fields, 8 locales, 22 screenshots; approval real write/reject/stale/undo; maintenance; curator run; merge doctor/candidates real returns; host form 3098; installed migrate without junction (--help, dry-run/commit 16 checks, verify exit 0); R10-6 closed on the published package. Migration rollback/re-commit/verify re-run on the registry build: rollback restored 2 targets exit 0, re-commit 16/16 checks exit 0, verify ok (r12/registry/migrate/). G11 release evidence in lab r12/release-evidence.json (NOT in tag): independently pre-validated => verify-release-evidence --root . --evidence r12/release-evidence.json --dist <0.70 dist> --tag v0.70.0 exit 0 and run-gates --only G11 exit 0/PASS; evidence has rehearsal=false, 12-row gate ledger all pass (G01-G12), parity 360=337+7+16, migration booleans ok, freshProfile registry 12/8/hostLoadsClient false, realMachine web pass (Node 26.4.0, 18 artifacts) + desktop waived {result:waived, reason non-empty, scope:user-2026-11-18-web-only (DCR-G6-1)}, review {reviewer:g1a-review, independent:true, verdict:pass, covers 7}, publish {mode:direct-cli-web-auth, provenance:false}. Independent G09 re-run by reviewer: verify-published exit 0 violations 0; npm view live 0.70.0 x3. Lead next (at signing time): amend evidence-only commit with updated evidence/host-readings.json (published + fresh-registry readings) and this receipt; re-point local annotated tag v0.70.0 to the new evidence commit (tag diff only evidence/review-receipt.json + evidence/host-readings.json); release-evidence.json tagCommit currently d230eed859b65f243565b8aaadc7fc0f61cadd9d (old evidence commit) MUST be refreshed to the new evidence commit hash before final G10/G11/G12/full run-gates; tag stays local (not pushed); full run-gates 12/12 and post-publish acceptance follow. Residual NOT-RUN: desktop (DCR-G6-1 waived), merge authoring/decision real writes and curator destructive actions (first-model-run follow-up), model-tool direct calls not re-run on 0.70.0 registry (verified on 1.0.0 r11b build 03b1a00c; 0.70.0 differs only by version/expiry/docs), GitHub CI provenance (R12-8 follow-up). Final measured tree updated to 7c0deb1295910860cabba791b75e2b16cdeb0349 (tree cdb2b7ab97642a13f0befca63f2ffb203bb15223) = 07e4d4c7a + post-publish docs-only sync (README/development/getting-started/runbook/verification; docs 13/2,172; dist unchanged: runtime 930,997 B f109b20d..., all 2,746 B 8853102d..., host 2,688 B 3a930eec...); code remains 119f8d6b6; post-publish release axis, 12 items/7 axes and authors unchanged.",
+  "note": "Round 15 pre-release independent review (supersedes the Round 12 post-publish receipt content): measured 263e4fa598de4795a2bd2c3dc7712199688f98c9 / tree f79d4b32627bef9624cfc5fda805ae6ab6cc5a76 = code 3125ca6689dbb341ffa1928ddfe51a831a0fa1e8 (0.70.1 fixes) + CI workflow .github/workflows/release.yml + pre-release docs/evidence. 0.70.0 remains the current npm latest; 0.70.1 is NOT yet published. Post-release npm Web QA found D1 P1 (model delete -> restore state inconsistency: usage.state mirror not updated on restore / skills.detail reads mirror) + D2/D3 + QA-01..05/07/08/09 (r13/qa, r13/qa-model); 0.70.1 fixes D1/D2/D3, QA-01..05/07/08/09 (D1 live-tree truth in usage-service + skills.detail; D2 typed EvolutionError params rendered by registerToolSafely; D3 empty maintenance_probe dedup_group/detail fallback; QA-01 skills empty hint; QA-02 review adapter generatedAt vs lastAt; QA-03 handoff prompt shown; QA-04 optional numeric empty=unset; QA-05 localize-server zh residue + memory/curator labels; QA-07/08/09 copy), plus npm metadata (prepare-release stamps repository=git+https://github.com/lmzhen/dsh-evolution.git, homepage, bugs on the 3 scoped tarballs; source package.json keeps upstream repo for the mirror) and 3 package READMEs; version 0.70.1 (package.json x4, FAMILY_VERSION, TOOL_VERSION, toolVersion, RELEASE_VERSION, expiry target 0.70.1, gate/runner defaults, docs). QA-06 peer warning is a known non-regression (also on 1.0.0 and 0.69.1; DSH autoInstallPeers:false), documented in verification section 15 and NOT in the 0.70.1 fix scope. Regression evidence: r14/qa-model D1/D2/D3 all PASS + 37-tool smoke + 4 real calls; r15/qa UI QA-01..05/07/08/09 + QA-02/05 + smoke all PASS (26 shots; 10/10 views; console 0; host 3098); tests 527/527 independently re-run on flat worktree (Node 26.4.0, 87.8 s); G01-G08 independently re-run with the clean r16 dist => 8/8 PASS (G07 29/29, G08 PASS 3/3 tarballs, files 237/13/13, rows all 12 / host 8, violations 0). New CI release: .github/workflows/release.yml (189 lines, reviewed): push tags v* -> build job (checkout family; checkout deepseek-ai/deepseek-harness ref dsh-v0.3.0-rc.2 to upstream; ci-overlay; pnpm 11.28.5 lockfile-only --no-frozen-lockfile then frozen-lockfile; setup-node 26.4.0 cache pnpm upstream/pnpm-lock.yaml; npm 12.0.2; compile-referenced-projects host-libraries; build-lib; prepare-release --scope @lmzhen --version <tag>; node --test tests 527; run-gates G01-G08 --dist packages/evolution/dist --typescript node_modules/typescript; upload dist + gates artifact) -> publish job (needs build; environment npm-publish required reviewers; permissions contents:read + id-token:write; download artifact (no rebuild); npm 12.0.2; read publish-order.json .order + manifest; npm publish <tarball> --provenance --access public --registry https://registry.npmjs.org/; poll npm view up to 25 min). Clean local CI rehearsal r16 (fresh clone rc.2 + pnpm 11.28.5 + Node 26.4.0/npm 12.0.2): host-libraries 246 s; tests 527/527; G01-G08 8/8; dist runtime 943,720 B sha256 5ec10674a714dcca827df05a64dc9141696d84db423af7d8a8a2147d6065f262, all 4,918 B e219c0b8d146c3536435c8067182d9ea529c5e680d8f7d3297537ea30b3aedc6, host 3,825 B fda42ac59c12cf23cc67e3aae23e39bf9c38a190883b2a2b5be5186d97774896, manifest audit.violations=0, entries 237/13/13; r16 upstream tag dsh-v0.3.0-rc.2; publish-order.json has {order:[...]}; tarball package.json verified to carry lmzhen repository/homepage/bugs + README (provenance repo matches workflow repo); git origin https://github.com/lmzhen/dsh-evolution.git. Independent limitations: npm trust list could not be re-run by reviewer (npm requires OTP -> EOTP); trusted-publisher binding (repo lmzhen/dsh-evolution + release.yml + env npm-publish) relies on Lead statement + release-evidence/docs and should be OTP-verified before pushing the immutable remote tag; r14/r15 QA ran on candidate dists (r15 rebuild 943,664 B 2f363c87...), not on the r16 clean CI build (943,720 B 5ec10674...; code identical 3125ca668; README/metadata differences; docs section 15 records the rebuild requirement); docs pre-publish tense inconsistency: README:27, development:71, runbook:3 and verification:3 currently assert \"npm 当前发布版为 0.70.1 / 经 CI 发布\" while verification section 15 says 未发布 and section 16 says CI 完成后回填 (P3 R15-1). Tag v0.70.1 is to be created by Lead on the evidence-only commit after this receipt update and pushed to origin (remote tag immutable; triggers CI); publish requires npm-publish environment approval. G09-G11 remain pre-release/CANNOT-DECIDE until CI publish + fresh registry 0.70.1 evidence; post-publish this receipt must be updated to post-publish (release axis + actual registry bytes/provenance/G09/fresh QA). 12 items / 7 axes / authors (9) / reviewer g1a-review (non-author) unchanged; DCR-G6-1 desktop waiver preserved.",
   "items": [
     {
       "axis": "budget",
@@ -106,7 +106,7 @@
     },
     {
       "axis": "real-machine",
-      "criterion": "G5 evidence remains self-consistent and is closed on the published 0.70.0 package: G5 real-host on afb/ec262 (fresh all 12 rows/1 bare, host 8 rows/0 bare, no entry warnings; settings 7 ns/44 fields + E3 real writes; approval/writes/maintenance/8-step migration; UI 10/10, failures=[], 8 locales, 1440/1024/390; screenshots checked) plus the post-publish fresh-registry acceptance in r12/registry/REPORT.md (registry installs home-all/home-host; boot 83 B token-only x2; settings 7 ns/44; UI 10/10; 8 locales; 22 screenshots; approval real write/reject/stale/undo; maintenance; curator run; merge doctor/candidates; host 3098; installed migrate without junction; R10-6 closed on the published package).",
+      "criterion": "G5/QA evidence is closed on the 0.70.0 published package (r12/registry/REPORT.md: registry fresh installs, boot 83 B token-only, settings 7 ns/44 fields, UI 10/10, 8 locales, 22 shots, approval/maintenance/curator/merge, host 3098, installed migrate; R10-6 closed) and the 0.70.1 fixes are regression-verified on 0.70.1 builds: r14/qa-model D1/D2/D3 all PASS + 37-tool smoke + 4 real tool calls; r15/qa UI/QA-01..05/07/08/09 + smoke all PASS (10/10 views, console 0, net 0, 26 shots, host 3098); QA-06 peer warning documented as known non-regression (also on 1.0.0/0.69.1; DSH autoInstallPeers:false); QA-10/11 platform-side observations recorded.",
       "verdict": "pass",
       "evidence": [
         "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\REPORT.md",
@@ -124,7 +124,12 @@
         "D:\\dsh\\_lab\\evolution-1.0\\r12\\fresh-evidence.json",
         "D:\\dsh\\_lab\\evolution-1.0\\r12\\registry\\host-readings-registry.json",
         "D:\\dsh\\_lab\\evolution-1.0\\r12\\registry\\logs\\host-all.log",
-        "D:\\dsh\\_lab\\evolution-1.0\\r12\\registry\\logs\\host-host.log"
+        "D:\\dsh\\_lab\\evolution-1.0\\r12\\registry\\logs\\host-host.log",
+        "D:\\dsh\\_lab\\evolution-1.0\\r14\\qa-model\\REPORT.md",
+        "D:\\dsh\\_lab\\evolution-1.0\\r15\\qa\\REPORT.md",
+        "D:\\dsh\\_lab\\evolution-1.0\\r13\\qa\\REPORT.md",
+        "D:\\dsh\\_lab\\evolution-1.0\\r13\\qa-model\\REPORT.md",
+        "D:\\dsh\\_lab\\evolution-1.0\\r14\\qa-model\\evidence"
       ]
     },
     {
@@ -152,33 +157,31 @@
     },
     {
       "axis": "release",
-      "criterion": "Post-publish release closure for 0.70.0: 0.70.0 published on npm (three packages live, registry bytes match dist runtime 930,997 f109b20d..., all 2,746 8853102d..., host 2,688 3a930eec..., audit 0); G08 PASS on the 0.70.0 dist; G09 verify-published exit 0 (published/bytes+sha match/fresh registry 12-8 rows/hostLoadsClient false); G11 release-evidence exit 0 (rehearsal=false, 12-row ledger all pass, parity 360=337+7+16, migration ok, freshProfile registry, web pass Node 26.4.0/18 artifacts, desktop waived DCR-G6-1, review=g1a-review); release-evidence.json kept in lab r12/ (not in tag); publish flow was direct CLI after user npm login/2FA with no provenance and no GitHub CI (R12-8 follow-up); local tag v0.70.0 not pushed.",
+      "criterion": "Release 0.70.1 PRE-RELEASE state (CI pending): 0.70.0 is the current npm latest; 0.70.1 fixes D1 (P1)/D2/D3/QA-01..05/07/08/09 + npm metadata/README are committed (code 3125ca668) with QA regression PASS (r14/r15) and tests 527/527 + G01-G08 8/8 PASS independently re-run; clean CI rehearsal r16 dist runtime 943,720 B 5ec10674..., all 4,918 B e219c0b8..., host 3,825 B fda42ac5..., audit 0, files 237/13/13; .github/workflows/release.yml reviewed (tag v* -> build job against upstream dsh-v0.3.0-rc.2 + ci-overlay + pnpm 11.28.5 + host-libraries + build-lib + prepare-release + tests 527 + G01-G08 + artifact; publish job environment npm-publish required reviewers + id-token:write + npm 12.0.2 + publish-order npm publish --provenance --access public + registry poll); tag v0.70.1 is pending creation on the evidence-only commit and push to origin; 0.70.1 is NOT published yet; G09/G11 CANNOT-DECIDE until CI publish + fresh registry evidence; release axis stays pre-release until post-publish update.",
       "verdict": "pass",
       "evidence": [
-        "D:\\dsh\\_lab\\evolution-1.0\\r12\\g09.json",
-        "D:\\dsh\\_lab\\evolution-1.0\\r12\\g09-registry-only.json",
-        "D:\\dsh\\_lab\\evolution-1.0\\r12\\g11.json",
-        "D:\\dsh\\_lab\\evolution-1.0\\r12\\release-evidence.json",
-        "D:\\dsh\\_lab\\evolution-1.0\\r12\\fresh-evidence.json",
-        "D:\\dsh\\_lab\\evolution-1.0\\r12\\registry\\REPORT.md",
-        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r12-g09-independent.json",
-        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r12-g11-rungates.json",
-        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r12-g11-precheck.json",
-        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r12-g08.json",
-        "D:\\dsh\\_lab\\evolution-1.0\\gates2\\g4-1\\overlay\\packages\\evolution\\dist\\manifest.json"
+        "D:\\dsh\\_lab\\evolution-1.0\\r16\\upstream\\packages\\evolution\\dist\\manifest.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\r16\\section16.md",
+        "D:\\dsh\\dsh-evolution-1.0\\.github\\workflows\\release.yml",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r15-gates-g01-g08.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\node-test-flat-26-r15.log",
+        "D:\\dsh\\_lab\\evolution-1.0\\r14\\qa-model\\REPORT.md",
+        "D:\\dsh\\_lab\\evolution-1.0\\r15\\qa\\REPORT.md",
+        "D:\\dsh\\_lab\\evolution-1.0\\r13\\qa\\REPORT.md",
+        "D:\\dsh\\dsh-evolution-1.0\\docs\\developer\\verification.md"
       ]
     },
     {
       "axis": "release",
-      "criterion": "G12 post-publish independent review receipt shape/independence: reviewer g1a-review (not in authors), independent=true, verdict=pass, valid date, covers all 7 axes with at least one criterion item per axis and real evidence refs (12 items total, unchanged); verify-review --receipt exits 0 (isReleaseRecord=true, not rehearsal, violations=0) and run-gates --only G12 --receipt passes; release axis is post-publish (0.70.0 published; G09/fresh-registry/G11 evidence recorded), tag remains local-only and not pushed.",
+      "criterion": "G12 pre-release independent review receipt shape/independence for 0.70.1: reviewer g1a-review (not in authors), independent=true, verdict=pass, valid date, covers all 7 axes with at least one criterion item per axis and real evidence refs (12 items total, unchanged); verify-review --receipt exits 0 (isReleaseRecord=true, not rehearsal, violations=0) and run-gates --only G12 --receipt passes; release axis is pre-release (CI release pending; 0.70.1 not yet published; tag v0.70.1 pending) and must be updated to post-publish after CI/G09/fresh registry evidence.",
       "verdict": "pass",
       "evidence": [
         "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\review-receipt.json",
-        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r12c-g12-receipt.json",
-        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r12c-gates-g12-receipt.json"
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r15-g12-receipt.json",
+        "D:\\dsh\\_lab\\evolution-1.0\\review-g1a\\out\\r15-gates-g12-receipt.json"
       ]
     }
   ],
-  "tag": "v0.70.0",
-  "commit": "7c0deb1295910860cabba791b75e2b16cdeb0349"
+  "tag": "v0.70.1",
+  "commit": "263e4fa598de4795a2bd2c3dc7712199688f98c9"
 }
