@@ -29,7 +29,7 @@ import {
 } from '../platform/tool-events.ts'
 import { createToolEvents } from '../platform/tool-evidence.ts'
 import { createPlatformConfirmPort, runWithConfirmCall, type UserQuestionsPort } from '../platform/confirm.ts'
-import { domainHost, runtimeOf, type RowContext } from './row-kit.ts'
+import { domainHost, registerToolSafely, runtimeOf, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-skill-authoring'
 export const inject = ['evolution']
@@ -319,6 +319,6 @@ export function apply(ctx: RowContext): void {
   ctx.inject?.(['tools'], (scope) => {
     const tools = scope.get('tools') as ToolRegistryLike | undefined
     if (tools === undefined || typeof tools.register !== 'function') return
-    scope.effect?.(() => tools.register(createSkillManageTool({ service, get, isReviewSession, usage, diagnostics: host.diagnostics })))
+    registerToolSafely(scope, host.diagnostics, 'skill_manage', () => createSkillManageTool({ service, get, isReviewSession, usage, diagnostics: host.diagnostics }), (tool) => tools.register(tool))
   })
 }

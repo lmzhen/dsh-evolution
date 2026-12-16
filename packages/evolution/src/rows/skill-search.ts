@@ -10,7 +10,7 @@
  */
 import { SkillSearchService, type SkillSearchResult } from '../domain/skills/search-service.ts'
 import { EvolutionError } from '../shared/errors.ts'
-import { domainHost, runtimeOf, type RowContext } from './row-kit.ts'
+import { domainHost, registerToolSafely, runtimeOf, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-skill-search'
 export const inject = ['evolution']
@@ -144,6 +144,6 @@ export function apply(ctx: RowContext): void {
   ctx.inject?.(['tools'], (scope) => {
     const tools = scope.get('tools') as ToolRegistryLike | undefined
     if (tools === undefined || typeof tools.register !== 'function') return
-    scope.effect?.(() => tools.register(createSkillSearchTool({ service, get: safeGet(ctx) })))
+    registerToolSafely(scope, host.diagnostics, 'skill_search', () => createSkillSearchTool({ service, get: safeGet(ctx) }), (tool) => tools.register(tool))
   })
 }

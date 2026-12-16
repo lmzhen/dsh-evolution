@@ -116,3 +116,22 @@ export function liveConfigPort(configEditor: unknown): ConfigPort {
  * (never a silent skip and never a fake confirmation).
  */
 export const unavailableConfirmPort: ConfirmPort = { ask: async () => 'unavailable' }
+
+/**
+ * Register one model tool without letting a platform registration error vanish (Round 11 P1
+ * follow-up). rc.2 `tools.register` validates output schemas and throws on an unsupported shape;
+ * calling it inside `scope.effect` swallowed the throw and the tool silently disappeared from the
+ * catalog. This helper calls register directly, records `tool.register-failed` into diagnostics on
+ * error (visible in doctor/diagnostics), and only attaches the returned disposer to the scope.
+ */
+export interface ToolRegisterScope { effect?(execute: () => (() => void) | void): unknown }
+export function registerToolSafely<T>(scope: ToolRegisterScope, diagnostics: DiagnosticsSink | undefined, name: string, create: () => T, register: (tool: T) => (() => void) | void): void {
+  let dispose: (() => void) | void
+  try {
+    dispose = register(create())
+  } catch (err) {
+    diagnostics?.record('rows', { code: 'tool.register-failed', detail: `${name}: ${err instanceof Error ? err.message : String(err)}` })
+    return
+  }
+  if (typeof dispose === 'function') scope.effect?.(() => dispose)
+}

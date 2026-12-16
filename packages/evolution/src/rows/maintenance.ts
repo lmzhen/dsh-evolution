@@ -15,7 +15,7 @@
 import { HealthService } from '../domain/skills/health/health.ts'
 import { PROBE_SIGNALS } from '../domain/skills/health/health-model.ts'
 import { MaintenanceService } from '../domain/ops/maintenance.ts'
-import { domainHost, runtimeOf, type RowContext } from './row-kit.ts'
+import { domainHost, registerToolSafely, runtimeOf, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-maintenance'
 export const inject = ['evolution']
@@ -84,11 +84,6 @@ export function apply(ctx: RowContext): void {
         return { signal: result.signal, ...(result.target === undefined ? {} : { target: result.target }), detail: result.detail }
       },
     }
-    scope.effect?.(() => {
-      const dispose = registry.register(tool)
-      return () => {
-        if (typeof dispose === 'function') dispose()
-      }
-    })
+    registerToolSafely(scope, host.diagnostics, 'maintenance_probe', () => tool, (registered) => registry.register(registered))
   })
 }

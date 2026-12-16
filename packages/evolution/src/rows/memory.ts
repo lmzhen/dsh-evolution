@@ -17,7 +17,7 @@ import { truncateGraphemes } from '../domain/text-metrics.ts'
 import type { Actor } from '../kernel/plan.ts'
 import type { ConfigPort } from '../domain/policy/ports.ts'
 import { EvolutionError } from '../shared/errors.ts'
-import { runtimeOf, type RowContext } from './row-kit.ts'
+import { registerToolSafely, runtimeOf, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-memory'
 export const inject = ['evolution']
@@ -254,7 +254,6 @@ export function apply(ctx: RowContext): void {
   ctx.inject?.(['tools'], (scope) => {
     const tools = scope.get('tools') as ToolRegistryLike | undefined
     if (tools === undefined || typeof tools.register !== 'function') return
-    const tool = createMemoryTool({ service, config: host.config, get, isReviewSession, diagnostics: host.diagnostics })
-    scope.effect?.(() => tools.register(tool))
+    registerToolSafely(scope, host.diagnostics, 'memory', () => createMemoryTool({ service, config: host.config, get, isReviewSession, diagnostics: host.diagnostics }), (tool) => tools.register(tool))
   })
 }

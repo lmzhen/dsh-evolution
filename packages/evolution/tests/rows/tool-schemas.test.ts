@@ -17,6 +17,7 @@ import { createSkillManageTool } from '../../src/rows/skill-authoring.ts'
 import { createMemoryTool } from '../../src/rows/memory.ts'
 import { createSkillSearchTool } from '../../src/rows/skill-search.ts'
 import { createMergeStageTool } from '../../src/domain/merge/stage-tool.ts'
+import { registerToolSafely } from '../../src/rows/row-kit.ts'
 
 interface SchemaNode { [key: string]: unknown }
 
@@ -84,4 +85,22 @@ test('tool schemas: source rows/ and merge stage tool contain no property-level 
     if (/required\s*:\s*true\b/.test(text)) offenders.push(file.slice(src.length + 1))
   }
   assert.deepEqual(offenders, [], `property-level required:true rejected by rc.2 assertSupportedJsonSchema: ${offenders.join(', ')}`)
+})
+
+test('registerToolSafely: a throwing tools.register is recorded as diagnostics (not silently lost) and success attaches disposer', () => {
+  const recorded: Array<{ area: string; code: string; detail?: string }> = []
+  const diagnostics = { record: (area: string, event: { code: string; detail?: string }) => { recorded.push({ area, ...event }) }, snapshot: () => [] }
+  const effects: Array<() => void> = []
+  const scope = { effect: (execute: () => (() => void) | void) => { const d = execute(); if (typeof d === 'function') effects.push(d) } }
+  registerToolSafely(scope, diagnostics, 'broken_tool', () => ({ name: 'broken_tool' }), () => { throw new Error('invalid output schema') })
+  assert.equal(effects.length, 0)
+  assert.equal(recorded.length, 1)
+  assert.equal(recorded[0]!.area, 'rows')
+  assert.equal(recorded[0]!.code, 'tool.register-failed')
+  assert.match(recorded[0]!.detail ?? '', /broken_tool: invalid output schema/)
+  let disposed = false
+  registerToolSafely(scope, diagnostics, 'good_tool', () => ({ name: 'good_tool' }), () => () => { disposed = true })
+  assert.equal(effects.length, 1)
+  effects[0]!()
+  assert.equal(disposed, true)
 })

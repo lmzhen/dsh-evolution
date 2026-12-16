@@ -13,7 +13,7 @@
  */
 import { MergeService } from '../domain/merge/service.ts'
 import { createMergeStageTool } from '../domain/merge/stage-tool.ts'
-import { domainHost, runtimeOf, type RowContext } from './row-kit.ts'
+import { domainHost, registerToolSafely, runtimeOf, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-merge'
 export const inject = ['evolution']
@@ -35,11 +35,6 @@ export function apply(ctx: RowContext): void {
       registry: service.stages,
       diagnose: (exec) => service.stages.snapshot(exec),
     })
-    scope.effect?.(() => {
-      const dispose = tools.register(tool)
-      return () => {
-        if (typeof dispose === 'function') dispose()
-      }
-    })
+    registerToolSafely(scope, host.diagnostics, 'merge_stage', () => tool, (registered) => tools.register(registered))
   })
 }
