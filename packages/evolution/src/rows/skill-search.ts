@@ -27,9 +27,10 @@ const SKILL_SEARCH_PARAMETERS: Record<string, unknown> = {
 const SKILL_SEARCH_OUTPUT_SCHEMA: Record<string, unknown> = {
   type: 'object', additionalProperties: false,
   properties: {
-    results: { type: 'array', required: true, items: { type: 'object', additionalProperties: false, properties: { name: { type: 'string', required: true }, description: { type: 'string', required: true }, whenToUse: { type: 'string' }, matchedBy: { type: 'string' } } } },
-    truncated: { type: 'boolean', required: true }, fallback: { type: 'boolean' }, stale: { type: 'boolean' }, degraded: { type: 'boolean' }, hint: { type: 'string' },
+    results: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { name: { type: 'string' }, description: { type: 'string' }, whenToUse: { type: 'string' }, matchedBy: { type: 'string' } }, required: ['name', 'description'] } },
+    truncated: { type: 'boolean' }, fallback: { type: 'boolean' }, stale: { type: 'boolean' }, degraded: { type: 'boolean' }, hint: { type: 'string' },
   },
+  required: ['results', 'truncated'],
 }
 
 interface ToolAgentLike { readonly id?: unknown; readonly session?: { readonly id?: unknown } }

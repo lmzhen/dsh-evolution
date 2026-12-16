@@ -427,6 +427,17 @@ function checkRowsAndBundles(familyRoot, caps, add) {
     }
     if (!hasApply(text)) add('ROW_APPLY_MISSING', rel, 'row module must export function apply(ctx)')
   }
+  // Round 11 P1 regression guard: rc.2 assertSupportedJsonSchema rejects property-level
+  // `required: true` (JSON-Schema draft-4 form) in tool parameters/output schemas. A rejected output
+  // schema makes tools.register throw and the tool silently never enters the catalog.
+  const toolSchemaFiles = [
+    ...walk(join(familyRoot, 'evolution', 'src', 'rows')).filter((p) => p.endsWith('.ts')),
+    join(familyRoot, 'evolution', 'src', 'domain', 'merge', 'stage-tool.ts'),
+  ]
+  for (const abs of toolSchemaFiles) {
+    if (!existsSync(abs)) continue
+    if (/required\s*:\s*true\b/.test(stripComments(readFileSync(abs, 'utf8')))) add('TOOL_SCHEMA_REQUIRED', relPosix(familyRoot, abs), 'property-level required:true is rejected by rc.2 assertSupportedJsonSchema; use an object-level required:[...] array')
+  }
   const runtimeEntry = join(familyRoot, 'evolution', 'src', 'runtime.ts')
   if (!existsSync(runtimeEntry) || !/from\s+['"]\.\/rows\/runtime\.ts['"]/.test(readFileSync(runtimeEntry, 'utf8'))) add('ROW_MODULE_MISSING', 'evolution/src/runtime.ts', 'runtime entry must re-export rows/runtime.ts')
   // bundle patches

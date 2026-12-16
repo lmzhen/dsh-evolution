@@ -48,9 +48,10 @@ const MEMORY_TOOL_PARAMETERS: Record<string, unknown> = {
 const MEMORY_TOOL_OUTPUT_SCHEMA: Record<string, unknown> = {
   type: 'object', additionalProperties: false,
   properties: {
-    ok: { type: 'boolean', required: true }, message: { type: 'string', required: true }, entries: { type: 'array', required: true, items: { type: 'string' } },
-    chars: { type: 'integer', required: true }, limit: { type: 'integer', required: true }, tokens: { type: 'integer' }, tokenLimit: { type: 'integer' }, pending_id: { type: 'string' },
+    ok: { type: 'boolean' }, message: { type: 'string' }, entries: { type: 'array', items: { type: 'string' } },
+    chars: { type: 'integer' }, limit: { type: 'integer' }, tokens: { type: 'integer' }, tokenLimit: { type: 'integer' }, pending_id: { type: 'string' },
   },
+  required: ['ok', 'message', 'entries', 'chars', 'limit'],
 }
 
 interface ToolSessionLike { readonly id?: unknown; readonly header?: { readonly origin?: unknown } }
