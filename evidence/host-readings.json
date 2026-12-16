@@ -16,10 +16,12 @@
     "hostTarball": "lmzhen-dsh-evolution-host-0.70.1.tgz",
     "hostBytes": 3821,
     "hostSha256": "5e82f9138b7256eedb2a84e0ea3886420e8d0e54f02e0d0bc4392e2c57537318",
-    "builtFrom": "74f06bf6b40a2e304ba8d9fb062ab522d4c2ff68 (0.70.1; CI build artifact 49717944460 archived at r16/ci-artifact; hashes confirmed identical to clean build: 943725 f452de34 / 4922 20f7bff7 / 3821 5e82f913)"
+    "builtFrom": "CI build run 49729886929 (tag v0.70.1, tagCommit ca0f7adbf, measured 74f06bf6); artifact archived at r17/ci-artifact/dist; identical to clean builds; registry tarballs verified byte-identical by G09",
+    "ciArtifactRun": 49729886929,
+    "artifactArchive": "D:/dsh/_lab/evolution-1.0/r17/ci-artifact/dist"
   },
   "nodeVersion": "26.4.0",
-  "source": "r16/r16-ci2 clean CI-order builds + r15 QA regression (fresh local 0.70.1 install, UI/QA-01..05/07/08/09 PASS) + r14 model-side regression (D1/D2/D3 PASS) + r12/r13 0.70.0 registry baseline; CI release/publish pending at this evidence commit; canonical dist = CI build artifact (downloaded after build; hashes may differ by a few bytes from clean local build)",
+  "source": "r17 fresh registry 0.70.1 acceptance (g5-realhost, fresh DSH_HOME all/host, Edge Web QA, migrate) + r15/r14 pre-release regressions + r16/r17 CI artifact + r17 release-evidence; 0.70.1 published via GitHub Actions release.yml trusted publishing (OIDC, provenance)",
   "readings": {
     "build": {
       "clean": "fresh clone deepseek-ai/deepseek-harness@dsh-v0.3.0-rc.2 (~186 MB), ci-overlay, pnpm 11.28.5 lockfile/frozen, compile-referenced-projects.ts host-libraries (246 s), build-lib, prepare-release --scope @lmzhen --version 0.70.1",
@@ -42,15 +44,70 @@
       "QA-06": "non-regression: missing @deepseek-ai/cordis peer warning exists in 1.0.0 and old 0.69.1 install logs too (profile autoInstallPeers:false); documented in -all README; no cordis dependency added"
     },
     "freshRegistry": {
-      "status": "PENDING at this evidence commit — 0.70.1 is published via GitHub Actions release.yml (tag v0.70.1) after npm-publish environment approval; post-publish fresh registry install/boot/Web readings + G09/G11/G12 run after publish",
-      "baseline": "0.70.0 fresh registry acceptance (r12/registry) PASS; same test matrix will be re-run on 0.70.1"
+      "status": "PASS (r17; fresh registry 0.70.1, 2026-12-16 14:03-14:14 local)",
+      "source": "registry (https://registry.npmjs.org/)",
+      "freshHome": true,
+      "packages": [
+        "@lmzhen/dsh-evolution",
+        "@lmzhen/dsh-evolution-all",
+        "@lmzhen/dsh-evolution-host"
+      ],
+      "installedVersion": "0.70.1",
+      "all": {
+        "boot": "pass",
+        "rows": 12,
+        "bareRoots": 1,
+        "clientBytes": 674977
+      },
+      "host": {
+        "boot": "pass",
+        "rows": 8,
+        "bareRoots": 0,
+        "loadsClient": false
+      },
+      "bootLogs": "host-all.log/host-host.log 83 B token-only, no warning",
+      "webQA": "all: 10/10 views, settings 8 cards/44 fields, approval empty pending 0, handoff prompt 1120 chars, curator run, QA-01..05/07/08/09 all PASS, D1 visible path delete->restore->active PASS, console 0 error, net 0 fail; host: 29 items, 12 declared/8 runtime rows, 34 fields, hasWorkbench=false, console/net 0",
+      "migrate": "registry-installed migrate: help/dry-run/commit(16/16 checks, backup 3 files/161 B)/verify exit 0; rollback with --dsh-home exit 0 ok=true; verify-after-rollback expected fail (home.db missing); P3: rollback --help omits --dsh-home",
+      "evidence": [
+        "r17/registry/REPORT.md",
+        "r17/fresh-evidence.json",
+        "r17/registry/host-readings-registry.json",
+        "r17/registry/api/verify.json",
+        "r17/registry/shots/"
+      ],
+      "notRun": "D1/D2/D3 model-side mock not rerun in r17 (covered by r14 same code); merge authoring; approval UI approve; desktop waived (user 2026-11-18)"
     },
-    "metadata": "prepare-release stamps repository=git+https://github.com/lmzhen/dsh-evolution.git, homepage, bugs; tarballs ship README.md (files patterns + counts updated; G08 verifies); 0.70.0 wrong deepseek-ai repo links fixed in 0.70.1",
+    "metadata": "0.70.1 tarballs ship README.md and repository=git+https://github.com/lmzhen/dsh-evolution.git (+directory)/homepage/bugs (lmzhen mirror); G08 files 237/13/13; READMEs state 0.70.1 current published via GitHub Actions trusted publishing",
     "release": {
       "mode": "github-actions-trusted-publishing",
-      "workflow": ".github/workflows/release.yml (tag v* -> build -> environment npm-publish approval -> npm publish --provenance --access public in publish-order)",
+      "workflow": ".github/workflows/release.yml (tag v* -> build -> npm-publish environment approval -> npm publish --provenance --access public in publish-order)",
+      "runId": 49729886929,
+      "runUrl": "https://github.com/lmzhen/dsh-evolution/actions/runs/49729886929",
+      "buildJobId": 153193227411,
+      "publishJobId": 153195063066,
+      "environment": "npm-publish (required reviewers; approved by lmzhen for run 49729886929)",
+      "tag": "v0.70.1",
+      "tagCommit": "ca0f7adbf5d445802919afbe7c04d0156c650ab9",
+      "tagPushed": true,
+      "branch": "evolution-1.0",
       "provenance": true,
-      "npmTrust": "npm trust list: all 3 packages bound to lmzhen/dsh-evolution release.yml + npm-publish env",
+      "attestations": {
+        "predicateTypes": [
+          "https://github.com/npm/attestation/tree/main/specs/publish/v0.1",
+          "https://slsa.dev/provenance/v1"
+        ],
+        "sigstoreLogIndices": [
+          4431801374,
+          4431801810,
+          4431802001
+        ],
+        "evidence": "r16/provenance-evolution.json"
+      },
+      "npmTrust": "npm trust list (R13, before OTP enforcement): all 3 packages bound to lmzhen/dsh-evolution release.yml + npm-publish env",
+      "registryLatest": "0.70.1 (all 3 packages)",
+      "publishedAt": "2026-12-16T05:56:31Z/05:56:37Z/05:56:41Z (PUT 202); all three visible 06:01:59Z",
+      "publishLog": "r17/ci-job-publish.log",
+      "attemptHistory": "1) host-bundle order failure (host-libraries after overlay); 2) G07 Linux verify-structure 461KB --json pipe truncation from process.exit -> process.exitCode; 3) npm publish relative dist/x.tgz parsed as github: shorthand (EALLOWGIT) -> absolute $PWD/dist; 4) run 49729886929 build+publish success; tag v0.70.1 (ca0f7adbf) is immutable now",
       "publishOrder": [
         "@lmzhen/dsh-evolution",
         "@lmzhen/dsh-evolution-all",
@@ -59,11 +116,10 @@
     }
   },
   "limitations": [
-    "CI release/publish in progress at this evidence commit; post-publish fresh registry evidence and release-evidence/receipt updates are added in post-tag evidence commits",
-    "R9-2 narrowed: maintenance_probe/skill_manage/memory/skill_search real model-tool calls PASS via mock provider (r11/r14); NOT-RUN first-model-run: curator destructive writes (archive/consolidate), merge decision/authoring real writes (NEEDS_LIVE_SESSION design boundary); /evolution review|learn NOT_IMPLEMENTED",
+    "R9-2 narrowed: maintenance_probe/skill_manage/memory/skill_search real model-tool calls PASS via mock provider (r11/r14); NOT-RUN in r17: D1/D2/D3 model-side mock (r14 same code), curator destructive writes (archive/consolidate), merge decision/authoring real writes, /evolution review|learn NOT_IMPLEMENTED",
     "desktop real-machine: WAIVED per user 2026-11-18 Web-only acceptance scope (DCR-G6-1); not tested on desktop",
-    "0.70.1 migration matrix not re-run on the 0.70.1 artifact at this commit (0.70.0 r12 matrix: dry-run/commit/verify/rollback/recommit/verify on registry build; migrate code unchanged in 0.70.1)",
-    "GitHub npm-publish environment has required reviewers; publish waits for that approval; npm 202 async visibility can take several minutes",
-    "tag v0.70.1 is pushed to origin to trigger the CI release (immutable); post-publish evidence/receipt updates live in post-tag commits"
+    "QA-06 known non-regression: pnpm add warning about missing @deepseek-ai/cordis peer (platform profile autoInstallPeers:false; 1.0.0/0.69.1 logs too); documented in -all README; not blocking",
+    "P3 observations: rollback --help does not mention --dsh-home (succeeds with it); empty-state diagnostics count 30 from accumulated refresh/delete/restore/run; QA-10/11 platform-side (first-load 401, onboarding delay)",
+    "tag v0.70.1 (ca0f7adbf) is pushed and immutable; post-publish evidence/receipt/docs live in post-tag commits; do not force-move the tag (would re-trigger CI and attempt to republish existing 0.70.1)"
   ]
 }
