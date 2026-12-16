@@ -1,0 +1,46 @@
+name: debug-gates
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '26.4.0'
+
+      - name: Build flat gate copy and run gate baselines with --json
+        run: |
+          set -u
+          WORK="$RUNNER_TEMP/dbg"
+          rm -rf "$WORK"; mkdir -p "$WORK/gate/packages"
+          cp -r packages/evolution "$WORK/gate/packages/evolution"
+          cp -r packages/evolution-all "$WORK/gate/packages/evolution-all"
+          cp -r packages/evolution-host "$WORK/gate/packages/evolution-host"
+          cp -r packages/scripts "$WORK/gate/packages/scripts"
+          cp platform-line.json package.json "$WORK/gate/"
+          echo "node=$(node --version) tmp=$RUNNER_TEMP"
+          run_one() {
+            name="$1"; shift
+            echo "=== $name ==="
+            set +e
+            node "$@" > "$RUNNER_TEMP/$name.out" 2> "$RUNNER_TEMP/$name.err"
+            code=$?
+            set -e
+            echo "exit=$code stdout_bytes=$(wc -c < "$RUNNER_TEMP/$name.out") stderr_bytes=$(wc -c < "$RUNNER_TEMP/$name.err")"
+            echo "--- stdout(head 500)"; head -c 500 "$RUNNER_TEMP/$name.out"; echo
+            echo "--- stderr(head 800)"; head -c 800 "$RUNNER_TEMP/$name.err"; echo
+          }
+          run_one generated packages/scripts/verify-generated.mjs --root "$WORK/gate" --json
+          run_one structure packages/scripts/verify-structure.mjs --root "$WORK/gate" --json
+          run_one budget packages/scripts/verify-budget.mjs --root "$WORK/gate" --json
