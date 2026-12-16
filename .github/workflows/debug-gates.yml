@@ -11,7 +11,7 @@ permissions:
 jobs:
   debug:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -38,7 +38,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: upstream/pnpm-lock.yaml
 
-      - name: Install overlay and build family lib (to reproduce the real G07 gateRoot)
+      - name: Install overlay and build family lib
         working-directory: upstream
         run: |
           set -euo pipefail
@@ -46,11 +46,13 @@ jobs:
           pnpm install --frozen-lockfile
           node packages/evolution/scripts/build-lib.mjs
 
-      - name: Reproduce gateRoot with node_modules + lib and run generated/structure
+      - name: Reproduce G07 structure baseline under /tmp
         working-directory: upstream
         run: |
           set -u
-          WORK="$RUNNER_TEMP/dbg"
+          echo "tmpdir=$(node -p "require('node:os').tmpdir()")"
+          ls -ld /tmp; df -h /tmp | tail -1
+          WORK=/tmp/dbg
           rm -rf "$WORK"; mkdir -p "$WORK/gate/packages"
           cp -r packages/evolution/evolution "$WORK/gate/packages/evolution"
           cp -r packages/evolution/evolution-all "$WORK/gate/packages/evolution-all"
@@ -58,21 +60,32 @@ jobs:
           cp -r packages/evolution/scripts "$WORK/gate/packages/scripts"
           cp package.json "$WORK/gate/package.json"
           cp platform-line.json "$WORK/gate/platform-line.json"
-          mkdir -p "$WORK/real"
-          cp -r "$WORK/gate" "$WORK/real/gate"
-          ln -s "$PWD/node_modules" "$WORK/real/node_modules"
-          echo "node=$(node --version) cwd=$PWD"
           run_one() {
             name="$1"; shift
-            echo "=== $name ==="
+            echo "=== manual $name ==="
             set +e
-            node "$@" > "$RUNNER_TEMP/$name.out" 2> "$RUNNER_TEMP/$name.err"
+            node "$@" > "/tmp/$name.out" 2> "/tmp/$name.err"
             code=$?
             set -e
-            echo "exit=$code stdout_bytes=$(wc -c < "$RUNNER_TEMP/$name.out") stderr_bytes=$(wc -c < "$RUNNER_TEMP/$name.err")"
-            echo "--- stdout(head 300)"; head -c 300 "$RUNNER_TEMP/$name.out" | tr '\n' ' '; echo
-            echo "--- stdout(tail 300)"; tail -c 300 "$RUNNER_TEMP/$name.out" | tr '\n' ' '; echo
-            echo "--- stderr(head 500)"; head -c 500 "$RUNNER_TEMP/$name.err" | tr '\n' ' '; echo
+            echo "exit=$code stdout_bytes=$(wc -c < "/tmp/$name.out") stderr_bytes=$(wc -c < "/tmp/$name.err")"
+            echo "--- head"; head -c 200 "/tmp/$name.out" | tr '\n' ' '; echo
+            echo "--- err"; head -c 300 "/tmp/$name.err" | tr '\n' ' '; echo
           }
-          run_one generated packages/evolution/scripts/verify-generated.mjs --root "$WORK/gate" --json
           run_one structure packages/evolution/scripts/verify-structure.mjs --root "$WORK/gate" --json
+          echo "=== verify-mutations with /tmp workdir (gate anchors only matter) ==="
+          set +e
+          node packages/evolution/scripts/verify-mutations.mjs --root . --work /tmp/g07work \
+            --typescript "$PWD/node_modules/typescript" --json-out /tmp/g07.json > /tmp/g07.out 2> /tmp/g07.err
+          echo "g07 exit=$?"
+          set -e
+          node -e '
+            const fs = require("node:fs");
+            const r = JSON.parse(fs.readFileSync("/tmp/g07.json", "utf8"));
+            console.log("summary", JSON.stringify(r.summary));
+            for (const a of r.anchors) {
+              if (String(a.id).startsWith("gate.")) console.log(a.id, a.status, (a.reason || "").slice(0, 400));
+            }
+          ' 2>&1 | head -20
+          echo "=== manual structure on verify-mutations gateRoot ==="
+          run_one structure-after packages/evolution/scripts/verify-structure.mjs --root /tmp/g07work/gate --json
+          echo "=== stderr tail of g07 ==="; tail -c 400 /tmp/g07.err | tr '\n' ' '; echo
