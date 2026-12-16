@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "commit": "07e4d4c7a4bd4f335d2aa8f088c8aa3b30890898",
-  "tree": "45071135d475845f1e87a4fbf923164e71543932",
+  "commit": "7c0deb1295910860cabba791b75e2b16cdeb0349",
+  "tree": "cdb2b7ab97642a13f0befca63f2ffb203bb15223",
   "tag": "v0.70.0",
   "version": "0.70.0",
   "measuredAt": "2026-12-16",
-  "code": "07e4d4c7a4bd4f335d2aa8f088c8aa3b30890898",
+  "code": "119f8d6b630e14ad392d577577aa39ebc921b827",
   "dist": {
     "runtimeTarball": "lmzhen-dsh-evolution-0.70.0.tgz",
     "runtimeBytes": 930997,
@@ -16,40 +16,95 @@
     "hostTarball": "lmzhen-dsh-evolution-host-0.70.0.tgz",
     "hostBytes": 2688,
     "hostSha256": "3a930eec0f27a075993f9460a6c94957f87840b2e5b889a8f774e9b4ea754938",
-    "builtFrom": "07e4d4c7a4bd4f335d2aa8f088c8aa3b30890898 (version 0.70.0, DCR-BUILD-11; code = 119f8d6b6 + R12-1 docs)"
+    "builtFrom": "7c0deb1295910860cabba791b75e2b16cdeb0349 (version 0.70.0, DCR-BUILD-11; code = 119f8d6b6 + R12-1/docs + post-publish docs)"
   },
   "nodeVersion": "26.4.0",
-  "source": "r12 fresh install/installed-migrate on 0.70.0 dist; g5-realhost final-dist (ec262 1.0.0 build) for UI/settings/approval; g5-mockmodel recheck-final (03b1a00c 1.0.0 build) for model tools; 0.70.0 rebuild changes only version constants (package/tag/FAMILY_VERSION/TOOL_VERSION/expiry)",
+  "published": {
+    "at": "2026-12-16",
+    "registry": "https://registry.npmjs.org/",
+    "npmPublish": "direct CLI with npm web-auth login (2FA); npm PUT returned 202 (async processing); all three versions visible and byte-identical by 09:44 (+08:00)",
+    "packages": [
+      "@lmzhen/dsh-evolution@0.70.0",
+      "@lmzhen/dsh-evolution-all@0.70.0",
+      "@lmzhen/dsh-evolution-host@0.70.0"
+    ],
+    "provenance": "none for this direct publish (GitHub Actions release.yml OIDC/provenance path was not used; trusted publishers for lmzhen/dsh-evolution release.yml + npm-publish env already exist for future CI releases; 1.0 branch/workflow not on origin)"
+  },
+  "source": "G6 post-publish fresh-registry acceptance on 0.70.0 (r12/registry: fresh homes installed from registry; boot/settings/UI/approval/maintenance/curator/merge/host form/migrate) + r11 mock-model tool checks on 1.0.0 build 03b1a00c (version-only delta) + r12 migration rollback/re-commit/verify on registry build",
   "readings": {
     "install": {
-      "form": "fresh DSH_HOME all/host via rc.2 CLI plugin add file: 0.70.0 tarballs",
+      "form": "fresh DSH_HOME + fresh web profile; rc.2 CLI `plugin --profile web add @lmzhen/dsh-evolution-all@0.70.0` (all) / `-host@0.70.0` (host), exact version from registry",
       "allRows": 12,
       "allBareRoots": 1,
       "hostRows": 8,
       "hostBareRoots": 0,
       "initAddDump": "0/0/0",
-      "version": "0.70.0",
-      "clientFamilyVersion": "0.70.0",
-      "installedModules": [
-        "dsh-atomic-write",
-        "dsh-error",
-        "schemastery",
+      "profileDeps": "home-all: @lmzhen/dsh-evolution-all 0.70.0 only; home-host: @lmzhen/dsh-evolution-host 0.70.0 only",
+      "installedRuntime": "0.70.0 in both profiles (node_modules/@lmzhen: dsh-evolution + dsh-evolution-all | dsh-evolution-host)",
+      "installedClient": "lib/client.js 663,662 B",
+      "pnpmAddLog": "all: '+ @lmzhen/dsh-evolution-all 0.70.0', Packages +9 (minimumReleaseAgeExclude added for @lmzhen/dsh-evolution-all@0.70.0 / @lmzhen/dsh-evolution@0.70.0); host: '+ @lmzhen/dsh-evolution-host 0.70.0', Packages +9",
+      "depsAutoInstalled": [
+        "@deepseek-ai/dsh-atomic-write",
+        "@deepseek-ai/dsh-error",
+        "@deepseek-ai/schemastery",
         "cosmokit"
+      ],
+      "evidence": [
+        "r12/registry/logs/{all,host}-{init,add,dump}.log",
+        "r12/registry/summary.txt",
+        "r12/registry/home-{all,host}/profiles/web/package.json",
+        "r12/fresh-evidence.json"
       ]
     },
     "boot": {
+      "all": "pass",
+      "host": "pass",
+      "allLog": "r12/registry/logs/host-all.log (83 B; only `dsh web: http://127.0.0.1:3097/?token=…`)",
+      "hostLog": "r12/registry/logs/host-host.log (83 B; only `dsh web: http://127.0.0.1:3098/?token=…`)",
       "allWarnings": 0,
       "permissionPending": 0,
+      "entryDidNotActivate": 0,
       "tokenLineOnly": true,
-      "measuredOn": [
-        "r10/home-all ec262 1.0.0 final-dist (final-dist-report)",
-        "r11b 03b1a00c final dist (recheck-final)",
-        "r12 0.70.0 fresh install: boot log 82 B token-only; overview 200; params 200; FAMILY_VERSION 0.70.0; installed migrate --help OK"
-      ],
-      "bootSeconds": "~22s"
+      "bootSeconds": "18 s (start 09:45:15; token line written 09:45:33; both forms in parallel)",
+      "rowIds": {
+        "all": [
+          "runtime",
+          "memory",
+          "skills",
+          "skill-authoring",
+          "skill-search",
+          "skill-health",
+          "review",
+          "evolution-approval",
+          "curator",
+          "merge",
+          "maintenance",
+          "ui"
+        ],
+        "host": [
+          "runtime",
+          "memory",
+          "skills",
+          "review",
+          "evolution-approval",
+          "curator",
+          "merge",
+          "maintenance"
+        ]
+      },
+      "duplicateRowIds": 0,
+      "baseApproval": "@deepseek-ai/dsh-user-approval (id approval)",
+      "familyApproval": "@lmzhen/dsh-evolution/rows/evolution-approval (id evolution-approval)",
+      "evidence": [
+        "r12/registry/logs/host-all.log",
+        "r12/registry/logs/host-host.log",
+        "r12/registry/logs/all-dump.log",
+        "r12/registry/logs/host-dump.log"
+      ]
     },
     "settings": {
-      "namespaces": 7,
+      "namespacesTotal": 39,
+      "familyNamespaces": 7,
       "names": [
         "evolution-approval",
         "merge",
@@ -59,21 +114,174 @@
         "review",
         "memory"
       ],
-      "volatileFields": 44,
-      "presentValues": 43,
-      "mutateMemoryChars": "2200→1800, params source=row, memory.view.limit 1800, reset 2200",
-      "approvalEnabled": "settings.mutate evolution-approval.enabled=true; /graph edit pending; approve tx applied; undo under approval PROPOSAL_STALE{restore-already-current}; off → direct write+undo",
-      "measuredOn": "r10/home-all ec262 1.0.0 final-dist; client/config identical in 0.70.0"
+      "declaredVolatileFields": 44,
+      "presentValueFields": 43,
+      "perNamespace": {
+        "evolution-approval": 3,
+        "merge": 3,
+        "skill-authoring": 10,
+        "curator": 12,
+        "maintenance": 1,
+        "review": 8,
+        "memory": 7
+      },
+      "absentByDesign": "curator.healthSoftBodyChars declared volatile without default; absent value = token budget applies",
+      "uiVersionLine": "版本 0.70.0 · 能力进化设置与技能历史 (settings page, r12/registry/shots/settings-final.json pageHead / 1440-settings-evolution.png)",
+      "mutateMemoryChars": "settings/mutate ns=memory set memoryChars=1800 rev 0→1 → params.view memory.memoryChars {value:1800, source:'row', tier:'E3', applies:'live', owner:'memory'}; memory.view.limit 2200→1800; profile cordis.patch.yml written (id: memory, config.memoryChars: 1800); reset 2200 rev2 → memory.view.limit 2200, params {value:2200, source:'row'}",
+      "approvalEnabled": "settings/mutate ns=evolution-approval enabled=true rev 0→1 user{enabled:true} → params {value:true, source:'row', tier:'E3', applies:'live', owner:'evolution-approval'}; disable rev2",
+      "evidence": [
+        "r12/registry/api/settings-describe.json",
+        "r12/registry/api/settings-summary.json",
+        "r12/registry/api/param.json",
+        "r12/registry/api/param-reset.json",
+        "r12/registry/api/approval.json",
+        "r12/registry/shots/settings-final.json"
+      ]
     },
     "ui": {
+      "browser": "headless Edge Edg/159.0.4402.55 over CDP 9345 (profile r12/registry/edge-profile); auth = Network.clearBrowserCookies → navigate /?token=<latest log token> → dsh-auth-2uSRNF… cookie (127.0.0.1) → /",
       "views": "10/10",
+      "viewLen": {
+        "overview": 214,
+        "skills": 166,
+        "memory": 363,
+        "review": 183,
+        "approval": 108,
+        "merge": 111,
+        "curator": 362,
+        "maintenance": 424,
+        "health": 412,
+        "diagnostics": 1518
+      },
       "viewsCrashed": 0,
       "consoleErrors": 0,
       "transportUnavailable": 0,
-      "locales": "zh/en/ja/es/fr/de/ru/pt mismatches=none",
-      "screenshots": "25 at 1440/1024/390 (r10/final-dist-shots)",
-      "settingsCards": "7 E3 + diagnostics, 44 fields, unavailable=false",
-      "measuredOn": "r10/home-all ec262 1.0.0 final-dist; client identical in 0.70.0 except FAMILY_VERSION 0.70.0"
+      "failures": 0,
+      "curator": "not crashed; 362 chars; shows real curator run from this fresh home: lastSummary 'run: stale:0 archived:0 pending:0 consolidated:0 failed:0', run table run_0mxpgyibn_bb003ac56a93 正常, 不再整理 empty state",
+      "workbench": {
+        "title": "能力进化",
+        "subtitle": "记忆、技能、复核、合并、审批、整理与维护都在这一页。",
+        "groups": [
+          "日常",
+          "变更与质量",
+          "运行与诊断"
+        ],
+        "navs": [
+          "总览",
+          "技能",
+          "记忆",
+          "复核",
+          "审批",
+          "合并",
+          "整理",
+          "维护",
+          "健康",
+          "诊断与参数"
+        ]
+      },
+      "settingsCards": "8 cards = 7 E3 + 诊断; 44 fields: 写入审批 3 | 技能自动合并 3 | 技能写入规则 10 | 技能整理 12 | 维护扫描 1 | 会话回顾 8 | 长期记忆 7 | 诊断 0; unavailable=false on all 7 E3 cards",
+      "settingsCardLocales": "zh/en/ja card titles match catalog (8 cards each, mismatches=none); zh/en/ja screenshots",
+      "locales": "zh/en/ja/es/fr/de/ru/pt: entry label on sidebar + workbench title + subtitle + 10 nav labels match catalog; mismatches=none (8/8)",
+      "viewports": "1440x1000, 1024x900, 390x844; 1024/390 workbench active=总览, overflowX=false",
+      "screenshots": "r12/registry/shots/ — 22 PNG: 1440-view-01..10, 1440-workbench-{zh,en,ja}, 1440-settings-evolution{,-memory,-zh,-en,-ja}, 1024-{workbench-overview,settings-evolution}, 390-{workbench-overview,settings-evolution}",
+      "evidence": [
+        "r12/registry/shots/ui-final.json",
+        "r12/registry/shots/settings-final.json",
+        "r12/registry/shots/*.png"
+      ]
+    },
+    "writes": {
+      "graphEdit": "full SKILL.md → success; body updated; history v2 external → update; mutations recorded",
+      "undo": "/evolution skill undo g5-probe --to v2 → 已恢复; body back to baseline; restore version created",
+      "archiveRestore": "/graph delete → archived (detail NOT_FOUND, history.skills []); /evolution skill restore → active, body restored",
+      "health": "skills health healthy=1 scan=complete",
+      "overview": "{skills:1, memoryEntries:3, pendingApprovals:0, mergePending:0, healthWarn:0, reviewFindings:0}",
+      "stepsOk": "13/13",
+      "evidence": [
+        "r12/registry/api/writes.json"
+      ]
+    },
+    "approval": {
+      "flow": "enabled=true → /graph edit pending prop_0mxpgyfno_0fe5f0193877 → pending 1 row skill.update applicable actions[approve,reject,cancel] → preview available totalFiles=1 skills/g5-probe/SKILL.md modified → reject {status:'rejected'} body unchanged pending 0 → /graph edit pending prop_0mxpgyfrb_90b1d73589d5 → approve {status:'applied', txId:'tx_0mxpgyfrx_c863fe4428fa'} body 'Approval-gated body version B.' v16 → undo under approval staged pending prop_0mxpgyftw_27e467ecc460 → disable approval → direct /graph edit body 'Direct body after approval off.' v19 → undo --to baseline restored → approve stale undo → PROPOSAL_STALE {code:'STALE', reason:'restore-already-current'}, pending []",
+      "stepsOk": "21/21",
+      "evidence": [
+        "r12/registry/api/approval.json",
+        "r12/registry/api/stale-undo.json"
+      ]
+    },
+    "maintenance": {
+      "run": "maintain --timeout=8000 → 维护扫描完成：1 个技能，审计完整，无越阈信号。",
+      "runId": "run_0mxpgyhy9_a586a003a0a9",
+      "reportId": "maintain-run_0mxpgyhy9_a586a003a0a9",
+      "resultRef": "artifact:maintain-run_0mxpgyhy9_a586a003a0a9",
+      "status": "succeeded, noIssues=true, findings=0, failed=0, handoffOnSettle=false",
+      "handoff": "generated [Maintenance handoff] guidance text",
+      "facts": "facts ready: 1 skill(s), 0 signal(s) over, scan complete。",
+      "probeDirectCall": "NOT-RUN in this round (no model key/PTC in the fresh registry home; no tools-list RPC); 13 probe signals present in the report facts from the same MaintenanceService; model-tool call via mock provider was measured separately in r11b (03b1a00c 1.0 build) per r12/make-readings-r12b.mjs",
+      "evidence": [
+        "r12/registry/api/maintain.json"
+      ]
+    },
+    "merge": {
+      "doctor": "queue pending=0 expired=0 verify=0 fuse=0 skipped=0 (no pair ledger); screening deterministic (AuxModel not wired); authoring NEEDS_LIVE_SESSION; config mergeApproval=false skippedTtlDays=0 runTimeoutMinutes=0 pairTimeoutMinutes=15; no unit journal/reconcile needed",
+      "candidates": "merge scan: deterministic prefilter 0 pairs (evaluated 0 / 1 skill); admitted 0, excluded 0; 未发现候选合并对; authoring NEEDS_LIVE_SESSION — no fake merge/author/model screening",
+      "scan": "same as candidates",
+      "decisionApproveReject": "NOT-RUN (NEEDS_LIVE_SESSION; no live session/merge model root; typed SESSION_REQUIRED verified on prior builds)",
+      "evidence": [
+        "r12/registry/api/merge-curator.json"
+      ]
+    },
+    "curator": {
+      "run": "/evolution curator run → success '完成：stale 0，归档 0，待批 0，合并 0，失败 0。' (deterministic; llm off); runId run_0mxpgyibn_bb003ac56a93; artifact curator-run_0mxpgyibn_bb003ac56a93",
+      "report": "schemaVersion 1, dryRun false, llm {enabled:false,status:'off'}, no candidates/archived/pending/consolidated/failed",
+      "status": "runCount=1, lastRunAt 1797385565527, lastSummary 'run: stale:0 archived:0 pending:0 consolidated:0 failed:0'",
+      "evidence": [
+        "r12/registry/api/merge-curator.json",
+        "r12/registry/shots/1440-view-07-curator.png"
+      ]
+    },
+    "migrate": {
+      "cli": "node r12/registry/home-all/profiles/web/node_modules/@lmzhen/dsh-evolution/lib/migrate.js --help → usage text (no junction/overlay; from registry profile)",
+      "fixture": "r12/registry/migrate/oldhome (minimal 0.69.1 old home: evolution/skills/alpha/SKILL.md + .hermes-managed + memories/MEMORY.md)",
+      "steps": "dry-run exit 0 (status dry-run; skills=1, memoryFiles=1, paths=3); commit exit 0 (status success; 16 checks all ok; backup 3 files/89 B; state active); verify exit 0 (status success, ok=true, state active; counts docs=5 paths=3 events=1 artifacts=2 tx=7 materialized=3; legacyExists=true)",
+      "exitCodes": "0/0/0",
+      "evidence": [
+        "r12/registry/migrate/help.txt",
+        "r12/registry/migrate/dryrun.{json,out}",
+        "r12/registry/migrate/commit.{json,out}",
+        "r12/registry/migrate/verify.out",
+        "r12/registry/migrate/oldhome"
+      ]
+    },
+    "hostForm": {
+      "rows": 8,
+      "commands": 29,
+      "doctor": "capabilities 12 rows declared (evolution-approval in list); runtime rows 8 (runtime, memory, skills, review, evolution-approval, curator, merge, maintenance); services: evolution/evolutionMemory/evolutionSkills/evolutionReview/evolutionApproval/evolutionCurator/evolutionMerge/evolutionMaintenance available; evolutionSkillAuthoring/evolutionSearch/evolutionSkillHealth absent",
+      "settingsNamespaces": 38,
+      "familyNamespaces": 6,
+      "settingsFields": 34,
+      "workbench": false,
+      "page": "hasWorkbench=false, hasEvolution=false (no 能力进化 entry); overview ok {skills:0, memoryEntries:0, ...}",
+      "evidence": [
+        "r12/registry/api/host-form.json",
+        "r12/registry/api/host-page.json",
+        "r12/registry/api/host-commands.json",
+        "r12/registry/logs/host-host.log"
+      ]
+    },
+    "migrationMatrixRegistryBuild": {
+      "fixture": "r12/registry/migrate/oldhome",
+      "toolVersion": "0.70.0",
+      "installedMigrate": "r12/registry/home-all/profiles/web/node_modules/@lmzhen/dsh-evolution/lib/migrate.js (no junction)",
+      "steps": {
+        "dryrun": 0,
+        "commit": 0,
+        "verify": 0,
+        "rollback": 0,
+        "recommit": 0,
+        "verify2": 0
+      },
+      "notes": "commit 16/16 checks ok (backup 3 files/89 B); rollback restored 2 targets with --backup --dsh-home; recommit success toolVersion 0.70.0 (16/16 checks); verify counts docs5/paths3/events1/artifacts2/tx7/materialized3/dirty0"
     },
     "modelTools": {
       "catalog": 37,
@@ -84,38 +292,20 @@
         "maintenance_probe",
         "merge_stage"
       ],
-      "measuredOn": "r11b 03b1a00c 1.0.0 build; 0.70.0 changes only version strings",
+      "measuredOn": "r11b 1.0.0 build 03b1a00c (0.70.0 differs only in version constants; registry fresh home did not repeat mock-model run)",
       "skillManage": "create mock-tool-probe OK; 191 B materialized; skills.detail rev5/v1/tx; event skill.changed(actor=session); usage.bump",
       "memory": "add mock model probe fact OK; memory.view chars21/tokens7/limit2200/canonical; MEMORY.md; event memory.changed(actor=session); tx memory.write+materialize",
       "maintenanceProbe": "body_size target mock-tool-probe → body=191 chars; matches --facts",
       "skillSearch": "query mock probe limit 5 → 1 result (mock-tool-probe), not degraded",
       "evidence": "g5-mockmodel/recheck-final"
-    },
-    "migration": {
-      "fixture": "minimal 0.69.1 old home (skills+archive+usage+memories+profile)",
-      "steps": "dry-run/commit(16 checks, backup 12 files/533B)/verify/rollback(restored 3/removed 6)/re-commit/verify/already-migrated/purge-legacy",
-      "exit": "0/8 steps (r10/migrate-afb); installed migrate 0.70.0 --help OK on r12",
-      "installedCli": "fresh r10 profile: installed lib/migrate.js --help/dry-run/commit/verify exit 0 without junction (R9-1 fixed); r12 0.70.0 installed migrate --help OK"
-    },
-    "maintenance": {
-      "run": "maintain --timeout/status/report/handoff/--facts exit 0 (r10 final-dist); curator run deterministic success",
-      "probeDirectCall": "PASS via mock model (body_size → 191 chars; recheck-final)",
-      "merge": "doctor/candidates/scan/pair real returns: authoring NEEDS_LIVE_SESSION; deterministic prefilter 0 pairs on fresh home; no fake state",
-      "hostForm": {
-        "rows": 8,
-        "commands": 29,
-        "settingsNamespaces": 6,
-        "settingsFields": 34,
-        "workbench": false
-      }
     }
   },
   "limitations": [
-    "NOT PUBLISHED yet: npm auth is currently 401 (token invalid); fresh registry install + G09/G11 remain CANNOT-DECIDE until publish (user approved version 0.70.0 and publishing once auth is refreshed)",
-    "Version 0.70.0 (DCR-BUILD-11; user decision): architecture generation remains 1.0; package/tag/evidence version is 0.70.0; expiry migrator sunset 0.72.0, legacy-0.69 window 0.71.0, PTC exception 0.72.0",
-    "R9-2 narrowed: maintenance_probe/skill_manage/memory/skill_search real model-tool calls PASS via mock provider; NOT-RUN first-model-run: curator destructive writes (archive/consolidate), merge decision/authoring real writes (NEEDS_LIVE_SESSION design boundary); /evolution review|learn NOT_IMPLEMENTED",
-    "UI/settings/approval/migration readings measured on 1.0.0 builds (ec262 930,484 B; 03b1a00c 930,988 B); 0.70.0 dist differs only in version constants (package/tag/FAMILY_VERSION/TOOL_VERSION/expiry); post-publish fresh registry readings on 0.70.0 must redo Web/settings/approval (R10-6)",
+    "published 0.70.0: registry bytes match dist (all 3), fresh registry all/host install+boot+Web readings PASS (r12/registry)",
+    "version 0.70.0 (DCR-BUILD-11): architecture generation remains 1.0; expiry migrator sunset 0.72.0, legacy-0.69 window 0.71.0, PTC exception 0.72.0",
+    "R9-2 narrowed: maintenance_probe/skill_manage/memory/skill_search real model-tool calls PASS via mock provider on 1.0.0 build 03b1a00c (0.70.0 is version-constant delta); NOT-RUN first-model-run: curator destructive writes (archive/consolidate), merge decision/authoring real writes (NEEDS_LIVE_SESSION design boundary); /evolution review|learn NOT_IMPLEMENTED",
     "desktop real-machine: WAIVED per user 2026-11-18 Web-only acceptance scope (DCR-G6-1); not tested on desktop",
-    "tag v0.70.0 is local-only at the Round 12 evidence commit; not pushed; not published"
+    "direct npm publish (no provenance); trusted publishers already bound to lmzhen/dsh-evolution release.yml + npm-publish env for future CI releases; 1.0 tree has no .github workflow and branch not pushed to origin",
+    "tag v0.70.0 is local-only (annotated at the final Round 12 evidence commit); not pushed"
   ]
 }
