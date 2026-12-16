@@ -2,7 +2,7 @@
 
 本页是 **G6 发布阶段**的作业单：把已经通过 G01–G07 与 G5 真机验收的 1.0 树，按顺序推进到 tag、npm 发布、fresh registry 安装与 G08–G12 全绿。**当前状态（Round 10 末，用户决定“只打 tag 不 publish”）**：本地 annotated tag `v1.0.0` 已创建于 evidence commit `d0d5916fe`（measured `e1e4c254e`；tag diff 仅 `evidence/review-receipt.json` + `evidence/host-readings.json`；**未 push、未 npm publish、未改 registry**）；G08 PASS、G10 PASS、G12 PASS；`G09`/`G11` 仍 `CANNOT-DECIDE`（exit 2）。下一轮若用户批准发布，再 push tag/执行 npm 批准流程（`npm-publish` 环境/2FA）并补齐 G09/G11。仍须遵守：发布必须拿到用户明确批准，并按既有 npm 批准流程在最后一步执行。
 
-当前基线（Round 10）：代码 `ec262235a`（+ G11 DCR-G6-1 / 本页 / docs 收口；**measured commit 以 `review-receipt.json` 的 `tree` 与 tag 测量记录为准**）；测试 518/518（Node 24.22.3 与 26.4.0）；G01–G07 PASS；G08 对 post-DCR dist PASS；独立复核 `36`（P0=0/P1=0）；G5 真机验收 PASS（`g5-realhost/REPORT.md`）；旧 0.69.1 线冻结在 `9801ee2de`（只读，未改）。
+当前基线（Round 11）：代码 `816790d2d`（= `ec262235a` + P1 工具 schema 修复 `e64d21f0d` + `registerToolSafely` 补强；**measured commit 以 `review-receipt.json` 的 `tree` 与 tag 测量记录为准**）；测试 518/518（Node 24.22.3 与 26.4.0）；G01–G07 PASS；G08 对 post-DCR dist PASS；独立复核 `36`（P0=0/P1=0）；G5 真机验收 PASS（`g5-realhost/REPORT.md`）；旧 0.69.1 线冻结在 `9801ee2de`（只读，未改）。
 
 ## 0. 先决条件
 
@@ -25,7 +25,7 @@ node packages/evolution/scripts/build-lib.mjs --root <overlay> --force
 node packages/evolution/scripts/prepare-release.mjs --scope '@lmzhen' --version 1.0.0 --root <overlay>
 ```
 
-产物在 `<overlay>/packages/evolution/dist/`：3 个 tarball + `manifest.json` + `publish-order.json`；`audit.violations` 必须为 0。当前 Round 10 参考产物（`ec262235a`）：runtime **930,484 B**、all **2,745 B**、host **2,686 B**；`@deepseek-ai/dsh-error 0.3.0-rc.2` 与 `@deepseek-ai/schemastery ^3.20.0` 已写入依赖，`@lmzhen/dsh-evolution` 的 `lib/client.js` 约 663 KB，patch 行数 all 12（1 bare）/host 8（0 bare）。发布前以最终 `measuredCommit` 重新构建并记录实际 sha256/bytes。
+产物在 `<overlay>/packages/evolution/dist/`：3 个 tarball + `manifest.json` + `publish-order.json`；`audit.violations` 必须为 0。当前 Round 11 参考产物（`816790d2d`）：runtime **930,988 B**（sha `03b1a00c28905aa81e7325e04d73b4fce97c0faa730f3ca2f24fbe37299fa421`）、all **2,745 B**、host **2,686 B**；`@deepseek-ai/dsh-error 0.3.0-rc.2` 与 `@deepseek-ai/schemastery ^3.20.0` 已写入依赖，`@lmzhen/dsh-evolution` 的 `lib/client.js` 约 663 KB，patch 行数 all 12（1 bare）/host 8（0 bare）。发布前以最终 `measuredCommit` 重新构建并记录实际 sha256/bytes。
 
 ```powershell
 node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evolution/dist --json
@@ -93,9 +93,9 @@ node packages/scripts/run-gates.mjs --root <tree> --typescript <rc2-typescript> 
 
 ## 7. 已知限制 / waiver（发布证据必须如实携带）
 
-- **R9-2（G5 waiver）**：模型相关真机未验——`skill_manage`/`memory` 工具直调、`curator.run`、`merge scan|pair|decision`、`maintenance_probe` 直调（无模型 key/合并模型根/会话）；`maintenance_probe` 有间接核；merge/curator 真写列 first-model-run 必补。
+- **R9-2（Round 11 更新）**：mock provider 真机（`g5-mockmodel/recheck-final`，最终 dist `03b1a00c`）已关闭 `maintenance_probe`、`skill_manage`、`memory` 直调与 `skill_search`（注册/调用/真实命中；工具目录 37 含 5 个 family 工具）；`curator.run` 确定性运行、`merge scan/candidates/pair` 真实返回（`NEEDS_LIVE_SESSION`/确定性预筛）已验。**仍留 first-model-run**：curator 破坏性写（archive/consolidate）、`merge decision`/authoring 真写（设计边界 `NEEDS_LIVE_SESSION`）；`/evolution review|learn` 仍 NOT_IMPLEMENTED。
 - **DCR-G6-1**：desktop 真机按用户 2026-11-18 口径 waived（Web 必验）。
 - **G5 覆盖边界**：迁移 fixture 是最小旧 home（store-v2/merge/approval 旧态由 G2 单测覆盖）；8 语断言为入口/标题/副标题/10 导航（设置卡文案仅 zh 断言）；host 形态无 UI/写路径；`/graph edit` 需完整 SKILL.md（frontmatter）；`history.skills` 不列已归档技能；`ui-final.json.consoleErrors` 含 2 条 3098 平台 gateway 401（视图 `crashed:false`/`failures:[]` 为真）。
-- **R10-6（真机覆盖）**：`ec262235a`/`bdc58406d` 的新 dist 与 G5 真机验收的 afb 产物仅差 `@deepseek-ai/dsh-error` 依赖（+4 B：930,484 vs 930,480 B）；Lead 实测了 fresh 安装/依赖/installed migrate，但**未在 ec262/bdc 上重跑 boot/UI/审批**（源码与 afb 等价，仅依赖/scripts/docs 差异）。G6 的 fresh registry 安装后必须**重做 Web 真机读数与审批/UI 验证**并写入 `host-readings.json`/`realMachine.web`，不能只复用 afb 读数。\n- **G05**：默认冻结契约（`verifiedAgainstSource:false`）；`--platform <rc2 packages>` 的 live 复核已在 Round 10 留档（9 checks，`verifiedAgainstSource:true`）。
+- **R10-6（Round 11 关闭）**：`r10/final-dist-report.md` 已在最终 dist（`930,484 B` `649c8aee…`/ec262）上重做 boot（仅 token 行/无 warning）、settings 7 ns/44 字段、UI 10/10 视图（整理不崩）、审批真写/undo、维护与 curator run，全部 PASS；`r11b` 上 `g5-mockmodel/recheck-final` 又验证最终 dist（`930,988 B` `03b1a00c…`，含 P1 工具 schema 修复 + `registerToolSafely`）boot 仅 token 行、工具目录 37、4 个模型工具真实调用 PASS。**G6 fresh registry 安装后仍须重做 Web 读数/审批/UI 并写入 `host-readings.json`/`realMachine.web`**（本地 tarball fresh 不由 registry fresh 替代）。\n- **G05**：默认冻结契约（`verifiedAgainstSource:false`）；`--platform <rc2 packages>` 的 live 复核已在 Round 10 留档（9 checks，`verifiedAgainstSource:true`）。
 - **贴顶余量**：migrate 2,492/2,500、maxSpec 986/1,000、maxFile 580/600、shared 1,198/1,250、generated 26/30、scripts 26/30 文件；G6 前避免再堆。
 - **旧 0.69.1 线**：冻结在 `9801ee2de`，只读；1.0 发布不修改旧包/旧 home；旧用户迁移走 `migrate home`（sunset 1.2.0）。
