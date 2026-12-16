@@ -1,21 +1,22 @@
 {
   "schemaVersion": 1,
-  "commit": "e1e4c254ef7f7c2ab0b514231359d98f1c86684f",
-  "tree": "f5e1183d7af5d3bf0a8720271873e589e79a0688",
+  "commit": "4d797565cc4bf630972353aaf6d6df4a11f9544b",
+  "tree": "fd82d03f0039d39e21f2734f6990e47292abcff5",
   "tag": "v1.0.0",
   "measuredAt": "2026-12-16",
+  "code": "816790d2d12e39c7ba4d8f904e64025f70b6e6ce",
   "dist": {
     "runtimeTarball": "lmzhen-dsh-evolution-1.0.0.tgz",
-    "runtimeBytes": 930484,
-    "runtimeSha256": "649c8aee9bc97cf9aa0e9828e191c76a9b9f0eae70307b00d82d00288745cef6",
+    "runtimeBytes": 930988,
+    "runtimeSha256": "03b1a00c28905aa81e7325e04d73b4fce97c0faa730f3ca2f24fbe37299fa421",
     "allBytes": 2745,
     "allSha256": "18c4a5aa97d288704921fef2096b8c6426505eefbf883cb23008578e3d765b78",
     "hostBytes": 2686,
     "hostSha256": "00b2ca4c9d255966e4723bf59015355b57ffd049abb8ef55d460aa8f2fb0b063",
-    "builtFrom": "e1e4c254e"
+    "builtFrom": "4d797565cc4bf630972353aaf6d6df4a11f9544b (code 816790d2d: P1 tool-schema fix e64d21f0d + registerToolSafely; tests/G05/docs only)"
   },
   "nodeVersion": "26.4.0",
-  "source": "g5-realhost (isolated lab host 3097/3098, afb91e868) + r10 fresh install/installed-migrate on ec262235a dist; source identical except +@deepseek-ai/dsh-error dependency",
+  "source": "g5-realhost final-dist (r10/home-all, ec262 dist 930,484 B) + g5-mockmodel recheck-final (r11b, final dist 930,988 B 03b1a00c) + r10 fresh install/installed-migrate (ec262 dist)",
   "readings": {
     "install": {
       "form": "fresh DSH_HOME all/host via rc.2 CLI plugin add file: tarballs",
@@ -23,12 +24,23 @@
       "allBareRoots": 1,
       "hostRows": 8,
       "hostBareRoots": 0,
-      "initAddDump": "0/0/0"
+      "initAddDump": "0/0/0",
+      "r11bModules": [
+        "dsh-atomic-write",
+        "dsh-error",
+        "schemastery",
+        "cosmokit"
+      ]
     },
     "boot": {
       "allWarnings": 0,
       "permissionPending": 0,
-      "tokenLineOnly": true
+      "tokenLineOnly": true,
+      "measuredOn": [
+        "r10/home-all ec262 dist (final-dist-report)",
+        "r11b final dist 03b1a00c (recheck-final)"
+      ],
+      "bootSeconds": "~22s"
     },
     "settings": {
       "namespaces": 7,
@@ -42,8 +54,10 @@
         "memory"
       ],
       "volatileFields": 44,
+      "presentValues": 43,
       "mutateMemoryChars": "2200→1800, params source=row, memory.view.limit 1800, reset 2200",
-      "approvalEnabled": "settings.mutate evolution-approval.enabled=true; /graph edit pending; approve tx applied; undo under approval PROPOSAL_STALE{restore-already-current}; off → direct write+undo"
+      "approvalEnabled": "settings.mutate evolution-approval.enabled=true; /graph edit pending; approve tx applied; undo under approval PROPOSAL_STALE{restore-already-current}; off → direct write+undo",
+      "measuredOn": "r10/home-all ec262 dist (client/config identical in final dist)"
     },
     "ui": {
       "views": "10/10",
@@ -51,31 +65,50 @@
       "consoleErrors": 0,
       "transportUnavailable": 0,
       "locales": "zh/en/ja/es/fr/de/ru/pt mismatches=none",
-      "screenshots": "18 at 1440/1024/390",
-      "settingsCards": "7 E3 + diagnostics, 44 fields, unavailable=false"
+      "screenshots": "25 at 1440/1024/390 (r10/final-dist-shots)",
+      "settingsCards": "7 E3 + diagnostics, 44 fields, unavailable=false",
+      "measuredOn": "r10/home-all ec262 dist (client identical in final dist)"
+    },
+    "modelTools": {
+      "catalog": 37,
+      "tools": [
+        "memory",
+        "skill_manage",
+        "skill_search",
+        "maintenance_probe",
+        "merge_stage"
+      ],
+      "measuredOn": "r11b final dist 03b1a00c",
+      "skillManage": "create mock-tool-probe OK; 191 B materialized; skills.detail rev5/v1/tx; event skill.changed(actor=session); usage.bump",
+      "memory": "add mock model probe fact OK; memory.view chars21/tokens7/limit2200/canonical; MEMORY.md; event memory.changed(actor=session); tx memory.write+materialize",
+      "maintenanceProbe": "body_size target mock-tool-probe → body=191 chars; matches --facts",
+      "skillSearch": "query mock probe limit 5 → 1 result (mock-tool-probe), not degraded",
+      "evidence": "g5-mockmodel/recheck-final"
     },
     "migration": {
       "fixture": "minimal 0.69.1 old home (skills+archive+usage+memories+profile)",
       "steps": "dry-run/commit(16 checks, backup 12 files/533B)/verify/rollback(restored 3/removed 6)/re-commit/verify/already-migrated/purge-legacy",
-      "exit": "0/8 steps",
+      "exit": "0/8 steps (r10/migrate-afb on ec262; full matrix on afb)",
       "installedCli": "fresh r10 profile: installed lib/migrate.js --help/dry-run/commit/verify exit 0 without junction (R9-1 fixed)"
     },
     "maintenance": {
-      "run": "maintain --timeout/status/report/handoff/--facts exit 0",
-      "probeDirectCall": "NOT-RUN (R9-2 waiver: no model key/PTC)"
-    },
-    "hostForm": {
-      "rows": 8,
-      "commands": 29,
-      "settingsNamespaces": 6,
-      "settingsFields": 34,
-      "workbench": false
+      "run": "maintain --timeout/status/report/handoff/--facts exit 0 (r10 final-dist); curator run deterministic success",
+      "probeDirectCall": "PASS via mock model (body_size → 191 chars; recheck-final)",
+      "merge": "doctor/candidates/scan/pair real returns: authoring NEEDS_LIVE_SESSION; deterministic prefilter 0 pairs on fresh home; no fake state",
+      "hostForm": {
+        "rows": 8,
+        "commands": 29,
+        "settingsNamespaces": 6,
+        "settingsFields": 34,
+        "workbench": false
+      }
     }
   },
   "limitations": [
-    "R10-6: boot/UI/approval measured on afb91e868; after ec262235a/bdc/e1e4c254e only @deepseek-ai/dsh-error dependency was added (dist runtime 930,484 vs 930,480 B); fresh registry boot/Web readings must be redone at G09/G11 before release evidence is signed",
-    "R9-2: model-tool direct calls (skill_manage/memory/maintenance_probe), curator.run, merge scan/pair/decision NOT-RUN (no model key/merge model root/session); first-model-run follow-up",
+    "fresh registry install is NOT done: all readings above are local tarball fresh installs (r10/r11b); G09/G11 remain CANNOT-DECIDE until npm publish (user approval required)",
+    "R9-2 narrowed: maintenance_probe/skill_manage/memory/skill_search real model-tool calls PASS via mock provider on final dist; NOT-RUN first-model-run: curator destructive writes (archive/consolidate), merge decision/authoring real writes (NEEDS_LIVE_SESSION design boundary); /evolution review|learn NOT_IMPLEMENTED",
+    "UI/settings/approval/migration readings measured on ec262 dist (930,484 B); final dist 930,988 B adds only P1 tool-schema fix + registerToolSafely (rows registration/diagnostics; client/config/patch unchanged); final dist boot + model tools verified on r11b",
     "desktop real-machine: WAIVED per user 2026-11-18 Web-only acceptance scope (DCR-G6-1); not tested on desktop",
-    "tag v1.0.0 is local-only; not pushed; not published"
+    "tag v1.0.0 is local-only (re-pointed to the Round 11 evidence commit); not pushed; not published; version remains 1.0.0 pending user confirmation of major vs 0.70.0"
   ]
 }
