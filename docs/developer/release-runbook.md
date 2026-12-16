@@ -1,6 +1,6 @@
 # 0.70.0 发布 Runbook（G6 门槛与操作顺序）
 
-本页是 **G6 发布阶段**的作业单：把已经通过 G01–G07 与 G5 真机验收的 1.0 树，按顺序推进到 tag、npm 发布、fresh registry 安装与 G08–G12 全绿。**当前状态（2026-12-16 发布后）**：用户决定版本 **0.70.0**（DCR-BUILD-11；架构代称仍 1.0）并批准发布；**0.70.0 首次发布 + 0.70.1 补丁（QA 缺陷修复、npm 元数据/README）** 均已发布到 npm（用户 `npm login` 后 CLI 直发；PUT 202 异步；字节与 dist 一致；无 provenance）；fresh registry 验收 PASS；`G01–G12 全绿`（`run-gates` 12/12 PASS）；本地 annotated tag `v0.70.1` 指向 Round 14 evidence commit（**未 push**）；`release-evidence.json` 在 lab `r14/release-evidence.json`（不进 tag）；后续版本建议补 1.0 `.github/workflows/release.yml` 走 OIDC/CI（R12-8）。
+本页是 **G6 发布阶段**的作业单：把已经通过 G01–G07 与 G5 真机验收的 1.0 树，按顺序推进到 tag、npm 发布、fresh registry 安装与 G08–G12 全绿。**当前状态（2026-12-16）**：npm 发布版 **0.70.0**（用户批准后 CLI 直发；PUT 202 异步；字节与 dist 一致；无 provenance；fresh registry 验收 PASS；G01–G12 12/12 PASS；本地 tag `v0.70.0` 指向 0.70.0 evidence commit，未 push）；**0.70.1 修复补丁**（D1/P1、D2/D3、QA-01..05/07/08/09、npm 元数据/README）已构建（runtime 943,664 B `2f363c87…`）并本地回归 PASS（r15 UI QA / r14 模型侧 / tests 527/527 / G01–G08），**用户 2026-12-16 选择暂不发布** → 未打 tag、未发布、未更新 release evidence/receipt；G09/G11 对 0.70.1 待其发布后适用。后续版本建议补 1.0 `.github/workflows/release.yml` 走 OIDC/CI（R12-8）。
 
 当前基线（Round 11）：代码 `816790d2d`（= `ec262235a` + P1 工具 schema 修复 `e64d21f0d` + `registerToolSafely` 补强；**measured commit 以 `review-receipt.json` 的 `tree` 与 tag 测量记录为准**）；测试 518/518（Node 24.22.3 与 26.4.0）；G01–G07 PASS；G08 对 post-DCR dist PASS；独立复核 `36`（P0=0/P1=0）；G5 真机验收 PASS（`g5-realhost/REPORT.md`）；旧 0.69.1 线冻结在 `9801ee2de`（只读，未改）。
 
@@ -8,10 +8,10 @@
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| 用户批准 | **已批并已发布（0.70.0 + 0.70.1）** | 用户 2026-12-16 选择“改为 0.70.0 后再发布”；经用户 `npm login`（web/2FA）后发布 0.70.0 三包；随后 0.70.1 补丁修复 QA 缺陷并发布；直发无 provenance，后续走 CI（R12-8） |
-| 最终树 | **measured 以 `review-receipt.json`/`git rev-parse v0.70.1` 为准（Round 14）** | tag commit 仅多出 `evidence/review-receipt.json` + `evidence/host-readings.json`（本地 tag，未 push）；release-evidence 在 lab 不进 tag；历史 0.70.0：measured `07e4d4c7a`、tag `v0.70.0` |
-| 测试/门禁 | 绿 | `node --test "packages/evolution/tests/**/*.test.ts"` **521/521** 双 Node（74 specs）；overlay `tsc -b --force` exit 0；**G01–G12 全 PASS（12/12）** |
-| 独立复核 | 已签（post-publish） | `36`–`40`（`40-round12-release-record.md`）；`review-receipt.json`（7 轴 **12 items**，reviewer≠authors；release 轴 post-publish pass；tree=measured） |
+| 用户批准 | **0.70.0 已批并已发布；0.70.1 暂不发布** | 用户 2026-12-16 选择“改为 0.70.0 后再发布”→ 发布 0.70.0；随后 QA 缺陷修复为 0.70.1，用户选择暂不发布 0.70.1（npm latest 仍 0.70.0）；后续发布走 CI（R12-8） |
+| 最终树 | **npm 发布版=0.70.0（measured `07e4d4c7a`；本地 tag `v0.70.0`→`b4a63d31e`）；worktree=0.70.1 修复（measured `40fa4223c`，未发布/未打 tag）** | 0.70.0 tag commit 仅多出 `evidence/review-receipt.json` + `evidence/host-readings.json`（本地 tag，未 push）；release-evidence 在 lab 不进 tag；0.70.1 未更新 evidence/receipt/tag |
+| 测试/门禁 | 绿 | 0.70.0：`node --test` **521/521**（74 specs）、G01–G12 **12/12 PASS**；0.70.1 本地：**527/527**（75 specs）、G01–G08 PASS；G09–G12 未发布不适用 |
+| 独立复核 | 0.70.0 已签（post-publish）；0.70.1 未发布 | `36`–`40`（`40-round12-release-record.md`）；`review-receipt.json` 仍为 0.70.0（tree `45071135…`/tag `v0.70.0`）；0.70.1 本地回归由 g5-realhost r15 + g5-mockmodel r14 完成（未做 41 release 复核签名） |
 | 平台线 | 0.3.0-rc.2 | `platform-line.json`；`engines.node ^24.22.3 || >=26.4.0`（DCR-BUILD-10）、`engines.dsh 0.3.0-rc.2` |
 | 旧 0.69.1 | 冻结只读 | `D:\dsh\dsh-evolution-mirror` @ `9801ee2de`；不 commit/push；1.0 主树仅 3 包（`evolution`/`-all`/`-host`）+ `scripts` |
 

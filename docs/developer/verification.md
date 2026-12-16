@@ -1,6 +1,6 @@
 # 当前验收台账
 
-本文是 1.0 源码树的当前验收快照：**0.70.1 已于 2026-12-16 发布到 npm**（0.70.0 首次发布 + 0.70.1 补丁；三包 live；字节与 dist 一致；fresh registry 验收 PASS）；当前 measured/tag 见 §15 与 `evidence/review-receipt.json`（架构代称 1.0；DCR-BUILD-11），**G01–G12 全绿**（`run-gates` 12/12 PASS；G09/G11/G12 真实 registry/fresh/release-evidence/receipt 输入）。历史各轮快照见 §8–§14（§9/§10/§11 为早期规划期记录；§14 为 0.70.0 首次发布记录；当前口径以 §15 为准）；桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），模型工具直调在 1.0.0 build 验证（0.70.x 仅版本常量差异），merge authoring/curator 破坏性写留首模型会话。
+本文是 1.0 源码树的当前验收快照：**npm 当前发布版为 0.70.0（2026-12-16 发布；三包 live；fresh registry 验收 PASS；measured `07e4d4c7a`；本地 tag `v0.70.0`→`b4a63d31e` 未 push；G01–G12 全绿，见 §14）**；**0.70.1 修复补丁已构建并本地验证但未发布**（用户 2026-12-16 选择暂不发布；worktree measured `40fa4223c`；未打 tag；G09/G11 不适用，见 §15）。历史各轮快照见 §8–§14（§9/§10/§11 为早期规划期记录；§12–§13 为 0.70.0 版本准备；§14 为 0.70.0 发布记录；§15 为 0.70.1 修复/未发布记录）；桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），模型工具直调在 1.0.0 build 验证（0.70.x 仅版本常量差异），merge authoring/curator 破坏性写留首模型会话。
 
 口径：
 
@@ -239,7 +239,7 @@
 - **G12 PASS**（receipt 更新：tree=45071135、commit=07e4d4c7a、code=119f8d6b6、tag=v0.70.0、12 items/7 轴、release 轴 post-publish pass；`40-round12-release-record.md`）。
 - **终态**：measured `07e4d4c7a4bd4f335d2aa8f088c8aa3b30890898`（tree `45071135d475845f1e87a4fbf923164e71543932`）；本地 annotated tag `v0.70.0` 指向 evidence-only commit（receipt+readings；**未 push**）；全量 `run-gates`（`--tag v0.70.0 --tag-receipt … --receipt … --readings … --registry-url https://registry.npmjs.org --fresh-evidence r12/fresh-evidence.json --evidence r12/release-evidence.json --version 0.70.0 --dist …`）**12/12 PASS exit 0**（`r12/gates-release.json`）。
 - **残余**：R9-2（模型工具直调在 1.0.0 build `03b1a00c` 真机 PASS；0.70.0 仅版本常量差异；curator 破坏性写/merge authoring·decision 留首模型会话）；desktop waived；tag 未 push；直发无 provenance（R12-8）；R12-9 tagCommit 绑定；R12-10/11/12 记录于 `40`/台账。
-## 15. Round 14：0.70.1 补丁（发布后 npm Web 真机 QA 缺陷修复 + npm 元数据/README）
+## 15. Round 14：0.70.1 补丁（已构建/本地回归 PASS；**未发布** —— 用户 2026-12-16 选择暂不发布）
 
 **QA 来源（0.70.0 发布后 fresh registry 真机）**：`r13/qa-model/REPORT.md`（mock 模型真机，27 回合/55 请求）发现 **D1 P1** + D2/D3 P2；`r13/qa/REPORT.md`（全新 registry home + Edge 真机，54 截图）发现 **QA-01..06 P2** + QA-07..11 P3；P0=0、P1=1（已修）。
 
@@ -260,4 +260,6 @@
 - **测试/重建/发布**：tests 见 §15 末（新增 D1/D2/D3/QA 回归）；重建 dist `lmzhen-dsh-evolution-0.70.1.tgz` 等（新 sha/bytes 见 `r14/` 与 `release-evidence`）；fresh registry 0.70.1 安装+Web 复验（QA 缺陷回归 + 既有 10 视图/设置/审批/迁移）；measured/tag `v0.70.1`（本地）、G09/G11/G12、全量 `run-gates` 12/12；`40` 报告记 0.70.0 首发，`41` 报告记 0.70.1 补丁。
 
 
-**Round 14 验证结果（0.70.1）**：tests **527/527**（75 specs）；G01–G08 全 PASS（G07 29/29；G08 3/3 tarballs，files 237/13/13，all 12/host 8）；budget 0（total 41,129/191、client 6,996、tests 22,274/75 specs、docs 13/2,189、scripts 26/7,282、maxFile 593）；dist **0.70.1**：runtime `lmzhen-dsh-evolution-0.70.1.tgz` **943,664 B** `2f363c878a4cc8293d757537d8b92f8a34c80cfb12cc97f003a6f2abf4b96b8d`（README 入包；`237` 文件）、all 4,862 B `fa0a136253316b32174c6b3b8784dd55794f008c1a349acb989ec9071fa56ed8`、host 3,757 B `328f60b6089fed4ff7da1c8e5a5f4253e85b57113257f56952320e33f981a2e0`；manifest audit 0；包元数据 repository=`git+https://github.com/lmzhen/dsh-evolution.git`、homepage/bugs=lmzhen 镜像；fresh 本地安装 r15 12/1、8/0、installed 0.70.1。**QA 回归（r14 → 发现 QA-02 适配器仍把 generatedAt 当 lastAt、QA-05 记忆 stateLabel 白名单漏 empty/canonical；已修于 M10 `3125ca668` 并重打包为上述 943,664 B；`client/adapters.ts` 仅用 lastRun.at/lastAt、`memory.ts` 走目录、`localizeCuratorRunMessage` 本地化整理完成语；r15 复验报告见 `r15/qa/REPORT.md`）**。发布/证据：见下（measured/tag `v0.70.1`、G09/G11/G12、全量 12/12；`41` 复核报告）。
+**Round 14 验证结果（0.70.1，本地构建/回归；未发布）**：tests **527/527**（75 specs）；G01–G08 全 PASS（G07 29/29；G08 3/3 tarballs，files 237/13/13，all 12/host 8）；budget 0（total 41,129/191、client 6,996、tests 22,274/75 specs、docs 13/2,189、scripts 26/7,282、maxFile 593）；dist **0.70.1**：runtime `lmzhen-dsh-evolution-0.70.1.tgz` **943,664 B** `2f363c878a4cc8293d757537d8b92f8a34c80cfb12cc97f003a6f2abf4b96b8d`（README 入包；`237` 文件）、all 4,862 B `fa0a136253316b32174c6b3b8784dd55794f008c1a349acb989ec9071fa56ed8`、host 3,757 B `328f60b6089fed4ff7da1c8e5a5f4253e85b57113257f56952320e33f981a2e0`；manifest audit 0；包元数据 repository=`git+https://github.com/lmzhen/dsh-evolution.git`、homepage/bugs=lmzhen 镜像；fresh 本地安装 r15 12/1、8/0、installed 0.70.1。**QA 回归（r14 → 发现 QA-02 适配器仍把 generatedAt 当 lastAt、QA-05 记忆 stateLabel 白名单漏 empty/canonical；已修于 M10 `3125ca668` 并重打包为上述 943,664 B；`client/adapters.ts` 仅用 lastRun.at/lastAt、`memory.ts` 走目录、`localizeCuratorRunMessage` 本地化整理完成语；r15 复验报告见 `r15/qa/REPORT.md`）**。发布/证据：见下（measured/tag `v0.70.1`、G09/G11/G12、全量 12/12；`41` 复核报告）。
+
+**最终状态（2026-12-16）**：0.70.1 修复全部完成并本地验证（r15 UI QA 全 PASS、r14 模型侧 D1/D2/D3 PASS、tests 527/527、G01–G08 PASS）；用户选择**暂不发布 0.70.1** → npm `latest` 仍为 **0.70.0**（含已知 D1/P1、D2/D3、QA-01..05/07/08/09 等缺陷）；0.70.1 未发布、未打 tag、未更新 release evidence/receipt；worktree HEAD `40fa4223c`（0.70.1 修复），tag `v0.70.0` 仍指 0.70.0 evidence `b4a63d31e`；恢复发布需用户完成 npm 2FA 后按 release-runbook 发布 0.70.1 并更新 tag/证据/复核。

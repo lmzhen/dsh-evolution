@@ -24,7 +24,7 @@ dsh-evolution 是 DeepSeek Harness（DSH）的能力进化插件：把项目事�
 | 设置 | 8 张 namespace 卡 + 独立 policy 层 | 7 张行卡（44 E3）+ 行配置；policy 字段分配到行；`/evolution params` 只读 99 项 |
 | 数据 | 旧 home 原地演进 | 一次性 `migrate home`（备份/staging/ACTIVATE/回滚；sunset 0.72） |
 
-本文档描述的是当前源码树的真实状态。**0.70.1 已于 2026-12-16 发布到 npm**（0.70.0 同日的首次发布 + 0.70.1 补丁：修复模型删除后恢复状态不一致、模型工具错误码参数丢失、维护探针空输出、技能空态/复核空态/维护交接/设置可选数字/zh 英文残留/整理说明等 QA 缺陷，并补 npm 仓库链接与包 README）；G6 发布后 fresh registry 真机验收（真实宿主加载、真实浏览器界面、设置/审批/迁移/维护）已通过，桌面端按用户 2026-11-18 口径 waived（DCR-G6-1）；仍属“未验证/未接平台端口”的项在文中单列。证据与口径以 [developer/verification.md](developer/verification.md)、[developer/release-runbook.md](developer/release-runbook.md)（G6 发布 runbook）为准。 的台账为准。
+本文档描述的是当前源码树的真实状态。**npm 当前发布版为 0.70.0（2026-12-16 发布）**；发布后在 npm Web 端真机安装实测中发现的缺陷（P1 D1 模型删除→恢复状态不一致、P2 D2/D3 与 QA-01..05、P3 QA-07..09）已在 **0.70.1 补丁**中修复并通过本地回归（tests 527/527、G01–G08 PASS、r15 UI QA / r14 模型侧回归全 PASS；[developer/verification.md](developer/verification.md) §15），但 **0.70.1 尚未发布**（用户 2026-12-16 选择暂不发布；npm `latest` 仍为 0.70.0，仍含上述已知缺陷）。0.70.0 的 fresh registry 真机验收（真实宿主加载、真实浏览器界面、设置/审批/迁移/维护）已通过，桌面端按用户 2026-11-18 口径 waived（DCR-G6-1）；仍属“未验证/未接平台端口”的项在文中单列。证据与口径以 [developer/verification.md](developer/verification.md)、[developer/release-runbook.md](developer/release-runbook.md)（G6 发布 runbook）为准。
 
 ## 三个包
 
@@ -57,7 +57,7 @@ host 形态没有 UI 根行，因此不加载客户端；`memory.modelTool=false
 
 ## 安装与升级入口
 
-- 新装：见 [getting-started.md](getting-started.md)。0.70.1 已发布，按仓库常规方式安装 `@lmzhen/dsh-evolution-all` 或 `@lmzhen/dsh-evolution-host`（最新版 0.70.1）；fresh registry profile 安装验证 all 12 行 / host 8 行已通过（G09）。
+- 新装：见 [getting-started.md](getting-started.md)。npm 当前发布版为 `@lmzhen/dsh-evolution-all` / `-host` **0.70.0**（0.70.1 修复补丁已构建并本地验证但未发布）；fresh registry profile 安装验证（0.70.0）all 12 行 / host 8 行已通过（G09）。
 - 从 0.69.1 升级：先停旧宿主，运行 `migrate home --dry-run` 检查报告，再 `--commit`；步骤、数据映射与回滚见 [migration.md](migration.md)。
 - 1.0 运行时不读取旧目录；旧 home 请只通过迁移器处理。
 
@@ -79,7 +79,7 @@ host 形态没有 UI 根行，因此不加载客户端；`memory.modelTool=false
 
 ## 当前边界
 
-- **已发布 0.70.1（2026-12-16）**：npm registry 三包 live（0.70.0 首次发布 + 0.70.1 补丁，字节与 dist 一致；仓库链接指向 lmzhen 镜像，包内带 README）；G6 发布后 fresh registry 验收 PASS（all 12/host 8 行、boot 无 warning、设置 7 卡 44 字段、UI 10/10、8 语、审批真写、维护、installed migrate 矩阵）；G01–G12 全绿（`docs/developer/verification.md` §14–§15）；桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），真实桌面未验；本次为登录后 CLI 直发（无 provenance），后续版本走 1.0 release workflow/CI（R12-8）；模型工具直调在 1.0.0 build 验证（0.70.x 仅版本常量差异），merge authoring/curator 破坏性写留首模型会话。
+- **当前 npm 发布版：0.70.0（2026-12-16）**：三包 live（字节与 dist 一致）；G6 发布后 fresh registry 验收 PASS（all 12/host 8 行、boot 无 warning、设置 7 卡 44 字段、UI 10/10、8 语、审批真写、维护、installed migrate 矩阵）；G01–G12 全绿（`docs/developer/verification.md` §14）；桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），真实桌面未验；直发无 provenance（R12-8）。**0.70.1 补丁**：修复 D1/P1、D2/D3、QA-01..05/07/08/09、npm 元数据（repository/homepage/bugs 指向 lmzhen 镜像）与包 README，已构建（runtime 943,664 B `2f363c87…`）并本地回归 PASS，**未发布/未打 tag**（用户选择暂不发布；worktree measured `40fa4223c`，tag `v0.70.0` 仍指 0.70.0 evidence）；模型工具直调在 1.0.0 build 验证（0.70.x 仅版本常量差异），merge authoring/curator 破坏性写留首模型会话。
 - **迁移器有日落期**：`migrate` 与 `legacy-0.69` 只读窗口在 `verify-expiry` 登记；迁移器 sunset 0.72.0，`legacy-0.69` 至少保留到 0.71.0，当前零 waiver。
 - **部分能力只到服务层**：自动复盘触发、curator 自动定时器、merge 作者（live-parent 子代理）、AuxModel 复核/提名、`/evolution learn|review|offload|condense`、`/skill-domain generate`、记忆自动注入、maintenance handoff 注入会话都还没有接到平台端口；调用会得到 typed 错误或明确说明，不会伪造结果。逐项见 [features.md](features.md#尚未接通的功能)。
 - **旧数据默认不复制**：`legacy-0.69` 只读保留；`domain-map.json`、`projection-journal.json`、`view-snapshots.json`、`.root-migration.json` 只归档不导入（DCR-MIG-10）。
