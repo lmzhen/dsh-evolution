@@ -17,20 +17,30 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Checkout upstream platform release
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: deepseek-ai/deepseek-harness
+          ref: dsh-v0.3.0-rc.2
+          path: upstream
+          persist-credentials: false
+
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '26.4.0'
 
-      - name: Build flat gate copy and run gate baselines with --json
+      - name: Overlay and build overlay-style gate copy; run generated/structure with --json
         run: |
           set -u
+          node packages/scripts/ci-overlay.mjs --upstream upstream
           WORK="$RUNNER_TEMP/dbg"
           rm -rf "$WORK"; mkdir -p "$WORK/gate/packages"
-          cp -r packages/evolution "$WORK/gate/packages/evolution"
-          cp -r packages/evolution-all "$WORK/gate/packages/evolution-all"
-          cp -r packages/evolution-host "$WORK/gate/packages/evolution-host"
-          cp -r packages/scripts "$WORK/gate/packages/scripts"
-          cp platform-line.json package.json "$WORK/gate/"
+          cp -r upstream/packages/evolution/evolution "$WORK/gate/packages/evolution"
+          cp -r upstream/packages/evolution/evolution-all "$WORK/gate/packages/evolution-all"
+          cp -r upstream/packages/evolution/evolution-host "$WORK/gate/packages/evolution-host"
+          cp -r upstream/packages/evolution/scripts "$WORK/gate/packages/scripts"
+          cp upstream/package.json "$WORK/gate/package.json"
+          cp upstream/platform-line.json "$WORK/gate/platform-line.json"
           echo "node=$(node --version) tmp=$RUNNER_TEMP"
           run_one() {
             name="$1"; shift
@@ -40,9 +50,9 @@ jobs:
             code=$?
             set -e
             echo "exit=$code stdout_bytes=$(wc -c < "$RUNNER_TEMP/$name.out") stderr_bytes=$(wc -c < "$RUNNER_TEMP/$name.err")"
-            echo "--- stdout(head 500)"; head -c 500 "$RUNNER_TEMP/$name.out"; echo
-            echo "--- stderr(head 800)"; head -c 800 "$RUNNER_TEMP/$name.err"; echo
+            echo "--- stdout(head 300)"; head -c 300 "$RUNNER_TEMP/$name.out" | tr '\n' ' '; echo
+            echo "--- stdout(tail 300)"; tail -c 300 "$RUNNER_TEMP/$name.out" | tr '\n' ' '; echo
+            echo "--- stderr(head 500)"; head -c 500 "$RUNNER_TEMP/$name.err" | tr '\n' ' '; echo
           }
           run_one generated packages/scripts/verify-generated.mjs --root "$WORK/gate" --json
           run_one structure packages/scripts/verify-structure.mjs --root "$WORK/gate" --json
-          run_one budget packages/scripts/verify-budget.mjs --root "$WORK/gate" --json
