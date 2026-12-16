@@ -12,11 +12,13 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { createSkillManageTool } from '../../src/rows/skill-authoring.ts'
 import { createMemoryTool } from '../../src/rows/memory.ts'
 import { createSkillSearchTool } from '../../src/rows/skill-search.ts'
 import { createMergeStageTool } from '../../src/domain/merge/stage-tool.ts'
+import { MAINTENANCE_PROBE_OUTPUT, MAINTENANCE_PROBE_PARAMETERS } from '../../src/rows/maintenance.ts'
 import { registerToolSafely } from '../../src/rows/row-kit.ts'
 
 interface SchemaNode { [key: string]: unknown }
@@ -63,6 +65,7 @@ test('tool schemas: all family model tool declarations are rc.2 JSON-schema vali
     createMemoryTool({} as never),
     createSkillSearchTool({} as never),
     createMergeStageTool({} as never) as unknown as { name: string; parameters: unknown; output?: { schema?: unknown } },
+    { name: 'maintenance_probe', parameters: MAINTENANCE_PROBE_PARAMETERS as unknown, output: { schema: MAINTENANCE_PROBE_OUTPUT as unknown } },
   ] as Array<{ name: string; parameters: unknown; output?: { schema?: unknown } }>
   for (const tool of tools) validateTool(tool)
   // Output schemas must declare an object-level required array, not per-property flags.
@@ -73,7 +76,8 @@ test('tool schemas: all family model tool declarations are rc.2 JSON-schema vali
 })
 
 test('tool schemas: source rows/ and merge stage tool contain no property-level `required: true`', () => {
-  const src = join(process.cwd(), 'packages', 'evolution', 'src')
+  // Resolve from this file, not cwd: works in both the flat tree and an overlay (packages/evolution/evolution).
+  const src = fileURLToPath(new URL('../../src', import.meta.url))
   const files = [
     ...readdirSync(join(src, 'rows')).filter((f) => f.endsWith('.ts')).map((f) => join(src, 'rows', f)),
     join(src, 'domain', 'merge', 'stage-tool.ts'),
@@ -82,7 +86,7 @@ test('tool schemas: source rows/ and merge stage tool contain no property-level 
   for (const file of files) {
     const text = readFileSync(file, 'utf8')
     // Match `required: true` inside schema literals (property-level); object-level form is `required: [...]`.
-    if (/required\s*:\s*true\b/.test(text)) offenders.push(file.slice(src.length + 1))
+    if (/['"]?required['"]?\s*:\s*(?:true|!0)\b/.test(text)) offenders.push(file.slice(src.length + 1))
   }
   assert.deepEqual(offenders, [], `property-level required:true rejected by rc.2 assertSupportedJsonSchema: ${offenders.join(', ')}`)
 })

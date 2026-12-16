@@ -436,7 +436,7 @@ function checkRowsAndBundles(familyRoot, caps, add) {
   ]
   for (const abs of toolSchemaFiles) {
     if (!existsSync(abs)) continue
-    if (/required\s*:\s*true\b/.test(stripComments(readFileSync(abs, 'utf8')))) add('TOOL_SCHEMA_REQUIRED', relPosix(familyRoot, abs), 'property-level required:true is rejected by rc.2 assertSupportedJsonSchema; use an object-level required:[...] array')
+    if (/['"]?required['"]?\s*:\s*(?:true|!0)\b/.test(stripComments(readFileSync(abs, 'utf8')))) add('TOOL_SCHEMA_REQUIRED', relPosix(familyRoot, abs), 'property-level required:true is rejected by rc.2 assertSupportedJsonSchema; use an object-level required:[...] array')
   }
   const runtimeEntry = join(familyRoot, 'evolution', 'src', 'runtime.ts')
   if (!existsSync(runtimeEntry) || !/from\s+['"]\.\/rows\/runtime\.ts['"]/.test(readFileSync(runtimeEntry, 'utf8'))) add('ROW_MODULE_MISSING', 'evolution/src/runtime.ts', 'runtime entry must re-export rows/runtime.ts')
