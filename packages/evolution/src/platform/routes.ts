@@ -37,7 +37,13 @@ export interface MemoryPort {
   write(input: { target: 'memory' | 'user'; operations: Array<Record<string, unknown>>; actor: ActorRef; origin?: string; requiresApproval?: boolean }): Promise<{ ok: boolean; noop?: boolean; message: string; proposal?: { proposalId: string }; receipt?: { txId: string; rev: number } }>
 }
 export interface UsageLike { view_count: number; state: string; archived_at: string | null }
-export interface UsagePort { allUsage(): Map<string, UsageLike>; usageObserved(): boolean; usageOf(skillId: string): UsageLike }
+export interface UsagePort {
+  allUsage(): Map<string, UsageLike>
+  usageObserved(): boolean
+  usageOf(skillId: string): UsageLike
+  /** Persist the restore mirror transition after a skill returns to the live tree (optional: older test doubles omit it). */
+  markRestored?(skillId: string): Promise<void> | void
+}
 export interface FeedbackAggLike { skillId: string; positive: number; negative: number; lastNote?: string }
 export interface FeedbackPort { aggregate(): FeedbackAggLike[]; quality(skillId: string): { score: number | null; warn: boolean } }
 export interface HealthPort { rows(): Array<{ name: string; verdict: string }> }
@@ -347,8 +353,11 @@ function querySkillsDetail(deps: ApiDeps, params: Record<string, unknown>): Skil
   const summary = deps.skills.listSummaries().find((row) => row.name === name)
   if (summary === undefined) throw new OpError('NOT_FOUND', { skillId: name })
   const listing = deps.skills.listSupportFiles(name)
-  const usage = deps.usage.usageOf(name)
-  return { name, description: summary.description, ...(summary.whenToUse !== undefined ? { whenToUse: summary.whenToUse } : {}), managed: summary.managed, pinned: summary.pinned, protectedBy: summary.protectedBy, protectionUnknown: summary.protectionUnknown, body: bodyViewOf(deps, deps.skills.readDoc(name)?.content ?? ''), support: listing.kind === 'present' ? listing.files.map((file) => ({ path: file })) : [], versions: versionRows([...deps.history.versions({ skillId: name, chain: 'content', limit: 50 }), ...deps.history.versions({ skillId: name, chain: 'support', limit: 50 })], 'content'), state: usage.state, archivedAt: usage.archived_at === null ? null : Date.parse(usage.archived_at) || null }
+  // `skills.detail` is only reachable for a live skill (`listSummaries` is the live tree). The usage
+  // row's `state`/`archived_at` is a write-side mirror that archive/restore plans do not update
+  // themselves; a live skill is always active here, so a stale archived mirror must never surface
+  // as an archived badge/detail (tool delete → restore regression; Unit live-tree truth).
+  return { name, description: summary.description, ...(summary.whenToUse !== undefined ? { whenToUse: summary.whenToUse } : {}), managed: summary.managed, pinned: summary.pinned, protectedBy: summary.protectedBy, protectionUnknown: summary.protectionUnknown, body: bodyViewOf(deps, deps.skills.readDoc(name)?.content ?? ''), support: listing.kind === 'present' ? listing.files.map((file) => ({ path: file })) : [], versions: versionRows([...deps.history.versions({ skillId: name, chain: 'content', limit: 50 }), ...deps.history.versions({ skillId: name, chain: 'support', limit: 50 })], 'content'), state: 'active', archivedAt: null }
 }
 function queryMemoryView(deps: ApiDeps, params: Record<string, unknown>): MemoryViewData {
   const kind = reqEnum(params, 'kind', ['memory', 'user'] as const)
@@ -477,10 +486,14 @@ export function runCommandOp(op: string, params: Record<string, unknown>, deps: 
         return writeAckOf(await deps.write.execute({ action: 'delete', args: { name: reqName(params), ...(absorbed !== undefined && absorbed !== '' ? { absorbed_into: absorbed } : {}), ...(summary !== undefined && summary !== '' ? { summary } : {}) }, actor: USER, origin: 'command' }))
       }
       case 'skills.restore': {
-        const build = deps.write.archive.planRestore({ skillId: reqName(params), actor: USER, origin: 'command' })
+        const name = reqName(params)
+        const build = deps.write.archive.planRestore({ skillId: name, actor: USER, origin: 'command' })
         if (build.noop === true || build.plan === undefined) return { message: build.message } satisfies WriteAck
         // skill.restoreFromArchive is a NO_APPROVAL kind (write-policy): restore applies directly.
         const receipt = await deps.home.apply(build.plan)
+        // Persist the usage mirror transition after the restore tx. The live tree is authoritative
+        // (usage reads derive active for live skills), so a mirror failure must not fail the restore.
+        try { await deps.usage.markRestored?.(name) } catch { /* mirror is best-effort; live-tree reads self-heal */ }
         return { message: build.message, txId: receipt.txId, rev: receipt.rev } satisfies WriteAck
       }
       case 'merge.decision': {

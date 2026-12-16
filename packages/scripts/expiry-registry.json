@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "targetVersion": "0.70.0",
-  "note": "Single expiry registry (G04 / DCR-GATE-09). Kinds: waiver, compat-package, migrator, legacy-data-window, platform-exception. 0.70.0 ships zero waivers; the migrator sunsets at 0.72.0; the legacy-0.69 read-only window sunsets at 0.71.0 (next-minor reminder); compat packages are only allowed with named external evidence; platform exceptions name owner/reason/expiry. No other file under packages/ may declare expiry/expires/sunset keys.",
+  "targetVersion": "0.70.1",
+  "note": "Single expiry registry (G04 / DCR-GATE-09). Kinds: waiver, compat-package, migrator, legacy-data-window, platform-exception. 0.70.1 ships zero waivers; the migrator sunsets at 0.72.0; the legacy-0.69 read-only window sunsets at 0.71.0 (next-minor reminder); compat packages are only allowed with named external evidence; platform exceptions name owner/reason/expiry. No other file under packages/ may declare expiry/expires/sunset keys.",
   "entries": [
     {
       "id": "migrate-home",

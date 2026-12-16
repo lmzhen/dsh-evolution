@@ -49,6 +49,8 @@ function probeDedup(snapshots: readonly DriftSkillSnapshot[], opts: ProbeOptions
   if (dedup.truncated) details.push('note: dedup scan truncated at the pair-comparison budget; groups may be incomplete')
   const unreadable = snapshots.length - readable.length
   if (unreadable > 0) details.push(`note: ${unreadable} unreadable skill(s) not compared; groups may be incomplete`)
+  // An empty list must never render as an empty tool result (indistinguishable from a failure).
+  if (details.length === 0) details.push('no duplicate groups in library')
   return details
 }
 

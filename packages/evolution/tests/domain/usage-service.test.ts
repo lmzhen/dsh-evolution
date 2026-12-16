@@ -516,3 +516,26 @@ test('UsageService switches: usage.enabled=false, sessionScoped read gate, suppo
     await f.close()
   }
 })
+
+test('UsageService live-tree truth: a live skill reads active even with a stale archived usage mirror (P1 restore regression)', async () => {
+  const f = await makeFixture()
+  try {
+    const svc = new UsageService(f.host)
+    await rawWrite(f, 'skills/live/SKILL.md', '---\nname: live\ndescription: "live"\n---\n\n# live\n')
+    // Model `skill_manage delete` writes state=archived to the usage mirror; a later restore makes
+    // the skill live again without rewriting that row (before the fix). Live tree is authoritative.
+    await seedUsage(f.home, 'skill:live', 'all', 0, { state: 'archived', archived_at: '2023-10-01T00:00:00.000Z', created_at: iso(BASE) })
+    const live = svc.usageOf('live')
+    assert.equal(live.state, 'active')
+    assert.equal(live.archived_at, null)
+    assert.equal(svc.allUsage().get('live')?.state, 'active')
+    assert.equal(svc.allUsage().get('live')?.archived_at, null)
+    // A record for a non-live skill keeps its stored archive state (legacy sidecar semantics).
+    await seedUsage(f.home, 'skill:gone', 'all', 0, { state: 'archived', archived_at: '2023-10-02T00:00:00.000Z', created_at: iso(BASE) })
+    assert.equal(svc.usageOf('gone').state, 'archived')
+    assert.equal(svc.usageOf('gone').archived_at, '2023-10-02T00:00:00.000Z')
+    assert.equal(svc.allUsage().get('gone')?.state, 'archived')
+  } finally {
+    await f.close()
+  }
+})

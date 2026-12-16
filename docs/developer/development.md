@@ -50,7 +50,7 @@ node <overlay>/packages/evolution/scripts/build-client.mjs --root <overlay>
 ## 发布准备
 
 ```powershell
-node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.70.0 --root <overlay>
+node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.70.1 --root <overlay>
 ```
 
 `prepare-release` 按各包 manifest `files` 暂存 payload（不打包 tests/src/node_modules/累赘），把 `@deepseek-ai/dsh-evolution*` 改写为 `@lmzhen/dsh-evolution*`、版本与 `workspace:^` 家族依赖改为精确版本、`engines.dsh` 对齐 `platform-line.json`、`repository.directory` 改为 `packages/<dir>`、patch 行名与 client wrapper id 同步改写；执行 payload/exports/client/rows/locale/scope 审计；对 3 个包 `npm pack` 到 `<family>/dist/`，写 `manifest.json` 与 `publish-order.json`（runtime 必须先于 all/host）。
@@ -68,7 +68,7 @@ node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --
 5. 发布后：fresh registry profile 安装（旧 home/state 不参与，G09）；tag 与 measured-commit 证据链（G10）；release-evidence schema v2 汇总（G11）；非作者独立复核 7 轴（G12）；旧 19 包 deprecated/冻结，0.69.x 分支冻结。
 6. 发布 0.70.0 同时更新活跃文档与验收台账。
 
-**当前状态（2026-12-16）**：0.70.0 已发布（npm 三包 live）；本地 annotated tag `v0.70.0`（未 push）；fresh registry 安装+真实宿主/浏览器验收 PASS；G01–G12 全绿（`run-gates` 12/12 PASS）；桌面端按 DCR-G6-1 waived；本次直发无 provenance，1.0 release workflow/CI 待补（R12-8）。
+**当前状态（2026-12-16）**：**0.70.1 已发布**（0.70.0 首次发布 + 0.70.1 补丁；npm 三包 live；含 QA 缺陷修复与 npm 元数据/README）；本地 annotated tag `v0.70.1`（未 push）；fresh registry 安装+真实宿主/浏览器验收 PASS；G01–G12 全绿（`run-gates` 12/12 PASS）；桌面端按 DCR-G6-1 waived；直发无 provenance（R12-8），安装时 `@deepseek-ai/cordis` peer 警告为平台 profile `autoInstallPeers:false` 既有现象（不阻断，见 verification §15）。
 
 ## 门禁
 
@@ -170,4 +170,4 @@ node packages/scripts/run-gates.mjs --list                 # 查看 12 行与判
 
 ### 发布（G6）
 
-发布步骤、G08–G12 输入、证据 schema v2、tag/publish/fresh registry 顺序与已知 waiver 见 [release-runbook.md](release-runbook.md)。0.70.0 已发布：tag `v0.70.0`（本地）、G09–G12 PASS、`release-evidence.json`（lab `r12/`）与独立复核 receipt 已就绪；`realMachine.desktop` 按用户 2026-11-18 口径显式 `waived`（DCR-G6-1，Web 必验），不允许缺失或伪造 pass。
+发布步骤、G08–G12 输入、证据 schema v2、tag/publish/fresh registry 顺序与已知 waiver 见 [release-runbook.md](release-runbook.md)。0.70.1 已发布：tag `v0.70.1`（本地）、G09–G12 PASS、`release-evidence.json`（lab `r12/`）与独立复核 receipt 已就绪；`realMachine.desktop` 按用户 2026-11-18 口径显式 `waived`（DCR-G6-1，Web 必验），不允许缺失或伪造 pass。

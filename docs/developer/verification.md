@@ -1,6 +1,6 @@
 # 当前验收台账
 
-本文是 1.0 源码树的当前验收快照：**0.70.0 已于 2026-12-16 发布到 npm**（三包 live；字节与 dist 一致；fresh registry 验收 PASS）；当前 measured `07e4d4c7a`（tree `45071135…`；架构代称 1.0；DCR-BUILD-11），**G01–G12 全绿**（`run-gates` 12/12 PASS；G09/G11/G12 真实 registry/fresh/release-evidence/receipt 输入）。历史各轮快照见 §8–§14（§9/§10/§11 为早期规划期记录；当前口径以 §13/§14 为准）；桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），模型工具直调在 1.0.0 build 验证（0.70.0 仅版本常量差异），merge authoring/curator 破坏性写留首模型会话。
+本文是 1.0 源码树的当前验收快照：**0.70.1 已于 2026-12-16 发布到 npm**（0.70.0 首次发布 + 0.70.1 补丁；三包 live；字节与 dist 一致；fresh registry 验收 PASS）；当前 measured/tag 见 §15 与 `evidence/review-receipt.json`（架构代称 1.0；DCR-BUILD-11），**G01–G12 全绿**（`run-gates` 12/12 PASS；G09/G11/G12 真实 registry/fresh/release-evidence/receipt 输入）。历史各轮快照见 §8–§14（§9/§10/§11 为早期规划期记录；§14 为 0.70.0 首次发布记录；当前口径以 §15 为准）；桌面端按用户 2026-11-18 口径 waived（DCR-G6-1），模型工具直调在 1.0.0 build 验证（0.70.x 仅版本常量差异），merge authoring/curator 破坏性写留首模型会话。
 
 口径：
 
@@ -239,3 +239,23 @@
 - **G12 PASS**（receipt 更新：tree=45071135、commit=07e4d4c7a、code=119f8d6b6、tag=v0.70.0、12 items/7 轴、release 轴 post-publish pass；`40-round12-release-record.md`）。
 - **终态**：measured `07e4d4c7a4bd4f335d2aa8f088c8aa3b30890898`（tree `45071135d475845f1e87a4fbf923164e71543932`）；本地 annotated tag `v0.70.0` 指向 evidence-only commit（receipt+readings；**未 push**）；全量 `run-gates`（`--tag v0.70.0 --tag-receipt … --receipt … --readings … --registry-url https://registry.npmjs.org --fresh-evidence r12/fresh-evidence.json --evidence r12/release-evidence.json --version 0.70.0 --dist …`）**12/12 PASS exit 0**（`r12/gates-release.json`）。
 - **残余**：R9-2（模型工具直调在 1.0.0 build `03b1a00c` 真机 PASS；0.70.0 仅版本常量差异；curator 破坏性写/merge authoring·decision 留首模型会话）；desktop waived；tag 未 push；直发无 provenance（R12-8）；R12-9 tagCommit 绑定；R12-10/11/12 记录于 `40`/台账。
+## 15. Round 14：0.70.1 补丁（发布后 npm Web 真机 QA 缺陷修复 + npm 元数据/README）
+
+**QA 来源（0.70.0 发布后 fresh registry 真机）**：`r13/qa-model/REPORT.md`（mock 模型真机，27 回合/55 请求）发现 **D1 P1** + D2/D3 P2；`r13/qa/REPORT.md`（全新 registry home + Edge 真机，54 截图）发现 **QA-01..06 P2** + QA-07..11 P3；P0=0、P1=1（已修）。
+
+**修复（本补丁）**：
+- **D1（P1）模型删除→恢复后状态不一致**：根因 `usage.state` 镜像只在模型工具 delete 写 `markArchived`，restore 不更新；`skills.detail` 直接读该镜像。修：`usage-service` 对 **live 技能**以活树为准（读时 `active/null`，非 live 保持 stored 语义）；`skills.detail` 对 live 技能返回 `active/null`；`skills.restore` 落 `usage.markRestored`（`runtime.ts` 接线）；新增 usage live-tree 与 routes delete→restore→detail 回归测试。
+- **D2（P2）模型工具 typed error 丢 params**：`rows/row-kit.ts` `registerToolSafely` 包装 `execute`，把 `EvolutionError` 渲染为 `[CODE] 人类文案/（params）`（平台 `toolErrorResult` 只读 message）；`[PLAN_INVALID] (reason=summary-required)`、`[SKILL_INVALID] SKILL.md… (field=frontmatter)` 等；+测试。
+- **D3（P2）`maintenance_probe dedup_group` 空输出**：`health-probe` 无重复组时返回 `no duplicate groups in library`；`maintenance.ts` render 空 detail 兜底 `no detail for signal …`；+测试。
+- **QA-01 技能空态假命令**：`skills.emptyHint` 8 语改为 `/evolution skills health` / 详情入口（不再提示不存在的 `/evolution skills`）。
+- **QA-02 复核空态显示当前时间**：`views/review.ts` 只用 `state.lastAt`；无记录显示「还没有运行过复核」。
+- **QA-03 维护交接丢弃 prompt**：`views/maintenance.ts` 读取 `maintenance.handoff` 返回的 `prompt` 并展示（`maintenance.handoff.prompt` 8 语）。
+- **QA-04 可选数字字段空值误报**：`settings/params.ts` 空数字=unset（`saveOps` → `unset` op），`invalidReason` 空串合法；`curator.healthSoftBodyChars` 不再常驻「需要一个数字」；测试更新。
+- **QA-05 zh 英文残留**：新增 `client/localize-server.ts`；诊断 facts/runtime（`server.diagEntries/hostVersionUnknown/lockHeld/rowsDeclared/dirtyPaths`）、健康/维护探针 `usage window status missing`、记忆 `empty`/`canonical`、整理 `lastSummary run: …` 均 8 语本地化；+测试。
+- **QA-07/08/09**：整理「运行次数」label 不再重复（`curator.runCountLabel`）；run 成功提示改为「结果见下方本次整理结果与运行记录」；健康 `health.complete` 仅在无筛选/搜索时显示（去掉双句）。
+- **QA-06 peer 警告（非回归）**：`pnpm peers check` 缺 `@deepseek-ai/cordis ~4.2.0`（由 `dsh-atomic-write`/`dsh-error` 声明），DSH profile `autoInstallPeers:false` 所致；**1.0.0 与旧 0.69.1 安装日志同样出现**（`g5-realhost/logs/all-add.log`），不影响 boot/运行/迁移；已在 `-all` README 说明，不新增 cordis 依赖（避免与宿主双份）。
+- **npm 元数据/README 修复（0.70.0 npm 页问题）**：`prepare-release` 给 scoped 包写 `repository=git+https://github.com/lmzhen/dsh-evolution.git`、`homepage`、`bugs`（0.70.0 误留 `deepseek-ai/deepseek-harness`）；`audit` 与 G08 `verify-release-artifacts` 新增 URL/homepage/bugs 校验；三包各加 `README.md` 并纳入 `files`（0.70.0 npm 页无 README）。
+- **版本**：0.70.1（4 个 package.json、`FAMILY_VERSION`、`TOOL_VERSION`、`toolVersion`、`RELEASE_VERSION`、expiry target 0.70.1、验证默认 tag `v0.70.1`、G05 版本正则、docs/scripts 示例）；expiry 窗口保持 0.70.1 < 0.71.0 < 0.72.0。
+- **QA-10/11（平台侧观察）**：新 home 首次 `401 /api/models/catalog`（未登录/无模型，平台侧）；引导弹窗约 10s 后弹出可盖工作台（平台侧）——不属家族缺陷，记录。
+- **测试/重建/发布**：tests 见 §15 末（新增 D1/D2/D3/QA 回归）；重建 dist `lmzhen-dsh-evolution-0.70.1.tgz` 等（新 sha/bytes 见 `r14/` 与 `release-evidence`）；fresh registry 0.70.1 安装+Web 复验（QA 缺陷回归 + 既有 10 视图/设置/审批/迁移）；measured/tag `v0.70.1`（本地）、G09/G11/G12、全量 `run-gates` 12/12；`40` 报告记 0.70.0 首发，`41` 报告记 0.70.1 补丁。
+

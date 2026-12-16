@@ -13,13 +13,13 @@ import { useSeat } from '../ui/hooks.ts'
 import { Badge, Card, NoticeLine, ViewHead } from '../ui/primitives.ts'
 import {
   PARAM_CARDS, controlText, effectiveValue, fieldGroupTitle, fieldHelp, fieldTitle, fieldUnit, groupCards,
-  invalidReason, isOverridden, parseFor, peerOf, selectChoices, setOp, unsetOp,
+  invalidReason, isOverridden, peerOf, saveOps, selectChoices, unsetOp,
   type ParamCard, type ParamField, type SettingsGroup,
 } from '../settings/params.ts'
 import { DiagnosticsCard } from './diagnostics.ts'
 
 /** Version and product bundle shown on the settings page and the plugin detail row (F6; rewritten by prepare-release). */
-export const FAMILY_VERSION = '0.70.0'
+export const FAMILY_VERSION = '0.70.1'
 export const PRODUCT_BUNDLE = '@deepseek-ai/dsh-evolution-all'
 
 const GROUP_KEYS: Readonly<Record<SettingsGroup, 'settings.group.write' | 'settings.group.organize' | 'settings.group.memory'>> = {
@@ -103,7 +103,7 @@ function FieldRow(props: FieldRowProps): ReactNode {
     setBusy(kind)
     props.onNotice(null)
     try {
-      const ops = kind === 'save' ? [setOp(field, parseFor(field.control, override ?? text))] : [unsetOp(field)]
+      const ops = kind === 'save' ? saveOps(field, override ?? text) : [unsetOp(field)]
       await form.mutate(ops, snapshot.revision)
       setDraft(undefined)
       props.onNotice({ tone: 'ok', text: kind === 'save' ? t('settings.saved') : t('settings.resetDone') })

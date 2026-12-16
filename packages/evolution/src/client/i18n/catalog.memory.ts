@@ -45,6 +45,8 @@ export const memoryRows = {
   'memory.history.other': { zh: '写入', en: 'Write', ja: '書き込み', es: 'Escritura', fr: 'Écriture', de: 'Schreiben', ru: 'Запись', pt: 'Gravação' },
   'memory.history.note': { zh: '说明：{note}', en: 'Note: {note}', ja: 'メモ：{note}', es: 'Nota: {note}', fr: 'Note : {note}', de: 'Notiz: {note}', ru: 'Примечание: {note}', pt: 'Nota: {note}' },
   'memory.unavailable': { zh: '记忆服务不可用；可能记忆功能没有启用。', en: 'Memory isn’t available; the memory feature may be disabled.', ja: 'メモリサービスを利用できません。メモリ機能が無効になっている可能性があります。', es: 'La memoria no está disponible; puede que la función de memoria esté desactivada.', fr: 'La mémoire n’est pas disponible ; la fonction mémoire est peut-être désactivée.', de: 'Das Gedächtnis ist nicht verfügbar; die Gedächtnisfunktion ist möglicherweise deaktiviert.', ru: 'Память недоступна; возможно, функция памяти отключена.', pt: 'A memória não está disponível; o recurso de memória pode estar desativado.' },
+  'memory.state.empty': { zh: "空", en: "Empty", ja: "空", es: "Vacío", fr: "Vide", de: "Leer", ru: "Пусто", pt: "Vazio" },
+  'memory.state.canonical': { zh: "规范", en: "Canonical", ja: "標準", es: "Canónico", fr: "Canonique", de: "Kanonisch", ru: "Каноническое", pt: "Canônico" },
 } as const satisfies Record<string, Localized>
 
 export const reviewRows = {

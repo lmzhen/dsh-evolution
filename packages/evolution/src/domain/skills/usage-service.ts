@@ -103,6 +103,15 @@ function mirrorCount(viewCount: number): number {
   return Number.isInteger(viewCount) && viewCount >= 0 && viewCount <= Number.MAX_SAFE_INTEGER ? viewCount : 0
 }
 
+/** Live skill ids (materialized `kind=skill` paths); the authoritative set for archive state. */
+function liveSkillIds(reader: HomeReader): Set<string> {
+  const ids = new Set<string>()
+  for (const row of reader.listPaths({ kind: 'skill' })) {
+    if (typeof row.skillId === 'string' && row.skillId !== '') ids.add(row.skillId)
+  }
+  return ids
+}
+
 /** Latest `skill.archive` tx at for a skill that currently has live archive rows (archived_at fallback). */
 function archiveTxIso(reader: HomeReader, skillId: string): string | null {
   let best: number | null = null
@@ -199,6 +208,15 @@ export class UsageService {
     const pair = groupUsageRows(reader.getUsage({ prefix: 'skill:' })).get(skillId)
     const row = pair?.all ?? pair?.legacy ?? null
     const record = normalizeUsageRecord(row?.meta, nowMs)
+    // The live skill tree is the source of truth for archive state: a record can only be
+    // `archived` while the skill is not live. Archive/restore plans do not rewrite usage
+    // (curator/scan.ts reconciles its own copy; usage.markRestored is the explicit mirror
+    // transition), so a live skill with a stale archived mirror must read as active.
+    if (liveSkillIds(reader).has(skillId)) {
+      record.state = 'active'
+      record.archived_at = null
+      return record
+    }
     if (record.archived_at === null) {
       const iso = archiveTxIso(reader, skillId)
       if (iso !== null) record.archived_at = iso
@@ -208,10 +226,17 @@ export class UsageService {
 
   #usageMap(reader: HomeReader, resolveArchive: boolean, nowMs: number): UsageMap {
     const out: UsageMap = new Map()
+    const live = liveSkillIds(reader)
     for (const [skillId, pair] of groupUsageRows(reader.getUsage({ prefix: 'skill:' }))) {
       const row = pair.all ?? pair.legacy
       if (row === undefined) continue
       const record = normalizeUsageRecord(row.meta, nowMs)
+      if (live.has(skillId)) {
+        record.state = 'active'
+        record.archived_at = null
+        out.set(skillId, record)
+        continue
+      }
       if (resolveArchive && record.archived_at === null) {
         const iso = archiveTxIso(reader, skillId)
         if (iso !== null) record.archived_at = iso

@@ -1,6 +1,6 @@
 # 0.70.0 发布 Runbook（G6 门槛与操作顺序）
 
-本页是 **G6 发布阶段**的作业单：把已经通过 G01–G07 与 G5 真机验收的 1.0 树，按顺序推进到 tag、npm 发布、fresh registry 安装与 G08–G12 全绿。**当前状态（2026-12-16 发布后）**：用户决定版本 **0.70.0**（DCR-BUILD-11；架构代称仍 1.0）并批准发布；0.70.0 三包已发布到 npm（用户 `npm login` 后 CLI 直发；PUT 202 异步；字节与 dist 一致；无 provenance）；fresh registry 验收 PASS（`r12/registry/REPORT.md`）；`G01–G12 全绿`（`run-gates` 12/12 PASS）；本地 annotated tag `v0.70.0` 指向 Round 12 evidence commit（**未 push**）；`release-evidence.json` 在 lab `r12/release-evidence.json`（不进 tag）；后续版本建议补 1.0 `.github/workflows/release.yml` 走 OIDC/CI（R12-8）。
+本页是 **G6 发布阶段**的作业单：把已经通过 G01–G07 与 G5 真机验收的 1.0 树，按顺序推进到 tag、npm 发布、fresh registry 安装与 G08–G12 全绿。**当前状态（2026-12-16 发布后）**：用户决定版本 **0.70.0**（DCR-BUILD-11；架构代称仍 1.0）并批准发布；**0.70.0 首次发布 + 0.70.1 补丁（QA 缺陷修复、npm 元数据/README）** 均已发布到 npm（用户 `npm login` 后 CLI 直发；PUT 202 异步；字节与 dist 一致；无 provenance）；fresh registry 验收 PASS；`G01–G12 全绿`（`run-gates` 12/12 PASS）；本地 annotated tag `v0.70.1` 指向 Round 14 evidence commit（**未 push**）；`release-evidence.json` 在 lab `r14/release-evidence.json`（不进 tag）；后续版本建议补 1.0 `.github/workflows/release.yml` 走 OIDC/CI（R12-8）。
 
 当前基线（Round 11）：代码 `816790d2d`（= `ec262235a` + P1 工具 schema 修复 `e64d21f0d` + `registerToolSafely` 补强；**measured commit 以 `review-receipt.json` 的 `tree` 与 tag 测量记录为准**）；测试 518/518（Node 24.22.3 与 26.4.0）；G01–G07 PASS；G08 对 post-DCR dist PASS；独立复核 `36`（P0=0/P1=0）；G5 真机验收 PASS（`g5-realhost/REPORT.md`）；旧 0.69.1 线冻结在 `9801ee2de`（只读，未改）。
 
@@ -8,8 +8,8 @@
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| 用户批准 | **已批并已发布** | 用户 2026-12-16 选择“改为 0.70.0 后再发布”；经用户 `npm login`（web/2FA）后已发布 0.70.0 三包（runtime→all→host）；最新 CLI 直发无 provenance，后续走 CI（R12-8） |
-| 最终树 | **measured `07e4d4c7a`；tag `v0.70.0` → Round 12 final evidence commit** | `measuredCommit=07e4d4c7a4bd4f335d2aa8f088c8aa3b30890898`（tree `45071135d475845f1e87a4fbf923164e71543932`；= `119f8d6b6` + R12 发布后文档）；tag commit 仅多出 `evidence/review-receipt.json` + `evidence/host-readings.json`（本地 tag，未 push；`git rev-parse v0.70.0` 为准）；release-evidence 在 lab 不进 tag |
+| 用户批准 | **已批并已发布（0.70.0 + 0.70.1）** | 用户 2026-12-16 选择“改为 0.70.0 后再发布”；经用户 `npm login`（web/2FA）后发布 0.70.0 三包；随后 0.70.1 补丁修复 QA 缺陷并发布；直发无 provenance，后续走 CI（R12-8） |
+| 最终树 | **measured 以 `review-receipt.json`/`git rev-parse v0.70.1` 为准（Round 14）** | tag commit 仅多出 `evidence/review-receipt.json` + `evidence/host-readings.json`（本地 tag，未 push）；release-evidence 在 lab 不进 tag；历史 0.70.0：measured `07e4d4c7a`、tag `v0.70.0` |
 | 测试/门禁 | 绿 | `node --test "packages/evolution/tests/**/*.test.ts"` **521/521** 双 Node（74 specs）；overlay `tsc -b --force` exit 0；**G01–G12 全 PASS（12/12）** |
 | 独立复核 | 已签（post-publish） | `36`–`40`（`40-round12-release-record.md`）；`review-receipt.json`（7 轴 **12 items**，reviewer≠authors；release 轴 post-publish pass；tree=measured） |
 | 平台线 | 0.3.0-rc.2 | `platform-line.json`；`engines.node ^24.22.3 || >=26.4.0`（DCR-BUILD-10）、`engines.dsh 0.3.0-rc.2` |
@@ -22,7 +22,7 @@
 ```powershell
 # 例：D:\dsh\_lab\evolution-1.0\gates2\g4-1\refresh-overlay.mjs <measuredCommit>
 node packages/evolution/scripts/build-lib.mjs --root <overlay> --force
-node packages/evolution/scripts/prepare-release.mjs --scope '@lmzhen' --version 0.70.0 --root <overlay>
+node packages/evolution/scripts/prepare-release.mjs --scope '@lmzhen' --version 0.70.1 --root <overlay>
 ```
 
 产物在 `<overlay>/packages/evolution/dist/`：3 个 tarball + `manifest.json` + `publish-order.json`；`audit.violations` 必须为 0。当前 Round 11 参考产物（`816790d2d`）：runtime **930,988 B**（sha `03b1a00c28905aa81e7325e04d73b4fce97c0faa730f3ca2f24fbe37299fa421`）、all **2,745 B**、host **2,686 B**；`@deepseek-ai/dsh-error 0.3.0-rc.2` 与 `@deepseek-ai/schemastery ^3.20.0` 已写入依赖，`@lmzhen/dsh-evolution` 的 `lib/client.js` 约 663 KB，patch 行数 all 12（1 bare）/host 8（0 bare）。发布前以最终 `measuredCommit` 重新构建并记录实际 sha256/bytes。
@@ -51,7 +51,7 @@ node packages/scripts/verify-tag-evidence.mjs --root <tree> --tag v0.70.0 --repo
 
 ```powershell
 # 逐包 npm view / npm pack 与本地 dist 字节比对；G09 同时核对 fresh profile 记录
-node packages/scripts/verify-published.mjs --root <tree> --version 0.70.0 --dist <dist> `
+node packages/scripts/verify-published.mjs --root <tree> --version 0.70.1 --dist <dist> `
   --registry-url <registry> --fresh-evidence <fresh-profile-evidence.json>
 ```
 
@@ -85,7 +85,7 @@ Receipt 形状：`{reviewer, authors[], independent:true, date, verdict:"pass", 
 node packages/scripts/run-gates.mjs --root <tree> --typescript <rc2-typescript> `
   --dist <dist> --evidence <release-evidence.json> --tag v0.70.0 --receipt <review-receipt.json> `
   --tag-receipt <review-receipt.json> --readings <host-readings.json> --repo <tree> `
-  --registry-url <registry> --fresh-evidence <fresh-evidence.json> --version 0.70.0 --json
+  --registry-url <registry> --fresh-evidence <fresh-evidence.json> --version 0.70.1 --json
 # 期望：12/12 implemented PASS，exit 0；tests 518/518；doc-links PASS；G08–G12 全部真实输入（非 rehearsal）
 ```
 

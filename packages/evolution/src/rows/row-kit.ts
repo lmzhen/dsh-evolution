@@ -13,6 +13,7 @@ import type { ConfirmPort } from '../domain/policy/confirm.ts'
 import type { ConfigPort, DiagnosticsSink, DomainConfigSnapshot, DomainHost } from '../domain/policy/ports.ts'
 import type { HomeKernel } from '../kernel/home.ts'
 import type { HomePaths } from '../shared/paths.ts'
+import { isEvolutionError } from '../shared/errors.ts'
 
 /** Public Cordis Context surface used by rows (no Cordis import; see module doc). */
 export interface RowContext {
@@ -125,10 +126,53 @@ export const unavailableConfirmPort: ConfirmPort = { ask: async () => 'unavailab
  * error (visible in doctor/diagnostics), and only attaches the returned disposer to the scope.
  */
 export interface ToolRegisterScope { effect?(execute: () => (() => void) | void): unknown }
+
+/**
+ * Model-facing text for a family typed error. rc.2 `toolErrorResult` renders only `error.message`,
+ * and its `errorInfo` recognizes only platform `HarnessError`s; a family `EvolutionError` whose
+ * default message is the bare code would hide `params` (`reason`, `field`, `limit`, `skillId`, …)
+ * from the model, which then cannot self-correct (and the session log loses the reason).
+ * Keep the code first, then any human message, then primitive params.
+ */
+export function modelToolErrorText(error: { code: string; message: string; params?: Record<string, unknown> }): string {
+  const code = error.code
+  const message = typeof error.message === 'string' ? error.message.trim() : ''
+  const human = message !== '' && message !== code ? message : ''
+  const parts: string[] = []
+  for (const [key, value] of Object.entries(error.params ?? {})) {
+    if (typeof value === 'string') parts.push(`${key}=${value.replace(/\s+/g, ' ').slice(0, 120)}`)
+    else if (typeof value === 'number' || typeof value === 'boolean') parts.push(`${key}=${String(value)}`)
+  }
+  return `[${code}]${human === '' ? '' : ` ${human}`}${parts.length === 0 ? '' : ` (${parts.join(', ')})`}`
+}
+
+/** Wrap a tool's `execute` so thrown EvolutionErrors expose code+params through the model-visible message. */
+function wrapModelToolErrors<T>(tool: T): T {
+  if (tool === null || typeof tool !== 'object') return tool
+  const record = tool as { execute?: unknown }
+  if (typeof record.execute !== 'function') return tool
+  const original = record.execute as (...args: unknown[]) => unknown
+  const wrapped = {
+    ...(tool as Record<string, unknown>),
+    execute: async (...args: unknown[]) => {
+      try {
+        return await original(...args)
+      } catch (error) {
+        if (isEvolutionError(error)) {
+          const text = modelToolErrorText(error)
+          if (text !== error.message) error.message = text
+        }
+        throw error
+      }
+    },
+  }
+  return wrapped as T
+}
+
 export function registerToolSafely<T>(scope: ToolRegisterScope, diagnostics: DiagnosticsSink | undefined, name: string, create: () => T, register: (tool: T) => (() => void) | void): void {
   let dispose: (() => void) | void
   try {
-    dispose = register(create())
+    dispose = register(wrapModelToolErrors(create()))
   } catch (err) {
     diagnostics?.record('rows', { code: 'tool.register-failed', detail: `${name}: ${err instanceof Error ? err.message : String(err)}` })
     return

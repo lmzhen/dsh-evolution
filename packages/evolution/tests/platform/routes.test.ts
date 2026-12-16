@@ -391,9 +391,22 @@ test('G1b write ops over routes: pin/unpin/archive/restore, undo input validatio
     assert.ok(typeof archived.message === 'string')
     assert.equal(skillsOf(host).read('demo'), null)
     assert.equal(errorOf(await command(ctx, 'skills.restore', { name: 'missing' })).code, 'ARCHIVE_MISSING')
+    // P1 regression: the model `skill_manage delete` path writes a usage mirror state=archived.
+    // A later restore must reset that mirror and `skills.detail` (live tree truth) must report active.
+    await host.home.state({
+      kind: 'usage.bump',
+      actor: { type: 'system' },
+      usage: [{ key: 'skill:demo', window: 'all', count: 0, meta: { state: 'archived', archived_at: '2026-12-16T00:00:00.000Z', created_at: '2026-12-01T00:00:00.000Z' } }],
+    })
     const restored = dataOf<{ message: string; txId?: string }>(await command(ctx, 'skills.restore', { name: 'demo' }))
     assert.ok(typeof restored.txId === 'string')
     assert.ok(skillsOf(host).read('demo')?.includes('Body two.'))
+    const restoredDetail = dataOf<{ state?: string; archivedAt?: number | null }>(await query(ctx, 'skills.detail', { name: 'demo' }))
+    assert.equal(restoredDetail.state, 'active')
+    assert.equal(restoredDetail.archivedAt, null)
+    const mirror = host.home.read((reader) => reader.getUsage({ prefix: 'skill:' }).find((row) => row.key === 'skill:demo')?.meta as { state?: string; archived_at?: string | null } | undefined)
+    assert.equal(mirror?.state, 'active')
+    assert.equal(mirror?.archived_at, null)
 
     // undo: v=0 / non-integer / mutex / unknown version / missing skill
     assert.equal(errorOf(await command(ctx, 'history.undo', { name: 'demo', v: 0 })).code, 'BAD_REQUEST')

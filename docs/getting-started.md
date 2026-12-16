@@ -31,7 +31,7 @@ pnpm install
 # 3) 构建三包：gen → tsc -b → tsdown → 客户端 bundle
 node <overlay>/packages/evolution/scripts/build-lib.mjs --root <overlay>
 # 4) 生成三份 tarball（审计 payload/exports/行数/scope）
-node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.70.0 --root <overlay>
+node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.70.1 --root <overlay>
 ```
 
 `prepare-release` 在 `packages/evolution/dist/` 下产出 `evolution`、`evolution-all`、`evolution-host` 三份 `.tgz` 与 `manifest.json`、`publish-order.json`，同时把包名、依赖、patch 行名、`engines.dsh` 改写成发布形态。
@@ -41,8 +41,8 @@ node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --
 ```powershell
 # 隔离环境；不要指向真实 home
 $env:DSH_HOME = "<fresh-home>"
-dsh plugin --profile <profile> add file:<path>/evolution-0.70.0.tgz
-dsh plugin --profile <profile> add file:<path>/dsh-evolution-all-0.70.0.tgz
+dsh plugin --profile <profile> add file:<path>/evolution-0.70.1.tgz
+dsh plugin --profile <profile> add file:<path>/dsh-evolution-all-0.70.1.tgz
 dsh plugin --profile <profile> --dump-config
 ```
 
@@ -50,7 +50,7 @@ dsh plugin --profile <profile> --dump-config
 
 ### 2.2 发布之后
 
-0.70.0 已发布到 registry：按仓库常规方式在目标 profile 安装 `@lmzhen/dsh-evolution-all@0.70.0` 或 `@lmzhen/dsh-evolution-host@0.70.0`，重启宿主。fresh registry profile 的安装验证（G09）已通过，步骤与证据见 [developer/verification.md](developer/verification.md) §14。
+0.70.1 已发布到 registry：按仓库常规方式在目标 profile 安装 `@lmzhen/dsh-evolution-all` 或 `@lmzhen/dsh-evolution-host`（最新版 0.70.1），重启宿主。fresh registry profile 的安装验证（G09）已通过，步骤与证据见 [developer/verification.md](developer/verification.md) §14。
 
 ### 2.3 从 0.69.1 升级
 

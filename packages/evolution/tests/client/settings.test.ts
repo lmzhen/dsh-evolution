@@ -11,7 +11,7 @@ import { CATALOG, LOCALES, hasMessage } from '../../src/client/i18n/index.ts'
 import { PARAM_COPY, fieldHint, fieldLabel, groupLabel, unitLabel, valueLabel } from '../../src/client/settings/param-copy.ts'
 import {
   E3_FIELDS, PARAM_CARDS, SETTINGS_GROUP_ORDER, cardOf, controlText, effectiveValue, fieldGroupTitle, fieldHelp,
-  fieldKeyOf, fieldTitle, fieldUnit, groupCards, invalidReason, isOverridden, parseFor, peerOf, selectChoices,
+  fieldKeyOf, fieldTitle, fieldUnit, groupCards, invalidReason, isOverridden, parseFor, peerOf, saveOps, selectChoices,
   setOp, unsetOp, type ParamField,
 } from '../../src/client/settings/params.ts'
 import { makeT } from '../../src/client/i18n/index.ts'
@@ -108,11 +108,20 @@ test('settings: the one relation (archiveAfterDays >= staleAfterDays) is declare
   assert.equal(peerOf(curator, curator.fields.find(entry => entry.key === 'llmReview')!), undefined)
 })
 
-test('settings: validation refuses empty/non-numeric numbers, out-of-set selects and a violation of the relation', () => {
+test('settings: empty number text is "no override" (unset), non-numeric numbers/selects/relation are refused', () => {
   const curator = cardOf('curator')!
   const archive = curator.fields.find(entry => entry.key === 'archiveAfterDays')!
   const stale = curator.fields.find(entry => entry.key === 'staleAfterDays')!
-  assert.equal(invalidReason('en', t, archive, '', undefined, undefined), t('settings.invalidNumber'))
+  // QA-04: optional number fields (e.g. curator.healthSoftBodyChars) start empty; empty is valid and
+  // saving it removes the override instead of sending the string '' to the host.
+  assert.equal(invalidReason('en', t, archive, '', undefined, undefined), null)
+  assert.deepEqual(saveOps(archive, ''), [unsetOp(archive)])
+  assert.deepEqual(saveOps(archive, ' 30 '), [setOp(archive, 30)])
+  assert.deepEqual(saveOps(stale, '45'), [setOp(stale, 45)])
+  const optional = curator.fields.find(entry => entry.key === 'healthSoftBodyChars')!
+  assert.equal(controlText(effectiveValue({ value: {}, base: {} }, optional)), '')
+  assert.equal(invalidReason('en', t, optional, '', undefined, undefined), null)
+  assert.equal(invalidReason('en', t, optional, 'abc', undefined, undefined), t('settings.invalidNumber'))
   assert.equal(invalidReason('en', t, archive, 'abc', undefined, undefined), t('settings.invalidNumber'))
   assert.equal(invalidReason('en', t, archive, '30', '45', stale), t('settings.invalidAtLeast', { n: 45, unit: fieldUnit('en', archive), field: fieldTitle('en', stale) }))
   assert.equal(invalidReason('en', t, archive, '45', '45', stale), null)

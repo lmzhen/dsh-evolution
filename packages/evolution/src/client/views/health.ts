@@ -8,6 +8,7 @@ import { createElement, useState, type ReactNode } from 'react'
 import { normalizeHealth, PROBE_SIGNALS, type HealthFindingView, type HealthRowView, type HealthSignalView, type HealthView as HealthModel } from '../adapters-pages.ts'
 import type { ViewFace } from '../context.ts'
 import { formatDateTime } from '../format.ts'
+import { localizeHealthDetail } from '../localize-server.ts'
 import { translate, type MessageKey } from '../i18n/index.ts'
 import { useResource } from '../ui/hooks.ts'
 import { Badge, Card, FailureBlock, Spinner, ViewHead, humanizeKey, statusTone, statusWord, tryKey, type Tone } from '../ui/primitives.ts'
@@ -183,7 +184,7 @@ function SignalsCard(props: { readonly face: ViewFace; readonly signals: readonl
           createElement('td', null, t(('health.signal.' + signal.name) as MessageKey)),
           createElement('td', null, createElement(Badge, { tone: signalTone(signal) }, signalWord(face, signal))),
           createElement('td', null, signal.count === undefined ? '—' : String(signal.count)),
-          createElement('td', null, signal.detail ?? '—'),
+          createElement('td', null, signal.detail === undefined ? '—' : localizeHealthDetail(face.lang, signal.detail)),
         ))),
       )
       : createElement('p', { className: 'evo-muted' }, t('health.signals.empty')),
@@ -264,7 +265,9 @@ export function HealthView(props: { readonly face: ViewFace }): ReactNode {
       createElement(ScanLine, { face, view }),
       counts.unreadable > 0 ? createElement('p', { className: 'evo-muted evo-small' }, t('health.unreadable.hint')) : null,
       createElement(VerdictTiles, { face, counts, filter, onFilter: setFilter }),
-      attentionTotal === 0 && counts.unreadable === 0 && view.rows.length > 0
+      // QA-09: the "nothing needs attention" banner is the all-skills verdict; with an active
+      // filter/query the filtered empty state already explains the empty list (no double sentence).
+      attentionTotal === 0 && counts.unreadable === 0 && view.rows.length > 0 && filter === 'all' && query === ''
         ? createElement('p', { className: 'evo-ok-line' }, t('health.complete'))
         : null,
       createElement(RowsCard, { face, view, filter, query, onQuery: setQuery }),

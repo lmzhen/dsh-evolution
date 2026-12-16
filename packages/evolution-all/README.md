@@ -1,0 +1,49 @@
+# @lmzhen/dsh-evolution-all
+
+DeepSeek Harness 的 Evolution 1.0 **完整安装 bundle**：`@lmzhen/dsh-evolution` 运行时 + 10 个能力行 + 客户端工作台（共 **12 装载行**，1 个 bare root）。默认安装选本包。
+
+> 当前发布版本：0.70.1（npm `latest`）。与 `@lmzhen/dsh-evolution-host` 互斥：先卸 `all` 再装 `host`。
+
+## 安装
+
+```bash
+dsh plugin --profile web add @lmzhen/dsh-evolution-all
+# 重启宿主后，Web 端侧栏出现「能力进化」工作台；设置页出现 7 张家族卡片（44 字段 + 诊断）
+```
+
+- 装载行（12）：`runtime`、`memory`、`skills`、`skill-authoring`、`skill-search`、`skill-health`、`review`、`evolution-approval`、`curator`、`merge`、`maintenance`、`ui`（bare root）。
+- 依赖：`@lmzhen/dsh-evolution`（同版本）+ 平台 `@deepseek-ai/dsh-*` peer（先装/更新 DSH 平台线 `0.3.0-rc.2`）。
+- 要求：Node `^24.22.3 || >=26.4.0`。
+
+## 能做什么
+
+- **工作台（10 视图）**：总览、技能、记忆、复核、审批、合并、整理、维护、健康、诊断；支持 8 语（zh/en/ja/es/fr/de/ru/pt）与 1440/1024/390 布局。
+- **写入与审批**：单一写路径 `TxPlan → apply`；审批开启时写入落待批 Proposal；`/graph edit`、`/evolution approval`、`/graph delete` / `skill restore` 等命令与工作台操作等价。
+- **模型工具（37 个平台工具中的 5 个家族工具）**：`memory`、`skill_manage`、`skill_search`、`maintenance_probe`、`merge_stage`。
+- **合并 / 整理 / 维护**：`/evolution merge`、`/evolution curator run`、`/evolution maintain`（`--timeout/status/report/handoff/--facts`）与 `maintenance_probe` 13 信号。
+- **迁移**：`node <profile>/node_modules/@lmzhen/dsh-evolution/lib/migrate.js home --dry-run|--commit`；旧 0.69.1 home 先迁移再用；`legacy-0.69/` 只读保留，迁移器 sunset 0.72.0。
+
+## 配置与安全
+
+- 设置页 7 张家族卡片：`evolution-approval`、`merge`、`skill-authoring`、`curator`、`maintenance`、`review`、`memory`（44 声明字段、E3 元数据、诊断卡）。
+- 审批默认关闭（`evolution-approval.enabled=false`）；开启后技能/记忆写入（含模型工具）先落待批 Proposal。合并在 `merge` 卡片有独立审批/写入控制。
+- 写/回滚：`/evolution history`、`/evolution undo`、`/graph edit|delete`、`skill restore`；`rollback` 针对迁移备份。
+
+## 边界（诚实说明）
+
+- 未接平台端口的能力会返回明确 typed 错误/说明，不会伪造：`/evolution learn|review`（NOT_IMPLEMENTED）、merge 作者/决策真写（`NEEDS_LIVE_SESSION`）、curator 自动定时器与破坏性写（首模型会话补验）、AuxModel 复核/提名、记忆自动注入、maintenance handoff 注入会话等。
+- 桌面端未做真机验收（用户 2026-11-18 Web-only 口径 waived，DCR-G6-1）；Web 端已通过 fresh registry 真机验收（all 12 行 / host 8 行、10/10 视图、7 卡 44 字段、8 语、审批真写、迁移 dry-run/commit/rollback/re-commit）。
+- 详细边界与证据见仓库 `docs/features.md`、`docs/developer/verification.md`（§14）、`docs/developer/release-runbook.md`。
+
+## 仓库与问题
+
+- 源码/文档：<https://github.com/lmzhen/dsh-evolution>
+- 问题反馈：<https://github.com/lmzhen/dsh-evolution/issues>
+
+## License
+
+MIT
+
+## 安装提示
+
+- 若 `dsh plugin add` 输出 `[WARN] Issues with peer dependencies found` / `missing peer @deepseek-ai/cordis`：这是 DSH profile（`autoInstallPeers: false`）与平台包 `@deepseek-ai/dsh-atomic-write`/`@deepseek-ai/dsh-error` 的 `@deepseek-ai/cordis ~4.2.0` peer 的既有平台现象（1.0.0 与旧 0.69.1 安装日志同样出现），不影响启动/运行/迁移；运行 `pnpm peers check` 可见详情。

@@ -7,12 +7,12 @@
  * publish-order.json. Optional `--evidence <release-evidence.json>` binds the manifest to the
  * release evidence packages. Optional `--json-out <path>`.
  *
- * Checks: exactly 3 tarballs (`@lmzhen/dsh-evolution`, `-all`, `-host` 0.70.0) + no old family
+ * Checks: exactly 3 tarballs (`@lmzhen/dsh-evolution`, `-all`, `-host` 0.70.1) + no old family
  * tarballs; manifest scope/version/platformLine/audit.violations===0/publishOrder; publish-order.json
  * order; per tarball: sha256 + size match manifest, tar listing (no dirs/dupes/forbidden payload,
  * file count, all/host exactly 12 files), extracted package.json (name/version/engines.dsh/
  * engines.node/repository.directory/exports/files/deps: no `workspace:`, no old 19 packages/old
- * names, all/host depend on `@lmzhen/dsh-evolution` 0.70.0), 8 locales valid JSON, base dsh.client +
+ * names, all/host depend on `@lmzhen/dsh-evolution` 0.70.1), 8 locales valid JSON, base dsh.client +
  * `lib/client.js` `window.__ModuleLoader__.load(` envelope + 14 export targets, all=12/host=8 patch
  * rows in canonical order with bare-root count 1/0 and the separate `cordis.patch.yml`.
  *
@@ -36,8 +36,8 @@ const EXPORTS_BY_KIND = {
   bundle: ['.', './cordis.patch.yml', './locale/*.json', './package.json'],
 }
 const FILES_BY_KIND = {
-  base: ['lib/*.js', 'lib/rows/*.js', 'lib/types/**/*.d.ts', 'locale/*.json'],
-  bundle: ['lib/*.js', 'lib/types/**/*.d.ts', 'cordis.patch.yml', 'locale/*.json'],
+  base: ['README.md', 'lib/*.js', 'lib/rows/*.js', 'lib/types/**/*.d.ts', 'locale/*.json'],
+  bundle: ['README.md', 'lib/*.js', 'lib/types/**/*.d.ts', 'cordis.patch.yml', 'locale/*.json'],
 }
 
 function rowNames(rows) {
@@ -93,6 +93,9 @@ function checkPackageJson(m, pkg, relSet, add, out, ctx, pkgDir) {
   if (m.name !== pkg.name) add('TARBALL_NAME', where, `package name ${String(m.name)} != ${pkg.name}`)
   if (m.version !== RELEASE_VERSION) add('TARBALL_VERSION', where, `package version ${String(m.version)} != ${RELEASE_VERSION}`)
   if (m.repository?.directory !== `packages/${pkg.dir}`) add('TARBALL_REPOSITORY', where, `repository.directory ${String(m.repository?.directory)} != packages/${pkg.dir}`)
+  if (m.repository?.url !== 'git+https://github.com/lmzhen/dsh-evolution.git') add('TARBALL_REPOSITORY', where, `repository.url ${String(m.repository?.url)} must be the lmzhen mirror`)
+  if (m.homepage !== 'https://github.com/lmzhen/dsh-evolution#readme') add('TARBALL_REPOSITORY', where, `homepage ${String(m.homepage)} must be the lmzhen mirror`)
+  if (m.bugs?.url !== 'https://github.com/lmzhen/dsh-evolution/issues') add('TARBALL_REPOSITORY', where, `bugs.url ${String(m.bugs?.url)} must be the lmzhen mirror`)
   if (m.engines?.dsh !== (platform?.version ?? m.engines?.dsh)) add('TARBALL_ENGINES_DSH', where, `engines.dsh ${String(m.engines?.dsh)} != platform line ${String(platform?.version)}`)
   if (m.engines?.node !== expectedEngine) add('TARBALL_ENGINES_NODE', where, `engines.node ${String(m.engines?.node)} != expected ${expectedEngine}`)
   if (typeof m.repository?.directory !== 'string') add('TARBALL_REPOSITORY', where, 'repository.directory missing')
@@ -270,8 +273,8 @@ function main() {
         row.bareRoots = info.bareRoots
         row.ok = violations.length === before
         if (pkg.bundle) {
-          const expectedCount = 12
-          if (info.fileCount !== expectedCount) add('TARBALL_FILE_COUNT', pkg.name, `tarball has ${info.fileCount} files; expected ${expectedCount} (package.json + lib/index.js + lib/types/index.d.ts + 8 locales + cordis.patch.yml)`)
+          const expectedCount = 13
+          if (info.fileCount !== expectedCount) add('TARBALL_FILE_COUNT', pkg.name, `tarball has ${info.fileCount} files; expected ${expectedCount} (package.json + README.md + lib/index.js + lib/types/index.d.ts + 8 locales + cordis.patch.yml)`)
         }
       }
       if (values.evidence) {

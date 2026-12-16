@@ -54,11 +54,12 @@ function StateCard(props: { readonly face: ViewFace; readonly view: ReviewView }
   if (state?.enabled === true) items.push(createElement(Badge, { key: 'enabled', tone: 'ok' }, t('review.state.enabled')))
   if (state?.enabled === false) items.push(createElement(Badge, { key: 'disabled', tone: 'unknown' }, t('review.state.disabled')))
   if (state?.running === true) items.push(createElement(Badge, { key: 'running', tone: 'info' }, t('review.state.running')))
-  const last = state?.lastAt ?? view.generatedAt
+  // QA-02: `generatedAt` is the read time, not a review run; only a real `lastAt` is "last reviewed".
+  const last = state?.lastAt
   const lines: ReactNode[] = []
   if (last !== undefined) lines.push(createElement('p', { key: 'last', className: 'evo-muted' }, t('review.state.lastAt', { at: formatDateTime(last) })))
   if (state?.nextAt !== undefined) lines.push(createElement('p', { key: 'next', className: 'evo-muted' }, t('review.state.nextAt', { at: formatDateTime(state.nextAt) })))
-  if (state === undefined && last === undefined) lines.push(createElement('p', { key: 'never', className: 'evo-muted' }, t('review.state.never')))
+  if (last === undefined) lines.push(createElement('p', { key: 'never', className: 'evo-muted' }, t('review.state.never')))
   return createElement(Card, { title: t('review.state.title') },
     createElement('div', { className: 'evo-inline' }, ...items),
     ...lines,

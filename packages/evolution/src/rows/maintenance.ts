@@ -70,9 +70,11 @@ export function apply(ctx: RowContext): void {
       parameters: MAINTENANCE_PROBE_PARAMETERS,
       output: {
         schema: MAINTENANCE_PROBE_OUTPUT,
-        render: (_args: unknown, value: unknown): Array<{ type: 'text'; text: string }> => {
+        render: (args: unknown, value: unknown): Array<{ type: 'text'; text: string }> => {
           const detail = (value as { detail?: unknown } | null | undefined)?.detail
-          return [{ type: 'text', text: Array.isArray(detail) ? detail.join('\n') : '' }]
+          const lines = Array.isArray(detail) ? detail.filter((item): item is string => typeof item === 'string') : []
+          const signal = (args as { signal?: unknown } | null | undefined)?.signal
+          return [{ type: 'text', text: lines.length > 0 ? lines.join('\n') : `no detail for signal ${typeof signal === 'string' && signal !== '' ? signal : '(unknown)'}` }]
         },
       },
       isConcurrencySafe: (): boolean => true,

@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-evolution-all",
   "description": "Evolution 1.0 full install bundle: runtime + 10 capability rows + the bare root UI row (12 rows, profile root)",
-  "version": "0.70.0",
+  "version": "0.70.1",
   "publishConfig": {
     "access": "public"
   },
@@ -28,6 +28,7 @@
     "./package.json": "./package.json"
   },
   "files": [
+    "README.md",
     "lib/*.js",
     "lib/types/**/*.d.ts",
     "cordis.patch.yml",

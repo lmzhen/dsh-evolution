@@ -8,6 +8,7 @@ import { createElement, useState, type ReactNode } from 'react'
 import type { DiagnosticFact, DiagnosticsView, DoctorReport, ParamRow } from '../../shared/contract.ts'
 import type { ViewFace } from '../context.ts'
 import { displayValue, formatDateTime } from '../format.ts'
+import { localizeDiagnosticDetail } from '../localize-server.ts'
 import { translate } from '../i18n/index.ts'
 import { useResource } from '../ui/hooks.ts'
 import { Badge, Card, CopyButton, FailureBlock, Spinner, Tabs, ViewHead, humanizeKey, statusWord, tryKey } from '../ui/primitives.ts'
@@ -52,7 +53,7 @@ export function DiagnosticRowItem(props: { readonly face: ViewFace; readonly kin
       createElement('code', { className: 'evo-code evo-small' }, row.key),
       createElement(Badge, { tone: rowTone(row.status) }, row.status === 'disabled' ? translate(face.lang, 'diagnostics.status.disabled') : statusWord(face.lang, row.status)),
     ),
-    row.detail === undefined ? null : createElement('p', { className: 'evo-muted evo-small' }, row.detail),
+    row.detail === undefined ? null : createElement('p', { className: 'evo-muted evo-small' }, localizeDiagnosticDetail(face.lang, props.kind, row.key, row.detail)),
     remedy === undefined
       ? null
       : createElement('div', { className: 'evo-diag-remedy' },

@@ -104,7 +104,7 @@ const GATE_ANCHORS = [
     mutation: { kind: 'edit', path: 'packages/evolution/src/shared/capabilities.ts', find: 'export const LOCALES', replace: '// generated-source mutation\nexport const LOCALES' } },
   { id: 'gate.expiry-second-registry', invariant: 'G04 single registry: an expiry/expires/sunset key outside the registry is EXPIRY_SECOND_REGISTRY', gate: 'expiry-registry', codes: ['EXPIRY_SECOND_REGISTRY'],
     // built at runtime so this gate script itself never declares an expiry key (G04 scans scripts/ too)
-    mutation: { kind: 'add', path: 'packages/evolution/src/shared/expiry-mutation.ts', content: `export const bad = { ${'expires'}: '0.70.0' }\n` } },
+    mutation: { kind: 'add', path: 'packages/evolution/src/shared/expiry-mutation.ts', content: `export const bad = { ${'expires'}: '0.70.1' }\n` } },
   { id: 'gate.platform-client-declaration', invariant: 'G05 platform contract: removing dsh.client from the runtime package is red', gate: 'platform-contract', codes: ['DSH_CLIENT_MISSING'],
     mutation: { kind: 'json-delete', path: 'packages/evolution/package.json', key: 'dsh.client' } },
 ]

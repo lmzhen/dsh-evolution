@@ -12,6 +12,7 @@ import {
 } from '../adapters.ts'
 import type { ViewFace } from '../context.ts'
 import { formatDateTime } from '../format.ts'
+import { localizeHealthDetail } from '../localize-server.ts'
 import { translate, type MessageKey } from '../i18n/index.ts'
 import { useAction, useResource, useSeat } from '../ui/hooks.ts'
 import { Badge, Card, FailureBlock, NoticeLine, Spinner, ViewHead, humanizeKey, statusTone, statusWord, tryKey } from '../ui/primitives.ts'
@@ -83,8 +84,8 @@ function ReportCard(props: { readonly face: ViewFace; readonly report: Maintenan
   )
 }
 
-function HandoffCard(props: { readonly face: ViewFace; readonly model: MaintenanceModel; readonly onHandoff: () => void; readonly busy: boolean }): ReactNode {
-  const { face, model, busy } = props
+function HandoffCard(props: { readonly face: ViewFace; readonly model: MaintenanceModel; readonly onHandoff: () => void; readonly busy: boolean; readonly prompt: string }): ReactNode {
+  const { face, model, busy, prompt } = props
   const { t } = face
   const seat = useSeat(face)
   const form = seat()?.get('maintenance')
@@ -101,6 +102,11 @@ function HandoffCard(props: { readonly face: ViewFace; readonly model: Maintenan
   },
     createElement('div', { className: 'evo-inline' }, status),
     createElement('p', { className: 'evo-muted' }, t('maintenance.handoff.hint')),
+    // QA-03: the handoff route returns the prompt meant for the model; show it instead of dropping it.
+    prompt === '' ? null : createElement('div', { key: 'prompt' },
+      createElement('p', { className: 'evo-muted evo-small' }, t('maintenance.handoff.prompt')),
+      createElement('pre', { className: 'evo-code', style: { whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, prompt),
+    ),
   )
 }
 
@@ -158,7 +164,7 @@ function SignalsCard(props: { readonly face: ViewFace; readonly model: Maintenan
           createElement('td', null, signalLabel(face, signal.name)),
           createElement('td', null, createElement(Badge, { tone: verdictTone(signal.status) }, verdictWord(face, signal.status))),
           createElement('td', null, signal.value === undefined ? '—' : String(signal.value)),
-          createElement('td', null, signal.detail ?? '—'),
+          createElement('td', null, signal.detail === undefined ? '—' : localizeHealthDetail(face.lang, signal.detail)),
         ))),
       ),
   )
@@ -181,6 +187,7 @@ export function MaintenanceView(props: { readonly face: ViewFace }): ReactNode {
   const { t } = face
   const { resource, retry, refresh } = useResource(face.store, 'maintenance.view', () => face.api.query('maintenance.view'))
   const action = useAction(face.lang)
+  const [handoffPrompt, setHandoffPrompt] = useState('')
   const busyRefresh = resource?.refreshing === true
   const run = (mode: 'run' | 'facts'): void => {
     void action.run(mode, () => face.api.command('maintenance.run', { mode }), () => {
@@ -189,7 +196,9 @@ export function MaintenanceView(props: { readonly face: ViewFace }): ReactNode {
     })
   }
   const handoff = (): void => {
-    void action.run('handoff', () => face.api.command('maintenance.handoff', {}), () => {
+    void action.run('handoff', () => face.api.command('maintenance.handoff', {}), (data) => {
+      const prompt = (data as { prompt?: unknown } | null | undefined)?.prompt
+      setHandoffPrompt(typeof prompt === 'string' ? prompt : '')
       action.setNotice({ tone: 'ok', text: t('maintenance.handoff.done') })
       face.store.invalidate(['maintenance.'])
     })
@@ -216,7 +225,7 @@ export function MaintenanceView(props: { readonly face: ViewFace }): ReactNode {
       resource?.lastFailure === undefined ? null : createElement(FailureBlock, { t, lang: face.lang, failure: resource.lastFailure, onRetry: refresh }),
       createElement(StatusLine, { face, model }),
       createElement(ReportCard, { face, report: model.report }),
-      createElement(HandoffCard, { face, model, busy: action.busy === 'handoff', onHandoff: handoff }),
+      createElement(HandoffCard, { face, model, busy: action.busy === 'handoff', onHandoff: handoff, prompt: handoffPrompt }),
       createElement(ReachabilityCard, { face, rows: model.reachability, allMeasured: model.allMeasured }),
       createElement(SignalsCard, { face, model }),
     ),

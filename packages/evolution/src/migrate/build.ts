@@ -18,7 +18,7 @@ import { mapProfile } from './profile.ts'
 import type { MigrateRoots } from './paths.ts'
 import { detectGeneration, readStoreV2, type OldGeneration, type StoreV2Read } from './store-v2.ts'
 
-export const TOOL_VERSION = '0.70.0'
+export const TOOL_VERSION = '0.70.1'
 export interface LivenessReport { active: string[] }
 export interface BuiltPlan { plan: MigrationPlan; fingerprint: string; liveness: LivenessReport; legacyPlan: LegacyMove[]; store: StoreV2Read; generation: OldGeneration; startedAt: string }
 const readJson = (path: string): Record<string, unknown> | null => { const p = readJsonOrNull(path); return p !== null && p.ok && typeof p.value === 'object' && p.value !== null ? p.value as Record<string, unknown> : null }

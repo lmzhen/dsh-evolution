@@ -36,9 +36,9 @@ node packages/scripts/verify-platform-contract.mjs [--root <...>] [--platform <r
 node packages/scripts/verify-parity.mjs [--root <...>] [--json] [--json-out <path>]
 node packages/scripts/verify-mutations.mjs [--root <...>] [--work <dir>] [--typescript <path>] [--anchors <json>] [--self-test] [--keep] [--list] [--json] [--json-out <path>]
 node packages/scripts/verify-release-artifacts.mjs [--root <...>] [--dist <dir>] [--evidence <json>] [--json] [--json-out <path>]
-node packages/scripts/verify-published.mjs [--root <...>] [--dist <dir>] [--version 0.70.0] [--registry-url <url> | --registry-dir <dir>] [--fresh-evidence <json>] [--json] [--json-out <path>]
-node packages/scripts/verify-tag-evidence.mjs [--root <...>] [--repo <dir>] [--tag v0.70.0] [--receipt <json>] [--readings <json>] [--dist <dir>] [--json] [--json-out <path>]
-node packages/scripts/verify-release-evidence.mjs [--root <...>] [--evidence <json>] [--dist <dir>] [--tag v0.70.0] [--json] [--json-out <path>]
+node packages/scripts/verify-published.mjs [--root <...>] [--dist <dir>] [--version 0.70.1] [--registry-url <url> | --registry-dir <dir>] [--fresh-evidence <json>] [--json] [--json-out <path>]
+node packages/scripts/verify-tag-evidence.mjs [--root <...>] [--repo <dir>] [--tag v0.70.1] [--receipt <json>] [--readings <json>] [--dist <dir>] [--json] [--json-out <path>]
+node packages/scripts/verify-release-evidence.mjs [--root <...>] [--evidence <json>] [--dist <dir>] [--tag v0.70.1] [--json] [--json-out <path>]
 node packages/scripts/verify-review.mjs [--root <...>] [--receipt <json>] [--authors a,b] [--dist <dir>] [--json] [--json-out <path>]
 node packages/scripts/run-gates.mjs [--root <...>] [--typescript <path>] [--json] [--json-out <path>]
      [--lane local] [--only G01,G02,G03,G04] [--allow-pending] [--skip-tests] [--skip-doc-links]
@@ -62,7 +62,7 @@ node packages/scripts/inject-evolution-paths.mjs <upstream-tsconfig.base.json> [
 # in the overlay root (below): build-lib = gen -> tsc -b (3 projects) -> tsdown -> build-client
 node <overlay>/packages/evolution/scripts/build-lib.mjs [--root <overlay>] [--force]
 node <overlay>/packages/evolution/scripts/build-client.mjs [--root <overlay>] [package ...]
-node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.70.0 [--root <overlay>]
+node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.70.1 [--root <overlay>]
 ```
 
 ### G4 build/gen (overlay)
@@ -242,7 +242,7 @@ Single registry `scripts/expiry-registry.json` (5 kinds: `waiver`, `compat-packa
 0.72.0), `legacy-0.69-readonly` (legacy-data-window, expires/sunset 0.71.0 → next-minor REMINDER, not a
 failure), `ptc-review-sanctioned-view` (platform-exception, expires 0.72.0; G3 pending, registered so
 the exception has one owner/expiry); zero waivers, zero compat packages. Rules: required
-id/kind/owner/reason/expires; `expires <= current` => `EXPIRED`; waiver at >=0.70.0 => `WAIVER_AT_1_0`;
+id/kind/owner/reason/expires; `expires <= current` => `EXPIRED`; waiver at >=0.70.1 => `WAIVER_AT_1_0`;
 migrator sunset must be 0.72.0 and `expires >= sunset` else `MIGRATOR_SUNSET`; legacy window needs
 `sunset`; compat needs evidence; an `expiry`/`expires`/`sunset` key outside the registry (scripts/ or
 `packages/evolution/src/`, comments stripped) => `EXPIRY_SECOND_REGISTRY`; duplicate id. `--version`
@@ -255,7 +255,7 @@ DCR-7 / DCR-G1b-16 / DCR-BUILD-08). `--json` report: `anchors`, `platformLine`, 
 `client`, `static`, `deferred`, `violations`, `cannotDecide`, `exit`.
 
 - **manifests**: 3 packages (`@deepseek-ai/dsh-evolution`/`-all`/`-host`): name, family version
-  (0.70.0 on all 3, root `package.json` when it is the family root), `private`/`publishConfig`/`type`/
+  (0.70.1 on all 3, root `package.json` when it is the family root), `private`/`publishConfig`/`type`/
   `license`/`main`, `engines.node` = `^24.22.3 || >=26.13.1` (DCR-8), `engines.dsh` =
   `platform-line.json#version`, platform-line `version`/`floor` ∈ `cohort` and `contract = 1`,
   `dsh.bundle.patch = ./cordis.patch.yml` on -all/-host only, `dsh.client` on the runtime package only
@@ -403,7 +403,7 @@ that 1.0 is released. Row plan/names come from `gate-common.ROW_NAMES`/`ALL_ROWS
 
 - **G08 `verify-release-artifacts`** — inputs `--dist <dir>` (default discovery `<root>/packages/
   evolution/dist`, `<root>/packages/dist`, `<root>/dist`) + optional `--evidence <json>`. Verifies
-  exactly 3 tarballs (`@lmzhen/dsh-evolution`, `-all`, `-host` 0.70.0; no extra/old 19-package
+  exactly 3 tarballs (`@lmzhen/dsh-evolution`, `-all`, `-host` 0.70.1; no extra/old 19-package
   tarballs), `manifest.json` (schema/scope/version/platformLine vs `platform-line.json`/audit.
   violations===0/publishOrder), `publish-order.json`, per-tarball sha256+size, tar listing (no dirs/
   dupes/forbidden payload; all/host exactly 12 files), extracted `package.json` (name/version/
@@ -412,7 +412,7 @@ that 1.0 is released. Row plan/names come from `gate-common.ROW_NAMES`/`ALL_ROWS
   `dsh.client` + `lib/client.js` `window.__ModuleLoader__.load(` envelope + export targets, all=12
   rows (1 bare root) vs host=8 rows (0 bare root) from `cordis.patch.yml`; `--evidence` binds the
   release-evidence package sha/bytes to the manifest. No dist/manifest => exit 2.
-- **G09 `verify-published`** — inputs `--dist`, `--version 0.70.0`, `--registry-dir <dir>` (local
+- **G09 `verify-published`** — inputs `--dist`, `--version 0.70.1`, `--registry-dir <dir>` (local
   npm-layout fixture: `<dir>/<@scope/name>/<version>.json` + `dist.tarball`) **or** `--registry-url
   <url>` (live: `<url>/<encoded-name>/<version>` + `dist.tarball`, 10 s timeout), `--fresh-evidence
   <json>` (default `<dist>/fresh-profile.json`). Neither registry input => exit 2 (no publish is
@@ -423,7 +423,7 @@ that 1.0 is released. Row plan/names come from `gate-common.ROW_NAMES`/`ALL_ROWS
   bareRoots:0,loadsClient:false,rowIds?}}`; missing evidence => exit 2; old home/source, missing
   rows, wrong rowIds or host `loadsClient:true` => FAIL. `--registry-url http://127.0.0.1:9` is the
   unreachable => exit 2 control.
-- **G10 `verify-tag-evidence`** — inputs `--repo` (default root), `--tag v0.70.0`, `--receipt <json>`
+- **G10 `verify-tag-evidence`** — inputs `--repo` (default root), `--tag v0.70.1`, `--receipt <json>`
   (default `<dist>/review-receipt.json`, `<root>/dist|evidence|<root>/`), `--readings <json>` (same
   lookup for `host-readings.json`), `--dist`. Missing tag/receipt/readings or non-git tree => exit 2.
   Peel tag → commit (annotated/lightweight recorded); `readings.commit` = measured commit (40-hex,
@@ -432,11 +432,11 @@ that 1.0 is released. Row plan/names come from `gate-common.ROW_NAMES`/`ALL_ROWS
   measured..tag` may touch only `review-receipt.json`/`host-readings.json`/
   `release-evidence-rehearsal.json` at repo root or under `dist/`, `evidence/`, `.release-evidence/`,
   `release-evidence/`; receipt/readings `tag` fields (when present) must equal `--tag`.
-- **G11 `verify-release-evidence`** — inputs `--evidence <json>` + `--dist <dir>` + `--tag v0.70.0`.
+- **G11 `verify-release-evidence`** — inputs `--evidence <json>` + `--dist <dir>` + `--tag v0.70.1`.
   The evidence is not its own witness: the 3 package `tarballSha256`/`tarballBytes` are compared to
   the **recomputed** sha/bytes of the actual `--dist` tarballs and to `manifest.json`; missing
   evidence or missing dist binding => exit 2 (never PASS). Schema v2: `schemaVersion:2, version:
-  '0.70.0', tag, measuredCommit, tagCommit(!= measured), evidenceOnlyDiff:true, engines (must equal
+  '0.70.1', tag, measuredCommit, tagCommit(!= measured), evidenceOnlyDiff:true, engines (must equal
   source `engines.node`, DCR-BUILD-10 `^24.22.3 || >=26.4.0`), authors[], packages[3],
   gateLedger (12 rows: array of `{id:'G01'..'G12'|name, verdict:'pass', exit:0, evidence}` or an
   object keyed by gate id/name; missing/extra/duplicate/failed => FAIL), parity `{assertionsSha,
@@ -470,7 +470,7 @@ The report echoes the forwarded `releaseArgs`; the per-row `summary.release` is 
 
 **Pre-release state & how G6 flips it green**: with no inputs G08–G12 are CANNOT-DECIDE (exit 2);
 `gates.json` `pendingReason` lists the missing release inputs. G6 sequence: rebuild overlay + run
-`prepare-release` (post-DCR-G5-1 dist) → G08 PASS; tag `v0.70.0` on the evidence commit with
+`prepare-release` (post-DCR-G5-1 dist) → G08 PASS; tag `v0.70.1` on the evidence commit with
 `review-receipt.json`+`host-readings.json` → G10 PASS; publish 3 packages (user approval) + fresh
 registry profile install → G09 PASS; assemble schema-v2 `release-evidence.json` from the 12-row
 `run-gates` output + migration/fresh/desktop+Web logs + independent review → G11 PASS; write the

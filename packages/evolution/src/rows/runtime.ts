@@ -87,7 +87,12 @@ export async function apply(ctx: RowContext): Promise<void> {
         read: (target) => memory.read(target),
         write: (input) => memory.write({ target: input.target, operations: input.operations as unknown as MemoryOperation[], actor: input.actor as Actor, ...(input.origin === undefined ? {} : { origin: input.origin }), ...(input.requiresApproval === undefined ? {} : { requiresApproval: input.requiresApproval }) }),
       },
-      usage: { allUsage: () => usage.allUsage(), usageObserved: () => usage.usageObserved(), usageOf: (skillId) => usage.usageOf(skillId) },
+      usage: {
+        allUsage: () => usage.allUsage(),
+        usageObserved: () => usage.usageObserved(),
+        usageOf: (skillId) => usage.usageOf(skillId),
+        markRestored: async (skillId) => { await usage.markRestored(skillId, { actor: { type: 'user' } }) },
+      },
       feedback: { aggregate: () => feedback.aggregate(), quality: (skillId) => feedback.quality(skillId) },
       health: { rows: () => health.rows() },
       write: {

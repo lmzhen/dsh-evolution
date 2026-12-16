@@ -182,7 +182,7 @@ test('contract: the workbench has the ten views and the health page the 13 signa
 
 test('contract: version/bundle literals follow the rc2/1.0 release line (rewritten by prepare-release)', () => {
   const settings = readRel('views/settings.ts')
-  assert.ok(/export const FAMILY_VERSION = '0\.70\.0'/.test(settings))
+  assert.ok(/export const FAMILY_VERSION = '0\.70\.1'/.test(settings))
   assert.ok(/export const PRODUCT_BUNDLE = '@deepseek-ai\/dsh-evolution-all'/.test(settings))
   assert.ok(settings.includes('subject.pkg?.name !== PRODUCT_BUNDLE'))
 })

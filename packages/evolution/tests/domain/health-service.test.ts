@@ -103,7 +103,7 @@ test('probe: library signals ignore target; skill-level need a target; unknown s
     assert.equal(PROBE_SIGNALS.length, 13)
     // Empty library: no usage evidence is unknown; no groups/clusters is a pass; target is ignored by library-level signals.
     assert.deepEqual(health.probe('usage_observed'), { signal: 'usage_observed', detail: ['usage_observed=unknown'] })
-    assert.deepEqual(health.probe('dedup_group'), { signal: 'dedup_group', detail: [] })
+    assert.deepEqual(health.probe('dedup_group'), { signal: 'dedup_group', detail: ['no duplicate groups in library'] })
     assert.deepEqual(health.probe('prefix_cluster', 'ignored-target'), { signal: 'prefix_cluster', detail: [] })
 
     await addSkill(f, 'deploy-service', 'Deploy alpha.')
@@ -111,7 +111,7 @@ test('probe: library signals ignore target; skill-level need a target; unknown s
     await addSkill(f, 'other', 'Something else entirely.')
     // Library-level results never carry `target`, even when the query has one (old behavior).
     const dedup = health.probe('dedup_group', 'deploy-service')
-    assert.deepEqual(dedup, { signal: 'dedup_group', detail: [] })
+    assert.deepEqual(dedup, { signal: 'dedup_group', detail: ['no duplicate groups in library'] })
     assert.equal('target' in dedup, false)
     const prefix = health.probe('prefix_cluster', 'deploy-service')
     assert.deepEqual(prefix, { signal: 'prefix_cluster', detail: ['deploy: deploy-alpha, deploy-service'] })

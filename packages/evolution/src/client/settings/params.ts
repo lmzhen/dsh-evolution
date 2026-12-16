@@ -198,7 +198,8 @@ export function parseFor(control: ParamControl, text: string): unknown {
  */
 export function invalidReason(lang: Lang, t: Translate, field: ParamField, text: string, peerText: string | undefined, peerField: ParamField | undefined): string | null {
   const trimmed = text.trim()
-  if (field.control === 'number' && trimmed === '') return t('settings.invalidNumber')
+  // QA-04: empty text means "no override" (unset) for every control, including optional number
+  // fields without a default (e.g. curator.healthSoftBodyChars); it is not a validation error.
   if (trimmed === '') return null
   if (field.control === 'number') {
     if (!Number.isFinite(Number(trimmed))) return t('settings.invalidNumber')
@@ -230,6 +231,13 @@ export function setOp(field: ParamField, value: unknown): PathOp {
 
 export function unsetOp(field: ParamField): PathOp {
   return { op: 'unset', path: [field.key] }
+}
+
+/** Save op for one field: clearing a number control removes the override instead of sending ''. */
+export function saveOps(field: ParamField, text: string): PathOp[] {
+  const trimmed = text.trim()
+  if (field.control === 'number' && trimmed === '') return [unsetOp(field)]
+  return [setOp(field, parseFor(field.control, trimmed))]
 }
 
 /** Readable label for one field (8-language copy by old id). */

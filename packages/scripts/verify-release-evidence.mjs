@@ -24,7 +24,7 @@
  *
  * Exit: 0 pass · 1 violation · 2 cannot-decide · 3 contract (unreadable JSON / harness).
  * Usage: node packages/scripts/verify-release-evidence.mjs [--root <tree>] [--evidence <json>]
- *        [--dist <dir>] [--tag v0.70.0] [--json] [--json-out <path>]
+ *        [--dist <dir>] [--tag v0.70.1] [--json] [--json-out <path>]
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -33,7 +33,7 @@ import {
   isHex40, isHex64, isPlainObject, normSha, parseCli, readJsonFile, resolveDist, satisfiesEngines, sha256File,
 } from './_lib/release-common.mjs'
 
-const USAGE = 'Usage: node packages/scripts/verify-release-evidence.mjs [--root <tree>] [--evidence <json>] [--dist <dir>] [--tag v0.70.0] [--json] [--json-out <path>]'
+const USAGE = 'Usage: node packages/scripts/verify-release-evidence.mjs [--root <tree>] [--evidence <json>] [--dist <dir>] [--tag v0.70.1] [--json] [--json-out <path>]'
 const GATE_NAMES = GATE_ROWS.map(([, n]) => n)
 const MIGRATION_BOOLS = ['dryRun', 'commit', 'rollback', 'countsMatch', 'hashMatch', 'unresolvedExplicit']
 const MIGRATION_FIELDS = [...MIGRATION_BOOLS, 'reportPath']
@@ -204,7 +204,7 @@ function main() {
     return 0
   }
   const root = resolve(values.root ?? process.cwd())
-  const tag = values.tag ?? 'v0.70.0'
+  const tag = values.tag ?? 'v0.70.1'
   const violations = []
   const cannotDecide = []
   const add = (code, where, message) => violations.push({ code, where, message })

@@ -19,6 +19,7 @@ import { createMemoryTool } from '../../src/rows/memory.ts'
 import { createSkillSearchTool } from '../../src/rows/skill-search.ts'
 import { createMergeStageTool } from '../../src/domain/merge/stage-tool.ts'
 import { registerToolSafely } from '../../src/rows/row-kit.ts'
+import { EvolutionError } from '../../src/shared/errors.ts'
 
 interface SchemaNode { [key: string]: unknown }
 
@@ -105,4 +106,34 @@ test('registerToolSafely: a throwing tools.register is recorded as diagnostics (
   assert.equal(effects.length, 1)
   effects[0]!()
   assert.equal(disposed, true)
+})
+
+test('registerToolSafely: model-visible EvolutionError message carries code + primitive params (D2)', async () => {
+  type Captured = { execute?: (args: unknown, exec: unknown) => Promise<unknown> }
+  let first: Captured | undefined
+  let second: Captured | undefined
+  const scope = { effect: () => {} }
+  const ok = () => () => {}
+  registerToolSafely<Captured>(scope, undefined, 'tool_params', () => ({
+    execute: async () => { throw new EvolutionError('PLAN_INVALID', { reason: 'summary-required' }) },
+  }), (tool) => { first = tool; return ok() })
+  await assert.rejects(() => first!.execute!({}, {}), (error: unknown) => {
+    assert.ok(error instanceof EvolutionError)
+    assert.equal(error.code, 'PLAN_INVALID')
+    assert.equal(error.message, '[PLAN_INVALID] (reason=summary-required)')
+    return true
+  })
+  registerToolSafely<Captured>(scope, undefined, 'tool_human', () => ({
+    execute: async () => { throw new EvolutionError('SKILL_INVALID', { field: 'frontmatter' }, 'SKILL.md must open with YAML frontmatter') },
+  }), (tool) => { second = tool; return ok() })
+  await assert.rejects(() => second!.execute!({}, {}), (error: unknown) => {
+    assert.ok(error instanceof EvolutionError)
+    assert.equal(error.code, 'SKILL_INVALID')
+    assert.equal(error.message, '[SKILL_INVALID] SKILL.md must open with YAML frontmatter (field=frontmatter)')
+    return true
+  })
+  // Success path passes through unchanged.
+  let third: Captured | undefined
+  registerToolSafely<Captured>(scope, undefined, 'tool_ok', () => ({ execute: async () => ({ ok: true }) }), (tool) => { third = tool; return ok() })
+  assert.deepEqual(await third!.execute!({}, {}), { ok: true })
 })

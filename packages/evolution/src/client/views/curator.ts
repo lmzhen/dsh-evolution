@@ -9,6 +9,7 @@ import { createElement, useState, type ReactNode } from 'react'
 import { normalizeCurator, normalizeCuratorRun, type CuratorLifecycleView, type CuratorRunResult, type CuratorRunSummaryView, type CuratorSuppressedView, type CuratorView as CuratorModel } from '../adapters.ts'
 import type { ViewFace } from '../context.ts'
 import { formatDateTime } from '../format.ts'
+import { localizeCuratorSummary } from '../localize-server.ts'
 import { translate } from '../i18n/index.ts'
 import { useAction, useResource } from '../ui/hooks.ts'
 import { Badge, Card, FailureBlock, FactList, NoticeLine, Spinner, ViewHead, humanizeKey, statusTone, statusWord, tryKey } from '../ui/primitives.ts'
@@ -40,8 +41,8 @@ function StatusCard(props: { readonly face: ViewFace; readonly view: CuratorMode
   const { t } = face
   const facts = [
     { label: t('curator.lastRun'), value: view.lastRunAt === undefined ? t('common.notAvailable') : formatDateTime(view.lastRunAt) },
-    { label: t('curator.runCount', { n: view.runCount ?? 0 }), value: t('curator.runCount', { n: view.runCount ?? 0 }) },
-    { label: t('curator.lastSummary'), value: view.lastSummary === undefined ? t('common.notAvailable') : view.lastSummary },
+    { label: t('curator.runCountLabel'), value: t('curator.runCount', { n: view.runCount ?? 0 }) },
+    { label: t('curator.lastSummary'), value: view.lastSummary === undefined ? t('common.notAvailable') : localizeCuratorSummary(face.lang, view.lastSummary) },
   ]
   return createElement(Card, { title: t('curator.status.title') },
     createElement(FactList, { items: facts }),

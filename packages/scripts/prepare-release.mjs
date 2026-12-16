@@ -3,7 +3,7 @@
  * prepare-release — stage, rewrite, pack and audit the three Evolution 1.0 packages.
  *
  * Runs in the overlay after `build-lib` (needs lib/ + generated locale/patch + gen-registry):
- *   node packages/scripts/prepare-release.mjs --scope @lmzhen --version 0.70.0 [--root <overlay>]
+ *   node packages/scripts/prepare-release.mjs --scope @lmzhen --version 0.70.1 [--root <overlay>]
  *
  * What it does (19 §4.2 / §5.2):
  *   1. stage each package into `.release-staging/<dir>` with exactly its manifest `files` payload
@@ -181,7 +181,12 @@ function main() {
       }
       out[section] = next
     }
-    out.repository = { type: 'git', url: out.repository?.url ?? 'git+https://github.com/deepseek-ai/deepseek-harness.git', directory: `packages/${pkg}` }
+    // Scoped @lmzhen packages live in this mirror, never in the upstream platform repository:
+    // stamp the release repository/homepage/bugs so the npm page source/bugs links resolve (the
+    // 0.70.1 publish left the upstream deepseek-ai/deepseek-harness URL; old 0.69.1 stamped lmzhen).
+    out.repository = { type: 'git', url: 'git+https://github.com/lmzhen/dsh-evolution.git', directory: `packages/${pkg}` }
+    out.homepage = 'https://github.com/lmzhen/dsh-evolution#readme'
+    out.bugs = { url: 'https://github.com/lmzhen/dsh-evolution/issues' }
     if (out.dsh?.client !== undefined) {
       out.dsh = { ...out.dsh, client: { ...out.dsh.client, inject: (out.dsh.client.inject ?? []).map((name) => releaseNames.get(name) ?? name) } }
     }
@@ -239,6 +244,9 @@ function main() {
     if (manifest.version !== args.version) add('AUDIT_VERSION', `${item.tarball}: version ${String(manifest.version)} != ${args.version}`)
     if (manifest.engines?.dsh !== platformLine.version) add('AUDIT_ENGINES', `${item.tarball}: engines.dsh ${String(manifest.engines?.dsh)} != ${platformLine.version}`)
     if (manifest.repository?.directory !== `packages/${item.dir}`) add('AUDIT_REPOSITORY', `${item.tarball}: repository.directory ${String(manifest.repository?.directory)} != packages/${item.dir}`)
+    if (manifest.repository?.url !== 'git+https://github.com/lmzhen/dsh-evolution.git') add('AUDIT_REPOSITORY', `${item.tarball}: repository.url ${String(manifest.repository?.url)} must be the lmzhen mirror`)
+    if (manifest.homepage !== 'https://github.com/lmzhen/dsh-evolution#readme') add('AUDIT_REPOSITORY', `${item.tarball}: homepage ${String(manifest.homepage)} must be the lmzhen mirror`)
+    if (manifest.bugs?.url !== 'https://github.com/lmzhen/dsh-evolution/issues') add('AUDIT_REPOSITORY', `${item.tarball}: bugs.url ${String(manifest.bugs?.url)} must be the lmzhen mirror`)
     for (const section of ['dependencies', 'peerDependencies', 'optionalDependencies', 'devDependencies']) {
       for (const [name, spec] of Object.entries(manifest[section] ?? {})) {
         if (typeof spec === 'string' && spec.startsWith('workspace:')) add('AUDIT_WORKSPACE_LITERAL', `${item.tarball}: ${section}.${name} still ships the workspace: literal`)
