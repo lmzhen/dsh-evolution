@@ -52,9 +52,6 @@ jobs:
           path: upstream
           persist-credentials: false
 
-      - name: Overlay family into upstream
-        run: node packages/scripts/ci-overlay.mjs --upstream upstream
-
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: '11.28.5'
@@ -68,10 +65,11 @@ jobs:
       - name: Pin npm for deterministic packing and OIDC publish
         run: npm install -g npm@12.0.2
 
-      - name: Pre-register overlay workspace packages in the lockfile
-        working-directory: upstream
-        run: pnpm install --lockfile-only --no-frozen-lockfile
-
+      # Build the upstream host libraries BEFORE overlaying the family. The upstream host bundle
+      # scans workspace packages; if the family overlay is already present it would try to bundle
+      # `@deepseek-ai/dsh-evolution` (whose entry layout is the family's own, not upstream's
+      # `lib/types/{index,startup}.js`) and fail. Building upstream first also keeps the family
+      # `lib/` untouched by the upstream bundler.
       - name: Install upstream dependencies from the frozen lockfile
         working-directory: upstream
         run: pnpm install --frozen-lockfile
@@ -79,6 +77,17 @@ jobs:
       - name: Build upstream host libraries (vendor/util/platform JS required by the family runtime)
         working-directory: upstream
         run: pnpm exec tsx scripts/compile-referenced-projects.ts host-libraries
+
+      - name: Overlay family into upstream
+        run: node packages/scripts/ci-overlay.mjs --upstream upstream
+
+      - name: Pre-register overlay workspace packages in the lockfile
+        working-directory: upstream
+        run: pnpm install --lockfile-only --no-frozen-lockfile
+
+      - name: Install overlay dependencies from the frozen lockfile
+        working-directory: upstream
+        run: pnpm install --frozen-lockfile
 
       - name: Build family libraries
         working-directory: upstream
@@ -97,7 +106,7 @@ jobs:
       - name: Run static and contract gates G01-G08
         working-directory: upstream
         run: |
-          node packages/evolution/scripts/run-gates.mjs --root . --typescript node_modules/typescript \
+          node packages/evolution/scripts/run-gates.mjs --root . --typescript "$PWD/node_modules/typescript" \
             --dist packages/evolution/dist --only G01,G02,G03,G04,G05,G06,G07,G08 \
             --json-out "$RUNNER_TEMP/gates.json"
 
