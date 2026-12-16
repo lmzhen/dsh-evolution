@@ -2,6 +2,8 @@ name: debug-gates
 
 on:
   workflow_dispatch:
+  push:
+    branches: ['evolution-1.0']
 
 permissions:
   contents: read
