@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "commit": "8da7bba4358dcac3c5847a6c5a75b021719511ea",
-  "tree": "7ab490f1a73a81fefc7ec91ad7af832b15b0bee0",
+  "commit": "9f3be92a93ba52327eaa3b33661f63b9478a33bb",
+  "tree": "d37038953e4a868bb7c7cb6e126e84060baa711e",
   "tag": "v0.70.1",
   "version": "0.70.1",
   "measuredAt": "2026-12-16",
@@ -16,7 +16,7 @@
     "hostTarball": "lmzhen-dsh-evolution-host-0.70.1.tgz",
     "hostBytes": 3821,
     "hostSha256": "5e82f9138b7256eedb2a84e0ea3886420e8d0e54f02e0d0bc4392e2c57537318",
-    "builtFrom": "8da7bba4358dcac3c5847a6c5a75b021719511ea (0.70.1; clean CI-order build: upstream install + host-libraries BEFORE overlay, pnpm 11.28.5, Node 26.4.0/npm 12.0.2; packages identical to tag source)"
+    "builtFrom": "9f3be92a93ba52327eaa3b33661f63b9478a33bb (0.70.1; clean CI-order build: upstream install+host-libraries before overlay, pnpm 11.28.5, Node 26.4.0/npm 12.0.2; verify-structure exitCode fix is gate-only, not in tarballs; canonical dist = CI build artifact)"
   },
   "nodeVersion": "26.4.0",
   "source": "r16/r16-ci2 clean CI-order builds + r15 QA regression (fresh local 0.70.1 install, UI/QA-01..05/07/08/09 PASS) + r14 model-side regression (D1/D2/D3 PASS) + r12/r13 0.70.0 registry baseline; CI release/publish pending at this evidence commit; canonical dist = CI build artifact (downloaded after build; hashes may differ by a few bytes from clean local build)",
