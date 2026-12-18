@@ -9,16 +9,12 @@
  * any live file). Archive reads are exact by `path.skill_id` (CS-05).
  */
 import type { DomainHost } from '../policy/ports.ts'
-import type { HistoryPage, VersionEntry } from '../../kernel/plan.ts'
 import type { HomeReader } from '../../kernel/read.ts'
-import { historyFor, versionsFor } from '../history.ts'
 import { readProtection } from '../policy/protection.ts'
 import { skillPath } from '../policy/read-ledger.ts'
 import { SUPPORT_DIRS, supportListing, validateSupportPath, type SupportListingRead } from './skill-identity.ts'
 import { parseSkillDoc, readSkillDoc, type SkillDoc } from './skill-doc.ts'
-import { normalizeHeading } from './document-body.ts'
 import { codePointCount, measureText } from '../text-metrics.ts'
-import { ARCHIVE_MARKERS_FILE, parseArchiveMarkers } from './plan-common.ts'
 
 /** One row of the skill read model (28 §6.7 `listSummaries`). */
 export interface SkillSummary {
@@ -39,18 +35,6 @@ export interface SkillSummary {
   supportGroups: number | null
 }
 
-/** One archived skill as read from `archive/<dir>/**`. */
-export interface ArchivedRead {
-  skillId: string
-  archiveDir: string
-  content: string
-  hash: string
-  reason: string | null
-  markers: string[]
-  /** Skill-relative files restored into `skills/<id>/...` (SKILL.md + support). */
-  files: string[]
-}
-
 const SKILL_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 function plainObject(value: unknown): Record<string, unknown> {
@@ -63,19 +47,6 @@ function num(value: unknown, fallback = 0): number {
 
 function skillIdOf(path: string, prefix: string): string | null {
   return path.startsWith(prefix) ? (path.slice(prefix.length).split('/')[0] ?? null) : null
-}
-
-/** `versionsFor` leaves archive entries with `afterHash: null`; 28 §4.5 exposes the archived content hash. */
-function decorateArchiveEntries(reader: HomeReader, entries: VersionEntry[]): VersionEntry[] {
-  return entries.map((entry) => {
-    if (entry.action !== 'archive' || entry.hash !== null || !entry.path.startsWith('skills/') || !entry.path.endsWith('/SKILL.md')) return entry
-    const tx = reader.getTx(entry.txId)
-    if (tx === null) return entry
-    const op = reader.listTxOps(entry.txId).find((candidate) => candidate.path === entry.path && candidate.op === 'delete')
-    if (op === undefined || op.beforeHash === null) return entry
-    const content = reader.getContent(op.beforeHash)
-    return { ...entry, hash: op.beforeHash, chars: content?.size ?? 0, reason: 'archived' }
-  })
 }
 
 export class SkillService {
@@ -223,15 +194,6 @@ export class SkillService {
     })
   }
 
-  /** Read the text of a skill-relative file from a specific archive directory (restore helper). */
-  readArchivedFile(archiveDir: string, rel: string): string | null {
-    return this.#host.home.read((reader) => {
-      const row = reader.getPath(`archive/${archiveDir}/${rel}`)
-      if (row === null || row.deleted || row.contentHash === null) return null
-      return reader.getContent(row.contentHash)?.text ?? null
-    })
-  }
-
   /* ---------------- support listing (three-state) ---------------- */
 
   #supportListing(reader: HomeReader, skillId: string): SupportListingRead {
@@ -275,96 +237,4 @@ export class SkillService {
     return listing.kind === 'present' ? listing.dirs : null
   }
 
-  /** Total code points over live support file texts; `complete:false` when a content row is missing/binary. */
-  supportChars(skillId: string): { chars: number; files: number; complete: boolean } {
-    return this.#host.home.read((reader) => {
-      const rows = reader.listPaths({ prefix: `skills/${skillId}/`, kind: 'support' })
-      let chars = 0
-      let files = 0
-      let complete = true
-      for (const row of rows) {
-        files += 1
-        const content = row.contentHash === null ? null : reader.getContent(row.contentHash)
-        if (content === null || content.text === null) {
-          complete = false
-          continue
-        }
-        chars += codePointCount(content.text)
-      }
-      return { chars, files, complete }
-    })
-  }
-
-  /* ---------------- history / versions ---------------- */
-
-  /** Content/support version chain for one live skill (archive versions expose the archived hash). */
-  versions(skillId: string, input: { chain?: 'content' | 'support'; limit?: number } = {}): VersionEntry[] {
-    return this.#host.home.read((reader) => decorateArchiveEntries(reader, versionsFor({ reader, paths: this.#host.paths }, { skillId, ...input })))
-  }
-
-  /** History page over content/support versions (audit-only un-archive tx are excluded by history.ts). */
-  history(q: { skillId?: string; path?: string; runId?: string; limit?: number; cursor?: string } = {}): HistoryPage {
-    return this.#host.home.read((reader) => {
-      const page = historyFor({ reader, paths: this.#host.paths }, q)
-      return { ...page, items: decorateArchiveEntries(reader, page.items) }
-    })
-  }
-
-  /* ---------------- archives (exact identity, CS-05) ---------------- */
-
-  /** Locate the latest archive group of `skillId` and read its content/metadata; null when absent/unreadable. */
-  readArchive(skillId: string): ArchivedRead | null {
-    return this.#host.home.read((reader) => {
-      const all = reader.listPaths({ kind: 'archive', skillId })
-      const groups = new Map<string, { dir: string; maxRev: number }>()
-      for (const row of all) {
-        const parsed = row.path.split('/')
-        const dir = parsed[1] ?? ''
-        if (dir === '') continue
-        const prev = groups.get(dir)
-        if (prev === undefined || row.updatedRev > prev.maxRev) groups.set(dir, { dir, maxRev: row.updatedRev })
-      }
-      if (groups.size === 0) return null
-      const chosen = [...groups.values()].sort((a, b) => b.maxRev - a.maxRev || (a.dir < b.dir ? 1 : a.dir > b.dir ? -1 : 0))[0]!
-      const prefix = `archive/${chosen.dir}/`
-      const rows = reader.listPaths({ prefix, kind: 'archive' })
-      const skillRow = rows.find((row) => row.path === `${prefix}SKILL.md`)
-      if (skillRow === undefined || skillRow.contentHash === null) return null
-      const content = reader.getContent(skillRow.contentHash)
-      if (content === null || content.text === null) return null
-      const metaPaths = new Set(['.archive-name', '.archive-reason', ARCHIVE_MARKERS_FILE])
-      const files = rows
-        .filter((row) => !metaPaths.has(row.path.slice(prefix.length)))
-        .map((row) => row.path.slice(prefix.length))
-      const markersRow = rows.find((row) => row.path === `${prefix}${ARCHIVE_MARKERS_FILE}`)
-      const markers = markersRow === undefined || markersRow.contentHash === null ? [] : parseArchiveMarkers(reader.getContent(markersRow.contentHash)?.text)
-      const reasonRow = rows.find((row) => row.path === `${prefix}.archive-reason`)
-      const reasonText = reasonRow === undefined || reasonRow.contentHash === null ? null : reader.getContent(reasonRow.contentHash)?.text ?? null
-      const reason = reasonText === null ? null : reasonText.trim() || null
-      return {
-        skillId,
-        archiveDir: chosen.dir,
-        content: content.text,
-        hash: skillRow.contentHash,
-        reason,
-        markers,
-        files,
-      }
-    })
-  }
-
-  /** Archived SKILL.md content for an exact skill id (null when there is no readable archive; CS-05). */
-  readArchived(skillId: string): string | null {
-    return this.readArchive(skillId)?.content ?? null
-  }
-
-  /** Trimmed `.archive-reason` of the exact skill id's latest archive, or null. */
-  readArchiveReason(skillId: string): string | null {
-    return this.readArchive(skillId)?.reason ?? null
-  }
-}
-
-/** Heading normalization re-export for tool layers that display extract/restructure targets. */
-export function normalizedHeading(heading: string): string {
-  return normalizeHeading(heading)
 }

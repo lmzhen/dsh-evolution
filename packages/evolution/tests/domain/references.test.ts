@@ -5,14 +5,14 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseSkillDoc, validateSkillFrontmatter } from '../../src/domain/skills/skill-doc.ts'
-import { selectSections } from '../../src/domain/skills/section-selection.ts'
+import { selectSections } from '../../src/shared/references.ts'
+import { missingSupportPointers, scanExternalRefs, unhookedSupportPointers } from '../../src/domain/skills/reference-index.ts'
+import { indexReferences, relativeCitationPath, scanSupportRefs } from '../../src/shared/references.ts'
+import { isFileShapedPath } from '../../src/domain/skills/skill-identity.ts'
+import { scanBodyHooks } from '../../src/domain/skills/document-body.ts'
+import { rewriteCitationsToFile } from '../../src/shared/references.ts'
 import {
-  indexReferences, isFileShapedPath, missingSupportPointers, relativeCitationPath, scanBodyHooks, scanExternalRefs,
-  scanSupportRefs, unhookedSupportPointers,
-} from '../../src/domain/skills/reference-index.ts'
-import { rewriteCitationsToFile } from '../../src/domain/skills/reference-rewrite.ts'
-import {
-  applyExtractPlan, makeExternalSupportFile, planExtract, projectExtractBodies,
+  applyExtractPlan, planExtract, projectExtractBodies,
 } from '../../src/domain/skills/extract-plan.ts'
 import { projectRestructure } from '../../src/domain/skills/restructure-plan.ts'
 import { planConsolidate } from '../../src/domain/skills/consolidate-plan.ts'
@@ -24,7 +24,6 @@ const oracle = JSON.parse(readFileSync(join(ORACLE, 'expected/references.json'),
 const caseOf = (name: string): any => oracle.cases[name]
 const fixture = (rel: string): string => readFileSync(join(ORACLE, 'fixtures', rel), 'utf8')
 const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex')
-const owner = { mode: 'covered', name: 'target', triggerCovers: true, outcomeCovers: true, reason: 'covered by target' }
 const noFront = (name: string, description: string): string => `---\nname: ${name}\ndescription: ${description}\n---\n`
 
 test('oracle coverage: every references case in the frozen expected/references.json is exercised above', () => {
@@ -50,21 +49,12 @@ test('cs02-unselected-external: external support is computed from the selected c
   assert.deepEqual(scanExternalRefs(selectedText), c.target.expected.externalRefs)
   assert.ok(scanExternalRefs(doc.body).includes('../shared/doc.md'))
   const plan = planExtract({
-    body: doc.body, sourceName: 'source', targetName: 'target', targetExists: true, outcome: 'extract', owner,
-    requests: [{ heading: 'Details' }], sourceFiles: [], targetFiles: [], external: [], sourceMd: src,
+    body: doc.body, sourceName: 'source', targetName: 'target', targetExists: true, outcome: 'extract',
+    requests: [{ heading: 'Details' }], sourceFiles: [], targetFiles: [], sourceMd: src,
   })
   assert.equal(plan.ok, c.target.expected.planOk)
   assert.ok(plan.ok)
-  assert.deepEqual(plan.plan.support.external, [])
   assert.deepEqual(plan.plan.warnings, [])
-  // Supplying a file that is NOT in the selected closure is still an explicit refusal (old code).
-  const supplied = makeExternalSupportFile('../shared/doc.md', 'shared/doc.md', fixture('references/cs02-external/root/shared/doc.md'))
-  const refused = planExtract({
-    body: doc.body, sourceName: 'source', targetName: 'target', targetExists: true, outcome: 'extract', owner,
-    requests: [{ heading: 'Details' }], sourceFiles: [], targetFiles: [], external: [supplied],
-  })
-  assert.equal(refused.ok, false)
-  assert.equal(!refused.ok && refused.code, 'external-ref-not-selected')
 })
 
 test('cs03-same-line-duplicate: every occurrence is rewritten, bytes/sha256 computed from the terminal movedText (CS-03/04)', () => {
@@ -74,8 +64,8 @@ test('cs03-same-line-duplicate: every occurrence is rewritten, bytes/sha256 comp
   const doc = parseSkillDoc(src)
   assert.ok(doc !== null)
   const plan = planExtract({
-    body: doc.body, sourceName: 'source', targetName: 'target', targetExists: true, outcome: 'extract', owner,
-    requests: [{ heading: 'Details' }], sourceFiles: ['references/shared.md'], targetFiles: ['references/shared.md'], external: [], sourceMd: src,
+    body: doc.body, sourceName: 'source', targetName: 'target', targetExists: true, outcome: 'extract',
+    requests: [{ heading: 'Details' }], sourceFiles: ['references/shared.md'], targetFiles: ['references/shared.md'], sourceMd: src,
   })
   assert.ok(plan.ok)
   const part = plan.plan.parts[0]
@@ -100,28 +90,25 @@ test('extract-basic: closure, external provenance, terminal bytes/sha, plan-time
   const tgt = fixture(base + 'target/SKILL.md')
   const doc = parseSkillDoc(src)
   assert.ok(doc !== null)
-  const ext = makeExternalSupportFile('../shared/ext.md', 'shared/ext.md', fixture(base + 'shared/ext.md'))
-  assert.deepEqual(ext, old.external[0])
-  assert.equal(ext.sha256, sha256(ext.content))
   const plan = planExtract({
-    body: doc.body, sourceName: 'source', targetName: 'target', targetExists: true, outcome: 'extract', owner,
+    body: doc.body, sourceName: 'source', targetName: 'target', targetExists: true, outcome: 'extract',
     requests: [{ heading: 'Details' }],
     sourceFiles: ['references/guide.md', 'references/shared.md', 'templates/t.tmpl'],
     targetFiles: ['references/shared.md'],
-    external: [ext], targetSupport: { 'references/shared.md': fixture(base + 'target/references/shared.md') },
+    targetSupport: { 'references/shared.md': fixture(base + 'target/references/shared.md') },
     sourceMd: src, targetMd: tgt,
   })
   assert.ok(plan.ok, JSON.stringify(plan))
   const p = plan.plan
   assert.deepEqual(p.support.exclusive, old.plan.support.exclusive)
   assert.deepEqual(p.support.shared, old.plan.support.shared)
-  assert.deepEqual(p.support.external, old.plan.support.external)
   assert.deepEqual(p.support.unresolved, [])
   assert.deepEqual(p.support.dangling, [])
-  // movedText is identical to the old oracle; bytes/sha256 are the terminal values (CS-04).
-  assert.equal(p.parts[0].movedText, old.plan.parts[0].movedText)
-  assert.equal(p.parts[0].bytes, Buffer.byteLength(old.plan.parts[0].movedText, 'utf8'))
-  assert.equal(p.parts[0].sha256, sha256(old.plan.parts[0].movedText))
+  // External support refs are not copied/rewritten; bytes/sha256 are the terminal values (CS-04).
+  assert.equal(p.parts[0].movedText.includes('../shared/ext.md'), true)
+  assert.equal(p.parts[0].movedText.includes('references/ext.md'), false)
+  assert.equal(p.parts[0].bytes, Buffer.byteLength(p.parts[0].movedText, 'utf8'))
+  assert.equal(p.parts[0].sha256, sha256(p.parts[0].movedText))
   assert.equal(p.pointer, old.plan.pointer)
   assert.equal(p.pointer, 'This capability now lives in target; project-specific facts stay here.')
   // CS-11: target support move baselines live in targetSupportAnchors, never in the legacy `anchors` field.
@@ -130,7 +117,6 @@ test('extract-basic: closure, external provenance, terminal bytes/sha, plan-time
     ['references/guide.md', 'references/guide.md', null],
     ['templates/t.tmpl', 'templates/t.tmpl', null],
     ['references/shared.md', 'references/source-shared.md', null],
-    ['../shared/ext.md', 'references/ext.md', null],
   ])
   assert.deepEqual(p.documentAnchors, { sourceMdSha256: sha256(src), targetMdSha256: sha256(tgt) })
   const projected = projectExtractBodies(p, src, tgt)
@@ -155,7 +141,7 @@ test('cs11-target-support-cas: an absent plan-time baseline refuses a post-plan 
   const doc = parseSkillDoc(sourceMd)
   assert.ok(doc !== null)
   const plan = planExtract({
-    body: doc.body, sourceName: 'source', targetName: 'target', targetExists: true, outcome: 'extract', owner,
+    body: doc.body, sourceName: 'source', targetName: 'target', targetExists: true, outcome: 'extract',
     requests: [{ heading: 'Details' }],
     sourceFiles: Object.keys(input.sourceSupport), targetFiles: Object.keys(input.targetSupport),
     external: [], targetSupport: input.targetSupport, sourceMd, targetMd: input.targetMd,

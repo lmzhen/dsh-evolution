@@ -6,9 +6,9 @@
  */
 import { createElement, useState, type ReactNode } from 'react'
 import type { MergeRow } from '../../shared/contract.ts'
-import { mergeRowView, normalizeMergeView, type MergeRowView, type MergeView as MergeModel } from '../adapters-pages.ts'
+import { mergeRowView, normalizeMergeView, showExpiredToggle, type MergeRowView, type MergeView as MergeModel } from '../adapters-pages.ts'
 import type { ViewFace } from '../context.ts'
-import { errorCodeText, failureLine, type Failure } from '../errors.ts'
+import { errorCodeText, type Failure } from '../errors.ts'
 import { formatDateTime } from '../format.ts'
 import { translate, type MessageKey } from '../i18n/index.ts'
 import { useAction, useResource } from '../ui/hooks.ts'
@@ -299,7 +299,7 @@ export function MergeView(props: { readonly face: ViewFace }): ReactNode {
         label: t('merge.title'), active: queue, tabs,
         onSelect: id => { const next = QUEUES.includes(id as Queue) ? (id as Queue) : 'pending'; setQueue(next); if (next !== 'pending') setExpiredOnly(false) },
       }),
-      queue === 'pending' && view.counts.pending > 0
+      showExpiredToggle(queue, view.counts.pending, view.expired.length)
         ? createElement('div', { className: 'evo-toolbar' },
           createElement('button', { type: 'button', className: 'evo-btn evo-btn-small', onClick: () => { setExpiredOnly(!expiredOnly) } }, expiredOnly ? t('merge.showAll') : t('merge.expiredOnly')),
           view.expired.length > 0 ? createElement('span', { className: 'evo-muted evo-small' }, t('merge.count', { n: view.expired.length })) : null,
@@ -312,9 +312,4 @@ export function MergeView(props: { readonly face: ViewFace }): ReactNode {
       }),
     ),
   )
-}
-
-/** Localized one-line failure text for a failed decision result (used by tests of the merge mapping). */
-export function mergeFailureLine(lang: ViewFace['lang'], failure: Failure): string {
-  return failureLine(lang, failure, 'action')
 }

@@ -15,8 +15,6 @@
  * approval on (or any other actor/kind/state) the call returns pending/refuses and
  * never approves. A target-support baseline change surfaces as `SUPPORT_CHANGED`.
  *
- * External support files are never read from disk here (domain has no fs): callers
- * may pass already-validated `ExternalSupportFile`s in `propose`'s `external`.
  */
 import { sha256Hex } from '../../shared/content.ts'
 import { EvolutionError } from '../../shared/errors.ts'
@@ -27,12 +25,10 @@ import { inputRef, skillResource, supportResource, skillPath, supportPath } from
 import {
   planExtract,
   projectExtractBodies,
-  type ExternalSupportFile,
   type ExtractOutcome,
   type ExtractPlanDraft,
-  type OwnerDecision,
 } from './extract-plan.ts'
-import { normalizeHeading } from './document-body.ts'
+import { normalizeHeading } from '../../shared/references.ts'
 import { readSkillDoc, skillMdOnDisk } from './skill-doc.ts'
 import { isSkillName } from './skill-identity.ts'
 import {
@@ -44,7 +40,7 @@ import {
 } from './plan-common.ts'
 import { SkillService } from './skill-service.ts'
 import { planInvalid, readSummaryLimit, requiresApprovalForExtract } from './write-shared.ts'
-import { observeTxWrites } from './write-policy.ts'
+import { observeTxWrites } from './write-shared.ts'
 
 /** One `skill_manage extract` item (tool parameter names). */
 export interface ExtractRequestArg {
@@ -64,7 +60,6 @@ export interface ExtractProposeInput {
   outcome?: 'extract' | 'mixed' | undefined
   ownerCovers?: boolean | undefined
   summary?: string | undefined
-  external?: readonly ExternalSupportFile[] | undefined
 }
 
 export interface ExtractResumeInput {
@@ -144,13 +139,7 @@ function readSupportEntry(reader: HomeReader, id: string, rel: string): SupportE
 
 /** Map pure-plan refusal codes to the domain error table (28 §1.3; messages stay diagnostics). */
 function extractRefusal(code: string, message: string, extra: Record<string, unknown> = {}): EvolutionError {
-  if (code === 'owner-gap-mismatch' || code === 'owner-gap-needed-owner' || code === 'owner-not-covered') {
-    return new EvolutionError('EXTRACT_OWNER_GAP', { reason: code, ...extra }, message)
-  }
   if (code === 'target-missing') return new EvolutionError('EXTRACT_TARGET_MISSING', { ...extra }, message)
-  if (code === 'external-target-unsafe' || code === 'external-collision' || code === 'external-ref-not-selected') {
-    return new EvolutionError('EXTRACT_EXTERNAL_UNSAFE', { reason: code, ...extra }, message)
-  }
   return new EvolutionError('PLAN_INVALID', { reason: code, ...extra }, message)
 }
 
@@ -216,18 +205,15 @@ function readExtractSnapshot(
   if (sourceListing.kind === 'unknown' || targetListing.kind === 'unknown') throw planInvalid('support-unknown', { source, target })
   const targetSupport: Record<string, string | null> = {}
   for (const rel of targetListing.files) targetSupport[rel] = readSupportEntry(reader, target, rel)?.text ?? null
-  const owner: OwnerDecision = { mode: 'covered', name: target, triggerCovers: true, outcomeCovers: true, reason: 'explicit target' }
   const planned = planExtract({
     body: src.body,
     sourceName: source,
     targetName: target,
     targetExists: true,
     outcome: parsed.outcome,
-    owner,
     requests: parsed.requests,
     sourceFiles: sourceListing.files,
     targetFiles: targetListing.files,
-    external: input.external ?? [],
     targetSupport,
     sourceMd: src.text,
     targetMd: tgt.text,
@@ -283,10 +269,6 @@ function buildExtractPlanParts(source: string, target: string, snap: ExtractSnap
   for (const move of movedSource) {
     supportText.set(move.to, move.text)
     inputs.push(inputRef(supportResource(source, move.from), move.hash, [supportPath(source, move.from)]))
-  }
-  for (const file of draft.support.external) {
-    if (typeof file.content !== 'string') throw planInvalid('extract-external-content', { to: file.to })
-    supportText.set(file.to, file.content)
   }
   for (const anchor of draft.targetSupportAnchors) {
     const content = supportText.get(anchor.to)
@@ -445,6 +427,4 @@ export class ExtractService {
   }
 }
 
-/** Re-export for tests/tool layers that build external support files (pure provenance annotation). */
-export { planExtract, projectExtractBodies }
-export type { ExtractPlanDraft, ExternalSupportFile }
+export type { ExtractPlanDraft }

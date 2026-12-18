@@ -1,0 +1,595 @@
+{
+  "scope": {
+    "version": "0.71.0",
+    "commit": "working-tree",
+    "generatedAt": "2026-12-18T15:40:08.244Z",
+    "files": {
+      "packages/evolution/locale/de.json": {
+        "category": "locale",
+        "sha256": "e476645cafce5cb26391679782c0230fba688b83af115cfcb3a2549b5632b61f"
+      },
+      "packages/evolution/locale/en.json": {
+        "category": "locale",
+        "sha256": "6dd2ffe9563ff7800bc86aca870f18c74c2e3ab8ac95b019139612b8da0dc764"
+      },
+      "packages/evolution/locale/es.json": {
+        "category": "locale",
+        "sha256": "2e98597b6f7f09f10c8546b797d30428b35b46b6efa46ac2b6631136d1414ee6"
+      },
+      "packages/evolution/locale/fr.json": {
+        "category": "locale",
+        "sha256": "3c5ea51c1582327e0887c5b5728f75ec423b2c6023fb903cb12ee678fab69745"
+      },
+      "packages/evolution/locale/ja.json": {
+        "category": "locale",
+        "sha256": "e24f70ccddcb06e29d1b5ecdd962496d84c1ff109ba8635a1f5d74b8611b5399"
+      },
+      "packages/evolution/locale/pt.json": {
+        "category": "locale",
+        "sha256": "21beeea7993b088d9ac7dbe635964e4a22f08a0cd0dc06ea55d56eaabc53bb79"
+      },
+      "packages/evolution/locale/ru.json": {
+        "category": "locale",
+        "sha256": "3f5432f9aa9758d04847e368921e4adfaa9639900eedbf06da4895907aa09571"
+      },
+      "packages/evolution/locale/zh.json": {
+        "category": "locale",
+        "sha256": "653c8414ee5bbbee7cf0d1db501250777f182b9f3d2b96183b4cf2d5d4c3589d"
+      },
+      "packages/evolution/src/client/adapters-pages.ts": {
+        "category": "ui-i18n",
+        "sha256": "67d7375ec1c41f94ed8cf0182f1f7c512b9c6355fbb5bd91e849795f345216b3"
+      },
+      "packages/evolution/src/client/adapters.ts": {
+        "category": "ui-i18n",
+        "sha256": "e83b62a79ab162f7e88e3815741c03e4dbf643057551b66b8c2d34dd2dcb046e"
+      },
+      "packages/evolution/src/client/api.ts": {
+        "category": "ui-i18n",
+        "sha256": "ad188724132d069cd758bf025818228eda6c440945159f52df0d308bc5783753"
+      },
+      "packages/evolution/src/client/context.ts": {
+        "category": "ui-i18n",
+        "sha256": "c1e93826dfbbc45fc655e5d343fa27b85f92f09efe9e97e81c043ce85544c721"
+      },
+      "packages/evolution/src/client/errors.ts": {
+        "category": "ui-i18n",
+        "sha256": "6bc986d24aacba743b40bfa920599e6593f1e855fb5416c83c82b8d250b83555"
+      },
+      "packages/evolution/src/client/format.ts": {
+        "category": "ui-i18n",
+        "sha256": "87dc0a583da616769cb6ddae178299800129c082b25313528c47cc95dd193c18"
+      },
+      "packages/evolution/src/client/i18n/catalog.common.ts": {
+        "category": "ui-i18n",
+        "sha256": "fb90ce996d802eb5db33198076b294f112fac3a5ebc5fd927358aa27b6e6b3b6"
+      },
+      "packages/evolution/src/client/i18n/catalog.diagnostics.ts": {
+        "category": "ui-i18n",
+        "sha256": "ffe205381bbd4abe210dc6b3a7dee99d87d67f921e42e099cd83f19e4d0cf0db"
+      },
+      "packages/evolution/src/client/i18n/catalog.health.ts": {
+        "category": "ui-i18n",
+        "sha256": "8b2bb4694dc27a3680e8c3ab0b919f2339d51d4091802d332e15063b309c3d5d"
+      },
+      "packages/evolution/src/client/i18n/catalog.legacy.ts": {
+        "category": "ui-i18n",
+        "sha256": "0bca676952c42f044255a786df252376d1a5b2d55809784e2c3de9b4d7afb507"
+      },
+      "packages/evolution/src/client/i18n/catalog.memory.ts": {
+        "category": "ui-i18n",
+        "sha256": "c3739f355a6baa1bec967dfcb39c2513891d5257a7dd3147ebf76d409017c0c4"
+      },
+      "packages/evolution/src/client/i18n/catalog.ops.ts": {
+        "category": "ui-i18n",
+        "sha256": "87ecc773c6396865a57238b0b5cc16380500483fd08445f1b70c1863738367fc"
+      },
+      "packages/evolution/src/client/i18n/catalog.runs.ts": {
+        "category": "ui-i18n",
+        "sha256": "1b8b198a462e305a6f70ca14dc5d48a50e7a6d5734c0e641239c39e5724aa676"
+      },
+      "packages/evolution/src/client/i18n/catalog.settings.ts": {
+        "category": "ui-i18n",
+        "sha256": "7bcca8adbaf4aa586a536aaf65f4ad776dc5910c564c97ffcd978402f62c6f56"
+      },
+      "packages/evolution/src/client/i18n/catalog.skills.ts": {
+        "category": "ui-i18n",
+        "sha256": "4b8ea2d580ba3c9391620b8a1a5ee51669ba6cc697c33e2dccc07327145157f6"
+      },
+      "packages/evolution/src/client/i18n/index.ts": {
+        "category": "ui-i18n",
+        "sha256": "a3f28fdabe507c232f4a6a83e6adceefe926e60bc63c308972b3ae0019303aac"
+      },
+      "packages/evolution/src/client/i18n/rows.ts": {
+        "category": "ui-i18n",
+        "sha256": "afb7139f675374946b7c93a3934a8f9425b8a75d6eaab5da9764f8456541f789"
+      },
+      "packages/evolution/src/client/index.ts": {
+        "category": "ui-i18n",
+        "sha256": "8e47eee4731bf63a911b1e568be86eb88fbb2690f0c21cadd72d3e77131f49ff"
+      },
+      "packages/evolution/src/client/landing.ts": {
+        "category": "ui-i18n",
+        "sha256": "71650c51a36c0c16d02519ee9d42615e9c3ae093242545df8a419b8c48c1de03"
+      },
+      "packages/evolution/src/client/localize-server.ts": {
+        "category": "ui-i18n",
+        "sha256": "639754c55633174bef4ae1949d28121817d9c19a94f4232b05ff398f4337f6f2"
+      },
+      "packages/evolution/src/client/settings/param-copy.ts": {
+        "category": "ui-i18n",
+        "sha256": "ac44d3bb832fdbebfc5384ae7612115dd0f4f485caad926df08cd19e8412e350"
+      },
+      "packages/evolution/src/client/settings/params.ts": {
+        "category": "ui-i18n",
+        "sha256": "0fb9fa4d8e4d8184c3e62c0b17ad8f2befad3c6b620004693ac6bd8cf0892ea4"
+      },
+      "packages/evolution/src/client/shell.ts": {
+        "category": "ui-i18n",
+        "sha256": "8d1c6e56fb338ba28ced7fb91956083c5652bb4ee0738c598e307e8803e51279"
+      },
+      "packages/evolution/src/client/store.ts": {
+        "category": "ui-i18n",
+        "sha256": "8a6b73011150fa2f439f8b58cd811d73bdce788d2494ea15afe1a576efd136a9"
+      },
+      "packages/evolution/src/client/styles.ts": {
+        "category": "ui-i18n",
+        "sha256": "4ab78d2ddf5e9cedeb34ef15d18c5d20899dcbedf1b3464d1ce5bc98090a4c0c"
+      },
+      "packages/evolution/src/client/transport-browser.ts": {
+        "category": "ui-i18n",
+        "sha256": "3d5f5a7c0ef0cb3ae19c8ed4245c4c4d9706fa51d9d848e1ed9a6ebdd9751678"
+      },
+      "packages/evolution/src/client/transport.ts": {
+        "category": "ui-i18n",
+        "sha256": "7678cae574b77cc96caf5d1c2b997de9a80d11c0fb4f72df79895498701b31c8"
+      },
+      "packages/evolution/src/client/ui/hooks.ts": {
+        "category": "ui-i18n",
+        "sha256": "fa5d0a7c9e45a6fd9570e2fcbea453469c53c51fc0c45aebe86e89dfcf17f52f"
+      },
+      "packages/evolution/src/client/ui/primitives.ts": {
+        "category": "ui-i18n",
+        "sha256": "8614b1e556e86ea79d95b6b017d1d1a2756b3dd27b3dc481090eef359d7c2f1e"
+      },
+      "packages/evolution/src/client/views/approval.ts": {
+        "category": "ui-i18n",
+        "sha256": "df4676b18bbd8798dd5a34aa0e9829fdc42e7d95c80271c6d4fbc9dfd412e8f5"
+      },
+      "packages/evolution/src/client/views/curator.ts": {
+        "category": "ui-i18n",
+        "sha256": "477cd3f0b006b4782830d8281154c9d21639535ad100f5bff415374c569b9dbf"
+      },
+      "packages/evolution/src/client/views/diagnostics.ts": {
+        "category": "ui-i18n",
+        "sha256": "27953844ac2f90a5a00c9b5f8e7ec85e3f3868ecdbe789d8c8485ed83328fe2c"
+      },
+      "packages/evolution/src/client/views/health.ts": {
+        "category": "ui-i18n",
+        "sha256": "cddbf8744965bd5f2387c1ff5c82ed8ad3072d00bf99232ca11a3880e8eb156c"
+      },
+      "packages/evolution/src/client/views/maintenance.ts": {
+        "category": "ui-i18n",
+        "sha256": "18bfaa48721bbe148b0743fb435402289ac7810eb3d4f7ad8d27f43930d9c3be"
+      },
+      "packages/evolution/src/client/views/memory.ts": {
+        "category": "ui-i18n",
+        "sha256": "39b8c72e2229bf1de6a371a49cc9840d9132989df2c312a22f29e61e7eb330af"
+      },
+      "packages/evolution/src/client/views/merge.ts": {
+        "category": "ui-i18n",
+        "sha256": "06a4acd1da32b927db77019af62e97599335295cf15f9c17b8832657994bf6b0"
+      },
+      "packages/evolution/src/client/views/overview.ts": {
+        "category": "ui-i18n",
+        "sha256": "93c2ed3e5f0a1908195552fd78f5823b7e43cfb040b16f73529f0b245681b102"
+      },
+      "packages/evolution/src/client/views/review.ts": {
+        "category": "ui-i18n",
+        "sha256": "4b2f9fdf3de35fe3f21cf2b18fbedc2903129cafebde8d2cd2cebd846c1eee52"
+      },
+      "packages/evolution/src/client/views/settings.ts": {
+        "category": "ui-i18n",
+        "sha256": "08783e9dc89bb86a9f594cc008aeede9b2373d8bb9047d6ea6669e20bf527dce"
+      },
+      "packages/evolution/src/client/views/skill-detail.ts": {
+        "category": "ui-i18n",
+        "sha256": "7819a4415cfe2515cc63119ef932b3b27f5785a8320618510c2e75affdfeb9bf"
+      },
+      "packages/evolution/src/client/views/skills.ts": {
+        "category": "ui-i18n",
+        "sha256": "e33d646a4094859069ffff061934111becf91f4c3d056edc64a810e262dc2c94"
+      },
+      "packages/evolution/src/domain/curator/consolidate.ts": {
+        "category": "prompts",
+        "sha256": "18dcde7c1fd22a37a00cdb8233a56b22f4c7107dff25415b1d1dc2f9b40b7ed2"
+      },
+      "packages/evolution/src/domain/curator/report.ts": {
+        "category": "prompts",
+        "sha256": "8c3ff0566b31f4956722c3ab5d34a5f41ff077c228042371beb8295004bb3c0c"
+      },
+      "packages/evolution/src/domain/memory/memory-service.ts": {
+        "category": "prompts",
+        "sha256": "fc2b32e3e8964d68d1157bf899d6a1d3537dbb78e3dfbc9091246359a45c089a"
+      },
+      "packages/evolution/src/domain/merge/authoring.ts": {
+        "category": "prompts",
+        "sha256": "555d16db89d66cc2a6bcea71f2c26511d6e06a167cf74f9fae2726ed79743303"
+      },
+      "packages/evolution/src/domain/merge/target-content.ts": {
+        "category": "prompts",
+        "sha256": "b586072ac4f8f65ff610662a1c09521f416fc308954c07568ad564485ccbad4a"
+      },
+      "packages/evolution/src/domain/ops/maintenance.ts": {
+        "category": "prompts",
+        "sha256": "a67326f7cf5468ae0b95a690887c7468425c66fdc275bf1cdf547611b486afb9"
+      },
+      "packages/evolution/src/domain/policy/confirm.ts": {
+        "category": "prompts",
+        "sha256": "ff24cc350582810e28fb78271081f49ebe4f3f5fc6dc5023ea29dfa8e7dd35c6"
+      },
+      "packages/evolution/src/index.ts": {
+        "category": "entry",
+        "sha256": "4cee289b70d3b1c07c72583fba11c92e8d822a19df7bee627ee9bee2c8bc9669"
+      },
+      "packages/evolution/src/migrate.ts": {
+        "category": "entry",
+        "sha256": "ec38ac8939991a84947bd6386a40cc75e57caed5fa56afe585e51b129d1d5634"
+      },
+      "packages/evolution/src/platform/commands.ts": {
+        "category": "platform",
+        "sha256": "e15d9b959913989de5054323c8e755073c02e22353ca9e07abbf2b76ce95bb65"
+      },
+      "packages/evolution/src/platform/config-schema.ts": {
+        "category": "platform",
+        "sha256": "34e2463ac63d7f1c0fd58c22917668efff99923f8a75d994155a06800bbb18e7"
+      },
+      "packages/evolution/src/platform/confirm.ts": {
+        "category": "platform",
+        "sha256": "59673cf93adf0cf411f76e2ce30539acebd641d326362986c679d3269d9a4208"
+      },
+      "packages/evolution/src/platform/home-paths.ts": {
+        "category": "platform",
+        "sha256": "7e2ffa67b646a1c34ee5f8346dd3150b6edb4687fbf228d6e139021cb5c02716"
+      },
+      "packages/evolution/src/platform/lock.ts": {
+        "category": "platform",
+        "sha256": "faeb201302d3e1b4020d0600faf44ced2f3dda81c7fb7a8476bacaa3f500d4fd"
+      },
+      "packages/evolution/src/platform/revision-watcher.ts": {
+        "category": "platform",
+        "sha256": "58ca3b98c21b5ca579fe61c909b28b92fb41a8dabcbf941d50559827b03ae914"
+      },
+      "packages/evolution/src/platform/routes.ts": {
+        "category": "platform",
+        "sha256": "2752d7f068492d802be576cd479703ad890547ef7efdb38665b9f7e824de0e49"
+      },
+      "packages/evolution/src/platform/skill-provider.ts": {
+        "category": "platform",
+        "sha256": "97c9aafabb9ec06079cce1344fff63ff9df43646487ee7ced8649e27c58cd367"
+      },
+      "packages/evolution/src/platform/tool-events.ts": {
+        "category": "platform",
+        "sha256": "6fdc9de5f241bd2b4f41a938c2ee2c7d6cec0d6e6510e5bfdcdc1c366d967748"
+      },
+      "packages/evolution/src/platform/tool-evidence.ts": {
+        "category": "platform",
+        "sha256": "c2d5c0dbe432a04a99aadc790d570929c28c96ff9f140853990283d976700518"
+      },
+      "packages/evolution/src/rows/curator.ts": {
+        "category": "rows",
+        "sha256": "f8771efb14a267b6c84cf93a4d9e916c2e02abd30bf939788b5a455736f940dc"
+      },
+      "packages/evolution/src/rows/evolution-approval.ts": {
+        "category": "rows",
+        "sha256": "4f5471518c9a511f06d87116724ee0d64435a40641633b1461df6fbb9dd37bc3"
+      },
+      "packages/evolution/src/rows/maintenance.ts": {
+        "category": "rows",
+        "sha256": "8751fea394238c4c3d005602138711ea39b05ab18db595f22c9e1c55de22df09"
+      },
+      "packages/evolution/src/rows/memory.ts": {
+        "category": "rows",
+        "sha256": "620aef087b410b7e57fa8f9bad066330904db07f0efb1658e9850ef085d7e394"
+      },
+      "packages/evolution/src/rows/merge.ts": {
+        "category": "rows",
+        "sha256": "70fa8c6007c3e8ac23c7c18c3fd7b8379f54cd531cae8d4f8269c3a080a85e0f"
+      },
+      "packages/evolution/src/rows/review.ts": {
+        "category": "rows",
+        "sha256": "e9a6127742fac21eed6df9465d003cee8829ab3fe32ba91858bd99cdbf9f3244"
+      },
+      "packages/evolution/src/rows/row-kit.ts": {
+        "category": "rows",
+        "sha256": "6b31cf516370bcfefe151f04bf22b80200028bd92e417a280978c3711e0fd300"
+      },
+      "packages/evolution/src/rows/runtime.ts": {
+        "category": "rows",
+        "sha256": "efd2fbb0432d906cc696d44c32a62e9be7bd8c538ff8aacf9b2767e094c126f0"
+      },
+      "packages/evolution/src/rows/skill-authoring.ts": {
+        "category": "rows",
+        "sha256": "536707098523e8e0f4c9e81d5df21e106a977aa9e279c13992751f84d44803fc"
+      },
+      "packages/evolution/src/rows/skill-health.ts": {
+        "category": "rows",
+        "sha256": "0149c0cacf5b25daa496d62d3e491893b490e473618aa0b6a3890d73b9151dda"
+      },
+      "packages/evolution/src/rows/skill-search.ts": {
+        "category": "rows",
+        "sha256": "8e3acc7885264cf0c7c514040453c279910ca12f1bad36830862cfffded6d2ff"
+      },
+      "packages/evolution/src/rows/skills.ts": {
+        "category": "rows",
+        "sha256": "13ad3bd9aa8fb5c354fcd38e24d89963e8727486bbc44d6755911f2d8f47f1d3"
+      },
+      "packages/evolution/src/runtime.ts": {
+        "category": "entry",
+        "sha256": "82950fd4c3586d7f037a55df01ec433457aaf69ee378c13d51fbd516eaaf15b8"
+      },
+      "packages/evolution/src/shared/capabilities.ts": {
+        "category": "contracts",
+        "sha256": "8d54626fed9d7d36b3ce2c125b1903bb90a767dee5d08f14d29e61e50dc77715"
+      },
+      "packages/evolution/src/shared/contract.ts": {
+        "category": "contracts",
+        "sha256": "2e2c83f32d5ddc5ae8ad586ae4e709e41c64f072695ad466c48529db73a3e6b8"
+      },
+      "packages/evolution/src/shared/errors.ts": {
+        "category": "contracts",
+        "sha256": "2c802fee6e03472ef3e5dde2e38e204a66df3e85c2efdec29f74d9c64950805d"
+      }
+    }
+  },
+  "assetsBaseline": {
+    "version": "0.70.1",
+    "commit": "1bddc7d05ce78c6295c557a4c5dc3a1697729a93",
+    "assets": [
+      {
+        "file": "packages/evolution/src/rows/memory.ts",
+        "symbol": "MEMORY_TOOL_DESCRIPTION",
+        "chars": 1165,
+        "sha256": "92f460b7f4c124aabe270222c817c24256b276a608b315b0fd4f02ae097b4481",
+        "preview": "MEMORY_TOOL_DESCRIPTION = 'Save durable facts to persistent memory that survive across sessions. Memory is injected into future turns, so keep entries compact a"
+      },
+      {
+        "file": "packages/evolution/src/rows/memory.ts",
+        "symbol": "MEMORY_TOOL_PARAMETERS",
+        "chars": 1100,
+        "sha256": "7181850d8004769ff71fd6a0c8e73a90d15d4f0825fe39d119ff003aaa28fa83",
+        "preview": "MEMORY_TOOL_PARAMETERS: Record<string, unknown> = { type: 'object', properties: { target: { type: 'string', enum: ['memory', 'user'], description: '\"use"
+      },
+      {
+        "file": "packages/evolution/src/rows/memory.ts",
+        "symbol": "MEMORY_TOOL_OUTPUT_SCHEMA",
+        "chars": 451,
+        "sha256": "531d8da02341e441eafa4b713f4c75bd2bc1aaa89c5ba84d3d22104a89830c0f",
+        "preview": "MEMORY_TOOL_OUTPUT_SCHEMA: Record<string, unknown> = { type: 'object', additionalProperties: false, properties: { ok: { type: 'boolean' }, message: { ty"
+      },
+      {
+        "file": "packages/evolution/src/rows/memory.ts",
+        "symbol": "DEFAULT_ENTRY_PREVIEW_CHARS",
+        "chars": 33,
+        "sha256": "b3ff303e52c23c27a490f09481a2203236c6785458d3eb9d9fc0cca50e7741f5",
+        "preview": "DEFAULT_ENTRY_PREVIEW_CHARS = 200"
+      },
+      {
+        "file": "packages/evolution/src/rows/memory.ts",
+        "symbol": "DEFAULT_MEMORY_PROVIDER_NAME",
+        "chars": 38,
+        "sha256": "9a7dedf8a1d8912668e214f332696012893c14630c30c40d8f41da1cd2351b86",
+        "preview": "DEFAULT_MEMORY_PROVIDER_NAME = 'files'"
+      },
+      {
+        "file": "packages/evolution/src/rows/skill-authoring.ts",
+        "symbol": "SKILL_MANAGE_DESCRIPTION",
+        "chars": 2428,
+        "sha256": "8c9dc02d896195e3575758064f6b9ee50e23de54f68deeac435ca7b065a55555",
+        "preview": "SKILL_MANAGE_DESCRIPTION = 'Manage reusable skills. review returns the library review text (state/usage/quality per skill); list returns names only; create/upda"
+      },
+      {
+        "file": "packages/evolution/src/rows/skill-authoring.ts",
+        "symbol": "SKILL_MANAGE_PARAMETERS",
+        "chars": 3011,
+        "sha256": "8d12d3b4872c612e079efd4f20d6503ab4e1d24b2674aafd13370a1badc5cee3",
+        "preview": "SKILL_MANAGE_PARAMETERS: Record<string, unknown> = { type: 'object', properties: { action: { type: 'string', enum: [...SKILL_ACTIONS], description: 'The"
+      },
+      {
+        "file": "packages/evolution/src/rows/skill-authoring.ts",
+        "symbol": "SKILL_MANAGE_OUTPUT_SCHEMA",
+        "chars": 377,
+        "sha256": "1d6d149c4aeaa7f3f32fc09e03c74440705ebe18e0000db8727fdf94b09b01ec",
+        "preview": "SKILL_MANAGE_OUTPUT_SCHEMA: Record<string, unknown> = { type: 'object', additionalProperties: false, properties: { ok: { type: 'boolean' }, message: { t"
+      },
+      {
+        "file": "packages/evolution/src/rows/skill-search.ts",
+        "symbol": "SKILL_SEARCH_DESCRIPTION",
+        "chars": 257,
+        "sha256": "aa58d517dd4bbc481d36a29aef0036b2ec6b67eaaada0afca27dae12305112c8",
+        "preview": "SKILL_SEARCH_DESCRIPTION = 'Search skill summaries by name, description, or whenToUse when coverage is uncertain. Results are summaries, not bodies; a matching "
+      },
+      {
+        "file": "packages/evolution/src/rows/skill-search.ts",
+        "symbol": "SKILL_SEARCH_PARAMETERS",
+        "chars": 289,
+        "sha256": "94e6dd9f2a131026e83502aa32febf4e02bd2de5936cbe79e11cd12abe109eff",
+        "preview": "SKILL_SEARCH_PARAMETERS: Record<string, unknown> = { type: 'object', properties: { query: { type: 'string', description: 'Search terms; CJK and ASCII are su"
+      },
+      {
+        "file": "packages/evolution/src/rows/skill-search.ts",
+        "symbol": "SKILL_SEARCH_OUTPUT_SCHEMA",
+        "chars": 575,
+        "sha256": "4c96cfa83349ed8d942356ca8aa31a54608de67599aca092aa9ba09ebd2ebc3d",
+        "preview": "SKILL_SEARCH_OUTPUT_SCHEMA: Record<string, unknown> = { type: 'object', additionalProperties: false, properties: { results: { type: 'array', items: { ty"
+      },
+      {
+        "file": "packages/evolution/src/rows/skill-search.ts",
+        "symbol": "HINT_NO_CWD",
+        "chars": 80,
+        "sha256": "0db05a29b6696b3495d1f0a369ea04b6e6c7c0bc83498571a5ef496f60dcb72b",
+        "preview": "HINT_NO_CWD = 'Skill search is unavailable without a session working directory.'"
+      },
+      {
+        "file": "packages/evolution/src/rows/skill-search.ts",
+        "symbol": "HINT_FAILED",
+        "chars": 106,
+        "sha256": "4cadc6db01a49eb78ffda7e176ab0859bee6db685768a750a962b9324c1b365c",
+        "preview": "HINT_FAILED = 'Skill search failed. Use the full catalog or load an exact skill by name with skill(name).'"
+      },
+      {
+        "file": "packages/evolution/src/rows/maintenance.ts",
+        "symbol": "MAINTENANCE_PROBE_DESCRIPTION",
+        "chars": 324,
+        "sha256": "ad8441262b78f9659c7528f8abe34f3b8713440db23910ee73135074cdded852",
+        "preview": "MAINTENANCE_PROBE_DESCRIPTION = 'Read-only deep-dive into maintenance scan signals: library-level group/cluster membership or per-skill detail (line numbers, po"
+      },
+      {
+        "file": "packages/evolution/src/rows/maintenance.ts",
+        "symbol": "MAINTENANCE_PROBE_PARAMETERS",
+        "chars": 546,
+        "sha256": "16b5f9f812b323d50cb061e3949ef7ef8a2e46889a8b032698878f1703802377",
+        "preview": "MAINTENANCE_PROBE_PARAMETERS = { type: 'object', properties: { signal: { type: 'string', enum: [...PROBE_SIGNALS], description: 'Maint"
+      },
+      {
+        "file": "packages/evolution/src/rows/maintenance.ts",
+        "symbol": "MAINTENANCE_PROBE_OUTPUT",
+        "chars": 265,
+        "sha256": "45916ec42d9d54e5fbf2aae042700443def241acd9ba661acd577c087da59f86",
+        "preview": "MAINTENANCE_PROBE_OUTPUT = { type: 'object', additionalProperties: false, properties: { signal: { type: 'string' }, target: { type: 'string' }, "
+      },
+      {
+        "file": "packages/evolution/src/domain/merge/stage-tool.ts",
+        "symbol": "MERGE_STAGE_TOOL_NAME",
+        "chars": 37,
+        "sha256": "ef8d2d8d9a83f15dec11d78e905d48bcf0374d244c6e21bf534783aed4522ff1",
+        "preview": "MERGE_STAGE_TOOL_NAME = 'merge_stage'"
+      },
+      {
+        "file": "packages/evolution/src/domain/merge/stage-tool.ts",
+        "symbol": "MERGE_STAGE_TOOL_DESCRIPTION",
+        "chars": 326,
+        "sha256": "0d328986ca76d0213d74e460839a72c2865f0adef4a53facf5c53fc39619832f",
+        "preview": "MERGE_STAGE_TOOL_DESCRIPTION = 'Read source copies and write the merged skill into the staging area. list/read use area=sources|merged plus source (for source"
+      },
+      {
+        "file": "packages/evolution/src/domain/review/prompts.ts",
+        "symbol": "INJECT_MEMORY_REVIEW_PROMPT",
+        "chars": 138,
+        "sha256": "18172b99b34ae38ece5377ae5cf5041d609ba71cb2eea382d970caf48755ce76",
+        "preview": "INJECT_MEMORY_REVIEW_PROMPT = `[Auto-review — Memory] ${MEMORY_REVIEW_BODY} If nothing is worth saving, say \"Nothing to save.\" and stop.`"
+      },
+      {
+        "file": "packages/evolution/src/domain/review/prompts.ts",
+        "symbol": "INJECT_SKILL_REVIEW_PROMPT",
+        "chars": 135,
+        "sha256": "da00c5cd97319ebe20d2181a1b3df595ca329bf8e0994d63637a76fbde1f6874",
+        "preview": "INJECT_SKILL_REVIEW_PROMPT = `[Auto-review — Skills] ${SKILL_REVIEW_BODY} If nothing durable exists, say \"Nothing to save.\" and stop.`"
+      },
+      {
+        "file": "packages/evolution/src/domain/review/prompts.ts",
+        "symbol": "INJECT_COMBINED_REVIEW_PROMPT",
+        "chars": 133,
+        "sha256": "75a76677d2e033b637a82ab700c16169ce1cac896b4b917635e2b21399b0a35b",
+        "preview": "INJECT_COMBINED_REVIEW_PROMPT = `${COMBINED_REVIEW_BODY} If nothing durable exists in either pass, say \"Nothing to save.\" and stop.`"
+      },
+      {
+        "file": "packages/evolution/src/domain/review/prompts.ts",
+        "symbol": "INJECT_COMPLETION_SKILL_REVIEW_PROMPT",
+        "chars": 162,
+        "sha256": "7e30464854a28bf36803d69f2c5a09987556a2923b6a5bc46479188dcb196673",
+        "preview": "INJECT_COMPLETION_SKILL_REVIEW_PROMPT = `[Auto-review — Skills · task complete] ${SKILL_REVIEW_BODY} If nothing durable exists, say \"Nothing to save.\" and stop"
+      },
+      {
+        "file": "packages/evolution/src/domain/review/prompts.ts",
+        "symbol": "REVIEW_PROMPTS",
+        "chars": 201,
+        "sha256": "93fa9a5a1a4b3217658be39fb3219eb6e13eabfc7dfda54a97685687f44418dc",
+        "preview": "REVIEW_PROMPTS = { memory: INJECT_MEMORY_REVIEW_PROMPT, skill: INJECT_SKILL_REVIEW_PROMPT, combined: INJECT_COMBINED_REVIEW_PROMPT, completion: INJECT_C"
+      },
+      {
+        "file": "packages/evolution/src/domain/review/prompts.ts",
+        "symbol": "AUX_COMPLETION_INSTRUCTION",
+        "chars": 426,
+        "sha256": "b6d4e71e8d65f2e323799e92743a18637d199e546a57de281f9ba91e1abdcb0f",
+        "preview": "AUX_COMPLETION_INSTRUCTION = 'When all durable changes for this review are complete, call review_done as the only tool call in your final batch. Do not call it "
+      },
+      {
+        "file": "packages/evolution/src/platform/commands.ts",
+        "symbol": "EVOLUTION_COMMANDS",
+        "chars": 3151,
+        "sha256": "0684b7f9db4f68317c26660dea8b11006673f322e85732cc7c1c93dfbb86107f",
+        "preview": "EVOLUTION_COMMANDS: readonly EvolutionCommandDef[] = [ def('merge', ['merge'], 'merge <subcommand> [<args>]', '转发 merge 子命令', [], [], true), def('pending', "
+      },
+      {
+        "file": "packages/evolution/src/platform/commands.ts",
+        "symbol": "EVOLUTION_COMMAND_IDS",
+        "chars": 84,
+        "sha256": "b20347ef58d1420d1032d71dc53bd09fc03045388a3f296f071cb58aa0077e5b",
+        "preview": "EVOLUTION_COMMAND_IDS: readonly string[] = EVOLUTION_COMMANDS.map((item) => item.id)"
+      },
+      {
+        "file": "packages/evolution/src/shared/contract.ts",
+        "symbol": "API_ROUTES",
+        "chars": 96,
+        "sha256": "fd62cb8518e216abc156266db27b7a5451565a8d04438c3c4c6863695d540387",
+        "preview": "API_ROUTES = { query: '/api/evolution/v1/query', command: '/api/evolution/v1/command' } as const"
+      },
+      {
+        "file": "packages/evolution/src/shared/contract.ts",
+        "symbol": "API_LIMITS",
+        "chars": 185,
+        "sha256": "4b065dd0e1fbecbe2dc1e5b2804ac4bdaeb4ec1b9884f1a770f365fc4207f271",
+        "preview": "API_LIMITS = { maxBodyBytes: 64 * 1024, defaultListLimit: 50, maxListLimit: 200, maxPreviewFiles: 50, maxTextGraphemes: 20_000, textDiffMaxLines: 40, textDiffMa"
+      },
+      {
+        "file": "packages/evolution/src/shared/contract.ts",
+        "symbol": "API_ERROR_CODES",
+        "chars": 285,
+        "sha256": "561fc6acbee685d1810bd04d71ea617956526895065aad19aea8434b30747251",
+        "preview": "API_ERROR_CODES = ['BAD_REQUEST', 'UNKNOWN_OP', 'UNKNOWN_GROUP', 'NOT_FOUND', 'METHOD_NOT_ALLOWED', 'PAYLOAD_TOO_LARGE', 'SERVICE_UNAVAILABLE', 'NOT_IMPLEMENTED"
+      },
+      {
+        "file": "packages/evolution/src/domain/skills/skill-write-service.ts",
+        "symbol": "SKILL_ACTIONS",
+        "chars": 165,
+        "sha256": "0f1a6d20c535af95c4ce9a1a8c4e64b36b2a8a721757bf5c3fcccd70b2f5c08a",
+        "preview": "SKILL_ACTIONS = ['review', 'list', 'create', 'update', 'patch', 'delete', 'write_file', 'remove_file', 'restructure', 'extract', 'feedback', 'pin', 'unpin'] as "
+      },
+      {
+        "file": "packages/evolution/src/domain/skills/skill-write-service.ts",
+        "symbol": "SKILL_ACTION_REQUIRED_FIELDS",
+        "chars": 432,
+        "sha256": "77d706a92b3ff38030c7aa14b118571ef75f9c3b921ba45927f0c24845f34248",
+        "preview": "SKILL_ACTION_REQUIRED_FIELDS: Readonly<Record<SkillAction, readonly string[]>> = { review: [], list: [], create: ['name', 'content'], update: ['name', '"
+      }
+    ],
+    "missing": []
+  },
+  "allowedPaths": {
+    "dcr": "DCR-12",
+    "paths": []
+  },
+  "allowedAssets": {
+    "dcr": "DCR-12",
+    "reason": "command surface retires release/migrate.state/restore/propose; help table shrinks to 25 commands",
+    "assets": []
+  },
+  "retiredAssets": {
+    "dcr": "DCR-12",
+    "reason": "maintenance_probe model tool retired; read capability preserved via skill_manage inspect/Diagnosis/maintenance facts",
+    "assets": [
+      "packages/evolution/src/rows/maintenance.ts::MAINTENANCE_PROBE_DESCRIPTION",
+      "packages/evolution/src/rows/maintenance.ts::MAINTENANCE_PROBE_PARAMETERS",
+      "packages/evolution/src/rows/maintenance.ts::MAINTENANCE_PROBE_OUTPUT",
+      "packages/evolution/src/domain/merge/stage-tool.ts::MERGE_STAGE_TOOL_NAME",
+      "packages/evolution/src/domain/merge/stage-tool.ts::MERGE_STAGE_TOOL_DESCRIPTION",
+      "packages/evolution/src/domain/review/prompts.ts::INJECT_MEMORY_REVIEW_PROMPT",
+      "packages/evolution/src/domain/review/prompts.ts::INJECT_SKILL_REVIEW_PROMPT",
+      "packages/evolution/src/domain/review/prompts.ts::INJECT_COMBINED_REVIEW_PROMPT",
+      "packages/evolution/src/domain/review/prompts.ts::INJECT_COMPLETION_SKILL_REVIEW_PROMPT",
+      "packages/evolution/src/domain/review/prompts.ts::REVIEW_PROMPTS",
+      "packages/evolution/src/domain/review/prompts.ts::AUX_COMPLETION_INSTRUCTION"
+    ]
+  }
+}

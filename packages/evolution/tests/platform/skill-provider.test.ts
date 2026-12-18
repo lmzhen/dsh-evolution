@@ -11,7 +11,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { HomeKernel } from '../../src/kernel/home.ts'
+import { VaultMemoryHome } from '../../src/change/vault-home.ts'
+import { openVault } from '../../src/vault/vault.ts'
+import { createNodeVaultIo } from '../../src/platform/node-io.ts'
 import { LockContentionError, type LockPort } from '../../src/kernel/lock.ts'
 import { validatePlanShape } from '../../src/kernel/plan.ts'
 import { resolveHomePaths, type HomePaths } from '../../src/shared/paths.ts'
@@ -25,8 +27,7 @@ import {
   EVOLUTION_SKILL_SOURCE,
   SKILL_PROVIDER_GET_WAIT_MS,
   SKILL_PROVIDER_LIST_WAIT_MS,
-  createSkillProvider,
-  type SkillProviderAdapter,
+  SkillProviderAdapter,
   type SkillProviderCandidate,
   type SkillProviderControlPort,
   type SkillProviderRowsPort,
@@ -39,16 +40,24 @@ const ROOT = join(tmpdir(), 'evolution-g1b-provider-tests')
 
 interface ControllableLock {
   readonly port: LockPort
+  readonly waits: number[]
   hold(): void
   release(): void
 }
 
 function controllableLock(): ControllableLock {
   let held = false
+  const waits: number[] = []
   return {
+    waits,
     port: {
-      async withLock<T>(_anchor: string, _opts: { waitMs?: number; signal?: AbortSignal }, fn: () => Promise<T>): Promise<T> {
-        if (held) throw new LockContentionError({ reason: 'test-hold' })
+      async withLock<T>(_anchor: string, opts: { waitMs?: number; signal?: AbortSignal }, fn: () => Promise<T>): Promise<T> {
+        const waitMs = opts.waitMs ?? 0
+        waits.push(waitMs)
+        if (held) {
+          if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, Math.min(waitMs, 50)))
+          throw new LockContentionError({ reason: 'test-hold' })
+        }
         held = true
         try {
           return await fn()
@@ -85,7 +94,7 @@ function md(name: string, description: string, options: MdOptions = {}): string 
 
 interface ProviderFixture {
   dir: string
-  home: HomeKernel
+  home: VaultMemoryHome
   paths: HomePaths
   config: Record<string, unknown>
   diagnostics: InMemoryDiagnostics
@@ -106,14 +115,16 @@ async function makeProviderFixture(options: { config?: Record<string, unknown> }
   const lock = controllableLock()
   let clock = 1_700_000_000_000
   const now = (): number => ++clock
-  const home = new HomeKernel({ paths, lock: lock.port, now })
-  home.registerPlanHandler({ kind: 'test', validate() {} })
-  await home.open()
   const config: Record<string, unknown> = { ...(options.config ?? {}) }
   const configPort = createConfigPort(config)
+  const nodeIo = createNodeVaultIo()
+  const io = { ...nodeIo, withLock: <T>(anchor: string, fn: () => Promise<T>, opts?: { waitMs?: number }) => lock.port.withLock(anchor, { waitMs: opts?.waitMs }, fn) }
+  const vault = await openVault({ root: paths.homeDir, heldRoot: join(dir, 'held'), memoryRoot: paths.memoryRoot, skillsRoot: paths.skillsRoot, io })
+  const home = new VaultMemoryHome(vault, { config: configPort, now, paths })
+  home.registerPlanHandler({ kind: 'test', validate() {} })
   const diagnostics = new InMemoryDiagnostics({ now })
   const rows = new ProviderRowsReader({ home, paths, config: configPort, diagnostics })
-  const provider = createSkillProvider({
+  const provider = new SkillProviderAdapter({
     source: rows,
     sync: { syncExternal: (opts) => home.syncExternal(opts), contentRevision: () => home.contentRevision() },
     diagnostics,
@@ -148,7 +159,7 @@ async function makeProviderFixture(options: { config?: Record<string, unknown> }
 }
 
 async function applySeed(
-  home: HomeKernel,
+  home: VaultMemoryHome,
   path: string,
   content: { text: string } | { bytesBase64: string },
   hash: string,
@@ -467,6 +478,24 @@ test('provider: busy short sync returns current DB rows with complete:false + pr
   }
 })
 
+test('provider: hold lock does not trigger default 15s wait; direct sync honors waitMs', async () => {
+  const f = await makeProviderFixture()
+  try {
+    await seedSkill(f, 'alpha', 'Alpha')
+    f.lock.hold()
+    const started = Date.now()
+    const busy = await f.provider.list({})
+    assert.equal(busy.complete, false)
+    assert.equal(f.lock.waits.at(-1), 0, 'skipIfBusy short sync passes zero wait to lock')
+    assert.ok(Date.now() - started < 1000)
+    const direct = await f.home.syncExternal({ skipIfBusy: false, waitMs: 25, mode: 'hash' })
+    assert.equal(direct.busy, true)
+    assert.equal(f.lock.waits.at(-1), 25)
+  } finally {
+    await f.close()
+  }
+})
+
 test('provider: unreadable SKILL.md → complete:false + scan-failed diagnostic; healthy rows still published', async () => {
   const f = await makeProviderFixture()
   try {
@@ -548,7 +577,7 @@ test('provider: failure isolation — sync throw/issues/skip and row-read failur
     listRows: () => ({ rows: [rowView], unreadable: [] }),
     readSkill: (name) => (name === 'x' ? { row: rowView, content: '\nbody\n' } : null),
   }
-  const provider = createSkillProvider({ source, sync, diagnostics })
+  const provider = new SkillProviderAdapter({ source, sync, diagnostics })
 
   // Sync throws: current DB rows are still served, complete:false, sync-issue diagnostic.
   syncReport = new Error('sync exploded')
@@ -585,7 +614,7 @@ test('provider: failure isolation — sync throw/issues/skip and row-read failur
     },
   }
   const brokenDiagnostics = new InMemoryDiagnostics({ now: () => 1 })
-  const brokenProvider = createSkillProvider({ source: broken, sync, diagnostics: brokenDiagnostics })
+  const brokenProvider = new SkillProviderAdapter({ source: broken, sync, diagnostics: brokenDiagnostics })
   const brokenList = await brokenProvider.list({})
   assert.deepEqual(brokenList, { candidates: [], complete: false })
   assert.equal(brokenDiagnostics.snapshot().some((entry) => entry.code === 'provider.scan-failed' && (entry.detail ?? '').includes('known-paths')), true)

@@ -36,7 +36,6 @@ test('home-paths defaults, explicit roots and explicit default path inside EH', 
     const r1 = await resolveHomeRoots({ configEditor: editor(rows()), profileContext: { home: dshHome } })
     assert.equal(r1.paths.skillsRoot, join(realpathSync.native(dshHome), 'evolution', 'skills'))
     assert.equal(r1.paths.memoryRoot, join(realpathSync.native(dshHome), 'memories'))
-    assert.equal(r1.sources.skills.kind, 'default')
     assert.equal(r1.paths.dbFile, join(r1.paths.homeDir, 'home.db'))
     assert.equal(r1.paths.lockAnchor, join(r1.paths.homeDir, 'home'))
 
@@ -47,7 +46,6 @@ test('home-paths defaults, explicit roots and explicit default path inside EH', 
     const r2 = await resolveHomeRoots({ configEditor: editor(rows(skillsRoot, memoryRoot)), profileContext: { home: dshHome } })
     assert.equal(r2.paths.skillsRoot, realpathSync.native(skillsRoot))
     assert.equal(r2.paths.memoryRoot, realpathSync.native(memoryRoot))
-    assert.equal(r2.sources.skills.kind, 'explicit')
 
     // Explicit default path is valid on a fresh home (missing chain under <EH> is allowed).
     const explicitDefault = join(dshHome, 'evolution', 'skills')
@@ -70,9 +68,8 @@ test('home-paths disabled rows still supply roots; symlinked root is canonicaliz
     symlinkSync(real, link, 'junction')
     const r = await resolveHomeRoots({ configEditor: editor(rows(link)), profileContext: { home: dshHome } })
     assert.equal(r.paths.skillsRoot, realpathSync.native(real))
-    assert.equal(r.sources.skills.kind, 'explicit')
     // memory row is disabled: true in the fixture; still readable.
-    assert.equal(r.sources.memory.kind, 'default')
+    assert.equal(r.paths.memoryRoot, join(realpathSync.native(dshHome), 'memories'))
   } finally {
     rmSync(base, { recursive: true, force: true })
   }
@@ -140,8 +137,7 @@ test('home-paths reads only configEditor.entries().options.config.root (not conf
     }
     const r = await resolveHomeRoots({ configEditor, profileContext: { home: dshHome } })
     assert.equal(r.paths.skillsRoot, realpathSync.native(rootA))
-    assert.ok(seen.includes('entries'))
-    assert.equal(r.diagnostics.valueFrom, 'configEditor.entries()[row].options.config.root')
+    assert.deepEqual(seen, ['entries'])
   } finally {
     rmSync(base, { recursive: true, force: true })
   }

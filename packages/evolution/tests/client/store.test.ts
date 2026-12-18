@@ -5,7 +5,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createResourceStore, queryKey } from '../../src/client/store.ts'
+import { createResourceStore } from '../../src/client/store.ts'
 import type { Result } from '../../src/client/errors.ts'
 
 interface Deferred<T> {
@@ -109,12 +109,4 @@ test('store: invalidation drops matching keys, bumps the epoch, keeps others and
   store.invalidate()
   assert.equal(store.resource('approval.pending'), undefined)
   assert.equal(store.getState().epoch, epoch0 + 2)
-})
-
-test('store: queryKey is stable over param order, drops undefined params and keeps distinct values apart', () => {
-  assert.equal(queryKey('history.skills'), 'history.skills')
-  assert.equal(queryKey('history.skills', {}), 'history.skills')
-  assert.equal(queryKey('history.skills', { filter: 'all', query: 'x' }), queryKey('history.skills', { query: 'x', filter: 'all' }))
-  assert.equal(queryKey('history.body', { name: 'a', v: undefined }), queryKey('history.body', { name: 'a' }))
-  assert.notEqual(queryKey('history.body', { name: 'a', v: 1 }), queryKey('history.body', { name: 'a', v: 2 }))
 })

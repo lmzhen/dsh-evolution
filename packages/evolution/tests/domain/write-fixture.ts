@@ -12,15 +12,16 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { HomeKernel } from '../../src/kernel/home.ts'
-import { createInMemoryLockPort } from '../../src/kernel/lock.ts'
+import { VaultMemoryHome } from '../../src/change/vault-home.ts'
+import { createNodeVaultIo } from '../../src/platform/node-io.ts'
+import { openVault } from '../../src/vault/vault.ts'
+import type { HomeKernel } from '../../src/kernel/home.ts'
 import { resolveHomePaths, type HomePaths } from '../../src/shared/paths.ts'
 import { sha256Hex } from '../../src/shared/content.ts'
 import { EvolutionError } from '../../src/shared/errors.ts'
 import { validatePlanShape } from '../../src/kernel/plan.ts'
 import { createConfigPort, InMemoryDiagnostics, type DomainHost } from '../../src/domain/policy/ports.ts'
 import type { ConfirmPort } from '../../src/domain/policy/confirm.ts'
-import { registerWriteHandlers } from '../../src/domain/skills/write-policy.ts'
 import { HistoryService } from '../../src/domain/history.ts'
 import { SkillService } from '../../src/domain/skills/skill-service.ts'
 import { ArchiveService } from '../../src/domain/skills/archive-service.ts'
@@ -56,6 +57,7 @@ export interface Fixture {
   /** Pin the clock (the next `now()` call returns value+1); used for deterministic archive timestamps. */
   setNow(value: number): void
   close(): Promise<void>
+  _vault?: Awaited<ReturnType<typeof openVault>>
 }
 
 export interface FixtureOptions {
@@ -71,11 +73,11 @@ export async function makeFixture(opts: FixtureOptions = {}): Promise<Fixture> {
   const paths = resolveHomePaths({ dshHome })
   let clock = 1_700_000_000_000
   const now = (): number => ++clock
-  const home = new HomeKernel({ paths, lock: createInMemoryLockPort(), now })
-  home.registerPlanHandler({ kind: 'test', validate() {} })
-  await home.open()
   const config: Record<string, unknown> = { ...(opts.config ?? {}) }
   const configPort = createConfigPort(config)
+  const vault = await openVault({ root: paths.homeDir, heldRoot: join(dir, 'held'), memoryRoot: paths.memoryRoot, skillsRoot: paths.skillsRoot, io: createNodeVaultIo(), reconcileOnCommit: false })
+  const home = new VaultMemoryHome(vault, { config: configPort, now, paths }) as unknown as HomeKernel
+  home.registerPlanHandler({ kind: 'test', validate() {} })
   const diagnostics = new InMemoryDiagnostics({ now })
   const confirmCalls: ConfirmCall[] = []
   let outcome: ConfirmOutcome = opts.confirmOutcome ?? 'confirmed'
@@ -92,7 +94,6 @@ export async function makeFixture(opts: FixtureOptions = {}): Promise<Fixture> {
     },
   }
   const host: DomainHost = { home, paths, config: configPort, confirm, now, diagnostics }
-  registerWriteHandlers(home, { config: configPort, diagnostics })
   const history = new HistoryService(home)
   const skill = new SkillService(host)
   const archive = new ArchiveService(host)
@@ -110,6 +111,7 @@ export async function makeFixture(opts: FixtureOptions = {}): Promise<Fixture> {
     extract,
     writer,
     history,
+    _vault: vault,
     confirmCalls,
     setConfirmOutcome(next: ConfirmOutcome) {
       outcome = next
@@ -153,6 +155,24 @@ export function recordSupportRead(f: Fixture, actor: { type: 'session' | 'agent'
 
 /** Write raw DB state through the throwaway `test` kind (simulates an out-of-band editor / external import). */
 export async function rawWrite(f: Fixture, path: string, text: string): Promise<void> {
+  if (f._vault !== undefined) {
+    const marker = /^markers\/([^/]+)\/(\.[^/]+)$/.exec(path)
+    if (marker !== null) {
+      const key = { '.pinned': 'pinned', '.hermes-managed': 'managed', '.bundled': 'bundled', '.hub-installed': 'hubInstalled' }[marker[2]!]
+      const doc = `skills/${marker[1]}/SKILL.md`
+      const cur = f._vault.snapshot().manifest.entries.find((e) => e.path === doc)
+      if (key === undefined) return
+      if (cur === undefined) {
+        await f._vault.commit({ base: f._vault.headSeq(), intent: 'test.seed', summary: 'seed orphan marker', changes: [] }, { actor: { kind: 'system' }, origin: 'system', events: [{ kind: 'meta.recorded', payload: { key: `legacy.marker/${marker[1]}/${marker[2]}`, value: '1' } }] })
+        return
+      }
+      await f._vault.commit({ base: f._vault.headSeq(), intent: 'test.seed', summary: 'seed marker', changes: [{ op: 'setAttrs', path: doc, attrs: { ...(cur.attrs ?? {}), [key]: true } }] }, { actor: { kind: 'system' }, origin: 'system' })
+      return
+    }
+    const blob = f._vault.putText(text, 'other')
+    await f._vault.commit({ base: f._vault.headSeq(), intent: 'test.seed', summary: 'seed', changes: [{ op: 'put', path, blob }] }, { actor: { kind: 'system' }, origin: 'system' })
+    return
+  }
   const parts = path.split('/')
   const pathKind = parts[0] === 'markers' ? 'marker' : parts[0] === 'memory' ? 'memory' : parts.length === 3 && parts[2] === 'SKILL.md' ? 'skill' : 'support'
   const hash = sha256Hex(text)
@@ -173,6 +193,12 @@ export async function rawWrite(f: Fixture, path: string, text: string): Promise<
     policy: { requiresApproval: false },
   })
   await f.home.apply(plan)
+}
+
+export async function rawWriteBytes(f: Fixture, path: string, bytes: Uint8Array): Promise<void> {
+  const vault = f._vault!
+  const blob = vault.putBlob(bytes, 'other')
+  await vault.commit({ base: vault.headSeq(), intent: 'test.seed', summary: 'seed bytes', changes: [{ op: 'put', path, blob }] }, { actor: { kind: 'system' }, origin: 'system' })
 }
 
 /** Seed a new raw path (markers, case-variant dirs, BOM files) through the throwaway `test` kind. */
@@ -213,3 +239,12 @@ export const MODEL_B = { type: 'session' as const, id: 'session-2' }
 export const AGENT = { type: 'agent' as const, id: 'review:r1' }
 export const USER = { type: 'user' as const, id: 'user-1' }
 export const SYSTEM = { type: 'system' as const, id: 'system-1' }
+
+/** Read one archived text file from a fixture home (test-only reader). */
+export function archivedText(f: Fixture, archiveDir: string, rel: string): string | null {
+  return f.home.read((reader) => {
+    const row = reader.getPath(`archive/${archiveDir}/${rel}`)
+    if (row === null || row.deleted || row.contentHash === null) return null
+    return reader.getContent(row.contentHash)?.text ?? null
+  })
+}

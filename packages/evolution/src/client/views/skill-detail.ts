@@ -30,8 +30,7 @@ export interface SkillRowView {
 }
 
 export function toSkillRow(row: HistorySkillRow): SkillRowView {
-  const extra = row as unknown as { archived?: unknown; state?: unknown; archivedAt?: unknown }
-  const state = typeof extra.state === 'string' ? extra.state : undefined
+  const state = row.state
   return {
     name: row.name,
     description: row.description,
@@ -44,7 +43,7 @@ export function toSkillRow(row: HistorySkillRow): SkillRowView {
     ...(row.bodyChars === undefined ? {} : { bodyChars: row.bodyChars }),
     ...(row.supportFiles === undefined ? {} : { supportFiles: row.supportFiles }),
     unreadable: row.unreadable === true,
-    archived: extra.archived === true || state === 'archived' || typeof extra.archivedAt === 'number',
+    archived: row.archived === true || state === 'archived' || typeof row.archivedAt === 'number',
     ...(state === undefined ? {} : { state }),
   }
 }
@@ -210,7 +209,7 @@ function VersionsCard(props: { readonly face: ViewFace; readonly name: string; r
   const [armed, setArmed] = useState<string | null>(null)
   const [open, setOpen] = useState<{ readonly v: number; readonly mode: 'diff' | 'body' } | null>(null)
   const content = [...data.content].sort((a, b) => b.v - a.v)
-  const currentV = content.length > 0 ? content[0]!.v : 0
+  const currentV = content.find(version => version.current === true)?.v ?? 0
   const shared = { face, name, busy, armed, onArm: setArmed, onUndo: props.onUndo, open, onOpen: setOpen }
   return createElement(Card, { title: t('skills.detail.versions'), hint: t('skills.hint') },
     content.length === 0

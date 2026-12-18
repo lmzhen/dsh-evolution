@@ -197,8 +197,8 @@ test('GraphService: DB-built graph, node resolution, unreadable skill, memory dr
     const svc = new GraphService(f.host)
     assert.equal(svc.enabled, true)
     // No skills/memory: empty graph, zero density (degraded, no error); node lookups are explicit errors.
-    assert.deepEqual(svc.graph(), { nodes: [], edges: [] })
-    assert.deepEqual(svc.density(), { skillNodes: 0, relatedEdges: 0, edgesPerNode: 0, isolatedPct: 0 })
+    assert.deepEqual(svc.readGraph().graph, { nodes: [], edges: [] })
+    assert.deepEqual(svc.readGraph().density, { skillNodes: 0, relatedEdges: 0, edgesPerNode: 0, isolatedPct: 0 })
     assert.equal(svc.node('alpha').code, 'not-found')
     assert.match(svc.node('alpha').message, /技能「alpha」不存在。/)
     assert.equal(svc.node('bad id!').code, 'invalid-id')
@@ -210,7 +210,7 @@ test('GraphService: DB-built graph, node resolution, unreadable skill, memory dr
     await rawWrite(f, 'skills/beta/SKILL.md', SKILL_BETA)
     await rawWrite(f, 'skills/solo/SKILL.md', SKILL_SOLO)
     await binarySkill(f)
-    const skillsOnly = svc.graph()
+    const skillsOnly = svc.readGraph().graph
     assert.deepEqual(skillsOnly.nodes.map((node) => node.id), ['alpha', 'beta', 'bin', 'solo'])
     assert.deepEqual(skillsOnly.edges, [{ from: 'alpha', to: 'beta', type: 'related' }])
     assert.equal(skillsOnly.nodes.find((node) => node.id === 'alpha')?.description, 'alpha skill')
@@ -236,7 +236,7 @@ test('GraphService: DB-built graph, node resolution, unreadable skill, memory dr
       `alpha@${memIds[3]}`,
     ])
     // Density: 4 skill nodes (alpha/beta/bin/solo), 1 related edge, bin+solo isolated -> 50%.
-    assert.deepEqual(svc.density(), { skillNodes: 4, relatedEdges: 1, edgesPerNode: 0.25, isolatedPct: 50 })
+    assert.deepEqual(svc.readGraph().density, { skillNodes: 4, relatedEdges: 1, edgesPerNode: 0.25, isolatedPct: 50 })
     // The unreadable SKILL.md is reported through diagnostics, never silently folded into a clean read.
     const diag = f.diagnostics.snapshot().filter((entry) => entry.area === 'graph' && entry.code === 'skill-unreadable')
     assert.equal(diag.length, 1)
@@ -294,8 +294,8 @@ test('GraphService: DB-built graph, node resolution, unreadable skill, memory dr
     // Disabled: explicit constructor override or config switch -> empty graph, typed disabled node result.
     const off = new GraphService(f.host, { enabled: false })
     assert.equal(off.enabled, false)
-    assert.deepEqual(off.graph(), { nodes: [], edges: [] })
-    assert.deepEqual(off.density(), { skillNodes: 0, relatedEdges: 0, edgesPerNode: 0, isolatedPct: 0 })
+    assert.deepEqual(off.readGraph().graph, { nodes: [], edges: [] })
+    assert.deepEqual(off.readGraph().density, { skillNodes: 0, relatedEdges: 0, edgesPerNode: 0, isolatedPct: 0 })
     assert.equal(off.node('alpha').ok, false)
     assert.equal(off.node('alpha').code, 'disabled')
     f.config['review.analyzers.learningGraph.enabled'] = false

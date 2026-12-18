@@ -18,7 +18,11 @@ import type { HomeKernel } from '../../kernel/home.ts'
 import type { HomeReader } from '../../kernel/read.ts'
 import type { UsageOp } from '../../kernel/state.ts'
 import { emptyRecord, normalizeUsageRecord, type UsageMap, type UsageRecord } from '../skills/usage-model.ts'
-import { relatedSkillNames } from '../skills/skill-doc-yaml.ts'
+import {
+  computeSixFactorQuality,
+  referenceCounts as e2ReferenceCounts,
+  LOW_QUALITY_THRESHOLD as E2_LOW_QUALITY_THRESHOLD,
+} from '../../diagnosis/quality.ts'
 
 export interface QualityFactors {
   /** 0.25 — skill LOADS per day of age (view_count + use_count), capped at 1. */
@@ -41,30 +45,6 @@ export interface QualityScore {
   warn: boolean
 }
 
-export const QUALITY_WEIGHTS = {
-  usageFrequency: 0.25,
-  stability: 0.20,
-  recency: 0.20,
-  references: 0.10,
-  mutationMaturity: 0.20,
-  richness: 0.05,
-} as const
-
-/** Score below which a skill is flagged for review (old `LOW_QUALITY_THRESHOLD`). */
-export const LOW_QUALITY_THRESHOLD = 0.3
-
-const DAY_MS = 86_400_000
-
-function clamp01(value: number): number {
-  return Math.max(0, Math.min(1, value))
-}
-
-function daysBetween(from: string, nowMs: number): number {
-  const t = Date.parse(from)
-  if (!Number.isFinite(t)) return 0
-  return Math.max(0, (nowMs - t) / DAY_MS)
-}
-
 function latestActivityAt(record: UsageRecord): string | null {
   const values = [record.last_used_at, record.last_viewed_at, record.last_patched_at].filter(
     (value): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value)),
@@ -75,11 +55,7 @@ function latestActivityAt(record: UsageRecord): string | null {
 
 /** In-degree over explicit `related_skills` frontmatter references (one edge per referrer/target). */
 export function referenceCounts(contents: ReadonlyMap<string, string>): Map<string, number> {
-  const counts = new Map<string, number>()
-  for (const [name, content] of contents) {
-    for (const target of relatedSkillNames(content, name)) counts.set(target, (counts.get(target) ?? 0) + 1)
-  }
-  return counts
+  return e2ReferenceCounts(contents)
 }
 
 /**
@@ -98,37 +74,22 @@ export function computeQualityScores(input: {
   const nowMs = input.nowMs ?? Date.now()
   const scores = new Map<string, QualityScore>()
   for (const [name, record] of input.usage) {
-    const ageDays = Math.max(1, daysBetween(record.created_at, nowMs))
-    const idle = daysBetween(latestActivityAt(record) ?? record.created_at, nowMs)
-    const patchCount = record.patch_count
-    const loadCount = record.use_count + record.view_count
-    const usageFrequency = clamp01(loadCount / ageDays)
-    const stability = loadCount === 0 ? 1 : clamp01(1 - patchCount / loadCount)
-    const recency = idle < 30 ? 1 : clamp01(1 - (idle - 30) / 150)
-    const references = clamp01((input.referenceCounts?.get(name) ?? 0) / 3)
-    const mutationMaturity = patchCount === 0 ? 0.3 : patchCount === 1 ? 0.4 : clamp01((patchCount - 1) / Math.max(1, ageDays / 30))
-    const richness = clamp01((input.supportDirs?.get(name) ?? 0) * 0.175)
-    const factors: QualityFactors = { usageFrequency, stability, recency, references, mutationMaturity, richness }
-    const score = usageFrequency * QUALITY_WEIGHTS.usageFrequency
-      + stability * QUALITY_WEIGHTS.stability
-      + recency * QUALITY_WEIGHTS.recency
-      + references * QUALITY_WEIGHTS.references
-      + mutationMaturity * QUALITY_WEIGHTS.mutationMaturity
-      + richness * QUALITY_WEIGHTS.richness
-    scores.set(name, { score, factors, warn: score < LOW_QUALITY_THRESHOLD })
+    const createdMs = typeof record.created_at === 'string' && Number.isFinite(Date.parse(record.created_at)) ? Date.parse(record.created_at) : null
+    const latest = latestActivityAt(record)
+    const computed = computeSixFactorQuality({
+      reads: record.use_count + record.view_count,
+      patches: record.patch_count,
+      createdAt: createdMs,
+      lastActivityAt: latest === null ? null : Date.parse(latest),
+      now: nowMs,
+      referenceCount: input.referenceCounts?.get(name) ?? 0,
+      supportDirs: input.supportDirs?.get(name) ?? 0,
+    })
+    scores.set(name, { score: computed.score, factors: computed.factors, warn: computed.score < E2_LOW_QUALITY_THRESHOLD })
   }
   return scores
 }
 
-/** The `quality_score`/`quality_warn` pair written into one skill's usage meta. */
-export interface QualityPair {
-  quality_score: number
-  quality_warn: boolean
-}
-
-export function qualityPairOf(score: QualityScore): QualityPair {
-  return { quality_score: Math.round(score.score * 1e6) / 1e6, quality_warn: score.warn }
-}
 
 /** Build CAS usage ops for the curator-owned quality pair (existing meta preserved; no feedback touch). */
 export function buildQualityUsageOps(

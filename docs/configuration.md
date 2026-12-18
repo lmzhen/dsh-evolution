@@ -17,7 +17,7 @@
 
 | 根 | 默认 | 说明 |
 |---|---|---|
-| homeDir | `<DSH_HOME>/evolution` | `home.db`、`home.lock`、`skills`、`stage`、`legacy-0.69`、`migration` 的根 |
+| homeDir | `<DSH_HOME>/evolution` | E2 Vault `state.db`（+wal/shm）、`home.lock`、`skills/` 的根；旧 1.0 `home.db` 仅供离线迁移器读取 |
 | `skills.root` | `<evolutionHome>/skills` | 唯一技能根；旧 8 处 `root`/`skillsRoot` 统一到这里；显式默认在 `<evolutionHome>` 内允许 |
 | `memory.root` | `<DSH_HOME>/memories` | 记忆物化根；默认保持旧位置（DB 权威）；不允许位于 `<evolutionHome>` 内 |
 | `memory.root` 自定义 | — | profile/patch 显式指定；需存在且不与其他根重叠 |
@@ -220,7 +220,7 @@
 旧 row Config 中未进入 99 行的字段由 `EXTRA_CONFIG_META` 与 `RETIRED_CONFIG` 承载：
 
 - `EXTRA_CONFIG_META` 当前声明 26 个 1.0 目标 key，覆盖 C2 的 36 个 extra 字段（多对一或改名）：`review.threat.threatExemptLabels`、`skills.root`、`skill-authoring.skillWriteSummaryChars`、`review.reviewMaxRounds`、`review.reviewMaxToolCalls`、`curator.excludeSkillNames`，以及 20 个 `skill-search.*` 键（`featureEpoch`、`mode`、`searchEnabled`、`mapReferenceCwd`、`mapReferenceScope`、`generationProvider`、`generationModel`、`generationTimeoutMs`、`generationMaxTokens`、`generationAttempts`、`maxCards`、`tokenBudget`、`pinDomains`、`disableDomains`、`staleAfterHours`、`descriptionStaleAfterHours`、`workspacePolicy`、`scopePolicy`、`workspacePolicyPath`、`scopePolicyPath`）。
-- `RETIRED_CONFIG` 记录已退役键：`evolution-merge.mergeModelsRoot`（vendor 合并引擎移除，由确定性预筛 + golden 取代；迁移报告把旧目录留在 `legacy-0.69`）。
+- `RETIRED_CONFIG` 记录已退役键：`evolution-merge.mergeModelsRoot`（vendor 合并引擎移除，由确定性预筛 + golden 取代；旧 0.69 迁移管线已按 DCR-21 删除）。
 - 现状口径（DCR-G5-2）：7 个 E3 行（`evolution-approval`、`merge`、`skill-authoring`、`curator`、`maintenance`、`review`、`memory`）在 `src/platform/config-schema.ts` 导出 Cordis `Config` schema：44 个 E3 字段 `.volatile()`（与设置页 7 卡逐项一致）+ 35 个顶层非 E3 键（含嵌套 `analyzers.*`/`activity.*`/`files.*`/`threat.*` 旧别名）；7 行前缀内代码读取键 100% 覆盖，未知键保留；其余 5 行（`runtime`/`skills`/`skill-search`/`skill-health`/`ui`）无 `Config` schema（不出现于 `settings/describe`，经 profile 行配置/`--patch` 设置）。extras 仍是元数据声明 + 部分领域的 `ConfigPort` 读取（如 `skill-search.mode`、`searchEnabled`、`mapReferenceCwd`、`threatExemptLabels`）；36 extras 未全部有消费者，未接线的 discovery 生成/卡片/裁剪字段按默认值不产生行为（G4/G5 待补）。不把“声明存在”写成“功能已生效”。
 
 ## 44 个 E3 字段与 7 张设置卡
@@ -263,8 +263,8 @@
 | 记忆 | `memory.entryPreviewChars` | 200 | 工具返回条目预览长度 |
 | 记忆 | `memory.addDatePrefix` | false | true 时新条目加 `## YYYY-MM-DD` 前缀并按去日期后的正文去重 |
 | 记忆 | `memory.maxConsolidationFailures` | 声明存在，未读取 | 旧“合并失败重试”语义在 1.0 没有消费者；设置值不改变行为 |
-| 复核 | `review.reviewEnabled` | true | 复核总开关（当前自动触发未接） |
-| 复核 | `review.reviewMode` | aux | `aux` 冻结父前缀 in-process；`inject` 追加父会话（均待适配） |
+| 复核 | `review.reviewEnabled` | true | 复核总开关；自动复核在 turnEnd 经 live agent 投递（inject 走 agent.inject，aux 走平台 model/tool 端口，缺端口 typed unavailable） |
+| 复核 | `review.reviewMode` | aux | `inject` 将复核提示注入 live 父会话并发 notice；`aux` 在 live 会话内用平台 model/tool 端口执行并按 review_done JSON 上报 |
 | 复核 | `review.reviewSkillInterval` / `reviewMemoryInterval` | 10 / 10 | 活动量间隔 |
 | 复核 | `review.skillReviewTrigger` | cadence | `cadence|completion|both` |
 | 复核 | `review.skillReviewCompletionMinToolCalls` | 20 | 完成通道阈值 |
@@ -276,8 +276,8 @@
 | 反馈 | `review.analyzers.feedback.enabled` | true | 关闭时 feedback 返回 `FEEDBACK_UNAVAILABLE` |
 | 反馈 | `review.analyzers.feedback.qualityWarnThreshold` | -0.25 | `score < 阈值` 才 warn |
 | 分析器 | `review.analyzers.{learningGraph,replay}.enabled`、`review.activity.enabled` | true | 关 learningGraph 不注册 `/graph`；关 replay 时 `/evolution replay` 报错 |
-| 整理 | `curator.enabled` | true | 行总开关（自动定时器未接） |
-| 整理 | `curator.curatorIntervalHours` | 168 | 自动整理最小间隔（门在服务层，自动调度未接） |
+| 整理 | `curator.enabled` | true | 行总开关；60s 自动 tick 读取该开关并在关闭时跳过 |
+| 整理 | `curator.curatorIntervalHours` | 168 | 自动整理最小间隔（门在服务层，60s tick 按该间隔/暂停/空闲门控） |
 | 整理 | `curator.staleAfterDays` / `archiveAfterDays` | 30 / 90 | 生命周期阈值 |
 | 整理 | `curator.minIdleHours` / `minIdleFailOpen` | 2 / true | 空闲门；`failOpen=true` 时探针缺失即放行 |
 | 整理 | `curator.llmReview` | false | true 时需模型端口，当前报 `NEEDS_LIVE_SESSION` |
@@ -286,7 +286,7 @@
 | 合并 | `merge.mergeApproval` | false | true 时合并进入待批 |
 | 合并 | `merge.mergeSkippedTtlDays` / `mergeRunTimeoutMinutes` / `mergePairTimeoutMinutes` | 0 / 0 / 15 | 0 表示无上限；当前仅读取并上报 |
 | 维护 | `maintenance.maintainCooldownMs` / `maintainTimeoutMs` / `probeTimeoutMs` | 30000 / 600000 / 120000 | 冷却、运行超时、probe 超时 |
-| 维护 | `maintenance.maintainHandoffOnSettle` | false | 扫描结束后自动 handoff（未接会话注入） |
+| 维护 | `maintenance.maintainHandoffOnSettle` | false | 扫描结束后自动 handoff（经 systemPrompt section 一次性注入，24h TTL） |
 | 搜索 | `skill-search.searchEnabled` / `mode` | true / off | 搜索开关；发现域默认关 |
 | 技能库 | `skills.usage.enabled` / `skills.usage.sessionScoped` | true / true | 使用统计开关与会话门 |
 | 技能库 | `skills.catalog.enabled` | all=true / host=false | 平台 `skill` provider 与目录 |
@@ -307,7 +307,7 @@
 | 保护与固定 | `curator.protectedSkillNames`（生效源）、`skills.protectedSkillNames`（迁移别名）、`curator.referencedSkillNames`、`skill pin` | 内置 `plan` 受保护；bundled/hub/pinned 保护在提交事务内重校验；保护未知 fail-closed（`TARGET_PROTECTION_UNKNOWN`/`PROTECTED`）；pin 后拒绝删除与后台复核写入，`pin/unpin` 不在后台复核中开放 |
 | 记忆预算 | `memory.memoryTokens`/`userTokens`/`memoryChars`/`userChars`、`memory.entryPreviewChars` | 预算超限拒写；不做静默截断 |
 | 路径根 | `skills.root`、`memory.root`、`reserved` 名、内部前缀 | 启动 fail-closed；根不重叠；禁止 home 外写入与 symlink 逃逸 |
-| 归档/版本 | `skillVersionKeep`、`archiveRetention` | 版本与归档保留窗口；窗口外撤销 `UNDO_UNAVAILABLE` |
+| 归档/版本 | `skillVersionKeep`、`archiveRetention` | 旧 GC 实现已删除；两个字段仅保留为旧配置/迁移映射，当前 runtime 无读取者（E2 Vault retention 待切） |
 | HTTP/迁移 | — | body 64 KiB 上限（413）；备份/ACTIVATE 路径白名单（`PLAN_INVALID`/`MIGRATION_STAGING_INVALID`）；见 [security-and-operations.md](security-and-operations.md) |
 
 ## 旧 key 去向
@@ -324,9 +324,9 @@
 | `memory-files.path` | 旧仅 `providerName=files`，无独立 key |
 | `evolution-approval.enabled` / `.pendingTtlMs` / `.stageForeground`、`approvalConfirm` | `evolution-approval.enabled` / `evolution-approval.pendingTtlMs` / `evolution-approval.stageForeground` / `evolution-approval.approvalConfirm` |
 | `skillContentChars`、`maxSkillFileBytes`、`maxSkillNameLength`、`maxDescriptionLength`、`descriptionStrict`、`strictCrossSource`、`citationPolicy`、`supportFileCharPolicy`、`skillWriteConfirm`、`skillWriteConfirmTimeoutSeconds` | `skill-authoring.*` 同名 |
-| `referenceRewrite`、`archiveRetention`、`skillVersionKeep` | `skill-authoring.*`（E2） |
+| `referenceRewrite`、`archiveRetention`、`skillVersionKeep` | `skill-authoring.*`（E2；后两者当前无 runtime 读取者） |
 | `curatorIntervalHours`、`staleAfterDays`、`archiveAfterDays`、`qualityWarnStaleAfterDays`、`minIdleHours`、`minIdleFailOpen`、`llmReview`、`curatorReviewMaxTokens`、`curatorReviewTimeoutMs`、`healthSoftBodyTokens`、`healthSoftBodyChars`、`healthStampDensityPerKb`、`healthChurnMinPatches` | `curator.*`/`curator.*`；`qualityWarnStaleAfterDays` 归 `curator` |
-| `evolution-curator.enabled`、`autoStart`、`bootGraceSeconds`、`curatorProvider`、`curatorModel`、`manageUnmanaged`、`pruneBuiltins`、`referencedSkillNames` | `curator.*`（`autoStart`/`bootGraceSeconds` 为 E2 声明；自动调度未接） |
+| `evolution-curator.enabled`、`autoStart`、`bootGraceSeconds`、`curatorProvider`、`curatorModel`、`manageUnmanaged`、`pruneBuiltins`、`referencedSkillNames` | `curator.*`（`autoStart` 控制已接的 60s tick；`bootGraceSeconds` 为已声明但当前无 runtime 读取的 E2 字段） |
 | `protectedSkillNames` | `skills.protectedSkillNames`（`PARAM_CATALOG` 目标，迁移别名）；运行时生效源为 `curator.protectedSkillNames`，两者都读，前者兜底 |
 | `includeSkillNames`、`skill-catalog.excludeSkillNames`、`modelInvocable`、`userInvocable` | `skills.includeSkillNames`、`skills.excludeSkillNames`、`skills.modelInvocable`、`skills.userInvocable` |
 | `skill-usage.sessionScoped`、`supportReadToolNames` | `skills.usage.sessionScoped`、`skills.usage.supportReadToolNames` |

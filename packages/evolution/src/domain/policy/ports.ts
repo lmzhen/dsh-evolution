@@ -95,14 +95,3 @@ export function createConfigPort(values: Record<string, unknown>, opts: { defaul
     },
   }
 }
-
-/** plan.meta.origin is the single origin channel (foreground|background_review|command|user|system|...). */
-export function originOf(meta: unknown): string | undefined {
-  if (typeof meta !== 'object' || meta === null || Array.isArray(meta)) return undefined
-  const origin = (meta as Record<string, unknown>).origin
-  return typeof origin === 'string' ? origin : undefined
-}
-
-export function nowIso(now: () => number): string {
-  return new Date(now()).toISOString()
-}

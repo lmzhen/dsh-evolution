@@ -6,7 +6,6 @@
  *
  * Pure data: no IO and no policy — `write-policy.ts` owns validation.
  */
-import { sha256Hex } from '../../shared/content.ts'
 import { EvolutionError } from '../../shared/errors.ts'
 import {
   validatePlanShape,
@@ -39,10 +38,6 @@ export function isBackgroundReviewOrigin(origin: WriteOrigin): boolean {
 }
 
 /** Agent-authored creates carry the `.hermes-managed` lifecycle marker (28 §4.2; old `createCore`). */
-export function isAgentAuthoredOrigin(origin: WriteOrigin): boolean {
-  return origin === 'subagent' || origin === 'background_review'
-}
-
 const ALLOWED_ORIGINS: Readonly<Record<string, readonly WriteOrigin[]>> = {
   model: ['foreground', 'subagent', 'background_review'],
   user: ['foreground', 'command', 'user'],
@@ -196,11 +191,6 @@ export function makePlan(spec: PlanSpec): TxPlan {
     meta,
     summary: spec.summary,
   })
-}
-
-/** Content hash of a written text (helper for builders that inline a write op). */
-export function hashOfText(text: string): string {
-  return sha256Hex(text)
 }
 
 /** Built-plan result: either a plan to apply/propose, or an explicit no-op (no tx is written). */

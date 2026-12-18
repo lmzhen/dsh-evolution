@@ -27,7 +27,7 @@ export const SKILL_TOOL_NAME = 'skill'
 /** Default file-tool names that read one support file (old `DEFAULT_SUPPORT_READ_TOOL_NAMES`). */
 export const DEFAULT_SUPPORT_READ_TOOL_NAMES: readonly string[] = ['read']
 /** Family model-visible tool names probed by the `sessionScoped` session-audit probe. */
-export const FAMILY_MODEL_TOOL_NAMES: readonly string[] = ['memory', 'skill_manage', 'skill_search', 'skill', 'maintenance_probe', 'merge_stage']
+export const FAMILY_MODEL_TOOL_NAMES: readonly string[] = ['memory', 'skill_manage', 'skill_search', 'skill']
 
 /** Minimal session shape carried by `session/event`. */
 export interface SessionLike {
@@ -462,4 +462,22 @@ export function attachToolEvents(ctx: ToolEventContextLike, recorder: { handleEv
     }
   }
   return register()
+}
+
+/** Normalize the raw session-feed vocabulary into row-safe names (single raw-event owner). */
+export type SessionFeedKind = 'turn-start' | 'user-message' | 'assistant-message' | 'tool-call' | 'turn-end'
+export function normalizeSessionFeedEvent(event: unknown): { readonly kind: SessionFeedKind; readonly data: Record<string, unknown> } | null {
+  if (typeof event !== 'object' || event === null || Array.isArray(event)) return null
+  const record = event as Record<string, unknown>
+  const map: Record<string, SessionFeedKind> = {
+    'turn/start': 'turn-start',
+    'user/message': 'user-message',
+    'assistant/message': 'assistant-message',
+    'tool/call': 'tool-call',
+    'turn/end': 'turn-end',
+  }
+  const kind = typeof record.type === 'string' ? map[record.type] : undefined
+  if (kind === undefined) return null
+  const data = typeof record.data === 'object' && record.data !== null && !Array.isArray(record.data) ? record.data as Record<string, unknown> : {}
+  return { kind, data }
 }

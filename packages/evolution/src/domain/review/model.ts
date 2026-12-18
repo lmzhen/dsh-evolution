@@ -9,7 +9,7 @@
  * has no IO, no clock and no host — every transition is a pure function; the service owns the
  * persistence (`review.state` meta) and the debt book store.
  */
-export type ReviewKind = 'memory' | 'skill' | 'combined'
+import type { ReviewKind } from '../../shared/review-prompts.ts'
 export type ReviewMode = 'aux' | 'inject'
 export type ReviewTrigger = 'cadence' | 'completion'
 export type DebtDomain = 'memory' | 'skill'
@@ -169,19 +169,6 @@ export function kindOfDebt(debt: ReviewDebt | null | undefined): ReviewKind | nu
   if (!hasDebt(debt)) return null
   if (debt.memory && debt.skill) return 'combined'
   return debt.memory ? 'memory' : 'skill'
-}
-
-/** Split one debt by which kinds actually scheduled; failed kinds are retried next boundary. */
-export function splitScheduledDebt(
-  debt: ReviewDebt,
-  result: { readonly memory: boolean; readonly skill: boolean },
-): { scheduled?: ReviewDebt; failed?: ReviewDebt } {
-  const scheduled = { memory: debt.memory && result.memory, skill: debt.skill && result.skill }
-  const failed = { memory: debt.memory && !result.memory, skill: debt.skill && !result.skill }
-  return {
-    ...scheduled.memory || scheduled.skill ? { scheduled } : {},
-    ...failed.memory || failed.skill ? { failed } : {},
-  }
 }
 
 function transition(book: DebtBook, next: Omit<DebtBook, 'revision'>): DebtBook {

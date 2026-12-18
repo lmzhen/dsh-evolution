@@ -10,13 +10,13 @@ export const ROWS = [
   { id: 'memory', install: ['all', 'host'], config: { files: { enabled: true } }, hostConfig: { modelTool: false }, allConfig: { modelTool: true }, tools: ['memory'] },
   { id: 'skills', install: ['all', 'host'], config: { usage: { enabled: true, sessionScoped: true } }, hostConfig: { catalog: { enabled: false } }, allConfig: { catalog: { enabled: true } } },
   { id: 'skill-authoring', install: ['all'], tools: ['skill_manage'] },
-  { id: 'skill-search', install: ['all'], config: { searchEnabled: true, mode: 'off' }, tools: ['skill_search'] },
+  { id: 'skill-search', install: ['all'], config: { searchEnabled: true }, tools: ['skill_search'] },
   { id: 'skill-health', install: ['all'], disabled: true },
   { id: 'review', install: ['all', 'host'], config: { sessionScoped: true, reviewMode: 'aux', reviewEnabled: true, analyzers: { threat: { enabled: true }, feedback: { enabled: true }, learningGraph: { enabled: true }, replay: { enabled: true } }, activity: { enabled: true } } },
   { id: 'evolution-approval', install: ['all', 'host'], config: { enabled: false, stageForeground: true } },
   { id: 'curator', install: ['all', 'host'], config: { enabled: true } },
-  { id: 'merge', install: ['all', 'host'], tools: ['merge_stage'] },
-  { id: 'maintenance', install: ['all', 'host'], tools: ['maintenance_probe'] },
+  { id: 'merge', install: ['all', 'host'] },
+  { id: 'maintenance', install: ['all', 'host'] },
   { id: 'ui', install: ['all'], config: { mergePanel: { enabled: true } } },
 ] as const
 /** Plugin-page display copy for the 3 packages in 8 locales (title/description only; plain wording). */

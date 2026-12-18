@@ -13,6 +13,7 @@ import type { ConfirmPort } from '../domain/policy/confirm.ts'
 import type { ConfigPort, DiagnosticsSink, DomainConfigSnapshot, DomainHost } from '../domain/policy/ports.ts'
 import type { HomeKernel } from '../kernel/home.ts'
 import type { HomePaths } from '../shared/paths.ts'
+import type { RunStore } from '../jobs/types.ts'
 import { isEvolutionError } from '../shared/errors.ts'
 
 /** Public Cordis Context surface used by rows (no Cordis import; see module doc). */
@@ -32,6 +33,7 @@ export interface RuntimeHost {
   readonly confirm: ConfirmPort
   readonly now: () => number
   readonly history: HistoryService
+  readonly jobStore?: RunStore
 }
 
 /** Explicit G3 placeholder: never a fake implementation; consumers narrow with `isRowUnavailable`. */

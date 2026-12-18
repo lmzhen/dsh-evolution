@@ -17,10 +17,6 @@ export interface TargetOnlyBlock {
   normalized: string
 }
 
-export type TargetContentCheck =
-  | { ok: true; targetOnly: TargetOnlyBlock[]; missing: [] }
-  | { ok: false; code: 'TARGET_CONTENT_LOST'; targetOnly: TargetOnlyBlock[]; missing: TargetOnlyBlock[] }
-
 type RawBlockKind = TargetOnlyBlockKind | 'title'
 
 interface RawBlock {
@@ -114,19 +110,4 @@ export function targetOnlyBlocks(targetContent: string, sourceContents: readonly
 export function missingTargetOnly(targetOnly: readonly TargetOnlyBlock[], draftContent: string): TargetOnlyBlock[] {
   const draftNorm = normalizeContentText(bodyOf(draftContent))
   return targetOnly.filter((block) => !draftNorm.includes(block.normalized))
-}
-
-/**
- * Full target-only preservation check for one merge draft.
- * @returns ok, or `TARGET_CONTENT_LOST` with the missing blocks.
- */
-export function checkTargetContentPreserved(input: {
-  targetContent: string
-  sourceContents: readonly string[]
-  draftContent: string
-}): TargetContentCheck {
-  const targetOnly = targetOnlyBlocks(input.targetContent, input.sourceContents)
-  const missing = missingTargetOnly(targetOnly, input.draftContent)
-  if (missing.length > 0) return { ok: false, code: 'TARGET_CONTENT_LOST', targetOnly, missing }
-  return { ok: true, targetOnly, missing: [] }
 }

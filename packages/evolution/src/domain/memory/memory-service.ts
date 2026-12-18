@@ -117,10 +117,6 @@ export class MemoryService {
     return result
   }
 
-  snapshot(): { memory: MemoryReadView; user: MemoryReadView } {
-    return { memory: this.read('memory'), user: this.read('user') }
-  }
-
   #threatSettings(): { enabled: boolean; maxScanChars: number; exempt: string[] } {
     const raw = (key: string): unknown => this.#config?.get<unknown>(key)
     const enabledRaw = raw('review.analyzers.threat.enabled')
@@ -136,10 +132,10 @@ export class MemoryService {
 
   /**
    * Memory/User context injection (28 §6.5): two sections, old formatting, per-entry threat
-   * filtering, explicit skipped/withheld lines. Records `memory.inject` evidence only when the
-   * rendered body equals the canonical DB content (no filtering/oversize/external drift).
+   * filtering, explicit skipped/withheld lines. Synchronous for the live system-prompt section
+   * provider; records `memory.inject` only when the rendered body equals canonical DB content.
    */
-  async renderContext(opts: RenderContextOptions = {}): Promise<string> {
+  renderContextNow(opts: RenderContextOptions = {}): string {
     if (opts.inactivePreset === true) return ''
     const limits = this.#limits()
     const threat = this.#threatSettings()

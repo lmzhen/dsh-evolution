@@ -9,7 +9,7 @@
 import type { HomeReader } from '../../kernel/read.ts'
 import { readProtection } from '../policy/protection.ts'
 import { isSkillName, SKILL_NAME_MAX_LENGTH } from '../skills/skill-identity.ts'
-import type { MergeMode } from './identity.ts'
+import type { MergeMode } from './decision.ts'
 
 /** Stable refusal codes (DCR-OR-3 table); `PLAN_INVALID` only carries `reason:'target-invalid'`. */
 export type MergeTargetErrorCode =

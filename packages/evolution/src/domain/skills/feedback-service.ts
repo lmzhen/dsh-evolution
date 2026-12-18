@@ -12,12 +12,13 @@ import type { EventRecord } from '../../kernel/read.ts'
 import { graphemeCount } from '../text-metrics.ts'
 import type { ConfigPort } from '../policy/ports.ts'
 import { isSkillName } from './skill-identity.ts'
+import { feedbackWarnThresholdOf } from './health/health-model.ts'
+import { foldFeedbackEvent, readEventPages } from './feedback-fold.ts'
 
 export const FEEDBACK_PROBLEMS = ['wrong', 'outdated', 'incomplete', 'unsafe'] as const
 export type FeedbackProblem = (typeof FEEDBACK_PROBLEMS)[number]
 export const MAX_FEEDBACK_NOTES = 10
 export const MAX_FEEDBACK_NOTE_GRAPHEMES = 20
-export const FEEDBACK_WARN_THRESHOLD = -0.25
 
 export interface FeedbackPayload {
   skillId: string
@@ -98,46 +99,12 @@ function normalizeNote(raw: unknown): string | undefined {
   return note
 }
 
-function payloadOf(ev: EventRecord): FeedbackPayload | null {
-  const p = ev.payload
-  if (typeof p.skillId !== 'string' || typeof p.problem !== 'string' || typeof p.at !== 'number' || typeof p.feedbackId !== 'string') return null
-  if (!(FEEDBACK_PROBLEMS as readonly string[]).includes(p.problem)) return null
-  return p as unknown as FeedbackPayload
-}
-
 function foldEvents(events: readonly EventRecord[]): Map<string, FeedbackRecordView> {
   const bySkill = new Map<string, FeedbackRecordView>()
-  for (const ev of events) {
-    let skillId: string
-    let positive: boolean
-    let note: string | undefined
-    let at: number
-    const p = payloadOf(ev)
-    if (p) {
-      skillId = p.skillId
-      positive = false
-      note = p.note
-      at = p.at
-    } else {
-      // G2 legacy `feedback` events (migrated as `legacy.record`): old payload `{target, kind, rating, note?}`.
-      const lp = ev.payload
-      if (ev.type !== 'legacy.record' || lp.legacyType !== 'feedback' || lp.kind !== 'skill' || typeof lp.target !== 'string') continue
-      if (lp.rating !== 'positive' && lp.rating !== 'negative') continue
-      skillId = lp.target
-      positive = lp.rating === 'positive'
-      note = typeof lp.note === 'string' ? lp.note : undefined
-      at = typeof lp.at === 'number' ? lp.at : ev.at
-    }
-    const rec = bySkill.get(skillId) ?? { skillId, positive: 0, negative: 0, notes: [] }
-    if (positive) rec.positive++
-    else rec.negative++
-    if (typeof note === 'string' && note.length > 0) {
-      rec.lastNote = note
-      rec.notes.push({ at, note })
-      if (rec.notes.length > MAX_FEEDBACK_NOTES) rec.notes.shift()
-    }
-    if (rec.lastAt === undefined || at >= rec.lastAt) rec.lastAt = at
-    bySkill.set(skillId, rec)
+  const folded = new Map<string, { positive: number; negative: number; lastNote?: string; notes?: Array<{ at: number; note: string }>; lastAt?: number }>()
+  for (const event of events) foldFeedbackEvent(folded, event, { strict: true, problems: FEEDBACK_PROBLEMS, maxNotes: MAX_FEEDBACK_NOTES })
+  for (const [skillId, record] of folded) {
+    bySkill.set(skillId, { skillId, positive: record.positive, negative: record.negative, notes: record.notes ?? [], ...(record.lastNote === undefined ? {} : { lastNote: record.lastNote }), ...(record.lastAt === undefined ? {} : { lastAt: record.lastAt }) })
   }
   return bySkill
 }
@@ -152,15 +119,22 @@ export class FeedbackService {
     this.#home = home
     this.#config = opts.config
     this.#now = opts.now ?? (() => Date.now())
-    this.#threshold = typeof opts.warnThreshold === 'number' && Number.isFinite(opts.warnThreshold) ? opts.warnThreshold : FEEDBACK_WARN_THRESHOLD
+    this.#threshold = feedbackWarnThresholdOf(opts.warnThreshold ?? opts.config?.get<unknown>('review.analyzers.feedback.qualityWarnThreshold'))
   }
+
+  get threshold(): number { return this.#threshold }
 
   #enabled(): boolean {
     return this.#config?.get<unknown>('review.analyzers.feedback.enabled') !== false
   }
 
   #events(): EventRecord[] {
-    return this.#home.read((rd) => rd.listEvents({ types: ['feedback.recorded', 'legacy.record'], limit: 5000 }))
+    // S4-03: feedback.recorded and migrated feedback are paged to the oldest event; filtering
+    // legacy.record by legacyType prevents unrelated activity/hard-cap events from squeezing it.
+    return this.#home.read((rd) => {
+      const readAll = (query: { types: string[]; legacyType?: string }): EventRecord[] => readEventPages(rd, query, { onError: 'throw' }).events
+      return [...readAll({ types: ['feedback.recorded'] }), ...readAll({ types: ['legacy.record'], legacyType: 'feedback' })].sort((a, b) => a.seq - b.seq)
+    })
   }
 
   #usageRecord(skillId: string): { rev: number | null; meta: Record<string, unknown> } | null {
@@ -170,18 +144,6 @@ export class FeedbackService {
       const meta = typeof row.meta === 'object' && row.meta !== null && !Array.isArray(row.meta) ? row.meta as Record<string, unknown> : {}
       return { rev: row.updatedRev ?? null, meta }
     })
-  }
-
-  /** All recorded feedback in the event retention window, oldest first. */
-  list(skillId?: string): FeedbackPayload[] {
-    const out: FeedbackPayload[] = []
-    for (const ev of this.#events()) {
-      const p = payloadOf(ev)
-      if (!p) continue
-      if (skillId !== undefined && p.skillId !== skillId) continue
-      out.push(p)
-    }
-    return out
   }
 
   /** Bounded per-skill aggregate: negative count + the newest ≤10 notes. */
@@ -217,6 +179,19 @@ export class FeedbackService {
       negative: rec.negative,
       ...(rec.lastNote === undefined ? {} : { lastNote: rec.lastNote }),
     }
+  }
+
+  /** Bulk quality view over one event read (avoids re-scanning events per skill). */
+  qualityRows(): FeedbackQuality[] {
+    return this.aggregate().map((record) => {
+      const total = record.positive + record.negative
+      if (total === 0) return this.quality(record.skillId)
+      const score = (record.positive - record.negative) / total
+      return {
+        skillId: record.skillId, score, warn: score < this.#threshold, positive: record.positive, negative: record.negative,
+        ...(record.lastNote === undefined ? {} : { lastNote: record.lastNote }),
+      }
+    })
   }
 
   /** Record one negative feedback event (B tx via home.state); never writes skill bytes. */

@@ -14,7 +14,10 @@
       "id": "G01",
       "name": "verify-budget",
       "runner": "verify-budget.mjs",
-      "lanes": ["local", "ci-static"],
+      "lanes": [
+        "local",
+        "ci-static"
+      ],
       "status": "implemented",
       "maturity": "initial-green (G1a); mandatory gate after F1/F2 fixes (33 review)",
       "purpose": "single counting authority: src buckets/files/single-file/functions (TS AST required; <=100, apply-row<=200, >=200=0, >=80<=30; no TS => cannot-decide exit 2), tests, generated (non-code only), scripts, gates<=12, docs, packages; PENDING sections reported explicitly; initial green (G1a) — becomes a mandatory gate after F1/F2 fixes (33 review)",
@@ -24,7 +27,10 @@
       "id": "G02",
       "name": "verify-structure",
       "runner": "verify-structure.mjs",
-      "lanes": ["local", "ci-static"],
+      "lanes": [
+        "local",
+        "ci-static"
+      ],
       "status": "implemented",
       "maturity": "initial-green (G1a); mandatory gate after F1/F2 fixes (33 review)",
       "purpose": "recursive dependency matrix with import type/value distinction (incl. domain skills|memory|policy), platform/client boundary, domain/policy pure leaf (DCR-G1b-12), generated non-code boundary, dynamic builtin/eval bans, exports whitelist (16 keys, DCR-BUILD-08), no barrel, row plan (12 all / 8 host) and patch checks when generated; initial green (G1a) — becomes a mandatory gate after F1/F2 fixes (33 review)",
@@ -34,7 +40,10 @@
       "id": "G03",
       "name": "verify-generated",
       "runner": "verify-generated.mjs",
-      "lanes": ["local", "ci-static"],
+      "lanes": [
+        "local",
+        "ci-static"
+      ],
       "status": "implemented",
       "maturity": "implemented (G4): single generator gen.mjs + gen-registry.json; 24 locale + 2 bundle patches; freshness via registry hashes + gen.mjs --check",
       "purpose": "generated artifacts = registry locale 8x3 + 2 patches (+ optional schema const); freshness; <=30 files/<=3,000 lines; single generator <=1,000 lines",
@@ -44,17 +53,24 @@
       "id": "G04",
       "name": "verify-expiry",
       "runner": "verify-expiry.mjs",
-      "lanes": ["local", "ci-static", "ci-release"],
+      "lanes": [
+        "local",
+        "ci-static",
+        "ci-release"
+      ],
       "status": "implemented",
       "maturity": "implemented (G4): scripts/expiry-registry.json (migrator 0.72.0, legacy-0.69 window 0.71.0 reminder, PTC review platform-exception 0.72.0; zero waivers) + verify-expiry.mjs single evaluator",
-      "purpose": "single expiry registry: waivers=0 at 0.70.1, migrator sunset 0.72.0, legacy-data-window, compat-package evidence, platform-exception; no second expiry registry",
+      "purpose": "single expiry registry: waivers=0 at 0.71.0, migrator sunset 0.72.0, legacy-data-window, compat-package evidence, platform-exception; no second expiry registry",
       "pendingReason": null
     },
     {
       "id": "G05",
       "name": "verify-platform-contract",
       "runner": "verify-platform-contract.mjs",
-      "lanes": ["ci-static", "ci-unit"],
+      "lanes": [
+        "ci-static",
+        "ci-unit"
+      ],
       "status": "implemented",
       "maturity": "implemented (G5): 3-package manifest/rows/client/public-API contract vs rc.2; frozen rc.2 anchors + optional `--platform <rc2 packages>` live re-verification; G3/G4-UI surfaces absent today are reported as DEFERRED, never claimed green",
       "purpose": "3-package manifest/dsh.bundle/dsh.client/exports/files/engines/dependency cohort, 12-row capabilities + row modules + both bundle patches (names/disabled guard/config), single client entry + __ModuleLoader__ envelope, public-API-only discipline (private fields/ctx cache/module-scope/raw events/approval/userQuestions/subagent/provider/configForms/second param table/client raw fetch/host no client), rc.2 contract anchors vs platform-line",
@@ -64,20 +80,25 @@
       "id": "G06",
       "name": "verify-parity",
       "runner": "verify-parity.mjs",
-      "lanes": ["ci-static", "ci-release"],
+      "lanes": [
+        "ci-static",
+        "ci-release"
+      ],
       "status": "implemented",
-      "maturity": "implemented (G5): auditable C1/C2 requirement registry (360 items) evaluated against the live tree; 337 implemented + 7 equivalent (incl. DCR-G3-4 old D12 stats→overview, DCR-G3-5 migrate.state NOT_SUPPORTED shim→migrate home, 5 workbench-tab→view equivalents) + 16 deleted + 0 pending + 0 violations → PASS on the G5 snapshot; PENDING requirements still force exit 2 (never fake PASS), partial surfaces FAIL (exit 1)",
-      "purpose": "C1/C2 parity: 29 /evolution commands, /graph + /skill-domain, 5 model tools, 13 skill_manage actions, 2 exact v1 routes + 20 old→v1 op map, 32 old loader rows + 12 old namespaces → target maps, 41 old row/config switches → target config keys/defaults, 99 params + 36 extras, 26 legacy E-3xx error codes + single ERROR_CODES authority, 3x8 locale meta + 8-language UI copy + 44 E3 copy, 8→7 settings cards, 5 workbench tabs, 12 target rows/install/config",
+      "maturity": "implemented (G5): auditable C1/C2 requirement registry (360 items) evaluated against the live tree; 264 implemented + 6 equivalent + 90 explicitly DCR-21/DCR-12 whitelisted deleted + 0 pending + 0 violations; PENDING requirements force exit 2, partial/revived surfaces FAIL",
+      "purpose": "C1/C2 parity (360 items): 264 implemented + 6 equivalent + 90 deleted (DCR-12/DCR-21 explicit whitelists, evaluated absent); zero pending/violations required",
       "pendingReason": null
     },
     {
       "id": "G07",
       "name": "verify-mutations",
       "runner": "verify-mutations.mjs",
-      "lanes": ["ci-unit"],
+      "lanes": [
+        "ci-unit"
+      ],
       "status": "implemented",
-      "maturity": "implemented (G5): 29 anchors (19 behaviour/invariant + 10 gate) on lab copies; each mutation must turn the anchored test/gate red; no-op/bad anchor fails; `--self-test` proves the engine flags non-killing anchors",
-      "purpose": "<=30 invariant mutation anchors replacing the old 60 anchors/44 exemptions: kernel CAS/STALE, dirty-block/heal, external-edit import, symlink escape, run single-flight, own-PID lock, evidence READ_REQUIRED/STALE, protection, threat, extract approval/CS-11, archive markers, provider publish filter, search default limit, SkillDoc BOM, memory noop, migrate backup/ACTIVATE allowlists + G01/G02/G03/G04/G05 gate mutations (F1/F2/F3/F4, freshness, expiry single registry, platform client declaration)",
+      "maturity": "implemented (G5): 24 anchors (14 behaviour/invariant + 10 gate) on lab copies; each mutation must turn the anchored test/gate red; no-op/bad anchor fails; `--self-test` proves the engine flags non-killing anchors",
+      "purpose": "<=30 invariant mutation anchors replacing the old 60 anchors: real VaultHome protection paths, Vault commit CAS, migration receipt validation, generated/structure/budget/parity/expiry/platform client gates, provider/search/BOM/memory noop anchors",
       "pendingReason": null,
       "timeoutMs": 360000
     },
@@ -85,37 +106,45 @@
       "id": "G08",
       "name": "verify-release-artifacts",
       "runner": "verify-release-artifacts.mjs",
-      "lanes": ["ci-release"],
+      "lanes": [
+        "ci-release"
+      ],
       "status": "implemented",
       "maturity": "implemented (G08): real release-artifact closure runner over the prepare-release dist (3 tarballs + manifest.json + publish-order.json); PASS on a post-DCR dist (ec262235a/bdc58406d incl. dsh-error dep); the pre-DCR d648 dist correctly FAILS (TARBALL_EXPORTS + TARBALL_PATCH_ROWS); no dist/manifest => CANNOT-DECIDE exit 2 (pre-release never PASS)",
-      "purpose": "release artifacts closure: exactly 3 tarballs (@lmzhen/dsh-evolution / -all / -host 0.70.1, no old 19 packages/tarballs); manifest schema/scope/version/platformLine/audit.violations=0/publishOrder; publish-order.json order; per tarball: sha256+size match manifest, tar listing (no dirs/dupes/forbidden payload, file count; all/host exactly 12 files), extracted package.json name/version/engines.dsh/engines.node/repository.directory/exports/files/deps (no workspace:/old family names; bundles pin @lmzhen/dsh-evolution 0.70.1), 8 locale JSONs valid, base dsh.client+lib/client.js __ModuleLoader__ envelope+14 export targets, all 12 rows/bare root 1 vs host 8 rows/bare root 0 from cordis.patch.yml; optional --evidence binds release-evidence packages to the manifest",
+      "purpose": "release artifacts closure: exactly 3 tarballs (@lmzhen/dsh-evolution / -all / -host 0.71.0, no old 19 packages/tarballs); manifest schema/scope/version/platformLine/audit.violations=0/publishOrder; publish-order.json order; per tarball: sha256+size match manifest, tar listing (no dirs/dupes/forbidden payload, file count; all/host exactly 12 files), extracted package.json name/version/engines.dsh/engines.node/repository.directory/exports/files/deps (no workspace:/old family names; bundles pin @lmzhen/dsh-evolution 0.71.0), 8 locale JSONs valid, base dsh.client+lib/client.js __ModuleLoader__ envelope+14 export targets, all 12 rows/bare root 1 vs host 8 rows/bare root 0 from cordis.patch.yml; optional --evidence binds release-evidence packages to the manifest",
       "pendingReason": "release phase (G6): needs the tag-CI dist (3 tarballs + manifest.json + publish-order.json) or --dist <dir> (post-DCR dist passes; pre-DCR d648 fails); with no dist artifacts the runner exits 2 (CANNOT-DECIDE/PENDING), never PASS"
     },
     {
       "id": "G09",
       "name": "verify-published",
       "runner": "verify-published.mjs",
-      "lanes": ["ci-release"],
+      "lanes": [
+        "ci-release"
+      ],
       "status": "implemented",
       "maturity": "implemented (G09): post-publish runner comparing registry tarball bytes with the packed dist (sha256/size + dist.integrity/shasum) and validating fresh-profile evidence (source=registry/freshHome/all 12 rows/host 8 rows/hostLoadsClient=false); no --registry-url/--registry-dir or unpublished => CANNOT-DECIDE exit 2; partial publish/byte mismatch/missing rows/host loads client => FAIL exit 1",
-      "purpose": "registry bytes = packed bytes (exactly 3 packages @lmzhen/dsh-evolution/-all/-host at --version, default 0.70.1; sha256 + byte size + dist.integrity/shasum); fresh registry profile installs 3 packages into a fresh home (never an old home/state): all bundle 12 rows/1 bare root/loads client, host bundle 8 rows/0 bare root/does not load client; --registry-dir local npm-layout fixture or --registry-url live registry (10s timeout), --fresh-evidence <json> (default <dist>/fresh-profile.json)",
+      "purpose": "registry bytes = packed bytes (exactly 3 packages @lmzhen/dsh-evolution/-all/-host at --version, default 0.71.0; sha256 + byte size + dist.integrity/shasum); fresh registry profile installs 3 packages into a fresh home (never an old home/state): all bundle 12 rows/1 bare root/loads client, host bundle 8 rows/0 bare root/does not load client; --registry-dir local npm-layout fixture or --registry-url live registry (10s timeout), --fresh-evidence <json> (default <dist>/fresh-profile.json)",
       "pendingReason": "release phase (G6): needs the 3 packages published to the registry (pass --registry-url or --registry-dir) plus fresh-profile install evidence (--fresh-evidence); pre-release the runner exits 2 (CANNOT-DECIDE/PENDING), never PASS"
     },
     {
       "id": "G10",
       "name": "verify-tag-evidence",
       "runner": "verify-tag-evidence.mjs",
-      "lanes": ["ci-release"],
+      "lanes": [
+        "ci-release"
+      ],
       "status": "implemented",
-      "maturity": "implemented (G10): git tag-peel runner binding v0.70.1 to the measured commit via review-receipt.json (tree) + host-readings.json (commit); tag/receipt/readings missing or non-git tree => CANNOT-DECIDE exit 2; source/non-evidence diff, measured not ancestor, tag=measured, receipt tree/tag mismatch => FAIL exit 1",
+      "maturity": "implemented (G10): git tag-peel runner binding v0.71.0 to the measured commit via review-receipt.json (tree) + host-readings.json (commit); tag/receipt/readings missing or non-git tree => CANNOT-DECIDE exit 2; source/non-evidence diff, measured not ancestor, tag=measured, receipt tree/tag mismatch => FAIL exit 1",
       "purpose": "tag binds to the measured commit: tag peel -> commit (annotated/lightweight recorded); readings.commit = measured commit (40-hex, in repo); receipt.tree = measured commit tree; measured is an ancestor of tag commit and tag commit != measured (evidence commit after measurement); git diff measured..tag only review-receipt.json/host-readings.json/release-evidence-rehearsal.json at root or dist/evidence/.release-evidence/release-evidence; optional receipt/readings tag fields must equal --tag",
-      "pendingReason": "release phase (G6): needs the v0.70.1 tag + measured-commit evidence (review-receipt.json / host-readings.json, --receipt/--readings or <dist> defaults); without a tag or receipt the runner exits 2 (CANNOT-DECIDE/PENDING), never PASS"
+      "pendingReason": "release phase (G6): needs the v0.71.0 tag + measured-commit evidence (review-receipt.json / host-readings.json, --receipt/--readings or <dist> defaults); without a tag or receipt the runner exits 2 (CANNOT-DECIDE/PENDING), never PASS"
     },
     {
       "id": "G11",
       "name": "verify-release-evidence",
       "runner": "verify-release-evidence.mjs",
-      "lanes": ["ci-release"],
+      "lanes": [
+        "ci-release"
+      ],
       "status": "implemented",
       "maturity": "implemented (G11): release-evidence schema v2 validator; the document is never its own witness — 3 package sha256/bytes are recomputed from the --dist tarballs and compared against manifest.json and the evidence; missing evidence/dist => CANNOT-DECIDE exit 2; missing row/exit!=0/parity blocked/migration failed/fresh/real-machine/review/engines/tag violations => FAIL exit 1; lab fixture marked rehearsal:true (never a release record)",
       "purpose": "release-evidence schema v2: 12-row gate ledger each {verdict:'pass', exit:0, evidence}; parity total==passed, blocked=0, deletionsUnmapped=0 (implemented+equivalent+deleted==total when present); migration dry-run/commit/rollback/reportPath/countsMatch/hashMatch/unresolvedExplicit all true; fresh registry profile (source=registry/freshHome/allBoot/hostBoot pass/hostLoadsClient=false, optional rows 12/8/bare roots 1/0); desktop+Web real machine {nodeVersion,result:pass,artifacts[]} satisfying engines; engines match source ^24.22.3 || >=26.4.0; tag/measuredCommit/tagCommit/evidenceOnlyDiff; independent 7-axis review record; 3 package sha256/bytes bound to --dist actual tarballs + manifest",
@@ -125,7 +154,9 @@
       "id": "G12",
       "name": "verify-review",
       "runner": "verify-review.mjs",
-      "lanes": ["ci-release"],
+      "lanes": [
+        "ci-release"
+      ],
       "status": "implemented",
       "maturity": "implemented (G12): independent review record shape/independence runner; the existing 35 Round-8 report is NOT auto-accepted as PASS; missing receipt => CANNOT-DECIDE exit 2; author reviewer/independent!=true/verdict!=pass/missing axes/item fail/no evidence => FAIL exit 1; lab rehearsal receipt only as fixture (rehearsal:true echoed; real receipt pending the G5 final independent review)",
       "purpose": "independent review record: reviewer not in authors[]/--authors, independent=true, verdict=pass, ISO date, covers all 7 axes (budget/structure/parity/platform-contract/migration/real-machine/release), every axis has >=1 item, every item {axis, criterion, verdict:pass, evidence} with non-empty evidence ref; --receipt <json> (default discovery: <dist>/review-record.json, <root>/dist/, <root>/evidence/, <root>/)",

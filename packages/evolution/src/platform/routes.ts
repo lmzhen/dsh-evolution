@@ -2,17 +2,20 @@
  * a `Request`; bodies are bounded (64 KiB streaming). No DB/file access: ops use injected read models and
  * the kernel facade (`deps.home`, incl. `home.decide`). G3 row services resolve lazily; absent → typed error. */
 import {
-  API_ERROR_CODES, API_LIMITS, API_ROUTES, PARAM_CATALOG,
+  API_LIMITS, API_ROUTES, PARAM_CATALOG,
   type ApiEnvelope, type ApiErrorBody, type ApiErrorCode, type ApiRequest, type ApprovalAction, type ApprovalDecisionData,
   type ApprovalPendingData, type ApprovalPreviewData, type ApprovalRow, type BodyView, type CommandOp, type ContractErrorCode,
   type CuratorViewData, type DiagnosticFact, type DiagnosticsView, type DoctorReport, type FileDiff, type HealthRowsData,
-  type HistoryBodyData, type HistoryDiffData, type HistorySkillRow, type HistorySkillsData,
+  type HistoryBodyData, type HistoryDiffData,
   type HistoryVersionsData, type MaintenanceViewData, type MemoryViewData, type MutationAck, type OverviewData, type ParamApplies,
   type ParamRow, type ParamTier, type ParamsViewData, type QueryOp, type ReviewViewData, type SkillDetailData, type TextDiffHunk,
-  type UndoData, type VersionActionKind, type VersionRow, type WriteAck, type JsonValue,
+  type UndoData, type VersionActionKind, type VersionRow, type WriteAck,
 } from '../shared/contract.ts'
+import { isEvolutionError } from '../shared/errors.ts'
 import { ROWS } from '../shared/capabilities.ts'
-import { ERROR_CODES, isEvolutionError } from '../shared/errors.ts'
+import { KNOWN_API_CODES, bad, optString, reqString, reqName, optInt, optBool, optEnum, reqEnum, OpError, approvalTtlOf, approvalGateOn, serviceOf, applyOrPropose, toJsonValue, run } from './op-kit.ts'
+import { archivedSkillDetail, queryHistorySkills } from './skill-reads.ts'
+export { OpError, approvalGateOn, serviceOf } from './op-kit.ts'
 
 export interface ActorRef { type: string; id?: string }
 export interface PlanLike { kind: string; actor: ActorRef; title: string; baseRevision: number; ops: unknown[]; preview?: { files?: FileDiff[] }; policy?: { requiresApproval?: boolean; pendingOnly?: boolean }; meta?: Record<string, unknown>; summary?: string }
@@ -30,7 +33,7 @@ export interface HomePort {
 export interface VersionLike { version: number; txId: string; unit: string; runId: string | null; at: number; action: string; path: string; hash: string | null; chars: number; summary?: string; undoable: boolean; reason?: string }
 export interface SkillRowLike { name: string; description: string; whenToUse?: string | undefined; managed: boolean; pinned: boolean; protectedBy: string | null; protectionUnknown: boolean; unreadable: boolean; bodyChars?: number | undefined; supportFiles: number | null }
 export interface SkillPort { listSummaries(): SkillRowLike[]; readDoc(skillId: string): { content: string; hash: string; doc: { frontmatter: Readonly<Record<string, unknown>>; body: string } | null } | null; listSupportFiles(skillId: string): { kind: 'present'; files: readonly string[]; dirs: number } | { kind: 'unknown'; reason: string } }
-export interface HistoryPort { versions(input: { skillId: string; chain?: 'content' | 'support'; limit?: number }): VersionLike[]; buildRestorePlan(input: { skillId: string; to?: number | string; unit?: string; actor: ActorRef; reason?: string }): { kind: 'noop' | 'plan'; reason?: string; plan?: PlanLike } }
+export interface HistoryPort { versions(input: { skillId: string; chain?: 'content' | 'support'; limit?: number }): VersionLike[]; summaryBySkill(): Map<string, { content: number; support: number; lastAt: number }>; buildRestorePlan(input: { skillId: string; to?: number | string; unit?: string; actor: ActorRef; reason?: string }): { kind: 'noop' | 'plan'; reason?: string; plan?: PlanLike } }
 export interface MemoryReadLike { file: string; path: string; entries: string[]; chars: number; tokens: number; limit: number; tokenLimit?: number; state: string }
 export interface MemoryPort {
   read(target: 'memory' | 'user'): MemoryReadLike
@@ -45,17 +48,27 @@ export interface UsagePort {
   markRestored?(skillId: string): Promise<void> | void
 }
 export interface FeedbackAggLike { skillId: string; positive: number; negative: number; lastNote?: string }
-export interface FeedbackPort { aggregate(): FeedbackAggLike[]; quality(skillId: string): { score: number | null; warn: boolean } }
-export interface HealthPort { rows(): Array<{ name: string; verdict: string }> }
+export interface FeedbackPort {
+  aggregate(): FeedbackAggLike[]
+  quality(skillId: string): { score: number | null; warn: boolean }
+  qualityRows?(): Array<{ skillId: string; score: number | null; warn: boolean; positive: number; negative: number; lastNote?: string }>
+}
+export interface HealthPort { rows(): Array<{ name: string; verdict: string }>; assessHealth?(): { scan?: unknown; rows?: ReadonlyArray<unknown> } }
 export type GraphParsedLike = { kind: 'skill'; name: string } | { kind: 'memory'; source: 'memory' | 'user'; index: number; snapshot?: string }
 export interface GraphNodeReadLike { ok: boolean; code?: string; message: string; content?: string }
 export interface GraphPort { readGraph(): { graph: unknown }; renderDirectory(graph: unknown): string; node(id: string): GraphNodeReadLike; parseNodeId(id: string): GraphParsedLike | null; memoryCheck(parsed: GraphParsedLike, entries: readonly string[]): { ok: boolean; entry?: string; message?: string } }
 export interface PlanBuildLike { plan?: PlanLike | undefined; message: string; noop?: boolean | undefined }
+export interface ArchivedSkillReadLike { skillId: string; archiveDir: string; description: string; whenToUse?: string | undefined; body: string; support: readonly string[]; archivedAt: number | null }
 export interface WritePort {
   execute(request: { action: string; args: Record<string, unknown>; actor: ActorRef; origin: string }): Promise<{ ok: boolean; message: string; pending?: boolean; proposalId?: string; proposal_id?: string; txId?: string; rev?: number }>
-  archive: { planRestore(input: { skillId: string; actor: ActorRef; origin: string }): PlanBuildLike }
+  restage?(request: { action: string; args: Record<string, unknown>; actor: ActorRef; origin: string }): Promise<{ ok: boolean; message: string; pending?: boolean; proposalId?: string; proposal_id?: string; txId?: string; rev?: number }>
+  planRestructure?(input: { actor: ActorRef; origin: string; name: string; moves: ReadonlyArray<{ heading: string; to_file: string }>; summary?: string }): unknown
+  archive: {
+    planRestore(input: { skillId: string; actor: ActorRef; origin: string }): PlanBuildLike
+    listArchived?(): readonly ArchivedSkillReadLike[]
+    readArchived?(skillId: string): ArchivedSkillReadLike | null
+  }
 }
-export interface DomainMapPort { read(): { mapVersion: string; domains: ReadonlyArray<{ id: string }>; edges: ReadonlyArray<{ skillKey: string; domainId: string; status: string }> } | null }
 
 /** Everything the op layer needs; `rows/runtime.ts` builds it from the real services. */
 export interface ApiDeps {
@@ -73,7 +86,6 @@ export interface ApiDeps {
   write: WritePort
   graph: GraphPort | null
   replay: { replay(): { report: string; available: boolean } } | null
-  domainMap: DomainMapPort | null
   services: { get(name: string): unknown }
   text: { count(text: string): number; truncate(text: string, max: number): string; displayBody(text: string): string }
   refreshSkills(): Promise<{ imported: number; deleted: number; issues: number; rev: number }>
@@ -83,100 +95,13 @@ export interface ApiDeps {
 }
 
 export type OpOutcome<T = unknown> = { ok: true; data: T } | { ok: false; error: ApiErrorBody }
-export class OpError extends Error {
-  readonly code: ContractErrorCode
-  readonly params: Record<string, unknown>
-  constructor(code: ContractErrorCode, params: Record<string, unknown> = {}, message?: string) {
-    super(message ?? code)
-    this.name = 'OpError'
-    this.code = code
-    this.params = params
-  }
-}
-const KNOWN_API_CODES: ReadonlySet<string> = new Set([...API_ERROR_CODES, ...ERROR_CODES, 'NOT_FOUND'])
-export function toErrorBody(error: unknown): ApiErrorBody {
-  if (error instanceof OpError) return { code: error.code, params: error.params }
-  if (isEvolutionError(error)) return error.code === 'PLAN_INVALID' && error.params.reason === 'merge-bad-query' ? { code: 'BAD_REQUEST', params: error.params } : { code: error.code, params: error.params }
-  return { code: 'INTERNAL_ERROR', params: { detail: error instanceof Error ? error.message : String(error) } }
-}
-async function run<T>(fn: () => Promise<T> | T): Promise<OpOutcome<T>> {
-  try { return { ok: true, data: await fn() } } catch (error) { return { ok: false, error: toErrorBody(error) } }
-}
-
-function bad(field: string, reason: string): OpError { return new OpError('BAD_REQUEST', { field, reason }) }
-function optString(params: Record<string, unknown>, field: string): string | undefined {
-  const raw = params[field]
-  if (raw === undefined || raw === null) return undefined
-  if (typeof raw !== 'string') throw bad(field, 'string-required')
-  return raw
-}
-function reqString(params: Record<string, unknown>, field: string): string {
-  const value = optString(params, field)
-  if (value === undefined || value.trim() === '') throw bad(field, 'required')
-  return value
-}
-function reqName(params: Record<string, unknown>): string {
-  const name = reqString(params, 'name').trim()
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name)) throw bad('name', 'skill-name-invalid')
-  return name
-}
-function optInt(params: Record<string, unknown>, field: string, opts: { min?: number; max?: number } = {}): number | undefined {
-  const raw = params[field]
-  if (raw === undefined || raw === null) return undefined
-  if (typeof raw !== 'number' || !Number.isSafeInteger(raw)) throw bad(field, 'integer-required')
-  if ((opts.min !== undefined && raw < opts.min) || (opts.max !== undefined && raw > opts.max)) throw bad(field, `range:${opts.min ?? ''}..${opts.max ?? ''}`)
-  return raw
-}
-function optBool(params: Record<string, unknown>, field: string): boolean | undefined {
-  const raw = params[field]
-  if (raw === undefined || raw === null) return undefined
-  if (typeof raw !== 'boolean') throw bad(field, 'boolean-required')
-  return raw
-}
-function optEnum<T extends string>(params: Record<string, unknown>, field: string, allowed: readonly T[]): T | undefined {
-  const raw = params[field]
-  if (raw === undefined || raw === null) return undefined
-  if (typeof raw !== 'string' || !(allowed as readonly string[]).includes(raw)) throw bad(field, `enum:${allowed.join('|')}`)
-  return raw as T
-}
-function reqEnum<T extends string>(params: Record<string, unknown>, field: string, allowed: readonly T[]): T {
-  const value = optEnum(params, field, allowed)
-  if (value === undefined) throw bad(field, 'required')
-  return value
-}
-
-/* Shared helpers for commands + routes. */
-export function approvalTtlOf(deps: ApiDeps): number {
-  const raw = deps.config.get<unknown>('evolution-approval.pendingTtlMs')
-  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0
-}
-export function approvalGateOn(deps: ApiDeps): boolean {
-  return deps.config.get<unknown>('evolution-approval.enabled') === true && deps.config.get<unknown>('evolution-approval.stageForeground') !== false
-}
-export function serviceOf<T>(deps: ApiDeps, name: string): T {
-  const value = deps.services.get(name)
-  if (value === undefined || value === null || (typeof value === 'object' && (value as { status?: unknown }).status === 'unavailable')) throw new OpError('SERVICE_UNAVAILABLE', { service: name })
-  return value as T
-}
-async function applyOrPropose(deps: ApiDeps, plan: PlanLike): Promise<{ pending: boolean; proposalId?: string; txId?: string; rev?: number }> {
-  if (plan.policy?.requiresApproval === true || plan.policy?.pendingOnly === true) return { pending: true, proposalId: (await deps.home.propose(plan)).proposalId }
-  const receipt = await deps.home.apply(plan)
-  if (typeof receipt.txId === 'string' && receipt.txId !== '') deps.observeWrites?.(plan.actor, receipt.txId, deps.now())
-  return { pending: false, txId: receipt.txId, rev: receipt.rev }
-}
-
-/** Boundary conversion for G3 passthrough payloads: a JSON round-trip yields a real `JsonValue` (throws on non-JSON input). */
-function toJsonValue(value: unknown): JsonValue {
-  if (value === null || value === undefined) return null
-  return JSON.parse(JSON.stringify(value)) as JsonValue
-}
 const ACTION_KIND: Readonly<Record<string, VersionActionKind>> = { create: 'create', patch: 'patch', edit: 'patch', update: 'update', restore: 'restore', delete: 'delete', archive: 'archive', consolidate: 'consolidate', restructure: 'restructure', extract: 'extract', merge: 'merge', write_file: 'support-write', remove_file: 'support-remove', undo: 'undo' }
 const contentVersions = (deps: ApiDeps, name: string, limit = 200): VersionLike[] => deps.history.versions({ skillId: name, chain: 'content', limit })
 function versionRows(entries: readonly VersionLike[], chain: 'content' | 'support'): VersionRow[] {
   return entries.map((entry, index) => {
     const older = entries[index + 1]
     const delta = chain === 'content' && older !== undefined ? entry.chars - older.chars : undefined
-    return { v: entry.version, txId: entry.txId, unit: entry.unit, at: entry.at, action: entry.action, actionKind: ACTION_KIND[entry.action] ?? 'other', path: entry.path, chars: entry.chars, undoable: entry.undoable, ...(delta !== undefined ? { charsDelta: delta } : {}), ...(entry.runId ? { runId: entry.runId } : {}), ...(entry.summary !== undefined ? { summary: entry.summary } : {}), ...(entry.reason !== undefined ? { reason: entry.reason } : {}) }
+    return { v: entry.version, txId: entry.txId, unit: entry.unit, at: entry.at, action: entry.action, actionKind: ACTION_KIND[entry.action] ?? 'other', path: entry.path, chars: entry.chars, undoable: entry.undoable, ...(delta !== undefined ? { charsDelta: delta } : {}), ...(entry.runId ? { runId: entry.runId } : {}), ...(entry.summary !== undefined ? { summary: entry.summary } : {}), ...(entry.reason !== undefined ? { reason: entry.reason } : {}), ...(chain === 'content' && entry.reason === 'already-current' ? { current: true } : {}) }
   })
 }
 function versionText(deps: ApiDeps, entry: VersionLike): string | null {
@@ -245,7 +170,7 @@ export function buildParamsView(deps: ApiDeps, group?: string): ParamsViewData {
   return { params, groups }
 }
 
-const SERVICE_NAMES = ['evolution', 'evolutionMemory', 'evolutionSkills', 'evolutionSkillAuthoring', 'evolutionSearch', 'evolutionSkillHealth', 'evolutionReview', 'evolutionApproval', 'evolutionCurator', 'evolutionMerge', 'evolutionMaintenance'] as const
+const SERVICE_NAMES = ['evolution', 'evolutionMemory', 'evolutionSkills', 'evolutionSkillAuthoring', 'evolutionSearch', 'evolutionSkillHealth', 'evolutionReview', 'evolutionCurator', 'evolutionMerge', 'evolutionMaintenance'] as const
 function serviceStates(deps: ApiDeps): Array<{ name: string; state: 'available' | 'unavailable' | 'absent' }> {
   return SERVICE_NAMES.map((name) => {
     const value = deps.services.get(name)
@@ -304,22 +229,11 @@ async function queryOverview(deps: ApiDeps): Promise<OverviewData> {
   } catch { reviewFindings = null }
   return { skills: deps.skills.listSummaries().length, memoryEntries: memory.entries.length + user.entries.length, pendingApprovals: pending, mergePending, healthWarn, reviewFindings }
 }
-function queryHistorySkills(deps: ApiDeps): HistorySkillsData {
-  const skills: HistorySkillRow[] = []
-  for (const summary of deps.skills.listSummaries()) {
-    const content = contentVersions(deps, summary.name, 500)
-    if (content.length === 0) continue
-    const support = deps.history.versions({ skillId: summary.name, chain: 'support', limit: 1 })
-    const lastAt = Math.max(content[0]?.at ?? 0, support[0]?.at ?? 0)
-    skills.push({ name: summary.name, versions: content.length + support.length, description: summary.description, managed: summary.managed, protectedBy: summary.protectedBy, protectionUnknown: summary.protectionUnknown, lastAt: lastAt > 0 ? lastAt : null, pinned: summary.pinned, ...(summary.bodyChars !== undefined ? { bodyChars: summary.bodyChars } : {}), supportFiles: summary.supportFiles, unreadable: summary.unreadable })
-  }
-  return { skills }
-}
 function queryHistoryVersions(deps: ApiDeps, params: Record<string, unknown>): HistoryVersionsData {
   const name = reqName(params)
   const content = deps.history.versions({ skillId: name, chain: 'content', limit: 200 })
   const support = deps.history.versions({ skillId: name, chain: 'support', limit: 200 })
-  if (content.length === 0 && support.length === 0 && !deps.skills.listSummaries().some((row) => row.name === name)) throw new OpError('NOT_FOUND', { skillId: name })
+  if (content.length === 0 && support.length === 0 && !deps.skills.listSummaries().some((row) => row.name === name) && deps.write.archive.readArchived?.(name) == null) throw new OpError('NOT_FOUND', { skillId: name })
   return { name, content: versionRows(content, 'content'), support: versionRows(support, 'support') }
 }
 function queryHistoryDiff(deps: ApiDeps, params: Record<string, unknown>): HistoryDiffData {
@@ -351,13 +265,17 @@ function queryHistoryBody(deps: ApiDeps, params: Record<string, unknown>): Histo
 function querySkillsDetail(deps: ApiDeps, params: Record<string, unknown>): SkillDetailData {
   const name = reqName(params)
   const summary = deps.skills.listSummaries().find((row) => row.name === name)
-  if (summary === undefined) throw new OpError('NOT_FOUND', { skillId: name })
+  if (summary === undefined) {
+    const archived = archivedSkillDetail(deps, name, (text) => bodyViewOf(deps, text))
+    if (archived !== undefined) return archived
+    throw new OpError('NOT_FOUND', { skillId: name })
+  }
   const listing = deps.skills.listSupportFiles(name)
   // `skills.detail` is only reachable for a live skill (`listSummaries` is the live tree). The usage
   // row's `state`/`archived_at` is a write-side mirror that archive/restore plans do not update
   // themselves; a live skill is always active here, so a stale archived mirror must never surface
   // as an archived badge/detail (tool delete → restore regression; Unit live-tree truth).
-  return { name, description: summary.description, ...(summary.whenToUse !== undefined ? { whenToUse: summary.whenToUse } : {}), managed: summary.managed, pinned: summary.pinned, protectedBy: summary.protectedBy, protectionUnknown: summary.protectionUnknown, body: bodyViewOf(deps, deps.skills.readDoc(name)?.content ?? ''), support: listing.kind === 'present' ? listing.files.map((file) => ({ path: file })) : [], versions: versionRows([...deps.history.versions({ skillId: name, chain: 'content', limit: 50 }), ...deps.history.versions({ skillId: name, chain: 'support', limit: 50 })], 'content'), state: 'active', archivedAt: null }
+  return { name, description: summary.description, ...(summary.whenToUse !== undefined ? { whenToUse: summary.whenToUse } : {}), managed: summary.managed, pinned: summary.pinned, protectedBy: summary.protectedBy, protectionUnknown: summary.protectionUnknown, body: bodyViewOf(deps, deps.skills.readDoc(name)?.content ?? ''), support: listing.kind === 'present' ? listing.files.map((file) => ({ path: file })) : [], versions: [...versionRows(deps.history.versions({ skillId: name, chain: 'content', limit: 50 }), 'content'), ...versionRows(deps.history.versions({ skillId: name, chain: 'support', limit: 50 }), 'support')], state: 'active', archivedAt: null }
 }
 function queryMemoryView(deps: ApiDeps, params: Record<string, unknown>): MemoryViewData {
   const kind = reqEnum(params, 'kind', ['memory', 'user'] as const)
@@ -369,13 +287,19 @@ function queryApprovalPending(deps: ApiDeps, params: Record<string, unknown>): A
   if (status === 'executing') return { rows: [] }
   const ttl = approvalTtlOf(deps)
   const now = deps.now()
-  return { rows: deps.home.read((reader) => reader.listProposals({ status: 'pending', limit: 500 })).map((proposal) => toApprovalRow(proposal, ttl, now)) }
+  return {
+    rows: deps.home.read((reader) => reader.listProposals({ status: 'pending', limit: 500 }))
+      .map((proposal) => toApprovalRow(proposal, ttl, now))
+      .filter((row) => status === 'all' || !row.expired),
+  }
 }
 function queryApprovalPreview(deps: ApiDeps, params: Record<string, unknown>): ApprovalPreviewData {
   const id = reqString(params, 'id').trim()
   const proposal = deps.home.read((reader) => reader.getProposal(id))
   if (proposal === null) throw new OpError('NOT_FOUND', { proposalId: id })
   if (proposal.status !== 'pending') return { available: false, id, reason: `status:${proposal.status}`, code: proposal.status === 'stale' ? 'PROPOSAL_STALE' : 'PROPOSAL_NOT_PENDING' }
+  const ttl = approvalTtlOf(deps)
+  if (ttl > 0 && deps.now() - proposal.createdAt > ttl) return { available: false, id, reason: 'expired', code: 'PROPOSAL_EXPIRED' }
   if (!proposal.applicable || proposal.plan === null) return { available: false, id, reason: 'not-applicable', code: 'PLAN_NOT_APPLICABLE' }
   const all = Array.isArray(proposal.plan.preview?.files) ? proposal.plan.preview.files : []
   const bounded = all.slice(0, API_LIMITS.maxPreviewFiles).map((file) => boundFile(deps, file, API_LIMITS.maxTextGraphemes))
@@ -384,11 +308,38 @@ function queryApprovalPreview(deps: ApiDeps, params: Record<string, unknown>): A
 function querySkillHealthRows(deps: ApiDeps, params: Record<string, unknown>): HealthRowsData {
   const limit = optInt(params, 'limit', { min: 1, max: API_LIMITS.maxListLimit }) ?? API_LIMITS.maxListLimit
   let rows: ReadonlyArray<unknown>
-  try { rows = serviceOf<HealthPort>(deps, 'evolutionSkillHealth').rows() } catch (error) { if (!(error instanceof OpError) || deps.health === null) throw error; rows = deps.health.rows() }
+  let scan: unknown = null
+  try {
+    const health = serviceOf<HealthPort>(deps, 'evolutionSkillHealth')
+    const report = health.assessHealth?.()
+    if (report !== undefined && Array.isArray(report.rows)) {
+      rows = report.rows
+      scan = report.scan ?? null
+    } else {
+      rows = health.rows()
+      scan = report?.scan ?? null
+    }
+  } catch (error) {
+    if (!(error instanceof OpError) || deps.health === null) throw error
+    const report = deps.health.assessHealth?.()
+    if (report !== undefined && Array.isArray(report.rows)) {
+      rows = report.rows
+      scan = report.scan ?? null
+    } else {
+      rows = deps.health.rows()
+      scan = report?.scan ?? null
+    }
+  }
   const jsonRows = toJsonValue(rows.slice(0, limit))
-  return { rows: Array.isArray(jsonRows) ? jsonRows : [], truncated: rows.length > limit, readAt: deps.now(), scan: { status: 'complete' } }
+  return { rows: Array.isArray(jsonRows) ? jsonRows : [], truncated: rows.length > limit, readAt: deps.now(), scan: toJsonValue(scan ?? { status: 'unknown' }) as HealthRowsData['scan'] }
 }
 function feedbackViewOf(deps: ApiDeps): ReviewViewData['feedback'] {
+  if (typeof deps.feedback.qualityRows === 'function') {
+    return deps.feedback.qualityRows().map((row) => ({
+      target: row.skillId, positive: row.positive, negative: row.negative, score: row.score, warn: row.warn,
+      ...(row.lastNote !== undefined ? { note: row.lastNote } : {}),
+    }))
+  }
   return deps.feedback.aggregate().map((row) => {
     const quality = deps.feedback.quality(row.skillId)
     return { target: row.skillId, positive: row.positive, negative: row.negative, score: quality.score, warn: quality.warn, ...(row.lastNote !== undefined ? { note: row.lastNote } : {}) }
@@ -424,12 +375,36 @@ export function runQueryOp(op: string, params: Record<string, unknown>, deps: Ap
       case 'merge.history': return await serviceOf<{ history(): unknown }>(deps, 'evolutionMerge').history()
       case 'review.view': return { feedback: feedbackViewOf(deps), view: toJsonValue(serviceOf<{ view(): unknown }>(deps, 'evolutionReview').view()) } satisfies ReviewViewData
       case 'curator.view': {
-        const svc = serviceOf<{ status(): unknown; suppressed(): unknown }>(deps, 'evolutionCurator')
-        return { status: toJsonValue(svc.status()), suppressed: toJsonValue(svc.suppressed()) } satisfies CuratorViewData
+        const svc = serviceOf<{ status(): unknown; suppressed(): unknown; scan?(): unknown }>(deps, 'evolutionCurator')
+        const base = toJsonValue(svc.status())
+        const scan = typeof svc.scan === 'function' ? toJsonValue(svc.scan()) : null
+        let status: unknown = base
+        if (typeof scan === 'object' && scan !== null && !Array.isArray(scan)) {
+          const record = scan as Record<string, unknown>
+          const names = (key: string): string[] => Array.isArray(record[key]) ? (record[key] as unknown[]).filter((item): item is string => typeof item === 'string') : []
+          const stale = names('staleCandidates'), archive = names('archiveCandidates'), reactivate = names('wouldReactivate')
+          const baseRecord = typeof base === 'object' && base !== null && !Array.isArray(base) ? base as Record<string, unknown> : {}
+          status = {
+            ...baseRecord,
+            plan: [
+              ...stale.map((name) => ({ name, kind: 'stale' })),
+              ...archive.map((name) => ({ name, kind: 'archive' })),
+              ...reactivate.map((name) => ({ name, kind: 'reactivate' })),
+            ],
+            lifecycle: [
+              ...stale.map((name) => ({ name, state: 'stale' })),
+              ...archive.map((name) => ({ name, state: 'archived' })),
+            ],
+            scan: record,
+          }
+        }
+        return { status: toJsonValue(status), suppressed: toJsonValue(svc.suppressed()) } satisfies CuratorViewData
       }
       case 'maintenance.view': {
         const svc = serviceOf<{ status(runId?: string): unknown; report(runId?: string): unknown; latestReport?(): unknown; facts(): unknown; reachability?(): unknown }>(deps, 'evolutionMaintenance')
-        return { status: toJsonValue(svc.status()), report: toJsonValue(svc.report() ?? svc.latestReport?.() ?? null), facts: toJsonValue(svc.facts()), reachability: toJsonValue(svc.reachability?.() ?? null) } satisfies MaintenanceViewData
+        const facts = svc.facts()
+        const reach = typeof facts === 'object' && facts !== null ? (facts as { reachability?: unknown }).reachability : undefined
+        return { status: toJsonValue(svc.status()), report: toJsonValue(svc.report() ?? svc.latestReport?.() ?? null), facts: toJsonValue(facts), reachability: toJsonValue(reach ?? svc.reachability?.() ?? null) } satisfies MaintenanceViewData
       }
       default: throw new OpError('UNKNOWN_OP', { op })
     }
@@ -451,9 +426,35 @@ function writeAckOf(result: { message: string; pending?: boolean; proposalId?: s
   return { message: result.message, ...(result.pending === true ? { pending: true } : {}), ...(proposalId !== undefined ? { proposalId } : {}), ...(result.txId !== undefined ? { txId: result.txId } : {}), ...(typeof result.rev === 'number' ? { rev: result.rev } : {}) }
 }
 
-export function runCommandOp(op: string, params: Record<string, unknown>, deps: ApiDeps): Promise<OpOutcome> {
-  return run(async () => {
-    switch (op as CommandOp) {
+async function restageApprovalOp(id: string, deps: ApiDeps): Promise<{ id: string; status: string; proposalId: string; restagedFrom: string; message: string }> {
+  const existing = deps.home.read((reader) => reader.getProposal(id))
+  if (existing === null) throw new OpError('PROPOSAL_NOT_FOUND', { proposalId: id })
+  if (existing.status !== 'stale') throw new OpError('PROPOSAL_NOT_PENDING', { proposalId: id, status: existing.status })
+  if (existing.plan === null) throw new OpError('PLAN_NOT_APPLICABLE', { proposalId: id })
+  const restage = (existing.plan.meta as { restage?: { type?: unknown; action?: unknown; args?: unknown; name?: unknown; v?: unknown; unitId?: unknown } } | undefined)?.restage
+  if (restage?.type === 'history.undo' && typeof restage.name === 'string') {
+    const v = typeof restage.v === 'number' ? restage.v : undefined
+    const unitId = typeof restage.unitId === 'string' ? restage.unitId : undefined
+    const build = unitId !== undefined
+      ? deps.history.buildRestorePlan({ skillId: restage.name, unit: unitId, actor: USER })
+      : deps.history.buildRestorePlan({ skillId: restage.name, ...(v !== undefined ? { to: `v${v}` } : {}), actor: USER })
+    if (build.kind === 'noop' || build.plan === undefined) throw new OpError('PLAN_NOT_APPLICABLE', { proposalId: id })
+    const plan = build.plan
+    plan.policy = { ...(plan.policy ?? {}), requiresApproval: true }
+    plan.meta = { ...(plan.meta ?? {}), restage: { type: 'history.undo', name: restage.name, ...(v !== undefined ? { v } : {}), ...(unitId !== undefined ? { unitId } : {}) } }
+    const proposal = await deps.home.propose(plan)
+    return { id, status: 'pending', proposalId: proposal.proposalId, restagedFrom: id, message: `已重新暂存（${proposal.proposalId}）` }
+  }
+  if (restage === undefined || typeof restage.action !== 'string' || typeof restage.args !== 'object' || restage.args === null || deps.write.restage === undefined) {
+    throw new OpError('PLAN_NOT_APPLICABLE', { proposalId: id })
+  }
+  const result = await deps.write.restage({ action: restage.action, args: restage.args as Record<string, unknown>, actor: USER, origin: 'command' })
+  if (result.pending !== true || result.proposalId === undefined) throw new OpError('PLAN_NOT_APPLICABLE', { proposalId: id })
+  return { id, status: 'pending', proposalId: result.proposalId, restagedFrom: id, message: `已重新暂存（${result.proposalId}）` }
+}
+
+async function dispatchCommandOp(op: string, params: Record<string, unknown>, deps: ApiDeps): Promise<unknown> {
+  switch (op as CommandOp) {
       case 'approval.approve': case 'approval.reject': case 'approval.cancel': {
         const id = reqString(params, 'id').trim()
         const action = DECISIONS[op as keyof typeof DECISIONS]
@@ -463,8 +464,7 @@ export function runCommandOp(op: string, params: Record<string, unknown>, deps: 
         if (applied) deps.observeWrites?.(view.createdBy, view.appliedTx as string, deps.now())
         return { id, status: action === 'approve' ? 'applied' : action === 'reject' ? 'rejected' : 'cancelled', proposalId: id, ...(applied ? { txId: view.appliedTx as string } : {}), message: action === 'approve' ? `已批准并应用（${id}）` : action === 'reject' ? `已拒绝（${id}）` : `已取消（${id}）` } satisfies ApprovalDecisionData
       }
-      case 'approval.release': throw new OpError('NOT_SUPPORTED', { op, id: optString(params, 'id') ?? null, alternative: 'approval.reject' })
-      case 'approval.restage': throw new OpError('NOT_RESTAGEABLE', { op, id: optString(params, 'id') ?? null })
+      case 'approval.restage': return await restageApprovalOp(reqString(params, 'id').trim(), deps)
       case 'history.undo': {
         const name = reqName(params)
         const v = optInt(params, 'v', { min: 1 })
@@ -476,6 +476,7 @@ export function runCommandOp(op: string, params: Record<string, unknown>, deps: 
         const meta = (plan.meta ?? {}) as { restoreOf?: { targetVersion?: unknown } }
         const targetVersion = typeof meta.restoreOf?.targetVersion === 'number' ? meta.restoreOf.targetVersion : v
         plan.policy = { ...(plan.policy ?? {}), requiresApproval: approvalGateOn(deps) }
+        plan.meta = { ...(plan.meta ?? {}), restage: { type: 'history.undo', name, ...(v !== undefined ? { v } : {}), ...(unitId !== undefined ? { unitId } : {}) } }
         const outcome = await applyOrPropose(deps, plan)
         return { name, action: plan.kind === 'undo' ? 'undo' : 'restore', ...(targetVersion !== undefined ? { targetVersion } : {}), ...outcome, message: outcome.pending ? `已提交待审批（${outcome.proposalId}）` : `已恢复（${name}）` } satisfies UndoData
       }
@@ -528,8 +529,11 @@ export function runCommandOp(op: string, params: Record<string, unknown>, deps: 
         return result as MutationAck
       }
       default: throw new OpError('UNKNOWN_OP', { op })
-    }
-  })
+  }
+}
+
+export function runCommandOp(op: string, params: Record<string, unknown>, deps: ApiDeps): Promise<OpOutcome> {
+  return run(() => dispatchCommandOp(op, params, deps))
 }
 
 function jsonResponse(status: number, body: ApiEnvelope, headers: Record<string, string> = {}): Response {

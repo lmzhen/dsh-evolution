@@ -22,7 +22,7 @@ import { renderSkillDoc, skillMdOnDisk, validateSkillFrontmatter } from '../skil
 import { archiveOpsFor } from './archive-ops.ts'
 import { readSkillSnapshot, type MergeSkillSnapshot } from './authoring.ts'
 import { readMergeConfig } from './config.ts'
-import { pairKey, rowIdOf } from './identity.ts'
+import { pairKey, rowIdOf } from '../../diagnosis/merge-scan.ts'
 import type { MergePlanBuild, MergePlanHost, MergePlanInput, MergePlanMeta, MergePlanRefusal, MergeRefusalCode } from './plan-types.ts'
 import { missingTargetOnly, targetOnlyBlocks, type TargetOnlyBlock } from './target-content.ts'
 import { decideMergeTarget, isValidTargetName, readTargetFacts, type MergeTargetPolicyRefusal } from './target-policy.ts'

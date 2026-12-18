@@ -10,7 +10,8 @@
  */
 import type { AnalyzerReport, ReviewFinding } from './analyzers.ts'
 import type { ReviewAction, ReviewExecutionResult, ReviewOutcomeStatus, ReviewReport, ReviewUsage } from './executor.ts'
-import type { ReviewKind, ReviewTrigger } from './model.ts'
+import type { ReviewKind } from '../../shared/review-prompts.ts'
+import type { ReviewTrigger } from './model.ts'
 
 export interface ReviewRunReport {
   schemaVersion: 1

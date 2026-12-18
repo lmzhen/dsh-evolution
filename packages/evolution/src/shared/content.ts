@@ -115,10 +115,6 @@ export function contentRowBytes(row: Pick<ContentRow, 'text' | 'bytes'>): Uint8A
   return new Uint8Array(0)
 }
 
-export function contentRowText(row: Pick<ContentRow, 'text' | 'bytes'>): string | null {
-  if (typeof row.text === 'string') return row.text
-  return null
-}
 
 export function contentRowBytesBase64(row: Pick<ContentRow, 'text' | 'bytes'>): string {
   return Buffer.from(contentRowBytes(row)).toString('base64')

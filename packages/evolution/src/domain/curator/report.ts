@@ -10,7 +10,7 @@
  */
 import { isSkillName } from '../skills/skill-identity.ts'
 import { computePrefixClusters } from '../skills/health/health-similarity.ts'
-import { FEEDBACK_WARN_THRESHOLD, type FeedbackService } from '../skills/feedback-service.ts'
+import type { FeedbackService } from '../skills/feedback-service.ts'
 import type { UsageMap } from '../skills/usage-model.ts'
 
 /**
@@ -18,7 +18,7 @@ import type { UsageMap } from '../skills/usage-model.ts'
  * the shared FeedbackService read model (folds `feedback.recorded` + migrated legacy feedback
  * events; 34 G2-4b). Never overwrites a recorded pair; returns the live warned names.
  */
-export function reconcileFeedbackWarn(usage: UsageMap, tree: readonly string[], feedback: FeedbackService, threshold: number = FEEDBACK_WARN_THRESHOLD): string[] {
+export function reconcileFeedbackWarn(usage: UsageMap, tree: readonly string[], feedback: FeedbackService, threshold: number = feedback.threshold): string[] {
   const aggregate = new Map(feedback.aggregate().map((row) => [row.skillId, row]))
   const warned: string[] = []
   for (const name of tree) {
@@ -30,12 +30,6 @@ export function reconcileFeedbackWarn(usage: UsageMap, tree: readonly string[], 
         const score = (row.positive - row.negative) / (row.positive + row.negative)
         record.feedback_warn = score < threshold
         record.feedback_score = Math.round(score * 1e6) / 1e6
-      } else {
-        const quality = feedback.quality(name)
-        if (quality.score !== null) {
-          record.feedback_warn = quality.warn
-          record.feedback_score = quality.score
-        }
       }
     }
     if (record.feedback_warn === true) warned.push(name)
@@ -130,39 +124,6 @@ export function curatorArtifactId(runId: string): string {
 
 export function curatorResultRef(runId: string): string {
   return `artifact:${curatorArtifactId(runId)}`
-}
-
-/** Compact human-readable digest (old `renderCuratorReportMarkdown`; report + `/evolution curator report`). */
-export function renderCuratorReportMarkdown(report: CuratorReport): string {
-  const lines = [
-    `# Curator run ${report.runId}`,
-    '',
-    `- Started: ${new Date(report.startedAt).toISOString()}`,
-    `- Finished: ${new Date(report.finishedAt).toISOString()}`,
-    ...(report.dryRun ? ['- Mode: dry-run (no writes)'] : []),
-    ...(report.skipped === undefined ? [] : [`- Skipped: ${report.skipped}`]),
-    `- Stale candidates: ${report.staleCandidates.length}`,
-    `- Marked stale: ${report.markStale.length}`,
-    `- Archive candidates: ${report.archiveCandidates.length}`,
-    `- Archived: ${report.archived.length}`,
-    `- Pending approval: ${report.pending.length}`,
-    `- Consolidated: ${report.consolidated.length}`,
-    `- Failed: ${report.failed.length}`,
-    `- Suppressed names: ${report.suppressed.length}`,
-    `- LLM review: ${report.llm === undefined ? String(report.llmReviewEnabled) : `${report.llm.status}${report.llm.code === undefined ? '' : ` (${report.llm.code})`}`}`,
-  ]
-  const section = (title: string, items: string[]): string[] => items.length === 0 ? [] : ['', `## ${title}`, '', ...items.map((item) => `- ${item}`)]
-  return [
-    ...lines,
-    ...section('Archived', report.archived.map((item) => `${item.name} (${item.reason})`)),
-    ...section('Pending approval', report.pending.map((item) => `${item.name} (${item.reason})${item.proposalId === undefined ? '' : ` -> ${item.proposalId}`}`)),
-    ...section('Consolidated', report.consolidated.map((item) => `${item.from} -> ${item.into} (${item.mode})`)),
-    ...section('Failed', report.failed.map((item) => `${item.name}: ${item.reason}`)),
-    ...section('Stale candidates', report.staleCandidates),
-    ...section('LLM nominations', report.llmNominations),
-    ...section('Warnings', [...(report.scanWarnings ?? []), ...(report.llm?.warnings ?? [])]),
-    '',
-  ].join('\n')
 }
 
 export interface CuratorNomination {

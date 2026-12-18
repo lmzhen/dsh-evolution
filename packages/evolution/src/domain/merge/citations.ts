@@ -1,5 +1,5 @@
 /** Merge-local support citation normalization (sentence punctuation trimmed; stable order). */
-import { scanSupportRefs } from '../skills/reference-index.ts'
+import { scanSupportRefs } from '../../shared/references.ts'
 
 /**
  * Canonical support citations in a merged body: `references/...`, `templates/...`,

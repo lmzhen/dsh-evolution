@@ -20,13 +20,13 @@ import type { Actor, TxPlan } from '../../kernel/plan.ts'
 import type { DomainHost } from '../policy/ports.ts'
 import { resolveConfirm } from '../policy/confirm.ts'
 import { isModelActor } from '../policy/read-ledger.ts'
-import { observeWriteOutcome } from './write-policy.ts'
+import { observeWriteOutcome } from './write-shared.ts'
 import { isSkillName } from './skill-identity.ts'
 import { assertWriteOrigin, clipSummary, type PlanBuild, type WriteOrigin } from './plan-common.ts'
 import { SkillService } from './skill-service.ts'
 import { ArchiveService } from './archive-service.ts'
 import { ExtractService } from './extract-service.ts'
-import { FeedbackService, FEEDBACK_PROBLEMS, type FeedbackProblem } from './feedback-service.ts'
+import { FeedbackService } from './feedback-service.ts'
 import {
   SkillPlanBuilders,
   type CreateInput,
@@ -47,21 +47,7 @@ import {
   readSummaryLimit,
 } from './write-shared.ts'
 
-export type {
-  BuildCtx,
-  CreateInput,
-  DeleteInput,
-  PatchInput,
-  PatchSection,
-  PinInput,
-  RemoveFileInput,
-  RestructureArg,
-  RestructureInput,
-  UpdateInput,
-  WriteFileInput,
-} from './skill-plan-builders.ts'
-
-export const SKILL_ACTIONS = ['review', 'list', 'create', 'update', 'patch', 'delete', 'write_file', 'remove_file', 'restructure', 'extract', 'feedback', 'pin', 'unpin'] as const
+export const SKILL_ACTIONS = ['review', 'list', 'inspect', 'create', 'update', 'patch', 'delete', 'write_file', 'remove_file', 'restructure', 'extract', 'feedback', 'pin', 'unpin'] as const
 export type SkillAction = (typeof SKILL_ACTIONS)[number]
 
 /** Action names exposed to the tool schema (old `SKILL_ACTION_IDS`). */
@@ -73,6 +59,7 @@ export function isSkillAction(value: unknown): value is SkillAction {
 export const SKILL_ACTION_REQUIRED_FIELDS: Readonly<Record<SkillAction, readonly string[]>> = {
   review: [],
   list: [],
+  inspect: [],
   create: ['name', 'content'],
   update: ['name', 'content'],
   patch: ['name'],
@@ -85,8 +72,6 @@ export const SKILL_ACTION_REQUIRED_FIELDS: Readonly<Record<SkillAction, readonly
   pin: ['name'],
   unpin: ['name'],
 }
-
-export { FEEDBACK_PROBLEMS, type FeedbackProblem }
 
 export interface SkillWriteContext {
   actor: Actor
@@ -243,6 +228,20 @@ export class SkillWriteService {
       return { ok: true, action, message: skills.length === 0 ? '没有找到技能。' : `已列出 ${skills.length} 个技能：${skills.join('、')}`, skills }
     }
     if (action === 'review') return { ok: true, action, message: this.skills.reviewText(), skills: [] }
+    if (action === 'inspect') {
+      const name = optString(args, 'name')
+      if (name === undefined) {
+        const summaries = this.skills.listSummaries()
+        return { ok: true, action, message: JSON.stringify({ skills: summaries, count: summaries.length }), skills: summaries.map((summary) => summary.name) }
+      }
+      const doc = this.skills.readDoc(name)
+      if (doc === null) throw new EvolutionError('SKILL_NOT_FOUND', { skillId: name })
+      const listing = this.skills.listSupportFiles(name)
+      const supportFiles = listing.kind === 'present'
+        ? listing.files.map((rel) => ({ path: rel, text: this.skills.readSupport(name, rel) }))
+        : []
+      return { ok: true, action, message: JSON.stringify({ name, doc: { hash: doc.hash, content: doc.content }, supportFiles, supportListing: listing.kind }), skills: [name] }
+    }
     if (action === 'feedback') return this.#feedback(args, ctx)
     if (action === 'extract') return this.#extract(args, ctx)
 
@@ -273,8 +272,15 @@ export class SkillWriteService {
     }
 
     if (plan.policy.requiresApproval === true || plan.policy.pendingOnly === true) {
+      plan.meta = { ...(plan.meta ?? {}), restage: { action, args } }
       const proposal = await this.#host.home.propose(plan)
-      return { ok: true, action, message: `已提交待审批（proposal_id: ${proposal.proposalId}）；批准后生效。`, skills: [], pending: true, proposalId: proposal.proposalId }
+      return {
+        ok: true, action,
+        message: `已提交待审批（proposal_id: ${proposal.proposalId}）；批准后生效。`,
+        skills: [], pending: true, proposalId: proposal.proposalId,
+        ...(warning === undefined ? {} : { warning }),
+        ...(warnings === undefined ? {} : { warnings }),
+      }
     }
     const receipt = await this.#host.home.apply(plan)
     observeWriteOutcome(this.#host.home, actor, receipt.files, this.#host.now())
@@ -287,6 +293,31 @@ export class SkillWriteService {
       rev: receipt.rev,
       ...(warning === undefined ? {} : { warning }),
       ...(warnings === undefined ? {} : { warnings }),
+    }
+  }
+
+  /** Rebuild a staged skill write from its original args against current content and stage it again as the operator. */
+  async restage(request: SkillManageRequest): Promise<SkillManageResult> {
+    const args = request.args
+    const rawAction = (args as Record<string, unknown>).action
+    if (!isSkillAction(rawAction) || rawAction === 'review' || rawAction === 'list' || rawAction === 'inspect' || rawAction === 'feedback' || rawAction === 'extract') {
+      throw new EvolutionError('UNKNOWN_ACTION', { action: typeof rawAction === 'string' ? rawAction : null })
+    }
+    const action = rawAction
+    const actor = request.actor
+    const origin = assertWriteOrigin(actor, request.origin)
+    const ctx: BuildCtx = { actor, origin, ...(request.sessionPolicy === undefined ? {} : { sessionPolicy: request.sessionPolicy }) }
+    const built = this.#build(action, args, ctx)
+    if (built.noop === true) throw new EvolutionError('PLAN_INVALID', { reason: 'restage-noop' })
+    const plan = built.plan
+    plan.policy = { ...plan.policy, requiresApproval: true, pendingOnly: false }
+    plan.meta = { ...(plan.meta ?? {}), restage: { action, args } }
+    this.#preflight(plan)
+    const proposal = await this.#host.home.propose(plan)
+    return {
+      ok: true, action,
+      message: `已重新暂存（proposal_id: ${proposal.proposalId}）；批准后生效。`,
+      skills: [], pending: true, proposalId: proposal.proposalId,
     }
   }
 

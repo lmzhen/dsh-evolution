@@ -52,17 +52,13 @@ test('MG-01/02/05/13: no ledger/journal/staging tree exists; the authoring stage
     // in-memory stage: opening does not touch disk
     const opened = f.merge.openStage({ actor: USER, origin: 'command', pair: PAIR, target: 'deploy-service', mode: 'merge-into-existing' })
     assert.equal(opened.ok, true)
-    assert.equal(f.merge.openStageCount, 1)
     assert.equal(existsSync(stageRoot), false, 'opening the in-memory stage creates no staging directory')
-    if (opened.ok) f.merge.closeStage(opened.runId)
-    assert.equal(f.merge.openStageCount, 0)
     // a failed authoring round leaves no proposal/row and clears the stage
     const failed = await f.merge.runAuthoring({ actor: USER, origin: 'command', pair: PAIR, decision: decisionOf({ mode: 'merge-into-existing', target: 'deploy-service', pair: PAIR }), childId: 'c-fail' })
     assert.equal(failed.ok, false)
     assert.deepEqual([failed.ok, !failed.ok ? failed.code : null], [false, 'NEEDS_LIVE_SESSION'])
     assert.equal(f.merge.view().counts.pending, 0)
     assert.equal(f.merge.rows({ queue: 'pending' }).rows.length, 0)
-    assert.equal(f.merge.openStageCount, 0)
     // a submitted (pending) proposal needs no journal/recovery artifact: only proposal/tx rows, no merge/* paths
     const built = f.merge.planMerge({ actor: USER, origin: 'command', decision: decisionOf({ mode: 'merge-into-existing', target: 'deploy-service', pair: PAIR }), pair: PAIR, authoring: authoringOf(mergedDeployMd(), [...MERGED_RUNBOOKS]) })
     assert.equal(built.ok, true)

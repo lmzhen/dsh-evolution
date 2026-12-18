@@ -11,7 +11,7 @@ import type { ViewFace } from '../context.ts'
 import { formatDateTime, approvalAgeText } from '../format.ts'
 import { translate } from '../i18n/index.ts'
 import { useAction, useArmed, useResource, useSeat, type ActionController, type ArmedState } from '../ui/hooks.ts'
-import { Badge, EmptyState, FailureBlock, NoticeLine, Pager, PreviewFiles, Spinner, Tabs, ViewHead, cx, tryKey } from '../ui/primitives.ts'
+import { Badge, EmptyState, FailureBlock, NoticeLine, Pager, PreviewFiles, Spinner, Tabs, ViewHead, cx } from '../ui/primitives.ts'
 
 const PAGE_SIZE = 15
 
@@ -186,7 +186,7 @@ function ApprovalList(props: ApprovalListProps): ReactNode {
   )
 }
 
-/** Decide / restage commands for the queue: one action key per row, stale refusals marked for restage. */
+/** Decide / restage commands for the queue: stale/expired refusals mark the row for restage. */
 function useApprovalActions(face: ViewFace, action: ActionController, armed: ArmedState, onStale: (id: string) => void, onDecided: (id: string) => void): {
   readonly decide: (row: ApprovalRow, decision: Decision) => void
   readonly restage: (row: ApprovalRow) => void
@@ -199,14 +199,14 @@ function useApprovalActions(face: ViewFace, action: ActionController, armed: Arm
       action.setNotice({ tone: 'ok', text: t(doneKey) })
       face.store.invalidate(['approval.', 'overview', 'merge.'])
       onDecided(row.id)
-    }, failure => { if (failure.code === 'STALE_VERSION') onStale(row.id) })
+    }, failure => { if (failure.code === 'PROPOSAL_STALE' || failure.code === 'PROPOSAL_EXPIRED' || failure.code === 'PLAN_NOT_APPLICABLE') onStale(row.id) })
   }
   const restage = (row: ApprovalRow): void => {
     void action.run('restage:' + row.id, () => face.api.command('approval.restage', { id: row.id }), () => {
       action.setNotice({ tone: 'ok', text: t('approval.decided.restage') })
       face.store.invalidate(['approval.'])
       onDecided(row.id)
-    }, failure => { if (failure.code === 'STALE_VERSION') onStale(row.id) })
+    }, failure => { if (failure.code === 'PROPOSAL_STALE' || failure.code === 'PROPOSAL_EXPIRED' || failure.code === 'PLAN_NOT_APPLICABLE') onStale(row.id) })
   }
   return { decide, restage }
 }
@@ -223,7 +223,7 @@ export function ApprovalView(props: { readonly face: ViewFace }): ReactNode {
   const [openId, setOpenId] = useState<string | null>(null)
   const [staleIds, setStaleIds] = useState<readonly string[]>([])
   const seat = useSeat(face)
-  const confirmForm = seat()?.get('approval')
+  const confirmForm = seat()?.get('evolution-approval')
   const [, bump] = useState(0)
   useEffect(() => confirmForm?.subscribe(() => { bump(n => n + 1) }), [confirmForm])
   const confirmMode: 'auto' | 'ask' = confirmForm?.getSnapshot().value?.approvalConfirm === 'auto' ? 'auto' : 'ask'
@@ -282,9 +282,4 @@ export function ApprovalView(props: { readonly face: ViewFace }): ReactNode {
       body,
     ),
   )
-}
-
-/** Localized label for a protocol status word used by the approval page (kept for tests). */
-export function approvalStatusLabel(lang: ViewFace['lang'], status: string): string {
-  return tryKey(lang, 'approval.status.' + status, status)
 }

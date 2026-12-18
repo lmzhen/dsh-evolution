@@ -1,5 +1,5 @@
-import { existsSync, lstatSync, realpathSync } from 'node:fs'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { existsSync, realpathSync } from 'node:fs'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import { EvolutionError } from './errors.ts'
 
 export type PathKind = 'skill' | 'support' | 'memory' | 'archive' | 'marker'
@@ -59,10 +59,6 @@ export interface ParsedLogicalPath {
   parts: string[]
 }
 
-export type DiskClass =
-  | { type: 'logical'; logical: string; kind: PathKind; skillId?: string | undefined; archiveDir?: string | undefined }
-  | { type: 'internal' | 'legacy' | 'ignored' | 'unknown'; reason: string }
-
 function normCompare(p: string): string {
   const r = resolve(p)
   return process.platform === 'win32' ? r.toLowerCase() : r
@@ -79,7 +75,7 @@ export function isWithin(parent: string, child: string): boolean {
   return !rel.startsWith('..') && !isAbsolute(rel)
 }
 
-export function pathsOverlap(a: string, b: string): boolean {
+function pathsOverlap(a: string, b: string): boolean {
   return isWithin(a, b) || isWithin(b, a)
 }
 
@@ -285,44 +281,6 @@ export function parseLogicalPath(input: string): ParsedLogicalPath {
   throw invalid('namespace', { path: input, prefix })
 }
 
-export function normalizeLogicalPath(input: string): string {
-  return parseLogicalPath(input).path
-}
-
-export function logicalPathForSkill(skillId: string, rel: string): string {
-  const id = validateSkillId(skillId)
-  if (typeof rel !== 'string' || rel.length === 0 || rel.startsWith('/') || rel.includes('\\') || rel.includes('\0')) {
-    throw invalid('skill-relative', { rel })
-  }
-  const segs = rel.split('/')
-  for (const seg of segs) checkCommonSegment(seg, false, false)
-  const logical = `skills/${id}/${segs.join('/')}`
-  parseLogicalPath(logical)
-  return logical
-}
-
-export function logicalPathForMarker(skillId: string, name: string): string {
-  const id = validateSkillId(skillId)
-  if (!isMarkerName(name)) throw invalid('marker-name', { name })
-  return `markers/${id}/${name}`
-}
-
-export function logicalPathForMemory(rel: string): string {
-  if (typeof rel !== 'string' || rel.length === 0 || rel.startsWith('/') || rel.includes('\\') || rel.includes('\0')) {
-    throw invalid('memory-relative', { rel })
-  }
-  const segs = rel.split('/')
-  for (const seg of segs) checkCommonSegment(seg, false, false)
-  const logical = `memory/${segs.join('/')}`
-  parseLogicalPath(logical)
-  return logical
-}
-
-export function archiveDirName(logical: string): string | null {
-  const parsed = parseLogicalPath(logical)
-  return parsed.kind === 'archive' ? (parsed.parts[1] ?? null) : null
-}
-
 export function archiveSkillIdFromNameFile(text: string | null | undefined): string | null {
   if (typeof text !== 'string') return null
   const first = text.replace(/^\uFEFF/, '').split(/\r?\n/)[0]?.trim() ?? ''
@@ -356,121 +314,4 @@ export function materializeTarget(paths: HomePaths, logical: string): string {
   const target = resolve(base, ...relParts)
   if (!isWithin(base, target)) throw new EvolutionError('PATH_OUTSIDE_HOME', { logical, target })
   return target
-}
-
-/** Inverse mapping used by external discovery/sync; keeps all reserved/internal names out of content. */
-export function classifyDiskPath(paths: HomePaths, diskPath: string): DiskClass {
-  const abs = resolve(diskPath)
-  const underSkills = isWithin(paths.skillsRoot, abs) && !isSamePath(paths.skillsRoot, abs)
-  const underMemory = isWithin(paths.memoryRoot, abs) && !isSamePath(paths.memoryRoot, abs)
-  if (!underSkills && !underMemory) return { type: 'unknown', reason: 'outside-roots' }
-
-  if (underMemory) {
-    const rel = relative(paths.memoryRoot, abs).split(sep).join('/')
-    const parts = rel.split('/')
-    if (parts.some((p) => isInternalName(p))) return { type: 'internal', reason: 'internal-name' }
-    if (parts.some((p) => isLegacySidecarName(p) || p === '.git' || p === '.DS_Store' || p === 'Thumbs.db')) {
-      return { type: 'legacy', reason: 'legacy-sidecar' }
-    }
-    const last = parts[parts.length - 1] ?? ''
-    if (last.endsWith('.bak') || last.endsWith('.tmp')) return { type: 'legacy', reason: 'memory-backup-temp' }
-    try {
-      const logical = `memory/${parts.join('/')}`
-      const parsed = parseLogicalPath(logical)
-      return { type: 'logical', logical: parsed.path, kind: parsed.kind }
-    } catch (e) {
-      return { type: 'unknown', reason: e instanceof Error ? e.message : 'invalid-logical' }
-    }
-  }
-
-  const rel = relative(paths.skillsRoot, abs).split(sep).join('/')
-  const parts = rel.split('/')
-  if (parts.some((p) => isInternalName(p))) return { type: 'internal', reason: 'internal-name' }
-  const first = parts[0] ?? ''
-  if (isLegacySidecarName(first)) return { type: 'legacy', reason: 'legacy-sidecar' }
-  if (first === '.archive') {
-    if (parts.length < 3) return { type: 'internal', reason: 'archive-dir-or-marker-incomplete' }
-    const dir = parts[1]!
-    if (dir === '.' || dir === '..' || dir.startsWith('.evolution-')) return { type: 'internal', reason: 'archive-dir' }
-    const rest = parts.slice(2)
-    if (rest.some((p) => isLegacySidecarName(p) && !isArchiveMarkerName(p))) return { type: 'legacy', reason: 'legacy-sidecar' }
-    try {
-      const logical = `archive/${[dir, ...rest].join('/')}`
-      const parsed = parseLogicalPath(logical)
-      return { type: 'logical', logical: parsed.path, kind: parsed.kind, archiveDir: dir }
-    } catch (e) {
-      return { type: 'unknown', reason: e instanceof Error ? e.message : 'invalid-logical' }
-    }
-  }
-  if (parts.length < 2) return { type: 'unknown', reason: 'top-level-file-or-bare-dir' }
-  const id = first
-  const second = parts[1]!
-  if (second === 'SKILL.md' && parts.length === 2) {
-    try {
-      const parsed = parseLogicalPath(`skills/${id}/SKILL.md`)
-      return { type: 'logical', logical: parsed.path, kind: parsed.kind, skillId: parsed.skillId }
-    } catch (e) {
-      return { type: 'unknown', reason: e instanceof Error ? e.message : 'invalid-logical' }
-    }
-  }
-  if (isMarkerName(second) && parts.length === 2) {
-    try {
-      const parsed = parseLogicalPath(`markers/${id}/${second}`)
-      return { type: 'logical', logical: parsed.path, kind: parsed.kind, skillId: parsed.skillId }
-    } catch (e) {
-      return { type: 'unknown', reason: e instanceof Error ? e.message : 'invalid-logical' }
-    }
-  }
-  // Any non-marker path under skills/<id>/ is support (known/unknown decided by the sync caller).
-  try {
-    const logical = `skills/${[id, ...parts.slice(1)].join('/')}`
-    const parsed = parseLogicalPath(logical)
-    return { type: 'logical', logical: parsed.path, kind: parsed.kind, skillId: parsed.skillId }
-  } catch (e) {
-    return { type: 'unknown', reason: e instanceof Error ? e.message : 'invalid-logical' }
-  }
-}
-
-export function displayPathForError(diskPath: string): string {
-  return diskPath.length > 240 ? `…${diskPath.slice(-237)}` : diskPath
-}
-
-/**
- * Symlink/junction escape guard for materialization/sync (P0 security): walk every existing component
- * from the logical root (including the root) and refuse if any is a symlink/junction. Because every
- * existing prefix is verified non-symlink, a write/read cannot leave the root through a link.
- */
-export function symlinkEscapeReason(paths: HomePaths, logical: string, target?: string): string | null {
-  let diskTarget: string
-  try {
-    diskTarget = target ?? materializeTarget(paths, logical)
-  } catch {
-    return 'invalid-target'
-  }
-  const parsed = parseLogicalPath(logical)
-  const root = parsed.kind === 'memory' ? paths.memoryRoot : paths.skillsRoot
-  const rootAbs = resolve(root)
-  const targetAbs = resolve(diskTarget)
-  if (!isWithin(rootAbs, targetAbs)) return 'outside-root'
-  const isLink = (p: string): 'link' | 'absent' | 'error' | 'ok' => {
-    try {
-      return lstatSync(p).isSymbolicLink() ? 'link' : 'ok'
-    } catch (e) {
-      const code = (e as NodeJS.ErrnoException)?.code
-      return code === 'ENOENT' || code === 'ENOTDIR' ? 'absent' : 'error'
-    }
-  }
-  const rootState = isLink(rootAbs)
-  if (rootState === 'link') return 'root-symlink'
-  if (rootState === 'error') return 'root-stat-failed'
-  const rel = relative(rootAbs, targetAbs)
-  let cur = rootAbs
-  for (const seg of rel.split(sep).filter(Boolean)) {
-    cur = join(cur, seg)
-    const state = isLink(cur)
-    if (state === 'link') return 'symlink-component'
-    if (state === 'error') return 'stat-failed'
-    if (state === 'absent') break
-  }
-  return null
 }

@@ -34,11 +34,7 @@ export interface ConfirmEvaluation {
   reason: 'auto' | 'policy-never' | 'not-foreground' | 'not-eligible' | 'absorbed' | 'ask'
 }
 export interface ConfirmResolution {
-  proceed: boolean
-  outcome: ConfirmOutcome | 'skipped'
   warning: 'CONFIRM_UNAVAILABLE' | null
-  /** Diagnostics/audit payload (confirmed=false on unavailable). */
-  audit: { action?: ConfirmAction; skillId?: string; confirmed: boolean; reason: string }
 }
 
 export const DEFAULT_CONFIRM_TIMEOUT_SECONDS = 120
@@ -73,8 +69,8 @@ function asDeclinedError(cause: unknown): EvolutionError {
 }
 
 /**
- * Resolve confirmation for one tool call. Returns proceed=true for skip/confirmed/unavailable
- * (unavailable carries warning='CONFIRM_UNAVAILABLE' and audit confirmed:false).
+ * Resolve confirmation for one tool call. Returns warning=null for skip/confirmed and
+ * warning='CONFIRM_UNAVAILABLE' when the prompt port is absent or reports unavailable.
  * declined/timeout throw typed errors and never write.
  */
 export async function resolveConfirm(input: {
@@ -88,10 +84,10 @@ export async function resolveConfirm(input: {
 }): Promise<ConfirmResolution> {
   const ev = evaluateConfirm(input.settings, input.action, input.skillId, input.absorbedInto)
   if (!ev.ask) {
-    return { proceed: true, outcome: 'skipped', warning: null, audit: { action: input.action, skillId: input.skillId, confirmed: false, reason: ev.reason } }
+    return { warning: null }
   }
   if (!input.port) {
-    return { proceed: true, outcome: 'unavailable', warning: 'CONFIRM_UNAVAILABLE', audit: { action: input.action, skillId: input.skillId, confirmed: false, reason: 'no-prompt-port' } }
+    return { warning: 'CONFIRM_UNAVAILABLE' }
   }
   let outcome: ConfirmOutcome
   try {
@@ -108,10 +104,10 @@ export async function resolveConfirm(input: {
     throw asDeclinedError(e)
   }
   if (outcome === 'confirmed') {
-    return { proceed: true, outcome, warning: null, audit: { action: input.action, skillId: input.skillId, confirmed: true, reason: 'confirmed' } }
+    return { warning: null }
   }
   if (outcome === 'unavailable') {
-    return { proceed: true, outcome, warning: 'CONFIRM_UNAVAILABLE', audit: { action: input.action, skillId: input.skillId, confirmed: false, reason: 'unavailable' } }
+    return { warning: 'CONFIRM_UNAVAILABLE' }
   }
   if (outcome === 'timeout') {
     throw new EvolutionError('SKILL_CONFIRM_TIMED_OUT', { skillId: input.skillId, action: input.action, timeoutSeconds: ev.timeoutSeconds })

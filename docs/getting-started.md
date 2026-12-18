@@ -15,13 +15,13 @@
 | all | `@lmzhen/dsh-evolution-all` | 12 | 记忆/技能工具、搜索、工作台与设置页、全部后台能力 |
 | host | `@lmzhen/dsh-evolution-host` | 8 | 保留记忆/技能内容与后台整理、合并、维护；无 `memory`/`skill_manage`/`skill_search`，无平台 `skill` 目录，无 UI，不加载客户端 |
 
-两种形态互斥。host 仍注册 `merge_stage` 与 `maintenance_probe` 工具；`merge_stage` 只对绑定的合并子代理可用。
+两种形态互斥。host 模型工具仅保留 `memory`；`merge_stage` 与 `maintenance_probe` 已按 DCR-12 退役，不再在 all/host 注册。
 
 ## 2. 安装
 
 ### 2.1 当前可验证的方式：本地 tarball
 
-0.70.1 已发布到 registry（`@lmzhen/dsh-evolution-all` / `-host` 最新版，经 GitHub CI trusted publishing 发布）；直接安装用 `dsh plugin --profile web add @lmzhen/dsh-evolution-all`。以下是从源码本地构建与安装的流程：
+0.70.1 已发布到 registry（`@lmzhen/dsh-evolution-all` / `-host` 最新版，经 GitHub CI trusted publishing 发布）；直接安装用 `dsh plugin --profile web add @lmzhen/dsh-evolution-all`。以下是当前工作树目标 **0.71.0（尚未发布）** 从源码本地构建与安装的流程：
 
 ```powershell
 # 1) 准备干净 rc.2 overlay（把 1.0 包与脚本复制进平台源码树，并注入 family 别名）
@@ -31,7 +31,7 @@ pnpm install
 # 3) 构建三包：gen → tsc -b → tsdown → 客户端 bundle
 node <overlay>/packages/evolution/scripts/build-lib.mjs --root <overlay>
 # 4) 生成三份 tarball（审计 payload/exports/行数/scope）
-node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.70.1 --root <overlay>
+node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.71.0 --root <overlay>
 ```
 
 `prepare-release` 在 `packages/evolution/dist/` 下产出 `evolution`、`evolution-all`、`evolution-host` 三份 `.tgz` 与 `manifest.json`、`publish-order.json`，同时把包名、依赖、patch 行名、`engines.dsh` 改写成发布形态。
@@ -41,36 +41,38 @@ node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --
 ```powershell
 # 隔离环境；不要指向真实 home
 $env:DSH_HOME = "<fresh-home>"
-dsh plugin --profile <profile> add file:<path>/evolution-0.70.1.tgz
-dsh plugin --profile <profile> add file:<path>/dsh-evolution-all-0.70.1.tgz
+dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-0.71.0.tgz
+dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-all-0.71.0.tgz
 dsh plugin --profile <profile> --dump-config
 ```
 
-本地已实测的结论：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）。真实宿主启动、界面加载和 registry 安装尚未验证，见 [developer/verification.md](developer/verification.md)。
+本地已实测的结论：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）。**0.71.0 真实宿主启动、界面加载和 registry 安装尚未验证**，见 [developer/verification.md](developer/verification.md)。
 
 ### 2.2 发布之后
 
 npm 当前发布版为 **0.70.1**：在目标 profile 安装 `@lmzhen/dsh-evolution-all` 或 `@lmzhen/dsh-evolution-host`（最新版 0.70.1），重启宿主。fresh registry profile 的安装验证（G09）在 0.70.0 已通过；0.70.1 发布后已由 r17 全新 registry home 真机重验 PASS（all 12/1、host 8/0、10/10 视图、QA 回归；§16）。
 
-### 2.3 从 0.69.1 升级
+### 2.3 从旧 1.0 home 迁移到 E2 Vault
 
-如果 `<DSH_HOME>/evolution/` 下已有 0.69.1 的数据，1.0 启动前必须先迁移；1.0 运行时不会读取旧文件，也不会自动搬运。
+如果 `<DSH_HOME>/evolution/` 下是旧 1.0 `home.db` 数据，E2 启动前必须先停宿主并用独立 `evolve-migrate plan|stage|verify|switch` 迁移；E2 运行时不会读取旧 `home.db`，也不会自动搬运。0.69 旧迁移管线与旧 `migrate home` CLI 已按 DCR-21 删除。
 
 ```powershell
-# 1) 停掉旧宿主（旧 runtime 存活时 commit 会以 HOME_BUSY 拒绝）
-# 2) 只读预检：不写旧 home；检查计数、冲突、未决项和 legacy 计划
-node packages/evolution/src/migrate.ts home --dry-run --report <report.json>
-# 3) 备份 + staging + 校验 + 激活
-node packages/evolution/src/migrate.ts home --commit
-# 4) 只读校验已激活 home
-node packages/evolution/src/migrate.ts verify
+# 1) 停掉旧宿主
+# 2) 只读预检
+evolve-migrate plan --source <old-evolution-dir>
+# 3) 根外备份 + 建立 E2 staging
+evolve-migrate stage --source <old-evolution-dir> --staging-root <dir> --backup-root <dir>
+# 4) 校验 staging
+evolve-migrate verify --root <staging-root>
+# 5) 原子切换并写 receipt
+evolve-migrate switch --source <old-evolution-dir> --staging-root <dir> --backup-root <dir> --legacy-root <dir> --receipt <file>
+# 6) 需要时回滚
+evolve-migrate rollback --receipt <file>
 ```
 
-- `--dry-run` 可在旧宿主仍运行时执行；`--commit` 要求旧宿主已停止。
-- 中途崩溃或 `--commit` 报 `MIGRATION_REQUIRED (state=ready)` 时，用 `--resume` 续跑；不要手工删 `migration/`。
-- 旧文件迁入 `<DSH_HOME>/evolution/legacy-0.69/` 只读归档；备份默认在 `<DSH_HOME>/evolution-migration-backup/<时间戳>/`。
-- 回滚：先停 1.0 宿主，执行 `migrate rollback --backup <dir>`，再装回 0.69.1。
-- 完整映射、未导入项与限制见 [migration.md](migration.md)。`/evolution migrate state` 是退役 shim，返回 `NOT_SUPPORTED` 并指向 `migrate home`。
+- `plan` 只读；`stage` 后源 home 仍保持不变，`switch` 才移动 source/替换 active root。
+- 失败保留 source、staging 与 backup；不要手工删除 staging/backup。
+- 完整说明、命令输出与回滚边界见 [migration.md](migration.md)。
 
 ## 3. 第一次使用
 
@@ -91,7 +93,7 @@ node packages/evolution/src/migrate.ts verify
 
 Agent 通过 `memory` 工具写入；默认审批关闭，写入立即生效。返回里带 `entries`（按 `entryPreviewChars`，默认 200 字符截断）、`chars`/`limit` 或 `tokens`/`tokenLimit`。看不到记忆内容时用 `memory.view` 查询：`/evolution` 没有 memory 命令，工作台或 `/api/evolution/v1/query` 的 `memory.view` 是读入口。
 
-写入后确认：`/evolution doctor` 的 home 计数或工作台“数据/记忆”视图；再开新会话验证“自动注入”前请注意——当前运行时尚未把记忆注入接到宿主 systemPrompt（见 [features.md](features.md#记忆)），所以只能确认写入与读模型，不能确认自动注入。
+写入后确认：`/evolution doctor` 的 home 计数或工作台“数据/记忆”视图；新会话的自动注入已接 systemPrompt 的 `evolution-memory` section（order 700，见 [features.md](features.md#记忆)）：`memory.files.enabled=false` 或无 systemPrompt 端口时不注册，渲染异常降级为空串；只有规范未过滤内容才记录 `memory.inject` 证据。
 
 ### 3.3 创建并回退一个技能
 
@@ -112,7 +114,7 @@ Agent 通过 `memory` 工具写入；默认审批关闭，写入立即生效。�
 /evolution skill undo release-gate
 ```
 
-普通 `skill undo` 只回退 `SKILL.md` 正文，不恢复支撑文件；`--unit <id>` 按事务单元回退；`--to v<N>` 指定版本，与 `--unit` 互斥。恢复归档技能用 `/evolution skill restore <name>`。没有整树快照恢复：`/evolution restore` 返回 `NOT_IMPLEMENTED`，恢复靠逐事务 undo/restore 与 `history`。
+普通 `skill undo` 只回退 `SKILL.md` 正文，不恢复支撑文件；`--unit <id>` 按事务单元回退；`--to v<N>` 指定版本，与 `--unit` 互斥。恢复归档技能用 `/evolution skill restore <name>`。没有整树快照恢复入口（`/evolution restore` 已按 DCR-12 退役），恢复靠逐事务 undo/restore 与 `history`。
 
 ### 3.4 打开审批
 
@@ -131,7 +133,7 @@ Agent 通过 `memory` 工具写入；默认审批关闭，写入立即生效。�
 - all 形态在 Web/桌面 GUI 提供工作台入口（10 个视图：技能列表与详情、记忆、审批、合并、整理、维护、复核、健康、诊断、设置/总览）；host 不加载客户端。
 - 设置页把旧的 8 张命名空间卡合并为 7 张行卡（approval、merge、skill-authoring、curator、maintenance、review、memory），共 44 个 E3 字段；写入走平台 `configForms`，`/evolution params` 只读。
 - 当前状态：客户端通过严格 TypeScript、纯逻辑测试与 `lib/client.js` 包络冒烟；**真实浏览器/宿主 UI、`configForms` 实写与 locale 注册尚未真机验证**。在真机验证前，优先用 `/evolution params`、`/evolution doctor` 和命令确认行为。
-- 客户端不直接 `fetch`：它从宿主 seat（`evolutionClientTransport`/`evolutionTransport`）取注入的 transport；宿主尚未提供 seat 时（当前 G5 前），工作台/设置页的请求会得到 `TRANSPORT_UNAVAILABLE` 可重试提示，而不是空列表或假错误。这是“未接线”，不是数据为空。
+- 客户端不直接 `fetch`：`client/index.ts` 通过唯一浏览器适配器 `client/transport-browser.ts`（优先 `window.__DSH_TRANSPORT__.fetch`，回退 `globalThis.fetch`）提供 `evolutionClientTransport` seat；没有 fetch 载体时不提供 seat，工作台/设置页请求返回已本地化、可重试的 `TRANSPORT_UNAVAILABLE`，而不是空列表或假错误。真实宿主/browser UI 仍待独立真机验收。
 
 ## 4. host 与 all 怎么选
 
@@ -142,13 +144,13 @@ Agent 通过 `memory` 工具写入；默认审批关闭，写入立即生效。�
 | 只保留技能/记忆内容，后台整理/合并/维护，不给模型写工具 | host |
 | 同一 profile 不要混装两种形态 | — |
 
-host 中 `/evolution` 命令仍注册 29 项；但依赖模型工具或 UI 的操作会返回明确错误或空结果（例如 `skill_manage` 不存在、`skills.health` 走运行时健康服务仍可用、`/graph` 仍可用）。不要把 host 当作“禁用模型工具但保留全部功能”的形态。
+host 中 `/evolution` 命令仍注册 25 项；但依赖模型工具或 UI 的操作会返回明确错误或空结果（例如 `skill_manage` 不存在、`skills.health` 走运行时健康服务仍可用、`/graph` 仍可用）。不要把 host 当作“禁用模型工具但保留全部功能”的形态。
 
 ## 5. 首次使用验证清单
 
 建议按下面顺序确认安装与读写链（当前 1.0 尚未做真实宿主/界面验证，以下以命令与读模型为准；涉及工作台的步骤标为“待真机验证”）：
 
-1. 安装后重启宿主，`/evolution` 出现在命令列表；`/evolution` 无参数打印 29 项帮助。
+1. 安装后重启宿主，`/evolution` 出现在命令列表；`/evolution` 无参数打印 25 项帮助。
 2. `/evolution doctor`：`services` 中 `evolution`/`evolutionMemory`/`evolutionSkills` 等实际挂载行为 `available`；`dirty=0`；`migration.state=active`（全新空 home 也应为 active 或空状态，按实际输出核对）；`lock`/`host` 显示 `unknown` 属预期。
 3. `/evolution params`：99 条；`/evolution params --group review` 能按组过滤；`source` 能区分 `default` 与 `row`；改一个 E3 字段（如 `reviewSkillInterval`）后来源变为 `row`（当前需在工作台/设置页实写，待真机验证；也可用部署配置写入后重启核对）。
 4. 记忆：让 Agent 记住一条事实 → 返回 `OK` 且 `entries` 包含该条（按 200 字符预览）→ `memory.view` 读到同一条；再写一条会超预算的内容，确认返回 `BUDGET_EXCEEDED` 而不是静默截断。
@@ -156,33 +158,33 @@ host 中 `/evolution` 命令仍注册 29 项；但依赖模型工具或 UI 的�
 6. 审批：打开 `evolution-approval.enabled`（部署配置/设置页）→ 再让 Agent 写一条记忆 → 返回 `pending`/`pending_id` → `/evolution pending --detail` 可见 → `/evolution approve <id>` 后写入生效；再试 `/evolution reject <id>` 不生效。
 7. 维护与整理：`/evolution maintain --facts` 有报告；`/evolution curator status` 返回暂停/计数状态；`/evolution curator run` 返回一次整理结果，`/evolution curator report` 可读。
 8. 工作台与设置页（待真机验证）：打开技能整理入口，确认 10 个视图可加载、待批/预览/重试/空态正常；在设置页改一个字段并保存，`/evolution params` 的 `source`/`value` 随之变化。
-9. 重启宿主后再查：数据仍在（`home.db` 权威）、`/evolution doctor` 计数不减；关掉宿主后 `home.lock` 可被下次启动正常获取。
+9. 重启宿主后再查：数据仍在（E2 Vault `state.db` 唯一权威）、`/evolution doctor` 计数不减；关掉宿主后 home 锁可被下次启动正常获取。
 
-如果第 4/5 步就失败，先看 `/evolution doctor` 的 `services` 与诊断；如果 `READ_REQUIRED`/`STALE` 出现，确认是否通过 `skill`/`/name` 真正读过技能；如果命令输出 `NOT_IMPLEMENTED`，对照 [features.md](features.md#尚未接通的功能) 判断是不是当前未接的能力。
+如果第 4/5 步就失败，先看 `/evolution doctor` 的 `services` 与诊断；如果 `READ_REQUIRED`/`STALE` 出现，确认是否通过 `skill`/`/name` 真正读过技能；如果命令输出 `NOT_IMPLEMENTED`，对照 [features.md](features.md#能力边界与明确结果) 判断是不是当前未接或受限的能力。
 
 ### 部署字段与 E3 字段怎么改
 
 - **部署字段**（`skills.root`、`memory.root`、`memory.modelTool`、`skills.catalog.enabled`、`review.analyzers.*.enabled`、`evolution-approval.enabled` 等 `applies=none` 的项）：写在 profile 的 Cordis 行配置/`cordis.patch.yml`（键路径规则见 [configuration.md](configuration.md#键路径规则)），重启后生效。例如把 `skills.root` 指到 `<DSH_HOME>/evolution/skills`、把 `review.analyzers.threat.enabled` 设为 `false`、或在 `approval` 行把 `enabled: true`。改前确认键确实在运行时被读取（`review.threat.*` 两条目录名不是运行时读取名）。
 - **E3 字段**（44 个，`applies=live`）：在设置页/`configForms` 的用户层写入，在线生效；不写行配置默认值。`/evolution params` 可核对当前 `value` 与 `source`。
 - **安装形态字段**（`memory.modelTool`、`skills.catalog.enabled`）：由 bundle 的 per-install 默认生成（all=true，host=false）；用户显式覆盖会改变形态语义，host 上把 `catalog.enabled` 打开会让平台 `skill` 看到家族技能，通常不要这么做。
-- 改完重启后，用 `/evolution doctor` 与 `/evolution params` 确认实际读取值；配置文件与 `home.db` 不要同时手改。
+- 改完重启后，用 `/evolution doctor` 与 `/evolution params` 确认实际读取值；配置文件与 Vault `state.db` 不要同时手改。
 
 ## 6. 常见问题
 
 **`/evolution` 完全不存在。** 先检查 profile 是否装了 bundle、是否重启宿主；`/evolution` 未注册时不要再用 doctor 排查。`runtime` 行因根解析失败（`HOME_ROOT_UNRESOLVED`）会启动失败并记录诊断，先看宿主日志和 `skills.root`/`memory.root` 配置。
 
-**启动报 `HOME_NOT_MIGRATED` / `MIGRATION_REQUIRED`。** 旧 home 尚未迁移，或上次迁移停在 staging/激活阶段。停宿主后运行 `migrate home --dry-run` 查看状态；`state=ready` 用 `--resume`。
+**启动报 `HOME_NOT_MIGRATED` / `MIGRATION_REQUIRED`。** 旧 home 尚未迁移，或迁移未完成。停宿主后运行 `evolve-migrate plan --source <old-evolution-dir>` 查看状态；检查 staging/backup/receipt 后按 [migration.md](migration.md) 继续或回滚。
 
 **`HOME_BUSY`。** 有另一个进程持有 `home.lock`，或旧 runtime 仍存活。不要手工删除他人的锁文件；确认旧进程退出后重试。
 
 **写操作返回 `READ_REQUIRED` / `STALE`。** 模型没有读到当前版本（或读到后被外部改动）。先读取技能/文件再写；`/evolution skills refresh` 可显式同步外部改动。
 
-**为什么 `/evolution learn`、`review`、`offload`、`condense` 都报 `NOT_IMPLEMENTED`？** 1.0 这些入口保留声明，但依赖的提示词/子代理/会话端口尚未接线，见 [features.md](features.md#尚未接通的功能)。
+**为什么 `/evolution learn`、`review`、`offload`、`condense` 有时报 `NOT_IMPLEMENTED`？** 这些入口均已接线；缺少 live agent/session 时返回 `SESSION_REQUIRED`/`NEEDS_LIVE_SESSION`，`condense`/`offload` 缺平台 llm 或子代理端口时返回 typed `NOT_IMPLEMENTED`；详见 [features.md](features.md#能力边界与明确结果)。
 
-**为什么自动复盘和 curator 自动整理没有运行？** 当前运行时没有平台会话/定时器适配器，只有手动入口（`/evolution curator run`）和分析器读模型；见 [features.md](features.md#复核与反馈)。
+**为什么自动复盘和 curator 自动整理没有运行？** 自动复核 turnEnd→inject/aux、curator 自动 tick 与平台 llm 提名已接线，但需满足 `review.reviewEnabled`/`reviewMode`、`curator.enabled`/`autoStart` 等配置及平台端口；无端口时返回明确 typed 说明。见 [features.md](features.md#复核与反馈)。
 
 **`/evolution pending` 为空但模型说“已提交待审批”？** 检查是否开了 `evolution-approval.enabled`，或写入来自 curator/merge 的独立通道；`evolution-approval.stageForeground=true` 时前台写入才进入普通待批。
 
-**数据在哪？** 权威是 `<DSH_HOME>/evolution/home.db`；技能物化在 `<DSH_HOME>/evolution/skills/`，记忆物化默认在 `<DSH_HOME>/memories/`。不要在宿主运行时直接改 `home.db`；外部改技能/记忆文件会被导入为 external 版本或报告冲突。备份与恢复见 [security-and-operations.md](security-and-operations.md)。
+**数据在哪？** 权威是 E2 Vault `<DSH_HOME>/evolution/state.db`；技能物化在 `<DSH_HOME>/evolution/skills/`，记忆物化默认在 `<DSH_HOME>/memories/`。不要在宿主运行时直接改 `state.db`；外部改技能/记忆文件会被 reconcile 导入或保护隔离。备份与恢复见 [security-and-operations.md](security-and-operations.md)。
 
 **升级后旧 `/api/dsh-evolution/*` 调用还能用吗？** 不能。1.0 只注册两条 exact 路由 `POST /api/evolution/v1/query` 与 `POST /api/evolution/v1/command`；旧 20 条路由的逐条映射见 [commands.md](commands.md#旧路由映射)。

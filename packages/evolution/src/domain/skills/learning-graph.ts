@@ -31,8 +31,35 @@ import type { DomainHost } from '../policy/ports.ts'
 import type { HomeReader } from '../../kernel/read.ts'
 import { SkillService } from './skill-service.ts'
 import { SKILL_NAME_RE } from './skill-identity.ts'
-import { relatedSkillNames } from './skill-doc-yaml.ts'
+import { locateFrontmatterBlock, readLenientFrontmatter, readStrictFrontmatter } from '../../shared/skilldoc.ts'
 import { memoryLogicalPath, normalizeEntries, type MemoryTarget } from '../memory/memory-model.ts'
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** Skill names referenced from frontmatter metadata (related_skills), in first-seen order. */
+export function relatedSkillNames(content: string, exclude?: string): string[] {
+  const found = locateFrontmatterBlock(content)
+  if (found === null || found.body.trim() === '') return []
+  const strict = readStrictFrontmatter(found.block)
+  const values = strict?.values ?? readLenientFrontmatter(found.block)
+  const nestedHost = strict?.metadata?.['hermes']
+  const nestedRaw = isRecord(nestedHost) ? nestedHost['related_skills'] : undefined
+  const flat = values.get('related_skills')
+  const raw = typeof flat === 'string'
+    ? flat
+    : Array.isArray(nestedRaw)
+      ? `[${nestedRaw.map((item) => String(item)).join(', ')}]`
+      : undefined
+  if (typeof raw !== 'string') return []
+  const names = new Set<string>()
+  for (const match of raw.matchAll(/(?<![A-Za-z0-9_-])[a-z0-9][a-z0-9-]*(?![A-Za-z0-9_-])/g)) {
+    const target = match[0]
+    if (target && SKILL_NAME_RE.test(target) && target !== exclude) names.add(target)
+  }
+  return [...names]
+}
 
 export const LEARNING_GRAPH_CONFIG = { enabled: 'review.analyzers.learningGraph.enabled' } as const
 /** F-10: rendered-line cap for the `/graph` directory (nodes and edges each capped; density keeps true totals). */
@@ -312,16 +339,6 @@ export class GraphService {
     this.#host = host
     this.#skills = opts.skills ?? new SkillService(host)
     this.enabled = typeof opts.enabled === 'boolean' ? opts.enabled : configEnabled(host)
-  }
-
-  /** Rebuild the graph from the DB snapshot (empty graph when disabled). */
-  graph(): LearningGraph {
-    return this.readGraph().graph
-  }
-
-  /** Density of the current skill subgraph (zeros when disabled/empty). */
-  density(): GraphDensity {
-    return graphDensity(this.graph())
   }
 
   /** Full read: graph + density + the skills whose SKILL.md was unreadable (no related edges). */

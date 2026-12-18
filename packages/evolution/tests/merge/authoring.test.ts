@@ -3,8 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { sha256Hex } from '../../src/shared/content.ts'
-import { evaluateMergeGolden, runMergeGolden } from '../../src/domain/merge/golden.ts'
-import { applyStageOp, createMergeStage } from '../../src/domain/merge/stage.ts'
+import { evaluateMergeGolden, runMergeGolden } from '../bench/golden.ts'
 import type { MergeAuthorPort, MergeAuthorRequest } from '../../src/domain/merge/service.ts'
 import { MODEL_READ, ORACLE, authoringOf, decisionOf, loadOracleCorpus, makeMergeFixture, seedManagedSkill, seedWrite, skillMd } from './fixture.ts'
 import type { MergeFixture } from './fixture.ts'
@@ -19,7 +18,6 @@ test('openStage collects A/B + existing target read-only body/support, renders t
     assert.equal(opened.ok, true)
     if (!opened.ok) return
     assert.match(opened.runId, /^run_merge_mr_/)
-    assert.equal(f.merge.openStageCount, 1)
     assert.equal(opened.inputs.target.exists, true)
     assert.equal(opened.inputs.target.mode, 'merge-into-existing')
     assert.deepEqual(opened.inputs.sourceNames, ['deploy-alpha', 'deploy-beta', 'deploy-service'])
@@ -34,11 +32,8 @@ test('openStage collects A/B + existing target read-only body/support, renders t
     assert.equal(opened.prompt.includes('Source A: deploy-alpha'), true)
     assert.equal(opened.prompt.includes('Source B: deploy-beta'), true)
     assert.equal(opened.prompt.includes('references/rollback.md'), true, 'target support content is part of the authoring inputs/prompt')
-    assert.equal(opened.prompt.includes('merge_stage'), true)
-    // stage read-only areas are populated from the same snapshots
-    assert.deepEqual([...(opened.stage.readOnly.get('deploy-alpha')?.keys() ?? [])].sort(), ['SKILL.md', 'references/alpha-runbook.md', 'references/deploy-common.md'])
-    assert.equal(opened.stage.readOnly.get('deploy-service')?.get('references/rollback.md'), '# Rollback\n\nrun docker compose down\n')
-    assert.equal(opened.stage.merged.size, 0)
+    assert.equal(opened.prompt.includes('merge_stage'), false)
+    assert.equal(opened.prompt.includes('supportFiles'), true)
     assert.equal(opened.stage.target, 'deploy-service')
     assert.equal(opened.stage.targetExisted, true)
     assert.equal(opened.stage.pairKey, 'deploy-alpha\u0000deploy-beta')
@@ -47,8 +42,6 @@ test('openStage collects A/B + existing target read-only body/support, renders t
     for (const id of ['deploy-alpha', 'deploy-beta', 'deploy-service']) {
       assert.equal(f.home.evidence.get(MODEL_READ, `skill:${id}`)?.hash, sha256Hex(f.skill.read(id) as string))
     }
-    f.merge.closeStage(opened.runId)
-    assert.equal(f.merge.openStageCount, 0)
   } finally {
     await f.close()
   }
@@ -96,7 +89,6 @@ test('openStage refusals: target policy codes, invalid shape and missing skills 
     await seedWrite(f, 'markers/deploy-service/.pinned', '')
     const pinned = open({ actor: USER, origin: 'command', pair: PAIR, target: 'deploy-service', mode: 'merge-into-existing' })
     assert.deepEqual([pinned.ok, !pinned.ok ? pinned.code : null, !pinned.ok ? pinned.reason : null], [false, 'TARGET_PROTECTED', 'pinned'])
-    assert.equal(f.merge.openStageCount, 0, 'refusals never keep a stage open')
     assert.equal(f.home.evidence.get(MODEL_READ, 'skill:deploy-alpha'), null, 'no stage opened -> no read evidence minted')
     // custom runId must match the safe run id shape (target deploy-alpha is unpinned; target-in-pair)
     const badRunId = open({ actor: USER, origin: 'command', pair: { a: 'deploy-alpha', b: 'deploy-beta' }, target: 'deploy-alpha', mode: 'merge-into-existing', runId: 'bad run id' })
@@ -128,7 +120,6 @@ test('status/runAuthoring without a live-parent author: typed NEEDS_LIVE_SESSION
     })
     assert.equal(result.ok, false)
     assert.equal(!result.ok ? result.code : null, 'NEEDS_LIVE_SESSION')
-    assert.equal(f.merge.openStageCount, 0)
     assert.equal(f.skill.read('deploy-alpha') !== null, true)
     assert.equal(f.merge.history().items.length, 0)
     assert.equal(f.home.read((reader) => reader.listEvents({ types: ['merge.applied'], limit: 10 })).length, 0)
@@ -138,26 +129,13 @@ test('status/runAuthoring without a live-parent author: typed NEEDS_LIVE_SESSION
   }
 })
 
-test('runAuthoring with a wired live-parent author port: child binds only during authoring, merge_stage writes the stage, plan builds and applies', async () => {
-  let observedChildBound = false
-  let observedOtherChildBound = true
+test('runAuthoring with a wired live-parent author port: Job output builds the plan', async () => {
   let seenRequest: MergeAuthorRequest | undefined
   let f: MergeFixture
   const author: MergeAuthorPort = {
     async author(request) {
       seenRequest = request
-      observedChildBound = f.merge.stages.resolve({ agent: { session: { id: 'child-1' } } }) !== undefined
-      observedOtherChildBound = f.merge.stages.resolve({ agent: { session: { id: 'child-other' } } }) !== undefined
-      const ctx = { runId: request.runId, childId: 'child-1', phase: 'author' as const }
-      // the authoring child works only through the merge_stage contract (list/read/copy/write)
-      const listed = applyStageOp(request.stage, ctx, { op: 'list', area: 'sources', source: 'deploy-service' })
-      assert.deepEqual(listed, { ok: true, value: ['SKILL.md', 'references'] })
-      const write = applyStageOp(request.stage, ctx, { op: 'write', path: 'SKILL.md', content: mergedDeployMd() })
-      assert.deepEqual(write, { ok: true, value: { path: 'SKILL.md' } })
-      const copied = applyStageOp(request.stage, ctx, { op: 'copy', source: 'deploy-alpha', from: 'references/alpha-runbook.md', to: 'references/alpha-runbook.md' })
-      assert.deepEqual(copied, { ok: true, value: { path: 'references/alpha-runbook.md' } })
-      applyStageOp(request.stage, ctx, { op: 'copy', source: 'deploy-beta', from: 'references/beta-runbook.md', to: 'references/beta-runbook.md' })
-      return { ok: true, result: { skillMd: request.stage.merged.get('SKILL.md') as string, supportFiles: [...MERGED_RUNBOOKS] } }
+      return { ok: true, result: { skillMd: mergedDeployMd(), supportFiles: [...MERGED_RUNBOOKS] } }
     },
   }
   f = await makeMergeFixture({ author })
@@ -177,17 +155,11 @@ test('runAuthoring with a wired live-parent author port: child binds only during
     })
     assert.equal(run.ok, true)
     if (!run.ok) return
-    assert.equal(observedChildBound, true, 'authoring child is bound while the author works')
-    assert.equal(observedOtherChildBound, false, 'only the bound child can resolve the stage')
     assert.equal(seenRequest?.target, 'deploy-service')
     assert.equal(seenRequest?.targetExisted, true)
     assert.equal(seenRequest?.prompt.includes('Never deploy on Fridays'), true)
     assert.equal(run.plan.kind, 'merge')
     assert.equal(run.plan.policy.requiresApproval, false)
-    assert.equal(run.stage.merged.get('SKILL.md'), mergedDeployMd())
-    assert.equal(run.stage.merged.get('references/alpha-runbook.md'), ALPHA_RUNBOOK)
-    assert.equal(f.merge.openStageCount, 0, 'stage is discarded after authoring')
-    assert.equal(f.merge.stages.resolve({ agent: { session: { id: 'child-1' } } }), undefined, 'authoring child is unbound after the run')
     // nothing written until submit; then the plan applies through the merge handler.
     assert.notEqual(f.skill.read('deploy-alpha'), null)
     const submitted = await f.merge.submit(run.plan)
@@ -200,7 +172,7 @@ test('runAuthoring with a wired live-parent author port: child binds only during
   }
 })
 
-test('runAuthoring port failure and refusal: author failure is returned typed and unbinds; target policy refusal happens before binding', async () => {
+test('runAuthoring port failure and refusal: author failure is returned typed; target policy refusal happens before opening', async () => {
   const author: MergeAuthorPort = {
     async author() {
       return { ok: false, code: 'AUTHOR_FAILED', message: 'model turn failed' }
@@ -214,13 +186,9 @@ test('runAuthoring port failure and refusal: author failure is returned typed an
     // merge-into-existing with a missing target is refused before the author is invoked
     const missing = await f.merge.runAuthoring({ actor: MODEL_READ, origin: 'foreground', pair, decision: decisionOf({ mode: 'merge-into-existing', target: 'ghost', pair }), childId: 'child-1' })
     assert.deepEqual([missing.ok, !missing.ok ? missing.code : null], [false, 'TARGET_MISSING'])
-    assert.equal(f.merge.openStageCount, 0)
-    assert.equal(f.merge.stages.resolve({ agent: { session: { id: 'child-1' } } }), undefined)
     // author failure: typed code propagated, child unbound, stage discarded, nothing written
     const failed = await f.merge.runAuthoring({ actor: MODEL_READ, origin: 'foreground', pair, decision: decisionOf({ mode: 'create-umbrella', target: 'deploy-family', pair }), childId: 'child-1' })
     assert.deepEqual([failed.ok, !failed.ok ? failed.code : null], [false, 'AUTHOR_FAILED'])
-    assert.equal(f.merge.openStageCount, 0)
-    assert.equal(f.merge.stages.resolve({ agent: { session: { id: 'child-1' } } }), undefined)
     assert.equal(f.skill.read('deploy-alpha') !== null, true)
     assert.equal(f.skill.read('deploy-family'), null)
   } finally {
@@ -288,40 +256,6 @@ test('config: mergeApproval drives requiresApproval; skippedTtlDays/runTimeout/p
     assert.equal(submitted.ok && submitted.pending, true, 'mergeApproval=true stages a pending proposal through submit')
     assert.equal(f.skill.read('deploy-family'), null)
     assert.equal(f.merge.view().counts.pending, 1)
-    void authoringOf
-  } finally {
-    await f.close()
-  }
-})
-
-test('stage utility: createMergeStage is pure input-only and list/read/write/copy work in author phase', async () => {
-  const f = await seedDeployScenario()
-  try {
-    const opened = f.merge.openStage({ actor: USER, origin: 'command', pair: PAIR, target: 'deploy-service', mode: 'merge-into-existing' })
-    assert.equal(opened.ok, true)
-    if (!opened.ok) return
-    const stage = opened.stage
-    const ctx = { runId: opened.runId, childId: 'c1', phase: 'author' as const }
-    assert.deepEqual(applyStageOp(stage, ctx, { op: 'list', area: 'merged' }), { ok: true, value: [] })
-    // write/copy in decide phase are refused before any path handling
-    assert.deepEqual(applyStageOp(stage, { ...ctx, phase: 'decide' }, { op: 'write', path: 'SKILL.md', content: 'x' }), { ok: false, code: 'phase', message: 'merge_stage write/copy is only allowed in the author phase' })
-    assert.deepEqual(applyStageOp(stage, { ...ctx, phase: 'decide' }, { op: 'copy', source: 'deploy-alpha', from: 'SKILL.md', to: 'SKILL.md' }), { ok: false, code: 'phase', message: 'merge_stage write/copy is only allowed in the author phase' })
-    // write nested paths, list virtual dirs
-    assert.deepEqual(applyStageOp(stage, ctx, { op: 'write', path: 'references/x.md', content: 'x\n' }), { ok: true, value: { path: 'references/x.md' } })
-    assert.deepEqual(applyStageOp(stage, ctx, { op: 'write', path: 'SKILL.md', content: mergedDeployMd() }), { ok: true, value: { path: 'SKILL.md' } })
-    assert.deepEqual(applyStageOp(stage, ctx, { op: 'list', area: 'merged' }), { ok: true, value: ['SKILL.md', 'references'] })
-    assert.deepEqual(applyStageOp(stage, ctx, { op: 'list', area: 'merged', path: 'references' }), { ok: true, value: ['x.md'] })
-    assert.deepEqual(applyStageOp(stage, ctx, { op: 'read', area: 'merged', path: 'SKILL.md' }), { ok: true, value: mergedDeployMd() })
-    // list/read only see the stage files (no fs escape)
-    assert.deepEqual(applyStageOp(stage, ctx, { op: 'read', area: 'sources', source: 'deploy-alpha', path: 'references/alpha-runbook.md' }), { ok: true, value: ALPHA_RUNBOOK })
-    assert.deepEqual(applyStageOp(stage, ctx, { op: 'list', area: 'sources', source: 'deploy-service', path: 'references' }), { ok: true, value: ['deploy-common.md', 'rollback.md'] })
-    // copy only sources -> merged
-    assert.deepEqual(applyStageOp(stage, ctx, { op: 'copy', source: 'deploy-beta', from: 'references/beta-runbook.md', to: 'references/beta-runbook.md' }), { ok: true, value: { path: 'references/beta-runbook.md' } })
-    assert.equal(stage.merged.get('references/beta-runbook.md'), BETA_RUNBOOK)
-    // a fresh stage is independent from the open one
-    const other = createMergeStage(opened.inputs, 'run_other_1')
-    assert.equal(other.merged.size, 0)
-    void MODEL_READ
     void authoringOf
   } finally {
     await f.close()

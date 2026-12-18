@@ -7,12 +7,15 @@
  * judgement is DERIVED: nothing is persisted and a missing measurement is
  * `unknown`/`null`, never a fabricated pass.
  */
-import type { CitationReport } from '../reference-index.ts'
+import type { CitationReport } from '../../../shared/references.ts'
 import { DEFAULT_SKILL_LIMITS } from '../skill-doc.ts'
 import { measureText, measureUnit } from '../../text-metrics.ts'
-
-export { AUTHORING_DESCRIPTION_BAR } from '../skill-doc.ts'
-
+import {
+  HEALTH_STAMP_RE,
+  MAX_LINE_CHARS,
+  MIN_STAMP_BODY_CHARS,
+  SUPPORT_SPRAWL_FILES,
+} from '../../../diagnosis/skill-measure.ts'
 /** The 13 `maintenance_probe` signals, in the old declared order. */
 export const PROBE_SIGNALS = [
   'dedup_group',
@@ -29,55 +32,30 @@ export const PROBE_SIGNALS = [
   'description_chars',
   'quality_low',
 ] as const
-export type ProbeSignal = (typeof PROBE_SIGNALS)[number]
 
 /** Physical line length at/above which a body line is reported overlong. */
-export const DRIFT_MAX_LINE_CHARS = 1_500
+export const DRIFT_MAX_LINE_CHARS = MAX_LINE_CHARS
 /** Signal-set version: bump whenever ids/thresholds change. */
 export const DRIFT_SIGNALS_VERSION = '3'
-/** Render-time nouns for the maintenance prompt placeholders (old vocabulary). */
-export const DRIFT_SIGNAL_NOUNS: Readonly<Record<string, string>> = {
-  dedup_group: '近重复组',
-  prefix_cluster: '前缀聚类',
-  stamp_density: 'stamp 密度',
-  body_size: '正文体量',
-  dup_heading: '重复标题',
-  overlong_line: '超长行',
-  pointer_missing: '缺失指针',
-  citation_resolution: '引用解析',
-  demand: '需求证据',
-  description_chars: '描述长度',
-  narrow_name: '窄名',
-  usage_observed: '使用观察',
-  quality_low: '质量分',
-}
 
-/** Stamp regex shared by the health assessment and the probe (old single source). */
-export const HEALTH_STAMP_RE = new RegExp(
-  String.raw`\brc\.\d+\b|\b(?=[0-9a-f]{7,40}\b)[0-9a-f]*[0-9][0-9a-f]*\b|\b\d{4}-\d{2}-\d{2}(?:T[0-9:.]+(?:Z|[+-]\d{2}:?\d{2})?)?\b`,
-  'g',
-)
-
-/** Bodies below this size skip stamp-density assessment (a few dates are ordinary docs). */
-export const MIN_STAMP_BODY_CHARS = 2_000
 /** Upstream conversion basis for the deprecated character line (2.75 chars/token). */
 const UPSTREAM_LIMIT_CHARS_PER_TOKEN = 2.75
 /** Upstream authoring split line, in characters (20k). */
 const AUTHORING_SPLIT_LINE_CHARS = 20_000
 /** Default soft body budget in tokens: the 20k-char authoring line on the 2.75 basis (7273). */
 export const DEFAULT_SOFT_BODY_TOKENS = Math.round(AUTHORING_SPLIT_LINE_CHARS / UPSTREAM_LIMIT_CHARS_PER_TOKEN)
-/** Score below which a skill is flagged for review. */
-export const LOW_QUALITY_THRESHOLD = 0.3
 /** Lifecycle stale window: retirement candidates need at least this many idle days. */
 export const DEFAULT_STALE_AFTER_DAYS = 30
-/** Support-file count at/above which `references-sprawl` warns (uncalibrated, report-only). */
-export const SUPPORT_SPRAWL_FILES = 60
 /** Single-file content cap; support files above it are surfaced by `body_size` detail. */
 export const MAX_SKILL_CONTENT_CHARS = DEFAULT_SKILL_LIMITS.maxSkillContentChars
 /** Description preview cap in `description_chars` probe detail (graphemes). */
 export const DESCRIPTION_PREVIEW_GRAPHEMES = 160
 /** Feedback score below which the feedback warn flag flips (old default −0.25). */
 export const FEEDBACK_WARN_THRESHOLD = -0.25
+/** Validate a config/option feedback threshold; score lives in [-1, 1]. */
+export function feedbackWarnThresholdOf(raw: unknown): number {
+  return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(-1, Math.min(1, raw)) : FEEDBACK_WARN_THRESHOLD
+}
 /** Rules whose threshold is not calibrated yet: named on screen, never counted. */
 export const UNCALIBRATED_RULES: readonly string[] = ['references-sprawl']
 
@@ -434,22 +412,6 @@ export function lintSkill(facts: LintFacts): LintFinding[] {
     if (hit !== null) out.push(hit)
   }
   return out
-}
-
-/** What a write introduced, what got worse, what got fixed (diff by rule + count). */
-export function diffFindings(
-  before: readonly LintFinding[],
-  after: readonly LintFinding[],
-): { introduced: LintFinding[]; worsened: LintFinding[]; resolved: string[] } {
-  const beforeByRule = new Map(before.map((finding) => [finding.rule, finding]))
-  const afterByRule = new Map(after.map((finding) => [finding.rule, finding]))
-  const introduced = after.filter((finding) => !beforeByRule.has(finding.rule))
-  const worsened = after.filter((finding) => {
-    const old = beforeByRule.get(finding.rule)
-    return old !== undefined && finding.count > old.count
-  })
-  const resolved = before.filter((finding) => !afterByRule.has(finding.rule)).map((finding) => finding.rule)
-  return { introduced, worsened, resolved }
 }
 
 /**

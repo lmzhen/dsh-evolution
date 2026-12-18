@@ -7,8 +7,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { makeFixture, rawWrite, skillMd, USER, type Fixture } from '../domain/write-fixture.ts'
-import { ApprovalService } from '../../src/domain/ops/approval.ts'
+import { archivedText, makeFixture, rawWrite, skillMd, USER, type Fixture } from '../domain/write-fixture.ts'
 import type { CuratorModelPort } from '../../src/domain/curator/service.ts'
 import { CuratorService } from '../../src/domain/curator/service.ts'
 import { HistoryService } from '../../src/domain/history.ts'
@@ -122,8 +121,8 @@ test('run: first auto pass only seeds the clock; ignoreGates archives the determ
     assert.equal(entry.archiveDir, 'old-archive')
     assert.match(entry.txId ?? '', /^tx_/)
     assert.equal(f.skill.read('old-archive'), null)
-    assert.equal(f.skill.readArchivedFile('old-archive', 'SKILL.md'), skillMd('old-archive', 'Reusable decision body.'))
-    assert.match(f.skill.readArchivedFile('old-archive', '.archive-reason') ?? '', /idle 100d >= 90d/)
+    assert.equal(archivedText(f, 'old-archive', 'SKILL.md'), skillMd('old-archive', 'Reusable decision body.'))
+    assert.match(archivedText(f, 'old-archive', '.archive-reason') ?? '', /idle 100d >= 90d/)
     // Quality pair written for every live-scanned skill; the feedback-owned pair is preserved byte-for-byte.
     const staleMeta = await usageMeta(f, 'stale-skill')
     assert.equal(typeof staleMeta?.quality_score, 'number')
@@ -246,20 +245,11 @@ test('approval same source: a staged archive is a pending proposal (no content c
     assert.equal(f.skill.read('old-archive') !== null, true, 'nothing is archived while the proposal is pending')
     assert.equal(f.home.read((reader) => reader.listPaths({ kind: 'archive' }).length), 0)
     assert.equal(f.home.read((reader) => reader.getProposal(pending.proposalId as string)?.status), 'pending')
-    const approval = new ApprovalService(f.host, { now: f.host.now })
-    const rows = await approval.views()
-    assert.equal(rows.length, 1)
-    assert.equal(rows[0]?.kind, 'skill.archive')
-    assert.equal(rows[0]?.risk.level, 'high')
-    assert.ok(rows[0]?.risk.reasons.includes('destructive-kind'))
-    assert.ok(rows[0]?.files.some((file) => file.path === 'archive/old-archive/SKILL.md'))
-    assert.equal(rows[0]?.actions.approve, true)
-    const decision = await approval.approve(pending.proposalId as string, USER)
-    assert.equal(decision.ok, true)
+    const decision = await f.home.decide(pending.proposalId as string, 'approve', USER, { now: f.host.now() })
     assert.equal(decision.status, 'applied')
-    assert.notEqual(decision.txId, null)
+    assert.notEqual(decision.appliedTx, null)
     assert.equal(f.skill.read('old-archive'), null)
-    assert.equal(f.skill.readArchivedFile('old-archive', 'SKILL.md'), skillMd('old-archive', 'Reusable decision body.'))
+    assert.equal(archivedText(f, 'old-archive', 'SKILL.md'), skillMd('old-archive', 'Reusable decision body.'))
     const report = curator.report(ran.runId)
     assert.equal(report?.report.pending[0]?.proposalId, pending.proposalId)
   } finally {
@@ -359,7 +349,7 @@ test('restore + consolidate: archived skills come back through a plan; consolida
     assert.match(merged.txId ?? '', /^tx_/)
     assert.match(f.skill.read('umbrella') ?? '', /Lesson A: run the build twice\./)
     assert.equal(f.skill.read('src-a'), null)
-    assert.match(f.skill.readArchiveReason('src-a') ?? '', /Consolidated into umbrella/)
+    assert.match(f.archive.readArchived('src-a')?.reason ?? null ?? '', /Consolidated into umbrella/)
     const tx = f.home.read((reader) => reader.getTx(merged.txId as string))
     assert.equal(tx?.kind, 'skill.consolidate')
     // Whole-tx undo brings the consolidated state back.
@@ -397,15 +387,13 @@ test('consolidate under approval: staged as a pending proposal, applied on opera
     assert.equal(staged.pending, true)
     assert.equal(f.skill.read('src-a') !== null, true)
     assert.equal(f.skill.readSupport('umbrella', 'x') === null, true)
-    const approval = new ApprovalService(f.host, { now: f.host.now })
-    const row = approval.view(staged.proposalId as string)
-    assert.equal(row?.kind, 'skill.consolidate')
-    assert.equal(row?.actions.approve, true)
-    const decision = await approval.approve(staged.proposalId as string, USER)
-    assert.equal(decision.ok, true)
+    const proposal = f.home.read((reader) => reader.getProposal(staged.proposalId as string))
+    assert.equal(proposal?.kind, 'skill.consolidate')
+    const decision = await f.home.decide(staged.proposalId as string, 'approve', USER, { now: f.host.now() })
+    assert.equal(decision.status, 'applied')
     assert.equal(f.skill.read('src-a'), null)
     assert.match(f.skill.read('umbrella') ?? '', /Lesson A\./)
-    assert.equal(f.skill.readArchivedFile('src-a', 'SKILL.md'), skillMd('src-a', 'Lesson A.'))
+    assert.equal(archivedText(f, 'src-a', 'SKILL.md'), skillMd('src-a', 'Lesson A.'))
   } finally {
     await f.close()
   }
@@ -479,25 +467,13 @@ test('llmReview: without a model port the deterministic pass still runs with typ
   }
 })
 
-test('read models: healthView reuses the shared health rows; proposeKeeps/restoreSnapshot are typed NOT_IMPLEMENTED; settings are live', async () => {
+test('read models: settings are live', async () => {
   const f = await makeFixture()
   try {
     f.setNow(BASE)
     await seedSkill(f, 'alpha')
     await seedUsage(f, 'alpha', { created_at: isoAgo(2), view_count: 1, last_viewed_at: isoAgo(2) })
     const curator = curatorOf(f)
-    const health = curator.healthView()
-    assert.equal(health.rows.length, 1)
-    assert.equal(health.rows[0]?.verdict, 'healthy')
-    assert.equal(health.unreadable.length, 0)
-    assert.equal(health.scan?.status, 'complete')
-    assert.equal(health.usageObserved, true)
-    const keeps = await curator.proposeKeeps()
-    assert.equal(keeps.ok, false)
-    assert.equal(keeps.code, 'NOT_IMPLEMENTED')
-    const snapshot = await curator.restoreSnapshot()
-    assert.equal(snapshot.ok, false)
-    assert.equal(snapshot.code, 'NOT_IMPLEMENTED')
     // Live config: archiveAfterDays below staleAfterDays is corrected once (with a warning recorded).
     f.config.curator = { staleAfterDays: 20, archiveAfterDays: 10 }
     const live = curator.settings()

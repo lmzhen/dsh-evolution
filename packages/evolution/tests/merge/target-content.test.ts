@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   bodyOf,
-  checkTargetContentPreserved,
   missingTargetOnly,
   normalizeContentText,
   targetOnlyBlocks,
@@ -113,18 +112,13 @@ test('normalization: whitespace/case reflow still counts as preserved; reworded 
   assert.deepEqual(missingTargetOnly(blocks, reflowed), [])
   // dropped heading + paragraph -> both missing, code TARGET_CONTENT_LOST
   const dropped = DRAFT_WITH_TARGET_ONLY.replace('## Target-only: rollout freeze\n\nNever deploy on Fridays without an approved change ticket.\n\n', '')
-  const lost = checkTargetContentPreserved({ targetContent: TARGET, sourceContents: [ALPHA, BETA], draftContent: dropped })
-  assert.equal(lost.ok, false)
-  assert.equal(!lost.ok ? lost.code : null, 'TARGET_CONTENT_LOST')
-  const missingNorm = (lost.ok ? [] : lost.missing).map((block) => block.normalized)
+  const missingNorm = missingTargetOnly(blocks, dropped).map((block) => block.normalized)
   assert.deepEqual(missingNorm, ['## target-only: rollout freeze', 'never deploy on fridays without an approved change ticket.'])
   // reworded paragraph -> only the paragraph is missing
   const reworded = DRAFT_WITH_TARGET_ONLY.replace('Never deploy on Fridays without an approved change ticket.', 'Deploy on Fridays when convenient.')
-  const lostParagraph = checkTargetContentPreserved({ targetContent: TARGET, sourceContents: [ALPHA, BETA], draftContent: reworded })
-  assert.equal(lostParagraph.ok, false)
-  assert.deepEqual((lostParagraph.ok ? [] : lostParagraph.missing).map((block) => block.kind), ['paragraph'])
+  assert.deepEqual(missingTargetOnly(blocks, reworded).map((block) => block.kind), ['paragraph'])
   // untouched target (no merge yet) preserves everything
-  assert.equal(checkTargetContentPreserved({ targetContent: TARGET, sourceContents: [ALPHA, BETA], draftContent: TARGET }).ok, true)
+  assert.deepEqual(missingTargetOnly(blocks, TARGET), [])
 })
 
 test('target-only is relative to the merge partners: content present in a partner is not required; when target is one of the pair only the other partner counts', () => {

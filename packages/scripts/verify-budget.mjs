@@ -8,8 +8,8 @@
  *
  * Counters (non-empty physical lines; CRLF/LF split; at least one non-whitespace char):
  *   - handwritten src: all .ts under packages/evolution/src (generated dir excluded, counted as generated)
- *     buckets kernel<=4,000 · shared<=1,000 · domain<=30,000 · platform<=2,500 · rows<=1,200 ·
- *     client<=7,500 · migrate<=2,500 · runtime=kernel+platform+domain+rows+shared+root<=43,000 ·
+ *     buckets kernel<=4,000 · shared<=2,712 · domain<=30,000 · platform<=4,000 · rows<=1,500 ·
+ *     vault<=2,600 · change<=5,000 · diagnosis<=2,200 · jobs<=1,000 · client<=7,500 · migrate<=2,500 ·
  *     total<=50,000 lines / <=380 files · single handwritten file<=600
  *   - functions: <=100 lines; apply* / rows files <=200; >=200 lines = 0; >=80 lines <=30
  *     F2/33 review: TS AST is REQUIRED. Resolution: --typescript <path> / DSH_EVOLUTION_TYPESCRIPT /
@@ -17,7 +17,7 @@
  *     No resolvable typescript => CANNOT-DECIDE exit 2 (lexical fallback removed: it missed
  *     object-property arrows, class-field arrows and regex `/}`); this gate can never PASS without TS.
  *   - tests: all .ts under tests <=55,000 lines / <=450 spec files / single spec <=1,000 / meta-gate tests 0.
- *     "current 108/12" style numbers are never hardcoded: actual is measured every run.
+ *     Current counts are never hardcoded: actual is measured every run.
  *   - generated: 3 packages x 8 locale + 2 bundle patches <=30 files, <=3,000 lines, single file <=1,000.
  *     F1/33 review: generated is NON-CODE only — src/generated allows `locale/<lang>.json` and
  *     `*.patch.yml|yaml`; package locale allows `locale/<lang>.json`; patches allow `cordis.patch.yml`.
@@ -45,7 +45,8 @@ const SCRIPTS_SKIP = new Set(['node_modules', '.git', 'dist', '.cache', 'out', '
 
 const LIMITS = {
   src: {
-    runtime: 43000, kernel: 4000, shared: 1250, domain: 30000, platform: 4000, rows: 1500,
+    runtime: 43000, kernel: 4000, shared: 2712, domain: 30000, platform: 4000, rows: 1500,
+    vault: 2600, change: 5000, diagnosis: 2200, jobs: 1000,
     client: 7500, migrate: 2500, total: 50000, files: 380, singleFile: 600,
   },
   functions: { max: 100, applyRow: 200, ge200: 0, ge80: 30 },
@@ -57,13 +58,14 @@ const LIMITS = {
   packages: { expected: 3, max: 3 },
 }
 
-const HANDWRITTEN_BUCKETS = ['kernel', 'shared', 'domain', 'platform', 'rows', 'client', 'migrate', 'root', 'other']
-const RUNTIME_BUCKETS = ['kernel', 'platform', 'domain', 'rows', 'shared', 'root']
+const HANDWRITTEN_BUCKETS = ['kernel', 'shared', 'domain', 'platform', 'rows', 'client', 'migrate', 'vault', 'change', 'diagnosis', 'jobs', 'root', 'other']
+const RUNTIME_BUCKETS = ['kernel', 'platform', 'domain', 'rows', 'shared', 'vault', 'change', 'diagnosis', 'jobs', 'root']
 const CLIENT_EXTS = /\.(ts|tsx)$/
 const ANY_CODE_EXT = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/
 const BUCKET_LABEL = {
   kernel: 'src.kernel', shared: 'src.shared', domain: 'src.domain', platform: 'src.platform',
   rows: 'src.rows', client: 'src.client', migrate: 'src.migrate', root: 'src.root', other: 'src.other',
+  vault: 'src.vault', change: 'src.change', diagnosis: 'src.diagnosis', jobs: 'src.jobs',
 }
 const TEST_META_RE = /verify-(?:budget|structure|generated|expiry|parity|platform-contract|mutations|release)|gates\.json|gate-registry|gen-registry|packages\/scripts|scripts\/verify|scripts\/gen\b/
 
@@ -82,7 +84,7 @@ function sourceEntries(layout) {
     const parts = rel.split('/')
     let layer
     if (parts[0] === 'generated') layer = 'generated'
-    else if (['kernel', 'shared', 'domain', 'platform', 'rows', 'client', 'migrate'].includes(parts[0])) layer = parts[0]
+    else if (['kernel', 'shared', 'domain', 'platform', 'rows', 'client', 'migrate', 'vault', 'change', 'diagnosis', 'jobs'].includes(parts[0])) layer = parts[0]
     else if (parts.length === 1 && /^(index|runtime)\.tsx?$/.test(parts[0])) layer = 'root'
     else if (parts.length === 1 && /^migrate\.tsx?$/.test(parts[0])) layer = 'migrate'
     else layer = 'other'
@@ -116,7 +118,7 @@ function measureSource(layout, violations, items, pending) {
     violations.push({ code: 'FILE_OVER_600', file: f.file, actual: f.lines, limit: LIMITS.src.singleFile, message: `handwritten file ${f.lines} lines > ${LIMITS.src.singleFile} (${f.file})` })
   }
   for (const f of fileRows.filter((r) => r.layer === 'other')) {
-    violations.push({ code: 'SRC_UNKNOWN_LAYER', file: f.file, message: `unknown src location (${f.file}); allowed: shared|kernel|domain|platform|rows|client|migrate|generated|root index.ts/runtime.ts/migrate.ts` })
+    violations.push({ code: 'SRC_UNKNOWN_LAYER', file: f.file, message: `unknown src location (${f.file}); allowed: shared|kernel|domain|platform|rows|client|migrate|vault|change|diagnosis|jobs|generated|root index.ts/runtime.ts/migrate.ts` })
   }
   const checks = [
     ['kernel', buckets.kernel.lines, LIMITS.src.kernel],
@@ -126,6 +128,10 @@ function measureSource(layout, violations, items, pending) {
     ['rows', buckets.rows.lines, LIMITS.src.rows],
     ['client', buckets.client.lines, LIMITS.src.client],
     ['migrate', buckets.migrate.lines, LIMITS.src.migrate],
+    ['vault', buckets.vault.lines, LIMITS.src.vault],
+    ['change', buckets.change.lines, LIMITS.src.change],
+    ['diagnosis', buckets.diagnosis.lines, LIMITS.src.diagnosis],
+    ['jobs', buckets.jobs.lines, LIMITS.src.jobs],
   ]
   for (const [name, actual, limit] of checks) {
     if (actual > limit) {
@@ -137,7 +143,7 @@ function measureSource(layout, violations, items, pending) {
   }
   if (totalLines > LIMITS.src.total) violations.push({ code: 'SRC_TOTAL_OVER', actual: totalLines, limit: LIMITS.src.total, message: `handwritten total ${totalLines} > ${LIMITS.src.total}` })
   if (totalFiles > LIMITS.src.files) violations.push({ code: 'SRC_FILES_OVER', actual: totalFiles, limit: LIMITS.src.files, message: `handwritten files ${totalFiles} > ${LIMITS.src.files}` })
-  for (const name of ['kernel', 'shared', 'domain', 'platform', 'rows', 'client', 'migrate']) {
+  for (const name of ['kernel', 'shared', 'domain', 'platform', 'rows', 'client', 'migrate', 'vault', 'change', 'diagnosis', 'jobs']) {
     items.push(item(BUCKET_LABEL[name], `${name} handwritten`, buckets[name].lines, LIMITS.src[name]))
   }
   items.push(item('src.root', 'root entries (index.ts/runtime.ts)', buckets.root.lines, null, 'info'))

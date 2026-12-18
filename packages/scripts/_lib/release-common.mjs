@@ -20,7 +20,7 @@ export { parseCli }
 // Canonical row plan re-exported from gate-common (single source; DCR-G5-1 renames the family
 // approval row to `evolution-approval` while keeping all=12/host=8).
 export { ALL_ROWS, HOST_ROWS, ROW_NAMES }
-export const RELEASE_VERSION = '0.70.1'
+export const RELEASE_VERSION = '0.71.0'
 export const RELEASE_SCOPE = '@lmzhen'
 export const BASE_NAME = '@lmzhen/dsh-evolution'
 export const FALLBACK_ENGINES = '^24.22.3 || >=26.4.0'
@@ -195,3 +195,4 @@ export function git(repo, args, opts = {}) {
   const err = (res.stderr ?? '').trim()
   return { ok: !res.error && res.status === 0, status: res.status, out, err: err || res.error?.message || '' }
 }
+

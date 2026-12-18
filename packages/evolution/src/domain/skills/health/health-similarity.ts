@@ -9,12 +9,13 @@
  * callers must not read an empty group list as "none".
  */
 import { sha256Hex } from '../../../shared/content.ts'
-
-/** Affinity level at which two bodies are treated as the same skill (old default, unchanged). */
-export const DEDUP_SIMILARITY_THRESHOLD = 0.95
-
-/** Default cap on two-name comparisons in {@link computeDedupGroups}. */
-export const DEDUP_MAX_PAIR_COMPARISONS = 250_000
+import {
+  affinity as e2Affinity,
+  vocabulary as e2Vocabulary,
+  prefixClusters as e2PrefixClusters,
+  DEDUP_MAX_PAIR_COMPARISONS,
+  DEDUP_SIMILARITY_THRESHOLD,
+} from '../../../diagnosis/skill-measure.ts'
 
 /** Result of the near-duplicate scan; `truncated` marks a budget-capped sweep. */
 export interface DedupScanResult {
@@ -33,15 +34,12 @@ export function contentIdentity(text: string): string {
 
 /** Comparable vocabulary: lowercase alphanumeric runs plus whole CJK runs (old `vocabulary`). */
 export function vocabulary(text: string): ReadonlySet<string> {
-  return new Set(normalizeText(text).split(/[^a-z0-9\u4e00-\u9fff]+/).filter(Boolean))
+  return e2Vocabulary(text)
 }
 
 /** Jaccard over two vocabulary sets; either side empty → 0. */
 export function affinity(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
-  if (a.size === 0 || b.size === 0) return 0
-  let intersection = 0
-  for (const token of a) if (b.has(token)) intersection += 1
-  return intersection / (a.size + b.size - intersection)
+  return e2Affinity(a, b)
 }
 
 /**
@@ -131,16 +129,5 @@ export function computeDedupGroups(input: {
  * @returns clusters with their members in input order.
  */
 export function computePrefixClusters(names: readonly string[]): Array<{ key: string; members: string[] }> {
-  const groups = new Map<string, string[]>()
-  for (const name of names) {
-    const key = name.toLowerCase().split(/[^a-z0-9]+/)[0]
-    if (!key) continue
-    const bucket = groups.get(key)
-    if (bucket) bucket.push(name)
-    else groups.set(key, [name])
-  }
-  return [...groups.entries()]
-    .filter(([, members]) => members.length >= 2)
-    .map(([key, members]) => ({ key, members }))
-    .sort((a, b) => b.members.length - a.members.length || a.key.localeCompare(b.key))
+  return e2PrefixClusters(names).map((cluster) => ({ key: cluster.key, members: [...cluster.members] }))
 }

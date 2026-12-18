@@ -274,7 +274,7 @@ function checkManifests(root, familyRoot, platformLine, add, cannotDecide) {
     if (m.publishConfig?.access !== 'public') add('MANIFEST_PUBLISH_ACCESS', `packages/${pkg}/package.json`, 'publishConfig.access must be "public"')
     if (m.type !== 'module') add('MANIFEST_TYPE', `packages/${pkg}/package.json`, 'type must be "module"')
     if (typeof m.license !== 'string' || m.license === '') add('MANIFEST_LICENSE', `packages/${pkg}/package.json`, 'license is required')
-    if (typeof m.version !== 'string' || !/^0\.70\.1(?:-[0-9A-Za-z.-]+)?$/.test(m.version)) add('MANIFEST_VERSION', `packages/${pkg}/package.json`, `family version must be 0.70.1 (1.x); got ${String(m.version)}`)
+  if (typeof m.version !== 'string' || !/^0\.71\.0(?:-[0-9A-Za-z.-]+)?$/.test(m.version)) add('MANIFEST_VERSION', `packages/${pkg}/package.json`, `family version must be 0.71.0 (1.x); got ${String(m.version)}`)
     if (out.familyVersion === null) out.familyVersion = m.version
     else if (m.version !== out.familyVersion) add('MANIFEST_VERSION', `packages/${pkg}/package.json`, `version ${String(m.version)} differs from ${String(out.familyVersion)} (the 3 packages ship one family version)`)
     const bundled = pkg !== 'evolution'
@@ -301,7 +301,7 @@ function checkManifests(root, familyRoot, platformLine, add, cannotDecide) {
     }
     // exports + main/types + files coverage
     const exp = m.exports ?? {}
-    const expectKeys = bundled ? ['.', './cordis.patch.yml', './locale/*.json', './package.json'] : ['.', './runtime', ...ROW_NAMES.map((n) => `./rows/${n}`), './client', './migrate', './locale/*.json', './package.json']
+    const expectKeys = bundled ? ['.', './cordis.patch.yml', './locale/*.json', './package.json'] : ['.', './runtime', ...ROW_NAMES.map((n) => `./rows/${n}`), './client', './migrate', './migrate-e2', './locale/*.json', './package.json']
     const keys = Object.keys(exp)
     for (const key of expectKeys) if (!(key in exp)) add('EXPORT_MISSING', `packages/${pkg}/package.json`, `exports["${key}"] is missing`)
     for (const key of keys) if (!expectKeys.includes(key)) add('EXPORT_EXTRA', `packages/${pkg}/package.json`, `exports["${key}"] is not in the 1.0 whitelist`)

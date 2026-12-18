@@ -10,13 +10,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { MemoryService } from '../../src/domain/memory/memory-service.ts'
+import { HistoryService } from '../../src/domain/history.ts'
 import { SkillService } from '../../src/domain/skills/skill-service.ts'
 import { SkillWriteService } from '../../src/domain/skills/skill-write-service.ts'
 import { domainHost } from '../../src/rows/row-kit.ts'
 import { apply, type RuntimeHostWithServices } from '../../src/rows/runtime.ts'
 import { API_LIMITS, API_ROUTES } from '../../src/shared/contract.ts'
 import { EvolutionError } from '../../src/shared/errors.ts'
-import type { RouteContextLike } from '../../src/platform/routes.ts'
 
 const ROOT = join(tmpdir(), 'evolution-g3-routes')
 interface Entry { options: { id: string; config?: Record<string, unknown> } }
@@ -94,8 +94,7 @@ async function seed(host: RuntimeHostWithServices, action: 'create' | 'update', 
 }
 const skillsOf = (host: RuntimeHostWithServices): SkillService => new SkillService(domainHost(host))
 function versions(host: RuntimeHostWithServices): Array<{ version: number; action: string }> {
-  const write = new SkillWriteService(domainHost(host))
-  return write.skills.versions('demo') as unknown as Array<{ version: number; action: string }>
+  return new HistoryService(host.home).versions({ skillId: 'demo' }) as unknown as Array<{ version: number; action: string }>
 }
 
 test('exact routes: registration shape, method/path, bounded body, malformed input, unknown op', async () => {
@@ -218,7 +217,7 @@ test('query ops over real G1b read models: params/doctor/diagnostics/overview/me
     const createVersion = all.find((entry) => entry.action === 'create')?.version
     const updateVersion = all.find((entry) => entry.action === 'update')?.version
     assert.ok(createVersion !== undefined && updateVersion !== undefined)
-    const history = dataOf<{ name: string; content: Array<{ v: number; action: string; actionKind: string; chars: number; undoable: boolean; charsDelta?: number }>; support: unknown[] }>(await query(ctx, 'history.versions', { name: 'demo' }))
+    const history = dataOf<{ name: string; content: Array<{ v: number; action: string; actionKind: string; chars: number; undoable: boolean; charsDelta?: number; current?: boolean }>; support: unknown[] }>(await query(ctx, 'history.versions', { name: 'demo' }))
     assert.equal(history.name, 'demo')
     assert.equal(history.support.length, 0)
     const createRow = history.content.find((row) => row.v === createVersion)
@@ -227,8 +226,20 @@ test('query ops over real G1b read models: params/doctor/diagnostics/overview/me
     assert.equal(updateRow?.actionKind, 'update')
     assert.ok(updateRow !== undefined && updateRow.chars > 0)
     assert.ok(updateRow?.charsDelta !== undefined)
+    assert.notEqual(createRow?.current, true)
+    assert.equal(updateRow?.current, true)
     assert.equal(errorOf(await query(ctx, 'history.versions', { name: 'missing' })).code, 'NOT_FOUND')
     assert.equal(errorOf(await query(ctx, 'history.versions', { name: '' })).code, 'BAD_REQUEST')
+    const supportWrite = await new SkillWriteService(domainHost(host)).execute({ args: { action: 'write_file', name: 'demo', file_path: 'references/a.md', file_content: 'A' }, actor: { type: 'user' }, origin: 'command' })
+    assert.equal(supportWrite.ok, true, JSON.stringify(supportWrite))
+    const mixed = dataOf<{ versions: Array<{ path: string; charsDelta?: number }> }>(await query(ctx, 'skills.detail', { name: 'demo' }))
+    const supportRow = mixed.versions.find((row) => row.path === 'skills/demo/references/a.md')
+    assert.ok(supportRow !== undefined)
+    assert.equal(supportRow.charsDelta, undefined)
+    const supportWriteTwo = await new SkillWriteService(domainHost(host)).execute({ args: { action: 'write_file', name: 'demo', file_path: 'references/b.md', file_content: 'B' }, actor: { type: 'user' }, origin: 'command' })
+    assert.equal(supportWriteTwo.ok, true, JSON.stringify(supportWriteTwo))
+    const afterSupport = dataOf<{ skills: Array<{ name: string; versions: number }> }>(await query(ctx, 'history.skills'))
+    assert.equal(afterSupport.skills.find((row) => row.name === 'demo')?.versions, 4)
 
     // history.body: v defaults to the latest content version; display drops frontmatter
     const latest = dataOf<{ v: number; display: string; chars: number; shown: number; total: number; truncated: boolean }>(await query(ctx, 'history.body', { name: 'demo' }))
@@ -347,11 +358,23 @@ test('approval flow over routes: staged undo → pending → preview → approve
     const cancelled = dataOf<{ status: string; message: string }>(await command(ctx, 'approval.cancel', { id: staged3.proposalId }))
     assert.equal(cancelled.status, 'cancelled')
 
-    // D5/D6: no executing claim / no restage in 1.0 → typed NOT_SUPPORTED / NOT_RESTAGEABLE (DCR-G3-3)
+    // stale restore: restage rebuilds the restore plan from current content and creates a new pending proposal
+    const stagedStale = dataOf<{ proposalId?: string }>(await command(ctx, 'history.undo', { name: 'demo', v: all.find((entry) => entry.action === 'update')!.version }))
+    approval.options.config = { enabled: false }
+    await seed(host, 'update', '---\nname: demo\ndescription: A demo skill\n---\n\n# Demo\n\nBody three.\n')
+    approval.options.config = { enabled: true, stageForeground: true }
+    assert.equal(errorOf(await command(ctx, 'approval.approve', { id: stagedStale.proposalId })).code, 'PROPOSAL_STALE')
+    const restaged = dataOf<{ status: string; proposalId?: string; restagedFrom?: string }>(await command(ctx, 'approval.restage', { id: stagedStale.proposalId }))
+    assert.equal(restaged.status, 'pending')
+    assert.ok(typeof restaged.proposalId === 'string' && restaged.proposalId !== stagedStale.proposalId)
+    assert.equal(restaged.restagedFrom, stagedStale.proposalId)
+    assert.ok(skillsOf(host).read('demo')?.includes('Body three.'))
+
+    // DCR-12: approval.release op retired; restage is a live op
     const release = errorOf(await command(ctx, 'approval.release', { id: 'any' }))
-    assert.equal(release.code, 'NOT_SUPPORTED')
-    assert.equal(release.params?.alternative, 'approval.reject')
-    assert.equal(errorOf(await command(ctx, 'approval.restage', { id: 'any' })).code, 'NOT_RESTAGEABLE')
+    assert.equal(release.code, 'UNKNOWN_OP')
+    assert.equal(errorOf(await command(ctx, 'approval.restage', { id: 'any' })).code, 'PROPOSAL_NOT_FOUND')
+    assert.equal(errorOf(await command(ctx, 'approval.restage', { id: staged3.proposalId })).code, 'PROPOSAL_NOT_PENDING')
     assert.equal(errorOf(await command(ctx, 'approval.approve', {})).code, 'BAD_REQUEST')
 
     // TTL: a staged proposal past evolution-approval.pendingTtlMs is flagged expired without the query writing,
@@ -361,9 +384,16 @@ test('approval flow over routes: staged undo → pending → preview → approve
     await new Promise((resolve) => setTimeout(resolve, 10))
     const expiredRows = dataOf<{ rows: Array<{ id: string; expired?: boolean; actions: string[] }> }>(await query(ctx, 'approval.pending'))
     const expiredRow = expiredRows.rows.find((entry) => entry.id === staged4.proposalId)
-    assert.ok(expiredRow !== undefined)
-    assert.equal(expiredRow.expired, true)
-    assert.deepEqual(expiredRow.actions, [])
+    assert.equal(expiredRow, undefined)
+    assert.equal(expiredRows.rows.length, 0)
+    const allExpired = dataOf<{ rows: Array<{ id: string; expired?: boolean; actions: string[] }> }>(await query(ctx, 'approval.pending', { status: 'all' }))
+    const listedExpired = allExpired.rows.find((entry) => entry.id === staged4.proposalId)
+    assert.equal(listedExpired?.expired, true)
+    assert.deepEqual(listedExpired?.actions, [])
+    const expiredPreview = dataOf<{ available: boolean; reason?: string; code?: string }>(await query(ctx, 'approval.preview', { id: staged4.proposalId }))
+    assert.equal(expiredPreview.available, false)
+    assert.equal(expiredPreview.reason, 'expired')
+    assert.equal(expiredPreview.code, 'PROPOSAL_EXPIRED')
     assert.equal(errorOf(await command(ctx, 'approval.approve', { id: staged4.proposalId })).code, 'PROPOSAL_EXPIRED')
     assert.equal(dataOf<{ rows: unknown[] }>(await query(ctx, 'approval.pending')).rows.length, 0)
   } finally { await teardown(ctx, dir) }
@@ -390,6 +420,18 @@ test('G1b write ops over routes: pin/unpin/archive/restore, undo input validatio
     const archived = dataOf<{ message: string; txId?: string }>(await command(ctx, 'skills.archive', { name: 'demo' }))
     assert.ok(typeof archived.message === 'string')
     assert.equal(skillsOf(host).read('demo'), null)
+    const archivedList = dataOf<{ skills: Array<{ name: string; archived?: boolean; state?: string; description: string; archivedAt?: number | null }> }>(await query(ctx, 'history.skills'))
+    const archivedRow = archivedList.skills.find((row) => row.name === 'demo')
+    assert.equal(archivedRow?.archived, true)
+    assert.equal(archivedRow?.state, 'archived')
+    assert.equal(archivedRow?.description, 'A demo skill')
+    assert.equal(typeof archivedRow?.archivedAt, 'number')
+    const archivedDetail = dataOf<{ state?: string; description: string; body: { display: string }; support: unknown[]; archivedAt?: number | null }>(await query(ctx, 'skills.detail', { name: 'demo' }))
+    assert.equal(archivedDetail.state, 'archived')
+    assert.equal(archivedDetail.description, 'A demo skill')
+    assert.ok(archivedDetail.body.display.includes('Body two.'))
+    assert.equal(archivedDetail.archivedAt, archivedRow?.archivedAt)
+    assert.equal(errorOf(await query(ctx, 'skills.detail', { name: 'missing' })).code, 'NOT_FOUND')
     assert.equal(errorOf(await command(ctx, 'skills.restore', { name: 'missing' })).code, 'ARCHIVE_MISSING')
     // P1 regression: the model `skill_manage delete` path writes a usage mirror state=archived.
     // A later restore must reset that mirror and `skills.detail` (live tree truth) must report active.
@@ -489,7 +531,7 @@ test('G3-backed ops: SERVICE_UNAVAILABLE without services; fake services exercis
     // curator: view + run/pause/suppress/unsuppress delegations and typed refusals
     const curatorCalls: unknown[] = []
     ctx.services.set('evolutionCurator', {
-      status: () => ({ paused: false, runs: 2 }),
+      status: () => ({ paused: false, runs: 2 }), scan: () => ({ staleCandidates: ['old'], archiveCandidates: ['dead'], wouldReactivate: [] }),
       suppressed: () => ({ names: ['x'], version: 1 }),
       run: (input: unknown) => { curatorCalls.push(input); return { ok: true, message: 'ran' } },
       pause: (paused: boolean) => { curatorCalls.push({ paused }); return { ok: true, message: paused ? 'paused' : 'resumed' } },
@@ -498,6 +540,8 @@ test('G3-backed ops: SERVICE_UNAVAILABLE without services; fake services exercis
     })
     const curatorView = dataOf<{ status: { runs: number }; suppressed: { names: string[] } }>(await query(ctx, 'curator.view'))
     assert.equal(curatorView.status.runs, 2)
+    assert.equal(curatorView.status.plan.length, 2)
+    assert.deepEqual(curatorView.status.lifecycle, [{ name: 'old', state: 'stale' }, { name: 'dead', state: 'archived' }])
     assert.deepEqual(curatorView.suppressed.names, ['x'])
     assert.deepEqual(dataOf<{ message: string }>(await command(ctx, 'curator.run', {})), { ok: true, message: 'ran' })
     assert.deepEqual(curatorCalls[0], { ignoreGates: true })
@@ -518,12 +562,13 @@ test('G3-backed ops: SERVICE_UNAVAILABLE without services; fake services exercis
 
     // maintenance: view + run/cancel/handoff (typed NO_LIVE_SESSION / NOT_FOUND)
     const maintCalls: unknown[] = []
+    let reachabilityCalls = 0
     let handoffMode: 'ok' | 'no-live' = 'ok'
     ctx.services.set('evolutionMaintenance', {
       status: () => ({ runId: 'r1', status: 'succeeded' }),
       report: () => ({ runId: 'r1', report: '# body' }),
-      facts: () => ({ ok: true, detail: [] }),
-      reachability: () => ({ ok: true }),
+      facts: () => ({ ok: true, detail: [], reachability: { readings: [] } }),
+      reachability: () => { reachabilityCalls += 1; return { ok: true } },
       run: (input: unknown) => { maintCalls.push(input); return { ok: true, message: 'done' } },
       cancel: () => ({ ok: true, message: 'cancelled' }),
       handoff: () => handoffMode === 'ok' ? { ok: true, message: 'handoff ready', prompt: 'PROMPT', runId: 'r1' } : { ok: false, code: 'NO_LIVE_SESSION', message: 'no live session' },
@@ -531,6 +576,7 @@ test('G3-backed ops: SERVICE_UNAVAILABLE without services; fake services exercis
     const maintView = dataOf<{ status: { status: string }; report: { report: string }; facts: unknown; reachability: unknown }>(await query(ctx, 'maintenance.view'))
     assert.equal(maintView.status.status, 'succeeded')
     assert.equal(maintView.report.report, '# body')
+    assert.equal(reachabilityCalls, 0, 'maintenance.view reuses facts.reachability instead of rescanning')
     assert.equal(dataOf<{ message: string }>(await command(ctx, 'maintenance.run', { mode: 'facts', timeoutMs: 500 })).message, 'done')
     assert.deepEqual(maintCalls[0], { factsOnly: true, timeoutMs: 500 })
     assert.equal(dataOf<{ message: string }>(await command(ctx, 'maintenance.cancel', { runId: 'r1' })).message, 'cancelled')
@@ -538,5 +584,17 @@ test('G3-backed ops: SERVICE_UNAVAILABLE without services; fake services exercis
     handoffMode = 'no-live'
     assert.equal(errorOf(await command(ctx, 'maintenance.handoff', { runId: 'r1' })).code, 'NO_LIVE_SESSION')
     assert.equal(errorOf(await command(ctx, 'maintenance.run', { mode: 'bogus' })).code, 'BAD_REQUEST')
+    // skillHealth.rows: one assessHealth call supplies both rows and scan (no second full rows pass)
+    let assessCalls = 0
+    let rowsCalls = 0
+    ctx.services.set('evolutionSkillHealth', {
+      rows: () => { rowsCalls += 1; return [{ name: 'second-pass', verdict: 'healthy' }] },
+      assessHealth: () => { assessCalls += 1; return { rows: [{ name: 'single-pass', verdict: 'healthy' }], scan: { status: 'complete' } } },
+    })
+    const healthRows = dataOf<{ rows: Array<{ name: string }>; scan: { status: string } }>(await query(ctx, 'skillHealth.rows', {}))
+    assert.equal(assessCalls, 1)
+    assert.equal(rowsCalls, 0)
+    assert.equal(healthRows.rows[0]?.name, 'single-pass')
+    assert.equal(healthRows.scan.status, 'complete')
   } finally { await teardown(ctx, dir) }
 })

@@ -34,7 +34,7 @@ class EvolutionError extends Error {
 `HOME_NOT_MIGRATED`、`MIGRATION_REQUIRED`、`MIGRATION_STAGING_INVALID`、`HOME_DB_FOREIGN`、`HOME_DB_CORRUPT`、`HOME_SCHEMA_NEWER`、`HOME_SCHEMA_MIGRATION_FAILED`、`HOME_ROOT_UNRESOLVED`、`HOME_ALREADY_OPEN`、`HOME_CLOSED`、`HOME_BUSY`、`HOME_LOCK_FAILED`、`HOME_DIRTY_UNRESOLVED`、`HOME_DIRTY_CORRUPT`。
 
 - `HOME_NOT_MIGRATED` / `MIGRATION_REQUIRED`：旧 home 未迁移，或迁移停在 `ready` 需要 `--resume`；`MIGRATION_STAGING_INVALID` 也用于 ACTIVATE 被篡改/缺项/越界（带 `failClosed:true`）。
-- `HOME_DB_FOREIGN`：`home.db` 的 `application_id` 不是本应用；`HOME_SCHEMA_NEWER`：schema 版本更高；`HOME_DB_CORRUPT`：打开/完整性失败。
+- 旧 `HOME_DB_*` 错误保留为迁移/旧表面映射；当前 E2 Vault 对应 `VAULT_FOREIGN`（application_id 不匹配）、`VAULT_SCHEMA_NEWER`（user_version 更高）、`VAULT_CORRUPT`（打开/完整性/schema/对象失败）。
 - `HOME_BUSY`：拿锁超时（另一进程持锁/旧进程未退）；可重试。`HOME_LOCK_FAILED`：锁获取/释放失败；提交后释放失败不推翻已提交事务，改报 `LOCK_RELEASE_FAILED` 警告。
 - `HOME_ROOT_UNRESOLVED`：根缺失/非法/重叠/保留名等，启动 fail-closed；`params.reason` 给细因（`missing`/`reserved-name`/`overlap`/`memory-inside-home` 等）。
 - `HOME_DIRTY_UNRESOLVED` / `HOME_DIRTY_CORRUPT`：heal 后仍有 dirty，或 dirty 记录本身损坏；写前检查拒绝继续。
@@ -72,7 +72,7 @@ class EvolutionError extends Error {
 
 | 码 | 含义/触发 |
 |---|---|
-| `HOME_NOT_MIGRATED` | 旧 home 数据存在但未迁移到 1.0；先运行 `migrate home` |
+| `HOME_NOT_MIGRATED` | 旧 home 数据存在但未迁移到 E2 Vault；先运行 `evolve-migrate plan` |
 | `MIGRATION_REQUIRED` | 需要迁移或迁移未完成（如 `state=ready` 需 `--resume`） |
 | `MIGRATION_STAGING_INVALID` | staging/ACTIVATE 校验失败（篡改、缺项、越界、sha/rev 不符）；`failClosed:true` |
 | `HOME_DB_FOREIGN` | `home.db` 的 `application_id` 不是本应用 |
@@ -151,17 +151,17 @@ class EvolutionError extends Error {
 | `CONFIG_INVALID` | 读取到的配置值类型/形状非法（服务层回退/报错） |
 | `NOOP` | 操作语义上无变化；部分入口以成功文本返回“无需/无变化”，不写事务 |
 
-常见处置：`READ_REQUIRED`/`STALE` → 先读当前内容再写（`/evolution skills refresh` 可同步外部改动）；`HOME_BUSY` → 确认旧进程退出后重试，不要删他人锁；`PROTECTED` → 检查 pin/保护名单/bundled 标记；`THREAT_BLOCKED` → 改内容或检查豁免标签（`review.analyzers.threat.threatExemptLabels`）；`PROPOSAL_STALE` → 让模型/命令重新生成待批；`UNDO_UNAVAILABLE` → 版本已超窗口，改用备份；`MEMORY_PROVIDER_UNAVAILABLE` → 只支持 `files`；`NOT_IMPLEMENTED`/`NOT_SUPPORTED` → 见 [features.md](features.md#尚未接通的功能)。
+常见处置：`READ_REQUIRED`/`STALE` → 先读当前内容再写（`/evolution skills refresh` 可同步外部改动）；`HOME_BUSY` → 确认旧进程退出后重试，不要删他人锁；`PROTECTED` → 检查 pin/保护名单/bundled 标记；`THREAT_BLOCKED` → 改内容或检查豁免标签（`review.analyzers.threat.threatExemptLabels`）；`PROPOSAL_STALE` → 让模型/命令重新生成待批；`UNDO_UNAVAILABLE` → 版本已超窗口，改用备份；`MEMORY_PROVIDER_UNAVAILABLE` → 只支持 `files`；`NOT_IMPLEMENTED`/`NOT_SUPPORTED` → 见 [features.md](features.md#能力边界与明确结果)。
 
 ## API 错误码（`API_ERROR_CODES`，14 个）
 
-`BAD_REQUEST`、`UNKNOWN_OP`、`UNKNOWN_GROUP`、`NOT_FOUND`、`METHOD_NOT_ALLOWED`、`PAYLOAD_TOO_LARGE`、`SERVICE_UNAVAILABLE`、`NOT_IMPLEMENTED`、`NOT_SUPPORTED`、`NOT_RESTAGEABLE`、`SESSION_REQUIRED`、`NO_LIVE_SESSION`、`VALIDATION_FAILED`、`INTERNAL_ERROR`。
+`BAD_REQUEST`、`UNKNOWN_OP`、`UNKNOWN_GROUP`、`NOT_FOUND`、`METHOD_NOT_ALLOWED`、`PAYLOAD_TOO_LARGE`、`SERVICE_UNAVAILABLE`、`NOT_IMPLEMENTED`、`NOT_SUPPORTED`、`SESSION_REQUIRED`、`NO_LIVE_SESSION`、`VALIDATION_FAILED`、`INTERNAL_ERROR` 由 op/路由层直接产生（`NOT_RESTAGEABLE` 已按 DCR-12 移除）。
 
 - `NOT_IMPLEMENTED`：入口存在但依赖端口/机制未实现（`learn`、`review`、`offload`、`condense`、`propose`、`restore`、keep/整树恢复）。
 - `NOT_SUPPORTED`：旧机制被删除且不做等价实现（`approval.release`、`migrate.state` shim）。
-- `NOT_RESTAGEABLE`：旧 restage 重放语义已删除（`approval.restage`）。
+- `NOT_RESTAGEABLE`：已按 DCR-12 移除（`approval.restage` 一并退役）。
 - `SESSION_REQUIRED`：命令需要会话上下文（`/graph edit|delete`、`merge approve/reject/pair`）；`NO_LIVE_SESSION`：模型/子代理任务缺 live parent（typed 结果里也以 `NEEDS_LIVE_SESSION` 文本/服务码出现，路由层未知服务码归 `VALIDATION_FAILED`）。
-- `SERVICE_UNAVAILABLE`：行/服务未挂载或已关闭（如 `/skill-domain generate`、`/evolution replay` 关闭、`/graph` 关闭、snapshot 缺失）。
+- `SERVICE_UNAVAILABLE`：行/服务未挂载或已关闭（如 `/evolution replay` 关闭、`/graph` 关闭、snapshot 缺失）。
 - `UNKNOWN_GROUP`：`/evolution params --group` 或 `params.view` 传了不存在的分组；`params.groups` 给出合法列表。
 - `UNKNOWN_OP`：路由收到未声明的 op；`BAD_REQUEST` 覆盖形状/参数/枚举/互斥（`field`、`reason`）。
 - `UNSUPPORTED`/`REMOVED` 只出现在旧错误映射的说明里，不是 1.0 运行时错误码。
@@ -213,9 +213,9 @@ class EvolutionError extends Error {
 | E-301 | `SERVICE_UNAVAILABLE` | approval 服务/行不可用 |
 | E-302 | `SERVICE_UNAVAILABLE` | curator 服务/行不可用 |
 | E-303 | `SERVICE_UNAVAILABLE` | replay/分析器不可用 |
-| E-304 | `NOT_SUPPORTED` | approval release/restage 已移除（Proposal decide 取代 lease） |
+| E-304 | `NOT_SUPPORTED` | approval release/restage 已按 DCR-12 移除（Proposal decide 取代 lease） |
 | E-305 | `SESSION_REQUIRED` | 无 live session/agent（模型任务也见 `NO_LIVE_SESSION`） |
-| E-306 | `NOT_RESTAGEABLE` | 前台暂存写入不可重放 |
+| E-306 | `NOT_RESTAGEABLE` | 旧 restage 重放语义已按 DCR-12 退役，不再产生 |
 | E-307 | `SERVICE_UNAVAILABLE` | 设置/configForms 不可用 |
 | E-308 | `UNKNOWN_GROUP` | 未知 `/evolution params` 分组 |
 | E-309、E-310、E-313、E-314、E-317、E-318、E-319、E-320、E-321、E-322、E-326 | `REMOVED` | 旧命令面错误，1.0 无对应 |
@@ -241,7 +241,7 @@ class EvolutionError extends Error {
 | 计划超大小/未知 kind/缺 handler | `PLAN_TOO_LARGE` / `PLAN_KIND_UNKNOWN` / `PLAN_HANDLER_MISSING` / `PLAN_KIND_DISABLED` |
 | 版本被保留策略裁掉 | `UNDO_UNAVAILABLE`（版本不在窗口，不是静默 noop） |
 
-待批状态机：`pending → applied | rejected | cancelled | stale`。没有 `approved`/`executing` 中间态；`release`/`restage` 的旧语义分别由 `NOT_SUPPORTED`/`NOT_RESTAGEABLE` 明确拒绝。`approval.preview` 在待批 `available:false` 时给 `reason` 与可选 `code`（`PROPOSAL_STALE`/`PROPOSAL_NOT_PENDING`）。
+待批状态机：`pending → applied | rejected | cancelled | stale`。没有 `approved`/`executing` 中间态；`release`/`restage` 已按 DCR-12 退役（命令/op 与错误码不再存在）。`approval.preview` 在待批 `available:false` 时给 `reason` 与可选 `code`（`PROPOSAL_STALE`/`PROPOSAL_EXPIRED`/`PLAN_NOT_APPLICABLE`）。
 
 ## Confirm 与审批的错误边界
 
@@ -267,5 +267,5 @@ class EvolutionError extends Error {
 1. `/evolution doctor --json`：看 facts（home/dirty/migration/lock/capabilities/services）与 runtime（rows/commands/routes/services/diagnostics/host）；`lock`/`host` 为 `unknown` 是诚实输出，不是故障。
 2. `/evolution params`：核对实际 key 与来源（`row`/`default`/`unregistered`）；配置键名不匹配时这里最容易看出。
 3. `/evolution pending --detail` 与 `approval.preview`：确认待批是否过期/不可应用/基线已变。
-4. 迁移：`migrate home --dry-run --json` 看 `unresolved`/`conflicts`/`unmapped`/`migrationNotes`；`migrate verify` 看逐项 PASS/FAIL。
-5. 诊断条目只存在内存；需要保留现场时用 `--json` 落文件（`--report` 或重定向），不要手工改 `home.db`。
+4. 迁移：`evolve-migrate plan` 查看源报告；`evolve-migrate verify --root <vault-root>` 核对 staging/active Vault。
+5. 诊断条目只存在内存；需要保留现场时用 `--json` 落文件（`--report` 或重定向），不要手工改 Vault `state.db` 或旧 `home.db`。

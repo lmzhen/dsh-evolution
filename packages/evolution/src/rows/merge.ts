@@ -1,40 +1,45 @@
 /**
- * `merge` capability row (all + host): assembles the real `MergeService` over the runtime host
- * and registers the model-facing `merge_stage` tool. No business logic lives here — candidates,
- * target policy, authoring inputs/stage, plan build/validation, apply/undo and read models are
- * `domain/merge/**`; the row only wires the service + tool (through the structural Cordis
- * context, since rows may not import platform packages) and disposes the in-memory stage
- * registry with the row.
- *
- * Authoring needs a live parent session to run the authoring child that calls `merge_stage`;
- * this row wires no live-parent author port, so `runAuthoring` returns a typed
- * `NEEDS_LIVE_SESSION` instead of faking a model/author (10 §6.6). `evolutionMerge` exposes the
- * command/route service surface (`run`, `view`, `rows`, `body`, `history`, `decision`).
+ * `merge` capability row (all + host): assembles the real `MergeService` over the runtime host.
+ * DCR-12 retires the model-facing `merge_stage` tool; merge authoring moves to a live-session
+ * Job + Proposal. The service and its stage registry remain internally until G8 replaces the
+ * authoring path.
  */
 import { MergeService } from '../domain/merge/service.ts'
-import { createMergeStageTool } from '../domain/merge/stage-tool.ts'
-import { domainHost, registerToolSafely, runtimeOf, type RowContext } from './row-kit.ts'
+import { JobManager } from '../jobs/manager.ts'
+import { createMergeJobAuthorPort, legacyActorFromJob, legacyOriginFromJob } from '../jobs/merge-author-port.ts'
+import { EvolutionError } from '../shared/errors.ts'
+import { createPlatformSubagentJobPort } from '../jobs/subagent-jobs.ts'
+import { createMergeAuxModelPort } from '../platform/merge-aux.ts'
+import { domainHost, runtimeOf, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-merge'
 export const inject = ['evolution']
 export { mergeConfig as Config } from '../platform/config-schema.ts'
 
-interface ToolsLike {
-  register(tool: unknown): (() => void) | void
-}
-
 export function apply(ctx: RowContext): void {
   const host = runtimeOf(ctx)
-  const service = new MergeService(domainHost(host))
-  ctx.provide('evolutionMerge', service)
-  ctx.effect?.(() => () => service.dispose())
-  ctx.inject?.(['tools'], (scope) => {
-    const tools = scope.get('tools') as ToolsLike | undefined
-    if (tools === undefined || typeof tools.register !== 'function') return
-    const tool = createMergeStageTool({
-      registry: service.stages,
-      diagnose: (exec) => service.stages.snapshot(exec),
+  const subagent = createPlatformSubagentJobPort((name) => ctx.get(name))
+  let jobs: JobManager | undefined
+  let service: MergeService
+  if (subagent !== undefined) {
+    jobs = new JobManager({
+      subagent,
+      ...(host.jobStore === undefined ? {} : { store: host.jobStore }),
+      proposals: {
+        async stageMergeDraft(draft) {
+          const run = jobs?.get(draft.runId)
+          if (run === undefined || run === null) throw new EvolutionError('RUN_NOT_FOUND', { runId: draft.runId })
+          return service.stageMergeJobDraft(draft, legacyActorFromJob(run.actor), legacyOriginFromJob(run.origin))
+        },
+      },
     })
-    registerToolSafely(scope, host.diagnostics, 'merge_stage', () => tool, (registered) => tools.register(registered))
+  }
+  const jobAuthor = jobs === undefined ? undefined : createMergeJobAuthorPort(jobs)
+  const author = jobAuthor
+  const auxModel = createMergeAuxModelPort(host.config, ctx.get('llm'))
+  service = new MergeService(domainHost(host), {
+    ...(author === undefined ? {} : { author }),
+    ...(auxModel === undefined ? {} : { auxModel }),
   })
+  ctx.provide('evolutionMerge', service)
 }

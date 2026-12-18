@@ -23,7 +23,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {
-  BASE_EXPORTS, BASE_NAME, FALLBACK_ENGINES, LOCALES, PACKAGES, PACKAGE_NAMES,
+  BASE_EXPORTS, BASE_NAME, LOCALES, PACKAGES, PACKAGE_NAMES,
   RELEASE_SCOPE, RELEASE_VERSION, expectedEngines, expectedTarballName, finish, globRe, isHex64,
   isOldFamilyName, isPlainObject, listTarballs, normSha, parseCli, readJsonFile, readPlatformLine,
   resolveDist, sha256File, tarExtract, tarList, withTempDir,
@@ -36,7 +36,7 @@ const EXPORTS_BY_KIND = {
   bundle: ['.', './cordis.patch.yml', './locale/*.json', './package.json'],
 }
 const FILES_BY_KIND = {
-  base: ['README.md', 'lib/*.js', 'lib/rows/*.js', 'lib/types/**/*.d.ts', 'locale/*.json'],
+  base: ['README.md', 'lib/*.js', 'lib/migrate/*.js', 'lib/rows/*.js', 'lib/types/**/*.d.ts', 'locale/*.json'],
   bundle: ['README.md', 'lib/*.js', 'lib/types/**/*.d.ts', 'cordis.patch.yml', 'locale/*.json'],
 }
 

@@ -2,7 +2,6 @@
  * Marker/protection projection and decision matrix (28 §4.2; DCR-G1b-05/06).
  * Reads only DB paths via HomeReader (transaction-consistent); fail-closed on read failure.
  */
-import { EvolutionError } from '../../shared/errors.ts'
 import type { HomeReader } from '../../kernel/read.ts'
 
 export interface ProtectionState {
@@ -27,13 +26,6 @@ export interface ProtectionContext {
   protectedSkillNames?: readonly string[]
   allowBundled?: boolean
 }
-
-const MARKER_FILES: Array<[keyof Pick<ProtectionState, 'bundled' | 'hubInstalled' | 'pinned' | 'managed'>, string]> = [
-  ['bundled', '.bundled'],
-  ['hubInstalled', '.hub-installed'],
-  ['pinned', '.pinned'],
-  ['managed', '.hermes-managed'],
-]
 
 /** Read the four marker states for a skill from DB (deleted markers absent; any failure unknown). */
 export function readProtection(reader: Pick<HomeReader, 'listPaths'>, skillId: string): Protection {
@@ -83,23 +75,4 @@ export function protectionDecision(state: Protection, action: ProtectionAction, 
     return null
   }
   return 'unknown-action'
-}
-
-/** Fail-closed assertion: throws PROTECTED {skillId, reason} on denial. */
-export function assertProtection(state: Protection, action: ProtectionAction, ctx: ProtectionContext, skillId: string): void {
-  const reason = protectionDecision(state, action, ctx, skillId)
-  if (reason !== null) throw new EvolutionError('PROTECTED', { skillId, reason, action })
-}
-
-/** True when the skill is managed by the family (`.hermes-managed` marker). */
-export function isManaged(reader: Pick<HomeReader, 'listPaths'>, skillId: string): boolean {
-  const p = readProtection(reader, skillId)
-  return p.known && p.managed
-}
-
-/** Marker names for diagnostics/tests; single source of marker semantics. */
-export function markerNameFor(kind: 'bundled' | 'hubInstalled' | 'pinned' | 'managed'): string {
-  const found = MARKER_FILES.find(([k]) => k === kind)
-  if (!found) throw new EvolutionError('PLAN_INVALID', { reason: 'marker-kind', kind })
-  return found[1]
 }

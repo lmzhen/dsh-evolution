@@ -8,14 +8,14 @@
  * provides the reusable checks they (and the service gates) call.
  */
 import { EvolutionError } from '../../shared/errors.ts'
-import type { Actor, ContentOp, InputRef, TxPlan } from '../../kernel/plan.ts'
+import type { Actor, ContentOp, FileChange, InputRef, TxPlan } from '../../kernel/plan.ts'
 import type { ContentRecord, HomeReader } from '../../kernel/read.ts'
-import type { ReadEvidenceView } from '../../kernel/home.ts'
+import type { HomeKernel, ReadEvidenceView } from '../../kernel/home.ts'
 import type { ConfigPort, DiagnosticsSink } from '../policy/ports.ts'
 import type { ConfirmSettings } from '../policy/confirm.ts'
 import { normalizeConfirmMode, normalizeTimeoutSeconds } from '../policy/confirm.ts'
 import { isModelActor, requireEvidence, supportResource, memoryResource, skillResource, skillPath, supportPath } from '../policy/read-ledger.ts'
-import { protectionDecision, readProtection, type ProtectionAction, type ProtectionContext } from '../policy/protection.ts'
+import { protectionDecision, readProtection, type ProtectionContext } from '../policy/protection.ts'
 import { evaluateThreat, scanContentThreats } from '../policy/threat.ts'
 import { renderSkillDoc, skillMdOnDisk, validateSkillFrontmatter, exceedsContentLimit, shrinksOverLimit, type SkillLimits } from './skill-doc.ts'
 import { validateSupportPath } from './skill-identity.ts'
@@ -126,9 +126,6 @@ export function readProtectedSkillNames(config: ConfigPort | undefined): string[
 export function readFeedbackEnabled(config: ConfigPort | undefined): boolean {
   return cfgBool(config, 'review.analyzers.feedback.enabled', WRITE_CONFIG_DEFAULTS['review.analyzers.feedback.enabled'])
 }
-
-/** Memory budgets live in memory-model (single source); re-exported for write-policy. */
-export { readMemoryLimits } from '../memory/memory-model.ts'
 
 export interface ApprovalSettings {
   enabled: boolean
@@ -260,23 +257,7 @@ export function evidenceCheck(v: WriteValidation, resource: string, currentHash:
   requireEvidence({ resource, currentHash, planHash, action, actor: v.actor, view: v.evidence })
 }
 
-export function protectionContext(v: WriteValidation, allowBundled = false): ProtectionContext {
-  return {
-    foreground: isForegroundOrigin(v.origin),
-    backgroundReview: isBackgroundReviewOrigin(v.origin),
-    actorType: v.actor.type,
-    protectedSkillNames: readProtectedSkillNames(v.config),
-    ...(allowBundled ? { allowBundled: true } : {}),
-  }
-}
-
 /** Protection matrix check against the CURRENT markers (never a plan snapshot; fail-closed on unknown). */
-export function verifyProtection(v: WriteValidation, skillId: string, action: ProtectionAction, allowBundled = false): void {
-  const state = readProtection(v.reader, skillId)
-  const reason = protectionDecision(state, action, protectionContext(v, allowBundled), skillId)
-  if (reason !== null) throw new EvolutionError('PROTECTED', { skillId, reason, action })
-}
-
 /**
  * Pin/unpin protection check usable by builders before their noop branch: a
  * background-review pin request must be refused even when the skill is already
@@ -376,12 +357,12 @@ export function assertSkillWriteContent(
 }
 
 /** Validate the support path shape (throws `SKILL_INVALID` with the codec's diagnostic). */
+/** Validate one support write op: path rules, byte/char budget, threat scan; stores text as-is. */
 export function requireSupportRel(rel: string): void {
   const issue = validateSupportPath(rel)
   if (issue !== null) throw new EvolutionError('SKILL_INVALID', { reason: 'support-path', path: rel, message: issue })
 }
 
-/** Validate one support write op: path rules, byte/char budget, threat scan; stores text as-is. */
 export function assertSupportWriteContent(v: WriteValidation, op: ContentOp, skillId: string, rel: string, current: CurrentContent): string {
   if (op.op !== 'write' || op.path !== supportPath(skillId, rel) || op.pathKind !== 'support') throw planInvalid('support-path', { path: op.path, skillId })
   requireSupportRel(rel)
@@ -450,20 +431,6 @@ export function compareDerivedOps(v: WriteValidation, expected: readonly Expecte
 /* Events                                                              */
 /* ------------------------------------------------------------------ */
 
-export function requireSkillChanged(v: WriteValidation, skillId: string, actions: readonly string[], opts: { path?: string | undefined; hash?: string | undefined } = {}): void {
-  const ok = v.plan.events.some((e) => e.type === 'skill.changed'
-    && e.payload.skillId === skillId
-    && typeof e.payload.action === 'string' && actions.includes(e.payload.action)
-    && (opts.path === undefined || e.payload.path === opts.path)
-    && (opts.hash === undefined || e.payload.hash === opts.hash))
-  if (!ok) throw planInvalid('skill-event-required', { skillId, actions, ...(opts.path === undefined ? {} : { path: opts.path }) })
-}
-
-export function requireMemoryChanged(v: WriteValidation, path: string): void {
-  const ok = v.plan.events.some((e) => e.type === 'memory.changed' && e.payload.path === path)
-  if (!ok) throw planInvalid('memory-event-required', { path })
-}
-
 /* ------------------------------------------------------------------ */
 /* Write-observed self evidence (model actors only; 28 §5.1-4)         */
 /* ------------------------------------------------------------------ */
@@ -511,4 +478,19 @@ export function observeWrites(
 export function assertGraphemeBudget(value: string, limit: number, field: string): void {
   const chars = graphemeCount(value.trim())
   if (chars > limit) throw new EvolutionError('BUDGET_EXCEEDED', { field, limit, value: chars, unit: 'graphemes' })
+}
+
+/** Record write-observed evidence for a model actor from an apply receipt's file changes. */
+export function observeWriteOutcome(home: Pick<HomeKernel, 'evidence'>, actor: Actor, files: readonly FileChange[], at: number): void {
+  const writes: ObservedWrite[] = []
+  for (const f of files) if (f.op === 'write' && f.afterHash !== null) writes.push({ path: f.path, hash: f.afterHash })
+  observeWrites(home.evidence, actor, writes, at)
+}
+
+/** Record write-observed evidence for a model actor from a committed tx's write ops (decide replay). */
+export function observeTxWrites(home: Pick<HomeKernel, 'evidence' | 'read'>, actor: Actor, txId: string, at: number): void {
+  const ops = home.read((reader) => reader.listTxOps(txId))
+  const writes: ObservedWrite[] = []
+  for (const op of ops) if (op.op === 'write' && op.afterHash !== null) writes.push({ path: op.path, hash: op.afterHash })
+  observeWrites(home.evidence, actor, writes, at)
 }

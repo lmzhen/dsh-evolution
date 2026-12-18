@@ -11,8 +11,6 @@
 import { graphemeCount, measureUnit, truncateGraphemes } from '../../text-metrics.ts'
 import {
   DESCRIPTION_PREVIEW_GRAPHEMES,
-  HEALTH_STAMP_RE,
-  MIN_STAMP_BODY_CHARS,
   PROBE_SIGNALS,
   type DriftSkillSnapshot,
   type ProbeResult,
@@ -26,6 +24,7 @@ import {
   retirementReport,
 } from './health-signals.ts'
 import { computeDedupGroups, computePrefixClusters } from './health-similarity.ts'
+import { HEALTH_STAMP_RE, MIN_STAMP_BODY_CHARS } from '../../../diagnosis/skill-measure.ts'
 
 /** Optional budget override so truncation handling is testable without a 700-skill library. */
 export interface ProbeOptions {

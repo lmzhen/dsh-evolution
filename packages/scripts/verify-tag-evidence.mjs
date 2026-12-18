@@ -3,7 +3,7 @@
  * G10 verify-tag-evidence — the release tag binds to the commit that was actually measured
  * (18 §3.1 / §10, 10 §6.12, DCR-BUILD-06).
  *
- * Inputs: `--repo <dir>` (default `--root`), `--tag <tag>` (default `v0.70.1`), `--receipt <json>`
+ * Inputs: `--repo <dir>` (default `--root`), `--tag <tag>` (default `v0.71.0`), `--receipt <json>`
  * (default: <dist>/review-receipt.json, <root>/dist/, <root>/evidence/, <root>/), `--readings
  * <json>` (default: same lookup for host-readings.json), `--dist <dir>` for default discovery.
  *
@@ -20,7 +20,7 @@
  *     => FAIL; receipt.tag / readings.tag (when present) must equal `--tag`.
  *
  * Exit: 0 pass · 1 violation · 2 cannot-decide (tag/receipt/readings missing or non-git tree) · 3 contract.
- * Usage: node packages/scripts/verify-tag-evidence.mjs [--root <tree>] [--repo <dir>] [--tag v0.70.1]
+ * Usage: node packages/scripts/verify-tag-evidence.mjs [--root <tree>] [--repo <dir>] [--tag v0.71.0]
  *        [--receipt <json>] [--readings <json>] [--dist <dir>] [--json] [--json-out <path>]
  */
 import { existsSync } from 'node:fs'
@@ -29,7 +29,7 @@ import {
   EVIDENCE_ONLY_FILES, RELEASE_VERSION, finish, git, isHex40, isPlainObject, parseCli, readJsonFile, resolveDist,
 } from './_lib/release-common.mjs'
 
-const USAGE = 'Usage: node packages/scripts/verify-tag-evidence.mjs [--root <tree>] [--repo <dir>] [--tag v0.70.1] [--receipt <json>] [--readings <json>] [--dist <dir>] [--json] [--json-out <path>]'
+const USAGE = 'Usage: node packages/scripts/verify-tag-evidence.mjs [--root <tree>] [--repo <dir>] [--tag v0.71.0] [--receipt <json>] [--readings <json>] [--dist <dir>] [--json] [--json-out <path>]'
 const EVIDENCE_PATH_RE = /^(?:(?:dist|evidence|\.release-evidence|release-evidence)\/)?([^/]+)$/
 
 /** Only the 3 evidence files, at a repo-root or evidence/dist/-style location; never under source. */
@@ -54,7 +54,7 @@ function main() {
   }
   const root = resolve(values.root ?? process.cwd())
   const repo = resolve(values.repo ?? root)
-  const tag = values.tag ?? 'v0.70.1'
+  const tag = values.tag ?? 'v0.71.0'
   const violations = []
   const cannotDecide = []
   const add = (code, where, message) => violations.push({ code, where, message })
@@ -170,3 +170,4 @@ try {
   console.error(`verify-tag-evidence: harness error: ${err?.stack ?? err}`)
   process.exit(3)
 }
+

@@ -13,6 +13,7 @@ test('merge command parser: prefixes, verbs, positionals and flags', () => {
   assert.deepEqual(parseMergeCommand('evolution merge pending --expired').flags, { expired: true })
   assert.equal(parseMergeCommand('merge pending --expired').verb, 'pending')
   assert.deepEqual(parseMergeCommand('merge pair --force deploy-alpha deploy-beta'), { verb: 'pair', positionals: ['deploy-alpha', 'deploy-beta'], flags: { force: true }, raw: 'merge pair --force deploy-alpha deploy-beta' })
+  assert.deepEqual(parseMergeCommand('merge pair a b --target merged --mode create-umbrella'), { verb: 'pair', positionals: ['a', 'b'], flags: { target: 'merged', mode: 'create-umbrella' }, raw: 'merge pair a b --target merged --mode create-umbrella' })
   const undo = parseMergeCommand('merge undo --run run_1 deploy-service')
   assert.deepEqual([undo.verb, undo.positionals, undo.flags], ['undo', ['deploy-service'], { run: 'run_1' }])
   const clear = parseMergeCommand('merge resume --retry --clear mr_1')
@@ -46,7 +47,6 @@ test('run(): scan/candidates print deterministic candidates and honestly report 
     assert.equal(pairNoSession.includes('SESSION_REQUIRED'), true)
     const pair = await f.merge.run('merge pair deploy-alpha deploy-beta', AGENT)
     assert.equal(pair.includes('NEEDS_LIVE_SESSION'), true)
-    assert.equal(f.merge.openStageCount, 0)
     assert.equal(f.skill.read('deploy-alpha') !== null, true)
     assert.equal(f.merge.view().counts.pending, 0)
   } finally {
@@ -173,10 +173,12 @@ test('run(): pending --expired lists TTL-expired proposals; cancel without id ca
     const cancelled = await f.merge.run('merge cancel')
     assert.match(cancelled, /已取消 2\/2 条待批合并计划/)
     assert.equal(f.merge.view().counts.pending, 0)
-    // one more pending then expire it via the kernel's proposal TTL sweep
+    // one more pending then expire it via decide's TTL check
     const s3 = await f.merge.submit(plan.plan)
     assert.equal(s3.ok && s3.pending, true)
-    await f.home.expireProposals(f.host.now() + 1_000_000, USER)
+    const pendingNow = f.home.read((reader) => reader.listProposals({ status: 'pending' }))
+    assert.equal(pendingNow.length, 1)
+    await assert.rejects(() => f.home.decide(pendingNow[0]!.proposalId, 'approve', USER, { ttlMs: 1, now: f.host.now() + 1_000_000 }), (e: { code?: string }) => e.code === 'PROPOSAL_EXPIRED')
     const expiredText = await f.merge.run('merge pending --expired')
     assert.match(expiredText, /1 条/)
     assert.equal(expiredText.includes('[expired]'), true)

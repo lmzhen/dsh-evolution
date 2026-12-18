@@ -7,7 +7,6 @@ import { createElement, type ReactNode } from 'react'
 import type { OverviewData } from '../../shared/contract.ts'
 import type { ViewFace, WorkbenchViewId } from '../context.ts'
 import type { MessageKey } from '../i18n/index.ts'
-import type { Translate } from '../i18n/index.ts'
 import { useResource } from '../ui/hooks.ts'
 import { Badge, Card, FailureBlock, Spinner, ViewHead, cx } from '../ui/primitives.ts'
 
@@ -110,9 +109,4 @@ export function OverviewView(props: { readonly face: ViewFace }): ReactNode {
     )
   }
   return createElement('div', { className: 'evo-view' }, head, body)
-}
-
-/** Exported for the shell's attention badge (pending + merge counts are independent, see landing). */
-export function overviewAttentionText(t: Translate, count: number): string {
-  return t('nav.attention') + ' · ' + String(count)
 }

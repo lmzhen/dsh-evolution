@@ -10,7 +10,6 @@ import { normalizeCurator, normalizeCuratorRun, type CuratorLifecycleView, type 
 import type { ViewFace } from '../context.ts'
 import { formatDateTime } from '../format.ts'
 import { localizeCuratorRunMessage, localizeCuratorSummary } from '../localize-server.ts'
-import { translate } from '../i18n/index.ts'
 import { useAction, useResource } from '../ui/hooks.ts'
 import { Badge, Card, FailureBlock, FactList, NoticeLine, Spinner, ViewHead, humanizeKey, statusTone, statusWord, tryKey } from '../ui/primitives.ts'
 
@@ -239,9 +238,4 @@ export function CuratorView(props: { readonly face: ViewFace }): ReactNode {
       createElement(SuppressedCard, { face, rows: view.suppressed, busy: action.busy, onUnsuppress: unsuppress }),
     ),
   )
-}
-
-/** Localized skip reason for a `curator.run` ack (`skipped` reason code). */
-export function curatorSkipText(lang: ViewFace['lang'], reason: string): string {
-  return translate(lang, 'curator.skipped.' + reason)
 }

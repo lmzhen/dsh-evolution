@@ -3,14 +3,21 @@
  * File I/O / DB / threats / evidence live in MemoryService/WritePolicy; this module only computes.
  */
 import { measureText } from '../text-metrics.ts'
+import {
+  DEFAULT_MEMORY_CHARS,
+  DEFAULT_USER_CHARS,
+  MEMORY_DELIMITER,
+  parseMemoryEntries,
+  stripMemoryDatePrefix,
+  payloadText as e2PayloadText,
+} from '../../shared/memory.ts'
 import type { ConfigPort } from '../policy/ports.ts'
 
-export const ENTRY_DELIMITER = '\n§\n'
-export const DEFAULT_MEMORY_CHAR_LIMIT = 2200
-export const DEFAULT_USER_CHAR_LIMIT = 1375
+export const ENTRY_DELIMITER = MEMORY_DELIMITER
+export const DEFAULT_MEMORY_CHAR_LIMIT = DEFAULT_MEMORY_CHARS
+export const DEFAULT_USER_CHAR_LIMIT = DEFAULT_USER_CHARS
 export const DEFAULT_MEMORY_TOKENS = 800
 export const DEFAULT_USER_TOKENS = 500
-export const DEFAULT_CONSOLIDATION_FAILURES = 3
 export const READ_GUARD_FACTOR = 10
 export const SHRINK_LOAD_CEILING = 64 * 1024 * 1024
 
@@ -34,7 +41,7 @@ export interface MemoryUsage { chars: number; tokens: number }
 export type LockedState = 'empty' | 'canonical' | 'external' | 'over-limit'
 
 export function normalizeEntries(raw: string): string[] {
-  return raw.split(ENTRY_DELIMITER).map((entry) => entry.trim()).filter(Boolean)
+  return parseMemoryEntries(raw)
 }
 
 export function renderEntries(entries: readonly string[]): string {
@@ -47,7 +54,7 @@ export function usageOf(entries: readonly string[]): MemoryUsage {
 }
 
 export function stripDatePrefix(entry: string): string {
-  return entry.replace(/^## \d{4}-\d{2}-\d{2}\n/, '')
+  return stripMemoryDatePrefix(entry)
 }
 
 export function hasEntryDelimiter(content: string): boolean {
@@ -56,10 +63,10 @@ export function hasEntryDelimiter(content: string): boolean {
 
 /** old payload.ts: facts/content aliases; both non-empty and different is a contract error. */
 export function payloadText(op: { facts?: string | undefined; content?: string | undefined }): string | null {
-  const facts = typeof op.facts === 'string' && op.facts.length > 0 ? op.facts : null
-  const content = typeof op.content === 'string' && op.content.length > 0 ? op.content : null
-  if (facts !== null && content !== null && facts !== content) return null
-  return facts ?? content
+  const normalized: { facts?: string; content?: string } = {}
+  if (op.facts !== undefined) normalized.facts = op.facts
+  if (op.content !== undefined) normalized.content = op.content
+  return e2PayloadText(normalized)
 }
 
 export function tokenLimitFor(target: MemoryTarget, limits: MemoryLimits): number | undefined {
@@ -207,14 +214,6 @@ export function applyMemoryBatch(input: BatchInput): BatchResult {
   }
 }
 
-/** Preview helper for diagnostics/errors (bounded entries). */
-export function previewEntries(entries: readonly string[], maxEntries = 5, maxWidth = 80): string {
-  if (entries.length === 0) return ''
-  const shown = entries.slice(0, maxEntries).map((e) => `- ${measureText(e).graphemes > maxWidth ? [...e].slice(0, maxWidth).join('') : e}`)
-  const more = entries.length > maxEntries ? `\n  (+${entries.length - maxEntries} more)` : ''
-  return `\n\nCurrent entries (preview):\n${shown.join('\n')}${more}`
-}
-
 /** File name for a memory target; logical path is `memory/<file>`. */
 export function memoryFileFor(target: MemoryTarget): string {
   return target === 'memory' ? 'MEMORY.md' : 'USER.md'
@@ -231,19 +230,22 @@ export const MEMORY_CONFIG_DEFAULTS = {
 
 export function readMemoryLimits(config: ConfigPort | undefined): MemoryLimits {
   const raw = (key: string): unknown => config?.get<unknown>(key)
-  const num = (key: string, fallback: number): number => {
-    const v = raw(key)
-    return typeof v === 'number' && Number.isFinite(v) ? v : fallback
-  }
   const flag = (key: string, fallback: boolean): boolean => {
     const v = raw(key)
     return typeof v === 'boolean' ? v : fallback
   }
-  const memoryTokenLimit = typeof raw('memory.memoryTokens') === 'number' ? raw('memory.memoryTokens') as number : undefined
-  const userTokenLimit = typeof raw('memory.userTokens') === 'number' ? raw('memory.userTokens') as number : undefined
+  const memoryTokensRaw = raw('memory.memoryTokens'), userTokensRaw = raw('memory.userTokens')
+  const memoryCharsRaw = raw('memory.memoryChars'), userCharsRaw = raw('memory.userChars')
+  // Defaults are token budgets (800/500); an explicit *Chars value switches that file to chars.
+  const memoryTokenLimit = typeof memoryTokensRaw === 'number'
+    ? memoryTokensRaw
+    : (typeof memoryCharsRaw === 'number' ? undefined : DEFAULT_MEMORY_TOKENS)
+  const userTokenLimit = typeof userTokensRaw === 'number'
+    ? userTokensRaw
+    : (typeof userCharsRaw === 'number' ? undefined : DEFAULT_USER_TOKENS)
   return {
-    memoryCharLimit: num('memory.memoryChars', DEFAULT_MEMORY_CHAR_LIMIT),
-    userCharLimit: num('memory.userChars', DEFAULT_USER_CHAR_LIMIT),
+    memoryCharLimit: typeof memoryCharsRaw === 'number' ? memoryCharsRaw : DEFAULT_MEMORY_CHAR_LIMIT,
+    userCharLimit: typeof userCharsRaw === 'number' ? userCharsRaw : DEFAULT_USER_CHAR_LIMIT,
     ...(memoryTokenLimit === undefined ? {} : { memoryTokenLimit }),
     ...(userTokenLimit === undefined ? {} : { userTokenLimit }),
     addDatePrefix: flag('memory.addDatePrefix', false),

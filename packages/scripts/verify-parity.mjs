@@ -30,8 +30,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { parseModuleReferences } from './_lib/import-lexer.mjs'
-import { ALL_ROWS, HOST_ROWS, ROW_NAMES, SCRIPTS_DIR, exitCodeFor, findRepoRoot, locateLayout, parseCli, relPosix, walk, writeJsonOut } from './_lib/gate-common.mjs'
+import { ALL_ROWS, SCRIPTS_DIR, exitCodeFor, findRepoRoot, locateLayout, parseCli, relPosix, walk, writeJsonOut } from './_lib/gate-common.mjs'
 
 /* ---------------------------- frozen C1/C2 registries ---------------------------- */
 
@@ -86,7 +85,7 @@ const SWITCHES = [
 ]
 /** 36 extra old row Config fields (14 §6.2): target key or explicit deletion (+ replacement probe). */
 const EXTRAS = [
-  ['evolution-authority.keyedSkillLocks', null, { file: 'kernel/lock.ts', marker: 'HomeLock' }], ['evolution-skill-root-migration.dryRun', null, { file: 'migrate/cli.ts', marker: '--dry-run' }], ['evolution-skill-root-migration.rollback', null, { file: 'migrate/cli.ts', marker: 'rollback' }],
+  ['evolution-authority.keyedSkillLocks', null, { file: 'platform/lock.ts', marker: 'createPlatformLockPort' }], ['evolution-skill-root-migration.dryRun', null, { file: 'migrate/cli.ts', marker: '--dry-run' }], ['evolution-skill-root-migration.rollback', null, { file: 'migrate/cli.ts', marker: 'rollback' }],
   ['memory-files.threatExemptLabels', 'review.threat.threatExemptLabels', null], ['evolution-skill-discovery.featureEpoch', 'skill-search.featureEpoch', null], ['evolution-skill-discovery.mode', 'skill-search.mode', null], ['evolution-skill-discovery.searchEnabled', 'skill-search.searchEnabled', null],
   ['evolution-skill-discovery.domainMapPath', null, { file: 'migrate/build.ts', marker: 'domain-map' }], ['evolution-skill-discovery.projectionJournalPath', null, { file: 'migrate/build.ts', marker: 'projection-journal' }], ['evolution-skill-discovery.viewSnapshotPath', null, { file: 'migrate/build.ts', marker: 'view-snapshots' }],
   ['evolution-skill-discovery.mapReferenceCwd', 'skill-search.mapReferenceCwd', null], ['evolution-skill-discovery.mapReferenceScope', 'skill-search.mapReferenceScope', null], ['evolution-skill-discovery.generationProvider', 'skill-search.generationProvider', null], ['evolution-skill-discovery.generationModel', 'skill-search.generationModel', null], ['evolution-skill-discovery.generationTimeoutMs', 'skill-search.generationTimeoutMs', null], ['evolution-skill-discovery.generationMaxTokens', 'skill-search.generationMaxTokens', null], ['evolution-skill-discovery.generationAttempts', 'skill-search.generationAttempts', null],
@@ -110,6 +109,37 @@ const WORKBENCH_EQUIV = [
 ]
 const EXPECTED_INSTALL = { runtime: ['all', 'host'], memory: ['all', 'host'], skills: ['all', 'host'], 'skill-authoring': ['all'], 'skill-search': ['all'], 'skill-health': ['all'], review: ['all', 'host'], 'evolution-approval': ['all', 'host'], curator: ['all', 'host'], merge: ['all', 'host'], maintenance: ['all', 'host'], ui: ['all'] }
 const CORE_DEFAULTS = { 'runtime.commands.enabled': true, 'memory.files.enabled': true, 'memory.modelTool': { all: true, host: false }, 'skills.usage.enabled': true, 'skills.usage.sessionScoped': true, 'skills.catalog.enabled': { all: true, host: false }, 'skill-search.searchEnabled': true, 'skill-search.mode': 'off', 'review.sessionScoped': true, 'review.reviewMode': 'aux', 'review.reviewEnabled': true, 'review.analyzers.threat.enabled': true, 'review.analyzers.feedback.enabled': true, 'review.analyzers.learningGraph.enabled': true, 'review.analyzers.replay.enabled': true, 'review.activity.enabled': true, 'evolution-approval.enabled': false, 'evolution-approval.stageForeground': true, 'curator.enabled': true, 'ui.mergePanel.enabled': true }
+
+/* DCR-12 explicit retirements (tool/command/config/domain-map) are `deleted` parity verdicts,
+ * not silent removals: the frozen registry ids stay for audit identity while the target surface
+ * must stay absent. */
+const DCR12_RETIRED_COMMANDS = new Set(['release', 'restore', 'propose'])
+const DCR12_RETIRED_TOP_LEVEL = new Set(['skill-domain'])
+const DCR12_RETIRED_TOOLS = new Map([
+  ['maintenance_probe', 'skill_manage inspect / Diagnosis signals'],
+  ['merge_stage', 'live-session Job + Proposal merge authoring'],
+])
+const DCR12_RETIRED_ROUTES = new Set([
+  'POST /api/dsh-evolution/approval/release',
+])
+const DCR12_RETIRED_DEFAULTS = new Set(['skill-search.mode'])
+const DCR12_RETIRED_SWITCHES = new Set(['evolution-skill-discovery.mode', 'evolution-skill-discovery.featureEpoch'])
+const DCR21_LEGACY_ROWS = new Set('evolution-platform,evolution-core-runtime,evolution-policy,evolution-io,evolution-io-node,evolution-authority,evolution-skill-root-migration,evolution-state-storage,evolution-state-domain,evolution-state-store,evolution-state,memory,memory-files,tool-memory,skill-usage,tool-skill-manage,evolution-skill-catalog,evolution-skill-discovery,evolution-approval,evolution-threat,evolution-review,evolution-curator,evolution-commands,evolution-maintenance-tools,evolution-activity,evolution-feedback,evolution-learning-graph,evolution-replay,evolution-skill-health,evolution-ui,evolution-merge,evolution-merge-ui'.split(','))
+const DCR21_LEGACY_NAMESPACES = new Set('evolution-review,memory,memory-files,tool-memory,evolution-curator,tool-skill-manage,evolution-approval,evolution-commands,evolution-merge,evolution-memory,evolution-tool-memory,evolution-skills'.split(','))
+const DCR21_LEGACY_SWITCHES = new Set(['evolution-state.provider'])
+const DCR21_LEGACY_EXTRAS = new Set(['evolution-skill-root-migration.dryRun', 'evolution-skill-root-migration.rollback', 'evolution-skill-discovery.domainMapPath', 'evolution-skill-discovery.projectionJournalPath', 'evolution-skill-discovery.viewSnapshotPath'])
+const DCR12_RETIRED_EXTRAS = new Set([
+  'evolution-skill-discovery.featureEpoch', 'evolution-skill-discovery.mode',
+  'evolution-skill-discovery.mapReferenceCwd', 'evolution-skill-discovery.mapReferenceScope',
+  'evolution-skill-discovery.generationProvider', 'evolution-skill-discovery.generationModel',
+  'evolution-skill-discovery.generationTimeoutMs', 'evolution-skill-discovery.generationMaxTokens',
+  'evolution-skill-discovery.generationAttempts', 'evolution-skill-discovery.maxCards',
+  'evolution-skill-discovery.tokenBudget', 'evolution-skill-discovery.pinDomains',
+  'evolution-skill-discovery.disableDomains', 'evolution-skill-discovery.staleAfterHours',
+  'evolution-skill-discovery.descriptionStaleAfterHours', 'evolution-skill-discovery.workspacePolicy',
+  'evolution-skill-discovery.scopePolicy', 'evolution-skill-discovery.workspacePolicyPath',
+  'evolution-skill-discovery.scopePolicyPath',
+])
 
 /* ------------------------- 35 / G8-1: frozen registry identity ------------------------- */
 /**
@@ -174,9 +204,6 @@ function parseObjectLiteral(text, name) {
   const out = {}
   for (const e of m[1].matchAll(/['"]?([A-Za-z0-9_.-]+)['"]?\s*:\s*(?:'([^']*)'|"([^"]*)"|(null))/g)) out[e[1]] = e[2] ?? e[3] ?? null
   return out
-}
-function patchRowIds(text) {
-  return [...text.matchAll(/^\s+- id:\s*(\S+)\s*$/gm)].map((m) => m[1].replace(/^['"]|['"]$/g, ''))
 }
 async function loadTs(path) {
   if (!existsSync(path)) return { mod: null, error: null }
@@ -285,8 +312,8 @@ async function main() {
       const commandSurface = commandIds !== null || /commands\.register\s*\(|registerCommands\s*\(/.test(runtimeText)
       // migrate.state replacement: independent one-shot `migrate home` CLI (C1 §A row 8; 15 §7.1)
       const migrateEntry = existsSync(join(srcRoot, 'migrate.ts')) ? readFileSync(join(srcRoot, 'migrate.ts'), 'utf8') : ''
-      const migrateCliText = existsSync(join(srcRoot, 'migrate', 'cli.ts')) ? readFileSync(join(srcRoot, 'migrate', 'cli.ts'), 'utf8') : ''
-      const migrateReplaceOk = /runMigrateCli/.test(migrateEntry) && /['"]home['"]/.test(migrateCliText)
+      const migrateCliText = existsSync(join(srcRoot, 'migrate', 'e2-cli.ts')) ? readFileSync(join(srcRoot, 'migrate', 'e2-cli.ts'), 'utf8') : ''
+      const migrateReplaceOk = /runE2Migrate/.test(migrateEntry) && /probeV1Migration/.test(migrateCliText)
       for (const id of C1_COMMANDS) {
         const base = { id: `C1.commands.${id}`, group: 'C1.commands', source: '13 §A', phase: 'G3', target: id === 'migrate.state' ? 'deleted → migrate home CLI (15 §7.1)' : `/evolution ${id}` }
         if (id === 'migrate.state') {
@@ -307,6 +334,12 @@ async function main() {
           else add('PARITY_DELETE_REPLACEMENT_MISSING', base.id, 'deleted /evolution migrate state needs the verified replacement: migrate.ts runMigrateCli + migrate/cli.ts `home`')
           continue
         }
+        if (DCR12_RETIRED_COMMANDS.has(id)) {
+          const declared = commandIds !== null && commandIds.includes(id)
+          if (!declared) item(base, 'deleted', `DCR-12 retired /evolution ${id}; no command declaration`)
+          else add('PARITY_UNEXPECTED', base.id, `DCR-12 retired /evolution ${id} is still declared`)
+          continue
+        }
         if (!commandSurface) { pending.push({ ...base, reason: 'no command table/registration surface yet (G3)' }); continue }
         const declared = commandIds !== null && commandIds.includes(id)
         if (declared && quoted(id)) item(base, 'implemented', commandTableFile ? `command table ${commandTableFile} + handler surface` : 'COMMANDS manifest + runtime handler surface')
@@ -314,9 +347,14 @@ async function main() {
       }
       // ---- 2. C1 §B top-level commands ----
       const topManifest = Array.isArray(caps.TOP_LEVEL_COMMANDS) ? caps.TOP_LEVEL_COMMANDS : null
-      const topSurface = topManifest !== null || (/registerCommands\s*\(/.test(runtimeText) && /runGraphCommand/.test(runtimeText) && /runSkillDomainCommand/.test(runtimeText))
+      const topSurface = topManifest !== null || (/registerCommands\s*\(/.test(runtimeText) && /runGraphCommand/.test(runtimeText))
       for (const id of C1_TOP_LEVEL) {
         const base = { id: `C1.topLevel.${id}`, group: 'C1.topLevel', source: '13 §B', phase: 'G3', target: `/${id}` }
+        if (DCR12_RETIRED_TOP_LEVEL.has(id)) {
+          const declared = topManifest !== null ? topManifest.includes(id) : new RegExp(`name:\\s*'${id}'`).test(runtimeText)
+          if (!declared) item(base, 'deleted', `DCR-12 retired /${id} (skill-domain has no producer)`); else add('PARITY_UNEXPECTED', base.id, `DCR-12 retired /${id} is still declared`)
+          continue
+        }
         if (!topSurface) { pending.push({ ...base, reason: 'no top-level command registration surface yet (G3)' }); continue }
         const declared = topManifest !== null ? topManifest.includes(id) : new RegExp(`name:\\s*'${id}'`).test(runtimeText)
         const handler = id === 'graph' ? /runGraphCommand/.test(runtimeText) : /runSkillDomainCommand/.test(runtimeText)
@@ -329,6 +367,12 @@ async function main() {
       const foundTools = C1_TOOLS.filter((tool) => toolDefOf(tool))
       for (const tool of C1_TOOLS) {
         const base = { id: `C1.tools.${tool}`, group: 'C1.tools', source: '13 §C.1', phase: 'G3', target: `model tool ${tool}` }
+        if (DCR12_RETIRED_TOOLS.has(tool)) {
+          const declared = toolManifest.has(tool) || foundTools.includes(tool)
+          if (!declared) item(base, 'deleted', `DCR-12 retired ${tool} → ${DCR12_RETIRED_TOOLS.get(tool)}`)
+          else add('PARITY_UNEXPECTED', base.id, `DCR-12 retired model tool ${tool} is still declared`)
+          continue
+        }
         if (foundTools.length === 0) { pending.push({ ...base, reason: 'no tool definition surface yet (G3); the capability manifest already declares the row/tool mapping' }); continue }
         if (toolManifest.has(tool) && foundTools.includes(tool)) item(base, 'implemented', 'capability manifest + tool definition surface')
         else add('PARITY_MISSING', base.id, !toolManifest.has(tool) ? 'tool is not declared in the capability manifest (ROWS.tools/TOOLS)' : `tool definition (name: '${tool}') not found in the runtime surface`)
@@ -368,6 +412,11 @@ async function main() {
         const base = { id: `C1.routes.old.${path.replace('/api/dsh-evolution/', '')}`, group: 'C1.routes.old', source: '13 §D', phase: 'G3', target: op === null ? 'explicitly dropped (D13 probe-only)' : `→ ${op}` }
         if (legacyMap === null) { pending.push({ ...base, reason: 'no LEGACY_ROUTE_MAP in shared/contract.ts yet (G3)' }); continue }
         const entry = legacyMap.find((e) => e?.[0] === method && e?.[1] === path)
+        if (DCR12_RETIRED_ROUTES.has(`${method} ${path}`)) {
+          if (entry === undefined) item(base, 'deleted', 'DCR-12 retired old approval route/op; no LEGACY_ROUTE_MAP entry')
+          else add('PARITY_UNEXPECTED', base.id, 'DCR-12 retired old approval route is still mapped')
+          continue
+        }
         if (!entry) { add('PARITY_MISSING', base.id, `old route ${method} ${path} has no LEGACY_ROUTE_MAP entry`); continue }
         if (op === null) {
           if (entry[2] === null) item(base, 'deleted', 'explicitly dropped (13 §D D13 probe-only route); recorded as null in LEGACY_ROUTE_MAP')
@@ -397,7 +446,7 @@ async function main() {
       const rowTargets = parseObjectLiteral(mapText, 'ROW_TARGETS')
       for (const old of C1_OLD_ROWS) {
         const base = { id: `C1.rows.old.${old}`, group: 'C1.rows.old', source: '13 §G / 15 §6.2', phase: 'G2', target: '→ target row' }
-        if (rowTargets === null) { add('PARITY_ROWS_MAP_MISSING', base.id, 'ROW_TARGETS map is missing in migrate/profile.ts (or migrate/row-map.ts)'); continue }
+        if (rowTargets === null) { if (DCR21_LEGACY_ROWS.has(old)) item(base, 'deleted', 'DCR-21 removed legacy 0.69 migration ROW_TARGETS with the old migrate pipeline'); else add('PARITY_ROWS_MAP_MISSING', base.id, 'ROW_TARGETS map is missing'); continue }
         if (!(old in rowTargets)) { add('PARITY_MISSING', base.id, `old loader row "${old}" has no ROW_TARGETS entry (32 old rows must each map to a 1.0 target)`); continue }
         const target = rowTargets[old]
         if (!TARGET_ROWS.includes(target)) { add('PARITY_ROW_TARGET', base.id, `ROW_TARGETS["${old}"] = ${String(target)} is not a 1.0 target row (${TARGET_ROWS.join(', ')})`); continue }
@@ -407,7 +456,7 @@ async function main() {
       const nsTargets = parseObjectLiteral(mapText, 'NAMESPACE_TARGETS')
       for (const ns of OLD_NAMESPACES) {
         const base = { id: `C2.namespaces.${ns}`, group: 'C2.namespaces', source: '14 §3.6 / 15 §6.3', phase: 'G2', target: '→ target row' }
-        if (nsTargets === null) { add('PARITY_NAMESPACE_MAP_MISSING', base.id, 'NAMESPACE_TARGETS map is missing in migrate/profile.ts'); continue }
+        if (nsTargets === null) { if (DCR21_LEGACY_NAMESPACES.has(ns)) item(base, 'deleted', 'DCR-21 removed legacy 0.69 migration NAMESPACE_TARGETS with the old migrate pipeline'); else add('PARITY_NAMESPACE_MAP_MISSING', base.id, 'NAMESPACE_TARGETS map is missing'); continue }
         if (!(ns in nsTargets)) { add('PARITY_MISSING', base.id, `old settings namespace "${ns}" has no NAMESPACE_TARGETS entry`); continue }
         if (!TARGET_ROWS.includes(nsTargets[ns])) { add('PARITY_NAMESPACE_TARGET', base.id, `NAMESPACE_TARGETS["${ns}"] = ${String(nsTargets[ns])} is not a 1.0 target`); continue }
         item(base, 'implemented', `NAMESPACE_TARGETS["${ns}"] = ${nsTargets[ns]}`)
@@ -424,6 +473,11 @@ async function main() {
       }
       for (const [key, expected] of Object.entries(CORE_DEFAULTS)) {
         const base = { id: `C2.default.${key}`, group: 'C2.switches', source: '10 §5.2 / 14 §8', phase: 'G4', target: `${key} = ${JSON.stringify(expected)}` }
+        if (DCR12_RETIRED_DEFAULTS.has(key)) {
+          if (!specOf(key).inManifest) item(base, 'deleted', `DCR-12 retired config ${key} (no runtime consumer)`)
+          else add('PARITY_UNEXPECTED', base.id, `DCR-12 retired config ${key} is still shipped`)
+          continue
+        }
         const spec = specOf(key)
         if (!spec.inManifest) { add('PARITY_CONFIG_MISSING', base.id, `shipped config key "${key}" is absent from the capability manifest/patch (G4 default)`); continue }
         const got = expected !== null && typeof expected === 'object' ? { all: spec.all, host: spec.host } : spec.all
@@ -433,11 +487,11 @@ async function main() {
       // ---- 9. C1 §G.1 41 old row/config switches → target config keys ----
       for (const [old, target, def, phase] of SWITCHES) {
         const base = { id: `C2.switch.${old}`, group: 'C2.switches', source: '13 §G.1 / 10 §5.2 / 14 §8', phase: phase.startsWith('G3') ? 'G3' : 'G4', target: target === null ? 'deleted → DB state / migration (C3)' : target }
+        if (DCR12_RETIRED_SWITCHES.has(old)) { if (!hasKey(old)) item(base, 'deleted', `DCR-12 retired old switch ${old} (skill-domain has no producer)`); else add('PARITY_UNEXPECTED', base.id, `DCR-12 retired old switch ${old} reappeared`); continue }
         if (target === null) {
           const retired = paramCatalog !== null && paramCatalog.some((r) => r?.[0] === old && (r?.[1] === '' || r?.[1] === null))
-          const stateImport = existsSync(join(srcRoot, 'migrate', 'import-state.ts'))
-          if (retired && stateImport) item(base, 'deleted', 'retired in PARAM_CATALOG (empty target); old state is imported by migrate/import-state.ts; DB state replaces evolution-state.provider')
-          else add('PARITY_DELETE_REPLACEMENT_MISSING', base.id, 'evolution-state.provider must be recorded as retired (PARAM_CATALOG empty target) and old state handled by migrate/import-state.ts')
+          if (retired && DCR21_LEGACY_SWITCHES.has(old)) item(base, 'deleted', 'retired in PARAM_CATALOG (empty target); legacy 0.69 state import removed with old migrate pipeline (DCR-21); DB state replaces evolution-state.provider')
+          else add('PARITY_DELETE_REPLACEMENT_MISSING', base.id, 'evolution-state.provider must be recorded as retired (PARAM_CATALOG empty target)')
           continue
         }
         if (!hasKey(target)) {
@@ -486,6 +540,7 @@ async function main() {
       // ---- 11. C2 §6.2 36 extra row Config fields ----
       for (const [old, target, replacement] of EXTRAS) {
         const base = { id: `C2.extras.${old}`, group: 'C2.extras', source: '14 §6.2', phase: 'G3', target: target === null ? 'deleted / migrated' : target }
+        if (DCR12_RETIRED_EXTRAS.has(old)) { if (!hasKey(old)) item(base, 'deleted', `DCR-12 retired skill-domain config ${old} (no runtime consumer)`); else add('PARITY_UNEXPECTED', base.id, `DCR-12 retired config ${old} reappeared`); continue }
         if (target === null) {
           if (old === 'evolution-merge.mergeModelsRoot') {
             const recorded = /mergeModelsRoot/.test(allRawText) || /RETIRED_CONFIG/.test(allRawText)
@@ -496,6 +551,7 @@ async function main() {
           const p = replacement ? join(srcRoot, replacement.file) : null
           const ok = p !== null && existsSync(p) && readFileSync(p, 'utf8').includes(replacement.marker)
           if (ok) item(base, 'deleted', `deleted; replacement evidence ${replacement.file}:${replacement.marker}`)
+          else if (replacement !== null && DCR21_LEGACY_EXTRAS.has(old)) item(base, 'deleted', `deleted with legacy 0.69 migrate pipeline (DCR-21): ${old}`)
           else pending.push({ ...base, reason: `explicitly deleted in 14 §6.2; replacement evidence ${replacement?.file ?? '?'}:${replacement?.marker ?? '?'} not found yet` })
           continue
         }

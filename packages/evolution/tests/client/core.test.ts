@@ -8,10 +8,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { FileDiff, TextDiffHunk } from '../../src/shared/contract.ts'
 import {
-  actionLabel, ageBucket, approvalAgeText, displayValue, fallbackUndoable, formatDate, formatDateTime,
+  actionLabel, ageBucket, approvalAgeText, displayValue, formatDate, formatDateTime,
   groupHunksByPath, lineDiff, previewFileBlock, splitLines, timeAgoText,
 } from '../../src/client/format.ts'
-import { mergeCountOf, pendingCountOf, resolveLanding } from '../../src/client/landing.ts'
+import { mergeCountOf, resolveLanding } from '../../src/client/landing.ts'
 import { makeT } from '../../src/client/i18n/index.ts'
 
 const t = makeT('en')
@@ -110,9 +110,6 @@ test('format: displayValue and action labels are safe for absent/container value
   assert.equal(actionLabel(t, 'patch'), 'Targeted edit')
   assert.equal(actionLabel(t, 'undo'), 'Revert')
   assert.equal(actionLabel(t, 'something-new'), 'Other write')
-  assert.equal(fallbackUndoable('patch'), true)
-  assert.equal(fallbackUndoable('baseline'), false)
-  assert.equal(fallbackUndoable('support-write'), false)
 })
 
 test('landing: pending outranks merge; unknown counts never decide; merge failure cannot hide pending', () => {
@@ -125,8 +122,6 @@ test('landing: pending outranks merge; unknown counts never decide; merge failur
   assert.equal(resolveLanding({ pending: 0, merge: undefined }), undefined)
   assert.equal(resolveLanding({}), undefined)
   // Count helpers: a missing list/counts object is unknown, never zero.
-  assert.equal(pendingCountOf([{ expired: false }, { expired: true }]), 2)
-  assert.equal(pendingCountOf(undefined), undefined)
   assert.equal(mergeCountOf({ pending: 4, verify: 0 }), 4)
   assert.equal(mergeCountOf({}), undefined)
   assert.equal(mergeCountOf(undefined), undefined)

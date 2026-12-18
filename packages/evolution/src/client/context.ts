@@ -7,7 +7,7 @@
  */
 import type { ReactNode } from 'react'
 import type { ClientApi } from './api.ts'
-import type { Lang, MessageParams, Translate } from './i18n/index.ts'
+import type { Lang, Translate } from './i18n/index.ts'
 import type { ResourceStore } from './store.ts'
 
 /** Options bag handed to `slots.register` (list/keyed slot descriptors). */
@@ -107,11 +107,3 @@ export interface ViewFace {
   /** Current session id for session-bound commands (merge decisions); undefined when none. */
   readonly sessionId: () => string | undefined
 }
-
-/** Props the platform passes to a keyed `main` slot occupant / settings section. */
-export interface SectionOwnerProps {
-  readonly close?: () => void
-}
-
-/** Dynamic-key translate helper shape used in views for runtime-built keys. */
-export type DynamicTranslate = (key: string, params?: MessageParams) => string

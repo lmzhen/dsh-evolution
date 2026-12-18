@@ -6,7 +6,6 @@ import type {
   ContentOp,
   FileDiff,
   HistoryPage,
-  InputRef,
   TxPlan,
   UndoBuild,
   VersionEntry,
@@ -16,6 +15,8 @@ import type { HomeReader, PathRecord, TxOpRecord, TxRecord } from '../kernel/rea
 import type { PlanHandler, PlanPhase, ValidationContext } from '../kernel/home.ts'
 
 const MAX_HISTORY = 500
+/** Restore lookup scans all A transactions instead of the visible history window. */
+const RESTORE_SCAN_LIMIT = 100_000
 /** Un-archive/audit-only transactions are visible in tx audit but not in skill version lists (DCR-G1b-06). */
 const AUDIT_ONLY_TX_KINDS = new Set(['skill.unarchive', 'skill.restoreFromArchive'])
 
@@ -130,10 +131,10 @@ function versionEntry(reader: HomeReader, tx: TxRecord, op: TxOpRecord, chain: '
   }
 }
 
-export function versionsFor(ctx: UndoCtx, input: { skillId: string; chain?: 'content' | 'support'; limit?: number }): VersionEntry[] {
+export function versionsFor(ctx: UndoCtx, input: { skillId: string; chain?: 'content' | 'support'; limit?: number; unbounded?: boolean }): VersionEntry[] {
   const skillId = assertSkillId(input.skillId)
   const chain = input.chain ?? 'content'
-  const limit = Math.max(1, Math.min(MAX_HISTORY, input.limit ?? 50))
+  const limit = Math.max(1, Math.min(input.unbounded === true ? RESTORE_SCAN_LIMIT : MAX_HISTORY, input.limit ?? 50))
   const out: VersionEntry[] = []
   for (const tx of allATx(ctx.reader)) {
     if (AUDIT_ONLY_TX_KINDS.has(tx.kind)) continue
@@ -149,6 +150,27 @@ export function versionsFor(ctx: UndoCtx, input: { skillId: string; chain?: 'con
   }
   out.sort((a, b) => b.version - a.version || a.path.localeCompare(b.path))
   return out.slice(0, limit)
+}
+
+export interface SkillHistorySummary { content: number; support: number; lastAt: number }
+
+/** One A-tx scan for every skill's history list (bounded counts; newest timestamp includes all ops). */
+export function historySummariesFor(reader: HomeReader): Map<string, SkillHistorySummary> {
+  const out = new Map<string, SkillHistorySummary>()
+  for (const tx of allATx(reader)) {
+    if (AUDIT_ONLY_TX_KINDS.has(tx.kind)) continue
+    for (const op of reader.listTxOps(tx.txId)) {
+      if (!op.path.startsWith('skills/')) continue
+      const skillId = skillIdOfPath(op.path)
+      if (skillId === null) continue
+      const rec = out.get(skillId) ?? { content: 0, support: 0, lastAt: 0 }
+      if (op.path === `skills/${skillId}/SKILL.md`) rec.content = Math.min(500, rec.content + 1)
+      else rec.support = Math.min(500, rec.support + 1)
+      if (tx.at > rec.lastAt) rec.lastAt = tx.at
+      out.set(skillId, rec)
+    }
+  }
+  return out
 }
 
 function runTxReach(reader: HomeReader, runId: string): Set<string> {
@@ -360,10 +382,14 @@ export function buildRestorePlan(
   const skillId = assertSkillId(input.skillId)
   if (input.to !== undefined && input.unit !== undefined) throw new EvolutionError('PLAN_INVALID', { reason: 'to-unit-mutex' })
   if (input.unit !== undefined) {
-    return buildUndoPlan(ctx, { txId: input.unit, actor: input.actor, reason: input.reason ?? `restore unit ${input.unit}` })
+    const build = buildUndoPlan(ctx, { txId: input.unit, actor: input.actor, reason: input.reason ?? `restore unit ${input.unit}` })
+    if (build.kind !== 'plan' || build.plan === undefined) return build
+    const touches = build.plan.ops.some((op) => op.skillId === skillId || op.path.startsWith(`skills/${skillId}/`) || op.path.startsWith(`markers/${skillId}/`))
+    if (!touches) throw new EvolutionError('UNDO_UNAVAILABLE', { reason: 'unit-not-for-skill', skillId, unit: input.unit })
+    return build
   }
   const skillPath = `skills/${skillId}/SKILL.md`
-  const versions = versionsFor(ctx, { skillId, chain: 'content', limit: MAX_HISTORY })
+  const versions = versionsFor(ctx, { skillId, chain: 'content', limit: RESTORE_SCAN_LIMIT, unbounded: true })
   const current = currentHash(ctx.reader, skillPath)
   let target: VersionEntry | undefined
   let targetVersion: number | null = null
@@ -471,7 +497,7 @@ export function validateBuiltinRestorePlan(plan: TxPlan, ctx: ValidationContext,
   const reader = ctx.reader
   const skillId = assertSkillId(r.skillId)
   const skillPath = `skills/${skillId}/SKILL.md`
-  const versions = versionsFor({ reader, paths: {} as HomePaths }, { skillId, chain: 'content', limit: MAX_HISTORY })
+  const versions = versionsFor({ reader, paths: {} as HomePaths }, { skillId, chain: 'content', limit: RESTORE_SCAN_LIMIT, unbounded: true })
   const target = versions.find((v) => v.version === r.targetVersion)
   if (!target || !target.hash) throw new EvolutionError('UNDO_UNAVAILABLE', { reason: 'version-not-found', skillId, to: r.targetVersion })
   if (typeof r.targetHash === 'string' && r.targetHash !== target.hash) throw new EvolutionError('PLAN_INVALID', { reason: 'restoreOf-hash' })
@@ -497,14 +523,6 @@ export function validateBuiltinRestorePlan(plan: TxPlan, ctx: ValidationContext,
   comparePlanEvents(plan, skillEventsFor([expected.op], 'restore', reader))
 }
 
-export function noopUndo(reason: string): UndoBuild {
-  return { kind: 'noop', reason }
-}
-
-export function inputRefsForPlan(plan: TxPlan): InputRef[] {
-  return plan.inputs
-}
-
 export interface HistoryHost {
   paths: HomePaths
   read<T>(fn: (reader: HomeReader) => T): T
@@ -528,6 +546,10 @@ export class HistoryService {
 
   versions(input: { skillId: string; chain?: 'content' | 'support'; limit?: number }): VersionEntry[] {
     return this.#host.read((reader) => versionsFor({ reader, paths: this.#host.paths }, input))
+  }
+
+  summaryBySkill(): Map<string, SkillHistorySummary> {
+    return this.#host.read((reader) => historySummariesFor(reader))
   }
 
   history(q: { skillId?: string; path?: string; runId?: string; limit?: number; cursor?: string } = {}): HistoryPage {

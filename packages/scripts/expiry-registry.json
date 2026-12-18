@@ -1,25 +1,16 @@
 {
   "version": 1,
-  "targetVersion": "0.70.1",
-  "note": "Single expiry registry (G04 / DCR-GATE-09). Kinds: waiver, compat-package, migrator, legacy-data-window, platform-exception. 0.70.1 ships zero waivers; the migrator sunsets at 0.72.0; the legacy-0.69 read-only window sunsets at 0.71.0 (next-minor reminder); compat packages are only allowed with named external evidence; platform exceptions name owner/reason/expiry. No other file under packages/ may declare expiry/expires/sunset keys.",
+  "targetVersion": "0.71.0",
+  "note": "Single expiry registry (G04 / DCR-GATE-09). 0.71.0 ships zero waivers; the legacy 0.69 migration pipeline/read-only window was deleted under DCR-21; only active platform exceptions remain.",
   "entries": [
     {
-      "id": "migrate-home",
+      "id": "migrate-v1-e2",
       "kind": "migrator",
       "owner": "evolution runtime (G2)",
-      "reason": "One-way 0.69.x -> 1.0 home migration (lazy-loaded CLI, never imported by rows/runtime); removed at 0.72.0.",
+      "reason": "One-way 1.0 home -> E2 Vault offline migration CLI (evolve-migrate); sunset at 0.72.0.",
       "expires": "0.72.0",
       "sunset": "0.72.0",
-      "note": "Entry point evolution/src/migrate.ts or evolution/src/migrate/index.ts; CLI surface is the lazy ./migrate export."
-    },
-    {
-      "id": "legacy-0.69-readonly",
-      "kind": "legacy-data-window",
-      "owner": "evolution runtime (G2)",
-      "reason": "Migrated old files stay under legacy-0.69/ read-only for at least one minor; explicit cleanup via migrate --purge-legacy.",
-      "expires": "0.71.0",
-      "sunset": "0.71.0",
-      "note": "Read-only zero runtime readers; the runtime never reads legacy-0.69/."
+      "note": "Entry point evolution/src/migrate.ts -> lib/migrate.js; export ./migrate-e2; no runtime import."
     },
     {
       "id": "ptc-review-sanctioned-view",

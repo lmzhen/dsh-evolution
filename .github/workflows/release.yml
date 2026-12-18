@@ -74,6 +74,13 @@ jobs:
         working-directory: upstream
         run: pnpm install --frozen-lockfile
 
+      - name: Verify frozen 0.71.0 user surface and embedded assets
+        env:
+          DSH_EVOLUTION_TYPESCRIPT: ${{ github.workspace }}/upstream/node_modules/typescript/lib/typescript.js
+        run: |
+          node packages/scripts/freeze/check-freeze.mjs
+          node packages/scripts/freeze/check-assets.mjs
+
       - name: Build upstream host libraries (vendor/util/platform JS required by the family runtime)
         working-directory: upstream
         run: pnpm exec tsx scripts/compile-referenced-projects.ts host-libraries

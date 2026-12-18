@@ -4,13 +4,8 @@
  */
 import {
   DEFAULT_SUPPORT_READ_TOOL_NAMES, SUPPRESSED_META_KEY, USAGE_CONFIG,
-  dayKeyOf, emptyRecord, idleDays, latestActivityAt, normalizeUsageRecord, parseSuppressed, pruneViewDays, recentViewCount, safeAt, usageObserved,
+  dayKeyOf, emptyRecord, normalizeUsageRecord, parseSuppressed, pruneViewDays, safeAt, usageObserved,
 } from './usage-model.ts'
-export {
-  DEFAULT_SUPPORT_READ_TOOL_NAMES, MAX_SUPPORT_READ_PATHS, SUPPRESSED_META_KEY, SUPPRESSED_VERSION, USAGE_CONFIG, VIEW_WINDOW_DAYS,
-  daysSinceIso, emptyRecord, idleDays, latestActivityAt, normalizeUsageRecord, parseSuppressed, recentViewCount, usageObserved,
-} from './usage-model.ts'
-export type { SkillState, SuppressedRead, UsageMap, UsageRecord } from './usage-model.ts'
 import { EvolutionError, isEvolutionError } from '../../shared/errors.ts'
 import type { SuppressedRead, UsageMap, UsageRecord } from './usage-model.ts'
 import type { Actor } from '../../kernel/plan.ts'
@@ -151,11 +146,6 @@ export class UsageService {
     this.supportReadToolNames = Array.isArray(rawTools) && rawTools.every((item) => typeof item === 'string') ? [...(rawTools as string[])] : [...DEFAULT_SUPPORT_READ_TOOL_NAMES]
   }
 
-  /** Normalize a raw record (static alias so oracle callers can use `UsageService.normalize`). */
-  static normalize(record: unknown, nowMs?: number): UsageRecord {
-    return normalizeUsageRecord(record, nowMs)
-  }
-
   /* ---------------- reads (DB only; never write) ---------------- */
 
   /** Normalized record for one skill: `window='all'`, else `legacy`, else the empty baseline. */
@@ -169,28 +159,6 @@ export class UsageService {
   allUsage(): UsageMap {
     if (!this.enabled) return new Map()
     return this.#host.home.read((reader) => this.#usageMap(reader, true, this.#host.now()))
-  }
-
-  /** Whether any usage row exists for this skill (creation-free observation gate). */
-  hasUsage(skillId: string): boolean {
-    if (!this.enabled) return false
-    const key = `skill:${skillId.trim()}`
-    return this.#host.home.read((reader) => reader.getUsage({ prefix: 'skill:' }).some((row) => row.key === key))
-  }
-
-  /** Rolling window count for one skill (null when the record has no bucket evidence). */
-  recentViewCount(skillId: string, days = 30): number | null {
-    return recentViewCount(this.usageOf(skillId), days, this.#host.now())
-  }
-
-  /** Latest activity timestamp for one skill (Date.parse comparison; null when none). */
-  latestActivityAt(skillId: string): string | null {
-    return latestActivityAt(this.usageOf(skillId))
-  }
-
-  /** Idle days for one skill (`latest activity ?? created_at` against the home clock). */
-  idleDays(skillId: string): number {
-    return idleDays(this.usageOf(skillId), this.#host.now())
   }
 
   /** Whether any skill in the library has `view_count > 0` (observation window; false when disabled). */
@@ -283,11 +251,6 @@ export class UsageService {
   /** Support-file read observation: `support_reads[rel]+1`, `last_viewed_at` (old `bumpSupportRead`). */
   async bumpSupportRead(skillId: string, rel: string, opts: UsageBumpOptions = {}): Promise<UsageBumpResult> {
     return this.apply([{ kind: 'support', skillId, rel, ...(opts.create === undefined ? {} : { create: opts.create }) }], opts)
-  }
-
-  /** Use counter (old `bumpUse`; no producer in 0.69.1, field preserved). */
-  async bumpUse(skillId: string, opts: UsageBumpOptions = {}): Promise<UsageBumpResult> {
-    return this.apply([{ kind: 'use', skillId }], opts)
   }
 
   /** Content mutation counter: `patch_count+1`, `last_patched_at` (old `bumpPatch`; no-op writes must not call it). */

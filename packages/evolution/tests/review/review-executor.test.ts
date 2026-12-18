@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  isReviewUnavailable, parseReviewReport, runReview, REVIEW_DONE_TOOL_NAME, REVIEW_WAIT_TOOL_NAME, REVIEW_ROUND_DEADLINE_MS,
+  isReviewUnavailable, parseReviewReport, runReview, REVIEW_DONE_TOOL_NAME, REVIEW_WAIT_TOOL_NAME,
   type ReviewBoundary, type ReviewModelPort, type ReviewModelTurn, type ReviewPorts, type ReviewToolPort,
 } from '../../src/domain/review/executor.ts'
 
@@ -230,7 +230,6 @@ test('abort: a signal aborted during the model call ends aborted; the default ro
   assert.equal(result.status, 'aborted')
   assert.equal(result.done, false)
   assert.equal(result.partialReason, undefined, 'an aborted run is not labelled no-review-done')
-  assert.equal(REVIEW_ROUND_DEADLINE_MS, 60_000)
 })
 
 test('model failure: a thrown model error ends failed with the error recorded; tool exceptions become error results', async () => {
@@ -267,7 +266,7 @@ test('review_wait: waits through the injected wait port and does not consume the
   assert.equal(result.toolCalls, 1, 'wait and the accepted review_done are not executed tools; review_done counts 1')
 })
 
-test('parseReviewReport accepts only the structured report shape; cacheMiss reflects the first round usage', async () => {
+test('parseReviewReport accepts only the structured report shape and usage totals aggregate rounds', async () => {
   assert.equal(parseReviewReport('{"summary":"s","memoryChanged":false,"skillsChanged":[],"unresolved":[]}')?.summary, 's')
   assert.equal(parseReviewReport('{"summary":"s","memoryChanged":false,"skillsChanged":[]}'), undefined)
   assert.equal(parseReviewReport('not json'), undefined)
@@ -282,6 +281,4 @@ test('parseReviewReport accepts only the structured report shape; cacheMiss refl
   if (isReviewUnavailable(result)) return assert.fail('unexpected unavailable')
   assert.equal(result.status, 'completed')
   assert.deepEqual(result.usage, { inputTokens: 1400, outputTokens: 60, cacheReadTokens: 700, cacheWriteTokens: 0 })
-  const { cacheMissOf } = await import('../../src/domain/review/executor.ts')
-  assert.equal(cacheMissOf(result), true, 'first round billed uncached input without reading the cached parent prefix')
 })

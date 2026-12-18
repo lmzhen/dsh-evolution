@@ -15,7 +15,6 @@ import { isEvolutionError } from '../../shared/errors.ts'
 import type { Actor } from '../../kernel/plan.ts'
 import type { DomainHost } from '../policy/ports.ts'
 import { ArchiveService } from '../skills/archive-service.ts'
-import { HealthService } from '../skills/health/health.ts'
 import { isSkillName } from '../skills/skill-identity.ts'
 import { SkillService } from '../skills/skill-service.ts'
 import { parseSuppressed, SUPPRESSED_META_KEY } from '../skills/usage-model.ts'
@@ -43,7 +42,6 @@ export interface CuratorServiceDeps {
   skill?: SkillService
   usage?: UsageService
   archive?: ArchiveService
-  health?: HealthService
   model?: CuratorModelPort
   activity?: CuratorActivityPort
   now?: () => number
@@ -115,7 +113,6 @@ export class CuratorService {
   readonly #skill: SkillService
   readonly #usage: UsageService
   readonly #archive: ArchiveService
-  readonly #health: HealthService
   readonly #model: CuratorModelPort | undefined
   readonly #activity: CuratorActivityPort | undefined
   readonly #now: () => number
@@ -128,7 +125,6 @@ export class CuratorService {
     this.#skill = deps.skill ?? new SkillService(host)
     this.#usage = deps.usage ?? new UsageService(host)
     this.#archive = deps.archive ?? new ArchiveService(host)
-    this.#health = deps.health ?? new HealthService(host, { skill: this.#skill })
     this.#model = deps.model
     this.#activity = deps.activity
     this.#now = deps.now ?? host.now
@@ -178,18 +174,6 @@ export class CuratorService {
   /** Read-only scan: quality scores, lifecycle transitions, scope view; no writes. */
   scan(): CuratorScan {
     return scanCurator({ host: this.#host, skill: this.#skill, usage: this.#usage, now: this.#now, settings: this.#settings() })
-  }
-
-  /** Curator health view: the shared health rows + usage observation window + scan completeness. */
-  healthView(): { rows: ReturnType<HealthService['rows']>; usageObserved: boolean; scan: ReturnType<HealthService['assessHealth']>['scan'] | null; verdicts: Record<string, string>; unreadable: string[] } {
-    try {
-      const report = this.#health.assessHealth()
-      const verdicts: Record<string, string> = {}
-      for (const row of report.rows) verdicts[row.name] = row.verdict
-      return { rows: report.rows, usageObserved: this.#usage.usageObserved(), scan: report.scan, verdicts, unreadable: [...report.scan.unreadable] }
-    } catch {
-      return { rows: [], usageObserved: false, scan: null, verdicts: {}, unreadable: [] }
-    }
   }
 
   /** Recent curator-relevant mutations from the audit stream (`/evolution mutations`). */
@@ -504,16 +488,6 @@ export class CuratorService {
       const { reason, code } = errorReason(error)
       return { ok: false, code: code ?? 'ERROR', message: reason }
     }
-  }
-
-  /** `/evolution propose`: 0.69.1 keep-proposals are replaced by direct archive/consolidate TxPlans in 1.0. */
-  async proposeKeeps(): Promise<{ ok: false; code: 'NOT_IMPLEMENTED'; message: string }> {
-    return { ok: false, code: 'NOT_IMPLEMENTED', message: '1.0 没有独立的 keep 提案通道：整理建议直接以 archive/consolidate 的 TxPlan/Proposal 呈现（详见 curator scan/report）；请使用 scan()/report()。' }
-  }
-
-  /** `/evolution restore` (whole-tree snapshot) is not a 1.0 concept: undo/restore are per-tx plans. */
-  async restoreSnapshot(): Promise<{ ok: false; code: 'NOT_IMPLEMENTED'; message: string }> {
-    return { ok: false, code: 'NOT_IMPLEMENTED', message: '1.0 没有整树快照/回滚：每个内容变更都是带版本的事务，可用 skill undo / skill restore 或历史版本的 TxPlan 恢复。' }
   }
 
   /** `/evolution curator scope`: the scope view + observation context (alias over `scan()`; no writes). */

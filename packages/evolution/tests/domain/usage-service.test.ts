@@ -5,18 +5,11 @@
  */
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { UsageService } from '../../src/domain/skills/usage-service.ts'
 import {
-  UsageService,
-  daysSinceIso,
-  emptyRecord,
-  idleDays,
-  latestActivityAt,
-  normalizeUsageRecord,
-  parseSuppressed,
-  recentViewCount,
-  usageObserved,
-  type UsageRecord,
-} from '../../src/domain/skills/usage-service.ts'
+  daysSinceIso, emptyRecord, idleDays, latestActivityAt, normalizeUsageRecord, parseSuppressed,
+  recentViewCount, usageObserved, type UsageRecord,
+} from '../../src/domain/skills/usage-model.ts'
 import type { HomeKernel } from '../../src/kernel/home.ts'
 import { makeFixture, rawWrite, USER, SYSTEM } from './write-fixture.ts'
 
@@ -149,7 +142,6 @@ test('usage normalize: oracle field rules, unknown passthrough, bad values, supp
     assert.deepEqual(empty.view_days, {})
   }
   assert.deepEqual(normalizeUsageRecord(undefined, now), emptyRecord(now))
-  assert.deepEqual(UsageService.normalize({ view_count: 2 }, now), normalizeUsageRecord({ view_count: 2 }, now))
 })
 
 test('usage pure aggregates: recentViewCount / latestActivityAt (Date.parse) / daysSinceIso / idleDays / suppressed', () => {
@@ -201,9 +193,6 @@ test('UsageService reads: all-over-legacy fallback, bad meta baseline, aggregate
     const absent = svc.usageOf('none')
     assert.equal(absent.view_count, 0)
     assert.deepEqual(absent.view_days, {})
-    assert.equal(svc.hasUsage('none'), false)
-    assert.equal(svc.recentViewCount('none'), 0)
-    assert.equal(svc.latestActivityAt('none'), null)
     assert.equal(svc.usageObserved(), false)
 
     // Legacy row only -> fallback read; no view_days => recentViewCount null (unknown window).
@@ -218,11 +207,8 @@ test('UsageService reads: all-over-legacy fallback, bad meta baseline, aggregate
     assert.equal(legacy.view_count, 2)
     assert.equal(legacy.state, 'archived')
     assert.equal(legacy.view_days, undefined)
-    assert.equal(svc.recentViewCount('demo'), null)
-    assert.equal(svc.hasUsage('demo'), true)
     assert.equal((legacy as unknown as Record<string, unknown>).extra_legacy, 'kept')
     assert.equal(svc.usageObserved(), true)
-    assert.equal(svc.latestActivityAt('demo'), '2023-11-10T00:00:00.000Z')
 
     // window='all' wins over legacy.
     await seedUsage(f.home, 'skill:demo', 'all', 5, {
@@ -234,8 +220,6 @@ test('UsageService reads: all-over-legacy fallback, bad meta baseline, aggregate
     const all = svc.usageOf('demo')
     assert.equal(all.view_count, 5)
     assert.equal(all.state, 'active')
-    assert.equal(svc.recentViewCount('demo', 30), 5) // old 2023-09-01 bucket is outside 30d of the host clock
-    assert.equal(svc.hasUsage('demo'), true)
 
     // Bad meta values fall back field-by-field; created_at anchors at the home clock.
     await seedUsage(f.home, 'skill:bad', 'all', 1, {
@@ -354,7 +338,7 @@ test('usage.bump writes: create/view/support/patch/use/archive/restore, batch, l
     rec = svc.usageOf('demo')
     assert.equal(rec.view_count, 3)
     assert.equal(rec.view_days?.[dayOf(at + DAY)], 1)
-    assert.equal(svc.recentViewCount('demo', 30), 3)
+    assert.equal(recentViewCount(rec, 30, f.host.now()), 3)
 
     // Support read: support_reads[rel]+1, last_viewed_at updated, view_count untouched.
     r = await svc.bumpSupportRead('demo', 'references/a.md', { at: at + 2 * DAY })
@@ -369,12 +353,9 @@ test('usage.bump writes: create/view/support/patch/use/archive/restore, batch, l
 
     // patch / use counters.
     await svc.bumpPatch('demo', { at: at + 3 * DAY })
-    await svc.bumpUse('demo', { at: at + 3 * DAY })
     rec = svc.usageOf('demo')
     assert.equal(rec.patch_count, 1)
     assert.equal(rec.last_patched_at, iso(at + 3 * DAY))
-    assert.equal(rec.use_count, 1)
-    assert.equal(rec.last_used_at, iso(at + 3 * DAY))
 
     // Batch: two skills, one B tx; unknown fields survive the RMW; `count` mirrors view_count.
     const rev = f.home.revision()
@@ -416,10 +397,8 @@ test('usage.bump writes: create/view/support/patch/use/archive/restore, batch, l
     // Creation-free observation (old observeRead/recordSupportRead) never mints a record.
     assert.deepEqual(await svc.bumpView('ghost', { create: false, at }), { written: false, reason: 'missing' })
     assert.deepEqual(await svc.bumpSupportRead('ghost', 'references/a.md', { create: false, at }), { written: false, reason: 'missing' })
-    assert.equal(svc.hasUsage('ghost'), false)
     // Missing-record transitions are no-ops, not records.
     assert.deepEqual([(await svc.markArchived('ghost', { at })).reason, (await svc.markRestored('ghost', { at })).reason], ['missing', 'missing'])
-    assert.equal(svc.hasUsage('ghost'), false)
 
     // Legacy-only record + bump: merged record lands in window='all' (legacy row untouched), read prefers all.
     await seedUsage(f.home, 'skill:old', 'legacy', 0, {
@@ -498,16 +477,14 @@ test('UsageService switches: usage.enabled=false, sessionScoped read gate, suppo
     assert.equal(off.enabled, false)
     assert.equal(off.usageOf('demo').view_count, 0)
     assert.equal(off.allUsage().size, 0)
-    assert.equal(off.hasUsage('demo'), false)
     assert.equal(off.usageObserved(), false)
-    assert.equal(off.recentViewCount('demo'), 0)
-    assert.equal(off.latestActivityAt('demo'), null)
+    assert.equal(recentViewCount(off.usageOf('demo'), 30, f.host.now()), 0)
+    assert.equal(latestActivityAt(off.usageOf('demo')), null)
     const rev = f.home.revision()
     assert.deepEqual(await off.bumpView('demo', { at: BASE }), { written: false, reason: 'disabled' })
     assert.deepEqual(await off.markCreated('new-skill', { at: BASE }), { written: false, reason: 'disabled' })
     assert.deepEqual(await off.markArchived('demo', { at: BASE }), { written: false, reason: 'disabled' })
     assert.equal(f.home.revision(), rev)
-    assert.equal(off.hasUsage('new-skill'), false)
     // Constructor override wins over config (rows/G4 can construct a disabled service explicitly).
     f.config['skills.usage.enabled'] = true
     assert.equal(new UsageService(f.host, { enabled: false }).enabled, false)

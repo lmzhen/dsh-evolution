@@ -28,11 +28,6 @@ export function resolveLanding(counts: LandingCounts): LandingView | undefined {
   return 'overview'
 }
 
-/** Count rows from a pending/list payload: a missing or non-array list is unknown, not zero. */
-export function pendingCountOf(rows: readonly unknown[] | undefined): number | undefined {
-  return Array.isArray(rows) ? rows.length : undefined
-}
-
 /** Count awaiting merge rows from a view payload; a missing counts object is unknown, not zero. */
 export function mergeCountOf(counts: Record<string, unknown> | undefined): number | undefined {
   if (counts === undefined || counts === null || typeof counts !== 'object') return undefined

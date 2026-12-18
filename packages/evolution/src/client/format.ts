@@ -3,7 +3,7 @@
  * text hunks and `FileDiff` previews, and version-action labels. No DOM, no Intl dependency, so the
  * same functions run in the browser and in node:test.
  */
-import type { FileDiff, TextDiffHunk, VersionActionKind } from '../shared/contract.ts'
+import type { FileDiff, TextDiffHunk } from '../shared/contract.ts'
 import type { Translate } from './i18n/index.ts'
 
 function pad2(n: number): string {
@@ -198,9 +198,4 @@ const ACTION_KEYS: Readonly<Record<string, string>> = {
 /** Localized label for a version's action kind; unknown kinds read as "other write". */
 export function actionLabel(t: Translate, kind: string | undefined): string {
   return t((ACTION_KEYS[kind ?? 'other'] ?? 'skills.action.other') as Parameters<Translate>[0])
-}
-
-/** Whether an action kind is one the server marks as revertable; the server's own `undoable` wins. */
-export function fallbackUndoable(kind: VersionActionKind | string | undefined): boolean {
-  return kind !== 'baseline' && kind !== 'archive' && kind !== 'delete' && kind !== 'support-write' && kind !== 'support-remove'
 }

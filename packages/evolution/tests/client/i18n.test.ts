@@ -9,10 +9,12 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CATALOG, LOCALES, MESSAGE_KEYS, dictionariesByLocale, fillTemplate, hasMessage, lookup, makeT, translate } from '../../src/client/i18n/index.ts'
+import { CATALOG, LOCALES, dictionariesByLocale, fillTemplate, hasMessage, lookup, makeT, translate } from '../../src/client/i18n/index.ts'
 import { commonRows } from '../../src/client/i18n/catalog.common.ts'
 import { skillsRows } from '../../src/client/i18n/catalog.skills.ts'
 import { memoryRows, reviewRows } from '../../src/client/i18n/catalog.memory.ts'
+
+const MESSAGE_KEYS = Object.keys(CATALOG)
 import { opsRows } from '../../src/client/i18n/catalog.ops.ts'
 import { healthRows } from '../../src/client/i18n/catalog.health.ts'
 import { settingsRows } from '../../src/client/i18n/catalog.settings.ts'

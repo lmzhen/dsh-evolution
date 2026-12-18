@@ -14,6 +14,7 @@
  */
 import { contentRowBytesBase64, sha256Hex } from '../../shared/content.ts'
 import { EvolutionError } from '../../shared/errors.ts'
+import { readSkillDoc } from '../../shared/skilldoc.ts'
 import type { Actor, ContentOp, FileDiff, TxPlan } from '../../kernel/plan.ts'
 import type { HomeReader, PathRecord } from '../../kernel/read.ts'
 import type { DomainHost } from '../policy/ports.ts'
@@ -53,6 +54,21 @@ export interface PlanRestoreInput extends ArchiveBuildContext {
   skillId: string
   archiveDir?: string | undefined
   summary?: string | undefined
+}
+
+export interface ArchivedSkillInfo {
+  readonly skillId: string
+  readonly archiveDir: string
+  readonly description: string
+  readonly whenToUse?: string | undefined
+  readonly body: string
+  readonly support: readonly string[]
+  readonly archivedAt: number | null
+  readonly content: string
+  readonly hash: string
+  readonly reason: string | null
+  readonly markers: readonly string[]
+  readonly files: readonly string[]
 }
 
 interface LiveFile {
@@ -115,6 +131,49 @@ export class ArchiveService {
 
   constructor(host: DomainHost) {
     this.#host = host
+  }
+
+  /** Latest archived package per original skill id, read-only (Web archived filter/detail). */
+  listArchived(): ArchivedSkillInfo[] {
+    return this.#host.home.read((reader) => {
+      const groups = groupArchives(reader.listPaths({ prefix: 'archive/' }))
+        .sort((a, b) => b.maxRev - a.maxRev || a.archiveDir.localeCompare(b.archiveDir))
+      const out: ArchivedSkillInfo[] = []
+      const seen = new Set<string>()
+      for (const group of groups) {
+        const prefix = `archive/${group.archiveDir}/`
+        const rows = reader.listPaths({ prefix })
+        const skillRow = rows.find((row) => row.path === `${prefix}SKILL.md`)
+        const skillId = rows.find((row) => row.skillId !== null)?.skillId ?? null
+        if (skillRow === undefined || skillRow.contentHash === null || skillId === null || seen.has(skillId)) continue
+        const content = reader.getContent(skillRow.contentHash)
+        const doc = content?.text === null || content?.text === undefined ? null : readSkillDoc(content.text)
+        if (doc === null) continue
+        seen.add(skillId)
+        const support = rows.filter((row) => {
+          if (row.kind !== 'archive' || row.path === skillRow.path) return false
+          const rel = row.path.slice(prefix.length)
+          return !rel.split('/').some((part) => part.startsWith('.archive'))
+        }).map((row) => row.path.slice(prefix.length)).sort()
+        const description = typeof doc.frontmatter.description === 'string' ? doc.frontmatter.description : ''
+        const whenToUse = typeof doc.frontmatter.whenToUse === 'string' && doc.frontmatter.whenToUse.trim() !== '' ? doc.frontmatter.whenToUse : undefined
+        const reasonRow = reader.getPath(`${prefix}.archive-reason`)
+        const reasonText = reasonRow === null || reasonRow.contentHash === null ? null : reader.getContent(reasonRow.contentHash)?.text ?? null
+        const separator = reasonText?.indexOf(': ') ?? -1
+        const parsedAt = reasonText !== null && separator > 0 ? Date.parse(reasonText.slice(0, separator)) : Number.NaN
+        const metaPaths = new Set(['.archive-name', '.archive-reason', ARCHIVE_MARKERS_FILE])
+        const files = rows.filter((row) => !metaPaths.has(row.path.slice(prefix.length))).map((row) => row.path.slice(prefix.length)).sort()
+        const markersRow = rows.find((row) => row.path === `${prefix}${ARCHIVE_MARKERS_FILE}`)
+        const markers = markersRow === undefined || markersRow.contentHash === null ? [] : parseArchiveMarkers(reader.getContent(markersRow.contentHash)?.text)
+        out.push({ skillId, archiveDir: group.archiveDir, description, ...(whenToUse === undefined ? {} : { whenToUse }), body: doc.body, support, archivedAt: Number.isFinite(parsedAt) ? parsedAt : null, content: content?.text ?? '', hash: skillRow.contentHash, reason: reasonText === null ? null : reasonText.trim() || null, markers, files })
+      }
+      return out
+    })
+  }
+
+  /** The latest archived package for one original skill id, or null. */
+  readArchived(skillId: string): ArchivedSkillInfo | null {
+    return this.listArchived().find((entry) => entry.skillId === skillId) ?? null
   }
 
   /**

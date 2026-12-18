@@ -231,9 +231,3 @@ export function MaintenanceView(props: { readonly face: ViewFace }): ReactNode {
     ),
   )
 }
-
-/** Localized probe/health signal label for a known signal name (kept for the coverage test). */
-export function maintenanceSignalLabel(lang: ViewFace['lang'], name: string): string {
-  if (PROBE_SIGNALS.includes(name)) return translate(lang, 'health.signal.' + name)
-  return name
-}

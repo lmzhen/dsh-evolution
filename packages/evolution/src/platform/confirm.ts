@@ -108,14 +108,14 @@ export function currentConfirmCall(): ConfirmCallContext | undefined {
 /* ---------------- question copy / text ---------------- */
 
 /** User-facing labels for the confirmation prompt (defaults preserve the old zh wording; 8-locale copy is G4). */
-export interface ConfirmCopy {
+interface ConfirmCopy {
   readonly header: string
   readonly confirmCreate: string
   readonly confirmDelete: string
   readonly cancel: string
 }
 
-export const DEFAULT_CONFIRM_COPY: ConfirmCopy = {
+const DEFAULT_CONFIRM_COPY: ConfirmCopy = {
   header: '确认',
   confirmCreate: '创建',
   confirmDelete: '删除',
@@ -211,14 +211,10 @@ export interface PlatformConfirmDeps {
   readonly userQuestions?: () => UserQuestionsPort | undefined
   /** Accessor for the platform agent registry: `get(sessionId)` → live root agent. */
   readonly liveAgent?: (sessionId: string) => unknown
-  /** Deployment-level warning sink (latched once); the domain still reports CONFIRM_UNAVAILABLE. */
-  readonly warn?: (message: string) => void
   /** Diagnostics sink subset (warn-once condition is recorded here). */
   readonly diagnostics?: { record(area: string, event: { code: string; detail?: string }): void }
   /** Timer factory (tests inject a deterministic scheduler). */
   readonly schedule?: ConfirmScheduler
-  /** Copy overrides (defaults: old zh labels; 8 locales are G4). */
-  readonly copy?: Partial<ConfirmCopy>
 }
 
 function sessionIdOfAgent(agent: unknown): string | undefined {
@@ -323,7 +319,7 @@ async function askConfirm(
  * @returns a port assignable to the domain `ConfirmPort`.
  */
 export function createPlatformConfirmPort(deps: PlatformConfirmDeps = {}): ConfirmPort {
-  const copy: ConfirmCopy = { ...DEFAULT_CONFIRM_COPY, ...(deps.copy ?? {}) }
+  const copy: ConfirmCopy = DEFAULT_CONFIRM_COPY
   const schedule = deps.schedule ?? defaultScheduler
   let warned = false
   const warnOnce = (reason: string): void => {
@@ -333,11 +329,6 @@ export function createPlatformConfirmPort(deps: PlatformConfirmDeps = {}): Confi
       deps.diagnostics?.record('confirm', { code: 'confirm.unavailable', detail: reason })
     } catch {
       // Diagnostics must never affect the write path.
-    }
-    try {
-      deps.warn?.(`evolution: the confirmation prompt could not be shown (${reason}) — the write proceeds unconfirmed.`)
-    } catch {
-      // A logger failure must never affect the write path.
     }
   }
   return { ask: (request) => askConfirm(deps, copy, schedule, warnOnce, request) }

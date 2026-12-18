@@ -37,33 +37,26 @@ test('confirm: skip paths never call the prompt port', async () => {
   let called = 0
   const p: ConfirmPort = { async ask() { called++; return 'confirmed' } }
   const r = await resolveConfirm({ settings: { mode: 'auto', timeoutSeconds: 120, origin: 'foreground' }, action: 'create', skillId: 'demo', port: p })
-  assert.equal(r.proceed, true)
-  assert.equal(r.outcome, 'skipped')
   assert.equal(r.warning, null)
   assert.equal(called, 0)
   const r2 = await resolveConfirm({ settings: { ...FG, origin: 'background_review' }, action: 'create', skillId: 'demo', port: p })
-  assert.equal(r2.outcome, 'skipped')
+  assert.equal(r2.warning, null)
   assert.equal(called, 0)
   const r3 = await resolveConfirm({ settings: { ...FG, sessionPolicy: 'never' }, action: 'archive', skillId: 'demo', port: p })
-  assert.equal(r3.outcome, 'skipped')
+  assert.equal(r3.warning, null)
   assert.equal(called, 0)
 })
 
 test('confirm: confirmed / unavailable (no port) proceed; declined/timeout/errors never write', async () => {
   const ok = port('confirmed')
   const r = await resolveConfirm({ settings: FG, action: 'create', skillId: 'demo', port: ok })
-  assert.equal(r.proceed, true)
-  assert.equal(r.outcome, 'confirmed')
   assert.equal(r.warning, null)
   assert.equal(ok.calls.length, 1)
   assert.equal(ok.calls[0]!.mode, 'ask')
   assert.equal(ok.calls[0]!.timeoutSeconds, 120)
-  // no prompt port -> unavailable: proceed + warning, audit confirmed=false
+  // no prompt port -> unavailable: proceeds with warning
   const u = await resolveConfirm({ settings: FG, action: 'archive', skillId: 'demo', port: undefined })
-  assert.equal(u.proceed, true)
-  assert.equal(u.outcome, 'unavailable')
   assert.equal(u.warning, 'CONFIRM_UNAVAILABLE')
-  assert.equal(u.audit.confirmed, false)
   // port reports unavailable
   const u2 = await resolveConfirm({ settings: FG, action: 'create', skillId: 'demo', port: port('unavailable') })
   assert.equal(u2.warning, 'CONFIRM_UNAVAILABLE')
@@ -80,6 +73,6 @@ test('confirm: confirmed / unavailable (no port) proceed; declined/timeout/error
   // absorbed_into archive skips even when foreground
   const absorbed = port('confirmed')
   const a = await resolveConfirm({ settings: FG, action: 'archive', skillId: 'demo', absorbedInto: 'target', port: absorbed })
-  assert.equal(a.outcome, 'skipped')
+  assert.equal(a.warning, null)
   assert.equal(absorbed.calls.length, 0)
 })

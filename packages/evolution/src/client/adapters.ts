@@ -384,7 +384,7 @@ export function normalizeCurator(data: CuratorViewData): CuratorView {
 export interface MaintenanceFindingView {
   readonly signal: string
   readonly verdict: string
-  readonly value?: number
+  readonly value?: number | string
   readonly skill?: string
   readonly detail?: string
 }
@@ -401,8 +401,28 @@ export interface MaintenanceReachabilityView {
 export interface MaintenanceSignalView {
   readonly name: string
   readonly status?: string
-  readonly value?: number
+  readonly value?: number | string
   readonly detail?: string
+}
+
+function displayValue(entry: JsonRecord, keys: readonly string[]): number | string | undefined {
+  for (const key of keys) {
+    const value = entry[key]
+    if (typeof value === 'number' && Number.isFinite(value)) return value
+    if (typeof value === 'string' && value.trim() !== '') return value
+  }
+  return undefined
+}
+
+function detailText(entry: JsonRecord, keys: readonly string[]): string | undefined {
+  for (const key of keys) {
+    const value = entry[key]
+    if (typeof value === 'string') return value
+    if (value !== undefined && value !== null) {
+      try { return JSON.stringify(value) } catch { return String(value) }
+    }
+  }
+  return undefined
 }
 
 export interface MaintenanceReportView {
@@ -440,9 +460,9 @@ function reportView(raw: unknown): MaintenanceReportView | null {
     const signal = firstString(entry, ['signal', 'name', 'id'])
     if (signal === undefined) return undefined
     const verdict = firstString(entry, ['verdict', 'status']) ?? 'unknown'
-    const value = firstNumber(entry, ['value', 'count'])
+    const value = displayValue(entry, ['value', 'count'])
     const skill = firstString(entry, ['skillId', 'skill'])
-    const detail = firstString(entry, ['detail', 'message'])
+    const detail = detailText(entry, ['detail', 'message'])
     return { signal, verdict, ...(value === undefined ? {} : { value }), ...(skill === undefined ? {} : { skill }), ...(detail === undefined ? {} : { detail }) }
   }).filter((item): item is MaintenanceFindingView => item !== undefined)
   const failed = asArray(inner.failed).map((item): { name: string; reason?: string } | undefined => {
@@ -489,8 +509,8 @@ export function normalizeMaintenance(data: MaintenanceViewData): MaintenanceView
     const name = firstString(entry, ['id', 'signal', 'name'])
     if (name === undefined) return undefined
     const statusWord = firstString(entry, ['verdict', 'status'])
-    const value = firstNumber(entry, ['value', 'count'])
-    const detail = firstString(entry, ['detail', 'message'])
+    const value = displayValue(entry, ['value', 'count'])
+    const detail = detailText(entry, ['detail', 'message'])
     return { name, ...(statusWord === undefined ? {} : { status: statusWord }), ...(value === undefined ? {} : { value }), ...(detail === undefined ? {} : { detail }) }
   }).filter((item): item is MaintenanceSignalView => item !== undefined)
   const countsRaw = asRecord(facts?.counts)
@@ -515,7 +535,7 @@ export function normalizeMaintenance(data: MaintenanceViewData): MaintenanceView
     const total = firstNumber(entry, ['total'])
     const reachable = firstNumber(entry, ['reachable'])
     const unreachable = firstNumber(entry, ['unreachable'])
-    const detail = firstString(entry, ['detail'])
+    const detail = detailText(entry, ['detail'])
     return { domain, ...(unit === undefined ? {} : { unit }), ...(total === undefined ? {} : { total }), ...(reachable === undefined ? {} : { reachable }), ...(unreachable === undefined ? {} : { unreachable }), ...(detail === undefined ? {} : { detail }) }
   }).filter((item): item is MaintenanceReachabilityView => item !== undefined)
   const allMeasured = asBoolean(reach?.allMeasured)

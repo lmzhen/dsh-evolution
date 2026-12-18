@@ -18,6 +18,7 @@ test('feedback-service: record event/aggregate/score/warn/limits/disabled; never
     assert.ok(r.txId.length > 0)
     assert.equal(r.quality.score, -1)
     assert.equal(r.quality.warn, true)
+    assert.deepEqual(svc.qualityRows(), [svc.quality('demo')])
     const usageRow = f.home.read((rd) => rd.getUsage({ prefix: 'skill:' }).find((u) => u.key === 'skill:demo' && u.window === 'all'))
     assert.ok(usageRow)
     const um = usageRow!.meta as Record<string, unknown>
@@ -46,7 +47,7 @@ test('feedback-service: record event/aggregate/score/warn/limits/disabled; never
     assert.equal(r2.quality.score, -1)
     assert.equal(r2.quality.lastNote, 'bad answer')
     assert.equal((f.home.read((rd) => rd.getUsage({ prefix: 'skill:' }).find((u) => u.key === 'skill:demo'))!.meta as Record<string, unknown>).feedback_count, 2)
-    assert.equal(svc.list('demo').length, 2)
+    assert.equal(f.home.read((rd) => rd.listEvents({ types: ['feedback.recorded'] })).length, 2)
     assert.deepEqual(svc.aggregate('other')[0]!.negative, 0)
     // Validation: enum, rating, note grapheme limit, missing skill, unknown skill id.
     for (const bad of ['nope', '', null, 1]) {
@@ -74,6 +75,58 @@ test('feedback-service: record event/aggregate/score/warn/limits/disabled; never
   }
 })
 
+test('feedback-service: 1000 newer legacy activity records do not hide an older legacy feedback event', async () => {
+  const f = await makeFixture()
+  try {
+    let seed = 0
+    const seedEvents = async (events: Array<{ type: 'legacy.record'; payload: Record<string, unknown> }>): Promise<void> => {
+      for (let index = 0; index < events.length; index += 64) {
+        await f.home.state({ kind: 'meta.set', actor: { type: 'system' }, events: events.slice(index, index + 64), meta: [{ key: 'test.seed', value: String(++seed) }] })
+      }
+    }
+    await seedEvents([{ type: 'legacy.record', payload: { legacyType: 'feedback', target: 'demo', kind: 'skill', rating: 'negative', note: 'old feedback', at: 1 } }])
+    await seedEvents(Array.from({ length: 1000 }, () => ({ type: 'legacy.record' as const, payload: { legacyType: 'activity', target: 'demo' } })))
+    const svc = new FeedbackService(f.home, { config: f.host.config, now: f.host.now })
+    const agg = svc.aggregate('demo')[0]!
+    assert.equal(agg.negative, 1)
+    assert.equal(agg.lastNote, 'old feedback')
+  } finally {
+    await f.close()
+  }
+})
+
+test('feedback-service: more than 5000 legacy feedback events are paged without silent truncation', async () => {
+  const f = await makeFixture()
+  try {
+    let seed = 0
+    const events = Array.from({ length: 5001 }, (_, index) => ({
+      type: 'legacy.record' as const,
+      payload: { legacyType: 'feedback', target: 'demo', kind: 'skill', rating: 'negative', at: index + 1 },
+    }))
+    for (let index = 0; index < events.length; index += 64) {
+      await f.home.state({ kind: 'meta.set', actor: { type: 'system' }, events: events.slice(index, index + 64), meta: [{ key: 'test.seed', value: String(++seed) }] })
+    }
+    const svc = new FeedbackService(f.home, { config: f.host.config, now: f.host.now })
+    assert.equal(svc.aggregate('demo')[0]!.negative, 5001)
+  } finally {
+    await f.close()
+  }
+})
+
+test('feedback-service: qualityWarnThreshold config drives the warn flag', async () => {
+  const f = await makeFixture({ config: { 'review.analyzers.feedback.qualityWarnThreshold': -1 } })
+  try {
+    await seedWrite(f, 'skills/demo/SKILL.md', skillMd('demo', 'body'))
+    const svc = new FeedbackService(f.home, { config: f.host.config, now: f.host.now })
+    assert.equal(svc.threshold, -1)
+    const result = await svc.record({ skillId: 'demo', problem: 'wrong', actor: USER })
+    assert.equal(result.quality.score, -1)
+    assert.equal(result.quality.warn, false)
+  } finally {
+    await f.close()
+  }
+})
+
 test('feedback-service: review.analyzers.feedback.enabled=false -> FEEDBACK_UNAVAILABLE', async () => {
   const f = await makeFixture({ config: { 'review.analyzers.feedback.enabled': false } })
   try {
@@ -81,7 +134,6 @@ test('feedback-service: review.analyzers.feedback.enabled=false -> FEEDBACK_UNAV
     const svc = new FeedbackService(f.home, { config: f.host.config, now: f.host.now })
     await rejectsWith(svc.record({ skillId: 'demo', problem: 'wrong', actor: USER }), 'FEEDBACK_UNAVAILABLE')
     assert.equal(f.home.read((rd) => rd.listEvents({ types: ['feedback.recorded'] })).length, 0)
-    assert.equal(svc.list().length, 0)
   } finally {
     await f.close()
   }
@@ -119,6 +171,24 @@ test('feedback-service: migrated legacy feedback events fold into quality; revie
     const meta = f.home.read((rd) => rd.getUsage({ prefix: 'skill:demo' }).find((u) => u.window === 'all')!.meta as Record<string, unknown>)
     assert.equal(meta.feedback_count, 2)
     assert.equal(meta.feedback_warn, true)
+  } finally {
+    await f.close()
+  }
+})
+
+test('feedback-service: legacy activity window does not squeeze feedback.recorded (S4-03)', async () => {
+  const f = await makeFixture()
+  try {
+    await seedWrite(f, 'skills/demo/SKILL.md', skillMd('demo', 'body'))
+    const svc = new FeedbackService(f.home, { config: f.host.config, now: f.host.now })
+    await svc.record({ skillId: 'demo', problem: 'wrong', actor: USER })
+    for (let chunk = 0; chunk < 17; chunk += 1) {
+      const events = Array.from({ length: 64 }, (_, i) => ({ type: 'legacy.record', payload: { legacyType: 'activity-item', planId: `spam-${chunk}-${i}`, sessionId: 's', memoryApplied: 0, skillApplied: 0, rejectedOps: 0, at: 1 } }))
+      await f.home.state({ kind: 'meta.set', actor: { type: 'system' }, meta: [{ key: `feedback-spam-${chunk}`, value: '1' }], events })
+    }
+    const agg = svc.aggregate('demo')[0]!
+    assert.equal(agg.negative, 1)
+    assert.equal(svc.quality('demo').warn, true)
   } finally {
     await f.close()
   }

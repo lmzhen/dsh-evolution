@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-evolution",
   "description": "Evolution 1.0 runtime and workbench: SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance",
-  "version": "0.70.1",
+  "version": "0.71.0",
   "publishConfig": {
     "access": "public"
   },
@@ -82,12 +82,20 @@
       "types": "./lib/types/migrate.d.ts",
       "default": "./lib/migrate.js"
     },
+    "./migrate-e2": {
+      "types": "./lib/types/migrate/e2-cli.d.ts",
+      "default": "./lib/migrate/e2-cli.js"
+    },
     "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
+  },
+  "bin": {
+    "evolve-migrate": "lib/migrate.js"
   },
   "files": [
     "README.md",
     "lib/*.js",
+    "lib/migrate/*.js",
     "lib/rows/*.js",
     "lib/types/**/*.d.ts",
     "locale/*.json"
@@ -108,3 +116,4 @@
     "typescript": "^6.0.3"
   }
 }
+

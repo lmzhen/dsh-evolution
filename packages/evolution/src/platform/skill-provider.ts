@@ -352,7 +352,3 @@ function summarizeNames(names: readonly string[]): string {
   return names.length > 8 ? `${shown}(+${names.length - 8})` : shown
 }
 
-/** Create the platform skills provider adapter (rows wires the domain reader + HomeKernel sync). */
-export function createSkillProvider(deps: SkillProviderDeps): SkillProviderAdapter {
-  return new SkillProviderAdapter(deps)
-}

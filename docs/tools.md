@@ -1,28 +1,27 @@
 # 模型工具与读证据
 
-1.0 向模型暴露 5 个家族工具，另通过平台 `skill` 工具间接暴露技能目录：
+1.0 向模型暴露 3 个家族工具，另通过平台 `skill` 工具间接暴露技能目录；`maintenance_probe` 与 `merge_stage` 已按 DCR-12 退役：
 
 | 工具 | 行 | all | host | 说明 |
 |---|---|---|---|---|
 | `memory` | `memory` | ✓ | — | 记忆读写；`memory.modelTool=false` 时注册但不启用 |
-| `skill_manage` | `skill-authoring` | ✓ | — | 13 个技能写/读/反馈动作 |
+| `skill_manage` | `skill-authoring` | ✓ | — | 14 个技能写/读/反馈动作 |
 | `skill_search` | `skill-search` | ✓ | — | 本地技能摘要检索 |
-| `merge_stage` | `merge` | ✓ | ✓ | 合并作者暂存区读写；只对绑定的合并子代理有效 |
-| `maintenance_probe` | `maintenance` | ✓ | ✓ | 维护信号只读细分 |
 | 平台 `skill` | `skills` | ✓（`catalog.enabled`） | — | 平台工具，由家族 `SkillProvider` 供候选与正文，不是家族注册的工具 |
 
-所有工具的参数 schema 与输出 schema 都内联声明；`skill_manage`/`memory`/`skill_search` 的 `isConcurrencySafe` 为 false，`maintenance_probe` 为 true。工具失败时抛出 typed 错误对象（`EvolutionError` 或阶段错误），带 `code` 与 `params`；当前没有把工具错误改写成平台 `HarnessError`，平台侧 `info.code` 的 allowlist 属于待定 DCR（见 [developer/verification.md](developer/verification.md)）。成功结果只含 `ok/message` 与少量结构化字段，面向模型的渲染文本是 `OK: <message>` / `Error: <message>`。
+所有工具的参数 schema 与输出 schema 都内联声明；`skill_manage`/`memory`/`skill_search` 的 `isConcurrencySafe` 为 false。工具失败时抛出 typed 错误对象（`EvolutionError` 或阶段错误），带 `code` 与 `params`；当前没有把工具错误改写成平台 `HarnessError`，平台侧 `info.code` 的 allowlist 属于待定 DCR（见 [developer/verification.md](developer/verification.md)）。成功结果只含 `ok/message` 与少量结构化字段，面向模型的渲染文本是 `OK: <message>` / `Error: <message>`。
 
 下文“来源”指工具调用来源（`origin`）：前台会话 `foreground`、子代理 `subagent`、复核通道 `background_review`。它影响读证据、审批、确认与 usage。
 
 ## `skill_manage`
 
-13 个 action、18 个参数。`summary` 对模型来源的 patch/restructure/extract/delete 必填（默认上限 50 字符，`skill-authoring.skillWriteSummaryChars`）；其余动作可选。`file_path` 必须是技能内相对路径（如 `references/topic.md`），支撑文件只允许放在 `references/`、`scripts/` 等受管目录；越界或非法路径是 `PLAN_INVALID`。
+14 个 action、18 个参数。`summary` 对模型来源的 patch/restructure/extract/delete 必填（默认上限 50 字符，`skill-authoring.skillWriteSummaryChars`）；其余动作可选。`file_path` 必须是技能内相对路径（如 `references/topic.md`），支撑文件只允许放在 `references/`、`scripts/` 等受管目录；越界或非法路径是 `PLAN_INVALID`。
 
 | action | 必填 | 作用 | 关键约束与错误 |
 |---|---|---|---|
 | `review` | — | 返回技能库复核文本（每个技能的状态/使用/质量/告警） | 只读；无证据记录 |
 | `list` | — | 只返回技能名列表 | 只读 |
+| `inspect` | 可选 `name` | 无 name 返回库摘要；有 name 返回文档与 support 文件（JSON message） | 只读；缺技能 `SKILL_NOT_FOUND` |
 | `create` | `name`, `content` | 新建技能；`content` 是完整 `SKILL.md`（含 frontmatter） | 名称合法且不与现有/归档冲突（`SKILL_ALREADY_EXISTS`）；frontmatter `name` 必须等于目录名（`SKILL_NAME_MISMATCH`）；正文/描述超限 `BUDGET_EXCEEDED`/`SKILL_INVALID`；前台 `skillWriteConfirm=ask` 会弹确认；无需读证据 |
 | `update` | `name`, `content` | 整文件替换 `SKILL.md` | 模型来源需已读当前正文（`READ_REQUIRED`/`STALE`）；frontmatter 名必须一致；超限同上 |
 | `patch` | `name` + 以下之一：`old_string`+`new_string`（可 `replace_all`）；或 `section:{heading,start?,end?,content}` | 替换正文中的精确文本，或只替换一个 H2 章节内容/精确子块（整节替换保留标题行） | 默认改 `SKILL.md`；给 `file_path` 时改支撑文件。替换第一个匹配（除非 `replace_all`）；找不到 `SKILL_EDIT_NOT_FOUND`，多个匹配 `SKILL_AMBIGUOUS_EDIT`；需读证据；`old_string`/`new_string` 必须非空且不同（noop 不写）；`section` 的 `heading` 可不带 `## `；模型来源必须给 `summary`；`replace_all` 与 `section` 不能混用 |
@@ -72,19 +71,9 @@
 
 参数：`query`（必填字符串）、`limit`（可选整数，默认 3，钳到 1–20；非整数 `PLAN_INVALID`）；多余字段忽略，`allowedSkillKeys` 不是模型输入。`workingDirectory.ensure` 解析会话 cwd；无会话/cwd 解析失败/服务异常时返回 `{results:[], truncated:false, degraded:true, hint}`（不抛错）。输出 `{results:[{name,description,whenToUse?,matchedBy?}], truncated, fallback?, stale?, degraded?, hint?}`。搜索只读，不写证据与 usage；索引缓存由 `/evolution skills refresh` 或服务 `refresh()`/`invalidate()` 触发。
 
-## `merge_stage`
+## 已退役工具（DCR-12）
 
-只对绑定的合并作者子代理有效；未绑定调用返回 JSON `{ok:false, code:'not-merge-child', message}`，可能带诊断摘要。参数 `op` 必填：
-
-- `list` / `read`：`area: 'sources'|'merged'`；`area=sources` 用 `source` 选来源（A、B 或已存在 target），`path` 相对该技能；`area=merged` 读暂存结果。
-- `write`：`path`（相对 `merged/<target>`，如 `SKILL.md`）、`content`（全文）——只在 `author` 阶段允许。
-- `copy`：`source`、`from`（来源内相对路径）、`to`（`merged/<target>` 内相对路径）——只在 `author` 阶段允许。
-
-路径必须留在暂存区；越界/非法路径返回 `{ok:false, code:'bad-path', message}`。输出是 JSON 字符串（`{ok, ...}` 或失败对象），渲染为原文。当前运行时 `merge` 行没有 live-parent 作者端口，`merge pair` 返回 `NEEDS_LIVE_SESSION`，所以该工具实际只会在服务层/测试的直接绑定下工作；`merge_stage` 不创建磁盘第二状态，暂存只在内存，崩溃只丢作者中间结果、可重跑。
-
-## `maintenance_probe`
-
-参数：`signal`（必填，13 个枚举之一）；`target`（技能名；对 `stamp_density`、`body_size`、`dup_heading`、`overlong_line`、`pointer_missing`、`citation_resolution`、`demand`、`narrow_name`、`description_chars`、`quality_low` 这些技能级信号必填）。输出 `{signal, target?, detail: string[]}`，渲染为逐行文本。只读、与 facts 共用计算器、不引入新证据 id；工具超时取 `maintenance.probeTimeoutMs`（默认 120s）。`usage_observed`、`dedup_group`、`prefix_cluster` 是库级信号，`target` 可省。未知信号/缺 `target` 返回空 detail 或由服务给出说明，不写任何内容。
+`merge_stage` 与 `maintenance_probe` 不再注册为模型工具。合并作者改由 live-session Job+Proposal 承接（当前未挂接时返回 `NEEDS_LIVE_SESSION`）；维护的确定性读能力由 `skill_manage inspect`/Diagnosis 承接，13 项健康信号仍在诊断视图与维护 facts 中提供。历史工具名调用不再作为模型工具存在。
 
 ## 调用示例与错误对照
 
@@ -123,7 +112,6 @@
 | `SKILL_CONFIRM_DECLINED` / `TIMED_OUT` | 确认拒绝/超时 | 重新发起或改 `skillWriteConfirm=auto`（仅前台 create/裸删受影响） |
 | `pending:true`（非错误） | 审批开启，写入已暂存 | 用 `/evolution pending` 查看并 approve/reject；批准前资源不得再变 |
 | `degraded:true`（search，非错误） | 无会话 cwd 或服务异常 | 在会话内调用；结果为空时用完整目录按名加载 |
-| `not-merge-child`（merge_stage） | 非绑定的合并作者调用 | 只有由 live-parent 作者流程绑定的子代理可调用 |
 
 ## 平台 `skill` provider
 
@@ -141,18 +129,19 @@
 
 - native：`tool/call` + `tool/result`（`message.content`/`isError`/`meta`）；PTC：`tool/ptc-dispatch-start` + `tool/ptc-dispatch`（`subCallId`/`rootCallId`）；`/name` 显式调用：`user/message` 且 `source.kind === 'skill-invocation'`（正文是渲染后的 `<skill_content>` 信封）。一次 dispatch 只结算一个信号；start/settle 成对与重放结算不重复计数；跟踪表有界（默认 4096，最旧优先淘汰）；监听器失败不影响宿主。
 - 技能读证据：仅当 `skill` 工具结果或 `/name` 调用里的 `<skill_instructions>`/`<skill_content>` 正文与当前 provider 正文（或 DB 发布正文）**hash 相等**时，才记 `skill:<id>` 证据与 `view` 计数；失败、截断、无信封、hash 不等一律不记。配置的支撑文件读工具（`skills.usage.supportReadToolNames`，默认 `read`）的路径映射到 `skills/<id>/<rel>`，平台 `read` 信封/meta 或原始内容必须与 DB 当前支撑内容 hash 相等才记 `support:<id>:<rel>` 证据与 `support` 计数；二进制、截断、失败、越界、不等均不记。
-- 写证据：模型 actor 的提交写记为 write-observed；人工批准后为计划原 actor 记 write-observed（命令与合并审批同理）；外部编辑导入记 `external.import`/`external.delete`；记忆注入证据只在渲染结果等于 canonical DB 内容且无过滤/超限/external 漂移时记（服务层；当前注入未接 runtime）。
-- usage 与证据分离：usage 通过 `home.state` 的单条 B 事务写 `usage` 表，review 通道不算用户需求；`sessionScoped` 探针（家族工具：`memory`、`skill_manage`、`skill_search`、`skill`、`maintenance_probe`、`merge_stage`）不通过时跳过 usage 并记 `usage.scoped-probe-miss`。读不写 DB、不取 home 锁；证据只在内存账本，需要时随待批计划写入 `inputs`。
+- 写证据：模型 actor 的提交写记为 write-observed；人工批准后为计划原 actor 记 write-observed（命令与合并审批同理）；外部编辑导入记 `external.import`/`external.delete`；记忆注入证据只在渲染结果等于 canonical DB 内容且无过滤/超限/external 漂移时记（evolution-memory systemPrompt section 自动注入时写 `memory.inject`）。
+- usage 与证据分离：usage 通过 `home.state` 的单条 B 事务写 `usage` 表，review 通道不算用户需求；`sessionScoped` 探针（家族工具：`memory`、`skill_manage`、`skill_search`、`skill`）不通过时跳过 usage 并记 `usage.scoped-probe-miss`。读不写 DB、不取 home 锁；证据只在内存账本，需要时随待批计划写入 `inputs`。
 - 不伪造：任何 hash 不匹配、服务失败、缺端口路径都不记证据、不记 usage、不返回“已完成”；诊断只进内存 sink，重启即清。
 
 ### 一次技能读 + 修改的证据流（模型来源）
 
 1. 模型调用平台 `skill({name: "release-gate"})`（或用户 `/release-gate` 触发），平台把渲染后的 `<skill_instructions>`/`<skill_content>` 正文交给模型；`session/event` 监听器归一化该 dispatch，取 `skill:<id>` 当前正文 hash 比对——一致才写 `skill:release-gate` 读证据并 `view+1`，同时把读证据记入该会话 actor 的内存账本。
-2. 模型调用 `skill_manage({action:"patch", name:"release-gate", old_string:"...", new_string:"...", summary:"..."})`：工具层校验参数与必填字段 → `SkillWriteService` 构建 `TxPlan`（`inputs` 带读证据 hash、`baseRevision`、`preview`）→ `WritePolicy` 在 `home` 锁内重读当前版本，比对 hash 与保护/威胁/预算 → 无需审批则 `apply`；需要审批则 `propose` 并把计划（含 inputs）存入 `proposal`。
-3. 提交成功后，事务写入 `content`/`path`/`tx`/`tx_op`/`event`（`skill.changed`）与 `dirty`，物化文件，记录 write-observed 证据；`skill_manage` 返回 `{ok, message, skills}`，`usage` 记 `patch+1`（不因待批/待审/无变化而计数）。
-4. 若模型没先读：`WritePolicy` 找不到 `skill:release-gate` 的当前 hash 证据 → `READ_REQUIRED`；若读后被外部改动或另一写者先提交 → `STALE`，不覆盖。
-5. 待批被批准时，`approval.approve` 走 `home.decide`：只应用存储的计划，重跑同一 `WritePolicy`，成功后为计划原 actor 记 write-observed；随后 `/evolution pending` 不再列出该行。
+2. 模型调用 `skill_manage({action:"patch", name:"release-gate", old_string:"...", new_string:"...", summary:"..."})`：工具层校验参数与必填字段 → `SkillWriteService` 构建 `TxPlan`（`inputs` 带读证据 hash、`baseRevision`、`preview`）→ `VaultMemoryHome` 转成 E2 ChangeSet，`change/authorizer` 在 `home` 锁内重读当前版本，比对 hash 与保护/威胁/预算 → 无需审批则提交 Vault Commit；需要审批则 `propose` 并把计划和 proposal meta 存入 Vault proposal。
+3. 提交成功后，Vault 写入 commit/objects/events（`skill.changed`），物化文件并更新 materialized seq，记录 write-observed 证据；`skill_manage` 返回 `{ok, message, skills}`，`usage` 记 `patch+1`（不因待批/待审/无变化而计数）。
+4. 若模型没先读：授权层找不到 `skill:release-gate` 的当前 hash 证据 → `READ_REQUIRED`；若读后被外部改动或另一写者先提交 → `STALE`，不覆盖。
+5. 待批被批准时，`approval.approve` 走 `home.decide`：只应用存储的 ChangeSet，重跑同一授权/CAS，成功后为计划原 actor 记 write-observed；随后 `/evolution pending` 不再列出该行。
 
 支撑文件同理：`read` 工具读到的内容若匹配 DB 当前 `skills/<id>/<rel>` 内容的 hash，记 `support:<id>:<rel>` 证据与 `support` 计数；`patch` 带 `file_path`、`write_file`、`remove_file` 依赖该证据与支撑文件 CAS。
 
 写入审批、确认与计划校验的完整错误见 [errors.md](errors.md)；内核侧证据/写策略实现见 [developer/architecture.md](developer/architecture.md)。
+

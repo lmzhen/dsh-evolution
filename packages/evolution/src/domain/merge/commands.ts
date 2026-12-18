@@ -41,7 +41,7 @@ export interface ParsedMergeCommand {
   raw: string
 }
 
-const VALUE_FLAGS = new Set(['clear', 'restore', 'run', 'tx'])
+const VALUE_FLAGS = new Set(['clear', 'restore', 'run', 'tx', 'target', 'mode'])
 const OPTIONAL_VALUE_FLAGS = new Set(['retry'])
 const VERBS = ['scan', 'pair', 'status', 'report', 'cancel', 'runs', 'pending', 'approve', 'reject', 'skipped', 'candidates', 'resume', 'discard', 'undo', 'doctor', 'reconcile'] as const
 
@@ -114,7 +114,7 @@ function usageOf(verb: string): string {
   }
 }
 
-const AUTHORING_MISSING_TEXT = '需要 live-parent 子代理（merge_stage）执行 round1 决策与作者'
+const AUTHORING_MISSING_TEXT = '需要 live-parent 子代理执行 merge.author Job 的决策与作者'
 
 function scanText(ctx: MergeCommandContext): string {
   const discovery = ctx.discovery()
@@ -227,7 +227,41 @@ async function pairText(ctx: MergeCommandContext, parsed: ParsedMergeCommand, se
   if (sessionId === undefined) return `merge pair：需要会话上下文（SESSION_REQUIRED）——请在会话内执行 ${a} + ${b}。`
   const status = ctx.status()
   if (!status.authoring.available) return `merge pair：${a} + ${b} ${AUTHORING_MISSING_TEXT}；当前未接线（NEEDS_LIVE_SESSION），未创建暂存/行，未伪造合并。`
-  return `merge pair：${a} + ${b} 的作者端口已接线；请在会话中通过 authoring（决策 + merge_stage 作者 + TxPlan）完成提交。`
+  const target = flagString(parsed, 'target')
+  const mode = flagString(parsed, 'mode')
+  if (target === undefined || target === '' || (mode !== 'merge-into-existing' && mode !== 'create-umbrella')) {
+    return 'merge pair：需要 --target <name> 与 --mode <merge-into-existing|create-umbrella> 才能启动作者阶段。'
+  }
+  const runtime = ctx as unknown as {
+    runAuthoring?: (input: Record<string, unknown>) => Promise<Record<string, unknown>>
+    submit?: (plan: unknown) => Promise<Record<string, unknown>>
+  }
+  if (typeof runtime.runAuthoring !== 'function' || typeof runtime.submit !== 'function') {
+    return 'merge pair：作者端口缺少 runAuthoring/submit，无法创建待批 Proposal。'
+  }
+  try {
+    const result = await runtime.runAuthoring({
+      actor: { type: 'user' },
+      origin: 'command',
+      pair: { a, b },
+      decision: { shouldMerge: true, target, mode, sources: [a, b], rationale: 'merge pair command' },
+      childId: sessionId,
+    })
+    if (result.ok !== true) return `merge pair 失败（${String(result.code ?? 'ERROR')}）：${String(result.message ?? '')}`
+    if (typeof result.proposalId === 'string' && result.proposalId !== '') {
+      return `merge pair：已生成待批合并 Proposal（${result.proposalId}），批准后生效。`
+    }
+    const plan = result.plan as { policy?: Record<string, unknown> } | undefined
+    if (plan === undefined) return 'merge pair 失败（PLAN_INVALID）：作者阶段未生成计划。'
+    plan.policy = { ...(plan.policy ?? {}), requiresApproval: true, pendingOnly: false }
+    const submitted = await runtime.submit(plan)
+    if (submitted.ok !== true) return `merge pair 提交失败（${String(submitted.code ?? 'ERROR')}）：${String(submitted.message ?? '')}`
+    return submitted.pending === true
+      ? `merge pair：已生成待批合并 Proposal（${String(submitted.proposalId ?? '')}），批准后生效。`
+      : `merge pair：已生成并应用合并（${String(submitted.txId ?? '')}）。`
+  } catch (error) {
+    return `merge pair 失败：${error instanceof Error ? error.message : String(error)}`
+  }
 }
 
 async function resumeText(ctx: MergeCommandContext, parsed: ParsedMergeCommand): Promise<string> {
@@ -266,7 +300,7 @@ export async function runMergeCommand(ctx: MergeCommandContext, rawInput: string
   switch (verb) {
     case null:
     case 'help':
-      return `merge 子命令：${VERBS.join(' | ')}（1.0：确定性预筛 + merge_stage 作者 + TxPlan/Proposal；无 pair 账本/unit journal）`
+      return `merge 子命令：${VERBS.join(' | ')}（1.0：确定性预筛 + merge.author Job 作者 + TxPlan/Proposal；无 pair 账本/unit journal）`
     case 'scan':
     case 'candidates':
       return scanText(ctx)
@@ -304,5 +338,3 @@ export async function runMergeCommand(ctx: MergeCommandContext, rawInput: string
       return `merge：未知子命令 ${verb}。可用：${VERBS.join('|')}`
   }
 }
-
-

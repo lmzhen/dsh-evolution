@@ -1,9 +1,9 @@
 /**
  * `skill-health` capability row (all-only; the bundle patch ships the row `disabled: true`; host
- * never mounts it): the real HealthService read model (snapshot / drift facts / rows / probe /
- * assessHealth over the shared home — same calculators as `maintenance_probe` and the curator
- * health view). `evolutionSkillHealth` is the HealthService itself:
- * `snapshot()/drift()/rows()/probe()/assessHealth()`; `assessHealth().scan` carries the real scan
+ * never mounts it): the real HealthService read model (snapshot / rows / probe /
+ * assessHealth over the shared home — same calculators as `maintenance_probe`). `evolutionSkillHealth`
+ * is the HealthService itself: `snapshot()/rows()/probe()/assessHealth()`;
+ * `assessHealth().scan` carries the real scan
  * completeness (`complete`/`partial`, unreadable/supportUnknown/supportIncomplete/reasons).
  *
  * A disabled row registers nothing at all: the host only calls `apply` when the row is enabled by

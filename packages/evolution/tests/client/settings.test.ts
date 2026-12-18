@@ -10,11 +10,14 @@ import { PARAM_CATALOG } from '../../src/shared/contract.ts'
 import { CATALOG, LOCALES, hasMessage } from '../../src/client/i18n/index.ts'
 import { PARAM_COPY, fieldHint, fieldLabel, groupLabel, unitLabel, valueLabel } from '../../src/client/settings/param-copy.ts'
 import {
-  E3_FIELDS, PARAM_CARDS, SETTINGS_GROUP_ORDER, cardOf, controlText, effectiveValue, fieldGroupTitle, fieldHelp,
-  fieldKeyOf, fieldTitle, fieldUnit, groupCards, invalidReason, isOverridden, parseFor, peerOf, saveOps, selectChoices,
+  PARAM_CARDS, SETTINGS_GROUP_ORDER, controlText, effectiveValue, fieldGroupTitle, fieldHelp,
+  fieldTitle, fieldUnit, groupCards, invalidReason, isOverridden, parseFor, peerOf, saveOps, selectChoices,
   setOp, unsetOp, type ParamField,
 } from '../../src/client/settings/params.ts'
 import { makeT } from '../../src/client/i18n/index.ts'
+
+const cardOf = (row: string) => PARAM_CARDS.find(card => card.row === row)
+const E3_FIELDS = PARAM_CARDS.flatMap(card => card.fields)
 
 const t = makeT('en')
 
@@ -137,7 +140,7 @@ test('settings: empty number text is "no override" (unset), non-numeric numbers/
 
 test('settings: parseFor / effectiveValue / isOverridden / ops speak the relative configForms vocabulary', () => {
   const ttl = E3_FIELDS.find(entry => entry.id === 'evolution-approval.pendingTtlMs')!
-  assert.equal(fieldKeyOf(ttl), 'pendingTtlMs')
+  assert.equal(ttl.key, 'pendingTtlMs')
   assert.equal(parseFor('switch', 'true'), true)
   assert.equal(parseFor('switch', 'false'), false)
   assert.equal(parseFor('number', ' 2500 '), 2500)

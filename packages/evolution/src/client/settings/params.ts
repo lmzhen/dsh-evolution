@@ -136,22 +136,9 @@ export const PARAM_CARDS: readonly ParamCard[] = [
   },
 ]
 
-/** The 44 E3 fields across all cards. */
-export const E3_FIELDS: readonly ParamField[] = PARAM_CARDS.flatMap(card => card.fields)
-
 /** Group cards for the page in task order, omitting empty groups. */
 export function groupCards(cards: readonly ParamCard[] = PARAM_CARDS): readonly { readonly group: SettingsGroup; readonly cards: readonly ParamCard[] }[] {
   return SETTINGS_GROUP_ORDER.map(group => ({ group, cards: cards.filter(card => card.group === group) })).filter(entry => entry.cards.length > 0)
-}
-
-/** The card rendering one row id, or undefined when the row is not an E3 owner. */
-export function cardOf(row: string): ParamCard | undefined {
-  return PARAM_CARDS.find(card => card.row === row)
-}
-
-/** The relative key a field writes inside its row config (configForms' own vocabulary). */
-export function fieldKeyOf(field: ParamField): string {
-  return field.key
 }
 
 /** Read a field's current effective value out of a configForms snapshot (`value`, then `base`). */

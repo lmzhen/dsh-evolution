@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { ERROR_CODES } from '../../src/shared/errors.ts'
 import { API_ERROR_CODES, API_ROUTES, QUERY_OPS, COMMAND_OPS } from '../../src/shared/contract.ts'
 import {
-  ERROR_CATEGORY, categoryOf, describeFailure, errorCodeText, failureLine, isGone, isUnavailable,
+  ERROR_CATEGORY, categoryOf, describeFailure, errorCodeText, failureLine,
   type Failure, type FailureKind,
 } from '../../src/client/errors.ts'
 import { hasMessage, translate } from '../../src/client/i18n/index.ts'
@@ -81,25 +81,11 @@ test('errors: refused failures localize by code, keep the code line and demote h
   assert.equal(failureLine('en', { kind: 'refused', code: 'NOOP' }, 'action'), translate('en', 'error.code.NOOP'))
 })
 
-test('errors: unavailable/gone classification matches the contract codes', () => {
-  assert.equal(isUnavailable({ kind: 'notFound' }), true)
-  assert.equal(isUnavailable({ kind: 'unavailable' }), true)
-  assert.equal(isUnavailable({ kind: 'refused', code: 'SERVICE_UNAVAILABLE' }), true)
-  assert.equal(isUnavailable({ kind: 'refused', code: 'NOT_IMPLEMENTED' }), true)
-  assert.equal(isUnavailable({ kind: 'refused', code: 'NOOP' }), false)
-  assert.equal(isUnavailable({ kind: 'refused', code: 'TRANSPORT_UNAVAILABLE' }), true)
-  assert.equal(isUnavailable({ kind: 'network' }), false)
-  assert.equal(isGone({ kind: 'notFound' }), true)
-  assert.equal(isGone({ kind: 'refused', code: 'PROPOSAL_NOT_FOUND' }), true)
-  assert.equal(isGone({ kind: 'refused', code: 'PROPOSAL_NOT_PENDING' }), true)
-  assert.equal(isGone({ kind: 'refused', code: 'HOME_BUSY' }), false)
-})
-
 test('contract: every query/command op the API layer maps is a real contract op, and the routes are the shared ones', () => {
   assert.equal(API_ROUTES.query, '/api/evolution/v1/query')
   assert.equal(API_ROUTES.command, '/api/evolution/v1/command')
   assert.equal(QUERY_OPS.length, 20)
-  assert.equal(COMMAND_OPS.length, 18)
+  assert.equal(COMMAND_OPS.length, 17)
   assert.ok(QUERY_OPS.includes('history.skills'))
   assert.ok(!(QUERY_OPS as readonly string[]).includes('skills.list'))
   assert.ok(COMMAND_OPS.includes('merge.decision'))

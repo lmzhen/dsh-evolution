@@ -10,8 +10,8 @@ import { EvolutionError } from '../../shared/errors.ts'
 import type { HomeReader, TxRecord } from '../../kernel/read.ts'
 import type { ProposalView, TxPlan } from '../../kernel/plan.ts'
 import { isSkillName } from '../skills/skill-identity.ts'
-import { pairNames } from './identity.ts'
-import type { MergeMode } from './identity.ts'
+import { pairNames } from '../../diagnosis/merge-scan.ts'
+import type { MergeMode } from './decision.ts'
 import type { ConfigPort } from '../policy/ports.ts'
 
 export interface MergeRow {

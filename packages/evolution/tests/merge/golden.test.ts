@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { sha256Hex } from '../../src/shared/content.ts'
-import { evaluateMergeGolden, MERGE_GOLDEN_THRESHOLDS, predictionsOf, runMergeGolden } from '../../src/domain/merge/golden.ts'
+import { evaluateMergeGolden, MERGE_GOLDEN_THRESHOLDS, predictionsOf, runMergeGolden } from '../bench/golden.ts'
 import { ORACLE, ORACLE_HASHES, loadOracleCorpus } from './fixture.ts'
 
 test('oracle copy is frozen: golden 19 skills / 171 pairs / 9 P / 162 N / 9 hard-N, hashes and thresholds match expected/merge.json', () => {
@@ -150,3 +150,4 @@ test('candidate cap: never more than 20 candidates; 0/negative caps are clamped,
   const clamped = runMergeGolden(corpus.skills, corpus.golden, MERGE_GOLDEN_THRESHOLDS, { maxCandidates: 10_000 })
   assert.equal(clamped.candidates.length, 9, 'clamped to the 20 cap, only 9 qualify')
 })
+

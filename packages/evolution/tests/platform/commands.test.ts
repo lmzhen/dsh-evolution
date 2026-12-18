@@ -9,15 +9,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { MemoryService } from '../../src/domain/memory/memory-service.ts'
+import { HistoryService } from '../../src/domain/history.ts'
 import { SkillService } from '../../src/domain/skills/skill-service.ts'
 import { SkillWriteService } from '../../src/domain/skills/skill-write-service.ts'
 import { domainHost } from '../../src/rows/row-kit.ts'
 import { apply, type RuntimeHostWithServices } from '../../src/rows/runtime.ts'
-import {
-  EVOLUTION_COMMAND_IDS, parseEvolutionLine, renderHelp, renderHint, runEvolutionCommand,
-  type CommandResultLike,
-} from '../../src/platform/commands.ts'
-import type { ApiDeps, RouteContextLike } from '../../src/platform/routes.ts'
+import { EVOLUTION_COMMAND_IDS, parseEvolutionLine, renderHelp, renderHint, type CommandResultLike } from '../../src/platform/commands.ts'
 
 const T0 = 1_700_000_000_000
 const ROOT = join(tmpdir(), 'evolution-g3-commands')
@@ -102,11 +99,11 @@ async function seed(host: RuntimeHostWithServices, action: 'create' | 'update', 
 }
 const skillsOf = (host: RuntimeHostWithServices): SkillService => new SkillService(domainHost(host))
 
-test('command table: 29 ids in help order, parse failures, flags/arity, merge forwards raw syntax', async () => {
-  assert.equal(EVOLUTION_COMMAND_IDS.length, 29)
+test('command table: 25 ids in help order after DCR-12 retirements, parse failures, flags/arity, merge forwards raw syntax', async () => {
+  assert.equal(EVOLUTION_COMMAND_IDS.length, 25)
   assert.deepEqual(EVOLUTION_COMMAND_IDS, [
-    'merge', 'pending', 'approve', 'reject', 'release', 'doctor', 'curator', 'migrate.state', 'mutations', 'restore',
-    'skill.restore', 'skill.history', 'skill.undo', 'skill.pin', 'skill.unpin', 'propose', 'skills.health', 'skills.refresh',
+    'merge', 'pending', 'approve', 'reject', 'doctor', 'curator', 'mutations',
+    'skill.restore', 'skill.history', 'skill.undo', 'skill.pin', 'skill.unpin', 'skills.health', 'skills.refresh',
     'learn', 'review', 'maintain', 'maintain.status', 'maintain.report', 'maintain.handoff', 'maintain.cancel', 'params',
     'offload', 'condense', 'replay',
   ])
@@ -141,7 +138,7 @@ test('command table: 29 ids in help order, parse failures, flags/arity, merge fo
   assert.equal(merge.def?.id, 'merge')
   assert.deepEqual(merge.args, ['pair', 'a', 'b'])
   assert.equal(merge.flags.get('force'), true)
-  assert.equal(parseEvolutionLine('migrate state --dry-run --to v2').def?.id, 'migrate.state')
+  assert.equal(parseEvolutionLine('migrate state --dry-run --to v2').failure?.kind, 'unknown-subcommand')
   assert.equal(parseEvolutionLine('skill pin').def?.id, 'skill.pin')
 })
 
@@ -153,7 +150,7 @@ test('runtime registration: evolution + graph by default, skill-domain only in m
     assert.equal(ctx.routes.size, 2, 'both exact routes are registered')
     const help = await ev(ctx, '')
     assert.equal(help.kind, 'success')
-    assert.ok(help.text.includes('共 29 项'))
+    assert.ok(help.text.includes('共 25 项'))
     const unknown = await ev(ctx, 'bogus')
     assert.equal(unknown.kind, 'error')
     assert.equal(codeOf(unknown), 'BAD_REQUEST')
@@ -259,7 +256,7 @@ test('real G1b paths: skill history/undo/pin/unpin/restore, skills refresh, repl
     const undo = await ev(ctx, 'skill undo demo --to v1')
     assert.equal(undo.kind, 'success')
     assert.ok(skillsOf(host).read('demo')?.includes('Body one.'))
-    assert.equal((skillsOf(host).versions('demo') ?? []).some((entry) => entry.action === 'restore'), true)
+    assert.equal((new HistoryService(host.home).versions({ skillId: 'demo' }) ?? []).some((entry) => entry.action === 'restore'), true)
     // --to accepts both vN and N; the update version (v3 = its tx rev) brings back Body two
     const undo2 = await ev(ctx, 'skill undo demo --to v3')
     assert.equal(undo2.kind, 'success', undo2.text)
@@ -321,14 +318,14 @@ test('real G1b paths: skill history/undo/pin/unpin/restore, skills refresh, repl
     assert.ok(replay.text.length > 0, `replay text: ${replay.text}`)
     assert.ok(!replay.text.includes('undefined'), replay.text)
 
-    // migrate state is retired: typed NOT_SUPPORTED with the replacement command
+    // DCR-12: migrate state is retired from the command surface
     const migrated = await ev(ctx, 'migrate state --dry-run')
-    assert.equal(codeOf(migrated), 'NOT_SUPPORTED')
-    assert.ok(migrated.text.includes('"replacement":"migrate home"'))
+    assert.equal(codeOf(migrated), 'BAD_REQUEST')
+    assert.ok(migrated.text.includes('unknown-subcommand'))
   } finally { await teardown(ctx, dir) }
 })
 
-test('approval commands: pending/approve/reject/release + staged undo/restore + TTL expiry', async () => {
+test('approval commands: pending/approve/reject + staged undo/restore + TTL expiry', async () => {
   const entries = baseEntries()
   const approval = entries.find((entry) => entry.options.id === 'evolution-approval')!
   const { ctx, host, dir } = await boot(entries)
@@ -367,21 +364,21 @@ test('approval commands: pending/approve/reject/release + staged undo/restore + 
     assert.ok(skillsOf(host).read('demo')?.includes('Body two.'))
     assert.equal(codeOf(await ev(ctx, `reject ${id2}`)), undefined, 'repeat reject returns the terminal row (idempotent)')
 
-    // release / unknown ids
+    // DCR-12: release command retired from the surface
     const release = await ev(ctx, `release ${id2}`)
-    assert.equal(codeOf(release), 'NOT_SUPPORTED')
-    assert.ok(release.text.includes('"alternative":"approval.reject"'))
+    assert.equal(codeOf(release), 'BAD_REQUEST')
+    assert.ok(release.text.includes('unknown-subcommand'))
     const unknown = await ev(ctx, 'approve prop_missing')
     assert.equal(codeOf(unknown), 'PROPOSAL_NOT_FOUND')
 
-    // TTL expiry: pending row is flagged expired (query never writes), approve fails typed
+    // TTL expiry: expired row is hidden from the pending view (query never writes), approve fails typed
     approval.options.config = { enabled: true, stageForeground: true, pendingTtlMs: 1 }
     const staged3 = await ev(ctx, 'skill undo demo --to v1')
     assert.equal(staged3.kind, 'success', staged3.text)
     await new Promise((resolve) => setTimeout(resolve, 10))
     const expiredPending = await ev(ctx, 'pending')
-    assert.ok(expiredPending.text.includes('expired'), expiredPending.text)
-    const expiredId = /^(\S+)\t/m.exec(expiredPending.text)?.[1]
+    assert.equal(expiredPending.text.includes('当前没有待批准的提案'), true)
+    const expiredId = host.home.read((reader) => reader.listProposals({ status: 'pending', limit: 500 })[0]?.proposalId)
     assert.ok(expiredId !== undefined)
     const approveExpired = await ev(ctx, `approve ${expiredId}`)
     assert.equal(codeOf(approveExpired), 'PROPOSAL_EXPIRED', approveExpired.text)
@@ -407,7 +404,7 @@ async function seedUpdateDirect(host: RuntimeHostWithServices, name: string, con
 test('G3-backed commands: typed SERVICE_UNAVAILABLE without services; fake services drive curator/maintenance/merge', async () => {
   const { ctx, host, dir } = await boot()
   try {
-    for (const line of ['curator status', 'mutations', 'propose', 'restore', 'maintain', 'maintain status', 'merge scan']) {
+    for (const line of ['curator status', 'mutations', 'maintain', 'maintain status', 'merge scan']) {
       const result = await ev(ctx, line)
       assert.equal(result.kind, 'error', `${line} must fail without its G3 service`)
       assert.equal(codeOf(result), 'SERVICE_UNAVAILABLE', `${line}: ${result.text}`)
@@ -417,14 +414,15 @@ test('G3-backed commands: typed SERVICE_UNAVAILABLE without services; fake servi
     assert.ok((await ev(ctx, 'merge scan')).text.includes('"service":"evolutionMerge"'))
 
     const curatorCalls: unknown[] = []
+    const curatorRecoveryCalls: unknown[] = []
     ctx.services.set('evolutionCurator', {
       run: (input: unknown) => { curatorCalls.push(input); return { ok: true, message: 'curator ran' } },
       pause: (paused: boolean) => ({ ok: true, state: paused ? 'paused' : 'running' }),
       status: () => ({ paused: false, runs: 3 }),
       report: (runId?: string) => (runId === undefined ? null : { runId, report: '# report' }),
       scope: () => ({ scope: { managed: 2 } }),
-      proposeKeeps: () => ({ ok: false, code: 'NOT_IMPLEMENTED', message: 'keep proposals removed' }),
-      restoreSnapshot: () => ({ ok: false, code: 'NOT_IMPLEMENTED', message: 'snapshot removed' }),
+      restore: (skillId: string, opts: unknown) => { curatorRecoveryCalls.push({ verb: 'restore', skillId, opts }); return { ok: true, archived: [skillId] } },
+      consolidate: (target: string, sources: readonly string[], opts: unknown) => { curatorRecoveryCalls.push({ verb: 'consolidate', target, sources, opts }); return { ok: true, message: `consolidated to ${target}`, archived: [...sources] } },
       mutations: () => [{ at: T0, skillId: 'demo', action: 'update', summary: 'edited' }],
     })
     assert.equal((await ev(ctx, 'curator run')).text, 'curator ran')
@@ -435,11 +433,14 @@ test('G3-backed commands: typed SERVICE_UNAVAILABLE without services; fake servi
     assert.equal((await ev(ctx, 'curator report r1')).text, '# report')
     assert.ok((await ev(ctx, 'curator report')).text.includes('（无）'))
     assert.ok((await ev(ctx, 'curator scope')).text.includes('"managed": 2'))
+    assert.ok((await ev(ctx, 'curator restore demo')).text.includes('demo'))
+    assert.ok((await ev(ctx, 'curator consolidate umbrella src-a src-b')).text.includes('umbrella'))
+    assert.equal(curatorRecoveryCalls.length, 2)
+    assert.equal(codeOf(await ev(ctx, 'curator restore')), 'BAD_REQUEST')
+    assert.equal(codeOf(await ev(ctx, 'curator consolidate umbrella')), 'BAD_REQUEST')
     assert.equal(codeOf(await ev(ctx, 'curator bogus')), 'BAD_REQUEST')
     const mutations = await ev(ctx, 'mutations')
     assert.ok(mutations.text.includes('demo') && mutations.text.includes('update'))
-    assert.equal(codeOf(await ev(ctx, 'propose')), 'NOT_IMPLEMENTED')
-    assert.equal(codeOf(await ev(ctx, 'restore')), 'NOT_IMPLEMENTED')
 
     const maintCalls: unknown[] = []
     ctx.services.set('evolutionMaintenance', {
@@ -476,6 +477,44 @@ test('G3-backed commands: typed SERVICE_UNAVAILABLE without services; fake servi
     assert.equal(refused.kind, 'error')
     assert.equal(refused.text, 'merge refused')
   } finally { await teardown(ctx, dir) }
+})
+
+test('deep review and curator nomination start only from explicit live-session commands', async () => {
+  const { ctx, dir } = await boot()
+  try {
+    const deepCalls: Array<{ skills: readonly string[]; sessionId: string }> = []
+    ctx.services.set('evolutionReview', {
+      runDeep: async (skills: readonly string[], opts: { sessionId: string }) => {
+        deepCalls.push({ skills, sessionId: opts.sessionId })
+        return { ok: true, text: '深度复核完成（run-1）：\nsummary' }
+      },
+    })
+    const nominateCalls: Array<{ skills: readonly string[]; sessionId: string }> = []
+    ctx.services.set('evolutionCuratorJobs', {
+      runNominate: async (skills: readonly string[], opts: { sessionId: string }) => {
+        nominateCalls.push({ skills, sessionId: opts.sessionId })
+        return { ok: true, text: '整理提名完成（run-2）：\nsummary' }
+      },
+    })
+    const live = { id: 'sess-live' }
+    const deep = await ev(ctx, 'review skill --deep --skills=alpha,beta', live)
+    assert.equal(deep.kind, 'success')
+    assert.ok(deep.text.includes('深度复核完成'))
+    assert.deepEqual(deepCalls, [{ skills: ['alpha', 'beta'], sessionId: 'sess-live' }])
+    assert.equal(codeOf(await ev(ctx, 'review skill --deep --skills=alpha')), 'SESSION_REQUIRED')
+    assert.equal(codeOf(await ev(ctx, 'review skill --skills=alpha')), 'BAD_REQUEST')
+    assert.equal(codeOf(await ev(ctx, 'review memory --deep --skills=alpha', live)), 'BAD_REQUEST')
+    assert.equal(codeOf(await ev(ctx, 'review --deep', live)), 'BAD_REQUEST')
+
+    const nominated = await ev(ctx, 'curator nominate alpha beta', live)
+    assert.equal(nominated.kind, 'success')
+    assert.ok(nominated.text.includes('整理提名完成'))
+    assert.deepEqual(nominateCalls, [{ skills: ['alpha', 'beta'], sessionId: 'sess-live' }])
+    assert.equal(codeOf(await ev(ctx, 'curator nominate alpha')), 'SESSION_REQUIRED')
+    assert.equal(codeOf(await ev(ctx, 'curator nominate', live)), 'BAD_REQUEST')
+  } finally {
+    await teardown(ctx, dir)
+  }
 })
 
 test('/graph: directory, detail, edit/delete through G1b plans, session requirement, disabled config', async () => {
@@ -533,48 +572,77 @@ test('/graph: directory, detail, edit/delete through G1b plans, session requirem
   } finally { await teardown(second.ctx, second.dir) }
 })
 
-test('/skill-domain: conditional registration on skill-search.mode=on; status/generate typed paths', async () => {
-  const off = await boot()
+test('review/learn inject prompts through a live agent (DCR-12)', async () => {
+  const { ctx, dir } = await boot()
   try {
-    assert.equal(off.ctx.commands.has('skill-domain'), false)
-    const viaEv = await ev(off.ctx, 'skill-domain status')
-    assert.equal(viaEv.kind, 'error')
-    assert.equal(codeOf(viaEv), 'BAD_REQUEST')
-  } finally { await teardown(off.ctx, off.dir) }
-
-  const entries = baseEntries()
-  entries.push({ options: { id: 'skill-search', config: { mode: 'on' } } })
-  const on = await boot(entries)
-  try {
-    const def = on.ctx.commands.get('skill-domain')
-    assert.ok(def !== undefined, 'mode=on registers /skill-domain')
-    const run = (raw: string): Promise<CommandResultLike> => def.handler({ rawInput: raw, agent: { id: 'agent-1' } })
-    const status = await run('status')
-    assert.equal(status.kind, 'success', status.text)
-    assert.ok(status.text.includes('discovery mode=on'))
-    assert.ok(status.text.includes('map=absent'))
-    assert.equal(codeOf(await run('bogus')), 'BAD_REQUEST')
-    // generate requires mapReferenceCwd then the G3 generation port (not mounted → typed)
-    const noCwd = await run('generate')
-    assert.equal(codeOf(noCwd), 'SERVICE_UNAVAILABLE')
-    assert.ok(noCwd.text.includes('mapReferenceCwd-missing'))
-    entries.find((entry) => entry.options.id === 'skill-search')!.options.config!.mapReferenceCwd = '/tmp'
-    const noPort = await run('generate')
-    assert.equal(codeOf(noPort), 'SERVICE_UNAVAILABLE')
-    assert.ok(noPort.text.includes('no-generation-port'))
-  } finally { await teardown(on.ctx, on.dir) }
+    const injected: Array<{ content?: Array<{ text?: string }> }> = []
+    const agent = { inject: (message: { content?: Array<{ text?: string }> }) => { injected.push(message) } }
+    const memory = await ev(ctx, 'review memory', agent)
+    assert.equal(memory.kind, 'success', memory.text)
+    assert.ok((injected.at(-1)?.content?.[0]?.text ?? '').includes('Auto-review — Memory'))
+    const combined = await ev(ctx, 'review', agent)
+    assert.equal(combined.kind, 'success', combined.text)
+    assert.ok((injected.at(-1)?.content?.[0]?.text ?? '').length > 0)
+    const learn = await ev(ctx, 'learn remember this', agent)
+    assert.equal(learn.kind, 'success', learn.text)
+    assert.ok((injected.at(-1)?.content?.[0]?.text ?? '').includes('remember this'))
+    const noAgent = await ev(ctx, 'review skill')
+    assert.equal(codeOf(noAgent), 'SESSION_REQUIRED')
+  } finally { await teardown(ctx, dir) }
 })
-
 test('commands without a 1.0 port answer typed NOT_IMPLEMENTED (no fake injection)', async () => {
   const { ctx, dir } = await boot()
   try {
-    for (const line of ['learn remember this', 'review memory', 'offload demo', 'condense demo']) {
-      const result = await ev(ctx, line)
-      assert.equal(result.kind, 'error', line)
-      assert.equal(codeOf(result), 'NOT_IMPLEMENTED', `${line}: ${result.text}`)
-    }
+    const condense = await ev(ctx, 'condense demo')
+    assert.equal(condense.kind, 'error')
+    assert.equal(codeOf(condense), 'NOT_IMPLEMENTED', condense.text)
+    assert.equal(codeOf(await ev(ctx, 'offload demo')), 'BAD_REQUEST')
     const badTarget = await ev(ctx, 'review bogus')
     assert.equal(codeOf(badTarget), 'BAD_REQUEST')
     assert.ok(badTarget.text.includes('"field":"target"'))
   } finally { await teardown(ctx, dir) }
+})
+
+test('offload: dry-run and real restructure move first H2 into references', async () => {
+  const { ctx, host, dir } = await boot()
+  try {
+    await seed(host, 'create', 'demo', '---\nname: demo\ndescription: A demo skill\n---\n\n# Demo\n\n## Section A\n\nBody.\n')
+    const dry = await ev(ctx, 'offload demo --dry-run')
+    assert.equal(dry.kind, 'success', dry.text)
+    const skills = new SkillService(domainHost(host))
+    assert.ok(skills.read('demo')?.includes('## Section A'))
+    const real = await ev(ctx, 'offload demo')
+    assert.equal(real.kind, 'success', real.text)
+    const after = skills.read('demo')
+    assert.ok(after?.includes('references/section-a.md'))
+    assert.ok(!after?.includes('Body.'))
+    const listing = skills.listSupportFiles('demo')
+    assert.equal(listing.kind, 'present')
+    assert.ok(listing.files.includes('references/section-a.md'))
+  } finally {
+    await teardown(ctx, dir)
+  }
+})
+
+test('condense: uses mounted platform llm for dry-run and update', async () => {
+  const { ctx, host, dir } = await boot()
+  try {
+    await seed(host, 'create', 'demo', '---\nname: demo\ndescription: A demo skill\n---\n\n# Demo\n\nLong body.\n')
+    const compressed = '---\nname: demo\ndescription: A demo skill\n---\n\n# Demo\n\nShort.\n'
+    ctx.services.set('llm', {
+      async *stream() {
+        yield { type: 'text-delta', index: 0, text: compressed }
+        yield { type: 'finish', reason: 'stop' }
+      },
+    })
+    const dry = await ev(ctx, 'condense demo --dry-run')
+    assert.equal(dry.kind, 'success', dry.text)
+    assert.ok(dry.text.includes('Short.'))
+    const real = await ev(ctx, 'condense demo')
+    assert.equal(real.kind, 'success', real.text)
+    const skills = new SkillService(domainHost(host))
+    assert.ok(skills.read('demo')?.includes('Short.'))
+  } finally {
+    await teardown(ctx, dir)
+  }
 })

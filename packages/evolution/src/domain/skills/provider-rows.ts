@@ -226,6 +226,22 @@ export class ProviderRowsReader {
     })
   }
 
+  /**
+   * Evidence read: hash and body come from ONE home snapshot, and the read is not filtered
+   * by publish visibility. The skill must still be an existing readable SKILL.md entry.
+   */
+  readSkillForEvidence(name: string): { hash: string; body: string } | null {
+    if (!SKILL_NAME_RE.test(name)) return null
+    return this.#host.home.read((reader) => {
+      const pathRow = reader.getPath(`skills/${name}/SKILL.md`)
+      if (pathRow === null || pathRow.deleted || pathRow.kind !== 'skill' || pathRow.contentHash === null) return null
+      const raw = this.#readRaw(reader, pathRow)
+      if (raw === null) return null
+      const { parsed } = parseDoc(raw)
+      return { hash: pathRow.contentHash, body: parsed?.body ?? raw }
+    })
+  }
+
   /** One marker query for the whole list (`markers/*` prefetch); null on read failure → fail-closed unknown. */
   #markerIndex(reader: HomeReader): Map<string, string[]> | null {
     try {

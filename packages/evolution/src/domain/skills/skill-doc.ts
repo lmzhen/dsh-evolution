@@ -8,21 +8,15 @@
  * quoting, blank lines and each line's `\r`; body is the LF view. Every operation
  * returns a new value — nothing mutates in place.
  */
-import { locateFrontmatterBlock, renderFrontmatterParts, stripCr, type Eol } from './frontmatter-block.ts'
+import { type Eol } from '../../shared/skilldoc.ts'
 import {
   normalizeFrontmatter,
-  readLenientFrontmatter,
-  readStrictFrontmatter,
-  unsafeFrontmatterEntries,
-  yamlPlainScalarNeedsQuotes,
   type PlatformStringSplit,
-} from './skill-doc-yaml.ts'
+} from '../../shared/skilldoc.ts'
 import { SKILL_NAME_RE } from './skill-identity.ts'
-import { selectSections } from './section-selection.ts'
+import { selectSections } from '../../shared/references.ts'
 import { graphemeCount, measureUnit } from '../text-metrics.ts'
-
-export type { Eol } from './frontmatter-block.ts'
-export type { PlatformStringSplit } from './skill-doc-yaml.ts'
+import * as E2SkillDoc from '../../shared/skilldoc.ts'
 
 /** One parsed SKILL.md. `body` is the LF view after the closing fence (render-ready; `.trim()` for routing text). */
 export interface SkillDoc {
@@ -94,40 +88,14 @@ function failure(code: SkillValidationCode, reason: string, message: string, par
  * @param text - whole file bytes.
  * @returns the doc read, or null when no valid block exists.
  */
-export function readSkillDoc(text: string): SkillDoc | null {
-  const found = locateFrontmatterBlock(text)
-  if (found === null) return null
-  const strict = readStrictFrontmatter(found.block)
-  const values = strict?.values ?? readLenientFrontmatter(found.block)
-  const frontmatter: Record<string, string> = {}
-  for (const [key, value] of values) frontmatter[key] = value
-  const unsafeValues = unsafeFrontmatterEntries(found.block)
-  const platformStringSplit: PlatformStringSplit[] = strict?.split ?? []
-  return {
-    raw: text,
-    bom: found.bom,
-    header: found.headerLines,
-    body: found.body,
-    nl: found.nl,
-    frontmatter,
-    ...(strict?.metadata === undefined ? {} : { metadata: strict.metadata }),
-    strictFailed: strict === null,
-    unsafeValues,
-    platformStringSplit,
-    catalogInvalid: strict === null || unsafeValues.length > 0 || platformStringSplit.length > 0,
-  }
-}
+export function readSkillDoc(text: string): SkillDoc | null { return E2SkillDoc.readSkillDoc(text) }
 
 /**
  * Parse a SKILL.md for routing/display: a valid block AND a non-empty body.
  * @param text - whole file bytes.
  * @returns the doc, or null when there is no block or no body.
  */
-export function parseSkillDoc(text: string): SkillDoc | null {
-  const doc = readSkillDoc(text)
-  if (doc === null || doc.body.trim() === '') return null
-  return doc
-}
+export function parseSkillDoc(text: string): SkillDoc | null { return E2SkillDoc.parseSkillDoc(text) }
 
 /**
  * Whether the frontmatter is catalog-invalid as written, body-independent. A file
@@ -136,12 +104,7 @@ export function parseSkillDoc(text: string): SkillDoc | null {
  * @param text - whole file bytes.
  * @returns true when the strict catalog would reject or re-read the block differently.
  */
-export function frontmatterCatalogInvalid(text: string): boolean {
-  const doc = readSkillDoc(text)
-  if (doc !== null) return doc.catalogInvalid
-  const probed = locateFrontmatterBlock(text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n'))
-  return probed !== null
-}
+export function frontmatterCatalogInvalid(text: string): boolean { return E2SkillDoc.frontmatterCatalogInvalid(text) }
 
 /**
  * Serialize a doc: header lines rejoined, LF body restored to the doc's `nl`, BOM
@@ -150,15 +113,7 @@ export function frontmatterCatalogInvalid(text: string): boolean {
  * @param doc - the doc to render.
  * @returns the file bytes.
  */
-export function renderSkillDoc(doc: SkillDoc): string {
-  return renderFrontmatterParts(doc.header, doc.body, doc.nl)
-}
-
-function rebuildDoc(header: readonly string[], body: string, nl: Eol): SkillDoc {
-  const next = readSkillDoc(renderFrontmatterParts(header, body, nl))
-  if (next === null) throw new Error('skill-doc: rebuild lost the frontmatter block')
-  return next
-}
+export function renderSkillDoc(doc: SkillDoc): string { return E2SkillDoc.renderSkillDoc(doc) }
 
 /**
  * Replace the body (header untouched); the body is LF-normalized and rendered with
@@ -167,113 +122,7 @@ function rebuildDoc(header: readonly string[], body: string, nl: Eol): SkillDoc 
  * @param body - new LF body.
  * @returns a new doc (BOM repaired away, signals re-read).
  */
-export function withBody(doc: SkillDoc, body: string): SkillDoc {
-  return rebuildDoc(doc.header, body.replace(/\r\n/g, '\n'), doc.nl)
-}
-
-/** One top-level frontmatter patch value: a scalar string, a string list, or null to remove the key. */
-export type FrontmatterValue = string | readonly string[] | null
-
-/**
- * Patch top-level frontmatter keys while preserving everything else: key order,
- * extra keys, nested `metadata`, comments, blank lines, quoting and the body.
- * Existing keys are replaced in place (a block scalar/sequence continuation span
- * is replaced whole); new keys are appended before the closing fence; null removes
- * the key. Values are quoted by the same predicate as the audit/normalizer.
- * @param doc - source doc.
- * @param patch - keys to set/remove (insertion order kept).
- * @returns a new doc with the body unchanged and signals re-read.
- */
-export function withFrontmatter(doc: SkillDoc, patch: Readonly<Record<string, FrontmatterValue>>): SkillDoc {
-  const lines = [...doc.header]
-  for (const [key, value] of Object.entries(patch)) {
-    const closingIndex = lines.length - 1
-    const foundIndex = lines.findIndex((line, index) => index > 0 && index < closingIndex && topLevelKeyOf(line) === key)
-    if (value === null) {
-      if (foundIndex >= 0) lines.splice(foundIndex, keySpanEnd(lines, foundIndex, closingIndex) - foundIndex)
-      continue
-    }
-    const formatted = `${key}: ${formatFrontmatterValue(value)}`
-    if (foundIndex >= 0) {
-      const end = keySpanEnd(lines, foundIndex, closingIndex)
-      const cr = (lines[foundIndex] ?? '').endsWith('\r') ? '\r' : ''
-      lines.splice(foundIndex, end - foundIndex, formatted + cr)
-    } else {
-      const cr = (lines[closingIndex] ?? '').endsWith('\r') ? '\r' : ''
-      lines.splice(closingIndex, 0, formatted + cr)
-    }
-  }
-  return rebuildDoc(lines, doc.body, doc.nl)
-}
-
-const TOP_LEVEL_KEY_RE = /^((?:"[^"]+"|'[^']+'|[A-Za-z0-9_-]+))\s*:/
-
-function topLevelKeyOf(line: string): string | null {
-  const match = TOP_LEVEL_KEY_RE.exec(stripCr(line))
-  if (match === null) return null
-  const raw = match[1] ?? ''
-  return raw.startsWith('"') || raw.startsWith("'") ? raw.slice(1, -1) : raw
-}
-
-/** End index (exclusive) of one top-level key's line plus its indented continuation lines. */
-function keySpanEnd(lines: readonly string[], start: number, closingIndex: number): number {
-  let end = start + 1
-  while (end < closingIndex) {
-    const line = lines[end] ?? ''
-    if (line.trim() === '') {
-      let next = end + 1
-      while (next < closingIndex && (lines[next] ?? '').trim() === '') next += 1
-      const candidate = next < closingIndex ? (lines[next] ?? '') : ''
-      if (!/^\s/.test(candidate)) break
-      end = next
-      continue
-    }
-    if (!/^\s/.test(line)) break
-    end += 1
-  }
-  return end
-}
-
-function quotePlainScalar(value: string): string {
-  if (/[\n\r]/.test(value)) return JSON.stringify(value)
-  if (value.includes('"') || value.includes('\\')) return `'${value.replace(/'/g, "''")}'`
-  return `"${value}"`
-}
-
-function formatFrontmatterValue(value: FrontmatterValue): string {
-  if (Array.isArray(value)) {
-    return `[${value.map((item) => {
-      const text = String(item)
-      return yamlPlainScalarNeedsQuotes(text) || /[,[\]{}]/.test(text) ? quotePlainScalar(text) : text
-    }).join(', ')}]`
-  }
-  const text = String(value)
-  if (text === '') return '""'
-  return yamlPlainScalarNeedsQuotes(text) ? quotePlainScalar(text) : text
-}
-
-/**
- * Rename the strict-YAML `name` key without rewriting the rest of the header.
- * Handles the three legal key forms (`name:`, `"name":`, `'name':`, and the spaced
- * `name :` form), keeps indentation, rewrites only that line, and returns the doc
- * unchanged when no name line exists. Output is BOM-free and keeps `nl`.
- * @param doc - source doc.
- * @param newName - the new skill name.
- * @returns a new doc (or the same doc when there was no name line).
- */
-export function renameName(doc: SkillDoc, newName: string): SkillDoc {
-  const lines = [...doc.header]
-  const closingIndex = lines.length - 1
-  for (let index = 1; index < closingIndex; index += 1) {
-    const line = lines[index] ?? ''
-    if (!/^\s*(?:"name"|'name'|name)\s*:/.test(stripCr(line))) continue
-    const indent = /^\s*/.exec(line)?.[0] ?? ''
-    const cr = line.endsWith('\r') ? '\r' : ''
-    lines[index] = indent + 'name: ' + newName + cr
-    return rebuildDoc(lines, doc.body, doc.nl)
-  }
-  return doc
-}
+export function withBody(doc: SkillDoc, body: string): SkillDoc { return E2SkillDoc.withBody(doc, body) }
 
 /** One section edit: whole H2 (or exact start/end content sub-block) replacement; the heading line is kept. */
 export interface SkillSectionEdit {
@@ -323,16 +172,7 @@ export function projectSectionEdit(doc: SkillDoc, edit: SkillSectionEdit): Secti
  * @param addition - block to append (LF or CRLF; normalized to the base EOL).
  * @returns the combined text.
  */
-export function appendMarkdownBlock(base: string, addition: string): string {
-  if (base === '') return addition
-  const eol = base.includes('\r\n') ? '\r\n' : '\n'
-  const normalized = addition.replace(/\r\n/g, '\n').split('\n').join(eol)
-  return base + eol + eol + normalized
-}
-
-const POINTER_LINE_PREFIX = '> 详见 '
-const POINTER_REFS_PREFIX = '> 本节引用：'
-const POINTER_REFS_CAP = 12
+export function appendMarkdownBlock(base: string, addition: string): string { return E2SkillDoc.appendMarkdownBlock(base, addition) }
 
 /**
  * One pointer block: the pointer line plus, when the caller cannot prove the child
@@ -341,14 +181,7 @@ const POINTER_REFS_CAP = 12
  * @param citedTargets - root-view citations the moved text keeps; empty = no list line.
  * @returns the block's lines (one or two), never including blank lines.
  */
-export function pointerBlockLines(rel: string, citedTargets: readonly string[]): string[] {
-  const lines = [POINTER_LINE_PREFIX + rel]
-  if (citedTargets.length > 0) {
-    const shown = citedTargets.slice(0, POINTER_REFS_CAP)
-    lines.push(`${POINTER_REFS_PREFIX}${shown.join(' · ')}${citedTargets.length > shown.length ? ' …' : ''}`)
-  }
-  return lines
-}
+export function pointerBlockLines(rel: string, citedTargets: readonly string[]): string[] { return E2SkillDoc.pointerBlockLines(rel, citedTargets) }
 
 /**
  * Append pointer blocks to an existing text with the TEXT's own EOL (CS-15 fix):
@@ -358,13 +191,7 @@ export function pointerBlockLines(rel: string, citedTargets: readonly string[]):
  * @param blocks - pointer blocks in emission order.
  * @returns the text with the blocks appended (unchanged when no blocks).
  */
-export function appendPointerBlocks(body: string, blocks: ReadonlyArray<readonly string[]>): string {
-  if (blocks.length === 0) return body
-  const eol = body.includes('\r\n') ? '\r\n' : '\n'
-  let next = body.trimEnd()
-  for (const block of blocks) next += eol + eol + block.join(eol)
-  return next + eol
-}
+export function appendPointerBlocks(body: string, blocks: ReadonlyArray<readonly string[]>): string { return E2SkillDoc.appendPointerBlocks(body, blocks) }
 
 /** The bytes that land on disk for a SKILL.md write — the ONE content-limit accounting basis. */
 export function skillMdOnDisk(content: string): string {
@@ -463,36 +290,4 @@ export function validateSkillFrontmatter(
   if (second !== null) return second
   if (next.catalogInvalid) return failure('SKILL_INVALID', next.strictFailed ? 'yaml' : 'platform-string', 'frontmatter is still not loadable after normalization')
   return { ok: true, doc: next }
-}
-
-/** Advisory authoring feedback for a description (never changes validation semantics). */
-export interface AuthoringFeedback {
-  /** Frontmatter description length in graphemes (0 when absent). */
-  descriptionChars: number
-  /** Whether the description exceeds the authoring bar (60) while still passing the platform limit. */
-  over60: boolean
-  /** Whether the description contains a colon (the standard requires double-quote wrapping). */
-  hasColon: boolean
-  /** Advice lines appended to mutation success messages. */
-  lines: string[]
-}
-
-/**
- * Evaluate frontmatter against the authoring bar; the platform limits stay the
- * compatibility floor and this only advises (or, with descriptionStrict, feeds
- * the validator's refusal).
- * @param frontmatter - the lenient frontmatter view.
- * @returns length, bar verdict and advice lines.
- */
-export function authoringFeedback(frontmatter: Readonly<Record<string, string>>): AuthoringFeedback {
-  const description = frontmatter['description'] ?? ''
-  const descriptionChars = graphemeCount(description)
-  const over60 = descriptionChars > AUTHORING_DESCRIPTION_BAR
-  const hasColon = description.includes(':')
-  const lines: string[] = []
-  lines.push(over60
-    ? `描述为 ${descriptionChars}/60 个字符 —— 超过 60 字符的作者规范上限（Hermes 标准；技能目录会按平台配置的上限截断）。`
-    : `描述为 ${descriptionChars}/60 个字符 —— 在作者规范上限之内。`)
-  if (hasColon) lines.push('描述里含冒号 —— 请用双引号把整个取值包起来。')
-  return { descriptionChars, over60, hasColon, lines }
 }

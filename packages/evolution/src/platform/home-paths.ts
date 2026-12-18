@@ -181,55 +181,6 @@ function readRowSetting(entry: EntryLike | undefined, rowId: string): { kind: 'u
 
 export interface ResolvedHomeRoots {
   paths: HomePaths
-  sources: { skills: { kind: 'default' | 'explicit'; configured: unknown }; memory: { kind: 'default' | 'explicit'; configured: unknown } }
-  diagnostics: {
-    dshHomeFrom: 'profileContext.home'
-    valueFrom: 'configEditor.entries()[row].options.config.root'
-    writtenLayers: unknown
-    observed: Array<Record<string, unknown>>
-    rows: { skills: { id: unknown; name: unknown } | null; memory: { id: unknown; name: unknown } | null }
-  }
-}
-
-function observeEntries(configEditor: ConfigEditorLike, entries: EntryLike[]): { writtenLayers: unknown; observed: Array<Record<string, unknown>> } {
-  let writtenLayers: unknown
-  try {
-    const configuration = typeof configEditor.configuration === 'function' ? configEditor.configuration() : undefined
-    writtenLayers = Array.isArray(configuration)
-      ? Object.fromEntries((configuration as Array<Record<string, unknown>>).map((item) => {
-          const entry = (item?.entry as EntryLike | undefined) ?? {}
-          const override = item?.override
-          const inherited = item?.inherited
-          return [entry.options?.id, {
-            inserted: item?.inserted,
-            hasOverride: isPlainObject(override) && Object.keys(override).length > 0,
-            overrideKeys: isPlainObject(override) ? Object.keys(override) : [],
-            inheritedKeys: isPlainObject(inherited) ? Object.keys(inherited) : [],
-            overrideRoot: isPlainObject(override) && Object.hasOwn(override, 'root') ? override.root : undefined,
-            inheritedRoot: isPlainObject(inherited) && Object.hasOwn(inherited, 'root') ? inherited.root : undefined,
-          }]
-        }))
-      : undefined
-  } catch (error) {
-    writtenLayers = { error: String((error as Error)?.message ?? error) }
-  }
-  const observed = entries.map((entry) => {
-    let disabled: unknown = null
-    try {
-      disabled = entry.disabled
-    } catch (error) {
-      disabled = `error:${(error as Error)?.message ?? error}`
-    }
-    return {
-      id: entry.options?.id,
-      name: entry.options?.name,
-      hasConfig: entry.options?.config !== undefined,
-      configKeys: isPlainObject(entry.options?.config) ? Object.keys(entry.options?.config ?? {}) : [],
-      disabled,
-      fiberState: entry.fiber?.state ?? null,
-    }
-  })
-  return { writtenLayers, observed }
 }
 
 type ProtectedPaths = Record<'homeDir' | 'stageRoot' | 'legacyRoot' | 'migrationRoot' | 'backupRoot', string>
@@ -274,8 +225,6 @@ export async function resolveHomeRoots(input: { configEditor?: ConfigEditorLike;
   if (!Array.isArray(entriesRaw)) fail('config-source-failed', 'configEditor.entries() did not return an array')
   const entries = entriesRaw as EntryLike[]
 
-  const { writtenLayers, observed } = observeEntries(configEditor, entries)
-
   const home = profileContext.home as string
   if (!isAbsolute(home)) fail('dsh-home-unavailable', 'profileContext.home is not absolute', { detail: { home } })
   const dshHomeResult = await realDirectory(home)
@@ -302,44 +251,31 @@ export async function resolveHomeRoots(input: { configEditor?: ConfigEditorLike;
   const memorySetting = readRowSetting(memoryEntry, ROOT_ROWS.memory)
   const defaults = { skills: join(homeDir, 'skills'), memory: join(dshHome, 'memories') }
 
-  async function resolveOne(label: string, setting: ReturnType<typeof readRowSetting>, defaultPath: string): Promise<{ root: string; source: { kind: 'default' | 'explicit'; configured: unknown } }> {
+  async function resolveOne(label: string, setting: ReturnType<typeof readRowSetting>, defaultPath: string): Promise<string> {
     if (setting.kind === 'unset') {
       const canon = await canonicalizeLenient(defaultPath)
       if (!canon.ok) fail('default-unresolved', `${label}: default root cannot be resolved (${canon.reason})`, { detail: { label, reason: canon.reason } })
-      return { root: canon.path, source: { kind: 'default', configured: null } }
+      return canon.path
     }
     const { canonical } = await resolveExplicitRoot(setting.raw, label, homeDir)
-    return { root: canonical, source: { kind: 'explicit', configured: setting.raw } }
+    return canonical
   }
   const skills = await resolveOne('skills.root', skillsSetting, defaults.skills)
   const memory = await resolveOne('memory.root', memorySetting, defaults.memory)
 
-  assertRootProtections(protectedPaths, skills.root, memory.root)
+  assertRootProtections(protectedPaths, skills, memory)
 
   const paths: HomePaths = {
     dshHome,
     homeDir,
     dbFile: join(homeDir, 'home.db'),
     lockAnchor: join(homeDir, 'home'),
-    skillsRoot: skills.root,
-    memoryRoot: memory.root,
+    skillsRoot: skills,
+    memoryRoot: memory,
     stageRoot: protectedPaths.stageRoot,
     legacyRoot: protectedPaths.legacyRoot,
     migrationRoot: protectedPaths.migrationRoot,
     backupRoot: protectedPaths.backupRoot,
   }
-  return {
-    paths,
-    sources: { skills: skills.source, memory: memory.source },
-    diagnostics: {
-      dshHomeFrom: 'profileContext.home',
-      valueFrom: 'configEditor.entries()[row].options.config.root',
-      writtenLayers: writtenLayers ?? null,
-      observed,
-      rows: {
-        skills: skillsEntry ? { id: skillsEntry.options?.id, name: skillsEntry.options?.name } : null,
-        memory: memoryEntry ? { id: memoryEntry.options?.id, name: memoryEntry.options?.name } : null,
-      },
-    },
-  }
+  return { paths }
 }

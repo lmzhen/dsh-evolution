@@ -5,7 +5,7 @@
  * read "not run", never "healthy"). Unreadable skills are their own verdict and never a pass.
  */
 import { createElement, useState, type ReactNode } from 'react'
-import { normalizeHealth, PROBE_SIGNALS, type HealthFindingView, type HealthRowView, type HealthSignalView, type HealthView as HealthModel } from '../adapters-pages.ts'
+import { normalizeHealth, type HealthFindingView, type HealthRowView, type HealthSignalView, type HealthView as HealthModel } from '../adapters-pages.ts'
 import type { ViewFace } from '../context.ts'
 import { formatDateTime } from '../format.ts'
 import { localizeHealthDetail } from '../localize-server.ts'
@@ -276,6 +276,3 @@ export function HealthView(props: { readonly face: ViewFace }): ReactNode {
     ),
   )
 }
-
-/** Signals known to the health model (13); re-exported for the coverage test. */
-export const HEALTH_SIGNAL_NAMES: readonly string[] = PROBE_SIGNALS

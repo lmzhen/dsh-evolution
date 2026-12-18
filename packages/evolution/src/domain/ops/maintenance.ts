@@ -43,6 +43,8 @@ export interface MaintenanceServiceDeps {
   health?: MaintenanceHealthPort
   now?: () => number
   owner?: { instanceId: string; pid: number }
+  /** DCR-12: invoked after a successful scan when handoff-on-settle produced a prompt. */
+  onHandoff?: (handoff: { runId: string; reportId: string; resultRef: string; prompt: string }) => void
 }
 
 export interface MaintainFinding {
@@ -112,6 +114,7 @@ export interface MaintainRunResult {
   reportId?: string
   resultRef?: string
   report?: MaintainReport
+  facts?: unknown
   handoff?: { enabled: boolean; prompt?: string }
   message: string
   code?: string
@@ -240,6 +243,7 @@ export class MaintenanceService {
   readonly #health: MaintenanceHealthPort
   readonly #now: () => number
   readonly #owner: { instanceId: string; pid: number } | undefined
+  readonly #onHandoff: MaintenanceServiceDeps['onHandoff']
   readonly #active = new Map<string, AbortController>()
 
   constructor(host: DomainHost, deps: MaintenanceServiceDeps = {}) {
@@ -247,6 +251,7 @@ export class MaintenanceService {
     this.#health = deps.health ?? new HealthService(host)
     this.#now = deps.now ?? host.now
     this.#owner = deps.owner
+    this.#onHandoff = deps.onHandoff
   }
 
   /** Live `maintenance.*` settings. */
@@ -458,7 +463,7 @@ export class MaintenanceService {
     const settings = this.settings()
     if (opts.factsOnly === true) {
       const facts = this.facts()
-      return { ok: true, mode: 'facts', message: `facts ready: ${facts.counts.skills} skill(s), ${facts.counts.findings} signal(s) over, scan ${facts.health.scan.status}。` }
+      return { ok: true, mode: 'facts', facts, message: `facts ready: ${facts.counts.skills} skill(s), ${facts.counts.findings} signal(s) over, scan ${facts.health.scan.status}。` }
     }
     const actor: Actor = opts.actor ?? { type: 'system' }
     const now = this.#now()
@@ -504,6 +509,13 @@ export class MaintenanceService {
         failed: report.failed.length,
         handoffOnSettle: report.handoff.enabled,
       })
+      if (report.handoff.enabled && report.handoff.prompt !== undefined) {
+        try {
+          this.#onHandoff?.({ runId, reportId: report.reportId, resultRef: report.resultRef, prompt: report.handoff.prompt })
+        } catch {
+          // Handoff delivery is advisory; the scan/report is already persisted.
+        }
+      }
       return {
         ok: true,
         runId,

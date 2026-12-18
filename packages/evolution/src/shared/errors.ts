@@ -105,13 +105,6 @@ export function isEvolutionError(value: unknown): value is EvolutionError {
   return value instanceof EvolutionError
 }
 
-/** Convert any thrown value into an EvolutionError without losing the primary cause. */
-export function asEvolutionError(value: unknown, fallback: ErrorCode = 'HOME_LOCK_FAILED'): EvolutionError {
-  if (value instanceof EvolutionError) return value
-  const message = value instanceof Error ? value.message : String(value)
-  return new EvolutionError(fallback, { cause: message }, message)
-}
-
 export const WARNING_CODES = [
   'LOCK_RELEASE_FAILED',
   'MATERIALIZE_PENDING',

@@ -14,6 +14,7 @@ import { MemoryService, type MemoryWriteResult } from '../domain/memory/memory-s
 import type { MemoryOperation, MemoryTarget } from '../domain/memory/memory-model.ts'
 import { evaluateApprovalGate } from '../domain/skills/write-shared.ts'
 import { truncateGraphemes } from '../domain/text-metrics.ts'
+import { isJobChildSession } from '../jobs/active-children.ts'
 import type { Actor } from '../kernel/plan.ts'
 import type { ConfigPort } from '../domain/policy/ports.ts'
 import { EvolutionError } from '../shared/errors.ts'
@@ -67,6 +68,14 @@ interface RegisteredToolLike {
   execute(args: unknown, exec: MemoryToolExec): Promise<MemoryToolOutput>
 }
 interface ToolRegistryLike { register(tool: RegisteredToolLike): () => void }
+interface SystemPromptLike {
+  section(definition: {
+    name: string
+    order: number
+    interpolate?: boolean
+    text: (context: { session?: { id?: unknown } | undefined }) => string
+  }): (() => void) | void
+}
 
 /* ---------------- argument validation ---------------- */
 
@@ -209,6 +218,7 @@ export function createMemoryTool(options: MemoryToolOptions): RegisteredToolLike
       const { target, operations } = validateMemoryToolArgs(rawArgs)
       const agent = exec?.agent
       const sessionId = sessionIdOfAgent(agent)
+      if (sessionId !== undefined && isJobChildSession(sessionId)) throw new EvolutionError('PROTECTED', { reason: 'job-child-read-only' })
       const isReview = sessionId !== undefined && isReviewSession(sessionId)
       const origin = isReview ? 'background_review' : agent?.session?.header?.origin === 'subagent' ? 'subagent' : 'foreground'
       const sessionPolicy = sessionPolicyOf(get, agent?.session)
@@ -248,6 +258,39 @@ export function apply(ctx: RowContext): void {
     } catch {
       // advisory only
     }
+  }
+  // DCR-12: memory auto-injection (renderContext had no production caller). A normal section
+  // is suppressed naturally by the platform's minimal/complete prompt preset.
+  if (host.config.get<unknown>('memory.files.enabled') !== false) {
+    ctx.inject?.(['systemPrompt'], (scope) => {
+      const systemPrompt = scope.get('systemPrompt') as SystemPromptLike | undefined
+      if (systemPrompt === undefined || typeof systemPrompt.section !== 'function') return
+      let dispose: (() => void) | void
+      try {
+        dispose = systemPrompt.section({
+          name: 'evolution-memory',
+          order: 700,
+          interpolate: false,
+          text: (context) => {
+            const sessionId = context?.session?.id
+            const actor: Actor | undefined = typeof sessionId === 'string' && sessionId !== ''
+              ? { type: 'session', id: sessionId }
+              : undefined
+            try {
+              return service.renderContextNow(actor === undefined ? {} : { actor })
+            } catch {
+              return ''
+            }
+          },
+        })
+      } catch (error) {
+        try {
+          host.diagnostics.record('memory', { code: 'system-prompt-register-failed', detail: error instanceof Error ? error.message : String(error) })
+        } catch { /* advisory */ }
+        return
+      }
+      if (typeof dispose === 'function') scope.effect?.(() => dispose)
+    })
   }
   if (host.config.get<unknown>('memory.modelTool') === false) return
   const isReviewSession = reviewSessionProbe(get)

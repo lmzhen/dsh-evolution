@@ -79,7 +79,6 @@ test('merge-into-existing (third-party target) auto-apply: target-only preserved
     assert.equal(opened.inputs.sourceNames.includes('deploy-service'), true)
     assert.equal(opened.prompt.includes('Never deploy on Fridays without an approved change ticket.'), true, 'promptContainsTargetOnly')
     assert.equal(opened.prompt.includes('## Target-only: rollout freeze'), true)
-    assert.equal(opened.stage.readOnly.get('deploy-service')?.get('SKILL.md'), f.skill.read('deploy-service'))
     // stage opened records read evidence for the model authoring actor (skill resources).
     for (const id of ['deploy-alpha', 'deploy-beta', 'deploy-service']) {
       assert.equal(f.home.evidence.get(MODEL_READ, `skill:${id}`)?.hash, sha256Hex(f.skill.read(id) as string), `read evidence ${id}`)

@@ -32,13 +32,11 @@ export const ROW_NAMES = [
 export const ALL_ROWS = ['runtime', ...ROW_NAMES, 'ui']
 export const HOST_ROWS = ['runtime', 'memory', 'skills', 'review', 'evolution-approval', 'curator', 'merge', 'maintenance']
 
-/** DCR-BUILD-08: 16 keys = root `.` + `./runtime` + 10 explicit rows + `./client` + `./migrate` + `./locale/*.json` + `./package.json`. */
+/** DCR-14: 17 keys = DCR-BUILD-08's 16 + `./migrate-e2` (independent E2 v1 migration CLI). */
 export const EXPORTS_WHITELIST = [
   '.', './runtime', ...ROW_NAMES.map((name) => `./rows/${name}`),
-  './client', './migrate', './locale/*.json', './package.json',
+  './client', './migrate', './migrate-e2', './locale/*.json', './package.json',
 ]
-/** Wildcards allowed in package.json#exports (only the platform plugin-meta locale glob). */
-export const ALLOWED_EXPORT_WILDCARDS = new Set(['./locale/*.json'])
 /** Explicitly forbidden legacy row export (10 §5.5). */
 export const FORBIDDEN_EXPORTS = new Set(['./rows/ui', './rows/*'])
 

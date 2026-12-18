@@ -59,7 +59,7 @@ test('archive: one tx copies skill+support to archive/<dir>, pins skillId, write
     // the marker moves into the sidecar: no live protection leaks from an archived skill.
     assert.equal(f.home.read((r) => r.listPaths({ prefix: 'markers/old-skill/' }).length), 0)
 
-    const read = f.skill.readArchive('old-skill')!
+    const read = f.archive.readArchived('old-skill')!
     assert.equal(read.archiveDir, 'old-skill')
     assert.equal(read.content, oldBody)
     assert.equal(read.hash, sha256Hex(oldBody))
@@ -67,11 +67,11 @@ test('archive: one tx copies skill+support to archive/<dir>, pins skillId, write
     assert.match(read.reason as string, /: Consolidated into umbrella$/)
     assert.deepEqual(read.markers, ['.hermes-managed'])
     assert.deepEqual(read.files, ['SKILL.md', 'references/a.md'])
-    assert.equal(f.skill.readArchived('old-skill'), oldBody)
-    assert.equal(f.skill.readArchiveReason('old-skill'), read.reason)
+    assert.equal(f.archive.readArchived('old-skill')?.content ?? null, oldBody)
+    assert.equal(f.archive.readArchived('old-skill')?.reason ?? null, read.reason)
 
     // archive is a content-chain version: action archive, hash = archived content, summary = reason.
-    const versions = f.skill.versions('old-skill')
+    const versions = f.history.versions({ skillId: 'old-skill' })
     assert.deepEqual(versions.map((v) => v.action), ['archive', 'create'])
     const archiveVersion = versions[0]!
     assert.equal(archiveVersion.hash, sha256Hex(oldBody))
@@ -95,9 +95,9 @@ test('archive: one tx copies skill+support to archive/<dir>, pins skillId, write
     assert.equal(existsSync(join(f.paths.skillsRoot, 'old-skill', '.hermes-managed')), true)
     assert.equal(existsSync(join(f.paths.skillsRoot, 'old-skill', '.archive-name')), false)
     assert.equal(f.home.read((r) => r.listPaths({ prefix: 'archive/old-skill/' }).length), 0)
-    assert.equal(f.skill.readArchived('old-skill'), null)
-    assert.equal(f.skill.readArchive('old-skill'), null)
-    assert.deepEqual(f.skill.versions('old-skill').map((v) => v.action), ['archive', 'create'])
+    assert.equal(f.archive.readArchived('old-skill')?.content ?? null, null)
+    assert.equal(f.archive.readArchived('old-skill'), null)
+    assert.deepEqual(f.history.versions({ skillId: 'old-skill' }).map((v) => v.action), ['archive', 'create'])
     assert.equal(f.history.history({ skillId: 'old-skill', path: 'skills/old-skill/SKILL.md' }).items.length, 2, 'un-archive tx stays audit-only')
     // the restored skill is managed again, so it can be an extract target (proved by the managed marker).
     assert.equal(f.home.read((r) => r.getPath('markers/old-skill/.hermes-managed'))?.deleted, false)
@@ -123,7 +123,7 @@ test('archive: deterministic dir conflicts (-stamp, -2), exact restore picks new
     }
     const dirs = [...new Set(f.home.read((r) => r.listPaths({ kind: 'archive', skillId: 'dup' }).map((row) => row.path.split('/')[1])))].sort()
     assert.deepEqual(dirs, [`dup-${stamp}-2`, `dup-${stamp}`, 'dup'].sort())
-    assert.equal(f.skill.readArchived('dup'), v3)
+    assert.equal(f.archive.readArchived('dup')?.content ?? null, v3)
     // explicit bad dir → ARCHIVE_MISSING.
     const missing = throwsWith(() => f.archive.planRestore({ actor: USER, origin: 'command', skillId: 'dup', archiveDir: 'nope' }), 'ARCHIVE_MISSING')
     assert.equal(missing.params.archiveDir, 'nope')
@@ -133,7 +133,7 @@ test('archive: deterministic dir conflicts (-stamp, -2), exact restore picks new
     assert.equal(latest.plan.meta?.restore && (latest.plan.meta.restore as { archiveDir: string }).archiveDir, `dup-${stamp}-2`)
     await f.home.apply(latest.plan)
     assert.equal(f.skill.read('dup'), v3)
-    assert.equal(f.skill.readArchived('dup'), v2)
+    assert.equal(f.archive.readArchived('dup')?.content ?? null, v2)
     // live target blocks restore; archive missing rejects.
     const exists = throwsWith(() => f.archive.planRestore({ actor: USER, origin: 'command', skillId: 'dup' }), 'SKILL_ALREADY_EXISTS')
     assert.equal(exists.params.skillId, 'dup')
@@ -145,8 +145,8 @@ test('archive: deterministic dir conflicts (-stamp, -2), exact restore picks new
     const bundledPlan = f.archive.planArchive({ actor: SYSTEM, origin: 'system', skillId: 'bound2', allowBundled: true })
     assert.ok(bundledPlan.plan)
     await f.home.apply(bundledPlan.plan)
-    assert.equal(f.skill.readArchived('bound2'), skillMd('bound2', '## Body\n\nbody-sentinel'))
-    assert.equal(f.skill.readArchive('bound2')?.markers[0], '.bundled')
+    assert.equal(f.archive.readArchived('bound2')?.content ?? null, skillMd('bound2', '## Body\n\nbody-sentinel'))
+    assert.equal(f.archive.readArchived('bound2')?.markers[0], '.bundled')
     const back = f.archive.planRestore({ actor: SYSTEM, origin: 'system', skillId: 'bound2' })
     assert.ok(back.plan)
     await f.home.apply(back.plan)

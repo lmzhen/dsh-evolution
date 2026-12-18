@@ -7,7 +7,7 @@ import { createElement, useState, type ReactNode } from 'react'
 import type { MemoryViewData } from '../../shared/contract.ts'
 import type { ViewFace } from '../context.ts'
 import { translate, type MessageKey } from '../i18n/index.ts'
-import { Tabs, FailureBlock, Spinner, ViewHead, Card, Badge, FactList, tryKey, type Tone } from '../ui/primitives.ts'
+import { Tabs, FailureBlock, Spinner, ViewHead, Card, Badge, FactList, type Tone } from '../ui/primitives.ts'
 import { useResource } from '../ui/hooks.ts'
 import { formatDateTime } from '../format.ts'
 
@@ -190,11 +190,3 @@ export function MemoryView(props: { readonly face: ViewFace }): ReactNode {
     createElement(MemoryPane, { key: kind, face, kind }),
   )
 }
-
-/** Re-exported for tests of the action word mapping. */
-export function memoryHistoryActionLabel(lang: ViewFace['lang'], action: string | undefined): string {
-  return actionWord(lang, action)
-}
-
-/** Keep `tryKey` referenced for callers that localize dynamic memory states. */
-export const memoryStateKey = (state: string): string => tryKey('en', 'memory.state.' + state, state)

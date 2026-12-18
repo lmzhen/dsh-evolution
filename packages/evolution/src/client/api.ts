@@ -93,7 +93,6 @@ export interface CommandParams {
   'approval.approve': { readonly id: string }
   'approval.reject': { readonly id: string }
   'approval.cancel': { readonly id: string }
-  'approval.release': { readonly id: string }
   'approval.restage': { readonly id: string }
   'history.undo': { readonly name: string; readonly v?: number; readonly unitId?: string }
   'skills.pin': { readonly name: string }
@@ -139,8 +138,7 @@ export interface CommandData {
   'approval.approve': ApprovalDecisionData
   'approval.reject': ApprovalDecisionData
   'approval.cancel': ApprovalDecisionData
-  'approval.release': ApprovalDecisionData
-  'approval.restage': ApprovalDecisionData
+  'approval.restage': WriteAck
   'history.undo': UndoData
   'skills.pin': WriteAck
   'skills.unpin': WriteAck

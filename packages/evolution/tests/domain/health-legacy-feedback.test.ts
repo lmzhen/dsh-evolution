@@ -214,31 +214,25 @@ test('health legacy feedback: session-kind and malformed legacy payloads are ign
   }
 })
 
-test('health legacy feedback: a full legacy.record window makes legacy feedback/hard-cap unknown (null), never zero; a newest definite event stays warned', async () => {
+test('health legacy feedback: legacyType reads page hard-cap and feedback independently without fabricated unknown', async () => {
   const f = await makeFixture()
   try {
     for (const name of ['legacy-trunc', 'quiet']) await addSkill(f, name)
-    // 1000 hard-cap legacy records fill the shared 1000-event legacy window; the newest legacy feedback still fits.
-    await seedEvents(f, Array.from({ length: 1000 }, () => ({ type: 'legacy.record' as const, payload: { legacyType: 'hard-cap', target: 'legacy-trunc' } })))
+    // >5000 hard-cap records exercise paging; legacy feedback is read in its own legacyType window.
+    await seedEvents(f, Array.from({ length: 5001 }, () => ({ type: 'legacy.record' as const, payload: { legacyType: 'hard-cap', target: 'legacy-trunc' } })))
     await seedEvents(f, [legacy('legacy-trunc', 'negative', { note: 'newest legacy', at: 1_700_000_000_999 })])
     const health = new HealthService(f.host)
     const snap = snapOf(f, health)
     const report = health.assessHealth()
-    // legacy-trunc: the newest feedback event is a definite warn even though the legacy window is truncated.
     assert.deepEqual(snap('legacy-trunc').feedback, { positive: 0, negative: 1, score: -1, warn: true, lastNote: 'newest legacy' })
-    assert.equal(snap('legacy-trunc').hardCapHits, null, 'no usage meta: truncated legacy hard-cap fallback is unknown, never 0/999')
-    // quiet: no feedback evidence anywhere → unknown (null), never false; hard-cap fallback unknown too.
-    assert.deepEqual(snap('quiet').feedback, { positive: 0, negative: 0, score: null, warn: null })
-    assert.equal(snap('quiet').warn, null)
-    assert.equal(snap('quiet').hardCapHits, null)
+    assert.equal(snap('legacy-trunc').hardCapHits, 5001)
+    assert.deepEqual(snap('quiet').feedback, { positive: 0, negative: 0, score: null, warn: false })
+    assert.equal(snap('quiet').warn, false)
+    assert.equal(snap('quiet').hardCapHits, 0)
     assert.deepEqual(report.warned, ['legacy-trunc'])
-    assert.deepEqual(report.warnUnknown, ['quiet'])
-    assert.equal(report.scan.truncated, true)
-    assert.equal(report.scan.status, 'partial')
-    // The truncation came from the legacy window: the legacy reason names it; no bogus feedback.recorded reason.
-    assert.ok(report.scan.reasons.some((reason) => reason.startsWith('legacy hard-cap events hit the read limit')))
-    assert.ok(report.scan.reasons.some((reason) => reason.includes('legacy feedback may be unknown')))
-    assert.ok(!report.scan.reasons.some((reason) => reason.startsWith('feedback.recorded events hit the read limit')))
+    assert.deepEqual(report.warnUnknown, [])
+    assert.equal(report.scan.truncated, false)
+    assert.equal(report.scan.status, 'complete')
   } finally {
     await f.close()
   }

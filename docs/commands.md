@@ -1,10 +1,10 @@
 # 命令与路由
 
-1.0 的用户入口有三类：`/evolution` 会话命令（29 个声明）、顶层 `/graph` 与 `/skill-domain`、以及两条 HTTP exact 路由。命令与路由共用同一套 op 层（`platform/routes.ts`），读写的校验、审批与错误码一致。
+1.0 的用户入口有三类：`/evolution` 会话命令（25 个声明）、顶层 `/graph`、以及两条 HTTP exact 路由；`/skill-domain` 已按 DCR-12 退役。命令与路由共用同一套 op 层（`platform/routes.ts`），读写的校验、审批与错误码一致。
 
-**结果与退出语义**：会话命令不是进程，没有数值退出码；结果分 `success` 与 `error` 两种文本。错误统一渲染为 `[CODE] {json params}`，随后可带一行提示（如 `/evolution` 帮助）；未知子命令/未知参数/缺值都是 `[BAD_REQUEST]`，不会静默忽略。`/evolution` 不带参数或输 `help` 打印 29 项帮助。`/evolution` 的声明在 all/host 两种形态都注册；`commands.enabled=false` 时整组命令操作面关闭。`migrate` CLI 才是进程，退出码为 `0` 成功、`1` 失败、`2` 用法错误（见 [migration.md](migration.md)）。
+**结果与退出语义**：会话命令不是进程，没有数值退出码；结果分 `success` 与 `error` 两种文本。错误统一渲染为 `[CODE] {json params}`，随后可带一行提示（如 `/evolution` 帮助）；未知子命令/未知参数/缺值都是 `[BAD_REQUEST]`，不会静默忽略。`/evolution` 不带参数或输 `help` 打印 25 项帮助。`/evolution` 的声明在 all/host 两种形态都注册；`commands.enabled=false` 时整组命令操作面关闭。`migrate` CLI 才是进程，退出码为 `0` 成功、`1` 失败、`2` 用法错误（见 [migration.md](migration.md)）。
 
-## `/evolution` 子命令（29 项）
+## `/evolution` 子命令（25 项）
 
 | # | 声明（用法） | 作用 | 失败/不可用行为 |
 |---|---|---|---|
@@ -12,45 +12,40 @@
 | 2 | `pending [--detail]` | 列出待批提案（`approval.pending`）；`--detail` 加 title/applicable/actions | 服务/读失败 `[CODE]` |
 | 3 | `approve <id>` | 批准并应用一条待批提案（`approval.approve`） | `PROPOSAL_NOT_FOUND` / `PROPOSAL_NOT_PENDING` / `PROPOSAL_STALE` / `PROPOSAL_EXPIRED` / `PLAN_NOT_APPLICABLE` |
 | 4 | `reject <id>` | 拒绝一条待批（`approval.reject`） | 同上；不执行计划 |
-| 5 | `release <id>` | 旧“释放执行中认领”语义 | 恒 `NOT_SUPPORTED`（`alternative: approval.reject`）；1.0 无 executing 状态 |
-| 6 | `doctor [--json]` | 诊断报告；`--json` 输出完整 `DoctorReport` | 服务异常时 `SERVICE_UNAVAILABLE` |
-| 7 | `curator run\|pause\|resume\|status\|report\|scope` | 整理器手动运行/暂停恢复/状态/报告/范围 | 动词非法 `BAD_REQUEST{allowed}`；服务缺失 `SERVICE_UNAVAILABLE` |
-| 8 | `migrate state [--dry-run] [--to v2] [--revert] ...` | 旧 state 迁移的退役 shim | 恒 `NOT_SUPPORTED{replacement: 'migrate home'}`；用独立 CLI，见 [migration.md](migration.md) |
-| 9 | `mutations` | 最近 5 条技能变更记录 | 服务无 `mutations` 时 `NOT_IMPLEMENTED`；空则“没有变更记录。” |
-| 10 | `restore` | 旧整树快照恢复 | 恒 `NOT_IMPLEMENTED`；改用 `skill restore` / `skill undo` / 逐事务 undo |
-| 11 | `skill restore <name>` | 从归档恢复技能（`skills.restore`，直接应用，不走审批） | `SKILL_NOT_FOUND` / `ARCHIVE_MISSING` / `PLAN_INVALID` |
-| 12 | `skill history <name>` | 列内容与支持文件历史（`history.versions`，各最多 200 条） | `NOT_FOUND`（技能与历史都不存在） |
-| 13 | `skill undo <name> [--to v<N>] [--unit <id>]` | 恢复技能正文/单元（`history.undo`） | `--to` 与 `--unit` 互斥（`BAD_REQUEST`）；版本格式错 `BAD_REQUEST`；`UNDO_UNAVAILABLE`/`STALE`/`PROTECTED`；可落待批（`pending`） |
-| 14 | `skill pin <name>` | 固定技能（`skills.pin`） | 缺 name `BAD_REQUEST`；`SKILL_NOT_FOUND`/`PROTECTED` |
-| 15 | `skill unpin <name>` | 取消固定（`skills.unpin`） | 同上 |
-| 16 | `propose` | 旧 keep 提案轮次 | 恒 `NOT_IMPLEMENTED`（keep 提案已移除） |
-| 17 | `skills health` | 健康视图（`skillHealth.rows`；独立行缺席时回退运行时健康服务） | `SERVICE_UNAVAILABLE` |
-| 18 | `skills refresh` | 显式同步外部技能/记忆根并失效缓存（`scope:all`，hash，15s） | 同步失败不抛业务错误，返回 imported/deleted/issues/rev 或 thrown `[CODE]` |
-| 19 | `learn [request]` | 旧学习提示注入 | 恒 `NOT_IMPLEMENTED`（review prompt port 未挂载） |
-| 20 | `review [memory\|skill\|combined]` | 旧复核提示注入 | 目标非法 `BAD_REQUEST`；否则恒 `NOT_IMPLEMENTED` |
-| 21 | `maintain [--timeout=<ms> \| --facts]` | 维护扫描（`maintenance.run`，默认 mode=probe；`--facts` 只做事实预览） | 多余参数 `BAD_REQUEST`；`--timeout` 非正整数 `BAD_REQUEST`；冷却/运行中/超时按服务结果；服务缺失 `SERVICE_UNAVAILABLE` |
-| 22 | `maintain status [<id>]` | 维护运行状态 | 空为“没有维护运行记录。” |
-| 23 | `maintain report [<id>]` | 维护报告 | 空为“没有找到维护报告。” |
-| 24 | `maintain handoff [<id>]` | 生成 handoff 提示（`maintenance.handoff`，返回提示文本） | 失败 `[CODE]`；文本不自动注入会话 |
-| 25 | `maintain cancel [<id>]` | 取消本进程拥有的维护运行 | `[CODE]` 或结果文本 |
-| 26 | `params [--group <name>] [--json]` | 只读 99 参数视图 | 未知分组 `UNKNOWN_GROUP{group,groups}`；`--json` 输出 `{params}` |
-| 27 | `offload <name> [--heading <heading>] [--dry-run]` | 旧治理子代理下放 | 恒 `NOT_IMPLEMENTED`（subagent port 未挂载） |
-| 28 | `condense <name> [--dry-run]` | 旧治理子代理压缩 | 恒 `NOT_IMPLEMENTED`（subagent port 未挂载） |
-| 29 | `replay` | 回放对比报告 | replay 服务/分析器关闭时 `SERVICE_UNAVAILABLE`；无计划时输出说明文本 |
-
+| 5 | `doctor [--json]` | 诊断报告；`--json` 输出完整 `DoctorReport` | 服务异常时 `SERVICE_UNAVAILABLE` |
+| 6 | `curator run\|pause\|resume\|status\|report\|scope\|restore\|consolidate\|nominate <skills...>` | 整理器手动运行/暂停恢复/状态/报告/范围/恢复/合并；`nominate` 从 live 会话启动 `curator.nominate` Job | 动词非法 `BAD_REQUEST{allowed}`；`nominate` 缺技能或未在会话中 `BAD_REQUEST`/`SESSION_REQUIRED`；服务缺失 `SERVICE_UNAVAILABLE` |
+| 7 | `mutations` | 最近 5 条技能变更记录 | 服务无 `mutations` 时 `NOT_IMPLEMENTED`；空则“没有变更记录。” |
+| 8 | `skill restore <name>` | 从归档恢复技能（`skills.restore`，直接应用，不走审批） | `SKILL_NOT_FOUND` / `ARCHIVE_MISSING` / `PLAN_INVALID` |
+| 9 | `skill history <name>` | 列内容与支持文件历史（`history.versions`，各最多 200 条） | `NOT_FOUND`（技能与历史都不存在） |
+| 10 | `skill undo <name> [--to v<N>] [--unit <id>]` | 恢复技能正文/单元（`history.undo`） | `--to` 与 `--unit` 互斥（`BAD_REQUEST`）；版本格式错 `BAD_REQUEST`；`UNDO_UNAVAILABLE`/`STALE`/`PROTECTED`；可落待批（`pending`） |
+| 11 | `skill pin <name>` | 固定技能（`skills.pin`） | 缺 name `BAD_REQUEST`；`SKILL_NOT_FOUND`/`PROTECTED` |
+| 12 | `skill unpin <name>` | 取消固定（`skills.unpin`） | 同上 |
+| 13 | `skills health` | 健康视图（`skillHealth.rows`；独立行缺席时回退运行时健康服务） | `SERVICE_UNAVAILABLE` |
+| 14 | `skills refresh` | 显式同步外部技能/记忆根并失效缓存（`scope:all`，hash，15s） | 同步失败不抛业务错误，返回 imported/deleted/issues/rev 或 thrown `[CODE]` |
+| 15 | `learn [request]` | 旧学习提示经 live agent inject 投递 | 无 live agent 会话 `SESSION_REQUIRED` |
+| 16 | `review [memory\|skill\|combined] [--deep --skills <id,id>]` | 默认仍投递旧复核提示；`--deep --skills` 从 live 会话启动 `review.deep` Job 并输出结构化结论 | 目标非法/`--deep` 配 `memory`/缺技能 `BAD_REQUEST`；无 live agent 会话 `SESSION_REQUIRED` |
+| 17 | `maintain [--timeout=<ms> \| --facts]` | 维护扫描（`maintenance.run`，默认 mode=probe；`--facts` 只做事实预览） | 多余参数 `BAD_REQUEST`；`--timeout` 非正整数 `BAD_REQUEST`；冷却/运行中/超时按服务结果；服务缺失 `SERVICE_UNAVAILABLE` |
+| 18 | `maintain status [<id>]` | 维护运行状态 | 空为“没有维护运行记录。” |
+| 19 | `maintain report [<id>]` | 维护报告 | 空为“没有找到维护报告。” |
+| 20 | `maintain handoff [<id>]` | 生成 handoff 提示（`maintenance.handoff`，返回提示文本）；维护 run 结束时可注入 | 失败 `[CODE]` |
+| 21 | `maintain cancel [<id>]` | 取消本进程拥有的维护运行 | `[CODE]` 或结果文本 |
+| 22 | `params [--group <name>] [--json]` | 只读 99 参数视图 | 未知分组 `UNKNOWN_GROUP{group,groups}`；`--json` 输出 `{params}` |
+| 23 | `offload <name> [--heading <heading>] [--dry-run]` | 旧治理子代理下放 | 已接确定性 restructure：要求 heading 或技能首个 H2；缺技能/无 H2 `BAD_REQUEST`；`--dry-run` 用 planRestructure 预演 |
+| 24 | `condense <name> [--dry-run]` | 旧治理子代理压缩 | 已接平台 llm（curatorProvider/curatorModel）生成压缩稿；无 llm 端口 `NOT_IMPLEMENTED`；dry-run 只返回文本 |
+| 25 | `replay` | 回放对比报告 | replay 服务/分析器关闭时 `SERVICE_UNAVAILABLE`；无计划时输出说明文本 |
 解析细节：
 
 - 命令名小写化；位置参数与 `--flag` 可混排；值型 flag 支持 `--to=v3`、`--to v3`；未知 flag、布尔 flag 带 `=` 值、缺值分别得到 `BAD_REQUEST`（`reason` 为 `unknown-flag`/`missing-value`）或缺失位置参数时的 `unknown-subcommand`。
 - 双引号可把一段文本合成一个 token（旧 `restructure` 标题形式保留）；路径/文本中的引号不保留。
 - 声明中 `skill pin`/`skill unpin` 的 `<name>` 在表里标可选，但实现要求非空：缺 name 返回 `[BAD_REQUEST] {command:'skill pin', field:'name', reason:'required'}`。
-- `approve`/`reject`/`release` 的 `<id>` 在解析层是位置参数：`/evolution approve`（缺 id）实测返回 `BAD_REQUEST {command:'/evolution', reason:'unknown-subcommand', name:'approve'}`（不是 op 层缺字段错误）；带 id 的 `/evolution approve <id>`/`/evolution release <id>` 正常进入 op 层。
+- `approve`/`reject` 的 `<id>` 在解析层是位置参数：`/evolution approve`（缺 id）实测返回 `BAD_REQUEST {command:'/evolution', reason:'unknown-subcommand', name:'approve'}`（不是 op 层缺字段错误）；带 id 的 `/evolution approve <id>`/`/evolution reject <id>` 正常进入 op 层。
 
 ### `merge` 子命令
 
 `/evolution merge` 把整行转发给 `MergeService.run`；子命令：`scan | candidates | pair | pending | approve | reject | cancel | discard | undo | status | report | doctor | runs | skipped | resume | reconcile`，`help` 也接受。当前行为与限制见 [features.md](features.md#合并)，要点：
 
 - `scan`/`candidates`：确定性预筛，输出候选对、评分、理由与计数。
-- `pair <a> <b>`：需要会话上下文的实时作者端口；当前未接线，返回 `NEEDS_LIVE_SESSION` 说明，不建行、不写暂存。
+- `pair <a> <b>`：需要会话上下文；平台 subagent 可用时经 live-session `merge.author` Job 生成合并稿并强制落待批 Proposal，无平台 subagent/会话返回 `NEEDS_LIVE_SESSION`；不写旧 pair 账本。
 - `approve`/`reject <rowId>`：需要会话上下文；对 `pending` 合并 Proposal 做决定；缺会话返回 `SESSION_REQUIRED` 说明。
 - `undo --run <runId|txId>`（或 `--tx`）：按事务撤销合并；缺 `--run` 返回用法；失败给 `[CODE]` 原因。
 - `cancel [<rowId>]`/`discard <rowId>`/`resume --clear <rowId>`：取消/丢弃待批合并计划。
@@ -71,11 +66,7 @@
 
 ## `/skill-domain`
 
-仅在 `skill-search.mode === 'on'` 时注册（默认 `off`；关闭时命令不存在）。
-
-- `/skill-domain status`：输出 `discovery mode=on; map=present|absent ...`，最多列 12 个域；地图服务缺失返回 `SERVICE_UNAVAILABLE{service:'skill-domain.map'}`。
-- `/skill-domain generate`：校验 `skill-search.mapReferenceCwd`；缺 cwd 返回 `SERVICE_UNAVAILABLE{reason:'mapReferenceCwd-missing'}`；有 cwd 时当前仍返回 `SERVICE_UNAVAILABLE{reason:'no-generation-port'}`（地图生成端口未接）。
-- 其他参数返回 `BAD_REQUEST{usage:'status | generate'}`。
+`/skill-domain` 已按 DCR-12 退役，不再注册；`skill-search.mode` 仅保留检索开关，domain-map/发现域没有运行时消费者。
 
 ## 两条 exact 路由
 
@@ -192,7 +183,7 @@
   ...
 ```
 
-每行是 `<usage>` + 摘要。平台命令的 `input.hint` 是 29 条 usage 用 ` | ` 连接的长提示；`/graph` 与 `/skill-domain` 的 hint 分别是 `[detail|edit|delete] <nodeId> [text]` 与 `status | generate`。
+每行是 `<usage>` + 摘要。平台命令的 `input.hint` 是 25 条 usage 用 ` | ` 连接的长提示；`/graph` 的 hint 是 `[detail|edit|delete] <nodeId> [text]`。
 
 **解析与错误示例**（错误文本后可能附一行帮助提示）：
 
@@ -200,10 +191,8 @@
 [BAD_REQUEST] {"command":"/evolution","reason":"unknown-subcommand","name":"nope"}
 [BAD_REQUEST] {"command":"/evolution","reason":"unknown-flag","name":"params","flag":"--bogus"}
 [BAD_REQUEST] {"command":"/evolution","reason":"missing-value","name":"params","flag":"--group"}
-[NOT_SUPPORTED] {"command":"migrate state","replacement":"migrate home"}
-[NOT_IMPLEMENTED] {"command":"review","reason":"review prompt injection is not available in 1.0: the review prompt port is not mounted"}
-[NOT_IMPLEMENTED] {"command":"learn","reason":"learn prompt injection is not available in 1.0: the review prompt port is not mounted"}
-[NOT_IMPLEMENTED] {"command":"offload","name":"release-gate","reason":"governance subagent runs are not available in 1.0: the subagent port is not mounted"}
+[NOT_SUPPORTED] {"command":"migrate state","replacement":"evolve-migrate plan|stage|verify|switch|rollback"}
+[NOT_IMPLEMENTED] {"command":"condense","name":"release-gate","reason":"no platform llm route is mounted for the governance model"}
 [NOT_SUPPORTED] {"op":"approval.release","id":"<id>","alternative":"approval.reject"}
 [NOT_RESTAGEABLE] {"op":"approval.restage","id":"<id>"}
 [BAD_REQUEST] {"command":"skill pin","field":"name","reason":"required"}
@@ -252,7 +241,7 @@
 ```text
 /evolution merge scan                 # 确定性候选列表
 /evolution merge status               # pending 队列（无作者时通常为空）
-/evolution merge pair a b             # 返回 NEEDS_LIVE_SESSION 说明（作者未接）
+/evolution merge pair a b --target merged --mode create-umbrella  # live-session merge.author Job 生成待批合并 Proposal（无平台 subagent 为 NEEDS_LIVE_SESSION）
 /evolution merge undo --run <txId>    # 撤销一次已提交的合并事务
 ```
 
@@ -264,6 +253,8 @@
 /evolution maintain report <runId>
 /evolution curator run
 /evolution curator report
+/evolution curator nominate alpha beta
+/evolution review skill --deep --skills=alpha,beta
 ```
 
 **直接调用两条路由**（脚本/客户端）
@@ -281,4 +272,5 @@ Invoke-RestMethod -Method Post -Uri http://<host>/api/evolution/v1/query `
 
 - 命令：`[CODE] {json params}`；错误码分组见 [errors.md](errors.md)。
 - 路由：HTTP 404/405/413/400 用于传输层错误；业务/校验/领域错误一律 HTTP 200 + `error.code`；`API_ERROR_CODES` 与领域 `ERROR_CODES` 共用 `error.code` 空间。
-- CLI：`migrate home` 成功/空/已迁移退出 0；失败 1；用法（未知命令、rollback 缺 `--backup`）2；`verify` 以检查项通过与否返回 0/1。
+- CLI：`evolve-migrate plan|stage|verify|switch|rollback` 成功输出 JSON 并退出 0；失败退出 1 并在 stderr 输出 typed JSON 错误；用法错误退出 2；`verify` 以 Vault/物化校验通过与否返回 0/1。
+

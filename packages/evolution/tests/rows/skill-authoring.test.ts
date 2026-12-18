@@ -12,6 +12,7 @@ import test from 'node:test'
 import { sha256Hex } from '../../src/shared/content.ts'
 import { ProviderRowsReader } from '../../src/domain/skills/provider-rows.ts'
 import { apply } from '../../src/rows/skill-authoring.ts'
+import { registerJobChild, unregisterJobChild } from '../../src/jobs/active-children.ts'
 import { makeFixture, skillMd, type Fixture } from '../domain/write-fixture.ts'
 import type { RowContext, RuntimeHost } from '../../src/rows/row-kit.ts'
 
@@ -124,6 +125,27 @@ async function withRow(f: Fixture, extras: Record<string, unknown>, run: (fc: Fa
   }
 }
 
+test('skill_manage tool rejects writes from an active Job child session', async () => {
+  const f = await makeFixture()
+  try {
+    await withRow(f, {}, async (fc) => {
+      const tool = fc.tools[0]!
+      registerJobChild('job-child-skill')
+      try {
+        await assert.rejects(
+          () => tool.execute({ action: 'create', name: 'alpha', content: skillMd('alpha', 'body') }, { agent: agentOf('job-child-skill') }),
+          (error: { code?: string; params?: Record<string, unknown> }) => error.code === 'PROTECTED' && error.params?.reason === 'job-child-read-only',
+        )
+      } finally {
+        unregisterJobChild('job-child-skill')
+      }
+      assert.equal(f.skill.read('alpha'), null)
+    })
+  } finally {
+    await f.close()
+  }
+})
+
 test('row apply: registers the tool, wires userQuestions confirmation, records write+view+support usage and read evidence', async () => {
   const f = await makeFixture({ config: { 'skill-authoring.skillWriteConfirm': 'ask' } })
   const questions = fakeQuestions()
@@ -137,7 +159,7 @@ test('row apply: registers the tool, wires userQuestions confirmation, records w
       assert.equal(tool.isConcurrencySafe({}), false)
       assert.equal(fc.listeners.length, 1, 'tool-event bridge attached')
       assert.equal((tool.parameters as { type: string; properties: Record<string, unknown>; required: string[] }).required[0], 'action')
-      assert.deepEqual((tool.parameters as { properties: { action: { enum: string[] } } }).properties.action.enum, ['review', 'list', 'create', 'update', 'patch', 'delete', 'write_file', 'remove_file', 'restructure', 'extract', 'feedback', 'pin', 'unpin'])
+      assert.deepEqual((tool.parameters as { properties: { action: { enum: string[] } } }).properties.action.enum, ['review', 'list', 'inspect', 'create', 'update', 'patch', 'delete', 'write_file', 'remove_file', 'restructure', 'extract', 'feedback', 'pin', 'unpin'])
 
       const content = skillMd('alpha', 'Use alpha well.')
       const created = await tool.execute({ action: 'create', name: 'alpha', content }, { agent: AGENT })
@@ -252,7 +274,9 @@ test('confirm semantics: declined refuses, unavailable proceeds + CONFIRM_UNAVAI
     const fc2 = makeCtx(f, {})
     apply(fc2.ctx)
     const tool2 = fc2.tools[0]!
-    assert.equal((await tool2.execute({ action: 'create', name: 'delta', content: skillMd('delta', 'body') }, { agent: AGENT })).ok, true)
+    const unavailableResult = await tool2.execute({ action: 'create', name: 'delta', content: skillMd('delta', 'body') }, { agent: AGENT })
+    assert.equal(unavailableResult.ok, true)
+    assert.equal(unavailableResult.warning, 'CONFIRM_UNAVAILABLE')
     assert.equal(f.skill.read('delta') !== null, true)
     assert.ok(f.diagnostics.snapshot().some((d) => d.area === 'confirm' && d.code === 'confirm.unavailable'))
   } finally {

@@ -4,12 +4,12 @@ import { sha256Hex } from '../../src/shared/content.ts'
 import { InMemoryReadLedger } from '../../src/kernel/home.ts'
 import { EvolutionError } from '../../src/shared/errors.ts'
 import {
-  actorClass, derivedInput, inputRef, isForeground, isModelActor, mergeInputs, recordWriteObserved,
-  requireEvidence, pathsForResource, memoryResource, memoryPath, skillResource, skillPath, supportResource,
-  supportPath, historyResource, txResource,
+  actorClass, inputRef, isModelActor, mergeInputs,
+  requireEvidence, memoryResource, memoryPath, skillResource, skillPath, supportResource,
+  supportPath,
 } from '../../src/domain/policy/read-ledger.ts'
 import {
-  assertProtection, markerNameFor, protectionDecision, readProtection, type Protection,
+  protectionDecision, readProtection, type Protection,
 } from '../../src/domain/policy/protection.ts'
 
 const H1 = sha256Hex('one')
@@ -37,8 +37,6 @@ test('read-ledger: resource names, actor classes and foreground classification',
   assert.equal(skillResource('demo'), 'skill:demo')
   assert.equal(supportResource('demo', 'references/a.md'), 'support:demo:references/a.md')
   assert.equal(memoryResource('MEMORY.md'), 'memory:MEMORY.md')
-  assert.equal(historyResource('demo'), 'history:demo')
-  assert.equal(txResource('tx1'), 'tx:tx1')
   assert.equal(skillPath('demo'), 'skills/demo/SKILL.md')
   assert.equal(supportPath('demo', 'scripts/x.sh'), 'skills/demo/scripts/x.sh')
   assert.equal(memoryPath('USER.md'), 'memory/USER.md')
@@ -48,13 +46,6 @@ test('read-ledger: resource names, actor classes and foreground classification',
   assert.equal(actorClass({ type: 'system' }), 'system')
   assert.equal(isModelActor({ type: 'agent', id: 'review:1' }), true)
   assert.equal(isModelActor({ type: 'user' }), false)
-  assert.equal(isForeground({ type: 'session', id: 's' }, 'foreground'), true)
-  assert.equal(isForeground({ type: 'agent', id: 'a' }, 'background_review'), false)
-  assert.equal(isForeground({ type: 'user' }), true)
-  assert.equal(isForeground({ type: 'system' }), false)
-  assert.equal(isForeground({ type: 'agent', id: 'sub' }), false)
-  assert.equal(isForeground({ type: 'session', id: 's' }, 'command'), false)
-  assert.equal(isForeground({ type: 'session', id: 's' }), false)
 })
 
 test('read-ledger: evidence gate READ_REQUIRED / STALE / PLAN_INVALID and write-observed only for models', () => {
@@ -71,14 +62,6 @@ test('read-ledger: evidence gate READ_REQUIRED / STALE / PLAN_INVALID and write-
   ledger.record(model, 'skill:demo', H1, ['skills/demo/SKILL.md'], 'skill.tool')
   // Non-model actors are never admitted through evidence gate.
   assert.equal(codeOf(() => requireEvidence({ resource: 'skill:demo', currentHash: H1, planHash: H1, action: 'update', actor: user, view: ledger })), 'PLAN_INVALID')
-  // write observed: only model actors get evidence; user/system untouched.
-  const fresh = new InMemoryReadLedger()
-  const r = { resource: 'skill:demo', hash: H2, paths: ['skills/demo/SKILL.md'] }
-  recordWriteObserved(fresh, user, [r])
-  assert.equal(fresh.get(user, 'skill:demo'), null)
-  recordWriteObserved(fresh, model, [r])
-  assert.equal(fresh.get(model, 'skill:demo')?.source, 'write.observed')
-  assert.equal(fresh.get(model, 'skill:demo')?.hash, H2)
 })
 
 test('read-ledger: input refs validation and dedupe conflict', () => {
@@ -87,15 +70,9 @@ test('read-ledger: input refs validation and dedupe conflict', () => {
   assert.equal(codeOf(() => inputRef('skill:demo', null, ['skills/demo/SKILL.md'])), 'PLAN_INVALID')
   assert.equal(codeOf(() => inputRef('skill:demo', H1, [])), 'PLAN_INVALID')
   assert.equal(codeOf(() => inputRef('skill:demo', 'not-a-hash', ['x'])), 'PLAN_INVALID')
-  assert.equal(derivedInput(txResource('t1'), ['skills/demo/SKILL.md'], null).hash, null)
-  assert.equal(codeOf(() => derivedInput('skill:demo', ['x'], null)), 'PLAN_INVALID')
   assert.deepEqual(mergeInputs([a, inputRef('memory:MEMORY.md', H2, ['memory/MEMORY.md'])]).length, 2)
   assert.equal(mergeInputs([a, inputRef('skill:demo', H1, ['skills/demo/SKILL.md'])]).length, 1)
   assert.equal(codeOf(() => mergeInputs([a, inputRef('skill:demo', H2, ['skills/demo/SKILL.md'])])), 'PLAN_INVALID')
-  assert.deepEqual(pathsForResource('skill:demo'), ['skills/demo/SKILL.md'])
-  assert.deepEqual(pathsForResource('support:demo:scripts/run.sh'), ['skills/demo/scripts/run.sh'])
-  assert.deepEqual(pathsForResource('memory:USER.md'), ['memory/USER.md'])
-  assert.equal(codeOf(() => pathsForResource('support:demo')), 'PLAN_INVALID')
 })
 
 test('protection: marker projection and fail-closed unknown', () => {
@@ -104,8 +81,6 @@ test('protection: marker projection and fail-closed unknown', () => {
   const u = readProtection(fakeReader({}, true), 'demo')
   assert.deepEqual(u, { known: false, reason: 'marker-read-failed' })
   assert.equal(protectionDecision(u, 'write', { foreground: true, backgroundReview: false, actorType: 'user' }, 'demo'), 'unknown')
-  assert.equal(markerNameFor('pinned'), '.pinned')
-  assert.equal(markerNameFor('managed'), '.hermes-managed')
 })
 
 test('protection: write/archive/pin/unpin/extract matrix', () => {
@@ -136,5 +111,4 @@ test('protection: write/archive/pin/unpin/extract matrix', () => {
   assert.equal(protectionDecision(state({ managed: false }), 'extractTarget', fg, 'demo'), 'not-managed')
   assert.equal(protectionDecision(state({ bundled: true }), 'extractTarget', fg, 'demo'), 'bundled')
   assert.equal(protectionDecision(state({ managed: true }), 'extractTarget', fg, 'demo'), null)
-  assert.throws(() => assertProtection(state({ pinned: true }), 'archive', fg, 'demo'), (e: { code?: string; params?: Record<string, unknown> }) => e.code === 'PROTECTED' && e.params?.reason === 'pinned')
 })

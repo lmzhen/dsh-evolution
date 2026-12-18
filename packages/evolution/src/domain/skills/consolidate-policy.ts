@@ -1,53 +1,16 @@
-/**
- * `skill.consolidate` — the single-TxPlan umbrella consolidation rule (28 §3.5/§3.7;
- * DCR-G3-1: the kind 28 planned but G1b did not register). One WritePolicy validator
- * + one shared builder for the plan pieces, so the curator's plan builder and the
- * apply/decide recomputation can never drift: both read the same DB snapshot, call
- * the same `planConsolidate`, and derive the same ops/inputs/events/preview.
- *
- * The plan carries the fixed archive dirs / reference-rewrite policy / plan-time ISO
- * stamp in `meta.consolidate` and nothing else content-bearing; the validator
- * recomputes everything from CURRENT state (ops baselines → STALE, content/set drift
- * → PLAN_INVALID at plan time / STALE on decide replay). Sources are archived in
- * the same transaction as the target writes (atomic; undo is the tx inverse).
- */
+/** `skill.consolidate` builder and plan meta types (plan-time fixed parameters only). */
 import { contentRowBytesBase64, sha256Hex } from '../../shared/content.ts'
-import { EvolutionError } from '../../shared/errors.ts'
 import type { ContentOp, EventDraft, FileDiff, InputRef } from '../../kernel/plan.ts'
 import type { HomeReader, PathRecord } from '../../kernel/read.ts'
 import { skillPath, skillResource, supportPath, supportResource } from '../policy/read-ledger.ts'
 import { planConsolidate, type ConsolidateArchive, type ConsolidateMode, type ConsolidatePlan, type PlanConsolidateInput, type ReferenceRewritePolicy } from './consolidate-plan.ts'
-import { isMarkerName, isSkillName, SUPPORT_DIRS, supportListing } from './skill-identity.ts'
+import { isMarkerName, SUPPORT_DIRS, supportListing } from './skill-identity.ts'
 import { skillMdOnDisk } from './skill-doc.ts'
 import { ARCHIVE_MARKERS_FILE, archiveMarkersContent, contentDiff, skillChanged, type DiffSide } from './plan-common.ts'
-import {
-  assertSkillWriteContent,
-  assertSupportWriteContent,
-  compareDerivedOps,
-  contentFor,
-  currentContent,
-  currentHash,
-  evidenceCheck,
-  planInvalid,
-  requireSkillChanged,
-  staleError,
-  verifyInputs,
-  verifyProtection,
-  type ExpectedInput,
-  type ExpectedOp,
-  type WriteValidation,
-} from './write-shared.ts'
+import { contentFor, currentContent } from './write-shared.ts'
 
-export const CONSOLIDATE_KIND = 'skill.consolidate'
 export const MAX_CONSOLIDATE_SOURCES = 32
-const ARCHIVE_STAMP_RE = /^\d{14}(?:-\d+)?$/
 
-/** `<id>` or `<id>-<YYYYMMDDhhmmss>` / `<id>-<stamp>-<n>` (old `archiveDirectoryFor` shape). */
-function validArchiveDir(source: string, archiveDir: string): boolean {
-  if (archiveDir === source) return true
-  if (!archiveDir.startsWith(`${source}-`)) return false
-  return ARCHIVE_STAMP_RE.test(archiveDir.slice(source.length + 1))
-}
 
 /** Fixed, content-free plan parameters carried in `meta.consolidate`. */
 export interface ConsolidateMeta {
@@ -90,48 +53,6 @@ export interface BuiltConsolidate {
 }
 
 export type ConsolidateBuild = { ok: true; value: BuiltConsolidate } | { ok: false; code: string; message: string }
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-/** Parse + shape-check `meta.consolidate` (plan-time fixed parameters only). */
-export function consolidateMetaOf(v: WriteValidation): ConsolidateMeta {
-  const raw = v.plan.meta?.consolidate
-  if (!isPlainObject(raw)) throw planInvalid('consolidate-meta')
-  const target = raw.target
-  if (typeof target !== 'string' || !isSkillName(target)) throw planInvalid('consolidate-target')
-  const mode = raw.mode
-  if (mode !== 'append' && mode !== 'reference') throw planInvalid('consolidate-mode')
-  const at = raw.at
-  if (typeof at !== 'string' || !Number.isFinite(Date.parse(at))) throw planInvalid('consolidate-at')
-  const referenceRewrite = raw.referenceRewrite
-  if (referenceRewrite !== 'off' && referenceRewrite !== 'plan' && referenceRewrite !== 'apply') throw planInvalid('consolidate-reference-rewrite')
-  const allowBundled = raw.allowBundled
-  if (allowBundled !== undefined && typeof allowBundled !== 'boolean') throw planInvalid('consolidate-allow-bundled')
-  const sourcesRaw = raw.sources
-  if (!Array.isArray(sourcesRaw) || sourcesRaw.length === 0 || sourcesRaw.length > MAX_CONSOLIDATE_SOURCES) throw planInvalid('consolidate-sources')
-  const sources: Array<{ source: string; archiveDir: string }> = []
-  const dirs = new Set<string>()
-  for (const item of sourcesRaw) {
-    if (!isPlainObject(item) || typeof item.source !== 'string' || !isSkillName(item.source)) throw planInvalid('consolidate-source')
-    if (item.source === target) throw planInvalid('consolidate-self', { source: item.source })
-    if (sources.some((entry) => entry.source === item.source)) throw planInvalid('consolidate-duplicate-source', { source: item.source })
-    const archiveDir = item.archiveDir
-    if (typeof archiveDir !== 'string' || archiveDir.length === 0 || archiveDir.length > 160) throw planInvalid('consolidate-archive-dir')
-    if (!validArchiveDir(item.source, archiveDir) || dirs.has(archiveDir)) throw planInvalid('consolidate-archive-dir', { archiveDir })
-    dirs.add(archiveDir)
-    sources.push({ source: item.source, archiveDir })
-  }
-  return {
-    target,
-    sources,
-    mode,
-    at,
-    referenceRewrite,
-    ...(allowBundled === undefined ? {} : { allowBundled }),
-  }
-}
 
 /** One-level support listing entries from live DB rows (same projection as SkillService.listSupportFiles). */
 function listingOf(rows: readonly PathRecord[], skillId: string): string[] {
@@ -315,78 +236,4 @@ function appendArchiveOps(
   inputs.push({ resource: skillResource(archive.source), hash: skillHash, paths: [skillPath(archive.source)] })
   events.push(skillChanged('archived', archive.source, skillPath(archive.source), skillHash))
   return { ok: true, skillHash }
-}
-
-function expectedFromOps(ops: readonly ContentOp[]): ExpectedOp[] {
-  return ops.map((op) => ({
-    op: op.op,
-    path: op.path,
-    ...(op.op === 'write'
-      ? {
-          content: op.content.text !== undefined
-            ? { kind: op.content.kind, text: op.content.text }
-            : { kind: op.content.kind, bytesBase64: op.content.bytesBase64 as string },
-        }
-      : {}),
-    ...(op.skillId === undefined ? {} : { skillId: op.skillId }),
-    ...(op.mode === undefined ? {} : { mode: op.mode }),
-  }))
-}
-
-function requireConsolidateEvent(v: WriteValidation, target: string, sources: readonly string[]): void {
-  const ok = v.plan.events.some((event) => event.type === 'curator.action'
-    && event.payload.action === 'consolidate'
-    && event.payload.target === target
-    && Array.isArray(event.payload.sources)
-    && (event.payload.sources as unknown[]).length === sources.length
-    && (event.payload.sources as unknown[]).every((name, index) => name === sources[index]))
-  if (!ok) throw planInvalid('consolidate-event-required', { target, sources })
-}
-
-/**
- * WritePolicy rule for `skill.consolidate` (DCR-G3-1): recompute target writes + source archives
- * from current state via the shared builder, compare derived ops, verify inputs/CAS, content
- * (target SKILL.md + support), protection of target and sources, and the audit events.
- */
-export function validateConsolidatePlan(v: WriteValidation): void {
-  const meta = consolidateMetaOf(v)
-  const built = buildConsolidate(v.reader, meta)
-  if (!built.ok) {
-    if (built.code === 'target-missing' || built.code === 'source-missing') {
-      if (v.phase === 'apply') throw staleError('consolidate-state-changed', { reason: built.code })
-      throw new EvolutionError('SKILL_NOT_FOUND', { skillId: built.code === 'target-missing' ? meta.target : undefined, reason: built.code }, built.message)
-    }
-    if (v.phase === 'apply') throw staleError('consolidate-state-changed', { reason: built.code })
-    throw planInvalid('consolidate-recompute', { reason: built.code, message: built.message })
-  }
-  const { value } = built
-  compareDerivedOps(v, expectedFromOps(value.ops), 'consolidate-state-changed')
-  const expectedInputs: ExpectedInput[] = value.inputs.map((ref) => ({ resource: ref.resource, hash: ref.hash, paths: ref.paths }))
-  verifyInputs(v, expectedInputs)
-  // Model actors need read evidence for the target and every source (user/system actors are derived-from).
-  for (const ref of value.inputs) {
-    if (ref.resource.startsWith('skill:')) {
-      const skillId = ref.resource.slice('skill:'.length)
-      evidenceCheck(v, ref.resource, currentHash(v.reader, skillPath(skillId)), ref.hash, 'consolidate')
-    }
-  }
-  verifyProtection(v, meta.target, 'write')
-  for (const entry of meta.sources) verifyProtection(v, entry.source, 'archive', meta.allowBundled === true)
-  const opsByPath = new Map(v.plan.ops.map((op) => [op.path, op]))
-  const targetOp = opsByPath.get(skillPath(meta.target))
-  if (targetOp === undefined) throw planInvalid('consolidate-target-op')
-  assertSkillWriteContent(v, targetOp, meta.target, currentContent(v.reader, skillPath(meta.target)))
-  for (const file of value.plan.files) {
-    const path = supportPath(meta.target, file.rel)
-    const op = opsByPath.get(path)
-    if (op === undefined) throw planInvalid('consolidate-support-op', { path })
-    assertSupportWriteContent(v, op, meta.target, file.rel, currentContent(v.reader, path))
-  }
-  requireConsolidateEvent(v, meta.target, value.plan.sources)
-  const targetAfter = sha256Hex(value.targetMarkdown)
-  requireSkillChanged(v, meta.target, ['updated'], { path: skillPath(meta.target), hash: targetAfter })
-  for (const archive of value.plan.archives) {
-    const hash = value.sourceHashes.get(archive.source)
-    requireSkillChanged(v, archive.source, ['archived'], { path: skillPath(archive.source), ...(hash === undefined ? {} : { hash }) })
-  }
 }

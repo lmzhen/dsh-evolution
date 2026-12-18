@@ -9,20 +9,20 @@
  * counts, unreadable SKILL.md rows). The probe and the facts block call the
  * same calculators, so they cannot disagree about a value.
  */
-import { fencedLineMask, scanBodyHooks } from '../document-body.ts'
-import {
-  isFileShapedPath,
-  missingSupportPointers,
-  unhookedSupportPointers,
-  type CitationReport,
-} from '../reference-index.ts'
+import { scanBodyHooks } from '../document-body.ts'
+import { missingSupportPointers, unhookedSupportPointers } from '../reference-index.ts'
+import { isFileShapedPath } from '../skill-identity.ts'
+import type { CitationReport } from '../../../shared/references.ts'
 import { graphemeCount } from '../../text-metrics.ts'
 import {
-  AUTHORING_DESCRIPTION_BAR,
+  duplicateHeadings as e2DuplicateHeadings,
+  narrowNameMatches as e2NarrowNameMatches,
+  overlongLines as e2OverlongLines,
+} from '../../../diagnosis/skill-measure.ts'
+import {
   DEFAULT_HEALTH_THRESHOLDS,
   DEFAULT_STALE_AFTER_DAYS,
   DRIFT_MAX_LINE_CHARS,
-  LOW_QUALITY_THRESHOLD,
   MAX_SKILL_CONTENT_CHARS,
   UNCALIBRATED_RULES,
   assessStructureHealth,
@@ -47,18 +47,13 @@ import {
   type SkillHealthWireRow,
 } from './health-model.ts'
 import { computeDedupGroups, computePrefixClusters } from './health-similarity.ts'
+import { LOW_QUALITY_THRESHOLD } from '../../../diagnosis/quality.ts'
+import { AUTHORING_DESCRIPTION_BAR } from '../skill-doc.ts'
 
 /** Optional dedup pair-comparison budget for callers that need to prove truncation handling. */
 export interface DriftOptions {
   maxPairComparisons?: number | undefined
 }
-
-const NARROW_NAME_PATTERNS: ReadonlyArray<{ label: string; re: RegExp }> = [
-  { label: 'error-string', re: /^(?:err|error|exception|traceback|warn|fail)(?:[-_][a-z0-9]+)+$/i },
-  { label: 'pr-number', re: /^(?:pr|issue)[-_]?\d{2,}$/i },
-  { label: 'dated', re: /\d{4}-\d{2}-\d{2}/ },
-  { label: 'session-verb', re: /^(?:fix|debug|audit|salvage|diagnose|investigate)[-_][a-z0-9-]+$/i },
-]
 
 /** Pure calculator result for one skill's support pointers (shared by drift + probe). */
 export interface PointerFacts {
@@ -76,40 +71,17 @@ function sig(id: string, verdict: DriftVerdict, value: string, threshold?: strin
 
 /** Duplicate `## heading` occurrences; fenced headings and CR line endings never count. */
 export function duplicateHeadings(body: string): Array<{ heading: string; count: number }> {
-  const counts = new Map<string, number>()
-  const lines = body.split('\n')
-  const fenced = fencedLineMask(lines)
-  for (let index = 0; index < lines.length; index += 1) {
-    if (fenced[index] === true) continue
-    const raw = lines[index] ?? ''
-    const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw
-    const match = /^##\s+(.+)$/.exec(line)
-    if (match?.[1]) {
-      const heading = match[1].trim()
-      if (heading) counts.set(heading, (counts.get(heading) ?? 0) + 1)
-    }
-  }
-  return [...counts.entries()]
-    .filter(([, count]) => count > 1)
-    .map(([heading, count]) => ({ heading, count }))
+  return e2DuplicateHeadings(body)
 }
 
 /** Physical lines over `max` graphemes: `{ lineNo, chars }`, 1-based line numbers; CR is a terminator. */
 export function overlongLines(body: string, max = DRIFT_MAX_LINE_CHARS): Array<{ lineNo: number; chars: number }> {
-  const out: Array<{ lineNo: number; chars: number }> = []
-  const lines = body.split('\n')
-  for (let index = 0; index < lines.length; index += 1) {
-    const raw = lines[index] ?? ''
-    const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw
-    const length = graphemeCount(line)
-    if (length > max) out.push({ lineNo: index + 1, chars: length })
-  }
-  return out
+  return e2OverlongLines(body, max)
 }
 
 /** Narrow-name shapes detected in a skill name (empty = none). */
 export function narrowNameMatches(name: string): string[] {
-  return NARROW_NAME_PATTERNS.filter(({ re }) => re.test(name)).map(({ label }) => label)
+  return e2NarrowNameMatches(name)
 }
 
 /** The shared pointer facts for a readable skill with an enumerated support list. */

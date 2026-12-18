@@ -1,6 +1,6 @@
 /**
- * Platform commands: `/evolution` (the 29 declarations of C1 §A), `/graph [detail|edit|delete] <nodeId> [text]`
- * and `/skill-domain status|generate`. Parsing, text rendering and service/op dispatch only: reads/writes go
+ * Platform commands: `/evolution` (the 25 declarations after DCR-12) and
+ * `/graph [detail|edit|delete] <nodeId> [text]`. Parsing, text rendering and service/op dispatch only: reads/writes go
  * through the shared op layer (platform/routes.ts — same code the exact routes use) or a G3 row service
  * resolved lazily via `deps.services`; a missing/disabled service answers a typed error, never a fake result.
  * Errors are `[CODE] {json params}`; wording/8-language rendering belongs to the client layer.
@@ -10,7 +10,9 @@ import {
   type ParamsViewData,
 } from '../shared/contract.ts'
 import { isEvolutionError } from '../shared/errors.ts'
+import { reviewPrompt, type ReviewKind } from '../shared/review-prompts.ts'
 import { OpError, approvalGateOn, runCommandOp, runQueryOp, serviceOf, type ApiDeps, type GraphNodeReadLike } from './routes.ts'
+import { createCuratorModelPort } from './curator-model.ts'
 
 export interface CommandFlagDef { name: string; kind: 'boolean' | 'value' }
 export interface CommandPosDef { name: string; required: boolean; variadic?: boolean }
@@ -22,28 +24,24 @@ function def(id: string, words: readonly string[], usage: string, summary: strin
   return { id, words, usage, summary, flags: flags.map(f), positionals: positionals.map(p), ...(forwards ? { forwards: true } : {}) }
 }
 
-/** The 29 `/evolution` declarations in old help order (C1 §A; `migrate state` is retired → NOT_SUPPORTED). */
+/** The 25 `/evolution` declarations after DCR-12 retired release/migrate.state/restore/propose. */
 export const EVOLUTION_COMMANDS: readonly EvolutionCommandDef[] = [
   def('merge', ['merge'], 'merge <subcommand> [<args>]', '转发 merge 子命令', [], [], true),
   def('pending', ['pending'], 'pending [--detail]', '列出待批准的提案', ['detail']),
   def('approve', ['approve'], 'approve <id>', '批准并应用一条待批提案', [], ['id!']),
   def('reject', ['reject'], 'reject <id>', '拒绝一条待批提案', [], ['id!']),
-  def('release', ['release'], 'release <id>', '释放待批占用（1.0 无 executing 认领：typed NOT_SUPPORTED）', [], ['id!']),
   def('doctor', ['doctor'], 'doctor [--json]', '运行态诊断报告（与诊断卡同源）', ['json']),
-  def('curator', ['curator'], 'curator run|pause|resume|status|report|scope', '整理器运行/暂停/状态/报告/范围', [], ['args?...']),
-  def('migrate.state', ['migrate', 'state'], 'migrate state [--dry-run] [--to v2] [--revert] [--skills-root <dir>] [--memory-root <dir>] [--discovery-root <dir>] [--feedback-path <file>]', '旧 state 迁移（已由 migrate home 取代）', ['dry-run', 'to=', 'revert', 'skills-root=', 'memory-root=', 'discovery-root=', 'feedback-path='], ['args?...']),
+  def('curator', ['curator'], 'curator run|pause|resume|status|report|scope|restore|consolidate|nominate <skills...>', '整理器运行/暂停/状态/报告/范围/恢复/合并/提名', [], ['args?...']),
   def('mutations', ['mutations'], 'mutations', '最近的技能变更记录', [], ['args?...']),
-  def('restore', ['restore'], 'restore', '整树快照恢复（1.0 以逐事务 undo/restore 取代）', [], ['args?...']),
   def('skill.restore', ['skill', 'restore'], 'skill restore <name>', '从归档恢复技能', [], ['name!']),
   def('skill.history', ['skill', 'history'], 'skill history <name>', '列出技能的内容/支持文件历史', [], ['name!']),
   def('skill.undo', ['skill', 'undo'], 'skill undo <name> [--to v<N>] [--unit <id>]', '把技能恢复到某个历史版本', ['to=', 'unit='], ['name!']),
   def('skill.pin', ['skill', 'pin'], 'skill pin <name>', '固定技能（保护其不被删除/整理）', [], ['name?']),
   def('skill.unpin', ['skill', 'unpin'], 'skill unpin <name>', '取消固定技能', [], ['name?']),
-  def('propose', ['propose'], 'propose', 'keep 提案轮次（1.0 已移除，typed NOT_IMPLEMENTED）'),
   def('skills.health', ['skills', 'health'], 'skills health', '按规则聚合的技能健康视图'),
   def('skills.refresh', ['skills', 'refresh'], 'skills refresh', '显式同步外部技能/记忆根并失效缓存'),
   def('learn', ['learn'], 'learn [request]', '学习提示注入（1.0 需 review 提示端口）', [], ['request?...']),
-  def('review', ['review'], 'review [memory|skill|combined]', '复核提示注入（1.0 需 review 提示端口）', [], ['target?']),
+  def('review', ['review'], 'review [memory|skill|combined] [--deep --skills <id,id>]', '复核提示注入；--deep 启动 live 会话技能深度复核', ['deep', 'skills='], ['target?']),
   def('maintain', ['maintain'], 'maintain [--timeout=<ms> | --facts]', '运行维护扫描/确定性 facts 预览', ['timeout=', 'facts'], ['args?...']),
   def('maintain.status', ['maintain', 'status'], 'maintain status [<id>]', '维护运行状态', [], ['id?']),
   def('maintain.report', ['maintain', 'report'], 'maintain report [<id>]', '读取维护报告', [], ['id?']),
@@ -54,7 +52,7 @@ export const EVOLUTION_COMMANDS: readonly EvolutionCommandDef[] = [
   def('condense', ['condense'], 'condense <name> [--dry-run]', '治理子代理：压缩技能正文（1.0 需子代理端口）', ['dry-run'], ['name!']),
   def('replay', ['replay'], 'replay', '回放对比报告（活动/事务重建）'),
 ]
-/** The 29 declared ids in help order (parity/tests read this single list). */
+/** The 25 declared ids in help order (parity/tests read this single list). */
 export const EVOLUTION_COMMAND_IDS: readonly string[] = EVOLUTION_COMMANDS.map((item) => item.id)
 const VALUE_FLAGS: ReadonlySet<string> = new Set(EVOLUTION_COMMANDS.flatMap((item) => item.flags.filter((flag) => flag.kind === 'value').map((flag) => flag.name)))
 
@@ -193,12 +191,66 @@ interface CuratorLike {
   status(): unknown
   report(runId?: string): unknown
   scope(): unknown
-  proposeKeeps?(): { ok: boolean; message: string; code?: string }
-  restoreSnapshot?(): { ok: boolean; message: string; code?: string }
+  restore?(skillId: string, opts?: Record<string, unknown>): unknown
+  consolidate?(target: string, sources: readonly string[], opts?: Record<string, unknown>): unknown
   mutations?(limit?: number): Array<{ at: number; skillId: string; action: string; summary?: string }>
 }
 interface MaintenanceLike { status(runId?: string): unknown; report(runId?: string): unknown; handoff?(runId?: string): { ok: boolean; message?: string; code?: string; prompt?: string } }
 type InvocationLike = { rawInput?: string; agent?: unknown; signal?: AbortSignal }
+
+/** Deliver a prompt as a user-role turn through the live platform agent (DCR-12 review/learn port). */
+function injectReviewPrompt(invocation: InvocationLike, prompt: string): boolean {
+  const agent = invocation.agent as { inject?: (message: unknown) => unknown } | undefined
+  if (agent === undefined || typeof agent.inject !== 'function') return false
+  try {
+    const message = {
+      id: crypto.randomUUID(),
+      role: 'user',
+      content: [{ type: 'text', text: prompt }],
+      source: { kind: 'user' },
+    }
+    agent.inject(message)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function agentSessionId(invocation: InvocationLike): string | undefined {
+  const agent = invocation.agent as { id?: unknown; sessionId?: unknown; session?: { id?: unknown } } | undefined
+  const id = agent?.session?.id ?? agent?.sessionId ?? agent?.id
+  return typeof id === 'string' && id !== '' ? id : undefined
+}
+
+function sessionJobFailure(code: string, params: Record<string, unknown>): CommandResultLike {
+  if (code === 'SESSION_REQUIRED') return fail('SESSION_REQUIRED', params)
+  if (code === 'INVALID_INPUT') return fail('BAD_REQUEST', params)
+  if (code === 'BUDGET_EXCEEDED') return fail('BUDGET_EXCEEDED', params)
+  return fail('SERVICE_UNAVAILABLE', { ...params, code })
+}
+
+async function runCuratorNominate(args: readonly string[], deps: ApiDeps, invocation: InvocationLike): Promise<CommandResultLike> {
+  if (args.length < 2) return fail('BAD_REQUEST', { command: 'curator', field: 'skills', reason: 'required' })
+  const sessionId = agentSessionId(invocation)
+  if (sessionId === undefined) return fail('SESSION_REQUIRED', { command: 'curator nominate' })
+  const jobs = deps.services.get('evolutionCuratorJobs') as { runNominate?: (skillIds: readonly string[], opts: { sessionId: string; signal?: AbortSignal }) => Promise<{ ok: boolean; text?: string; code?: string; params?: Record<string, unknown> }> } | undefined
+  if (typeof jobs?.runNominate !== 'function') return fail('SERVICE_UNAVAILABLE', { service: 'evolutionCuratorJobs', reason: 'nominate-job-unavailable' })
+  const outcome = await jobs.runNominate(args.slice(1), { sessionId, ...(invocation.signal === undefined ? {} : { signal: invocation.signal }) })
+  return outcome.ok ? ok(outcome.text ?? '') : sessionJobFailure(outcome.code ?? 'JOB_UNAVAILABLE', outcome.params ?? { command: 'curator', kind: 'curator.nominate' })
+}
+
+async function runDeepReview(flags: ReadonlyMap<string, string | true>, target: string | undefined, deps: ApiDeps, invocation: InvocationLike): Promise<CommandResultLike> {
+  if (target === 'memory') return fail('BAD_REQUEST', { command: 'review', field: 'target', value: target, reason: 'deep-review-skills-only' })
+  const raw = flags.get('skills')
+  if (typeof raw !== 'string' || raw.trim() === '') return fail('BAD_REQUEST', { command: 'review', field: 'skills', reason: 'required' })
+  const sessionId = agentSessionId(invocation)
+  if (sessionId === undefined) return fail('SESSION_REQUIRED', { command: 'review --deep' })
+  const skills = raw.split(',').map((skill) => skill.trim()).filter((skill) => skill !== '')
+  const svc = serviceOf<{ runDeep?: (skillIds: readonly string[], opts: { sessionId: string; signal?: AbortSignal }) => Promise<{ ok: boolean; text?: string; code?: string; params?: Record<string, unknown> }> }>(deps, 'evolutionReview')
+  if (typeof svc.runDeep !== 'function') return fail('SERVICE_UNAVAILABLE', { service: 'evolutionReview', reason: 'deep-review-job-unavailable' })
+  const outcome = await svc.runDeep(skills, { sessionId, ...(invocation.signal === undefined ? {} : { signal: invocation.signal }) })
+  return outcome.ok ? ok(outcome.text ?? '') : sessionJobFailure(outcome.code ?? 'JOB_UNAVAILABLE', outcome.params ?? { command: 'review', kind: 'review.deep' })
+}
 
 function parseVersionFlag(raw: string | true | undefined): number | undefined {
   if (raw === undefined) return undefined
@@ -227,7 +279,7 @@ export async function runEvolutionCommand(rawInput: string, deps: ApiDeps, invoc
       return err(`${fmtError('BAD_REQUEST', params)}\n${renderHint()}`)
     }
     const { def: cmd, flags, args } = parsed
-    if (cmd.id === 'doctor' || cmd.id === 'curator' || cmd.id === 'mutations' || cmd.id === 'migrate.state' || cmd.id === 'params' || cmd.id === 'replay' || cmd.id.startsWith('maintain')) return await runOpsCommand(cmd, flags, args, deps)
+    if (cmd.id === 'doctor' || cmd.id === 'curator' || cmd.id === 'mutations' || cmd.id === 'migrate.state' || cmd.id === 'params' || cmd.id === 'replay' || cmd.id.startsWith('maintain')) return await runOpsCommand(cmd, flags, args, deps, invocation)
     return await runWriteCommand(cmd, flags, args, input, deps, invocation)
   } catch (error) {
     return failFromError(error)
@@ -235,7 +287,7 @@ export async function runEvolutionCommand(rawInput: string, deps: ApiDeps, invoc
 }
 
 /** Read/ops group: doctor, curator, mutations, migrate.state, maintain*, params, replay. */
-async function runOpsCommand(cmd: EvolutionCommandDef, flags: ReadonlyMap<string, string | true>, args: readonly string[], deps: ApiDeps): Promise<CommandResultLike> {
+async function runOpsCommand(cmd: EvolutionCommandDef, flags: ReadonlyMap<string, string | true>, args: readonly string[], deps: ApiDeps, invocation: InvocationLike = {}): Promise<CommandResultLike> {
   switch (cmd.id) {
     case 'doctor': {
       const outcome = await runQueryOp('doctor.view', {}, deps)
@@ -243,6 +295,7 @@ async function runOpsCommand(cmd: EvolutionCommandDef, flags: ReadonlyMap<string
     }
     case 'curator': {
       const verb = args[0]
+      if (verb === 'nominate') return await runCuratorNominate(args, deps, invocation)
       const svc = serviceOf<CuratorLike>(deps, 'evolutionCurator')
       if (verb === 'run') return ok(formatResult(await svc.run({ ignoreGates: true })))
       if (verb === 'pause') return ok(formatResult(await svc.pause(true)))
@@ -250,7 +303,17 @@ async function runOpsCommand(cmd: EvolutionCommandDef, flags: ReadonlyMap<string
       if (verb === 'status') return ok(formatResult(await svc.status()))
       if (verb === 'report') return ok(formatResult(await svc.report(args[1])))
       if (verb === 'scope') return ok(formatResult(await svc.scope()))
-      return fail('BAD_REQUEST', { command: 'curator', field: 'verb', value: verb ?? null, allowed: ['run', 'pause', 'resume', 'status', 'report', 'scope'] })
+      if (verb === 'restore') {
+        if (typeof svc.restore !== 'function') return fail('NOT_IMPLEMENTED', { command: 'curator', reason: 'curator.restore is not available' })
+        if (args[1] === undefined) return fail('BAD_REQUEST', { command: 'curator', field: 'name', reason: 'missing' })
+        return ok(formatResult(await svc.restore(args[1], { actor: { type: 'user' }, origin: 'command' })))
+      }
+      if (verb === 'consolidate') {
+        if (typeof svc.consolidate !== 'function') return fail('NOT_IMPLEMENTED', { command: 'curator', reason: 'curator.consolidate is not available' })
+        if (args[1] === undefined || args.length < 3) return fail('BAD_REQUEST', { command: 'curator', field: 'consolidate', reason: 'target-and-sources-required' })
+        return ok(formatResult(await svc.consolidate(args[1], args.slice(2), { actor: { type: 'user' }, origin: 'command' })))
+      }
+      return fail('BAD_REQUEST', { command: 'curator', field: 'verb', value: verb ?? null, allowed: ['run', 'pause', 'resume', 'status', 'report', 'scope', 'restore', 'consolidate', 'nominate'] })
     }
     case 'mutations': {
       const svc = serviceOf<CuratorLike>(deps, 'evolutionCurator')
@@ -258,13 +321,13 @@ async function runOpsCommand(cmd: EvolutionCommandDef, flags: ReadonlyMap<string
       const rows = await svc.mutations(5)
       return !Array.isArray(rows) || rows.length === 0 ? ok('没有变更记录。') : ok(rows.map((row) => `${new Date(row.at).toISOString()}\t${row.skillId}\t${row.action}\t${row.summary ?? ''}`).join('\n'))
     }
-    case 'migrate.state': return fail('NOT_SUPPORTED', { command: 'migrate state', replacement: 'migrate home' })
     case 'maintain': {
       if (args.length > 0) return fail('BAD_REQUEST', { command: 'maintain', reason: 'unknown-args', args })
       const facts = flags.has('facts')
       const timeoutMs = parseTimeoutFlag(flags.get('timeout'))
       const outcome = await runCommandOp('maintenance.run', { mode: facts ? 'facts' : 'probe', ...(timeoutMs !== undefined && !facts ? { timeoutMs } : {}) }, deps)
       if (!outcome.ok) return opFail(outcome.error)
+      if (facts && isRecord(outcome.data) && 'facts' in outcome.data) return ok(json(outcome.data.facts))
       return isRecord(outcome.data) && typeof outcome.data.report === 'string' && typeof outcome.data.message !== 'string' ? ok(outcome.data.report) : ok(formatResult(outcome.data))
     }
     case 'maintain.status': {
@@ -300,7 +363,65 @@ async function runOpsCommand(cmd: EvolutionCommandDef, flags: ReadonlyMap<string
   }
 }
 
-/** Write/approval group: merge, pending/approve/reject/release, skill.*, propose, restore, skills.*, learn, review, governance. */
+async function runOffloadCommand(flags: ReadonlyMap<string, string | true>, args: readonly string[], deps: ApiDeps): Promise<CommandResultLike> {
+  const name = args[0]
+  if (name === undefined || name === '') return fail('BAD_REQUEST', { command: 'offload', field: 'name', reason: 'required' })
+  const headingFlag = flags.get('heading')
+  if (flags.has('heading') && typeof headingFlag !== 'string') return fail('BAD_REQUEST', { command: 'offload', field: 'heading', reason: 'value-required' })
+  let heading = typeof headingFlag === 'string' ? headingFlag.trim() : ''
+  if (heading === '') {
+    const doc = deps.skills.readDoc(name)
+    const match = /^##\s+(.+)$/m.exec(doc?.doc?.body ?? '')
+    if (match === null) return fail('BAD_REQUEST', { command: 'offload', field: 'heading', reason: 'no-h2-section' })
+    heading = match[1]!.trim()
+  }
+  const slug = heading.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'section'
+  const to_file = `references/${slug}.md`
+  const summaryText = `offload ${name}: ${heading}`
+  if (flags.has('dry-run')) {
+    if (typeof deps.write.planRestructure !== 'function') return fail('SERVICE_UNAVAILABLE', { service: 'write.planRestructure' })
+    try {
+      return ok(formatResult(deps.write.planRestructure({ actor: { type: 'user' }, origin: 'command', name, moves: [{ heading, to_file }], summary: summaryText })))
+    } catch (error) {
+      return failFromError(error)
+    }
+  }
+  try {
+    return ok(formatResult(await deps.write.execute({ action: 'restructure', args: { name, restructure: [{ heading, to_file }], summary: summaryText }, actor: { type: 'user' }, origin: 'command' })))
+  } catch (error) {
+    return failFromError(error)
+  }
+}
+
+async function runCondenseCommand(flags: ReadonlyMap<string, string | true>, args: readonly string[], deps: ApiDeps, invocation: InvocationLike): Promise<CommandResultLike> {
+  const name = args[0]
+  if (name === undefined || name === '') return fail('BAD_REQUEST', { command: 'condense', field: 'name', reason: 'required' })
+  const model = createCuratorModelPort(deps.config, deps.services.get('llm'))
+  if (model === undefined) return fail('NOT_IMPLEMENTED', { command: 'condense', name, reason: 'no platform llm route is mounted for the governance model' })
+  const doc = deps.skills.readDoc(name)
+  if (doc === null) return fail('SKILL_NOT_FOUND', { skillId: name })
+  const maxTokensRaw = deps.config.get<unknown>('curator.curatorReviewMaxTokens')
+  const timeoutRaw = deps.config.get<unknown>('curator.curatorReviewTimeoutMs')
+  const maxTokens = typeof maxTokensRaw === 'number' && maxTokensRaw > 0 ? maxTokensRaw : 2_048
+  const timeoutMs = typeof timeoutRaw === 'number' && timeoutRaw > 0 ? timeoutRaw : 300_000
+  try {
+    const compressed = await model.complete({
+      prompt: `Compress the following SKILL.md while preserving its YAML frontmatter (name/description), all operational instructions, examples and safety constraints. Return ONLY the complete SKILL.md markdown, no code fence or commentary.\n\n${doc.content}`,
+      maxTokens,
+      timeoutMs,
+      ...(invocation.signal === undefined ? {} : { signal: invocation.signal }),
+    })
+    const content = compressed.text.trim()
+    if (content === '') return fail('INTERNAL_ERROR', { command: 'condense', reason: 'empty-model-output' })
+    if (flags.has('dry-run')) return ok(content)
+    const result = await deps.write.execute({ action: 'update', args: { name, content, summary: `condense ${name}` }, actor: { type: 'user' }, origin: 'command' })
+    return ok(formatResult(result))
+  } catch (error) {
+    return failFromError(error)
+  }
+}
+
+/** Write/approval group: merge, pending/approve/reject, skill.*, skills.*, learn, review, governance. */
 async function runWriteCommand(cmd: EvolutionCommandDef, flags: ReadonlyMap<string, string | true>, args: readonly string[], input: string, deps: ApiDeps, invocation: InvocationLike): Promise<CommandResultLike> {
   switch (cmd.id) {
     case 'merge': {
@@ -313,7 +434,7 @@ async function runWriteCommand(cmd: EvolutionCommandDef, flags: ReadonlyMap<stri
       const outcome = await runQueryOp('approval.pending', {}, deps)
       return outcome.ok ? ok(formatPending(outcome.data as ApprovalPendingData, flags.has('detail'))) : opFail(outcome.error)
     }
-    case 'approve': case 'reject': case 'release': {
+    case 'approve': case 'reject': {
       const outcome = await runCommandOp(`approval.${cmd.id}`, { id: args[0] ?? '' }, deps)
       return outcome.ok ? ok(formatResult(outcome.data)) : opFail(outcome.error)
     }
@@ -340,20 +461,6 @@ async function runWriteCommand(cmd: EvolutionCommandDef, flags: ReadonlyMap<stri
       const outcome = await runCommandOp(cmd.id === 'skill.pin' ? 'skills.pin' : 'skills.unpin', { name }, deps)
       return outcome.ok ? ok(formatResult(outcome.data)) : opFail(outcome.error)
     }
-    case 'propose': {
-      const svc = serviceOf<CuratorLike>(deps, 'evolutionCurator')
-      if (typeof svc.proposeKeeps !== 'function') return fail('NOT_IMPLEMENTED', { command: 'propose', reason: 'keep proposals were removed in 1.0' })
-      const result = await svc.proposeKeeps()
-      if (result.ok === false) return fail(result.code === 'NOT_IMPLEMENTED' ? 'NOT_IMPLEMENTED' : 'VALIDATION_FAILED', { command: 'propose', reason: result.message })
-      return ok(result.message)
-    }
-    case 'restore': {
-      const svc = serviceOf<CuratorLike>(deps, 'evolutionCurator')
-      if (typeof svc.restoreSnapshot !== 'function') return fail('NOT_IMPLEMENTED', { command: 'restore', reason: 'whole-tree snapshot restore is not available in 1.0; use skill restore/skill undo or per-tx undo' })
-      const result = await svc.restoreSnapshot()
-      if (result.ok === false) return fail(result.code === 'NOT_IMPLEMENTED' ? 'NOT_IMPLEMENTED' : 'VALIDATION_FAILED', { command: 'restore', reason: result.message })
-      return ok(result.message)
-    }
     case 'skills.health': {
       const outcome = await runQueryOp('skillHealth.rows', {}, deps)
       return outcome.ok ? ok(formatHealth(outcome.data as HealthRowsData, deps.usage.usageObserved())) : opFail(outcome.error)
@@ -362,18 +469,30 @@ async function runWriteCommand(cmd: EvolutionCommandDef, flags: ReadonlyMap<stri
       const summary = await deps.refreshSkills()
       return ok(`已刷新：imported=${summary.imported} deleted=${summary.deleted} issues=${summary.issues} rev=${summary.rev}`)
     }
-    case 'learn': return fail('NOT_IMPLEMENTED', { command: 'learn', reason: 'learn prompt injection is not available in 1.0: the review prompt port is not mounted' })
+    case 'learn': {
+      const request = args.join(' ').trim()
+      const prompt = request === '' ? reviewPrompt('combined') : `${reviewPrompt('combined')}\n\nUser request: ${request}`
+      return injectReviewPrompt(invocation, prompt)
+        ? ok('已注入学习提示。')
+        : fail('SESSION_REQUIRED', { command: 'learn' })
+    }
     case 'review': {
       const target = args[0]
       if (target !== undefined && !['memory', 'skill', 'combined'].includes(target)) return fail('BAD_REQUEST', { command: 'review', field: 'target', value: target, reason: 'usage-memory-skill-combined' })
-      return fail('NOT_IMPLEMENTED', { command: 'review', reason: 'review prompt injection is not available in 1.0: the review prompt port is not mounted' })
+      if (flags.has('deep')) return await runDeepReview(flags, target, deps, invocation)
+      if (flags.has('skills')) return fail('BAD_REQUEST', { command: 'review', field: 'skills', reason: 'deep-required' })
+      const kind: ReviewKind = target === 'memory' ? 'memory' : target === 'skill' ? 'skill' : 'combined'
+      return injectReviewPrompt(invocation, reviewPrompt(kind))
+        ? ok(`已注入复核提示（${kind}）。`)
+        : fail('SESSION_REQUIRED', { command: 'review' })
     }
-    case 'offload': case 'condense': return fail('NOT_IMPLEMENTED', { command: cmd.id, name: args[0] ?? null, reason: 'governance subagent runs are not available in 1.0: the subagent port is not mounted' })
+    case 'offload': return await runOffloadCommand(flags, args, deps)
+    case 'condense': return await runCondenseCommand(flags, args, deps, invocation)
     default: return fail('UNKNOWN_OP', { command: cmd.id })
   }
 }
 
-/* `/graph` and `/skill-domain`. */
+/* `/graph`. */
 function graphFailure(result: GraphNodeReadLike, nodeId: string): CommandResultLike {
   if (result.code === 'disabled') return fail('SERVICE_UNAVAILABLE', { service: 'graph', reason: 'disabled' })
   if (result.code === 'invalid-id') return fail('BAD_REQUEST', { command: 'graph', field: 'nodeId', nodeId, reason: 'invalid-id' })
@@ -425,43 +544,21 @@ export async function runGraphCommand(rawInput: string, deps: ApiDeps, invocatio
     return failFromError(error)
   }
 }
-/** Run `/skill-domain status|generate`; registration itself is conditional on `skill-search.mode === 'on'`. */
-export async function runSkillDomainCommand(rawInput: string, deps: ApiDeps, _invocation: InvocationLike = {}): Promise<CommandResultLike> {
-  try {
-    if (deps.config.get<unknown>('skill-search.mode') !== 'on') return fail('SERVICE_UNAVAILABLE', { service: 'skill-domain', reason: 'mode-off' })
-    const action = rawInput.trim().split(/\s+/)[0] ?? ''
-    if (action === 'status') {
-      if (deps.domainMap === null) return fail('SERVICE_UNAVAILABLE', { service: 'skill-domain.map' })
-      const map = deps.domainMap.read()
-      if (map === null) return ok('discovery mode=on; map=absent domains=0 edges=0')
-      return ok([`discovery mode=on; map=present mapVersion=${map.mapVersion} domains=${map.domains.length} edges=${map.edges.length}`, ...map.domains.slice(0, 12).map((domain) => `domain\t${domain.id}`)].join('\n'))
-    }
-    if (action !== 'generate') return fail('BAD_REQUEST', { command: 'skill-domain', usage: 'status | generate' })
-    const cwd = deps.config.get<unknown>('skill-search.mapReferenceCwd')
-    if (typeof cwd !== 'string' || cwd === '') return fail('SERVICE_UNAVAILABLE', { service: 'skill-domain.generate', reason: 'mapReferenceCwd-missing' })
-    return fail('SERVICE_UNAVAILABLE', { service: 'skill-domain.generate', reason: 'no-generation-port' })
-  } catch (error) {
-    return failFromError(error)
-  }
-}
-
 /* Platform registration (`ctx.commands.register`, bound via effect). */
 export interface CommandContextLike { get(name: string): unknown; inject?(deps: string[], callback: (scope: CommandContextLike) => void): unknown; effect?(execute: () => (() => void) | void): unknown }
 interface CommandRegistryLike { register(definition: { name: string; description: string; input?: { hint: string }; handler: (invocation: InvocationLike) => Promise<CommandResultLike> | CommandResultLike }): (() => void) | void }
 
 /**
- * Register `/evolution`, and conditionally `/graph` (learning-graph analyzer on: default) and
- * `/skill-domain` (`skill-search.mode === 'on'`: default off) through the public `commands` registry.
+ * Register `/evolution` and conditionally `/graph` (learning-graph analyzer on: default) through
+ * the public `commands` registry. `/skill-domain` is retired by DCR-12 (no map producer).
  * Bound to the calling scope (row reload disposes); a missing `commands` service registers nothing.
  */
 export function registerCommands(ctx: CommandContextLike, deps: ApiDeps): void {
   const graphEnabled = deps.config.get<unknown>('review.analyzers.learningGraph.enabled') !== false
-  const domainEnabled = deps.config.get<unknown>('skill-search.mode') === 'on'
   const entries: Array<{ name: string; description: string; hint: string; run: (inv: InvocationLike) => Promise<CommandResultLike> }> = [
-    { name: 'evolution', description: '能力进化：记忆、技能、审批、整理、合并、维护与诊断（/evolution 帮助查看 29 个子命令）', hint: renderHint(), run: (inv) => runEvolutionCommand(inv.rawInput ?? '', deps, inv) },
+    { name: 'evolution', description: '能力进化：记忆、技能、审批、整理、合并、维护与诊断（/evolution 帮助查看 25 个子命令）', hint: renderHint(), run: (inv) => runEvolutionCommand(inv.rawInput ?? '', deps, inv) },
   ]
   if (graphEnabled && deps.graph !== null) entries.push({ name: 'graph', description: '显示学习图，或对某节点操作：/graph [detail|edit|delete] <nodeId> [text]', hint: '[detail|edit|delete] <nodeId> [text]', run: (inv) => runGraphCommand(inv.rawInput ?? '', deps, inv) })
-  if (domainEnabled && deps.domainMap !== null) entries.push({ name: 'skill-domain', description: '查看或生成技能领域图：/skill-domain status|generate', hint: 'status | generate', run: (inv) => runSkillDomainCommand(inv.rawInput ?? '', deps, inv) })
   ctx.inject?.(['commands'], (scope) => {
     const registry = scope.get('commands') as CommandRegistryLike | undefined
     if (registry === undefined || typeof registry.register !== 'function') return

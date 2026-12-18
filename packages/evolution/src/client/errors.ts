@@ -119,7 +119,6 @@ const EXTRA_CATEGORY: Readonly<Record<string, ErrorCategory>> = {
   SERVICE_UNAVAILABLE: 'unavailable',
   NOT_IMPLEMENTED: 'unavailable',
   NOT_SUPPORTED: 'unavailable',
-  NOT_RESTAGEABLE: 'stale',
   UNKNOWN_GROUP: 'invalid',
   NO_LIVE_SESSION: 'unavailable',
   INTERNAL_ERROR: 'unknown',
@@ -188,17 +187,6 @@ export function describeFailure(lang: Lang, failure: Failure, mode: 'load' | 'ac
   if (failure.kind === 'server') return { title, message: translate(lang, 'error.server', { status: failure.status ?? 0 }) }
   if (failure.kind === 'protocol') return { title, message: translate(lang, 'error.protocol') }
   return { title, message: translate(lang, 'error.unknown') }
-}
-
-/** True when the failure says the feature/service is not composed or not enabled (not a transient error). */
-export function isUnavailable(failure: Failure): boolean {
-  if (failure.kind === 'notFound' || failure.kind === 'unavailable') return true
-  return failure.code === 'SERVICE_UNAVAILABLE' || failure.code === 'ROW_UNAVAILABLE' || failure.code === 'NOT_IMPLEMENTED' || failure.code === 'UNSUPPORTED' || failure.code === 'NOT_SUPPORTED' || failure.code === 'TRANSPORT_UNAVAILABLE'
-}
-
-/** True when the failure means "this item is gone / already handled" (a re-read is the useful action). */
-export function isGone(failure: Failure): boolean {
-  return failure.kind === 'notFound' || failure.code === 'PROPOSAL_NOT_FOUND' || failure.code === 'PROPOSAL_NOT_PENDING' || failure.code === 'SKILL_NOT_FOUND' || failure.code === 'NOT_FOUND'
 }
 
 /** A short localized one-line failure (used in notices and table rows). */

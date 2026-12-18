@@ -47,16 +47,6 @@ export interface ResourceStore {
   resource<T = unknown>(key: string): Resource<T> | undefined
 }
 
-/** Build the key for one query: `op` plus stable JSON params. */
-export function queryKey(op: string, params?: Record<string, unknown>): string {
-  if (params === undefined || Object.keys(params).length === 0) return op
-  const sorted: Record<string, unknown> = {}
-  for (const key of Object.keys(params).sort()) {
-    if (params[key] !== undefined) sorted[key] = params[key]
-  }
-  return op + ':' + JSON.stringify(sorted)
-}
-
 /** Turn an unexpected thrown value into a failure (loads normally return `Result`; this is the safety net). */
 function thrownFailure(error: unknown): Failure {
   return { kind: 'server', status: 0, message: error instanceof Error ? error.message : String(error) }

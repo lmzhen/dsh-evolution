@@ -133,17 +133,6 @@ export interface ProposalView {
   reason: string | null
 }
 
-export interface ValidationIssue {
-  code: string
-  params?: Record<string, unknown>
-  message?: string
-}
-
-export interface ValidationReport {
-  ok: boolean
-  issues: ValidationIssue[]
-}
-
 export interface VersionEntry {
   version: number
   txId: string
@@ -177,10 +166,6 @@ const BUILTIN_EDIT_KINDS = new Set(['undo', 'restore'])
 export function isReservedPlanKind(kind: string): boolean {
   if (BUILTIN_EDIT_KINDS.has(kind)) return false
   return RESERVED_PREFIXES.some((p) => kind === p || kind.startsWith(p))
-}
-
-export function isBuiltinEditKind(kind: string): boolean {
-  return BUILTIN_EDIT_KINDS.has(kind)
 }
 
 function invalid(reason: string, detail: Record<string, unknown> = {}): EvolutionError {
@@ -398,33 +383,5 @@ export function assertPlanSize(plan: TxPlan): void {
   const bytes = Buffer.byteLength(json, 'utf8')
   if (bytes > LIMITS.maxPlanBytes) {
     throw new EvolutionError('PLAN_TOO_LARGE', { field: 'plan', bytes, max: LIMITS.maxPlanBytes })
-  }
-}
-
-export function serializePlan(plan: TxPlan): string {
-  assertPlanSize(plan)
-  return JSON.stringify(plan)
-}
-
-export function deserializePlan(json: string): TxPlan {
-  let raw: unknown
-  try {
-    raw = JSON.parse(json)
-  } catch (e) {
-    throw invalid('plan-json', { cause: e instanceof Error ? e.message : String(e) })
-  }
-  return validatePlanShape(raw)
-}
-
-export function buildPlanSize(plan: TxPlan): number {
-  return Buffer.byteLength(JSON.stringify(plan), 'utf8')
-}
-
-export function validateInputPathsPresent(rawInputs: unknown): void {
-  if (!Array.isArray(rawInputs)) return
-  for (const raw of rawInputs) {
-    if (isPlainObject(raw) && (!Array.isArray(raw.paths) || raw.paths.length === 0)) {
-      throw new EvolutionError('PLAN_INVALID', { reason: 'input-paths-required', resource: raw.resource })
-    }
   }
 }

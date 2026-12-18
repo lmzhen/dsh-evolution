@@ -1,6 +1,4 @@
 /** Shared merge candidate/decision DTOs (no IO, no kernel imports). */
-import type { MergeMode } from './identity.ts'
-
 export type MergeMentionRelation = 'none' | 'ab' | 'ba' | 'both'
 
 export interface MergeCandidateFeatures {
@@ -31,6 +29,3 @@ export interface MergeCandidate {
   features: MergeCandidateFeatures
   source: 'prescreen'
 }
-
-/** Merge modes carried by decisions, target policy and the plan builder. */
-export type MergePlanMode = Exclude<MergeMode, 'keep'>

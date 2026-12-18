@@ -168,6 +168,3 @@ export function WorkbenchPage(props: WorkbenchProps): ReactNode {
     ),
   )
 }
-
-/** Re-exported so the registration module can assert the ten view ids stay covered. */
-export const WORKBENCH_VIEWS: readonly WorkbenchViewId[] = VIEW_ORDER

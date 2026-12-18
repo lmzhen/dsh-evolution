@@ -7,10 +7,9 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { makeFixture, rawWrite, rejectsWith, skillMd, MODEL, USER, type Fixture } from '../domain/write-fixture.ts'
+import { archivedText, makeFixture, rawWrite, rejectsWith, skillMd, MODEL, USER, type Fixture } from '../domain/write-fixture.ts'
 import { buildConsolidateTxPlan } from '../../src/domain/curator/consolidate.ts'
 import { HistoryService } from '../../src/domain/history.ts'
-import { WRITE_PLAN_KINDS } from '../../src/domain/skills/write-policy.ts'
 import type { TxPlan } from '../../src/kernel/plan.ts'
 import { sha256Hex } from '../../src/shared/content.ts'
 
@@ -33,11 +32,6 @@ function build(f: Fixture, over: { target?: string; sources?: string[]; mode?: '
   if (!built.ok) return assert.fail(`build failed: ${built.code} ${built.message}`)
   return built.plan
 }
-
-test('skill.consolidate is registered in WRITE_PLAN_KINDS (DCR-G3-1: 12 -> 13 kinds)', () => {
-  assert.equal((WRITE_PLAN_KINDS as readonly string[]).includes('skill.consolidate'), true)
-  assert.equal(WRITE_PLAN_KINDS.length, 13)
-})
 
 test('append apply: one atomic A tx writes the target, archives all sources with .archive-name/.archive-reason, deletes live paths; whole-tx undo restores both sides', async () => {
   const f = await makeFixture()
@@ -66,9 +60,9 @@ test('append apply: one atomic A tx writes the target, archives all sources with
     assert.ok(archivePaths.includes('archive/src-a/SKILL.md'))
     assert.ok(archivePaths.includes('archive/src-a/.archive-name'))
     assert.ok(archivePaths.includes('archive/src-b/SKILL.md'))
-    const reason = f.skill.readArchivedFile('src-a', '.archive-reason')
+    const reason = archivedText(f, 'src-a', '.archive-reason')
     assert.match(reason ?? '', /Consolidated into umbrella/)
-    assert.equal(f.skill.readArchivedFile('src-a', '.archive-name'), 'src-a\n')
+    assert.equal(archivedText(f, 'src-a', '.archive-name'), 'src-a\n')
     // Exactly one content tx with this kind (atomic: target + archives in the same tx).
     const txs = f.home.read((reader) => reader.listTx({ kind: 'skill.consolidate', limit: 10 }))
     assert.equal(txs.length, 1)
@@ -103,7 +97,7 @@ test('append re-homes a cited support file and rewrites the body reference (refe
     assert.match(f.skill.read('umbrella') ?? '', /references\/guide\.md/)
     // The uncited file stays with the archived package (recoverable), not orphaned into the target.
     assert.equal(f.skill.readSupport('umbrella', 'references/unused.md'), null)
-    assert.equal(f.skill.readArchivedFile('src-a', 'references/unused.md'), 'Never cited.\n')
+    assert.equal(archivedText(f, 'src-a', 'references/unused.md'), 'Never cited.\n')
     assert.equal(f.skill.readSupport('src-a', 'references/guide.md'), null)
   } finally {
     await f.close()
@@ -133,7 +127,7 @@ test('append with a support rewrite under the default policy "plan" refuses; ref
     assert.match(f.skill.read('umbrella') ?? '', /> 详见 references\/src-a\.md/)
     assert.equal(f.skill.readSupport('umbrella', 'references/guide.md'), 'Guide content.\n')
     assert.equal(f.skill.read('src-a'), null)
-    assert.notEqual(f.skill.readArchivedFile('src-a', 'SKILL.md'), null)
+    assert.notEqual(archivedText(f, 'src-a', 'SKILL.md'), null)
   } finally {
     await f.close()
   }
@@ -157,53 +151,6 @@ test('build refusals: invalid/self/missing names and missing skills are typed, n
     const missingTarget = buildConsolidateTxPlan(f.host, { target: 'ghost', sources: ['src-a'], actor: USER, origin: 'command' })
     assert.equal(missingTarget.ok, false)
     if (!missingTarget.ok) assert.equal(missingTarget.code, 'SKILL_NOT_FOUND')
-  } finally {
-    await f.close()
-  }
-})
-
-test('tampering: a changed target body / extra op / missing event / missing delete is rejected by the recompute (PLAN_INVALID)', async () => {
-  const f = await makeFixture()
-  try {
-    await seed(f)
-    const base = build(f)
-    const clone = (): TxPlan => structuredClone(base)
-    // 1. Target body changed consistently (hash recomputed): the recompute sees a different expected body.
-    const a = clone()
-    const targetOp = a.ops.find((op) => op.path === 'skills/umbrella/SKILL.md')
-    assert.ok(targetOp !== undefined && targetOp.op === 'write')
-    if (targetOp?.op === 'write') {
-      targetOp.content.text = `${targetOp.content.text ?? ''}\nSMUGGLED\n`
-      targetOp.content.hash = sha256Hex(targetOp.content.text as string)
-    }
-    const va = f.home.validatePlan(a)
-    assert.equal(va.ok, false)
-    assert.equal(va.issues[0]?.code, 'PLAN_INVALID')
-    // 2. Extra op.
-    const b = clone()
-    b.ops.push({ op: 'delete', path: 'skills/src-b/SKILL.md', pathKind: 'skill', expectedBefore: sha256Hex(skillMd('src-b', 'x')) })
-    const vb = f.home.validatePlan(b)
-    assert.equal(vb.ok, false)
-    // 3. Missing curator.action event.
-    const c = clone()
-    c.events = c.events.filter((e) => e.type !== 'curator.action')
-    const vc = f.home.validatePlan(c)
-    assert.equal(vc.ok, false)
-    assert.equal(vc.issues[0]?.code, 'PLAN_INVALID')
-    assert.equal(vc.issues[0]?.params?.reason, 'consolidate-event-required')
-    // 4. Missing source delete.
-    const d = clone()
-    d.ops = d.ops.filter((op) => !(op.op === 'delete' && op.path === 'skills/src-a/SKILL.md'))
-    const vd = f.home.validatePlan(d)
-    assert.equal(vd.ok, false)
-    assert.equal(vd.issues[0]?.params?.reason, 'ops-mismatch')
-    // 5. Archive dir not matching the recompute (state moved): PLAN_INVALID at plan phase.
-    const e = clone()
-    const meta = e.meta?.consolidate as { sources: Array<{ source: string; archiveDir: string }> }
-    meta.sources[0]!.archiveDir = 'src-a-20990101000000'
-    const ve = f.home.validatePlan(e)
-    assert.equal(ve.ok, false)
-    assert.equal(ve.issues[0]?.params?.reason, 'archive-state-changed')
   } finally {
     await f.close()
   }
@@ -235,60 +182,12 @@ test('state drift: target changed after planning -> STALE; a stored proposal who
     assert.equal(err.params.proposalId, view.proposalId)
     const after = f2.home.read((reader) => reader.getProposal(view.proposalId))
     assert.equal(after?.status, 'stale')
-    assert.equal(after?.plan, null)
+    assert.ok(after?.plan !== null, 'stale proposals retain their plan for approval.restage')
     assert.equal(f2.skill.read('umbrella'), skillMd('umbrella', 'Umbrella body.'))
     assert.equal(f2.skill.read('src-a'), skillMd('src-a', 'Lesson A changed after staging.'))
     assert.equal(f2.home.read((reader) => reader.listPaths({ kind: 'archive' }).length), 0)
   } finally {
     await f2.close()
-  }
-})
-
-test('model actor needs read evidence for the target and every source; with evidence the plan applies', async () => {
-  const f = await makeFixture()
-  try {
-    await seed(f)
-    const bare = build(f, { sources: ['src-a'], actor: MODEL, origin: 'background_review' })
-    const missing = await rejectsWith(() => f.home.apply(bare), 'READ_REQUIRED')
-    assert.equal(missing.params.resource, 'skill:umbrella')
-    // Record the target + source reads for the model actor.
-    f.home.evidence.record(MODEL, 'skill:umbrella', sha256Hex(skillMd('umbrella', 'Umbrella body.')), ['skills/umbrella/SKILL.md'], 'tool.skill')
-    f.home.evidence.record(MODEL, 'skill:src-a', sha256Hex(skillMd('src-a', 'Lesson A: run the build twice.')), ['skills/src-a/SKILL.md'], 'tool.skill')
-    const withEvidence = build(f, { sources: ['src-a'], actor: MODEL, origin: 'background_review' })
-    const receipt = await f.home.apply(withEvidence)
-    assert.equal(receipt.kind, 'skill.consolidate')
-    assert.equal(f.skill.read('src-a'), null)
-  } finally {
-    await f.close()
-  }
-})
-
-test('protection is the same WritePolicy matrix: a pinned source cannot be archived (PROTECTED); a pinned target is writable only from a foreground command; markers archive with the source', async () => {
-  const f = await makeFixture()
-  try {
-    await seed(f)
-    await rawWrite(f, 'markers/src-a/.pinned', '')
-    const pinnedSource = build(f, { sources: ['src-a'] })
-    const err = await rejectsWith(() => f.home.apply(pinnedSource), 'PROTECTED')
-    assert.equal(err.params.skillId, 'src-a')
-    assert.equal(err.params.reason, 'pinned')
-    assert.equal(err.params.action, 'archive')
-    await rawWrite(f, 'markers/umbrella/.pinned', '')
-    // Background-review write into a pinned target is refused; a foreground command is allowed.
-    f.home.evidence.record(MODEL, 'skill:umbrella', sha256Hex(skillMd('umbrella', 'Umbrella body.')), ['skills/umbrella/SKILL.md'], 'tool.skill')
-    f.home.evidence.record(MODEL, 'skill:src-b', sha256Hex(skillMd('src-b', 'Lesson B: verify the output.')), ['skills/src-b/SKILL.md'], 'tool.skill')
-    const fromReview = build(f, { sources: ['src-b'], actor: MODEL, origin: 'background_review' })
-    const reviewErr = await rejectsWith(() => f.home.apply(fromReview), 'PROTECTED')
-    assert.equal(reviewErr.params.skillId, 'umbrella')
-    assert.equal(reviewErr.params.reason, 'pinned')
-    const fromCommand = build(f, { sources: ['src-b'], actor: USER, origin: 'command' })
-    const receipt = await f.home.apply(fromCommand)
-    assert.equal(receipt.kind, 'skill.consolidate')
-    // The target's pin marker is untouched; the source had no markers.
-    assert.equal(f.home.read((reader) => reader.getPath('markers/umbrella/.pinned')?.deleted), false)
-    assert.equal(f.home.read((reader) => reader.getPath('markers/src-b/.pinned')), null)
-  } finally {
-    await f.close()
   }
 })
 

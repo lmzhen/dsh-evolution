@@ -4,15 +4,17 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  appendMarkdownBlock, appendPointerBlocks, authoringFeedback, exceedsContentLimit, frontmatterCatalogInvalid,
-  parseSkillDoc, pointerBlockLines, projectSectionEdit, readSkillDoc, renameName, renderSkillDoc, skillMdOnDisk,
-  shrinksOverLimit, validateSkillFrontmatter, withBody, withFrontmatter,
+  appendMarkdownBlock, appendPointerBlocks, exceedsContentLimit, frontmatterCatalogInvalid,
+  parseSkillDoc, pointerBlockLines, projectSectionEdit, readSkillDoc, renderSkillDoc, skillMdOnDisk,
+  shrinksOverLimit, validateSkillFrontmatter, withBody,
 } from '../../src/domain/skills/skill-doc.ts'
-import { normalizeFrontmatter, relatedSkillNames, unsafeFrontmatterEntries, yamlPlainScalarNeedsQuotes } from '../../src/domain/skills/skill-doc-yaml.ts'
-import { h2Sections, normalizeHeading, scanBodyHooks, scanFences } from '../../src/domain/skills/document-body.ts'
+import { relatedSkillNames } from '../../src/domain/skills/learning-graph.ts'
+import { normalizeFrontmatter, unsafeFrontmatterEntries, yamlPlainScalarNeedsQuotes } from '../../src/shared/skilldoc.ts'
+import { scanBodyHooks } from '../../src/domain/skills/document-body.ts'
+import { h2Sections, normalizeHeading, scanFences } from '../../src/shared/references.ts'
 import {
-  archiveDirectoryFor, archiveDirSkillId, archiveIdentity, archiveMatchesSkill, archiveSkillIdFromNameFile, archiveTimestamp,
-  isArchiveMarkerName, isMarkerName, isSkillName, markerLogicalPath, protectionFromMarkers, skillId, supportListing, validateSupportPath,
+  archiveDirectoryFor, archiveDirSkillId, archiveIdentity, archiveSkillIdFromNameFile, archiveTimestamp,
+  isArchiveMarkerName, isMarkerName, isSkillName, protectionFromMarkers, skillId, supportListing, validateSupportPath,
 } from '../../src/domain/skills/skill-identity.ts'
 
 // Frozen oracle copy: see tests/domain/fixtures/README.md (17 corpus, old repo @9801ee2de).
@@ -54,8 +56,6 @@ test('codec oracle: lf-fields / crlf-bytes / mixed-eol-parse (fields, bytes, EOL
     else assert.equal(renderSkillDoc(doc), old.joinRoundtrip)
     assert.equal(doc.header.join('\n'), old.split.header)
     assert.ok(renderSkillDoc(doc).replace(/\r\n/g, '').split('\n').every((line) => line !== '-'))
-    const newName = old.rename.match(/name: ([a-z0-9-]+)/)[1]
-    assert.equal(renderSkillDoc(renameName(doc, newName)), old.rename)
     assert.equal(validateSkillFrontmatter(input, doc.frontmatter.name).ok, true)
   }
 })
@@ -72,7 +72,6 @@ test('codec oracle: bom-lf-cs01 (CS-01 BOM repair: no dash line, exact rename/se
   assert.deepEqual(doc.platformStringSplit, [])
   assert.equal(doc.catalogInvalid, false)
   assert.equal(renderSkillDoc(doc), input.slice(1))
-  assert.equal(renderSkillDoc(renameName(doc, 'demo-renamed')), c.target.expectedRename)
   const section = projectSectionEdit(doc, { heading: 'Details', content: 'new detail' })
   assert.deepEqual(section, { ok: true, markdown: c.target.expectedSection.markdown, noop: false })
   assert.ok(!section.markdown.split('\n').includes('-'))
@@ -89,13 +88,12 @@ test('codec oracle: bom-crlf-cs01 (same invariants + CRLF kept)', () => {
   assert.ok(!doc.body.split('\n').includes('-'))
   assert.equal(doc.catalogInvalid, false)
   assert.equal(renderSkillDoc(doc), input.slice(1))
-  assert.equal(renderSkillDoc(renameName(doc, 'demo-renamed')), c.target.expectedRename)
   const section = projectSectionEdit(doc, { heading: 'Details', content: 'new detail' })
   assert.deepEqual(section, { ok: true, markdown: c.target.expectedSection.markdown, noop: false })
   assert.ok(crlfOnly(section.markdown))
 })
 
-test('codec oracle: quoted / spaced / order-metadata renames preserve header bytes', () => {
+test('codec oracle: quoted / spaced / order-metadata preserve header bytes', () => {
   for (const [file, key, newName] of [
     ['quoted-name.md', 'quoted-name-rename', 'new-name'],
     ['spaced-name.md', 'spaced-name-rename', 'new-name'],
@@ -105,7 +103,7 @@ test('codec oracle: quoted / spaced / order-metadata renames preserve header byt
     const old = caseOf(key).old
     const doc = parseSkillDoc(input)
     assert.ok(doc !== null)
-    assert.equal(renderSkillDoc(renameName(doc, newName)), old.rename)
+    assert.equal(renderSkillDoc(doc), input)
     if (old.parse.metadata !== null) assert.deepEqual(doc.metadata, old.parse.metadata)
     assert.equal(doc.catalogInvalid, false)
   }
@@ -185,7 +183,6 @@ test('codec oracle: unicode-astral (Chinese/emoji/combining survive; metadata ob
   assert.deepEqual(doc.metadata, old.parse.metadata)
   assert.equal(doc.body.trim(), old.parse.body)
   assert.equal(doc.catalogInvalid, false)
-  assert.equal(renderSkillDoc(renameName(doc, 'unicode-renamed')), old.rename)
   assert.equal(renderSkillDoc(doc), input)
 })
 
@@ -258,49 +255,6 @@ test('codec properties: render(parse(x)) roundtrips LF/CRLF/mixed and repairs BO
   }
 })
 
-test('withFrontmatter: updates in place, appends new keys, removes null, keeps order/comments/metadata/body/EOL', () => {
-  const src = '---\nname: demo-skill\ndescription: Safe text.\n# a comment\nwhenToUse: Use when demo.\nmetadata:\n  hermes:\n    tags: [Codec, Demo]\n    related_skills: [alpha, beta]\ncustom: keep-me\n---\n\n# Demo\n\nBody.\n'
-  const doc = parseSkillDoc(src)
-  assert.ok(doc !== null)
-  const patched = withFrontmatter(doc, { description: 'has: a colon', version: '0.2.0', author: ['A B', 'C'] })
-  assert.equal(patched.header[2], 'description: "has: a colon"')
-  assert.equal(patched.header[3], '# a comment')
-  assert.equal(patched.header[5], 'metadata:')
-  assert.equal(patched.header[9], 'custom: keep-me')
-  assert.equal(patched.header[10], 'version: 0.2.0')
-  assert.equal(patched.header[11], 'author: [A B, C]')
-  assert.equal(patched.body, doc.body)
-  assert.deepEqual(patched.metadata, { hermes: { tags: ['Codec', 'Demo'], related_skills: ['alpha', 'beta'] } })
-  assert.equal(patched.catalogInvalid, false)
-  assert.equal(patched.frontmatter.version, '0.2.0')
-  assert.ok(renderSkillDoc(patched).includes('description: "has: a colon"'))
-  const removed = withFrontmatter(patched, { whenToUse: null, custom: null })
-  assert.equal(Object.prototype.hasOwnProperty.call(removed.frontmatter, 'whenToUse'), false)
-  assert.equal(Object.prototype.hasOwnProperty.call(removed.frontmatter, 'custom'), false)
-  assert.equal(removed.header.includes('# a comment'), true)
-  // Empty string is emitted as a quoted empty scalar (never YAML null).
-  const empty = withFrontmatter(doc, { whenToUse: '' })
-  assert.equal(empty.header.includes('whenToUse: ""'), true)
-  assert.equal(empty.frontmatter.whenToUse, '')
-  // Block scalar/sequence continuation lines are replaced whole, never left orphaned.
-  const folded = skill(['name: demo-skill', 'description: >', '  folded text', 'whenToUse: Use when demo.'], '# Demo')
-  const foldedDoc = parseSkillDoc(folded)
-  assert.ok(foldedDoc !== null)
-  assert.equal(foldedDoc.frontmatter.description, 'folded text')
-  const replaced = withFrontmatter(foldedDoc, { description: 'new desc' })
-  assert.equal(replaced.header.includes('  folded text'), false)
-  assert.equal(replaced.frontmatter.description, 'new desc')
-  assert.equal(replaced.catalogInvalid, false)
-  // CRLF + BOM: output keeps CRLF and drops the BOM.
-  const crlfBom = '\uFEFF' + skill(['name: demo-skill', 'description: Safe text.'], '# Demo').replace(/\n/g, '\r\n')
-  const crlfDoc = parseSkillDoc(crlfBom)
-  assert.ok(crlfDoc !== null)
-  const crlfPatched = withFrontmatter(crlfDoc, { description: 'has: a colon' })
-  const rendered = renderSkillDoc(crlfPatched)
-  assert.ok(crlfOnly(rendered))
-  assert.ok(rendered.includes('description: "has: a colon"\r\n'))
-  assert.equal(crlfPatched.bom, false)
-})
 
 test('withBody / render: EOL conversion, BOM repair, orphan-fence guard', () => {
   // The strict read strips each line's CR before YAML parsing: a CRLF file whose LAST entry is quoted still loads cleanly.
@@ -321,22 +275,6 @@ test('withBody / render: EOL conversion, BOM repair, orphan-fence guard', () => 
   assert.equal(renderSkillDoc(withBody(bomDoc, 'no leading newline')).includes('---\nno leading newline'), true)
 })
 
-test('renameName: quoted/spaced forms, CRLF, missing name line returns the same doc, BOM repaired on render', () => {
-  const crlf = readSkillDoc('---\r\nname : old-name\r\ndescription: D.\r\n---\r\n\r\n# D\r\n')
-  assert.ok(crlf !== null)
-  const renamed = renameName(crlf, 'new-name')
-  assert.equal(renamed.header[1], 'name: new-name\r')
-  assert.ok(crlfOnly(renderSkillDoc(renamed)))
-  const noName = readSkillDoc('---\ndescription: D.\n---\n\n# D\n')
-  assert.ok(noName !== null)
-  assert.equal(renameName(noName, 'x'), noName)
-  const quoted = readSkillDoc('---\n"name": old\n---\n\n# D\n')
-  assert.ok(quoted !== null)
-  assert.equal(renameName(quoted, 'new').header[1], 'name: new')
-  const bom = readSkillDoc('\uFEFF---\nname: old\n---\n\n# D\n')
-  assert.ok(bom !== null)
-  assert.equal(renderSkillDoc(renameName(bom, 'new')), '---\nname: new\n---\n\n# D\n')
-})
 
 test('projectSectionEdit: whole section, sub-block anchors, noop, and refusal codes', () => {
   const src = '---\nname: demo-skill\ndescription: D.\n---\n\n# Demo\n\nIntro.\n\n## Details\n\n- a\n- b\n- c\n\n## Notes\n\nKeep.\n'
@@ -503,17 +441,9 @@ test('append/pointer helpers: LF/CRLF EOL rules, empty base, pointer list cap 12
   assert.deepEqual(pointerBlockLines('references/x.md', []), ['> 详见 references/x.md'])
 })
 
-test('limits and authoring feedback: one on-disk accounting basis, 60-grapheme bar', () => {
+test('limits: one on-disk accounting basis', () => {
   assert.equal(skillMdOnDisk('abc  \n\n'), 'abc\n')
   assert.equal(skillMdOnDisk(''), '\n')
-  assert.equal(authoringFeedback({ description: 'x'.repeat(60) }).over60, false)
-  const over = authoringFeedback({ description: 'x'.repeat(61) + ':' })
-  assert.equal(over.over60, true)
-  assert.equal(over.hasColon, true)
-  assert.equal(over.descriptionChars, 62)
-  assert.equal(over.lines.length, 2)
-  assert.equal(authoringFeedback({}).descriptionChars, 0)
-  assert.equal(authoringFeedback({ description: '🚀'.repeat(61) }).over60, true)
 })
 
 test('identity: skillId shape/case, support listing CS-06/10, support path validation', () => {
@@ -529,8 +459,6 @@ test('identity: skillId shape/case, support listing CS-06/10, support path valid
   assert.equal(isMarkerName('.pinned'), true)
   assert.equal(isMarkerName('pinned'), false)
   assert.equal(isArchiveMarkerName('.archive-name'), true)
-  assert.equal(markerLogicalPath('demo-skill', '.pinned'), 'markers/demo-skill/.pinned')
-  assert.throws(() => markerLogicalPath('Demo', '.pinned'))
   assert.deepEqual(protectionFromMarkers(['markers/demo-skill/.pinned', 'markers/demo-skill/.hermes-managed', '.bundled']), { pinned: true, managed: true, bundled: true, hubInstalled: false })
   // CS-06/10: directory entries never become support files; unreadable listing is unknown, never zero.
   assert.deepEqual(supportListing(['references/a.md', 'references/archive']), { kind: 'present', files: ['references/a.md'], dirs: 1 })
@@ -559,8 +487,6 @@ test('archive identity: exact signals only (CS-05), timestamp dirs, deterministi
   // CS-05: archive `foo-bar` never answers a lookup for `foo`; no prefix matching.
   const sibling = archiveIdentity({ archiveDir: 'foo-bar' })
   assert.deepEqual(sibling, { skillId: 'foo-bar', source: 'dir', conflicts: [] })
-  assert.equal(archiveMatchesSkill(sibling, 'foo'), false)
-  assert.equal(archiveMatchesSkill(sibling, 'foo-bar'), true)
   // Precedence: DB > .archive-name > frontmatter > directory.
   const dbWins = archiveIdentity({ skillId: 'real-skill', archiveName: 'other\n', frontmatterName: 'third', archiveDir: 'fourth' })
   assert.deepEqual(dbWins, { skillId: 'real-skill', source: 'db', conflicts: ['archive-name:other', 'frontmatter:third', 'dir:fourth'] })

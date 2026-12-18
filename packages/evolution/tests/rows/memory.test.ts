@@ -11,6 +11,7 @@ import test from 'node:test'
 import { MemoryService } from '../../src/domain/memory/memory-service.ts'
 import { createMemoryTool, validateMemoryToolArgs, readEntryPreviewChars, type MemoryToolOutput } from '../../src/rows/memory.ts'
 import { apply } from '../../src/rows/memory.ts'
+import { registerJobChild, unregisterJobChild } from '../../src/jobs/active-children.ts'
 import { makeFixture, type Fixture } from '../domain/write-fixture.ts'
 import type { RowContext, RuntimeHost } from '../../src/rows/row-kit.ts'
 
@@ -34,6 +35,23 @@ function toolFor(f: Fixture, svc: MemoryService, opts: { get?: (name: string) =>
     diagnostics: f.diagnostics,
   })
 }
+
+test('memory tool rejects writes from an active Job child session', async () => {
+  const f = await makeFixture()
+  try {
+    const svc = serviceOf(f)
+    const tool = toolFor(f, svc)
+    registerJobChild('job-child-memory')
+    try {
+      await rejectsWithCode(tool.execute({ target: 'memory', action: 'add', facts: 'blocked' }, { agent: { id: 'job-child-memory' } }) as Promise<unknown>, 'PROTECTED')
+    } finally {
+      unregisterJobChild('job-child-memory')
+    }
+    assert.deepEqual(svc.read('memory').entries, [])
+  } finally {
+    await f.close()
+  }
+})
 
 async function rejectsWithCode(promise: Promise<unknown>, code: string): Promise<{ code?: string; params?: Record<string, unknown> }> {
   return await promise.then(
@@ -239,23 +257,25 @@ test('memory tool: ApprovalGate stages foreground writes (pending_id), honours s
   }
 })
 
-test('row apply: modelTool switch, evolutionMemory service, provider diagnostic and tool registration', async () => {
-  function ctxFor(f: Fixture): { ctx: RowContext; tools: Array<{ name: string; execute(args: unknown, exec: unknown): Promise<Record<string, unknown>> }>; provided: Map<string, unknown> } {
+test('row apply: modelTool switch, evolutionMemory service, provider diagnostic, memory prompt injection and tool registration', async () => {
+  function ctxFor(f: Fixture): { ctx: RowContext; tools: Array<{ name: string; execute(args: unknown, exec: unknown): Promise<Record<string, unknown>> }>; provided: Map<string, unknown>; sections: Array<{ name: string; order: number; text: (context: { session?: { id?: string } }) => string }> } {
     const runtime: RuntimeHost = { home: f.home, paths: f.paths, config: f.host.config, diagnostics: f.diagnostics, confirm: async () => 'unavailable', now: f.host.now, history: f.history }
     const tools: Array<{ name: string; execute(args: unknown, exec: unknown): Promise<Record<string, unknown>> }> = []
     const provided = new Map<string, unknown>()
-    const services = new Map<string, unknown>([['evolution', runtime]])
+    const sections: Array<{ name: string; order: number; text: (context: { session?: { id?: string } }) => string }> = []
+    const systemPrompt = { section: (definition: { name: string; order: number; text: (context: { session?: { id?: string } }) => string }) => { sections.push(definition); return () => { const at = sections.indexOf(definition); if (at >= 0) sections.splice(at, 1) } } }
+    const services = new Map<string, unknown>([['evolution', runtime], ['systemPrompt', systemPrompt]])
     const registry = { register: (tool: { name: string; execute(args: unknown, exec: unknown): Promise<Record<string, unknown>> }) => { tools.push(tool); return () => {} } }
     const ctx = {
       get: (name: string) => services.get(name),
       provide: (name: string, value: unknown) => { provided.set(name, value); services.set(name, value); return value },
       effect: (fn: () => (() => void) | void) => fn(),
       inject: (deps: string[], cb: (scope: { get: (n: string) => unknown; effect: (fn: () => (() => void) | void) => unknown }) => void) => {
-        if (!deps.includes('tools')) return
+        if (!deps.includes('tools') && !deps.includes('systemPrompt')) return
         cb({ get: (n: string) => n === 'tools' ? registry : services.get(n), effect: (fn: () => (() => void) | void) => fn() })
       },
     }
-    return { ctx: ctx as unknown as RowContext, tools, provided }
+    return { ctx: ctx as unknown as RowContext, tools, provided, sections }
   }
 
   const on = await makeFixture()
@@ -266,6 +286,10 @@ test('row apply: modelTool switch, evolutionMemory service, provider diagnostic 
     assert.equal(fc.tools.length, 1)
     assert.equal(fc.tools[0]!.name, 'memory')
     assert.equal((await fc.tools[0]!.execute({ target: 'memory', action: 'add', facts: 'via row' }, { agent: AGENT })).ok, true)
+    assert.equal(fc.sections.length, 1)
+    assert.equal(fc.sections[0]!.name, 'evolution-memory')
+    assert.equal(fc.sections[0]!.order, 700)
+    assert.match(fc.sections[0]!.text({ session: { id: 'prompt-session' } }), /via row/)
   } finally {
     await on.close()
   }
@@ -276,6 +300,7 @@ test('row apply: modelTool switch, evolutionMemory service, provider diagnostic 
     apply(fc.ctx)
     assert.equal(fc.provided.has('evolutionMemory'), true)
     assert.equal(fc.tools.length, 0)
+    assert.equal(fc.sections.length, 1, 'memory prompt injection remains when the model tool is disabled')
   } finally {
     await off.close()
   }

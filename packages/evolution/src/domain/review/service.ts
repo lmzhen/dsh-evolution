@@ -26,10 +26,10 @@ import { DebtBookStore } from './debt.ts'
 import { isReviewUnavailable, runReview, type ReviewBoundary, type ReviewExecutionResult, type ReviewPorts, type ReviewUnavailable } from './executor.ts'
 import {
   advanceReview, hasDebt, kindOfDebt, normalizeReviewState, planDelivery, REVIEW_DEFAULTS,
-  shouldCompletionReview, type DeliveryPlan, type ReviewDebt, type ReviewKind, type ReviewMode, type ReviewNotice, type ReviewSettings,
+  shouldCompletionReview, type DeliveryPlan, type ReviewDebt, type ReviewMode, type ReviewNotice, type ReviewSettings,
   type ReviewState, type ReviewTrigger, type TurnSignals,
 } from './model.ts'
-import { REVIEW_PROMPTS } from './prompts.ts'
+import { REVIEW_PROMPTS, reviewPrompt, type ReviewKind } from '../../shared/review-prompts.ts'
 import { buildRunReport, isCompletedRun, reviewStateKey, runEventPayload, type ReviewRunReport } from './report.ts'
 
 export const REVIEW_CONFIG = {
@@ -210,11 +210,6 @@ export class ReviewService {
     this.#debt = deps.debt ?? new DebtBookStore()
   }
 
-  /** The G1b FeedbackService used by the review row/commands (`evolutionReview.feedback`). */
-  get feedback(): FeedbackService {
-    return this.#feedback
-  }
-
   /** Live review settings (clamped). */
   settings(): ReviewSettings {
     return resolveReviewSettings(this.#host.config, this.#substantive)
@@ -270,11 +265,6 @@ export class ReviewService {
   }
 
   /* ---------------- debt book + notice window ---------------- */
-
-  debtBook(sessionId: string): ReturnType<DebtBookStore['read']> {
-    return this.#debt.read(sessionId)
-  }
-
   /**
    * Fold one inbox notification into the session's outstanding notice window. When the tracked
    * notice leaves the queue (discarded / claimed turn ended), the counting window restarts.
@@ -414,7 +404,7 @@ export class ReviewService {
       const outcome = await runReview({
         boundary,
         ports,
-        instruction: REVIEW_PROMPTS[kind],
+        instruction: reviewPrompt(kind),
         ...(input.signal === undefined ? {} : { signal: input.signal }),
         timeoutMs,
         maxRounds,

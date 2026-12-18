@@ -8,11 +8,10 @@ import type { ErrorCode } from './errors.ts'
 
 /** Exact route paths registered via the platform `connection.fetch` registry (POST only). */
 export const API_ROUTES = { query: '/api/evolution/v1/query', command: '/api/evolution/v1/command' } as const
-export type ApiRoutePath = (typeof API_ROUTES)[keyof typeof API_ROUTES]
 /** Request/response bounds shared by the route handler (streaming 64 KiB body cap) and the client. */
 export const API_LIMITS = { maxBodyBytes: 64 * 1024, defaultListLimit: 50, maxListLimit: 200, maxPreviewFiles: 50, maxTextGraphemes: 20_000, textDiffMaxLines: 40, textDiffMaxChars: 20_000 } as const
 /** API-level error codes; domain codes come from `shared/errors.ts` and both travel in `error.code`. */
-export const API_ERROR_CODES = ['BAD_REQUEST', 'UNKNOWN_OP', 'UNKNOWN_GROUP', 'NOT_FOUND', 'METHOD_NOT_ALLOWED', 'PAYLOAD_TOO_LARGE', 'SERVICE_UNAVAILABLE', 'NOT_IMPLEMENTED', 'NOT_SUPPORTED', 'NOT_RESTAGEABLE', 'SESSION_REQUIRED', 'NO_LIVE_SESSION', 'VALIDATION_FAILED', 'INTERNAL_ERROR'] as const
+export const API_ERROR_CODES = ['BAD_REQUEST', 'UNKNOWN_OP', 'UNKNOWN_GROUP', 'NOT_FOUND', 'METHOD_NOT_ALLOWED', 'PAYLOAD_TOO_LARGE', 'SERVICE_UNAVAILABLE', 'NOT_IMPLEMENTED', 'NOT_SUPPORTED', 'SESSION_REQUIRED', 'NO_LIVE_SESSION', 'VALIDATION_FAILED', 'INTERNAL_ERROR'] as const
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number]
 export type ContractErrorCode = ErrorCode | ApiErrorCode
 /** Error envelope: `code` + machine `params` are the contract; `message` is an optional localized hint. */
@@ -29,7 +28,7 @@ export type JsonValue = string | number | boolean | null | JsonValue[] | { [key:
 export const QUERY_OPS = ['overview', 'skills.detail', 'memory.view', 'params.view', 'doctor.view', 'diagnostics.view', 'history.skills', 'history.versions', 'history.diff', 'history.body', 'approval.pending', 'approval.preview', 'merge.view', 'merge.rows', 'merge.body', 'merge.history', 'review.view', 'curator.view', 'maintenance.view', 'skillHealth.rows'] as const
 export type QueryOp = (typeof QUERY_OPS)[number]
 /** Write ops accepted by `POST /api/evolution/v1/command`; failures use the error envelope. */
-export const COMMAND_OPS = ['approval.approve', 'approval.reject', 'approval.cancel', 'approval.release', 'approval.restage', 'history.undo', 'skills.pin', 'skills.unpin', 'skills.archive', 'skills.restore', 'merge.decision', 'curator.run', 'curator.pause', 'curator.suppress', 'curator.unsuppress', 'maintenance.run', 'maintenance.cancel', 'maintenance.handoff'] as const
+export const COMMAND_OPS = ['approval.approve', 'approval.reject', 'approval.cancel', 'approval.restage', 'history.undo', 'skills.pin', 'skills.unpin', 'skills.archive', 'skills.restore', 'merge.decision', 'curator.run', 'curator.pause', 'curator.suppress', 'curator.unsuppress', 'maintenance.run', 'maintenance.cancel', 'maintenance.handoff'] as const
 export type CommandOp = (typeof COMMAND_OPS)[number]
 
 /** Unified preview diff (`files: FileDiff[]` is the one preview shape for approval/UI). */
@@ -44,8 +43,8 @@ export type ApprovalPreviewData = { available: true; id: string; kind: string; f
 
 export type VersionActionKind = 'baseline' | 'create' | 'patch' | 'update' | 'restore' | 'delete' | 'archive' | 'consolidate' | 'restructure' | 'extract' | 'merge' | 'support-write' | 'support-remove' | 'undo' | 'other'
 /** One content/support version row (28 §4.5); `v` is the version number, `at` epoch ms. */
-export interface VersionRow { v: number; txId: string; unit: string; at: number; action: string; actionKind: VersionActionKind; path: string; chars: number; undoable: boolean; charsDelta?: number; runId?: string; summary?: string; reason?: string }
-export interface HistorySkillRow { name: string; versions: number; description: string; managed: boolean; protectedBy: string | null; protectionUnknown: boolean; lastAt: number | null; pinned?: boolean; bodyChars?: number; supportFiles?: number | null; unreadable?: boolean }
+export interface VersionRow { v: number; txId: string; unit: string; at: number; action: string; actionKind: VersionActionKind; path: string; chars: number; undoable: boolean; charsDelta?: number; runId?: string; summary?: string; reason?: string; current?: boolean }
+export interface HistorySkillRow { name: string; versions: number; description: string; managed: boolean; protectedBy: string | null; protectionUnknown: boolean; lastAt: number | null; pinned?: boolean; bodyChars?: number; supportFiles?: number | null; unreadable?: boolean; archived?: boolean; state?: string; archivedAt?: number | null }
 export interface HistorySkillsData { skills: HistorySkillRow[] }
 export interface HistoryVersionsData { name: string; content: VersionRow[]; support: VersionRow[] }
 /** One changed region between two bodies: common head/tail trimmed; not a minimal edit script (old D9). */
@@ -90,21 +89,6 @@ export interface ApprovalDecisionData { id: string; status: 'applied' | 'rejecte
 export interface UndoData { name: string; action: 'undo' | 'restore'; targetVersion?: number; pending: boolean; proposalId?: string; txId?: string; rev?: number; message: string }
 export interface WriteAck { message: string; pending?: boolean; proposalId?: string; proposal_id?: string; txId?: string; rev?: number }
 export interface MutationAck { message?: string; [key: string]: unknown }
-
-/** Old 20 /api/dsh-evolution/* routes → v1 op (C1 §D; 
-ull = no v1 op: D13 probe-only, dropped per 13 未决). */
-export const LEGACY_ROUTE_MAP = [
-  ['GET', '/api/dsh-evolution/approval/pending', 'approval.pending'], ['GET', '/api/dsh-evolution/approval/preview', 'approval.preview'],
-  ['POST', '/api/dsh-evolution/approval/approve', 'approval.approve'], ['POST', '/api/dsh-evolution/approval/reject', 'approval.reject'],
-  ['POST', '/api/dsh-evolution/approval/release', 'approval.release'], ['POST', '/api/dsh-evolution/approval/restage', 'approval.restage'],
-  ['GET', '/api/dsh-evolution/skill-history/skills', 'history.skills'], ['GET', '/api/dsh-evolution/skill-history/versions', 'history.versions'],
-  ['GET', '/api/dsh-evolution/skill-history/versions/diff', 'history.diff'], ['GET', '/api/dsh-evolution/skill-history/versions/body', 'history.body'],
-  ['POST', '/api/dsh-evolution/skill-history/undo', 'history.undo'], ['GET', '/api/dsh-evolution/skill-history/stats', 'overview'],
-  ['GET', '/api/dsh-evolution/skill-history/health', null], ['GET', '/api/dsh-evolution/skill-health/rows', 'skillHealth.rows'],
-  ['GET', '/api/dsh-evolution/merge/view', 'merge.view'], ['GET', '/api/dsh-evolution/merge/rows', 'merge.rows'],
-  ['GET', '/api/dsh-evolution/merge/body', 'merge.body'], ['GET', '/api/dsh-evolution/merge/history', 'merge.history'],
-  ['POST', '/api/dsh-evolution/merge/decision', 'merge.decision'], ['GET', '/api/dsh-evolution/diagnostics', 'diagnostics.view'],
-] as const
 
 export type ParamTier = 'E1' | 'E2' | 'E3' | 'E4'
 export type ParamApplies = 'live' | 'restart' | 'none'
@@ -155,24 +139,34 @@ export const PARAM_CATALOG: readonly ParamCatalogEntry[] = [
 /* C2/G3 metadata: extras, retirements, legacy error migration map     */
 /* ------------------------------------------------------------------ */
 
+/** Retired config keys (DCR-C2-5): removed with the old engine, recorded for migration/doctor. */
+export const RETIRED_CONFIG = [
+  { legacyKey: 'evolution-merge.mergeModelsRoot', status: 'retired', reason: 'vendor merge engine removed (10 §6.5/DCR-C2-5); deterministic prefilter + golden replace it; migration report keeps legacy dirs under legacy-0.69' },
+] as const
+/** Old 20 /api/dsh-evolution/* routes → v1 op (C1 §D; 
+ull = no v1 op: D13 probe-only, dropped per 13 未决). */
+export const LEGACY_ROUTE_MAP = [
+  ['GET', '/api/dsh-evolution/approval/pending', 'approval.pending'], ['GET', '/api/dsh-evolution/approval/preview', 'approval.preview'],
+  ['POST', '/api/dsh-evolution/approval/approve', 'approval.approve'], ['POST', '/api/dsh-evolution/approval/reject', 'approval.reject'],
+  ['POST', '/api/dsh-evolution/approval/restage', 'approval.restage'],
+  ['GET', '/api/dsh-evolution/skill-history/skills', 'history.skills'], ['GET', '/api/dsh-evolution/skill-history/versions', 'history.versions'],
+  ['GET', '/api/dsh-evolution/skill-history/versions/diff', 'history.diff'], ['GET', '/api/dsh-evolution/skill-history/versions/body', 'history.body'],
+  ['POST', '/api/dsh-evolution/skill-history/undo', 'history.undo'], ['GET', '/api/dsh-evolution/skill-history/stats', 'overview'],
+  ['GET', '/api/dsh-evolution/skill-history/health', null], ['GET', '/api/dsh-evolution/skill-health/rows', 'skillHealth.rows'],
+  ['GET', '/api/dsh-evolution/merge/view', 'merge.view'], ['GET', '/api/dsh-evolution/merge/rows', 'merge.rows'],
+  ['GET', '/api/dsh-evolution/merge/body', 'merge.body'], ['GET', '/api/dsh-evolution/merge/history', 'merge.history'],
+  ['POST', '/api/dsh-evolution/merge/decision', 'merge.decision'], ['GET', '/api/dsh-evolution/diagnostics', 'diagnostics.view'],
+] as const
+
 /**
  * 36 C2 "extra" row Config fields (14 §6.2) mapped to their 1.0 target config keys (DCR-C2-8).
  * The 99 registry params live in PARAM_CATALOG; these are the fields without PARAM_EXPOSURE rows.
  * `null` targets (retired) are recorded in RETIRED_CONFIG / C2 §6.2 migration notes instead.
  */
 export const EXTRA_CONFIG_META = [
-  'review.threat.threatExemptLabels', 'skill-search.featureEpoch', 'skill-search.mode', 'skill-search.searchEnabled',
-  'skill-search.mapReferenceCwd', 'skill-search.mapReferenceScope', 'skill-search.generationProvider', 'skill-search.generationModel',
-  'skill-search.generationTimeoutMs', 'skill-search.generationMaxTokens', 'skill-search.generationAttempts', 'skill-search.maxCards',
-  'skill-search.tokenBudget', 'skill-search.pinDomains', 'skill-search.disableDomains', 'skill-search.staleAfterHours',
-  'skill-search.descriptionStaleAfterHours', 'skill-search.workspacePolicy', 'skill-search.scopePolicy', 'skill-search.workspacePolicyPath',
-  'skill-search.scopePolicyPath', 'skills.root', 'skill-authoring.skillWriteSummaryChars', 'review.reviewMaxRounds',
+  'review.threat.threatExemptLabels', 'skill-search.searchEnabled', 'skills.root',
+  'skill-authoring.skillWriteSummaryChars', 'review.reviewMaxRounds',
   'review.reviewMaxToolCalls', 'curator.excludeSkillNames',
-] as const
-
-/** Retired config keys (DCR-C2-5): removed with the old engine, recorded for migration/doctor. */
-export const RETIRED_CONFIG = [
-  { legacyKey: 'evolution-merge.mergeModelsRoot', status: 'retired', reason: 'vendor merge engine removed (10 §6.5/DCR-C2-5); deterministic prefilter + golden replace it; migration report keeps legacy dirs under legacy-0.69' },
 ] as const
 
 /**
@@ -183,7 +177,7 @@ export const LEGACY_ERROR_MAP: ReadonlyArray<readonly [string, string, string]> 
   ['E-301', 'SERVICE_UNAVAILABLE', 'approval service/row unavailable'],
   ['E-302', 'SERVICE_UNAVAILABLE', 'curator service/row unavailable'],
   ['E-303', 'SERVICE_UNAVAILABLE', 'replay/analyzers unavailable'],
-  ['E-304', 'NOT_SUPPORTED', 'approval release/restage removed (Proposal decide replaces lease)'],
+  ['E-304', 'NOT_SUPPORTED', 'approval release removed (Proposal decide replaces lease)'],
   ['E-305', 'SESSION_REQUIRED', 'no live session/agent (also NO_LIVE_SESSION for model jobs)'],
   ['E-306', 'NOT_RESTAGEABLE', 'foreground staged write cannot be replayed'],
   ['E-307', 'SERVICE_UNAVAILABLE', 'settings/configForms unavailable'],

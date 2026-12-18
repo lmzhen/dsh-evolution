@@ -319,7 +319,7 @@ test('legacy activity mapping: old planFromRecord rules, validation, recorded-ac
   assert.deepEqual(readRecordedActivity({ activity: { evidenceQuotes: 0, planId: 'p' } }), { planId: 'p', evidenceQuotes: 0 })
 })
 
-test('ReplayService rebuild: auto tx plans, proposals (applied/rejected/cancelled/stale), failed runs, recorded activity', async () => {
+test('ReplayService rebuild: proposals (applied/rejected/cancelled/stale), recorded tx plans, failed runs, recorded activity', async () => {
   const f = await makeFixture()
   try {
     const svc = new ReplayService(f.host)
@@ -352,32 +352,8 @@ test('ReplayService rebuild: auto tx plans, proposals (applied/rejected/cancelle
     const bothReceipt = await f.home.apply(bothPlan)
 
     let plans = svc.rebuild()
-    assert.equal(plans.length, 2)
-    const auto = plans.find((plan) => plan.planId === autoReceipt.txId)
-    assert.ok(auto !== undefined)
-    assert.deepEqual(auto, {
-      planId: autoReceipt.txId,
-      sessionId: 'session-1',
-      policyId: autoReceipt.txId,
-      memoryApplied: 0,
-      skillApplied: 1,
-      acceptedOps: 1,
-      rejectedOps: 0,
-      stagedOps: null,
-      skippedUnread: 0,
-      executionFailures: 0,
-      executionError: null,
-      evidenceQuotes: null,
-      estimatedInputChars: null,
-      evidenceClassReports: null,
-      at: f.home.read((r) => r.getTx(autoReceipt.txId)?.at ?? 0),
-      outcome: 'applied',
-      source: 'tx',
-    })
-    const both = plans.find((plan) => plan.planId === bothReceipt.txId)
-    assert.equal(both?.memoryApplied, 1)
-    assert.equal(both?.skillApplied, 1)
-    assert.equal(both?.acceptedOps, 2)
+    assert.equal(plans.length, 0)
+    assert.equal(plans.some((plan) => plan.planId === autoReceipt.txId || plan.planId === bothReceipt.txId), false)
 
     // 3. Applied proposal: terminal proposal row -> one plan from the applied tx; the tx is not double-counted.
     const appliedPlan = planFor(f, [{ path: 'skills/applied/SKILL.md', text: skillMd('applied') }], {
@@ -385,12 +361,12 @@ test('ReplayService rebuild: auto tx plans, proposals (applied/rejected/cancelle
     })
     const appliedPending = await f.home.propose(appliedPlan)
     assert.equal(appliedPending.status, 'pending')
-    assert.equal(svc.rebuild().length, 2) // pending proposals are not plan outcomes
+    assert.equal(svc.rebuild().length, 0) // pending proposals are not plan outcomes
     const appliedDecided = await f.home.decide(appliedPending.proposalId, 'approve', USER)
     assert.equal(appliedDecided.status, 'applied')
     assert.ok(appliedDecided.appliedTx !== null)
     plans = svc.rebuild()
-    assert.equal(plans.length, 3)
+    assert.equal(plans.length, 1)
     const applied = plans.find((plan) => plan.planId === appliedPending.proposalId)
     assert.ok(applied !== undefined)
     assert.equal(applied.source, 'proposal')
@@ -434,8 +410,8 @@ test('ReplayService rebuild: auto tx plans, proposals (applied/rejected/cancelle
     const stale = plans.find((plan) => plan.planId === stalePending.proposalId)
     assert.equal(stale?.outcome, 'stale')
     assert.equal(stale?.rejectedOps, null)
-    // The competing auto tx is its own plan; the stale proposal contributes no accepted op.
-    assert.ok(plans.some((plan) => plan.source === 'tx' && plan.skillApplied === 1 && plan.outcome === 'applied'))
+    // A direct auto tx without recorded activity is not a plan; the stale proposal contributes no accepted op.
+    assert.equal(plans.some((plan) => plan.source === 'tx'), false)
 
     // 7. Failed runs attach the execution dimension by proposalId / txId.
     await seedEvent(f, { type: 'run.finished', payload: { status: 'failed', proposalId: rejectedPending.proposalId, error: 'boom' } })
@@ -450,9 +426,7 @@ test('ReplayService rebuild: auto tx plans, proposals (applied/rejected/cancelle
     const interrupted = plans.find((plan) => plan.planId === interruptedPending.proposalId)
     assert.equal(interrupted?.executionFailures, 1)
     assert.equal(interrupted?.executionError, 'run interrupted')
-    const failedAuto = plans.find((plan) => plan.planId === autoReceipt.txId)
-    assert.equal(failedAuto?.executionFailures, 1)
-    assert.equal(failedAuto?.executionError, 'exec failed')
+    assert.equal(plans.find((plan) => plan.planId === autoReceipt.txId), undefined)
     // A succeeded run.finished or an unmatched proposalId never fabricates a failure.
     await seedEvent(f, { type: 'run.finished', payload: { status: 'succeeded', proposalId: appliedPending.proposalId } })
     await seedEvent(f, { type: 'run.finished', payload: { status: 'failed', proposalId: 'proposal-does-not-exist', error: 'nope' } })
@@ -638,8 +612,9 @@ test('ReplayService switches and failure qualification: disabled, activity off, 
     const zeroCost = new ReplayService(f.host, { weights: { accepted: 10, rejectedPenalty: 15, evidence: 2, cost: 0 }, warn: () => {} })
     assert.equal(zeroCost.weights.cost, 0)
 
-    // Seed one auto tx plan so every enabled/disabled mode has history to (not) show.
-    const receipt = await f.home.apply(planFor(f, [{ path: 'skills/demo/SKILL.md', text: skillMd('demo') }], { events: [{ type: 'skill.changed', payload: { action: 'created', skillId: 'demo' } }] }))
+    // Seed one applied proposal plan so every enabled/disabled mode has history to (not) show.
+    const receiptPending = await f.home.propose(planFor(f, [{ path: 'skills/demo/SKILL.md', text: skillMd('demo') }], { events: [{ type: 'skill.changed', payload: { action: 'created', skillId: 'demo' } }] }))
+    const receipt = await f.home.decide(receiptPending.proposalId, 'approve', USER)
     assert.equal(svc.rebuild().length, 1)
 
     // replay.enabled=false: no comparison; G4 maps `available:false` to the old E-303 behavior.
@@ -699,7 +674,7 @@ test('ReplayService switches and failure qualification: disabled, activity off, 
     assert.equal(recovered.winner, 'pol-valid')
 
     // Unreadable source: a read failure is reported, plans are empty, nothing is fabricated.
-    assert.equal(receipt.txId.length > 0, true)
+    assert.equal((receipt.appliedTx ?? '').length > 0, true)
     await f.home.close()
     const failed = svc.replay()
     assert.equal(failed.available, true)
@@ -717,3 +692,24 @@ test('ReplayService switches and failure qualification: disabled, activity off, 
     await f.close()
   }
 })
+
+test('ReplayService reads migrated legacy.record payloads with category activity.item (S4-02)', async () => {
+  const f = await makeFixture()
+  try {
+    await f.home.state({
+      kind: 'meta.set',
+      actor: SYSTEM,
+      meta: [{ key: 'replay.migrated', value: '1' }],
+      events: [{ type: 'legacy.record', payload: { category: 'activity.item', ...legacyRecord({ planId: 'migrated-1', policyFingerprint: 'pol-m', memoryApplied: 1, skillApplied: 0, rejectedOps: 0, at: BASE + 10 }) } }],
+    })
+    const plans = new ReplayService(f.host).rebuild()
+    assert.equal(plans.length, 1)
+    assert.equal(plans[0]?.planId, 'migrated-1')
+    assert.equal(plans[0]?.policyId, 'pol-m')
+    assert.equal(plans[0]?.source, 'legacy')
+    assert.equal(plans[0]?.outcome, 'recorded')
+  } finally {
+    await f.close()
+  }
+})
+

@@ -2,23 +2,21 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createHash } from 'node:crypto'
 import { EvolutionError } from '../../src/shared/errors.ts'
-import { parseSkillDoc, readSkillDoc, renderSkillDoc, validateSkillFrontmatter } from '../../src/domain/skills/skill-doc.ts'
+import { parseSkillDoc, validateSkillFrontmatter } from '../../src/domain/skills/skill-doc.ts'
+import { applyReferenceRewrite, assertNoOldToken, describeReferenceRewrite } from '../../src/domain/skills/reference-rewrite.ts'
+import { planReferenceRewrite, planRehoming, rewriteCitationsToFile } from '../../src/shared/references.ts'
 import {
-  applyReferenceRewrite, assertNoOldToken, describeReferenceRewrite, planReferenceRewrite, planRehoming, rewriteCitationsToFile,
-} from '../../src/domain/skills/reference-rewrite.ts'
-import {
-  applyExtractPlan, annotateExternalSupport, externalTargetPathFor, makeExternalSupportFile, planExtract, projectExtractBodies,
+  applyExtractPlan, planExtract, projectExtractBodies,
 } from '../../src/domain/skills/extract-plan.ts'
 import { projectRestructure, validateRestructureTarget } from '../../src/domain/skills/restructure-plan.ts'
 import { planConsolidate } from '../../src/domain/skills/consolidate-plan.ts'
 
 const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex')
-const owner = { mode: 'covered', name: 'target', triggerCovers: true, outcomeCovers: true, reason: 'covered' }
 const AT = '2026-12-15T00:00:00.000Z'
 const docOf = (name: string, description: string, body = '# Body\n\nText.'): string => `---\nname: ${name}\ndescription: ${description}\n---\n\n${body}\n`
 const extractBase = {
-  sourceName: 'source', targetName: 'target', targetExists: true, outcome: 'extract' as const, owner,
-  requests: [{ heading: 'Details' }], external: [],
+  sourceName: 'source', targetName: 'target', targetExists: true, outcome: 'extract' as const,
+  requests: [{ heading: 'Details' }],
 }
 
 test('planRehoming: free paths stay, collisions get <source>- prefix, double collisions get -2-, unsafe refused', () => {
@@ -87,13 +85,6 @@ test('planReferenceRewrite/applyReferenceRewrite: full-line rewrite, literal tok
 test('extract boundaries: owner/target/parent/closure refusals and external provenance', () => {
   const body = '\n\n# Source\n\nIntro.\n\n## Details\n\nA detail. See references/guide.md.\n\n## Notes\n\nKeep.\n'
   const base = { ...extractBase, body, sourceFiles: ['references/guide.md'], targetFiles: [] }
-  const gap = planExtract({ ...base, targetExists: false, outcome: 'owner-gap', owner: { mode: 'owner-gap', neededOwner: 'target', triggerCovers: false, outcomeCovers: false, reason: 'none' } })
-  assert.equal(gap.ok, true)
-  assert.ok(gap.ok && gap.plan.support.exclusive.length === 0 && gap.plan.targetSupportAnchors.length === 0)
-  assert.equal(gap.ok && gap.plan.pointer, 'This capability now lives in target; project-specific facts stay here.')
-  assert.equal(planExtract({ ...base, outcome: 'owner-gap', owner }).ok, false)
-  assert.equal((planExtract({ ...base, outcome: 'owner-gap', owner: { mode: 'owner-gap', triggerCovers: false, outcomeCovers: false, reason: 'x' } }) as any).code, 'owner-gap-needed-owner')
-  assert.equal((planExtract({ ...base, owner: { ...owner, outcomeCovers: false } }) as any).code, 'owner-not-covered')
   assert.equal((planExtract({ ...base, targetExists: false }) as any).code, 'target-missing')
   assert.equal((planExtract({ ...base, requests: [{ heading: 'Nope' }] }) as any).code, 'heading-missing')
   assert.equal((planExtract({ ...base, requests: [] }) as any).code, 'part-empty')
@@ -107,30 +98,12 @@ test('extract boundaries: owner/target/parent/closure refusals and external prov
   const unsafe = planExtract({ ...base, body: '\n\n# Source\n\nIntro.\n\n## Details\n\nSee references/nul.md for detail.\n', sourceFiles: ['references/nul.md'] })
   assert.equal(unsafe.ok, false)
   assert.equal((unsafe as any).code, 'rehome-target-unsafe')
-  // External target must stay inside support dirs; collisions refuse; missing external warns instead of refusing.
+  // External refs are not copied by extract; they stay in the moved text and warn.
   const extBody = '\n\n# Source\n\nIntro.\n\n## Details\n\nSee ../shared/ext.md for detail.\n'
-  const extFile = makeExternalSupportFile('../shared/ext.md', 'shared/ext.md', '# Ext\n')
-  assert.equal((planExtract({ ...base, body: extBody, external: [{ ...extFile, targetPath: 'references/../x.md' }] }) as any).code, 'external-target-unsafe')
-  assert.equal((planExtract({ ...base, body: extBody, external: [{ ...extFile, targetPath: 'references/nul.md' }] }) as any).code, 'external-target-unsafe')
-  assert.equal((planExtract({ ...base, body: extBody, external: [extFile], targetFiles: ['references/ext.md'] }) as any).code, 'external-collision')
-  const warned = planExtract({ ...base, body: extBody, external: [] })
+  const warned = planExtract({ ...base, body: extBody })
   assert.equal(warned.ok, true)
   assert.deepEqual(warned.ok && warned.plan.warnings, ['external-support-not-copied: ../shared/ext.md'])
   assert.equal(warned.ok && warned.plan.parts[0].movedText.includes('../shared/ext.md'), true)
-  // External helpers: root-relative provenance only, annotation per extension, sha over annotated bytes.
-  assert.equal(externalTargetPathFor('../shared/ext.md'), 'references/ext.md')
-  assert.equal(externalTargetPathFor('/abs/scripts/run.sh'), 'scripts/run.sh')
-  assert.equal(externalTargetPathFor('../other/deep/note.md'), 'references/note.md')
-  assert.equal(annotateExternalSupport('# Ext\n', 'shared/ext.md'), '<!-- external source: shared/ext.md -->\n\n# Ext\n')
-  assert.equal(annotateExternalSupport('#!/bin/sh\necho hi\n', 'bin/tool.sh'), '#!/bin/sh\n# external source: bin/tool.sh\necho hi\n')
-  assert.equal(annotateExternalSupport('print(1)\n', 'lib/a.py'), '# external source: lib/a.py\nprint(1)\n')
-  assert.equal(annotateExternalSupport('const x = 1\n', 'web/a.ts'), '// external source: web/a.ts\nconst x = 1\n')
-  assert.equal(annotateExternalSupport('plain\n', 'data/a.txt'), 'plain\n')
-  const ext = makeExternalSupportFile('../shared/ext.md', 'shared/ext.md', '# Ext\n')
-  assert.equal(ext.provenance, 'external:shared/ext.md')
-  assert.equal(ext.sha256, sha256(ext.content))
-  assert.equal(JSON.stringify(ext).includes('D:/'), false)
-  assert.equal(JSON.stringify(ext).includes('D:\\\\'), false)
 })
 
 test('extract projection/apply: CS-01 BOM+CRLF through the codec; doc anchors stale; target heading collision; terminal bytes (CS-04)', () => {

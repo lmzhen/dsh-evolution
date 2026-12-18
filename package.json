@@ -1,6 +1,6 @@
 {
   "name": "dsh-evolution",
-  "version": "0.70.1",
+  "version": "0.71.0",
   "private": true,
   "description": "Evolution 1.0 — SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance for DeepSeek Harness",
   "license": "MIT",
@@ -9,10 +9,10 @@
     "node": "^24.22.3 || >=26.4.0"
   },
   "scripts": {
-    "test:kernel": "node --test packages/evolution/tests/kernel/*.test.ts",
     "test": "node --test \"packages/evolution/tests/**/*.test.ts\"",
     "gates": "node packages/scripts/run-gates.mjs",
     "verify:budget": "node packages/scripts/verify-budget.mjs",
-    "verify:structure": "node packages/scripts/verify-structure.mjs"
+    "verify:structure": "node packages/scripts/verify-structure.mjs",
+    "verify:freeze": "node packages/scripts/freeze/check-freeze.mjs && node packages/scripts/freeze/check-assets.mjs"
   }
 }

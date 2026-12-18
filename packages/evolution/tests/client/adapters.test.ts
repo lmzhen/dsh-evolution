@@ -258,6 +258,22 @@ test('adapters: the 13 signals keep the fixed probe order and accept an object m
   assert.equal(fromMap.find(signal => signal.name === 'body_size')!.count, 2)
 })
 
+test('adapters: maintenance and health preserve string values and object details', () => {
+  const view = normalizeMaintenance({
+    status: null,
+    report: { report: { findings: [{ signal: 'pointer_missing', verdict: 'over', value: '3/10', detail: { files: 2 } }] } },
+    facts: { health: { library: [{ id: 'dedup_group', verdict: 'over', value: '12', detail: { pairs: 3 } }] } },
+    reachability: { readings: [{ domain: 'archive.packages', detail: { kept: 1 } }] },
+  })
+  assert.equal(view.report?.findings[0]?.value, '3/10')
+  assert.equal(view.report?.findings[0]?.detail, '{"files":2}')
+  assert.equal(view.signals.find((signal) => signal.name === 'dedup_group')?.value, '12')
+  assert.equal(view.signals.find((signal) => signal.name === 'dedup_group')?.detail, '{"pairs":3}')
+  assert.equal(view.reachability[0]?.detail, '{"kept":1}')
+  const signals = normalizeSignals([{ signal: PROBE_SIGNALS[0], status: 'warn', value: '7' }])
+  assert.equal(signals[0]?.count, '7')
+})
+
 function mergeRow(partial: Record<string, unknown>): MergeRow {
   return { id: 'prop_1', queue: 'pending', ...partial }
 }

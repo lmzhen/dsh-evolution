@@ -27,61 +27,47 @@ import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { SCRIPTS_DIR, findRepoRoot, locateLayout, parseCli, writeJsonOut } from './_lib/gate-common.mjs'
 
 const sha = (text) => createHash('sha256').update(text).digest('hex')
 const GATE_RUNNER = { structure: 'verify-structure.mjs', budget: 'verify-budget.mjs', generated: 'verify-generated.mjs', 'expiry-registry': 'verify-expiry.mjs', 'platform-contract': 'verify-platform-contract.mjs' }
 const MAX_ANCHORS = 30
-/** 35/G8-1 analogue: the anchor table is frozen — 19 behaviour + 10 gate = 29. Any change to the
+/** the anchor table is frozen — 14 behaviour + 10 gate = 24. Any change to the
  * anchor tables must update this constant deliberately; otherwise the row fails with
  * ANCHOR_REGISTRY_DRIFT (lab `--anchors` override mode is exempt: it runs the given list). */
-const EXPECTED_ANCHORS = 29
+const EXPECTED_ANCHORS = 24
 
-/* ----------------------- 20 behaviour/invariant anchors ----------------------- */
+/* ----------------------- 14 behaviour/invariant anchors ----------------------- */
 /** Each: mutate `file` (under packages/evolution/), run `spec` with `pattern`; the test must turn red. */
 const BEHAVIOR_ANCHORS = [
-  { id: 'kernel.cas-stale', invariant: 'CAS/STALE (apply rejects a stale expectedBefore without partial writes)', file: 'src/kernel/engine.ts', spec: 'tests/kernel/kernel.test.ts', pattern: 'CAS stale, no-op',
-    find: "      if (currentHash !== op.expectedBefore) throw new EvolutionError('STALE', { path: op.path, expected: op.expectedBefore, actual: currentHash })",
-    replace: "      if (false && currentHash !== op.expectedBefore) throw new EvolutionError('STALE', { path: op.path, expected: op.expectedBefore, actual: currentHash })" },
-  { id: 'kernel.dirty-blocks-apply', invariant: 'dirty rows block apply (HOME_DIRTY_UNRESOLVED) until healed', file: 'src/kernel/engine.ts', spec: 'tests/kernel/kernel.test.ts', pattern: 'touched dirty blocks apply',
-    find: "  if (pending.length > 0) throw new EvolutionError('HOME_DIRTY_UNRESOLVED', { paths: pending })", replace: "  if (false && pending.length > 0) throw new EvolutionError('HOME_DIRTY_UNRESOLVED', { paths: pending })" },
-  { id: 'kernel.heal-clears-dirty', invariant: 'reopen heals dirty rows (materialize) and clears the dirty table once', file: 'src/kernel/engine.ts', spec: 'tests/kernel/kernel.test.ts', pattern: 'fault after commit leaves dirty',
-    find: "        if (o.op === 'write') db.prepare('UPDATE path SET materialized_hash=?, disk_size=?, disk_mtime_ms=? WHERE path=?').run(o.diskHash, o.stat?.size ?? null, o.stat?.mtimeMs ?? null, o.path)\n        else db.prepare('UPDATE path SET materialized_hash=NULL, disk_size=NULL, disk_mtime_ms=NULL WHERE path=?').run(o.path)\n        db.prepare('DELETE FROM dirty WHERE path=?').run(o.path)",
-    replace: "        if (o.op === 'write') db.prepare('UPDATE path SET materialized_hash=?, disk_size=?, disk_mtime_ms=? WHERE path=?').run(o.diskHash, o.stat?.size ?? null, o.stat?.mtimeMs ?? null, o.path)\n        else db.prepare('UPDATE path SET materialized_hash=NULL, disk_size=NULL, disk_mtime_ms=NULL WHERE path=?').run(o.path)\n        if (false) db.prepare('DELETE FROM dirty WHERE path=?').run(o.path)" },
-  { id: 'kernel.external-edit-import', invariant: 'external edits are imported into the DB (never overwritten)', file: 'src/kernel/sync.ts', spec: 'tests/kernel/kernel.test.ts', pattern: 'external edit import',
-    find: "      if (imp.ok) report.imported.push(cand.logical)", replace: "      if (false && imp.ok) report.imported.push(cand.logical)" },
-  { id: 'kernel.symlink-escape', invariant: 'materialize/sync/heal refuse a symlinked parent or target (no outside write/read)', file: 'src/shared/paths.ts', spec: 'tests/kernel/kernel.test.ts', pattern: 'symlink escape',
-    find: "    if (state === 'link') return 'symlink-component'", replace: "    if (false && state === 'link') return 'symlink-component'" },
-  { id: 'kernel.run-claim', invariant: 'run claim is single-flight (second claimer is busy, never claims)', file: 'src/kernel/runs.ts', spec: 'tests/kernel/kernel.test.ts', pattern: 'run claim is single-flight',
-    find: "        return { claimed: true, runId, ...(stageDir ? { stageDir } : {}), ...(record ? { activeRun: record } : {}) }",
-    replace: "        return { claimed: false, runId, ...(stageDir ? { stageDir } : {}), ...(record ? { activeRun: record } : {}) }" },
   { id: 'platform.own-pid-lock', invariant: 'own-PID stale lock is repaired only for own PID; other/malformed/absent are never removed', file: 'src/platform/lock.ts', spec: 'tests/platform/lock.test.ts', pattern: 'own-PID residual is repaired',
     find: "      const expected = `${pid}\\n`", replace: "      const expected = ''" },
   { id: 'policy.read-evidence-stale', invariant: 'read evidence gate: READ_REQUIRED / STALE / PLAN_INVALID (stale evidence never admitted)', file: 'src/domain/policy/read-ledger.ts', spec: 'tests/domain/policy.test.ts', pattern: 'evidence gate READ_REQUIRED',
     find: "  if (ev.hash !== currentHash) throw new EvolutionError('STALE', { resource, expected: ev.hash, actual: currentHash })", replace: "  if (false && ev.hash !== currentHash) throw new EvolutionError('STALE', { resource, expected: ev.hash, actual: currentHash })" },
-  { id: 'policy.protection-bundled', invariant: 'bundled/hub-installed skills reject every writer; protection is fail-closed', file: 'src/domain/policy/protection.ts', spec: 'tests/domain/write-policy.test.ts', pattern: 'bundled/hub-installed reject every writer',
+  { id: 'policy.protection-bundled', invariant: 'bundled/hub-installed skills reject every writer; protection is fail-closed', file: 'src/change/authorizer.ts', spec: 'tests/domain/protection-write-path.test.ts', pattern: 'protection matrix is enforced on real VaultHome write paths',
     find: "    if (state.bundled) return 'bundled'", replace: "    if (false && state.bundled) return 'bundled'" },
-  { id: 'policy.threat-block', invariant: 'block-level threat content is refused on every write path without writing', file: 'src/domain/policy/threat.ts', spec: 'tests/domain/write-policy.test.ts', pattern: 'block-level content is refused',
+  { id: 'policy.protection-protected-name', invariant: 'protectedSkillNames reject non-foreground background/subagent writes on the real path', file: 'src/change/authorizer.ts', spec: 'tests/domain/protection-write-path.test.ts', pattern: 'protection matrix is enforced on real VaultHome write paths',
+    find: "    if (protectedName && !ctx.foreground) return 'protected-name'", replace: "    if (false && protectedName && !ctx.foreground) return 'protected-name'" },
+  { id: 'vault.commit-cas', invariant: 'Vault commit rejects a stale base instead of overwriting newer state', file: 'src/vault/vault.ts', spec: 'tests/domain/protection-write-path.test.ts', pattern: 'Vault commit rejects stale base',
+    find: "    if (changeSet.base !== head) throw new EvolutionError('STALE', { base: changeSet.base, head })", replace: "    if (false && changeSet.base !== head) throw new EvolutionError('STALE', { base: changeSet.base, head })" },
+  { id: 'migration.receipt-validation', invariant: 'rollback rejects a receipt that does not match the stored switch receipt', file: 'src/migrate/v1-migration.ts', spec: 'tests/migrate/v1-migration.test.ts', pattern: 'live old runtime blocks stage',
+    find: "    if (JSON.stringify(stored[key]) !== JSON.stringify(receipt[key])) throw new EvolutionError('INVALID_INPUT', { field: `receipt.${key}`, reason: 'receipt-mismatch' })", replace: "    if (false && JSON.stringify(stored[key]) !== JSON.stringify(receipt[key])) throw new EvolutionError('INVALID_INPUT', { field: `receipt.${key}`, reason: 'receipt-mismatch' })" },
+  { id: 'policy.threat-block', invariant: 'block-level threat content is refused on every write path without writing', file: 'src/domain/policy/threat.ts', spec: 'tests/domain/threat.test.ts', pattern: 'threat: blocks injection/exfiltration',
     find: "  return { blocked: findings.some(finding => finding.severity !== 'report'), findings }", replace: "  return { blocked: false, findings }" },
   { id: 'domain.extract-approval', invariant: 'extract approval on: the proposal stays pending on resume; only operator approval applies it', file: 'src/domain/skills/extract-service.ts', spec: 'tests/domain/skill-archive-extract.test.ts', pattern: 'extract \\(approval on\\)',
     find: "    if (requiresApproval || approvalOn) {", replace: "    if (false && (requiresApproval || approvalOn)) {" },
-  { id: 'domain.extract-cs11-baseline', invariant: 'extract target-support baseline change → SUPPORT_CHANGED, intruder never overwritten', file: 'src/domain/skills/extract-plan.ts', spec: 'tests/domain/skill-archive-extract.test.ts', pattern: 'CS-11 target-support baseline',
-    find: "    if (actual !== anchor.expectedHash) {", replace: "    if (false && actual !== anchor.expectedHash) {" },
+  { id: 'domain.extract-cs11-baseline', invariant: 'extract target-support baseline change → SUPPORT_CHANGED, intruder never overwritten', file: 'src/change/vault-home.ts', spec: 'tests/domain/skill-archive-extract.test.ts', pattern: 'CS-11 target-support baseline',
+    find: "        if (current !== op.expectedBefore) throw new LegacyError('STALE', { path: op.path, expected: op.expectedBefore, actual: current })", replace: "        if (false && current !== op.expectedBefore) throw new LegacyError('STALE', { path: op.path, expected: op.expectedBefore, actual: current })" },
   { id: 'domain.archive-markers', invariant: 'archive carries the marker sidecar and restores markers exactly (bundled markers round-trip)', file: 'src/domain/skills/plan-common.ts', spec: 'tests/domain/skill-archive-extract.test.ts', pattern: 'bundled markers round-trip',
     find: "  return unique.length === 0 ? '' : unique.join('\\n') + '\\n'", replace: "  return ''" },
   { id: 'domain.provider-publish-filter', invariant: 'provider never publishes 0-byte/empty-description/no-body/no-frontmatter skills', file: 'src/domain/skills/provider-rows.ts', spec: 'tests/platform/skill-provider.test.ts', pattern: '0-byte/empty-description',
     find: "        : parsed === null", replace: "        : false" },
   { id: 'domain.search-limit', invariant: 'skill_search limit defaults to 3 (and clamps 1..20); truncation counts filtered hits', file: 'src/domain/skills/search-service.ts', spec: 'tests/domain/search-service.test.ts', pattern: 'limits default 3, clamp 1..20',
     find: "  if (typeof limit !== 'number' || Number.isNaN(limit)) return SKILL_SEARCH_DEFAULT_LIMIT", replace: "  if (typeof limit !== 'number' || Number.isNaN(limit)) return 1" },
-  { id: 'domain.skill-doc-bom', invariant: 'SkillDoc codec repairs a leading BOM (CS-01) without losing content', file: 'src/domain/skills/frontmatter-block.ts', spec: 'tests/domain/skill-doc.test.ts', pattern: 'bom-lf-cs01',
+  { id: 'domain.skill-doc-bom', invariant: 'SkillDoc codec repairs a leading BOM (CS-01) without losing content', file: 'src/shared/frontmatter-block.ts', spec: 'tests/domain/skill-doc.test.ts', pattern: 'bom-lf-cs01',
     find: "  const text = bom ? content.slice(1) : content", replace: "  const text = content" },
   { id: 'domain.memory-noop', invariant: 'memory duplicate add is a noop (no new tx/event, revision unchanged)', file: 'src/domain/memory/memory-service.ts', spec: 'tests/domain/memory-service.test.ts', pattern: 'memory-service: add/read/file/event',
     find: "    const noop = current.raw !== null && current.raw === nextContent", replace: "    const noop = false && current.raw !== null && current.raw === nextContent" },
-  { id: 'migrate.backup-allowlist', invariant: 'tampered backup manifest cannot write outside the home (PLAN_INVALID, zero writes, victim untouched)', file: 'src/migrate/backup.ts', spec: 'tests/migrate/security.test.ts', pattern: 'tampered backup manifest',
-    find: "    if (exp === undefined || exp.backup !== t.backup || exp.kind !== t.kind || normPath(exp.original) !== normPath(t.original)) {", replace: "    if (false && (exp === undefined || exp.backup !== t.backup || exp.kind !== t.kind || normPath(exp.original) !== normPath(t.original))) {" },
-  { id: 'migrate.activate-allowlist', invariant: 'tampered ACTIVATE manifest is rejected fail-closed (illegal move → no outside move, no legacy/home.db)', file: 'src/migrate/activate.ts', spec: 'tests/migrate/security.test.ts', pattern: 'tampered ACTIVATE manifest',
-    find: "    if (!isLegalMove(roots, move)) return bad('activate-manifest-illegal')", replace: "    if (false && !isLegalMove(roots, move)) return bad('activate-manifest-illegal')" },
 ]
 /* ------------------------- 10 gate/behaviour anchors -------------------------- */
 /** mutate the copied gate tree (`packages/evolution/...` relative), run a real gate, expect red codes. */

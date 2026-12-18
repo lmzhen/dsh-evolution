@@ -48,7 +48,7 @@
  * Parser: strict lexical import parser (_lib/import-lexer.mjs) — strings/comments can never fake or
  * hide an edge; `import type` vs value is distinguished at symbol level.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { parseModuleReferences, tokenize } from './_lib/import-lexer.mjs'
 import {
@@ -71,11 +71,15 @@ const RULES = [
 const ALLOWED_EDGES = {
   shared: ['shared'],
   kernel: ['kernel', 'shared'],
-  domain: ['domain', 'shared', 'kernel'],
+  vault: ['vault', 'shared', 'platform', 'jobs'],
+  change: ['change', 'shared', 'vault'],
+  diagnosis: ['diagnosis', 'shared'],
+  jobs: ['jobs', 'shared', 'change'],
+  domain: ['domain', 'shared', 'kernel', 'diagnosis'],
   platform: ['platform', 'shared', 'kernel'],
-  rows: ['rows', 'shared', 'kernel', 'domain', 'platform'],
+  rows: ['rows', 'shared', 'kernel', 'domain', 'platform', 'jobs'],
   client: ['client', 'shared'],
-  migrate: ['migrate', 'shared', 'kernel', 'platform', 'domain'],
+  migrate: ['migrate', 'shared', 'kernel', 'platform', 'domain', 'vault'],
   root: ['root', 'shared', 'rows'],
 }
 
@@ -109,13 +113,12 @@ const DOMAIN_NODE_DENY = new Set([
   'node:sqlite', 'node:child_process', 'node:worker_threads', 'node:net', 'node:http', 'node:https',
   'node:tls', 'node:dgram', 'node:cluster', 'node:dns', 'node:inspector', 'node:vm',
 ])
-const LAYER_NAMES = ['kernel', 'shared', 'domain', 'platform', 'rows', 'client', 'migrate', 'root']
 
 function classifyRel(rel) {
   const parts = rel.split('/')
   if (parts[0] === 'generated') return 'generated'
   if (parts[0] === 'migrate') return 'migrate'
-  if (['kernel', 'shared', 'domain', 'platform', 'rows', 'client'].includes(parts[0])) return parts[0]
+  if (['kernel', 'shared', 'vault', 'change', 'diagnosis', 'jobs', 'domain', 'platform', 'rows', 'client'].includes(parts[0])) return parts[0]
   if (parts.length === 1) {
     if (/^(index|runtime)\.tsx?$/.test(parts[0])) return 'root'
     if (/^migrate\.tsx?$/.test(parts[0])) return 'migrate'
@@ -311,8 +314,8 @@ async function main() {
               }
               continue
             }
-            if (spec === 'node:sqlite' && srcLayer !== 'kernel') {
-              add('R01', 'SQLITE_OUTSIDE_KERNEL', f.rel, edge.line, `node:sqlite is only allowed in kernel/; got "${srcLayer}/${f.rel}"`)
+            if (spec === 'node:sqlite' && !['kernel', 'vault', 'migrate'].includes(srcLayer) && f.rel !== 'platform/node-io.ts') {
+              add('R01', 'SQLITE_OUTSIDE_KERNEL', f.rel, edge.line, `node:sqlite is only allowed in kernel/, vault/, or migrate/; got "${srcLayer}/${f.rel}"`)
               continue
             }
             if (['rows', 'client', 'root'].includes(srcLayer)) {
@@ -477,6 +480,7 @@ async function main() {
             if (!CLIENT_BARE.has(spec)) add('R01', 'BARE_IMPORT_FORBIDDEN', f.rel, edge.line, `client may import only react/react-dom/jsx-runtime as bare packages; got "${spec}"`)
             continue
           }
+          if (['shared', 'diagnosis'].includes(srcLayer) && (spec === 'yaml' || spec === 'minisearch')) continue
           add('R01', 'BARE_IMPORT_FORBIDDEN', f.rel, edge.line, `layer ${srcLayer} must not import bare package "${spec}"`)
         }
       }
@@ -553,6 +557,7 @@ async function main() {
         ...ROW_NAMES.map((n) => ({ key: `./rows/${n}`, sources: [`src/rows/${n}.ts`, `src/rows/${n}.tsx`] })),
         { key: './client', sources: ['src/client/index.ts', 'src/client/index.tsx'] },
         { key: './migrate', sources: ['src/migrate.ts', 'src/migrate/index.ts'] },
+        { key: './migrate-e2', sources: ['src/migrate/e2-cli.ts'] },
       ]
       for (const e of entrySpecs) {
         if (!keys.includes(e.key)) continue

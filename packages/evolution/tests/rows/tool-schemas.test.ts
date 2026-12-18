@@ -17,7 +17,6 @@ import test from 'node:test'
 import { createSkillManageTool } from '../../src/rows/skill-authoring.ts'
 import { createMemoryTool } from '../../src/rows/memory.ts'
 import { createSkillSearchTool } from '../../src/rows/skill-search.ts'
-import { createMergeStageTool } from '../../src/domain/merge/stage-tool.ts'
 import { registerToolSafely } from '../../src/rows/row-kit.ts'
 import { EvolutionError } from '../../src/shared/errors.ts'
 
@@ -64,7 +63,6 @@ test('tool schemas: all family model tool declarations are rc.2 JSON-schema vali
     createSkillManageTool({} as never),
     createMemoryTool({} as never),
     createSkillSearchTool({} as never),
-    createMergeStageTool({} as never) as unknown as { name: string; parameters: unknown; output?: { schema?: unknown } },
   ] as Array<{ name: string; parameters: unknown; output?: { schema?: unknown } }>
   for (const tool of tools) validateTool(tool)
   // Output schemas must declare an object-level required array, not per-property flags.
@@ -79,7 +77,6 @@ test('tool schemas: source rows/ and merge stage tool contain no property-level 
   const src = fileURLToPath(new URL('../../src', import.meta.url))
   const files = [
     ...readdirSync(join(src, 'rows')).filter((f) => f.endsWith('.ts')).map((f) => join(src, 'rows', f)),
-    join(src, 'domain', 'merge', 'stage-tool.ts'),
   ]
   const offenders: string[] = []
   for (const file of files) {

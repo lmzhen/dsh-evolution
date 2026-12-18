@@ -12,7 +12,7 @@ import { API_ROUTES } from '../../src/shared/contract.ts'
 import { createClientApi, type FetchInitLike, type FetchLike, type FetchResponseLike, type RawRouteAnswer, type RouteInit, type Transport, type TransportFailure } from '../../src/client/api.ts'
 import { normalizeTransport, TRANSPORT_SEATS } from '../../src/client/transport.ts'
 import { createBrowserTransport, resolveBrowserFetch } from '../../src/client/transport-browser.ts'
-import { describeFailure, errorCodeText, failureLine, isUnavailable } from '../../src/client/errors.ts'
+import { describeFailure, errorCodeText, failureLine } from '../../src/client/errors.ts'
 import { translate } from '../../src/client/i18n/index.ts'
 
 interface Call { readonly path: string; readonly init: RouteInit }
@@ -43,7 +43,6 @@ test('transport: with no injected seat every call is the typed TRANSPORT_UNAVAIL
       assert.equal(read.failure.kind, 'refused')
       assert.equal(read.failure.code, 'TRANSPORT_UNAVAILABLE')
       assert.notEqual(read.failure.kind, 'network')
-      assert.equal(isUnavailable(read.failure), true)
     }
     const write = await api.command('skills.pin', { name: 'demo' })
     assert.equal(write.ok, false)

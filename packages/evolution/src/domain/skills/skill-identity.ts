@@ -8,24 +8,18 @@
  * owner here so the codec, plans and policy share the same names.
  */
 
-export const SKILL_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+import {
+  FILE_SEGMENT_RE,
+  SUPPORT_DIRS,
+  SUPPORT_ENTRY_NAME_RE,
+  WIN32_RESERVED_DEVICE_NAMES,
+  SKILL_NAME_RE,
+  isFileShapedPath,
+} from '../../shared/references.ts'
+
+export { FILE_SEGMENT_RE, SUPPORT_DIRS, SUPPORT_ENTRY_NAME_RE, WIN32_RESERVED_DEVICE_NAMES, SKILL_NAME_RE, isFileShapedPath }
+
 export const SKILL_NAME_MAX_LENGTH = 64
-
-export const SUPPORT_DIRS = ['references', 'templates', 'scripts', 'assets'] as const
-export type SupportDir = (typeof SUPPORT_DIRS)[number]
-
-/** One support path segment (file or directory) name. */
-export const SUPPORT_ENTRY_NAME_RE = /^[a-z0-9][a-z0-9._-]*$/
-
-/** A citation target's final segment must look like `name.ext` (never a bare directory). */
-export const FILE_SEGMENT_RE = /^[^.].*\.[^.]+$/
-
-/** Windows reserves these stems with ANY extension (`nul.md` hits the NUL device). */
-export const WIN32_RESERVED_DEVICE_NAMES: ReadonlySet<string> = new Set([
-  'con', 'prn', 'aux', 'nul',
-  'com1', 'com2', 'com3', 'com4', 'com5', 'com6', 'com7', 'com8', 'com9',
-  'lpt1', 'lpt2', 'lpt3', 'lpt4', 'lpt5', 'lpt6', 'lpt7', 'lpt8', 'lpt9',
-])
 
 /** Logical marker files under `markers/<id>/` (materialized at `skillsRoot/<id>/<name>`). */
 export const MARKER_NAMES = ['.pinned', '.hermes-managed', '.bundled', '.hub-installed'] as const
@@ -58,18 +52,6 @@ export function isSkillName(value: unknown): value is string {
  */
 export function skillId(value: unknown): string | null {
   return isSkillName(value) ? value : null
-}
-
-/** Whether a skill-root-relative path names a FILE rather than a directory (final segment `name.ext`). */
-export function isFileShapedPath(path: string): boolean {
-  return FILE_SEGMENT_RE.test(path.slice(path.lastIndexOf('/') + 1))
-}
-
-/** Logical marker path for one skill (`markers/<id>/<marker>`). */
-export function markerLogicalPath(id: string, marker: MarkerName): string {
-  if (!isSkillName(id)) throw new Error(`invalid skill id: ${id}`)
-  if (!isMarkerName(marker)) throw new Error(`invalid marker name: ${marker}`)
-  return `markers/${id}/${marker}`
 }
 
 export interface MarkerPresence {
@@ -225,11 +207,6 @@ export function archiveIdentity(signals: ArchiveIdentitySignals): ArchiveIdentit
     .filter((entry) => entry.id !== null && entry.id !== chosen.id)
     .map((entry) => `${entry.source}:${entry.id}`)
   return { skillId: chosen.id, source: chosen.source, conflicts }
-}
-
-/** Whether an archive entry is the exact archive of `wanted` (never a prefix sibling). */
-export function archiveMatchesSkill(identity: ArchiveIdentity, wanted: string): boolean {
-  return identity.skillId !== null && identity.skillId === wanted
 }
 
 /** UTC `YYYYMMDDhhmmss` archive timestamp (old `.archive` naming; 28 §4.1). */

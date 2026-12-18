@@ -13,7 +13,7 @@ import { AGENT, makeFixture, skillMd, type Fixture } from '../domain/write-fixtu
 export { AGENT, MODEL, MODEL_B, SYSTEM, USER, makeFixture, rawWrite, recordRead, recordSupportRead, rejectsWith, seedWrite, skillMd, throwsWith } from '../domain/write-fixture.ts'
 import type { MergeDecision } from '../../src/domain/merge/decision.ts'
 import type { MergeSkillInput } from '../../src/domain/merge/features.ts'
-import type { MergeGolden } from '../../src/domain/merge/golden.ts'
+import type { MergeGolden } from '../bench/golden.ts'
 import type { MergeAuthorPort } from '../../src/domain/merge/service.ts'
 import { MergeService } from '../../src/domain/merge/service.ts'
 import type { MergeAuthoringResult } from '../../src/domain/merge/plan-types.ts'
@@ -132,3 +132,4 @@ export function authoringOf(skillMdText: string, supportFiles: Array<{ path: str
 }
 
 export const MODEL_READ = { type: 'agent' as const, id: 'merge-author:run-1' }
+

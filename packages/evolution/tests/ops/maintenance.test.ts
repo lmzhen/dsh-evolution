@@ -256,6 +256,8 @@ test('factsOnly bypasses the run/cooldown; timeout ends the run failed with RUN_
     const quick = await svc.run({ factsOnly: true })
     assert.equal(quick.ok, true)
     assert.equal(quick.mode, 'facts')
+    assert.ok(quick.facts !== undefined, 'factsOnly must return the computed facts, not only a message')
+    assert.equal(typeof (quick.facts as { counts?: { skills?: number } }).counts?.skills, 'number')
     assert.equal(f.home.read((reader) => reader.listRuns({ kind: 'maintain' }).length), 0)
     assert.equal(f.home.read((reader) => reader.listArtifacts({ kind: 'maintain.report' }).length), 0)
     // timeoutMs=1: the fixture clock advances per call, so the post-assess deadline check fires.

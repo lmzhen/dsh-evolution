@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   applyMemoryBatch, byteGuardFor, DEFAULT_MEMORY_CHAR_LIMIT, DEFAULT_MEMORY_TOKENS, DEFAULT_USER_CHAR_LIMIT, DEFAULT_USER_TOKENS,
-  ENTRY_DELIMITER, isOversized, limitFor, lockedState, memoryLogicalPath, normalizeEntries, previewEntries, renderEntries,
+  ENTRY_DELIMITER, isOversized, limitFor, lockedState, memoryLogicalPath, normalizeEntries, renderEntries,
   usageOf, memoryFileFor,
 } from '../../src/domain/memory/memory-model.ts'
 
@@ -119,11 +119,9 @@ test('memory-model: char/token budgets, duplicate counting, over-limit shrink-on
   assert.equal(shrink.nextContent, '\n') // the single entry was removed; canonical empty body is '\n'
 })
 
-test('memory-model: external drift refusal, oversize guard, preview', () => {
+test('memory-model: external drift refusal and oversize guard', () => {
   const drifted = 'a\n§\nb'
   assert.equal(applyMemoryBatch({ raw: drifted, operations: [{ action: 'add', facts: 'c' }], opts: OPTS }).code, 'MEMORY_DRIFT')
   assert.equal(applyMemoryBatch({ raw: 'a\n§\nb\n', size: 22001, operations: [{ action: 'add', facts: 'c' }], opts: OPTS }).code, 'MEMORY_OVERSIZE')
   assert.equal(applyMemoryBatch({ raw: 'a\n§\nb\n', size: 22000, operations: [{ action: 'add', facts: 'c' }], opts: OPTS }).ok, true)
-  assert.match(previewEntries(['a'.repeat(100), 'b']), /Current entries \(preview\)/)
-  assert.match(previewEntries(['a', 'b', 'c', 'd', 'e', 'f']), /\(\+1 more\)/)
 })

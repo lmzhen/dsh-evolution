@@ -8,7 +8,6 @@ import { HistoryService } from '../domain/history.ts'
 import { MemoryService } from '../domain/memory/memory-service.ts'
 import type { MemoryOperation } from '../domain/memory/memory-model.ts'
 import { InMemoryDiagnostics } from '../domain/policy/ports.ts'
-import { DomainMapReadModel } from '../domain/skills/domain-map.ts'
 import { FeedbackService } from '../domain/skills/feedback-service.ts'
 import { HealthService } from '../domain/skills/health/health.ts'
 import { GraphService, parseGraphNodeId, readMemoryIndex, renderGraphDirectory, type GraphNodeId, type LearningGraph } from '../domain/skills/learning-graph.ts'
@@ -18,14 +17,16 @@ import { readSkillDoc } from '../domain/skills/skill-doc.ts'
 import { SkillService } from '../domain/skills/skill-service.ts'
 import { SkillWriteService, type SkillAction } from '../domain/skills/skill-write-service.ts'
 import { UsageService } from '../domain/skills/usage-service.ts'
-import { observeTxWrites, registerWriteHandlers } from '../domain/skills/write-policy.ts'
+import { observeTxWrites } from '../domain/skills/write-shared.ts'
 import { graphemeCount, truncateGraphemes } from '../domain/text-metrics.ts'
-import { HomeKernel } from '../kernel/home.ts'
+import type { HomeKernel } from '../kernel/home.ts'
 import type { Actor, TxPlan } from '../kernel/plan.ts'
+import type { RunStore } from '../jobs/types.ts'
 import { registerCommands } from '../platform/commands.ts'
 import { resolveHomeRoots, type ConfigEditorLike, type ProfileContextLike } from '../platform/home-paths.ts'
-import { createPlatformLockPort } from '../platform/lock.ts'
+import { createNodeVaultIo } from '../platform/node-io.ts'
 import { registerEvolutionRoutes, type ApiDeps, type ReaderLike } from '../platform/routes.ts'
+import { openVaultMemoryHome } from '../jobs/vault-home.ts'
 import { domainHost, liveConfigPort, unavailableConfirmPort, type RowContext, type RuntimeHost } from './row-kit.ts'
 
 export const name = 'evolution-runtime'
@@ -50,15 +51,28 @@ export async function apply(ctx: RowContext): Promise<void> {
     ...(configEditor === undefined ? {} : { configEditor }),
     ...(profileContext === undefined ? {} : { profileContext }),
   })
-  const home = new HomeKernel({ paths: roots.paths, lock: createPlatformLockPort() })
-  await home.open()
   const config = liveConfigPort(configEditor)
   const diagnostics = new InMemoryDiagnostics()
+  const home = await openVaultMemoryHome({
+    root: roots.paths.homeDir,
+    io: createNodeVaultIo(),
+    heldRoot: `${roots.paths.homeDir}-held`,
+    memoryRoot: roots.paths.memoryRoot,
+    skillsRoot: roots.paths.skillsRoot,
+    config,
+    paths: roots.paths,
+  }) as unknown as HomeKernel
   try {
-    registerWriteHandlers(home, { config, diagnostics })
     const now = () => Date.now()
     const history = new HistoryService(home)
-    const host: RuntimeHostWithServices = { home, paths: roots.paths, config, diagnostics, confirm: unavailableConfirmPort, now, history, services: { get: (serviceName) => ctx.get(serviceName) } }
+    const vaultHome = home as unknown as { createJobRunStore?: () => RunStore }
+    if (typeof vaultHome.createJobRunStore !== 'function') throw new Error('runtime home is missing the Job run store')
+    const jobStore = vaultHome.createJobRunStore()
+    const host: RuntimeHostWithServices = {
+      home, paths: roots.paths, config, diagnostics, confirm: unavailableConfirmPort, now, history,
+      jobStore,
+      services: { get: (serviceName) => ctx.get(serviceName) },
+    }
     ctx.provide('evolution', host)
     const domain = domainHost(host)
     // G1b services over the same kernel (stateless views). Rows may provide their own evolution* instances;
@@ -71,7 +85,6 @@ export async function apply(ctx: RowContext): Promise<void> {
     const health = new HealthService(domain)
     const graph = new GraphService(domain)
     const replayService = new ReplayService(domain)
-    const domainMap = new DomainMapReadModel(home, diagnostics)
     const deps: ApiDeps = {
       now, config, diagnostics, skills, history,
       paths: { homeDir: roots.paths.homeDir, skillsRoot: roots.paths.skillsRoot, memoryRoot: roots.paths.memoryRoot },
@@ -93,11 +106,17 @@ export async function apply(ctx: RowContext): Promise<void> {
         usageOf: (skillId) => usage.usageOf(skillId),
         markRestored: async (skillId) => { await usage.markRestored(skillId, { actor: { type: 'user' } }) },
       },
-      feedback: { aggregate: () => feedback.aggregate(), quality: (skillId) => feedback.quality(skillId) },
-      health: { rows: () => health.rows() },
+      feedback: { aggregate: () => feedback.aggregate(), quality: (skillId) => feedback.quality(skillId), qualityRows: () => feedback.qualityRows() },
+      health: { rows: () => health.rows(), assessHealth: () => health.assessHealth() },
       write: {
         execute: (request) => write.execute({ args: { ...request.args, action: request.action as SkillAction }, actor: request.actor as Actor, origin: request.origin as WriteOrigin }),
-        archive: { planRestore: (input) => write.archive.planRestore({ skillId: input.skillId, actor: input.actor as Actor, origin: input.origin as WriteOrigin }) },
+        restage: (request) => write.restage({ args: { ...request.args, action: request.action as SkillAction }, actor: request.actor as Actor, origin: request.origin as WriteOrigin }),
+        planRestructure: (input) => write.planRestructure({ actor: input.actor as Actor, origin: input.origin as WriteOrigin, name: input.name, moves: input.moves, ...(input.summary === undefined ? {} : { summary: input.summary }) }),
+        archive: {
+          planRestore: (input) => write.archive.planRestore({ skillId: input.skillId, actor: input.actor as Actor, origin: input.origin as WriteOrigin }),
+          listArchived: () => write.archive.listArchived(),
+          readArchived: (skillId) => write.archive.readArchived(skillId),
+        },
       },
       graph: {
         readGraph: () => graph.readGraph(),
@@ -107,7 +126,6 @@ export async function apply(ctx: RowContext): Promise<void> {
         memoryCheck: (parsed, entries) => readMemoryIndex(parsed as Extract<GraphNodeId, { kind: 'memory' }>, entries),
       },
       replay: { replay: () => replayService.replay() },
-      domainMap: { read: () => domainMap.read() },
       services: { get: (serviceName) => ctx.get(serviceName) },
       text: { count: (text) => graphemeCount(text), truncate: (text, max) => truncateGraphemes(text, max, ''), displayBody },
       // `/evolution skills refresh`: explicit external sync of both roots (28 §6.2), then invalidate any

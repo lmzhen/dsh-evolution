@@ -56,16 +56,15 @@ test('contract: every query op gets a real caller (and command ops except the 1.
     // `api.query('op'` appears either in the views/store or in the shell; every read op is wired.
     assert.ok(views.includes("'" + op + "'"), 'query op is not called anywhere: ' + op)
   }
-  // `approval.release` is NOT_SUPPORTED in 1.0 and `maintenance.cancel` has no run to cancel from
-  // this page; both stay mapped in api.ts but have no button. Every other command has a caller.
-  const unusedCommands: string[] = ['approval.release', 'maintenance.cancel']
+  // DCR-12 retired approval.release from COMMAND_OPS; maintenance.cancel has no run to cancel from this page.
+  const unusedCommands: string[] = ['maintenance.cancel']
   for (const op of COMMAND_OPS) {
     if (unusedCommands.includes(op)) continue
     assert.ok(views.includes("'" + op + "'") || views.includes("'approval.' + decision") || views.includes("'skills.' + verb"), 'command op is not called anywhere: ' + op)
   }
   // The dynamic calls resolve to real ops.
   const approval = readRel('views/approval.ts')
-  assert.ok(approval.includes("'approval.' + decision") && approval.includes("'approval.' + decision") && approval.includes("'approval.restage'"))
+  assert.ok(approval.includes("'approval.' + decision"))
   const skills = readRel('views/skill-detail.ts')
   assert.ok(skills.includes("'skills.' + verb") && skills.includes("'history.undo'"))
   const merge = readRel('views/merge.ts')
@@ -170,8 +169,6 @@ test('contract: the workbench has the ten views and the health page the 13 signa
   const shell = readRel('shell.ts')
   const views = viewOrderOf(shell)
   assert.deepEqual(views, ['overview', 'skills', 'memory', 'review', 'approval', 'merge', 'curator', 'maintenance', 'health', 'diagnostics'])
-  const health = readRel('views/health.ts')
-  assert.ok(health.includes('HEALTH_SIGNAL_NAMES: readonly string[] = PROBE_SIGNALS'))
   for (const view of views) {
     assert.ok(shell.includes(view + ':'), 'view not wired in shell: ' + view)
     assert.ok(shell.includes("'" + view + "'"), 'view not in nav/order: ' + view)
@@ -182,7 +179,7 @@ test('contract: the workbench has the ten views and the health page the 13 signa
 
 test('contract: version/bundle literals follow the rc2/1.0 release line (rewritten by prepare-release)', () => {
   const settings = readRel('views/settings.ts')
-  assert.ok(/export const FAMILY_VERSION = '0\.70\.1'/.test(settings))
+  assert.ok(/export const FAMILY_VERSION = '0\.71\.0'/.test(settings))
   assert.ok(/export const PRODUCT_BUNDLE = '@deepseek-ai\/dsh-evolution-all'/.test(settings))
   assert.ok(settings.includes('subject.pkg?.name !== PRODUCT_BUNDLE'))
 })

@@ -12,7 +12,7 @@ test('memory-service: threat settings honor review.threat.* aliases with review.
     const svc = new MemoryService(off.host.home as never, { config: off.host.config, now: off.host.now })
     const added = await svc.write({ target: 'memory', operations: [{ action: 'add', facts: THREAT }], actor: USER })
     assert.equal(added.ok, true)
-    const ctx = await svc.renderContext({})
+    const ctx = await svc.renderContextNow({})
     assert.ok(ctx.includes(THREAT), 'threat filtering disabled via alias should keep the entry')
   } finally {
     await off.close()

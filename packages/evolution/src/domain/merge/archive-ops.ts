@@ -132,26 +132,6 @@ export function archiveOpsFor(source: MergeSkillSnapshot, target: string, archiv
   }
 }
 
-/** Map planned content ops to `ExpectedOp` (for target/support writes verified by the handler). */
-export function expectedOpsFromContents(ops: readonly ContentOp[]): ExpectedOp[] {
-  return ops.map((op): ExpectedOp => {
-    if (op.op === 'write') {
-      // exactOptionalPropertyTypes: branch so `bytesBase64` is never attached as `undefined`.
-      const content: { kind: string; text?: string; bytesBase64?: string } = op.content.text !== undefined
-        ? { kind: op.content.kind, text: op.content.text }
-        : { kind: op.content.kind, ...(op.content.bytesBase64 === undefined ? {} : { bytesBase64: op.content.bytesBase64 }) }
-      return {
-        op: 'write',
-        path: op.path,
-        content,
-        ...(op.skillId === undefined ? {} : { skillId: op.skillId }),
-        ...(op.mode === undefined ? {} : { mode: op.mode }),
-      }
-    }
-    return { op: 'delete', path: op.path, ...(op.skillId === undefined ? {} : { skillId: op.skillId }), ...(op.mode === undefined ? {} : { mode: op.mode }) }
-  })
-}
-
 /** Validate an allocated archive directory name against its source id (allocator pattern). */
 export function isArchiveDirFor(source: string, dir: string): boolean {
   if (dir === source) return true

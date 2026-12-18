@@ -36,7 +36,7 @@ export interface HealthSignalView {
   readonly name: string
   readonly status: 'pass' | 'warn' | 'unknown' | 'error' | 'not-run' | string
   readonly detail?: string
-  readonly count?: number
+  readonly count?: number | string
 }
 
 export interface HealthView {
@@ -103,7 +103,7 @@ function healthRowView(raw: unknown): HealthRowView | undefined {
 export function normalizeSignals(raw: unknown): HealthSignalView[] {
   const record = asRecord(raw)
   const byName = new Map<string, HealthSignalView>()
-  const add = (name: string, status: string, detail?: string, count?: number): void => {
+  const add = (name: string, status: string, detail?: string, count?: number | string): void => {
     byName.set(name, { name, status, ...(detail === undefined ? {} : { detail }), ...(count === undefined ? {} : { count }) })
   }
   if (Array.isArray(raw)) {
@@ -115,7 +115,7 @@ export function normalizeSignals(raw: unknown): HealthSignalView[] {
       const status = firstString(entry, ['status', 'state', 'verdict', 'result']) ?? 'unknown'
       const detailRaw = entry.detail ?? entry.message
       const detail = Array.isArray(detailRaw) ? detailRaw.map(String).join(' · ') : asString(detailRaw)
-      add(name, status, detail, firstNumber(entry, ['count', 'n', 'value']))
+      add(name, status, detail, signalValue(entry))
     }
   } else if (record !== undefined) {
     for (const [name, value] of Object.entries(record)) {
@@ -124,11 +124,20 @@ export function normalizeSignals(raw: unknown): HealthSignalView[] {
       else {
         const entry = asRecord(value)
         if (entry === undefined) continue
-        add(name, firstString(entry, ['status', 'state', 'verdict']) ?? 'unknown', firstString(entry, ['detail', 'message']), firstNumber(entry, ['count', 'n', 'value']))
+        add(name, firstString(entry, ['status', 'state', 'verdict']) ?? 'unknown', firstString(entry, ['detail', 'message']), signalValue(entry))
       }
     }
   }
   return PROBE_SIGNALS.map(name => byName.get(name) ?? { name, status: 'not-run' })
+}
+
+function signalValue(entry: JsonRecord): number | string | undefined {
+  for (const key of ['count', 'n', 'value']) {
+    const value = entry[key]
+    if (typeof value === 'number' && Number.isFinite(value)) return value
+    if (typeof value === 'string' && value.trim() !== '') return value
+  }
+  return undefined
 }
 
 /**
@@ -253,4 +262,9 @@ export function normalizeMergeView(data: MergeViewData): MergeView {
     notes,
     ...(asNumber(data.readAt) === undefined ? {} : { readAt: asNumber(data.readAt)! }),
   }
+}
+
+/** The expired-only toolbar is reachable whenever pending rows or expired history exist. */
+export function showExpiredToggle(queue: 'verify' | 'pending' | 'fuse' | 'skipped', pending: number, expired: number): boolean {
+  return queue === 'pending' && (pending > 0 || expired > 0)
 }

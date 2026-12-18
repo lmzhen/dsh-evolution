@@ -4,11 +4,9 @@ import {
   admissionDecision,
   admissionOfSignals,
   eligibilityOf,
-  filterSelection,
   prescreenSkills,
   selectCandidates,
   type MergeAdmission,
-  type SelectionInput,
 } from '../../src/domain/merge/prescreen.ts'
 import type { MergeSkillInput as FeatureSkillInput } from '../../src/domain/merge/features.ts'
 import type { MergeCandidate as CandidateType } from '../../src/domain/merge/types.ts'
@@ -42,16 +40,8 @@ test('admission projection (MG-23): protectionUnknown fails closed everywhere; p
   assert.deepEqual(admissionOfSignals(undefined), { managed: true, protectedBy: null, protectionUnknown: false, archived: false })
 })
 
-test('selection policy: candidates+skipped filtered by the same eligibility projection, reportOnly untouched (old filterSelection semantics + protectionUnknown fail-closed)', () => {
-  const input: SelectionInput = {
-    candidates: [candidate('a', 'b'), candidate('a', 'd'), candidate('a', 'f')],
-    skipped: [
-      { pairKey: 'a\u0000d', a: 'a', b: 'd' },
-      { pairKey: 'a\u0000f', a: 'a', b: 'f' },
-      { pairKey: 'a\u0000b', a: 'a', b: 'b' },
-    ],
-    reportOnly: [{ a: 'a', b: 'e' }],
-  }
+test('selection policy: selectCandidates attaches typed exclusions, protectionUnknown fail-closed', () => {
+  const candidates = [candidate('a', 'b'), candidate('a', 'd'), candidate('a', 'f')]
   const cards: Record<string, MergeAdmission> = {
     a: { managed: true, protectedBy: null, protectionUnknown: false },
     b: { managed: true, protectedBy: null, protectionUnknown: false },
@@ -59,13 +49,8 @@ test('selection policy: candidates+skipped filtered by the same eligibility proj
     f: { managed: true, protectedBy: null, protectionUnknown: true },
     e: { managed: false, protectedBy: null, protectionUnknown: false },
   }
-  const eligible = (name: string): boolean => admissionDecision(cards[name]).eligible
-  const filtered = filterSelection(input, eligible)
-  assert.deepEqual(filtered.candidates.map((item) => `${item.a}+${item.b}`), ['a+b'])
-  assert.deepEqual(filtered.skipped.map((item) => `${item.a}+${item.b}`), ['a+b'])
-  assert.deepEqual(filtered.reportOnly, [{ a: 'a', b: 'e' }], 'reportOnly rows are never rewritten')
   // selectCandidates attaches the typed exclusion reason, preserving candidate order.
-  const selection = selectCandidates(input.candidates, (name) => admissionDecision(cards[name]))
+  const selection = selectCandidates(candidates, (name) => admissionDecision(cards[name]))
   assert.deepEqual(selection.selected.map((item) => `${item.a}+${item.b}`), ['a+b'])
   assert.deepEqual(selection.excluded, [
     { pairKey: 'a\u0000d', a: 'a', b: 'd', reason: 'protected' },

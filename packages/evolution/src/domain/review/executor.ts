@@ -13,12 +13,10 @@
  * No model/tool port means the platform cannot run an aux review here: the caller gets the typed
  * `unavailable`/`NEEDS_LIVE_SESSION` result instead of a fabricated completion.
  */
-import { AUX_COMPLETION_INSTRUCTION } from './prompts.ts'
+import { AUX_COMPLETION_INSTRUCTION } from '../../shared/review-prompts.ts'
 
 export const REVIEW_DONE_TOOL_NAME = 'review_done'
 export const REVIEW_WAIT_TOOL_NAME = 'review_wait'
-export const REVIEW_ROUND_DEADLINE_MS = 60_000
-export const REVIEW_MIN_ROUND_BUDGET_MS = 1_000
 export const REVIEW_TRACE_LIMIT = 64
 
 /** The parent prefix frozen at one completed-turn boundary (messages are adapter-owned and opaque here). */
@@ -561,11 +559,4 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionO
     ...(state.error === undefined ? {} : { error: state.error }),
     trace: state.trace,
   }
-}
-
-/** Whether the first model round billed uncached input without reading any cached prefix (cacheMiss). */
-export function cacheMissOf(result: ReviewExecutionResult): boolean {
-  const first = result.trace[0]
-  if (first === undefined) return false
-  return first.inputTokens > 0 && first.cacheReadTokens === 0
 }

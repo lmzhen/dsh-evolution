@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { sha256Hex } from '../../src/shared/content.ts'
-import { MODEL_READ, authoringOf, decisionOf, seedWrite, skillMd } from './fixture.ts'
+import { MODEL_READ, authoringOf, decisionOf, seedWrite } from './fixture.ts'
 import {
   ALPHA_BODY,
   ALPHA_RUNBOOK,
@@ -218,8 +218,9 @@ test('rows pagination/query validation + expired rows (TTL-rejected proposals) +
     })
     // expire both proposals (TTL) -> rejected rows move to view.expired / rows(expired:true), names are gone (plan cleared)
     const cutoff = f.host.now() + 1_000_000
-    const expired = await f.home.expireProposals(cutoff, USER)
-    assert.equal(expired.expired.length, 2)
+    for (const id of ids) {
+      await assert.rejects(() => f.home.decide(id, 'approve', USER, { ttlMs: 1, now: cutoff }), (e: { code?: string }) => e.code === 'PROPOSAL_EXPIRED')
+    }
     const view = f.merge.view()
     assert.deepEqual(view.counts, { verify: 0, pending: 0, fuse: 0, skipped: 0 })
     assert.equal(view.expired.length, 2)

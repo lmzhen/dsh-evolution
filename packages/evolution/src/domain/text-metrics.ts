@@ -112,10 +112,6 @@ function estimateFromCounts(bytes: number, codePoints: number): TokenEstimate {
  * @param text - the string to estimate.
  * @returns the estimate and its range; never an exact tokenizer count.
  */
-export function conservativeTokenEstimator(text: string): TokenEstimate {
-  return estimateFromCounts(utf8ByteLength(text), codePointCount(text))
-}
-
 /**
  * Measure every unit for one string in one pass over the text.
  * @param text - the raw string; body callers should pass the on-disk form.

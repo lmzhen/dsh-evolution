@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { MODEL, SYSTEM, makeFixture, rawWrite, type Fixture } from './write-fixture.ts'
+import { MODEL, SYSTEM, makeFixture, rawWrite, rawWriteBytes, type Fixture } from './write-fixture.ts'
 import { validatePlanShape } from '../../src/kernel/plan.ts'
 import type { EventType } from '../../src/shared/events.ts'
-import { parseLogicalPath } from '../../src/shared/paths.ts'
 import { sha256Hex } from '../../src/shared/content.ts'
-import { indexReferences } from '../../src/domain/skills/reference-index.ts'
+import { indexReferences } from '../../src/shared/references.ts'
 import { measureText } from '../../src/domain/text-metrics.ts'
 import { HealthService } from '../../src/domain/skills/health/health.ts'
 import { computeProbe } from '../../src/domain/skills/health/health-probe.ts'
@@ -13,8 +12,6 @@ import { buildHealthRows, citationHealth, computeDriftSignals, pointerFacts, ret
 import {
   DEFAULT_HEALTH_THRESHOLDS,
   DRIFT_SIGNALS_VERSION,
-  HEALTH_STAMP_RE,
-  MIN_STAMP_BODY_CHARS,
   PROBE_SIGNALS,
   assessStructureHealth,
   lintSkill,
@@ -25,6 +22,7 @@ import {
   type SkillDims,
 } from '../../src/domain/skills/health/health-model.ts'
 import { computeDedupGroups, computePrefixClusters } from '../../src/domain/skills/health/health-similarity.ts'
+import { HEALTH_STAMP_RE, MIN_STAMP_BODY_CHARS } from '../../src/diagnosis/skill-measure.ts'
 
 /* ================================================================== */
 /* Helpers (real temp HomeKernel; no lab paths, no real home)           */
@@ -56,21 +54,11 @@ async function seedEvents(f: Fixture, events: Array<{ type: EventType; payload: 
 
 /** Seed binary content: a binary SKILL.md is an unreadable skill; a binary support file makes the support scan partial. */
 async function seedBinary(f: Fixture, path: string, bytes: Uint8Array): Promise<void> {
-  const parsed = parseLogicalPath(path)
-  const hash = sha256Hex(bytes)
-  const expectedBefore = f.home.read((r) => {
-    const row = r.getPath(path)
-    return row !== null && !row.deleted ? row.contentHash : null
-  })
-  const plan = validatePlanShape({
-    kind: 'test', actor: { type: 'system' }, title: 'seed-binary', rationale: 'seed-binary', baseRevision: f.home.revision(), inputs: [],
-    ops: [{ op: 'write', path, pathKind: parsed.kind, content: { kind: 'other', hash, bytesBase64: Buffer.from(bytes).toString('base64') }, expectedBefore }],
-    events: [], preview: { files: [] }, policy: { requiresApproval: false },
-  })
-  await f.home.apply(plan)
+  await rawWriteBytes(f, path, bytes)
 }
 
 const UNKNOWN_SUPPORT = { supportListingOf: () => ({ kind: 'unknown' as const, reason: 'read-failed' }) }
+const driftOf = (health: HealthService) => computeDriftSignals(health.snapshot().skills, DEFAULT_HEALTH_THRESHOLDS)
 
 function expectSignal(signals: ReadonlyArray<DriftSignal>, id: string, verdict: string, value: string, extra: { threshold?: string; detail?: string } = {}): void {
   const found = signals.find((signal) => signal.id === id)
@@ -181,9 +169,9 @@ test('dedup_group/prefix_cluster: exact-hash + Jaccard groups, budget truncation
     await seedBinary(f, 'skills/broken/SKILL.md', new Uint8Array([0, 1, 2, 3]))
     const health = new HealthService(f.host)
     assert.deepEqual(health.probe('dedup_group').detail, ['dup-a ~ dup-b', 'note: 1 unreadable skill(s) not compared; groups may be incomplete'])
-    expectSignal(health.drift().library, 'dedup_group', 'over', 'dup-a, dup-b (1 unreadable skill(s) not compared)', { threshold: 'size >= 2', detail: 'members=dup-a|dup-b; 1 unreadable skill(s) not compared' })
+    expectSignal(driftOf(health).library, 'dedup_group', 'over', 'dup-a, dup-b (1 unreadable skill(s) not compared)', { threshold: 'size >= 2', detail: 'members=dup-a|dup-b; 1 unreadable skill(s) not compared' })
     // Library-level usage_observed is unknown while any skill has no definite usage value.
-    expectSignal(health.drift().library, 'usage_observed', 'unknown', 'not-observed', { detail: 'usage window status missing' })
+    expectSignal(driftOf(health).library, 'usage_observed', 'unknown', 'not-observed', { detail: 'usage window status missing' })
   } finally {
     await f.close()
   }
@@ -201,7 +189,7 @@ test('probe vs facts: stamp_density/body_size/dup_heading/overlong_line read the
     await addSkill(f, 'dup-heading', '## Details\n\none\n\n## Details\n\ntwo\n\n## Other\n\nx')
     await addSkill(f, 'long-lines', `alpha\n${'a'.repeat(1500)}\n${'b'.repeat(1501)}\n${'c'.repeat(1600)}\nend`)
     const health = new HealthService(f.host)
-    const drift = health.drift()
+    const drift = driftOf(health)
     const signals = (name: string) => drift.skills.find((skill) => skill.name === name)!.signals
 
     // stamp_density: above MIN_STAMP_BODY_CHARS → density/KB; probe details are computed from the same whole SKILL.md text.
@@ -243,7 +231,7 @@ test('probe vs facts: stamp_density/body_size/dup_heading/overlong_line read the
     // A support file proven over the content cap rides body_size detail (facts only; the probe keeps its old shape).
     await addSkill(f, 'support-heavy', 'See references/big.md.')
     await addSupport(f, 'support-heavy', 'references/big.md', 'y'.repeat(100_001))
-    const heavy = health.drift().skills.find((skill) => skill.name === 'support-heavy')!.signals
+    const heavy = driftOf(health).skills.find((skill) => skill.name === 'support-heavy')!.signals
     assert.ok(heavy.find((signal) => signal.id === 'body_size')?.detail?.includes('; oversize support file(s): references/big.md(100001)'))
     assert.equal(health.probe('body_size', 'support-heavy').detail.length, 1)
   } finally {
@@ -264,7 +252,7 @@ test('description_chars: missing → unknown, length + 160-grapheme truncated pr
     await addSkill(f, 'err-timeout', 'Body.')
     await addSkill(f, 'pr-123', 'Body.')
     const health = new HealthService(f.host)
-    const drift = health.drift()
+    const drift = driftOf(health)
     const signals = (name: string) => drift.skills.find((skill) => skill.name === name)!.signals
 
     assert.deepEqual(health.probe('description_chars', 'long-desc').detail, ['description=175 chars', `desc-text: ${'d'.repeat(160)}…(truncated: 175 total)`])
@@ -306,7 +294,7 @@ test('pointer_missing: resolved/lexical targets (CS-09), directory rows excluded
     await addSupport(f, 'one-hop', 'references/guide.md', '# Guide\n')
 
     const health = new HealthService(f.host)
-    const drift = health.drift()
+    const drift = driftOf(health)
     const signals = (name: string) => drift.skills.find((skill) => skill.name === name)!.signals
 
     // CS-06: the directory-looking row never appears in the support listing nor in the pointers.
@@ -359,7 +347,7 @@ test('citation_resolution: body and each support file resolve from their own bas
     await addSupport(f, 'partial', 'references/b.md', '# B\n')
 
     const health = new HealthService(f.host)
-    const drift = health.drift()
+    const drift = driftOf(health)
     const signals = (name: string) => drift.skills.find((skill) => skill.name === name)!.signals
 
     // cit-mix: 2 body citations + 2 support citations (present + lost, from references/helper.md's own base).
@@ -419,8 +407,8 @@ test('usage_observed tri-state and demand: unknown → unobserved → observed; 
     assert.equal(health.snapshot().usageObserved, 'unknown')
     assert.deepEqual(health.probe('usage_observed'), { signal: 'usage_observed', detail: ['usage_observed=unknown'] })
     assert.deepEqual(health.probe('demand', 'alpha'), { signal: 'demand', target: 'alpha', detail: ['window-closed (no observed reads yet)'] })
-    expectSignal(health.drift().library, 'usage_observed', 'unknown', 'not-observed', { detail: 'usage window status missing' })
-    expectSignal(health.drift().skills.find((skill) => skill.name === 'alpha')!.signals, 'demand', 'unknown', 'window-closed', { detail: 'no observed reads yet: zero is not evidence' })
+    expectSignal(driftOf(health).library, 'usage_observed', 'unknown', 'not-observed', { detail: 'usage window status missing' })
+    expectSignal(driftOf(health).skills.find((skill) => skill.name === 'alpha')!.signals, 'demand', 'unknown', 'window-closed', { detail: 'no observed reads yet: zero is not evidence' })
 
     // 2) usage.enabled=false → usage unavailable (unknown) even with an observed row on disk; quality reads unknown too.
     await addUsage(f, [{ name: 'alpha', meta: { view_count: 1, quality_score: 0.82, created_at: '2020-01-01T00:00:00.000Z', last_viewed_at: '2020-01-02T00:00:00.000Z' } }])
@@ -441,7 +429,7 @@ test('usage_observed tri-state and demand: unknown → unobserved → observed; 
     const unobserved = new HealthService(f.host)
     assert.equal(unobserved.snapshot().usageObserved, 'unobserved')
     assert.deepEqual(unobserved.probe('usage_observed').detail, ['usage_observed=unobserved'])
-    expectSignal(unobserved.drift().library, 'usage_observed', 'pass', 'unobserved')
+    expectSignal(driftOf(unobserved).library, 'usage_observed', 'pass', 'unobserved')
     assert.deepEqual(unobserved.probe('demand', 'alpha').detail, ['window-closed (no observed reads yet)'])
     assert.deepEqual(unobserved.probe('quality_low', 'alpha').detail, ['quality=0.82'])
     assert.equal(unobserved.rows().find((row) => row.name === 'alpha')?.dims?.churnPatches, null)
@@ -455,20 +443,20 @@ test('usage_observed tri-state and demand: unknown → unobserved → observed; 
     const observed = new HealthService(f.host)
     assert.equal(observed.snapshot().usageObserved, 'observed')
     assert.deepEqual(observed.probe('usage_observed').detail, ['usage_observed=observed'])
-    expectSignal(observed.drift().library, 'usage_observed', 'pass', 'observed')
+    expectSignal(driftOf(observed).library, 'usage_observed', 'pass', 'observed')
     // alpha: used.md was read (demand 2), cold.md was not → cold=1/2 + retirement candidate (idle from last_viewed_at).
     assert.deepEqual(observed.probe('demand', 'alpha').detail, ['never read: references/cold.md', `retire candidate: references/cold.md (idle ${alphaIdle}d)`])
-    expectSignal(observed.drift().skills.find((skill) => skill.name === 'alpha')!.signals, 'demand', 'over', 'cold=1/2', { threshold: 'cold=0', detail: `never read: references/cold.md · retire≥30d: references/cold.md(${alphaIdle}d)` })
+    expectSignal(driftOf(observed).skills.find((skill) => skill.name === 'alpha')!.signals, 'demand', 'over', 'cold=1/2', { threshold: 'cold=0', detail: `never read: references/cold.md · retire≥30d: references/cold.md(${alphaIdle}d)` })
     // beta: only a legacy usage row → its meta is the fallback (created_at anchors idle); no reads → cold=1/1, candidate.
     assert.deepEqual(observed.probe('demand', 'beta').detail, ['never read: references/only.md', `retire candidate: references/only.md (idle ${betaIdle}d)`])
     // no-record: library window is open, but the skill has no usage record → cold reported, retirement age unknown.
     assert.deepEqual(observed.probe('demand', 'no-record').detail, ['never read: references/z.md', 'retire: no-age'])
-    expectSignal(observed.drift().skills.find((skill) => skill.name === 'no-record')!.signals, 'demand', 'over', 'cold=1/1', { threshold: 'cold=0', detail: 'never read: references/z.md · retire: age unknown' })
+    expectSignal(driftOf(observed).skills.find((skill) => skill.name === 'no-record')!.signals, 'demand', 'over', 'cold=1/1', { threshold: 'cold=0', detail: 'never read: references/z.md · retire: age unknown' })
 
     // Known-empty support listing → not-enumerated (probe keeps the old wording; facts say not enumerated).
     await addSkill(f, 'no-support', 'Nothing attached.')
     assert.deepEqual(observed.probe('demand', 'no-support').detail, ['not-enumerated (support files unknown)'])
-    expectSignal(observed.drift().skills.find((skill) => skill.name === 'no-support')!.signals, 'demand', 'unknown', 'not-enumerated', { detail: 'support files not enumerated' })
+    expectSignal(driftOf(observed).skills.find((skill) => skill.name === 'no-support')!.signals, 'demand', 'unknown', 'not-enumerated', { detail: 'support files not enumerated' })
   } finally {
     await f.close()
   }
@@ -536,15 +524,13 @@ test('quality_low and the warn union: usage quality/feedback flags + feedback.re
   }
 })
 
-test('bounded event windows: a full feedback/hard-cap event read makes the fallback unknown, never zero', async () => {
+test('paged event reads: >5000 feedback and hard-cap events remain complete, never fabricated unknown', async () => {
   const f = await makeFixture()
   try {
     await addSkill(f, 'warned-skill', 'Body.')
     await addSkill(f, 'quiet', 'Body.')
-    // 1000 feedback events for warned-skill (kernel listEvents cap) → feedback window possibly truncated.
-    await seedEvents(f, Array.from({ length: 1000 }, (_, index) => ({ type: 'feedback.recorded', payload: { skillId: 'warned-skill', problem: 'wrong', note: `n${index}`, source: 'test', at: '2026-01-01T00:00:00.000Z', feedbackId: `fb_${index}` } })))
-    // 1000 legacy hard-cap records → legacy fallback possibly truncated; usage meta still wins where present.
-    await seedEvents(f, Array.from({ length: 1000 }, () => ({ type: 'legacy.record', payload: { legacyType: 'hard-cap', target: 'warned-skill' } })))
+    await seedEvents(f, Array.from({ length: 5001 }, (_, index) => ({ type: 'feedback.recorded', payload: { skillId: 'warned-skill', problem: 'wrong', note: `n${index}`, source: 'test', at: '2026-01-01T00:00:00.000Z', feedbackId: `fb_${index}` } })))
+    await seedEvents(f, Array.from({ length: 5001 }, () => ({ type: 'legacy.record', payload: { legacyType: 'hard-cap', target: 'warned-skill' } })))
     await addUsage(f, [{ name: 'warned-skill', meta: { view_count: 1, hard_cap_hits: 2 } }])
 
     const health = new HealthService(f.host)
@@ -554,18 +540,15 @@ test('bounded event windows: a full feedback/hard-cap event read makes the fallb
     assert.equal(snap('warned-skill').feedback!.warn, true)
     assert.equal(snap('warned-skill').warn, true)
     assert.equal(snap('warned-skill').hardCapHits, 2)
-    // quiet: no feedback evidence and no hard-cap meta; both windows possibly truncated → unknown (null).
-    assert.equal(snap('quiet').feedback!.warn, null)
-    assert.equal(snap('quiet').warn, null)
-    assert.equal(snap('quiet').hardCapHits, null)
+    assert.equal(snap('quiet').feedback!.warn, false)
+    assert.equal(snap('quiet').warn, false)
+    assert.equal(snap('quiet').hardCapHits, 0)
     assert.deepEqual(report.warned, ['warned-skill'])
-    assert.deepEqual(report.warnUnknown, ['quiet'])
-    assert.equal(report.rows.find((row) => row.name === 'quiet')?.hardCapHits, null)
+    assert.deepEqual(report.warnUnknown, [])
+    assert.equal(report.rows.find((row) => row.name === 'quiet')?.hardCapHits, 0)
     assert.equal(report.rows.find((row) => row.name === 'quiet')?.verdict, 'healthy')
-    assert.equal(report.scan.truncated, true)
-    assert.equal(report.scan.status, 'partial')
-    assert.ok(report.scan.reasons.some((reason) => reason.startsWith('feedback.recorded events hit the read limit')))
-    assert.ok(report.scan.reasons.some((reason) => reason.startsWith('legacy hard-cap events hit the read limit')))
+    assert.equal(report.scan.truncated, false)
+    assert.equal(report.scan.status, 'complete')
   } finally {
     await f.close()
   }
@@ -793,7 +776,7 @@ test('health reads never write the DB: revision, contentRevision and quickStats 
     const before = f.home.read((reader) => ({ rev: reader.revision(), contentRev: reader.contentRevision(), stats: reader.quickStats() }))
     const health = new HealthService(f.host)
     health.snapshot()
-    health.drift()
+    driftOf(health)
     health.rows()
     health.assessHealth()
     for (const signal of PROBE_SIGNALS) health.probe(signal, 'alpha')
@@ -854,7 +837,7 @@ test('thresholds come from curator.health* config / options at call time; an unk
     assert.deepEqual(unknown.probe('pointer_missing', 'big').detail, ['pointer_missing=unknown (support files not enumerated)'])
     assert.deepEqual(unknown.probe('citation_resolution', 'big').detail, ['not-scanned (support files not enumerated)'])
     assert.deepEqual(unknown.probe('demand', 'big').detail, ['not-enumerated (support files unknown)'])
-    const unknownAssessment = unknown.drift().skills.find((skill) => skill.name === 'big')!
+    const unknownAssessment = driftOf(unknown).skills.find((skill) => skill.name === 'big')!
     assert.deepEqual(['pointer_missing', 'demand', 'citation_resolution'].map((id) => unknownAssessment.signals.find((signal) => signal.id === id)?.verdict), ['unknown', 'unknown', 'unknown'])
     const unknownReport = unknown.assessHealth()
     assert.equal(unknownReport.scan.status, 'partial')
@@ -940,4 +923,18 @@ test('retirementReport / pointerFacts / citationHealth: reasons for empty retire
   assert.deepEqual({ scanned: mixed.scanned, truncated: mixed.truncated, incomplete: mixed.incomplete, cited: mixed.cited, foreign: mixed.foreign }, { scanned: true, truncated: false, incomplete: false, cited: 2, foreign: 0 })
   assert.deepEqual({ dangling: mixed.dangling.map((ref) => `${ref.file}:${ref.target}:${ref.line}`), unverified: mixed.unverified }, { dangling: ['references/helper.md:references/lost.md:1'], unverified: [] })
   assert.equal(citationHealth({ name: 'none', body: null, supportFiles: null }).scanned, false)
+})
+
+test('rows: an over skill-level drift signal promotes a healthy lint row to warn (S3-01)', async () => {
+  const f = await makeFixture()
+  try {
+    await addSkill(f, 'pr-123', 'Use this skill to check the build status and verify output.')
+    const health = new HealthService(f.host)
+    const report = health.assessHealth()
+    const signal = report.skills.find((entry) => entry.name === 'pr-123')?.signals.find((entry) => entry.id === 'narrow_name')
+    assert.equal(signal?.verdict, 'over')
+    assert.equal(health.rows().find((row) => row.name === 'pr-123')?.verdict, 'warn')
+  } finally {
+    await f.close()
+  }
 })

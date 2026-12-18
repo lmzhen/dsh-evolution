@@ -2,8 +2,8 @@
  * HealthService — the read-only health model over the kernel DB (28 §6.6B/§6.7).
  *
  * One DB snapshot (a single `home.read`; WAL snapshot, no lock, no write) feeds
- * every surface: `snapshot()` (raw facts), `drift()` (facts block), `rows()`
- * (`skill-health` rows / curator health view), `assessHealth()` (combined report
+ * every surface: `snapshot()` (raw facts), `rows()`
+ * (`skill-health` rows), `assessHealth()` (combined report
  * + scan completeness) and `probe()` (`maintenance_probe` 13 signals). The
  * calculators live in `health-signals.ts` / `health-probe.ts`; this module only
  * assembles the inputs from DB reads and maps them onto those pure functions.
@@ -31,7 +31,7 @@
 import type { EventRecord, HomeReader } from '../../../kernel/read.ts'
 import type { DomainHost } from '../../policy/ports.ts'
 import { readProtection } from '../../policy/protection.ts'
-import { indexReferences, type CitationReport } from '../reference-index.ts'
+import { indexReferences, type CitationReport } from '../../../shared/references.ts'
 import { frontmatterCatalogInvalid, readSkillDoc } from '../skill-doc.ts'
 import { isFileShapedPath, type SupportListingRead } from '../skill-identity.ts'
 import { SkillService } from '../skill-service.ts'
@@ -39,10 +39,8 @@ import { codePointCount } from '../../text-metrics.ts'
 import {
   DEFAULT_HEALTH_THRESHOLDS,
   DRIFT_SIGNALS_VERSION,
-  FEEDBACK_WARN_THRESHOLD,
-  LOW_QUALITY_THRESHOLD,
+  feedbackWarnThresholdOf,
   MAX_SKILL_CONTENT_CHARS,
-  type DriftReport,
   type DriftSkillSnapshot,
   type HealthFeedback,
   type HealthReport,
@@ -55,22 +53,12 @@ import {
   type UsageObservedState,
 } from './health-model.ts'
 import { computeProbe } from './health-probe.ts'
+import { LOW_QUALITY_THRESHOLD } from '../../../diagnosis/quality.ts'
 import { buildHealthRows, computeDriftSignals, type DriftOptions } from './health-signals.ts'
+import { foldFeedbackEvent, readEventPages, type FeedbackFoldStats } from '../feedback-fold.ts'
 
-// Named re-exports so `health.ts` is the one entry for the health calculators (named only; no `export *` barrel).
-export { computeProbe } from './health-probe.ts'
-export { buildHealthRows, citationHealth, computeDriftSignals, pointerFacts, retirementReport } from './health-signals.ts'
-export { DEFAULT_HEALTH_THRESHOLDS, DEFAULT_SOFT_BODY_TOKENS, DRIFT_SIGNALS_VERSION, HEALTH_STAMP_RE, LOW_QUALITY_THRESHOLD, MIN_STAMP_BODY_CHARS, PROBE_SIGNALS, assessStructureHealth, lintSkill, softBodyTokenBudget } from './health-model.ts'
-export { computeDedupGroups, computePrefixClusters } from './health-similarity.ts'
-export type {
-  DriftReport, DriftSignal, DriftSkillAssessment, DriftSkillSnapshot, HealthFeedback, HealthReport, HealthScanInfo, HealthSnapshot, HealthUsageCounts,
-  LintFacts, LintFinding, ProbeResult, SkillHealthAssessment, SkillHealthThresholds, SkillHealthWireRow, UsageObservedState,
-} from './health-model.ts'
-export type { DriftOptions } from './health-signals.ts'
-export type { ProbeOptions } from './health-probe.ts'
-
-/** Kernel `listEvents` cap: reading exactly this many bounded events is reported as possibly truncated. */
-const EVENT_READ_LIMIT = 1000
+/** Paged event read size; a full page asks for the previous page until an empty/short page. */
+const EVENT_PAGE_LIMIT = 5000
 /** Old support-reads cleanup: at most this many per-skill entries are kept. */
 const MAX_SUPPORT_READ_KEYS = 200
 
@@ -98,7 +86,8 @@ interface FeedbackStats {
 interface LegacyEventsRead {
   events: EventRecord[]
   hardCap: Map<string, number>
-  truncated: boolean
+  feedbackTruncated: boolean
+  hardCapTruncated: boolean
 }
 
 interface ReadContext {
@@ -109,6 +98,7 @@ interface ReadContext {
   feedback: Map<string, FeedbackStats>
   feedbackTruncated: boolean
   feedbackRecordedTruncated: boolean
+  feedbackThreshold: number
   legacyHardCap: Map<string, number>
   hardCapLegacyUsable: boolean
   hardCapTruncated: boolean
@@ -146,71 +136,27 @@ function usageObservedFlag(state: UsageObservedState): boolean | null {
   return state === 'unknown' ? null : state === 'observed'
 }
 
-/** Fold one `feedback.recorded` payload into the per-skill aggregate (tolerates the old rating/target shape). */
-function foldFeedback(stats: Map<string, FeedbackStats>, payload: Record<string, unknown>): void {
-  const skillId = typeof payload.skillId === 'string' ? payload.skillId : typeof payload.target === 'string' ? payload.target : null
-  if (skillId === null || skillId.length === 0) return
-  const rating = payload.rating === 'positive' || payload.rating === 'negative'
-    ? payload.rating
-    : typeof payload.problem === 'string' && payload.problem.length > 0 ? 'negative' : null
-  if (rating === null) return
-  const record = stats.get(skillId) ?? { positive: 0, negative: 0 }
-  if (rating === 'positive') record.positive += 1
-  else record.negative += 1
-  if (typeof payload.note === 'string' && payload.note.length > 0) record.lastNote = payload.note
-  stats.set(skillId, record)
-}
-
-/** Fold one migrated legacy feedback event (`legacy.record` + `legacyType:'feedback'` + `kind:'skill'`); same rule as FeedbackService. */
-function foldLegacyFeedback(stats: Map<string, FeedbackStats>, event: EventRecord): void {
-  const payload = event.payload
-  if (event.type !== 'legacy.record' || payload.legacyType !== 'feedback' || payload.kind !== 'skill') return
-  if (typeof payload.target !== 'string' || payload.target.length === 0) return
-  if (payload.rating !== 'positive' && payload.rating !== 'negative') return
-  const record = stats.get(payload.target) ?? { positive: 0, negative: 0 }
-  if (payload.rating === 'positive') record.positive += 1
-  else record.negative += 1
-  if (typeof payload.note === 'string' && payload.note.length > 0) record.lastNote = payload.note
-  stats.set(payload.target, record)
-}
 
 /** Read + fold `feedback.recorded` plus migrated legacy feedback in seq order (FeedbackService's last-note precedence); any full/failed window is possibly truncated. */
 function readFeedbackEvents(reader: HomeReader, legacy: LegacyEventsRead): { stats: Map<string, FeedbackStats>; truncated: boolean; recordedTruncated: boolean } {
-  let events: EventRecord[]
-  let failed = false
-  try {
-    events = reader.listEvents({ types: ['feedback.recorded'], limit: EVENT_READ_LIMIT })
-  } catch {
-    events = []
-    failed = true
-  }
-  const stats = new Map<string, FeedbackStats>()
-  for (const event of [...events, ...legacy.events].sort((a, b) => a.seq - b.seq)) {
-    if (event.type === 'feedback.recorded') foldFeedback(stats, event.payload)
-    else foldLegacyFeedback(stats, event)
-  }
-  const recordedTruncated = failed || events.length >= EVENT_READ_LIMIT
-  return { stats, truncated: recordedTruncated || legacy.truncated, recordedTruncated }
+  const recorded = readEventPages(reader, { types: ['feedback.recorded'] }, { limit: EVENT_PAGE_LIMIT })
+  const stats = new Map<string, FeedbackFoldStats>()
+  for (const event of [...recorded.events, ...legacy.events].sort((a, b) => a.seq - b.seq)) foldFeedbackEvent(stats, event, { strict: false })
+  return { stats, truncated: recorded.truncated || legacy.feedbackTruncated, recordedTruncated: recorded.truncated }
 }
 
-/** Read `legacy.record` once: count hard-cap events (`legacyType:'hard-cap'`; old events.json import) and keep the window for legacy feedback folding. */
+/** Read the two legacy event families independently so activity/hard-cap cannot hide feedback. */
 function readLegacyEvents(reader: HomeReader): LegacyEventsRead {
-  let events: EventRecord[]
-  try {
-    events = reader.listEvents({ types: ['legacy.record'], limit: EVENT_READ_LIMIT })
-  } catch {
-    return { events: [], hardCap: new Map(), truncated: true }
-  }
+  const feedback = readEventPages(reader, { types: ['legacy.record'], legacyType: 'feedback' }, { limit: EVENT_PAGE_LIMIT })
+  const hardCapEvents = readEventPages(reader, { types: ['legacy.record'], legacyType: 'hard-cap' }, { limit: EVENT_PAGE_LIMIT })
   const hardCap = new Map<string, number>()
-  for (const event of events) {
+  for (const event of hardCapEvents.events) {
     const payload = event.payload
-    const legacyType = typeof payload.legacyType === 'string' ? payload.legacyType : typeof payload.type === 'string' ? payload.type : ''
-    if (legacyType !== 'hard-cap') continue
     const target = typeof payload.target === 'string' ? payload.target : typeof payload.skillId === 'string' ? payload.skillId : null
     if (target === null || target.length === 0) continue
     hardCap.set(target, (hardCap.get(target) ?? 0) + 1)
   }
-  return { events, hardCap, truncated: events.length >= EVENT_READ_LIMIT }
+  return { events: feedback.events, hardCap, feedbackTruncated: feedback.truncated, hardCapTruncated: hardCapEvents.truncated }
 }
 
 /** Idle days since `last activity ?? created_at` (Date.parse comparison, old E-46; invalid/missing anchor → 0). */
@@ -261,9 +207,9 @@ function feedbackFor(ctx: ReadContext, name: string, meta: Record<string, unknow
   const negative = stats?.negative ?? 0
   const total = positive + negative
   const metaScore = meta === undefined ? null : finiteNumber(meta.feedback_score)
-  const metaWarn = meta !== undefined && (meta.feedback_warn === true || (metaScore !== null && metaScore < FEEDBACK_WARN_THRESHOLD))
+  const metaWarn = meta !== undefined && (meta.feedback_warn === true || (metaScore !== null && metaScore < ctx.feedbackThreshold))
   const computedScore = total === 0 ? null : (positive - negative) / total
-  const computedWarn = computedScore !== null && computedScore < FEEDBACK_WARN_THRESHOLD
+  const computedWarn = computedScore !== null && computedScore < ctx.feedbackThreshold
   const warn: boolean | null = metaWarn || computedWarn ? true : ctx.feedbackTruncated ? null : false
   const lastNote = stats?.lastNote
   return { positive, negative, score: computedScore ?? metaScore, warn, ...(lastNote === undefined ? {} : { lastNote }) }
@@ -292,14 +238,17 @@ export class HealthService {
     return this.#host.home.read((reader) => this.#assemble(reader))
   }
 
-  /** The facts-block report (old `computeDriftSignals`), read from one fresh snapshot. */
-  drift(opts: DriftOptions = {}): DriftReport {
-    return computeDriftSignals(this.snapshot().skills, this.#thresholds(), this.#dedupOptions(opts))
-  }
-
   /** `skill-health` rows: explicit unreadable rows, verdict/dims/findings, hardCapHits, protection. */
   rows(): SkillHealthWireRow[] {
-    return buildHealthRows(this.snapshot().skills, this.#thresholds())
+    const snapshot = this.snapshot()
+    const thresholds = this.#thresholds()
+    const rows = buildHealthRows(snapshot.skills, thresholds)
+    const drift = computeDriftSignals(snapshot.skills, thresholds, this.#dedupOptions())
+    const over = new Set<string>()
+    for (const skill of drift.skills) {
+      if (skill.signals.some((signal) => signal.verdict === 'over')) over.add(skill.name)
+    }
+    return rows.map((row) => over.has(row.name) && (row.verdict === 'healthy' || row.verdict === 'warn') ? { ...row, verdict: 'warn' } : row)
   }
 
   /** One `maintenance_probe` answer; library-level signals ignore `target`, unknown signals are reported. */
@@ -317,6 +266,25 @@ export class HealthService {
     const thresholds = this.#thresholds()
     const drift = computeDriftSignals(snapshot.skills, thresholds, this.#dedupOptions())
     const rows = buildHealthRows(snapshot.skills, thresholds)
+    const library = [...drift.library]
+    for (const id of ['stamp_density', 'body_size', 'dup_heading', 'overlong_line', 'pointer_missing', 'citation_resolution', 'demand', 'narrow_name', 'description_chars', 'quality_low']) {
+      let over = 0, unknown = 0, measured = 0
+      const names: string[] = []
+      for (const skill of drift.skills) {
+        const signal = skill.signals.find((item) => item.id === id)
+        if (signal === undefined) continue
+        measured += 1
+        if (signal.verdict === 'over') { over += 1; names.push(skill.name) }
+        else if (signal.verdict === 'unknown') unknown += 1
+      }
+      if (measured === 0) continue
+      library.push({
+        id,
+        verdict: over > 0 ? 'over' : unknown > 0 ? 'unknown' : 'pass',
+        value: over > 0 ? String(over) : '0',
+        ...(names.length > 0 ? { detail: `over in: ${names.join(', ')}` } : {}),
+      })
+    }
     const warned: string[] = []
     const warnUnknown: string[] = []
     for (const skill of snapshot.skills) {
@@ -344,7 +312,7 @@ export class HealthService {
     }
     return {
       rows,
-      library: drift.library,
+      library,
       skills: drift.skills,
       warned,
       warnUnknown,
@@ -414,9 +382,10 @@ export class HealthService {
       feedback: feedbackRead.stats,
       feedbackTruncated: feedbackRead.truncated,
       feedbackRecordedTruncated: feedbackRead.recordedTruncated,
+      feedbackThreshold: feedbackWarnThresholdOf(this.#host.config.get<unknown>('review.analyzers.feedback.qualityWarnThreshold')),
       legacyHardCap: legacyRead.hardCap,
-      hardCapLegacyUsable: !legacyRead.truncated,
-      hardCapTruncated: legacyRead.truncated,
+      hardCapLegacyUsable: !legacyRead.hardCapTruncated,
+      hardCapTruncated: legacyRead.hardCapTruncated,
     }
   }
 

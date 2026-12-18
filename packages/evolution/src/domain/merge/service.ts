@@ -10,25 +10,27 @@
  * Construction registers the `merge` plan handler on the kernel (DCR-G3-2); the service never
  * writes SQL/fs and never keeps a second journal.
  */
-import { isEvolutionError } from '../../shared/errors.ts'
+import { EvolutionError, isEvolutionError } from '../../shared/errors.ts'
 import type { Actor, TxReceipt, TxPlan } from '../../kernel/plan.ts'
 import type { HomeReader } from '../../kernel/read.ts'
 import type { DomainHost } from '../policy/ports.ts'
 import { isModelActor } from '../policy/read-ledger.ts'
 import { readProtection } from '../policy/protection.ts'
-import { observeTxWrites } from '../skills/write-policy.ts'
+import { observeTxWrites } from '../skills/write-shared.ts'
 import { buildUndoPlan } from '../history.ts'
 import { collectAuthoringInputs, recordMergeReadEvidence, type MergeAuthoringInputs } from './authoring.ts'
 import { runMergeCommand, type MergeCommandContext, type MergeCommandDiscovery, type MergeCommandStatus } from './commands.ts'
 import { readMergeConfig, type MergeConfig } from './config.ts'
 import type { MergeDecision } from './decision.ts'
 import type { MergeSkillInput, MergeSkillSignals } from './features.ts'
-import { pairKey, rowIdOf, type MergeMode } from './identity.ts'
+import { pairKey, rowIdOf } from '../../diagnosis/merge-scan.ts'
+import type { MergeMode } from './decision.ts'
 import { registerMergePlanHandler } from './merge-policy.ts'
 import { buildMergePlan } from './plan-build.ts'
 import type { MergeAuthoringResult, MergePlanBuild, MergePlanInput } from './plan-types.ts'
+import type { WriteOrigin } from '../skills/plan-common.ts'
 import { eligibilityOf, prescreenSkills, selectCandidates } from './prescreen.ts'
-import { createMergeStage, MergeStageRegistry, type MergeStageData } from './stage.ts'
+import { createMergeStage, type MergeStageData } from './stage.ts'
 import type { MergeCandidate } from './types.ts'
 import {
   buildMergeHistory,
@@ -48,6 +50,8 @@ import {
 /** Live-parent author port (10 §6.6): the row wires a subagent-backed implementation when available. */
 export interface MergeAuthorPort {
   author(input: MergeAuthorRequest): Promise<MergeAuthorOutcome>
+  /** The author port owns the run record (G8 JobManager); do not also create a legacy lease. */
+  readonly ownedRun?: boolean
 }
 
 export interface MergeAuthorRequest {
@@ -59,19 +63,23 @@ export interface MergeAuthorRequest {
   pair: { a: string; b: string }
   mode: 'merge-into-existing' | 'create-umbrella'
   actor: Actor
+  /** Live session id for the G8 Job path (optional for old author ports/tests). */
+  childId?: string
 }
 
 export type MergeAuthorOutcome =
-  | { ok: true; result: MergeAuthoringResult }
+  | { ok: true; result: MergeAuthoringResult; proposalId?: string }
   | { ok: false; code: string; message: string }
+
+export interface MergeAuxModelPort {
+  review(input: { prompt: string; skillMd: string; supportFiles: Array<{ path: string; content: string }> }): Promise<{ ok: true } | { ok: false; reason: string }>
+}
 
 export interface MergeServiceOptions {
   /** Live-parent subagent author port; omitted -> authoring returns NEEDS_LIVE_SESSION. */
   author?: MergeAuthorPort | undefined
-  /** In-memory stage registry (shared with the row's `merge_stage` tool). */
-  stages?: MergeStageRegistry | undefined
-  /** Optional AuxModel second-pass port; omitted -> deterministic prescreen only. */
-  auxModel?: unknown
+  /** Optional AuxModel second-pass reviewer; omitted -> deterministic prescreen only. */
+  auxModel?: MergeAuxModelPort | undefined
 }
 
 export interface MergeDiscoveryResult {
@@ -119,7 +127,7 @@ export interface MergeAuthoringRunInput {
 }
 
 export type MergeAuthoringRunResult =
-  | (Omit<Extract<MergePlanBuild, { ok: true }>, 'ok'> & { ok: true; stage: MergeStageData; inputs: MergeAuthoringInputs })
+  | (Omit<Extract<MergePlanBuild, { ok: true }>, 'ok'> & { ok: true; stage: MergeStageData; inputs: MergeAuthoringInputs; proposalId?: string })
   | { ok: false; code: string; message: string; reason?: string; details?: Record<string, unknown> }
 
 export type MergeSubmitResult =
@@ -175,22 +183,14 @@ function readMergeCards(reader: HomeReader): { skills: MergeSkillInput[]; unread
 export class MergeService implements MergeCommandContext {
   readonly #host: DomainHost
   readonly #author: MergeAuthorPort | undefined
-  readonly #stages: MergeStageRegistry
-  readonly #openStages = new Map<string, MergeStageData>()
-  readonly #auxModel: boolean
+  readonly #auxModel: MergeAuxModelPort | undefined
   #seq = 0
 
   constructor(host: DomainHost, options: MergeServiceOptions = {}) {
     this.#host = host
     this.#author = options.author
-    this.#stages = options.stages ?? new MergeStageRegistry()
-    this.#auxModel = options.auxModel !== undefined
+    this.#auxModel = options.auxModel
     registerMergePlanHandler(host.home, { config: host.config, diagnostics: host.diagnostics })
-  }
-
-  /** Stage registry used by the row's `merge_stage` tool. */
-  get stages(): MergeStageRegistry {
-    return this.#stages
   }
 
   /** Honest capability status: authoring needs a live parent; screening is deterministic only. */
@@ -202,7 +202,7 @@ export class MergeService implements MergeCommandContext {
         code: available ? null : 'NEEDS_LIVE_SESSION',
         detail: available
           ? 'live-parent author port is wired'
-          : 'merge authoring requires a live parent session (merge_stage tool); no live-parent author is wired in this row',
+          : 'merge authoring requires a live parent session (merge.author Job); no live-parent author is wired in this row',
       },
       screening: {
         mode: 'deterministic',
@@ -285,23 +285,8 @@ export class MergeService implements MergeCommandContext {
       return { ok: false, code: 'PLAN_INVALID', reason: 'run-id', message: 'runId must match /^run_[a-z0-9_]+$/' }
     }
     const stage = createMergeStage(collected.inputs, runId)
-    this.#openStages.set(runId, stage)
     recordMergeReadEvidence(this.#host.home, input.actor, collected.inputs, this.#host.now())
     return { ok: true, runId, stage, inputs: collected.inputs, prompt: collected.inputs.prompt }
-  }
-
-  /** Bind a live-parent authoring child to its stage (only this child may call merge_stage). */
-  bindStage(childId: string, stage: MergeStageData, phase: 'decide' | 'author' = 'author'): void {
-    this.#stages.bind(childId, { runId: stage.runId, phase }, stage)
-  }
-
-  unbindStage(childId: string): void {
-    this.#stages.unbind(childId)
-  }
-
-  /** Drop an open stage (authoring finished/aborted); bound child must be unbound separately. */
-  closeStage(runId: string): void {
-    this.#openStages.delete(runId)
   }
 
   /**
@@ -309,13 +294,17 @@ export class MergeService implements MergeCommandContext {
    * Without a wired port this is an honest typed `NEEDS_LIVE_SESSION` (never a fake author/model).
    */
   async runAuthoring(input: MergeAuthoringRunInput): Promise<MergeAuthoringRunResult> {
-    if (this.#author === undefined) {
-      return {
-        ok: false,
-        code: 'NEEDS_LIVE_SESSION',
-        message: 'merge authoring requires a live parent session (merge_stage tool); no live-parent author is wired in this row',
-      }
+    if (this.#author === undefined) return { ok: false, code: 'NEEDS_LIVE_SESSION', message: 'merge authoring requires a live parent session (merge.author Job); no live-parent author is wired in this row' }
+    let runId: string | undefined
+    let owner: { instanceId: string; pid: number } | undefined
+    if (this.#author.ownedRun !== true) {
+      owner = { instanceId: this.#host.home.instanceId, pid: process.pid }
+      const claim = await this.#host.home.run.claim({ kind: 'merge', key: `${input.pair.a}:${input.pair.b}:${input.decision.target}`, owner, ttlMs: 15 * 60_000 })
+      if (!claim.claimed || claim.runId === undefined) return { ok: false, code: 'RUN_ACTIVE', message: 'another merge authoring run for this pair/target is still running' }
+      runId = claim.runId
     }
+    let runStatus: 'succeeded' | 'failed' = 'failed'
+    try {
     const opened = this.openStage({
       actor: input.actor,
       origin: input.origin,
@@ -325,10 +314,7 @@ export class MergeService implements MergeCommandContext {
       ...(input.runId === undefined ? {} : { runId: input.runId }),
     })
     if (!opened.ok) return { ok: false, code: opened.code, message: opened.message, ...(opened.reason === undefined ? {} : { reason: opened.reason }) }
-    this.#stages.bind(input.childId, { runId: opened.runId, phase: 'author' }, opened.stage)
-    let outcome: MergeAuthorOutcome
-    try {
-      outcome = await this.#author.author({
+    const outcome: MergeAuthorOutcome = await this.#author.author({
         runId: opened.runId,
         stage: opened.stage,
         prompt: opened.prompt,
@@ -337,12 +323,18 @@ export class MergeService implements MergeCommandContext {
         pair: opened.inputs.pair,
         mode: opened.inputs.target.mode,
         actor: input.actor,
-      })
-    } finally {
-      this.#stages.unbind(input.childId)
-      this.#openStages.delete(opened.runId)
-    }
+        childId: input.childId,
+    })
     if (!outcome.ok) return { ok: false, code: outcome.code, message: outcome.message }
+    const stagedProposalId = outcome.proposalId
+    if (this.#auxModel !== undefined) {
+      const review = await this.#auxModel.review({
+        prompt: opened.prompt,
+        skillMd: outcome.result.skillMd,
+        supportFiles: outcome.result.supportFiles === undefined ? [] : [...outcome.result.supportFiles],
+      })
+      if (!review.ok) return { ok: false, code: 'AUX_REJECTED', message: review.reason }
+    }
     const built = this.planMerge({
       actor: input.actor,
       origin: input.origin,
@@ -354,13 +346,54 @@ export class MergeService implements MergeCommandContext {
       ...(input.now === undefined ? {} : { now: input.now }),
     })
     if (!built.ok) return built
-    return { ...built, stage: opened.stage, inputs: opened.inputs }
+    runStatus = 'succeeded'
+    return { ...built, stage: opened.stage, inputs: opened.inputs, ...(stagedProposalId === undefined ? {} : { proposalId: stagedProposalId }) }
+    } finally {
+      if (runId !== undefined && owner !== undefined) {
+        await this.#host.home.run.finish(runId, owner, runStatus, {
+          kind: 'merge',
+          target: input.decision.target,
+          pair: [input.pair.a, input.pair.b],
+          mode: input.decision.mode,
+        })
+      }
+    }
   }
 
   /* ---------------- plan / apply / proposal ---------------- */
 
   planMerge(input: MergePlanInput): MergePlanBuild {
     return buildMergePlan({ home: this.#host.home, config: this.#host.config, now: this.#host.now }, input)
+  }
+
+  /**
+   * Stage a Job-authored merge candidate as a pending Proposal. Used by the G8 JobProposalPort;
+   * the JobManager owns the live-session run and records the returned proposalId.
+   */
+  async stageMergeJobDraft(draft: { readonly candidate: unknown }, actor: Actor, origin: WriteOrigin): Promise<{ proposalId: string }> {
+    const c = draft.candidate as { target?: unknown; content?: unknown; sources?: unknown; supportFiles?: unknown } | null
+    if (c === null || typeof c !== 'object' || typeof c.target !== 'string' || typeof c.content !== 'string' || !Array.isArray(c.sources) || c.sources.length !== 2 || !c.sources.every((s) => typeof s === 'string')) {
+      throw new EvolutionError('PLAN_INVALID', { field: 'merge-draft', reason: 'target-content-two-sources' })
+    }
+    const target = c.target
+    const sources = c.sources as [string, string]
+    const supportFiles = Array.isArray(c.supportFiles)
+      ? c.supportFiles.flatMap((item) => {
+          if (typeof item !== 'object' || item === null) return []
+          const file = item as { path?: unknown; content?: unknown }
+          return typeof file.path === 'string' && typeof file.content === 'string' ? [{ path: file.path, content: file.content }] : []
+        })
+      : []
+    const targetExists = this.#host.home.read((reader) => reader.getPath('skills/' + target + '/SKILL.md') !== null)
+    const built = this.planMerge({
+      actor, origin,
+      decision: { shouldMerge: true, mode: targetExists ? 'merge-into-existing' : 'create-umbrella', target, sources: [...sources], rationale: 'merge.author job' },
+      authoring: { skillMd: c.content, supportFiles },
+      pair: { a: sources[0], b: sources[1] },
+    })
+    if (!built.ok) throw new EvolutionError('PLAN_INVALID', { reason: 'merge-job-draft', code: built.code, message: built.message })
+    const proposed = await this.propose(built.plan)
+    return { proposalId: proposed.proposalId }
   }
 
   /** Auto-apply one merge plan (requiresApproval=false); the merge plan handler re-validates. */
@@ -482,17 +515,6 @@ export class MergeService implements MergeCommandContext {
     return await runMergeCommand(this, rawInput, opts)
   }
 
-  /** Drop all in-memory stage state (row dispose). */
-  dispose(): void {
-    this.#stages.clear()
-    this.#openStages.clear()
-  }
-
-  /** Read-model helper used by tests/ops: number of open in-memory stages. */
-  get openStageCount(): number {
-    return this.#openStages.size
-  }
 }
 
 export type { MergeCommandDiscovery, MergeCommandStatus }
-export { isModelActor }

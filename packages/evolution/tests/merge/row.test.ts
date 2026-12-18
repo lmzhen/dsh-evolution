@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MergeService } from '../../src/domain/merge/service.ts'
-import { MERGE_STAGE_TOOL_NAME } from '../../src/domain/merge/stage-tool.ts'
+
 import * as mergeRow from '../../src/rows/merge.ts'
 import { USER, makeMergeFixture } from './fixture.ts'
-import { PAIR, mergedDeployMd, seedDeployScenario } from './scenario.ts'
+import { MERGED_RUNBOOKS, PAIR, mergedDeployMd, seedDeployScenario } from './scenario.ts'
 import type { MergeFixture } from './fixture.ts'
 
 interface RawTool {
@@ -12,7 +12,7 @@ interface RawTool {
   execute(args: unknown, exec: unknown): Promise<string>
 }
 
-function rowContext(host: unknown, options: { tools?: boolean } = {}): {
+function rowContext(host: unknown, options: { tools?: boolean; services?: Record<string, unknown> } = {}): {
   ctx: Record<string, unknown>
   provided: Record<string, unknown>
   disposers: Array<() => void>
@@ -37,7 +37,7 @@ function rowContext(host: unknown, options: { tools?: boolean } = {}): {
   }
   const scope = {
     get(name: string) {
-      return name === 'tools' ? toolsService : undefined
+      return name === 'tools' ? toolsService : options.services?.[name]
     },
     effect(execute: () => (() => void) | void) {
       const dispose = execute()
@@ -47,7 +47,7 @@ function rowContext(host: unknown, options: { tools?: boolean } = {}): {
   }
   const ctx = {
     get(name: string) {
-      return name === 'evolution' ? host : undefined
+      return name === 'evolution' ? host : options.services?.[name]
     },
     provide(name: string, value: unknown) {
       provided[name] = value
@@ -79,56 +79,73 @@ function runtimeHostOf(f: MergeFixture): Record<string, unknown> {
   }
 }
 
-test('merge row assembly: provides the real MergeService as evolutionMerge and registers merge_stage through ctx.inject([tools]); dispose cleans both', async () => {
+test('merge row assembly: provides MergeService and registers no model tool (DCR-12)', async () => {
   assert.equal(mergeRow.name, 'evolution-merge')
   assert.deepEqual(mergeRow.inject, ['evolution'])
   const f = await seedDeployScenario()
   try {
     const harness = rowContext(runtimeHostOf(f))
     mergeRow.apply(harness.ctx as never)
-    assert.deepEqual(harness.injectedDeps, [['tools']])
+    assert.deepEqual(harness.injectedDeps, [])
     assert.equal(harness.provided.evolutionMerge instanceof MergeService, true)
-    assert.equal(harness.registered.length, 1)
-    assert.equal(harness.registered[0]?.name, MERGE_STAGE_TOOL_NAME)
+    assert.equal(harness.registered.length, 0)
     const service = harness.provided.evolutionMerge as MergeService
-    const tool = harness.registered[0] as RawTool
-    // real service behind the row: discovery over the DB, honest authoring status
     const status = service.status()
     assert.equal(status.authoring.available, false)
     assert.equal(status.authoring.code, 'NEEDS_LIVE_SESSION')
     const scan = await service.run('merge scan')
     assert.match(scan, /确定性预筛候选 2 对/)
-    assert.equal(scan.includes('NEEDS_LIVE_SESSION'), true)
     const needLive = await service.runAuthoring({ actor: { type: 'agent', id: 'row-author' }, origin: 'foreground', pair: PAIR, decision: { shouldMerge: true, mode: 'merge-into-existing', target: 'deploy-service', sources: ['deploy-alpha', 'deploy-beta'], rationale: 'x' }, childId: 'c1' })
     assert.equal(!needLive.ok ? needLive.code : null, 'NEEDS_LIVE_SESSION')
-    // the registered merge_stage tool is bound to this row service's stage registry
     const opened = service.openStage({ actor: USER, origin: 'command', pair: PAIR, target: 'deploy-service', mode: 'merge-into-existing' })
     assert.equal(opened.ok, true)
-    if (!opened.ok) return
-    service.bindStage('row-child', opened.stage, 'author')
-    const wrote = JSON.parse(await tool.execute({ op: 'write', path: 'SKILL.md', content: mergedDeployMd() }, { agent: { session: { id: 'row-child' } } })) as Record<string, unknown>
-    assert.deepEqual(wrote, { ok: true, value: { path: 'SKILL.md' } })
-    const read = JSON.parse(await tool.execute({ op: 'read', area: 'merged', path: 'SKILL.md' }, { agent: { session: { id: 'row-child' } } })) as Record<string, unknown>
-    assert.equal(read.ok, true)
-    const unbound = JSON.parse(await tool.execute({ op: 'list', area: 'merged' }, {})) as Record<string, unknown>
-    assert.equal(unbound.code, 'not-merge-child')
-    // dispose runs both effects: stage registry cleared and tool unregistered
     for (const dispose of harness.disposers) dispose()
-    assert.equal(service.openStageCount, 0)
-    assert.equal(service.stages.snapshot({}).bound, 0)
-    assert.deepEqual(harness.unregistered, ['merge_stage'])
+    assert.deepEqual(harness.unregistered, [])
+  } finally {
+    await f.close()
+  }
+})
+test('merge row runs merge.author through platform subagent and stages one Proposal', async () => {
+  const f = await seedDeployScenario()
+  let activations = 0
+  const services: Record<string, unknown> = {
+    agents: { get: (id: string) => id === 'child-1' ? { id } : undefined },
+    subagents: {
+      startActivation: async (spec: Record<string, unknown>) => {
+        activations += 1
+        assert.equal(spec.provider, 'spawn')
+        assert.equal(spec.delivery, 'caller')
+        return {
+          childId: 'job-child',
+          result: Promise.resolve({ structured: { target: 'deploy-service', content: mergedDeployMd(), sources: ['deploy-alpha', 'deploy-beta'], supportFiles: [...MERGED_RUNBOOKS] } }),
+          dispose: async () => {},
+        }
+      },
+    },
+  }
+  try {
+    const harness = rowContext(runtimeHostOf(f), { services })
+    mergeRow.apply(harness.ctx as never)
+    const service = harness.provided.evolutionMerge as MergeService
+    const text = await service.run('pair deploy-alpha deploy-beta --target deploy-service --mode merge-into-existing', { agent: { session: { id: 'child-1' } } })
+    assert.ok(text.includes('已生成待批合并 Proposal'), text)
+    assert.equal(activations, 1)
+    const pending = f.home.read((reader) => reader.listProposals({ status: 'pending' }))
+    assert.equal(pending.length, 1)
+    assert.equal(pending[0]?.kind, 'merge')
+    for (const dispose of harness.disposers) dispose()
   } finally {
     await f.close()
   }
 })
 
-test('merge row tolerates a missing tools service (no register, no throw); missing runtime service throws a clear error', async () => {
+test('merge row registers no tools and missing runtime service throws a clear error (DCR-12)', async () => {
   const f = await makeMergeFixture()
   try {
     const harness = rowContext(runtimeHostOf(f), { tools: false })
     mergeRow.apply(harness.ctx as never)
     assert.equal(harness.provided.evolutionMerge instanceof MergeService, true)
-    assert.deepEqual(harness.injectedDeps, [['tools']])
+    assert.deepEqual(harness.injectedDeps, [])
     assert.equal(harness.registered.length, 0)
     for (const dispose of harness.disposers) dispose()
     // missing evolution host -> runtimeOf throws the documented error

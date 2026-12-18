@@ -433,3 +433,45 @@ test('13 actions: unknown/missing action and required-parameter table errors', a
     await f.close()
   }
 })
+
+test('inspect: returns library summaries or one skill doc/support; missing skill is typed', async () => {
+  const f = await makeFixture()
+  try {
+    await f.writer.execute(call(MODEL, 'create', { name: 'demo', content: skillMd('demo', 'Body.') }))
+    const library = await f.writer.execute(call(MODEL, 'inspect', {}))
+    assert.equal(library.ok, true)
+    assert.ok(library.skills.includes('demo'))
+    const one = await f.writer.execute(call(MODEL, 'inspect', { name: 'demo' }))
+    assert.equal(one.ok, true)
+    assert.deepEqual(one.skills, ['demo'])
+    assert.ok(one.message.includes('demo'))
+    await rejectsWith(f.writer.execute(call(MODEL, 'inspect', { name: 'missing' })), 'SKILL_NOT_FOUND')
+  } finally {
+    await f.close()
+  }
+})
+
+test('stale restage: retained plan re-proposes against current revision', async () => {
+  const f = await makeFixture({ config: { 'evolution-approval.enabled': true } })
+  f.config['evolution-approval.stageForeground'] = false
+  try {
+    await f.writer.execute(call(MODEL, 'create', { name: 'demo', content: skillMd('demo', 'v1') }))
+    f.config['evolution-approval.stageForeground'] = true
+    recordRead(f, MODEL, 'demo')
+    const staged = await f.writer.execute(call(MODEL, 'update', { name: 'demo', content: skillMd('demo', 'v2') }))
+    await rawWrite(f, 'skills/demo/SKILL.md', skillMd('demo', 'v3'))
+    await rejectsWith(f.home.decide(staged.proposalId as string, 'approve', USER), 'PROPOSAL_STALE')
+    const view = f.home.read((r) => r.getProposal(staged.proposalId as string))!
+    assert.ok(view.plan !== null)
+    const next = await f.writer.restage(call(USER, 'update', { name: 'demo', content: skillMd('demo', 'v2') }))
+    assert.equal(next.pending, true)
+    assert.notEqual(next.proposalId, staged.proposalId)
+    assert.equal(f.skill.read('demo'), skillMd('demo', 'v3'))
+  } finally {
+    await f.close()
+  }
+})
+
+
+
+

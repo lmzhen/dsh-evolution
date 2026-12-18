@@ -34,7 +34,6 @@
       name: '@deepseek-ai/dsh-evolution/rows/skill-search'
       config:
         searchEnabled: true
-        mode: 'off'
       disabled: !!js "!ctx.get('profileContext')"
     - id: skill-health
       name: '@deepseek-ai/dsh-evolution/rows/skill-health'

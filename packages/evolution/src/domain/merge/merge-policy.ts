@@ -16,7 +16,7 @@ import type { HomeKernel, PlanPhase, ValidationContext } from '../../kernel/home
 import { archiveOpsFor, isArchiveDirFor } from './archive-ops.ts'
 import { readSkillSnapshot, type MergeSkillSnapshot } from './authoring.ts'
 import { citedSupportRefs } from './citations.ts'
-import { pairKey, pairNames, rowIdOf } from './identity.ts'
+import { pairKey, pairNames, rowIdOf } from '../../diagnosis/merge-scan.ts'
 import { missingTargetOnly, targetOnlyBlocks } from './target-content.ts'
 import { decideMergeTarget, isValidTargetName, readTargetFacts, type MergeTargetPolicyRefusal } from './target-policy.ts'
 import {

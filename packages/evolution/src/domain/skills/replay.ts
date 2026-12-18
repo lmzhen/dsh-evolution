@@ -443,7 +443,11 @@ function scanEvents(events: readonly EventRecord[]): Scanned {
   const out: Scanned = { legacy: [], malformedLegacy: 0, txEvents: new Map(), failedProposals: new Map(), failedTx: new Map() }
   for (const event of events) {
     if (event.type === 'legacy.record') {
-      if (event.payload.legacyType !== 'activity-item') continue
+      // Migration records the category as `activity.item`; older hand-made fixtures used
+      // `legacyType: 'activity-item'`. Accept both source tags, otherwise migrated activity
+      // history never enters replay (S4-02 / DCR-12 redo).
+      const legacyTag = event.payload.legacyType ?? event.payload.category
+      if (legacyTag !== 'activity-item' && legacyTag !== 'activity.item') continue
       const record = normalizeLegacyActivity(event.payload)
       if (record === null) {
         out.malformedLegacy += 1
@@ -503,7 +507,11 @@ function collectReplay(reader: HomeReader, maxPlans: number): Collected {
     if (tx === null || tx.proposalId !== null || tx.class !== 'A') continue
     const ops = reader.listTxOps(txId)
     if (ops.length === 0) continue
-    const plan = planFromTx(tx, ops, firstRecordedActivity(txEventList), scan.failedTx.get(txId))
+    // An ordinary direct/user edit is not a plan. Only an A tx that explicitly carries
+    // `payload.activity` is a recorded plan without a proposal (DCR-12 replay redo).
+    const recorded = firstRecordedActivity(txEventList)
+    if (recorded === null) continue
+    const plan = planFromTx(tx, ops, recorded, scan.failedTx.get(txId))
     entries.push({ at: plan.at, order: tx.rev, plan })
   }
   entries.sort((a, b) => a.at - b.at || a.order - b.order || (a.plan.planId < b.plan.planId ? -1 : a.plan.planId > b.plan.planId ? 1 : 0))

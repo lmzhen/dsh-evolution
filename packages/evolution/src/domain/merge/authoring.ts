@@ -18,7 +18,7 @@ import { isMarkerName, isSkillName } from '../skills/skill-identity.ts'
 import { isForegroundOrigin, type WriteOrigin } from '../skills/plan-common.ts'
 import { targetOnlyBlocks, type TargetOnlyBlock } from './target-content.ts'
 import { decideMergeTarget, readTargetFacts, isValidTargetName, type TargetPolicyCode } from './target-policy.ts'
-import type { MergeMode } from './identity.ts'
+import type { MergeMode } from './decision.ts'
 
 export interface MergeSupportEntry {
   path: string
@@ -56,7 +56,7 @@ export interface MergeAuthoringInputs {
   pair: { a: string; b: string }
   target: { name: string; exists: boolean; mode: 'merge-into-existing' | 'create-umbrella' }
   readOnly: { a: MergeSkillSnapshot; b: MergeSkillSnapshot; target: MergeSkillSnapshot | null }
-  /** Names readable through `merge_stage area=sources source=<name>`: pair + existing target. */
+  /** Names included in the authoring prompt as read-only sources: pair + existing target. */
   sourceNames: string[]
   /** Target-exclusive blocks that must survive the merge (empty when the target is new). */
   targetOnly: TargetOnlyBlock[]
@@ -116,7 +116,7 @@ export function readSkillSnapshot(reader: Pick<HomeReader, 'getPath' | 'getConte
 }
 
 function supportSection(title: string, snapshot: MergeSkillSnapshot): string[] {
-  const lines: string[] = [`### ${title} (read-only; merge_stage area=sources source=${snapshot.name})`, '', snapshot.content.trimEnd(), '']
+  const lines: string[] = [`### ${title} (read-only; source=${snapshot.name})`, '', snapshot.content.trimEnd(), '']
   for (const file of snapshot.support) {
     lines.push(`#### support file: ${file.path}`, '', file.content.trimEnd(), '')
   }
@@ -128,8 +128,8 @@ function supportSection(title: string, snapshot: MergeSkillSnapshot): string[] {
 
 /**
  * Render the authoring prompt: A/B read-only bodies+support, the existing target read-only
- * body+support (when merging into one), the target-only blocks to preserve, and the stage tool
- * contract. The prompt is deterministic for fixed inputs.
+ * body+support (when merging into one), the target-only blocks to preserve, and the live-session
+ * Job output contract. The prompt is deterministic for fixed inputs.
  */
 export function renderAuthoringPrompt(inputs: Omit<MergeAuthoringInputs, 'prompt'>): string {
   const { pair, target, readOnly, sourceNames, targetOnly } = inputs
@@ -137,14 +137,14 @@ export function renderAuthoringPrompt(inputs: Omit<MergeAuthoringInputs, 'prompt
     `# Merge authoring task`,
     '',
     `Merge the pair (${pair.a}, ${pair.b}) into target "${target.name}" using mode "${target.mode}".`,
-    `Read-only source names for merge_stage area=sources: ${sourceNames.join(', ')}.`,
+    `Read-only source names: ${sourceNames.join(', ')}.`,
     '',
     '## Rules',
     '',
-    '- Only write under `merged/' + target.name + '/` through merge_stage (op=write/copy). The final SKILL.md path is `SKILL.md`; support files use their skill-relative paths (references/..., templates/..., scripts/..., assets/...).',
-    '- Sources in area=sources are read-only snapshots; do not modify them.',
+    `- Return the merged SKILL.md as the Job output field \`content\`; put every support file in \`supportFiles\` as {path, content} using skill-relative paths (references/..., templates/..., scripts/..., assets/...). Do not call a model tool.`,
+    '- The read-only sections above are snapshots; do not modify them.',
     '- The merged SKILL.md must start with valid frontmatter whose `name` is exactly `' + target.name + '` and a non-empty description, followed by a non-empty body.',
-    '- Copy every support file the merged body cites into merged/ (op=copy from the source, or op=write), unless an existing target already has that file and keeps it.',
+    '- Include every support file the merged body cites in `supportFiles` (using the source content), unless an existing target already has that file and keeps it.',
     target.exists
       ? '- The existing target is a read-only input above. Preserve every target-only block listed below verbatim; merge the sources into it instead of rewriting it from scratch.'
       : '- The target is new: merge the pair into one coherent umbrella skill.',
@@ -167,7 +167,7 @@ export function renderAuthoringPrompt(inputs: Omit<MergeAuthoringInputs, 'prompt
   lines.push(
     '## Deliverable',
     '',
-    `Write the merged skill to the stage with merge_stage (op=write, path=SKILL.md, content=<full SKILL.md>), then copy/write the support files it cites. Finish by reporting the merged SKILL.md and support file paths.`,
+    `Return the merged result in the merge.author Job output schema: \`target\` is "${target.name}", \`sources\` are ["${pair.a}", "${pair.b}"], \`content\` is the full merged SKILL.md, and \`supportFiles\` lists the cited support files as {path, content}. Do not call a model tool; the runtime stages the result as a Proposal.`,
     '',
   )
   return lines.join('\n')

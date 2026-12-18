@@ -10,28 +10,19 @@
  * field name is not emitted.
  */
 import { sha256Hex } from '../../shared/content.ts'
-import { h2Sections } from './document-body.ts'
-import { scanExternalRefs, scanSupportRefs } from './reference-index.ts'
-import { applyReferenceRewrite, planReferenceRewrite, planRehoming, type ReferenceMove } from './reference-rewrite.ts'
-import { selectSections, type SectionSelectionRequest } from './section-selection.ts'
+import { h2Sections } from '../../shared/references.ts'
+import { scanExternalRefs } from './reference-index.ts'
+import { scanSupportRefs } from '../../shared/references.ts'
+import { applyReferenceRewrite } from './reference-rewrite.ts'
+import { planReferenceRewrite, planRehoming, type ReferenceMove } from '../../shared/references.ts'
+import { selectSections, type SectionSelectionRequest } from '../../shared/references.ts'
 import { readSkillDoc, renderSkillDoc, withBody } from './skill-doc.ts'
-import { validateSupportPath } from './skill-identity.ts'
 import { utf8ByteLength } from '../text-metrics.ts'
 
 const LF = '\n'
 
 /** Semantic outcome carried by a plan; the agent decides it, this module records it. */
-export type ExtractOutcome = 'extract' | 'mixed' | 'owner-gap'
-
-/** Owner coverage supplied by the owner resolver; a missing owner is owner-gap, not a guess. */
-export interface OwnerDecision {
-  mode: 'covered' | 'owner-gap'
-  name?: string | undefined
-  neededOwner?: string | undefined
-  triggerCovers: boolean
-  outcomeCovers: boolean
-  reason: string
-}
+export type ExtractOutcome = 'extract' | 'mixed'
 
 export type ExtractPartRequest = SectionSelectionRequest
 
@@ -44,20 +35,9 @@ export interface ExtractPart {
   sha256: string
 }
 
-/** A bounded external support file the caller read and resolved under its allowed root. */
-export interface ExternalSupportFile {
-  ref: string
-  originalPath: string
-  targetPath: string
-  content: string
-  sha256: string
-  provenance: string
-}
-
 export interface SupportClosure {
   exclusive: Array<{ from: string; to: string }>
   shared: Array<{ from: string; to: string; provenance: string }>
-  external: Array<{ from: string; to: string; provenance: string; originalPath: string; content?: string | undefined; sha256?: string | undefined }>
   unresolved: string[]
   dangling: string[]
 }
@@ -86,7 +66,6 @@ export interface ExtractPlanDraft {
   parts: ExtractPart[]
   residual: string
   pointer: string
-  owner: OwnerDecision
   support: SupportClosure
   warnings: string[]
   targetSupportAnchors: TargetSupportAnchor[]
@@ -100,14 +79,11 @@ export interface PlanExtractInput {
   targetName: string
   targetExists: boolean
   outcome: ExtractOutcome
-  owner: OwnerDecision
   requests: readonly ExtractPartRequest[]
   /** Source support files (file-only listing), or null when the listing is unknown (fail-closed). */
   sourceFiles: readonly string[] | null
   /** Target support files (file-only listing), or null when the listing is unknown (fail-closed). */
   targetFiles: readonly string[] | null
-  /** Bounded external files the caller read for the SELECTED closure only. */
-  external?: readonly ExternalSupportFile[] | undefined
   /** Plan-time target support bytes keyed by target-relative path (null = known absent); needed for a non-null baseline. */
   targetSupport?: Readonly<Record<string, string | null>> | undefined
   /** Plan-time full source/target documents, for document anchors. */
@@ -118,58 +94,6 @@ export interface PlanExtractInput {
 export type ExtractPlanResult =
   | { ok: true; plan: ExtractPlanDraft }
   | { ok: false; code: string; message: string }
-
-/** Target path for one external ref: drop leading `/` and `../`, keep a support-dir suffix, else `references/<basename>`. */
-export function externalTargetPathFor(ref: string): string {
-  let value = ref.replace(/^\/+/, '')
-  while (value.startsWith('../')) value = value.slice(3)
-  const support = value.match(/(?:^|\/)(references|templates|scripts|assets)\/(.+)$/)
-  if (support !== null) return `${support[1]}/${support[2]}`
-  return `references/${value.slice(value.lastIndexOf('/') + 1)}`
-}
-
-/**
- * Annotate copied external content with a provenance header that never leaks an
- * absolute host path (C8-05): markdown gets an HTML comment, scripts a `#` / `//`
- * comment (after a shebang when present). Unknown extensions copy verbatim.
- * @param content - raw external file text.
- * @param originalPath - root-relative provenance label.
- * @returns annotated content whose sha256 is the external file's recorded hash.
- */
-export function annotateExternalSupport(content: string, originalPath: string): string {
-  const note = 'external source: ' + originalPath
-  const extension = originalPath.slice(originalPath.lastIndexOf('.')).toLowerCase()
-  if (extension === '.md') return `<!-- ${note} -->\n\n${content}`
-  const hashPrefix = extension === '.py' || extension === '.sh' || extension === '.rb'
-  const slashPrefix = extension === '.js' || extension === '.mjs' || extension === '.cjs' || extension === '.ts' || extension === '.tsx'
-  if (!hashPrefix && !slashPrefix) return content
-  const prefix = hashPrefix ? '# ' : '// '
-  if (content.startsWith('#!')) {
-    const end = content.indexOf(LF)
-    if (end >= 0) return content.slice(0, end + 1) + prefix + note + LF + content.slice(end + 1)
-  }
-  return prefix + note + LF + content
-}
-
-/**
- * Build one validated external-support entry from raw bytes and a root-relative
- * label: target path, annotated content, sha256 and provenance (relative only).
- * @param ref - the external ref as written in the body.
- * @param originalPath - root-relative provenance label.
- * @param rawContent - the file's bytes as text.
- * @returns the entry a caller passes in `PlanExtractInput.external`.
- */
-export function makeExternalSupportFile(ref: string, originalPath: string, rawContent: string): ExternalSupportFile {
-  const content = annotateExternalSupport(rawContent, originalPath)
-  return {
-    ref,
-    originalPath,
-    targetPath: externalTargetPathFor(ref),
-    content,
-    sha256: sha256Hex(content),
-    provenance: 'external:' + originalPath,
-  }
-}
 
 function unique(values: readonly string[]): string[] {
   return [...new Set(values)]
@@ -201,7 +125,6 @@ function rewritePart(
   sourceFiles: readonly string[],
   moves: readonly ReferenceMove[],
   targetFilesWithMoves: readonly string[],
-  external: ReadonlyArray<{ from: string; to: string }>,
   warnings: string[],
 ): string {
   const partRefs = scanSupportRefs(sourceText)
@@ -210,7 +133,6 @@ function rewritePart(
   warnings.push(...rewrite.unresolved.map((ref) => 'support-unresolved: ' + ref))
   warnings.push(...rewrite.residualDangling.map((ref) => 'support-dangling: ' + ref))
   let text = applyReferenceRewrite(sourceText, rewrite.edits)
-  for (const file of external) text = text.split(file.from).join(file.to)
   return text
 }
 
@@ -228,8 +150,7 @@ function buildExtractParts(
   const selection = selectSections(body, input.requests)
   if (!selection.ok) return { ok: false, code: selection.code, message: selection.message }
   if (selection.sections.length === 0) return { ok: false, code: 'part-empty', message: 'at least one part is required' }
-  const ownerName = input.owner.mode === 'covered' ? (input.owner.name ?? input.targetName) : (input.owner.neededOwner ?? input.targetName)
-  const pointer = 'This capability now lives in ' + ownerName + '; project-specific facts stay here.'
+  const pointer = 'This capability now lives in ' + input.targetName + '; project-specific facts stay here.'
   const parts: ExtractPart[] = selection.sections.map((section) => ({
     heading: section.heading,
     anchor: {
@@ -296,29 +217,10 @@ function computeSupport(
   }
   const targetFilesWithMoves = unique([...targetFiles, ...moves.map((move) => move.to)])
   const external = unique(scanExternalRefs(selectedText))
-  const supplied = input.external ?? []
-  const suppliedRefs = new Set(supplied.map((file) => file.ref))
-  const missingExternal = external.filter((ref) => !suppliedRefs.has(ref))
   const warnings: string[] = []
-  if (missingExternal.length > 0) warnings.push('external-support-not-copied: ' + missingExternal.join(', '))
-  const externalClosure: SupportClosure['external'] = []
-  for (const file of supplied) {
-    if (!external.includes(file.ref)) return { ok: false, code: 'external-ref-not-selected', message: 'external-ref-not-selected: ' + file.ref }
-    if (file.targetPath.startsWith('/') || file.targetPath.includes('..') || !/^(?:references|templates|scripts|assets)\//.test(file.targetPath) || validateSupportPath(file.targetPath) !== null) {
-      return { ok: false, code: 'external-target-unsafe', message: 'external-target-unsafe: ' + file.targetPath }
-    }
-    if (targetFilesWithMoves.includes(file.targetPath)) return { ok: false, code: 'external-collision', message: 'external-collision: ' + file.targetPath }
-    externalClosure.push({
-      from: file.ref,
-      to: file.targetPath,
-      provenance: file.provenance,
-      originalPath: file.originalPath,
-      content: file.content,
-      sha256: file.sha256,
-    })
-  }
+  if (external.length > 0) warnings.push('external-support-not-copied: ' + external.join(', '))
   for (const part of parts) {
-    part.movedText = rewritePart(part.sourceText, sourceFiles, moves, targetFilesWithMoves, externalClosure, warnings)
+    part.movedText = rewritePart(part.sourceText, sourceFiles, moves, targetFilesWithMoves, warnings)
     part.bytes = utf8ByteLength(part.movedText)
     part.sha256 = sha256Hex(part.movedText)
   }
@@ -327,7 +229,7 @@ function computeSupport(
   if (parentExclusive.length > 0) return { ok: false, code: 'support-exclusive-referenced-by-parent', message: 'support-exclusive-referenced-by-parent: ' + parentExclusive.join(', ') }
   const dangling = unique(warnings.filter((item) => item.startsWith('support-dangling: ')).map((item) => item.slice('support-dangling: '.length)))
   const anchors: TargetSupportAnchor[] = []
-  for (const entry of [...exclusive, ...shared, ...externalClosure.map((file) => ({ from: file.from, to: file.to }))]) {
+  for (const entry of [...exclusive, ...shared]) {
     const baseline = targetBaselineHash(entry.to, targetFiles, input.targetSupport)
     if (!baseline.ok) return { ok: false, code: 'support-anchor-unknown', message: 'support-anchor-unknown: ' + entry.to }
     anchors.push({ from: entry.from, to: entry.to, expectedHash: baseline.hash })
@@ -338,7 +240,6 @@ function computeSupport(
       support: {
         exclusive,
         shared,
-        external: externalClosure,
         unresolved: warnings.filter((item) => item.startsWith('support-unresolved: ')),
         dangling,
       },
@@ -351,24 +252,15 @@ function computeSupport(
 /**
  * Build a pure extract plan. No IO, no writes: selection, residual, support
  * closure, rewrite and baselines are computed from the supplied bodies/file lists.
- * @param input - source body, target identity, owner decision, support lists and plan-time baselines.
+ * @param input - source body, target identity, support lists and plan-time baselines.
  * @returns a plan, or a refusal with a stable code.
  */
 export function planExtract(input: PlanExtractInput): ExtractPlanResult {
-  if (input.outcome === 'owner-gap') {
-    if (input.owner.mode !== 'owner-gap') return { ok: false, code: 'owner-gap-mismatch', message: 'outcome owner-gap requires an owner-gap decision' }
-    if (input.owner.neededOwner === undefined || input.owner.neededOwner.trim() === '') return { ok: false, code: 'owner-gap-needed-owner', message: 'owner-gap requires neededOwner' }
-  } else {
-    if (input.owner.mode !== 'covered' || !input.owner.triggerCovers || !input.owner.outcomeCovers) {
-      return { ok: false, code: 'owner-not-covered', message: 'extract/mixed requires a covering owner' }
-    }
-    if (!input.targetExists) return { ok: false, code: 'target-missing', message: 'covered owner target does not exist' }
-  }
+  if (!input.targetExists) return { ok: false, code: 'target-missing', message: 'covered owner target does not exist' }
   const body = input.body.replace(/\r\n/g, LF)
   const built = buildExtractParts(body, input)
   if (!built.ok) return { ok: false, code: built.code, message: built.message }
   const { parts, residual, pointer } = built.built
-  const targetSupportAnchors: TargetSupportAnchor[] = []
   const documentAnchors: ExtractDocumentAnchors = {
     sourceMdSha256: input.sourceMd === undefined ? null : sha256Hex(input.sourceMd),
     targetMdSha256: input.targetMd === undefined ? null : sha256Hex(input.targetMd),
@@ -380,15 +272,11 @@ export function planExtract(input: PlanExtractInput): ExtractPlanResult {
     parts,
     residual,
     pointer,
-    owner: input.owner,
     support,
     warnings,
     targetSupportAnchors: anchors,
     documentAnchors,
   })
-  if (input.outcome === 'owner-gap') {
-    return { ok: true, plan: draft({ exclusive: [], shared: [], external: [], unresolved: [], dangling: [] }, [], targetSupportAnchors) }
-  }
   if (input.sourceFiles === null || input.targetFiles === null) {
     return { ok: false, code: 'support-unknown', message: 'support-file listing is unknown; refusing to plan on an uncertain closure' }
   }

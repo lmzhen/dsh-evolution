@@ -21,7 +21,8 @@ import { SkillService } from '../skills/skill-service.ts'
 import { emptyRecord } from '../skills/usage-model.ts'
 import { UsageService } from '../skills/usage-service.ts'
 import { readFeedbackEnabled, readThreatSettings } from '../skills/write-shared.ts'
-import { computeQualityScores, LOW_QUALITY_THRESHOLD, referenceCounts, type QualityScore } from './quality.ts'
+import { computeQualityScores, referenceCounts, type QualityScore } from './quality.ts'
+import { LOW_QUALITY_THRESHOLD } from '../../diagnosis/quality.ts'
 
 export interface AnalyzerSwitches {
   threat: boolean
@@ -50,7 +51,7 @@ export interface AnalyzerReport {
   feedback: { enabled: boolean; rows: Array<{ skillId: string; score: number | null; warn: boolean; positive: number; negative: number; lastNote?: string }>; warned: string[]; error?: string }
   quality: { enabled: boolean; scores: Array<{ skillId: string; score: number; warn: boolean; factors: QualityScore['factors'] }>; warned: string[]; unreadable: string[]; usageObserved: boolean; error?: string }
   citations: { enabled: boolean; findings: Array<{ skillId: string; detail: string }>; incomplete: string[]; error?: string }
-  health: { enabled: boolean; scan: HealthReport['scan'] | null; verdicts: Record<string, string>; unreadable: string[]; warned: string[]; warnUnknown: string[]; library: Array<{ id: string; verdict: string; value: string }>; error?: string }
+  health: { enabled: boolean; scan: HealthReport['scan'] | null; verdicts: Record<string, string>; unreadable: string[]; warned: string[]; warnUnknown: string[]; library: Array<{ id: string; verdict: string; value: string }>; signals: Array<{ skillId: string; id: string; verdict: string; value: string }>; error?: string }
   learningGraph: { enabled: boolean; nodes: number | null; edges: number | null; unreadable: string[]; error?: string }
   replay: { enabled: boolean; activityEnabled: boolean }
   activity: { enabled: boolean }
@@ -116,10 +117,9 @@ function threatAnalyzer(deps: AnalyzerDeps, enabled: boolean): AnalyzerReport['t
 function feedbackAnalyzer(deps: AnalyzerDeps, enabled: boolean): AnalyzerReport['feedback'] {
   if (!enabled) return { enabled: false, rows: [], warned: [] }
   try {
-    const rows = deps.feedback.aggregate().map((record) => {
-      const quality = deps.feedback.quality(record.skillId)
+    const rows = deps.feedback.qualityRows().map((quality) => {
       return {
-        skillId: record.skillId,
+        skillId: quality.skillId,
         score: quality.score,
         warn: quality.warn,
         positive: quality.positive,
@@ -214,6 +214,7 @@ export function analyzeReview(deps: AnalyzerDeps): AnalyzerReport {
     warned: report?.warned ? [...report.warned] : [],
     warnUnknown: report?.warnUnknown ? [...report.warnUnknown] : [],
     library: report?.library ? report.library.map((signal) => ({ id: signal.id, verdict: signal.verdict, value: signal.value })) : [],
+    signals: report?.skills ? report.skills.flatMap((assessment) => assessment.signals.map((signal) => ({ skillId: assessment.name, id: signal.id, verdict: signal.verdict, value: signal.value }))) : [],
     ...(health.error === undefined ? {} : { error: health.error }),
   }
   if (report !== null) {
@@ -281,6 +282,9 @@ export function findingsOf(report: AnalyzerReport): ReviewFinding[] {
   }
   for (const signal of report.health.library) {
     if (signal.verdict === 'over' && signal.id !== 'usage_observed') out.push({ area: 'health', level: 'warn', code: `health.library.${signal.id}`, detail: signal.value })
+  }
+  for (const signal of report.health.signals) {
+    if (signal.verdict === 'over' && signal.id !== 'citation_resolution') out.push({ area: 'health', level: 'warn', code: `health.signal.${signal.id}`, skillId: signal.skillId, detail: signal.value })
   }
   if (report.health.error !== undefined) out.push({ area: 'health', level: 'warn', code: 'health.error', detail: report.health.error })
   if (report.learningGraph.error !== undefined) out.push({ area: 'graph', level: 'info', code: 'graph.error', detail: report.learningGraph.error })

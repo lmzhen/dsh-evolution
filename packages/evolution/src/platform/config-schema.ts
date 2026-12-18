@@ -102,7 +102,7 @@ export const curatorConfig = z.object({
   healthChurnMinPatches: z.number().min(1).default(20).volatile(),
   /** `curator.enabled`: curator row master switch. */
   enabled: z.boolean().default(true),
-  /** `curator.autoStart`: arm the automatic curator timer (E2; scheduler not wired in 1.0). */
+  /** `curator.autoStart`: arm the row's 60s automatic curator tick (gated by enabled/interval/pause). */
   autoStart: z.boolean().default(true),
   /** `curator.qualityWarnStaleAfterDays`: age at which a low quality score warns (E2). */
   qualityWarnStaleAfterDays: z.number().min(1).default(7),
@@ -116,7 +116,7 @@ export const curatorConfig = z.object({
   referencedSkillNames: z.array(z.string()).default([]),
   /** `curator.protectedSkillNames`: protected names (effective source; `skills.protectedSkillNames` is the migration alias). */
   protectedSkillNames: z.array(z.string()).default([]),
-  /** `curator.bootGraceSeconds`: start-up grace before the first automatic pass (E2). */
+  /** `curator.bootGraceSeconds`: declared E2 start-up grace; no runtime reader yet. */
   bootGraceSeconds: z.number().min(0).default(10),
   /** `curator.curatorProvider`: model provider id for the LLM nomination pass (E2). */
   curatorProvider: z.string().default('deepseek-official'),

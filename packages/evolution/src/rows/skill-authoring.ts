@@ -20,6 +20,7 @@ import {
   type SkillAction, type SkillManageRequest, type SkillManageResult,
 } from '../domain/skills/skill-write-service.ts'
 import { UsageService } from '../domain/skills/usage-service.ts'
+import { isJobChildSession } from '../jobs/active-children.ts'
 import type { Actor } from '../kernel/plan.ts'
 import type { ConfigPort } from '../domain/policy/ports.ts'
 import { EvolutionError } from '../shared/errors.ts'
@@ -50,7 +51,7 @@ interface RegisteredToolLike {
 interface ToolRegistryLike { register(tool: RegisteredToolLike): () => void }
 
 /** Canonical `skill_manage` tool output (old fields preserved; `pending` names the staged state). */
-export interface SkillManageToolOutput { ok: boolean; message: string; skills: string[]; pending?: boolean; pending_id?: string; proposal_id?: string }
+export interface SkillManageToolOutput { ok: boolean; message: string; skills: string[]; pending?: boolean; pending_id?: string; proposal_id?: string; warning?: 'CONFIRM_UNAVAILABLE'; warnings?: string[] }
 
 const SKILL_MANAGE_PARAMETERS: Record<string, unknown> = {
   type: 'object',
@@ -82,11 +83,12 @@ const SKILL_MANAGE_OUTPUT_SCHEMA: Record<string, unknown> = {
   properties: {
     ok: { type: 'boolean' }, message: { type: 'string' }, skills: { type: 'array', items: { type: 'string' } },
     pending: { type: 'boolean' }, pending_id: { type: 'string' }, proposal_id: { type: 'string' },
+    warning: { type: 'string' }, warnings: { type: 'array', items: { type: 'string' } },
   },
   required: ['ok', 'message', 'skills'],
 }
 
-const SKILL_MANAGE_DESCRIPTION = 'Manage reusable skills. review returns the library review text (state/usage/quality per skill); list returns names only; create/update take full SKILL.md content; patch applies old_string -> new_string; delete archives to .archive (absorbed_into names an umbrella skill); write_file/remove_file add or remove one support file under references/ or scripts/; pin protects a skill from deletion, background review, and the lifecycle (pin/unpin are never allowed from a background review — foreground and delegated subagents may). Per-action arguments: patch needs name + old_string + new_string and patches SKILL.md unless file_path names a support file (e.g. "references/topic.md"); patch replaces the FIRST occurrence only unless replace_all=true. patch also accepts section: {heading, start?, end?, content} to replace one H2 section content (or an exact sub-block) in place; the heading line is kept for a whole-section edit. write_file needs name + file_path + file_content; remove_file needs name + file_path; create/update need name + content; delete needs name. Protected bundled/hub skills reject any mutation; pinned skills reject deletion and are read-only to the background review. feedback records a negative report for a loaded skill; it may include note (max 20 Unicode characters). Prefer patching an umbrella over creating narrow skills. restructure moves entire body sections (by heading — the leading "## " is optional, the title is matched exactly — or an optional start/end sub-block, via restructure: [{heading, start?, end?, to_file: "references/<topic>.md"}]) into a references/ file and replaces each with a pointer block; citations inside the moved text are rewritten to the new file\'s relative paths. The skill name and directory never change. extract moves a reusable part (exact heading, optional start/end sub-block) into an existing class-level owner. It is ALWAYS two steps: call extract with extract: [{heading, start?, end?, to_skill}] to build and persist a proposal; the result carries proposal_id and nothing is written. Call extract again with that proposal_id to apply it; only the apply step can write (and can enter approval). An empty extract list is refused. Use owner_covers only as an explicit override; owner-gap is reported, never auto-created. Created/edited SKILL.md MUST start with YAML frontmatter (a name/description block), or creation is rejected.'
+const SKILL_MANAGE_DESCRIPTION = 'Manage reusable skills. inspect returns the library summary or the doc and support files of one skill; review returns the library review text (state/usage/quality per skill); list returns names only; create/update take full SKILL.md content; patch applies old_string -> new_string; delete archives to .archive (absorbed_into names an umbrella skill); write_file/remove_file add or remove one support file under references/ or scripts/; pin protects a skill from deletion, background review, and the lifecycle (pin/unpin are never allowed from a background review — foreground and delegated subagents may). Per-action arguments: patch needs name + old_string + new_string and patches SKILL.md unless file_path names a support file (e.g. "references/topic.md"); patch replaces the FIRST occurrence only unless replace_all=true. patch also accepts section: {heading, start?, end?, content} to replace one H2 section content (or an exact sub-block) in place; the heading line is kept for a whole-section edit. write_file needs name + file_path + file_content; remove_file needs name + file_path; create/update need name + content; delete needs name. Protected bundled/hub skills reject any mutation; pinned skills reject deletion and are read-only to the background review. feedback records a negative report for a loaded skill; it may include note (max 20 Unicode characters). Prefer patching an umbrella over creating narrow skills. restructure moves entire body sections (by heading — the leading "## " is optional, the title is matched exactly — or an optional start/end sub-block, via restructure: [{heading, start?, end?, to_file: "references/<topic>.md"}]) into a references/ file and replaces each with a pointer block; citations inside the moved text are rewritten to the new file\'s relative paths. The skill name and directory never change. extract moves a reusable part (exact heading, optional start/end sub-block) into an existing class-level owner. It is ALWAYS two steps: call extract with extract: [{heading, start?, end?, to_skill}] to build and persist a proposal; the result carries proposal_id and nothing is written. Call extract again with that proposal_id to apply it; only the apply step can write (and can enter approval). An empty extract list is refused. Use owner_covers only as an explicit override; owner-gap is reported, never auto-created. Created/edited SKILL.md MUST start with YAML frontmatter (a name/description block), or creation is rejected.'
 
 /** Tool-layer argument checks (shape + per-action required fields from the ONE domain table); typed errors here, semantic rules in the service. */
 export function validateSkillManageArgs(raw: unknown): Record<string, unknown> {
@@ -119,6 +121,8 @@ export function toSkillManageOutput(result: SkillManageResult): SkillManageToolO
     ...(result.pending === true ? { pending: true } : {}),
     ...(proposalId === undefined ? {} : { proposal_id: proposalId }),
     ...(result.pending === true && proposalId !== undefined ? { pending_id: proposalId } : {}),
+    ...(result.warning === undefined ? {} : { warning: result.warning }),
+    ...(result.warnings === undefined ? {} : { warnings: result.warnings }),
   }
 }
 
@@ -201,13 +205,14 @@ export function createSkillManageTool(options: SkillManageToolOptions): Register
     parameters: SKILL_MANAGE_PARAMETERS,
     output: {
       schema: SKILL_MANAGE_OUTPUT_SCHEMA,
-      render: (_args, value) => [{ type: 'text', text: `${value.ok ? 'OK' : 'Error'}: ${value.message}` }],
+      render: (_args, value) => [{ type: 'text', text: `${value.ok ? 'OK' : 'Error'}: ${value.message}${value.warning === undefined ? '' : ` (warning: ${value.warning})`}` }],
     },
     isConcurrencySafe: () => false,
     async execute(rawArgs: unknown, exec: SkillToolExec): Promise<SkillManageToolOutput> {
       const args = validateSkillManageArgs(rawArgs)
       const agent = exec?.agent
       const sessionId = sessionIdOfAgent(agent)
+      if (sessionId !== undefined && isJobChildSession(sessionId)) throw new EvolutionError('PROTECTED', { reason: 'job-child-read-only' })
       const actor: Actor = sessionId === undefined ? { type: 'agent', id: 'tool' } : { type: 'session', id: sessionId }
       const origin = skillToolOrigin(agent, isReviewSession)
       const sessionPolicy = sessionPolicyOf(get, agent?.session)
@@ -258,15 +263,7 @@ function buildToolEvents(host: ReturnType<typeof runtimeOf>, usage: UsageService
   return createToolEvents({
     skillsRoot: host.paths.skillsRoot,
     supportReadToolNames: supportToolNames,
-    readSkill: (skillName) => {
-      const found = rowsReader.readSkill(skillName)
-      if (found === null) return null
-      const hash = host.home.read((reader) => {
-        const row = reader.getPath(`skills/${skillName}/SKILL.md`)
-        return row !== null && !row.deleted && row.kind === 'skill' ? row.contentHash : null
-      })
-      return hash === null ? null : { hash, body: found.content }
-    },
+    readSkill: (skillName) => rowsReader.readSkillForEvidence(skillName),
     readSupport: (skillId, rel) => host.home.read((reader) => {
       const row = reader.getPath(`skills/${skillId}/${rel}`)
       if (row === null || row.deleted || row.kind !== 'support' || row.contentHash === null) return null
@@ -304,7 +301,7 @@ export function apply(ctx: RowContext): void {
   const sessionScoped = host.config.get<unknown>('skills.usage.sessionScoped') === true
   const sessionAudited = createSessionAuditedProbe(get, {
     sessionScoped,
-    probeTools: ['memory', 'skill_manage', 'skill_search', 'skill', 'maintenance_probe', 'merge_stage'],
+    probeTools: ['memory', 'skill_manage', 'skill_search', 'skill'],
     onScopedMiss: () => {
       try {
         host.diagnostics.record('usage', { code: 'usage.scoped-probe-miss' })

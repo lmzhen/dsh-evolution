@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createConfigPort, InMemoryDiagnostics, nowIso, originOf } from '../../src/domain/policy/ports.ts'
+import { createConfigPort, InMemoryDiagnostics } from '../../src/domain/policy/ports.ts'
 
 test('ports: config port reads dotted keys, nested values, defaults and snapshot', () => {
   const cfg = createConfigPort(
@@ -31,13 +31,4 @@ test('ports: diagnostics aggregate count, newest-first snapshot, bounded capacit
   d.record('policy', { code: 'X' })
   assert.equal(d.snapshot().length, 2)
   assert.ok(!d.snapshot().some((e) => e.code === 'SYNC_BUSY'))
-  assert.equal(nowIso(() => 0), '1970-01-01T00:00:00.000Z')
-})
-
-test('ports: origin extraction from plan.meta', () => {
-  assert.equal(originOf({ origin: 'foreground' }), 'foreground')
-  assert.equal(originOf({ origin: 'background_review' }), 'background_review')
-  assert.equal(originOf({}), undefined)
-  assert.equal(originOf(null), undefined)
-  assert.equal(originOf({ origin: 3 }), undefined)
 })

@@ -23,25 +23,24 @@ import * as reviewRow from '../../src/rows/review.ts'
 import * as skillAuthoringRow from '../../src/rows/skill-authoring.ts'
 import { DEFAULT_ENTRY_PREVIEW_CHARS, DEFAULT_MEMORY_PROVIDER_NAME, readEntryPreviewChars, readMemoryProvider } from '../../src/rows/memory.ts'
 import { liveConfigPort } from '../../src/rows/row-kit.ts'
-import { PARAM_CARDS, E3_FIELDS, effectiveValue, isOverridden } from '../../src/client/settings/params.ts'
+import { PARAM_CARDS, effectiveValue, isOverridden } from '../../src/client/settings/params.ts'
 import { ROWS } from '../../src/shared/capabilities.ts'
 import { createConfigPort } from '../../src/domain/policy/ports.ts'
 import {
   WRITE_CONFIG_DEFAULTS, readApprovalSettings, readCitationPolicy, readConfirmSettings, readMaxSkillFileBytes, readProtectedSkillNames,
   readSkillLimits, readSupportFileCharPolicy, readSummaryLimit, readThreatSettings, readFeedbackEnabled,
 } from '../../src/domain/skills/write-shared.ts'
-import { readMemoryLimits, DEFAULT_MEMORY_CHAR_LIMIT, DEFAULT_USER_CHAR_LIMIT, DEFAULT_CONSOLIDATION_FAILURES } from '../../src/domain/memory/memory-model.ts'
+import { readMemoryLimits, DEFAULT_MEMORY_CHAR_LIMIT, DEFAULT_USER_CHAR_LIMIT } from '../../src/domain/memory/memory-model.ts'
 import { CURATOR_DEFAULTS, readCuratorSettings } from '../../src/domain/curator/settings.ts'
 import { readReferenceRewritePolicy } from '../../src/domain/curator/consolidate.ts'
 import { MERGE_CONFIG_DEFAULTS, readMergeConfig } from '../../src/domain/merge/config.ts'
 import { MAINTENANCE_DEFAULTS, readMaintenanceSettings } from '../../src/domain/ops/maintenance.ts'
-import { ApprovalService } from '../../src/domain/ops/approval.ts'
 import { REVIEW_DEFAULTS } from '../../src/domain/review/model.ts'
 import { resolveReviewSettings } from '../../src/domain/review/service.ts'
 import { analyzerSwitches } from '../../src/domain/review/analyzers.ts'
 import { DEFAULT_HEALTH_THRESHOLDS } from '../../src/domain/skills/health/health-model.ts'
 import { DEFAULT_MAX_PLANS, DEFAULT_WEIGHTS } from '../../src/domain/skills/replay.ts'
-import { FEEDBACK_WARN_THRESHOLD } from '../../src/domain/skills/feedback-service.ts'
+import { FEEDBACK_WARN_THRESHOLD } from '../../src/domain/skills/health/health-model.ts'
 
 type RowId = 'evolution-approval' | 'merge' | 'skill-authoring' | 'curator' | 'maintenance' | 'review' | 'memory'
 const ROW_IDS: readonly RowId[] = ['evolution-approval', 'merge', 'skill-authoring', 'curator', 'maintenance', 'review', 'memory']
@@ -188,7 +187,7 @@ test('volatileForm projection exposes exactly the 44 E3 fields across the 7 name
   }
   assert.equal(total, 44)
   assert.equal(new Set(seen).size, 44)
-  assert.deepEqual([...seen].sort(), E3_FIELDS.map((field) => field.id).sort())
+  assert.deepEqual([...seen].sort(), PARAM_CARDS.flatMap(card => card.fields).map((field) => field.id).sort())
   assert.deepEqual(E3_DEFAULTS['evolution-approval'] && Object.keys(E3_DEFAULTS['evolution-approval']), ['enabled', 'pendingTtlMs', 'approvalConfirm'])
 })
 
@@ -295,7 +294,7 @@ test('E3 schema defaults equal the domain reader defaults', () => {
   assert.equal(memoryDefaults.addDatePrefix, E3_DEFAULTS.memory.addDatePrefix)
   assert.equal(E3_DEFAULTS.memory.memoryTokens, Math.round(DEFAULT_MEMORY_CHAR_LIMIT / 2.75))
   assert.equal(E3_DEFAULTS.memory.userTokens, Math.round(DEFAULT_USER_CHAR_LIMIT / 2.75))
-  assert.equal(E3_DEFAULTS.memory.maxConsolidationFailures, DEFAULT_CONSOLIDATION_FAILURES)
+  assert.equal(E3_DEFAULTS.memory.maxConsolidationFailures, 3)
   assert.equal(E3_DEFAULTS.memory.entryPreviewChars, DEFAULT_ENTRY_PREVIEW_CHARS)
   assert.equal(readEntryPreviewChars(createConfigPort({})), DEFAULT_ENTRY_PREVIEW_CHARS)
   assert.deepEqual(readMemoryProvider(createConfigPort({})), { providerName: DEFAULT_MEMORY_PROVIDER_NAME, provider: '' })
@@ -529,13 +528,8 @@ test('liveConfigPort + createConfigPort feed live row config to domain readers u
   assert.equal(live.get('evolution-approval.unsetField'), undefined)
   assert.equal(live.get('unknown-row.key'), undefined)
 
-  // Approval: live gate + legacy `timeout` -> `ask` mapping on the real service view.
+  // Approval: live gate (the retired ApprovalService facade no longer exposes settings()).
   assert.deepEqual(readApprovalSettings(port), { enabled: true, stageForeground: false })
-  const approvalView = new ApprovalService({ config: port } as never, { now: () => 1_000 }).settings()
-  assert.deepEqual(approvalView, { enabled: true, stageForeground: false, pendingTtlMs: 5_000, approvalConfirm: 'ask' })
-  const legacyView = new ApprovalService({ config: createConfigPort({ 'evolution-approval': { approvalConfirm: 'timeout' } }) } as never, { now: () => 1_000 }).settings()
-  assert.equal(legacyView.approvalConfirm, 'ask')
-  assert.equal(legacyView.pendingTtlMs, 0)
 
   // merge + maintenance.
   assert.deepEqual(readMergeConfig(port), { approval: true, skippedTtlDays: 7, runTimeoutMinutes: 30, pairTimeoutMinutes: 9 })

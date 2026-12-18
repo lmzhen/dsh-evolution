@@ -5,9 +5,10 @@
  * cosine + Jaccard), shared support references, explicit cross-mentions (umbrella relations)
  * and usage/archive/protection signals. No model, no vendor engine, no IO.
  */
-import { scanSupportRefs } from '../skills/reference-index.ts'
+import { scanSupportRefs } from '../../shared/references.ts'
 import { readSkillDoc } from '../skills/skill-doc.ts'
-import { pairKey, rowIdOf } from './identity.ts'
+import { pairKey, rowIdOf } from '../../diagnosis/merge-scan.ts'
+import { mentionsName as e2MentionsName, tokenize as e2Tokenize } from '../../diagnosis/merge-scan.ts'
 
 export interface MergeSkillUsage {
   useCount?: number
@@ -69,18 +70,9 @@ export interface PairFeatures {
   usage: { a: number; b: number }
 }
 
-const STOPWORDS = new Set(
-  'the and for with in on by from use when see this is are be or as at it its that an their every only then into than not to of a do does can may must should will would you your we our they them has have had was were which who whom what how all any each other some such no nor too very just also more most'.split(' '),
-)
-
 /** Generic word tokens (Unicode letters/digits; hyphen/slash split names and paths). */
 export function tokenize(text: string): string[] {
-  const out: string[] = []
-  for (const match of text.toLowerCase().matchAll(/[\p{L}\p{N}]+/gu)) {
-    const token = match[0]
-    if (token.length > 1 && !STOPWORDS.has(token)) out.push(token)
-  }
-  return out
+  return e2Tokenize(text)
 }
 
 function uniqSorted(values: Iterable<string>): string[] {
@@ -188,14 +180,9 @@ function jaccard(aTokens: readonly string[], bTokens: readonly string[]): number
   return inter / (a.size + b.size - inter)
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
 /** Whether `text` mentions the skill name `name` as a whole hyphen-boundary token. */
 export function mentionsName(text: string, name: string): boolean {
-  const pattern = new RegExp(`(^|[^a-z0-9-])${escapeRegExp(name.toLowerCase())}($|[^a-z0-9-])`)
-  return pattern.test(text.toLowerCase())
+  return e2MentionsName(text, name)
 }
 
 function searchableText(f: SkillFeatures): string {

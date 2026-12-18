@@ -62,8 +62,7 @@ test('confirm: auto skips the port entirely; ask returns confirmed/declined; dis
   const port: ConfirmPort = { ask: async () => { asked += 1; return 'confirmed' } }
   // auto never reaches the port
   const auto = await resolveConfirm({ settings: { mode: 'auto', timeoutSeconds: 30, origin: 'foreground' }, action: 'create', skillId: 'alpha', port })
-  assert.equal(auto.proceed, true)
-  assert.equal(auto.outcome, 'skipped')
+  assert.equal(auto.warning, null)
   assert.equal(asked, 0)
 
   // confirmed: real answer select includes the confirm label; prompt routed to the live agent
@@ -75,10 +74,7 @@ test('confirm: auto skips the port entirely; ask returns confirmed/declined; dis
     assert.equal(seenCall !== undefined, true)
     return await resolveConfirm({ settings: { mode: 'ask', timeoutSeconds: 42, origin: 'foreground' }, action: 'create', skillId: 'alpha', port: asDomainPort(confirmedPort) })
   })
-  assert.equal(res.proceed, true)
-  assert.equal(res.outcome, 'confirmed')
   assert.equal(res.warning, null)
-  assert.equal(res.audit.confirmed, true)
   assert.equal(q.calls.length, 1)
   assert.equal(q.calls[0]!.request.agent, AGENT)
   assert.equal(q.calls[0]!.request.questions[0]!.id, CONFIRM_QUESTION_ID)
@@ -167,18 +163,13 @@ test('confirm: timeout mode enforces its own deadline, aborts the prompt signal 
 })
 
 test('confirm: unavailable paths proceed with CONFIRM_UNAVAILABLE warning; CALLER_NOT_LIVE retries the live root; warn-once', async () => {
-  // no userQuestions service → unavailable; composition proceeds + CONFIRM_UNAVAILABLE + audit confirmed:false
-  const warnings: string[] = []
+  // no userQuestions service → unavailable; composition proceeds with CONFIRM_UNAVAILABLE
   const diagnostics: Array<{ area: string; event: { code: string; detail?: string } }> = []
-  const noService = createPlatformConfirmPort({ warn: (m) => warnings.push(m), diagnostics: { record: (area, event) => diagnostics.push({ area, event }) } })
+  const noService = createPlatformConfirmPort({ diagnostics: { record: (area, event) => diagnostics.push({ area, event }) } })
   const res = await runWithConfirmCall({ agent: AGENT, sessionId: 'session-1' }, () => resolveConfirm({ settings: { mode: 'ask', timeoutSeconds: 30, origin: 'foreground' }, action: 'create', skillId: 'alpha', port: asDomainPort(noService) }))
-  assert.equal(res.proceed, true)
-  assert.equal(res.outcome, 'unavailable')
   assert.equal(res.warning, 'CONFIRM_UNAVAILABLE')
-  assert.equal(res.audit.confirmed, false)
   // threshold: warn-once latch across repeated unavailable calls
   await noService.ask({ action: 'create', skillId: 'beta', mode: 'ask', timeoutSeconds: 30 })
-  assert.equal(warnings.length, 1)
   assert.equal(diagnostics.filter((d) => d.area === 'confirm' && d.event.code === 'confirm.unavailable').length, 1)
 
   // no call context at all (command/background path) → unavailable, prompt never called

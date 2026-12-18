@@ -8,9 +8,9 @@ import { test } from 'node:test'
 import {
   advanceReview, cadenceSummary, createDebtBook, consumeDue, emptyState, kindOfDebt, markCompletion, markDueWarned, mergeDue, normalizeReviewState,
   noticeAfter, planDelivery, REVIEW_DEFAULTS, rollbackCompletion, setNotice, shouldCompletionReview, shouldCompletionReview as completionReview,
-  splitScheduledDebt, type DebtBook, type SignalConfig, type TurnSignals,
+  type DebtBook, type SignalConfig, type TurnSignals,
 } from '../../src/domain/review/model.ts'
-import { REVIEW_PROMPTS, reviewPrompt } from '../../src/domain/review/prompts.ts'
+import { REVIEW_PROMPTS, reviewPrompt } from '../../src/shared/review-prompts.ts'
 import { reviewResultRef, reviewArtifactId, reviewStateKey } from '../../src/domain/review/report.ts'
 import { parseCuratorNominations } from '../../src/domain/curator/report.ts'
 import { sha256Hex } from '../../src/shared/content.ts'
@@ -105,10 +105,7 @@ test('notice window: only review prompts occupy it; result notices and foreign m
   assert.equal(noticeAfter(undefined, { kind: 'discarded', message: reviewPromptNotice }).settled, true, 'a discard with no record still settles the window')
 })
 
-test('splitScheduledDebt splits scheduled vs failed domains; kindOfDebt reports combined', () => {
-  const split = splitScheduledDebt({ memory: true, skill: true }, { memory: true, skill: false })
-  assert.deepEqual(split.scheduled, { memory: true, skill: false })
-  assert.deepEqual(split.failed, { memory: false, skill: true })
+test('kindOfDebt reports combined/skill/null', () => {
   assert.equal(kindOfDebt({ memory: true, skill: true }), 'combined')
   assert.equal(kindOfDebt({ memory: false, skill: true }), 'skill')
   assert.equal(kindOfDebt({ memory: false, skill: false }), null)

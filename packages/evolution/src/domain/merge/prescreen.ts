@@ -19,8 +19,6 @@ import type { MergeCandidate } from './types.ts'
 export const DEFAULT_MAX_CANDIDATES = 20
 export const MAX_CANDIDATES = 20
 
-export type { MergeCandidate } from './types.ts'
-
 export interface PrescreenOptions {
   maxCandidates?: number
 }
@@ -177,29 +175,6 @@ export function eligibilityOf(skills: readonly MergeSkillInput[]): Map<string, A
   const out = new Map<string, AdmissionDecision>()
   for (const skill of skills) out.set(skill.name, admissionDecision(admissionOfSignals(skill.signals)))
   return out
-}
-
-export interface SelectionPair {
-  pairKey: string
-  a: string
-  b: string
-  reason?: string
-}
-
-/** The batch selection shape: candidates/skipped are filtered, reportOnly is untouched. */
-export interface SelectionInput {
-  candidates: readonly MergeCandidate[]
-  skipped: readonly SelectionPair[]
-  reportOnly: readonly unknown[]
-}
-
-/**
- * Filter candidates and skipped pairs through one eligibility predicate (old `filterSelection`
- * semantics + protectionUnknown fail-closed); reportOnly rows are never rewritten.
- */
-export function filterSelection<T extends SelectionInput>(selection: T, isEligible: (name: string) => boolean): T {
-  const keep = (item: { a: string; b: string }): boolean => isEligible(item.a) && isEligible(item.b)
-  return { ...selection, candidates: selection.candidates.filter(keep), skipped: selection.skipped.filter(keep) }
 }
 
 export interface CandidateSelection {

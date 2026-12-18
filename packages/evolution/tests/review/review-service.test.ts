@@ -75,7 +75,6 @@ test('aux cadence: a fired threshold latches debt at the completed boundary, per
     assert.equal(run.report.execution.report?.summary, 'ok')
     state = review.state(SESSION)
     assert.equal(state.pendingDebt, undefined)
-    assert.deepEqual(review.debtBook(SESSION).owed, { memory: false, skill: false })
     // DB: run row, artifact, event, meta.
     const runRow = f.home.read((reader) => reader.getRun(run.runId))
     assert.equal(runRow?.status, 'succeeded')
@@ -148,7 +147,6 @@ test('completion review failure does not consume the one-shot (RT-15): failed ru
     assert.equal(failed.ok, false)
     assert.equal(failed.status, 'failed')
     assert.equal(failed.event, 'review.failed')
-    assert.equal(failing.debtBook(SESSION).completionFired, false, 'the failed completion review rolled its one-shot back')
     const runRow = f.home.read((reader) => reader.getRun(failed.runId))
     assert.equal(runRow?.status, 'failed')
     const events = f.home.read((reader) => reader.listEvents({ types: ['review.failed'] }))
@@ -222,7 +220,6 @@ test('notice window: the turn that claims the delivered review prompt settles th
     const settled = await review.turnEnd({ sessionId: SESSION, turn: 2, signals: signals(9) })
     assert.equal(settled.plan, null, 'the turn that ran our review prompt does not fire another')
     assert.equal(review.state(SESSION).turnsSinceSkill, 0, 'the counting window restarted')
-    assert.equal(review.debtBook(SESSION).notice, undefined)
     // A discarded notice settles immediately as well.
     await review.noticeEvent(SESSION, { kind: 'inserted', message: { id: 'm2', source: { kind: 'evolution-review', form: 'notice', summary: 'auto-review:skill' } } })
     const discarded = await review.noticeEvent(SESSION, { kind: 'discarded', message: { id: 'm2', source: { kind: 'evolution-review', form: 'notice', summary: 'auto-review:skill' } } })

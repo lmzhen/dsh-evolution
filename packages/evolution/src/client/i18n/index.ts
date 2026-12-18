@@ -36,9 +36,6 @@ export type MessageKey = keyof typeof CATALOG
 export type Translate = (key: MessageKey, params?: MessageParams) => string
 
 const TABLE: Readonly<Record<string, Localized>> = CATALOG
-/** Every key in the catalog, for the dead-key test. */
-export const MESSAGE_KEYS: readonly string[] = Object.keys(TABLE)
-
 /** Fill `{name}` placeholders; an unmatched placeholder stays visible (a missing value is a bug to see). */
 export function fillTemplate(text: string, params?: MessageParams): string {
   if (params === undefined) return text
