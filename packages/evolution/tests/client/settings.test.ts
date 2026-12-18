@@ -28,7 +28,7 @@ test('settings: seven row cards cover the 44 E3 fields with the C2 distribution'
   assert.equal(E3_FIELDS.length, 44)
   const controls = { number: 0, switch: 0, select: 0, text: 0 }
   for (const field of E3_FIELDS) controls[field.control] += 1
-  assert.deepEqual(controls, { number: 27, switch: 11, select: 6, text: 0 })
+  assert.deepEqual(controls, { number: 27, switch: 10, select: 7, text: 0 })
   assert.equal(new Set(E3_FIELDS.map(field => field.id)).size, 44, 'canonical field ids are unique')
   assert.equal(new Set(E3_FIELDS.map(field => field.copyKey)).size, 44, 'copy keys are unique')
   // Old settings namespaces per card (for the legacy note and the migration mapping).

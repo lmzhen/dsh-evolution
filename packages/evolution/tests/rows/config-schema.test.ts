@@ -130,7 +130,7 @@ const E3_DEFAULTS: Record<RowId, Record<string, unknown>> = {
   maintenance: { maintainHandoffOnSettle: false },
   review: {
     reviewSkillInterval: 10, reviewMemoryInterval: 10, skillReviewTrigger: 'cadence', skillReviewCompletionMinToolCalls: 20,
-    reviewEnabled: true, reviewMode: 'aux', reviewWakeInject: true, reviewNotice: true,
+    reviewEnabled: true, reviewMode: 'aux', reviewWakeInject: true, reviewNotice: 'errors',
   },
   memory: { memoryChars: 2_200, userChars: 1_375, memoryTokens: 800, userTokens: 500, addDatePrefix: false, maxConsolidationFailures: 3, entryPreviewChars: 200 },
 }
@@ -488,7 +488,7 @@ test('liveConfigPort + createConfigPort feed live row config to domain readers u
     } } },
     { options: { id: 'review', config: {
       reviewSkillInterval: 3, reviewMemoryInterval: 4, skillReviewTrigger: 'both', skillReviewCompletionMinToolCalls: 7, reviewEnabled: false,
-      reviewMode: 'inject', reviewWakeInject: false, reviewNotice: false, reviewTimeoutMs: 1_111, reviewMaxRounds: 5, reviewMaxToolCalls: 6,
+    reviewMode: 'inject', reviewWakeInject: false, reviewNotice: 'off', reviewTimeoutMs: 1_111, reviewMaxRounds: 5, reviewMaxToolCalls: 6,
       sessionScoped: true,
       analyzers: {
         threat: { enabled: false, maxScanChars: 1_234, threatExemptLabels: ['docs'] },
@@ -569,7 +569,7 @@ test('liveConfigPort + createConfigPort feed live row config to domain readers u
   assert.equal(review.skillReviewTrigger, 'both')
   assert.equal(review.skillReviewCompletionMinToolCalls, 7)
   assert.equal(review.reviewWakeInject, false)
-  assert.equal(review.reviewNotice, false)
+    assert.equal(review.reviewNotice, 'off')
   assert.equal(review.sessionScoped, true)
   // Substantive thresholds are deployment constants in the 1.0 service (not read from row config).
   assert.equal(review.substantiveMinToolCalls, REVIEW_DEFAULTS.substantiveMinToolCalls)

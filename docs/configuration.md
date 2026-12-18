@@ -95,6 +95,8 @@
 | `reviewNotice` | `review.reviewNotice` | E3 | live |
 | `reviewTimeoutMs` | `review.reviewTimeoutMs` | E2 | none |
 
+`review.reviewNotice` 为三态：`errors`（默认，仅注入未完成结果，不注入 `completed`）、`all`（全注入，包含 `completed`）、`off`（关闭结果通知）；设置页与 `reviewMode`（运行位置）在同一张「审查」卡。
+
 #### write-caps
 
 | 旧 id | 1.0 key | tier | applies |

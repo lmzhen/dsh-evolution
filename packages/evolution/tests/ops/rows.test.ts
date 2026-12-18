@@ -256,3 +256,37 @@ test('rows/review: completed turn inject-mode cadence auto-injects prompt via li
     assert.ok((injected[0]?.content?.[0]?.text ?? '').length > 0)
   } finally { await f.close() }
 })
+
+test('rows/review: aux result notices suppress completed by default and inject all when configured', async () => {
+  const f = await makeFixture({ config: { review: { reviewEnabled: true, reviewMode: 'aux', reviewMemoryInterval: 1, reviewSkillInterval: 1000, substantiveMinToolCalls: 1, substantiveMinUserChars: 1, substantiveMinAgentChars: 1, skillReviewTrigger: 'cadence', reviewNotice: 'errors', reviewWakeInject: false } } })
+  try {
+    const h = harnessOf(runtimeHostOf(f))
+    applyReview(h.ctx)
+    const injected: Array<{ content?: Array<{ text?: string }> }> = []
+    const agent = { inject: (message: { content?: Array<{ text?: string }> }) => { injected.push(message) }, model: { current: () => ({ provider: 'mock', model: 'mock' }) } }
+    const llm = { async *stream() { yield { type: 'tool-call-delta', index: 0, id: 'done-1', name: 'review_done', argumentsDelta: JSON.stringify({ summary: 'nothing durable', memoryChanged: false, skillsChanged: [], unresolved: [] }) } } }
+    h.provided.set('agents', { get: (id: string) => id === 'sess-auto' ? agent : undefined })
+    h.provided.set('llm', llm)
+    h.provided.set('tools', { getAll: () => [], execute: async () => ({ results: [] }) })
+    const emit = (event: unknown): void => { for (const listener of [...h.listeners]) listener({ id: 'sess-auto' }, event) }
+    const waitFor = async (predicate: () => boolean): Promise<void> => { const deadline = Date.now() + 3000; while (!predicate() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20)) }
+    emit({ type: 'turn/start', data: { turn: 1 } })
+    emit({ type: 'tool/call', data: { name: 'memory' } })
+    emit({ type: 'tool/call', data: { name: 'memory' } })
+    emit({ type: 'tool/call', data: { name: 'memory' } })
+    emit({ type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } })
+    await waitFor(() => f.home.read((reader) => reader.getMeta('review.last')) !== null)
+    assert.ok(f.home.read((reader) => reader.getMeta('review.last')) !== null, 'first aux review ran')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    assert.equal(injected.length, 0, 'completed notice is suppressed in default errors-only mode')
+    f.config.review = { ...(f.config.review as Record<string, unknown>), reviewNotice: 'all' }
+    emit({ type: 'turn/start', data: { turn: 2 } })
+    emit({ type: 'tool/call', data: { name: 'memory' } })
+    emit({ type: 'tool/call', data: { name: 'memory' } })
+    emit({ type: 'tool/call', data: { name: 'memory' } })
+    emit({ type: 'turn/end', data: { turn: 2, reason: { kind: 'completed' } } })
+    await waitFor(() => injected.length === 1)
+    assert.equal(injected.length, 1)
+    assert.match(injected[0]?.content?.[0]?.text ?? '', /self-improvement review finished \(memory\): completed\./)
+  } finally { await f.close() }
+})

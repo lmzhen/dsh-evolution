@@ -150,10 +150,10 @@ export const reviewConfig = z.object({
   reviewEnabled: z.boolean().default(true).volatile(),
   /** `review.reviewMode`: `aux` frozen-prefix in-process; `inject` parent-session compatibility mode. */
   reviewMode: z.union([z.const('inject'), z.const('aux')]).default('aux').volatile(),
+  /** `review.reviewNotice`: result notice mode for aux reviews (errors-only by default). */
+  reviewNotice: z.union([z.const('errors'), z.const('all'), z.const('off')]).default('errors').volatile(),
   /** `review.reviewWakeInject`: inject a wake message for a pending notice. */
   reviewWakeInject: z.boolean().default(true).volatile(),
-  /** `review.reviewNotice`: announce review delivery. */
-  reviewNotice: z.boolean().default(true).volatile(),
   /** `review.reviewTimeoutMs`: one review execution budget. */
   reviewTimeoutMs: z.number().min(1).max(2_147_483_647).default(300_000),
   /** `review.reviewMaxRounds`: tool rounds per review execution. */

@@ -2,7 +2,7 @@
 
 DeepSeek Harness 的 Evolution 1.0 **完整安装 bundle**：`@lmzhen/dsh-evolution` 运行时 + 10 个能力行 + 客户端工作台（共 **12 装载行**，1 个 bare root）。默认安装选本包。
 
-> 当前发布版本：0.71.0（2026-12-19 发布；npm latest=0.71.0；GitHub Actions OIDC/provenance）。与 `@lmzhen/dsh-evolution-host` 互斥：先卸 `all` 再装 `host`。
+> 当前发布版本：0.71.1（2026-12-19 发布；npm latest=0.71.1；GitHub Actions OIDC/provenance）。与 `@lmzhen/dsh-evolution-host` 互斥：先卸 `all` 再装 `host`。
 
 ## 安装
 
@@ -47,4 +47,3 @@ MIT
 ## 安装提示
 
 - 若 `dsh plugin add` 输出 `[WARN] Issues with peer dependencies found` / `missing peer @deepseek-ai/cordis`：这是 DSH profile（`autoInstallPeers: false`）与平台包 `@deepseek-ai/dsh-atomic-write`/`@deepseek-ai/dsh-error` 的 `@deepseek-ai/cordis ~4.2.0` peer 的既有平台现象（1.0.0 与旧 0.69.1 安装日志同样出现），不影响启动/运行/迁移；运行 `pnpm peers check` 可见详情。
-

@@ -59,8 +59,8 @@
         "ci-release"
       ],
       "status": "implemented",
-      "maturity": "implemented (G4): scripts/expiry-registry.json (migrator 0.72.0, legacy-0.69 window 0.71.0 reminder, PTC review platform-exception 0.72.0; zero waivers) + verify-expiry.mjs single evaluator",
-      "purpose": "single expiry registry: waivers=0 at 0.71.0, migrator sunset 0.72.0, legacy-data-window, compat-package evidence, platform-exception; no second expiry registry",
+      "maturity": "implemented (G4): scripts/expiry-registry.json (migrator 0.72.0, legacy-0.69 window 0.71.1 reminder, PTC review platform-exception 0.72.0; zero waivers) + verify-expiry.mjs single evaluator",
+      "purpose": "single expiry registry: waivers=0 at 0.71.1, migrator sunset 0.72.0, legacy-data-window, compat-package evidence, platform-exception; no second expiry registry",
       "pendingReason": null
     },
     {
@@ -111,7 +111,7 @@
       ],
       "status": "implemented",
       "maturity": "implemented (G08): real release-artifact closure runner over the prepare-release dist (3 tarballs + manifest.json + publish-order.json); PASS on a post-DCR dist (ec262235a/bdc58406d incl. dsh-error dep); the pre-DCR d648 dist correctly FAILS (TARBALL_EXPORTS + TARBALL_PATCH_ROWS); no dist/manifest => CANNOT-DECIDE exit 2 (pre-release never PASS)",
-      "purpose": "release artifacts closure: exactly 3 tarballs (@lmzhen/dsh-evolution / -all / -host 0.71.0, no old 19 packages/tarballs); manifest schema/scope/version/platformLine/audit.violations=0/publishOrder; publish-order.json order; per tarball: sha256+size match manifest, tar listing (no dirs/dupes/forbidden payload, file count; all/host exactly 12 files), extracted package.json name/version/engines.dsh/engines.node/repository.directory/exports/files/deps (no workspace:/old family names; bundles pin @lmzhen/dsh-evolution 0.71.0), 8 locale JSONs valid, base dsh.client+lib/client.js __ModuleLoader__ envelope+14 export targets, all 12 rows/bare root 1 vs host 8 rows/bare root 0 from cordis.patch.yml; optional --evidence binds release-evidence packages to the manifest",
+      "purpose": "release artifacts closure: exactly 3 tarballs (@lmzhen/dsh-evolution / -all / -host 0.71.1, no old 19 packages/tarballs); manifest schema/scope/version/platformLine/audit.violations=0/publishOrder; publish-order.json order; per tarball: sha256+size match manifest, tar listing (no dirs/dupes/forbidden payload, file count; all/host exactly 12 files), extracted package.json name/version/engines.dsh/engines.node/repository.directory/exports/files/deps (no workspace:/old family names; bundles pin @lmzhen/dsh-evolution 0.71.1), 8 locale JSONs valid, base dsh.client+lib/client.js __ModuleLoader__ envelope+14 export targets, all 12 rows/bare root 1 vs host 8 rows/bare root 0 from cordis.patch.yml; optional --evidence binds release-evidence packages to the manifest",
       "pendingReason": "release phase (G6): needs the tag-CI dist (3 tarballs + manifest.json + publish-order.json) or --dist <dir> (post-DCR dist passes; pre-DCR d648 fails); with no dist artifacts the runner exits 2 (CANNOT-DECIDE/PENDING), never PASS"
     },
     {
@@ -123,7 +123,7 @@
       ],
       "status": "implemented",
       "maturity": "implemented (G09): post-publish runner comparing registry tarball bytes with the packed dist (sha256/size + dist.integrity/shasum) and validating fresh-profile evidence (source=registry/freshHome/all 12 rows/host 8 rows/hostLoadsClient=false); no --registry-url/--registry-dir or unpublished => CANNOT-DECIDE exit 2; partial publish/byte mismatch/missing rows/host loads client => FAIL exit 1",
-      "purpose": "registry bytes = packed bytes (exactly 3 packages @lmzhen/dsh-evolution/-all/-host at --version, default 0.71.0; sha256 + byte size + dist.integrity/shasum); fresh registry profile installs 3 packages into a fresh home (never an old home/state): all bundle 12 rows/1 bare root/loads client, host bundle 8 rows/0 bare root/does not load client; --registry-dir local npm-layout fixture or --registry-url live registry (10s timeout), --fresh-evidence <json> (default <dist>/fresh-profile.json)",
+      "purpose": "registry bytes = packed bytes (exactly 3 packages @lmzhen/dsh-evolution/-all/-host at --version, default 0.71.1; sha256 + byte size + dist.integrity/shasum); fresh registry profile installs 3 packages into a fresh home (never an old home/state): all bundle 12 rows/1 bare root/loads client, host bundle 8 rows/0 bare root/does not load client; --registry-dir local npm-layout fixture or --registry-url live registry (10s timeout), --fresh-evidence <json> (default <dist>/fresh-profile.json)",
       "pendingReason": "release phase (G6): needs the 3 packages published to the registry (pass --registry-url or --registry-dir) plus fresh-profile install evidence (--fresh-evidence); pre-release the runner exits 2 (CANNOT-DECIDE/PENDING), never PASS"
     },
     {
@@ -134,9 +134,9 @@
         "ci-release"
       ],
       "status": "implemented",
-      "maturity": "implemented (G10): git tag-peel runner binding v0.71.0 to the measured commit via review-receipt.json (tree) + host-readings.json (commit); tag/receipt/readings missing or non-git tree => CANNOT-DECIDE exit 2; source/non-evidence diff, measured not ancestor, tag=measured, receipt tree/tag mismatch => FAIL exit 1",
+      "maturity": "implemented (G10): git tag-peel runner binding v0.71.1 to the measured commit via review-receipt.json (tree) + host-readings.json (commit); tag/receipt/readings missing or non-git tree => CANNOT-DECIDE exit 2; source/non-evidence diff, measured not ancestor, tag=measured, receipt tree/tag mismatch => FAIL exit 1",
       "purpose": "tag binds to the measured commit: tag peel -> commit (annotated/lightweight recorded); readings.commit = measured commit (40-hex, in repo); receipt.tree = measured commit tree; measured is an ancestor of tag commit and tag commit != measured (evidence commit after measurement); git diff measured..tag only review-receipt.json/host-readings.json/release-evidence-rehearsal.json at root or dist/evidence/.release-evidence/release-evidence; optional receipt/readings tag fields must equal --tag",
-      "pendingReason": "release phase (G6): needs the v0.71.0 tag + measured-commit evidence (review-receipt.json / host-readings.json, --receipt/--readings or <dist> defaults); without a tag or receipt the runner exits 2 (CANNOT-DECIDE/PENDING), never PASS"
+      "pendingReason": "release phase (G6): needs the v0.71.1 tag + measured-commit evidence (review-receipt.json / host-readings.json, --receipt/--readings or <dist> defaults); without a tag or receipt the runner exits 2 (CANNOT-DECIDE/PENDING), never PASS"
     },
     {
       "id": "G11",

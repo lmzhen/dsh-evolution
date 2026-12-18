@@ -136,6 +136,13 @@ export function apply(ctx: RowContext): void {
           ports,
         })
         if (!run.ok) { const failed = run as { code?: string; detail?: string }; host.diagnostics.record('review', { code: 'aux-review-failed', detail: `${failed.code ?? 'ERROR'}: ${failed.detail ?? ''}` }) }
+        if ('execution' in run) {
+          const settings = review.settings()
+          if (settings.reviewNotice === 'all' || (settings.reviewNotice === 'errors' && run.status !== 'completed')) {
+            const message = { id: crypto.randomUUID(), role: 'user', content: [{ type: 'text', text: `self-improvement review finished (${run.kind}): ${run.status}.` }], source: { kind: 'evolution-review', form: 'notice', summary: 'self-improvement review' } }
+            try { const followup = (agent as { followup?: (message: unknown) => void } | undefined)?.followup; if (settings.reviewWakeInject && typeof followup === 'function') followup(message); else agent?.inject?.(message) } catch { /* advisory */ }
+          }
+        }
       } catch { /* advisory */ }
       return
     }

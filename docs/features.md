@@ -153,7 +153,7 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 | 完成通道 | `skillReviewTrigger=completion` 或 `both`；阈值 20 次累计原生工具调用（`skillReviewCompletionMinToolCalls`） | 累计所有完成回合的工具调用；同一完成边界不重复投递；`cadence` 默认不启用完成通道 |
 | 并发与债务 | 最多 8 个复盘在飞；超出保留债务到下一个完成边界 | 债务/计数持久化在 `review.state:<sessionId>` meta；重启可续 |
 | 执行预算 | 超时 300s、最多 12 轮、50 次工具调用（`review.reviewTimeoutMs`/`reviewMaxRounds`/`reviewMaxToolCalls`） | `aux` 执行器 in-process、冻结父前缀、不追加父会话；失败/超时回滚 completion one-shot，下一边界重试 |
-| 通知窗口 | 自动 review 的 notice 投递 | 经 live agent.inject 投递 notice 并记录 inserted/claimed；无会话/无 inject 端口时不伪造投递；旧 `reviewNotice`/`reviewWakeInject` 字段无 runtime 读取 |
+| 通知窗口 | 自动 review 的 notice 投递 | 经 live agent.inject/followup 投递 notice 并记录 inserted/claimed；无会话/无端口时不伪造投递。`reviewNotice` 控制 aux 结果通知：默认 `errors` 只注入未完成结果（partial/failed/aborted/timeout），`completed` 默认不注入；`all`（全注入）才注入 completed；`off` 完全关闭。`reviewWakeInject` 控制延后通知的投递方式 |
 
 **分析器（只读）**：threat（写入与内容扫描）、feedback（负反馈聚合与质量阈值）、quality（六因子）、citations（引用解析）、health（结构健康）、learningGraph（`/graph` 数据源）、replay（计划比较）、activity（`review.activity.enabled`，记录/回填）。`review.view` 聚合 findings/quality/warnings；`review.analyze()` 返回完整报告。
 
@@ -365,4 +365,3 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 ## 错误速查
 
 所有命令错误渲染为 `[CODE] {json params}`；路由错误为 `{ok:false,error:{code,params}}`；工具失败抛 typed 错误对象并带 `code`。完整分组、旧码映射与 Stale/Confirm 语义见 [errors.md](errors.md)。
-

@@ -75,12 +75,20 @@ export interface ReviewSettings {
   skillReviewTrigger: 'cadence' | 'completion' | 'both'
   skillReviewCompletionMinToolCalls: number
   reviewWakeInject: boolean
-  reviewNotice: boolean
+  reviewNotice: ReviewNoticeMode
   sessionScoped: boolean
   /** Substantive-turn thresholds (policy snapshot in 0.69.1; deployment constants in 1.0). */
   substantiveMinToolCalls: number
   substantiveMinUserChars: number
   substantiveMinAgentChars: number
+}
+
+/** How result notices enter the parent conversation: only non-completed outcomes, all outcomes, or none. */
+export type ReviewNoticeMode = 'errors' | 'all' | 'off'
+
+/** Whether one finished aux review result notice should be delivered. */
+export function reviewNoticeAllowed(mode: ReviewNoticeMode, status: string): boolean {
+  return mode === 'all' || (mode === 'errors' && status !== 'completed')
 }
 
 /** One delivered review prompt that has not settled yet (queue-backed window). */

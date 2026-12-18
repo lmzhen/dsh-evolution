@@ -118,8 +118,8 @@ export const PARAM_CARDS: readonly ParamCard[] = [
       f('review.skillReviewCompletionMinToolCalls', 'skillReviewCompletionMinToolCalls', 'skillReviewCompletionMinToolCalls', 'review', 'number', { unit: '次' }),
       f('review.reviewEnabled', 'reviewEnabled', 'reviewEnabled', 'review', 'switch'),
       f('review.reviewMode', 'reviewMode', 'reviewMode', 'review', 'select', { values: ['aux', 'inject'], valueCopyKey: 'reviewMode' }),
+      f('review.reviewNotice', 'reviewNotice', 'reviewNotice', 'review', 'select', { values: ['errors', 'all', 'off'], valueCopyKey: 'reviewNotice' }),
       f('review.reviewWakeInject', 'reviewWakeInject', 'reviewWakeInject', 'review', 'switch'),
-      f('review.reviewNotice', 'reviewNotice', 'reviewNotice', 'review', 'switch'),
     ],
   },
   {

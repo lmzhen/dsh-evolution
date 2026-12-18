@@ -26,7 +26,7 @@ import { DebtBookStore } from './debt.ts'
 import { isReviewUnavailable, runReview, type ReviewBoundary, type ReviewExecutionResult, type ReviewPorts, type ReviewUnavailable } from './executor.ts'
 import {
   advanceReview, hasDebt, kindOfDebt, normalizeReviewState, planDelivery, REVIEW_DEFAULTS,
-  shouldCompletionReview, type DeliveryPlan, type ReviewDebt, type ReviewMode, type ReviewNotice, type ReviewSettings,
+  shouldCompletionReview, type DeliveryPlan, type ReviewDebt, type ReviewMode, type ReviewNotice, type ReviewNoticeMode, type ReviewSettings,
   type ReviewState, type ReviewTrigger, type TurnSignals,
 } from './model.ts'
 import { REVIEW_PROMPTS, reviewPrompt, type ReviewKind } from '../../shared/review-prompts.ts'
@@ -64,6 +64,8 @@ export function resolveReviewSettings(config: DomainHost['config'] | undefined, 
   const trigger: ReviewSettings['skillReviewTrigger'] = triggerRaw === 'completion' || triggerRaw === 'both' ? triggerRaw : 'cadence'
   const modeRaw = config?.get<unknown>(REVIEW_CONFIG.mode)
   const mode: ReviewMode = modeRaw === 'inject' ? 'inject' : 'aux'
+  const noticeRaw = config?.get<unknown>(REVIEW_CONFIG.notice)
+  const notice: ReviewNoticeMode = noticeRaw === 'all' || noticeRaw === 'off' ? noticeRaw : 'errors'
   return {
     reviewEnabled: cfgBool(config, REVIEW_CONFIG.enabled, true),
     reviewMode: mode,
@@ -75,7 +77,7 @@ export function resolveReviewSettings(config: DomainHost['config'] | undefined, 
     skillReviewTrigger: trigger,
     skillReviewCompletionMinToolCalls: cfgNumber(config, REVIEW_CONFIG.completionMinToolCalls, REVIEW_DEFAULTS.skillReviewCompletionMinToolCalls, 1),
     reviewWakeInject: cfgBool(config, REVIEW_CONFIG.wakeInject, true),
-    reviewNotice: cfgBool(config, REVIEW_CONFIG.notice, true),
+    reviewNotice: notice,
     sessionScoped: cfgBool(config, REVIEW_CONFIG.sessionScoped, false),
     substantiveMinToolCalls: substantive?.minToolCalls ?? REVIEW_DEFAULTS.substantiveMinToolCalls,
     substantiveMinUserChars: substantive?.minUserChars ?? REVIEW_DEFAULTS.substantiveMinUserChars,

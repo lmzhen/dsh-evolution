@@ -1,8 +1,8 @@
 {
   "scope": {
-    "version": "0.71.0",
+    "version": "0.71.1",
     "commit": "working-tree",
-    "generatedAt": "2026-12-18T15:40:08.244Z",
+    "generatedAt": "2026-12-18T17:26:07.057Z",
     "files": {
       "packages/evolution/locale/de.json": {
         "category": "locale",
@@ -118,11 +118,11 @@
       },
       "packages/evolution/src/client/settings/param-copy.ts": {
         "category": "ui-i18n",
-        "sha256": "ac44d3bb832fdbebfc5384ae7612115dd0f4f485caad926df08cd19e8412e350"
+        "sha256": "376b5b19dba57135f262a97adbb2de5ea4e323152a7f5d504a351d5159a31c6c"
       },
       "packages/evolution/src/client/settings/params.ts": {
         "category": "ui-i18n",
-        "sha256": "0fb9fa4d8e4d8184c3e62c0b17ad8f2befad3c6b620004693ac6bd8cf0892ea4"
+        "sha256": "2b25362cea850cd2a7b1cf203c082d076339822dc63d1799b8baab1074fd1a65"
       },
       "packages/evolution/src/client/shell.ts": {
         "category": "ui-i18n",
@@ -190,7 +190,7 @@
       },
       "packages/evolution/src/client/views/settings.ts": {
         "category": "ui-i18n",
-        "sha256": "8ee4105ec0aa16acdc1f34b0f42ee979fa19023ec9ed916fccb37b38185b1c89"
+        "sha256": "f82d9293ca18ae6fe8b501aca7a519ff7f64e2c45b9d2ebc29345be38344dd7c"
       },
       "packages/evolution/src/client/views/skill-detail.ts": {
         "category": "ui-i18n",
@@ -242,7 +242,7 @@
       },
       "packages/evolution/src/platform/config-schema.ts": {
         "category": "platform",
-        "sha256": "34e2463ac63d7f1c0fd58c22917668efff99923f8a75d994155a06800bbb18e7"
+        "sha256": "6a30473d203b4e458253b20e0bf5a29eab33dae8739ec6a5469a8c4c21a94429"
       },
       "packages/evolution/src/platform/confirm.ts": {
         "category": "platform",
@@ -298,7 +298,7 @@
       },
       "packages/evolution/src/rows/review.ts": {
         "category": "rows",
-        "sha256": "e9a6127742fac21eed6df9465d003cee8829ab3fe32ba91858bd99cdbf9f3244"
+        "sha256": "d411dccc0ef72e6a22e42558ff6d2edbfc81ed506582c3e56e29c7472b8faf96"
       },
       "packages/evolution/src/rows/row-kit.ts": {
         "category": "rows",

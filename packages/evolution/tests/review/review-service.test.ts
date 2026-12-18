@@ -10,6 +10,7 @@ import { test } from 'node:test'
 import { makeFixture, skillMd, rawWrite, type Fixture } from '../domain/write-fixture.ts'
 import { ReviewService } from '../../src/domain/review/service.ts'
 import { REVIEW_DONE_TOOL_NAME, type ReviewBoundary, type ReviewModelPort, type ReviewPorts } from '../../src/domain/review/executor.ts'
+import { reviewNoticeAllowed } from '../../src/domain/review/model.ts'
 import { FeedbackService } from '../../src/domain/skills/feedback-service.ts'
 import { sha256Hex } from '../../src/shared/content.ts'
 
@@ -17,6 +18,14 @@ const SESSION = 'sess-review-1'
 const BOUNDARY: ReviewBoundary = { sessionId: SESSION, boundarySeq: 1, turn: 4, messages: [{ role: 'user', content: 'task' }], toolAllow: ['skill_manage', 'memory'] }
 const signals = (toolCalls: number, over: Record<string, unknown> = {}): { toolCalls: number; userChars: number; assistantChars: number; memorySignal: boolean; skillSignal: boolean } => ({
   toolCalls, userChars: 0, assistantChars: 0, memorySignal: false, skillSignal: false, ...over,
+})
+
+test('review notice mode: errors-only suppresses completed; all injects it; off suppresses everything', () => {
+  assert.equal(reviewNoticeAllowed('errors', 'completed'), false)
+  for (const status of ['partial', 'failed', 'aborted', 'timeout']) assert.equal(reviewNoticeAllowed('errors', status), true)
+  assert.equal(reviewNoticeAllowed('all', 'completed'), true)
+  assert.equal(reviewNoticeAllowed('off', 'completed'), false)
+  assert.equal(reviewNoticeAllowed('off', 'failed'), false)
 })
 
 function reviewOf(f: Fixture, opts: { ports?: ReviewPorts; substantive?: { minToolCalls?: number; minUserChars?: number; minAgentChars?: number } } = {}): ReviewService {
