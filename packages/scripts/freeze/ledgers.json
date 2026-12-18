@@ -190,7 +190,7 @@
       },
       "packages/evolution/src/client/views/settings.ts": {
         "category": "ui-i18n",
-        "sha256": "08783e9dc89bb86a9f594cc008aeede9b2373d8bb9047d6ea6669e20bf527dce"
+        "sha256": "8ee4105ec0aa16acdc1f34b0f42ee979fa19023ec9ed916fccb37b38185b1c89"
       },
       "packages/evolution/src/client/views/skill-detail.ts": {
         "category": "ui-i18n",
