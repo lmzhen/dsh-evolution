@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "commit": "ce32ce1980e44ef257e413a2c80e815195a5e2d3",
-  "tree": "5f164b2c41efb6ef0db9122944cf3f9d93c19e5c",
+  "commit": "874ab623ad78e30efa61920ffb80f80f0512a835",
+  "tree": "da40d9d4ef51bca110b424ec86c60924a8c49265",
   "tag": "v0.71.0",
   "version": "0.71.0",
   "measuredAt": "2026-12-19T00:05:00+08:00",
-  "code": "ce32ce1980e44ef257e413a2c80e815195a5e2d3",
+  "code": "874ab623ad78e30efa61920ffb80f80f0512a835",
   "source": "pre-release local independent review final-review-071 (7 axes, 12 items), clean overlay 0.71.0 build, G01-G08, 507/507 tests, migration drill and installed-bin migration 5-step smoke; 0.71.0 not yet published/tagged at measurement time. Post-publish registry/fresh-profile real-host acceptance is still required and will be recorded in release evidence after CI OIDC publish.",
   "dist": {
     "runtimeTarball": "lmzhen-dsh-evolution-0.71.0.tgz",
@@ -17,7 +17,7 @@
     "hostTarball": "lmzhen-dsh-evolution-host-0.71.0.tgz",
     "hostBytes": 3917,
     "hostSha256": "ce0db70b0210ce3b603aefb85a81da676e79f1cffa70c83a3e488e6c7eb1da0a",
-    "builtFrom": "clean overlay rebuild from commit ce32ce19 (family packages removed/recreated; stale deleted source/lib absent); prepare-release --scope @lmzhen --version 0.71.0; G08 files 261/13/13, rows all=12/host=8",
+    "builtFrom": "clean overlay rebuild from commit 874ab623 (family packages removed/recreated; stale deleted source/lib absent); prepare-release --scope @lmzhen --version 0.71.0; G08 files 261/13/13, rows all=12/host=8",
     "artifactArchive": "D:/dsh/_lab/evolution-1.0/g4-build/overlay/packages/evolution/dist"
   },
   "nodeVersion": "26.4.0",

@@ -5,8 +5,8 @@
   "independent": true,
   "date": "2026-12-18",
   "verdict": "pass",
-  "commit": "ce32ce1980e44ef257e413a2c80e815195a5e2d3",
-  "tree": "5f164b2c41efb6ef0db9122944cf3f9d93c19e5c",
+  "commit": "874ab623ad78e30efa61920ffb80f80f0512a835",
+  "tree": "da40d9d4ef51bca110b424ec86c60924a8c49265",
   "branch": "evolution-1.0",
   "status": "pre-release-ready",
   "covers": [
@@ -18,7 +18,7 @@
     "real-machine",
     "release"
   ],
-  "note": "Independent pre-release 7-axis review of Evolution 0.71.0. Final measured commit ce32ce1980e44ef257e413a2c80e815195a5e2d3 / tree 5f164b2c41efb6ef0db9122944cf3f9d93c19e5c. ce32ce has parent 95a2736 (evidence-only update) and changes only packages/scripts/freeze/ledgers.json, setting packages/evolution/src/client/views/settings.ts to the LF Git-blob sha256 8ee4105ec0aa16acdc1f34b0f42ee979fa19023ec9ed916fccb37b38185b1c89; the settings.ts Git blob (70c2afd7...) is unchanged from a7951f8 and .gitattributes enforces '* text=auto eol=lf'. Functional code is unchanged from verified a7951f8 (docs-only over b3ffa502): verify-budget PASS; G01-G08 8/8 PASS; full tests 507/507; freeze 84 files/31 assets; G05 live rc.2 anchors 9 checks PASS; rebuilt 0.71.0 tarball migrate CLI plan->stage->verify->switch->rollback independently passes. Rebuilt lab dist is clean (files 261/13/13, rows 12/8, manifest audit 0, no stale identity/frontmatter-block/section-selection/skill-doc-yaml declarations). Remaining pre-publish limitation: no v0.71.0 tag, no CI publish, no registry bytes/provenance, no fresh registry profile post-publish run yet; G09-G12 are not claimed as post-publish PASS and must be completed after tag/publish/fresh-profile. Earlier real-host lab evidence is from earlier 1.0.0 builds, not a post-publish 0.71.0 registry profile.",
+  "note": "Independent pre-release 7-axis review of Evolution 0.71.0. Final measured commit 874ab623ad78e30efa61920ffb80f80f0512a835 / tree da40d9d4ef51bca110b424ec86c60924a8c49265. 874ab623 changes only packages/evolution/tests/vault/locking.test.ts (child fixtures use import.meta.resolve for @deepseek-ai/dsh-atomic-write and import.meta.url-relative src URLs; test-only, no src changes). Prior ce32ce fixed the freeze ledger for LF by recording settings.ts Git-blob sha256 8ee4105ec0aa16acdc1f34b0f42ee979fa19023ec9ed916fccb37b38185b1c89; .gitattributes enforces '* text=auto eol=lf'. Functional code is unchanged from verified a7951f8: verify-budget PASS (tests.lines 19,754); G01-G08 8/8 PASS; full tests 507/507; targeted lock test 5/5; freeze 84 files/31 assets; G05 live rc.2 anchors 9 checks PASS; rebuilt 0.71.0 tarball migrate CLI plan->stage->verify->switch->rollback independently passes. Rebuilt lab dist is clean (files 261/13/13, rows 12/8, manifest audit 0, no stale identity/frontmatter-block/section-selection/skill-doc-yaml declarations). Remaining pre-publish limitation: no v0.71.0 tag, no CI publish, no registry bytes/provenance, no fresh registry profile post-publish run yet; G09-G12 are not claimed as post-publish PASS and must be completed after tag/publish/fresh-profile. Earlier real-host lab evidence is from earlier 1.0.0 builds, not a post-publish 0.71.0 registry profile.",
   "limitations": [
     "0.71.0 is unpublished; no tag v0.71.0, no push, no CI npm publish, no registry provenance/attestations verification, and no fresh registry-profile real-host QA yet.",
     "G09/G10/G11/G12 post-publish gates remain CANNOT-DECIDE until tag/CI publish/registry/fresh-profile evidence exists; this record only signs pre-release readiness.",
@@ -27,10 +27,10 @@
   "items": [
     {
       "axis": "budget",
-      "criterion": "Final measured tree passes G01 verify-budget with TypeScript AST and zero violations: src.total 40,254/50,000, src.maxFile 599/600, tests.lines 19,753/55,000, tests.specs 103/450, scripts.lines 7,977/8,000; necessary growth is recorded in 43 doc DCR-22.",
+      "criterion": "Final measured tree passes G01 verify-budget with TypeScript AST and zero violations: src.total 40,254/50,000, src.maxFile 599/600, tests.lines 19,754/55,000, tests.specs 103/450, scripts.lines 7,977/8,000; necessary growth is recorded in 43 doc DCR-22.",
       "verdict": "pass",
       "evidence": [
-        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round4\\verify-budget.log (PASS on final ce32ce tree, exit 0; src.total 40254/50000, src.maxFile 599/600, tests.lines 19753/55000, tests.specs 103/450, scripts.lines 7977/8000)",
+        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round5\\verify-budget.log (PASS on final 874ab623 tree, exit 0; src.total 40254/50000, src.maxFile 599/600, tests.lines 19754/55000, tests.specs 103/450, scripts.lines 7977/8000)",
         "D:\\dsh\\dsh-evolution-1.0\\packages\\scripts\\verify-budget.mjs",
         "D:\\dsh\\dsh-evolution-mirror\\docs\\developer\\architecture-optimization\\full-code-audit-2026-12-15\\43-evolution-2-target-architecture.md:2039-2041 (DCR-22 necessary-growth upper-bound record)"
       ]
@@ -40,18 +40,19 @@
       "criterion": "G02 verify-structure passes with zero violations on the final tree: dependency/import matrix, export whitelist (17/17 built), no-barrel, policy-leaf, dynamic-code and generated boundaries, and all 12/host 8 row plan checks; three packages only.",
       "verdict": "pass",
       "evidence": [
-        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round3\\gates-G01-G08.json (G02 PASS, exit 0; exports 17/17 built; rows all=12 host=8)",
+        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round5\\gates-G01-G08.json (G02 PASS, exit 0; exports 17/17 built; rows all=12 host=8)",
         "D:\\dsh\\dsh-evolution-1.0\\packages\\scripts\\verify-structure.mjs",
         "D:\\dsh\\dsh-evolution-1.0\\docs\\developer\\architecture.md"
       ]
     },
     {
       "axis": "structure",
-      "criterion": "Final measured commit ce32ce changes only packages/scripts/freeze/ledgers.json from parent 95a2736 (evidence-only): settings.ts is unchanged LF blob 70c2afd7... / sha256 8ee4105..., .gitattributes enforces eol=lf, and freeze 84/84 plus assets 31/31 pass on the final tree; no functional code change since verified a7951f8; rebuilt dist has no stale deleted-module declarations.",
+      "criterion": "Final measured commit 874ab623 changes only tests/vault/locking.test.ts from parent 408218fa (evidence-only): child fixtures resolve @deepseek-ai/dsh-atomic-write via import.meta.resolve and src via import.meta.url, targeted lock tests pass 5/5; test-only, no src changes. Prior ce32ce ledger LF hash remains valid (settings.ts blob 70c2afd7... / sha256 8ee4105..., .gitattributes eol=lf); freeze 84/84 and assets 31/31 pass on the final tree; rebuilt dist has no stale deleted-module declarations.",
       "verdict": "pass",
       "evidence": [
-        "git -C D:\\dsh\\dsh-evolution-1.0 diff --name-status 95a2736ab..ce32ce198 (packages/scripts/freeze/ledgers.json only); git cat-file blob ce32ce198:packages/evolution/src/client/views/settings.ts sha256=8ee4105ec0aa16acdc1f34b0f42ee979fa19023ec9ed916fccb37b38185b1c89; .gitattributes contains '* text=auto eol=lf'",
-        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round4\\check-freeze.log (84 checked; changed/missing/approved empty; exit 0) and check-assets.log (31 checked; exit 0)",
+        "git -C D:\\dsh\\dsh-evolution-1.0 diff --name-status 408218fa4..874ab623a (packages/evolution/tests/vault/locking.test.ts only); git diff --name-only ce32ce198..HEAD shows only evidence/host-readings.json, evidence/review-receipt.json, tests/vault/locking.test.ts (no src files)",
+        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round5\\locking-test.log (5/5 pass, exit 0; import.meta.resolve / import.meta.url fixtures)",
+        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round5\\check-freeze.log (84 checked; changed/missing/approved empty; exit 0) and check-assets.log (31 checked; exit 0)",
         "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round2\\review-addendum.md (overlay src hash match; four stale .d.ts absent)",
         "D:\\dsh\\_lab\\evolution-1.0\\g4-build\\overlay\\packages\\evolution\\dist\\manifest.json (audit violations 0)"
       ]
@@ -61,7 +62,7 @@
       "criterion": "G06 verify-parity passes: 360 requirements = 264 implemented + 6 equivalent + 90 deleted, 0 pending and 0 violations; DCR-21 deletion whitelist and DCR-12 retired-surface checks are explicit, not auto-deleted.",
       "verdict": "pass",
       "evidence": [
-        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round3\\gates-G01-G08.json (G06 PASS, exit 0; 360 requirements, 264 implemented, 6 equivalent, 90 deleted, 0 pending, 0 violations)",
+        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round5\\gates-G01-G08.json (G06 PASS, exit 0; 360 requirements, 264 implemented, 6 equivalent, 90 deleted, 0 pending, 0 violations)",
         "D:\\dsh\\dsh-evolution-1.0\\packages\\scripts\\verify-parity.mjs",
         "D:\\dsh\\dsh-evolution-1.0\\packages\\scripts\\gates.json"
       ]
@@ -72,7 +73,7 @@
       "verdict": "pass",
       "evidence": [
         "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round4\\G05-live.json (anchors source=rc2-source, verifiedAgainstSource=true, checks=9, 9 packages; exit 0, 0 violations, 0 cannotDecide)",
-        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round3\\gates-G01-G08.json (G05 PASS, exit 0)",
+        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round5\\gates-G01-G08.json (G05 PASS, exit 0)",
         "D:\\dsh\\dsh-evolution-1.0\\packages\\scripts\\verify-platform-contract.mjs"
       ]
     },
@@ -103,7 +104,7 @@
       "criterion": "Full suite covers migration safety regressions: live-home lock blocks stage, tampered backup/receipt fail closed without moving roots, verify is strictly read-only, pending memory proposals survive stage and apply after operator approval, and memory-backup tamper/missing fails closed.",
       "verdict": "pass",
       "evidence": [
-        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round3\\full-tests.log (507/507 pass; exit 0)",
+        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round5\\full-tests.log (507/507 pass; exit 0)",
         "D:\\dsh\\dsh-evolution-1.0\\packages\\evolution\\tests\\migrate\\v1-migration.test.ts (cases include live old runtime blocks stage; tampered backup/receipt; verify read-only; memory backup tamper/missing; pending memory proposal)",
         "D:\\dsh\\dsh-evolution-1.0\\packages\\evolution\\tests\\migrate\\e2-cli.test.ts"
       ]
@@ -125,7 +126,7 @@
       "criterion": "Pre-release artifact closure: G08 passes on the rebuilt 0.71.0 dist with 3 tarballs, manifest audit violations=0, files 261/13/13, rows all=12 / host=8; manifest sha256/size match actual tarballs; overlay src hash-matches repo src; rebuilt tarball contains none of the four previously stale deleted-module .d.ts files.",
       "verdict": "pass",
       "evidence": [
-        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round3\\gates-G01-G08.json (G08 PASS, exit 0; 3/3 tarballs, files 261/13/13, rows all=12 host=8)",
+        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round5\\gates-G01-G08.json (G08 PASS, exit 0; 3/3 tarballs, files 261/13/13, rows all=12 host=8)",
         "D:\\dsh\\_lab\\evolution-1.0\\g4-build\\overlay\\packages\\evolution\\dist\\manifest.json (version 0.71.0, audit violations 0, runtime tarball size 902999 sha256 f66185cf...)",
         "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round2\\review-addendum.md (overlay source SRC_MATCH; four stale declarations absent from final tarball)",
         "D:\\dsh\\_lab\\evolution-1.0\\g4-build\\overlay\\packages\\evolution\\dist\\publish-order.json"
@@ -141,7 +142,7 @@
         "D:\\dsh\\dsh-evolution-1.0\\docs\\features.md:247,353 (restage live for history.undo/restore and skill writes; release retired)",
         "D:\\dsh\\dsh-evolution-1.0\\docs\\developer\\development.md:3,24 (committed status; 507 tests)",
         "D:\\dsh\\dsh-evolution-1.0\\docs\\developer\\verification.md:8,13",
-        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round3\\gates-G01-G08.json (G01-G08 all PASS on final tree)"
+        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round5\\gates-G01-G08.json (G01-G08 all PASS on final tree)"
       ]
     },
     {
@@ -149,7 +150,7 @@
       "criterion": "Pre-publish status is reported honestly: 0.71.0 remains unpublished (no v0.71.0 tag, no push/publish, no registry bytes/provenance, no fresh registry profile); G09-G12 post-publish evidence remains pending/cannot-decide and is not claimed as post-publish PASS by this pre-release receipt.",
       "verdict": "pass",
       "evidence": [
-        "git -C D:\\dsh\\dsh-evolution-1.0 status --porcelain (clean); git rev-parse HEAD HEAD^{tree} (ce32ce1980e44ef257e413a2c80e815195a5e2d3 / 5f164b2c41efb6ef0db9122944cf3f9d93c19e5c)",
+        "git -C D:\\dsh\\dsh-evolution-1.0 status --porcelain (clean); git rev-parse HEAD HEAD^{tree} (874ab623ad78e30efa61920ffb80f80f0512a835 / da40d9d4ef51bca110b424ec86c60924a8c49265)",
         "D:\\dsh\\dsh-evolution-1.0\\docs\\developer\\verification.md:7-8,41-45 (0.71.0 unpublished; pre-release gates and limitations)",
         "D:\\dsh\\dsh-evolution-1.0\\docs\\developer\\release-runbook.md:1-3,48-51 (tag/CI/registry fresh-profile still pending)",
         "D:\\dsh\\dsh-evolution-1.0\\packages\\scripts\\gates.json (G09/G10/G11/G12 are release-phase gates requiring registry/tag/evidence/receipt)"
