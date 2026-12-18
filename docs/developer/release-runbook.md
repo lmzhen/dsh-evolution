@@ -1,6 +1,6 @@
 # 发布 Runbook（0.71.1）
 
-本页是 0.71.1 的待发布 Runbook 与 0.71.0 发布记录。**0.71.1 待发布**；**0.71.0 已发布**（2026-12-19；GitHub Actions run `50336774950`，OIDC trusted publishing/provenance；npm latest=0.71.0）；旧 `v0.70.1` 与 `v0.71.0` tag 均已发布、不可移动/复用。measured commit `874ab623`，tag `v0.71.0` → `9b54e758`，post-publish evidence commit `b0c1fd4a` 在 tag 后。当前状态见 [verification.md](verification.md) 和 43 文档的 Round 1199 根治方案。
+本页是 0.71.1 的发布记录与后续 Runbook。**0.71.1 已发布**（2026-12-19；GitHub Actions run `50352878765`，OIDC trusted publishing/provenance；npm latest=0.71.1；measured `8b32433b`，tag `v0.71.1` → tagCommit `b7c1c51fb`）；**0.71.0 为前一版**（2026-12-19；GitHub Actions run `50336774950`，OIDC trusted publishing/provenance；npm latest=0.71.0）；旧 `v0.70.1` 与 `v0.71.0` tag 均已发布、不可移动/复用。measured commit `874ab623`，tag `v0.71.0` → `9b54e758`，post-publish evidence commit `b0c1fd4a` 在 tag 后。当前状态见 [verification.md](verification.md) 和 43 文档的 Round 1199 根治方案。
 
 ## 0. 发布前必须关闭
 
@@ -47,5 +47,5 @@ node packages/evolution/scripts/prepare-release.mjs --scope '@lmzhen' --version 
 
 ## 4. 发布结果摘要
 
-- 独立复核 7 轴 receipt（final-review-071，post-publish-verified，13 items）已落盘 `evidence/review-receipt.json`；CI build 507/507 + G01–G08 PASS；publish job 三包 0.71.0 发布成功，registry 字节与 CI artifact 一致（G09 PASS）；G10/G11/G12 PASS；fresh registry profiles all 12/1、host 8/0、API/settings/browser 验收通过（25 张截图、console/net 0）。
+- 0.71.0 历史发布记录：独立复核 7 轴 receipt（final-review-071，post-publish-verified，13 items）已落盘 `evidence/review-receipt.json`；CI build 507/507 + G01–G08 PASS；publish job 三包 0.71.0 发布成功，registry 字节与 CI artifact 一致（G09 PASS）；G10/G11/G12 PASS；fresh registry profiles all 12/1、host 8/0、API/settings/browser 验收通过（25 张截图、console/net 0）。
 - 后续版本必须使用新版本号与新 tag，不得移动已发布的 v0.70.1/v0.71.0；v0.71.1 发布后同样不可移动。post-tag evidence/docs 提交保持 tag 不变。

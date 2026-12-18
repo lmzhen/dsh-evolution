@@ -1,6 +1,6 @@
 # 架构
 
-Evolution 2.0（**0.71.0 已发布**，2026-12-19；npm latest=0.71.0；**0.71.1 待发布**，新增 `reviewNotice=errors|all|off` 结果通知模式）以 E2 Vault/Change 为内部核心，旧 0.70.1 外壳/命令/设置/UI 表面继续由运行时服务承接。旧 HomeKernel 实现、旧 0.69 migrate 管线、旧 `WritePolicy` 注册处理器已删除；0.69 旧数据不再由本版本迁移。当前复核与根治验收以 `43-evolution-2-target-architecture.md` 的“清债后独立复核与根治方案（Round 1199，2026-12-18）”为准。
+Evolution 2.0（**0.71.0 已发布**，2026-12-19；npm latest=0.71.0；**0.71.1 已发布**（2026-12-19，measured `8b32433b`、tag `v0.71.1`、CI run `50352878765`），新增 `reviewNotice=errors|all|off` 结果通知模式）以 E2 Vault/Change 为内部核心，旧 0.70.1 外壳/命令/设置/UI 表面继续由运行时服务承接。旧 HomeKernel 实现、旧 0.69 migrate 管线、旧 `WritePolicy` 注册处理器已删除；0.69 旧数据不再由本版本迁移。当前复核与根治验收以 `43-evolution-2-target-architecture.md` 的“清债后独立复核与根治方案（Round 1199，2026-12-18）”为准。
 
 ## 三个包与目录
 

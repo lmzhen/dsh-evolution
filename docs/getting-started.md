@@ -46,11 +46,11 @@ dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-all-0.71.1.t
 dsh plugin --profile <profile> --dump-config
 ```
 
-本地已实测的结论：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）。**0.71.1 真实宿主启动、界面加载和 registry 安装尚未验证**，见 [developer/verification.md](developer/verification.md)。
+本地已实测的结论：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）。0.71.1 真实宿主启动、界面加载、registry 安装与设置界面已在 r19 验证通过，见 [developer/verification.md](developer/verification.md)。
 
 ### 2.2 发布之后
 
-npm 当前发布版为 **0.71.0**（0.71.1 待发布）：在目标 profile 安装 `@lmzhen/dsh-evolution-all` 或 `@lmzhen/dsh-evolution-host`（最新版 0.71.0），重启宿主。fresh registry profile 的安装验证（G09）已由 r18 全新 registry home 真机重验 PASS（all 12/1、host 8/0、API/settings/browser）；0.71.1 发布后须按同样口径重验。
+npm 当前发布版为 **0.71.1**：在目标 profile 安装 `@lmzhen/dsh-evolution-all` 或 `@lmzhen/dsh-evolution-host`（最新版 0.71.1），重启宿主。fresh registry profile 的安装验证（G09）已由 r19 全新 registry home 真机重验 PASS（all 12/1、host 8/0、12 API queries each、真实 Edge 设置界面 8 卡/44 字段与 reviewNotice 下拉）。
 
 ### 2.3 从旧 1.0 home 迁移到 E2 Vault
 

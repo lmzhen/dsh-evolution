@@ -1,6 +1,6 @@
 # 开发
 
-当前是 **0.71.0 已发布、0.71.1 待发布**的 Evolution 2.0 根治法分支（从 0.70.1 基线 `1bddc7d05` 出发；measured `874ab623`、tag `v0.71.0`、CI run `50336774950`）。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。历史审计与唯一方案文档位于仓库外 `full-code-audit-2026-12-15/`。
+当前是 **0.71.1 已发布**的 Evolution 2.0 根治法分支（0.71.1：measured `8b32433b`、tag `v0.71.1`、CI run `50352878765`）（从 0.70.1 基线 `1bddc7d05` 出发；measured `874ab623`、tag `v0.71.0`、CI run `50336774950`）。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。历史审计与唯一方案文档位于仓库外 `full-code-audit-2026-12-15/`。
 
 ## 环境与构建
 
@@ -53,4 +53,4 @@ node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evoluti
 
 ## 当前未完成工作
 
-见 [verification.md](verification.md) 与 43 文档 Round 1199：0.71.0 已完成独立复核、CI G01–G12、registry 字节/provenance 与 fresh registry profile 真机验收；0.71.1 待独立复核与发布；desktop 仍按用户口径 waived。
+见 [verification.md](verification.md) 与 43 文档 Round 1199：0.71.0 已完成独立复核、CI G01–G12、registry 字节/provenance 与 fresh registry profile 真机验收；0.71.1 已完成独立复核、CI G01–G08、OIDC/provenance 发布与 fresh registry r19 真机验收；desktop 仍按用户口径 waived。

@@ -4,27 +4,27 @@
   "tree": "b5560548380a513d3272ccab8e4e6c32f257c4e1",
   "tag": "v0.71.1",
   "version": "0.71.1",
-  "measuredAt": "2026-12-19T01:48:00+08:00",
+  "measuredAt": "2026-12-18T18:01:28.244Z",
   "code": "8b32433b9bd96f58ecfd6dbb8167bb993ad4229b",
-  "source": "pre-release 0.71.1: measured commit 8b32433, tree b5560548, independent review final-review-071 (7 axes/12 items); local clean overlay dist 0.71.1 (904272/5002/3950 B) hashes verified; pending tag/push/CI publish",
+  "source": "post-publish 0.71.1: registry latest 0.71.1, G09-G12 evidence, fresh registry all/host profiles (12/8 rows), real Edge settings UI (8 cards/44 fields, reviewNotice errors/all/off), CI run 50352878765; pre-release independent review final-review-071 for measured commit 8b32433",
   "dist": {
     "runtimeTarball": "lmzhen-dsh-evolution-0.71.1.tgz",
-    "runtimeBytes": 904272,
-    "runtimeSha256": "6a5e90457d35cece82917aff4d0b833be92a42a539d325585ef70296aed1d870",
+    "runtimeBytes": 904276,
+    "runtimeSha256": "347b823ca6e6801bcfd9a78a947f3760e5ad3a3d1361473782034ab0efab36ba",
     "allTarball": "lmzhen-dsh-evolution-all-0.71.1.tgz",
     "allBytes": 5002,
     "allSha256": "98f5016ec3d230bc8a01e1b2440c22a475e0e41bda9445b7df42be3d650fd281",
     "hostTarball": "lmzhen-dsh-evolution-host-0.71.1.tgz",
     "hostBytes": 3950,
     "hostSha256": "04ab76e045f67eae1c8556ae94d8fc4e262a24e499b91167b145b66f0cdc8acc",
-    "builtFrom": "local clean overlay rebuild from measured 8b32433; build-lib PASS; prepare-release 0.71.1 PASS (904272/5002/3950 B)",
-    "artifactArchive": "D:/dsh/_lab/evolution-1.0/g4-build/overlay/packages/evolution/dist"
+    "builtFrom": "CI build run 50352878765 (tag v0.71.1, tag commit b7c1c51fb, measured 8b32433), artifact r19-ci-artifact/dist; registry bytes verified byte-identical by G09",
+    "artifactArchive": "D:/dsh/_lab/evolution-1.0/r19-ci-artifact/dist"
   },
   "nodeVersion": "26.4.0",
   "readings": {
     "build": {
-      "clean": "local clean overlay rebuild (family evolution/evolution-all/evolution-host recreated; node_modules junctions restored), build-lib PASS, prepare-release 0.71.1 PASS",
-      "tests": "510/510 pass (103 specs) flat worktree; independently re-run by final-review-071",
+      "clean": "local clean overlay rebuild from measured 8b32433 + CI fresh build (tests 510/510, G01-G08 8/8, G07 24/24)",
+      "tests": "510/510 pass (103 specs); CI Linux build job also 510/510",
       "gates": "G01-G08 PASS (G07 24/24 anchors; G08 3/3 tarballs, files 261/13/13, rows all=12/host=8)",
       "freeze": "check-freeze 84 files changed/missing 0; check-assets 31 assets changed/missing/extra 0",
       "platformContract": "G05 live rc.2 anchors verifiedAgainstSource=true, checks=9"
@@ -44,20 +44,28 @@
       ],
       "items": 12,
       "receipt": "evidence/review-receipt.json",
-      "note": "pre-release preparation review of measured commit 8b32433 (feature + compatibility/docs fixes); tag/CI/registry/fresh-profile acceptance pending"
+      "note": "pre-release review of measured 8b32433; post-publish closure below"
     },
     "migration": {
-      "real1_0HomeDrill": "migration-drill-r1178 (reused: no migration code changed in 0.71.1): plan 3 items -> stage -> verify -> switch -> rollback all PASS",
-      "installedBin": "0.71.0 tarball migrate CLI plan->stage->verify->switch->rollback exit 0; 0.71.1 migrate source unchanged",
-      "negative": "active home.lock/run-owner HOME_BUSY, tampered backup/receipt rejected with zero root movement, memory backup tamper/missing fail-closed, readOnly verify leaves empty dir without state.db"
+      "real1_0HomeDrill": "migration-drill-r1178 (reused: migration code unchanged in 0.71.1)",
+      "installedBin": "0.71.0 tarball migrate CLI smoke retained; 0.71.1 migrate source unchanged",
+      "negative": "HOME_BUSY, tampered backup/receipt, memory backup tamper/missing, readOnly verify checks retained"
     },
     "release": {
-      "status": "pending tag/CI publish",
-      "tag": "v0.71.1"
+      "status": "published 0.71.1",
+      "runId": 50352878765,
+      "buildJobId": 155334470238,
+      "publishJobId": 155337769106,
+      "tag": "v0.71.1",
+      "tagCommit": "b7c1c51fb88cf3fdd978f7d174d1d3f29f4fd327",
+      "provenance": true,
+      "freshProfile": "r19/registry/fresh-profile.json",
+      "registryAttestations": "r19/registry/registry-attestations.json",
+      "gateEvidence": "r19/release-evidence.json"
     }
   },
   "limitations": [
     "desktop acceptance remains waived by user-2026-11-18-web-only scope",
-    "0.71.1 tag/push/CI publish and fresh registry profiles pending"
+    "G09-G12 and fresh registry profiles verified post-publish; see r19/release-evidence.json"
   ]
 }

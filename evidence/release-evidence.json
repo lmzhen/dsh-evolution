@@ -1,11 +1,11 @@
 {
   "schemaVersion": 2,
   "rehearsal": false,
-  "note": "Evolution 0.71.0 (architecture generation 1.0/2.0; DCR-21 remediation) — REAL release record, 2026-12-19. measured 874ab623 (tree da40d9d4); annotated tag v0.71.0 -> tagCommit 9b54e758 pushed to origin and used to trigger GitHub Actions release.yml run 50336774950; build job 155278518126 success (tests 507/507, G01-G08 PASS including G07 24/24 on Linux), npm-publish approved for user-authorized release, publish job 155281179259 success via npm trusted publishing (OIDC, provenance); all 3 packages latest=0.71.0; fresh registry profiles installed and smoke-accepted (all 12 rows/1 bare, host 8 rows/0 bare, 12 API queries each); G09-G12 verified post-publish; release evidence lives in post-tag commits.",
-  "version": "0.71.0",
-  "tag": "v0.71.0",
-  "measuredCommit": "874ab623ad78e30efa61920ffb80f80f0512a835",
-  "tagCommit": "9b54e758a435e1c1eb2a2e719fcc0091e16d706c",
+  "note": "Evolution 0.71.1 — REAL patch release record, 2026-12-19. measured 8b32433 (tree b5560548); annotated tag v0.71.1 -> tagCommit b7c1c51fb pushed to origin and used to trigger GitHub Actions release.yml run 50352878765; build job 155334470238 success (tests 510/510, G01-G08 PASS including G07 24/24 on Linux, prepare-release 0.71.1), npm-publish environment approved for user-authorized 0.71.1 patch, publish job 155337769106 success via npm trusted publishing (OIDC, SLSA provenance); all 3 packages latest=0.71.1; fresh registry profiles installed and smoke-accepted (all 12 rows/1 bare, host 8 rows/0 bare, 12 API queries each; real Edge settings UI 8 cards/44 fields with reviewNotice select 仅异常/全注入/关闭 default errors, live settings readback after mutations); G09-G12 verified post-publish; release evidence lives in post-tag commits.",
+  "version": "0.71.1",
+  "tag": "v0.71.1",
+  "measuredCommit": "8b32433b9bd96f58ecfd6dbb8167bb993ad4229b",
+  "tagCommit": "b7c1c51fb88cf3fdd978f7d174d1d3f29f4fd327",
   "evidenceOnlyDiff": true,
   "tagPushed": true,
   "branch": "evolution-1.0",
@@ -16,21 +16,21 @@
   "packages": [
     {
       "name": "@lmzhen/dsh-evolution",
-      "version": "0.71.0",
-      "tarballSha256": "6a5757ae57e3a28a2118efd4c828cecafa76e6578fab8c307e33e93c6a3fcfc9",
-      "tarballBytes": 903002
+      "version": "0.71.1",
+      "tarballSha256": "347b823ca6e6801bcfd9a78a947f3760e5ad3a3d1361473782034ab0efab36ba",
+      "tarballBytes": 904276
     },
     {
       "name": "@lmzhen/dsh-evolution-all",
-      "version": "0.71.0",
-      "tarballSha256": "179728d310dc20f5ed42084108e53352e5905c93e32cd70c9d61ac49dcc3f439",
-      "tarballBytes": 4969
+      "version": "0.71.1",
+      "tarballSha256": "98f5016ec3d230bc8a01e1b2440c22a475e0e41bda9445b7df42be3d650fd281",
+      "tarballBytes": 5002
     },
     {
       "name": "@lmzhen/dsh-evolution-host",
-      "version": "0.71.0",
-      "tarballSha256": "ce0db70b0210ce3b603aefb85a81da676e79f1cffa70c83a3e488e6c7eb1da0a",
-      "tarballBytes": 3917
+      "version": "0.71.1",
+      "tarballSha256": "04ab76e045f67eae1c8556ae94d8fc4e262a24e499b91167b145b66f0cdc8acc",
+      "tarballBytes": 3950
     }
   ],
   "gateLedger": [
@@ -39,63 +39,63 @@
       "name": "verify-budget",
       "verdict": "pass",
       "exit": 0,
-      "evidence": "r18-ci-artifact/gates/gates.json#G01 (CI run 50336774950)"
+      "evidence": "r19-ci-artifact/gates/gates.json#G01 (CI run 50352878765)"
     },
     {
       "id": "G02",
       "name": "verify-structure",
       "verdict": "pass",
       "exit": 0,
-      "evidence": "r18-ci-artifact/gates/gates.json#G02 (CI run 50336774950)"
+      "evidence": "r19-ci-artifact/gates/gates.json#G02 (CI run 50352878765)"
     },
     {
       "id": "G03",
       "name": "verify-generated",
       "verdict": "pass",
       "exit": 0,
-      "evidence": "r18-ci-artifact/gates/gates.json#G03 (CI run 50336774950)"
+      "evidence": "r19-ci-artifact/gates/gates.json#G03 (CI run 50352878765)"
     },
     {
       "id": "G04",
       "name": "verify-expiry",
       "verdict": "pass",
       "exit": 0,
-      "evidence": "r18-ci-artifact/gates/gates.json#G04 (CI run 50336774950)"
+      "evidence": "r19-ci-artifact/gates/gates.json#G04 (CI run 50352878765)"
     },
     {
       "id": "G05",
       "name": "verify-platform-contract",
       "verdict": "pass",
       "exit": 0,
-      "evidence": "r18-ci-artifact/gates/gates.json#G05 (CI run 50336774950)"
+      "evidence": "r19-ci-artifact/gates/gates.json#G05 (CI run 50352878765)"
     },
     {
       "id": "G06",
       "name": "verify-parity",
       "verdict": "pass",
       "exit": 0,
-      "evidence": "r18-ci-artifact/gates/gates.json#G06 (CI run 50336774950)"
+      "evidence": "r19-ci-artifact/gates/gates.json#G06 (CI run 50352878765)"
     },
     {
       "id": "G07",
       "name": "verify-mutations",
       "verdict": "pass",
       "exit": 0,
-      "evidence": "r18-ci-artifact/gates/gates.json#G07 (CI run 50336774950)"
+      "evidence": "r19-ci-artifact/gates/gates.json#G07 (CI run 50352878765)"
     },
     {
       "id": "G08",
       "name": "verify-release-artifacts",
       "verdict": "pass",
       "exit": 0,
-      "evidence": "r18-ci-artifact/gates/gates.json#G08 (CI run 50336774950)"
+      "evidence": "r19-ci-artifact/gates/gates.json#G08 (CI run 50352878765)"
     },
     {
       "id": "G09",
       "name": "verify-published",
       "verdict": "pass",
       "exit": 0,
-      "evidence": "r18/g09.json (verify-published PASS, registry bytes match)",
+      "evidence": "r19/g09.json (verify-published PASS, registry bytes match)",
       "note": "local post-publish gate evidence"
     },
     {
@@ -103,7 +103,7 @@
       "name": "verify-tag-evidence",
       "verdict": "pass",
       "exit": 0,
-      "evidence": "r18/g10.json (verify-tag-evidence PASS)",
+      "evidence": "r19/g10.json (verify-tag-evidence PASS)",
       "note": "local post-publish gate evidence"
     },
     {
@@ -111,7 +111,7 @@
       "name": "verify-release-evidence",
       "verdict": "pass",
       "exit": 0,
-      "evidence": "r18/release-evidence.json#G11 (verify-release-evidence PASS)",
+      "evidence": "r19/release-evidence.json#G11 (verify-release-evidence PASS)",
       "note": "local post-publish gate evidence"
     },
     {
@@ -119,12 +119,12 @@
       "name": "verify-review",
       "verdict": "pass",
       "exit": 0,
-      "evidence": "r18/g12.json (verify-review PASS)",
+      "evidence": "r19/g12.json (verify-review PASS)",
       "note": "local post-publish gate evidence"
     }
   ],
   "parity": {
-    "assertionsSha": "360:0.71.0",
+    "assertionsSha": "360:0.71.1",
     "total": 360,
     "passed": 360,
     "blocked": 0,
@@ -141,7 +141,7 @@
     "hashMatch": true,
     "unresolvedExplicit": true,
     "reportPath": "D:/dsh/_lab/evolution-1.0/migration-drill-r1178/receipt.json",
-    "note": "Real 1.0 home copy drill: plan(3 items)->stage(headSeq57/imported3, backup manifest)->verify(headSeq57/entries3 readOnly)->switch(receipt)->rollback(restored home.db, removed state.db, cleared legacy); backup manifest+receipt retained; installation tarball migrate CLI independently ran plan/stage/verify/switch/rollback all exit 0."
+    "note": "0.71.1 migration code unchanged; 0.71.0 real 1.0 home copy drill (plan(3)->stage->verify->switch->rollback) and installed migrate CLI smoke retained as release inheritance; migration safety gates G06/G07 pass on 0.71.1 tree."
   },
   "freshProfile": {
     "source": "registry",
@@ -158,7 +158,7 @@
     "hostRows": 8,
     "allBareRoots": 1,
     "hostBareRoots": 0,
-    "evidence": "r18/registry/fresh-profile.json"
+    "evidence": "r19/registry/fresh-profile.json"
   },
   "realMachine": {
     "desktop": {
@@ -170,17 +170,18 @@
       "result": "pass",
       "nodeVersion": "26.4.0",
       "artifacts": [
-        "r18/registry/logs/host-all.log",
-        "r18/registry/logs/host-host.log",
-        "r18/registry/api/verify.json",
-        "r18/registry/fresh-profile.json",
-        "r18/registry/summary.txt",
-        "r18/registry/registry-attestations.json",
-        "r18/ci-artifact/dist/",
-        "r18/ci-artifact/gates/gates.json",
-        "r18/ci-job-build.log",
-        "r18/ci-job-publish.log",
-        "r18-ci-artifact/dist/"
+        "r19/registry/logs/host-all.log",
+        "r19/registry/logs/host-host.log",
+        "r19/registry/api/verify.json",
+        "r19/registry/api/settings-ui.json",
+        "r19/registry/fresh-profile.json",
+        "r19/registry/registry-attestations.json",
+        "r19/registry/shots/70-settings-reviewNotice.png",
+        "r19/registry/shots/71-settings-reviewNotice-all.png",
+        "r19/ci-artifact/dist/",
+        "r19/ci-artifact/gates/gates.json",
+        "r19/ci-job-build.log",
+        "r19/ci-job-publish.log"
       ]
     }
   },
@@ -198,48 +199,42 @@
       "release"
     ],
     "receipt": "evidence/review-receipt.json",
-    "note": "Pre-release measured-tree independent review (commit 874ab623, tree da40d9d4, 12 items/7 axes) + post-publish release evidence below; receipt tree matches measured commit."
+    "note": "Pre-release measured-tree independent review (commit 8b32433, tree b5560548, 7 axes/12 items; receipt tag v0.71.1, verdict pass) + post-publish release evidence below; receipt tree matches measured commit."
   },
   "publish": {
     "mode": "github-actions-trusted-publishing",
     "registry": "https://registry.npmjs.org/",
     "workflow": ".github/workflows/release.yml",
-    "trigger": "push tag v0.71.0",
-    "runId": 50336774950,
-    "runUrl": "https://github.com/lmzhen/dsh-evolution/actions/runs/50336774950",
-    "buildJobId": 155278518126,
-    "publishJobId": 155281179259,
-    "environment": "npm-publish (required reviewers; approved by lmzhen for run 50336774950)",
-    "tag": "v0.71.0",
-    "tagCommit": "9b54e758a435e1c1eb2a2e719fcc0091e16d706c",
-    "publishedAt": "2026-12-18T16:25:52Z / 16:25:58Z / 16:26:02Z (runtime/all/host publish starts; all three visible by 16:36:16Z)",
+    "trigger": "push tag v0.71.1",
+    "runId": 50352878765,
+    "runUrl": "https://github.com/lmzhen/dsh-evolution/actions/runs/50352878765",
+    "buildJobId": 155334470238,
+    "publishJobId": 155337769106,
+    "environment": "npm-publish (required reviewers; approved by lmzhen for run 50352878765)",
+    "tag": "v0.71.1",
+    "tagCommit": "b7c1c51fb88cf3fdd978f7d174d1d3f29f4fd327",
+    "publishedAt": "2026-12-18T17:51:22Z publish job start; all three versions visible 17:57:03Z",
     "provenance": true,
     "attestations": {
-      "package": "@lmzhen/dsh-evolution@0.71.0 (same for all 3)",
+      "package": "@lmzhen/dsh-evolution@0.71.1 (same for all 3)",
       "predicateTypes": [
-        "https://github.com/npm/attestation/tree/main/specs/publish/v0.1",
         "https://slsa.dev/provenance/v1"
-      ],
-      "sigstoreLogIndices": [
-        4468202126,
-        4468204131,
-        4468205485
       ],
       "registryIntegrity": [
         {
           "name": "@lmzhen/dsh-evolution",
-          "integrity": "sha512-H+juRZjnF1AkL2HxV0Ik4P3moFGX17kXqs84OQuLq5ilInp5BV0sXvWSzxTClXcaJFuKCCh4Q5oQAFMccLTnnQ=="
+          "integrity": "sha512-jmgUVH4uD5L5e1VxduaIEde5SM6tdRoq1Cy/eIPcbRz4KDYFLCtkgh/V4Xzqj/ZATE5sOzE7aHRQOVvpJ7vL1w=="
         },
         {
           "name": "@lmzhen/dsh-evolution-all",
-          "integrity": "sha512-u+kQ0aIUq0MuHGpmJB3KWN8JSM0V7VjZ3jHrjeF7lhsAk/Wv5nsPd+UAJqCFOeqLfmi5z4295hGCL9Dc9236OA=="
+          "integrity": "sha512-srnfGlx7/JXLDGAg8uFDHY344rVrkXKGh9tYBdgfAslyoua12+BQxTRw1FcgBY6gJYJZxxGKrScie3NGR2jKxg=="
         },
         {
           "name": "@lmzhen/dsh-evolution-host",
-          "integrity": "sha512-unCJlkKy/GXyy/4P5g4YXRBsuhX5lB/tMGoDtnRktKan4Tsk0ezUER86Ar4YIoo/mJ+Nk8rL3atjSHe2Y8hsIg=="
+          "integrity": "sha512-V5EtKaW8zpIS23asncryHIWnH8D1YqE7koSdeTb+P39kVRvf1+G49e3i4L6N8I5N2wkeBjMhcnMac53ChY0Dqw=="
         }
       ]
     },
-    "note": "CI log r18/ci-job-publish.log: three Signed provenance statements, all three versions visible 0.71.0; registry bytes/sha256 match CI artifact via G09."
+    "note": "CI log r19/ci-job-publish.log: publish step success, all three versions visible 0.71.1; registry bytes/sha256 match CI artifact via G09; npm view reports SLSA provenance v1 attestations for all three."
   }
 }
