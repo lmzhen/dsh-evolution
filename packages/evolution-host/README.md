@@ -2,7 +2,7 @@
 
 DeepSeek Harness 的 Evolution 1.0 **宿主自动化形态**：只装运行时与 7 个能力行（**8 装载行**，0 bare root），不加载客户端工作台，不提供设置面板/Web 面板。适合 headless / 仅需要模型工具与命令的 profile。
 
-> 本工作树目标版本：0.71.0（尚未发布）；npm 最新已发布版本为 0.70.1。与 `@lmzhen/dsh-evolution-all` 互斥：先卸 `all` 再装 `host`。
+> 当前发布版本：0.71.0（2026-12-19 发布；npm latest=0.71.0；GitHub Actions OIDC/provenance）。与 `@lmzhen/dsh-evolution-all` 互斥：先卸 `all` 再装 `host`。
 
 ## 安装
 

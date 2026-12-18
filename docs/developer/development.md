@@ -1,6 +1,6 @@
 # 开发
 
-当前工作树是 **0.71.0 未发布**的 Evolution 2.0 根治法分支（从 0.70.1 基线 `1bddc7d05` 出发，修复已提交 `5956275d7e96556ac14534a29c87673e523017ce`，尚未 tag/push/publish）。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。历史审计与唯一方案文档位于仓库外 `full-code-audit-2026-12-15/`。
+当前是 **0.71.0 已发布**的 Evolution 2.0 根治法分支（从 0.70.1 基线 `1bddc7d05` 出发；measured `874ab623`、tag `v0.71.0`、CI run `50336774950`）。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。历史审计与唯一方案文档位于仓库外 `full-code-audit-2026-12-15/`。
 
 ## 环境与构建
 
@@ -41,7 +41,7 @@ node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evoluti
 ## 当前预算与债务基线
 
 - G01 预算：`src.total ≤ 50,000`；`shared ≤ 2,712`（DCR-21 用户授权后的当前 live shared 模块值）；`vault ≤ 2,600`、`change ≤ 5,000`、`diagnosis ≤ 2,200`、`jobs ≤ 1,000`、`migrate ≤ 2,500`、`kernel ≤ 4,000`、`platform ≤ 4,000`、`rows ≤ 1,500`、`client ≤ 7,500`；单文件 ≤ 600、函数 ≤ 100 行；`scripts.lines ≤ 8,000`（当前 7,977，余量 23）。
-- 当前源码 40,254（较 0.70.1 -875）、测试 19,753（较 0.70.1 -2,521）；不再以继续删行为目标，新增代码/测试必须是关闭 P0/P1 或补真实路径负例所必需，并在 43 文档记录。
+- 当前源码 40,254（较 0.70.1 -875）、测试 19,754（较 0.70.1 -2,520）；不再以继续删行为目标，新增代码/测试必须是关闭 P0/P1 或补真实路径负例所必需，并在 43 文档记录。
 - 旧 0.69 迁移管线、旧 kernel 实现、旧 `WritePolicy` 注册处理器已删除；不要重新引入旧表/旧数据兼容分支或旧 `migrate home` 命令。
 
 ## 迁移 CLI 与发布准备
@@ -53,4 +53,4 @@ node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evoluti
 
 ## 当前未完成工作
 
-见 [verification.md](verification.md) 与 43 文档 Round 1199：仍需独立复核 receipt、完整 CI G01–G12 与 registry fresh profile 真机验收；tag/push/publish 需在独立复核与最终证据 commit 后执行。
+见 [verification.md](verification.md) 与 43 文档 Round 1199：0.71.0 已完成独立复核、CI G01–G12、registry 字节/provenance 与 fresh registry profile 真机验收；desktop 仍按用户口径 waived。

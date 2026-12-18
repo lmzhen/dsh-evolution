@@ -1,6 +1,6 @@
 # 架构
 
-Evolution 2.0 工作树（目标版本 **0.71.0，尚未发布**；npm 最新发布版 0.70.1）以 E2 Vault/Change 为内部核心，旧 0.70.1 外壳/命令/设置/UI 表面继续由运行时服务承接。旧 HomeKernel 实现、旧 0.69 migrate 管线、旧 `WritePolicy` 注册处理器已删除；0.69 旧数据不再由本版本迁移。当前复核与根治验收以 `43-evolution-2-target-architecture.md` 的“清债后独立复核与根治方案（Round 1199，2026-12-18）”为准。
+Evolution 2.0（**0.71.0 已发布**，2026-12-19；npm latest=0.71.0）以 E2 Vault/Change 为内部核心，旧 0.70.1 外壳/命令/设置/UI 表面继续由运行时服务承接。旧 HomeKernel 实现、旧 0.69 migrate 管线、旧 `WritePolicy` 注册处理器已删除；0.69 旧数据不再由本版本迁移。当前复核与根治验收以 `43-evolution-2-target-architecture.md` 的“清债后独立复核与根治方案（Round 1199，2026-12-18）”为准。
 
 ## 三个包与目录
 
@@ -70,7 +70,7 @@ packages/
 
 ## 门禁、预算与测试
 
-- G01 预算（DCR-21 用户授权后）：`src.total<=50,000`；`shared<=2,712`（旧 0.70.1 的 1,250 加入 Vault/Change 共用 codec/model/path-rules/contract 等活跃模块后调整）；新增 `vault<=2,600`、`change<=5,000`、`diagnosis<=2,200`、`jobs<=1,000`；`migrate<=2,500`、`kernel<=4,000`、`platform<=4,000`、`rows<=1,500`、`client<=7,500`、文件<=380、单文件<=600、函数<=100 行。当前 `src.total` **40,254**，`tests.lines` **19,753**，`scripts.lines` **7,977/8,000**。
+- G01 预算（DCR-21 用户授权后）：`src.total<=50,000`；`shared<=2,712`（旧 0.70.1 的 1,250 加入 Vault/Change 共用 codec/model/path-rules/contract 等活跃模块后调整）；新增 `vault<=2,600`、`change<=5,000`、`diagnosis<=2,200`、`jobs<=1,000`；`migrate<=2,500`、`kernel<=4,000`、`platform<=4,000`、`rows<=1,500`、`client<=7,500`、文件<=380、单文件<=600、函数<=100 行。当前 `src.total` **40,254**，`tests.lines` **19,754**，`scripts.lines` **7,977/8,000**。
 - G02 结构：层依赖 `shared` 为叶子；`vault` 只 shared/platform/jobs；`change` 只 shared/vault；`jobs` 只 shared/change；`domain` 只 shared/kernel 公共类型/自身/诊断；`platform` 允许 shared/kernel 锁端口与 @deepseek-ai；`migrate` 允许 migrate/shared/kernel/platform/domain/vault；`rows` 允许 rows/kernel/domain/platform/jobs/shared。
 - G03 生成物：`shared/capabilities.ts` → 3×8 locale + 2 patch + `gen-registry.json`；G04 过期登记；G05 平台契约（rc.2 冻结契约）；G06 parity 显式 DCR-21 白名单（当前 264 implemented / 6 equivalent / 90 deleted / 0 pending）；G07 mutation anchors **24**（含真实写路径保护、Vault CAS、迁移 receipt/备份校验锚点）；G08 release artifacts。
 - 全量测试当前 **507/507 pass**（103 specs）；tests.lines 19,753；测试预算基线记录在 43 文档的 Round 1199 根治方案与各轮切片中；基线 0.70.1 为 41,129 / 22,274。
@@ -80,10 +80,10 @@ packages/
 - 平台只经公开 API：`connection.fetch.register` 注册两条 exact 路由（`/api/evolution/v1/query`、`/api/evolution/v1/command`）、`commands.register`、`tools.register`、`skills` provider/watcher、`configEditor/configForms`、`userQuestions.ask`、`withFileLock`、`session/event`。
 - 路由 handler 只接收 `Request`，流式读取有界 JSON；经 `ApiDeps`（`home` 读取/提案/apply/decide、domain 服务、`services.get`）调用 op 层；错误统一 `EvolutionError`/`OpError`，响应附当前 rev。
 - 客户端 `api.ts` 不直连 fetch，只经注入 transport 发两条 exact 路由；`WorkbenchStore` 按 rev 缓存查询与 loading/failed/ready 状态；10 视图 + 7 卡设置页 + 8 语，列表失败显示重试而不显示空态。
-- 真实宿主/浏览器验收仍需按发布 runbook 执行；本地与门禁测试不替代真机验收。
+- 0.71.0 已完成 fresh registry profile 真机验收（all 12/1、host 8/0、API/settings/browser；desktop 按用户 Web-only 口径 waived）。
 
 ## 当前状态与未完成项
 
-- 当前工作树已提交 `5956275d7e96556ac14534a29c87673e523017ce`（0.71.0 未发布，尚未 tag/push/publish）；目标版本 0.71.0 的发布工件已在 lab 生成并通过 G08（3 tarballs，all=12/host=8）；正在准备独立复核证据与 release tag。
+- 0.71.0 已发布（measured `874ab623`、tag `v0.71.0` → tagCommit `9b54e758`、GitHub Actions run `50336774950`、OIDC provenance、registry G09 字节匹配、fresh registry profiles all/host 验收；post-tag evidence commit `b0c1fd4a`）。
 - 已关闭 P0：保护矩阵真实写路径、evolve-migrate bin（shebang/realpath/symlink smoke）、release.yml freeze 依赖顺序、版本 0.71.0 同步、迁移安全、G06 显式白名单、G07 24 锚点、pending proposal/live-lock/备份/receipt 负例、provider skipIfBusy/waitMs 回归。
-- 仍待：发布前独立复核 receipt、CI/OIDC/registry bytes/attestations 与 fresh profile 真机验收。
+- 独立复核 7 轴 receipt、CI G01–G12、registry bytes/dist.attestations 与 fresh profile 真机验收均已完成；desktop 仍 waiver。

@@ -4,23 +4,25 @@
 
 ## 当前版本与状态
 
-- 工作树目标版本：**0.71.0（尚未发布）**；npm 最新已发布版本：0.70.1。
-- 修复已提交 `5956275d7e96556ac14534a29c87673e523017ce`；尚未 tag、push 或 publish；独立复核与发布证据待最终确认。
+- 当前版本：**0.71.0 已发布**（2026-12-19；npm latest=0.71.0；GitHub Actions run `50336774950`，OIDC trusted publishing/provenance）。
+- measured commit `874ab623`（tree `da40d9d4`）；annotated tag `v0.71.0` → tagCommit `9b54e758`；post-publish evidence commit `b0c1fd4a` 在 tag 后。
 - 旧 0.69 `migrate home`/旧 0.69 迁移管线、旧 HomeKernel 实现与旧 `WritePolicy` 注册处理器已删除（DCR-21 用户授权）。
 
 ## 当前验证结果
 
 - 全量测试：**507/507 pass**（103 specs，`node --test "packages/evolution/tests/**/*.test.ts"`）。
-- G01 verify-budget：**PASS**（源码 40,254 / 50,000、shared 2,599 / 2,712、migrate 1,557 / 2,500、tests.lines 19,753 / 55,000、tests.specs 103 / 450、scripts.lines 7,977 / 8,000、maxFile 599 / 600）。
+- G01 verify-budget：**PASS**（源码 40,254 / 50,000、shared 2,599 / 2,712、migrate 1,557 / 2,500、tests.lines 19,754 / 55,000、tests.specs 103 / 450、scripts.lines 7,977 / 8,000、maxFile 599 / 600）。
 - G02 verify-structure：**PASS**（含 vault/change/diagnosis/jobs 层与 shared/domain 依赖规则）。
 - G03 verify-generated：**PASS**（3×8 locale + 2 patch + gen-registry，版本 0.71.0）。
 - G04 verify-expiry：**PASS**（migrate-v1-e2 migrator sunset 0.72.0 + PTC 平台例外）。
 - G05 verify-platform-contract：**PASS**（rc.2 冻结契约，12/8 行）。
 - G06 verify-parity：**PASS**（264 implemented / 6 equivalent / 90 deleted / 0 pending / 0 violation；DCR-21 删除项为显式白名单，非自动通过）。
 - G07 verify-mutations：**24/24 anchors killed**（含真实写路径 protection、protected-name、Vault CAS、迁移 receipt 校验）。
-- G08 verify-release-artifacts：**PASS**（lab 中 0.71.0 dist：3/3 tarballs、all rows=12 / host rows=8；重新打包后须再次验证）。
-- G09 verify-published / G11 verify-release-evidence / G12 verify-review：**CANNOT-DECIDE/PENDING**（尚无新版本 registry 发布、发布后 evidence、独立复核 receipt）。
-- G10 verify-tag-evidence：当前仍绑定旧 `v0.70.1` 历史 tag/证据；新版本 tag 尚未创建。
+- G08 verify-release-artifacts：**PASS**（CI run 50336774950 dist：3/3 tarballs，files 261/13/13，all rows=12 / host rows=8）。
+- G09 verify-published：**PASS**（registry 三包 0.71.0 字节/size = CI artifact；fresh profile source=registry、all12/host8/hostLoadsClient=false）。
+- G11 verify-release-evidence：**PASS**（12/12 gate ledger，packages bound=true，freshProfile/realMachine/review 通过；desktop waived）。
+- G12 verify-review：**PASS**（reviewer final-review-071、independent true、verdict pass、7/7 axes、13 items post-publish-verified）。
+- G10 verify-tag-evidence：**PASS**（tag v0.71.0 → 9b54e758；measured 874ab623/tree da40d9d4；tag diff 仅 evidence 文件）。
 - freeze ledger：已重建为 0.71.0 工作树基线（84 files / 31 assets，allowedPaths/allowedAssets 清空；check-freeze 与 check-assets 均 exit 0）。
 - doc-links：**PASS**（13 docs；如后续改文档需重跑）。
 
@@ -35,10 +37,10 @@
 
 ## 已知剩余项
 
-- G01 预算调整/新层桶（shared 1250→2712、vault/change/diagnosis/jobs）已按用户 DCR-21 授权记录在 43 文档与 architecture.md；发布前需保持文档与预算表同步。
+- G01 预算调整/新层桶（shared 1250→2712、vault/change/diagnosis/jobs）已按用户 DCR-21 + DCR-22 记录在 43 文档与 architecture.md；后续版本按预算执行。
 - freeze ledger 已按当前工作树重建；后续任何 user surface 改动必须重新同步并走审阅，不得再以旧 0.70.1 allowed 清单自动放行。
 - `docs/developer/development.md`、`release-runbook.md` 已按当前 0.71.0/E2 状态更新；其他旧 1.0 文档中仍可能残留历史章节，发布前以当前 architecture/migration/commands/errors 为准复核。
-- 完整 CI G01–G12、真实 1.0 home dry-run→commit→verify→备份回滚、registry 新装 fresh profile 真机验收尚未执行。
+- 0.71.0 已完成：CI G01–G12、真实 1.0 home plan/stage/verify/switch/rollback 演练、registry 新装 fresh profile 真机验收；桌面端仍按 DCR-G6-1 waived。
 
 ## 发布前门槛
 
