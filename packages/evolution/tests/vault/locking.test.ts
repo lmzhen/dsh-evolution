@@ -3,11 +3,11 @@ import { spawn } from 'node:child_process'
 import { access, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { pathToFileURL } from 'node:url'
 import { freshVault, human, skillDocBlob } from './helpers.ts'
 
+const ATOMIC_URL = import.meta.resolve('@deepseek-ai/dsh-atomic-write')
 const HOLDER = `
-import { withFileLock } from '@deepseek-ai/dsh-atomic-write'
+import { withFileLock } from ${JSON.stringify(ATOMIC_URL)}
 import { writeFileSync } from 'node:fs'
 const anchor = process.env.LOCK_ANCHOR
 const signal = process.env.LOCK_SIGNAL
@@ -101,10 +101,11 @@ test('WAL snapshots stay readable while another process commits skill updates', 
   const initial = `---\nname: race\ndescription: Race skill for WAL snapshots\n---\n\n# race\n\nseed\n`
   const blob = vault.putText(initial)
   await vault.commit({ base: 0, intent: 'skill.create', changes: [{ op: 'put', path: 'skills/race/SKILL.md', blob }], summary: 'seed' }, { actor: human, origin: 'cli' })
+  const srcRoot = new URL('../../src/', import.meta.url)
   const urls = {
-    nodeIo: pathToFileURL(join(process.cwd(), 'packages/evolution/src/platform/node-io.ts')).href,
-    vault: pathToFileURL(join(process.cwd(), 'packages/evolution/src/vault/vault.ts')).href,
-    codec: pathToFileURL(join(process.cwd(), 'packages/evolution/src/shared/codec.ts')).href,
+    nodeIo: new URL('platform/node-io.ts', srcRoot).href,
+    vault: new URL('vault/vault.ts', srcRoot).href,
+    codec: new URL('shared/codec.ts', srcRoot).href,
   }
   const script = `
 import { createNodeVaultIo } from ${JSON.stringify(urls.nodeIo)}
