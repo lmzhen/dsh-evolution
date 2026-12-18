@@ -1,125 +1,59 @@
 {
   "schemaVersion": 1,
-  "commit": "74f06bf6b40a2e304ba8d9fb062ab522d4c2ff68",
-  "tree": "bf2595592270577be8b92a27c8490b45db8d0ce3",
-  "tag": "v0.70.1",
-  "version": "0.70.1",
-  "measuredAt": "2026-12-16",
-  "code": "3125ca6689dbb341ffa1928ddfe51a831a0fa1e8",
+  "commit": "a7951f8fb30d58e7eba37d438dd9bc773d950cdf",
+  "tree": "e846b873b3de00f438ec5e58506928ce33dc7edf",
+  "tag": "v0.71.0",
+  "version": "0.71.0",
+  "measuredAt": "2026-12-19T00:05:00+08:00",
+  "code": "a7951f8fb30d58e7eba37d438dd9bc773d950cdf",
+  "source": "pre-release local independent review final-review-071 (7 axes, 12 items), clean overlay 0.71.0 build, G01-G08, 507/507 tests, migration drill and installed-bin migration 5-step smoke; 0.71.0 not yet published/tagged at measurement time. Post-publish registry/fresh-profile real-host acceptance is still required and will be recorded in release evidence after CI OIDC publish.",
   "dist": {
-    "runtimeTarball": "lmzhen-dsh-evolution-0.70.1.tgz",
-    "runtimeBytes": 943725,
-    "runtimeSha256": "f452de3432cfc84a2e9d381df5d97f514837eca48dde00ea2691cae8d7d1859e",
-    "allTarball": "lmzhen-dsh-evolution-all-0.70.1.tgz",
-    "allBytes": 4922,
-    "allSha256": "20f7bff70d8f221bcd365935d26b09f6307cf7e145ba6b0957b45910f785c181",
-    "hostTarball": "lmzhen-dsh-evolution-host-0.70.1.tgz",
-    "hostBytes": 3821,
-    "hostSha256": "5e82f9138b7256eedb2a84e0ea3886420e8d0e54f02e0d0bc4392e2c57537318",
-    "builtFrom": "CI build run 49729886929 (tag v0.70.1, tagCommit ca0f7adbf, measured 74f06bf6); artifact archived at r17/ci-artifact/dist; identical to clean builds; registry tarballs verified byte-identical by G09",
-    "ciArtifactRun": 49729886929,
-    "artifactArchive": "D:/dsh/_lab/evolution-1.0/r17/ci-artifact/dist"
+    "runtimeTarball": "lmzhen-dsh-evolution-0.71.0.tgz",
+    "runtimeBytes": 902999,
+    "runtimeSha256": "f66185cf0e5ae743084f30d427c6b341430a684977d9122de28ab054b9bbf629",
+    "allTarball": "lmzhen-dsh-evolution-all-0.71.0.tgz",
+    "allBytes": 4969,
+    "allSha256": "179728d310dc20f5ed42084108e53352e5905c93e32cd70c9d61ac49dcc3f439",
+    "hostTarball": "lmzhen-dsh-evolution-host-0.71.0.tgz",
+    "hostBytes": 3917,
+    "hostSha256": "ce0db70b0210ce3b603aefb85a81da676e79f1cffa70c83a3e488e6c7eb1da0a",
+    "builtFrom": "clean overlay rebuild from commit a7951f8 (family packages removed/recreated; stale deleted source/lib absent); prepare-release --scope @lmzhen --version 0.71.0; G08 files 261/13/13, rows all=12/host=8",
+    "artifactArchive": "D:/dsh/_lab/evolution-1.0/g4-build/overlay/packages/evolution/dist"
   },
   "nodeVersion": "26.4.0",
-  "source": "r17 fresh registry 0.70.1 acceptance (g5-realhost, fresh DSH_HOME all/host, Edge Web QA, migrate) + r15/r14 pre-release regressions + r16/r17 CI artifact + r17 release-evidence; 0.70.1 published via GitHub Actions release.yml trusted publishing (OIDC, provenance)",
   "readings": {
     "build": {
-      "clean": "fresh clone deepseek-ai/deepseek-harness@dsh-v0.3.0-rc.2 (~186 MB), ci-overlay, pnpm 11.28.5 lockfile/frozen, compile-referenced-projects.ts host-libraries (246 s), build-lib, prepare-release --scope @lmzhen --version 0.70.1",
-      "tests": "527/527 (75 specs) in overlay",
-      "gates": "G01–G08 PASS in overlay (G07 29/29; G08 3/3 tarballs, files 237/13/13, rows all=12/host=8)",
-      "audit": 0
+      "clean": "local clean overlay rebuild (family evolution/evolution-all/evolution-host packages recreated, node_modules junctions restored), build-lib PASS, prepare-release 0.71.0 PASS",
+      "tests": "507/507 pass (103 specs) flat worktree; independently re-run by final-review-071",
+      "gates": "G01-G08 PASS (G07 24/24 anchors; G08 3/3 tarballs, files 261/13/13, rows all=12/host=8)",
+      "freeze": "check-freeze 84 files changed/missing 0; check-assets 31 assets changed/missing/extra 0",
+      "platformContract": "G05 live rc.2 anchors verifiedAgainstSource=true, checks=9"
     },
-    "qaFixes": {
-      "D1": "PASS (r14): model skill_manage delete -> /evolution skill restore -> skills.detail state=active/archivedAt=null; usage row state=active; skill_manage review active; restore tx + usage.bump(markRestored)",
-      "D2": "PASS (r14 7/7): [PLAN_INVALID] (reason=summary-required, action=patch), [SKILL_NOT_FOUND] (skillId=...), [MEMORY_LIMIT] (target=memory, limit=2200), [PLAN_INVALID] (reason=args-missing, field=query), [SKILL_INVALID] SKILL.md ... (reason=frontmatter)",
-      "D3": "PASS (r14): maintenance_probe dedup_group with no groups -> no duplicate groups in library",
-      "QA-01": "PASS (r15): skills empty hint points at /evolution skills health, no nonexistent /evolution skills (zh/en)",
-      "QA-02": "PASS (r15): review empty shows 还没有运行过复核; adapter only uses lastRun.at/lastAt, never generatedAt",
-      "QA-03": "PASS (r15): handoff prompt ([Maintenance handoff]… 1120 chars) shown in pane after 立即交接",
-      "QA-04": "PASS (r15): optional number curator.healthSoftBodyChars empty=no error; set 20000 saved; clear→save unset; restore default; no invalidNumber error",
-      "QA-05": "PASS (r15): diagnostics 0/4 条诊断记录, 平台运行时版本未通过公共 API 暴露, home.lock 本地化, 已声明 12 个能力行; 尚缺使用窗口状态; memory 空/规范; curator summary 运行：过期…; ack 完成：过期…",
-      "QA-07": "PASS (r15): 运行次数 | 已运行 1 次",
-      "QA-08": "PASS (r15): notice points at 本次整理结果/运行记录",
-      "QA-09": "PASS (r15): health filter empty only 没有符合筛选条件的技能",
-      "QA-06": "non-regression: missing @deepseek-ai/cordis peer warning exists in 1.0.0 and old 0.69.1 install logs too (profile autoInstallPeers:false); documented in -all README; no cordis dependency added"
+    "review": {
+      "reviewer": "final-review-071",
+      "independent": true,
+      "verdict": "pass",
+      "axes": ["budget", "structure", "parity", "platform-contract", "migration", "real-machine", "release"],
+      "items": 12,
+      "receipt": "evidence/review-receipt.json",
+      "note": "pre-release preparation review only; no tag/CI/registry/fresh-profile acceptance yet"
     },
-    "freshRegistry": {
-      "status": "PASS (r17; fresh registry 0.70.1, 2026-12-16 14:03-14:14 local)",
-      "source": "registry (https://registry.npmjs.org/)",
-      "freshHome": true,
-      "packages": [
-        "@lmzhen/dsh-evolution",
-        "@lmzhen/dsh-evolution-all",
-        "@lmzhen/dsh-evolution-host"
-      ],
-      "installedVersion": "0.70.1",
-      "all": {
-        "boot": "pass",
-        "rows": 12,
-        "bareRoots": 1,
-        "clientBytes": 674977
-      },
-      "host": {
-        "boot": "pass",
-        "rows": 8,
-        "bareRoots": 0,
-        "loadsClient": false
-      },
-      "bootLogs": "host-all.log/host-host.log 83 B token-only, no warning",
-      "webQA": "all: 10/10 views, settings 8 cards/44 fields, approval empty pending 0, handoff prompt 1120 chars, curator run, QA-01..05/07/08/09 all PASS, D1 visible path delete->restore->active PASS, console 0 error, net 0 fail; host: 29 items, 12 declared/8 runtime rows, 34 fields, hasWorkbench=false, console/net 0",
-      "migrate": "registry-installed migrate: help/dry-run/commit(16/16 checks, backup 3 files/161 B)/verify exit 0; rollback with --dsh-home exit 0 ok=true; verify-after-rollback expected fail (home.db missing); P3: rollback --help omits --dsh-home",
-      "evidence": [
-        "r17/registry/REPORT.md",
-        "r17/fresh-evidence.json",
-        "r17/registry/host-readings-registry.json",
-        "r17/registry/api/verify.json",
-        "r17/registry/shots/"
-      ],
-      "notRun": "D1/D2/D3 model-side mock not rerun in r17 (covered by r14 same code); merge authoring; approval UI approve; desktop waived (user 2026-11-18)"
+    "migration": {
+      "real1_0HomeDrill": "migration-drill-r1178: plan 3 items -> stage headSeq 57/imported 3 (backup manifest) -> verify headSeq 57/entries 3 (readOnly) -> switch receipt -> rollback restored home.db/removed state.db/cleared legacy; manifest+receipt retained",
+      "installedBin": "from clean 0.71.0 tarball extracted lib/migrate.js via independent reviewer: plan -> stage -> verify -> switch -> rollback all exit 0",
+      "negative": "active home.lock/run-owner HOME_BUSY, tampered backup/receipt rejected with zero root movement, memory backup tamper/missing fail-closed, readOnly verify leaves empty dir without state.db"
     },
-    "metadata": "0.70.1 tarballs ship README.md and repository=git+https://github.com/lmzhen/dsh-evolution.git (+directory)/homepage/bugs (lmzhen mirror); G08 files 237/13/13; READMEs state 0.70.1 current published via GitHub Actions trusted publishing",
     "release": {
-      "mode": "github-actions-trusted-publishing",
-      "workflow": ".github/workflows/release.yml (tag v* -> build -> npm-publish environment approval -> npm publish --provenance --access public in publish-order)",
-      "runId": 49729886929,
-      "runUrl": "https://github.com/lmzhen/dsh-evolution/actions/runs/49729886929",
-      "buildJobId": 153193227411,
-      "publishJobId": 153195063066,
-      "environment": "npm-publish (required reviewers; approved by lmzhen for run 49729886929)",
-      "tag": "v0.70.1",
-      "tagCommit": "ca0f7adbf5d445802919afbe7c04d0156c650ab9",
-      "tagPushed": true,
-      "branch": "evolution-1.0",
-      "provenance": true,
-      "attestations": {
-        "predicateTypes": [
-          "https://github.com/npm/attestation/tree/main/specs/publish/v0.1",
-          "https://slsa.dev/provenance/v1"
-        ],
-        "sigstoreLogIndices": [
-          4431801374,
-          4431801810,
-          4431802001
-        ],
-        "evidence": "r16/provenance-evolution.json"
-      },
-      "npmTrust": "npm trust list (R13, before OTP enforcement): all 3 packages bound to lmzhen/dsh-evolution release.yml + npm-publish env",
-      "registryLatest": "0.70.1 (all 3 packages)",
-      "publishedAt": "2026-12-16T05:56:31Z/05:56:37Z/05:56:41Z (PUT 202); all three visible 06:01:59Z",
-      "publishLog": "r17/ci-job-publish.log",
-      "attemptHistory": "1) host-bundle order failure (host-libraries after overlay); 2) G07 Linux verify-structure 461KB --json pipe truncation from process.exit -> process.exitCode; 3) npm publish relative dist/x.tgz parsed as github: shorthand (EALLOWGIT) -> absolute $PWD/dist; 4) run 49729886929 build+publish success; tag v0.70.1 (ca0f7adbf) is immutable now",
-      "publishOrder": [
-        "@lmzhen/dsh-evolution",
-        "@lmzhen/dsh-evolution-all",
-        "@lmzhen/dsh-evolution-host"
-      ]
+      "status": "pre-release; user authorized commit and full 0.71.0 release on 2026-12-18",
+      "tag": "pending evidence-only commit after measured a7951f8",
+      "ci": "pending push of immutable v0.71.0 tag and GitHub Actions release.yml OIDC publish",
+      "registryFreshProfile": "pending post-publish acceptance"
     }
   },
   "limitations": [
-    "R9-2 narrowed: maintenance_probe/skill_manage/memory/skill_search real model-tool calls PASS via mock provider (r11/r14); NOT-RUN in r17: D1/D2/D3 model-side mock (r14 same code), curator destructive writes (archive/consolidate), merge decision/authoring real writes, /evolution review|learn NOT_IMPLEMENTED",
-    "desktop real-machine: WAIVED per user 2026-11-18 Web-only acceptance scope (DCR-G6-1); not tested on desktop",
-    "QA-06 known non-regression: pnpm add warning about missing @deepseek-ai/cordis peer (platform profile autoInstallPeers:false; 1.0.0/0.69.1 logs too); documented in -all README; not blocking",
-    "P3 observations: rollback --help does not mention --dsh-home (succeeds with it); empty-state diagnostics count 30 from accumulated refresh/delete/restore/run; QA-10/11 platform-side (first-load 401, onboarding delay)",
-    "tag v0.70.1 (ca0f7adbf) is pushed and immutable; post-publish evidence/receipt/docs live in post-tag commits; do not force-move the tag (would re-trigger CI and attempt to republish existing 0.70.1)"
+    "0.71.0 is not yet tagged, pushed, published or installed from registry at this pre-release measurement",
+    "CI OIDC provenance and registry byte/dist.attestations verification are post-tag/publish steps",
+    "registry fresh-profile real web host acceptance (all 12 rows / host 8 rows, installed migration/approval/settings/UI) is required after publish",
+    "desktop acceptance remains waived by user-2026-11-18-web-only scope"
   ]
 }
