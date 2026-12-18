@@ -244,7 +244,7 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 | `stale` | 不可 `approve` | 需重新生成计划；`approval.preview` 返回 `PROPOSAL_STALE` |
 | `applied`/`rejected`/`cancelled` | 无 | 终态；再次决定返回 `PROPOSAL_NOT_PENDING` |
 
-**入口**：`/evolution pending [--detail]`、`/evolution approve <id>`、`/evolution reject <id>`；`approval.pending|preview|approve|reject|cancel` ops；工作台“待我确认”。`/evolution release <id>` 与 `approval.restage` 已按 DCR-12 退役（命令/op 不再存在）。
+**入口**：`/evolution pending [--detail]`、`/evolution approve <id>`、`/evolution reject <id>`；`approval.pending|preview|approve|reject|cancel` ops；工作台“待我确认”。`/evolution release <id>` 与旧 `approval.release` 已按 DCR-12 退役（命令/op 不再存在）；`approval.restage` 已重做为可执行 op（stale history.undo/restore 与 stale skill 写计划可重新提案，其他计划 `PLAN_NOT_APPLICABLE`）。
 
 **操作员守卫**：`ApprovalService` 的 `approve/reject/cancel`（含 `decide`）只接受 `user` 或 `system` actor；模型 actor（`session`/`agent`）或其他非操作员会被拒绝为 `PLAN_INVALID{reason:'approval-actor-not-operator'}`，且发生在 TTL 扫描/决定/证据记录之前。路由与命令固定以 `{type:'user'}` 操作，因此模型工具面没有批准入口；批准后写入证据仍记计划原 actor（模型或用户），不是“操作员的读”。
 
@@ -350,7 +350,7 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 | `/evolution offload` / `/evolution condense` | offload 已接确定性 restructure（下放小节到 references）；condense 已接平台 llm 生成压缩稿（--dry-run 不写）| 治理子代理执行与取消、condense 模型路由配置 |
 | `/evolution propose`、`/evolution restore` | 命令已按 DCR-12 退役（不再声明；调用返回 BAD_REQUEST/unknown-subcommand） | 已被逐事务 undo/restore 取代，不恢复旧机制 |
 | `/evolution migrate state` | 命令已按 DCR-12 退役（不再声明）；使用独立 `evolve-migrate` CLI | 已由独立 CLI 取代 |
-| `/evolution release`、`approval.restage` | release 已按 DCR-12 退役；restage 已重做为可执行 op（skill 写与 history.undo/restore 计划重建；旧 lease 状态机已删除） | 其他 plan kind 的 restage 待后续接通 |
+| `/evolution release`、`approval.restage` | `/evolution release`/`approval.release` 已按 DCR-12 退役；`approval.restage` 已重做为可执行 op（stale skill 写与 history.undo/restore 计划重新提案；旧 lease 状态机已删除） | 其他 plan kind 返回 `PLAN_NOT_APPLICABLE` |
 | 自动复盘（turnEnd 投递、inject 写入父会话、reviewWakeInject/notice） | inject 模式已接 turnEnd→agent.inject 与 notice/ack；aux 模式已接平台 llm（agent.model 选择）与回合消息快照，按 review_done 上报 JSON；无 llm/模型端口时仍 `NEEDS_LIVE_SESSION` | review aux 父工具目录已接平台 tools.getAll/execute（按 memory/skill_manage/skill_search 过滤；review_wait/done 由执行器内置） |
 | curator 自动定时器与 LLM 提名 | 60s 自动 tick（受 enabled/autoStart/间隔/暂停门控）；确定性运行的 LLM 提名经 platform/curator-model 接平台 llm，无端口时 `NEEDS_LIVE_SESSION`；`curator nominate` 另走 `curator.nominate` live-session Job | 平台 llm provider/model 路由配置 |
 | merge 作者 | `merge pair --target <name> --mode ...` 在平台 subagent 可用时经 live-session `merge.author` Job 生成候选并暂存待批 Proposal；AuxModel 二次复核 | 无平台 subagent 或会话时 `NEEDS_LIVE_SESSION`；无同步 llm 回退作者 |
@@ -365,5 +365,4 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 ## 错误速查
 
 所有命令错误渲染为 `[CODE] {json params}`；路由错误为 `{ok:false,error:{code,params}}`；工具失败抛 typed 错误对象并带 `code`。完整分组、旧码映射与 Stale/Confirm 语义见 [errors.md](errors.md)。
-
 

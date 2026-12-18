@@ -158,8 +158,8 @@ class EvolutionError extends Error {
 `BAD_REQUEST`、`UNKNOWN_OP`、`UNKNOWN_GROUP`、`NOT_FOUND`、`METHOD_NOT_ALLOWED`、`PAYLOAD_TOO_LARGE`、`SERVICE_UNAVAILABLE`、`NOT_IMPLEMENTED`、`NOT_SUPPORTED`、`SESSION_REQUIRED`、`NO_LIVE_SESSION`、`VALIDATION_FAILED`、`INTERNAL_ERROR` 由 op/路由层直接产生（`NOT_RESTAGEABLE` 已按 DCR-12 移除）。
 
 - `NOT_IMPLEMENTED`：入口存在但依赖端口/机制未实现（`learn`、`review`、`offload`、`condense`、`propose`、`restore`、keep/整树恢复）。
-- `NOT_SUPPORTED`：旧机制被删除且不做等价实现（如 `approval.release`、旧 `migrate.state`）。
-- `NOT_RESTAGEABLE`：已按 DCR-12 移除；当前 `approval.restage` 对 stale history.undo 真实重新提案（其他计划 `PLAN_NOT_APPLICABLE`）。
+- `NOT_SUPPORTED`：旧机制被删除且不做等价实现；`approval.release`/旧 `migrate.state` 当前按 `UNKNOWN_OP`/`BAD_REQUEST` 处理，不再产生 `NOT_SUPPORTED`。
+- `NOT_RESTAGEABLE`：已按 DCR-12 移除；当前 `approval.restage` 对 stale history.undo/restore 与 stale skill 写计划真实重新提案（其他计划 `PLAN_NOT_APPLICABLE`）。
 - `SESSION_REQUIRED`：命令需要会话上下文（`/graph edit|delete`、`merge approve/reject/pair`）；`NO_LIVE_SESSION`：模型/子代理任务缺 live parent（typed 结果里也以 `NEEDS_LIVE_SESSION` 文本/服务码出现，路由层未知服务码归 `VALIDATION_FAILED`）。
 - `SERVICE_UNAVAILABLE`：行/服务未挂载或已关闭（如 `/evolution replay` 关闭、`/graph` 关闭、snapshot 缺失）。
 - `UNKNOWN_GROUP`：`/evolution params --group` 或 `params.view` 传了不存在的分组；`params.groups` 给出合法列表。
@@ -213,7 +213,7 @@ class EvolutionError extends Error {
 | E-301 | `SERVICE_UNAVAILABLE` | approval 服务/行不可用 |
 | E-302 | `SERVICE_UNAVAILABLE` | curator 服务/行不可用 |
 | E-303 | `SERVICE_UNAVAILABLE` | replay/分析器不可用 |
-| E-304 | `NOT_SUPPORTED` | approval release/restage 已按 DCR-12 移除（Proposal decide 取代 lease） |
+| E-304 | `NOT_SUPPORTED` | 旧 approval release/restage lease 已删除；`approval.release` 退役，`approval.restage` 已重做为 history/skill-write 重新提案 op（旧 lease 错误不再产生） |
 | E-305 | `SESSION_REQUIRED` | 无 live session/agent（模型任务也见 `NO_LIVE_SESSION`） |
 | E-306 | `NOT_RESTAGEABLE` | 旧 restage 重放语义已按 DCR-12 退役，不再产生 |
 | E-307 | `SERVICE_UNAVAILABLE` | 设置/configForms 不可用 |
@@ -241,7 +241,7 @@ class EvolutionError extends Error {
 | 计划超大小/未知 kind/缺 handler | `PLAN_TOO_LARGE` / `PLAN_KIND_UNKNOWN` / `PLAN_HANDLER_MISSING` / `PLAN_KIND_DISABLED` |
 | 版本被保留策略裁掉 | `UNDO_UNAVAILABLE`（版本不在窗口，不是静默 noop） |
 
-待批状态机：`pending → applied | rejected | cancelled | stale`。没有 `approved`/`executing` 中间态；`release`/`restage` 已按 DCR-12 退役（命令/op 与错误码不再存在）。`approval.preview` 在待批 `available:false` 时给 `reason` 与可选 `code`（`PROPOSAL_STALE`/`PROPOSAL_EXPIRED`/`PLAN_NOT_APPLICABLE`）。
+待批状态机：`pending → applied | rejected | cancelled | stale`。没有 `approved`/`executing` 中间态；`/evolution release`/`approval.release` 已按 DCR-12 退役（命令/op 不再存在）；`approval.restage` 保留为可执行 op（stale history.undo/restore 与 stale skill 写计划重新提案；旧 `NOT_RESTAGEABLE` lease 错误码不再产生）。`approval.preview` 在待批 `available:false` 时给 `reason` 与可选 `code`（`PROPOSAL_STALE`/`PROPOSAL_EXPIRED`/`PLAN_NOT_APPLICABLE`）。
 
 ## Confirm 与审批的错误边界
 

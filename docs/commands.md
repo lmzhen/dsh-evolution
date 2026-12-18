@@ -126,7 +126,7 @@
 | op | 参数 | 结果与主要错误 |
 |---|---|---|
 | `approval.approve` / `approval.reject` / `approval.cancel` | `id` | `{id, status:'applied'\|'rejected'\|'cancelled', proposalId, txId?, message}`；批准即应用存储计划；`PROPOSAL_*`/`PLAN_*` |
-| `approval.restage` | `id` | 对 stale 的 history.undo 计划重新 propose，返回 `{id,status:'pending',proposalId,restagedFrom,message}`；其他 stale 计划 `PLAN_NOT_APPLICABLE` |
+| `approval.restage` | `id` | 对 stale 的 history.undo/restore 或 stale skill 写计划重新 propose，返回 `{id,status:'pending',proposalId,restagedFrom,message}`；其他计划 `PLAN_NOT_APPLICABLE` |
 | `history.undo` | `name, v? \| unitId?` | `UndoData`（`action:'undo'\|'restore'`, `pending`, `proposalId?`, `txId?`, `rev?`）；`v` 与 `unitId` 互斥；可落待批；`UNDO_UNAVAILABLE`/`STALE`/`PROTECTED` |
 | `skills.pin` / `skills.unpin` | `name` | `WriteAck`；`SKILL_NOT_FOUND`/`PROTECTED` |
 | `skills.archive` | `name, absorbedInto?, summary?` | `WriteAck`（归档；`absorbedInto` 豁免裸删确认） |
@@ -140,7 +140,7 @@
 | `maintenance.cancel` | `runId?` | 只取消本进程拥有的运行 |
 | `maintenance.handoff` | `runId?` | 返回 `{ok, message?, prompt?}`；失败映射 code |
 
-**契约决定**（`DCR-G3-3`/`G3-4`/`G3-5`）：`approval.release` 已删除（不在 COMMAND_OPS，旧路由映射为 null）；`approval.restage` 仅对 stale history.undo 重新提案；D12 旧 `skill-history/stats` 映射到 `overview` 有界统计（旧 usage/feedback 全量字段未含，记录为缺口）；D13 旧 `skill-history/health` 无 v1 op，不设对应查询（旧 UI 改走 `skillHealth.rows` / `skills.health`）。`/evolution migrate state` 已按 DCR-12/DCR-21 退役，不在 25 项命令表；旧 1.0 迁移使用独立 `evolve-migrate`。
+**契约决定**（`DCR-G3-3`/`G3-4`/`G3-5`）：`approval.release` 已删除（不在 COMMAND_OPS，旧路由映射为 null）；`approval.restage` 对 stale history.undo/restore 与 stale skill 写计划重新提案（其他计划 `PLAN_NOT_APPLICABLE`）；D12 旧 `skill-history/stats` 映射到 `overview` 有界统计（旧 usage/feedback 全量字段未含，记录为缺口）；D13 旧 `skill-history/health` 无 v1 op，不设对应查询（旧 UI 改走 `skillHealth.rows` / `skills.health`）。`/evolution migrate state` 已按 DCR-12/DCR-21 退役，不在 25 项命令表；旧 1.0 迁移使用独立 `evolve-migrate`。
 
 ## 旧路由映射
 
@@ -153,7 +153,7 @@
 | `POST /api/dsh-evolution/approval/approve` | `approval.approve` |
 | `POST /api/dsh-evolution/approval/reject` | `approval.reject` |
 | `POST /api/dsh-evolution/approval/release` | `null`（`approval.release` 已删除） |
-| `POST /api/dsh-evolution/approval/restage` | `approval.restage`（stale history.undo 重新提案） |
+| `POST /api/dsh-evolution/approval/restage` | `approval.restage`（stale history.undo/restore 与 skill 写计划重新提案） |
 | `GET /api/dsh-evolution/skill-history/skills` | `history.skills` |
 | `GET /api/dsh-evolution/skill-history/versions` | `history.versions` |
 | `GET /api/dsh-evolution/skill-history/versions/diff` | `history.diff` |
