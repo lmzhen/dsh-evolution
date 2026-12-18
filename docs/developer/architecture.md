@@ -84,6 +84,6 @@ packages/
 
 ## 当前状态与未完成项
 
-- 当前工作树尚未 commit/tag/push/publish（会话约束）；目标版本 0.71.0 的发布工件已在 lab 生成并通过 G08（3 tarballs，all=12/host=8）。
+- 当前工作树已提交 `5956275d7e96556ac14534a29c87673e523017ce`（0.71.0 未发布，尚未 tag/push/publish）；目标版本 0.71.0 的发布工件已在 lab 生成并通过 G08（3 tarballs，all=12/host=8）；正在准备独立复核证据与 release tag。
 - 已关闭 P0：保护矩阵真实写路径、evolve-migrate bin（shebang/realpath/symlink smoke）、release.yml freeze 依赖顺序、版本 0.71.0 同步、迁移安全、G06 显式白名单、G07 24 锚点、pending proposal/live-lock/备份/receipt 负例、provider skipIfBusy/waitMs 回归。
-- 仍待：其余用户手册旧口径清理、发布前独立复核与 CI/registry/fresh profile 真机验收。
+- 仍待：发布前独立复核 receipt、CI/OIDC/registry bytes/attestations 与 fresh profile 真机验收。

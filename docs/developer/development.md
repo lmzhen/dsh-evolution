@@ -1,6 +1,6 @@
 # 开发
 
-当前工作树是 **0.71.0 未发布**的 Evolution 2.0 根治法分支（从 0.70.1 基线 `1bddc7d05` 出发，改动尚未提交）。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。历史审计与唯一方案文档位于仓库外 `full-code-audit-2026-12-15/`。
+当前工作树是 **0.71.0 未发布**的 Evolution 2.0 根治法分支（从 0.70.1 基线 `1bddc7d05` 出发，修复已提交 `5956275d7e96556ac14534a29c87673e523017ce`，尚未 tag/push/publish）。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。历史审计与唯一方案文档位于仓库外 `full-code-audit-2026-12-15/`。
 
 ## 环境与构建
 
@@ -21,7 +21,7 @@ node packages/evolution/scripts/build-lib.mjs --root <overlay>
 ## 测试与门禁
 
 ```powershell
-# 全量行为测试（当前 504 tests / 103 specs）
+# 全量行为测试（当前 507 tests / 103 specs）
 node --test "packages/evolution/tests/**/*.test.ts"
 # 预算 / 架构 / 生成物 / 过期 / 平台契约 / parity
 node packages/scripts/verify-budget.mjs --typescript node_modules/typescript
@@ -53,4 +53,4 @@ node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evoluti
 
 ## 当前未完成工作
 
-见 [verification.md](verification.md) 与 43 文档 Round 1199：仍需部分旧 1.0 文档清理、独立复核、完整 CI G01–G12 与 registry fresh profile 真机验收。未通过前不 commit/tag/push/publish（commit 仅在用户明确解除限制后）。
+见 [verification.md](verification.md) 与 43 文档 Round 1199：仍需独立复核 receipt、完整 CI G01–G12 与 registry fresh profile 真机验收；tag/push/publish 需在独立复核与最终证据 commit 后执行。

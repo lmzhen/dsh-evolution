@@ -121,13 +121,12 @@
 | `maintenance.view` | — | `{status, report, facts, reachability}` |
 | `skillHealth.rows` | `limit?`（1–200，默认 200） | `{rows, truncated, readAt, scan:{status:'complete'}}`；独立行缺席时回退运行时健康服务 |
 
-**18 个 command op**（`COMMAND_OPS`）：
+**17 个 command op**（`COMMAND_OPS`）：
 
 | op | 参数 | 结果与主要错误 |
 |---|---|---|
 | `approval.approve` / `approval.reject` / `approval.cancel` | `id` | `{id, status:'applied'\|'rejected'\|'cancelled', proposalId, txId?, message}`；批准即应用存储计划；`PROPOSAL_*`/`PLAN_*` |
-| `approval.release` | `id?` | 恒 `NOT_SUPPORTED{op,id,alternative:'approval.reject'}`（D5） |
-| `approval.restage` | `id?` | 恒 `NOT_RESTAGEABLE{op,id}`（D6） |
+| `approval.restage` | `id` | 对 stale 的 history.undo 计划重新 propose，返回 `{id,status:'pending',proposalId,restagedFrom,message}`；其他 stale 计划 `PLAN_NOT_APPLICABLE` |
 | `history.undo` | `name, v? \| unitId?` | `UndoData`（`action:'undo'\|'restore'`, `pending`, `proposalId?`, `txId?`, `rev?`）；`v` 与 `unitId` 互斥；可落待批；`UNDO_UNAVAILABLE`/`STALE`/`PROTECTED` |
 | `skills.pin` / `skills.unpin` | `name` | `WriteAck`；`SKILL_NOT_FOUND`/`PROTECTED` |
 | `skills.archive` | `name, absorbedInto?, summary?` | `WriteAck`（归档；`absorbedInto` 豁免裸删确认） |
@@ -141,7 +140,7 @@
 | `maintenance.cancel` | `runId?` | 只取消本进程拥有的运行 |
 | `maintenance.handoff` | `runId?` | 返回 `{ok, message?, prompt?}`；失败映射 code |
 
-**契约决定**（`DCR-G3-3`/`G3-4`/`G3-5`）：D5 `approval.release` 与 D6 `approval.restage` 返回 typed 错；D12 旧 `skill-history/stats` 映射到 `overview` 有界统计（旧 usage/feedback 全量字段未含，记录为缺口）；D13 旧 `skill-history/health` 无 v1 op，不设对应查询（旧 UI 改走 `skillHealth.rows` / `skills.health`）。`/evolution migrate state` 保留声明作 shim，指向独立 `migrate home`。
+**契约决定**（`DCR-G3-3`/`G3-4`/`G3-5`）：`approval.release` 已删除（不在 COMMAND_OPS，旧路由映射为 null）；`approval.restage` 仅对 stale history.undo 重新提案；D12 旧 `skill-history/stats` 映射到 `overview` 有界统计（旧 usage/feedback 全量字段未含，记录为缺口）；D13 旧 `skill-history/health` 无 v1 op，不设对应查询（旧 UI 改走 `skillHealth.rows` / `skills.health`）。`/evolution migrate state` 已按 DCR-12/DCR-21 退役，不在 25 项命令表；旧 1.0 迁移使用独立 `evolve-migrate`。
 
 ## 旧路由映射
 
@@ -153,8 +152,8 @@
 | `GET /api/dsh-evolution/approval/preview` | `approval.preview` |
 | `POST /api/dsh-evolution/approval/approve` | `approval.approve` |
 | `POST /api/dsh-evolution/approval/reject` | `approval.reject` |
-| `POST /api/dsh-evolution/approval/release` | `approval.release`（恒 `NOT_SUPPORTED`） |
-| `POST /api/dsh-evolution/approval/restage` | `approval.restage`（恒 `NOT_RESTAGEABLE`） |
+| `POST /api/dsh-evolution/approval/release` | `null`（`approval.release` 已删除） |
+| `POST /api/dsh-evolution/approval/restage` | `approval.restage`（stale history.undo 重新提案） |
 | `GET /api/dsh-evolution/skill-history/skills` | `history.skills` |
 | `GET /api/dsh-evolution/skill-history/versions` | `history.versions` |
 | `GET /api/dsh-evolution/skill-history/versions/diff` | `history.diff` |
@@ -177,7 +176,7 @@
 **帮助**：`/evolution` 或 `/evolution help` 输出：
 
 ```text
-可用的 /evolution 子命令（共 29 项）：
+可用的 /evolution 子命令（共 25 项）：
   merge <subcommand> [<args>]                 转发 merge 子命令
   pending [--detail]                          列出待批准的提案
   ...
@@ -191,10 +190,7 @@
 [BAD_REQUEST] {"command":"/evolution","reason":"unknown-subcommand","name":"nope"}
 [BAD_REQUEST] {"command":"/evolution","reason":"unknown-flag","name":"params","flag":"--bogus"}
 [BAD_REQUEST] {"command":"/evolution","reason":"missing-value","name":"params","flag":"--group"}
-[NOT_SUPPORTED] {"command":"migrate state","replacement":"evolve-migrate plan|stage|verify|switch|rollback"}
 [NOT_IMPLEMENTED] {"command":"condense","name":"release-gate","reason":"no platform llm route is mounted for the governance model"}
-[NOT_SUPPORTED] {"op":"approval.release","id":"<id>","alternative":"approval.reject"}
-[NOT_RESTAGEABLE] {"op":"approval.restage","id":"<id>"}
 [BAD_REQUEST] {"command":"skill pin","field":"name","reason":"required"}
 [BAD_REQUEST] {"command":"skill undo","field":"to","reason":"to-unit-mutex"}
 [BAD_REQUEST] {"field":"to","reason":"version-format","value":"abc"}
@@ -273,4 +269,3 @@ Invoke-RestMethod -Method Post -Uri http://<host>/api/evolution/v1/query `
 - 命令：`[CODE] {json params}`；错误码分组见 [errors.md](errors.md)。
 - 路由：HTTP 404/405/413/400 用于传输层错误；业务/校验/领域错误一律 HTTP 200 + `error.code`；`API_ERROR_CODES` 与领域 `ERROR_CODES` 共用 `error.code` 空间。
 - CLI：`evolve-migrate plan|stage|verify|switch|rollback` 成功输出 JSON 并退出 0；失败退出 1 并在 stderr 输出 typed JSON 错误；用法错误退出 2；`verify` 以 Vault/物化校验通过与否返回 0/1。
-

@@ -1,6 +1,6 @@
 # 发布 Runbook（目标 0.71.0，尚未发布）
 
-本页是当前工作树的发布作业单。当前目标版本 **0.71.0（未发布）**，npm 最新已发布版本为 0.70.1；旧 `v0.70.1` tag 已存在、已发布、不可移动/复用。当前变更尚未 commit/tag/push/publish；原会话约束要求 commit 必须由用户明确解除。当前状态与遗留项见 [verification.md](verification.md) 和 43 文档的 Round 1199 根治方案。
+本页是当前工作树的发布作业单。当前目标版本 **0.71.0（未发布）**，npm 最新已发布版本为 0.70.1；旧 `v0.70.1` tag 已存在、已发布、不可移动/复用。修复已提交 `5956275d7e96556ac14534a29c87673e523017ce`（用户已解除 commit 限制并授权完整发布），尚未 tag/push/publish。当前状态与遗留项见 [verification.md](verification.md) 和 43 文档的 Round 1199 根治方案。
 
 ## 0. 发布前必须关闭
 
@@ -47,5 +47,5 @@ node packages/evolution/scripts/prepare-release.mjs --scope '@lmzhen' --version 
 
 ## 4. 当前阻塞摘要
 
-- 尚未 commit/tag/push/publish；需要用户明确解除 commit 限制并确认版本号/发布审批；
+- 修复已 commit；尚待独立复核 receipt、证据 commit、不可移 v0.71.0 tag 与 CI/OIDC 发布；
 - 仍需：部分旧文档清理、独立复核 7 轴 receipt、完整 CI G01–G12 与 fresh profile 真机验收。

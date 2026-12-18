@@ -25,7 +25,7 @@
 
 ## 审批
 
-- `evolution-approval.enabled` 控制普通写入是否先落 pending Proposal；`approval.release` 已退役（typed 错误），`approval.restage` 对保留的 stale 计划重新提案；merge 审批与工作台二次确认是独立开关。
+- `evolution-approval.enabled` 控制普通写入是否先落 pending Proposal；`approval.release` 已删除（不在 COMMAND_OPS），`approval.restage` 对保留的 stale history.undo 计划重新提案；merge 审批与工作台二次确认是独立开关。
 - pending proposal 存内容/计划元数据；终态清理；TTL 过期进入 rejected（`reason=ttl_expired`）；批准/拒绝/取消幂等按状态返回 typed 结果；模型等非 operator 批准被拒为 `PROTECTED`/`PLAN_INVALID`。
 - Curator 归档/consolidate、merge 等内部写仍过 E2 授权；审批关闭时普通写直接提交，但仍执行全部安全校验。
 

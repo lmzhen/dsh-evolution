@@ -153,13 +153,13 @@ class EvolutionError extends Error {
 
 常见处置：`READ_REQUIRED`/`STALE` → 先读当前内容再写（`/evolution skills refresh` 可同步外部改动）；`HOME_BUSY` → 确认旧进程退出后重试，不要删他人锁；`PROTECTED` → 检查 pin/保护名单/bundled 标记；`THREAT_BLOCKED` → 改内容或检查豁免标签（`review.analyzers.threat.threatExemptLabels`）；`PROPOSAL_STALE` → 让模型/命令重新生成待批；`UNDO_UNAVAILABLE` → 版本已超窗口，改用备份；`MEMORY_PROVIDER_UNAVAILABLE` → 只支持 `files`；`NOT_IMPLEMENTED`/`NOT_SUPPORTED` → 见 [features.md](features.md#能力边界与明确结果)。
 
-## API 错误码（`API_ERROR_CODES`，14 个）
+## API 错误码（`API_ERROR_CODES`，13 个）
 
 `BAD_REQUEST`、`UNKNOWN_OP`、`UNKNOWN_GROUP`、`NOT_FOUND`、`METHOD_NOT_ALLOWED`、`PAYLOAD_TOO_LARGE`、`SERVICE_UNAVAILABLE`、`NOT_IMPLEMENTED`、`NOT_SUPPORTED`、`SESSION_REQUIRED`、`NO_LIVE_SESSION`、`VALIDATION_FAILED`、`INTERNAL_ERROR` 由 op/路由层直接产生（`NOT_RESTAGEABLE` 已按 DCR-12 移除）。
 
 - `NOT_IMPLEMENTED`：入口存在但依赖端口/机制未实现（`learn`、`review`、`offload`、`condense`、`propose`、`restore`、keep/整树恢复）。
-- `NOT_SUPPORTED`：旧机制被删除且不做等价实现（`approval.release`、`migrate.state` shim）。
-- `NOT_RESTAGEABLE`：已按 DCR-12 移除（`approval.restage` 一并退役）。
+- `NOT_SUPPORTED`：旧机制被删除且不做等价实现（如 `approval.release`、旧 `migrate.state`）。
+- `NOT_RESTAGEABLE`：已按 DCR-12 移除；当前 `approval.restage` 对 stale history.undo 真实重新提案（其他计划 `PLAN_NOT_APPLICABLE`）。
 - `SESSION_REQUIRED`：命令需要会话上下文（`/graph edit|delete`、`merge approve/reject/pair`）；`NO_LIVE_SESSION`：模型/子代理任务缺 live parent（typed 结果里也以 `NEEDS_LIVE_SESSION` 文本/服务码出现，路由层未知服务码归 `VALIDATION_FAILED`）。
 - `SERVICE_UNAVAILABLE`：行/服务未挂载或已关闭（如 `/evolution replay` 关闭、`/graph` 关闭、snapshot 缺失）。
 - `UNKNOWN_GROUP`：`/evolution params --group` 或 `params.view` 传了不存在的分组；`params.groups` 给出合法列表。
