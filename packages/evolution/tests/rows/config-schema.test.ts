@@ -607,3 +607,13 @@ test('liveConfigPort + createConfigPort feed live row config to domain readers u
   assert.deepEqual(readApprovalSettings(live), { enabled: false, stageForeground: false })
   assert.equal(readApprovalSettings(live).enabled, false)
 })
+
+test('reviewNotice accepts legacy boolean config and maps it to all/off', () => {
+  const schema = reviewConfig as unknown as { '~standard': { validate(value: unknown): { issues?: unknown } } }
+  assert.equal(schema['~standard'].validate({ reviewNotice: true }).issues, undefined)
+  assert.equal(schema['~standard'].validate({ reviewNotice: false }).issues, undefined)
+  assert.equal(resolveReviewSettings(createConfigPort({ review: { reviewNotice: true } })).reviewNotice, 'all')
+  assert.equal(resolveReviewSettings(createConfigPort({ review: { reviewNotice: false } })).reviewNotice, 'off')
+  assert.equal(resolveReviewSettings(createConfigPort({ review: { reviewNotice: 'errors' } })).reviewNotice, 'errors')
+  assert.equal(resolveReviewSettings(createConfigPort({ review: { reviewNotice: 'bogus' } })).reviewNotice, 'errors')
+})

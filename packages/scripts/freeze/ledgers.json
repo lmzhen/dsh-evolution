@@ -2,7 +2,7 @@
   "scope": {
     "version": "0.71.1",
     "commit": "working-tree",
-    "generatedAt": "2026-12-18T17:26:07.057Z",
+    "generatedAt": "2026-12-18T17:38:35.284Z",
     "files": {
       "packages/evolution/locale/de.json": {
         "category": "locale",
@@ -242,7 +242,7 @@
       },
       "packages/evolution/src/platform/config-schema.ts": {
         "category": "platform",
-        "sha256": "6a30473d203b4e458253b20e0bf5a29eab33dae8739ec6a5469a8c4c21a94429"
+        "sha256": "f6f8de0d173138af2b35c4644bf0b1e257170d3d0fc48e758ee94e41a56adfd3"
       },
       "packages/evolution/src/platform/confirm.ts": {
         "category": "platform",
@@ -298,7 +298,7 @@
       },
       "packages/evolution/src/rows/review.ts": {
         "category": "rows",
-        "sha256": "d411dccc0ef72e6a22e42558ff6d2edbfc81ed506582c3e56e29c7472b8faf96"
+        "sha256": "26dccdbd208103f19320e39d85a1955a5e6cefe1a12dc3125d98a289a81653ab"
       },
       "packages/evolution/src/rows/row-kit.ts": {
         "category": "rows",

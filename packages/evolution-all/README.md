@@ -2,7 +2,7 @@
 
 DeepSeek Harness 的 Evolution 1.0 **完整安装 bundle**：`@lmzhen/dsh-evolution` 运行时 + 10 个能力行 + 客户端工作台（共 **12 装载行**，1 个 bare root）。默认安装选本包。
 
-> 当前发布版本：0.71.1（2026-12-19 发布；npm latest=0.71.1；GitHub Actions OIDC/provenance）。与 `@lmzhen/dsh-evolution-host` 互斥：先卸 `all` 再装 `host`。
+> 当前包版本：0.71.1（2026-12-19 构建；registry 发布状态以 npm 为准，0.71.0 已发布；GitHub Actions OIDC/provenance）。与 `@lmzhen/dsh-evolution-host` 互斥：先卸 `all` 再装 `host`。
 
 ## 安装
 

@@ -65,7 +65,7 @@ export function resolveReviewSettings(config: DomainHost['config'] | undefined, 
   const modeRaw = config?.get<unknown>(REVIEW_CONFIG.mode)
   const mode: ReviewMode = modeRaw === 'inject' ? 'inject' : 'aux'
   const noticeRaw = config?.get<unknown>(REVIEW_CONFIG.notice)
-  const notice: ReviewNoticeMode = noticeRaw === 'all' || noticeRaw === 'off' ? noticeRaw : 'errors'
+  const notice: ReviewNoticeMode = noticeRaw === true || noticeRaw === 'all' ? 'all' : noticeRaw === false || noticeRaw === 'off' ? 'off' : 'errors'
   return {
     reviewEnabled: cfgBool(config, REVIEW_CONFIG.enabled, true),
     reviewMode: mode,

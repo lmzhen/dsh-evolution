@@ -1,6 +1,6 @@
 # 开发
 
-当前是 **0.71.0 已发布**的 Evolution 2.0 根治法分支（从 0.70.1 基线 `1bddc7d05` 出发；measured `874ab623`、tag `v0.71.0`、CI run `50336774950`）。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。历史审计与唯一方案文档位于仓库外 `full-code-audit-2026-12-15/`。
+当前是 **0.71.0 已发布、0.71.1 待发布**的 Evolution 2.0 根治法分支（从 0.70.1 基线 `1bddc7d05` 出发；measured `874ab623`、tag `v0.71.0`、CI run `50336774950`）。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。历史审计与唯一方案文档位于仓库外 `full-code-audit-2026-12-15/`。
 
 ## 环境与构建
 
@@ -21,7 +21,7 @@ node packages/evolution/scripts/build-lib.mjs --root <overlay>
 ## 测试与门禁
 
 ```powershell
-# 全量行为测试（当前 507 tests / 103 specs）
+# 全量行为测试（当前 510 tests / 103 specs）
 node --test "packages/evolution/tests/**/*.test.ts"
 # 预算 / 架构 / 生成物 / 过期 / 平台契约 / parity
 node packages/scripts/verify-budget.mjs --typescript node_modules/typescript
@@ -41,16 +41,16 @@ node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evoluti
 ## 当前预算与债务基线
 
 - G01 预算：`src.total ≤ 50,000`；`shared ≤ 2,712`（DCR-21 用户授权后的当前 live shared 模块值）；`vault ≤ 2,600`、`change ≤ 5,000`、`diagnosis ≤ 2,200`、`jobs ≤ 1,000`、`migrate ≤ 2,500`、`kernel ≤ 4,000`、`platform ≤ 4,000`、`rows ≤ 1,500`、`client ≤ 7,500`；单文件 ≤ 600、函数 ≤ 100 行；`scripts.lines ≤ 8,000`（当前 7,977，余量 23）。
-- 当前源码 40,254（较 0.70.1 -875）、测试 19,754（较 0.70.1 -2,520）；不再以继续删行为目标，新增代码/测试必须是关闭 P0/P1 或补真实路径负例所必需，并在 43 文档记录。
+- 当前源码 40,273（0.71.1 准备中）、测试 19,813；不再以继续删行为目标，新增代码/测试必须是关闭 P0/P1 或补真实路径负例所必需，并在 43 文档记录。
 - 旧 0.69 迁移管线、旧 kernel 实现、旧 `WritePolicy` 注册处理器已删除；不要重新引入旧表/旧数据兼容分支或旧 `migrate home` 命令。
 
 ## 迁移 CLI 与发布准备
 
 - 源码入口：`packages/evolution/src/migrate.ts`（bin `lib/migrate.js`；shebang + realpath guard）和 `src/migrate/e2-cli.ts`；`./migrate` 与 `./migrate-e2` 导出均可用。
 - 迁移命令：`plan --source` → `stage --source --staging-root --backup-root` → `verify --root` → `switch --source --staging-root --backup-root --legacy-root --receipt` → `rollback --receipt`。安全校验（活跃锁/backup manifest/receipt/路径重叠/只读 verify）在 `src/migrate/v1-migration.ts`，改动必须同步负例测试。
-- 发布构建：`node packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.71.0 --root <overlay>`；版本常量当前统一为 `0.71.0`（根/三包 manifests、FAMILY_VERSION、RELEASE_VERSION、gen/expiry registry、tag defaults）。不得复用已发布的 `v0.70.1`。
+- 发布构建：`node packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.71.1 --root <overlay>`；版本常量当前统一为 `0.71.1`（根/三包 manifests、FAMILY_VERSION、RELEASE_VERSION、gen/expiry registry、tag defaults）。不得复用已发布的 `v0.70.1`。
 - `release.yml` 在 upstream 依赖安装后运行 freeze/asset 检查，并传 `DSH_EVOLUTION_TYPESCRIPT`；发布前必须在干净 checkout 复核。
 
 ## 当前未完成工作
 
-见 [verification.md](verification.md) 与 43 文档 Round 1199：0.71.0 已完成独立复核、CI G01–G12、registry 字节/provenance 与 fresh registry profile 真机验收；desktop 仍按用户口径 waived。
+见 [verification.md](verification.md) 与 43 文档 Round 1199：0.71.0 已完成独立复核、CI G01–G12、registry 字节/provenance 与 fresh registry profile 真机验收；0.71.1 待独立复核与发布；desktop 仍按用户口径 waived。

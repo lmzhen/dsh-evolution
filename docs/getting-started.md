@@ -21,7 +21,7 @@
 
 ### 2.1 当前可验证的方式：本地 tarball
 
-0.70.1 已发布到 registry（`@lmzhen/dsh-evolution-all` / `-host` 最新版，经 GitHub CI trusted publishing 发布）；直接安装用 `dsh plugin --profile web add @lmzhen/dsh-evolution-all`。以下是当前工作树目标 **0.71.0（尚未发布）** 从源码本地构建与安装的流程：
+0.71.0 已发布到 registry（`@lmzhen/dsh-evolution-all` / `-host` 最新版，经 GitHub CI trusted publishing 发布）；直接安装用 `dsh plugin --profile web add @lmzhen/dsh-evolution-all`。以下是当前工作树目标 **0.71.1（尚未发布）** 从源码本地构建与安装的流程：
 
 ```powershell
 # 1) 准备干净 rc.2 overlay（把 1.0 包与脚本复制进平台源码树，并注入 family 别名）
@@ -31,7 +31,7 @@ pnpm install
 # 3) 构建三包：gen → tsc -b → tsdown → 客户端 bundle
 node <overlay>/packages/evolution/scripts/build-lib.mjs --root <overlay>
 # 4) 生成三份 tarball（审计 payload/exports/行数/scope）
-node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.71.0 --root <overlay>
+node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --version 0.71.1 --root <overlay>
 ```
 
 `prepare-release` 在 `packages/evolution/dist/` 下产出 `evolution`、`evolution-all`、`evolution-host` 三份 `.tgz` 与 `manifest.json`、`publish-order.json`，同时把包名、依赖、patch 行名、`engines.dsh` 改写成发布形态。
@@ -41,12 +41,12 @@ node <overlay>/packages/evolution/scripts/prepare-release.mjs --scope @lmzhen --
 ```powershell
 # 隔离环境；不要指向真实 home
 $env:DSH_HOME = "<fresh-home>"
-dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-0.71.0.tgz
-dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-all-0.71.0.tgz
+dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-0.71.1.tgz
+dsh plugin --profile <profile> add file:<path>/lmzhen-dsh-evolution-all-0.71.1.tgz
 dsh plugin --profile <profile> --dump-config
 ```
 
-本地已实测的结论：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）。**0.71.0 真实宿主启动、界面加载和 registry 安装尚未验证**，见 [developer/verification.md](developer/verification.md)。
+本地已实测的结论：all 合成 12 行（含 1 个 bare 包根 UI 行），host 合成 8 行（0 个 bare 根）。**0.71.1 真实宿主启动、界面加载和 registry 安装尚未验证**，见 [developer/verification.md](developer/verification.md)。
 
 ### 2.2 发布之后
 

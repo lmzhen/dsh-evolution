@@ -288,5 +288,14 @@ test('rows/review: aux result notices suppress completed by default and inject a
     await waitFor(() => injected.length === 1)
     assert.equal(injected.length, 1)
     assert.match(injected[0]?.content?.[0]?.text ?? '', /self-improvement review finished \(memory\): completed\./)
+    const beforeOff = f.home.read((reader) => reader.getMeta('review.last'))
+    f.config.review = { ...(f.config.review as Record<string, unknown>), reviewNotice: 'off' }
+    emit({ type: 'turn/start', data: { turn: 3 } })
+    emit({ type: 'tool/call', data: { name: 'memory' } })
+    emit({ type: 'tool/call', data: { name: 'memory' } })
+    emit({ type: 'tool/call', data: { name: 'memory' } })
+    emit({ type: 'turn/end', data: { turn: 3, reason: { kind: 'completed' } } })
+    await waitFor(() => f.home.read((reader) => reader.getMeta('review.last')) !== beforeOff)
+    assert.equal(injected.length, 1, 'off suppresses every result notice')
   } finally { await f.close() }
 })

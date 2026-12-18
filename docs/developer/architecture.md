@@ -1,6 +1,6 @@
 # 架构
 
-Evolution 2.0（**0.71.0 已发布**，2026-12-19；npm latest=0.71.0）以 E2 Vault/Change 为内部核心，旧 0.70.1 外壳/命令/设置/UI 表面继续由运行时服务承接。旧 HomeKernel 实现、旧 0.69 migrate 管线、旧 `WritePolicy` 注册处理器已删除；0.69 旧数据不再由本版本迁移。当前复核与根治验收以 `43-evolution-2-target-architecture.md` 的“清债后独立复核与根治方案（Round 1199，2026-12-18）”为准。
+Evolution 2.0（**0.71.0 已发布**，2026-12-19；npm latest=0.71.0；**0.71.1 待发布**，新增 `reviewNotice=errors|all|off` 结果通知模式）以 E2 Vault/Change 为内部核心，旧 0.70.1 外壳/命令/设置/UI 表面继续由运行时服务承接。旧 HomeKernel 实现、旧 0.69 migrate 管线、旧 `WritePolicy` 注册处理器已删除；0.69 旧数据不再由本版本迁移。当前复核与根治验收以 `43-evolution-2-target-architecture.md` 的“清债后独立复核与根治方案（Round 1199，2026-12-18）”为准。
 
 ## 三个包与目录
 
@@ -73,7 +73,7 @@ packages/
 - G01 预算（DCR-21 用户授权后）：`src.total<=50,000`；`shared<=2,712`（旧 0.70.1 的 1,250 加入 Vault/Change 共用 codec/model/path-rules/contract 等活跃模块后调整）；新增 `vault<=2,600`、`change<=5,000`、`diagnosis<=2,200`、`jobs<=1,000`；`migrate<=2,500`、`kernel<=4,000`、`platform<=4,000`、`rows<=1,500`、`client<=7,500`、文件<=380、单文件<=600、函数<=100 行。当前 `src.total` **40,254**，`tests.lines` **19,754**，`scripts.lines` **7,977/8,000**。
 - G02 结构：层依赖 `shared` 为叶子；`vault` 只 shared/platform/jobs；`change` 只 shared/vault；`jobs` 只 shared/change；`domain` 只 shared/kernel 公共类型/自身/诊断；`platform` 允许 shared/kernel 锁端口与 @deepseek-ai；`migrate` 允许 migrate/shared/kernel/platform/domain/vault；`rows` 允许 rows/kernel/domain/platform/jobs/shared。
 - G03 生成物：`shared/capabilities.ts` → 3×8 locale + 2 patch + `gen-registry.json`；G04 过期登记；G05 平台契约（rc.2 冻结契约）；G06 parity 显式 DCR-21 白名单（当前 264 implemented / 6 equivalent / 90 deleted / 0 pending）；G07 mutation anchors **24**（含真实写路径保护、Vault CAS、迁移 receipt/备份校验锚点）；G08 release artifacts。
-- 全量测试当前 **507/507 pass**（103 specs）；tests.lines 19,753；测试预算基线记录在 43 文档的 Round 1199 根治方案与各轮切片中；基线 0.70.1 为 41,129 / 22,274。
+- 全量测试当前 **510/510 pass**（103 specs）；tests.lines 19,813；测试预算基线记录在 43 文档的 Round 1199 根治方案与各轮切片中；基线 0.70.1 为 41,129 / 22,274。
 
 ## 读路径与客户端
 

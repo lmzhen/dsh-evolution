@@ -1,6 +1,6 @@
 # 安全与运维
 
-当前工作树（目标 0.71.0，未发布）以 **E2 Vault** 为唯一持久权威：`<DSH_HOME>/evolution/state.db`（SQLite，WAL + synchronous=FULL；8 表 `meta/objects/commits/events/proposals/runs/read_evidence/requests`）+ 物化 `skills/`、`<DSH_HOME>/memories/` 投影。旧 `home.db` 只由离线迁移器读取；旧 HomeKernel/旧 WritePolicy 处理器/旧 0.69 迁移已删除（DCR-21）。架构见 [developer/architecture.md](developer/architecture.md)。
+当前工作树（目标 0.71.1，未发布）以 **E2 Vault** 为唯一持久权威：`<DSH_HOME>/evolution/state.db`（SQLite，WAL + synchronous=FULL；8 表 `meta/objects/commits/events/proposals/runs/read_evidence/requests`）+ 物化 `skills/`、`<DSH_HOME>/memories/` 投影。旧 `home.db` 只由离线迁移器读取；旧 HomeKernel/旧 WritePolicy 处理器/旧 0.69 迁移已删除（DCR-21）。架构见 [developer/architecture.md](developer/architecture.md)。
 
 ## 并发与锁
 
@@ -50,4 +50,4 @@
 
 - 无加密、无多用户隔离、无跨宿主网络鉴权；依赖平台宿主准入。
 - 尚无自动 GC/归档保留执行器；`archiveRetention`/`skillVersionKeep` 仅为配置与读模型语义，不要依赖自动清理。
-- 0.71.0 尚未发布；发布前必须完成独立复核、CI OIDC/provenance、真实 1.0 home 演练与 registry fresh profile 真机验收。
+- 0.71.1 尚未发布；发布前必须完成独立复核、CI OIDC/provenance 与 registry fresh profile 真机验收（真实 1.0 home 演练沿用 0.71.0 结论）。
