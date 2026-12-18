@@ -2,7 +2,7 @@
   "scope": {
     "version": "0.71.1",
     "commit": "working-tree",
-    "generatedAt": "2026-12-18T17:38:35.284Z",
+    "generatedAt": "2026-12-18T17:42:12.337Z",
     "files": {
       "packages/evolution/locale/de.json": {
         "category": "locale",

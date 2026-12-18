@@ -33,7 +33,7 @@
 - provider `skipIfBusy`/`waitMs`：持锁时 list 不阻塞 15s；直接 sync 的 waitMs 透传；provider 测试 15/15 pass（`tests/platform/skill-provider.test.ts`）。
 - `syncExternal` `mode=fast` 在带 paths 时跳过范围外文件读取/hash，`hash` 走全量内容校验；非法 mode 返回 `PLAN_INVALID`；provider fast/hash 短同步测试通过。
 - 真实 1.0 home 离线迁移演练（lab 副本）：`plan`（3 items）→ `stage`（headSeq 57 / imported 3，backup manifest）→ `verify`（headSeq 57 / entries 3）→ `switch`（receipt）→ `rollback`（rolledBack，home.db 恢复、state.db 移除、legacy 清理）；证据目录 `D:\dsh\_lab\evolution-1.0\migration-drill-r1178`。
-- 代码行数相对 0.70.1：当前源码 40,273、测试 19,813（-2,521 / -11.32%）；不再以继续删行为目标。
+- 代码行数相对 0.70.1：当前源码 40,273（-856 / -2.08%）、测试 19,813（-2,461 / -11.05%）；不再以继续删行为目标。
 
 ## 已知剩余项
 
