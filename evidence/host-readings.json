@@ -6,18 +6,18 @@
   "version": "0.71.0",
   "measuredAt": "2026-12-19T00:05:00+08:00",
   "code": "874ab623ad78e30efa61920ffb80f80f0512a835",
-  "source": "pre-release local independent review final-review-071 (7 axes, 12 items), clean overlay 0.71.0 build, G01-G08, 507/507 tests, migration drill and installed-bin migration 5-step smoke; 0.71.0 not yet published/tagged at measurement time. Post-publish registry/fresh-profile real-host acceptance is still required and will be recorded in release evidence after CI OIDC publish.",
+  "source": "post-publish 0.71.0: registry latest 0.71.0, G09-G12 evidence, fresh registry all/host profiles, CI artifact 50336774950; pre-release independent review final-review-071 (7 axes/12 items) on measured commit 874ab623",
   "dist": {
     "runtimeTarball": "lmzhen-dsh-evolution-0.71.0.tgz",
-    "runtimeBytes": 902999,
-    "runtimeSha256": "f66185cf0e5ae743084f30d427c6b341430a684977d9122de28ab054b9bbf629",
+    "runtimeBytes": 903002,
+    "runtimeSha256": "6a5757ae57e3a28a2118efd4c828cecafa76e6578fab8c307e33e93c6a3fcfc9",
     "allTarball": "lmzhen-dsh-evolution-all-0.71.0.tgz",
     "allBytes": 4969,
     "allSha256": "179728d310dc20f5ed42084108e53352e5905c93e32cd70c9d61ac49dcc3f439",
     "hostTarball": "lmzhen-dsh-evolution-host-0.71.0.tgz",
     "hostBytes": 3917,
     "hostSha256": "ce0db70b0210ce3b603aefb85a81da676e79f1cffa70c83a3e488e6c7eb1da0a",
-    "builtFrom": "clean overlay rebuild from commit 874ab623 (family packages removed/recreated; stale deleted source/lib absent); prepare-release --scope @lmzhen --version 0.71.0; G08 files 261/13/13, rows all=12/host=8",
+    "builtFrom": "CI build run 50336774950 (tag v0.71.0, tag commit 9b54e758, measured 874ab623), artifact r18-ci-artifact/dist; registry bytes verified byte-identical by G09",
     "artifactArchive": "D:/dsh/_lab/evolution-1.0/g4-build/overlay/packages/evolution/dist"
   },
   "nodeVersion": "26.4.0",
@@ -52,16 +52,20 @@
       "negative": "active home.lock/run-owner HOME_BUSY, tampered backup/receipt rejected with zero root movement, memory backup tamper/missing fail-closed, readOnly verify leaves empty dir without state.db"
     },
     "release": {
-      "status": "pre-release; user authorized commit and full 0.71.0 release on 2026-12-18",
-      "tag": "pending evidence-only commit after measured a7951f8",
-      "ci": "pending push of immutable v0.71.0 tag and GitHub Actions release.yml OIDC publish",
-      "registryFreshProfile": "pending post-publish acceptance"
+      "status": "published 0.71.0",
+      "runId": 50336774950,
+      "buildJobId": 155278518126,
+      "publishJobId": 155281179259,
+      "tag": "v0.71.0",
+      "tagCommit": "9b54e758a435e1c1eb2a2e719fcc0091e16d706c",
+      "provenance": true,
+      "freshProfile": "r18/registry/fresh-profile.json",
+      "registryAttestations": "r18/registry/registry-attestations.json",
+      "gateEvidence": "r18/release-evidence.json"
     }
   },
   "limitations": [
-    "0.71.0 is not yet tagged, pushed, published or installed from registry at this pre-release measurement",
-    "CI OIDC provenance and registry byte/dist.attestations verification are post-tag/publish steps",
-    "registry fresh-profile real web host acceptance (all 12 rows / host 8 rows, installed migration/approval/settings/UI) is required after publish",
-    "desktop acceptance remains waived by user-2026-11-18-web-only scope"
+    "desktop acceptance remains waived by user-2026-11-18-web-only scope",
+    "CI provenance/G09-G12 and fresh registry profiles verified post-publish; see r18/release-evidence.json"
   ]
 }

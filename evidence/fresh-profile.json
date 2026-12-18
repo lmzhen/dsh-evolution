@@ -1,0 +1,34 @@
+{
+  "source": "registry",
+  "freshHome": true,
+  "version": "0.71.0",
+  "rehearsal": false,
+  "packages": ["@lmzhen/dsh-evolution", "@lmzhen/dsh-evolution-all", "@lmzhen/dsh-evolution-host"],
+  "all": {
+    "boot": "pass",
+    "rows": 12,
+    "bareRoots": 1,
+    "loadsClient": true,
+    "rowIds": ["runtime","memory","skills","skill-authoring","skill-search","skill-health","review","evolution-approval","curator","merge","maintenance","ui"],
+    "bootLog": "D:/dsh/_lab/evolution-1.0/r18/registry/logs/host-all.log",
+    "apiSmoke": "D:/dsh/_lab/evolution-1.0/r18/registry/api/verify.json",
+    "queriesPassed": 12
+  },
+  "host": {
+    "boot": "pass",
+    "rows": 8,
+    "bareRoots": 0,
+    "loadsClient": false,
+    "rowIds": ["runtime","memory","skills","review","evolution-approval","curator","merge","maintenance"],
+    "bootLog": "D:/dsh/_lab/evolution-1.0/r18/registry/logs/host-host.log",
+    "apiSmoke": "D:/dsh/_lab/evolution-1.0/r18/registry/api/verify.json",
+    "queriesPassed": 12
+  },
+  "install": {
+    "evidence": "D:/dsh/_lab/evolution-1.0/r18/registry/summary.txt",
+    "all": "init=0 add=0 dump=0 rows=12 bare=1 installedRuntime=0.71.0 clientBytes=675989 migrateCli=True",
+    "host": "init=0 add=0 dump=0 rows=8 bare=0 installedRuntime=0.71.0 clientBytes=675989 migrateCli=True",
+    "deps": "profile dependencies only @lmzhen/dsh-evolution-all=0.71.0 / -host=0.71.0; @lmzhen runtime=0.71.0 installed"
+  },
+  "notes": "Fresh DSH_HOME profiles installed from npm registry @0.71.0; boot logs token-only no warnings; Host API queries (12 ops each) and settings/describe succeeded; host has no UI root row."
+}

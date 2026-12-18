@@ -1,0 +1,245 @@
+{
+  "schemaVersion": 2,
+  "rehearsal": false,
+  "note": "Evolution 0.71.0 (architecture generation 1.0/2.0; DCR-21 remediation) — REAL release record, 2026-12-19. measured 874ab623 (tree da40d9d4); annotated tag v0.71.0 -> tagCommit 9b54e758 pushed to origin and used to trigger GitHub Actions release.yml run 50336774950; build job 155278518126 success (tests 507/507, G01-G08 PASS including G07 24/24 on Linux), npm-publish approved for user-authorized release, publish job 155281179259 success via npm trusted publishing (OIDC, provenance); all 3 packages latest=0.71.0; fresh registry profiles installed and smoke-accepted (all 12 rows/1 bare, host 8 rows/0 bare, 12 API queries each); G09-G12 verified post-publish; release evidence lives in post-tag commits.",
+  "version": "0.71.0",
+  "tag": "v0.71.0",
+  "measuredCommit": "874ab623ad78e30efa61920ffb80f80f0512a835",
+  "tagCommit": "9b54e758a435e1c1eb2a2e719fcc0091e16d706c",
+  "evidenceOnlyDiff": true,
+  "tagPushed": true,
+  "branch": "evolution-1.0",
+  "engines": "^24.22.3 || >=26.4.0",
+  "authors": [
+    "lead"
+  ],
+  "packages": [
+    {
+      "name": "@lmzhen/dsh-evolution",
+      "version": "0.71.0",
+      "tarballSha256": "6a5757ae57e3a28a2118efd4c828cecafa76e6578fab8c307e33e93c6a3fcfc9",
+      "tarballBytes": 903002
+    },
+    {
+      "name": "@lmzhen/dsh-evolution-all",
+      "version": "0.71.0",
+      "tarballSha256": "179728d310dc20f5ed42084108e53352e5905c93e32cd70c9d61ac49dcc3f439",
+      "tarballBytes": 4969
+    },
+    {
+      "name": "@lmzhen/dsh-evolution-host",
+      "version": "0.71.0",
+      "tarballSha256": "ce0db70b0210ce3b603aefb85a81da676e79f1cffa70c83a3e488e6c7eb1da0a",
+      "tarballBytes": 3917
+    }
+  ],
+  "gateLedger": [
+    {
+      "id": "G01",
+      "name": "verify-budget",
+      "verdict": "pass",
+      "exit": 0,
+      "evidence": "r18-ci-artifact/gates/gates.json#G01 (CI run 50336774950)"
+    },
+    {
+      "id": "G02",
+      "name": "verify-structure",
+      "verdict": "pass",
+      "exit": 0,
+      "evidence": "r18-ci-artifact/gates/gates.json#G02 (CI run 50336774950)"
+    },
+    {
+      "id": "G03",
+      "name": "verify-generated",
+      "verdict": "pass",
+      "exit": 0,
+      "evidence": "r18-ci-artifact/gates/gates.json#G03 (CI run 50336774950)"
+    },
+    {
+      "id": "G04",
+      "name": "verify-expiry",
+      "verdict": "pass",
+      "exit": 0,
+      "evidence": "r18-ci-artifact/gates/gates.json#G04 (CI run 50336774950)"
+    },
+    {
+      "id": "G05",
+      "name": "verify-platform-contract",
+      "verdict": "pass",
+      "exit": 0,
+      "evidence": "r18-ci-artifact/gates/gates.json#G05 (CI run 50336774950)"
+    },
+    {
+      "id": "G06",
+      "name": "verify-parity",
+      "verdict": "pass",
+      "exit": 0,
+      "evidence": "r18-ci-artifact/gates/gates.json#G06 (CI run 50336774950)"
+    },
+    {
+      "id": "G07",
+      "name": "verify-mutations",
+      "verdict": "pass",
+      "exit": 0,
+      "evidence": "r18-ci-artifact/gates/gates.json#G07 (CI run 50336774950)"
+    },
+    {
+      "id": "G08",
+      "name": "verify-release-artifacts",
+      "verdict": "pass",
+      "exit": 0,
+      "evidence": "r18-ci-artifact/gates/gates.json#G08 (CI run 50336774950)"
+    },
+    {
+      "id": "G09",
+      "name": "verify-published",
+      "verdict": "pass",
+      "exit": 0,
+      "evidence": "r18/g09.json (verify-published PASS, registry bytes match)",
+      "note": "local post-publish gate evidence"
+    },
+    {
+      "id": "G10",
+      "name": "verify-tag-evidence",
+      "verdict": "pass",
+      "exit": 0,
+      "evidence": "r18/g10.json (verify-tag-evidence PASS)",
+      "note": "local post-publish gate evidence"
+    },
+    {
+      "id": "G11",
+      "name": "verify-release-evidence",
+      "verdict": "pass",
+      "exit": 0,
+      "evidence": "r18/release-evidence.json#G11 (verify-release-evidence PASS)",
+      "note": "local post-publish gate evidence"
+    },
+    {
+      "id": "G12",
+      "name": "verify-review",
+      "verdict": "pass",
+      "exit": 0,
+      "evidence": "r18/g12.json (verify-review PASS)",
+      "note": "local post-publish gate evidence"
+    }
+  ],
+  "parity": {
+    "assertionsSha": "360:0.71.0",
+    "total": 360,
+    "passed": 360,
+    "blocked": 0,
+    "deletionsUnmapped": 0,
+    "implemented": 264,
+    "equivalent": 6,
+    "deleted": 90
+  },
+  "migration": {
+    "dryRun": true,
+    "commit": true,
+    "rollback": true,
+    "countsMatch": true,
+    "hashMatch": true,
+    "unresolvedExplicit": true,
+    "reportPath": "D:/dsh/_lab/evolution-1.0/migration-drill-r1178/receipt.json",
+    "note": "Real 1.0 home copy drill: plan(3 items)->stage(headSeq57/imported3, backup manifest)->verify(headSeq57/entries3 readOnly)->switch(receipt)->rollback(restored home.db, removed state.db, cleared legacy); backup manifest+receipt retained; installation tarball migrate CLI independently ran plan/stage/verify/switch/rollback all exit 0."
+  },
+  "freshProfile": {
+    "source": "registry",
+    "freshHome": true,
+    "packages": [
+      "@lmzhen/dsh-evolution",
+      "@lmzhen/dsh-evolution-all",
+      "@lmzhen/dsh-evolution-host"
+    ],
+    "allBoot": "pass",
+    "hostBoot": "pass",
+    "hostLoadsClient": false,
+    "allRows": 12,
+    "hostRows": 8,
+    "allBareRoots": 1,
+    "hostBareRoots": 0,
+    "evidence": "r18/registry/fresh-profile.json"
+  },
+  "realMachine": {
+    "desktop": {
+      "result": "waived",
+      "reason": "User 2026-11-18 scope (DCR-G6-1): Web-only acceptance required, desktop migration/restart not required",
+      "scope": "user-2026-11-18-web-only"
+    },
+    "web": {
+      "result": "pass",
+      "nodeVersion": "26.4.0",
+      "artifacts": [
+        "r18/registry/logs/host-all.log",
+        "r18/registry/logs/host-host.log",
+        "r18/registry/api/verify.json",
+        "r18/registry/fresh-profile.json",
+        "r18/registry/summary.txt",
+        "r18/registry/registry-attestations.json",
+        "r18/ci-artifact/dist/",
+        "r18/ci-artifact/gates/gates.json",
+        "r18/ci-job-build.log",
+        "r18/ci-job-publish.log",
+        "r18-ci-artifact/dist/"
+      ]
+    }
+  },
+  "review": {
+    "reviewer": "final-review-071",
+    "independent": true,
+    "verdict": "pass",
+    "covers": [
+      "budget",
+      "structure",
+      "parity",
+      "platform-contract",
+      "migration",
+      "real-machine",
+      "release"
+    ],
+    "receipt": "evidence/review-receipt.json",
+    "note": "Pre-release measured-tree independent review (commit 874ab623, tree da40d9d4, 12 items/7 axes) + post-publish release evidence below; receipt tree matches measured commit."
+  },
+  "publish": {
+    "mode": "github-actions-trusted-publishing",
+    "registry": "https://registry.npmjs.org/",
+    "workflow": ".github/workflows/release.yml",
+    "trigger": "push tag v0.71.0",
+    "runId": 50336774950,
+    "runUrl": "https://github.com/lmzhen/dsh-evolution/actions/runs/50336774950",
+    "buildJobId": 155278518126,
+    "publishJobId": 155281179259,
+    "environment": "npm-publish (required reviewers; approved by lmzhen for run 50336774950)",
+    "tag": "v0.71.0",
+    "tagCommit": "9b54e758a435e1c1eb2a2e719fcc0091e16d706c",
+    "publishedAt": "2026-12-18T16:25:52Z / 16:25:58Z / 16:26:02Z (runtime/all/host publish starts; all three visible by 16:36:16Z)",
+    "provenance": true,
+    "attestations": {
+      "package": "@lmzhen/dsh-evolution@0.71.0 (same for all 3)",
+      "predicateTypes": [
+        "https://github.com/npm/attestation/tree/main/specs/publish/v0.1",
+        "https://slsa.dev/provenance/v1"
+      ],
+      "sigstoreLogIndices": [
+        4468202126,
+        4468204131,
+        4468205485
+      ],
+      "registryIntegrity": [
+        {
+          "name": "@lmzhen/dsh-evolution",
+          "integrity": "sha512-H+juRZjnF1AkL2HxV0Ik4P3moFGX17kXqs84OQuLq5ilInp5BV0sXvWSzxTClXcaJFuKCCh4Q5oQAFMccLTnnQ=="
+        },
+        {
+          "name": "@lmzhen/dsh-evolution-all",
+          "integrity": "sha512-u+kQ0aIUq0MuHGpmJB3KWN8JSM0V7VjZ3jHrjeF7lhsAk/Wv5nsPd+UAJqCFOeqLfmi5z4295hGCL9Dc9236OA=="
+        },
+        {
+          "name": "@lmzhen/dsh-evolution-host",
+          "integrity": "sha512-unCJlkKy/GXyy/4P5g4YXRBsuhX5lB/tMGoDtnRktKan4Tsk0ezUER86Ar4YIoo/mJ+Nk8rL3atjSHe2Y8hsIg=="
+        }
+      ]
+    },
+    "note": "CI log r18/ci-job-publish.log: three Signed provenance statements, all three versions visible 0.71.0; registry bytes/sha256 match CI artifact via G09."
+  }
+}

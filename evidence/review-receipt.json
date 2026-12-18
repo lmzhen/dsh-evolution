@@ -3,12 +3,12 @@
   "reviewer": "final-review-071",
   "authors": ["lead"],
   "independent": true,
-  "date": "2026-12-18",
+  "date": "2026-12-19",
   "verdict": "pass",
   "commit": "874ab623ad78e30efa61920ffb80f80f0512a835",
   "tree": "da40d9d4ef51bca110b424ec86c60924a8c49265",
   "branch": "evolution-1.0",
-  "status": "pre-release-ready",
+  "status": "post-publish-verified",
   "covers": [
     "budget",
     "structure",
@@ -18,11 +18,10 @@
     "real-machine",
     "release"
   ],
-  "note": "Independent pre-release 7-axis review of Evolution 0.71.0. Final measured commit 874ab623ad78e30efa61920ffb80f80f0512a835 / tree da40d9d4ef51bca110b424ec86c60924a8c49265. 874ab623 changes only packages/evolution/tests/vault/locking.test.ts (child fixtures use import.meta.resolve for @deepseek-ai/dsh-atomic-write and import.meta.url-relative src URLs; test-only, no src changes). Prior ce32ce fixed the freeze ledger for LF by recording settings.ts Git-blob sha256 8ee4105ec0aa16acdc1f34b0f42ee979fa19023ec9ed916fccb37b38185b1c89; .gitattributes enforces '* text=auto eol=lf'. Functional code is unchanged from verified a7951f8: verify-budget PASS (tests.lines 19,754); G01-G08 8/8 PASS; full tests 507/507; targeted lock test 5/5; freeze 84 files/31 assets; G05 live rc.2 anchors 9 checks PASS; rebuilt 0.71.0 tarball migrate CLI plan->stage->verify->switch->rollback independently passes. Rebuilt lab dist is clean (files 261/13/13, rows 12/8, manifest audit 0, no stale identity/frontmatter-block/section-selection/skill-doc-yaml declarations). Remaining pre-publish limitation: no v0.71.0 tag, no CI publish, no registry bytes/provenance, no fresh registry profile post-publish run yet; G09-G12 are not claimed as post-publish PASS and must be completed after tag/publish/fresh-profile. Earlier real-host lab evidence is from earlier 1.0.0 builds, not a post-publish 0.71.0 registry profile.",
+  "note": "Independent 7-axis review of Evolution 0.71.0, now including post-publish closure; measured commit 874ab623ad78e30efa61920ffb80f80f0512a835 / tree da40d9d4ef51bca110b424ec86c60924a8c49265. 874ab623 changes only packages/evolution/tests/vault/locking.test.ts (import.meta.resolve for dsh-atomic-write and import.meta.url-relative src URLs; test-only, no src changes), and prior ce32ce aligned the freeze ledger to LF (settings.ts blob sha256 8ee4105..., .gitattributes eol=lf). Pre-publish verification: verify-budget PASS (tests.lines 19,754); G01-G08 8/8 PASS; 507/507 tests; targeted lock test 5/5; freeze 84/31; G05 live anchors 9 checks; rebuilt tarball migrate CLI plan->stage->verify->switch->rollback all exit 0. Post-publish closure: annotated tag v0.71.0 (tag object 329194302bb0816349f87ca2d70ac23ea8360614) points to evidence-only commit 9b54e758a435e1c1eb2a2e719fcc0091e16d706c; GitHub Actions run 50336774950 build job 155278518126 succeeded (Linux: tests 507/507, G01-G08 8/8 including G07 24/24 anchors; CI artifact dist files 261/13/13) and publish job 155281179259 succeeded via npm trusted publishing OIDC/provenance (3x Signed provenance statements; all three 0.71.0 latest). Registry bytes match CI artifact (runtime 903002 B sha256 6a5757ae..., all 4969 B 179728d3..., host 3917 B ce0db70b...); npm view confirms 0.71.0 latest and dist.attestations SLSA provenance v1. G09/G10/G11/G12 independently re-run on the post-publish evidence all exit 0. Fresh registry profiles: all 12 rows / 1 bare root / client, host 8 rows / 0 bare root / no client, boot token-only without warnings, 12 Host API queries each, settings 8 cards / 44 fields, browser QA consoleErrors=[] netFailures=[]. Desktop acceptance remains waived under user 2026-11-18 Web-only scope (DCR-G6-1). Tag v0.71.0 is immutable; any post-tag evidence/docs commit must not move it.",
   "limitations": [
-    "0.71.0 is unpublished; no tag v0.71.0, no push, no CI npm publish, no registry provenance/attestations verification, and no fresh registry-profile real-host QA yet.",
-    "G09/G10/G11/G12 post-publish gates remain CANNOT-DECIDE until tag/CI publish/registry/fresh-profile evidence exists; this record only signs pre-release readiness.",
-    "Real-host lab acceptance evidence (g5-realhost) was produced on an earlier 1.0.0 build; the current 0.71.0 code is covered by G01-G08, 507 tests, G05 live anchors, migration drill, and independent packed-CLI migration run, not by a new post-publish fresh-profile host run."
+    "v0.71.0 is published; tag v0.71.0 is immutable at evidence-only commit 9b54e758a435e1c1eb2a2e719fcc0091e16d706c and must never be force-moved. Any later evidence/docs commit must stay after the tag.",
+    "Desktop acceptance is waived under the user's 2026-11-18 Web-only scope (DCR-G6-1); post-publish real-machine acceptance covers the registry Web profiles, Host API, and browser checks, not desktop."
   ],
   "items": [
     {
@@ -50,7 +49,7 @@
       "criterion": "Final measured commit 874ab623 changes only tests/vault/locking.test.ts from parent 408218fa (evidence-only): child fixtures resolve @deepseek-ai/dsh-atomic-write via import.meta.resolve and src via import.meta.url, targeted lock tests pass 5/5; test-only, no src changes. Prior ce32ce ledger LF hash remains valid (settings.ts blob 70c2afd7... / sha256 8ee4105..., .gitattributes eol=lf); freeze 84/84 and assets 31/31 pass on the final tree; rebuilt dist has no stale deleted-module declarations.",
       "verdict": "pass",
       "evidence": [
-        "git -C D:\\dsh\\dsh-evolution-1.0 diff --name-status 408218fa4..874ab623a (packages/evolution/tests/vault/locking.test.ts only); git diff --name-only ce32ce198..HEAD shows only evidence/host-readings.json, evidence/review-receipt.json, tests/vault/locking.test.ts (no src files)",
+        "git -C D:\\dsh\\dsh-evolution-1.0 diff --name-status 408218fa4..874ab623a (packages/evolution/tests/vault/locking.test.ts only); git diff --name-only ce32ce198..874ab623 shows only evidence/host-readings.json, evidence/review-receipt.json, tests/vault/locking.test.ts (no src files)",
         "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round5\\locking-test.log (5/5 pass, exit 0; import.meta.resolve / import.meta.url fixtures)",
         "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round5\\check-freeze.log (84 checked; changed/missing/approved empty; exit 0) and check-assets.log (31 checked; exit 0)",
         "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round2\\review-addendum.md (overlay src hash match; four stale .d.ts absent)",
@@ -111,14 +110,15 @@
     },
     {
       "axis": "real-machine",
-      "criterion": "Pre-release real-machine evidence is present and explicitly scoped: real 1.0-home migration drill and packed-CLI lifecycle run on current code; earlier lab real-host acceptance records all 12 rows/1 bare root and host 8 rows/0 bare roots, boot, API, and UI checks; no post-publish 0.71.0 fresh registry profile claim is made.",
+      "criterion": "Post-publish real-machine acceptance on the published 0.71.0 registry packages passes: fresh registry profiles all 12 rows / 1 bare root / loads client and host 8 rows / 0 bare roots / no client; both boot token-only with no warnings; 12 Host API queries each pass; Web browser QA passes 10 views, settings 8 cards / 44 fields, QA checks, consoleErrors=[] netFailures=[]; desktop waived under user 2026-11-18 Web-only DCR-G6-1.",
       "verdict": "pass",
       "evidence": [
-        "D:\\dsh\\_lab\\evolution-1.0\\migration-drill-r1178\\receipt.json and source/backup hashes",
-        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round3\\migration-check (current 0.71.0 packed CLI full lifecycle, all exit 0)",
-        "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\REPORT.md (earlier real-host lab acceptance: fresh homes all 12 rows/1 bare root, host 8 rows/0 bare roots, boot/API/UI checks)",
-        "D:\\dsh\\_lab\\evolution-1.0\\g5-realhost\\shots\\final\\ui-final.json",
-        "D:\\dsh\\dsh-evolution-1.0\\docs\\developer\\verification.md (pre-publish status and limitations)"
+        "D:\\dsh\\_lab\\evolution-1.0\\r18\\registry\\fresh-profile.json (source=registry, freshHome=true, version 0.71.0; all rows 12/bare 1/loadsClient true/queriesPassed 12; host rows 8/bare 0/loadsClient false/queriesPassed 12; installed runtime 0.71.0)",
+        "D:\\dsh\\_lab\\evolution-1.0\\r18\\registry\\api\\verify.json (settingsCards 8, settingsFields 44, QA checks present, consoleErrors=[], netFailures=[])",
+        "D:\\dsh\\_lab\\evolution-1.0\\r18\\registry\\logs\\host-all.log and host-host.log (token-only boot lines, 82 bytes each, no warnings)",
+        "D:\\dsh\\_lab\\evolution-1.0\\r18\\registry\\summary.txt (init/add/dump=0; all rows 12/bare 1, host rows 8/bare 0; installedRuntime=0.71.0; migrateCli=True)",
+        "D:\\dsh\\_lab\\evolution-1.0\\r18\\registry\\shots (25 post-publish browser screenshots including 10 empty views, settings restore, handoff, approval-empty)",
+        "D:\\dsh\\_lab\\evolution-1.0\\r18\\release-evidence.json (realMachine.web result=pass nodeVersion=26.4.0; desktop waived scope=user-2026-11-18-web-only)"
       ]
     },
     {
@@ -130,6 +130,19 @@
         "D:\\dsh\\_lab\\evolution-1.0\\g4-build\\overlay\\packages\\evolution\\dist\\manifest.json (version 0.71.0, audit violations 0, runtime tarball size 902999 sha256 f66185cf...)",
         "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\round2\\review-addendum.md (overlay source SRC_MATCH; four stale declarations absent from final tarball)",
         "D:\\dsh\\_lab\\evolution-1.0\\g4-build\\overlay\\packages\\evolution\\dist\\publish-order.json"
+      ]
+    },
+    {
+      "axis": "release",
+      "criterion": "Post-publish CI artifact and registry closure: GitHub Actions run 50336774950 build job succeeded with tests 507/507 and G01-G08 8/8 (G07 24/24 on Linux, G08 files 261/13/13); publish job succeeded with OIDC provenance; all three packages are 0.71.0 latest; registry tarball bytes/integrity match the CI artifact.",
+      "verdict": "pass",
+      "evidence": [
+        "D:\\dsh\\_lab\\evolution-1.0\\r18-ci-artifact\\dist\\manifest.json (runtime 903002 B sha256 6a5757ae57e3a28a2118efd4c828cecafa76e6578fab8c307e33e93c6a3fcfc9; all 4969 B 179728d310dc20f5ed42084108e53352e5905c93e32cd70c9d61ac49dcc3f439; host 3917 B ce0db70b0210ce3b603aefb85a81da676e79f1cffa70c83a3e488e6c7eb1da0a)",
+        "D:\\dsh\\_lab\\evolution-1.0\\r18\\ci-job-build.log (Linux: tests 507/507; G01-G08 PASS; G07 24/24 anchors killed; G08 files 261/13/13 rows 12/8)",
+        "D:\\dsh\\_lab\\evolution-1.0\\r18\\ci-job-publish.log (3x 'publish Signed provenance statement'; 'all three versions visible: 0.71.0')",
+        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\post-publish\\g09-independent.json (exit 0; 3 packages published, registry bytes match CI artifact; fresh profiles all 12/1 client, host 8/0 no client)",
+        "npm view @lmzhen/dsh-evolution version dist-tags.latest dist.integrity dist.attestations --json (0.71.0, integrity sha512-H+juRZ... matches, provenance predicate https://slsa.dev/provenance/v1); all/host 0.71.0 integrity match",
+        "D:\\dsh\\_lab\\evolution-1.0\\r18\\registry\\registry-attestations.json (3 packages with registry attestation URLs/provenance) and D:\\dsh\\_lab\\evolution-1.0\\r18\\release-evidence.json (schema 2, rehearsal false, publish runId 50336774950)"
       ]
     },
     {
@@ -147,13 +160,15 @@
     },
     {
       "axis": "release",
-      "criterion": "Pre-publish status is reported honestly: 0.71.0 remains unpublished (no v0.71.0 tag, no push/publish, no registry bytes/provenance, no fresh registry profile); G09-G12 post-publish evidence remains pending/cannot-decide and is not claimed as post-publish PASS by this pre-release receipt.",
+      "criterion": "Post-publish gate/review closure and tag immutability: annotated tag v0.71.0 (tag object 329194302bb0816349f87ca2d70ac23ea8360614) points to evidence-only commit 9b54e758a435e1c1eb2a2e719fcc0091e16d706c after measured 874ab623/tree da40d9d4; tag diff changes only evidence/host-readings.json and evidence/review-receipt.json; G09, G10, G11, G12 independently re-run exit 0; post-tag evidence/docs commit must not move the tag.",
       "verdict": "pass",
       "evidence": [
-        "git -C D:\\dsh\\dsh-evolution-1.0 status --porcelain (clean); git rev-parse HEAD HEAD^{tree} (874ab623ad78e30efa61920ffb80f80f0512a835 / da40d9d4ef51bca110b424ec86c60924a8c49265)",
-        "D:\\dsh\\dsh-evolution-1.0\\docs\\developer\\verification.md:7-8,41-45 (0.71.0 unpublished; pre-release gates and limitations)",
-        "D:\\dsh\\dsh-evolution-1.0\\docs\\developer\\release-runbook.md:1-3,48-51 (tag/CI/registry fresh-profile still pending)",
-        "D:\\dsh\\dsh-evolution-1.0\\packages\\scripts\\gates.json (G09/G10/G11/G12 are release-phase gates requiring registry/tag/evidence/receipt)"
+        "git -C D:\\dsh\\dsh-evolution-1.0 rev-parse v0.71.0^{} (9b54e758a435e1c1eb2a2e719fcc0091e16d706c); git diff --name-status 874ab623ad78e30efa61920ffb80f80f0512a835..v0.71.0 (only evidence/host-readings.json and evidence/review-receipt.json)",
+        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\post-publish\\g10-independent.json (exit 0; tagCommit 9b54e758..., measured 874ab623..., tree da40d9d4..., evidence-only diff, offending 0)",
+        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\post-publish\\g11-independent.json (exit 0; schema 2, rehearsal false, 12-gate ledger pass, actual CI tarballs matched, tag/evidence checks pass)",
+        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\post-publish\\g12-independent.json (exit 0; reviewer final-review-071 non-author, 7/7 axes, 12 items, violations 0)",
+        "D:\\dsh\\_lab\\evolution-1.0\\final-review-071\\post-publish\\g09-independent.json (exit 0; registry/fresh-profile PASS)",
+        "D:\\dsh\\_lab\\evolution-1.0\\r18\\release-evidence.json (schema 2, rehearsal false, evidenceOnlyDiff true, tagPushed true, gateLedger G01-G12 pass, review independent pass)"
       ]
     }
   ]
