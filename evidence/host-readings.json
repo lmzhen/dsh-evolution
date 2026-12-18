@@ -1,30 +1,30 @@
 {
   "schemaVersion": 1,
-  "commit": "874ab623ad78e30efa61920ffb80f80f0512a835",
-  "tree": "da40d9d4ef51bca110b424ec86c60924a8c49265",
-  "tag": "v0.71.0",
-  "version": "0.71.0",
-  "measuredAt": "2026-12-19T00:05:00+08:00",
-  "code": "874ab623ad78e30efa61920ffb80f80f0512a835",
-  "source": "post-publish 0.71.0: registry latest 0.71.0, G09-G12 evidence, fresh registry all/host profiles, CI artifact 50336774950; pre-release independent review final-review-071 (7 axes/12 items) on measured commit 874ab623",
+  "commit": "8b32433b9bd96f58ecfd6dbb8167bb993ad4229b",
+  "tree": "b5560548380a513d3272ccab8e4e6c32f257c4e1",
+  "tag": "v0.71.1",
+  "version": "0.71.1",
+  "measuredAt": "2026-12-19T01:48:00+08:00",
+  "code": "8b32433b9bd96f58ecfd6dbb8167bb993ad4229b",
+  "source": "pre-release 0.71.1: measured commit 8b32433, tree b5560548, independent review final-review-071 (7 axes/12 items); local clean overlay dist 0.71.1 (904272/5002/3950 B) hashes verified; pending tag/push/CI publish",
   "dist": {
-    "runtimeTarball": "lmzhen-dsh-evolution-0.71.0.tgz",
-    "runtimeBytes": 903002,
-    "runtimeSha256": "6a5757ae57e3a28a2118efd4c828cecafa76e6578fab8c307e33e93c6a3fcfc9",
-    "allTarball": "lmzhen-dsh-evolution-all-0.71.0.tgz",
-    "allBytes": 4969,
-    "allSha256": "179728d310dc20f5ed42084108e53352e5905c93e32cd70c9d61ac49dcc3f439",
-    "hostTarball": "lmzhen-dsh-evolution-host-0.71.0.tgz",
-    "hostBytes": 3917,
-    "hostSha256": "ce0db70b0210ce3b603aefb85a81da676e79f1cffa70c83a3e488e6c7eb1da0a",
-    "builtFrom": "CI build run 50336774950 (tag v0.71.0, tag commit 9b54e758, measured 874ab623), artifact r18-ci-artifact/dist; registry bytes verified byte-identical by G09",
+    "runtimeTarball": "lmzhen-dsh-evolution-0.71.1.tgz",
+    "runtimeBytes": 904272,
+    "runtimeSha256": "6a5e90457d35cece82917aff4d0b833be92a42a539d325585ef70296aed1d870",
+    "allTarball": "lmzhen-dsh-evolution-all-0.71.1.tgz",
+    "allBytes": 5002,
+    "allSha256": "98f5016ec3d230bc8a01e1b2440c22a475e0e41bda9445b7df42be3d650fd281",
+    "hostTarball": "lmzhen-dsh-evolution-host-0.71.1.tgz",
+    "hostBytes": 3950,
+    "hostSha256": "04ab76e045f67eae1c8556ae94d8fc4e262a24e499b91167b145b66f0cdc8acc",
+    "builtFrom": "local clean overlay rebuild from measured 8b32433; build-lib PASS; prepare-release 0.71.1 PASS (904272/5002/3950 B)",
     "artifactArchive": "D:/dsh/_lab/evolution-1.0/g4-build/overlay/packages/evolution/dist"
   },
   "nodeVersion": "26.4.0",
   "readings": {
     "build": {
-      "clean": "local clean overlay rebuild (family evolution/evolution-all/evolution-host packages recreated, node_modules junctions restored), build-lib PASS, prepare-release 0.71.0 PASS",
-      "tests": "507/507 pass (103 specs) flat worktree; independently re-run by final-review-071",
+      "clean": "local clean overlay rebuild (family evolution/evolution-all/evolution-host recreated; node_modules junctions restored), build-lib PASS, prepare-release 0.71.1 PASS",
+      "tests": "510/510 pass (103 specs) flat worktree; independently re-run by final-review-071",
       "gates": "G01-G08 PASS (G07 24/24 anchors; G08 3/3 tarballs, files 261/13/13, rows all=12/host=8)",
       "freeze": "check-freeze 84 files changed/missing 0; check-assets 31 assets changed/missing/extra 0",
       "platformContract": "G05 live rc.2 anchors verifiedAgainstSource=true, checks=9"
@@ -44,28 +44,20 @@
       ],
       "items": 12,
       "receipt": "evidence/review-receipt.json",
-      "note": "pre-release preparation review only; no tag/CI/registry/fresh-profile acceptance yet"
+      "note": "pre-release preparation review of measured commit 8b32433 (feature + compatibility/docs fixes); tag/CI/registry/fresh-profile acceptance pending"
     },
     "migration": {
-      "real1_0HomeDrill": "migration-drill-r1178: plan 3 items -> stage headSeq 57/imported 3 (backup manifest) -> verify headSeq 57/entries 3 (readOnly) -> switch receipt -> rollback restored home.db/removed state.db/cleared legacy; manifest+receipt retained",
-      "installedBin": "from clean 0.71.0 tarball extracted lib/migrate.js via independent reviewer: plan -> stage -> verify -> switch -> rollback all exit 0",
+      "real1_0HomeDrill": "migration-drill-r1178 (reused: no migration code changed in 0.71.1): plan 3 items -> stage -> verify -> switch -> rollback all PASS",
+      "installedBin": "0.71.0 tarball migrate CLI plan->stage->verify->switch->rollback exit 0; 0.71.1 migrate source unchanged",
       "negative": "active home.lock/run-owner HOME_BUSY, tampered backup/receipt rejected with zero root movement, memory backup tamper/missing fail-closed, readOnly verify leaves empty dir without state.db"
     },
     "release": {
-      "status": "published 0.71.0",
-      "runId": 50336774950,
-      "buildJobId": 155278518126,
-      "publishJobId": 155281179259,
-      "tag": "v0.71.0",
-      "tagCommit": "9b54e758a435e1c1eb2a2e719fcc0091e16d706c",
-      "provenance": true,
-      "freshProfile": "r18/registry/fresh-profile.json",
-      "registryAttestations": "r18/registry/registry-attestations.json",
-      "gateEvidence": "r18/release-evidence.json"
+      "status": "pending tag/CI publish",
+      "tag": "v0.71.1"
     }
   },
   "limitations": [
     "desktop acceptance remains waived by user-2026-11-18-web-only scope",
-    "CI provenance/G09-G12 and fresh registry profiles verified post-publish; see r18/release-evidence.json"
+    "0.71.1 tag/push/CI publish and fresh registry profiles pending"
   ]
 }
