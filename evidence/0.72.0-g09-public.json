@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "gate": "verify-published",
+  "root": "D:\\dsh\\dsh-evolution-1.0",
+  "version": "0.72.0",
+  "dist": "D:\\dsh\\_lab\\evolution-1.0\\r82-ci-evolution-dist",
+  "registry": {
+    "mode": "http",
+    "source": "https://registry.npmjs.org",
+    "packages": [
+      {
+        "name": "@lmzhen/dsh-evolution",
+        "status": "published",
+        "detail": null,
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.72.0.tgz",
+        "bytes": 925321,
+        "sha256": "5ce1a235f8130d71e25b2ef8798c6fcdb2057c4e50828f01e98def31462653aa",
+        "expectedSha256": "5ce1a235f8130d71e25b2ef8798c6fcdb2057c4e50828f01e98def31462653aa",
+        "matches": true,
+        "metadataChecks": [
+          {
+            "field": "dist.integrity",
+            "ok": true
+          },
+          {
+            "field": "dist.shasum",
+            "ok": true
+          }
+        ]
+      },
+      {
+        "name": "@lmzhen/dsh-evolution-all",
+        "status": "published",
+        "detail": null,
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution-all/-/dsh-evolution-all-0.72.0.tgz",
+        "bytes": 4982,
+        "sha256": "3c094fc0c7420ff4cf563a051eab8b5189539ae85e6472004d7e1c60043d54c9",
+        "expectedSha256": "3c094fc0c7420ff4cf563a051eab8b5189539ae85e6472004d7e1c60043d54c9",
+        "matches": true,
+        "metadataChecks": [
+          {
+            "field": "dist.integrity",
+            "ok": true
+          },
+          {
+            "field": "dist.shasum",
+            "ok": true
+          }
+        ]
+      },
+      {
+        "name": "@lmzhen/dsh-evolution-host",
+        "status": "published",
+        "detail": null,
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution-host/-/dsh-evolution-host-0.72.0.tgz",
+        "bytes": 3928,
+        "sha256": "503db89d9f5505ed9ac35df28ea627bf8d1dbc345081a77fa54674b145b1323e",
+        "expectedSha256": "503db89d9f5505ed9ac35df28ea627bf8d1dbc345081a77fa54674b145b1323e",
+        "matches": true,
+        "metadataChecks": [
+          {
+            "field": "dist.integrity",
+            "ok": true
+          },
+          {
+            "field": "dist.shasum",
+            "ok": true
+          }
+        ]
+      }
+    ]
+  },
+  "fresh": {
+    "path": "D:\\dsh\\_lab\\evolution-1.0\\r83-public-072\\fresh-profile.json",
+    "found": true,
+    "rehearsal": false,
+    "source": "registry",
+    "freshHome": true,
+    "packages": [
+      "@lmzhen/dsh-evolution",
+      "@lmzhen/dsh-evolution-all",
+      "@lmzhen/dsh-evolution-host"
+    ],
+    "all": {
+      "boot": "pass",
+      "rows": 12,
+      "bareRoots": 1,
+      "loadsClient": true
+    },
+    "host": {
+      "boot": "pass",
+      "rows": 8,
+      "bareRoots": 0,
+      "loadsClient": false
+    }
+  },
+  "violations": [],
+  "cannotDecide": [],
+  "exit": 0
+}
