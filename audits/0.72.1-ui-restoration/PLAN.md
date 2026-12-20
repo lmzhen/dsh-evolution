@@ -25,6 +25,7 @@ The functional corrections shipped in 0.72.0 (truthful state machines, contract 
 - Prefer deleting the cause of a spurious visual delta to layering a compatibility rule over it. If old copy/data is still needed for a truthful state, name and type it once at its source instead of cloning strings in multiple views.
 - Add regression gates at the right layer: primitive/state-mapping tests for behaviour, baseline screenshot comparison for appearance, and a repository check that the shared visual baseline differs only at reviewed exceptions. The future guard must catch accidental visual drift without freezing legitimate data-dependent text.
 - Do not weaken or delete tests to make a restoration green. Rewrite an assertion only when it encodes the superseded visual treatment rather than the corrected meaning, and pair it with a regression for the original bug.
+- Every refactor or replacement must delete its superseded implementation in the same slice: old code paths, old branches, old CSS selectors/tokens, obsolete i18n keys/copy, stale exports/config, and tests whose only subject was the replaced implementation. Cover all references and prove the old symbol/rule is absent; never keep two live implementations, a compatibility shim, or debt merely because removal takes extra work. In this restoration, removing `--clamped` and its list-side consumer is the reference pattern for subsequent slices.
 
 ## Initial disposition of 0.72.0's visible deltas
 
