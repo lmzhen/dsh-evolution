@@ -1,5 +1,17 @@
 # 发布 Runbook
 
+## 0.72.1 正式发布结果
+
+**0.72.1 已发布**（2026-12-20）。GitHub Actions [run 50628715736](https://github.com/lmzhen/dsh-evolution/actions/runs/50628715736)（run number 2133）整体 `success`：`build + verify release` job `156222397297` 成功，`publish to npm (OIDC trusted publishing)` job `156223838612` 成功；`npm-publish` 环境（id `20016144300`）按用户明确授权批准。三包按 runtime → all → host 发布，npm `latest=0.72.1`，OIDC provenance（SLSA v1）齐全。
+
+- 发布提交：`829a5748d286a4da28ebde23a4a41e2c29e2c286`（`evolution-1.0`）；annotated tag `v0.72.1` 的 tag object 为 `34452f89dda23334c9aef931653f921a357a07a4`。tag 自成功发布起不可移动。
+- CI 工件：`evolution-dist` artifact `17367615725`（zip `941493 B`，SHA-256 `8bce087d60ecf0f483bc0a22d6e54ae7ab15882e947fec6607e9363041ae0c01`）；`evolution-gates` artifact `17367406710`（`gates.json` verdict `pass`，G01–G08 全 PASS）。三包：runtime `931085 B` / `d2b4eef6110d238ad3040d7c8d46fb3b50045bbbdd5e441468c59feb09f561ce`；all `4984 B` / `c1dd58cba05bcc017ca7408884a0cfc14d84e66ce3cc03a8ee91b37f83726059`；host `3929 B` / `e6a052b78667e016a0eae8ce10ab6db4ddd897ee212d114da3392d90ee664b74`。
+- 本地 release commit 全量测试 **636/636 pass、0 fail、0 skipped**；G01–G08 **8/8 PASS**（G07 24/24 anchors killed）；freeze **84 files / 31 assets**、无豁免；CI Linux freeze、测试与 G01–G08 通过。
+- **公共 npm 新装真机验收通过**：全新隔离 `r88-public-0721/home-all` 与 `home-host` 从 `https://registry.npmjs.org` 新装 `0.72.1`（两次 exit 0、reused 0 / downloaded 9 / added 9）；真实启动 3265/3266，8/8 只读 API HTTP 200 / ok；composed config all 12 rows（bareRoots 1 / loadsClient true）、host 8 rows（bareRoots 0 / loadsClient false）。Chrome 157 打开 all 实例：10 个左导航（0.72.1 的旧分组导航）全部渲染，设置页 8 卡 / 44 字段、版本 `0.72.1`、4 个未接入字段 disabled；console errors / exceptions / failed requests / HTTP errors 均为空。官方 G09 `verify-published` 以 `--version 0.72.1 --registry-url https://registry.npmjs.org --dist <CI evolution-dist> --fresh-evidence evidence/0.72.1-fresh-profile.json` **exit 0**，三包 `matches:true`、violations 0、cannotDecide 0、rehearsal false。
+- 完整记录：[0.72.1 发布证据](../../audits/0.72.1/RELEASE-EVIDENCE.md)、[公共 npm 新装真机](../../audits/0.72.1/PUBLIC-NPM-FRESH-INSTALL.md)、`evidence/0.72.1-*.json`、`audits/0.72.1/screenshots/public-npm-fresh/`。
+- **基线纠偏（发布后）**：用户指出其记忆中的原界面是更早期右上角选择子界面的模式；核对确认那是 `v0.69.1`，左导航自 `v0.70.0` 1.0 重写才引入。故 0.72.1 是“对齐 `v0.71.1` + 保留真实状态修复”的补丁，不是 `v0.69.1` 外观恢复；0.72.1 已发布不可撤回，新目标设计稿见 [audits/0.72.2-ui-redesign/DESIGN.md](../../audits/0.72.2-ui-redesign/DESIGN.md)（仅设计，未改产品代码）。
+- 0.72.1 不沿用 0.71.1/0.72.0 的独立七轴 receipt，也不声明本版本新七轴 receipt。
+
 ## 0.72.0 正式发布结果
 
 **0.72.0 已发布**（2026-12-20）。GitHub Actions [run 50616972734](https://github.com/lmzhen/dsh-evolution/actions/runs/50616972734)（run number 2132）整体 `success`：`build + verify release` job `156185835282` 成功，`publish to npm (OIDC trusted publishing)` job `156187251964` 成功。三包按 runtime → all → host 发布，均带 OIDC provenance（SLSA provenance v1）；npm `latest` 与 `0.72.0` 在 `@lmzhen/dsh-evolution`、`@lmzhen/dsh-evolution-all`、`@lmzhen/dsh-evolution-host` 均可见。

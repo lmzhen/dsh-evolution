@@ -1,0 +1,462 @@
+{
+  "label": "public-0.72.1-all",
+  "at": "2026-12-20T13:16:16.843Z",
+  "port": 3265,
+  "tokens": {},
+  "consoleErrors": [],
+  "exceptions": [],
+  "failedRequests": [],
+  "httpErrors": [],
+  "initialOnboarding": [],
+  "initialDialogs": "[]",
+  "workbenchOnboarding": [],
+  "tabs": {
+    "总览": {
+      "clicked": true,
+      "active": "总览",
+      "text": "新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 暂无会话 更多 重新连接中... 能力进化 记忆、技能、复核、合并、审批、整理与维护都在这一页。 日常 总览 技能 记忆 变更与质量 复核 审批 合并 整理 运行与诊断 维护 健康 诊断与参数 总览 先看需要你决定和处理的事，再看各个能力的状态。 刷新 现在没有需要你处理的事。 技能 0 已收录的技能数量 打开 → 记忆条目 0 长期记忆与用户画像的条目数 打开 → 待你确认 0 需要你批准或拒绝的写入 打开 → 合并待批 0 等待你决定的合并建议 打开 → 复核发现 0 复核指出的待看问题 打开 → 健康提醒 0 健康检查里标为注意或需整理的技能 打开 →",
+      "buttons": [],
+      "shot": "01-overview.png"
+    },
+    "技能": {
+      "clicked": true,
+      "active": "技能",
+      "text": "新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 暂无会话 更多 能力进化 记忆、技能、复核、合并、审批、整理与维护都在这一页。 日常 总览 技能 记忆 变更与质量 复核 审批 合并 整理 运行与诊断 维护 健康 诊断与参数 技能 收录的技能、正文、附带文件与历史版本；写入或调整技能后在这里查看。 刷新 共 0 个技能 全部 0 需要处理 0 已固定 0 已归档 0 技能库里还没有技能。当模型把一套做法写成技能后，会出现在这里。 可以在工作台让模型把一套做法写成技能；技能健康、历史与恢复可在技能详情或 /evolution skills health 查看。 预览版说明 DeepSeek Harness 目前的 0.2 版本仍处于预览阶段，还有许多地方需要持续改进和打磨，希望听取广大开发者和用户的反馈建议。现在，新的桌面端面向广泛用户，开发者相关的进阶功能可在配置中开启使用。预计 DeepSeek Harness 的产品功能以及插件 API 都会继续快速迭代、持续演化，并逐渐趋于稳定。 我们期待与全球用户和开发者一起，在开源、可复用、可组合的基础设施之上，共同探索智能上限。欢迎大家用 DeepSeek Harness 将想法变成现实，与社区一起丰富插件生态。 继续",
+      "buttons": [],
+      "shot": "02-skills.png"
+    },
+    "记忆": {
+      "clicked": true,
+      "active": "记忆",
+      "text": "新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 默认工作区 更多 能力进化 记忆、技能、复核、合并、审批、整理与维护都在这一页。 日常 总览 技能 记忆 变更与质量 复核 审批 合并 整理 运行与诊断 维护 健康 诊断与参数 记忆 长期记忆与用户画像的当前内容、预算和写入记录。 长期记忆 用户画像 刷新 长期记忆 模型记住的做法和事实，会在后续对话里带上。 文件 memory/MEMORY.md 记忆状态 空 预算 约 0 / 800 token 字符数 0 预算 0% 当前条目 0 条 还没有条目。 当模型决定要长期记住一件事时，会写在这里。 写入记录 当前接口没有提供写入记录；这里只显示当前内容与预算。 怎么写记忆 在对话里让模型记住一件事，或由模型调用 memory 工具（添加／替换／删除）；写入后这里会显示新条目。 这个页面只读；写入由模型工具完成。",
+      "buttons": [],
+      "shot": "03-memory.png"
+    },
+    "复核": {
+      "clicked": true,
+      "active": "复核",
+      "text": "新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 默认工作区 更多 能力进化 记忆、技能、复核、合并、审批、整理与维护都在这一页。 日常 总览 技能 记忆 变更与质量 复核 审批 合并 整理 运行与诊断 维护 健康 诊断与参数 复核 自动复核的最近状态、发现和反馈；有需要处理的问题会排在前面。 刷新 运行状态 自动复核已开启 还没有运行过复核。 复核默认在对话空闲时自动运行；要立即复核，可在对话里使用复核命令。 发现 0 条发现 没有需要关注的发现。 反馈 0 条反馈 还没有反馈记录。 质量提示 质量检查没有异常。 提示 没有额外提示。",
+      "buttons": [],
+      "shot": "04-review.png"
+    },
+    "审批": {
+      "clicked": true,
+      "active": "审批",
+      "text": "新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 默认工作区 更多 能力进化 记忆、技能、复核、合并、审批、整理与维护都在这一页。 日常 总览 技能 记忆 变更与质量 复核 审批 合并 整理 运行与诊断 维护 健康 诊断与参数 待我确认的变更 系统准备写入的变更会先停在这里；看清楚差异，再决定批准还是拒绝。 刷新 没有待处理的写入 当前没有需要你确认的技能变更。 有新的写入时，会在这里显示来源、内容和影响范围。 刷新 查看技能历史",
+      "buttons": [],
+      "shot": "05-approval.png"
+    },
+    "合并": {
+      "clicked": true,
+      "active": "合并",
+      "text": "新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 默认工作区 更多 能力进化 记忆、技能、复核、合并、审批、整理与维护都在这一页。 日常 总览 技能 记忆 变更与质量 复核 审批 合并 整理 运行与诊断 维护 健康 诊断与参数 合并建议 先处理待复核的合并，其余信息按需展开。 查看历史 刷新 待复核 0 待我确认 0 待合并 0 已忽略 0 没有待批准的合并。 这里只处理确实重复的技能；单纯追加内容属于技能整理，不会进入合并队列。 刷新",
+      "buttons": [],
+      "shot": "06-merge.png"
+    },
+    "整理": {
+      "clicked": true,
+      "active": "整理",
+      "text": "新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 默认工作区 更多 能力进化 记忆、技能、复核、合并、审批、整理与维护都在这一页。 日常 总览 技能 记忆 变更与质量 复核 审批 合并 整理 运行与诊断 维护 健康 诊断与参数 整理 自动整理的计划、不再整理的条目与技能生命周期；受保护的技能不会被动。 立即整理 刷新 暂停自动整理 整理只提出归档或合并建议；实际写入仍走审批或按当前配置执行。 运行状态 上次整理 2026-12-20 21:16 运行次数 已运行 0 次 上次摘要 first-run-deferred 最近运行记录 暂无 当前计划 当前接口只提供最近运行与不再整理列表；逐项整理计划（归档／合并候选）要看运行结果。 生命周期 当前接口没有提供逐技能的生命周期状态；以整理运行结果为准。 不再整理 没有被设为不再整理的条目。",
+      "buttons": [],
+      "shot": "07-curator.png"
+    },
+    "维护": {
+      "clicked": true,
+      "active": "维护",
+      "text": "新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 默认工作区 更多 能力进化 记忆、技能、复核、合并、审批、整理与维护都在这一页。 日常 总览 技能 记忆 变更与质量 复核 审批 合并 整理 运行与诊断 维护 健康 诊断与参数 维护 维护报告、交接、漂移检查与探针结果；有事项时先看事项。 生成报告 刷新事实与信号 刷新 维护报告 还没有维护报告。 交接 立即交接 未开启自动交接 开启后，维护扫描成功结束时会自动把报告交给模型；可在设置页「维护扫描」里改。 可达性 范围 单位 总数 可达 不可达 说明 history.content blobs 0 0 0 {\"referenced\":0,\"missing\":[],\"missingTruncated\":false,\"orphanContent\":\"unknown\",\"note\":\"stored-but-unreferenced content rows are owned by GC and are not enumerable through HomeReader; only referenced blobs are measured\"} reports.artifacts files 0 0 0 {\"kinds\":[\"review.report\",\"curator.report\",\"maintain.report\",\"report\"],\"orphanSample\":[],\"references\":0} archive.packages packages 0 0 0 {\"broken\":[],\"brokenTruncated\":false,\"note\":\"an archive package is reachable when it has an archived SKILL.md and a consistent original skill identity\"} 探针 技能 0 · 注意 0 · 读不出 0 · 发现 0 信号 状态 数值 说明 重复技能组 通过 none — 同前缀聚集 通过 none — 使用记录 未知 not-observed 尚缺使用窗口状态",
+      "buttons": [],
+      "shot": "08-maintenance.png"
+    },
+    "健康": {
+      "clicked": true,
+      "active": "健康",
+      "text": "新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 默认工作区 更多 能力进化 记忆、技能、复核、合并、审批、整理与维护都在这一页。 日常 总览 技能 记忆 变更与质量 复核 审批 合并 整理 运行与诊断 维护 健康 诊断与参数 技能健康 技能库的结构化健康检查：问题优先，正常折叠；读不出来的技能单独标出，不会被当作健康。 刷新 扫描完成 读取于 2026-12-20 21:17 全部 0 正常 0 只看需处理 0 无法读取 0 技能 0 个技能 没有可显示的健康结果。 按规则汇总 没有规则命中。 健康信号 13 项信号的最近结果；未校准的规则只显示「暂无标准」，不给数字。 信号 状态 数量 说明 重复技能组 正常 none — 同前缀聚集 正常 none — 使用记录 未知 not-observed 尚缺使用窗口状态 时间戳密度 未运行 — — 正文体量 未运行 — — 重复标题 未运行 — — 过长行 未运行 — — 缺少指引 未运行 — — 引用可达性 未运行 — — 使用需求 未运行 — — 名字过窄 未运行 — — 描述长度 未运行 — — 质量偏低 未运行 — —",
+      "buttons": [],
+      "shot": "09-health.png"
+    },
+    "诊断与参数": {
+      "clicked": true,
+      "active": "诊断与参数",
+      "text": "新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 默认工作区 更多 能力进化 记忆、技能、复核、合并、审批、整理与维护都在这一页。 日常 总览 技能 记忆 变更与质量 复核 审批 合并 整理 运行与诊断 维护 健康 诊断与参数 诊断与参数 运行时绑定、诊断结果、只读参数表与 doctor 检查。 刷新全部 诊断 doctor 参数 刷新 5 项通过，0 项警告，0 项失败，1 项未知 生成于 2026-12-20 21:17 运行时检查 能力行 rows 正常 runtime, memory, skills, skill-authoring, skill-search, skill-health, review, evolution-approval, curator, merge, maintenance, ui 命令入口 commands 正常 evolution, graph 数据接口 routes 正常 query, command 服务 services 正常 evolution=available, evolutionMemory=available, evolutionSkills=available, evolutionSkillAuthoring=available, evolutionSearch=available, evolutionSkillHealth=absent, evolutionReview=available, evolutionCurator=available, evolutionMerge=available, evolutionMaintenance=available 诊断 diagnostics 正常 0 条诊断记录 宿主版本 host 未知 平台运行时版本未通过公共 API 暴露。 环境事实 本地数据 home 正常 rev=1 skills=0 events=2 待修复内容 dirty 正常 0 个待修复路径 迁移状态 migration 正常 migration.state=none 数据锁 lock 未知 home.lock 由当前进程持有；公共 kernel API 不暴露锁诊断。 能力行 capabilities 正常 已声明 12 个能力行：runtime, memory, skills, skill-authoring, skill-search, skill-health, review, evolution-approval, curator, merge, maintenance, ui 服务绑定 services 正常 evolution=available, evolutionMemory=available, evolutionSkills=available, evolutionSkillAuthoring=available, evolutionSearch=available, evolutionSkillHealth=absent, evolutionReview=available, evolutionCurator=available, evolutionMerge=available, evolutionMaintenance=available 用途：检查插件、平台服务和数据连接是否正常；这里不会修改任何东西。",
+      "buttons": [],
+      "shot": "10-diagnostics.png"
+    }
+  },
+  "skillDetail": {
+    "opened": false,
+    "metrics": {
+      "found": false,
+      "button": null,
+      "parentDisplay": null,
+      "parentGap": null,
+      "parentClass": null,
+      "buttonWidth": null,
+      "gapToButton": null
+    },
+    "expanded": null
+  },
+  "memory": {
+    "facts": [],
+    "entryCount": 0,
+    "tabs": [
+      "全部0",
+      "需要处理0",
+      "已固定0",
+      "已归档0",
+      "长期记忆",
+      "用户画像"
+    ],
+    "bodyText": "新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 默认工作区 更多 能力进化 记忆、技能、复核、合并、审批、整理与维护都在这一页。 日常 总览 技能 记忆 变更与质量 复核 审批 合并 整理 运行与诊断 维护 健康 诊断与参数 记忆 长期记忆与用户画像的当前内容、预算和写入记录。 长期记忆 用户画像 刷新 长期记忆 模型记住的做法和事实，会在后续对话里带上。 文件 memory/MEMORY.md 记忆状态 空 预算 约 0 / 800 token 字符数 0 预算 0% 当前条目 0 条 还没有条目。 当模型决定要长期记住一件事时，会写在这里。 写入记录 当前接口没有提供写入记录；这里只显示当前内容与预算。 怎么写记忆 在对话里让模型记住一件事，或由模型调用 memory 工具（添加／替换／删除）；写入后这里会显示新条目。 这个页面只读；写入由模型工具完成。",
+    "userTabClicked": true
+  },
+  "settings": {
+    "opened": true,
+    "info": {
+      "cards": [
+        {
+          "title": "写入审批",
+          "fields": [
+            {
+              "label": "启用写入审批",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "待确认过期时间",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "批准前先确认",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            }
+          ]
+        },
+        {
+          "title": "技能自动合并",
+          "fields": [
+            {
+              "label": "合并审批",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "无需合并保留天数",
+              "disabled": true,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "单次运行上限",
+              "disabled": true,
+              "help": "",
+              "badge": null
+            }
+          ]
+        },
+        {
+          "title": "技能写入规则",
+          "fields": [
+            {
+              "label": "技能文件正文上限",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "附带文件大小上限",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "技能名长度上限",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "技能描述长度上限",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "描述不合规即拒绝",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "引用外部内容即拒绝",
+              "disabled": true,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "引用检查方式",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "附带文件超限时",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "写入前是否确认",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "确认等待时间",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            }
+          ]
+        },
+        {
+          "title": "技能整理",
+          "fields": [
+            {
+              "label": "自动整理间隔",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "多久没用算过时",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "过时后归档",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "最少空闲时长",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "检测不到活动也运行",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "用模型挑选",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "模型挑选上限",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "模型处理超时",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "正文长度参考",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "旧版正文长度参考",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "正文像日志的判定线",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "只写不读判定次数",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            }
+          ]
+        },
+        {
+          "title": "维护扫描",
+          "fields": [
+            {
+              "label": "扫描完成后自动交接",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            }
+          ]
+        },
+        {
+          "title": "会话回顾",
+          "fields": [
+            {
+              "label": "技能检查间隔",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "记忆检查间隔",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "技能检查时机",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "完成时的最少工具调用",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "启用自动检查",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "运行位置",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "结果通知",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "延后结果发提醒",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            }
+          ]
+        },
+        {
+          "title": "长期记忆",
+          "fields": [
+            {
+              "label": "旧版记忆库上限",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "旧版用户画像上限",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "记忆库上限",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "用户画像上限",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "记忆条目加日期",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "合并失败重试",
+              "disabled": true,
+              "help": "",
+              "badge": null
+            },
+            {
+              "label": "记忆预览长度",
+              "disabled": false,
+              "help": "",
+              "badge": null
+            }
+          ]
+        },
+        {
+          "title": "诊断",
+          "fields": []
+        }
+      ],
+      "text": "能力进化 所有可改的参数按功能列在下面；没列出的由安装时的配置决定。 版本 0.72.1 · 能力进化设置与技能历史 可改的参数 写入与审批 写入审批 写入审批的总开关、待批过期时间，以及点「批准」时要不要再确认一次。 旧设置节：evolution-approval 默认 启用写入审批 默认 关闭后前台写入不再经批准。 — 待确认过期时间 默认 一条待确认的写入最多等多久：超时后按「拒绝」处理，不会执行，也不会改动任何内容；0 表示一直保留（默认）。 毫秒 保存 写入上限 批准前先确认 默认 点「批准」时要不要再确认一次：直接执行 / 先确认。默认直接执行（不打断批量批准）。 直接执行 先确认 保存 技能自动合并 两个技能被判重复后，第一轮结束先停下，等你批准再合并；也控制无需合并的保留天数与运行上限。 旧设置节：evolution-merge 合并 合并审批 默认 开启后，第一轮判定完先停下、进入待确认清单；关闭则直接进入第二轮合并。 — 无需合并保留天数 未接入 判定无需合并的对，多少天内不再参与筛选；0 表示一直保留。此字段只有兼容声明，当前运行时没有消费者；保存值不会改变行为。 天 单次运行上限 未接入 一次合并运行最多持续多少分钟；0 表示不设上限。此字段只有兼容声明，当前运行时没有消费者；保存值不会改变行为。 分钟 技能写入规则 技能正文与附带文件的大小上限、引用检查、拒绝规则与写入确认。 旧设置节：tool-skill-manage / evolution-skills 写入上限 技能文件正文上限 默认 技能 Markdown 正文最多多少字符（只能调小，不能超过出厂上限）。 字符 保存 附带文件大小上限 默认 技能附带文件单个最大多少字节（只能调小，不能超过出厂上限）。 字节 保存 技能名长度上限 默认 技能名最多多少字符（只能调小）。 字符 保存 技能描述长度上限 默认 技能描述最多多少字符（只能调小）。 字符 保存 描述不合规即拒绝 默认 描述不符合要求时直接拒绝写入（默认只提醒）。 — 引用外部内容即拒绝 未接入 技能引用了本插件之外的文件时拒绝写入。此字段只有兼容声明，当前运行时没有消费者；保存值不会改变行为。 — 引用检查方式 默认 移动或合并技能时怎么处理引用：先检查／直接拒绝。 先检查 直接拒绝 保存 附带文件超限时 默认 附带文件超出上限时：只提醒／拒绝写入。 只提醒 拒绝写入 保存 写入前是否确认 默认 新建或删除技能前要不要问你：直接写入／一直等你回答／超时未答就取消这次写入。 不弹窗直接写入 一直等待回答 超时自动取消 保存 确认等待时间 默认 选「超时自动取消」时，等多少秒没人回答就取消这次写入。 秒 保存 自动整理 技能整理 自动整理的间隔、过时与归档判定，以及健康检查的参考线。 旧设置节：evolution-curator 技能整理 自动整理间隔 默认 两次自动整理之间至少间隔多少小时。 小时 保存 多久没用算过时 默认 技能连续多少天没被用到就算过时。 天 保存 过时后归档 默认 过时技能再过多少天移入归档（不能小于上一项）。 天 保存 最少空闲时长 默认 你至少多少小时没用，才运行自动整理。 小时 保存 检测不到活动也运行 默认 无法判断你是否空闲时，仍然运行自动整理。 ✓ 用模型挑选 默认 在固定规则之外，再用模型挑一遍候选项。 — 模型挑选上限 默认 每次用模型挑选时最多消耗多少 token（模型计费单位）。 token 保存 模型处理超时 默认 一次模型挑选最长允许运行多久。 毫秒 保存 正文长度参考 默认 技能正文超过多少估算 token 算偏长（只用于健康提示）；默认 7,273。 token 保存 旧版正文长度参考 默认 旧版：技能正文超过多少字符算偏长；设置后按 2.75 字符/token 换算，恢复默认后按 token 上限。 字符 保存 正文像日志的判定线 默认 每 KB 出现多少个时间标记，就判为「像日志」。 处/KB 保存 只写不读判定次数 默认 连续多少次改动都没有被读取，就判为「只写不读」。 处 保存 维护扫描 维护扫描成功结束后，是否自动把报告交给模型。 旧设置节：evolution-commands 默认 扫描完成后自动交接 默认 维护扫描成功结束后，自动把报告交给模型；默认关闭，每次成功扫描会多花一次模型调用。 — 记忆与回顾 会话回顾 自动复核的检查间隔与运行位置；默认在插件内辅助运行，不写进当前对话。 旧设置节：evolution-review 审查 技能检查间隔 默认 每累计多少次工具调用检查一次技能：一轮按该轮工具调用数累加（一轮没有工具调用也算 1 次），本轮本身用到技能则只算 1 次。 次 保存 记忆检查间隔 默认 每累计多少次工具调用检查一次记忆：一轮按该轮工具调用数累加（一轮没有工具调用也算 1 次），本轮本身用到记忆则只算 1 次。 次 保存 技能检查时机 默认 什么时候检查技能：按间隔／按任务完成／两者。 按间隔 按任务完成 两者 保存 完成时的最少工具调用 默认 选「按任务完成」时，任务至少用了几次工具才检查。 次 保存 启用自动检查 默认 关闭后不再自动回顾会话。 ✓ 运行位置 默认 默认在插件内辅助审查；inject 仅用于调试，会把审查写入当前会话。 插件内辅助 当前会话（调试） 保存 结果通知 默认 默认只注入未完成的结果（partial/failed/aborted/timeout），不注入 completed；选「全注入」才会把 completed 也注入；选「关闭」则完全不注入结果通知。 仅异常 全注入 关闭 保存 延后结果发提醒 默认 会话空闲时，把延后的检查结果作为一条提醒发给你。 ✓ 长期记忆 长期记忆与用户画像的长度预算、日期前缀，以及记忆条目的预览长度。 旧设置节：memory-files / tool-memory 记忆 旧版记忆库上限 默认 旧版：MEMORY.md 最多多少字符；填了就按字符数算，恢复默认后按 token 上限。 字符 保存 旧版用户画像上限 默认 旧版：USER.md 最多多少字符；填了就按字符数算，恢复默认后按 token 上限。 字符 保存 记忆库上限 默认 长期记忆按估算 token 计；默认 800，约等于旧版 2200 个英文字符上限的上下文成本。 token 保存 用户画像上限 默认 用户画像按估算 token 计；默认 500，约等于旧版 1375 个英文字符上限的上下文成本。 token 保存 记忆条目加日期 默认 写入时在条目开头加上日期。 — 合并失败重试 未接入 合并记忆连续失败多少次后停止。此字段只有兼容声明，当前运行时没有消费者；保存值不会改变行为。 次 记忆预览长度 默认 列表里每条记忆最多显示多少字符。 字符 保存 诊断与参数 诊断 运行状态的只读自查；不会改动任何东西。 刷新 5 项通过，0 项警告，0 项失败，1 项未知 生成于 2026-12-20 21:17 运行时检查 能力行 rows 正常 runtime, memory, skills, skill-authoring, skill-search, skill-health, review, evolution-approval, curator, merge, maintenance, ui 命令入口 commands 正常 evolution, graph 数据接口 routes 正常 query, command 服务 services 正常 evolution=available, evolutionMemory=available, evolutionSkills=available, evolutionSkillAuthoring=available, evolutionSearch=available, evolutionSkillHealth=absent, evolutionReview=available, evolutionCurator=available, evolutionMerge=available, evolutionMaintenance=available 诊断 diagnostics 正常 0 条诊断记录 宿主版本 host 未知 平台运行时版本未通过公共 API 暴露。 环境事实 本地数据 home 正常 rev=1 skills=0 events=2 待修复内容 dirty 正常 0 个待修复路径 迁移状态 migration 正常 migration.state=none 数据锁 lock 未知 home.lock 由当前进程持有；公共 kernel API 不暴露锁诊断。 能力行 capabilities 正常 已声明 12 个能力行：runtime, memory, skills, skill-authoring, skill-search, skill-health, review, evolution-approval, curator, merge, maintenance, ui 服务绑定 services 正常 evolution=available, evolutionMemory=available, evolutionSkills=available, evolutionSkillAuthoring=available, evolutionSearch=available, evolutionSkillHealth=absent, evolutionReview=available, evolutionCurator=available, evolutionMerge=available, evolutionMaintenance=available 用途：检查插件、平台服务和数据连接是否正常；这里不会修改任何东西。 全部 99 个参数的只读总览在工作台「诊断与参数」里。"
+    }
+  },
+  "api": {
+    "memory": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "rev": 1,
+        "data": {
+          "kind": "memory",
+          "file": "MEMORY.md",
+          "path": "memory/MEMORY.md",
+          "entries": [],
+          "chars": 0,
+          "tokens": 0,
+          "limit": 800,
+          "tokenLimit": 800,
+          "state": "empty"
+        }
+      }
+    },
+    "user": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "rev": 1,
+        "data": {
+          "kind": "user",
+          "file": "USER.md",
+          "path": "memory/USER.md",
+          "entries": [],
+          "chars": 0,
+          "tokens": 0,
+          "limit": 500,
+          "tokenLimit": 500,
+          "state": "empty"
+        }
+      }
+    }
+  },
+  "lastText": "新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 默认工作区 更多 能力进化 记忆、技能、复核、合并、审批、整理与维护都在这一页。 日常 总览 技能 记忆 变更与质量 复核 审批 合并 整理 运行与诊断 维护 健康 诊断与参数 总览 先看需要你决定和处理的事，再看各个能力的状态。 刷新 现在没有需要你处理的事。 技能 0 已收录的技能数量 打开 → 记忆条目 0 长期记忆与用户画像的条目数 打开 → 待你确认 0 需要你批准或拒绝的写入 打开 → 合并待批 0 等待你决定的合并建议 打开 → 复核发现 0 复核指出的待看问题 打开 → 健康提醒 0 健康检查里标为注意或需整理的技能 打开 → 设置 通用设置 模型 Agent 预设 能力进化 远程连接 打开配置文件 关闭 能力进化 所有可改的参数按功能列在下面；没列出的由安装时的配置决定。 版本 0.72.1 · 能力进化设置与技能历史 可改的参数 写入与审批 写入审批 写入审批的总开关、待批过期时间，以及点「批准」时要不要再确认一次。 旧设置节：evolution-approval 默认 启用写入审批 默认 关闭后前台写入不再经批准。 — 待确认过期时间 默认 一条待确认的写入最多等多久：超时后按「拒绝」处理，不会执行，也不会改动任何内容；0 表示一直保留（默认）。 毫秒 保存 写入上限 批准前先确认 默认 点「批准」时要不要再确认一次：直接执行 / 先确认。默认直接执行（不打断批量批准）。 直接执行 先确认 保存 技能自动合并 两个技能被判重复后，第一轮结束先停下，等你批准再合并；也控制无需合并的保留天数与运行上限。 旧设置节：evolution-merge 合并 合并审批 默认 开启后，第一轮判定完先停下、进入待确认清单；关闭则直接进入第二轮合并。 — 无需合并保留天数 未接入 判定无需合并的对，多少天内不再参与筛选；0 表示一直保留。此字段只有兼容声明，当前运行时没有消费者；保存值不会改变行为。 天 单次运行上限 未接入 一次合并运行最多持续多少分钟；0 表示不设上限。此字段只有兼容声明，当前运行时没有消费者；保存值不会改变行为。 分钟 技能写入规则 技能正文与附带文件的大小上限、引用检查、拒绝规则与写入确认。 旧设置节：tool-skill-manage / evolution-skills 写入上限 技能文件正文上限 默认 技能 Markdown 正文最多多少字符（只能调小，不能超过出厂上限）。 字符 保存 附带文件大小上限 默认 技能附带文件单个最大多少字节（只能调小，不能超过出厂上限）。 字节 保存 技能名长度上限 默认 技能名最多多少字符（只能调小）。 字符 保存 技能描述长度上限 默认 技能描述最多多少字符（只能调小）。 字符 保存 描述不合规即拒绝 默认 描述不符合要求时直接拒绝写入（默认只提醒）。 — 引用外部内容即拒绝 未接入 技能引用了本插件之外的文件时拒绝写入。此字段只有兼容声明，当前运行时没有消费者；保存值不会改变行为。 — 引用检查方式 默认 移动或合并技能时怎么处理引用：先检查／直接拒绝。 先检查 直接拒绝 保存 附带文件超限时 默认 附带文件超出上限时：只提醒／拒绝写入。 只提醒 拒绝写入 保存 写入前是否确认 默认 新建或删除技能前要不要问你：直接写入／一直等你回答／超时未答就取消这次写入。 不弹窗直接写入 一直等待回答 超时自动取消 保存 确认等待时间 默认 选「超时自动取消」时，等多少秒没人回答就取消这次写入。 秒 保存 自动整理 技能整理 自动整理的间隔、过时与归档判定，以及健康检查的参考线。 旧设置节：evolution-curator 技能整理 自动整理间隔 默认 两次自动整理之间至少间隔多少小时。 小时 保存 多久没用算过时 默认 技能连续多少天没被用到就算过时。 天 保存 过时后归档 默认 过时技能再过多少天移入归档（不能小于上一项）。 天 保存 最少空闲时长 默认 你至少多少小时没用，才运行自动整理。 小时 保存 检测不到活动也运行 默认 无法判断你是否空闲时，仍然运行自动整理。 ✓ 用模型挑选 默认 在固定规则之外，再用模型挑一遍候选项。 — 模型挑选上限 默认 每次用模型挑选时最多消耗多少 token（模型计费单位）。 token 保存 模型处理超时 默认 一次模型挑选最长允许运行多久。 毫秒 保存 正文长度参考 默认 技能正文超过多少估算 token 算偏长（只用于健康提示）；默认 7,273。 token 保存 旧版正文长度参考 默认 旧版：技能正文超过多少字符算偏长；设置后按 2.75 字符/token 换算，恢复默认后按 token 上限。 字符 保存 正文像日志的判定线 默认 每 KB 出现多少个时间标记，就判为「像日志」。 处/KB 保存 只写不读判定次数 默认 连续多少次改动都没有被读取，就判为「只写不读」。 处 保存 维护扫描 维护扫描成功结束后，是否自动把报告交给模型。 旧设置节：evolution-commands 默认 扫描完成后自动交接 默认 维护扫描成功结束后，自动把报告交给模型；默认关闭，每次成功扫描会多花一次模型调用。 — 记忆与回顾 会话回顾 自动复核的检查间隔与运行位置；默认在插件内辅助运行，不写进当前对话。 旧设置节：evolution-review 审查 技能检查间隔 默认 每累计多少次工具调用检查一次技能：一轮按该轮工具调用数累加（一轮没有工具调用也算 1 次），本轮本身用到技能则只算 1 次。 次 保存 记忆检查间隔 默认 每累计多少次工具调用检查一次记忆：一轮按该轮工具调用数累加（一轮没有工具调用也算 1 次），本轮本身用到记忆则只算 1 次。 次 保存 技能检查时机 默认 什么时候检查技能：按间隔／按任务完成／两者。 按间隔 按任务完成 两者 保存 完成时的最少工具调用 默认 选「按任务完成」时，任务至少用了几次工具才检查。 次 保存 启用自动检查 默认 关闭后不再自动回顾会话。 ✓ 运行位置 默认 默认在插件内辅助审查；inject 仅用于调试，会把审查写入当前会话。 插件内辅助 当前会话（调试） 保存 结果通知 默认 默认只注入未完成的结果（partial/failed/aborted/timeout），不注入 completed；选「全注入」才会把 completed 也注入；选「关闭」则完全不注入结果通知。 仅异常 全注入 关闭 保存 延后结果发提醒 默认 会话空闲时，把延后的检查结果作为一条提醒发给你。 ✓ 长期记忆 长期记忆与用户画像的长度预算、日期前缀，以及记忆条目的预览长度。 旧设置节：memory-files / tool-memory 记忆 旧版记忆库上限 默认 旧版：MEMORY.md 最多多少字符；填了就按字符数算，恢复默认后按 token 上限。 字符 保存 旧版用户画像上限 默认 旧版：USER.md 最多多少字符；填了就按字符数算，恢复默认后按 token 上限。 字符 保存 记忆库上限 默认 长期记忆按估算 token 计；默认 800，约等于旧版 2200 个英文字符上限的上下文成本。 token 保存 用户画像上限 默认 用户画像按估算 token 计；默认 500，约等于旧版 1375 个英文字符上限的上下文成本。 token 保存 记忆条目加日期 默认 写入时在条目开头加上日期。 — 合并失败重试 未接入 合并记忆连续失败多少次后停止。此字段只有兼容声明，当前运行时没有消费者；保存值不会改变行为。 次 记忆预览长度 默认 列表里每条记忆最多显示多少字符。 字符 保存 诊断与参数 诊断 运行状态的只读自查；不会改动任何东西。 刷新 5 项通过，0 项警告，0 项失败，1 项未知 生成于 2026-12-20 21:17 运行时检查 能力行 rows 正常 runtime, memory, skills, skill-authoring, skill-search, skill-health, review, evolution-approval, curator, merge, maintenance, ui 命令入口 commands 正常 evolution, graph 数据接口 routes 正常 query, command 服务 services 正常 evolution=available, evolutionMemory=available, evolutionSkills=available, evolutionSkillAuthoring=available, evolutionSearch=available, evolutionSkillHealth=absent, evolutionReview=available, evolutionCurator=available, evolutionMerge=available, evolutionMaintenance=available 诊断 diagnostics 正常 0 条诊断记录 宿主版本 host 未知 平台运行时版本未通过公共 API 暴露。 环境事实 本地数据 home 正常 rev=1 skills=0 events=2 待修复内容 dirty 正常 0 个待修复路径 迁移状态 migration 正常 migration.state=none 数据锁 lock 未知 home.lock 由当前进程持有；公共 kernel API 不暴露锁诊断。 能力行 capabilities 正常 已声明 12 个能力行：runtime, memory, skills, skill-authoring, skill-search, skill-health, review, evolution-approval, curator, merge, maintenance, ui 服务绑定 services 正常 evolution=available, evolutionMemory=available, evolutionSkills=available, evolutionSkillAuthoring=available, evolutionSearch=available, evolutionSkillHealth=absent, evolutionReview=available, evolutionCurator=available, evolutionMerge=available, evolutionMaintenance=available 用途：检查插件、平台服务和数据连接是否正常；这里不会修改任何东西。 全部 99 个参数的只读总览在工作台「诊断与参数」里。"
+}
