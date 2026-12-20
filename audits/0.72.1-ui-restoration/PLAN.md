@@ -43,6 +43,17 @@ The functional corrections shipped in 0.72.0 (truthful state machines, contract 
 
 ## Execution order
 
+### Multimodal evidence and consumer-quality design acceptance
+
+- Actually obtain, open and inspect real rendered screenshots of the published historical `v0.71.1` baseline. Source/CSS reads and text DOM dumps may explain a change but never replace looking at the baseline and candidate images.
+- Capture screenshots repeatedly while restoring: before, intermediate and final; old baseline, published `0.72.0` and restored candidate; normal + warning/error + settings/detail states; dark/light and narrow/wide where applicable. Archive the image files and reference them from acceptance records. Screenshots are required acceptance evidence, not optional illustration.
+- Judge each screenshot as a mainstream consumer-product user, not as an engineer accepting a spec or proving a regression: clear hierarchy, comfortable first-screen density, obvious primary vs secondary actions, calm healthy states and prominent real exceptions, instantly readable controls/states, plain-language copy without protocol jargon, stable alignment/spacing, restrained colour consistent with original themes/skins. “The old version did this” or “the backend supports it” is not sufficient justification for a poor-looking or confusing surface.
+- When review finds a visual or usability flaw, fix the owning shared component/semantic layer, delete superseded presentation code, rebuild and recapture. Record the verdict and remaining bounded limits.
+
+### Delivery authorization
+
+The user explicitly authorized the final patch release as **0.72.1** through the normal official `v0.72.1` tag and GitHub Actions OIDC release workflow after verification. No `vibe` tags. Published `0.72.0` artifacts/tags and historical evidence stay immutable. After publication, install the public npm `0.72.1` artifact into fresh isolated profiles, repeat real web/browser acceptance, capture screenshots, and archive results.
+
 1. Build an old/new real-interface comparison corpus on identical seeded data: overview with skills/memory and real alerts, settings with live + unwired fields, skill detail with long description, memory token/char modes, approval normal/stale/expired, merge empty/nonempty, maintenance complete/incomplete, health/diagnostics.
 2. Produce a visual delta ledger with screenshot coordinates and owning source hunks; separate appearance drift from required truth-state changes.
 3. Implement minimal restoration on current code, without reverting backend correctness or weakening tests. Update tests only where they asserted the new presentation; keep assertions for its corrected meaning.
