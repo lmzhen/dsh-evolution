@@ -1,0 +1,218 @@
+{
+  "at": "2026-12-20T14:46:51.335Z",
+  "target": "public npm registry 0.72.2",
+  "forms": {
+    "all": {
+      "port": 3272,
+      "bootWarning": false,
+      "bootLogLines": 1,
+      "loginStatus": 303,
+      "rootStatus": 200,
+      "rootContentType": "text/html; charset=utf-8",
+      "rootBytes": 50711,
+      "queries": {
+        "overview": {
+          "status": 200,
+          "ok": true,
+          "rev": 0,
+          "dataKeys": [
+            "healthWarn",
+            "memoryEntries",
+            "mergePending",
+            "pendingApprovals",
+            "reviewFindings",
+            "skills"
+          ],
+          "error": null
+        },
+        "doctor.view": {
+          "status": 200,
+          "ok": true,
+          "rev": 0,
+          "dataKeys": [
+            "diagnostics",
+            "generatedAt",
+            "home",
+            "services",
+            "view"
+          ],
+          "error": null
+        },
+        "params.view": {
+          "status": 200,
+          "ok": true,
+          "rev": 0,
+          "dataKeys": [
+            "groups",
+            "params"
+          ],
+          "error": null
+        },
+        "review.view": {
+          "status": 200,
+          "ok": true,
+          "rev": 0,
+          "dataKeys": [
+            "feedback",
+            "view"
+          ],
+          "error": null
+        },
+        "curator.view": {
+          "status": 200,
+          "ok": true,
+          "rev": 0,
+          "dataKeys": [
+            "status",
+            "suppressed"
+          ],
+          "error": null
+        },
+        "maintenance.view": {
+          "status": 200,
+          "ok": true,
+          "rev": 0,
+          "dataKeys": [
+            "facts",
+            "reachability",
+            "report",
+            "status"
+          ],
+          "error": null
+        },
+        "merge.view": {
+          "status": 200,
+          "ok": true,
+          "rev": 0,
+          "dataKeys": [
+            "active",
+            "counts",
+            "expired",
+            "notes",
+            "readAt"
+          ],
+          "error": null
+        },
+        "skillHealth.rows": {
+          "status": 200,
+          "ok": true,
+          "rev": 0,
+          "dataKeys": [
+            "readAt",
+            "rows",
+            "scan",
+            "truncated"
+          ],
+          "error": null
+        }
+      },
+      "allOk": true
+    },
+    "host": {
+      "port": 3273,
+      "bootWarning": false,
+      "bootLogLines": 1,
+      "loginStatus": 303,
+      "rootStatus": 200,
+      "rootContentType": "text/html; charset=utf-8",
+      "rootBytes": 50307,
+      "queries": {
+        "overview": {
+          "status": 200,
+          "ok": true,
+          "rev": 0,
+          "dataKeys": [
+            "healthWarn",
+            "memoryEntries",
+            "mergePending",
+            "pendingApprovals",
+            "reviewFindings",
+            "skills"
+          ],
+          "error": null
+        },
+        "doctor.view": {
+          "status": 200,
+          "ok": true,
+          "rev": 0,
+          "dataKeys": [
+            "diagnostics",
+            "generatedAt",
+            "home",
+            "services",
+            "view"
+          ],
+          "error": null
+        },
+        "params.view": {
+          "status": 200,
+          "ok": true,
+          "rev": 0,
+          "dataKeys": [
+            "groups",
+            "params"
+          ],
+          "error": null
+        },
+        "review.view": {
+          "status": 200,
+          "ok": true,
+          "rev": 0,
+          "dataKeys": [
+            "feedback",
+            "view"
+          ],
+          "error": null
+        },
+        "curator.view": {
+          "status": 200,
+          "ok": true,
+          "rev": 0,
+          "dataKeys": [
+            "status",
+            "suppressed"
+          ],
+          "error": null
+        },
+        "maintenance.view": {
+          "status": 200,
+          "ok": true,
+          "rev": 0,
+          "dataKeys": [
+            "facts",
+            "reachability",
+            "report",
+            "status"
+          ],
+          "error": null
+        },
+        "merge.view": {
+          "status": 200,
+          "ok": true,
+          "rev": 0,
+          "dataKeys": [
+            "active",
+            "counts",
+            "expired",
+            "notes",
+            "readAt"
+          ],
+          "error": null
+        },
+        "skillHealth.rows": {
+          "status": 200,
+          "ok": true,
+          "rev": 0,
+          "dataKeys": [
+            "readAt",
+            "rows",
+            "scan",
+            "truncated"
+          ],
+          "error": null
+        }
+      },
+      "allOk": true
+    }
+  }
+}

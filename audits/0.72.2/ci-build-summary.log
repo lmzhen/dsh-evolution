@@ -1,0 +1,20 @@
+##[group]Run node packages/scripts/freeze/check-freeze.mjs
+[36;1mnode packages/scripts/freeze/check-freeze.mjs[0m
+[36;1mnode packages/scripts/freeze/check-assets.mjs[0m
+build-lib: OK — evolution:32.js evolution-all:1.js evolution-host:1.js
+prepare-release: OK — lmzhen-dsh-evolution-0.72.2.tgz (935997 B), lmzhen-dsh-evolution-all-0.72.2.tgz (4984 B), lmzhen-dsh-evolution-host-0.72.2.tgz (3929 B) -> /home/runner/work/dsh-evolution/dsh-evolution/upstream/packages/evolution/dist
+﹣ WP0 fixtures match the real DSH 0.3.0-rc.2 platform source anchors (1.126296ms) # real platform source unavailable; set DSH_EVOLUTION_PLATFORM_SOURCE=<upstream packages>
+﹣ WP0 real platform LocalJobRegistry owns start/get/kill/wait on a real Cordis Context (0.145309ms) # real platform packages unavailable; set DSH_EVOLUTION_PLATFORM_NODE_MODULES=<dsh node_modules>
+ℹ tests 648
+ℹ pass 646
+ℹ fail 0
+ℹ skipped 2
+  [PASS         ] G01 verify-budget            exit= 0   0.8s — 0 violation(s), 1 pending section(s)
+  [PASS         ] G02 verify-structure         exit= 0   0.4s — 0 violation(s), 0 pending section(s)
+  [PASS         ] G03 verify-generated         exit= 0   0.1s — 0 violation(s), 0 pending section(s)
+  [PASS         ] G04 verify-expiry            exit= 0   0.1s — 0 violation(s), 0 pending section(s)
+  [PASS         ] G05 verify-platform-contract exit= 0   0.4s — rc.2 anchors frozen-rc2-contract (0 live checks); rows 12/8; client envelope=true
+  [PASS         ] G06 verify-parity            exit= 0   0.5s — 259 implemented, 95 deleted, 0 pending, 0 violation(s)
+  [PASS         ] G07 verify-mutations         exit= 0  15.4s — 24/24 anchors killed in 15.3s
+  [PASS         ] G08 verify-release-artifacts exit= 0   0.1s — dist=/home/runner/work/dsh-evolution/dsh-evolution/upstream/packages/evolution/dist; 3/3 tarballs; files 274/13/13; rows all=12/host=8
+overall: PASS; exit 0

@@ -1,0 +1,41 @@
+### landing dialogs=[]
+TEXT 新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 暂无会话 更多 探索未至之境 预览版 选择工作区 选择一个工作区开始
+SHOT 00-landing.png 35165
+EVOLUTION_CLICK true
+SHOT 01-overview.png 56246
+TAB 总览 clicked=true active=总览 shot=01-overview.png
+SHOT 02-skills.png 66994
+TAB 技能整理 clicked=true active=技能整理 shot=02-skills.png
+SKILL_OPEN false
+SHOT 11-skill-detail-collapsed.png 66994
+DETAIL_METRICS {"found":false,"button":null,"parentDisplay":null,"parentGap":null,"parentClass":null,"buttonWidth":null,"gapToButton":null}
+SHOT 03-memory.png 65325
+TAB 记忆 clicked=true active=记忆 shot=03-memory.png
+MEMORY {"facts":[],"entryCount":0,"tabs":["全部0","需要处理0","已固定0","已归档0","长期记忆","用户画像"],"bodyText":"新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 默认工作区 更多 能力进化 记忆、技能、复核、合并、审批、整理与维护都在这一页。 日常 总览 技能整理 记忆 变更与质量 复核 待我确认 合并建议 整理 运行与诊断 维护 健康检查 诊断与参数 记忆 长期记忆与用户画像的当前内容、预算和写入记录。 长期记忆 用户画像 刷新 长期记忆 模型记住的做法和事实，会在后续对话里带上。 记忆状态 空 预算 约 0 / 800 token 字符数 0 文件 memory/MEMORY.md 预算 0% 当前条目 0 条 还没有条目。 当模型决定要长期记住一件事时，会写在这里。 写入记录 当前接口没有提供写入记录；这里只显示当前内容与预算。 怎么写记忆 在对话里让模型记住一件事，或由模型调用 memory 工具（添加／替换／删除）；写入后这里会显示新条目。 这个页面只读；写入由模型工具完成。"}
+SHOT 13-memory-user.png 64688
+SHOT 04-review.png 56992
+TAB 复核 clicked=true active=复核 shot=04-review.png
+SHOT 05-approval.png 48886
+TAB 待我确认 clicked=true active=待我确认 shot=05-approval.png
+SHOT 06-merge.png 49273
+TAB 合并建议 clicked=true active=合并建议 shot=06-merge.png
+SHOT 07-curator.png 66857
+TAB 整理 clicked=true active=整理 shot=07-curator.png
+SHOT 08-maintenance.png 73787
+TAB 维护 clicked=true active=维护 shot=08-maintenance.png
+SHOT 09-health.png 81599
+TAB 健康检查 clicked=true active=健康检查 shot=09-health.png
+SHOT 10-diagnostics.png 82643
+TAB 诊断与参数 clicked=true active=诊断与参数 shot=10-diagnostics.png
+MENU_TEXTS ["新会话\nCtrl\n+\nAlt\n+\nN","插件","自动化任务","能力进化","更多","更多","总览","技能整理","记忆","复核","待我确认","合并建议","整理","维护","健康检查","诊断与参数","刷新","技能\n0\n已收录的技能数量\n打开 →","记忆条目\n0\n长期记忆与用户画像的条目数\n打开 →","待你确认\n0\n需要你批准或拒绝的写入\n打开 →","合并待批\n0\n等待你决定的合并建议\n打开 →","复核发现\n0\n复核指出的待看问题\n打开 →","健康提醒\n0\n健康检查里标为注意或需整理的技能\n打开 →","设置\nCtrl\n+\nAlt\n+\n,","意见反馈","登录"]
+SETTINGS_OPENED true
+SETTINGS_CARDS ["写入审批:3","技能自动合并:3","技能写入规则:10","技能整理:12","维护扫描:1","会话回顾:8","长期记忆:7"]
+SHOT 20-settings-top.png 103561
+SHOT 21-settings-merge-expanded.png 95461
+SHOT 22-settings-memory-expanded.png 94043
+### final dialogs=[null]
+TEXT 新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 默认工作区 更多 能力进化 记忆、技能、复核、合并、审批、整理与维护都在这一页。 日常 总览 技能整理 记忆 变更与质量 复核 待我确认 合并建议 整理 运行与诊断 维护 健康检查 诊断与参数 总览 先看需要你决定和处理的事，再看各个能力的状态。 刷新 现在没有需要你处理的事。 技能 0 已收录的技能数量 打开 → 记忆条目 0 长期记忆与用户画像的条目数 打开 → 待你确认 0 需要你批准或拒绝的写入 打开 → 合并待批 0 等待你决定的合并建议 打开 → 复核发现 0 复核指出的待看问题 打开 → 健康提醒 0 健康检查里标为注意或需整理的技能 打开 → 设置 通用设置 模型 Agent 预设 能力进化 远程连接 打开配置文件 关闭 能力进化 所有可改的参数按功能列在下面；没列出的由安装时的配置决定。 版本 0.72.2 · 能力进化设置与技能历史 可改的参数 写入与审批 写入审批 写入审批的总开关、待批过期时间，以及点「批准」时要不要再确认一次。 3 项 ▾ 技能自动合并 两个技能被判重复后，第一轮结束先停下，等你批准再合并；也控制无需合并的保留天数与运行上限。 3 项 ▾ 技能写入规则 技能正文与附带文件的大小上限、引用检查、拒绝规则与写入确认。 10 项 ▾ 自动整理 技能整理 自动整理的间隔、过时与归档判定，以及健康检查的参考线。 12 项 ▾ 维护扫描 维护扫描成功结束后，是否自动把报告交给模型。 1 项 ▾ 记忆与回顾 会话回顾 自动复核的检查间隔与运行位置；默认在插件内辅助运行，不写进当前对话。 8 项 ▾ 长期记忆 长期记忆与用户画像的长度预算、日期前缀，以及记忆条目的预览长度。 7 项 ▾ 长期记忆与用户画像的长度预算、日期前缀，以及记忆条目的预览长度。 旧设置节：memory-files / tool-memory 记忆 旧版记忆库上限 默认 旧版：MEMORY.md 最多多少字符；填了就按字符数算，恢复默认后按 token 上限。 字符 保存 旧版用户画像上限 默认 旧版：USER.md 最多多少字符；填了就按字符数算，恢复默认后按 token 上限。 字符 保存 记忆库上限 默认 长期记忆按估算 token 计；默认 800，约等于旧版 2200 个英文字符上限的上下文成本。 token 保存 用户画像上限 默认 用户画像按估算 token 计；默认 500，约等于旧版 1375 个英文字符上限的上下文成本。 token 保存 记忆条目加日期 默认 写入时在条目开头加上日期。 — 合并失败重试 未接入 合并记忆连续失败多少次后停止。此字段只有兼容声明，当前运行时没有消费者；保存值不会改变行为。 次 记忆预览长度 默认 列表里每条记忆最多显示多少字符。 字符 保存 诊断与参数 诊断 运行状态的只读自查；不会改动任何东西。 刷新 5 项通过，0 项警告，0 项失败，1 项未知 生成于 2026-12-20 22:49 运行时检查 能力行 rows 正常 runtime, memory, skills, skill-authoring, skill-search, skill-health, review, evolution-approval, curator, merge, maintenance, ui 命令入口 commands 正常 evolution, graph 数据接口 routes 正常 query, command 服务 services 正常 evolution=available, evolutionMemory=available, evolutionSkills=available, evolutionSkillAuthoring=available, evolutionSearch=available, evolutionSkillHealth=absent, evolutionReview=available, evolutionCurator=available, evolutionMerge=available, evolutionMaintenance=available 诊断 diagnosti
+CONSOLE_ERRORS []
+EXCEPTIONS []
+FAILED_REQUESTS []
+HTTP_ERRORS []

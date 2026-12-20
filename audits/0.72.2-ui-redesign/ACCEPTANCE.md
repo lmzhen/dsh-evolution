@@ -1,6 +1,6 @@
 # 0.72.2 纸面工作台验收记录
 
-状态：**候选本地验收通过，待正式发布 / 公共 npm 新装验收**。发布后的公共 npm 新装结果追加在本文件末尾；历史 0.72.1 证据与 tag 不动。
+状态：**候选本地验收与公共 npm 0.72.2 新装验收均通过**。公共 npm 结果见 §4；历史 0.72.1 证据与 tag 不动。
 
 ## 1. 候选构建与真机范围
 
@@ -31,4 +31,9 @@
 
 ## 4. 公共 npm 新装验收
 
-待发布完成后追加（新 home、registry 新装、启动、浏览器、G09、截图与字节对账）。
+- 发布：GitHub Actions [run 50638175848](https://github.com/lmzhen/dsh-evolution/actions/runs/50638175848)（run number 2134）overall success；build job `156252066140`、publish job `156253342070` 成功；release commit `2d44a99109e885712034b8390e626e31d174956f`，annotated tag `v0.72.2` → tag object `9b817842ed31752b754c374dd9095369af53e60a`。
+- 新装：`r93-public-0722/home-all` 与 `home-host` 从公共 registry 新装 0.72.2，均 exit 0、reused 0 / downloaded 9 / added 9；runtime/all/host lockfile integrity 与公共 npm 元数据一致。
+- 启动与 API：真实启动 3272/3273，启动日志无 warning/error；login 303、root 200；8/8 只读 API 两套均 200/ok；composed config all 12 rows/bareRoots 1/loadsClient true、host 8 rows/bareRoots 0/false（`evidence/0.72.2-fresh-profile.json`、`evidence/0.72.2-boot-api.json`）。
+- 公共 all 实例 Chrome 157：10 个导航全部点击渲染；设置 7 张折叠卡 / 44 字段、版本 `0.72.2`、4 未接入 disabled；console errors / exceptions / failed requests / HTTP errors 均空；16 张真实截图与 capture JSON 在 `audits/0.72.2/screenshots/public-npm-fresh/`。
+- 字节与 G09：registry 实下载三包与 CI `evolution-dist` artifact `17370509789`（zip 946409 B，SHA-256 `d3271775…d39c`）逐包字节/SHA-256 一致；`verify-published` exit 0、三包 `matches:true`、violations 0、cannotDecide 0、fresh `source:registry`/`freshHome:true`/`rehearsal:false`（`evidence/0.72.2-g09-public.json`）。
+- 限制：公共新装为空 home，seeded 长描述/记忆/审批 fixture 与暗色/窄屏证据来自候选；`pnpm add` 有 pnpm peer 检查警告（安装/启动/API 正常，未改依赖）；host 未另拍浏览器画面。完整记录：[../0.72.2/PUBLIC-NPM-FRESH-INSTALL.md](../0.72.2/PUBLIC-NPM-FRESH-INSTALL.md)、[../0.72.2/RELEASE-EVIDENCE.md](../0.72.2/RELEASE-EVIDENCE.md)。

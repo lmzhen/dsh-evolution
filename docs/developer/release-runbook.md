@@ -1,13 +1,17 @@
 # 发布 Runbook
 
-## 0.72.2 发布记录（发布中）
+## 0.72.2 正式发布结果
 
-**0.72.2 候选已通过本地门禁与真机候选验收，等待正式 tag / CI / 公共 npm 新装验收**（2026-12-20）。本版为纸面工作台 UI 重做：保留左侧分组导航，吸收 v0.69.1 子界面形态，并保留 0.72.1 展示面全部信息/动作/状态。
+**0.72.2 已发布**（2026-12-20）。GitHub Actions [run 50638175848](https://github.com/lmzhen/dsh-evolution/actions/runs/50638175848)（run number 2134）整体 `success`：`build + verify release` job `156252066140` 成功，`publish to npm (OIDC trusted publishing)` job `156253342070` 成功；`npm-publish` 环境 id `20016144300` 由 deployment `8706158352` 批准。三包按 runtime → all → host 发布，npm `latest=0.72.2`，OIDC provenance（npm publish + SLSA v1）齐全。
 
-- 设计/实现/验收：[DESIGN.md](../../audits/0.72.2-ui-redesign/DESIGN.md)、[IMPLEMENTATION.md](../../audits/0.72.2-ui-redesign/IMPLEMENTATION.md)、[ACCEPTANCE.md](../../audits/0.72.2-ui-redesign/ACCEPTANCE.md)；目标截图 `audits/0.72.2-ui-redesign/screenshots/`。
-- 候选门禁：全量测试 **648/648**（135 specs）；G01–G08 **8/8 PASS**（G07 24/24）；freeze 84 files / 31 assets 无豁免；预算 src.client 6,973/7,500、maxFile 598/600、scripts.lines 7,981/8,000。
-- 独立复核：`ui-review` **PASS WITH P2 NOTES**，最终 delta 复验 **PASS**；P2 遗留见 `ACCEPTANCE.md`。
-- 发布后在本节补：release commit、annotated tag/tag object、CI run/job、artifact id/字节、三包 registry 字节/integrity/attestations、G09、公共 npm fresh install 真机与截图、证据归档路径。
+- 本版为纸面工作台 UI 重做：保留左侧分组导航，吸收 v0.69.1 子界面形态，并保留 0.72.1 展示面全部信息/动作/状态。设计与验收：[DESIGN.md](../../audits/0.72.2-ui-redesign/DESIGN.md)、[IMPLEMENTATION.md](../../audits/0.72.2-ui-redesign/IMPLEMENTATION.md)、[ACCEPTANCE.md](../../audits/0.72.2-ui-redesign/ACCEPTANCE.md)。
+- 发布提交：`2d44a99109e885712034b8390e626e31d174956f`（`evolution-1.0`）；annotated tag `v0.72.2` 的 tag object 为 `9b817842ed31752b754c374dd9095369af53e60a`。tag 自成功发布起不可移动。
+- CI 工件：`evolution-dist` artifact `17370509789`（zip `946409 B`，SHA-256 `d3271775ad4c8dcf86ef9f70e635f9ff2adaffc3302a753e3ba435c73ee4d39c`）；`evolution-gates` artifact `17370464942`（zip `3572 B`，SHA-256 `1025b83c858c4770905df554c14ade8eb0001e8d080d931396db200ce69f69f5`；`gates.json` verdict `pass`，G01–G08 全 PASS）。三包：runtime `935997 B` / `52aef57f2b40b875d78eb4c25ed7d141a3c7d39b6987e3b69578f4b2bf82114a`；all `4984 B` / `ed2719a39e107f4aa68b2cb9153ab743f4065edfdd8246cfb0e8be45ca5d6bc8`；host `3929 B` / `8ec0c2e86402f43e0c50749fc6c29f88d2bf0c8198f48ee0678548ccc09396b1`。
+- 本地 release commit 全量测试 **648/648 pass、0 fail、0 skipped**（135 specs，147.7 s）；CI unit tests 648 tests / 646 pass / 0 fail / 2 skipped（可选平台源码 lane：未设 `DSH_EVOLUTION_PLATFORM_SOURCE` / `DSH_EVOLUTION_PLATFORM_NODE_MODULES`，与 0.72.0 同类）。G01–G08 **8/8 PASS**（本地 G07 24/24；CI G07 24/24、G08 3/3 / 274/13/13 / all=12 host=8）；freeze **84 files / 31 assets** 无豁免、CI freeze 步骤成功；预算 src.client 6,973/7,500、maxFile 598/600、scripts.lines 7,981/8,000。
+- 独立复核：`ui-review` **PASS WITH P2 NOTES**，最终 delta 复验 **PASS**；已修复维护 `resultRef` 三态显示、8 表横向滚动、设置展开完整 hint、可见工作台上下文 h1；P2 遗留见 `ACCEPTANCE.md` §3。
+- **公共 npm 新装真机验收通过**：全新隔离 `r93-public-0722/home-all` 与 `home-host` 从 `https://registry.npmjs.org` 新装 `0.72.2`（均 exit 0、reused 0 / downloaded 9 / added 9；锁文件 runtime/all/host integrity 与公共 npm 一致）；真实启动 3272/3273，启动日志无 warning/error，8/8 只读 API HTTP 200 / ok；composed config all 12 rows（bareRoots 1 / loadsClient true）、host 8 rows（bareRoots 0 / loadsClient false）。Chrome 157 打开公共 all 实例：10 个导航全部渲染，设置页 **7 张折叠卡 / 44 字段**、版本 `0.72.2`、4 个未接入 disabled；console errors / exceptions / failed requests / HTTP errors 均为空。官方 G09 `verify-published` 以 `--version 0.72.2 --registry-url https://registry.npmjs.org --dist <CI evolution-dist> --fresh-evidence evidence/0.72.2-fresh-profile.json` **exit 0**，三包 `matches:true`、violations 0、cannotDecide 0、rehearsal false。
+- 完整记录：[0.72.2 发布证据](../../audits/0.72.2/RELEASE-EVIDENCE.md)、[公共 npm 新装真机](../../audits/0.72.2/PUBLIC-NPM-FRESH-INSTALL.md)、`evidence/0.72.2-*.json`、`audits/0.72.2/screenshots/public-npm-fresh/`、候选/对照截图 `audits/0.72.2-ui-redesign/screenshots/`。
+- 如实记录：`pnpm add` 输出含 pnpm peer 检查警告（安装/启动/API 正常，0.72.2 未改依赖）；公共新装为空 home，seeded/fixture 截图来自候选验收；host 未另拍浏览器画面；0.72.2 不声明独立七轴 receipt。
 
 ## 0.72.1 正式发布结果
 

@@ -1,0 +1,54 @@
+{
+  "source": "registry",
+  "registry": "https://registry.npmjs.org/",
+  "freshHome": true,
+  "version": "0.72.2",
+  "packages": [
+    "@lmzhen/dsh-evolution",
+    "@lmzhen/dsh-evolution-all",
+    "@lmzhen/dsh-evolution-host"
+  ],
+  "all": {
+    "boot": "pass",
+    "rows": 12,
+    "bareRoots": 1,
+    "loadsClient": true,
+    "rowIds": [
+      "runtime",
+      "memory",
+      "skills",
+      "skill-authoring",
+      "skill-search",
+      "skill-health",
+      "review",
+      "evolution-approval",
+      "curator",
+      "merge",
+      "maintenance",
+      "ui"
+    ]
+  },
+  "host": {
+    "boot": "pass",
+    "rows": 8,
+    "bareRoots": 0,
+    "loadsClient": false,
+    "rowIds": [
+      "runtime",
+      "memory",
+      "skills",
+      "review",
+      "evolution-approval",
+      "curator",
+      "merge",
+      "maintenance"
+    ]
+  },
+  "evidencePaths": [
+    "D:\\dsh\\_lab\\evolution-1.0\\r93-public-0722\\logs\\all-add.log",
+    "D:\\dsh\\_lab\\evolution-1.0\\r93-public-0722\\logs\\host-add.log",
+    "D:\\dsh\\_lab\\evolution-1.0\\r93-public-0722\\logs\\all-boot.log",
+    "D:\\dsh\\_lab\\evolution-1.0\\r93-public-0722\\logs\\host-boot.log",
+    "D:\\dsh\\_lab\\evolution-1.0\\r93-public-0722\\boot-api-evidence.json"
+  ]
+}

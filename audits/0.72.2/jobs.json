@@ -1,0 +1,18 @@
+[
+  {
+    "id": 156252066140,
+    "name": "build + verify release",
+    "status": "completed",
+    "conclusion": "success",
+    "started_at": "2026-12-20T14:34:49Z",
+    "completed_at": "2026-12-20T14:38:34Z"
+  },
+  {
+    "id": 156253342070,
+    "name": "publish to npm (OIDC trusted publishing)",
+    "status": "completed",
+    "conclusion": "success",
+    "started_at": "2026-12-20T14:39:14Z",
+    "completed_at": "2026-12-20T14:42:28Z"
+  }
+]
