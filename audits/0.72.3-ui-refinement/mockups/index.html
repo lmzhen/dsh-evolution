@@ -1,0 +1,918 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>纸面工作台 2.0 · C 端精修目标示意</title>
+<link rel="stylesheet" href="paper-workbench.css">
+</head>
+<body data-view="overview">
+<div class="app">
+  <aside class="platform-side" aria-label="平台侧栏示意">
+    <div class="brand">
+      <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M6 15.5c2.5-4.4 6.2-6.8 9.6-7.3 1.2-.2 1.7.2.8 1.2-1.7 1.9-4.6 3.4-7.9 4.1 2.6-.2 5.6-.1 8.3.7 2.6.8 4.4 2.3 5.4 4.5-2.3-.8-4.5-1-7-.6-3.9.6-6.3.8-9.2-2.6Z" fill="#20261f"/><path d="M9.7 18.8c1.6 2.9 4.4 4.1 8.1 3.8-1-1.4-2.5-2.2-4.4-2.4 1.5-.5 2.8-.4 4.3-.1-.6-1.2-1.7-2-3.3-2.2-1.7-.2-3.2.1-4.7.9Z" fill="#20261f"/></svg>
+      <span class="brand-word">deepseek</span><span class="brand-badge">HARNESS</span>
+      <button class="brand-collapse" aria-label="收起侧边栏"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6 2.5v11"/></svg></button>
+    </div>
+    <button class="new-session"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"/><path d="M8 5v6M5 8h6"/></svg>新会话</button>
+    <nav class="pnav" aria-label="平台导航示意">
+      <div class="prow"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5L8 1.8Z"/><path d="M2.8 5.2 8 8l5.2-2.8M8 8v6"/></svg>插件</div>
+      <div class="prow"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.4 1.4"/></svg>自动化任务</div>
+      <div class="prow active"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>能力进化</div>
+      <div class="prow"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="12.5" cy="8" r="1.3" fill="currentColor"/></svg>更多</div>
+    </nav>
+    <div class="ws-head"><span>工作区</span><span class="ws-tools"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 5h10M3 8h6M3 11h8"/></svg><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 4.5h7a2 2 0 0 1 2 2v5h-7a2 2 0 0 1-2-2v-5Z"/><path d="M11.5 6.5h2v5h-2M8 7v3M6.5 8.5h3"/></svg></span></div>
+    <div class="ws-row"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M1.8 4.5h4l1.3 1.5h7.1v6.2a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1V4.5Z"/></svg>默认工作区</div>
+    <div class="ws-session">新会话</div>
+    <div class="platform-foot"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="3.2" cy="8" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="12.8" cy="8" r="1" fill="currentColor"/></svg>更多</div>
+  </aside>
+
+  <nav class="evo-nav" aria-label="能力进化左侧导航">
+    <div class="nav-group"><span class="nav-label">日常</span>
+      <button class="nav-item" data-view="overview">总览</button>
+      <button class="nav-item" data-view="skills">技能库</button>
+      <button class="nav-item" data-view="memory">记忆</button>
+    </div>
+    <div class="nav-group"><span class="nav-label">变更与质量</span>
+      <button class="nav-item" data-view="review">复核</button>
+      <button class="nav-item" data-view="approval"><span>待我确认</span><span class="nav-badge" aria-label="1 项待处理" title="1 项待处理">1</span></button>
+      <button class="nav-item" data-view="merge"><span>合并建议</span><span class="nav-badge" aria-label="1 项待处理" title="1 项待处理" style="display:none">1</span></button>
+      <button class="nav-item" data-view="curator">自动整理</button>
+    </div>
+    <div class="nav-group"><span class="nav-label">运行与诊断</span>
+      <button class="nav-item" data-view="maintenance">维护</button>
+      <button class="nav-item" data-view="health">健康检查</button>
+      <button class="nav-item" data-view="diagnostics">诊断与参数</button>
+    </div>
+    <div class="nav-help-wrap">
+      <button class="nav-help-link" id="navHelpBtn" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"/><path d="M8 7.2v3.4M8 5.2v.1"/></svg>工作台说明</button>
+      <div class="nav-help-pop" id="navHelpPop" role="dialog" aria-label="工作台说明">
+        <strong>能力进化</strong>
+        <p>记忆、技能、复核、合并、审批、整理与维护都在这一页。</p>
+        <div class="pop-tip">日常先看总览：有需要你处理的事会排在前面；待我确认、合并建议等有拍板事项时会显示角标。</div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="main">
+    <!-- 01 总览（有数据） -->
+    <section class="view" data-view="overview">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">总览</h1><p class="page-lede">先看你需要决定和处理的事，再看各个能力的状态。</p></div>
+        <div class="head-actions"><button class="btn">刷新</button></div>
+      </header>
+      <div class="view-pad">
+        <div class="attention">
+          <span class="attention-title"><i class="attention-dot"></i>需要处理</span>
+          <button class="attention-link">待我确认 <b>1</b></button>
+          <button class="attention-link">复核发现 <b>3</b></button>
+          <button class="attention-link">健康提醒 <b>1</b></button>
+        </div>
+        <div class="stat-row">
+          <button class="stat stacked stat-link" type="button" aria-label="打开技能库"><span class="stat-top"><span class="k">技能</span><span class="v">3</span></span><span class="stat-hint">已收录的技能数量</span><span class="stat-open">打开 →</span></button>
+          <button class="stat stacked stat-link" type="button" aria-label="打开记忆"><span class="stat-top"><span class="k">记忆条目</span><span class="v">5</span></span><span class="stat-hint">长期记忆与用户画像的条目数</span><span class="stat-open">打开 →</span></button>
+          <button class="stat stacked stat-link" type="button" aria-label="打开待我确认"><span class="stat-top"><span class="k">待我确认</span><span class="v is-warn">1</span></span><span class="stat-hint">需要你批准或拒绝的写入</span><span class="stat-open">打开 →</span></button>
+          <button class="stat stacked stat-link" type="button" aria-label="打开合并建议"><span class="stat-top"><span class="k">合并待批</span><span class="v is-muted">0</span></span><span class="stat-hint">等待你决定的合并建议</span><span class="stat-open">打开 →</span></button>
+          <button class="stat stacked stat-link" type="button" aria-label="打开复核"><span class="stat-top"><span class="k">复核发现</span><span class="v is-warn">3</span></span><span class="stat-hint">复核指出的待看问题</span><span class="stat-open">打开 →</span></button>
+          <button class="stat stacked stat-link" type="button" aria-label="打开健康检查"><span class="stat-top"><span class="k">健康提醒</span><span class="v is-warn">1</span></span><span class="stat-hint">健康检查里标为注意或需整理的技能</span><span class="stat-open">打开 →</span></button>
+        </div>
+        <div class="table-card">
+          <div class="table-head"><strong>最近更新</strong><span>来自技能历史 · <button class="link">查看全部 →</button></span></div>
+          <table>
+            <thead><tr><th>技能</th><th>最近更新</th><th>技能描述</th></tr></thead>
+            <tbody>
+              <tr><td><button class="link">r20-demo</button></td><td class="nowrap">1 天前</td><td><span class="desc-ellipsis" title="把一次真实版本发布从候选树走到公共 npm 的完整核查清单：先确认本地与远端基线，再跑全量测试、真实构建和门禁；随后准备补丁版本与冻结账本，打正式标签并观察持续集成。发布完成后还要从公共注册表重新安装到隔离环境，在真实浏览器里查看总览、设置和长文本详情，确认安装字节与发布工件一致后才算结束。每一步都保留可复查的证据，不跳过失败项，也不覆盖已经发布的历史版本。">把一次真实版本发布从候选树走到公共 npm 的完整核查清单：先确认本地与远端基线，再跑全量测试、真实构建和门禁；随后准备补丁版本与冻结账本，打正式标签并观察持续集成。发布完成后还要从公共注册表重新安装到隔离环境，在真实浏览器里查看总览、设置和长文本详情，确认安装字节与发布工件一致后才算结束。每一步都保留可复查的证据，不跳过失败项，也不覆盖已经发布的历史版本。</span></td></tr>
+              <tr><td><button class="link">发布核查清单</button></td><td class="nowrap">2 天前</td><td><span class="desc-ellipsis" title="发布前、发布中、发布后分段的逐项核对提示，附常见阻断与回滚办法。">发布前、发布中、发布后分段的逐项核对提示，附常见阻断与回滚办法。</span></td></tr>
+              <tr><td><button class="link">周报整理</button></td><td class="nowrap">4 天前</td><td><span class="desc-ellipsis" title="把本周零散记录收成结构清楚、可直接发给同事的一页周报。">把本周零散记录收成结构清楚、可直接发给同事的一页周报。</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="footnote">这里只列出最近改动的技能；待我确认、合并待批、复核发现和健康提醒只在需要你处理时才占用第一行。待我确认里另有 1 条需要重新暂存、1 条已过期；这里只统计等你直接决定的未过期条目。</p>
+      </div>
+    </section>
+
+    <!-- 01b 总览（有数据、无告警：安静确认态） -->
+    <section class="view" data-view="overview-steady">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">总览</h1><p class="page-lede">先看你需要决定和处理的事，再看各个能力的状态。</p></div>
+        <div class="head-actions"><button class="btn">刷新</button></div>
+      </header>
+      <div class="view-pad">
+        <div class="quiet-line"><i class="quiet-dot"></i>现在没有需要你处理的事。</div>
+        <div class="stat-row">
+          <button class="stat stacked stat-link" type="button" aria-label="打开技能库"><span class="stat-top"><span class="k">技能</span><span class="v">3</span></span><span class="stat-hint">已收录的技能数量</span><span class="stat-open">打开 →</span></button>
+          <button class="stat stacked stat-link" type="button" aria-label="打开记忆"><span class="stat-top"><span class="k">记忆条目</span><span class="v">5</span></span><span class="stat-hint">长期记忆与用户画像的条目数</span><span class="stat-open">打开 →</span></button>
+          <button class="stat stacked stat-link" type="button" aria-label="打开待我确认"><span class="stat-top"><span class="k">待我确认</span><span class="v is-muted">0</span></span><span class="stat-hint">需要你批准或拒绝的写入</span><span class="stat-open">打开 →</span></button>
+          <button class="stat stacked stat-link" type="button" aria-label="打开合并建议"><span class="stat-top"><span class="k">合并待批</span><span class="v is-muted">0</span></span><span class="stat-hint">等待你决定的合并建议</span><span class="stat-open">打开 →</span></button>
+          <button class="stat stacked stat-link" type="button" aria-label="打开复核"><span class="stat-top"><span class="k">复核发现</span><span class="v is-muted">0</span></span><span class="stat-hint">复核指出的待看问题</span><span class="stat-open">打开 →</span></button>
+          <button class="stat stacked stat-link" type="button" aria-label="打开健康检查"><span class="stat-top"><span class="k">健康提醒</span><span class="v is-muted">0</span></span><span class="stat-hint">健康检查里标为注意或需整理的技能</span><span class="stat-open">打开 →</span></button>
+        </div>
+        <div class="table-card">
+          <div class="table-head"><strong>最近更新</strong><span>来自技能历史 · <button class="link">查看全部 →</button></span></div>
+          <table>
+            <thead><tr><th>技能</th><th>最近更新</th><th>技能描述</th></tr></thead>
+            <tbody>
+              <tr><td><button class="link">r20-demo</button></td><td class="nowrap">1 天前</td><td><span class="desc-ellipsis" title="把一次真实版本发布从候选树走到公共 npm 的发布核查清单。">把一次真实版本发布从候选树走到公共 npm 的发布核查清单。</span></td></tr>
+              <tr><td><button class="link">发布核查清单</button></td><td class="nowrap">2 天前</td><td><span class="desc-ellipsis" title="发布前、发布中、发布后分段的逐项核对提示，附常见阻断与回滚办法。">发布前、发布中、发布后分段的逐项核对提示，附常见阻断与回滚办法。</span></td></tr>
+              <tr><td><button class="link">周报整理</button></td><td class="nowrap">4 天前</td><td><span class="desc-ellipsis" title="把本周零散记录收成结构清楚、可直接发给同事的一页周报。">把本周零散记录收成结构清楚、可直接发给同事的一页周报。</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="footnote">没有需要处理的事时，这里只留一句安静确认；只有真需要你拍板或留意的事才占用第一行。</p>
+      </div>
+    </section>
+
+    <!-- 02 总览（首次使用） -->
+    <section class="view" data-view="overview-first-run">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">总览</h1><p class="page-lede">先看你需要决定和处理的事，再看各个能力的状态。</p></div>
+        <div class="head-actions"><button class="btn">刷新</button></div>
+      </header>
+      <div class="view-pad">
+        <div class="first-run">
+          <span class="first-run-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M12 3.5 13.8 9l5.7 1.8-5.7 1.8L12 18.5l-1.8-5.9L4.5 10.8 10.2 9 12 3.5Z"/><path d="M18.5 16.2 19.2 18l1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z"/></svg></span>
+          <div class="first-run-copy">
+            <h2>能力进化，从第一次对话开始</h2>
+            <p>它会把你反复交代的做法沉淀成技能，把值得长期记住的偏好写进记忆。你不需要先在这里配置什么，正常使用对话就好；如果开启了「写入审批」，进入待确认流程的写入才会停在「待我确认」；重复技能的合并另由「合并审批」控制。</p>
+            <div class="first-run-steps">
+              <div class="first-step"><b>1 · 在对话里交代一件事</b><span>比如「以后周报都按这个结构来：本周进展、风险、下周计划」。</span></div>
+              <div class="first-step"><b>2 · 模型写入或整理</b><span>默认直接保存；开启「写入审批」后，进入待我确认的写入才会先等你确认；重复技能的合并另由「合并审批」控制（默认关闭时直接合并）。</span></div>
+              <div class="first-step"><b>3 · 回到这里查看</b><span>回到总览能看技能、记忆和提醒；有需要你拍板的事会出现在「待我确认」，其余按侧栏按需查看。</span></div>
+            </div>
+            <div class="first-run-actions">
+              <button class="btn btn-accent">去对话里开始</button>
+              <button class="btn btn-ghost" id="firstRunExampleBtn">先看看例子</button>
+            </div>
+            <div class="empty-guide" id="firstRunExample">
+              <b>一句自然的开场就够了</b>
+              <p>例如：「以后帮我写周报时，都按这个结构来：本周进展、风险、下周计划。」模型会把可复用的做法记下来；默认直接保存，如果在设置里开启了「写入审批」，进入「待我确认」的写入会停下来等你决定；重复技能的合并由「合并审批」单独控制。</p>
+            </div>
+            <div class="first-run-facts">
+              <span>当前还没有内容</span>
+              <span>技能 <b>0</b></span><span>记忆条目 <b>0</b></span><span>待我确认 <b>0</b></span><span>合并待批 <b>0</b></span><span>复核发现 <b>0</b></span><span>健康提醒 <b>0</b></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 技能库（有数据，默认选中第一个） -->
+    <section class="view" data-view="skills">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">技能库</h1><p class="page-lede">收录的技能、正文、附带文件与历史版本；写入或调整技能后在这里查看。</p></div>
+        <div class="head-actions"><button class="btn">刷新</button></div>
+      </header>
+      <div class="split">
+        <aside class="hist-aside">
+          <div class="hist-search"><input placeholder="按名字或描述筛选" aria-label="按名字或描述筛选"></div>
+          <div class="hist-filters"><button class="hist-filter active">全部 <b>3</b></button><button class="hist-filter">需留意 <b>0</b></button><button class="hist-filter">已固定 <b>1</b></button><button class="hist-filter">已归档 <b>0</b></button></div>
+          <div class="hist-list">
+            <button class="hist-item active">
+              <span class="hist-name">r20-demo</span>
+              <p class="hist-desc">把一次真实版本发布从候选树走到公共 npm 的完整核查清单：先确认本地与远端基线，再跑全量测试、真实构建和门禁……</p>
+              <span class="hist-meta">正文 56 字 · 附件 0 · 历史 2 条 · 1 天前</span>
+              <span class="hist-badges"><span class="pill info">已固定</span></span>
+            </button>
+            <button class="hist-item">
+              <span class="hist-name">发布核查清单</span>
+              <p class="hist-desc">发布前、发布中、发布后分段的逐项核对提示，附常见阻断与回滚办法。</p>
+              <span class="hist-meta">正文 312 字 · 附件 2 · 历史 5 条 · 2 天前</span>
+            </button>
+            <button class="hist-item">
+              <span class="hist-name">周报整理</span>
+              <p class="hist-desc">把本周零散记录收成结构清楚、可直接发给同事的一页周报。</p>
+              <span class="hist-meta">正文 228 字 · 附件 0 · 历史 2 条 · 4 天前</span>
+            </button>
+          </div>
+          <div class="hist-foot">共 3 个技能 · 没有更多了</div>
+        </aside>
+        <div class="hist-main">
+          <div class="detail-title-row"><h2 class="detail-title">r20-demo</h2><span class="detail-age">1 天前更新</span></div>
+          <div class="desc-wrap">
+            <p class="desc-clamp">把一次真实版本发布从候选树走到公共 npm 的完整核查清单：先确认本地与远端基线，再跑全量测试、真实构建和门禁；随后准备补丁版本与冻结账本，打正式标签并观察持续集成。发布完成后还要从公共注册表重新安装到隔离环境，在真实浏览器里查看总览、设置和长文本详情，确认安装字节与发布工件一致后才算结束。每一步都保留可复查的证据，不跳过失败项，也不覆盖已经发布的历史版本。</p>
+            <button class="btn btn-sm" id="expandSkillDescBtn">展开全部</button>
+          </div>
+          <p class="when">准备正式版本发布、需要按顺序核对证据或排查发布阻断时使用。</p>
+          <div class="chip-row"><span class="pill neutral">不受插件管理</span><span class="pill info">已固定</span></div>
+          <div class="action-row"><button class="btn btn-sm">取消固定</button><button class="btn btn-sm">归档</button></div>
+          <div class="detail-section">
+            <h3>正文</h3>
+            <p class="hint">这里只读预览；要修改正文或附带文件，请在对话里让模型帮你更新这个技能。</p>
+            <pre class="codeblock"># R20 demo
+
+- 先核对发布版本与冻结账本，再开始发布。
+- 每一步都保留可复查的证据，不跳过失败项。</pre>
+            <details class="tech"><summary>技术详情</summary><div class="tech-body">写入工具：skill_manage（正文与附带文件由模型工具更新）</div></details>
+          </div>
+          <div class="detail-section">
+            <h3>附带文件</h3>
+            <p class="hint">没有附带文件。</p>
+          </div>
+          <div class="detail-section">
+            <h3>历史版本</h3>
+            <p class="hint">技能每写入一次就留下一个版本。回退只改正文，技能标记、使用次数、整理状态都不变。内容相同的版本都标为「当前」。</p>
+            <div class="version-list">
+              <div class="version-row">
+                <div class="version-head"><span class="version-name">v56</span><span class="pill ok">当前</span><span class="version-meta">恢复 r20-demo · 1 天前</span></div>
+                <p class="version-summary">把技能恢复到合并前的版本，描述、正文与标记均保持原样。</p>
+                <div class="version-actions"><button class="btn btn-sm">与上一版比较</button><button class="btn btn-sm">查看这一版正文</button></div>
+              </div>
+              <div class="version-row">
+                <div class="version-head"><span class="version-name">v44</span><span class="version-meta">定点修改 · 1 天前</span></div>
+                <p class="version-summary">补上发布前的基线核对与证据归档步骤。</p>
+                <div class="version-actions"><button class="btn btn-sm">与上一版比较</button><button class="btn btn-sm">查看这一版正文</button><button class="btn btn-sm btn-ghost">回退</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 技能库（空库：主区域承载） -->
+    <section class="view" data-view="skills-empty">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">技能库</h1><p class="page-lede">收录的技能、正文、附带文件与历史版本；写入或调整技能后在这里查看。</p></div>
+        <div class="head-actions"><button class="btn">刷新</button></div>
+      </header>
+      <div class="view-pad">
+        <div class="empty-main">
+          <div class="empty">
+            <span class="empty-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3.5 6.5h6l1.8 2h9.2v9.2a1.8 1.8 0 0 1-1.8 1.8H5.3a1.8 1.8 0 0 1-1.8-1.8V6.5Z"/><path d="M12 11v4M10 13h4"/></svg></span>
+            <h3>技能库里还没有技能</h3>
+            <p>技能会把你反复交代的做法保存下来，下次遇到同类任务直接照做。在对话里让模型把一套流程写成技能，写好后会出现在这里。</p>
+            <div class="empty-actions">
+              <button class="btn btn-accent">去对话里创建技能</button>
+              <button class="btn btn-ghost" id="emptySkillExampleBtn">看一个例子</button>
+            </div>
+            <div class="empty-guide" id="emptySkillExample">
+              <b>例如，你可以这样告诉模型</b>
+              <p>「帮我把刚才核对发布版本的过程整理成一个技能，以后每次发布都按这个步骤来。」写入或调整后，这里会出现技能名、正文预览和历史版本。</p>
+            </div>
+            <p class="empty-meta">当前 0 个技能 · 需留意 0 · 已固定 0 · 已归档 0</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 记忆 -->
+    <section class="view" data-view="memory">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">记忆</h1><p class="page-lede">长期记忆与用户画像的当前内容、预算和写入记录。</p></div>
+        <div class="head-actions">
+          <div class="head-tabs" role="tablist"><button class="head-tab active" role="tab">长期记忆</button><button class="head-tab" role="tab">用户画像</button></div>
+          <button class="btn">刷新</button>
+        </div>
+      </header>
+      <div class="view-pad"><div class="reading">
+        <p class="health-intro">长期记忆 · 模型记住的做法和事实，会在后续对话里带上。</p>
+        <div class="stat-row">
+          <div class="stat"><span class="k">记忆状态</span><span class="v"><span class="pill ok">规范</span></span></div>
+          <div class="stat"><span class="k">预算</span><span class="v">约 145 / 800 token</span></div>
+          <div class="stat"><span class="k">字符数</span><span class="v">199</span></div>
+          <div class="stat"><span class="k">文件</span><span class="v text mono">memory/MEMORY.md</span></div>
+        </div>
+        <div class="meter-row"><span class="meter-label">预算进度</span><div class="meter"><i></i></div><span class="meter-value">18%</span></div>
+        <div class="section-line"><h2 class="section-title">当前条目</h2><span class="section-hint">3 条</span></div>
+        <div class="entry-list">
+          <div class="entry"><div class="entry-meta">第 1 条 · 88 字符</div><p class="entry-text">## 2026-12-18
+发布前先核对版本号、冻结账本和公共 npm 的 latest；本地 Windows 打包字节与 Linux CI 工件可能不同，以 CI 工件为准。</p></div>
+          <div class="entry"><div class="entry-meta">第 2 条 · 63 字符</div><p class="entry-text">## 2026-12-19
+回答界面问题时按普通用户看截图：先讲结论，再给操作路径；区分已验证事实、合理推断和仍待确认的部分。</p></div>
+          <div class="entry"><div class="entry-meta">第 3 条 · 42 字符</div><p class="entry-text">## 2026-12-20
+处理多会话并行时不要重启用户宿主，实验统一放在隔离目录。</p></div>
+        </div>
+        <div class="flat-section"><h3>写入记录</h3><p>写入记录暂未启用；这里只显示当前内容与预算。</p></div>
+        <div class="flat-section"><h3>怎么写记忆</h3><p>在对话里让模型记住一件事，或由模型在后台更新记忆（添加、替换或删除）；写入后这里会显示新条目。</p><p>这个页面只读；写入由模型在后台完成。</p><details class="tech" style="margin-top:4px"><summary>技术详情</summary><div class="tech-body">写入工具：memory（添加 / 替换 / 删除）</div></details></div>
+      </div></div>
+    </section>
+
+    <!-- 06 复核（白话标题 + 技术详情折叠） -->
+    <section class="view" data-view="review">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">复核</h1><p class="page-lede">自动复核最近看出的问题；按影响排序，只把需要你留意的放在前面。</p></div>
+        <div class="head-actions"><span class="head-note">自动复核已开启</span><button class="btn">刷新</button></div>
+      </header>
+      <div class="view-pad"><div class="reading">
+        <div class="stat-row">
+          <div class="stat"><span class="k">复核发现</span><span class="v is-warn">3</span></div>
+          <div class="stat"><span class="k">反馈</span><span class="v is-muted">0</span></div>
+          <div class="stat"><span class="k">质量提示</span><span class="v is-ok">0</span></div>
+          <div class="stat"><span class="k">上次复核</span><span class="v text">2026-12-19 19:26</span></div>
+        </div>
+        <p class="health-intro">复核默认在对话空闲时自动运行；需要立即复核时，在对话里输入 /evolution review。</p>
+        <div class="section-line"><h2 class="section-title">需要看的问题</h2><span class="section-hint">3 条发现 · 按影响排序</span></div>
+        <div class="finding-list">
+          <div class="finding">
+            <div class="finding-main">
+              <p class="finding-title"><span class="pill warn">警告</span><span class="plain">r20-demo 有一项健康警告</span></p>
+              <p class="finding-desc">健康检查在 r20-demo 上给出警告：描述偏长（180 字）。在技能库里展开阅读，或让模型精简描述即可。</p>
+              <details class="tech"><summary>技术详情</summary><div class="tech-body">area: health · code: health.warn · 涉及技能: r20-demo</div></details>
+            </div>
+            <div class="finding-actions"><button class="btn btn-sm">查看 r20-demo</button></div>
+          </div>
+          <div class="finding">
+            <div class="finding-main">
+              <p class="finding-title"><span class="pill warn">警告</span><span class="plain">1 个技能的描述超过建议长度</span></p>
+              <p class="finding-desc">健康检查的描述长度读数显示有 1 个技能偏长，和上一条说的是同一处问题，修一处即可。</p>
+              <details class="tech"><summary>技术详情</summary><div class="tech-body">area: health · code: health.library.description_chars · detail: 1</div></details>
+            </div>
+            <div class="finding-actions"><button class="btn btn-sm">查看健康检查</button></div>
+          </div>
+          <div class="finding">
+            <div class="finding-main">
+              <p class="finding-title"><span class="pill warn">警告</span><span class="plain">描述长度信号 180 字</span></p>
+              <p class="finding-desc">健康检查给出的描述长度信号为 180 字，和上面两条说的是同一处问题；收短描述后会一起更新。</p>
+              <details class="tech"><summary>技术详情</summary><div class="tech-body">area: health · code: health.signal.description_chars · 涉及技能: r20-demo · 180</div></details>
+            </div>
+            <div class="finding-actions"><button class="btn btn-sm">查看健康检查</button></div>
+          </div>
+        </div>
+        <div class="flat-section"><h3>反馈</h3><p>还没有反馈记录。</p></div>
+        <div class="flat-section"><h3>质量提示</h3><p>质量检查没有异常。</p></div>
+        <div class="flat-section"><h3>提示</h3><p>没有额外提示。</p></div>
+      </div></div>
+    </section>
+
+    <!-- 07 待我确认（有数据） -->
+    <section class="view" data-view="approval">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">待我确认</h1><p class="page-lede">开启「写入审批」后，进入这里的变更会让你先确认；重复技能的合并是否先停下，另由「合并审批」控制。</p></div>
+        <div class="head-actions"><span class="head-note">写入审批已开启</span><button class="btn">刷新</button></div>
+      </header>
+      <div class="view-pad">
+        <div class="queue-head">
+          <div class="queue-tabs"><button class="queue-tab active">全部<span class="count">3</span></button><button class="queue-tab">只看已过期<span class="count">1</span></button></div>
+        </div>
+        <div class="decision-list">
+          <article class="decision">
+            <div class="decision-head"><h2 class="decision-title">调整 r20-demo 的发布核查说明</h2><span class="pill info">等待你的决定</span></div>
+            <dl class="facts-grid">
+              <dt>类型</dt><dd>技能</dd><dt>时间</dt><dd>5 分钟前</dd>
+              <dt>操作</dt><dd>4 项</dd><dt>过期时间</dt><dd>2026-12-21 18:00</dd>
+            </dl>
+            <details class="tech"><summary>变更说明</summary><div class="tech-body">调整 r20-demo 的发布核查说明，补充发布后的核对步骤。</div></details>
+            <div class="decision-actions"><button class="btn btn-ink">批准</button><button class="btn">拒绝</button><button class="btn">取消这次写入</button><button class="btn btn-ghost">预览</button></div>
+          </article>
+          <article class="decision">
+            <div class="decision-head"><h2 class="decision-title">精简 r20-demo 的描述</h2><span class="pill warn">需要重新暂存</span></div>
+            <dl class="facts-grid">
+              <dt>类型</dt><dd>技能</dd><dt>时间</dt><dd>8 分钟前</dd>
+              <dt>操作</dt><dd>2 项</dd><dt>过期时间</dt><dd>2026-12-21 19:10</dd>
+            </dl>
+            <p class="notice-inline">目标在暂存后发生了变化；重新暂存会按当前内容重算计划，不会自动批准。</p>
+            <details class="tech"><summary>变更说明</summary><div class="tech-body">精简 r20-demo 的描述，使其适合列表两行展示。</div></details>
+            <div class="decision-actions"><button class="btn btn-ink">按当前内容重新暂存</button><button class="btn btn-ghost">预览</button></div>
+          </article>
+          <article class="decision is-expired">
+            <div class="decision-head"><h2 class="decision-title">补充发布前核对步骤</h2><span class="pill neutral">已过期</span></div>
+            <dl class="facts-grid">
+              <dt>类型</dt><dd>技能</dd><dt>时间</dt><dd>1 小时前</dd>
+              <dt>操作</dt><dd>4 项</dd><dt>过期时间</dt><dd>已过期</dd>
+            </dl>
+            <p class="decision-hint">这条待批已经过期，不会执行；可以取消它，保持列表干净。</p>
+            <details class="tech"><summary>变更说明</summary><div class="tech-body">补充发布前核对步骤，补充回滚说明。</div></details>
+            <div class="decision-actions"><button class="btn">拒绝</button><button class="btn">取消这次写入</button></div>
+          </article>
+        </div>
+        <p class="footnote">这里只处理进入「待我确认」的变更：点下「批准」后才会真正写入，过期或内容变化的不再提供批准；重复技能的合并另由「合并审批」控制，开启后待批合并会同时出现在「待我确认」与「合并建议」，两处是同一决定。</p>
+      </div>
+    </section>
+
+    <!-- 07b 待我确认（其他类型待批：记忆 / 合并；独立状态示例） -->
+    <section class="view" data-view="approval-kinds">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">待我确认</h1><p class="page-lede">开启「写入审批」后，进入这里的技能、记忆或合并变更会让你先确认；重复技能的合并是否先停下，另由「合并审批」控制。</p></div>
+        <div class="head-actions"><span class="head-note">写入审批已开启</span><button class="btn">刷新</button></div>
+      </header>
+      <div class="view-pad">
+        <div class="queue-head">
+          <div class="queue-tabs"><button class="queue-tab active">全部<span class="count">2</span></button><button class="queue-tab">只看已过期<span class="count">0</span></button></div>
+        </div>
+        <div class="decision-list">
+          <article class="decision">
+            <div class="decision-head"><h2 class="decision-title">更新长期记忆</h2><span class="pill info">等待你的决定</span></div>
+            <p class="decision-summary">新增一条长期记忆，并替换一条已有偏好；修改后模型会在后续对话里带上。</p>
+            <dl class="facts-grid">
+              <dt>类型</dt><dd>记忆</dd><dt>时间</dt><dd>3 分钟前</dd>
+              <dt>操作</dt><dd>2 项</dd><dt>过期时间</dt><dd>2026-12-21 18:00</dd>
+            </dl>
+            <details class="tech"><summary>变更说明</summary><div class="tech-body">新增一条偏好：回答界面问题时先给结论，再给操作路径。替换旧条目：回答界面问题时尽量简洁。</div></details>
+            <div class="decision-actions"><button class="btn btn-ink">批准</button><button class="btn">拒绝</button><button class="btn">取消这次写入</button><button class="btn btn-ghost">预览</button></div>
+          </article>
+          <article class="decision">
+            <div class="decision-head"><h2 class="decision-title">合并「发布核查清单」到 r20-demo</h2><span class="pill info">等待你的决定</span></div>
+            <p class="decision-summary">保留 r20-demo，把「发布核查清单」并入其中；旧名字归档后仍可恢复。</p>
+            <dl class="facts-grid">
+              <dt>类型</dt><dd>合并</dd><dt>时间</dt><dd>6 分钟前</dd>
+              <dt>操作</dt><dd>4 项</dd><dt>过期时间</dt><dd>2026-12-21 18:00</dd>
+            </dl>
+            <details class="tech"><summary>变更说明</summary><div class="tech-body">合并方案：目标技能 r20-demo；旧名字归档后仍可恢复。</div></details>
+            <div class="decision-actions"><button class="btn btn-ink">批准</button><button class="btn">拒绝</button><button class="btn">取消这次写入</button><button class="btn btn-ghost">预览</button></div>
+          </article>
+        </div>
+        <p class="footnote">这里只处理进入「待我确认」的变更：点下「批准」后才会真正写入，过期或内容变化的不再提供批准；重复技能的合并另由「合并审批」控制，开启后待批合并会同时出现在「待我确认」与「合并建议」，两处是同一决定。</p>
+      </div>
+    </section>
+
+    <!-- 08 待我确认（空态：主按钮指向下一步） -->
+    <section class="view" data-view="approval-empty">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">待我确认</h1><p class="page-lede">开启「写入审批」后，需要你确认的写入会停在这里；重复技能的合并由「合并审批」单独控制。</p></div>
+        <div class="head-actions"><button class="btn">刷新</button></div>
+      </header>
+      <div class="view-pad">
+        <div class="empty-main">
+          <div class="empty">
+            <span class="empty-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 12.5 9.6 17 19 7"/></svg></span>
+            <h3>没有待处理的写入</h3>
+            <p>当前没有需要你确认的写入。开启「写入审批」后，新待确认写入会显示变更内容、类型和过期时间；合并另由「合并审批」控制。</p>
+            <div class="empty-actions"><button class="btn btn-accent">查看技能库</button></div>
+            <p class="empty-meta">全部 0 条 · 待你决定 0 条 · 已过期 0 条</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 09 合并建议（有数据） -->
+    <section class="view" data-view="merge">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">合并建议</h1><p class="page-lede">合并审批已开启：待确认的合并先由你拍板，其余队列按需查看。合并会保留一份技能，旧名字归档后仍可恢复。</p></div>
+        <div class="head-actions"><button class="btn">查看历史</button><button class="btn">刷新</button></div>
+      </header>
+      <div class="view-pad">
+        <div class="queue-head">
+          <div class="queue-tabs"><button class="queue-tab">待复核<span class="count">0</span></button><button class="queue-tab active">合并待确认<span class="count">1</span></button><button class="queue-tab">待合并<span class="count">0</span></button><button class="queue-tab">已忽略<span class="count">0</span></button></div>
+          <button class="queue-filter">只看已过期</button>
+        </div>
+        <div class="decision-list">
+          <article class="decision">
+            <div class="decision-head"><h2 class="decision-title">r20-demo + 发布核查清单</h2><span class="pill info">待你决定</span></div>
+            <p class="decision-summary">两个技能都在讲发布前核对与证据归档，模型建议保留一份并补上来源；合并后旧名字归档，仍可恢复。</p>
+            <p class="merge-rationale"><b>理由</b> · 两个技能覆盖同一套发布前核对与证据归档步骤，合并后可少维护一份重复说明；旧名字会归档，仍可恢复。</p>
+            <dl class="facts-grid">
+              <dt>合并到</dt><dd>r20-demo</dd><dt>置信度</dt><dd>82%</dd>
+              <dt>当前进度</dt><dd>已判定，等你决定</dd><dt>创建于</dt><dd>2026-12-19 18:20</dd>
+              <dt>暂存到期</dt><dd>2026-12-21 18:00</dd>
+            </dl>
+            <details open><summary class="decision-hint">双方正文（B 侧为节选）</summary><div class="pair-preview"><div class="pair-side"><h4>A 侧 · r20-demo <span class="pair-note">全文 56 字</span></h4><p># R20 demo<br><br>- 先核对发布版本与冻结账本，再开始发布。<br>- 每一步都保留可复查的证据，不跳过失败项。</p></div><div class="pair-side"><h4>B 侧 · <button class="link pair-skill" type="button">发布核查清单</button> <span class="pair-note">节选 51 / 312 字</span></h4><p>发布前：核对版本号与冻结账本；发布中：按顺序跑测试与门禁；发布后：从公共 registry 新装复查。</p><p class="pair-open-row"><button class="link pair-open" type="button">展开 B 侧全文（312 字）</button><span class="pair-note">全文也可在技能库查看</span></p></div></div></details>
+            <details class="tech" style="margin:0"><summary>技术详情</summary><div class="tech-body">stage: decide · queue: pending · state: pending · confidence: 0.82 · createdAt: 2026-12-19 18:20</div></details>
+            <div class="decision-actions"><button class="btn btn-ink">批准合并</button><button class="btn">暂不合并</button></div>
+          </article>
+        </div>
+        <p class="footnote">这里只处理确实重复的技能；单纯追加内容属于对已有技能的内容调整，不会进入合并队列。开启「合并审批」后，待批合并会同时出现在「待我确认」与「合并建议」，两处是同一决定。</p>
+      </div>
+    </section>
+
+    <!-- 10 合并建议（空态：主按钮指向下一步） -->
+    <section class="view" data-view="merge-empty">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">合并建议</h1><p class="page-lede">开启「合并审批」后，待确认的合并才会由你拍板；其余队列按需查看。</p></div>
+        <div class="head-actions"><button class="btn">查看历史</button><button class="btn">刷新</button></div>
+      </header>
+      <div class="view-pad">
+        <div class="queue-head">
+          <div class="queue-tabs"><button class="queue-tab">待复核<span class="count">0</span></button><button class="queue-tab active">合并待确认<span class="count">0</span></button><button class="queue-tab">待合并<span class="count">0</span></button><button class="queue-tab">已忽略<span class="count">0</span></button></div>
+        </div>
+        <div class="empty-main">
+          <div class="empty">
+            <span class="empty-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M7 4.5h5l4 4v11H7z"/><path d="M12 4.5v4h4M10 13h5M12.5 10.5v5"/></svg></span>
+            <h3>没有需要合并的建议</h3>
+            <p>这里只处理确实重复的技能；单纯追加内容属于对已有技能的内容调整，不会进入合并队列。开启设置里的「合并审批」后，被判重复的技能才会停在「合并待确认」，由你决定是否合并；默认关闭时会按设置直接合并。</p>
+            <div class="empty-actions"><button class="btn btn-accent">查看技能库</button></div>
+            <p class="empty-meta">待复核 0 · 合并待确认 0 · 待合并 0 · 已忽略 0</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 11 自动整理（已运行） -->
+    <section class="view" data-view="curator">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">自动整理</h1><p class="page-lede">自动整理的计划、不再整理的条目与技能生命周期；受保护的技能不会被动。</p></div>
+        <div class="head-actions"><button class="btn btn-accent">立即整理</button><button class="btn">刷新</button></div>
+      </header>
+      <div class="view-pad">
+        <div class="handoff">
+          <div class="handoff-copy"><span class="handoff-title">自动整理已开启</span><span class="handoff-desc">自动整理会按当前设置处理过期、归档或合并；默认直接保存，开启「写入审批」后会先停下来等你确认。</span></div>
+          <button class="btn">暂停自动整理</button>
+        </div>
+        <div class="stat-row">
+          <div class="stat"><span class="k">上次整理</span><span class="v text">2026-12-19 18:52</span></div>
+          <div class="stat"><span class="k">运行次数</span><span class="v">1 次</span></div>
+          <div class="stat wide"><span class="k">上次结果</span><span class="v text">过期 0 · 归档 0 · 待批 0 · 合并 0 · 失败 0</span></div>
+        </div>
+        <div class="table-card">
+          <div class="table-head"><strong>最近运行记录</strong><span>最近 8 次</span></div>
+          <table>
+            <thead><tr><th>运行编号</th><th>结果</th><th>时间</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">run_9f4b4a7c2e1d44c6</td><td><span class="pill ok">正常</span></td><td class="nowrap">2026-12-19 18:52</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="flat-section"><h3>当前计划</h3>
+          <div class="curator-row"><button class="name">周报整理</button><span class="pill info">过期</span><span class="grow"></span><span class="meta">点击名称查看技能</span></div>
+        </div>
+        <div class="flat-section"><h3>生命周期</h3>
+          <div class="curator-row"><button class="name">周报整理</button><span class="pill warn">已过时</span><span class="grow"></span><button class="btn btn-sm">不再整理</button></div>
+        </div>
+        <div class="flat-section"><h3>不再整理</h3>
+          <div class="curator-row"><span class="name" style="cursor:default">旧版发布流程</span><span class="grow"></span><button class="btn btn-sm">恢复整理</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 12 自动整理（首次运行：不再显示 first-run-deferred） -->
+    <section class="view" data-view="curator-first-run">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">自动整理</h1><p class="page-lede">自动整理的计划、不再整理的条目与技能生命周期；受保护的技能不会被动。</p></div>
+        <div class="head-actions"><button class="btn btn-accent">立即整理</button><button class="btn">刷新</button></div>
+      </header>
+      <div class="view-pad">
+        <div class="handoff">
+          <div class="handoff-copy"><span class="handoff-title">自动整理已开启</span><span class="handoff-desc">自动整理会按当前设置处理过期、归档或合并；默认直接保存，开启「写入审批」后会先停下来等你确认。</span></div>
+          <button class="btn">暂停自动整理</button>
+        </div>
+        <div class="stat-row">
+          <div class="stat"><span class="k">上次检查</span><span class="v text">2026-12-20 22:56</span></div>
+          <div class="stat"><span class="k">运行次数</span><span class="v is-muted">0 次</span></div>
+          <div class="stat wide"><span class="k">上次结果</span><span class="v text">首次整理稍后开始，无需操作</span></div>
+        </div>
+        <div class="soft-card">
+          <p><b>首次整理会先记录时间基线，之后按整理间隔在对话空闲时自动开始。</b> 现在不需要你做任何事；想现在整理，可以点右上角「立即整理」。</p>
+        </div>
+        <details class="tech"><summary>技术详情</summary><div class="tech-body">lastSummary: first-run-deferred · runCount: 0</div></details>
+        <div class="table-card">
+          <div class="table-head"><strong>最近运行记录</strong><span>最近 8 次</span></div>
+          <div class="empty" style="padding:22px 16px 24px"><p style="margin:0">还没有运行记录。首次整理会先记录时间基线；之后按整理间隔在对话空闲时自动整理。</p></div>
+        </div>
+        <div class="flat-section"><h3>当前计划</h3><p>还没有可整理的计划。出现可以过期、归档或重新启用的技能时，会列在这里，并可以打开对应技能。</p></div>
+        <div class="flat-section"><h3>生命周期</h3><p>还没有需要展示的生命周期变化。有过时或归档候选时会列在这里，并可以设为不再整理。</p></div>
+        <div class="flat-section"><h3>不再整理</h3><p>没有被设为不再整理的条目。</p></div>
+      </div>
+    </section>
+
+    <!-- 13 维护（白话范围/探针 + 技术详情） -->
+    <section class="view" data-view="maintenance">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">维护</h1><p class="page-lede">维护报告、交接、可回收内容与健康信号检查；有事情时先看事项。</p></div>
+        <div class="head-actions"><button class="btn btn-accent">生成报告</button><button class="btn">重新检查</button></div>
+      </header>
+      <div class="view-pad">
+        <div class="section-line"><h2 class="section-title">维护报告 <span class="pill warn" style="margin-left:2px">发现 2 项</span></h2><span class="section-hint">生成于 2026-12-20 20:42</span></div>
+        <div class="banner warn"><span class="banner-main"><span class="ring">!</span>发现 2 项记录，同一处问题：描述长度偏长（r20-demo）。</span></div>
+        <details class="tech" style="margin:0"><summary>技术详情：报告编号与生成信息</summary><div class="tech-body">report.resultRef: artifact:maintain-run_8a4c2e6f1b9d3c70
+report.noIssues: false · report.startedAt: 1797770520000 · report.finishedAt: 1797770520000 · facts.generatedAt: 1797770520000</div></details>
+        <div class="handoff">
+          <div class="handoff-copy"><span class="handoff-title">自动交接 <span class="pill neutral">未开启</span></span><span class="handoff-desc">开启后，维护扫描成功结束时会自动把报告交给模型；可在设置「维护扫描」里改。</span></div>
+          <button class="btn">立即交接</button>
+        </div>
+        <div class="table-card">
+          <div class="table-head"><strong>可回收内容</strong><span>检查哪些记录和文件可以正常读取</span></div>
+          <table>
+            <thead><tr><th>范围</th><th>单位</th><th class="num">总数</th><th class="num">可读取</th><th class="num">无法读取</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td class="strong nowrap">历史内容</td><td>条目</td><td class="num">24</td><td class="num">24</td><td class="num">0</td><td>被引用的内容都能读到；未引用内容由回收机制管理。<details class="raw-inline-details"><summary>查看原始读数</summary><div class="raw-body">domain: history.content · unit: blobs · total: 24 · reachable: 24 · unreachable: 0
+detail: {"referenced":24,"missing":[],"missingTruncated":false,"orphanContent":"unknown","note":"stored-but-unreferenced content rows are owned by GC and are not enumerable through HomeReader; only referenced blobs are measured"}</div></details></td></tr>
+              <tr><td class="strong nowrap">报告与摘要</td><td>文件</td><td class="num">17</td><td class="num">17</td><td class="num">0</td><td>报告、整理记录和摘要文件均可读取。<details class="raw-inline-details"><summary>查看原始读数</summary><div class="raw-body">domain: reports.artifacts · unit: files · total: 17 · reachable: 17 · unreachable: 0
+detail: {"kinds":["review.report","curator.report","maintain.report","report"],"orphanSample":[],"references":17}</div></details></td></tr>
+              <tr><td class="strong nowrap">归档包</td><td>包</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>当前没有归档包。<details class="raw-inline-details"><summary>查看原始读数</summary><div class="raw-body">domain: archive.packages · unit: packages · total: 0 · reachable: 0 · unreachable: 0
+detail: {"broken":[],"brokenTruncated":false,"note":"an archive package is reachable when it has an archived SKILL.md and a consistent original skill identity"}</div></details></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-card">
+          <div class="table-head"><strong>健康信号检查</strong><span>技能 3 · 13 项信号：11 正常 · 1 超出参考值 · 1 未知（使用需求）· 无法读取 0</span></div>
+          <table>
+            <thead><tr><th>检查项</th><th>结果</th><th class="num">数值</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td class="strong">重复技能组</td><td><span class="pill ok">正常</span></td><td class="num">—</td><td>没有发现重复组</td></tr>
+              <tr><td class="strong">同前缀聚集</td><td><span class="pill ok">正常</span></td><td class="num">—</td><td>没有同前缀聚集</td></tr>
+              <tr><td class="strong">使用记录</td><td><span class="pill ok">正常</span></td><td class="num">尚未观测</td><td>还没有可用的使用窗口数据</td></tr>
+              <tr><td class="strong">正文时间戳密度</td><td><span class="pill ok">正常</span></td><td class="num">0</td><td>正文里日期/时间戳不多，不像日志</td></tr>
+              <tr><td class="strong">描述长度</td><td><span class="pill warn">超出参考值</span></td><td class="num">1</td><td>1 个技能描述偏长：r20-demo（180 字，参考线 60 字）</td></tr>
+            </tbody>
+          </table>
+          <p class="signal-note" style="margin:0;padding:2px 12px 6px">描述长度偏长：库级与技能级各记 1 项发现（共 2 项），同一处问题；表中只列技能级一次。</p>
+          <details class="tech" style="margin:0;padding:8px 12px;border-top:.5px solid var(--line-soft)"><summary>查看其余 8 项信号</summary><div class="tech-body">正文体量：正常 · 0
+重复标题：正常 · 0
+过长行：正常 · 0
+缺少指引：正常 · 0
+引用可达性：正常 · 0
+使用需求：未知 · 0
+名字过窄：正常 · 0
+质量偏低：正常 · 0</div></details>
+          <details class="tech" style="margin:0;padding:8px 12px;border-top:.5px solid var(--line-soft)"><summary>技术详情：原始状态与读数</summary><div class="tech-body">facts.counts: {"skills":3,"warned":1,"unreadable":0,"supportUnknown":0,"supportIncomplete":0,"findings":2}
+report.noIssues: false · report.startedAt: 1797770520000 · report.finishedAt: 1797770520000
+facts.health.library:
+[{"id":"dedup_group","verdict":"pass","value":"none","threshold":"size >= 2"},{"id":"prefix_cluster","verdict":"pass","value":"none","threshold":"size >= 2"},{"id":"usage_observed","verdict":"pass","value":"unobserved"},{"id":"stamp_density","verdict":"pass","value":"0"},{"id":"body_size","verdict":"pass","value":"0"},{"id":"dup_heading","verdict":"pass","value":"0"},{"id":"overlong_line","verdict":"pass","value":"0"},{"id":"pointer_missing","verdict":"pass","value":"0"},{"id":"citation_resolution","verdict":"pass","value":"0"},{"id":"demand","verdict":"unknown","value":"0"},{"id":"narrow_name","verdict":"pass","value":"0"},{"id":"description_chars","verdict":"over","value":"1","detail":"over in: r20-demo"},{"id":"quality_low","verdict":"pass","value":"0"}]
+report.findings:
+[{"signal":"description_chars","verdict":"over","value":"1","detail":"over in: r20-demo"},{"signal":"description_chars","verdict":"over","value":"180","skillId":"r20-demo","threshold":"60"}]
+report.resultRef: artifact:maintain-run_8a4c2e6f1b9d3c70</div></details>
+        </div>
+        <p class="footnote">维护报告只读，不会改动技能内容；报告与健康信号共记录 2 项发现（同一处描述偏长），需要修改请回到技能库或设置。</p>
+      </div>
+    </section>
+
+    <!-- 14 健康检查（有数据） -->
+    <section class="view" data-view="health">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">健康检查</h1><p class="page-lede">技能库的结构化检查：问题优先；读不出来的技能会单独标出，不会被当作健康。</p></div>
+        <div class="head-actions"><span class="head-note">扫描完成 · 读取于 2026-12-20 20:42</span><button class="btn">刷新</button></div>
+      </header>
+      <div class="view-pad">
+        <div class="filter-pills">
+          <button class="filter-pill active"><b>3</b> 全部</button>
+          <button class="filter-pill" data-tone="ok"><b>2</b> 正常</button>
+          <button class="filter-pill" data-tone="warn"><b>1</b> 只看需处理</button>
+          <button class="filter-pill" data-tone="error"><b>0</b> 无法读取</button>
+        </div>
+        <div class="section-line"><h2 class="section-title">技能</h2><div class="health-controls"><span class="section-hint">3 个技能 · 问题优先</span><input class="health-search" placeholder="筛选技能" aria-label="筛选技能"></div></div>
+        <div class="health-row">
+          <button class="link health-name" style="justify-self:start">r20-demo</button>
+          <span class="pill warn">警告</span>
+          <span class="health-dims">正文 56 字 · 约 43 token · 0 个文件</span>
+          <div class="health-actions"><button class="btn btn-sm">查看技能</button></div>
+          <div class="health-findings" style="grid-column:1/-1;padding-left:0"><span class="pill warn">1 个技能描述偏长 · 180 字</span><span class="pill neutral">参考线 60 字</span><span class="signal-note">可以把描述收短到 60 字以内。</span></div>
+        </div>
+        <div class="health-row">
+          <button class="link health-name" style="justify-self:start">发布核查清单</button>
+          <span class="pill ok">正常</span>
+          <span class="health-dims">正文 312 字 · 约 248 token · 2 个文件</span>
+          <div class="health-actions"><button class="btn btn-sm">查看技能</button></div>
+        </div>
+        <div class="health-row">
+          <button class="link health-name" style="justify-self:start">周报整理</button>
+          <span class="pill ok">正常</span>
+          <span class="health-dims">正文 228 字 · 约 181 token · 0 个文件</span>
+          <div class="health-actions"><button class="btn btn-sm">查看技能</button></div>
+        </div>
+        <div class="flat-section"><h3>按规则汇总</h3><p>没有规则命中。</p></div>
+        <div class="table-card">
+          <div class="table-head"><strong>健康信号</strong><span>13 项信号：11 项正常 · 1 项超出参考值 · 1 项未知（使用需求暂无数据）</span></div>
+          <table>
+            <thead><tr><th>信号</th><th>结果</th><th class="num">数量</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>重复技能组</td><td><span class="pill ok">正常</span></td><td class="num">—</td><td>没有发现重复组</td></tr>
+              <tr><td>同前缀聚集</td><td><span class="pill ok">正常</span></td><td class="num">—</td><td>没有同前缀聚集</td></tr>
+              <tr><td>使用记录</td><td><span class="pill ok">正常</span></td><td class="num">尚未观测</td><td>还没有可用的使用窗口数据</td></tr>
+              <tr><td>正文时间戳密度</td><td><span class="pill ok">正常</span></td><td class="num">0</td><td>正文里日期/时间戳不多，不像日志</td></tr>
+              <tr><td>描述长度</td><td><span class="pill warn">超出参考值</span></td><td class="num">1</td><td>1 个技能描述偏长：r20-demo（180 字，参考线 60 字）</td></tr>
+            </tbody>
+          </table>
+          <details class="tech" style="margin:0;padding:8px 12px;border-top:.5px solid var(--line-soft)"><summary>查看其余 8 项信号</summary><div class="tech-body">正文体量：正常 · 0
+重复标题：正常 · 0
+过长行：正常 · 0
+缺少指引：正常 · 0
+引用可达性：正常 · 0
+使用需求：未知 · 0
+名字过窄：正常 · 0
+质量偏低：正常 · 0</div></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 15 健康检查（空库：不铺 13 行未运行） -->
+    <section class="view" data-view="health-empty">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">健康检查</h1><p class="page-lede">技能库的结构化检查：问题优先；读不出来的技能会单独标出，不会被当作健康。</p></div>
+        <div class="head-actions"><span class="head-note">扫描完成 · 还没有技能可检查</span><button class="btn">刷新</button></div>
+      </header>
+      <div class="view-pad">
+        <div class="empty-main">
+          <div class="empty">
+            <span class="empty-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3.5 12h4l1.6-4 2.8 8 1.8-4h6.8"/><path d="M4.5 18.5h15"/></svg></span>
+            <h3>还没有可检查的技能</h3>
+            <p>健康检查会查看技能的结构、长度、引用和使用情况。当模型在对话里创建第一个技能后，这里会自动出现检查结果。</p>
+            <div class="empty-actions"><button class="btn btn-accent">去对话里创建技能</button><button class="btn btn-ghost" id="healthExampleBtn">看一个例子</button></div>
+            <div class="empty-guide" id="healthExample">
+              <b>创建第一个技能后，这里会自动出现检查结果</b>
+              <p>例如对模型说：「把我刚才核对发布的步骤整理成一个技能。」创建后，健康检查会查看结构、长度、引用和使用情况，读不出来的技能会单独标出。</p>
+            </div>
+          </div>
+        </div>
+        <div class="soft-card">
+          <p><b>健康信号</b>：13 项中已检查 3 项（1 项暂无数据）、10 项未运行；当前没有技能需要关注。</p>
+          <button class="btn btn-sm" id="healthSignalsBtn">展开信号（只读）</button>
+          <div class="empty-guide" id="healthSignalsGuide">
+            <b>已检查的 3 项</b>
+            <p>重复技能组：正常 · 同前缀聚集：正常 · 使用记录：尚未观测（暂无数据）。其余 10 项未运行，等待第一个技能创建后再检查。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 16 诊断与参数（白话摘要 + 技术详情） -->
+    <section class="view" data-view="diagnostics">
+      <header class="page-head">
+        <div class="page-head-copy"><h1 class="page-title">诊断与参数</h1><p class="page-lede">检查插件、平台服务与数据连接是否正常；这里不会改动任何东西。</p></div>
+        <div class="head-actions">
+          <div class="head-tabs" role="tablist"><button class="head-tab active" role="tab">运行检查</button><button class="head-tab" role="tab">本机自检</button><button class="head-tab" role="tab">参数总览</button></div>
+          <button class="btn">刷新全部</button>
+        </div>
+      </header>
+      <div class="view-pad">
+        <div class="stat-row">
+          <div class="stat"><span class="k">通过</span><span class="v is-ok">5</span></div>
+          <div class="stat"><span class="k">警告</span><span class="v is-muted">0</span></div>
+          <div class="stat"><span class="k">失败</span><span class="v is-muted">0</span></div>
+          <div class="stat"><span class="k">未知</span><span class="v">1</span></div>
+          <div class="stat wide"><span class="k">生成于</span><span class="v text">2026-12-20 20:42</span></div>
+        </div>
+        <div class="table-card">
+          <div class="table-head"><strong>运行检查</strong><span>功能、命令、数据、服务与问题记录</span></div>
+          <table>
+            <thead><tr><th>检查</th><th>结果</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td class="strong nowrap">功能模块</td><td><span class="pill ok">正常</span></td><td>12 项功能已就绪，工作台界面可用。</td></tr>
+              <tr><td class="strong nowrap">快捷命令</td><td><span class="pill ok">正常</span></td><td>2 个命令可用：/evolution、/graph。</td></tr>
+              <tr><td class="strong nowrap">数据读取</td><td><span class="pill ok">正常</span></td><td>查询与命令都能正常访问。</td></tr>
+              <tr><td class="strong nowrap">后台服务</td><td><span class="pill ok">正常</span></td><td>9 项服务可用，1 项未启用（技能健康），不影响当前使用。</td></tr>
+              <tr><td class="strong nowrap">问题记录</td><td><span class="pill ok">正常</span></td><td>没有待处理的问题记录。</td></tr>
+              <tr><td class="strong nowrap">平台版本</td><td><span class="pill info">未知</span></td><td>当前平台没有提供版本信息，仅作提示，不算故障。</td></tr>
+            </tbody>
+          </table>
+          <details class="tech" style="margin:0;padding:8px 12px;border-top:.5px solid var(--line-soft)"><summary>技术详情：原始键与读数</summary><div class="tech-body">rows: runtime, memory, skills, skill-authoring, skill-search, skill-health, review, evolution-approval, curator, merge, maintenance, ui
+commands: evolution, graph
+routes: query, command
+services: evolution=available, evolutionMemory=available, evolutionSkills=available, evolutionSkillAuthoring=available, evolutionSearch=available, evolutionSkillHealth=absent, evolutionReview=available, evolutionCurator=available, evolutionMerge=available, evolutionMaintenance=available
+diagnostics: 0 records
+doctor (本机自检): local state + services + diagnostic records</div></details>
+        </div>
+        <div class="table-card">
+          <div class="table-head"><strong>环境事实</strong><span>只读事实，用于排查问题</span></div>
+          <table>
+            <thead><tr><th>事实</th><th>结果</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td class="strong nowrap">本地数据</td><td><span class="pill ok">正常</span></td><td>技能 3 个 · 事件记录 208 条。</td></tr>
+              <tr><td class="strong nowrap">数据锁</td><td><span class="pill info">未知</span></td><td>数据由当前进程持有，当前版本无法检查锁状态；仅作提示，不算故障。</td></tr>
+              <tr><td class="strong nowrap">待修复内容</td><td><span class="pill ok">正常</span></td><td>0 个待修复路径。</td></tr>
+              <tr><td class="strong nowrap">迁移状态</td><td><span class="pill ok">正常</span></td><td>没有待执行的迁移。</td></tr>
+            </tbody>
+          </table>
+          <p class="facts-map">功能清单和服务绑定已在上方「运行检查」中列出；锁状态无法由当前版本检查，这里不作推断。</p>
+          <details class="tech" style="margin:0;padding:8px 12px;border-top:.5px solid var(--line-soft)"><summary>技术详情：环境原始字段</summary><div class="tech-body">home: rev=60, skills=3, events=208
+host: version unknown
+lock: status=unknown · home.lock is held by this process; lock diagnosis is not exposed by the public kernel API（home.lock 由当前进程持有；公共 kernel API 不暴露锁诊断。）
+dirty: 0 paths
+migration: state=none
+capabilities: 12 rows declared: runtime, memory, skills, skill-authoring, skill-search, skill-health, review, evolution-approval, curator, merge, maintenance, ui
+services: evolution=available, evolutionMemory=available, evolutionSkills=available, evolutionSkillAuthoring=available, evolutionSearch=available, evolutionSkillHealth=absent, evolutionReview=available, evolutionCurator=available, evolutionMerge=available, evolutionMaintenance=available</div></details>
+        </div>
+        <p class="footnote">这里是只读检查，不会修改技能或数据；需要改参数请到设置页「能力进化」的对应卡片，需要处理问题时回到对应页面。</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Settings modal mock (view=settings) -->
+<div class="backdrop"></div>
+<div class="settings-dialog" role="dialog" aria-label="设置 · 能力进化（目标示意）">
+  <aside class="settings-side">
+    <span class="stitle">设置</span>
+    <button class="settings-tab"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="2.3"/><path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M12.4 3.6l-1.2 1.2M4.8 11.2l-1.2 1.2"/></svg>通用设置</button>
+    <button class="settings-tab"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="3" width="12" height="8" rx="1.5"/><path d="M5 13.5h6M8 11v2.5"/></svg>模型</button>
+    <button class="settings-tab"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="5.5" r="2.5"/><path d="M3.2 13.2c.7-2.3 2.5-3.4 4.8-3.4s4.1 1.1 4.8 3.4"/></svg>Agent 预设</button>
+    <button class="settings-tab active"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"/><circle cx="8" cy="8" r="2.2"/></svg>能力进化</button>
+    <button class="settings-tab"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="2" width="6" height="12" rx="1.5"/><path d="M7.5 12h1"/></svg>远程连接</button>
+  </aside>
+  <div class="settings-main">
+    <div class="settings-head">
+      <h2>能力进化</h2>
+      <div class="settings-head-actions"><button class="btn">打开配置文件</button><button class="settings-close" aria-label="关闭">×</button></div>
+    </div>
+    <div class="settings-scroll">
+      <p class="settings-lede">所有可改的参数按功能列在下面；没列出的由安装时的配置决定。</p>
+      <p class="settings-version">版本 0.72.2 · 能力进化设置与技能历史</p>
+      <div class="group-label">写入与审批</div>
+      <div class="acc">
+        <button class="acc-head"><span class="acc-title">写入审批</span><span class="acc-sub">写入审批的总开关、待批过期时间，以及点「批准」时的「写入确认」。</span><span class="acc-count">3 项</span><span class="acc-chevron">▾</span></button>
+      </div>
+      <div class="acc open">
+        <button class="acc-head" type="button"><span class="acc-title">技能自动合并</span><span class="acc-sub">两个技能被判重复后，第一轮结束先停下，等你批准再合并；也控制无需合并的保留天数与运行上限。</span><span class="acc-count">3 项</span><span class="acc-chevron">▾</span></button>
+        <div class="acc-body">
+          <p class="acc-hint-full">两个技能被判重复后，第一轮结束先停下，等你批准再合并；也控制无需合并的保留天数与运行上限。</p>
+          <p class="saved-note">已保存。</p>
+          <div class="field">
+            <div class="field-label-row"><span class="field-label">合并审批</span><span class="field-state">已修改</span></div>
+            <p class="field-help">开启后，第一轮判定完先停下、进入待确认清单；关闭则直接进入第二轮合并。</p>
+            <div class="field-control"><span class="switch on" role="switch" aria-checked="true" aria-label="合并审批"></span><span class="tiny">已开启</span><button class="restore-btn">恢复默认</button></div>
+          </div>
+          <div class="field is-disabled">
+            <div class="field-label-row"><span class="field-label">无需合并保留天数</span><span class="field-state">暂未生效</span></div>
+            <p class="field-help">判定无需合并的对，多少天内不再参与筛选；0 表示一直保留。这个选项暂时只是保留兼容，当前版本不会生效；保存后不会改变任何行为。</p>
+            <div class="field-control"><span class="input-mock">0</span><span class="unit">天</span></div>
+          </div>
+          <div class="field is-disabled">
+            <div class="field-label-row"><span class="field-label">单次运行上限</span><span class="field-state">暂未生效</span></div>
+            <p class="field-help">一次合并运行最多持续多少分钟；0 表示不设上限。这个选项暂时只是保留兼容，当前版本不会生效；保存后不会改变任何行为。</p>
+            <div class="field-control"><span class="input-mock">0</span><span class="unit">分钟</span></div>
+          </div>
+          <p class="compat-note"><b>兼容旧版设置</b> · 旧命名空间 <code>evolution-merge</code></p>
+        </div>
+      </div>
+      <div class="acc"><button class="acc-head"><span class="acc-title">技能写入规则</span><span class="acc-sub">正文与附带文件上限、引用检查与拒绝规则</span><span class="acc-count">10 项</span><span class="acc-chevron">▾</span></button></div>
+      <div class="group-label">自动整理</div>
+      <div class="acc"><button class="acc-head"><span class="acc-title">整理规则</span><span class="acc-sub">自动整理的间隔、过时与归档判定，以及健康参考线</span><span class="acc-count">12 项</span><span class="acc-chevron">▾</span></button></div>
+      <div class="acc"><button class="acc-head"><span class="acc-title">维护扫描</span><span class="acc-sub">维护扫描成功结束后，是否自动把报告交给模型</span><span class="acc-count">1 项</span><span class="acc-chevron">▾</span></button></div>
+      <div class="group-label">记忆与回顾</div>
+      <div class="acc"><button class="acc-head"><span class="acc-title">会话回顾</span><span class="acc-sub">自动复核的检查间隔与运行位置；默认在插件内辅助运行，不写进当前对话。</span><span class="acc-count">8 项</span><span class="acc-chevron">▾</span></button></div>
+      <div class="acc"><button class="acc-head"><span class="acc-title">长期记忆</span><span class="acc-sub">长期记忆与用户画像的长度预算、日期前缀，以及记忆条目的预览长度。</span><span class="acc-count">7 项</span><span class="acc-chevron">▾</span></button></div>
+      <div class="group-label">诊断与参数</div>
+      <div class="diag-live">
+        <div class="diag-live-head"><strong>运行状态自查</strong><span class="pill ok">只读</span><span class="spacer"></span><button class="btn btn-sm">刷新</button><button class="btn btn-sm">打开诊断</button></div>
+        <div class="diag-counts"><span>通过 <b>5</b></span><span>警告 <b>0</b></span><span>失败 <b>0</b></span><span>未知 <b>1</b></span><span>生成于 2026-12-20 20:42</span></div>
+        <p><b>运行时：</b>功能模块 正常 · 快捷命令 正常 · 数据读取 正常 · 后台服务 正常 · 问题记录 正常 · 平台版本 未知。</p>
+        <p><b>环境：</b>本地数据 正常 · 数据锁 未知 · 待修复内容 正常 · 迁移状态 正常。只读自查，不会改动任何东西；完整诊断与 99 个参数的只读总览在「诊断与参数」。</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const params = new URLSearchParams(location.search)
+  const rawInitial = params.get('view') || 'overview'
+  const views = [...document.querySelectorAll('.view')].map(v => v.dataset.view)
+  const valid = new Set(views)
+  const pop = document.getElementById('navHelpPop')
+  const helpBtn = document.getElementById('navHelpBtn')
+  const setPop = (open) => { pop.classList.toggle('show', open); helpBtn.setAttribute('aria-expanded', open ? 'true' : 'false') }
+  helpBtn.addEventListener('click', () => setPop(!pop.classList.contains('show')))
+  const setView = (view) => {
+    let target = view
+    if (view === 'help') target = 'overview'
+    if (view === 'settings-collapsed' || view === 'settings-off') target = 'settings'
+    if (!valid.has(target) && target !== 'settings') target = 'overview'
+    document.body.classList.toggle('settings-collapsed', view === 'settings-collapsed')
+    document.body.classList.toggle('settings-off', view === 'settings-off')
+    if (view === 'settings-off') {
+      const sw = document.querySelector('.switch[role=switch]')
+      if (sw) {
+        sw.classList.remove('on')
+        sw.setAttribute('aria-checked', 'false')
+        const row = sw.closest('.field-control')
+        const tiny = row && row.querySelector('.tiny')
+        if (tiny) tiny.textContent = '已关闭'
+        const restore = row && row.querySelector('.restore-btn')
+        if (restore) restore.remove()
+        const field = sw.closest('.field')
+        const state = field && field.querySelector('.field-state')
+        if (state) state.textContent = '默认'
+        const note = document.querySelector('.saved-note')
+        if (note) note.remove()
+      }
+    }
+    document.body.dataset.view = target
+    const zeroBadges = new Set(['overview-first-run', 'overview-steady', 'skills-empty', 'approval-empty', 'merge-empty', 'health-empty'])
+    const approvalBadge = document.querySelector('.nav-item[data-view="approval"] .nav-badge')
+    const mergeBadge = document.querySelector('.nav-item[data-view="merge"] .nav-badge')
+    const setBadge = (el, count) => {
+      if (!el) return
+      if (count === null) { el.style.display = 'none'; return }
+      el.style.display = 'inline-flex'
+      el.textContent = String(count)
+      el.setAttribute('aria-label', count + ' 项待处理')
+      el.title = count + ' 项待处理'
+    }
+    if (zeroBadges.has(view)) { setBadge(approvalBadge, null); setBadge(mergeBadge, null) }
+    else if (view === 'merge' || view === 'approval-kinds') { setBadge(approvalBadge, 2); setBadge(mergeBadge, 1) }
+    else { setBadge(approvalBadge, 1); setBadge(mergeBadge, null) }
+    const navBase = { 'overview-first-run': 'overview', 'overview-steady': 'overview', 'skills-empty': 'skills', 'approval-empty': 'approval', 'approval-kinds': 'approval', 'merge-empty': 'merge', 'curator-first-run': 'curator', 'health-empty': 'health' }
+    const navFor = navBase[view] || target
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.dataset.view === target))
+    document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === navFor))
+    setPop(view === 'help')
+  }
+  document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)))
+  const firstBtn = document.getElementById('firstRunExampleBtn')
+  if (firstBtn) firstBtn.addEventListener('click', () => document.getElementById('firstRunExample').classList.toggle('show'))
+  const emptyBtn = document.getElementById('emptySkillExampleBtn')
+  if (emptyBtn) emptyBtn.addEventListener('click', () => document.getElementById('emptySkillExample').classList.toggle('show'))
+  const healthBtn = document.getElementById('healthExampleBtn')
+  if (healthBtn) healthBtn.addEventListener('click', () => document.getElementById('healthExample').classList.toggle('show'))
+  const expandDescBtn = document.getElementById('expandSkillDescBtn')
+  if (expandDescBtn) expandDescBtn.addEventListener('click', () => {
+    const desc = document.querySelector('.desc-clamp')
+    if (!desc) return
+    const expanded = desc.classList.toggle('expanded')
+    expandDescBtn.textContent = expanded ? '收起' : '展开全部'
+  })
+  const signalsBtn = document.getElementById('healthSignalsBtn')
+  if (signalsBtn) signalsBtn.addEventListener('click', () => {
+    const guide = document.getElementById('healthSignalsGuide')
+    if (!guide) return
+    const shown = guide.classList.toggle('show')
+    signalsBtn.textContent = shown ? '收起信号' : '展开信号（只读）'
+  })
+  document.querySelectorAll('.acc-head').forEach(head => {
+    const card = head.closest('.acc')
+    if (!card || !card.querySelector('.acc-body')) return
+    head.addEventListener('click', () => card.classList.toggle('open'))
+  })
+  document.querySelectorAll('.pair-open, .pair-skill').forEach(btn => btn.addEventListener('click', () => setView('skills')))
+  setView(rawInitial)
+})()
+</script>
+</body>
+</html>
