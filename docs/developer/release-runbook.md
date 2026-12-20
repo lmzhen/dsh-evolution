@@ -1,4 +1,18 @@
-# 发布 Runbook（0.71.1）
+# 发布 Runbook
+
+## 0.72.0 正式发布结果
+
+**0.72.0 已发布**（2026-12-20）。GitHub Actions [run 50616972734](https://github.com/lmzhen/dsh-evolution/actions/runs/50616972734)（run number 2132）整体 `success`：`build + verify release` job `156185835282` 成功，`publish to npm (OIDC trusted publishing)` job `156187251964` 成功。三包按 runtime → all → host 发布，均带 OIDC provenance（SLSA provenance v1）；npm `latest` 与 `0.72.0` 在 `@lmzhen/dsh-evolution`、`@lmzhen/dsh-evolution-all`、`@lmzhen/dsh-evolution-host` 均可见。
+
+- 发布提交：`b895993f511578a8c042ecf4093cf6407d72dbc2`（`evolution-1.0`）；annotated tag `v0.72.0` 的 tag object 为 `ee03a6757cd121bb57c86e9b6f5c8862fde3a4d9`，绑定该提交。此 tag 自成功发布起不可移动。
+- CI build 步骤实际结果：Node `v26.4.0` / npm `12.0.2`；freeze 83 files、assets 31 symbols 通过；unit tests 共 631，629 pass、2 skipped、0 fail；G01–G08 全部 PASS（`evolution-gates` artifact `17362970494`，`gates.json` verdict `pass` / exit 0）。两个 skip 均为可选 WP0 真平台适配 lane：CI 的 `platformSourceRoot` / `platformNodeModulesRoot` 没有从 upstream overlay 自动定位，分别提示需要 `DSH_EVOLUTION_PLATFORM_SOURCE` / `DSH_EVOLUTION_PLATFORM_NODE_MODULES`；不冒称它们在 CI 运行。
+- 发布工件以 CI `evolution-dist` artifact `17362034978`（archive SHA-256 `055e3af3a8034f14183c6412cd1a3c1b3b026d1112804002fefdac8840374a6a`）为准：runtime `925321 B` SHA-256 `5ce1a235f8130d71e25b2ef8798c6fcdb2057c4e50828f01e98def31462653aa`；all `4982 B` SHA-256 `3c094fc0c7420ff4cf563a051eab8b5189539ae85e6472004d7e1c60043d54c9`；host `3928 B` SHA-256 `503db89d9f5505ed9ac35df28ea627bf8d1dbc345081a77fa54674b145b1323e`。三包 registry 实下载的 SHA-512 integrity 与 registry 元数据一致，SHA-256/字节数与 CI artifact 和其 manifest 逐包一致。Windows 本地 pack 的 runtime `925315 B` 与 Linux CI pack 不同，不用本地字节绑定公共发布。
+- 发布历史：首次 tag push（提交 `048243080`，run 50615231152）在 unit tests 失败，原因是新 WP0 测试直接 import `@deepseek-ai/cordis` 而包 manifest 未声明，未进入 G01–G08、未上传 dist、未发布任何 npm 版本。提交 `b895993f5` 在 `packages/evolution/package.json` 声明 test-only `workspace:^` devDependency，并让 `prepare-release` 将 vendored workspace spec 重写为 release semver；重跑上述成功 run 后才产生首个 0.72.0 发布。失败 tag 在发布前被替换，正式绑定如上。
+- 本次发布不沿用旧 `evidence/release-evidence.json`（它是 0.71.1 的真实历史记录），也不将旧的 0.71.1 独立 receipt 冒充 0.72.0 候选。CI 已证明构建、测试、G01–G08、OIDC 发布和 registry/工件字节一致性；公共 registry fresh-profile 安装/启动与 0.72.0 新七轴独立 receipt 未在本记录声明通过。
+
+---
+
+以下为 0.71.1 及更早的历史记录与通用 Runbook。
 
 本页是 0.71.1 的发布记录与后续 Runbook。**0.71.1 已发布**（2026-12-19；GitHub Actions run `50352878765`，OIDC trusted publishing/provenance；npm latest=0.71.1；measured `8b32433b`，tag `v0.71.1` → tagCommit `b7c1c51fb`）；**0.71.0 为前一版**（2026-12-19；GitHub Actions run `50336774950`，OIDC trusted publishing/provenance；npm latest=0.71.0）；旧 `v0.70.1` 与 `v0.71.0` tag 均已发布、不可移动/复用。measured commit `874ab623`，tag `v0.71.0` → `9b54e758`，post-publish evidence commit `b0c1fd4a` 在 tag 后。当前状态见 [verification.md](verification.md) 和 43 文档的 Round 1199 根治方案。
 
