@@ -71,8 +71,13 @@ function ReportCard(props: { readonly face: ViewFace; readonly report: Maintenan
     hint: report.at === undefined ? undefined : t('maintenance.report.at', { at: formatDateTime(report.at) }),
     actions: report.resultRef === undefined ? undefined : createElement('span', { className: 'evo-muted evo-small' }, t('maintenance.report.resultRef') + ' · ' + report.resultRef),
   },
-    report.noIssues || issues === 0
+    report.noIssues
       ? createElement('p', { className: 'evo-ok-line' }, t('maintenance.report.noIssues'))
+      : issues === 0
+        ? createElement('div', { className: 'evo-view-body' },
+          createElement('p', { className: 'evo-notice evo-notice-warn' }, t('maintenance.reachability.partial')),
+          report.noIssuesReason === undefined ? null : createElement('p', { className: 'evo-muted evo-small' }, report.noIssuesReason),
+        )
       : createElement('div', { className: 'evo-view-body' },
         createElement('h4', { className: 'evo-subtitle' }, t('maintenance.issues.title')),
         report.failed.length === 0 ? null : createElement('div', null,
@@ -190,7 +195,14 @@ export function MaintenanceView(props: { readonly face: ViewFace }): ReactNode {
   const [handoffPrompt, setHandoffPrompt] = useState('')
   const busyRefresh = resource?.refreshing === true
   const run = (mode: 'run' | 'facts'): void => {
-    void action.run(mode, () => face.api.command('maintenance.run', { mode }), () => {
+    void action.run(mode, () => face.api.command('maintenance.run', { mode }), (data) => {
+      const record = (data ?? {}) as { ok?: unknown; skipped?: unknown; code?: unknown }
+      const skipped = typeof record.skipped === 'string' ? record.skipped : undefined
+      if (record.ok === false || skipped !== undefined) {
+        const reason = skipped ?? (typeof record.code === 'string' ? record.code : 'failed')
+        action.setNotice({ tone: 'error', text: `${t('approval.action.failed')} (${reason})` })
+        return
+      }
       action.setNotice({ tone: 'ok', text: t(mode === 'facts' ? 'maintenance.done.facts' : 'maintenance.done.report') })
       face.store.invalidate(['maintenance.', 'overview'])
     })

@@ -125,3 +125,16 @@ test('memory-model: external drift refusal and oversize guard', () => {
   assert.equal(applyMemoryBatch({ raw: 'a\n§\nb\n', size: 22001, operations: [{ action: 'add', facts: 'c' }], opts: OPTS }).code, 'MEMORY_OVERSIZE')
   assert.equal(applyMemoryBatch({ raw: 'a\n§\nb\n', size: 22000, operations: [{ action: 'add', facts: 'c' }], opts: OPTS }).ok, true)
 })
+
+test('WP3 memory replace rejects creating a duplicate of another entry', () => {
+  const opts = { target: 'memory' as const, memoryCharLimit: 2200, date: '2026-12-19' }
+  const duplicate = applyMemoryBatch({ raw: 'alpha\n§\nbeta\n', operations: [{ action: 'replace', old_text: 'alpha', facts: 'beta' }], opts })
+  assert.equal(duplicate.ok, false)
+  assert.equal(duplicate.code, 'PLAN_INVALID')
+  assert.equal(duplicate.position, 1)
+  assert.deepEqual(duplicate.entries, ['alpha', 'beta'])
+  const normal = applyMemoryBatch({ raw: 'alpha\n§\nbeta\n', operations: [{ action: 'replace', old_text: 'alpha', facts: 'gamma' }], opts })
+  assert.equal(normal.ok, true)
+  assert.equal(normal.nextContent, 'gamma\n§\nbeta\n')
+  assert.equal(new Set(normal.entries).size, normal.entries.length)
+})

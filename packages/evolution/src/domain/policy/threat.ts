@@ -5,7 +5,6 @@
  */
 import {
   DEFAULT_THREAT_MAX_SCAN_CHARS as E2_DEFAULT_THREAT_MAX_SCAN_CHARS,
-  PATTERN_OVERLAP as E2_PATTERN_OVERLAP,
   scanText,
   type ThreatFinding as E2ThreatFinding,
 } from '../../shared/threat.ts'
@@ -28,8 +27,6 @@ export interface ScanOptions {
 }
 
 const NO_SCAN_OPTIONS: ScanOptions = {}
-
-export const PATTERN_OVERLAP = E2_PATTERN_OVERLAP
 
 function toLegacyFinding(finding: E2ThreatFinding): ThreatFinding {
   return {

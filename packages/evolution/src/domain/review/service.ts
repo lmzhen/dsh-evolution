@@ -23,14 +23,15 @@ import { SkillService } from '../skills/skill-service.ts'
 import { UsageService } from '../skills/usage-service.ts'
 import { analyzeReview, findingsOf, type AnalyzerDeps, type AnalyzerReport, type ReviewFinding } from './analyzers.ts'
 import { DebtBookStore } from './debt.ts'
-import { isReviewUnavailable, runReview, type ReviewBoundary, type ReviewExecutionResult, type ReviewPorts, type ReviewUnavailable } from './executor.ts'
+import { runReview, type ReviewBoundary, type ReviewExecutionResult, type ReviewPorts, type ReviewUnavailable } from './executor.ts'
 import {
-  advanceReview, hasDebt, kindOfDebt, normalizeReviewState, planDelivery, REVIEW_DEFAULTS,
+  advanceReview, consumeDue, hasDebt, kindOfDebt, normalizeReviewState, orDebt, planDelivery, REVIEW_DEFAULTS, rollbackCompletion,
   shouldCompletionReview, type DeliveryPlan, type ReviewDebt, type ReviewMode, type ReviewNotice, type ReviewNoticeMode, type ReviewSettings,
   type ReviewState, type ReviewTrigger, type TurnSignals,
 } from './model.ts'
 import { REVIEW_PROMPTS, reviewPrompt, type ReviewKind } from '../../shared/review-prompts.ts'
-import { buildRunReport, isCompletedRun, reviewStateKey, runEventPayload, type ReviewRunReport } from './report.ts'
+import type { ReviewViewPayload } from '../../shared/contract.ts'
+import { buildRunReport, isCompletedRun, reviewStateKey, runEventPayload, warningsOf, type ReviewRunReport } from './report.ts'
 
 export const REVIEW_CONFIG = {
   enabled: 'review.reviewEnabled',
@@ -44,7 +45,6 @@ export const REVIEW_CONFIG = {
   completionMinToolCalls: 'review.skillReviewCompletionMinToolCalls',
   wakeInject: 'review.reviewWakeInject',
   notice: 'review.reviewNotice',
-  sessionScoped: 'review.sessionScoped',
 } as const
 
 function cfgBool(config: DomainHost['config'] | undefined, key: string, fallback: boolean): boolean {
@@ -78,10 +78,9 @@ export function resolveReviewSettings(config: DomainHost['config'] | undefined, 
     skillReviewCompletionMinToolCalls: cfgNumber(config, REVIEW_CONFIG.completionMinToolCalls, REVIEW_DEFAULTS.skillReviewCompletionMinToolCalls, 1),
     reviewWakeInject: cfgBool(config, REVIEW_CONFIG.wakeInject, true),
     reviewNotice: notice,
-    sessionScoped: cfgBool(config, REVIEW_CONFIG.sessionScoped, false),
-    substantiveMinToolCalls: substantive?.minToolCalls ?? REVIEW_DEFAULTS.substantiveMinToolCalls,
-    substantiveMinUserChars: substantive?.minUserChars ?? REVIEW_DEFAULTS.substantiveMinUserChars,
-    substantiveMinAgentChars: substantive?.minAgentChars ?? REVIEW_DEFAULTS.substantiveMinAgentChars,
+    substantiveMinToolCalls: substantive?.minToolCalls ?? cfgNumber(config, 'review.substantiveMinToolCalls', REVIEW_DEFAULTS.substantiveMinToolCalls, 1),
+    substantiveMinUserChars: substantive?.minUserChars ?? cfgNumber(config, 'review.substantiveMinUserChars', REVIEW_DEFAULTS.substantiveMinUserChars, 1),
+    substantiveMinAgentChars: substantive?.minAgentChars ?? cfgNumber(config, 'review.substantiveMinAgentChars', REVIEW_DEFAULTS.substantiveMinAgentChars, 1),
   }
 }
 
@@ -115,22 +114,11 @@ export interface TurnEndResult {
   delivery: 'inject' | 'aux' | 'completion' | null
   owed: ReviewDebt
   state: ReviewState
-  dueWarned: boolean
   persisted: boolean
   cumulativeToolCalls: number
 }
 
-export interface ReviewView {
-  enabled: boolean
-  mode: ReviewMode
-  settings: ReviewSettings
-  state: { sessions: Array<{ key: string } & ReviewState>; count: number; persisted: boolean }
-  lastRun: Record<string, unknown> | null
-  findings: ReviewFinding[]
-  quality: Array<{ skillId: string; score: number; warn: boolean }>
-  warnings: string[]
-  generatedAt: number
-}
+export type ReviewView = ReviewViewPayload
 
 export interface ReviewRunInput {
   sessionId: string
@@ -166,6 +154,7 @@ export type ReviewRunResult =
   | ReviewRunSuccess
   | { ok: false; status: 'unavailable'; code: 'NEEDS_LIVE_SESSION'; detail: string }
   | { ok: false; status: 'skipped'; code: 'RUN_ACTIVE'; detail: string; runId?: string }
+  | { ok: false; status: 'aborted'; code: 'REVIEW_ABORTED'; detail: string }
 
 function parseJsonObject(raw: string | null): Record<string, unknown> | null {
   if (raw === null) return null
@@ -181,6 +170,23 @@ function failedExecution(error: string): ReviewExecutionResult {
   return { status: 'failed', finalText: '', actions: [], requests: 0, toolCalls: 0, waitCount: 0, done: false, hitRoundLimit: false, error, trace: [] }
 }
 
+/** Three-way rebase after a STALE CAS: unchanged fields keep the fresh writer's value. */
+function rebaseReviewState(baseline: ReviewState, desired: ReviewState, fresh: ReviewState): ReviewState {
+  const out: ReviewState = { ...fresh }
+  if (desired.turnsSinceMemory !== baseline.turnsSinceMemory) out.turnsSinceMemory = desired.turnsSinceMemory
+  if (desired.turnsSinceSkill !== baseline.turnsSinceSkill) out.turnsSinceSkill = desired.turnsSinceSkill
+  if (desired.lastTurn !== baseline.lastTurn) out.lastTurn = desired.lastTurn
+  const desiredDebt = desired.pendingDebt === undefined ? undefined : { ...desired.pendingDebt }
+  const baselineDebt = baseline.pendingDebt === undefined ? undefined : { ...baseline.pendingDebt }
+  if (JSON.stringify(desiredDebt) !== JSON.stringify(baselineDebt)) {
+    if (desiredDebt === undefined || !hasDebt(desiredDebt)) delete out.pendingDebt
+    else out.pendingDebt = desiredDebt
+  }
+  if ((desired.completionToolCalls ?? 0) !== (baseline.completionToolCalls ?? 0)) { if (desired.completionToolCalls === undefined) delete out.completionToolCalls; else out.completionToolCalls = desired.completionToolCalls }
+  if ((desired.completionFired === true) !== (baseline.completionFired === true)) { if (desired.completionFired === true) out.completionFired = true; else delete out.completionFired }
+  return out
+}
+
 export class ReviewService {
   readonly #host: DomainHost
   readonly #skill: SkillService
@@ -194,7 +200,8 @@ export class ReviewService {
   readonly #substantive: ReviewServiceDeps['substantive']
   readonly #owner: { instanceId: string; pid: number } | undefined
   readonly #debt: DebtBookStore
-  readonly #cumulative = new Map<string, number>()
+  readonly #completionCleared = new Set<string>()
+  readonly #statePersistLocks = new Map<string, Promise<void>>()
   readonly #inflight = new Map<string, number>()
 
   constructor(host: DomainHost, deps: ReviewServiceDeps = {}) {
@@ -241,16 +248,26 @@ export class ReviewService {
    * A concurrent writer makes the CAS fail; the caller's state is recomputed from the fresh value
    * (the persisted counters are monotonic between consumption points).
    */
-  async #persist(sessionId: string, state: ReviewState, owed: ReviewDebt): Promise<ReviewState> {
+  #withStateLock<T>(sessionId: string, work: () => Promise<T>): Promise<T> { const previous = this.#statePersistLocks.get(sessionId) ?? Promise.resolve(); const run = previous.then(work, work); const tail = run.then(() => undefined, () => undefined); this.#statePersistLocks.set(sessionId, tail); void tail.finally(() => { if (this.#statePersistLocks.get(sessionId) === tail) this.#statePersistLocks.delete(sessionId) }); return run }
+  #persist(sessionId: string, state: ReviewState, owed: ReviewDebt): Promise<ReviewState> { return this.#withStateLock(sessionId, () => this.#persistNow(sessionId, state, owed)) }
+
+  async #persistNow(sessionId: string, state: ReviewState, owed: ReviewDebt): Promise<ReviewState> {
     const key = this.#stateKey(sessionId)
-    const next: ReviewState = {
+    const desired: ReviewState = {
       turnsSinceMemory: state.turnsSinceMemory,
       turnsSinceSkill: state.turnsSinceSkill,
       lastTurn: state.lastTurn,
       ...(hasDebt(owed) ? { pendingDebt: owed } : {}),
+      ...(state.completionToolCalls === undefined ? {} : { completionToolCalls: state.completionToolCalls }),
+      ...(state.completionFired === true ? { completionFired: true } : {}),
     }
+    let baseline: ReviewState | undefined
+    let next: ReviewState = desired
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const prev = this.#host.home.read((reader) => reader.getMeta(key))
+      const fresh = normalizeReviewState(parseJsonObject(prev))
+      if (baseline === undefined) baseline = fresh
+      else next = rebaseReviewState(baseline, desired, fresh)
       try {
         await this.#host.home.state({
           kind: 'review.state',
@@ -267,23 +284,34 @@ export class ReviewService {
   }
 
   /* ---------------- debt book + notice window ---------------- */
+  async #clearCompletionLatch(sessionId: string): Promise<void> {
+    this.#completionCleared.add(sessionId)
+    const state = this.state(sessionId)
+    if (state.completionFired !== true) return
+    const { completionFired: _cleared, ...rest } = state
+    await this.#persist(sessionId, rest, this.#debt.read(sessionId).owed)
+  }
   /**
    * Fold one inbox notification into the session's outstanding notice window. When the tracked
    * notice leaves the queue (discarded / claimed turn ended), the counting window restarts.
    */
   async noticeEvent(sessionId: string, event: { kind: 'inserted' | 'claimed' | 'discarded'; message: { id: string; source?: { kind?: string; form?: string; summary?: string } }; turn?: number }): Promise<{ settled: boolean; notice: ReviewNotice | null }> {
+    const state = this.state(sessionId)
+    this.#debt.mergeDue(sessionId, state.pendingDebt)
     const result = this.#debt.foldNoticeEvent(sessionId, event)
     if (result.settled) {
-      const state = this.state(sessionId)
       await this.#persist(sessionId, { ...state, turnsSinceMemory: 0, turnsSinceSkill: 0 }, result.book.owed)
     }
     return { settled: result.settled, notice: result.book.notice ?? null }
   }
 
   /** Acknowledge an inject-mode delivery: accepted consumes cadence debt, refused rolls back the completion one-shot. */
-  ackDelivery(sessionId: string, plan: DeliveryPlan, accepted: boolean): { owed: ReviewDebt; completionFired: boolean } {
-    if (!accepted) {
-      if (plan.oneShot === 'completion') this.#debt.rollbackCompletion(sessionId)
+    ackDelivery(sessionId: string, plan: DeliveryPlan, accepted: boolean): { owed: ReviewDebt; completionFired: boolean } {
+      if (!accepted) {
+        if (plan.oneShot === 'completion') {
+          this.#debt.rollbackCompletion(sessionId)
+          void this.#clearCompletionLatch(sessionId).catch(() => undefined)
+        }
       const book = this.#debt.read(sessionId)
       return { owed: book.owed, completionFired: book.completionFired }
     }
@@ -305,12 +333,14 @@ export class ReviewService {
   async turnEnd(input: TurnEndInput): Promise<TurnEndResult> {
     const settings = this.settings()
     const sessionId = input.sessionId
-    let book = this.#debt.read(sessionId)
     let state = this.state(sessionId)
+    let book = this.#debt.mergeDue(sessionId, state.pendingDebt)
     if (!settings.reviewEnabled) {
-      return { ok: true, plan: null, delivery: null, owed: book.owed, state, dueWarned: book.dueWarned, persisted: false, cumulativeToolCalls: this.#cumulative.get(sessionId) ?? 0 }
+      return { ok: true, plan: null, delivery: null, owed: book.owed, state, persisted: false, cumulativeToolCalls: state.completionToolCalls ?? 0 }
     }
     const completed = (input.reasonKind ?? 'completed') === 'completed'
+    const cumulative = (state.completionToolCalls ?? 0) + (completed ? input.signals.toolCalls : 0)
+    if (completed) state = { ...state, completionToolCalls: cumulative }
     const outstanding = book.notice
     const settlesHere = outstanding !== undefined && outstanding.turn !== null && input.turn >= outstanding.turn
     let advancedDebt: ReviewDebt | null = null
@@ -328,7 +358,7 @@ export class ReviewService {
         resetOnFire: false,
       })
       if (completed && settings.reviewMode === 'aux') {
-        const merged = orDebtSafe(state.pendingDebt, book.owed, advancedDebt)
+        const merged = orDebt(state.pendingDebt, book.owed, advancedDebt)
         if (merged !== undefined) {
           if (merged.memory) state.turnsSinceMemory = 0
           if (merged.skill) state.turnsSinceSkill = 0
@@ -341,8 +371,6 @@ export class ReviewService {
       }
       state = await this.#persist(sessionId, state, completed && settings.reviewMode === 'aux' ? (boundaryDebt ?? book.owed) : book.owed)
     }
-    const cumulative = (this.#cumulative.get(sessionId) ?? 0) + input.signals.toolCalls
-    this.#cumulative.set(sessionId, cumulative)
     // One outstanding review notice per session: while a delivered prompt is still queued or its
     // claiming turn has not ended, no second prompt is delivered (old `noticeIsOutstanding` gate;
     // the owed debt stays latched for the next boundary).
@@ -353,34 +381,31 @@ export class ReviewService {
       const plan = planDelivery({ mode: settings.reviewMode, trigger: 'cadence', debt: book.owed, prompts: REVIEW_PROMPTS })
       if (plan !== undefined) {
         if (noticeOutstanding) {
-          return { ok: true, plan: null, delivery: null, owed: book.owed, state, dueWarned: book.dueWarned, persisted: true, cumulativeToolCalls: cumulative }
+          return { ok: true, plan: null, delivery: null, owed: book.owed, state, persisted: true, cumulativeToolCalls: cumulative }
         }
-        return { ok: true, plan, delivery: plan.mode === 'aux' ? 'aux' : 'inject', owed: book.owed, state, dueWarned: book.dueWarned, persisted: true, cumulativeToolCalls: cumulative }
+        return { ok: true, plan, delivery: plan.mode === 'aux' ? 'aux' : 'inject', owed: book.owed, state, persisted: true, cumulativeToolCalls: cumulative }
       }
     }
     if (advancedDebt !== null && !completed) {
       book = this.#debt.mergeDue(sessionId, advancedDebt)
-      let dueWarned = book.dueWarned
-      if (!dueWarned) {
-        this.#debt.markDueWarned(sessionId)
-        dueWarned = true
-      }
-      return { ok: true, plan: null, delivery: null, owed: book.owed, state, dueWarned, persisted: true, cumulativeToolCalls: cumulative }
+        return { ok: true, plan: null, delivery: null, owed: book.owed, state, persisted: true, cumulativeToolCalls: cumulative }
     }
     if (settlesHere) {
-      return { ok: true, plan: null, delivery: null, owed: book.owed, state, dueWarned: book.dueWarned, persisted: true, cumulativeToolCalls: cumulative }
+      return { ok: true, plan: null, delivery: null, owed: book.owed, state, persisted: true, cumulativeToolCalls: cumulative }
     }
     const trigger = settings.skillReviewTrigger
     if (trigger === 'completion' || trigger === 'both') {
-      if (!noticeOutstanding && !book.completionFired && shouldCompletionReview(input.reasonKind ?? 'completed', cumulative, settings.skillReviewCompletionMinToolCalls)) {
+      if (!noticeOutstanding && !book.completionFired && (state.completionFired !== true || this.#completionCleared.has(sessionId)) && shouldCompletionReview(input.reasonKind ?? 'completed', cumulative, settings.skillReviewCompletionMinToolCalls)) {
         this.#debt.markCompletion(sessionId)
+        this.#completionCleared.delete(sessionId)
+        state = await this.#persist(sessionId, { ...state, completionFired: true }, book.owed)
         const plan = planDelivery({ mode: settings.reviewMode, trigger: 'completion', debt: undefined, prompts: REVIEW_PROMPTS })
         if (plan !== undefined) {
-          return { ok: true, plan, delivery: plan.mode === 'aux' ? 'aux' : 'completion', owed: this.#debt.read(sessionId).owed, state, dueWarned: book.dueWarned, persisted: true, cumulativeToolCalls: cumulative }
+          return { ok: true, plan, delivery: plan.mode === 'aux' ? 'aux' : 'completion', owed: this.#debt.read(sessionId).owed, state, persisted: true, cumulativeToolCalls: cumulative }
         }
       }
     }
-    return { ok: true, plan: null, delivery: null, owed: this.#debt.read(sessionId).owed, state, dueWarned: book.dueWarned, persisted: true, cumulativeToolCalls: cumulative }
+    return { ok: true, plan: null, delivery: null, owed: this.#debt.read(sessionId).owed, state, persisted: true, cumulativeToolCalls: cumulative }
   }
 
   /* ---------------- aux review run ---------------- */
@@ -414,7 +439,7 @@ export class ReviewService {
         deadlineAt,
         now: this.#now,
       })
-      return isReviewUnavailable(outcome) ? failedExecution('unavailable after claim') : outcome
+      return outcome as ReviewExecutionResult
     } catch (error) {
       return failedExecution(error instanceof Error ? error.message : String(error))
     } finally {
@@ -440,20 +465,34 @@ export class ReviewService {
     const event = runEventPayload(report, runStatus)
     // Debt: cadence/completion reviews consume their kind on completion; a failed/timed-out
     // completion review rolls the one-shot back so the next completed boundary retries (RT-15).
-    if (completed && trigger !== 'manual') {
-      this.#debt.consume(sessionId, { memory: kind === 'memory' || kind === 'combined', skill: kind === 'skill' || kind === 'combined' })
-    } else if (trigger === 'completion') {
-      this.#debt.rollbackCompletion(sessionId)
-    }
-    const owed = this.#debt.read(sessionId).owed
+    const consumeDebt = completed && trigger !== 'manual'
+    const rollbackDebt = trigger === 'completion' && !completed
+    const debtTake = { memory: kind === 'memory' || kind === 'combined', skill: kind === 'skill' || kind === 'combined' }
+    const projected = consumeDebt ? consumeDue(this.#debt.read(sessionId), debtTake) : rollbackDebt ? rollbackCompletion(this.#debt.read(sessionId)) : this.#debt.read(sessionId)
+    const owed = projected.owed
     const stateKey = this.#stateKey(sessionId)
     const actor: Actor = input.actor ?? { type: 'system' }
-    const state = this.state(sessionId)
+    let state = this.state(sessionId)
+    if (trigger === 'completion' && !completed && state.completionFired === true) {
+      const { completionFired: _cleared, ...rest } = state
+      state = rest
+      this.#completionCleared.add(input.sessionId)
+    }
+    const baseline = state
     const lastValue = JSON.stringify({ runId, status: execution.status, success: completed, kind, trigger, at: finishedAt, reportId: report.reportId, resultRef: report.resultRef })
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const prev = this.#host.home.read((reader) => ({ state: reader.getMeta(stateKey), last: reader.getMeta('review.last') }))
-      const nextState: ReviewState = { ...state, ...(hasDebt(owed) ? { pendingDebt: owed } : {}) }
+      let nextState: ReviewState = { ...state, ...(hasDebt(owed) ? { pendingDebt: owed } : {}) }
       if (!hasDebt(owed)) delete nextState.pendingDebt
+      if (attempt > 0) nextState = rebaseReviewState(baseline, nextState, normalizeReviewState(parseJsonObject(prev.state)))
+      const runResult = {
+        reportId: report.reportId,
+        resultRef: report.resultRef,
+        status: execution.status,
+        kind,
+        sessionId,
+        ...(execution.error === undefined ? {} : { error: execution.error }),
+      }
       try {
         await this.#host.home.state({
           kind: 'review.state',
@@ -465,6 +504,7 @@ export class ReviewService {
             { key: stateKey, value: JSON.stringify(nextState), expect: prev.state },
             { key: 'review.last', value: lastValue, expect: prev.last },
           ],
+          finishRun: { runId, status: runStatus, result: runResult, owner },
         })
         break
       } catch (error) {
@@ -472,14 +512,8 @@ export class ReviewService {
         throw error
       }
     }
-    await this.#host.home.run.finish(runId, owner, runStatus, {
-      reportId: report.reportId,
-      resultRef: report.resultRef,
-      status: execution.status,
-      kind,
-      sessionId,
-      ...(execution.error === undefined ? {} : { error: execution.error }),
-    })
+    if (consumeDebt) this.#debt.consume(sessionId, debtTake)
+    else if (rollbackDebt) this.#debt.rollbackCompletion(sessionId)
     return {
       ok: completed,
       runId,
@@ -504,6 +538,7 @@ export class ReviewService {
     const kind: ReviewKind = input.kind ?? kindOfDebt(book.owed) ?? 'skill'
     const ports = input.ports ?? this.#ports
     if (ports === undefined || input.boundary === undefined) {
+      if (trigger === 'completion') { this.#debt.rollbackCompletion(input.sessionId); await this.#clearCompletionLatch(input.sessionId) }
       return {
         ok: false,
         status: 'unavailable',
@@ -520,17 +555,21 @@ export class ReviewService {
     const deadlineAt = input.deadlineAt ?? this.#now() + timeoutMs
     const claim = await this.#host.home.run.claim({ kind: 'review', key: `${input.sessionId}:${kind}`, owner, ttlMs: Math.max(1_000, deadlineAt - this.#now() + 30_000) })
     if (!claim.claimed || claim.runId === undefined) {
+      if (trigger === 'completion') { this.#debt.rollbackCompletion(input.sessionId); await this.#clearCompletionLatch(input.sessionId) }
       return { ok: false, status: 'skipped', code: 'RUN_ACTIVE', detail: 'another review run for this session/kind is still active', ...(claim.activeRun === undefined ? {} : { runId: claim.activeRun.runId }) }
     }
+    const runId = claim.runId
     const startedAt = this.#now()
     const execution = await this.#executeAux(input, input.boundary, ports, kind, deadlineAt, timeoutMs, maxRounds, maxToolCalls)
-    return this.#persistRunOutcome(input, { runId: claim.runId, owner, kind, trigger, startedAt, execution })
+    if (input.signal?.aborted === true) { await this.#host.home.run.finish(runId, owner, 'cancelled', { status: execution.status, kind, sessionId: input.sessionId }); if (trigger === 'completion') { this.#debt.rollbackCompletion(input.sessionId); await this.#clearCompletionLatch(input.sessionId) }; return { ok: false, status: 'aborted', code: 'REVIEW_ABORTED', detail: 'review cancelled by lifecycle signal' } }
+    return this.#withStateLock(input.sessionId, () => this.#persistRunOutcome(input, { runId, owner, kind, trigger, startedAt, execution }))
   }
 
   /** True while an in-process aux review is executing for this session (review-channel tool events must not bump usage). */
   isReviewRunActive(sessionId: string): boolean {
     return (this.#inflight.get(sessionId) ?? 0) > 0
   }
+  sweepDeadSessions(isAlive: (sessionId: string) => boolean): number { return this.#debt.sweepDeadSessions(isAlive) }
 
   /* ---------------- read models ---------------- */
 
@@ -547,17 +586,7 @@ export class ReviewService {
     const sessions = this.states()
     const lastRaw = this.#host.home.read((reader) => reader.getMeta('review.last'))
     const lastRun = parseJsonObject(lastRaw)
-    const warnings: string[] = []
-    if (analyzers.health.scan !== null) warnings.push(...analyzers.health.scan.reasons)
-    for (const [label, error] of [
-      ['threat', analyzers.threat.error],
-      ['feedback', analyzers.feedback.error],
-      ['quality', analyzers.quality.error],
-      ['health', analyzers.health.error],
-      ['learning-graph', analyzers.learningGraph.error],
-    ] as const) {
-      if (error !== undefined) warnings.push(`${label} analyzer: ${error}`)
-    }
+    const warnings = warningsOf(analyzers)
     return {
       enabled: settings.reviewEnabled,
       mode: settings.reviewMode,
@@ -570,17 +599,6 @@ export class ReviewService {
       generatedAt: this.#now(),
     }
   }
-}
-
-function orDebtSafe(...debts: ReadonlyArray<ReviewDebt | null | undefined>): ReviewDebt | undefined {
-  let memory = false
-  let skill = false
-  for (const debt of debts) {
-    if (debt === null || debt === undefined) continue
-    memory = memory || debt.memory
-    skill = skill || debt.skill
-  }
-  return memory || skill ? { memory, skill } : undefined
 }
 
 /** Re-exported types for row/command consumers. */

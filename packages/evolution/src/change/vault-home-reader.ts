@@ -2,9 +2,19 @@ import { utf8 } from '../shared/codec.ts'
 import { isEventType } from '../shared/events.ts'
 import type { CommitRecord, Entry, EventRecord } from '../shared/model.ts'
 import type { Vault } from '../vault/vault.ts'
+import type { CommitHeader } from '../vault/store.ts'
 import { fromE2Actor, proposalViewFor } from './vault-proposal-view.ts'
 import { getLegacyRun, listLegacyRuns } from './vault-run.ts'
 import type { LegacyActor, LegacyProposalView } from './vault-home.ts'
+
+interface PathHistory {
+  readonly head: number
+  readonly revs: Map<string, { rev: number; id: string | null }>
+  readonly departedArchive: Array<{ path: string; txId: string; rev: number }>
+}
+
+/** Read-only path projection derived from append-only commits; valid for one vault head. */
+const pathHistoryByVault = new WeakMap<Vault, PathHistory>()
 
 function pathKindOf(kind: string): string {
   if (kind === 'skill-doc') return 'skill'
@@ -75,8 +85,8 @@ export class VaultHomeReader {
   readonly #vault: Vault
   readonly #snapshot: ReturnType<Vault['snapshot']>
   readonly #synthetic = new Map<string, string>()
-  #revs: Map<string, { seq: number; id: string | null }> | undefined
-  #commitMeta: Map<string, Record<string, unknown>> | undefined
+  #history: PathHistory | undefined
+  #proposalByCommit: Map<string, string> | undefined
   constructor(vault: Vault, snapshot: ReturnType<Vault['snapshot']>) {
     this.#vault = vault
     this.#snapshot = snapshot
@@ -85,9 +95,10 @@ export class VaultHomeReader {
     }
     this.#synthetic.set(vault.io.hash(utf8('')), '')
   }
-  revision(): number { return this.#snapshot.seq + this.#vault.db.queryEvents({ kinds: ['legacy.state.tx'], limit: 5000 }).length }
+  revision(): number { return this.#vault.db.revision() }
   contentRevision(): number { return this.#snapshot.seq }
-  #pathRecord(entry: { path: string; kind: string; blob: string; attrs?: Entry['attrs'] }): Record<string, unknown> {
+  #snapshotRevision(): number { return this.#snapshot.seq === 0 ? 0 : this.#vault.db.getCommitGlobalRev(this.#snapshot.seq) }
+  #pathRecord(entry: { path: string; kind: string; blob: string; mode?: number; attrs?: Entry['attrs'] }): Record<string, unknown> {
     const kind = pathKindOf(entry.kind)
     let skillId = skillIdOfPath(entry.path, kind)
     if (entry.kind === 'archive-doc') skillId = entry.attrs?.archiveName ?? skillId
@@ -96,23 +107,41 @@ export class VaultHomeReader {
       const doc = this.#snapshot.manifest.entries.find((item) => item.path === `archive/${dir}/SKILL.md`)
       skillId = entry.attrs?.archiveName ?? doc?.attrs?.archiveName ?? dir ?? skillId
     }
-    const info = entry.kind === 'archive-doc' || entry.kind === 'archive-support' ? this.#pathInfo(entry.path) : { seq: this.#snapshot.seq, id: null }
-    return { path: entry.path, kind, skillId, contentHash: entry.blob, materializedHash: null, diskSize: null, diskMtimeMs: null, mode: 0o644, deleted: false, updatedTx: info.id, updatedRev: info.seq }
+    const info = this.#pathInfo(entry.path)
+    return { path: entry.path, kind, skillId, contentHash: entry.blob, materializedHash: null, diskSize: null, diskMtimeMs: null, mode: entry.mode ?? 0o644, deleted: false, updatedTx: info.id, updatedRev: info.rev }
   }
-  #pathInfo(path: string): { seq: number; id: string | null } {
-    if (this.#revs === undefined) {
-      const revs = new Map<string, { seq: number; id: string | null }>()
-      for (const commit of this.#vault.db.listCommits(100000)) {
-        for (const change of commit.changes) {
-          const info = { seq: commit.seq, id: commit.id }
-          if (change.op === 'put') revs.set(change.path, info)
-          else if (change.op === 'delete') revs.set(change.path, info)
-          else if (change.op === 'move') { revs.set(change.from, info); revs.set(change.to, info) }
+  #pathHistory(): PathHistory {
+    if (this.#history !== undefined) return this.#history
+    const head = this.#vault.headSeq()
+    const cached = pathHistoryByVault.get(this.#vault)
+    if (cached !== undefined && cached.head === head) {
+      this.#history = cached
+      return cached
+    }
+    const revs = new Map<string, { rev: number; id: string | null }>()
+    const departedArchive: Array<{ path: string; txId: string; rev: number }> = []
+    const departed = new Set<string>()
+    for (const commit of this.#vault.db.listCommitChanges(Number.MAX_SAFE_INTEGER)) {
+      for (const change of commit.changes) {
+        const info = { rev: commit.rev, id: commit.id }
+        const keepNewest = (path: string): void => { if (!revs.has(path)) revs.set(path, info) }
+        if (change.op === 'put') keepNewest(change.path)
+        else if (change.op === 'delete') keepNewest(change.path)
+        else if (change.op === 'move') { keepNewest(change.from); keepNewest(change.to) }
+        const left = change.op === 'delete' ? change.path : change.op === 'move' ? change.from : null
+        if (left !== null && left.startsWith('archive/') && !departed.has(left)) {
+          departed.add(left)
+          departedArchive.push({ path: left, txId: commit.id, rev: commit.rev })
         }
       }
-      this.#revs = revs
     }
-    return this.#revs.get(path) ?? { seq: this.#snapshot.seq, id: null }
+    const built: PathHistory = { head, revs, departedArchive }
+    pathHistoryByVault.set(this.#vault, built)
+    this.#history = built
+    return built
+  }
+  #pathInfo(path: string): { rev: number; id: string | null } {
+    return this.#pathHistory().revs.get(path) ?? { rev: this.#snapshotRevision(), id: null }
   }
   #markerRecords(): Array<Record<string, unknown>> {
     const markers: Array<Record<string, unknown>> = []
@@ -124,7 +153,7 @@ export class VaultHomeReader {
         if (entry.attrs[flag] !== true) continue
         markers.push({
           path: `markers/${skillId}/${file}`, kind: 'marker', skillId, contentHash: this.#vault.io.hash(utf8('')),
-          materializedHash: null, diskSize: null, diskMtimeMs: null, mode: 0o644, deleted: false, updatedTx: null, updatedRev: this.#snapshot.seq,
+          materializedHash: null, diskSize: null, diskMtimeMs: null, mode: 0o644, deleted: false, updatedTx: null, updatedRev: this.#snapshotRevision(),
         })
       }
     }
@@ -137,7 +166,7 @@ export class VaultHomeReader {
       if (seen.has(path)) continue
       markers.push({
         path, kind: 'marker', skillId, contentHash: this.#vault.io.hash(utf8('')),
-        materializedHash: null, diskSize: null, diskMtimeMs: null, mode: 0o644, deleted: false, updatedTx: null, updatedRev: this.#snapshot.seq,
+        materializedHash: null, diskSize: null, diskMtimeMs: null, mode: 0o644, deleted: false, updatedTx: null, updatedRev: this.#snapshotRevision(),
       })
     }
     return markers
@@ -154,7 +183,7 @@ export class VaultHomeReader {
       for (const [file, text] of archiveMetaTexts(entry)) {
         rows.push({
           path: `${prefix}${file}`, kind: 'archive', skillId, contentHash: this.#vault.io.hash(utf8(text)),
-          materializedHash: null, diskSize: null, diskMtimeMs: null, mode: 0o644, deleted: false, updatedTx: info.id, updatedRev: info.seq,
+          materializedHash: null, diskSize: null, diskMtimeMs: null, mode: 0o644, deleted: false, updatedTx: info.id, updatedRev: info.rev,
         })
       }
     }
@@ -174,14 +203,9 @@ export class VaultHomeReader {
       .concat(query.kind === undefined || query.kind === 'archive' ? this.#archiveMetaRecords() : [])
     if (query.includeDeleted === true) {
       const current = new Set(rows.map((row) => String(row.path)))
-      const seen = new Set<string>()
-      for (const commit of this.#vault.db.listCommits(100000)) {
-        for (const change of commit.changes) {
-          const path = change.op === 'delete' ? change.path : change.op === 'move' ? change.from : null
-          if (path === null || !path.startsWith('archive/') || current.has(path) || seen.has(path)) continue
-          seen.add(path)
-          rows.push({ path, kind: 'archive', skillId: path.split('/')[1] ?? null, contentHash: null, materializedHash: null, diskSize: null, diskMtimeMs: null, mode: 0o644, deleted: true, updatedTx: commit.id, updatedRev: commit.seq })
-        }
+      for (const gone of this.#pathHistory().departedArchive) {
+        if (current.has(gone.path)) continue
+        rows.push({ path: gone.path, kind: 'archive', skillId: gone.path.split('/')[1] ?? null, contentHash: null, materializedHash: null, diskSize: null, diskMtimeMs: null, mode: 0o644, deleted: true, updatedTx: gone.txId, updatedRev: gone.rev })
       }
     }
     return rows
@@ -203,69 +227,40 @@ export class VaultHomeReader {
     return { hash, kind: 'blob', text, bytes, size: bytes.length, createdAt: 0 }
   }
   getUsage(query: { prefix?: string } = {}): Array<Record<string, unknown>> {
-    const latest = new Map<string, Record<string, unknown>>()
-    for (const event of this.#vault.db.queryEvents({ kinds: ['usage.recorded'], limit: 5000 })) {
-      const p = event.payload
-      if (typeof p.key !== 'string' || typeof p.window !== 'string') continue
-      latest.set(`${p.key}\u0000${p.window}`, {
-        key: p.key, window: p.window, count: typeof p.count === 'number' ? p.count : 0, meta: p.meta ?? null,
-        updatedTx: typeof p.updatedTx === 'string' ? p.updatedTx : null,
-        updatedRev: typeof p.updatedRev === 'number' ? p.updatedRev : null,
-      })
-    }
-    return [...latest.values()]
-      .filter((row) => query.prefix === undefined || String(row.key).startsWith(query.prefix))
-      .sort((a, b) => `${a.key}\u0000${a.window}`.localeCompare(`${b.key}\u0000${b.window}`))
+    return this.#vault.db.listUsageState(query.prefix)
   }
   getMeta(key: string): string | null {
-    let value: string | null = null
-    for (const event of this.#vault.db.queryEvents({ kinds: ['meta.recorded'], limit: 5000 })) {
-      if (event.payload.key === key) value = typeof event.payload.value === 'string' ? event.payload.value : null
-    }
-    return value
+    return this.#vault.db.getProjectedMeta(key)
   }
   listMeta(prefix?: string): Record<string, string> {
-    const out: Record<string, string> = {}
-    for (const event of this.#vault.db.queryEvents({ kinds: ['meta.recorded'], limit: 5000 })) {
-      if (typeof event.payload.key !== 'string') continue
-      if (typeof event.payload.value === 'string') out[event.payload.key] = event.payload.value
-      else if (event.payload.value === null) delete out[event.payload.key]
-    }
-    return Object.fromEntries(Object.entries(out).filter(([key]) => prefix === undefined || key.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+    return this.#vault.db.listProjectedMeta(prefix)
   }
   #artifactProjection(): Map<string, Record<string, unknown>> {
-    const out = new Map<string, Record<string, unknown>>()
-    for (const event of this.#vault.db.queryEvents({ kinds: ['artifact.recorded'], limit: 5000 })) {
-      const p = event.payload
-      if (typeof p.artifactId !== 'string' || typeof p.artifactKind !== 'string' || typeof p.contentHash !== 'string') continue
-      out.set(p.artifactId, {
-        id: p.artifactId, kind: p.artifactKind, contentHash: p.contentHash,
-        createdAt: typeof p.createdAt === 'number' ? p.createdAt : event.at, meta: p.meta ?? null,
-      })
-    }
-    return out
+    return new Map(this.#vault.db.listArtifactStates().map((record) => [String(record.id), record]))
   }
   getArtifact(id: string): Record<string, unknown> | null {
     return this.#artifactProjection().get(id) ?? null
   }
   listArtifacts(query: { kind?: string; limit?: number } = {}): Array<Record<string, unknown>> {
-    const limit = Math.max(1, Math.min(500, query.limit ?? 100))
+    const limit = Math.max(1, Math.min(Number.MAX_SAFE_INTEGER, query.limit ?? 100))
     return [...this.#artifactProjection().values()]
       .filter((artifact) => query.kind === undefined || artifact.kind === query.kind)
       .sort((a, b) => Number(b.createdAt) - Number(a.createdAt) || String(b.id).localeCompare(String(a.id)))
       .slice(0, limit)
   }
-  #txRecord(commit: CommitRecord): Record<string, unknown> {
-    const proposalId = this.#vault.listProposals().find((proposal) => proposal.commitId === commit.id)?.id ?? null
-    if (this.#commitMeta === undefined) {
-      const meta = new Map<string, Record<string, unknown>>()
-      for (const event of this.#vault.db.queryEvents({ kinds: ['legacy.tx.meta'], limit: 5000 })) if (event.commitId !== undefined) meta.set(event.commitId, event.payload)
-      this.#commitMeta = meta
+  #txRecord(commit: CommitRecord | CommitHeader): Record<string, unknown> {
+    if (this.#proposalByCommit === undefined) {
+      const map = new Map<string, string>()
+      for (const proposal of this.#vault.listProposals()) if (proposal.commitId !== undefined && !map.has(proposal.commitId)) map.set(proposal.commitId, proposal.id)
+      this.#proposalByCommit = map
     }
-    const legacy = this.#commitMeta.get(commit.id)
+    const proposalId = this.#proposalByCommit.get(commit.id) ?? null
+    const legacy = 'legacyMeta' in commit ? commit.legacyMeta : this.#vault.db.getTxMeta(commit.id)
+    const rev = 'rev' in commit ? commit.rev : this.#vault.db.getCommitGlobalRev(commit.seq)
+    const baseRevision = 'baseRevision' in commit ? commit.baseRevision : commit.parentSeq === null ? 0 : this.#vault.db.getCommitGlobalRev(commit.parentSeq)
     return {
       txId: commit.id, class: 'A', kind: commit.intent, actor: fromE2Actor(commit.actor), at: commit.createdAt,
-    baseRevision: (commit.parentSeq ?? 0) * 2, rev: commit.seq * 2 - 1,
+      baseRevision, rev,
       result: { title: commit.summary, summary: commit.summary, ...(commit.reason === undefined ? {} : { reason: commit.reason }) },
       proposalId, runId: typeof legacy?.runId === 'string' ? legacy.runId : null, undoOf: typeof legacy?.undoOf === 'string' ? legacy.undoOf : null, migrationRef: null,
     }
@@ -276,23 +271,20 @@ export class VaultHomeReader {
     return this.#stateTxRecords().find((record) => record.txId === txId) ?? null
   }
   #stateTxRecords(): Array<Record<string, unknown>> {
-    return this.#vault.db.queryEvents({ kinds: ['legacy.state.tx'], limit: 5000 }).map((event) => {
-      const p = event.payload
-      return {
-        txId: p.txId, class: 'B', kind: p.kind, actor: p.actor, at: p.at, baseRevision: 0, rev: p.rev,
-        result: p.result ?? {}, proposalId: null, runId: p.runId ?? null, undoOf: null, migrationRef: null,
-      }
-    })
+    return this.#vault.db.listStateTxRecords()
   }
   listTx(query: { class?: 'A' | 'B'; kind?: string; runId?: string; limit?: number; beforeRev?: number } = {}): Array<Record<string, unknown>> {
-    const limit = Math.max(1, Math.min(100_000, query.limit ?? 100))
-    const a = this.#vault.history(100_000).map((commit) => this.#txRecord(commit))
-    const b = this.#stateTxRecords()
-    const rows = query.class === 'A' ? a : query.class === 'B' ? b : [...a, ...b].sort((left, right) => Number(right.rev) - Number(left.rev))
-    return rows
+    const limit = Math.max(1, Math.min(Number.MAX_SAFE_INTEGER, query.limit ?? 100))
+    const aLimit = query.class === 'A' && query.runId === undefined ? limit : Number.MAX_SAFE_INTEGER
+    const a = query.class === 'B' ? [] : this.#vault.db.listCommitHeaders(aLimit,
+      query.kind === undefined && query.beforeRev === undefined ? undefined : { ...(query.kind === undefined ? {} : { intent: query.kind }), ...(query.beforeRev === undefined ? {} : { beforeRev: query.beforeRev }) })
+      .map((commit) => this.#txRecord(commit))
+    const b = query.class === 'A' ? [] : this.#stateTxRecords()
+    return [...a, ...b]
       .filter((record) => query.kind === undefined || record.kind === query.kind)
       .filter((record) => query.runId === undefined || record.runId === query.runId)
-      .filter((record) => query.beforeRev === undefined || (record.class === 'A' ? Math.floor((Number(record.rev) + 1) / 2) < query.beforeRev : Number(record.rev) < query.beforeRev))
+      .filter((record) => query.beforeRev === undefined || Number(record.rev) < query.beforeRev)
+      .sort((left, right) => Number(right.rev) - Number(left.rev))
       .slice(0, limit)
   }
   listTxOps(txId: string): Array<Record<string, unknown>> {
@@ -301,15 +293,17 @@ export class VaultHomeReader {
     const beforeEntries = new Map((commit.parentSeq === null ? [] : this.#vault.snapshot(commit.parentSeq).manifest.entries).map((entry) => [entry.path, entry]))
     const afterEntries = new Map(commit.manifest.entries.map((entry) => [entry.path, entry]))
     const ops: Array<Record<string, unknown>> = []
-    const push = (op: 'write' | 'delete', path: string, beforeHash: string | null, afterHash: string | null): void => {
-      ops.push({ txId: commit.id, seq: ops.length + 1, op, path, beforeHash, afterHash, beforeMode: 0o644, afterMode: 0o644 })
+    const push = (op: 'write' | 'delete', path: string, beforeHash: string | null, afterHash: string | null, beforeMode = 0o644, afterMode = 0o644): void => {
+      ops.push({ txId: commit.id, seq: ops.length + 1, op, path, beforeHash, afterHash, beforeMode, afterMode })
     }
     for (const change of commit.changes) {
-      if (change.op === 'put') push('write', change.path, beforeEntries.get(change.path)?.blob ?? null, change.blob)
-      else if (change.op === 'delete') push('delete', change.path, beforeEntries.get(change.path)?.blob ?? null, null)
+      if (change.op === 'put') {
+        const before = beforeEntries.get(change.path); const after = afterEntries.get(change.path)
+        push('write', change.path, before?.blob ?? null, change.blob, before?.mode ?? 0o644, after?.mode ?? 0o644)
+      } else if (change.op === 'delete') push('delete', change.path, beforeEntries.get(change.path)?.blob ?? null, null, beforeEntries.get(change.path)?.mode ?? 0o644, 0o644)
       else if (change.op === 'move') {
-        push('delete', change.from, beforeEntries.get(change.from)?.blob ?? null, null)
-        push('write', change.to, beforeEntries.get(change.to)?.blob ?? null, afterEntries.get(change.to)?.blob ?? null)
+        push('delete', change.from, beforeEntries.get(change.from)?.blob ?? null, null, beforeEntries.get(change.from)?.mode ?? 0o644, 0o644)
+        push('write', change.to, beforeEntries.get(change.to)?.blob ?? null, afterEntries.get(change.to)?.blob ?? null, beforeEntries.get(change.to)?.mode ?? 0o644, afterEntries.get(change.to)?.mode ?? 0o644)
       }
     }
     const emptyHash = this.#vault.io.hash(new Uint8Array())
@@ -339,7 +333,7 @@ export class VaultHomeReader {
     return record === null ? null : proposalViewFor(this.#vault, record)
   }
   listEvents(query: { types?: string[]; sinceSeq?: number; untilSeq?: number; legacyType?: string; limit?: number } = {}): Array<Record<string, unknown>> {
-    const limit = Math.max(1, Math.min(5000, query.limit ?? 200))
+    const limit = Math.max(1, Math.min(Number.MAX_SAFE_INTEGER, query.limit ?? 200))
     const matches = (event: ReturnType<typeof projectLegacyEvents>[number]): boolean => {
       if (query.types !== undefined && query.types.length > 0 && !query.types.includes(event.type)) return false
       if (query.sinceSeq !== undefined && event.seq <= query.sinceSeq) return false
@@ -372,7 +366,7 @@ export class VaultHomeReader {
   }
   quickStats(): Record<string, number> {
     return {
-      revision: this.#vault.headSeq(),
+      revision: this.revision(),
       skills: this.#snapshot.manifest.entries.filter((entry) => entry.kind === 'skill-doc').length,
       paths: this.#snapshot.manifest.entries.length,
       deletedPaths: 0,

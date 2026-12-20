@@ -7,8 +7,6 @@
  * - citation scanning/resolution against a caller-provided file list,
  * - citation rewriting when text or support files move.
  */
-import { EvolutionError } from './error.ts'
-
 export const SUPPORT_DIRS = ['references', 'templates', 'scripts', 'assets'] as const
 /** One support path segment (file or directory) name. */
 export const SUPPORT_ENTRY_NAME_RE = /^[a-z0-9][a-z0-9._-]*$/
@@ -402,45 +400,13 @@ export function indexReferences(input: IndexInput): CitationReport {
     const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine
     if (fences.marker[index] === true) continue
     const insideFence = fences.inside[index] === true
-    const tokenRe = base === 'root' ? ROOT_TOKEN_RE : FILE_TOKEN_RE
-    tokenRe.lastIndex = 0
-    for (const match of line.matchAll(tokenRe)) {
+    for (const occurrence of scanLineOccurrences(line, base, dir, files, insideFence)) {
       matchesScanned += 1
       if (matchesScanned > budget) {
         truncated = true
         break
       }
-      const matched = match[0]
-      const matchedAt = match.index
-      let start = matchedAt
-      while (start > 0 && TOKEN_CHAR_RE.test(line[start - 1] ?? '')) start -= 1
-      const prefix = line.slice(0, start)
-      const tail = line.slice(matchedAt + matched.length)
-      const fragment = FRAGMENT_RE.exec(tail)?.[1]
-      const token = matched.replace(TRAILING_PUNCT_RE, '')
-      const scanned = line.slice(start, matchedAt + matched.length)
-      const linkDestination = isLinkDestination(line, start, matchedAt + matched.length)
-      let kind: CitationKind
-      let target: string | null
-      if (insideFence) {
-        kind = 'fence'
-        target = null
-      } else if (prefix.endsWith(':') && line.slice(start, start + 2) === '//') {
-        kind = 'url'
-        target = null
-      } else if (isProseCommand(line, start)) {
-        kind = 'prose'
-        target = null
-      } else if (base === 'root') {
-        const rootToken = linkDestination && token.endsWith('/') ? token.slice(0, -1) : token
-        kind = rootKind(line, start, matchedAt + matched.length, scanned, rootToken, files)
-        target = kind === 'citation' ? rootToken : null
-      } else {
-        const resolved = scanned.replace(TRAILING_PUNCT_RE, '')
-        const classified = classifyFileToken(line, start, matchedAt + matched.length, resolved, dir, files)
-        kind = classified.kind
-        target = classified.target
-      }
+      const { raw: token, kind, target, fragment } = occurrence
       const key = `${index}|${kind}|${target ?? token}`
       if (seen.has(key)) continue
       seen.add(key)
@@ -471,6 +437,57 @@ export function indexReferences(input: IndexInput): CitationReport {
     foreign: refs.filter((ref) => ref.kind !== 'citation'),
     truncated,
   }
+}
+
+export interface LineOccurrence {
+  readonly raw: string
+  readonly kind: CitationKind
+  readonly target: string | null
+  readonly fragment?: string | undefined
+  readonly column: number
+  readonly endColumn: number
+}
+
+/** The single token classifier shared by indexReferences and positional rewrite helpers. */
+export function scanLineOccurrences(line: string, base: CitationBase, dir: string, files: ReadonlySet<string>, insideFence: boolean): LineOccurrence[] {
+  const tokenRe = base === 'root' ? ROOT_TOKEN_RE : FILE_TOKEN_RE
+  tokenRe.lastIndex = 0
+  const out: LineOccurrence[] = []
+  for (const match of line.matchAll(tokenRe)) {
+    const matched = match[0]
+    const matchedAt = match.index
+    let start = matchedAt
+    while (start > 0 && TOKEN_CHAR_RE.test(line[start - 1] ?? '')) start -= 1
+    const prefix = line.slice(0, start)
+    const tail = line.slice(matchedAt + matched.length)
+    const fragment = FRAGMENT_RE.exec(tail)?.[1]
+    const token = matched.replace(TRAILING_PUNCT_RE, '')
+    const scanned = line.slice(start, matchedAt + matched.length)
+    const linkDestination = isLinkDestination(line, start, matchedAt + matched.length)
+    let kind: CitationKind
+    let target: string | null
+    if (insideFence) {
+      kind = 'fence'
+      target = null
+    } else if (prefix.endsWith(':') && line.slice(start, start + 2) === '//') {
+      kind = 'url'
+      target = null
+    } else if (isProseCommand(line, start)) {
+      kind = 'prose'
+      target = null
+    } else if (base === 'root') {
+      const rootToken = linkDestination && token.endsWith('/') ? token.slice(0, -1) : token
+      kind = rootKind(line, start, matchedAt + matched.length, scanned, rootToken, files)
+      target = kind === 'citation' ? rootToken : null
+    } else {
+      const resolved = scanned.replace(TRAILING_PUNCT_RE, '')
+      const classified = classifyFileToken(line, start, matchedAt + matched.length, resolved, dir, files)
+      kind = classified.kind
+      target = classified.target
+    }
+    out.push({ raw: token, kind, target, ...(fragment === undefined ? {} : { fragment }), column: matchedAt, endColumn: matchedAt + token.length })
+  }
+  return out
 }
 
 /** Support-directory references in markdown; `..` tokens skipped. */
@@ -592,45 +609,4 @@ export function planReferenceRewrite(input: {
     residualDangling: [...residual],
     moves: input.moves.filter((move) => used.has(move.from)),
   }
-}
-
-export function applyReferenceRewrite(content: string, edits: readonly ReferenceRewriteEdit[]): string {
-  if (edits.length === 0) return content
-  const byLine = new Map<number, ReferenceRewriteEdit[]>()
-  for (const edit of edits) {
-    const list = byLine.get(edit.line)
-    if (list === undefined) byLine.set(edit.line, [edit])
-    else list.push(edit)
-  }
-  const lines = content.split('\n')
-  for (const [lineNo, lineEdits] of byLine) {
-    const index = lineNo - 1
-    const original = lines[index]
-    if (original === undefined) throw new EvolutionError('STALE', { reason: 'rewrite-line-missing', line: lineNo })
-    const expected = lineEdits.find((edit) => edit.lineText !== undefined)?.lineText
-    if (expected !== undefined && original !== expected) {
-      throw new EvolutionError('STALE', { reason: 'rewrite-line-changed', line: lineNo })
-    }
-    let next = original
-    for (const edit of lineEdits) next = next.split(edit.raw).join(edit.to)
-    lines[index] = next
-  }
-  return lines.join('\n')
-}
-
-/** Rewrite every root-view citation so it resolves from `file`. */
-export function rewriteCitationsToFile(content: string, file: string): string {
-  const report: CitationReport = indexReferences({ content, file: 'SKILL.md', files: [] })
-  const citations = report.refs.filter((ref) => ref.kind === 'citation' && ref.target !== null)
-  if (citations.length === 0) return content
-  const lines = content.split('\n')
-  for (const ref of citations) {
-    const index = ref.line - 1
-    const original = lines[index]
-    if (original === undefined) continue
-    const next = relativeCitationPath(file, ref.target as string)
-    if (next === ref.raw) continue
-    lines[index] = original.split(ref.raw).join(next)
-  }
-  return lines.join('\n')
 }

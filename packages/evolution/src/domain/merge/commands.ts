@@ -14,12 +14,16 @@ export interface MergeCommandDiscovery {
   selected: ReadonlyArray<{ a: string; b: string }>
   excluded: ReadonlyArray<{ a: string; b: string; reason: string }>
   evaluatedPairs: number
+  totalPairs?: number
+  truncated?: boolean
+  maxPairComparisons?: number
   skills: number
   excludedCount?: number
 }
 
 export interface MergeCommandStatus {
   authoring: { available: boolean; code: 'NEEDS_LIVE_SESSION' | null; detail: string }
+  screening: { auxModel: { available: boolean; code: 'AUX_UNAVAILABLE' | null } }
   config: { approval: boolean; skippedTtlDays: number; runTimeoutMinutes: number; pairTimeoutMinutes: number }
 }
 
@@ -119,8 +123,11 @@ const AUTHORING_MISSING_TEXT = '需要 live-parent 子代理执行 merge.author 
 function scanText(ctx: MergeCommandContext): string {
   const discovery = ctx.discovery()
   const status = ctx.status()
+  const budget = discovery.truncated === true
+    ? `；已达评估预算（${discovery.evaluatedPairs}/${discovery.totalPairs ?? '?'} 对），候选不完整`
+    : ''
   const lines: string[] = [
-    `merge scan：确定性预筛候选 ${discovery.candidates.length} 对（评估 ${discovery.evaluatedPairs} 对 / ${discovery.skills} 技能）；准入 ${discovery.selected.length} 对，排除 ${discovery.excluded.length} 对。`,
+    `merge scan：确定性预筛候选 ${discovery.candidates.length} 对（评估 ${discovery.evaluatedPairs} 对 / ${discovery.skills} 技能）；准入 ${discovery.selected.length} 对，排除 ${discovery.excluded.length} 对${budget}。`,
   ]
   for (const candidate of discovery.candidates) {
     lines.push(`- ${candidate.a} + ${candidate.b}  score=${candidate.score}  reasons=${candidate.reasons.join(',')}  rowId=${candidate.rowId}`)
@@ -168,14 +175,23 @@ async function cancelText(ctx: MergeCommandContext, parsed: ParsedMergeCommand, 
   }
   // `discard` requires an explicit row id; `cancel` without one cancels every pending merge plan.
   if (all) return usageOf('discard')
-  const rows = ctx.rows({ queue: 'pending', limit: 200 }).rows
-  if (rows.length === 0) return 'merge cancel：无待批合并计划可取消。'
   let cancelled = 0
-  for (const row of rows) {
-    const result = await ctx.cancel(row.id)
-    if (result.ok) cancelled += 1
+  let failures = 0
+  let attempted = 0
+  for (;;) {
+    const rows = ctx.rows({ queue: 'pending', limit: 50 }).rows
+    if (rows.length === 0) break
+    let progressed = 0
+    for (const row of rows) {
+      attempted += 1
+      const result = await ctx.cancel(row.id)
+      if (result.ok) { cancelled += 1; progressed += 1 } else failures += 1
+    }
+    if (progressed === 0) break
   }
-  return `merge cancel：已取消 ${cancelled}/${rows.length} 条待批合并计划。`
+  if (attempted === 0) return 'merge cancel：无待批合并计划可取消。'
+  const remaining = ctx.rows({ queue: 'pending', limit: 1 }).rows.length
+  return `merge cancel：已取消 ${cancelled} 条待批合并计划${failures > 0 ? `，${failures} 条取消失败` : ''}${remaining > 0 ? '，仍有待批计划' : ''}。`
 }
 
 async function undoText(ctx: MergeCommandContext, parsed: ParsedMergeCommand, sessionId: string | undefined): Promise<string> {
@@ -214,7 +230,7 @@ function doctorText(ctx: MergeCommandContext): string {
   return [
     'merge doctor：',
     `- queue: pending=${view.counts.pending} expired=${view.expired.length} verify=0 fuse=0 skipped=0（无 pair 账本，1.0 设计）`,
-    `- screening: deterministic（可解释特征；AuxModel 复核未接线）`,
+    `- screening: deterministic（可解释特征；AuxModel 复核 ${status.screening.auxModel.available ? 'available' : 'AUX_UNAVAILABLE'}）`,
     `- authoring: ${status.authoring.available ? 'live-parent 子代理可用' : `NEEDS_LIVE_SESSION（${AUTHORING_MISSING_TEXT}）`}`,
     `- config: mergeApproval=${String(status.config.approval)} skippedTtlDays=${status.config.skippedTtlDays} runTimeoutMinutes=${status.config.runTimeoutMinutes} pairTimeoutMinutes=${status.config.pairTimeoutMinutes}`,
     `- recovery: 无 unit journal/暂存索引/独立报告文件；事件与事务为唯一权威（无需 reconcile）。`,

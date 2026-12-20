@@ -13,6 +13,10 @@ export function useStoreState(store: ResourceStore): StoreState {
   return useSyncExternalStore(store.subscribe, store.getState, store.getState)
 }
 
+export function useStoreEpoch(store: ResourceStore): number {
+  return useSyncExternalStore(store.subscribe, () => store.getState().epoch, () => store.getState().epoch)
+}
+
 export interface ResourceHandle<T> {
   readonly resource: Resource<T> | undefined
   /** Retry a failed read (keeps existing data while refreshing when there is some). */
@@ -29,13 +33,13 @@ export interface ResourceHandle<T> {
 export function useResource<T>(store: ResourceStore, key: string, load: () => Promise<Result<T>>): ResourceHandle<T> {
   const fetcher = useRef(load)
   fetcher.current = load
-  const state = useStoreState(store)
-  const epoch = state.epoch
+  const resource = useSyncExternalStore(cb => store.subscribeKey(key, cb), () => store.resource<T>(key), () => store.resource<T>(key))
+  const missing = resource === undefined
   useEffect(() => {
     store.ensure(key, () => fetcher.current())
-  }, [store, key, epoch])
+  }, [store, key, missing])
   return {
-    resource: state.resources[key] as Resource<T> | undefined,
+    resource,
     retry: () => { store.reload(key, () => fetcher.current()) },
     refresh: () => { store.reload(key, () => fetcher.current()) },
   }
@@ -53,21 +57,27 @@ export interface ActionController {
 export function useAction(lang: Lang): ActionController {
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
-  const run = async <T,>(key: string, execute: () => Promise<Result<T>>, onSuccess?: (data: T) => Promise<void> | void, onFailure?: (failure: Failure) => void): Promise<T | undefined> => {
-    setBusy(key)
-    setNotice(null)
-    try {
-      const result = await execute()
-      if (!result.ok) {
-        setNotice({ tone: 'error', text: failureLine(lang, result.failure, 'action') })
-        onFailure?.(result.failure)
-        return undefined
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const run = <T,>(key: string, execute: () => Promise<Result<T>>, onSuccess?: (data: T) => Promise<void> | void, onFailure?: (failure: Failure) => void): Promise<T | undefined> => {
+    const perform = async (): Promise<T | undefined> => {
+      setBusy(key)
+      setNotice(null)
+      try {
+        const result = await execute()
+        if (!result.ok) {
+          setNotice({ tone: 'error', text: failureLine(lang, result.failure, 'action') })
+          onFailure?.(result.failure)
+          return undefined
+        }
+        await onSuccess?.(result.data)
+        return result.data
+      } finally {
+        setBusy(null)
       }
-      await onSuccess?.(result.data)
-      return result.data
-    } finally {
-      setBusy(null)
     }
+    const next = queue.current.then(perform, perform)
+    queue.current = next.then(() => undefined, () => undefined)
+    return next
   }
   return { busy, notice, setNotice, run }
 }

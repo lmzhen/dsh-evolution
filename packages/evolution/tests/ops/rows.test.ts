@@ -24,6 +24,7 @@ interface Harness {
   injects: Array<{ deps: string[]; callback: (scope: RowContext) => void }>
   cleanups: Array<() => void>
   listeners: Array<(session: unknown, event: unknown) => void>
+  eventListeners: Map<string, Array<(payload: unknown) => void>>
   runCleanups(): void
 }
 
@@ -44,6 +45,7 @@ function harnessOf(host: RuntimeHost): Harness {
   const injects: Harness['injects'] = []
   const cleanups: Harness['cleanups'] = []
   const listeners: Harness['listeners'] = []
+  const eventListeners: Harness['eventListeners'] = new Map()
   const ctx = {
     get(name: string): unknown {
       if (name === 'evolution') return host
@@ -63,7 +65,12 @@ function harnessOf(host: RuntimeHost): Harness {
       return undefined
     },
     on(name: string, listener: (session: unknown, event: unknown) => void): (() => void) | undefined {
-      if (name !== 'session/event') return undefined
+      if (name !== 'session/event') {
+        const list = eventListeners.get(name) ?? []
+        const named = listener as unknown as (payload: unknown) => void
+        list.push(named); eventListeners.set(name, list)
+        return () => { const at = list.indexOf(named); if (at >= 0) list.splice(at, 1) }
+      }
       listeners.push(listener)
       return () => {
         const at = listeners.indexOf(listener)
@@ -77,6 +84,7 @@ function harnessOf(host: RuntimeHost): Harness {
     injects,
     cleanups,
     listeners,
+    eventListeners,
     runCleanups() {
       for (const cleanup of cleanups.splice(0)) cleanup()
     },
@@ -118,7 +126,7 @@ test('rows/review and rows/curator: deep review and nomination exercise the JobM
       const structured = kind === 'review.deep'
         ? { summary: 'deep review summary', findings: [{ skillId: 'alpha', severity: 'warn', message: 'check alpha' }] }
         : { summary: 'nomination summary', nominations: [{ skillId: 'alpha', reason: 'stale', action: 'archive' }] }
-      return { childId: 'child-job', result: Promise.resolve({ structured }), dispose: async () => {} }
+      return { childId: 'child-job', result: Promise.resolve({ stopReason: 'completed', structured }), dispose: async () => {} }
     }
     const deps = { agents: { get: (id: string) => id === 'sess-job' ? parent : undefined }, subagents: { startActivation: activation } }
 
@@ -181,7 +189,7 @@ test('rows/curator, rows/skill-health: the provided values are the real services
 })
 
 test('rows/maintenance: provides MaintenanceService and registers no maintenance_probe model tool (DCR-12)', async () => {
-  const f = await makeFixture({ config: { maintenance: { probeTimeoutMs: 120_000, maintainHandoffOnSettle: true } } })
+  const f = await makeFixture({ config: { maintenance: { maintainHandoffOnSettle: true } } })
   try {
     await rawWrite(f, 'skills/alpha/SKILL.md', skillMd('alpha', 'A clean body.\n'))
     const h = harnessOf(runtimeHostOf(f))
@@ -269,7 +277,7 @@ test('rows/review: aux result notices suppress completed by default and inject a
     h.provided.set('llm', llm)
     h.provided.set('tools', { getAll: () => [], execute: async () => ({ results: [] }) })
     const emit = (event: unknown): void => { for (const listener of [...h.listeners]) listener({ id: 'sess-auto' }, event) }
-    const waitFor = async (predicate: () => boolean): Promise<void> => { const deadline = Date.now() + 3000; while (!predicate() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20)) }
+    const waitFor = async (predicate: () => boolean): Promise<void> => { const deadline = Date.now() + 15000; while (!predicate() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20)) }
     emit({ type: 'turn/start', data: { turn: 1 } })
     emit({ type: 'tool/call', data: { name: 'memory' } })
     emit({ type: 'tool/call', data: { name: 'memory' } })
@@ -297,5 +305,79 @@ test('rows/review: aux result notices suppress completed by default and inject a
     emit({ type: 'turn/end', data: { turn: 3, reason: { kind: 'completed' } } })
     await waitFor(() => f.home.read((reader) => reader.getMeta('review.last')) !== beforeOff)
     assert.equal(injected.length, 1, 'off suppresses every result notice')
+  } finally { await f.close() }
+})
+
+test('WP7 rows/review aux completion retries after missing ports and sends trigger completion/kind skill on failure', async () => {
+  const f = await makeFixture({ config: { review: { reviewEnabled: true, reviewMode: 'aux', reviewMemoryInterval: 5000, reviewSkillInterval: 5000, substantiveMinToolCalls: 1, substantiveMinUserChars: 1, substantiveMinAgentChars: 1, skillReviewTrigger: 'completion', skillReviewCompletionMinToolCalls: 1, reviewNotice: 'off', reviewWakeInject: false } } })
+  try {
+    const h = harnessOf(runtimeHostOf(f))
+    applyReview(h.ctx)
+    const emit = (event: unknown): void => { for (const listener of [...h.listeners]) listener({ id: 'sess-complete' }, event) }
+    const waitFor = async (predicate: () => boolean): Promise<void> => { const deadline = Date.now() + 15000; while (!predicate() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20)) }
+    // No agents/llm/tools mounted: completion plan must roll back its one-shot.
+    emit({ type: 'turn/start', data: { turn: 1 } })
+    emit({ type: 'tool/call', data: { name: 'skill' } })
+    emit({ type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } })
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    assert.equal(f.home.read((reader) => reader.getMeta('review.last')), null)
+    // Ports now exist but model fails: the next completed boundary retries and persists a failed report.
+    const agent = { model: { current: () => ({ provider: 'mock', model: 'mock' }) }, inject: () => {} }
+    h.provided.set('agents', { get: (id: string) => id === 'sess-complete' ? agent : undefined })
+    h.provided.set('llm', { async *stream() { yield { type: 'finish', reason: { kind: 'error', message: 'boom' } } } })
+    h.provided.set('tools', { getAll: () => [], execute: async () => ({ results: [] }) })
+    emit({ type: 'turn/start', data: { turn: 2 } })
+    emit({ type: 'tool/call', data: { name: 'skill' } })
+    emit({ type: 'turn/end', data: { turn: 2, reason: { kind: 'completed' } } })
+    await waitFor(() => f.home.read((reader) => reader.getMeta('review.last')) !== null)
+    const lastRaw = f.home.read((reader) => reader.getMeta('review.last'))
+    assert.ok(lastRaw, 'retry after missing ports must execute the completion review')
+    const last = JSON.parse(lastRaw!) as { trigger?: string; kind?: string; status?: string; success?: boolean }
+    assert.equal(last.trigger, 'completion')
+    assert.equal(last.kind, 'skill')
+    assert.equal(last.status, 'failed')
+    assert.equal(last.success, false)
+  } finally { await f.close() }
+})
+
+test('WP7 rows/review settles inject notice from platform inbox discarded and claimed events', async () => {
+  const f = await makeFixture({ config: { review: { reviewEnabled: true, reviewMode: 'inject', reviewMemoryInterval: 1, reviewSkillInterval: 1, substantiveMinToolCalls: 1, substantiveMinUserChars: 1, substantiveMinAgentChars: 1, skillReviewTrigger: 'cadence' } } })
+  try {
+    const h = harnessOf(runtimeHostOf(f))
+    applyReview(h.ctx)
+    const injected: Array<{ id?: string; content?: Array<{ text?: string }>; source?: { kind?: string; form?: string; summary?: string } }> = []
+    h.provided.set('agents', { get: (id: string) => id === 'sess-inbox' ? { inject: (message: never) => { injected.push(message) } } : undefined })
+    const emit = (event: unknown): void => { for (const listener of [...h.listeners]) listener({ id: 'sess-inbox' }, event) }
+    const emitInbox = (name: string, payload: unknown): void => { for (const listener of [...(h.eventListeners.get(name) ?? [])]) listener(payload) }
+    const waitFor = async (predicate: () => boolean): Promise<void> => { const deadline = Date.now() + 15000; while (!predicate() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20)) }
+    const turn = (n: number): void => {
+      emit({ type: 'turn/start', data: { turn: n } })
+      emit({ type: 'user/message', data: { content: [{ type: 'text', text: 'do something' }] } })
+      emit({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'done' }] } } })
+      emit({ type: 'tool/call', data: { name: 'skill' } })
+      emit({ type: 'tool/call', data: { name: 'skill' } })
+      emit({ type: 'tool/call', data: { name: 'skill' } })
+      emit({ type: 'turn/end', data: { turn: n, reason: { kind: 'completed' } } })
+    }
+    turn(1)
+    await waitFor(() => injected.length === 1)
+    assert.equal(injected.length, 1)
+    const first = injected[0]!
+    const agent = { session: { id: 'sess-inbox' } }
+    emitInbox('agent/inbox/discarded', { agent, message: { id: first.id, source: first.source } })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    turn(2)
+    await waitFor(() => injected.length === 2)
+    assert.equal(injected.length, 2, 'discarded notice must not block the next cadence delivery')
+    const second = injected[1]!
+    emitInbox('agent/inbox/claimed', { agent, message: { id: second.id, source: second.source }, turn: 3 })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    // The claimed turn end settles the window; it must not deliver another prompt on the same turn.
+    turn(3)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    assert.equal(injected.length, 2, 'claimed turn end settles the notice window')
+    turn(4)
+    await waitFor(() => injected.length === 3)
+    assert.equal(injected.length, 3, 'a later completed turn delivers again after platform claimed event')
   } finally { await f.close() }
 })

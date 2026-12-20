@@ -12,6 +12,7 @@ import { buildConsolidateTxPlan } from '../../src/domain/curator/consolidate.ts'
 import { HistoryService } from '../../src/domain/history.ts'
 import type { TxPlan } from '../../src/kernel/plan.ts'
 import { sha256Hex } from '../../src/shared/content.ts'
+import { txPlanBlobs } from '../../src/change/legacy-txplan.ts'
 
 async function seed(f: Fixture): Promise<void> {
   await rawWrite(f, 'skills/umbrella/SKILL.md', skillMd('umbrella', 'Umbrella body.'))
@@ -32,6 +33,21 @@ function build(f: Fixture, over: { target?: string; sources?: string[]; mode?: '
   if (!built.ok) return assert.fail(`build failed: ${built.code} ${built.message}`)
   return built.plan
 }
+
+test('D-03 validatePlan authorizes transient plan blobs without writing them', async () => {
+  const f = await makeFixture()
+  try {
+    await seed(f)
+    const plan = build(f, { sources: ['src-a', 'src-b'] })
+    const blobs = txPlanBlobs(plan).filter((item) => f._vault.readBlob(item.blob) === null)
+    assert.ok(blobs.length > 0)
+    const validated = f.home.validatePlan(plan)
+    assert.deepEqual(validated, { ok: true, issues: [] })
+    for (const item of blobs) assert.equal(f._vault.readBlob(item.blob), null)
+  } finally {
+    await f.close()
+  }
+})
 
 test('append apply: one atomic A tx writes the target, archives all sources with .archive-name/.archive-reason, deletes live paths; whole-tx undo restores both sides', async () => {
   const f = await makeFixture()
@@ -211,4 +227,20 @@ test('approval: a staged consolidate plan applies on operator approve and its wr
   } finally {
     await f.close()
   }
+})
+
+test('WP8 consolidate allowBundled projection permits system pruning of bundled sources but not without capability', async () => {
+  const f = await makeFixture()
+  try {
+    await seed(f)
+    await rawWrite(f, 'markers/src-a/.bundled', '')
+    const denied = build(f, { actor: { type: 'system', id: 'curator' }, origin: 'system' })
+    await rejectsWith(() => f.home.apply(denied), 'PROTECTED')
+    assert.equal(f.skill.read('src-a') !== null, true)
+    const allowed = build(f, { actor: { type: 'system', id: 'curator' }, origin: 'system', allowBundled: true })
+    const receipt = await f.home.apply(allowed)
+    assert.equal(receipt.kind, 'skill.consolidate')
+    assert.equal(f.skill.read('src-a'), null)
+    assert.match(f.skill.read('umbrella') ?? '', /Lesson A/)
+  } finally { await f.close() }
 })

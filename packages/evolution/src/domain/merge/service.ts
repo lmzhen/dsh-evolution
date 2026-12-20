@@ -29,6 +29,17 @@ import { registerMergePlanHandler } from './merge-policy.ts'
 import { buildMergePlan } from './plan-build.ts'
 import type { MergeAuthoringResult, MergePlanBuild, MergePlanInput } from './plan-types.ts'
 import type { WriteOrigin } from '../skills/plan-common.ts'
+
+function mergeRunIdOf(plan: TxPlan): string | undefined {
+  const merge = (plan.meta as { merge?: { runId?: unknown } } | undefined)?.merge
+  return typeof merge?.runId === 'string' && merge.runId !== '' ? merge.runId : undefined
+}
+
+function withMergeRunId(plan: TxPlan, runId: string | undefined): TxPlan {
+  if (runId === undefined || runId === '') return plan
+  const meta = plan.meta as { merge?: Record<string, unknown> } | undefined
+  return { ...plan, meta: { ...meta, merge: { ...(meta?.merge ?? {}), runId } } }
+}
 import { eligibilityOf, prescreenSkills, selectCandidates } from './prescreen.ts'
 import { createMergeStage, type MergeStageData } from './stage.ts'
 import type { MergeCandidate } from './types.ts'
@@ -50,6 +61,7 @@ import {
 /** Live-parent author port (10 §6.6): the row wires a subagent-backed implementation when available. */
 export interface MergeAuthorPort {
   author(input: MergeAuthorRequest): Promise<MergeAuthorOutcome>
+  available?(): boolean
   /** The author port owns the run record (G8 JobManager); do not also create a legacy lease. */
   readonly ownedRun?: boolean
 }
@@ -72,6 +84,7 @@ export type MergeAuthorOutcome =
   | { ok: false; code: string; message: string }
 
 export interface MergeAuxModelPort {
+  available?(): boolean
   review(input: { prompt: string; skillMd: string; supportFiles: Array<{ path: string; content: string }> }): Promise<{ ok: true } | { ok: false; reason: string }>
 }
 
@@ -80,6 +93,8 @@ export interface MergeServiceOptions {
   author?: MergeAuthorPort | undefined
   /** Optional AuxModel second-pass reviewer; omitted -> deterministic prescreen only. */
   auxModel?: MergeAuxModelPort | undefined
+  /** Trusted operator-session liveness check; required for merge decision approvals. */
+  verifyOperatorSession?: ((sessionId: string) => boolean) | undefined
 }
 
 export interface MergeDiscoveryResult {
@@ -88,7 +103,13 @@ export interface MergeDiscoveryResult {
   /** Candidates admitted by the single protection/managed projection (scan rows). */
   selected: MergeCandidate[]
   excluded: Array<{ pairKey: string; a: string; b: string; reason: string }>
+  /** Pairs actually evaluated (<= totalPairs). */
   evaluatedPairs: number
+  /** All unordered pairs among live skills. */
+  totalPairs: number
+  /** True when the pair budget stopped the sweep; candidates may be incomplete. */
+  truncated: boolean
+  maxPairComparisons: number
   skills: number
   unreadable: string[]
   maxCandidates: number
@@ -184,18 +205,20 @@ export class MergeService implements MergeCommandContext {
   readonly #host: DomainHost
   readonly #author: MergeAuthorPort | undefined
   readonly #auxModel: MergeAuxModelPort | undefined
+  readonly #verifyOperatorSession: ((sessionId: string) => boolean) | undefined
   #seq = 0
 
   constructor(host: DomainHost, options: MergeServiceOptions = {}) {
     this.#host = host
     this.#author = options.author
     this.#auxModel = options.auxModel
+    this.#verifyOperatorSession = options.verifyOperatorSession
     registerMergePlanHandler(host.home, { config: host.config, diagnostics: host.diagnostics })
   }
 
   /** Honest capability status: authoring needs a live parent; screening is deterministic only. */
   status(): MergeAuthoringStatus {
-    const available = this.#author !== undefined
+    const available = this.#author !== undefined && (this.#author.available?.() ?? true)
     return {
       authoring: {
         available,
@@ -206,7 +229,7 @@ export class MergeService implements MergeCommandContext {
       },
       screening: {
         mode: 'deterministic',
-        auxModel: this.#auxModel ? { available: true, code: null } : { available: false, code: 'AUX_UNAVAILABLE' },
+    auxModel: (this.#auxModel?.available?.() ?? (this.#auxModel !== undefined)) ? { available: true, code: null } : { available: false, code: 'AUX_UNAVAILABLE' },
       },
       config: readMergeConfig(this.#host.config),
     }
@@ -225,6 +248,9 @@ export class MergeService implements MergeCommandContext {
       selected: selection.selected,
       excluded: selection.excluded,
       evaluatedPairs: prescreen.evaluatedPairs,
+      totalPairs: prescreen.totalPairs,
+      truncated: prescreen.truncated,
+      maxPairComparisons: prescreen.maxPairComparisons,
       skills: skills.length,
       unreadable,
       maxCandidates: prescreen.maxCandidates,
@@ -327,13 +353,18 @@ export class MergeService implements MergeCommandContext {
     })
     if (!outcome.ok) return { ok: false, code: outcome.code, message: outcome.message }
     const stagedProposalId = outcome.proposalId
-    if (this.#auxModel !== undefined) {
+    if (this.#auxModel !== undefined && (this.#auxModel.available?.() ?? true)) {
       const review = await this.#auxModel.review({
         prompt: opened.prompt,
         skillMd: outcome.result.skillMd,
         supportFiles: outcome.result.supportFiles === undefined ? [] : [...outcome.result.supportFiles],
       })
-      if (!review.ok) return { ok: false, code: 'AUX_REJECTED', message: review.reason }
+      if (!review.ok) {
+        if (stagedProposalId !== undefined) {
+          try { await this.#host.home.decide(stagedProposalId, 'reject', { type: 'system' }) } catch { /* author port may already have withdrawn it */ }
+        }
+        return { ok: false, code: 'AUX_REJECTED', message: review.reason }
+      }
     }
     const built = this.planMerge({
       actor: input.actor,
@@ -346,8 +377,9 @@ export class MergeService implements MergeCommandContext {
       ...(input.now === undefined ? {} : { now: input.now }),
     })
     if (!built.ok) return built
+    const plan = withMergeRunId(built.plan, opened.runId ?? input.runId)
     runStatus = 'succeeded'
-    return { ...built, stage: opened.stage, inputs: opened.inputs, ...(stagedProposalId === undefined ? {} : { proposalId: stagedProposalId }) }
+    return { ...built, plan, stage: opened.stage, inputs: opened.inputs, ...(stagedProposalId === undefined ? {} : { proposalId: stagedProposalId }) }
     } finally {
       if (runId !== undefined && owner !== undefined) {
         await this.#host.home.run.finish(runId, owner, runStatus, {
@@ -370,7 +402,7 @@ export class MergeService implements MergeCommandContext {
    * Stage a Job-authored merge candidate as a pending Proposal. Used by the G8 JobProposalPort;
    * the JobManager owns the live-session run and records the returned proposalId.
    */
-  async stageMergeJobDraft(draft: { readonly candidate: unknown }, actor: Actor, origin: WriteOrigin): Promise<{ proposalId: string }> {
+  async stageMergeJobDraft(draft: { readonly candidate: unknown; readonly runId?: string }, actor: Actor, origin: WriteOrigin): Promise<{ proposalId: string }> {
     const c = draft.candidate as { target?: unknown; content?: unknown; sources?: unknown; supportFiles?: unknown } | null
     if (c === null || typeof c !== 'object' || typeof c.target !== 'string' || typeof c.content !== 'string' || !Array.isArray(c.sources) || c.sources.length !== 2 || !c.sources.every((s) => typeof s === 'string')) {
       throw new EvolutionError('PLAN_INVALID', { field: 'merge-draft', reason: 'target-content-two-sources' })
@@ -392,13 +424,14 @@ export class MergeService implements MergeCommandContext {
       pair: { a: sources[0], b: sources[1] },
     })
     if (!built.ok) throw new EvolutionError('PLAN_INVALID', { reason: 'merge-job-draft', code: built.code, message: built.message })
-    const proposed = await this.propose(built.plan)
+    const proposed = await this.propose(withMergeRunId(built.plan, draft.runId))
     return { proposalId: proposed.proposalId }
   }
 
   /** Auto-apply one merge plan (requiresApproval=false); the merge plan handler re-validates. */
   async apply(plan: TxPlan): Promise<TxReceipt> {
-    const receipt = await this.#host.home.apply(plan)
+    const runId = mergeRunIdOf(plan)
+    const receipt = await this.#host.home.apply(plan, runId === undefined ? {} : { runId })
     if (isModelActor(plan.actor)) {
       try {
         observeTxWrites(this.#host.home, plan.actor, receipt.txId, this.#host.now())
@@ -440,9 +473,10 @@ export class MergeService implements MergeCommandContext {
     if (typeof query.sessionId !== 'string' || query.sessionId === '') {
       return { ok: false, code: 'SESSION_REQUIRED', message: 'merge decision requires a session (open the merge panel in a session or approve on the approval page)' }
     }
+    if (this.#verifyOperatorSession?.(query.sessionId) !== true) return { ok: false, code: 'PROTECTED', message: 'merge decision requires a live operator session' }
     const actor: Actor = { type: 'session', id: query.sessionId }
     try {
-      const view = await this.#host.home.decide(rowId, query.verb, actor)
+      const view = await this.#host.home.decide(rowId, query.verb, actor, { operatorSessionVerified: true })
       if (query.verb === 'approve' && view.status === 'applied') {
         const txId = view.appliedTx
         if (txId !== null) {

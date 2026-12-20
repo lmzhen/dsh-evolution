@@ -9,7 +9,7 @@ test('curator model port uses configured provider/model and collects text deltas
       seen.push(options)
       yield { type: 'text-delta', index: 0, text: '{"prunings":' }
       yield { type: 'text-delta', index: 0, text: '[]}' }
-      yield { type: 'finish', reason: 'stop' }
+      yield { type: 'finish', reason: { kind: 'stop' } }
     },
   }
   const config = { get: (key: string) => key === 'curator.curatorProvider' ? 'p1' : key === 'curator.curatorModel' ? 'm1' : undefined }

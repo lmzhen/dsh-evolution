@@ -115,6 +115,7 @@ function archiveAttrsFor(attributes: Readonly<Record<string, EntryAttrs>>, archi
   for (const [skillId, selection] of chosen) {
     const meta = archiveMeta.get(selection.group)
     const raw: Record<string, unknown> = { ...(attributes[skillId] ?? {}) }
+    raw.archiveName = skillId
     if (meta?.archivedAt !== undefined) raw.archivedAt = meta.archivedAt
     if (meta?.reason !== undefined) raw.archiveReason = meta.reason
     for (const marker of meta?.markers ?? []) {
@@ -123,7 +124,7 @@ function archiveAttrsFor(attributes: Readonly<Record<string, EntryAttrs>>, archi
       else if (marker === '.hub-installed') raw.hubInstalled = true
       else if (marker === '.hermes-managed') raw.managed = true
     }
-    archive[skillId] = normalizeAttrs(raw as EntryAttrs) ?? {}
+    archive[selection.group] = normalizeAttrs(raw as EntryAttrs) ?? {}
   }
   return archive
 }
@@ -172,13 +173,12 @@ export function readV1Home(sourceHome: string, hash: (bytes: Uint8Array) => stri
         continue
       }
       let path: string
-      let sourcePath = row.path
+      const sourcePath = row.path
       if (row.kind === 'archive') {
         const parts = row.path.split('/')
         const group = parts[1] ?? ''
         const skillId = archiveMeta.get(group)?.skillId ?? row.skill_id ?? group
         if (chosenArchive.get(skillId)?.group !== group) continue
-        if (parts.length >= 3 && parts[0] === 'archive' && group !== skillId) sourcePath = ['archive', skillId, ...parts.slice(2)].join('/')
       }
       try {
         path = normalizeLogicalPath(sourcePath)
@@ -243,18 +243,7 @@ export interface ImportV1Result {
 export async function importV1Home(vault: Vault, sourceHome: string, options: ImportV1Options = {}): Promise<ImportV1Result> {
   const source = readV1Home(sourceHome, (bytes) => vault.io.hash(bytes))
   const changes: Change[] = []
-  const seenActive = new Set<string>()
-  const seenArchive = new Set<string>()
   for (const item of source.items) {
-    const parts = item.path.split('/')
-    const id = parts[1]!
-    if (item.path.startsWith('skills/')) {
-      if (seenArchive.has(id)) throw new EvolutionError('ALREADY_ARCHIVED', { skillId: id })
-      seenActive.add(id)
-    } else if (item.path.startsWith('archive/')) {
-      if (seenActive.has(id)) throw new EvolutionError('ALREADY_ARCHIVED', { skillId: id })
-      seenArchive.add(id)
-    }
     const blob = vault.putBlob(item.bytes, 'blob')
     changes.push({ op: 'put', path: item.path, blob, ...(item.mode === undefined ? {} : { mode: item.mode }) })
   }
@@ -263,10 +252,10 @@ export async function importV1Home(vault: Vault, sourceHome: string, options: Im
       if (item.path.startsWith(`skills/${skillId}/`)) changes.push({ op: 'setAttrs', path: item.path, attrs })
     }
   }
-  for (const [skillId, attrs] of Object.entries(source.archive).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+  for (const [archiveId, attrs] of Object.entries(source.archive).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     if (Object.keys(attrs).length === 0) continue
     for (const item of source.items) {
-      if (item.path.startsWith(`archive/${skillId}/`)) changes.push({ op: 'setAttrs', path: item.path, attrs })
+      if (item.path.startsWith(`archive/${archiveId}/`)) changes.push({ op: 'setAttrs', path: item.path, attrs })
     }
   }
   const changeSet: ChangeSet = {

@@ -47,6 +47,9 @@ export const memoryRows = {
   'memory.unavailable': { zh: '记忆服务不可用；可能记忆功能没有启用。', en: 'Memory isn’t available; the memory feature may be disabled.', ja: 'メモリサービスを利用できません。メモリ機能が無効になっている可能性があります。', es: 'La memoria no está disponible; puede que la función de memoria esté desactivada.', fr: 'La mémoire n’est pas disponible ; la fonction mémoire est peut-être désactivée.', de: 'Das Gedächtnis ist nicht verfügbar; die Gedächtnisfunktion ist möglicherweise deaktiviert.', ru: 'Память недоступна; возможно, функция памяти отключена.', pt: 'A memória não está disponível; o recurso de memória pode estar desativado.' },
   'memory.state.empty': { zh: "空", en: "Empty", ja: "空", es: "Vacío", fr: "Vide", de: "Leer", ru: "Пусто", pt: "Vazio" },
   'memory.state.canonical': { zh: "规范", en: "Canonical", ja: "標準", es: "Canónico", fr: "Canonique", de: "Kanonisch", ru: "Каноническое", pt: "Canônico" },
+  'memory.state.over-limit': { zh: '超出上限', en: 'Over the limit', ja: '上限超過', es: 'Por encima del límite', fr: 'Au-delà de la limite', de: 'Über dem Limit', ru: 'Сверх лимита', pt: 'Acima do limite' },
+  'memory.state.external': { zh: '外部编辑', en: 'External edit', ja: '外部編集', es: 'Edición externa', fr: 'Modification externe', de: 'Externe Änderung', ru: 'Внешнее изменение', pt: 'Edição externa' },
+  'memory.state.oversized': { zh: '文件过大', en: 'File too large', ja: 'ファイルが大きすぎる', es: 'Archivo demasiado grande', fr: 'Fichier trop volumineux', de: 'Datei zu groß', ru: 'Файл слишком велик', pt: 'Arquivo muito grande' },
 } as const satisfies Record<string, Localized>
 
 export const reviewRows = {

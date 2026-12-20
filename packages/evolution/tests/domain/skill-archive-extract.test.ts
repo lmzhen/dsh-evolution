@@ -106,6 +106,7 @@ test('archive: one tx copies skill+support to archive/<dir>, pins skillId, write
   }
 })
 
+
 test('archive: deterministic dir conflicts (-stamp, -2), exact restore picks newest or an explicit dir; bundled markers round-trip', async () => {
   const f = await makeFixture()
   try {
@@ -284,8 +285,8 @@ test('extract: owner-gap/target-missing, protection, item and actor argument err
     const base = { name: 'src', extract: [{ heading: 'Details', to_skill: 'tgt' }], owner_covers: true, summary: 'x' }
 
     // owner-gap: target missing, or target exists but coverage is not asserted.
-    const missingTarget = await rejectsWith(f.writer.execute(call(MODEL, 'extract', { ...base, extract: [{ heading: 'Details', to_skill: 'ghost' }] })), 'EXTRACT_OWNER_GAP')
-    assert.equal(missingTarget.params.reason, 'target-missing')
+    const missingTarget = await rejectsWith(f.writer.execute(call(MODEL, 'extract', { ...base, extract: [{ heading: 'Details', to_skill: 'ghost' }] })), 'EXTRACT_TARGET_MISSING')
+    assert.equal(missingTarget.params.target, 'ghost')
     const notCovered = await rejectsWith(f.writer.execute(call(MODEL, 'extract', { name: 'src', extract: [{ heading: 'Details', to_skill: 'tgt' }], summary: 'x' })), 'EXTRACT_OWNER_GAP')
     assert.equal(notCovered.params.reason, 'owner-not-covered')
 

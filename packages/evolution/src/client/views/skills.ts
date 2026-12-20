@@ -9,7 +9,7 @@ import type { HistorySkillRow } from '../../shared/contract.ts'
 import type { ViewFace } from '../context.ts'
 import { timeAgoText } from '../format.ts'
 import { useResource } from '../ui/hooks.ts'
-import { Badge, EmptyState, FailureBlock, Pager, Spinner, Tabs, ViewHead, cx } from '../ui/primitives.ts'
+import { Badge, EmptyState, FailureBlock, Pager, Spinner, Tabs, ViewHead, cx, tabButtonId, tabPanelId } from '../ui/primitives.ts'
 import { SkillDetail, toSkillRow, type SkillRowView } from './skill-detail.ts'
 
 type SkillFilter = 'all' | 'attention' | 'pinned' | 'archived'
@@ -47,7 +47,7 @@ function SkillRowButton(props: { readonly face: ViewFace; readonly row: SkillRow
       onClick: props.onSelect,
     },
       createElement('span', { className: 'evo-skill-name' }, row.name),
-      row.description === '' ? null : createElement('span', { className: 'evo-skill-desc' }, row.description),
+      row.description === '' ? null : createElement('span', { className: 'evo-skill-desc evo-skill-desc--clamped' }, row.description),
       createElement('span', { className: 'evo-skill-meta' },
         row.bodyChars === undefined ? null : createElement('span', { className: 'evo-muted evo-small' }, t('skills.col.body') + ' ' + String(row.bodyChars)),
         row.supportFiles === undefined || row.supportFiles === null ? null : createElement('span', { className: 'evo-muted evo-small' }, t('skills.col.support') + ' ' + String(row.supportFiles)),
@@ -115,7 +115,7 @@ function ListPane(props: ListPaneProps): ReactNode {
       createElement('span', { className: 'evo-muted evo-small' }, t('skills.list.count', { n: rows.length })),
     ),
     createElement(Tabs, { label: t('skills.filter.label'), active: filter, tabs, onSelect: id => { const next = (['all', 'attention', 'pinned', 'archived'] as const).find(item => item === id) ?? 'all'; props.onFilter(next); setVisible(PAGE_SIZE) } }),
-    body,
+    createElement('div', { role: 'tabpanel', id: tabPanelId(t('skills.filter.label')), 'aria-labelledby': tabButtonId(t('skills.filter.label'), filter), tabIndex: 0 }, body),
   )
 }
 

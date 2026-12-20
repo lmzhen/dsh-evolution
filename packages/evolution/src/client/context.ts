@@ -50,7 +50,12 @@ export interface ConfigFormSnapshotLike {
 export interface ConfigFormLike {
   getSnapshot(): ConfigFormSnapshotLike
   subscribe(listener: () => void): () => void
-  mutate(ops: readonly ConfigPathOp[], expectedRevision?: number): Promise<unknown>
+  mutate(ops: readonly ConfigPathOp[], expectedRevision?: number): Promise<boolean>
+}
+
+/** Platform config-form contract: only a literal `true` means the host accepted the mutation. */
+export function mutationAccepted(result: unknown): boolean {
+  return result === true
 }
 
 /** The client settings seat (`ctx.get('configForms')`), absent in a bare shell. */

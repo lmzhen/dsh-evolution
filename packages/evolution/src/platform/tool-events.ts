@@ -10,8 +10,6 @@
  * audit probe and the `session/event` listener attachment. Evidence/usage recording
  * lives in `tool-evidence.ts` (injected ports only — platform imports no domain).
  */
-import { sha256Hex } from '../shared/content.ts'
-
 /** Native call event name. */
 export const NATIVE_CALL_EVENT = 'tool/call'
 /** Native result event name. */
@@ -123,53 +121,6 @@ export function pathArgumentOf(rawArgs: unknown): string | null {
     if (typeof value === 'string' && value.trim() !== '') return value.trim()
   }
   return null
-}
-
-/** Bound LRU+TTL `sha256(provider body)` → SKILL.md hash map (provider-get short window). */
-export class SkillBodyMap {
-  readonly #entries = new Map<string, { skillId: string; hash: string; at: number }>()
-  readonly #maxEntries: number
-  readonly #ttlMs: number
-  readonly #now: () => number
-
-  constructor(options: { maxEntries?: number; ttlMs?: number; now?: () => number } = {}) {
-    this.#maxEntries = typeof options.maxEntries === 'number' && options.maxEntries > 0 ? Math.floor(options.maxEntries) : 256
-    this.#ttlMs = typeof options.ttlMs === 'number' && options.ttlMs > 0 ? Math.floor(options.ttlMs) : 5 * 60_000
-    this.#now = options.now ?? (() => Date.now())
-  }
-
-  /** Record one provider-served body and the SKILL.md hash it came from (LRU, bounded). */
-  record(name: string, body: string, skillMdHash: string): void {
-    this.recordHash(name, sha256Hex(body), skillMdHash)
-  }
-
-  /** Record by precomputed body hash (replay/tests). */
-  recordHash(name: string, bodyHash: string, skillMdHash: string): void {
-    const key = `${name}\u0000${bodyHash}`
-    this.#entries.delete(key)
-    this.#entries.set(key, { skillId: name, hash: skillMdHash, at: this.#now() })
-    while (this.#entries.size > this.#maxEntries) {
-      const oldest = this.#entries.keys().next().value
-      if (oldest === undefined) break
-      this.#entries.delete(oldest)
-    }
-  }
-
-  /** Resolve a body hash for one skill while the entry is within TTL; else null. */
-  resolve(name: string, bodyHash: string): { readonly skillId: string; readonly hash: string } | null {
-    const key = `${name}\u0000${bodyHash}`
-    const entry = this.#entries.get(key)
-    if (entry === undefined) return null
-    if (this.#now() - entry.at > this.#ttlMs) {
-      this.#entries.delete(key)
-      return null
-    }
-    return { skillId: entry.skillId, hash: entry.hash }
-  }
-
-  get size(): number {
-    return this.#entries.size
-  }
 }
 
 /* ---------------- normalizer ---------------- */
@@ -465,7 +416,7 @@ export function attachToolEvents(ctx: ToolEventContextLike, recorder: { handleEv
 }
 
 /** Normalize the raw session-feed vocabulary into row-safe names (single raw-event owner). */
-export type SessionFeedKind = 'turn-start' | 'user-message' | 'assistant-message' | 'tool-call' | 'turn-end'
+export type SessionFeedKind = 'turn-start' | 'user-message' | 'assistant-message' | 'tool-call' | 'tool-result' | 'turn-end'
 export function normalizeSessionFeedEvent(event: unknown): { readonly kind: SessionFeedKind; readonly data: Record<string, unknown> } | null {
   if (typeof event !== 'object' || event === null || Array.isArray(event)) return null
   const record = event as Record<string, unknown>
@@ -474,6 +425,7 @@ export function normalizeSessionFeedEvent(event: unknown): { readonly kind: Sess
     'user/message': 'user-message',
     'assistant/message': 'assistant-message',
     'tool/call': 'tool-call',
+    'tool/result': 'tool-result',
     'turn/end': 'turn-end',
   }
   const kind = typeof record.type === 'string' ? map[record.type] : undefined

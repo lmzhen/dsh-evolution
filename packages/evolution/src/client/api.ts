@@ -104,7 +104,7 @@ export interface CommandParams {
   'curator.pause': { readonly paused: boolean }
   'curator.suppress': { readonly name: string; readonly reason?: string }
   'curator.unsuppress': { readonly name: string }
-  'maintenance.run': { readonly mode?: 'run' | 'probe' | 'facts' }
+  'maintenance.run': { readonly mode?: 'run' | 'facts' }
   'maintenance.cancel': { readonly runId?: string }
   'maintenance.handoff': { readonly runId?: string }
 }

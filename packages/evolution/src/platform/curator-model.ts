@@ -8,21 +8,7 @@ interface ModelConfigPort {
   get<T>(key: string): T
 }
 
-interface ModelStreamChunk {
-  type?: string
-  text?: string
-  reason?: string
-}
-
-interface LlmStreamLike {
-  stream(options: Record<string, unknown>): AsyncIterable<ModelStreamChunk>
-}
-
-function streamOf(value: unknown): LlmStreamLike | undefined {
-  if (typeof value !== 'object' || value === null) return undefined
-  const stream = (value as { stream?: unknown }).stream
-  return typeof stream === 'function' ? value as LlmStreamLike : undefined
-}
+import { assertStreamSuccess, streamOf } from './llm-stream.ts'
 
 export function createCuratorModelPort(config: ModelConfigPort, llm: unknown): {
   complete(input: { prompt: string; maxTokens: number; timeoutMs: number; signal?: AbortSignal }): Promise<{ text: string }>
@@ -54,7 +40,7 @@ export function createCuratorModelPort(config: ModelConfigPort, llm: unknown): {
           signal: controller.signal,
         })) {
           if (chunk.type === 'text-delta' && typeof chunk.text === 'string') text += chunk.text
-          if (chunk.type === 'finish' && chunk.reason === 'error') throw new Error('curator model stream failed')
+          if (chunk.type === 'finish') assertStreamSuccess(chunk.reason, 'curator model stream failed')
         }
       } finally {
         clearTimeout(timer)

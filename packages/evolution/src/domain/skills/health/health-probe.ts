@@ -29,6 +29,7 @@ import { HEALTH_STAMP_RE, MIN_STAMP_BODY_CHARS } from '../../../diagnosis/skill-
 /** Optional budget override so truncation handling is testable without a 700-skill library. */
 export interface ProbeOptions {
   maxPairComparisons?: number | undefined
+  softBodyTokens?: number | undefined
 }
 
 function result(signal: string, detail: string[], target?: string): ProbeResult {
@@ -91,7 +92,8 @@ function probePointer(snapshot: DriftSkillSnapshot): string[] {
   if (supportFiles === null) return ['pointer_missing=unknown (support files not enumerated)']
   const facts = pointerFacts(snapshot, supportFiles)
   const lines = facts.missing.map((path) => `no body reference: ${path}`)
-  if (facts.partial && facts.missing.length > 0) {
+  if (facts.partial) {
+    if (facts.missing.length === 0) return ['pointer_missing=unknown (support scan incomplete; no missing pointers found so far)', 'support scan incomplete — completeness not proven']
     return [
       `pointer_missing=unknown (support scan incomplete; unpointed=${facts.missing.length} so far)`,
       ...lines,
@@ -114,7 +116,8 @@ function probeCitation(snapshot: DriftSkillSnapshot): string[] {
 function probeDemand(snapshot: DriftSkillSnapshot): string[] {
   const supportFiles = snapshot.supportFiles ?? null
   // A known-empty listing has no demand to enumerate; an unknown listing cannot be read as empty (CS-06/10).
-  if (supportFiles === null || supportFiles.length === 0) return ['not-enumerated (support files unknown)']
+  if (supportFiles === null) return ['not-enumerated (support files unknown)']
+  if (supportFiles.length === 0) return ['support-files=empty (enumerated)']
   if (snapshot.usageObserved !== true) return ['window-closed (no observed reads yet)']
   const demand = snapshot.demand ?? {}
   const cold = supportFiles.filter((path) => (demand[path] ?? 0) === 0)
@@ -144,17 +147,25 @@ function probeQuality(snapshot: DriftSkillSnapshot): string[] {
   return [quality === null || quality === undefined ? 'quality=unknown' : `quality=${quality.toFixed(2)}`]
 }
 
-function probeSkillSignal(signal: string, snapshot: DriftSkillSnapshot): string[] {
+function probeSkillSignal(signal: string, snapshot: DriftSkillSnapshot, opts: ProbeOptions = {}): string[] {
   const body = snapshot.body
   switch (signal) {
     case 'stamp_density': return probeStamp(snapshot)
-    case 'body_size': return body === null ? [`body=unknown (${UNREADABLE})`] : [`body=${body.length} chars`]
-    case 'dup_heading': return body === null ? [`dup_heading=unknown (${UNREADABLE})`] : duplicateHeadings(body).map((dupe) => `${dupe.heading} x${dupe.count}`)
-    case 'overlong_line': return body === null ? [`overlong_line=unknown (${UNREADABLE})`] : overlongLines(body).map((line) => `line ${line.lineNo}: ${line.chars} chars`)
+    case 'body_size': return body === null ? [`body=unknown (${UNREADABLE})`] : [`body=${body.length} chars`, ...(opts.softBodyTokens === undefined ? [] : [`soft_tokens_limit=${opts.softBodyTokens} tokens`])]
+    case 'dup_heading': {
+      if (body === null) return [`dup_heading=unknown (${UNREADABLE})`]
+      const dupes = duplicateHeadings(body); return dupes.length === 0 ? ['dup_heading=none'] : dupes.map((dupe) => `${dupe.heading} x${dupe.count}`)
+    }
+    case 'overlong_line': {
+      if (body === null) return [`overlong_line=unknown (${UNREADABLE})`]
+      const lines = overlongLines(body); return lines.length === 0 ? ['overlong_line=none'] : lines.map((line) => `line ${line.lineNo}: ${line.chars} chars`)
+    }
     case 'pointer_missing': return probePointer(snapshot)
     case 'citation_resolution': return probeCitation(snapshot)
     case 'demand': return probeDemand(snapshot)
-    case 'narrow_name': return narrowNameMatches(snapshot.name).map((shape) => `narrow shape: ${shape}`)
+    case 'narrow_name': {
+      const shapes = narrowNameMatches(snapshot.name); return shapes.length === 0 ? ['narrow_name=none'] : shapes.map((shape) => `narrow shape: ${shape}`)
+    }
     case 'description_chars': return probeDescription(snapshot)
     case 'quality_low': return probeQuality(snapshot)
     default: return [`unsupported skill-level signal "${signal}"`]
@@ -188,5 +199,5 @@ export function computeProbe(
   if (!target) return result(signal, ['skill-level signal requires a target skill name'])
   const snapshot = snapshots.find((candidate) => candidate.name === target)
   if (snapshot === undefined) return result(signal, [`skill '${target}' not found in snapshot`], target)
-  return result(signal, probeSkillSignal(signal, snapshot), target)
+  return result(signal, probeSkillSignal(signal, snapshot, opts), target)
 }

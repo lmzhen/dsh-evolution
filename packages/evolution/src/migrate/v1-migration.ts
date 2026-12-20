@@ -64,7 +64,9 @@ async function assertSourceIdle(sourceHome: string): Promise<void> {
       const raw = await readFile(join(sourceHome, rel), 'utf8')
       const pid = Number(raw.trim().split(/\s+/)[0] ?? '')
       if (Number.isInteger(pid) && pid > 0 && pid !== process.pid && isProcessAlive(pid)) active.push(`lock:${rel}(pid=${pid})`)
-    } catch { /* absent or unreadable lock */ }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') active.push(`lock:${rel}:unreadable`)
+    }
   }
   if (active.length > 0) throw new EvolutionError('HOME_BUSY', { reasons: active })
 }
@@ -94,6 +96,36 @@ async function writeDirManifest(sourceRoot: string, manifestPath: string): Promi
 
 async function verifyBackupManifest(backupRoot: string): Promise<void> {
   await verifyDirManifest(join(backupRoot, 'evolution'), join(backupRoot, 'backup-manifest.json'))
+}
+
+function isVolatileSourcePath(rel: string): boolean {
+  return rel === 'home.lock' || rel.startsWith('home.lock/') || rel === 'state.lock' || rel.startsWith('state.lock/')
+    || rel === '.authority/home.lock' || rel.startsWith('.authority/home.lock/')
+}
+
+/** Fail-closed: current source data files must still match the manifest captured at stage time. */
+async function assertSourceMatchesBackup(sourceHome: string, backupRoot: string): Promise<void> {
+  let manifest: { schemaVersion?: unknown; files?: unknown }
+  try { manifest = JSON.parse(await readFile(join(backupRoot, 'backup-manifest.json'), 'utf8')) as typeof manifest } catch (error) {
+    throw new EvolutionError('INVALID_INPUT', { field: 'backupRoot', reason: 'manifest-unreadable', cause: error instanceof Error ? error.message : String(error) })
+  }
+  if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.files)) throw new EvolutionError('INVALID_INPUT', { field: 'backupRoot', reason: 'manifest-shape' })
+  const expected = new Map<string, { bytes: number; sha256: string }>()
+  for (const item of manifest.files) {
+    const entry = item as { path?: unknown; bytes?: unknown; sha256?: unknown }
+    if (typeof entry.path !== 'string' || isVolatileSourcePath(entry.path)) continue
+    expected.set(entry.path, { bytes: Number(entry.bytes), sha256: String(entry.sha256) })
+  }
+  const actual = (await filesUnder(sourceHome)).filter((path) => !isVolatileSourcePath(path))
+  if (actual.length !== expected.size || actual.some((path) => !expected.has(path))) {
+    const path = actual.find((candidate) => !expected.has(candidate)) ?? [...expected.keys()].find((candidate) => !actual.includes(candidate)) ?? null
+    throw new EvolutionError('STALE', { reason: 'migration-source-changed', path })
+  }
+  for (const rel of actual) {
+    const want = expected.get(rel)!
+    const bytes = await readFile(join(sourceHome, rel))
+    if (bytes.byteLength !== want.bytes || sha256(new Uint8Array(bytes)) !== want.sha256) throw new EvolutionError('STALE', { reason: 'migration-source-changed', path: rel })
+  }
 }
 
 async function verifyMemoryManifest(backupRoot: string, memoryBackup: string): Promise<void> {
@@ -265,6 +297,18 @@ async function pathExists(path: string): Promise<boolean> {
   try { await stat(path); return true } catch { return false }
 }
 
+async function attemptRollback(errors: Array<{ step: string; message: string }>, step: string, fn: () => Promise<void>): Promise<void> {
+  try { await fn() } catch (error) { errors.push({ step, message: error instanceof Error ? error.message : String(error) }) }
+}
+
+function rollbackFailed(cause: unknown, errors: Array<{ step: string; message: string }>): EvolutionError {
+  return new EvolutionError('MIGRATION_ROLLBACK_FAILED', {
+    cause: cause instanceof Error ? cause.message : String(cause),
+    errors,
+    manualSteps: 'Keep sourceHome/stagingRoot/legacyRoot and backupRoot intact; inspect the failed step before retrying or restoring from backupRoot/evolution and backupRoot/memories.',
+  })
+}
+
 export async function verifyV1Vault(root: string, memoryRoot?: string): Promise<{ headSeq: number; entries: number }> {
   try {
     const info = await stat(join(root, 'state.db'))
@@ -300,62 +344,85 @@ export async function verifyV1Vault(root: string, memoryRoot?: string): Promise<
  * and kept (plus backupRoot) for rollback; any switch/verify failure restores it automatically.
  */
 export async function switchV1Migration(options: SwitchV1Options): Promise<SwitchV1Result> {
-  if (!(await pathExists(options.stagingRoot))) throw new EvolutionError('NOT_FOUND', { path: options.stagingRoot, reason: 'staging-missing' })
-  if (!(await pathExists(options.sourceHome))) throw new EvolutionError('NOT_FOUND', { path: options.sourceHome, reason: 'source-missing' })
-  if (await pathExists(options.legacyRoot)) throw new EvolutionError('INVALID_INPUT', { field: 'legacyRoot', reason: 'already-exists', path: options.legacyRoot })
   assertDisjoint([
     ['sourceHome', options.sourceHome], ['stagingRoot', options.stagingRoot], ['legacyRoot', options.legacyRoot], ['backupRoot', options.backupRoot],
     ...(options.memoryRoot === undefined ? [] : [['memoryRoot', options.memoryRoot] as [string, string]]),
   ])
-  await assertSourceIdle(options.sourceHome)
-  await verifyBackupManifest(options.backupRoot)
-  await verifyV1Vault(options.stagingRoot)
   const io = createNodeVaultIo()
   const lockAnchor = `${options.backupRoot}/migration-lock`
   await mkdir(options.backupRoot, { recursive: true })
-  let memoryBackup: string | undefined
-  if (options.memoryRoot !== undefined) {
-    if (await pathExists(options.memoryRoot)) {
-      memoryBackup = join(options.backupRoot, 'memories')
-      if (!(await pathExists(memoryBackup))) await cp(options.memoryRoot, memoryBackup, { recursive: true, errorOnExist: true, force: false })
-      await writeDirManifest(memoryBackup, join(options.backupRoot, 'memory-manifest.json'))
-    }
-    await mkdir(options.memoryRoot, { recursive: true })
-    const stagingMemory = join(options.stagingRoot, 'memory')
-    if (await pathExists(stagingMemory)) await cp(stagingMemory, options.memoryRoot, { recursive: true, force: true })
-  }
-  try {
-    return await io.withLock(lockAnchor, async () => {
-      await rename(options.sourceHome, options.legacyRoot)
-      try {
-        await rename(options.stagingRoot, options.sourceHome)
-        const verified = await verifyV1Vault(options.sourceHome, options.memoryRoot)
-        const receipt: SwitchV1Result = {
-          sourceHome: options.sourceHome, legacyRoot: options.legacyRoot, stagingRoot: options.stagingRoot,
-          backupRoot: options.backupRoot, headSeq: verified.headSeq, imported: verified.entries,
-          ...(options.memoryRoot === undefined ? {} : { memoryRoot: options.memoryRoot }),
-          ...(memoryBackup === undefined ? {} : { memoryBackup }),
+  return await io.withLock(lockAnchor, async () => {
+    if (!(await pathExists(options.stagingRoot))) throw new EvolutionError('NOT_FOUND', { path: options.stagingRoot, reason: 'staging-missing' })
+    if (!(await pathExists(options.sourceHome))) throw new EvolutionError('NOT_FOUND', { path: options.sourceHome, reason: 'source-missing' })
+    if (await pathExists(options.legacyRoot)) throw new EvolutionError('INVALID_INPUT', { field: 'legacyRoot', reason: 'already-exists', path: options.legacyRoot })
+    await assertSourceIdle(options.sourceHome)
+    await verifyBackupManifest(options.backupRoot)
+    await verifyV1Vault(options.stagingRoot)
+    await assertSourceMatchesBackup(options.sourceHome, options.backupRoot)
+    const nonce = `${Date.now()}-${Math.random().toString(16).slice(2)}`
+    let memoryBackup: string | undefined
+    let prepared: { target: string; next: string; previous: string; hadOriginal: boolean; movedOld: boolean; swapped: boolean } | undefined
+    let sourceMoved = false
+    let newRootInstalled = false
+    try {
+      if (options.memoryRoot !== undefined) {
+        const target = options.memoryRoot
+        const next = `${target}.migration-next-${nonce}`
+        const previous = `${target}.migration-prev-${nonce}`
+        const hadOriginal = await pathExists(target)
+        if (hadOriginal) {
+          memoryBackup = join(options.backupRoot, 'memories')
+          if (!(await pathExists(memoryBackup))) await cp(target, memoryBackup, { recursive: true, errorOnExist: true, force: false })
+          await writeDirManifest(memoryBackup, join(options.backupRoot, 'memory-manifest.json'))
+          await cp(target, next, { recursive: true, errorOnExist: true, force: false })
+        } else {
+          await mkdir(next, { recursive: true })
         }
-        await writeFile(join(options.backupRoot, 'switch-receipt.json'), JSON.stringify(receipt, null, 2))
-        return receipt
-      } catch (error) {
-        // Roll the new root back to staging, then restore the legacy root.
-        if (await pathExists(options.sourceHome)) await rename(options.sourceHome, options.stagingRoot).catch(() => {})
-        await rename(options.legacyRoot, options.sourceHome).catch(() => {})
-        throw error
+        const stagingMemory = join(options.stagingRoot, 'memory')
+        if (await pathExists(stagingMemory)) await cp(stagingMemory, next, { recursive: true, force: true })
+        prepared = { target, next, previous, hadOriginal, movedOld: false, swapped: false }
       }
-    }, { waitMs: 10_000 })
-  } catch (error) {
-    if (options.memoryRoot !== undefined) {
-      if (memoryBackup !== undefined && await pathExists(memoryBackup)) {
-        await rm(options.memoryRoot, { recursive: true, force: true }).catch(() => {})
-        await cp(memoryBackup, options.memoryRoot, { recursive: true }).catch(() => {})
-      } else {
-        await rm(options.memoryRoot, { recursive: true, force: true }).catch(() => {})
+      await rename(options.sourceHome, options.legacyRoot)
+      sourceMoved = true
+      await rename(options.stagingRoot, options.sourceHome)
+      newRootInstalled = true
+      if (prepared !== undefined) {
+        if (prepared.hadOriginal) { await rename(prepared.target, prepared.previous); prepared.movedOld = true }
+        await rename(prepared.next, prepared.target)
+        prepared.swapped = true
       }
+      const verified = await verifyV1Vault(options.sourceHome, options.memoryRoot)
+      const receipt: SwitchV1Result = {
+        sourceHome: options.sourceHome, legacyRoot: options.legacyRoot, stagingRoot: options.stagingRoot,
+        backupRoot: options.backupRoot, headSeq: verified.headSeq, imported: verified.entries,
+        ...(options.memoryRoot === undefined ? {} : { memoryRoot: options.memoryRoot }),
+        ...(memoryBackup === undefined ? {} : { memoryBackup }),
+      }
+      await writeFile(join(options.backupRoot, 'switch-receipt.json'), JSON.stringify(receipt, null, 2))
+      if (prepared?.movedOld === true) await rm(prepared.previous, { recursive: true, force: true }).catch(() => { /* backupRoot/memories remains authoritative */ })
+      return receipt
+    } catch (error) {
+      const errors: Array<{ step: string; message: string }> = []
+      if (prepared !== undefined) {
+        if (prepared.swapped) {
+          await attemptRollback(errors, 'memory.restore', async () => {
+            await rename(prepared!.target, prepared!.next)
+            if (prepared!.hadOriginal) await rename(prepared!.previous, prepared!.target)
+            else await rm(prepared!.next, { recursive: true, force: true })
+          })
+        } else if (prepared.movedOld && prepared.hadOriginal) {
+          await attemptRollback(errors, 'memory.restore-old', async () => {
+            if (await pathExists(prepared!.previous) && !(await pathExists(prepared!.target))) await rename(prepared!.previous, prepared!.target)
+          })
+        }
+      }
+      if (newRootInstalled) await attemptRollback(errors, 'root.restore-staging', async () => { if (await pathExists(options.sourceHome)) await rename(options.sourceHome, options.stagingRoot) })
+      if (sourceMoved) await attemptRollback(errors, 'root.restore-legacy', async () => { if (await pathExists(options.legacyRoot)) await rename(options.legacyRoot, options.sourceHome) })
+      if (prepared !== undefined && await pathExists(prepared.next)) await attemptRollback(errors, 'memory.cleanup-next', async () => { await rm(prepared!.next, { recursive: true, force: true }) })
+      if (errors.length > 0) throw rollbackFailed(error, errors)
+      throw error
     }
-    throw error
-  }
+  }, { waitMs: 10_000 })
 }
 
 export interface RollbackV1Options {
@@ -389,15 +456,58 @@ export async function rollbackV1Switch(options: RollbackV1Options): Promise<void
   const io = createNodeVaultIo()
   await io.withLock(`${receipt.backupRoot}/migration-lock`, async () => {
     await assertSourceIdle(receipt.sourceHome)
-    await rename(receipt.sourceHome, receipt.stagingRoot)
-    await rename(receipt.legacyRoot, receipt.sourceHome)
-    if (receipt.memoryRoot !== undefined) {
-      if (receipt.memoryBackup !== undefined) {
-        await rm(receipt.memoryRoot, { recursive: true, force: true })
-        await cp(receipt.memoryBackup, receipt.memoryRoot, { recursive: true })
-      } else {
-        await rm(receipt.memoryRoot, { recursive: true, force: true })
+    if (!(await pathExists(receipt.sourceHome)) || !(await pathExists(receipt.legacyRoot)) || await pathExists(receipt.stagingRoot)) {
+      throw new EvolutionError('INVALID_STATE', { reason: 'rollback-roots-changed', sourceHome: receipt.sourceHome, legacyRoot: receipt.legacyRoot, stagingRoot: receipt.stagingRoot })
+    }
+    const nonce = `${Date.now()}-${Math.random().toString(16).slice(2)}`
+    const nextMemory = receipt.memoryRoot === undefined ? undefined : `${receipt.memoryRoot}.migration-rollback-${nonce}`
+    const previousMemory = receipt.memoryRoot === undefined ? undefined : `${receipt.memoryRoot}.migration-rollback-prev-${nonce}`
+    let movedOld = false
+    let swapped = false
+    let rootsMoved = false
+    try {
+      if (nextMemory !== undefined && receipt.memoryBackup !== undefined) {
+        await cp(receipt.memoryBackup, nextMemory, { recursive: true, errorOnExist: true, force: false })
       }
+      await rename(receipt.sourceHome, receipt.stagingRoot)
+      rootsMoved = true
+      try {
+        await rename(receipt.legacyRoot, receipt.sourceHome)
+      } catch (error) {
+        const errors: Array<{ step: string; message: string }> = []
+        await attemptRollback(errors, 'rollback.source-restore', async () => { await rename(receipt.stagingRoot, receipt.sourceHome) })
+        if (errors.length > 0) throw rollbackFailed(error, errors)
+        throw error
+      }
+      if (receipt.memoryRoot !== undefined) {
+        if (receipt.memoryBackup !== undefined && nextMemory !== undefined && previousMemory !== undefined) {
+          if (await pathExists(receipt.memoryRoot)) { await rename(receipt.memoryRoot, previousMemory); movedOld = true }
+          await rename(nextMemory, receipt.memoryRoot)
+          swapped = true
+          if (movedOld) await rm(previousMemory, { recursive: true, force: true }).catch(() => { /* backupRoot/memories remains */ })
+        } else {
+          await rm(receipt.memoryRoot, { recursive: true, force: true })
+        }
+      }
+    } catch (error) {
+      const errors: Array<{ step: string; message: string }> = []
+      const memoryRoot = receipt.memoryRoot
+      if (memoryRoot !== undefined) {
+        if (swapped) {
+          await attemptRollback(errors, 'rollback.memory-restore', async () => {
+            if (nextMemory !== undefined) await rename(memoryRoot, nextMemory)
+            if (movedOld && previousMemory !== undefined) await rename(previousMemory, memoryRoot)
+          })
+        } else if (movedOld && previousMemory !== undefined) {
+          await attemptRollback(errors, 'rollback.memory-restore-old', async () => { if (await pathExists(previousMemory) && !(await pathExists(memoryRoot))) await rename(previousMemory, memoryRoot) })
+        }
+        if (nextMemory !== undefined && await pathExists(nextMemory)) await attemptRollback(errors, 'rollback.memory-cleanup', async () => { await rm(nextMemory, { recursive: true, force: true }) })
+      }
+      if (rootsMoved && !(await pathExists(receipt.sourceHome)) && await pathExists(receipt.stagingRoot)) {
+        await attemptRollback(errors, 'rollback.roots-forward', async () => { await rename(receipt.stagingRoot, receipt.sourceHome) })
+      }
+      if (errors.length > 0) throw rollbackFailed(error, errors)
+      throw error
     }
   }, { waitMs: 10_000 })
 }

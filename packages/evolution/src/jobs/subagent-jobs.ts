@@ -33,25 +33,29 @@ function outputText(blocks: unknown): string {
   return parts.join('\n')
 }
 
-export function createPlatformSubagentJobPort(get: (name: string) => unknown): JobSubagentPortLike | undefined {
+export function createPlatformSubagentJobPort(get: (name: string) => unknown): JobSubagentPortLike {
   const lookup = (name: string): Record<string, unknown> | undefined => {
     try {
       const value = get(name)
       return typeof value === 'object' && value !== null ? value as Record<string, unknown> : undefined
     } catch { return undefined }
   }
-  const agents = lookup('agents')
-  const subagents = lookup('subagents')
-  if (typeof agents?.get !== 'function' || typeof subagents?.startActivation !== 'function') return undefined
+  const current = (): { agents: Record<string, unknown> & { get: (id: string) => unknown }; subagents: Record<string, unknown> & { startActivation: (spec: Record<string, unknown>) => Promise<Record<string, unknown>> } } | undefined => {
+    const agents = lookup('agents'), subagents = lookup('subagents')
+    return typeof agents?.get === 'function' && typeof subagents?.startActivation === 'function'
+      ? { agents: agents as Record<string, unknown> & { get: (id: string) => unknown }, subagents: subagents as Record<string, unknown> & { startActivation: (spec: Record<string, unknown>) => Promise<Record<string, unknown>> } } : undefined
+  }
   return {
-    available: () => true,
+    available: () => current() !== undefined,
     async activate(request) {
-      const parent = (agents.get as (id: string) => unknown)(request.sessionId)
+      const live = current()
+      if (live === undefined) throw new EvolutionError('JOB_UNAVAILABLE', { kind: request.kind, reason: 'no-subagent' })
+      const parent = live.agents.get(request.sessionId)
       if (parent === undefined || parent === null) {
         throw new EvolutionError('JOB_UNAVAILABLE', { kind: request.kind, reason: 'no-live-session', sessionId: request.sessionId })
       }
       const prompt = request.prompt + '\n\nInput JSON:\n' + canonicalJson(request.input)
-      const activation = await (subagents.startActivation as (spec: Record<string, unknown>) => Promise<Record<string, unknown>>)({
+      const activation = await live.subagents.startActivation({
         provider: 'spawn',
         parent,
         prompt: [{ type: 'text', text: prompt }],
@@ -62,7 +66,11 @@ export function createPlatformSubagentJobPort(get: (name: string) => unknown): J
       })
       const childSessionId = typeof activation.childId === 'string' ? activation.childId : undefined
       const result = Promise.resolve(activation.result).then((raw) => {
-        const value = raw as { structured?: unknown; output?: unknown }
+        const value = raw as { structured?: unknown; output?: unknown; stopReason?: unknown; diagnostic?: unknown }
+        if (value?.stopReason !== 'completed') {
+          const detail = typeof value?.diagnostic === 'string' && value.diagnostic !== '' ? `: ${value.diagnostic}` : ''
+          throw new Error(`subagent stopped without completing (${String(value?.stopReason ?? 'missing stopReason')})${detail}`)
+        }
         if (value?.structured !== undefined) return value.structured
         const text = outputText(value?.output)
         if (text.trim() !== '') {

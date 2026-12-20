@@ -255,7 +255,7 @@ export function HealthView(props: { readonly face: ViewFace }): ReactNode {
       : createElement(Spinner, { t })
     return createElement('div', { className: 'evo-view' }, head, body)
   }
-  const healthFacts = (maintQuery.resource?.data?.facts as { readonly health?: unknown } | undefined)?.health
+  const healthFacts = maintQuery.resource?.data?.facts.health
   const view = normalizeHealth(rowsQuery.resource.data, healthFacts)
   const counts = countsOf(view.rows)
   const attentionTotal = counts.warn + counts.needsRestructure + counts.error

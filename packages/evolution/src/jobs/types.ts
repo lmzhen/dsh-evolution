@@ -63,7 +63,9 @@ export interface JobRun {
 
 export interface RunStore {
   insert(run: JobRun): void
-  update(id: string, patch: Partial<JobRun>): void
+  /** Apply the patch only while the stored run is still `running`; returns whether it was applied. Missing or terminal rows are never rewritten (false). */
+  update(id: string, patch: Partial<JobRun>): boolean
+  heartbeat?(id: string, ttlMs: number): boolean
   get(id: string): JobRun | null
   list(limit?: number): JobRun[]
   findRunningByChildSession(childSessionId: string): JobRun | null

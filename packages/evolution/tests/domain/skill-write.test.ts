@@ -422,6 +422,8 @@ test('13 actions: unknown/missing action and required-parameter table errors', a
     assert.equal((await rejectsWith(f.writer.execute(call(MODEL, 'extract', { name: 'demo', extract: [] })), 'PLAN_INVALID')).params.reason, 'extract-empty')
     assert.equal((await rejectsWith(f.writer.execute(call(MODEL, 'extract', { name: 'demo', extract: [{ heading: 'A', to_skill: 'b' }], outcome: 'keep' })), 'PLAN_INVALID')).params.reason, 'extract-outcome')
     assert.equal((await rejectsWith(f.writer.execute(call(MODEL, 'extract', { name: 'demo', extract: [{ heading: 'A', to_skill: 'b' }], proposal_id: 'p1' })), 'PLAN_INVALID')).params.reason, 'args-mutex')
+    assert.equal((await rejectsWith(f.writer.execute(call(MODEL, 'extract', { name: 'demo', extract: [{ heading: 'A', to_skill: 'b' }], proposal_id: 'p1', outcome: 'extract' })), 'PLAN_INVALID')).params.reason, 'args-mutex')
+    assert.equal((await rejectsWith(f.writer.execute(call(MODEL, 'extract', { name: 'demo', extract: [{ heading: 'A', to_skill: 'b' }], proposal_id: 'p1', owner_covers: true })), 'PLAN_INVALID')).params.reason, 'args-mutex')
     assert.equal((await rejectsWith(f.writer.execute(call(MODEL, 'extract', { name: 'demo', extract: [{ heading: 'A', to_skill: 'b' }], owner_covers: 'yes' })), 'PLAN_INVALID')).params.field, 'owner_covers')
     assert.equal((await rejectsWith(f.writer.execute(call(MODEL, 'patch', { name: 'demo', replace_all: 'yes', old_string: 'a', new_string: 'b', summary: 'x' })), 'PLAN_INVALID')).params.field, 'replace_all')
     assert.equal((await rejectsWith(f.writer.execute(call(MODEL, 'patch', { name: 'demo', section: 'nope', summary: 'x' })), 'PLAN_INVALID')).params.reason, 'args-section')
@@ -471,7 +473,6 @@ test('stale restage: retained plan re-proposes against current revision', async 
     await f.close()
   }
 })
-
 
 
 

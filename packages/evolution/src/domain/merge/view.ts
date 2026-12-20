@@ -7,6 +7,7 @@
  * or the applied tx's before/after content hashes. Read-only; never writes.
  */
 import { EvolutionError } from '../../shared/errors.ts'
+import type { MergeBodyData, MergeCounts, MergeHistoryData, MergeHistoryItem, MergeRow, MergeRowsData, MergeViewData } from '../../shared/contract.ts'
 import type { HomeReader, TxRecord } from '../../kernel/read.ts'
 import type { ProposalView, TxPlan } from '../../kernel/plan.ts'
 import { isSkillName } from '../skills/skill-identity.ts'
@@ -14,45 +15,7 @@ import { pairNames } from '../../diagnosis/merge-scan.ts'
 import type { MergeMode } from './decision.ts'
 import type { ConfigPort } from '../policy/ports.ts'
 
-export interface MergeRow {
-  id: string
-  queue: 'verify' | 'pending' | 'fuse' | 'skipped'
-  state: 'verify' | 'pending' | 'approved' | 'fuse' | 'skipped'
-  stage: 'verify' | 'decide' | 'author' | 'commit' | null
-  pairKey: string
-  a: string
-  b: string
-  names: string[]
-  target: string
-  targetName: string
-  mode: 'merge-into-existing' | 'create-umbrella'
-  summary: string
-  rationale: string
-  confidence?: number
-  createdAt: number
-  expiresAt: number | null
-  expired: boolean
-  failure: null
-  reason: string | null
-  runId: string | null
-  actions: string[]
-}
-
-export interface MergeCounts {
-  verify: number
-  pending: number
-  fuse: number
-  skipped: number
-}
-
-export interface MergeViewData {
-  counts: MergeCounts
-  active: MergeRow[]
-  expired: MergeRow[]
-  readAt: number
-  notes: string[]
-  degraded?: string[]
-}
+export type { MergeBodyData, MergeCounts, MergeDecisionResult, MergeHistoryData, MergeHistoryItem, MergeRow, MergeRowsData, MergeViewData } from '../../shared/contract.ts'
 
 export interface MergeRowsQuery {
   queue?: 'verify' | 'pending' | 'fuse' | 'skipped'
@@ -61,49 +24,10 @@ export interface MergeRowsQuery {
   limit?: number
 }
 
-export interface MergeRowsData {
-  queue: 'verify' | 'pending' | 'fuse' | 'skipped'
-  expiredOnly: boolean
-  counts: MergeCounts
-  rows: MergeRow[]
-  nextCursor: string | null
-  readAt: number
-}
-
 export interface MergeBodyQuery {
   id: string
   name: string
   side: 'a' | 'b' | 'live' | 'archive'
-}
-
-export interface MergeBodyData {
-  name: string
-  side: 'a' | 'b' | 'live' | 'archive'
-  text: string
-  truncated: boolean
-  totalBytes: number
-}
-
-export interface MergeHistoryItem {
-  name: string
-  kind: 'merged' | 'undone'
-  reason: string
-  lastVersion: number
-  archivedAt: number
-  sourceRunId: string | null
-}
-
-export interface MergeHistoryData {
-  items: MergeHistoryItem[]
-}
-
-/** Result of `merge.decision` (approve/reject) or `merge cancel` (route/command friendly, no throws for expected refusals). */
-export interface MergeDecisionResult {
-  ok: boolean
-  message: string
-  code?: string
-  txId?: string
-  runId?: string
 }
 
 /** Result of undoing one merge transaction (whole-tx undo through HistoryService's `undo` handler). */
@@ -167,7 +91,7 @@ function blankRow(id: string, proposal: ProposalView, expired: boolean): MergeRo
     summary: expired ? 'expired merge plan' : 'merge plan',
     rationale: '',
     createdAt: proposal.createdAt,
-    expiresAt: null,
+    expiresAt: (proposal as { expiresAt?: number | null }).expiresAt ?? null,
     expired,
     failure: null,
     reason: expired ? (proposal.reason ?? 'ttl_expired') : null,
@@ -196,7 +120,7 @@ function rowFromProposal(proposal: ProposalView, expired: boolean): MergeRow {
     rationale: meta.rationale,
     ...(meta.confidence === undefined ? {} : { confidence: meta.confidence }),
     createdAt: proposal.createdAt,
-    expiresAt: null,
+    expiresAt: (proposal as { expiresAt?: number | null }).expiresAt ?? null,
     expired,
     failure: null,
     reason: expired ? (proposal.reason ?? 'ttl_expired') : null,
@@ -206,7 +130,7 @@ function rowFromProposal(proposal: ProposalView, expired: boolean): MergeRow {
 }
 
 function mergeProposals(reader: Pick<HomeReader, 'listProposals'>): ProposalView[] {
-  return reader.listProposals({ limit: 500 }).filter((proposal) => proposal.kind === 'merge')
+  return reader.listProposals({ kind: 'merge', limit: 1_000_000 })
 }
 
 function countsOf(active: readonly MergeRow[]): MergeCounts {

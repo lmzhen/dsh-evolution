@@ -15,9 +15,10 @@ export class OpError extends Error {
   }
 }
 export const KNOWN_API_CODES: ReadonlySet<string> = new Set([...API_ERROR_CODES, ...ERROR_CODES, 'NOT_FOUND'])
+export const mapServiceCode = (code: string | undefined): ContractErrorCode => (code === undefined || code === '' ? 'BAD_REQUEST' : KNOWN_API_CODES.has(code) ? code : 'VALIDATION_FAILED') as ContractErrorCode
 export function toErrorBody(error: unknown): ApiErrorBody {
   if (error instanceof OpError) return { code: error.code, params: error.params }
-  if (isEvolutionError(error)) return error.code === 'PLAN_INVALID' && error.params.reason === 'merge-bad-query' ? { code: 'BAD_REQUEST', params: error.params } : { code: error.code, params: error.params }
+  if (isEvolutionError(error)) return error.code === 'PLAN_INVALID' && error.params.reason === 'merge-bad-query' ? { code: 'BAD_REQUEST', params: error.params } : { code: error.code as ContractErrorCode, params: error.params }
   return { code: 'INTERNAL_ERROR', params: { detail: error instanceof Error ? error.message : String(error) } }
 }
 async function run<T>(fn: () => Promise<T> | T): Promise<OpOutcome<T>> {
@@ -68,7 +69,8 @@ function reqEnum<T extends string>(params: Record<string, unknown>, field: strin
 
 /* Shared helpers for commands + routes. */
 export function approvalTtlOf(deps: ApiDeps): number {
-  const raw = deps.config.get<unknown>('evolution-approval.pendingTtlMs')
+  const canonical = deps.config.get<unknown>('approval.pendingTtlMs')
+  const raw = canonical !== undefined ? canonical : deps.config.get<unknown>('evolution-approval.pendingTtlMs')
   return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0
 }
 export function approvalGateOn(deps: ApiDeps): boolean {
@@ -93,6 +95,3 @@ function toJsonValue(value: unknown): JsonValue {
 }
 
 export { bad, optString, reqString, reqName, optInt, optBool, optEnum, reqEnum, applyOrPropose, toJsonValue, run }
-
-
-

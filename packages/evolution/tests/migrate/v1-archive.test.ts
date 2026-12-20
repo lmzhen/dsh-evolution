@@ -39,8 +39,9 @@ test('V1 migration picks the newest archive group and converts legacy .archive-*
     assert.equal(result.report.counts.archive, 1)
     const entries = vault.headCommit()!.manifest.entries
     assert.equal(entries.some((entry) => entry.path.includes('.archive-')), false)
-    const doc = entries.find((entry) => entry.path === 'archive/demo/SKILL.md')
+    const doc = entries.find((entry) => entry.path === 'archive/demo-20260101/SKILL.md')
     assert.ok(doc)
+    assert.equal(doc.attrs?.archiveName, 'demo')
     assert.equal(doc.attrs?.archivedAt, Date.parse('2026-01-01T00:00:00.000Z'))
     assert.equal(doc.attrs?.archiveReason, 'newer reason')
     assert.equal(doc.attrs?.pinned, true)

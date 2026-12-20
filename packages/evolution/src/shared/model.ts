@@ -150,6 +150,7 @@ export interface Snapshot {
 
 export interface ReadEvidence {
   readonly actor: string
+  readonly resource: string
   readonly blob: string
   readonly via: string
   readonly at: number

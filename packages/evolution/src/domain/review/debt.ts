@@ -12,7 +12,6 @@ import {
   hasDebt,
   noticeAfter,
   markCompletion as markCompletionBook,
-  markDueWarned as markDueWarnedBook,
   mergeDue as mergeDueBook,
   consumeDue,
   rollbackCompletion as rollbackCompletionBook,
@@ -55,10 +54,6 @@ export class DebtBookStore {
     return this.update(sessionId, (current) => consumeDue(current, taken))
   }
 
-  markDueWarned(sessionId: string): DebtBook {
-    return this.update(sessionId, markDueWarnedBook)
-  }
-
   settleNotice(sessionId: string): DebtBook {
     return this.update(sessionId, (current) => setNotice(current, undefined))
   }
@@ -75,10 +70,6 @@ export class DebtBookStore {
       return setNotice(current, result.notice)
     })
     return { book, settled }
-  }
-
-  adoptNotice(sessionId: string, notice: DebtBook['notice']): DebtBook {
-    return this.update(sessionId, (current) => setNotice(current, notice))
   }
 
   markCompletion(sessionId: string): DebtBook {

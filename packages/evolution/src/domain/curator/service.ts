@@ -13,6 +13,7 @@
  */
 import { isEvolutionError } from '../../shared/errors.ts'
 import type { Actor } from '../../kernel/plan.ts'
+import type { CuratorStatusData } from '../../shared/contract.ts'
 import type { DomainHost } from '../policy/ports.ts'
 import { ArchiveService } from '../skills/archive-service.ts'
 import { isSkillName } from '../skills/skill-identity.ts'
@@ -59,6 +60,7 @@ export interface CuratorRunOptions {
 
 export interface CuratorRunResult {
   ok: boolean
+  code?: string
   runId?: string
   skipped?: string
   dryRun?: boolean
@@ -74,9 +76,7 @@ export interface CuratorRunResult {
   message: string
 }
 
-export interface CuratorStatus extends CuratorStateRecord {
-  runs: Array<{ runId: string; status: string; at: number; result: Record<string, unknown> | null }>
-}
+export type CuratorStatus = CuratorStatusData
 
 export interface CuratorConsolidateResult {
   ok: boolean
@@ -244,10 +244,11 @@ export class CuratorService {
 
   /** Pause/resume automatic passes (a manual `run({ignoreGates:true})` still runs; old `setPaused`). */
   async pause(paused: boolean, actor: Actor = { type: 'user' }): Promise<{ ok: boolean; state: CuratorStateRecord; message: string; persisted: boolean }> {
-    const { state } = this.#stateRecord()
-    const next: CuratorStateRecord = { ...state, paused }
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const prev = this.#host.home.read((reader) => reader.getMeta('curator.state'))
+      let latest: CuratorStateRecord
+      try { latest = prev === null ? emptyCuratorState() : normalizeCuratorState(JSON.parse(prev)) } catch { latest = emptyCuratorState() }
+      const next: CuratorStateRecord = { ...latest, paused }
       try {
         await this.#host.home.state({
           kind: 'curator.state',
@@ -368,6 +369,9 @@ export class CuratorService {
     const gate = await this.#enterRun(options, settings, now, persisted)
     if ('skipped' in gate) return gate.skipped
     const { runId, owner, actor, origin, dryRun } = gate.entered
+    const leaseTimer = setInterval(() => { void this.#host.home.run.heartbeat(runId, owner, RUN_TTL_MS).catch(() => undefined) }, Math.max(1_000, Math.floor(RUN_TTL_MS / 3)))
+    leaseTimer.unref?.()
+    try {
     const scan = this.scan()
     let llm: CuratorReport['llm']
     let archiveCandidates = scan.archiveCandidates
@@ -386,11 +390,13 @@ export class CuratorService {
     }
     let pass: Awaited<ReturnType<typeof runCuratorPass>>
     try {
-      pass = await runCuratorPass({ host: this.#host, archive: this.#archive, actor, origin, dryRun, runId, startedAt: now, scan, archiveCandidates, nominations, persisted, now: this.#now, ...(llm === undefined ? {} : { llm }) })
+      pass = await runCuratorPass({ host: this.#host, archive: this.#archive, actor, origin, dryRun, runId, startedAt: now, scan, archiveCandidates, nominations, persisted, now: this.#now, ...(llm === undefined ? {} : { llm }),
+        assertLease: async () => { const view = this.#host.home.run.get(runId); if (view?.status !== 'running' || !(await this.#host.home.run.heartbeat(runId, owner, RUN_TTL_MS))) throw new Error('RUN_NOT_ACTIVE: curator lease lost') } })
     } catch (error) {
-      const reason = errorReason(error).reason
+      const failure = errorReason(error)
+      const reason = failure.reason
       await this.#host.home.run.finish(runId, owner, 'failed', { status: 'failed', at: this.#now(), error: reason })
-      return { ok: false, runId, dryRun, stale: [...scan.staleCandidates], archived: [], pending: [], consolidated: [], failed: [{ name: '(run)', reason }], message: `curator 运行失败：${reason}` }
+      return { ok: false, code: failure.code ?? 'PLAN_INVALID', runId, dryRun, stale: [...scan.staleCandidates], archived: [], pending: [], consolidated: [], failed: [{ name: '(run)', reason }], message: `curator 运行失败：${reason}` }
     }
     const runStatus: 'succeeded' = 'succeeded'
     await this.#host.home.run.finish(runId, owner, runStatus, {
@@ -420,6 +426,7 @@ export class CuratorService {
       ...(llm === undefined ? {} : { llm }),
       message,
     }
+    } finally { clearInterval(leaseTimer) }
   }
 
   #skipped(skipped: string, message: string): CuratorRunResult { return { ok: true, skipped, stale: [], archived: [], pending: [], consolidated: [], failed: [], message } }

@@ -23,7 +23,7 @@ import * as reviewRow from '../../src/rows/review.ts'
 import * as skillAuthoringRow from '../../src/rows/skill-authoring.ts'
 import { DEFAULT_ENTRY_PREVIEW_CHARS, DEFAULT_MEMORY_PROVIDER_NAME, readEntryPreviewChars, readMemoryProvider } from '../../src/rows/memory.ts'
 import { liveConfigPort } from '../../src/rows/row-kit.ts'
-import { PARAM_CARDS, effectiveValue, isOverridden } from '../../src/client/settings/params.ts'
+import { PARAM_CARDS, effectiveValue, invalidReason, isOverridden } from '../../src/client/settings/params.ts'
 import { ROWS } from '../../src/shared/capabilities.ts'
 import { createConfigPort } from '../../src/domain/policy/ports.ts'
 import {
@@ -217,7 +217,6 @@ test('E3 schema defaults equal the domain reader defaults', () => {
   assert.equal(maintenanceDefaults.maintainHandoffOnSettle, E3_DEFAULTS.maintenance.maintainHandoffOnSettle)
   assert.equal(maintenanceDefaults.maintainCooldownMs, SCHEMAS.maintenance.dict.maintainCooldownMs.meta.default)
   assert.equal(maintenanceDefaults.maintainTimeoutMs, SCHEMAS.maintenance.dict.maintainTimeoutMs.meta.default)
-  assert.equal(maintenanceDefaults.probeTimeoutMs, SCHEMAS.maintenance.dict.probeTimeoutMs.meta.default)
   // skill-authoring: write-shared defaults and confirm defaults.
   for (const key of ['skillContentChars', 'maxSkillFileBytes', 'maxSkillNameLength', 'maxDescriptionLength', 'descriptionStrict', 'supportFileCharPolicy', 'skillWriteConfirm', 'skillWriteConfirmTimeoutSeconds'] as const) {
     assert.equal(E3_DEFAULTS['skill-authoring'][key], WRITE_CONFIG_DEFAULTS[`skill-authoring.${key}`], `skill-authoring.${key}`)
@@ -440,11 +439,10 @@ test('schema accepts nested deployment config, legacy aliases and unknown keys w
   assert.equal(merge.mergeRunTimeoutMinutes.get(), 30)
   assert.equal(merge.mergePairTimeoutMinutes, 9)
 
-  const maintenance = maintenanceConfig({ maintainHandoffOnSettle: true, maintainCooldownMs: 1, maintainTimeoutMs: 2, probeTimeoutMs: 3 })
+  const maintenance = maintenanceConfig({ maintainHandoffOnSettle: true, maintainCooldownMs: 1, maintainTimeoutMs: 2 })
   assert.equal(maintenance.maintainHandoffOnSettle.get(), true)
   assert.equal(maintenance.maintainCooldownMs, 1)
   assert.equal(maintenance.maintainTimeoutMs, 2)
-  assert.equal(maintenance.probeTimeoutMs, 3)
 })
 
 test('settings-page projection reads plain E3 values; overrides are user-layer presence', () => {
@@ -479,7 +477,7 @@ test('liveConfigPort + createConfigPort feed live row config to domain readers u
   const entries = [
     { options: { id: 'evolution-approval', config: { enabled: true, stageForeground: false, pendingTtlMs: 5_000, approvalConfirm: 'ask' } } },
     { options: { id: 'merge', config: { mergeApproval: true, mergeSkippedTtlDays: 7, mergeRunTimeoutMinutes: 30, mergePairTimeoutMinutes: 9 } } },
-    { options: { id: 'maintenance', config: { maintainHandoffOnSettle: true, maintainCooldownMs: 123, maintainTimeoutMs: 456, probeTimeoutMs: 789 } } },
+    { options: { id: 'maintenance', config: { maintainHandoffOnSettle: true, maintainCooldownMs: 123, maintainTimeoutMs: 456 } } },
     { options: { id: 'curator', config: {
       enabled: false, autoStart: false, curatorIntervalHours: 12, staleAfterDays: 5, archiveAfterDays: 60, qualityWarnStaleAfterDays: 6,
       minIdleHours: 0, minIdleFailOpen: false, llmReview: true, curatorReviewMaxTokens: 100, curatorReviewTimeoutMs: 200,
@@ -533,7 +531,7 @@ test('liveConfigPort + createConfigPort feed live row config to domain readers u
 
   // merge + maintenance.
   assert.deepEqual(readMergeConfig(port), { approval: true, skippedTtlDays: 7, runTimeoutMinutes: 30, pairTimeoutMinutes: 9 })
-  assert.deepEqual(readMaintenanceSettings(port), { maintainCooldownMs: 123, maintainTimeoutMs: 456, probeTimeoutMs: 789, maintainHandoffOnSettle: true })
+  assert.deepEqual(readMaintenanceSettings(port), { maintainCooldownMs: 123, maintainTimeoutMs: 456, maintainHandoffOnSettle: true })
 
   // curator: live settings + protected-name effective source (`curator.*`, not the `skills.*` alias).
   const curator = readCuratorSettings(port)
@@ -570,7 +568,7 @@ test('liveConfigPort + createConfigPort feed live row config to domain readers u
   assert.equal(review.skillReviewCompletionMinToolCalls, 7)
   assert.equal(review.reviewWakeInject, false)
     assert.equal(review.reviewNotice, 'off')
-  assert.equal(review.sessionScoped, true)
+  assert.equal(review.sessionScoped, undefined)
   // Substantive thresholds are deployment constants in the 1.0 service (not read from row config).
   assert.equal(review.substantiveMinToolCalls, REVIEW_DEFAULTS.substantiveMinToolCalls)
   assert.equal(review.substantiveMinUserChars, REVIEW_DEFAULTS.substantiveMinUserChars)
@@ -616,4 +614,34 @@ test('reviewNotice accepts legacy boolean config and maps it to all/off', () => 
   assert.equal(resolveReviewSettings(createConfigPort({ review: { reviewNotice: false } })).reviewNotice, 'off')
   assert.equal(resolveReviewSettings(createConfigPort({ review: { reviewNotice: 'errors' } })).reviewNotice, 'errors')
   assert.equal(resolveReviewSettings(createConfigPort({ review: { reviewNotice: 'bogus' } })).reviewNotice, 'errors')
+  const noticeField = PARAM_CARDS.flatMap(card => card.fields).find(field => field.key === 'reviewNotice')
+  assert.ok(noticeField)
+  assert.equal(effectiveValue({ value: { reviewNotice: true } }, noticeField), 'all')
+  assert.equal(effectiveValue({ base: { reviewNotice: false } }, noticeField), 'off')
+  assert.equal(effectiveValue({ value: { reviewNotice: 'errors' } }, noticeField), 'errors')
+  const confirmField = PARAM_CARDS.flatMap(card => card.fields).find(field => field.key === 'approvalConfirm')
+  assert.ok(confirmField)
+  assert.equal(effectiveValue({ value: { approvalConfirm: 'timeout' } }, confirmField), 'ask')
+  assert.equal(effectiveValue({ value: { approvalConfirm: 'auto' } }, confirmField), 'auto')
+  assert.equal(effectiveValue({ base: { approvalConfirm: 'ask' } }, confirmField), 'ask')
+  const staleField = PARAM_CARDS.flatMap(card => card.fields).find(field => field.key === 'staleAfterDays')
+  const archiveField = PARAM_CARDS.flatMap(card => card.fields).find(field => field.key === 'archiveAfterDays')
+  assert.ok(staleField && archiveField)
+  const reasonT = ((key: string) => key) as never
+  assert.equal(invalidReason('en', reasonT, staleField, '100', '40', archiveField), 'settings.invalidAtLeast')
+  assert.equal(invalidReason('en', reasonT, archiveField, '40', '100', staleField), 'settings.invalidAtLeast')
+  assert.equal(invalidReason('en', reasonT, staleField, '40', '100', archiveField), null)
+  assert.equal(invalidReason('en', reasonT, staleField, '', '40', archiveField), null)
+  const numericField = (key: string) => {
+    const found = PARAM_CARDS.flatMap(card => card.fields).find(field => field.key === key)
+    assert.ok(found, key)
+    return found
+  }
+  assert.notEqual(invalidReason('en', reasonT, numericField('pendingTtlMs'), '-1', undefined, undefined), null)
+  assert.equal(invalidReason('en', reasonT, numericField('pendingTtlMs'), '0', undefined, undefined), null)
+  assert.notEqual(invalidReason('en', reasonT, numericField('reviewSkillInterval'), '0', undefined, undefined), null)
+  assert.notEqual(invalidReason('en', reasonT, numericField('curatorReviewTimeoutMs'), '2147483648', undefined, undefined), null)
+  assert.equal(invalidReason('en', reasonT, numericField('curatorReviewTimeoutMs'), '2147483647', undefined, undefined), null)
+  assert.equal(invalidReason('en', reasonT, numericField('memoryChars'), '1', undefined, undefined), null)
+  assert.equal(invalidReason('en', reasonT, numericField('healthStampDensityPerKb'), '1.5', undefined, undefined), null)
 })

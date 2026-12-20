@@ -35,11 +35,16 @@ export function apply(ctx: RowContext): void {
   const skill = new SkillService(domain)
   const usage = new UsageService(domain)
   const archive = new ArchiveService(domain)
-  const model = createCuratorModelPort(host.config, ctx.get('llm'))
-  const service = new CuratorService(domain, { skill, usage, archive, ...(model === undefined ? {} : { model }) })
+  const model = {
+    complete(input: { prompt: string; maxTokens: number; timeoutMs: number; signal?: AbortSignal }) {
+      const live = createCuratorModelPort(host.config, ctx.get('llm'))
+      return live === undefined ? Promise.reject(new Error('curator model unavailable: no live llm service')) : live.complete(input)
+    },
+  }
+  const service = new CuratorService(domain, { skill, usage, archive, model })
   ctx.provide('evolutionCurator', service)
   const subagent = createPlatformSubagentJobPort((name) => ctx.get(name))
-  const jobs = subagent === undefined ? undefined : new JobManager({ subagent, ...(host.jobStore === undefined ? {} : { store: host.jobStore }) })
+  const jobs = new JobManager({ subagent, ...(host.jobStore === undefined ? {} : { store: host.jobStore }) })
   ctx.provide('evolutionCuratorJobs', {
     runNominate: async (skillIds: readonly string[], opts: SessionJobOptions): Promise<{ readonly ok: true; readonly text: string } | { readonly ok: false; readonly code: string; readonly params: Record<string, unknown> }> => {
       const outcome = await runSessionJob(jobs, 'curator.nominate', { skillIds }, opts)

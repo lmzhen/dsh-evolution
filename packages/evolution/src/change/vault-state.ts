@@ -23,13 +23,9 @@ export interface LegacyStatePlan {
   readonly artifacts?: ReadonlyArray<{ readonly id?: string; readonly kind: string; readonly content: { readonly text: string } | { readonly bytesBase64: string }; readonly meta?: unknown }>
   readonly dedupeKey?: string
   readonly runId?: string | null
+  readonly finishRun?: { readonly runId: string; readonly status: 'succeeded' | 'failed' | 'cancelled' | 'interrupted'; readonly result?: Record<string, unknown>; readonly owner?: { readonly instanceId: string; readonly pid: number } }
 }
 export interface LegacyStateReceipt { txId: string; rev: number; class: 'B'; kind: string; events: readonly LegacyStateEvent[]; artifactIds: string[]; deduped: boolean }
-export interface LegacyStateReader {
-  getMeta(key: string): string | null
-  getUsage(query?: { prefix?: string }): Array<Record<string, unknown>>
-  getArtifact(id: string): Record<string, unknown> | null
-}
 
 function plain(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -67,6 +63,7 @@ interface NormalizedState {
   artifacts: Array<{ id?: string; kind: string; hash: string; bytes: Uint8Array; meta: unknown }>
   dedupeKey: string | null
   runId: string | null
+  finishRun?: LegacyStatePlan['finishRun']
 }
 
 function normalizeEvents(raw: unknown): LegacyStateEvent[] {
@@ -162,26 +159,35 @@ function normalizeState(input: unknown): NormalizedState {
   let sizeText: string
   try { sizeText = JSON.stringify(input) } catch { throw invalid('not-serializable') }
   if (byteLength(sizeText) > LIMITS.maxPlanBytes) throw new LegacyError('PLAN_TOO_LARGE', { field: 'state-plan' })
+  let finishRun: LegacyStatePlan['finishRun']
+  if (input.finishRun !== undefined) {
+    const raw = input.finishRun
+    if (!plain(raw) || typeof raw.runId !== 'string' || !['succeeded', 'failed', 'cancelled', 'interrupted'].includes(raw.status as string) || (raw.result !== undefined && !plain(raw.result))) throw invalid('finish-run')
+    const owner = raw.owner
+    if (owner !== undefined && (!plain(owner) || typeof owner.instanceId !== 'string' || typeof owner.pid !== 'number')) throw invalid('finish-run-owner')
+    finishRun = { runId: raw.runId, status: raw.status as 'succeeded' | 'failed' | 'cancelled' | 'interrupted', ...(raw.result === undefined ? {} : { result: raw.result as Record<string, unknown> }), ...(owner === undefined ? {} : { owner: owner as { instanceId: string; pid: number } }) }
+  }
   return {
     kind: input.kind, actor, events, meta, usage, artifacts,
     dedupeKey: typeof input.dedupeKey === 'string' ? input.dedupeKey : null,
     runId: typeof input.runId === 'string' ? input.runId : null,
+    ...(finishRun === undefined ? {} : { finishRun }),
   }
 }
 
 interface EventOut { kind: string; payload: Record<string, unknown> }
 
 export async function applyLegacyState(
-  vault: Vault, input: LegacyStatePlan, read: <T>(fn: (reader: LegacyStateReader) => T) => T,
+  vault: Vault, input: LegacyStatePlan,
 ): Promise<LegacyStateReceipt> {
   const plan = normalizeState(input)
   const actor = e2Actor(plan.actor.type, plan.actor.id)
   const now = vault.io.now()
   const dedupeMetaKey = plan.dedupeKey === null ? null : `state.dedupe.${sha256Hex(plan.dedupeKey)}`
-  return vault.withHomeLock(async () => {
+  return vault.withHomeLock(async () => vault.db.runTransaction(() => {
     if (plan.runId !== null && vault.db.getRun(plan.runId) === null) throw new LegacyError('RUN_NOT_FOUND', { runId: plan.runId })
     if (dedupeMetaKey !== null) {
-      const existing = read((reader) => reader.getMeta(dedupeMetaKey))
+      const existing = vault.db.getProjectedMeta(dedupeMetaKey)
       if (existing !== null) {
         try {
           const parsed = JSON.parse(existing) as { txId?: unknown; rev?: unknown; artifactIds?: unknown }
@@ -191,16 +197,16 @@ export async function applyLegacyState(
         } catch { /* corrupt dedupe record is overwritten */ }
       }
     }
-    const rev = vault.eventSeq() + 1
+    const rev = vault.db.nextRevision()
     const txId = `tx_b_${now.toString(36)}_${rev.toString(36)}`
     const out: EventOut[] = []
     for (const op of plan.meta) {
-      const current = read((reader) => reader.getMeta(op.key))
+      const current = vault.db.getProjectedMeta(op.key)
       if (Object.hasOwn(op, 'expect') && current !== op.expect) throw new LegacyError('STALE', { key: op.key, expected: op.expect, actual: current, reason: 'meta-cas' })
       out.push({ kind: 'meta.recorded', payload: { key: op.key, value: op.value } })
     }
     for (const op of plan.usage) {
-      const existing = read((reader) => reader.getUsage({ prefix: op.key }).find((row) => row.key === op.key && row.window === op.window) ?? null)
+      const existing = vault.db.listUsageState(op.key).find((row) => row.key === op.key && row.window === op.window) ?? null
       const currentRev = existing !== null && typeof existing.updatedRev === 'number' ? existing.updatedRev : null
       if (Object.hasOwn(op, 'expectRev') && currentRev !== op.expectRev) throw new LegacyError('STALE', { key: op.key, window: op.window, expected: op.expectRev, actual: currentRev, reason: 'usage-cas' })
       const count = op.count !== undefined ? op.count : existing !== null && typeof existing.count === 'number' ? existing.count : 0
@@ -210,7 +216,7 @@ export async function applyLegacyState(
     const artifactIds: string[] = []
     for (const [index, op] of plan.artifacts.entries()) {
       const id = op.id ?? `art_${now.toString(36)}_${rev.toString(36)}_${index}`
-      const existing = read((reader) => reader.getArtifact(id))
+      const existing = vault.db.getArtifactState(id)
       if (existing !== null) {
         if (existing.kind !== op.kind || existing.contentHash !== op.hash) throw invalid('artifact-conflict', { id })
         artifactIds.push(id)
@@ -223,10 +229,24 @@ export async function applyLegacyState(
     }
     for (const event of legacyEventsToE2(plan.events)) out.push(event)
     if (dedupeMetaKey !== null) out.push({ kind: 'meta.recorded', payload: { key: dedupeMetaKey, value: JSON.stringify({ txId, rev, artifactIds }) } })
-    vault.db.runTransaction(() => {
-      for (const event of out) vault.db.appendEvent(event.kind, actor, event.payload, undefined, now)
-      vault.db.appendEvent('legacy.state.tx', actor, { txId, kind: plan.kind, actor: plan.actor, at: now, rev, runId: plan.runId, result: {} }, undefined, now)
-    })
-    return { txId, rev: vault.headSeq(), class: 'B' as const, kind: plan.kind, events: plan.events, artifactIds, deduped: false }
-  })
+    const finish = plan.finishRun
+    if (finish !== undefined) {
+      const record = vault.db.getRun(finish.runId)
+      if (record === null) throw new LegacyError('RUN_NOT_FOUND', { runId: finish.runId })
+      if (record.status !== 'running') throw new LegacyError('RUN_NOT_ACTIVE', { runId: finish.runId, status: record.status })
+      if (finish.owner !== undefined) {
+        const input = plain(record.input) ? record.input : {}
+        if (input.ownerInstance !== finish.owner.instanceId || input.ownerPid !== finish.owner.pid) throw new LegacyError('RUN_NOT_ACTIVE', { runId: finish.runId, reason: 'owner-mismatch' })
+      }
+    }
+    for (const event of out) vault.db.appendEvent(event.kind, actor, event.payload, undefined, now)
+    vault.db.appendEvent('legacy.state.tx', actor, { txId, kind: plan.kind, actor: plan.actor, at: now, rev, runId: plan.runId, result: {} }, undefined, now, rev)
+    if (finish !== undefined) {
+      vault.db.updateRun(finish.runId, { status: finish.status, finishedAt: now, ...(finish.result === undefined ? {} : { result: finish.result }) })
+      const payload: Record<string, unknown> = { runId: finish.runId, kind: vault.db.getRun(finish.runId)?.kind, status: finish.status }
+      for (const key of ['txId', 'proposalId', 'reportId', 'error', 'command', 'progress', 'parentRunId']) if (finish.result?.[key] !== undefined) payload[key] = finish.result[key]
+      vault.db.appendEvent('run.finished', { kind: 'system' }, payload)
+    }
+    return { txId, rev, class: 'B' as const, kind: plan.kind, events: plan.events, artifactIds, deduped: false }
+  }))
 }

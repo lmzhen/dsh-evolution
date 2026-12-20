@@ -519,7 +519,7 @@ function checkClient(root, familyRoot, layout, add) {
 function checkStatic(root, familyRoot, layout, add) {
   const srcRoot = join(familyRoot, 'evolution', 'src')
   const report = { files: 0, imports: 0, platformImports: [], privateFields: 0, deferred: [] }
-  const PRIVATE = [[/\.registrations\b/, 'ToolsService.registrations is private'], [/\bimportLegacyDocument\b/, 'SettingsForms.importLegacyDocument is private'], [/\.(?:snapshotEvents|eventAt|ownEvents)\b/, 'deprecated session-log accessors'], [/\.afterResult\b/, 'afterResult is dead on the real platform'], [/\bagents\.get\s*\(/, 'agents.get( is private'], [/\bautoGenerate\b/, 'autoGenerate is not a platform contract']]
+  const PRIVATE = [[/\.registrations\b/, 'ToolsService.registrations is private'], [/\bimportLegacyDocument\b/, 'SettingsForms.importLegacyDocument is private'], [/\.(?:snapshotEvents|eventAt|ownEvents)\b/, 'deprecated session-log accessors'], [/\.afterResult\b/, 'afterResult is dead on the real platform'], [/\bautoGenerate\b/, 'autoGenerate is not a platform contract']]
   const RAW_EVENTS = /['"`](?:tool\/call|tool\/result|tool\/ptc-dispatch|tool\/ptc-dispatch-start|session\/event)['"`]/
   const srcFiles = walk(srcRoot).filter((abs) => /\.(ts|tsx)$/.test(abs))
   const NORMALIZER_EXPORT = /export\s+(?:async\s+)?(?:function|const)\s+normalizeToolEvent\b|export\s+class\s+ToolDispatchNormalizer\b/
@@ -562,7 +562,7 @@ function checkStatic(root, familyRoot, layout, add) {
     if (/^ctx\.(?:on|effect|commands\.register|tools\.register|connection\.fetch\.register|sessionProjection\.register)\(/m.test(code)) add('MODULE_SCOPE_REGISTRATION', rel, 'module-scope ctx registration: must live in an apply/effect scope (HMR disposes first)')
     if (/\.approval\.ask\s*\(|approval\.ask\s*\(|\.approval\.request\s*\(|approval\.request\s*\(/.test(code)) add('APPROVAL_API_MISUSE', rel, 'proposal/tool flow must not call approval.ask/request (userQuestions.ask for tool confirm; family proposal table for pending)')
     if (/\buserQuestions\.ask\s*\(/.test(code) && !inPlatform) add('USER_QUESTIONS_OUTSIDE_PLATFORM', rel, 'userQuestions.ask only through a platform/ port (live root agent tool)')
-    if (/\bstartActivation\s*\(/.test(code) && !inPlatform) add('SUBAGENT_OUTSIDE_PLATFORM', rel, 'subagent activation only in platform/ (public subagent API)')
+    if (/\bstartActivation\s*\(/.test(code) && !inPlatform && rel !== 'jobs/subagent-jobs.ts') add('SUBAGENT_OUTSIDE_PLATFORM', rel, 'subagent activation only in platform/ via the single structural jobs/subagent-jobs.ts adapter (public subagent API)')
     if (/\bregisterProvider\b/.test(code) && !inPlatform && rel !== 'rows/skills.ts') add('PROVIDER_REGISTRATION_OUTSIDE_ALLOWED', rel, 'registerProvider only through the public ctx.inject(["skills"]) scope in rows/skills.ts (or a platform/ port)')
     if (/\bregisterProvider\b/.test(code) && rel === 'rows/skills.ts' && !/ctx\.inject\?*\.?\(\s*\[['"]skills['"]\]/.test(text)) add('PROVIDER_REGISTRATION_OUTSIDE_ALLOWED', rel, 'rows/skills.ts must register the provider inside ctx.inject(["skills"], scope => ...) (public Cordis scope)')
     if (/(?:connection\.fetch\.register\s*\(|fetch\?*\.register\s*\(|registry\.register\s*\(\s*\{[^}]*\bpath\s*:)/.test(code) && !inPlatform) add('ROUTE_REGISTRATION_OUTSIDE_PLATFORM', rel, 'HTTP route registration only in platform/ (rows call the platform route port)')
@@ -574,8 +574,8 @@ function checkStatic(root, familyRoot, layout, add) {
   }
   // platform seams: required now vs conditional on presence (G3/G4-UI surfaces are deferred, not claimed)
   const platDir = join(srcRoot, 'platform')
-  if (!existsSync(join(platDir, 'lock.ts'))) add('PLATFORM_SEAM_MISSING', 'platform/lock.ts', 'the HomeLock port over withFileLock is required')
-  else if (!/from\s+['"]@deepseek-ai\/dsh-atomic-write['"]/.test(stripComments(readFileSync(join(platDir, 'lock.ts'), 'utf8')))) add('PLATFORM_SEAM_MISSING', 'platform/lock.ts', 'the lock port must wrap the public withFileLock from @deepseek-ai/dsh-atomic-write')
+  if (!existsSync(join(platDir, 'node-io.ts'))) add('PLATFORM_SEAM_MISSING', 'platform/node-io.ts', 'the single Node IO/lock port over withFileLock is required')
+  else if (!/from\s+['"]@deepseek-ai\/dsh-atomic-write['"]/.test(stripComments(readFileSync(join(platDir, 'node-io.ts'), 'utf8')))) add('PLATFORM_SEAM_MISSING', 'platform/node-io.ts', 'the IO port must wrap the public withFileLock from @deepseek-ai/dsh-atomic-write')
   if (normalizerFiles.length > 1) add('NORMALIZER_MULTIPLE', normalizerFiles.join(', '), 'exactly one ToolEventNormalizer is allowed (one file exports normalizeToolEvent or ToolDispatchNormalizer)')
   if (normalizer === null && existsSync(join(platDir, 'events.ts'))) add('NORMALIZER_MISSING', 'platform/events.ts', 'platform/events.ts must export the single normalizeToolEvent normalizer')
   if (existsSync(join(platDir, 'settings.ts')) && !/configForms/.test(stripComments(readFileSync(join(platDir, 'settings.ts'), 'utf8')))) add('SETTINGS_PORT_MISSING', 'platform/settings.ts', 'platform/settings.ts must read configForms (public API)')

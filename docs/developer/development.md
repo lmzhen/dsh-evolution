@@ -16,7 +16,7 @@ Set-Location <overlay>
 node packages/evolution/scripts/build-lib.mjs --root <overlay>
 ```
 
-生成物由 `node packages/scripts/gen.mjs` 生成（3×8 locale + 2 bundle patch + `gen-registry.json`）；`gen.mjs --check` 校验 freshness。G03 通过 `verify-generated` 检查。
+生成物由 `node packages/scripts/gen.mjs` 生成（3×8 插件页 `meta.title` / `meta.description` locale + 2 bundle patch + `gen-registry.json`）；`gen.mjs --check` 校验这些产物 freshness，G03 通过 `verify-generated` 检查。**这些 locale JSON 只是插件页元数据，不是 UI 运行时词典**：`src/client/i18n/catalog.*.ts` 与 `src/client/settings/param-copy.ts` 是仓库内受评审的手写 TypeScript 单一真源，不由 `gen.mjs` 生成/校验，而由 `tests/client/settings.test.ts` 的 E3 字段、八语键集合与目录一致性测试保证；修改参数文案时直接改目录并运行客户端测试。
 
 ## 测试与门禁
 

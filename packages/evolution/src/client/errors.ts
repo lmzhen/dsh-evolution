@@ -87,7 +87,6 @@ export const ERROR_CATEGORY: Readonly<Record<ErrorCode, ErrorCategory>> = {
   SKILL_CONFIRM_TIMED_OUT: 'cancelled',
   EXTRACT_OWNER_GAP: 'invalid',
   EXTRACT_TARGET_MISSING: 'invalid',
-  EXTRACT_EXTERNAL_UNSAFE: 'invalid',
   SUPPORT_CHANGED: 'stale',
   ARCHIVE_MISSING: 'notFound',
   MEMORY_DRIFT: 'stale',

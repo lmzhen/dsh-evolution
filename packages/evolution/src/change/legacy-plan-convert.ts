@@ -191,16 +191,18 @@ export function convertLegacyPlan(plan: LegacyConvertiblePlan, baseEntries: read
     }
     const blob = raw.content?.hash ?? sha256Hex(bytes)
     const previous = target.get(mapped) ?? base.get(mapped)
+    const requestedMode = raw.mode ?? raw.content?.mode
+    if (requestedMode !== undefined && (!Number.isInteger(requestedMode) || requestedMode < 0 || requestedMode > 0o777)) return { error: 'plan-mode-invalid', path: raw.path }
     const opSkillId = typeof (raw as { skillId?: unknown }).skillId === 'string' ? (raw as { skillId: string }).skillId : null
     const attrs = mapped.startsWith('archive/') && opSkillId !== null && opSkillId !== mapped.split('/')[1]
       ? normalizeAttrs({ ...(previous?.attrs ?? {}), archiveName: opSkillId } as EntryAttrs)
       : previous?.attrs
-    target.set(mapped, makeEntry(mapped, blob, attrs, previous?.mode))
+    target.set(mapped, makeEntry(mapped, blob, attrs, requestedMode ?? previous?.mode))
   }
   const applyForSkill = (flags: ReadonlyMap<string, boolean>, prefix: string): void => {
     for (const [path, entry] of [...target]) {
       if (!path.startsWith(prefix)) continue
-      target.set(path, makeEntry(path, entry.blob, applyMarkers(entry.attrs, flags)))
+      target.set(path, makeEntry(path, entry.blob, applyMarkers(entry.attrs, flags), entry.mode))
     }
   }
   for (const [skillId, flags] of markerState) applyForSkill(flags, `skills/${skillId}/`)
@@ -217,7 +219,7 @@ export function convertLegacyPlan(plan: LegacyConvertiblePlan, baseEntries: read
     if (info.archivedAt !== undefined) attrs.archivedAt = info.archivedAt
     if (info.reason !== undefined) attrs.archiveReason = info.reason
     if (skillId !== dir) attrs.archiveName = skillId
-    target.set(docPath, makeEntry(docPath, doc.blob, normalizeAttrs(attrs as EntryAttrs)))
+    target.set(docPath, makeEntry(docPath, doc.blob, normalizeAttrs(attrs as EntryAttrs), doc.mode))
   }
   const restore = plain(plan.meta?.restore) ? plan.meta.restore : null
   if (restore !== null && typeof restore.skillId === 'string') {

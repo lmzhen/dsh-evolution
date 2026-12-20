@@ -16,6 +16,12 @@ import {
   type MemoryLimits, type MemoryOperation, type MemoryTarget, type LockedState,
 } from './memory-model.ts'
 
+function localDate(ms: number): string {
+  const date = new Date(ms)
+  const pad = (value: number): string => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
 export interface MemoryReadView {
   target: MemoryTarget
   file: string
@@ -158,7 +164,7 @@ export class MemoryService {
         const unit = tokenLimitFor(target, limits) !== undefined ? 'tokens' : 'chars'
         const usageText = limit > 0 ? ` [${Math.min(100, Math.floor((judged * 100) / limit))}% — ${judged}/${limit} ${unit}]` : ''
         parts.push(`## ${label} (${safe.length} entries)${usageText}${note}\n${body}`)
-        if (opts.actor !== undefined && view.state === 'canonical' && view.hash !== null && filtered === 0) {
+        if (opts.actor !== undefined && (view.state === 'canonical' || view.state === 'over-limit') && view.hash !== null && filtered === 0) {
           this.#home.evidence.record(opts.actor, memoryResource(view.file), view.hash, [view.path], 'memory.inject', this.#now())
         }
       } else if (entries.length > 0) {
@@ -178,7 +184,7 @@ export class MemoryService {
     const batch = applyMemoryBatch({
       raw: current.raw,
       operations: input.operations,
-      opts: { target: input.target, ...limits, date: new Date(now).toISOString().slice(0, 10) },
+      opts: { target: input.target, ...limits, date: localDate(now) },
       size: current.size,
     })
     if (!batch.ok) throw memoryErr(batch.code ?? 'PLAN_INVALID', { target: input.target, ...(batch.position === undefined ? {} : { position: batch.position }), limit: batch.limit })

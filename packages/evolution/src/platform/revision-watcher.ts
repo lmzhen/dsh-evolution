@@ -155,7 +155,16 @@ export class RevisionWatcher {
     if (this.#paused) this.#resetFailureState()
     this.#running = true
     this.#bindSubscription()
-    this.#armTimer()
+    if (this.#lastRev === null) {
+      try {
+        const rev = this.#contentRevision()
+        if (typeof rev !== 'number' || !Number.isFinite(rev)) throw new Error('contentRevision returned a non-finite value')
+        this.#lastRev = rev
+      } catch (error) {
+        this.#onFailure(error, this.#now())
+      }
+    }
+    if (!this.#paused) this.#armTimer()
   }
 
   /** Resume after a failure pause (or start when idle); resets the failure streak. */

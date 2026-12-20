@@ -18,6 +18,12 @@ const reviewData: ReviewViewData = {
   view: {
     enabled: true,
     mode: 'aux',
+    settings: {
+      reviewEnabled: true, reviewMode: 'aux', reviewMemoryInterval: 10, reviewSkillInterval: 10, reviewTimeoutMs: 300_000,
+      reviewMaxRounds: 12, reviewMaxToolCalls: 50, skillReviewTrigger: 'cadence', skillReviewCompletionMinToolCalls: 20,
+      reviewWakeInject: false, reviewNotice: 'errors', substantiveMinToolCalls: 3, substantiveMinUserChars: 200, substantiveMinAgentChars: 500,
+    },
+    state: { sessions: [], count: 0, persisted: true },
     lastRun: { runId: 'run1', status: 'succeeded', at: 1_700_000_000_000 },
     findings: [
       { area: 'threat', level: 'error', code: 'secret', skillId: 'demo', detail: 'looks like a key' },
@@ -46,24 +52,16 @@ test('adapters: review keeps findings, feedback, quality, warnings and the enabl
   assert.equal(view.generatedAt, 1_700_000_005_000)
 })
 
-test('adapters: review derives quality rows when the findings list lacks a quality area, and never invents state', () => {
-  const derived = normalizeReview({
-    feedback: [],
-    view: { quality: [{ skillId: 'demo', score: 0.22, warn: true }, { skillId: 'ok', score: 0.9, warn: false }], findings: [], warnings: [] },
-  })
+test('adapters: review uses authoritative findings only; quality scores never synthesize findings', () => {
+  const derived = normalizeReview({ feedback: [], view: { ...reviewData.view, findings: [], quality: [{ skillId: 'demo', score: 0.22, warn: true }, { skillId: 'ok', score: 0.9, warn: false }], warnings: [] } })
   assert.equal(derived.findings.length, 0)
-  assert.equal(derived.quality.length, 1)
-  assert.equal(derived.quality[0]!.skill, 'demo')
-  assert.match(derived.quality[0]!.detail ?? '', /0\.22/)
-  const empty = normalizeReview({ feedback: [], view: {} })
-  assert.equal(empty.state, undefined)
-  assert.deepEqual(empty.findings, [])
-  assert.deepEqual(empty.quality, [])
-  assert.deepEqual(empty.feedback, [])
+  assert.equal(derived.quality.length, 0)
+  assert.deepEqual(derived.feedback, [])
+  assert.equal(derived.state?.enabled, true)
 })
 
-test('adapters: review marks a running lastRun and tolerates a findings list that is already flat', () => {
-  const view = normalizeReview({ feedback: [], view: { enabled: false, lastRun: { status: 'running', at: 123 }, findings: [{ area: 'health', level: 'warn', code: 'x', skillId: 'a' }], warnings: [] } })
+test('adapters: review marks a running lastRun from authoritative fields', () => {
+  const view = normalizeReview({ feedback: [], view: { ...reviewData.view, enabled: false, lastRun: { status: 'running', at: 123 }, findings: [{ area: 'health', level: 'warn', code: 'x', skillId: 'a' }], warnings: [] } })
   assert.equal(view.state?.enabled, false)
   assert.equal(view.state?.running, true)
   assert.equal(view.state?.lastAt, 123)
@@ -77,7 +75,7 @@ const curatorData: CuratorViewData = {
     runCount: 4,
     lastSummary: 'archived 1, skipped 2',
     paused: false,
-    runs: [{ runId: 'run-1', status: 'succeeded', at: 1_700_000_000_000, result: 'ok' }],
+    runs: [{ runId: 'run-1', status: 'succeeded', at: 1_700_000_000_000, result: null }],
   },
   suppressed: { names: ['alpha', 'beta'], version: 1, future: false },
 }
@@ -97,23 +95,21 @@ test('adapters: curator reads the real status shape and the suppressed names obj
   assert.deepEqual(view.lifecycle, [])
 })
 
-test('adapters: curator tolerates a suppressed array/object map and an optional plan/lifecycle payload', () => {
-  const list = normalizeCurator({ status: { paused: true }, suppressed: ['solo', { name: 'pair', reason: 'duplicate' }] })
-  assert.equal(list.paused, true)
-  assert.equal(list.suppressed.length, 2)
-  assert.equal(list.suppressed[1]!.reason, 'duplicate')
+test('adapters: curator projects authoritative plan/lifecycle projection and suppressed names', () => {
   const mapped = normalizeCurator({
     status: {
-      paused: false,
-      plan: [{ name: 'archive-me', kind: 'archive', reason: 'stale' }],
-      lifecycle: [{ name: 'archive-me', state: 'stale', staleDays: 40 }],
+      schemaVersion: 1, lastRunAt: null, runCount: 2, lastSummary: null, paused: true, runs: [],
+      plan: [{ name: 'archive-me', kind: 'archive' }, { name: 'old-skill', kind: 'reactivate' }],
+      lifecycle: [{ name: 'archive-me', state: 'stale' }, { name: 'dead', state: 'archived' }],
     },
-    suppressed: { alpha: { reason: 'manual' }, version: 2 },
+    suppressed: { names: ['alpha'], version: 2, future: false },
   })
-  assert.equal(mapped.plan.length, 1)
-  assert.equal(mapped.plan[0]!.kind, 'archive')
-  assert.equal(mapped.lifecycle[0]!.staleDays, 40)
-  assert.deepEqual(mapped.suppressed, [{ name: 'alpha', reason: 'manual' }])
+  assert.equal(mapped.paused, true)
+  assert.equal(mapped.lastRunAt, undefined)
+  assert.equal(mapped.lastSummary, undefined)
+  assert.deepEqual(mapped.plan, [{ name: 'archive-me', kind: 'archive' }, { name: 'old-skill', kind: 'reactivate' }])
+  assert.deepEqual(mapped.lifecycle, [{ name: 'archive-me', state: 'stale' }, { name: 'dead', state: 'archived' }])
+  assert.deepEqual(mapped.suppressed, [{ name: 'alpha' }])
 })
 
 test('adapters: curator.run ack lists become the run result (archived/pending/consolidated/failed/stale/skipped)', () => {
@@ -140,31 +136,28 @@ test('adapters: curator.run ack lists become the run result (archived/pending/co
   assert.deepEqual([empty.stale, empty.archived, empty.pending, empty.consolidated, empty.failed], [[], [], [], [], []])
 })
 
+const maintenanceFacts: MaintenanceViewData['facts'] = {
+  generatedAt: 101, rev: 2,
+  health: {
+    rows: [], scan: { status: 'partial', unreadable: ['u'], reasons: ['truncated'], supportUnknown: [], supportIncomplete: [], truncated: true },
+    library: [{ id: 'dedup_group', verdict: 'over', value: '2', detail: 'dup pair' }, { id: 'usage_observed', verdict: 'pass', value: '1' }],
+    warned: ['demo'],
+  },
+  reachability: { generatedAt: 101, rev: 2, allMeasured: false, readings: [{ domain: 'archive.packages', unit: 'packages', total: 2, reachable: 1, unreachable: 1, detail: { kept: 1 } }] },
+  counts: { skills: 3, warned: 1, unreadable: 1, supportUnknown: 0, supportIncomplete: 0, findings: 2 },
+}
 const maintenanceData: MaintenanceViewData = {
-  status: { runId: 'mrun-1', status: 'succeeded', active: false, result: {}, reportId: 'rep-1', resultRef: 'artifact://rep-1', runs: [{ runId: 'mrun-1', status: 'succeeded', at: 90 }] },
+  status: { runId: 'mrun-1', status: 'succeeded', active: false, result: {}, reportId: 'rep-1', resultRef: 'artifact://rep-1', runs: [{ runId: 'mrun-1', status: 'succeeded', at: 90, result: {} }] },
   report: {
     runId: 'mrun-1', artifactId: 'a1', resultRef: 'artifact://rep-1',
     report: {
-      schemaVersion: 1, runId: 'mrun-1', startedAt: 90, finishedAt: 100, mode: 'run', noIssues: false,
-      findings: [{ signal: 'stamp_density', verdict: 'over', value: 12, skillId: 'demo', detail: 'too many stamps' }],
-      failed: [{ name: 'bad-skill', reason: 'unreadable' }],
-      handoff: { enabled: true },
+      schemaVersion: 1, runId: 'mrun-1', startedAt: 90, finishedAt: 100, mode: 'run', reportId: 'rep-1', resultRef: 'artifact://rep-1', rev: 2,
+      facts: maintenanceFacts, noIssues: false,
+      findings: [{ signal: 'stamp_density', verdict: 'over', value: '12', skillId: 'demo', detail: 'too many stamps' }],
+      failed: [{ name: 'bad-skill', reason: 'unreadable' }], handoff: { enabled: true },
     },
   },
-  facts: {
-    generatedAt: 101, rev: 2,
-    health: {
-      rows: [],
-      scan: { status: 'partial', unreadable: ['u'], reasons: ['truncated'], supportUnknown: [], supportIncomplete: [], truncated: true },
-      library: [{ id: 'dedup_group', verdict: 'over', value: 2, detail: 'dup pair' }, { id: 'usage_observed', verdict: 'pass', value: 1 }],
-      warned: ['demo'],
-    },
-    counts: { skills: 3, warned: 1, unreadable: 1, findings: 2 },
-  },
-  reachability: {
-    generatedAt: 101, rev: 2, allMeasured: false,
-    readings: [{ domain: 'archive.packages', unit: 'packages', total: 2, reachable: 1, unreachable: 1, detail: 'one broken' }],
-  },
+  facts: maintenanceFacts, reachability: maintenanceFacts.reachability,
 }
 
 test('adapters: maintenance unwraps the report, health facts, counts and reachability readings', () => {
@@ -181,37 +174,31 @@ test('adapters: maintenance unwraps the report, health facts, counts and reachab
   assert.equal(view.report?.findings[0]!.skill, 'demo')
   assert.deepEqual(view.report?.failed, [{ name: 'bad-skill', reason: 'unreadable' }])
   assert.equal(view.handoff, true)
-  assert.deepEqual(view.signals.filter(signal => signal.status !== undefined).map(signal => [signal.name, signal.status, signal.value]), [['dedup_group', 'over', 2], ['usage_observed', 'pass', 1]])
+  assert.deepEqual(view.signals.filter(signal => signal.status !== undefined).map(signal => [signal.name, signal.status, signal.value]), [['dedup_group', 'over', '2'], ['usage_observed', 'pass', '1']])
   assert.deepEqual(view.counts, { skills: 3, warned: 1, unreadable: 1, findings: 2 })
   assert.equal(view.factsAt, 101)
   assert.equal(view.reachability.length, 1)
   assert.equal(view.reachability[0]!.domain, 'archive.packages')
   assert.equal(view.reachability[0]!.reachable, 1)
+  assert.equal(view.reachability[0]!.detail, '{"kept":1}')
   assert.equal(view.allMeasured, false)
 })
 
-test('adapters: maintenance with no report/facts stays empty (no invented no-issues state)', () => {
-  const view = normalizeMaintenance({ status: null, report: null, facts: null, reachability: null })
+test('adapters: maintenance with no run/report keeps facts while run state stays unknown', () => {
+  const idleFacts: MaintenanceViewData['facts'] = { ...maintenanceFacts, health: { ...maintenanceFacts.health, library: [], warned: [] }, reachability: { ...maintenanceFacts.reachability, readings: [] }, counts: { ...maintenanceFacts.counts, skills: 0, warned: 0, unreadable: 0, findings: 0 } }
+  const view = normalizeMaintenance({ status: null, report: null, facts: idleFacts, reachability: idleFacts.reachability })
   assert.equal(view.report, null)
   assert.equal(view.state, undefined)
   assert.equal(view.running, undefined)
   assert.deepEqual(view.signals, [])
   assert.deepEqual(view.reachability, [])
-  assert.equal(view.allMeasured, undefined)
-  const clean = normalizeMaintenance({
-    status: { status: 'succeeded', active: false },
-    report: { report: { noIssues: true, findings: [], failed: [], handoff: { enabled: false } } },
-    facts: null,
-    reachability: null,
-  })
-  assert.equal(clean.report?.noIssues, true)
-  assert.equal(clean.report?.handoffEnabled, false)
-  assert.deepEqual(clean.reachability, [])
+  assert.equal(view.allMeasured, false)
+  assert.equal(view.report?.noIssues, undefined)
 })
 
 const healthData: HealthRowsData = {
   rows: [
-    { name: 'healthy-skill', verdict: 'healthy', findings: [], dims: { bodyChars: 1200, bodyTokens: 450, supportGroups: 1, supportFiles: 2 }, protection: 'pinned' },
+    { name: 'healthy-skill', verdict: 'healthy', findings: [], dims: { bodyChars: 1200, bodyTokens: 450, supportGroups: 1, supportFiles: 2, churnPatches: null, churnReads: null, stampDensityPerKb: null }, protection: 'pinned' },
     {
       name: 'warn-skill', verdict: 'warn',
       findings: [{ rule: 'body-oversize', count: 1, line: null, countIsMeaningful: true, severity: 'warn', message: 'body is long' }],
@@ -221,13 +208,13 @@ const healthData: HealthRowsData = {
   ],
   truncated: false,
   readAt: 555,
-  scan: { status: 'complete' },
+  scan: { status: 'complete', unreadable: [], supportUnknown: [], supportIncomplete: [], truncated: false, reasons: [] },
 }
 
 test('adapters: health rows keep verdict/findings/dims/protection; signals and partial scan come from facts.health', () => {
   const view = normalizeHealth(healthData, {
     scan: { status: 'partial', unreadable: ['broken'], reasons: ['unreadable'], truncated: false, supportUnknown: [], supportIncomplete: [] },
-    library: [{ id: 'dedup_group', verdict: 'over', value: 2, detail: 'dup pair' }, { id: 'usage_observed', verdict: 'pass', value: 1 }],
+    rows: [], warned: [], library: [{ id: 'dedup_group', verdict: 'over', value: '2', detail: 'dup pair' }, { id: 'usage_observed', verdict: 'pass', value: '1' }],
   })
   assert.equal(view.rows.length, 3)
   assert.equal(view.rows[0]!.verdict, 'healthy')
@@ -239,7 +226,7 @@ test('adapters: health rows keep verdict/findings/dims/protection; signals and p
   assert.equal(view.rows[2]!.verdict, 'unreadable', 'unreadable is its own verdict, never healthy')
   assert.equal(view.scan.status, 'partial')
   assert.deepEqual(view.scan.unreadable, ['broken'])
-  assert.deepEqual(view.signals.filter(signal => signal.status !== 'not-run').map(signal => [signal.name, signal.status, signal.count]), [['dedup_group', 'over', 2], ['usage_observed', 'pass', 1]])
+  assert.deepEqual(view.signals.filter(signal => signal.status !== 'not-run').map(signal => [signal.name, signal.status, signal.count]), [['dedup_group', 'over', '2'], ['usage_observed', 'pass', '1']])
   const fromWrapperOnly = normalizeHealth(healthData, undefined)
   assert.equal(fromWrapperOnly.scan.status, 'complete')
   assert.equal(fromWrapperOnly.signals.length, 13)
@@ -247,35 +234,43 @@ test('adapters: health rows keep verdict/findings/dims/protection; signals and p
   assert.equal(fromWrapperOnly.readAt, 555)
 })
 
-test('adapters: the 13 signals keep the fixed probe order and accept an object map', () => {
+test('adapters: the 13 signals keep the fixed probe order and project the authoritative library', () => {
   assert.equal(PROBE_SIGNALS.length, 13)
-  const fromMap = normalizeSignals({ quality_low: 'warn', narrow_name: { status: 'over', count: 3, detail: 'too narrow' }, body_size: 2 })
-  assert.equal(fromMap.length, 13)
-  assert.equal(fromMap[0]!.name, 'dedup_group')
-  assert.equal(fromMap[0]!.status, 'not-run')
-  assert.equal(fromMap.find(signal => signal.name === 'quality_low')!.status, 'warn')
-  assert.equal(fromMap.find(signal => signal.name === 'narrow_name')!.count, 3)
-  assert.equal(fromMap.find(signal => signal.name === 'body_size')!.count, 2)
+  const fromLibrary = normalizeSignals([{ id: 'quality_low', verdict: 'over', value: '3', detail: 'too narrow' }, { id: 'body_size', verdict: 'pass', value: '2' }])
+  assert.equal(fromLibrary.length, 13)
+  assert.equal(fromLibrary[0]!.name, 'dedup_group')
+  assert.equal(fromLibrary[0]!.status, 'not-run')
+  assert.equal(fromLibrary.find(signal => signal.name === 'quality_low')!.status, 'over')
+  assert.equal(fromLibrary.find(signal => signal.name === 'quality_low')!.count, '3')
+  assert.equal(fromLibrary.find(signal => signal.name === 'quality_low')!.detail, 'too narrow')
+  assert.equal(fromLibrary.find(signal => signal.name === 'body_size')!.count, '2')
 })
 
 test('adapters: maintenance and health preserve string values and object details', () => {
+  const detailFacts: MaintenanceViewData['facts'] = {
+    ...maintenanceFacts,
+    health: { ...maintenanceFacts.health, library: [{ id: 'dedup_group', verdict: 'over', value: '12', detail: '{"pairs":3}' }] },
+    reachability: { ...maintenanceFacts.reachability, readings: [{ ...maintenanceFacts.reachability.readings[0]!, detail: { kept: 1 } }] },
+  }
   const view = normalizeMaintenance({
-    status: null,
-    report: { report: { findings: [{ signal: 'pointer_missing', verdict: 'over', value: '3/10', detail: { files: 2 } }] } },
-    facts: { health: { library: [{ id: 'dedup_group', verdict: 'over', value: '12', detail: { pairs: 3 } }] } },
-    reachability: { readings: [{ domain: 'archive.packages', detail: { kept: 1 } }] },
+    status: null, facts: detailFacts, reachability: detailFacts.reachability,
+    report: { ...maintenanceData.report!, report: { ...maintenanceData.report!.report, facts: detailFacts, findings: [{ signal: 'pointer_missing', verdict: 'over', value: '3/10', detail: '{"files":2}' }] } },
   })
   assert.equal(view.report?.findings[0]?.value, '3/10')
   assert.equal(view.report?.findings[0]?.detail, '{"files":2}')
   assert.equal(view.signals.find((signal) => signal.name === 'dedup_group')?.value, '12')
   assert.equal(view.signals.find((signal) => signal.name === 'dedup_group')?.detail, '{"pairs":3}')
   assert.equal(view.reachability[0]?.detail, '{"kept":1}')
-  const signals = normalizeSignals([{ signal: PROBE_SIGNALS[0], status: 'warn', value: '7' }])
+  const signals = normalizeSignals([{ id: PROBE_SIGNALS[0], verdict: 'over', value: '7' }])
   assert.equal(signals[0]?.count, '7')
 })
 
-function mergeRow(partial: Record<string, unknown>): MergeRow {
-  return { id: 'prop_1', queue: 'pending', ...partial }
+function mergeRow(partial: Partial<MergeRow> = {}): MergeRow {
+  return {
+    id: 'prop_1', queue: 'pending', state: 'pending', stage: 'decide', pairKey: 'a|b', a: 'a', b: 'b', names: ['a', 'b'],
+    target: 'a', targetName: 'a', mode: 'merge-into-existing', summary: 'merge b into a', rationale: 'same steps', createdAt: 1000, expiresAt: null,
+    expired: false, failure: null, reason: null, runId: null, actions: [], ...partial,
+  }
 }
 
 test('adapters: merge rows read the g3-merge shape; expired placeholders keep empty names but stay expired', () => {
@@ -301,10 +296,6 @@ test('adapters: merge rows read the g3-merge shape; expired placeholders keep em
   assert.equal(expired.reason, 'ttl_expired')
   assert.deepEqual(expired.names, [])
   assert.equal(expired.summary, 'expired merge plan')
-  // Tolerant to the older alias keys as well.
-  const legacy = mergeRowView(mergeRow({ id: 'prop_3', summaryA: 'A', summaryB: 'B', summaryBoth: 'both', actualTarget: 'new-skill', target: undefined, names: ['x', 'y'] }))
-  assert.equal(legacy.summary, 'both')
-  assert.equal(legacy.target, 'new-skill')
 })
 
 test('adapters: merge.view normalizes the flat four counts, active rows, expired rows and degraded/notes', () => {
@@ -327,18 +318,27 @@ test('adapters: merge.view normalizes the flat four counts, active rows, expired
   assert.deepEqual(view.degraded, ['repo-degraded'])
   assert.deepEqual(view.notes, ['note'])
   assert.equal(view.readAt, 777)
-  assert.equal(view.last, undefined, 'the current view has no run-summary object; last stays unknown')
-  // Missing counts stay 0 only for the flat four; missing everything else reads empty/unknown.
-  const bare = normalizeMergeView({ counts: {}, active: null as never, readAt: 1, notes: [] })
-  assert.deepEqual(bare.counts, { verify: 0, pending: 0, fuse: 0, skipped: 0 })
-  assert.deepEqual(bare.active, [])
-  assert.deepEqual(bare.expired, [])
-  assert.equal(bare.degraded.length, 0)
+  assert.equal('last' in view, false, 'the authoritative merge view has no fabricated run-summary field')
+  assert.equal(view.last, undefined)
 })
 
-test('adapters: empty suppressed names object yields no ghost row (G5 real-host P2)', () => {
-  const list = normalizeCurator({ status: { paused: false }, suppressed: { names: [], version: null, future: false } })
+test('adapters: authoritative empty suppressed names yields no ghost row (G5 real-host P2)', () => {
+  const list = normalizeCurator({ status: { ...curatorData.status, paused: false, plan: [], lifecycle: [], runs: [] }, suppressed: { names: [], version: null, future: false } })
   assert.deepEqual(list.suppressed, [])
-  const map = normalizeCurator({ suppressed: { version: null, future: false, alpha: { reason: 'dup' } } })
-  assert.deepEqual(map.suppressed.map(item => item.name), ['alpha'])
+  assert.deepEqual(list.plan, [])
+  assert.deepEqual(list.lifecycle, [])
+})
+
+test('UI-02 maintenance adapter trusts only explicit noIssues=true and preserves partial-audit reason', () => {
+  const partial = normalizeMaintenance({
+    ...maintenanceData,
+    report: { ...maintenanceData.report!, report: {
+      ...maintenanceData.report!.report, noIssues: false, noIssuesReason: 'a bounded read hit its limit; the audit is partial',
+      findings: [], failed: [], handoff: { enabled: false },
+    } },
+  })
+  assert.equal(partial.report?.noIssues, false)
+  assert.equal(partial.report?.noIssuesReason, 'a bounded read hit its limit; the audit is partial')
+  const clean = normalizeMaintenance({ ...maintenanceData, report: { ...maintenanceData.report!, report: { ...maintenanceData.report!.report, noIssues: true, findings: [], failed: [], handoff: { enabled: false } } } })
+  assert.equal(clean.report?.noIssues, true)
 })

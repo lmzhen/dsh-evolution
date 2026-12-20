@@ -7,7 +7,7 @@ test('merge aux model port parses approve/reject JSON and rejects malformed outp
   const make = (text: string) => createMergeAuxModelPort(config, {
     async *stream() {
       yield { type: 'text-delta', index: 0, text }
-      yield { type: 'finish', reason: 'stop' }
+      yield { type: 'finish', reason: { kind: 'stop' } }
     },
   })!
   const input = { prompt: 'merge task', skillMd: '---\nname: merged\ndescription: M\n---\n\nBody.', supportFiles: [{ path: 'references/a.md', content: 'A' }] }

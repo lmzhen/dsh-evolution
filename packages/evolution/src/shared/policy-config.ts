@@ -3,6 +3,8 @@ export interface PolicyConfig {
   readonly memory: {
     readonly memoryChars: number
     readonly userChars: number
+    readonly memoryTokenLimit?: number
+    readonly userTokenLimit?: number
     readonly addDatePrefix: boolean
   }
   readonly write: {
@@ -38,4 +40,3 @@ export interface PolicyConfig {
   }
   readonly proposalTtlMs: number
 }
-

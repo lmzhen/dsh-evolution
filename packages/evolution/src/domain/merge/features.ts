@@ -10,6 +10,9 @@ import { readSkillDoc } from '../skills/skill-doc.ts'
 import { pairKey, rowIdOf } from '../../diagnosis/merge-scan.ts'
 import { mentionsName as e2MentionsName, tokenize as e2Tokenize } from '../../diagnosis/merge-scan.ts'
 
+/** Unordered pairs the deterministic merge prescreen may evaluate by default (same bound as health dedup). */
+export const DEFAULT_MERGE_MAX_PAIR_COMPARISONS = 250_000
+
 export interface MergeSkillUsage {
   useCount?: number
   viewCount?: number
@@ -70,6 +73,37 @@ export interface PairFeatures {
   usage: { a: number; b: number }
 }
 
+/** Result of the budgeted pair sweep; `truncated` means unevaluated pairs remain. */
+export interface PairScan {
+  readonly pairs: PairFeatures[]
+  readonly evaluatedPairs: number
+  readonly totalPairs: number
+  readonly truncated: boolean
+}
+
+interface WeightedToken {
+  readonly token: string
+  readonly count: number
+  readonly weight: number
+}
+
+/** Per-skill pair inputs that depend only on that skill (counts, norms, sets, lowercased text, regex). */
+interface PreparedSkill {
+  readonly descCounts: Map<string, number>
+  readonly bodyCounts: Map<string, number>
+  readonly descVector: WeightedToken[]
+  readonly bodyVector: WeightedToken[]
+  readonly descNorm: number
+  readonly bodyNorm: number
+  readonly descSet: Set<string>
+  readonly bodySet: Set<string>
+  readonly nameSet: Set<string>
+  readonly refSet: Set<string>
+  readonly searchLower: string
+  /** Corpus skill names this skill's searchable text mentions as whole hyphen-boundary tokens. */
+  readonly mentionedNames: Set<string>
+}
+
 /** Generic word tokens (Unicode letters/digits; hyphen/slash split names and paths). */
 export function tokenize(text: string): string[] {
   return e2Tokenize(text)
@@ -128,17 +162,8 @@ export interface CorpusIndex {
   skills: SkillFeatures[]
   byName: Map<string, SkillFeatures>
   df: Map<string, number>
-}
-
-/** Build the corpus index (sorted by name) and document frequencies for IDF weighting. */
-export function buildCorpusIndex(skills: readonly MergeSkillInput[]): CorpusIndex {
-  const features = skills.map(extractSkillFeatures).sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0))
-  const byName = new Map(features.map((f) => [f.name, f]))
-  const df = new Map<string, number>()
-  for (const f of features) {
-    for (const token of new Set([...f.nameTokens, ...f.descTokens, ...f.bodyTokens])) df.set(token, (df.get(token) ?? 0) + 1)
-  }
-  return { n: features.length, skills: features, byName, df }
+  /** Pair inputs precomputed once per skill (aligned with `skills`). */
+  prepared: PreparedSkill[]
 }
 
 function idf(index: CorpusIndex, token: string): number {
@@ -151,29 +176,98 @@ function counts(tokens: readonly string[]): Map<string, number> {
   return out
 }
 
-/** IDF-weighted cosine similarity over term counts. */
-function weightedCosine(index: CorpusIndex, aTokens: readonly string[], bTokens: readonly string[]): number {
-  const a = counts(aTokens)
-  const b = counts(bTokens)
-  let dot = 0
-  let na = 0
-  let nb = 0
-  for (const [token, c] of a) {
-    const w = idf(index, token)
-    na += (c * w) ** 2
-    const other = b.get(token)
-    if (other !== undefined) dot += c * other * w * w
-  }
-  for (const [token, c] of b) {
-    const w = idf(index, token)
-    nb += (c * w) ** 2
-  }
-  return na === 0 || nb === 0 ? 0 : dot / Math.sqrt(na * nb)
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-function jaccard(aTokens: readonly string[], bTokens: readonly string[]): number {
-  const a = new Set(aTokens)
-  const b = new Set(bTokens)
+function mentionPatternOf(name: string): RegExp {
+  return new RegExp(`(^|[^a-z0-9-])${escapeRegExp(name.toLowerCase())}($|[^a-z0-9-])`)
+}
+
+function prepareSkill(index: CorpusIndex, f: SkillFeatures): PreparedSkill {
+  const descCounts = counts(f.descTokens)
+  const bodyCounts = counts(f.bodyTokens)
+  const vectorOf = (map: Map<string, number>): { vector: WeightedToken[]; norm: number } => {
+    const vector: WeightedToken[] = []
+    let norm = 0
+    for (const [token, count] of map) {
+      const weight = idf(index, token)
+      vector.push({ token, count, weight })
+      norm += (count * weight) ** 2
+    }
+    return { vector, norm }
+  }
+  const desc = vectorOf(descCounts)
+  const body = vectorOf(bodyCounts)
+  return {
+    descCounts,
+    bodyCounts,
+    descVector: desc.vector,
+    bodyVector: body.vector,
+    descNorm: desc.norm,
+    bodyNorm: body.norm,
+    descSet: new Set(f.descTokens),
+    bodySet: new Set(f.bodyTokens),
+    nameSet: new Set(f.nameTokens),
+    refSet: new Set(f.supportRefs),
+    searchLower: `${f.body}\n${f.description}\n${f.whenToUse}`.toLowerCase(),
+    mentionedNames: new Set<string>(),
+  }
+}
+
+/** Resolve whole-token name mentions once per skill (same boundary rule as `mentionsName`). */
+function fillMentionedNames(index: CorpusIndex): void {
+  const simple = new Map<string, string[]>()
+  const patterns: Array<{ name: string; pattern: RegExp }> = []
+  for (const f of index.skills) {
+    const lower = f.name.toLowerCase()
+    if (/^[a-z0-9-]+$/.test(lower)) {
+      const names = simple.get(lower) ?? []
+      names.push(f.name)
+      simple.set(lower, names)
+    } else {
+      patterns.push({ name: f.name, pattern: mentionPatternOf(f.name) })
+    }
+  }
+  for (const prepared of index.prepared) {
+    for (const token of prepared.searchLower.split(/[^a-z0-9-]+/)) {
+      const names = simple.get(token)
+      if (names !== undefined) for (const name of names) prepared.mentionedNames.add(name)
+    }
+    for (const { name, pattern } of patterns) if (pattern.test(prepared.searchLower)) prepared.mentionedNames.add(name)
+  }
+}
+
+/** Build the corpus index (sorted by name), document frequencies for IDF, and prepared pair inputs. */
+export function buildCorpusIndex(skills: readonly MergeSkillInput[]): CorpusIndex {
+  const features = skills.map(extractSkillFeatures).sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0))
+  const byName = new Map(features.map((f) => [f.name, f]))
+  const df = new Map<string, number>()
+  for (const f of features) {
+    for (const token of new Set([...f.nameTokens, ...f.descTokens, ...f.bodyTokens])) df.set(token, (df.get(token) ?? 0) + 1)
+  }
+  const index: CorpusIndex = { n: features.length, skills: features, byName, df, prepared: [] }
+  index.prepared = features.map((f) => prepareSkill(index, f))
+  fillMentionedNames(index)
+  return index
+}
+
+/** IDF-weighted cosine from precomputed counts/norms: dot accumulates in `a`'s first-occurrence order. */
+function cosineOf(a: PreparedSkill, b: PreparedSkill, field: 'desc' | 'body'): number {
+  const aNorm = field === 'desc' ? a.descNorm : a.bodyNorm
+  const bNorm = field === 'desc' ? b.descNorm : b.bodyNorm
+  if (aNorm === 0 || bNorm === 0) return 0
+  const aVector = field === 'desc' ? a.descVector : a.bodyVector
+  const bCounts = field === 'desc' ? b.descCounts : b.bodyCounts
+  let dot = 0
+  for (const { token, count, weight } of aVector) {
+    const other = bCounts.get(token)
+    if (other !== undefined) dot += count * other * weight * weight
+  }
+  return dot / Math.sqrt(aNorm * bNorm)
+}
+
+function jaccardSets(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
   if (a.size === 0 && b.size === 0) return 0
   let inter = 0
   for (const token of a) if (b.has(token)) inter += 1
@@ -185,26 +279,27 @@ export function mentionsName(text: string, name: string): boolean {
   return e2MentionsName(text, name)
 }
 
-function searchableText(f: SkillFeatures): string {
-  return `${f.body}\n${f.description}\n${f.whenToUse}`
-}
+type RawPair = Omit<PairFeatures, 'commonUmbrellas' | 'siblingUnderUmbrella'>
 
-function rawPair(index: CorpusIndex, a: SkillFeatures, b: SkillFeatures): Omit<PairFeatures, 'commonUmbrellas' | 'siblingUnderUmbrella'> {
-  const sharedRefs = a.supportRefs.filter((ref) => b.supportRefs.includes(ref)).sort()
-  const nameOverlap = uniqSorted(a.nameTokens.filter((token) => b.nameTokens.includes(token)))
+function rawPair(index: CorpusIndex, ai: number, bi: number): RawPair {
+  const a = index.skills[ai] as SkillFeatures
+  const b = index.skills[bi] as SkillFeatures
+  const pa = index.prepared[ai] as PreparedSkill
+  const pb = index.prepared[bi] as PreparedSkill
+  const key = pairKey(a.name, b.name)
   return {
     a: a.name,
     b: b.name,
-    pairKey: pairKey(a.name, b.name),
-    rowId: rowIdOf(pairKey(a.name, b.name)),
-    sharedRefs,
-    nameOverlap,
-    descCosine: stableNumber(weightedCosine(index, a.descTokens, b.descTokens)),
-    bodyCosine: stableNumber(weightedCosine(index, a.bodyTokens, b.bodyTokens)),
-    descJaccard: stableNumber(jaccard(a.descTokens, b.descTokens)),
-    bodyJaccard: stableNumber(jaccard(a.bodyTokens, b.bodyTokens)),
-    mentionsAB: mentionsName(searchableText(a), b.name),
-    mentionsBA: mentionsName(searchableText(b), a.name),
+    pairKey: key,
+    rowId: rowIdOf(key),
+    sharedRefs: a.supportRefs.filter((ref) => pb.refSet.has(ref)).sort(),
+    nameOverlap: uniqSorted(a.nameTokens.filter((token) => pb.nameSet.has(token))),
+    descCosine: stableNumber(cosineOf(pa, pb, 'desc')),
+    bodyCosine: stableNumber(cosineOf(pa, pb, 'body')),
+    descJaccard: stableNumber(jaccardSets(pa.descSet, pb.descSet)),
+    bodyJaccard: stableNumber(jaccardSets(pa.bodySet, pb.bodySet)),
+    mentionsAB: pa.mentionedNames.has(b.name),
+    mentionsBA: pb.mentionedNames.has(a.name),
     usage: {
       a: a.usage.useCount + a.usage.viewCount + a.usage.patchCount,
       b: b.usage.useCount + b.usage.viewCount + b.usage.patchCount,
@@ -213,15 +308,18 @@ function rawPair(index: CorpusIndex, a: SkillFeatures, b: SkillFeatures): Omit<P
 }
 
 /**
- * Build every unordered pair's features (canonical `a < b` order). Umbrella membership is derived
- * from explicit mentions across the whole corpus: when a child names an umbrella, two children of
- * the same umbrella are siblings (a child-child merge is redundant noise, not a candidate).
+ * Build features for unordered pairs in canonical `a < b` (sorted-name) order, evaluating at
+ * most `maxPairs` pairs (default: all). Umbrella membership is derived from explicit mentions
+ * in the evaluated pairs: when a child names an umbrella, two children of the same umbrella
+ * are siblings (a child-child merge is redundant noise, not a candidate).
  */
-export function buildPairFeatures(index: CorpusIndex): PairFeatures[] {
+export function buildPairFeatures(index: CorpusIndex, maxPairs: number = Number.POSITIVE_INFINITY): PairScan {
   const skills = index.skills
-  const raw: Array<Omit<PairFeatures, 'commonUmbrellas' | 'siblingUnderUmbrella'>> = []
-  for (let i = 0; i < skills.length; i += 1) {
-    for (let j = i + 1; j < skills.length; j += 1) raw.push(rawPair(index, skills[i]!, skills[j]!))
+  const totalPairs = skills.length < 2 ? 0 : (skills.length * (skills.length - 1)) / 2
+  const limit = Number.isFinite(maxPairs) ? Math.max(0, Math.floor(maxPairs)) : totalPairs
+  const raw: RawPair[] = []
+  for (let i = 0; i < skills.length && raw.length < limit; i += 1) {
+    for (let j = i + 1; j < skills.length && raw.length < limit; j += 1) raw.push(rawPair(index, i, j))
   }
   const umbrellas = new Map<string, Set<string>>()
   const add = (child: string, umbrella: string): void => {
@@ -233,7 +331,7 @@ export function buildPairFeatures(index: CorpusIndex): PairFeatures[] {
     if (f.mentionsAB) add(f.a, f.b)
     if (f.mentionsBA) add(f.b, f.a)
   }
-  return raw.map((f) => {
+  const pairs = raw.map((f): PairFeatures => {
     const ua = umbrellas.get(f.a) ?? new Set<string>()
     const ub = umbrellas.get(f.b) ?? new Set<string>()
     const common = [...ua].filter((name) => ub.has(name) && name !== f.a && name !== f.b).sort()
@@ -243,4 +341,5 @@ export function buildPairFeatures(index: CorpusIndex): PairFeatures[] {
       siblingUnderUmbrella: common.length > 0 && !f.mentionsAB && !f.mentionsBA,
     }
   })
+  return { pairs, evaluatedPairs: raw.length, totalPairs, truncated: raw.length < totalPairs }
 }

@@ -188,7 +188,7 @@ export function proposalViewFor(vault: Vault, record: ProposalRecord): LegacyPro
   return {
     proposalId: record.id, kind: record.intent, status, applicable: true,
     plan: record.state === 'rejected' || record.state === 'cancelled' || record.state === 'expired' ? null : proposalPlanView(vault, record), baseRevision: record.base,
-    reportArtifactId: null, runId: null, createdBy: fromE2Actor(record.actor), createdAt: record.createdAt,
+    reportArtifactId: null, runId: null, createdBy: fromE2Actor(record.actor), createdAt: record.createdAt, expiresAt: record.expiresAt ?? null,
     decidedBy: record.decidedBy === undefined ? null : fromE2Actor(record.decidedBy), decidedAt: record.decidedAt ?? null,
     appliedTx: record.commitId ?? null, reason: record.state === 'rejected' ? (record.decidedReason === 'ttl_expired' ? 'ttl_expired' : 'rejected') : record.state === 'cancelled' ? 'cancelled' : record.state === 'superseded' ? 'stale' : record.state === 'expired' ? 'ttl_expired' : null,
   }

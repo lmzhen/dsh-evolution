@@ -73,6 +73,7 @@ export const diagnosticsRows = {
   'params.source.unknown': { zh: '未知', en: 'Unknown', ja: '不明', es: 'Desconocido', fr: 'Inconnu', de: 'Unbekannt', ru: 'Неизвестно', pt: 'Desconhecido' },
   'params.applies.live': { zh: '立即生效', en: 'Live', ja: '即時反映', es: 'Inmediato', fr: 'Immédiat', de: 'Sofort', ru: 'Сразу', pt: 'Imediato' },
   'params.applies.restart': { zh: '重启后生效', en: 'After restart', ja: '再起動後', es: 'Tras reiniciar', fr: 'Après redémarrage', de: 'Nach Neustart', ru: 'После перезапуска', pt: 'Após reiniciar' },
+  'params.applies.none': { zh: '未接入（无效果）', en: 'No runtime effect', ja: '未接続（効果なし）', es: 'Sin efecto en ejecución', fr: 'Sans effet à l’exécution', de: 'Ohne Laufzeitwirkung', ru: 'Не влияет во время работы', pt: 'Sem efeito em execução' },
   'params.applies.unknown': { zh: '未知', en: 'Unknown', ja: '不明', es: 'Desconocido', fr: 'Inconnu', de: 'Unbekannt', ru: 'Неизвестно', pt: 'Desconhecido' },
   'params.tier.E1': { zh: 'E1 环境', en: 'E1 Environment', ja: 'E1 環境', es: 'E1 Entorno', fr: 'E1 Environnement', de: 'E1 Umgebung', ru: 'E1 Окружение', pt: 'E1 Ambiente' },
   'params.tier.E2': { zh: 'E2 行配置', en: 'E2 Row config', ja: 'E2 行設定', es: 'E2 Config. de fila', fr: 'E2 Config. de ligne', de: 'E2 Zeilenkonfig.', ru: 'E2 Конфиг строки', pt: 'E2 Config. da linha' },

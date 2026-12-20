@@ -23,6 +23,7 @@ import type { HomeKernel } from '../kernel/home.ts'
 import type { Actor, TxPlan } from '../kernel/plan.ts'
 import type { RunStore } from '../jobs/types.ts'
 import { registerCommands } from '../platform/commands.ts'
+import { runtimeConfig } from '../platform/config-schema.ts'
 import { resolveHomeRoots, type ConfigEditorLike, type ProfileContextLike } from '../platform/home-paths.ts'
 import { createNodeVaultIo } from '../platform/node-io.ts'
 import { registerEvolutionRoutes, type ApiDeps, type ReaderLike } from '../platform/routes.ts'
@@ -32,6 +33,7 @@ import { domainHost, liveConfigPort, unavailableConfirmPort, type RowContext, ty
 export const name = 'evolution-runtime'
 /** configEditor guarantees profileContext (its own inject) before this row applies (V1). */
 export const inject = ['configEditor']
+export { runtimeConfig as Config }
 
 /** `evolution` host plus a lazy lookup of the other rows' services (`ctx.get` at call time). */
 export interface RuntimeHostWithServices extends RuntimeHost {
@@ -52,6 +54,7 @@ export async function apply(ctx: RowContext): Promise<void> {
     ...(profileContext === undefined ? {} : { profileContext }),
   })
   const config = liveConfigPort(configEditor)
+  const commandsEnabled = config.get<boolean>('runtime.commands.enabled') !== false
   const diagnostics = new InMemoryDiagnostics()
   const home = await openVaultMemoryHome({
     root: roots.paths.homeDir,
@@ -128,22 +131,17 @@ export async function apply(ctx: RowContext): Promise<void> {
       replay: { replay: () => replayService.replay() },
       services: { get: (serviceName) => ctx.get(serviceName) },
       text: { count: (text) => graphemeCount(text), truncate: (text, max) => truncateGraphemes(text, max, ''), displayBody },
-      // `/evolution skills refresh`: explicit external sync of both roots (28 §6.2), then invalidate any
-      // refresh hooks on resolved row services and emit the legacy family event for listeners.
+      // `/evolution skills refresh`: explicit external sync of both roots (28 §6.2); changes propagate
+      // through the home revision/commit subscription, not through non-existent row refresh hooks.
       refreshSkills: async () => {
         const report = await home.syncExternal({ scope: 'all', mode: 'hash', waitMs: 15000 })
-        for (const serviceName of ['evolutionSearch', 'evolutionSkills']) {
-          const service = ctx.get(serviceName) as { refresh?: () => void; invalidate?: () => void } | undefined
-          try { service?.refresh?.(); service?.invalidate?.() } catch { /* cache hooks are best-effort; the sync report is the result */ }
-        }
-        try { (ctx as unknown as { emit?: (event: string) => void }).emit?.('evolution/skills-refresh') } catch { /* no listener is required */ }
-        return { imported: report.imported.length, deleted: report.deleted.length, issues: report.issues.length, rev: report.rev }
+        return { imported: report.imported.length, deleted: report.deleted.length, issues: report.issues.length, rev: report.rev, ...(report.busy === true ? { busy: true } : {}) }
       },
       observeWrites: (actor, txId, at) => observeTxWrites(home, actor as Actor, txId, at),
       commands: [],
       routes: [],
     }
-    registerCommands(ctx, deps)
+    if (commandsEnabled) registerCommands(ctx, deps)
     registerEvolutionRoutes(ctx, deps)
     ctx.effect?.(() => () => { void home.close() })
   } catch (error) {

@@ -8,6 +8,7 @@
  * `unknown`/`null`, never a fabricated pass.
  */
 import type { CitationReport } from '../../../shared/references.ts'
+import type { HealthDriftSignalData, HealthDimsData, HealthFindingData, HealthRowData, HealthScanInfoData } from '../../../shared/contract.ts'
 import { DEFAULT_SKILL_LIMITS } from '../skill-doc.ts'
 import { measureText, measureUnit } from '../../text-metrics.ts'
 import {
@@ -93,16 +94,7 @@ export function softBodyTokenBudget(thresholds: SkillHealthThresholds): number {
 /** verdict=over means "relatively positioned above the threshold", never a violation. */
 export type DriftVerdict = 'pass' | 'over' | 'unknown'
 
-export interface DriftSignal {
-  id: string
-  verdict: DriftVerdict
-  /** Human-readable measured value. */
-  value: string
-  /** Threshold reference, when the signal has one. */
-  threshold?: string | undefined
-  /** Extra evidence (matched shapes, line numbers, group members, reasons). */
-  detail?: string | undefined
-}
+export type DriftSignal = HealthDriftSignalData
 
 /** Retirement-proposal input for one skill. */
 export interface SkillLiveness {
@@ -480,34 +472,9 @@ export function assessStructureHealth(
 /* Health wire rows (old SkillHealthWireRow, route/read-model shape)    */
 /* ------------------------------------------------------------------ */
 
-export interface SkillHealthWireFinding {
-  rule: string
-  count: number
-  line: string | null
-  countIsMeaningful: boolean
-  severity?: 'warn' | 'error'
-  message?: string
-}
-
-export interface SkillHealthWireDims {
-  bodyChars: number | null
-  bodyTokens: number | null
-  supportGroups: number
-  supportFiles: number | null
-  churnPatches: number | null
-  churnReads: number | null
-  stampDensityPerKb: number | null
-}
-
-/** One health row on the wire; `unreadable` is its own verdict, never healthy. */
-export interface SkillHealthWireRow {
-  name: string
-  verdict: 'healthy' | 'warn' | 'error' | 'unreadable' | 'needs-restructure'
-  findings: SkillHealthWireFinding[]
-  dims?: SkillHealthWireDims | null
-  protection?: string | null
-  hardCapHits?: number | null
-}
+export type SkillHealthWireFinding = HealthFindingData
+export type SkillHealthWireDims = HealthDimsData
+export type SkillHealthWireRow = HealthRowData
 
 /** One probe answer (`maintenance_probe` shape): `target` present only when the query carried one. */
 export interface ProbeResult {
@@ -517,17 +484,7 @@ export interface ProbeResult {
 }
 
 /** Scan completeness of one health report: any unreadable/unknown/truncated input makes it partial. */
-export interface HealthScanInfo {
-  status: 'complete' | 'partial'
-  unreadable: readonly string[]
-  /** Skills whose support listing was unavailable (unknown, never folded to empty). */
-  supportUnknown: readonly string[]
-  /** Skills with at least one listed support file whose content could not be read. */
-  supportIncomplete: readonly string[]
-  /** Some bounded read (dedup pair budget, citation ref budget, event window) hit its limit. */
-  truncated: boolean
-  reasons: readonly string[]
-}
+export type HealthScanInfo = HealthScanInfoData
 
 /** One DB snapshot: every live skill (unreadable ones included) plus library-wide reads. */
 export interface HealthSnapshot {

@@ -1,8 +1,8 @@
 /**
- * Reviewed 8-language E3 parameter copy carried over from the 0.69.1 `param-copy.json` catalog
- * (labels, hints, units, groups, enum value labels for the 44 E3 fields). Emitted by
- * `_lab/evolution-1.0/g4-ui/emit-param-copy.mjs`; the E3 metadata in `params.ts` references these
- * rows by their old parameter id. Do not edit by hand; rerun the script.
+ * Reviewed 8-language E3 parameter copy (labels, hints, units, groups, enum value labels for
+ * the 44 E3 fields): the canonical hand-maintained TypeScript catalogue, not a generated file.
+ * `params.ts` references these rows by their old parameter id. Update this file in the same
+ * change as E3 fields; `tests/client/settings.test.ts` enforces exact locale/field coverage.
  */
 import type { Lang, Localized } from '../i18n/rows.ts'
 

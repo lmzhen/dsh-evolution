@@ -282,3 +282,36 @@ test('parseReviewReport accepts only the structured report shape and usage total
   assert.equal(result.status, 'completed')
   assert.deepEqual(result.usage, { inputTokens: 1400, outputTokens: 60, cacheReadTokens: 700, cacheWriteTokens: 0 })
 })
+
+test('WP7 deadline aborts a hanging model call even when the port ignores its signal', async () => {
+  let seen: AbortSignal | undefined
+  const ports: ReviewPorts = {
+    model: { next: (input) => { seen = input.signal; return new Promise<ReviewModelTurn>(() => {}) } },
+    tools: { execute: async (input) => ({ results: input.calls.map((c) => ({ callId: c.id, isError: false, text: 'ok' })) }) },
+    toolsCatalog: [],
+  }
+  const started = Date.now()
+  const result = await runReview({ boundary: BOUNDARY, ports, instruction: 'review', timeoutMs: 25 })
+  assert.equal(isReviewUnavailable(result), false)
+  if (isReviewUnavailable(result)) return
+  assert.equal(result.status, 'timeout')
+  assert.equal(result.done, false)
+  assert.equal(result.partialReason, 'timeout')
+  assert.equal(seen?.aborted, true)
+  assert.ok(Date.now() - started < 1000, 'hanging model call must not wait for its own promise')
+})
+
+test('WP7 deadline aborts a hanging tool call and ends timeout rather than partial', async () => {
+  let toolSignal: AbortSignal | undefined
+  const ports: ReviewPorts = {
+    model: { next: async () => ({ toolCalls: [call('c1', 'memory', { action: 'add', facts: 'x' })] }) },
+    tools: { execute: (input) => { toolSignal = input.signal; return new Promise(() => {}) } },
+    toolsCatalog: [],
+  }
+  const result = await runReview({ boundary: BOUNDARY, ports, instruction: 'review', timeoutMs: 25 })
+  assert.equal(isReviewUnavailable(result), false)
+  if (isReviewUnavailable(result)) return
+  assert.equal(result.status, 'timeout')
+  assert.equal(result.done, false)
+  assert.equal(toolSignal?.aborted, true)
+})

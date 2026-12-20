@@ -16,24 +16,10 @@
  */
 import type { HomeReader, PathRecord } from '../../kernel/read.ts'
 import { archiveSkillIdFromNameFile, isSkillName } from '../skills/skill-identity.ts'
+import type { ReachabilityReadingData, ReachabilityReportData } from '../../shared/contract.ts'
 
-export interface ReachabilityReading {
-  domain: 'history.content' | 'reports.artifacts' | 'archive.packages'
-  unit: 'blobs' | 'files' | 'packages'
-  total: number
-  reachable: number
-  unreachable: number
-  /** Set when a read failure or a missing port made this domain unmeasurable. */
-  unmeasured?: string
-  detail: Record<string, unknown>
-}
-
-export interface ReachabilityReport {
-  generatedAt: number
-  rev: number
-  readings: ReachabilityReading[]
-  allMeasured: boolean
-}
+export type ReachabilityReading = ReachabilityReadingData
+export type ReachabilityReport = ReachabilityReportData
 
 export const REPORT_ARTIFACT_KINDS = ['review.report', 'curator.report', 'maintain.report', 'report'] as const
 
@@ -44,11 +30,10 @@ function artifactIdOfRef(ref: unknown): string | null {
 }
 
 /** Collect every artifact id that some run/proposal/event points at. */
-function referencedArtifacts(reader: HomeReader): { refs: Set<string>; runIds: string[] } {
+function referencedArtifacts(reader: HomeReader): Set<string> {
   const refs = new Set<string>()
-  const runIds: string[] = []
-  for (const run of reader.listRuns({ limit: 500 })) {
-    runIds.push(run.runId)
+  const all = Number.MAX_SAFE_INTEGER
+  for (const run of reader.listRuns({ limit: all })) {
     const result = run.result
     if (result === null) continue
     for (const key of ['reportId', 'reportArtifactId', 'resultRef', 'artifactId']) {
@@ -56,16 +41,16 @@ function referencedArtifacts(reader: HomeReader): { refs: Set<string>; runIds: s
       if (id !== null) refs.add(id)
     }
   }
-  for (const proposal of reader.listProposals({ limit: 500 })) {
+  for (const proposal of reader.listProposals({ limit: all })) {
     if (proposal.reportArtifactId !== null) refs.add(proposal.reportArtifactId)
   }
-  for (const event of reader.listEvents({ limit: 1000 })) {
+  for (const event of reader.listEvents({ limit: all })) {
     for (const key of ['reportId', 'reportArtifactId', 'resultRef', 'artifactId']) {
       const id = artifactIdOfRef(event.payload[key])
       if (id !== null) refs.add(id)
     }
   }
-  return { refs, runIds }
+  return refs
 }
 
 function historyReading(reader: HomeReader): ReachabilityReading {
@@ -75,14 +60,15 @@ function historyReading(reader: HomeReader): ReachabilityReading {
     for (const row of reader.listPaths({ includeDeleted: true })) {
       if (row.contentHash !== null) hashes.add(row.contentHash)
     }
-    const txs = reader.listTx({ limit: 2000 })
+    const txs = reader.listTx({ limit: Number.MAX_SAFE_INTEGER })
     for (const tx of txs) {
       for (const op of reader.listTxOps(tx.txId)) {
         if (op.beforeHash !== null) hashes.add(op.beforeHash)
         if (op.afterHash !== null) hashes.add(op.afterHash)
       }
     }
-    for (const artifact of reader.listArtifacts({ limit: 500 })) hashes.add(artifact.contentHash)
+    const artifacts = reader.listArtifacts({ limit: Number.MAX_SAFE_INTEGER })
+    for (const artifact of artifacts) hashes.add(artifact.contentHash)
     const missing: string[] = []
     let reachable = 0
     for (const hash of hashes) {
@@ -117,10 +103,11 @@ function historyReading(reader: HomeReader): ReachabilityReading {
 function reportsReading(reader: HomeReader): ReachabilityReading {
   const base = { domain: 'reports.artifacts' as const, unit: 'files' as const }
   try {
-    const referenced = referencedArtifacts(reader).refs
+    const referenced = referencedArtifacts(reader)
     const artifacts: Array<{ id: string; kind: string }> = []
     for (const kind of REPORT_ARTIFACT_KINDS) {
-      for (const artifact of reader.listArtifacts({ kind, limit: 500 })) artifacts.push({ id: artifact.id, kind: artifact.kind })
+      const rows = reader.listArtifacts({ kind, limit: Number.MAX_SAFE_INTEGER })
+      for (const artifact of rows) artifacts.push({ id: artifact.id, kind: artifact.kind })
     }
     const reachable = artifacts.filter((artifact) => referenced.has(artifact.id)).length
     const orphans = artifacts.filter((artifact) => !referenced.has(artifact.id)).map((artifact) => artifact.id).slice(0, 20)

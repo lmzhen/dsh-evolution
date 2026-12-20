@@ -70,7 +70,7 @@ function compactActions(actions: readonly ReviewAction[]): ReviewAction[] {
   }))
 }
 
-function warningsOf(analyzers: AnalyzerReport): string[] {
+export function warningsOf(analyzers: AnalyzerReport): string[] {
   const out: string[] = []
   if (analyzers.health.scan !== null) for (const reason of analyzers.health.scan.reasons) out.push(reason)
   if (analyzers.threat.error !== undefined) out.push(`threat analyzer: ${analyzers.threat.error}`)

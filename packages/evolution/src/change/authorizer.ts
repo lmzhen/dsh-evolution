@@ -2,7 +2,7 @@ import { EvolutionError } from '../shared/error.ts'
 import { applyChanges, canonicalJson, fromUtf8, manifestMap } from '../shared/codec.ts'
 import { actorKey, type Actor, type ChangeSet, type Manifest, type Origin } from '../shared/model.ts'
 import { parseLogicalPath, isProtectedEntry } from '../shared/path-rules.ts'
-import { memoryChars } from '../shared/memory.ts'
+import { memoryBudget } from '../shared/memory.ts'
 import { isBlockedFindings, scanThreats } from '../shared/threat.ts'
 import { validateSkillDocument } from '../shared/skilldoc.ts'
 import { validateSupportPath } from '../shared/references.ts'
@@ -18,6 +18,7 @@ export interface AuthorizeOptions {
   readonly isChildOfRunningRun?: boolean
   readonly allowArchivedReuse?: boolean
   readonly skipSkillDocumentValidation?: boolean
+  readonly transientBlobs?: ReadonlyMap<string, Uint8Array>
   readonly protection?: {
     readonly foreground: boolean
     readonly backgroundReview: boolean
@@ -52,8 +53,8 @@ function isProtectedChange(ctx: AuthorizeOptions, intent: string, _config: Polic
   return intent === 'merge.apply' || intent === 'curator.apply' || ctx.actor.kind === 'job'
 }
 
-function blobBytes(vault: Vault, blob: string, path: string): Uint8Array {
-  const bytes = vault.readBlob(blob)
+function blobBytes(vault: Vault, blob: string, path: string, transient?: ReadonlyMap<string, Uint8Array>): Uint8Array {
+  const bytes = transient?.get(blob) ?? vault.readBlob(blob)
   if (bytes === null) throw new EvolutionError('BLOB_MISSING', { path, blob })
   return bytes
 }
@@ -80,7 +81,7 @@ function assertNewContent(
       }
     }
     if (blob !== undefined && targetPath !== null) {
-      const bytes = blobBytes(vault, blob, targetPath)
+      const bytes = blobBytes(vault, blob, targetPath, ctx.transientBlobs)
       newBlobs.set(`${targetPath}\0${blob}`, { path: targetPath, bytes })
       const parsed = parseLogicalPath(targetPath)
       if ((parsed.kind === 'support' || parsed.kind === 'archive-support') && bytes.byteLength > config.write.maxSkillFileBytes) {
@@ -93,7 +94,7 @@ function assertNewContent(
         const finalEntry = finalManifest.entries.find((entry) => entry.path === targetPath)
         const name = parsed.kind === 'archive-doc' ? finalEntry?.attrs?.archiveName ?? parsed.archiveId : parsed.skillId
         const oldEntry = beforeMap.get(targetPath)
-        const current = oldEntry === undefined ? null : fromUtf8(blobBytes(vault, oldEntry.blob, targetPath))
+        const current = oldEntry === undefined ? null : fromUtf8(blobBytes(vault, oldEntry.blob, targetPath, ctx.transientBlobs))
         const checked = validateSkillDocument(fromUtf8(bytes), {
           ...(name === undefined ? {} : { expectedName: name }),
           limits: {
@@ -110,21 +111,19 @@ function assertNewContent(
   // Threat scan covers all new text (skill doc, support, memory, archive content).
   if (config.threat.enabled) {
     for (const { path, bytes } of newBlobs.values()) {
-      if (bytes.includes(0)) continue
       const findings = scanThreats(fromUtf8(bytes), { maxScanChars: config.threat.maxScanChars, exemptLabels: config.threat.exemptLabels })
       if (isBlockedFindings(findings)) {
         throw new EvolutionError('THREAT_BLOCKED', { path, labels: findings.filter((finding) => finding.severity !== 'report').map((finding) => finding.label) })
       }
     }
   }
-  // Memory budget is evaluated on the final manifest using the single char count.
+  // Memory budget is evaluated on the final manifest using the same live token/char resolver as domain planning.
   for (const entry of finalManifest.entries) {
     if (entry.kind !== 'memory') continue
-    const bytes = vault.readBlob(entry.blob)
+    const bytes = ctx.transientBlobs?.get(entry.blob) ?? vault.readBlob(entry.blob)
     if (bytes === null) throw new EvolutionError('BLOB_MISSING', { path: entry.path, blob: entry.blob })
-    const limit = entry.path === 'memory/MEMORY.md' ? config.memory.memoryChars : config.memory.userChars
-    const chars = memoryChars(fromUtf8(bytes))
-    if (chars > limit) throw new EvolutionError('BUDGET_EXCEEDED', { path: entry.path, chars, limit })
+    const budget = memoryBudget(config.memory, entry.path === 'memory/MEMORY.md' ? 'memory' : 'user', fromUtf8(bytes))
+    if (budget.value > budget.limit) throw new EvolutionError('BUDGET_EXCEEDED', { path: entry.path, ...(budget.unit === 'tokens' ? { tokens: budget.value } : { chars: budget.value }), limit: budget.limit })
   }
   // An active skill id may not coexist with an archived copy of the same id.
   const active = new Set<string>()
@@ -145,10 +144,25 @@ function assertNewContent(
 function checkProbeChanges(vault: Vault, changeSet: ChangeSet, ctx: AuthorizeOptions, config: PolicyConfig): void {
   const before = manifestMap(vault.snapshot(changeSet.base).manifest)
   const beforeBlobs = new Set([...before.values()].map((entry) => entry.blob))
-  const requireEvidence = (blob: string) => {
+  const resourceOfPath = (path: string): string | null => {
+    const parts = path.split('/')
+    if (parts[0] === 'skills' && parts.length >= 3 && parts[1] !== undefined) {
+      return parts.length === 3 && parts[2] === 'SKILL.md' ? `skill:${parts[1]}` : `support:${parts[1]}:${parts.slice(2).join('/')}`
+    }
+    if (parts[0] === 'memory' && parts[1] !== undefined) return `memory:${parts[1]}`
+    return null
+  }
+  const requireEvidence = (path: string, blob: string) => {
     if (ctx.actor.kind !== 'model' && ctx.actor.kind !== 'job') return
     if (ctx.skipEvidence === true) return
-    if (!vault.hasRead(actorKey(ctx.actor), blob)) throw new EvolutionError('READ_REQUIRED', { blob })
+    const resource = resourceOfPath(path)
+    if (resource === null) return
+    if (!vault.hasRead(actorKey(ctx.actor), resource, blob)) throw new EvolutionError('READ_REQUIRED', { blob, resource })
+  }
+  const requireBlobEvidence = (blob: string) => {
+    if (ctx.actor.kind !== 'model' && ctx.actor.kind !== 'job') return
+    if (ctx.skipEvidence === true) return
+    if (!vault.hasReadBlob(actorKey(ctx.actor), blob)) throw new EvolutionError('READ_REQUIRED', { blob })
   }
   for (const change of changeSet.changes) {
     const oldFor = (path: string) => before.get(path)
@@ -179,10 +193,10 @@ function checkProbeChanges(vault: Vault, changeSet: ChangeSet, ctx: AuthorizeOpt
       }
       const archiveOperation = change.op === 'delete' || (change.op === 'move' && change.to.startsWith('archive/'))
       if (oldEntry.attrs?.pinned === true && archiveOperation) throw new EvolutionError('PROTECTED', { path: oldEntry.path, reason: 'pinned' })
-      if (change.op === 'put' && change.blob !== oldEntry.blob) requireEvidence(oldEntry.blob)
-      else if (change.op === 'delete' || change.op === 'move') requireEvidence(oldEntry.blob)
-      if (change.op === 'put' && change.blob !== oldEntry.blob && beforeBlobs.has(change.blob)) requireEvidence(change.blob)
-      if (change.op === 'move' && change.blob !== undefined && change.blob !== oldEntry.blob && beforeBlobs.has(change.blob)) requireEvidence(change.blob)
+      if (change.op === 'put' && change.blob !== oldEntry.blob) requireEvidence(oldEntry.path, oldEntry.blob)
+      else if (change.op === 'delete' || change.op === 'move') requireEvidence(oldEntry.path, oldEntry.blob)
+      if (change.op === 'put' && change.blob !== oldEntry.blob && beforeBlobs.has(change.blob)) requireBlobEvidence(change.blob)
+      if (change.op === 'move' && change.blob !== undefined && change.blob !== oldEntry.blob && beforeBlobs.has(change.blob)) requireBlobEvidence(change.blob)
       if (change.op === 'put' && change.attrs !== undefined) {
         const systemIntent = ctx.actor.kind === 'system' && (ctx.origin === 'system' || ctx.origin === 'migration')
         const attrs = change.attrs
@@ -199,7 +213,7 @@ function checkProbeChanges(vault: Vault, changeSet: ChangeSet, ctx: AuthorizeOpt
       }
     }
     if (oldEntry === undefined && change.op === 'put' && ctx.actor.kind === 'model' && !ctx.skipEvidence && beforeBlobs.has(change.blob)) {
-      requireEvidence(change.blob)
+      requireBlobEvidence(change.blob)
     }
     if (change.op === 'put' || change.op === 'move') {
       const targetPath = change.op === 'put' ? change.path : change.to

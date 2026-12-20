@@ -52,9 +52,9 @@
 | `skills.root` / `skills.protectedSkillNames` / `skills.includeSkillNames` / `skills.excludeSkillNames` / `skills.modelInvocable` / `skills.userInvocable` | `skills` 行 config 下的同名扁平字段 |
 | `skills.usage.enabled` / `skills.usage.sessionScoped` / `skills.usage.supportReadToolNames` | `skills` 行 config 的 `usage.*` |
 | `skills.catalog.enabled` | `skills` 行 config 的 `catalog.enabled` |
-| `review.reviewEnabled` / `review.reviewMode` / `review.reviewSkillInterval` / `review.reviewMemoryInterval` / `review.skillReviewTrigger` / `review.skillReviewCompletionMinToolCalls` / `review.reviewTimeoutMs` / `review.reviewMaxRounds` / `review.reviewMaxToolCalls` / `review.reviewWakeInject` / `review.reviewNotice` / `review.sessionScoped` / `review.substantiveMin*` | `review` 行 config 下的同名扁平字段 |
+| `review.reviewEnabled` / `review.reviewMode` / `review.reviewSkillInterval` / `review.reviewMemoryInterval` / `review.skillReviewTrigger` / `review.skillReviewCompletionMinToolCalls` / `review.reviewTimeoutMs` / `review.reviewMaxRounds` / `review.reviewMaxToolCalls` / `review.reviewWakeInject` / `review.reviewNotice` / `review.substantiveMin*` | `review` 行 config 下的同名扁平字段（注：`review.sessionScoped` 1.0 从未实现聚合语义，已从 schema/契约移除，review 始终按 session 隔离；参见 PROGRESS P2-8） |
 | `review.analyzers.threat.enabled` / `.maxScanChars` / `.threatExemptLabels` | `review` 行 config 的 `analyzers.threat.*` |
-| `review.analyzers.feedback.enabled` / `.path` / `.qualityWarnThreshold` | `review` 行 config 的 `analyzers.feedback.*` |
+| `review.analyzers.feedback.enabled` / `.qualityWarnThreshold` | `review` 行 config 的 `analyzers.feedback.*`（`.path` 1.0 无消费方，已从 schema/契约移除） |
 | `review.analyzers.learningGraph.enabled` / `review.analyzers.replay.enabled` / `.maxPlans` / `.weights` | `review` 行 config 的 `analyzers.learningGraph.*` / `analyzers.replay.*` |
 | `review.activity.enabled` / `.maxItems` | `review` 行 config 的 `activity.*` |
 | `evolution-approval.enabled` / `evolution-approval.stageForeground` / `evolution-approval.pendingTtlMs` / `evolution-approval.approvalConfirm` | `evolution-approval` 行 config 下的同名扁平字段 |
@@ -62,7 +62,7 @@
 | `skill-authoring.skillContentChars` / `maxSkillFileBytes` / `maxSkillNameLength` / `maxDescriptionLength` / `descriptionStrict` / `citationPolicy` / `supportFileCharPolicy` / `skillWriteConfirm` / `skillWriteConfirmTimeoutSeconds` / `skillWriteSummaryChars` / `skillVersionKeep` / `archiveRetention` / `referenceRewrite` / `strictCrossSource` | `skill-authoring` 行 config 下的同名扁平字段 |
 | `skill-search.searchEnabled` / `mode` / `maxCards` / `tokenBudget` / `pinDomains` / `disableDomains` / `mapReferenceCwd` 等 | `skill-search` 行 config 下的同名扁平字段（多数 discovery 字段当前未接消费者） |
 | `merge.mergeApproval` / `merge.mergeSkippedTtlDays` / `merge.mergeRunTimeoutMinutes` / `merge.mergePairTimeoutMinutes` | `merge` 行 config 下的同名扁平字段 |
-| `maintenance.maintainCooldownMs` / `maintainTimeoutMs` / `probeTimeoutMs` / `maintainHandoffOnSettle` | `maintenance` 行 config 下的同名扁平字段 |
+| `maintenance.maintainCooldownMs` / `maintainTimeoutMs` / `maintainHandoffOnSettle` | `maintenance` 行 config 下的同名扁平字段 |
 | `runtime.commands.enabled` | `runtime` 行 config 的 `commands.enabled` |
 | `ui.mergePanel.enabled` | `ui` 行 config 的 `mergePanel.enabled` |
 
@@ -106,7 +106,7 @@
 | `maxSkillNameLength` | `skill-authoring.maxSkillNameLength` | E3 | live |
 | `maxDescriptionLength` | `skill-authoring.maxDescriptionLength` | E3 | live |
 | `descriptionStrict` | `skill-authoring.descriptionStrict` | E3 | live |
-| `strictCrossSource` | `skill-authoring.strictCrossSource` | E3 | live |
+| `strictCrossSource` | `skill-authoring.strictCrossSource` | E3 | none（无运行时消费者；设置页只读“未接入”，不提供强制安全模式） |
 | `citationPolicy` | `skill-authoring.citationPolicy` | E3 | live |
 | `referenceRewrite` | `skill-authoring.referenceRewrite` | E2 | none |
 | `archiveRetention` | `skill-authoring.archiveRetention` | E2 | none |
@@ -127,7 +127,7 @@
 | `memoryEnabled` | `memory.modelTool` | E2 | none |
 | `entryPreviewChars` | `memory.entryPreviewChars` | E3 | live |
 | `addDatePrefix` | `memory.addDatePrefix` | E3 | live |
-| `maxConsolidationFailures` | `memory.maxConsolidationFailures` | E3 | live |
+| `maxConsolidationFailures` | `memory.maxConsolidationFailures` | E3 | none（无运行时消费者；设置页只读“未接入”） |
 
 #### curator
 
@@ -164,8 +164,6 @@
 | `skill-catalog.excludeSkillNames` | `skills.excludeSkillNames` | E2 | none |
 | `modelInvocable` | `skills.modelInvocable` | E2 | none |
 | `userInvocable` | `skills.userInvocable` | E2 | none |
-| `maxItems` | `review.activity.maxItems` | E2 | none |
-| `sessionScoped` | `review.sessionScoped` | E2 | none |
 | `skill-usage.sessionScoped` | `skills.usage.sessionScoped` | E2 | none |
 
 #### deployment
@@ -184,7 +182,6 @@
 | `skill-usage.root` | `skills.root` | E1 | none |
 | `skill-usage.eventsHome` | —（已移除） | E1 | none |
 | `memory-files.root` | `memory.root` | E1 | none |
-| `evolution-feedback.path` | `review.analyzers.feedback.path` | E1 | none |
 | `evolution-state.provider` | —（已移除） | E2 | none |
 | `memory.provider` | `memory.provider` | E2 | none |
 | `memory-files.providerName` | `memory.providerName` | E2 | none |
@@ -203,7 +200,7 @@
 | `evolution-commands.maintainCooldownMs` | `maintenance.maintainCooldownMs` | E2 | none |
 | `evolution-commands.maintainHandoffOnSettle` | `maintenance.maintainHandoffOnSettle` | E3 | live |
 | `evolution-commands.maintainTimeoutMs` | `maintenance.maintainTimeoutMs` | E2 | none |
-| `evolution-maintenance.probeTimeoutMs` | `maintenance.probeTimeoutMs` | E2 | none |
+| `evolution-maintenance.probeTimeoutMs` | 已退役（无 1.0 配置键；原 probe 模式已移除） | E2 | retired |
 | `skill-usage.supportReadToolNames` | `skills.usage.supportReadToolNames` | E2 | none |
 | `install.mode` | —（安装器） | E4 | restart |
 | `install.home` | —（安装器） | E4 | restart |
@@ -213,8 +210,8 @@
 | 旧 id | 1.0 key | tier | applies |
 |---|---|---|---|
 | `mergeApproval` | `merge.mergeApproval` | E3 | live |
-| `mergeSkippedTtlDays` | `merge.mergeSkippedTtlDays` | E3 | live |
-| `mergeRunTimeoutMinutes` | `merge.mergeRunTimeoutMinutes` | E3 | live |
+| `mergeSkippedTtlDays` | `merge.mergeSkippedTtlDays` | E3 | none（仅 status/doctor 读取，不驱动保留策略；设置页只读“未接入”） |
+| `mergeRunTimeoutMinutes` | `merge.mergeRunTimeoutMinutes` | E3 | none（仅 status/doctor 读取，不驱动超时；设置页只读“未接入”） |
 | `mergePairTimeoutMinutes` | `merge.mergePairTimeoutMinutes` | E2 | none |
 
 ## 36 个 extras 与退役键
@@ -264,7 +261,7 @@
 | 记忆 | `memory.memoryTokens` / `memory.userTokens` | 800 / 500 | 估算 token 预算；显式 `memoryChars`/`userChars` 后走字符口径（默认 2200/1375） |
 | 记忆 | `memory.entryPreviewChars` | 200 | 工具返回条目预览长度 |
 | 记忆 | `memory.addDatePrefix` | false | true 时新条目加 `## YYYY-MM-DD` 前缀并按去日期后的正文去重 |
-| 记忆 | `memory.maxConsolidationFailures` | 声明存在，未读取 | 旧“合并失败重试”语义在 1.0 没有消费者；设置值不改变行为 |
+| 记忆 | `memory.maxConsolidationFailures` | 声明存在，未读取 | 旧“合并失败重试”语义在 1.0 没有消费者；设置值不改变行为；设置页明确只读“未接入” |
 | 复核 | `review.reviewEnabled` | true | 复核总开关；自动复核在 turnEnd 经 live agent 投递（inject 走 agent.inject，aux 走平台 model/tool 端口，缺端口 typed unavailable） |
 | 复核 | `review.reviewMode` | aux | `inject` 将复核提示注入 live 父会话并发 notice；`aux` 在 live 会话内用平台 model/tool 端口执行并按 review_done JSON 上报 |
 | 复核 | `review.reviewSkillInterval` / `reviewMemoryInterval` | 10 / 10 | 活动量间隔 |
@@ -272,8 +269,8 @@
 | 复核 | `review.skillReviewCompletionMinToolCalls` | 20 | 完成通道阈值 |
 | 复核 | `review.reviewTimeoutMs` / `reviewMaxRounds` / `reviewMaxToolCalls` | 300000 / 12 / 50 | 单次执行预算 |
 | 复核 | `review.substantiveMinToolCalls` / `MinUserChars` / `MinAgentChars` | 3 / 200 / 500 | 实质回合判定阈值 |
-| 威胁 | `review.analyzers.threat.enabled` / `maxScanChars` | true / 65536 | 扫描开关与截断上限 |
-| 威胁 | `review.analyzers.threat.maxScanChars` | 65536 | 扫描截断上限（主键；旧 `evolution-threat.maxScanChars` 映射目标 `review.threat.maxScanChars` 作为回退别名同样生效） |
+| 威胁 | `review.analyzers.threat.enabled` / `maxScanChars` | true / 65536 | 扫描开关；`maxScanChars` 为兼容保留的历史提示，**不限制扫描范围/不截断**（威胁规则始终覆盖完整规范化文本） |
+| 威胁 | `review.analyzers.threat.maxScanChars` | 65536 | 兼容保留的历史提示（主键；不再限制扫描范围；旧 `evolution-threat.maxScanChars` 映射目标 `review.threat.maxScanChars` 作为回退别名同样生效） |
 | 威胁 | `review.analyzers.threat.threatExemptLabels` | `[]` | 豁免标签（旧 5 处合一；运行时读取 `review.analyzers.threat.threatExemptLabels`，回退别名 `review.threat.threatExemptLabels`；`/evolution params` 的目标 key 为后者） |
 | 反馈 | `review.analyzers.feedback.enabled` | true | 关闭时 feedback 返回 `FEEDBACK_UNAVAILABLE` |
 | 反馈 | `review.analyzers.feedback.qualityWarnThreshold` | -0.25 | `score < 阈值` 才 warn |
@@ -286,8 +283,8 @@
 | 整理 | `curator.curatorReviewMaxTokens` / `curatorReviewTimeoutMs` | 2048 / 300000 | LLM 提名预算 |
 | 整理 | `curator.healthSoftBodyTokens` / `healthSoftBodyChars` / `healthStampDensityPerKb` / `healthChurnMinPatches` | 约 7273 / — / — / — | 健康软上限与漂移阈值（软上限按 20k 字符 / 2.75 换算） |
 | 合并 | `merge.mergeApproval` | false | true 时合并进入待批 |
-| 合并 | `merge.mergeSkippedTtlDays` / `mergeRunTimeoutMinutes` / `mergePairTimeoutMinutes` | 0 / 0 / 15 | 0 表示无上限；当前仅读取并上报 |
-| 维护 | `maintenance.maintainCooldownMs` / `maintainTimeoutMs` / `probeTimeoutMs` | 30000 / 600000 / 120000 | 冷却、运行超时、probe 超时 |
+| 合并 | `merge.mergeSkippedTtlDays` / `mergeRunTimeoutMinutes` / `mergePairTimeoutMinutes` | 0 / 0 / 15 | 前两项无运行时策略消费者，仅 status/doctor 读取并上报，设置页只读“未接入”；`mergePairTimeoutMinutes` 的生效状态见参数目录（applies=none） |
+| 维护 | `maintenance.maintainCooldownMs` / `maintainTimeoutMs` | 30000 / 600000 | 冷却、运行超时；mode=probe 已移除，裸 maintain 为完整 run |
 | 维护 | `maintenance.maintainHandoffOnSettle` | false | 扫描结束后自动 handoff（经 systemPrompt section 一次性注入，24h TTL） |
 | 搜索 | `skill-search.searchEnabled` / `mode` | true / off | 搜索开关；发现域默认关 |
 | 技能库 | `skills.usage.enabled` / `skills.usage.sessionScoped` | true / true | 使用统计开关与会话门 |
@@ -332,10 +329,9 @@
 | `protectedSkillNames` | `skills.protectedSkillNames`（`PARAM_CATALOG` 目标，迁移别名）；运行时生效源为 `curator.protectedSkillNames`，两者都读，前者兜底 |
 | `includeSkillNames`、`skill-catalog.excludeSkillNames`、`modelInvocable`、`userInvocable` | `skills.includeSkillNames`、`skills.excludeSkillNames`、`skills.modelInvocable`、`skills.userInvocable` |
 | `skill-usage.sessionScoped`、`supportReadToolNames` | `skills.usage.sessionScoped`、`skills.usage.supportReadToolNames` |
-| `maxItems`、`sessionScoped` | `review.activity.maxItems`、`review.sessionScoped` |
 | `threatExemptLabels`（旧 5 处）、`evolution-threat.enabled`、`evolution-threat.maxScanChars` | `review.analyzers.threat.threatExemptLabels`（`/evolution params` 目标写 `review.threat.threatExemptLabels`，可作别名）、`review.analyzers.threat.enabled`、`review.analyzers.threat.maxScanChars`（`/evolution params` 目标写作 `review.threat.*`，运行时按 `review.analyzers.threat.*` 读取） |
-| `evolution-feedback.path`、`qualityWarnThreshold` | `review.analyzers.feedback.path`、`review.analyzers.feedback.qualityWarnThreshold` |
-| `evolution-approval.*`（审批）、`evolution-commands.maintainCooldownMs`、`maintainHandoffOnSettle`、`maintainTimeoutMs`、`evolution-maintenance.probeTimeoutMs` | `approval.*`、`maintenance.maintainCooldownMs`、`maintenance.maintainHandoffOnSettle`、`maintenance.maintainTimeoutMs`、`maintenance.probeTimeoutMs` |
+| `qualityWarnThreshold` | `review.analyzers.feedback.qualityWarnThreshold` |
+| `evolution-approval.*`（审批）、`evolution-commands.maintainCooldownMs`、`maintainHandoffOnSettle`、`maintainTimeoutMs` | `approval.*`、`maintenance.maintainCooldownMs`、`maintenance.maintainHandoffOnSettle`、`maintenance.maintainTimeoutMs`；旧 probeTimeoutMs 明确退役 |
 | `mergeApproval`、`mergeSkippedTtlDays`、`mergeRunTimeoutMinutes`、`mergePairTimeoutMinutes` | `merge.mergeApproval`、`merge.mergeSkippedTtlDays`、`merge.mergeRunTimeoutMinutes`、`merge.mergePairTimeoutMinutes` |
 | `mergeModelsRoot`、检索凭证、RetrievalCard | 退役（`RETIRED_CONFIG`）；vendor 合并引擎与本地 potion 模型目录不再需要 |
 | `evolution-state.provider`、`evolution-state.path`、`skill-usage.eventsHome`、`keyedSkillLocks`、`migration.dryRun/rollback` 等旧存储/路径字段 | 删除（`/evolution params` 标 `unregistered` 或不再列出）；旧数据迁移见 [migration.md](migration.md) |

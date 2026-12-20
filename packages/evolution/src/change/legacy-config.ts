@@ -1,6 +1,7 @@
 /** Bridge old live ConfigPort keys (0.70.1 settings) to the E2 PolicyConfig (G4a façade seam). */
 import type { PolicyConfig } from '../shared/policy-config.ts'
 import { DEFAULT_POLICY } from './policy.ts'
+import { resolveMemoryLimits } from '../shared/memory.ts'
 
 /** Structural old config reader: rows pass the Cordis ConfigPort; domain is not imported here. */
 export interface LegacyConfigReader {
@@ -32,11 +33,14 @@ export function policyConfigFromLegacyConfig(config?: LegacyConfigReader): Polic
   const confirmRaw = raw('skill-authoring.skillWriteConfirm')
   const confirmMode = confirmRaw === 'ask' || confirmRaw === 'timeout' ? 'ask' as const : 'auto' as const
   const timeoutSeconds = Math.max(1, num('skill-authoring.skillWriteConfirmTimeoutSeconds', 120))
+  const memoryLimits = resolveMemoryLimits({ get: <T>(key: string) => raw(key) as T | undefined })
   return {
     memory: {
-      memoryChars: num('memory.memoryChars', DEFAULT_POLICY.memory.memoryChars),
-      userChars: num('memory.userChars', DEFAULT_POLICY.memory.userChars),
-      addDatePrefix: bool('memory.addDatePrefix', DEFAULT_POLICY.memory.addDatePrefix),
+      memoryChars: memoryLimits.memoryCharLimit ?? DEFAULT_POLICY.memory.memoryChars,
+      userChars: memoryLimits.userCharLimit ?? DEFAULT_POLICY.memory.userChars,
+      ...(memoryLimits.memoryTokenLimit === undefined ? {} : { memoryTokenLimit: memoryLimits.memoryTokenLimit }),
+      ...(memoryLimits.userTokenLimit === undefined ? {} : { userTokenLimit: memoryLimits.userTokenLimit }),
+      addDatePrefix: memoryLimits.addDatePrefix ?? DEFAULT_POLICY.memory.addDatePrefix,
     },
     write: {
       skillContentChars: num('skill-authoring.skillContentChars', DEFAULT_POLICY.write.skillContentChars),
@@ -57,6 +61,6 @@ export function policyConfigFromLegacyConfig(config?: LegacyConfigReader): Polic
     history: DEFAULT_POLICY.history,
     events: DEFAULT_POLICY.events,
     runs: DEFAULT_POLICY.runs,
-    proposalTtlMs: num('evolution-approval.pendingTtlMs', DEFAULT_POLICY.proposalTtlMs),
+    proposalTtlMs: num('approval.pendingTtlMs', num('evolution-approval.pendingTtlMs', DEFAULT_POLICY.proposalTtlMs)),
   }
 }

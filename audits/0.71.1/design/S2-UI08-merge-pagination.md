@@ -1,0 +1,3 @@
+# S2 单点 UI-08 设计：Merge 分页状态单一 nextCursor/页面身份重置，空列表保留刷新失败
+
+- 输入：`06 UI-08（P2）`：RowsPane 首屏 nextCursor=C1，加载末页返回 null 后 setCursor(null)，但首屏 resource.nextCursor 仍 C1 → hasMore 永真/下次 from=null??C1 重复追加末页；refresh 不清 moreRows/cursor；rows 为空时先 return EmptyState 吞 lastFailure。修复：pagination state `{key, rows, next: string|null, loading, failure}`；pageKey 由 resource.data.readAt/nextCursor/rows ids（或 readAt+nextCursor）构成；page 更换时派生/当前状态重置（useEffect + derived current）；loadMore 以单 `next` 为唯一游标（null=已到末尾），加载结果 append 按 row.id 去重且若 pageKey 已变丢弃；refresh/invalidate 替换 page 时 key 变 → moreRows/cursor/failure 重置。空列表分支先渲染 FailureBlock(lastFailure) 再 EmptyState。验收：client/merge tests + full；budget；PROGRESS S2 5/12。

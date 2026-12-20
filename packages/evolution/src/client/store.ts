@@ -37,6 +37,8 @@ export interface StoreState {
 export interface ResourceStore {
   getState(): StoreState
   subscribe(listener: () => void): () => void
+  /** Subscribe only to one resource key; unrelated resource updates and invalidations do not notify. */
+  subscribeKey(key: string, listener: () => void): () => void
   /** First load for a key; a no-op once the key has any state or a load in flight. */
   ensure<T>(key: string, load: () => Promise<Result<T>>): void
   /** Read again; keeps existing data visible while refreshing, shows a loading state when there is none. */
@@ -55,14 +57,17 @@ function thrownFailure(error: unknown): Failure {
 export function createResourceStore(): ResourceStore {
   let state: StoreState = { resources: {}, epoch: 0 }
   const listeners = new Set<() => void>()
+  const keyListeners = new Map<string, Set<() => void>>()
   const tickets = new Map<string, number>()
 
-  const emit = (next: StoreState): void => {
+  const emit = (next: StoreState, changedKeys?: readonly string[]): void => {
     state = next
     for (const listener of listeners) listener()
+    const keys = changedKeys ?? [...keyListeners.keys()]
+    for (const key of keys) for (const listener of keyListeners.get(key) ?? []) listener()
   }
   const setResource = (key: string, resource: Resource): void => {
-    emit({ ...state, resources: { ...state.resources, [key]: resource } })
+    emit({ ...state, resources: { ...state.resources, [key]: resource } }, [key])
   }
   const bumpTicket = (key: string): number => {
     const next = (tickets.get(key) ?? 0) + 1
@@ -109,6 +114,12 @@ export function createResourceStore(): ResourceStore {
       listeners.add(listener)
       return () => { listeners.delete(listener) }
     },
+    subscribeKey(key, listener) {
+      let set = keyListeners.get(key)
+      if (set === undefined) { set = new Set(); keyListeners.set(key, set) }
+      set.add(listener)
+      return () => { set.delete(listener); if (set.size === 0) keyListeners.delete(key) }
+    },
     ensure(key, load) {
       if (state.resources[key] !== undefined) return
       run(key, load, 'ensure')
@@ -119,15 +130,16 @@ export function createResourceStore(): ResourceStore {
     invalidate(prefixes) {
       const matches = (key: string): boolean => prefixes === undefined || prefixes.some(prefix => key === prefix || key.startsWith(prefix + ':') || key.startsWith(prefix))
       const next: Record<string, Resource> = {}
+      const changed: string[] = []
       for (const [key, resource] of Object.entries(state.resources)) {
-        if (matches(key)) bumpTicket(key)
+        if (matches(key)) { bumpTicket(key); changed.push(key) }
         else next[key] = resource
       }
       // In-flight loads for keys not yet in the cache must not land after a full invalidation either.
       if (prefixes === undefined) {
         for (const key of [...tickets.keys()]) bumpTicket(key)
       }
-      emit({ resources: next, epoch: state.epoch + 1 })
+      emit({ resources: next, epoch: state.epoch + 1 }, changed)
     },
     resource<T = unknown>(key: string): Resource<T> | undefined {
       return state.resources[key] as Resource<T> | undefined

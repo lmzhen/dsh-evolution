@@ -35,6 +35,10 @@ export interface ReviewState {
   turnsSinceSkill: number
   lastTurn: number
   pendingDebt?: ReviewDebt
+  /** Completed-turn tool-call accumulator for the completion review channel. */
+  completionToolCalls?: number
+  /** Completion review one-shot latch; survives service restart. */
+  completionFired?: boolean
 }
 
 /** The cadence knobs `advanceReview` consumes. */
@@ -76,7 +80,6 @@ export interface ReviewSettings {
   skillReviewCompletionMinToolCalls: number
   reviewWakeInject: boolean
   reviewNotice: ReviewNoticeMode
-  sessionScoped: boolean
   /** Substantive-turn thresholds (policy snapshot in 0.69.1; deployment constants in 1.0). */
   substantiveMinToolCalls: number
   substantiveMinUserChars: number
@@ -102,7 +105,6 @@ export interface DebtBook {
   owed: ReviewDebt
   notice: ReviewNotice | undefined
   completionFired: boolean
-  dueWarned: boolean
   revision: number
 }
 
@@ -147,7 +149,7 @@ export function emptyState(): ReviewState {
 }
 
 export function createDebtBook(): DebtBook {
-  return { owed: emptyDebt(), notice: undefined, completionFired: false, dueWarned: false, revision: 0 }
+  return { owed: emptyDebt(), notice: undefined, completionFired: false, revision: 0 }
 }
 
 export function hasDebt(debt: ReviewDebt | null | undefined): debt is ReviewDebt {
@@ -182,7 +184,7 @@ export function kindOfDebt(debt: ReviewDebt | null | undefined): ReviewKind | nu
 function transition(book: DebtBook, next: Omit<DebtBook, 'revision'>): DebtBook {
   const owedSame = next.owed.memory === book.owed.memory && next.owed.skill === book.owed.skill
   const noticeSame = next.notice?.messageId === book.notice?.messageId && next.notice?.turn === book.notice?.turn
-  if (owedSame && noticeSame && next.completionFired === book.completionFired && next.dueWarned === book.dueWarned) return book
+  if (owedSame && noticeSame && next.completionFired === book.completionFired) return book
   return { ...next, revision: book.revision + 1 }
 }
 
@@ -196,10 +198,6 @@ export function consumeDue(book: DebtBook, taken: ReviewDebt): DebtBook {
     ...book,
     owed: { memory: book.owed.memory && !taken.memory, skill: book.owed.skill && !taken.skill },
   })
-}
-
-export function markDueWarned(book: DebtBook): DebtBook {
-  return transition(book, { ...book, dueWarned: true })
 }
 
 export function setNotice(book: DebtBook, notice: ReviewNotice | undefined): DebtBook {
@@ -229,6 +227,8 @@ export function normalizeReviewState(raw: unknown): ReviewState {
     turnsSinceSkill: num(value.turnsSinceSkill, 0),
     lastTurn: typeof value.lastTurn === 'number' && Number.isFinite(value.lastTurn) ? Math.floor(value.lastTurn) : -1,
     ...(pendingDebt !== undefined && hasDebt(pendingDebt) ? { pendingDebt } : {}),
+    ...(typeof value.completionToolCalls === 'number' && Number.isFinite(value.completionToolCalls) && value.completionToolCalls > 0 ? { completionToolCalls: Math.floor(value.completionToolCalls) } : {}),
+    ...(value.completionFired === true ? { completionFired: true } : {}),
   }
 }
 

@@ -41,6 +41,7 @@ import {
   DRIFT_SIGNALS_VERSION,
   feedbackWarnThresholdOf,
   MAX_SKILL_CONTENT_CHARS,
+  softBodyTokenBudget,
   type DriftSkillSnapshot,
   type HealthFeedback,
   type HealthReport,
@@ -242,8 +243,11 @@ export class HealthService {
   rows(): SkillHealthWireRow[] {
     const snapshot = this.snapshot()
     const thresholds = this.#thresholds()
+    return this.#healthRows(snapshot, thresholds)
+  }
+
+  #healthRows(snapshot: HealthSnapshot, thresholds: SkillHealthThresholds, drift = computeDriftSignals(snapshot.skills, thresholds, this.#dedupOptions())): SkillHealthWireRow[] {
     const rows = buildHealthRows(snapshot.skills, thresholds)
-    const drift = computeDriftSignals(snapshot.skills, thresholds, this.#dedupOptions())
     const over = new Set<string>()
     for (const skill of drift.skills) {
       if (skill.signals.some((signal) => signal.verdict === 'over')) over.add(skill.name)
@@ -253,7 +257,7 @@ export class HealthService {
 
   /** One `maintenance_probe` answer; library-level signals ignore `target`, unknown signals are reported. */
   probe(signal: string, target?: string, opts: DriftOptions = {}): ProbeResult {
-    return computeProbe(signal, target, this.snapshot().skills, this.#dedupOptions(opts))
+    return computeProbe(signal, target, this.snapshot().skills, { ...this.#dedupOptions(opts), softBodyTokens: softBodyTokenBudget(this.#thresholds()) })
   }
 
   /**
@@ -265,7 +269,7 @@ export class HealthService {
     const snapshot = this.snapshot()
     const thresholds = this.#thresholds()
     const drift = computeDriftSignals(snapshot.skills, thresholds, this.#dedupOptions())
-    const rows = buildHealthRows(snapshot.skills, thresholds)
+    const rows = this.#healthRows(snapshot, thresholds, drift)
     const library = [...drift.library]
     for (const id of ['stamp_density', 'body_size', 'dup_heading', 'overlong_line', 'pointer_missing', 'citation_resolution', 'demand', 'narrow_name', 'description_chars', 'quality_low']) {
       let over = 0, unknown = 0, measured = 0

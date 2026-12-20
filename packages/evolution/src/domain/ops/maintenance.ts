@@ -16,20 +16,19 @@ import { isEvolutionError } from '../../shared/errors.ts'
 import type { Actor } from '../../kernel/plan.ts'
 import type { DomainHost } from '../policy/ports.ts'
 import type { HealthReport, ProbeResult } from '../skills/health/health-model.ts'
+import type { MaintainFindingData, MaintainFactsData, MaintainReportData, MaintainReportEnvelopeData, MaintainStatusData } from '../../shared/contract.ts'
 import { HealthService } from '../skills/health/health.ts'
 import { reachabilityReport, type ReachabilityReport } from './reachability.ts'
 
 export const MAINTENANCE_DEFAULTS = {
   maintainCooldownMs: 30_000,
   maintainTimeoutMs: 600_000,
-  probeTimeoutMs: 120_000,
   maintainHandoffOnSettle: false,
 } as const
 
 export interface MaintenanceSettings {
   maintainCooldownMs: number
   maintainTimeoutMs: number
-  probeTimeoutMs: number
   maintainHandoffOnSettle: boolean
 }
 
@@ -47,63 +46,11 @@ export interface MaintenanceServiceDeps {
   onHandoff?: (handoff: { runId: string; reportId: string; resultRef: string; prompt: string }) => void
 }
 
-export interface MaintainFinding {
-  signal: string
-  verdict: string
-  value: string
-  skillId?: string
-  threshold?: string
-  detail?: string
-}
-
-export interface MaintainFacts {
-  generatedAt: number
-  rev: number | null
-  health: HealthReport
-  reachability: ReachabilityReport
-  counts: {
-    skills: number
-    warned: number
-    unreadable: number
-    supportUnknown: number
-    supportIncomplete: number
-    findings: number
-  }
-}
-
-export interface MaintainReport {
-  schemaVersion: 1
-  runId: string
-  startedAt: number
-  finishedAt: number
-  mode: 'run'
-  reportId: string
-  resultRef: string
-  rev: number
-  facts: MaintainFacts
-  findings: MaintainFinding[]
-  failed: Array<{ name: string; reason: string }>
-  noIssues: boolean
-  noIssuesReason?: string
-  handoff: { enabled: boolean; prompt?: string }
-}
-
-export interface MaintainReportEnvelope {
-  runId: string
-  artifactId: string
-  resultRef: string
-  report: MaintainReport
-}
-
-export interface MaintainStatus {
-  runId: string
-  status: string
-  active: boolean
-  result: Record<string, unknown> | null
-  reportId: string | null
-  resultRef: string | null
-  runs: Array<{ runId: string; status: string; at: number; result: Record<string, unknown> | null }>
-}
+export type MaintainFinding = MaintainFindingData
+export type MaintainFacts = MaintainFactsData
+export type MaintainReport = MaintainReportData
+export type MaintainReportEnvelope = MaintainReportEnvelopeData
+export type MaintainStatus = MaintainStatusData
 
 export interface MaintainRunResult {
   ok: boolean
@@ -163,7 +110,6 @@ export function readMaintenanceSettings(config: DomainHost['config'] | undefined
   return {
     maintainCooldownMs: cfgNumber(config, 'maintenance.maintainCooldownMs', MAINTENANCE_DEFAULTS.maintainCooldownMs, 0),
     maintainTimeoutMs: cfgNumber(config, 'maintenance.maintainTimeoutMs', MAINTENANCE_DEFAULTS.maintainTimeoutMs, 1),
-    probeTimeoutMs: cfgNumber(config, 'maintenance.probeTimeoutMs', MAINTENANCE_DEFAULTS.probeTimeoutMs, 1),
     maintainHandoffOnSettle: cfgBool(config, 'maintenance.maintainHandoffOnSettle', MAINTENANCE_DEFAULTS.maintainHandoffOnSettle),
   }
 }
@@ -245,6 +191,7 @@ export class MaintenanceService {
   readonly #owner: { instanceId: string; pid: number } | undefined
   readonly #onHandoff: MaintenanceServiceDeps['onHandoff']
   readonly #active = new Map<string, AbortController>()
+  readonly #committing = new Set<string>()
 
   constructor(host: DomainHost, deps: MaintenanceServiceDeps = {}) {
     this.#host = host
@@ -478,7 +425,7 @@ export class MaintenanceService {
     }
     const owner = this.#owner ?? { instanceId: this.#host.home.instanceId, pid: process.pid }
     const timeoutMs = Math.max(1, opts.timeoutMs ?? settings.maintainTimeoutMs)
-    const claim = await this.#host.home.run.claim({ kind: 'maintain', key: 'maintain', owner, ttlMs: timeoutMs })
+    const claim = await this.#host.home.run.claim({ kind: 'maintain', key: 'maintain', owner, ttlMs: timeoutMs + 60_000 })
     if (!claim.claimed || claim.runId === undefined) {
       return { ok: true, skipped: 'already-running', busy: true, ...(claim.activeRun === undefined ? {} : { activeRunId: claim.activeRun.runId }), message: '已有维护扫描在进行中（单飞）。' }
     }
@@ -486,6 +433,9 @@ export class MaintenanceService {
     const startedAt = this.#now()
     const controller = new AbortController()
     this.#active.set(runId, controller)
+    const leaseMs = timeoutMs + 60_000
+    const leaseTimer = setInterval(() => { void this.#host.home.run.heartbeat(runId, owner, leaseMs).catch(() => undefined) }, Math.max(1_000, Math.floor(leaseMs / 3)))
+    leaseTimer.unref?.()
     try {
       const assessed = this.#assess()
       if (controller.signal.aborted) {
@@ -497,6 +447,17 @@ export class MaintenanceService {
         return { ok: false, runId, code: 'RUN_EXPIRED', message: `维护扫描超过 ${timeoutMs}ms 超时；未写入报告。` }
       }
       const report = this.#buildReport({ runId, startedAt, finishedAt: this.#now(), assessed, handoffEnabled: settings.maintainHandoffOnSettle })
+      if (controller.signal.aborted) {
+        await this.#host.home.run.finish(runId, owner, 'cancelled', { status: 'cancelled', mode: 'run', at: this.#now() })
+        return { ok: false, runId, skipped: 'cancelled', code: 'CANCELLED', message: '维护扫描已取消；未写入报告。' }
+      }
+      if (this.#now() - startedAt > timeoutMs) {
+        await this.#host.home.run.finish(runId, owner, 'failed', { status: 'timeout', mode: 'run', at: this.#now(), error: 'timeout' })
+        return { ok: false, runId, code: 'RUN_EXPIRED', message: `维护扫描超过 ${timeoutMs}ms 超时；未写入报告。` }
+      }
+      const leaseView = this.#host.home.run.get(runId)
+      if (leaseView?.status !== 'running' || !(await this.#host.home.run.heartbeat(runId, owner, leaseMs))) throw new Error('RUN_NOT_ACTIVE: maintenance lease lost')
+      this.#committing.add(runId)
       await this.#persistReport(runId, actor, report)
       await this.#host.home.run.finish(runId, owner, 'succeeded', {
         reportId: report.reportId,
@@ -537,7 +498,9 @@ export class MaintenanceService {
       }
       throw error
     } finally {
+      clearInterval(leaseTimer)
       this.#active.delete(runId)
+      this.#committing.delete(runId)
     }
   }
 
@@ -561,6 +524,7 @@ export class MaintenanceService {
       if (run.status !== 'running') return { ok: false, code: 'RUN_NOT_ACTIVE', runId: target, message: `维护运行「${target}」已结束（${run.status}），无需取消。` }
       return { ok: false, code: 'RUN_NOT_OWNER', runId: target, message: `维护运行「${target}」不在本进程内执行，不能直接取消。` }
     }
+    if (this.#committing.has(target as string)) return { ok: false, code: 'ALREADY_COMMITTING', runId: target, message: `维护运行「${target}」已进入报告持久化阶段，不能取消。` }
     controller.abort()
     return { ok: true, runId: target, message: `已请求取消维护扫描「${target}」。` }
   }

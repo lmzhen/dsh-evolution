@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createReviewPorts } from '../../src/jobs/review-aux.ts'
+import { createReviewPorts } from '../../src/platform/review-aux.ts'
 
 test('review aux ports use live model selection and assemble text/tool calls', async () => {
   const seen: Array<Record<string, unknown>> = []
@@ -10,7 +10,7 @@ test('review aux ports use live model selection and assemble text/tool calls', a
       yield { type: 'text-delta', index: 0, text: 'review ' }
       yield { type: 'tool-call-delta', index: 1, id: 'c1', name: 'review_done', argumentsDelta: '{"summary":' }
       yield { type: 'tool-call-delta', index: 1, id: 'c1', argumentsDelta: '"ok"}' }
-      yield { type: 'finish', reason: 'stop' }
+      yield { type: 'finish', reason: { kind: 'stop' } }
     },
   }
   const agent = { model: { current: () => ({ provider: 'p', model: 'm' }) } }
@@ -36,7 +36,7 @@ test('review aux ports use live model selection and assemble text/tool calls', a
 test('review aux ports expose and execute parent tools through the platform tools service', async () => {
   const llm = {
     async *stream() {
-      yield { type: 'finish', reason: 'stop' }
+      yield { type: 'finish', reason: { kind: 'stop' } }
     },
   }
   const agent = { id: 'agent-1', model: { current: () => ({ provider: 'p', model: 'm' }) } }
@@ -58,4 +58,37 @@ test('review aux ports expose and execute parent tools through the platform tool
   assert.deepEqual(executed.results, [{ callId: 'c1', isError: false, text: 'found' }])
   assert.equal(seen[0]?.agent, agent)
   assert.equal((seen[0]?.calls as Array<{ type: string }>)[0]?.type, 'tool-call')
+})
+
+test('WP7 P2-11: aux parent prefix preserves assistant/user roles and tool-call/tool-result payloads', async () => {
+  const seen: Array<Record<string, unknown>> = []
+  const llm = {
+    async *stream(options: Record<string, unknown>) {
+      seen.push(options)
+      yield { type: 'text-delta', index: 0, text: 'ok' }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    },
+  }
+  const ports = createReviewPorts(llm, { model: { current: () => ({ provider: 'p', model: 'm' }) } })
+  assert.ok(ports !== undefined)
+  await ports.model.next({
+    boundary: { messages: [
+      { role: 'user', content: [{ type: 'text', text: 'fix the build' }] },
+      { message: { role: 'assistant', content: [{ type: 'text', text: 'inspecting' }, { type: 'tool-call', name: 'read', input: { path: 'a.ts' } }] } },
+      { role: 'tool-call', name: 'read', id: 'c1', arguments: '{"path":"a.ts"}' },
+      { role: 'tool-result', data: { callId: 'c1', message: { content: [{ type: 'text', text: 'ERROR: missing export' }] } } },
+    ] },
+    conversation: { instruction: 'review', turns: [] },
+    tools: [],
+    signal: new AbortController().signal,
+  })
+  const messages = seen[0]?.messages as Array<{ role: string; content: Array<{ text?: string }> }>
+  assert.deepEqual(messages.map(message => message.role), ['user', 'assistant', 'user', 'user'])
+  const texts = messages.map(message => message.content.map(block => block.text ?? '').join(''))
+  assert.equal(texts[0], 'fix the build')
+  assert.ok(texts[1]?.includes('inspecting') && texts[1]?.includes('tool-call'))
+  assert.ok(texts[1]?.includes('a.ts'))
+  assert.ok(texts[2]?.includes('[tool-call read]') && texts[2]?.includes('a.ts'))
+  assert.ok(texts[3]?.includes('[tool-result]') && texts[3]?.includes('ERROR: missing export'))
+  assert.equal(texts.some(text => text.includes('[parent ')), false)
 })

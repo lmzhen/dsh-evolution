@@ -59,11 +59,12 @@ export class SkillService {
   /* ---------------- names / summaries / text ---------------- */
 
   /** All live skill names (`skill_manage list`), sorted by id. */
-  list(): string[] {
-    return this.#host.home.read((reader) => reader.listPaths({ kind: 'skill' })
+  list(reader?: HomeReader): string[] {
+    const read = (snapshot: HomeReader): string[] => snapshot.listPaths({ kind: 'skill' })
       .map((row) => row.skillId)
       .filter((id): id is string => id !== null)
-      .sort())
+      .sort()
+    return reader === undefined ? this.#host.home.read(read) : read(reader)
   }
 
   /** Read model rows; a corrupt/unreadable SKILL.md is an explicit `unreadable` row, never skipped. */
@@ -168,20 +169,21 @@ export class SkillService {
   }
 
   /** Full SKILL.md read (content + hash + parsed doc) for callers that need the codec view. */
-  readDoc(skillId: string): { content: string; hash: string; doc: SkillDoc | null } | null {
-    return this.#host.home.read((reader) => {
+  readDoc(skillId: string, reader?: HomeReader): { content: string; hash: string; doc: SkillDoc | null } | null {
+    const read = (snapshot: HomeReader): { content: string; hash: string; doc: SkillDoc | null } | null => {
       let path: string
       try {
         path = skillPath(skillId)
       } catch {
         return null
       }
-      const row = reader.getPath(path)
+      const row = snapshot.getPath(path)
       if (row === null || row.deleted || row.contentHash === null) return null
-      const content = reader.getContent(row.contentHash)
+      const content = snapshot.getContent(row.contentHash)
       if (content === null || content.text === null) return null
       return { content: content.text, hash: row.contentHash, doc: readSkillDoc(content.text) }
-    })
+    }
+    return reader === undefined ? this.#host.home.read(read) : read(reader)
   }
 
   /** Live support file text; invalid path or absent/binary file → null. */

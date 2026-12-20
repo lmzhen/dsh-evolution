@@ -19,6 +19,8 @@ export const DEFAULT_MERGE_THRESHOLDS: MergeThresholds = {
   sharedNameDescCosine: 0.15, highContentBodyCosine: 0.42, highContentDescCosine: 0.22, siblingNoise: true,
 }
 export const DEFAULT_MERGE_MAX_CANDIDATES = 20
+/** Unordered pairs the legacy deterministic scan may evaluate by default (same bound as health dedup). */
+export const DEFAULT_MERGE_MAX_PAIR_COMPARISONS = 250_000
 
 /** Stable pair key: names sorted, joined by NUL. */
 export function pairKey(a: string, b: string): string { return a < b ? `${a}\u0000${b}` : `${b}\u0000${a}` }
@@ -174,10 +176,19 @@ function rawPair(index: CorpusIndex, a: SkillFeatures, b: SkillFeatures): Omit<P
   }
 }
 
-function buildPairFeatures(index: CorpusIndex): PairFeatures[] {
+interface PairScan {
+  pairs: PairFeatures[]
+  evaluatedPairs: number
+  totalPairs: number
+  truncated: boolean
+}
+
+function buildPairFeatures(index: CorpusIndex, maxPairs: number): PairScan {
+  const totalPairs = index.skills.length < 2 ? 0 : (index.skills.length * (index.skills.length - 1)) / 2
+  const limit = Number.isFinite(maxPairs) ? Math.max(0, Math.floor(maxPairs)) : totalPairs
   const raw: Array<Omit<PairFeatures, 'commonUmbrellas' | 'siblingUnderUmbrella'>> = []
-  for (let i = 0; i < index.skills.length; i += 1) {
-    for (let j = i + 1; j < index.skills.length; j += 1) {
+  for (let i = 0; i < index.skills.length && raw.length < limit; i += 1) {
+    for (let j = i + 1; j < index.skills.length && raw.length < limit; j += 1) {
       raw.push(rawPair(index, index.skills[i] as SkillFeatures, index.skills[j] as SkillFeatures))
     }
   }
@@ -190,11 +201,12 @@ function buildPairFeatures(index: CorpusIndex): PairFeatures[] {
     if (pair.mentionsAB) add(pair.a, pair.b)
     if (pair.mentionsBA) add(pair.b, pair.a)
   }
-  return raw.map((pair) => {
+  const pairs = raw.map((pair): PairFeatures => {
     const ua = umbrellas.get(pair.a) ?? new Set<string>(); const ub = umbrellas.get(pair.b) ?? new Set<string>()
     const common = [...ua].filter((name) => ub.has(name) && name !== pair.a && name !== pair.b).sort()
     return { ...pair, commonUmbrellas: common, siblingUnderUmbrella: common.length > 0 && !pair.mentionsAB && !pair.mentionsBA }
   })
+  return { pairs, evaluatedPairs: raw.length, totalPairs, truncated: raw.length < totalPairs }
 }
 
 type PairClassification =
@@ -249,6 +261,11 @@ function normalizeMaxCandidates(value: number | undefined): number {
   return Math.max(0, Math.floor(value))
 }
 
+function normalizePairBudget(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value)) return DEFAULT_MERGE_MAX_PAIR_COMPARISONS
+  return Math.max(0, Math.floor(value))
+}
+
 function resolveThresholds(patch: Partial<MergeThresholds> | undefined): MergeThresholds {
   const out = { ...DEFAULT_MERGE_THRESHOLDS }
   for (const key of Object.keys(DEFAULT_MERGE_THRESHOLDS) as Array<keyof MergeThresholds>) {
@@ -275,15 +292,16 @@ function admissionOf(f: SkillFeatures): Admission {
  */
 export function scanMergeCandidates(skills: readonly MergeScanSkill[], options: MergeScanOptions = {}): MergeScanResult {
   const maxCandidates = normalizeMaxCandidates(options.maxCandidates)
+  const maxPairComparisons = normalizePairBudget(options.maxPairComparisons)
   const thresholds = resolveThresholds(options.thresholds)
   const protectedSkillNames = options.protectedSkillNames ?? []
   const archivedCount = skills.filter((skill) => skill.archived === true).length
   const present = skills.filter((skill) => skill.archived !== true)
   const index = buildCorpus(present, protectedSkillNames)
-  const pairs = buildPairFeatures(index)
+  const scan = buildPairFeatures(index, maxPairComparisons)
   const candidates: MergeCandidate[] = []
   let belowThreshold = 0; let siblingNoise = 0
-  for (const pair of pairs) {
+  for (const pair of scan.pairs) {
     const classified = classifyPair(pair, thresholds)
     if (!classified.candidate) {
       if (classified.reason === 'sibling-noise') siblingNoise += 1
@@ -313,7 +331,8 @@ export function scanMergeCandidates(skills: readonly MergeScanSkill[], options: 
     })
   }
   return {
-    candidates: capped, admitted, excluded, evaluatedPairs: pairs.length, maxCandidates,
+    candidates: capped, admitted, excluded, evaluatedPairs: scan.evaluatedPairs, totalPairs: scan.totalPairs,
+    truncated: scan.truncated, maxCandidates, maxPairComparisons,
     rejected: { belowThreshold, siblingNoise, archivedSkills: archivedCount },
   }
 }

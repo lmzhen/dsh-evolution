@@ -37,7 +37,7 @@ export interface FileDiff { path: string; kind: 'added' | 'modified' | 'deleted'
 export const APPROVAL_ACTIONS = ['approve', 'reject', 'cancel'] as const
 export type ApprovalAction = (typeof APPROVAL_ACTIONS)[number]
 /** One pending proposal row (the 1.0 pending queue is the kernel `proposal` table; no executing claim). */
-export interface ApprovalRow { id: string; kind: string; title: string; summary: string; status: 'pending'; createdAt: number; expiresAt?: number; expired?: boolean; applicable: boolean; operationCount: number; actions: ApprovalAction[] }
+export interface ApprovalRow { id: string; kind: string; title: string; summary: string; status: 'pending' | 'stale'; createdAt: number; expiresAt?: number; expired?: boolean; applicable: boolean; operationCount: number; actions: ApprovalAction[] }
 export interface ApprovalPendingData { rows: ApprovalRow[] }
 export type ApprovalPreviewData = { available: true; id: string; kind: string; files: FileDiff[]; truncated: boolean; totalFiles: number } | { available: false; id: string; reason: string; code?: ContractErrorCode }
 
@@ -55,7 +55,7 @@ export interface BodyView { display: string; chars: number; shown: number; total
 export interface HistoryBodyData extends BodyView { v: number }
 export interface SkillDetailData { name: string; description: string; whenToUse?: string; managed: boolean; pinned: boolean; protectedBy: string | null; protectionUnknown: boolean; body: BodyView; support: Array<{ path: string; chars?: number; readable?: boolean }>; versions: VersionRow[]; state?: string; archivedAt?: number | null }
 export interface MemoryEntryView { index: number; text: string; chars: number }
-export interface MemoryViewData { kind: 'memory' | 'user'; file: string; path: string; entries: MemoryEntryView[]; chars: number; tokens: number; limit: number; tokenLimit?: number; state: string }
+export interface MemoryViewData { kind: 'memory' | 'user'; file: string; path: string; entries: MemoryEntryView[]; chars: number; tokens: number; limit: number; tokenLimit?: number; state: 'empty' | 'canonical' | 'external' | 'over-limit' | 'oversized' }
 
 /** One `/evolution params` row: `id` is the 1.0 dotted config key, `alias` the legacy registry id, `owner` its row. */
 export interface ParamRow { id: string; group: string; tier: ParamTier | 'unknown'; applies: ParamApplies | 'unknown'; owner: string; source: string; value?: unknown; alias?: string }
@@ -71,18 +71,45 @@ export interface OverviewData { skills: number; memoryEntries: number | null; pe
 export interface FeedbackView { target: string; positive: number; negative: number; score: number | null; warn: boolean; note?: string }
 
 /** G3-owned view payloads: stable wrapper keys, nested payloads passthrough until G3 freezes them. */
-export interface ReviewViewData { feedback: FeedbackView[]; view: JsonValue }
-export interface CuratorViewData { status: JsonValue; suppressed: JsonValue }
-export interface MaintenanceViewData { status: JsonValue; report: JsonValue; facts: JsonValue; reachability: JsonValue }
-export interface HealthRowsData { rows: JsonValue[]; truncated: boolean; readAt: number; scan: { status: 'complete' | 'unavailable' }; proposals?: JsonValue; proposalStatus?: JsonValue }
-export interface MergeRunSummary { id: string; stage: string; state?: string; startedAt?: number; endedAt?: number | null; currentPair?: string | null; error?: string | null; reportRef?: string | null; [key: string]: unknown }
-export interface MergeRow { id: string; queue: 'verify' | 'pending' | 'fuse' | 'skipped'; summary?: string; names?: string[]; actions?: string[]; [key: string]: unknown }
-export interface MergeViewData { counts: Record<string, number>; active?: MergeRunSummary | null; last?: MergeRunSummary | null; degraded?: boolean; notes?: string[]; startCommands?: string[]; readAt?: number; [key: string]: unknown }
-export interface MergeRowsData { queue: string; expiredOnly: boolean; counts: Record<string, number>; rows: MergeRow[]; nextCursor?: string | null; notes?: string[]; readAt?: number; [key: string]: unknown }
-export interface MergeBodyData { name: string; side: string; text: string; markdown?: boolean; truncated: boolean; totalBytes?: number; [key: string]: unknown }
-export interface MergeHistoryItem { name: string; kind: string; reason?: string; lastVersion?: number; archivedAt?: number; sourceRunId?: string; [key: string]: unknown }
-export interface MergeHistoryData { items: MergeHistoryItem[]; readAt?: number; [key: string]: unknown }
-export interface MergeDecisionResult { ok: boolean; message: string; code?: string; runId?: string; [key: string]: unknown }
+export interface ReviewFindingData { area: 'threat' | 'feedback' | 'quality' | 'citations' | 'health' | 'graph' | 'replay'; level: 'error' | 'warn' | 'info'; code: string; skillId?: string; detail?: string }
+export interface ReviewQualityScoreData { skillId: string; score: number; warn: boolean }
+export interface ReviewSettingsData { reviewEnabled: boolean; reviewMode: 'aux' | 'inject'; reviewMemoryInterval: number; reviewSkillInterval: number; reviewTimeoutMs: number; reviewMaxRounds: number; reviewMaxToolCalls: number; skillReviewTrigger: 'cadence' | 'completion' | 'both'; skillReviewCompletionMinToolCalls: number; reviewWakeInject: boolean; reviewNotice: 'errors' | 'all' | 'off'; substantiveMinToolCalls: number; substantiveMinUserChars: number; substantiveMinAgentChars: number }
+export interface ReviewSessionStateData { turnsSinceMemory: number; turnsSinceSkill: number; lastTurn: number; pendingDebt?: { memory: boolean; skill: boolean }; completionToolCalls?: number; completionFired?: boolean }
+export interface ReviewViewPayload { enabled: boolean; mode: 'aux' | 'inject'; settings: ReviewSettingsData; state: { sessions: Array<{ key: string } & ReviewSessionStateData>; count: number; persisted: boolean }; lastRun: Record<string, unknown> | null; findings: ReviewFindingData[]; quality: ReviewQualityScoreData[]; warnings: string[]; generatedAt: number }
+export interface ReviewViewData { feedback: FeedbackView[]; view: ReviewViewPayload }
+export interface CuratorStateData { schemaVersion: 1; lastRunAt: number | null; runCount: number; lastSummary: string | null; paused: boolean; reportRunId?: string; reportArtifactId?: string }
+export interface CuratorRunData { runId: string; status: string; at: number; result: Record<string, unknown> | null }
+export interface CuratorPlanData { name: string; kind: 'stale' | 'archive' | 'reactivate' }
+export interface CuratorLifecycleData { name: string; state: 'stale' | 'archived' }
+export interface CuratorStatusData extends CuratorStateData { runs: CuratorRunData[]; plan?: CuratorPlanData[]; lifecycle?: CuratorLifecycleData[] }
+export interface CuratorSuppressedData { names: string[]; version: number | null; future: boolean }
+export interface CuratorViewData { status: CuratorStatusData; suppressed: CuratorSuppressedData }
+export interface MaintainFindingData { signal: string; verdict: string; value: string; skillId?: string; threshold?: string; detail?: string }
+export interface MaintenanceCountsData { skills: number; warned: number; unreadable: number; supportUnknown: number; supportIncomplete: number; findings: number }
+export interface ReachabilityReadingData { domain: 'history.content' | 'reports.artifacts' | 'archive.packages'; unit: 'blobs' | 'files' | 'packages'; total: number; reachable: number; unreachable: number; unmeasured?: string; detail: Record<string, unknown> }
+export interface ReachabilityReportData { generatedAt: number; rev: number; readings: ReachabilityReadingData[]; allMeasured: boolean }
+export interface HealthDriftSignalData { id: string; verdict: 'pass' | 'over' | 'unknown'; value: string; threshold?: string; detail?: string }
+export type MaintenanceSignalData = HealthDriftSignalData
+export interface HealthFindingData { rule: string; count: number; line: string | null; countIsMeaningful: boolean; severity?: 'warn' | 'error'; message?: string }
+export interface HealthDimsData { bodyChars: number | null; bodyTokens: number | null; supportGroups: number; supportFiles: number | null; churnPatches: number | null; churnReads: number | null; stampDensityPerKb: number | null }
+export interface HealthRowData { name: string; verdict: 'healthy' | 'warn' | 'error' | 'unreadable' | 'needs-restructure'; findings: HealthFindingData[]; dims?: HealthDimsData | null; protection?: string | null; hardCapHits?: number | null }
+export interface HealthScanInfoData { status: 'complete' | 'partial'; unreadable: readonly string[]; supportUnknown: readonly string[]; supportIncomplete: readonly string[]; truncated: boolean; reasons: readonly string[] }
+export interface HealthScan { status: 'complete' | 'partial' | 'unavailable'; unreadable: readonly string[]; supportUnknown: readonly string[]; supportIncomplete: readonly string[]; truncated: boolean; reasons: readonly string[] }
+export interface MaintenanceHealthData { rows: readonly HealthRowData[]; scan: HealthScanInfoData; library: readonly MaintenanceSignalData[]; warned: readonly string[] }
+export interface MaintainFactsData { generatedAt: number; rev: number | null; health: MaintenanceHealthData; reachability: ReachabilityReportData; counts: MaintenanceCountsData }
+export interface MaintainReportData { schemaVersion: 1; runId: string; startedAt: number; finishedAt: number; mode: 'run'; reportId: string; resultRef: string; rev: number; facts: MaintainFactsData; findings: MaintainFindingData[]; failed: Array<{ name: string; reason: string }>; noIssues: boolean; noIssuesReason?: string; handoff: { enabled: boolean; prompt?: string } }
+export interface MaintainReportEnvelopeData { runId: string; artifactId: string; resultRef: string; report: MaintainReportData }
+export interface MaintainStatusData { runId: string; status: string; active: boolean; result: Record<string, unknown> | null; reportId: string | null; resultRef: string | null; runs: Array<{ runId: string; status: string; at: number; result: Record<string, unknown> | null }> }
+export interface MaintenanceViewData { status: MaintainStatusData | null; report: MaintainReportEnvelopeData | null; facts: MaintainFactsData; reachability: ReachabilityReportData }
+export interface HealthRowsData { rows: HealthRowData[]; truncated: boolean; readAt: number; scan: HealthScan }
+export interface MergeCounts { verify: number; pending: number; fuse: number; skipped: number }
+export interface MergeRow { id: string; queue: 'verify' | 'pending' | 'fuse' | 'skipped'; state: 'verify' | 'pending' | 'approved' | 'fuse' | 'skipped'; stage: 'verify' | 'decide' | 'author' | 'commit' | null; pairKey: string; a: string; b: string; names: string[]; target: string; targetName: string; mode: 'merge-into-existing' | 'create-umbrella'; summary: string; rationale: string; confidence?: number; createdAt: number; expiresAt: number | null; expired: boolean; failure: null; reason: string | null; runId: string | null; actions: string[] }
+export interface MergeViewData { counts: MergeCounts; active: MergeRow[]; expired: MergeRow[]; readAt: number; notes: string[]; degraded?: string[] }
+export interface MergeRowsData { queue: 'verify' | 'pending' | 'fuse' | 'skipped'; expiredOnly: boolean; counts: MergeCounts; rows: MergeRow[]; nextCursor: string | null; readAt: number }
+export interface MergeBodyData { name: string; side: 'a' | 'b' | 'live' | 'archive'; text: string; truncated: boolean; totalBytes: number }
+export interface MergeHistoryItem { name: string; kind: 'merged' | 'undone'; reason: string; lastVersion: number; archivedAt: number; sourceRunId: string | null }
+export interface MergeHistoryData { items: MergeHistoryItem[] }
+export interface MergeDecisionResult { ok: boolean; message: string; code?: string; txId?: string; runId?: string }
 
 /** Command acknowledgements: success carries these in `data`; failures use the error envelope. */
 export interface ApprovalDecisionData { id: string; status: 'applied' | 'rejected' | 'cancelled'; message: string; txId?: string; proposalId?: string }
@@ -99,14 +126,15 @@ export const PARAM_CATALOG: readonly ParamCatalogEntry[] = [
 ['reviewSkillInterval','review.reviewSkillInterval','review','E3','live'], ['reviewMemoryInterval','review.reviewMemoryInterval','review','E3','live'], ['skillReviewTrigger','review.skillReviewTrigger','review','E3','live'],
 ['skillReviewCompletionMinToolCalls','review.skillReviewCompletionMinToolCalls','review','E3','live'], ['reviewEnabled','review.reviewEnabled','review','E3','live'], ['reviewMode','review.reviewMode','review','E3','live'],
 ['reviewWakeInject','review.reviewWakeInject','review','E3','live'], ['reviewNotice','review.reviewNotice','review','E3','live'], ['reviewTimeoutMs','review.reviewTimeoutMs','review','E2','none'],
+['maxItems','','review','E2','none'], ['sessionScoped','','review','E2','none'],
 ['skillContentChars','skill-authoring.skillContentChars','write-caps','E3','live'], ['maxSkillFileBytes','skill-authoring.maxSkillFileBytes','write-caps','E3','live'],
 ['maxSkillNameLength','skill-authoring.maxSkillNameLength','write-caps','E3','live'], ['maxDescriptionLength','skill-authoring.maxDescriptionLength','write-caps','E3','live'],
-['descriptionStrict','skill-authoring.descriptionStrict','write-caps','E3','live'], ['strictCrossSource','skill-authoring.strictCrossSource','write-caps','E3','live'], ['citationPolicy','skill-authoring.citationPolicy','write-caps','E3','live'],
+['descriptionStrict','skill-authoring.descriptionStrict','write-caps','E3','live'], ['strictCrossSource','skill-authoring.strictCrossSource','write-caps','E3','none'], ['citationPolicy','skill-authoring.citationPolicy','write-caps','E3','live'],
 ['referenceRewrite','skill-authoring.referenceRewrite','write-caps','E2','none'], ['archiveRetention','skill-authoring.archiveRetention','write-caps','E2','none'], ['skillVersionKeep','skill-authoring.skillVersionKeep','write-caps','E2','none'],
 ['supportFileCharPolicy','skill-authoring.supportFileCharPolicy','write-caps','E3','live'], ['skillWriteConfirm','skill-authoring.skillWriteConfirm','write-caps','E3','live'],
 ['skillWriteConfirmTimeoutSeconds','skill-authoring.skillWriteConfirmTimeoutSeconds','write-caps','E3','live'], ['memoryChars','memory.memoryChars','memory','E3','live'], ['userChars','memory.userChars','memory','E3','live'],
 ['memoryTokens','memory.memoryTokens','memory','E3','live'], ['userTokens','memory.userTokens','memory','E3','live'], ['memoryEnabled','memory.modelTool','memory','E2','none'], ['entryPreviewChars','memory.entryPreviewChars','memory','E3','live'],
-['addDatePrefix','memory.addDatePrefix','memory','E3','live'], ['maxConsolidationFailures','memory.maxConsolidationFailures','memory','E3','live'], ['curatorIntervalHours','curator.curatorIntervalHours','curator','E3','live'],
+['addDatePrefix','memory.addDatePrefix','memory','E3','live'], ['maxConsolidationFailures','memory.maxConsolidationFailures','memory','E3','none'], ['curatorIntervalHours','curator.curatorIntervalHours','curator','E3','live'],
 ['staleAfterDays','curator.staleAfterDays','curator','E3','live'], ['archiveAfterDays','curator.archiveAfterDays','curator','E3','live'], ['qualityWarnStaleAfterDays','curator.qualityWarnStaleAfterDays','curator','E2','none'],
 ['minIdleHours','curator.minIdleHours','curator','E3','live'], ['minIdleFailOpen','curator.minIdleFailOpen','curator','E3','live'], ['llmReview','curator.llmReview','curator','E3','live'],
 ['curatorReviewMaxTokens','curator.curatorReviewMaxTokens','curator','E3','live'], ['curatorReviewTimeoutMs','curator.curatorReviewTimeoutMs','curator','E3','live'], ['healthSoftBodyTokens','curator.healthSoftBodyTokens','curator','E3','live'],
@@ -115,12 +143,12 @@ export const PARAM_CATALOG: readonly ParamCatalogEntry[] = [
 ['curatorProvider','curator.curatorProvider','curator','E2','none'], ['curatorModel','curator.curatorModel','curator','E2','none'], ['protectedSkillNames','skills.protectedSkillNames','library','E2','none'],
 ['manageUnmanaged','curator.manageUnmanaged','library','E2','none'], ['pruneBuiltins','curator.pruneBuiltins','library','E2','none'], ['referencedSkillNames','curator.referencedSkillNames','library','E2','none'],
 ['includeSkillNames','skills.includeSkillNames','library','E2','none'], ['skill-catalog.excludeSkillNames','skills.excludeSkillNames','library','E2','none'], ['modelInvocable','skills.modelInvocable','library','E2','none'],
-['userInvocable','skills.userInvocable','library','E2','none'], ['maxItems','review.activity.maxItems','library','E2','none'], ['sessionScoped','review.sessionScoped','library','E2','none'],
+['userInvocable','skills.userInvocable','library','E2','none'],
 ['skill-usage.sessionScoped','skills.usage.sessionScoped','library','E2','none'], ['evolution-review.root','skills.root','deployment','E1','none'], ['evolution-review.skillsRoot','','deployment','E1','none'],
 ['evolution-curator.root','skills.root','deployment','E1','none'], ['evolution-commands.root','skills.root','deployment','E1','none'], ['evolution-commands.skillsRoot','','deployment','E1','none'],
 ['evolution-maintenance.root','skills.root','deployment','E1','none'], ['evolution-maintenance.skillsRoot','','deployment','E1','none'], ['evolution-skill-catalog.root','skills.root','deployment','E1','none'],
 ['evolution-learning-graph.root','skills.root','deployment','E1','none'], ['skill-usage.root','skills.root','deployment','E1','none'], ['skill-usage.eventsHome','','deployment','E1','none'],
-['memory-files.root','memory.root','deployment','E1','none'], ['evolution-feedback.path','review.analyzers.feedback.path','deployment','E1','none'], ['evolution-state.provider','','deployment','E2','none'],
+['memory-files.root','memory.root','deployment','E1','none'], ['evolution-feedback.path','','review','E1','none'], ['evolution-state.provider','','deployment','E2','none'],
 ['memory.provider','memory.provider','deployment','E2','none'], ['memory-files.providerName','memory.providerName','deployment','E2','none'], ['substantiveMinToolCalls','review.substantiveMinToolCalls','deployment','E2','none'],
 ['substantiveMinUserChars','review.substantiveMinUserChars','deployment','E2','none'], ['substantiveMinAgentChars','review.substantiveMinAgentChars','deployment','E2','none'],
 ['threatExemptLabels','review.threat.threatExemptLabels','deployment','E1','none'], ['evolution-threat.enabled','review.threat.enabled','deployment','E2','none'],
@@ -129,9 +157,9 @@ export const PARAM_CATALOG: readonly ParamCatalogEntry[] = [
 ['approvalConfirm','evolution-approval.approvalConfirm','write-caps','E3','live'], ['qualityWarnThreshold','review.analyzers.feedback.qualityWarnThreshold','deployment','E2','none'],
 ['replay.maxPlans','review.analyzers.replay.maxPlans','deployment','E2','none'], ['replay.weights','review.analyzers.replay.weights','deployment','E2','none'],
 ['evolution-commands.maintainCooldownMs','maintenance.maintainCooldownMs','deployment','E2','none'], ['evolution-commands.maintainHandoffOnSettle','maintenance.maintainHandoffOnSettle','deployment','E3','live'],
-['evolution-commands.maintainTimeoutMs','maintenance.maintainTimeoutMs','deployment','E2','none'], ['evolution-maintenance.probeTimeoutMs','maintenance.probeTimeoutMs','deployment','E2','none'],
+['evolution-commands.maintainTimeoutMs','maintenance.maintainTimeoutMs','deployment','E2','none'], ['evolution-maintenance.probeTimeoutMs','','deployment','E2','none'],
 ['skill-usage.supportReadToolNames','skills.usage.supportReadToolNames','deployment','E2','none'], ['install.mode','','deployment','E4','restart'], ['install.home','','deployment','E4','restart'],
-['mergeApproval','merge.mergeApproval','merge','E3','live'], ['mergeSkippedTtlDays','merge.mergeSkippedTtlDays','merge','E3','live'], ['mergeRunTimeoutMinutes','merge.mergeRunTimeoutMinutes','merge','E3','live'],
+['mergeApproval','merge.mergeApproval','merge','E3','live'], ['mergeSkippedTtlDays','merge.mergeSkippedTtlDays','merge','E3','none'], ['mergeRunTimeoutMinutes','merge.mergeRunTimeoutMinutes','merge','E3','none'],
 ['mergePairTimeoutMinutes','merge.mergePairTimeoutMinutes','merge','E2','none'],
 ]
 
@@ -177,9 +205,9 @@ export const LEGACY_ERROR_MAP: ReadonlyArray<readonly [string, string, string]> 
   ['E-301', 'SERVICE_UNAVAILABLE', 'approval service/row unavailable'],
   ['E-302', 'SERVICE_UNAVAILABLE', 'curator service/row unavailable'],
   ['E-303', 'SERVICE_UNAVAILABLE', 'replay/analyzers unavailable'],
-  ['E-304', 'NOT_SUPPORTED', 'approval release removed (Proposal decide replaces lease)'],
+  ['E-304', 'REMOVED', 'old approval release/restage lease retired (use proposal decide/restage)'],
   ['E-305', 'SESSION_REQUIRED', 'no live session/agent (also NO_LIVE_SESSION for model jobs)'],
-  ['E-306', 'NOT_RESTAGEABLE', 'foreground staged write cannot be replayed'],
+  ['E-306', 'REMOVED', 'old restage replay retired; proposal decide/restage replaces it'],
   ['E-307', 'SERVICE_UNAVAILABLE', 'settings/configForms unavailable'],
   ['E-308', 'UNKNOWN_GROUP', 'unknown /evolution params group'],
   ['E-309', 'REMOVED', 'old command-surface error; no 1.0 equivalent (13 §E)'],

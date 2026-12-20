@@ -9,6 +9,7 @@
  * staleAfterDays`). Old namespace strings are kept per card for the legacy note (and are what the
  * migration maps); writes go through the platform configForms `mutate(ops, revision)` API only.
  */
+import { PARAM_CATALOG, type ParamApplies } from '../../shared/contract.ts'
 import type { MessageKey, Translate } from '../i18n/index.ts'
 import type { Lang } from '../i18n/rows.ts'
 import { fieldHint, fieldLabel, groupLabel, unitLabel, valueLabel } from './param-copy.ts'
@@ -28,6 +29,8 @@ export interface ParamField {
   readonly key: string
   readonly group: string
   readonly control: ParamControl
+  /** Runtime effect declared by the shared catalog: only `live` fields get writable controls. */
+  readonly applies: ParamApplies
   /** Unit key for number fields (old unit table key). */
   readonly unit?: string
   /** Allowed values for a select. */
@@ -49,8 +52,9 @@ export interface ParamCard {
   readonly fields: readonly ParamField[]
 }
 
+const APPLIES_BY_ID = new Map(PARAM_CATALOG.map(entry => [entry[1], entry[4]]))
 const f = (id: string, copyKey: string, key: string, group: string, control: ParamControl, extra: Partial<ParamField> = {}): ParamField => ({
-  id, copyKey, key, group, control, ...extra,
+  id, copyKey, key, group, control, applies: APPLIES_BY_ID.get(id) ?? 'none', ...extra,
 })
 
 /** All 7 row cards in display order (grouped by task on the page). */
@@ -144,9 +148,11 @@ export function groupCards(cards: readonly ParamCard[] = PARAM_CARDS): readonly 
 /** Read a field's current effective value out of a configForms snapshot (`value`, then `base`). */
 export function effectiveValue(snapshot: { readonly value?: Record<string, unknown>; readonly base?: Record<string, unknown> } | undefined, field: ParamField): unknown {
   if (snapshot === undefined) return undefined
-  if (snapshot.value !== undefined && Object.hasOwn(snapshot.value, field.key)) return snapshot.value[field.key]
-  if (snapshot.base !== undefined && Object.hasOwn(snapshot.base, field.key)) return snapshot.base[field.key]
-  return undefined
+  const raw = snapshot.value !== undefined && Object.hasOwn(snapshot.value, field.key) ? snapshot.value[field.key]
+    : snapshot.base !== undefined && Object.hasOwn(snapshot.base, field.key) ? snapshot.base[field.key] : undefined
+  if (field.key === 'reviewNotice' && typeof raw === 'boolean') return raw ? 'all' : 'off'
+  if (field.key === 'approvalConfirm' && raw === 'timeout') return 'ask'
+  return raw
 }
 
 /** Whether the user layer explicitly holds this key (presence, not value, marks an override). */
@@ -178,6 +184,15 @@ export function parseFor(control: ParamControl, text: string): unknown {
   return trimmed
 }
 
+const NUMERIC_BOUNDS: Readonly<Record<string, readonly [number, number?]>> = {
+  pendingTtlMs: [0], mergeSkippedTtlDays: [0], mergeRunTimeoutMinutes: [0],
+  skillContentChars: [1], maxSkillFileBytes: [1], maxSkillNameLength: [1], maxDescriptionLength: [1], skillWriteConfirmTimeoutSeconds: [1],
+  curatorIntervalHours: [1], staleAfterDays: [1], archiveAfterDays: [1], minIdleHours: [0], curatorReviewMaxTokens: [1], curatorReviewTimeoutMs: [1, 2_147_483_647],
+  healthSoftBodyTokens: [1], healthSoftBodyChars: [1], healthStampDensityPerKb: [1], healthChurnMinPatches: [1],
+  reviewSkillInterval: [1], reviewMemoryInterval: [1], skillReviewCompletionMinToolCalls: [1],
+  memoryChars: [1], userChars: [1], memoryTokens: [1], userTokens: [1], maxConsolidationFailures: [1], entryPreviewChars: [1],
+}
+
 /**
  * Whether one field's current text is a value the host can take; returns the localized reason or
  * null. Mirrors the one real cross-field rule (`archiveAfterDays >= staleAfterDays`) on the card
@@ -190,6 +205,11 @@ export function invalidReason(lang: Lang, t: Translate, field: ParamField, text:
   if (trimmed === '') return null
   if (field.control === 'number') {
     if (!Number.isFinite(Number(trimmed))) return t('settings.invalidNumber')
+    const bounds = NUMERIC_BOUNDS[field.key]
+    if (bounds !== undefined && (Number(trimmed) < bounds[0] || (bounds[1] !== undefined && Number(trimmed) > bounds[1]))) return t('settings.invalidNumber')
+    if (field.key === 'staleAfterDays' && peerField?.key === 'archiveAfterDays' && peerText !== undefined && peerText.trim() !== '' && Number.isFinite(Number(peerText)) && Number(trimmed) > Number(peerText)) {
+      return t('settings.invalidAtLeast', { n: Number(peerText), unit: unitLabel(lang, field.unit), field: fieldLabel(lang, peerField.copyKey) })
+    }
     if (field.atLeast !== undefined && peerText !== undefined && peerText.trim() !== '' && Number.isFinite(Number(peerText))) {
       if (Number(trimmed) < Number(peerText)) {
         return t('settings.invalidAtLeast', {

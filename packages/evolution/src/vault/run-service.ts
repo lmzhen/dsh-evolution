@@ -26,6 +26,12 @@ export interface VaultRunClaimInput {
   readonly key: string
   readonly ttlMs: number
   readonly actor?: Actor
+  readonly owner?: VaultRunOwner
+}
+
+export interface VaultRunOwner {
+  readonly instanceId: string
+  readonly pid: number
 }
 
 export interface VaultRunClaimResult {
@@ -47,6 +53,11 @@ function plain(value: unknown): value is Record<string, unknown> {
 
 function keyOf(record: RunRecord): string {
   return plain(record.input) && typeof record.input.runKey === 'string' ? record.input.runKey : ''
+}
+
+function ownerMatches(record: RunRecord, owner: VaultRunOwner): boolean {
+  const input = plain(record.input) ? record.input : {}
+  return input.ownerInstance === owner.instanceId && input.ownerPid === owner.pid
 }
 
 function toView(record: RunRecord): VaultRunView {
@@ -86,13 +97,15 @@ export class VaultRunService {
   }
 
   #expiredLocked(at: number): VaultRunView[] {
-    const expired = this.vault.db.listRuns(1_000_000)
-      .filter((record) => record.status === 'running' && record.timeoutAt !== undefined && record.timeoutAt < at)
-    if (expired.length === 0) return []
     const views: VaultRunView[] = []
     this.vault.db.runTransaction(() => {
-      for (const record of expired) {
-        const next = this.vault.db.updateRun(record.id, { status: 'interrupted', finishedAt: at, error: { reason: 'lease-expired' } })
+      // Select and reap inside one IMMEDIATE write transaction. The guarded UPDATE re-checks status and expiry, so a row that
+      // finished or renewed after any earlier read is never overwritten; only actually reaped rows get a view and run.finished.
+      const candidates = this.vault.db.listRuns(1_000_000)
+        .filter((record) => record.status === 'running' && record.timeoutAt !== undefined && record.timeoutAt < at)
+      for (const record of candidates) {
+        const next = this.vault.db.interruptRunIfExpired(record.id, at)
+        if (next === null) continue
         this.vault.db.appendEvent('run.finished', { kind: 'system' }, eventSummary(next.id, next.kind, 'interrupted', null))
         views.push(toView(next))
       }
@@ -112,7 +125,9 @@ export class VaultRunService {
       const actor = input.actor ?? { kind: 'system' }
       const record: RunRecord = {
         id: runId, kind: input.kind, status: 'running', actor, origin: 'system',
-        timeoutAt: now + Math.floor(input.ttlMs), input: { runKey: input.key }, createdAt: now,
+        timeoutAt: now + Math.floor(input.ttlMs),
+        input: { runKey: input.key, ...(input.owner === undefined ? {} : { ownerInstance: input.owner.instanceId, ownerPid: input.owner.pid }) },
+        createdAt: now,
       }
       this.vault.db.runTransaction(() => {
         this.vault.db.insertRun(record)
@@ -122,22 +137,24 @@ export class VaultRunService {
     })
   }
 
-  async heartbeat(runId: string, ttlMs: number): Promise<boolean> {
+  async heartbeat(runId: string, ttlMs: number, owner?: VaultRunOwner): Promise<boolean> {
     if (!Number.isFinite(ttlMs) || ttlMs <= 0) throw new EvolutionError('INVALID_INPUT', { reason: 'run-ttl' })
     return this.vault.withHomeLock(async () => {
       const record = this.vault.db.getRun(runId)
       if (record === null || record.status !== 'running') return false
+      if (owner !== undefined && !ownerMatches(record, owner)) throw new EvolutionError('RUN_NOT_OWNER', { runId })
       this.vault.db.updateRun(runId, { timeoutAt: this.vault.io.now() + Math.floor(ttlMs) })
       return true
     })
   }
 
-  async finish(runId: string, status: Exclude<VaultRunStatus, 'running'>, result?: Record<string, unknown>): Promise<VaultRunFinishResult> {
+  async finish(runId: string, status: Exclude<VaultRunStatus, 'running'>, result?: Record<string, unknown>, owner?: VaultRunOwner): Promise<VaultRunFinishResult> {
     if (!TERMINAL.includes(status)) throw new EvolutionError('INVALID_INPUT', { reason: 'run-status', status })
     return this.vault.withHomeLock(async () => {
       const record = this.vault.db.getRun(runId)
       if (record === null) throw new EvolutionError('NOT_FOUND', { runId })
       if (record.status !== 'running') throw new EvolutionError('INVALID_STATE', { runId, status: record.status })
+      if (owner !== undefined && !ownerMatches(record, owner)) throw new EvolutionError('RUN_NOT_OWNER', { runId })
       const now = this.vault.io.now()
       let seq = 0
       this.vault.db.runTransaction(() => {

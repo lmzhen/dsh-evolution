@@ -103,12 +103,15 @@ export function applyChanges(manifest: Manifest, changes: readonly Change[]): Ma
       if (current.has(to) && to !== from) throw new EvolutionError('PATH_EXISTS', { path: to })
       current.delete(from)
       current.set(to, makeEntry(to, change.blob ?? old.blob, change.attrs !== undefined ? change.attrs : old.attrs, change.mode !== undefined ? change.mode : old.mode))
-    } else {
+    } else if (change.op === 'setAttrs') {
       const path = normalizeLogicalPath(change.path)
       const old = current.get(path)
       if (old === undefined) throw new EvolutionError('NOT_FOUND', { path })
+      if (typeof change.attrs !== 'object' || change.attrs === null || Array.isArray(change.attrs)) throw new EvolutionError('PLAN_INVALID', { reason: 'change-attrs', path })
       const entry = makeEntry(path, old.blob, change.attrs, old.mode)
       current.set(path, entry)
+    } else {
+      throw new EvolutionError('PLAN_INVALID', { reason: 'change-op', op: String((change as { op?: unknown }).op) })
     }
   }
   return manifestFromEntries([...current.values()])

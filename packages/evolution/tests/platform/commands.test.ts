@@ -14,10 +14,28 @@ import { SkillService } from '../../src/domain/skills/skill-service.ts'
 import { SkillWriteService } from '../../src/domain/skills/skill-write-service.ts'
 import { domainHost } from '../../src/rows/row-kit.ts'
 import { apply, type RuntimeHostWithServices } from '../../src/rows/runtime.ts'
-import { EVOLUTION_COMMAND_IDS, parseEvolutionLine, renderHelp, renderHint, type CommandResultLike } from '../../src/platform/commands.ts'
+import { EVOLUTION_COMMAND_IDS, parseEvolutionLine, registerCommands, renderHelp, renderHint, type CommandResultLike } from '../../src/platform/commands.ts'
 
 const T0 = 1_700_000_000_000
 const ROOT = join(tmpdir(), 'evolution-g3-commands')
+
+test('F12 command registration rolls back the first owner when the second registration fails', () => {
+  const ctx = new FakeCtx([{ options: { id: 'skills', config: {} } }], join(tmpdir(), 'f12-commands'))
+  let calls = 0
+  ctx.get = ((name: string) => {
+    if (name !== 'commands') return undefined
+    return { register: (def: CmdDef) => {
+      calls += 1
+      if (calls === 2) throw new Error('second registration failed')
+      ctx.commands.set(def.name, def)
+      return () => { ctx.commands.delete(def.name) }
+    } }
+  }) as FakeCtx['get']
+  const deps = { graph: {}, config: { get: () => undefined }, commands: [], routes: [] }
+  assert.throws(() => registerCommands(ctx, deps as never), /second registration failed/)
+  assert.equal(ctx.commands.size, 0)
+  assert.deepEqual(deps.commands, [])
+})
 
 interface Entry { options: { id: string; config?: Record<string, unknown> } }
 interface CmdDef { name: string; description: string; input?: { hint: string }; handler: (inv: { rawInput?: string; agent?: unknown; signal?: AbortSignal }) => Promise<CommandResultLike> }
@@ -44,9 +62,18 @@ class FakeCtx {
   inject(deps: string[], callback: (scope: FakeCtx) => void): void {
     if (deps.every((name) => this.get(name) !== undefined)) callback(this)
   }
-  effect(execute: () => (() => void) | void): void {
-    const disposer = execute()
-    if (typeof disposer === 'function') this.disposers.push(disposer)
+  effect(execute: () => unknown): void {
+    const before = this.disposers.length
+    try {
+      const result = execute()
+      if (typeof result === 'function') this.disposers.push(result as () => void)
+      else if (result !== null && typeof result === 'object' && Symbol.iterator in result) {
+        for (const item of result as Iterable<unknown>) if (typeof item === 'function') this.disposers.push(item as () => void)
+      }
+    } catch (error) {
+      for (const dispose of this.disposers.splice(before).reverse()) void dispose()
+      throw error
+    }
   }
   async dispose(): Promise<void> {
     for (const dispose of this.disposers.reverse()) await dispose()
@@ -178,7 +205,7 @@ test('params: 99 catalog rows, live ConfigPort values, --group/--json/unknown gr
   try {
     const json = jsonOf(await ev(ctx, 'params --json'))
     const params = json.params as Array<Record<string, unknown>>
-    assert.equal(params.length, 99, 'PARAM_CATALOG covers the 99 registry rows')
+    assert.equal(params.length, 99, 'PARAM_CATALOG covers the 99 C2 registry rows')
     const aliases = params.map((row) => row.alias).filter((alias): alias is string => typeof alias === 'string')
     assert.equal(new Set(aliases).size, aliases.length, 'legacy alias ids are unique')
     const approvalRow = params.find((row) => row.id === 'evolution-approval.enabled')
@@ -257,8 +284,8 @@ test('real G1b paths: skill history/undo/pin/unpin/restore, skills refresh, repl
     assert.equal(undo.kind, 'success')
     assert.ok(skillsOf(host).read('demo')?.includes('Body one.'))
     assert.equal((new HistoryService(host.home).versions({ skillId: 'demo' }) ?? []).some((entry) => entry.action === 'restore'), true)
-    // --to accepts both vN and N; the update version (v3 = its tx rev) brings back Body two
-    const undo2 = await ev(ctx, 'skill undo demo --to v3')
+    // --to accepts both vN and N; the update version (v2 = its global revision) brings back Body two
+    const undo2 = await ev(ctx, 'skill undo demo --to v2')
     assert.equal(undo2.kind, 'success', undo2.text)
     assert.ok(skillsOf(host).read('demo')?.includes('Body two.'), `undo2=${undo2.text} read=${skillsOf(host).read('demo')}`)
     // typed syntax validation (CM-16): non-positive / malformed / mutex
@@ -272,7 +299,7 @@ test('real G1b paths: skill history/undo/pin/unpin/restore, skills refresh, repl
     const noVersion = await ev(ctx, 'skill undo demo')
     assert.equal(noVersion.kind, 'success', noVersion.text)
     assert.ok(skillsOf(host).read('demo')?.includes('Body one.'), 'no-arg undo goes to the previous version')
-    const backToTwo = await ev(ctx, 'skill undo demo --to v3')
+    const backToTwo = await ev(ctx, 'skill undo demo --to v2')
     assert.equal(backToTwo.kind, 'success', backToTwo.text)
     assert.ok(skillsOf(host).read('demo')?.includes('Body two.'))
 
@@ -305,6 +332,12 @@ test('real G1b paths: skill history/undo/pin/unpin/restore, skills refresh, repl
     assert.ok(refresh.text.includes('imported=1'), refresh.text)
     assert.ok(host.home.revision() > before)
     assert.ok(skillsOf(host).read('demo')?.includes('External addition.'))
+    const originalSync = host.home.syncExternal
+    host.home.syncExternal = async () => ({ imported: [], deleted: [], repaired: [], issues: [], skipped: [], busy: true, rev: host.home.revision() })
+    const busy = await ev(ctx, 'skills refresh')
+    assert.equal(busy.kind, 'error')
+    assert.ok(busy.text.includes('HOME_BUSY'), busy.text)
+    host.home.syncExternal = originalSync
 
     // skills health: real HealthService rows + the no-usage banner
     const health = await ev(ctx, 'skills health')
@@ -415,14 +448,15 @@ test('G3-backed commands: typed SERVICE_UNAVAILABLE without services; fake servi
 
     const curatorCalls: unknown[] = []
     const curatorRecoveryCalls: unknown[] = []
+    let curatorFailure: { ok: false; code?: string; message: string } | undefined
     ctx.services.set('evolutionCurator', {
-      run: (input: unknown) => { curatorCalls.push(input); return { ok: true, message: 'curator ran' } },
+      run: (input: unknown) => { curatorCalls.push(input); return curatorFailure ?? { ok: true, message: 'curator ran' } },
       pause: (paused: boolean) => ({ ok: true, state: paused ? 'paused' : 'running' }),
       status: () => ({ paused: false, runs: 3 }),
       report: (runId?: string) => (runId === undefined ? null : { runId, report: '# report' }),
       scope: () => ({ scope: { managed: 2 } }),
-      restore: (skillId: string, opts: unknown) => { curatorRecoveryCalls.push({ verb: 'restore', skillId, opts }); return { ok: true, archived: [skillId] } },
-      consolidate: (target: string, sources: readonly string[], opts: unknown) => { curatorRecoveryCalls.push({ verb: 'consolidate', target, sources, opts }); return { ok: true, message: `consolidated to ${target}`, archived: [...sources] } },
+      restore: (skillId: string, opts: unknown) => { curatorRecoveryCalls.push({ verb: 'restore', skillId, opts }); return curatorFailure ?? { ok: true, archived: [skillId] } },
+      consolidate: (target: string, sources: readonly string[], opts: unknown) => { curatorRecoveryCalls.push({ verb: 'consolidate', target, sources, opts }); return curatorFailure ?? { ok: true, message: `consolidated to ${target}`, archived: [...sources] } },
       mutations: () => [{ at: T0, skillId: 'demo', action: 'update', summary: 'edited' }],
     })
     assert.equal((await ev(ctx, 'curator run')).text, 'curator ran')
@@ -439,6 +473,21 @@ test('G3-backed commands: typed SERVICE_UNAVAILABLE without services; fake servi
     assert.equal(codeOf(await ev(ctx, 'curator restore')), 'BAD_REQUEST')
     assert.equal(codeOf(await ev(ctx, 'curator consolidate umbrella')), 'BAD_REQUEST')
     assert.equal(codeOf(await ev(ctx, 'curator bogus')), 'BAD_REQUEST')
+    curatorFailure = { ok: false, code: 'PLAN_INVALID', message: 'disk error' }
+    const failedRun = await ev(ctx, 'curator run')
+    assert.equal(failedRun.kind, 'error')
+    assert.equal(codeOf(failedRun), 'PLAN_INVALID')
+    assert.ok(failedRun.text.includes('disk error'))
+    curatorFailure = { ok: false, code: 'PROTECTED', message: 'protected target' }
+    const failedRestore = await ev(ctx, 'curator restore demo')
+    assert.equal(failedRestore.kind, 'error')
+    assert.equal(codeOf(failedRestore), 'PROTECTED')
+    assert.ok(failedRestore.text.includes('protected target'))
+    curatorFailure = { ok: false, code: 'SKILL_INVALID', message: 'bad name' }
+    const failedConsolidate = await ev(ctx, 'curator consolidate umbrella src-a')
+    assert.equal(failedConsolidate.kind, 'error')
+    assert.equal(codeOf(failedConsolidate), 'SKILL_INVALID')
+    curatorFailure = undefined
     const mutations = await ev(ctx, 'mutations')
     assert.ok(mutations.text.includes('demo') && mutations.text.includes('update'))
 
@@ -632,7 +681,7 @@ test('condense: uses mounted platform llm for dry-run and update', async () => {
     ctx.services.set('llm', {
       async *stream() {
         yield { type: 'text-delta', index: 0, text: compressed }
-        yield { type: 'finish', reason: 'stop' }
+        yield { type: 'finish', reason: { kind: 'stop' } }
       },
     })
     const dry = await ev(ctx, 'condense demo --dry-run')

@@ -4,7 +4,7 @@
  * the old describe text stay here unchanged.
  */
 import type { ReferenceRewriteEdit, ReferenceRewritePlan } from '../../shared/references.ts'
-import { applyReferenceRewrite as e2ApplyReferenceRewrite } from '../../shared/references.ts'
+import { applyReferenceRewrite as e2ApplyReferenceRewrite } from '../../shared/reference-rewrite.ts'
 import { EvolutionError } from '../../shared/errors.ts'
 import { EvolutionError as E2EvolutionError } from '../../shared/error.ts'
 

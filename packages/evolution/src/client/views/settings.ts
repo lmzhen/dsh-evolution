@@ -6,7 +6,7 @@
  * A missing seat is stated once (read-only) instead of rendering dead controls.
  */
 import { createElement, useEffect, useState, type ReactNode } from 'react'
-import type { ConfigFormLike, ConfigFormSnapshotLike, ViewFace } from '../context.ts'
+import { mutationAccepted, type ConfigFormLike, type ConfigFormSnapshotLike, type ViewFace } from '../context.ts'
 import { failureLine, errorCodeText } from '../errors.ts'
 import type { Lang } from '../i18n/rows.ts'
 import { useSeat } from '../ui/hooks.ts'
@@ -90,6 +90,7 @@ function FieldRow(props: FieldRowProps): ReactNode {
   const [busy, setBusy] = useState<'save' | 'reset' | null>(null)
   const current = controlText(effectiveValue(snapshot, field))
   const text = draft ?? current
+  const effective = field.applies === 'live'
   const peer = peerOf(card, field)
   const peerText = peer === undefined ? undefined : controlText(effectiveValue(snapshot, peer))
   const invalid = invalidReason(face.lang, t, field, text, peerText, peer)
@@ -104,7 +105,11 @@ function FieldRow(props: FieldRowProps): ReactNode {
     props.onNotice(null)
     try {
       const ops = kind === 'save' ? saveOps(field, override ?? text) : [unsetOp(field)]
-      await form.mutate(ops, snapshot.revision)
+      const accepted = await form.mutate(ops, snapshot.revision)
+      if (!mutationAccepted(accepted)) {
+        props.onNotice({ tone: 'error', text: kind === 'reset' ? t('settings.resetRefused') : t('approval.action.failed') })
+        return
+      }
       setDraft(undefined)
       props.onNotice({ tone: 'ok', text: kind === 'save' ? t('settings.saved') : t('settings.resetDone') })
     } catch (error) {
@@ -117,17 +122,20 @@ function FieldRow(props: FieldRowProps): ReactNode {
   return createElement('div', { className: 'evo-field' },
     createElement('div', { className: 'evo-field-head' },
       createElement('label', { className: 'evo-field-label', htmlFor: id }, fieldTitle(face.lang, field)),
-      overridden ? createElement(Badge, { tone: 'info' }, t('settings.overridden')) : createElement('span', { className: 'evo-muted evo-small' }, t('settings.deployment')),
+      effective
+        ? overridden ? createElement(Badge, { tone: 'info' }, t('settings.overridden')) : createElement('span', { className: 'evo-muted evo-small' }, t('settings.deployment'))
+        : createElement(Badge, { tone: 'warn' }, t('settings.declaredOnly')),
+      !effective && overridden ? createElement(Badge, { tone: 'info' }, t('settings.overridden')) : null,
     ),
-    createElement('p', { className: 'evo-muted evo-small' }, fieldHelp(face.lang, field)),
+    createElement('p', { className: 'evo-muted evo-small' }, effective ? fieldHelp(face.lang, field) : t('settings.declaredOnlyHint')),
     createElement('div', { className: 'evo-field-control' },
       createElement(FieldControl, {
         face, field, text,
-        disabled: !writable || busy !== null,
+        disabled: !writable || busy !== null || !effective,
         onChange: (next: string) => { setDraft(next) },
         onCommit: (next: string) => { setDraft(next); if (next !== current) void run('save', next) },
       }),
-      field.control === 'switch'
+      field.control === 'switch' || !effective
         ? null
         : createElement('button', {
           type: 'button', className: 'evo-btn evo-btn-small', disabled: !writable || busy !== null || invalid !== null || !differs,
@@ -218,4 +226,3 @@ export function InstallScopeRow(props: { readonly face: ViewFace; readonly subje
     createElement('p', { className: 'evo-muted evo-small' }, t('settings.detailScope')),
   )
 }
-

@@ -339,3 +339,34 @@ test('handoffOnSettle: with maintainHandoffOnSettle=true the run result and repo
     await f.close()
   }
 })
+
+test('WP8 maintenance cancel during report commit is typed ALREADY_COMMITTING and report/run stay consistent', async () => {
+  const f = await makeFixture()
+  try {
+    f.setNow(NOW)
+    await seedSkill(f, 'alpha', 'A clean body.\n')
+    let entered!: () => void
+    let release!: () => void
+    const enteredP = new Promise<void>((resolve) => { entered = resolve })
+    const releaseP = new Promise<void>((resolve) => { release = resolve })
+    const original = f.host.home.state.bind(f.host.home)
+    ;(f.host.home as unknown as { state: (input: { kind?: string }) => Promise<unknown> }).state = async (input) => {
+      if (input.kind === 'report.put') { entered(); await releaseP }
+      return original(input as never)
+    }
+    const svc = serviceOf(f)
+    const running = svc.run()
+    await enteredP
+    const runId = f.home.read((reader) => reader.listRuns({ kind: 'maintain', status: 'running' }))[0]?.runId
+    assert.ok(runId)
+    const cancelled = await svc.cancel(runId)
+    assert.equal(cancelled.ok, false)
+    assert.equal(cancelled.code, 'ALREADY_COMMITTING')
+    release()
+    const finished = await running
+    assert.equal(finished.ok, true)
+    assert.equal(f.home.read((reader) => reader.getRun(runId!))?.status, 'succeeded')
+    assert.equal(f.home.read((reader) => reader.listArtifacts({ kind: 'maintain.report' }).length), 1)
+    assert.ok(f.home.read((reader) => reader.getMeta('maintenance.last')) !== null)
+  } finally { await f.close() }
+})

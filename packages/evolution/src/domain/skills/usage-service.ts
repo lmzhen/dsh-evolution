@@ -13,7 +13,7 @@ import type { HomeReader, UsageRecord as UsageRow } from '../../kernel/read.ts'
 import type { UsageOp } from '../../kernel/state.ts'
 import type { DomainHost } from '../policy/ports.ts'
 /** Batch mutation input for `UsageService.apply` (one read-modify-write cycle, one B tx). */
-export type UsageMutationKind = 'view' | 'support' | 'use' | 'patch' | 'created' | 'archived' | 'restored'
+export type UsageMutationKind = 'view' | 'support' | 'patch' | 'created' | 'archived' | 'restored'
 export interface UsageMutation {
   kind: UsageMutationKind
   skillId: string
@@ -283,7 +283,7 @@ export class UsageService {
   #sessionAllows(mutation: { kind: UsageMutationKind }, sessionId: string | undefined): boolean {
     if (!this.sessionScoped) return true
     // Old usage/index.ts:139 gated EVERY observed session event with sessionAudited; tool-write
-    // telemetry (patch/create/archive/restore/use) never passed through that listener.
+    // telemetry (patch/create/archive/restore) never passed through that listener.
     if (mutation.kind !== 'view' && mutation.kind !== 'support') return true
     if (sessionId === undefined) return false
     return this.#sessionAudited?.(sessionId) === true
@@ -344,12 +344,6 @@ export class UsageService {
         record.support_reads = counts
         // The newest read is the demand clock; reuse the view timestamp (old bumpSupportRead).
         record.last_viewed_at = iso
-        state.present = true
-        return { changed: true }
-      }
-      case 'use': {
-        record.use_count += 1
-        record.last_used_at = iso
         state.present = true
         return { changed: true }
       }

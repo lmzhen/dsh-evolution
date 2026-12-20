@@ -1,6 +1,5 @@
-/** Map E2 shared/error EvolutionError to the old surface error class without leaking E2-only codes. */
-import { EvolutionError as LegacyEvolutionError, ERROR_CODES, type ErrorCode } from '../shared/errors.ts'
-import { EvolutionError as E2EvolutionError } from '../shared/error.ts'
+/** Map E2-only codes to the legacy surface without leaking them (one EvolutionError class). */
+import { EvolutionError, ERROR_CODES, type ErrorCode } from '../shared/errors.ts'
 
 export interface LegacyErrorContext {
   readonly entity?: 'proposal' | 'run' | 'commit' | 'skill' | 'path'
@@ -11,18 +10,17 @@ export interface LegacyErrorContext {
 
 const LEGACY_CODES = new Set<string>(ERROR_CODES)
 
-function legacy(code: ErrorCode, params: Record<string, unknown>, message?: string): LegacyEvolutionError {
-  return new LegacyEvolutionError(code, params, message)
+function legacy(code: ErrorCode, params: Record<string, unknown>, message?: string): EvolutionError {
+  return new EvolutionError(code, params, message)
 }
 
-export function toLegacyError(value: unknown, context: LegacyErrorContext = {}): LegacyEvolutionError {
-  if (value instanceof LegacyEvolutionError) return value
-  if (!(value instanceof E2EvolutionError)) {
+export function toLegacyError(value: unknown, context: LegacyErrorContext = {}): EvolutionError {
+  if (!(value instanceof EvolutionError)) {
     return legacy('PLAN_INVALID', { reason: 'internal-error' }, value instanceof Error ? value.message : String(value))
   }
   const code = value.code
   const params = value.params
-  if (LEGACY_CODES.has(code)) return legacy(code as ErrorCode, params, value.message)
+  if (LEGACY_CODES.has(code)) return value
   switch (code) {
     case 'NOT_FOUND':
       if (context.entity === 'proposal') return legacy('PROPOSAL_NOT_FOUND', params, value.message)

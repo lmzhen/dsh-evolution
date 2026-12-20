@@ -115,9 +115,8 @@ export function createSkillSearchTool(options: SkillSearchToolOptions): Register
       const agent = exec?.agent
       const cwd = await resolveCwd(get, agent, exec?.signal)
       if (agent === undefined || cwd.trim() === '') return { results: [], truncated: false, degraded: true, hint: HINT_NO_CWD }
-      const scopeKey = typeof agent.id === 'string' && agent.id !== '' ? agent.id : typeof agent.session?.id === 'string' && agent.session.id !== '' ? agent.session.id : null
       try {
-        const result = await service.search({ query, ...(limit === undefined ? {} : { limit }) }, { cwd, ...(scopeKey === null ? {} : { scopeKey }) })
+        const result = await service.search({ query, ...(limit === undefined ? {} : { limit }) }, { cwd })
         return toSkillSearchOutput(result)
       } catch {
         return { results: [], truncated: false, degraded: true, hint: HINT_FAILED }

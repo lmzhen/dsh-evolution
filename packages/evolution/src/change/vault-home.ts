@@ -45,6 +45,7 @@ export interface LegacyProposalView {
   decidedAt: number | null
   appliedTx: string | null
   reason: string | null
+  expiresAt?: number | null
 }
 export interface LegacyReceipt {
   txId: string
@@ -128,7 +129,7 @@ export class VaultMemoryHome {
         let map = this.#byActor.get(key)
         if (map === undefined) { map = new Map(); this.#byActor.set(key, map) }
         map.set(resource, { resource, hash, paths: [...paths], source, at })
-        this.#vault.recordRead(e2ActorKey(toE2Actor(actor)), hash, source, this.#vault.headSeq())
+        this.#vault.recordRead(e2ActorKey(toE2Actor(actor)), resource, hash, source, this.#vault.headSeq())
       },
       get: (actor, resource) => this.#byActor.get(legacyActorKey(actor))?.get(resource) ?? null,
       list: (actor) => [...(this.#byActor.get(legacyActorKey(actor))?.values() ?? [])],
@@ -137,7 +138,7 @@ export class VaultMemoryHome {
   }
 
   #requireOpen(): void { if (this.#closed) throw new LegacyError('HOME_CLOSED', {}) }
-  revision(): number { this.#requireOpen(); return this.#vault.headSeq() + this.#vault.db.queryEvents({ kinds: ['legacy.state.tx'], limit: 5000 }).length }
+  revision(): number { this.#requireOpen(); return this.#vault.db.revision() }
   contentRevision(): number { this.#requireOpen(); return this.#vault.headSeq() }
   createJobRunStore(): VaultRunStore { this.#requireOpen(); return new VaultRunStore(this.#vault) }
   async close(): Promise<void> { if (this.#closed) return; this.#closed = true; this.#vault.close() }
@@ -165,7 +166,7 @@ export class VaultMemoryHome {
       const skipIfBusy = typeof options.skipIfBusy === 'boolean' ? options.skipIfBusy : undefined
       const mode = options.mode === 'fast' || options.mode === 'hash' ? options.mode : undefined
       const before = this.#vault.headSeq()
-      await this.#vault.reconcile({
+      const report = await this.#vault.reconcile({
         ...(selected === null ? {} : { paths: selected }),
         ...(waitMs === undefined ? {} : { waitMs }),
         ...(skipIfBusy === undefined ? {} : { skipIfBusy }),
@@ -177,7 +178,7 @@ export class VaultMemoryHome {
       if (after > before) {
         const commits = this.#vault.db.listCommits(Math.max(1, after - before)).filter((commit) => commit.seq > before).reverse()
         for (const commit of commits) {
-          this.#notify(commit.seq, commit.id, 'A', commit.intent)
+          this.#notify(this.#vault.db.getCommitGlobalRev(commit.seq), commit.id, 'A', commit.intent)
           for (const change of commit.changes) {
             if (change.op === 'put') imported.push(change.path)
             else if (change.op === 'delete') deleted.push(change.path)
@@ -185,16 +186,21 @@ export class VaultMemoryHome {
           }
         }
       }
-      return { imported, deleted, repaired: [], issues: [], skipped, rev: after }
+      return { imported, deleted, repaired: report.repaired, issues: report.issues, skipped, rev: this.#vault.db.revision() }
     } catch (error) {
-      if ((error as { code?: unknown })?.code === 'HOME_BUSY') return { imported: [], deleted: [], repaired: [], issues: [], skipped: [], busy: true, rev: this.#vault.headSeq() }
+      if ((error as { code?: unknown })?.code === 'HOME_BUSY') return { imported: [], deleted: [], repaired: [], issues: [], skipped: [], busy: true, rev: this.#vault.db.revision() }
       const legacy = toLegacyError(error)
-      if (legacy.code === 'HOME_BUSY') return { imported: [], deleted: [], repaired: [], issues: [], skipped: [], busy: true, rev: this.#vault.headSeq() }
+      if (legacy.code === 'HOME_BUSY') return { imported: [], deleted: [], repaired: [], issues: [], skipped: [], busy: true, rev: this.#vault.db.revision() }
       throw legacy
     }
   }
 
-  state(plan: LegacyStatePlan): Promise<LegacyStateReceipt> { this.#requireOpen(); return applyLegacyState(this.#vault, plan, (fn) => this.read(fn)) }
+  async state(plan: LegacyStatePlan): Promise<LegacyStateReceipt> {
+    this.#requireOpen()
+    const receipt = await applyLegacyState(this.#vault, plan)
+    if (!receipt.deduped) this.#notify(receipt.rev, receipt.txId, 'B', receipt.kind)
+    return receipt
+  }
 
   registerPlanHandler(handler: unknown): void {
     if (typeof handler === 'object' && handler !== null) {
@@ -230,13 +236,15 @@ export class VaultMemoryHome {
       this.#checkLegacyShape(plan)
       const handled = this.#legacyValidate(plan, phase)
       const changeSet = this.#convert(plan)
+      const transientBlobs = new Map<string, Uint8Array>()
       for (const item of txPlanBlobs(plan)) {
-        const actual = this.#vault.putBlob(item.bytes, 'blob')
+        const actual = this.#vault.io.hash(item.bytes)
         if (actual !== item.blob) throw new LegacyError('CONTENT_HASH_MISMATCH', { expected: item.blob, actual })
+        transientBlobs.set(item.blob, item.bytes)
       }
       const actor = toE2Actor(plan.actor)
       const origin = toE2Origin(plan.meta?.origin, plan.actor)
-      this.#authorizeLegacy(plan, changeSet, actor, origin, this.#policy(), handled)
+      this.#authorizeLegacy(plan, changeSet, actor, origin, this.#policy(), handled, transientBlobs)
       return { ok: true, issues: [] }
     } catch (error) {
       const legacy = error instanceof LegacyError ? error : error instanceof E2Error ? toLegacyError(error) : null
@@ -293,7 +301,9 @@ export class VaultMemoryHome {
     const foreground = raw === 'foreground' || raw === 'command' || raw === 'user'
     const backgroundReview = raw === 'background_review'
     const archive = (plan.meta as { archive?: { allowBundled?: unknown } } | undefined)?.archive
-    const allowBundled = plan.kind === 'skill.archive' && archive?.allowBundled === true
+    const consolidate = (plan.meta as { consolidate?: { allowBundled?: unknown } } | undefined)?.consolidate
+    const allowBundled = (plan.kind === 'skill.archive' && archive?.allowBundled === true)
+      || (plan.kind === 'skill.consolidate' && consolidate?.allowBundled === true)
     const extract = plan.kind === 'skill.extract' ? (plan.meta as { extract?: { source?: unknown; target?: { name?: unknown } } } | undefined)?.extract : undefined
     return {
       foreground, backgroundReview, actorType: plan.actor.type,
@@ -302,9 +312,9 @@ export class VaultMemoryHome {
     }
   }
 
-  #authorizeLegacy(plan: LegacyPlan, changeSet: ChangeSet, actor: E2Actor, origin: Origin, policy: PolicyConfig, skipSkillDocumentValidation = false): void {
+  #authorizeLegacy(plan: LegacyPlan, changeSet: ChangeSet, actor: E2Actor, origin: Origin, policy: PolicyConfig, skipSkillDocumentValidation = false, transientBlobs?: ReadonlyMap<string, Uint8Array>): void {
     const authorize = (options: Parameters<typeof authorizeChange>[2]): void => {
-      try { authorizeChange(this.#vault, changeSet, options, policy) }
+      try { authorizeChange(this.#vault, changeSet, transientBlobs === undefined ? options : { ...options, transientBlobs }, policy) }
       catch (error) {
         if (error instanceof E2Error && error.code === 'READ_REQUIRED') {
           const blob = (error as unknown as { params?: { blob?: unknown } }).params?.blob
@@ -366,14 +376,16 @@ export class VaultMemoryHome {
     return { base: head, intent: plan.kind, changes: [...converted.changes], summary: plan.summary ?? plan.title, reason: plan.rationale }
   }
 
-  #receipt(plan: LegacyPlan, commit: { id: string; seq: number }): LegacyReceipt {
+  #receipt(plan: LegacyPlan, commit: { id: string; seq: number; parentSeq?: number | null }): LegacyReceipt {
+    // The receipt's baseRevision is the global CAS token, but the prior manifest is addressed by the content parent sequence.
+    const contentParent = commit.parentSeq ?? Math.max(0, commit.seq - 1)
     const events = plan.events.length > 0
       ? plan.events.map((event) => ({ type: event.type, payload: event.payload }))
-      : memoryEventsFor(this.#vault, plan.baseRevision, plan.ops.map((op) => ({ op: op.op === 'write' ? 'put' : 'delete', path: op.path, ...(op.op === 'write' ? { blob: op.content?.hash } : {}) })))
+      : memoryEventsFor(this.#vault, contentParent, plan.ops.map((op) => ({ op: op.op === 'write' ? 'put' : 'delete', path: op.path, ...(op.op === 'write' ? { blob: op.content?.hash } : {}) })))
         .map((event) => ({ type: 'memory.changed', payload: event.payload }))
     return {
       txId: commit.id,
-      rev: this.#vault.headSeq(),
+      rev: this.#vault.db.getCommitGlobalRev(commit.seq),
       contentRev: commit.seq,
       baseRevision: plan.baseRevision,
       class: 'A',
@@ -414,7 +426,7 @@ export class VaultMemoryHome {
         events.push({ kind: 'legacy.tx.meta', payload: { ...(plan.kind === 'undo' && typeof plan.meta?.undoOf === 'string' ? { undoOf: plan.meta.undoOf } : {}), ...(opts.runId === undefined ? {} : { runId: opts.runId }) } })
       }
       const result = await this.#vault.commit(changeSet, { actor, origin, events })
-      this.#notify(result.commit.seq, result.commit.id, 'A', plan.kind)
+      this.#notify(this.#vault.db.getCommitGlobalRev(result.commit.seq), result.commit.id, 'A', plan.kind)
       return this.#receipt(plan, result.commit)
     } catch (error) { throw toLegacyError(error) }
   }
@@ -449,10 +461,17 @@ export class VaultMemoryHome {
     } catch (error) { throw toLegacyError(error, { entity: 'proposal' }) }
   }
 
-  async decide(proposalId: string, action: 'approve' | 'reject' | 'cancel', actor: LegacyActor, opts: { ttlMs?: number; now?: number } = {}): Promise<LegacyProposalView> {
+  async decide(proposalId: string, action: 'approve' | 'reject' | 'cancel', actor: LegacyActor, opts: { now?: number; operatorSessionVerified?: boolean } = {}): Promise<LegacyProposalView> {
     try {
       const record = this.#vault.getProposal(proposalId)
       if (record === null) throw new E2Error('NOT_FOUND', { proposalId })
+      const e2Actor = toE2Actor(actor)
+      const meta = proposalMetaOf(record)
+      const autoExtract = action === 'approve' && record.intent === 'skill.extract' && meta !== null && meta.policy.requiresApproval === false
+        && meta.policy.pendingOnly === true && meta.policy.reasons.includes('extract-two-step')
+        && e2ActorKey(e2Actor) === e2ActorKey(toE2Actor(fromE2Actor(record.actor)))
+      const verifiedOperatorSession = opts.operatorSessionVerified === true && actor.type === 'session' && record.intent === 'merge'
+      if (actor.type !== 'user' && actor.type !== 'system' && !verifiedOperatorSession && !autoExtract) throw new LegacyError('PROTECTED', { reason: 'human-approval-only' })
       const appliedState = action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : 'cancelled'
       if (record.state === appliedState) return proposalViewFor(this.#vault, record)
       if (record.state !== 'pending') {
@@ -462,20 +481,7 @@ export class VaultMemoryHome {
         }
         throw new LegacyError('PROPOSAL_NOT_PENDING', { proposalId, status: proposalViewFor(this.#vault, record).status })
       }
-      const e2Actor = toE2Actor(actor)
       if (action === 'approve') {
-        const now = opts.now ?? this.#now()
-        const clockNow = this.#now()
-        if (opts.ttlMs !== undefined && opts.ttlMs > 0 && (now - record.createdAt > opts.ttlMs || (opts.now !== undefined && now > clockNow && now - clockNow > opts.ttlMs))) {
-          await this.#vault.setProposalOutcome(proposalId, 'rejected', e2Actor, undefined, 'ttl_expired')
-          throw new LegacyError('PROPOSAL_EXPIRED', { proposalId, ttlMs: opts.ttlMs })
-        }
-        const meta = proposalMetaOf(record)
-        const autoExtract = record.intent === 'skill.extract' && meta !== null && meta.policy.requiresApproval === false
-          && meta.policy.pendingOnly === true && meta.policy.reasons.includes('extract-two-step')
-          && e2ActorKey(e2Actor) === e2ActorKey(toE2Actor(fromE2Actor(record.actor)))
-        const mergeApproval = record.intent === 'merge' && actor.type === 'session'
-        if (actor.type !== 'user' && !autoExtract && !mergeApproval) throw new LegacyError('PROTECTED', { reason: 'human-approval-only' })
         let validationError: unknown
         try {
           const approved = await this.#vault.approveProposalAtomic(proposalId, {
@@ -498,7 +504,7 @@ export class VaultMemoryHome {
               authorizeChange(this.#vault, changeSet, { actor: checked.actor, origin: checked.origin, skipEvidence: true, skipJobDeny: true, isJobOutput: true, allowArchivedReuse: true, ...(plan === null ? {} : { protection: this.#legacyProtection(plan) }) }, this.#policy())
             },
           })
-          this.#notify(approved.commit.seq, approved.commit.id, 'A', record.intent)
+          this.#notify(this.#vault.db.getCommitGlobalRev(approved.commit.seq), approved.commit.id, 'A', record.intent)
         } catch (error) {
           const updated = this.#vault.getProposal(proposalId)
           if (updated?.state === 'superseded') {
@@ -526,8 +532,14 @@ export class VaultMemoryHome {
 
   #proposalEvents(record: ProposalRecord): Array<{ kind: string; payload: Record<string, unknown> }> {
     const meta = proposalMetaOf(record) ?? (record.intent === 'memory.write' ? memoryProposalMetaOf(record) : null)
-    if (meta?.events !== undefined && meta.events.length > 0) return legacyEventsToE2(meta.events)
-    return record.intent === 'memory.write' ? memoryEventsFor(this.#vault, record.base, record.changes) : skillEventsFor(this.#vault, record.base, record.changes)
+    const events = meta?.events !== undefined && meta.events.length > 0
+      ? legacyEventsToE2(meta.events)
+      : record.intent === 'memory.write' ? memoryEventsFor(this.#vault, record.base, record.changes) : skillEventsFor(this.#vault, record.base, record.changes)
+    const merge = (meta?.meta as { merge?: { runId?: unknown } } | undefined)?.merge
+    if (typeof merge?.runId === 'string' && merge.runId !== '' && !events.some((event) => event.kind === 'legacy.tx.meta' && event.payload.runId === merge.runId)) {
+      events.push({ kind: 'legacy.tx.meta', payload: { runId: merge.runId } })
+    }
+    return events
   }
 
 

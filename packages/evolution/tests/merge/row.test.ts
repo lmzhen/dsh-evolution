@@ -117,7 +117,7 @@ test('merge row runs merge.author through platform subagent and stages one Propo
         assert.equal(spec.delivery, 'caller')
         return {
           childId: 'job-child',
-          result: Promise.resolve({ structured: { target: 'deploy-service', content: mergedDeployMd(), sources: ['deploy-alpha', 'deploy-beta'], supportFiles: [...MERGED_RUNBOOKS] } }),
+          result: Promise.resolve({ stopReason: 'completed', structured: { target: 'deploy-service', content: mergedDeployMd(), sources: ['deploy-alpha', 'deploy-beta'], supportFiles: [...MERGED_RUNBOOKS] } }),
           dispose: async () => {},
         }
       },
@@ -153,4 +153,46 @@ test('merge row registers no tools and missing runtime service throws a clear er
   } finally {
     await f.close()
   }
+})
+
+test('WP8 merge row aux rejection happens before any Proposal is staged', async () => {
+  const f = await seedDeployScenario()
+  const services: Record<string, unknown> = {
+    agents: { get: (id: string) => id === 'child-1' ? { id } : undefined },
+    llm: { async *stream() { yield { type: 'text-delta', index: 0, text: '{"ok":false,"reason":"draft misses required target content"}' }; yield { type: 'finish', reason: { kind: 'stop' } } } },
+    subagents: {
+      startActivation: async () => ({
+        childId: 'job-child',
+        result: Promise.resolve({ stopReason: 'completed', structured: { target: 'deploy-service', content: mergedDeployMd(), sources: ['deploy-alpha', 'deploy-beta'], supportFiles: [...MERGED_RUNBOOKS] } }),
+        dispose: async () => {},
+      }),
+    },
+  }
+  try {
+    const host = runtimeHostOf(f) as { config: { get<T>(key: string): T } } & Record<string, unknown>
+    const original = host.config
+    host.config = { get<T>(key: string): T { if (key === 'curator.curatorProvider') return 'mock' as T; if (key === 'curator.curatorModel') return 'mock' as T; return original.get<T>(key) } }
+    const harness = rowContext(host, { services })
+    mergeRow.apply(harness.ctx as never)
+    const service = harness.provided.evolutionMerge as MergeService
+    const text = await service.run('pair deploy-alpha deploy-beta --target deploy-service --mode merge-into-existing', { agent: { session: { id: 'child-1' } } })
+    assert.ok(text.includes('AUX_REJECTED'), text)
+    assert.equal(f.home.read((reader) => reader.listProposals({ status: 'pending' })).length, 0)
+    assert.equal(f.home.read((reader) => reader.listProposals()).length, 0)
+    for (const dispose of harness.disposers) dispose()
+  } finally { await f.close() }
+})
+
+test('WP6 merge row reports aux availability from late-provided llm without re-applying the row', async () => {
+  const f = await seedDeployScenario()
+  try {
+    const services: Record<string, unknown> = {}
+    const harness = rowContext(runtimeHostOf(f), { services })
+    mergeRow.apply(harness.ctx as never)
+    const service = harness.provided.evolutionMerge as MergeService
+    assert.equal(service.status().screening.auxModel.available, false)
+    services.llm = { async *stream() { yield { type: 'text-delta', index: 0, text: '{"ok":true,"reason":""}' }; yield { type: 'finish', reason: { kind: 'stop' } } } }
+    assert.equal(service.status().screening.auxModel.available, true, 'late llm provide is visible on the next status read')
+    for (const dispose of harness.disposers) dispose()
+  } finally { await f.close() }
 })

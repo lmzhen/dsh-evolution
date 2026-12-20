@@ -12,7 +12,7 @@ import type { Lang, Translate } from './i18n/index.ts'
 import { makeT } from './i18n/index.ts'
 import type { ViewFace, WorkbenchViewId } from './context.ts'
 import { mergeCountOf, resolveLanding, type LandingCounts, type LandingView } from './landing.ts'
-import { useLocaleTick } from './ui/hooks.ts'
+import { useLocaleTick, useStoreEpoch } from './ui/hooks.ts'
 import { cx } from './ui/primitives.ts'
 import { OverviewView } from './views/overview.ts'
 import { SkillsView } from './views/skills.ts'
@@ -115,6 +115,7 @@ export function WorkbenchPage(props: WorkbenchProps): ReactNode {
   const [visited, setVisited] = useState<readonly WorkbenchViewId[]>(['overview'])
   const [focus, setFocus] = useState<{ readonly name: string; readonly seq: number } | undefined>(undefined)
   const [counts, setCounts] = useState<LandingCounts>({})
+  const epoch = useStoreEpoch(base.store)
   const explicit = useRef(false)
   const countsRef = useRef<LandingCounts>({})
   const viewRef = useRef<WorkbenchViewId>('overview')
@@ -148,7 +149,7 @@ export function WorkbenchPage(props: WorkbenchProps): ReactNode {
       settle({ merge: result.ok ? mergeCountOf(result.data.counts) : undefined })
     })
     return () => { alive = false }
-  }, [base])
+  }, [base, epoch])
   const face: ViewFace = { ...base, lang, t, openView, openSkill }
   return createElement('section', { className: 'evolution-page-surface evo-workbench' },
     createElement('header', { className: 'evo-workbench-head' },

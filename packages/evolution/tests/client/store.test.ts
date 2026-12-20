@@ -110,3 +110,26 @@ test('store: invalidation drops matching keys, bumps the epoch, keeps others and
   assert.equal(store.resource('approval.pending'), undefined)
   assert.equal(store.getState().epoch, epoch0 + 2)
 })
+
+test('WP6 S2 UI-13: per-key subscriptions ignore unrelated resource updates and invalidations', async () => {
+  const store = createResourceStore()
+  let aCalls = 0
+  let epochCalls = 0
+  const offA = store.subscribeKey('a', () => { aCalls += 1 })
+  const offEpoch = store.subscribe(() => { epochCalls += 1 })
+  store.ensure('b', () => Promise.resolve(ok(2)))
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.equal(aCalls, 0)
+  store.ensure('a', () => Promise.resolve(ok(1)))
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.equal(aCalls, 2)
+  const before = aCalls
+  store.invalidate(['unrelated.'])
+  assert.equal(aCalls, before)
+  const callsBeforeA = epochCalls
+  store.invalidate(['a'])
+  assert.equal(aCalls, before + 1)
+  assert.ok(epochCalls > callsBeforeA)
+  offA()
+  offEpoch()
+})

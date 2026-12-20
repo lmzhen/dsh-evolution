@@ -137,16 +137,39 @@ export interface TabItem {
   readonly badge?: string | undefined
 }
 
-/** Segmented tab strip (role=tablist with real buttons). */
+const tabBaseId = (label: string): string => 'evo-tabs-' + encodeURIComponent(label).replace(/%/g, '')
+const tabSlug = (id: string): string => id.replace(/[^A-Za-z0-9_-]/g, '_')
+export function tabPanelId(label: string): string { return tabBaseId(label) + '-panel' }
+export function tabButtonId(label: string, id: string): string { return tabBaseId(label) + '-tab-' + tabSlug(id) }
+
+/** Segmented tab strip (role=tablist with roving tabIndex and Arrow/Home/End keyboard navigation). */
 export function Tabs(props: { readonly label: string; readonly tabs: readonly TabItem[]; readonly active: string; readonly onSelect: (id: string) => void }): ReactNode {
+  const panelId = tabPanelId(props.label)
+  const selectAndFocus = (id: string): void => {
+    props.onSelect(id)
+    if (typeof document !== 'undefined') document.getElementById(tabButtonId(props.label, id))?.focus()
+  }
   return createElement('div', { className: 'evo-tabs', role: 'tablist', 'aria-label': props.label },
     props.tabs.map(tab => createElement('button', {
       key: tab.id,
       type: 'button',
+      id: tabButtonId(props.label, tab.id),
       role: 'tab',
       'aria-selected': tab.id === props.active ? 'true' : 'false',
+      'aria-controls': panelId,
+      tabIndex: tab.id === props.active ? 0 : -1,
       className: cx('evo-tab', tab.id === props.active && 'evo-tab-active'),
       onClick: () => { props.onSelect(tab.id) },
+      onKeyDown: (event: { key: string; preventDefault(): void }) => {
+        const current = props.tabs.findIndex(item => item.id === props.active)
+        const next = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? (current + 1) % props.tabs.length
+          : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? (current - 1 + props.tabs.length) % props.tabs.length
+            : event.key === 'Home' ? 0 : event.key === 'End' ? props.tabs.length - 1 : -1
+        const target = next >= 0 ? props.tabs[next] : undefined
+        if (target === undefined) return
+        event.preventDefault()
+        selectAndFocus(target.id)
+      },
     },
       createElement('span', null, tab.label),
       tab.count === undefined ? null : createElement('span', { className: 'evo-tab-count' }, String(tab.count)),

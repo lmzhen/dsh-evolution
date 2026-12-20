@@ -249,3 +249,60 @@ test('pending memory proposal survives stage and applies after operator approval
     home.close()
   }
 })
+
+test('WP4 switch rejects a source changed after stage and leaves roots untouched', async () => {
+  const base = await oldHome()
+  const sourceHome = join(base, 'evolution')
+  const stagingRoot = join(base, 'stage')
+  const backupRoot = join(base, 'backup')
+  const legacyRoot = join(base, 'legacy')
+  await stageV1Migration({ sourceHome, stagingRoot, backupRoot })
+  const db = new DatabaseSync(join(sourceHome, 'home.db'))
+  try {
+    const skill = '---\nname: two\ndescription: Added after stage\n---\n\n# two\n'
+    db.prepare('INSERT INTO content(hash, text) VALUES(?, ?)').run(hash(skill), skill)
+    db.prepare('INSERT INTO path(path, kind, skill_id, content_hash, deleted) VALUES(?, ?, ?, ?, 0)').run('skills/two/SKILL.md', 'skill', 'two', hash(skill))
+  } finally { db.close() }
+  await assert.rejects(
+    () => switchV1Migration({ sourceHome, stagingRoot, backupRoot, legacyRoot }),
+    (error: { code?: string; params?: { reason?: string } }) => error.code === 'STALE' && error.params?.reason === 'migration-source-changed',
+  )
+  assert.equal(await stat(join(sourceHome, 'home.db')).then(() => true, () => false), true)
+  assert.equal(await stat(join(stagingRoot, 'state.db')).then(() => true, () => false), true)
+  assert.equal(await stat(legacyRoot).then(() => true, () => false), false)
+})
+
+test('WP4 switch ignores volatile lock files when comparing source to stage backup', async () => {
+  const base = await oldHome()
+  const sourceHome = join(base, 'evolution')
+  const stagingRoot = join(base, 'stage')
+  const backupRoot = join(base, 'backup')
+  const legacyRoot = join(base, 'legacy')
+  await stageV1Migration({ sourceHome, stagingRoot, backupRoot })
+  await writeFile(join(sourceHome, 'home.lock'), '')
+  const receipt = await switchV1Migration({ sourceHome, stagingRoot, backupRoot, legacyRoot })
+  assert.ok(receipt.headSeq >= 1)
+  assert.equal(await stat(join(legacyRoot, 'home.db')).then(() => true, () => false), true)
+})
+
+test('WP4 switch failure while preparing memory overlay leaves live memory and roots untouched', async () => {
+  const base = await oldHome()
+  const sourceHome = join(base, 'evolution')
+  const stagingRoot = join(base, 'stage')
+  const backupRoot = join(base, 'backup')
+  const legacyRoot = join(base, 'legacy')
+  const memoryRoot = join(base, 'memories')
+  await mkdir(memoryRoot, { recursive: true })
+  await writeFile(join(memoryRoot, 'MEMORY.md'), 'old user memory\n')
+  await stageV1Migration({ sourceHome, stagingRoot, backupRoot })
+  // Live has a directory at zzz.txt while staging has a file with that name: overlay into temp must fail before live is touched.
+  await mkdir(join(memoryRoot, 'zzz.txt'), { recursive: true })
+  await writeFile(join(memoryRoot, 'zzz.txt', 'child'), 'keep\n')
+  await writeFile(join(stagingRoot, 'memory', 'zzz.txt'), 'staging file\n')
+  await assert.rejects(() => switchV1Migration({ sourceHome, stagingRoot, backupRoot, legacyRoot, memoryRoot }))
+  assert.equal(await readFile(join(memoryRoot, 'MEMORY.md'), 'utf8'), 'old user memory\n')
+  assert.equal(await readFile(join(memoryRoot, 'zzz.txt', 'child'), 'utf8'), 'keep\n')
+  assert.equal(await stat(join(sourceHome, 'home.db')).then(() => true, () => false), true)
+  assert.equal(await stat(join(stagingRoot, 'state.db')).then(() => true, () => false), true)
+  assert.equal(await stat(legacyRoot).then(() => true, () => false), false)
+})

@@ -55,12 +55,14 @@ export function legacyOriginFromJob(origin: Origin): 'foreground' | 'background_
 
 export interface LegacyMergeAuthorPortLike {
   author(input: LegacyMergeAuthorRequestLike): Promise<LegacyMergeAuthorOutcomeLike>
+  available(): boolean
   readonly ownedRun?: boolean
 }
 
 export function createMergeJobAuthorPort(jobs: JobManager): LegacyMergeAuthorPortLike {
   return {
     ownedRun: true,
+    available: () => jobs.available(),
     async author(input) {
       if (input.childId === undefined || input.childId === '') {
         return { ok: false, code: 'NEEDS_LIVE_SESSION', message: 'merge authoring requires a live session id' }

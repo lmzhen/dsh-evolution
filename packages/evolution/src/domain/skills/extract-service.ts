@@ -191,12 +191,13 @@ function readExtractSnapshot(
   if (src === null || readSkillDoc(src.text) === null) throw new EvolutionError('SKILL_NOT_FOUND', { skillId: source })
   if (src.body.trim() === '') throw new EvolutionError('SKILL_INVALID', { reason: 'frontmatter', skillId: source })
   const tgt = readSkillEntry(reader, target)
-  if (tgt === null || input.ownerCovers !== true) {
+  if (tgt === null) throw extractRefusal('target-missing', `extract target skill "${target}" does not exist`, { source, target, neededOwner: target })
+  if (input.ownerCovers !== true) {
     throw new EvolutionError('EXTRACT_OWNER_GAP', {
       source,
       target,
       neededOwner: target,
-      reason: tgt === null ? 'target-missing' : 'owner-not-covered',
+      reason: 'owner-not-covered',
     })
   }
   if (readSkillDoc(tgt.text) === null) throw new EvolutionError('SKILL_INVALID', { reason: 'frontmatter', skillId: target })

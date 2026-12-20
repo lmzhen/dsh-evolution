@@ -15,7 +15,7 @@ import { SUPPRESSED_META_KEY } from '../skills/usage-model.ts'
 import { writeQualityScores, type QualityScore } from '../review/quality.ts'
 import { buildConsolidateTxPlan } from './consolidate.ts'
 import {
-  curatorArtifactId, curatorResultRef, type CuratorArchivedEntry, type CuratorConsolidatedEntry, type CuratorFailedEntry,
+  curatorArtifactId, curatorResultRef, emptyCuratorState, normalizeCuratorState, type CuratorArchivedEntry, type CuratorConsolidatedEntry, type CuratorFailedEntry,
   type CuratorNominations, type CuratorReport, type CuratorStateRecord,
 } from './report.ts'
 import type { CuratorScan } from './service.ts'
@@ -34,6 +34,7 @@ export interface CuratorPassInput {
   llm?: CuratorReport['llm'] | undefined
   persisted: CuratorStateRecord
   now: () => number
+  assertLease?: () => Promise<void>
 }
 
 export interface CuratorPassResult {
@@ -97,6 +98,7 @@ async function runArchivePhase(input: CuratorPassInput, archived: CuratorArchive
       }
       const archiveDir = archiveDirOf(build.plan)
       const plan = withCuratorAction(build.plan, { action: 'archive', skillId: name, reason, ...(archiveDir === '' ? {} : { archiveDir }) })
+      await input.assertLease?.()
       const outcome = await settlePlan(host, plan)
       if (outcome.kind === 'pending') pending.push({ name, reason, ...(archiveDir === '' ? {} : { archiveDir }), proposalId: outcome.proposalId })
       else archived.push({ name, reason, ...(archiveDir === '' ? {} : { archiveDir }), txId: outcome.txId })
@@ -119,6 +121,7 @@ async function runConsolidatePhase(input: CuratorPassInput, consolidated: Curato
       continue
     }
     try {
+      await input.assertLease?.()
       const outcome = await settlePlan(host, built.plan)
       if (outcome.kind === 'pending') {
         consolidated.push({ from, into, mode, proposalId: outcome.proposalId })
@@ -158,9 +161,18 @@ async function persistPassReport(input: CuratorPassInput, report: CuratorReport,
   }
   const artifact = { id: report.reportArtifactId, kind: 'curator.report', content: { text: reportText } }
   for (let attempt = 0; attempt < 3; attempt += 1) {
+    await input.assertLease?.()
     const prev = host.home.read((reader) => ({ state: reader.getMeta('curator.state'), suppressed: reader.getMeta(SUPPRESSED_META_KEY) }))
+    let latest: CuratorStateRecord
+    try { latest = prev.state === null ? emptyCuratorState() : normalizeCuratorState(JSON.parse(prev.state)) } catch { latest = emptyCuratorState() }
+    const merged: CuratorStateRecord = {
+      ...latest,
+      ...(dryRun ? {} : { lastRunAt: userState.lastRunAt, runCount: latest.runCount + 1, lastSummary: userState.lastSummary }),
+      ...(userState.reportRunId === undefined ? {} : { reportRunId: userState.reportRunId }),
+      ...(userState.reportArtifactId === undefined ? {} : { reportArtifactId: userState.reportArtifactId }),
+    }
     const meta = [
-      ...(dryRun ? [] : [{ key: 'curator.state', value: JSON.stringify(userState), expect: prev.state }]),
+      ...(dryRun ? [] : [{ key: 'curator.state', value: JSON.stringify(merged), expect: prev.state }]),
       ...(suppressedChanged && !dryRun ? [{ key: SUPPRESSED_META_KEY, value: JSON.stringify({ version: 1, names: [...suppressedAfter].sort() }), expect: prev.suppressed }] : []),
     ]
     try {

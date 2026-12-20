@@ -24,7 +24,7 @@
 | 14 | `skills refresh` | 显式同步外部技能/记忆根并失效缓存（`scope:all`，hash，15s） | 同步失败不抛业务错误，返回 imported/deleted/issues/rev 或 thrown `[CODE]` |
 | 15 | `learn [request]` | 旧学习提示经 live agent inject 投递 | 无 live agent 会话 `SESSION_REQUIRED` |
 | 16 | `review [memory\|skill\|combined] [--deep --skills <id,id>]` | 默认仍投递旧复核提示；`--deep --skills` 从 live 会话启动 `review.deep` Job 并输出结构化结论 | 目标非法/`--deep` 配 `memory`/缺技能 `BAD_REQUEST`；无 live agent 会话 `SESSION_REQUIRED` |
-| 17 | `maintain [--timeout=<ms> \| --facts]` | 维护扫描（`maintenance.run`，默认 mode=probe；`--facts` 只做事实预览） | 多余参数 `BAD_REQUEST`；`--timeout` 非正整数 `BAD_REQUEST`；冷却/运行中/超时按服务结果；服务缺失 `SERVICE_UNAVAILABLE` |
+| 17 | `maintain [--timeout=<ms> \| --facts]` | 维护扫描（`maintenance.run`，默认 mode=run；`--facts` 只做只读事实预览） | 多余参数 `BAD_REQUEST`；`--timeout` 非正整数 `BAD_REQUEST`；冷却/运行中/超时按服务结果；服务缺失 `SERVICE_UNAVAILABLE` |
 | 18 | `maintain status [<id>]` | 维护运行状态 | 空为“没有维护运行记录。” |
 | 19 | `maintain report [<id>]` | 维护报告 | 空为“没有找到维护报告。” |
 | 20 | `maintain handoff [<id>]` | 生成 handoff 提示（`maintenance.handoff`，返回提示文本）；维护 run 结束时可注入 | 失败 `[CODE]` |
@@ -110,7 +110,7 @@
 | `history.versions` | `name` | 内容/支持版本行（各最多 200）；技能与历史都不存在 `NOT_FOUND` |
 | `history.diff` | `name, v, against?` | 与上一版或 `against` 的公共首尾裁剪 diff（非最小编辑脚本；最多 40 行/20,000 字符，`truncated`）；缺 `v` `BAD_REQUEST`；目标不存在 `NOT_FOUND` |
 | `history.body` | `name, v?` | 某版本正文预览（默认最新），grapheme 截断到 20,000；`NOT_FOUND` |
-| `approval.pending` | `status?`（pending/executing/all，默认 pending） | 待批行 `ApprovalRow[]`；`executing` 恒空（无 executing 状态）；`limit=500` |
+| `approval.pending` | `status?`（pending/executing/all，默认 pending） | 待批行 `ApprovalRow[]`。默认 `pending` 只返回未到期且仍可决定的 pending 行；`all` 还包含 TTL 已到期的 pending 行（`expired:true`，仅 `reject/cancel`）和已 stale 的行（`status:'stale'`，仅 UI restage/preview）；合并后按 `createdAt` 倒序、最多 500 行；`executing` 恒空（无 executing 状态） |
 | `approval.preview` | `id` | `{available:true, files: FileDiff[], truncated, totalFiles}`（最多 50 文件、单段 20,000 字素）或 `{available:false, reason, code?}`；不存在 `NOT_FOUND` |
 | `merge.view` | — | 合并视图：pending/expired 队列、计数、active/last（1.0 无 run 账本时为 null/空）、startCommands |
 | `merge.rows` | `queue?`（verify/pending/fuse/skipped）、`expired?`、`cursor?`、`limit?`（1–200） | 合并队列行 |
@@ -136,7 +136,7 @@
 | `curator.pause` | `paused`（必填布尔） | 暂停/恢复；缺 `BAD_REQUEST` |
 | `curator.suppress` | `name, reason?` | 抑制技能；`serviceResult` 失败映射 code |
 | `curator.unsuppress` | `name` | 解除抑制 |
-| `maintenance.run` | `mode?`（run/probe/facts，默认 run）、`timeoutMs?` | 返回 run/报告；cooldown/运行中按服务结果 |
+| `maintenance.run` | `mode?`（仅 run/facts，默认 run）、`timeoutMs?` | run 写报告并受冷却；facts 只读返回事实。旧 probe 已移除并返回 `BAD_REQUEST` |
 | `maintenance.cancel` | `runId?` | 只取消本进程拥有的运行 |
 | `maintenance.handoff` | `runId?` | 返回 `{ok, message?, prompt?}`；失败映射 code |
 

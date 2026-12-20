@@ -4,15 +4,15 @@
  * `merge.decision`. No command strings are copied here: decisions go through the contract op, and
  * a missing session is reported truthfully ("open a session, or handle it on the Approval page").
  */
-import { createElement, useState, type ReactNode } from 'react'
+import { createElement, useEffect, useState, type ReactNode } from 'react'
 import type { MergeRow } from '../../shared/contract.ts'
-import { mergeRowView, normalizeMergeView, showExpiredToggle, type MergeRowView, type MergeView as MergeModel } from '../adapters-pages.ts'
+import { mergeRowView, normalizeMergeView, showExpiredToggle, type MergeRowView } from '../adapters-pages.ts'
 import type { ViewFace } from '../context.ts'
 import { errorCodeText, type Failure } from '../errors.ts'
 import { formatDateTime } from '../format.ts'
 import { translate, type MessageKey } from '../i18n/index.ts'
 import { useAction, useResource } from '../ui/hooks.ts'
-import { Badge, Card, EmptyState, FailureBlock, NoticeLine, Pager, Spinner, Tabs, ViewHead, humanizeKey, tryKey } from '../ui/primitives.ts'
+import { Badge, Card, EmptyState, FailureBlock, NoticeLine, Pager, Spinner, Tabs, ViewHead, humanizeKey, tryKey, tabButtonId, tabPanelId } from '../ui/primitives.ts'
 
 type Queue = 'verify' | 'pending' | 'fuse' | 'skipped'
 const QUEUES: readonly Queue[] = ['verify', 'pending', 'fuse', 'skipped']
@@ -145,24 +145,27 @@ function RowsPane(props: RowsPaneProps): ReactNode {
   const params = expiredOnly ? { queue: 'pending' as const, expired: true } : { queue }
   const { resource, retry, refresh } = useResource(face.store, 'merge.rows:' + queue + ':' + (expiredOnly ? 'expired' : 'current'), () => face.api.query('merge.rows', params))
   const [openId, setOpenId] = useState<string | null>(null)
-  const [moreRows, setMoreRows] = useState<readonly MergeRowView[]>([])
-  const [loadingMore, setLoadingMore] = useState(false)
-  const [moreFailure, setMoreFailure] = useState<Failure | null>(null)
   const page = resource?.data
   const firstRows = page === undefined ? [] : page.rows.map((row: MergeRow) => mergeRowView(row))
-  const rows = [...firstRows, ...moreRows]
-  const nextCursor = page?.nextCursor ?? null
-  const [cursor, setCursor] = useState<string | null>(null)
+  const pageKey = page === undefined ? '' : `${page.readAt}:${page.nextCursor ?? ''}:${page.rows.map((row: MergeRow) => row.id).join(',')}`
+  const [stored, setStored] = useState<{ key: string; rows: readonly MergeRowView[]; next: string | null; loading: boolean; failure: Failure | null }>({ key: '', rows: [], next: null, loading: false, failure: null })
+  const pager = stored.key === pageKey ? stored : { key: pageKey, rows: [] as readonly MergeRowView[], next: page?.nextCursor ?? null, loading: false, failure: null }
+  useEffect(() => { setStored(previous => previous.key === pageKey ? previous : { key: pageKey, rows: [], next: page?.nextCursor ?? null, loading: false, failure: null }) }, [pageKey])
+  const rows = [...firstRows, ...pager.rows]
+  const loadingMore = pager.loading
+  const moreFailure = pager.failure
   const loadMore = async (): Promise<void> => {
-    const from = cursor ?? nextCursor
-    if (from === null || from === undefined || loadingMore) return
-    setLoadingMore(true)
-    setMoreFailure(null)
+    const from = pager.next
+    if (from === null || loadingMore) return
+    setStored(previous => previous.key === pageKey ? { ...previous, loading: true, failure: null } : previous)
     const result = await face.api.query('merge.rows', expiredOnly ? { queue: 'pending', expired: true, cursor: from } : { queue, cursor: from })
-    setLoadingMore(false)
-    if (!result.ok) { setMoreFailure(result.failure); return }
-    setMoreRows(previous => [...previous, ...result.data.rows.map((row: MergeRow) => mergeRowView(row))])
-    setCursor(result.data.nextCursor ?? null)
+    if (!result.ok) { setStored(previous => previous.key === pageKey ? { ...previous, loading: false, failure: result.failure } : previous); return }
+    const appended = result.data.rows.map((row: MergeRow) => mergeRowView(row))
+    setStored(previous => {
+      if (previous.key !== pageKey) return previous
+      const seen = new Set([...firstRows.map(row => row.id), ...previous.rows.map(row => row.id)])
+      return { key: pageKey, rows: [...previous.rows, ...appended.filter(row => !seen.has(row.id))], next: result.data.nextCursor ?? null, loading: false, failure: null }
+    })
   }
   if (page === undefined) {
     return resource?.phase === 'failed' && resource.failure !== undefined
@@ -171,13 +174,17 @@ function RowsPane(props: RowsPaneProps): ReactNode {
   }
   const emptyHint = t('merge.empty.scope')
   if (rows.length === 0) {
-    return createElement(EmptyState, {
-      title: t(('merge.empty.' + queue) as MessageKey),
-      ...(queue === 'verify' || queue === 'pending' ? { hint: emptyHint } : {}),
-      action: { label: t('common.refresh'), onClick: refresh, busy: resource?.refreshing === true },
-    })
+    const lastFailure = resource?.lastFailure
+    return createElement('div', null,
+      lastFailure === undefined ? null : createElement(FailureBlock, { t, lang: face.lang, failure: lastFailure, onRetry: refresh }),
+      createElement(EmptyState, {
+        title: t(('merge.empty.' + queue) as MessageKey),
+        ...(queue === 'verify' || queue === 'pending' ? { hint: emptyHint } : {}),
+        action: { label: t('common.refresh'), onClick: refresh, busy: resource?.refreshing === true },
+      }),
+    )
   }
-  const hasMore = cursor !== null || nextCursor !== null
+  const hasMore = pager.next !== null
   const lastFailure = resource?.lastFailure
   return createElement('div', null,
     lastFailure === undefined ? null : createElement(FailureBlock, { t, lang: face.lang, failure: lastFailure, onRetry: refresh }),
@@ -226,18 +233,6 @@ function HistoryPanel(props: { readonly face: ViewFace; readonly onClose: () => 
     title: t('merge.history.title'),
     actions: createElement('button', { type: 'button', className: 'evo-btn evo-btn-small', onClick: props.onClose }, t('merge.history.close')),
   }, body)
-}
-
-function RunLine(props: { readonly face: ViewFace; readonly view: MergeModel }): ReactNode {
-  const { face, view } = props
-  const { t } = face
-  if (view.last === undefined) return null
-  const last = view.last
-  const parts = [last.state === undefined ? '' : tryKey(face.lang, 'merge.run.' + last.state, last.state), last.stage === undefined ? '' : tryKey(face.lang, 'merge.stage.' + last.stage, last.stage), last.endedAt === undefined ? '' : formatDateTime(last.endedAt)].filter(part => part !== '')
-  return createElement('div', { className: 'evo-toolbar' },
-    createElement('span', { className: 'evo-muted evo-small' }, t('merge.run.lastTitle') + ' · ' + last.id + (parts.length === 0 ? '' : ' · ' + parts.join(' · '))),
-    last.error === undefined ? null : createElement(Badge, { tone: 'error' }, last.error),
-  )
 }
 
 /** The merge view. */
@@ -294,7 +289,6 @@ export function MergeView(props: { readonly face: ViewFace }): ReactNode {
       viewQuery.resource?.lastFailure === undefined ? null : createElement(FailureBlock, { t, lang: face.lang, failure: viewQuery.resource.lastFailure, onRetry: viewQuery.refresh }),
       view.degraded.length > 0 ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('merge.degraded') + ' ' + view.degraded.join(' · ')) : null,
       view.notes.length > 0 ? createElement('p', { className: 'evo-muted evo-small' }, view.notes.join(' · ')) : null,
-      createElement(RunLine, { face, view }),
       createElement(Tabs, {
         label: t('merge.title'), active: queue, tabs,
         onSelect: id => { const next = QUEUES.includes(id as Queue) ? (id as Queue) : 'pending'; setQueue(next); if (next !== 'pending') setExpiredOnly(false) },
@@ -306,10 +300,12 @@ export function MergeView(props: { readonly face: ViewFace }): ReactNode {
         )
         : null,
       historyOpen ? createElement(HistoryPanel, { face, onClose: () => { setHistoryOpen(false) } }) : null,
-      createElement(RowsPane, {
-        key: queue + ':' + (expiredOnly ? 'expired' : 'current'),
-        face, queue, expiredOnly, busyAction: action.busy, onDecide: decide,
-      }),
+      createElement('div', { role: 'tabpanel', id: tabPanelId(t('merge.title')), 'aria-labelledby': tabButtonId(t('merge.title'), queue), tabIndex: 0 },
+        createElement(RowsPane, {
+          key: queue + ':' + (expiredOnly ? 'expired' : 'current'),
+          face, queue, expiredOnly, busyAction: action.busy, onDecide: decide,
+        }),
+      ),
     ),
   )
 }

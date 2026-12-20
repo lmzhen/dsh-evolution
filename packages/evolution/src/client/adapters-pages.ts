@@ -1,13 +1,7 @@
 /**
- * Tolerant adapters for the health and merge views (`skillHealth.rows`, `merge.view`, `merge.rows`):
- * the contract freezes the wrapper keys while nested G3 payloads stay passthrough. Pure and
- * defensive like `adapters.ts`: a missing field reads as unknown, never as a fabricated result.
+ * Health and merge render-model projections from the authoritative shared DTOs.
  */
-import type { HealthRowsData, MergeRow, MergeViewData } from '../shared/contract.ts'
-import { asArray, asBoolean, asNumber, asRecord, asString, firstNumber, firstString, type JsonRecord } from './adapters.ts'
-// ---------------------------------------------------------------------------
-// Health
-// ---------------------------------------------------------------------------
+import type { HealthDriftSignalData, HealthDimsData, HealthFindingData, HealthRowData, HealthRowsData, MaintenanceHealthData, MergeRow, MergeViewData } from '../shared/contract.ts'
 
 export interface HealthFindingView {
   readonly rule: string
@@ -26,7 +20,7 @@ export interface HealthDimsView {
 
 export interface HealthRowView {
   readonly name: string
-  readonly verdict: 'healthy' | 'warn' | 'error' | 'unreadable' | 'needs-restructure' | string
+  readonly verdict: 'healthy' | 'warn' | 'error' | 'unreadable' | 'needs-restructure'
   readonly findings: readonly HealthFindingView[]
   readonly dims?: HealthDimsView
   readonly protection?: string
@@ -34,134 +28,56 @@ export interface HealthRowView {
 
 export interface HealthSignalView {
   readonly name: string
-  readonly status: 'pass' | 'warn' | 'unknown' | 'error' | 'not-run' | string
+  readonly status: string
   readonly detail?: string
-  readonly count?: number | string
+  readonly count?: string
 }
 
 export interface HealthView {
   readonly rows: readonly HealthRowView[]
   readonly signals: readonly HealthSignalView[]
   readonly truncated: boolean
-  readonly readAt?: number
-  readonly scan: { readonly status: 'complete' | 'partial' | 'unavailable' | string; readonly unreadable: readonly string[]; readonly reasons: readonly string[] }
+  readonly readAt: number
+  readonly scan: { readonly status: 'complete' | 'partial' | 'unavailable'; readonly unreadable: readonly string[]; readonly reasons: readonly string[] }
 }
 
 /** The 13 probe/health signals, in the fixed order the store signs them. */
 export const PROBE_SIGNALS = [
-  'dedup_group',
-  'prefix_cluster',
-  'usage_observed',
-  'stamp_density',
-  'body_size',
-  'dup_heading',
-  'overlong_line',
-  'pointer_missing',
-  'citation_resolution',
-  'demand',
-  'narrow_name',
-  'description_chars',
-  'quality_low',
+  'dedup_group', 'prefix_cluster', 'usage_observed', 'stamp_density', 'body_size', 'dup_heading', 'overlong_line', 'pointer_missing',
+  'citation_resolution', 'demand', 'narrow_name', 'description_chars', 'quality_low',
 ] as const
 
-function healthFindingView(raw: unknown): HealthFindingView | undefined {
-  if (typeof raw === 'string') return raw === '' ? undefined : { rule: raw, countIsMeaningful: true }
-  const record = asRecord(raw)
-  if (record === undefined) return undefined
-  const rule = firstString(record, ['rule', 'code', 'id', 'signal']) ?? 'unknown'
-  const severity = firstString(record, ['severity', 'level'])
-  const message = firstString(record, ['message', 'detail', 'label'])
-  const count = asNumber(record.count)
-  const countIsMeaningful = asBoolean(record.countIsMeaningful) ?? true
-  return { rule, ...(severity === undefined ? {} : { severity }), ...(message === undefined ? {} : { message }), ...(count === undefined ? {} : { count }), countIsMeaningful }
+function healthFindingView(finding: HealthFindingData): HealthFindingView {
+  return { rule: finding.rule, countIsMeaningful: finding.countIsMeaningful, count: finding.count,
+    ...(finding.severity === undefined ? {} : { severity: finding.severity }), ...(finding.message === undefined ? {} : { message: finding.message }) }
 }
 
-function dimsView(raw: unknown): HealthDimsView | undefined {
-  const record = asRecord(raw)
-  if (record === undefined) return undefined
-  const bodyChars = firstNumber(record, ['bodyChars', 'chars'])
-  const bodyTokens = firstNumber(record, ['bodyTokens', 'tokens'])
-  const supportFiles = firstNumber(record, ['supportFiles', 'supportCount'])
-  const stampDensityPerKb = firstNumber(record, ['stampDensityPerKb'])
-  const dims: HealthDimsView = { ...(bodyChars === undefined ? {} : { bodyChars }), ...(bodyTokens === undefined ? {} : { bodyTokens }), ...(supportFiles === undefined ? {} : { supportFiles }), ...(stampDensityPerKb === undefined ? {} : { stampDensityPerKb }) }
-  return Object.keys(dims).length === 0 ? undefined : dims
-}
-
-function healthRowView(raw: unknown): HealthRowView | undefined {
-  const record = asRecord(raw)
-  if (record === undefined) return undefined
-  const name = firstString(record, ['name', 'skill', 'skillId'])
-  if (name === undefined) return undefined
-  const verdict = firstString(record, ['verdict', 'status']) ?? 'unknown'
-  const findings = asArray(record.findings).map(healthFindingView).filter((item): item is HealthFindingView => item !== undefined)
-  const dims = dimsView(record.dims)
-  const protectedBy = firstString(record, ['protection', 'protectedBy'])
-  return { name, verdict, findings, ...(dims === undefined ? {} : { dims }), ...(protectedBy === undefined ? {} : { protection: protectedBy }) }
-}
-
-/** Normalize the 13 signals from probe facts / a signals payload; missing signals read as `not-run`. */
-export function normalizeSignals(raw: unknown): HealthSignalView[] {
-  const record = asRecord(raw)
-  const byName = new Map<string, HealthSignalView>()
-  const add = (name: string, status: string, detail?: string, count?: number | string): void => {
-    byName.set(name, { name, status, ...(detail === undefined ? {} : { detail }), ...(count === undefined ? {} : { count }) })
+function dimsView(dims: HealthDimsData | null | undefined): HealthDimsView | undefined {
+  if (dims === null || dims === undefined) return undefined
+  return {
+    ...(dims.bodyChars === null ? {} : { bodyChars: dims.bodyChars }), ...(dims.bodyTokens === null ? {} : { bodyTokens: dims.bodyTokens }),
+    ...(dims.supportFiles === null ? {} : { supportFiles: dims.supportFiles }), ...(dims.stampDensityPerKb === null ? {} : { stampDensityPerKb: dims.stampDensityPerKb }),
   }
-  if (Array.isArray(raw)) {
-    for (const item of raw) {
-      const entry = asRecord(item)
-      if (entry === undefined) continue
-      const name = firstString(entry, ['signal', 'name', 'key', 'id'])
-      if (name === undefined) continue
-      const status = firstString(entry, ['status', 'state', 'verdict', 'result']) ?? 'unknown'
-      const detailRaw = entry.detail ?? entry.message
-      const detail = Array.isArray(detailRaw) ? detailRaw.map(String).join(' · ') : asString(detailRaw)
-      add(name, status, detail, signalValue(entry))
-    }
-  } else if (record !== undefined) {
-    for (const [name, value] of Object.entries(record)) {
-      if (typeof value === 'string') add(name, value)
-      else if (typeof value === 'number') add(name, 'ok', undefined, value)
-      else {
-        const entry = asRecord(value)
-        if (entry === undefined) continue
-        add(name, firstString(entry, ['status', 'state', 'verdict']) ?? 'unknown', firstString(entry, ['detail', 'message']), signalValue(entry))
-      }
-    }
-  }
+}
+
+function healthRowView(row: HealthRowData): HealthRowView {
+  const dims = dimsView(row.dims)
+  return { name: row.name, verdict: row.verdict, findings: row.findings.map(healthFindingView),
+    ...(dims === undefined ? {} : { dims }), ...(row.protection === null || row.protection === undefined ? {} : { protection: row.protection }) }
+}
+
+/** Project the 13 signals from the authoritative health library; absent signals are not-run. */
+export function normalizeSignals(library: readonly HealthDriftSignalData[] = []): HealthSignalView[] {
+  const byName = new Map(library.map(signal => [signal.id, { name: signal.id, status: signal.verdict, count: signal.value, ...(signal.detail === undefined ? {} : { detail: signal.detail }) }]))
   return PROBE_SIGNALS.map(name => byName.get(name) ?? { name, status: 'not-run' })
 }
 
-function signalValue(entry: JsonRecord): number | string | undefined {
-  for (const key of ['count', 'n', 'value']) {
-    const value = entry[key]
-    if (typeof value === 'number' && Number.isFinite(value)) return value
-    if (typeof value === 'string' && value.trim() !== '') return value
-  }
-  return undefined
-}
-
-/**
- * Normalize `skillHealth.rows` (`{rows, truncated, readAt, scan}`) into the page model. The richer
- * `maintenance.view.facts.health` (HealthReport) is passed as `healthFacts`: its `scan` carries
- * the partial/unreadable detail and its `library` carries the 13 drift signals (the rows wrapper
- * only reports `complete|unavailable` and no per-signal values).
- */
-export function normalizeHealth(data: HealthRowsData, healthFacts?: unknown): HealthView {
-  const facts = asRecord(healthFacts)
-  const rows = asArray(data.rows).map(healthRowView).filter((item): item is HealthRowView => item !== undefined)
-  const scanRaw = asRecord(facts?.scan) ?? asRecord(data.scan) ?? {}
-  const scanStatus = firstString(scanRaw, ['status']) ?? 'complete'
-  const scan = {
-    status: scanStatus,
-    unreadable: asArray(scanRaw.unreadable).map(asString).filter((item): item is string => item !== undefined),
-    reasons: asArray(scanRaw.reasons).map(asString).filter((item): item is string => item !== undefined),
-  }
+/** Project skillHealth.rows plus the richer maintenance health facts into the health page model. */
+export function normalizeHealth(data: HealthRowsData, healthFacts?: MaintenanceHealthData): HealthView {
+  const scan = healthFacts?.scan ?? data.scan
   return {
-    rows,
-    signals: normalizeSignals(facts?.library),
-    truncated: data.truncated === true,
-    ...(asNumber(data.readAt) === undefined ? {} : { readAt: asNumber(data.readAt)! }),
-    scan,
+    rows: data.rows.map(healthRowView), signals: normalizeSignals(healthFacts?.library), truncated: data.truncated, readAt: data.readAt,
+    scan: { status: scan.status, unreadable: [...scan.unreadable], reasons: [...scan.reasons] },
   }
 }
 
@@ -190,36 +106,14 @@ export interface MergeRowView {
   readonly runId?: string
 }
 
-/** Read one `MergeRow` (tolerant to the older field names) into the view model. */
+/** Project one authoritative contract MergeRow into the rendering model (no legacy aliases). */
 export function mergeRowView(row: MergeRow): MergeRowView {
-  const record = row as JsonRecord
-  const names = asArray(record.names).map(asString).filter((item): item is string => item !== undefined)
-  const a = firstString(record, ['a']) ?? (names.length > 0 ? names[0] : undefined)
-  const b = firstString(record, ['b']) ?? (names.length > 1 ? names[1] : undefined)
-  const target = firstString(record, ['target', 'targetName', 'actualTarget'])
-  const summary = firstString(record, ['summary', 'summaryBoth', 'summaryA'])
-  const rationale = firstString(record, ['rationale', 'reason'])
-  const mode = firstString(record, ['mode'])
-  const expiresAt = asNumber(record.expiresAt) ?? null
   return {
-    id: String(record.id ?? ''),
-    queue: firstString(record, ['queue']) ?? 'pending',
-    ...(firstString(record, ['state']) === undefined ? {} : { state: firstString(record, ['state'])! }),
-    ...(firstString(record, ['stage']) === undefined ? {} : { stage: firstString(record, ['stage'])! }),
-    ...(a === undefined ? {} : { a }),
-    ...(b === undefined ? {} : { b }),
-    names: names.length > 0 ? names : [a, b].filter((item): item is string => item !== undefined),
-    ...(target === undefined ? {} : { target }),
-    ...(mode === undefined ? {} : { mode }),
-    ...(summary === undefined ? {} : { summary }),
-    ...(rationale === undefined || rationale === summary ? {} : { rationale }),
-    ...(asNumber(record.confidence) === undefined ? {} : { confidence: asNumber(record.confidence)! }),
-    ...(asNumber(record.createdAt) === undefined ? {} : { createdAt: asNumber(record.createdAt)! }),
-    expiresAt,
-    expired: record.expired === true || record.reason === 'ttl_expired',
-    ...(firstString(record, ['failure']) === undefined ? {} : { failure: firstString(record, ['failure'])! }),
-    ...(firstString(record, ['reason']) === undefined ? {} : { reason: firstString(record, ['reason'])! }),
-    ...(firstString(record, ['runId']) === undefined ? {} : { runId: firstString(record, ['runId'])! }),
+    id: row.id, queue: row.queue, state: row.state, ...(row.stage === null ? {} : { stage: row.stage }),
+    a: row.a, b: row.b, names: [...row.names], ...(row.target === '' && row.targetName === '' ? {} : { target: row.targetName !== '' ? row.targetName : row.target }),
+    mode: row.mode, summary: row.summary, ...(row.rationale === '' || row.rationale === row.summary ? {} : { rationale: row.rationale }),
+    ...(row.confidence === undefined ? {} : { confidence: row.confidence }), createdAt: row.createdAt, expiresAt: row.expiresAt, expired: row.expired,
+    ...(row.reason === null ? {} : { reason: row.reason }), ...(row.runId === null ? {} : { runId: row.runId }),
   }
 }
 
@@ -227,40 +121,17 @@ export interface MergeView {
   readonly counts: { readonly verify: number; readonly pending: number; readonly fuse: number; readonly skipped: number }
   readonly active: readonly MergeRowView[]
   readonly expired: readonly MergeRowView[]
-  readonly last?: { readonly id: string; readonly state?: string; readonly stage?: string; readonly endedAt?: number; readonly error?: string }
   readonly degraded: readonly string[]
   readonly notes: readonly string[]
-  readonly readAt?: number
-}
-
-function countOf(counts: Record<string, unknown> | undefined, key: string): number {
-  const value = counts?.[key]
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0
+  readonly readAt: number
 }
 
 /** Normalize `merge.view` into the page model (counts are the flat four queues per MG-17). */
 export function normalizeMergeView(data: MergeViewData): MergeView {
-  const counts = asRecord(data.counts) ?? {}
-  const active = asArray(data.active).map(item => mergeRowView(item as MergeRow))
-  const expired = asArray(data.expired).map(item => mergeRowView(item as MergeRow))
-  const lastRaw = asRecord(data.last)
-  const last = lastRaw === undefined ? undefined : {
-    id: String(lastRaw.id ?? ''),
-    ...(firstString(lastRaw, ['state']) === undefined ? {} : { state: firstString(lastRaw, ['state'])! }),
-    ...(firstString(lastRaw, ['stage']) === undefined ? {} : { stage: firstString(lastRaw, ['stage'])! }),
-    ...(asNumber(lastRaw.endedAt) === undefined ? {} : { endedAt: asNumber(lastRaw.endedAt)! }),
-    ...(firstString(lastRaw, ['error', 'failure']) === undefined ? {} : { error: firstString(lastRaw, ['error', 'failure'])! }),
-  }
-  const degraded = Array.isArray(data.degraded) ? data.degraded.map(String) : []
-  const notes = asArray(data.notes).map(String)
   return {
-    counts: { verify: countOf(counts, 'verify'), pending: countOf(counts, 'pending'), fuse: countOf(counts, 'fuse'), skipped: countOf(counts, 'skipped') },
-    active,
-    expired,
-    ...(last === undefined ? {} : { last }),
-    degraded,
-    notes,
-    ...(asNumber(data.readAt) === undefined ? {} : { readAt: asNumber(data.readAt)! }),
+    counts: { verify: data.counts.verify, pending: data.counts.pending, fuse: data.counts.fuse, skipped: data.counts.skipped },
+    active: data.active.map(mergeRowView), expired: data.expired.map(mergeRowView),
+    degraded: [...(data.degraded ?? [])], notes: [...data.notes], readAt: data.readAt,
   }
 }
 

@@ -13,6 +13,7 @@ import { Badge, Card, FailureBlock, Spinner, ViewHead, cx } from '../ui/primitiv
 interface TileSpec {
   readonly id: WorkbenchViewId
   readonly count: number | null
+  readonly attention: boolean
   readonly labelKey: MessageKey
   readonly hintKey: MessageKey
   readonly unavailableKey?: MessageKey
@@ -20,17 +21,17 @@ interface TileSpec {
 
 function tilesOf(data: OverviewData): TileSpec[] {
   return [
-    { id: 'skills', count: data.skills, labelKey: 'overview.count.skills', hintKey: 'overview.count.skills.hint' },
-    { id: 'memory', count: data.memoryEntries, labelKey: 'overview.count.memory', hintKey: 'overview.count.memory.hint', unavailableKey: 'memory.unavailable' },
-    { id: 'approval', count: data.pendingApprovals, labelKey: 'overview.count.approval', hintKey: 'overview.count.approval.hint' },
-    { id: 'merge', count: data.mergePending, labelKey: 'overview.count.merge', hintKey: 'overview.count.merge.hint', unavailableKey: 'merge.unavailable' },
-    { id: 'review', count: data.reviewFindings, labelKey: 'overview.count.review', hintKey: 'overview.count.review.hint', unavailableKey: 'review.unavailable' },
-    { id: 'health', count: data.healthWarn, labelKey: 'overview.count.health', hintKey: 'overview.count.health.hint' },
+    { id: 'skills', count: data.skills, attention: false, labelKey: 'overview.count.skills', hintKey: 'overview.count.skills.hint' },
+    { id: 'memory', count: data.memoryEntries, attention: false, labelKey: 'overview.count.memory', hintKey: 'overview.count.memory.hint', unavailableKey: 'memory.unavailable' },
+    { id: 'approval', count: data.pendingApprovals, attention: true, labelKey: 'overview.count.approval', hintKey: 'overview.count.approval.hint' },
+    { id: 'merge', count: data.mergePending, attention: true, labelKey: 'overview.count.merge', hintKey: 'overview.count.merge.hint', unavailableKey: 'merge.unavailable' },
+    { id: 'review', count: data.reviewFindings, attention: true, labelKey: 'overview.count.review', hintKey: 'overview.count.review.hint', unavailableKey: 'review.unavailable' },
+    { id: 'health', count: data.healthWarn, attention: true, labelKey: 'overview.count.health', hintKey: 'overview.count.health.hint' },
   ]
 }
 
 function attentionOf(data: OverviewData): TileSpec[] {
-  return tilesOf(data).filter(tile => typeof tile.count === 'number' && tile.count > 0)
+  return tilesOf(data).filter(tile => tile.attention && typeof tile.count === 'number' && tile.count > 0)
 }
 
 function Tile(props: { readonly face: ViewFace; readonly tile: TileSpec }): ReactNode {
@@ -38,7 +39,7 @@ function Tile(props: { readonly face: ViewFace; readonly tile: TileSpec }): Reac
   const count = tile.count
   return createElement('button', {
     type: 'button',
-    className: cx('evo-tile', count !== null && count > 0 && 'evo-tile-attention'),
+    className: cx('evo-tile', tile.attention && count !== null && count > 0 && 'evo-tile-attention'),
     onClick: () => { face.openView(tile.id) },
   },
     createElement('span', { className: 'evo-tile-label' }, face.t(tile.labelKey)),

@@ -15,6 +15,8 @@ import { scanThreats, type ThreatFinding } from '../policy/threat.ts'
 import { FeedbackService } from '../skills/feedback-service.ts'
 import { HealthService } from '../skills/health/health.ts'
 import type { HealthReport } from '../skills/health/health-model.ts'
+import type { ReviewFindingData as ReviewFinding } from '../../shared/contract.ts'
+export type { ReviewFindingData as ReviewFinding } from '../../shared/contract.ts'
 import { GraphService } from '../skills/learning-graph.ts'
 import { ReplayService } from '../skills/replay.ts'
 import { SkillService } from '../skills/skill-service.ts'
@@ -33,14 +35,6 @@ export interface AnalyzerSwitches {
   learningGraph: boolean
   replay: boolean
   activity: boolean
-}
-
-export interface ReviewFinding {
-  area: 'threat' | 'feedback' | 'quality' | 'citations' | 'health' | 'graph' | 'replay'
-  level: 'error' | 'warn' | 'info'
-  code: string
-  skillId?: string
-  detail?: string
 }
 
 export interface AnalyzerReport {
@@ -144,7 +138,9 @@ export function qualityScoresOf(deps: Pick<AnalyzerDeps, 'skill' | 'usage' | 'no
     if (text === null) unreadable.push(name)
     else contents.set(name, text)
   }
-  const usage = deps.usage.allUsage()
+  const usage = new Map(deps.usage.allUsage())
+  const live = new Set(tree)
+  for (const name of [...usage.keys()]) if (!live.has(name)) usage.delete(name)
   // A live skill without a usage row is still a scored skill (created_at=now baseline, like the
   // curator's seeded map); otherwise an unobserved library would report zero scores.
   for (const name of tree) if (!usage.has(name)) usage.set(name, emptyRecord(nowMs))
@@ -194,6 +190,10 @@ export function analyzeReview(deps: AnalyzerDeps): AnalyzerReport {
   const health = healthOf(deps, switches.health)
   const report = health.report
   const citations: AnalyzerReport['citations'] = { enabled: switches.citations, findings: [], incomplete: [] }
+  if (switches.citations) {
+    if (health.error !== undefined) citations.error = health.error
+    else if (!switches.health) citations.error = 'health analyzer is disabled'
+  }
   if (report !== null) {
     const incomplete: string[] = []
     for (const assessment of report.skills) {

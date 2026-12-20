@@ -6,6 +6,14 @@ import { validateSupportPath } from '../shared/references.ts'
 import type { DiskEntry, VaultIo } from '../platform/io.ts'
 import type { VaultDb } from './store.ts'
 
+export interface ReconcileIssue { readonly path: string; readonly issue: string }
+export interface ReconcileReport { readonly repaired: string[]; readonly issues: ReconcileIssue[] }
+export interface ReconcileDiskScan {
+  readonly disk: Map<string, { bytes: Uint8Array; hash: string }>
+  readonly issues: ReconcileIssue[]
+  readonly repaired: string[]
+}
+
 export const MANAGED_PREFIXES = ['skills', 'archive', 'memory'] as const
 const CHECKOUT_MARKER_FILES = new Set(['.pinned', '.hermes-managed', '.bundled', '.hub-installed'])
 const CHECKOUT_MARKER_ATTRS = [['.pinned', 'pinned'], ['.hermes-managed', 'managed'], ['.bundled', 'bundled'], ['.hub-installed', 'hubInstalled']] as const
@@ -119,7 +127,7 @@ export class VaultDisk {
     return false
   }
 
-  async readReconcileDisk(headMap: Map<string, Entry>, fastScope?: ReadonlySet<string>): Promise<Map<string, { bytes: Uint8Array; hash: string }>> {
+  async readReconcileDisk(headMap: Map<string, Entry>, fastScope?: ReadonlySet<string>): Promise<ReconcileDiskScan> {
     const rootTree = await this.io.listTree(this.root)
     let tree: DiskEntry[]
     if (this.skillsRoot === null) {
@@ -142,6 +150,22 @@ export class VaultDisk {
       tree = [...skillEntries, ...memoryEntries].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
     }
     const disk = new Map<string, { bytes: Uint8Array; hash: string }>()
+    const issues: ReconcileIssue[] = []
+    const repaired: string[] = []
+    const holdPath = async (path: string, issue: string): Promise<void> => {
+      const tracked = headMap.get(path)
+      await this.holdDiskPath(path, true)
+      if (tracked === undefined) {
+        issues.push({ path, issue: `untracked-${issue}` })
+        return
+      }
+      const blob = this.db.getObject(tracked.blob)
+      if (blob === null) throw new EvolutionError('BLOB_MISSING', { path, blob: tracked.blob })
+      await this.writeEntry(this.diskPath(path), tracked, blob)
+      disk.set(path, { bytes: blob, hash: tracked.blob })
+      issues.push({ path, issue })
+      if (!repaired.includes(path)) repaired.push(path)
+    }
     for (const item of tree) {
       if (!isManagedPath(item.path)) continue
       if (CHECKOUT_MARKER_FILES.has(item.path.slice(item.path.lastIndexOf('/') + 1))) continue
@@ -158,32 +182,35 @@ export class VaultDisk {
             if (blob === null) throw new EvolutionError('BLOB_MISSING', { path, blob: entry.blob })
             await this.writeEntry(this.diskPath(path), entry, blob)
             disk.set(path, { bytes: blob, hash: entry.blob })
+            if (!repaired.includes(path)) repaired.push(path)
           }
+          for (const path of tracked) issues.push({ path, issue: 'held-replaced' })
         } else {
           await this.holdDiskPath(item.path, true)
+          issues.push({ path: item.path, issue: 'untracked-held' })
         }
         continue
       }
       if (item.size > this.maxFileBytes) {
-        await this.holdDiskPath(item.path, true)
+        await holdPath(item.path, 'held-oversize')
         continue
       }
       if (parsed.kind === 'support' || parsed.kind === 'archive-support') {
         const prefix = parsed.kind === 'support' ? `skills/${parsed.skillId}/` : `archive/${parsed.archiveId}/`
         if (validateSupportPath(item.path.slice(prefix.length)) !== null) {
-          await this.holdDiskPath(item.path, true)
+          await holdPath(item.path, 'held-invalid-support')
           continue
         }
       }
       const bytes = await this.io.readFile(this.diskPath(item.path))
       if (bytes === null) continue
       if (bytes.byteLength > this.maxFileBytes) {
-        await this.holdDiskPath(item.path, true)
+        await holdPath(item.path, 'held-oversize')
         continue
       }
       disk.set(item.path, { bytes, hash: this.io.hash(bytes) })
     }
-    return disk
+    return { disk, issues, repaired }
   }
 
   async listTree(): Promise<DiskEntry[]> {

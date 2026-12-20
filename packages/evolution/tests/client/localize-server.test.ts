@@ -47,9 +47,9 @@ test('localize-server: health notes and curator summary are localized', () => {
 })
 
 test('QA-02: review adapter never turns generatedAt (read time) into lastAt', () => {
-  const empty = normalizeReview({ feedback: [], view: { generatedAt: 1_700_000_000_000, lastRun: null, enabled: false, findings: [] } } as never)
+  const empty = normalizeReview({ feedback: [], view: { generatedAt: 1_700_000_000_000, lastRun: null, enabled: false, findings: [], quality: [], warnings: [] } } as never)
   assert.equal(empty.state?.lastAt, undefined)
-  const ran = normalizeReview({ feedback: [], view: { generatedAt: 1_700_000_000_000, lastRun: { status: 'succeeded', at: 1_700_000_001_000 }, enabled: true, findings: [] } } as never)
+  const ran = normalizeReview({ feedback: [], view: { generatedAt: 1_700_000_000_000, lastRun: { status: 'succeeded', at: 1_700_000_001_000 }, enabled: true, findings: [], quality: [], warnings: [] } } as never)
   assert.equal(ran.state?.lastAt, 1_700_000_001_000)
 })
 

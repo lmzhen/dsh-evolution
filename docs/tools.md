@@ -22,14 +22,14 @@
 | `review` | — | 返回技能库复核文本（每个技能的状态/使用/质量/告警） | 只读；无证据记录 |
 | `list` | — | 只返回技能名列表 | 只读 |
 | `inspect` | 可选 `name` | 无 name 返回库摘要；有 name 返回文档与 support 文件（JSON message） | 只读；缺技能 `SKILL_NOT_FOUND` |
-| `create` | `name`, `content` | 新建技能；`content` 是完整 `SKILL.md`（含 frontmatter） | 名称合法且不与现有/归档冲突（`SKILL_ALREADY_EXISTS`）；frontmatter `name` 必须等于目录名（`SKILL_NAME_MISMATCH`）；正文/描述超限 `BUDGET_EXCEEDED`/`SKILL_INVALID`；前台 `skillWriteConfirm=ask` 会弹确认；无需读证据 |
+| `create` | `name`, `content` | 新建技能；`content` 是完整 `SKILL.md`（含 frontmatter） | 名称合法且不与 live 现有技能冲突（`SKILL_ALREADY_EXISTS`）；归档同名可同名重建（归档复用；之后 restore 才按 live 冲突拒绝）；frontmatter `name` 必须等于目录名（`SKILL_NAME_MISMATCH`）；正文/描述超限 `BUDGET_EXCEEDED`/`SKILL_INVALID`；前台 `skillWriteConfirm=ask` 会弹确认；无需读证据 |
 | `update` | `name`, `content` | 整文件替换 `SKILL.md` | 模型来源需已读当前正文（`READ_REQUIRED`/`STALE`）；frontmatter 名必须一致；超限同上 |
-| `patch` | `name` + 以下之一：`old_string`+`new_string`（可 `replace_all`）；或 `section:{heading,start?,end?,content}` | 替换正文中的精确文本，或只替换一个 H2 章节内容/精确子块（整节替换保留标题行） | 默认改 `SKILL.md`；给 `file_path` 时改支撑文件。替换第一个匹配（除非 `replace_all`）；找不到 `SKILL_EDIT_NOT_FOUND`，多个匹配 `SKILL_AMBIGUOUS_EDIT`；需读证据；`old_string`/`new_string` 必须非空且不同（noop 不写）；`section` 的 `heading` 可不带 `## `；模型来源必须给 `summary`；`replace_all` 与 `section` 不能混用 |
+| `patch` | `name` + 以下之一：`old_string`+`new_string`（可 `replace_all`）；或 `section:{heading,start?,end?,content}` | 替换正文中的精确文本，或只替换一个 H2 章节内容/精确子块（整节替换保留标题行） | 默认改 `SKILL.md`；给 `file_path` 时改支撑文件。多处精确匹配默认只替换第一处（并在消息提示；`replace_all:true` 才全换），不返回 `SKILL_AMBIGUOUS_EDIT`；找不到 `SKILL_EDIT_NOT_FOUND`；需读证据；`old_string` 必须非空，`new_string` 允许空串（删除匹配文本），新旧相同按 noop；`section` 的 `heading` 可不带 `## `；模型来源必须给 `summary`；`replace_all` 与 `section` 不能混用 |
 | `write_file` | `name`, `file_path`, `file_content` | 新建或整写一个支撑文件 | 路径受管；目标已变化/读基线变化 `SUPPORT_CHANGED`/`STALE`；需要支撑文件读证据（新建除外）；占用 `content` 预算 |
 | `remove_file` | `name`, `file_path` | 删除一个支撑文件 | 需读证据；仍被正文引用时按引用策略报告/拒绝（`citationPolicy`）；`SUPPORT_CHANGED` |
 | `restructure` | `name`, `restructure:[{heading,start?,end?,to_file}]` | 把正文整节/子块移到 `references/<file>`，正文替换为指针块并改写引用 | 技能名/目录不变；`to_file` 必须落在 `references/`；引用重写与 hash 同步；`summary` 必填（模型）；`BUDGET_EXCEEDED`/`STALE` |
-| `extract` | 第一步 `name` + `extract:[{heading,start?,end?,to_skill,to_heading?}]`；第二步 `proposal_id`（+ `outcome:'extract'|'mixed'`，可 `owner_covers`） | 把可复用章节移入已有类级 owner。第一步只返回 `proposal_id` 不写任何内容；第二步应用暂存计划 | 两步必须同 actor/kind；owner 覆盖不足返回 `EXTRACT_OWNER_GAP`（`owner_covers` 可显式覆盖）；owner 不存在/不可写 `EXTRACT_TARGET_MISSING`；external 引用不安全 `EXTRACT_EXTERNAL_UNSAFE`；审批开启时第一步计划需经人工批准，第二步不会自动代批；`outcome` 非法/缺 `proposal_id` 为 `PLAN_INVALID`；模型没有通用 decide |
-| `feedback` | `name`, `problem`（`wrong\|outdated\|incomplete\|unsafe`） | 对已加载技能记录负反馈；可选 `note`（≤20 字符） | 单条 B 状态写入（`feedback.recorded` 事件 + usage meta），不改技能字节；`note` 超长 `MEMORY_NOTE_TOO_LONG`；`rating` 字段已移除（`PLAN_INVALID reason=args-rating-removed`）；`review.analyzers.feedback.enabled=false` → `FEEDBACK_UNAVAILABLE`；技能不存在 `SKILL_NOT_FOUND` |
+| `extract` | 第一步 `name` + `extract:[...]` + **`owner_covers:true`**（显式声明现有类级 owner 已覆盖被移动内容）+ 可选 `outcome:'extract'|'mixed'`（仅记录于暂存计划）；第二步 **仅** `proposal_id` | 把可复用章节移入已有类级 owner。第一步只返回 `proposal_id` 不写任何内容；第二步应用暂存计划 | 两步必须同 actor/kind；第一步缺/假 `owner_covers` 一律 `EXTRACT_OWNER_GAP`（不自动推断覆盖/不自动创建 owner）；owner 不存在/不可写先报 `EXTRACT_TARGET_MISSING`（即使带 owner_covers）；external 引用不复制并产生 `external-support-not-copied:` warning；审批开启时第一步计划需经人工批准，第二步不会自动代批；`outcome` 非法/缺 `proposal_id` 或第二步带 `outcome`/`owner_covers`（`args-mutex`）为 `PLAN_INVALID`；模型没有通用 decide |
+| `feedback` | `name`, `problem`（`wrong\|outdated\|incomplete\|unsafe`） | 对 skillId 记录负反馈（遥测；可接受未注册/不存在的合法 id）；可选 `note`（≤20 字符） | 单条 B 状态写入（`feedback.recorded` 事件 + usage meta），不改技能字节；只校验名称格式，不查技能表，不存在的技能不返回 `SKILL_NOT_FOUND`；`note` 超长 `MEMORY_NOTE_TOO_LONG`；`rating` 字段已移除（`PLAN_INVALID reason=args-rating-removed`）；`review.analyzers.feedback.enabled=false` → `FEEDBACK_UNAVAILABLE` |
 | `pin` | `name` | 固定技能：拒绝删除、后台复核写入与生命周期动作 | 后台复核来源不允许（`PLAN_INVALID`/`PROTECTED`）；`SKILL_NOT_FOUND` |
 | `unpin` | `name` | 取消固定 | 同上 |
 
@@ -46,7 +46,7 @@
 
 **读证据（模型来源）**：覆盖、局部 patch、删除与改支撑文件前，模型 actor 必须持有该资源当前版本的精确读证据（`skill:<id>` / `support:<id>:<rel>`），由 `skill`/`/name` 或受支持的文件读工具把结果 hash 对齐后写入内存账本；否则 `READ_REQUIRED`，版本已变 `STALE`。写入成功后会记录 write-observed 证据，供后续写与审计使用。新建不需要读证据。模型 actor 不能读私有的 `registrations` 或伪造证据；证据只存在内存账本与计划 `inputs`，不落独立表。
 
-**错误汇总**：`UNKNOWN_ACTION`、`PLAN_INVALID`（`args-shape`/`args-missing`/`args-type`/`args-missing` 等）、`SKILL_NOT_FOUND`、`SKILL_ALREADY_EXISTS`、`SKILL_NAME_MISMATCH`、`SKILL_EDIT_NOT_FOUND`、`SKILL_AMBIGUOUS_EDIT`、`SKILL_INVALID`、`BUDGET_EXCEEDED`、`READ_REQUIRED`、`STALE`、`SUPPORT_CHANGED`、`PROTECTED`、`PROTECTION_UNKNOWN`、`THREAT_BLOCKED`、`EXTRACT_OWNER_GAP`、`EXTRACT_TARGET_MISSING`、`EXTRACT_EXTERNAL_UNSAFE`、`SKILL_CONFIRM_DECLINED`、`SKILL_CONFIRM_TIMED_OUT`、`FEEDBACK_UNAVAILABLE`、`MEMORY_NOTE_TOO_LONG`、`NOOP`（部分 noop 以成功文本返回，不抛错）。
+**错误汇总**：`UNKNOWN_ACTION`、`PLAN_INVALID`（`args-shape`/`args-missing`/`args-type`/`args-missing` 等）、`SKILL_NOT_FOUND`、`SKILL_ALREADY_EXISTS`、`SKILL_NAME_MISMATCH`、`SKILL_EDIT_NOT_FOUND`、`SKILL_INVALID`、`BUDGET_EXCEEDED`、`READ_REQUIRED`、`STALE`、`SUPPORT_CHANGED`、`PROTECTED`、`PROTECTION_UNKNOWN`、`THREAT_BLOCKED`、`EXTRACT_OWNER_GAP`、`EXTRACT_TARGET_MISSING`、`SKILL_CONFIRM_DECLINED`、`SKILL_CONFIRM_TIMED_OUT`、`FEEDBACK_UNAVAILABLE`、`MEMORY_NOTE_TOO_LONG`、`NOOP`（部分 noop 以成功文本返回，不抛错）。
 
 **写后遥测**：提交成功后 create → `markCreated`（来源非前台记为 agent-authored，不计 patch 数）、delete → `markArchived`、其余内容变更（update/patch/write_file/remove_file/restructure/extract）→ `bumpPatch`。noop/待批/仅提案不计数；遥测失败只记诊断，不影响已提交写入。
 
@@ -108,7 +108,7 @@
 | `BUDGET_EXCEEDED` | 正文/支撑/描述/名称/记忆超限 | 拆小 SKILL.md、内容移 `references/`；记忆先删旧条目再写 |
 | `MEMORY_PROVIDER_UNAVAILABLE` | `memory.provider` 非 `files` | 改回 `files`（1.0 只内置文件 provider） |
 | `FEEDBACK_UNAVAILABLE` | `review.analyzers.feedback.enabled=false` | 打开开关；或检查反馈服务是否挂载 |
-| `EXTRACT_OWNER_GAP` / `EXTRACT_TARGET_MISSING` | 目标技能不覆盖被提取内容/不存在 | 先创建或补齐 owner 技能，或提供 `owner_covers`（需确认语义） |
+| `EXTRACT_OWNER_GAP` / `EXTRACT_TARGET_MISSING` | 第一步未显式断言 `owner_covers:true` / 目标 owner 不存在或不可写 | 先创建/确认已有类级 owner，再在 extract 第一步显式传 `owner_covers:true`（它只是显式断言，不会自动创建或补齐目标） |
 | `SKILL_CONFIRM_DECLINED` / `TIMED_OUT` | 确认拒绝/超时 | 重新发起或改 `skillWriteConfirm=auto`（仅前台 create/裸删受影响） |
 | `pending:true`（非错误） | 审批开启，写入已暂存 | 用 `/evolution pending` 查看并 approve/reject；批准前资源不得再变 |
 | `degraded:true`（search，非错误） | 无会话 cwd 或服务异常 | 在会话内调用；结果为空时用完整目录按名加载 |
@@ -144,4 +144,3 @@
 支撑文件同理：`read` 工具读到的内容若匹配 DB 当前 `skills/<id>/<rel>` 内容的 hash，记 `support:<id>:<rel>` 证据与 `support` 计数；`patch` 带 `file_path`、`write_file`、`remove_file` 依赖该证据与支撑文件 CAS。
 
 写入审批、确认与计划校验的完整错误见 [errors.md](errors.md)；内核侧证据/写策略实现见 [developer/architecture.md](developer/architecture.md)。
-

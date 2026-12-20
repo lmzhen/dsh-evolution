@@ -161,7 +161,7 @@ test('run(): approve/reject require a session; approve applies and undo --run ro
 })
 
 test('run(): pending --expired lists TTL-expired proposals; cancel without id cancels all pending plans', async () => {
-  const f = await seedDeployScenario({ 'merge.mergeApproval': true })
+  const f = await seedDeployScenario({ 'merge.mergeApproval': true, 'evolution-approval.pendingTtlMs': 3000 })
   try {
     const plan = f.merge.planMerge({ actor: USER, origin: 'command', decision: decisionOf({ mode: 'merge-into-existing', target: 'deploy-service', pair: PAIR }), pair: PAIR, authoring: authoringOf(mergedDeployMd(), [...MERGED_RUNBOOKS]) })
     assert.equal(plan.ok, true)
@@ -171,14 +171,16 @@ test('run(): pending --expired lists TTL-expired proposals; cancel without id ca
     assert.equal(s1.ok && s1.pending && s2.ok && s2.pending, true)
     assert.equal(f.merge.view().counts.pending, 2)
     const cancelled = await f.merge.run('merge cancel')
-    assert.match(cancelled, /已取消 2\/2 条待批合并计划/)
+    assert.match(cancelled, /已取消 2 条待批合并计划/)
+    assert.equal(cancelled.includes('仍有待批计划'), false)
     assert.equal(f.merge.view().counts.pending, 0)
     // one more pending then expire it via decide's TTL check
     const s3 = await f.merge.submit(plan.plan)
     assert.equal(s3.ok && s3.pending, true)
     const pendingNow = f.home.read((reader) => reader.listProposals({ status: 'pending' }))
     assert.equal(pendingNow.length, 1)
-    await assert.rejects(() => f.home.decide(pendingNow[0]!.proposalId, 'approve', USER, { ttlMs: 1, now: f.host.now() + 1_000_000 }), (e: { code?: string }) => e.code === 'PROPOSAL_EXPIRED')
+    await new Promise((resolve) => setTimeout(resolve, 3100))
+    await assert.rejects(() => f.home.decide(pendingNow[0]!.proposalId, 'approve', USER), (e: { code?: string }) => e.code === 'PROPOSAL_EXPIRED')
     const expiredText = await f.merge.run('merge pending --expired')
     assert.match(expiredText, /1 条/)
     assert.equal(expiredText.includes('[expired]'), true)

@@ -10,8 +10,9 @@ import type { ApprovalPreviewData, ApprovalRow } from '../../shared/contract.ts'
 import type { ViewFace } from '../context.ts'
 import { formatDateTime, approvalAgeText } from '../format.ts'
 import { translate } from '../i18n/index.ts'
+import { approvalPresentation } from '../approval-state.ts'
 import { useAction, useArmed, useResource, useSeat, type ActionController, type ArmedState } from '../ui/hooks.ts'
-import { Badge, EmptyState, FailureBlock, NoticeLine, Pager, PreviewFiles, Spinner, Tabs, ViewHead, cx } from '../ui/primitives.ts'
+import { Badge, EmptyState, FailureBlock, NoticeLine, Pager, PreviewFiles, Spinner, Tabs, ViewHead, cx, tabButtonId, tabPanelId } from '../ui/primitives.ts'
 
 const PAGE_SIZE = 15
 
@@ -59,7 +60,6 @@ interface RowItemProps {
   readonly busyAction: 'approve' | 'reject' | 'cancel' | 'restage' | null
   readonly confirmMode: 'auto' | 'ask'
   readonly armed: boolean
-  readonly stale: boolean
   readonly open: boolean
   readonly onTogglePreview: () => void
   readonly onApprove: () => void
@@ -89,14 +89,12 @@ function RowFacts(props: { readonly face: ViewFace; readonly row: ApprovalRow })
   return createElement('div', { className: 'evo-row-facts' }, ...facts)
 }
 
-function RowActions(props: RowItemProps): ReactNode {
+function RowActions(props: RowItemProps & { readonly stale: boolean }): ReactNode {
   const { face, row, busyAction, armed, stale } = props
   const { t } = face
-  const actions = row.actions ?? []
-  const expired = row.expired === true
+  const { controls } = approvalPresentation(row, stale)
   const busy = busyAction !== null
-  if (expired) return createElement('p', { className: 'evo-muted evo-small' }, t('approval.expiredHint'))
-  if (armed) {
+  if (armed && controls.includes('approve')) {
     return createElement('div', { className: 'evo-row-actions' },
       createElement('span', { className: 'evo-confirm-text' }, t('approvalConfirmNamed', { n: row.title })),
       createElement('button', { type: 'button', className: 'evo-btn evo-btn-primary', disabled: busy !== null, onClick: props.onConfirm }, t('approvalConfirmYes')),
@@ -104,29 +102,31 @@ function RowActions(props: RowItemProps): ReactNode {
     )
   }
   const buttons: ReactNode[] = []
-  if (stale) {
+  if (controls.includes('restage')) {
     buttons.push(createElement('button', { key: 'restage', type: 'button', className: 'evo-btn evo-btn-primary', disabled: busy, onClick: props.onRestage }, busyAction === 'restage' ? t('approvalRestaging') : t('approvalRestage')))
-  } else if (actions.includes('approve') && row.applicable) {
+  } else if (controls.includes('approve')) {
     buttons.push(createElement('button', { key: 'approve', type: 'button', className: 'evo-btn evo-btn-primary', disabled: busy, onClick: props.onApprove }, busyAction === 'approve' ? t('approvalApproving') : t('approvalApprove')))
   }
-  if (actions.includes('reject')) {
+  if (controls.includes('reject')) {
     buttons.push(createElement('button', { key: 'reject', type: 'button', className: 'evo-btn', disabled: busy, onClick: props.onReject }, busyAction === 'reject' ? t('approvalRejecting') : t('approvalReject')))
   }
-  if (actions.includes('cancel')) {
+  if (controls.includes('cancel')) {
     buttons.push(createElement('button', { key: 'cancel', type: 'button', className: 'evo-btn', disabled: busy, onClick: props.onCancel }, busyAction === 'cancel' ? t('approval.cancelling') : t('approval.cancel')))
   }
-  buttons.push(createElement('button', { key: 'preview', type: 'button', className: 'evo-btn', onClick: props.onTogglePreview }, props.open ? t('approvalPreviewClose') : t('approvalPreview')))
+  if (controls.includes('preview')) buttons.push(createElement('button', { key: 'preview', type: 'button', className: 'evo-btn', onClick: props.onTogglePreview }, props.open ? t('approvalPreviewClose') : t('approvalPreview')))
   return createElement('div', { className: 'evo-row-actions' }, ...buttons)
 }
 
 function ApprovalRowItem(props: RowItemProps): ReactNode {
-  const { face, row, stale, open } = props
+  const { face, row, open } = props
   const { t } = face
-  const staleNow = stale || (row as unknown as { stale?: boolean }).stale === true
+  const presentation = approvalPresentation(row)
   return createElement('li', { className: cx('evo-approval-row', row.expired === true && 'evo-row-expired') },
     createElement('div', { className: 'evo-approval-head' },
       createElement('p', { className: 'evo-approval-title' }, row.title),
-      row.expired === true ? createElement(Badge, { tone: 'unknown' }, t('approval.expired')) : createElement(Badge, { tone: 'info' }, t('approval.status.pending')),
+      presentation.expired ? createElement(Badge, { tone: 'unknown' }, t('approval.expired'))
+        : presentation.stale ? createElement(Badge, { tone: 'warn' }, t('approval.status.stale'))
+          : createElement(Badge, { tone: 'info' }, t('approval.status.pending')),
     ),
     createElement(RowFacts, { face, row }),
     row.summary !== undefined && row.summary !== '' && row.summary !== row.title
@@ -135,9 +135,10 @@ function ApprovalRowItem(props: RowItemProps): ReactNode {
         createElement('p', { className: 'evo-small' }, row.summary),
       )
       : null,
-    row.applicable === false ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('approval.notApplicable')) : null,
-    staleNow && row.expired !== true ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('approvalStale') + ' ' + t('approval.staleHint')) : null,
-    createElement(RowActions, { ...props, stale: staleNow }),
+    presentation.expired ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('approval.expiredHint')) : null,
+    presentation.notApplicable ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('approval.notApplicable')) : null,
+    presentation.stale ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('approvalStale') + ' ' + t('approval.staleHint')) : null,
+    createElement(RowActions, { ...props, stale: presentation.stale }),
     open ? createElement(PreviewPanel, { face, id: row.id }) : null,
   )
 }
@@ -149,7 +150,6 @@ interface ApprovalListProps {
   readonly busy: string | null
   readonly confirmMode: 'auto' | 'ask'
   readonly armed: ArmedState
-  readonly staleIds: readonly string[]
   readonly openId: string | null
   readonly onOpen: (id: string | null) => void
   readonly onApprove: (row: ApprovalRow) => void
@@ -159,7 +159,7 @@ interface ApprovalListProps {
 }
 
 function ApprovalList(props: ApprovalListProps): ReactNode {
-  const { face, shown, busy, confirmMode, armed, staleIds, openId } = props
+  const { face, shown, busy, confirmMode, armed, openId } = props
   const { t } = face
   return createElement('div', null,
     createElement('ul', { className: 'evo-approval-list' }, shown.map(row => createElement(ApprovalRowItem, {
@@ -169,7 +169,6 @@ function ApprovalList(props: ApprovalListProps): ReactNode {
       busyAction: (['approve', 'reject', 'cancel', 'restage'] as const).find(name => busy === name + ':' + row.id) ?? null,
       confirmMode,
       armed: armed.isArmed(row.id),
-      stale: staleIds.includes(row.id),
       open: openId === row.id,
       onTogglePreview: () => { props.onOpen(openId === row.id ? null : row.id) },
       onApprove: () => { props.onApprove(row) },
@@ -186,12 +185,16 @@ function ApprovalList(props: ApprovalListProps): ReactNode {
   )
 }
 
-/** Decide / restage commands for the queue: stale/expired refusals mark the row for restage. */
-function useApprovalActions(face: ViewFace, action: ActionController, armed: ArmedState, onStale: (id: string) => void, onDecided: (id: string) => void): {
+/** Decide / restage commands for the queue: every refusal reloads authoritative server state. */
+function useApprovalActions(face: ViewFace, action: ActionController, armed: ArmedState, onDecided: (id: string) => void): {
   readonly decide: (row: ApprovalRow, decision: Decision) => void
   readonly restage: (row: ApprovalRow) => void
 } {
   const { t } = face
+  const recover = (code: string | undefined): void => {
+    armed.disarm()
+    if (code === 'PROPOSAL_STALE' || code === 'PROPOSAL_EXPIRED' || code === 'PLAN_NOT_APPLICABLE') face.store.invalidate(['approval.'])
+  }
   const decide = (row: ApprovalRow, decision: Decision): void => {
     const doneKey = decision === 'approve' ? 'approval.decided.approve' : decision === 'reject' ? 'approval.decided.reject' : 'approval.decided.cancel'
     void action.run(decision + ':' + row.id, () => face.api.command(('approval.' + decision) as 'approval.approve' | 'approval.reject' | 'approval.cancel', { id: row.id }), () => {
@@ -199,14 +202,14 @@ function useApprovalActions(face: ViewFace, action: ActionController, armed: Arm
       action.setNotice({ tone: 'ok', text: t(doneKey) })
       face.store.invalidate(['approval.', 'overview', 'merge.'])
       onDecided(row.id)
-    }, failure => { if (failure.code === 'PROPOSAL_STALE' || failure.code === 'PROPOSAL_EXPIRED' || failure.code === 'PLAN_NOT_APPLICABLE') onStale(row.id) })
+    }, failure => { recover(failure.code) })
   }
   const restage = (row: ApprovalRow): void => {
     void action.run('restage:' + row.id, () => face.api.command('approval.restage', { id: row.id }), () => {
       action.setNotice({ tone: 'ok', text: t('approval.decided.restage') })
       face.store.invalidate(['approval.'])
       onDecided(row.id)
-    }, failure => { if (failure.code === 'PROPOSAL_STALE' || failure.code === 'PROPOSAL_EXPIRED' || failure.code === 'PLAN_NOT_APPLICABLE') onStale(row.id) })
+    }, failure => { recover(failure.code) })
   }
   return { decide, restage }
 }
@@ -221,7 +224,6 @@ export function ApprovalView(props: { readonly face: ViewFace }): ReactNode {
   const [filter, setFilter] = useState<'all' | 'expired'>('all')
   const [visible, setVisible] = useState(PAGE_SIZE)
   const [openId, setOpenId] = useState<string | null>(null)
-  const [staleIds, setStaleIds] = useState<readonly string[]>([])
   const seat = useSeat(face)
   const confirmForm = seat()?.get('evolution-approval')
   const [, bump] = useState(0)
@@ -231,9 +233,7 @@ export function ApprovalView(props: { readonly face: ViewFace }): ReactNode {
   const expiredRows = rows.filter(row => row.expired === true)
   const filtered = filter === 'expired' ? expiredRows : rows
   const shown = filtered.slice(0, visible)
-  const markStale = (id: string): void => { setStaleIds(previous => previous.includes(id) ? previous : [...previous, id]) }
-  const clearStale = (id: string): void => { setStaleIds(previous => previous.filter(item => item !== id)) }
-  const { decide, restage } = useApprovalActions(face, action, armed, markStale, id => { setOpenId(previous => previous === id ? null : previous); clearStale(id) })
+  const { decide, restage } = useApprovalActions(face, action, armed, id => { setOpenId(previous => previous === id ? null : previous) })
   const onApprove = (row: ApprovalRow): void => { if (confirmMode === 'ask') armed.arm(row.id); else decide(row, 'approve') }
   const busy = resource?.refreshing === true
   const head = createElement(ViewHead, {
@@ -260,7 +260,7 @@ export function ApprovalView(props: { readonly face: ViewFace }): ReactNode {
     body = createElement(EmptyState, { title: t('approval.emptyFilter'), action: { label: t('approval.all'), onClick: () => { setFilter('all') } } })
   } else {
     body = createElement(ApprovalList, {
-      face, shown, filteredCount: filtered.length, busy: action.busy, confirmMode, armed, staleIds, openId,
+      face, shown, filteredCount: filtered.length, busy: action.busy, confirmMode, armed, openId,
       onOpen: setOpenId, onApprove, onDecide: decide, onRestage: restage,
       onMore: () => { setVisible(count => count + PAGE_SIZE) },
     })
@@ -279,7 +279,9 @@ export function ApprovalView(props: { readonly face: ViewFace }): ReactNode {
           onSelect: id => { setFilter(id === 'expired' ? 'expired' : 'all'); setVisible(PAGE_SIZE) },
         })
         : null,
-      body,
+      expiredRows.length > 0
+        ? createElement('div', { role: 'tabpanel', id: tabPanelId(t('approvalTitle')), 'aria-labelledby': tabButtonId(t('approvalTitle'), filter), tabIndex: 0 }, body)
+        : body,
     ),
   )
 }

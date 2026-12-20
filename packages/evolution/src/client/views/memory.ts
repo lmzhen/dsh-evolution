@@ -7,7 +7,7 @@ import { createElement, useState, type ReactNode } from 'react'
 import type { MemoryViewData } from '../../shared/contract.ts'
 import type { ViewFace } from '../context.ts'
 import { translate, type MessageKey } from '../i18n/index.ts'
-import { Tabs, FailureBlock, Spinner, ViewHead, Card, Badge, FactList, type Tone } from '../ui/primitives.ts'
+import { Tabs, FailureBlock, Spinner, ViewHead, Card, Badge, FactList, tabButtonId, tabPanelId, type Tone } from '../ui/primitives.ts'
 import { useResource } from '../ui/hooks.ts'
 import { formatDateTime } from '../format.ts'
 
@@ -36,14 +36,13 @@ function historyOf(data: MemoryViewData): HistoryRow[] | undefined {
 }
 
 function stateTone(state: string): Tone {
-  if (state === 'ok') return 'ok'
+  if (state === 'ok' || state === 'empty' || state === 'canonical') return 'ok'
   if (state === 'warn') return 'warn'
-  if (state === 'over') return 'error'
-  if (state === 'unavailable') return 'error'
+  if (state === 'over' || state === 'over-limit' || state === 'external' || state === 'oversized' || state === 'unavailable') return 'error'
   return 'unknown'
 }
 
-const MEMORY_STATES: ReadonlySet<string> = new Set(['ok', 'warn', 'over', 'unavailable', 'unknown', 'empty', 'canonical'])
+const MEMORY_STATES: ReadonlySet<string> = new Set(['ok', 'warn', 'over', 'over-limit', 'external', 'oversized', 'unavailable', 'unknown', 'empty', 'canonical'])
 
 function stateLabel(lang: ViewFace['lang'], state: string): string {
   // QA-05: server states include `empty` (no entries) and `canonical` (materialized); map every known
@@ -139,28 +138,31 @@ function MemoryPane(props: { readonly face: ViewFace; readonly kind: MemoryKind 
     )
   }
   if (data === undefined) return createElement(Spinner, { t })
-  const limit = data.limit > 0 ? data.limit : undefined
   const tokenLimit = data.tokenLimit !== undefined && data.tokenLimit > 0 ? data.tokenLimit : undefined
-  const over = limit !== undefined && data.chars > limit
+  const tokenMode = tokenLimit !== undefined
+  const limit = tokenMode ? tokenLimit : data.limit > 0 ? data.limit : undefined
+  const used = tokenMode ? data.tokens : data.chars
+  const over = data.state === 'over-limit'
+  const budgetText = limit === undefined ? t('memory.budget.none') : tokenMode ? t('memory.budget.tokens', { used: data.tokens, limit }) : t('memory.budget.chars', { used: data.chars, limit })
   const facts = [
     { label: t('memory.file'), value: createElement('code', { className: 'evo-code' }, data.path) },
     {
       label: t('memory.state.label'),
       value: createElement('span', { className: 'evo-inline' },
         createElement(Badge, { tone: stateTone(data.state) }, stateLabel(face.lang, data.state)),
-        data.state === 'over' && limit !== undefined ? createElement('span', { className: 'evo-muted evo-small' }, t('memory.budget.over', { n: data.chars - limit })) : null,
+        over && limit !== undefined && used > limit ? createElement('span', { className: 'evo-muted evo-small' }, t('memory.budget.over', { n: used - limit })) : null,
       ),
     },
-    { label: t('memory.budget'), value: limit === undefined ? t('memory.budget.none') : t('memory.budget.chars', { used: data.chars, limit }) },
-    { label: t('memory.tokens.label'), value: tokenLimit === undefined ? t('memory.budget.used', { used: data.tokens }) : t('memory.budget.tokens', { used: data.tokens, limit: tokenLimit }) },
+    { label: t('memory.budget'), value: budgetText },
+    ...(tokenMode ? [] : [{ label: t('memory.tokens.label'), value: t('memory.budget.used', { used: data.tokens }) }]),
   ]
   return createElement('div', { className: 'evo-view-body' },
     createElement('div', { className: 'evo-toolbar' }, actions),
     resource?.lastFailure === undefined ? null : createElement(FailureBlock, { t, lang: face.lang, failure: resource.lastFailure, onRetry: refresh }),
     createElement(Card, { title: t(('memory.kind.' + kind) as MessageKey), hint: t(('memory.kind.' + kind + '.hint') as MessageKey) },
       createElement(FactList, { items: facts }),
-      createElement(BudgetBar, { used: data.chars, limit, label: t('memory.budget') }),
-      over ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('memory.budget.over', { n: data.chars - (limit ?? 0) })) : null,
+      createElement(BudgetBar, { used, limit, label: tokenMode ? t('memory.tokens.label') : t('memory.budget') }),
+      over && limit !== undefined && used > limit ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('memory.budget.over', { n: used - limit })) : null,
     ),
     createElement(EntriesCard, { face, data }),
     createElement(HistoryCard, { face, rows: historyOf(data) }),
@@ -187,6 +189,8 @@ export function MemoryView(props: { readonly face: ViewFace }): ReactNode {
       ],
       onSelect: id => { setKind(id === 'user' ? 'user' : 'memory') },
     }),
-    createElement(MemoryPane, { key: kind, face, kind }),
+    createElement('div', { role: 'tabpanel', id: tabPanelId(t('memory.title')), 'aria-labelledby': tabButtonId(t('memory.title'), kind), tabIndex: 0 },
+      createElement(MemoryPane, { key: kind, face, kind }),
+    ),
   )
 }

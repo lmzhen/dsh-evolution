@@ -114,11 +114,11 @@ export const THREAT_CATALOG: readonly ThreatRule[] = [...PHRASE_RULES, ...UNICOD
 
 const SCOPE_ORDER: Record<ThreatScope, number> = { all: 1, context: 2, strict: 3 }
 
-/** Minimum window size that still guarantees overlap coverage of the longest pattern span. */
-export const PATTERN_OVERLAP = 4096
-
 export interface ScanThreatOptions {
-  /** Window size for the full-coverage scan (default 65,536). */
+  /**
+   * Legacy compatibility hint (formerly the window size). It never limits or
+   * changes the verdict: the complete normalized text is always scanned.
+   */
   maxScanChars?: number
   /** Pattern labels to skip during this scan (their findings are not returned). */
   exemptLabels?: readonly string[]
@@ -126,19 +126,14 @@ export interface ScanThreatOptions {
   scope?: ThreatScope
 }
 
-function clampedWindow(value: number | undefined): number {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < PATTERN_OVERLAP + 1) return DEFAULT_THREAT_MAX_SCAN_CHARS
-  return value
-}
-
 /**
  * Scan `text` for threat findings. Unicode obfuscation checks run at every
  * scope; phrase/secret rules are filtered by `scope` (default strict = all).
- * The whole text is scanned in overlapping windows (maxScanChars is the WINDOW
- * size, not a total cap). Exempted labels are omitted from the result.
+ * The complete normalized text is scanned (no bounded-window slicing: rule
+ * spans are unbounded, so windows could silently miss a match). Exempted
+ * labels are omitted from the result.
  */
 export function scanText(text: string, opts: ScanThreatOptions = {}): ThreatFinding[] {
-  const windowSize = clampedWindow(opts.maxScanChars)
   const scope = opts.scope ?? 'strict'
   const excluded = new Set(opts.exemptLabels ?? [])
   const findings: ThreatFinding[] = []
@@ -165,25 +160,13 @@ export function scanText(text: string, opts: ScanThreatOptions = {}): ThreatFind
     normalized.replace(SPACE_SPLITTERS, ' ').replace(OBFUSCATION_SPLITTERS, ' '),
     normalized.replace(SPACE_SPLITTERS, '').replace(OBFUSCATION_SPLITTERS, ''),
   ]
-  const windows: string[] = []
-  for (const patternText of patternTexts) {
-    if (patternText.length <= windowSize) {
-      windows.push(patternText)
-    } else {
-      const step = Math.max(Math.floor(windowSize / 2), 1)
-      for (let start = 0; start < patternText.length; start += step) {
-        windows.push(patternText.slice(start, start + windowSize))
-        if (start + windowSize >= patternText.length) break
-      }
-    }
-  }
   const seen = new Set<string>()
-  for (const window of windows) {
+  for (const patternText of patternTexts) {
     for (const rule of PHRASE_RULES) {
       if (SCOPE_ORDER[rule.scope] > SCOPE_ORDER[scope]) continue
       const key = `${rule.label}|${rule.scope}`
       if (seen.has(key) || excluded.has(rule.label)) continue
-      if (!rule.regex.test(window)) continue
+      if (!rule.regex.test(patternText)) continue
       seen.add(key)
       push({ label: rule.label, category: rule.category, scope: rule.scope })
     }

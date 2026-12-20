@@ -12,6 +12,7 @@ import {
 import { isEvolutionError } from '../shared/errors.ts'
 import { reviewPrompt, type ReviewKind } from '../shared/review-prompts.ts'
 import { OpError, approvalGateOn, runCommandOp, runQueryOp, serviceOf, type ApiDeps, type GraphNodeReadLike } from './routes.ts'
+import { mapServiceCode } from './op-kit.ts'
 import { createCuratorModelPort } from './curator-model.ts'
 
 export interface CommandFlagDef { name: string; kind: 'boolean' | 'value' }
@@ -128,7 +129,7 @@ function fmtError(code: ContractErrorCode, params: Record<string, unknown>): str
 function fail(code: ContractErrorCode, params: Record<string, unknown> = {}): CommandResultLike { return err(fmtError(code, params)) }
 function failFromError(error: unknown): CommandResultLike {
   if (error instanceof OpError) return fail(error.code, error.params)
-  if (isEvolutionError(error)) return fail(error.code, error.params)
+  if (isEvolutionError(error)) return fail(error.code as ContractErrorCode, error.params)
   return fail('INTERNAL_ERROR', { detail: error instanceof Error ? error.message : String(error) })
 }
 export function renderHint(): string { return EVOLUTION_COMMANDS.map((item) => item.usage).join(' | ') }
@@ -144,6 +145,11 @@ function formatResult(value: unknown): string {
   if (isRecord(value) && typeof value.message === 'string' && value.message !== '') return value.message
   if (isRecord(value) && typeof value.report === 'string') return value.report
   return json(value)
+}
+function curatorResult(value: unknown): CommandResultLike {
+  return isRecord(value) && value.ok === false
+    ? fail(mapServiceCode(typeof value.code === 'string' ? value.code : undefined), { command: 'curator', message: typeof value.message === 'string' ? value.message : 'service refused' })
+    : ok(formatResult(value))
 }
 function formatPending(data: ApprovalPendingData, detail: boolean): string {
   if (data.rows.length === 0) return '当前没有待批准的提案。'
@@ -270,7 +276,7 @@ const opFail = (error: { code: ContractErrorCode; params?: Record<string, unknow
 /** Run one `/evolution <line>`; the single dispatch net for every declared subcommand. */
 export async function runEvolutionCommand(rawInput: string, deps: ApiDeps, invocation: InvocationLike = {}): Promise<CommandResultLike> {
   try {
-    const input = rawInput.trim().replace(/\s+/g, ' ')
+    const input = rawInput.trim()
     if (input === '' || input === 'help') return ok(renderHelp())
     const parsed = parseEvolutionLine(input)
     if (parsed.def === undefined || parsed.failure !== undefined) {
@@ -297,7 +303,7 @@ async function runOpsCommand(cmd: EvolutionCommandDef, flags: ReadonlyMap<string
       const verb = args[0]
       if (verb === 'nominate') return await runCuratorNominate(args, deps, invocation)
       const svc = serviceOf<CuratorLike>(deps, 'evolutionCurator')
-      if (verb === 'run') return ok(formatResult(await svc.run({ ignoreGates: true })))
+      if (verb === 'run') return curatorResult(await svc.run({ ignoreGates: true }))
       if (verb === 'pause') return ok(formatResult(await svc.pause(true)))
       if (verb === 'resume') return ok(formatResult(await svc.pause(false)))
       if (verb === 'status') return ok(formatResult(await svc.status()))
@@ -306,12 +312,12 @@ async function runOpsCommand(cmd: EvolutionCommandDef, flags: ReadonlyMap<string
       if (verb === 'restore') {
         if (typeof svc.restore !== 'function') return fail('NOT_IMPLEMENTED', { command: 'curator', reason: 'curator.restore is not available' })
         if (args[1] === undefined) return fail('BAD_REQUEST', { command: 'curator', field: 'name', reason: 'missing' })
-        return ok(formatResult(await svc.restore(args[1], { actor: { type: 'user' }, origin: 'command' })))
+        return curatorResult(await svc.restore(args[1], { actor: { type: 'user' }, origin: 'command' }))
       }
       if (verb === 'consolidate') {
         if (typeof svc.consolidate !== 'function') return fail('NOT_IMPLEMENTED', { command: 'curator', reason: 'curator.consolidate is not available' })
         if (args[1] === undefined || args.length < 3) return fail('BAD_REQUEST', { command: 'curator', field: 'consolidate', reason: 'target-and-sources-required' })
-        return ok(formatResult(await svc.consolidate(args[1], args.slice(2), { actor: { type: 'user' }, origin: 'command' })))
+        return curatorResult(await svc.consolidate(args[1], args.slice(2), { actor: { type: 'user' }, origin: 'command' }))
       }
       return fail('BAD_REQUEST', { command: 'curator', field: 'verb', value: verb ?? null, allowed: ['run', 'pause', 'resume', 'status', 'report', 'scope', 'restore', 'consolidate', 'nominate'] })
     }
@@ -325,7 +331,7 @@ async function runOpsCommand(cmd: EvolutionCommandDef, flags: ReadonlyMap<string
       if (args.length > 0) return fail('BAD_REQUEST', { command: 'maintain', reason: 'unknown-args', args })
       const facts = flags.has('facts')
       const timeoutMs = parseTimeoutFlag(flags.get('timeout'))
-      const outcome = await runCommandOp('maintenance.run', { mode: facts ? 'facts' : 'probe', ...(timeoutMs !== undefined && !facts ? { timeoutMs } : {}) }, deps)
+      const outcome = await runCommandOp('maintenance.run', { mode: facts ? 'facts' : 'run', ...(timeoutMs !== undefined && !facts ? { timeoutMs } : {}) }, deps)
       if (!outcome.ok) return opFail(outcome.error)
       if (facts && isRecord(outcome.data) && 'facts' in outcome.data) return ok(json(outcome.data.facts))
       return isRecord(outcome.data) && typeof outcome.data.report === 'string' && typeof outcome.data.message !== 'string' ? ok(outcome.data.report) : ok(formatResult(outcome.data))
@@ -467,6 +473,7 @@ async function runWriteCommand(cmd: EvolutionCommandDef, flags: ReadonlyMap<stri
     }
     case 'skills.refresh': {
       const summary = await deps.refreshSkills()
+      if (summary.busy === true) return fail('HOME_BUSY', { command: 'skills refresh' })
       return ok(`已刷新：imported=${summary.imported} deleted=${summary.deleted} issues=${summary.issues} rev=${summary.rev}`)
     }
     case 'learn': {
@@ -545,7 +552,7 @@ export async function runGraphCommand(rawInput: string, deps: ApiDeps, invocatio
   }
 }
 /* Platform registration (`ctx.commands.register`, bound via effect). */
-export interface CommandContextLike { get(name: string): unknown; inject?(deps: string[], callback: (scope: CommandContextLike) => void): unknown; effect?(execute: () => (() => void) | void): unknown }
+ export interface CommandContextLike { get(name: string): unknown; inject?(deps: string[], callback: (scope: CommandContextLike) => void): unknown; effect?(execute: () => unknown): unknown }
 interface CommandRegistryLike { register(definition: { name: string; description: string; input?: { hint: string }; handler: (invocation: InvocationLike) => Promise<CommandResultLike> | CommandResultLike }): (() => void) | void }
 
 /**
@@ -562,16 +569,14 @@ export function registerCommands(ctx: CommandContextLike, deps: ApiDeps): void {
   ctx.inject?.(['commands'], (scope) => {
     const registry = scope.get('commands') as CommandRegistryLike | undefined
     if (registry === undefined || typeof registry.register !== 'function') return
-    scope.effect?.(() => {
-      const disposers: Array<() => void> = []
+    scope.effect?.(function* () {
       for (const entry of entries) {
         const dispose = registry.register({ name: entry.name, description: entry.description, input: { hint: entry.hint }, handler: (inv: InvocationLike) => entry.run(inv) })
-        if (typeof dispose === 'function') disposers.push(dispose)
-        if (!deps.commands.includes(entry.name)) deps.commands.push(entry.name)
-      }
-      return () => {
-        for (const dispose of disposers) dispose()
-        for (const entry of entries) { const at = deps.commands.indexOf(entry.name); if (at >= 0) deps.commands.splice(at, 1) }
+        if (typeof dispose === 'function') yield dispose
+        if (!deps.commands.includes(entry.name)) {
+          deps.commands.push(entry.name)
+          yield () => { const at = deps.commands.indexOf(entry.name); if (at >= 0) deps.commands.splice(at, 1) }
+        }
       }
     })
   })

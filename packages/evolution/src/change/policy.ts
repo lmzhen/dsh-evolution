@@ -1,7 +1,7 @@
 import type { PolicyConfig } from '../shared/policy-config.ts'
 
 export const DEFAULT_POLICY: PolicyConfig = {
-  memory: { memoryChars: 2200, userChars: 1375, addDatePrefix: false },
+  memory: { memoryChars: 2200, userChars: 1375, memoryTokenLimit: 800, userTokenLimit: 500, addDatePrefix: false },
   write: {
     skillContentChars: 100_000,
     maxSkillFileBytes: 1_048_576,
@@ -32,4 +32,3 @@ export function policyWith(overrides: Partial<PolicyConfig>): PolicyConfig {
     proposalTtlMs: overrides.proposalTtlMs ?? DEFAULT_POLICY.proposalTtlMs,
   }
 }
-

@@ -145,6 +145,15 @@ function LifecycleCard(props: LifecycleCardProps): ReactNode {
   )
 }
 
+function curatorRunNotice(face: ViewFace, result: CuratorRunResult, data: Readonly<Record<string, unknown>>): { tone: 'ok' | 'error'; text: string; invalidate: boolean } {
+  if (result.skipped !== undefined) return { tone: 'error', text: face.t('curator.runResult.skipped', { reason: skippedText(face, result.skipped) }), invalidate: false }
+  if (result.failed.length > 0 || data.ok === false) {
+    const code = typeof data.code === 'string' ? data.code : undefined
+    return { tone: 'error', text: `${face.t('approval.action.failed')}${code === undefined ? '' : ` (${code})`}`, invalidate: true }
+  }
+  return { tone: 'ok', text: face.t('curator.run.done'), invalidate: true }
+}
+
 /** The tidy-up view. */
 export function CuratorView(props: { readonly face: ViewFace }): ReactNode {
   const { face } = props
@@ -160,8 +169,9 @@ export function CuratorView(props: { readonly face: ViewFace }): ReactNode {
     void action.run('run', () => face.api.command('curator.run', {}), data => {
       const result = normalizeCuratorRun(data)
       setRunResult(result)
-      action.setNotice({ tone: 'ok', text: t('curator.run.done') })
-      face.store.invalidate(['curator.', 'overview'])
+      const notice = curatorRunNotice(face, result, data)
+      action.setNotice({ tone: notice.tone, text: notice.text })
+      if (notice.invalidate) face.store.invalidate(['curator.', 'overview'])
     })
   }
   const togglePause = (paused: boolean): void => {

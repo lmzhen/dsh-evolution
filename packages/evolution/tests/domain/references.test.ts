@@ -10,7 +10,7 @@ import { missingSupportPointers, scanExternalRefs, unhookedSupportPointers } fro
 import { indexReferences, relativeCitationPath, scanSupportRefs } from '../../src/shared/references.ts'
 import { isFileShapedPath } from '../../src/domain/skills/skill-identity.ts'
 import { scanBodyHooks } from '../../src/domain/skills/document-body.ts'
-import { rewriteCitationsToFile } from '../../src/shared/references.ts'
+import { rewriteCitationsToFile } from '../../src/shared/reference-rewrite.ts'
 import {
   applyExtractPlan, planExtract, projectExtractBodies,
 } from '../../src/domain/skills/extract-plan.ts'

@@ -82,7 +82,7 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 
 **入口**：`/evolution skills health`；查询 `skillHealth.rows`（`limit` 默认 200、最大 200）；`review.view` 的 findings/quality；工作台健康视图。`skill-health` 行出厂 `disabled:true`；查询在独立行缺席时回退到运行时 `HealthService`。
 
-**判定**：健康结论是派生的，不持久化；正确性口径见 `health-model.ts`。verdict 分为 `healthy` / `warn` / `needs-restructure` / `error` / `unreadable`；`scan.status` 只报 `complete`。`usageObserved=false` 时不要用 `view_count=0` 推断“没人用”；健康的三态是 `unknown`（无行/禁用）、`unobserved`（有行无 view）、`observed`。阈值来自 `curator.healthSoftBodyTokens`（默认约 7273）、`healthSoftBodyChars`、`healthStampDensityPerKb`、`healthChurnMinPatches`；`skill-authoring.skillContentChars` 是硬上限（默认 100,000 字符），`skillContentChars` 只能调低。
+**判定**：健康结论是派生的，不持久化；正确性口径见 `health-model.ts`。verdict 分为 `healthy` / `warn` / `needs-restructure` / `error` / `unreadable`；`scan.status` 为 `complete` / `partial`（无健康服务 fallback 为 `unavailable`），并携带 `unreadable` / `supportUnknown` / `supportIncomplete` / `truncated` / `reasons` 字段说明扫描缺口；`HealthRowsData.scan` 契约与 `HealthService.assessHealth().scan` 一致。`usageObserved=false` 时不要用 `view_count=0` 推断“没人用”；健康的三态是 `unknown`（无行/禁用）、`unobserved`（有行无 view）、`observed`。阈值来自 `curator.healthSoftBodyTokens`（默认约 7273）、`healthSoftBodyChars`、`healthStampDensityPerKb`、`healthChurnMinPatches`；`skill-authoring.skillContentChars` 是硬上限（默认 100,000 字符），`skillContentChars` 只能调低。
 
 | verdict | 含义 |
 |---|---|
@@ -126,7 +126,7 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 /evolution maintain cancel [<id>]
 ```
 
-`maintain` 不带参数走 `maintenance.run`（mode=`probe`）；`--facts` 只做零模型的事实预览（mode=`facts`）。默认冷却 30s（`maintenance.maintainCooldownMs`）、超时 600s（`maintainTimeoutMs`）、probe 超时 120s（`probeTimeoutMs`）。单飞由 `run` 唯一约束保证；重复触发返回明确状态而不是并发跑两份。报告存为 `artifact` + `maintenance.report` 事件 + `run` 记录；handoff 返回一段提示文本（经 systemPrompt section 一次性注入，24h TTL，读取即清除），并记录 `maintenance.handoff`。
+`maintain` 不带参数走 `maintenance.run`（mode=`run`，完整审计并落报告）；`--facts` 只做零写入的事实预览（mode=`facts`）。旧 `probe` 模式没有独立实现，已从枚举/命令/文档/配置彻底移除（显式 `mode:'probe'` 返回 `BAD_REQUEST`）。默认冷却 30s（`maintenance.maintainCooldownMs`）、超时 600s（`maintainTimeoutMs`）。单飞由 `run` 唯一约束保证；重复触发返回明确状态而不是并发跑两份。报告存为 `artifact` + `maintenance.report` 事件 + `run` 记录；handoff 返回一段提示文本（经 systemPrompt section 一次性注入，24h TTL，读取即清除），并记录 `maintenance.handoff`。
 
 **reachability**：只做 DB 内三读——历史内容、报告 artifact、归档包；不读文件系统备份树（旧备份树读取在 1.0 无对应物）。不可读技能显式列入 failure；只有审计完整时才给 `no_issues`，否则不伪造“无问题”。
 
@@ -240,7 +240,7 @@ Job 子会话写保护：运行中的 live-session Job 绑定 `childSessionId` �
 |---|---|---|
 | `pending` 且 `applicable=true` 且未过期 | `approve`/`reject`/`cancel` | `approve` → 重校验 → 应用 → `applied`（失败则 `stale` 或返回 typed 错误）；`reject`/`cancel` → 清 plan 并关闭 |
 | `pending` 且 `applicable=false` | `reject`/`cancel` | `approve` → `PLAN_NOT_APPLICABLE` |
-| `pending` 且已过期（TTL>0） | 不可 `approve` | 视为 `rejected`（`ttl_expired`）；`approval.preview` 返回 `PROPOSAL_EXPIRED`/`available:false` |
+| `pending` 且已过期（TTL>0） | 不可 `approve`；可用 `reject`/`cancel` | 视为 `rejected`（`ttl_expired`）；`approval.preview` 返回 `PROPOSAL_EXPIRED`/`available:false`；`approval.pending{status:'all'}` 列出该行且仅投影 `reject/cancel` |
 | `stale` | 不可 `approve` | 需重新生成计划；`approval.preview` 返回 `PROPOSAL_STALE` |
 | `applied`/`rejected`/`cancelled` | 无 | 终态；再次决定返回 `PROPOSAL_NOT_PENDING` |
 

@@ -9,7 +9,7 @@
 import {
   buildCorpusIndex,
   buildPairFeatures,
-  type CorpusIndex,
+  DEFAULT_MERGE_MAX_PAIR_COMPARISONS,
   type MergeSkillInput,
   type MergeSkillSignals,
   type PairFeatures,
@@ -21,12 +21,20 @@ export const MAX_CANDIDATES = 20
 
 export interface PrescreenOptions {
   maxCandidates?: number
+  /** Maximum unordered pairs to evaluate; omitted/non-finite = default budget (250k). */
+  maxPairComparisons?: number
 }
 
 export interface PrescreenResult {
   candidates: MergeCandidate[]
+  /** Pairs actually evaluated in this call (equals `totalPairs` when not truncated). */
   evaluatedPairs: number
+  /** All unordered pairs among live skills, whether evaluated or not. */
+  totalPairs: number
+  /** True when the pair budget stopped the sweep: candidates may be incomplete. */
+  truncated: boolean
   maxCandidates: number
+  maxPairComparisons: number
 }
 
 export type PairClassification =
@@ -102,13 +110,14 @@ function byRank(x: MergeCandidate, y: MergeCandidate): number {
   return x.pairKey < y.pairKey ? -1 : x.pairKey > y.pairKey ? 1 : 0
 }
 
-function pairAll(index: CorpusIndex): PairFeatures[] {
-  return buildPairFeatures(index)
-}
-
 function clampLimit(value: number | undefined): number {
   const raw = value === undefined || !Number.isFinite(value) ? DEFAULT_MAX_CANDIDATES : Math.floor(value)
   return Math.max(0, Math.min(MAX_CANDIDATES, raw))
+}
+
+function pairBudget(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value)) return DEFAULT_MERGE_MAX_PAIR_COMPARISONS
+  return Math.max(0, Math.floor(value))
 }
 
 /**
@@ -121,16 +130,24 @@ function clampLimit(value: number | undefined): number {
  */
 export function prescreenSkills(skills: readonly MergeSkillInput[], opts: PrescreenOptions = {}): PrescreenResult {
   const maxCandidates = clampLimit(opts.maxCandidates)
+  const maxPairComparisons = pairBudget(opts.maxPairComparisons)
   const present = skills.filter((skill) => skill.signals?.archived !== true)
   const index = buildCorpusIndex(present)
-  const pairs = pairAll(index)
+  const scan = buildPairFeatures(index, maxPairComparisons)
   const candidates: MergeCandidate[] = []
-  for (const pair of pairs) {
+  for (const pair of scan.pairs) {
     const classified = classifyPair(pair)
     if (classified.candidate) candidates.push(toCandidate(pair, classified))
   }
   candidates.sort(byRank)
-  return { candidates: candidates.slice(0, maxCandidates), evaluatedPairs: pairs.length, maxCandidates }
+  return {
+    candidates: candidates.slice(0, maxCandidates),
+    evaluatedPairs: scan.evaluatedPairs,
+    totalPairs: scan.totalPairs,
+    truncated: scan.truncated,
+    maxCandidates,
+    maxPairComparisons,
+  }
 }
 
 /* ------------------------------------------------------------------ */

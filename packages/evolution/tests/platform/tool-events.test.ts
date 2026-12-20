@@ -12,7 +12,6 @@ import test from 'node:test'
 import { sha256Hex } from '../../src/shared/content.ts'
 import {
   ToolDispatchNormalizer,
-  SkillBodyMap,
   attachToolEvents,
   createSessionAuditedProbe,
   extractText,
@@ -27,7 +26,6 @@ const SKILL_MD = '---\nname: alpha\ndescription: "skill alpha"\n---\n\n# alpha\n
 const BODY = '# alpha\n\nUse alpha well.\n'
 const NEW_BODY = '# alpha\n\nRewritten body.\n'
 const SKILL_HASH = sha256Hex(SKILL_MD)
-const NEW_HASH = sha256Hex('---\nname: alpha\ndescription: "skill alpha"\n---\n\n# alpha\n\nRewritten body.\n')
 
 function envelope(name: string, body: string): string {
   return `<skill_content name="${name}">\n<skill_resources>\nResources for this skill are managed by provider "dsh-evolution".\nLoad referenced resources only as needed.\n</skill_resources>\n\n<skill_instructions>\n${body}\n</skill_instructions>\n</skill_content>`
@@ -184,6 +182,10 @@ test('helpers: text extraction, envelope, support path mapping and read candidat
   assert.ok(c.candidates.includes('line one\nline two'))
   assert.ok(c.candidates.includes('line one\nline two\n'))
   assert.ok(c.candidates.includes('line one\r\nline two\r\n'))
+  const empty = readResult([])
+  const emptyCandidates = supportReadCandidates(empty.text, empty.meta)
+  assert.equal(emptyCandidates.path, 'D:/home/skills/alpha/references/guide.md')
+  assert.deepEqual(emptyCandidates.candidates, ['', '\n'], 'platform empty read uses a single newline before the EOF footer and still yields empty-file evidence candidates')
   // truncation markers refuse candidates
   assert.deepEqual(supportReadCandidates(readResult(['line one'], { totalLines: 2, footer: '(Showing lines 1-1 of 2. Use offset=2 to continue.)' }).text, undefined).candidates, [])
   assert.deepEqual(supportReadCandidates(readResult(['line one'], { totalLines: 1, footer: '(Output capped. Showing lines 1-1. Use offset=2 to continue.)' }).text, undefined).candidates, [])
@@ -246,27 +248,6 @@ test('evidence: skill tool + /name invocation + PTC read record only on a hash-e
   native(sf.recorder, 'c9', 'skill', { name: 'alpha' }, resultEvent('c9', envelope('alpha', BODY)))
   assert.equal(sf.evidence.length, 1)
   assert.equal(sf.view.length, 0)
-})
-
-test('evidence: provider body map short window precedes DB comparison; expired entry falls back; old hash recorded', () => {
-  let clock = 0
-  const bodyMap = new SkillBodyMap({ ttlMs: 100, now: () => clock })
-  bodyMap.record('alpha', BODY, SKILL_HASH)
-  // DB changed since get: mapped old hash still records (write gate then answers STALE, not READ_REQUIRED)
-  const f = makeRecorder({ bodyMap, readSkill: (name) => name === 'alpha' ? { hash: NEW_HASH, body: NEW_BODY } : null })
-  native(f.recorder, 'c1', 'skill', { name: 'alpha' }, resultEvent('c1', envelope('alpha', BODY)))
-  assert.equal(f.evidence.length, 1)
-  assert.equal(f.evidence[0]!.hash, SKILL_HASH)
-  assert.equal(f.view.length, 1)
-  // expired: no match against the changed DB body → no evidence, no usage
-  clock = 101
-  native(f.recorder, 'c2', 'skill', { name: 'alpha' }, resultEvent('c2', envelope('alpha', BODY)))
-  assert.equal(f.evidence.length, 1)
-  assert.equal(f.view.length, 1)
-  // an expired entry never records; the new DB body matches through comparison
-  native(f.recorder, 'c3', 'skill', { name: 'alpha' }, resultEvent('c3', envelope('alpha', NEW_BODY)))
-  assert.equal(f.evidence.length, 2)
-  assert.equal(f.evidence[1]!.hash, NEW_HASH)
 })
 
 test('evidence: support reads record only for a complete hash-equal read of a support file under the skills root', () => {

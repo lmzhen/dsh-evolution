@@ -242,25 +242,23 @@ export async function callRoute(options: CallRouteOptions): Promise<Result<unkno
     ...(controller === undefined ? {} : { signal: controller.signal }),
   }
   let timer: ReturnType<typeof setTimeout> | undefined
-  const withTimeout = <T,>(call: Promise<T>): Promise<T> => Promise.race([
-    call,
-    new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => {
-        controller?.abort()
-        reject(Object.assign(new Error('request timed out'), { name: 'AbortError' }))
-      }, timeoutMs)
-    }),
-  ])
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      controller?.abort()
+      reject(Object.assign(new Error('request timed out'), { name: 'AbortError' }))
+    }, timeoutMs)
+  })
+  const bounded = <T,>(call: Promise<T>): Promise<T> => Promise.race([call, timeout])
   let answer: RawRouteAnswer
   try {
     if (transport.requestRaw !== undefined) {
-      answer = await withTimeout(transport.requestRaw(route, init))
+      answer = await bounded(transport.requestRaw(route, init))
     } else if (transport.requestJson !== undefined) {
-      answer = await withTimeout(transport.requestJson(route, init))
+      answer = await bounded(transport.requestJson(route, init))
     } else if (transport.fetch !== undefined) {
       const send = transport.fetch
-      const response = await withTimeout(send(route, { ...init, credentials: 'same-origin' }))
-      answer = await fromFetchResponse(response)
+      const response = await bounded(send(route, { ...init, credentials: 'same-origin' }))
+      answer = await bounded(fromFetchResponse(response))
     } else {
       return fail(transportUnavailable())
     }

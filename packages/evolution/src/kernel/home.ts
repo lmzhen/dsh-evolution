@@ -88,6 +88,8 @@ export interface SyncReport {
 export interface HomeRunPort {
   claim(input: { kind: string; key: string; owner: { instanceId: string; pid: number }; ttlMs: number; stage?: boolean }): Promise<{ claimed: boolean; busy?: boolean; runId?: string; stageDir?: string; activeRun?: { runId: string } }>
   finish(runId: string, owner: { instanceId: string; pid: number }, status: 'succeeded' | 'failed' | 'cancelled' | 'interrupted', result?: Record<string, unknown>): Promise<{ runId: string; status: string; txId: string; rev: number }>
+  heartbeat(runId: string, owner: { instanceId: string; pid: number }, ttlMs: number): Promise<boolean>
+  get(runId: string): { runId: string; status: string } | null
 }
 
 export interface HomeKernel {
@@ -103,7 +105,7 @@ export interface HomeKernel {
   validatePlan(plan: TxPlan, phase?: PlanPhase): { ok: boolean; issues: Array<{ code: string; params?: Record<string, unknown>; message?: string }> }
   apply(plan: TxPlan, opts?: { runId?: string }): Promise<TxReceipt>
   propose(plan: TxPlan): Promise<ProposalView>
-  decide(proposalId: string, action: 'approve' | 'reject' | 'cancel', actor: Actor, opts?: { ttlMs?: number; now?: number }): Promise<ProposalView>
+  decide(proposalId: string, action: 'approve' | 'reject' | 'cancel', actor: Actor, opts?: { now?: number; operatorSessionVerified?: boolean }): Promise<ProposalView>
   state(plan: StatePlan): Promise<StateReceipt>
   syncExternal(opts?: SyncOptions): Promise<SyncReport>
   close(): Promise<void>

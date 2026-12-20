@@ -28,6 +28,8 @@ interface OldOpRow {
   readonly op: 'write' | 'delete'
   readonly path: string
   readonly before_hash: string | null
+  readonly before_mode?: number | null
+  readonly before_attrs?: string | null
 }
 
 function plain(value: unknown): value is Record<string, unknown> {
@@ -54,7 +56,7 @@ function originOf(actor: Actor, kind: string): Origin {
   return 'tool'
 }
 
-function mapPath(path: string, archiveSkills: ReadonlyMap<string, string>): string | null {
+function mapPath(path: string, selectedArchiveDirs: ReadonlySet<string>): string | null {
   const parts = path.split('/')
   if (parts[0] === 'markers') return null
   let mapped: string
@@ -63,8 +65,8 @@ function mapPath(path: string, archiveSkills: ReadonlyMap<string, string>): stri
   else {
     if (parts.length === 3 && parts[2]!.startsWith('.archive-')) return null
     const dir = parts[1]!
-    const skill = archiveSkills.get(dir) ?? dir
-    mapped = ['archive', skill, ...parts.slice(2)].join('/')
+    if (!selectedArchiveDirs.has(dir)) return null
+    mapped = path
   }
   try { return normalizeLogicalPath(mapped) } catch { return null }
 }
@@ -110,25 +112,35 @@ function summaryOf(tx: OldTxRow): { summary: string; reason?: string } {
   return { summary, ...(reason === undefined ? {} : { reason }) }
 }
 
-function reverseStates(finalEntries: readonly Entry[], txs: readonly OldTxRow[], ops: ReadonlyMap<string, OldOpRow[]>, archiveSkills: ReadonlyMap<string, string>): Array<Map<string, Entry>> {
+function historicalAttrs(raw: string | null | undefined): Entry['attrs'] {
+  if (typeof raw !== 'string' || raw === '') return undefined
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return plain(parsed) ? normalizeAttrs(parsed as Entry['attrs']) : undefined
+  } catch { return undefined }
+}
+
+function reverseStates(finalEntries: readonly Entry[], txs: readonly OldTxRow[], ops: ReadonlyMap<string, OldOpRow[]>, selectedArchiveDirs: ReadonlySet<string>): Array<Map<string, Entry>> {
   const finalMap = new Map(finalEntries.map((entry) => [entry.path, entry]))
   const states: Array<Map<string, Entry>> = new Array(txs.length + 1)
   let current = new Map(finalMap)
   states[txs.length] = current
   for (let index = txs.length - 1; index >= 0; index -= 1) {
     const next = new Map(current)
-    for (const op of [...(ops.get(txs[index]!.tx_id) ?? [])].reverse()) {
-      const mapped = mapPath(op.path, archiveSkills)
+    for (const op of ops.get(txs[index]!.tx_id) ?? []) {
+      const mapped = mapPath(op.path, selectedArchiveDirs)
       if (mapped === null) continue
       if (op.op === 'write') {
         if (op.before_hash === null) next.delete(mapped)
         else {
-          const base = finalMap.get(mapped)
-          next.set(mapped, makeEntry(mapped, op.before_hash, base?.attrs, base?.mode))
+          const attrs = historicalAttrs(op.before_attrs)
+          const mode = typeof op.before_mode === 'number' && Number.isInteger(op.before_mode) && op.before_mode >= 0 && op.before_mode <= 0o777 ? op.before_mode : undefined
+          next.set(mapped, makeEntry(mapped, op.before_hash, attrs, mode))
         }
       } else if (op.before_hash !== null) {
-        const base = finalMap.get(mapped)
-        next.set(mapped, makeEntry(mapped, op.before_hash, base?.attrs, base?.mode))
+        const attrs = historicalAttrs(op.before_attrs)
+        const mode = typeof op.before_mode === 'number' && Number.isInteger(op.before_mode) && op.before_mode >= 0 && op.before_mode <= 0o777 ? op.before_mode : undefined
+        next.set(mapped, makeEntry(mapped, op.before_hash, attrs, mode))
       }
     }
     current = next
@@ -165,17 +177,19 @@ export async function importV1History(vault: Vault, sourceHome: string, finalMan
     if (!hasTable(db, 'tx') || !hasTable(db, 'tx_op')) return { imported: false, commits: 0, reason: 'no-tx-history' }
     const txs = db.prepare("SELECT tx_id, kind, actor_type, actor_id, at, result_json FROM tx WHERE \"class\" = 'A' ORDER BY rev, tx_id").all() as unknown as OldTxRow[]
     if (txs.length === 0) return { imported: false, commits: 0, reason: 'no-history' }
-    const archiveSkills = new Map<string, string>()
-    if (hasTable(db, 'path')) {
-      for (const row of db.prepare("SELECT path, skill_id FROM path WHERE kind = 'archive' AND skill_id IS NOT NULL").all() as Array<{ path: string; skill_id: string }>) {
-        const dir = row.path.split('/')[1]
-        if (dir !== undefined) archiveSkills.set(dir, row.skill_id)
-      }
+    const selectedArchiveDirs = new Set<string>()
+    for (const entry of finalManifest.entries) {
+      if (!entry.path.startsWith('archive/')) continue
+      const dir = entry.path.split('/')[1]
+      if (dir !== undefined && dir !== '') selectedArchiveDirs.add(dir)
     }
-    const opStatement = db.prepare('SELECT op, path, before_hash FROM tx_op WHERE tx_id = ? ORDER BY seq DESC')
+    const opColumns = (db.prepare('PRAGMA table_info(tx_op)').all() as Array<{ name?: string }>).map((column) => column.name)
+    const beforeMode = opColumns.includes('before_mode') ? 'before_mode' : 'NULL AS before_mode'
+    const beforeAttrs = opColumns.includes('before_attrs') ? 'before_attrs' : 'NULL AS before_attrs'
+    const opStatement = db.prepare(`SELECT op, path, before_hash, ${beforeMode}, ${beforeAttrs} FROM tx_op WHERE tx_id = ? ORDER BY seq DESC`)
     const ops = new Map<string, OldOpRow[]>()
     for (const tx of txs) ops.set(tx.tx_id, opStatement.all(tx.tx_id) as unknown as OldOpRow[])
-    const states = reverseStates(finalManifest.entries, txs, ops, archiveSkills)
+    const states = reverseStates(finalManifest.entries, txs, ops, selectedArchiveDirs)
     if (!loadHistoricalBlobs(vault, db, states)) return { imported: false, commits: 0, reason: 'history-content-missing' }
     const commits: CommitRecord[] = []
     let previousMap = new Map<string, Entry>()

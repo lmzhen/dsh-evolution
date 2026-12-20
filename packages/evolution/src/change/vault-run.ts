@@ -61,13 +61,13 @@ export function mapVaultRun(record: RunRecord): LegacyRunRecord {
 }
 
 export function listLegacyRuns(vault: Vault, query: { kind?: string; key?: string; status?: string; limit?: number } = {}): LegacyRunRecord[] {
-  const rows = vault.db.listRuns(1_000_000).map(mapVaultRun)
+  const rows = vault.db.listRuns(Number.MAX_SAFE_INTEGER).map(mapVaultRun)
   return rows
     .filter((row) => query.kind === undefined || row.kind === query.kind)
     .filter((row) => query.key === undefined || row.key === query.key)
     .filter((row) => query.status === undefined || row.status === query.status)
     .sort((a, b) => b.createdAt - a.createdAt || b.runId.localeCompare(a.runId))
-    .slice(0, Math.max(1, Math.min(500, query.limit ?? 100)))
+    .slice(0, Math.max(1, Math.min(Number.MAX_SAFE_INTEGER, query.limit ?? 100)))
 }
 
 export function getLegacyRun(vault: Vault, runId: string): LegacyRunRecord | null {
@@ -89,11 +89,8 @@ export class LegacyVaultRun {
   }
 
   async claim(input: LegacyRunClaimInput): Promise<{ claimed: boolean; busy?: boolean; runId?: string; stageDir?: string; activeRun?: LegacyRunRecord }> {
-    const result = await this.#runs.claim({ kind: input.kind, key: input.key, ttlMs: input.ttlMs, actor: { kind: 'system' } })
+    const result = await this.#runs.claim({ kind: input.kind, key: input.key, ttlMs: input.ttlMs, actor: { kind: 'system' }, owner: input.owner })
     if (result.claimed && result.runId !== undefined) {
-      await this.#vault.withHomeLock(async () => {
-        this.#vault.db.updateRun(result.runId!, { input: { runKey: input.key, ownerInstance: input.owner.instanceId, ownerPid: input.owner.pid } })
-      })
       const activeRun = getLegacyRun(this.#vault, result.runId)
       return { claimed: true, runId: result.runId, ...(activeRun === null ? {} : { activeRun }) }
     }
@@ -103,16 +100,18 @@ export class LegacyVaultRun {
 
   async finish(runId: string, _owner: { instanceId: string; pid: number }, status: Exclude<LegacyRunStatus, 'running'>, result?: Record<string, unknown>): Promise<LegacyRunFinishResult> {
     if (!['succeeded', 'failed', 'cancelled', 'interrupted'].includes(status)) throw new LegacyError('PLAN_INVALID', { reason: 'run-status', status })
-    const current = getLegacyRun(this.#vault, runId)
-    if (current === null) throw new LegacyError('RUN_NOT_FOUND', { runId })
-    if (current.ownerInstance !== _owner.instanceId || current.ownerPid !== _owner.pid) throw new LegacyError('RUN_NOT_OWNER', { runId, owner: _owner })
-    if (current.status !== 'running') throw new LegacyError('RUN_NOT_ACTIVE', { runId, status: current.status })
-    await this.#runs.finish(runId, status, result)
-    return { runId, status, txId: runId, rev: this.#vault.headSeq() }
+    try {
+      await this.#runs.finish(runId, status, result, _owner)
+    } catch (error) {
+      if (error instanceof LegacyError && error.code === 'NOT_FOUND') throw new LegacyError('RUN_NOT_FOUND', { runId })
+      if (error instanceof LegacyError && error.code === 'INVALID_STATE') throw new LegacyError('RUN_NOT_ACTIVE', { runId, status: error.params.status })
+      throw error
+    }
+    return { runId, status, txId: runId, rev: this.#vault.db.revision() }
   }
 
   async heartbeat(runId: string, _owner: { instanceId: string; pid: number }, ttlMs: number): Promise<boolean> {
-    return this.#runs.heartbeat(runId, ttlMs)
+    return this.#runs.heartbeat(runId, ttlMs, _owner)
   }
 
   async takeoverExpired(now?: number): Promise<LegacyRunRecord[]> {

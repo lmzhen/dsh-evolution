@@ -89,80 +89,23 @@ export interface ReviewView {
   readonly warnings: readonly string[]
 }
 
-function levelOf(value: unknown): 'error' | 'warn' | 'info' {
-  return value === 'error' || value === 'warn' ? value : 'info'
-}
-
-function findingView(raw: unknown, index: number): ReviewFindingView | undefined {
-  if (typeof raw === 'string') return raw === '' ? undefined : { key: 'f' + String(index), area: 'review', level: 'info', code: '', detail: raw }
-  const record = asRecord(raw)
-  if (record === undefined) return undefined
-  const area = firstString(record, ['area', 'kind', 'analyzer', 'type']) ?? 'review'
-  const code = firstString(record, ['code', 'rule', 'id']) ?? ''
-  const skill = firstString(record, ['skillId', 'skill', 'name', 'target'])
-  const detail = firstString(record, ['detail', 'summary', 'message', 'label', 'text'])
-  return {
-    key: area + ':' + code + ':' + String(skill ?? '') + ':' + String(index),
-    area,
-    level: levelOf(record.level ?? record.severity),
-    code,
-    ...(skill === undefined ? {} : { skill }),
-    ...(detail === undefined ? {} : { detail }),
-  }
-}
-
-function qualityFromView(view: JsonRecord): ReviewFindingView[] {
-  const out: ReviewFindingView[] = []
-  for (const [index, raw] of asArray(view.quality).entries()) {
-    const entry = asRecord(raw)
-    if (entry === undefined || entry.warn !== true) continue
-    const skill = firstString(entry, ['skillId', 'skill', 'name'])
-    const score = asNumber(entry.score)
-    out.push({ key: 'quality:' + String(index), area: 'quality', level: 'warn', code: 'quality-low', ...(skill === undefined ? {} : { skill }), ...(score === undefined ? {} : { detail: 'score ' + String(Math.round(score * 100) / 100) }) })
-  }
-  return out
-}
-
-function analyzerWarnings(report: JsonRecord | undefined): string[] {
-  if (report === undefined) return []
-  const out: string[] = []
-  for (const key of ['threat', 'feedback', 'quality', 'citations', 'health', 'learningGraph', 'replay']) {
-    const analyzer = asRecord(report[key])
-    const error = asString(analyzer?.error)
-    if (error !== undefined) out.push(key + ': ' + error)
-  }
-  return out
-}
-
-/** Normalize `review.view` (`{feedback, view}`): review row view = enabled/mode/lastRun/findings/quality/warnings. */
+/** Project authoritative `review.view` payloads into the rendering model. */
 export function normalizeReview(data: ReviewViewData): ReviewView {
-  const view = asRecord(data.view) ?? {}
-  const feedback = Array.isArray(data.feedback) ? data.feedback.filter((item): item is FeedbackView => asRecord(item) !== undefined) : []
-  const findings = asArray(view.findings).map(findingView).filter((item): item is ReviewFindingView => item !== undefined)
-  const lastRun = asRecord(view.lastRun)
-  const report = asRecord(view.report)
-  const enabled = firstBoolean(view, ['enabled', 'reviewEnabled', 'autoReview'])
-  const running = lastRun?.status === 'running' ? true : firstBoolean(view, ['running', 'inFlight', 'active'])
-  // QA-02: generatedAt is the read time, never a review run; only a real lastRun.at/lastAt counts.
-  const lastAt = firstNumber(lastRun, ['at']) ?? firstNumber(view, ['lastAt'])
+  const view = data.view
+  const findings: ReviewFindingView[] = view.findings.map((finding, index) => ({
+    key: finding.area + ':' + finding.code + ':' + String(finding.skillId ?? '') + ':' + String(index),
+    area: finding.area, level: finding.level, code: finding.code,
+    ...(finding.skillId === undefined ? {} : { skill: finding.skillId }), ...(finding.detail === undefined ? {} : { detail: finding.detail }),
+  }))
+  const lastAt = typeof view.lastRun?.at === 'number' && Number.isFinite(view.lastRun.at) ? view.lastRun.at : undefined
   const state: ReviewStateView = {
-    ...(enabled === undefined ? {} : { enabled }),
-    ...(running === undefined ? {} : { running }),
+    enabled: view.enabled,
+    ...(view.lastRun?.status === 'running' ? { running: true } : {}),
     ...(lastAt === undefined ? {} : { lastAt }),
   }
-  const hasState = enabled !== undefined || running !== undefined || lastAt !== undefined
-  const warnings = [
-    ...asArray(view.warnings).map(asString).filter((item): item is string => item !== undefined),
-    ...analyzerWarnings(report),
-  ]
-  const quality = findings.filter(finding => finding.area === 'quality')
   return {
-    ...(hasState ? { state } : {}),
-    ...(asNumber(view.generatedAt) === undefined ? {} : { generatedAt: asNumber(view.generatedAt)! }),
-    findings,
-    feedback,
-    quality: quality.length > 0 ? quality : qualityFromView(view),
-    warnings,
+    state, generatedAt: view.generatedAt, findings, feedback: [...data.feedback],
+    quality: findings.filter(finding => finding.area === 'quality'), warnings: [...view.warnings],
   }
 }
 
@@ -268,112 +211,18 @@ export function normalizeCuratorRun(data: MutationAck): CuratorRunResult {
   }
 }
 
-function planItemView(raw: unknown): CuratorPlanItemView | undefined {
-  if (typeof raw === 'string') return raw === '' ? undefined : { name: raw, kind: 'other' }
-  const record = asRecord(raw)
-  if (record === undefined) return undefined
-  const name = firstString(record, ['name', 'skill', 'skillId', 'target', 'title'])
-  if (name === undefined) return undefined
-  const kind = firstString(record, ['kind', 'action', 'type', 'mode', 'to']) ?? 'other'
-  const reason = firstString(record, ['reason', 'why', 'summary', 'detail'])
-  const target = firstString(record, ['targetName', 'target'])
-  return { name, kind, ...(reason === undefined ? {} : { reason }), ...(target === undefined || target === name ? {} : { target }) }
-}
-
-function suppressedFrom(raw: unknown): CuratorSuppressedView[] {
-  if (Array.isArray(raw)) {
-    return raw.map((item): CuratorSuppressedView | undefined => {
-      if (typeof item === 'string') return item === '' ? undefined : { name: item }
-      const record = asRecord(item)
-      if (record === undefined) return undefined
-      const name = firstString(record, ['name', 'skill', 'skillId'])
-      if (name === undefined) return undefined
-      const reason = firstString(record, ['reason', 'why', 'note'])
-      const at = firstNumber(record, ['at', 'since', 'suppressedAt', 'createdAt'])
-      return { name, ...(reason === undefined ? {} : { reason }), ...(at === undefined ? {} : { at }) }
-    }).filter((item): item is CuratorSuppressedView => item !== undefined)
-  }
-  const record = asRecord(raw)
-  if (record === undefined) return []
-  const entries = asArray(record.names)
-  if (Array.isArray(record.names)) {
-    return entries.map((item): CuratorSuppressedView => {
-      if (typeof item === 'string') return { name: item }
-      const entry = asRecord(item)
-      const name = firstString(entry, ['name', 'skill', 'skillId']) ?? String(item)
-      const reason = firstString(entry, ['reason', 'why'])
-      const at = firstNumber(entry, ['at', 'since', 'suppressedAt'])
-      return { name, ...(reason === undefined ? {} : { reason }), ...(at === undefined ? {} : { at }) }
-    })
-  }
-  return Object.entries(record).filter(([name]) => name !== 'version' && name !== 'future' && name !== 'names').map(([name, value]): CuratorSuppressedView => {
-    const detail = asRecord(value)
-    const reason = detail === undefined ? (typeof value === 'string' ? value : undefined) : firstString(detail, ['reason', 'why'])
-    const at = detail === undefined ? undefined : firstNumber(detail, ['at', 'since', 'suppressedAt'])
-    return { name, ...(reason === undefined ? {} : { reason }), ...(at === undefined ? {} : { at }) }
-  })
-}
-
-function lifecycleFrom(raw: unknown): CuratorLifecycleView[] {
-  const record = asRecord(raw)
-  if (record !== undefined) {
-    const skills = asArray(record.skills)
-    const items = asArray(record.items)
-    const rows = asArray(record.rows)
-    const nested: unknown[] = skills.length > 0 ? skills : items.length > 0 ? items : rows
-    if (nested.length > 0) return lifecycleFrom(nested)
-    const states: CuratorLifecycleView[] = []
-    for (const key of ['active', 'stale', 'archived']) {
-      for (const name of asArray(record[key])) {
-        const text = asString(name)
-        if (text !== undefined) states.push({ name: text, state: key })
-      }
-    }
-    return states
-  }
-  return asArray(raw).map((item): CuratorLifecycleView | undefined => {
-    if (typeof item === 'string') return { name: item, state: 'unknown' }
-    const entry = asRecord(item)
-    if (entry === undefined) return undefined
-    const name = firstString(entry, ['name', 'skill', 'skillId'])
-    if (name === undefined) return undefined
-    const state = firstString(entry, ['state', 'status', 'lifecycle']) ?? 'unknown'
-    const staleDays = firstNumber(entry, ['staleDays', 'staleForDays', 'daysStale'])
-    const idleDays = firstNumber(entry, ['idleDays', 'idleForDays', 'daysIdle'])
-    return { name, state, ...(staleDays === undefined ? {} : { staleDays }), ...(idleDays === undefined ? {} : { idleDays }) }
-  }).filter((item): item is CuratorLifecycleView => item !== undefined)
-}
-
-/** Normalize `curator.view` (`{status, suppressed}`): status = paused/lastRunAt/runCount/lastSummary/runs, suppressed = `{names}`. */
+/** Project authoritative `curator.view` status/suppressed DTOs into the rendering model. */
 export function normalizeCurator(data: CuratorViewData): CuratorView {
-  const status = asRecord(data.status) ?? {}
-  const planSource = status.plan ?? status.actions ?? status.transitions ?? status.candidates ?? asRecord(status.plan)?.actions ?? asRecord(status.plan)?.items
-  const plan = asArray(planSource).map(planItemView).filter((item): item is CuratorPlanItemView => item !== undefined)
-  const lifecycleSource = status.lifecycle ?? status.lifecycleView ?? status.scope ?? status.skills
-  const lifecycle = lifecycleFrom(lifecycleSource ?? status)
-  const lastRunAt = firstNumber(status, ['lastRunAt', 'planAt', 'generatedAt', 'at', 'createdAt'])
-  const runCount = firstNumber(status, ['runCount'])
-  const lastSummary = firstString(status, ['lastSummary'])
-  const paused = firstBoolean(status, ['paused', 'isPaused'])
-  const runs = asArray(status.runs).map((item): CuratorRunSummaryView | undefined => {
-    const entry = asRecord(item)
-    if (entry === undefined) return undefined
-    const runId = firstString(entry, ['runId', 'id'])
-    if (runId === undefined) return undefined
-    const statusWord = firstString(entry, ['status', 'state'])
-    const at = firstNumber(entry, ['at', 'finishedAt', 'startedAt'])
-    const result = firstString(entry, ['result', 'summary'])
-    return { runId, ...(statusWord === undefined ? {} : { status: statusWord }), ...(at === undefined ? {} : { at }), ...(result === undefined ? {} : { result }) }
-  }).filter((item): item is CuratorRunSummaryView => item !== undefined)
+  const status = data.status
   return {
-    ...(paused === undefined ? {} : { paused }),
-    ...(lastRunAt === undefined ? {} : { lastRunAt }),
-    ...(runCount === undefined ? {} : { runCount }),
-    ...(lastSummary === undefined ? {} : { lastSummary }),
-    runs,
-    plan,
-    suppressed: suppressedFrom(data.suppressed),
-    lifecycle,
+    paused: status.paused,
+    ...(status.lastRunAt === null ? {} : { lastRunAt: status.lastRunAt }),
+    runCount: status.runCount,
+    ...(status.lastSummary === null ? {} : { lastSummary: status.lastSummary }),
+    runs: status.runs.map((run) => ({ runId: run.runId, status: run.status, at: run.at })),
+    plan: (status.plan ?? []).map((item) => ({ name: item.name, kind: item.kind })),
+    suppressed: data.suppressed.names.map((name) => ({ name })),
+    lifecycle: (status.lifecycle ?? []).map((item) => ({ name: item.name, state: item.state })),
   }
 }
 
@@ -405,31 +254,12 @@ export interface MaintenanceSignalView {
   readonly detail?: string
 }
 
-function displayValue(entry: JsonRecord, keys: readonly string[]): number | string | undefined {
-  for (const key of keys) {
-    const value = entry[key]
-    if (typeof value === 'number' && Number.isFinite(value)) return value
-    if (typeof value === 'string' && value.trim() !== '') return value
-  }
-  return undefined
-}
-
-function detailText(entry: JsonRecord, keys: readonly string[]): string | undefined {
-  for (const key of keys) {
-    const value = entry[key]
-    if (typeof value === 'string') return value
-    if (value !== undefined && value !== null) {
-      try { return JSON.stringify(value) } catch { return String(value) }
-    }
-  }
-  return undefined
-}
-
 export interface MaintenanceReportView {
   readonly at?: number
   readonly runId?: string
   readonly resultRef?: string
   readonly noIssues: boolean
+  readonly noIssuesReason?: string
   readonly findings: readonly MaintenanceFindingView[]
   readonly failed: readonly { readonly name: string; readonly reason?: string }[]
   readonly handoffEnabled?: boolean
@@ -450,108 +280,38 @@ export interface MaintenanceView {
   readonly handoff?: boolean
 }
 
-function reportView(raw: unknown): MaintenanceReportView | null {
-  const wrapped = asRecord(raw)
-  if (wrapped === null || wrapped === undefined) return null
-  const inner = asRecord(wrapped.report) ?? wrapped
-  const findings = asArray(inner.findings).map((item): MaintenanceFindingView | undefined => {
-    const entry = asRecord(item)
-    if (entry === undefined) return undefined
-    const signal = firstString(entry, ['signal', 'name', 'id'])
-    if (signal === undefined) return undefined
-    const verdict = firstString(entry, ['verdict', 'status']) ?? 'unknown'
-    const value = displayValue(entry, ['value', 'count'])
-    const skill = firstString(entry, ['skillId', 'skill'])
-    const detail = detailText(entry, ['detail', 'message'])
-    return { signal, verdict, ...(value === undefined ? {} : { value }), ...(skill === undefined ? {} : { skill }), ...(detail === undefined ? {} : { detail }) }
-  }).filter((item): item is MaintenanceFindingView => item !== undefined)
-  const failed = asArray(inner.failed).map((item): { name: string; reason?: string } | undefined => {
-    if (typeof item === 'string') return { name: item }
-    const entry = asRecord(item)
-    if (entry === undefined) return undefined
-    const name = firstString(entry, ['name', 'skill', 'skillId', 'signal'])
-    if (name === undefined) return undefined
-    const reason = firstString(entry, ['reason', 'detail', 'message'])
-    return { name, ...(reason === undefined ? {} : { reason }) }
-  }).filter((item): item is { name: string; reason?: string } => item !== undefined)
-  const noIssues = inner.noIssues === true || (findings.every(finding => finding.verdict !== 'over') && failed.length === 0)
-  const at = firstNumber(inner, ['finishedAt', 'startedAt', 'at', 'generatedAt'])
-  const handoffEnabled = asBoolean(asRecord(inner.handoff)?.enabled)
-  const runId = firstString(wrapped, ['runId']) ?? firstString(inner, ['runId'])
-  const resultRef = firstString(wrapped, ['resultRef']) ?? firstString(inner, ['resultRef'])
-  return {
-    ...(at === undefined ? {} : { at }),
-    ...(runId === undefined ? {} : { runId }),
-    ...(resultRef === undefined ? {} : { resultRef }),
-    noIssues,
-    findings,
-    failed,
-    ...(handoffEnabled === undefined ? {} : { handoffEnabled }),
-  }
-}
-
-/** Normalize `maintenance.view` (`{status, report, facts, reachability}`) into the page model. */
+/** Project the authoritative maintenance read-model DTOs into the rendering model. */
 export function normalizeMaintenance(data: MaintenanceViewData): MaintenanceView {
-  const status = asRecord(data.status) ?? {}
-  const runs = asArray(status.runs)
-  const firstRun = asRecord(runs[0])
-  const state = firstString(status, ['status', 'state', 'phase'])
-  const running = firstBoolean(status, ['active', 'running', 'inFlight'])
-  const lastAt = firstNumber(status, ['lastAt', 'finishedAt', 'at', 'generatedAt']) ?? firstNumber(firstRun, ['at'])
-  const reportId = firstString(status, ['reportId'])
-  const resultRef = firstString(status, ['resultRef'])
-  const report = reportView(data.report)
-  const facts = asRecord(data.facts)
-  const health = asRecord(facts?.health)
-  const signals = asArray(health?.library).map((item): MaintenanceSignalView | undefined => {
-    const entry = asRecord(item)
-    if (entry === undefined) return undefined
-    const name = firstString(entry, ['id', 'signal', 'name'])
-    if (name === undefined) return undefined
-    const statusWord = firstString(entry, ['verdict', 'status'])
-    const value = displayValue(entry, ['value', 'count'])
-    const detail = detailText(entry, ['detail', 'message'])
-    return { name, ...(statusWord === undefined ? {} : { status: statusWord }), ...(value === undefined ? {} : { value }), ...(detail === undefined ? {} : { detail }) }
-  }).filter((item): item is MaintenanceSignalView => item !== undefined)
-  const countsRaw = asRecord(facts?.counts)
-  const skillCount = firstNumber(countsRaw, ['skills'])
-  const warnedCount = firstNumber(countsRaw, ['warned'])
-  const unreadableCount = firstNumber(countsRaw, ['unreadable'])
-  const findingCount = firstNumber(countsRaw, ['findings'])
-  const counts = {
-    ...(skillCount === undefined ? {} : { skills: skillCount }),
-    ...(warnedCount === undefined ? {} : { warned: warnedCount }),
-    ...(unreadableCount === undefined ? {} : { unreadable: unreadableCount }),
-    ...(findingCount === undefined ? {} : { findings: findingCount }),
-  }
-  const hasCounts = Object.keys(counts).length > 0
-  const reach = asRecord(data.reachability) ?? asRecord(facts?.reachability)
-  const reachability = asArray(reach?.readings).map((item): MaintenanceReachabilityView | undefined => {
-    const entry = asRecord(item)
-    if (entry === undefined) return undefined
-    const domain = firstString(entry, ['domain', 'name', 'id'])
-    if (domain === undefined) return undefined
-    const unit = firstString(entry, ['unit'])
-    const total = firstNumber(entry, ['total'])
-    const reachable = firstNumber(entry, ['reachable'])
-    const unreachable = firstNumber(entry, ['unreachable'])
-    const detail = detailText(entry, ['detail'])
-    return { domain, ...(unit === undefined ? {} : { unit }), ...(total === undefined ? {} : { total }), ...(reachable === undefined ? {} : { reachable }), ...(unreachable === undefined ? {} : { unreachable }), ...(detail === undefined ? {} : { detail }) }
-  }).filter((item): item is MaintenanceReachabilityView => item !== undefined)
-  const allMeasured = asBoolean(reach?.allMeasured)
-  const handoff = report?.handoffEnabled
+  const status = data.status
+  const report = data.report?.report
+  const facts = data.facts
   return {
-    ...(state === undefined ? {} : { state }),
-    ...(running === undefined ? {} : { running }),
-    ...(lastAt === undefined ? {} : { lastAt }),
-    ...(reportId === undefined ? {} : { reportId }),
-    ...(resultRef === undefined ? {} : { resultRef }),
-    report,
-    reachability,
-    ...(allMeasured === undefined ? {} : { allMeasured }),
-    signals,
-    ...(hasCounts ? { counts } : {}),
-    ...(asNumber(facts?.generatedAt) === undefined ? {} : { factsAt: asNumber(facts?.generatedAt)! }),
-    ...(handoff === undefined ? {} : { handoff }),
+    ...(status === null ? {} : {
+      state: status.status, running: status.active,
+      ...(status.runs[0] === undefined ? {} : { lastAt: status.runs[0].at }),
+      ...(status.reportId === null ? {} : { reportId: status.reportId }),
+      ...(status.resultRef === null ? {} : { resultRef: status.resultRef }),
+    }),
+    report: report === undefined ? null : {
+      at: report.finishedAt, runId: report.runId, resultRef: report.resultRef, noIssues: report.noIssues,
+      ...(report.noIssuesReason === undefined ? {} : { noIssuesReason: report.noIssuesReason }),
+      findings: report.findings.map((finding) => ({
+        signal: finding.signal, verdict: finding.verdict, value: finding.value,
+        ...(finding.skillId === undefined ? {} : { skill: finding.skillId }), ...(finding.detail === undefined ? {} : { detail: finding.detail }),
+      })),
+      failed: report.failed.map((failure) => ({ name: failure.name, reason: failure.reason })),
+      handoffEnabled: report.handoff.enabled,
+    },
+    reachability: facts.reachability.readings.map((reading) => ({
+      domain: reading.domain, unit: reading.unit, total: reading.total, reachable: reading.reachable, unreachable: reading.unreachable,
+      ...(Object.keys(reading.detail).length === 0 ? {} : { detail: JSON.stringify(reading.detail) }),
+    })),
+    allMeasured: facts.reachability.allMeasured,
+    signals: facts.health.library.map((signal) => ({
+      name: signal.id, status: signal.verdict, value: signal.value, ...(signal.detail === undefined ? {} : { detail: signal.detail }),
+    })),
+    counts: { skills: facts.counts.skills, warned: facts.counts.warned, unreadable: facts.counts.unreadable, findings: facts.counts.findings },
+    factsAt: facts.generatedAt,
+    ...(report === undefined ? {} : { handoff: report.handoff.enabled }),
   }
 }

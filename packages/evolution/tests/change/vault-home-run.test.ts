@@ -43,3 +43,28 @@ test('VaultMemoryHome run adapter maps claim/finish/list/get onto E2 runs', asyn
     vault.close()
   }
 })
+
+test('WP5 run claim stores owner atomically and heartbeat/finish reject a non-owner inside the lock', async () => {
+  const { vault } = await freshVault()
+  try {
+    const home = new VaultMemoryHome(vault)
+    const owner = { instanceId: 'inst-owner', pid: 777 }
+    const other = { instanceId: 'inst-other', pid: 778 }
+    const claimed = await home.run.claim({ kind: 'curator', key: 'lease-key', owner, ttlMs: 10_000 })
+    assert.equal(claimed.claimed, true)
+    const immediate = home.run.get(claimed.runId!)
+    assert.equal(immediate?.ownerInstance, owner.instanceId, 'owner is present on the first readable row, no two-phase window')
+    assert.equal(immediate?.ownerPid, owner.pid)
+    const originalTimeout = immediate?.leaseExpiresAt
+    await assert.rejects(() => home.run.heartbeat(claimed.runId!, other, 60_000), (error: { code?: string }) => error.code === 'RUN_NOT_OWNER')
+    assert.equal(home.run.get(claimed.runId!)?.leaseExpiresAt, originalTimeout, 'wrong owner must not extend lease')
+    assert.equal(await home.run.heartbeat(claimed.runId!, owner, 60_000), true)
+    assert.ok((home.run.get(claimed.runId!)?.leaseExpiresAt ?? 0) > (originalTimeout ?? 0))
+    await assert.rejects(() => home.run.finish(claimed.runId!, other, 'failed'), (error: { code?: string }) => error.code === 'RUN_NOT_OWNER')
+    assert.equal(home.run.get(claimed.runId!)?.status, 'running', 'wrong owner must not finish the run')
+    await assert.rejects(() => home.run.finish('run_missing', owner, 'failed'), (error: { code?: string }) => error.code === 'RUN_NOT_FOUND')
+    const done = await home.run.finish(claimed.runId!, owner, 'succeeded')
+    assert.equal(done.status, 'succeeded')
+    await assert.rejects(() => home.run.finish(claimed.runId!, owner, 'failed'), (error: { code?: string }) => error.code === 'RUN_NOT_ACTIVE')
+  } finally { vault.close() }
+})

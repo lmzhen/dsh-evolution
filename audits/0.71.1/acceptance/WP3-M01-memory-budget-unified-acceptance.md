@@ -1,0 +1,23 @@
+# WP3 M-01 验收：记忆预算唯一解析/判定口径，默认 token 预算在提交层生效，审批重验 live 预算
+
+- 日期：2026-12-20；状态：**M-01 完成**
+- 根因：domain MemoryService 用 readMemoryLimits（默认 800/500 tokens；显式 *Chars 才切 chars）；authorizer 固定按 PolicyConfig.memory chars（默认2200/1375）判定，导致默认合法 2300 字符被 authorizer 拒，或降低 token 预算后批准仍写。
+- 修改：
+  - `src/shared/memory.ts`：
+    - 新增 DEFAULT_MEMORY_TOKENS=800、DEFAULT_USER_TOKENS=500
+    - 新增 MemoryBudgetLimits/MemoryConfigReader 结构类型
+    - 新增 `resolveMemoryLimits(config)`：唯一解析 memoryTokens/userTokens 与 memoryChars/userChars 优先级（显式 token 值；否则显式 chars 走 chars；否则默认 token 800/500）；addDatePrefix bool
+    - 新增 `memoryUsage(content)`：entry 归一化后 chars + 与 text-metrics 一致的保守 token 估算（max(ceil(codepoints/4),ceil(utf8bytes/3))）
+    - 新增 `memoryBudget(config.memory,target,content)`：按 tokenLimit 是否定义选择 tokens/chars 返回 {value,limit,unit}
+  - `src/domain/memory/memory-model.ts`：usageOf 委托 shared memoryUsage；readMemoryLimits 委托 resolveMemoryLimits（删除重复解析逻辑）；常量默认值仍导出（值同）
+  - `src/shared/policy-config.ts`：PolicyConfig.memory 增加可选 memoryTokenLimit/userTokenLimit（字面 chars 字段保留作 chars 模式/fallback）
+  - `src/change/legacy-config.ts`：改用 resolveMemoryLimits；memory 输出补齐 token 限额字段（有则带）与 char fallback/addDatePrefix
+  - `src/change/policy.ts`：DEFAULT_POLICY.memory 补 memoryTokenLimit:800、userTokenLimit:500（与无配置默认一致）
+  - `src/change/authorizer.ts`：最终 manifest memory 条目的预算改 `memoryBudget(config.memory,target,text)`；超出同时按当前单位报 BUDGET_EXCEEDED `{path,tokens|chars:value,limit}`；不再固定 chars
+  - approve 路径 `VaultHome.decide` 的 validate 回调本已 `this.#policy()` 读取 live 配置并 authorizeChange；因 authorizer 使用统一 token/char 预算，降低 token 预算后批准会重新校验失败（PROPOSAL_STALE params.code BUDGET_EXCEEDED），不提交
+- 回归（`tests/domain/memory-budget-default.test.ts` 新测试）：
+  - 默认 config：MemoryService 写 2300 个 'a' 成功并实际提交（raw.length 2301）
+  - 默认 staged user 1000 个 'b'（约334 tokens）requiresApproval；随后 f.config['memory.userTokens']=10；home.decide approve 拒绝 PROPOSAL_STALE params.code BUDGET_EXCEEDED；user 仍 null
+  - legacy-config.test 默认 deepEqual 随 DEFAULT_POLICY 更新通过
+- 验证：memory-budget-default + memory-service + memory 定向 12/12 pass；全量（lab `wp3-m01-memory-budget-full2.log`）**590/590 pass**（新增1测试）；budget verdict 0（src.shared 2,658/2,712 很紧、src.domain 17,648/30,000、src.total 41,171/50,000、src.maxFile 598/600、tests.lines 22,003/55,000）。
+- 注意：src.shared 仅余 54 行预算，后续新增 shared 代码需先提取/压缩。

@@ -6,8 +6,8 @@
  *
  * Rules:
  * - `skill` tool result / `/name` invocation → `skill:<id>` evidence only when the
- *   `<skill_instructions>` body hash-equals the provider body (the short `SkillBodyMap`
- *   first, then the current DB published body via `readSkill`); evidence records the
+ *   `<skill_instructions>` body exactly equals the current DB published body via `readSkill`;
+ *   there is one comparison path, no provider-body cache. Evidence records the
  *   SKILL.md content hash. Failed/truncated/frameless/mismatched results never record.
  * - configured file tools (`skills.supportReadToolNames`, default `['read']`) → a path
  *   under the skills root maps to `skills/<id>/<rel>`; a complete platform `read`
@@ -29,7 +29,6 @@ import {
   skillEnvelopeOf,
   skillNameOf,
   type SessionLike,
-  type SkillBodyMap,
   type ToolActor,
   type ToolEventLike,
 } from './tool-events.ts'
@@ -51,8 +50,6 @@ export interface ToolEventsDeps {
     bumpView(skillId: string, options: { sessionId?: string; actor?: ToolActor; create?: boolean }): unknown
     bumpSupportRead(skillId: string, rel: string, options: { sessionId?: string; actor?: ToolActor; create?: boolean }): unknown
   }
-  /** Provider body → SKILL.md hash short map (optional; DB comparison is the fallback). */
-  readonly bodyMap?: SkillBodyMap
   /** Review channel predicate: reads during a review are not user demand (usage skipped). */
   readonly isReviewSession?: (sessionId: string) => boolean
   /** `sessionScoped` audit probe; usage is skipped when it answers false. */
@@ -198,7 +195,9 @@ export function supportReadCandidates(resultText: string, meta: unknown): { read
   const window = readWindowMetaOf(meta)
   const envelope = parseReadEnvelope(resultText)
   if (window !== null) {
-    const footer = `\n\n(End of file - total ${window.totalLines} lines)\n</content>`
+    const footer = window.totalLines === 0
+      ? '(End of file - total 0 lines)\n</content>'
+      : `\n\n(End of file - total ${window.totalLines} lines)\n</content>`
     if (!resultText.replace(/\s+$/, '').endsWith(footer)) return { path: window.path, candidates: [] }
     const candidates = readWindowCandidates(window)
     if (candidates === null || (envelope !== null && envelope.path !== '' && envelope.path !== window.path)) return { path: window.path, candidates: [] }
@@ -287,8 +286,8 @@ function recordSkillReadImpl(ops: Ops, input: SkillReadInput): boolean {
     const envelope = skillEnvelopeOf(input.resultText)
     if (envelope === null) return false
     if (envelope.name !== null && envelope.name !== input.name) return false
-    let matched = deps.bodyMap?.resolve(input.name, sha256Hex(envelope.body)) ?? null
-    if (matched === null) {
+    let matched: { readonly skillId: string; readonly hash: string } | null = null
+    {
       let current: { readonly hash: string; readonly body: string } | null = null
       try {
         current = deps.readSkill?.(input.name) ?? null

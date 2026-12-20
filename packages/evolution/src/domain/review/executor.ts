@@ -306,7 +306,6 @@ interface LoopState {
   partialReason: string | undefined
   error: string | undefined
   status: ReviewOutcomeStatus | undefined
-  cacheMiss: boolean
 }
 
 interface RoundEnv {
@@ -319,6 +318,19 @@ interface RoundEnv {
   maxToolCalls: number
   controller: AbortController
   now: () => number
+  timedOut: () => boolean
+}
+
+function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) {
+    void promise.catch(() => {})
+    return Promise.reject(new Error('review aborted'))
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = (): void => reject(new Error(signal.reason instanceof Error ? signal.reason.message : 'review aborted'))
+    signal.addEventListener('abort', onAbort, { once: true })
+    promise.then((value) => { signal.removeEventListener('abort', onAbort); resolve(value) }, (error: unknown) => { signal.removeEventListener('abort', onAbort); reject(error) })
+  })
 }
 
 interface RoundOutcome {
@@ -403,7 +415,7 @@ async function executeCalls(env: RoundEnv, state: LoopState, calls: readonly Rev
   if (batch.length === 0) return { toolWaitMs, accepted: false }
   state.toolCalls += batch.length
   try {
-    const executed = await env.ports.tools.execute({ calls: batch, signal: env.controller.signal, boundary: env.boundary })
+    const executed = await withAbort(Promise.resolve(env.ports.tools.execute({ calls: batch, signal: env.controller.signal, boundary: env.boundary })), env.controller.signal)
     const byCall = new Map(executed.results.map((item) => [item.callId, item]))
     for (const call of batch) {
       const item = byCall.get(call.id) ?? { callId: call.id, isError: true, text: 'tool returned no result' }
@@ -424,27 +436,30 @@ async function executeCalls(env: RoundEnv, state: LoopState, calls: readonly Rev
 /** One model round: budget checks, model call, tool batch; mutates `state`. */
 async function runRound(env: RoundEnv, state: LoopState, round: number): Promise<RoundOutcome> {
   const roundStart = env.now()
-  if (env.controller.signal.aborted) return { kind: 'stop', status: 'aborted' }
+  if (env.controller.signal.aborted) return { kind: 'stop', status: env.timedOut() ? 'timeout' : 'aborted', ...(env.timedOut() ? { partialReason: 'timeout' } : {}) }
   if (env.deadlineAt - roundStart <= 0) return { kind: 'stop', status: 'timeout', partialReason: 'timeout' }
   if (state.toolCalls >= env.maxToolCalls) return { kind: 'stop', partialReason: 'max-tool-calls' }
   state.requests += 1
   let turn: ReviewModelTurn
   try {
-    turn = await env.ports.model.next({
+    turn = await withAbort(Promise.resolve(env.ports.model.next({
       boundary: env.boundary,
       conversation: { instruction: env.instruction, turns: state.turns },
       tools: env.offered,
       round,
       signal: env.controller.signal,
       deadlineAt: env.deadlineAt,
-    })
+    })), env.controller.signal)
   } catch (caught) {
     const error = caught instanceof Error ? caught.message : String(caught)
     const aborted = env.controller.signal.aborted
     pushTrace(state, traceOf(round, env.now() - roundStart, 0, aborted ? 'aborted' : 'error', { toolCalls: [] }, error))
-    return { kind: 'stop', status: aborted ? 'aborted' : 'failed', error }
+    return { kind: 'stop', status: aborted ? (env.timedOut() ? 'timeout' : 'aborted') : 'failed', error, ...(aborted && env.timedOut() ? { partialReason: 'timeout' } : {}) }
   }
-  if (round === 1 && turn.usage !== undefined && (turn.usage.inputTokens ?? 0) > 0 && (turn.usage.cacheReadTokens ?? 0) === 0) state.cacheMiss = true
+  if (env.controller.signal.aborted) {
+    pushTrace(state, traceOf(round, env.now() - roundStart, 0, 'aborted', turn))
+    return { kind: 'stop', status: env.timedOut() ? 'timeout' : 'aborted', ...(env.timedOut() ? { partialReason: 'timeout' } : {}) }
+  }
   state.usage = addUsage(state.usage ?? {}, turn.usage)
   if (typeof turn.text === 'string' && turn.text !== '') state.finalText = turn.text
   const calls = callsOf(turn)
@@ -477,7 +492,7 @@ async function runRound(env: RoundEnv, state: LoopState, round: number): Promise
   const roundAborted = env.controller.signal.aborted
   pushTrace(state, traceOf(round, env.now() - roundStart, toolWaitMs, roundAborted ? 'aborted' : 'ok', turn))
   if (state.done) return { kind: 'stop', status: 'completed' }
-  if (roundAborted) return { kind: 'stop', status: 'aborted' }
+  if (roundAborted) return { kind: 'stop', status: env.timedOut() ? 'timeout' : 'aborted', ...(env.timedOut() ? { partialReason: 'timeout' } : {}) }
   return { kind: 'continue' }
 }
 
@@ -501,11 +516,18 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionO
   const deadlineAt = input.deadlineAt ?? startedAt + (input.timeoutMs ?? 300_000)
   const controller = new AbortController()
   const external = input.signal
+  let timedOut = false
   const onAbort = (): void => controller.abort()
   if (external !== undefined) {
     if (external.aborted) controller.abort()
     else external.addEventListener('abort', onAbort, { once: true })
   }
+  const deadlineTimer = setTimeout(() => {
+    if (controller.signal.aborted) return
+    timedOut = true
+    controller.abort()
+  }, Math.max(0, deadlineAt - now()))
+  deadlineTimer.unref?.()
   const allow = new Set(input.boundary.toolAllow)
   const env: RoundEnv = {
     boundary: input.boundary,
@@ -517,22 +539,34 @@ export async function runReview(input: RunReviewInput): Promise<ReviewExecutionO
     maxToolCalls,
     controller,
     now,
+    timedOut: () => timedOut,
   }
   const state: LoopState = {
     turns: [], actions: [], trace: [], usage: undefined, requests: 0, toolCalls: 0, waitCount: 0, finalText: '',
-    report: undefined, done: false, hitRoundLimit: false, partialReason: undefined, error: undefined, status: undefined, cacheMiss: false,
+    report: undefined, done: false, hitRoundLimit: false, partialReason: undefined, error: undefined, status: undefined,
   }
-  for (let round = 1; round <= maxRounds; round += 1) {
-    const outcome = await runRound(env, state, round)
-    if (outcome.kind === 'stop') {
-      if (outcome.status !== undefined) state.status = outcome.status
-      if (outcome.partialReason !== undefined && state.partialReason === undefined) state.partialReason = outcome.partialReason
-      if (outcome.error !== undefined) state.error = outcome.error
-      break
+  try {
+    for (let round = 1; round <= maxRounds; round += 1) {
+      const outcome = await runRound(env, state, round)
+      if (outcome.kind === 'stop') {
+        if (outcome.status !== undefined) state.status = outcome.status
+        if (outcome.partialReason !== undefined && state.partialReason === undefined) state.partialReason = outcome.partialReason
+        if (outcome.error !== undefined) state.error = outcome.error
+        break
+      }
+      if (round === maxRounds) state.hitRoundLimit = true
     }
-    if (round === maxRounds) state.hitRoundLimit = true
+  } finally {
+    clearTimeout(deadlineTimer)
+    if (external !== undefined) external.removeEventListener('abort', onAbort)
   }
-  if (external !== undefined) external.removeEventListener('abort', onAbort)
+  if (timedOut) {
+    state.status = 'timeout'
+    state.done = false
+    state.hitRoundLimit = false
+    state.partialReason = 'timeout'
+    state.error = undefined
+  }
   if (state.status === undefined) {
     if (state.done) state.status = 'completed'
     else if (controller.signal.aborted) state.status = 'aborted'

@@ -317,3 +317,149 @@ test('review.state persists across a second service instance over the same home 
     await f.close()
   }
 })
+
+test('WP7 persisted pendingDebt survives restart across aborted boundary, notice settle and completed retry', async () => {
+  const f = await makeFixture()
+  try {
+    const first = reviewOf(f, { ports: completingPorts('ok') })
+    const latched = await first.turnEnd({ sessionId: SESSION, turn: 1, signals: signals(10) })
+    assert.equal(latched.plan?.mode, 'aux')
+    assert.deepEqual(first.state(SESSION).pendingDebt, { memory: true, skill: true })
+    // Process restart: new in-memory DebtBookStore, same durable home. Do not run the pending aux review yet.
+    const second = reviewOf(f, { ports: completingPorts('ok') })
+    const aborted = await second.turnEnd({ sessionId: SESSION, turn: 2, reasonKind: 'aborted', signals: signals(0) })
+    assert.deepEqual(second.state(SESSION).pendingDebt, { memory: true, skill: true })
+    assert.deepEqual(aborted.owed, { memory: true, skill: true })
+    // Another restarted instance settles an unrelated notice; settling must clear counters but retain debt.
+    const third = reviewOf(f, { ports: completingPorts('ok') })
+    const message = { id: 'm1', source: { kind: 'evolution-review', form: 'notice', summary: 'auto-review:skill' } }
+    await third.noticeEvent(SESSION, { kind: 'inserted', message })
+    const discarded = await third.noticeEvent(SESSION, { kind: 'discarded', message })
+    assert.equal(discarded.settled, true)
+    assert.deepEqual(third.state(SESSION).pendingDebt, { memory: true, skill: true })
+    const fourth = reviewOf(f, { ports: completingPorts('ok') })
+    const retry = await fourth.turnEnd({ sessionId: SESSION, turn: 3, signals: signals(0) })
+    assert.equal(retry.plan?.trigger, 'cadence')
+    assert.equal(retry.plan?.mode, 'aux')
+    assert.deepEqual(retry.plan?.tasks, ['memory', 'skill'])
+  } finally { await f.close() }
+})
+
+test('WP7 P2-9: review outcome state, artifact, events and run.finish commit or roll back together', async () => {
+  const f = await makeFixture()
+  try {
+    const owner = { instanceId: 'review-atomic', pid: 42 }
+    const claimed = await f.host.home.run.claim({ kind: 'review', key: 'atomic:skill', owner, ttlMs: 60_000 })
+    assert.equal(claimed.claimed, true)
+    const runId = claimed.runId!
+    const base = {
+      kind: 'review.state', actor: { type: 'system' }, runId,
+      artifacts: [{ id: 'art_atomic_review', kind: 'review.report', content: { text: '{"report":1}' } }],
+      meta: [{ key: 'review.atomic.result', value: 'written', expect: null }],
+    }
+    const before = f._vault.listEvents({}).length
+    await assert.rejects(() => f.host.home.state({ ...base, finishRun: { runId, status: 'succeeded', result: { reportId: 'art_atomic_review' }, owner: { instanceId: 'other', pid: 1 } } }), (e: { code?: string }) => e.code === 'RUN_NOT_ACTIVE')
+    assert.equal(f.host.home.read((reader) => reader.getMeta('review.atomic.result')), null)
+    assert.equal(f.host.home.read((reader) => reader.getArtifact('art_atomic_review')), null)
+    assert.equal(f.host.home.run.get(runId)?.status, 'running')
+    assert.equal(f._vault.listEvents({}).length, before)
+    await f.host.home.state({ ...base, finishRun: { runId, status: 'succeeded', result: { reportId: 'art_atomic_review' }, owner } })
+    assert.equal(f.host.home.read((reader) => reader.getMeta('review.atomic.result')), 'written')
+    assert.ok(f.host.home.read((reader) => reader.getArtifact('art_atomic_review')) !== null)
+    assert.equal(f.host.home.run.get(runId)?.status, 'succeeded')
+    const finished = f._vault.listEvents({ kinds: ['run.finished'] }).find((event) => event.payload.runId === runId)
+    assert.ok(finished !== undefined)
+    assert.equal(finished?.payload.reportId, 'art_atomic_review')
+  } finally { await f.close() }
+})
+
+test('WP7 P2-7: quality analyzer excludes archived/deleted usage rows from scores and findings', async () => {
+  const f = await makeFixture()
+  try {
+    await seedSkill(f, 'live-skill', 'Useful guidance.')
+    const old = new Date(f.host.now() - 200 * 86_400_000).toISOString()
+    await f.host.home.state({
+      kind: 'usage.bump',
+      actor: { type: 'system' },
+      usage: [{ key: 'skill:ghost', window: 'all', count: 2, expectRev: null, meta: {
+        created_by: 'agent', use_count: 0, view_count: 2, patch_count: 0, last_used_at: null, last_viewed_at: old, last_patched_at: null,
+        created_at: old, state: 'archived', pinned: false, archived_at: old,
+      } }],
+    })
+    const review = reviewOf(f)
+    const report = review.analyze()
+    assert.equal(report.quality.scores.some(row => row.skillId === 'ghost'), false)
+    assert.equal(report.quality.warned.includes('ghost'), false)
+    assert.equal(report.quality.scores.some(row => row.skillId === 'live-skill'), true)
+    assert.equal(review.view().quality.some(row => row.skillId === 'ghost'), false)
+    assert.equal(review.view().findings.some(finding => finding.skillId === 'ghost'), false)
+  } finally { await f.close() }
+})
+
+test('WP7 P2-8: substantive review thresholds resolve from live review.* config (explicit opts still win)', async () => {
+  const f = await makeFixture()
+  try {
+    f.config.review = { substantiveMinToolCalls: 7, substantiveMinUserChars: 250, substantiveMinAgentChars: 600 }
+    const settings = reviewOf(f).settings()
+    assert.equal(settings.substantiveMinToolCalls, 7)
+    assert.equal(settings.substantiveMinUserChars, 250)
+    assert.equal(settings.substantiveMinAgentChars, 600)
+    const explicit = reviewOf(f, { substantive: { minToolCalls: 2 } }).settings()
+    assert.equal(explicit.substantiveMinToolCalls, 2)
+    assert.equal(explicit.substantiveMinUserChars, 250)
+    f.config.review = { substantiveMinToolCalls: 0 }
+    const clamped = reviewOf(f).settings()
+    assert.equal(clamped.substantiveMinToolCalls, 3)
+  } finally { await f.close() }
+})
+
+test('WP7 P3-2: health analyzer failure surfaces citations.error instead of clean zero findings', async () => {
+  const f = await makeFixture()
+  try {
+    const broken = new ReviewService(f.host, { health: { assessHealth() { throw new Error('scan failed') } } as never })
+    const failed = broken.analyze()
+    assert.equal(failed.citations.error, 'scan failed')
+    assert.deepEqual(failed.citations.findings, [])
+  } finally { await f.close() }
+})
+
+test('WP7 P2-4: completion tool-call accumulator and one-shot latch survive service restart, aborted turns do not count', async () => {
+  const f = await makeFixture({ config: { review: { skillReviewTrigger: 'completion', skillReviewCompletionMinToolCalls: 3, reviewMode: 'aux', substantiveMinToolCalls: 1, substantiveMinUserChars: 1, substantiveMinAgentChars: 1 } } })
+  try {
+    const first = reviewOf(f)
+    const aborted = await first.turnEnd({ sessionId: SESSION, turn: 1, reasonKind: 'aborted', signals: signals(5) })
+    assert.equal(aborted.plan, null)
+    assert.equal(aborted.cumulativeToolCalls, 0)
+    assert.equal(first.state(SESSION).completionToolCalls, undefined)
+    const second = reviewOf(f)
+    const partial = await second.turnEnd({ sessionId: SESSION, turn: 2, signals: signals(2) })
+    assert.equal(partial.plan, null)
+    assert.equal(partial.cumulativeToolCalls, 2)
+    assert.equal(second.state(SESSION).completionToolCalls, 2)
+    const third = reviewOf(f)
+    const fired = await third.turnEnd({ sessionId: SESSION, turn: 3, signals: signals(1) })
+    assert.equal(fired.plan?.trigger, 'completion')
+    assert.equal(fired.cumulativeToolCalls, 3)
+    assert.equal(third.state(SESSION).completionFired, true)
+    const fourth = reviewOf(f)
+    const noRepeat = await fourth.turnEnd({ sessionId: SESSION, turn: 4, signals: signals(1) })
+    assert.equal(noRepeat.plan, null)
+    assert.equal(noRepeat.cumulativeToolCalls, 4)
+  } finally { await f.close() }
+})
+
+test('WP7 P2-12: lifecycle-aborted review run returns aborted without report/event/last meta writeback', async () => {
+  const f = await makeFixture()
+  try {
+    const review = reviewOf(f)
+    const controller = new AbortController()
+    controller.abort()
+    const result = await review.run({ sessionId: SESSION, trigger: 'manual', kind: 'skill', boundary: BOUNDARY, ports: completingPorts('should not write'), signal: controller.signal })
+    assert.equal(result.ok, false)
+    assert.equal(result.status, 'aborted')
+    assert.equal(result.code, 'REVIEW_ABORTED')
+    assert.equal(f.host.home.read(reader => reader.getMeta('review.last')), null)
+    assert.equal(Object.keys(f.host.home.read(reader => reader.listMeta('review.report:'))).length, 0)
+    assert.equal(f.host.home.read(reader => reader.getEvents?.() ?? []).length, 0)
+  } finally { await f.close() }
+})

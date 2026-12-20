@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  advanceReview, cadenceSummary, createDebtBook, consumeDue, emptyState, kindOfDebt, markCompletion, markDueWarned, mergeDue, normalizeReviewState,
+  advanceReview, cadenceSummary, createDebtBook, consumeDue, emptyState, kindOfDebt, markCompletion, mergeDue, normalizeReviewState,
   noticeAfter, planDelivery, REVIEW_DEFAULTS, rollbackCompletion, setNotice, shouldCompletionReview, shouldCompletionReview as completionReview,
   type DebtBook, type SignalConfig, type TurnSignals,
 } from '../../src/domain/review/model.ts'
@@ -82,8 +82,6 @@ test('debt book transitions: OR merge, monotone consume, completion one-shot, du
   assert.equal(book.completionFired, true)
   book = rollbackCompletion(book)
   assert.equal(book.completionFired, false)
-  book = markDueWarned(book)
-  assert.equal(book.dueWarned, true)
   book = setNotice(book, { messageId: 'm1', turn: null })
   assert.equal(book.notice?.messageId, 'm1')
   assert.equal(book.revision > rev2, true)

@@ -157,7 +157,7 @@ test('reject and cancel: pending plan is refused without writes; approve after r
 })
 
 test('rows pagination/query validation + expired rows (TTL-rejected proposals) + body sides', async () => {
-  const f = await seedDeployScenario({ 'merge.mergeApproval': true })
+  const f = await seedDeployScenario({ 'merge.mergeApproval': true, 'evolution-approval.pendingTtlMs': 3000 })
   try {
     // two pending merge proposals: one merge-into-existing (deploy-service) and one create-umbrella (deploy-family)
     const first = authoringPlan(f)
@@ -217,9 +217,9 @@ test('rows pagination/query validation + expired rows (TTL-rejected proposals) +
       return e.code === 'PLAN_INVALID' && e.params?.reason === 'merge-bad-query' && e.params?.field === 'side'
     })
     // expire both proposals (TTL) -> rejected rows move to view.expired / rows(expired:true), names are gone (plan cleared)
-    const cutoff = f.host.now() + 1_000_000
+    await new Promise((resolve) => setTimeout(resolve, 3100))
     for (const id of ids) {
-      await assert.rejects(() => f.home.decide(id, 'approve', USER, { ttlMs: 1, now: cutoff }), (e: { code?: string }) => e.code === 'PROPOSAL_EXPIRED')
+      await assert.rejects(() => f.home.decide(id, 'approve', USER), (e: { code?: string }) => e.code === 'PROPOSAL_EXPIRED')
     }
     const view = f.merge.view()
     assert.deepEqual(view.counts, { verify: 0, pending: 0, fuse: 0, skipped: 0 })
@@ -342,4 +342,32 @@ test('undo refuses a target edited after the merge (STALE) and undo by runId/tx 
   void textOf
   void BETA_BODY
   void BETA_RUNBOOK
+})
+
+test('WP8 merge apply and approval persist authoring runId so undo --run resolves the real run', async () => {
+  const withRun = (plan: ReturnType<typeof authoringPlan>['plan'], runId: string) => ({
+    ...plan,
+    meta: { ...plan.meta, merge: { ...(plan.meta?.merge as Record<string, unknown>), runId } },
+  })
+  const f = await seedDeployScenario()
+  try {
+    const runId = 'run_author_direct_001'
+    const plan = withRun(authoringPlan(f).plan, runId)
+    const submitted = await f.merge.submit(plan)
+    assert.equal(submitted.ok, true)
+    assert.equal(submitted.ok && submitted.pending, false)
+    assert.equal(f.home.read((reader) => reader.listTx({ runId, limit: 10 })).length, 1)
+    const undone = await f.merge.undo({ runId, actor: USER })
+    assert.equal(undone.ok, true)
+  } finally { await f.close() }
+  const f2 = await seedDeployScenario()
+  try {
+    const runId = 'run_author_staged_002'
+    const plan = withRun(authoringPlan(f2).plan, runId)
+    const proposed = await f2.home.propose(plan)
+    assert.equal(proposed.status, 'pending')
+    const decided = await f2.home.decide(proposed.proposalId, 'approve', USER)
+    assert.equal(decided.status, 'applied')
+    assert.equal(f2.home.read((reader) => reader.listTx({ runId, limit: 10 })).length, 1)
+  } finally { await f2.close() }
 })

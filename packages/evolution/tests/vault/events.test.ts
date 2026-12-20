@@ -34,7 +34,14 @@ test('Vault event API appends B-events without moving head, filters and replays 
     assert.equal(onlyFeedback[0]?.payload.rating, 1)
     assert.deepEqual(current[0]?.actor, human)
 
-    const replay = await vault.appendEvents([{ kind: 'feedback', actor: model, payload: { skillId: 'demo', rating: -1 } }], { requestId: 'req-events-1' })
+    await assert.rejects(
+      () => vault.appendEvents([{ kind: 'feedback', actor: model, payload: { skillId: 'demo', rating: -1 } }], { requestId: 'req-events-1' }),
+      (error: { code?: string; params?: { reason?: string } }) => error.code === 'INVALID_INPUT' && error.params?.reason === 'request-conflict',
+    )
+    const replay = await vault.appendEvents([
+      { kind: 'skill.read', actor: model, payload: { skillId: 'demo', count: 2 } },
+      { kind: 'feedback', actor: human, payload: { skillId: 'demo', rating: 1 } },
+    ], { requestId: 'req-events-1' })
     assert.deepEqual(replay.seqs, first.seqs)
     assert.equal(vault.listEvents({ kinds: ['feedback'] }).length, 1)
     const empty = await vault.appendEvents([])

@@ -1,4 +1,6 @@
 /** Typed error/warning model for the kernel (22 + 24). Messages are diagnostics; codes are API. */
+import { EvolutionError, isEvolutionError } from './error.ts'
+export { EvolutionError, isEvolutionError }
 
 export const ERROR_CODES = [
   'HOME_NOT_MIGRATED',
@@ -60,7 +62,6 @@ export const ERROR_CODES = [
   'SKILL_CONFIRM_TIMED_OUT',
   'EXTRACT_OWNER_GAP',
   'EXTRACT_TARGET_MISSING',
-  'EXTRACT_EXTERNAL_UNSAFE',
   'SUPPORT_CHANGED',
   'ARCHIVE_MISSING',
   'MEMORY_DRIFT',
@@ -84,26 +85,6 @@ export const ERROR_CODES = [
 ] as const
 
 export type ErrorCode = (typeof ERROR_CODES)[number]
-
-export class EvolutionError extends Error {
-  readonly code: ErrorCode
-  readonly params: Record<string, unknown>
-  override readonly name = 'EvolutionError'
-
-  constructor(code: ErrorCode, params: Record<string, unknown> = {}, message?: string) {
-    super(message ?? code)
-    this.code = code
-    this.params = params
-  }
-
-  toJSON(): { code: ErrorCode; params: Record<string, unknown> } {
-    return { code: this.code, params: this.params }
-  }
-}
-
-export function isEvolutionError(value: unknown): value is EvolutionError {
-  return value instanceof EvolutionError
-}
 
 export const WARNING_CODES = [
   'LOCK_RELEASE_FAILED',

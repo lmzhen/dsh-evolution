@@ -18,6 +18,11 @@
  */
 import z from '@deepseek-ai/schemastery'
 
+/** `runtime` row deployment config: commands.enabled=false disables the whole `/evolution` command surface. */
+export const runtimeConfig = z.object({
+  commands: z.object({ enabled: z.boolean().default(true) }),
+})
+
 /** `evolution-approval` row config (`domain/ops/approval.ts`, `domain/skills/write-shared.ts`). */
 export const approvalConfig = z.object({
   /** `evolution-approval.enabled`: stage writes as pending proposals (default false = auto). */
@@ -34,9 +39,9 @@ export const approvalConfig = z.object({
 export const mergeConfig = z.object({
   /** `merge.mergeApproval`: stage merge plans as pending proposals. */
   mergeApproval: z.boolean().default(false).volatile(),
-  /** `merge.mergeSkippedTtlDays`: skipped-pair retention in days; 0 = forever. */
+  /** `merge.mergeSkippedTtlDays`: declared-only compatibility value; read for status, no retention consumer. */
   mergeSkippedTtlDays: z.number().min(0).default(0).volatile(),
-  /** `merge.mergeRunTimeoutMinutes`: scan/authoring run budget in minutes; 0 = no cap. */
+  /** `merge.mergeRunTimeoutMinutes`: declared-only compatibility value; read for status, no timeout consumer. */
   mergeRunTimeoutMinutes: z.number().min(0).default(0).volatile(),
   /** `merge.mergePairTimeoutMinutes`: pair/authoring budget in minutes (E2 deployment). */
   mergePairTimeoutMinutes: z.number().min(1).default(15),
@@ -54,7 +59,7 @@ export const skillAuthoringConfig = z.object({
   maxDescriptionLength: z.number().min(1).default(1024).volatile(),
   /** `skill-authoring.descriptionStrict`: strict description validation. */
   descriptionStrict: z.boolean().default(false).volatile(),
-  /** `skill-authoring.strictCrossSource`: cross-source same-name writes block instead of warn (E3). */
+  /** `skill-authoring.strictCrossSource`: declared-only compatibility value; no runtime consumer, never enforce from this knob. */
   strictCrossSource: z.boolean().default(false).volatile(),
   /** `skill-authoring.citationPolicy`: dangling citations are reported (`verify`) or refused (`refuse`). */
   citationPolicy: z.union([z.const('verify'), z.const('refuse')]).default('verify').volatile(),
@@ -132,8 +137,6 @@ export const maintenanceConfig = z.object({
   maintainCooldownMs: z.number().min(0).default(30_000),
   /** `maintenance.maintainTimeoutMs`: one scan's timeout. */
   maintainTimeoutMs: z.number().min(1).default(600_000),
-  /** `maintenance.probeTimeoutMs`: one `maintenance_probe` call budget. */
-  probeTimeoutMs: z.number().min(1).max(2_147_483_647).default(120_000),
 })
 
 /** `review` row config (`domain/review/{service,analyzers,model}.ts`, `domain/skills/replay.ts`). */
@@ -160,8 +163,6 @@ export const reviewConfig = z.object({
   reviewMaxRounds: z.number().min(1).max(200).default(12),
   /** `review.reviewMaxToolCalls`: tool calls per review execution. */
   reviewMaxToolCalls: z.number().min(1).max(500).default(50),
-  /** `review.sessionScoped`: review counters are per-session (else process-wide). */
-  sessionScoped: z.boolean().default(false),
   /** `review.substantiveMinToolCalls`: substantive-turn threshold (deployment; not read by the 1.0 service). */
   substantiveMinToolCalls: z.number().min(1).default(3),
   /** `review.substantiveMinUserChars`: substantive-turn user-character threshold (deployment). */
@@ -177,7 +178,6 @@ export const reviewConfig = z.object({
     }),
     feedback: z.object({
       enabled: z.boolean().default(true),
-      path: z.string().default(''),
       qualityWarnThreshold: z.number().min(-1).max(1).default(-0.25),
     }),
     learningGraph: z.object({ enabled: z.boolean().default(true) }),
@@ -195,7 +195,6 @@ export const reviewConfig = z.object({
   /** `review.activity.*`: activity window switch and item cap. */
   activity: z.object({
     enabled: z.boolean().default(true),
-    maxItems: z.number().min(1).default(200),
   }),
   /** `review.threat.*`: legacy fallback aliases read when `review.analyzers.threat.*` is absent. */
   threat: z.object({

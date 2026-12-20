@@ -3,23 +3,25 @@
  * the kernel facade (`deps.home`, incl. `home.decide`). G3 row services resolve lazily; absent → typed error. */
 import {
   API_LIMITS, API_ROUTES, PARAM_CATALOG,
-  type ApiEnvelope, type ApiErrorBody, type ApiErrorCode, type ApiRequest, type ApprovalAction, type ApprovalDecisionData,
-  type ApprovalPendingData, type ApprovalPreviewData, type ApprovalRow, type BodyView, type CommandOp, type ContractErrorCode,
-  type CuratorViewData, type DiagnosticFact, type DiagnosticsView, type DoctorReport, type FileDiff, type HealthRowsData,
+  type ApiEnvelope, type ApiErrorBody, type ApiErrorCode, type ApiRequest, type ApprovalDecisionData,
+  type ApprovalPreviewData, type BodyView, type CommandOp,
+  type CuratorStatusData, type CuratorSuppressedData, type CuratorViewData, type DiagnosticFact, type DiagnosticsView, type DoctorReport, type FileDiff, type HealthRowData, type HealthRowsData, type HealthScan, type HealthScanInfoData,
+  type MaintainFactsData, type MaintainReportEnvelopeData, type MaintainStatusData, type ReachabilityReportData,
   type HistoryBodyData, type HistoryDiffData,
   type HistoryVersionsData, type MaintenanceViewData, type MemoryViewData, type MutationAck, type OverviewData, type ParamApplies,
-  type ParamRow, type ParamTier, type ParamsViewData, type QueryOp, type ReviewViewData, type SkillDetailData, type TextDiffHunk,
+  type ParamRow, type ParamTier, type ParamsViewData, type QueryOp, type ReviewViewData, type ReviewViewPayload, type SkillDetailData, type TextDiffHunk,
   type UndoData, type VersionActionKind, type VersionRow, type WriteAck,
 } from '../shared/contract.ts'
 import { isEvolutionError } from '../shared/errors.ts'
 import { ROWS } from '../shared/capabilities.ts'
-import { KNOWN_API_CODES, bad, optString, reqString, reqName, optInt, optBool, optEnum, reqEnum, OpError, approvalTtlOf, approvalGateOn, serviceOf, applyOrPropose, toJsonValue, run } from './op-kit.ts'
+import { mapServiceCode, bad, optString, reqString, reqName, optInt, optBool, optEnum, reqEnum, OpError, approvalGateOn, serviceOf, applyOrPropose, run } from './op-kit.ts'
 import { archivedSkillDetail, queryHistorySkills } from './skill-reads.ts'
+import { queryApprovalPending } from './approval-queue.ts'
 export { OpError, approvalGateOn, serviceOf } from './op-kit.ts'
 
 export interface ActorRef { type: string; id?: string }
 export interface PlanLike { kind: string; actor: ActorRef; title: string; baseRevision: number; ops: unknown[]; preview?: { files?: FileDiff[] }; policy?: { requiresApproval?: boolean; pendingOnly?: boolean }; meta?: Record<string, unknown>; summary?: string }
-export interface ProposalLike { proposalId: string; kind: string; status: string; applicable: boolean; plan: PlanLike | null; baseRevision: number; createdBy: ActorRef; createdAt: number; decidedBy: ActorRef | null; decidedAt: number | null; appliedTx: string | null; reason: string | null; runId: string | null }
+export interface ProposalLike { proposalId: string; kind: string; status: string; applicable: boolean; plan: PlanLike | null; baseRevision: number; createdBy: ActorRef; createdAt: number; decidedBy: ActorRef | null; decidedAt: number | null; appliedTx: string | null; reason: string | null; runId: string | null; expiresAt?: number | null }
 export interface QuickStatsLike { revision: number; skills: number; pendingProposals: number; runningRuns: number; dirty: number; events: number }
 export interface ReaderLike { revision(): number; contentRevision(): number; quickStats(): QuickStatsLike; getProposal(id: string): ProposalLike | null; listProposals(q?: { status?: string; kind?: string; limit?: number }): ProposalLike[]; getContent(hash: string): { text: string | null } | null; getMeta(key: string): string | null }
 export interface HomePort {
@@ -34,7 +36,7 @@ export interface VersionLike { version: number; txId: string; unit: string; runI
 export interface SkillRowLike { name: string; description: string; whenToUse?: string | undefined; managed: boolean; pinned: boolean; protectedBy: string | null; protectionUnknown: boolean; unreadable: boolean; bodyChars?: number | undefined; supportFiles: number | null }
 export interface SkillPort { listSummaries(): SkillRowLike[]; readDoc(skillId: string): { content: string; hash: string; doc: { frontmatter: Readonly<Record<string, unknown>>; body: string } | null } | null; listSupportFiles(skillId: string): { kind: 'present'; files: readonly string[]; dirs: number } | { kind: 'unknown'; reason: string } }
 export interface HistoryPort { versions(input: { skillId: string; chain?: 'content' | 'support'; limit?: number }): VersionLike[]; summaryBySkill(): Map<string, { content: number; support: number; lastAt: number }>; buildRestorePlan(input: { skillId: string; to?: number | string; unit?: string; actor: ActorRef; reason?: string }): { kind: 'noop' | 'plan'; reason?: string; plan?: PlanLike } }
-export interface MemoryReadLike { file: string; path: string; entries: string[]; chars: number; tokens: number; limit: number; tokenLimit?: number; state: string }
+export interface MemoryReadLike { file: string; path: string; entries: string[]; chars: number; tokens: number; limit: number; tokenLimit?: number; state: MemoryViewData['state'] }
 export interface MemoryPort {
   read(target: 'memory' | 'user'): MemoryReadLike
   write(input: { target: 'memory' | 'user'; operations: Array<Record<string, unknown>>; actor: ActorRef; origin?: string; requiresApproval?: boolean }): Promise<{ ok: boolean; noop?: boolean; message: string; proposal?: { proposalId: string }; receipt?: { txId: string; rev: number } }>
@@ -53,7 +55,7 @@ export interface FeedbackPort {
   quality(skillId: string): { score: number | null; warn: boolean }
   qualityRows?(): Array<{ skillId: string; score: number | null; warn: boolean; positive: number; negative: number; lastNote?: string }>
 }
-export interface HealthPort { rows(): Array<{ name: string; verdict: string }>; assessHealth?(): { scan?: unknown; rows?: ReadonlyArray<unknown> } }
+export interface HealthPort { rows(): HealthRowData[]; assessHealth?(): { scan?: HealthScanInfoData; rows?: HealthRowData[] } }
 export type GraphParsedLike = { kind: 'skill'; name: string } | { kind: 'memory'; source: 'memory' | 'user'; index: number; snapshot?: string }
 export interface GraphNodeReadLike { ok: boolean; code?: string; message: string; content?: string }
 export interface GraphPort { readGraph(): { graph: unknown }; renderDirectory(graph: unknown): string; node(id: string): GraphNodeReadLike; parseNodeId(id: string): GraphParsedLike | null; memoryCheck(parsed: GraphParsedLike, entries: readonly string[]): { ok: boolean; entry?: string; message?: string } }
@@ -88,7 +90,7 @@ export interface ApiDeps {
   replay: { replay(): { report: string; available: boolean } } | null
   services: { get(name: string): unknown }
   text: { count(text: string): number; truncate(text: string, max: number): string; displayBody(text: string): string }
-  refreshSkills(): Promise<{ imported: number; deleted: number; issues: number; rev: number }>
+  refreshSkills(): Promise<{ imported: number; deleted: number; issues: number; rev: number; busy?: boolean }>
   observeWrites?: (actor: ActorRef, txId: string, at: number) => void
   commands: string[]
   routes: string[]
@@ -113,12 +115,6 @@ function bodyViewOf(deps: ApiDeps, raw: string): BodyView {
   const visible = deps.text.displayBody(truncated ? deps.text.truncate(raw, max) : raw)
   const totalVisible = truncated ? deps.text.displayBody(raw) : visible
   return { display: visible, chars: raw.length, shown: deps.text.count(visible), total: deps.text.count(totalVisible), truncated }
-}
-function toApprovalRow(proposal: ProposalLike, ttl: number, now: number): ApprovalRow {
-  const plan = proposal.plan
-  const expired = ttl > 0 && now - proposal.createdAt > ttl
-  const actions: ApprovalAction[] = expired ? [] : proposal.applicable && plan !== null ? ['approve', 'reject', 'cancel'] : ['reject', 'cancel']
-  return { id: proposal.proposalId, kind: proposal.kind, title: plan?.title ?? proposal.kind, summary: plan?.summary ?? plan?.title ?? proposal.kind, status: 'pending', createdAt: proposal.createdAt, ...(ttl > 0 ? { expiresAt: proposal.createdAt + ttl } : {}), expired, applicable: proposal.applicable, operationCount: Array.isArray(plan?.ops) ? plan.ops.length : 0, actions }
 }
 function boundFile(deps: ApiDeps, file: FileDiff, limit: number): { file: FileDiff; cut: boolean } {
   let cut = false
@@ -211,10 +207,9 @@ export function buildDoctorReport(deps: ApiDeps): DoctorReport {
 
 async function queryOverview(deps: ApiDeps): Promise<OverviewData> {
   const now = deps.now()
-  const ttl = approvalTtlOf(deps)
   const memory = deps.memory.read('memory')
   const user = deps.memory.read('user')
-  const pending = deps.home.read((reader) => reader.listProposals({ status: 'pending' })).filter((row) => ttl === 0 || now - row.createdAt <= ttl).length
+  const pending = deps.home.read((reader) => reader.listProposals({ status: 'pending' })).filter((row) => row.expiresAt === null || row.expiresAt === undefined || now <= row.expiresAt).length
   let mergePending: number | null = null
   try {
     const counts = (deps.services.get('evolutionMerge') as { view?: () => { counts?: { pending?: unknown } } } | undefined)?.view?.()?.counts
@@ -282,24 +277,12 @@ function queryMemoryView(deps: ApiDeps, params: Record<string, unknown>): Memory
   const view = deps.memory.read(kind)
   return { kind, file: view.file, path: view.path, entries: view.entries.map((text, index) => ({ index, text, chars: text.length })), chars: view.chars, tokens: view.tokens, limit: view.limit, ...(view.tokenLimit !== undefined ? { tokenLimit: view.tokenLimit } : {}), state: view.state }
 }
-function queryApprovalPending(deps: ApiDeps, params: Record<string, unknown>): ApprovalPendingData {
-  const status = optEnum(params, 'status', ['pending', 'executing', 'all'] as const) ?? 'pending'
-  if (status === 'executing') return { rows: [] }
-  const ttl = approvalTtlOf(deps)
-  const now = deps.now()
-  return {
-    rows: deps.home.read((reader) => reader.listProposals({ status: 'pending', limit: 500 }))
-      .map((proposal) => toApprovalRow(proposal, ttl, now))
-      .filter((row) => status === 'all' || !row.expired),
-  }
-}
 function queryApprovalPreview(deps: ApiDeps, params: Record<string, unknown>): ApprovalPreviewData {
   const id = reqString(params, 'id').trim()
   const proposal = deps.home.read((reader) => reader.getProposal(id))
   if (proposal === null) throw new OpError('NOT_FOUND', { proposalId: id })
   if (proposal.status !== 'pending') return { available: false, id, reason: `status:${proposal.status}`, code: proposal.status === 'stale' ? 'PROPOSAL_STALE' : 'PROPOSAL_NOT_PENDING' }
-  const ttl = approvalTtlOf(deps)
-  if (ttl > 0 && deps.now() - proposal.createdAt > ttl) return { available: false, id, reason: 'expired', code: 'PROPOSAL_EXPIRED' }
+  if (proposal.expiresAt !== null && proposal.expiresAt !== undefined && deps.now() > proposal.expiresAt) return { available: false, id, reason: 'expired', code: 'PROPOSAL_EXPIRED' }
   if (!proposal.applicable || proposal.plan === null) return { available: false, id, reason: 'not-applicable', code: 'PLAN_NOT_APPLICABLE' }
   const all = Array.isArray(proposal.plan.preview?.files) ? proposal.plan.preview.files : []
   const bounded = all.slice(0, API_LIMITS.maxPreviewFiles).map((file) => boundFile(deps, file, API_LIMITS.maxTextGraphemes))
@@ -307,14 +290,14 @@ function queryApprovalPreview(deps: ApiDeps, params: Record<string, unknown>): A
 }
 function querySkillHealthRows(deps: ApiDeps, params: Record<string, unknown>): HealthRowsData {
   const limit = optInt(params, 'limit', { min: 1, max: API_LIMITS.maxListLimit }) ?? API_LIMITS.maxListLimit
-  let rows: ReadonlyArray<unknown>
-  let scan: unknown = null
+  let rows: readonly HealthRowData[] = []
+  let scan: HealthScanInfoData | null = null
   try {
     const health = serviceOf<HealthPort>(deps, 'evolutionSkillHealth')
     const report = health.assessHealth?.()
-    if (report !== undefined && Array.isArray(report.rows)) {
-      rows = report.rows
-      scan = report.scan ?? null
+      if (report !== undefined && report.rows !== undefined) {
+        rows = report.rows
+        scan = report.scan ?? null
     } else {
       rows = health.rows()
       scan = report?.scan ?? null
@@ -322,7 +305,7 @@ function querySkillHealthRows(deps: ApiDeps, params: Record<string, unknown>): H
   } catch (error) {
     if (!(error instanceof OpError) || deps.health === null) throw error
     const report = deps.health.assessHealth?.()
-    if (report !== undefined && Array.isArray(report.rows)) {
+    if (report !== undefined && report.rows !== undefined) {
       rows = report.rows
       scan = report.scan ?? null
     } else {
@@ -330,8 +313,8 @@ function querySkillHealthRows(deps: ApiDeps, params: Record<string, unknown>): H
       scan = report?.scan ?? null
     }
   }
-  const jsonRows = toJsonValue(rows.slice(0, limit))
-  return { rows: Array.isArray(jsonRows) ? jsonRows : [], truncated: rows.length > limit, readAt: deps.now(), scan: toJsonValue(scan ?? { status: 'unknown' }) as HealthRowsData['scan'] }
+  const fallbackScan: HealthScan = { status: 'unavailable', unreadable: [], supportUnknown: [], supportIncomplete: [], truncated: false, reasons: [] }
+  return { rows: rows.slice(0, limit), truncated: rows.length > limit, readAt: deps.now(), scan: scan ?? fallbackScan }
 }
 function feedbackViewOf(deps: ApiDeps): ReviewViewData['feedback'] {
   if (typeof deps.feedback.qualityRows === 'function') {
@@ -373,38 +356,29 @@ export function runQueryOp(op: string, params: Record<string, unknown>, deps: Ap
         }
       }
       case 'merge.history': return await serviceOf<{ history(): unknown }>(deps, 'evolutionMerge').history()
-      case 'review.view': return { feedback: feedbackViewOf(deps), view: toJsonValue(serviceOf<{ view(): unknown }>(deps, 'evolutionReview').view()) } satisfies ReviewViewData
+      case 'review.view': return { feedback: feedbackViewOf(deps), view: serviceOf<{ view(): ReviewViewPayload }>(deps, 'evolutionReview').view() } satisfies ReviewViewData
       case 'curator.view': {
-        const svc = serviceOf<{ status(): unknown; suppressed(): unknown; scan?(): unknown }>(deps, 'evolutionCurator')
-        const base = toJsonValue(svc.status())
-        const scan = typeof svc.scan === 'function' ? toJsonValue(svc.scan()) : null
-        let status: unknown = base
-        if (typeof scan === 'object' && scan !== null && !Array.isArray(scan)) {
-          const record = scan as Record<string, unknown>
-          const names = (key: string): string[] => Array.isArray(record[key]) ? (record[key] as unknown[]).filter((item): item is string => typeof item === 'string') : []
-          const stale = names('staleCandidates'), archive = names('archiveCandidates'), reactivate = names('wouldReactivate')
-          const baseRecord = typeof base === 'object' && base !== null && !Array.isArray(base) ? base as Record<string, unknown> : {}
-          status = {
-            ...baseRecord,
-            plan: [
-              ...stale.map((name) => ({ name, kind: 'stale' })),
-              ...archive.map((name) => ({ name, kind: 'archive' })),
-              ...reactivate.map((name) => ({ name, kind: 'reactivate' })),
-            ],
-            lifecycle: [
-              ...stale.map((name) => ({ name, state: 'stale' })),
-              ...archive.map((name) => ({ name, state: 'archived' })),
-            ],
-            scan: record,
-          }
+        const svc = serviceOf<{ status(): CuratorStatusData; suppressed(): CuratorSuppressedData; scan?(): { staleCandidates: string[]; archiveCandidates: string[]; wouldReactivate: string[] } }>(deps, 'evolutionCurator')
+        const base = svc.status()
+        const scan = typeof svc.scan === 'function' ? svc.scan() : undefined
+        const status: CuratorStatusData = scan === undefined ? base : {
+          ...base,
+          plan: [
+            ...scan.staleCandidates.map((name) => ({ name, kind: 'stale' as const })),
+            ...scan.archiveCandidates.map((name) => ({ name, kind: 'archive' as const })),
+            ...scan.wouldReactivate.map((name) => ({ name, kind: 'reactivate' as const })),
+          ],
+          lifecycle: [
+            ...scan.staleCandidates.map((name) => ({ name, state: 'stale' as const })),
+            ...scan.archiveCandidates.map((name) => ({ name, state: 'archived' as const })),
+          ],
         }
-        return { status: toJsonValue(status), suppressed: toJsonValue(svc.suppressed()) } satisfies CuratorViewData
+        return { status, suppressed: svc.suppressed() } satisfies CuratorViewData
       }
       case 'maintenance.view': {
-        const svc = serviceOf<{ status(runId?: string): unknown; report(runId?: string): unknown; latestReport?(): unknown; facts(): unknown; reachability?(): unknown }>(deps, 'evolutionMaintenance')
+        const svc = serviceOf<{ status(runId?: string): MaintainStatusData | null; report(runId?: string): MaintainReportEnvelopeData | null; facts(): MaintainFactsData; reachability?(): ReachabilityReportData }>(deps, 'evolutionMaintenance')
         const facts = svc.facts()
-        const reach = typeof facts === 'object' && facts !== null ? (facts as { reachability?: unknown }).reachability : undefined
-        return { status: toJsonValue(svc.status()), report: toJsonValue(svc.report() ?? svc.latestReport?.() ?? null), facts: toJsonValue(facts), reachability: toJsonValue(reach ?? svc.reachability?.() ?? null) } satisfies MaintenanceViewData
+        return { status: svc.status(), report: svc.report(), facts, reachability: facts.reachability } satisfies MaintenanceViewData
       }
       default: throw new OpError('UNKNOWN_OP', { op })
     }
@@ -413,10 +387,6 @@ export function runQueryOp(op: string, params: Record<string, unknown>, deps: Ap
 
 const USER: ActorRef = { type: 'user' }
 const DECISIONS = { 'approval.approve': 'approve', 'approval.reject': 'reject', 'approval.cancel': 'cancel' } as const
-function mapServiceCode(code: string | undefined): ContractErrorCode {
-  if (code === undefined || code === '') return 'BAD_REQUEST'
-  return KNOWN_API_CODES.has(code) ? code as ContractErrorCode : 'VALIDATION_FAILED'
-}
 function serviceResult(result: { ok: boolean; message: string; code?: string }): MutationAck {
   if (result.ok === false) throw new OpError(mapServiceCode(result.code), { message: result.message, ...(result.code !== undefined ? { serviceCode: result.code } : {}) })
   return result as MutationAck
@@ -458,8 +428,7 @@ async function dispatchCommandOp(op: string, params: Record<string, unknown>, de
       case 'approval.approve': case 'approval.reject': case 'approval.cancel': {
         const id = reqString(params, 'id').trim()
         const action = DECISIONS[op as keyof typeof DECISIONS]
-        const ttl = approvalTtlOf(deps)
-        const view = await deps.home.decide(id, action, USER, { ...(ttl > 0 ? { ttlMs: ttl } : {}), now: deps.now() })
+        const view = await deps.home.decide(id, action, USER, { now: deps.now() })
         const applied = view.status === 'applied' && view.appliedTx !== null
         if (applied) deps.observeWrites?.(view.createdBy, view.appliedTx as string, deps.now())
         return { id, status: action === 'approve' ? 'applied' : action === 'reject' ? 'rejected' : 'cancelled', proposalId: id, ...(applied ? { txId: view.appliedTx as string } : {}), message: action === 'approve' ? `已批准并应用（${id}）` : action === 'reject' ? `已拒绝（${id}）` : `已取消（${id}）` } satisfies ApprovalDecisionData
@@ -505,7 +474,7 @@ async function dispatchCommandOp(op: string, params: Record<string, unknown>, de
         if (result.ok === false) throw new OpError(mapServiceCode(result.code), { rowId, verb, ...(result.code !== undefined ? { code: result.code } : {}), ...(result.message !== '' ? { message: result.message } : {}) })
         return result
       }
-      case 'curator.run': return await serviceOf<{ run(input: { ignoreGates?: boolean }): unknown }>(deps, 'evolutionCurator').run({ ignoreGates: true })
+      case 'curator.run': return serviceResult(await serviceOf<{ run(input: { ignoreGates?: boolean }): { ok: boolean; message: string; code?: string } }>(deps, 'evolutionCurator').run({ ignoreGates: true }))
       case 'curator.pause': {
         const paused = optBool(params, 'paused')
         if (paused === undefined) throw bad('paused', 'required')
@@ -517,7 +486,7 @@ async function dispatchCommandOp(op: string, params: Record<string, unknown>, de
       }
       case 'curator.unsuppress': return serviceResult(await serviceOf<{ unsuppress(name: string): { ok: boolean; message: string; names?: unknown } }>(deps, 'evolutionCurator').unsuppress(reqName(params)))
       case 'maintenance.run': {
-        const mode = optEnum(params, 'mode', ['run', 'probe', 'facts'] as const) ?? 'run'
+        const mode = optEnum(params, 'mode', ['run', 'facts'] as const) ?? 'run'
         const timeoutMs = optInt(params, 'timeoutMs', { min: 1 })
         return await serviceOf<{ run(input: { factsOnly?: boolean; timeoutMs?: number }): unknown }>(deps, 'evolutionMaintenance').run({ ...(mode === 'facts' ? { factsOnly: true } : {}), ...(timeoutMs !== undefined ? { timeoutMs } : {}) })
       }
@@ -592,7 +561,7 @@ export async function handleEvolutionRequest(request: Request, deps: ApiDeps): P
 export interface RouteContextLike {
   get(name: string): unknown
   inject?(deps: string[], callback: (scope: RouteContextLike) => void): unknown
-  effect?(execute: () => (() => void) | void): unknown
+  effect?(execute: () => unknown): unknown
 }
 interface FetchRegistryLike { register(route: { path: string; methods: readonly string[]; requestBody: 'buffered' | 'streaming'; fetch: (request: Request) => Promise<Response> }): (() => Promise<void> | void) | void }
 
@@ -600,14 +569,15 @@ export function registerEvolutionRoutes(ctx: RouteContextLike, deps: ApiDeps): v
   ctx.inject?.(['connection'], (scope) => {
     const registry = (scope.get('connection') as { fetch?: FetchRegistryLike } | undefined)?.fetch
     if (registry === undefined || typeof registry.register !== 'function') return
-    scope.effect?.(() => {
-      const disposers: Array<() => Promise<void> | void> = []
+    scope.effect?.(function* () {
       for (const path of [API_ROUTES.query, API_ROUTES.command]) {
         const dispose = registry.register({ path, methods: ['POST'], requestBody: 'streaming', fetch: (request: Request) => handleEvolutionRequest(request, deps) })
-        if (typeof dispose === 'function') disposers.push(dispose)
+        if (typeof dispose === 'function') yield dispose
       }
-      if (!deps.routes.includes('query')) deps.routes.push('query', 'command')
-      return () => { for (const dispose of disposers) void dispose() }
+      if (!deps.routes.includes('query')) {
+        deps.routes.push('query', 'command')
+        yield () => { const at = deps.routes.indexOf('query'); if (at >= 0) deps.routes.splice(at, 2) }
+      }
     })
   })
 }

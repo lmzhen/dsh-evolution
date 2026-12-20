@@ -11,6 +11,7 @@
 ## 写路径与授权
 
 - 唯一提交授权点为 `change/authorizer.ts`：base CAS、actor/origin/job deny、读证据、路径规范化/逃逸检查、内容/大小预算、threat 扫描、保护矩阵、archive/active 策略。
+- 威胁扫描覆盖完整规范化文本（无有损窗口/截断）；不因内容含 NUL 等字节跳过扫描，命中阻断规则统一为 `THREAT_BLOCKED`；`maxScanChars` 仅为兼容保留的历史提示，不改变判定。
 - 保护矩阵读取 skill entry attrs：pinned/protectedSkillNames/background_review/bundled/hub-installed；覆盖普通写、新 support 文件、markers/`setAttrs`、pin/unpin、archive、extract target。
 - 旧业务服务/命令通过 `VaultMemoryHome` 兼容层构造旧 `TxPlan`/Proposal；`VaultHome` 转成 E2 ChangeSet 并执行 `authorizeChange`。HistoryService 的 undo/restore 与 MergeService 的 merge 仍以 legacy handler 校验，但 handler 之后同样执行 E2 威胁/预算/保护授权（仅跳过旧 skill-doc content/evidence 兼容例外）。
 - 模型 actor 的覆盖/patch/删除/支持文件写必须有精确读证据（新建除外）；未读/读后改动返回 `READ_REQUIRED`/`STALE`。pending proposal 批准时重做 CAS（包括 `setAttrs` 的 base/attrs 冲突）与授权；只允许 `user`/`system` operator 批准。

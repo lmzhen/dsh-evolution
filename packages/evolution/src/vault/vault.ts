@@ -5,7 +5,11 @@ import type {
 } from '../shared/model.ts'
 import { isProtectedEntry } from '../shared/path-rules.ts'
 import type { VaultIo } from '../platform/io.ts'
-import { VaultDisk } from './disk.ts'
+import { VaultDisk, type ReconcileIssue, type ReconcileReport } from './disk.ts'
+export type { ReconcileIssue, ReconcileReport } from './disk.ts'
+import { conflict, replayCommit, replayRequest, requestHash } from './request-ledger.ts'
+import { changedPaths } from './reconcile-scope.ts'
+import { projectAfterCommit } from './projecting.ts'
 import { VaultDb, type CommitEvent, type CommitOptions, type CommitResult, type EventQuery, type StageOptions } from './store.ts'
 export type { CommitEvent, CommitOptions, CommitResult, EventQuery, StageOptions } from './store.ts'
 import { SCHEMA_VERSION } from './schema.ts'
@@ -121,30 +125,34 @@ export class Vault {
   listProposals(state?: ProposalRecord['state']): ProposalRecord[] { return this.db.listProposals(state) }
   getProposal(id: string): ProposalRecord | null { return this.db.getProposal(id) }
 
-  recordRead(actor: string, blob: string, via: string, seq = this.headSeq()): void {
-    this.db.recordEvidence(actor, blob, via, seq)
+  recordRead(actor: string, resource: string, blob: string, via: string, seq = this.headSeq()): void {
+    this.db.recordEvidence(actor, resource, blob, via, seq)
   }
 
-  hasRead(actor: string, blob: string): boolean {
-    return this.db.getEvidence(actor, blob) !== null
+  hasRead(actor: string, resource: string, blob: string): boolean {
+    return this.db.getEvidence(actor, resource, blob) !== null
   }
+
+  hasReadBlob(actor: string, blob: string): boolean { return this.db.hasEvidenceForBlob(actor, blob) }
 
   /** All read evidence recorded for one actor key. */
-  listReadEvidence(actor: string): ReadEvidence[] {
-    return this.db.listEvidence(actor)
-  }
+  listReadEvidence(actor: string): ReadEvidence[] { return this.db.listEvidence(actor) }
 
   /** Append observation/domain events outside a content commit (B-write; headSeq unchanged). */
   async appendEvents(events: readonly CommitEvent[], options: { readonly commitId?: string; readonly requestId?: string } = {}): Promise<{ readonly seqs: number[]; readonly eventSeq: number }> {
     if (events.length === 0) return { seqs: [], eventSeq: this.db.eventSeq() }
+    const normalized = events.map((event) => ({
+      kind: event.kind, actor: event.actor ?? { kind: 'system' }, payload: event.payload ?? {},
+      ...(event.at === undefined ? {} : { at: event.at }),
+    }))
+    const requestDigest = requestHash(this.io.hash, { events: normalized, commitId: options.commitId ?? null })
     return this.withHomeLock(async () => {
       if (options.requestId !== undefined) {
-        const prior = this.db.getRequest(options.requestId)
-        if (prior !== null) {
-          if (prior.action !== 'events.append') throw new EvolutionError('INVALID_INPUT', { reason: 'request-conflict', requestId: options.requestId })
-          const result = prior.result as { kind?: string; seqs?: number[] } | null
+        const replay = replayRequest(this.db, options.requestId, 'events.append', requestDigest)
+        if (replay !== null) {
+          const result = replay as { kind?: string; seqs?: number[] } | null
           if (result?.kind === 'events' && Array.isArray(result.seqs)) return { seqs: result.seqs, eventSeq: this.db.eventSeq() }
-          throw new EvolutionError('INVALID_INPUT', { reason: 'request-conflict', requestId: options.requestId })
+          throw conflict(options.requestId)
         }
       }
       const seqs: number[] = []
@@ -152,7 +160,7 @@ export class Vault {
         for (const event of events) {
           seqs.push(this.db.appendEvent(event.kind, event.actor ?? { kind: 'system' }, event.payload ?? {}, options.commitId, event.at))
         }
-        if (options.requestId !== undefined) this.db.setRequest(options.requestId, 'events.append', { kind: 'events', seqs })
+        if (options.requestId !== undefined) this.db.setRequest(options.requestId, 'events.append', { kind: 'events', seqs }, requestDigest)
       })
       return { seqs, eventSeq: this.db.eventSeq() }
     })
@@ -172,20 +180,18 @@ export class Vault {
   }
 
   async commit(changeSet: ChangeSet, options: CommitOptions): Promise<CommitResult> {
+    const requestDigest = options.requestId === undefined ? undefined : requestHash(this.io.hash, { changeSet, actor: options.actor, origin: options.origin })
     return this.withHomeLock(async () => {
       if (options.requestId !== undefined) {
-        const existing = this.db.getCommitByRequest(options.requestId)
-        if (existing !== null) {
-          return { commit: existing, headSeq: this.headSeq(), materializedSeq: this.materializedSeq(), externalCommit: null, replayed: true }
-        }
+        const existing = replayCommit<CommitRecord>(this.db, options.requestId, changeSet.intent, requestDigest!)
+        if (existing !== null) return { commit: existing, headSeq: this.headSeq(), materializedSeq: this.materializedSeq(), externalCommit: null, replayed: true }
       }
-      if (this.#reconcileOnCommit) await this.#reconcileLocked()
+      if (this.#reconcileOnCommit) await this.#reconcileLocked(changedPaths(changeSet.changes))
       const head = this.headSeq()
       if (changeSet.base !== head) throw new EvolutionError('STALE', { base: changeSet.base, head })
       const parent = this.headCommit()
-      const commit = this.#insertCommit(changeSet, parent, options.actor, options.origin, options.requestId, options.createdAt ?? this.io.now(), undefined, options.events)
-      const externalCommit = await this.#materializeLocked()
-      return { commit, headSeq: this.headSeq(), materializedSeq: this.materializedSeq(), externalCommit, replayed: false }
+      const commit = this.#insertCommit(changeSet, parent, options.actor, options.origin, options.requestId, options.createdAt ?? this.io.now(), undefined, options.events, requestDigest)
+      return projectAfterCommit(this.db, () => this.#materializeLocked(), { commit, headSeq: this.headSeq(), materializedSeq: this.materializedSeq(), replayed: false })
     })
   }
 
@@ -212,7 +218,7 @@ export class Vault {
       }
       this.db.runTransaction(() => {
         for (const record of records) {
-          this.db.insertCommit(record)
+          this.db.insertCommit(record, this.db.nextRevision())
           this.db.appendEvent('commit', record.actor, { intent: record.intent, summary: record.summary }, record.id, record.createdAt)
         }
         this.db.setHeadSeq(records.length)
@@ -224,20 +230,20 @@ export class Vault {
   }
 
   async stageProposal(changeSet: ChangeSet, options: StageOptions): Promise<ProposalRecord> {
+    const requestDigest = options.requestId === undefined ? undefined : requestHash(this.io.hash, { changeSet, actor: options.actor, origin: options.origin, policy: options.policy ?? {}, ttlMs: options.ttlMs ?? null })
     return this.withHomeLock(async () => {
       if (options.requestId !== undefined) {
-        const prior = this.db.getRequest(options.requestId)
-        if (prior !== null) {
-          if (prior.action !== changeSet.intent) throw new EvolutionError('INVALID_INPUT', { reason: 'request-conflict', requestId: options.requestId })
-          const result = prior.result as { kind?: string; proposalId?: string } | null
+        const replay = replayRequest(this.db, options.requestId, changeSet.intent, requestDigest!)
+        if (replay !== null) {
+          const result = replay as { kind?: string; proposalId?: string } | null
           if (result?.kind === 'proposal' && typeof result.proposalId === 'string') {
             const existing = this.db.getProposal(result.proposalId)
             if (existing !== null) return existing
           }
-          throw new EvolutionError('INVALID_INPUT', { reason: 'request-conflict', requestId: options.requestId })
+          throw conflict(options.requestId)
         }
       }
-      await this.#reconcileLocked()
+      await this.#reconcileLocked(changedPaths(changeSet.changes))
       const head = this.headSeq()
       if (changeSet.base !== head) throw new EvolutionError('STALE', { base: changeSet.base, head })
       this.#validateChanges(changeSet, this.snapshot(head).manifest)
@@ -261,7 +267,7 @@ export class Vault {
       this.db.runTransaction(() => {
         this.db.insertProposal(proposal)
         this.db.appendEvent('proposal.staged', options.actor, { proposalId: proposal.id, intent: proposal.intent }, undefined)
-        if (options.requestId !== undefined) this.db.setRequest(options.requestId, changeSet.intent, { kind: 'proposal', proposalId: proposal.id })
+        if (options.requestId !== undefined) this.db.setRequest(options.requestId, changeSet.intent, { kind: 'proposal', proposalId: proposal.id }, requestDigest!)
       })
       return proposal
     })
@@ -284,9 +290,9 @@ export class Vault {
   /** Atomically verify a pending proposal against the current head, commit its original ChangeSet and mark it approved. */
   async approveProposalAtomic(proposalId: string, options: { decidedBy: Actor; validate?: (proposal: ProposalRecord) => void; events?: readonly CommitEvent[]; allowRebase?: boolean }): Promise<CommitResult> {
     return this.withHomeLock(async () => {
-      await this.#reconcileLocked()
       const proposal = this.db.getProposal(proposalId)
       if (proposal === null) throw new EvolutionError('NOT_FOUND', { proposalId })
+      await this.#reconcileLocked(changedPaths(proposal.changes))
       if (proposal.state !== 'pending') throw new EvolutionError('INVALID_STATE', { proposalId, state: proposal.state })
       const now = this.io.now()
       if (proposal.expiresAt !== null && proposal.expiresAt < now) {
@@ -331,8 +337,7 @@ export class Vault {
       const commit = this.#insertCommit(changeSet, this.headCommit(), proposal.actor, proposal.origin, undefined, now, {
         proposalId, decidedBy: options.decidedBy,
       }, options.events)
-      const externalCommit = await this.#materializeLocked()
-      return { commit, headSeq: this.headSeq(), materializedSeq: this.materializedSeq(), externalCommit, replayed: false }
+      return projectAfterCommit(this.db, () => this.#materializeLocked(), { commit, headSeq: this.headSeq(), materializedSeq: this.materializedSeq(), replayed: false })
     })
   }
 
@@ -370,28 +375,10 @@ export class Vault {
     })
   }
 
-  async pruneHistory(keep: number, maxAgeDays: number | null = null): Promise<{ prunedCommits: number; deletedObjects: number }> {
-    return this.withHomeLock(async () => {
-      await this.#reconcileLocked()
-      return this.db.pruneHistory(keep, maxAgeDays, this.io.now())
-    })
-  }
-
-  async pruneEventLog(maxAgeDays: number, maxCount: number): Promise<{ pruned: number }> {
-    return this.withHomeLock(async () => this.db.pruneEvents(maxAgeDays, maxCount, this.io.now()))
-  }
-
-  async pruneRuns(keep: number, maxAgeDays: number): Promise<{ pruned: number }> {
-    return this.withHomeLock(async () => {
-      await this.#reconcileLocked()
-      return this.db.pruneRuns(keep, maxAgeDays, this.io.now())
-    })
-  }
-
-  async reconcile(options: { paths?: readonly string[]; waitMs?: number; skipIfBusy?: boolean; mode?: 'fast' | 'hash' } = {}): Promise<void> {
+  async reconcile(options: { paths?: readonly string[]; waitMs?: number; skipIfBusy?: boolean; mode?: 'fast' | 'hash' } = {}): Promise<ReconcileReport> {
     const scope = options.paths === undefined ? undefined : new Set(options.paths)
     const lock = { ...(options.waitMs === undefined ? {} : { waitMs: options.waitMs }), ...(options.skipIfBusy === undefined ? {} : { skipIfBusy: options.skipIfBusy }) }
-    await this.withHomeLock(async () => { await this.#reconcileLocked(scope, options.mode ?? 'hash') }, lock)
+    return this.withHomeLock(async () => await this.#reconcileLocked(scope, options.mode ?? 'hash'), lock)
   }
 
   #validateChanges(changeSet: ChangeSet, parent: Manifest): Manifest {
@@ -416,6 +403,7 @@ export class Vault {
     createdAt: number,
     approval?: { proposalId: string; decidedBy: Actor },
     events?: readonly CommitEvent[],
+    requestDigest?: string,
   ): CommitRecord {
     const parentManifest = parent?.manifest ?? { entries: [] }
     const manifest = this.#validateChanges(changeSet, parentManifest)
@@ -432,11 +420,11 @@ export class Vault {
       ...(requestId === undefined ? {} : { requestId }),
     }
     this.db.runTransaction(() => {
-      this.db.insertCommit(record)
+      this.db.insertCommit(record, this.db.nextRevision())
       this.db.setHeadSeq(seq)
       this.db.appendEvent('commit', actor, { intent: changeSet.intent, summary: changeSet.summary }, id)
     for (const event of events ?? []) this.db.appendEvent(event.kind, event.actor ?? actor, event.payload ?? {}, id, event.at)
-      if (requestId !== undefined) this.db.setRequest(requestId, changeSet.intent, { kind: 'commit', commitId: id, seq })
+      if (requestId !== undefined) this.db.setRequest(requestId, changeSet.intent, { kind: 'commit', commitId: id, seq }, requestDigest ?? requestHash(this.io.hash, { changeSet, actor, origin }))
       if (approval !== undefined) {
         const changed = this.db.updateProposal(approval.proposalId, { state: 'approved', decidedAt: createdAt, decidedBy: approval.decidedBy, commitId: id })
         if (!changed) throw new EvolutionError('INVALID_STATE', { proposalId: approval.proposalId })
@@ -529,6 +517,7 @@ export class Vault {
     }
     for (const id of markerSkills) await this.#disk.syncSkillMarkers(id, targetMap.get(`skills/${id}/SKILL.md`)?.attrs)
     this.db.setMaterializedSeq(adopted.seq)
+    if (this.db.getMeta('projection_error') !== null) this.db.setMeta('projection_error', '')
     return adopted.commit
   }
 
@@ -563,14 +552,14 @@ export class Vault {
       intent: 'external', summary: 'Adopt external file changes', createdAt,
     }
     this.db.runTransaction(() => {
-      this.db.insertCommit(externalCommit)
+      this.db.insertCommit(externalCommit, this.db.nextRevision())
       this.db.setHeadSeq(seq)
       this.db.appendEvent('external.adopted', actor, { paths: changes.map((change) => 'path' in change ? change.path : change.to) }, id)
     })
     return { commit: externalCommit, seq }
   }
 
-  async #reconcileLocked(scope?: ReadonlySet<string>, mode: 'fast' | 'hash' = 'hash'): Promise<void> {
+  async #reconcileLocked(scope?: ReadonlySet<string>, _mode: 'fast' | 'hash' = 'hash'): Promise<ReconcileReport> {
     if (this.materializedSeq() < this.headSeq()) {
       await this.#materializeLocked()
     }
@@ -579,7 +568,10 @@ export class Vault {
     if (headCommit === null && head !== 0) throw new EvolutionError('VAULT_CORRUPT', { reason: 'head-missing', head })
     const headManifest = headCommit?.manifest ?? { entries: [] }
     const headMap = manifestMap(headManifest)
-    const disk = await this.#disk.readReconcileDisk(headMap, mode === 'fast' && scope !== undefined ? scope : undefined)
+    const scan = await this.#disk.readReconcileDisk(headMap, scope)
+    const disk = scan.disk
+    const issues: ReconcileIssue[] = [...scan.issues]
+    const repaired: string[] = [...scan.repaired]
     const changes: Change[] = []
     const protectedChanged: string[] = []
     for (const [path, entry] of headMap) {
@@ -623,7 +615,7 @@ export class Vault {
         summary: 'Adopt external file changes', createdAt,
       }
       this.db.runTransaction(() => {
-        this.db.insertCommit(record)
+        this.db.insertCommit(record, this.db.nextRevision())
         this.db.setHeadSeq(seq)
         this.db.appendEvent('external.adopted', actor, { paths: changes.map((change) => 'path' in change ? change.path : change.to) }, id)
       })
@@ -634,7 +626,12 @@ export class Vault {
     // A protected path whose external content was already identical to the commit stays untouched.
     if (protectedChanged.length > 0) {
       this.db.appendEvent('external.protected', { kind: 'external' }, { paths: protectedChanged }, headCommit?.id)
+      for (const path of protectedChanged) {
+        if (!repaired.includes(path)) repaired.push(path)
+        issues.push({ path, issue: 'protected-external-change' })
+      }
     }
+    return { repaired, issues }
   }
 
   schemaIsCurrent(): boolean { return this.db.getMeta('schema_version') === String(SCHEMA_VERSION) }

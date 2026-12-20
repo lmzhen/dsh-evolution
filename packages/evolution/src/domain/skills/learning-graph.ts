@@ -345,27 +345,27 @@ export class GraphService {
   readGraph(): GraphRead {
     const empty: LearningGraph = { nodes: [], edges: [] }
     if (!this.enabled) return { graph: empty, density: graphDensity(empty), unreadable: [] }
-    const names = this.#skills.list()
-    const skillInputs: GraphSkillInput[] = []
-    const related = new Map<string, string[]>()
-    const unreadable: string[] = []
-    for (const name of names) {
-      const doc = this.#skills.readDoc(name)
-      if (doc === null) {
-        unreadable.push(name)
-        skillInputs.push({ name, path: skillPathOf(name) })
-        continue
+    const result = this.#host.home.read((reader) => {
+      const names = this.#skills.list(reader)
+      const skillInputs: GraphSkillInput[] = []
+      const related = new Map<string, string[]>()
+      const unreadable: string[] = []
+      for (const name of names) {
+        const doc = this.#skills.readDoc(name, reader)
+        if (doc === null) {
+          unreadable.push(name)
+          skillInputs.push({ name, path: skillPathOf(name) })
+          continue
+        }
+        const description = typeof doc.doc?.frontmatter.description === 'string' ? doc.doc.frontmatter.description : undefined
+        skillInputs.push({ name, path: skillPathOf(name), ...(description === undefined || description === '' ? {} : { description }) })
+        related.set(name, relatedSkillNames(doc.content, name))
       }
-      const description = typeof doc.doc?.frontmatter.description === 'string' ? doc.doc.frontmatter.description : undefined
-      skillInputs.push({ name, path: skillPathOf(name), ...(description === undefined || description === '' ? {} : { description }) })
-      related.set(name, relatedSkillNames(doc.content, name))
-    }
+      const graph = buildLearningGraph(skillInputs, readMemoryEntries(reader, 'memory'), readMemoryEntries(reader, 'user'), related)
+      return { graph, unreadable }
+    })
+    const { graph, unreadable } = result
     for (const name of unreadable) this.#host.diagnostics.record('graph', { code: 'skill-unreadable', detail: name })
-    const entries = this.#host.home.read((reader) => ({
-      memoryEntries: readMemoryEntries(reader, 'memory'),
-      userEntries: readMemoryEntries(reader, 'user'),
-    }))
-    const graph = buildLearningGraph(skillInputs, entries.memoryEntries, entries.userEntries, related)
     return { graph, density: graphDensity(graph), unreadable }
   }
 
@@ -383,23 +383,25 @@ export class GraphService {
       return { ok: false, code: 'invalid-id', parsed: null, message: `节点 id「${id}」不合法：应为技能名或 memory:<source>:<index>。` }
     }
     if (parsed.kind === 'skill') {
-      const doc = this.#skills.readDoc(parsed.name)
-      if (doc === null) {
-        // E-9 posture: an unreadable live SKILL.md is not "absent" (old read threw; a missing name read null).
-        if (this.#skills.list().includes(parsed.name)) {
-          return { ok: false, code: 'unreadable', parsed, message: `技能「${parsed.name}」不可读（SKILL.md 内容缺失或不可读）。` }
+      return this.#host.home.read((reader): GraphNodeRead => {
+        const doc = this.#skills.readDoc(parsed.name, reader)
+        if (doc === null) {
+          // E-9 posture: an unreadable live SKILL.md is not "absent" (old read threw; a missing name read null).
+          if (this.#skills.list(reader).includes(parsed.name)) {
+            return { ok: false, code: 'unreadable', parsed, message: `技能「${parsed.name}」不可读（SKILL.md 内容缺失或不可读）。` }
+          }
+          return { ok: false, code: 'not-found', parsed, message: `技能「${parsed.name}」不存在。` }
         }
-        return { ok: false, code: 'not-found', parsed, message: `技能「${parsed.name}」不存在。` }
-      }
-      const description = typeof doc.doc?.frontmatter.description === 'string' && doc.doc.frontmatter.description !== '' ? doc.doc.frontmatter.description : undefined
-      const node: GraphNode = {
-        id: parsed.name,
-        kind: 'skill',
-        label: parsed.name,
-        path: skillPathOf(parsed.name),
-        ...(description === undefined ? {} : { description }),
-      }
-      return { ok: true, parsed, node, content: doc.content, message: doc.content }
+        const description = typeof doc.doc?.frontmatter.description === 'string' && doc.doc.frontmatter.description !== '' ? doc.doc.frontmatter.description : undefined
+        const node: GraphNode = {
+          id: parsed.name,
+          kind: 'skill',
+          label: parsed.name,
+          path: skillPathOf(parsed.name),
+          ...(description === undefined ? {} : { description }),
+        }
+        return { ok: true, parsed, node, content: doc.content, message: doc.content }
+      })
     }
     const entries = this.#host.home.read((reader) => readMemoryEntries(reader, parsed.source))
     const check = readMemoryIndex(parsed, entries)

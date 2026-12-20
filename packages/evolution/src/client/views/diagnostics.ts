@@ -11,7 +11,7 @@ import { displayValue, formatDateTime } from '../format.ts'
 import { localizeDiagnosticDetail } from '../localize-server.ts'
 import { translate } from '../i18n/index.ts'
 import { useResource } from '../ui/hooks.ts'
-import { Badge, Card, CopyButton, FailureBlock, Spinner, Tabs, ViewHead, humanizeKey, statusWord, tryKey } from '../ui/primitives.ts'
+import { Badge, Card, CopyButton, FailureBlock, Spinner, Tabs, ViewHead, humanizeKey, statusWord, tryKey, tabButtonId, tabPanelId } from '../ui/primitives.ts'
 
 type DiagnosticsTab = 'diag' | 'doctor' | 'params'
 
@@ -243,7 +243,7 @@ function ParamTable(props: { readonly face: ViewFace; readonly rows: readonly Pa
         createElement('th', { scope: 'col' }, t('params.col.source')),
         createElement('th', { scope: 'col' }, t('params.col.value')),
       )),
-      createElement('tbody', null, rows.map(row => createElement('tr', { key: row.id },
+      createElement('tbody', null, rows.map(row => createElement('tr', { key: row.alias ?? row.id },
         createElement('td', null, createElement('code', { className: 'evo-code small' }, row.id), row.alias === undefined ? null : createElement('span', { className: 'evo-muted evo-small' }, ' (' + row.alias + ')')),
         createElement('td', null, paramGroupLabel(face, row.group)),
         createElement('td', null, paramTierLabel(face, row.tier)),
@@ -305,7 +305,7 @@ export function DiagnosticsView(props: { readonly face: ViewFace }): ReactNode {
       actions: createElement('button', { type: 'button', className: 'evo-btn', onClick: () => { face.store.invalidate(['diagnostics.view', 'doctor.view', 'params.view']) } }, t('diagnostics.refreshAll')),
     }),
     createElement(Tabs, { label: t('diagnostics.title'), active: tab, tabs, onSelect: id => { setTab(id === 'doctor' ? 'doctor' : id === 'params' ? 'params' : 'diag') } }),
-    createElement('div', { className: 'evo-view-body' },
+    createElement('div', { className: 'evo-view-body', role: 'tabpanel', id: tabPanelId(t('diagnostics.title')), 'aria-labelledby': tabButtonId(t('diagnostics.title'), tab), tabIndex: 0 },
       tab === 'diag' ? createElement(DiagPane, { key: 'diag', face }) : null,
       tab === 'doctor' ? createElement(DoctorPane, { key: 'doctor', face }) : null,
       tab === 'params' ? createElement(ParamsPane, { key: 'params', face }) : null,

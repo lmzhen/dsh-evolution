@@ -10,7 +10,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { API_ROUTES } from '../../src/shared/contract.ts'
 import { createClientApi, type FetchInitLike, type FetchLike, type FetchResponseLike, type RawRouteAnswer, type RouteInit, type Transport, type TransportFailure } from '../../src/client/api.ts'
-import { normalizeTransport, TRANSPORT_SEATS } from '../../src/client/transport.ts'
+import { callRoute, normalizeTransport, TRANSPORT_SEATS } from '../../src/client/transport.ts'
 import { createBrowserTransport, resolveBrowserFetch } from '../../src/client/transport-browser.ts'
 import { describeFailure, errorCodeText, failureLine } from '../../src/client/errors.ts'
 import { translate } from '../../src/client/i18n/index.ts'
@@ -345,4 +345,23 @@ test('browser adapter: with no fetch carrier at all createBrowserTransport() is 
       assert.equal(result.failure.code, 'TRANSPORT_UNAVAILABLE')
     }
   })
+})
+
+test('WP9 callRoute timeout covers a hanging fetch response body and aborts the request signal', async () => {
+  let signal: AbortSignal | undefined
+  const transport: Transport = {
+    fetch: async (_route, init) => {
+      signal = init.signal
+      return { ok: true, status: 200, json: () => new Promise(() => {}) }
+    },
+  }
+  const started = Date.now()
+  const result = await callRoute({ transport, op: 'overview', route: API_ROUTES.query, body: '{}', timeoutMs: 25 })
+  assert.equal(result.ok, false)
+  if (!result.ok) {
+    assert.equal(result.failure.kind, 'timeout')
+    assert.equal(result.failure.status, 0)
+  }
+  assert.equal(signal?.aborted, true)
+  assert.ok(Date.now() - started < 1000, 'hanging response body must not keep the call pending')
 })

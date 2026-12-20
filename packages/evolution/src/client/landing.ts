@@ -5,6 +5,7 @@
  * count), and an unknown count never decides on its own. Merge failing therefore cannot swallow a
  * known pending count, and a known zero never overrides a count that is still unknown.
  */
+import type { MergeCounts } from '../shared/contract.ts'
 export type LandingView = 'overview' | 'approval' | 'merge'
 
 export interface LandingCounts {
@@ -29,8 +30,6 @@ export function resolveLanding(counts: LandingCounts): LandingView | undefined {
 }
 
 /** Count awaiting merge rows from a view payload; a missing counts object is unknown, not zero. */
-export function mergeCountOf(counts: Record<string, unknown> | undefined): number | undefined {
-  if (counts === undefined || counts === null || typeof counts !== 'object') return undefined
-  const value = counts.pending
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+export function mergeCountOf(counts: MergeCounts | undefined): number | undefined {
+  return counts !== undefined && Number.isFinite(counts.pending) && counts.pending >= 0 ? counts.pending : undefined
 }

@@ -12,6 +12,7 @@ import { isSkillName } from '../skills/skill-identity.ts'
 import { computePrefixClusters } from '../skills/health/health-similarity.ts'
 import type { FeedbackService } from '../skills/feedback-service.ts'
 import type { UsageMap } from '../skills/usage-model.ts'
+import type { CuratorStateData } from '../../shared/contract.ts'
 
 /**
  * Derive the feedback-owned warn pair for live skills whose usage meta has no recorded flag, from
@@ -37,15 +38,7 @@ export function reconcileFeedbackWarn(usage: UsageMap, tree: readonly string[], 
   return warned.sort()
 }
 
-export interface CuratorStateRecord {
-  schemaVersion: 1
-  lastRunAt: number | null
-  runCount: number
-  lastSummary: string | null
-  paused: boolean
-  reportRunId?: string
-  reportArtifactId?: string
-}
+export type CuratorStateRecord = CuratorStateData
 
 export function emptyCuratorState(): CuratorStateRecord {
   return { schemaVersion: 1, lastRunAt: null, runCount: 0, lastSummary: null, paused: false }

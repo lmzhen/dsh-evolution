@@ -211,10 +211,13 @@ export interface MergeScanResult {
   /** Discovered candidates ranked and capped, including pairs later excluded at admission. */
   readonly candidates: readonly MergeCandidate[]; readonly admitted: readonly MergeCandidate[]
   readonly excluded: readonly MergeExclusion[]; readonly evaluatedPairs: number
-  readonly maxCandidates: number; readonly rejected: MergeRejectedCounts
+  readonly totalPairs: number; readonly truncated: boolean
+  readonly maxCandidates: number; readonly maxPairComparisons: number; readonly rejected: MergeRejectedCounts
 }
 export interface MergeScanOptions {
   readonly maxCandidates?: number; readonly thresholds?: Partial<MergeThresholds>; readonly protectedSkillNames?: readonly string[]
+  /** Maximum unordered pairs to evaluate; omitted/non-finite = default budget (250k). */
+  readonly maxPairComparisons?: number
 }
 
 export type { CuratorCandidate, CuratorSkipReason, CuratorSkipped, CuratorScopeConfig, CuratorSkillInput, CuratorPlanInput, CuratorPlan } from './curator-types.ts'

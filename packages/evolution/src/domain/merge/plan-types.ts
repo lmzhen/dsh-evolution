@@ -48,6 +48,8 @@ export interface MergePlanMeta {
   /** Authored target support files (path + sha256); existing target support is kept unless updated. */
   mergedSupport: MergeSupportRef[]
   confidence?: number
+  /** Authoring run that produced this candidate; recorded on the applied tx for undo --run. */
+  runId?: string
 }
 
 /** Authoring result supplied to the plan builder: final target SKILL.md + support files. */

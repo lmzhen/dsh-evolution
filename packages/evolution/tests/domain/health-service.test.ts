@@ -209,13 +209,14 @@ test('probe vs facts: stamp_density/body_size/dup_heading/overlong_line read the
 
     // body_size: probe reports chars; facts report tokens/chars and the soft-line ratio.
     const deployText = f.skill.read('deploy-service')!
-    assert.deepEqual(health.probe('body_size', 'deploy-service').detail, [`body=${deployText.length} chars`])
+    assert.equal(health.probe('body_size', 'deploy-service').detail[0], `body=${deployText.length} chars`)
+    assert.match(health.probe('body_size', 'deploy-service').detail[1] ?? '', /^soft_tokens_limit=\d+ tokens$/)
     expectSignal(signals('deploy-service'), 'body_size', 'pass', `${measureText(deployText).tokens.value} tokens / ${deployText.length} chars`, { threshold: '7273 tokens', detail: 'body=0.0x' })
 
     // dup_heading: same duplicate list, old probe vs facts spellings.
     assert.deepEqual(health.probe('dup_heading', 'dup-heading').detail, ['Details x2'])
     expectSignal(signals('dup-heading'), 'dup_heading', 'over', 'Details(2)', { threshold: 'count >= 2' })
-    assert.deepEqual(health.probe('dup_heading', 'deploy-service').detail, [])
+    assert.deepEqual(health.probe('dup_heading', 'deploy-service').detail, ['dup_heading=none'])
 
     // overlong_line: 1-based line numbers of the 1501/1600-grapheme lines; the 1500 line is not over.
     const longLines = f.skill.read('long-lines')!.split('\n')
@@ -223,7 +224,7 @@ test('probe vs facts: stamp_density/body_size/dup_heading/overlong_line read the
     const line1600 = longLines.indexOf('c'.repeat(1600)) + 1
     assert.deepEqual(health.probe('overlong_line', 'long-lines').detail, [`line ${line1501}: 1501 chars`, `line ${line1600}: 1600 chars`])
     expectSignal(signals('long-lines'), 'overlong_line', 'over', `${line1501}:1501, ${line1600}:1600`, { threshold: '1500' })
-    assert.deepEqual(health.probe('overlong_line', 'deploy-service').detail, [])
+    assert.deepEqual(health.probe('overlong_line', 'deploy-service').detail, ['overlong_line=none'])
     // Astral text: the stamp gate/unit is code points in BOTH probe and facts (old probe used UTF-16 length and could disagree).
     const astral = snapshot({ name: 'astral', body: '😀'.repeat(1001), supportFiles: [] })
     assert.deepEqual(computeProbe('stamp_density', 'astral', [astral]).detail, ['stamp_density=below-min-body', 'body=1001 chars below MIN_STAMP_BODY_CHARS=2000'])
@@ -233,7 +234,7 @@ test('probe vs facts: stamp_density/body_size/dup_heading/overlong_line read the
     await addSupport(f, 'support-heavy', 'references/big.md', 'y'.repeat(100_001))
     const heavy = driftOf(health).skills.find((skill) => skill.name === 'support-heavy')!.signals
     assert.ok(heavy.find((signal) => signal.id === 'body_size')?.detail?.includes('; oversize support file(s): references/big.md(100001)'))
-    assert.equal(health.probe('body_size', 'support-heavy').detail.length, 1)
+    assert.equal(health.probe('body_size', 'support-heavy').detail.length, 2)
   } finally {
     await f.close()
   }
@@ -267,7 +268,7 @@ test('description_chars: missing → unknown, length + 160-grapheme truncated pr
     assert.deepEqual(health.probe('narrow_name', 'err-timeout').detail, ['narrow shape: error-string'])
     expectSignal(signals('err-timeout'), 'narrow_name', 'over', 'error-string', { detail: 'name=err-timeout' })
     assert.deepEqual(health.probe('narrow_name', 'pr-123').detail, ['narrow shape: pr-number'])
-    assert.deepEqual(health.probe('narrow_name', 'short-desc').detail, [])
+    assert.deepEqual(health.probe('narrow_name', 'short-desc').detail, ['narrow_name=none'])
   } finally {
     await f.close()
   }
@@ -317,7 +318,7 @@ test('pointer_missing: resolved/lexical targets (CS-09), directory rows excluded
     assert.deepEqual(computeProbe('pointer_missing', 'p', [partialUnpointed]), { signal: 'pointer_missing', target: 'p', detail: ['pointer_missing=unknown (support scan incomplete; unpointed=1 so far)', 'no body reference: references/b.md', 'support contents partially unreadable — a missing pointer is not proven'] })
     assert.equal(computeDriftSignals([partialUnpointed]).skills[0]!.signals.find((signal) => signal.id === 'pointer_missing')?.verdict, 'unknown')
     const partialAllPointed = snapshot({ name: 'p', body: 'See references/a.md and references/b.md.', supportFiles: ['references/a.md', 'references/b.md'], supportCitations: new Map(), supportCitationsComplete: false })
-    assert.deepEqual(computeProbe('pointer_missing', 'p', [partialAllPointed]), { signal: 'pointer_missing', target: 'p', detail: [] })
+    assert.deepEqual(computeProbe('pointer_missing', 'p', [partialAllPointed]), { signal: 'pointer_missing', target: 'p', detail: ['pointer_missing=unknown (support scan incomplete; no missing pointers found so far)', 'support scan incomplete — completeness not proven'] })
     assert.equal(computeDriftSignals([partialAllPointed]).skills[0]!.signals.find((signal) => signal.id === 'pointer_missing')?.verdict, 'pass')
   } finally {
     await f.close()
@@ -455,7 +456,7 @@ test('usage_observed tri-state and demand: unknown → unobserved → observed; 
 
     // Known-empty support listing → not-enumerated (probe keeps the old wording; facts say not enumerated).
     await addSkill(f, 'no-support', 'Nothing attached.')
-    assert.deepEqual(observed.probe('demand', 'no-support').detail, ['not-enumerated (support files unknown)'])
+    assert.deepEqual(observed.probe('demand', 'no-support').detail, ['support-files=empty (enumerated)'])
     expectSignal(driftOf(observed).skills.find((skill) => skill.name === 'no-support')!.signals, 'demand', 'unknown', 'not-enumerated', { detail: 'support files not enumerated' })
   } finally {
     await f.close()
@@ -712,7 +713,7 @@ test('unreadable SKILL.md: explicit unreadable row + readable:false assessment; 
     assert.deepEqual(health.probe('pointer_missing', 'broken').detail, ['pointer_missing=unknown (SKILL.md could not be read)'])
     assert.deepEqual(health.probe('citation_resolution', 'broken').detail, ['not-scanned (SKILL.md unreadable)'])
     assert.deepEqual(health.probe('description_chars', 'broken').detail, ['description=unknown (SKILL.md could not be read)'])
-    assert.deepEqual(health.probe('narrow_name', 'broken').detail, [])
+    assert.deepEqual(health.probe('narrow_name', 'broken').detail, ['narrow_name=none'])
     assert.deepEqual(health.probe('quality_low', 'broken').detail, ['quality=unknown'])
     // Demand still works: the support list and usage window are known; retirement has no age evidence for this skill.
     assert.deepEqual(health.probe('demand', 'broken').detail, ['never read: references/x.md', 'retire: no-age'])
@@ -752,7 +753,8 @@ test('catalogInvalid is flagged and the skill stays visible; a no-frontmatter sk
     const noDescText = f.skill.read('no-desc')!
     const noDesc = snap.skills.find((skill) => skill.name === 'no-desc')!
     assert.deepEqual({ body: noDesc.body, description: noDesc.description, catalogInvalid: noDesc.catalogInvalid, unreadable: snap.unreadable }, { body: noDescText, description: undefined, catalogInvalid: false, unreadable: [] })
-    assert.deepEqual(health.probe('body_size', 'no-desc').detail, [`body=${noDescText.length} chars`])
+    assert.equal(health.probe('body_size', 'no-desc').detail[0], `body=${noDescText.length} chars`)
+    assert.match(health.probe('body_size', 'no-desc').detail[1] ?? '', /^soft_tokens_limit=\d+ tokens$/)
     assert.deepEqual(health.probe('description_chars', 'no-desc').detail, ['description=missing'])
     assert.equal(report.rows.find((row) => row.name === 'no-desc')?.verdict, 'healthy')
     assert.deepEqual({ status: report.scan.status, reasons: report.scan.reasons, signalsVersion: report.signalsVersion }, { status: 'complete', reasons: [], signalsVersion: DRIFT_SIGNALS_VERSION })
@@ -862,7 +864,8 @@ test('real write path: a skill created through SkillWriteService (WritePolicy + 
     assert.deepEqual(health.snapshot().skills.map((skill) => skill.name), ['created-skill'])
     assert.deepEqual(health.snapshot().skills[0]?.supportFiles, ['references/a.md'])
     assert.deepEqual(health.probe('pointer_missing', 'created-skill').detail, [])
-    assert.deepEqual(health.probe('body_size', 'created-skill').detail, [`body=${content.length} chars`])
+    assert.equal(health.probe('body_size', 'created-skill').detail[0], `body=${content.length} chars`)
+    assert.match(health.probe('body_size', 'created-skill').detail[1] ?? '', /^soft_tokens_limit=\d+ tokens$/)
     assert.equal(health.rows()[0]?.verdict, 'healthy')
     assert.equal(health.snapshot().usageObserved, 'unknown', 'no usage row yet: the window is unknown, not zero')
 
@@ -934,6 +937,8 @@ test('rows: an over skill-level drift signal promotes a healthy lint row to warn
     const signal = report.skills.find((entry) => entry.name === 'pr-123')?.signals.find((entry) => entry.id === 'narrow_name')
     assert.equal(signal?.verdict, 'over')
     assert.equal(health.rows().find((row) => row.name === 'pr-123')?.verdict, 'warn')
+    assert.equal(report.rows.find((row) => row.name === 'pr-123')?.verdict, 'warn')
+    assert.deepEqual(report.rows, health.rows())
   } finally {
     await f.close()
   }

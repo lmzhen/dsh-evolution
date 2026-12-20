@@ -17,8 +17,25 @@ import { domainHost } from '../../src/rows/row-kit.ts'
 import { apply, type RuntimeHostWithServices } from '../../src/rows/runtime.ts'
 import { API_LIMITS, API_ROUTES } from '../../src/shared/contract.ts'
 import { EvolutionError } from '../../src/shared/errors.ts'
+import { registerEvolutionRoutes } from '../../src/platform/routes.ts'
 
 const ROOT = join(tmpdir(), 'evolution-g3-routes')
+
+test('F12 route registration rolls back the first route when the second registration fails', () => {
+  const ctx = new FakeCtx([{ options: { id: 'skills', config: {} } }], join(tmpdir(), 'f12-routes'))
+  let calls = 0
+  ctx.get = ((name: string) => {
+    if (name !== 'connection') return undefined
+    return { fetch: { register: (route: RouteDef) => {
+      calls += 1
+      if (calls === 2) throw new Error('second registration failed')
+      ctx.routes.set(route.path, route)
+      return () => { ctx.routes.delete(route.path) }
+    } } }
+  }) as FakeCtx['get']
+  assert.throws(() => registerEvolutionRoutes(ctx, { routes: [] } as never), /second registration failed/)
+  assert.equal(ctx.routes.size, 0)
+})
 interface Entry { options: { id: string; config?: Record<string, unknown> } }
 interface RouteDef { path: string; methods: readonly string[]; requestBody: string; fetch: (request: Request) => Promise<Response> }
 
@@ -39,7 +56,19 @@ class FakeCtx {
   }
   provide(name: string, value: unknown): void { this.provided.set(name, value) }
   inject(deps: string[], callback: (scope: FakeCtx) => void): void { if (deps.every((name) => this.get(name) !== undefined)) callback(this) }
-  effect(execute: () => (() => void) | void): void { const disposer = execute(); if (typeof disposer === 'function') this.disposers.push(disposer) }
+  effect(execute: () => unknown): void {
+    const before = this.disposers.length
+    try {
+      const result = execute()
+      if (typeof result === 'function') this.disposers.push(result as () => void)
+      else if (result !== null && typeof result === 'object' && Symbol.iterator in result) {
+        for (const item of result as Iterable<unknown>) if (typeof item === 'function') this.disposers.push(item as () => void)
+      }
+    } catch (error) {
+      for (const dispose of this.disposers.splice(before).reverse()) void dispose()
+      throw error
+    }
+  }
   async dispose(): Promise<void> { for (const dispose of this.disposers.reverse()) await dispose(); this.disposers.length = 0 }
 }
 
@@ -154,7 +183,7 @@ test('query ops over real G1b read models: params/doctor/diagnostics/overview/me
     const wrote = await memory.write({ target: 'memory', operations: [{ action: 'add', facts: 'alpha memory entry' }], actor: { type: 'user' }, origin: 'command' })
     assert.equal(wrote.ok, true)
 
-    // params.view: 99 rows from PARAM_CATALOG + live values; group filter; unknown group typed
+    // params.view: all 99 C2 catalog rows + live values; group filter; unknown group typed
     const paramsData = dataOf<{ params: Array<{ id: string; group: string; tier: string; source: string; value?: unknown }>; groups: string[] }>(await query(ctx, 'params.view'))
     assert.equal(paramsData.params.length, 99)
     assert.ok(paramsData.groups.includes('review') && paramsData.groups.includes('deployment'))
@@ -276,11 +305,12 @@ test('query ops over real G1b read models: params/doctor/diagnostics/overview/me
     assert.equal(errorOf(await query(ctx, 'approval.preview', { id: 'missing' })).code, 'NOT_FOUND')
 
     // skillHealth.rows: real HealthService rows via the fallback (no evolutionSkillHealth row in this fixture)
-    const health = dataOf<{ rows: Array<{ name: string; verdict: string }>; truncated: boolean; readAt: number; scan: { status: string } }>(await query(ctx, 'skillHealth.rows'))
+    const health = dataOf<{ rows: Array<{ name: string; verdict: string }>; truncated: boolean; readAt: number; scan: { status: string; unreadable: string[]; supportUnknown: string[]; supportIncomplete: string[]; truncated: boolean; reasons: string[] } }>(await query(ctx, 'skillHealth.rows'))
     assert.equal(health.rows.length, 1)
     assert.equal(health.rows[0]?.name, 'demo')
     assert.equal(health.truncated, false)
     assert.equal(health.scan.status, 'complete')
+    assert.deepEqual(health.scan, { status: 'complete', unreadable: [], supportUnknown: [], supportIncomplete: [], truncated: false, reasons: [] })
     assert.equal(typeof health.readAt, 'number')
     const limited = dataOf<{ rows: unknown[]; truncated: boolean }>(await query(ctx, 'skillHealth.rows', { limit: 1 }))
     assert.equal(limited.rows.length, 1)
@@ -364,6 +394,11 @@ test('approval flow over routes: staged undo → pending → preview → approve
     await seed(host, 'update', '---\nname: demo\ndescription: A demo skill\n---\n\n# Demo\n\nBody three.\n')
     approval.options.config = { enabled: true, stageForeground: true }
     assert.equal(errorOf(await command(ctx, 'approval.approve', { id: stagedStale.proposalId })).code, 'PROPOSAL_STALE')
+    const staleRows = dataOf<{ rows: Array<{ id: string; status: string; actions: string[] }> }>(await query(ctx, 'approval.pending', { status: 'all' }))
+    const typedStale = staleRows.rows.find((entry) => entry.id === stagedStale.proposalId)
+    assert.equal(typedStale?.status, 'stale')
+    assert.deepEqual(typedStale?.actions, [])
+    assert.equal(dataOf<{ rows: Array<{ id: string }> }>(await query(ctx, 'approval.pending')).rows.some((entry) => entry.id === stagedStale.proposalId), false, 'default pending queue excludes existing stale rows')
     const restaged = dataOf<{ status: string; proposalId?: string; restagedFrom?: string }>(await command(ctx, 'approval.restage', { id: stagedStale.proposalId }))
     assert.equal(restaged.status, 'pending')
     assert.ok(typeof restaged.proposalId === 'string' && restaged.proposalId !== stagedStale.proposalId)
@@ -385,17 +420,36 @@ test('approval flow over routes: staged undo → pending → preview → approve
     const expiredRows = dataOf<{ rows: Array<{ id: string; expired?: boolean; actions: string[] }> }>(await query(ctx, 'approval.pending'))
     const expiredRow = expiredRows.rows.find((entry) => entry.id === staged4.proposalId)
     assert.equal(expiredRow, undefined)
-    assert.equal(expiredRows.rows.length, 0)
+    assert.equal(expiredRows.rows.some((entry) => entry.id === staged4.proposalId), false)
+    // TTL is fixed when a proposal is staged: earlier TTL=0 proposals stay pending after enabling TTL.
+    assert.ok(expiredRows.rows.length > 0)
     const allExpired = dataOf<{ rows: Array<{ id: string; expired?: boolean; actions: string[] }> }>(await query(ctx, 'approval.pending', { status: 'all' }))
     const listedExpired = allExpired.rows.find((entry) => entry.id === staged4.proposalId)
     assert.equal(listedExpired?.expired, true)
-    assert.deepEqual(listedExpired?.actions, [])
+    assert.deepEqual(listedExpired?.actions, ['reject', 'cancel'])
+    const stagedCancel = dataOf<{ proposalId?: string }>(await command(ctx, 'history.undo', { name: 'demo', v: all.find((entry) => entry.action === 'update')!.version }))
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    const expiredForCancel = dataOf<{ rows: Array<{ id: string; expired?: boolean; actions: string[] }> }>(await query(ctx, 'approval.pending', { status: 'all' })).rows.find((entry) => entry.id === stagedCancel.proposalId)
+    assert.equal(expiredForCancel?.expired, true)
+    assert.deepEqual(expiredForCancel?.actions, ['reject', 'cancel'])
+    assert.equal(dataOf<{ status: string }>(await command(ctx, 'approval.cancel', { id: stagedCancel.proposalId as string })).status, 'cancelled')
+    assert.equal(dataOf<{ rows: Array<{ id: string }> }>(await query(ctx, 'approval.pending', { status: 'all' })).rows.some((entry) => entry.id === stagedCancel.proposalId), false, 'cancelled expired row leaves the all queue')
     const expiredPreview = dataOf<{ available: boolean; reason?: string; code?: string }>(await query(ctx, 'approval.preview', { id: staged4.proposalId }))
     assert.equal(expiredPreview.available, false)
     assert.equal(expiredPreview.reason, 'expired')
     assert.equal(expiredPreview.code, 'PROPOSAL_EXPIRED')
     assert.equal(errorOf(await command(ctx, 'approval.approve', { id: staged4.proposalId })).code, 'PROPOSAL_EXPIRED')
-    assert.equal(dataOf<{ rows: unknown[] }>(await query(ctx, 'approval.pending')).rows.length, 0)
+    assert.equal((dataOf<{ rows: Array<{ id: string }> }>(await query(ctx, 'approval.pending')).rows).some((entry) => entry.id === staged4.proposalId), false)
+    // Hot TTL changes do not rewrite an existing proposal's stored deadline.
+    approval.options.config = { enabled: true, stageForeground: true, pendingTtlMs: 1000 }
+    const staged5 = dataOf<{ proposalId?: string }>(await command(ctx, 'history.undo', { name: 'demo', v: all.find((entry) => entry.action === 'update')!.version }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    approval.options.config = { enabled: true, stageForeground: true, pendingTtlMs: 0 }
+    const allAfterShrink = dataOf<{ rows: Array<{ id: string; expired?: boolean; createdAt: number; expiresAt?: number }> }>(await query(ctx, 'approval.pending', { status: 'all' }))
+    const listedLong = allAfterShrink.rows.find((entry) => entry.id === staged5.proposalId)
+    assert.equal(listedLong?.expired, false)
+    assert.equal(listedLong?.expiresAt, (listedLong?.createdAt ?? 0) + 1000)
+    assert.equal(dataOf<{ rows: Array<{ id: string }> }>(await query(ctx, 'approval.pending')).rows.some((entry) => entry.id === staged5.proposalId), true)
   } finally { await teardown(ctx, dir) }
 })
 
@@ -530,10 +584,11 @@ test('G3-backed ops: SERVICE_UNAVAILABLE without services; fake services exercis
 
     // curator: view + run/pause/suppress/unsuppress delegations and typed refusals
     const curatorCalls: unknown[] = []
+    let curatorRunResult: { ok: boolean; message: string; code?: string } | undefined
     ctx.services.set('evolutionCurator', {
       status: () => ({ paused: false, runs: 2 }), scan: () => ({ staleCandidates: ['old'], archiveCandidates: ['dead'], wouldReactivate: [] }),
       suppressed: () => ({ names: ['x'], version: 1 }),
-      run: (input: unknown) => { curatorCalls.push(input); return { ok: true, message: 'ran' } },
+      run: (input: unknown) => { curatorCalls.push(input); return curatorRunResult ?? { ok: true, message: 'ran' } },
       pause: (paused: boolean) => { curatorCalls.push({ paused }); return { ok: true, message: paused ? 'paused' : 'resumed' } },
       suppress: (name: string, reason?: string) => { curatorCalls.push({ suppress: name, reason }); return name === 'bad' ? { ok: false, message: 'refused' } : { ok: true, message: 'suppressed', names: [name] } },
       unsuppress: (name: string) => ({ ok: true, message: 'unsuppressed', names: [name] }),
@@ -545,6 +600,12 @@ test('G3-backed ops: SERVICE_UNAVAILABLE without services; fake services exercis
     assert.deepEqual(curatorView.suppressed.names, ['x'])
     assert.deepEqual(dataOf<{ message: string }>(await command(ctx, 'curator.run', {})), { ok: true, message: 'ran' })
     assert.deepEqual(curatorCalls[0], { ignoreGates: true })
+    curatorRunResult = { ok: false, code: 'PLAN_INVALID', message: 'disk error' }
+    const failedRun = errorOf(await command(ctx, 'curator.run', {}))
+    assert.equal(failedRun.code, 'PLAN_INVALID')
+    assert.equal(failedRun.params?.message, 'disk error')
+    assert.equal(failedRun.params?.serviceCode, 'PLAN_INVALID')
+    curatorRunResult = undefined
     assert.equal(dataOf<{ message: string }>(await command(ctx, 'curator.pause', { paused: true })).message, 'paused')
     assert.equal(errorOf(await command(ctx, 'curator.pause', {})).code, 'BAD_REQUEST')
     assert.equal(dataOf<{ message: string }>(await command(ctx, 'curator.suppress', { name: 'demo', reason: 'r' })).message, 'suppressed')
@@ -579,11 +640,14 @@ test('G3-backed ops: SERVICE_UNAVAILABLE without services; fake services exercis
     assert.equal(reachabilityCalls, 0, 'maintenance.view reuses facts.reachability instead of rescanning')
     assert.equal(dataOf<{ message: string }>(await command(ctx, 'maintenance.run', { mode: 'facts', timeoutMs: 500 })).message, 'done')
     assert.deepEqual(maintCalls[0], { factsOnly: true, timeoutMs: 500 })
+    assert.equal(dataOf<{ message: string }>(await command(ctx, 'maintenance.run', { mode: 'run', timeoutMs: 500 })).message, 'done')
+    assert.deepEqual(maintCalls[1], { timeoutMs: 500 })
     assert.equal(dataOf<{ message: string }>(await command(ctx, 'maintenance.cancel', { runId: 'r1' })).message, 'cancelled')
     assert.equal(dataOf<{ prompt: string }>(await command(ctx, 'maintenance.handoff', { runId: 'r1' })).prompt, 'PROMPT')
     handoffMode = 'no-live'
     assert.equal(errorOf(await command(ctx, 'maintenance.handoff', { runId: 'r1' })).code, 'NO_LIVE_SESSION')
     assert.equal(errorOf(await command(ctx, 'maintenance.run', { mode: 'bogus' })).code, 'BAD_REQUEST')
+    assert.equal(errorOf(await command(ctx, 'maintenance.run', { mode: 'probe' })).code, 'BAD_REQUEST')
     // skillHealth.rows: one assessHealth call supplies both rows and scan (no second full rows pass)
     let assessCalls = 0
     let rowsCalls = 0

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { JobManager } from '../../src/jobs/manager.ts'
+import { JobManager, MemoryRunStore } from '../../src/jobs/manager.ts'
 import type { JobProposalPort, SubagentActivationHandle, SubagentActivationRequest, SubagentPort } from '../../src/jobs/types.ts'
 import { JOB_SPECS } from '../../src/jobs/specs.ts'
 import { isJobChildSession } from '../../src/jobs/active-children.ts'
 import { human } from '../vault/helpers.ts'
+import { LIMITS } from '../../src/shared/limits.ts'
 
 function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void; reject: (error: unknown) => void } {
   let resolve!: (value: T) => void
@@ -48,6 +49,25 @@ test('jobs require a live session and an available subagent port', async () => {
   await assert.rejects(() => withPort.startJob('review.deep', { extra: true }, startBase), (error: { code?: string }) => error.code === 'INVALID_INPUT')
 })
 
+test('WP5 active Jobs renew their lease while running and stop after completion', async () => {
+  class HeartbeatStore extends MemoryRunStore {
+    readonly beats: Array<[string, number]> = []
+    heartbeat(id: string, ttlMs: number): boolean { this.beats.push([id, ttlMs]); return this.get(id)?.status === 'running' }
+  }
+  const store = new HeartbeatStore()
+  const fake = fakePort()
+  const manager = new JobManager({ subagent: fake.port, store, timeoutMsOverride: 180 })
+  const handle = await manager.startJob('review.deep', { skillIds: ['demo'] }, startBase)
+  await new Promise(resolve => setTimeout(resolve, 100))
+  assert.ok(store.beats.length >= 1, 'a running Job must renew its persisted lease')
+  assert.ok(store.beats.every(([id, ttl]) => id === handle.runId && ttl === 180))
+  fake.settles[0]!.resolve({ summary: 'ok', findings: [] })
+  assert.equal((await manager.wait(handle.runId)).status, 'completed')
+  const stopped = store.beats.length
+  await new Promise(resolve => setTimeout(resolve, 80))
+  assert.equal(store.beats.length, stopped, 'finished Jobs must stop renewing')
+})
+
 test('review.deep runs, validates output, binds childSessionId and exposes result', async () => {
   const fake = fakePort({ childSessionId: 'child-1' })
   const manager = new JobManager({ subagent: fake.port })
@@ -77,6 +97,18 @@ test('invalid Job output fails the run with JOB_OUTPUT_INVALID', async () => {
   const done = await manager.wait(handle.runId)
   assert.equal(done.status, 'failed')
   assert.equal(done.error?.code, 'JOB_OUTPUT_INVALID')
+  assert.equal(done.result, undefined)
+})
+
+test('F11 Job result exceeding maxRunResultBytes fails without storing the oversized result', async () => {
+  const fake = fakePort({ childSessionId: 'child-oversized-result' })
+  const manager = new JobManager({ subagent: fake.port })
+  const handle = await manager.startJob('review.deep', { skillIds: ['demo'] }, startBase)
+  fake.settles[0]!.resolve({ summary: 'x'.repeat(LIMITS.maxRunResultBytes + 100), findings: [] })
+  const done = await manager.wait(handle.runId)
+  assert.equal(done.status, 'failed')
+  assert.equal(done.error?.code, 'JOB_OUTPUT_INVALID')
+  assert.equal(done.error?.params?.reason, 'max-run-result-bytes')
   assert.equal(done.result, undefined)
 })
 

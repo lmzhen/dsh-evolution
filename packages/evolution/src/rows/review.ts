@@ -17,9 +17,12 @@ import { HealthService } from '../domain/skills/health/health.ts'
 import { GraphService } from '../domain/skills/learning-graph.ts'
 import { ReplayService } from '../domain/skills/replay.ts'
 import { ReviewService } from '../domain/review/service.ts'
-import { REVIEW_RESULT_SUMMARY, reviewNoticeAllowed } from '../domain/review/model.ts'
+import { createAuxQueue } from '../domain/review/aux-queue.ts'
+import { TurnAccumulatorStore } from '../domain/review/turn-accumulator-store.ts'
+import { isReviewNotice } from '../domain/review/model.ts'
 import { attachToolEvents, normalizeSessionFeedEvent } from '../platform/tool-events.ts'
-import { createReviewPorts } from '../jobs/review-aux.ts'
+import { attachReviewInboxEvents } from '../platform/review-inbox.ts'
+import { createReviewPorts } from '../platform/review-aux.ts'
 import { JobManager } from '../jobs/manager.ts'
 import { createPlatformSubagentJobPort } from '../jobs/subagent-jobs.ts'
 import { runSessionJob, type SessionJobOptions } from '../jobs/session-job.ts'
@@ -78,7 +81,7 @@ export function apply(ctx: RowContext): void {
   const replay = new ReplayService(domain)
   const review = new ReviewService(domain, { health, feedback, graph, replay })
   const subagent = createPlatformSubagentJobPort((name) => ctx.get(name))
-  const jobs = subagent === undefined ? undefined : new JobManager({ subagent, ...(host.jobStore === undefined ? {} : { store: host.jobStore }) })
+  const jobs = new JobManager({ subagent, ...(host.jobStore === undefined ? {} : { store: host.jobStore }) })
   const runDeep = async (skillIds: readonly string[], opts: SessionJobOptions): Promise<{ readonly ok: true; readonly text: string } | { readonly ok: false; readonly code: string; readonly params: Record<string, unknown> }> => {
     const outcome = await runSessionJob(jobs, 'review.deep', { skillIds }, opts)
     if (!outcome.ok) return outcome
@@ -104,9 +107,11 @@ export function apply(ctx: RowContext): void {
 
   // DCR-12: consume the platform's completed-turn boundary. Inject-mode prompts are delivered via
   // the live agent and acknowledged; aux execution still needs the platform boundary/model ports.
-  const accumulators = new Map<string, TurnAccumulator>()
+  const accumulators = new TurnAccumulatorStore<TurnAccumulator>()
+  const lifecycle = new AbortController()
+  ctx.effect?.(() => () => { lifecycle.abort(); accumulators.clear() })
+  const auxQueue = createAuxQueue({ review, signal: lifecycle.signal, get: name => ctx.get(name), diagnostics: (code, detail) => host.diagnostics.record('review', { code, detail }), createPorts: createReviewPorts })
   const deliver = async (sessionId: string, turn: number, reasonKind: string, acc: TurnAccumulator): Promise<void> => {
-    if (review.isReviewRunActive(sessionId)) return
     const result = await review.turnEnd({
       sessionId,
       turn,
@@ -121,28 +126,7 @@ export function apply(ctx: RowContext): void {
     })
     const plan = result.plan
     if (plan !== null && plan.mode === 'aux') {
-      try {
-        const agents = ctx.get('agents') as ReviewAgentsLike | undefined
-        const agent = agents?.get?.(sessionId)
-        const ports = createReviewPorts(ctx.get('llm'), agent, ctx.get('tools'))
-        if (ports === undefined) {
-          host.diagnostics.record('review', { code: 'aux-review-unavailable', detail: 'NEEDS_LIVE_SESSION: platform parent boundary/model/tool ports are not mounted' })
-          return
-        }
-        const allow = new Set(['memory', 'skill_manage', 'skill_search'])
-        const run = await review.run({
-          sessionId,
-          trigger: 'cadence',
-          boundary: { sessionId, boundarySeq: 0, turn, messages: acc.messages, toolAllow: ports.toolsCatalog.map((tool) => tool.name).filter((name) => allow.has(name)) },
-          ports,
-        })
-        if (!run.ok) { const failed = run as { code?: string; detail?: string }; host.diagnostics.record('review', { code: 'aux-review-failed', detail: `${failed.code ?? 'ERROR'}: ${failed.detail ?? ''}` }) }
-        const settings = review.settings()
-        if ('execution' in run && reviewNoticeAllowed(settings.reviewNotice, run.status)) {
-            const message = { id: crypto.randomUUID(), role: 'user', content: [{ type: 'text', text: `self-improvement review finished (${run.kind}): ${run.status}.` }], source: { kind: 'evolution-review', form: 'notice', summary: REVIEW_RESULT_SUMMARY } }
-            try { const followup = (agent as { followup?: (message: unknown) => void } | undefined)?.followup; if (settings.reviewWakeInject && typeof followup === 'function') followup(message); else agent?.inject?.(message) } catch { /* advisory */ }
-        }
-      } catch { /* advisory */ }
+      await auxQueue.push(sessionId, plan, turn, acc.messages)
       return
     }
     if (plan === null || plan.mode !== 'inject') return
@@ -175,14 +159,17 @@ export function apply(ctx: RowContext): void {
       if (ev === null) return
       const { kind, data } = ev
       if (kind === 'turn-start') {
+        const agents = ctx.get('agents') as ReviewAgentsLike | undefined
+        if (typeof agents?.get === 'function') review.sweepDeadSessions(id => id === sessionId || agents.get!(id) !== undefined)
         accumulators.set(sessionId, emptyTurn(typeof data?.turn === 'number' ? data.turn : 0))
         return
       }
       if (kind === 'user-message') {
         const acc = accumulators.get(sessionId) ?? emptyTurn(0)
         const source = recordOf(data?.source)
-        if (source?.kind === 'evolution-review' && source?.form === 'notice' && typeof data?.id === 'string') {
-          void review.noticeEvent(sessionId, { kind: 'claimed', message: { id: data.id, source: { kind: 'evolution-review', form: 'notice' } }, turn: acc.turn }).catch(() => {})
+        const notice = typeof data?.id === 'string' ? { id: data.id, source: { kind: 'evolution-review', form: 'notice', ...(typeof source?.summary === 'string' ? { summary: source.summary } : {}) } } : null
+        if (notice !== null && isReviewNotice(notice)) {
+          void review.noticeEvent(sessionId, { kind: 'claimed', message: notice, turn: acc.turn }).catch(() => {})
           return
         }
         acc.userChars += messageTextChars(data)
@@ -199,13 +186,14 @@ export function apply(ctx: RowContext): void {
       }
       if (kind === 'tool-call') {
         const acc = accumulators.get(sessionId) ?? emptyTurn(0)
-        acc.toolCalls += 1
+        acc.toolCalls += 1; acc.messages.push({ role: 'tool-call', name: data?.name, id: data?.id ?? data?.callId, arguments: data?.arguments ?? data?.input ?? data?.args })
         const toolName = data?.name
         if (toolName === 'memory') acc.memorySignal = true
         if (toolName === 'skill_manage' || toolName === 'skill') acc.skillSignal = true
         accumulators.set(sessionId, acc)
         return
       }
+      if (kind === 'tool-result') { const acc = accumulators.get(sessionId) ?? emptyTurn(0); acc.messages.push({ role: 'tool-result', data }); accumulators.set(sessionId, acc); return }
       if (kind !== 'turn-end') return
       const acc = accumulators.get(sessionId) ?? emptyTurn(0)
       accumulators.delete(sessionId)
@@ -224,4 +212,5 @@ export function apply(ctx: RowContext): void {
   attachToolEvents(ctx as unknown as Parameters<typeof attachToolEvents>[0], {
     handleEvent: (session, event) => listener(session, event),
   })
+  attachReviewInboxEvents(ctx as never, (sessionId, event) => { void review.noticeEvent(sessionId, event).catch(() => {}) })
 }

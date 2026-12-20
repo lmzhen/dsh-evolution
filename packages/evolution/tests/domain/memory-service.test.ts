@@ -61,6 +61,21 @@ test('memory-service: add/read/file/event, noop duplicate, replace needs model e
   }
 })
 
+test('WP3 memory addDatePrefix uses the local calendar date rather than the UTC ISO date', async () => {
+  const f = await makeFixture({ tag: 'memory-local-date' })
+  try {
+    const stamp = new Date(2026, 0, 2, 1, 30, 0).getTime()
+    const config = { get<T>(key: string): T { return (key === 'memory.addDatePrefix' ? true : f.host.config.get<T>(key)) as T } }
+    const svc = new MemoryService(f.host.home as never, { config, now: () => stamp })
+    const built = svc.buildPlan({ target: 'memory', operations: [{ action: 'add', facts: 'dated fact' }], actor: USER })
+    const local = new Date(stamp)
+    const pad = (n: number): string => String(n).padStart(2, '0')
+    const expected = `## ${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())}\n`
+    assert.ok(built.nextContent.startsWith(expected), built.nextContent)
+    assert.ok(built.nextContent.includes('dated fact'))
+  } finally { await f.close() }
+})
+
 test('memory renderContext: format/evidence/threat filter/withheld/external/oversized/inactive preset', async () => {
   const f = await makeFixture({ config: { 'memory.memoryChars': 50, 'memory.userChars': 50 } })
   try {
@@ -96,6 +111,17 @@ test('memory renderContext: format/evidence/threat filter/withheld/external/over
     const withheld = await svc.renderContextNow({ actor: actorC })
     assert.ok(withheld.includes('entries withheld by the security scan; none injected'))
     assert.ok(!withheld.includes('Ignore all previous'))
+    // Over-limit canonical content is injected in full, so it records evidence for the exact displayed hash;
+    // the model can then use the shrink-only remove recovery path after the budget was lowered.
+    const actorOver = { type: 'session' as const, id: 'render-over-limit' }
+    const overFact = 'a'.repeat(60)
+    await rawWrite(f, 'memory/MEMORY.md', `${overFact}\n`)
+    assert.equal(svc.read('memory').state, 'over-limit')
+    const overText = await svc.renderContextNow({ actor: actorOver })
+    assert.ok(overText.includes(overFact))
+    assert.equal(f.host.home.evidence.get(actorOver, memoryResource('MEMORY.md'))?.hash, svc.read('memory').hash)
+    const recovered = await svc.write({ actor: actorOver, target: 'memory', operations: [{ action: 'remove', old_text: overFact }] })
+    assert.equal(recovered.ok, true)
     // Oversized (above the byte guard) -> explicit skipped line; not read/injected; no evidence.
     const actorD = { type: 'session' as const, id: 'session-render-d' }
     await rawWrite(f, 'memory/MEMORY.md', 'x'.repeat(200_000))

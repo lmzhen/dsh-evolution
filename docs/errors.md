@@ -51,12 +51,12 @@ class EvolutionError extends Error {
 
 要点：`READ_REQUIRED` 是“未读当前版本就覆盖/修改/删除”；`STALE` 是“读后版本已变（CAS/基线变化）”；`PROTECTED` 是保护/pin/内置/保护未知；`APPROVAL_REQUIRED` 出现在需要人审但绕过审批的路径；`PLAN_TOO_LARGE` 对应计划 16 MiB 上限；单内容 8 MiB 上限在 `BUDGET_EXCEEDED`/`PLAN_INVALID` 语义中；`META_TOO_LARGE` 为单值 256 KiB。
 
-### 技能、提取、记忆与反馈（20）
+### 技能、提取、记忆与反馈（19）
 
-`SKILL_NOT_FOUND`、`SKILL_ALREADY_EXISTS`、`SKILL_NAME_MISMATCH`、`SKILL_EDIT_NOT_FOUND`、`SKILL_AMBIGUOUS_EDIT`、`SKILL_INVALID`、`SKILL_CONFIRM_DECLINED`、`SKILL_CONFIRM_TIMED_OUT`、`EXTRACT_OWNER_GAP`、`EXTRACT_TARGET_MISSING`、`EXTRACT_EXTERNAL_UNSAFE`、`SUPPORT_CHANGED`、`ARCHIVE_MISSING`、`MEMORY_DRIFT`、`MEMORY_OVERSIZE`、`MEMORY_LIMIT`、`MEMORY_NOTE_TOO_LONG`、`MEMORY_UNAVAILABLE`、`MEMORY_PROVIDER_UNAVAILABLE`、`FEEDBACK_UNAVAILABLE`。
+`SKILL_NOT_FOUND`、`SKILL_ALREADY_EXISTS`、`SKILL_NAME_MISMATCH`、`SKILL_EDIT_NOT_FOUND`、`SKILL_AMBIGUOUS_EDIT`、`SKILL_INVALID`、`SKILL_CONFIRM_DECLINED`、`SKILL_CONFIRM_TIMED_OUT`、`EXTRACT_OWNER_GAP`、`EXTRACT_TARGET_MISSING`、`SUPPORT_CHANGED`、`ARCHIVE_MISSING`、`MEMORY_DRIFT`、`MEMORY_OVERSIZE`、`MEMORY_LIMIT`、`MEMORY_NOTE_TOO_LONG`、`MEMORY_UNAVAILABLE`、`MEMORY_PROVIDER_UNAVAILABLE`、`FEEDBACK_UNAVAILABLE`。
 
 - `SUPPORT_CHANGED`：支撑文件基线变化/不可读；`ARCHIVE_MISSING`：要恢复的归档不存在；`MEMORY_DRIFT`：记忆文件与 DB 权威不一致且无法自动归并；`MEMORY_OVERSIZE`：单条/文件超限；`MEMORY_LIMIT`：预算/长度限制；`MEMORY_NOTE_TOO_LONG`：反馈 note 超过 20 字符。
-- `EXTRACT_*`：owner 覆盖不足、目标技能缺失/不可写、外部引用不安全。
+- `EXTRACT_*`：owner 覆盖不足、目标技能缺失/不可写（外部引用仅产生 `external-support-not-copied:` warning，不复制）。
 
 ### 合并目标策略（6）
 
@@ -130,7 +130,6 @@ class EvolutionError extends Error {
 | `SKILL_CONFIRM_TIMED_OUT` | `skillWriteConfirm=timeout` 等确认超时 |
 | `EXTRACT_OWNER_GAP` | extract 目标 owner 未覆盖被移动章节（可用 `owner_covers` 覆盖） |
 | `EXTRACT_TARGET_MISSING` | extract 的目标 owner 不存在/不可写 |
-| `EXTRACT_EXTERNAL_UNSAFE` | extract 涉及的外部引用/路径不安全 |
 | `SUPPORT_CHANGED` | 支撑文件基线变化/不可读/越界 |
 | `ARCHIVE_MISSING` | 要恢复的归档不存在 |
 | `MEMORY_DRIFT` | 记忆文件与 DB 权威不一致且无法自动归并 |
@@ -213,9 +212,9 @@ class EvolutionError extends Error {
 | E-301 | `SERVICE_UNAVAILABLE` | approval 服务/行不可用 |
 | E-302 | `SERVICE_UNAVAILABLE` | curator 服务/行不可用 |
 | E-303 | `SERVICE_UNAVAILABLE` | replay/分析器不可用 |
-| E-304 | `NOT_SUPPORTED` | 旧 approval release/restage lease 已删除；`approval.release` 退役，`approval.restage` 已重做为 history/skill-write 重新提案 op（旧 lease 错误不再产生） |
+| E-304 | `REMOVED` | 旧 approval release/restage lease 已删除；`approval.release` 退役，`approval.restage` 已重做为 history/skill-write 重新提案 op（旧 lease 错误不再产生，1.0 不再发射 NOT_SUPPORTED） |
 | E-305 | `SESSION_REQUIRED` | 无 live session/agent（模型任务也见 `NO_LIVE_SESSION`） |
-| E-306 | `NOT_RESTAGEABLE` | 旧 restage 重放语义已按 DCR-12 退役，不再产生 |
+| E-306 | `REMOVED` | 旧 restage 重放语义已按 DCR-12 退役；用 proposal decide/restage 替代，1.0 不再发射 NOT_RESTAGEABLE |
 | E-307 | `SERVICE_UNAVAILABLE` | 设置/configForms 不可用 |
 | E-308 | `UNKNOWN_GROUP` | 未知 `/evolution params` 分组 |
 | E-309、E-310、E-313、E-314、E-317、E-318、E-319、E-320、E-321、E-322、E-326 | `REMOVED` | 旧命令面错误，1.0 无对应 |

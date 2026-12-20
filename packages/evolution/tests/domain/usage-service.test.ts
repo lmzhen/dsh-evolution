@@ -282,7 +282,7 @@ test('UsageService reads: all-over-legacy fallback, bad meta baseline, aggregate
   }
 })
 
-test('usage.bump writes: create/view/support/patch/use/archive/restore, batch, legacy merge, CAS retry, disabled, sessionScoped', async () => {
+test('usage.bump writes: create/view/support/patch/archive/restore, batch, legacy merge, CAS retry, disabled, sessionScoped', async () => {
   const f = await makeFixture()
   try {
     const svc = new UsageService(f.host)

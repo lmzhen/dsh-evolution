@@ -40,8 +40,8 @@ const EXPECTED_ANCHORS = 24
 /* ----------------------- 14 behaviour/invariant anchors ----------------------- */
 /** Each: mutate `file` (under packages/evolution/), run `spec` with `pattern`; the test must turn red. */
 const BEHAVIOR_ANCHORS = [
-  { id: 'platform.own-pid-lock', invariant: 'own-PID stale lock is repaired only for own PID; other/malformed/absent are never removed', file: 'src/platform/lock.ts', spec: 'tests/platform/lock.test.ts', pattern: 'own-PID residual is repaired',
-    find: "      const expected = `${pid}\\n`", replace: "      const expected = ''" },
+  { id: 'platform.with-lock-busy', invariant: 'the Node IO lock port maps FILE_LOCK_TIMEOUT to typed HOME_BUSY', file: 'src/platform/node-io.ts', spec: 'tests/vault/locking.test.ts', pattern: 'cross-process lock contention maps to HOME_BUSY',
+    find: "if ((error as { code?: string }).code === 'FILE_LOCK_TIMEOUT') {", replace: "if ((error as { code?: string }).code === 'NEVER_MATCH') {" },
   { id: 'policy.read-evidence-stale', invariant: 'read evidence gate: READ_REQUIRED / STALE / PLAN_INVALID (stale evidence never admitted)', file: 'src/domain/policy/read-ledger.ts', spec: 'tests/domain/policy.test.ts', pattern: 'evidence gate READ_REQUIRED',
     find: "  if (ev.hash !== currentHash) throw new EvolutionError('STALE', { resource, expected: ev.hash, actual: currentHash })", replace: "  if (false && ev.hash !== currentHash) throw new EvolutionError('STALE', { resource, expected: ev.hash, actual: currentHash })" },
   { id: 'policy.protection-bundled', invariant: 'bundled/hub-installed skills reject every writer; protection is fail-closed', file: 'src/change/authorizer.ts', spec: 'tests/domain/protection-write-path.test.ts', pattern: 'protection matrix is enforced on real VaultHome write paths',
@@ -79,7 +79,7 @@ const GATE_ANCHORS = [
   { id: 'gate.f4-policy-leaf', invariant: 'F4: domain/policy/** is a pure leaf (no skills/kernel values)', gate: 'structure', codes: ['POLICY_LEAF_IMPORT'],
     mutation: { kind: 'add', path: 'packages/evolution/src/domain/policy/leaf-mutation.ts', content: "import { parseSkillDoc } from '../skills/skill-doc.ts'\nexport const p = parseSkillDoc\n" } },
   { id: 'gate.structure-import-matrix', invariant: 'G02 import matrix: domain may not import platform', gate: 'structure', codes: ['IMPORT_EDGE'],
-    mutation: { kind: 'add', path: 'packages/evolution/src/domain/skills/platform-mutation.ts', content: "import { createPlatformLockPort } from '../../platform/lock.ts'\nexport const l = createPlatformLockPort\n" } },
+    mutation: { kind: 'add', path: 'packages/evolution/src/domain/skills/platform-mutation.ts', content: "import { createNodeIo } from '../../platform/node-io.ts'\nexport const l = createNodeIo\n" } },
   { id: 'gate.f2-fn-over-100', invariant: 'F2: TS-AST function budget catches an object-property arrow >100 lines (lexical fallback missed it)', gate: 'budget', codes: ['FN_OVER_100'],
     mutation: { kind: 'add', path: 'packages/evolution/src/domain/skills/fn-mutation.ts', content: `export const handlers = {\n  big: (): number => {\n${Array.from({ length: 130 }, (_, i) => `    let v${i} = ${i}`).join('\n')}\n    return 0\n  },\n}\n` } },
   { id: 'gate.file-over-600', invariant: 'G01 single handwritten file budget (>600 non-empty lines is red)', gate: 'budget', codes: ['FILE_OVER_600'],

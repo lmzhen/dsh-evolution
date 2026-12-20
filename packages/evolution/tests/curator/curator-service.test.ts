@@ -112,8 +112,8 @@ test('run: first auto pass only seeds the clock; ignoreGates archives the determ
     const state = curator.status()
     assert.equal(state.lastSummary, 'first-run-deferred')
     assert.equal(state.paused, false)
-    const ran = await curator.run({ ignoreGates: true })
-    assert.equal(ran.ok, true)
+  const ran = await curator.run({ ignoreGates: true })
+  assert.equal(ran.ok, true)
     assert.equal(ran.skipped, undefined)
     assert.deepEqual(ran.archived.map((entry) => entry.name), ['old-archive'])
     const entry = ran.archived[0]!
@@ -514,4 +514,32 @@ test('legacy feedback fold (34 G2-4b): a migrated legacy feedback event feeds th
   } finally {
     await f.close()
   }
+})
+
+test('WP8 concurrent pause during a curator report write is preserved by merged CAS retry', async () => {
+  const f = await makeFixture()
+  try {
+    f.setNow(BASE)
+    await seedSkill(f, 'fresh-skill')
+    let entered!: () => void
+    let release!: () => void
+    const enteredP = new Promise<void>((resolve) => { entered = resolve })
+    const releaseP = new Promise<void>((resolve) => { release = resolve })
+    const original = f.host.home.state.bind(f.host.home)
+    ;(f.host.home as unknown as { state: (input: { kind?: string; artifacts?: unknown[] }) => Promise<unknown> }).state = async (input) => {
+      if (input.kind === 'curator.state' && Array.isArray(input.artifacts) && input.artifacts.length > 0) { entered(); await releaseP }
+      return original(input as never)
+    }
+    const svc = curatorOf(f)
+    const running = svc.run({ ignoreGates: true })
+    await enteredP
+    const paused = await svc.pause(true)
+    assert.equal(paused.ok, true)
+    release()
+    const ran = await running
+    assert.equal(ran.ok, true)
+    const status = svc.status()
+    assert.equal(status.paused, true, 'report CAS retry must not overwrite concurrent pause(true)')
+    assert.equal(status.reportRunId, (ran as { runId?: string }).runId, 'pause retry must not clobber the latest report pointer')
+  } finally { await f.close() }
 })

@@ -8,11 +8,17 @@ const RUN_STATUSES = new Set<RunStatus>(['running', 'completed', 'failed', 'abor
 
 function fromRecord(record: import('../shared/model.ts').RunRecord): JobRun | null {
   if (!JOB_NAMES.has(record.kind as JobName)) return null
-  if (!RUN_STATUSES.has(record.status as RunStatus)) return null
+  // A Job row reaped by VaultRunService (takeoverExpired/claim marks it `interrupted`) is still a terminal Job run:
+  // expose it as failed JOB_INTERRUPTED instead of making the row invisible to wait/list/get.
+  const interrupted = record.status === 'interrupted'
+  if (!interrupted && !RUN_STATUSES.has(record.status as RunStatus)) return null
   if (record.origin === undefined || record.sessionId === undefined || record.timeoutAt === undefined) return null
   if (record.trigger !== 'session-command') return null
+  const error: JobRun['error'] = interrupted
+    ? { code: 'JOB_INTERRUPTED', params: { kind: record.kind, reason: 'lease-expired' } }
+    : record.error === undefined ? undefined : record.error as NonNullable<JobRun['error']>
   return {
-    id: record.id, kind: record.kind as JobName, status: record.status as RunStatus,
+    id: record.id, kind: record.kind as JobName, status: interrupted ? 'failed' : record.status as RunStatus,
     actor: record.actor, origin: record.origin as Origin, trigger: 'session-command',
     sessionId: record.sessionId,
     ...(record.childSessionId === undefined ? {} : { childSessionId: record.childSessionId }),
@@ -21,7 +27,7 @@ function fromRecord(record: import('../shared/model.ts').RunRecord): JobRun | nu
     ...(record.proposalIds === undefined ? {} : { proposalIds: record.proposalIds }),
     createdAt: record.createdAt, timeoutAt: record.timeoutAt,
     ...(record.finishedAt === undefined ? {} : { finishedAt: record.finishedAt }),
-    ...(record.error === undefined ? {} : { error: record.error as NonNullable<JobRun['error']> }),
+    ...(error === undefined ? {} : { error }),
   }
 }
 
@@ -47,10 +53,30 @@ export class VaultRunStore implements RunStore {
 
   insert(run: JobRun): void { this.vault.db.insertRun(toRecord(run)) }
 
-  update(id: string, patch: Partial<JobRun>): void {
-    const current = this.get(id)
-    if (current === null) throw new EvolutionError('NOT_FOUND', { runId: id })
-    this.vault.db.updateRun(id, toRecord({ ...current, ...patch }))
+  /**
+   * Guarded lifecycle update: only a still-running row can be patched, and the read-check-write is one IMMEDIATE transaction.
+   * A row already made terminal elsewhere (finish/reaper) is never rewritten (returns false); SQLite's write lock serializes
+   * this against other connections' claim/finish/takeoverExpired transactions, so a late Job finish cannot overwrite `interrupted`.
+   */
+  update(id: string, patch: Partial<JobRun>): boolean {
+    return this.vault.db.runTransaction(() => {
+      const record = this.vault.db.getRun(id)
+      if (record === null) return false
+      const current = fromRecord(record)
+      if (current === null || current.status !== 'running') return false
+      this.vault.db.updateRun(id, toRecord({ ...current, ...patch }))
+      return true
+    })
+  }
+
+  /**
+   * Renew the lease with one conditional UPDATE: it never rewrites status/result from a stale row snapshot, and SQLite's
+   * write lock serializes it against another connection's finish/takeoverExpired (a terminal row no longer matches).
+   */
+  heartbeat(id: string, ttlMs: number): boolean {
+    if (!Number.isFinite(ttlMs) || ttlMs <= 0) throw new EvolutionError('INVALID_INPUT', { reason: 'run-ttl' })
+    const result = this.vault.db.db.prepare("UPDATE runs SET timeout_at = ? WHERE id = ? AND status = 'running'").run(this.vault.io.now() + Math.floor(ttlMs), id)
+    return result.changes > 0
   }
 
   get(id: string): JobRun | null {

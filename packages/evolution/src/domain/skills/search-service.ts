@@ -158,13 +158,13 @@ function searchEngine(engine: MiniSearch<SearchDocument>, query: SkillSearchQuer
   const terms = searchTerms(query.query)
   if (terms.length === 0) return { results: [], truncated: false }
   let fallback = false
-  let hits = engine.search(query.query, { combineWith: 'AND' })
-  if (hits.length === 0 && terms.length > 1) {
-    const relaxed = engine.search(query.query, { combineWith: 'OR' })
+  const visible = (hits: SearchResult[]): SearchResult[] => allowed === undefined ? hits : hits.filter((hit) => allowed.has(String(hit.id)))
+  let filtered = visible(engine.search(query.query, { combineWith: 'AND' }))
+  if (filtered.length === 0 && terms.length > 1) {
+    const relaxed = visible(engine.search(query.query, { combineWith: 'OR' }))
     fallback = relaxed.length > 0
-    hits = relaxed
+    filtered = relaxed
   }
-  const filtered = allowed === undefined ? hits : hits.filter((hit) => allowed.has(String(hit.id)))
   return {
     results: filtered.slice(0, limit).map(toHit),
     truncated: filtered.length > limit,
@@ -190,7 +190,7 @@ export class SkillSearchService {
    * cwd → degraded hint; query > 512 chars → degraded hint; index read/build
    * failure → degraded hint (never a silent empty); otherwise results in old shape.
    * @param query - query text + optional limit (default 3, clamped 1–20).
-   * @param options - cwd/scopeKey view, optional explicit allow list/policy layers.
+   * @param options - cwd view, optional explicit allow list/policy layers.
    * @returns old-shape result `{results, truncated, fallback?, stale?, degraded?, hint?}`.
    */
   async search(query: SkillSearchQuery, options: SkillSearchRequestOptions = {}): Promise<SkillSearchResult> {
