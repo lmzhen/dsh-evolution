@@ -161,7 +161,7 @@ function main() {
     out.name = releaseNames.get(sourceBase)
     out.version = args.version
     out.engines = { ...(out.engines ?? {}), dsh: platformLine.version }
-    for (const section of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
+    for (const section of ['dependencies', 'peerDependencies', 'optionalDependencies', 'devDependencies']) {
       const table = out[section]
       if (table === undefined) continue
       const next = {}
