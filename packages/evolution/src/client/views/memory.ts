@@ -148,10 +148,7 @@ function MemoryPane(props: { readonly face: ViewFace; readonly kind: MemoryKind 
     { label: t('memory.file'), value: createElement('code', { className: 'evo-code' }, data.path) },
     {
       label: t('memory.state.label'),
-      value: createElement('span', { className: 'evo-inline' },
-        createElement(Badge, { tone: stateTone(data.state) }, stateLabel(face.lang, data.state)),
-        over && limit !== undefined && used > limit ? createElement('span', { className: 'evo-muted evo-small' }, t('memory.budget.over', { n: used - limit })) : null,
-      ),
+      value: createElement(Badge, { tone: stateTone(data.state) }, stateLabel(face.lang, data.state)),
     },
     { label: t('memory.budget'), value: budgetText },
     tokenMode

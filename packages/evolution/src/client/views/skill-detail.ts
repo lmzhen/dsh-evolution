@@ -235,7 +235,16 @@ function DetailFacts(props: { readonly face: ViewFace; readonly detail: SkillDet
   const descriptionRef = useRef<HTMLParagraphElement | null>(null)
   useEffect(() => {
     const element = descriptionRef.current
-    if (!descriptionExpanded && element !== null && element.scrollHeight > element.clientHeight + 1) setDescriptionClamped(true)
+    if (element === null || descriptionExpanded) return
+    const measure = (): void => {
+      const clamped = element.scrollHeight > element.clientHeight + 1
+      setDescriptionClamped(previous => (previous === clamped ? previous : clamped))
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => { observer.disconnect() }
   }, [descriptionExpanded, detail.description])
   const badges: ReactNode[] = []
   if (detail.pinned) badges.push(createElement(Badge, { key: 'pin', tone: 'info' }, t('skills.pinned')))
@@ -247,10 +256,12 @@ function DetailFacts(props: { readonly face: ViewFace; readonly detail: SkillDet
   return createElement('div', null,
     detail.description === ''
       ? null
-      : createElement('div', null,
+      : createElement('div', { className: 'evo-detail' },
         createElement('p', { ref: descriptionRef, className: 'evo-skill-desc' + (descriptionExpanded ? ' evo-skill-desc--expanded' : '') }, detail.description),
         descriptionClamped
-          ? createElement('button', { type: 'button', className: 'evo-btn evo-btn-small', 'aria-expanded': descriptionExpanded ? 'true' : 'false', onClick: () => { setDescriptionExpanded(!descriptionExpanded) } }, t(descriptionExpanded ? 'common.hide' : 'skills.description.showAll'))
+          ? createElement('div', { className: 'evo-inline' },
+            createElement('button', { type: 'button', className: 'evo-btn evo-btn-small', 'aria-expanded': descriptionExpanded ? 'true' : 'false', onClick: () => { setDescriptionExpanded(!descriptionExpanded) } }, t(descriptionExpanded ? 'common.hide' : 'skills.description.showAll')),
+          )
           : null,
       ),
     detail.whenToUse === undefined || detail.whenToUse === '' ? null : createElement('p', { className: 'evo-muted evo-small' }, detail.whenToUse),
@@ -326,7 +337,7 @@ export function SkillDetail(props: SkillDetailProps): ReactNode {
     createElement('h3', { className: 'evo-detail-title' }, name),
     action.notice === null ? null : createElement(NoticeLine, { notice: action.notice, t }),
     resource?.lastFailure === undefined ? null : createElement(FailureBlock, { t, lang: face.lang, failure: resource.lastFailure, onRetry: refresh }),
-    createElement(DetailFacts, { face, detail, row: props.row ?? toSkillRow({ name, versions: 0, description: detail.description, managed: detail.managed, protectedBy: detail.protectedBy, protectionUnknown: detail.protectionUnknown, lastAt: null, pinned: detail.pinned }) }),
+      createElement(DetailFacts, { key: detail.description, face, detail, row: props.row ?? toSkillRow({ name, versions: 0, description: detail.description, managed: detail.managed, protectedBy: detail.protectedBy, protectionUnknown: detail.protectionUnknown, lastAt: null, pinned: detail.pinned }) }),
     createElement('div', { className: 'evo-row-actions' },
       createElement('button', { type: 'button', className: 'evo-btn', disabled: action.busy !== null, onClick: pin }, action.busy === 'pin' || action.busy === 'unpin' ? t('common.loading') : t(pinned ? 'skills.unpin' : 'skills.pin')),
       archived

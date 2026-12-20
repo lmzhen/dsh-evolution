@@ -58,4 +58,4 @@ The user explicitly authorized the final patch release as **0.72.1** through the
 2. Produce a visual delta ledger with screenshot coordinates and owning source hunks; separate appearance drift from required truth-state changes.
 3. Implement minimal restoration on current code, without reverting backend correctness or weakening tests. Update tests only where they asserted the new presentation; keep assertions for its corrected meaning.
 4. Rebuild and rerun unit tests, budget, structure/contracts, and real browser captures for both forms/themes relevant to the affected profile.
-5. Present old / current / restored screenshots and remaining unavoidable deltas for explicit acceptance. Do not publish until approved.
+5. Present old / current / restored screenshots and remaining unavoidable deltas for explicit acceptance. The user has already recorded explicit release authorization for the final patch **0.72.1** (above); the visual acceptance and verification record is [ACCEPTANCE.md](ACCEPTANCE.md). No later version or vibe tag is authorized.

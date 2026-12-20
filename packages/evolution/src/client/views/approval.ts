@@ -89,8 +89,8 @@ function RowFacts(props: { readonly face: ViewFace; readonly row: ApprovalRow })
   return createElement('div', { className: 'evo-row-facts' }, ...facts)
 }
 
-function RowActions(props: RowItemProps & { readonly stale: boolean }): ReactNode {
-  const { face, row, busyAction, armed, stale } = props
+function RowActions(props: RowItemProps & { readonly stale: boolean; readonly expired: boolean }): ReactNode {
+  const { face, row, busyAction, armed, stale, expired } = props
   const { t } = face
   const { controls } = approvalPresentation(row, stale)
   const busy = busyAction !== null
@@ -114,7 +114,10 @@ function RowActions(props: RowItemProps & { readonly stale: boolean }): ReactNod
     buttons.push(createElement('button', { key: 'cancel', type: 'button', className: 'evo-btn', disabled: busy, onClick: props.onCancel }, busyAction === 'cancel' ? t('approval.cancelling') : t('approval.cancel')))
   }
   if (controls.includes('preview')) buttons.push(createElement('button', { key: 'preview', type: 'button', className: 'evo-btn', onClick: props.onTogglePreview }, props.open ? t('approvalPreviewClose') : t('approvalPreview')))
-  return createElement('div', { className: 'evo-row-actions' }, ...buttons)
+  return createElement('div', { className: 'evo-row-actions' },
+    expired ? createElement('span', { key: 'expired', className: 'evo-muted evo-small' }, t('approval.expiredHint')) : null,
+    ...buttons,
+  )
 }
 
 function ApprovalRowItem(props: RowItemProps): ReactNode {
@@ -135,10 +138,9 @@ function ApprovalRowItem(props: RowItemProps): ReactNode {
         createElement('p', { className: 'evo-small' }, row.summary),
       )
       : null,
-    presentation.expired ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('approval.expiredHint')) : null,
     presentation.notApplicable ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('approval.notApplicable')) : null,
     presentation.stale ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('approvalStale') + ' ' + t('approval.staleHint')) : null,
-    createElement(RowActions, { ...props, stale: presentation.stale }),
+    createElement(RowActions, { ...props, stale: presentation.stale, expired: presentation.expired }),
     open ? createElement(PreviewPanel, { face, id: row.id }) : null,
   )
 }

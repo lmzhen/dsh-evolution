@@ -16,6 +16,7 @@ import { localizeHealthDetail } from '../localize-server.ts'
 import { translate, type MessageKey } from '../i18n/index.ts'
 import { useAction, useResource, useSeat } from '../ui/hooks.ts'
 import { Badge, Card, FailureBlock, NoticeLine, Spinner, ViewHead, humanizeKey, statusTone, statusWord, tryKey } from '../ui/primitives.ts'
+import { maintenanceRunNotice } from '../view-feedback.ts'
 
 const PROBE_SIGNALS: readonly string[] = ['dedup_group', 'prefix_cluster', 'usage_observed', 'stamp_density', 'body_size', 'dup_heading', 'overlong_line', 'pointer_missing', 'citation_resolution', 'demand', 'narrow_name', 'description_chars', 'quality_low']
 
@@ -74,10 +75,7 @@ function ReportCard(props: { readonly face: ViewFace; readonly report: Maintenan
     report.noIssues
       ? createElement('p', { className: 'evo-ok-line' }, t('maintenance.report.noIssues'))
       : issues === 0
-        ? createElement('div', { className: 'evo-view-body' },
-          createElement('p', { className: 'evo-notice evo-notice-warn' }, t('maintenance.reachability.partial')),
-          report.noIssuesReason === undefined ? null : createElement('p', { className: 'evo-muted evo-small' }, report.noIssuesReason),
-        )
+        ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('maintenance.report.incomplete'))
       : createElement('div', { className: 'evo-view-body' },
         createElement('h4', { className: 'evo-subtitle' }, t('maintenance.issues.title')),
         report.failed.length === 0 ? null : createElement('div', null,
@@ -196,15 +194,9 @@ export function MaintenanceView(props: { readonly face: ViewFace }): ReactNode {
   const busyRefresh = resource?.refreshing === true
   const run = (mode: 'run' | 'facts'): void => {
     void action.run(mode, () => face.api.command('maintenance.run', { mode }), (data) => {
-      const record = (data ?? {}) as { ok?: unknown; skipped?: unknown; code?: unknown }
-      const skipped = typeof record.skipped === 'string' ? record.skipped : undefined
-      if (record.ok === false || skipped !== undefined) {
-        const reason = skipped ?? (typeof record.code === 'string' ? record.code : 'failed')
-        action.setNotice({ tone: 'error', text: `${t('approval.action.failed')} (${reason})` })
-        return
-      }
-      action.setNotice({ tone: 'ok', text: t(mode === 'facts' ? 'maintenance.done.facts' : 'maintenance.done.report') })
-      face.store.invalidate(['maintenance.', 'overview'])
+      const notice = maintenanceRunNotice(face, data, mode)
+      action.setNotice({ tone: notice.tone, text: notice.text })
+      if (notice.invalidate) face.store.invalidate(['maintenance.', 'overview'])
     })
   }
   const handoff = (): void => {

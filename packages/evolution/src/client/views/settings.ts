@@ -17,9 +17,10 @@ import {
   type ParamCard, type ParamField, type SettingsGroup,
 } from '../settings/params.ts'
 import { DiagnosticsCard } from './diagnostics.ts'
+import { joinFieldHelp } from '../view-feedback.ts'
 
 /** Version and product bundle shown on the settings page and the plugin detail row (F6; rewritten by prepare-release). */
-export const FAMILY_VERSION = '0.72.0'
+export const FAMILY_VERSION = '0.72.1'
 export const PRODUCT_BUNDLE = '@deepseek-ai/dsh-evolution-all'
 
 const GROUP_KEYS: Readonly<Record<SettingsGroup, 'settings.group.write' | 'settings.group.organize' | 'settings.group.memory'>> = {
@@ -127,7 +128,7 @@ function FieldRow(props: FieldRowProps): ReactNode {
         : createElement('span', { className: 'evo-muted evo-small' }, t('settings.declaredOnly')),
       !effective && overridden ? createElement(Badge, { tone: 'info' }, t('settings.overridden')) : null,
     ),
-    createElement('p', { className: 'evo-muted evo-small' }, effective ? fieldHelp(face.lang, field) : fieldHelp(face.lang, field) + ' ' + t('settings.declaredOnlyHint')),
+    createElement('p', { className: 'evo-muted evo-small' }, effective ? fieldHelp(face.lang, field) : joinFieldHelp(face.lang, fieldHelp(face.lang, field), t('settings.declaredOnlyHint'))),
     createElement('div', { className: 'evo-field-control' },
       createElement(FieldControl, {
         face, field, text,

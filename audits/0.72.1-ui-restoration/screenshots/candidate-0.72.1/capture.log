@@ -1,0 +1,48 @@
+### landing dialogs=[]
+TEXT 新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 默认工作区 新会话 更多 探索未至之境 预览版 默认工作区 标准模式 描述你想要构建的内容, / 调用指令, @ 文件或对话 工作区内修改 请选择模型
+SHOT 00-landing.png 41034
+EVOLUTION_CLICK true
+SHOT 01-overview.png 65144
+TAB 总览 clicked=true active=总览 shot=01-overview.png
+SHOT 02-skills.png 56880
+TAB 技能 clicked=true active=技能 shot=02-skills.png
+SKILL_OPEN true
+SHOT 11-skill-detail-collapsed.png 98762
+DETAIL_METRICS {"found":true,"className":"evo-skill-desc","textLength":180,"scrollHeight":72,"clientHeight":36,"descText":"把一次真实版本发布从候选树走到公共 npm 的完整核查清单：先确认本地与远端基线，再跑全量测试、真实构建和门禁；随后准备补丁版本与冻结账本，打正式标签并观察持续集成。发布完成后还要从公共注册表重新安装到隔离环境，在真实浏览器里查看总览、设置和长文本详情，确认安装字节与发布工件一致后才算结束。每一步都保留可复查的证据，不跳过失败项，也不覆盖已经发布的历史版本。","button":"展开全部","parentDisplay":"flex","parentGap":"10px","parentClass":"evo-detail","buttonWidth":66,"gapToButton":10}
+SHOT 12-skill-detail-expanded.png 105699
+SHOT 03-memory.png 81011
+TAB 记忆 clicked=true active=记忆 shot=03-memory.png
+MEMORY {"facts":[],"entryCount":3,"firstEntry":"第 1 条\n88 字符\n\n## 2026-12-18\n发布前先核对版本号、冻结账本和公共 npm 的 latest；本地 Windows 打包字节与 Linux CI 工件可能不同，以 CI 工件为准。","tabs":["全部1","需要处理0","已固定0","已归档0","长期记忆","用户画像"],"bodyText":"新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 默认工作区 新会话 更多 能力进化 记忆、技能、复核、合并、审批、整理与维护都在这一页。 日常 总览 技能 记忆 变更与质量 复核 审批 合并 整理 运行与诊断 维护 健康 诊断与参数 记忆 长期记忆与用户画像的当前内容、预算和写入记录。 长期记忆 用户画像 刷新 长期记忆 模型记住的做法和事实，会在后续对话里带上。 文件 memory/MEMORY.md 记忆状态 规范 预算 约 145 / 800 token 字符数 199 预算 18% 当前条目 3 条 第 1 条 88 字符 ## 2026-12-18 发布前先核对版本号、冻结账本和公共 npm 的 latest；本地 Windows 打包字节与 Linux CI 工件可能不同，以 CI 工件为准。 第 2 条 63 字符 ## 2026-12-19 回答界面问题时按普通用户看截图：先讲结论，再给操作路径；区分已验证事实、合理推断和仍待确认的部分。 第 3 条 42 字符 ## 2026-12-20 处理多会话并行时不要重启用户宿主，实验统一放在隔离目录。 写入记录 当前接口没有提供写入记录；这里只显示当前内容与预算。 怎么写记忆 在对话里让模型记住一件事，或由模型调用 memory 工具（添加／替换／删除）；写入后这里会显示新条目。 这个页面只读；写入由模型工具完成。"}
+SHOT 13-memory-user.png 76026
+SHOT 04-review.png 69740
+TAB 复核 clicked=true active=复核 shot=04-review.png
+SHOT 05-approval.png 51193
+TAB 审批 clicked=true active=审批 shot=05-approval.png
+SHOT 06-merge.png 50885
+TAB 合并 clicked=true active=合并 shot=06-merge.png
+SHOT 07-curator.png 74741
+TAB 整理 clicked=true active=整理 shot=07-curator.png
+SHOT 08-maintenance.png 89792
+TAB 维护 clicked=true active=维护 shot=08-maintenance.png
+SHOT 09-health.png 81513
+TAB 健康 clicked=true active=健康 shot=09-health.png
+SHOT 10-diagnostics.png 80965
+TAB 诊断与参数 clicked=true active=诊断与参数 shot=10-diagnostics.png
+MENU_TEXTS ["新会话\nCtrl\n+\nAlt\n+\nN","插件","自动化任务","能力进化","更多","更多","总览","技能","记忆","复核","审批","合并","整理","维护","健康","诊断与参数","刷新","复核发现\n3\n复核指出的待看问题","健康提醒\n1\n健康检查里标为注意或需整理的技能","技能\n1\n已收录的技能数量\n打开 →","记忆条目\n5\n长期记忆与用户画像的条目数\n打开 →","待你确认\n0\n需要你批准或拒绝的写入\n打开 →","合并待批\n0\n等待你决定的合并建议\n打开 →","复核发现\n3\n复核指出的待看问题\n打开 →","健康提醒\n1\n健康检查里标为注意或需整理的技能\n打开 →","设置\nCtrl\n+\nAlt\n+\n,","意见反馈","登录"]
+SETTINGS_OPENED true
+SETTINGS_CARDS ["写入审批:3","技能自动合并:3","技能写入规则:10","技能整理:12","维护扫描:1","会话回顾:8","长期记忆:7","诊断:0"]
+SHOT 20-settings-top.png 85020
+SHOT 21-settings-card.png 84904
+SHOT 22-settings-card.png 86909
+SHOT 23-settings-card.png 83370
+SHOT 24-settings-card.png 82304
+SHOT 25-settings-card.png 83084
+SHOT 26-settings-card.png 82937
+SHOT 27-settings-card.png 84169
+SHOT 28-settings-card.png 86356
+### final dialogs=[null]
+TEXT 新会话 Ctrl + Alt + N 插件 自动化任务 能力进化 更多 工作区 默认工作区 新会话 更多 能力进化 记忆、技能、复核、合并、审批、整理与维护都在这一页。 日常 总览 技能 记忆 变更与质量 复核 审批 合并 整理 运行与诊断 维护 健康 诊断与参数 总览 先看需要你决定和处理的事，再看各个能力的状态。 刷新 需要处理 复核发现 3 复核指出的待看问题 健康提醒 1 健康检查里标为注意或需整理的技能 技能 1 已收录的技能数量 打开 → 记忆条目 5 长期记忆与用户画像的条目数 打开 → 待你确认 0 需要你批准或拒绝的写入 打开 → 合并待批 0 等待你决定的合并建议 打开 → 复核发现 3 复核指出的待看问题 打开 → 健康提醒 1 健康检查里标为注意或需整理的技能 打开 → 设置 通用设置 模型 Agent 预设 能力进化 远程连接 打开配置文件 关闭 能力进化 所有可改的参数按功能列在下面；没列出的由安装时的配置决定。 版本 0.72.0 · 能力进化设置与技能历史 可改的参数 写入与审批 写入审批 写入审批的总开关、待批过期时间，以及点「批准」时要不要再确认一次。 旧设置节：evolution-approval 默认 启用写入审批 默认 关闭后前台写入不再经批准。 — 待确认过期时间 默认 一条待确认的写入最多等多久：超时后按「拒绝」处理，不会执行，也不会改动任何内容；0 表示一直保留（默认）。 毫秒 保存 写入上限 批准前先确认 默认 点「批准」时要不要再确认一次：直接执行 / 先确认。默认直接执行（不打断批量批准）。 直接执行 先确认 保存 技能自动合并 两个技能被判重复后，第一轮结束先停下，等你批准再合并；也控制无需合并的保留天数与运行上限。 旧设置节：evolution-merge 合并 合并审批 默认 开启后，第一轮判定完先停下、进入待确认清单；关闭则直接进入第二轮合并。 — 无需合并保留天数 未接入 判定无需合并的对，多少天内不再参与筛选；0 表示一直保留。此字段只有兼容声明，当前运行时没有消费者；保存值不会改变行为。 天 单次运行上限 未接入 一次合并运行最多持续多少分钟；0 表示不设上限。此字段只有兼容声明，当前运行时没有消费者；保存值不会改变行为。 分钟 技能写入规则 技能正文与附带文件的大小上限、引用检查、拒绝规则与写入确认。 旧设置节：tool-skill-manage / evolution-skills 写入上限 技能文件正文上限 默认 技能 Markdown 正文最多多少字符（只能调小，不能超过出厂上限）。 字符 保存 附带文件大小上限 默认 技能附带文件单个最大多少字节（只能调小，不能超过出厂上限）。 字节 保存 技能名长度上限 默认 技能名最多多少字符（只能调小）。 字符 保存 技能描述长度上限 默认 技能描述最多多少字符（只能调小）。 字符 保存 描述不合规即拒绝 默认 描述不符合要求时直接拒绝写入（默认只提醒）。 — 引用外部内容即拒绝 未接入 技能引用了本插件之外的文件时拒绝写入。此字段只有兼容声明，当前运行时没有消费者；保存值不会改变行为。 — 引用检查方式 默认 移动或合并技能时怎么处理引用：先检查／直接拒绝。 先检查 直接拒绝 保存 附带文件超限时 默认 附带文件超出上限时：只提醒／拒绝写入。 只提醒 拒绝写入 保存 写入前是否确认 默认 新建或删除技能前要不要问你：直接写入／一直等你回答／超时未答就取消这次写入。 不弹窗直接写入 一直等待回答 超时自动取消 保存 确认等待时间 默认 选「超时自动取消」时，等多少秒没人回答就取消这次写入。 秒 保存 自动整理 技能整理 自动整理的间隔、过时与归档判定，以及健康检查的参考线。 旧设置节：evolution-curator 技能整理 自动整理间隔 默认 两次自动整理之间至少间隔多少小时。 小时 保存 多久没用算过时 默认 技能连续多少天没被用到就算过时。 天 保存 过时后归档 默认 过时技能再过多少天移入归档（不能小于上一项）。 天 保存 最少空闲时长 默认 你至少多少小时没用，才运行自动整理。 小时 保存 检测不到活动也运行 默认 无法判断你是否空闲时，仍然运行自动整理。 ✓ 用模型挑选 默认 在固定规则之外，再用模型挑
+CONSOLE_ERRORS []
+EXCEPTIONS []
+FAILED_REQUESTS []
+HTTP_ERRORS [{"status":401,"url":"/api/llm/listProviders"},{"status":401,"url":"/api/llm/listConfigurableProviders"},{"status":401,"url":"/api/models/catalog"}]

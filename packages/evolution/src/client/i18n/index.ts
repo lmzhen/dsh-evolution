@@ -68,6 +68,18 @@ export function makeT(lang: Lang): Translate {
   return (key, params) => translate(lang, key, params)
 }
 
+/** Humanize a raw protocol key (unknown diagnostic/rule/group ids) so an unknown value is still readable. */
+export function humanizeKey(key: string): string {
+  const words = key.replace(/[-_.]+/g, ' ').trim()
+  if (words === '') return key
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/** Localize one dynamic key if the catalog has it, else return the fallback text. */
+export function tryKey(lang: Lang, key: string, fallback: string): string {
+  return hasMessage(key) ? translate(lang, key) : fallback
+}
+
 /** Split the catalog into the platform locale seat's dictionary shape (`lang -> key -> text`). */
 export function dictionariesByLocale(): Record<Lang, Record<string, string>> {
   const out = {} as Record<Lang, Record<string, string>>

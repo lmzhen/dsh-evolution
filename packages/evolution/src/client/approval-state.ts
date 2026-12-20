@@ -18,7 +18,7 @@ export function approvalPresentation(row: ApprovalRow, locallyStale = false): Ap
     const controls: ApprovalControl[] = []
     if (actions.includes('reject')) controls.push('reject')
     if (actions.includes('cancel')) controls.push('cancel')
-    return { stale: false, expired: true, notApplicable: false, controls }
+    return { stale: false, expired: true, notApplicable: row.applicable === false, controls }
   }
   const controls: ApprovalControl[] = []
   if (row.applicable && actions.includes('approve')) controls.push('approve')

@@ -12,10 +12,7 @@ import { formatDateTime } from '../format.ts'
 import { localizeCuratorRunMessage, localizeCuratorSummary } from '../localize-server.ts'
 import { useAction, useResource } from '../ui/hooks.ts'
 import { Badge, Card, FailureBlock, FactList, NoticeLine, Spinner, ViewHead, humanizeKey, statusTone, statusWord, tryKey } from '../ui/primitives.ts'
-
-function skippedText(face: ViewFace, reason: string): string {
-  return tryKey(face.lang, 'curator.skipped.' + reason, humanizeKey(reason))
-}
+import { curatorRunNotice, skippedText } from '../view-feedback.ts'
 
 function RunsTable(props: { readonly face: ViewFace; readonly runs: readonly CuratorRunSummaryView[] }): ReactNode {
   const { face, runs } = props
@@ -143,15 +140,6 @@ function LifecycleCard(props: LifecycleCardProps): ReactNode {
       )
     })),
   )
-}
-
-function curatorRunNotice(face: ViewFace, result: CuratorRunResult, data: Readonly<Record<string, unknown>>): { tone: 'ok' | 'error'; text: string; invalidate: boolean } {
-  if (result.skipped !== undefined) return { tone: 'error', text: face.t('curator.runResult.skipped', { reason: skippedText(face, result.skipped) }), invalidate: false }
-  if (result.failed.length > 0 || data.ok === false) {
-    const code = typeof data.code === 'string' ? data.code : undefined
-    return { tone: 'error', text: `${face.t('approval.action.failed')}${code === undefined ? '' : ` (${code})`}`, invalidate: true }
-  }
-  return { tone: 'ok', text: face.t('curator.run.done'), invalidate: true }
 }
 
 /** The tidy-up view. */

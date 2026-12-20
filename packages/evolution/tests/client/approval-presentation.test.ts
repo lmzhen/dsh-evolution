@@ -19,6 +19,7 @@ test('WP6 UI-10 pure row presentation gives legal controls for actionable, stale
 
   const expired = approvalPresentation(row({ expired: true, actions: ['reject', 'cancel'] }))
   assert.deepEqual(expired, { stale: false, expired: true, notApplicable: false, controls: ['reject', 'cancel'] })
+  assert.deepEqual(approvalPresentation(row({ expired: true, applicable: false, actions: ['reject', 'cancel'] })), { stale: false, expired: true, notApplicable: true, controls: ['reject', 'cancel'] })
 
   const notApplicable = approvalPresentation(row({ applicable: false, actions: ['reject', 'cancel'] }))
   assert.deepEqual(notApplicable, { stale: false, expired: false, notApplicable: true, controls: ['reject', 'cancel', 'preview'] })

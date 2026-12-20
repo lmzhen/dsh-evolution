@@ -108,10 +108,13 @@ export interface MergeRowView {
 
 /** Project one authoritative contract MergeRow into the rendering model (no legacy aliases). */
 export function mergeRowView(row: MergeRow): MergeRowView {
+  const a = row.a === '' ? undefined : row.a
+  const b = row.b === '' ? undefined : row.b
+  const summary = row.summary === '' ? undefined : row.summary
   return {
     id: row.id, queue: row.queue, state: row.state, ...(row.stage === null ? {} : { stage: row.stage }),
-    a: row.a, b: row.b, names: [...row.names], ...(row.target === '' && row.targetName === '' ? {} : { target: row.targetName !== '' ? row.targetName : row.target }),
-    mode: row.mode, summary: row.summary, ...(row.rationale === '' || row.rationale === row.summary ? {} : { rationale: row.rationale }),
+    ...(a === undefined ? {} : { a }), ...(b === undefined ? {} : { b }), names: [...row.names], ...(row.target === '' && row.targetName === '' ? {} : { target: row.targetName !== '' ? row.targetName : row.target }),
+    mode: row.mode, ...(summary === undefined ? {} : { summary }), ...(row.rationale === '' || row.rationale === row.summary ? {} : { rationale: row.rationale }),
     ...(row.confidence === undefined ? {} : { confidence: row.confidence }), createdAt: row.createdAt, expiresAt: row.expiresAt, expired: row.expired,
     ...(row.reason === null ? {} : { reason: row.reason }), ...(row.runId === null ? {} : { runId: row.runId }),
   }

@@ -296,6 +296,12 @@ test('adapters: merge rows read the g3-merge shape; expired placeholders keep em
   assert.equal(expired.reason, 'ttl_expired')
   assert.deepEqual(expired.names, [])
   assert.equal(expired.summary, 'expired merge plan')
+  assert.equal(expired.a, undefined)
+  assert.equal(expired.b, undefined)
+  const blank = mergeRowView(mergeRow({ names: [], a: '', b: '', target: '', targetName: '', summary: '', rationale: '', expired: true }))
+  assert.equal(blank.a, undefined)
+  assert.equal(blank.b, undefined)
+  assert.equal(blank.summary, undefined)
 })
 
 test('adapters: merge.view normalizes the flat four counts, active rows, expired rows and degraded/notes', () => {

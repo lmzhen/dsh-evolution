@@ -8,7 +8,7 @@ import type { FileDiff } from '../../shared/contract.ts'
 import type { Failure } from '../errors.ts'
 import { describeFailure } from '../errors.ts'
 import { previewFileBlock, type DiffBlock } from '../format.ts'
-import { translate, type MessageKey, type Translate } from '../i18n/index.ts'
+import { humanizeKey, translate, tryKey, type Translate } from '../i18n/index.ts'
 import type { Lang } from '../i18n/rows.ts'
 import type { Notice } from '../context.ts'
 
@@ -17,12 +17,7 @@ export function cx(...parts: readonly (string | false | null | undefined)[]): st
   return parts.filter((part): part is string => typeof part === 'string' && part !== '').join(' ')
 }
 
-/** Humanize a raw protocol key (unknown diagnostic/rule/group ids) so an unknown value is still readable. */
-export function humanizeKey(key: string): string {
-  const words = key.replace(/[-_.]+/g, ' ').trim()
-  if (words === '') return key
-  return words.charAt(0).toUpperCase() + words.slice(1)
-}
+export { humanizeKey, tryKey }
 
 /** Loading sentence for a first read. */
 export function Spinner(props: { readonly t: Translate; readonly label?: string }): ReactNode {
@@ -282,10 +277,4 @@ export function statusTone(status: string | undefined): Tone {
   if (status === 'warn' || status === 'warning' || status === 'partial' || status === 'needs-restructure') return 'warn'
   if (status === 'error' || status === 'fail' || status === 'failed' || status === 'unreadable') return 'error'
   return 'unknown'
-}
-
-/** Localize one dynamic key if the catalog has it, else return the fallback text. */
-export function tryKey(lang: Lang, key: string, fallback: string): string {
-  const text = translate(lang, key as MessageKey)
-  return text === key ? fallback : text
 }
