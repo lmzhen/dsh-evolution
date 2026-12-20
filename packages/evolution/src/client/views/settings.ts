@@ -19,7 +19,7 @@ import {
 import { DiagnosticsCard } from './diagnostics.ts'
 
 /** Version and product bundle shown on the settings page and the plugin detail row (F6; rewritten by prepare-release). */
-export const FAMILY_VERSION = '0.71.1'
+export const FAMILY_VERSION = '0.72.0'
 export const PRODUCT_BUNDLE = '@deepseek-ai/dsh-evolution-all'
 
 const GROUP_KEYS: Readonly<Record<SettingsGroup, 'settings.group.write' | 'settings.group.organize' | 'settings.group.memory'>> = {

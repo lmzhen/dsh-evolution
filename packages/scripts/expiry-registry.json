@@ -1,14 +1,14 @@
 {
   "version": 1,
-  "targetVersion": "0.71.1",
-  "note": "Single expiry registry (G04 / DCR-GATE-09). 0.71.1 ships zero waivers; the legacy 0.69 migration pipeline/read-only window was deleted under DCR-21; only active platform exceptions remain.",
+  "targetVersion": "0.72.0",
+  "note": "Single expiry registry (G04 / DCR-GATE-09). 0.72.0 ships zero waivers; the legacy 0.69 migration pipeline/read-only window was deleted under DCR-21; only active platform exceptions remain.",
   "entries": [
     {
       "id": "migrate-v1-e2",
       "kind": "migrator",
       "owner": "evolution runtime (G2)",
       "reason": "One-way 1.0 home -> E2 Vault offline migration CLI (evolve-migrate); sunset at 0.72.0.",
-      "expires": "0.72.0",
+      "expires": "0.73.0",
       "sunset": "0.72.0",
       "note": "Entry point evolution/src/migrate.ts -> lib/migrate.js; export ./migrate-e2; no runtime import."
     },
@@ -17,7 +17,7 @@
       "kind": "platform-exception",
       "owner": "review row (G3)",
       "reason": "PTC review uses the platform sanctioned review view (DCR-16b-1) until a public PTC review hook exists; no private platform internals.",
-      "expires": "0.72.0",
+      "expires": "0.73.0",
       "note": "Not yet implemented (G3); registered here so the exception has one owner and one expiry before it ships."
     }
   ]
