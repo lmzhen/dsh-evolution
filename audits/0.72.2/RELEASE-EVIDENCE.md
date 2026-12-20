@@ -46,6 +46,7 @@
 - 两套宿主真实启动（3272/3273）：启动日志各 1 行无 warning/error；`loginStatus 303`、root `200`；8/8 只读 API 查询两套均 HTTP 200 / ok true（`evidence/0.72.2-boot-api.json`）。
 - composed config：all 12 rows（runtime + 10 能力行 + ui），bareRoots 1，loadsClient true；host 8 rows，bareRoots 0，loadsClient false（`evidence/0.72.2-fresh-profile.json`）。
 - Chrome `157.0.8103.81` CDP 打开公共 all 实例：10 个左侧导航全部可点击并渲染（总览/技能整理/记忆/复核/待我确认/合并建议/整理/维护/健康检查/诊断与参数）；设置弹窗进入「能力进化」tab，真实渲染 7 张折叠卡 / **44 字段**（3/3/10/12/1/8/7），版本行显示 `0.72.2`，4 个未接入字段 disabled=true；console errors `[]`、exceptions `[]`、failed requests `[]`、HTTP 错误 `[]`（`audits/0.72.2/screenshots/public-npm-fresh/public-npm-fresh-capture.json`、`browser-all.log`）。
+- **CUA 真机补充（用户点名要求）**：全新 `r94-cua-public-0722/home-all` 从公共 registry 安装 0.72.2，真实宿主 3274，真实前台 Chrome 157 窗口内用 `cua_run_code` 的截图/可信点击/Escape 操作：打开能力进化、十页切换、账号菜单→设置→能力进化（版本 0.72.2、7 卡/44 字段、4 未接入禁用）、展开完整 hint、切换「合并审批」→已保存/已修改、恢复默认→已恢复默认值/默认/off。19 张 CUA 窗口截图在 `audits/0.72.2/screenshots/cua-public/`；记录 [CUA-REAL-MACHINE.md](CUA-REAL-MACHINE.md)、`cua-public-evidence.json`。边界：空 home；用户画像 pill 点击遇 `WINDOW_OBSCURED` 未重试（既有公共新装截图覆盖）；本轮未另挂控制台监听。
 - 公共新装是空 home，因此截图覆盖真实空态/安静态/设置三态；长描述折叠/展开、记忆写入内容、审批决策行与暗色/980px 窄屏由候选 seeded 证据覆盖（`audits/0.72.2-ui-redesign/screenshots/`），不在公共空 home 上冒充。
 - 限制（如实记录）：
   - `pnpm add` 输出含 `[WARN] Issues with peer dependencies found`（上游 pnpm peer 检查提示，安装 exit 0、启动日志无 warning/error、8/8 query 正常）；未把该警告隐去。

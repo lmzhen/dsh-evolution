@@ -54,11 +54,17 @@ node packages/scripts/verify-published.mjs --root . \
 | all | 4984 | `ed2719a39e107f4aa68b2cb9153ab743f4065edfdd8246cfb0e8be45ca5d6bc8` |
 | host | 3929 | `8ec0c2e86402f43e0c50749fc6c29f88d2bf0c8198f48ee0678548ccc09396b1` |
 
-## 5. 结论
+## 5. CUA 真机补充（真实前台 Chrome 窗口）
 
-公共 npm `0.72.2` 新装、双形态启动、composed config、只读 API、真实 Chrome 十页与设置（7 卡/44 字段、版本 0.72.2、4 未接入 disabled）及 G09 字节对账全部通过；未发现插件侧 console/异常/请求错误。0.72.2 达到发布验收。
+按用户要求另做一轮 **CUA 工具驱动的真机安装测试**：全新隔离 `r94-cua-public-0722/home-all` 从公共 registry 重装 `@lmzhen/dsh-evolution-all@0.72.2`（exit 0，`reused 0 / downloaded 9 / added 9`，runtime 0.72.2，integrity 与公共 npm 一致），真实宿主启动 `3274`，真实非无头 Chrome 157 专用窗口（`Chrome.chromeprofile.Default`，窗口 `28117514`）通过 `cua_run_code` 的 `getScreenshot` / 可信 `click(useSystemInput:true)` / `pressKey(Escape)` 操作：打开能力进化、逐页点击 10 个导航、账号菜单→设置→能力进化，核对版本 `0.72.2`、7 卡/44 字段、4 未接入禁用；展开「技能自动合并」看到完整 hint 与禁用字段；切换「合并审批」看到 `已保存。`/`已修改`，再「恢复默认」看到 `已恢复默认值。`/`默认`/off。19 张 CUA 窗口截图在 `audits/0.72.2/screenshots/cua-public/*.webp`。
 
-## 6. 限制与如实记录
+完整记录：[CUA-REAL-MACHINE.md](CUA-REAL-MACHINE.md)、`cua-public-evidence.json`。边界：全新空 home；可选「用户画像」pill 一次点击遇 CUA `WINDOW_OBSCURED` 未重试（该 tab 仍由 §3 无头公共新装截图覆盖）；CUA 本轮未挂控制台监听（控制台/网络零错误见 §3 的 `public-npm-fresh-capture.json`）。
+
+## 6. 结论
+
+公共 npm `0.72.2` 新装、双形态启动、composed config、只读 API、真实 Chrome 十页与设置（7 卡/44 字段、版本 0.72.2、4 未接入 disabled）、官方 G09 字节对账，以及 CUA 真实前台窗口安装测试全部通过；未发现插件侧 console/异常/请求错误。0.72.2 达到发布验收。
+
+## 7. 限制与如实记录
 
 - `pnpm add` 输出含 `[WARN] Issues with peer dependencies found`；安装 exit 0、锁文件/版本正确、宿主启动日志无 warning/error、8/8 只读 query 通过。该警告为 pnpm peer 检查输出，未在本轮进一步定位或消除（非 0.72.2 UI 变更引入的锁定依赖改动；0.72.2 未改依赖清单）。
 - 公共新装为干净空 home；seed/fixture 截图只用于候选验收（`r92-candidate-0722`），不装入公共 fresh home。

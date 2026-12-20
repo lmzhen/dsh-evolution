@@ -1,0 +1,180 @@
+{
+  "at": "2026-12-20T23:00:39.5571985+08:00",
+  "method": "CUA (cua_run_code) on real foreground Chrome 157 window",
+  "install": {
+    "home": "D:\\dsh\\_lab\\evolution-1.0\\r94-cua-public-0722\\home-all",
+    "source": "https://registry.npmjs.org",
+    "spec": "@lmzhen/dsh-evolution-all@0.72.2",
+    "exit": 0,
+    "pnpm": "reused 0 / downloaded 9 / added 9",
+    "runtimeVersion": "0.72.2",
+    "integrity": {
+      "runtime": "sha512-0LxsPmfo1+G+wJ3lkkUzWz5RP8u5C1Rdo5LQDL98yWX/LDm7ELYVuv+Q5hhIptY1HdWC2X/WqrUC5So1MGyuRg==",
+      "all": "sha512-lujGK9jPkTFtXo7hg/1BD3ZYpG7dVXBGsVIxGHzyPBgZxfugvkpME+2G5E7PwJ36yeo+NZz6wrLLxH6tdc2P6A=="
+    }
+  },
+  "host": {
+    "port": 3274,
+    "log": "dsh web: http://127.0.0.1:3274/?token=<redacted>",
+    "profile": "web",
+    "page": "http://127.0.0.1:3274/"
+  },
+  "chrome": {
+    "appId": "Chrome.chromeprofile.Default",
+    "windowId": "28117514",
+    "windowBounds": "2142x1341 @ 24,15",
+    "screenshotPreview": "1610x1008",
+    "dpr": 1.5
+  },
+  "interactions": {
+    "onboarding": "继续 (trusted CUA click, system input)",
+    "openWorkbench": "sidebar 能力进化 click",
+    "navClicks": [
+      "技能整理",
+      "记忆",
+      "复核",
+      "待我确认",
+      "合并建议",
+      "整理",
+      "维护",
+      "健康检查",
+      "诊断与参数"
+    ],
+    "accountMenu": "账号菜单 click -> 设置",
+    "settingsTab": "能力进化 click",
+    "accordion": "技能自动合并 click -> open",
+    "toggle": "合并审批 on -> notice 已保存。 / field 已修改; 恢复默认 -> notice 已恢复默认值。 / field 默认 / off",
+    "closeSettings": "Escape key via CUA",
+    "navigationRestriction": "one optional user-profile tab click hit WINDOW_OBSCURED and was not retried; long-term memory was already reached and shown"
+  },
+  "postSettingsProbe": {
+    "settingsOpen": true,
+    "version": "版本 0.72.2 · 能力进化设置与技能历史",
+    "cardCount": 7,
+    "fieldCount": 44,
+    "cards": [
+      "写入审批:3",
+      "技能自动合并:3",
+      "技能写入规则:10",
+      "技能整理:12",
+      "维护扫描:1",
+      "会话回顾:8",
+      "长期记忆:7"
+    ],
+    "disabledFields": 4,
+    "openCard": "技能自动合并",
+    "openCardHint": "两个技能被判重复后，第一轮结束先停下，等你批准再合并；也控制无需合并的保留天数与运行上限。",
+    "mergeApprovalChecked": false,
+    "mergeFieldHead": "合并审批 默认",
+    "notice": "已恢复默认值。",
+    "activeNav": "诊断与参数",
+    "activeTitle": [
+      "诊断与参数"
+    ]
+  },
+  "finalProbe": {
+    "settingsOpen": false,
+    "activeNav": "记忆",
+    "activeTitle": "记忆",
+    "memoryKind": "长期记忆",
+    "memorySummary": "记忆状态 | 空 | 预算 | 约 0 / 800 token | 字符数 | 0 | 文件 | memory/MEMORY.md",
+    "pageText": "记忆 长期记忆与用户画像的当前内容、预算和写入记录。 长期记忆 用户画像 刷新 长期记忆 模型记住的做法和事实，会在后续对话里带上。 记忆状态 空 预算 约 0 / 800 token 字符数 0 文件 memory/MEMORY.md 预算 0% 当前条目 0 条 还没有条目。 当模型决定要长期记住一件事时，会写在这里。 写入记录 当前接口没有提供写入记录；这里只显示当前内容与预算。 怎么写记忆 在对话里让模型记住一件事，或由模型调用"
+  },
+  "screenshots": [
+    {
+      "name": "00-landing.webp",
+      "bytes": 214044,
+      "sha256": "a14fc743eeee59a57f0f5e1e61ff2bef216d4a79d21469a3bc4382c0faef829b"
+    },
+    {
+      "name": "01-overview.webp",
+      "bytes": 231964,
+      "sha256": "b002cba83b17e4534995a9156c19dbe5e68ba2d7ce564883da280f7581ff06e7"
+    },
+    {
+      "name": "02-skills.webp",
+      "bytes": 236662,
+      "sha256": "2c78398d6a106721407f55b973620a8c4c7876ac7eacf3049b44923e9a16667f"
+    },
+    {
+      "name": "03-memory.webp",
+      "bytes": 244594,
+      "sha256": "a3d629257958d4e02c51c158aa44a9e428758bb2498c423f650f023b1184e480"
+    },
+    {
+      "name": "04-review.webp",
+      "bytes": 234288,
+      "sha256": "cbe137357f0ed1a2ff64bdfaaec78adf50754a6bcdbe5ccfcb1941e1829a680b"
+    },
+    {
+      "name": "05-approval.webp",
+      "bytes": 228036,
+      "sha256": "5f10a55c6e77903da1da748847e373bf902150da2b79d1d68b0f377f2219abf5"
+    },
+    {
+      "name": "06-merge.webp",
+      "bytes": 228074,
+      "sha256": "f399e3c33fe6a98cbb067a9b53c87b73360a1a082ac0c3261fd86f0f4a921fc6"
+    },
+    {
+      "name": "07-curator.webp",
+      "bytes": 245468,
+      "sha256": "cf7a99f81619841af3fb70345de42de8de15f788551f038e7dc443b3cb27a2b6"
+    },
+    {
+      "name": "08-maintenance.webp",
+      "bytes": 246724,
+      "sha256": "6e336bfa183f04e9945e407d09b860ba622908001d7f1901b75b4ecb8a807236"
+    },
+    {
+      "name": "09-health.webp",
+      "bytes": 245098,
+      "sha256": "045ca7027d8b6df9b2879a2227a4f4bf337aed599435301fb01adb5546baf6a8"
+    },
+    {
+      "name": "10-diagnostics.webp",
+      "bytes": 251438,
+      "sha256": "dab6c97ce1db1161e5ec6d1f5ea321082c7c835b7ec6d485bb71a3021d47cf64"
+    },
+    {
+      "name": "11-account-menu.webp",
+      "bytes": 253934,
+      "sha256": "b818a5dcd083df35c1da3de4cb1d73aef3c10725819c44234027517791cb1f69"
+    },
+    {
+      "name": "12-settings-dialog.webp",
+      "bytes": 234514,
+      "sha256": "66ec42e37eef7907dff5e2e1f4d916b4e88114b12e3c4a50b40fe984c2afbbcc"
+    },
+    {
+      "name": "13-settings-evolution.webp",
+      "bytes": 252970,
+      "sha256": "a292322ab711933f7d3382db04b1b31b48618e5dbacf4ab76d2c7378662e33cc"
+    },
+    {
+      "name": "14-settings-merge-expanded.webp",
+      "bytes": 247524,
+      "sha256": "4b64e53cf51b86486c1af866b34ade4f17cfc1aa9a8eebcc77936a6f406c2d33"
+    },
+    {
+      "name": "15-settings-toggle-on.webp",
+      "bytes": 247622,
+      "sha256": "3e9347b30b1a81261a4e70a6886a50a8c1a1a0223e3aa36a1dfb2a99373364ba"
+    },
+    {
+      "name": "15b-settings-toggle-saved.webp",
+      "bytes": 247606,
+      "sha256": "2f6f907846f4a190462951c1c59ec51b2ea8871f2bec0b3338c9961a3944a486"
+    },
+    {
+      "name": "16-settings-reset.webp",
+      "bytes": 247348,
+      "sha256": "be613feaa3398cf602770094f781c41c3f33244ed891d2609f25eb63fe53c7c9"
+    },
+    {
+      "name": "16b-settings-reset-done.webp",
+      "bytes": 247908,
+      "sha256": "6080366b81a5efb490d2093ecf607ed3919ed8c58beaf6d5791c1d5d33817b23"
+    }
+  ]
+}
