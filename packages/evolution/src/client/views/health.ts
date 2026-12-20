@@ -85,11 +85,13 @@ function countsOf(rows: readonly HealthRowView[]): Counts {
 function VerdictTile(props: { readonly face: ViewFace; readonly active: boolean; readonly tone: Tone; readonly label: string; readonly count: number; readonly onClick: () => void }): ReactNode {
   return createElement('button', {
     type: 'button',
-    className: props.active ? 'evo-tile evo-tile-active' : 'evo-tile',
+    className: props.active ? 'evo-filter-pill evo-filter-pill-active' : 'evo-filter-pill',
+    'data-tone': props.tone === 'ok' ? 'ok' : props.tone === 'warn' ? 'warn' : props.tone === 'error' ? 'error' : undefined,
+    'aria-pressed': props.active ? 'true' : 'false',
     onClick: props.onClick,
   },
-    createElement('span', { className: 'evo-tile-label' }, props.label),
-    createElement('span', { className: 'evo-tile-value' }, String(props.count)),
+    createElement('b', null, String(props.count)),
+    createElement('span', null, props.label),
   )
 }
 
@@ -99,7 +101,7 @@ function VerdictTiles(props: { readonly face: ViewFace; readonly counts: Counts;
   const tile = (key: HealthFilter, label: string, count: number, tone: Tone): ReactNode => createElement(VerdictTile, {
     key, face, active: filter === key, tone, label, count, onClick: () => { onFilter(key) },
   })
-  return createElement('div', { className: 'evo-tiles' },
+  return createElement('div', { className: 'evo-filter-pills', role: 'group', 'aria-label': t('health.filter.label') },
     tile('all', t('health.filter.all'), counts.healthy + counts.warn + counts.needsRestructure + counts.error + counts.unreadable, 'neutral'),
     tile('healthy', t('health.verdict.healthy'), counts.healthy, 'ok'),
     tile('attention', t('health.filter.attention'), counts.warn + counts.needsRestructure + counts.error, 'warn'),
@@ -120,8 +122,8 @@ function RowItem(props: { readonly face: ViewFace; readonly row: HealthRowView }
     row.findings.length === 0
       ? createElement('p', { className: 'evo-muted evo-small' }, t('health.findings.none'))
       : createElement('ul', { className: 'evo-health-findings' },
-        row.findings.map((finding, index) => createElement('li', { key: finding.rule + ':' + String(index), className: 'evo-small' },
-          findingText(face, finding),
+        row.findings.map((finding, index) => createElement('li', { key: finding.rule + ':' + String(index), className: 'evo-health-finding' },
+          createElement('span', { className: 'evo-badge', 'data-tone': finding.severity === 'error' ? 'error' : finding.severity === 'warn' ? 'warn' : 'neutral' }, findingText(face, finding)),
           finding.message === undefined ? null : createElement('span', { className: 'evo-muted' }, ' — ' + finding.message),
         )),
       ),
@@ -142,6 +144,7 @@ function RowsCard(props: { readonly face: ViewFace; readonly view: HealthModel; 
     body = createElement('ul', { className: 'evo-plain-list' }, rows.map(row => createElement(RowItem, { key: row.name, face, row })))
   }
   return createElement(Card, {
+    className: 'evo-card-flat evo-health-card',
     title: t('health.rows.title'),
     hint: t('health.rows.count', { n: view.rows.length }),
     actions: createElement('input', {
@@ -171,9 +174,9 @@ function SignalsCard(props: { readonly face: ViewFace; readonly signals: readonl
   const { face, signals } = props
   const { t } = face
   const anyRun = signals.some(signal => signal.status !== 'not-run')
-  return createElement(Card, { title: t('health.signals.title'), hint: t('health.signals.lede') },
+  return createElement(Card, { className: 'evo-table-card', title: t('health.signals.title'), hint: t('health.signals.lede') },
     anyRun
-      ? createElement('table', { className: 'evo-table' },
+      ? createElement('div', { className: 'evo-table-wrap' }, createElement('table', { className: 'evo-table' },
         createElement('thead', null, createElement('tr', null,
           createElement('th', { scope: 'col' }, t('health.signals.col.signal')),
           createElement('th', { scope: 'col' }, t('health.signals.col.status')),
@@ -186,7 +189,7 @@ function SignalsCard(props: { readonly face: ViewFace; readonly signals: readonl
           createElement('td', null, signal.count === undefined ? '—' : String(signal.count)),
           createElement('td', null, signal.detail === undefined ? '—' : localizeHealthDetail(face.lang, signal.detail)),
         ))),
-      )
+      ))
       : createElement('p', { className: 'evo-muted' }, t('health.signals.empty')),
   )
 }
@@ -205,10 +208,10 @@ function RuleSummaryCard(props: { readonly face: ViewFace; readonly rows: readon
     }
   }
   const entries = [...byRule.entries()]
-  return createElement(Card, { title: t('health.rules.title') },
+  return createElement(Card, { className: 'evo-table-card', title: t('health.rules.title') },
     entries.length === 0
       ? createElement('p', { className: 'evo-muted' }, t('health.rules.empty'))
-      : createElement('table', { className: 'evo-table' },
+      : createElement('div', { className: 'evo-table-wrap' }, createElement('table', { className: 'evo-table' },
         createElement('thead', null, createElement('tr', null,
           createElement('th', { scope: 'col' }, t('health.col.rule')),
           createElement('th', { scope: 'col' }, t('health.col.skills')),
@@ -219,7 +222,7 @@ function RuleSummaryCard(props: { readonly face: ViewFace; readonly rows: readon
           createElement('td', null, entry.skills.join(', ')),
           createElement('td', null, entry.meaningful ? String(entry.count) : t('health.count.notCalibrated')),
         ))),
-      ),
+      )),
   )
 }
 

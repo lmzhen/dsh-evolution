@@ -62,12 +62,11 @@ export interface EmptyStateProps {
   readonly hint?: string
   readonly action?: EmptyAction
   readonly secondary?: EmptyAction
-  readonly tone?: 'neutral' | 'ok'
 }
 
 /** Empty state: its own phase, never shown when a read failed. */
 export function EmptyState(props: EmptyStateProps): ReactNode {
-  return createElement('div', { className: cx('evo-empty', props.tone === 'ok' && 'evo-empty-ok') },
+  return createElement('div', { className: 'evo-empty' },
     createElement('p', { className: 'evo-empty-title' }, props.title),
     props.hint === undefined ? null : createElement('p', { className: 'evo-muted' }, props.hint),
     props.action === undefined && props.secondary === undefined ? null : createElement('div', { className: 'evo-actions' },
@@ -117,11 +116,50 @@ export function Card(props: {
 /** View heading: title, one-paragraph lede and optional actions (refresh / run buttons). */
 export function ViewHead(props: { readonly title: string; readonly lede?: string; readonly actions?: ReactNode }): ReactNode {
   return createElement('header', { className: 'evo-view-head' },
-    createElement('div', null,
+    createElement('div', { className: 'evo-view-head-copy' },
       createElement('h2', { className: 'evo-view-title' }, props.title),
       props.lede === undefined ? null : createElement('p', { className: 'evo-view-lede' }, props.lede),
     ),
     props.actions === undefined ? null : createElement('div', { className: 'evo-actions' }, props.actions),
+  )
+}
+
+export interface StatItem {
+  readonly key: string
+  readonly label: ReactNode
+  readonly value: ReactNode
+  readonly tone?: 'warn' | 'ok' | 'error' | 'muted'
+  readonly hint?: ReactNode
+  readonly openHint?: ReactNode
+  readonly wide?: boolean
+  readonly onClick?: () => void
+}
+
+/**
+ * The one metric strip used by overview, memory, review, tidy-up and diagnostics: label left,
+ * tabular value right, optional hint/open row underneath. A clickable item is a real button.
+ */
+export function StatStrip(props: { readonly items: readonly StatItem[]; readonly ariaLabel?: string }): ReactNode {
+  return createElement('div', { className: 'evo-stats', role: props.ariaLabel === undefined ? undefined : 'group', 'aria-label': props.ariaLabel },
+    props.items.map(item => {
+      const rich = item.hint !== undefined || item.openHint !== undefined
+      const value = createElement('span', {
+        className: cx('evo-stat-value', rich && 'evo-stat-value-text', item.tone === 'muted' && 'evo-stat-value-muted'),
+        ...(item.tone !== undefined && item.tone !== 'muted' ? { 'data-tone': item.tone } : {}),
+      }, item.value)
+      const content = rich
+        ? [
+          createElement('span', { key: 'top', className: 'evo-stat-rich-top' },
+            createElement('span', { className: 'evo-stat-label' }, item.label), value),
+          item.hint === undefined ? null : createElement('span', { key: 'hint', className: 'evo-stat-hint' }, item.hint),
+          item.openHint === undefined ? null : createElement('span', { key: 'open', className: 'evo-stat-open' }, item.openHint),
+        ]
+        : [createElement('span', { key: 'label', className: 'evo-stat-label' }, item.label), value]
+      const className = cx('evo-stat', rich && 'evo-stat-rich', item.wide === true && 'evo-stat-wide', item.onClick !== undefined && 'evo-stat-button')
+      return item.onClick === undefined
+        ? createElement('div', { key: item.key, className }, ...content)
+        : createElement('button', { key: item.key, type: 'button', className, onClick: item.onClick }, ...content)
+    }),
   )
 }
 
@@ -138,13 +176,13 @@ export function tabPanelId(label: string): string { return tabBaseId(label) + '-
 export function tabButtonId(label: string, id: string): string { return tabBaseId(label) + '-tab-' + tabSlug(id) }
 
 /** Segmented tab strip (role=tablist with roving tabIndex and Arrow/Home/End keyboard navigation). */
-export function Tabs(props: { readonly label: string; readonly tabs: readonly TabItem[]; readonly active: string; readonly onSelect: (id: string) => void }): ReactNode {
+export function Tabs(props: { readonly label: string; readonly tabs: readonly TabItem[]; readonly active: string; readonly onSelect: (id: string) => void; readonly variant?: 'pill' | 'underline' }): ReactNode {
   const panelId = tabPanelId(props.label)
   const selectAndFocus = (id: string): void => {
     props.onSelect(id)
     if (typeof document !== 'undefined') document.getElementById(tabButtonId(props.label, id))?.focus()
   }
-  return createElement('div', { className: 'evo-tabs', role: 'tablist', 'aria-label': props.label },
+  return createElement('div', { className: cx('evo-tabs', props.variant === 'underline' && 'evo-tabs-underline'), role: 'tablist', 'aria-label': props.label },
     props.tabs.map(tab => createElement('button', {
       key: tab.id,
       type: 'button',

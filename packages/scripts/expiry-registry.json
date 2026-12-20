@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "targetVersion": "0.72.1",
-  "note": "Single expiry registry (G04 / DCR-GATE-09). 0.72.1 ships zero waivers; the legacy 0.69 migration pipeline/read-only window was deleted under DCR-21; only active platform exceptions remain.",
+  "targetVersion": "0.72.2",
+  "note": "Single expiry registry (G04 / DCR-GATE-09). 0.72.2 ships zero waivers; the legacy 0.69 migration pipeline/read-only window was deleted under DCR-21; only active platform exceptions remain.",
   "entries": [
     {
       "id": "migrate-v1-e2",

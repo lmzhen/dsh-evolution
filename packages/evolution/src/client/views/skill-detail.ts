@@ -10,7 +10,7 @@ import type { HistorySkillRow } from '../../shared/contract.ts'
 import type { ViewFace } from '../context.ts'
 import { actionLabel, formatDate, groupHunksByPath, lineDiff, timeAgoText } from '../format.ts'
 import { useAction, useArmed, useResource } from '../ui/hooks.ts'
-import { Badge, Card, DiffRows, FailureBlock, NoticeLine, Spinner } from '../ui/primitives.ts'
+import { Badge, DiffRows, FailureBlock, NoticeLine, Spinner } from '../ui/primitives.ts'
 
 /** Row model shared by the list and the detail head (tolerant of extra row fields). */
 export interface SkillRowView {
@@ -111,6 +111,15 @@ function DiffPanel(props: { readonly face: ViewFace; readonly data: HistoryDiffD
   )
 }
 
+/** One flat detail section: heading, optional hint, content — no nested card box. */
+function DetailSection(props: { readonly title: string; readonly hint?: string; readonly children?: ReactNode }): ReactNode {
+  return createElement('section', { className: 'evo-detail-section' },
+    createElement('h3', null, props.title),
+    props.hint === undefined ? null : createElement('p', { className: 'evo-muted evo-small' }, props.hint),
+    props.children,
+  )
+}
+
 function BodyCard(props: { readonly face: ViewFace; readonly detail: SkillDetailData; readonly unreadable: boolean }): ReactNode {
   const { face, detail, unreadable } = props
   const { t } = face
@@ -123,13 +132,13 @@ function BodyCard(props: { readonly face: ViewFace; readonly detail: SkillDetail
       detail.body.truncated ? createElement('p', { className: 'evo-muted evo-small' }, t('skills.body.truncated', { shown: detail.body.shown, total: detail.body.total })) : null,
     )
   }
-  return createElement(Card, { title: t('skills.detail.body'), hint: t('skills.detail.editHint') }, content)
+  return createElement(DetailSection, { title: t('skills.detail.body'), hint: t('skills.detail.editHint') }, content)
 }
 
 function SupportCard(props: { readonly face: ViewFace; readonly detail: SkillDetailData }): ReactNode {
   const { face, detail } = props
   const { t } = face
-  return createElement(Card, { title: t('skills.detail.support') },
+  return createElement(DetailSection, { title: t('skills.detail.support') },
     detail.support.length === 0
       ? createElement('p', { className: 'evo-muted' }, t('skills.detail.noSupport'))
       : createElement('ul', { className: 'evo-plain-list' }, detail.support.map(entry => createElement('li', { key: entry.path, className: 'evo-row' },
@@ -211,7 +220,7 @@ function VersionsCard(props: { readonly face: ViewFace; readonly name: string; r
   const content = [...data.content].sort((a, b) => b.v - a.v)
   const currentV = content.find(version => version.current === true)?.v ?? 0
   const shared = { face, name, busy, armed, onArm: setArmed, onUndo: props.onUndo, open, onOpen: setOpen }
-  return createElement(Card, { title: t('skills.detail.versions'), hint: t('skills.hint') },
+  return createElement(DetailSection, { title: t('skills.detail.versions'), hint: t('skills.hint') },
     content.length === 0
       ? createElement('p', { className: 'evo-muted' }, t('skills.detail.noVersions'))
       : createElement('ul', { className: 'evo-plain-list' }, content.map(version => createElement(VersionRowItem, { key: 'c' + String(version.v), version, current: version.v === currentV, ...shared }))),
@@ -329,12 +338,13 @@ export function SkillDetail(props: SkillDetailProps): ReactNode {
     })
   }
   return createElement('div', { className: 'evo-detail' },
-    createElement('div', { className: 'evo-toolbar' },
+    createElement('div', { className: 'evo-detail-title-row' },
       back,
+      createElement('h3', { className: 'evo-detail-title' }, name),
       createElement('span', { className: 'evo-muted evo-small' }, props.row?.lastAt === null || props.row?.lastAt === undefined ? '' : timeAgoText(t, props.row.lastAt, face.now())),
+      createElement('span', { className: 'evo-detail-spacer' }),
       createElement('button', { type: 'button', className: 'evo-btn evo-btn-small', disabled: busy, onClick: refresh }, busy ? t('common.loading') : t('common.refresh')),
     ),
-    createElement('h3', { className: 'evo-detail-title' }, name),
     action.notice === null ? null : createElement(NoticeLine, { notice: action.notice, t }),
     resource?.lastFailure === undefined ? null : createElement(FailureBlock, { t, lang: face.lang, failure: resource.lastFailure, onRetry: refresh }),
       createElement(DetailFacts, { key: detail.description, face, detail, row: props.row ?? toSkillRow({ name, versions: 0, description: detail.description, managed: detail.managed, protectedBy: detail.protectedBy, protectionUnknown: detail.protectionUnknown, lastAt: null, pinned: detail.pinned }) }),
@@ -348,11 +358,11 @@ export function SkillDetail(props: SkillDetailProps): ReactNode {
     createElement(SupportCard, { face, detail }),
     versionsQuery.resource?.data === undefined
       ? versionsQuery.resource?.phase === 'failed' && versionsQuery.resource.failure !== undefined
-        ? createElement(Card, { title: t('skills.detail.versions') },
+        ? createElement(DetailSection, { title: t('skills.detail.versions') },
           createElement(FailureBlock, { t, lang: face.lang, failure: versionsQuery.resource.failure, onRetry: versionsQuery.retry }),
           createElement('p', { className: 'evo-muted evo-small' }, t('skills.versions.failed')),
         )
-        : createElement(Card, { title: t('skills.detail.versions') }, createElement(Spinner, { t }))
+        : createElement(DetailSection, { title: t('skills.detail.versions') }, createElement(Spinner, { t }))
       : createElement(VersionsCard, { face, name, data: versionsQuery.resource.data, busy: action.busy, onUndo: undo }),
   )
 }

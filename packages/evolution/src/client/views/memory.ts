@@ -2,12 +2,15 @@
  * Memory: long-term memory and the user profile — current entries, length/token budgets, state,
  * how to write, and (when the endpoint reports it) the write history. Read-only here: writes go
  * through the model's `memory` tool in chat, and the page says so rather than faking an editor.
+ * The visual form is the paper-workbench summary strip + flat hairline entry list; every original
+ * fact (file path, state, budget, character/token row, entry chars, history rows, write notes)
+ * remains visible.
  */
 import { createElement, useState, type ReactNode } from 'react'
 import type { MemoryViewData } from '../../shared/contract.ts'
 import type { ViewFace } from '../context.ts'
 import { translate, type MessageKey } from '../i18n/index.ts'
-import { Tabs, FailureBlock, Spinner, ViewHead, Card, Badge, FactList, tabButtonId, tabPanelId, type Tone } from '../ui/primitives.ts'
+import { Badge, FailureBlock, Spinner, StatStrip, Tabs, ViewHead, tabButtonId, tabPanelId, type StatItem, type Tone } from '../ui/primitives.ts'
 import { useResource } from '../ui/hooks.ts'
 import { formatDateTime } from '../format.ts'
 
@@ -45,8 +48,6 @@ function stateTone(state: string): Tone {
 const MEMORY_STATES: ReadonlySet<string> = new Set(['ok', 'warn', 'over', 'over-limit', 'external', 'oversized', 'unavailable', 'unknown', 'empty', 'canonical'])
 
 function stateLabel(lang: ViewFace['lang'], state: string): string {
-  // QA-05: server states include `empty` (no entries) and `canonical` (materialized); map every known
-  // state through the catalog instead of falling back to the raw English token.
   if (MEMORY_STATES.has(state)) return translate(lang, 'memory.state.' + state)
   return state
 }
@@ -78,40 +79,13 @@ function BudgetBar(props: { readonly used: number; readonly limit: number | unde
   )
 }
 
-function EntriesCard(props: { readonly face: ViewFace; readonly data: MemoryViewData }): ReactNode {
-  const { face, data } = props
-  const { t } = face
-  const count = data.entries.length
-  return createElement(Card, {
-    title: t('memory.entries.title'),
-    hint: t('memory.entries.count', { n: count }),
-  },
-    count === 0
-      ? createElement('div', { className: 'evo-empty' },
-        createElement('p', { className: 'evo-empty-title' }, t('memory.entries.empty')),
-        createElement('p', { className: 'evo-muted' }, t('memory.entries.emptyHint')),
-      )
-      : createElement('ol', { className: 'evo-memory-list' },
-        data.entries.map(entry => createElement('li', { key: String(entry.index), className: 'evo-memory-entry' },
-          createElement('div', { className: 'evo-memory-entry-head' },
-            createElement('span', { className: 'evo-muted evo-small' }, t('memory.entry.index', { n: entry.index + 1 })),
-            createElement('span', { className: 'evo-muted evo-small' }, t('memory.entry.chars', { n: entry.chars })),
-          ),
-          createElement('p', { className: 'evo-memory-text' }, entry.text),
-        )),
-      ),
-  )
-}
-
-function HistoryCard(props: { readonly face: ViewFace; readonly rows: readonly HistoryRow[] | undefined }): ReactNode {
+function HistorySection(props: { readonly face: ViewFace; readonly rows: readonly HistoryRow[] | undefined }): ReactNode {
   const { face, rows } = props
   const { t } = face
   let body: ReactNode
-  if (rows === undefined) {
-    body = createElement('p', { className: 'evo-muted' }, t('memory.history.unavailable'))
-  } else if (rows.length === 0) {
-    body = createElement('p', { className: 'evo-muted' }, t('memory.history.empty'))
-  } else {
+  if (rows === undefined) body = createElement('p', { className: 'evo-muted' }, t('memory.history.unavailable'))
+  else if (rows.length === 0) body = createElement('p', { className: 'evo-muted' }, t('memory.history.empty'))
+  else {
     body = createElement('ul', { className: 'evo-plain-list' },
       rows.map((row, index) => createElement('li', { key: String(index), className: 'evo-history-row' },
         createElement('span', null, row.action === undefined || row.chars === undefined
@@ -122,74 +96,111 @@ function HistoryCard(props: { readonly face: ViewFace; readonly rows: readonly H
       )),
     )
   }
-  return createElement(Card, { title: t('memory.history.title') }, body)
+  return createElement('section', { className: 'evo-flat-section' },
+    createElement('h3', null, t('memory.history.title')), body,
+  )
 }
 
-function MemoryPane(props: { readonly face: ViewFace; readonly kind: MemoryKind }): ReactNode {
-  const { face, kind } = props
+function MemorySummary(props: { readonly face: ViewFace; readonly data: MemoryViewData; readonly kind: MemoryKind }): ReactNode {
+  const { face, data } = props
   const { t } = face
-  const { resource, retry, refresh } = useResource(face.store, 'memory.view:' + kind, () => face.api.query('memory.view', { kind }))
-  const data = resource?.data
-  const busy = resource?.refreshing === true
-  const actions = createElement('button', { type: 'button', className: 'evo-btn', disabled: busy, onClick: refresh }, busy ? t('common.loading') : t('common.refresh'))
-  if (data === undefined && resource?.phase === 'failed' && resource.failure !== undefined) {
-    return createElement('div', { className: 'evo-view-body' },
-      createElement(FailureBlock, { t, lang: face.lang, failure: resource.failure, onRetry: retry, hint: t('memory.unavailable') }),
-    )
-  }
-  if (data === undefined) return createElement(Spinner, { t })
   const tokenLimit = data.tokenLimit !== undefined && data.tokenLimit > 0 ? data.tokenLimit : undefined
   const tokenMode = tokenLimit !== undefined
   const limit = tokenMode ? tokenLimit : data.limit > 0 ? data.limit : undefined
   const used = tokenMode ? data.tokens : data.chars
   const over = data.state === 'over-limit'
   const budgetText = limit === undefined ? t('memory.budget.none') : tokenMode ? t('memory.budget.tokens', { used: data.tokens, limit }) : t('memory.budget.chars', { used: data.chars, limit })
-  const facts = [
-    { label: t('memory.file'), value: createElement('code', { className: 'evo-code' }, data.path) },
-    {
-      label: t('memory.state.label'),
-      value: createElement(Badge, { tone: stateTone(data.state) }, stateLabel(face.lang, data.state)),
-    },
-    { label: t('memory.budget'), value: budgetText },
+  const items: StatItem[] = [
+    { key: 'state', label: t('memory.state.label'), value: createElement(Badge, { tone: stateTone(data.state) }, stateLabel(face.lang, data.state)) },
+    { key: 'budget', label: t('memory.budget'), value: budgetText, wide: true },
     tokenMode
-      ? { label: t('memory.chars.label'), value: String(data.chars) }
-      : { label: t('memory.tokens.label'), value: t('memory.budget.used', { used: data.tokens }) },
+      ? { key: 'chars', label: t('memory.chars.label'), value: String(data.chars) }
+      : { key: 'tokens', label: t('memory.tokens.label'), value: t('memory.budget.used', { used: data.tokens }) },
+    { key: 'file', label: t('memory.file'), value: createElement('code', { className: 'evo-code' }, data.path) },
   ]
-  return createElement('div', { className: 'evo-view-body' },
-    createElement('div', { className: 'evo-toolbar' }, actions),
-    resource?.lastFailure === undefined ? null : createElement(FailureBlock, { t, lang: face.lang, failure: resource.lastFailure, onRetry: refresh }),
-    createElement(Card, { title: t(('memory.kind.' + kind) as MessageKey), hint: t(('memory.kind.' + kind + '.hint') as MessageKey) },
-      createElement(FactList, { items: facts }),
-      createElement(BudgetBar, { used, limit, label: t('memory.budget') }),
-      over && limit !== undefined && used > limit ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('memory.budget.over', { n: used - limit })) : null,
+  return createElement('div', { className: 'evo-memory-summary' },
+    createElement(StatStrip, { items, ariaLabel: t(('memory.kind.' + props.kind) as MessageKey) }),
+    createElement('div', { className: 'evo-memory-meter' }, createElement(BudgetBar, { used, limit, label: t('memory.budget') })),
+    over && limit !== undefined && used > limit ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('memory.budget.over', { n: used - limit })) : null,
+  )
+}
+
+function MemoryContent(props: { readonly face: ViewFace; readonly data: MemoryViewData; readonly kind: MemoryKind }): ReactNode {
+  const { face, data, kind } = props
+  const { t } = face
+  const count = data.entries.length
+  return createElement('div', { className: 'evo-reading' },
+    createElement('div', { className: 'evo-memory-intro' },
+      createElement('h3', { className: 'evo-subtitle' }, t(('memory.kind.' + kind) as MessageKey)),
+      createElement('p', { className: 'evo-muted evo-small' }, t(('memory.kind.' + kind + '.hint') as MessageKey)),
     ),
-    createElement(EntriesCard, { face, data }),
-    createElement(HistoryCard, { face, rows: historyOf(data) }),
-    createElement(Card, { title: t('memory.write.title') },
+    createElement(MemorySummary, { face, data, kind }),
+    createElement('section', { className: 'evo-flat-section' },
+      createElement('div', { className: 'evo-flat-head' },
+        createElement('h3', null, t('memory.entries.title')),
+        createElement('span', { className: 'evo-muted evo-small' }, t('memory.entries.count', { n: count })),
+      ),
+      count === 0
+        ? createElement('div', { className: 'evo-empty' },
+          createElement('p', { className: 'evo-empty-title' }, t('memory.entries.empty')),
+          createElement('p', { className: 'evo-muted' }, t('memory.entries.emptyHint')),
+        )
+        : createElement('ol', { className: 'evo-memory-list' },
+          data.entries.map(entry => createElement('li', { key: String(entry.index), className: 'evo-memory-entry' },
+            createElement('div', { className: 'evo-memory-entry-head' },
+              createElement('span', null, t('memory.entry.index', { n: entry.index + 1 })),
+              createElement('span', null, t('memory.entry.chars', { n: entry.chars })),
+            ),
+            createElement('p', { className: 'evo-memory-text' }, entry.text),
+          )),
+        ),
+    ),
+    createElement(HistorySection, { face, rows: historyOf(data) }),
+    createElement('section', { className: 'evo-flat-section' },
+      createElement('h3', null, t('memory.write.title')),
       createElement('p', { className: 'evo-muted' }, t('memory.write.hint')),
       createElement('p', { className: 'evo-muted evo-small' }, t('memory.readonly')),
     ),
   )
 }
 
-/** The memory view: long-term memory / user profile tabs, both cached by the store. */
+/** The memory view: long-term memory / user profile tabs in the page header, both cached by the store. */
 export function MemoryView(props: { readonly face: ViewFace }): ReactNode {
   const { face } = props
   const { t } = face
   const [kind, setKind] = useState<MemoryKind>('memory')
-  return createElement('div', { className: 'evo-view' },
-    createElement(ViewHead, { title: t('memory.title'), lede: t('memory.lede') }),
-    createElement(Tabs, {
-      label: t('memory.title'),
-      active: kind,
-      tabs: [
-        { id: 'memory', label: t('memory.kind.memory') },
-        { id: 'user', label: t('memory.kind.user') },
-      ],
-      onSelect: id => { setKind(id === 'user' ? 'user' : 'memory') },
-    }),
-    createElement('div', { role: 'tabpanel', id: tabPanelId(t('memory.title')), 'aria-labelledby': tabButtonId(t('memory.title'), kind), tabIndex: 0 },
-      createElement(MemoryPane, { key: kind, face, kind }),
-    ),
+  const { resource, retry, refresh } = useResource(face.store, 'memory.view:' + kind, () => face.api.query('memory.view', { kind }))
+  const busy = resource?.refreshing === true
+  const data = resource?.data
+  const head = createElement(ViewHead, {
+    title: t('memory.title'),
+    lede: t('memory.lede'),
+    actions: [
+      createElement(Tabs, {
+        key: 'tabs',
+        label: t('memory.title'),
+        active: kind,
+        tabs: [
+          { id: 'memory', label: t('memory.kind.memory') },
+          { id: 'user', label: t('memory.kind.user') },
+        ],
+        onSelect: id => { setKind(id === 'user' ? 'user' : 'memory') },
+      }),
+      createElement('button', { key: 'refresh', type: 'button', className: 'evo-btn', disabled: busy, onClick: refresh }, busy ? t('common.loading') : t('common.refresh')),
+    ],
+  })
+  let body: ReactNode
+  if (data === undefined && resource?.phase === 'failed' && resource.failure !== undefined) {
+    body = createElement(FailureBlock, { t, lang: face.lang, failure: resource.failure, onRetry: retry, hint: t('memory.unavailable') })
+  } else if (data === undefined) {
+    body = createElement(Spinner, { t })
+  } else {
+    body = createElement('div', null,
+      resource?.lastFailure === undefined ? null : createElement(FailureBlock, { t, lang: face.lang, failure: resource.lastFailure, onRetry: refresh }),
+      createElement(MemoryContent, { face, data, kind }),
+    )
+  }
+  return createElement('div', { className: 'evo-view' }, head,
+    createElement('div', { className: 'evo-view-body evo-reading', role: 'tabpanel', id: tabPanelId(t('memory.title')), 'aria-labelledby': tabButtonId(t('memory.title'), kind), tabIndex: 0 }, body),
   )
 }

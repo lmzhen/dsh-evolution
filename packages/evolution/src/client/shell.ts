@@ -81,7 +81,11 @@ function WorkbenchNav(props: { readonly t: Translate; readonly view: WorkbenchVi
   const badges: Partial<Record<WorkbenchViewId, NavBadge>> = {}
   if (counts.pending !== undefined && counts.pending > 0) badges.approval = { count: counts.pending, label: t('nav.attention') }
   if (counts.merge !== undefined && counts.merge > 0) badges.merge = { count: counts.merge, label: t('nav.attention') }
-  return createElement('nav', { className: 'evo-nav', 'aria-label': t('workbench.menu') },
+  return createElement('nav', { className: 'evo-nav', 'aria-label': t('workbench.menu'), title: t('workbench.title') + ' — ' + t('workbench.subtitle') },
+    createElement('div', { className: 'evo-nav-intro' },
+      createElement('h1', { className: 'evo-nav-intro-title' }, t('workbench.title')),
+      createElement('p', { className: 'evo-nav-intro-text' }, t('workbench.subtitle')),
+    ),
     NAV_GROUPS.map(group => createElement('div', { key: group.key, className: 'evo-nav-group' },
       createElement('p', { className: 'evo-nav-group-title' }, t(group.key)),
       group.views.map(id => createElement(NavItem, {
@@ -152,10 +156,6 @@ export function WorkbenchPage(props: WorkbenchProps): ReactNode {
   }, [base, epoch])
   const face: ViewFace = { ...base, lang, t, openView, openSkill }
   return createElement('section', { className: 'evolution-page-surface evo-workbench' },
-    createElement('header', { className: 'evo-workbench-head' },
-      createElement('h1', { className: 'evo-workbench-title' }, t('workbench.title')),
-      createElement('p', { className: 'evo-workbench-subtitle' }, t('workbench.subtitle')),
-    ),
     createElement('div', { className: 'evo-workbench-layout' },
       createElement(WorkbenchNav, { t, view, counts, onSelect: openView }),
       createElement('div', { className: 'evo-workbench-main' },

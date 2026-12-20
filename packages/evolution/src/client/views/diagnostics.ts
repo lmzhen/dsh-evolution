@@ -112,17 +112,13 @@ function DiagPane(props: { readonly face: ViewFace }): ReactNode {
   const { face } = props
   const { t } = face
   const { resource, retry, refresh } = useResource(face.store, 'diagnostics.view', () => face.api.query('diagnostics.view'))
-  const busy = resource?.refreshing === true
   if (resource?.data === undefined) {
     return resource?.phase === 'failed' && resource.failure !== undefined
       ? createElement(FailureBlock, { t, lang: face.lang, failure: resource.failure, onRetry: retry, retryLabel: t('diagRecheck') })
       : createElement(Spinner, { t })
   }
-  return createElement('div', null,
+  return createElement('div', { className: 'evo-diag-pane' },
     resource.lastFailure === undefined ? null : createElement(FailureBlock, { t, lang: face.lang, failure: resource.lastFailure, onRetry: refresh, retryLabel: t('diagRecheck') }),
-    createElement('div', { className: 'evo-toolbar' },
-      createElement('button', { type: 'button', className: 'evo-btn', disabled: busy, onClick: refresh }, busy ? t('diagRefreshing') : t('diagRefresh')),
-    ),
     createElement(DiagnosticsBlocks, { face, view: resource.data }),
   )
 }
@@ -151,10 +147,10 @@ function DoctorServices(props: { readonly face: ViewFace; readonly services: Rea
   const { face, services } = props
   const { t } = face
   const entries = Object.entries(services)
-  return createElement(Card, { title: t('diagnostics.services.title') },
+  return createElement(Card, { className: 'evo-table-card', title: t('diagnostics.services.title') },
     entries.length === 0
       ? createElement('p', { className: 'evo-muted' }, t('common.notAvailable'))
-      : createElement('table', { className: 'evo-table' },
+      : createElement('div', { className: 'evo-table-wrap' }, createElement('table', { className: 'evo-table' },
         createElement('thead', null, createElement('tr', null,
           createElement('th', { scope: 'col' }, t('params.col.owner')),
           createElement('th', { scope: 'col' }, t('maintenance.probe.status')),
@@ -163,7 +159,7 @@ function DoctorServices(props: { readonly face: ViewFace; readonly services: Rea
           createElement('td', null, createElement('code', { className: 'evo-code small' }, name)),
           createElement('td', null, createElement(Badge, { tone: state === 'available' ? 'ok' : state === 'unavailable' ? 'error' : 'neutral' }, tryKey(face.lang, 'diagnostics.services.' + state, state))),
         ))),
-      ),
+      )),
   )
 }
 
@@ -189,7 +185,6 @@ function DoctorPane(props: { readonly face: ViewFace }): ReactNode {
   const { face } = props
   const { t } = face
   const { resource, retry, refresh } = useResource(face.store, 'doctor.view', () => face.api.query('doctor.view'))
-  const busy = resource?.refreshing === true
   if (resource?.data === undefined) {
     return resource?.phase === 'failed' && resource.failure !== undefined
       ? createElement(FailureBlock, { t, lang: face.lang, failure: resource.failure, onRetry: retry, retryLabel: t('diagRecheck') })
@@ -199,7 +194,6 @@ function DoctorPane(props: { readonly face: ViewFace }): ReactNode {
   return createElement('div', null,
     resource.lastFailure === undefined ? null : createElement(FailureBlock, { t, lang: face.lang, failure: resource.lastFailure, onRetry: refresh, retryLabel: t('diagRecheck') }),
     createElement('div', { className: 'evo-toolbar' },
-      createElement('button', { type: 'button', className: 'evo-btn', disabled: busy, onClick: refresh }, busy ? t('diagRefreshing') : t('diagRefresh')),
       createElement('span', { className: 'evo-muted evo-small' }, t('diagnostics.generatedAt', { at: formatDateTime(report.generatedAt) })),
     ),
     createElement(Card, { title: t('diagnostics.doctor.title') },
@@ -271,20 +265,19 @@ function ParamsPane(props: { readonly face: ViewFace }): ReactNode {
   const rows = group === '' ? data.params : data.params.filter(row => row.group === group)
   return createElement('div', null,
     resource.lastFailure === undefined ? null : createElement(FailureBlock, { t, lang: face.lang, failure: resource.lastFailure, onRetry: refresh, retryLabel: t('diagRecheck') }),
-    createElement('h4', { className: 'evo-subtitle' }, t('params.title')),
-    createElement('p', { className: 'evo-muted' }, t('params.lede')),
-    createElement('div', { className: 'evo-toolbar' },
-      createElement('label', { className: 'evo-inline' },
-        createElement('span', { className: 'evo-muted evo-small' }, t('params.filter.group')),
-        createElement('select', { className: 'evo-select', value: group, 'aria-label': t('params.filter.group'), onChange: (event: { target: { value: string } }) => { setGroup(event.target.value) } },
-          createElement('option', { value: '' }, t('params.filter.all')),
-          groups.map(name => createElement('option', { key: name, value: name }, paramGroupLabel(face, name))),
+    createElement(Card, { className: 'evo-table-card', title: t('params.title'), hint: t('params.lede') },
+      createElement('div', { className: 'evo-toolbar' },
+        createElement('label', { className: 'evo-inline' },
+          createElement('span', { className: 'evo-muted evo-small' }, t('params.filter.group')),
+          createElement('select', { className: 'evo-select', value: group, 'aria-label': t('params.filter.group'), onChange: (event: { target: { value: string } }) => { setGroup(event.target.value) } },
+            createElement('option', { value: '' }, t('params.filter.all')),
+            groups.map(name => createElement('option', { key: name, value: name }, paramGroupLabel(face, name))),
+          ),
         ),
+        createElement('span', { className: 'evo-muted evo-small' }, t('params.count', { n: rows.length })),
       ),
-      createElement('span', { className: 'evo-muted evo-small' }, t('params.count', { n: rows.length })),
-      createElement('button', { type: 'button', className: 'evo-btn', onClick: refresh }, t('common.refresh')),
+      createElement(ParamTable, { face, rows }),
     ),
-    createElement(ParamTable, { face, rows }),
   )
 }
 
@@ -302,9 +295,11 @@ export function DiagnosticsView(props: { readonly face: ViewFace }): ReactNode {
     createElement(ViewHead, {
       title: t('diagnostics.title'),
       lede: t('diagnostics.lede'),
-      actions: createElement('button', { type: 'button', className: 'evo-btn', onClick: () => { face.store.invalidate(['diagnostics.view', 'doctor.view', 'params.view']) } }, t('diagnostics.refreshAll')),
+      actions: [
+        createElement(Tabs, { key: 'tabs', label: t('diagnostics.title'), active: tab, tabs, onSelect: id => { setTab(id === 'doctor' ? 'doctor' : id === 'params' ? 'params' : 'diag') } }),
+        createElement('button', { key: 'refresh', type: 'button', className: 'evo-btn', onClick: () => { face.store.invalidate(['diagnostics.view', 'doctor.view', 'params.view']) } }, t('diagnostics.refreshAll')),
+      ],
     }),
-    createElement(Tabs, { label: t('diagnostics.title'), active: tab, tabs, onSelect: id => { setTab(id === 'doctor' ? 'doctor' : id === 'params' ? 'params' : 'diag') } }),
     createElement('div', { className: 'evo-view-body', role: 'tabpanel', id: tabPanelId(t('diagnostics.title')), 'aria-labelledby': tabButtonId(t('diagnostics.title'), tab), tabIndex: 0 },
       tab === 'diag' ? createElement(DiagPane, { key: 'diag', face }) : null,
       tab === 'doctor' ? createElement(DoctorPane, { key: 'doctor', face }) : null,

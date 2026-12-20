@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-evolution-all",
   "description": "Evolution 1.0 full install bundle: runtime + 10 capability rows + the bare root UI row (12 rows, profile root)",
-  "version": "0.72.1",
+  "version": "0.72.2",
   "publishConfig": {
     "access": "public"
   },

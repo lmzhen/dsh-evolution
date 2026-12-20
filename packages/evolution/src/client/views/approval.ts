@@ -113,7 +113,7 @@ function RowActions(props: RowItemProps & { readonly stale: boolean; readonly ex
   if (controls.includes('cancel')) {
     buttons.push(createElement('button', { key: 'cancel', type: 'button', className: 'evo-btn', disabled: busy, onClick: props.onCancel }, busyAction === 'cancel' ? t('approval.cancelling') : t('approval.cancel')))
   }
-  if (controls.includes('preview')) buttons.push(createElement('button', { key: 'preview', type: 'button', className: 'evo-btn', onClick: props.onTogglePreview }, props.open ? t('approvalPreviewClose') : t('approvalPreview')))
+  if (controls.includes('preview')) buttons.push(createElement('button', { key: 'preview', type: 'button', className: 'evo-btn evo-btn-ghost', onClick: props.onTogglePreview }, props.open ? t('approvalPreviewClose') : t('approvalPreview')))
   return createElement('div', { className: 'evo-row-actions' },
     expired ? createElement('span', { key: 'expired', className: 'evo-muted evo-small' }, t('approval.expiredHint')) : null,
     ...buttons,
@@ -254,7 +254,6 @@ export function ApprovalView(props: { readonly face: ViewFace }): ReactNode {
     body = createElement(EmptyState, {
       title: t('approvalEmpty'),
       hint: t('approvalEmptyDescription'),
-      tone: 'ok',
       action: { label: t('approvalRefresh'), onClick: refresh, busy },
       secondary: { label: t('approvalHistory'), onClick: () => { face.openView('skills') } },
     })

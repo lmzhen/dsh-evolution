@@ -11,14 +11,14 @@ import type { ViewFace } from '../context.ts'
 import { formatDateTime } from '../format.ts'
 import { localizeCuratorRunMessage, localizeCuratorSummary } from '../localize-server.ts'
 import { useAction, useResource } from '../ui/hooks.ts'
-import { Badge, Card, FailureBlock, FactList, NoticeLine, Spinner, ViewHead, humanizeKey, statusTone, statusWord, tryKey } from '../ui/primitives.ts'
+import { Badge, Card, FailureBlock, NoticeLine, Spinner, StatStrip, ViewHead, humanizeKey, statusTone, statusWord, tryKey, type StatItem } from '../ui/primitives.ts'
 import { curatorRunNotice, skippedText } from '../view-feedback.ts'
 
 function RunsTable(props: { readonly face: ViewFace; readonly runs: readonly CuratorRunSummaryView[] }): ReactNode {
   const { face, runs } = props
   const { t } = face
   if (runs.length === 0) return createElement('p', { className: 'evo-muted' }, t('common.notAvailable'))
-  return createElement('table', { className: 'evo-table' },
+  return createElement('div', { className: 'evo-table-wrap' }, createElement('table', { className: 'evo-table' },
     createElement('thead', null, createElement('tr', null,
       createElement('th', { scope: 'col' }, t('curator.runId')),
       createElement('th', { scope: 'col' }, t('curator.runStatus')),
@@ -29,21 +29,23 @@ function RunsTable(props: { readonly face: ViewFace; readonly runs: readonly Cur
       createElement('td', null, run.status === undefined ? '—' : createElement(Badge, { tone: statusTone(run.status) }, statusWord(face.lang, run.status))),
       createElement('td', null, run.at === undefined ? '—' : formatDateTime(run.at)),
     ))),
-  )
+  ))
 }
 
 function StatusCard(props: { readonly face: ViewFace; readonly view: CuratorModel }): ReactNode {
   const { face, view } = props
   const { t } = face
-  const facts = [
-    { label: t('curator.lastRun'), value: view.lastRunAt === undefined ? t('common.notAvailable') : formatDateTime(view.lastRunAt) },
-    { label: t('curator.runCountLabel'), value: t('curator.runCount', { n: view.runCount ?? 0 }) },
-    { label: t('curator.lastSummary'), value: view.lastSummary === undefined ? t('common.notAvailable') : localizeCuratorSummary(face.lang, view.lastSummary) },
+  const items: StatItem[] = [
+    { key: 'last', label: t('curator.lastRun'), value: view.lastRunAt === undefined ? t('common.notAvailable') : formatDateTime(view.lastRunAt), ...(view.lastRunAt === undefined ? { tone: 'muted' as const } : {}) },
+    { key: 'count', label: t('curator.runCountLabel'), value: t('curator.runCount', { n: view.runCount ?? 0 }), ...((view.runCount ?? 0) === 0 ? { tone: 'muted' as const } : {}) },
+    { key: 'summary', label: t('curator.lastSummary'), value: view.lastSummary === undefined ? t('common.notAvailable') : localizeCuratorSummary(face.lang, view.lastSummary), wide: true },
   ]
-  return createElement(Card, { title: t('curator.status.title') },
-    createElement(FactList, { items: facts }),
-    createElement('h4', { className: 'evo-subtitle' }, t('curator.runs.title')),
-    createElement(RunsTable, { face, runs: view.runs }),
+  return createElement('div', { className: 'evo-curator-status' },
+    createElement('div', { className: 'evo-flat-head' }, createElement('h3', null, t('curator.status.title'))),
+    createElement(StatStrip, { items, ariaLabel: t('curator.status.title') }),
+    createElement(Card, { className: 'evo-table-card', title: t('curator.runs.title') },
+      createElement(RunsTable, { face, runs: view.runs }),
+    ),
   )
 }
 
@@ -88,7 +90,7 @@ function SuppressedCard(props: {
     ),
     item.reason === undefined ? null : createElement('p', { className: 'evo-muted evo-small' }, t('curator.suppressed.reason', { reason: item.reason })),
   )
-  return createElement(Card, { title: t('curator.suppressed.title') },
+  return createElement(Card, { className: 'evo-card-flat', title: t('curator.suppressed.title') },
     rows.length === 0
       ? createElement('p', { className: 'evo-muted' }, t('curator.suppressed.empty'))
       : createElement('ul', { className: 'evo-plain-list' }, rows.map(row)),
@@ -111,9 +113,9 @@ function LifecycleCard(props: LifecycleCardProps): ReactNode {
   const { face, rows, suppressTarget, reason, busy } = props
   const { t } = face
   if (rows.length === 0) {
-    return createElement(Card, { title: t('curator.lifecycle.title') }, createElement('p', { className: 'evo-muted' }, t('curator.lifecycle.unavailable')))
+    return createElement(Card, { className: 'evo-card-flat', title: t('curator.lifecycle.title') }, createElement('p', { className: 'evo-muted' }, t('curator.lifecycle.unavailable')))
   }
-  return createElement(Card, { title: t('curator.lifecycle.title') },
+  return createElement(Card, { className: 'evo-card-flat', title: t('curator.lifecycle.title') },
     createElement('ul', { className: 'evo-plain-list' }, rows.map(item => {
       const asking = suppressTarget === item.name
       const extra = [
@@ -178,7 +180,7 @@ export function CuratorView(props: { readonly face: ViewFace }): ReactNode {
     title: t('curator.title'),
     lede: t('curator.lede'),
     actions: [
-      createElement('button', { key: 'run', type: 'button', className: 'evo-btn evo-btn-primary', disabled: action.busy === 'run', onClick: run }, action.busy === 'run' ? t('common.loading') : t('curator.run')),
+      createElement('button', { key: 'run', type: 'button', className: 'evo-btn evo-btn-accent', disabled: action.busy === 'run', onClick: run }, action.busy === 'run' ? t('common.loading') : t('curator.run')),
       createElement('button', { key: 'refresh', type: 'button', className: 'evo-btn', disabled: busyRefresh, onClick: refresh }, busyRefresh ? t('common.loading') : t('common.refresh')),
     ],
   })
@@ -214,7 +216,7 @@ export function CuratorView(props: { readonly face: ViewFace }): ReactNode {
       ),
       runResult === null ? null : createElement(RunResultCard, { face, result: runResult }),
       createElement(StatusCard, { face, view }),
-      createElement(Card, { title: t('curator.plan.title') },
+      createElement(Card, { className: 'evo-card-flat', title: t('curator.plan.title') },
         view.plan.length === 0
           ? createElement('p', { className: 'evo-muted' }, t('curator.plan.unavailable'))
           : createElement('ul', { className: 'evo-plain-list' }, view.plan.map((item, index) => createElement('li', { key: item.name + ':' + String(index), className: 'evo-row' },

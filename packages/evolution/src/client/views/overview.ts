@@ -1,14 +1,15 @@
 /**
  * Overview: what needs the reader's decision first, then the state of each capability. One
  * `overview` query; a count that the server reports as `null` means its service is unavailable
- * and reads as "not available", never as zero (failure ≠ empty).
+ * and reads as "not available", never as zero (failure ≠ empty). Every count keeps its original
+ * label, hint and "open" affordance; only the visual form follows the paper workbench language.
  */
 import { createElement, type ReactNode } from 'react'
 import type { OverviewData } from '../../shared/contract.ts'
 import type { ViewFace, WorkbenchViewId } from '../context.ts'
 import type { MessageKey } from '../i18n/index.ts'
 import { useResource } from '../ui/hooks.ts'
-import { Badge, Card, FailureBlock, Spinner, ViewHead, cx } from '../ui/primitives.ts'
+import { FailureBlock, Spinner, StatStrip, ViewHead, type StatItem } from '../ui/primitives.ts'
 
 interface TileSpec {
   readonly id: WorkbenchViewId
@@ -34,49 +35,36 @@ function attentionOf(data: OverviewData): TileSpec[] {
   return tilesOf(data).filter(tile => tile.attention && typeof tile.count === 'number' && tile.count > 0)
 }
 
-function Tile(props: { readonly face: ViewFace; readonly tile: TileSpec }): ReactNode {
-  const { face, tile } = props
-  const count = tile.count
-  return createElement('button', {
-    type: 'button',
-    className: cx('evo-tile', tile.attention && count !== null && count > 0 && 'evo-tile-attention'),
-    onClick: () => { face.openView(tile.id) },
-  },
-    createElement('span', { className: 'evo-tile-label' }, face.t(tile.labelKey)),
-    createElement('span', { className: 'evo-tile-value' }, count === null ? '—' : String(count)),
-    createElement('span', { className: 'evo-muted evo-small' }, count === null && tile.unavailableKey !== undefined ? face.t(tile.unavailableKey) : face.t(tile.hintKey)),
-    count === null ? null : createElement('span', { className: 'evo-tile-open evo-small' }, face.t('overview.open') + ' →'),
-  )
-}
-
 function AttentionStrip(props: { readonly face: ViewFace; readonly items: readonly TileSpec[] }): ReactNode {
   const { face, items } = props
-  if (items.length === 0) {
-    return createElement('p', { className: 'evo-ok-line' }, face.t('overview.quiet'))
-  }
-  return createElement(Card, {
-    title: face.t('overview.attention'),
-    role: 'status',
-    className: 'evo-attention-card',
-  }, createElement('div', { className: 'evo-attention-list' },
+  if (items.length === 0) return createElement('p', { className: 'evo-ok-line' }, face.t('overview.quiet'))
+  return createElement('div', { className: 'evo-attention', role: 'status' },
+    createElement('span', { className: 'evo-attention-title' },
+      createElement('i', { className: 'evo-attention-dot', 'aria-hidden': 'true' }), face.t('overview.attention'),
+    ),
     items.map(item => createElement('button', {
       key: item.id,
       type: 'button',
       className: 'evo-attention-item',
       onClick: () => { face.openView(item.id) },
-    },
-      createElement('span', null, face.t(item.labelKey)),
-      createElement(Badge, { tone: 'warn' }, String(item.count)),
-      createElement('span', { className: 'evo-muted evo-small' }, face.t(item.hintKey)),
-    )),
-  ))
+    }, face.t(item.labelKey) + ' ' + String(item.count) + ' · ' + face.t(item.hintKey))),
+  )
 }
 
-function TileGrid(props: { readonly face: ViewFace; readonly data: OverviewData }): ReactNode {
-  const { face, data } = props
-  return createElement('div', { className: 'evo-tiles' },
-    tilesOf(data).map(tile => createElement(Tile, { key: tile.id, face, tile })),
-  )
+function statItems(face: ViewFace, data: OverviewData): StatItem[] {
+  return tilesOf(data).map(tile => {
+    const count = tile.count
+    const attention = tile.attention && count !== null && count > 0
+    return {
+      key: tile.id,
+      label: face.t(tile.labelKey),
+      value: count === null ? '—' : String(count),
+      ...(attention ? { tone: 'warn' as const } : count === 0 ? { tone: 'muted' as const } : {}),
+      hint: count === null && tile.unavailableKey !== undefined ? face.t(tile.unavailableKey) : face.t(tile.hintKey),
+      ...(count === null ? {} : { openHint: face.t('overview.open') + ' →' }),
+      onClick: () => { face.openView(tile.id) },
+    }
+  })
 }
 
 /** The overview view. */
@@ -101,12 +89,12 @@ export function OverviewView(props: { readonly face: ViewFace }): ReactNode {
     body = createElement(Spinner, { t })
   } else {
     const attention = attentionOf(data)
-    body = createElement('div', { className: 'evo-overview-body' },
+    body = createElement('div', { className: 'evo-view-body' },
       resource?.lastFailure === undefined ? null : createElement(FailureBlock, {
         t, lang: face.lang, failure: resource.lastFailure, onRetry: refresh, mode: 'load',
       }),
       createElement(AttentionStrip, { face, items: attention }),
-      createElement(TileGrid, { face, data }),
+      createElement(StatStrip, { items: statItems(face, data), ariaLabel: t('overview.title') }),
     )
   }
   return createElement('div', { className: 'evo-view' }, head, body)

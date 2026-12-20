@@ -10,7 +10,7 @@ import { mutationAccepted, type ConfigFormLike, type ConfigFormSnapshotLike, typ
 import { failureLine, errorCodeText } from '../errors.ts'
 import type { Lang } from '../i18n/rows.ts'
 import { useSeat } from '../ui/hooks.ts'
-import { Badge, Card, NoticeLine, ViewHead } from '../ui/primitives.ts'
+import { Badge, NoticeLine, ViewHead } from '../ui/primitives.ts'
 import {
   PARAM_CARDS, controlText, effectiveValue, fieldGroupTitle, fieldHelp, fieldTitle, fieldUnit, groupCards,
   invalidReason, isOverridden, peerOf, saveOps, selectChoices, unsetOp,
@@ -20,7 +20,7 @@ import { DiagnosticsCard } from './diagnostics.ts'
 import { joinFieldHelp } from '../view-feedback.ts'
 
 /** Version and product bundle shown on the settings page and the plugin detail row (F6; rewritten by prepare-release). */
-export const FAMILY_VERSION = '0.72.1'
+export const FAMILY_VERSION = '0.72.2'
 export const PRODUCT_BUNDLE = '@deepseek-ai/dsh-evolution-all'
 
 const GROUP_KEYS: Readonly<Record<SettingsGroup, 'settings.group.write' | 'settings.group.organize' | 'settings.group.memory'>> = {
@@ -162,9 +162,20 @@ function SettingsCard(props: { readonly face: ViewFace; readonly card: ParamCard
   const [, bump] = useState(0)
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   useEffect(() => form?.subscribe(() => { bump(n => n + 1) }), [form])
+  const count = t('settings.cardCount', { n: card.fields.length })
+  const accHead = createElement('summary', { className: 'evo-acc-head' },
+    createElement('span', { className: 'evo-acc-title' }, t(card.titleKey)),
+    createElement('span', { className: 'evo-acc-sub' }, t(card.hintKey)),
+    createElement('span', { className: 'evo-acc-count' }, count),
+    createElement('span', { className: 'evo-acc-chevron', 'aria-hidden': 'true' }, '▾'),
+  )
   if (form === undefined) {
-    return createElement(Card, { title: t(card.titleKey), hint: t(card.hintKey) },
-      createElement('p', { className: 'evo-muted', role: 'status' }, t('settings.seatMissing')),
+    return createElement('details', { className: 'evo-acc' },
+      accHead,
+      createElement('div', { className: 'evo-acc-body' },
+        createElement('p', { className: 'evo-muted evo-small evo-acc-hint' }, t(card.hintKey)),
+        createElement('p', { className: 'evo-muted', role: 'status' }, t('settings.seatMissing')),
+      ),
     )
   }
   const snapshot = form.getSnapshot()
@@ -173,23 +184,27 @@ function SettingsCard(props: { readonly face: ViewFace; readonly card: ParamCard
   const writable = snapshot.writable !== false
   const groups: string[] = []
   for (const field of card.fields) if (!groups.includes(field.group)) groups.push(field.group)
-  return createElement(Card, { title: t(card.titleKey), hint: t(card.hintKey) },
-    createElement('div', { className: 'evo-card-tools' },
-      createElement('span', { className: 'evo-muted evo-small', title: t('settings.legacyHint') }, t('settings.legacy', { ns: card.oldNamespaces.join(' / ') })),
-      writable ? null : createElement(Badge, { tone: 'warn' }, t('settings.readonly')),
-      snapshot.status === 'unavailable' ? createElement(Badge, { tone: 'unknown' }, t('settings.unavailable')) : null,
+  return createElement('details', { className: 'evo-acc' },
+    accHead,
+    createElement('div', { className: 'evo-acc-body' },
+      createElement('p', { className: 'evo-muted evo-small evo-acc-hint' }, t(card.hintKey)),
+      createElement('div', { className: 'evo-card-tools' },
+        createElement('span', { className: 'evo-muted evo-small', title: t('settings.legacyHint') }, t('settings.legacy', { ns: card.oldNamespaces.join(' / ') })),
+        writable ? null : createElement(Badge, { tone: 'warn' }, t('settings.readonly')),
+        snapshot.status === 'unavailable' ? createElement(Badge, { tone: 'unknown' }, t('settings.unavailable')) : null,
+      ),
+      notice === null ? null : createElement(NoticeLine, { notice, t }),
+      loading
+        ? createElement('p', { className: 'evo-muted', role: 'status' }, t('settings.loading'))
+        : unavailable
+          ? createElement('p', { className: 'evo-muted', role: 'status' }, t('settings.unavailable'))
+          : groups.map(group => createElement('div', { key: group, className: 'evo-field-group' },
+            createElement('h4', { className: 'evo-subtitle' }, fieldGroupTitle(face.lang, group)),
+            card.fields.filter(field => field.group === group).map(field => createElement(FieldRow, {
+              key: field.id, face, card, field, snapshot, form, writable, onNotice: setNotice,
+            })),
+          )),
     ),
-    notice === null ? null : createElement(NoticeLine, { notice, t }),
-    loading
-      ? createElement('p', { className: 'evo-muted', role: 'status' }, t('settings.loading'))
-      : unavailable
-        ? createElement('p', { className: 'evo-muted', role: 'status' }, t('settings.unavailable'))
-        : groups.map(group => createElement('div', { key: group, className: 'evo-field-group' },
-          createElement('h4', { className: 'evo-subtitle' }, fieldGroupTitle(face.lang, group)),
-          card.fields.filter(field => field.group === group).map(field => createElement(FieldRow, {
-            key: field.id, face, card, field, snapshot, form, writable, onNotice: setNotice,
-          })),
-        )),
   )
 }
 
@@ -202,12 +217,14 @@ export function SettingsPage(props: { readonly face: ViewFace }): ReactNode {
       title: t('settings.title'),
       lede: t('settings.subtitle'),
     }),
-    createElement('p', { className: 'evo-muted' }, t('settings.versionLine', { version: FAMILY_VERSION, purpose: t('settings.aboutPurpose') })),
-    createElement('div', { className: 'evo-view-body' },
+    createElement('p', { className: 'evo-muted evo-small' }, t('settings.versionLine', { version: FAMILY_VERSION, purpose: t('settings.aboutPurpose') })),
+    createElement('div', { className: 'evo-settings-body' },
       createElement('h3', { className: 'evo-group-title' }, t('settings.groups.title')),
       ...groupCards(PARAM_CARDS).flatMap(entry => [
-        createElement('h3', { key: 'group:' + entry.group, className: 'evo-group-title' }, t(GROUP_KEYS[entry.group])),
-        ...entry.cards.map(card => createElement(SettingsCard, { key: card.row, face, card })),
+        createElement('h3', { key: 'group:' + entry.group, className: 'evo-settings-group' }, t(GROUP_KEYS[entry.group])),
+        createElement('div', { key: 'cards:' + entry.group, className: 'evo-settings-acc' },
+          ...entry.cards.map(card => createElement(SettingsCard, { key: card.row, face, card })),
+        ),
       ]),
       createElement('h3', { className: 'evo-group-title' }, t('settings.diagnostics.title')),
       createElement(DiagnosticsCard, { face }),

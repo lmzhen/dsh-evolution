@@ -2,7 +2,9 @@
  * Review: the latest automatic review state, its findings (grouped error → warn → info), the
  * feedback table, quality findings and any analyzer warnings. The page does not start a review
  * itself: there is no `review.run` command in the 1.0 contract, and review runs on the
- * conversation cadence; the hint says so instead of showing a dead button.
+ * conversation cadence; the hint says so instead of showing a dead button. The paper-workbench
+ * form keeps every state badge, last/next/never line, run hint, finding code/area/detail and
+ * feedback figure visible; only the cards collapse into a stat strip + flat hairline sections.
  */
 import { createElement, type ReactNode } from 'react'
 import type { FeedbackView } from '../../shared/contract.ts'
@@ -11,7 +13,7 @@ import type { ViewFace } from '../context.ts'
 import { formatDateTime } from '../format.ts'
 import type { MessageKey } from '../i18n/index.ts'
 import { useResource } from '../ui/hooks.ts'
-import { Badge, Card, FailureBlock, Spinner, ViewHead, humanizeKey, tryKey, type Tone } from '../ui/primitives.ts'
+import { Badge, FailureBlock, Spinner, StatStrip, ViewHead, humanizeKey, tryKey, type StatItem, type Tone } from '../ui/primitives.ts'
 
 function levelTone(level: ReviewFindingView['level']): Tone {
   return level === 'error' ? 'error' : level === 'warn' ? 'warn' : 'info'
@@ -46,34 +48,25 @@ function sortFindings(findings: readonly ReviewFindingView[]): ReviewFindingView
   return [...findings].sort((a, b) => (rank[a.level] ?? 3) - (rank[b.level] ?? 3))
 }
 
-function StateCard(props: { readonly face: ViewFace; readonly view: ReviewView }): ReactNode {
+function StateSummary(props: { readonly face: ViewFace; readonly view: ReviewView }): ReactNode {
   const { face, view } = props
   const { t } = face
   const state = view.state
-  const items: ReactNode[] = []
-  if (state?.enabled === true) items.push(createElement(Badge, { key: 'enabled', tone: 'ok' }, t('review.state.enabled')))
-  if (state?.enabled === false) items.push(createElement(Badge, { key: 'disabled', tone: 'unknown' }, t('review.state.disabled')))
-  if (state?.running === true) items.push(createElement(Badge, { key: 'running', tone: 'info' }, t('review.state.running')))
   // QA-02: `generatedAt` is the read time, not a review run; only a real `lastAt` is "last reviewed".
   const last = state?.lastAt
-  const lines: ReactNode[] = []
-  if (last !== undefined) lines.push(createElement('p', { key: 'last', className: 'evo-muted' }, t('review.state.lastAt', { at: formatDateTime(last) })))
-  if (state?.nextAt !== undefined) lines.push(createElement('p', { key: 'next', className: 'evo-muted' }, t('review.state.nextAt', { at: formatDateTime(state.nextAt) })))
-  if (last === undefined) lines.push(createElement('p', { key: 'never', className: 'evo-muted' }, t('review.state.never')))
-  return createElement(Card, { title: t('review.state.title') },
-    createElement('div', { className: 'evo-inline' }, ...items),
-    ...lines,
+  return createElement('section', { className: 'evo-flat-section' },
+    createElement('h3', null, t('review.state.title')),
+    last !== undefined ? createElement('p', { className: 'evo-muted evo-small' }, t('review.state.lastAt', { at: formatDateTime(last) })) : null,
+    state?.nextAt !== undefined ? createElement('p', { className: 'evo-muted evo-small' }, t('review.state.nextAt', { at: formatDateTime(state.nextAt) })) : null,
+    last === undefined ? createElement('p', { className: 'evo-muted evo-small' }, t('review.state.never')) : null,
     createElement('p', { className: 'evo-muted evo-small' }, t('review.runHint')),
   )
 }
 
-function FindingsCard(props: { readonly face: ViewFace; readonly findings: readonly ReviewFindingView[] }): ReactNode {
-  const { face, findings } = props
-  const { t } = face
-  return createElement(Card, { title: t('review.findings.title'), hint: t('review.findings.count', { n: findings.length }) },
-    findings.length === 0
-      ? createElement('p', { className: 'evo-muted' }, t('review.findings.empty'))
-      : createElement('ul', { className: 'evo-findings' }, sortFindings(findings).map(finding => createElement(FindingRow, { key: finding.key, face, finding }))),
+function SectionHead(props: { readonly title: string; readonly hint?: string }): ReactNode {
+  return createElement('div', { className: 'evo-flat-head' },
+    createElement('h3', null, props.title),
+    props.hint === undefined ? null : createElement('span', { className: 'evo-muted evo-small' }, props.hint),
   )
 }
 
@@ -96,62 +89,67 @@ function FeedbackRow(props: { readonly face: ViewFace; readonly item: FeedbackVi
   )
 }
 
-function FeedbackCard(props: { readonly face: ViewFace; readonly feedback: readonly FeedbackView[] }): ReactNode {
-  const { face, feedback } = props
-  const { t } = face
-  return createElement(Card, { title: t('review.feedback.title'), hint: t('review.feedback.count', { n: feedback.length }) },
-    feedback.length === 0
-      ? createElement('p', { className: 'evo-muted' }, t('review.feedback.empty'))
-      : createElement('ul', { className: 'evo-feedback-list' }, feedback.map((item, index) => createElement(FeedbackRow, { key: item.target + ':' + String(index), face, item }))),
-  )
-}
-
-function QualityCard(props: { readonly face: ViewFace; readonly findings: readonly ReviewFindingView[] }): ReactNode {
-  const { face, findings } = props
-  const { t } = face
-  return createElement(Card, { title: t('review.quality.title') },
-    findings.length === 0
-      ? createElement('p', { className: 'evo-muted' }, t('review.quality.empty'))
-      : createElement('ul', { className: 'evo-findings' }, findings.map(finding => createElement(FindingRow, { key: finding.key, face, finding }))),
-  )
-}
-
-function WarningsCard(props: { readonly face: ViewFace; readonly warnings: readonly string[] }): ReactNode {
-  const { face, warnings } = props
-  const { t } = face
-  return createElement(Card, { title: t('review.warnings.title') },
-    warnings.length === 0
-      ? createElement('p', { className: 'evo-muted' }, t('review.warnings.empty'))
-      : createElement('ul', { className: 'evo-plain-list' }, warnings.map((warning, index) => createElement('li', { key: String(index), className: 'evo-small' }, warning))),
-  )
-}
-
 /** The review view. */
 export function ReviewView(props: { readonly face: ViewFace }): ReactNode {
   const { face } = props
   const { t } = face
   const { resource, retry, refresh } = useResource(face.store, 'review.view', () => face.api.query('review.view'))
   const busy = resource?.refreshing === true
+  const view = resource?.data === undefined ? undefined : normalizeReview(resource.data)
+  const state = view?.state
+  const stateBadges: ReactNode[] = []
+  if (state?.enabled === true) stateBadges.push(createElement(Badge, { key: 'enabled', tone: 'ok' }, t('review.state.enabled')))
+  if (state?.enabled === false) stateBadges.push(createElement(Badge, { key: 'disabled', tone: 'unknown' }, t('review.state.disabled')))
+  if (state?.running === true) stateBadges.push(createElement(Badge, { key: 'running', tone: 'info' }, t('review.state.running')))
   const head = createElement(ViewHead, {
     title: t('review.title'),
     lede: t('review.lede'),
-    actions: createElement('button', { type: 'button', className: 'evo-btn', disabled: busy, onClick: refresh }, busy ? t('common.loading') : t('common.refresh')),
+    actions: [
+      ...stateBadges,
+      createElement('button', { key: 'refresh', type: 'button', className: 'evo-btn', disabled: busy, onClick: refresh }, busy ? t('common.loading') : t('common.refresh')),
+    ],
   })
-  if (resource?.data === undefined) {
+  if (view === undefined) {
     const body = resource?.phase === 'failed' && resource.failure !== undefined
       ? createElement(FailureBlock, { t, lang: face.lang, failure: resource.failure, onRetry: retry, hint: t('review.unavailable') })
       : createElement(Spinner, { t })
-    return createElement('div', { className: 'evo-view' }, head, body)
+    return createElement('div', { className: 'evo-view' }, head, createElement('div', { className: 'evo-view-body' }, body))
   }
-  const view = normalizeReview(resource.data)
+  const qualityGood = view.quality.length === 0
+  const stats: StatItem[] = [
+    { key: 'findings', label: t('review.findings.title'), value: String(view.findings.length), ...(view.findings.length > 0 ? { tone: 'warn' as const } : { tone: 'muted' as const }) },
+    { key: 'feedback', label: t('review.feedback.title'), value: String(view.feedback.length), ...(view.feedback.length === 0 ? { tone: 'muted' as const } : {}) },
+    { key: 'quality', label: t('review.quality.title'), value: String(view.quality.length), ...(qualityGood ? { tone: 'ok' as const } : { tone: 'warn' as const }) },
+  ]
   return createElement('div', { className: 'evo-view' }, head,
-    createElement('div', { className: 'evo-view-body' },
-      resource.lastFailure === undefined ? null : createElement(FailureBlock, { t, lang: face.lang, failure: resource.lastFailure, onRetry: refresh }),
-      createElement(StateCard, { face, view }),
-      createElement(FindingsCard, { face, findings: view.findings }),
-      createElement(FeedbackCard, { face, feedback: view.feedback }),
-      createElement(QualityCard, { face, findings: view.quality }),
-      createElement(WarningsCard, { face, warnings: view.warnings }),
+    createElement('div', { className: 'evo-view-body evo-reading' },
+      resource?.lastFailure === undefined ? null : createElement(FailureBlock, { t, lang: face.lang, failure: resource.lastFailure, onRetry: refresh }),
+      createElement(StatStrip, { items: stats, ariaLabel: t('review.title') }),
+      createElement(StateSummary, { face, view }),
+      createElement('section', { className: 'evo-flat-section' },
+        createElement(SectionHead, { title: t('review.findings.title'), hint: t('review.findings.count', { n: view.findings.length }) }),
+        view.findings.length === 0
+          ? createElement('p', { className: 'evo-muted' }, t('review.findings.empty'))
+          : createElement('ul', { className: 'evo-findings' }, sortFindings(view.findings).map(finding => createElement(FindingRow, { key: finding.key, face, finding }))),
+      ),
+      createElement('section', { className: 'evo-flat-section' },
+        createElement(SectionHead, { title: t('review.feedback.title'), hint: t('review.feedback.count', { n: view.feedback.length }) }),
+        view.feedback.length === 0
+          ? createElement('p', { className: 'evo-muted' }, t('review.feedback.empty'))
+          : createElement('ul', { className: 'evo-feedback-list' }, view.feedback.map((item, index) => createElement(FeedbackRow, { key: item.target + ':' + String(index), face, item }))),
+      ),
+      createElement('section', { className: 'evo-flat-section' },
+        createElement('h3', null, t('review.quality.title')),
+        view.quality.length === 0
+          ? createElement('p', { className: 'evo-muted' }, t('review.quality.empty'))
+          : createElement('ul', { className: 'evo-findings' }, view.quality.map(finding => createElement(FindingRow, { key: finding.key, face, finding }))),
+      ),
+      createElement('section', { className: 'evo-flat-section' },
+        createElement('h3', null, t('review.warnings.title')),
+        view.warnings.length === 0
+          ? createElement('p', { className: 'evo-muted' }, t('review.warnings.empty'))
+          : createElement('ul', { className: 'evo-plain-list' }, view.warnings.map((warning, index) => createElement('li', { key: String(index), className: 'evo-small' }, warning))),
+      ),
     ),
   )
 }

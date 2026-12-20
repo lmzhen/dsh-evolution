@@ -274,7 +274,7 @@ function checkManifests(root, familyRoot, platformLine, add, cannotDecide) {
     if (m.publishConfig?.access !== 'public') add('MANIFEST_PUBLISH_ACCESS', `packages/${pkg}/package.json`, 'publishConfig.access must be "public"')
     if (m.type !== 'module') add('MANIFEST_TYPE', `packages/${pkg}/package.json`, 'type must be "module"')
     if (typeof m.license !== 'string' || m.license === '') add('MANIFEST_LICENSE', `packages/${pkg}/package.json`, 'license is required')
-  if (typeof m.version !== 'string' || !/^0\.72\.1(?:-[0-9A-Za-z.-]+)?$/.test(m.version)) add('MANIFEST_VERSION', `packages/${pkg}/package.json`, `family version must be 0.72.1 (1.x); got ${String(m.version)}`)
+  if (typeof m.version !== 'string' || !/^0\.72\.2(?:-[0-9A-Za-z.-]+)?$/.test(m.version)) add('MANIFEST_VERSION', `packages/${pkg}/package.json`, `family version must be 0.72.2 (1.x); got ${String(m.version)}`)
     if (out.familyVersion === null) out.familyVersion = m.version
     else if (m.version !== out.familyVersion) add('MANIFEST_VERSION', `packages/${pkg}/package.json`, `version ${String(m.version)} differs from ${String(out.familyVersion)} (the 3 packages ship one family version)`)
     const bundled = pkg !== 'evolution'

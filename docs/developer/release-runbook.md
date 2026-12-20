@@ -1,5 +1,14 @@
 # 发布 Runbook
 
+## 0.72.2 发布记录（发布中）
+
+**0.72.2 候选已通过本地门禁与真机候选验收，等待正式 tag / CI / 公共 npm 新装验收**（2026-12-20）。本版为纸面工作台 UI 重做：保留左侧分组导航，吸收 v0.69.1 子界面形态，并保留 0.72.1 展示面全部信息/动作/状态。
+
+- 设计/实现/验收：[DESIGN.md](../../audits/0.72.2-ui-redesign/DESIGN.md)、[IMPLEMENTATION.md](../../audits/0.72.2-ui-redesign/IMPLEMENTATION.md)、[ACCEPTANCE.md](../../audits/0.72.2-ui-redesign/ACCEPTANCE.md)；目标截图 `audits/0.72.2-ui-redesign/screenshots/`。
+- 候选门禁：全量测试 **648/648**（135 specs）；G01–G08 **8/8 PASS**（G07 24/24）；freeze 84 files / 31 assets 无豁免；预算 src.client 6,973/7,500、maxFile 598/600、scripts.lines 7,981/8,000。
+- 独立复核：`ui-review` **PASS WITH P2 NOTES**，最终 delta 复验 **PASS**；P2 遗留见 `ACCEPTANCE.md`。
+- 发布后在本节补：release commit、annotated tag/tag object、CI run/job、artifact id/字节、三包 registry 字节/integrity/attestations、G09、公共 npm fresh install 真机与截图、证据归档路径。
+
 ## 0.72.1 正式发布结果
 
 **0.72.1 已发布**（2026-12-20）。GitHub Actions [run 50628715736](https://github.com/lmzhen/dsh-evolution/actions/runs/50628715736)（run number 2133）整体 `success`：`build + verify release` job `156222397297` 成功，`publish to npm (OIDC trusted publishing)` job `156223838612` 成功；`npm-publish` 环境（id `20016144300`）按用户明确授权批准。三包按 runtime → all → host 发布，npm `latest=0.72.1`，OIDC provenance（SLSA v1）齐全。
@@ -9,7 +18,7 @@
 - 本地 release commit 全量测试 **636/636 pass、0 fail、0 skipped**；G01–G08 **8/8 PASS**（G07 24/24 anchors killed）；freeze **84 files / 31 assets**、无豁免；CI Linux freeze、测试与 G01–G08 通过。
 - **公共 npm 新装真机验收通过**：全新隔离 `r88-public-0721/home-all` 与 `home-host` 从 `https://registry.npmjs.org` 新装 `0.72.1`（两次 exit 0、reused 0 / downloaded 9 / added 9）；真实启动 3265/3266，8/8 只读 API HTTP 200 / ok；composed config all 12 rows（bareRoots 1 / loadsClient true）、host 8 rows（bareRoots 0 / loadsClient false）。Chrome 157 打开 all 实例：10 个左导航（0.72.1 的旧分组导航）全部渲染，设置页 8 卡 / 44 字段、版本 `0.72.1`、4 个未接入字段 disabled；console errors / exceptions / failed requests / HTTP errors 均为空。官方 G09 `verify-published` 以 `--version 0.72.1 --registry-url https://registry.npmjs.org --dist <CI evolution-dist> --fresh-evidence evidence/0.72.1-fresh-profile.json` **exit 0**，三包 `matches:true`、violations 0、cannotDecide 0、rehearsal false。
 - 完整记录：[0.72.1 发布证据](../../audits/0.72.1/RELEASE-EVIDENCE.md)、[公共 npm 新装真机](../../audits/0.72.1/PUBLIC-NPM-FRESH-INSTALL.md)、`evidence/0.72.1-*.json`、`audits/0.72.1/screenshots/public-npm-fresh/`。
-- **基线纠偏（发布后）**：用户指出其记忆中的原界面是更早期右上角选择子界面的模式；核对确认那是 `v0.69.1`，左导航自 `v0.70.0` 1.0 重写才引入。故 0.72.1 是“对齐 `v0.71.1` + 保留真实状态修复”的补丁，不是 `v0.69.1` 外观恢复；0.72.1 已发布不可撤回，新目标设计稿见 [audits/0.72.2-ui-redesign/DESIGN.md](../../audits/0.72.2-ui-redesign/DESIGN.md)（仅设计，未改产品代码）。
+- **基线纠偏（发布后）**：用户指出其记忆中的原界面是更早期右上角选择子界面的模式；核对确认那是 `v0.69.1`，左导航自 `v0.70.0` 1.0 重写才引入。故 0.72.1 是“对齐 `v0.71.1` + 保留真实状态修复”的补丁，不是 `v0.69.1` 外观恢复；0.72.1 已发布不可撤回，新目标设计稿见 [audits/0.72.2-ui-redesign/DESIGN.md](../../audits/0.72.2-ui-redesign/DESIGN.md)（0.72.1 发布时仅设计；0.72.2 已实现，见同目录 `IMPLEMENTATION.md`）。
 - 0.72.1 不沿用 0.71.1/0.72.0 的独立七轴 receipt，也不声明本版本新七轴 receipt。
 
 ## 0.72.0 正式发布结果

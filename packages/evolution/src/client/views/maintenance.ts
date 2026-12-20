@@ -43,7 +43,7 @@ function FindingsTable(props: { readonly face: ViewFace; readonly findings: read
   const { face, findings } = props
   const { t } = face
   if (findings.length === 0) return null
-  return createElement('table', { className: 'evo-table' },
+  return createElement('div', { className: 'evo-table-wrap' }, createElement('table', { className: 'evo-table' },
     createElement('thead', null, createElement('tr', null,
       createElement('th', { scope: 'col' }, t('maintenance.drift.skill')),
       createElement('th', { scope: 'col' }, t('maintenance.drift.signal')),
@@ -58,25 +58,34 @@ function FindingsTable(props: { readonly face: ViewFace; readonly findings: read
       createElement('td', null, finding.value === undefined ? '—' : String(finding.value)),
       createElement('td', null, finding.detail ?? '—'),
     ))),
-  )
+  ))
 }
 
 function ReportCard(props: { readonly face: ViewFace; readonly report: MaintenanceReportView | null }): ReactNode {
   const { face, report } = props
   const { t } = face
-  if (report === null) return createElement(Card, { title: t('maintenance.report.title') }, createElement('p', { className: 'evo-muted' }, t('maintenance.report.empty')))
+  if (report === null) {
+    return createElement('section', { className: 'evo-flat-section' },
+      createElement('h3', null, t('maintenance.report.title')),
+      createElement('p', { className: 'evo-muted' }, t('maintenance.report.empty')),
+    )
+  }
   const over = report.findings.filter(finding => finding.verdict === 'over')
   const issues = report.failed.length + over.length
-  return createElement(Card, {
-    title: t('maintenance.report.title'),
-    hint: report.at === undefined ? undefined : t('maintenance.report.at', { at: formatDateTime(report.at) }),
-    actions: report.resultRef === undefined ? undefined : createElement('span', { className: 'evo-muted evo-small' }, t('maintenance.report.resultRef') + ' · ' + report.resultRef),
-  },
+  const ref = report.resultRef === undefined ? null : createElement('span', { className: 'evo-muted evo-small mono' }, t('maintenance.report.resultRef') + ' · ' + report.resultRef)
+  return createElement('section', { className: 'evo-report-block' },
+    createElement('div', { className: 'evo-flat-head' },
+      createElement('h3', null, t('maintenance.report.title')),
+      report.at === undefined ? null : createElement('span', { className: 'evo-muted evo-small' }, t('maintenance.report.at', { at: formatDateTime(report.at) })),
+      ref,
+    ),
     report.noIssues
-      ? createElement('p', { className: 'evo-ok-line' }, t('maintenance.report.noIssues'))
+      ? createElement('div', { className: 'evo-banner' },
+        createElement('span', { className: 'evo-banner-main' }, createElement('span', { className: 'evo-ring', 'aria-hidden': 'true' }, '✓'), t('maintenance.report.noIssues')),
+      )
       : issues === 0
         ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('maintenance.report.incomplete'))
-      : createElement('div', { className: 'evo-view-body' },
+      : createElement('div', { className: 'evo-report-issues' },
         createElement('h4', { className: 'evo-subtitle' }, t('maintenance.issues.title')),
         report.failed.length === 0 ? null : createElement('div', null,
           createElement('p', { className: 'evo-small' }, t('maintenance.report.failed')),
@@ -99,14 +108,16 @@ function HandoffCard(props: { readonly face: ViewFace; readonly model: Maintenan
   const status = on === undefined
     ? createElement(Badge, { tone: 'unknown' }, t('common.unknown'))
     : on ? createElement(Badge, { tone: 'ok' }, t('maintenance.handoff.on')) : createElement(Badge, { tone: 'unknown' }, t('maintenance.handoff.off'))
-  return createElement(Card, {
-    title: t('maintenance.handoff.title'),
-    actions: createElement('button', { type: 'button', className: 'evo-btn', disabled: busy, onClick: props.onHandoff }, busy ? t('common.loading') : t('maintenance.handoffRun')),
-  },
-    createElement('div', { className: 'evo-inline' }, status),
-    createElement('p', { className: 'evo-muted' }, t('maintenance.handoff.hint')),
+  return createElement('section', { className: 'evo-handoff' },
+    createElement('div', { className: 'evo-handoff-main' },
+      createElement('div', { className: 'evo-handoff-copy' },
+        createElement('span', { className: 'evo-handoff-title' }, t('maintenance.handoff.title'), status),
+        createElement('span', { className: 'evo-muted evo-small' }, t('maintenance.handoff.hint')),
+      ),
+      createElement('button', { type: 'button', className: 'evo-btn', disabled: busy, onClick: props.onHandoff }, busy ? t('common.loading') : t('maintenance.handoffRun')),
+    ),
     // QA-03: the handoff route returns the prompt meant for the model; show it instead of dropping it.
-    prompt === '' ? null : createElement('div', { key: 'prompt' },
+    prompt === '' ? null : createElement('div', { key: 'prompt', className: 'evo-handoff-prompt' },
       createElement('p', { className: 'evo-muted evo-small' }, t('maintenance.handoff.prompt')),
       createElement('pre', { className: 'evo-code', style: { whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, prompt),
     ),
@@ -116,10 +127,10 @@ function HandoffCard(props: { readonly face: ViewFace; readonly model: Maintenan
 function ReachabilityCard(props: { readonly face: ViewFace; readonly rows: readonly MaintenanceReachabilityView[]; readonly allMeasured: boolean | undefined }): ReactNode {
   const { face, rows, allMeasured } = props
   const { t } = face
-  return createElement(Card, { title: t('maintenance.reachability.title') },
+  return createElement(Card, { className: 'evo-table-card', title: t('maintenance.reachability.title') },
     rows.length === 0
       ? createElement('p', { className: 'evo-muted' }, t('maintenance.reachability.empty'))
-      : createElement('table', { className: 'evo-table' },
+      : createElement('div', { className: 'evo-table-wrap' }, createElement('table', { className: 'evo-table' },
         createElement('thead', null, createElement('tr', null,
           createElement('th', { scope: 'col' }, t('maintenance.reachability.domain')),
           createElement('th', { scope: 'col' }, t('maintenance.reachability.unit')),
@@ -129,14 +140,21 @@ function ReachabilityCard(props: { readonly face: ViewFace; readonly rows: reado
           createElement('th', { scope: 'col' }, t('maintenance.reachability.detail')),
         )),
         createElement('tbody', null, rows.map(row => createElement('tr', { key: row.domain },
-          createElement('td', null, createElement('code', { className: 'evo-code small' }, row.domain)),
+          createElement('td', null, createElement('code', { className: 'evo-code small evo-nowrap' }, row.domain)),
           createElement('td', null, row.unit ?? '—'),
           createElement('td', null, row.total === undefined ? '—' : String(row.total)),
           createElement('td', null, row.reachable === undefined ? '—' : String(row.reachable)),
           createElement('td', null, row.unreachable === undefined ? '—' : String(row.unreachable)),
-          createElement('td', null, row.detail ?? '—'),
+          createElement('td', null, row.detail === undefined
+            ? '—'
+            : row.detail.length <= 64
+              ? row.detail
+              : createElement('details', { className: 'evo-details' },
+                createElement('summary', null, t('common.rawDetails')),
+                createElement('code', { className: 'evo-code evo-small', style: { display: 'block', marginTop: '5px', whiteSpace: 'pre-wrap' } }, row.detail),
+              )),
         ))),
-      ),
+      )),
     allMeasured === false ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('maintenance.reachability.partial')) : null,
   )
 }
@@ -151,12 +169,13 @@ function SignalsCard(props: { readonly face: ViewFace; readonly model: Maintenan
   if (counts?.unreadable !== undefined) hintParts.push(t('maintenance.counts.unreadable', { n: counts.unreadable }))
   if (counts?.findings !== undefined) hintParts.push(t('maintenance.counts.findings', { n: counts.findings }))
   return createElement(Card, {
+    className: 'evo-table-card',
     title: t('maintenance.probe.title'),
     hint: hintParts.length > 0 ? hintParts.join(' · ') : (model.signals.length === 0 ? undefined : t('maintenance.probe.count', { n: model.signals.length })),
   },
     model.signals.length === 0
       ? createElement('p', { className: 'evo-muted' }, t('maintenance.probe.empty'))
-      : createElement('table', { className: 'evo-table' },
+      : createElement('div', { className: 'evo-table-wrap' }, createElement('table', { className: 'evo-table' },
         createElement('thead', null, createElement('tr', null,
           createElement('th', { scope: 'col' }, t('maintenance.probe.signal')),
           createElement('th', { scope: 'col' }, t('maintenance.probe.status')),
@@ -169,7 +188,7 @@ function SignalsCard(props: { readonly face: ViewFace; readonly model: Maintenan
           createElement('td', null, signal.value === undefined ? '—' : String(signal.value)),
           createElement('td', null, signal.detail === undefined ? '—' : localizeHealthDetail(face.lang, signal.detail)),
         ))),
-      ),
+      )),
   )
 }
 
@@ -211,7 +230,7 @@ export function MaintenanceView(props: { readonly face: ViewFace }): ReactNode {
     title: t('maintenance.title'),
     lede: t('maintenance.lede'),
     actions: [
-      createElement('button', { key: 'report', type: 'button', className: 'evo-btn evo-btn-primary', disabled: action.busy === 'run', onClick: () => { run('run') } }, action.busy === 'run' ? t('common.loading') : t('maintenance.runReport')),
+      createElement('button', { key: 'report', type: 'button', className: 'evo-btn evo-btn-accent', disabled: action.busy === 'run', onClick: () => { run('run') } }, action.busy === 'run' ? t('common.loading') : t('maintenance.runReport')),
       createElement('button', { key: 'facts', type: 'button', className: 'evo-btn', disabled: action.busy === 'facts', onClick: () => { run('facts') } }, action.busy === 'facts' ? t('common.loading') : t('maintenance.runFacts')),
       createElement('button', { key: 'refresh', type: 'button', className: 'evo-btn', disabled: busyRefresh, onClick: refresh }, busyRefresh ? t('common.loading') : t('common.refresh')),
     ],

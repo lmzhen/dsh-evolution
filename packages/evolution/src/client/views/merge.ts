@@ -100,13 +100,13 @@ function RowFooter(props: RowCardProps): ReactNode {
   const approveKey = 'decide:' + row.id + ':approve'
   const rejectKey = 'decide:' + row.id + ':reject'
   return createElement('div', { className: 'evo-row-actions' },
-    row.a === undefined && row.b === undefined ? null : createElement('button', { type: 'button', className: 'evo-btn', onClick: props.onToggleOpen }, open ? t('merge.pair.close') : t('merge.row.viewBoth')),
     canDecide
       ? createElement('button', { type: 'button', className: 'evo-btn evo-btn-primary', disabled: busyAction !== null, onClick: () => { props.onDecide(row, 'approve') } }, busyAction === approveKey ? t('merge.decide.pending') : t('merge.decision.approve'))
       : null,
     canDecide
       ? createElement('button', { type: 'button', className: 'evo-btn', disabled: busyAction !== null, onClick: () => { props.onDecide(row, 'reject') } }, busyAction === rejectKey ? t('merge.decide.pending') : t('merge.decision.reject'))
       : null,
+    row.a === undefined && row.b === undefined ? null : createElement('button', { type: 'button', className: 'evo-btn evo-btn-ghost', onClick: props.onToggleOpen }, open ? t('merge.pair.close') : t('merge.row.viewBoth')),
   )
 }
 
@@ -289,16 +289,18 @@ export function MergeView(props: { readonly face: ViewFace }): ReactNode {
       viewQuery.resource?.lastFailure === undefined ? null : createElement(FailureBlock, { t, lang: face.lang, failure: viewQuery.resource.lastFailure, onRetry: viewQuery.refresh }),
       view.degraded.length > 0 ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('merge.degraded') + ' ' + view.degraded.join(' · ')) : null,
       view.notes.length > 0 ? createElement('p', { className: 'evo-muted evo-small' }, view.notes.join(' · ')) : null,
-      createElement(Tabs, {
-        label: t('merge.title'), active: queue, tabs,
-        onSelect: id => { const next = QUEUES.includes(id as Queue) ? (id as Queue) : 'pending'; setQueue(next); if (next !== 'pending') setExpiredOnly(false) },
-      }),
-      showExpiredToggle(queue, view.counts.pending, view.expired.length)
-        ? createElement('div', { className: 'evo-toolbar' },
-          createElement('button', { type: 'button', className: 'evo-btn evo-btn-small', onClick: () => { setExpiredOnly(!expiredOnly) } }, expiredOnly ? t('merge.showAll') : t('merge.expiredOnly')),
-          view.expired.length > 0 ? createElement('span', { className: 'evo-muted evo-small' }, t('merge.count', { n: view.expired.length })) : null,
-        )
-        : null,
+      createElement('div', { className: 'evo-queue-bar' },
+        createElement(Tabs, {
+          label: t('merge.title'), active: queue, tabs, variant: 'underline',
+          onSelect: id => { const next = QUEUES.includes(id as Queue) ? (id as Queue) : 'pending'; setQueue(next); if (next !== 'pending') setExpiredOnly(false) },
+        }),
+        showExpiredToggle(queue, view.counts.pending, view.expired.length)
+          ? createElement('div', { className: 'evo-toolbar' },
+            view.expired.length > 0 ? createElement('span', { className: 'evo-muted evo-small' }, t('merge.count', { n: view.expired.length })) : null,
+            createElement('button', { type: 'button', className: 'evo-queue-filter', onClick: () => { setExpiredOnly(!expiredOnly) } }, expiredOnly ? t('merge.showAll') : t('merge.expiredOnly')),
+          )
+          : null,
+      ),
       historyOpen ? createElement(HistoryPanel, { face, onClose: () => { setHistoryOpen(false) } }) : null,
       createElement('div', { role: 'tabpanel', id: tabPanelId(t('merge.title')), 'aria-labelledby': tabButtonId(t('merge.title'), queue), tabIndex: 0 },
         createElement(RowsPane, {
