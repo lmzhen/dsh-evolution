@@ -22,7 +22,7 @@
  * Rows missing / host loads client / old home (source != registry or freshHome false) => FAIL.
  *
  * Exit: 0 pass · 1 violation · 2 cannot-decide (unpublished/unreachable/no fresh evidence) · 3 harness.
- * Usage: node packages/scripts/verify-published.mjs [--root <tree>] [--dist <dir>] [--version 0.72.0]
+ * Usage: node packages/scripts/verify-published.mjs [--root <tree>] [--dist <dir>] [--version 0.72.1]
  *        [--registry-url <url> | --registry-dir <dir>] [--fresh-evidence <json>] [--json] [--json-out <path>]
  */
 import { createHash } from 'node:crypto'
@@ -33,7 +33,7 @@ import {
   readJsonFile, resolveDist, sha256File,
 } from './_lib/release-common.mjs'
 
-const USAGE = 'Usage: node packages/scripts/verify-published.mjs [--root <tree>] [--dist <dir>] [--version 0.72.0] [--registry-url <url> | --registry-dir <dir>] [--fresh-evidence <json>] [--json] [--json-out <path>]'
+const USAGE = 'Usage: node packages/scripts/verify-published.mjs [--root <tree>] [--dist <dir>] [--version 0.72.1] [--registry-url <url> | --registry-dir <dir>] [--fresh-evidence <json>] [--json] [--json-out <path>]'
 const FRESH_DEFAULT = ['fresh-profile.json', 'dist/fresh-profile.json', 'evidence/fresh-profile.json']
 
 function rowsOf(part) {

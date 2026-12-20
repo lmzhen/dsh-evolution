@@ -1,6 +1,6 @@
 {
   "name": "dsh-evolution",
-  "version": "0.72.0",
+  "version": "0.72.1",
   "private": true,
   "description": "Evolution 1.0 — SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance for DeepSeek Harness",
   "license": "MIT",

@@ -2,7 +2,7 @@
 
 DeepSeek Harness 的 Evolution 1.0 **宿主自动化形态**：只装运行时与 7 个能力行（**8 装载行**，0 bare root），不加载客户端工作台，不提供设置面板/Web 面板。适合 headless / 仅需要模型工具与命令的 profile。
 
-> 当前包版本：0.72.0（2026-12-20 通过 [GitHub Actions run 50616972734](https://github.com/lmzhen/dsh-evolution/actions/runs/50616972734) 的 OIDC trusted publishing / provenance 发布，npm latest）。与 `@lmzhen/dsh-evolution-all` 互斥：先卸 `all` 再装 `host`。
+> 当前包版本：0.72.1（待通过 GitHub Actions OIDC/provenance 发布；registry 发布状态以 npm 为准）。与 `@lmzhen/dsh-evolution-all` 互斥：先卸 `all` 再装 `host`。
 
 ## 安装
 

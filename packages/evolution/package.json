@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-evolution",
   "description": "Evolution 1.0 runtime and workbench: SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance",
-  "version": "0.72.0",
+  "version": "0.72.1",
   "publishConfig": {
     "access": "public"
   },
