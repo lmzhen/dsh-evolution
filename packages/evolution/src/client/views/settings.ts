@@ -124,10 +124,10 @@ function FieldRow(props: FieldRowProps): ReactNode {
       createElement('label', { className: 'evo-field-label', htmlFor: id }, fieldTitle(face.lang, field)),
       effective
         ? overridden ? createElement(Badge, { tone: 'info' }, t('settings.overridden')) : createElement('span', { className: 'evo-muted evo-small' }, t('settings.deployment'))
-        : createElement(Badge, { tone: 'warn' }, t('settings.declaredOnly')),
+        : createElement('span', { className: 'evo-muted evo-small' }, t('settings.declaredOnly')),
       !effective && overridden ? createElement(Badge, { tone: 'info' }, t('settings.overridden')) : null,
     ),
-    createElement('p', { className: 'evo-muted evo-small' }, effective ? fieldHelp(face.lang, field) : t('settings.declaredOnlyHint')),
+    createElement('p', { className: 'evo-muted evo-small' }, effective ? fieldHelp(face.lang, field) : fieldHelp(face.lang, field) + ' ' + t('settings.declaredOnlyHint')),
     createElement('div', { className: 'evo-field-control' },
       createElement(FieldControl, {
         face, field, text,

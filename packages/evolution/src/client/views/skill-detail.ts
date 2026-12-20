@@ -4,7 +4,7 @@
  * support files happens through `skill_manage` in chat; the page says so instead of linking to a
  * non-existent editor.
  */
-import { createElement, useState, type ReactNode } from 'react'
+import { createElement, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { HistoryBodyData, HistoryDiffData, HistoryVersionsData, SkillDetailData, VersionRow } from '../../shared/contract.ts'
 import type { HistorySkillRow } from '../../shared/contract.ts'
 import type { ViewFace } from '../context.ts'
@@ -230,6 +230,13 @@ function VersionsCard(props: { readonly face: ViewFace; readonly name: string; r
 function DetailFacts(props: { readonly face: ViewFace; readonly detail: SkillDetailData; readonly row: SkillRowView }): ReactNode {
   const { face, detail, row } = props
   const { t } = face
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false)
+  const [descriptionClamped, setDescriptionClamped] = useState(false)
+  const descriptionRef = useRef<HTMLParagraphElement | null>(null)
+  useEffect(() => {
+    const element = descriptionRef.current
+    if (!descriptionExpanded && element !== null && element.scrollHeight > element.clientHeight + 1) setDescriptionClamped(true)
+  }, [descriptionExpanded, detail.description])
   const badges: ReactNode[] = []
   if (detail.pinned) badges.push(createElement(Badge, { key: 'pin', tone: 'info' }, t('skills.pinned')))
   if (row.archived || detail.state === 'archived' || detail.archivedAt != null) badges.push(createElement(Badge, { key: 'arch', tone: 'unknown' }, t('skills.archived')))
@@ -238,7 +245,14 @@ function DetailFacts(props: { readonly face: ViewFace; readonly detail: SkillDet
   else if (row.protectedBy !== null && row.protectedBy !== undefined && !detail.protectionUnknown) badges.push(createElement(Badge, { key: 'prot', tone: 'warn' }, t('skills.state.protected')))
   badges.push(createElement(Badge, { key: 'managed', tone: detail.managed ? 'neutral' : 'unknown' }, t(detail.managed ? 'skills.state.managed' : 'skills.state.foreign')))
   return createElement('div', null,
-    detail.description === '' ? null : createElement('p', { className: 'evo-skill-desc' }, detail.description),
+    detail.description === ''
+      ? null
+      : createElement('div', null,
+        createElement('p', { ref: descriptionRef, className: 'evo-skill-desc' + (descriptionExpanded ? ' evo-skill-desc--expanded' : '') }, detail.description),
+        descriptionClamped
+          ? createElement('button', { type: 'button', className: 'evo-btn evo-btn-small', 'aria-expanded': descriptionExpanded ? 'true' : 'false', onClick: () => { setDescriptionExpanded(!descriptionExpanded) } }, t(descriptionExpanded ? 'common.hide' : 'skills.description.showAll'))
+          : null,
+      ),
     detail.whenToUse === undefined || detail.whenToUse === '' ? null : createElement('p', { className: 'evo-muted evo-small' }, detail.whenToUse),
     createElement('div', { className: 'evo-inline' }, ...badges),
     detail.archivedAt != null

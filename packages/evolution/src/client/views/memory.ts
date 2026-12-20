@@ -154,14 +154,16 @@ function MemoryPane(props: { readonly face: ViewFace; readonly kind: MemoryKind 
       ),
     },
     { label: t('memory.budget'), value: budgetText },
-    ...(tokenMode ? [] : [{ label: t('memory.tokens.label'), value: t('memory.budget.used', { used: data.tokens }) }]),
+    tokenMode
+      ? { label: t('memory.chars.label'), value: String(data.chars) }
+      : { label: t('memory.tokens.label'), value: t('memory.budget.used', { used: data.tokens }) },
   ]
   return createElement('div', { className: 'evo-view-body' },
     createElement('div', { className: 'evo-toolbar' }, actions),
     resource?.lastFailure === undefined ? null : createElement(FailureBlock, { t, lang: face.lang, failure: resource.lastFailure, onRetry: refresh }),
     createElement(Card, { title: t(('memory.kind.' + kind) as MessageKey), hint: t(('memory.kind.' + kind + '.hint') as MessageKey) },
       createElement(FactList, { items: facts }),
-      createElement(BudgetBar, { used, limit, label: tokenMode ? t('memory.tokens.label') : t('memory.budget') }),
+      createElement(BudgetBar, { used, limit, label: t('memory.budget') }),
       over && limit !== undefined && used > limit ? createElement('p', { className: 'evo-notice evo-notice-error', role: 'status' }, t('memory.budget.over', { n: used - limit })) : null,
     ),
     createElement(EntriesCard, { face, data }),

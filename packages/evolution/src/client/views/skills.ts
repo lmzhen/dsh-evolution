@@ -47,7 +47,7 @@ function SkillRowButton(props: { readonly face: ViewFace; readonly row: SkillRow
       onClick: props.onSelect,
     },
       createElement('span', { className: 'evo-skill-name' }, row.name),
-      row.description === '' ? null : createElement('span', { className: 'evo-skill-desc evo-skill-desc--clamped' }, row.description),
+      row.description === '' ? null : createElement('span', { className: 'evo-skill-desc' }, row.description),
       createElement('span', { className: 'evo-skill-meta' },
         row.bodyChars === undefined ? null : createElement('span', { className: 'evo-muted evo-small' }, t('skills.col.body') + ' ' + String(row.bodyChars)),
         row.supportFiles === undefined || row.supportFiles === null ? null : createElement('span', { className: 'evo-muted evo-small' }, t('skills.col.support') + ' ' + String(row.supportFiles)),
