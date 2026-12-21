@@ -70,7 +70,7 @@ export function apply(ctx: ClientContext): void {
   const InstallScopeHost = (props: { readonly subject?: { readonly kind?: string; readonly pkg?: { readonly name?: string } } }): ReactNode =>
     withRuntime(createElement(InstallScopeRow, props.subject === undefined ? {} : { subject: props.subject }))
   const sectionLabel = (): string => makeT(language.current())('settings.title')
-  const SectionIcon = (props: { readonly size?: number }): ReactNode => createElement(WorkbenchIcon, { size: props.size ?? 16, section: true })
+  const SectionIcon = (props: { readonly size?: number }): ReactNode => createElement(WorkbenchIcon, { size: props.size ?? 16 })
 
   slots.inject('sidebar.panellist', function* () {
     yield slots.register({ name: 'sidebar.panellist', id: WORKBENCH_ID, order: WORKBENCH_ORDER, label: () => makeT(language.current())('entry.label') }, asSlot(WorkbenchIcon))

@@ -1,0 +1,257 @@
+{
+  "schemaVersion": 1,
+  "version": "0.74.0",
+  "kind": "unreleased working-tree P2 fixes; base published tag v0.74.0 unchanged",
+  "date": "2026-12-21",
+  "baseTag": "v0.74.0",
+  "baseCommit": "aa8f3042d61ac98a08e3c85faf78acc47d03d5be",
+  "release": {
+    "published": false,
+    "tagMoved": false,
+    "registryUpdated": false,
+    "note": "candidate verified in lab only; public npm 0.74.0 remains prior accepted build"
+  },
+  "build": {
+    "overlay": "upstream-rc4",
+    "tsc": "exit 0",
+    "clientBody": {
+      "rawKB": 759.58,
+      "gzipKB": 210.78,
+      "rawBytes": 759578
+    },
+    "clientJsBytes": 759829,
+    "candidateTarball": {
+      "name": "lmzhen-dsh-evolution-0.74.0.tgz",
+      "bytes": 787091
+    },
+    "dcrNote": "raw 759.58 < approved 760.22; gzip 210.78 > approved 210.53 by 0.25 kB; refresh DCR or trim before any publish"
+  },
+  "fixes": [
+    {
+      "id": "P2-01",
+      "issue": "review 4th stat 上次复核 wraps",
+      "rootCause": "date value used 17px numeric style; StatRow lacked text/mono option",
+      "fix": "StatItem text/mono; StatRow emits evo-text/evo-mono; Review/Memory/Diagnostics/Curator migrated; non-stacked .evo-k nowrap",
+      "evidence": "seeded/review.png"
+    },
+    {
+      "id": "P2-02",
+      "issue": "curator first-run callout wraps orphan",
+      "rootCause": ".evo-soft-card overloaded by large 18/20 override; Overview reused soft classes",
+      "fix": "restored target small .evo-soft-card; Overview uses target .evo-first-run*; curator result uses .evo-callout-card; callout direct p",
+      "evidence": "empty/curator.png"
+    },
+    {
+      "id": "P2-03",
+      "issue": "health empty check icon; 2-line soft bar with left button",
+      "rootCause": "wrong glyph kind; nested soft-copy; shared large card override",
+      "fix": "Glyph pulse target path 1.4; HealthEmpty direct p + button + full-width guide in target small soft strip",
+      "evidence": "empty/health.png"
+    },
+    {
+      "id": "P2-04",
+      "issue": "skills empty doc icon; count spacing",
+      "rootCause": "missing folder-plus kind; duplicate extra .evo-empty overrides",
+      "fix": "Glyph folder-plus; removed duplicate empty overrides; target .empty/.empty-main rules apply",
+      "evidence": "empty/skills.png"
+    },
+    {
+      "id": "P2-05",
+      "issue": "review empty 运行。 orphan; memory 删/除） split",
+      "rootCause": "CJK arbitrary char breaks; pretty alone ineffective for CJK",
+      "fix": ".evo-empty > p: max-width 36em, word-break keep-all, overflow-wrap anywhere, text-wrap pretty (break at punctuation, latin fallback)",
+      "evidence": "empty/review.png, empty/memory.png; approval/merge/skills/health/curator verified"
+    },
+    {
+      "id": "P2-06",
+      "issue": "maintenance empty duplicate accent 生成报告",
+      "rootCause": "header page primary plus in-card accent CTA",
+      "fix": "empty card becomes informational soft strip; header keeps sole primary; removed unused runReport closure",
+      "evidence": "empty/maintenance.png"
+    },
+    {
+      "id": "P2-07",
+      "issue": "settings collapsed summaries ellipsized; diag card at scroll bottom",
+      "rootCause": ".evo-acc-sub nowrap ellipsis under narrower rc.4 shell; below-fold card normal scroll",
+      "fix": "acc header flex-start; summaries wrap without ellipsis; count/chevron flex none; scroll padding and 24px bottom padding",
+      "evidence": "seeded/settings-overview.png, seeded/settings-approval-open.png",
+      "note": "diagnostic card below fold is normal scroll (target settings.png also truncates next group at bottom); not a clipping defect"
+    },
+    {
+      "id": "P2-08",
+      "issue": "merge empty extra 查看历史; nav sparkle vs target 3 lines",
+      "rootCause": "history toggle unconditional; WorkbenchIcon custom sparkle",
+      "fix": "MergeActions component: history only when queue has rows or history open (keeps MergePage < 100 lines); WorkbenchIcon target 3-line path",
+      "evidence": "empty/merge.png; seeded/overview.png"
+    },
+    {
+      "id": "P2-09",
+      "issue": "params identifiers wrap mid-token",
+      "rootCause": "overflow-wrap anywhere in first column; nowrap alone overflows 1440",
+      "fix": "id split at dots with <wbr>; alias block; params table 9px horizontal padding; all 7 columns fit 1440; narrow internal scroll 351/960",
+      "evidence": "seeded/diagnostics-params.png, narrow/params.png"
+    }
+  ],
+  "verification": {
+    "unitTests": {
+      "tests": 593,
+      "pass": 593,
+      "fail": 0,
+      "durationMs": 176528.78,
+      "log": "lab p2-full-tests.log"
+    },
+    "clientTests": {
+      "tests": 43,
+      "pass": 43
+    },
+    "gates": {
+      "budget": {
+        "exit": 0,
+        "client": 7457,
+        "shared": 2686,
+        "scripts": 7393,
+        "tests": 22274,
+        "ge80": 27,
+        "over100": 0,
+        "docs": "13/1594",
+        "violations": 0
+      },
+      "parity": {
+        "exit": 0,
+        "requirements": 360,
+        "pending": 0,
+        "violations": 0
+      },
+      "mutations": {
+        "exit": 0,
+        "anchors": "25/25"
+      },
+      "platformContract": 0,
+      "generated": 0,
+      "structure": 0,
+      "expiry": 0,
+      "freeze": {
+        "exit": 0,
+        "checked": 122,
+        "note": "ledgers rebaselined for P2 working tree; compact"
+      },
+      "assets": 0
+    },
+    "realHost": {
+      "mode": "lab rc.4 hosts on public-npm-installed 0.74.0 homes with new lib/client.js hot-swapped; NOT a registry reinstall",
+      "seeded": {
+        "home": "home-public-074-seeded",
+        "port": 3116,
+        "pages": {
+          "overview": {
+            "head": "总览",
+            "loading": 0
+          },
+          "skills": {
+            "head": "技能库",
+            "loading": 0
+          },
+          "memory": {
+            "head": "记忆",
+            "loading": 0
+          },
+          "review": {
+            "head": "复核",
+            "loading": 0
+          },
+          "approval": {
+            "head": "待我确认",
+            "loading": 0
+          },
+          "merge": {
+            "head": "合并建议",
+            "loading": 0
+          },
+          "curator": {
+            "head": "自动整理",
+            "loading": 0
+          },
+          "maintenance": {
+            "head": "维护",
+            "loading": 0
+          },
+          "health": {
+            "head": "健康检查",
+            "loading": 0
+          },
+          "diagnostics": {
+            "head": "诊断与参数",
+            "loading": 0
+          }
+        },
+        "errors": 0,
+        "consoleErrors": 0,
+        "queryResponses": 16,
+        "previewText": "变更预览 | 共 2 个文件 | archive/r20-demo/SKILL.md added | + --- | + name: r20-demo | + description: r20 real machine test skill. | + whenToUse: Real machine verification of skill writes. | + --- | +  | + # R20 demo | +  | + - created by mock tool call. | +9 / −0 行 | skills/r20-demo/SKILL.md deleted | - --- | - name: r20-demo "
+      },
+      "empty": {
+        "home": "home-public-074",
+        "port": 3115,
+        "pages": {
+          "overview": {
+            "head": "总览",
+            "loading": 0
+          },
+          "skills": {
+            "head": "技能库",
+            "loading": 0
+          },
+          "memory": {
+            "head": "记忆",
+            "loading": 0
+          },
+          "review": {
+            "head": "复核",
+            "loading": 0
+          },
+          "approval": {
+            "head": "待我确认",
+            "loading": 0
+          },
+          "merge": {
+            "head": "合并建议",
+            "loading": 0
+          },
+          "curator": {
+            "head": "自动整理",
+            "loading": 0
+          },
+          "maintenance": {
+            "head": "维护",
+            "loading": 0
+          },
+          "health": {
+            "head": "健康检查",
+            "loading": 0
+          },
+          "diagnostics": {
+            "head": "诊断与参数",
+            "loading": 0
+          }
+        },
+        "errors": 0,
+        "consoleErrors": 0,
+        "queryResponses": 12
+      },
+      "narrow": {
+        "viewport": "390x844",
+        "navVisibleLabels": 10,
+        "docScrollW": 390,
+        "innerW": 390,
+        "params": "wrapper 351 / scrollWidth 960 / tableW 960; no document overflow"
+      }
+    }
+  },
+  "screenshots": "evidence/0.74.0-screens/p2-fixes-2026-12-21/{seeded,empty,narrow}",
+  "report": "audits/0.72.3-ui-refinement/P2-FIXES-0.74.0.md",
+  "notFixed": [
+    "pinned-state 已固定/取消固定 not in fixture (pinned=0; 固定 button consistent)",
+    "row airiness / extra quality raw fold accepted",
+    "target states not covered: non-empty merge, maintenance warning, populated curator plan, stale approval, settings on/saved, dark theme, other 6 locales"
+  ]
+}

@@ -95,7 +95,7 @@ function SkillsEmpty(props: { readonly frame: PageFrameProps; readonly examplesO
   return (
     <PageFrame {...props.frame} layout="padded">
       <div className="evo-empty-main">
-        <EmptyState glyph={<Glyph kind="doc" />} title={t('技能库里还没有技能')} meta={t('当前 0 个技能 · 需留意 0 · 已固定 0 · 已归档 0')}
+        <EmptyState glyph={<Glyph kind="folder-plus" />} title={t('技能库里还没有技能')} meta={t('当前 0 个技能 · 需留意 0 · 已固定 0 · 已归档 0')}
           actions={<><Button type="button" variant="accent" onClick={props.onCreate}>{t('去对话里创建技能')}</Button><Button type="button" variant="ghost" aria-expanded={props.examplesOpen ? 'true' : 'false'} onClick={props.onToggleExample}>{t('看一个例子')}</Button></>}
           guide={{ open: props.examplesOpen, toggle: <b>{t('例如，你可以这样告诉模型')}</b>, children: <p>{t('「帮我把刚才核对发布版本的过程整理成一个技能，以后每次发布都按这个步骤来。」写入或调整后，这里会出现技能名、正文预览和历史版本。')}</p> }}>
           <p>{t('技能会把你反复交代的做法保存下来，下次遇到同类任务直接照做。在对话里让模型把一套流程写成技能，写好后会出现在这里。')}</p>

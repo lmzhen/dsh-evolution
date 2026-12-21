@@ -41,7 +41,7 @@ export function MemoryPage(props: ViewProps): ReactNode {
     { key: 'state', label: t('记忆状态'), value: <Pill tone={model.stateTone}>{model.stateLabel}</Pill> },
     { key: 'budget', label: t('预算'), value: model.budgetText },
     { key: 'chars', label: t('字符数'), value: model.charsText },
-    { key: 'file', label: t('文件'), value: <span className="evo-mono evo-text">{model.fileText}</span> },
+    { key: 'file', label: t('文件'), value: model.fileText, text: true, mono: true },
   ]
   return (
     <PageFrame {...frame} actions={actions}>

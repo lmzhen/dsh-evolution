@@ -4,7 +4,7 @@ import { q } from '../../core/queries.ts'
 import { curatorPause, curatorRunDef, curatorSuppress, curatorUnsuppress } from '../../models/commands.ts'
 import { normalizeCurator, normalizeCuratorRun, plainCuratorResultReason, plainCuratorSummary, type CuratorRunResult, type CuratorRunSummaryView } from '../../models/curator.ts'
 import { Button } from '../../ui/primitives/Button.tsx'
-import { Pill, cx, type PillTone } from '../../ui/primitives/index.tsx'
+import { Pill, StatRow, cx, type PillTone, type StatItem } from '../../ui/primitives/index.tsx'
 import { PageFrame } from '../PageFrame.tsx'
 import { useCommands, useQuery, useUi } from '../hooks.tsx'
 import type { CommandsHandle } from '../../core/commands.ts'
@@ -52,8 +52,8 @@ function ResultCard(props: { readonly result: CuratorRunResult; readonly onClose
     { key: 'failed', label: t('失败'), items: result.failed.map((entry) => { const p = failedParts(entry); return { name: p.name, ...(p.reason === undefined ? {} : { note: plainCuratorResultReason(t, p.reason) }) } }) },
   ]
   return (
-    <div className="evo-soft-card">
-      <div className="evo-soft-copy">
+    <div className="evo-callout-card">
+      <div className="evo-callout-copy">
         <h2>{t('本次整理结果')}</h2>
         {groups.map((g) => (
           <div key={g.key} className="evo-flat-section">
@@ -125,6 +125,11 @@ export function CuratorPage(props: ViewProps): ReactNode {
   const commandBusy = commands.busy
   const actionCtx: CuratorActionCtx = { commands, t, paused, setNotice }
   const lastResult = plainCuratorSummary(t, data.lastSummary)
+  const curatorStats: StatItem[] = [
+    { key: 'last', label: firstRun ? t('上次检查') : t('上次整理'), value: data.lastRunAt === undefined ? '—' : formatDateTime(data.lastRunAt), text: true },
+    { key: 'runs', label: t('运行次数'), value: t('{n} 次', { n: runCount }), tone: runCount === 0 ? 'muted' : 'default' },
+    { key: 'lastResult', label: t('上次结果'), value: lastResult, wide: true, text: true },
+  ]
   return (
     <PageFrame {...frame} actions={actions}>
       {view.snapshot.refreshFailure !== undefined ? <div className="evo-notice warn" role="status">{t('刷新失败，仍显示上次读取的内容。')}</div> : null}
@@ -136,15 +141,11 @@ export function CuratorPage(props: ViewProps): ReactNode {
         </div>
         <Button type="button" loading={commandBusy === 'curator.pause:'} onClick={() => { void togglePauseAction(actionCtx) }}>{paused ? t('恢复自动整理') : t('暂停自动整理')}</Button>
       </div>
-      <div className="evo-stat-row" role="group" aria-label={t('自动整理状态')}>
-        <div className="evo-stat"><span className="evo-k">{firstRun ? t('上次检查') : t('上次整理')}</span><span className="evo-v evo-text">{data.lastRunAt === undefined ? '—' : formatDateTime(data.lastRunAt)}</span></div>
-        <div className="evo-stat"><span className="evo-k">{t('运行次数')}</span><span className={cx('evo-v', runCount === 0 && 'is-muted')}>{t('{n} 次', { n: runCount })}</span></div>
-        <div className="evo-stat is-wide"><span className="evo-k">{t('上次结果')}</span><span className="evo-v evo-text">{lastResult}</span></div>
-      </div>
+      <StatRow items={curatorStats} label={t('自动整理状态')} />
       {ui.runResult !== null ? <ResultCard result={ui.runResult} t={t} onClose={() => patchUi({ runResult: null })} /> : null}
       {firstRun && data.lastSummary === 'first-run-deferred' ? (
         <>
-          <div className="evo-soft-card"><div className="evo-soft-copy"><p><b>{t('首次整理会先记录时间基线，之后按整理间隔在对话空闲时自动开始。')}</b> {t('现在不需要你做任何事；想现在整理，可以点右上角「立即整理」。')}</p></div></div>
+          <div className="evo-soft-card"><p><b>{t('首次整理会先记录时间基线，之后按整理间隔在对话空闲时自动开始。')}</b> {t('现在不需要你做任何事；想现在整理，可以点右上角「立即整理」。')}</p></div>
           <details className="evo-tech"><summary>{t('技术详情')}</summary><div className="evo-tech-body">{`lastSummary: first-run-deferred · runCount: 0`}</div></details>
         </>
       ) : null}

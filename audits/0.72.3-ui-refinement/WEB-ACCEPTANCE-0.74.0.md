@@ -62,6 +62,10 @@
 
 > 以上均为 P2 轻微偏差/边界说明；用户既定偏好为「小瑕疵攒进下一批，别为一处连发补丁」，因此未为 P2 重新发版；0.74.0 公共发布与 fresh 安装验证保持原 tag/字节不变。
 
+## 4.1 后续 P2 修复（未发布）
+
+上述 P2 轻微偏差已在工作树按根因修复并完成真机复验（不发布、不移动 tag），逐项根因/修复/截图见 [P2-FIXES-0.74.0.md](P2-FIXES-0.74.0.md)，证据 `evidence/0.74.0-screens/p2-fixes-2026-12-21/` 与 `evidence/0.74.0-p2-fixes.json`。公共 npm 0.74.0 仍是本文件评估的原构建。
+
 ## 5. 证据与原始文件
 
 - 本轮新截图（公共 npm fresh 安装、真实 rc.4）：`evidence/0.74.0-screens/web-acceptance-2026-12-21/{public-empty,public-seeded}/`（27 个文件，含 `capture.json`）。

@@ -40,7 +40,7 @@ export function ReviewPage(props: ViewProps): ReactNode {
     { key: 'findings', label: t('复核发现'), value: String(model.findings.length), tone: model.findings.length > 0 ? 'warn' : 'muted' },
     { key: 'feedback', label: t('反馈'), value: String(model.feedback.length), tone: model.feedback.length > 0 ? 'default' : 'muted' },
     { key: 'quality', label: t('质量提示'), value: String(quality.length + warnScores.length), tone: quality.length + warnScores.length > 0 ? 'warn' : 'ok' },
-    { key: 'last', label: t('上次复核'), value: model.lastRunAt === undefined ? '—' : formatDateTime(model.lastRunAt), tone: 'default' },
+    { key: 'last', label: t('上次复核'), value: model.lastRunAt === undefined ? '—' : formatDateTime(model.lastRunAt), tone: 'default', text: true },
   ]
   return (
     <PageFrame {...frame} headNote={headNote} actions={actions}>

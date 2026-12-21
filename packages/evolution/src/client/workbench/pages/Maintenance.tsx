@@ -97,7 +97,6 @@ export function MaintenancePage(props: ViewProps): ReactNode {
   const handoffPill = handoffEnabled === true ? <Pill tone="ok">{t('已开启')}</Pill> : <Pill tone="neutral">{handoffEnabled === false ? t('未开启') : t('未知')}</Pill>
   const handoffPrompt = prompt !== '' ? prompt : (report?.handoff.prompt ?? '')
   const noticeText = localNotice ?? (commands.notice === null ? null : { tone: commands.notice.tone === 'error' ? 'error' as const : 'ok' as const, text: commands.notice.text })
-  const runReport = (): void => { void commands.run(maintenanceRun, {}, { onSuccess: () => { refresh() } }) }
   const rawLines: string[] = []
   if (report !== undefined) {
     rawLines.push(`report.resultRef: ${report.resultRef}`)
@@ -123,7 +122,7 @@ export function MaintenancePage(props: ViewProps): ReactNode {
       {report === undefined ? (
         <>
           <div className="evo-section-line"><h2 className="evo-section-title">{t('维护报告')}</h2></div>
-          <div className="evo-soft-card"><div className="evo-soft-copy"><p><b>{t('还没有维护报告')}</b> {t('点右上角「生成报告」开始检查；下面先显示当前事实（不是报告），仅作只读预览。')}</p><div className="evo-actions"><Button type="button" variant="accent" loading={commands.busy === 'maintenance.run:run'} onClick={runReport}>{t('生成报告')}</Button></div></div></div>
+          <div className="evo-soft-card"><p><b>{t('还没有维护报告')}</b> {t('点右上角「生成报告」开始检查；下面先显示当前事实（不是报告），仅作只读预览。')}</p></div>
         </>
       ) : (
         <>

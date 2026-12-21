@@ -57,3 +57,9 @@
 - 同安装字节 + r92 原始种子数据的 `home-public-074-seeded`（rc.4 web host 3116）：10 界面 + 诊断 doctor/params + 审批 diff 预览 + 设置概览/展开卡，全部 loading 0、errors 0、console 0、16 次 query 200；截图 `.../public-seeded/`。审批预览真实 2 文件 diff。
 - 两位新上下文独立多模态评审（`web-aesthetic-review`、`web-aesthetic-review-b`）逐张实看实际图与 `mockups/screens/` 目标图：总体结论「具备目标设计（纸面工作台 2.0）美学；无 P0/P1 阻断；存在 P2 轻微偏差与部分目标状态未在真实种子数据中覆盖」。逐界面表、P2 清单、未覆盖状态与原始证据见 [WEB-ACCEPTANCE-0.74.0.md](WEB-ACCEPTANCE-0.74.0.md) 与 `evidence/0.74.0-web-acceptance.json`。
 - 主要 P2：复核「上次复核」指标折行；curator 首装说明条孤字折行；health 空态图标/底部摘要条；skills 空态图标与计数行间距；空态说明硬折行；maintenance 空态重复「生成报告」主按钮；settings 摘要截断/诊断卡裁切（rc.4 平台弹窗宽度）；merge 空态多「查看历史」；导航星芒 vs 目标推子；params 长标识符折行。按用户「小瑕疵攒下一批」偏好未为 P2 重发版本。
+
+## 7. 未发布工作树修复（P2 轻微偏差，不改变 0.74.0 发布字节）
+
+- 2026-12-21 晚按 Web 多模态验收的 P2 清单完成根因修复，仅存在于 `evolution-1.0` 工作树/分支；**未发布、未移动 v0.74.0 tag、未更新 registry**。修复 9 项：复核日期指标折行、整理首装说明条孤字、健康/技能空态图标与软条/间距、复核/记忆空态 CJK 拆词孤字、维护空态重复主按钮、设置折叠摘要截断、合并空态多余历史按钮、导航三横线图标、参数长标识符断行。根因/改动/截图见 [P2-FIXES-0.74.0.md](P2-FIXES-0.74.0.md) 与 `evidence/0.74.0-p2-fixes.json`。
+- 验证：593/593 单测；budget（client 7,457、over100 0）、parity 360/0/0、mutations 25/25、platform/generated/structure/expiry/freeze(122)/assets 全 exit 0；真实 rc.4 lab 候选复验 seeded 10 页+doctor/params+preview+settings、empty 10 页，全部 loading 0/errors 0/console 0（16/12 次 query 200）；390 窄屏 10 标签、文档无溢出。
+- 候选构建 client body **759.58 kB raw / 210.78 kB gzip**；raw 低于 DCR-REQ-02 批准的 760.22，但 gzip 比批准的 210.53 高 0.25 kB——下一批发布前须压回或刷新 DCR，当前不发布。

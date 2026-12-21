@@ -24,12 +24,11 @@ import type { WorkbenchViewId } from './ui-state.ts'
 import type { ViewProps } from './view-props.ts'
 
 
-export function WorkbenchIcon(props: { readonly size?: number; readonly section?: boolean }): ReactNode {
+export function WorkbenchIcon(props: { readonly size?: number }): ReactNode {
   const size = props.size ?? 16
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={props.section === true ? 1.6 : 1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 3.2l1.9 5.5 5.6 1.9-5.6 1.9L12 18l-1.9-5.5L4.5 10.6l5.6-1.9L12 3.2z" />
-      <path d="M18.6 16.2l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z" />
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2.5 4h11M2.5 8h11M2.5 12h7" />
     </svg>
   )
 }

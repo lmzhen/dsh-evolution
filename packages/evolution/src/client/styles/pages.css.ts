@@ -87,7 +87,8 @@ export const pagesCss = String.raw`
 .evo-empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 46px 20px 40px; color: var(--evo-ink-2); }
 .evo-empty h3 { margin: 0 0 7px; font-size: var(--evo-fs-18); font-weight: 650; color: var(--evo-ink); }
 .evo-empty p { margin: 0 0 16px; max-width: 34em; font-size: var(--evo-fs-13-5); line-height: 1.7; color: var(--evo-ink-2); }
-.evo-empty-actions { display: flex; gap: 8px; justify-content: center; }
+.evo-empty > p { max-width: 36em; word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }
+.evo-empty-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .evo-rule { border: 0; border-top: .5px solid var(--evo-line-soft); margin: 0; }
 /* ---------- 01 overview ---------- */
 .evo-attention { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; border: .5px solid var(--evo-warn-line); background: var(--evo-notice-warn-bg); border-radius: 9px; padding: 9px 12px; }

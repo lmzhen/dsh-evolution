@@ -100,7 +100,7 @@ function HealthEmpty(props: { readonly model: HealthModel; readonly examplesOpen
     <div className="evo-view-pad">
       <div className="evo-empty-main">
         <EmptyState
-          glyph={<Glyph kind="check" />}
+          glyph={<Glyph kind="pulse" />}
           title={t('还没有可检查的技能')}
           actions={<>
             <Button type="button" variant="accent" onClick={props.onCreate}>{t('去对话里创建技能')}</Button>
@@ -119,11 +119,9 @@ function HealthEmpty(props: { readonly model: HealthModel; readonly examplesOpen
         </EmptyState>
       </div>
       <div className="evo-soft-card">
-        <div className="evo-soft-copy">
-          <p><b>{t('健康信号')}</b>：{model.emptySummary}</p>
-          <div className="evo-actions"><Button type="button" size="sm" aria-expanded={props.signalsExpanded ? 'true' : 'false'} onClick={() => props.onToggleSignals()}>{t('展开信号（只读）')}</Button></div>
-          {props.signalsExpanded ? <div className="evo-empty-guide is-shown"><b>{t('已检查的 {n} 项', { n: model.emptyChecked.length })}</b><p>{model.emptyChecked.map((s) => s.result === t('未知') ? t('{label}：{result}（暂无数据）', { label: s.label, result: s.value }) : t('{label}：{result}', { label: s.label, result: s.result })).join(' · ')}。{t('其余 {n} 项未运行，等待第一个技能创建后再检查。', { n: model.emptyNotRun })}</p></div> : null}
-        </div>
+        <p><b>{t('健康信号')}</b>：{model.emptySummary}</p>
+        <Button type="button" size="sm" aria-expanded={props.signalsExpanded ? 'true' : 'false'} onClick={() => props.onToggleSignals()}>{t('展开信号（只读）')}</Button>
+        {props.signalsExpanded ? <div className="evo-empty-guide is-shown"><b>{t('已检查的 {n} 项', { n: model.emptyChecked.length })}</b><p>{model.emptyChecked.map((s) => s.result === t('未知') ? t('{label}：{result}（暂无数据）', { label: s.label, result: s.value }) : t('{label}：{result}', { label: s.label, result: s.result })).join(' · ')}。{t('其余 {n} 项未运行，等待第一个技能创建后再检查。', { n: model.emptyNotRun })}</p></div> : null}
       </div>
     </div>
   )

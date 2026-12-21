@@ -52,7 +52,7 @@ function RunTab(props: { readonly rawOpen: boolean; readonly onRawOpen: (open: b
     { key: 'warn', label: t('警告'), value: String(model.summary.warn), tone: model.summary.warn > 0 ? 'warn' : 'muted' },
     { key: 'fail', label: t('失败'), value: String(model.summary.fail), tone: model.summary.fail > 0 ? 'warn' : 'muted' },
     { key: 'unknown', label: t('未知'), value: String(model.summary.unknown), tone: model.summary.unknown > 0 ? 'default' : 'muted' },
-    { key: 'at', label: t('生成于'), value: <span className="evo-text">{model.generatedAt === 0 ? '—' : formatDateTime(model.generatedAt)}</span>, wide: true, tone: 'default' },
+    { key: 'at', label: t('生成于'), value: model.generatedAt === 0 ? '—' : formatDateTime(model.generatedAt), wide: true, tone: 'default', text: true },
   ]
   const raw1 = model.rows.map((row) => `${row.key}: ${row.raw ?? row.detail}${row.rawStatus === undefined ? '' : '  [status=' + row.rawStatus + ']'}`).join('\n')
   return (
@@ -95,7 +95,7 @@ function DoctorTab(props: { readonly t: ReturnType<typeof useT> }): ReactNode {
   const stats: StatItem[] = [
     { key: 'ok', label: t('通过'), value: String(s.ok), tone: 'ok' }, { key: 'warn', label: t('警告'), value: String(s.warn), tone: s.warn > 0 ? 'warn' : 'muted' },
     { key: 'fail', label: t('失败'), value: String(s.fail), tone: s.fail > 0 ? 'warn' : 'muted' }, { key: 'unknown', label: t('未知'), value: String(s.unknown), tone: 'default' },
-    { key: 'at', label: t('生成于'), value: <span className="evo-text">{formatDateTime(model.generatedAt)}</span>, wide: true, tone: 'default' },
+    { key: 'at', label: t('生成于'), value: formatDateTime(model.generatedAt), wide: true, tone: 'default', text: true },
   ]
   return (
     <>
@@ -160,7 +160,10 @@ function ParamsTab(props: { readonly group: string; readonly onGroup: (group: st
             <thead><tr><th>{t('参数')}</th><th>{t('分组')}</th><th>{t('档位')}</th><th>{t('生效')}</th><th>{t('归属')}</th><th>{t('来源')}</th><th>{t('当前值')}</th></tr></thead>
             <tbody>{model.rows.map((row) => (
               <tr key={row.id}>
-                <td><code className="evo-mono">{row.id}</code>{row.alias !== undefined && row.alias !== row.id ? <span className="evo-tiny"> ({row.alias})</span> : null}</td>
+                <td className="evo-params-id">
+                  <code className="evo-mono">{row.id.split('.').map((part, i, parts) => <span key={i}>{part}{i < parts.length - 1 ? '.' : ''}{i < parts.length - 1 ? <wbr /> : null}</span>)}</code>
+                  {row.alias !== undefined && row.alias !== row.id ? <span className="evo-tiny evo-params-alias">({row.alias})</span> : null}
+                </td>
                 <td className="evo-nowrap">{GROUP_DISPLAY[row.group] ?? GROUP_NAMES[row.group] ?? row.group}</td>
                 <td className="evo-nowrap">{t(TIER_LABEL[row.tier] ?? row.tier)}</td>
                 <td className="evo-nowrap">{t(APPLIES_LABEL[row.applies] ?? row.applies)}</td>

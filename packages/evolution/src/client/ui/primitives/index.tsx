@@ -77,22 +77,27 @@ export interface StatItem {
   readonly onOpen?: () => void
   readonly wide?: boolean
   readonly stacked?: boolean
+  /** Secondary text value (dates, paths, summaries): rendered at 13px/600 instead of the numeric 17px style. */
+  readonly text?: boolean
+  /** Monospace value (paths, identifiers). */
+  readonly mono?: boolean
   readonly tone?: 'ok' | 'warn' | 'muted' | 'default'
 }
 export function StatRow(props: { items: readonly StatItem[]; label?: string }): ReactNode {
   return (
     <div className="evo-stat-row" role={props.label === undefined ? undefined : 'group'} aria-label={props.label}>
       {props.items.map((item) => {
+        const valueCls = cx('evo-v', item.text === true && 'evo-text', item.mono === true && 'evo-mono', item.tone === 'warn' && 'is-warn', item.tone === 'ok' && 'is-ok', item.tone === 'muted' && 'is-muted')
         const inner = item.stacked ? (
           <>
-            <div className="evo-stat-top"><span className="evo-k">{item.label}</span><span className={cx('evo-v', item.tone === 'warn' && 'is-warn', item.tone === 'ok' && 'is-ok', item.tone === 'muted' && 'is-muted')}>{item.value}</span></div>
+            <div className="evo-stat-top"><span className="evo-k">{item.label}</span><span className={valueCls}>{item.value}</span></div>
             {item.hint !== undefined ? <p className="evo-stat-hint">{item.hint}</p> : null}
             {item.openLabel !== undefined ? <div className="evo-stat-open">{item.openLabel}</div> : null}
           </>
         ) : (
           <>
             <div><div className="evo-k">{item.label}</div>{item.hint !== undefined ? <p className="evo-stat-hint">{item.hint}</p> : null}</div>
-            <span className={cx('evo-v', item.tone === 'warn' && 'is-warn', item.tone === 'ok' && 'is-ok', item.tone === 'muted' && 'is-muted')}>{item.value}</span>
+            <span className={valueCls}>{item.value}</span>
           </>
         )
         const cls = cx('evo-stat', item.wide === true && 'is-wide', item.stacked === true && 'is-stacked', item.onOpen !== undefined && 'evo-stat-link')
@@ -142,13 +147,17 @@ export function PctBar(props: { label: string; value: number; max: number }): Re
 
 export function useToggleId(): string { return useId().replace(/:/g, '') }
 
-export function Glyph(props: { kind: 'check' | 'spark' | 'chat' | 'doc' | 'info' | 'search' | 'arrow' }): ReactNode {
-  const common = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
+export type GlyphKind = 'check' | 'spark' | 'chat' | 'doc' | 'doc-plus' | 'folder-plus' | 'pulse' | 'info' | 'search' | 'arrow'
+export function Glyph(props: { kind: GlyphKind }): ReactNode {
+  const common = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
   switch (props.kind) {
-    case 'check': return <svg {...common}><path d="M5 12.5l4.2 4.2L19 7" /></svg>
-    case 'spark': return <svg {...common}><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" /><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z" /></svg>
+    case 'check': return <svg {...common}><path d="M5 12.5 9.6 17 19 7" /></svg>
+    case 'spark': return <svg {...common}><path d="M12 3.5 13.8 9l5.7 1.8-5.7 1.8L12 18.5l-1.8-5.9L4.5 10.8 10.2 9 12 3.5Z" /><path d="M18.5 16.2 19.2 18l1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z" /></svg>
     case 'chat': return <svg {...common}><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7A2.5 2.5 0 0 1 17.5 16H10l-4.5 3.5V16H6.5A2.5 2.5 0 0 1 4 13.5v-7z" /></svg>
     case 'doc': return <svg {...common}><path d="M6 3.5h8l4 4V20.5H6z" /><path d="M14 3.5v4h4M9 12h6M9 16h6" /></svg>
+    case 'doc-plus': return <svg {...common}><path d="M7 4.5h5l4 4v11H7z" /><path d="M12 4.5v4h4M10 13h5M12.5 10.5v5" /></svg>
+    case 'folder-plus': return <svg {...common}><path d="M3.5 6.5h6l1.8 2h9.2v9.2a1.8 1.8 0 0 1-1.8 1.8H5.3a1.8 1.8 0 0 1-1.8-1.8V6.5Z" /><path d="M12 11v4M10 13h4" /></svg>
+    case 'pulse': return <svg {...common}><path d="M3.5 12h4l1.6-4 2.8 8 1.8-4h6.8" /><path d="M4.5 18.5h15" /></svg>
     case 'search': return <svg {...common}><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
     case 'arrow': return <svg {...common}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
     default: return <svg {...common}><circle cx="12" cy="12" r="8.5" /><path d="M12 10.5v5M12 7.8v.2" /></svg>

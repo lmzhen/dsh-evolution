@@ -91,9 +91,9 @@ export function OverviewPage(props: ViewProps): ReactNode {
 function FirstRunCard(props: { readonly t: ReturnType<typeof useT>; readonly examplesOpen: boolean; readonly onToggle: () => void; readonly onStart: () => void; readonly chatNotice: string | null }): ReactNode {
   const t = props.t
   return (
-        <div className="evo-soft-card">
-          <span className="evo-soft-mark" aria-hidden="true"><Glyph kind="spark" /></span>
-          <div className="evo-soft-copy">
+        <div className="evo-first-run">
+          <span className="evo-first-run-mark" aria-hidden="true"><Glyph kind="spark" /></span>
+          <div className="evo-first-run-copy">
             <h2>{t('能力进化，从第一次对话开始')}</h2>
             <p>{t('它会把你反复交代的做法沉淀成技能，把值得长期记住的偏好写进记忆。你不需要先在这里配置什么，正常使用对话就好；如果开启了「写入审批」，进入待确认流程的写入才会停在「待我确认」；重复技能的合并另由「合并审批」控制。')}</p>
             <div className="evo-first-run-steps">
@@ -101,7 +101,7 @@ function FirstRunCard(props: { readonly t: ReturnType<typeof useT>; readonly exa
               <div className="evo-first-step"><b>{t('2 · 模型写入或整理')}</b><span>{t('默认直接保存；开启「写入审批」后，进入待我确认的写入才会先等你确认；重复技能的合并另由「合并审批」控制（默认关闭时直接合并）。')}</span></div>
               <div className="evo-first-step"><b>{t('3 · 回到这里查看')}</b><span>{t('回到总览能看技能、记忆和提醒；有需要你拍板的事会出现在「待我确认」，其余按侧栏按需查看。')}</span></div>
             </div>
-            <div className="evo-soft-actions">
+            <div className="evo-first-run-actions">
               <Button type="button" variant="accent" onClick={props.onStart}>{t('去对话里开始')}</Button>
               <Button type="button" variant="ghost" aria-expanded={props.examplesOpen ? 'true' : 'false'} onClick={() => props.onToggle()}>{t('先看看例子')}</Button>
             </div>

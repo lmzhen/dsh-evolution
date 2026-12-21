@@ -97,7 +97,7 @@ export const extraCss = String.raw`
 .evo-facts-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr); gap: 6px 18px; min-width: 0; }
 .evo-facts-grid dt { white-space: nowrap; }
 .evo-facts-grid dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.evo-card, .evo-decision, .evo-flat-section, .evo-table-card, .evo-banner, .evo-soft-card { min-width: 0; overflow-wrap: anywhere; }
+.evo-card, .evo-decision, .evo-flat-section, .evo-table-card, .evo-banner, .evo-callout-card, .evo-soft-card { min-width: 0; overflow-wrap: anywhere; }
 .evo-code, .evo-pre, .evo-path, .evo-mono { overflow-wrap: anywhere; word-break: break-word; }
 .evo-table-wrap { max-width: 100%; overflow-x: auto; }
 .evo-table-wrap > table { min-width: 100%; }
@@ -106,11 +106,15 @@ export const extraCss = String.raw`
 .evo-doctor-table th:nth-child(1) { width: 24%; }
 .evo-doctor-table th:nth-child(2) { width: 36%; }
 .evo-doctor-table th:nth-child(3) { width: 40%; }
+.evo-params-table th, .evo-params-table td { padding-left: 9px; padding-right: 9px; }
+.evo-params-table td.evo-params-id { white-space: normal; }
+.evo-params-table td.evo-params-id code { overflow-wrap: anywhere; }
+.evo-params-alias { display: block; margin-top: 1px; overflow-wrap: anywhere; }
 .evo-table-head strong { white-space: nowrap; flex: 0 0 auto; }
 .evo-table-wrap .evo-pill, .evo-pill-row .evo-pill { white-space: nowrap; overflow-wrap: normal; }
 .evo-head-actions { margin-left: auto; }
 .evo-stat-top { flex-wrap: nowrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.evo-stat .evo-k { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.evo-stat.is-stacked .evo-k { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 .evo-stat .evo-v { flex: 0 0 auto; }
 @media (max-width: 640px) {
   .evo-table-wrap > table { min-width: 680px; }
@@ -181,16 +185,16 @@ export const extraCss = String.raw`
 .evo-settings-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 22px 10px; }
 .evo-settings-head h2 { margin: 0; font-size: var(--evo-fs-19); font-weight: 700; letter-spacing: -.01em; }
 .evo-settings-head-actions { display: flex; gap: 8px; align-items: center; }
-.evo-settings-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 22px 22px; display: flex; flex-direction: column; gap: 9px; }
+.evo-settings-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 22px 24px; display: flex; flex-direction: column; gap: 9px; scroll-padding-block: 16px; }
 .evo-settings-lede { margin: 0 0 2px; font-size: var(--evo-fs-12-5); line-height: 1.65; color: var(--evo-ink-2); }
 .evo-settings-version { margin: 0 0 5px; font-size: var(--evo-fs-12); color: var(--evo-ink-3); }
 .evo-settings-group { margin: 8px 2px 0; font-size: var(--evo-fs-12); font-weight: 600; color: var(--evo-ink-3); letter-spacing: .02em; }
 .evo-acc { border: .5px solid var(--evo-line); border-radius: 9px; background: var(--evo-surface); overflow: hidden; }
-.evo-acc-head { width: 100%; border: 0; background: transparent; display: flex; align-items: center; gap: 8px; padding: 11px 13px; text-align: left; }
-.evo-acc-title { font-size: var(--evo-fs-13-5); font-weight: 650; color: var(--evo-ink); flex: none; }
-.evo-acc-sub { flex: 1; min-width: 0; font-size: var(--evo-fs-12-5); color: var(--evo-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.evo-acc-count { font-size: var(--evo-fs-12); color: var(--evo-ink-3); white-space: nowrap; }
-.evo-acc-chevron { color: var(--evo-ink-3); font-size: var(--evo-fs-10); }
+.evo-acc-head { width: 100%; border: 0; background: transparent; display: flex; align-items: flex-start; gap: 8px; padding: 11px 13px; text-align: left; }
+.evo-acc-title { font-size: var(--evo-fs-13-5); line-height: 1.55; font-weight: 650; color: var(--evo-ink); flex: none; }
+.evo-acc-sub { flex: 1; min-width: 0; font-size: var(--evo-fs-12-5); line-height: 1.55; color: var(--evo-ink-2); overflow-wrap: anywhere; }
+.evo-acc-count { font-size: var(--evo-fs-12); line-height: 1.7; color: var(--evo-ink-3); white-space: nowrap; flex: none; }
+.evo-acc-chevron { color: var(--evo-ink-3); font-size: var(--evo-fs-10); line-height: 1.9; flex: none; }
 .evo-acc-body { border-top: .5px solid var(--evo-line-soft); padding: 0 13px 12px; }
 .evo-acc:not(.is-open) .evo-acc-body { display: none; }
 .evo-acc:not(.is-open) .evo-acc-chevron { transform: rotate(-90deg); }
@@ -267,21 +271,11 @@ export const extraCss = String.raw`
 .evo-chat-fallback { margin-top: 12px; border: .5px solid var(--evo-line); border-radius: 9px; background: var(--evo-code-bg); padding: 10px 12px; text-align: left; display: flex; flex-direction: column; gap: 7px; }
 .evo-chat-fallback p { margin: 0; font-size: var(--evo-fs-12-5); line-height: 1.65; color: var(--evo-ink-2); }
 .evo-chat-fallback pre { margin: 0; font-family: var(--evo-mono); font-size: var(--evo-fs-12); line-height: 1.65; color: var(--evo-ink); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
-.evo-empty-guide.is-shown { display: block; }
-.evo-empty-guide { margin-top: 18px; border: .5px solid var(--evo-line-soft); border-radius: 9px; background: var(--evo-code-bg); padding: 10px 12px; text-align: left; width: 100%; }
-.evo-empty-guide b { display: block; font-size: var(--evo-fs-12-5); color: var(--evo-ink); margin-bottom: 3px; }
-.evo-empty-guide p { margin: 0; font-size: var(--evo-fs-12-5); line-height: 1.65; color: var(--evo-ink-2); }
-.evo-empty-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-.evo-empty { padding: 36px 20px 32px; }
-.evo-empty-main .evo-empty { max-width: 560px; padding: 0; }
-.evo-empty-main .evo-empty h3 { font-size: var(--evo-fs-20); margin-bottom: 8px; }
-.evo-empty-main .evo-empty p { font-size: var(--evo-fs-13-5); margin-bottom: 18px; }
-.evo-soft-card { border: .5px solid var(--evo-line); border-radius: 12px; background: var(--evo-surface); padding: 18px 20px; display: flex; gap: 14px; align-items: flex-start; }
-.evo-soft-card h2 { margin: 0 0 6px; font-size: var(--evo-fs-18); line-height: 1.45; font-weight: 700; color: var(--evo-ink); }
-.evo-soft-card p { margin: 0; font-size: var(--evo-fs-13-5); line-height: 1.72; color: var(--evo-ink-2); max-width: 60em; }
-.evo-soft-copy { flex: 1; min-width: 0; }
-.evo-soft-mark { width: 42px; height: 42px; flex: none; border-radius: 12px; background: var(--evo-accent-weak); border: .5px solid var(--evo-accent-line); display: grid; place-items: center; color: var(--evo-accent); }
-.evo-soft-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+/* Large callout panel (curator result); the small target-style strip stays .evo-soft-card in pages.css. */
+.evo-callout-card { border: .5px solid var(--evo-line); border-radius: 12px; background: var(--evo-surface); padding: 18px 20px; display: flex; gap: 14px; align-items: flex-start; }
+.evo-callout-card h2 { margin: 0 0 6px; font-size: var(--evo-fs-18); line-height: 1.45; font-weight: 700; color: var(--evo-ink); }
+.evo-callout-card p { margin: 0; font-size: var(--evo-fs-13-5); line-height: 1.72; color: var(--evo-ink-2); max-width: 60em; }
+.evo-callout-copy { flex: 1; min-width: 0; }
 .evo-tech { margin-top: 5px; font-size: var(--evo-fs-12); color: var(--evo-ink-3); }
 .evo-tech summary { cursor: pointer; width: fit-content; color: var(--evo-ink-2); font-size: var(--evo-fs-12); }
 .evo-tech-body { margin-top: 5px; padding: 7px 9px; border: .5px solid var(--evo-line-soft); border-radius: 7px; background: var(--evo-tech-body-bg); font-family: var(--evo-mono); font-size: var(--evo-fs-12); line-height: 1.6; color: var(--evo-ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }

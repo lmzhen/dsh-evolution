@@ -46,6 +46,8 @@ export function MergePage(props: ViewProps): ReactNode {
   const [sessionHint, setSessionHint] = useState(false)
   const [historyRefresh, setHistoryRefresh] = useState(0)
   const counts = mergeView.snapshot.data?.counts
+  const hasMergeQueue = counts !== undefined && counts.verify + counts.pending + counts.fuse + counts.skipped > 0
+  const showHistory = hasMergeQueue || ui.historyOpen
   const expiredCount = mergeView.snapshot.data?.expired.length ?? 0
   const rows = cursor.snapshot.rows
   const enabled = form?.value?.mergeApproval === true
@@ -61,12 +63,7 @@ export function MergePage(props: ViewProps): ReactNode {
     ...(props.focusRequest === null ? {} : { focusSeq: props.focusRequest.seq }),
     onFocusSettled: () => { if (props.focusRequest !== null) props.clearFocus(props.focusRequest.seq) },
   }
-  const actions = (
-    <>
-      <Button type="button" onClick={() => patchMerge({ historyOpen: !ui.historyOpen })} aria-expanded={ui.historyOpen ? 'true' : 'false'}>{ui.historyOpen ? t('收起历史') : t('查看历史')}</Button>
-      <Button type="button" loading={mergeView.snapshot.refreshing || cursor.snapshot.refreshing} onClick={refresh}>{t('common.refresh')}</Button>
-    </>
-  )
+  const actions = <MergeActions showHistory={showHistory} historyOpen={ui.historyOpen} onToggleHistory={() => patchMerge({ historyOpen: !ui.historyOpen })} refreshing={mergeView.snapshot.refreshing || cursor.snapshot.refreshing} onRefresh={refresh} t={t} />
   const initialLoading = (mergeView.snapshot.data === undefined && mergeView.snapshot.status === 'loading') || (rows.length === 0 && cursor.snapshot.loading)
   if (initialLoading) return <PageFrame {...frame} actions={actions}><LoadingBlock /></PageFrame>
   if (mergeView.snapshot.data === undefined && mergeView.snapshot.status === 'failed' && mergeView.snapshot.failure !== undefined) return <PageFrame {...frame} actions={actions}><FailureBlock failure={mergeView.snapshot.failure} onRetry={refresh} /></PageFrame>
@@ -133,6 +130,15 @@ export function MergePage(props: ViewProps): ReactNode {
   )
 }
 
+function MergeActions(props: { readonly showHistory: boolean; readonly historyOpen: boolean; readonly onToggleHistory: () => void; readonly refreshing: boolean; readonly onRefresh: () => void; readonly t: Translate }): ReactNode {
+  return (
+    <>
+      {props.showHistory ? <Button type="button" onClick={props.onToggleHistory} aria-expanded={props.historyOpen ? 'true' : 'false'}>{props.historyOpen ? props.t('收起历史') : props.t('查看历史')}</Button> : null}
+      <Button type="button" loading={props.refreshing} onClick={props.onRefresh}>{props.t('common.refresh')}</Button>
+    </>
+  )
+}
+
 function MergeNotices(props: { readonly refreshFailed: boolean; readonly notice: { readonly tone: 'ok' | 'error'; readonly text: string } | null; readonly sessionHint: boolean; readonly commandError: string | undefined; readonly t: Translate }): ReactNode {
   const { t } = props
   return (
@@ -149,7 +155,7 @@ function MergeEmpty(props: { readonly counts: { readonly verify: number; readonl
   return (
         <div className="evo-empty-main">
           <div className="evo-empty">
-            <div className="evo-empty-glyph" aria-hidden="true"><Glyph kind="doc" /></div>
+            <div className="evo-empty-glyph" aria-hidden="true"><Glyph kind="doc-plus" /></div>
             <h3>{t('没有需要合并的建议')}</h3>
             <p>{t('这里只处理确实重复的技能；单纯追加内容属于对已有技能的内容调整，不会进入合并队列。开启设置里的「合并审批」后，被判重复的技能才会停在「合并待确认」，由你决定是否合并；默认关闭时会按设置直接合并。')}</p>
             <div className="evo-empty-actions"><Button type="button" variant="accent" onClick={props.onOpenSkills}>{t('查看技能库')}</Button></div>
