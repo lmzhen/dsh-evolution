@@ -135,3 +135,5 @@ interface SkillEditProvenance {
 4. 若短期只能做一部分：优先记录 **aux 的 `reviewRunId + triggerTurn`** 与 **inject 的 `deliveryId + triggerTurn + claimedTurn`**，因为这两个路径是 `sessionId+turn` 直接失效的地方，且数据不记录就无法事后恢复。
 
 > 后续设计收敛（2026-12-21 追加）：最干净的落地不是让历史/UI 按投递模式分别拼 key，而是把分组单位定为**实际执行轮次**（agent turn 或插件进程内 run）的 `editRoundId`，触发/注入/通知只作为该轮次的 `causes[]` 标注；见 [EDIT-ROUND-DESIGN.md](EDIT-ROUND-DESIGN.md)。本评估的逐模式结论仍成立，并作为该设计的动机与接缝验证清单。
+
+> Round 1 独立审查修订（2026-12-22 追加）：审查发现 PTC 需用 `rootCallId`、aux 必须在 `run` claim 后绑定且复用 `tx.runId`、通知账本缺失、审批/restage/extract 不自动持久化、晚批准造成非连续组、job 子会话只读等；修订版设计见 [EDIT-ROUND-DESIGN.md](EDIT-ROUND-DESIGN.md) v2，审查记录见 [REVIEW-ROUND-1.md](REVIEW-ROUND-1.md)。
