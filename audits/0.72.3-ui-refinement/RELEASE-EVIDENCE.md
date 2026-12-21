@@ -51,3 +51,9 @@
 - **fresh 真机验收**：真实 rc.4 host port 3115；10 个页面全部加载完成（loading 0）、errors 0、console error 0、12 次 `/api/evolution/v1/query` 全部 200；空态/首装态正确（平台“预览版说明”弹层关闭后截图）；截图 `evidence/0.74.0-screens/public-fresh/`（10 张 + capture.json）；平台导航中文、概览/技能库/健康/诊断等全部渲染。详见 `evidence/0.74.0-publish.json`。
 - **范围说明/未声称**：fresh 公共 npm 安装验收为空态；seeded 富状态验收在 lab 中安装同一 0.74.0 构建字节的 fixture home 上完成（非公共 npm 重新安装 seeded）；`@lmzhen/dsh-evolution-host@0.74.0` 仅验证 registry/attestation/CI 工件，不单独 fresh boot host；未跑桌面安装器/升级（沿用 web-only 口径）。
 - **收尾**：tag 不再移动；本记录作为 tag 后文档提交；工作树最终提交见 git log。
+## 6. Web 真机安装复验与逐界面多模态美学评估（2026-12-21 22:30–22:55）
+
+- 从公共 npm 全新安装的 `home-public-074`（rc.4 web host 3115）重启复验：空态 10 界面全部加载完成、errors 0、console 0、12 次 query 200；截图 `evidence/0.74.0-screens/web-acceptance-2026-12-21/public-empty/`。
+- 同安装字节 + r92 原始种子数据的 `home-public-074-seeded`（rc.4 web host 3116）：10 界面 + 诊断 doctor/params + 审批 diff 预览 + 设置概览/展开卡，全部 loading 0、errors 0、console 0、16 次 query 200；截图 `.../public-seeded/`。审批预览真实 2 文件 diff。
+- 两位新上下文独立多模态评审（`web-aesthetic-review`、`web-aesthetic-review-b`）逐张实看实际图与 `mockups/screens/` 目标图：总体结论「具备目标设计（纸面工作台 2.0）美学；无 P0/P1 阻断；存在 P2 轻微偏差与部分目标状态未在真实种子数据中覆盖」。逐界面表、P2 清单、未覆盖状态与原始证据见 [WEB-ACCEPTANCE-0.74.0.md](WEB-ACCEPTANCE-0.74.0.md) 与 `evidence/0.74.0-web-acceptance.json`。
+- 主要 P2：复核「上次复核」指标折行；curator 首装说明条孤字折行；health 空态图标/底部摘要条；skills 空态图标与计数行间距；空态说明硬折行；maintenance 空态重复「生成报告」主按钮；settings 摘要截断/诊断卡裁切（rc.4 平台弹窗宽度）；merge 空态多「查看历史」；导航星芒 vs 目标推子；params 长标识符折行。按用户「小瑕疵攒下一批」偏好未为 P2 重发版本。

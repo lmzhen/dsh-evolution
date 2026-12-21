@@ -1,0 +1,220 @@
+{
+  "schemaVersion": 1,
+  "version": "0.74.0",
+  "date": "2026-12-21",
+  "source": {
+    "registry": "public https://registry.npmjs.org",
+    "publishedVersion": "0.74.0",
+    "ciRun": 50819565831,
+    "tag": "v0.74.0",
+    "commit": "aa8f3042d61ac98a08e3c85faf78acc47d03d5be",
+    "host": "DSH 0.3.0-rc.4 inst4, profile web"
+  },
+  "install": {
+    "home": "home-public-074 (fresh isolated DSH_HOME; packages installed from public npm)",
+    "cliAdd": "rc.4 plugin --profile web add @lmzhen/dsh-evolution-all@0.74.0 --save-exact --registry=https://registry.npmjs.org/",
+    "result": "exit 0; resolved 9 / reused 0 / downloaded 9; runtime+all 0.74.0; installed client.js sha256 == CI tarball 3d49fe9068784b01da917ca0b2770a998ea86ea4410ee962124116d9d1de0a46"
+  },
+  "captures": {
+    "empty": {
+      "home": "home-public-074",
+      "port": 3115,
+      "dir": "evidence/0.74.0-screens/web-acceptance-2026-12-21/public-empty",
+      "pages": {
+        "overview": {
+          "head": "总览",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "skills": {
+          "head": "技能库",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "memory": {
+          "head": "记忆",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "review": {
+          "head": "复核",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "approval": {
+          "head": "待我确认",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "merge": {
+          "head": "合并建议",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "curator": {
+          "head": "自动整理",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "maintenance": {
+          "head": "维护",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "health": {
+          "head": "健康检查",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "diagnostics": {
+          "head": "诊断与参数",
+          "loading": 0,
+          "hanLines": 3
+        }
+      },
+      "errors": 0,
+      "consoleErrors": 0,
+      "queryResponses": 12
+    },
+    "seeded": {
+      "home": "home-public-074-seeded (same public-npm-installed packages/profile; seeded with pristine r92 data: r20-demo, memories, reviews, approvals 1 pending+1 expired, clean maintenance report, curator 1 run)",
+      "port": 3116,
+      "dir": "evidence/0.74.0-screens/web-acceptance-2026-12-21/public-seeded",
+      "pages": {
+        "overview": {
+          "head": "总览",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "skills": {
+          "head": "技能库",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "memory": {
+          "head": "记忆",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "review": {
+          "head": "复核",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "approval": {
+          "head": "待我确认",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "merge": {
+          "head": "合并建议",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "curator": {
+          "head": "自动整理",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "maintenance": {
+          "head": "维护",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "health": {
+          "head": "健康检查",
+          "loading": 0,
+          "hanLines": 3
+        },
+        "diagnostics": {
+          "head": "诊断与参数",
+          "loading": 0,
+          "hanLines": 3
+        }
+      },
+      "errors": 0,
+      "consoleErrors": 0,
+      "queryResponses": 16,
+      "previewClick": "预览",
+      "previewText": "变更预览 | 共 2 个文件 | archive/r20-demo/SKILL.md added | + --- | + name: r20-demo | + description: r20 real machine test skill. | + whenToUse: Real machine verification of skill writes. | + --- | +  | + # R20 demo | +  | + - created by mock tool call. | +9 / −0 行 | skills/r20-demo/SKILL.md deleted | - --- | - name: r20-demo ",
+      "extraScreens": [
+        "diagnostics-doctor.png",
+        "diagnostics-params.png",
+        "approval-preview.png",
+        "settings-overview.png",
+        "settings-approval-open.png"
+      ]
+    }
+  },
+  "stateLimits": [
+    "seeded data has 1 skill (target mockups show 3)",
+    "approvals 2 rows: 1 pending normal + 1 expired; no stale row in pristine capture, header write-approval-off (target 3 rows incl stale, write approval on)",
+    "maintenance report clean; target warning state (2 findings) not present",
+    "curator plan/lifecycle/suppressed lists empty; target populated plan not present",
+    "merge pending 0; target non-empty merge card not present",
+    "pinned skill 0; target pinned state not present"
+  ],
+  "multimodalReview": {
+    "reviewers": [
+      {
+        "name": "web-aesthetic-review",
+        "mode": "independent fresh-context multimodal, read-only",
+        "overall": "总体满足目标设计审美要求；纸面工作台 2.0 美学一致，未发现 P0/P1 美学缺口；8 项轻微偏差",
+        "perInterface": {
+          "overview": "满足/满足",
+          "skills": "基本满足/基本满足",
+          "memory": "满足/基本满足(空态无目标稿)",
+          "review": "基本满足/基本满足",
+          "approval": "满足/满足(可见态；stale 等目标状态未出现)",
+          "merge": "满足(仅空态)；非空不可验证",
+          "curator": "基本满足；非空计划不可验证",
+          "maintenance": "满足/基本满足；告警态不可验证",
+          "health": "满足/基本满足",
+          "diagnostics": "满足/满足",
+          "settings": "基本满足"
+        }
+      },
+      {
+        "name": "web-aesthetic-review-b",
+        "mode": "independent fresh-context multimodal, read-only",
+        "overall": "基本满足（有轻微偏差）—强设计系统一致性，无阻断性审美缺陷",
+        "perInterface": {
+          "overview": "满足（rich/empty）",
+          "skills": "rich 满足；empty 基本满足",
+          "memory": "rich 满足；empty 无目标稿(体系一致)",
+          "review": "满足",
+          "approval": "满足（可见态）",
+          "merge": "基本满足（仅空态）；非空不可验证",
+          "curator": "first-run 基本满足；非空计划不可验证",
+          "maintenance": "clean 满足；empty 基本满足",
+          "health": "rich 满足；empty 基本满足",
+          "diagnostics": "满足",
+          "settings": "基本满足"
+        }
+      }
+    ],
+    "globalVerdict": "总体具备目标设计美学；无 P0/P1 阻断；存在 P2 轻微偏差与部分目标状态未覆盖",
+    "p2": [
+      "review 第4指标「上次复核」折行",
+      "curator 首装说明条孤字折行",
+      "health 空态 ✓ 图标语义与底部摘要条两行/按钮左对齐",
+      "skills 空态文档图标应文件夹、计数行间距偏大",
+      "review 空态「运行。」/ memory 空态「删/除）」硬折行",
+      "maintenance 空态页头与卡内重复墨绿「生成报告」主按钮",
+      "settings 折叠摘要 3/7 截断、诊断卡末行被滚动区裁切（rc.4 平台弹窗较窄）",
+      "merge 空态多「查看历史」次要按钮；导航星芒 vs 目标推子图标",
+      "params 长标识符折行"
+    ],
+    "note": "评审 A 提出技能「已固定」徽标与「固定」按钮不一致；主会话核对 public-seeded/skills.png 与代码：种子 pinned=0，徽标仅有「不受插件管理」，按钮「固定」自洽；目标稿的「已固定/取消固定」属未覆盖的固定态，非本次缺陷。"
+  },
+  "report": "audits/0.72.3-ui-refinement/WEB-ACCEPTANCE-0.74.0.md",
+  "uncoveredStates": [
+    "approval stale/restage card, write-approval-on header, memory/merge approval kinds",
+    "non-empty pending merge card",
+    "populated curator plan/lifecycle/suppressed",
+    "maintenance warning report (2 findings)",
+    "overview quiet strip, pinned skill, health 3 skills/over-reference row",
+    "settings on/saved/modified/disabled states, help popover",
+    "dark theme / font sizes / other 6 locales (not in this round)"
+  ]
+}
