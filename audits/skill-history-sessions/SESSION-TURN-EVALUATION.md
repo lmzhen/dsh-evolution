@@ -137,3 +137,5 @@ interface SkillEditProvenance {
 > 后续设计收敛（2026-12-21 追加）：最干净的落地不是让历史/UI 按投递模式分别拼 key，而是把分组单位定为**实际执行轮次**（agent turn 或插件进程内 run）的 `editRoundId`，触发/注入/通知只作为该轮次的 `causes[]` 标注；见 [EDIT-ROUND-DESIGN.md](EDIT-ROUND-DESIGN.md)。本评估的逐模式结论仍成立，并作为该设计的动机与接缝验证清单。
 
 > Round 1 独立审查修订（2026-12-22 追加）：审查发现 PTC 需用 `rootCallId`、aux 必须在 `run` claim 后绑定且复用 `tx.runId`、通知账本缺失、审批/restage/extract 不自动持久化、晚批准造成非连续组、job 子会话只读等；修订版设计见 [EDIT-ROUND-DESIGN.md](EDIT-ROUND-DESIGN.md) v2，审查记录见 [REVIEW-ROUND-1.md](REVIEW-ROUND-1.md)。
+
+> Round 2 独立审查修订（2026-12-22 追加）：新开的 3 个独立评审复评 v2（均为 `adopt with changes`），发现 ALS 优先级应优先、`legacy.tx.meta` 多事件覆盖、PTC 自动复核默认因审计探针不触发、inject 触发事实不能靠内存 ReviewNotice、审批/重暂存/extract 永不成组、手动 `/evolution review` 注入来源、merge runId 边界、8 语言/隐私/窗口等；设计升为 v3，见 [EDIT-ROUND-DESIGN.md](EDIT-ROUND-DESIGN.md) 与 [REVIEW-ROUND-2.md](REVIEW-ROUND-2.md)。

@@ -78,3 +78,5 @@
 **最终推荐实现模型（2026-12-21 追加）**：见 [EDIT-ROUND-DESIGN.md](EDIT-ROUND-DESIGN.md)——不按投递模式分别算分组键，而是以“执行轮次令牌”`editRoundId`（agent turn 取 `turn:<sessionId>:<turn>`；插件进程内运行取 runId）统一归组，触发/注入/通知只作为 `causes[]` 元数据；历史与 UI 只按 `editRoundId` 等值分组。
 
 **独立审查 Round 1（2026-12-22 追加）**：3 个上下文独立评审确认“执行轮次来源”方向成立，但指出 v1 的多处漏洞与过度设计；[EDIT-ROUND-DESIGN.md](EDIT-ROUND-DESIGN.md) 已修订为 v2（复用 `tx.runId`、最小扁平事实、修正 aux/PTC/通知/持久化接缝、非连续组、删 job 子会话写入、语义改称“执行轮次来源”）。**实施建议改为：Phase 1 先采集来源 + 逐版本来源标签（含晚批准/重暂存/子代理/通知后）；分组 UI 作为 Phase 2 可选，仅对连续内容版本段并满足门槛后开启。** 详见 [REVIEW-ROUND-1.md](REVIEW-ROUND-1.md)。
+
+**独立审查 Round 2（2026-12-22 追加）**：3 个新开的上下文独立评审复评 v2，结论均为 `adopt with changes`；确认 ALS 优先、单条合并 `legacy.tx.meta`、PTC 自动复核默认不触发、审批/重暂存/extract 永不成组、手动手册注入/8 语言/隐私/窗口等修正，设计升为 v3。详见 [REVIEW-ROUND-2.md](REVIEW-ROUND-2.md) 与最新 [EDIT-ROUND-DESIGN.md](EDIT-ROUND-DESIGN.md)。

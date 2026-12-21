@@ -1,105 +1,112 @@
-# 执行轮次来源（EditRound）设计 v2：独立审查后的修订版
+# 执行轮次来源（EditRound）设计 v3：两轮独立审查后的修订版
 
-- 日期：2026-12-21 初稿；**2026-12-22 按 3 个上下文独立评审修订（Round 1）**。
-- 状态：**设计建议，尚未实现**。本文是当前实现依据；v1 的问题与证据见 [REVIEW-ROUND-1.md](REVIEW-ROUND-1.md)，[UI-PROPOSAL.md](UI-PROPOSAL.md)、[SESSION-TURN-EVALUATION.md](SESSION-TURN-EVALUATION.md) 仍然有效。
-- 一句话：**分组单位 = 实际执行作用域（agent turn 或插件进程内 run）的来源标识；触发/注入/通知只保留最小事实标签。先采来源、逐版本显示来源标签；分组 UI 是可选第二阶段。**
+- 日期：2026-12-21 初稿；2026-12-22 Round 1（v2）与 Round 2（v3）修订。
+- 状态：**设计建议，尚未实现**。本文是当前实现依据；审查记录见 [REVIEW-ROUND-1.md](REVIEW-ROUND-1.md)（v1→v2）与 [REVIEW-ROUND-2.md](REVIEW-ROUND-2.md)（v2→v3）；[UI-PROPOSAL.md](UI-PROPOSAL.md)、[SESSION-TURN-EVALUATION.md](SESSION-TURN-EVALUATION.md) 仍然有效。
+- 一句话：**身份只取实际执行作用域——agent turn 用 `(sessionId, turn)`，插件进程内 run 直接复用 `tx.runId`；来源/触发/通知只记最小事实标签。Phase 1 只做来源采集 + 逐版本来源标签；分组 UI 是可选 Phase 2。**
 
-## 1. 修订结论（相对 v1 的更正）
+## 1. v3 相对 v2 的关键修订
 
-1. **不再叫“真正语义同一轮”**：它准确说是“**执行轮次来源**”。一个 turn 可以同时含用户消息 + 注入复核提示；aux run 内部多轮；通知后是另一轮；跨轮“继续”不归同轮。UI 只说事实，不宣称“一次逻辑修改”。
-2. **复用已有 `runId`，不再造平行的 `run:review-aux:<runId>` / `run:merge:<runId>` 身份**：aux 的 run 在 `ReviewService.run` 内 claim；merge 已有 `tx.runId`；curator 可直接传 runId。避免 undo-by-run/分组/排查三套身份。merge `runId` 目前重启后可能重复（`run_merge_${rowId}${#seq}`，`#seq` 为进程内计数），复用前必须先保证唯一性（否则 run 来源不分组）。
-3. **删掉 `runDeep`/job 子代理写绑定**：job 子会话只读，`skill_manage` 抛 `PROTECTED job-child-read-only`；`review.deep` 不写 Skill。只有**模型自行启动的非 job 子代理**会在子会话写入，归子会话 turn，不并入父轮。
-4. **`causes[]` 瘦身为最小事实**：只记录显示/关联真正需要的字段；不新建重型平行账本。aux 结果通知目前被 `isReviewNotice` 排除且 `review-inbox` 截断 source；要归因必须插件侧按 messageId 持久小账本；否则通知轮只显示普通来源，不谎称复核归因。
-5. **“一个解析点”不成立**：`restage`、`extract`、curator/merge 直接 `home.apply`/`home.decide` 不走 `skill_manage.execute` 的统一计划；`legacy.tx.meta` 现只持久化 `undoOf`/`runId`，`#proposalEvents` 只提升 merge.runId。必须显式打通持久化与读取链。
-6. **非连续组**：晚批准/重暂存可能让旧轮的版本排到最上面；只允许对**连续内容版本段**分组；晚批准/重暂存版本用来源标签独立显示。
-7. **先逐版本标签，后分组 UI**：分组先不做或晚做；单次 SKILL.md+support 写入不会产生内容组；support 版本在单独块；历史窗口有限（API 200、`MAX_HISTORY` 500），计数写“可见 N 次”。
+1. **ALS 优先（窄绑定）**：aux 运行在 `ReviewService.run` 内 `home.run.claim` 之后、仅围绕 `#executeAux` 绑定 ALS；aux 的 `skill_manage` 若 ALS 有 run 上下文，**ALS 优先**，无 ALS 才查平台 turn 映射。aux 调用的 `callId` 加独立命名空间（如 `review:<runId>:...`，避免与前台 `call-${index}` 碰撞）。通知发送在 ALS 作用域外。**不得用 `origin`/`isReviewRunActive` 推断来源**（aux 期间同会话前台调用的 origin 也会被误标 `background_review`）。
+2. **单一 run 身份**：run 型的分组/undo/审计只读 `tx.runId`；`provenance` 不重复存 `runId`（仅存 `runSource` 标签区分 aux/curator/merge）。aux/curator/merge 的 runId 经 `apply(plan,{runId})`/proposal 投影到 `tx.runId`，不另造 `run:*` 字符串。通知轮是 turn，原 review run 仅作 `sourceRunId` 展示，不能进入分组键。
+3. **`legacy.tx.meta` 单条合并写**：`vault/store.ts` 的 upsert 是整条覆盖；`apply` 与 `#proposalEvents` 必须各自只追加一条合并后的 `legacy.tx.meta`（`{runId?, undoOf?, provenance?, appliedVia?, ...}`），不能分别 append `{runId}`、`{editRound}` 两条。
+4. **PTC 覆盖如实声明**：出厂 `review.sessionScoped=true`；PTC root 的 `tools.get/getAll` 只返回 `run_code`，现有探针把 PTC 会话判为未审计，自动 cadence/completion 复核在 PTC 会话不触发。PTC 仅覆盖**直接编辑**（`rootCallId` 取根 turn）与**手动触发的提示**；不要把 PTC 算进自动复核覆盖，除非另修探针并真机验证。
+5. **inject 触发事实**：`ReviewNotice` 仅内存 `{messageId,turn}`、非触发轮且会清空；不能作为事实源。若 Phase 1 要显示触发信息：在发送时登记最小事实（优先扩展 message.source 或插件极小持久映射），claim 时记录；**按写入时快照已 claim 的输入**（后续 step 才 claim 的提示不倒贴给更早写入）；拿不到就降级为「复核提示生效」不写 N。通知（结果通知）默认不归因；要归因另加最小映射，不进 aux 组。
+6. **手动 `/evolution review`、`/evolution learn` 注入**：`platform/commands.ts` 现用 `source:{kind:'user'}`，会被当普通用户消息；需打专用来源/登记 messageId，不能误标“用户消息触发”，也不能因它把 `hasUserMessage` 置真。
+7. **审批/重暂存/extract 规则**：任何 `tx.proposalId != null` 的版本都视为 proposal-mediated，**永不成组**、只带来源标签；记录 `appliedVia:'approval'|'restage'|'extract'`（或透出 proposalId+restage 事实）。restage 从 proposal meta 取原来源并标「第 N 轮提出 · 重新暂存后生效」；extract step 1 proposal 带来源，step 2 沿用「第 N 轮提出 · 生效」，不改成当前轮。
+8. **晚批准/非连续**：同 turn 直接写入 + 同 turn 另一条晚批准可能相邻且同键；仅靠连续段不够，必须按第 7 条排除 proposal-mediated。Phase 2 只合并**同键 + 连续 + 非 proposal-mediated + 非 restage** 的内容版本。
+9. **merge runId**：job 路径的 `run_<hex>` 已随机唯一；仅 `openStage` 的进程内回退 `run_merge_${rowId}[_n]` 不唯一且会丢已 claim 的 runId。启用 run 分组前收紧 `openStage` 直接使用已 claim 的随机 runId、删除 `run_merge_*`；旧 merge `runId` 永不用于分组。
+10. **来源/标签事实修正**：`subagent` 子会话确有 `parentSession`+`origin:'subagent'`，可记父会话但无可靠父执行轮，仍不并入父轮。手动 curator restore/consolidate 不是 curator run。merge/curator 标签按 `tx.kind`/来源映射（`actionFor` 不认 merge kind）。手动/外部/迁移/undo/restore/archive 从既有 `action/actor/tx.kind` 读时派生，不存 `source` 枚举。
+11. **UI/数据**：新标签 **8 语言**（zh/en/ja/es/fr/de/ru/pt）与占位符一致；不写“用户消息触发”这类因果断言，只写事实（“本轮对话”“含用户消息”“含复核提示”）；turn N 无用户可见锚点时用时间/悬停说明或不显示 N；服务端只下发标签 + 不透明 groupKey，**不把 raw sessionId/deliveryId/noticeId 下发浏览器**；分组计数写「可见 N 个正文版本」；旧记录标「来源未记录」；帮助文案写明“按实际执行轮次，不合并跨轮继续/通知后/子代理”。
 
-## 2. 来源模型（最小扁平事实）
+## 2. 最小数据模型（v3）
 
-不存重 `causes[]` 树；版本只带可选 `editRound` 来源对象，身份按类型取：
+版本只带可选来源对象（命名可按实现调整），**身份闭合**：
 
 ```ts
-interface EditRoundProvenance {
-  // 执行作用域身份（二选一）
-  sessionId?: string        // agent turn / 子代理子会话
-  turn?: number             // 仅 agent turn（普通 turn 或承载 inject/notice 的 turn）
-  runId?: string            // 插件进程内 run（复用现有 tx.runId；aux/curator/merge）
-  // 最小来源标签
-  source: 'agent-turn' | 'review-aux' | 'curator' | 'merge' | 'subagent' | 'manual' | 'external' | 'other'
-  // 仅当该执行轮次关联了触发/注入/通知时（均为可选最小事实）
-  triggerKind?: 'cadence' | 'completion' | 'manual' | 'other'
-  triggerTurn?: number      // 触发复核/整理的 turn（可与执行 turn 不同）
-  deliveryId?: string       // inject 复核提示的消息 id
-  noticeId?: string         // aux 结果通知的消息 id（若已有插件侧账本）
-  claimedTurn?: number      // inject/notice 被 claim 的 turn（通常等于执行 turn）
-  origin?: 'foreground' | 'subagent' | 'background_review' | string
+// 执行身份（二选一）
+type RoundIdentity =
+  | { kind: 'turn'; sessionId: string; turn: number; rootCallId?: string }
+  | { kind: 'run'; runSource: 'review-aux' | 'curator' | 'merge' } // runId 只读 tx.runId / VersionEntry.runId
+
+type Provenance = RoundIdentity & {
+  // 仅 turn 型的最小事实；可缺省
+  trigger?: { kind: 'cadence' | 'completion' | 'manual'; triggerTurn?: number; messageId?: string }
+  hasUserMessage?: boolean          // 该 turn 在写入前已 claim 真实用户消息（不含 evolution-review 提示）
+  noticeId?: string                 // 仅展示/审计；不进分组
+  sourceRunId?: string              // 通知来源的 review runId；只作展示，不进分组键
+  // 提交路径事实（任何 proposal-mediated 都不成组）
+  appliedVia?: 'approval' | 'restage' | 'extract'
 }
 ```
 
-读时派生分组键：`runId ? 'run:' + runId : (sessionId && turn != null ? 'turn:' + sessionId + ':' + turn : undefined)`；`editRound` 缺失/身份不完整 → 不分组。**存储不合并版本；版本号、txId、hash、summary、回退/比较/审批不变。**
+- 校验：`turn` 型必带 `sessionId`+`turn`、不得带 run 身份；`run` 型身份必须来自 `tx.runId`，缺失/旧 record 不分组。
+- 读时 `groupKey = provenance.kind === 'turn' && appliedVia === undefined && !restaged ? 'turn:' + sessionId + ':' + turn : undefined`（run 型按启用中的唯一 `tx.runId` 分组；proposal-mediated 永不成组）。
+- 不存 `origin`（与既有 origin 语义重叠且会被 aux 误标）；不存未消费的 `triggerKind`/`claimedTurn` 等；审计需要的 rootCallId 可保留。
 
-## 3. 各模式如何取数（修订版）
+## 3. 各模式取数（v3）
 
-| 模式 | 身份获取/绑定 | 来源标签事实 | 备注 |
+| 模式 | 身份/绑定 | 标签事实 | 备注 |
 |---|---|---|---|
-| 普通对话模型直调（含同一 turn 多 step/多工具调用） | 写入时查平台映射：key `(exec.agent.session.id, exec.rootCallId ?? exec.callId)` → 根 `tool/call` 的 `{turn,step}` → `turn:<sessionId>:<turn>`；**平台映射优先于 ALS**；映射由现有同步 session 事件监听在 `tool/call` append 时建立，`tool/result` 后清理 | source=`agent-turn`；可带该 turn 的用户消息/其他 claim 的来源标签 | `tool/call` 在 `pipeline.prepare/dispatch` 之前同步 append（`batch.ts` L154–163、L243–250），时序安全；callId 可能重复（`call-${index}`），必须 session 作用域+live，不能全局 last-write-wins |
-| **PTC 嵌套调用** | 嵌套 `callId="${root}:ptc:${n}"`、`rootCallId=root`，不写 `tool/call`；用 `rootCallId` 查根 `tool/call`（或 `tool/ptc-dispatch-start.subCallId→rootCallId` 索引）→ 根 turn | 同普通 agent turn；`source='agent-turn'`（可标注 PTC） | 只用 `exec.callId` 会漏掉全部 PTC 编辑；PTC 根下 aux 的 `toolAllow` 因 `getAll` 只返回 `run_code` 而为空，aux 不能编辑，不要假设 PTC 下 aux 有写入 |
-| `reviewMode=inject`（cadence/completion） | 不预先铸造轮次；提示在后续 turn M 被 claim 后，M 内工具调用按普通 turn 映射得到 `turn:<sessionId>:M` | 若该轮 claim 了复核提示：`triggerKind`、`triggerTurn=N`、`deliveryId=messageId`、`claimedTurn=M`；若同轮还 claim 了用户消息，**两者都标**，文案写“用户消息 + 复核提示（第 N 轮触发）同轮” | 不把 N 当执行轮；提示未 claim/被丢弃则无写入；现有 `ReviewNotice{messageId,turn}` 可记录 prompt claim，无需大账本 |
-| `reviewMode=aux`（cadence/completion） | 在 `ReviewService.run` 内 `home.run.claim` 得到 `runId` 后、`#executeAux` 之前绑定最小 ALS，仅包住 `#executeAux`；`runId` 透传到 `home.apply`/`VersionEntry`（复用 `tx.runId`）；**通知发送在 ALS 作用域外**；读取时平台映射优先、ALS 仅作 aux 回退 | source=`review-aux`；`triggerKind`、`triggerTurn=N`、`origin='background_review'` | 不在 `deliverAuxReview` 外层包 ALS（会泄漏进 followup 新轮）；不造第二种 run 身份；aux run 内多轮工具循环同 `runId` |
-| aux 结果通知（`reviewWakeInject=true/false`） | 通知在后续 turn M 生效（followup 自己的新 turn 或 inject 延后的 turn M）；该轮 `skill_manage` 取 `turn:<sessionId>:M` | 要标 `noticeId`/`reviewRunId`/`triggerTurn` 需插件侧按通知 messageId 持久小账本；没有账本就只标普通 turn 来源，**不伪造“复核归因”** | `isReviewNotice` 排除结果通知且 `review-inbox` 只保留 kind/form/summary；不能依赖扩展 source 或用户文本；通知轮不与 aux run 合并 |
-| 模型自行启动的子代理 | 子会话自己的 `turn:<childSessionId>:<turn>`（普通 turn 映射） | source=`subagent`（可带子会话任务 prompt 来源） | 父会话 `sessionId+turn` 不匹配；平台无可靠父链时不编造 `parentRoundId`；不并入父轮 |
-| 深度复核/job 子会话 | **不产生 Skill 版本**（只读 job） | — | 删除绑定行 |
-| curator / merge | 复用现有运行 `runId`：`run:<runId>`；curator 目前 apply 未传 runId → 需显式传；merge 已有 `tx.runId`，但需先修 runId 唯一性（随机/持久序号） | source=`curator`/`merge`；`runId` | 与 `editRound` 分组共用 `runId` 一个身份；不要在 `editRound` 再编一个 `run:...` 字符串 |
-| 手动 undo/restore/archive、external、迁移 | 无 agent 执行轮次 | source=`manual`/`external` 等；不分组 | restore/undo 自身产生新版本，不强行归入旧组 |
+| 普通直调（含同 turn 多 step/工具） | `skill-authoring` 的**独立、不受 review 审计门控**的 session 事件监听维护 live `(sessionId, rootCallId ?? callId)→{turn,step}`；`tool/call` 在 prepare/dispatch 前同步 append；`tool/result`/`turn/end` 清理 | `本轮对话`；仅当写入前实际 claim 到真实用户消息（非 evolution-review 提示）才加「含用户消息」 | 映射表按 session 隔离；callId 可能重复（`call-0`），不可全局 last-write-wins |
+| PTC 嵌套 | 嵌套 `callId="<root>:ptc:<n>"`、`rootCallId=root`；用 `rootCallId` 查根 `tool/call`/`tool/ptc-dispatch-start` → 根 turn | 同普通；可标 PTC | PTC 自动复核默认不触发（H3）；只覆盖直接编辑/手动提示；PTC 根下 aux `toolAllow=[]` 不可写 |
+| `reviewMode=inject` cadence/completion | 提示被 claim 的实际 turn M → `turn:<sessionId>:M`；发送/claim 最小事实用于标签 | `复核提示生效`（有可信事实时带触发轮/时间）；若写入前该 turn 已 claim 真实用户消息，写「本轮对话（含复核提示）」；同 turn 不代表因果 | 不把触发轮 N 当执行轮；提示未 claim/丢弃/重启丢失事实 → 降级为普通执行轮，不写 N |
+| `reviewMode=aux` cadence/completion | `ReviewService.run` 内 `home.run.claim` 后、仅围绕 `#executeAux` 绑 ALS（`runSource:'review-aux'`）；aux 调用 callId 加独立命名空间；`runId` 经 apply/proposal 单条合并 meta 投影到 `tx.runId`；通知发送在 ALS 外 | `后台复核`；有可信触发事实时带触发轮/时间 | **ALS 优先**于平台映射；同会话前台并发调用不得被标 aux（不靠 origin/isReviewRunActive 推断） |
+| aux 结果通知（followup/inject） | 通知生效 turn M → `turn:<sessionId>:M`；原 `sourceRunId` 仅展示 | 有可靠通知映射才标「复核结果通知后」；否则只按普通 turn 标签/含用户消息 | 不并入 aux run 组；不靠 `ReviewNotice` 当通知账本；结果通知当前被 `isReviewNotice` 排除，归因可后置 |
+| 手动 `/evolution review`、`/evolution learn` 注入 | 其注入消息被 claim 的实际 turn；发送时打专用来源/登记 messageId，不当作真实用户消息 | `手动复核提示生效` / `学习提示生效`（至少不写成“含用户消息”） | 修复 `source:{kind:'user'}` 的误识别；跨 turn 同样按 claim 轮 |
+| 模型自启子代理 | 子会话自己的 `turn:<childSessionId>:<turn>`；可记 `parentSession` 供审计/文案，父执行轮不匹配 | `子代理执行`（可带父会话说明） | 不并入父轮；job 子会话只读、无版本 |
+| 深度复核/job 子会话 | 不产生 Skill 版本 | — | 不建绑定 |
+| curator / merge | 复用 runId：`curator/run.ts` 的 apply 与 propose 都传 runId；merge job 路径随机 runId 已唯一；`openStage` 回退改为已 claim 的随机 runId 后再用于分组 | `本次整理` / `本次合并`（按 tx.kind/来源，不靠 actionKind）；手动 restore/consolidate 不算 curator run | 只有一个 run 身份（tx.runId）；旧 `run_merge_*` 不分组；run 分组可延后到 runId 唯一性修复后启用 |
+| manual/external/migration/undo/restore/archive | 无轮次身份 | 读时从 `tx.kind`/`action`/actor 派生（history 已有 actionFor external/migration/undo/restore/archive） | 不存 source 枚举；不分组 |
 
-## 4. 持久化与读取链（必须显式做的部分）
+## 4. 持久化与读取链（必须显式做）
 
-1. **写入入口**：`skill_manage.execute` 在调用 `SkillWriteService.execute` 前解析 agent-turn/ALS；把来源对象放进 `SkillManageRequest`/`plan.meta`。
-2. **A 事务持久化**：`VaultMemoryHome.apply` 的 `legacy.tx.meta` 除 `undoOf/runId` 外，显式写入 `editRound`；`#proposalEvents` 除 merge.runId 外同样提升 `editRound`（否则批准后丢失）；`#txRecord` 读回；`VersionEntry`/history DTO 透出可选字段。
-3. **重暂存**：`restageApprovalOp`/`restage` 从 proposal meta 取原 `editRound`（及原 trigger 事实）传入重建计划；内容可能变化时 UI 标“第 N 轮提出 · 重新暂存后生效”；`restage` 是操作者动作，不算新的模型编辑轮。
-4. **extract**：`extract` 绕过 `#build`/plan.meta 且 `home.decide` 自动批准；需显式把 `editRound` 写入其 plan/proposal/tx（若 extract 由模型调用，来源为所在轮次；若为两步，归原提取轮次并标注）。
-5. **curator/merge**：`curator/run.ts` 把 runId 传给 `home.apply`；merge 已有 runId，但先修唯一性；保证 `VersionEntry.runId` 与分组身份一致。
-6. **旧数据/外部/手动**：缺 `editRound` 或 `runId` 的旧/外部版本不分组；不按时间/内容补造；跨重启丢失的 inject/notice 账本只丢来源标签，不影响普通 turn 的 `turn` 身份（由 session `tool/call` 恢复）。
-7. **跨 session 映射**：`(sessionId, rootCallId ?? callId)` 的 live 表按 session 隔离、在 `tool/result`/turn 结束后清理；不得跨 session 共用 callId。
+1. **写入入口**：`skill-authoring` 解析 turn/ALS 来源；`SkillWriteService`/plan meta 携带最小 `provenance`（也可在 service 层统一挂，避免改 9 个 builder）；aux/curator/merge 显式带 runId。
+2. **单条合并 meta**：`VaultMemoryHome.apply` 与 `#proposalEvents` 各自只生成**一条** `legacy.tx.meta` 合并 payload；审批/合并不能一条 `{runId}` + 一条 `{editRound}` 覆盖；加元数据齐全断言测试。
+3. **proposal/restage/extract**：`#proposalEvents` 提升 `runId` 与 provenance/appliedVia；`restage` 从 proposal meta 取原 provenance/appliedVia 并标记 `restage`（内容可变的标签用「重新暂存后生效」）；extract step 1 的 proposal 带 provenance，step 2 `#proposalEvents` 提升并标 `extract`；`SkillWriteService.execute/restage` 统一挂元数据，不只改 builder。
+4. **读取链**：`TxRecord`（扩展 meta 读取/保留 proposalId）→ `#txRecord` → `VersionEntry` → routes `VersionLike`/versionRows → 客户端 `VersionRow` 可选字段；服务端生成 `label`/不透明 groupKey；旧版本无 provenance → `来源未记录`/不分组。
+5. **旧/缺失**：旧 merge `runId`、旧版本、重启丢映射：不分组、不猜；进行中调用无标签可接受但需诊断计数。
+6. **curator/merge**：curator apply+propose 都传 runId；merge 收紧 openStage runId；手动 curator restore/consolidate 不冒充 run。
+7. **job/子代理**：job 子会话只读；子代理子会话事件需验证能被根监听器收到；只取子会话 turn，父会话仅 `parentSession` 记录。
 
-## 5. UI：先逐版本来源标签，分组后置
+## 5. UI：Phase 1 逐版本来源标签（先做），Phase 2 分组（可选）
 
-### Phase 1（建议先做）：逐版本来源标签
-- 每个版本行显示小号事实标签（`t()` 多语言，非颜色单通道，真实语义文本，不露 raw session/run/message ID）：
-  - 普通：`本轮对话`（或「用户消息触发」）；
-  - inject：`复核提示生效 · 第 N 轮触发`；同轮有用户消息：`用户消息 + 复核提示（第 N 轮触发）同轮`；
-  - aux：`后台复核 · 第 N 轮触发`；
-  - 通知后：`复核结果通知后`（若账本可归因可带原 review run/触发轮；否则只标普通来源，不谎称）；
-  - 子代理：`子代理执行`；
-  - 晚批准/重暂存：`第 N 轮提出 · 批准后生效` / `重新暂存后生效`；
-  - 手动/外部/旧版本：`手动`/`外部同步`/无标签。
-- 逐版本标签天然支持非连续版本、晚批准、旧记录、窗口截断；不改变布局、比较/回退逐版不变。
+### Phase 1（先做、可独立交付）
+- 每版本一个小号来源标签（全部经 `t()`，**8 语言**完整、占位符一致；真实文本/结构，不单靠颜色；不露 raw sessionId/runId/messageId）：
+  - 普通 turn：`本轮对话`；写入前确有真实用户消息 → `本轮对话（含用户消息）`；仅自动消息 → `模型执行轮次`/`本轮执行`；
+  - inject：`复核提示生效（第 N 轮触发）`仅在有可信事实时显示 N；不可靠时只写 `复核提示生效`；同轮还有真实用户消息 → `本轮对话（含复核提示）`；不要用“触发”表述因果，写“同轮含”；
+  - aux：`后台复核（第 N 轮触发）`（同上降级）；
+  - 手动注入：`手动复核提示生效`；
+  - 通知后：`复核结果通知后`（有映射才标，否则普通本轮标签）；
+  - 子代理：`子代理执行`；可带父会话说明但不声称同轮；
+  - 晚批准/重暂存/extract：`第 N 轮提出 · 批准后生效` / `重新暂存后生效` / `提取后生效`（有可信 N 才带 N，否则用时间）；
+  - 手动/外部/迁移：`手动操作`/`外部同步`/`迁移`；旧版本：`来源未记录`。
+- 不改变布局/比较/回退；标签天然支持非连续、晚批准、窗口截断。旧客户端/服务端：新字段可选，旧客户端忽略；缓存按版本/历史 tag 失效。
+- “第 N 轮”若聊天界面不显示 turn，改用时间锚点（如「约 14:02 那轮」）或悬停解释；**未验证 chat 是否显示 turn**。
 
-### Phase 2（可选，设门槛）：轻量分组
-- 只对同一 Skill 的**连续内容版本段**按 `runId`/`(sessionId,turn)` 分组；组头写事实：「本轮对话 · 可见 N 次写入」「后台复核 · 第 N 轮触发 · 可见 N 次写入」「用户消息 + 复核提示同轮 · 可见 N 次写入」。晚批准/重暂存版本不并入旧组，独立带来源标签。
-- 组内保留逐版 `vN`、摘要、时间、比较/正文/回退；当前版始终露出；不默认折叠；组头不写连续版本区间/不写“一次修改”；不写总计数（窗口只到 200/500，写“可见 N 次”）。
-- **只分组内容版本（SKILL.md）**；support 版本继续在“附带文件版本”块（无比较/回退）——要么不分组，要么单独标来源，不能把 support 写入混进内容组计数。
-- 可访问性/本地化：组头用真实 heading/fieldset 等结构；键盘可展开；至少 zh/en 文案进 `t()` 目录；颜色不是唯一区分；默认不折叠。
-- 门槛（不达标就只留 Phase 1 标签）：真实会话同轮多次写入占比/收益明确；≥95% 模型来源写入带可核验轮次（含 PTC）；独立审计 0 错配；用户能快速回答“哪一轮改了这个技能”。
+### Phase 2（可选分组；不达标不做）
+- 仅对同一 Skill 的**连续内容版本段**满足：同 groupKey（turn 或唯一 runId）+ 相邻 + **非 proposal-mediated** + 非 restage；proposal-mediated 版本永不进组，只带来源标签。
+- 组头事实文案：`本轮对话 · 可见 N 个正文版本`、`后台复核 · 可见 N 个正文版本`（触发信息按 Phase 1 可信事实显示/省略）；不写“一次修改”、不写连续 vN 区间、不写总数（窗口 200/500）。
+- 只分组内容版本（SKILL.md）；support 版本留在“附带文件版本”块，不混入计数/组。
+- 组头真实 heading/fieldset、键盘可展开、不默认折叠；帮助文字说明「按实际执行轮次；不合并跨轮继续、通知后、子代理」；`t()` 8 语言。
+- 门槛（可度量，须写入实现/测试计划）：模型来源写入带可核验来源 ≥95%（定义分母/采样，PTC 当前已知缺口单列）；自建 provenance 缺失诊断计数；固定审计样本 0 错配；同键相邻多版本占新版本比例达到约定阈值；用户 30 秒内回答“哪轮改的、是自动还是我让改的”。未达标只保留 Phase 1 标签。
 
-## 6. 为什么修订版更干净/更优
+## 6. 为什么 v3 是最平衡的方案
 
-- **单组规则**：`runId` 或 `(sessionId,turn)` 二选一派生；历史/UI 不出现投递模式分支；新投递只增加最小标签/绑定，不改分组机制。
-- **身份不重复**：运行型复用 `tx.runId`，不为分组再造 `run:*` 字符串；旧 `runId` 字段本来就用于 undo-by-run/审计。
-- **因果不误配**：平台 turn 映射优先于 ALS；ALS 只包 `#executeAux`；通知在 ALS 之外；callId 按 session+rootCallId 定位；缺失一律不分组。
-- **不做语义过度承诺**：执行轮次 + 来源标签如实描述；不把 aux 多轮、通知后轮次、跨轮“继续”硬并成“一次逻辑修改”。
-- **渐进落地/可回退**：Phase 1 纯采集+标签即可用；Phase 2 分组只在数据验证后加；不改变版本/回退/审批/模型工具。
-- **对比**：来源感知 read-time key（方案 B）分支扩散；事件溯源（D）耦合 session 保留且 aux 无 turn；message-id 链/E（E）覆盖不足；v1 重 causes/平行 ID 过度设计——v2 是综合覆盖、正确性、复杂度后的最小可行设计。
+- 执行作用域选型正确（评审两轮一致）：覆盖原生/PTC/aux/inject/子代理/运行型；不合并存储版本、不改模型工具、不改回退/审批。
+- 身份不重复：turn 用 `(sessionId,turn)`；run 只读 `tx.runId`；不造平行 `run:*`、不把 `editRound.runId` 与 `tx.runId` 双写。
+- 不误配：ALS 窄绑定 + aux 优先 + 独立 callId 命名空间；平台 live 映射按 `(sessionId, rootCallId ?? callId)` 且不依赖审计门；proposal-mediated 永不成组；缺失/旧/重启一律降级不猜。
+- 非过度设计：砍掉重型 causes[]、平行 run 身份、job 深复核写行、通知大账本、无效 origin 枚举；需要触发事实时才用最小 message.source/小映射。
+- 产品诚实：只承诺“执行轮次来源”，不承诺“同一逻辑意图”；标签 8 语言、隐私、窗口、support、旧记录、帮助文案均明确；Phase 1 可独立交付，Phase 2 门槛。
+- 对比：触发时铸 token（A）需跨投递传播多套；v2 重 causes（B）身份重复；事件溯源（D）耦合 session 保留且 aux 无 turn；message-id 链（E）覆盖不足；**v3（轮次身份 + 最小事实 + 复用 runId）覆盖、正确性、复杂度最平衡**。
 
-## 7. 测试/验收清单
+## 7. 实施前必须验证/测试
 
-- 普通 turn 同轮多次 `skill_manage` / 多 step；PTC 嵌套 `skill_manage`（`rootCallId`）；并发两个 session 同 `call-0`。
-- inject cadence/completion 延后到 turn M；M 同时有用户消息；提示未 claim/取消/丢弃无版本。
-- aux 多轮工具循环（同 runId）；通知 followup/inject 后的 turn 不被 ALS 污染；aux 结果通知账本有/无两种情况。
-- 晚批准、restart→restage→approve；extract（含 step 2）；curator runId；merge runId 唯一性/重启后重开同 rowId。
-- 子代理（非 job）子会话；job 子会话只读（无版本）；外部/手动/旧版本不分组。
-- UI：连续/非连续、混合 causes、单版本隐藏、support 版本隔离、窗口截断“可见 N 次”、i18n/a11y/键盘。
+- 普通/PTC 同 turn 多次 `skill_manage`；`rootCallId` 映射；同会话两处 `call-0` 并发；aux 与前台并发 ALS 隔离、前景 origin 不被误标；aux callId 命名空间。
+- `legacy.tx.meta` 单条合并：approve/restage/extract/merge 元数据齐全；`tx.runId` 与 `VersionEntry.runId` 一致；undo-by-run 不被非 merge run 误影响（限定/说明）。
+- inject 发送/claim 最小事实（或降级）；手动 `/evolution review`、`/learn` 专用来源；通知 followup/inject 不被 ALS 污染；后续 step 才 claim 的提示不倒贴给早先写入。
+- proposal-mediated 相邻版本永不成组；restage/extract 标签；旧/外部/手动读时派生；旧 merge runId 不分组。
+- PTC 自动复核实际不触发的回归/修复决定；子代理子会话事件与 parentSession；i18n 8 语言；隐私（DTO 不含 raw ID）；窗口「可见 N 个正文版本」；缓存失效。
 
-## 8. 当前状态
+## 8. 状态
 
-- 本文只改文档，**尚未实现**；独立审查记录见 [REVIEW-ROUND-1.md](REVIEW-ROUND-1.md)。实现前先确认 §4 的持久化接缝与 merge runId 唯一性；Phase 1 优先于 Phase 2 分组 UI。
+- 仅设计文档（v3）与审查记录；**未写实现代码**。下一轮实现从 Phase 1 最小切片开始；若 Phase 2 数据门槛未达，不写分组 UI。
