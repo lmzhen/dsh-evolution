@@ -74,3 +74,5 @@
 按上游 DSH rc.4 实际实现评估后，结论是 **`sessionId + turn` 不能作为所有投递方式的通用分组键**（详见 [SESSION-TURN-EVALUATION.md](SESSION-TURN-EVALUATION.md)）：普通 agent turn 内直调可行；inject 模式下触发 turn 与提示被 claim 的 turn 不同（通常在后续 turn，且与用户消息同 turn）；aux 模式没有平台 turn（需 `reviewRunId + triggerTurn`）；aux 通知经 followup/inject 在另一 turn 生效；子代理/深度复核跨 session。
 
 因此第 2 节“来源字段”按评估第 5 节的**来源感知 provenance** 落地：`source` 区分 `agent-turn / review-aux / review-inject / review-notice / curator / merge / manual / external / …`，普通 turn 记 `sessionId+turn`，aux 记 `reviewRunId+triggerTurn`，inject 记 `deliveryId+triggerTurn+claimedTurn`，通知记 `noticeId` 与生效 turn；UI 组头区分“触发轮次”与“生效轮次”，不把 inject/aux 的跨 turn 编辑写成“同一轮”。UI 其余条目形态、逐版操作、折叠/回退建议不变。
+
+**最终推荐实现模型（2026-12-21 追加）**：见 [EDIT-ROUND-DESIGN.md](EDIT-ROUND-DESIGN.md)——不按投递模式分别算分组键，而是以“执行轮次令牌”`editRoundId`（agent turn 取 `turn:<sessionId>:<turn>`；插件进程内运行取 runId）统一归组，触发/注入/通知只作为 `causes[]` 元数据；历史与 UI 只按 `editRoundId` 等值分组。

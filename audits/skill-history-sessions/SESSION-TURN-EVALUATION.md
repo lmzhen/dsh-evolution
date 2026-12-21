@@ -133,3 +133,5 @@ interface SkillEditProvenance {
 2. **放弃把 `sessionId+turn` 作为通用分组键**；采用第 5 节的来源感知 provenance；
 3. 先实现来源元数据（普通 turn、aux run、inject delivery、notice、run 型来源）；UI 分组作为下一阶段；旧记录不分组；
 4. 若短期只能做一部分：优先记录 **aux 的 `reviewRunId + triggerTurn`** 与 **inject 的 `deliveryId + triggerTurn + claimedTurn`**，因为这两个路径是 `sessionId+turn` 直接失效的地方，且数据不记录就无法事后恢复。
+
+> 后续设计收敛（2026-12-21 追加）：最干净的落地不是让历史/UI 按投递模式分别拼 key，而是把分组单位定为**实际执行轮次**（agent turn 或插件进程内 run）的 `editRoundId`，触发/注入/通知只作为该轮次的 `causes[]` 标注；见 [EDIT-ROUND-DESIGN.md](EDIT-ROUND-DESIGN.md)。本评估的逐模式结论仍成立，并作为该设计的动机与接缝验证清单。
