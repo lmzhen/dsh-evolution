@@ -1,6 +1,6 @@
 # 开发
 
-当前是 **0.71.1 已发布**的 Evolution 2.0 根治法分支（0.71.1：measured `8b32433b`、tag `v0.71.1`、CI run `50352878765`）（从 0.70.1 基线 `1bddc7d05` 出发；measured `874ab623`、tag `v0.71.0`、CI run `50336774950`）。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。历史审计与唯一方案文档位于仓库外 `full-code-audit-2026-12-15/`。
+当前是 **0.73.0 已发布**的 Evolution 1.0 平台线分支（0.73.0：commit `0d2e4b780`、tag `v0.73.0`、CI run `50714597638`；原生适配 DSH `0.3.0-rc.4`）。架构见 [architecture.md](architecture.md)，当前验证状态见 [verification.md](verification.md)，发布步骤见 [release-runbook.md](release-runbook.md)。历史审计与唯一方案文档位于仓库外 `full-code-audit-2026-12-15/`。
 
 ## 环境与构建
 

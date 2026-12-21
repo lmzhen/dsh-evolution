@@ -1,0 +1,162 @@
+{
+  "version": "0.73.0",
+  "platformLine": {
+    "version": "0.3.0-rc.4",
+    "floor": "0.3.0-rc.4",
+    "cohort": [
+      "0.3.0-rc.4"
+    ],
+    "previousAnchor": "0.3.0-rc.2"
+  },
+  "release": {
+    "commit": "0d2e4b7807ea4ad2b0500c49184d533afa64de2b",
+    "tag": "v0.73.0",
+    "tagObject": "8c184f99bfa854b1f3d08c985485d3d2e6fa3cd3",
+    "workflowRun": 50714597638,
+    "workflowConclusion": "success",
+    "buildJob": 156492723751,
+    "publishJob": 156494322951,
+    "environment": {
+      "name": "npm-publish",
+      "id": 20016144300,
+      "deployment": 8715837574
+    }
+  },
+  "artifacts": {
+    "dist": {
+      "name": "evolution-dist",
+      "id": 17401873180,
+      "sizeBytes": 946838,
+      "digest": "sha256:fb0c6ae23ceeabb481dd479bbdb8de0794661562735303fe8dd5a0e207869180"
+    },
+    "gates": {
+      "name": "evolution-gates",
+      "id": 17402101774,
+      "sizeBytes": 3571,
+      "digest": "sha256:34375d245346aa943d9a3b37a6171775b2f5146c98d02f5f6299b823ea8f8af5"
+    }
+  },
+  "npm": {
+    "registry": "https://registry.npmjs.org",
+    "distTags": {
+      "@lmzhen/dsh-evolution": "0.73.0",
+      "@lmzhen/dsh-evolution-all": "0.73.0",
+      "@lmzhen/dsh-evolution-host": "0.73.0"
+    },
+    "tarballs": [
+      {
+        "name": "@lmzhen/dsh-evolution",
+        "size": 936151,
+        "sha256": "410f88c636d37d2b9f27bab1850aeaf21a4c9f7748ef04a14746d20470ce9f52",
+        "sha512": "sha512-6Cilgr0pRVaqEuVnoyfI36YWkyoPUvac1uwUS/BKuBcuihf3kiSAy7Dri1VZddBtSt/DObGzFh+bqIS1SCo5Nw=="
+      },
+      {
+        "name": "@lmzhen/dsh-evolution-all",
+        "size": 5192,
+        "sha256": "7b509a5c381b91900be169c308331e70a33d1d4396efa32f321b31c80dfc2679",
+        "sha512": "sha512-6/djKYIqBKSpSdAryajHHo4jTllXbap9XEsDpAln+bZTVUIwf1dURfcQikZ1KGXhl9tW243COIpUwZSP8DAKUg=="
+      },
+      {
+        "name": "@lmzhen/dsh-evolution-host",
+        "size": 4004,
+        "sha256": "ae78750c3837c1928ba3cc451c9c3cc804f0efadf3abadf9c6d009bf9283cdc8",
+        "sha512": "sha512-sN4mEPy6TZv7aHBMZp3kRe9cdlyDVyyDy9pvD2tUCoG1YqwrSOaaGdk8QnExnbyNKd8lFW1xpt16iNnbduLOCQ=="
+      }
+    ],
+    "integrityMatchesCiArtifact": true
+  },
+  "tests": {
+    "ci": {
+      "tests": 650,
+      "pass": 648,
+      "fail": 0,
+      "skipped": 2,
+      "note": "optional platform-source lanes skipped without env; job success"
+    },
+    "local": {
+      "tests": 650,
+      "pass": 649,
+      "fail": 1,
+      "note": "Windows Node 26.13.1 fs.symlink EPERM in migrate bin symlink test; same test 3/3 pass on system Node 26.4; CI Linux passes"
+    }
+  },
+  "gates": {
+    "overall": "PASS",
+    "rows": [
+      "G01",
+      "G02",
+      "G03",
+      "G04",
+      "G05",
+      "G06",
+      "G07",
+      "G08"
+    ],
+    "allPass": true,
+    "g05Anchors": 11,
+    "g06": {
+      "implemented": 260,
+      "equivalent": 6,
+      "deleted": 94,
+      "pending": 0
+    },
+    "g07": "24/24 killed",
+    "g08": "3/3 tarballs; rows all=12 host=8"
+  },
+  "freshInstall": {
+    "all": {
+      "home": "D:/dsh/_lab/evolution-1.0/r96-rc4-build/home-public-0730",
+      "command": "dsh plugin --profile web add @lmzhen/dsh-evolution-all@0.73.0",
+      "exit": 0,
+      "dumpedRows": 12,
+      "installed": [
+        "@lmzhen/dsh-evolution@0.73.0",
+        "@lmzhen/dsh-evolution-all@0.73.0"
+      ],
+      "hostPort": 3099,
+      "bootLog": "token URL only; no warnings/errors",
+      "pluginInventory": {
+        "entries": 251,
+        "evolutionRows": 12,
+        "enabledActive": 11,
+        "disabled": [
+          "skill-health"
+        ]
+      },
+      "api": {
+        "overview": "ok:true",
+        "reviewSessionScoped": {
+          "owner": "review",
+          "source": "row",
+          "value": true
+        }
+      },
+      "browser": {
+        "engine": "headless Chrome 1440x900/CDP",
+        "workbenchRendered": true,
+        "apiStatuses": [
+          200,
+          200,
+          200
+        ],
+        "runtimeExceptions": 0,
+        "pluginConsoleErrors": 0,
+        "screenshot": "D:/dsh/_lab/evolution-1.0/r96-rc4-build/public-ui.png"
+      }
+    },
+    "host": {
+      "home": "D:/dsh/_lab/evolution-1.0/r96-rc4-build/home-public-host-0730",
+      "command": "dsh plugin --profile web add @lmzhen/dsh-evolution-host@0.73.0",
+      "exit": 0,
+      "installed": [
+        "@lmzhen/dsh-evolution@0.73.0",
+        "@lmzhen/dsh-evolution-host@0.73.0"
+      ]
+    }
+  },
+  "notClaimed": [
+    "no live model turn verifying chat preset tool list (source + unit tests + docs only)",
+    "no desktop installer/DESKTOP real-machine acceptance",
+    "user live host not restarted/upgraded"
+  ]
+}

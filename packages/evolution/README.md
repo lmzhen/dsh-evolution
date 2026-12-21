@@ -2,7 +2,7 @@
 
 Evolution 1.0（架构代称）的运行时、行实现与工作台：在 DeepSeek Harness（DSH）里维护技能、记忆、复核、写入审批、技能合并、生命周期整理、维护扫描与健康诊断。
 
-> 当前包版本：0.73.0（原生适配 DSH `0.3.0-rc.4` 的平台线发布；发布记录见 [docs/developer/release-runbook.md](../../docs/developer/release-runbook.md)）；旧 0.69.1 线已冻结。本包是 **3 包家族**的运行时核心，通常不单独安装，而是安装 `@lmzhen/dsh-evolution-all`（完整）或 `@lmzhen/dsh-evolution-host`（宿主自动化）。
+> 当前包版本：0.73.0（2026-12-21 通过 [GitHub Actions run 50714597638](https://github.com/lmzhen/dsh-evolution/actions/runs/50714597638) 的 OIDC trusted publishing / provenance 发布，npm latest；原生适配 DSH `0.3.0-rc.4`；发布记录见 [docs/developer/release-runbook.md](../../docs/developer/release-runbook.md)）；旧 0.69.1 线已冻结。本包是 **3 包家族**的运行时核心，通常不单独安装，而是安装 `@lmzhen/dsh-evolution-all`（完整）或 `@lmzhen/dsh-evolution-host`（宿主自动化）。
 
 ## 安装
 

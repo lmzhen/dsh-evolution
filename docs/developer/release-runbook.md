@@ -1,5 +1,17 @@
 # 发布 Runbook
 
+## 0.73.0 正式发布结果
+
+**0.73.0 已发布**（2026-12-21）。GitHub Actions [run 50714597638](https://github.com/lmzhen/dsh-evolution/actions/runs/50714597638) 整体 `success`：`build + verify release` job `156492723751` 成功，`publish to npm (OIDC trusted publishing)` job `156494322951` 成功；`npm-publish` 环境 id `20016144300`、deployment `8715837574` 由 `lmzhen` 按用户“完成修改和发布”的指令批准。三包按 runtime → all → host 发布，npm `latest=0.73.0`，OIDC provenance 成功。
+
+- 本版为 **DSH 0.3.0-rc.4 原生适配**：声明/依赖/Node engines 对齐 rc.4；`chat` 预设的工具过滤交给平台 `tool-registry-native` allow-list，移除旧 0.69 预设名 deny-list 的债务，`review.sessionScoped` 与 usage 共用公开 `tools.get` 可见性探针；确认超时改用原生 `userQuestions.ask({ timeoutMs })`/`ASK_TIMED_OUT`，删除插件侧 timer/scheduler；删除 `inactivePreset` 死选项、收敛 row 重复 helper；G05 扩充到 11 个源码锚点并支持 live 校验。
+- 发布提交：`0d2e4b7807ea4ad2b0500c49184d533afa64de2b`（`evolution-1.0`）；annotated tag `v0.73.0` → tag object `8c184f99bfa854b1f3d08c985485d3d2e6fa3cd3`。tag 自成功发布起不可移动。
+- CI 工件：`evolution-dist` artifact `17401873180`（zip `946838 B`，SHA-256 `fb0c6ae23ceeabb481dd479bbdb8de0794661562735303fe8dd5a0e207869180`）；`evolution-gates` artifact `17402101774`（zip `3571 B`，SHA-256 `34375d245346aa943d9a3b37a6171775b2f5146c98d02f5f6299b823ea8f8af5`；`gates.json` verdict `pass`，G01–G08 全 PASS）。三包：runtime `936151 B` / `410f88c636d37d2b9f27bab1850aeaf21a4c9f7748ef04a14746d20470ce9f52`；all `5192 B` / `7b509a5c381b91900be169c308331e70a33d1d4396efa32f321b31c80dfc2679`；host `4004 B` / `ae78750c3837c1928ba3cc451c9c3cc804f0efadf3abadf9c6d009bf9283cdc8`；三包 registry `dist.integrity` 与 CI tarball sha512 逐字节一致。
+- 测试与门禁：CI unit tests **650 tests / 648 pass / 0 fail / 2 skipped**（可选平台源码 lane）；G01–G08 **8/8 PASS**（G05 live anchors 11 checks @ `0.3.0-rc.4`；G06 360 requirements = 260 implemented / 6 equivalent / 94 deleted / 0 pending；G07 24/24 killed；G08 3/3 tarballs / rows all=12 host=8）；freeze **84 files / 31 assets** 无豁免；预算 src.total 41,281/50,000、src.client 6,973/7,500、tests 23,522 lines / 650 declared、scripts 7,978/8,000。本地 Windows：649 pass / 1 fail，唯一失败为 Node 26.13.1 在 Windows 的 `fs.symlink` EPERM（同一 migrate bin 测试在 system Node 26.4 下 3/3 pass，CI Linux 通过）。
+- **公共 npm 新装真机验收通过**：全新隔离 `home-public-0730` 从 `https://registry.npmjs.org` 安装 `@lmzhen/dsh-evolution-all@0.73.0` exit 0（`@lmzhen/dsh-evolution@0.73.0` + all，均 0.73.0）；`--dump-config` all = 12 行；独立 `home-public-host-0730` 安装 host@0.73.0 exit 0。真实 DSH `0.3.0-rc.4` Web host（隔离端口 3099）：启动日志仅 token URL，无 warning/error；`pluginInventory/list` 251 行中 evolution 12 行、启用且 active 11 行（`skill-health` 出厂 disabled）；`overview` 等只读 API `ok:true`；`params.view` 的 `review.sessionScoped = { owner:"review", source:"row", value:true }`；真实 headless Chrome（1440×900）打开「能力进化」工作台完整渲染、`/api/evolution/v1/query` 3×200、无插件异常/console error（平台冷启动 connection warning 与导航 aborted 属平台侧）。截图/日志在 `D:\dsh\_lab\evolution-1.0\r96-rc4-build\public-ui.png`、`host-public.log`。
+- 完整记录：[0.73.0 发布证据](../../audits/0.73.0-platform-rc4/RELEASE-EVIDENCE.md)、`evidence/0.73.0-gates-ci.json`、`evidence/0.73.0-publish.json`、`evidence/0.73.0-fresh-profile.json`。
+- 如实记录/未声称：未做真实模型对话来观察 `chat` 预设工具清单（由 rc.4 源码 + 单测 + 平台 README 证明）；未做桌面端安装器真机验收（仍按 DCR-G6-1 waived）；未重启或升级用户当前 Web/桌面宿主；本版不声明独立七轴 review receipt。
+
 ## 0.72.2 正式发布结果
 
 **0.72.2 已发布**（2026-12-20）。GitHub Actions [run 50638175848](https://github.com/lmzhen/dsh-evolution/actions/runs/50638175848)（run number 2134）整体 `success`：`build + verify release` job `156252066140` 成功，`publish to npm (OIDC trusted publishing)` job `156253342070` 成功；`npm-publish` 环境 id `20016144300` 由 deployment `8706158352` 批准。三包按 runtime → all → host 发布，npm `latest=0.72.2`，OIDC provenance（npm publish + SLSA v1）齐全。
@@ -39,7 +51,7 @@
 
 ---
 
-以下为 0.71.1 及更早的历史记录与通用 Runbook。
+以下为 0.72.2/0.72.1/0.72.0/0.71.1 及更早的历史记录与通用 Runbook。
 
 本页是 0.71.1 的发布记录与后续 Runbook。**0.71.1 已发布**（2026-12-19；GitHub Actions run `50352878765`，OIDC trusted publishing/provenance；npm latest=0.71.1；measured `8b32433b`，tag `v0.71.1` → tagCommit `b7c1c51fb`）；**0.71.0 为前一版**（2026-12-19；GitHub Actions run `50336774950`，OIDC trusted publishing/provenance；npm latest=0.71.0）；旧 `v0.70.1` 与 `v0.71.0` tag 均已发布、不可移动/复用。measured commit `874ab623`，tag `v0.71.0` → `9b54e758`，post-publish evidence commit `b0c1fd4a` 在 tag 后。当前状态见 [verification.md](verification.md) 和 43 文档的 Round 1199 根治方案。
 
@@ -55,18 +67,18 @@
 ## 1. 构建与打包
 
 ```powershell
-# 在 lab overlay（rc.2 upstream + 当前 family）执行
+# 在 lab overlay（0.3.0-rc.4 upstream + 当前 family）执行
 node packages/scripts/ci-overlay.mjs --upstream <overlay> --family packages --no-clean
 Set-Location <overlay>
 node packages/evolution/scripts/build-lib.mjs --root <overlay>
-node packages/evolution/scripts/prepare-release.mjs --scope '@lmzhen' --version 0.71.1 --root <overlay>
+node packages/evolution/scripts/prepare-release.mjs --scope '@lmzhen' --version 0.73.0 --root <overlay>
 ```
 
-产物在 `<overlay>/packages/evolution/dist/`：三个 0.71.1 tarball + `manifest.json` + `publish-order.json`。当前 lab 参考工件（README/代码仍可能随后续改动变化，须重新生成）：
+产物在 `<overlay>/packages/evolution/dist/`：三个 0.73.0 tarball + `manifest.json` + `publish-order.json`。当前 lab 参考工件（README/代码仍可能随后续改动变化，须重新生成）：
 
-- runtime `lmzhen-dsh-evolution-0.71.1.tgz`（本地候选实测 904,272 B）
-- all `lmzhen-dsh-evolution-all-0.71.1.tgz`（本地候选实测 5,002 B）
-- host `lmzhen-dsh-evolution-host-0.71.1.tgz`（本地候选实测 3,950 B）
+- runtime `lmzhen-dsh-evolution-0.73.0.tgz`（CI 实测 936,151 B）
+- all `lmzhen-dsh-evolution-all-0.73.0.tgz`（CI 实测 5,192 B）
+- host `lmzhen-dsh-evolution-host-0.73.0.tgz`（CI 实测 4,004 B）
 - G08：`node packages/scripts/run-gates.mjs --only G08 --dist <overlay>/packages/evolution/dist`
 
 `evolve-migrate` bin 指向 `lib/migrate.js`（shebang + realpath 判断）；打包后必须实测安装包/符号链接 `.bin` 执行 smoke（POSIX symlink 与 Windows shim）。
