@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "version": "0.74.0",
+  "approval": {
+    "dcr": "DCR-REQ-02 approved by user 2026-12-21 22:06 Asia/Shanghai (760.22 kB raw / 210.53 kB gzip)",
+    "npmPublish": "approved by user in same decision; GitHub npm-publish environment approved via gh api deployment 8729114715",
+    "tag": "v0.74.0",
+    "commit": "aa8f3042d61ac98a08e3c85faf78acc47d03d5be"
+  },
+  "ci": {
+    "provider": "GitHub Actions lmzhen/dsh-evolution release.yml",
+    "runId": 50819565831,
+    "url": "https://github.com/lmzhen/dsh-evolution/actions/runs/50819565831",
+    "status": "completed",
+    "conclusion": "success",
+    "build": {
+      "startedAt": "2026-12-21T14:14:03Z",
+      "completedAt": "2026-12-21T14:18:19Z",
+      "result": "success (incl. 593 unit tests + G01-G08)"
+    },
+    "gates": {
+      "verdict": "pass",
+      "rows": [
+        "G01:PASS",
+        "G02:PASS",
+        "G03:PASS",
+        "G04:PASS",
+        "G05:PASS",
+        "G06:PASS",
+        "G07:PASS",
+        "G08:PASS"
+      ],
+      "artifact": "evidence/0.74.0-ci-gates.json"
+    },
+    "publish": {
+      "startedAt": "2026-12-21T14:18:43Z",
+      "completedAt": "2026-12-21T14:23:23Z",
+      "result": "success",
+      "method": "OIDC trusted publishing with provenance; npm-publish environment approved"
+    },
+    "ciDistArtifacts": {
+      "dir": "lab ci-dist-074",
+      "files": {
+        "@lmzhen/dsh-evolution": {
+          "file": "lmzhen-dsh-evolution-0.74.0.tgz",
+          "bytes": 786675,
+          "sha512": "sha512-wJccH30betakCgGyqcGr3+9iVuUwrRU/ISm1P7GbJtvy5Zb+pzHZ3jhwHUsttBOKU11Ys5QQtBn2oJ7Skq3RHg==",
+          "sha256": "ed148f8f11979951517bba79dc4b37846dba6943a732b6cc6827ae6951a630cc",
+          "integrityMatch": true
+        },
+        "@lmzhen/dsh-evolution-all": {
+          "file": "lmzhen-dsh-evolution-all-0.74.0.tgz",
+          "bytes": 5284,
+          "sha512": "sha512-DPTXIENKYDOyoKH+uxaByj5qbUvmxm6q60VT/Q6p5yn4NStIOj5ok7lPuYJOpn4xRBLjZLT/V7vDOAGSVUt6SQ==",
+          "sha256": "623b1b30144093621c2a845cf4f104d846cce8603b001fbe443f0641498c23bb",
+          "integrityMatch": true
+        },
+        "@lmzhen/dsh-evolution-host": {
+          "file": "lmzhen-dsh-evolution-host-0.74.0.tgz",
+          "bytes": 4092,
+          "sha512": "sha512-biKYESndCd9pJS2iNrMnMAwhBFBjC30NF67KJnQ0CMHJjAs/4w0SY9Pw5MtKRpPSwcvttjxabU3or0EwUFKhgA==",
+          "sha256": "f9eada755dd52d603d837134085b56205962cab27956304a8f6b4cb4011e6d02",
+          "integrityMatch": true
+        }
+      }
+    }
+  },
+  "registry": {
+    "fetchedAt": "2026-12-21T14:23:47.831Z",
+    "packages": {
+      "@lmzhen/dsh-evolution": {
+        "status": 200,
+        "latest": "0.74.0",
+        "versionPresent": true,
+        "integrity": "sha512-wJccH30betakCgGyqcGr3+9iVuUwrRU/ISm1P7GbJtvy5Zb+pzHZ3jhwHUsttBOKU11Ys5QQtBn2oJ7Skq3RHg==",
+        "shasum": "7b5ecb0ea1fb3f1319c0516a0600ecaeed2c1d69",
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution@0.74.0",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution/-/dsh-evolution-0.74.0.tgz"
+      },
+      "@lmzhen/dsh-evolution-all": {
+        "status": 200,
+        "latest": "0.74.0",
+        "versionPresent": true,
+        "integrity": "sha512-DPTXIENKYDOyoKH+uxaByj5qbUvmxm6q60VT/Q6p5yn4NStIOj5ok7lPuYJOpn4xRBLjZLT/V7vDOAGSVUt6SQ==",
+        "shasum": "5aa3bc20e146400c77d8566c192fae79f7632879",
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution-all@0.74.0",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution-all/-/dsh-evolution-all-0.74.0.tgz"
+      },
+      "@lmzhen/dsh-evolution-host": {
+        "status": 200,
+        "latest": "0.74.0",
+        "versionPresent": true,
+        "integrity": "sha512-biKYESndCd9pJS2iNrMnMAwhBFBjC30NF67KJnQ0CMHJjAs/4w0SY9Pw5MtKRpPSwcvttjxabU3or0EwUFKhgA==",
+        "shasum": "8257b7bab9a200d4da7bdfebea3ef0c5f36c9859",
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/@lmzhen%2fdsh-evolution-host@0.74.0",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "tarball": "https://registry.npmjs.org/@lmzhen/dsh-evolution-host/-/dsh-evolution-host-0.74.0.tgz"
+      }
+    },
+    "note": "all three latest=0.74.0; dist.integrity matches CI artifact tarballs byte-for-byte (integrityMatch=true); attestations present (SLSA provenance v1)"
+  },
+  "freshInstall": {
+    "home": "D:\\dsh\\_lab\\evolution-1.0\\r96-rc4-build\\home-public-074 (brand-new isolated DSH_HOME; store pnpm-store-074, resolved 9 / reused 0 / downloaded 9)",
+    "cli": "rc.4 node .../inst4/.../dsh/lib/bin.js plugin --profile web add @lmzhen/dsh-evolution-all@0.74.0 --save-exact --registry=https://registry.npmjs.org/",
+    "exit": 0,
+    "profileDependencies": {
+      "@lmzhen/dsh-evolution-all": "0.74.0"
+    },
+    "installedVersions": {
+      "@lmzhen/dsh-evolution": "0.74.0",
+      "@lmzhen/dsh-evolution-all": "0.74.0"
+    },
+    "dumpConfigExit": 0,
+    "clientSha256": {
+      "ciTarball": "3d49fe9068784b01da917ca0b2770a998ea86ea4410ee962124116d9d1de0a46",
+      "installed": "3d49fe9068784b01da917ca0b2770a998ea86ea4410ee962124116d9d1de0a46",
+      "match": true
+    },
+    "host": {
+      "port": 3115,
+      "bootLog": "host-public-074.log",
+      "note": "real rc.4 web host; platform 预览版说明 dismissed for clean capture"
+    },
+    "realhost": {
+      "pages": {
+        "overview": "总览/load0",
+        "skills": "技能库/load0",
+        "memory": "记忆/load0",
+        "review": "复核/load0",
+        "approval": "待我确认/load0",
+        "merge": "合并建议/load0",
+        "curator": "自动整理/load0",
+        "maintenance": "维护/load0",
+        "health": "健康检查/load0",
+        "diagnostics": "诊断与参数/load0"
+      },
+      "errors": 0,
+      "consoleErrors": 0,
+      "evolutionQueryResponses": 12,
+      "responsesStatus": "all 200",
+      "screenshots": "evidence/0.74.0-screens/public-fresh/ (10 png + capture.json)"
+    }
+  },
+  "notClaimed": [
+    "fresh-profile seeded data was not re-installed from public npm; seeded rich-state acceptance ran on the same built 0.74.0 bytes installed in lab home-fixture-074 (local tarball) — public npm fresh profile verified empty-state on real rc.4 host",
+    "desktop installer/upgrade not exercised (web-only scope)",
+    "host-only bundle @lmzhen/dsh-evolution-host@0.74.0 verified via registry/attestations/CI artifact only, not separate fresh host boot (prior 0.73 practice: all bundle boot + host artifact integrity)"
+  ]
+}

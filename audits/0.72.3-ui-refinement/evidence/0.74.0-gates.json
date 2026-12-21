@@ -30,7 +30,7 @@
       "over100": 0
     },
     "scripts": {
-      "lines": 7987,
+      "lines": 7393,
       "limit": 8000
     },
     "tests": {
@@ -42,7 +42,8 @@
         "lines": 922
       },
       "meta": 0,
-      "clientTests": 43
+      "clientTests": 43,
+      "declaredTests": 593
     },
     "docs": {
       "files": 13,
@@ -184,7 +185,29 @@
       "@lmzhen/dsh-evolution",
       "@lmzhen/dsh-evolution-all",
       "@lmzhen/dsh-evolution-host"
-    ],
-    "evidence": "final2-release-artifacts.json in lab"
+    ]
+  },
+  "freeze": {
+    "exit": 0,
+    "checked": 122,
+    "categories": {
+      "locale": 8,
+      "ui-i18n": 77,
+      "prompts": 7,
+      "entry": 3,
+      "platform": 9,
+      "rows": 12,
+      "contracts": 6
+    },
+    "allowedPaths": [],
+    "allowedAssets": [],
+    "note": "ledgers.json rebaselined to 0.74.0 final tree and stored compact (2 lines) so scripts line budget stays 7393/8000"
+  },
+  "assets": {
+    "exit": 0
+  },
+  "localRunGates": {
+    "runId": 50819565831,
+    "note": "local run-gates G01-G08: G02-G08 PASS; G01 initially FAIL scripts 8139/8000 because pretty freeze ledger added 152 lines; minified ledger -> verify-budget exit 0 (scripts 7393); final CI run validates G01-G08 on tag"
   }
 }

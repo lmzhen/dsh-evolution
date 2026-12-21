@@ -2,7 +2,7 @@
 
 - 日期：2026-12-21（Asia/Shanghai）
 - 仓库：`D:\dsh\dsh-evolution-1.0`，分支 `evolution-1.0`，基线 `b0ebcd7be`（0.73.0）
-- 状态：**实现/本地真机验收/独立复核完成；用户已于 2026-12-21 22:06 批准 DCR-REQ-02（760.22 kB raw / 210.53 kB gzip）与 npm-publish 0.74.0；正在走 tag v0.74.0 GitHub Actions 发布与 fresh-profile 验收（结果见文末更新）。**
+- 状态：**已发布并验收完成。** 0.74.0 已由用户批准 DCR-REQ-02 与 npm-publish，经 tag `v0.74.0` GitHub Actions 发布到公共 npm，并通过公共 registry fresh-profile + rc.4 真机验收（见 §5）。
 
 ## 1. 交付与实测
 
@@ -11,7 +11,7 @@
 | 新 client 实现 | 76 文件 / 7,448 行；旧 client 实现与旧测试删除 | evidence/0.74.0-gates.json |
 | 编译 | overlay `tsc -b` / build-lib exit 0 | 同上 |
 | 单测 | **593/593 pass**，139 files，176.2s | evidence/0.74.0-tests.json；lab full-tests-074-final2.log |
-| G01 budget | exit 0；client 7,448/10,000、shared 2,686/2,712、scripts 7,987/8,000、tests 22,274/55,000、ge80 27/30、over100 0 | evidence/0.74.0-gates.json |
+| G01 budget | exit 0；client 7,448/10,000、shared 2,686/2,712、scripts 7,393/8,000、tests 22,274/55,000、ge80 27/30、over100 0 | evidence/0.74.0-gates.json |
 | parity | 360 requirements / 0 pending / 0 violations（C1.ui 5/5，C1.locale 26/26） | 同上 |
 | platform-contract / structure / expiry / generated | 全 exit 0 / PASS | 同上 |
 | mutations | 25/25 anchors killed，exit 0 | 同上 |
@@ -41,3 +41,13 @@
   - review-code（只读代码/产物复核）：首轮 FAIL（1 P0 构建缩进 + 2 P1）→ 修复后复评 **PASS**：P0/P1 全关闭、无新 P0/P1；确认新 Chrome 产物英文 10 页、15/15 HTTP 200、0 error；overrides 无环、941 行、release bump 一致、593/593。
   - review-ui（多模态美学/体验复核）：首轮 NOT PASS（3 P0 + 6 P1）→ 修复后复评 **PASS**：无剩余 P0/P1；390 导航 10 label、参数表内部滚动、中文/英文/空态/窄屏截图、stale 白话与去重、Memory 1 起、EN 复数/空格均实测通过。
   - 证据：evidence/0.74.0-review.json。遗留 P2/证据缺口（不阻断本次复核）：G-HEALTH-DIMS 300/43 为 DTO 语义差异已记录；EN 个别长词换行；无 arm 双点真机截图（代码+单测）；非空 merge 卡/维护告警/curator 计划/Dark/字号/6 语种未逐项截图（未声称）。
+
+## 5. 发布与公共 npm fresh-profile 验收（2026-12-21 22:06–22:27 Asia/Shanghai）
+
+- **批准**：用户 22:06 明确批准 DCR-REQ-02（760.22 kB raw / 210.53 kB gzip）与 npm-publish 0.74.0；GitHub `npm-publish` environment 已按用户批准审批（deployment 8729114715）。
+- **发布**：commit `aa8f3042d61ac98a08e3c85faf78acc47d03d5be`，annotated tag `v0.74.0` 推送；GitHub Actions run **50819565831**（release.yml）：build **success**（593 单测 + G01–G08 全 PASS：`evidence/0.74.0-ci-gates.json`），publish **success**（OIDC trusted publishing + provenance；npm-publish environment 审批后运行）。
+- **registry**：`@lmzhen/dsh-evolution`、`@lmzhen/dsh-evolution-all`、`@lmzhen/dsh-evolution-host` 均 **latest=0.74.0**，均带 SLSA provenance attestation；三个 CI 工件 tarball 的 sha512 与 registry `dist.integrity` 逐字节一致（`evidence/0.74.0-publish.json`、lab `ci-artifact-integrity-074.json`）。
+- **公共 npm fresh install（rc.4 真机）**：全新隔离 `DSH_HOME=…\home-public-074` + 新 pnpm store；真实 rc.4 CLI `plugin --profile web add '@lmzhen/dsh-evolution-all@0.74.0' --save-exact --registry=https://registry.npmjs.org/` → exit 0（resolved 9 / reused 0 / downloaded 9）；profile 依赖仅 `@lmzhen/dsh-evolution-all: 0.74.0`，安装 runtime/all 0.74.0；`--dump-config` exit 0；安装的 `lib/client.js` sha256 与 CI tarball 内文件一致（`3d49fe90…`）。
+- **fresh 真机验收**：真实 rc.4 host port 3115；10 个页面全部加载完成（loading 0）、errors 0、console error 0、12 次 `/api/evolution/v1/query` 全部 200；空态/首装态正确（平台“预览版说明”弹层关闭后截图）；截图 `evidence/0.74.0-screens/public-fresh/`（10 张 + capture.json）；平台导航中文、概览/技能库/健康/诊断等全部渲染。详见 `evidence/0.74.0-publish.json`。
+- **范围说明/未声称**：fresh 公共 npm 安装验收为空态；seeded 富状态验收在 lab 中安装同一 0.74.0 构建字节的 fixture home 上完成（非公共 npm 重新安装 seeded）；`@lmzhen/dsh-evolution-host@0.74.0` 仅验证 registry/attestation/CI 工件，不单独 fresh boot host；未跑桌面安装器/升级（沿用 web-only 口径）。
+- **收尾**：tag 不再移动；本记录作为 tag 后文档提交；工作树最终提交见 git log。

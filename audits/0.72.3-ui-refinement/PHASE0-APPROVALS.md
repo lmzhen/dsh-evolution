@@ -52,7 +52,7 @@
 
 ## 5. 实现期更新（2026-12-21 实现完成、待发布批准）
 
-- **DCR-REQ-01 已落地**：`packages/scripts/verify-budget.mjs` 的 `LIMITS.src.client=10000`；TSX `ScriptKind.TSX`；实测 client 7,448/10,000 行、shared 2,686/2,712、scripts 7,987/8,000、tests 22,274/55,000、`ge80=27/30`、`over100=0`（exit 0）。
+- **DCR-REQ-01 已落地**：`packages/scripts/verify-budget.mjs` 的 `LIMITS.src.client=10000`；TSX `ScriptKind.TSX`；实测 client 7,448/10,000 行、shared 2,686/2,712、scripts 7,393/8,000、tests 22,274/55,000、`ge80=27/30`、`over100=0`（exit 0）。
 - **DCR-REQ-02（bundle 双硬门）— 待用户显式批准，未默认放行**：最终 client body **760.22 kB raw / 210.53 kB gzip**，0.73.0 基线 673.57/183.48，超出 **+86.65 kB raw（+12.9%）/ +27.05 kB gzip（+14.7%）**。已先做两项无损优化：① `build-client.mjs` 启用 tsdown `minify:true`（仅压缩，行为/依赖不变；不加 minify 时 raw 约 1.1 MB）；② 826 个中文源文案的 8 语种表改为列主序换行表（catalog gzip 从 120.9 KB 降到约 93.4 KB）。归因：不带新 pages 目录时代码包仅 411.35 kB raw / 111.79 kB gzip（已低于旧包）；新 pages 目录源 338 KB，承载 **826 个新文案 key × 8 语种**（238 条复用已评审旧译，588 条本次新译，0 缺译/0 占位符错位）。8 语种完整翻译是 DESIGN-v2 G-I18N-LONG 硬要求，且“超出时让步顺序”禁止删信息/白话/空态；压回基线需砍掉约 200 个边缘 key 的翻译或引入数据压缩 hack，与 8 语种完整相冲突。证据：`evidence/0.74.0-bundle.json`。请用户在 **(A) 批准 DCR-REQ-02 保持 8 语种完整** 与 **(B) 坚持原基线、接受边缘文案降级/删减** 间选择；未获批准前不发布、不把 DCR 视为已通过。
 - **8 语种**：`i18n/catalog/pages.ts` 826 key ×8；`param-copy.ts` 44×8 保留；`target.ts`/errors/time 行 8 语种；i18n 测试逐 key 验证 8 语种非空、占位符一致、非 ja 无汉字；真机英文全页走查（数据行保留原始中文属真实数据）；ja/es/fr/de/ru/pt 未逐语种截图，仅单测覆盖，已在 REALHOST evidence 的 notClaimed 注明。
 - **真机**：rc.4 隔离 host 上 seeded（r20-demo）与 empty 两套 home 全 10 页 loading 0/errors 0；设置真实保存（approvalConfirm auto→ask：已保存/已修改/无错误）、打开诊断与焦点交接、审批 stale 拒绝→重新暂存、diff 预览均已走查并截图；390 窄屏 5 页无横向溢出。平台预览版/登录弹层属平台壳，未改平台。
@@ -69,4 +69,4 @@
 用户通过选择项明确批准：**“批准 DCR-REQ-02 并批准发布 0.74.0（推荐）”**。据此：
 - DCR-REQ-02 生效：接受 0.74.0 client body **760.22 kB raw / 210.53 kB gzip**（较 0.73.0 基线 +86.65 kB raw / +27.05 kB gzip），保留完整 8 语种文案；不再要求压回 673.57/183.48。
 - npm-publish 0.74.0 获批：按仓库 release.yml 走 tag v0.74.0 → GitHub Actions build + npm-publish environment 审批 → OIDC trusted publishing；发布后做公共 registry fresh-profile + rc.4 真机验收。
-- 发布过程与结果见 RELEASE-EVIDENCE.md 与 evidence/0.74.0-publish*.json。
+- 发布结果：tag v0.74.0（commit aa8f3042d）→ GitHub Actions run 50819565831 success（build success、G01–G08 PASS、publish success via OIDC provenance）→ public npm latest=0.74.0 三包、CI 工件 sha512 与 registry integrity 逐字节一致 → 公共 npm fresh-profile（全新 home-public-074，resolved 9/reused 0）rc.4 真机 10 页全加载、0 error、12 次 query 200。详见 RELEASE-EVIDENCE.md §5、evidence/0.74.0-publish.json。
