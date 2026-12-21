@@ -13,7 +13,7 @@
  *    the global `fetch`, never read from a global by the client).
  *
  * With no seat the client fails typed `TRANSPORT_UNAVAILABLE` (localized, retryable, shown as
- * "not wired yet" — never as a fake network/empty state). The platform rc.2 client exposes no
+ * "not wired yet" — never as a fake network/empty state). The platform 0.3.0-rc.4 client exposes no
  * public exact-fetch/route-client helper (`@deepseek-ai/dsh-client-connection`'s `rpc` posts
  * `ClientRequest` envelopes to `/api/<channel>/<endpoint>`, not the family's exact routes, and the
  * page-global `__DSH_TRANSPORT__` is absent in the served web app), so the seat is the seam a G5 /

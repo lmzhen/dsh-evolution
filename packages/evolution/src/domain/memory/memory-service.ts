@@ -73,8 +73,6 @@ export interface MemoryServiceOptions {
 export interface RenderContextOptions {
   /** Actor session receiving the injected text; evidence is recorded only for non-filtered canonical content. */
   actor?: Actor | undefined
-  /** Inactive/minimal presets receive no memory injection (old gate). */
-  inactivePreset?: boolean | undefined
 }
 
 function memoryErr(code: string, params: Record<string, unknown>): EvolutionError {
@@ -142,7 +140,6 @@ export class MemoryService {
    * provider; records `memory.inject` only when the rendered body equals canonical DB content.
    */
   renderContextNow(opts: RenderContextOptions = {}): string {
-    if (opts.inactivePreset === true) return ''
     const limits = this.#limits()
     const threat = this.#threatSettings()
     const parts: string[] = []

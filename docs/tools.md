@@ -9,6 +9,14 @@
 | `skill_search` | `skill-search` | ✓ | — | 本地技能摘要检索 |
 | 平台 `skill` | `skills` | ✓（`catalog.enabled`） | — | 平台工具，由家族 `SkillProvider` 供候选与正文，不是家族注册的工具 |
 
+## 预设、工具可见性与原生过滤（DSH 0.3.0-rc.4）
+
+- 家族三个模型工具由 profile 根行通过 `ctx.tools.register(tool)` 注册；家族**不维护按预设名的工具过滤表**（旧 0.69 的 `minimal-preset` deny-list 未进入 1.0 重写），也不在 `agent/pre-step` 裁剪工具或技能目录。
+- 平台决定会话能看到哪些工具：DSH 0.3.0-rc.4 的 `chat` 预设挂载 `tool-registry-native` 且 `allow: [web_search, web_fetch]`，按“最近 root”规则把家族工具和其他 profile 插件工具一起过滤掉；`standard` / `ptc` / `cordis` 使用 profile 根的 root，家族工具可见；`minimal` 当前没有 allow-list，按平台默认仍可见。这是平台预设语义，不是插件特判。
+- 会话级能力跟随平台可见性：`skills.usage.sessionScoped` 与 `review.sessionScoped` 都通过公开的 `ctx.tools.get(name, agent)` 探测家族工具（`memory` / `skill_manage` / `skill_search` / `skill`）；探测不通过时，usage 不计数并记 `usage.scoped-probe-miss`，自动复核跳过该会话并记 `review.scoped-probe-miss`。手动命令与工作台不受影响。
+- 记忆的 systemPrompt 注入没有插件侧 `inactivePreset` 开关：`chat` / `minimal` 由平台的 `persona complete:true` 抑制普通 prompt 段，`standard` 正常注入。
+- 需要让家族工具在某个预设可见时，改平台预设的 `tool-registry-native.allow`（原生机制），不要恢复插件侧按预设名硬编码的 deny-list。
+
 所有工具的参数 schema 与输出 schema 都内联声明；`skill_manage`/`memory`/`skill_search` 的 `isConcurrencySafe` 为 false。工具失败时抛出 typed 错误对象（`EvolutionError` 或阶段错误），带 `code` 与 `params`；当前没有把工具错误改写成平台 `HarnessError`，平台侧 `info.code` 的 allowlist 属于待定 DCR（见 [developer/verification.md](developer/verification.md)）。成功结果只含 `ok/message` 与少量结构化字段，面向模型的渲染文本是 `OK: <message>` / `Error: <message>`。
 
 下文“来源”指工具调用来源（`origin`）：前台会话 `foreground`、子代理 `subagent`、复核通道 `background_review`。它影响读证据、审批、确认与 usage。
@@ -130,7 +138,7 @@
 - native：`tool/call` + `tool/result`（`message.content`/`isError`/`meta`）；PTC：`tool/ptc-dispatch-start` + `tool/ptc-dispatch`（`subCallId`/`rootCallId`）；`/name` 显式调用：`user/message` 且 `source.kind === 'skill-invocation'`（正文是渲染后的 `<skill_content>` 信封）。一次 dispatch 只结算一个信号；start/settle 成对与重放结算不重复计数；跟踪表有界（默认 4096，最旧优先淘汰）；监听器失败不影响宿主。
 - 技能读证据：仅当 `skill` 工具结果或 `/name` 调用里的 `<skill_instructions>`/`<skill_content>` 正文与当前 provider 正文（或 DB 发布正文）**hash 相等**时，才记 `skill:<id>` 证据与 `view` 计数；失败、截断、无信封、hash 不等一律不记。配置的支撑文件读工具（`skills.usage.supportReadToolNames`，默认 `read`）的路径映射到 `skills/<id>/<rel>`，平台 `read` 信封/meta 或原始内容必须与 DB 当前支撑内容 hash 相等才记 `support:<id>:<rel>` 证据与 `support` 计数；二进制、截断、失败、越界、不等均不记。
 - 写证据：模型 actor 的提交写记为 write-observed；人工批准后为计划原 actor 记 write-observed（命令与合并审批同理）；外部编辑导入记 `external.import`/`external.delete`；记忆注入证据只在渲染结果等于 canonical DB 内容且无过滤/超限/external 漂移时记（evolution-memory systemPrompt section 自动注入时写 `memory.inject`）。
-- usage 与证据分离：usage 通过 `home.state` 的单条 B 事务写 `usage` 表，review 通道不算用户需求；`sessionScoped` 探针（家族工具：`memory`、`skill_manage`、`skill_search`、`skill`）不通过时跳过 usage 并记 `usage.scoped-probe-miss`。读不写 DB、不取 home 锁；证据只在内存账本，需要时随待批计划写入 `inputs`。
+- usage 与证据分离：usage 通过 `home.state` 的单条 B 事务写 `usage` 表，review 通道不算用户需求；`sessionScoped` 探针（家族工具：`memory`、`skill_manage`、`skill_search`、`skill`）不通过时跳过 usage 并记 `usage.scoped-probe-miss`；`review.sessionScoped=true` 时同一探针不通过也会跳过该会话的自动复核并记 `review.scoped-probe-miss`（手动命令/工作台不受影响）。读不写 DB、不取 home 锁；证据只在内存账本，需要时随待批计划写入 `inputs`。
 - 不伪造：任何 hash 不匹配、服务失败、缺端口路径都不记证据、不记 usage、不返回“已完成”；诊断只进内存 sink，重启即清。
 
 ### 一次技能读 + 修改的证据流（模型来源）

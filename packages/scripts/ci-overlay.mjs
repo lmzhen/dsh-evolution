@@ -9,10 +9,10 @@
  * overlay is where `tsc -b`/tsdown/build-lib/verify run because the platform references only resolve there.
  *
  * Usage (from the family repository root):
- *   node packages/scripts/ci-overlay.mjs --upstream <rc2-checkout> [--family <dir>] [--no-clean]
+ *   node packages/scripts/ci-overlay.mjs --upstream <upstream-checkout> [--family <dir>] [--no-clean]
  *
  * Flags:
- *   --upstream <dir>  the upstream checkout (rc.2; default: ./upstream)
+ *   --upstream <dir>  the upstream checkout (target platform source; default: ./upstream)
  *   --family <dir>    the flat family package root (default: ./packages)
  *   --no-clean        keep an existing overlay instead of rebuilding it (local re-runs)
  *

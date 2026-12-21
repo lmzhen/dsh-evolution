@@ -4,8 +4,8 @@
 
 | 项 | 要求 |
 |---|---|
-| DSH 平台 | `0.3.0-rc.2`（`engines.dsh` 固定为 rc.2；平台契约门禁按 rc.2 校验） |
-| Node | 清单声明 `^24.22.3 \|\| >=26.4.0`（DCR-BUILD-10）；测试在 Node 24.22.3 与 26.4.0 上运行，二者均在范围内；真机仍按 G5 验证 |
+| DSH 平台 | `0.3.0-rc.4`（`engines.dsh` 固定为 rc.4；平台契约门禁按 rc.4 校验） |
+| Node | 清单声明 `^24.22.3 \|\| >=26.13.1`（与 DSH 0.3.0-rc.4 的 engines 对齐）；测试在 Node 24.22.3 与 26.13.1 上运行，二者均在范围内；真机仍按 G5 验证 |
 | 存储 | 宿主提供 `node:sqlite`（`DatabaseSync`）；1.0 不提供第二套存储回退 |
 
 一个 profile 只能选一种安装形态：
@@ -13,19 +13,19 @@
 | 形态 | 包 | 行 | 实际效果 |
 |---|---|---|---|
 | all | `@lmzhen/dsh-evolution-all` | 12 | 记忆/技能工具、搜索、工作台与设置页、全部后台能力 |
-| host | `@lmzhen/dsh-evolution-host` | 8 | 保留记忆/技能内容与后台整理、合并、维护；无 `memory`/`skill_manage`/`skill_search`，无平台 `skill` 目录，无 UI，不加载客户端 |
+| host | `@lmzhen/dsh-evolution-host` | 8 | 保留记忆/技能内容与后台整理、合并、维护；不注册模型工具（`memory` 行 `modelTool=false`，无 `skill_manage`/`skill_search`），无平台 `skill` 目录，无 UI，不加载客户端 |
 
-两种形态互斥。host 模型工具仅保留 `memory`；`merge_stage` 与 `maintenance_probe` 已按 DCR-12 退役，不再在 all/host 注册。
+两种形态互斥。host 不注册模型工具；`merge_stage` 与 `maintenance_probe` 已按 DCR-12 退役，不再在 all/host 注册。
 
 ## 2. 安装
 
 ### 2.1 当前可验证的方式：本地 tarball
 
-0.71.0 已发布到 registry（`@lmzhen/dsh-evolution-all` / `-host` 最新版，经 GitHub CI trusted publishing 发布）；直接安装用 `dsh plugin --profile web add @lmzhen/dsh-evolution-all`。以下是当前工作树目标 **0.71.1（尚未发布）** 从源码本地构建与安装的流程：
+当前发布版见 npm `@lmzhen/dsh-evolution-all` / `-host` 的 latest；直接安装用 `dsh plugin --profile web add @lmzhen/dsh-evolution-all`。以下是当前工作树从源码本地构建与安装的流程：
 
 ```powershell
-# 1) 准备干净 rc.2 overlay（把 1.0 包与脚本复制进平台源码树，并注入 family 别名）
-node packages/scripts/ci-overlay.mjs --upstream <rc2-checkout>
+# 1) 准备干净 rc.4 overlay（把 1.0 包与脚本复制进平台源码树，并注入 family 别名）
+node packages/scripts/ci-overlay.mjs --upstream <upstream-checkout>
 # 2) 在 overlay 根安装依赖（yaml、minisearch、平台 cohort）
 pnpm install
 # 3) 构建三包：gen → tsc -b → tsdown → 客户端 bundle

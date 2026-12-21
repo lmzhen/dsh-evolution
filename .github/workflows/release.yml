@@ -58,7 +58,7 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '26.4.0'
+          node-version: '26.13.1'
           cache: pnpm
           cache-dependency-path: upstream/pnpm-lock.yaml
 
@@ -74,7 +74,7 @@ jobs:
         working-directory: upstream
         run: pnpm install --frozen-lockfile
 
-      - name: Verify frozen 0.72.2 user surface and embedded assets
+      - name: Verify frozen 0.73.0 user surface and embedded assets
         env:
           DSH_EVOLUTION_TYPESCRIPT: ${{ github.workspace }}/upstream/node_modules/typescript/lib/typescript.js
         run: |
@@ -112,6 +112,8 @@ jobs:
 
       - name: Run static and contract gates G01-G08
         working-directory: upstream
+        env:
+          DSH_EVOLUTION_PLATFORM: ${{ github.workspace }}/upstream/packages
         run: |
           node packages/evolution/scripts/run-gates.mjs --root . --typescript "$PWD/node_modules/typescript" \
             --dist packages/evolution/dist --only G01,G02,G03,G04,G05,G06,G07,G08 \
@@ -147,7 +149,7 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '26.4.0'
+          node-version: '26.13.1'
 
       - name: Install npm >= 11.5.1 (trusted publishing / provenance)
         run: npm install -g npm@12.0.2

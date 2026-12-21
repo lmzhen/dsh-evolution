@@ -6,7 +6,7 @@ import { platformSkipReason, readPlatformSource } from '../_support/platform-con
 
 const missingSource = platformSkipReason('source')
 
-test('WP0 fixtures match the real DSH 0.3.0-rc.2 platform source anchors', { skip: missingSource }, () => {
+test('WP0 fixtures match the real DSH 0.3.0-rc.4 platform source anchors', { skip: missingSource }, () => {
   const llm = readPlatformSource('llm/llm/src/types.ts')!
   const finishMap = llm.match(/export interface FinishReasonMap \{([\s\S]*?)\n\}/)?.[1] ?? ''
   for (const kind of ['stop', 'tool-calls', 'max-tokens', 'aborted', 'error']) {

@@ -20,10 +20,10 @@ export { parseCli }
 // Canonical row plan re-exported from gate-common (single source; DCR-G5-1 renames the family
 // approval row to `evolution-approval` while keeping all=12/host=8).
 export { ALL_ROWS, HOST_ROWS, ROW_NAMES }
-export const RELEASE_VERSION = '0.72.2'
+export const RELEASE_VERSION = '0.73.0'
 export const RELEASE_SCOPE = '@lmzhen'
 export const BASE_NAME = '@lmzhen/dsh-evolution'
-export const FALLBACK_ENGINES = '^24.22.3 || >=26.4.0'
+export const FALLBACK_ENGINES = '^24.22.3 || >=26.13.1'
 export const LOCALES = ['zh', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt']
 /** Base package exports: the 16-key whitelist from gate-common (root ., ./runtime, 10 rows, ./client, ./migrate, ./locale/*.json, ./package.json). */
 export const BASE_EXPORTS = EXPORTS_WHITELIST
@@ -150,7 +150,7 @@ export function expectedEngines(root) {
   return { range: FALLBACK_ENGINES, source: 'constant' }
 }
 
-/** DCR-BUILD-10 engine range: `^24.22.3 || >=26.4.0` (subset parser: `||`, `^`, `>=`). */
+/** DCR-BUILD-10 engine range: `^24.22.3 || >=26.13.1` (subset parser: `||`, `^`, `>=`). */
 export function satisfiesEngines(nodeVersion, range) {
   const num = (s) => String(s).trim().replace(/^v/, '').split('-')[0].split('.').map((x) => Number(x))
   const v = num(nodeVersion)
@@ -195,4 +195,3 @@ export function git(repo, args, opts = {}) {
   const err = (res.stderr ?? '').trim()
   return { ok: !res.error && res.status === 0, status: res.status, out, err: err || res.error?.message || '' }
 }
-

@@ -1,8 +1,8 @@
 {
   "scope": {
-    "version": "0.72.2",
+    "version": "0.73.0",
     "commit": "working-tree",
-    "generatedAt": "2026-12-20T14:23:07.751Z",
+    "generatedAt": "2026-12-21T02:19:22.727Z",
     "files": {
       "packages/evolution/locale/de.json": {
         "category": "locale",
@@ -50,7 +50,7 @@
       },
       "packages/evolution/src/client/context.ts": {
         "category": "ui-i18n",
-        "sha256": "c53c039fc5002853363fab68790e9d833a86de0893f76976e07587d62466e8b8"
+        "sha256": "8f260b64bd4bae083ec9e7601c1914355aed84816a7ef412139e78afdcf4d085"
       },
       "packages/evolution/src/client/errors.ts": {
         "category": "ui-i18n",
@@ -142,7 +142,7 @@
       },
       "packages/evolution/src/client/transport.ts": {
         "category": "ui-i18n",
-        "sha256": "029f404f766296ab35eda862ab8734eaae199ee2d9e1a1eceba9163dacc08d07"
+        "sha256": "886a9650b909543db4dcdcb6f8a20ff71dfb0cd624dff9cdd5f6649959ed4636"
       },
       "packages/evolution/src/client/ui/hooks.ts": {
         "category": "ui-i18n",
@@ -194,7 +194,7 @@
       },
       "packages/evolution/src/client/views/settings.ts": {
         "category": "ui-i18n",
-        "sha256": "128137e7e966b08910a64021dc6e269fe8081c73f194b0a09a618d8322bec739"
+        "sha256": "58f82ad22b7cf986a45701c6d5daab1b1add73921a0e8cc64e1b6f16c639f559"
       },
       "packages/evolution/src/client/views/skill-detail.ts": {
         "category": "ui-i18n",
@@ -214,7 +214,7 @@
       },
       "packages/evolution/src/domain/memory/memory-service.ts": {
         "category": "prompts",
-        "sha256": "a7db60c95c88d6efaf933976d2cda1f2bac7d79cd8685fed2a81d3756191bf40"
+        "sha256": "9b8e66412e0c1e8aefef605f830011deb501ebe9c28ff45f9e2c63f5c6850bf3"
       },
       "packages/evolution/src/domain/merge/authoring.ts": {
         "category": "prompts",
@@ -246,15 +246,15 @@
       },
       "packages/evolution/src/platform/config-schema.ts": {
         "category": "platform",
-        "sha256": "b304f7a5ec06e97067b5c1ed6c4e8383cee0ba2d4a52380b25e3402a54d8c30e"
+        "sha256": "f429799a1d989cf4e4ad9e0435cc23957802f552c71baf0aed92a3c669b2f386"
       },
       "packages/evolution/src/platform/confirm.ts": {
         "category": "platform",
-        "sha256": "59673cf93adf0cf411f76e2ce30539acebd641d326362986c679d3269d9a4208"
+        "sha256": "de6e55f10a3fa795c5ad8a4709c057911186fe5a7099e5a0f82de5f6eedc4351"
       },
       "packages/evolution/src/platform/home-paths.ts": {
         "category": "platform",
-        "sha256": "7e2ffa67b646a1c34ee5f8346dd3150b6edb4687fbf228d6e139021cb5c02716"
+        "sha256": "bcda934054a49e979acdfadffce07f57e865635bb8948acbead53cd343a182ef"
       },
       "packages/evolution/src/platform/revision-watcher.ts": {
         "category": "platform",
@@ -266,7 +266,7 @@
       },
       "packages/evolution/src/platform/skill-provider.ts": {
         "category": "platform",
-        "sha256": "97c9aafabb9ec06079cce1344fff63ff9df43646487ee7ced8649e27c58cd367"
+        "sha256": "c5cafc2d4c6e9414801d864983ea310cb83dbc1c48d86a19763687c564159e75"
       },
       "packages/evolution/src/platform/tool-events.ts": {
         "category": "platform",
@@ -290,7 +290,7 @@
       },
       "packages/evolution/src/rows/memory.ts": {
         "category": "rows",
-        "sha256": "620aef087b410b7e57fa8f9bad066330904db07f0efb1658e9850ef085d7e394"
+        "sha256": "d0783096b284164ab1e0978ae1b5f77f442bca222c49d50b1b9cc96db6683f3a"
       },
       "packages/evolution/src/rows/merge.ts": {
         "category": "rows",
@@ -298,11 +298,11 @@
       },
       "packages/evolution/src/rows/review.ts": {
         "category": "rows",
-        "sha256": "8a93eb0f83fe7e43a78c3472c12654e05f105dc39d11330749111dd474f10d4d"
+        "sha256": "8787410a8b07fefbe02779a183f8bdfcd213fadca6c96fa9fba06b415345ca3e"
       },
       "packages/evolution/src/rows/row-kit.ts": {
         "category": "rows",
-        "sha256": "6b31cf516370bcfefe151f04bf22b80200028bd92e417a280978c3711e0fd300"
+        "sha256": "6449784153b1f15fb5b06bc3643b1ff10230a3d23f08c40d5fb4f5623231a015"
       },
       "packages/evolution/src/rows/runtime.ts": {
         "category": "rows",
@@ -310,7 +310,7 @@
       },
       "packages/evolution/src/rows/skill-authoring.ts": {
         "category": "rows",
-        "sha256": "55f3ab1a052afa643dc84e36b20617c1a1469550a4e2dd11d8e24ef516ebee0c"
+        "sha256": "19613ae87bb2744140833c1acd04c5bec173c04f642dae40b5f202471a350be9"
       },
       "packages/evolution/src/rows/skill-health.ts": {
         "category": "rows",
@@ -318,7 +318,7 @@
       },
       "packages/evolution/src/rows/skill-search.ts": {
         "category": "rows",
-        "sha256": "14e2d83826602f85d9898f07851304eb5887fc427a52f61df9e60407d944ec65"
+        "sha256": "c92162654dc7370da2a4591e7865d05f901d0b37024e6cc01f1019456ff57b3d"
       },
       "packages/evolution/src/rows/skills.ts": {
         "category": "rows",
@@ -334,7 +334,7 @@
       },
       "packages/evolution/src/shared/contract.ts": {
         "category": "contracts",
-        "sha256": "c0ccb2fe2d08332255b04edff63d5c4c68192f17c205e17e58f3e22d12f9abb3"
+        "sha256": "966c6c93fdb71a78ba9597857820872b472dee15d148af629474b9a328a02bb3"
       },
       "packages/evolution/src/shared/errors.ts": {
         "category": "contracts",

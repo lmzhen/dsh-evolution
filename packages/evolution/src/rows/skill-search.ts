@@ -10,7 +10,7 @@
  */
 import { SkillSearchService, type SkillSearchResult } from '../domain/skills/search-service.ts'
 import { EvolutionError } from '../shared/errors.ts'
-import { domainHost, registerToolSafely, runtimeOf, type RowContext } from './row-kit.ts'
+import { domainHost, registerToolSafely, runtimeOf, safeGet, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-skill-search'
 export const inject = ['evolution']
@@ -90,7 +90,7 @@ async function resolveCwd(get: (name: string) => unknown, agent: ToolAgentLike |
 }
 
 /**
- * Build the `skill_search` tool definition (plain structural rc.2 `ToolDefinition`).
+ * Build the `skill_search` tool definition (plain structural 0.3.0-rc.4 `ToolDefinition`).
  * @param options - search service + lazy `workingDirectory` accessor.
  * @returns a tool registrable with `ctx.tools.register()`.
  */
@@ -125,15 +125,6 @@ export function createSkillSearchTool(options: SkillSearchToolOptions): Register
   }
 }
 
-function safeGet(ctx: RowContext): (name: string) => unknown {
-  return (key: string): unknown => {
-    try {
-      return ctx.get(key)
-    } catch {
-      return undefined
-    }
-  }
-}
 
 export function apply(ctx: RowContext): void {
   const host = runtimeOf(ctx)

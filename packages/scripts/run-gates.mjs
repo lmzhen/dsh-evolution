@@ -25,7 +25,7 @@
  *   - F2/33 review: G01 requires TypeScript AST; run-gates forwards `--typescript <path>` to every
  *     runner and inherits `DSH_EVOLUTION_TYPESCRIPT` via env. Without TS G01 exits 2 (CANNOT-DECIDE),
  *     so G01/G02/overall can never PASS; `--allow-pending` never relaxes CANNOT-DECIDE/FAIL.
- *   - G05 (platform-contract): inherits DSH_EVOLUTION_PLATFORM for live rc.2 anchor verification
+ *   - G05 (platform-contract): inherits DSH_EVOLUTION_PLATFORM for live platform anchor verification
  *     (frozen anchors otherwise; absent is printed as DEFERRED and never claimed green).
  *   - G06 (parity): a PENDING requirement makes the row CANNOT-DECIDE (exit 2; never PASS); a partial
  *     implementation surface or a broken registry entry makes it FAIL (exit 1). --allow-pending does
@@ -289,7 +289,7 @@ function rowDetail(r) {
     if (s?.release) return `— ${s.release}`
     if (s?.mutations) return `— ${s.mutations.killed}/${s.mutations.anchors} anchors killed in ${(s.mutations.totalMs / 1000).toFixed(1)}s`
     if (s?.parity) return `— ${s.parity.implemented} implemented, ${s.parity.deleted} deleted, ${s.parity.pending} pending, ${s.parity.violations} violation(s)`
-    if (s?.anchors) return `— rc.2 anchors ${s.anchors.source} (${s.anchors.checks} live checks); rows ${s.rows?.all ?? '?'}/${s.rows?.host ?? '?'}; client envelope=${s.client?.envelope}`
+    if (s?.anchors) return `— platform anchors ${s.anchors.source} (${s.anchors.checks} live checks); rows ${s.rows?.all ?? '?'}/${s.rows?.host ?? '?'}; client envelope=${s.client?.envelope}`
     return `— ${s?.violations?.length ?? 0} violation(s), ${s?.pending?.length ?? 0} pending section(s)`
   }
   const base = `— ${s?.violations?.length ?? 0} violation(s)`
@@ -387,7 +387,7 @@ function main() {
     console.log('Usage: node packages/scripts/run-gates.mjs [--root <tree>] [--typescript <path>] [--json] [--json-out <path>] [--lane <name>] [--only G01,G02] [--allow-pending] [--skip-tests] [--skip-doc-links] [--list]')
     console.log('G01–G12 registry: packages/scripts/gates.json. PENDING rows are never treated as PASS; default exit 2 when incomplete.')
     console.log('G01 requires TypeScript AST: --typescript <path> is forwarded to runners; DSH_EVOLUTION_TYPESCRIPT is inherited from env. No TS => G01 CANNOT-DECIDE exit 2 (never PASS; --allow-pending does not relax it).')
-    console.log('G05: set DSH_EVOLUTION_PLATFORM=<rc2 packages dir> to re-verify the frozen rc.2 anchors against a live rc.2 tree (default: frozen anchors; absent G3/G4-UI surfaces are printed as DEFERRED).')
+    console.log('G05: set DSH_EVOLUTION_PLATFORM=<upstream packages dir> to re-verify the frozen platform anchors against a live upstream tree (default: frozen anchors; absent G3/G4-UI surfaces are printed as DEFERRED).')
     console.log('G06: PENDING parity requirements => CANNOT-DECIDE exit 2; partial surfaces / broken registry entries => FAIL exit 1; --allow-pending relaxes neither.')
     console.log('G07: 29 mutation anchors run on a temp copy under the OS temp dir (row timeout 360s; no repo writes).')
     console.log('G08–G12 release gates: implemented runners, never fake PASS. Release inputs: --dist <dir>, --evidence <json> (G08/G11), --receipt <json> (G12 review record), --tag-receipt <json> (G10 review-receipt.json), --readings <json> (G10), --tag <tag> (G10/G11), --repo <dir> (G10), --registry-url <url> | --registry-dir <dir> (G09), --fresh-evidence <json> (G09), --version <ver> (G09), --authors a,b (G12). Env: DSH_EVOLUTION_DIST, DSH_EVOLUTION_RELEASE_EVIDENCE, DSH_EVOLUTION_REVIEW_RECEIPT, DSH_EVOLUTION_TAG_RECEIPT, DSH_EVOLUTION_HOST_READINGS, DSH_EVOLUTION_RELEASE_TAG, DSH_EVOLUTION_REGISTRY_URL, DSH_EVOLUTION_FRESH_EVIDENCE. No inputs => G08–G12 CANNOT-DECIDE exit 2 (--allow-pending never relaxes it).')

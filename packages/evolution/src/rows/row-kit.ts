@@ -63,6 +63,24 @@ export function runtimeOf(ctx: RowContext): RuntimeHost {
   return host as RuntimeHost
 }
 
+/** Optional-service read: a missing/throwing Cordis seat counts as absent, never as a fatal row error. */
+export function safeGet(ctx: RowContext): (name: string) => unknown {
+  return (key: string): unknown => { try { return ctx.get(key) } catch { return undefined } }
+}
+
+/** Review-channel predicate: the review row's live mark when mounted, else the legacy `review:` actor convention. */
+export function reviewSessionProbe(get: (name: string) => unknown): (sessionId: string) => boolean {
+  return (sessionId: string): boolean => {
+    try {
+      const review = get('evolutionReview') as { isReviewSession?: (id: string) => unknown } | undefined
+      if (typeof review?.isReviewSession === 'function') return review.isReviewSession(sessionId) === true
+    } catch {
+      // fall through to the actor-id convention
+    }
+    return sessionId.startsWith('review:')
+  }
+}
+
 /** DomainHost view of the runtime host (the domain services take HomeKernel + ConfigPort + ports). */
 export function domainHost(host: RuntimeHost): DomainHost {
   return { home: host.home, paths: host.paths, config: host.config, confirm: host.confirm, now: host.now, diagnostics: host.diagnostics }
@@ -122,7 +140,7 @@ export const unavailableConfirmPort: ConfirmPort = { ask: async () => 'unavailab
 
 /**
  * Register one model tool without letting a platform registration error vanish (Round 11 P1
- * follow-up). rc.2 `tools.register` validates output schemas and throws on an unsupported shape;
+ * follow-up). 0.3.0-rc.4 `tools.register` validates output schemas and throws on an unsupported shape;
  * calling it inside `scope.effect` swallowed the throw and the tool silently disappeared from the
  * catalog. This helper calls register directly, records `tool.register-failed` into diagnostics on
  * error (visible in doctor/diagnostics), and only attaches the returned disposer to the scope.
@@ -130,7 +148,7 @@ export const unavailableConfirmPort: ConfirmPort = { ask: async () => 'unavailab
 export interface ToolRegisterScope { effect?(execute: () => (() => void) | void): unknown }
 
 /**
- * Model-facing text for a family typed error. rc.2 `toolErrorResult` renders only `error.message`,
+ * Model-facing text for a family typed error. 0.3.0-rc.4 `toolErrorResult` renders only `error.message`,
  * and its `errorInfo` recognizes only platform `HarnessError`s; a family `EvolutionError` whose
  * default message is the bare code would hide `params` (`reason`, `field`, `limit`, `skillId`, …)
  * from the model, which then cannot self-correct (and the session log loses the reason).

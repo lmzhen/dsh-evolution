@@ -1,7 +1,7 @@
 {
   "version": 1,
   "note": "Single generated-artifact registry (G03): 3 packages x 8 locale plugin-meta JSON + all/host bundle patches. Paths are family-relative (evolution/..., evolution-all/..., evolution-host/...). Freshness = gen.mjs --check re-renders and compares bytes; source = evolution/src/shared/capabilities.ts; family version = evolution/package.json.",
-  "familyVersion": "0.72.2",
+  "familyVersion": "0.73.0",
   "generators": [
     {
       "id": "gen",

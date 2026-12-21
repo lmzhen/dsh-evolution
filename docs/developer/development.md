@@ -4,8 +4,8 @@
 
 ## 环境与构建
 
-- Node：`^24.22.3 || >=26.4.0`（当前验证 Node 26.4.0）；平台线 `0.3.0-rc.2`。
-- 仓库根只放 3 个包（`evolution`、`evolution-all`、`evolution-host`）+ `scripts`；不要在 flat 树直接打包，必须在 overlay（upstream rc.2 + 当前 family）中构建。
+- Node：`^24.22.3 || >=26.13.1`（当前验证 Node 26.13.1）；平台线 `0.3.0-rc.4`。
+- 仓库根只放 3 个包（`evolution`、`evolution-all`、`evolution-host`）+ `scripts`；不要在 flat 树直接打包，必须在 overlay（upstream 0.3.0-rc.4 + 当前 family）中构建。
 - 本地 TypeScript：`node_modules/typescript`；G01/G05/verify-platform-contract 可通过 `--typescript <path>` 指定。
 
 ```powershell

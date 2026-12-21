@@ -114,6 +114,37 @@ test('rows/review: row exposes the live view and session probe over the shared h
   }
 })
 
+test('rows/review: sessionScoped follows native tool visibility — chat-filtered sessions are not auto-reviewed, standard-like visibility resumes it', async () => {
+  const f = await makeFixture({ config: { review: { reviewEnabled: true, reviewMode: 'inject', reviewMemoryInterval: 1, reviewSkillInterval: 1, substantiveMinToolCalls: 1, substantiveMinUserChars: 1, substantiveMinAgentChars: 1, skillReviewTrigger: 'cadence', sessionScoped: true } } })
+  try {
+    const h = harnessOf(runtimeHostOf(f))
+    applyReview(h.ctx)
+    const injected: unknown[] = []
+    const agent = { inject: (message: unknown) => { injected.push(message) } }
+    h.provided.set('agents', { get: (id: string) => id === 'sess-scoped' ? agent : undefined })
+    // The rc.4 chat preset's native root answers get() only for web_search/web_fetch; a standard
+    // or PTC root exposes the family tools. The row reads the public view and keeps no preset table.
+    let familyVisible = false
+    h.provided.set('tools', { get: (name: string, scope?: unknown) => familyVisible && scope === agent ? { name } : undefined })
+    const emit = (event: unknown): void => { for (const listener of [...h.listeners]) listener({ id: 'sess-scoped' }, event) }
+    const turn = (n: number): void => {
+      emit({ type: 'turn/start', data: { turn: n } })
+      emit({ type: 'tool/call', data: { name: 'web_search' } })
+      emit({ type: 'tool/call', data: { name: 'web_search' } })
+      emit({ type: 'tool/call', data: { name: 'web_search' } })
+      emit({ type: 'turn/end', data: { turn: n, reason: { kind: 'completed' } } })
+    }
+    turn(1)
+    await new Promise((resolve) => setTimeout(resolve, 120))
+    assert.equal(injected.length, 0, 'native chat allow-list hides family tools → session not auto-reviewed')
+    familyVisible = true
+    turn(2)
+    const deadline = Date.now() + 2000
+    while (injected.length === 0 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20))
+    assert.equal(injected.length, 1, 'standard-like tool visibility resumes auto-review')
+  } finally { await f.close() }
+})
+
 test('rows/review and rows/curator: deep review and nomination exercise the JobManager through live agents', async () => {
   const f = await makeFixture()
   try {

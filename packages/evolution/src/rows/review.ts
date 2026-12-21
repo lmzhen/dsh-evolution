@@ -20,13 +20,13 @@ import { ReviewService } from '../domain/review/service.ts'
 import { createAuxQueue } from '../domain/review/aux-queue.ts'
 import { TurnAccumulatorStore } from '../domain/review/turn-accumulator-store.ts'
 import { isReviewNotice } from '../domain/review/model.ts'
-import { attachToolEvents, normalizeSessionFeedEvent } from '../platform/tool-events.ts'
+import { attachToolEvents, createSessionAuditedProbe, normalizeSessionFeedEvent } from '../platform/tool-events.ts'
 import { attachReviewInboxEvents } from '../platform/review-inbox.ts'
 import { createReviewPorts } from '../platform/review-aux.ts'
 import { JobManager } from '../jobs/manager.ts'
 import { createPlatformSubagentJobPort } from '../jobs/subagent-jobs.ts'
 import { runSessionJob, type SessionJobOptions } from '../jobs/session-job.ts'
-import { domainHost, runtimeOf, type RowContext } from './row-kit.ts'
+import { domainHost, runtimeOf, safeGet, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-review'
 export const inject = ['evolution']
@@ -75,12 +75,29 @@ function emptyTurn(turn: number): TurnAccumulator {
 export function apply(ctx: RowContext): void {
   const host = runtimeOf(ctx)
   const domain = domainHost(host)
+  const get = safeGet(ctx)
+  // Native preset ownership: a session is auto-reviewed only while the platform's nearest tool
+  // root exposes the family model surface. The chat preset's native allow-list filters those tools,
+  // so chat sessions are skipped without a plugin-side preset-name table; standard/PTC sessions
+  // (family tools visible) stay audited. Deployments without `review.sessionScoped` keep the
+  // historical unscoped behavior.
+  const sessionScoped = host.config.get<unknown>('review.sessionScoped') === true
+  const sessionAudited = createSessionAuditedProbe(get, {
+    sessionScoped,
+    onScopedMiss: () => {
+      try {
+        host.diagnostics.record('review', { code: 'review.scoped-probe-miss' })
+      } catch {
+        // advisory only
+      }
+    },
+  })
   const feedback = new FeedbackService(host.home, { config: host.config, now: host.now })
   const health = new HealthService(domain)
   const graph = new GraphService(domain)
   const replay = new ReplayService(domain)
   const review = new ReviewService(domain, { health, feedback, graph, replay })
-  const subagent = createPlatformSubagentJobPort((name) => ctx.get(name))
+  const subagent = createPlatformSubagentJobPort((name) => get(name))
   const jobs = new JobManager({ subagent, ...(host.jobStore === undefined ? {} : { store: host.jobStore }) })
   const runDeep = async (skillIds: readonly string[], opts: SessionJobOptions): Promise<{ readonly ok: true; readonly text: string } | { readonly ok: false; readonly code: string; readonly params: Record<string, unknown> }> => {
     const outcome = await runSessionJob(jobs, 'review.deep', { skillIds }, opts)
@@ -110,7 +127,7 @@ export function apply(ctx: RowContext): void {
   const accumulators = new TurnAccumulatorStore<TurnAccumulator>()
   const lifecycle = new AbortController()
   ctx.effect?.(() => () => { lifecycle.abort(); accumulators.clear() })
-  const auxQueue = createAuxQueue({ review, signal: lifecycle.signal, get: name => ctx.get(name), diagnostics: (code, detail) => host.diagnostics.record('review', { code, detail }), createPorts: createReviewPorts })
+  const auxQueue = createAuxQueue({ review, signal: lifecycle.signal, get: (name) => get(name), diagnostics: (code, detail) => host.diagnostics.record('review', { code, detail }), createPorts: createReviewPorts })
   const deliver = async (sessionId: string, turn: number, reasonKind: string, acc: TurnAccumulator): Promise<void> => {
     const result = await review.turnEnd({
       sessionId,
@@ -132,7 +149,7 @@ export function apply(ctx: RowContext): void {
     if (plan === null || plan.mode !== 'inject') return
     let delivered = false
     try {
-      const agents = ctx.get('agents') as ReviewAgentsLike | undefined
+      const agents = get('agents') as ReviewAgentsLike | undefined
       const agent = agents?.get?.(sessionId)
       if (agent !== undefined && typeof agent.inject === 'function') {
         const messageId = crypto.randomUUID()
@@ -155,11 +172,12 @@ export function apply(ctx: RowContext): void {
     try {
       const sessionId = recordOf(session)?.id
       if (typeof sessionId !== 'string' || sessionId === '') return
+      if (!sessionAudited(sessionId)) return
       const ev = normalizeSessionFeedEvent(event)
       if (ev === null) return
       const { kind, data } = ev
       if (kind === 'turn-start') {
-        const agents = ctx.get('agents') as ReviewAgentsLike | undefined
+        const agents = get('agents') as ReviewAgentsLike | undefined
         if (typeof agents?.get === 'function') review.sweepDeadSessions(id => id === sessionId || agents.get!(id) !== undefined)
         accumulators.set(sessionId, emptyTurn(typeof data?.turn === 'number' ? data.turn : 0))
         return

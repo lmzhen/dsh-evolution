@@ -91,7 +91,6 @@ test('memory renderContext: format/evidence/threat filter/withheld/external/over
     const memHash = svc.read('memory').hash!
     assert.equal(f.host.home.evidence.get(MODEL, memoryResource('MEMORY.md'))?.hash, memHash)
     assert.equal(f.host.home.evidence.get(MODEL, memoryResource('USER.md'))?.hash, svc.read('user').hash)
-    assert.equal(await svc.renderContextNow({ inactivePreset: true }), '')
     // External non-canonical content is displayed but grants no evidence (model did not see canonical bytes).
     const actorB = { type: 'session' as const, id: 'session-render-b' }
     await rawWrite(f, 'memory/MEMORY.md', 'external line no delimiter')

@@ -126,7 +126,7 @@ export const PARAM_CATALOG: readonly ParamCatalogEntry[] = [
 ['reviewSkillInterval','review.reviewSkillInterval','review','E3','live'], ['reviewMemoryInterval','review.reviewMemoryInterval','review','E3','live'], ['skillReviewTrigger','review.skillReviewTrigger','review','E3','live'],
 ['skillReviewCompletionMinToolCalls','review.skillReviewCompletionMinToolCalls','review','E3','live'], ['reviewEnabled','review.reviewEnabled','review','E3','live'], ['reviewMode','review.reviewMode','review','E3','live'],
 ['reviewWakeInject','review.reviewWakeInject','review','E3','live'], ['reviewNotice','review.reviewNotice','review','E3','live'], ['reviewTimeoutMs','review.reviewTimeoutMs','review','E2','none'],
-['maxItems','','review','E2','none'], ['sessionScoped','','review','E2','none'],
+['maxItems','','review','E2','none'], ['sessionScoped','review.sessionScoped','review','E2','none'],
 ['skillContentChars','skill-authoring.skillContentChars','write-caps','E3','live'], ['maxSkillFileBytes','skill-authoring.maxSkillFileBytes','write-caps','E3','live'],
 ['maxSkillNameLength','skill-authoring.maxSkillNameLength','write-caps','E3','live'], ['maxDescriptionLength','skill-authoring.maxDescriptionLength','write-caps','E3','live'],
 ['descriptionStrict','skill-authoring.descriptionStrict','write-caps','E3','live'], ['strictCrossSource','skill-authoring.strictCrossSource','write-caps','E3','none'], ['citationPolicy','skill-authoring.citationPolicy','write-caps','E3','live'],

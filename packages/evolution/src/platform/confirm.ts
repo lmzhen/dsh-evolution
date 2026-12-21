@@ -8,15 +8,17 @@
  * `userQuestions.ask` service for the exact live root agent of the calling tool, and maps the
  * platform's answers/errors without ever inventing consent.
  *
- * Outcome mapping (old `write-gates.ts` / `tool-skill-manage` semantics, 28 §5.5):
+ * Outcome mapping (native DSH 0.3.0-rc.4 `userQuestions.ask` semantics, 28 §5.5):
  * - answer selects the confirm label → `confirmed`; any other answer → `declined`;
- * - `ASK_ABORTED` / `ASK_CANCELLED` / `ASK_TIMED_OUT` (platform dismissals) → `declined`;
- * - `timeout` mode: the adapter's own deadline fires (and aborts the prompt's signal) →
- *   `timeout` — the race is enforced here, not left to the platform signal;
+ * - `ASK_ABORTED` / `ASK_CANCELLED` (platform dismissals) → `declined`;
+ * - `timeout` mode: pass `timeoutMs` to the platform; the Host owns the deadline and rejects with
+ *   `ASK_TIMED_OUT` → `timeout`. The platform's own question card shows the native auto-reject
+ *   countdown (and holds it on pointer/focus/key input) — the plugin keeps no timer of its own;
  * - `CALLER_NOT_LIVE` → retry once with the live root agent from the agent registry; no live
  *   root → `unavailable`;
- * - no `userQuestions` service / `NO_PROVIDER` / `DELEGATED_CALLER` / any other failure →
- *   `unavailable` (the domain proceeds and reports `CONFIRM_UNAVAILABLE`; never a fake yes).
+ * - no `userQuestions` service / `NO_PROVIDER` / `DELEGATED_CALLER` / `PROVIDER_ERROR` /
+ *   `BAD_TIMEOUT` / any other failure → `unavailable` (the domain proceeds and reports
+ *   `CONFIRM_UNAVAILABLE`; never a fake yes).
  *
  * The calling tool supplies its live agent/session/signal through `runWithConfirmCall`
  * (AsyncLocalStorage) around the service call: `ConfirmPort.ask` carries only the domain
@@ -24,8 +26,8 @@
  * `userQuestions` and `agents` are resolved through accessors per ask (late provide/HMR safe).
  *
  * Layering: platform may not import `domain`; the types below are structural copies of
- * `domain/policy/confirm.ts` (and the rc.2 `userQuestions.ask` request/answer shape), so the
- * port is assignable to the domain `ConfirmPort` at the rows seam.
+ * `domain/policy/confirm.ts` (and the 0.3.0-rc.4 `userQuestions.ask` request/answer shape), so
+ * the port is assignable to the domain `ConfirmPort` at the rows seam.
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
 
@@ -50,9 +52,9 @@ export interface ConfirmPort {
   ask(req: ConfirmRequest): Promise<ConfirmOutcome>
 }
 
-/* ---------------- rc.2 `userQuestions.ask` structural contract ---------------- */
+/* ---------------- 0.3.0-rc.4 `userQuestions.ask` structural contract ---------------- */
 
-/** One question item (rc.2 `AskUserQuestionItem` subset the prompt uses). */
+/** One question item (`AskUserQuestionItem` subset the prompt uses). */
 export interface AskQuestionItem {
   id: string
   question: string
@@ -61,18 +63,20 @@ export interface AskQuestionItem {
   options?: Array<{ label: string }>
 }
 
-/** One structured answer item (rc.2 `AskUserQuestionAnswerItem` subset). */
+/** One structured answer item (`AskUserQuestionAnswerItem` subset). */
 export interface AskAnswerItem {
   readonly id: string
   readonly selected: readonly string[]
 }
 
-/** rc.2 `UserQuestionService.ask` subset (the live answerer waterfall). */
+/** 0.3.0-rc.4 `UserQuestionService.ask` subset (the live answerer waterfall). */
 export interface UserQuestionsPort {
   ask(request: {
     questions: AskQuestionItem[]
     agent?: unknown
     signal?: AbortSignal
+    /** Host-enforced blocking deadline; omitted waits until the human answers or the signal aborts. */
+    timeoutMs?: number
   }): Promise<{ readonly answers: readonly AskAnswerItem[] }>
 }
 
@@ -140,26 +144,12 @@ export function confirmQuestion(request: Pick<ConfirmRequest, 'action' | 'skillI
   return { question: `${base}？${consequence}`, ...(detail === undefined ? {} : { detail }) }
 }
 
-/* ---------------- timers / error classification ---------------- */
-
-export interface ConfirmTimer {
-  cancel(): void
-}
-
-/** Timer factory; injectable so tests can fire the timeout deadline deterministically. */
-export type ConfirmScheduler = (fire: () => void, ms: number) => ConfirmTimer
-
-const defaultScheduler: ConfirmScheduler = (fire, ms) => {
-  const timer = setTimeout(fire, ms)
-  // Never hold a one-shot process open for the rest of the confirm window.
-  const unrefable = timer as unknown as { unref?: () => void }
-  if (typeof timer === 'object' && timer !== null && typeof unrefable.unref === 'function') unrefable.unref()
-  return { cancel: () => { clearTimeout(timer) } }
-}
+/* ---------------- error classification ---------------- */
 
 const DEFAULT_TIMEOUT_SECONDS = 120
+const MAX_TIMER_MS = 2_147_483_647
 /** Platform dismissal codes: the human did not say yes (never consent). */
-const DISMISSED_CODES: ReadonlySet<string> = new Set(['ASK_ABORTED', 'ASK_CANCELLED', 'ASK_TIMED_OUT'])
+const DISMISSED_CODES: ReadonlySet<string> = new Set(['ASK_ABORTED', 'ASK_CANCELLED'])
 
 function errorCode(error: unknown): string | undefined {
   try {
@@ -174,8 +164,13 @@ function reasonOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-function timeoutSecondsOf(raw: number | undefined): number {
-  return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(1, Math.floor(raw)) : DEFAULT_TIMEOUT_SECONDS
+/** Timeout mode asks the Host to enforce the deadline; normal asks wait indefinitely for the human. */
+function timeoutMsOf(request: Pick<ConfirmRequest, 'mode' | 'timeoutSeconds'>): number | undefined {
+  if (request.mode !== 'timeout') return undefined
+  const seconds = typeof request.timeoutSeconds === 'number' && Number.isFinite(request.timeoutSeconds)
+    ? Math.max(1, Math.floor(request.timeoutSeconds))
+    : DEFAULT_TIMEOUT_SECONDS
+  return Math.min(MAX_TIMER_MS, seconds * 1000)
 }
 
 /** Did the operator select the confirm label? Any other/missing answer is not consent. */
@@ -190,15 +185,13 @@ type Attempt =
   | { readonly kind: 'caller-not-live' }
   | { readonly kind: 'unavailable'; readonly reason: string }
 
-function classifyFailure(error: unknown, timedOut: boolean): Attempt {
-  // Our own deadline fired (the prompt's signal was aborted by us): that is a timeout, not a
-  // dismissal — even when the platform reports the abort as ASK_ABORTED.
-  if (timedOut) return { kind: 'outcome', outcome: 'timeout' }
+function classifyFailure(error: unknown, timeoutRequested: boolean): Attempt {
   const code = errorCode(error)
   if (code === 'CALLER_NOT_LIVE') return { kind: 'caller-not-live' }
-  if (code === 'NO_PROVIDER' || code === 'DELEGATED_CALLER' || code === 'PROVIDER_ERROR') {
+  if (code === 'NO_PROVIDER' || code === 'DELEGATED_CALLER' || code === 'PROVIDER_ERROR' || code === 'BAD_TIMEOUT') {
     return { kind: 'unavailable', reason: code }
   }
+  if (code === 'ASK_TIMED_OUT') return { kind: 'outcome', outcome: timeoutRequested ? 'timeout' : 'declined' }
   if (code !== undefined && DISMISSED_CODES.has(code)) return { kind: 'outcome', outcome: 'declined' }
   return { kind: 'unavailable', reason: code ?? reasonOf(error) }
 }
@@ -213,8 +206,6 @@ export interface PlatformConfirmDeps {
   readonly liveAgent?: (sessionId: string) => unknown
   /** Diagnostics sink subset (warn-once condition is recorded here). */
   readonly diagnostics?: { record(area: string, event: { code: string; detail?: string }): void }
-  /** Timer factory (tests inject a deterministic scheduler). */
-  readonly schedule?: ConfirmScheduler
 }
 
 function sessionIdOfAgent(agent: unknown): string | undefined {
@@ -224,7 +215,7 @@ function sessionIdOfAgent(agent: unknown): string | undefined {
   return undefined
 }
 
-/** One ad-hoc prompt attempt: race the answer against the timeout-mode deadline, with cancellation forwarded. */
+/** One ad-hoc prompt attempt through native `userQuestions.ask`; the Host owns any timeout. */
 async function attemptAsk(
   service: UserQuestionsPort,
   questions: AskQuestionItem[],
@@ -232,35 +223,17 @@ async function attemptAsk(
   agent: unknown,
   call: ConfirmCallContext,
   timeoutMs: number | undefined,
-  schedule: ConfirmScheduler,
 ): Promise<Attempt> {
-  const controller = new AbortController()
-  let timedOut = false
-  let timer: ConfirmTimer | undefined
-  const signals: AbortSignal[] = []
-  if (call.signal !== undefined) signals.push(call.signal)
-  if (timeoutMs !== undefined) signals.push(controller.signal)
-  const signal = signals.length === 0 ? undefined : signals.length === 1 ? signals[0] : AbortSignal.any(signals)
-  let fireDeadline: (() => void) | undefined
-  const deadline = timeoutMs === undefined
-    ? undefined
-    : new Promise<Attempt>((resolve) => { fireDeadline = () => { resolve({ kind: 'outcome', outcome: 'timeout' }) } })
-  if (timeoutMs !== undefined) {
-    timer = schedule(() => {
-      timedOut = true
-      controller.abort()
-      fireDeadline?.()
-    }, timeoutMs)
-  }
   try {
-    const pending = service.ask({ questions, ...(agent === undefined ? {} : { agent }), ...(signal === undefined ? {} : { signal }) })
-    const answered = pending.then((answer): Attempt => ({ kind: 'outcome', outcome: selectedOutcome(answer, confirmLabel) }))
-    if (deadline === undefined) return await answered
-    return await Promise.race([answered, deadline])
+    const answer = await service.ask({
+      questions,
+      ...(agent === undefined ? {} : { agent }),
+      ...(call.signal === undefined ? {} : { signal: call.signal }),
+      ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    })
+    return { kind: 'outcome', outcome: selectedOutcome(answer, confirmLabel) }
   } catch (error) {
-    return classifyFailure(error, timedOut)
-  } finally {
-    timer?.cancel()
+    return classifyFailure(error, timeoutMs !== undefined)
   }
 }
 
@@ -268,7 +241,6 @@ async function attemptAsk(
 async function askConfirm(
   deps: PlatformConfirmDeps,
   copy: ConfirmCopy,
-  schedule: ConfirmScheduler,
   warnOnce: (reason: string) => void,
   request: ConfirmRequest,
 ): Promise<ConfirmOutcome> {
@@ -293,10 +265,10 @@ async function askConfirm(
       ...(text.detail === undefined ? {} : { detail: text.detail }),
       options: [{ label: confirmLabel }, { label: copy.cancel }],
     }]
-    const timeoutMs = request.mode === 'timeout' ? timeoutSecondsOf(request.timeoutSeconds) * 1000 : undefined
+    const timeoutMs = timeoutMsOf(request)
     const declared = call.agent
     if (declared !== undefined) {
-      const first = await attemptAsk(service, questions, confirmLabel, declared, call, timeoutMs, schedule)
+      const first = await attemptAsk(service, questions, confirmLabel, declared, call, timeoutMs)
       if (first.kind !== 'caller-not-live') return finish(first)
     }
     const sessionId = call.sessionId ?? sessionIdOfAgent(declared)
@@ -305,7 +277,7 @@ async function askConfirm(
       warnOnce('no-live-root-agent')
       return 'unavailable'
     }
-    return finish(await attemptAsk(service, questions, confirmLabel, live, call, timeoutMs, schedule))
+    return finish(await attemptAsk(service, questions, confirmLabel, live, call, timeoutMs))
   } catch (error) {
     warnOnce(reasonOf(error))
     return 'unavailable'
@@ -313,14 +285,13 @@ async function askConfirm(
 }
 
 /**
- * Create the real `ConfirmPort` over rc.2 `userQuestions.ask`.
+ * Create the real `ConfirmPort` over 0.3.0-rc.4 `userQuestions.ask` (host-owned blocking timeout).
  * @param deps - optional capability accessors; a headless deployment (no accessors) always
  *   answers `unavailable` (the domain then proceeds with `CONFIRM_UNAVAILABLE`).
  * @returns a port assignable to the domain `ConfirmPort`.
  */
 export function createPlatformConfirmPort(deps: PlatformConfirmDeps = {}): ConfirmPort {
   const copy: ConfirmCopy = DEFAULT_CONFIRM_COPY
-  const schedule = deps.schedule ?? defaultScheduler
   let warned = false
   const warnOnce = (reason: string): void => {
     if (warned) return
@@ -331,5 +302,5 @@ export function createPlatformConfirmPort(deps: PlatformConfirmDeps = {}): Confi
       // Diagnostics must never affect the write path.
     }
   }
-  return { ask: (request) => askConfirm(deps, copy, schedule, warnOnce, request) }
+  return { ask: (request) => askConfirm(deps, copy, warnOnce, request) }
 }

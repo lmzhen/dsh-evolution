@@ -33,7 +33,7 @@ function resolveRoots() {
     return { root: overlayRoot, familyRoot: join(overlayRoot, 'packages', 'evolution'), args: argv }
   }
   console.error('build-client: this is a flat family tree; build-client runs in the overlay only (same as build-lib).')
-  console.error('  node packages/scripts/ci-overlay.mjs --upstream <rc2-checkout>')
+  console.error('  node packages/scripts/ci-overlay.mjs --upstream <upstream-checkout>')
   console.error('  node <overlay>/packages/evolution/scripts/build-client.mjs --root <overlay>')
   process.exit(1)
 }

@@ -1,10 +1,10 @@
 {
   "$comment": "ONE home of the platform envelope: version = the current platform release this family line targets; floor = the oldest admitted release; cohort = the exact release set this artifact admits (no untested versions); contract = family-facing platform contract generation; previousAnchor = the prior platform line for release notes only. peers and engines are the same exact union of cohort entries.",
-  "version": "0.3.0-rc.2",
-  "floor": "0.3.0-rc.2",
+  "version": "0.3.0-rc.4",
+  "floor": "0.3.0-rc.4",
   "cohort": [
-    "0.3.0-rc.2"
+    "0.3.0-rc.4"
   ],
   "contract": 1,
-  "previousAnchor": "0.3.0-rc.1"
+  "previousAnchor": "0.3.0-rc.2"
 }

@@ -1,6 +1,6 @@
 /**
  * P1 regression guard (Round 11): every family model tool's parameters/output schema must be
- * acceptable to rc.2 `assertSupportedJsonSchema` (platform tools/src/entries.ts). The platform
+ * acceptable to 0.3.0-rc.4 `assertSupportedJsonSchema` (platform tools/src/entries.ts). The platform
  * rejects a property-level `required: true` (JSON Schema draft-4 style; required is an object-level
  * string array); a rejected output schema makes `tools.register` throw, so the tool silently never
  * enters the catalog (real host showed 34 tools, missing skill_manage/memory/skill_search).
@@ -22,7 +22,7 @@ import { EvolutionError } from '../../src/shared/errors.ts'
 
 interface SchemaNode { [key: string]: unknown }
 
-/** rc.2-shaped JSON-schema subset check: object-level `required` arrays only, known props, valid types. */
+/** platform-shaped JSON-schema subset check: object-level `required` arrays only, known props, valid types. */
 function checkSchema(node: unknown, where: string, problems: string[]): void {
   if (Array.isArray(node)) { node.forEach((item, i) => checkSchema(item, `${where}[${i}]`, problems)); return }
   if (node === null || typeof node !== 'object') return
@@ -58,7 +58,7 @@ function validateTool(tool: { name: string; parameters: unknown; output?: { sche
   assert.deepEqual(problems, [], `${tool.name}: platform-invalid schema: ${problems.join('; ')}`)
 }
 
-test('tool schemas: all family model tool declarations are rc.2 JSON-schema valid (no property-level required)', () => {
+test('tool schemas: all family model tool declarations are current-platform JSON-schema valid (no property-level required)', () => {
   const tools = [
     createSkillManageTool({} as never),
     createMemoryTool({} as never),
@@ -84,7 +84,7 @@ test('tool schemas: source rows/ and merge stage tool contain no property-level 
     // Match `required: true` inside schema literals (property-level); object-level form is `required: [...]`.
     if (/['"]?required['"]?\s*:\s*(?:true|!0)\b/.test(text)) offenders.push(file.slice(src.length + 1))
   }
-  assert.deepEqual(offenders, [], `property-level required:true rejected by rc.2 assertSupportedJsonSchema: ${offenders.join(', ')}`)
+  assert.deepEqual(offenders, [], `property-level required:true rejected by platform assertSupportedJsonSchema: ${offenders.join(', ')}`)
 })
 
 test('registerToolSafely: a throwing tools.register is recorded as diagnostics (not silently lost) and success attaches disposer', () => {

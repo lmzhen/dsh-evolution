@@ -36,7 +36,7 @@ export interface ConfigPathOp {
   readonly value?: unknown
 }
 
-/** Platform config form snapshot for one row (rc.2 shape: value/base/user/revision). */
+/** Platform config form snapshot for one row (0.3.0-rc.4 shape: value/base/user/revision). */
 export interface ConfigFormSnapshotLike {
   readonly status?: 'loading' | 'ready' | 'unavailable' | string
   readonly value?: Record<string, unknown>
@@ -68,7 +68,7 @@ export interface ClientContext {
   slots?: SlotsSeat
   locale?: LocaleSeat
   effect?(execute: () => (() => void) | void, label?: string): unknown
-  /** Register a Cordis service owned by this plugin fiber (rc.2 client plugins use `ctx.provide`). */
+  /** Register a Cordis service owned by this plugin fiber (0.3.0-rc.4 client plugins use `ctx.provide`). */
   provide?(name: string, value: unknown): unknown
   get?(name: string): unknown
   inject?(deps: readonly string[], callback: (scope: unknown) => unknown): unknown

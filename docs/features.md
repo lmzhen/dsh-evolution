@@ -7,6 +7,10 @@ dsh-evolution 把项目事实写入记忆，把可复用流程保存为技能，
 
 写操作都经过同一条 `TxPlan → apply` 写链；需要人审或延迟决策的写入落 `proposal` 表，等待 `/evolution approve` 或工作台。审批默认关闭，所以下文“默认直接写”指 `evolution-approval.enabled=false`。
 
+### 预设与工具过滤（0.3.0-rc.4 原生语义）
+
+插件不再自己维护“哪些预设要隐藏家族工具”的名单：工具可见性由 DSH 预设的原生 root 决定。0.3.0-rc.4 的 `chat` 预设用 `tool-registry-native` 的 `allow: [web_search, web_fetch]` 原生过滤掉家族工具；`standard` / `ptc` / `cordis` 仍可见，`minimal` 按平台默认可见。`skills.usage.sessionScoped` 与 `review.sessionScoped` 使用同一个公开 `tools.get(name, agent)` 探针，探测不通过就跳过 usage 计数与自动复核（分别记 `usage.scoped-probe-miss` / `review.scoped-probe-miss`）；手动命令与工作台不受影响。细节见 [tools.md](tools.md#预设工具可见性与原生过滤dsh-030-rc4)。
+
 ### 能力状态总表
 
 | 能力 | 当前可用的入口 | 边界 / 未接 |

@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-evolution-all",
   "description": "Evolution 1.0 full install bundle: runtime + 10 capability rows + the bare root UI row (12 rows, profile root)",
-  "version": "0.72.2",
+  "version": "0.73.0",
   "publishConfig": {
     "access": "public"
   },
@@ -36,11 +36,10 @@
   ],
   "license": "MIT",
   "engines": {
-    "node": "^24.22.3 || >=26.4.0",
-    "dsh": "0.3.0-rc.2"
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": "0.3.0-rc.4"
   },
   "dependencies": {
     "@deepseek-ai/dsh-evolution": "workspace:^"
   }
 }
-

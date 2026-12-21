@@ -18,7 +18,7 @@ import { isJobChildSession } from '../jobs/active-children.ts'
 import type { Actor } from '../kernel/plan.ts'
 import type { ConfigPort } from '../domain/policy/ports.ts'
 import { EvolutionError } from '../shared/errors.ts'
-import { registerToolSafely, runtimeOf, type RowContext } from './row-kit.ts'
+import { registerToolSafely, reviewSessionProbe, runtimeOf, safeGet, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-memory'
 export const inject = ['evolution']
@@ -189,7 +189,7 @@ export interface MemoryToolOptions {
   readonly diagnostics?: { record(area: string, event: { code: string; detail?: string }): void }
 }
 
-/** Build the `memory` tool definition (plain structural rc.2 `ToolDefinition`). */
+/** Build the `memory` tool definition (plain structural 0.3.0-rc.4 `ToolDefinition`). */
 export function createMemoryTool(options: MemoryToolOptions): RegisteredToolLike {
   const { service, config, get, isReviewSession, diagnostics } = options
   return {
@@ -231,20 +231,6 @@ export function createMemoryTool(options: MemoryToolOptions): RegisteredToolLike
 }
 
 /* ---------------- row assembly ---------------- */
-
-function safeGet(ctx: RowContext): (name: string) => unknown {
-  return (key: string): unknown => { try { return ctx.get(key) } catch { return undefined } }
-}
-
-function reviewSessionProbe(get: (name: string) => unknown): (sessionId: string) => boolean {
-  return (sessionId: string): boolean => {
-    try {
-      const review = get('evolutionReview') as { isReviewSession?: (id: string) => unknown } | undefined
-      if (typeof review?.isReviewSession === 'function') return review.isReviewSession(sessionId) === true
-    } catch { /* fall through to the actor-id convention */ }
-    return sessionId.startsWith('review:')
-  }
-}
 
 export function apply(ctx: RowContext): void {
   const host = runtimeOf(ctx)

@@ -72,8 +72,8 @@
         "ci-unit"
       ],
       "status": "implemented",
-      "maturity": "implemented (G5): 3-package manifest/rows/client/public-API contract vs rc.2; frozen rc.2 anchors + optional `--platform <rc2 packages>` live re-verification; G3/G4-UI surfaces absent today are reported as DEFERRED, never claimed green",
-      "purpose": "3-package manifest/dsh.bundle/dsh.client/exports/files/engines/dependency cohort, 12-row capabilities + row modules + both bundle patches (names/disabled guard/config), single client entry + __ModuleLoader__ envelope, public-API-only discipline (private fields/ctx cache/module-scope/raw events/approval/userQuestions/subagent/provider/configForms/second param table/client raw fetch/host no client), rc.2 contract anchors vs platform-line",
+      "maturity": "implemented (G5): 3-package manifest/rows/client/public-API contract vs 0.3.0-rc.4; frozen 0.3.0-rc.4 anchors + optional `--platform <upstream packages>` live re-verification; G3/G4-UI surfaces absent today are reported as DEFERRED, never claimed green",
+      "purpose": "3-package manifest/dsh.bundle/dsh.client/exports/files/engines/dependency cohort, 12-row capabilities + row modules + both bundle patches (names/disabled guard/config), single client entry + __ModuleLoader__ envelope, public-API-only discipline (private fields/ctx cache/module-scope/raw events/approval/userQuestions/subagent/provider/configForms/second param table/client raw fetch/host no client), 0.3.0-rc.4 contract anchors vs platform-line",
       "pendingReason": null
     },
     {

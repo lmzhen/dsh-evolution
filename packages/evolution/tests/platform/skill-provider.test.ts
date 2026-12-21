@@ -1,6 +1,6 @@
 /**
  * Platform skills provider + RevisionWatcher tests (28 §6.1/§6.2; task G1b):
- * rc.2 contract fields, publish filter/invocation overrides, include/exclude,
+ * 0.3.0-rc.4 contract fields, publish filter/invocation overrides, include/exclude,
  * get body-only, external edit/delete/refresh via short sync, busy fallback,
  * unreadable rows, failure isolation, content-revision control invalidation,
  * and the watcher's polling/subscribe/backoff/pause/dispose behavior.
@@ -246,7 +246,7 @@ function candidateNames(observation: { candidates: readonly SkillProviderCandida
 
 /* ---------------- provider: contract / publish / invocation ---------------- */
 
-test('provider: list/get publish rc.2 contract fields; get returns body only', async () => {
+test('provider: list/get publish 0.3.0-rc.4 contract fields; get returns body only', async () => {
   const f = await makeProviderFixture()
   try {
     // Empty home: complete observation with no candidates (never an empty shorthand/throw).

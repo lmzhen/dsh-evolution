@@ -390,6 +390,20 @@ test('session audit probe: scoped false → always true; scoped true uses the pu
   assert.equal(createSessionAuditedProbe(() => ({ agents: { get: () => ({}) }, tools: { get: () => { throw new Error('y') } } }), { sessionScoped: true })('s1'), false)
 })
 
+test('session audit probe: the native chat allow-list hides family tools without any plugin preset table', () => {
+  const agent = { id: 'chat-session', session: { id: 'chat-session' } }
+  const makeProbe = (allow: readonly string[]) => createSessionAuditedProbe((name) => {
+    if (name === 'agents') return { get: (id: string) => id === agent.id ? agent : undefined }
+    if (name === 'tools') return { get: (tool: string, scope?: unknown) => scope === agent && allow.includes(tool) ? { name: tool } : undefined }
+    return undefined
+  }, { sessionScoped: true })
+  // rc.4 chat preset: tool-registry-native allow [web_search, web_fetch].
+  const chat = makeProbe(['web_search', 'web_fetch'])
+  assert.equal(chat(agent.id), false)
+  // standard/PTC/cordis: the same profile-root registrations resolve through the nearest root.
+  for (const name of ['memory', 'skill_manage', 'skill_search', 'skill']) assert.equal(makeProbe([name])(agent.id), true, name)
+})
+
 test('attachToolEvents: subscribes session/event via the row effect, contains listener failures, disposes cleanly', () => {
   const events: Array<{ session: unknown; event: unknown }> = []
   let disposeCount = 0

@@ -32,7 +32,7 @@ node packages/scripts/verify-budget.mjs [--root <flat|overlay|snapshot>] [--type
 node packages/scripts/verify-structure.mjs [--root <...>] [--json] [--json-out <path>] [--list]
 node packages/scripts/verify-generated.mjs [--root <...>] [--json] [--json-out <path>]
 node packages/scripts/verify-expiry.mjs [--root <...>] [--version <x.y.z>] [--json] [--json-out <path>]
-node packages/scripts/verify-platform-contract.mjs [--root <...>] [--platform <rc2-packages-dir>] [--json] [--json-out <path>]
+node packages/scripts/verify-platform-contract.mjs [--root <...>] [--platform <upstream-packages-dir>] [--json] [--json-out <path>]
 node packages/scripts/verify-parity.mjs [--root <...>] [--json] [--json-out <path>]
 node packages/scripts/verify-mutations.mjs [--root <...>] [--work <dir>] [--typescript <path>] [--anchors <json>] [--self-test] [--keep] [--list] [--json] [--json-out <path>]
 node packages/scripts/verify-release-artifacts.mjs [--root <...>] [--dist <dir>] [--evidence <json>] [--json] [--json-out <path>]
@@ -57,7 +57,7 @@ node packages/scripts/verify-mutations.mjs --root <overlay> --work <lab>\work
 
 # build / generate (gen works in the flat repo and the overlay; build-* + prepare-release run in the overlay)
 node packages/scripts/gen.mjs [--family <dir>] [--root <tree>] [--check] [--json]
-node packages/scripts/ci-overlay.mjs --upstream <rc2-checkout> [--family packages] [--no-clean]
+node packages/scripts/ci-overlay.mjs --upstream <upstream-checkout> [--family packages] [--no-clean]
 node packages/scripts/inject-evolution-paths.mjs <upstream-tsconfig.base.json> [mirror-tsconfig]
 # in the overlay root (below): build-lib = gen -> tsc -b (3 projects) -> tsdown -> build-client
 node <overlay>/packages/evolution/scripts/build-lib.mjs [--root <overlay>] [--force]
@@ -115,7 +115,7 @@ If none resolves, `verify-budget` exits **2** (`CANNOT-DECIDE`, `scanner=unavail
 guidance; G01 can never PASS without TS. `run-gates` forwards `--typescript <path>` to every runner
 and inherits `DSH_EVOLUTION_TYPESCRIPT`; a G01 `CANNOT-DECIDE` makes the row `CANNOT-DECIDE` and the
 overall exit **2** — `--allow-pending` never relaxes it. Archive-only evidence (no `node_modules`)
-must pass e.g. `--typescript D:/dsh/_lab/evolution-1.0/build-env2/upstream/rc2/node_modules/typescript`.
+must pass e.g. `--typescript <upstream>/node_modules/typescript`.
 
 ## Exit contract (DCR-GATE-02 / 18 §3.3)
 
@@ -136,7 +136,7 @@ prints the verdict as `INCOMPLETE`, never `PASS`.
   5 kinds, migrator sunset 0.72.0, legacy window 0.71.0 reminder, PTC review exception 0.72.0,
   zero waivers).
 - Implemented with the G5 gate work: **G05** `verify-platform-contract` (public platform contract +
-  frozen rc.2 anchors, optional live `--platform` re-verification, G3/G4-UI surfaces reported
+  frozen 0.3.0-rc.4 anchors, optional live `--platform` re-verification, G3/G4-UI surfaces reported
   DEFERRED), **G06** `verify-parity` (auditable C1/C2 requirement registry against the live tree;
   PENDING requirements keep it exit 2, partial surfaces / registry mismatches FAIL exit 1 — never a
   fake PASS), **G07** `verify-mutations` (29 invariant anchors on a temp copy, each must kill its
@@ -259,10 +259,10 @@ DCR-7 / DCR-G1b-16 / DCR-BUILD-08). `--json` report: `anchors`, `platformLine`, 
   `license`/`main`, `engines.node` = `^24.22.3 || >=26.13.1` (DCR-8), `engines.dsh` =
   `platform-line.json#version`, platform-line `version`/`floor` ∈ `cohort` and `contract = 1`,
   `dsh.bundle.patch = ./cordis.patch.yml` on -all/-host only, `dsh.client` on the runtime package only
-  (`platform: web`, non-empty unique `inject` from the 5 rc.2 client packages), exports whitelist
+  (`platform: web`, non-empty unique `inject` from the 5 shipped client packages), exports whitelist
   (16 keys runtime / 4 keys bundles) + target shapes, `files[]` covering every shipped target,
   dependency cohort (`@deepseek-ai/dsh-evolution*` family refs `workspace:^`; platform deps
-  `workspace:^` or pinned rc.2; no old `@lmzhen/*`/old family; bundles depend on the runtime).
+  `workspace:^` or pinned 0.3.0-rc.4; no old `@lmzhen/*`/old family; bundles depend on the runtime).
 - **rows**: `shared/capabilities.ts` imported as erasable TS: 12 rows in order, install forms,
   per-install config, the 5 tool↔row mappings; row modules (`rows/*.ts`, root `index.ts`) export
   `name`/`inject`/`apply` (`evolution-<id>`; capability rows inject `evolution`, runtime injects
@@ -272,9 +272,9 @@ DCR-7 / DCR-G1b-16 / DCR-BUILD-08). `--json` report: `anchors`, `platformLine`, 
   effective config == capabilities `config` + `allConfig`/`hostConfig` overrides.
 - **client**: `src/client/index.ts` module shape, `dsh.client` only on the runtime package,
   `build-client.mjs` wraps `lib/client.js` in `window.__ModuleLoader__.load({ id, factory })`, client
-  imports only client-local/`shared/`/rc.2 client packages, no raw `fetch`/`XMLHttpRequest`.
+  imports only client-local/`shared/`/shipped client packages, no raw `fetch`/`XMLHttpRequest`.
 - **static** (G05's own lens, deliberately overlapping G02): only `platform/` value-imports
-  `@deepseek-ai/*`; only rc.2 packages from the contract registry; no deep/old-family imports; no
+  `@deepseek-ai/*`; only platform packages from the contract registry; no deep/old-family imports; no
   private fields (`registrations`, `importLegacyDocument`, `snapshotEvents`/`eventAt`/`ownEvents`,
   `afterResult`, `agents.get(`, `autoGenerate`); no ctx cache; no module-scope registration; no
   `approval.ask`/`approval.request`; `userQuestions.ask`/`startActivation` only in `platform/`;
@@ -284,12 +284,12 @@ DCR-7 / DCR-G1b-16 / DCR-BUILD-08). `--json` report: `anchors`, `platformLine`, 
   (`normalizeToolEvent` or `ToolDispatchNormalizer`); `configForms` only in `platform/` or the client
   seat; `settings.yaml` + `PARAM_EXPOSURE/NAMESPACES/ALIASES` only in `migrate/`; host bundle never
   leaks a client.
-- **anchors**: the rc.2 public contract is frozen as anchors (`dsh-atomic-write.withFileLock`,
+- **anchors**: the 0.3.0-rc.4 public contract is frozen as anchors (`dsh-atomic-write.withFileLock`,
   `dsh-app-boot` `dsh.bundle.patch`, `dsh-client-modules` `parseDshClient`/`exactPackageSpecifier`/
   `__ModuleLoader__.load`, `dsh-skill.registerProvider`, the 5 client packages). Frozen mode is the
-  default (PASS means "the tree conforms to the rc.2 contract registry"); with
-  `--platform <rc2 packages dir>` or `DSH_EVOLUTION_PLATFORM` the anchors are re-verified against the
-  live rc.2 source tree (missing package/version drift/path drift/marker drift = red; next-rc
+  default (PASS means "the tree conforms to the 0.3.0-rc.4 contract registry"); with
+  `--platform <upstream packages dir>` or `DSH_EVOLUTION_PLATFORM` the anchors are re-verified against the
+  live upstream source tree (missing package/version drift/path drift/marker drift = red; next-rc
   rehearsal behavior).
 - **deferred**: G3/G4-UI surfaces are never claimed green by G05. The report lists each surface as
   `absent — G3/G4-UI pending; NOT verified here` (e.g. approval/userQuestions/subagent platform
@@ -437,7 +437,7 @@ that 1.0 is released. Row plan/names come from `gate-common.ROW_NAMES`/`ALL_ROWS
   the **recomputed** sha/bytes of the actual `--dist` tarballs and to `manifest.json`; missing
   evidence or missing dist binding => exit 2 (never PASS). Schema v2: `schemaVersion:2, version:
   '0.70.1', tag, measuredCommit, tagCommit(!= measured), evidenceOnlyDiff:true, engines (must equal
-  source `engines.node`, DCR-BUILD-10 `^24.22.3 || >=26.4.0`), authors[], packages[3],
+  source `engines.node`, DCR-BUILD-10 `^24.22.3 || >=26.13.1`), authors[], packages[3],
   gateLedger (12 rows: array of `{id:'G01'..'G12'|name, verdict:'pass', exit:0, evidence}` or an
   object keyed by gate id/name; missing/extra/duplicate/failed => FAIL), parity `{assertionsSha,
   total, passed==total, blocked:0, deletionsUnmapped:0}` (+ `implemented+equivalent+deleted==total`
@@ -516,7 +516,7 @@ rehearsal evidence/review set; see `D:\dsh\_lab\evolution-1.0\g8-gates\notes.md`
   enforced as an acyclic DAG (fixed one-way allowlist not frozen yet); policy leaf is enforced per
   DCR-G1b-12.
 - G05 replaces 18's stage-0 `--mode probe` (16a/16b prototype logs) with the live family tree +
-  frozen rc.2 anchors (+ optional `--platform` live verification); G3/G4-UI surfaces not yet present
+  frozen 0.3.0-rc.4 anchors (+ optional `--platform` live verification); G3/G4-UI surfaces not yet present
   are listed as DEFERRED instead of being required today. The provider rule follows the 1.0 design
   (DCR-G1b-16): registration through the public `ctx.inject(['skills'])` scope in `rows/skills.ts`
   (or a `platform/` port), not a `platform/skills.ts`-only rule; the single normalizer is identified

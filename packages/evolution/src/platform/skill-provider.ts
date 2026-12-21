@@ -1,6 +1,6 @@
 /**
  * Platform `SkillProvider` adapter for the `skills` row (28 §6.1/§6.2; old
- * `catalog/index.ts`). It maps the DB-backed domain rows onto the rc.2 platform
+ * `catalog/index.ts`). It maps the DB-backed domain rows onto the 0.3.0-rc.4 platform
  * skill contract: `source:'user-dsh'`, `provider:'dsh-evolution'`, `rank:390`,
  * `locator:{name}`, `path`/`resourceBase`, `content` = body, and the resolved
  * `invocation` policy. The platform registry keeps owning the catalog, cache,
@@ -10,7 +10,7 @@
  * publish filter, include/exclude, frontmatter invocation overrides, body read
  * and warn-once diagnostics live in the domain `ProviderRowsReader`, injected as
  * `deps.source`. `deps.sync` is the injected `HomeKernel.syncExternal` +
- * `contentRevision`; the contract types below are structural copies of rc.2
+ * `contentRevision`; the contract types below are structural copies of 0.3.0-rc.4
  * `@deepseek-ai/dsh-skill` (`SkillProvider`, `SkillCandidate`, `SkillDefinition`,
  * `SkillProviderObservation`, `SkillLookupOptions`, `SkillProviderControl`).
  *
@@ -36,28 +36,28 @@ export const SKILL_PROVIDER_GET_WAIT_MS = 150
 
 const SKILL_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
-/* ---------------- rc.2 platform skill contract (structural) ---------------- */
+/* ---------------- platform skill contract (0.3.0-rc.4) (structural) ---------------- */
 
-/** Origin bucket for a skill contribution (rc.2 `SkillSource`; the family uses `user-dsh`). */
+/** Origin bucket for a skill contribution (0.3.0-rc.4 `SkillSource`; the family uses `user-dsh`). */
 export type SkillSource = 'user-dsh' | (string & {})
-/** Resolved model/user invocation controls (rc.2 `SkillInvocationPolicy`). */
+/** Resolved model/user invocation controls (0.3.0-rc.4 `SkillInvocationPolicy`). */
 export interface SkillInvocationPolicy {
   readonly modelInvocable: boolean
   readonly userInvocable: boolean
 }
-/** Relative-resource base (rc.2 `SkillResourceBase`; the family always publishes a directory). */
+/** Relative-resource base (0.3.0-rc.4 `SkillResourceBase`; the family always publishes a directory). */
 export interface SkillResourceBase {
   readonly kind: 'directory'
   readonly path: string
   readonly host?: string | undefined
 }
-/** Caller context for one lookup (rc.2 `SkillLookupOptions`). */
+/** Caller context for one lookup (0.3.0-rc.4 `SkillLookupOptions`). */
 export interface SkillLookupOptions {
   readonly cwd?: string | undefined
   readonly host?: string | undefined
   readonly signal?: AbortSignal | undefined
 }
-/** Provider catalog entry (rc.2 `SkillCandidate`). */
+/** Provider catalog entry (0.3.0-rc.4 `SkillCandidate`). */
 export interface SkillProviderCandidate {
   readonly path?: string | undefined
   readonly name: string
@@ -70,7 +70,7 @@ export interface SkillProviderCandidate {
   readonly rank: number
   readonly locator: unknown
 }
-/** Loaded skill body (rc.2 `SkillDefinition`). */
+/** Loaded skill body (0.3.0-rc.4 `SkillDefinition`). */
 export interface SkillProviderDefinition {
   readonly path?: string | undefined
   readonly name: string
@@ -82,16 +82,16 @@ export interface SkillProviderDefinition {
   readonly resourceBase?: SkillResourceBase | undefined
   readonly content: string
 }
-/** Provider observation (rc.2 `SkillProviderObservation`); `complete:false` disables platform caching. */
+/** Provider observation (0.3.0-rc.4 `SkillProviderObservation`); `complete:false` disables platform caching. */
 export interface SkillProviderObservation {
   readonly candidates: readonly SkillProviderCandidate[]
   readonly complete: boolean
 }
-/** Registration-scoped invalidation capability (rc.2 `SkillProviderControl`; `signal` is platform-owned). */
+/** Registration-scoped invalidation capability (0.3.0-rc.4 `SkillProviderControl`; `signal` is platform-owned). */
 export interface SkillProviderControlPort {
   readonly invalidate: () => void
 }
-/** Provider interface (rc.2 `SkillProvider`, except `list` always returns an observation). */
+/** Provider interface (0.3.0-rc.4 `SkillProvider`, except `list` always returns an observation). */
 export interface SkillProviderPort {
   readonly name: string
   readonly list: (options: SkillLookupOptions) => Promise<SkillProviderObservation>
@@ -351,4 +351,3 @@ function summarizeNames(names: readonly string[]): string {
   const shown = names.slice(0, 8).join(',')
   return names.length > 8 ? `${shown}(+${names.length - 8})` : shown
 }
-

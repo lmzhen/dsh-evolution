@@ -30,7 +30,7 @@ import {
 } from '../platform/tool-events.ts'
 import { createToolEvents } from '../platform/tool-evidence.ts'
 import { createPlatformConfirmPort, runWithConfirmCall, type UserQuestionsPort } from '../platform/confirm.ts'
-import { domainHost, registerToolSafely, runtimeOf, type RowContext } from './row-kit.ts'
+import { domainHost, registerToolSafely, reviewSessionProbe, runtimeOf, safeGet, type RowContext } from './row-kit.ts'
 
 export const name = 'evolution-skill-authoring'
 export const inject = ['evolution']
@@ -196,7 +196,7 @@ async function recordWriteUsage(
   }
 }
 
-/** Build the `skill_manage` tool definition (plain structural rc.2 `ToolDefinition`). */
+/** Build the `skill_manage` tool definition (plain structural 0.3.0-rc.4 `ToolDefinition`). */
 export function createSkillManageTool(options: SkillManageToolOptions): RegisteredToolLike {
   const { service, get, isReviewSession, usage, diagnostics } = options
   return {
@@ -235,26 +235,9 @@ export function createSkillManageTool(options: SkillManageToolOptions): Register
 
 /* ---------------- row assembly ---------------- */
 
-function safeGet(ctx: RowContext): (name: string) => unknown {
-  return (key: string): unknown => { try { return ctx.get(key) } catch { return undefined } }
-}
-
 function supportReadToolNamesOf(config: ConfigPort): readonly string[] {
   const raw = config.get<unknown>('skills.usage.supportReadToolNames')
   return Array.isArray(raw) ? raw.filter((value): value is string => typeof value === 'string' && value !== '') : DEFAULT_SUPPORT_READ_TOOL_NAMES
-}
-
-/** Review-channel predicate: the review row's live mark when mounted, else the PTC `review:` actor convention. */
-export function reviewSessionProbe(get: (name: string) => unknown): (sessionId: string) => boolean {
-  return (sessionId: string): boolean => {
-    try {
-      const review = get('evolutionReview') as { isReviewSession?: (id: string) => unknown } | undefined
-      if (typeof review?.isReviewSession === 'function') return review.isReviewSession(sessionId) === true
-    } catch {
-      // fall through to the actor-id convention
-    }
-    return sessionId.startsWith('review:')
-  }
 }
 
 /** Tool-event bridge ports over the shared home (DB reads + memory ledger + usage B tx). */
@@ -301,7 +284,6 @@ export function apply(ctx: RowContext): void {
   const sessionScoped = host.config.get<unknown>('skills.usage.sessionScoped') === true
   const sessionAudited = createSessionAuditedProbe(get, {
     sessionScoped,
-    probeTools: ['memory', 'skill_manage', 'skill_search', 'skill'],
     onScopedMiss: () => {
       try {
         host.diagnostics.record('usage', { code: 'usage.scoped-probe-miss' })

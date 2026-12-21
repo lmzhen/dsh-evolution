@@ -73,7 +73,7 @@ export async function importPlatformModule<T = Record<string, unknown>>(packageN
     if (code !== 'ERR_MODULE_NOT_FOUND' && code !== 'MODULE_NOT_FOUND') throw error
   }
   const root = platformNodeModulesRoot()
-  if (root === undefined) throw new Error(`real platform package ${bare} unavailable: set DSH_EVOLUTION_PLATFORM_NODE_MODULES to a DSH 0.3.0-rc.2 install's node_modules`)
+  if (root === undefined) throw new Error(`real platform package ${bare} unavailable: set DSH_EVOLUTION_PLATFORM_NODE_MODULES to a DSH 0.3.0-rc.4 install's node_modules`)
   const pkgDir = join(root, ...bare.split('/'))
   const manifest = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8')) as { main?: string; exports?: Record<string, unknown> }
   let entry: unknown = manifest.main ?? 'lib/index.js'

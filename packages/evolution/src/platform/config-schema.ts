@@ -141,6 +141,8 @@ export const maintenanceConfig = z.object({
 
 /** `review` row config (`domain/review/{service,analyzers,model}.ts`, `domain/skills/replay.ts`). */
 export const reviewConfig = z.object({
+  /** `review.sessionScoped`: auto-review only while the platform's nearest tool root exposes family tools (chat preset is natively filtered). */
+  sessionScoped: z.boolean().default(false),
   /** `review.reviewSkillInterval`: tool-call interval for skill reviews. */
   reviewSkillInterval: z.number().min(1).default(10).volatile(),
   /** `review.reviewMemoryInterval`: tool-call interval for memory reviews. */

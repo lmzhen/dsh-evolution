@@ -7,7 +7,7 @@
  *             <root>/packages/{scripts,evolution-all,evolution-host}
  *   overlay   <root>/packages/evolution/evolution/{package.json,src,tests}
  *             <root>/packages/evolution/{scripts,evolution-all,evolution-host}
- * (overlay = clean rc.2 upstream tree with the 1.0 family copied under packages/evolution)
+ * (overlay = clean platform upstream tree with the 1.0 family copied under packages/evolution)
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'

@@ -1,12 +1,12 @@
 {
   "name": "dsh-evolution",
-  "version": "0.72.2",
+  "version": "0.73.0",
   "private": true,
   "description": "Evolution 1.0 — SQLite home, TxPlan/Proposal, skills/memory/review/merge/curator/maintenance for DeepSeek Harness",
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": "^24.22.3 || >=26.4.0"
+    "node": "^24.22.3 || >=26.13.1"
   },
   "scripts": {
     "test": "node --test \"packages/evolution/tests/**/*.test.ts\"",

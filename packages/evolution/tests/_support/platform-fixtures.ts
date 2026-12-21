@@ -1,7 +1,7 @@
 /**
  * WP0 — real platform-shaped contract fixtures (no production imports).
  *
- * Source of truth (DSH 0.3.0-rc.2):
+ * Source of truth (DSH 0.3.0-rc.4):
  *   overlay/packages/llm/llm/src/types.ts:163-172,496-508
  *   overlay/packages/core/tools/src/contracts.ts:376-380,446-466
  *   overlay/packages/subagent/subagent/src/types.ts:213-249

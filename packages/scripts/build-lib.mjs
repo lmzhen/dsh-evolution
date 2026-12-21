@@ -4,7 +4,7 @@
  *
  * The overlay is the ONLY place the project references resolve (the flat family repo carries no platform
  * tree and no tsdown). Build it with ci-overlay.mjs first:
- *   node packages/scripts/ci-overlay.mjs --upstream <rc2-checkout>
+ *   node packages/scripts/ci-overlay.mjs --upstream <upstream-checkout>
  *   node <overlay>/packages/evolution/scripts/build-lib.mjs [--root <overlay>] [--force]
  *
  * Steps:
@@ -36,7 +36,7 @@ function resolveRoots() {
     return { root: overlayRoot, force: argv.includes('--force') }
   }
   console.error('build-lib: this is a flat family tree; build-lib runs in the overlay only.')
-  console.error('  node packages/scripts/ci-overlay.mjs --upstream <rc2-checkout>')
+  console.error('  node packages/scripts/ci-overlay.mjs --upstream <upstream-checkout>')
   console.error('  node <overlay>/packages/evolution/scripts/build-lib.mjs --root <overlay>')
   process.exit(1)
 }

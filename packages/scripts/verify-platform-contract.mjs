@@ -7,7 +7,7 @@
  *   manifests   3 packages (evolution / evolution-all / evolution-host): name, version, private,
  *               publishConfig, type, main/types, engines.node (DCR-8) + engines.dsh, platform-line.json
  *               (version/floor/cohort/contract), dsh.bundle.patch (all/host) and dsh.client (evolution
- *               only: platform=web + rc.2 client inject packages), exports whitelist + target shapes,
+ *               only: platform=web + current client inject packages), exports whitelist + target shapes,
  *               files[] covering every export target, family/platform dependency cohort.
  *   rows        12-row capabilities manifest (shared/capabilities.ts, imported as erasable TS): ids,
  *               order, install forms, per-install config, tools; row modules export name/inject/apply;
@@ -16,26 +16,27 @@
  *               shipped-disabled skill-health), config == capabilities row defaults + per-install overrides.
  *   client      src/client/index.ts module shape (name/inject/apply); build-client.mjs wraps the client
  *               into `window.__ModuleLoader__.load({ id, factory })`; only dsh.client package declares a
- *               client; no raw fetch / runtime imports in client; inject names are rc.2 client packages.
+ *               client; no raw fetch / runtime imports in client; inject names are shipped client packages.
  *   static      public-API-only discipline (deliberately overlapping G02 with a different lens): only
- *               platform/ value-imports @deepseek-ai/*, client only rc.2 client packages, no deep/old-family
+ *               platform/ value-imports @deepseek-ai/*, client only shipped client packages, no deep/old-family
  *               imports; no private fields / ctx cache / module-scope registration / synthetic agent views;
  *               provider registration only through the public ctx.inject(['skills']) scope in
  *               rows/skills.ts (+ platform/); approval.ask/request forbidden; userQuestions/subagent only
  *               platform/; raw dispatch vocabulary only platform/events.ts; configForms only platform/;
  *               settings.yaml + second param tables only migrate/; host bundle never leaks a client.
- *   anchors     rc.2 public-contract facts (atomic-write.withFileLock, app-boot dsh.bundle.patch,
+ *   anchors     0.3.0-rc.4 public-contract facts (atomic-write.withFileLock, app-boot dsh.bundle.patch,
  *               client-modules parseDshClient/exactPackageSpecifier/__ModuleLoader__.load, skill
- *               registerProvider, the 5 client inject packages). Frozen from rc.2 at authoring time;
- *               with `--platform <rc2 packages dir>` (or DSH_EVOLUTION_PLATFORM) the anchors are
- *               re-verified against the actual rc.2 source tree (drift/version/name/path = red).
+ *               registerProvider, tool-registry-native allow filter, user-questions blocking timeout,
+ *               the 5 client inject packages). Frozen for the target platform line at authoring time;
+ *               with `--platform <upstream packages dir>` (or DSH_EVOLUTION_PLATFORM) the anchors are
+ *               re-verified against the actual upstream source tree (drift/version/name/path = red).
  *
  * G3/G4-UI surfaces that do not exist yet (event normalizer, configForms, approval/userQuestions/
  * subagent, ptc-review, exact HTTP routes, tool/command registration, client UI) are listed in
  * `deferred` as "absent — not verified here": they are NOT claimed green. Static rules apply
  * automatically as soon as such a file exists (e.g. platform/events.ts must export normalizeToolEvent).
  *
- * Usage: node packages/scripts/verify-platform-contract.mjs [--root <tree>] [--platform <rc2-packages-dir>]
+ * Usage: node packages/scripts/verify-platform-contract.mjs [--root <tree>] [--platform <upstream-packages-dir>]
  *        [--json] [--json-out <path>]
  * Exit: 0 pass · 1 violation · 2 cannot-decide · 3 contract/harness error.
  */
@@ -47,13 +48,15 @@ import {
   ALL_ROWS, HOST_ROWS, ROW_NAMES, SCRIPTS_DIR, exitCodeFor, findRepoRoot, locateLayout, parseCli,
   readJson, relPosix, walk, writeJsonOut,
 } from './_lib/gate-common.mjs'
+import { RELEASE_VERSION } from './_lib/release-common.mjs'
 
-const RC2 = '0.3.0-rc.2'
-const NODE_RANGE = '^24.22.3 || >=26.4.0'
+const PLATFORM_VERSION = '0.3.0-rc.4'
+const NODE_RANGE = '^24.22.3 || >=26.13.1'
+const FAMILY_VERSION_RE = new RegExp('^' + RELEASE_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:-[0-9A-Za-z.-]+)?$')
 const FAMILY = { evolution: '@deepseek-ai/dsh-evolution', 'evolution-all': '@deepseek-ai/dsh-evolution-all', 'evolution-host': '@deepseek-ai/dsh-evolution-host' }
 const PACKAGES = ['evolution', 'evolution-all', 'evolution-host']
 const CLIENT_INJECT = ['@deepseek-ai/dsh-client-ui-sidebar', '@deepseek-ai/dsh-client-ui-layout', '@deepseek-ai/dsh-client-locale', '@deepseek-ai/dsh-client-ui-renderer', '@deepseek-ai/dsh-api-session-controller']
-/** rc.2 packages the family may depend on / value-import: 8 host/neutral packages + client inject list above. */
+/** platform packages the family may depend on / value-import: host/neutral packages + client inject list above. */
 const PLATFORM_PACKAGES = ['@deepseek-ai/dsh-atomic-write', '@deepseek-ai/dsh-home-paths', '@deepseek-ai/dsh-config-editor', '@deepseek-ai/dsh-settings', '@deepseek-ai/dsh-error', '@deepseek-ai/dsh-app-boot', '@deepseek-ai/dsh-skill', '@deepseek-ai/cordis', '@deepseek-ai/schemastery']
 const EXPECTED_INSTALL = { runtime: ['all', 'host'], memory: ['all', 'host'], skills: ['all', 'host'], 'skill-authoring': ['all'], 'skill-search': ['all'], 'skill-health': ['all'], review: ['all', 'host'], 'evolution-approval': ['all', 'host'], curator: ['all', 'host'], merge: ['all', 'host'], maintenance: ['all', 'host'], ui: ['all'] }
 const EXPECTED_TOOLS = { memory: 'memory', 'skill-authoring': 'skill_manage', 'skill-search': 'skill_search', merge: 'merge_stage', maintenance: 'maintenance_probe' }
@@ -61,12 +64,14 @@ const TOOL_NAMES = ['memory', 'skill_manage', 'skill_search', 'maintenance_probe
 const ROW_MODULE = { ui: FAMILY.evolution, runtime: `${FAMILY.evolution}/runtime` }
 for (const id of ROW_NAMES) ROW_MODULE[id] = `${FAMILY.evolution}/rows/${id}`
 
-/** rc.2 public-contract anchors; `dir` is relative to the rc.2 `packages/` root. `files` = source markers. */
+/** target-platform public-contract anchors; `dir` is relative to the upstream `packages/` root. `files` = source markers. */
 const ANCHORS = [
   { name: '@deepseek-ai/dsh-atomic-write', dir: 'util/atomic-write', files: { 'src/index.ts': ['export async function withFileLock', 'export async function writeFileAtomic'] } },
   { name: '@deepseek-ai/dsh-app-boot', dir: 'boot/app-boot', files: { 'src/profile.ts': ['dsh?.bundle', 'dsh.bundle.patch'] } },
   { name: '@deepseek-ai/dsh-client-modules', dir: 'client/modules', files: { 'src/client/manifest.ts': ['parseDshClient', 'exactPackageSpecifier'], 'src/client/system.ts': ['__ModuleLoader__.load'] } },
   { name: '@deepseek-ai/dsh-skill', dir: 'skill/skill', files: { 'src/index.ts': ['registerProvider('] } },
+  { name: '@deepseek-ai/dsh-tool-registry-native', dir: 'core/tool-registry-native', files: { 'src/index.ts': ['allow?: string[]', 'allowed.has(name)', 'getAll:'] } },
+  { name: '@deepseek-ai/dsh-user-questions', dir: 'interaction/user-questions', files: { 'src/index.ts': ['timeoutMs: number', 'ASK_TIMED_OUT', 'watchTimeout(', 'holdTimeout('] } },
   ...CLIENT_INJECT.map((name) => ({ name, dir: { '@deepseek-ai/dsh-client-ui-sidebar': 'client/ui-sidebar', '@deepseek-ai/dsh-client-ui-layout': 'client/ui-layout', '@deepseek-ai/dsh-client-locale': 'client/locale', '@deepseek-ai/dsh-client-ui-renderer': 'client/ui-renderer', '@deepseek-ai/dsh-api-session-controller': 'api/session-controller' }[name] })),
 ]
 
@@ -217,11 +222,11 @@ function checkPlatformLine(root, anchors, add, cannotDecide) {
   if (!cohort.includes(line.version)) add('PLATFORM_COHORT', 'platform-line.json', `version ${line.version} is not in cohort [${cohort.join(', ')}]`)
   if (!cohort.includes(line.floor)) add('PLATFORM_COHORT', 'platform-line.json', `floor ${line.floor} is not in cohort [${cohort.join(', ')}]`)
   if (line.contract !== 1) add('PLATFORM_COHORT', 'platform-line.json', `contract generation must be 1; got ${String(line.contract)}`)
-  if (line.version !== RC2 || anchors.expectedVersion !== RC2) add('PLATFORM_COHORT', 'platform-line.json', `the frozen rc.2 contract anchors target ${RC2}; platform-line.version is ${line.version} (next-rc rehearsal must update the anchor registry deliberately)`)
+  if (line.version !== PLATFORM_VERSION || anchors.expectedVersion !== PLATFORM_VERSION) add('PLATFORM_COHORT', 'platform-line.json', `the frozen ${PLATFORM_VERSION} contract anchors target ${PLATFORM_VERSION}; platform-line.version is ${line.version} (next-rc rehearsal must update the anchor registry deliberately)`)
   return line
 }
 
-/** Re-verify the frozen rc.2 anchors against a real rc.2 packages tree (`--platform` / env). */
+/** Re-verify the frozen target-platform anchors against a real upstream packages tree (`--platform` / env). */
 function indexPlatform(dir) {
   const base = existsSync(join(dir, 'util', 'atomic-write')) ? dir : (existsSync(join(dir, 'packages', 'util', 'atomic-write')) ? join(dir, 'packages') : null)
   if (base === null) return null
@@ -238,17 +243,17 @@ function indexPlatform(dir) {
 }
 
 function checkAnchors(platformArg, anchors, add, cannotDecide) {
-  const report = { source: platformArg ? 'rc2-source' : 'frozen-rc2-contract', platformDir: platformArg ? resolve(platformArg) : null, expectedVersion: RC2, verifiedAgainstSource: false, checks: 0, packages: [] }
+  const report = { source: platformArg ? 'platform-source' : 'frozen-platform-contract', platformDir: platformArg ? resolve(platformArg) : null, expectedVersion: PLATFORM_VERSION, verifiedAgainstSource: false, checks: 0, packages: [] }
   if (!platformArg) return report
   const idx = indexPlatform(resolve(platformArg))
-  if (idx === null) { cannotDecide.push(`--platform ${resolve(platformArg)} is not an rc.2 packages tree (expected <dir>/util/atomic-write or <dir>/packages/util/atomic-write)`); return report }
+  if (idx === null) { cannotDecide.push(`--platform ${resolve(platformArg)} is not an upstream packages tree (expected <dir>/util/atomic-write or <dir>/packages/util/atomic-write)`); return report }
   report.verifiedAgainstSource = true
   for (const a of ANCHORS) {
     report.checks += 1
     const hit = idx.index.get(a.name)
-    if (!hit) { add('PLATFORM_ANCHOR_MISSING', a.name, `rc.2 platform package missing at ${a.dir} under ${idx.base}`); continue }
+    if (!hit) { add('PLATFORM_ANCHOR_MISSING', a.name, `platform package missing at ${a.dir} under ${idx.base}`); continue }
     report.packages.push(`${a.name}@${hit.pj.version}`)
-    if (hit.pj.version !== RC2) add('PLATFORM_ANCHOR_VERSION', a.name, `rc.2 contract anchor is @${RC2}; source has @${String(hit.pj.version)} (rc drift needs an ADR + anchor update)`)
+    if (hit.pj.version !== PLATFORM_VERSION) add('PLATFORM_ANCHOR_VERSION', a.name, `contract anchor is @${PLATFORM_VERSION}; source has @${String(hit.pj.version)} (platform drift needs an ADR + anchor update)`)
     if (Math.abs(relPosix(idx.base, hit.dir).length - a.dir.length) > 0 && relPosix(idx.base, hit.dir) !== a.dir) add('PLATFORM_ANCHOR_PATH', a.name, `expected at ${a.dir}, found at ${relPosix(idx.base, hit.dir)}`)
     for (const [rel, markers] of Object.entries(a.files ?? {})) {
       const file = join(hit.dir, rel)
@@ -274,7 +279,7 @@ function checkManifests(root, familyRoot, platformLine, add, cannotDecide) {
     if (m.publishConfig?.access !== 'public') add('MANIFEST_PUBLISH_ACCESS', `packages/${pkg}/package.json`, 'publishConfig.access must be "public"')
     if (m.type !== 'module') add('MANIFEST_TYPE', `packages/${pkg}/package.json`, 'type must be "module"')
     if (typeof m.license !== 'string' || m.license === '') add('MANIFEST_LICENSE', `packages/${pkg}/package.json`, 'license is required')
-  if (typeof m.version !== 'string' || !/^0\.72\.2(?:-[0-9A-Za-z.-]+)?$/.test(m.version)) add('MANIFEST_VERSION', `packages/${pkg}/package.json`, `family version must be 0.72.2 (1.x); got ${String(m.version)}`)
+    if (typeof m.version !== 'string' || !FAMILY_VERSION_RE.test(m.version)) add('MANIFEST_VERSION', `packages/${pkg}/package.json`, `family version must be ${RELEASE_VERSION} (1.x); got ${String(m.version)}`)
     if (out.familyVersion === null) out.familyVersion = m.version
     else if (m.version !== out.familyVersion) add('MANIFEST_VERSION', `packages/${pkg}/package.json`, `version ${String(m.version)} differs from ${String(out.familyVersion)} (the 3 packages ship one family version)`)
     const bundled = pkg !== 'evolution'
@@ -295,7 +300,7 @@ function checkManifests(root, familyRoot, platformLine, add, cannotDecide) {
         if (inject === null || inject.length === 0) add('DSH_CLIENT_INVALID', `packages/${pkg}/package.json`, 'dsh.client.inject must be a non-empty string array (public client packages)')
         else {
           if (new Set(inject).size !== inject.length) add('DSH_CLIENT_INVALID', `packages/${pkg}/package.json`, 'dsh.client.inject has duplicate entries')
-          for (const name of inject) if (!CLIENT_INJECT.includes(name)) add('DSH_CLIENT_INVALID', `packages/${pkg}/package.json`, `dsh.client.inject "${String(name)}" is not an rc.2 client package (allowed: ${CLIENT_INJECT.join(', ')})`)
+          for (const name of inject) if (!CLIENT_INJECT.includes(name)) add('DSH_CLIENT_INVALID', `packages/${pkg}/package.json`, `dsh.client.inject "${String(name)}" is not a shipped client package (allowed: ${CLIENT_INJECT.join(', ')})`)
         }
       }
     }
@@ -341,8 +346,8 @@ function checkManifests(root, familyRoot, platformLine, add, cannotDecide) {
         if (spec !== 'workspace:^') add('DEP_FAMILY_SPEC', `packages/${pkg}/package.json`, `${name} must be "workspace:^" in source (prepare-release pins the exact version); got ${String(spec)}`)
         if (name === FAMILY.evolution && pkg === 'evolution') add('DEP_FAMILY_SPEC', `packages/${pkg}/package.json`, 'the runtime package cannot depend on itself')
       } else if (name.startsWith('@deepseek-ai/')) {
-        if (!PLATFORM_PACKAGES.includes(name)) add('DEP_UNKNOWN_PLATFORM', `packages/${pkg}/package.json`, `${name} is not an rc.2 platform package in the contract registry`)
-        if (typeof spec !== 'string' || !(spec === 'workspace:^' || spec === RC2)) add('DEP_PLATFORM_SPEC', `packages/${pkg}/package.json`, `${name} must be "workspace:^" in source (rewritten to the rc.2 cohort ${RC2} at release) or pinned to ${RC2}; got ${String(spec)}`)
+        if (!PLATFORM_PACKAGES.includes(name)) add('DEP_UNKNOWN_PLATFORM', `packages/${pkg}/package.json`, `${name} is not a platform package in the contract registry`)
+        if (typeof spec !== 'string' || !(spec === 'workspace:^' || spec === PLATFORM_VERSION)) add('DEP_PLATFORM_SPEC', `packages/${pkg}/package.json`, `${name} must be "workspace:^" in source (rewritten to the cohort ${PLATFORM_VERSION} at release) or pinned to ${PLATFORM_VERSION}; got ${String(spec)}`)
       } else if (typeof spec === 'string' && /^(workspace:|file:|link:)/.test(spec)) add('DEP_SPEC', `packages/${pkg}/package.json`, `${name} uses a non-shippable spec ${spec}`)
     }
     if (bundled && deps[FAMILY.evolution] !== 'workspace:^') add('DEP_FAMILY_MISSING', `packages/${pkg}/package.json`, `bundle must depend on ${FAMILY.evolution} as "workspace:^"`)
@@ -427,7 +432,7 @@ function checkRowsAndBundles(familyRoot, caps, add) {
     }
     if (!hasApply(text)) add('ROW_APPLY_MISSING', rel, 'row module must export function apply(ctx)')
   }
-  // Round 11 P1 regression guard: rc.2 assertSupportedJsonSchema rejects property-level
+  // Round 11 P1 regression guard: tool schema validation rejects property-level
   // `required: true` (JSON-Schema draft-4 form) in tool parameters/output schemas. A rejected output
   // schema makes tools.register throw and the tool silently never enters the catalog.
   const toolSchemaFiles = [
@@ -436,7 +441,7 @@ function checkRowsAndBundles(familyRoot, caps, add) {
   ]
   for (const abs of toolSchemaFiles) {
     if (!existsSync(abs)) continue
-    if (/['"]?required['"]?\s*:\s*(?:true|!0)\b/.test(stripComments(readFileSync(abs, 'utf8')))) add('TOOL_SCHEMA_REQUIRED', relPosix(familyRoot, abs), 'property-level required:true is rejected by rc.2 assertSupportedJsonSchema; use an object-level required:[...] array')
+    if (/['"]?required['"]?\s*:\s*(?:true|!0)\b/.test(stripComments(readFileSync(abs, 'utf8')))) add('TOOL_SCHEMA_REQUIRED', relPosix(familyRoot, abs), 'property-level required:true is rejected by platform schema validation; use an object-level required:[...] array')
   }
   const runtimeEntry = join(familyRoot, 'evolution', 'src', 'runtime.ts')
   if (!existsSync(runtimeEntry) || !/from\s+['"]\.\/rows\/runtime\.ts['"]/.test(readFileSync(runtimeEntry, 'utf8'))) add('ROW_MODULE_MISSING', 'evolution/src/runtime.ts', 'runtime entry must re-export rows/runtime.ts')
@@ -506,7 +511,7 @@ function checkClient(root, familyRoot, layout, add) {
     for (const edge of parseModuleReferences(readFileSync(abs, 'utf8'), rel).edges) {
       const { specifier } = edge
       if (specifier.startsWith('@deepseek-ai/')) {
-        if (!CLIENT_INJECT.includes(specifier)) add('CLIENT_PLATFORM_PACKAGE', rel, `client may only import rc.2 client packages (${CLIENT_INJECT.join(', ')}); got ${specifier}`)
+        if (!CLIENT_INJECT.includes(specifier)) add('CLIENT_PLATFORM_PACKAGE', rel, `client may only import shipped client packages (${CLIENT_INJECT.join(', ')}); got ${specifier}`)
       } else if (specifier.startsWith('.')) {
         const targetRel = relPosix(srcRoot, resolve(dirname(abs), specifier))
         if (!(targetRel.startsWith('client/') || targetRel.startsWith('shared/'))) add('CLIENT_IMPORTS_RUNTIME', rel, `client must import only client/ or shared/ modules; got ${specifier}`)
@@ -547,11 +552,11 @@ function checkStatic(root, familyRoot, layout, add) {
       if (/\/(?:src|lib|dist)\//.test(specifier)) { add('PLATFORM_DEEP_IMPORT', rel, `deep platform import ${specifier} (only public package entries)`); continue }
       if (specifier.startsWith('@deepseek-ai/dsh-client-') || specifier.startsWith('@deepseek-ai/dsh-api-')) {
         if (!inClient) add('CLIENT_PLATFORM_PACKAGE_OUTSIDE_CLIENT', rel, `client platform package ${specifier} may only be imported from client/`)
-        else if (!CLIENT_INJECT.includes(specifier)) add('CLIENT_PLATFORM_PACKAGE', rel, `${specifier} is not in the rc.2 client inject registry`)
+        else if (!CLIENT_INJECT.includes(specifier)) add('CLIENT_PLATFORM_PACKAGE', rel, `${specifier} is not in the shipped client inject registry`)
         continue
       }
       if (!inPlatform) { add('PLATFORM_IMPORT_OUTSIDE_PLATFORM', rel, `${specifier} imported from ${mod}/ (only platform/ may value-import platform packages)`); continue }
-      if (!PLATFORM_PACKAGES.includes(specifier)) add('PLATFORM_PACKAGE_UNKNOWN', rel, `${specifier} is not an rc.2 platform package in the contract registry`)
+      if (!PLATFORM_PACKAGES.includes(specifier)) add('PLATFORM_PACKAGE_UNKNOWN', rel, `${specifier} is not a platform package in the contract registry`)
     }
     if (isCopyCatalog) continue
     if (inPlatform) platformTexts.push({ rel, text, code })
@@ -601,8 +606,8 @@ function checkStatic(root, familyRoot, layout, add) {
 async function main() {
   const { values, flags } = parseCli(process.argv.slice(2))
   if (flags.has('help') || flags.has('h')) {
-    console.log('Usage: node packages/scripts/verify-platform-contract.mjs [--root <tree>] [--platform <rc2-packages-dir>] [--json] [--json-out <path>]')
-    console.log('G05: 3-package manifests / rows / client / platform-import discipline vs the rc.2 public contract; --platform re-verifies the frozen rc.2 anchors against a real rc.2 packages tree.')
+    console.log('Usage: node packages/scripts/verify-platform-contract.mjs [--root <tree>] [--platform <upstream-packages-dir>] [--json] [--json-out <path>]')
+    console.log('G05: 3-package manifests / rows / client / platform-import discipline vs the ' + PLATFORM_VERSION + ' public contract; --platform re-verifies the frozen anchors against a real upstream packages tree.')
     return 0
   }
   const root = values.root ? resolve(values.root) : findRepoRoot(resolve(SCRIPTS_DIR, '..'))
@@ -642,7 +647,7 @@ async function main() {
   if (flags.has('json')) { console.log(JSON.stringify(report, null, 2)); return exit }
   console.log(`\nverify-platform-contract root=${root} layout=${report.layout}`)
   if (report.manifests) console.log(`  packages: ${Object.entries(report.manifests.packages).map(([k, v]) => `${k}=${v.name}@${v.version}`).join(' ')}`)
-  if (report.anchors) console.log(`  rc.2 anchors: source=${report.anchors.source} verifiedAgainstSource=${report.anchors.verifiedAgainstSource} checks=${report.anchors.checks} expected=${report.anchors.expectedVersion}`)
+  if (report.anchors) console.log(`  platform anchors: source=${report.anchors.source} verifiedAgainstSource=${report.anchors.verifiedAgainstSource} checks=${report.anchors.checks} expected=${report.anchors.expectedVersion}`)
   if (report.rows) console.log(`  rows: all=${report.rows.rows.all} host=${report.rows.rows.host} capability=${report.rows.rows.capability}; client envelope=${report.client?.envelope} inject=${report.client?.inject?.length ?? 0}; static files=${report.static?.files}`)
   for (const d of report.static?.deferred ?? []) console.log(`  DEFERRED: ${d.surface} — ${d.state}`)
   for (const c of cannotDecide) console.log(`  CANNOT-DECIDE: ${c}`)

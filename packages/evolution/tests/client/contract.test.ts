@@ -151,7 +151,7 @@ test('contract: the root row is the bare UI mount row and the client registers r
   assert.ok(/export const inject: string\[\] = \[\]/.test(root), 'root host half requires no service')
   assert.ok(/export const name = 'evolution-ui'/.test(entryText), 'client name is evolution-ui')
   assert.ok(/export const inject = \['slots', 'locale'\]/.test(entryText), 'client requires slots + locale')
-  assert.ok(/export function apply\(\): void/.test(root), 'root host half exports apply (empty host half by rc2 contract)')
+  assert.ok(/export function apply\(\): void/.test(root), 'root host half exports apply (empty host half by the host plan contract)')
   assert.ok(!/from\s+['"]\.\/client/.test(root) && !/import\(/.test(root), 'the host half must not import the browser module')
   const entry = readRel('index.ts')
   for (const slot of ["'sidebar.panellist'", "'main'", "'settings.section'", "'settings.section.icon'", "'plugins.detail.section'"]) {
@@ -177,9 +177,9 @@ test('contract: the workbench has the ten views and the health page the 13 signa
   assert.deepEqual([...PROBE_SIGNALS], ['dedup_group', 'prefix_cluster', 'usage_observed', 'stamp_density', 'body_size', 'dup_heading', 'overlong_line', 'pointer_missing', 'citation_resolution', 'demand', 'narrow_name', 'description_chars', 'quality_low'])
 })
 
-test('contract: version/bundle literals follow the rc2/1.0 release line (rewritten by prepare-release)', () => {
+test('contract: version/bundle literals follow the current platform/release line (rewritten by prepare-release)', () => {
   const settings = readRel('views/settings.ts')
-  assert.ok(/export const FAMILY_VERSION = '0\.72\.2'/.test(settings))
+  assert.ok(/export const FAMILY_VERSION = '0\.73\.0'/.test(settings))
   assert.ok(/export const PRODUCT_BUNDLE = '@deepseek-ai\/dsh-evolution-all'/.test(settings))
   assert.ok(settings.includes('subject.pkg?.name !== PRODUCT_BUNDLE'))
 })
